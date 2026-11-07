@@ -2,14 +2,31 @@
 //!
 //! Three independent bucket families, each keyed separately:
 //!
-//! - **general** — every request, keyed by the caller's credential (a hash of
-//!   the bearer token, so no extra verification) else the client address;
+//! - **general** — every request, keyed by the caller (see below);
 //! - **expensive** — the routes that do real work per call (simulations, CPM,
 //!   levelling, forecasts, imports, exports, bulk jobs, PDF), a tighter bucket
-//!   charged on top of the general one;
-//! - **failures** — authentication failures (`401`) per client address, so a
+//!   charged on top of the general one, keyed the same way;
+//! - **failures** — authentication failures per client address, so a
 //!   password-guessing or token-guessing client is slowed before the auth
-//!   guard does any work.
+//!   guard does any work. A failure is a presented credential that did not
+//!   verify, whatever the request was then answered, or any `401`.
+//!
+//! ## Who the caller is
+//!
+//! The `sub` of a token that verified, so one subject has one budget however
+//! many tokens it holds and wherever it calls from. Otherwise the client
+//! address. The bearer value itself never names a bucket: the caller writes it,
+//! so each invented one would buy a fresh limit. See [`client_key`].
+//!
+//! This layer runs outside the guard, so it verifies. It does so only where
+//! the guard would ([`crate::auth::guards`]) and leaves the result on the
+//! request ([`crate::auth::CheckedBearer`]) for the guard to read, so the pair
+//! verify a token once, and the guard answers as it would alone. The failures
+//! bucket is checked first, so a client over its failure limit costs no
+//! verification. A public path, or any path with enforcement off, verifies
+//! nothing here and counts by address: the guard asks nothing of it, and a
+//! bearer sent to it would be a verification no failure could ever be charged
+//! for.
 //!
 //! `/_health`, `/_ping` and `/_readiness` are exempt. A refused request is `429` with
 //! `Retry-After` and the `RateLimit-Limit` / `RateLimit-Remaining` /
@@ -38,6 +55,7 @@
 
 use std::{
     collections::HashMap,
+    net::{IpAddr, Ipv6Addr},
     sync::{Arc, Mutex},
     time::Instant,
 };
@@ -50,6 +68,7 @@ use axum::{
     response::Response,
 };
 
+use crate::auth;
 use crate::trusted_proxy::{TrustedProxies, peer_ip};
 
 /// Keys one bucket family may hold before it sheds idle ones.
@@ -277,16 +296,34 @@ pub fn is_exempt(path: &str) -> bool {
     EXEMPT.contains(&path)
 }
 
-/// A 64-bit FNV-1a hash of `text`, hex-encoded. Not a security boundary: it
-/// only turns a bearer token into a bucket key so the token itself is never
-/// held in memory longer than the request.
-fn key_hash(text: &str) -> String {
-    let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
-    for byte in text.bytes() {
-        hash ^= u64::from(byte);
-        hash = hash.wrapping_mul(0x0100_0000_01b3);
+/// The key a request is counted under. `subject` is the `sub` of a token that verified; anything
+/// else counts by `address`, the one [`TrustedProxies::client_ip`] resolved from the connection and
+/// `PROJECT_PORTFOLIO_MANAGEMENT_TRUSTED_PROXIES`. With neither, every such caller shares one bucket,
+/// the safe direction for a limit.
+///
+/// A subject is hashed so the counters hold no one's identifier. SHA-256 rather than a faster hash
+/// because a key now decides whose budget is spent, and FNV collisions can be computed, by anyone
+/// whose `sub` a provider lets them influence. It is not keyed: the counters live in this process and
+/// are never written out, and whoever can read them can read the tokens passing through it.
+///
+/// IPv6 counts by its `/64`, the block one customer is routinely given, as a single address there
+/// would be free to replace. An IPv4-mapped address counts as the IPv4 address it is.
+#[must_use]
+pub fn client_key(subject: Option<&str>, address: Option<IpAddr>) -> String {
+    use sha2::{Digest, Sha256};
+    if let Some(subject) = subject {
+        let digest = Sha256::digest(subject.as_bytes());
+        let first: [u8; 8] = digest[..8].try_into().unwrap_or_default();
+        return format!("sub:{:016x}", u64::from_be_bytes(first));
     }
-    format!("{hash:016x}")
+    match address.map(|address| address.to_canonical()) {
+        Some(IpAddr::V4(address)) => format!("ip:{address}"),
+        Some(IpAddr::V6(address)) => {
+            let [a, b, c, d, ..] = address.segments();
+            format!("ip:{}/64", Ipv6Addr::new(a, b, c, d, 0, 0, 0, 0))
+        }
+        None => "anon".to_string(),
+    }
 }
 
 /// The rate limiter's settings and state.
@@ -294,7 +331,7 @@ fn key_hash(text: &str) -> String {
 pub struct RateLimiter {
     /// Master switch; when false every request passes unchecked.
     enabled: bool,
-    /// Limit applied to ordinary requests per client or token.
+    /// Limit applied to ordinary requests per caller.
     general_limit: Limit,
     /// Tighter limit for routes that do heavy work per call.
     expensive_limit: Limit,
@@ -418,40 +455,51 @@ fn too_many(verdict: &Verdict, what: &str) -> Response {
 /// security headers.
 pub async fn rate_limit_mw(
     State(limiter): State<Arc<RateLimiter>>,
-    req: Request,
+    mut req: Request,
     next: Next,
 ) -> Response {
     let path = req.uri().path().to_string();
     if !limiter.enabled || is_exempt(&path) {
         return next.run(req).await;
     }
-    let now = Instant::now();
-    let client = limiter
+    let address = limiter
         .proxies
-        .client_ip(peer_ip(req.extensions()), req.headers())
-        .map_or_else(|| "unknown".to_string(), |ip| ip.to_string());
+        .client_ip(peer_ip(req.extensions()), req.headers());
+    let client = client_key(None, address);
 
-    if let Some(verdict) = limiter
-        .failures
-        .has_capacity(&client, &limiter.failure_limit, now)
+    if let Some(verdict) =
+        limiter
+            .failures
+            .has_capacity(&client, &limiter.failure_limit, Instant::now())
     {
         return too_many(&verdict, "too many failed authentication attempts");
     }
 
-    let credential = req
-        .headers()
-        .get(header::AUTHORIZATION)
-        .and_then(|v| v.to_str().ok())
-        .and_then(|v| {
-            v.strip_prefix("Bearer ")
-                .or_else(|| v.strip_prefix("bearer "))
-        })
-        .map(str::trim)
-        .filter(|t| !t.is_empty());
-    let key = credential.map_or_else(
-        || format!("ip:{client}"),
-        |t| format!("tok:{}", key_hash(t)),
-    );
+    let checked = if auth::guards(auth::require_auth(), &path) {
+        Some(auth::CheckedBearer(
+            auth::request_claims(req.headers()).await,
+        ))
+    } else {
+        None
+    };
+    let subject = checked
+        .as_ref()
+        .and_then(|checked| checked.0.as_ref().ok())
+        .map(|claims| claims.sub.as_str());
+    let key = client_key(subject, address);
+    // Charged here, not from the answer: a refusal further in (an unsupported version, this limiter)
+    // would otherwise leave a forged token's verification uncounted.
+    let failed =
+        subject.is_none() && checked.is_some() && req.headers().contains_key(header::AUTHORIZATION);
+    let now = Instant::now();
+    if failed {
+        limiter
+            .failures
+            .take(&client, &limiter.failure_limit, now, 1.0);
+    }
+    if let Some(checked) = checked {
+        req.extensions_mut().insert(checked);
+    }
 
     let mut tightest = limiter.general.take(&key, &limiter.general_limit, now, 1.0);
     if !tightest.allowed {
@@ -470,7 +518,7 @@ pub async fn rate_limit_mw(
     }
 
     let mut response = next.run(req).await;
-    if response.status() == StatusCode::UNAUTHORIZED {
+    if response.status() == StatusCode::UNAUTHORIZED && !failed {
         limiter
             .failures
             .take(&client, &limiter.failure_limit, Instant::now(), 1.0);
@@ -615,11 +663,39 @@ mod tests {
         assert!(!is_exempt("/api/plans"));
     }
 
+    fn ip(text: &str) -> IpAddr {
+        text.parse().unwrap()
+    }
+
     #[test]
-    fn the_credential_key_is_stable_and_not_the_token() {
-        assert_eq!(key_hash("abc"), key_hash("abc"));
-        assert_ne!(key_hash("abc"), key_hash("abd"));
-        assert!(!key_hash("secret-token").contains("secret"));
+    fn a_subject_key_holds_no_identifier_and_ignores_the_address() {
+        let key = client_key(Some("person-1"), Some(ip("203.0.113.9")));
+        assert!(key.starts_with("sub:"), "{key}");
+        assert!(!key.contains("person-1"));
+        assert_eq!(key, client_key(Some("person-1"), Some(ip("198.51.100.1"))));
+        assert_ne!(key, client_key(Some("person-2"), Some(ip("203.0.113.9"))));
+    }
+
+    #[test]
+    fn without_a_subject_the_key_is_the_canonical_address() {
+        assert_eq!(client_key(None, Some(ip("203.0.113.9"))), "ip:203.0.113.9");
+        assert_eq!(
+            client_key(None, Some(ip("::ffff:203.0.113.9"))),
+            "ip:203.0.113.9"
+        );
+    }
+
+    #[test]
+    fn ipv6_counts_by_its_block() {
+        let one = client_key(None, Some(ip("2001:db8:1:2::1")));
+        assert_eq!(one, "ip:2001:db8:1:2::/64");
+        assert_eq!(one, client_key(None, Some(ip("2001:db8:1:2:aaaa::9"))));
+        assert_ne!(one, client_key(None, Some(ip("2001:db8:1:3::1"))));
+    }
+
+    #[test]
+    fn with_neither_there_is_one_shared_bucket() {
+        assert_eq!(client_key(None, None), "anon");
     }
 
     fn app(limiter: RateLimiter) -> Router {
@@ -651,7 +727,7 @@ mod tests {
             builder = builder.header("x-forwarded-for", value);
         }
         let mut req = builder.body(Body::empty()).unwrap();
-        let addr: SocketAddr = format!("{peer}:4000").parse().unwrap();
+        let addr = SocketAddr::new(peer.parse().unwrap(), 4000);
         req.extensions_mut().insert(ConnectInfo(addr));
         req
     }
@@ -672,20 +748,19 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn one_subject_is_limited_while_another_is_not() {
+    async fn one_address_is_limited_while_another_is_not() {
         let app = app(tight(limit(2, 60), limit(5, 60), limit(5, 60), ""));
         for _ in 0..2 {
-            let (s, h) = status(&app, request("/api/x", "10.0.0.1", Some("alice"), None)).await;
+            let (s, h) = status(&app, request("/api/x", "10.0.0.1", None, None)).await;
             assert_eq!(s, StatusCode::OK);
             assert!(h.contains_key("ratelimit-limit"));
         }
-        let (s, h) = status(&app, request("/api/x", "10.0.0.1", Some("alice"), None)).await;
+        let (s, h) = status(&app, request("/api/x", "10.0.0.1", None, None)).await;
         assert_eq!(s, StatusCode::TOO_MANY_REQUESTS);
         assert_eq!(h["retry-after"], "1");
         assert_eq!(h["ratelimit-remaining"], "0");
         assert_eq!(h["ratelimit-limit"], "2");
-        // Same address, different credential: unaffected.
-        let (s, _) = status(&app, request("/api/x", "10.0.0.1", Some("bob"), None)).await;
+        let (s, _) = status(&app, request("/api/x", "10.0.0.2", None, None)).await;
         assert_eq!(s, StatusCode::OK);
     }
 
@@ -701,21 +776,13 @@ mod tests {
     async fn the_expensive_bucket_trips_before_the_general_one() {
         let app = app(tight(limit(50, 600), limit(2, 60), limit(50, 600), ""));
         for _ in 0..2 {
-            let (s, _) = status(
-                &app,
-                request("/api/plans/p/cpm", "10.0.0.1", Some("a"), None),
-            )
-            .await;
+            let (s, _) = status(&app, request("/api/plans/p/cpm", "10.0.0.1", None, None)).await;
             assert_eq!(s, StatusCode::OK);
         }
-        let (s, _) = status(
-            &app,
-            request("/api/plans/p/cpm", "10.0.0.1", Some("a"), None),
-        )
-        .await;
+        let (s, _) = status(&app, request("/api/plans/p/cpm", "10.0.0.1", None, None)).await;
         assert_eq!(s, StatusCode::TOO_MANY_REQUESTS);
         // Ordinary routes for the same caller still pass.
-        let (s, _) = status(&app, request("/api/x", "10.0.0.1", Some("a"), None)).await;
+        let (s, _) = status(&app, request("/api/x", "10.0.0.1", None, None)).await;
         assert_eq!(s, StatusCode::OK);
     }
 
@@ -773,6 +840,27 @@ mod tests {
         // Another client is unaffected.
         let (s, _) = status(&app, request("/api/x", "10.0.0.2", Some("good"), None)).await;
         assert_eq!(s, StatusCode::OK);
+    }
+
+    #[tokio::test]
+    async fn a_block_of_ipv6_addresses_is_one_client_for_every_bucket() {
+        let app = app(tight(limit(50, 600), limit(5, 60), limit(1, 60), ""));
+        let (s, _) = status(&app, request("/api/private", "2001:db8:1:2::1", None, None)).await;
+        assert_eq!(s, StatusCode::UNAUTHORIZED);
+        // Another address in the block finds the failure limit already spent.
+        let (s, _) = status(&app, request("/api/x", "2001:db8:1:2::2", None, None)).await;
+        assert_eq!(s, StatusCode::TOO_MANY_REQUESTS);
+        let (s, _) = status(&app, request("/api/x", "2001:db8:1:3::1", None, None)).await;
+        assert_eq!(s, StatusCode::OK);
+    }
+
+    #[tokio::test]
+    async fn an_ipv4_mapped_peer_is_the_ipv4_client() {
+        let app = app(tight(limit(1, 60), limit(5, 60), limit(5, 60), ""));
+        let (s, _) = status(&app, request("/api/x", "203.0.113.9", None, None)).await;
+        assert_eq!(s, StatusCode::OK);
+        let (s, _) = status(&app, request("/api/x", "::ffff:203.0.113.9", None, None)).await;
+        assert_eq!(s, StatusCode::TOO_MANY_REQUESTS);
     }
 
     #[tokio::test]

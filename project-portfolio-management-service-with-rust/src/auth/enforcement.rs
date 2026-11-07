@@ -207,6 +207,13 @@ pub(super) fn is_public_path(path: &str) -> bool {
         || path.starts_with("/api/feeds/")
 }
 
+/// Whether the guard asks this request for a credential. The one test both the guard and the rate limiter
+/// use, so the limiter verifies a token where the guard would and nowhere else.
+#[must_use]
+pub fn guards(require_auth: bool, path: &str) -> bool {
+    require_auth && !is_public_path(path)
+}
+
 /// The blanket-enforcement decision: authentication, then ABAC
 /// authorization. `Ok(())` ⇒ let the request through; `Err((401|403,
 /// msg))` ⇒ reject. Pure: the caller passes the flag, method, path,
@@ -229,7 +236,7 @@ pub fn enforce(
     verifier: &Verifier,
     policy: &Policy,
 ) -> Result<(), (StatusCode, String)> {
-    if !require_auth || is_public_path(path) {
+    if !guards(require_auth, path) {
         return Ok(());
     }
     let claims = bearer_claims(headers, verifier)?;
@@ -276,9 +283,30 @@ pub async fn enforce_request(
     headers: &HeaderMap,
     policy: &Policy,
 ) -> Result<(), (StatusCode, String)> {
-    if !require_auth || is_public_path(path) {
+    enforce_checked(require_auth, method, path, headers, None, policy).await
+}
+
+/// [`enforce_request`], given what the rate limiter's verification came to when it ran, so one token
+/// is verified once by the two of them. The answer is the same either way: `checked` is the result of
+/// the same [`request_claims`], refusal text included.
+///
+/// # Errors
+///
+/// As [`enforce_request`].
+pub async fn enforce_checked(
+    require_auth: bool,
+    method: &Method,
+    path: &str,
+    headers: &HeaderMap,
+    checked: Option<&CheckedBearer>,
+    policy: &Policy,
+) -> Result<(), (StatusCode, String)> {
+    if !guards(require_auth, path) {
         return Ok(());
     }
-    let claims = request_claims(headers).await?;
+    let claims = match checked {
+        Some(CheckedBearer(result)) => result.clone()?,
+        None => request_claims(headers).await?,
+    };
     decide(&claims, method, path, policy)
 }

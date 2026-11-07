@@ -108,8 +108,11 @@ Walk-through: [`../operations/wpm-bridge.md`](../operations/wpm-bridge.md).
   false` in a non-production config, which `development.yaml`/`test.yaml` do;
   production refuses to start with it off) → `require_version_mw` →
   `rate_limit_mw` → `cors_mw` → `security_headers_mw` →
-  `observability::trace_mw` (outermost; its span wraps auth failures and
-  `429`s). See spec NFR-12 to NFR-14.
+  `observability::trace_mw` (outermost of these; its span wraps auth failures
+  and `429`s). `App::router` then puts `axa::middleware::apply` around them all,
+  so a layer must go in `after_routes`, never after `apply`: there it would miss
+  the request id and panic protection and read compressed bodies. See spec
+  NFR-12 to NFR-14.
 - **Paging** (`controllers/paging.rs`): any `GET` answering `200` with a
   bare JSON array is a list: `?limit=` (default and ceiling 500),
   `?offset=` (> 10 000 is `400`), headers `X-Total-Count`/`X-Limit`/
@@ -216,7 +219,7 @@ Walk-through: [`../operations/wpm-bridge.md`](../operations/wpm-bridge.md).
 | Layer | Command |
 |---|---|
 | Unit | `cargo test --lib` (DB-free) |
-| DB-free binaries | `cargo test --test matching --test otlp_export --test otlp_middleware --test licence_files` |
+| DB-free binaries | `cargo test --test matching --test otlp_export --test otlp_middleware --test licence_files --test rate_limit_subject` |
 | Request suites (`tests/mod.rs` → `tests/requests/*`) | `cargo test --test mod -- --ignored --test-threads=1` (shared database; serial) |
 | Real-token binaries | `cargo test --test <name> -- --ignored` for e.g. `private_aggregates`, `list_paging`, `approvals`, `processes`, `controlled_documents`, `cross_plan` |
 | Keycloak | `cargo test --features keycloak --test keycloak_guard` (in-process test IdP); `--features keycloak --test keycloak_container -- --ignored` needs Podman |

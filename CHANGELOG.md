@@ -15,6 +15,20 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## Unreleased
 
+### 7 November (who a rate limit counts)
+
+- A rate-limit bucket is now named by the verified subject, else by the client address, and never by the bearer value, which the caller writes. Each new value used to buy a fresh general and expensive bucket. A failed token on a guarded route was already held by the per-address failure limit, so what this closes is: anyone on `/api-docs/openapi.json` and `/swagger-ui`, anyone with a valid feed token on `/api/feeds/`, a bad token with an unsupported `Accepts-version`, which the version layer refuses before the guard, and any signed-in caller holding more than one genuine token, who got a fresh general and expensive budget with each. IPv6 now counts by its `/64`, in the failure bucket too, and an IPv4-mapped address as its IPv4 address (NFR-14).
+- One subject's tokens now share a budget, so an integration with several tokens for one subject, or a capture token and its holder, may need a higher limit.
+- The limiter verifies the token, after the failure check, and leaves the result on the request for the guard, so the pair verify once. A presented credential that does not verify is charged as one failure there, not from the answer, so a request refused further in cannot make a verification free. A public path verifies nothing here and counts by address, a signed-in caller's request included.
+- Verified: `tests/rate_limit_subject.rs`, real signed tokens through the real verifier and the real router; on the old key its tests fail but for two that pin what did not change. The database suites ran on a scratch PostgreSQL.
+- Not done: nothing pins by test that the failure check runs before verification; that order is in the code alone. A subject over its limit now costs one verification per refused request, where a token over its limit cost none. `guest_mw` and the handlers' extractors still verify the token again further in, as they did, and a Keycloak-feature run of the new tests was not made. Limits stay per process.
+
+### 6 November (the middleware order)
+
+- The service's layers now sit inside axa's stack, so their refusals carry `x-request-id`, a panic in one is caught, and with compression on (the default in production) paging and idempotency read plain bodies, not gzip, where a list lost its count and its `limit`. No setting changes.
+- Verified: `tests/router_order.rs` through the real router, which fails on the old order. The rate limit still resolves the client behind `PROJECT_PORTFOLIO_MANAGEMENT_TRUSTED_PROXIES`, and ignores the header without it.
+- Not done: a panic's `500` now comes from axa outside those layers, so it has only the request id and no security headers or CORS, and `trace_mw` does not count it. A `408`, when `REQUEST_TIMEOUT_SECONDS` is set, has axa's headers and no CORS. Both need a change in axa. An idempotency row written before this change, by a compressed response, may replay gzip until the row expires.
+
 ### 6 November (axa 0.4)
 
 - axa moves from 0.1 to 0.4, with `openapi` added, so the service's minimum Rust version is now 1.97. Swagger UI is one exact version with integrity hashes, where it was `@5` from unpkg. `/_readiness` is axa's: it names what failed, limits each check, and reuses an answer for 5 seconds. `server::run` puts requests and jobs under one shutdown limit, where a hung job could hold the process. The route census uses `mounted()` in place of reading a debug string. `--help` now describes this service, and `check` exists (spec §8.3a).

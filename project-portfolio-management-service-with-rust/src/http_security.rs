@@ -1,7 +1,9 @@
 //! Browser-facing HTTP hardening for every response: security headers and
 //! an explicit CORS allow-list. Both are `axum` middleware layered in
 //! `App::after_routes`, outside the auth guard so a `401`/`403`/`429` carries
-//! them too.
+//! them too, and inside `axa`'s stack, whose defaults yield to a header already
+//! set. What that stack answers itself (a `408`, the `500` for a panic) does not
+//! pass through them.
 //!
 //! ## Security headers
 //!

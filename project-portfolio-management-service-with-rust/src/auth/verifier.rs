@@ -286,6 +286,13 @@ pub(super) fn bearer_token(headers: &HeaderMap) -> Result<&str, (StatusCode, Str
         ))
 }
 
+/// What verifying a request's bearer token came to. The rate limiter has to know the subject before the
+/// guard runs, so it verifies and leaves this on the request, and the guard reads the answer rather than
+/// verifying the same token again. Only this service's layers write a request's extensions; a caller
+/// cannot.
+#[derive(Clone)]
+pub struct CheckedBearer(pub Result<Claims, (StatusCode, String)>);
+
 /// Authenticate a request through every credential type this build
 /// accepts, against the process-wide verifiers. A token beginning `v4.` is
 /// a PASETO; a JWT from the configured OIDC issuer goes to [`super::oidc`]; anything else is offered to

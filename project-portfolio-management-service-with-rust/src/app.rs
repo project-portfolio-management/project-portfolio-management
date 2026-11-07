@@ -44,16 +44,18 @@ static TELEMETRY: OnceLock<Telemetry> = OnceLock::new();
 /// Blanket auth-enforcement middleware: PASETO and/or Keycloak authentication then ABAC
 /// authorization. Reads the enforcement posture (on unless explicitly off), the verifier,
 /// and the ABAC policy per request (all cached `OnceLock`s) and delegates
-/// to the pure [`auth::enforce_request`]: public paths and the disabled flag pass
+/// to the pure [`auth::enforce_checked`]: public paths and the disabled flag pass
 /// through; otherwise a valid bearer token is required (`401`) and the
 /// derived action is checked against the policy (`403`). On by default
-/// (see `auth.rs`).
+/// (see `auth.rs`). The rate limiter, outside this layer, has already verified the
+/// token when it is on; this reads that answer rather than verifying again.
 async fn require_auth_mw(req: Request, next: Next) -> Response {
-    let decision = auth::enforce_request(
+    let decision = auth::enforce_checked(
         auth::require_auth(),
         req.method(),
         req.uri().path(),
         req.headers(),
+        req.extensions().get::<auth::CheckedBearer>(),
         // Per-request snapshot, so the policy watcher reaches the guard
         // too — not just the handlers.
         &auth::policy().current(),
@@ -163,14 +165,17 @@ impl App {
         Ok(ctx)
     }
 
-    /// The whole router: the routes under the standard middleware, then this service's own layers.
+    /// The whole router: the routes, this service's own layers, then `axa`'s standard middleware around them all. In
+    /// that order a refusal from one of those layers carries the request id, a panic in one is caught, and they read
+    /// plain bodies rather than compressed ones.
     ///
     /// # Errors
     ///
     /// When a route table is invalid or a startup check refuses.
     pub async fn router(ctx: &AppContext) -> Result<AxumRouter> {
-        let router = Self::routes(ctx).into_app(ctx.clone())?;
-        Self::after_routes(router, ctx).await
+        let router = Self::routes(ctx).into_router(ctx.clone());
+        let router = Self::after_routes(router, ctx).await?;
+        axa::middleware::apply(router, &ctx.config.http)
     }
 
     /// Runs one `db` subcommand.
@@ -546,7 +551,8 @@ impl App {
                 crate::version::require_version_mw,
             ))
             // Rate limiting sits outside the auth guard so failed logins are counted
-            // and refused before the guard does any work (HD-5).
+            // and refused before the guard does any work (HD-5). It verifies the token to
+            // name the caller, and passes the result in to the guard (NFR-14).
             .layer(axum::middleware::from_fn_with_state(
                 std::sync::Arc::new(crate::rate_limit::RateLimiter::from_env(
                     opts_out_of_guards(&ctx.environment).then_some(false),
@@ -563,9 +569,10 @@ impl App {
                 std::sync::Arc::new(crate::http_security::SecurityConfig::from_env()),
                 crate::http_security::security_headers_mw,
             ))
-            // Outermost layer runs first, so the request span wraps
+            // Outermost of this service's layers, so the request span wraps
             // versioning and the auth guard too — a 401/403 is part of the
-            // trace, not invisible to it. This is this crate's only
+            // trace, not invisible to it. `axa`'s stack goes around all of these.
+            // This is this crate's only
             // router-construction surface — see `src/observability.rs`'s
             // module docs.
             .layer(axum::middleware::from_fn(observability::trace_mw)))

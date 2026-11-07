@@ -54,8 +54,13 @@ single integration or office is hitting it:
 1. Is the real client address visible? Behind a proxy, set `TRUSTED_PROXIES`;
    otherwise every user shares the proxy's address.
 2. Raise the matching limit (`RATE_LIMIT_GENERAL_*`, `RATE_LIMIT_EXPENSIVE_*`).
-3. Many `401`s from one address fill the failures bucket: find what is sending
-   bad tokens (an expired token in a script).
+   A signed-in caller is counted by its subject, not its token, so everything
+   using one subject shares one budget. Public paths, and anyone with no valid
+   token, count by address.
+3. Many `401`s from one address fill the failures bucket, and so does a bad token
+   the service answered some other way: find what is sending bad tokens (an
+   expired token in a script). While that bucket is empty the address is refused,
+   valid tokens included.
 
 ### `500` on data routes while `/_health` is `200`
 

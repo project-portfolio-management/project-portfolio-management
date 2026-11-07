@@ -9,6 +9,20 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Fixed
+
+- **A rate-limit bucket is named by the verified subject, else by the client address (NFR-14).** It was a hash of the bearer value,
+  which the caller writes, so each new value bought a fresh general and expensive bucket. `rate_limit_mw` now verifies where the
+  guard would (`auth::guards`), after the failure check, and leaves `auth::CheckedBearer` on the request for the guard, so the pair
+  verify once. A public path verifies nothing there and counts by address. A presented credential that does not verify is one
+  failure, whatever it is then answered. IPv6 counts by its `/64`, in the failure bucket too. The subject hash is SHA-256, replacing
+  FNV. Not done: see the root `CHANGELOG.md`, 7 November.
+- **The service's layers now sit inside axa's stack.** `App::router` builds the routes, then `after_routes`, then
+  `axa::middleware::apply`. Before, every layer in `after_routes` was outside it: a `401`, `403`, `404`, `406` or `429` from them
+  had no `x-request-id`, a panic in one was not caught, and with `HTTP_COMPRESSION` on, the default in production, paging and
+  idempotency read gzip, so a list lost its count and its `limit`. No setting changes. A panic's `500` now comes from axa outside those layers, so it has
+  only the request id, and it is not counted by `trace_mw`.
+
 ### Changed
 
 - Replaced Loco with axa 0.1: see the root `CHANGELOG.md`, 5 November (Loco replaced with axa).

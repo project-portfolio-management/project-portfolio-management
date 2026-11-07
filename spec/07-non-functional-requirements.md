@@ -119,12 +119,28 @@ Main X Index aims at. The entity is **spec-only; no code exists yet**
   `Cross-Origin-Resource-Policy`, and `Strict-Transport-Security` only over
   TLS. The front-end sets the same set and a strict CSP (no `'unsafe-inline'`
   for scripts or style elements). CORS is an **explicit allow-list** of exact
-  origins; with none configured, only same-origin callers are served.
-- **NFR-14 — Rate limiting.** Requests are rate limited per caller (credential,
-  else client address): a general bucket, a tighter one for expensive routes,
-  and one for failed authentication. A refusal is `429` with `Retry-After` and
-  `RateLimit-*` headers. Health and ping are exempt. The client address honours
-  `X-Forwarded-For` only from configured trusted proxies. State is per process.
+  origins; with none configured, only same-origin callers are served. The service's
+  own layers run inside axa's standard stack, so their refusals also carry the
+  request id. Two answers come from that stack, outside those layers, and do not
+  carry this set or CORS: the `408` for a timeout (off unless
+  `REQUEST_TIMEOUT_SECONDS` is set), which has axa's defaults, and the `500` for a
+  panic, which has only the request id.
+- **NFR-14 — Rate limiting.** Requests are rate limited per caller: a general
+  bucket, a tighter one for expensive routes, and one for failed authentication
+  per client address. A caller is the verified subject, so one subject has one
+  budget however many tokens it holds and wherever it calls from; a token with
+  `scope=capture` or `role=guest` spends the budget of its `sub`. Anyone else is
+  their client address. A bearer value never names a bucket, verified or not:
+  the caller writes it. A subject is held only as a hash. IPv6 counts by its
+  `/64`, and an IPv4-mapped address as its IPv4 address. The limiter verifies a
+  token only where the guard would: a public path counts by address and verifies
+  nothing. It verifies after the failure check, so a client over its failure
+  limit costs no verification, and the guard uses its result, so the two verify
+  once and the guard's answer does not change. A presented credential that does
+  not verify is one failure, whatever the request is then answered. A refusal is
+  `429` with `Retry-After` and `RateLimit-*` headers. Health and ping are exempt.
+  The client address honours `X-Forwarded-For` only from configured trusted
+  proxies. State is per process.
 - **NFR-15 — Licence.** The repository is offered under any one of MIT,
   Apache-2.0, BSD-3-Clause, GPL-2.0-only or GPL-3.0-only, or custom terms by
   arrangement; every manifest declares the one SPDX expression

@@ -708,3 +708,73 @@ async fn fetch_or_unreachable_url_falls_back() {
     let token = sign(&kid, 10_000_000_000);
     assert!(bearer_claims(&bearer(&token), &verifier).is_ok());
 }
+
+/// The guard takes the limiter's verification as it stands: no token is verified here, and these
+/// headers hold none, so only the answer passed in can decide.
+#[tokio::test]
+async fn the_guard_reads_the_answer_the_limiter_left() {
+    let (keys, kid) = test_keys_and_kid();
+    let verifier = Verifier::from_paseto_keys_value(&keys, ISSUER, AUDIENCE).unwrap();
+    let mut signed = HeaderMap::new();
+    signed.insert(
+        AUTHORIZATION,
+        format!("Bearer {}", sign(&kid, 10_000_000_000))
+            .parse()
+            .unwrap(),
+    );
+    let claims = bearer_claims(&signed, &verifier).unwrap();
+    assert_eq!(left(CheckedBearer(Ok(claims))).await, Ok(()));
+    let refused = (
+        StatusCode::UNAUTHORIZED,
+        "the verifier's own words".to_string(),
+    );
+    assert_eq!(
+        left(CheckedBearer(Err(refused.clone()))).await,
+        Err(refused)
+    );
+}
+
+/// What the guard answers a request that holds no token, given `checked`.
+async fn left(checked: CheckedBearer) -> Result<(), (StatusCode, String)> {
+    enforce_checked(
+        true,
+        &Method::GET,
+        "/api/plans",
+        &HeaderMap::new(),
+        Some(&checked),
+        &policy(),
+    )
+    .await
+}
+
+/// With no answer left (the limiter off, or exempt), the guard verifies for itself, as before.
+#[tokio::test]
+async fn the_guard_verifies_when_nothing_was_left() {
+    let refused = enforce_checked(
+        true,
+        &Method::GET,
+        "/api/plans",
+        &HeaderMap::new(),
+        None,
+        &policy(),
+    )
+    .await
+    .unwrap_err();
+    assert_eq!(refused.0, StatusCode::UNAUTHORIZED);
+    assert_eq!(refused.1, "missing authorization header");
+}
+
+/// The limiter's test and the guard's are one: what the guard ignores, the limiter does not verify.
+#[test]
+fn guards_is_what_the_guard_asks_a_credential_of() {
+    assert!(guards(true, "/api/plans"));
+    assert!(guards(true, "/metrics.prom"));
+    assert!(!guards(false, "/api/plans"));
+    for public in [
+        "/api/feeds/calendar.ics",
+        "/swagger-ui",
+        "/api-docs/openapi.json",
+    ] {
+        assert!(!guards(true, public), "{public}");
+    }
+}

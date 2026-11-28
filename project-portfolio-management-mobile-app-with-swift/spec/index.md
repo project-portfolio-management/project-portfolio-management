@@ -44,6 +44,10 @@ the environment Xcode or `xcodebuild` was started from.
 - Sign-out forgets the tokens first, then opens the provider's `end_session_endpoint` in the same kind of browser session
   with `client_id`, `id_token_hint` and `post_logout_redirect_uri` (the redirect URI). A provider that does not accept that
   redirect leaves the sheet open for the person to close; the tokens are already gone.
+- Sign-out, saving another server and starting another sign-in supersede pending browser and token requests.
+  Only the current session may store or clear credentials or change the sign-in screen. A late refresh or
+  authorization response must leave the same account selected after relaunch. Credential changes and server changes
+  share the main actor so a server switch cannot interleave with a credential write.
 - **Development address on iOS.** A development address is a loopback one: `localhost`, `*.localhost`, `127.0.0.0/8` or
   `[::1]`. The Android emulator's host `10.0.2.2` is not one on iOS (the iOS Simulator reaches the Mac at `127.0.0.1`), so
   plain `http://10.0.2.2` is refused here and does not offer **Continue without signing in**. This narrows MA-2's list

@@ -86,6 +86,7 @@ public final class AppModel {
 
     public let environment: AppEnvironment
     @ObservationIgnored private var auth: AuthSession?
+    @ObservationIgnored private(set) var sessionID = UUID()
     @ObservationIgnored private let storedSettings: StoredValue<ServerSettings>
 
     public init(environment: AppEnvironment) {
@@ -109,13 +110,13 @@ public final class AppModel {
 
     /// The client for the current settings: no token without sign-in, else the session's (refreshed when near expiry).
     public var client: PortfolioClient? {
-        guard let settings else { return nil }
+        guard phase == .ready, !signingIn, let settings else { return nil }
         if settings.withoutSignIn {
             return PortfolioClient(baseURL: settings.serviceURL, transport: environment.transport)
         }
-        let auth = auth
-        return PortfolioClient(baseURL: settings.serviceURL, transport: environment.transport) {
-            guard let auth else { throw AuthError.signedOut }
+        let current = sessionID
+        return PortfolioClient(baseURL: settings.serviceURL, transport: environment.transport) { @MainActor [weak self] in
+            guard let self, self.sessionID == current, let auth = self.auth else { throw AuthError.signedOut }
             return try await auth.accessToken()
         }
     }
@@ -127,6 +128,7 @@ public final class AppModel {
 
     /// Stores new settings, forgetting any tokens for the old ones, and goes to the sign-in screen.
     public func save(_ new: ServerSettings) {
+        supersedeSession()
         try? environment.store.remove(AuthSession.tokensKey)
         var new = new
         new.withoutSignIn = false
@@ -139,7 +141,14 @@ public final class AppModel {
     }
 
     public func changeServer() {
+        supersedeSession()
         phase = .server
+    }
+
+    private func supersedeSession() {
+        sessionID = UUID()
+        auth?.invalidatePending()
+        signingIn = false
     }
 
     /// Signs in through the system browser; `authenticate` opens the URL and returns the redirect.
@@ -148,26 +157,32 @@ public final class AppModel {
             signInError = Copy.signInNoIssuer.text
             return
         }
+        supersedeSession()
+        let attempt = sessionID
         signingIn = true
         signInError = nil
-        defer { signingIn = false }
+        defer { if sessionID == attempt { signingIn = false } }
         do {
             let (pending, scheme) = try await auth.beginSignIn()
+            guard sessionID == attempt else { return }
             let redirect: URL
             do { redirect = try await authenticate(pending.url, scheme) } catch { throw AuthError.cancelled }
+            guard sessionID == attempt else { return }
             try await auth.completeSignIn(redirect: redirect, pending: pending)
+            guard sessionID == attempt else { return }
             signInNotice = nil
             phase = .ready
-        } catch let error as AuthError {
-            signInError = ErrorPresentation.of(error)
         } catch {
-            signInError = ErrorPresentation.of(AuthError.cancelled)
+            guard sessionID == attempt else { return }
+            signInError = ErrorPresentation.of(error as? AuthError ?? .cancelled)
         }
     }
 
     /// Uses a development service with no token (MA-2); refused for any other address.
     public func continueWithoutSigningIn() {
         guard var settings, offersWithoutSignIn else { return }
+        supersedeSession()
+        try? environment.store.remove(AuthSession.tokensKey)
         settings.withoutSignIn = true
         try? storedSettings.save(settings)
         self.settings = settings
@@ -178,9 +193,10 @@ public final class AppModel {
 
     /// Forgets the tokens, then opens the provider's end-session page when it has one (`openEndSession`).
     public func signOut(openEndSession: @MainActor (URL) async -> Void = { _ in }) async {
-        let endSession = await auth?.signOut()
+        supersedeSession()
+        let current = sessionID
         leave(notice: Copy.signInSignedOut.text)
-        if let endSession { await openEndSession(endSession) }
+        if let endSession = await auth?.signOut(), sessionID == current { await openEndSession(endSession) }
     }
 
     /// Handles the errors every screen shares. Returns true when the error was a `401`, which signs the person out and
@@ -188,6 +204,7 @@ public final class AppModel {
     @discardableResult
     public func handle(_ error: APIError) -> Bool {
         guard error == .unauthorized else { return false }
+        supersedeSession()
         let wasWithoutSignIn = settings?.withoutSignIn ?? false
         try? environment.store.remove(AuthSession.tokensKey)
         leave(notice: wasWithoutSignIn ? Copy.signInRequired.text : Copy.signInSessionEnded.text)

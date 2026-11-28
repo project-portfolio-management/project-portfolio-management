@@ -192,4 +192,109 @@ import Testing
         #expect(app.phase == .signIn)
         #expect(app.signInError == Copy.signInErrorCancelled.text)
     }
+
+    enum RefreshInterruption: CaseIterable {
+        case signOut, changeServer, signInAgain
+    }
+
+    @Test(arguments: RefreshInterruption.allCases)
+    func aSupersededRefreshCannotChangeTheAccount(_ interruption: RefreshInterruption) async throws {
+        let (started, signal) = AsyncStream<Void>.makeStream()
+        let (responses, reply) = AsyncStream<HTTPResponse>.makeStream()
+        let provider = ScriptedTransport { request in
+            if request.url.path().hasSuffix("openid-configuration") {
+                return HTTPResponse(status: 200, body: Data(#"""
+                    {"issuer":"https://id.example.org","authorization_endpoint":"https://id.example.org/auth",
+                     "token_endpoint":"https://id.example.org/token"}
+                    """#.utf8))
+            }
+            if String(decoding: request.body ?? Data(), as: UTF8.self).contains("grant_type=refresh_token") {
+                signal.yield()
+                guard let response = await responses.first(where: { _ in true }) else { throw CancellationError() }
+                return response
+            }
+            return HTTPResponse(status: 200, body: Data(#"{"access_token":"replacement","expires_in":300}"#.utf8))
+        }
+        let store = InMemoryStore()
+        let environment = AppEnvironment(transport: provider, store: store)
+        var server = ServerSettings(serviceURL: URL(string: "https://old.example.org")!,
+                                    oidc: OIDCSettings(issuer: "https://id.example.org", clientID: "mobile"))
+        try StoredValue<ServerSettings>(store: store, key: AppModel.settingsKey).save(server)
+        let tokens = StoredValue<TokenSet>(store: store, key: AuthSession.tokensKey)
+        try tokens.save(TokenSet(accessToken: "expired", refreshToken: "refresh", expiresAt: .distantPast))
+        let app = AppModel(environment: environment)
+        let load = Task { await PlansViewModel(app: app).load() }
+        var startedIterator = started.makeAsyncIterator()
+        _ = await startedIterator.next()
+        switch interruption {
+        case .signOut:
+            await app.signOut()
+        case .changeServer:
+            server.serviceURL = URL(string: "https://new.example.org")!
+            app.save(server)
+        case .signInAgain:
+            await app.signIn { url, _ in
+                try Self.redirect(for: url)
+            }
+        }
+        reply.yield(HTTPResponse(status: interruption == .signInAgain ? 400 : 200,
+                                 body: Data(#"{"access_token":"obsolete","expires_in":300}"#.utf8)))
+        await load.value
+        #expect(tokens.load()?.accessToken == (interruption == .signInAgain ? "replacement" : nil))
+        #expect(app.phase == (interruption == .signInAgain ? .ready : .signIn))
+        #expect(AppModel(environment: environment).phase == app.phase)
+        #expect(!provider.requests.contains { $0.url.host() == "old.example.org" })
+    }
+
+    private static func redirect(for url: URL) throws -> URL {
+        let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems
+        let state = try #require(items?.first { $0.name == "state" }?.value)
+        return try #require(URL(string: "\(OIDCSettings.defaultRedirectURI)?code=new&state=\(state)"))
+    }
+
+    enum SignInPause: CaseIterable { case browser, exchange }
+
+    @Test(arguments: SignInPause.allCases)
+    func changingServerDiscardsTheEarlierSignIn(_ pause: SignInPause) async {
+        let (started, signal) = AsyncStream<Void>.makeStream()
+        let (release, resume) = AsyncStream<Void>.makeStream()
+        let provider = ScriptedTransport { request in
+            if request.url.path().hasSuffix("openid-configuration") {
+                return HTTPResponse(status: 200, body: Data(#"""
+                    {"issuer":"https://id.example.org","authorization_endpoint":"https://id.example.org/auth",
+                     "token_endpoint":"https://id.example.org/token"}
+                    """#.utf8))
+            }
+            if pause == .exchange {
+                signal.yield()
+                var iterator = release.makeAsyncIterator()
+                _ = await iterator.next()
+            }
+            return HTTPResponse(status: 200, body: Data(#"{"access_token":"obsolete"}"#.utf8))
+        }
+        let environment = AppEnvironment(transport: provider, store: InMemoryStore())
+        let app = AppModel(environment: environment)
+        let oidc = OIDCSettings(issuer: "https://id.example.org", clientID: "mobile")
+        app.save(ServerSettings(serviceURL: URL(string: "https://old.example.org")!, oidc: oidc))
+        let signIn = Task {
+            await app.signIn { url, _ in
+                if pause == .browser {
+                    signal.yield()
+                    var iterator = release.makeAsyncIterator()
+                    _ = await iterator.next()
+                }
+                return try Self.redirect(for: url)
+            }
+        }
+        var iterator = started.makeAsyncIterator()
+        _ = await iterator.next()
+        app.save(ServerSettings(serviceURL: URL(string: "https://new.example.org")!, oidc: oidc))
+        resume.yield()
+        await signIn.value
+        #expect(app.phase == .signIn)
+        #expect(!app.signingIn)
+        #expect(app.signInError == nil)
+        #expect(AppModel(environment: environment).phase == .signIn)
+        #expect(provider.requests.filter { $0.url.path() == "/token" }.count == (pause == .exchange ? 1 : 0))
+    }
 }

@@ -9,6 +9,13 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [0.1.0] — Unreleased
 
+### Fixed — sign-out during a token refresh
+
+- An old refresh could restore credentials after sign-out or a server change. A late failure could
+  also sign out a newer account. Tokens and screen updates now belong to the session that requested them.
+  Regression tests suspend refresh, browser and code-exchange responses and check the account after relaunch.
+  Real-device and live identity-provider verification remain outstanding.
+
 ### Added — the first slice (MA-1 to MA-6, 2026-11-23)
 
 - The iOS and iPadOS app: the server screen with a readiness check, sign-in and sign-out through

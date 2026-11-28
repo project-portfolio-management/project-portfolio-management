@@ -128,14 +128,16 @@ public final class PlansViewModel {
     /// The active plans, or the search's matches when the box is not empty.
     public func load() async {
         guard let client = app.client else { return }
+        let session = app.sessionID
         let q = query.trimmingCharacters(in: .whitespacesAndNewlines)
         if case .loaded = state {} else { state = .loading }
         do {
             let rows = q.isEmpty ? try await client.listPlans() : try await client.searchPlans(q)
+            guard session == app.sessionID else { return }
             answeredQuery = q
             state = .loaded(rows)
         } catch {
-            if app.handle(error) { return }
+            if session != app.sessionID || app.handle(error) { return }
             state = .failed(ErrorPresentation.of(error, subject: .list) ?? ServerViewModel.unreachable)
         }
     }
@@ -167,18 +169,21 @@ public final class PlanViewModel {
 
     public func load() async {
         guard let client = app.client else { return }
+        let session = app.sessionID
         if case .loaded = state {} else { state = .loading }
         do {
             async let plan = client.plan(ref.pid)
             async let children = client.listPlans(parent: ref.pid)
             async let tasks = client.tasks(planPID: ref.pid)
             let list = try await tasks
-            state = .loaded(
-                Content(plan: try await plan, children: try await children, tasks: list.tasks, truncated: list.truncated))
+            let content = Content(plan: try await plan, children: try await children, tasks: list.tasks, truncated: list.truncated)
+            guard session == app.sessionID else { return }
+            state = .loaded(content)
         } catch let error as APIError {
-            if app.handle(error) { return }
+            if session != app.sessionID || app.handle(error) { return }
             state = .failed(ErrorPresentation.of(error, subject: .plan) ?? ServerViewModel.unreachable)
         } catch {
+            guard session == app.sessionID else { return }
             state = .failed(ServerViewModel.unreachable)
         }
     }
@@ -188,18 +193,20 @@ public final class PlanViewModel {
     @discardableResult
     public func move(_ task: PlanTask, to status: TaskStatus) async -> Bool {
         guard let client = app.client, case .loaded(var content) = state, moving == nil else { return false }
+        let session = app.sessionID
         if task.status == status { return true }
         moving = task.pid
         moveError = nil
         defer { moving = nil }
         do {
             let moved = try await client.moveTask(planPID: ref.pid, taskPID: task.pid, to: status)
+            guard session == app.sessionID else { return false }
             if case .loaded(let latest) = state { content = latest }
             if let index = content.tasks.firstIndex(where: { $0.pid == moved.pid }) { content.tasks[index] = moved }
             state = .loaded(content)
             return true
         } catch {
-            if app.handle(error) { return false }
+            if session != app.sessionID || app.handle(error) { return false }
             moveError = ErrorPresentation.of(error, subject: .task) ?? ServerViewModel.unreachable
             return false
         }
@@ -248,14 +255,16 @@ public final class NewPlanViewModel {
     /// `POST /api/plans`. Returns the new plan's reference, or nil with `problems` or `failure` set.
     public func submit() async -> PlanRef? {
         guard let client = app.client, !saving else { return nil }
+        let session = app.sessionID
         saving = true
         problems = []
         failure = nil
         defer { saving = false }
         do {
-            return try await client.createPlan(body())
+            let created = try await client.createPlan(body())
+            return session == app.sessionID ? created : nil
         } catch {
-            if app.handle(error) { return nil }
+            if session != app.sessionID || app.handle(error) { return nil }
             if case .validation(let found) = error, !found.isEmpty {
                 problems = found
             } else {

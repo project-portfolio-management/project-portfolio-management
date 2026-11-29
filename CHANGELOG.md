@@ -312,6 +312,19 @@ It is pre-1.0; the first release cut from the root release workflow is
 - Not done or not verified: the figure is a local macOS run; CI's `coverage` job has not run it. The margin over 95% is
   only 14 lines. No threshold was added.
 
+## 29 November (dependencies, one matcher test binary, a shorter UI guide)
+
+- Dependabot #43 to #49 applied by hand on this branch (they were cut from `main`): the Postgres 18-alpine digest in
+  `ci/postgres-tls`, `compose.yaml`-free `compose.test.yaml` and the service's Docker pins, Stalwart v1.1, `taiki-e/install-action` 2.90.7 and
+  `cargo-deny-action` 2.1.3 (pinned by SHA), `zip` (to 9.8.2 by `cargo update -p zip`), `svelte` 5.59.2 in the UI and the site, and `marked` 18.2.1 in the site.
+  `chacha20` 0.10.3 was not taken: the lock resolves for Rust 1.98 and kept 0.10.2.
+- The matcher's two integration-test files are one binary, `tests/main.rs` (`autotests = false`), as the service's already are.
+- The UI `AGENTS.md` is 24 KB, from 44 KB: the per-screen endpoint rows moved to `project-portfolio-management-ui-with-svelte/docs/api-consumption.md`.
+- Not done or not verified: `aws-lc-rs` stays in `Cargo.lock` (it comes in through `rustls` defaults of `axa` and
+  `authentication-verifier`; the service's own code installs `ring`), and `chrono` stays under `axum-test` only (dev), both
+  as the `deny.toml` note says; `croner` was already in use. The database suites, the benchmark and the coverage runs were not run.
+  The Stalwart v1.1 image was not started.
+
 ## 25 November (production readiness audit)
 
 - Added a [production readiness audit](docs/audits/production-readiness-2026-11-25.md) with test results, implementation priorities and acceptance criteria. Remediation, a hosted restore and device verification remain open.

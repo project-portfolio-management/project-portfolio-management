@@ -312,6 +312,11 @@ It is pre-1.0; the first release cut from the root release workflow is
 - Not done or not verified: the figure is a local macOS run; CI's `coverage` job has not run it. The margin over 95% is
   only 14 lines. No threshold was added.
 
+## 25 November (production readiness audit)
+
+- Added a [production readiness audit](docs/audits/production-readiness-2026-11-25.md) with test results, implementation priorities and acceptance criteria. Remediation, a hosted restore and device verification remain open.
+- 29 November: the audit's five open items are now tasks PR-1, PR-4, PR-5, PR-8, PR-9 and PR-A in `tasks.md`; its items 2, 3, 6 and 7 were built earlier. Not done: none of the five open items.
+
 ## 25 November (risk history screen, reason on canvas promotion)
 
 - The risk form on the governance page has an optional "why the score changed" field, sent only with a changed score,

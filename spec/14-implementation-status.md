@@ -74,7 +74,8 @@ no network, database or compilation; counts are source lines, not test runs):
 | SA | 2 | 19 |
 | MD | 0 | 7 |
 | OF | 0 | 20 |
-| **Total** | **266** | **109** |
+| PR | 0 | 5 |
+| **Total** | **266** | **114** |
 
 <!-- generated:end -->
 

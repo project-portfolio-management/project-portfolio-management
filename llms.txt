@@ -132,6 +132,7 @@
 - [Translation review: zh-001](governance/translation-reviews/zh-001.md): Review record for zh-001: machine draft, not reviewed
 - [Translation review: zh-cn](governance/translation-reviews/zh-cn.md): Review record for zh-cn: machine draft, not reviewed
 - [Project portfolio management audit for healthcare use](docs/audits/gpt-6.2-astra-high/index.md): Source-based assessment of a health-board pilot, cutover decisions, customer isolation and outcome measurement
+- [Production readiness audit, 25 November 2026](docs/audits/production-readiness-2026-11-25.md): Prioritized engineering tasks, acceptance cases and production pilot evidence across the service, matcher, web UI and native apps
 - [Path to production: the evidence](governance/production-readiness.md): The evidence behind the path to production: what is strong, what is not done yet
 - [Path to production](locales/en-001/path-to-production/index.md): What production means here, and each remaining item with a readiness estimate (a slider on the site)
 - [AI statement](AI_STATEMENT.md): How AI was used to build this repository
@@ -172,6 +173,7 @@
 
 ## Project documents
 
+- [Frequently asked questions](docs/faq/index.md): Answers for portfolio users on getting started, importing work, delivery, reporting and sharing
 - [README](README.md): Overview, routes and quick start
 - [Changelog](CHANGELOG.md): Everything that changed, with what was not done or not verified
 - [Contributing](CONTRIBUTING.md): How to contribute

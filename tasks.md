@@ -3992,3 +3992,36 @@ times or completion rates; an AI summary of risks or papers; more required field
   but its licence census failed because 18 pre-existing `.claude/worktrees/*/LICENSE.md` files sit outside `LICENSE/`;
   those worktrees were not changed or removed. Mutation testing, feature-gated Keycloak/Fluvio suites, the load test,
   and UI/matcher coverage were not run.
+
+## Production readiness audit follow-up (2026-11-25, assessed 2026-11-29)
+
+Source: [docs/audits/production-readiness-2026-11-25.md](docs/audits/production-readiness-2026-11-25.md). Its items 2, 3, 6 and 7
+are built (commits `14943f82`, `9c6d975b`, `fd3325f2`, `ff45b903`, `e61d7be3`). The open items follow, in the audit's order.
+The audit's advice, in short: a single-customer, single-node web pilot with low-sensitivity data; hold unattended production
+until PR-1 is done.
+
+- [ ] **PR-1 (M) — Release publishes only a commit that passed CI (P1).** Every registry write and release publication in
+  `.github/workflows/release.yml` depends on a successful `ci-ok` run for the tag's resolved commit (workflow-runs API, filtered by
+  workflow and head SHA). **Acceptance:** a non-publishing test covers successful, absent, pending, failed, cancelled and
+  different-commit results; release evidence records the run URL, tested SHA and image digest. The owner separately requires
+  `ci-ok` on `main` (branch protection; not a commit). **Check:** `python3 scripts/check-actions-pinned.py`.
+- [ ] **PR-4 (M) — Deployment identity binding (P1 for hosted customers; SA-21, SA-R13).** The stored customer identifier survives
+  backup and restore; a mismatched start or operator task refuses before tenant data or migrations are touched; concurrent first
+  starts cannot set two identities; the Compose default `local-stack` no longer gives two installations one name. Cover an upgrade
+  from an unmarked database and the rename path, and two disposable customer fixtures.
+- [ ] **PR-5 (M) — One session refresh per token generation (P1 for direct OIDC).** In `src/lib/server/oidc-session.ts` and
+  `session-store.ts`: simultaneous callers (also across two replicas on Redis) share one refresh; idle touches change activity
+  metadata only; a stale completion cannot overwrite or delete a newer session. **Check:**
+  `pnpm exec vitest run tests/unit/oidc.test.ts tests/unit/session-store.test.ts`, with and without Redis.
+- [ ] **PR-8 (M) — One signed-in workflow against the real API (P2).** A CI browser test signs in with a deterministic issuer,
+  opens a seeded plan, changes a risk with a reason, reloads and sees the persisted history; an identity outside a private plan
+  cannot. Disposable PostgreSQL, normal authorization. Also: the risk-history endpoint returns bounded pages (older entries
+  reachable; the paging census no longer exempts it), and an unavailable history is told apart from an empty one.
+- [ ] **PR-9 (M) — A measured operating envelope (P2).** State topology, dataset, hardware, auth, latency percentiles, error rate and
+  resource peak; add a duplicate-check p99 check to `scripts/load-test.mjs`; measure candidate retrieval as volume grows; reconcile
+  the horizontal-scaling claims in `operations/commitments.md` with the single-node `operations/deployment.md`; correct the
+  "spec-only" introduction of the NFR document. Demonstrate cross-replica search, artifacts and single job execution before any
+  replica commitment.
+- [ ] **PR-A (S) — Acceptance evidence that no commit supplies.** A restore of an encrypted backup at representative size with a
+  seeded attachment checked through its restored row; a rescore walk-through with operators (keyboard and screen-reader users
+  included); named primary and backup operators. Owner: the deployment operator and the service owner.

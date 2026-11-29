@@ -531,6 +531,11 @@
           "description": "Source-based assessment of a health-board pilot, cutover decisions, customer isolation and outcome measurement"
         },
         {
+          "title": "Production readiness audit, 25 November 2026",
+          "path": "docs/audits/production-readiness-2026-11-25.md",
+          "description": "Prioritized engineering tasks, acceptance cases and production pilot evidence across the service, matcher, web UI and native apps"
+        },
+        {
           "title": "Path to production: the evidence",
           "path": "governance/production-readiness.md",
           "description": "The evidence behind the path to production: what is strong, what is not done yet"
@@ -700,6 +705,11 @@
     {
       "title": "Project documents",
       "links": [
+        {
+          "title": "Frequently asked questions",
+          "path": "docs/faq/index.md",
+          "description": "Answers for portfolio users on getting started, importing work, delivery, reporting and sharing"
+        },
         {
           "title": "README",
           "path": "README.md",

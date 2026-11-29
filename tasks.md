@@ -3784,11 +3784,12 @@ The name is **public product roadmap** throughout, because "roadmap" already mea
   decision it rests on and its date. **Acceptance:** every row cites a decision that exists, a check fails a row whose link is
   dead, and `governance/dpia.md` points at it. Not covered: sign-off by anyone other than the owner, and risks not yet
   accepted (those stay open questions).
-- [ ] **RE-24 (S) — State and test that email never joins a token to a person.** `claims_from` keys on `sub`. **Acceptance:**
+- [x] **RE-24 (S) — State and test that email never joins a token to a person.** `claims_from` keys on `sub`. **Acceptance:**
   a request or unit test shows two tokens with the same email and different `sub` (or the same `sub` from another `iss`) are two
   people, or the gap is recorded and fixed; `operations/sign-in-with-entra.md` says so in a sentence, and that Entra ID tokens
   carry no `email_verified`, so a multi-tenant or personal-account registration is never trusted. Either half may end as a note.
   Not covered: the `acrs` step-up claim (a deployment's Conditional Access decision) and federated workload identity (hosting).
+  **Built 2026-11-29.** `tests/identity_key.rs` (3 tests, no database): two tokens with one email and two `sub`s are two callers; a source scan fails a read of `claims.email` outside `src/auth/oidc.rs` and tests, shown against a planted line. NFR-18 and `operations/sign-in-with-entra.md` say it. **Not covered:** an email read under another name, or by SQL; the same `sub` from a second issuer (one issuer is configured, so it is refused at verification).
 - [ ] **RE-25 (S, docs) — Check the guides are a rulebook.** A test (CI, no database) that each `AGENTS.md` has a sibling
   `CLAUDE.md` that only imports it, that no guide exceeds a stated size, and that the repository paths a guide names exist.
   **Acceptance:** shown to fail on a planted fault each; the limit is chosen from today's sizes (root 10 KB, service 27 KB, UI

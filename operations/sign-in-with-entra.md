@@ -81,6 +81,11 @@ tells Keycloak to treat Entra's address as verified. That is correct for a
 **single-tenant** registration whose directory you control; do not turn it on for
 a multi-tenant or personal-account registration.
 
+**A person is the `sub`, not the address.** The service keys a caller on the token's `sub` and uses the e-mail only for display
+and audit; two tokens with one address and different `sub` are two callers (`tests/identity_key.rs`). The issuer is a single
+configured value, so a `sub` from another issuer is refused at verification, not keyed apart. Not decided here: the `acrs`
+step-up claim, a Conditional Access choice of the deployment.
+
 **Role mappers** (identity provider, Mappers, type *Claim to Role*, sync mode
 force): `claim: roles`, `claim value: Portfolio.Editor`, `role: editor`; and
 `Portfolio.Admin` to `root`. These are the only route from an Entra role to a

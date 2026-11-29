@@ -19,6 +19,8 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 29 November (DHCW roadmaps, a third reading)
 
+- RE-20 built: AGENTS.md rule 6 and the pull request template ask for a delivery record. Not enforced by any check.
+
 - RE-19 closed as a note, no code: route policy is already censused; "last administrator" does not apply (administrators are IdP claims); refusal codes have no registry, so a check against OpenAPI is a design task, not added.
 
 - RE-22 built after OQ-22 was decided yes: access confirmations (see the service changelog). RE-21 and RE-23 to RE-25 built the same day.

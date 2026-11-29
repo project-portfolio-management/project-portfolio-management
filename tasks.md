@@ -3759,13 +3759,14 @@ The name is **public product roadmap** throughout, because "roadmap" already mea
   **Acceptance:** each is confirmed as present, or added; where present, say where. Either may end as a note. Not covered:
   forced row-level security as a backstop for private plans, which is a design question for a later task.
   **Closed as a note 2026-11-29; no code.** (a) Route policy is present: `plan-guard-census.txt` declares every route outside the plan guard and `plan_access.rs` test `every_route_outside_the_guard_is_declared` fails an undeclared one. "The last administrator cannot be removed" does not apply: administrators are an identity-provider role claim, not rows the service holds, so the service cannot remove one. The nearest rule is deliberate: removing a plan's last role member turns that plan's enforcement off (`plan_roles.rs` `remove`). (b) Not present and not added: refusal codes are free strings at each call site (`own_grant`, `no_standing_grant`, `cycle`, `no_buffer` and others), with no registry, so a test cannot say which one the OpenAPI document omits. A fix is a design task (one enum of codes, then a check); open it only if clients start to switch on codes. Not verified: that no other route lacks an access policy outside the census's own notion of one.
-- [ ] **RE-20 (S, docs) — A record for each delivery.** A short rule in AGENTS.md: a change that was delivered by an agent
+- [x] **RE-20 (S, docs) — A record for each delivery.** A short rule in AGENTS.md: a change that was delivered by an agent
   leaves, in its pull request, the models used, what each review found, what was declined and why, anything found after
   review, and what it cannot show. Retro lessons go to the agent files. **Acceptance:** the rule is in AGENTS.md and the pull
   request template asks for it. Two rules from the third reading (lesson 24): a fix commit is re-read by a reviewer who did not
   write it (five of 63 accepted findings in DHCW's run were regressions a fix introduced), and the agent that delivered does not
   grade the review of its own work. No tooling. Not covered: counting tokens or cost, which DHCW's records also leave out where the
   tool does not expose them.
+  **Built 2026-11-29:** AGENTS.md rule 6 and the pull request template's `AI tools` section. **Not done:** nothing checks a pull request carries the record, and no past delivery was back-filled; `agents/` gained no lesson text.
 - [x] **RE-21 (S) — Ban fixed pauses in tests; wait on state.** A lint rule in the UI (no `waitForTimeout`, no `setTimeout`
   or timer promise in a test or helper, no `networkidle`), and for the service a census test over `tests/` that fails a sleep
   not on a short list, each entry stating what it waits for and why no event can be awaited. **Acceptance:** the rule fails a

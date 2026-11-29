@@ -20,4 +20,9 @@ or a migration. Write "nothing" if nothing. -->
 
 ## AI tools
 
-<!-- Which tool, and what it did, or "none" (AI_STATEMENT.md). -->
+<!-- Which tool, and what it did, or "none" (AI_STATEMENT.md). If an agent delivered this change, also say:
+- the models used;
+- what each review found, and what was declined and why;
+- anything found after review;
+- what this change cannot show.
+A fix commit is re-read by a reviewer who did not write it; the agent that delivered does not grade the review of its own work. -->

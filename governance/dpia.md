@@ -92,6 +92,8 @@ is what exists today; every claim points at a test, a route or a document.
 
 *Add risks specific to your organization:* ‹buyer›
 
+Risks the project owner has accepted for the software itself (sign-in, MFA, public reader, translations) are in [accepted risks](accepted-risks.md).
+
 ## 6. Individuals' rights, and how to meet each
 
 | Right | How |

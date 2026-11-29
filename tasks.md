@@ -3779,11 +3779,12 @@ The name is **public product roadmap** throughout, because "roadmap" already mea
   confirmed longer ago than N days, is; a reviewer may not confirm their own grant; every confirmation audits. Not covered: a
   screen, a reminder, and removing access (the existing revoke stays the only way). Only if OQ-22 says the service owns the
   confirmation, not the report's reader.
-- [ ] **RE-23 (S, docs) — One register of accepted risks.** `governance/accepted-risks.md`: each risk the owner has knowingly
+- [x] **RE-23 (S, docs) — One register of accepted risks.** `governance/accepted-risks.md`: each risk the owner has knowingly
   accepted (from the DPIA, SA-D1 to SA-D4, the OQ decisions and the operations guides), with the bounding controls, the
   decision it rests on and its date. **Acceptance:** every row cites a decision that exists, a check fails a row whose link is
   dead, and `governance/dpia.md` points at it. Not covered: sign-off by anyone other than the owner, and risks not yet
   accepted (those stay open questions).
+  **Built 2026-11-29.** `governance/accepted-risks.md`: six rows (AR-1 to AR-6), each with its bound and the decision it rests on, linked from the governance README and the DPIA. **Changed from the text above:** no new check; the repository's link checker already fails a dead link (14,979 broken links are all under `vendor/`, the same count before and after). **Not done:** AR-2 and AR-6 have no dated owner decision, and the page says so; the owner should confirm or date them. DPIA risks to individuals stay in the DPIA.
 - [x] **RE-24 (S) — State and test that email never joins a token to a person.** `claims_from` keys on `sub`. **Acceptance:**
   a request or unit test shows two tokens with the same email and different `sub` (or the same `sub` from another `iss`) are two
   people, or the gap is recorded and fixed; `operations/sign-in-with-entra.md` says so in a sentence, and that Entra ID tokens

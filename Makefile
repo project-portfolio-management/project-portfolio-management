@@ -151,7 +151,7 @@ test-benchmarks:
 	./bin/test-benchmarks
 
 ##
-# make test-coverage: Measure test coverage of the service workspace (cargo-tarpaulin; with DB_URL set, the database suites too).
+# make test-coverage: Measure test coverage of the service workspace (cargo-llvm-cov; with DB_URL set, the database suites too).
 ##
 .PHONY: test-coverage
 test-coverage:

@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Summarize a cargo-tarpaulin JSON report by crate, and name the least-covered files.
+"""Summarize a cargo-llvm-cov JSON report by crate, and name the least-covered files.
 
     python3 scripts/coverage-summary.py [REPORT] [--least N] [--min-lines M] [--crate NAME] [--markdown]
 
-REPORT defaults to project-portfolio-management-service-with-rust/target/coverage/tarpaulin-report.json, which
-`make coverage` (tarpaulin.toml) and CI's `coverage` job (tarpaulin-db.toml) write. The crates are told apart by
+REPORT defaults to project-portfolio-management-service-with-rust/target/coverage/llvm-cov-report.json, which
+`make coverage` (llvm-cov.sh) and CI's `coverage` job (llvm-cov.sh --db) write. The crates are told apart by
 directory: `domain/src` (the domain crate), `datetime/src`, `migration/src`, and the service's own `src`.
 `--least N` lists the N files with the lowest line coverage (of those with at least M coverable lines, default 20),
 for every crate or for `--crate`. `--markdown` writes tables instead of plain text (CI appends them to the job
@@ -26,7 +26,7 @@ CRATES = [
 
 
 def relative(path):
-    """The file's path relative to the service directory (tarpaulin writes absolute paths, as a list or a string)."""
+    """The file's path relative to the service directory (llvm-cov writes absolute paths)."""
     text = "/".join(path) if isinstance(path, list) else str(path)
     text = text.replace("//", "/")
     marker = SERVICE + "/"
@@ -45,7 +45,7 @@ def pct(covered, coverable):
 
 
 def main():
-    default = Path(__file__).resolve().parent.parent / SERVICE / "target/coverage/tarpaulin-report.json"
+    default = Path(__file__).resolve().parent.parent / SERVICE / "target/coverage/llvm-cov-report.json"
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("report", nargs="?", default=str(default))
     ap.add_argument("--least", type=int, default=0)
@@ -61,9 +61,10 @@ def main():
         return 2
 
     files = []
-    for f in report.get("files", []):
-        rel = relative(f["path"])
-        files.append((rel, crate_of(rel), int(f.get("covered", 0)), int(f.get("coverable", 0))))
+    for f in (report.get("data") or [{}])[0].get("files", []):
+        rel = relative(f["filename"])
+        lines = f.get("summary", {}).get("lines", {})
+        files.append((rel, crate_of(rel), int(lines.get("covered", 0)), int(lines.get("count", 0))))
 
     totals = {}
     for _, crate, cov, able in files:

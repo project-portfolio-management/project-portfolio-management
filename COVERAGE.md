@@ -1,20 +1,22 @@
 # Test coverage
 
 How much of the service workspace's code the tests run, measured with
-[cargo-tarpaulin](https://github.com/xd009642/tarpaulin), and where tests are most needed. The numbers come from real
+[cargo-llvm-cov](https://github.com/taiki-e/cargo-llvm-cov), and where tests are most needed. The numbers come from real
 runs; what was not measured is said. **No threshold is set**: this page is the baseline, and a gate (a
 `fail-under` figure, per crate or overall) is for the maintainers to decide.
+
+**Re-measured with cargo-llvm-cov (2026-11-29), `llvm-cov.sh --db`: 95.96% of lines (96,418 of 100,477): domain 98.88%, datetime 97.69%, migration 97.89%, service 94.64%.** The historical figures below were measured with cargo-tarpaulin and its denominator; the two tools count lines a little differently, so they are not directly comparable.
 
 ## What is measured, and how
 
 | | |
 |---|---|
-| Tool | cargo-tarpaulin 0.37.6 (published 2026-11-05), installed with `cargo install cargo-tarpaulin --version 0.37.6 --locked` |
+| Tool | cargo-llvm-cov 0.9.1, installed with `cargo install cargo-llvm-cov --version 0.9.1 --locked` (it replaced cargo-tarpaulin) |
 | Code | the service workspace (`project-portfolio-management-service-with-rust`): the service, the domain, datetime and migration crates. The matcher and the UI are not measured |
 | Metric | line coverage: lines run at least once over lines that can run |
 | Engine | LLVM source-based coverage (`-C instrument-coverage`), on macOS and Linux alike |
-| Configuration | [`tarpaulin.toml`](project-portfolio-management-service-with-rust/tarpaulin.toml) (no database) and [`tarpaulin-db.toml`](project-portfolio-management-service-with-rust/tarpaulin-db.toml) (the database suites too) |
-| Reports | `target/coverage/` in the service directory (ignored): `tarpaulin-report.html`, `lcov.info`, `tarpaulin-report.json` |
+| Configuration | [`llvm-cov.sh`](project-portfolio-management-service-with-rust/llvm-cov.sh) (no database), and `llvm-cov.sh --db` (the database suites too) |
+| Reports | `target/coverage/` in the service directory (ignored): `html/index.html`, `lcov.info`, `llvm-cov-report.json` |
 | Summary | `python3 scripts/coverage-summary.py [--least N] [--crate NAME] [--markdown]`, totals by crate from the JSON report |
 
 ```bash
@@ -23,8 +25,8 @@ make coverage        # unit tests and the database-free integration tests (cargo
 make coverage-db     # the same and both database suites; needs Postgres and DB_URL (use a throwaway database)
 ```
 
-Each section of a configuration file is one run, and tarpaulin merges the runs into one report: the unit tests
-(`--workspace --lib`), the integration binary without a database (`--test main`), and in `tarpaulin-db.toml` the
+Each run of `llvm-cov.sh` adds to one profile, and `cargo llvm-cov report` merges them into one report: the unit tests
+(`--workspace --lib`), the integration binary without a database (`--test main`), and with `--db` the
 request suites (`requests:: --ignored --test-threads=1`) and every other database suite (`--ignored
 --test-threads=1 --skip requests:: --skip load_test::`), exactly as CI's `api-db` job splits them.
 
@@ -33,16 +35,16 @@ figures comparable. More to the point, the suites that change process-wide state
 of the test binary (`axa_test::own_process!`, wrapped in `tests/main.rs`): LLVM's runtime writes a profile from every process (`%m-%p`), while
 ptrace sees a child only with `--follow-exec`, and slower.
 
-**Left out of the denominator** (each with its reason in `tarpaulin.toml`): integration-test code (`tests/`,
+**Left out of the denominator** (each with its reason in `llvm-cov.sh`): integration-test code (`tests/`,
 `domain/tests/`), the Criterion benches, the cargo-fuzz targets, `migration/build.rs`, the generated
 `src/openapi_bodies.rs`, the four unit-test modules kept in files of their own (`src/auth/tests.rs`,
 `src/auth/area_tests.rs`, `src/tba/tests.rs`, `src/datetime/golden.rs`) and anything under `target/`. Test functions
-inside a source file are left out by tarpaulin itself. A test, `tests/coverage_config.rs`, keeps the two files'
+inside a source file are left out by `llvm-cov.sh`'s exclusion regex. A test, `tests/coverage_config.rs`, keeps the two files'
 exclusion lists identical and refuses an exclusion that names nothing.
 
 **Not measured:** the `keycloak` and `fluvio` features (built with default features only, so their code is not
 compiled); the `keycloak_container` and `fluvio_relay` suites (they need Podman or a broker); `load_test` (it needs a
-running service); doctests; branch coverage (tarpaulin does not implement it).
+running service); doctests; branch coverage (not enabled).
 
 ## Baseline (measured 2026-11-18)
 
@@ -165,14 +167,13 @@ None of these tests were written in this change.
 
 ## In CI
 
-The `coverage` job in [`ci.yml`](.github/workflows/ci.yml) runs `cargo tarpaulin --locked --config
-tarpaulin-db.toml` on Ubuntu against a PostgreSQL 18 service container (as `api-db` does), prints the totals by
+The `coverage` job in [`ci.yml`](.github/workflows/ci.yml) runs `./llvm-cov.sh --db` on Ubuntu against a PostgreSQL 18 service container (as `api-db` does), prints the totals by
 crate and the least-covered files, writes them to the job summary, and uploads `target/coverage/` as the
-`coverage-api` artifact (30 days). It fails only if tarpaulin or a test fails, never on a figure.
+`coverage-api` artifact (30 days). It fails only if cargo-llvm-cov or a test fails, never on a figure.
 
 It runs on every push and pull request, beside the other jobs, rather than weekly: locally the full run took under
 ten minutes after the build, and CI's longest job (the UI, about 30 minutes) already sets the wall-clock time, so a
 coverage job in parallel adds runner time but not waiting. It is **not** part of `ci-ok`: a failing test already fails
 `api` or `api-db`, so the coverage job would only add a second, slower report of the same failure, and a fault in
-tarpaulin itself (not in the code) would block merging. Make it a required check, and set a threshold, when a gate is
+cargo-llvm-cov itself (not in the code) would block merging. Make it a required check, and set a threshold, when a gate is
 decided. **Not verified:** the job's run time and figures on a GitHub runner (it has not run in CI yet).

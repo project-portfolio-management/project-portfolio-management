@@ -114,11 +114,11 @@ jobs:
         run: "cargo nextest run --profile db --test main --run-ignored only -E 'not test(/^requests::/) and not test(/^load_test::/)'"
 
   coverage:
-    name: API test coverage (cargo-tarpaulin, LLVM engine, the database suites included)
+    name: API test coverage (cargo-llvm-cov, the database suites included)
     # Line coverage of the service's workspace (the service, the domain, datetime and migration crates) by the unit
-    # tests, the database-free integration tests and both database suites, merged into one report: tarpaulin-db.toml
+    # tests, the database-free integration tests and both database suites, merged into one report: llvm-cov.sh --db
     # (which explains the engine and every file left out). No threshold is set yet (COVERAGE.md), so this job fails
-    # only if tarpaulin or a test fails, never on a coverage figure. The reports (HTML, lcov, JSON) are uploaded and
+    # only if cargo-llvm-cov or a test fails, never on a coverage figure. The reports (HTML, lcov, JSON) are uploaded and
     # the totals by crate written to the job summary.
     runs-on: ubuntu-latest
     timeout-minutes: 60
@@ -150,10 +150,10 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: ${{ env.API }}
-      - name: Install cargo-tarpaulin
-        run: cargo install cargo-tarpaulin --version 0.37.6 --locked
+      - name: Install cargo-llvm-cov
+        run: cargo install cargo-llvm-cov --version 0.9.1 --locked
       - name: Coverage (unit, DB-free integration, request suites, other database suites)
-        run: cargo tarpaulin --locked --config tarpaulin-db.toml
+        run: ./llvm-cov.sh --db
       - name: Totals by crate, and the least-covered files
         if: always()
         run: |

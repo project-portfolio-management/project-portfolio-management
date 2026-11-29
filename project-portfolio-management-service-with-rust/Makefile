@@ -15,16 +15,16 @@ test:
 	cargo nextest run --workspace --lib
 	cargo nextest run --test main
 
-# Test coverage with cargo-tarpaulin 0.37.6 (install: cargo install cargo-tarpaulin --version 0.37.6 --locked): the
-# workspace's unit tests and the database-free integration tests, as tarpaulin.toml sets them out (LLVM engine; its
-# comments say what is left out of the denominator and why). Reports in target/coverage/ (HTML, lcov, JSON); the
+# Test coverage with cargo-llvm-cov (install: cargo install cargo-llvm-cov --locked): the workspace's unit tests and
+# the database-free integration tests, as llvm-cov.sh sets them out (its comments say what is left out of the
+# denominator and why). Reports in target/coverage/ (HTML, lcov, JSON); the
 # summary by crate is scripts/coverage-summary.py. No threshold is set (COVERAGE.md).
 coverage:
-	cargo tarpaulin --locked
+	./llvm-cov.sh
 	python3 ../scripts/coverage-summary.py
 
-# The same with the database suites (tarpaulin-db.toml), as CI's coverage job runs it. Needs Postgres and DB_URL
+# The same with the database suites (llvm-cov.sh --db), as CI's coverage job runs it. Needs Postgres and DB_URL
 # (see AGENTS.md, Testing); use a throwaway database.
 coverage-db:
-	cargo tarpaulin --locked --config tarpaulin-db.toml
+	./llvm-cov.sh --db
 	python3 ../scripts/coverage-summary.py

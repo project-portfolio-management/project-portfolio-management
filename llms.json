@@ -743,7 +743,7 @@
         {
           "title": "Test coverage",
           "path": "COVERAGE.md",
-          "description": "Line coverage of the service workspace by its tests (cargo-tarpaulin), the baseline and where tests are most needed"
+          "description": "Line coverage of the service workspace by its tests (cargo-llvm-cov), the baseline and where tests are most needed"
         },
         {
           "title": "News",

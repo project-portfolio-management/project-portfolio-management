@@ -35,13 +35,13 @@ base="${DB_URL%/*}"
 scratch="ppm_restore_test_$(date -u +%Y%m%d%H%M%S)_$$"
 SCRATCH_URL="$base/$scratch"
 WORK="$(mktemp -d)"
+trap 'rm -rf "$WORK"' EXIT
 cleanup() {
   if [ "$KEEP" = 1 ]; then echo "kept scratch database: $SCRATCH_URL"; else
     $PSQL "$base/postgres" -qc "drop database if exists \"$scratch\"" >/dev/null 2>&1 || true
   fi
   rm -rf "$WORK"
 }
-trap cleanup EXIT
 
 fail() { echo "RESTORE TEST FAILED: $*" >&2; exit 1; }
 
@@ -51,8 +51,9 @@ out="$("$HERE/backup.sh" -o "$WORK/backups" | tail -1)"
 
 echo "2/5 restoring into scratch database $scratch ..."
 $PSQL "$base/postgres" -qc "create database \"$scratch\"" || fail "cannot create the scratch database"
+trap cleanup EXIT
 # A drill always extracts locally, even if the deployment has a live restore hook.
-ARTIFACT_UNTAR_CMD= "$HERE/restore.sh" "$out" "$SCRATCH_URL" -a "$WORK/artifacts" >/dev/null || fail "restore failed"
+ARTIFACT_UNTAR_CMD='' "$HERE/restore.sh" "$out" "$SCRATCH_URL" -a "$WORK/artifacts" >/dev/null || fail "restore failed"
 
 echo "3/5 comparing migration history ..."
 # Both histories: sqlx's, and SeaORM's, which a database migrated before the move to sqlx keeps.

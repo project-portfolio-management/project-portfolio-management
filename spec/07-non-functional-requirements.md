@@ -155,7 +155,9 @@ Main X Index aims at. The entity is **spec-only; no code exists yet**
   with the scripts' own guarantee distinguished from what point-in-time
   recovery adds. A restore is **tested automatically**: a CI job restores a
   `pg_dump` into a fresh database, checks it against the source and runs the
-  test suite against it. For both plain and encrypted backups the drill extracts an archived
+  test suite against it. The drill may drop or report a retained scratch database only after its
+  own `CREATE DATABASE` succeeds. A backup failure or name collision leaves existing databases intact.
+  For both plain and encrypted backups the drill extracts an archived
   artifact store into a scratch directory and checks its file count against the manifest.
   For a local store it also compares paths and file contents against the quiescent source.
   For a store supplied by `ARTIFACT_TAR_CMD`, only the archive and count are available to the drill.

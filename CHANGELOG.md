@@ -16,6 +16,12 @@ It is pre-1.0; the first release cut from the root release workflow is
 [0.2.0](#020---2026-10-21) (tag `v0.2.0`). Dates are 2026.
 
 
+## 29 November (restore drill cleanup)
+
+- The restore drill now drops or reports keeping a scratch database only after it creates one.
+  A PostgreSQL 18.7 drill verified that an existing database survives a name collision and that
+  successful runs drop or retain their database as requested. Hosted recovery remains unverified.
+
 ## 28 November (backup age monitoring)
 
 - The backup-age check now fails on the first second beyond the configured recovery limit and

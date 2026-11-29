@@ -3791,11 +3791,12 @@ The name is **public product roadmap** throughout, because "roadmap" already mea
   carry no `email_verified`, so a multi-tenant or personal-account registration is never trusted. Either half may end as a note.
   Not covered: the `acrs` step-up claim (a deployment's Conditional Access decision) and federated workload identity (hosting).
   **Built 2026-11-29.** `tests/identity_key.rs` (3 tests, no database): two tokens with one email and two `sub`s are two callers; a source scan fails a read of `claims.email` outside `src/auth/oidc.rs` and tests, shown against a planted line. NFR-18 and `operations/sign-in-with-entra.md` say it. **Not covered:** an email read under another name, or by SQL; the same `sub` from a second issuer (one issuer is configured, so it is refused at verification).
-- [ ] **RE-25 (S, docs) — Check the guides are a rulebook.** A test (CI, no database) that each `AGENTS.md` has a sibling
+- [x] **RE-25 (S, docs) — Check the guides are a rulebook.** A test (CI, no database) that each `AGENTS.md` has a sibling
   `CLAUDE.md` that only imports it, that no guide exceeds a stated size, and that the repository paths a guide names exist.
   **Acceptance:** shown to fail on a planted fault each; the limit is chosen from today's sizes (root 10 KB, service 27 KB, UI
   24 KB), not guessed. Measure first, with no edit to a guide: which carry status narrative, task IDs or "(owner, date)" stamps.
   Not covered: judging a rule's worth, which stays a review. Do not remove a rule to meet a limit without the owner.
+  **Built 2026-11-29.** `scripts/check-agent-guides.py` (with `--self-test`, which plants four faults), in `scripts/pre-push.sh` and CI's `pins` job; `spec/local-ci-cd.md`. **Measured first:** five of six guides had no sibling `CLAUDE.md` (only the root had one), so Claude Code did not load a nested guide; five one-line `CLAUDE.md` files now import them. One dead path (`agents/share/...`, said to be outside the repository) is allowed by that wording. Limits 12 KB root and 32 KB others, from today's 10, 24 and 27 KB. **Not done:** the count of status narrative, task IDs and dated stamps in the guides (about 4 task IDs and 6 dates found by `grep`, none judged), and no rule was removed. **Not verified:** CI's `pins` job with the new step has not run.
 
 ## Supplier assurance (SA-n, [spec/supplier-assurance.md](spec/supplier-assurance.md)), proposed 2026-11-20
 

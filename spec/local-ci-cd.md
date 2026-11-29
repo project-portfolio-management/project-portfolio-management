@@ -109,3 +109,7 @@ Read on 2026-11-04. These are search results and vendor pages, not trials: the c
 ## Decision
 
 LC-D1 (proposed, 2026-11-04). Run CI locally first and record the result as an attestation and a commit status; narrow hosted CI to a weekly clean room, tags and manual dispatch.
+
+**Agent guides (RE-25).** `scripts/check-agent-guides.py` fails a tracked `AGENTS.md` with no sibling `CLAUDE.md` that holds only
+`@AGENTS.md`, a root guide over 12 KB or another over 32 KB, or a backticked repository path that does not exist. It runs in the
+pre-push gate and CI's `pins` job; `--self-test` plants each fault. It does not judge whether a rule belongs in a guide.

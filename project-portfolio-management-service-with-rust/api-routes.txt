@@ -1,5 +1,6 @@
 GET /api-docs/openapi.json
 GET /api/access-review
+POST /api/access-review/confirmations
 POST /api/actions/{pid}/convert
 GET /api/admin/subjects/{subject}
 POST /api/admin/subjects/{subject}/erase

@@ -559,6 +559,7 @@ impl HiddenScope {
             value_points,
             time_entry_costs,
             adoption_snapshots,
+            access_confirmations,
             workflows,
         );
         // The items of a hidden plan's canvases.

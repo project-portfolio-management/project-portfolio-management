@@ -9,6 +9,14 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Added — a record that access was confirmed (RE-22)
+
+- `POST /api/access-review/confirmations` records that a named administrator looked at a standing grant and kept it; the access
+  review counts a grant as due when it has gone `older_than_days` since it was granted or last confirmed, and reports who
+  confirmed it and when. A reviewer cannot confirm their own grant, and a grant that does not stand cannot be confirmed. Migration
+  `20261129000119_access_confirmations`. Not built: a screen, a reminder, a six-month default (it stays 365 days). The own-grant
+  refusal is unit-tested, not tested through a signed token.
+
 ### Fixed — concurrent edits to a risk
 
 - A mitigation or impact edit could restore an old probability after a concurrent rescore and record

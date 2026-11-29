@@ -3691,6 +3691,58 @@
         ]
       }
     },
+    "/api/access-review/confirmations": {
+      "post": {
+        "description": "`POST /api/access-review/confirmations` — a named reviewer looked at a standing grant and kept it. Append-only, audited.  A reviewer cannot confirm their own grant. A grant that does not stand (never granted, or revoked since) is a `409`: confirming it would make a removed access look reviewed. Removing access stays `POST /api/plans/{pid}/access-records`.",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "description": "Body of `POST /api/access-review/confirmations`.",
+                "properties": {
+                  "access": {
+                    "description": "The access, as it was recorded (compared without case).",
+                    "type": "string"
+                  },
+                  "note": {
+                    "default": null,
+                    "description": "An optional note, at most 500 characters.",
+                    "nullable": true,
+                    "type": "string"
+                  },
+                  "person_ref": {
+                    "description": "The person who holds it, as a `person:` or `worker:` reference.",
+                    "type": "string"
+                  },
+                  "plan_pid": {
+                    "description": "The plan the grant is on.",
+                    "format": "uuid",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "plan_pid",
+                  "person_ref",
+                  "access"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK; the response shape is not documented yet."
+          }
+        },
+        "summary": "`POST /api/access-review/confirmations` — a named reviewer looked at a standing grant and kept it",
+        "tags": [
+          "access_review"
+        ]
+      }
+    },
     "/api/actions/{pid}/convert": {
       "post": {
         "description": "Actions convert into the work stores that already exist rather than becoming a fifth one. Created into the workflow-initial state of the control's own plan, carrying the action's description as the task title. With ?to=issue it raises an issue in the issues register instead (kind concern, severity med, owner and due date from the action, the description as title and in the text) and records converted_issue_pid. An action converts once, to one or the other.",

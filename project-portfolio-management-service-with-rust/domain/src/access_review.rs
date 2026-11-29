@@ -36,6 +36,25 @@ pub struct Entry {
     pub note: Option<String>,
 }
 
+/// One confirmation: a named reviewer looked at a standing grant on a day and kept it (RE-22).
+///
+/// Removing access stays a `revoked` ledger entry; a confirmation only says the grant was looked at.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Confirmation {
+    /// Row id (breaks a tie between two confirmations on the same day).
+    pub id: i64,
+    /// The plan.
+    pub plan_pid: Uuid,
+    /// The person.
+    pub person_ref: String,
+    /// What access, in words.
+    pub access: String,
+    /// The day it was confirmed.
+    pub confirmed_on: Date,
+    /// Who confirmed it.
+    pub confirmed_by: Option<String>,
+}
+
 /// One grant that stands today.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Standing {
@@ -43,13 +62,23 @@ pub struct Standing {
     pub entry: Entry,
     /// Calendar days since it was granted.
     pub age_calendar_days: i64,
-    /// Whether it is old enough to review.
+    /// The latest confirmation made on or after the grant (an earlier one belongs to a grant since revoked and made again).
+    pub confirmation: Option<Confirmation>,
+    /// Calendar days since the grant was last looked at: since the confirmation, else since the grant.
+    pub review_age_calendar_days: i64,
+    /// Whether the grant has gone `stale_days` without being granted or confirmed.
     pub review_due: bool,
 }
 
-/// The grants that stand at `today`, oldest first. `stale_days` is the review age in calendar days.
+/// The grants that stand at `today`, longest unreviewed first. `stale_days` is the review age in calendar days; a grant is due
+/// when it has gone that long since it was granted or last confirmed, whichever is later.
 #[must_use]
-pub fn standing(entries: &[Entry], today: Date, stale_days: i64) -> Vec<Standing> {
+pub fn standing(
+    entries: &[Entry],
+    confirmations: &[Confirmation],
+    today: Date,
+    stale_days: i64,
+) -> Vec<Standing> {
     let mut latest: BTreeMap<(Uuid, String, String), &Entry> = BTreeMap::new();
     for e in entries {
         let key = (
@@ -69,16 +98,33 @@ pub fn standing(entries: &[Entry], today: Date, stale_days: i64) -> Vec<Standing
         .filter(|e| e.action == "granted")
         .map(|e| {
             let age = (today - e.recorded_on).num_days().max(0);
+            let access = e.access.trim().to_lowercase();
+            let confirmation = confirmations
+                .iter()
+                .filter(|c| {
+                    c.plan_pid == e.plan_pid
+                        && c.person_ref == e.person_ref
+                        && c.access.trim().to_lowercase() == access
+                        && c.confirmed_on >= e.recorded_on
+                })
+                .max_by_key(|c| (c.confirmed_on, c.id))
+                .cloned();
+            let reviewed = confirmation
+                .as_ref()
+                .map_or(e.recorded_on, |c| c.confirmed_on);
+            let review_age = (today - reviewed).num_days().max(0);
             Standing {
                 entry: e.clone(),
                 age_calendar_days: age,
-                review_due: age >= stale_days,
+                confirmation,
+                review_age_calendar_days: review_age,
+                review_due: review_age >= stale_days,
             }
         })
         .collect();
     out.sort_by(|a, b| {
-        b.age_calendar_days
-            .cmp(&a.age_calendar_days)
+        b.review_age_calendar_days
+            .cmp(&a.review_age_calendar_days)
             .then(a.entry.person_ref.cmp(&b.entry.person_ref))
             .then(a.entry.id.cmp(&b.entry.id))
     });
@@ -89,7 +135,7 @@ pub fn standing(entries: &[Entry], today: Date, stale_days: i64) -> Vec<Standing
 #[must_use]
 pub fn to_csv(rows: &[Standing]) -> String {
     let mut out = String::from(
-        "plan_pid,person_ref,access,granted_on,granted_by,age_calendar_days,review_due,note,decision (keep/revoke)\n",
+        "plan_pid,person_ref,access,granted_on,granted_by,age_calendar_days,last_confirmed_on,last_confirmed_by,review_due,note,decision (keep/revoke)\n",
     );
     for r in rows {
         let e = &r.entry;
@@ -100,6 +146,13 @@ pub fn to_csv(rows: &[Standing]) -> String {
             e.recorded_on.to_string(),
             e.recorded_by.clone().unwrap_or_default(),
             r.age_calendar_days.to_string(),
+            r.confirmation
+                .as_ref()
+                .map_or_else(String::new, |c| c.confirmed_on.to_string()),
+            r.confirmation
+                .as_ref()
+                .and_then(|c| c.confirmed_by.clone())
+                .unwrap_or_default(),
             r.review_due.to_string(),
             e.note.clone().unwrap_or_default(),
             String::new(),
@@ -144,7 +197,7 @@ mod tests {
             entry(2, "person:a", "edit", "revoked", day(2, 1)),
             entry(3, "person:b", "edit", "granted", day(1, 5)),
         ];
-        let s = standing(&rows, day(10, 10), 365);
+        let s = standing(&rows, &[], day(10, 10), 365);
         assert_eq!(s.len(), 1);
         assert_eq!(s[0].entry.person_ref, "person:b");
     }
@@ -158,7 +211,7 @@ mod tests {
             entry(4, "person:c", "view", "granted", day(5, 1)),
             entry(5, "person:c", "view", "revoked", day(5, 1)),
         ];
-        let s = standing(&rows, day(10, 10), 365);
+        let s = standing(&rows, &[], day(10, 10), 365);
         assert_eq!(s.len(), 1);
         assert_eq!(s[0].entry.id, 3);
     }
@@ -170,7 +223,7 @@ mod tests {
             entry(2, "person:a", "edit", "revoked", day(2, 1)),
             entry(3, "person:a", "view", "granted", day(1, 1)),
         ];
-        let s = standing(&rows, day(10, 10), 365);
+        let s = standing(&rows, &[], day(10, 10), 365);
         assert_eq!(s.len(), 1);
         assert_eq!(s[0].entry.access, "view");
     }
@@ -181,14 +234,76 @@ mod tests {
             entry(1, "person:new", "edit", "granted", day(10, 1)),
             entry(2, "person:old", "edit", "granted", day(1, 1)),
         ];
-        let s = standing(&rows, day(10, 10), 100);
+        let s = standing(&rows, &[], day(10, 10), 100);
         assert_eq!(s[0].entry.person_ref, "person:old");
         assert_eq!(s[0].age_calendar_days, 282);
         assert!(s[0].review_due);
         assert_eq!(s[1].age_calendar_days, 9);
         assert!(!s[1].review_due);
         // Exactly at the threshold is due.
-        assert!(standing(&rows, day(10, 10), 9)[1].review_due);
+        assert!(standing(&rows, &[], day(10, 10), 9)[1].review_due);
+    }
+
+    fn confirmed(id: i64, person: &str, access: &str, on: Date) -> Confirmation {
+        Confirmation {
+            id,
+            plan_pid: Uuid::nil(),
+            person_ref: person.into(),
+            access: access.into(),
+            confirmed_on: on,
+            confirmed_by: Some("person:reviewer".into()),
+        }
+    }
+
+    #[test]
+    fn a_grant_confirmed_today_is_not_due_and_one_never_confirmed_is() {
+        let rows = vec![
+            entry(1, "person:a", "edit", "granted", day(1, 1)),
+            entry(2, "person:b", "edit", "granted", day(1, 1)),
+        ];
+        let confirms = vec![confirmed(1, "person:a", "Edit", day(10, 10))];
+        let s = standing(&rows, &confirms, day(10, 10), 183);
+        let a = s.iter().find(|x| x.entry.person_ref == "person:a").unwrap();
+        let b = s.iter().find(|x| x.entry.person_ref == "person:b").unwrap();
+        assert!(!a.review_due);
+        assert_eq!(a.review_age_calendar_days, 0);
+        assert_eq!(a.age_calendar_days, 282, "the grant's own age is unchanged");
+        assert!(b.review_due);
+        assert!(b.confirmation.is_none());
+        assert_eq!(
+            s[0].entry.person_ref, "person:b",
+            "longest unreviewed first"
+        );
+    }
+
+    #[test]
+    fn a_confirmation_goes_stale_after_the_period_and_a_regrant_discards_an_earlier_one() {
+        let rows = vec![entry(1, "person:a", "edit", "granted", day(1, 1))];
+        let old = vec![confirmed(1, "person:a", "edit", day(2, 1))];
+        assert!(!standing(&rows, &old, day(4, 1), 183)[0].review_due);
+        assert!(standing(&rows, &old, day(9, 1), 183)[0].review_due);
+        // Granted again after the confirmation: the confirmation belonged to the earlier grant.
+        let regrant = vec![
+            entry(1, "person:a", "edit", "granted", day(1, 1)),
+            entry(2, "person:a", "edit", "revoked", day(3, 1)),
+            entry(3, "person:a", "edit", "granted", day(6, 1)),
+        ];
+        let s = standing(&regrant, &old, day(6, 2), 183);
+        assert!(s[0].confirmation.is_none());
+        assert_eq!(s[0].review_age_calendar_days, 1);
+    }
+
+    #[test]
+    fn the_latest_confirmation_counts_and_another_persons_does_not() {
+        let rows = vec![entry(1, "person:a", "edit", "granted", day(1, 1))];
+        let confirms = vec![
+            confirmed(1, "person:a", "edit", day(2, 1)),
+            confirmed(2, "person:a", "edit", day(5, 1)),
+            confirmed(3, "person:b", "edit", day(9, 1)),
+        ];
+        let s = standing(&rows, &confirms, day(6, 1), 183);
+        assert_eq!(s[0].confirmation.as_ref().unwrap().id, 2);
+        assert_eq!(s[0].review_age_calendar_days, 31);
     }
 
     #[test]
@@ -196,6 +311,7 @@ mod tests {
         // Cell escaping and formula defusing are tested in `csv_cell`; this checks the review's CSV uses them.
         let rows = standing(
             &[entry(1, "=cmd()", "edit", "granted", day(1, 1))],
+            &[],
             day(10, 10),
             365,
         );

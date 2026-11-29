@@ -15,6 +15,7 @@
 # GET /api/plans/{pid}/skill-gap are covered by privacy_mw.
 GET /api-docs/openapi.json	no-plan
 GET /api/access-review	admin
+POST /api/access-review/confirmations	checks
 POST /api/actions/{pid}/convert	checks
 GET /api/admin/subjects/{subject}	admin
 POST /api/admin/subjects/{subject}/erase	admin

@@ -128,3 +128,4 @@ spec §16 once that crate is scaffolded.
   and shows what is overdue after six months. The alternative is that the report stays a report and the organization records
   confirmations in its own system. (Lean: yes, small: a person, a date and a decision per grant, and an overdue read; no
   reminder and no screen at first. That is `RE-22`. A no leaves the report as it is.)
+  (**Decided 2026-11-29 by the owner: yes.** Built as `RE-22`: `access_confirmations`, `POST /api/access-review/confirmations`.)

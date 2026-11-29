@@ -38,6 +38,8 @@ pub fn is_plain_identifier(name: &str) -> bool {
 pub const COLUMNS: &[(&str, &str)] = &[
     ("access_records", "person_ref"),
     ("access_records", "recorded_by"),
+    ("access_confirmations", "person_ref"),
+    ("access_confirmations", "confirmed_by"),
     ("allocations", "person_ref"),
     ("announcements", "author_ref"),
     ("approval_requests", "approver_ref"),

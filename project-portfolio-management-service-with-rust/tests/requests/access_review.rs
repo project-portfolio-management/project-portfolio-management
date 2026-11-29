@@ -89,3 +89,67 @@ async fn the_review_lists_only_standing_grants_oldest_first() {
     })
     .await;
 }
+
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (DB_URL); run with `cargo test -- --ignored`"]
+async fn a_confirmation_resets_the_review_clock_and_only_a_standing_grant_can_be_confirmed() {
+    super::isolate_search_index();
+    request::<App, _, _>(|request, _ctx| async move {
+        let plan: Value = request
+            .post("/api/plans")
+            .json(&json!({ "kind": "Project", "name": "Gemini" }))
+            .await
+            .json();
+        let p = plan["pid"].as_str().unwrap().to_string();
+        for (person, action) in [(ADA, "granted"), (BOB, "granted"), (BOB, "revoked")] {
+            request
+                .post(&format!("/api/plans/{p}/access-records"))
+                .json(&json!({ "person_ref": person, "access": "repo write", "action": action, "recorded_on": "2024-01-10" }))
+                .await
+                .assert_status_ok();
+        }
+        let review = || async {
+            request
+                .get(&format!("/api/access-review?plan={p}"))
+                .await
+                .json::<Value>()
+        };
+        let before = review().await;
+        assert_eq!(before["review_due"], 1, "{before}");
+        assert_eq!(before["grants"][0]["last_confirmed_on"], Value::Null);
+
+        // A grant that was revoked cannot be confirmed; neither can one never recorded; a bad reference is refused.
+        let confirm = |person: &str, access: &str| {
+            request
+                .post("/api/access-review/confirmations")
+                .json(&json!({ "plan_pid": p, "person_ref": person, "access": access }))
+        };
+        assert_eq!(confirm(BOB, "repo write").await.status_code(), 409);
+        assert_eq!(confirm(ADA, "wiki editor").await.status_code(), 409);
+        assert_eq!(confirm("ada", "repo write").await.status_code(), 422);
+
+        // Confirmed (access compared without case): no longer due, with who and when, and the grant's own age is unchanged.
+        let ok = confirm(ADA, "Repo Write").await;
+        ok.assert_status_ok();
+        let after = review().await;
+        assert_eq!(after["review_due"], 0, "{after}");
+        let grant = &after["grants"][0];
+        assert_eq!(grant["review_age_calendar_days"], 0);
+        assert!(grant["age_calendar_days"].as_i64().unwrap() > 365);
+        assert_eq!(grant["last_confirmed_on"], ok.json::<Value>()["confirmed_on"]);
+        assert_eq!(grant["last_confirmed_by"], "(authentication off)");
+
+        // The spreadsheet carries the confirmation.
+        let text = request
+            .get(&format!("/api/access-review?plan={p}&format=csv"))
+            .await
+            .text();
+        assert!(text.contains("last_confirmed_on,last_confirmed_by"), "{text}");
+
+        // Every confirmation is audited.
+        let audit: Value = request.get("/api/auditor/trail").await.json();
+        assert!(audit.to_string().contains("access_confirmed"), "{audit}");
+    })
+    .await;
+}

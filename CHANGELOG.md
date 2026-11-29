@@ -19,6 +19,8 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 29 November (DHCW roadmaps, a third reading)
 
+- RE-22 built after OQ-22 was decided yes: access confirmations (see the service changelog). RE-21 and RE-23 to RE-25 built the same day.
+
 - Read the DHCW `roadmaps` repository at `5bddb272` (about 30 commits since the second reading) and added lessons 20 to 25
   (`spec/lessons/dhcw-roadmaps/index.md`), `plan.md` §96, tasks RE-21 to RE-25 (RE-17 and RE-20 amended) and OQ-22. Documents
   only: no code, no test, no migration.

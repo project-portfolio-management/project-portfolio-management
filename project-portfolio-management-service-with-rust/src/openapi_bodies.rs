@@ -100,6 +100,7 @@ pub const RAW_BODY: &[&str] = &[
 /// description is the handler's own doc comment, or says there is none.
 pub const ROUTE_DOCS: &[(&str, &str, &str, &str)] = &[
     ("get", "/api/access-review", "access_review", "`GET /api/access-review` — the grants that stand today."),
+    ("post", "/api/access-review/confirmations", "access_review", "`POST /api/access-review/confirmations` — a named reviewer looked at a standing grant and kept it. Append-only, audited.  A reviewer cannot confirm their own grant. A grant that does not stand (never granted, or revoked since) is a `409`: confirming it would make a removed access look reviewed. Removing access stays `POST /api/plans/{pid}/access-records`."),
     ("post", "/api/actions/{pid}/convert", "controls", "`POST /api/actions/{pid}/convert` — turn a control action into a task on the control's own plan (T-26: actions convert into the work stores that already exist rather than becoming a fifth one — see `control_actions`' migration doc comment). Created into the **initial** state of the workflow in force for that plan, exactly like an ordinary task create (`engineering::create_task`), so it enters the board and the flow analysis identically to a hand-created one.  `?to=issue` converts it into an issue on the same plan instead (the issues register, FR-14): kind `concern`, severity `med`, owner and due date from the action; the action records `converted_issue_pid`. The default, `?to=task`, is unchanged. Either way an action converts once."),
     ("get", "/api/admin/subjects/{subject}", "subjects", "`GET /api/admin/subjects/{subject}` — everything held about this person reference."),
     ("post", "/api/admin/subjects/{subject}/erase", "subjects", "`POST /api/admin/subjects/{subject}/erase` — erase the person under the deployment's erasure policy (`PROJECT_PORTFOLIO_MANAGEMENT_ERASURE_POLICY`: `pseudonymise`, the default, or `delete`; WW-1.8). A preview (counts only) unless `?apply=true`."),
@@ -837,6 +838,7 @@ pub fn attach(paths: &mut Value) {
             }
         };
     }
+    body!("post", "/api/access-review/confirmations", crate::controllers::access_review::ConfirmBody);
     body!("post", "/api/announcements", crate::controllers::announcements::Input);
     body!("put", "/api/announcements/{pid}", crate::controllers::announcements::Input);
     body!("post", "/api/approvals", crate::controllers::approvals::RequestPayload);

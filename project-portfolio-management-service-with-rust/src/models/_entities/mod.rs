@@ -10,6 +10,7 @@ pub type Date = crate::datetime::Date;
 /// A `JSON` or `JSONB` column.
 pub type Json = serde_json::Value;
 
+pub mod access_confirmations;
 pub mod access_records;
 pub mod adoption_snapshots;
 pub mod allocations;

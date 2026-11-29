@@ -244,7 +244,7 @@ Main X Index aims at. The entity is **spec-only; no code exists yet**
   that is a dry run unless told otherwise and audits what it removes; **backups
   that can be encrypted**, with a restore drill that proves they decrypt; an
   optional **strict mode for operator-configured outbound targets**; an
-  **access review** report for recertification; **break-glass access** to private plans (time-limited, reasoned,
+  **access review** report for recertification, with a record that a named reviewer confirmed each grant (never their own) and a "not confirmed within N days" read (RE-22); **break-glass access** to private plans (time-limited, reasoned,
   witnessed and audited); configurable **handling marks** that hide a plan from
   anyone below its level; **attachment content checks** with an
   optional virus-scan hook that fails closed; and an

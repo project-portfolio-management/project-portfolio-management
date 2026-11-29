@@ -104,6 +104,7 @@ mod masking;
 mod matching;
 mod migrations;
 mod my_work;
+mod no_fixed_pauses;
 mod notification_prefs;
 mod oidc_provider;
 mod organizations;

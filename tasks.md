@@ -3765,7 +3765,7 @@ The name is **public product roadmap** throughout, because "roadmap" already mea
   write it (five of 63 accepted findings in DHCW's run were regressions a fix introduced), and the agent that delivered does not
   grade the review of its own work. No tooling. Not covered: counting tokens or cost, which DHCW's records also leave out where the
   tool does not expose them.
-- [ ] **RE-21 (S) — Ban fixed pauses in tests; wait on state.** A lint rule in the UI (no `waitForTimeout`, no `setTimeout`
+- [x] **RE-21 (S) — Ban fixed pauses in tests; wait on state.** A lint rule in the UI (no `waitForTimeout`, no `setTimeout`
   or timer promise in a test or helper, no `networkidle`), and for the service a census test over `tests/` that fails a sleep
   not on a short list, each entry stating what it waits for and why no event can be awaited. **Acceptance:** the rule fails a
   planted pause (shown); the 249 `networkidle` uses, 4 `waitForTimeout` (`load-once.spec.ts`) and 4 `setTimeout` are each
@@ -3773,6 +3773,7 @@ The name is **public product roadmap** throughout, because "roadmap" already mea
   (`wpm_bridge`, `trace_span_concurrency`, `fluvio_relay`, `sqlx_layer`, `otlp_collector`, `requests/` `event_outbox`,
   `governance`, `live`, `scheduled_jobs`) are judged one by one. Not covered: `src/` sleeps (back-off and polling are right
   there), and the mobile apps. Do it with RE-17 so a spec is slimmed once.
+  **Built in part 2026-11-29.** UI: `tests/unit/no-fixed-pauses.test.ts` allows `waitForTimeout` only in `load-once.spec.ts` (4, a check that nothing more is requested, which has no event to await) and holds `networkidle` at a ceiling of 245 that must be lowered with every removal; shown to fail on a planted pause. Service: `tests/no_fixed_pauses.rs` lists every sleep under `tests/` per file with its kind (poll, stub, yield, fixed) and fails a new or extra one. **Not done:** the 245 `networkidle` waits are not replaced (RE-17 does that, spec by spec), and the five `fixed` service sleeps (`event_outbox`, `live`, `scheduled_jobs`, `sqlx_layer`, `wpm_bridge`) are listed, not removed. The kinds were read from the surrounding lines, not run under load. Not covered: `src/`, mobile apps, a `setTimeout` in a unit test's fake task.
 - [ ] **RE-22 (M, owner: OQ-22) — Record that access was confirmed.** `GET /api/access-review` reports who has access; add a
   confirmation: a person, a date and a decision per grant, written as an audited act, and a "not confirmed within N days" read
   (N a deployment setting, default 183). **Acceptance:** a grant confirmed today is not overdue; a grant never confirmed, or

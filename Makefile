@@ -144,14 +144,14 @@ test-github-discussions:
 	./bin/test-github-discussions
 
 ##
-# make test-benchmarks: Run the criterion benchmarks (matcher and service).
+# make test-benchmarks: Run the Criterion benchmarks (quick mode) of every Rust workspace.
 ##
 .PHONY: test-benchmarks
 test-benchmarks:
 	./bin/test-benchmarks
 
 ##
-# make test-coverage: Measure test coverage with cargo-tarpaulin (set DB_URL to include the database suites).
+# make test-coverage: Measure test coverage of the service workspace (cargo-tarpaulin; with DB_URL set, the database suites too).
 ##
 .PHONY: test-coverage
 test-coverage:

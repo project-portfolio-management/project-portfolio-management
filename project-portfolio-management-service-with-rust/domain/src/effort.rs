@@ -345,6 +345,23 @@ mod tests {
     }
 
     #[test]
+    fn a_category_has_a_token_and_an_unknown_one_is_unclassified() {
+        assert_eq!(EffortCategory::Capex.token(), "capex");
+        assert_eq!(EffortCategory::Opex.token(), "opex");
+        assert_eq!(EffortCategory::Unclassified.token(), "unclassified");
+        assert_eq!(
+            EffortCategory::parse(Some(" CapEx ")),
+            EffortCategory::Capex
+        );
+        assert_eq!(EffortCategory::parse(Some("opex")), EffortCategory::Opex);
+        assert_eq!(
+            EffortCategory::parse(Some("capital")),
+            EffortCategory::Unclassified
+        );
+        assert_eq!(EffortCategory::parse(None), EffortCategory::Unclassified);
+    }
+
+    #[test]
     fn the_small_cell_minimum_and_the_floor_are_settings_with_stated_defaults() {
         assert_eq!(parse_min_group_people(None), 5);
         assert_eq!(parse_min_group_people(Some("10")), 10);

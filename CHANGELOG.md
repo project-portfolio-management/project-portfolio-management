@@ -16,6 +16,31 @@ It is pre-1.0; the first release cut from the root release workflow is
 [0.2.0](#020---2026-10-21) (tag `v0.2.0`). Dates are 2026.
 
 
+
+## 29 November (main merged into mobile-apps; a dependency round)
+
+- `origin/main` (the 0.2.0 → 0.2.2 releases, nextest, the SET-1 start-up checks, Lily 0.13) is merged into `mobile-apps`.
+  Where both branches had made the same change, the newer won: axa 0.24.1 and axa-test 0.15.1, `own_process!` wrapped in
+  `tests/main.rs`, cargo-deny-action 2.1.3; `main`'s `bin/test-benchmarks` (`--quick`) and `bin/test-coverage`. The merge
+  also duplicated three test helpers in `domain/src/effort.rs`; one copy is deleted.
+- Rust: `jiff` 1.0.2 (the lockfile). The other Cargo dependencies are left to Dependabot's seven-day cooldown, which
+  has nothing open. `chrono` stays only through axum-test's `expect-json` (a dev-dependency); `aws-lc-rs` is in the lockfile
+  for a target the build does not use (`cargo tree -i aws-lc-rs` finds nothing). Rust 1.100.1 is out, but
+  `dtolnay/rust-toolchain` has no 1.100.1 branch and the `rust:1.100.1-slim` image does not exist, so the pin stays 1.100.0.
+  `cargo check` and the tests pass on 1.98 (N-2) and 1.99 (N-1), and `cargo check` on 1.100.0.
+- Node: `@sveltejs/kit` 3.4.1, `vitest` 5.1.2, `eslint` 10.16, `typescript-eslint` 8.74, `@sveltejs/adapter-node` 6.0.6,
+  `@sveltejs/vite-plugin-svelte` 7.3.2, `@axe-core/playwright` 4.14.1, `@types/node` 26.6.11, `marked` 18.3.0 (site),
+  `syncpack` 15.3.4. **Not taken:** `vite` 8.4.0, whose new preview "command lock" stops Playwright's web server
+  (`Found another Vite preview process`, with no such process alive), so `vite` stays at 8.3.8; TypeScript 7 (a major
+  release); the Lily packages beyond the versions `main` chose. The mobile apps' toolchains are left as they are:
+  they follow the pinned Lily monorepo.
+- No Dependabot alerts or pull requests were open; private vulnerability reporting is on. `docs/audits/gpt-6-2-astra-high.md`
+  does not exist; `docs/audits/gpt-6.2-astra-high/index.md` is already partly implemented (EX-6a) and linked from
+  `llms.json`, so it is kept.
+- Verified: UI lint, check, vitest and Playwright (1695 passed); the site check, unit tests and build; the service's
+  and matcher's fmt, clippy, unit, integration (database-free) and rustdoc gates. Not verified: iOS and Android
+  builds, the chaos test, the restore drill, CI on the merged result.
+
 ## 29 November (restore drill cleanup)
 
 - The restore drill now drops or reports keeping a scratch database only after it creates one.
@@ -392,6 +417,97 @@ It is pre-1.0; the first release cut from the root release workflow is
   storage, locales other than English, store packaging), paging past the first page, and any CI job for either app.
   A plan's `422` body has no per-field `errors` member, so the apps place problems by matching message text; that is an
   open item for the service.
+
+## 24 November (pins from five Dependabot pull requests)
+
+- Applied by hand, as one commit, the pull requests #37 to #41: `taiki-e/install-action` 2.90.3 to 2.90.5 and `cargo-machete` 0.9.2 to
+  0.10.1 (`ci.yml`), the `node:26-slim` digest (`compose.yaml`, the UI `Dockerfile`), and Redis 7 to 8 in `compose.yaml` (the test
+  compose already ran 8) with the new `redis:8-alpine` digest in `compose.test.yaml`. `scripts/check-actions-pinned.py` passes.
+- Not verified: CI on this commit (cargo-machete 0.10 may report differently; the Redis 7 to 8 change was not run against the
+  demo stack); the five pull requests are left open until it is green.
+
+## 24 November (workflows: the rust-toolchain action's dead `toolchain:` input)
+
+- `dtolnay/rust-toolchain` is pinned by commit SHA to its `1.100.0` ref, and at that commit the action fixes the Rust version itself
+  (`env: toolchain: 1.100.0` in its `action.yml`) and declares no `toolchain` input; every `toolchain:` we passed was ignored, and the
+  `v0.2.1` release run printed "Unexpected input(s) 'toolchain'" for it. The 11 dead inputs are removed from `ci.yml`, `chaos.yml`, `fuzz.yml`,
+  `mutants.yml` and `release.yml`, and the comments that said the input "must equal rust-toolchain.toml" now say where the version comes from.
+- **New check** (in the `fresh-clone` job): every `- uses: dtolnay/rust-toolchain@…` step must end in `# <channel of rust-toolchain.toml>`. Run
+  against the edited files it passes on all 11 steps, and it fails on a step whose comment is changed to `1.99.0`.
+- `fuzz.yml` passed a nightly through that input. It never took effect: the job has worked (runs on 2026-11-17 and 2026-11-24) because rustup
+  installs the dated nightly when `cargo +nightly-2026-11-14` first runs. That is now said in a comment; the behaviour is unchanged.
+- Not done: nothing verified in CI yet (the workflows change, so CI is the test); the `fuzz.yml` nightly is still installed implicitly by rustup, not by
+  an explicit step.
+
+## 24 November (release 0.2.2)
+
+- Service and UI 0.2.2 (the tag `v0.2.2` must equal both; the matcher stays 0.2.2). It supersedes `v0.2.1`, which was tagged but not released
+  (see the entry below). The service and UI changelogs' `[Unreleased]` sections are now `[0.2.2] - 2026-11-24`: since 0.2.1, axa 0.23.0 and
+  axa-test 0.14.0 with the TLS helper, `own_process!` and `for_test` from axa, the Playwright title wait, and the release workflow without a build cache.
+- `openapi.json`, `asyncapi.json`, `llms.json`/`llms.txt`, the status block and the version lines were regenerated or edited.
+- Not done: the `v0.2.1` tag and its GHCR tags (`0.2.1`, `0.2`, `latest`, `sha-46ef9e83`) are left as they are; `0.2` and `latest` will point at 0.2.2
+  once it is published. The sub-crates `datetime`, `domain` and `migration` stay 0.2.0. The tag is not pushed by this commit.
+
+## 24 November (release workflow: no build cache)
+
+- `release.yml` no longer reads or writes the GitHub Actions build cache in the image build (`cache-from` and `cache-to` removed). Its own
+  comment already said a release job uses no build cache, so that a poisoned cache cannot reach a published artifact; the build step did not
+  follow it. The `v0.2.1` run built and pushed the image, then failed when the cache export got `503 no healthy upstream`, so the provenance
+  attestation and the GitHub Release were skipped.
+- Not done: the `v0.2.1` release is still incomplete: the image tags `0.2.1`, `0.2`, `latest` and `sha-46ef9e83` are on GHCR and the tag `v0.2.1` is on
+  GitHub, but there is no attestation and no GitHub Release. Whether to re-run, retag or cut `0.2.2` is the maintainer's call. The SBOM
+  job's warning about the `toolchain` input of `dtolnay/rust-toolchain` is not changed (the `fresh-clone` job compares that input).
+
+## 24 November (release 0.2.1)
+
+- Service and UI 0.2.1 (the tag `v0.2.1` must equal both; the matcher stays 0.2.2). The service and UI changelogs' former
+  `[Unreleased]` sections are now `[0.2.1] - 2026-11-24` (about 99,000 characters in the service's, which the release notes use whole).
+  Changes since 0.2.0 include axa 0.21 and jiff 1.0.2, the new Lily packages, start-up checks of numeric, word and on/off settings
+  (a bad value now stops the service), cargo-nextest, the licence change below and many tests.
+- `openapi.json`, `asyncapi.json`, `llms.json`/`llms.txt`, the status block and the version lines in the READMEs and `AGENTS.md` files
+  were regenerated or edited; `scripts/release-notes.sh v0.2.1` prints the notes.
+- Not done: the tag is not pushed by this commit; the sub-crates `datetime`, `domain` and `migration` stay at 0.2.0 (they are not
+  released separately); the database suites were last run by CI, not for this exact commit.
+
+## 24 November (licence: CC-BY-NC-SA-4.0 replaced by CC-BY-SA-4.0)
+
+- The seventh licence in the SPDX expression is now `CC-BY-SA-4.0` (Creative Commons Attribution Share Alike 4.0 International), not
+  `CC-BY-NC-SA-4.0`. `LICENSES/cc-by-nc-sa-4.0/` became `LICENSES/cc-by-sa-4.0/`, holding the SPDX licence-list text of CC BY-SA 4.0
+  (downloaded, not retyped); `LICENSE.md` names it and no longer says the licence forbids commercial use. The expression is changed in
+  every manifest (the service, `datetime`, `domain` and `migration` crates, the matcher, both `package.json` files), the image label in the
+  service `Dockerfile`, `CITATION.cff`, the READMEs, `GOVERNANCE.md`, `spec/licenses/index.md`, `spec/07` and the licence test
+  (`tests/licence_files.rs`, which passes).
+- **What this means:** the project no longer restricts that one licence's users to non-commercial use. That is the maintainer's decision
+  (asked for in the session); it was not reviewed by a lawyer, and releases already published under the old expression (`v0.2.0` and earlier)
+  keep the terms they were published under.
+- **Not done:** the translated pages under `locales/` (about 80 files, `chief-legal-officer` and the benefits topic) still name
+  `CC-BY-NC-SA-4.0` and say non-commercial; they hold the maintainer's uncommitted edits and are machine-written, so they were left.
+  `plan.md`, `tasks.md` and earlier changelog entries keep the old name as history.
+
+## 24 November (maintenance sweep: toolchains, crates, worktrees, pins)
+
+- **Checked, no change needed:** `cargo check --all-targets` passes on Rust 1.98 (N-2, the `rust-version`), 1.99 and 1.100.0 for the
+  service and the matcher. `rust-toolchain.toml`, the `[profile.dev]` and `[profile.mutants]` settings, `make
+  ci-minimum-supported-rust-version`, `tests/main.rs`, `jiff`, `croner` and `ring` were already as the checklist asks. All
+  three fuzz targets are declared and used. No open Dependabot security alert; private vulnerability reporting is on.
+- **`chrono` and `aws-lc-rs`:** the default build has neither. The optional `fluvio` feature pulls in both (its client depends on
+  them and turns on `rustls`'s `aws-lc-rs` backend), and the dev-dependency `axum-test` pulls in `chrono`; replacing them needs
+  those crates to change, so they stay, and `cron` was already `croner`.
+- **Worktrees:** 13 agent worktrees (and their branches) whose commits were all already in `main` were removed. Five were kept
+  because they hold commits that are not in `main`: `aa5c3f18`, `ab1d8e11`, `ac40542a`, `aef82f3f`, `af0a0dfc` (under
+  `.claude/worktrees/`).
+- **Pins:** `cargo-deny-action` 2.1.1 to 2.1.2 (Dependabot #42), after #37 to #41 (above).
+- **Agent files:** `AGENTS.md` and `CLAUDE.md` files are all under 40,000 bytes; the largest, the UI's, is 39,891 and was not trimmed.
+- **Not done:** containers, processes and zombies seen on the machine belong to other projects and sessions and were left alone;
+  no version bump or publish yet.
+
+## 24 November (make test-benchmarks, make test-coverage)
+
+- `bin/test-benchmarks` and `bin/test-coverage`, with `make test-benchmarks` and `make test-coverage` at the root. The first runs each
+  workspace's Criterion target in quick mode (`service_bench`, `match_pair`; both ran here: 47 measurements for the service). The
+  second calls the service's `make coverage`, or `make coverage-db` when `DB_URL` is set.
+- Not done: `make test-coverage` was not run end to end here (coverage was measured earlier through `make coverage-db`); the benchmarks
+  have no threshold and are not in CI.
 
 ## 22 November (date and time crate: no panicking operators)
 

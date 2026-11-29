@@ -1624,14 +1624,14 @@
     }
   ],
   "facts": {
-    "version": "service 0.2.0, matcher 0.2.2, UI 0.2.0 (tag v0.2.0)",
+    "version": "service 0.2.2, matcher 0.2.2, UI 0.2.2 (tag v0.2.2)",
     "layout": {
       "service": "project-portfolio-management-service-with-rust",
       "matcher": "project-portfolio-management-matcher-with-rust",
       "ui": "project-portfolio-management-ui-with-svelte"
     },
     "stack": [
-      "Rust 1.100.0 (minimum 1.98), axa 0.20, sqlx 0.9, axum 0.8, PostgreSQL 18",
+      "Rust 1.100.0 (minimum 1.98), axa 0.23, sqlx 0.9, axum 0.8, PostgreSQL 18",
       "SvelteKit 3, Svelte 5 (runes), Node 26, pnpm",
       "Lily Design System widgets (@lilydesignsystem/*)",
       "Podman with Compose to run it"

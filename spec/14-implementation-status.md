@@ -25,13 +25,13 @@ no network, database or compilation; counts are source lines, not test runs):
 
 | Fact | Value | Method |
 |---|---|---|
-| Service version | 0.2.0 | `version` in the service `Cargo.toml` |
+| Service version | 0.2.2 | `version` in the service `Cargo.toml` |
 | Matcher version | 0.2.2 | `version` in the matcher `Cargo.toml` |
-| Front-end version | 0.2.0 | `version` in the front-end `package.json` |
+| Front-end version | 0.2.2 | `version` in the front-end `package.json` |
 | Migrations | 152 | files in `migration/migrations` (a `.sql` or `.up.sql` each) |
 | Mounted routes | 706 | `METHOD /path` lines in the service's `api-routes.txt` (one per method, so this exceeds the path count) |
 | Documented API paths | 560 | path keys in the service's `openapi.json` |
-| Service tests | 1801, plus 367 `#[ignore]`d (database or container gated) | `#[test]` and `#[tokio::test]` lines; `#[ignore]` lines, in `src`, `tests`, `migration/src`, `domain/src`, `datetime/src` |
+| Service tests | 1811, plus 367 `#[ignore]`d (database or container gated) | `#[test]` and `#[tokio::test]` lines; `#[ignore]` lines, in `src`, `tests`, `migration/src`, `domain/src`, `datetime/src` |
 | Matcher tests | 93, plus 0 `#[ignore]`d | the same patterns in the matcher `src` and `tests` |
 | Front-end unit tests (vitest) | 1328 | `it(` / `test(` lines in `tests/unit` |
 | Front-end end-to-end tests (Playwright) | 690 | `test(` lines in `tests/e2e` |

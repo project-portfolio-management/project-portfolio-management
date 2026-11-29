@@ -263,7 +263,7 @@ rule: the domain crate may not depend on the service, `axum`, `axa`, `sqlx` or `
 controller is wiring over a domain module. The service re-exports each domain module under its old name in
 `src/lib.rs`, so `crate::cpm` and `project_portfolio_management::cpm` still resolve. Where this spec names a moved
 module as `src/<module>.rs`, the file is now `domain/src/<module>.rs`. Its unit tests run with
-`cargo test --workspace --lib` (or `cargo test -p project-portfolio-management-domain`).
+`cargo nextest run --workspace --lib` (or `cargo nextest run -p project-portfolio-management-domain`); `cargo test` runs the same tests.
 
 **Dates and times (17 November 2026).** Every date, instant, duration and zone is a type of the datetime crate, over
 `jiff` 1.0 (the service moved from `chrono` and `chrono-tz`, which RUSTSEC-2026-0543 and -0555 declared unmaintained):
@@ -848,14 +848,16 @@ these need Postgres, so they are `#[ignore]`-gated; run with
 
 Every integration suite is a module of one test binary, `tests/main.rs`
 (`autotests = false`; until 2026-11-17 each `tests/*.rs` was a binary of
-its own). `cargo test --test main` runs the database-free tests;
-`cargo test --test main requests:: -- --ignored --test-threads=1` the
-request suites; `cargo test --test main -- --ignored --test-threads=1
---skip requests:: --skip load_test::` the rest, as CI does. A test that
+its own). CI runs them with cargo-nextest (`.config/nextest.toml`; a process per test, so the process-wide state below
+cannot leak between tests): `cargo nextest run --test main` the database-free tests;
+`cargo nextest run --profile db --test main --run-ignored only -E 'test(/^requests::/)'` the request suites; and
+`... -E 'not test(/^requests::/) and not test(/^load_test::/)'` the rest. The `db` profile holds the whole binary to one
+test at a time, because the suites share one database; `cargo test --test main -- --ignored --test-threads=1` is
+the libtest equivalent and still works. A test that
 sets an environment variable or other process-wide state (the auth
 posture, the ABAC policy, the mark scheme, the MAC key, the event
 transport, a global `tracing` subscriber: each read once per process)
-starts with `own_process!();` and so runs alone in a fresh process of
+starts with `axa_test::own_process!();` and so runs alone in a fresh process of
 the same executable, which fails unless that process ran and passed
 exactly that one test (`axa_test::own_process!`, wrapped in `tests/main.rs`).
 
@@ -1945,10 +1947,29 @@ replaced by the default, the nearest bound or "off". `0` where the range starts 
 | `EXCEPTION_WINDOW_HOURS` | 1 to 720 | the reader's default |
 | `SNAPSHOT_HOURS` | 0 to 8 760 | 0 (off) |
 | `SCHEDULER_MINUTES` | 0 to 525 600 | off |
+| `MINUTES_PER_DAY` | 1 to 1 440 | 480 |
+| `WIP_LIMIT` | 1 to 1 000 | no limit |
+| `SUPPRESSION_FLOOR_MINUTES` | 0 to 100 000 | 2 400 |
+| `MIN_GROUP_PEOPLE` | 2 to 1 000 | 5 |
+
+Thirteen settings are words or patterns, not numbers, and follow the same rule (`src/settings.rs`, `CHOICES`): absent or blank takes the reader's
+default; any other value that is not one of its words stops start-up and names the setting.
+
+| Setting (`PROJECT_PORTFOLIO_MANAGEMENT_` …) | Valid values | Absent |
+| --- | --- | --- |
+| `DEFAULT_WORKING_WEEK` | seven `0`/`1` characters, Monday first, at least one `1` | `1111100` |
+| `CCPM_ESTIMATE_RULE` | `explicit_only` or `half_of_safe`, exactly | `explicit_only` |
+| `REGISTER_REQUIRED` | `on`, `1`, `true`, `yes` (on) or `off`, `0`, `false`, `no` (off), any case | off |
+| `WIP_LIMITS` | a JSON object of task status to a whole-number cap of at least 1, for example `{"in_progress": 3}`; an unknown status is refused | no caps |
+| `EVENT_RELAY`, `HEATMAP_SHOW_PARTNERS`, `PUBLIC_ROADMAPS`, `PUBLIC_ROADMAPS_REVIEWED_ONLY`, `PUBLIC_ROADMAPS_NOINDEX` | the on/off words of `REGISTER_REQUIRED` | off |
+| `EVM_AC_SOURCE` | `budget_lines`, `labour` or `both` | `budget_lines` |
+| `SCHEDULE_HEALTH_THRESHOLDS` | a JSON object whose fields, if present, are whole numbers inside their ranges | the preset |
+| `DEFAULT_MODULES` | `all`, or a comma-separated list of known module names | every module |
+| `ERASURE_POLICY` | `pseudonymise` or `delete`, any case | `pseudonymise` |
 
 The ranges are the implementer's, chosen wide so no working deployment is refused (RCA-DECL-3: they need the
 maintainers' review). A value that used to be accepted and is now refused: `BULK_TTL_HOURS=0` (was raised to 1),
-`SCHEDULER_MINUTES=hourly` (was "off, with a warning"), and anything above a maximum. Tests:
+`SCHEDULER_MINUTES=hourly` (was "off, with a warning"), and anything above a maximum; likewise `MINUTES_PER_DAY=0` or `1441` (was the default 480), `WIP_LIMIT=0` or `abc` (was "no limit", with a flag), `MIN_GROUP_PEOPLE=1` (was 5) and a `SUPPRESSION_FLOOR_MINUTES` outside its range (was 2 400). A word setting that used to be replaced and is now refused: `REGISTER_REQUIRED=maybe` (was off), `CCPM_ESTIMATE_RULE=Half_Of_Safe` (was `explicit_only`, flagged), a `DEFAULT_WORKING_WEEK` that is not a valid mask (was `1111100`). `WIP_LIMITS=in_progress=3` or a cap of 0 or an unknown status (was "no limits", silently). Also now refused: `EVM_AC_SOURCE=ledger` (was `budget_lines`), a `SCHEDULE_HEALTH_THRESHOLDS` that is not valid (was the whole preset, flagged on the page), an unknown name in `DEFAULT_MODULES` (was every module) and an `ERASURE_POLICY` that is neither word (it already failed on first use; now at start). Five on/off flags that read a typo as off are checked too (`EVENT_RELAY=enabled` was off). `REQUIRE_AUTH` is left as it is: it reads any unrecognised word as on, by design, and is documented so. `RETENTION_*` already refuses a bad period. Not audited: whether any other environment variable the service reads (outside this list) still falls back on an invalid value. Tests:
 `an_invalid_setting_is_refused_by_name_and_an_absent_one_is_not` (`settings`).
 
 **The simulations' generator (RCA-EXC-3).** `schedule_risk::Rng`, shared by the schedule, cost and joint risk simulations, is

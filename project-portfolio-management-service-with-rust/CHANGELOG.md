@@ -64,6 +64,156 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
   adoption, RCA-ENF-3); `arithmetic_side_effects`, `as_conversions` and `indexing_slicing` are not enabled; the RCA-ENF-5 grep
   for unwrapped checked results is not in CI; the `500` paths are untested end to end (database-gated).
 
+## [0.2.2] - 2026-11-24
+
+0.2.1 was tagged on 2026-11-24 but never released: its image reached GHCR, then the run failed on the build-cache export before the provenance
+attestation and the GitHub Release. 0.2.2 supersedes it, and everything listed under 0.2.1 is in it.
+
+### Changed — axa 0.23.0 and axa-test 0.14.0 (2026-11-24)
+
+- `axa` 0.21.0 to 0.23.0 and `axa-test` 0.12.0 to 0.14.0, with the transitive `axa-cursor-pagination` 0.1.3, `axa-idempotency-key` 0.3.0,
+  `axa-openapi-docs` 0.1.1, `axa-postgres-job-queue` 0.7.0, `axa-request-rate-limit` 0.3.4 and `axa-transactional-outbox` 0.4.1. **Cooldown:**
+  `axa` and `axa-test` were 5 hours old and the others 20 hours old against the 2-day minimum; the maintainer approved the exception, used once
+  as `CARGO_RESOLVER_INCOMPATIBLE_PUBLISH_AGE=allow cargo update -p axa -p axa-test`. The 0.22 and 0.23 upgrade guides' compile breaks (the
+  `Result` and `Option` returns of the job-queue and schedule functions, `Defaults` with every field named) do not touch this service: it
+  compiled with no source change.
+- **Refactored onto axa:** `axa::tls::install_provider` replaces the service's own `app::install_tls_provider` (10 call sites), and the
+  direct `rustls` dependency is gone (`cargo machete` and `cargo deny` clean; the default build still has no `aws-lc-rs`);
+  `axa_test::own_process!` replaces `tests/own_process.rs` (60 test files, 90 uses; the file and `mod own_process` are deleted; the child's output is
+  no longer echoed through the parent unless the test fails); `AppContext::for_test` replaces a hand-built context in the automation tests.
+  Stale "axa 0.20" in the `AGENTS.md` files and `llms.json` is now 0.23.
+- **Not adopted, on purpose:** `Settings::renamed` (axa refuses an old name only in production; the spec refuses in every environment),
+  `AppRoutes::into_app_with` (the service's own security headers, authentication and rate limit sit outside axa's stack by design; moving them
+  reorders it), the new `Defaults` CORS, HSTS, timeout and compression fields (`http_security` owns them), `Error::with_detail` (it sets `code` to
+  the HTTP reason; the spec, section 8.3a, requires service-specific codes) and `Config::for_task` (no task builds its own `Config`).
+- **Checked locally (macOS, Postgres 18):** clippy `-D warnings` over the workspace with every feature; 1,405 unit and migration tests (1 skipped); 29
+  database-free tests; the database suites in full, 243 request tests and 95 others; `cargo deny`; `cargo machete`. The logs of the
+  database suites show none of axa 0.23's new warning about dropping a handler's plain-text answer, but they may not print log output at all, so
+  that is not proof there is none. **Not run:** the `keycloak` and `fluvio` features' container suites, the load test, the restore drill and CI.
+
+## [0.2.1] - 2026-11-24
+
+### Changed — jiff 1.0.1 to 1.0.2 (2026-11-24)
+
+- `Cargo.lock` only: `jiff` and `jiff-static` move from 1.0.1 to 1.0.2; the `1.0` requirement in `datetime/Cargo.toml` already allowed it.
+  The lockfile also still lists a `jiff` 0.2.46 that no workspace member uses (`cargo tree` finds no path to it); it was left.
+- **Checked locally:** clippy `-D warnings` over the workspace; 1,405 unit and migration tests (1 skipped, as before); 29 database-free
+  integration tests; `cargo deny check`. **Not run:** the database suites (CI runs them).
+
+### Changed — five on/off flags are checked at start-up (SET-1, 2026-11-24)
+
+- `EVENT_RELAY`, `HEATMAP_SHOW_PARTNERS`, `PUBLIC_ROADMAPS`, `PUBLIC_ROADMAPS_REVIEWED_ONLY` and `PUBLIC_ROADMAPS_NOINDEX` accept the
+  on/off words of `REGISTER_REQUIRED` and refuse any other word at start-up. Before, a typo read as off and the feature stayed silently
+  disabled. The three readers now share one parser, `settings::flag_is_on` (`on`, `1`, `true`, `yes`, any case), so a word the validator accepts is read the same everywhere: the public roadmaps flags used to accept only `on`, `true` and `1` (so `yes` or `True` was off), and the heatmap flag only `1`, `true`, `TRUE` and `yes` (so `on` was off); both now accept all four.
+- **Left as it is:** `REQUIRE_AUTH` reads an unrecognised word as on, deliberately (secure by default). **Not done:** other boolean readers,
+  if any, were not found by the search; the readers keep their lenient parse for the absent case. Unit test only; database suites and CI were not run.
+
+### Changed — four more word-valued settings are checked at start-up (SET-1, 2026-11-24)
+
+- `EVM_AC_SOURCE`, `SCHEDULE_HEALTH_THRESHOLDS`, `DEFAULT_MODULES` and `ERASURE_POLICY` join the `CHOICES` table, from the audit of
+  readers that fell back on bad input (RCA-IN-4): supplied and invalid, the service does not start and names the setting. The
+  readers keep their own handling for the absent case. `AcSource::parse` is now `pub(crate)` for this.
+- **Not done:** `RETENTION_*` and `PUBLIC_ROADMAPS` were not read in the audit; no audit of variables outside `std::env::var(` calls
+  found by search. Checked by the validator's unit test only; the database suites and CI were not run for this change.
+
+### Changed — the `WIP_LIMITS` JSON is checked at start-up (SET-1, 2026-11-24)
+
+- `PROJECT_PORTFOLIO_MANAGEMENT_WIP_LIMITS` joins the word-valued settings: supplied and not a JSON object of known task status to a
+  cap of at least 1, the service does not start and names it. Before, the three readers quietly took "no limits".
+- **Not done:** no audit of every other environment variable the service reads for a fallback on invalid input (the spec says so);
+  the readers keep their own handling for the absent case. Checked by the validator's unit test only; the database suites and CI
+  were not run for this change.
+
+### Changed — three word-valued settings are checked at start-up (SET-1, 2026-11-24)
+
+- `DEFAULT_WORKING_WEEK` (a valid weekday mask), `CCPM_ESTIMATE_RULE` (`explicit_only` or `half_of_safe`) and `REGISTER_REQUIRED`
+  (`on`/`1`/`true`/`yes` or `off`/`0`/`false`/`no`, any case) join the validator in a second table (`CHOICES`): supplied and invalid,
+  the service does not start and names the setting; absent or blank still takes the default. Before, each fell back (RCA-IN-4).
+  The spec's accepted words for `REGISTER_REQUIRED` are the implementer's (RCA-DECL-3: they need the maintainers' review): the four
+  "off" words were not recognised before and any other word meant off.
+- **Not done:** the `WIP_LIMITS` JSON still falls back when invalid. The readers keep their own fallbacks for the absent case. Checked
+  by the validator's unit test only; the database suites and CI were not run for this change.
+
+### Changed — four more numeric settings are checked at start-up (SET-1, 2026-11-24)
+
+- `MINUTES_PER_DAY` (1 to 1 440), `WIP_LIMIT` (1 to 1 000), `SUPPRESSION_FLOOR_MINUTES` (0 to 100 000) and `MIN_GROUP_PEOPLE`
+  (2 to 1 000) join the settings validator: supplied outside its range, or not a whole number, the service does not start and
+  names the setting; absent or blank still takes the reader's default. Before, each fell back to its default on a bad value
+  (RCA-IN-4). The ranges are the readers' own, so no value that worked is refused unless it was already being replaced.
+- **Not done:** `DEFAULT_WORKING_WEEK`, `CCPM_ESTIMATE_RULE`, `REGISTER_REQUIRED` and the `WIP_LIMITS` JSON still fall back
+  when invalid (they are not numeric ranges; the spec lists them). The readers' own fallbacks stay for the absent case. Checked
+  here by the validator's unit test only; the database suites and CI were not run for this change.
+
+### Added — tests for the API-version middleware (2026-11-23)
+
+- `version::require_version_mw` had no test of its own: three unit tests now drive it through a bare router (an API request
+  echoes the resolved version, an unsupported `Accepts-version` is refused with 406 and no echo, a path outside `/api` is not
+  versioned).
+- **Measured** by `make coverage-db` on `7403e133` (Postgres 18, all runners passed): 94.40% (50,697 of 53,707 lines); domain
+  98.16%, datetime 98.03%, migration 95.24%, service 93.23%. **Not re-measured** after these tests.
+- **Not done:** the other least-covered service files need a service context, a clock or a network (`tasks/dhcw_roadmaps_apply`
+  18.75%, `scheduler` 58.57%, `relay` 60.32%, `controllers/components` 73.73%, `auth/verifier` 74.76%, `snapshots` 75.56%,
+  `webhooks` 75.60%); they are the next slices. 100% is not reached and no threshold is set.
+
+### Added — tests for effort categories and status-evidence metrics (2026-11-23)
+
+- `effort::EffortCategory::token` and `parse`, and `status_evidence::Counts::value`, each have a test (about 14 uncovered lines
+  before, by the database-free run on `7cc13e33`).
+- **Not done:** `tz::set_today_zone` stays untested here, because it writes a process-wide zone that another unit test reads
+  as UTC; it is exercised by the database suites. The environment readers are still not tested (RCA-IN-4 slice). Coverage was
+  not re-measured after these tests.
+
+### Changed — axa 0.21.0 and axa-test 0.12.0 (2026-11-23)
+
+- `axa` 0.20.1 to 0.21.0 and `axa-test` 0.11.0 to 0.12.0 (`Cargo.toml`, `Cargo.lock`; nothing else moved). No source change was
+  needed: the upgrade guide's one compile break is the `axa-test` version, and the service already refuses the old setting
+  names (`DATABASE_URL`, `BODY_LIMIT_BYTES`, `HEADER_READ_TIMEOUT_SECONDS`) itself in every environment (`app.rs`).
+- **Checked locally (macOS, Postgres 18):** clippy `-D warnings` over the workspace; 1,399 unit and migration tests; 29
+  database-free integration tests; 243 request tests and 95 other database tests, all passed.
+- **Not done:** axa 0.21 now offers `axa_test::own_process!` and `Settings::renamed`, which could replace the service's own
+  `tests/own_process.rs` (61 files, 195 uses) and the renamed-settings table in `app.rs`; both are left as they are, as separate
+  changes. Not run: the `keycloak` and `fluvio` features and their container suites, the load test, the restore drill.
+
+### Added — tests for four domain sentences and tokens (2026-11-23)
+
+- `start_control::Refusal::message` (the pool sentence), `approvals::Refusal::message`, `scheduling_rules::Rule::parse` and
+  `token`, and `ccpm_estimates::Rule::name` each have a test (11 uncovered lines before, by a database-free `make coverage`
+  run on `7cc13e33`: domain 96.28%, datetime 97.66%).
+- **Not done:** the other uncovered domain lines are readers of environment variables (`working_time`, `start_control::limit`,
+  `ccpm_estimates::configured_rule`, `deployment_moves::default_approver`), which fall back on a bad value (RCA-IN-4). They
+  are a separate slice (validate at start-up), not tested by setting the environment. The coverage figures were not
+  re-measured after these tests, and the service crate and the database suites were not measured.
+
+### Changed — the tests run under cargo-nextest (2026-11-23)
+
+- `.config/nextest.toml` (profiles `default`, `ci` and `db`) and CI: the unit tests, the migration tests, the database-free
+  integration binary, both database groups and the restore drill's seeding and suite run with `cargo nextest run` (the
+  action is the one already pinned for zizmor). The `db` profile puts the whole `main` binary in a test group of one thread,
+  which is what `--test-threads=1` did. The documented gates (`AGENTS.md`, the Makefile, spec §11) say nextest; `cargo test`
+  still runs the same tests.
+- **Checked locally (macOS, Postgres 18):** 1,395 unit and migration tests passed (1 skipped, as before); the database-free
+  binary passed 29 (339 skipped); and the database suites passed in full, 243 request tests and 95 others, with no failure.
+  The filters select the same 339 ignored tests as before (243 + 95, and `load_test` left out).
+- **Not faster by itself:** the request suites took 659 s in nextest, about what they took in CI under `--test-threads=1`
+  (12.4 minutes including compiling). The gain is that a binary can now be split by test (`--partition`), which is the
+  next step. Not done here: splitting the database suites across CI jobs, and any change to the coverage job (tarpaulin runs
+  `cargo test`). Not run: the CI jobs with the new steps; the first push is their test. Doctests are not run by nextest
+  and never were. `own_process!` still re-launches the binary for each test that uses it; under nextest that is a second
+  process that is no longer needed (nextest sets `NEXTEST`), and skipping it is a possible saving, not made.
+
+### Changed — team utilization reports no figure instead of a bound; `Figure` is deleted (2026-11-23)
+
+- `spec/rust-checked-arithmetic` (RCA-DECL-6, RCA-IN-6, RCA-INT-4): `effort::utilization`, `team_utilization` and
+  `group_utilization` return `Option` (`None` when a sum or `declared − non-working` does not fit); the utilization route
+  answers `500` through `or_overflow`. With that, no site uses `Figure::total_*`, so `domain/src/figures.rs`, its
+  tests and its re-export are deleted. The unsigned count differences became `checked_sub(..).unwrap_or(NAMED_ZERO)`
+  (FIG-2, a constant per site: `NONE_DROPPED`, `NO_ROWS`, `NO_OPEN_WORK`, `NOTHING_REMAINING`, `LOWEST_LEVEL`);
+  `status_updates` answers `500` and `tba::percentile` returns `None` where a negative count would mean inconsistent
+  inputs.
+- Not done: `Iterator::sum`, `product`, `unwrap_or_default` and `clamp` are still not banned (the module-by-module
+  adoption, RCA-ENF-3); `arithmetic_side_effects`, `as_conversions` and `indexing_slicing` are not enabled; the RCA-ENF-5 grep
+  for unwrapped checked results is not in CI; the `500` paths are untested end to end (database-gated).
+
 ### Changed — heatmap, phase and payback figures report no figure instead of a bound (2026-11-23)
 
 - `spec/rust-checked-arithmetic` (RCA-DECL-6, RCA-IN-6): `capacity_heatmap::verdict` and `linked_verdict`,

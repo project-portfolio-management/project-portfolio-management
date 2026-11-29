@@ -10,7 +10,7 @@ SvelteKit 3 · Svelte 5 (runes) · TypeScript strict · SPA · Lily Design
 System (DataGrid, KanbanBoard, GanttChart, CalendarView, pickers) · Lily Svelte Headless · 10-locale i18n · full
 theme catalogue.
 
-> **Status: implemented (v0.2.0), verified 2026-10-30.** `pnpm run check`
+> **Status: implemented (v0.2.2), verified 2026-10-30.** `pnpm run check`
 > is 0 errors / 0 warnings and the vitest suite passes. There are 101 page
 > routes (2026-11-04). Test, API-route and locale counts are in the entity spec's [§14 generated block](../spec/14-implementation-status.md). The live work queue is [`spec/index.md`](spec/index.md) §13;
 > the repo-level backlog is [`../tasks.md`](../tasks.md). Contributor
@@ -188,4 +188,4 @@ Licence is any of these, or contact us for custom licence options.
 * [GNU General Public License v3.0](https://www.gnu.org/licenses/gpl-3.0-standalone.html) ([SPDX: GPL-3.0-only](https://spdx.org/licenses/GPL-3.0-only.html)), text in [`../LICENSES/gpl-3.0-only/index.md`](../LICENSES/gpl-3.0-only/index.md)
 * [BSD 3-Clause License](https://opensource.org/license/bsd-3-clause) ([SPDX: BSD-3-Clause](https://spdx.org/licenses/BSD-3-Clause.html)), text in [`../LICENSES/bsd-3-clause/index.md`](../LICENSES/bsd-3-clause/index.md)
 
-SPDX expression: `MIT OR Apache-2.0 OR BSD-3-Clause OR GPL-2.0-only OR GPL-3.0-only OR OGL-UK-3.0 OR CC-BY-NC-SA-4.0`.
+SPDX expression: `MIT OR Apache-2.0 OR BSD-3-Clause OR GPL-2.0-only OR GPL-3.0-only OR OGL-UK-3.0 OR CC-BY-SA-4.0`.

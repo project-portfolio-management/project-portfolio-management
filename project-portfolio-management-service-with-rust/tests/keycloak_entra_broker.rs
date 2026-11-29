@@ -354,7 +354,7 @@ async fn status(method: &Method, path: &str, headers: &HeaderMap) -> u16 {
 #[tokio::test]
 #[ignore = "requires a container runtime (Podman); see the module docs"]
 async fn an_entra_sign_in_brokered_by_a_real_keycloak_passes_the_real_guard() {
-    own_process!();
+    axa_test::own_process!();
     let (port, mock) = start_mock().await;
     let browser_facing = format!("http://localhost:{port}/{TENANT}");
     let from_container = format!("http://host.containers.internal:{port}/{TENANT}");

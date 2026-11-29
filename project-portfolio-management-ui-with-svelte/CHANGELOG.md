@@ -142,6 +142,51 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 - Not built: the review queue, the duplicate check, a single plan's export, template revise and sync, the MSPDI batch
   import. Not verified: against a real service.
 
+## [0.2.2] - 2026-11-24
+
+0.2.1 was tagged on 2026-11-24 but never released: its image reached GHCR, then the run failed on the build-cache export before the provenance
+attestation and the GitHub Release. 0.2.2 supersedes it, and everything listed under 0.2.1 is in it.
+
+### Fixed — the Playwright fixture waits for the page title (2026-11-24)
+
+- `tests/e2e/test.ts`: the shared `test` fixture now wraps `page.goto` and, for an HTML response, waits up to 5 seconds (never failing) for a
+  non-empty `document.title`. The app renders only in the browser (`ssr = false`), so a page's `<title>` exists once it has hydrated, and for
+  a locale whose catalogue loads on demand (`zh-cn`) that can be after `networkidle`; axe's `document-title` rule then failed on a slow
+  runner, in `cutover.spec.ts` and `deployment-moves.spec.ts` so far. This covers all 86 specs that run axe, and supersedes the one-spec fix of
+  the cutover test.
+- **Verified:** the whole Playwright suite locally, 1,536 of 1,536. **Not verified:** that CI no longer shows the flake (it was intermittent); a page
+  that never sets a title now waits the full 5 seconds on `goto`.
+
+## [0.2.1] - 2026-11-24
+
+### Fixed — a refusal test clicks the box instead of checking it (2026-11-24)
+
+- `tests/e2e/director-pack-rhythm.spec.ts`: the refused subscription clicked "Executive" with `.check()`, which fails with "did not
+  change its state" when the refusal puts the box back before Playwright reads it. It now clicks, and still asserts the alert and
+  that the box is unchecked. Failed once in CI on a commit that did not touch the UI.
+- **Verified:** 15 of 15 runs locally (3 × 5, chromium). **Not verified:** that CI no longer fails on it; other `.check()` calls
+  that a refusal reverts, if any, were not searched for.
+
+### Fixed — the cutover axe test waits for the page title (2026-11-24)
+
+- `tests/e2e/cutover.spec.ts`: the audit of the cutover page waited for `networkidle` only, and on a slow CI runner ran before
+  the page had set its title, so axe's `document-title` rule failed (seen in `zh-cn` twice, on commits that did not touch the
+  UI). It now waits for a non-empty title and the first `h1`.
+- **Not verified:** that the flake is gone; it was intermittent, and the spec passes locally (6 of 6). The other 242
+  `networkidle` waits in the suite are unchanged.
+
+### Changed — four Lily packages (2026-11-23)
+
+- `svelte-headless` 0.11.0 to 0.13.1, `svelte-locale-translations` 0.5.0 to 0.6.0, `svelte-picker-bar` 0.7.0 to 0.10.0 and
+  `themes` 0.6.2 to 0.9.0. No source change was needed. The review records under `governance/` name pack version 0.6.0; each
+  pack still ships `"reviewed": false`, and no review of any pack is claimed. pnpm also tidied the release-age exclusions in
+  `pnpm-workspace.yaml`.
+- **Checked locally:** lint, `svelte-check`, 1,623 unit tests, and all 1,536 Playwright tests (chromium, mobile, every locale),
+  the last on a quiet machine: a first run alongside the database suites failed three axe tests on a missing `h1`, which pass
+  alone and in the full re-run, so I take it as load, not a regression.
+- **Not done:** the pinned Lily commit the mobile apps build against (`scripts/fetch-lily.sh`) is unchanged; the other Lily
+  packages (calendar, data grid, gantt, kanban, share picker) were already current.
+
 ### Added — Bengali, Indonesian and Vietnamese (WW-1.1, 2026-11-22)
 
 - Three locales, `bn-001`, `id-001` and `vi-001` (now 17), each with a page catalogue (`i18n-pages.<bn|id|vi>.ts`, loaded only

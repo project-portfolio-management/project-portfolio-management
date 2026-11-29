@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+# Run the criterion benchmarks of every Rust workspace: the matcher's `match_pair` and the service's `service_bench`.
+# Extra arguments go to criterion, e.g. `bin/test-benchmarks -- --quick` for a fast, rough run. Run with:
+#
+#     make test-benchmarks
+set -euo pipefail
+
+cd "$(dirname "$0")/.."
+
+for workspace in project-portfolio-management-matcher-with-rust project-portfolio-management-service-with-rust; do
+  echo "== benchmarks: $workspace"
+  (cd "$workspace" && cargo bench --bench "$([ "$workspace" = project-portfolio-management-matcher-with-rust ] && echo match_pair || echo service_bench)" "$@")
+done

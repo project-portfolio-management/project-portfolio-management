@@ -315,7 +315,7 @@ It is pre-1.0; the first release cut from the root release workflow is
 ## 29 November (dependencies, one matcher test binary, a shorter UI guide)
 
 - Dependabot #43 to #49 applied by hand on this branch (they were cut from `main`): the Postgres 18-alpine digest in
-  `ci/postgres-tls`, `compose.yaml`-free `compose.test.yaml` and the service's Docker pins, Stalwart v1.1, `taiki-e/install-action` 2.90.7 and
+  `ci/postgres-tls`, the service's `compose.test.yaml`, Stalwart v1.1, `taiki-e/install-action` 2.90.7 and
   `cargo-deny-action` 2.1.3 (pinned by SHA), `zip` (to 9.8.2 by `cargo update -p zip`), `svelte` 5.59.2 in the UI and the site, and `marked` 18.2.1 in the site.
   `chacha20` 0.10.3 was not taken: the lock resolves for Rust 1.98 and kept 0.10.2.
 - The matcher's two integration-test files are one binary, `tests/main.rs` (`autotests = false`), as the service's already are.

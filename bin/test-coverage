@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+# Test coverage of the service workspace with cargo-tarpaulin (COVERAGE.md): unit tests and the database-free
+# integration tests; with DB_URL set, the database suites as well (CI's `coverage` job). Run with:
+#
+#     make test-coverage
+set -euo pipefail
+
+cd "$(dirname "$0")/../project-portfolio-management-service-with-rust"
+
+if [ -n "${DB_URL:-}" ]; then
+  make coverage-db
+else
+  make coverage
+fi

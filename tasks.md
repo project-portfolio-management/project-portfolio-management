@@ -3617,7 +3617,7 @@ Why: what a project delivers goes on running, and its incidents, requests and se
 
 Why: Digital Health and Care Wales keeps public Now / Next / Later product roadmaps in a Google spreadsheet, and plans
 a PostgreSQL-backed API to replace it. This service has no public statement of a product's direction, and NC-10's Now /
-Next / Later lives in one browser. The assessment is in [plan.md](plan.md) §88 to §92, and the order of work is §92. A second reading on 2026-11-23 is in §94, and adds RE-16 to RE-20.
+Next / Later lives in one browser. The assessment is in [plan.md](plan.md) §88 to §92, and the order of work is §92. A third reading on 2026-11-29 adds RE-21 to RE-25. A second reading on 2026-11-23 is in §94, and adds RE-16 to RE-20.
 The source is MIT-licensed, but no code is copied, because the stacks differ. Every item follows the rules in AGENTS.md.
 The name is **public product roadmap** throughout, because "roadmap" already means spec §15 and NC-10.
 
@@ -3746,7 +3746,7 @@ The name is **public product roadmap** throughout, because "roadmap" already mea
   the owner can turn on (name it, per CHO-031's retro). Next to SA-15.
 - [ ] **RE-17 (M) — Where does the UI suite assert a rule twice?** First measure: the Playwright runs and lines per spec, and
   the Vitest and e2e specs that assert the same rule. Then slim one spec as DHCW's CHO-037 did (133 to 83 runs), and wait for the
-  thing an axe scan needs (a title or a heading), not `networkidle`. **Acceptance:** a short table of runs and lines per spec
+  thing an axe scan needs (a title or a heading), not `networkidle`. **Measured 2026-11-29:** 249 `networkidle` uses in the UI's tests (RE-21 owns the rule). **Acceptance:** a short table of runs and lines per spec
   before and after, and no check removed that nothing else covers. Not covered: the other 600 tests. The flaky cutover axe test
   of 23 November is the first case.
 - [ ] **RE-18 (M, owner: OQ-17) — Per-field history of a plan, and a restore.** Only if OQ-16 says yes. Compare `audit_logs`
@@ -3761,8 +3761,39 @@ The name is **public product roadmap** throughout, because "roadmap" already mea
 - [ ] **RE-20 (S, docs) — A record for each delivery.** A short rule in AGENTS.md: a change that was delivered by an agent
   leaves, in its pull request, the models used, what each review found, what was declined and why, anything found after
   review, and what it cannot show. Retro lessons go to the agent files. **Acceptance:** the rule is in AGENTS.md and the pull
-  request template asks for it. No tooling. Not covered: counting tokens or cost, which DHCW's records also leave out where the
+  request template asks for it. Two rules from the third reading (lesson 24): a fix commit is re-read by a reviewer who did not
+  write it (five of 63 accepted findings in DHCW's run were regressions a fix introduced), and the agent that delivered does not
+  grade the review of its own work. No tooling. Not covered: counting tokens or cost, which DHCW's records also leave out where the
   tool does not expose them.
+- [ ] **RE-21 (S) — Ban fixed pauses in tests; wait on state.** A lint rule in the UI (no `waitForTimeout`, no `setTimeout`
+  or timer promise in a test or helper, no `networkidle`), and for the service a census test over `tests/` that fails a sleep
+  not on a short list, each entry stating what it waits for and why no event can be awaited. **Acceptance:** the rule fails a
+  planted pause (shown); the 249 `networkidle` uses, 4 `waitForTimeout` (`load-once.spec.ts`) and 4 `setTimeout` are each
+  replaced by waiting on a heading, a response or a fake clock, or listed with a reason; the nine service test files that sleep
+  (`wpm_bridge`, `trace_span_concurrency`, `fluvio_relay`, `sqlx_layer`, `otlp_collector`, `requests/` `event_outbox`,
+  `governance`, `live`, `scheduled_jobs`) are judged one by one. Not covered: `src/` sleeps (back-off and polling are right
+  there), and the mobile apps. Do it with RE-17 so a spec is slimmed once.
+- [ ] **RE-22 (M, owner: OQ-22) — Record that access was confirmed.** `GET /api/access-review` reports who has access; add a
+  confirmation: a person, a date and a decision per grant, written as an audited act, and a "not confirmed within N days" read
+  (N a deployment setting, default 183). **Acceptance:** a grant confirmed today is not overdue; a grant never confirmed, or
+  confirmed longer ago than N days, is; a reviewer may not confirm their own grant; every confirmation audits. Not covered: a
+  screen, a reminder, and removing access (the existing revoke stays the only way). Only if OQ-22 says the service owns the
+  confirmation, not the report's reader.
+- [ ] **RE-23 (S, docs) — One register of accepted risks.** `governance/accepted-risks.md`: each risk the owner has knowingly
+  accepted (from the DPIA, SA-D1 to SA-D4, the OQ decisions and the operations guides), with the bounding controls, the
+  decision it rests on and its date. **Acceptance:** every row cites a decision that exists, a check fails a row whose link is
+  dead, and `governance/dpia.md` points at it. Not covered: sign-off by anyone other than the owner, and risks not yet
+  accepted (those stay open questions).
+- [ ] **RE-24 (S) — State and test that email never joins a token to a person.** `claims_from` keys on `sub`. **Acceptance:**
+  a request or unit test shows two tokens with the same email and different `sub` (or the same `sub` from another `iss`) are two
+  people, or the gap is recorded and fixed; `operations/sign-in-with-entra.md` says so in a sentence, and that Entra ID tokens
+  carry no `email_verified`, so a multi-tenant or personal-account registration is never trusted. Either half may end as a note.
+  Not covered: the `acrs` step-up claim (a deployment's Conditional Access decision) and federated workload identity (hosting).
+- [ ] **RE-25 (S, docs) — Check the guides are a rulebook.** A test (CI, no database) that each `AGENTS.md` has a sibling
+  `CLAUDE.md` that only imports it, that no guide exceeds a stated size, and that the repository paths a guide names exist.
+  **Acceptance:** shown to fail on a planted fault each; the limit is chosen from today's sizes (root 10 KB, service 27 KB, UI
+  24 KB), not guessed. Measure first, with no edit to a guide: which carry status narrative, task IDs or "(owner, date)" stamps.
+  Not covered: judging a rule's worth, which stays a review. Do not remove a rule to meet a limit without the owner.
 
 ## Supplier assurance (SA-n, [spec/supplier-assurance.md](spec/supplier-assurance.md)), proposed 2026-11-20
 

@@ -123,3 +123,8 @@ spec §16 once that crate is scaffolded.
   maintain them.)
 - **OQ-21 — Is an anonymous team view of confidence wanted at all?** Small teams may see nothing, because the minimum group size
   hides them (`OF-D4`, `OF-13`). (Lean: ask a deployment first; it is the most sensitive of the sixteen ideas.)
+- **OQ-22 — Does the service own the confirmation that someone reviewed access?** `GET /api/access-review` reports who has
+  access, with a decision column in a CSV that is kept elsewhere. DHCW's STY-114 records, per membership, who confirmed it and when,
+  and shows what is overdue after six months. The alternative is that the report stays a report and the organization records
+  confirmations in its own system. (Lean: yes, small: a person, a date and a decision per grant, and an overdue read; no
+  reminder and no screen at first. That is `RE-22`. A no leaves the report as it is.)

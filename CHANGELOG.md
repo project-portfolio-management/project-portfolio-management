@@ -17,6 +17,14 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 
 
+## 29 November (DHCW roadmaps, a third reading)
+
+- Read the DHCW `roadmaps` repository at `5bddb272` (about 30 commits since the second reading) and added lessons 20 to 25
+  (`spec/lessons/dhcw-roadmaps/index.md`), `plan.md` §96, tasks RE-21 to RE-25 (RE-17 and RE-20 amended) and OQ-22. Documents
+  only: no code, no test, no migration.
+- **Not done or verified:** nothing was run, the API's source and most diffs were not read, and the test-pause counts are from
+  `grep` (uses counted, none judged). "A search found no X" means not found. No lesson was copied from DHCW's model-lane figures.
+
 ## 29 November (main merged into mobile-apps; a dependency round)
 
 - `origin/main` (the 0.2.0 → 0.2.2 releases, nextest, the SET-1 start-up checks, Lily 0.13) is merged into `mobile-apps`.

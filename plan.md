@@ -2022,3 +2022,44 @@ confidential concerns about people, person-level decision times, an AI summary o
 
 **Open questions** (also OQ-18 to OQ-21): is the register part of this service (`OF-D1`); who may verify (`OF-D2`); are decision
 limits wanted (`OF-D3`); is an anonymous team view wanted at all (`OF-D4`). Sequencing is in the spec.
+
+## 96. The DHCW repository, read a third time on 29 November 2026
+
+**What it is now.** Head `5bddb272` (28 November), about 30 commits after the second reading. The API that §94 called designed
+but not built now exists: tenancy and access schema, route authorisation, OIDC sign-in with server-side sessions and a local
+mock provider, all delivered by agents and reviewed in lanes. The detail is in
+[spec/lessons/dhcw-roadmaps/index.md](spec/lessons/dhcw-roadmaps/index.md), "Third reading", lessons 20 to 25.
+
+**Where we match or lead.** Identity keyed on the token's `sub`, with no sign-in, no session and no invitation in the service
+(SA-D2); a route-policy and census layer; an access review report; a record of owner decisions; a census that keeps every
+statement in `src/db.rs`. DHCW's threat model is the more thorough *document* (nine accepted risks, each bounded and signed);
+our decisions are correct but scattered.
+
+**Gaps worth considering.** Each is assessed, not assumed.
+
+1. **Fixed pauses in tests.** 249 `networkidle` uses, 4 `waitForTimeout` and 4 `setTimeout` in the UI's tests, and sleeps in nine
+   service test files. This is the cause of the flake DHCW fought, and RE-17's measurement should start from it. `RE-21`.
+2. **Access is reported, not confirmed.** The report cannot say that anyone looked. A small record and an overdue read, if the
+   owner agrees the service holds it. `RE-22`, with OQ-22.
+3. **No single list of accepted risks.** `RE-23`, docs only.
+4. **Email must never join a token to a person.** True of the code as read (`claims_from` keys on `sub`), but not stated or
+   tested. `RE-24`; either half may end as a note.
+5. **Guides drift without a check.** Three guides are 10, 24 and 27 KB, with no test of size, of the `CLAUDE.md` import or of the
+   paths named. `RE-25`, measure first.
+6. **Two rules for the delivery record (RE-20):** a fix is re-read by someone who did not write it, and the delivering agent does
+   not grade its own review. Five of 63 accepted findings in DHCW's run were regressions a fix introduced.
+
+**What changes about earlier readings.** Nothing is withdrawn. RE-5 and OQ-15 stand; RE-19(a) is now better defined, since DHCW's
+route-policy wiring test exists and was once weakened by a refactor, so ours must be shown to fail on a planted fault. OQ-17 is
+still the owner's, and DHCW's access history (STY-103) is a first implementation, not an answer.
+
+**Not advised.** Server-side sessions, invitations, an operator CLI for tenants, PostgreSQL roles with definer functions, retention
+windows for sign-in data, test-state-through-ORM rules, and any figure from DHCW's model-lane comparison. See the lessons file.
+
+**Evidence limits.** Read: the commit log, five commits' messages and file lists, one delivery run record, the identity threat
+model's risk register and open items, two stories and the guide on authoring guides. Not read: the API's source, most diffs and the
+ADR amendments in full. Nothing was run here or there. Counts of tests that pause come from `grep` and count uses, not their
+correctness. "A search found no X" means not found, not absent.
+
+**Sequencing.** RE-21 with RE-17 (one pass over the UI suite). RE-24 and RE-23 next (a test and a document, small). RE-25 measures
+before it enforces. RE-22 waits for OQ-22. RE-16 and RE-20 from §94 are still open and come first.

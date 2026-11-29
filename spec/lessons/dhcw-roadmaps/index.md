@@ -6,6 +6,9 @@ read at commit `cc81478` (2026-11-14). It has 72 commits, all from 10 to 14 Nove
 TypeScript app on GitHub Pages, MIT-licensed, copyright Digital Health and Care Wales. With it, DHCW Product Leads
 edit the public Now / Next / Later roadmaps of their products.
 
+**Third reading, 2026-11-29.** Head `5bddb272` (28 November): the API exists, with sign-in and route authorisation, and an identity
+threat model. New lessons 20 to 25 are in [Third reading](#third-reading-2026-11-29); the tasks are RE-21 to RE-25.
+
 **Second reading, 2026-11-23.** The repository was read again at `1da2008` (23 November): 302 commits, 230 of them
 since the first reading, and renamed `roadmaps`. It is no longer only an editor. It is a pnpm workspace of the editor and
 the public site, with a **PostgreSQL API designed but not yet built** (ADR-015 to ADR-020 accepted, 6 placeholder stories,
@@ -278,6 +281,114 @@ scan (SA-15, not built) exist; **dependency review and an OSV audit of the UI's 
 - **A private scratch and a field-level merge** (lesson 13). The service has no shared draft to merge.
 - **Python, FastAPI and SQLAlchemy, Cloud SQL and Cloud Armor.** Other stack and hosting choices.
 - **Treating the designs as evidence of behaviour.** They are accepted decisions, not running code.
+
+## Third reading, 2026-11-29
+
+**What changed.** About 30 commits from 25 to 28 November (head `5bddb272`, 28 November), after the second reading's `1da2008`.
+The API is no longer only a design: `apps/api` now exists (FastAPI over PostgreSQL), with the deterministic seeder (STY-093), the
+tenancy and access schema (STY-103), route authorisation (STY-105) and OIDC sign-in with server-side sessions (STY-106). Beside
+the code: an identity threat model (STY-102, about 100 KB, with a sign-off gate), ADR-018 to ADR-020 amended three times, epics
+EPC-024 to EPC-030 (tenancy and sign-in, members and invitations, the roadmaps API, the editor on the API, the public read API
+and the Sheets migration, design tokens, organisation switching), accepted personas for the editor and the public reader, and
+two retros that tighten the agent guides and the tests.
+
+**Evidence base.** Read: the commit log and the messages and file lists of five commits (CHO-058's retro, the sleep ban, the
+meta-test tightening, the retro rulebook change, STY-105's retro); the delivery run record for STY-105 and STY-106 (the
+"Neon assessment"); the identity threat model's section 5 (accepted risks) and section 6 (open items); STY-114 and STY-104;
+the guide `docs/operations/authoring-agent-instructions.md`. **Not read:** the API's source, the other 25 commits' diffs, the
+ADR amendments in full, and the editor and public site. **Not run.** The model-lane figures are the delivery agent's own, checked
+by its own assessment; they describe one run of two stories.
+
+### 20. Fixed pauses are banned in tests; wait on the state (take: RE-21)
+
+A test that sleeps 50 ms "and hopes" passes on a fast machine. DHCW rewrote the JWKS single-flight tests to wait until the
+second caller is blocked on the cache's lock (an injected lock factory), made the editor's fake clock draw a view transition
+when the test says so, and then banned the habit: Ruff refuses `time.sleep` and `asyncio.sleep`, and a shared ESLint rule of its
+own (with its own test, covering helpers too) refuses timers, `waitForTimeout` and delays in mock handlers. A later review found
+a rollover test whose fixed sleep let it pass without the overlap it tests, which is the failure the ban prevents.
+*Here:* a count on 29 November: **249 uses of `networkidle`**, 4 `waitForTimeout` (one spec, `load-once.spec.ts`) and 4
+`setTimeout` in the UI's tests, and sleeps in nine service test files (`wpm_bridge`, `trace_span_concurrency`, `fluvio_relay`,
+`sqlx_layer`, `otlp_collector`, and `requests/` `event_outbox`, `governance`, `live`, `scheduled_jobs`). Some wait for a real
+background worker and may be right; none has been judged. The same practice is what RE-17 found in the cutover axe test.
+
+### 21. Every accepted risk is one row, with a bound and an owner's date (take: RE-23)
+
+The threat model ends in a register: nine accepted residual risks (RR-01 to RR-09), each with the bounding controls and the owner's
+sign-off and date, matched one to one with the ADR's consequences. The rule is that a risk not in the ADR is not accepted, and
+accepting a new one amends the ADR first. Examples worth copying in kind: up to ten hours of access for a leaver whose session is
+already open, bounded by a 60-minute idle and a 10-hour absolute limit and by removal that revokes at once; no multi-factor
+evidence from the provider, relying on the provider's own policy; a stolen cookie replayed until the timeout.
+*Here:* accepted risks are spread over `governance/dpia.md`, the supplier-assurance decisions (SA-D1 to SA-D4), OQ decisions and
+RR-style notes in operations guides. A search found no single list of what the owner has knowingly accepted.
+
+### 22. Access is confirmed on a clock, and the confirmation is recorded (take: RE-22, owner: OQ-22)
+
+STY-114 (a placeholder, sequenced after members and invitations) asks a Tenant Admin to confirm or remove each member every six
+months, because NHS Wales staff move between bodies and keep their account. It stores `last_reviewed_at` and the reviewer on the
+membership, shows "due" on the members page, and writes each confirmation as an access change set.
+*Here:* `GET /api/access-review` (built 2026-10-10) is a report, with a decision column in its CSV. A search found no record in
+the service that a named person confirmed a grant on a date, and no "overdue" read. The report says who has access; it cannot say
+that anyone looked.
+
+### 23. Entra details that decide identity are settled by a spike before they are trusted (take: RE-24, check)
+
+The threat model keeps three Entra items open and gates its second phase on them: which claim in an NHS Wales Entra ID token is
+directory-controlled and so safe to match an invitation's email against; whether the confidential client proves itself by a
+federated workload identity or a certificate, never a client secret; and whether the `acrs` claim for Conditional Access step-up
+reaches the token. The spike may run only with a spike-only registration, the operators' own accounts and nothing persisted.
+*Here:* identity is the token's `sub` (`src/auth/oidc.rs`, `claims_from`), which is the right key. Email is read only when
+present and refused when not verified, and `operations/sign-in-with-entra.md` explains that Entra has no `email_verified` claim,
+so Keycloak's "Trust email" is on for a single-tenant registration only. What a search did not find: a test or a sentence stating
+that **no path joins a token to an existing person by email**, nor that `iss` is part of the key.
+
+### 24. A delivery record that measures its review lanes, and a finding that fix commits cause regressions (take: RE-20, amended)
+
+The run record for two stories names the policy, the models per role, every review task with its elapsed time, the accepted and
+declined findings, escapes, rework, human interventions and what is unknown. Its assessment of one model as delivery agent and as
+reviewer is useful for its method: 63 findings accepted on the delivery agent's own work, **five of them regressions that a fix
+commit introduced** (a cited test that did not exist, a wiring test weakened by a refactor, an orphaned process that added about
+20 seconds to every API test run), each caught only by a re-check or a final pass; the agent grading its own lanes erred in both
+directions, so the owner had it re-read; each of six review lanes found something no other did; the added lanes cost 22% more
+review wall clock; tokens and price were not reported, so cost is unknown. It also names its confounders (two stories, one epic,
+no baseline from another agent).
+*Here:* RE-20 asks for a record. This adds two rules to it: a fix is re-read by a reviewer who did not write it, and the agent that
+delivered does not grade the review of its own work. Our models and lanes differ, so no figure is taken over.
+
+### 25. A guide is a rulebook, not a record, and a test keeps it so (take: RE-25)
+
+`authoring-agent-instructions.md` sets one test for any line in an agent guide: could a competent agent arrive at this by reading
+the code, comments and documents the task already takes them through? If yes, it is left out. It lists what must not go in
+(feature status, post-mortems, a delivery's history, story IDs and "(owner, date)" stamps, rules a check already enforces, file
+listings, restatements of scripts) and assumes the answer to "should this retro edit a guide" is no. A test checks the root
+guide's size, that no guide cites a record ID, that every `AGENTS.md` has a sibling `CLAUDE.md` that only imports it, and that
+repo paths named in a guide exist. A retro that wants a new rule must say what it removes.
+*Here:* the root guide is 10 KB, the service's 27 KB and the UI's 24 KB; the UI's was trimmed under 40 KB on 24 November, which
+shows the pressure. A search found no test of the kind above. Which of our guides carry status narrative or task IDs is not
+measured.
+
+### What the third reading says about the first two
+
+- **OQ-15 and RE-5 are unchanged.** The API is now built and the plan of 2026-11-16 (not offered, the path kept open) stands.
+  RE-5's mapping and dry-run import stay as they are.
+- **Lesson 16 (every route declares one policy) is now running code,** which makes RE-19(a) a better-defined check: STY-105 has
+  a wiring test that a route with no policy fails at start-up, and a retro found that a refactor had weakened it once. Whatever
+  we add must be proved to fail by planting the fault, as SA-2 was.
+- **Lesson 12 (a change set and a snapshot) has a first implementation** in STY-103's access history. It still decides nothing for
+  RE-18; OQ-17 remains the owner's.
+
+### Not taken from the third reading
+
+- **PostgreSQL roles, definer functions and a database that enforces a boundary between the API and a platform operator.** Other
+  architecture; this service has one role and a census over `ctx.db`.
+- **Server-side sessions, invitations, an operator command-line for tenants, retention windows for sign-in transactions and
+  sessions.** The service signs no one in (lesson 15 stands). STY-110's open question, on a refusal code for an invitation sent
+  to the wrong email, has no counterpart.
+- **Reading test state through the ORM, and seeding rows with factories instead of SQL (CHO-055, CHO-058).** There is no ORM here,
+  and a census already keeps database access in `src/db.rs`.
+- **Comparing model lanes (a delivery agent, two correctness reviewers, two quality reviewers, a security reviewer) and the
+  figures above.** They are one run of two stories on one team's tools.
+- **The public site taking DHCW's design tokens (EPC-029) and the editor's organisation switcher (EPC-030).** Their brand and
+  their multi-tenancy.
 
 ## Not taken
 

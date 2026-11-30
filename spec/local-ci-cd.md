@@ -8,7 +8,7 @@ Make **the local machine the place CI runs first and the place its result is rec
 
 ## Where PPM stands
 
-- **What runs today.** `.github/workflows/ci.yml` (520 lines, 15 jobs, with a `ci-ok` aggregate): API fmt, clippy and DB-free tests; the PostgreSQL 18 integration tests; the restore drill; the matcher; `cargo deny`; `cargo machete`; the UI (check, unit, build, Playwright and axe); the docs; the Pages site; the container build and compose smoke; the ZAP baseline; a "fresh clone builds with the documented commands" job; gitleaks; and workflow lint. `chaos.yml` and `release.yml` are separate.
+- **What runs today.** `.github/workflows/ci.yml` (520 lines, 15 jobs, with a `ci-ok` aggregate): API fmt, clippy and DB-free tests; the PostgreSQL 18 integration tests; the restore drill; the matcher; `cargo deny`; dependency review on pull requests and an OSV scan of the three lockfiles (`osv-scanner.toml`; neither is in `ci-ok`, RE-16); `cargo machete`; the UI (check, unit, build, Playwright and axe); the docs; the Pages site; the container build and compose smoke; the ZAP baseline; a "fresh clone builds with the documented commands" job; gitleaks; and workflow lint. `chaos.yml` and `release.yml` are separate.
 - **A reusable script layer exists in part.** `scripts/` holds the backup, restore, chaos, link, SBOM, pinned-action and status checks, but the workflow does not call one entry point for them.
 - **Remotes.** `origin` fetches from GitHub and pushes to Codeberg, GitLab and GitHub.
 - **Machine.** 16 cores, 128 GB, Apple silicon, with `docker`, `colima`, `podman`, `dagger` and `just` installed. A full PPM service run on this machine passed 1201 lib tests in about 5 seconds; clippy in the CI form took 15 minutes cold.

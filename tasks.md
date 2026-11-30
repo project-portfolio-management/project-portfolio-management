@@ -3739,11 +3739,12 @@ The name is **public product roadmap** throughout, because "roadmap" already mea
   public reader, and what was not done or not verified.
   **Acceptance:** `.github/pull_request_template.md` exists and links AGENTS.md.
   **Built 2026-11-14.** `.github/pull_request_template.md`: the task, the specification, code and test, what the change writes outside the service (exports, webhooks, feeds, the public reader, migrations), what was not done or verified, and AI tools. CONTRIBUTING.md points at it. **Not verified:** how GitHub renders it, since no pull request has been opened since.
-- [ ] **RE-16 (S) — Dependency review and an OSV audit on every pull request.** Add GitHub's dependency-review action and
+- [x] **RE-16 (S) — Dependency review and an OSV audit on every pull request.** Add GitHub's dependency-review action and
   OSV-Scanner over the UI's and the matcher's lockfiles (the service's `Cargo.lock` too, beside `cargo deny`), with a config
   file, as CHO-031 does. **Acceptance:** a pull request that adds a dependency with a known advisory fails; a pinned SHA for
   each action; `zizmor` passes. Not covered, to say in the change: advisories published after the merge, and a setting only
   the owner can turn on (name it, per CHO-031's retro). Next to SA-15.
+  **Built 2026-11-30:** CI jobs `dependency-review` (pull requests only, fails at moderate) and `osv` (service and matcher `Cargo.lock`, UI `pnpm-lock.yaml`, config `osv-scanner.toml`, nothing ignored), both pinned by SHA; `check-actions-pinned.py` and `zizmor --offline` pass. **Not verified:** neither job has run on GitHub (no `osv-scanner` or `actionlint` here), so the action inputs and a first finding are untested; whether the UI lockfile is read by the pinned scanner as written is unconfirmed. **Owner only:** marking both checks required in branch protection and enabling the dependency graph (dependency-review needs it); until then they report but do not block. Not in `ci-ok` by design. Not covered: advisories published after merge, `pnpm` of the site, mobile apps' lockfiles.
 - [ ] **RE-17 (M) — Where does the UI suite assert a rule twice?** First measure: the Playwright runs and lines per spec, and
   the Vitest and e2e specs that assert the same rule. Then slim one spec as DHCW's CHO-037 did (133 to 83 runs), and wait for the
   thing an axe scan needs (a title or a heading), not `networkidle`. **Measured 2026-11-29:** 249 `networkidle` uses in the UI's tests (RE-21 owns the rule). **Acceptance:** a short table of runs and lines per spec

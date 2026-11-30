@@ -1,0 +1,7 @@
+# OSV-Scanner configuration (RE-16, CI job `osv`). An ignored advisory needs an id, a date it stops being ignored, and a
+# reason, and the same entry belongs in governance/accepted-risks.md. None is ignored today.
+#
+# [[IgnoredVulns]]
+# id = "GHSA-xxxx-xxxx-xxxx"
+# ignoreUntil = 2027-03-01
+# reason = "not reachable: ..."

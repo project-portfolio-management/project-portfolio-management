@@ -17,6 +17,10 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 
 
+## 30 November
+
+- RE-16 built: CI jobs `dependency-review` and `osv`, plus `osv-scanner.toml`. Not run on GitHub yet; not required checks until the owner sets them.
+
 ## 29 November (DHCW roadmaps, a third reading)
 
 - RE-20 built: AGENTS.md rule 6 and the pull request template ask for a delivery record. Not enforced by any check.

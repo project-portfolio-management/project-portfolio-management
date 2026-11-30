@@ -2063,3 +2063,15 @@ correctness. "A search found no X" means not found, not absent.
 
 **Sequencing.** RE-21 with RE-17 (one pass over the UI suite). RE-24 and RE-23 next (a test and a document, small). RE-25 measures
 before it enforces. RE-22 waits for OQ-22. RE-16 and RE-20 from §94 are still open and come first.
+
+## 97. The DHCW repository, read a fourth time on 30 November 2026
+
+**What it is now.** Head `d1257a9`, six commits after the third reading: an API mode for the editor, sign-in and session expiry
+through the API, a full-stack end-to-end suite in CI, and two retros. Detail: [spec/lessons/dhcw-roadmaps/index.md](spec/lessons/dhcw-roadmaps/index.md), "Fourth reading", lessons 26 and 27.
+
+**Advice.** One build task and one owner question. `RE-26`: run the UI against the real service in CI, because the two projects'
+suites each pass with the other absent. `OQ-23`: are operators' browsers shared? A text search found no person check on writes and
+no `select_account` prompt; whether that is a gap depends on the answer, so no code is proposed. The base-path and fake-timer
+lessons are not taken. The next open items are RE-17 (started) and RE-18 (waits on OQ-17).
+
+**Not done.** The editor's and API's source was not read. The search for the two gaps is a text search.

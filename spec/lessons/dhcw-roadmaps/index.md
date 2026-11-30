@@ -6,6 +6,9 @@ read at commit `cc81478` (2026-11-14). It has 72 commits, all from 10 to 14 Nove
 TypeScript app on GitHub Pages, MIT-licensed, copyright Digital Health and Care Wales. With it, DHCW Product Leads
 edit the public Now / Next / Later roadmaps of their products.
 
+**Fourth reading, 2026-11-30.** Head `d1257a9`: API-mode editor and sign-in, and a full-stack suite in CI. New lessons 26 and 27 are in
+[Fourth reading](#fourth-reading-2026-11-30); the tasks are RE-26 and OQ-23.
+
 **Third reading, 2026-11-29.** Head `5bddb272` (28 November): the API exists, with sign-in and route authorisation, and an identity
 threat model. New lessons 20 to 25 are in [Third reading](#third-reading-2026-11-29); the tasks are RE-21 to RE-25.
 
@@ -389,6 +392,50 @@ measured.
   figures above.** They are one run of two stories on one team's tools.
 - **The public site taking DHCW's design tokens (EPC-029) and the editor's organisation switcher (EPC-030).** Their brand and
   their multi-tenancy.
+
+## Fourth reading, 2026-11-30
+
+**What changed.** Six commits from 29 to 30 November (head `d1257a9`), after the third reading's `5bddb272`. Two features: the
+editor's optional API mode (STY-107: a token-free `AuthClient`, a stub roadmap repository) and API sign-in with session expiry,
+a workspace page and an account page (STY-109). One CI change (CHO-061): a full-stack end-to-end suite that runs the API-mode
+editor against the real API and a freshly seeded database. Two retros, and a rewrite of the identity threat model's table
+(TM-19 to TM-30).
+
+**Evidence base.** Read: the commit log, the messages of CHO-061's and the retro's commits, the delivery notes' new paragraphs,
+and the threat-model rows TM-19 to TM-30. **Not read:** the editor's or API's source, STY-109's backlog entry in full, and the
+full-stack suite's specs. **Not run.** The two checks of this repository named below are from a text search, not a test.
+
+### 26. One suite runs the two halves together (take: RE-26)
+
+CHO-061's reason, in its own words: CI tested the editor's API mode against a fake API, and the API without the editor, never
+the two together. A new suite runs the built editor against the real API, the local mock identity provider and a database that
+a script makes, migrates and seeds afresh each run. It starts small (sign-in from a deep link, sign-out ending the session on
+the API, three pages that say "Not available yet"), and each API-backed story extends it. The fake API is kept for states the
+real one cannot reach on cue.
+*Here:* the UI's Playwright specs stub the backend with `page.route`; the service's request tests never see the UI. A search of
+`ci.yml` found no job that runs both; the container job builds and smoke-tests the service and has not been read for this.
+A drift between the UI's client and the service's answers would pass both suites. `tests/unit/client-routes.test.ts` checks
+paths and methods only, not bodies or types.
+
+### 27. A shared browser is a threat, and a person check on each write answers it (take: OQ-23)
+
+TM-24: user B signs in while user A's tab holds an open form, and the form submits as B. The answer is a person id on every
+state-changing request, matched to the session's person, refused as `409 auth.person_mismatch` otherwise, and a tab that signs
+itself out on the refusal and checks again on regaining focus. TM-25: after A signs out of the identity provider, B clicks A's
+account; every sign-in start sends `prompt=select_account`. TM-26 is the unlocked device, accepted by assumption (the editor is an
+office tool on own devices) with server limits of 60 minutes idle and 10 hours absolute.
+*Here:* a text search of the UI and service source found no `select_account`, no person id on writes and no mismatch refusal;
+the UI's session store has an idle timeout. Whether our operators share browsers is not recorded anywhere, so whether this is a
+gap or an accepted assumption is the owner's (OQ-23).
+
+### Not taken from the fourth reading
+
+- **The base-path lesson (a new Playwright config's suite runs under CI's base path before review).** The UI is not served under a
+  path prefix here. Revisit if it ever is.
+- **Fake timers leave `setInterval` real by default (STY-107's retro).** A narrow Vitest note; check it when a spec uses an
+  interval.
+- **The editor's workspace and account pages, the person-switch UX, and the threat model's rows for retention purges (TM-30).**
+  They belong to a service that signs people in; this one does not (lesson 15).
 
 ## Not taken
 

@@ -3804,6 +3804,15 @@ The name is **public product roadmap** throughout, because "roadmap" already mea
   Not covered: judging a rule's worth, which stays a review. Do not remove a rule to meet a limit without the owner.
   **Built 2026-11-29.** `scripts/check-agent-guides.py` (with `--self-test`, which plants four faults), in `scripts/pre-push.sh` and CI's `pins` job; `spec/local-ci-cd.md`. **Measured first:** five of six guides had no sibling `CLAUDE.md` (only the root had one), so Claude Code did not load a nested guide; five one-line `CLAUDE.md` files now import them. One dead path (`agents/share/...`, said to be outside the repository) is allowed by that wording. Limits 12 KB root and 32 KB others, from today's 10, 24 and 27 KB. **Not done:** the count of status narrative, task IDs and dated stamps in the guides (about 4 task IDs and 6 dates found by `grep`, none judged), and no rule was removed. **Not verified:** CI's `pins` job with the new step has not run.
 
+- [ ] **RE-26 (M) — One suite that runs the UI against the real service.** DHCW's CHO-061 (lesson 26). Add a CI job that builds
+  the UI, starts the service on a migrated Postgres 18, signs in through the mock identity provider the repository already has,
+  and reads a plan through the browser. Start with the smallest: sign-in, then the plans list showing a plan created through the
+  API, then sign-out. The existing stubbed specs stay; this one is for what a stub cannot show. **Acceptance:** the job fails when
+  the UI's client expects a field the service stopped sending (shown by planting one); it runs in `ci.yml`, is not in `ci-ok` until
+  it has been stable for a week, and says in its header what it cannot show. First read the container job (`ci.yml`, "Container
+  (build and compose smoke)"): if it already reads a plan through the UI, this ends as a note. Not covered: every screen,
+  and load.
+
 ## Supplier assurance (SA-n, [spec/supplier-assurance.md](spec/supplier-assurance.md)), proposed 2026-11-20
 
 Why: a supplier that hosts and supports this service for NHS Wales is the data processor, and the buyer assesses the

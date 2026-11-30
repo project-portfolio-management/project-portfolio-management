@@ -129,9 +129,7 @@ test.describe("cutover go/no-go", () => {
         },
       }),
     );
-    await page.goto(`/en-001/plans/${PID}/cutover`, {
-      waitUntil: "networkidle",
-    });
+    await page.goto(`/en-001/plans/${PID}/cutover`);
     await expect(
       page.getByText("Signed: operations. Still needed: safety.").first(),
     ).toBeVisible();
@@ -147,9 +145,7 @@ test.describe("cutover go/no-go", () => {
   test("shows criteria, evidence, co-signatures and why go would be refused, and takes the decision", async ({
     page,
   }) => {
-    await page.goto(`/en-001/plans/${PID}/cutover`, {
-      waitUntil: "networkidle",
-    });
+    await page.goto(`/en-001/plans/${PID}/cutover`);
     await expect(
       page.getByRole("heading", { level: 1, name: "Cutover go/no-go" }),
     ).toBeVisible();
@@ -194,9 +190,7 @@ test.describe("cutover go/no-go", () => {
   });
 
   test("drafts a decision from lines of criteria", async ({ page }) => {
-    await page.goto(`/en-001/plans/${PID}/cutover`, {
-      waitUntil: "networkidle",
-    });
+    await page.goto(`/en-001/plans/${PID}/cutover`);
     await page.getByLabel("Title").fill("New cutover");
     await page
       .getByLabel(/Stop criteria, one on each line/)
@@ -210,9 +204,7 @@ test.describe("cutover go/no-go", () => {
   });
 
   test("reads in Welsh", async ({ page }) => {
-    await page.goto(`/cy-001/plans/${PID}/cutover`, {
-      waitUntil: "networkidle",
-    });
+    await page.goto(`/cy-001/plans/${PID}/cutover`);
     await expect(
       page.getByRole("heading", { level: 1, name: /Mynd\/peidio mynd/ }),
     ).toBeVisible();
@@ -220,11 +212,9 @@ test.describe("cutover go/no-go", () => {
 
   for (const locale of ["en-001", "cy-001", "zh-cn"]) {
     test(`passes axe in ${locale}`, async ({ page }) => {
-      await page.goto(`/${locale}/plans/${PID}/cutover`, {
-        waitUntil: "networkidle",
-      });
-      // The page sets its own title once it has hydrated; axe's document-title rule reads it, so wait for it
-      // (`networkidle` alone left a window where the title was still empty, and the audit failed on a slow runner).
+      await page.goto(`/${locale}/plans/${PID}/cutover`);
+      // The page sets its own title once it has hydrated, and the fixture's `goto` waits for it; axe's document-title
+      // rule reads it. The assertions below keep the wait explicit.
       await expect(page).not.toHaveTitle("");
       await expect(page.locator("h1").first()).toBeVisible();
       const { default: AxeBuilder } = await import("@axe-core/playwright");

@@ -19,6 +19,8 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 30 November
 
+- RE-17 started: the cutover spec waits on state, not `networkidle` (5 removed, ceiling 240). The rest of RE-17 is open; see `tasks.md`.
+
 - Added two agent skills under `skills/` (user and maintainer), listed in `llms.json`. Written from the repository's documents; their commands were not run and no check reads their content.
 
 - RE-16 built: CI jobs `dependency-review` and `osv`, plus `osv-scanner.toml`. Not run on GitHub yet; not required checks until the owner sets them.

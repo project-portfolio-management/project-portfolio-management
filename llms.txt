@@ -189,6 +189,8 @@
 ## AI agent skill
 
 - [Skill](project-portfolio-management-skill/SKILL.md): Working in this repository: layout, commands, conventions
+- [User skill](skills/project-portfolio-management-skill/SKILL.md): For a user: install, run, call the API, read the portfolio views, diagnose a start-up problem
+- [Maintainer skill](skills/project-portfolio-management-maintainer-skill/SKILL.md): For the maintainer: working rules, gates, review, release and backlog management
 - [Skill commands](project-portfolio-management-skill/references/commands.md): The exact commands for building, testing and checking each project
 - [Skill: API map](project-portfolio-management-skill/references/api.md): Where the routes are, the families, and the WPM bridge routes
 

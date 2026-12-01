@@ -3751,7 +3751,7 @@ The name is **public product roadmap** throughout, because "roadmap" already mea
   before and after, and no check removed that nothing else covers. Not covered: the other 600 tests. The flaky cutover axe test
   of 23 November is the first case.
   **Started 2026-11-30:** `tests/e2e/cutover.spec.ts` no longer waits on `networkidle` (5 uses removed; the ceiling in `no-fixed-pauses.test.ts` is 240). Every `goto` already waits for a non-empty title (`tests/e2e/test.ts`), and the page renders in the browser only, so the title marks the first render; the spec's own assertions wait for the heading. 7 tests, 3 runs, all passed. **Not done:** the table of runs and lines per spec, the search for rules asserted twice in Vitest and Playwright, any removed check, and the other 240 `networkidle` waits (57 specs; `demo`, `plan-change-requests`, `organizations` have the most). The three runs were on this machine, not CI, so the slow-runner failure the wait guards against is not shown to be gone.
-- [ ] **RE-18 (M, owner: OQ-17) — Per-field history of a plan, and a restore.** Only if OQ-16 says yes. Compare `audit_logs`
+- [ ] **RE-18 (M, owner: OQ-17) — Per-field history of a plan, and a restore.** Only if OQ-17 says yes. Compare `audit_logs`
   with ADR-015's change set, snapshot and change summary: what is recorded today (the act, not the previous value), what a
   plan's page can show ("who last changed this field"), and what restoring would write. **Acceptance:** a one-page
   assessment, then a spec for one entity (the plan), before any migration; it decides how SA-7's hash chain is laid out. Not
@@ -3874,9 +3874,11 @@ give a supplier evidence for the obligations SA-O1 to SA-O9, which no commit can
   first start, refuse to start on a mismatch (naming both values, never the password), refuse in production when the
   setting is unset. A `deployment_rename` operator task with an audit row. Database tests for first start, match,
   mismatch, unset in production and unset in development; the restore drill and the deployment guide updated.
-  **Part built 2026-11-20:** the setting, its form, and the refusal in production when it is unset
-  (`src/deployment_id.rs`; unit tests and `tests/cli.rs`; `compose.yaml` defaults to `local-stack`; the deployment
-  guide's table). **Not built:** the `deployment` table, the first-start write, the comparison, the rename task.
+  **Built 2026-11-30 (code + unit tests):** migration `20261130000121_deployment_identity` (`deployment` table),
+  `deployment_id::{verify_or_bind, rename, safe_db_label}` wired into `App::run` before migrations/jobs/routes, and
+  `task deployment_rename` (`src/tasks/deployment_rename.rs`, registered in `App::register_tasks`). **Not yet verified:**
+  PostgreSQL 18 integration tests for first start, match, mismatch, concurrent first starts, and rename; `compose.yaml`
+  still keeps `local-stack` for local convenience.
 
 ## Mobile devices (MD-n, [spec/mobile-apps.md](spec/mobile-apps.md) MA-8), proposed 2026-11-23
 
@@ -3957,6 +3959,7 @@ not cover. Nothing here is built.
   values). **Acceptance:** no code path changes a score without a history row (a test walks the write paths); a risk with no
   history before the migration says so; the history is readable through the API and appears in the OpenAPI document. **Not
   covered:** back-filling old scores, the screen, mitigations, inherent and residual scores.
+  **Partially built 2026-11-25 (step 1 of OF-3):** `risk_scores` table + DB trigger + `GET /api/plans/{pid}/risks/{risk_pid}/scores` + UI `RiskEditForm` history list (`spec/outcome-follow-through.md`); remaining acceptance check (automated write-path walk) and steps 2–4 are still open.
 - [ ] **OF-3b (S) — A risk on an escalation, and its wording at each level.** An optional `risk_pid` on an escalation (FR-54)
   and the risk's wording as it stood at each level. **Acceptance:** an escalation that names a risk keeps the wording it was
   given, so softening on the way up can be seen; an escalation with no risk is unchanged. **Not covered:** a verdict on

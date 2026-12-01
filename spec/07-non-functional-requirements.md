@@ -1,8 +1,9 @@
 ## 7. Non-Functional Requirements
 
 Targets are for the worldwide governmental-portfolio deployment the
-Main X Index aims at. The entity is **spec-only; no code exists yet**
-(§14), so every target is aspirational and tracked in §13 / §15.
+Main X Index aims at. What is built and measured versus still on the
+roadmap is tracked in §13, §14, [`BENCHMARKS.md`](../BENCHMARKS.md) and
+[`operations/deployment.md`](../operations/deployment.md).
 
 - **NFR-1 — Scale.** Hundreds of thousands of plan records (every
   portfolio, project, product, and program across participating
@@ -36,9 +37,8 @@ Main X Index aims at. The entity is **spec-only; no code exists yet**
   `/en-001/plans`), and no place on disk, so each locale has exactly one name. The supported set is
   `LOCALES` in `project-portfolio-management-ui-with-svelte/src/lib/locales.ts`;
   see [locales](locales.md).
-  *(Verified 2026-10-07: the repository has no locale directories at all —
-  strings live in `src/lib/i18n.svelte.ts` keyed by these codes — and a test
-  keeps it so.)*
+  *(The public site and role guides under `locales/` use these `<language>-<region>`
+  directory names; bare two-letter directories are refused.)*
 - **NFR-5 — Security.** TLS at the edge; SSO via the central
   the authentication entity (a separate service) — the service
   verifies PASETO v4 public tokens offline against the auth-service's

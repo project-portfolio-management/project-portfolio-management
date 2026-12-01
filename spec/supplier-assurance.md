@@ -71,9 +71,11 @@ Each requirement states what is already true, checked against the code on 2026-1
   5. **Renaming** is deliberate. An operator task (`cargo run -- task deployment_rename`) takes the old and the new name,
      changes the row only when the old name matches, and writes an audit row. No HTTP route can read or change the name.
   A database restored from a backup keeps the name, which is correct: it holds the same customer's data. A restore into a
-  scratch database for the restore drill needs the same setting, or development mode. *Today:* the name is required and its
-  form checked (rules 1 and 4), but it is not yet stored or compared, so the wrong `DB_URL` still starts the service
-  against the other customer's database. *Missing:* rules 2, 3 and 5 (SA-21). Limits: a
+  scratch database for the restore drill needs the same setting, or development mode. **Built (2026-11-30, SA-21):**
+  migration `20261130000121_deployment_identity` (`deployment` table), `deployment_id::verify_or_bind` (rules 2 & 3,
+  checked in `App::run` before migrations, jobs, relay and routes; password redacted via `safe_db_label`), and the
+  `deployment_rename` CLI task (`src/tasks/deployment_rename.rs`, rule 5). **Not yet verified against PostgreSQL 18:**
+  live DB integration tests for first start, match, mismatch, concurrent first-start race, and `deployment_rename`. Limits: a
   database that existed before this check is named by the first start after the upgrade, so that start trusts its
   configuration. The operator should check that start by hand. The check also cannot catch two deployments given the
   same name. The deployment guide should state that names are unique per supplier.

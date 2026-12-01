@@ -311,7 +311,7 @@ request, and the single aggregate job `ci-ok` fails if any job fails, is cancell
 - a weekly chaos test of database and service faults under load ([`chaos.yml`](../.github/workflows/chaos.yml),
   `scripts/chaos-test.sh`);
 - line coverage of the service's workspace by every test suite, the database suites included, measured with
-  cargo-tarpaulin on every CI run (the `coverage` job) and reported, with no threshold yet
+  cargo-llvm-cov on every CI run (the `coverage` job) and reported, with no threshold yet
   ([`COVERAGE.md`](../COVERAGE.md) has the baseline and the places tests are most needed).
 
 The fuzz and chaos runs are not merge gates; a red run MUST be read and either fixed or recorded in
@@ -340,7 +340,7 @@ services, Compose `image:`, Dockerfile `FROM`) to a `sha256` digest.
 *Evidence:* `scripts/check-actions-pinned.py` and `zizmor`, both in the CI `pins` job.
 
 11.5. **Toolchain.** The Rust toolchain MUST be pinned exactly in [`rust-toolchain.toml`](../rust-toolchain.toml)
-(1.100.0), and the CI workflows' `dtolnay/rust-toolchain` input MUST equal it (checked by the `fresh-clone` job). The
+(1.100.0), and the CI workflows' `dtolnay/rust-toolchain` ref and `RUST_TOOLCHAIN` MUST equal it (checked by the `fresh-clone` job). The
 fuzz workflow uses a dated nightly. Downloaded tools SHOULD be pinned by version with `--locked`, or by checksum (as
 `cargo-fuzz`, `rumdl` and gitleaks are); `cargo-cyclonedx` in the release `sbom` job is installed `--locked` but with
 no version (section 17).
@@ -413,8 +413,7 @@ checked against its lockfile (`scripts/check-sbom.py`).
 14.4. A deployer SHOULD pull the image by digest (the release notes give it) and MAY verify its attestation with
 `gh attestation verify`.
 
-14.5. What release integrity does not yet include is in section 17 (no re-run of the tests in the release workflow,
-no signed tags, a build cache in the image job).
+14.5. What release integrity does not yet include is in section 17 (no signed tags, no published UI image, and `cargo-cyclonedx` installed without a pinned version).
 
 ## 15. Backup and recovery
 
@@ -485,18 +484,15 @@ them true)
 
 **Release**
 
-1. The release workflow does not re-run the tests and does not check that the tagged commit passed CI; with no branch
-   protection, nothing ensures it did.
-2. The release `image` job uses the GitHub Actions build cache (`cache-from: type=gha`), although the `sbom` job's own
-   comment says a release job must not use one, because a poisoned cache must not reach a published artifact.
-3. Only the service image is published; the UI image is not a release artifact, so it has no provenance attestation.
-4. `cargo-cyclonedx` is installed in the release `sbom` job without a pinned version.
-5. No cosign or maintainer-key signature on the image beyond the GitHub attestation; the SBOMs on the release are not
+1. `release.yml` now verifies a completed passing `ci.yml` run for the tagged commit via `scripts/check-release-ci.py` (PR-1), though `main` itself still has no branch protection ruleset requiring `ci-ok`.
+2. Only the service image is published; the UI image is not a release artifact, so it has no provenance attestation.
+3. `cargo-cyclonedx` is installed in the release `sbom` job without a pinned version.
+4. No cosign or maintainer-key signature on the image beyond the GitHub attestation; the SBOMs on the release are not
    themselves attested.
 
 **Supply chain**
 
-1. No advisory scan of npm dependencies (UI, site, root tooling) runs in CI; `cargo deny` covers Rust only.
+1. The `osv` job (RE-16) scans Cargo and pnpm lockfiles across the repository, but is not yet part of `ci-ok` or branch protection.
 2. No static analysis beyond clippy and ESLint (no CodeQL or similar).
 3. No publish-age cooldown for Cargo outside Dependabot: a manual `cargo update` takes a release published today.
 4. `deny.toml` treats unknown registries and git sources, yanked crates, wildcards and duplicate versions as warnings,

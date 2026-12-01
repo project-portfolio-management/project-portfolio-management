@@ -19,8 +19,7 @@ security rules are in the [information security policy](security-policy.md).
 
 ## Not accepted, still open
 
-How much history of a plan is kept (OQ-17: today the audit records the act, not the previous value), the six-monthly confirmation of
-access (OQ-22), and the recommendations register (OQ-18) are [open questions](../spec/16-open-questions.md), not accepted risks.
+How much history of a plan is kept (OQ-17: today the audit records the act, not the previous value) and the recommendations register (OQ-18) are [open questions](../spec/16-open-questions.md), not accepted risks. (OQ-22 was decided yes on 2026-11-29 and built as `RE-22`.)
 
 ## Not covered
 

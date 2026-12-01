@@ -6,14 +6,14 @@
 
 - Version: service 0.2.2, matcher 0.2.2, UI 0.2.2 (tag v0.2.2)
 - Projects: `project-portfolio-management-service-with-rust` (service), `project-portfolio-management-matcher-with-rust` (matcher), `project-portfolio-management-ui-with-svelte` (ui)
-- Stack: Rust 1.100.0 (minimum 1.98), axa 0.23, sqlx 0.9, axum 0.8, PostgreSQL 18
+- Stack: Rust 1.100.0 (minimum 1.98), axa 0.24, sqlx 0.9, axum 0.8, PostgreSQL 18
 - Stack: SvelteKit 3, Svelte 5 (runes), Node 26, pnpm
 - Stack: Lily Design System widgets (@lilydesignsystem/*)
 - Stack: Podman with Compose to run it
 - Run: `podman compose up -d --build --wait`
 - Run: `cd project-portfolio-management-ui-with-svelte && pnpm install && pnpm dev`
 - Run: `cd project-portfolio-management-service-with-rust && cargo run -- start`
-- Check: `cd project-portfolio-management-service-with-rust && cargo fmt --check && cargo clippy --all-targets --all-features -- -D warnings && cargo test --lib`
+- Check: `cd project-portfolio-management-service-with-rust && cargo fmt --all --check && cargo clippy --workspace --all-targets --all-features -- -D warnings && cargo nextest run --workspace --lib`
 - Check: `cd project-portfolio-management-ui-with-svelte && pnpm run lint && pnpm run check && npx vitest run && pnpm exec playwright test`
 - Rule: Spec first: a behavioural change is one commit with a spec edit, a code edit and a test edit.
 - Rule: Say plainly what is not built or not tested.

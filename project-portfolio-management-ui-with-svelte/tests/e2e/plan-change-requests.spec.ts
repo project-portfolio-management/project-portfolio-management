@@ -263,9 +263,7 @@ test("a change request is drafted, edited, submitted, reviewed and decided", asy
   page,
 }) => {
   const sent = await stub(page);
-  await page.goto(`/en-001/plans/${PID}/change-requests`, {
-    waitUntil: "networkidle",
-  });
+  await page.goto(`/en-001/plans/${PID}/change-requests`);
   await expect(
     page.getByRole("heading", { name: "Plan change requests", level: 1 }),
   ).toBeVisible();
@@ -380,9 +378,7 @@ test("a draft is withdrawn, and a refused step says so in words", async ({
   page,
 }) => {
   const sent = await stub(page);
-  await page.goto(`/en-001/plans/${PID}/change-requests`, {
-    waitUntil: "networkidle",
-  });
+  await page.goto(`/en-001/plans/${PID}/change-requests`);
   await page.getByRole("button", { name: "Steps: Move go-live" }).click();
   await page
     .getByRole("button", { name: "Withdraw the change request" })
@@ -424,7 +420,7 @@ test("the register's rows open the plan's change requests", async ({
       },
     }),
   );
-  await page.goto("/en-001/change-requests", { waitUntil: "networkidle" });
+  await page.goto("/en-001/change-requests");
   await expect(
     page.getByRole("link", {
       name: "Move go-live: Open the plan's change requests",
@@ -434,9 +430,7 @@ test("the register's rows open the plan's change requests", async ({
 
 test("the page reads in Welsh", async ({ page }) => {
   await stub(page);
-  await page.goto(`/cy-001/plans/${PID}/change-requests`, {
-    waitUntil: "networkidle",
-  });
+  await page.goto(`/cy-001/plans/${PID}/change-requests`);
   await expect(
     page.getByRole("heading", { name: "Ceisiadau newid y cynllun" }),
   ).toBeVisible();
@@ -453,9 +447,7 @@ test("passes the accessibility audit, with a request's steps open", async ({
   page,
 }) => {
   await stub(page);
-  await page.goto(`/en-001/plans/${PID}/change-requests`, {
-    waitUntil: "networkidle",
-  });
+  await page.goto(`/en-001/plans/${PID}/change-requests`);
   await expect(page.locator("h1").first()).toBeVisible();
   await page.getByRole("button", { name: "Steps: Move go-live" }).click();
   await expect(
@@ -476,9 +468,7 @@ test("an approved change is marked implemented, and a baseline is taken after a 
   page,
 }) => {
   const sent = await stub(page);
-  await page.goto(`/en-001/plans/${PID}/change-requests`, {
-    waitUntil: "networkidle",
-  });
+  await page.goto(`/en-001/plans/${PID}/change-requests`);
   await page.getByRole("button", { name: "Steps: Drop the report" }).click();
   const baseline = page.getByRole("region", {
     name: "A baseline because of this change",
@@ -527,9 +517,7 @@ test("the issues and risks it answers: rules first, nothing for no change, the w
   page,
 }) => {
   const sent = await stub(page);
-  await page.goto(`/en-001/plans/${PID}/change-requests`, {
-    waitUntil: "networkidle",
-  });
+  await page.goto(`/en-001/plans/${PID}/change-requests`);
   await page.getByRole("button", { name: "Steps: Move go-live" }).click();
   const links = page.getByRole("region", {
     name: "Issues and risks this change answers",
@@ -572,9 +560,7 @@ test("a refused relink and a refused baseline say the catalogue's sentence", asy
   page,
 }) => {
   await stub(page, { links: 409, baseline: 409 });
-  await page.goto(`/en-001/plans/${PID}/change-requests`, {
-    waitUntil: "networkidle",
-  });
+  await page.goto(`/en-001/plans/${PID}/change-requests`);
   await page.getByRole("button", { name: "Steps: Drop the report" }).click();
   const links = page.getByRole("region", {
     name: "Issues and risks this change answers",
@@ -603,9 +589,7 @@ test("the forecast is labelled one, in the page's words; a request with no edits
   page.on("request", (r) => {
     if (r.url().endsWith("/preview")) previews.push(r.url());
   });
-  await page.goto(`/en-001/plans/${PID}/change-requests`, {
-    waitUntil: "networkidle",
-  });
+  await page.goto(`/en-001/plans/${PID}/change-requests`);
   await page.getByRole("button", { name: "Steps: Drop the report" }).click();
   const region = page.getByRole("region", { name: "What-if forecast" });
   await expect(region).toHaveText(
@@ -647,9 +631,7 @@ test("the forecast is labelled one, in the page's words; a request with no edits
 
 test("a refused forecast says the catalogue's sentence", async ({ page }) => {
   await stub(page, { preview: 422 });
-  await page.goto(`/en-001/plans/${PID}/change-requests`, {
-    waitUntil: "networkidle",
-  });
+  await page.goto(`/en-001/plans/${PID}/change-requests`);
   await page.getByRole("button", { name: "Steps: Move go-live" }).click();
   await page.getByRole("button", { name: "Show the forecast" }).click();
   await expect(page.getByRole("alert")).toHaveText(
@@ -663,9 +645,7 @@ test("the links, the forecast and the baseline read in Welsh", async ({
   page,
 }) => {
   await stub(page);
-  await page.goto(`/cy-001/plans/${PID}/change-requests`, {
-    waitUntil: "networkidle",
-  });
+  await page.goto(`/cy-001/plans/${PID}/change-requests`);
   await page.getByRole("button", { name: "Camau: Drop the report" }).click();
   await expect(
     page.getByRole("heading", {

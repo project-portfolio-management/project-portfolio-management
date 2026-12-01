@@ -47,7 +47,7 @@ test.describe("organizations", () => {
   });
 
   test("lists organizations, adds one, retires one", async ({ page }) => {
-    await page.goto("/en-001/organizations", { waitUntil: "networkidle" });
+    await page.goto("/en-001/organizations");
     await expect(
       page.getByRole("heading", { level: 1, name: "Partner organizations" }),
     ).toBeVisible();
@@ -71,7 +71,7 @@ test.describe("organizations", () => {
   test("hides and shows a column from the Columns control", async ({
     page,
   }) => {
-    await page.goto("/en-001/organizations", { waitUntil: "networkidle" });
+    await page.goto("/en-001/organizations");
     const kind = page.getByRole("columnheader", { name: /^Kind/ });
     await expect(kind).toBeVisible();
     await page.getByRole("checkbox", { name: "Show Kind" }).uncheck();
@@ -81,7 +81,7 @@ test.describe("organizations", () => {
   });
 
   test("sorts by two columns with Shift+click", async ({ page }) => {
-    await page.goto("/en-001/organizations", { waitUntil: "networkidle" });
+    await page.goto("/en-001/organizations");
     const kind = page.getByRole("columnheader", { name: /^Kind/ });
     const name = page.getByRole("columnheader", { name: /^Name/ });
     await kind.click();
@@ -107,7 +107,7 @@ test.describe("organizations", () => {
         audience: "org:o2",
       },
     ];
-    await page.goto("/en-001/organizations", { waitUntil: "networkidle" });
+    await page.goto("/en-001/organizations");
     const group = page.getByRole("group", { name: "Export" });
     await expect(group.getByRole("button", { name: "CSV" })).toBeVisible();
     for (const [name, ext] of [
@@ -134,7 +134,7 @@ test.describe("organizations", () => {
   test("takes the grid's words from the svelte-locale-translations pack in German and Arabic", async ({
     page,
   }) => {
-    await page.goto("/de-001/organizations", { waitUntil: "networkidle" });
+    await page.goto("/de-001/organizations");
     // English and Welsh use the app's own words; the other languages use the package's pack.
     await expect(
       page.getByRole("group", { name: "Exportieren" }),
@@ -142,7 +142,7 @@ test.describe("organizations", () => {
     await expect(
       page.getByRole("checkbox", { name: /anzeigen/ }).first(),
     ).toBeAttached();
-    await page.goto("/ar-001/organizations", { waitUntil: "networkidle" });
+    await page.goto("/ar-001/organizations");
     await expect(page.getByRole("group", { name: "Exportieren" })).toHaveCount(
       0,
     );
@@ -150,7 +150,7 @@ test.describe("organizations", () => {
   });
 
   test("reads in Welsh", async ({ page }) => {
-    await page.goto("/cy-001/organizations", { waitUntil: "networkidle" });
+    await page.goto("/cy-001/organizations");
     await expect(
       page.getByRole("heading", { level: 1, name: "Sefydliadau partner" }),
     ).toBeVisible();
@@ -158,7 +158,7 @@ test.describe("organizations", () => {
 
   for (const locale of ["en-001", "cy-001", "zh-cn"]) {
     test(`passes axe in ${locale}`, async ({ page }) => {
-      await page.goto(`/${locale}/organizations`, { waitUntil: "networkidle" });
+      await page.goto(`/${locale}/organizations`);
       const { default: AxeBuilder } = await import("@axe-core/playwright");
       const r = await new AxeBuilder({ page })
         .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
@@ -206,7 +206,7 @@ test.describe("organizations", () => {
     await page.route("**/api/organizations", (r) =>
       r.fulfill({ json: { organizations: named } }),
     );
-    await page.goto("/en-001/organizations", { waitUntil: "networkidle" });
+    await page.goto("/en-001/organizations");
     await expect(
       page.getByRole("row", {
         name: /Digital Health and Care Wales \(national\).*DHCW/,
@@ -275,7 +275,7 @@ test.describe("organizations", () => {
         .map((v) => v.id),
     ).toEqual([]);
 
-    await page.goto("/cy-001/organizations", { waitUntil: "networkidle" });
+    await page.goto("/cy-001/organizations");
     await expect(
       page.getByRole("row", { name: /Bwrdd Iechyd Prifysgol Bae Abertawe/ }),
     ).toBeVisible();

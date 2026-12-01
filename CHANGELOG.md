@@ -19,6 +19,8 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 1 December
 
+- **RE-17, second slice.** The `networkidle` wait is gone from `demo`, `plan-change-requests` and `organizations` (33 uses; the ratchet's ceiling 240 to 207). 36 tests passed three times on this machine; CI has not run it yet. Not done: the runs-and-lines table, the search for rules asserted twice, and the other 207 waits.
+
 - **RE-26, the UI against the real service.** New CI job `ui-real` runs the compose `demo` stack and a Playwright spec
   (`tests/real`) that signs in, reads a plan the service stored, and signs out. Not in `ci-ok` yet. It passed on `main` (run
   46685223499). The planted-field check was done once: a throwaway branch sent `title` for `name`

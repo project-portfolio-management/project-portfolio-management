@@ -22,7 +22,7 @@ test.describe("demonstration sign-in", () => {
   test("says it is a demonstration and offers the demonstration address", async ({
     page,
   }) => {
-    await page.goto("/en-001/signin", { waitUntil: "networkidle" });
+    await page.goto("/en-001/signin");
     await expect(
       page.getByRole("heading", { level: 2, name: "Demonstration" }),
     ).toBeVisible();
@@ -38,7 +38,7 @@ test.describe("demonstration sign-in", () => {
   });
 
   test("refuses any other address", async ({ page }) => {
-    await page.goto("/en-001/signin", { waitUntil: "networkidle" });
+    await page.goto("/en-001/signin");
     await page.getByLabel("Email").fill("someone@else.test");
     await page
       .getByRole("button", { name: "Sign in to the demonstration" })
@@ -52,7 +52,7 @@ test.describe("demonstration sign-in", () => {
   test("signs in as example@example.com and lands on the tour with the fictitious-data banner", async ({
     page,
   }) => {
-    await page.goto("/en-001/signin", { waitUntil: "networkidle" });
+    await page.goto("/en-001/signin");
     await page
       .getByRole("button", { name: "Sign in to the demonstration" })
       .click();
@@ -94,7 +94,7 @@ test.describe("the dashboard when signed in", () => {
   test("signed out: the plain title and a Sign in link in the header, no Sign out", async ({
     page,
   }) => {
-    await page.goto("/en-001/dashboard", { waitUntil: "networkidle" });
+    await page.goto("/en-001/dashboard");
     await expect(
       page.getByRole("heading", { level: 1, name: "Portfolio dashboard" }),
     ).toBeVisible();
@@ -105,12 +105,12 @@ test.describe("the dashboard when signed in", () => {
   test("signed in: the headline is My Home Page, the header offers Sign out and not Sign in, with six tiles", async ({
     page,
   }) => {
-    await page.goto("/en-001/signin", { waitUntil: "networkidle" });
+    await page.goto("/en-001/signin");
     await page
       .getByRole("button", { name: "Sign in to the demonstration" })
       .click();
     await expect(page).toHaveURL(/\/en-001\/demo$/);
-    await page.goto("/en-001/dashboard", { waitUntil: "networkidle" });
+    await page.goto("/en-001/dashboard");
     await expect(
       page.getByRole("heading", { level: 1, name: "My Home Page" }),
     ).toBeVisible();
@@ -126,12 +126,12 @@ test.describe("the dashboard when signed in", () => {
   });
 
   test("signed in, in Welsh", async ({ page }) => {
-    await page.goto("/cy-001/signin", { waitUntil: "networkidle" });
+    await page.goto("/cy-001/signin");
     await page
       .getByRole("button", { name: "Mewngofnodi i'r arddangosiad" })
       .click();
     await expect(page).toHaveURL(/\/cy-001\/demo$/);
-    await page.goto("/cy-001/dashboard", { waitUntil: "networkidle" });
+    await page.goto("/cy-001/dashboard");
     await expect(
       page.getByRole("heading", { level: 1, name: "Fy Nhudalen Hafan" }),
     ).toBeVisible();
@@ -142,7 +142,7 @@ test.describe("the tour", () => {
   test("groups every feature and links to its screen, with the North Line pages resolved", async ({
     page,
   }) => {
-    await page.goto("/en-001/demo", { waitUntil: "networkidle" });
+    await page.goto("/en-001/demo");
     for (const g of [
       "The portfolio at a glance",
       "Delivering one project (North Line interlocking)",
@@ -174,7 +174,7 @@ test.describe("the tour", () => {
         json: [{ pid: "p2", name: "Signalling Renewal" }],
       }),
     );
-    await page.goto("/en-001/demo", { waitUntil: "networkidle" });
+    await page.goto("/en-001/demo");
     await expect(
       page
         .getByRole("note")
@@ -189,7 +189,7 @@ test.describe("the tour", () => {
   });
 
   test("reads in Welsh", async ({ page }) => {
-    await page.goto("/cy-001/demo", { waitUntil: "networkidle" });
+    await page.goto("/cy-001/demo");
     await expect(
       page.getByRole("heading", { level: 1, name: "Taith arddangos" }),
     ).toBeVisible();
@@ -201,7 +201,7 @@ test.describe("the tour", () => {
   for (const route of ["signin", "demo"]) {
     for (const locale of ["en-001", "cy-001", "zh-cn"]) {
       test(`${route} passes axe in ${locale}`, async ({ page }) => {
-        await page.goto(`/${locale}/${route}`, { waitUntil: "networkidle" });
+        await page.goto(`/${locale}/${route}`);
         const { default: AxeBuilder } = await import("@axe-core/playwright");
         const r = await new AxeBuilder({ page })
           .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])

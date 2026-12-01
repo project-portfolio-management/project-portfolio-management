@@ -34,5 +34,7 @@ test("sign in, read a plan created through the API, sign out", async ({
   await expect(page.getByText("Signalling Renewal").first()).toBeVisible();
 
   await page.getByRole("button", { name: "Sign out" }).click();
-  await expect(page.getByRole("link", { name: "Sign in" })).toBeVisible();
+  await expect(
+    page.getByRole("banner").getByRole("link", { name: "Sign in" }),
+  ).toBeVisible();
 });

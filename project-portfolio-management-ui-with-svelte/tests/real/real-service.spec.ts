@@ -22,7 +22,8 @@ test("sign in, read a plan created through the API, sign out", async ({
   await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
 
   const created = await page.request.post("/api/proxy/api/plans", {
-    headers: { "accepts-version": "1.0" },
+    // The proxy refuses a write whose Origin is not the app's, as a browser's would be.
+    headers: { "accepts-version": "1.0", origin: new URL(page.url()).origin },
     data: { kind: "Project", name: NAME },
   });
   expect(created.status(), await created.text()).toBe(200);

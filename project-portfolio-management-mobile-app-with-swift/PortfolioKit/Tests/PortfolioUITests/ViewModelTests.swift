@@ -22,6 +22,31 @@ import Testing
         #expect(model.answeredQuery == "quay")
     }
 
+    @Test func aStaleSearchDoesNotOverwriteANewerOne() async {
+        let (startedFirst, signalFirst) = AsyncStream<Void>.makeStream()
+        let (releaseFirst, resumeFirst) = AsyncStream<Void>.makeStream()
+        let transport = ScriptedTransport { request in
+            if request.url.query()?.contains("q=slow") == true {
+                signalFirst.yield()
+                var it = releaseFirst.makeAsyncIterator()
+                _ = await it.next()
+                return HTTPResponse(status: 200, body: Data(#"[{"pid":"old","name":"Old match"}]"#.utf8))
+            }
+            return HTTPResponse(status: 200, body: Data(#"[{"pid":"new","name":"New match"}]"#.utf8))
+        }
+        let model = PlansViewModel(app: readyApp(transport))
+        model.query = "slow"
+        let first = Task { await model.load() }
+        var started = startedFirst.makeAsyncIterator()
+        _ = await started.next()
+        model.query = "fast"
+        await model.load()
+        resumeFirst.yield()
+        await first.value
+        #expect(model.answeredQuery == "fast")
+        #expect(model.state == .loaded([PlanRef(pid: "new", name: "New match")]))
+    }
+
     @Test func thePlanItsChildrenAndItsTasks() async throws {
         let model = PlanViewModel(ref: PlanRef(pid: StubFixtures.harbourPID, name: "Harbour"), app: readyApp(StubTransport()))
         await model.load()
@@ -39,6 +64,42 @@ import Testing
         guard case .loaded(let after) = model.state else { Issue.record("not loaded"); return }
         #expect(after.tasks[0].status == .inReview)
         #expect(model.moveError == nil)
+    }
+
+    @Test func aStalePlanLoadDoesNotOverwriteACompletedMove() async throws {
+        final class Counter: @unchecked Sendable {
+            let lock = NSLock()
+            var n = 0
+            func next() -> Int { lock.withLock { n += 1; return n } }
+        }
+        let stub = StubTransport()
+        let (startedReload, signalReload) = AsyncStream<Void>.makeStream()
+        let (releaseReload, resumeReload) = AsyncStream<Void>.makeStream()
+        let taskReads = Counter()
+        let transport = ScriptedTransport { request in
+            if request.method == .get && request.url.path().hasSuffix("/tasks") {
+                if taskReads.next() == 2 {
+                    // Snapshot pre-move tasks before pausing so the reload returns stale status.
+                    let stale = try await stub.send(request)
+                    signalReload.yield()
+                    var it = releaseReload.makeAsyncIterator()
+                    _ = await it.next()
+                    return stale
+                }
+            }
+            return try await stub.send(request)
+        }
+        let model = PlanViewModel(ref: PlanRef(pid: StubFixtures.harbourPID, name: "Harbour"), app: readyApp(transport))
+        await model.load()
+        guard case .loaded(let initial) = model.state else { Issue.record("not loaded"); return }
+        let staleReload = Task { await model.load() }
+        var it = startedReload.makeAsyncIterator()
+        _ = await it.next()
+        #expect(await model.move(initial.tasks[0], to: .done))
+        resumeReload.yield()
+        await staleReload.value
+        guard case .loaded(let final) = model.state else { Issue.record("not loaded"); return }
+        #expect(final.tasks[0].status == .done)
     }
 
     @Test(arguments: [

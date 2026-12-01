@@ -56,7 +56,7 @@ public struct PortfolioClient: Sendable {
     }
 
     private func bearer() async throws(APIError) -> String? {
-        do { return try await token() } catch { throw .unauthorized }
+        do { return try await token() } catch let error as APIError { throw error } catch { throw .unauthorized }
     }
 
     private func send(_ request: HTTPRequest) async throws(APIError) -> HTTPResponse {

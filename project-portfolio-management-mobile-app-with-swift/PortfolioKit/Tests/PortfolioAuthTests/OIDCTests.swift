@@ -26,6 +26,7 @@ final class Provider: HTTPTransport, @unchecked Sendable {
          "code_challenge_methods_supported":["plain","S256"],"jwks_uri":"https://id.example.org/certs"}
         """#
     var refuseRefresh = false
+    var transientRefreshStatus: Int?
     var issued = 0
 
     func send(_ request: HTTPRequest) async throws -> HTTPResponse {
@@ -35,8 +36,13 @@ final class Provider: HTTPTransport, @unchecked Sendable {
         }
         if request.url.path().hasSuffix("/token") {
             let form = String(decoding: request.body ?? Data(), as: UTF8.self)
-            if form.contains("grant_type=refresh_token") && lock.withLock({ refuseRefresh }) {
-                return HTTPResponse(status: 400, body: Data(#"{"error":"invalid_grant"}"#.utf8))
+            if form.contains("grant_type=refresh_token") {
+                if let status = lock.withLock({ transientRefreshStatus }) {
+                    return HTTPResponse(status: status)
+                }
+                if lock.withLock({ refuseRefresh }) {
+                    return HTTPResponse(status: 400, body: Data(#"{"error":"invalid_grant"}"#.utf8))
+                }
             }
             let n = lock.withLock { issued += 1; return issued }
             return HTTPResponse(
@@ -261,6 +267,20 @@ func query(_ url: URL) -> [String: String] {
         await #expect(throws: AuthError.signedOut) { try await session.accessToken() }
         #expect(try store.read(AuthSession.tokensKey) == nil)
         await #expect(throws: AuthError.signedOut) { try await session.accessToken() }
+    }
+
+    @Test func aTransientRefreshFailureKeepsStoredTokens() async throws {
+        let provider = Provider()
+        let clock = Clock()
+        let store = InMemoryStore()
+        let session = try await signedIn(provider, clock, store: store)
+        provider.transientRefreshStatus = 503
+        clock.advance(290)
+        await #expect(throws: AuthError.tokenRequestFailed) { try await session.accessToken() }
+        #expect(try store.read(AuthSession.tokensKey) != nil)
+        // Once the provider recovers, the preserved refresh token succeeds.
+        provider.transientRefreshStatus = nil
+        #expect(try await session.accessToken() == "access-2")
     }
 
     @Test func signOutForgetsTheTokensAndNamesTheEndSession() async throws {

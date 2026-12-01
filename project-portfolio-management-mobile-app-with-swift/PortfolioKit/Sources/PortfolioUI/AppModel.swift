@@ -48,7 +48,10 @@ public struct AppEnvironment: Sendable {
     }
 
     public static func live() -> AppEnvironment {
-        AppEnvironment(transport: URLSessionTransport(), store: KeychainStore(), preferences: UserDefaultsStore())
+        // MA-8.4: keep both tokens and server settings in the device-only Keychain
+        // (`kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly`) so neither is included in device or iCloud backups.
+        let keychain = KeychainStore()
+        return AppEnvironment(transport: URLSessionTransport(), store: keychain, preferences: keychain)
     }
 
     /// The stub service at a loopback address, in memory, starting at `start`.
@@ -117,7 +120,11 @@ public final class AppModel {
         let current = sessionID
         return PortfolioClient(baseURL: settings.serviceURL, transport: environment.transport) { @MainActor [weak self] in
             guard let self, self.sessionID == current, let auth = self.auth else { throw AuthError.signedOut }
-            return try await auth.accessToken()
+            do {
+                return try await auth.accessToken()
+            } catch AuthError.tokenRequestFailed {
+                throw APIError.unreachable(.offline)
+            }
         }
     }
 
@@ -191,12 +198,14 @@ public final class AppModel {
         phase = .ready
     }
 
-    /// Forgets the tokens, then opens the provider's end-session page when it has one (`openEndSession`).
+    /// Forgets the tokens, opens the provider's end-session page when it has one (`openEndSession`),
+    /// then leaves the signed-in screens so `@Environment(\.webAuthenticationSession)` stays mounted during logout.
     public func signOut(openEndSession: @MainActor (URL) async -> Void = { _ in }) async {
         supersedeSession()
         let current = sessionID
-        leave(notice: Copy.signInSignedOut.text)
-        if let endSession = await auth?.signOut(), sessionID == current { await openEndSession(endSession) }
+        let endSession = await auth?.signOut()
+        if let endSession, sessionID == current { await openEndSession(endSession) }
+        if sessionID == current { leave(notice: Copy.signInSignedOut.text) }
     }
 
     /// Handles the errors every screen shares. Returns true when the error was a `401`, which signs the person out and

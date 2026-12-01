@@ -48,9 +48,21 @@ public protocol HTTPTransport: Sendable {
     func send(_ request: HTTPRequest) async throws -> HTTPResponse
 }
 
-/// The real transport. Cookies are off and nothing is cached on disk (spec MA-2: only the tokens are stored).
+private final class NoRedirectDelegate: NSObject, URLSessionTaskDelegate, Sendable {
+    func urlSession(
+        _ session: URLSession,
+        task: URLSessionTask,
+        willPerformHTTPRedirection response: HTTPURLResponse,
+        newRequest request: URLRequest
+    ) async -> URLRequest? {
+        nil
+    }
+}
+
+/// The real transport. Cookies are off, redirects are never followed, and nothing is cached on disk (spec MA-2).
 public struct URLSessionTransport: HTTPTransport {
     private let session: URLSession
+    private let noRedirect = NoRedirectDelegate()
 
     public init(timeout: TimeInterval = 20) {
         let configuration = URLSessionConfiguration.ephemeral
@@ -66,7 +78,7 @@ public struct URLSessionTransport: HTTPTransport {
         urlRequest.httpMethod = request.method.rawValue
         urlRequest.httpBody = request.body
         for (name, value) in request.headers { urlRequest.setValue(value, forHTTPHeaderField: name) }
-        let (data, response) = try await session.data(for: urlRequest)
+        let (data, response) = try await session.data(for: urlRequest, delegate: noRedirect)
         guard let http = response as? HTTPURLResponse else { throw URLError(.badServerResponse) }
         var headers: [String: String] = [:]
         for (name, value) in http.allHeaderFields {

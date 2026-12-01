@@ -70,7 +70,10 @@ public final class ServerViewModel {
             let client = clientID.trimmingCharacters(in: .whitespacesAndNewlines)
             if client.isEmpty { found["clientID"] = Copy.serverErrorClientID.text }
             let redirect = redirectURI.trimmingCharacters(in: .whitespacesAndNewlines)
-            if URL(string: redirect)?.scheme == nil { found["redirectURI"] = Copy.serverErrorRedirectURI.text }
+            let expectedScheme = URL(string: OIDCSettings.defaultRedirectURI)?.scheme?.lowercased()
+            if URL(string: redirect)?.scheme?.lowercased() != expectedScheme {
+                found["redirectURI"] = Copy.serverErrorRedirectURI.text
+            }
             oidc = OIDCSettings(issuer: issuerText, clientID: client, redirectURI: redirect)
         }
         errors = found
@@ -120,6 +123,7 @@ public final class PlansViewModel {
     /// The query the loaded rows answer ("" for the plain list).
     public private(set) var answeredQuery = ""
     @ObservationIgnored private let app: AppModel
+    @ObservationIgnored private var loadSeq = 0
 
     public init(app: AppModel) {
         self.app = app
@@ -129,15 +133,17 @@ public final class PlansViewModel {
     public func load() async {
         guard let client = app.client else { return }
         let session = app.sessionID
+        loadSeq += 1
+        let seq = loadSeq
         let q = query.trimmingCharacters(in: .whitespacesAndNewlines)
         if case .loaded = state {} else { state = .loading }
         do {
             let rows = q.isEmpty ? try await client.listPlans() : try await client.searchPlans(q)
-            guard session == app.sessionID else { return }
+            guard session == app.sessionID, seq == loadSeq else { return }
             answeredQuery = q
             state = .loaded(rows)
         } catch {
-            if session != app.sessionID || app.handle(error) { return }
+            if session != app.sessionID || seq != loadSeq || app.handle(error) { return }
             state = .failed(ErrorPresentation.of(error, subject: .list) ?? ServerViewModel.unreachable)
         }
     }
@@ -161,6 +167,7 @@ public final class PlanViewModel {
     /// Why the last move failed; the task kept its status.
     public var moveError: ErrorPresentation?
     @ObservationIgnored private let app: AppModel
+    @ObservationIgnored private var loadSeq = 0
 
     public init(ref: PlanRef, app: AppModel) {
         self.ref = ref
@@ -170,6 +177,8 @@ public final class PlanViewModel {
     public func load() async {
         guard let client = app.client else { return }
         let session = app.sessionID
+        loadSeq += 1
+        let seq = loadSeq
         if case .loaded = state {} else { state = .loading }
         do {
             async let plan = client.plan(ref.pid)
@@ -177,13 +186,13 @@ public final class PlanViewModel {
             async let tasks = client.tasks(planPID: ref.pid)
             let list = try await tasks
             let content = Content(plan: try await plan, children: try await children, tasks: list.tasks, truncated: list.truncated)
-            guard session == app.sessionID else { return }
+            guard session == app.sessionID, seq == loadSeq else { return }
             state = .loaded(content)
         } catch let error as APIError {
-            if session != app.sessionID || app.handle(error) { return }
+            if session != app.sessionID || seq != loadSeq || app.handle(error) { return }
             state = .failed(ErrorPresentation.of(error, subject: .plan) ?? ServerViewModel.unreachable)
         } catch {
-            guard session == app.sessionID else { return }
+            guard session == app.sessionID, seq == loadSeq else { return }
             state = .failed(ServerViewModel.unreachable)
         }
     }
@@ -201,6 +210,8 @@ public final class PlanViewModel {
         do {
             let moved = try await client.moveTask(planPID: ref.pid, taskPID: task.pid, to: status)
             guard session == app.sessionID else { return false }
+            // Supersede any earlier in-flight load() so stale pre-move task data cannot overwrite this move.
+            loadSeq += 1
             if case .loaded(let latest) = state { content = latest }
             if let index = content.tasks.firstIndex(where: { $0.pid == moved.pid }) { content.tasks[index] = moved }
             state = .loaded(content)

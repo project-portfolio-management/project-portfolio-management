@@ -49,6 +49,7 @@ struct PlansScreen: View {
             .accessibilityIdentifier("plans-list")
             .navigationTitle(Copy.plansTitle.text)
             .searchable(text: $model.query, prompt: Text(verbatim: Copy.plansSearch.text))
+            .autocorrectionDisabled()
             .task(id: model.query) {
                 // A short pause, so a search is not sent for every letter typed.
                 if !model.query.isEmpty { try? await Task.sleep(for: .milliseconds(300)) }

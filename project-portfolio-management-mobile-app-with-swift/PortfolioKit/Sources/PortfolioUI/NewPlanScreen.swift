@@ -39,6 +39,7 @@ struct NewPlanScreen: View {
                         requiredLabel: Copy.fieldRequired.text
                     ) {
                         TextField("", text: $model.name)
+                            .autocorrectionDisabled()
                             .fieldBox()
                             .focused($focused, equals: "name")
                             .accessibilityIdentifier("new-plan-name")

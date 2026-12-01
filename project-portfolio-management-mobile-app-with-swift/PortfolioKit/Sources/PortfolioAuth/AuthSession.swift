@@ -65,22 +65,30 @@ import PortfolioAPI
         do { try tokens.save(set) } catch { throw .tokenRequestFailed }
     }
 
-    /// A current access token, refreshed first when it is near expiry. Throws `.signedOut` when there is none or the refresh
-    /// fails, having forgotten the tokens.
+    /// A current access token, refreshed first when it is near expiry. Throws `.signedOut` when there is none or the
+    /// provider rejects the refresh (forgetting the tokens), or `.tokenRequestFailed` on a transient network/5xx error
+    /// (leaving the stored tokens intact so the person can retry).
     public func accessToken() async throws(AuthError) -> String {
         guard let set = tokens.load() else { throw .signedOut }
         guard set.isNearExpiry(now: now()) else { return set.accessToken }
         let current = generation
         let next: TokenSet
-        do { next = try await refreshed(set) } catch { throw .signedOut }
+        do {
+            next = try await refreshed(set)
+        } catch RefreshFailure.transient {
+            throw .tokenRequestFailed
+        } catch {
+            throw .signedOut
+        }
         guard generation == current else { throw .signedOut }
         return next.accessToken
     }
 
-    /// Detaches outstanding operations before the app replaces this session or its credentials.
+    /// Detaches and cancels outstanding operations before the app replaces this session or its credentials.
     public func invalidatePending() {
         generation = UUID()
         pendingState = nil
+        refreshing?.cancel()
         refreshing = nil
     }
 
@@ -94,6 +102,11 @@ import PortfolioAPI
         return TokenRequests.endSession(configuration: configuration, settings: settings, idToken: idToken)
     }
 
+    private enum RefreshFailure: Error {
+        case transient
+        case rejected
+    }
+
     /// One refresh at a time: a second caller waits for the first.
     private func refreshed(_ set: TokenSet) async throws -> TokenSet {
         if let refreshing { return try await refreshing.value }
@@ -101,15 +114,27 @@ import PortfolioAPI
         let task = Task { () async throws -> TokenSet in
             defer { if generation == current { refreshing = nil } }
             do {
-                guard let refreshToken = set.refreshToken else { throw AuthError.signedOut }
-                let configuration = try await discover()
+                guard let refreshToken = set.refreshToken else { throw RefreshFailure.rejected }
+                let configuration: OIDCConfiguration
+                do {
+                    configuration = try await discover()
+                } catch AuthError.discoveryFailed {
+                    throw RefreshFailure.transient
+                } catch {
+                    throw RefreshFailure.rejected
+                }
                 guard generation == current else { throw AuthError.signedOut }
                 let request = TokenRequests.refresh(
                     refreshToken: refreshToken, configuration: configuration, clientID: settings.clientID)
-                let next = TokenSet(try await tokenResponse(request), now: now(), previous: set)
+                let next = TokenSet(try await refreshTokenResponse(request), now: now(), previous: set)
                 guard generation == current else { throw AuthError.signedOut }
-                try tokens.save(next)
+                do { try tokens.save(next) } catch { throw RefreshFailure.transient }
                 return next
+            } catch RefreshFailure.transient {
+                // Keep Keychain tokens intact on transient transport, 5xx or 429 failures.
+                throw RefreshFailure.transient
+            } catch is CancellationError {
+                throw CancellationError()
             } catch {
                 if generation == current { tokens.clear() }
                 throw error
@@ -117,6 +142,22 @@ import PortfolioAPI
         }
         refreshing = task
         return try await task.value
+    }
+
+    private func refreshTokenResponse(_ request: HTTPRequest) async throws -> TokenResponse {
+        let response: HTTPResponse
+        do {
+            response = try await transport.send(request)
+        } catch {
+            throw RefreshFailure.transient
+        }
+        if response.status >= 500 || response.status == 429 {
+            throw RefreshFailure.transient
+        }
+        guard (200..<300).contains(response.status),
+            let decoded = try? JSONDecoder().decode(TokenResponse.self, from: response.body)
+        else { throw RefreshFailure.rejected }
+        return decoded
     }
 
     private func tokenResponse(_ request: HTTPRequest) async throws(AuthError) -> TokenResponse {

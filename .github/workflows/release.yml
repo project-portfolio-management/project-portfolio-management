@@ -2,8 +2,8 @@ name: Release
 
 # Push a tag `vX.Y.Z` to publish a release. The tag must equal the API crate's
 # version; the matcher and UI versions are reported (they version independently).
-# Action pinning: full commit SHAs, enforced by the `pins` job in ci.yml. This workflow does not re-run the tests;
-# it relies on CI having passed on the tagged commit, which nothing yet enforces (governance/security-policy.md, 17).
+# Action pinning: full commit SHAs, enforced by the `pins` job in ci.yml. The `verify` job requires a
+# completed passing `ci.yml` run for the exact tagged commit before any image or release is published (PR-1).
 
 on:
   push:
@@ -11,6 +11,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 concurrency:
   group: release-${{ github.ref }}
@@ -28,6 +29,7 @@ jobs:
     outputs:
       version: ${{ steps.v.outputs.version }}
       major_minor: ${{ steps.v.outputs.major_minor }}
+      ci_run_url: ${{ steps.ci.outputs.ci_run_url }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -57,6 +59,15 @@ jobs:
           scripts/release-notes.sh "$tag" "$API/CHANGELOG.md" >/dev/null
           echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "major_minor=${version%.*}" >> "$GITHUB_OUTPUT"
+      - id: ci
+        name: Require passing CI for the tagged commit (PR-1)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          run_url="$(python3 scripts/check-release-ci.py --repo "$GITHUB_REPOSITORY" --sha "$GITHUB_SHA" --workflow ci.yml)"
+          echo "ci_run_url=$run_url" >> "$GITHUB_OUTPUT"
+          echo "Verified CI run for ${GITHUB_SHA}: ${run_url}" >> "$GITHUB_STEP_SUMMARY"
 
   deny:
     name: cargo deny
@@ -199,10 +210,13 @@ jobs:
           REPO: ${{ github.repository }}
           VERSION: ${{ needs.verify.outputs.version }}
           DIGEST: ${{ needs.image.outputs.digest }}
+          CI_RUN_URL: ${{ needs.verify.outputs.ci_run_url }}
+          TESTED_SHA: ${{ github.sha }}
         run: |
           {
             echo
             echo "Container image: \`ghcr.io/${REPO}:${VERSION}\` (digest \`${DIGEST}\`)"
+            echo "Tested commit: \`${TESTED_SHA}\` ([CI run](${CI_RUN_URL}))"
           } >> release-notes.md
           gh release create "$GITHUB_REF_NAME" sbom/*.cdx.json \
             --title "$GITHUB_REF_NAME" --notes-file release-notes.md --verify-tag

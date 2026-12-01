@@ -16,7 +16,7 @@ security rules are in the [information security policy](security-policy.md).
 | AR-4 | **No role claimed under the EU Cyber Resilience Act.** | Nothing commercial is planned; revisit with legal advice before any commercial offer. | [OQ-13](../spec/16-open-questions.md), 2026-11-05 |
 | AR-5 | **Bundled assessment templates are unreviewed drafts** that touch legal wording; no reviewer is named. | They are marked unreviewed, as translations are. | [OQ-12](../spec/16-open-questions.md), PE-D5, 2026-11-05 |
 | AR-6 | **Translations are machine-written until a speaker reviews them.** | Each is listed in [governance/welsh-translation-review.csv](welsh-translation-review.csv) and its per-language review file; none is called reviewed. | AGENTS.md rule 5; **no dated owner decision**, so the date is a gap |
-| AR-7 | **RUSTSEC-2026-0620: `curve25519-dalek` computes a wrong scalar multiplication on its AVX-512 backend.** | Applies only to a build with a nightly cfg or `target_feature=+avx512*`; this project builds on stable and sets neither. Ignored in the service's `deny.toml` until 2027-03-01 or a fixed release in the tree. | Set by the delivering agent on 2026-12-01 after CI failed on it; **the owner has not confirmed**, so the date is a gap |
+| AR-7 | **RUSTSEC-2026-0620: `curve25519-dalek` computes a wrong scalar multiplication on its AVX-512 backend.** | Applies only to a build with a nightly cfg or `target_feature=+avx512*`; this project builds on stable and sets neither. Ignored in the service's `deny.toml` until 2027-03-01 or a fixed release in the tree. | Proposed by the delivering agent on 2026-12-01 after CI failed on it; **confirmed by the owner on 2026-12-01**; review by 2027-03-01 |
 
 ## Not accepted, still open
 

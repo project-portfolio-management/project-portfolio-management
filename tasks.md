@@ -3815,10 +3815,11 @@ The name is **public product roadmap** throughout, because "roadmap" already mea
   health probes and an anonymous 401), so this was built, not noted. CI's `ui-real` job starts the compose `demo` stack (the
   service with login on, Postgres, the UI, the seed job), and `tests/real/real-service.spec.ts` (config
   `playwright.real.config.ts`) signs in with the demonstration sign-in, creates a plan through the UI's proxy, reads it and a
-  seeded plan on the plans page, and signs out. Not in `ci-ok` (add it to `needs` after a stable week). **Not verified:** the
-  job has not run yet (the local images are weeks old and were not rebuilt), and the planted-field acceptance was not
-  exercised; the sign-in is the demonstration one, not the mock Entra provider the task named (that one serves a mock API,
-  not this service). Its first runs found a real UI bug: the proxy's upstream call used `event.fetch`, which re-added `Origin`
+  seeded plan on the plans page, and signs out. Not in `ci-ok` (add it to `needs` after a stable week). **Verified:** the job
+  passed on `main` (run 46685223499), and the planted-field acceptance was met: on a throwaway branch (deleted) the service
+  sent `title` for `name` in the plan refs, and the job failed at the plans page, the plan it had just created not showing
+  (run 46701418215). **Not covered:** the sign-in is the demonstration one, not the mock Entra provider the task named (that
+  one serves a mock API, not this service); and the check was made for one field, not the whole wire. Its first runs found a real UI bug: the proxy's upstream call used `event.fetch`, which re-added `Origin`
   and the cookie, so a write was refused `origin_mismatch`; fixed in the same item.
 
 ## Supplier assurance (SA-n, [spec/supplier-assurance.md](spec/supplier-assurance.md)), proposed 2026-11-20

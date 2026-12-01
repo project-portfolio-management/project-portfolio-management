@@ -1,7 +1,53 @@
-# OSV-Scanner configuration (RE-16, CI job `osv`). An ignored advisory needs an id, a date it stops being ignored, and a
-# reason, and the same entry belongs in governance/accepted-risks.md. None is ignored today.
-#
-# [[IgnoredVulns]]
-# id = "GHSA-xxxx-xxxx-xxxx"
-# ignoreUntil = 2027-03-01
-# reason = "not reachable: ..."
+# OSV-Scanner configuration (RE-16, CI job `osv`). Each ignored advisory needs an id, a date it stops being ignored, and a
+# reason, and a risk we accept belongs in governance/accepted-risks.md too. The RUSTSEC ids that deny.toml also ignores are
+# mirrored here so the two scanners agree. Review every entry by its date.
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2024-0384"
+ignoreUntil = 2027-03-01
+reason = "instant (unmaintained), transitive; same as deny.toml"
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2024-0436"
+ignoreUntil = 2027-03-01
+reason = "paste (unmaintained), transitive; same as deny.toml"
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2024-0449"
+ignoreUntil = 2027-03-01
+reason = "unsafe-libyaml (unmaintained), only with the optional fluvio feature; same as deny.toml"
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2025-0134"
+ignoreUntil = 2027-03-01
+reason = "rustls-pemfile (unmaintained), only with the optional fluvio feature; same as deny.toml"
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0440"
+ignoreUntil = 2027-03-01
+reason = "astral-tokio-tar (unmaintained), test-only via testcontainers, not in a built service; same as deny.toml"
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0441"
+ignoreUntil = 2027-03-01
+reason = "pin-utils (unmaintained), only with the optional fluvio feature; same as deny.toml"
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0543"
+ignoreUntil = 2027-03-01
+reason = "chrono (unmaintained), only via axum-test's expect-json (tests) and the optional fluvio feature; same as deny.toml"
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0542"
+ignoreUntil = 2027-03-01
+reason = "humantime (unmaintained), only with the optional fluvio feature; same as deny.toml"
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0620"
+ignoreUntil = 2027-03-01
+reason = "curve25519-dalek, wrong scalar multiplication on the AVX-512 backend only, which needs a nightly build with a cfg or target_feature=+avx512*; this project builds on stable and sets neither (AR-7). 5.0.0 is a dev-dependency."
+
+[[IgnoredVulns]]
+id = "GHSA-h395-gr6q-cpjc"
+ignoreUntil = 2027-03-01
+reason = "jsonwebtoken 9.3.1 treats a claim of the wrong JSON type as absent; the library stays pinned (AGENTS.md), and src/auth/oidc.rs refuses a non-numeric exp, nbf or iat itself (AR-8)"

@@ -179,6 +179,22 @@ fn roles_at(claims: &Value, path: &str) -> Vec<String> {
     }
 }
 
+/// Refuse a token whose `exp`, `nbf` or `iat` is present but not a number. `jsonwebtoken` before 10.3.0 treats a claim of
+/// the wrong JSON type as absent and so skips its check (GHSA-h395-gr6q-cpjc); the library stays pinned (AGENTS.md), so
+/// this checks the type itself. Pure.
+///
+/// # Errors
+///
+/// When one of the three claims is present and is not a JSON number.
+pub fn time_claims_are_numbers(claims: &Value) -> Result<(), String> {
+    for name in ["exp", "nbf", "iat"] {
+        if claims.get(name).is_some_and(|v| !v.is_number()) {
+            return Err(format!("token rejected: `{name}` is not a number"));
+        }
+    }
+    Ok(())
+}
+
 /// Map a token's **already verified** claims onto [`Claims`]: the verified-email check and the role map. Pure.
 ///
 /// # Errors
@@ -414,6 +430,7 @@ impl OidcVerifier {
         validation.leeway = LEEWAY_SECONDS;
         let data = jsonwebtoken::decode::<Value>(token, &key, &validation)
             .map_err(|e| format!("token rejected: {e}"))?;
+        time_claims_are_numbers(&data.claims)?;
         claims_from(&data.claims, &self.settings)
     }
 }
@@ -469,6 +486,20 @@ mod tests {
     use super::*;
     use jsonwebtoken::{EncodingKey, Header};
     use serde_json::json;
+
+    #[test]
+    fn a_time_claim_of_the_wrong_type_is_refused() {
+        assert!(time_claims_are_numbers(&json!({"exp": 1, "nbf": 0, "iat": 0})).is_ok());
+        assert!(time_claims_are_numbers(&json!({"sub": "a"})).is_ok());
+        for bad in [
+            json!({"nbf": "9999999999"}),
+            json!({"exp": "1"}),
+            json!({"iat": null}),
+        ] {
+            let e = time_claims_are_numbers(&bad).unwrap_err();
+            assert!(e.contains("is not a number"), "{e}");
+        }
+    }
 
     /// A P-256 key made for these tests only.
     const TEST_KEY: &str = "-----BEGIN PRIVATE KEY-----

@@ -3818,7 +3818,8 @@ The name is **public product roadmap** throughout, because "roadmap" already mea
   seeded plan on the plans page, and signs out. Not in `ci-ok` (add it to `needs` after a stable week). **Not verified:** the
   job has not run yet (the local images are weeks old and were not rebuilt), and the planted-field acceptance was not
   exercised; the sign-in is the demonstration one, not the mock Entra provider the task named (that one serves a mock API,
-  not this service).
+  not this service). Its first runs found a real UI bug: the proxy's upstream call used `event.fetch`, which re-added `Origin`
+  and the cookie, so a write was refused `origin_mismatch`; fixed in the same item.
 
 ## Supplier assurance (SA-n, [spec/supplier-assurance.md](spec/supplier-assurance.md)), proposed 2026-11-20
 

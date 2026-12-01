@@ -22,6 +22,11 @@ It is pre-1.0; the first release cut from the root release workflow is
 - **RE-26, the UI against the real service.** New CI job `ui-real` runs the compose `demo` stack and a Playwright spec
   (`tests/real`) that signs in, reads a plan the service stored, and signs out. Not in `ci-ok` yet. Not verified: it has not
   run; the planted-field check was not done; the sign-in is the demonstration one.
+- **UI proxy fix, found by RE-26's first runs.** The proxy called the service with SvelteKit's `event.fetch`, which added
+  the app's `Origin` and forwarded the browser's cookie, undoing the proxy's own drop list; a service that did not list the
+  app in `CORS_ORIGINS` then refused every write (`403 origin_mismatch`). It now uses the global `fetch`. Reproduced and
+  fixed against a local echo server; not yet shown against the real service in CI. No unit test: the handler is covered
+  only by `tests/real`.
 
 ## 30 November
 

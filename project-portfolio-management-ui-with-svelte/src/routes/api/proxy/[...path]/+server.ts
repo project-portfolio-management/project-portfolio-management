@@ -100,7 +100,10 @@ const proxy: RequestHandler = async ({
 
   let upstream: Response;
   try {
-    upstream = await fetch(target, init);
+    // Not the event's `fetch`: SvelteKit's adds the app's `Origin` and forwards the browser's cookie to a host it
+    // reckons is the app's, which undoes forwardedRequestHeaders, and the service then refuses every write as
+    // cross-site (`origin_mismatch`) unless it lists the app in CORS_ORIGINS. Found by tests/real (RE-26).
+    upstream = await globalThis.fetch(target, init);
   } catch {
     // The service is down or unreachable: say so, rather than an unhandled 500.
     return problem(

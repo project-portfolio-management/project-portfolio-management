@@ -234,6 +234,20 @@ async fn update(
     }
     validate(&b)?;
     let mut tx = crate::db::begin(&ctx).await?;
+    let locked: change_requests::Model = sqlx::query_as(
+        "SELECT * FROM change_requests WHERE id = $1 AND deleted_at IS NULL FOR UPDATE",
+    )
+    .bind(row.id)
+    .fetch_optional(tx.conn())
+    .await?
+    .ok_or(Error::NotFound)?;
+    if !rules::is_editable(&locked.status) {
+        return Err(refuse(
+            StatusCode::CONFLICT,
+            "conflict",
+            "only a draft can be edited; withdraw this one and draft another",
+        ));
+    }
     // By id, the nine columns the update named before SQ-1; no row back is an error, as its was.
     let row: change_requests::Model = sqlx::query_as(
         "UPDATE change_requests
@@ -349,6 +363,14 @@ async fn step(
     action: Action,
     fields: StepFields,
 ) -> Result<Response> {
+    let mut tx = crate::db::begin(ctx).await?;
+    let row: change_requests::Model = sqlx::query_as(
+        "SELECT * FROM change_requests WHERE id = $1 AND deleted_at IS NULL FOR UPDATE",
+    )
+    .bind(row.id)
+    .fetch_optional(tx.conn())
+    .await?
+    .ok_or(Error::NotFound)?;
     let Some(to) = rules::next(&row.status, action) else {
         return Err(refuse(
             StatusCode::CONFLICT,
@@ -376,7 +398,6 @@ async fn step(
         .push(" WHERE id = ")
         .push_bind(row.id)
         .push(" RETURNING *");
-    let mut tx = crate::db::begin(ctx).await?;
     let row: change_requests::Model = update.build_query_as().fetch_one(tx.conn()).await?;
     AuditModel::record_on(
         tx.conn(),

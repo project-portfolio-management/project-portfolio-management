@@ -443,21 +443,11 @@ pub(crate) fn client() -> Result<&'static reqwest::Client, &'static str> {
         .map_err(String::as_str)
 }
 
-/// In strict outbound mode, resolve the target's name now and refuse it if **any** address it
-/// resolves to is not public (a name that points inside the network). `Ok(())` when strict mode is off,
-/// the host is an address literal (already judged by [`target_allowed`]), or every address is public;
-/// `Err(true)` when it must not be called, `Err(false)` when the name could not be resolved (retry).
-///
-/// Limit, stated: this checks and then the HTTP client resolves again to connect, so a name that
-/// changes its answer between the two (DNS rebinding) is not caught. Pair strict mode with an egress
-/// policy at the network edge for anything that matters.
-///
-/// # Errors
-///
-/// See above.
-pub async fn check_resolution(url: &str) -> Result<(), bool> {
+/// Resolve and validate a strict-outbound target hostname, returning the validated
+/// `(host, addrs)` so the HTTP client can pin them (closing DNS rebinding).
+async fn resolve_strict(url: &str) -> Result<Option<(String, Vec<std::net::SocketAddr>)>, bool> {
     if !outbound_strict() {
-        return Ok(());
+        return Ok(None);
     }
     let Ok(parsed) = reqwest::Url::parse(url.trim()) else {
         return Err(true);
@@ -470,20 +460,34 @@ pub async fn check_resolution(url: &str) -> Result<(), bool> {
         .parse::<std::net::IpAddr>()
         .is_ok()
     {
-        return Ok(());
+        return Ok(None);
     }
     let port = parsed.port_or_known_default().unwrap_or(443);
     match tokio::net::lookup_host((host.to_string(), port)).await {
         Ok(addrs) => {
-            let ips: Vec<std::net::IpAddr> = addrs.map(|a| a.ip()).collect();
+            let resolved: Vec<std::net::SocketAddr> = addrs.collect();
+            let ips: Vec<std::net::IpAddr> =
+                resolved.iter().map(std::net::SocketAddr::ip).collect();
             if crate::sinks::resolved_ok(&ips, false) {
-                Ok(())
+                Ok(Some((host.to_string(), resolved)))
             } else {
                 Err(true)
             }
         }
         Err(_) => Err(false),
     }
+}
+
+/// In strict outbound mode, resolve the target's name now and refuse it if **any** address it
+/// resolves to is not public (a name that points inside the network). `Ok(())` when strict mode is off,
+/// the host is an address literal (already judged by [`target_allowed`]), or every address is public;
+/// `Err(true)` when it must not be called, `Err(false)` when the name could not be resolved (retry).
+///
+/// # Errors
+///
+/// See above.
+pub async fn check_resolution(url: &str) -> Result<(), bool> {
+    resolve_strict(url).await.map(|_| ())
 }
 
 /// One HTTP attempt: send `body` (already the signed bytes) to `url`
@@ -495,8 +499,25 @@ async fn attempt_once(
     signature: &str,
     request: &Rendered,
 ) -> AttemptResult {
-    match check_resolution(url).await {
-        Ok(()) => {}
+    let pinned_client = match resolve_strict(url).await {
+        Ok(Some((host, resolved))) => {
+            axa::tls::install_provider();
+            match reqwest::Client::builder()
+                .timeout(Duration::from_secs(10))
+                .redirect(reqwest::redirect::Policy::none())
+                .resolve_to_addrs(&host, &resolved)
+                .build()
+            {
+                Ok(c) => Some(c),
+                Err(error) => {
+                    return AttemptResult::Retryable {
+                        status: None,
+                        error: error.to_string(),
+                    };
+                }
+            }
+        }
+        Ok(None) => None,
         Err(true) => {
             return AttemptResult::Rejected {
                 status: 0,
@@ -510,15 +531,18 @@ async fn attempt_once(
                 error: "the target's name could not be resolved".to_string(),
             };
         }
-    }
-    let client = match client() {
-        Ok(client) => client,
-        Err(error) => {
-            return AttemptResult::Retryable {
-                status: None,
-                error: error.to_string(),
-            };
-        }
+    };
+    let client = match pinned_client.as_ref() {
+        Some(c) => c,
+        None => match client() {
+            Ok(client) => client,
+            Err(error) => {
+                return AttemptResult::Retryable {
+                    status: None,
+                    error: error.to_string(),
+                };
+            }
+        },
     };
     let mut builder = client
         .post(url)
@@ -702,7 +726,11 @@ impl EventSink for WebhookSink {
             let entity = entity.to_string();
             let kind = kind.to_string();
             let ctx = self.ctx.clone();
+            let sem = webhook_concurrency();
             tokio::spawn(async move {
+                let Ok(_permit) = sem.acquire_owned().await else {
+                    return;
+                };
                 deliver_with_retry(
                     &ctx,
                     &target,
@@ -719,6 +747,14 @@ impl EventSink for WebhookSink {
         }
         Ok(())
     }
+}
+
+/// Caps concurrent background webhook delivery tasks so bulk operations cannot exhaust sockets or memory.
+fn webhook_concurrency() -> std::sync::Arc<tokio::sync::Semaphore> {
+    static SEM: std::sync::OnceLock<std::sync::Arc<tokio::sync::Semaphore>> =
+        std::sync::OnceLock::new();
+    SEM.get_or_init(|| std::sync::Arc::new(tokio::sync::Semaphore::new(64)))
+        .clone()
 }
 
 #[cfg(test)]
@@ -874,6 +910,11 @@ mod tests {
     async fn environment_target_sources_and_strict_resolution_run_in_child_processes() {
         const NAME: &str = "webhooks::tests::environment_target_sources_and_strict_resolution_run_in_child_processes";
         if let Ok(case) = std::env::var("PPM_WEBHOOK_TEST_CASE") {
+            let _ = tracing_subscriber::fmt()
+                .with_max_level(tracing::Level::TRACE)
+                .with_writer(std::io::sink)
+                .try_init();
+            tracing_core::callsite::rebuild_interest_cache();
             match case.as_str() {
                 "inline" | "file" => assert_eq!(super::targets().len(), 1),
                 "missing" => assert!(super::targets().is_empty()),
@@ -883,6 +924,12 @@ mod tests {
                     assert_eq!(
                         super::check_resolution("https://8.8.8.8/hook").await,
                         Ok(())
+                    );
+                    assert!(
+                        super::resolve_strict("https://8.8.8.8/hook")
+                            .await
+                            .unwrap()
+                            .is_none()
                     );
                     // A URL with no host, a name that resolves to loopback, and a name that does not resolve.
                     assert_eq!(
@@ -901,6 +948,23 @@ mod tests {
                     assert!(
                         super::parse_targets(r#"[{"url":"https://127.0.0.1/hook"}]"#).is_empty()
                     );
+                    let req = render(WebhookFormat::Native, "plan", &envelope()).unwrap();
+                    assert!(matches!(
+                        super::attempt_once("https://localhost/hook", "e1", "d1", "sig", &req)
+                            .await,
+                        AttemptResult::Rejected { status: 0, .. }
+                    ));
+                    assert!(matches!(
+                        super::attempt_once(
+                            "https://no-such-host.invalid/hook",
+                            "e1",
+                            "d1",
+                            "sig",
+                            &req
+                        )
+                        .await,
+                        AttemptResult::Retryable { status: None, .. }
+                    ));
                 }
                 _ => unreachable!(),
             }
@@ -1146,6 +1210,144 @@ mod tests {
             r.headers
                 .contains(&("ce-time".to_string(), "2026-10-25T06:00:00Z".to_string()))
         );
+        let rs = render(WebhookFormat::CloudeventsStructured, "plan", &e).unwrap();
+        let ev: serde_json::Value = serde_json::from_slice(&rs.body).unwrap();
+        assert_eq!(ev["time"], "2026-10-25T06:00:00Z");
+    }
+
+    #[tokio::test]
+    #[expect(
+        clippy::too_many_lines,
+        reason = "unit test covering webhook retry and sink delivery paths"
+    )]
+    async fn deliver_with_retry_and_webhook_sink_paths() {
+        use std::sync::{
+            Arc,
+            atomic::{AtomicUsize, Ordering},
+        };
+        use tracing::instrument::WithSubscriber;
+        let subscriber = tracing_subscriber::fmt()
+            .with_max_level(tracing::Level::TRACE)
+            .with_writer(std::io::sink)
+            .finish();
+        async move {
+            tracing_core::callsite::rebuild_interest_cache();
+
+            let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+            let addr = listener.local_addr().unwrap();
+            let hits = Arc::new(AtomicUsize::new(0));
+            let hits_r = Arc::clone(&hits);
+            let router = axum::Router::new()
+                .route(
+                    "/ok",
+                    axum::routing::post(|| async { axum::http::StatusCode::OK }),
+                )
+                .route(
+                    "/bad",
+                    axum::routing::post(|| async { axum::http::StatusCode::BAD_REQUEST }),
+                )
+                .route(
+                    "/retry",
+                    axum::routing::post(move || {
+                        let hits = Arc::clone(&hits_r);
+                        async move {
+                            hits.fetch_add(1, Ordering::Relaxed);
+                            axum::http::StatusCode::SERVICE_UNAVAILABLE
+                        }
+                    }),
+                );
+            let server = tokio::spawn(async move {
+                let _ = axum::serve(listener, router).await;
+            });
+
+            let pool = sqlx::postgres::PgPoolOptions::new()
+                .acquire_timeout(std::time::Duration::from_millis(50))
+                .connect_lazy("postgres://nobody:nothing@127.0.0.1:1/none")
+                .unwrap();
+            let env = axa::Environment::Test;
+            let cfg =
+                axa::config::Config::from_env(&env, &axa::config::Defaults::default()).unwrap();
+            let ctx = axa::AppContext::new(env, pool, cfg);
+            let req = render(WebhookFormat::Native, "plan", &envelope()).unwrap();
+            let eid = uuid::Uuid::new_v4();
+
+            // Delivered (200) + delivery log fallback on unreachable DB.
+            let t_ok = WebhookTarget {
+                url: format!("http://127.0.0.1:{}/ok", addr.port()),
+                kinds: None,
+                format: WebhookFormat::Native,
+            };
+            assert_eq!(
+                super::deliver_with_retry(
+                    &ctx,
+                    &t_ok,
+                    "plan",
+                    "created",
+                    eid,
+                    uuid::Uuid::new_v4(),
+                    "sig",
+                    &req,
+                    1
+                )
+                .await,
+                None
+            );
+
+            // Rejected (400) -> no retry.
+            let t_bad = WebhookTarget {
+                url: format!("http://127.0.0.1:{}/bad", addr.port()),
+                kinds: None,
+                format: WebhookFormat::Native,
+            };
+            assert_eq!(
+                super::deliver_with_retry(
+                    &ctx,
+                    &t_bad,
+                    "plan",
+                    "created",
+                    eid,
+                    uuid::Uuid::new_v4(),
+                    "sig",
+                    &req,
+                    2
+                )
+                .await,
+                None
+            );
+
+            // Retryable (503) -> exhausts max_attempts = 2.
+            let t_retry = WebhookTarget {
+                url: format!("http://127.0.0.1:{}/retry", addr.port()),
+                kinds: Some(vec!["only-this".to_string()]),
+                format: WebhookFormat::Native,
+            };
+            assert_eq!(
+                super::deliver_with_retry(
+                    &ctx,
+                    &t_retry,
+                    "plan",
+                    "created",
+                    eid,
+                    uuid::Uuid::new_v4(),
+                    "sig",
+                    &req,
+                    2
+                )
+                .await,
+                None
+            );
+            assert_eq!(hits.load(Ordering::Relaxed), 2);
+
+            // WebhookSink::send skips non-matching kind and refuses unsigned delivery when no MAC key is set.
+            let sink = super::WebhookSink::new(vec![t_retry, t_ok], ctx);
+            super::EventSink::send(&sink, "plan", "k", &envelope())
+                .await
+                .unwrap();
+
+            server.abort();
+        }
+        .with_subscriber(subscriber)
+        .await;
     }
 
     #[test]
@@ -1163,5 +1365,28 @@ mod tests {
             ]
         );
         assert!(parse_targets(r#"[{"url":"https://a.example/h","format":"xml"}]"#).is_empty());
+    }
+
+    #[tokio::test]
+    async fn tracing_and_strict_resolution_paths_run_cleanly() {
+        use tracing::instrument::WithSubscriber;
+        let subscriber = tracing_subscriber::fmt()
+            .with_max_level(tracing::Level::TRACE)
+            .with_writer(std::io::sink)
+            .finish();
+        async {
+            tracing_core::callsite::rebuild_interest_cache();
+            // Invalid JSON and non-https target warnings with tracing enabled.
+            assert!(parse_targets("{bad json").is_empty());
+            assert!(parse_targets(r#"[{"url":"http://example.com/hook"}]"#).is_empty());
+            // Default non-strict mode returns Ok(None).
+            assert!(
+                super::resolve_strict("http://127.0.0.1:9/hook")
+                    .await
+                    .is_ok()
+            );
+        }
+        .with_subscriber(subscriber)
+        .await;
     }
 }

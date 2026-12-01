@@ -148,6 +148,25 @@ pub(crate) async fn check_no_cycle(
     Ok(())
 }
 
+/// Same as [`check_no_cycle`], evaluated inside an open reparenting transaction.
+async fn check_no_cycle_on(tx: &mut crate::db::Tx, self_pid: uuid::Uuid, wi: &Plan) -> Result<()> {
+    let Some(parent) = wi
+        .parent_ref
+        .as_deref()
+        .and_then(|s| uuid::Uuid::parse_str(s.trim()).ok())
+    else {
+        return Ok(());
+    };
+    if parent == self_pid {
+        return cycle_error();
+    }
+    let ancestors = PlanModel::ancestor_pids_on(tx, parent).await?;
+    if ancestors.contains(&self_pid) {
+        return cycle_error();
+    }
+    Ok(())
+}
+
 /// The shared `422` for a containment cycle.
 fn cycle_error() -> Result<()> {
     Err(Error::CustomError(
@@ -462,8 +481,18 @@ async fn get_one(
 /// deployment deciding what a caller may see, while this endpoint is a
 /// caller *asking* for the redacted form.
 #[debug_handler]
-async fn get_masked(Path(pid): Path<String>, State(ctx): State<AppContext>) -> Result<Response> {
+async fn get_masked(
+    Path(pid): Path<String>,
+    State(ctx): State<AppContext>,
+    caller: MaybeAuthUser,
+) -> Result<Response> {
     let model = PlanModel::find_by_pid(&ctx, &pid).await?;
+    crate::auth::authorize_record(
+        &caller,
+        authentication_verifier::Action::Read,
+        &crate::auth::plan_resource_attrs(model.stage.as_deref()),
+    )
+    .map_err(super::record_rejection)?;
     format::json(crate::privacy::mask_plan(&model.to_plan()?))
 }
 
@@ -531,22 +560,44 @@ async fn update(
     let model = PlanModel::find_by_pid(&ctx, &pid).await?;
     let current = model.to_plan()?.parent_ref;
     require_visible_parent(&ctx, &caller, &wi, current.as_deref()).await?;
-    check_no_cycle(&ctx, Some(model.pid), &wi).await?;
-    // Record-level ABAC (PPM-3): the item's phase-gate stage is a
-    // `resource.stage` attribute, so "deny write past gate N unless
-    // access=admin" is a policy statement. A no-op while enforcement
-    // is off.
-    crate::auth::authorize_record(
-        &caller,
-        authentication_verifier::Action::Write,
-        &crate::auth::plan_resource_attrs(model.stage.as_deref()),
-    )
-    .map_err(super::record_rejection)?;
+    let reparenting = current != wi.parent_ref;
     let plan_pid = model.pid;
-    // Captured before the write, since `target_date` lives in the
-    // payload and `model` is about to be consumed.
     let old_target_date = model.to_plan().ok().and_then(|p| p.target_date);
-    let updated = streaming::update_and_emit(&ctx, model, &wi, caller.actor()).await?;
+    let updated = if reparenting {
+        // Serialize concurrent reparentings so two plans cannot link to each other into a cycle.
+        let mut tx = crate::db::begin(&ctx).await?;
+        super::advisory_lock_on(&mut tx, "plan_reparent", uuid::Uuid::nil()).await?;
+        let locked: PlanModel =
+            sqlx::query_as("SELECT * FROM plans WHERE pid = $1 AND deleted_at IS NULL FOR UPDATE")
+                .bind(plan_pid)
+                .fetch_optional(tx.conn())
+                .await?
+                .ok_or(Error::NotFound)?;
+        check_no_cycle_on(&mut tx, locked.pid, &wi).await?;
+        crate::auth::authorize_record(
+            &caller,
+            authentication_verifier::Action::Write,
+            &crate::auth::plan_resource_attrs(locked.stage.as_deref()),
+        )
+        .map_err(super::record_rejection)?;
+        let updated = streaming::update_in_tx(&mut tx, locked, &wi, caller.actor()).await?;
+        tx.commit().await?;
+        streaming::after_update_commit(&updated, &wi, caller.actor()).await;
+        updated
+    } else {
+        check_no_cycle(&ctx, Some(model.pid), &wi).await?;
+        // Record-level ABAC (PPM-3): the item's phase-gate stage is a
+        // `resource.stage` attribute, so "deny write past gate N unless
+        // access=admin" is a policy statement. A no-op while enforcement
+        // is off.
+        crate::auth::authorize_record(
+            &caller,
+            authentication_verifier::Action::Write,
+            &crate::auth::plan_resource_attrs(model.stage.as_deref()),
+        )
+        .map_err(super::record_rejection)?;
+        streaming::update_and_emit(&ctx, model, &wi, caller.actor()).await?
+    };
     // Audit is written inside `update_and_emit` (see `streaming`).
     Metrics::with(|m| m.plan_updated_total.inc());
 
@@ -590,6 +641,12 @@ async fn remove(
     caller: MaybeAuthUser,
 ) -> Result<Response> {
     let model = PlanModel::find_by_pid(&ctx, &pid).await?;
+    crate::auth::authorize_record(
+        &caller,
+        authentication_verifier::Action::Delete,
+        &crate::auth::plan_resource_attrs(model.stage.as_deref()),
+    )
+    .map_err(super::record_rejection)?;
     // A plan with live dependencies to or from tasks of other plans is not deleted from
     // under them: the dependants are named (those the caller may read) and counted.
     let (named, restricted) = super::cpm::external_dependants(&ctx, model.pid, &caller).await?;
@@ -852,11 +909,34 @@ async fn merge(
     }
     let main = PlanModel::find_by_pid(&ctx, &req.main_pid).await?;
     let duplicate = PlanModel::find_by_pid(&ctx, &req.duplicate_pid).await?;
-    // The route needs an administrator, whom a handling mark still binds.
+    // The route needs an administrator, whom a handling mark and record-level ABAC still bind.
     super::plan_access::require_readable(&ctx, &caller, main.pid).await?;
     super::plan_access::require_readable(&ctx, &caller, duplicate.pid).await?;
+    crate::auth::authorize_record(
+        &caller,
+        authentication_verifier::Action::Write,
+        &crate::auth::plan_resource_attrs(main.stage.as_deref()),
+    )
+    .map_err(super::record_rejection)?;
+    crate::auth::authorize_record(
+        &caller,
+        authentication_verifier::Action::Delete,
+        &crate::auth::plan_resource_attrs(duplicate.stage.as_deref()),
+    )
+    .map_err(super::record_rejection)?;
 
-    let outcome = merge_plans(&main.to_plan()?, &duplicate.to_plan()?);
+    let mut outcome = merge_plans(&main.to_plan()?, &duplicate.to_plan()?);
+    // Avoid leaving the surviving plan pointing at the duplicate being deleted, or creating a cycle.
+    if outcome
+        .merged
+        .parent_ref
+        .as_deref()
+        .and_then(|s| uuid::Uuid::parse_str(s.trim()).ok())
+        == Some(duplicate.pid)
+    {
+        outcome.merged.parent_ref = None;
+    }
+    check_no_cycle(&ctx, Some(main.pid), &outcome.merged).await?;
 
     let (merged, dup_pid, _dup_name) =
         streaming::merge_and_emit(&ctx, main, duplicate, &outcome.merged, caller.actor()).await?;

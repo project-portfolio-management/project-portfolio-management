@@ -752,4 +752,36 @@ mod tests {
         assert_eq!(rfc3339_strict("2026-01-02T03:04:05Zx"), Err(TOO_LONG));
         assert_eq!(date("2026-01-02 trailing"), Err(TOO_LONG));
     }
+
+    #[test]
+    fn negative_year_out_of_range_seconds_and_edge_timestamps() {
+        let neg = strptime("-0042-03-04", "%Y-%m-%d").unwrap();
+        assert_eq!(neg.year, Some(-42));
+        let p = Parsed {
+            hour: Some(0),
+            minute: Some(0),
+            second: Some(61),
+            ..Default::default()
+        };
+        assert_eq!(p.to_time(), Err(OUT_OF_RANGE));
+        assert_eq!(
+            timezone_offset("+01:5", colon_or_space, true, false, false),
+            Err(TOO_SHORT)
+        );
+        assert_eq!(
+            timezone_offset("+015", colon_or_space, true, true, false),
+            Err(TOO_SHORT)
+        );
+        assert_eq!(rfc3339_strict("2026-01-02T25:00:00Z"), Err(OUT_OF_RANGE));
+        assert_eq!(
+            rfc3339_strict("9999-12-31T23:59:59-23:59"),
+            Err(OUT_OF_RANGE)
+        );
+        assert_eq!(
+            strptime("9999-12-31 23:59:59-23:59", "%Y-%m-%d %H:%M:%S%#z")
+                .unwrap()
+                .to_instant(),
+            Err(OUT_OF_RANGE)
+        );
+    }
 }

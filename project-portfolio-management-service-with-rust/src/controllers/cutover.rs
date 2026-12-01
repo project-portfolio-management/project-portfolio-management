@@ -300,13 +300,18 @@ async fn replace_criteria(
     Json(b): Json<Criteria>,
 ) -> Result<Response> {
     let (_, d) = load(&ctx, &pid, &did).await?;
+    let items = clean(&b.criteria)?;
+    let mut tx = crate::db::begin(&ctx).await?;
+    let d: decisions::Model =
+        sqlx::query_as("SELECT * FROM cutover_decisions WHERE id = $1 FOR UPDATE")
+            .bind(d.id)
+            .fetch_one(tx.conn())
+            .await?;
     if d.status != "draft" {
         return Err(conflict(
             "the criteria of a published decision cannot be edited: make a new version",
         ));
     }
-    let items = clean(&b.criteria)?;
-    let mut tx = crate::db::begin(&ctx).await?;
     sqlx::query("DELETE FROM cutover_criteria WHERE decision_pid = $1")
         .bind(d.pid)
         .execute(tx.conn())
@@ -335,12 +340,6 @@ async fn advance(
     action: &str,
     caller: &MaybeAuthUser,
 ) -> Result<Response> {
-    if d.status != from {
-        return Err(conflict(&format!(
-            "this decision is {}, not {from}",
-            d.status
-        )));
-    }
     let today = crate::tz::deployment_today();
     // The date column is one of two literals, chosen by `to`.
     // Opening also freezes the required roles (EX-6a).
@@ -350,7 +349,21 @@ async fn advance(
         "UPDATE cutover_decisions SET status = $1, opened_on = $2, required_roles = $4 WHERE id = $3 RETURNING *"
     };
     let mut tx = crate::db::begin(ctx).await?;
-    let mut q = sqlx::query_as(sql).bind(to).bind(Some(today)).bind(d.id);
+    let locked: decisions::Model =
+        sqlx::query_as("SELECT * FROM cutover_decisions WHERE id = $1 FOR UPDATE")
+            .bind(d.id)
+            .fetch_one(tx.conn())
+            .await?;
+    if locked.status != from {
+        return Err(conflict(&format!(
+            "this decision is {}, not {from}",
+            locked.status
+        )));
+    }
+    let mut q = sqlx::query_as(sql)
+        .bind(to)
+        .bind(Some(today))
+        .bind(locked.id);
     if to != "published" {
         q = q.bind(rules::required_roles().join(","));
     }
@@ -422,9 +435,9 @@ async fn mark(
     if d.status != "open" {
         return Err(conflict("criteria are marked while the decision is open"));
     }
-    if b.evidence.trim().chars().count() < 5 {
+    if !(5..=4000).contains(&b.evidence.trim().chars().count()) {
         return Err(unprocessable(
-            "evidence of at least 5 characters is required",
+            "evidence of 5 to 4000 characters is required",
         ));
     }
     let c: criteria::Model = sqlx::query_as(
@@ -567,9 +580,9 @@ async fn decide(
             rules::OUTCOMES
         )));
     }
-    if b.reason.trim().chars().count() < 10 {
+    if !(10..=4000).contains(&b.reason.trim().chars().count()) {
         return Err(unprocessable(
-            "a reason of at least 10 characters is required",
+            "a reason of 10 to 4000 characters is required",
         ));
     }
     let mut tx = crate::db::begin(&ctx).await?;
@@ -621,6 +634,13 @@ async fn new_version(
     Path((pid, did)): Path<(String, String)>,
 ) -> Result<Response> {
     let (plan, d) = load(&ctx, &pid, &did).await?;
+    let mut tx = crate::db::begin(&ctx).await?;
+    // Lock the decision row inside the transaction so racing `decide` or `new_version` calls serialize cleanly.
+    let d: decisions::Model =
+        sqlx::query_as("SELECT * FROM cutover_decisions WHERE id = $1 FOR UPDATE")
+            .bind(d.id)
+            .fetch_one(tx.conn())
+            .await?;
     if d.status == "draft" || d.status == "superseded" {
         return Err(conflict(
             "only a published, open or decided decision has a new version",
@@ -632,18 +652,18 @@ async fn new_version(
     let latest: decisions::Model = sqlx::query_as(
         "SELECT * FROM cutover_decisions WHERE plan_pid = $1 AND lower(title) = lower($2)
          ORDER BY version DESC
-         LIMIT 1",
+         LIMIT 1
+         FOR UPDATE",
     )
     .bind(plan.pid)
     .bind(&d.title)
-    .fetch_optional(crate::db::pool(&ctx))
+    .fetch_optional(tx.conn())
     .await?
     .ok_or(Error::NotFound)?;
     if latest.pid != d.pid {
         return Err(conflict("there is already a newer version"));
     }
-    let (old_c, _) = parts(&ctx, &d).await?;
-    let mut tx = crate::db::begin(&ctx).await?;
+    let (old_c, _) = parts_in(&mut tx, &d).await?;
     if d.status != "decided" {
         sqlx::query("UPDATE cutover_decisions SET status = $1 WHERE id = $2 RETURNING id")
             .bind("superseded")
@@ -663,7 +683,14 @@ async fn new_version(
     .bind(Some(d.pid))
     .bind("draft")
     .fetch_one(tx.conn())
-    .await?;
+    .await
+    .map_err(|e| {
+        if e.to_string().contains("cd_version") {
+            conflict("there is already a newer version")
+        } else {
+            Error::from(e)
+        }
+    })?;
     put_criteria(
         &mut tx,
         nd.pid,

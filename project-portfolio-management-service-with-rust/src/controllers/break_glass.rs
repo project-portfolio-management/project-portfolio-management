@@ -42,22 +42,28 @@ pub(crate) struct OpenBody {
     notify_ref: String,
 }
 
-/// What must hold before a grant may be made: the plan exists and is private, the person has not used up
-/// their day, and they do not already hold a live grant on it.
+/// What must hold before a grant may be made: the plan exists, is not above the caller's handling-mark
+/// clearance, and is private; the person has not used up their day and does not already hold a live grant.
 async fn preconditions(
     ctx: &AppContext,
+    caller: &MaybeAuthUser,
     plan_pid: Uuid,
     sub: &str,
     now: crate::datetime::Timestamp,
 ) -> Result<plans::Model> {
-    // The same answer for "no such plan" and "a plan you could not otherwise name" is not needed here:
-    // an eligible person is told whether the plan exists, but only that, never what is in it.
     let plan: plans::Model =
         sqlx::query_as("SELECT * FROM plans WHERE pid = $1 AND deleted_at IS NULL LIMIT 1")
             .bind(plan_pid)
             .fetch_optional(crate::db::pool(ctx))
             .await?
             .ok_or(Error::NotFound)?;
+    // A plan above the caller's handling-mark clearance does not exist for them (RG-7), even via break-glass.
+    let marked_hidden = super::plan_access::mark_hidden(ctx, Some(&[plan.pid]), caller)
+        .await
+        .map_or(true, |h| h.contains(&plan.pid));
+    if marked_hidden {
+        return Err(Error::NotFound);
+    }
     let private = sqlx::query_scalar::<_, i64>(
         "SELECT COUNT(*) FROM plan_access_settings WHERE plan_pid = $1 AND private = true",
     )
@@ -72,13 +78,24 @@ async fn preconditions(
             "that plan is not private: there is nothing to open",
         ));
     }
+    check_limits_on(&mut crate::db::pool(ctx), plan.pid, sub, now).await?;
+    Ok(plan)
+}
+
+/// Checks the per-day cap and duplicate live-grant rule on either the pool or a locked transaction.
+async fn check_limits_on(
+    db: &mut impl crate::db::Session,
+    plan_pid: Uuid,
+    sub: &str,
+    now: crate::datetime::Timestamp,
+) -> Result<()> {
     let day_ago = super::timestamp_before(now, 1, "the day window")?;
     let recent: i64 = sqlx::query_scalar(
         "SELECT COUNT(*) FROM break_glass_grants WHERE sub = $1 AND created_at > $2",
     )
     .bind(sub)
     .bind(day_ago)
-    .fetch_one(crate::db::pool(ctx))
+    .fetch_one(db.ex())
     .await?;
     if u64::try_from(recent).unwrap_or(0) >= rules::MAX_PER_DAY {
         return Err(refuse(
@@ -92,10 +109,10 @@ async fn preconditions(
          WHERE plan_pid = $1 AND sub = $2 AND revoked_at IS NULL AND expires_at > $3
          LIMIT 1",
     )
-    .bind(plan.pid)
+    .bind(plan_pid)
     .bind(sub)
     .bind(now)
-    .fetch_optional(crate::db::pool(ctx))
+    .fetch_optional(db.ex())
     .await?;
     if let Some(g) = live {
         return Err(refuse(
@@ -107,7 +124,7 @@ async fn preconditions(
             ),
         ));
     }
-    Ok(plan)
+    Ok(())
 }
 
 /// `POST /api/break-glass` — open a private plan for a limited time.
@@ -144,15 +161,25 @@ async fn open(
         ));
     }
     let now = Timestamp::now();
-    let plan = preconditions(&ctx, b.plan_pid, &sub, now).await?;
+    let plan = preconditions(&ctx, &caller, b.plan_pid, &sub, now).await?;
     let Some(expires) = rules::expires_at(now, b.minutes) else {
         return Err(super::unprocessable_entity(
             "minutes must be from 1 to the maximum, and the end must be a representable date",
         ));
     };
     let minutes = b.minutes.unwrap_or(rules::DEFAULT_MINUTES);
-    // The grant and the notice stand or fall together.
+    // The grant and the notice stand or fall together; serialize per actor so concurrent requests
+    // cannot bypass MAX_PER_DAY or open duplicate live grants.
     let mut tx = crate::db::begin(&ctx).await?;
+    let sub_lock_id = Uuid::parse_str(&sub).unwrap_or_else(|_| {
+        use sha2::{Digest, Sha256};
+        let digest = Sha256::digest(sub.as_bytes());
+        let mut bytes = [0_u8; 16];
+        bytes.copy_from_slice(&digest[..16]);
+        Uuid::from_bytes(bytes)
+    });
+    super::advisory_lock_on(&mut tx, "break_glass_sub", sub_lock_id).await?;
+    check_limits_on(&mut tx, plan.pid, &sub, now).await?;
     let row: grants::Model = sqlx::query_as(
         "INSERT INTO break_glass_grants
              (pid, plan_pid, sub, reason, notify_ref, expires_at, revoked_at, revoked_by)
@@ -196,7 +223,7 @@ async fn open(
         })),
     )
     .await
-    .map_err(|e| Error::string(&e.to_string()))?;
+    .map_err(super::audit_failed)?;
     tx.commit().await?;
     format::json(serde_json::json!({
         "pid": row.pid, "plan_pid": plan.pid, "expires_at": expires, "notified": true,
@@ -244,10 +271,11 @@ async fn revoke(
         ));
     };
     let pid = super::parse_pid(&pid)?;
+    let mut tx = crate::db::begin(&ctx).await?;
     let row: grants::Model =
-        sqlx::query_as("SELECT * FROM break_glass_grants WHERE pid = $1 LIMIT 1")
+        sqlx::query_as("SELECT * FROM break_glass_grants WHERE pid = $1 FOR UPDATE")
             .bind(pid)
-            .fetch_optional(crate::db::pool(&ctx))
+            .fetch_optional(tx.conn())
             .await?
             .ok_or(Error::NotFound)?;
     // Someone else's grant does not exist for you (unless you administer).
@@ -257,7 +285,6 @@ async fn revoke(
     if row.revoked_at.is_some() {
         return format::json(view(&row, Timestamp::now()));
     }
-    let mut tx = crate::db::begin(&ctx).await?;
     // `fetch_one`: an update that finds no row is an error, as before SQ-1.
     let row: grants::Model = sqlx::query_as(
         "UPDATE break_glass_grants SET revoked_at = $1, revoked_by = $2 WHERE id = $3 RETURNING *",

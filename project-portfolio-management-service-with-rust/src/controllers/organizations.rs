@@ -135,8 +135,7 @@ async fn list(State(ctx): State<AppContext>) -> Result<Response> {
     let rows: Vec<orgs::Model> =
         sqlx::query_as("SELECT * FROM organizations ORDER BY national DESC, name")
             .fetch_all(crate::db::pool(&ctx))
-            .await
-            .map_err(|e| db_err(&e))?;
+            .await?;
     format::json(json!({ "organizations": rows.iter().map(show).collect::<Vec<_>>() }))
 }
 
@@ -281,8 +280,7 @@ async fn update(
     let row: orgs::Model = sqlx::query_as("SELECT * FROM organizations WHERE pid = $1 LIMIT 1")
         .bind(pid)
         .fetch_optional(crate::db::pool(&ctx))
-        .await
-        .map_err(|e| db_err(&e))?
+        .await?
         .ok_or(Error::NotFound)?;
     // `Some("")` clears the code; `None` leaves it.
     let code: Option<Option<String>> = b.code.as_deref().map(|c| {
@@ -350,8 +348,7 @@ async fn update(
         sqlx::query_as("SELECT * FROM organizations WHERE id = $1 LIMIT 1")
             .bind(row.id)
             .fetch_one(tx.conn())
-            .await
-            .map_err(|e| db_err(&e))?
+            .await?
     };
     AuditModel::record_on(
         tx.conn(),
@@ -386,8 +383,7 @@ pub(crate) async fn audience_valid(ctx: &AppContext, audience: &str) -> Result<b
         sqlx::query("SELECT 1 FROM organizations WHERE pid = $1 AND active = true LIMIT 1")
             .bind(pid)
             .fetch_optional(crate::db::pool(ctx))
-            .await
-            .map_err(|e| db_err(&e))?
+            .await?
             .is_some(),
     )
 }
@@ -465,5 +461,24 @@ mod tests {
         for bad in ["", "-SBUHB", "S B", "SBUHB!", &"A".repeat(21)] {
             assert!(!is_code(bad), "{bad}");
         }
+    }
+
+    #[test]
+    fn db_err_maps_org_constraints() {
+        use axum::response::IntoResponse;
+        for needle in ["org_name_once", "org_code_once"] {
+            let err = db_err(&sqlx::Error::Protocol(format!("duplicate key {needle}")));
+            assert_eq!(err.into_response().status(), StatusCode::CONFLICT);
+        }
+        let national = db_err(&sqlx::Error::Protocol("org_one_national".into()));
+        assert_eq!(
+            national.into_response().status(),
+            StatusCode::UNPROCESSABLE_ENTITY
+        );
+        let other = db_err(&sqlx::Error::Protocol("boom".into()));
+        assert_eq!(
+            other.into_response().status(),
+            StatusCode::INTERNAL_SERVER_ERROR
+        );
     }
 }

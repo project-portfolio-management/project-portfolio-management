@@ -35,13 +35,13 @@ fn allowed(caller: &MaybeAuthUser) -> bool {
     crate::auth::area_allows(caller, "subjects", authentication_verifier::Action::Write)
 }
 
-/// Push `"<column>" IN ($n, $n+1, …)` onto `q`, one bound parameter per form of the subject. `column` is one of the
-/// fixed names in `subjects::COLUMNS`, checked by the caller.
+/// Push `LOWER("<column>") IN ($n, $n+1, …)` onto `q`, one lower-cased bound parameter per form of the subject.
+/// `column` is one of the fixed names in `subjects::COLUMNS`, checked by the caller.
 fn push_in_list(q: &mut sqlx::QueryBuilder<sqlx::Postgres>, column: &str, forms: &[String]) {
-    q.push(format!("\"{column}\" IN ("));
+    q.push(format!("LOWER(\"{column}\") IN ("));
     let mut list = q.separated(", ");
     for form in forms {
-        list.push_bind(form.clone());
+        list.push_bind(form.to_ascii_lowercase());
     }
     list.push_unseparated(")");
 }
@@ -103,6 +103,31 @@ async fn export(
             "table": table, "column": column, "rows": rows, "truncated": truncated,
         }));
     }
+    // Also include private-plan memberships stored in `plan_access_settings.members` (JSONB array).
+    let lower_forms: Vec<String> = forms.iter().map(|f| f.to_ascii_lowercase()).collect();
+    let member_rows: Vec<Option<String>> = sqlx::query_scalar(
+        "SELECT row_to_json(t)::text AS j FROM plan_access_settings t \
+         WHERE EXISTS (SELECT 1 FROM jsonb_array_elements_text(t.members) AS m WHERE LOWER(m) = ANY($1)) \
+         LIMIT $2",
+    )
+    .bind(&lower_forms)
+    .bind(EXPORT_ROWS_PER_TABLE + 1)
+    .fetch_all(crate::db::pool(&ctx))
+    .await?;
+    if !member_rows.is_empty() {
+        let truncated = i64::try_from(member_rows.len()).unwrap_or(0) > EXPORT_ROWS_PER_TABLE;
+        let rows: Vec<serde_json::Value> = member_rows
+            .into_iter()
+            .take(usize::try_from(EXPORT_ROWS_PER_TABLE).unwrap_or(1000))
+            .flatten()
+            .filter_map(|j| serde_json::from_str(&j).ok())
+            .map(clean)
+            .collect();
+        total += i64::try_from(rows.len()).unwrap_or(0);
+        tables.push(serde_json::json!({
+            "table": "plan_access_settings", "column": "members", "rows": rows, "truncated": truncated,
+        }));
+    }
     AuditModel::record_on(
         crate::db::pool(&ctx),
         Uuid::nil(),
@@ -157,13 +182,14 @@ async fn touch(
     }
     let mut n: u64 = 0;
     for form in forms {
+        let lower = form.to_ascii_lowercase();
         if apply {
             let mut update = sqlx::QueryBuilder::<sqlx::Postgres>::new(format!(
                 "UPDATE \"{table}\" SET \"{column}\" = "
             ));
             update.push_bind(replacement_for(form, pseudo));
-            update.push(format!(" WHERE \"{column}\" = "));
-            update.push_bind(form.clone());
+            update.push(format!(" WHERE LOWER(\"{column}\") = "));
+            update.push_bind(lower);
             n += update
                 .build()
                 .execute(tx.conn())
@@ -183,9 +209,9 @@ async fn touch(
                 .rows_affected();
         } else {
             let mut count = sqlx::QueryBuilder::<sqlx::Postgres>::new(format!(
-                "SELECT COUNT(*) AS n FROM \"{table}\" WHERE \"{column}\" = "
+                "SELECT COUNT(*) AS n FROM \"{table}\" WHERE LOWER(\"{column}\") = "
             ));
-            count.push_bind(form.clone());
+            count.push_bind(lower);
             let found: i64 = count.build_query_scalar().fetch_one(tx.conn()).await?;
             n += u64::try_from(found).unwrap_or(0);
         }
@@ -233,6 +259,85 @@ async fn remove(
     Ok(u64::try_from(found).unwrap_or(0))
 }
 
+/// Count (preview) or rewrite/remove the subject inside `plan_access_settings.members` (JSONB array).
+async fn touch_plan_members(
+    tx: &mut crate::db::Tx,
+    forms: &[String],
+    pseudo: Uuid,
+    deleting: bool,
+    apply: bool,
+) -> Result<u64> {
+    let lower_forms: Vec<String> = forms.iter().map(|f| f.to_ascii_lowercase()).collect();
+    if !apply {
+        let found: i64 = sqlx::query_scalar(
+            "SELECT COUNT(*) FROM plan_access_settings \
+             WHERE EXISTS (SELECT 1 FROM jsonb_array_elements_text(members) AS m WHERE LOWER(m) = ANY($1))",
+        )
+        .bind(&lower_forms)
+        .fetch_one(tx.conn())
+        .await?;
+        return Ok(u64::try_from(found).unwrap_or(0));
+    }
+    let rows: Vec<(i64, serde_json::Value)> = sqlx::query_as(
+        "SELECT id, members FROM plan_access_settings \
+         WHERE EXISTS (SELECT 1 FROM jsonb_array_elements_text(members) AS m WHERE LOWER(m) = ANY($1)) \
+         FOR UPDATE",
+    )
+    .bind(&lower_forms)
+    .fetch_all(tx.conn())
+    .await?;
+    let mut updated: u64 = 0;
+    for (id, members) in rows {
+        let Some(arr) = members.as_array() else {
+            continue;
+        };
+        let mut next = Vec::with_capacity(arr.len());
+        let mut touched = false;
+        for entry in arr {
+            if let Some(s) = entry.as_str()
+                && lower_forms.contains(&s.to_ascii_lowercase())
+            {
+                touched = true;
+                if !deleting {
+                    next.push(serde_json::Value::String(replacement_for(s, pseudo)));
+                }
+            } else {
+                next.push(entry.clone());
+            }
+        }
+        if touched {
+            sqlx::query("UPDATE plan_access_settings SET members = $1 WHERE id = $2")
+                .bind(serde_json::Value::Array(next))
+                .bind(id)
+                .execute(tx.conn())
+                .await?;
+            updated += 1;
+        }
+    }
+    Ok(updated)
+}
+
+/// Compute the replacement UUID for erasure (`delete` random marker or salted deterministic pseudonym).
+/// Refuses an empty/short pseudonymisation salt in production so pseudonyms cannot be trivially reversed.
+fn replacement_id(ctx: &AppContext, subject: &str, deleting: bool) -> Result<Uuid> {
+    if deleting {
+        return Ok(rules::erasure_marker());
+    }
+    let salt = std::env::var(SALT_ENV).unwrap_or_default();
+    if ctx.environment == axa::environment::Environment::Production && salt.trim().len() < 16 {
+        return Err(Error::CustomError(
+            StatusCode::SERVICE_UNAVAILABLE,
+            ErrorDetail::new(
+                "misconfigured",
+                format!(
+                    "{SALT_ENV} must be set to at least 16 characters in production before pseudonymising subjects"
+                ),
+            ),
+        ));
+    }
+    Ok(rules::pseudonym(subject, &salt))
+}
+
 /// Erase one subject under `policy`: a preview (counts only, rolled back) unless `apply`.
 async fn erase_under(
     ctx: &AppContext,
@@ -252,12 +357,7 @@ async fn erase_under(
         return Err(unprocessable("that reference is already a pseudonym"));
     }
     let deleting = policy == rules::ErasurePolicy::Delete;
-    let replacement = if deleting {
-        rules::erasure_marker()
-    } else {
-        let salt = std::env::var(SALT_ENV).unwrap_or_default();
-        rules::pseudonym(subject, &salt)
-    };
+    let replacement = replacement_id(ctx, subject, deleting)?;
     let mut tx = crate::db::begin(ctx).await?;
     sqlx::query("SELECT set_config('ppm.audit_pseudonymise', 'on', true)")
         .execute(tx.conn())
@@ -280,6 +380,13 @@ async fn erase_under(
             changed.push(serde_json::json!({ "table": table, "column": column, "rows": n }));
         }
     }
+    let member_hits = touch_plan_members(&mut tx, &forms, replacement, deleting, apply).await?;
+    if member_hits > 0 {
+        total += member_hits;
+        changed.push(serde_json::json!({
+            "table": "plan_access_settings", "column": "members", "rows": member_hits,
+        }));
+    }
     if apply {
         // Under delete the random reference is written nowhere outside the records it replaced, not even here.
         let detail = if deleting {
@@ -299,7 +406,7 @@ async fn erase_under(
             Some(detail),
         )
         .await
-        .map_err(|e| Error::string(&e.to_string()))?;
+        .map_err(super::audit_failed)?;
         tx.commit().await?;
     } else {
         tx.rollback().await?;
@@ -373,4 +480,26 @@ pub fn routes() -> Routes {
         .add("/{subject}", get(export))
         .add("/{subject}/pseudonymise", post(pseudonymise))
         .add("/{subject}/erase", post(erase))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn production_pseudonymisation_refuses_short_salt() {
+        let pool = sqlx::postgres::PgPoolOptions::new()
+            .connect_lazy("postgres://nobody:nothing@127.0.0.1:1/none")
+            .unwrap();
+        let cfg = axa::config::Config::from_env(
+            &axa::environment::Environment::Test,
+            &axa::config::Defaults::default(),
+        )
+        .unwrap();
+        let ctx = AppContext::new(axa::environment::Environment::Production, pool, cfg);
+        assert!(matches!(
+            replacement_id(&ctx, "alice", false),
+            Err(Error::CustomError(StatusCode::SERVICE_UNAVAILABLE, _))
+        ));
+    }
 }

@@ -494,7 +494,8 @@ impl HiddenScope {
 
     /// The pids of everything that belongs to a hidden plan (tasks, risks, budget lines,
     /// milestones, bookings, benefits, time entries, sprints, components, controls,
-    /// gate reviews, deployments, alignments, RACI rows, checklists): what an audit or
+    /// gate reviews, deployments, alignments, RACI rows, checklists, change requests,
+    /// escalations, cutover decisions, approvals, comments, attachments): what an audit or
     /// event row about "an entity" must not be shown for.
     pub(crate) async fn owned_pids(&self, ctx: &AppContext) -> Result<HashSet<Uuid>> {
         let mut out: HashSet<Uuid> = self
@@ -507,79 +508,8 @@ impl HiddenScope {
             return Ok(out);
         }
         let hidden: Vec<Uuid> = self.plans.iter().copied().collect();
-        let db = crate::db::pool(ctx);
-        // The pids of one table's rows whose `$column` is any of `$among`; the table and column are literals.
-        macro_rules! pids_of {
-            ($table:expr, $column:literal, $among:expr) => {
-                sqlx::query_scalar::<_, Uuid>(concat!(
-                    "SELECT pid FROM ",
-                    $table,
-                    " WHERE ",
-                    $column,
-                    " = ANY($1)"
-                ))
-                .bind($among)
-                .fetch_all(db)
-                .await?
-            };
-        }
-        macro_rules! owned {
-            ($($m:ident),* $(,)?) => {$(
-                out.extend(pids_of!(stringify!($m), "plan_pid", &hidden));
-            )*};
-        }
-        owned!(
-            risks,
-            issues,
-            budget_lines,
-            milestones,
-            allocations,
-            benefits,
-            time_entries,
-            sprints,
-            components,
-            controls,
-            gate_reviews,
-            devops_events,
-            objective_links,
-            raci_assignments,
-            onboarding_cases,
-            access_records,
-            automations,
-            budget_baselines,
-            canvases,
-            business_case_targets,
-            earned_value_snapshots,
-            earned_value_settings,
-            plan_links,
-            phase_transitions,
-            satisfaction_responses,
-            schedule_baselines,
-            task_transitions,
-            value_points,
-            time_entry_costs,
-            adoption_snapshots,
-            access_confirmations,
-            workflows,
-        );
-        // The items of a hidden plan's canvases.
-        let canvases: Vec<Uuid> = pids_of!("canvases", "plan_pid", &hidden);
-        out.extend(pids_of!("canvas_items", "canvas_pid", &canvases));
-        // A review of a hidden plan, a proposal that became one, and any review of that proposal.
-        let promoted: Vec<Uuid> = pids_of!("proposals", "promoted_plan_pid", &hidden);
-        out.extend(promoted.iter().copied());
-        let subjects: Vec<Uuid> = hidden.iter().chain(promoted.iter()).copied().collect();
-        out.extend(pids_of!("reviews", "subject_pid", &subjects));
-        // A KPI may belong to a plan (or to none).
-        out.extend(pids_of!("kpis", "plan_pid", &hidden));
-        // Documents of a hidden plan, and their versions.
-        let doc_pids: Vec<Uuid> = pids_of!("controlled_documents", "plan_pid", &hidden);
-        if !doc_pids.is_empty() {
-            out.extend(doc_pids.iter().copied());
-            out.extend(pids_of!("document_versions", "document_pid", &doc_pids));
-        }
-        // A proposal that became a hidden plan is hidden with it.
-        out.extend(pids_of!("proposals", "promoted_plan_pid", &hidden));
+        extend_plan_owned_pids(ctx, &hidden, &mut out).await?;
+        extend_indirect_owned_pids(ctx, &hidden, &mut out).await?;
         Ok(out)
     }
 
@@ -632,6 +562,180 @@ impl HiddenScope {
             .filter(|r| r.scope_plan().is_none_or(|p| !self.plans.contains(&p)))
             .collect()
     }
+}
+
+/// Builds compile-time `(table_name, static_sql)` pairs so queries stay `&'static str` (`SqlSafeStr`)
+/// while the census test can inspect every table name.
+macro_rules! static_pid_queries {
+    ($name:ident, $column:literal, [$($t:literal),* $(,)?]) => {
+        const $name: &[(&str, &str)] = &[
+            $(($t, concat!("SELECT pid FROM ", $t, " WHERE ", $column, " = ANY($1)")),)*
+        ];
+    };
+}
+
+static_pid_queries!(
+    PLAN_OWNED_TABLES,
+    "plan_pid",
+    [
+        "access_confirmations",
+        "access_records",
+        "adoption_snapshots",
+        "allocations",
+        "automations",
+        "benefit_validations",
+        "benefits",
+        "break_glass_grants",
+        "budget_baselines",
+        "budget_lines",
+        "buffer_plans",
+        "buffer_recovery_actions",
+        "buffer_snapshots",
+        "business_case_targets",
+        "canvases",
+        "capacity_commitments",
+        "change_requests",
+        "components",
+        "controls",
+        "cutover_decisions",
+        "delivery_confidence_assessments",
+        "delivery_exceptions",
+        "deployment_moves",
+        "devops_events",
+        "earned_value_settings",
+        "earned_value_snapshots",
+        "escalations",
+        "gate_reviews",
+        "issues",
+        "kpis",
+        "lessons",
+        "meetings",
+        "milestones",
+        "objective_links",
+        "onboarding_cases",
+        "peer_demand_sends",
+        "phase_transitions",
+        "plan_access_settings",
+        "plan_frameworks",
+        "plan_handling_marks",
+        "plan_issue_types",
+        "plan_links",
+        "plan_modules",
+        "plan_role_members",
+        "plan_tolerances",
+        "planned_gates",
+        "programme_buffers",
+        "programme_profiles",
+        "programme_status_decisions",
+        "programme_thresholds",
+        "programme_triages",
+        "public_roadmaps",
+        "raci_assignments",
+        "risks",
+        "satisfaction_responses",
+        "schedule_baselines",
+        "sprints",
+        "start_overrides",
+        "start_queue_entries",
+        "status_updates",
+        "task_ccpm_estimates",
+        "task_transitions",
+        "threshold_decisions",
+        "time_entries",
+        "time_entry_costs",
+        "total_project_control",
+        "value_points",
+        "workflows",
+    ]
+);
+
+static_pid_queries!(
+    SUBJECT_OWNED_TABLES,
+    "subject_pid",
+    [
+        "approval_requests",
+        "attachments",
+        "automation_runs",
+        "comments",
+        "custom_field_values",
+        "guest_grants",
+        "notifications",
+        "process_executions",
+        "reactions",
+        "reviews",
+        "scheduled_actions",
+        "watchers",
+    ]
+);
+
+/// Collects pids from every table directly keyed by `plan_pid` for `hidden`.
+async fn extend_plan_owned_pids(
+    ctx: &AppContext,
+    hidden: &[Uuid],
+    out: &mut HashSet<Uuid>,
+) -> Result<()> {
+    let db = crate::db::pool(ctx);
+    for &(_table, sql) in PLAN_OWNED_TABLES {
+        out.extend(
+            sqlx::query_scalar::<_, Uuid>(sql)
+                .bind(hidden)
+                .fetch_all(db)
+                .await?,
+        );
+    }
+    Ok(())
+}
+
+/// Collects pids from grandchild and polymorphic `subject_pid` tables referencing hidden records.
+async fn extend_indirect_owned_pids(
+    ctx: &AppContext,
+    hidden: &[Uuid],
+    out: &mut HashSet<Uuid>,
+) -> Result<()> {
+    let db = crate::db::pool(ctx);
+    macro_rules! pids_of {
+        ($table:literal, $column:literal, $among:expr) => {
+            sqlx::query_scalar::<_, Uuid>(concat!(
+                "SELECT pid FROM ",
+                $table,
+                " WHERE ",
+                $column,
+                " = ANY($1)"
+            ))
+            .bind($among)
+            .fetch_all(db)
+            .await?
+        };
+    }
+    let canvases: Vec<Uuid> = pids_of!("canvases", "plan_pid", hidden);
+    if !canvases.is_empty() {
+        out.extend(pids_of!("canvas_items", "canvas_pid", &canvases));
+    }
+    let milestone_pids: Vec<Uuid> = pids_of!("milestones", "plan_pid", hidden);
+    if !milestone_pids.is_empty() {
+        out.extend(pids_of!(
+            "milestone_signoffs",
+            "milestone_pid",
+            &milestone_pids
+        ));
+    }
+    let promoted: Vec<Uuid> = pids_of!("proposals", "promoted_plan_pid", hidden);
+    out.extend(promoted.iter().copied());
+    let doc_pids: Vec<Uuid> = pids_of!("controlled_documents", "plan_pid", hidden);
+    if !doc_pids.is_empty() {
+        out.extend(doc_pids.iter().copied());
+        out.extend(pids_of!("document_versions", "document_pid", &doc_pids));
+    }
+    let subjects: Vec<Uuid> = out.iter().copied().collect();
+    for &(_table, sql) in SUBJECT_OWNED_TABLES {
+        out.extend(
+            sqlx::query_scalar::<_, Uuid>(sql)
+                .bind(&subjects)
+                .fetch_all(db)
+                .await?,
+        );
+    }
+    Ok(())
 }
 
 /// The plan a path addresses: `/api/plans/{uuid}` or anything beneath it.
@@ -902,9 +1006,14 @@ async fn put_access(
             members.push(me);
         }
     }
-    let existing = access_row(&ctx, plan.pid).await?;
-    let before = existing.as_ref().map(|r| (r.private, members_of(r)));
     let mut tx = crate::db::begin(&ctx).await?;
+    super::advisory_lock_on(&mut tx, "plan_access", plan.pid).await?;
+    let existing: Option<plan_access::Model> =
+        sqlx::query_as("SELECT * FROM plan_access_settings WHERE plan_pid = $1 LIMIT 1 FOR UPDATE")
+            .bind(plan.pid)
+            .fetch_optional(tx.conn())
+            .await?;
+    let before = existing.as_ref().map(|r| (r.private, members_of(r)));
     match existing {
         Some(row) => {
             // `fetch_one`: an update that finds no row is an error, as before SQ-1.
@@ -953,4 +1062,107 @@ pub fn routes() -> Routes {
         .prefix("/api")
         .add("/plans/{pid}/access", get(get_access))
         .add("/plans/{pid}/access", put(put_access))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{PLAN_OWNED_TABLES, SUBJECT_OWNED_TABLES};
+    use std::collections::BTreeSet;
+    use std::path::Path;
+
+    /// Census guard (F-1): every `_entities/*.rs` row with `pub pid: Uuid` and `pub plan_pid:` or
+    /// `pub subject_pid:` must appear in `HiddenScope::owned_pids`, so new plan-owned tables
+    /// cannot silently leak private-plan audit entries.
+    #[test]
+    fn every_plan_owned_and_subject_owned_entity_is_in_hidden_scope() {
+        let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/models/_entities");
+        let mut entity_plan_owned = BTreeSet::new();
+        let mut entity_subject_owned = BTreeSet::new();
+        let mut all_entities = BTreeSet::new();
+
+        for entry in std::fs::read_dir(&dir).expect("read _entities directory") {
+            let path = entry.expect("dir entry").path();
+            if path.extension().and_then(|s| s.to_str()) != Some("rs") {
+                continue;
+            }
+            let Some(stem) = path.file_stem().and_then(|s| s.to_str()) else {
+                continue;
+            };
+            if matches!(stem, "mod" | "prelude") {
+                continue;
+            }
+            all_entities.insert(stem.to_string());
+            let src = std::fs::read_to_string(&path).expect("read entity file");
+            if !src.contains("pub pid: Uuid") {
+                continue;
+            }
+            if src.contains("pub plan_pid: Uuid") || src.contains("pub plan_pid: Option<Uuid>") {
+                entity_plan_owned.insert(stem.to_string());
+            }
+            if src.contains("pub subject_pid: Uuid")
+                || src.contains("pub subject_pid: Option<Uuid>")
+            {
+                entity_subject_owned.insert(stem.to_string());
+            }
+        }
+
+        let mut covered_plan: BTreeSet<String> = PLAN_OWNED_TABLES
+            .iter()
+            .map(|(t, _)| (*t).to_string())
+            .collect();
+        // Handled explicitly in `HiddenScope::tasks` and `extend_indirect_owned_pids`.
+        covered_plan.insert("tasks".to_string());
+        covered_plan.insert("controlled_documents".to_string());
+
+        let missing_plan: Vec<_> = entity_plan_owned.difference(&covered_plan).collect();
+        assert!(
+            missing_plan.is_empty(),
+            "plan-owned entities missing from HiddenScope::owned_pids: {missing_plan:?}"
+        );
+        let stale_plan: Vec<_> = PLAN_OWNED_TABLES
+            .iter()
+            .filter(|(t, _)| !all_entities.contains(*t))
+            .collect();
+        assert!(
+            stale_plan.is_empty(),
+            "PLAN_OWNED_TABLES names non-existent entities: {stale_plan:?}"
+        );
+
+        let covered_subject: BTreeSet<String> = SUBJECT_OWNED_TABLES
+            .iter()
+            .map(|(t, _)| (*t).to_string())
+            .collect();
+        let missing_subject: Vec<_> = entity_subject_owned.difference(&covered_subject).collect();
+        assert!(
+            missing_subject.is_empty(),
+            "subject_pid entities missing from HiddenScope::owned_pids: {missing_subject:?}"
+        );
+        let stale_subject: Vec<_> = SUBJECT_OWNED_TABLES
+            .iter()
+            .filter(|(t, _)| !all_entities.contains(*t))
+            .collect();
+        assert!(
+            stale_subject.is_empty(),
+            "SUBJECT_OWNED_TABLES names non-existent entities: {stale_subject:?}"
+        );
+    }
+
+    #[tokio::test]
+    async fn access_lookups_fail_closed_when_database_is_unreachable() {
+        use super::{AppContext, MaybeAuthUser, Uuid, grant_subs, hidden_plans, readable_plans};
+        let pool = sqlx::postgres::PgPoolOptions::new()
+            .acquire_timeout(std::time::Duration::from_millis(50))
+            .connect_lazy("postgres://nobody:nothing@127.0.0.1:1/none")
+            .unwrap();
+        let env = axa::Environment::Test;
+        let cfg = axa::config::Config::from_env(&env, &axa::config::Defaults::default()).unwrap();
+        let ctx = AppContext::new(env, pool, cfg);
+        let anon = MaybeAuthUser(None);
+        let id = Uuid::new_v4();
+
+        assert!(grant_subs(&ctx, &[]).await.is_empty());
+        assert!(grant_subs(&ctx, &[id]).await.is_empty());
+        assert!(hidden_plans(&ctx, &[id], &anon).await.contains(&id));
+        assert!(readable_plans(&ctx, &anon, &[id]).await.is_empty());
+    }
 }

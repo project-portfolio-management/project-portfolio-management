@@ -310,39 +310,20 @@ async fn decide(
         ));
     }
     let approve = b.decision == "approve";
-    // The go-live date, the move and both audit rows are one change.
+    // The go-live date, the move and both audit rows are one change; lock the move (and task) inside the tx.
     let mut tx = crate::db::begin(&ctx).await?;
+    let m: moves::Model = sqlx::query_as("SELECT * FROM deployment_moves WHERE id = $1 FOR UPDATE")
+        .bind(m.id)
+        .fetch_one(tx.conn())
+        .await?;
+    if m.status != "requested" {
+        return Err(Error::CustomError(
+            StatusCode::CONFLICT,
+            ErrorDetail::new("conflict", "this move has been decided"),
+        ));
+    }
     if approve {
-        let task: tasks::Model =
-            sqlx::query_as("SELECT * FROM tasks WHERE pid = $1 AND deleted_at IS NULL LIMIT 1")
-                .bind(m.task_pid)
-                .fetch_optional(tx.conn())
-                .await?
-                .ok_or(Error::NotFound)?;
-        if task.start_date != Some(m.from_start) {
-            return Err(Error::CustomError(
-                StatusCode::CONFLICT,
-                ErrorDetail::new(
-                    "stale_move",
-                    "the go-live date has changed since this was asked; the knock-on no longer holds: ask again",
-                ),
-            ));
-        }
-        // `fetch_one`: an update that finds no row is an error, as before SQ-1.
-        sqlx::query_scalar::<_, i32>("UPDATE tasks SET start_date = $1 WHERE id = $2 RETURNING id")
-            .bind(Some(m.to_start))
-            .bind(task.id)
-            .fetch_one(tx.conn())
-            .await?;
-        AuditModel::record_on(
-            tx.conn(),
-            m.task_pid,
-            "deployment_go_live_moved",
-            caller.actor(),
-            Some(json!({ "from": m.from_start, "to": m.to_start, "move": m.pid })),
-        )
-        .await
-        .map_err(super::audit_failed)?;
+        apply_approved_move(&mut tx, &m, &caller).await?;
     }
     let row: moves::Model = sqlx::query_as(
         "UPDATE deployment_moves
@@ -372,6 +353,45 @@ async fn decide(
     .map_err(super::audit_failed)?;
     tx.commit().await?;
     format::json(view(&row))
+}
+
+/// Applies an approved go-live move to its locked task row and records the audit entry.
+async fn apply_approved_move(
+    tx: &mut crate::db::Tx,
+    m: &moves::Model,
+    caller: &MaybeAuthUser,
+) -> Result<()> {
+    let task: tasks::Model =
+        sqlx::query_as("SELECT * FROM tasks WHERE pid = $1 AND deleted_at IS NULL FOR UPDATE")
+            .bind(m.task_pid)
+            .fetch_optional(tx.conn())
+            .await?
+            .ok_or(Error::NotFound)?;
+    if task.start_date != Some(m.from_start) {
+        return Err(Error::CustomError(
+            StatusCode::CONFLICT,
+            ErrorDetail::new(
+                "stale_move",
+                "the go-live date has changed since this was asked; the knock-on no longer holds: ask again",
+            ),
+        ));
+    }
+    // `fetch_one`: an update that finds no row is an error, as before SQ-1.
+    sqlx::query_scalar::<_, i32>("UPDATE tasks SET start_date = $1 WHERE id = $2 RETURNING id")
+        .bind(Some(m.to_start))
+        .bind(task.id)
+        .fetch_one(tx.conn())
+        .await?;
+    AuditModel::record_on(
+        tx.conn(),
+        m.task_pid,
+        "deployment_go_live_moved",
+        caller.actor(),
+        Some(json!({ "from": m.from_start, "to": m.to_start, "move": m.pid })),
+    )
+    .await
+    .map_err(super::audit_failed)?;
+    Ok(())
 }
 
 /// `GET /api/plans/{pid}/deployment-moves`

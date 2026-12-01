@@ -370,3 +370,31 @@ pub fn forecast_items(
         ..base
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn forecast_overflow_guards_return_honest_reasons() {
+        let half = usize::MAX / 2;
+        let big_hist = [half, half, 0, 0, 0, 0];
+        let batch = forecast_batch(&big_hist, usize::MAX, 10, 7, 1);
+        assert_eq!(
+            batch.reason.as_deref(),
+            Some("the throughput history is out of range")
+        );
+
+        let days_ovr = forecast_items(&[1, 2, 3, 4, 5, 6], usize::MAX, 10, 7, 1);
+        assert_eq!(
+            days_ovr.reason.as_deref(),
+            Some("periods and period_days are out of range")
+        );
+
+        let items_ovr = forecast_items(&[usize::MAX, usize::MAX, 1, 1, 1, 1], 4, 10, 7, 1);
+        assert_eq!(
+            items_ovr.reason.as_deref(),
+            Some("the throughput history is out of range")
+        );
+    }
+}

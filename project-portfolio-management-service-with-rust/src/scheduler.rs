@@ -173,4 +173,29 @@ mod tests {
             Some(MIN_PERIOD_MINUTES)
         );
     }
+
+    #[tokio::test]
+    async fn spawn_with_rejects_bad_or_overflowing_values_and_sweep_counts_failures() {
+        use tracing::instrument::WithSubscriber;
+        let subscriber = tracing_subscriber::fmt()
+            .with_max_level(tracing::Level::TRACE)
+            .with_writer(std::io::sink)
+            .finish();
+        async {
+            tracing_core::callsite::rebuild_interest_cache();
+            let pool = sqlx::postgres::PgPoolOptions::new()
+                .acquire_timeout(std::time::Duration::from_millis(50))
+                .connect_lazy("postgres://nobody:nothing@127.0.0.1:1/none")
+                .unwrap();
+            let env = axa::Environment::Test;
+            let cfg =
+                axa::config::Config::from_env(&env, &axa::config::Defaults::default()).unwrap();
+            let ctx = AppContext::new(env, pool, cfg);
+            assert!(!spawn_with(ctx.clone(), Some("bogus")));
+            assert!(!spawn_with(ctx.clone(), Some("18446744073709551615")));
+            assert_eq!(sweep_once(&ctx).await, 6);
+        }
+        .with_subscriber(subscriber)
+        .await;
+    }
 }

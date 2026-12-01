@@ -83,7 +83,7 @@ async fn create_source(
         None,
     )
     .await
-    .map_err(|e| Error::string(&e.to_string()))?;
+    .map_err(super::audit_failed)?;
     tx.commit().await?;
     format::json(serde_json::json!({ "pid": row.pid, "name": row.name, "active": row.active }))
 }
@@ -131,7 +131,7 @@ async fn update_source(
         Some(serde_json::json!({ "active": b.active })),
     )
     .await
-    .map_err(|e| Error::string(&e.to_string()))?;
+    .map_err(super::audit_failed)?;
     tx.commit().await?;
     format::json(serde_json::json!({ "pid": row.pid, "name": row.name, "active": row.active }))
 }
@@ -212,7 +212,7 @@ async fn set_line_source(
         Some(serde_json::json!({ "line": line, "funding_source_pid": b.funding_source_pid })),
     )
     .await
-    .map_err(|e| Error::string(&e.to_string()))?;
+    .map_err(super::audit_failed)?;
     tx.commit().await?;
     format::json(serde_json::json!({ "line": line, "funding_source_pid": b.funding_source_pid }))
 }

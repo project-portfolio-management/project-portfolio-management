@@ -607,7 +607,8 @@ async fn cancel_case(
     .await
 }
 
-/// Closes a case with `status` (`completed` or `cancelled`) and an optional reason, stamping the close time and auditing `onboarding_case_<status>` in the same transaction.
+/// Closes a case with `status` (`completed` or `cancelled`) and an optional reason, locking the case row
+/// inside the transaction so concurrent close/cancel/reopen calls serialize cleanly.
 async fn close(
     ctx: &AppContext,
     caller: &MaybeAuthUser,
@@ -616,6 +617,26 @@ async fn close(
     reason: Option<String>,
 ) -> Result<Response> {
     let mut tx = crate::db::begin(ctx).await?;
+    let locked: onboarding_cases::Model =
+        sqlx::query_as("SELECT * FROM onboarding_cases WHERE id = $1 FOR UPDATE")
+            .bind(case.id)
+            .fetch_one(tx.conn())
+            .await?;
+    if locked.status != "open" {
+        return Err(conflict("this checklist is already closed"));
+    }
+    if status == "completed" {
+        let open: Vec<String> = sqlx::query_scalar(
+            "SELECT title FROM onboarding_items WHERE case_pid = $1 AND resolution IS NULL ORDER BY id",
+        )
+        .bind(locked.pid)
+        .fetch_all(tx.conn())
+        .await?;
+        let problems = rules::completion_problems(&open);
+        if !problems.is_empty() {
+            return Err(unprocessable(&problems.join("; ")));
+        }
+    }
     let row: onboarding_cases::Model = sqlx::query_as(
         "UPDATE onboarding_cases SET status = $1, closed_at = $2, closed_reason = $3
          WHERE id = $4 RETURNING *",
@@ -623,7 +644,7 @@ async fn close(
     .bind(status)
     .bind(Timestamp::now().fixed_offset())
     .bind(&reason)
-    .bind(case.id)
+    .bind(locked.id)
     .fetch_one(tx.conn())
     .await?;
     AuditModel::record_on(

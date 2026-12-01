@@ -144,3 +144,21 @@ impl<'r> Decode<'r, Postgres> for Date {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn array_type_infos_match_postgres_oids() {
+        assert_eq!(
+            Timestamp::array_type_info(),
+            PgTypeInfo::with_oid(Oid(1185))
+        );
+        assert_eq!(
+            OffsetDateTime::array_type_info(),
+            PgTypeInfo::with_oid(Oid(1185))
+        );
+        assert_eq!(Date::array_type_info(), PgTypeInfo::with_oid(Oid(1182)));
+    }
+}

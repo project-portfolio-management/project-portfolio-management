@@ -272,5 +272,40 @@ mod tests {
             extract(DOCX, &zip_of(&parts)),
             Extraction::Unindexed("too_many_entries")
         );
+
+        // Non-UTF-8 part is skipped while valid parts are kept; total bytes over MAX_TOTAL_BYTES is refused.
+        let mut buf = std::io::Cursor::new(Vec::new());
+        {
+            let mut zw = zip::ZipWriter::new(&mut buf);
+            let opts = zip::write::SimpleFileOptions::default();
+            zw.start_file("word/bad.xml", opts).unwrap();
+            std::io::Write::write_all(&mut zw, &[0xff, 0xfe, 0xfd]).unwrap();
+            zw.start_file("word/ok.xml", opts).unwrap();
+            std::io::Write::write_all(&mut zw, b"<w:t>Kept</w:t>").unwrap();
+            zw.finish().unwrap();
+        }
+        assert_eq!(
+            extract(DOCX, buf.get_ref()),
+            Extraction::Text("Kept ".into())
+        );
+
+        let mut big_buf = std::io::Cursor::new(Vec::new());
+        {
+            let mut zw = zip::ZipWriter::new(&mut big_buf);
+            let opts = zip::write::SimpleFileOptions::default()
+                .compression_method(zip::CompressionMethod::Deflated);
+            let entry_len = usize::try_from(MAX_ENTRY_BYTES).unwrap();
+            let count = usize::try_from(MAX_TOTAL_BYTES / MAX_ENTRY_BYTES).unwrap() + 2;
+            let chunk = vec![b' '; entry_len];
+            for i in 0..count {
+                zw.start_file(format!("word/big{i}.xml"), opts).unwrap();
+                std::io::Write::write_all(&mut zw, &chunk).unwrap();
+            }
+            zw.finish().unwrap();
+        }
+        assert_eq!(
+            extract(DOCX, big_buf.get_ref()),
+            Extraction::Unindexed("archive_too_large")
+        );
     }
 }

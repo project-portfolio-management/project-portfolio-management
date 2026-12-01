@@ -309,6 +309,56 @@ mod tests {
         assert_ne!(preimage(&a), preimage(&b));
     }
 
+    #[test]
+    fn verify_rows_counts_unhashed_mismatched_and_malformed_macs() {
+        use super::{digests, tag, verify};
+        use crate::datetime::Timestamp;
+        use crate::models::_entities::audit_logs::Model;
+
+        let ts = Timestamp::from_timestamp_micros(1_700_000_000_000_000).unwrap();
+        let pid = Uuid::from_u128(1);
+        let d = digests(&input());
+        let _ = tag(&input());
+
+        let base = |id: i64| Model {
+            id,
+            entity_pid: pid,
+            action: "created".into(),
+            actor: Some("alice".into()),
+            snapshot: None,
+            created_at: ts.fixed_offset(),
+            updated_at: ts.fixed_offset(),
+            hash: Some(d.sha256.clone()),
+            hash_sha3: Some(d.sha3.clone()),
+            mac: None,
+        };
+
+        // 1. Intact row (no MAC)
+        let r1 = base(1);
+        // 2. Unhashed sha256 and sha3 + malformed MAC
+        let mut r2 = base(2);
+        r2.hash = None;
+        r2.hash_sha3 = None;
+        r2.mac = Some("not-a-valid-mac".into());
+        // 3. Tampered sha256
+        let mut r3 = base(3);
+        r3.hash = Some("deadbeef".into());
+        // 4. Tampered sha3
+        let mut r4 = base(4);
+        r4.hash_sha3 = Some("deadbeef".into());
+
+        let report = verify(&[r1, r2, r3, r4]);
+        assert!(!report.verified);
+        assert_eq!(report.rows, 4);
+        assert_eq!(report.intact, 2);
+        assert_eq!(report.unhashed, 1);
+        assert_eq!(report.sha3_intact, 2);
+        assert_eq!(report.sha3_unhashed, 1);
+        assert_eq!(report.mac_absent, 3);
+        assert_eq!(report.mac_unverifiable, 1);
+        assert_eq!(report.mismatched, vec![3, 4]);
+    }
+
     /// The version tag leads the pre-image, so a future format change is
     /// distinguishable from tampering rather than looking like it.
     #[test]

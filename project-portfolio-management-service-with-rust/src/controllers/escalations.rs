@@ -408,6 +408,12 @@ async fn advance(
     note: Option<String>,
     change: Change,
 ) -> Result<escalations::Model> {
+    let mut tx = crate::db::begin(ctx).await?;
+    let e: escalations::Model =
+        sqlx::query_as("SELECT * FROM escalations WHERE id = $1 FOR UPDATE")
+            .bind(e.id)
+            .fetch_one(tx.conn())
+            .await?;
     // The rules module owns the state machine; an illegal move is a 409, not a silent no-op.
     let status = rules::apply(&e.status, action).map_err(|m| conflict(&m))?;
     let pid = e.pid;
@@ -432,7 +438,6 @@ async fn advance(
         }
     }
     q.push(" WHERE id = ").push_bind(e.id).push(" RETURNING *");
-    let mut tx = crate::db::begin(ctx).await?;
     let row: escalations::Model = q.build_query_as().fetch_one(tx.conn()).await?;
     event(
         &mut tx,

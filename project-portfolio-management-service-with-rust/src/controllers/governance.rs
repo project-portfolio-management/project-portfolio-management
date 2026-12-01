@@ -100,11 +100,6 @@ async fn find_risk(ctx: &AppContext, pid: Uuid) -> Result<risks::Model> {
     find_live!(ctx, "risks", pid)
 }
 
-/// A live budget line by public id, or `404`.
-async fn find_budget_line(ctx: &AppContext, pid: Uuid) -> Result<budget_lines::Model> {
-    find_live!(ctx, "budget_lines", pid)
-}
-
 /// A plan's gate reviews, oldest first.
 async fn gate_reviews_for(ctx: &AppContext, plan_pid: Uuid) -> Result<Vec<gate_reviews::Model>> {
     Ok(
@@ -320,16 +315,22 @@ async fn update_proposal(
         return Err(unprocessable(&problems));
     }
     let row = readable_proposal(&ctx, &caller, &pid).await?;
+    // Edit only what the payload carries; lock FOR UPDATE inside the transaction so a concurrent
+    // submission cannot race an edit, and write the audit row atomically.
+    let row_pid = row.pid;
+    let mut tx = crate::db::begin(&ctx).await?;
+    let row: proposals::Model =
+        sqlx::query_as("SELECT * FROM proposals WHERE id = $1 AND deleted_at IS NULL FOR UPDATE")
+            .bind(row.id)
+            .fetch_optional(tx.conn())
+            .await?
+            .ok_or(Error::NotFound)?;
     if !rules::proposal_editable(&row.status) {
         return Err(refuse(&format!(
             "a {} proposal is no longer editable",
             row.status
         )));
     }
-    // Edit only what the payload carries; the audit row is written in the same
-    // transaction so a failed audit rolls the edit back.
-    let row_pid = row.pid;
-    let mut tx = crate::db::begin(&ctx).await?;
     // `fetch_one`: an update that finds no row is an error, as before SQ-1.
     let row: proposals::Model = sqlx::query_as(
         "UPDATE proposals
@@ -414,6 +415,18 @@ async fn set_tradeoff(
     Json(b): Json<TradeoffBody>,
 ) -> Result<Response> {
     let row = readable_proposal(&ctx, &caller, &pid).await?;
+    let text = b.tradeoff.trim().to_string();
+    if !(10..=2000).contains(&text.chars().count()) {
+        return Err(refuse("tradeoff must be 10 to 2000 characters"));
+    }
+    let row_pid = row.pid;
+    let mut tx = crate::db::begin(&ctx).await?;
+    let row: proposals::Model =
+        sqlx::query_as("SELECT * FROM proposals WHERE id = $1 AND deleted_at IS NULL FOR UPDATE")
+            .bind(row.id)
+            .fetch_optional(tx.conn())
+            .await?
+            .ok_or(Error::NotFound)?;
     if !row.external_ask {
         return Err(refuse(
             "only an external ask has a trade-off: tag the proposal as one first",
@@ -425,12 +438,6 @@ async fn set_tradeoff(
             row.status
         )));
     }
-    let text = b.tradeoff.trim().to_string();
-    if !(10..=2000).contains(&text.chars().count()) {
-        return Err(refuse("tradeoff must be 10 to 2000 characters"));
-    }
-    let row_pid = row.pid;
-    let mut tx = crate::db::begin(&ctx).await?;
     let row: proposals::Model =
         sqlx::query_as("UPDATE proposals SET tradeoff = $1 WHERE id = $2 RETURNING *")
             .bind(text)
@@ -458,6 +465,13 @@ async fn transition_proposal(
     action: rules::ProposalAction,
 ) -> Result<proposals::Model> {
     let row = readable_proposal(ctx, caller, pid).await?;
+    let mut tx = crate::db::begin(ctx).await?;
+    let row: proposals::Model =
+        sqlx::query_as("SELECT * FROM proposals WHERE id = $1 AND deleted_at IS NULL FOR UPDATE")
+            .bind(row.id)
+            .fetch_optional(tx.conn())
+            .await?
+            .ok_or(Error::NotFound)?;
     // Each refusal has its own code, so a screen can tell a proposal in the wrong status from an ask with no trade-off.
     let next = rules::proposal_transition(&row.status, action)
         .map_err(|e| refuse_as("proposal_status_refused", &e))?;
@@ -471,7 +485,6 @@ async fn transition_proposal(
         ));
     }
     let row_pid = row.pid;
-    let mut tx = crate::db::begin(ctx).await?;
     let row: proposals::Model =
         sqlx::query_as("UPDATE proposals SET status = $1 WHERE id = $2 RETURNING *")
             .bind(next)
@@ -514,6 +527,16 @@ async fn promote_proposal(
     Path(pid): Path<String>,
 ) -> Result<Response> {
     let row = readable_proposal(&ctx, &caller, &pid).await?;
+    let proposal_pid = row.pid;
+    // Lock the proposal FOR UPDATE and mint the plan inside the same transaction so concurrent
+    // promotes cannot mint duplicate orphan plans.
+    let mut tx = crate::db::begin(&ctx).await?;
+    let row: proposals::Model =
+        sqlx::query_as("SELECT * FROM proposals WHERE id = $1 AND deleted_at IS NULL FOR UPDATE")
+            .bind(row.id)
+            .fetch_optional(tx.conn())
+            .await?
+            .ok_or(Error::NotFound)?;
     let next = rules::proposal_transition(&row.status, rules::ProposalAction::Promote)
         .map_err(|e| refuse_as("proposal_status_refused", &e))?;
     let mut plan = Plan {
@@ -524,9 +547,7 @@ async fn promote_proposal(
     if let Some(summary) = &row.summary {
         plan.keywords = vec![summary.clone()];
     }
-    let model = streaming::create_and_emit(&ctx, &plan, caller.actor()).await?;
-    let proposal_pid = row.pid;
-    let mut tx = crate::db::begin(&ctx).await?;
+    let model = streaming::create_in_tx(&mut tx, &plan, caller.actor()).await?;
     let updated: proposals::Model = sqlx::query_as(
         "UPDATE proposals SET status = $1, promoted_plan_pid = $2 WHERE id = $3 RETURNING *",
     )
@@ -550,6 +571,7 @@ async fn promote_proposal(
     .await
     .map_err(super::audit_failed)?;
     tx.commit().await?;
+    streaming::after_create_commit(&model, &plan, caller.actor()).await;
     format::json(serde_json::json!({
         "pid": updated.pid.to_string(),
         "status": updated.status,
@@ -795,6 +817,14 @@ async fn create_gate_review(
         return Err(unprocessable(&problems));
     }
     let item = find_item(&ctx, &pid).await?;
+    let mut tx = crate::db::begin(&ctx).await?;
+    // Lock the plan row inside the tx so concurrent gate reviews cannot skip or regress stages.
+    let item: plans::Model =
+        sqlx::query_as("SELECT * FROM plans WHERE id = $1 AND deleted_at IS NULL FOR UPDATE")
+            .bind(item.id)
+            .fetch_optional(tx.conn())
+            .await?
+            .ok_or(Error::NotFound)?;
     auth::authorize_record(
         &caller,
         authentication_verifier::Action::Write,
@@ -806,7 +836,6 @@ async fn create_gate_review(
     let new_stage =
         rules::apply_gate_review(item.stage.as_deref(), &payload.gate, &payload.decision)
             .map_err(|e| refuse(&e))?;
-    let mut tx = crate::db::begin(&ctx).await?;
     let (review_pid, review_gate, review_decision): (Uuid, String, String) = sqlx::query_as(
         "INSERT INTO gate_reviews (pid, plan_pid, gate, decision, conditions, approver_ref, decided_at)
          VALUES ($1, $2, $3, $4, $5, $6, $7)
@@ -1016,12 +1045,13 @@ struct ScoreRow {
 
 /// `GET /api/plans/{pid}/risks/{risk_pid}/scores` — the risk's score history, oldest first: probability, impact,
 /// score, when, by whom and why. A risk scored before the history began shows one row marked `backfilled`: its first
-/// known score, not its past.
+/// known score, not its past. Capped to the 500 most recent entries.
 #[debug_handler]
 async fn risk_scores(
     State(ctx): State<AppContext>,
     Path((pid, risk_pid)): Path<(String, String)>,
 ) -> Result<Response> {
+    const MAX_RISK_SCORES: i64 = 500;
     let item = find_item(&ctx, &pid).await?;
     let risk = find_risk(&ctx, gov::parse_pid(&risk_pid)?).await?;
     if risk.plan_pid != item.pid {
@@ -1029,9 +1059,14 @@ async fn risk_scores(
     }
     let rows: Vec<ScoreRow> = sqlx::query_as(
         "SELECT probability, impact, score, recorded_at, actor, reason, backfilled
-         FROM risk_scores WHERE risk_pid = $1 ORDER BY recorded_at, id",
+         FROM (
+             SELECT id, probability, impact, score, recorded_at, actor, reason, backfilled
+             FROM risk_scores WHERE risk_pid = $1 ORDER BY recorded_at DESC, id DESC LIMIT $2
+         ) recent
+         ORDER BY recorded_at ASC, id ASC",
     )
     .bind(risk.pid)
+    .bind(MAX_RISK_SCORES)
     .fetch_all(crate::db::pool(&ctx))
     .await?;
     format::json(serde_json::json!({
@@ -1147,16 +1182,21 @@ async fn escalate_risk(
     Path((pid, risk_pid)): Path<(String, String)>,
 ) -> Result<Response> {
     let item = find_item(&ctx, &pid).await?;
-    let risk = find_risk(&ctx, gov::parse_pid(&risk_pid)?).await?;
-    if risk.plan_pid != item.pid {
-        return Err(Error::NotFound);
-    }
+    let risk_pid = gov::parse_pid(&risk_pid)?;
+    let escalated_at = now();
+    let mut tx = crate::db::begin(&ctx).await?;
+    let risk: risks::Model = sqlx::query_as(
+        "SELECT * FROM risks WHERE pid = $1 AND plan_pid = $2 AND deleted_at IS NULL FOR UPDATE",
+    )
+    .bind(risk_pid)
+    .bind(item.pid)
+    .fetch_optional(tx.conn())
+    .await?
+    .ok_or(Error::NotFound)?;
     if !matches!(risk.status.as_str(), "open" | "mitigating") {
         return Err(refuse(&format!("cannot escalate a {} risk", risk.status)));
     }
     let risk_row_pid = risk.pid;
-    let escalated_at = now();
-    let mut tx = crate::db::begin(&ctx).await?;
     let row: risks::Model = sqlx::query_as(
         "UPDATE risks SET status = 'materialized', escalated_at = $1 WHERE id = $2 RETURNING *",
     )
@@ -1304,18 +1344,16 @@ fn budget_totals(rows: &[budget_lines::Model]) -> Vec<serde_json::Value> {
             let planned: i64 = rows
                 .iter()
                 .filter(|r| r.currency == currency)
-                .map(|r| r.planned_minor)
-                .sum();
+                .fold(0_i64, |acc, r| acc.saturating_add(r.planned_minor));
             let actual: i64 = rows
                 .iter()
                 .filter(|r| r.currency == currency)
-                .map(|r| r.actual_minor)
-                .sum();
+                .fold(0_i64, |acc, r| acc.saturating_add(r.actual_minor));
             serde_json::json!({
                 "currency": currency,
                 "planned_minor": planned,
                 "actual_minor": actual,
-                "variance_minor": planned - actual,
+                "variance_minor": planned.saturating_sub(actual),
             })
         })
         .collect()
@@ -1342,10 +1380,17 @@ async fn record_actual(
     Json(payload): Json<ActualPayload>,
 ) -> Result<Response> {
     let item = find_item(&ctx, &pid).await?;
-    let line = find_budget_line(&ctx, gov::parse_pid(&line_pid)?).await?;
-    if line.plan_pid != item.pid {
-        return Err(Error::NotFound);
-    }
+    let line_pid = gov::parse_pid(&line_pid)?;
+    let mut tx = crate::db::begin(&ctx).await?;
+    // Lock the budget line inside the transaction so concurrent spend postings cannot lose updates.
+    let line: budget_lines::Model = sqlx::query_as(
+        "SELECT * FROM budget_lines WHERE pid = $1 AND plan_pid = $2 AND deleted_at IS NULL FOR UPDATE",
+    )
+    .bind(line_pid)
+    .bind(item.pid)
+    .fetch_optional(tx.conn())
+    .await?
+    .ok_or(Error::NotFound)?;
     // A stage-gated tranche is HELD until released: no actuals may be
     // recorded against it (funding follows governance, not vice versa).
     if let Some(gate) = line.gate.as_deref()
@@ -1357,8 +1402,6 @@ async fn record_actual(
     }
     let next = rules::accumulate_actual(line.actual_minor, payload.amount_minor)
         .map_err(|e| refuse(&e))?;
-    let line_pid = line.pid;
-    let mut tx = crate::db::begin(&ctx).await?;
     let row: budget_lines::Model =
         sqlx::query_as("UPDATE budget_lines SET actual_minor = $1 WHERE id = $2 RETURNING *")
             .bind(next)
@@ -1394,10 +1437,18 @@ async fn release_budget_line(
     Path((pid, line_pid)): Path<(String, String)>,
 ) -> Result<Response> {
     let item = find_item(&ctx, &pid).await?;
-    let line = find_budget_line(&ctx, gov::parse_pid(&line_pid)?).await?;
-    if line.plan_pid != item.pid {
-        return Err(Error::NotFound);
-    }
+    let line_pid = gov::parse_pid(&line_pid)?;
+    super::register::guard(&ctx, &caller, item.pid, "releasing a budget line").await?;
+    let released_at = now();
+    let mut tx = crate::db::begin(&ctx).await?;
+    let line: budget_lines::Model = sqlx::query_as(
+        "SELECT * FROM budget_lines WHERE pid = $1 AND plan_pid = $2 AND deleted_at IS NULL FOR UPDATE",
+    )
+    .bind(line_pid)
+    .bind(item.pid)
+    .fetch_optional(tx.conn())
+    .await?
+    .ok_or(Error::NotFound)?;
     let Some(gate) = line.gate.clone() else {
         return Err(refuse(
             "budget line has no funding gate; nothing to release",
@@ -1406,16 +1457,16 @@ async fn release_budget_line(
     if line.released_at.is_some() {
         return Err(refuse("budget line is already released"));
     }
-    if !rules::gate_reached(item.stage.as_deref(), &gate) {
+    let current_stage: Option<String> = sqlx::query_scalar("SELECT stage FROM plans WHERE id = $1")
+        .bind(item.id)
+        .fetch_one(tx.conn())
+        .await?;
+    if !rules::gate_reached(current_stage.as_deref(), &gate) {
         return Err(refuse(&format!(
             "gate `{gate}` has not passed (current stage: {})",
-            item.stage.as_deref().unwrap_or("pre_gate")
+            current_stage.as_deref().unwrap_or("pre_gate")
         )));
     }
-    super::register::guard(&ctx, &caller, item.pid, "releasing a budget line").await?;
-    let line_pid = line.pid;
-    let released_at = now();
-    let mut tx = crate::db::begin(&ctx).await?;
     let row: budget_lines::Model =
         sqlx::query_as("UPDATE budget_lines SET released_at = $1 WHERE id = $2 RETURNING *")
             .bind(released_at)

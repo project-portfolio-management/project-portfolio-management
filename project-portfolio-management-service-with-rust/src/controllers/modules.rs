@@ -54,10 +54,23 @@ pub(crate) async fn modules_in_force(
 }
 
 /// The guard: a plan-scoped path owned by a module that is off for that
-/// plan answers `404 module_disabled`. Everything else passes through.
+/// plan answers `404 module_disabled`. Malformed percent-encoding under
+/// `/api/plans/` fails closed with `400`. Everything else passes through.
 pub async fn modules_mw(State(ctx): State<AppContext>, req: Request, next: Next) -> AxumResponse {
-    let gated = rules::parse_plan_path(req.uri().path())
-        .and_then(|(pid, seg)| rules::module_for_segment(seg).map(|m| (pid, seg.to_string(), m)));
+    let gated = match rules::parse_plan_path(req.uri().path()) {
+        rules::PlanPath::Malformed => {
+            return super::problem(
+                StatusCode::BAD_REQUEST,
+                "invalid_path",
+                "malformed percent-encoding in request path",
+            )
+            .into_response();
+        }
+        rules::PlanPath::Unmatched => None,
+        rules::PlanPath::Matched(pid, seg) => {
+            rules::module_for_segment(&seg).map(|m| (pid, seg, m))
+        }
+    };
     if let Some((plan_pid, segment, module)) = gated {
         match modules_in_force(&ctx, plan_pid).await {
             Ok((modules, _)) if !rules::segment_enabled(&modules, &segment) => {

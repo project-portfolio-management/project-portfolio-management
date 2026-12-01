@@ -597,5 +597,10 @@ mod tests {
         assert_eq!(Duration::MAX.num_microseconds(), None);
         assert_eq!(Duration::MAX.num_nanoseconds(), None);
         assert_eq!(Duration::milliseconds(1).to_string(), "PT0.001S");
+        assert_eq!(
+            Duration(SignedDuration::new(i64::MIN, 0)).to_string(),
+            "out of range"
+        );
+        assert!(Duration::of(i64::MAX, i128::MAX).is_none());
     }
 }

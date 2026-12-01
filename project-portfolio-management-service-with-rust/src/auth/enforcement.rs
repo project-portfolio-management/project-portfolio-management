@@ -149,29 +149,66 @@ pub fn check_startup(production: bool, settings: Option<&serde_json::Value>) -> 
     Ok(())
 }
 
+/// Percent-decode a URL path; returns `None` on malformed `%` escapes or invalid UTF-8 so callers
+/// can fail closed instead of disagreeing with Axum's decoded routing.
+fn percent_decode_path(raw: &str) -> Option<String> {
+    let bytes = raw.as_bytes();
+    let mut out = Vec::with_capacity(bytes.len());
+    let mut i = 0;
+    while i < bytes.len() {
+        if bytes[i] == b'%' {
+            if i + 2 >= bytes.len() {
+                return None;
+            }
+            let hi = hex_nibble(bytes[i + 1])?;
+            let lo = hex_nibble(bytes[i + 2])?;
+            out.push((hi << 4) | lo);
+            i += 3;
+        } else {
+            out.push(bytes[i]);
+            i += 1;
+        }
+    }
+    String::from_utf8(out).ok()
+}
+
+fn hex_nibble(b: u8) -> Option<u8> {
+    match b {
+        b'0'..=b'9' => Some(b - b'0'),
+        b'a'..=b'f' => Some(b - b'a' + 10),
+        b'A'..=b'F' => Some(b - b'A' + 10),
+        _ => None,
+    }
+}
+
 /// Derive the request's ABAC action from its HTTP method and path (per
 /// `authorization-attributes.md` §2): `GET`/`HEAD`/`OPTIONS` ⇒ `Read`;
-/// `DELETE` ⇒ `Delete`; a `POST` whose path ends with a
-/// [`DESTRUCTIVE_POST_SUFFIXES`] entry ⇒ `Destructive`; every other
-/// `POST`/`PUT`/`PATCH` (and any unrecognized method) ⇒ `Write`.
+/// `DELETE` ⇒ `Delete`; a `POST` whose decoded path ends with a
+/// [`DESTRUCTIVE_POST_SUFFIXES`] entry (or has malformed percent-encoding) ⇒ `Destructive`;
+/// every other `POST`/`PUT`/`PATCH` (and any unrecognized method) ⇒ `Write`.
 /// (`DELETE /…/links/{id}` needs no suffix entry — the DELETE method
 /// rule already covers it.)
 #[must_use]
 pub fn derive_action(method: &Method, path: &str) -> Action {
-    // SEC-G6: normalize a trailing slash before the destructive-suffix
-    // check, so `POST …/merge/` stays `Destructive` rather than being
-    // downgraded to `Write` (which an `access=write` non-admin caller
-    // could exploit to reach a destructive op).
-    let path = path.trim_end_matches('/');
     match *method {
         Method::GET | Method::HEAD | Method::OPTIONS => Action::Read,
         Method::DELETE => Action::Delete,
-        Method::POST
+        Method::POST => {
+            // Decode before suffix checks so `/api/plans/%6derge` cannot downgrade a destructive
+            // POST to `Write`; malformed escapes fail closed to `Destructive`.
+            let Some(decoded) = percent_decode_path(path) else {
+                return Action::Destructive;
+            };
+            // SEC-G6: normalize a trailing slash before the destructive-suffix check.
+            let normalized = decoded.trim_end_matches('/');
             if DESTRUCTIVE_POST_SUFFIXES
                 .iter()
-                .any(|suffix| path.ends_with(suffix)) =>
-        {
-            Action::Destructive
+                .any(|suffix| normalized.ends_with(suffix))
+            {
+                Action::Destructive
+            } else {
+                Action::Write
+            }
         }
         _ => Action::Write,
     }
@@ -194,22 +231,28 @@ pub fn parse_bool(value: &str) -> bool {
 /// route and traffic shape, so a scraper presents a bearer token like any
 /// other client. Everything else requires a valid bearer token.
 pub(super) fn is_public_path(path: &str) -> bool {
+    let Some(decoded) = percent_decode_path(path) else {
+        return false;
+    };
+    if decoded.contains("..") || decoded.contains('\\') {
+        return false;
+    }
     // Liveness asks nothing; readiness pings the database, the queue and the cache, and startup the database; each
     // answers only ok / not ok (200 / 503): what a load balancer or orchestrator needs.
-    path == "/_health/live"
-        || path == "/_health/ready"
-        || path == "/_health/startup"
-        || path == "/api-docs/openapi.json"
-        || path.starts_with("/swagger-ui")
+    decoded == "/_health/live"
+        || decoded == "/_health/ready"
+        || decoded == "/_health/startup"
+        || decoded == "/api-docs/openapi.json"
+        || decoded.starts_with("/swagger-ui")
         // Feeds authenticate themselves with a per-user revocable token in the
         // query string (a calendar app cannot send a bearer header); see
         // `controllers::feeds`.
-        || path.starts_with("/api/feeds/")
+        || decoded.starts_with("/api/feeds/")
         // The public reader of published product roadmaps (RE-4): off unless the deployment turns it on, and it
         // serves only published text from plans that are neither private nor marked; see
         // `controllers::public_reader`.
-        || path == "/api/public/roadmaps"
-        || path.starts_with("/api/public/roadmaps/")
+        || decoded == "/api/public/roadmaps"
+        || decoded.starts_with("/api/public/roadmaps/")
 }
 
 /// The blanket-enforcement decision: authentication, then ABAC

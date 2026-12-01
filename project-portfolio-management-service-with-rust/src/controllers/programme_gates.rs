@@ -67,7 +67,7 @@ async fn history_of(ctx: &AppContext, plan: Uuid) -> Result<Vec<decisions::Model
         .bind(plan)
         .fetch_all(crate::db::pool(ctx))
         .await
-        .map_err(|e| db_err(&e))
+        .map_err(Error::from)
 }
 
 /// Every plan that is not deleted, in no particular order.
@@ -75,7 +75,7 @@ async fn live_plans(ctx: &AppContext) -> Result<Vec<plans::Model>> {
     sqlx::query_as("SELECT * FROM plans WHERE deleted_at IS NULL")
         .fetch_all(crate::db::pool(ctx))
         .await
-        .map_err(|e| db_err(&e))
+        .map_err(Error::from)
 }
 
 /// A live budget line's money, for [`kept`].
@@ -128,8 +128,7 @@ async fn kept(ctx: &AppContext, tree: &HashSet<Uuid>) -> Result<serde_json::Valu
     let allocs =
         sqlx::query_scalar::<_, Uuid>("SELECT plan_pid FROM allocations WHERE deleted_at IS NULL")
             .fetch_all(db)
-            .await
-            .map_err(|e| db_err(&e))?
+            .await?
             .into_iter()
             .filter(|p| tree.contains(p))
             .count();
@@ -138,8 +137,7 @@ async fn kept(ctx: &AppContext, tree: &HashSet<Uuid>) -> Result<serde_json::Valu
         "SELECT plan_pid, currency, planned_minor, actual_minor FROM budget_lines WHERE deleted_at IS NULL",
     )
     .fetch_all(db)
-    .await
-    .map_err(|e| db_err(&e))?
+    .await?
     .into_iter()
     .filter(|b| tree.contains(&b.plan_pid))
     {
@@ -150,8 +148,7 @@ async fn kept(ctx: &AppContext, tree: &HashSet<Uuid>) -> Result<serde_json::Valu
     let benefit_rows: Vec<Uuid> =
         sqlx::query_scalar::<_, Uuid>("SELECT plan_pid FROM benefits WHERE deleted_at IS NULL")
             .fetch_all(db)
-            .await
-            .map_err(|e| db_err(&e))?
+            .await?
             .into_iter()
             .filter(|p| tree.contains(p))
             .collect();
@@ -192,8 +189,7 @@ async fn set_planned(
             .bind(plan.pid)
             .bind(&gate)
             .fetch_optional(crate::db::pool(&ctx))
-            .await
-            .map_err(|e| db_err(&e))?;
+            .await?;
     // The date and its audit row in one transaction (before SQ-1 batch 5 they were two statements on the pool).
     let mut tx = crate::db::begin(&ctx).await?;
     let row: planned_gates::Model = if let Some(e) = existing {
@@ -204,8 +200,7 @@ async fn set_planned(
         .bind(caller.actor())
         .bind(e.id)
         .fetch_one(tx.conn())
-        .await
-        .map_err(|e| db_err(&e))?
+        .await?
     } else {
         sqlx::query_as(
             "INSERT INTO planned_gates (pid, plan_pid, gate, planned_on, set_by)
@@ -218,8 +213,7 @@ async fn set_planned(
         .bind(b.planned_on)
         .bind(caller.actor())
         .fetch_one(tx.conn())
-        .await
-        .map_err(|e| db_err(&e))?
+        .await?
     };
     AuditModel::record_on(
         tx.conn(),
@@ -229,7 +223,7 @@ async fn set_planned(
         Some(serde_json::json!({ "gate": gate, "planned_on": b.planned_on })),
     )
     .await
-    .map_err(|e| Error::string(&e.to_string()))?;
+    .map_err(super::audit_failed)?;
     tx.commit().await?;
     format::json(
         serde_json::json!({ "plan_pid": plan.pid, "gate": row.gate, "planned_on": row.planned_on }),
@@ -244,8 +238,7 @@ async fn list_planned(State(ctx): State<AppContext>, Path(pid): Path<String>) ->
         sqlx::query_as("SELECT * FROM planned_gates WHERE plan_pid = $1")
             .bind(plan.pid)
             .fetch_all(crate::db::pool(&ctx))
-            .await
-            .map_err(|e| db_err(&e))?;
+            .await?;
     let mut out: Vec<serde_json::Value> = rows
         .iter()
         .map(|r| serde_json::json!({ "gate": r.gate, "planned_on": r.planned_on }))
@@ -326,8 +319,7 @@ async fn decide_status(
             .bind(g)
             .bind(plan.pid)
             .fetch_optional(crate::db::pool(&ctx))
-            .await
-            .map_err(|e| db_err(&e))?
+            .await?
             .is_some();
         if !ok {
             return Err(unprocessable(
@@ -342,8 +334,7 @@ async fn decide_status(
         .bind(x)
         .bind(plan.pid)
         .fetch_optional(crate::db::pool(&ctx))
-        .await
-        .map_err(|e| db_err(&e))?
+        .await?
         .is_some();
         if !ok {
             return Err(unprocessable(
@@ -384,7 +375,7 @@ async fn decide_status(
         Some(serde_json::json!({ "from": current, "to": b.status, "reason": row.reason })),
     )
     .await
-    .map_err(|e| Error::string(&e.to_string()))?;
+    .map_err(super::audit_failed)?;
     tx.commit().await?;
     format::json(
         serde_json::json!({ "plan_pid": plan.pid, "status": row.status, "decision": row.pid }),
@@ -418,7 +409,7 @@ async fn all_decisions(ctx: &AppContext) -> Result<Vec<decisions::Model>> {
     sqlx::query_as("SELECT * FROM programme_status_decisions ORDER BY id")
         .fetch_all(crate::db::pool(ctx))
         .await
-        .map_err(|e| db_err(&e))
+        .map_err(Error::from)
 }
 
 /// Each programme's status at `at`, for the programmes with any decision.
@@ -451,12 +442,10 @@ pub(crate) async fn gates_section(
     let reviews: Vec<gate_reviews::Model> =
         sqlx::query_as("SELECT * FROM gate_reviews ORDER BY id")
             .fetch_all(crate::db::pool(ctx))
-            .await
-            .map_err(|e| db_err(&e))?;
+            .await?;
     let plans_planned: Vec<planned_gates::Model> = sqlx::query_as("SELECT * FROM planned_gates")
         .fetch_all(crate::db::pool(ctx))
-        .await
-        .map_err(|e| db_err(&e))?;
+        .await?;
     let history = all_decisions(ctx).await?;
     let start = crate::delivery_confidence::period_start(period);
     let (mut passed, mut failed, mut deferred) = (Vec::new(), Vec::new(), Vec::new());
@@ -533,4 +522,23 @@ pub(crate) async fn gates_section(
         "paused": paused, "stopped": stopped, "status_changes_in_period": changes,
         "note": "Passed and failed are the gate reviews decided in the period (approved and approved with conditions are passed; rejected is failed). Deferred is what is outstanding at the cut-off: the latest review is a hold, or the planned date passed with no passing or failing review. Paused and stopped programmes come only from recorded decisions; a stopped programme stays stopped and its money and benefits remain reportable, and a paused programme's allocations are counted, not deleted. Only programmes (plans of kind Program) you may read are included.",
     }))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use axum::response::IntoResponse;
+
+    #[test]
+    fn db_err_maps_status_transition_races_to_conflict() {
+        for needle in ["already has that status", "stays stopped"] {
+            let err = db_err(&sqlx::Error::Protocol(needle.into()));
+            assert_eq!(err.into_response().status(), StatusCode::CONFLICT);
+        }
+        let other = db_err(&sqlx::Error::Protocol("boom".into()));
+        assert_eq!(
+            other.into_response().status(),
+            StatusCode::INTERNAL_SERVER_ERROR
+        );
+    }
 }

@@ -58,21 +58,53 @@ fn summary(results: &[ItemResult]) -> Result<Response> {
     }))
 }
 
+/// Per-item failure carrier for bulk copy/move, converting DB/framework errors once at the caller.
+enum ItemErr {
+    Refused(String),
+}
+
+impl ItemErr {
+    fn into_message(self) -> String {
+        match self {
+            Self::Refused(msg) => msg,
+        }
+    }
+}
+
+impl From<String> for ItemErr {
+    fn from(msg: String) -> Self {
+        Self::Refused(msg)
+    }
+}
+
+impl From<sqlx::Error> for ItemErr {
+    fn from(e: sqlx::Error) -> Self {
+        Self::Refused(e.to_string())
+    }
+}
+
+impl From<Error> for ItemErr {
+    fn from(e: Error) -> Self {
+        Self::Refused(error_text(&e))
+    }
+}
+
 /// Load a task the caller may read, or the refusal text.
 async fn readable_task(
     ctx: &AppContext,
     caller: &MaybeAuthUser,
     pid: Uuid,
-) -> std::result::Result<tasks::Model, String> {
+) -> std::result::Result<tasks::Model, ItemErr> {
     resolve_subject(ctx, caller, "task", &pid.to_string())
         .await
-        .map_err(|_| "unknown task, or not readable by this caller".to_string())?;
+        .map_err(|_| {
+            ItemErr::Refused("unknown task, or not readable by this caller".to_string())
+        })?;
     sqlx::query_as("SELECT * FROM tasks WHERE pid = $1 AND deleted_at IS NULL LIMIT 1")
         .bind(pid)
         .fetch_optional(crate::db::pool(ctx))
-        .await
-        .map_err(|e| e.to_string())?
-        .ok_or_else(|| "unknown task".to_string())
+        .await?
+        .ok_or_else(|| ItemErr::Refused("unknown task".to_string()))
 }
 
 /// The fields a bulk edit may set.
@@ -185,11 +217,22 @@ pub(super) async fn edit_one(
     audit_kind: &str,
     audit_detail: Option<Value>,
 ) -> ItemResult {
+    match edit_one_inner(ctx, caller, pid, edit, audit_kind, audit_detail).await {
+        Ok(()) => ItemResult::ok(pid, None),
+        Err(why) => ItemResult::refused(pid, why.into_message()),
+    }
+}
+
+async fn edit_one_inner(
+    ctx: &AppContext,
+    caller: &MaybeAuthUser,
+    pid: Uuid,
+    edit: &Edit,
+    audit_kind: &str,
+    audit_detail: Option<Value>,
+) -> std::result::Result<(), ItemErr> {
     let (assignee, due, component) = (&edit.assignee, &edit.due, &edit.component);
-    let task = match readable_task(ctx, caller, pid).await {
-        Ok(t) => t,
-        Err(why) => return ItemResult::refused(pid, why),
-    };
+    let task = readable_task(ctx, caller, pid).await?;
     if let Change::Set(c) = component {
         // A lookup that fails counts as no such component, as before.
         let ok = sqlx::query(
@@ -205,17 +248,13 @@ pub(super) async fn edit_one(
         .flatten()
         .is_some();
         if !ok {
-            return ItemResult::refused(
-                pid,
-                "component_pid is not a component of this task's plan",
-            );
+            return Err("component_pid is not a component of this task's plan"
+                .to_string()
+                .into());
         }
     }
-    if *due != Change::Keep
-        && let Err(e) =
-            super::task_relations::check_due_change(ctx, pid, due.apply(task.due_date)).await
-    {
-        return ItemResult::refused(pid, error_text(&e));
+    if *due != Change::Keep {
+        super::task_relations::check_due_change(ctx, pid, due.apply(task.due_date)).await?;
     }
     let (new_assignee, new_due, new_component) = (
         assignee.apply(task.assignee_ref.clone()),
@@ -224,12 +263,9 @@ pub(super) async fn edit_one(
     );
     let new_start = edit.start.apply(task.start_date);
     // The change and its audit row are one change: an item whose audit row cannot be written is refused.
-    let mut tx = match crate::db::begin(ctx).await {
-        Ok(t) => t,
-        Err(e) => return ItemResult::refused(pid, e.to_string()),
-    };
+    let mut tx = crate::db::begin(ctx).await?;
     // `fetch_one`: an update that finds no row is an error, as before SQ-1.
-    if let Err(e) = sqlx::query_scalar::<_, i32>(
+    sqlx::query_scalar::<_, i32>(
         "UPDATE tasks SET assignee_ref = $1, due_date = $2, start_date = $3, component_pid = $4
          WHERE id = $5
          RETURNING id",
@@ -240,22 +276,14 @@ pub(super) async fn edit_one(
     .bind(new_component)
     .bind(task.id)
     .fetch_one(tx.conn())
-    .await
-    {
-        return ItemResult::refused(pid, e.to_string());
-    }
-    if let Err(e) =
-        AuditModel::record_on(tx.conn(), pid, audit_kind, caller.actor(), audit_detail).await
-    {
-        let _ = super::audit_failed(e);
-        return ItemResult::refused(
-            pid,
-            "the change was not made because it could not be recorded",
-        );
-    }
-    if let Err(e) = tx.commit().await {
-        return ItemResult::refused(pid, e.to_string());
-    }
+    .await?;
+    AuditModel::record_on(tx.conn(), pid, audit_kind, caller.actor(), audit_detail)
+        .await
+        .map_err(|e| {
+            let _ = super::audit_failed(e);
+            ItemErr::Refused("the change was not made because it could not be recorded".to_string())
+        })?;
+    tx.commit().await?;
     if let Change::Set(who) = assignee {
         cap_models::notify_on(
             &mut crate::db::pool(ctx),
@@ -271,7 +299,7 @@ pub(super) async fn edit_one(
             super::watchers::ensure_watching(ctx, "task", pid, &sub).await;
         }
     }
-    ItemResult::ok(pid, None)
+    Ok(())
 }
 
 /// `POST /api/tasks/copy` and `/move` body.
@@ -309,7 +337,7 @@ async fn bulk_copy(
         results.push(
             match copy_one(&ctx, &caller, pid, target, &workflow, b.keep_assignee).await {
                 Ok(new) => ItemResult::ok(pid, Some(format!("copied as {new}"))),
-                Err(why) => ItemResult::refused(pid, why),
+                Err(why) => ItemResult::refused(pid, why.into_message()),
             },
         );
     }
@@ -324,7 +352,7 @@ async fn copy_one(
     target: Uuid,
     workflow: &crate::workflow::WorkflowDef,
     keep_assignee: bool,
-) -> std::result::Result<Uuid, String> {
+) -> std::result::Result<Uuid, ItemErr> {
     let src = readable_task(ctx, caller, pid).await?;
     let initial = workflow
         .states
@@ -340,13 +368,12 @@ async fn copy_one(
     )
     .bind(pid)
     .fetch_all(crate::db::pool(ctx))
-    .await
-    .map_err(|e| e.to_string())?
+    .await?
     .into_iter()
     .map(|(key, value)| (key, Some(value)))
     .collect();
     let at = crate::datetime::OffsetDateTime::from(now);
-    let mut tx = crate::db::begin(ctx).await.map_err(|e| e.to_string())?;
+    let mut tx = crate::db::begin(ctx).await?;
     let row_pid: Uuid = sqlx::query_scalar(
         "INSERT INTO tasks
              (pid, plan_pid, sprint_pid, title, description, status, assignee_ref, points, due_date,
@@ -366,11 +393,8 @@ async fn copy_one(
     .bind(src.flow_type.as_deref())
     .bind(crate::workflow::is_done(workflow, &initial).then_some(at))
     .fetch_one(tx.conn())
-    .await
-    .map_err(|e| e.to_string())?;
-    super::custom_fields::store_on(&mut tx, "task", new_pid, &prepared)
-        .await
-        .map_err(|e| e.to_string())?;
+    .await?;
+    super::custom_fields::store_on(&mut tx, "task", new_pid, &prepared).await?;
     crate::tba::insert_transition_on(
         &mut tx,
         crate::tba::NewTransition {
@@ -384,8 +408,7 @@ async fn copy_one(
             blocked_reason: None,
         },
     )
-    .await
-    .map_err(|e| e.to_string())?;
+    .await?;
     sqlx::query(
         "INSERT INTO task_relations (pid, from_task_pid, to_task_pid, kind, deleted_at)
          VALUES ($1, $2, $3, 'copied_from', NULL)",
@@ -394,8 +417,7 @@ async fn copy_one(
     .bind(row_pid)
     .bind(pid)
     .execute(tx.conn())
-    .await
-    .map_err(|e| e.to_string())?;
+    .await?;
     AuditModel::record_on(
         tx.conn(),
         new_pid,
@@ -403,9 +425,8 @@ async fn copy_one(
         caller.actor(),
         Some(serde_json::json!({ "from": pid })),
     )
-    .await
-    .map_err(|e| e.to_string())?;
-    tx.commit().await.map_err(|e| e.to_string())?;
+    .await?;
+    tx.commit().await?;
     Ok(new_pid)
 }
 
@@ -424,7 +445,7 @@ async fn bulk_move(
         results.push(
             match move_one(&ctx, &caller, pid, target, &workflow).await {
                 Ok(note) => ItemResult::ok(pid, note),
-                Err(why) => ItemResult::refused(pid, why),
+                Err(why) => ItemResult::refused(pid, why.into_message()),
             },
         );
     }
@@ -438,20 +459,19 @@ async fn move_one(
     pid: Uuid,
     target: Uuid,
     workflow: &crate::workflow::WorkflowDef,
-) -> std::result::Result<Option<String>, String> {
+) -> std::result::Result<Option<String>, ItemErr> {
     let task = readable_task(ctx, caller, pid).await?;
     if task.plan_pid == target {
-        return Err("the task is already in that plan".to_string());
+        return Err("the task is already in that plan".to_string().into());
     }
-    let source = super::workflow::in_force(ctx, task.plan_pid, "task")
-        .await
-        .map_err(|e| e.to_string())?;
+    let source = super::workflow::in_force(ctx, task.plan_pid, "task").await?;
     let gated =
         crate::workflow::restricts_saves(&source) || crate::workflow::restricts_saves(workflow);
     if gated && !super::plan_access::is_admin(caller.claims()) {
         return Err(
             "only an administrator can move a task between plans when either workflow restricts moves"
-                .to_string(),
+                .to_string()
+                .into(),
         );
     }
     let children: i64 = sqlx::query_scalar(
@@ -459,12 +479,9 @@ async fn move_one(
     )
     .bind(pid)
     .fetch_one(crate::db::pool(ctx))
-    .await
-    .map_err(|e| e.to_string())?;
+    .await?;
     if children > 0 {
-        return Err(format!(
-            "it has {children} subtask(s); move or detach them first"
-        ));
+        return Err(format!("it has {children} subtask(s); move or detach them first").into());
     }
     let (status, mapped) = rules::map_status(workflow, &task.status);
     let (from_status, assignee, old_plan) = (
@@ -474,7 +491,7 @@ async fn move_one(
     );
     let now = crate::datetime::Timestamp::now();
     let at = crate::datetime::OffsetDateTime::from(now);
-    let mut tx = crate::db::begin(ctx).await.map_err(|e| e.to_string())?;
+    let mut tx = crate::db::begin(ctx).await?;
     // Plan-specific links do not survive the move; a status the target lacks is mapped and stamped.
     let moved = if mapped {
         sqlx::query_scalar::<_, i32>(
@@ -500,10 +517,7 @@ async fn move_one(
         .bind(task.id)
     };
     // `fetch_one`: an update that finds no row is an error, as before SQ-1.
-    moved
-        .fetch_one(tx.conn())
-        .await
-        .map_err(|e| e.to_string())?;
+    moved.fetch_one(tx.conn()).await?;
     if mapped {
         crate::tba::insert_transition_on(
             &mut tx,
@@ -518,8 +532,7 @@ async fn move_one(
                 blocked_reason: None,
             },
         )
-        .await
-        .map_err(|e| e.to_string())?;
+        .await?;
     }
     AuditModel::record_on(
         tx.conn(),
@@ -528,9 +541,8 @@ async fn move_one(
         caller.actor(),
         Some(serde_json::json!({ "from_plan": old_plan, "to_plan": target })),
     )
-    .await
-    .map_err(|e| e.to_string())?;
-    tx.commit().await.map_err(|e| e.to_string())?;
+    .await?;
+    tx.commit().await?;
     Ok(mapped.then(|| {
         format!("status `{from_status}` is not in the target workflow; mapped to `{status}`")
     }))
@@ -543,4 +555,26 @@ pub fn routes() -> Routes {
         .add("/tasks/bulk", post(bulk_edit))
         .add("/tasks/copy", post(bulk_copy))
         .add("/tasks/move", post(bulk_move))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn error_text_and_item_err_handle_all_variants() {
+        assert_eq!(error_text(&Error::NotFound), Error::NotFound.to_string());
+        let no_detail = Error::CustomError(
+            axum::http::StatusCode::CONFLICT,
+            axa::error::ErrorDetail::new("code_only", ""),
+        );
+        assert!(!error_text(&no_detail).is_empty());
+        assert_eq!(ItemErr::from("nope".to_string()).into_message(), "nope");
+        assert!(
+            !ItemErr::from(sqlx::Error::RowNotFound)
+                .into_message()
+                .is_empty()
+        );
+        assert!(!ItemErr::from(Error::NotFound).into_message().is_empty());
+    }
 }

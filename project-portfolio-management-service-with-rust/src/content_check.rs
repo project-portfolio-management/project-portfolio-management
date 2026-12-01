@@ -100,7 +100,7 @@ pub enum Verdict {
 #[must_use]
 pub fn parse_reply(reply: &str) -> Verdict {
     let r = reply.trim_matches(['\0', '\n', ' ']).trim();
-    if r.ends_with("OK") {
+    if r == "stream: OK" {
         Verdict::Clean
     } else if let Some(found) = r.strip_suffix("FOUND") {
         let name = found.trim().trim_start_matches("stream:").trim();
@@ -135,7 +135,7 @@ pub async fn scan_with(addr: &str, bytes: &[u8]) -> Verdict {
             .await
             .map_err(|e| e.to_string())?;
         let mut reply = Vec::new();
-        stream
+        tokio::io::AsyncReadExt::take(&mut stream, 1024)
             .read_to_end(&mut reply)
             .await
             .map_err(|e| e.to_string())?;
@@ -235,6 +235,11 @@ mod tests {
             parse_reply("INSTREAM size limit exceeded. ERROR"),
             Verdict::Unavailable(_)
         ));
+        assert!(matches!(
+            parse_reply("stream: NOT OK\0"),
+            Verdict::Unavailable(_)
+        ));
+        assert!(matches!(parse_reply("OK\0"), Verdict::Unavailable(_)));
         assert!(matches!(parse_reply(""), Verdict::Unavailable(_)));
     }
 

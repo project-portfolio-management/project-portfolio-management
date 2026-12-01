@@ -46,7 +46,10 @@ pub fn ip_is_public(ip: IpAddr) -> bool {
                 || v4.is_broadcast()
                 || v4.is_multicast()
                 || v4.is_documentation()
-                || (o[0] == 100 && (64..=127).contains(&o[1])) // 100.64.0.0/10
+                || (o[0] == 100 && (64..=127).contains(&o[1])) // 100.64.0.0/10 CGNAT
+                || (o[0] == 192 && o[1] == 0 && o[2] == 0) // 192.0.0.0/24 IETF protocol assignments
+                || (o[0] == 198 && (o[1] == 18 || o[1] == 19)) // 198.18.0.0/15 benchmarking
+                || o[0] >= 240 // 240.0.0.0/4 reserved
                 || o[0] == 0)
         }
         IpAddr::V6(v6) => {
@@ -56,6 +59,16 @@ pub fn ip_is_public(ip: IpAddr) -> bool {
                 || v6.is_multicast()
                 || (seg[0] & 0xfe00) == 0xfc00 // fc00::/7 unique local
                 || (seg[0] & 0xffc0) == 0xfe80 // fe80::/10 link local
+                || (seg[0] & 0xffc0) == 0xfec0 // fec0::/10 deprecated site-local
+                || (seg[0] == 0x2001 && seg[1] == 0x0db8) // 2001:db8::/32 documentation
+                || (seg[0] == 0x0100 && seg[1] == 0 && seg[2] == 0 && seg[3] == 0) // 100::/64 discard
+                || (seg[0] == 0x0064
+                    && seg[1] == 0xff9b
+                    && seg[2] == 0
+                    && seg[3] == 0
+                    && seg[4] == 0
+                    && seg[5] == 0) // 64:ff9b::/96 NAT64 well-known prefix
+                || (seg[0] == 0x0064 && seg[1] == 0xff9b && seg[2] == 0x0001) // 64:ff9b:1::/48 NAT64 local-use
                 || v6.to_ipv4_mapped().is_some_and(|m| !ip_is_public(IpAddr::V4(m))))
         }
     }
@@ -79,7 +92,10 @@ pub fn destination_url_ok(url: &str, allow_loopback: bool) -> bool {
     if !u.username().is_empty() || u.password().is_some() {
         return false; // credentials in the URL
     }
-    let bare = host.trim_matches(['[', ']']);
+    let bare = host.trim_matches(['[', ']']).trim_end_matches('.');
+    if bare.is_empty() {
+        return false;
+    }
     let literal = bare.parse::<IpAddr>().ok();
     let loopback =
         literal.is_some_and(|ip| ip.is_loopback()) || bare.eq_ignore_ascii_case("localhost");
@@ -441,6 +457,33 @@ mod tests {
                 "{k}"
             );
         }
+    }
+
+    #[test]
+    fn trailing_dot_and_special_ip_ranges_are_refused() {
+        assert!(!destination_url_ok("https://localhost./hook", false));
+        assert!(!destination_url_ok(
+            "https://metadata.internal./hook",
+            false
+        ));
+        assert!(!destination_url_ok("https://printer.local./hook", false));
+        assert!(!destination_url_ok("https://./hook", false));
+        // NAT64 well-known prefix embedding 169.254.169.254, site-local, documentation, discard, IPv4 reserved.
+        for bad in [
+            "64:ff9b::169.254.169.254",
+            "64:ff9b:1::10.0.0.1",
+            "fec0::1",
+            "2001:db8::1",
+            "100::1",
+            "192.0.0.1",
+            "198.18.0.1",
+            "240.0.0.1",
+        ] {
+            let ip: IpAddr = bad.parse().unwrap();
+            assert!(!ip_is_public(ip), "expected non-public: {bad}");
+        }
+        assert!(ip_is_public("1.1.1.1".parse().unwrap()));
+        assert!(ip_is_public("2606:4700:4700::1111".parse().unwrap()));
     }
 
     #[test]

@@ -24344,7 +24344,7 @@
     },
     "/api/plans/{pid}/risks/{risk_pid}/scores": {
       "get": {
-        "description": "`GET /api/plans/{pid}/risks/{risk_pid}/scores` — the risk's score history, oldest first: probability, impact, score, when, by whom and why. A risk scored before the history began shows one row marked `backfilled`: its first known score, not its past.",
+        "description": "`GET /api/plans/{pid}/risks/{risk_pid}/scores` — the risk's score history, oldest first: probability, impact, score, when, by whom and why. A risk scored before the history began shows one row marked `backfilled`: its first known score, not its past. Capped to the 500 most recent entries.",
         "parameters": [
           {
             "in": "path",

@@ -266,6 +266,7 @@ mod tests {
     /// `create_or_open` creates, then re-opens the same directory.
     #[test]
     fn create_or_open_round_trips() {
+        let _ = PlanIndexSchema::default();
         let dir = TempDir::new().unwrap();
         let _ = PlanIndex::create_or_open(dir.path()).unwrap();
         let idx = PlanIndex::create_or_open(dir.path()).unwrap();

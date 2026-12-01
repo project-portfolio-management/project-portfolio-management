@@ -154,7 +154,7 @@ async fn set_buffer(
         Some(serde_json::json!({ "buffer_days": days, "source": source })),
     )
     .await
-    .map_err(|e| Error::string(&e.to_string()))?;
+    .map_err(super::audit_failed)?;
     tx.commit().await?;
     format::json(
         serde_json::json!({ "plan_pid": plan.pid, "buffer_days": row.buffer_days, "source": row.source }),

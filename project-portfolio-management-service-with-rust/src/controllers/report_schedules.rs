@@ -107,6 +107,7 @@ async fn create(
             rules::MAX_PER_PERSON
         )));
     }
+    let mut tx = crate::db::begin(&ctx).await?;
     let row: report_schedules::Model = sqlx::query_as(
         "INSERT INTO report_schedules
              (pid, report_pid, owner, cadence, format, anchor_date, next_run_date, enabled, last_run_at, last_status,
@@ -120,8 +121,18 @@ async fn create(
     .bind(&b.cadence)
     .bind(format)
     .bind(start)
-    .fetch_one(crate::db::pool(&ctx))
+    .fetch_one(tx.conn())
     .await?;
+    crate::models::audit_logs::Model::record_on(
+        tx.conn(),
+        row.pid,
+        "report_schedule_created",
+        Some(&claims.sub),
+        Some(serde_json::json!({ "report_pid": row.report_pid, "cadence": row.cadence, "format": row.format })),
+    )
+    .await
+    .map_err(super::audit_failed)?;
+    tx.commit().await?;
     format::json(view(&row))
 }
 
@@ -170,14 +181,25 @@ async fn remove(
     Path(pid): Path<String>,
 ) -> Result<Response> {
     let row = own(&ctx, &claims.sub, &pid).await?;
+    let mut tx = crate::db::begin(&ctx).await?;
     // By id, as the update of the row read above was before SQ-1; no row back is an error, as it was.
     sqlx::query_scalar::<_, i64>(
         "UPDATE report_schedules SET deleted_at = $1, enabled = false WHERE id = $2 RETURNING id",
     )
     .bind(now())
     .bind(row.id)
-    .fetch_one(crate::db::pool(&ctx))
+    .fetch_one(tx.conn())
     .await?;
+    crate::models::audit_logs::Model::record_on(
+        tx.conn(),
+        row.pid,
+        "report_schedule_deleted",
+        Some(&claims.sub),
+        None,
+    )
+    .await
+    .map_err(super::audit_failed)?;
+    tx.commit().await?;
     format::empty_json()
 }
 
@@ -264,7 +286,8 @@ pub async fn run_due(ctx: &AppContext, limit: u64) -> Result<Swept> {
         }
         match run_one(ctx, &s).await {
             Ok(()) => out.ran += 1,
-            Err(why) => {
+            Err(err) => {
+                let why = err.to_string();
                 out.failed += 1;
                 let _ = sqlx::query_scalar::<_, i64>(
                     "UPDATE report_schedules
@@ -291,23 +314,18 @@ pub async fn run_due(ctx: &AppContext, limit: u64) -> Result<Swept> {
     Ok(out)
 }
 
-/// Run one schedule: execute its report as an anonymous reader (so private plans are excluded), store the output as an expiring artifact, and record the outcome on the schedule. Returns the error text on failure.
-async fn run_one(ctx: &AppContext, s: &report_schedules::Model) -> std::result::Result<(), String> {
+/// Run one schedule: execute its report as an anonymous reader (so private plans are excluded), store the output as an expiring artifact, and record the outcome on the schedule.
+async fn run_one(ctx: &AppContext, s: &report_schedules::Model) -> Result<()> {
     let def = find_report(ctx, s.report_pid)
-        .await
-        .map_err(|e| e.to_string())?
-        .ok_or_else(|| "the report no longer exists".to_string())?;
+        .await?
+        .ok_or_else(|| Error::string("the report no longer exists"))?;
     // A scheduled run has no signed-in reader, so it sees only what anyone may: the
     // private plans are out of it (a recipient who is a member opens the report themselves).
-    let scope = super::plan_access::HiddenScope::of(ctx, &crate::auth::MaybeAuthUser(None))
-        .await
-        .map_err(|e| e.to_string())?;
-    let resp = super::visibility::execute_report(ctx, &def, Some(&s.format), &scope)
-        .await
-        .map_err(|e| e.to_string())?;
+    let scope = super::plan_access::HiddenScope::of(ctx, &crate::auth::MaybeAuthUser(None)).await?;
+    let resp = super::visibility::execute_report(ctx, &def, Some(&s.format), &scope).await?;
     let bytes = axum::body::to_bytes(resp.into_body(), 64 << 20)
         .await
-        .map_err(|e| e.to_string())?
+        .map_err(|e| Error::string(&e.to_string()))?
         .to_vec();
     let body = String::from_utf8_lossy(&bytes).into_owned();
     let rows = rules::rows_in(&s.format, &body);
@@ -325,14 +343,14 @@ async fn run_one(ctx: &AppContext, s: &report_schedules::Model) -> std::result::
     let size = i64::try_from(bytes.len()).unwrap_or(i64::MAX);
     let key = tokio::task::spawn_blocking(move || Store::from_env().put(&bytes))
         .await
-        .map_err(|e| e.to_string())?
-        .map_err(|e| format!("could not store the file: {e}"))?;
+        .map_err(|e| Error::string(&e.to_string()))?
+        .map_err(|e| Error::string(&format!("could not store the file: {e}")))?;
     let expires_at = Timestamp::now()
         .checked_add_signed(ttl())
-        .ok_or_else(|| "the report expiry is outside the range of dates".to_string())?;
+        .ok_or_else(|| Error::string("the report expiry is outside the range of dates"))?;
     // The artifact row, the schedule's outcome and the audit row are one change (the stored bytes are not: a refused
     // change leaves an unreferenced blob, which nothing reads).
-    let mut tx = crate::db::begin(ctx).await.map_err(|e| e.to_string())?;
+    let mut tx = crate::db::begin(ctx).await?;
     let artifact_pid: Uuid = sqlx::query_scalar(
         "INSERT INTO artifacts
              (pid, kind, filename, content_type, size_bytes, sha256, storage_key, created_by, expires_at)
@@ -348,8 +366,7 @@ async fn run_one(ctx: &AppContext, s: &report_schedules::Model) -> std::result::
     .bind(&s.owner)
     .bind(crate::datetime::OffsetDateTime::from(expires_at))
     .fetch_one(tx.conn())
-    .await
-    .map_err(|e| e.to_string())?;
+    .await?;
     sqlx::query_scalar::<_, i64>(
         "UPDATE report_schedules
          SET last_run_at = $1, last_status = 'ok', last_rows = $2, last_artifact_pid = $3, last_error = NULL
@@ -361,8 +378,7 @@ async fn run_one(ctx: &AppContext, s: &report_schedules::Model) -> std::result::
     .bind(artifact_pid)
     .bind(s.id)
     .fetch_one(tx.conn())
-    .await
-    .map_err(|e| e.to_string())?;
+    .await?;
     // Audited like an export: every run, even a zero-row one.
     AuditModel::record_on(
         tx.conn(),
@@ -374,9 +390,8 @@ async fn run_one(ctx: &AppContext, s: &report_schedules::Model) -> std::result::
                                   "artifact_pid": artifact_pid }),
         ),
     )
-    .await
-    .map_err(|e| e.to_string())?;
-    tx.commit().await.map_err(|e| e.to_string())?;
+    .await?;
+    tx.commit().await?;
     Ok(())
 }
 

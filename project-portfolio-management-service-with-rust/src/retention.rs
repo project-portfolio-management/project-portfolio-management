@@ -198,6 +198,61 @@ fn db_err(e: &impl std::fmt::Display) -> axa::Error {
     axa::Error::string(&e.to_string())
 }
 
+/// Run a single retention rule, propagating any database error to [`run`]'s single error boundary.
+async fn run_rule(
+    ctx: &AppContext,
+    rule: &Rule,
+    days: i64,
+    cut: Option<Timestamp>,
+    apply: bool,
+) -> axa::Result<Outcome> {
+    let where_clause = rule.condition();
+    let count_sql = format!(
+        "SELECT COUNT(*) AS n FROM {} WHERE {where_clause}",
+        rule.table
+    );
+    // The SQL names only the rule's own fixed identifiers (CQ-12); the cut-off is bound.
+    let matched: Option<i64> = sqlx::query_scalar(sqlx::AssertSqlSafe(count_sql))
+        .bind(cut)
+        .fetch_optional(crate::db::pool(ctx))
+        .await?;
+    let matched = u64::try_from(matched.unwrap_or(0)).unwrap_or(0);
+    let mut deleted = 0;
+    if apply && matched > 0 {
+        let mut tx = crate::db::begin(ctx).await?;
+        sqlx::query("SELECT set_config('ppm.retention_purge', 'on', true)")
+            .execute(tx.conn())
+            .await?;
+        deleted = sqlx::query(sqlx::AssertSqlSafe(format!(
+            "DELETE FROM {} WHERE {where_clause}",
+            rule.table
+        )))
+        .bind(cut)
+        .execute(tx.conn())
+        .await?
+        .rows_affected();
+        AuditModel::record_on(
+            tx.conn(),
+            Uuid::nil(),
+            "retention_purged",
+            Some("system:retention"),
+            Some(serde_json::json!({
+                "table": rule.table, "class": rule.class, "days": days,
+                "cutoff": cut, "deleted": deleted,
+            })),
+        )
+        .await?;
+        tx.commit().await?;
+    }
+    Ok(Outcome {
+        rule: rule.name,
+        table: rule.table,
+        days,
+        matched,
+        deleted,
+    })
+}
+
 /// Run every rule. `days` overrides a rule's period by name. Without `apply`, nothing is deleted.
 ///
 /// # Errors
@@ -216,55 +271,11 @@ pub async fn run(
             .find(|(n, _)| n == rule.name)
             .map_or(rule.default_days, |(_, d)| *d);
         let cut = cutoff(now, days);
-        let where_clause = rule.condition();
-        let count_sql = format!(
-            "SELECT COUNT(*) AS n FROM {} WHERE {where_clause}",
-            rule.table
-        );
-        // The SQL names only the rule's own fixed identifiers (CQ-12); the cut-off is bound.
-        let matched: Option<i64> = sqlx::query_scalar(sqlx::AssertSqlSafe(count_sql))
-            .bind(cut)
-            .fetch_optional(crate::db::pool(ctx))
-            .await
-            .map_err(|e| db_err(&e))?;
-        let matched = u64::try_from(matched.unwrap_or(0)).unwrap_or(0);
-        let mut deleted = 0;
-        if apply && matched > 0 {
-            let mut tx = crate::db::begin(ctx).await.map_err(|e| db_err(&e))?;
-            sqlx::query("SELECT set_config('ppm.retention_purge', 'on', true)")
-                .execute(tx.conn())
+        out.push(
+            run_rule(ctx, rule, days, cut, apply)
                 .await
-                .map_err(|e| db_err(&e))?;
-            deleted = sqlx::query(sqlx::AssertSqlSafe(format!(
-                "DELETE FROM {} WHERE {where_clause}",
-                rule.table
-            )))
-            .bind(cut)
-            .execute(tx.conn())
-            .await
-            .map_err(|e| db_err(&e))?
-            .rows_affected();
-            AuditModel::record_on(
-                tx.conn(),
-                Uuid::nil(),
-                "retention_purged",
-                Some("system:retention"),
-                Some(serde_json::json!({
-                    "table": rule.table, "class": rule.class, "days": days,
-                    "cutoff": cut, "deleted": deleted,
-                })),
-            )
-            .await
-            .map_err(|e| axa::Error::string(&e.to_string()))?;
-            tx.commit().await.map_err(|e| db_err(&e))?;
-        }
-        out.push(Outcome {
-            rule: rule.name,
-            table: rule.table,
-            days,
-            matched,
-            deleted,
-        });
+                .map_err(|e| db_err(&e))?,
+        );
     }
     Ok(out)
 }
@@ -385,5 +396,17 @@ mod tests {
                 assert_ne!(a.table, b.table);
             }
         }
+    }
+
+    #[tokio::test]
+    async fn run_wraps_database_error_through_single_boundary() {
+        let pool = sqlx::postgres::PgPoolOptions::new()
+            .acquire_timeout(std::time::Duration::from_millis(50))
+            .connect_lazy("postgres://nobody:nothing@127.0.0.1:1/none")
+            .unwrap();
+        let env = axa::Environment::Test;
+        let cfg = axa::config::Config::from_env(&env, &axa::config::Defaults::default()).unwrap();
+        let ctx = AppContext::new(env, pool, cfg);
+        assert!(run(&ctx, Timestamp::now(), &[], false).await.is_err());
     }
 }

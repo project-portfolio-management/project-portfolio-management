@@ -967,7 +967,7 @@ pub async fn run_job(ctx: &AppContext, job_pid: Uuid) -> Result<()> {
     } else {
         run_export(ctx, &job).await
     };
-    if let Err(reason) = outcome {
+    if let Err(JobErr(reason)) = outcome {
         let failed = find_job(ctx, &job_pid.to_string(), None).await?;
         sqlx::query_scalar::<_, i64>(
             "UPDATE bulk_jobs SET status = 'failed', failure_reason = $1, finished_at = $2, updated_at = $3
@@ -1095,76 +1095,164 @@ struct ImportRun<'a> {
     hidden: std::collections::HashSet<Uuid>,
 }
 
-/// Validates, matches and applies one imported row through the normal create/update path, so events and audit match a single request. Returns the outcome or the row errors; a pid naming no live plan is an error, never a silent create. A row that reaches a plan in `hidden` gets the error of one that matched nothing.
-async fn process_row(
+/// Error from a single imported row, unified at [`process_row`]'s boundary.
+enum RowErr {
+    /// A row-scoped validation/domain error naming its field and code.
+    Row {
+        /// The offending field, or `""` for row-wide errors.
+        field: &'static str,
+        /// Stable machine error code.
+        code: &'static str,
+        /// Human-readable reason.
+        message: String,
+    },
+    /// The search index could not be queried for duplicate detection.
+    SearchUnavailable(String),
+    /// An unexpected storage or framework error.
+    Internal(String),
+}
+
+impl RowErr {
+    /// Convert into the single-element row-error list reported on the job.
+    fn into_errors(self, d: &Decoded) -> Vec<RowError> {
+        let (field, code, message) = match self {
+            Self::Row {
+                field,
+                code,
+                message,
+            } => (field, code, message),
+            Self::SearchUnavailable(message) => ("", "search_unavailable", message),
+            Self::Internal(message) => ("", "internal", message),
+        };
+        vec![row_error(d, field, code, message)]
+    }
+}
+
+impl From<Error> for RowErr {
+    fn from(e: Error) -> Self {
+        Self::Internal(text_of(&e))
+    }
+}
+
+impl From<sqlx::Error> for RowErr {
+    fn from(e: sqlx::Error) -> Self {
+        Self::Internal(e.to_string())
+    }
+}
+
+impl From<axa::model::ModelError> for RowErr {
+    fn from(e: axa::model::ModelError) -> Self {
+        Self::Internal(e.to_string())
+    }
+}
+
+/// Job-level failure reason collected via `?` in `run_import`/`run_export` and recorded on `bulk_jobs`.
+struct JobErr(String);
+
+impl From<String> for JobErr {
+    fn from(s: String) -> Self {
+        Self(s)
+    }
+}
+
+impl From<&'static str> for JobErr {
+    fn from(s: &'static str) -> Self {
+        Self(s.to_string())
+    }
+}
+
+impl From<sqlx::Error> for JobErr {
+    fn from(e: sqlx::Error) -> Self {
+        Self(e.to_string())
+    }
+}
+
+impl From<serde_json::Error> for JobErr {
+    fn from(e: serde_json::Error) -> Self {
+        Self(e.to_string())
+    }
+}
+
+impl From<Error> for JobErr {
+    fn from(e: Error) -> Self {
+        Self(text_of(&e))
+    }
+}
+
+impl From<axa::model::ModelError> for JobErr {
+    fn from(e: axa::model::ModelError) -> Self {
+        Self(e.to_string())
+    }
+}
+
+/// Fallible core of [`process_row`].
+async fn process_row_inner(
     ctx: &AppContext,
     d: &Decoded,
     pid: Option<&str>,
     plan: &project_portfolio_management_matcher::Plan,
     run: &ImportRun<'_>,
-) -> std::result::Result<RowOutcome, Vec<RowError>> {
+) -> std::result::Result<RowOutcome, RowErr> {
     if let Err(e) = super::plans::validate(plan) {
-        return Err(vec![row_error(d, "", "validation", text_of(&e))]);
+        return Err(RowErr::Row {
+            field: "",
+            code: "validation",
+            message: text_of(&e),
+        });
     }
     let keys = bulk::keys_of(pid, plan);
     // A pid that names nothing is an error, never a silent create.
     let mut existing: Option<PlanModel> = None;
     for key in &keys {
-        match find_by_key(ctx, key).await {
-            Ok(Some(m)) => {
-                existing = Some(m);
-                break;
-            }
-            Ok(None) => {}
-            Err(e) => return Err(vec![row_error(d, "", "internal", text_of(&e))]),
+        if let Some(m) = find_by_key(ctx, key).await? {
+            existing = Some(m);
+            break;
         }
     }
     if let Some(field) = unknown_field(plan, existing.as_ref(), &keys, &run.hidden) {
-        return Err(vec![row_error(
-            d,
+        return Err(RowErr::Row {
             field,
-            "unknown_pid",
-            "no live plan has this pid".into(),
-        )]);
+            code: "unknown_pid",
+            message: "no live plan has this pid".into(),
+        });
     }
     if let Some(model) = existing {
-        let current = model
-            .to_plan()
-            .map_err(|e| vec![row_error(d, "", "internal", e.to_string())])?;
+        let current = model.to_plan()?;
         if serde_json::to_value(&current).ok() == serde_json::to_value(plan).ok() {
             return Ok(RowOutcome::Unchanged);
         }
         if let Err(e) = super::plans::check_no_cycle(ctx, Some(model.pid), plan).await {
-            return Err(vec![row_error(d, "parent_ref", "cycle", text_of(&e))]);
+            return Err(RowErr::Row {
+                field: "parent_ref",
+                code: "cycle",
+                message: text_of(&e),
+            });
         }
-        return streaming::update_and_emit(ctx, model, plan, run.actor)
-            .await
-            .map(|_| RowOutcome::Updated)
-            .map_err(|e| vec![row_error(d, "", "internal", e.to_string())]);
+        streaming::update_and_emit(ctx, model, plan, run.actor).await?;
+        return Ok(RowOutcome::Updated);
     }
     if let Err(e) = super::plans::check_no_cycle(ctx, None, plan).await {
-        return Err(vec![row_error(d, "parent_ref", "cycle", text_of(&e))]);
+        return Err(RowErr::Row {
+            field: "parent_ref",
+            code: "cycle",
+            message: text_of(&e),
+        });
     }
     // Keyless ⇒ the normal duplicate detection decides.
     if keys.is_empty() && run.on_keyless == "review" {
         let Some(index) = crate::search::engine() else {
-            return Err(vec![row_error(
-                d,
-                "",
-                "search_unavailable",
+            return Err(RowErr::SearchUnavailable(
                 "the search index is unavailable, so duplicates cannot be checked".into(),
-            )]);
+            ));
         };
         let candidates = index
             .candidates(plan, 50)
-            .map_err(|e| vec![row_error(d, "", "search_unavailable", e.to_string())])?;
+            .map_err(|e| RowErr::SearchUnavailable(e.to_string()))?;
         let pids: Vec<Uuid> = candidates
             .iter()
             .filter_map(|s| Uuid::parse_str(s).ok())
             .collect();
-        let mut rows = PlanModel::find_by_pids(ctx, &pids)
-            .await
-            .map_err(|e| vec![row_error(d, "", "internal", e.to_string())])?;
+        let mut rows = PlanModel::find_by_pids(ctx, &pids).await?;
         // A title must not find a hidden plan here either: held or created, the answer is the one no match gives.
         rows.retain(|r| !run.hidden.contains(&r.pid));
         let engine = MatchingEngine::new(MatchConfig::default());
@@ -1194,15 +1282,25 @@ async fn process_row(
             .bind(run.job_pid)
             .bind(i32::try_from(d.source_line).unwrap_or(i32::MAX))
             .execute(crate::db::pool(ctx))
-            .await
-            .map_err(|e| vec![row_error(d, "", "internal", e.to_string())])?;
+            .await?;
             return Ok(RowOutcome::Queued);
         }
     }
-    streaming::create_and_emit(ctx, plan, run.actor)
+    streaming::create_and_emit(ctx, plan, run.actor).await?;
+    Ok(RowOutcome::Created)
+}
+
+/// Validates, matches and applies one imported row through the normal create/update path, so events and audit match a single request. Returns the outcome or the row errors; a pid naming no live plan is an error, never a silent create. A row that reaches a plan in `hidden` gets the error of one that matched nothing.
+async fn process_row(
+    ctx: &AppContext,
+    d: &Decoded,
+    pid: Option<&str>,
+    plan: &project_portfolio_management_matcher::Plan,
+    run: &ImportRun<'_>,
+) -> std::result::Result<RowOutcome, Vec<RowError>> {
+    process_row_inner(ctx, d, pid, plan, run)
         .await
-        .map(|_| RowOutcome::Created)
-        .map_err(|e| vec![row_error(d, "", "internal", e.to_string())])
+        .map_err(|e| e.into_errors(d))
 }
 
 /// Records the terminal state of a job: status derived from the counters, progress 100, counters, omitted count, result/error artifacts and finish time.
@@ -1213,7 +1311,7 @@ async fn finish(
     omitted: i64,
     result: Option<Uuid>,
     errors: Option<Uuid>,
-) -> std::result::Result<(), String> {
+) -> std::result::Result<(), JobErr> {
     // By id, as the update of the job was before SQ-1; no row back is an error, as it was.
     sqlx::query_scalar::<_, i64>(
         "UPDATE bulk_jobs
@@ -1237,9 +1335,8 @@ async fn finish(
     .bind(stamp())
     .bind(job.id)
     .fetch_one(crate::db::pool(ctx))
-    .await
-    .map(|_| ())
-    .map_err(|e| e.to_string())
+    .await?;
+    Ok(())
 }
 
 /// Record how far a running job is. A trigger in the database makes the stored
@@ -1276,7 +1373,7 @@ async fn finish_cancelled(
     c: Counters,
     not_reached: i64,
     errors: Option<Uuid>,
-) -> std::result::Result<(), String> {
+) -> std::result::Result<(), JobErr> {
     // By id, as the update of the job was before SQ-1; no row back is an error, as it was.
     sqlx::query_scalar::<_, i64>(
         "UPDATE bulk_jobs
@@ -1299,8 +1396,7 @@ async fn finish_cancelled(
     .bind(stamp())
     .bind(job.id)
     .fetch_one(crate::db::pool(ctx))
-    .await
-    .map_err(|e| e.to_string())?;
+    .await?;
     AuditModel::record_or_log_on(
         crate::db::pool(ctx),
         job.pid,
@@ -1313,17 +1409,20 @@ async fn finish_cancelled(
 }
 
 /// Worker body for an import: reads and decodes the source, enforces the row cap, processes each row while polling for cancellation, then stores the error report and finishes the job. Errors returned here fail the whole job.
-async fn run_import(ctx: &AppContext, job: &bulk_jobs::Model) -> std::result::Result<(), String> {
+async fn run_import(ctx: &AppContext, job: &bulk_jobs::Model) -> std::result::Result<(), JobErr> {
     let source = job.source_artifact.ok_or("the job has no source file")?;
-    let (_, bytes) = read_artifact(ctx, source).await.map_err(|e| text_of(&e))?;
-    let text = String::from_utf8(bytes).map_err(|_| "the source is not valid UTF-8".to_string())?;
+    let (_, bytes) = read_artifact(ctx, source).await?;
+    let text = String::from_utf8(bytes).map_err(|_| "the source is not valid UTF-8")?;
     let decoded = if job.format == "csv" {
         bulk::decode_csv(&text)?
     } else {
         bulk::decode_jsonl(&text)
     };
     if decoded.len() > bulk::MAX_ROWS {
-        return Err(format!("an import carries at most {} rows", bulk::MAX_ROWS));
+        return Err(JobErr(format!(
+            "an import carries at most {} rows",
+            bulk::MAX_ROWS
+        )));
     }
     let on_keyless = job.params["on_keyless"]
         .as_str()
@@ -1385,8 +1484,7 @@ async fn run_import(ctx: &AppContext, job: &bulk_jobs::Model) -> std::result::Re
                 bulk::errors_jsonl(&errors).into_bytes(),
                 run.actor,
             )
-            .await
-            .map_err(|e| text_of(&e))?
+            .await?
             .pid,
         )
     };
@@ -1413,7 +1511,7 @@ async fn run_import(ctx: &AppContext, job: &bulk_jobs::Model) -> std::result::Re
 }
 
 /// Worker body for an export: loads the plans authorized when the job was requested, encodes them in the job's format and masking profile, stores the result artifact and finishes the job.
-async fn run_export(ctx: &AppContext, job: &bulk_jobs::Model) -> std::result::Result<(), String> {
+async fn run_export(ctx: &AppContext, job: &bulk_jobs::Model) -> std::result::Result<(), JobErr> {
     let pids: Vec<Uuid> = job.params["pids"].as_array().map_or_default(|a| {
         a.iter()
             .filter_map(|v| v.as_str().and_then(|s| Uuid::parse_str(s).ok()))
@@ -1453,19 +1551,15 @@ async fn run_export(ctx: &AppContext, job: &bulk_jobs::Model) -> std::result::Re
             sqlx::query_as("SELECT * FROM plans WHERE pid = ANY($1) ORDER BY id")
                 .bind(chunk)
                 .fetch_all(crate::db::pool(ctx))
-                .await
-                .map_err(|e| e.to_string())?;
+                .await?;
         for r in rows {
-            let plan = PlanModel::to_plan(&r).map_err(|e| e.to_string())?;
+            let plan = PlanModel::to_plan(&r)?;
             let plan = if masked {
                 crate::privacy::mask_plan(&plan)
             } else {
                 plan
             };
-            items.push((
-                r.pid,
-                serde_json::to_value(&plan).map_err(|e| e.to_string())?,
-            ));
+            items.push((r.pid, serde_json::to_value(&plan)?));
         }
     }
     items.sort_by_key(|(pid, _)| *pid);
@@ -1486,8 +1580,7 @@ async fn run_export(ctx: &AppContext, job: &bulk_jobs::Model) -> std::result::Re
         body.into_bytes(),
         job.requested_by.as_deref(),
     )
-    .await
-    .map_err(|e| text_of(&e))?;
+    .await?;
     let counters = Counters {
         total: i64::try_from(items.len()).unwrap_or(i64::MAX),
         created: 0,
@@ -1511,8 +1604,7 @@ async fn run_export(ctx: &AppContext, job: &bulk_jobs::Model) -> std::result::Re
             "omitted": omitted,
         })),
     )
-    .await
-    .map_err(|e| e.to_string())?;
+    .await?;
     Ok(())
 }
 
@@ -1536,4 +1628,55 @@ pub fn routes() -> Routes {
         .add("/plans/review-queue", get(list_queue))
         .add("/plans/review-queue/{pid}/confirm", post(confirm_item))
         .add("/plans/review-queue/{pid}/reject", post(reject_item))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn error_converters_and_hidden_parent_detection() {
+        let code_only = Error::CustomError(
+            StatusCode::BAD_REQUEST,
+            ErrorDetail {
+                code: Some("bad_thing".into()),
+                detail: None,
+                errors: None,
+            },
+        );
+        assert_eq!(text_of(&code_only), "bad_thing");
+        assert!(!text_of(&Error::NotFound).is_empty());
+
+        let hidden_pid = Uuid::new_v4();
+        let mut plan = project_portfolio_management_matcher::Plan::new("P");
+        plan.parent_ref = Some(hidden_pid.to_string());
+        let hidden = std::collections::HashSet::from([hidden_pid]);
+        assert_eq!(unknown_field(&plan, None, &[], &hidden), Some("parent_ref"));
+
+        let d = Decoded {
+            row_number: 1,
+            source_line: 2,
+            result: Err(vec![]),
+        };
+        let e1 = RowErr::from(Error::NotFound).into_errors(&d);
+        assert_eq!(e1[0].code, "internal");
+        let e2 = RowErr::from(sqlx::Error::RowNotFound).into_errors(&d);
+        assert_eq!(e2[0].code, "internal");
+        let e3 = RowErr::from(axa::model::ModelError::EntityNotFound).into_errors(&d);
+        assert_eq!(e3[0].code, "internal");
+        let e4 = RowErr::SearchUnavailable("down".into()).into_errors(&d);
+        assert_eq!(e4[0].code, "search_unavailable");
+
+        assert_eq!(JobErr::from("x").0, "x");
+        assert_eq!(JobErr::from(String::from("y")).0, "y");
+        assert!(!JobErr::from(sqlx::Error::RowNotFound).0.is_empty());
+        assert!(
+            !JobErr::from(axa::model::ModelError::EntityNotFound)
+                .0
+                .is_empty()
+        );
+        let ser_err = serde_json::from_str::<serde_json::Value>("{").unwrap_err();
+        assert!(!JobErr::from(ser_err).0.is_empty());
+        assert!(!JobErr::from(Error::NotFound).0.is_empty());
+    }
 }

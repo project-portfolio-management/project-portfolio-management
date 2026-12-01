@@ -333,15 +333,6 @@ pub(crate) struct DraftBody {
     change_summary: Option<String>,
 }
 
-/// Fetch one numbered version of a document, or `NotFound` when that number does not exist.
-async fn find_version(ctx: &AppContext, doc: Uuid, n: i32) -> Result<versions::Model> {
-    versions_of(ctx, doc)
-        .await?
-        .into_iter()
-        .find(|v| v.version == n)
-        .ok_or(Error::NotFound)
-}
-
 /// Allow only the person who created the document, or an admin; everyone else gets Forbidden. Used for write actions on a document.
 fn owner_only(doc: &docs::Model, claims: &authentication_verifier::Claims) -> Result<()> {
     if doc.created_by.as_deref() == Some(claims.sub.as_str()) || is_admin(claims) {
@@ -419,13 +410,6 @@ async fn edit_version(
     let caller = MaybeAuthUser(Some(claims.clone()));
     let doc = find_doc(&ctx, &caller, &pid).await?;
     owner_only(&doc, &claims)?;
-    let v = find_version(&ctx, doc.pid, n).await?;
-    if !Status::parse(&v.status).is_some_and(Status::is_editable) {
-        return Err(conflict(&format!(
-            "version {n} is {}: its text is final, so make the next draft",
-            v.status
-        )));
-    }
     let problems = rules::problems(None, b.body.as_deref());
     if !problems.is_empty()
         || b.change_summary
@@ -437,14 +421,27 @@ async fn edit_version(
             problems.join("; ")
         )));
     }
-    let was = v.body.chars().count();
     let mut tx = crate::db::begin(&ctx).await?;
+    // Serialize against submit / make-effective so an edit cannot mutate a submitted or effective version.
+    super::advisory_lock_on(&mut tx, "document", doc.pid).await?;
+    let v: versions::Model = sqlx::query_as(
+        "SELECT * FROM document_versions WHERE document_pid = $1 AND version = $2 LIMIT 1 FOR UPDATE",
+    )
+    .bind(doc.pid)
+    .bind(n)
+    .fetch_optional(tx.conn())
+    .await?
+    .ok_or(Error::NotFound)?;
+    if !Status::parse(&v.status).is_some_and(Status::is_editable) {
+        return Err(conflict(&format!(
+            "version {n} is {}: its text is final, so make the next draft",
+            v.status
+        )));
+    }
+    let was = v.body.chars().count();
     // Only the columns given are named; with none, the row is read back unchanged.
     let row: versions::Model = if b.body.is_none() && b.change_summary.is_none() {
-        sqlx::query_as("SELECT * FROM document_versions WHERE id = $1 LIMIT 1")
-            .bind(v.id)
-            .fetch_one(tx.conn())
-            .await?
+        v
     } else {
         let mut q = sqlx::QueryBuilder::<sqlx::Postgres>::new("UPDATE document_versions SET ");
         let mut set = q.separated(", ");
@@ -489,7 +486,7 @@ async fn submit(
     if !super::governance::valid_ref(&b.approver_ref, &["person", "worker"]) {
         return Err(unprocessable("approver_ref must be a person:/worker: URN"));
     }
-    if b.approver_ref.ends_with(&claims.sub) {
+    if crate::approvals::is_approver(&b.approver_ref, Some(&claims.sub)) {
         return Err(unprocessable(
             "you cannot approve your own document: name someone else",
         ));

@@ -582,9 +582,10 @@ async fn plan_cpm(
     // middleware, so a hit has passed them; the key carries the caller because the answer depends on
     // which linked plans they can read.
     let epoch = crate::response_cache::epoch(&ctx).await;
+    let scope = crate::response_cache::caller_scope(&caller);
     let cache_key = crate::response_cache::key(
         &epoch,
-        caller.actor(),
+        Some(&scope),
         &format!("cpm:{pid}:{:?}:{:?}:{:?}", p.near, p.only, p.full),
     );
     if let Ok(Some(hit)) = crate::cache::Cache::of(&ctx)

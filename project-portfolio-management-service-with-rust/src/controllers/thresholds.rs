@@ -568,7 +568,7 @@ async fn decide(
         Some(json!({ "action": b.action, "kind": kind, "expiry": b.expiry })),
     )
     .await
-    .map_err(|e| Error::string(&e.to_string()))?;
+    .map_err(super::audit_failed)?;
     tx.commit().await?;
     format::json(
         json!({ "pid": d.pid, "exception_pid": row.pid, "action": d.action, "expiry": d.expiry, "decided_on": d.decided_on }),

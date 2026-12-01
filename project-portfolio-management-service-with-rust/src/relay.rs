@@ -264,20 +264,32 @@ const RECONNECT_BACKOFF_SECS: u64 = 5;
 /// explicit backend choice" rule exists to prevent
 /// (`agents/share/bulk-import-export.md` §12).
 #[cfg(feature = "fluvio")]
-async fn build_sink(endpoint: Option<&str>) -> Box<dyn EventSink> {
+async fn build_sink(
+    endpoint: Option<&str>,
+    stopped: &mut watch::Receiver<bool>,
+) -> Option<Box<dyn EventSink>> {
+    if *stopped.borrow() {
+        return None;
+    }
     let Some(endpoint) = endpoint else {
-        return Box::new(LoggingSink);
+        return Some(Box::new(LoggingSink));
     };
     let topic = event_topic();
     loop {
+        if *stopped.borrow() {
+            return None;
+        }
         match FluvioSink::connect(endpoint, &topic).await {
             Ok(sink) => {
                 tracing::info!(endpoint, topic, "relay: connected FluvioSink");
-                return Box::new(sink);
+                return Some(Box::new(sink));
             }
             Err(err) => {
                 tracing::warn!(endpoint, error = %err, "relay: FluvioSink connect failed; retrying");
-                tokio::time::sleep(Duration::from_secs(RECONNECT_BACKOFF_SECS)).await;
+                tokio::select! {
+                    () = tokio::time::sleep(Duration::from_secs(RECONNECT_BACKOFF_SECS)) => {}
+                    _ = stopped.wait_for(|stop| *stop) => return None,
+                }
             }
         }
     }
@@ -289,8 +301,14 @@ async fn build_sink(endpoint: Option<&str>) -> Box<dyn EventSink> {
 /// variants share one call site in `spawn`.
 #[cfg(not(feature = "fluvio"))]
 #[expect(clippy::unused_async)]
-async fn build_sink(_endpoint: Option<&str>) -> Box<dyn EventSink> {
-    Box::new(LoggingSink)
+async fn build_sink(
+    _endpoint: Option<&str>,
+    stopped: &mut watch::Receiver<bool>,
+) -> Option<Box<dyn EventSink>> {
+    if *stopped.borrow() {
+        return None;
+    }
+    Some(Box::new(LoggingSink))
 }
 
 /// The relay's settings: poll every [`interval_secs`], and the crate's defaults for the rest (100 events a claim, ten
@@ -319,10 +337,28 @@ async fn publish(sink: Arc<dyn EventSink>, event: axa::outbox::Claimed) -> Resul
 /// Tells a running relay to stop: it finishes the publish in hand and puts the rest of its batch back.
 static STOP: OnceLock<watch::Sender<bool>> = OnceLock::new();
 
+/// Join handle of the spawned relay task so shutdown can await a clean drain.
+static HANDLE: OnceLock<std::sync::Mutex<Option<tokio::task::JoinHandle<()>>>> = OnceLock::new();
+
 /// Stop the relay, if one was started. Called on shutdown.
 pub fn stop() {
     if let Some(stop) = STOP.get() {
         let _ = stop.send(true);
+    }
+}
+
+/// Signal the relay to stop and wait (up to 10 seconds) for the in-flight publish to drain cleanly.
+pub async fn stop_and_wait() {
+    stop();
+    let handle = HANDLE
+        .get()
+        .and_then(|slot| slot.lock().ok().and_then(|mut g| g.take()));
+    if let Some(handle) = handle
+        && tokio::time::timeout(Duration::from_secs(10), handle)
+            .await
+            .is_err()
+    {
+        tracing::warn!("relay: shutdown drain timed out after 10s");
     }
 }
 
@@ -372,14 +408,20 @@ pub async fn count(outbox: Outbox, mut stopped: watch::Receiver<bool>, every: Du
     }
 }
 
-/// Connect to the outbox's record, which the migrations made, retrying while the database is down.
-async fn connect(uri: &str) -> Outbox {
+/// Connect to the outbox's record, which the migrations made, retrying while the database is down until stopped.
+async fn connect(uri: &str, stopped: &mut watch::Receiver<bool>) -> Option<Outbox> {
     loop {
+        if *stopped.borrow() {
+            return None;
+        }
         match Outbox::connect_existing(uri, options()).await {
-            Ok(outbox) => return outbox,
+            Ok(outbox) => return Some(outbox),
             Err(err) => {
                 tracing::warn!(error = %err, "relay: cannot reach the outbox; retrying");
-                tokio::time::sleep(Duration::from_secs(5)).await;
+                tokio::select! {
+                    () = tokio::time::sleep(Duration::from_secs(5)) => {}
+                    _ = stopped.wait_for(|stop| *stop) => return None,
+                }
             }
         }
     }
@@ -495,16 +537,20 @@ pub fn spawn(ctx: &axa::AppContext) {
         webhook_targets = webhook_targets.len(),
         "starting the outbox relay"
     );
-    let (stop, stopped) = watch::channel(false);
+    let (stop, mut stopped) = watch::channel(false);
     if STOP.set(stop).is_err() {
         tracing::error!("the event-outbox relay was already started; not starting a second");
         return;
     }
     let uri = ctx.config.database.uri.clone();
     let ctx = ctx.clone();
-    tokio::spawn(async move {
-        let outbox = connect(&uri).await;
-        let primary = build_sink(endpoint.as_deref()).await;
+    let handle = tokio::spawn(async move {
+        let Some(outbox) = connect(&uri, &mut stopped).await else {
+            return;
+        };
+        let Some(primary) = build_sink(endpoint.as_deref(), &mut stopped).await else {
+            return;
+        };
         let sink = with_webhooks(
             primary,
             webhook_targets,
@@ -513,6 +559,7 @@ pub fn spawn(ctx: &axa::AppContext) {
         );
         run(outbox, Arc::from(sink), stopped).await;
     });
+    let _ = HANDLE.set(std::sync::Mutex::new(Some(handle)));
 }
 
 #[cfg(test)]
@@ -732,10 +779,13 @@ mod tests {
 
     #[tokio::test]
     async fn no_fluvio_build_uses_the_logging_sink_and_options_keep_the_defaults() {
-        let sink = build_sink(None).await;
+        let (_tx, mut stopped) = watch::channel(false);
+        let sink = build_sink(None, &mut stopped).await.unwrap();
         sink.send("plan", "p", &serde_json::json!({}))
             .await
             .unwrap();
+        let (_tx_stopped, mut already_stopped) = watch::channel(true);
+        assert!(build_sink(None, &mut already_stopped).await.is_none());
         let configured = options();
         assert!(configured.poll_interval >= Duration::from_secs(1));
     }
@@ -801,5 +851,37 @@ mod tests {
             }
             assert!(child.status().unwrap().success(), "relay child {case}");
         }
+    }
+
+    #[tokio::test]
+    async fn webhook_wrapping_refuses_unsigned_and_run_stops_cleanly() {
+        let targets = vec![crate::webhooks::WebhookTarget {
+            url: "https://example.com/hook".to_string(),
+            kinds: None,
+            format: crate::webhooks::WebhookFormat::Native,
+        }];
+        let sink = with_webhooks(Box::new(LoggingSink), targets, false, |_| {
+            panic!("must not build unsigned webhook sink")
+        });
+        sink.send("plan", "k", &serde_json::json!({}))
+            .await
+            .unwrap();
+
+        let pool = sqlx::postgres::PgPoolOptions::new()
+            .acquire_timeout(Duration::from_millis(50))
+            .connect_lazy("postgres://nobody:nothing@127.0.0.1:1/none")
+            .unwrap();
+        let env = axa::Environment::Test;
+        let cfg = axa::config::Config::from_env(&env, &axa::config::Defaults::default()).unwrap();
+        let ctx = axa::AppContext::new(env, pool, cfg);
+        spawn(&ctx);
+        stop();
+        stop_and_wait().await;
+        let (_tx, mut stopped) = watch::channel(true);
+        assert!(
+            connect("postgres://nobody:nothing@127.0.0.1:1/none", &mut stopped)
+                .await
+                .is_none()
+        );
     }
 }

@@ -291,3 +291,22 @@ pub fn routes() -> Routes {
         .add("/availability/{pid}", delete(remove))
         .add("/availability/{pid}/delete", post(remove))
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use axum::response::IntoResponse;
+
+    #[test]
+    fn overlap_or_db_err_maps_exclusion_constraint_to_conflict() {
+        let overlap = overlap_or_db_err(sqlx::Error::Protocol(
+            "violates person_availabilities_no_overlap".into(),
+        ));
+        assert_eq!(overlap.into_response().status(), StatusCode::CONFLICT);
+        let other = overlap_or_db_err(sqlx::Error::Protocol("boom".into()));
+        assert_eq!(
+            other.into_response().status(),
+            StatusCode::INTERNAL_SERVER_ERROR
+        );
+    }
+}

@@ -49,6 +49,24 @@ pub fn key(epoch: &str, caller: Option<&str>, what: &str) -> String {
     format!("ppm:r:{epoch}:{}:{what}", caller.unwrap_or("anonymous"))
 }
 
+/// Caller scope string for response-cache keys: binds the subject AND visibility-affecting
+/// token attributes (`clearance`, `access`, `svc`) so a newly minted lower-privilege token
+/// never reads a higher-privilege cached response across plans.
+#[must_use]
+pub fn caller_scope(caller: &crate::auth::MaybeAuthUser) -> String {
+    let Some(claims) = caller.claims() else {
+        return "anonymous".to_string();
+    };
+    let join = |k: &str| claims.attrs.get(k).map_or_default(|v| v.join(","));
+    format!(
+        "{}|c={}|a={}|s={}",
+        claims.sub,
+        join("clearance"),
+        join("access"),
+        join("svc")
+    )
+}
+
 /// Whether a request of this method can have changed data.
 #[must_use]
 pub fn is_write(m: &Method) -> bool {
@@ -76,6 +94,38 @@ mod tests {
         assert_ne!(a, key("e1", Some("bob"), "cpm:p"));
         assert_ne!(key("e1", None, "x"), key("e1", Some("anonymous2"), "x"));
         assert!(key("e1", None, "x").contains("anonymous"));
+    }
+
+    #[test]
+    fn caller_scope_separates_privilege_and_clearance_levels() {
+        let anon = crate::auth::MaybeAuthUser(None);
+        assert_eq!(caller_scope(&anon), "anonymous");
+        let make = |clearance: Option<&str>, access: Option<&str>| {
+            let mut attrs = std::collections::BTreeMap::new();
+            if let Some(c) = clearance {
+                attrs.insert("clearance".into(), vec![c.into()]);
+            }
+            if let Some(a) = access {
+                attrs.insert("access".into(), vec![a.into()]);
+            }
+            crate::auth::MaybeAuthUser(Some(authentication_verifier::Claims {
+                sub: "u-1".into(),
+                email: String::new(),
+                name: String::new(),
+                iss: "iss".into(),
+                aud: "aud".into(),
+                exp: 0,
+                iat: 0,
+                nbf: None,
+                sid: String::new(),
+                scope: Vec::new(),
+                roles: Vec::new(),
+                attrs,
+            }))
+        };
+        let high = caller_scope(&make(Some("secret"), Some("admin")));
+        let low = caller_scope(&make(Some("official"), Some("write")));
+        assert_ne!(high, low);
     }
 
     #[test]

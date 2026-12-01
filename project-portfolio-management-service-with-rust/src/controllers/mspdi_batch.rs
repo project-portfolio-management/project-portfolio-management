@@ -443,9 +443,10 @@ async fn store_terms(
             });
         }
         if let Some(cal) = &t.calendar {
-            let own = id
-                .and_then(|i| i.person_ref.as_deref())
-                .filter(|p| Some(*p) == caller.actor());
+            let own = id.and_then(|i| i.person_ref.as_deref()).filter(|p| {
+                Some(*p) == caller.actor()
+                    || crate::notification_prefs::recipient_sub(p).as_deref() == caller.actor()
+            });
             let text = format!(
                 "weekdays {}, {} holiday(s)",
                 cal.weekdays,

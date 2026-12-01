@@ -223,47 +223,70 @@ async fn search(
     caller: MaybeAuthUser,
     Query(p): Query<SearchParams>,
 ) -> Result<Response> {
+    const PAGE_SIZE: i64 = 200;
+    const MAX_PAGES: i64 = 5;
     let q = p.q.trim();
     if q.chars().count() < 2 || q.chars().count() > 200 {
         return Err(unprocessable("q must be 2 to 200 characters"));
     }
-    let rows: Vec<Hit> = sqlx::query_as(
-        "SELECT a.pid AS attachment_pid, a.subject_kind, a.subject_pid, f.filename, \
-                    ts_headline('simple', t.body, plainto_tsquery('simple', $1), \
-                                'MaxFragments=1,MaxWords=18,MinWords=5') AS snippet \
-             FROM attachment_texts t \
-             JOIN attachments a ON a.pid = t.attachment_pid AND a.deleted_at IS NULL \
-             JOIN artifacts f ON f.pid = a.artifact_pid \
-             WHERE t.status = 'indexed' \
-               AND to_tsvector('simple', t.body) @@ plainto_tsquery('simple', $1) \
-             ORDER BY ts_rank(to_tsvector('simple', t.body), plainto_tsquery('simple', $1)) DESC, a.id \
-             LIMIT 200",
-    )
-    .bind(q)
-    .fetch_all(crate::db::pool(&ctx))
-    .await?;
     let mut out = Vec::new();
-    for r in rows {
-        if resolve_subject(&ctx, &caller, &r.subject_kind, &r.subject_pid.to_string())
-            .await
-            .is_err()
-        {
-            continue;
+    for page in 0..MAX_PAGES {
+        let rows: Vec<Hit> = sqlx::query_as(
+            "SELECT a.pid AS attachment_pid, a.subject_kind, a.subject_pid, f.filename, \
+                        ts_headline('simple', t.body, plainto_tsquery('simple', $1), \
+                                    'MaxFragments=1,MaxWords=18,MinWords=5') AS snippet \
+                 FROM attachment_texts t \
+                 JOIN attachments a ON a.pid = t.attachment_pid AND a.deleted_at IS NULL \
+                 JOIN artifacts f ON f.pid = a.artifact_pid \
+                 WHERE t.status = 'indexed' \
+                   AND to_tsvector('simple', t.body) @@ plainto_tsquery('simple', $1) \
+                 ORDER BY ts_rank(to_tsvector('simple', t.body), plainto_tsquery('simple', $1)) DESC, a.id \
+                 LIMIT $2 OFFSET $3",
+        )
+        .bind(q)
+        .bind(PAGE_SIZE)
+        .bind(page * PAGE_SIZE)
+        .fetch_all(crate::db::pool(&ctx))
+        .await?;
+        let batch_len = rows.len();
+        for r in rows {
+            if resolve_subject(&ctx, &caller, &r.subject_kind, &r.subject_pid.to_string())
+                .await
+                .is_err()
+            {
+                continue;
+            }
+            out.push(serde_json::json!({
+                "attachment_pid": r.attachment_pid,
+                "subject_kind": r.subject_kind, "subject_pid": r.subject_pid,
+                "filename": r.filename,
+                "snippet": r.snippet,
+            }));
+            if out.len() >= 50 {
+                break;
+            }
         }
-        out.push(serde_json::json!({
-            "attachment_pid": r.attachment_pid,
-            "subject_kind": r.subject_kind, "subject_pid": r.subject_pid,
-            "filename": r.filename,
-            "snippet": r.snippet,
-        }));
-        if out.len() >= 50 {
+        if out.len() >= 50 || i64::try_from(batch_len).unwrap_or(0) < PAGE_SIZE {
             break;
         }
     }
-    let unindexed: i64 =
-        sqlx::query_scalar("SELECT COUNT(*) FROM attachment_texts WHERE status = 'unindexed'")
-            .fetch_one(crate::db::pool(&ctx))
-            .await?;
+    let unindexed_rows: Vec<(String, Uuid)> = sqlx::query_as(
+        "SELECT a.subject_kind, a.subject_pid \
+         FROM attachment_texts t \
+         JOIN attachments a ON a.pid = t.attachment_pid AND a.deleted_at IS NULL \
+         WHERE t.status = 'unindexed'",
+    )
+    .fetch_all(crate::db::pool(&ctx))
+    .await?;
+    let mut unindexed: i64 = 0;
+    for (subject_kind, subject_pid) in unindexed_rows {
+        if resolve_subject(&ctx, &caller, &subject_kind, &subject_pid.to_string())
+            .await
+            .is_ok()
+        {
+            unindexed += 1;
+        }
+    }
     format::json(serde_json::json!({ "results": out, "unindexed_attachments": unindexed }))
 }
 

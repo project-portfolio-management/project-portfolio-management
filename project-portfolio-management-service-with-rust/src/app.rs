@@ -295,6 +295,8 @@ impl App {
             return axa::cli::health(&environment, &defaults(), ready, port).await;
         }
         // A task's configuration leaves out what only a server reads, and `start`'s `--binding` and `--port` apply.
+        let deployment_name =
+            crate::deployment_id::from_env(&environment).map_err(Error::Message)?;
         let config = service_config_from(&environment, |environment, defaults| {
             cli.config(environment, defaults)
         })?;
@@ -302,10 +304,27 @@ impl App {
         if !Self::init_logger(&ctx)? {
             axa::logger::init(env!("CARGO_CRATE_NAME"), &ctx.config.logger);
         }
+        // SA-R13 rule 3: verify deployment identity before running migrations, jobs, relay or routes.
+        // Skip only for `task deployment_rename`, which checks the stored name against `old:` itself.
+        let is_rename = matches!(
+            &cli.command,
+            Command::Task { name: Some(n), .. } if n == "deployment_rename"
+        );
+        if !is_rename {
+            crate::deployment_id::verify_or_bind(&ctx, deployment_name.as_deref())
+                .await
+                .map_err(Error::Message)?;
+        }
         if ctx.config.database.auto_migrate && !matches!(cli.command, Command::Db { .. }) {
             migrations::up(crate::db::for_migrations(&ctx))
                 .await
                 .map_err(migration_error)?;
+            // If `auto_migrate` just created the `deployment` table on a fresh database, bind it now.
+            if !is_rename {
+                crate::deployment_id::verify_or_bind(&ctx, deployment_name.as_deref())
+                    .await
+                    .map_err(Error::Message)?;
+            }
         }
         match cli.command {
             // Both are answered above, before anything is connected.
@@ -332,7 +351,7 @@ impl App {
         };
         let queue = works.then(|| ctx.queue_provider.clone()).flatten();
         let ended = server::run(router, queue, &ctx.config.server).await;
-        crate::relay::stop();
+        crate::relay::stop_and_wait().await;
         Self::on_shutdown();
         ended
     }
@@ -694,6 +713,7 @@ impl App {
         tasks.register(crate::tasks::outbox_retry_failed::OutboxRetryFailed);
         tasks.register(crate::tasks::dhcw_roadmaps_dry_run::DhcwRoadmapsDryRun);
         tasks.register(crate::tasks::dhcw_roadmaps_apply::DhcwRoadmapsApply);
+        tasks.register(crate::tasks::deployment_rename::DeploymentRename);
         // tasks-inject (do not remove)
     }
 
@@ -799,7 +819,11 @@ mod tests {
     #[test]
     fn every_task_has_been_decided_on_for_production() {
         use axa::task::Task;
-        let decided: [(&str, &dyn Task); 9] = [
+        let decided: [(&str, &dyn Task); 10] = [
+            (
+                "deployment_rename",
+                &crate::tasks::deployment_rename::DeploymentRename,
+            ),
             (
                 "dhcw_roadmaps_apply",
                 &crate::tasks::dhcw_roadmaps_apply::DhcwRoadmapsApply,
@@ -959,5 +983,19 @@ mod tests {
         let ctx = AppContext::new(environment, pool, config);
         let _ = App::routes(&ctx);
         App::on_shutdown();
+
+        // Exercise migration_error mapping for both Sqlx and non-Sqlx variants, and init_logger off.
+        assert!(matches!(
+            migration_error(migrations::Error::Sqlx(sqlx::Error::RowNotFound)),
+            Error::Sqlx(_)
+        ));
+        assert!(matches!(
+            migration_error(migrations::Error::Refused {
+                name: "x".to_string(),
+                reason: "no".to_string(),
+            }),
+            Error::Any(_)
+        ));
+        assert!(App::init_logger(&ctx).is_ok());
     }
 }

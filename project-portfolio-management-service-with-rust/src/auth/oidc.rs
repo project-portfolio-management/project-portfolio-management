@@ -616,4 +616,202 @@ Gc/gtIhTyl+CZJRNvIA6LLb3PfKHFbXDtr3foVOqWsbuncgcMXm+/vd7
         assert_eq!(roles_at(&c, "scope"), ["x", "y"]);
         assert!(roles_at(&c, "missing.path").is_empty());
     }
+
+    #[test]
+    fn settings_validation_and_array_audience_branches() {
+        let base = |overrides: &[(&str, &str)]| {
+            let map: std::collections::HashMap<&str, &str> = overrides.iter().copied().collect();
+            settings_from_lookup(move |k| match map.get(k) {
+                Some(&v) => Some(v.to_string()),
+                None if k == "PROJECT_PORTFOLIO_MANAGEMENT_OIDC_ISSUER" => Some(ISS.to_string()),
+                None if k == "PROJECT_PORTFOLIO_MANAGEMENT_OIDC_AUDIENCES" => {
+                    Some("ppm".to_string())
+                }
+                None => None,
+            })
+        };
+        assert!(base(&[("PROJECT_PORTFOLIO_MANAGEMENT_OIDC_ROLE_MAP", "{bad")]).is_err());
+        assert!(
+            base(&[(
+                "PROJECT_PORTFOLIO_MANAGEMENT_OIDC_ROLE_MAP",
+                r#"{"r":{"BAD":["x"]}}"#
+            )])
+            .is_err()
+        );
+        assert!(
+            base(&[(
+                "PROJECT_PORTFOLIO_MANAGEMENT_OIDC_REQUIRE_VERIFIED_EMAIL",
+                "true"
+            )])
+            .unwrap()
+            .unwrap()
+            .require_verified_email
+        );
+        assert!(
+            !base(&[(
+                "PROJECT_PORTFOLIO_MANAGEMENT_OIDC_REQUIRE_VERIFIED_EMAIL",
+                "false"
+            )])
+            .unwrap()
+            .unwrap()
+            .require_verified_email
+        );
+        assert!(
+            base(&[(
+                "PROJECT_PORTFOLIO_MANAGEMENT_OIDC_REQUIRE_VERIFIED_EMAIL",
+                "maybe"
+            )])
+            .is_err()
+        );
+        // Array audience + Debug representation.
+        let mut c = good();
+        c["aud"] = json!(["unrelated", "ppm"]);
+        let claims = claims_from(&c, &settings()).unwrap();
+        assert_eq!(claims.aud, "ppm");
+        c["aud"] = json!(["unrelated"]);
+        let claims = claims_from(&c, &settings()).unwrap();
+        assert_eq!(claims.aud, "ppm");
+        c["aud"] = json!(42);
+        assert_eq!(claims_from(&c, &settings()).unwrap().aud, "ppm");
+
+        let v = OidcVerifier::with_keys(settings(), keys());
+        assert!(format!("{v:?}").contains(ISS));
+        assert_eq!(v.issuer(), ISS);
+    }
+
+    #[tokio::test]
+    #[expect(
+        clippy::too_many_lines,
+        reason = "unit test exercising OIDC discovery and key edge cases"
+    )]
+    async fn ambiguous_kid_symmetric_jwk_and_discovery_fetch_paths() {
+        // Two keys in JWKS without a kid -> refused as ambiguous.
+        let mut two = keys();
+        two.keys.push(two.keys[0].clone());
+        let v_two = OidcVerifier::with_keys(settings(), two);
+        assert!(
+            v_two
+                .verify(&sign(&good(), None))
+                .await
+                .unwrap_err()
+                .contains("no key matches")
+        );
+
+        // Symmetric OctetKey JWK -> refused even when kid matches.
+        let sym: JwkSet = serde_json::from_value(json!({
+            "keys": [{ "kty": "oct", "kid": "sym1", "k": "c2VjcmV0" }]
+        }))
+        .unwrap();
+        let v_sym = OidcVerifier::with_keys(settings(), sym);
+        assert!(
+            v_sym
+                .verify(&sign(&good(), Some("sym1")))
+                .await
+                .unwrap_err()
+                .contains("symmetric key")
+        );
+
+        // Loopback discovery server exercising wrong issuer, bad jwks_uri, and full discovery->JWKS fetch.
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        let base_url = format!("http://127.0.0.1:{}", addr.port());
+        let jwks_json = serde_json::to_string(&keys()).unwrap();
+        let ok_issuer = format!("{base_url}/ok");
+        let ok_disc = serde_json::to_string(&json!({
+            "issuer": ok_issuer,
+            "jwks_uri": format!("{base_url}/jwks")
+        }))
+        .unwrap();
+        let wrong_disc = serde_json::to_string(&json!({
+            "issuer": "https://someone-else.example",
+            "jwks_uri": format!("{base_url}/jwks")
+        }))
+        .unwrap();
+        let bad_jwks_disc = serde_json::to_string(&json!({
+            "issuer": format!("{base_url}/badjwks"),
+            "jwks_uri": format!("{base_url}/notjson")
+        }))
+        .unwrap();
+
+        let router = axum::Router::new()
+            .route(
+                "/ok/.well-known/openid-configuration",
+                axum::routing::get(move || {
+                    let body = ok_disc.clone();
+                    async move { (axum::http::StatusCode::OK, body) }
+                }),
+            )
+            .route(
+                "/wrong/.well-known/openid-configuration",
+                axum::routing::get(move || {
+                    let body = wrong_disc.clone();
+                    async move { (axum::http::StatusCode::OK, body) }
+                }),
+            )
+            .route(
+                "/badjwks/.well-known/openid-configuration",
+                axum::routing::get(move || {
+                    let body = bad_jwks_disc.clone();
+                    async move { (axum::http::StatusCode::OK, body) }
+                }),
+            )
+            .route(
+                "/jwks",
+                axum::routing::get(move || {
+                    let body = jwks_json.clone();
+                    async move { (axum::http::StatusCode::OK, body) }
+                }),
+            )
+            .route(
+                "/notjson",
+                axum::routing::get(|| async { (axum::http::StatusCode::OK, "not-json") }),
+            );
+        let server = tokio::spawn(async move {
+            let _ = axum::serve(listener, router).await;
+        });
+
+        let mk = |iss: String| OidcSettings {
+            issuer: iss,
+            ..settings()
+        };
+
+        // 1. Wrong issuer in discovery -> keys unavailable.
+        let v_wrong = OidcVerifier::new(mk(format!("{base_url}/wrong")));
+        assert!(
+            v_wrong
+                .verify(&sign(&good(), Some("k1")))
+                .await
+                .unwrap_err()
+                .contains("keys are not available")
+        );
+
+        // 2. Bad JSON from jwks_uri -> keys unavailable.
+        let v_bad = OidcVerifier::new(mk(format!("{base_url}/badjwks")));
+        assert!(
+            v_bad
+                .verify(&sign(&good(), Some("k1")))
+                .await
+                .unwrap_err()
+                .contains("keys are not available")
+        );
+
+        // 3. Discovery 404 -> keys unavailable.
+        let v_404 = OidcVerifier::new(mk(format!("{base_url}/missing")));
+        assert!(
+            v_404
+                .verify(&sign(&good(), Some("k1")))
+                .await
+                .unwrap_err()
+                .contains("keys are not available")
+        );
+
+        // 4. Full discovery -> JWKS -> successful verify.
+        let v_ok = OidcVerifier::new(mk(format!("{base_url}/ok")));
+        let mut c = good();
+        c["iss"] = json!(format!("{base_url}/ok"));
+        let verified = v_ok.verify(&sign(&c, Some("k1"))).await.unwrap();
+        assert_eq!(verified.sub, "a1b2");
+
+        server.abort();
+    }
 }

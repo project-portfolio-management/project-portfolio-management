@@ -350,7 +350,7 @@ pub(crate) async fn insert_draft(
         })),
     )
     .await
-    .map_err(|e| Error::string(&e.to_string()))?;
+    .map_err(super::audit_failed)?;
     tx.commit().await?;
     Ok(row)
 }
@@ -494,7 +494,7 @@ async fn issue(
         Some(serde_json::json!({ "period": row.period, "audience": row.audience, "version": row.version })),
     )
     .await
-    .map_err(|e| Error::string(&e.to_string()))?;
+    .map_err(super::audit_failed)?;
     tx.commit().await?;
     let now = find(&ctx, &pid).await?;
     // Tell the audience's subscribers, with a link and never the body. A notice that cannot be made does

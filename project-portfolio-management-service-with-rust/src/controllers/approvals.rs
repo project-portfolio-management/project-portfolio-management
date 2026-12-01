@@ -199,6 +199,15 @@ async fn decide(
     Json(p): Json<DecidePayload>,
 ) -> Result<Response> {
     let row = find(&ctx, &pid).await?;
+    // Check subject readability first so an unreadable/private plan answers 404, never 403.
+    let caller = MaybeAuthUser(Some(claims.clone()));
+    resolve_subject(
+        &ctx,
+        &caller,
+        &row.subject_kind,
+        &row.subject_pid.to_string(),
+    )
+    .await?;
     if !rules::is_approver(&row.approver_ref, Some(&claims.sub)) {
         return Err(forbidden("only the named approver may decide this request"));
     }
@@ -209,15 +218,6 @@ async fn decide(
             rules::Refusal::NotPending(_) => conflict(&r.message()),
             _ => unprocessable(&r.message()),
         })?;
-    // The subject's owning plan must still be readable by the decider.
-    let caller = MaybeAuthUser(Some(claims.clone()));
-    resolve_subject(
-        &ctx,
-        &caller,
-        &row.subject_kind,
-        &row.subject_pid.to_string(),
-    )
-    .await?;
     let (request_pid, requester, subject_kind, subject_pid) = (
         row.pid,
         row.requested_by.clone(),
@@ -274,6 +274,15 @@ async fn withdraw(
     Path(pid): Path<String>,
 ) -> Result<Response> {
     let row = find(&ctx, &pid).await?;
+    // Check subject readability first so an unreadable/private plan answers 404, never 403.
+    let caller = MaybeAuthUser(Some(claims.clone()));
+    resolve_subject(
+        &ctx,
+        &caller,
+        &row.subject_kind,
+        &row.subject_pid.to_string(),
+    )
+    .await?;
     if row.requested_by != claims.sub {
         return Err(forbidden("only the requester may withdraw this request"));
     }

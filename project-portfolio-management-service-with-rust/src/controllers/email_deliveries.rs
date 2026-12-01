@@ -159,16 +159,32 @@ pub async fn deliver(
 ///
 /// When a database read fails.
 pub async fn run_due(ctx: &AppContext, limit: u64) -> Result<usize> {
+    let now = Timestamp::now();
+    // Claim due retries with SKIP LOCKED and a 60s lease so multiple replicas cannot double-send.
+    let lease_until = now
+        .checked_add_signed(crate::datetime::Duration::seconds(60))
+        .unwrap_or(now);
+    let mut claim_tx = crate::db::begin(ctx).await?;
     let due: Vec<rows::Model> = sqlx::query_as(
         "SELECT * FROM email_deliveries
          WHERE status = 'retry' AND kind <> 'sink' AND next_attempt_at <= $1
          ORDER BY id
-         LIMIT $2",
+         LIMIT $2
+         FOR UPDATE SKIP LOCKED",
     )
-    .bind(Timestamp::now())
+    .bind(now)
     .bind(i64::try_from(limit).unwrap_or(i64::MAX))
-    .fetch_all(crate::db::pool(ctx))
+    .fetch_all(claim_tx.conn())
     .await?;
+    if !due.is_empty() {
+        let ids: Vec<i64> = due.iter().map(|d| d.id).collect();
+        sqlx::query("UPDATE email_deliveries SET next_attempt_at = $1 WHERE id = ANY($2)")
+            .bind(crate::datetime::OffsetDateTime::from(lease_until))
+            .bind(&ids)
+            .execute(claim_tx.conn())
+            .await?;
+    }
+    claim_tx.commit().await?;
     let mut sent = 0;
     for d in due {
         if deliver(

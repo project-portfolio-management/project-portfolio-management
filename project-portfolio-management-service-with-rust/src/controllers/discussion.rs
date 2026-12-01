@@ -347,12 +347,7 @@ async fn edit_comment(
     Json(payload): Json<EditPayload>,
 ) -> Result<Response> {
     let comment = find_comment(&ctx, &pid).await?;
-    require_author(&comment, &caller)?;
-    let problems = rules::comment_problems("plan", &payload.body);
-    if !problems.is_empty() {
-        return Err(unprocessable(&problems.join("; ")));
-    }
-    // Resolving the subject re-applies the owning plan's read check.
+    // Resolving the subject first ensures a private plan answers 404 before any 403 author check.
     resolve_subject(
         &ctx,
         &caller,
@@ -360,13 +355,25 @@ async fn edit_comment(
         &comment.subject_pid.to_string(),
     )
     .await?;
+    require_author(&comment, &caller)?;
+    let problems = rules::comment_problems("plan", &payload.body);
+    if !problems.is_empty() {
+        return Err(unprocessable(&problems.join("; ")));
+    }
     let comment_pid = comment.pid;
     let mut tx = crate::db::begin(&ctx).await?;
+    // Lock the comment inside the tx so concurrent edits record each superseded body in comment_edits.
+    let current: comments::Model =
+        sqlx::query_as("SELECT * FROM comments WHERE id = $1 AND deleted_at IS NULL FOR UPDATE")
+            .bind(comment.id)
+            .fetch_optional(tx.conn())
+            .await?
+            .ok_or(Error::NotFound)?;
     sqlx::query(
         "INSERT INTO comment_edits (comment_pid, previous_body, edited_by) VALUES ($1, $2, $3)",
     )
     .bind(comment_pid)
-    .bind(comment.body.as_str())
+    .bind(current.body.as_str())
     .bind(caller.actor())
     .execute(tx.conn())
     .await?;
@@ -423,8 +430,7 @@ async fn delete_comment(
     Path(pid): Path<String>,
 ) -> Result<Response> {
     let comment = find_comment(&ctx, &pid).await?;
-    require_author(&comment, &caller)?;
-    // As for an edit: an author who can no longer read the subject's plan cannot touch the comment either.
+    // Check subject readability first so a private plan answers 404 before any 403 author check.
     resolve_subject(
         &ctx,
         &caller,
@@ -432,6 +438,7 @@ async fn delete_comment(
         &comment.subject_pid.to_string(),
     )
     .await?;
+    require_author(&comment, &caller)?;
     let comment_pid = comment.pid;
     let deleted_at = crate::datetime::OffsetDateTime::from(crate::datetime::Timestamp::now());
     let mut tx = crate::db::begin(&ctx).await?;

@@ -228,18 +228,18 @@ impl SearchEngine {
                     .map_or_default(|t| format!("{t:?}").to_lowercase()),
                 s.active => "true",
             ))
-            .map_err(|e| err(&format!("add document: {e}")))?;
+            .map_err(tantivy_err)?;
         pending.added += 1;
         let mine = pending.added;
         drop(pending);
-        self.commit_through(mine, "commit")
+        self.commit_through(mine)
     }
 
     /// Make every write up to number `mine` durable and visible to search, committing only if
     /// no other caller's commit has already covered it. Concurrent writers add their documents
     /// one after another (quickly) and then share one commit (an fsync), instead of each paying
     /// for its own. A caller still returns only once its own write is searchable.
-    fn commit_through(&self, mine: u64, what: &str) -> Result<()> {
+    fn commit_through(&self, mine: u64) -> Result<()> {
         let mut committed = self
             .committed
             .lock()
@@ -249,10 +249,7 @@ impl SearchEngine {
         }
         let mut pending = self.writer();
         let upto = pending.added;
-        pending
-            .writer
-            .commit()
-            .map_err(|e| err(&format!("{what}: {e}")))?;
+        pending.writer.commit().map_err(tantivy_err)?;
         drop(pending);
         self.index.reload()?;
         *committed = upto;
@@ -275,7 +272,7 @@ impl SearchEngine {
         pending.added += 1;
         let mine = pending.added;
         drop(pending);
-        self.commit_through(mine, "commit delete")
+        self.commit_through(mine)
     }
 
     /// Drop every document. Used by the rebuild task before replaying
@@ -287,14 +284,11 @@ impl SearchEngine {
     /// When the delete-all commit fails.
     pub fn clear(&self) -> Result<()> {
         let mut pending = self.writer();
-        pending
-            .writer
-            .delete_all_documents()
-            .map_err(|e| err(&format!("delete all: {e}")))?;
+        pending.writer.delete_all_documents().map_err(tantivy_err)?;
         pending.added += 1;
         let mine = pending.added;
         drop(pending);
-        self.commit_through(mine, "commit clear")
+        self.commit_through(mine)
     }
 
     /// **Blocking query** for duplicate detection: the candidate set an
@@ -421,13 +415,11 @@ impl SearchEngine {
                     tantivy::collector::Count,
                 ),
             )
-            .map_err(|e| err(&format!("search: {e}")))?;
+            .map_err(tantivy_err)?;
         let s = self.index.schema();
         let mut pids = Vec::new();
         for (_score, addr) in top.into_iter().skip(offset) {
-            let doc: TantivyDocument = searcher
-                .doc(addr)
-                .map_err(|e| err(&format!("retrieve doc: {e}")))?;
+            let doc: TantivyDocument = searcher.doc(addr).map_err(tantivy_err)?;
             if let Some(v) = doc.get_first(s.pid)
                 && let Some(t) = v.as_str()
             {
@@ -558,12 +550,10 @@ impl SearchEngine {
         let s = self.index.schema();
         let top = searcher
             .search(query, &TopDocs::with_limit(limit).order_by_score())
-            .map_err(|e| err(&format!("search: {e}")))?;
+            .map_err(tantivy_err)?;
         let mut pids = Vec::with_capacity(top.len());
         for (_score, addr) in top {
-            let doc: TantivyDocument = searcher
-                .doc(addr)
-                .map_err(|e| err(&format!("retrieve doc: {e}")))?;
+            let doc: TantivyDocument = searcher.doc(addr).map_err(tantivy_err)?;
             if let Some(v) = doc.get_first(s.pid)
                 && let Some(t) = v.as_str()
             {
@@ -610,6 +600,15 @@ fn phonetic_codes(text: &str) -> String {
         .filter_map(|t| soundex(t))
         .collect::<Vec<_>>()
         .join(" ")
+}
+
+/// Wrap a Tantivy failure into the service's search error.
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "passed directly as a `.map_err(tantivy_err)` function pointer"
+)]
+fn tantivy_err(e: tantivy::TantivyError) -> Error {
+    err(&e.to_string())
 }
 
 /// Split a string into lowercase alphanumeric tokens, dropping empties.
@@ -913,5 +912,40 @@ mod tests {
     fn tokenize_splits_on_punctuation() {
         assert_eq!(tokenize("Apollo, Inc."), vec!["apollo", "inc"]);
         assert_eq!(tokenize("   "), Vec::<String>::new());
+    }
+
+    #[test]
+    fn reload_overflow_empty_and_zero_limit_edges() {
+        let (engine, _dir) = engine_in_temp();
+        let mut plan = apollo_plan();
+        plan.status = Some(project_portfolio_management_matcher::PlanStatus::Active);
+        index(&engine, &plan);
+        engine.reload().unwrap();
+
+        // Page end overflow returns an error cleanly instead of wrapping.
+        assert!(
+            engine
+                .search_page("Apollo", SearchMode::Exact, None, 10, usize::MAX)
+                .is_err()
+        );
+        // Unparseable query with no tokens returns empty.
+        assert_eq!(
+            engine
+                .search_page("\"\"", SearchMode::Exact, None, 10, 0)
+                .unwrap(),
+            (Vec::new(), 0)
+        );
+        // Fuzzy empty tokens returns empty.
+        assert_eq!(
+            engine
+                .search_page("   ", SearchMode::Fuzzy, None, 10, 0)
+                .unwrap(),
+            (Vec::new(), 0)
+        );
+        // Zero-limit candidates returns empty without panicking.
+        assert!(engine.candidates(&plan, 0).unwrap().is_empty());
+        // Error wrapper formats Tantivy errors cleanly.
+        let wrapped = tantivy_err(tantivy::TantivyError::InvalidArgument("bad".into()));
+        assert!(wrapped.to_string().contains("bad"));
     }
 }

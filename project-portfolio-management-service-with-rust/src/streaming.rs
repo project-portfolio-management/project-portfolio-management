@@ -442,6 +442,100 @@ pub async fn create_and_emit(
     Ok(model)
 }
 
+/// Insert a plan, its outbox row (under `outbox` transport) and its `created` audit row inside an caller-owned
+/// transaction. Call [`after_create_commit`] once the transaction commits so the in-memory stream and search index stay
+/// in sync.
+///
+/// # Errors
+///
+/// When the insert, outbox write or audit insert fails.
+pub async fn create_in_tx(
+    tx: &mut crate::db::Tx,
+    wi: &Plan,
+    actor: Option<&str>,
+) -> axa::Result<PlanModel> {
+    let model = PlanModel::create(tx, wi).await?;
+    if matches!(transport(), EventTransport::Outbox) {
+        let env = envelope(
+            EventKind::Created,
+            &model.pid.to_string(),
+            &model.name,
+            actor,
+        );
+        OutboxPublisher.publish(tx, &env).await?;
+    }
+    AuditModel::record_on(
+        tx.conn(),
+        model.pid,
+        "created",
+        actor,
+        Some(model.data.clone()),
+    )
+    .await?;
+    Ok(model)
+}
+
+/// Publish the in-memory `Created` event (when running on the memory transport) and update the search index after a
+/// transaction that called [`create_in_tx`] has committed.
+pub async fn after_create_commit(model: &PlanModel, wi: &Plan, actor: Option<&str>) {
+    if matches!(transport(), EventTransport::Memory) {
+        publish_with_actor(
+            EventKind::Created,
+            &model.pid.to_string(),
+            &model.name,
+            actor,
+        );
+    }
+    index_best_effort(model.pid, wi).await;
+}
+
+/// Replace a plan's payload, its outbox row (under `outbox` transport) and its `updated` audit row inside a
+/// caller-owned transaction. Call [`after_update_commit`] once the transaction commits.
+///
+/// # Errors
+///
+/// When the update, outbox write or audit insert fails.
+pub async fn update_in_tx(
+    tx: &mut crate::db::Tx,
+    model: PlanModel,
+    wi: &Plan,
+    actor: Option<&str>,
+) -> axa::Result<PlanModel> {
+    let updated = model.update_data_on(tx, wi).await?;
+    if matches!(transport(), EventTransport::Outbox) {
+        let env = envelope(
+            EventKind::Updated,
+            &updated.pid.to_string(),
+            &updated.name,
+            actor,
+        );
+        OutboxPublisher.publish(tx, &env).await?;
+    }
+    AuditModel::record_on(
+        tx.conn(),
+        updated.pid,
+        "updated",
+        actor,
+        Some(updated.data.clone()),
+    )
+    .await?;
+    Ok(updated)
+}
+
+/// Publish the in-memory `Updated` event (when running on the memory transport) and refresh the search index after a
+/// transaction that called [`update_in_tx`] has committed.
+pub async fn after_update_commit(updated: &PlanModel, wi: &Plan, actor: Option<&str>) {
+    if matches!(transport(), EventTransport::Memory) {
+        publish_with_actor(
+            EventKind::Updated,
+            &updated.pid.to_string(),
+            &updated.name,
+            actor,
+        );
+    }
+    index_best_effort(updated.pid, wi).await;
+}
+
 /// Replace a plan's payload and emit its `Updated` event, atomically
 /// under the active transport (see [`create_and_emit`] for the two paths).
 /// Consumes the fetched `model`.

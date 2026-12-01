@@ -524,3 +524,157 @@ fn the_service_never_names_an_outbox_tenant() {
         "the outbox write states that it has no tenant"
     );
 }
+
+#[tokio::test]
+#[ignore = "needs PostgreSQL via DB_URL"]
+async fn migration_error_branches_and_postgres_datetime_extremes() {
+    use sqlx::{Executor, Row};
+    let db = Scratch::new().await;
+
+    // Empty database: neither _sqlx_migrations nor seaql_migrations exists yet (migration L419).
+    let empty_status = migrations::status(&db.pool).await.unwrap();
+    assert!(!empty_status.is_empty() && empty_status.iter().all(|m| !m.applied));
+
+    // Apply all migrations, then create a custom enum type and run `fresh` so type dropping runs (L363-364).
+    migrations::up(&db.pool).await.unwrap();
+    sqlx::query("CREATE TYPE w7_temp_enum AS ENUM ('a', 'b')")
+        .execute(&db.pool)
+        .await
+        .unwrap();
+    migrations::fresh(&db.pool).await.unwrap();
+
+    // Unknown applied migration version in _sqlx_migrations -> status returns Error::Unknown (L401)
+    // and down returns MigrateError::VersionMissing (L297).
+    sqlx::query(
+        "INSERT INTO _sqlx_migrations (version, description, installed_on, success, checksum, execution_time)
+         VALUES (999999999, 'unknown_test', NOW(), true, E'\\\\x00', 1)",
+    )
+    .execute(&db.pool)
+    .await
+    .unwrap();
+    assert!(migrations::status(&db.pool).await.is_err());
+    assert!(migrations::down(&db.pool, 1).await.is_err());
+
+    // Dirty migration row -> down returns MigrateError::Dirty (L288).
+    sqlx::query("UPDATE _sqlx_migrations SET success = false WHERE version = 999999999")
+        .execute(&db.pool)
+        .await
+        .unwrap();
+    assert!(migrations::down(&db.pool, 1).await.is_err());
+
+    // Postgres datetime decode extremes: binary `infinity` timestamptz/date + text without tz (postgres.rs L36, L44, L141).
+    let inf_ts: Result<project_portfolio_management::datetime::OffsetDateTime, _> =
+        sqlx::query_scalar("SELECT 'infinity'::timestamptz")
+            .fetch_one(&db.pool)
+            .await;
+    assert!(inf_ts.is_err());
+    let inf_date: Result<project_portfolio_management::datetime::Date, _> =
+        sqlx::query_scalar("SELECT 'infinity'::date")
+            .fetch_one(&db.pool)
+            .await;
+    assert!(inf_date.is_err());
+
+    // Text format decode via sqlx::Executor::fetch_one with raw/simple query (unprepared).
+    let mut conn = db.pool.acquire().await.unwrap();
+    let row = conn
+        .fetch_one("SELECT '2026-06-01 12:00:00+00'::timestamptz AS ts, '2026-06-01'::date AS d")
+        .await
+        .unwrap();
+    let _ts: project_portfolio_management::datetime::OffsetDateTime = row.try_get("ts").unwrap();
+    let _d: project_portfolio_management::datetime::Date = row.try_get("d").unwrap();
+    let bad_row = conn
+        .fetch_one("SELECT '20260601 12:00:00'::text AS ts")
+        .await
+        .unwrap();
+    let _err: Result<project_portfolio_management::datetime::OffsetDateTime, _> =
+        bad_row.try_get("ts");
+    drop(conn);
+
+    db.drop_it().await;
+}
+
+#[tokio::test]
+#[ignore = "requires PostgreSQL (DB_URL); run with `cargo test --test main migrations:: -- --ignored`"]
+async fn cli_db_commands_health_and_background_queue_context() {
+    use std::process::Command;
+
+    let db = Scratch::new().await;
+    let url = with_database(&server_url(), &db.name);
+    let executable = env!("CARGO_BIN_EXE_project-portfolio-management");
+    let search_path = std::env::temp_dir().join(format!("ppm-mig-cli-{}", std::process::id()));
+
+    let run = |args: &[&str]| {
+        Command::new(executable)
+            .args(args)
+            .env("APP_ENV", "test")
+            .env("AXA_DESTROY_DATA", "true")
+            .env("OTLP_ENDPOINT", "")
+            .env("DB_URL", &url)
+            .env(
+                "PROJECT_PORTFOLIO_MANAGEMENT_SEARCH_INDEX_PATH",
+                &search_path,
+            )
+            .output()
+            .unwrap_or_else(|e| panic!("run {args:?}: {e}"))
+    };
+
+    // 1. Migrate up, roll back 1 step, check status (prints "Pending"), truncate, reset.
+    let out = run(&["db", "migrate"]);
+    assert!(
+        out.status.success(),
+        "migrate: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let out = run(&["db", "down", "1"]);
+    assert!(
+        out.status.success(),
+        "down: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let out = run(&["db", "status"]);
+    assert!(
+        out.status.success(),
+        "status: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let out = run(&["db", "migrate"]);
+    assert!(
+        out.status.success(),
+        "re-migrate: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let out = run(&["db", "truncate"]);
+    assert!(
+        out.status.success(),
+        "truncate: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let out = run(&["db", "reset"]);
+    assert!(
+        out.status.success(),
+        "reset: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+
+    // 2. CLI health command against an unused port returns non-zero without connecting to DB.
+    let health = run(&["health", "--port", "1"]);
+    assert!(!health.status.success());
+
+    // 3. App::context with WorkerMode::BackgroundQueue registers DownloadWorker & BulkWorker (app.rs L228-230, L700-703).
+    let mut cfg = axa::config::Config::from_env(
+        &axa::environment::Environment::Test,
+        &axa::config::Defaults::default(),
+    )
+    .unwrap();
+    cfg.database.uri = url.clone();
+    cfg.workers = axa::worker::WorkerMode::BackgroundQueue;
+    let ctx =
+        project_portfolio_management::app::App::context(axa::environment::Environment::Test, cfg)
+            .await
+            .unwrap();
+    assert!(ctx.queue_provider.is_some());
+    drop(ctx);
+
+    let _ = std::fs::remove_dir_all(&search_path);
+    db.drop_it().await;
+}

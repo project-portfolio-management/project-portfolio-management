@@ -310,6 +310,36 @@ impl Model {
         Ok(chain)
     }
 
+    /// Same as [`Self::ancestor_pids`], running on an open transaction so cycle checks stay serialized with reparenting.
+    ///
+    /// # Errors
+    ///
+    /// Propagates database errors.
+    pub async fn ancestor_pids_on(tx: &mut crate::db::Tx, start: Uuid) -> Result<Vec<Uuid>> {
+        const MAX_DEPTH: usize = 64;
+        let mut chain = Vec::new();
+        let mut cursor = Some(start);
+        while let Some(pid) = cursor {
+            if chain.len() >= MAX_DEPTH {
+                break;
+            }
+            let row: Option<Option<Uuid>> = sqlx::query_scalar(
+                "SELECT parent_pid FROM plans WHERE pid = $1 AND deleted_at IS NULL LIMIT 1",
+            )
+            .bind(pid)
+            .fetch_optional(tx.conn())
+            .await?;
+            match row.flatten() {
+                Some(parent) => {
+                    chain.push(parent);
+                    cursor = Some(parent);
+                }
+                None => cursor = None,
+            }
+        }
+        Ok(chain)
+    }
+
     /// Case-insensitive substring search on the denormalized `name`, over
     /// active rows (Postgres `ILIKE '%q%'`, wildcards escaped). Full-text
     /// / fuzzy search over the JSONB payload via Tantivy is deferred

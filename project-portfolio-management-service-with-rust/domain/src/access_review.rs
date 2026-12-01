@@ -9,7 +9,7 @@
 
 use std::collections::BTreeMap;
 
-use crate::datetime::Date;
+use crate::datetime::{Date, Timestamp};
 use uuid::Uuid;
 
 /// The default age, in calendar days, after which a standing grant is flagged for review.
@@ -30,6 +30,8 @@ pub struct Entry {
     pub action: String,
     /// The day it was recorded.
     pub recorded_on: Date,
+    /// When the row was recorded, used to break same-day ties against confirmations.
+    pub recorded_at: Option<Timestamp>,
     /// Who recorded it.
     pub recorded_by: Option<String>,
     /// A note.
@@ -51,6 +53,8 @@ pub struct Confirmation {
     pub access: String,
     /// The day it was confirmed.
     pub confirmed_on: Date,
+    /// When the confirmation was recorded, used to break same-day ties against re-grants.
+    pub confirmed_at: Option<Timestamp>,
     /// Who confirmed it.
     pub confirmed_by: Option<String>,
 }
@@ -102,12 +106,16 @@ pub fn standing(
             let confirmation = confirmations
                 .iter()
                 .filter(|c| {
+                    let on_or_after = match (c.confirmed_at, e.recorded_at) {
+                        (Some(ca), Some(ra)) if c.confirmed_on == e.recorded_on => ca >= ra,
+                        _ => c.confirmed_on >= e.recorded_on,
+                    };
                     c.plan_pid == e.plan_pid
                         && c.person_ref == e.person_ref
                         && c.access.trim().to_lowercase() == access
-                        && c.confirmed_on >= e.recorded_on
+                        && on_or_after
                 })
-                .max_by_key(|c| (c.confirmed_on, c.id))
+                .max_by_key(|c| (c.confirmed_on, c.confirmed_at, c.id))
                 .cloned();
             let reviewed = confirmation
                 .as_ref()
@@ -185,6 +193,7 @@ mod tests {
             access: access.into(),
             action: action.into(),
             recorded_on: on,
+            recorded_at: None,
             recorded_by: Some("person:admin".into()),
             note: None,
         }
@@ -251,6 +260,7 @@ mod tests {
             person_ref: person.into(),
             access: access.into(),
             confirmed_on: on,
+            confirmed_at: None,
             confirmed_by: Some("person:reviewer".into()),
         }
     }
@@ -291,6 +301,28 @@ mod tests {
         let s = standing(&regrant, &old, day(6, 2), 183);
         assert!(s[0].confirmation.is_none());
         assert_eq!(s[0].review_age_calendar_days, 1);
+    }
+
+    #[test]
+    fn a_same_day_regrant_discards_an_earlier_confirmation_from_that_day() {
+        let t1 = Timestamp::from_timestamp(1_770_000_100, 0).unwrap();
+        let t2 = Timestamp::from_timestamp(1_770_000_200, 0).unwrap();
+        let t3 = Timestamp::from_timestamp(1_770_000_300, 0).unwrap();
+        let t4 = Timestamp::from_timestamp(1_770_000_400, 0).unwrap();
+        let same_day = day(6, 1);
+        let mut g1 = entry(1, "person:a", "edit", "granted", same_day);
+        g1.recorded_at = Some(t1);
+        let mut c1 = confirmed(1, "person:a", "edit", same_day);
+        c1.confirmed_at = Some(t2);
+        let mut r1 = entry(2, "person:a", "edit", "revoked", same_day);
+        r1.recorded_at = Some(t3);
+        let mut g2 = entry(3, "person:a", "edit", "granted", same_day);
+        g2.recorded_at = Some(t4);
+        let s = standing(&[g1, r1, g2], &[c1], same_day, 183);
+        assert!(
+            s[0].confirmation.is_none(),
+            "confirmation before same-day revoke+regrant must not attach to the new grant"
+        );
     }
 
     #[test]

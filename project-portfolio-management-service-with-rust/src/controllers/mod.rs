@@ -920,4 +920,33 @@ mod within_a_range {
         }
         assert!(within(Some(-1_i64), "months", (1, 24), 6).is_err());
     }
+
+    #[test]
+    fn model_not_found_and_or_overflow_cover_error_paths() {
+        use super::{audit_failed, model_not_found, or_overflow};
+        assert_eq!(
+            model_not_found(axa::model::ModelError::EntityNotFound)
+                .into_response()
+                .status(),
+            StatusCode::NOT_FOUND
+        );
+        assert_eq!(
+            model_not_found(axa::model::ModelError::Message("boom".into()))
+                .into_response()
+                .status(),
+            StatusCode::INTERNAL_SERVER_ERROR
+        );
+        assert_eq!(or_overflow(Some(42_i64), "total").unwrap(), 42);
+        assert_eq!(
+            or_overflow::<i64>(None, "total")
+                .unwrap_err()
+                .into_response()
+                .status(),
+            StatusCode::INTERNAL_SERVER_ERROR
+        );
+        assert_eq!(
+            audit_failed("disk full").into_response().status(),
+            StatusCode::INTERNAL_SERVER_ERROR
+        );
+    }
 }

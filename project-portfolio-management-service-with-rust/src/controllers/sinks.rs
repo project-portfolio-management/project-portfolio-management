@@ -102,31 +102,48 @@ async fn send_http(sink: &notification_sinks::Model, note: &Note<'_>) -> Outcome
     if !rules::destination_url_ok(&sink.destination, loop_ok) {
         return Outcome::Failed("the destination is no longer permitted".to_string());
     }
-    // DNS, again, at send time: a name that now points inside is refused.
-    if let Ok(url) = reqwest::Url::parse(&sink.destination)
+    // DNS, again, at send time: resolve, check every address, and pin those validated
+    // addresses on the HTTP client so DNS rebinding cannot redirect the connection.
+    let pinned_client = if let Ok(url) = reqwest::Url::parse(&sink.destination)
         && let Some(host) = url.host_str()
         && host.trim_matches(['[', ']']).parse::<IpAddr>().is_err()
     {
         let port = url.port_or_known_default().unwrap_or(443);
         match tokio::net::lookup_host((host.to_string(), port)).await {
             Ok(addrs) => {
-                let ips: Vec<IpAddr> = addrs.map(|a| a.ip()).collect();
+                let resolved: Vec<std::net::SocketAddr> = addrs.collect();
+                let ips: Vec<IpAddr> = resolved.iter().map(std::net::SocketAddr::ip).collect();
                 if !rules::resolved_ok(&ips, loop_ok) {
                     return Outcome::Failed(
                         "the destination resolves to a non-public address".to_string(),
                     );
                 }
+                axa::tls::install_provider();
+                match reqwest::Client::builder()
+                    .timeout(Duration::from_secs(10))
+                    .redirect(reqwest::redirect::Policy::none())
+                    .resolve_to_addrs(host, &resolved)
+                    .build()
+                {
+                    Ok(c) => Some(c),
+                    Err(error) => return Outcome::Retry(error.to_string()),
+                }
             }
             Err(e) => return Outcome::Retry(format!("dns: {e}")),
         }
-    }
+    } else {
+        None
+    };
     let (body, ctype) = match rules::render(&sink.kind, note, &sink.settings) {
         Ok(b) => b,
         Err(e) => return Outcome::Failed(e),
     };
-    let client = match crate::webhooks::client() {
-        Ok(client) => client,
-        Err(error) => return Outcome::Retry(error.to_string()),
+    let client = match pinned_client.as_ref() {
+        Some(c) => c,
+        None => match crate::webhooks::client() {
+            Ok(client) => client,
+            Err(error) => return Outcome::Retry(error.to_string()),
+        },
     };
     let mut req = client
         .post(&sink.destination)
@@ -195,16 +212,32 @@ pub struct Dispatched {
 /// Propagates database errors; a delivery's own failure is recorded on it.
 pub async fn run_due(ctx: &AppContext, limit: u64) -> Result<Dispatched> {
     let now = Timestamp::now();
+    // Claim due rows with SKIP LOCKED and lease next_attempt_at forward by 60s so overlapping
+    // ticks or multiple replicas cannot deliver the same notification twice.
+    let lease_until = now
+        .checked_add_signed(crate::datetime::Duration::seconds(60))
+        .unwrap_or(now);
+    let mut claim_tx = crate::db::begin(ctx).await?;
     let due: Vec<sink_deliveries::Model> = sqlx::query_as(
         "SELECT * FROM sink_deliveries
          WHERE status = 'pending' AND next_attempt_at <= $1
          ORDER BY id
-         LIMIT $2",
+         LIMIT $2
+         FOR UPDATE SKIP LOCKED",
     )
     .bind(now)
     .bind(i64::try_from(limit).unwrap_or(i64::MAX))
-    .fetch_all(crate::db::pool(ctx))
+    .fetch_all(claim_tx.conn())
     .await?;
+    if !due.is_empty() {
+        let ids: Vec<i64> = due.iter().map(|d| d.id).collect();
+        sqlx::query("UPDATE sink_deliveries SET next_attempt_at = $1 WHERE id = ANY($2)")
+            .bind(lease_until)
+            .bind(&ids)
+            .execute(claim_tx.conn())
+            .await?;
+    }
+    claim_tx.commit().await?;
     let mut out = Dispatched::default();
     for d in due {
         let sink: Option<notification_sinks::Model> = sqlx::query_as(
@@ -376,18 +409,29 @@ async fn add_sink(
             rules::MAX_PER_PERSON
         )));
     }
+    let mut tx = crate::db::begin(&ctx).await?;
     let row: notification_sinks::Model = sqlx::query_as(
         "INSERT INTO notification_sinks (pid, sub, kind, destination, settings, enabled, deleted_at)
          VALUES ($1, $2, $3, $4, $5, true, NULL)
          RETURNING *",
     )
     .bind(Uuid::new_v4())
-    .bind(sub)
+    .bind(&sub)
     .bind(b.kind.as_str())
     .bind(b.destination.trim())
     .bind(settings)
-    .fetch_one(crate::db::pool(&ctx))
+    .fetch_one(tx.conn())
     .await?;
+    crate::models::audit_logs::Model::record_on(
+        tx.conn(),
+        row.pid,
+        "notification_sink_created",
+        Some(&claims.sub),
+        Some(serde_json::json!({ "kind": row.kind })),
+    )
+    .await
+    .map_err(super::audit_failed)?;
+    tx.commit().await?;
     format::json(view(&row))
 }
 
@@ -429,14 +473,25 @@ async fn delete_sink(
 ) -> Result<Response> {
     let sub = user_id(&claims.sub)?;
     let row = own_sink(&ctx, &sub, &pid).await?;
+    let mut tx = crate::db::begin(&ctx).await?;
     // `fetch_one`: an update that finds no row is an error, as before SQ-1.
     sqlx::query_scalar::<_, i64>(
         "UPDATE notification_sinks SET deleted_at = $1 WHERE id = $2 RETURNING id",
     )
     .bind(crate::datetime::OffsetDateTime::from(Timestamp::now()))
     .bind(row.id)
-    .fetch_one(crate::db::pool(&ctx))
+    .fetch_one(tx.conn())
     .await?;
+    crate::models::audit_logs::Model::record_on(
+        tx.conn(),
+        row.pid,
+        "notification_sink_deleted",
+        Some(&claims.sub),
+        None,
+    )
+    .await
+    .map_err(super::audit_failed)?;
+    tx.commit().await?;
     format::empty_json()
 }
 

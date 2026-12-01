@@ -96,8 +96,7 @@ async fn set_members(
     sqlx::query("DELETE FROM skill_pool_members WHERE pool_pid = $1")
         .bind(pool)
         .execute(tx.ex())
-        .await
-        .map_err(|e| db_err(&e))?;
+        .await?;
     for (kind, values) in [("role", roles), ("skill", skills)] {
         let mut seen = BTreeSet::new();
         for v in values {
@@ -126,7 +125,7 @@ async fn members_of(ctx: &AppContext, pool: Uuid) -> Result<Vec<members::Model>>
         .bind(pool)
         .fetch_all(crate::db::pool(ctx))
         .await
-        .map_err(|e| db_err(&e))
+        .map_err(Error::from)
 }
 
 /// A pool by pid.
@@ -135,7 +134,7 @@ async fn find_pool(ctx: &AppContext, pid: Uuid) -> Result<Option<pools::Model>> 
         .bind(pid)
         .fetch_optional(crate::db::pool(ctx))
         .await
-        .map_err(|e| db_err(&e))
+        .map_err(Error::from)
 }
 
 /// Render a pool and its roles and skills (sorted, so the output is stable) as the API's JSON shape; `peer_pool_ref` is null when unlinked.
@@ -163,7 +162,7 @@ async fn create_pool(
     if name.chars().count() < 2 || name.chars().count() > 120 {
         return Err(unprocessable("name must be 2 to 120 characters"));
     }
-    let mut tx = crate::db::begin(&ctx).await.map_err(|e| db_err(&e))?;
+    let mut tx = crate::db::begin(&ctx).await?;
     let row: pools::Model = sqlx::query_as(
         "INSERT INTO skill_pools (pid, name, active) VALUES ($1, $2, $3) RETURNING *",
     )
@@ -182,8 +181,8 @@ async fn create_pool(
         None,
     )
     .await
-    .map_err(|e| Error::string(&e.to_string()))?;
-    tx.commit().await.map_err(|e| db_err(&e))?;
+    .map_err(super::audit_failed)?;
+    tx.commit().await?;
     let ms = members_of(&ctx, row.pid).await?;
     format::json(pool_json(&row, &ms))
 }
@@ -211,29 +210,26 @@ async fn update_pool(
     Json(b): Json<UpdatePool>,
 ) -> Result<Response> {
     let row = find_pool(&ctx, pid).await?.ok_or(Error::NotFound)?;
-    let mut tx = crate::db::begin(&ctx).await.map_err(|e| db_err(&e))?;
+    let mut tx = crate::db::begin(&ctx).await?;
     // With no `active` given, the row is read back unchanged (as the empty update did before SQ-1).
     let row: pools::Model = if let Some(active) = b.active {
         sqlx::query_as("UPDATE skill_pools SET active = $1 WHERE id = $2 RETURNING *")
             .bind(active)
             .bind(row.id)
             .fetch_one(tx.conn())
-            .await
-            .map_err(|e| db_err(&e))?
+            .await?
     } else {
         sqlx::query_as("SELECT * FROM skill_pools WHERE id = $1 LIMIT 1")
             .bind(row.id)
             .fetch_one(tx.conn())
-            .await
-            .map_err(|e| db_err(&e))?
+            .await?
     };
     if b.roles.is_some() || b.skills.is_some() {
         let current: Vec<members::Model> =
             sqlx::query_as("SELECT * FROM skill_pool_members WHERE pool_pid = $1")
                 .bind(pid)
                 .fetch_all(tx.conn())
-                .await
-                .map_err(|e| db_err(&e))?;
+                .await?;
         let keep = |k: &str| -> Vec<String> {
             current
                 .iter()
@@ -247,8 +243,8 @@ async fn update_pool(
     }
     AuditModel::record_on(tx.conn(), pid, "skill_pool_updated", caller.actor(), None)
         .await
-        .map_err(|e| Error::string(&e.to_string()))?;
-    tx.commit().await.map_err(|e| db_err(&e))?;
+        .map_err(super::audit_failed)?;
+    tx.commit().await?;
     let ms = members_of(&ctx, pid).await?;
     format::json(pool_json(&row, &ms))
 }
@@ -258,13 +254,11 @@ async fn update_pool(
 async fn list_pools(State(ctx): State<AppContext>) -> Result<Response> {
     let mut ps: Vec<pools::Model> = sqlx::query_as("SELECT * FROM skill_pools")
         .fetch_all(crate::db::pool(&ctx))
-        .await
-        .map_err(|e| db_err(&e))?;
+        .await?;
     ps.sort_by_key(|p| p.name.to_lowercase());
     let ms: Vec<members::Model> = sqlx::query_as("SELECT * FROM skill_pool_members")
         .fetch_all(crate::db::pool(&ctx))
-        .await
-        .map_err(|e| db_err(&e))?;
+        .await?;
     format::json(
         serde_json::json!({ "skill_pools": ps.iter().map(|p| pool_json(p, &ms)).collect::<Vec<_>>() }),
     )
@@ -309,7 +303,7 @@ async fn set_peer_link(
         .peer_pool_ref
         .clone()
         .filter(|o| Some(o) != peer.as_ref());
-    let mut tx = crate::db::begin(&ctx).await.map_err(|e| db_err(&e))?;
+    let mut tx = crate::db::begin(&ctx).await?;
     let row: pools::Model =
         sqlx::query_as("UPDATE skill_pools SET peer_pool_ref = $1 WHERE id = $2 RETURNING *")
             .bind(peer)
@@ -319,8 +313,8 @@ async fn set_peer_link(
             .map_err(|e| db_err(&e))?;
     AuditModel::record_on(tx.conn(), pid, action, caller.actor(), None)
         .await
-        .map_err(|e| Error::string(&e.to_string()))?;
-    tx.commit().await.map_err(|e| db_err(&e))?;
+        .map_err(super::audit_failed)?;
+    tx.commit().await?;
     let ms = members_of(&ctx, pid).await?;
     let mut out = pool_json(&row, &ms);
     if let Some(old) = before {
@@ -355,8 +349,7 @@ async fn withdraw_on_unlink(
     .bind(0_i64)
     .bind(i64::try_from(WITHDRAWALS_MAX).unwrap_or(i64::MAX))
     .fetch_all(crate::db::pool(ctx))
-    .await
-    .map_err(|e| db_err(&e))?;
+    .await?;
     let unlinked_at = crate::datetime::Timestamp::now();
     let base = bridge::base_url();
     let bearer = bridge::bearer_of(headers);
@@ -532,8 +525,7 @@ async fn set_commitment(
         )
         .bind(op)
         .fetch_optional(crate::db::pool(&ctx))
-        .await
-        .map_err(|e| db_err(&e))?
+        .await?
         .filter(|o| o.active)
         .ok_or_else(|| unprocessable("organization_pid is not an active organization"))?;
         org_pid = Some(o.pid);
@@ -545,8 +537,7 @@ async fn set_commitment(
         .bind(l)
         .bind(true)
         .fetch_optional(crate::db::pool(&ctx))
-        .await
-        .map_err(|e| db_err(&e))?
+        .await?
     {
         org_pid = Some(o.pid);
         label = Some(o.name);
@@ -578,15 +569,14 @@ async fn set_commitment(
         .bind(o)
         .fetch_optional(crate::db::pool(&ctx))
         .await,
-    }
-    .map_err(|e| db_err(&e))?;
+    }?;
     let note = b
         .note
         .map(|n| n.trim().to_string())
         .filter(|n| !n.is_empty());
     let actor = caller.actor().map(str::to_string);
     // The commitment and its audit row in one transaction (before SQ-1 batch 5 they were two statements on the pool).
-    let mut tx = crate::db::begin(&ctx).await.map_err(|e| db_err(&e))?;
+    let mut tx = crate::db::begin(&ctx).await?;
     let row: commitments::Model = if let Some(e) = existing {
         sqlx::query_as(
             "UPDATE capacity_commitments
@@ -602,8 +592,7 @@ async fn set_commitment(
         .bind(actor)
         .bind(e.id)
         .fetch_one(tx.conn())
-        .await
-        .map_err(|e| db_err(&e))?
+        .await?
     } else {
         sqlx::query_as(
             "INSERT INTO capacity_commitments
@@ -624,8 +613,7 @@ async fn set_commitment(
         .bind(note)
         .bind(actor)
         .fetch_one(tx.conn())
-        .await
-        .map_err(|e| db_err(&e))?
+        .await?
     };
     AuditModel::record_on(
         tx.conn(),
@@ -635,8 +623,8 @@ async fn set_commitment(
         Some(serde_json::json!({ "pool": b.pool_pid, "kind": b.kind, "month": b.month, "committed_milli_fte": committed })),
     )
     .await
-    .map_err(|e| Error::string(&e.to_string()))?;
-    tx.commit().await.map_err(|e| db_err(&e))?;
+    .map_err(super::audit_failed)?;
+    tx.commit().await?;
     let mut out = commitment_json(&row);
     if b.kind == "demand"
         && let Some(peer) = pool.peer_pool_ref.clone()
@@ -672,8 +660,7 @@ async fn start_demand_send(
     .bind("demand")
     .bind(month)
     .fetch_all(crate::db::pool(ctx))
-    .await
-    .map_err(|e| db_err(&e))?
+    .await?
     .into_iter()
     .map(i64::from)
     .sum();
@@ -759,8 +746,7 @@ async fn record_send(
     .bind(outcome)
     .bind(detail)
     .execute(crate::db::pool(ctx))
-    .await
-    .map_err(|e| db_err(&e))?;
+    .await?;
     Ok(())
 }
 
@@ -784,8 +770,7 @@ async fn list_commitments(
         sqlx::query_as("SELECT * FROM capacity_commitments ORDER BY month LIMIT $1")
             .bind(1000_i64)
             .fetch_all(crate::db::pool(&ctx))
-            .await
-            .map_err(|e| db_err(&e))?;
+            .await?;
     let plans_of: Vec<Uuid> = rows
         .iter()
         .map(|r| r.plan_pid)
@@ -802,8 +787,7 @@ async fn list_commitments(
     let sends: HashMap<(Uuid, Uuid, Date), peer_demand_sends::Model> =
         sqlx::query_as::<_, peer_demand_sends::Model>("SELECT * FROM peer_demand_sends")
             .fetch_all(crate::db::pool(&ctx))
-            .await
-            .map_err(|e| db_err(&e))?
+            .await?
             .into_iter()
             .map(|s| ((s.pool_pid, s.plan_pid, s.month), s))
             .collect();
@@ -812,8 +796,7 @@ async fn list_commitments(
         "SELECT pid FROM skill_pools WHERE peer_pool_ref IS NOT NULL",
     )
     .fetch_all(crate::db::pool(&ctx))
-    .await
-    .map_err(|e| db_err(&e))?
+    .await?
     .into_iter()
     .collect();
     format::json(serde_json::json!({
@@ -868,8 +851,7 @@ pub(crate) async fn heatmap(
         "SELECT * FROM allocations WHERE deleted_at IS NULL",
     )
     .fetch_all(crate::db::pool(ctx))
-    .await
-    .map_err(|e| db_err(&e))?
+    .await?
     .iter()
     .filter(|a| include.contains(&a.plan_pid))
     .map(super::portfolio_resources::to_alloc)
@@ -877,8 +859,7 @@ pub(crate) async fn heatmap(
     let role_of: HashMap<String, String> =
         sqlx::query_as::<_, (String, String)>("SELECT person_ref, role FROM resource_roles")
             .fetch_all(crate::db::pool(ctx))
-            .await
-            .map_err(|e| db_err(&e))?
+            .await?
             .into_iter()
             .collect();
     let ranges = super::availability::all_ranges(ctx).await?;
@@ -904,12 +885,10 @@ pub(crate) async fn heatmap(
         sqlx::query_as("SELECT * FROM skill_pools WHERE active = $1")
             .bind(true)
             .fetch_all(crate::db::pool(ctx))
-            .await
-            .map_err(|e| db_err(&e))?;
+            .await?;
     let pool_members: Vec<members::Model> = sqlx::query_as("SELECT * FROM skill_pool_members")
         .fetch_all(crate::db::pool(ctx))
-        .await
-        .map_err(|e| db_err(&e))?;
+        .await?;
     // Linked pools take their supply from the workforce service (FB-2): asked now or as last received.
     let linked: Vec<(Uuid, String)> = all_pools
         .iter()
@@ -958,8 +937,7 @@ pub(crate) async fn heatmap(
         .collect();
     let rows: Vec<commitments::Model> = sqlx::query_as("SELECT * FROM capacity_commitments")
         .fetch_all(crate::db::pool(ctx))
-        .await
-        .map_err(|e| db_err(&e))?;
+        .await?;
     for r in rows.iter().filter(|r| include.contains(&r.plan_pid)) {
         let Some(&mi) = by_month.get(&r.month) else {
             continue;
@@ -1095,8 +1073,7 @@ async fn live(
     };
     let all: Vec<Uuid> = sqlx::query_scalar("SELECT pid FROM plans WHERE deleted_at IS NULL")
         .fetch_all(crate::db::pool(&ctx))
-        .await
-        .map_err(|e| db_err(&e))?;
+        .await?;
     let readable = super::plan_access::readable_plans(&ctx, &caller, &all).await;
     let read =
         crate::wpm_bridge::SupplyRead::live(caller.actor(), crate::wpm_bridge::bearer_of(&headers));
@@ -1115,4 +1092,23 @@ pub(crate) async fn pack_section(
 ) -> Result<serde_json::Value> {
     let from = cut_off.date_naive().with_day(1).unwrap_or_default();
     heatmap(ctx, include, from, 6, &crate::wpm_bridge::SupplyRead::Kept).await
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use axum::response::IntoResponse;
+
+    #[test]
+    fn db_err_maps_unique_constraints_to_conflict_and_others_to_internal() {
+        for needle in ["skill_pools_peer_pool_ref", "spm_once", "skill_pools_name"] {
+            let err = db_err(&sqlx::Error::Protocol(format!("duplicate key {needle}")));
+            assert_eq!(err.into_response().status(), StatusCode::CONFLICT);
+        }
+        let other = db_err(&sqlx::Error::Protocol("boom".into()));
+        assert_eq!(
+            other.into_response().status(),
+            StatusCode::INTERNAL_SERVER_ERROR
+        );
+    }
 }

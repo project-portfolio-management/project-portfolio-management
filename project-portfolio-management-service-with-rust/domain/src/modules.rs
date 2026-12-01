@@ -111,16 +111,67 @@ pub fn module_for_segment(segment: &str) -> Option<&'static str> {
         .map(|m| m.key)
 }
 
+/// Result of parsing `/api/plans/{uuid}/{segment}[/...]` for the module guard.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum PlanPath {
+    /// A plan-scoped sub-path: decoded plan pid and first segment after it.
+    Matched(Uuid, String),
+    /// Not a gated plan sub-path (e.g., `/api/plans/{uuid}`, `/api/plans/search`, or another prefix).
+    Unmatched,
+    /// Malformed percent-encoding under `/api/plans/`; guards must fail closed.
+    Malformed,
+}
+
+/// Percent-decode a single URI path segment; returns `None` on truncated/invalid hex or non-UTF-8.
+fn percent_decode_segment(raw: &str) -> Option<String> {
+    let bytes = raw.as_bytes();
+    let mut out = Vec::with_capacity(bytes.len());
+    let mut i = 0;
+    while i < bytes.len() {
+        if bytes[i] == b'%' {
+            let hi = (*bytes.get(i + 1)? as char).to_digit(16)?;
+            let lo = (*bytes.get(i + 2)? as char).to_digit(16)?;
+            out.push(u8::try_from((hi << 4) | lo).ok()?);
+            i += 3;
+        } else {
+            out.push(bytes[i]);
+            i += 1;
+        }
+    }
+    String::from_utf8(out).ok()
+}
+
 /// Split `/api/plans/{uuid}/{segment}[/...]` into the plan pid and the
-/// first segment after it. Anything else (including the bare plan record
-/// and `/api/plans/{uuid}`) is `None` — never gated.
+/// first segment after it, percent-decoding each segment first so encoded
+/// characters cannot bypass `modules_mw` (review checklist Security #3).
+/// Anything else (including the bare plan record and `/api/plans/{uuid}`)
+/// is [`PlanPath::Unmatched`]; malformed percent-encoding under `/api/plans/`
+/// returns [`PlanPath::Malformed`].
 #[must_use]
-pub fn parse_plan_path(path: &str) -> Option<(Uuid, &str)> {
-    let rest = path.strip_prefix("/api/plans/")?;
+pub fn parse_plan_path(path: &str) -> PlanPath {
+    let Some(rest) = path.strip_prefix("/api/plans/") else {
+        return PlanPath::Unmatched;
+    };
     let mut parts = rest.split('/');
-    let pid = Uuid::parse_str(parts.next()?).ok()?;
-    let segment = parts.next().filter(|s| !s.is_empty())?;
-    Some((pid, segment))
+    let Some(raw_pid) = parts.next() else {
+        return PlanPath::Unmatched;
+    };
+    let Some(decoded_pid) = percent_decode_segment(raw_pid) else {
+        return PlanPath::Malformed;
+    };
+    let Ok(pid) = Uuid::parse_str(&decoded_pid) else {
+        return PlanPath::Unmatched;
+    };
+    let Some(raw_segment) = parts.next().filter(|s| !s.is_empty()) else {
+        return PlanPath::Unmatched;
+    };
+    let Some(segment) = percent_decode_segment(raw_segment) else {
+        return PlanPath::Malformed;
+    };
+    if segment.is_empty() {
+        return PlanPath::Unmatched;
+    }
+    PlanPath::Matched(pid, segment)
 }
 
 /// Every problem with a requested module set (unknown keys, by name).
@@ -213,23 +264,43 @@ mod tests {
 
     #[test]
     fn plan_paths_parse_only_when_a_segment_follows_a_uuid() {
+        let uid = Uuid::parse_str(PID).unwrap();
         assert_eq!(
             parse_plan_path(&format!("/api/plans/{PID}/risks")),
-            Some((Uuid::parse_str(PID).unwrap(), "risks"))
+            PlanPath::Matched(uid, "risks".to_string())
         );
         assert_eq!(
-            parse_plan_path(&format!("/api/plans/{PID}/risks/abc")).map(|(_, s)| s),
-            Some("risks")
+            parse_plan_path(&format!("/api/plans/{PID}/risks/abc")),
+            PlanPath::Matched(uid, "risks".to_string())
+        );
+        // Percent-encoded UUID and segment must decode rather than bypass the guard.
+        let encoded_pid = format!("%{:02x}{}", PID.as_bytes()[0], &PID[1..]);
+        assert_eq!(
+            parse_plan_path(&format!("/api/plans/{encoded_pid}/%72isks")),
+            PlanPath::Matched(uid, "risks".to_string())
+        );
+        // Malformed percent-encoding under /api/plans/ fails closed.
+        assert_eq!(parse_plan_path("/api/plans/%ZZ/risks"), PlanPath::Malformed);
+        assert_eq!(
+            parse_plan_path(&format!("/api/plans/{PID}/%ZZ")),
+            PlanPath::Malformed
         );
         assert_eq!(
             parse_plan_path(&format!("/api/plans/{PID}")),
-            None,
+            PlanPath::Unmatched,
             "the record itself"
         );
-        assert_eq!(parse_plan_path(&format!("/api/plans/{PID}/")), None);
-        assert_eq!(parse_plan_path("/api/plans/search"), None, "not a uuid");
-        assert_eq!(parse_plan_path("/api/capacity"), None);
-        assert_eq!(parse_plan_path("/api/plans"), None);
+        assert_eq!(
+            parse_plan_path(&format!("/api/plans/{PID}/")),
+            PlanPath::Unmatched
+        );
+        assert_eq!(
+            parse_plan_path("/api/plans/search"),
+            PlanPath::Unmatched,
+            "not a uuid"
+        );
+        assert_eq!(parse_plan_path("/api/capacity"), PlanPath::Unmatched);
+        assert_eq!(parse_plan_path("/api/plans"), PlanPath::Unmatched);
     }
 
     #[test]

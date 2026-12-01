@@ -196,6 +196,30 @@ async fn the_public_reader_serves_only_what_was_published_from_an_open_plan() {
         assert_eq!(request.get(&format!("/api/public/roadmaps/private-roadmap-{tag}")).await.status_code(), 404);
 
         // Unpublished again: gone on the next read. And the reader can be turned off.
+        // Also cover category lookup, multi-item placement sorting, and NOINDEX header.
+        let cat: Value = as_lead(request.post("/api/roadmap-categories"))
+            .json(&json!({ "name": format!("Core {tag}") }))
+            .await
+            .json();
+        as_lead(request.put(&url))
+            .json(&json!({ "category_pid": cat["pid"] }))
+            .await
+            .assert_status_ok();
+        as_lead(request.post(&format!("{url}/items")))
+            .json(&json!({ "title": "Later item", "placement": "later" }))
+            .await
+            .assert_status_ok();
+        // SAFETY: own_process!() test; no other thread mutates this env var.
+        unsafe { std::env::set_var("PROJECT_PORTFOLIO_MANAGEMENT_PUBLIC_ROADMAPS_NOINDEX", "on") };
+        let with_cat = request.get(&public).await;
+        with_cat.assert_status_ok();
+        assert_eq!(with_cat.header("x-robots-tag"), "noindex");
+        let cat_body: Value = with_cat.json();
+        assert_eq!(cat_body["category"]["name"], format!("Core {tag}"));
+        assert_eq!(cat_body["items"].as_array().unwrap().len(), 2);
+        // SAFETY: as above.
+        unsafe { std::env::remove_var("PROJECT_PORTFOLIO_MANAGEMENT_PUBLIC_ROADMAPS_NOINDEX") };
+
         as_lead(request.put(&url)).json(&json!({ "published": false })).await.assert_status_ok();
         assert_eq!(request.get(&public).await.status_code(), 404);
         as_lead(request.put(&url)).json(&json!({ "published": true })).await.assert_status_ok();

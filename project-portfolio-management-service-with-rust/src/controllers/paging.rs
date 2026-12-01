@@ -105,7 +105,10 @@ pub async fn paging_mw(State(ctx): State<AppContext>, req: Request, next: Next) 
 
 #[cfg(test)]
 mod tests {
-    use super::names;
+    use super::*;
+    use axum::Router;
+    use axum::routing::get;
+    use tower::ServiceExt as _;
 
     #[test]
     fn offset_is_found_by_name_only() {
@@ -113,5 +116,58 @@ mod tests {
         assert!(names(Some("offset"), "offset"));
         assert!(!names(Some("tz_offset=2&q=offset"), "offset"));
         assert!(!names(None, "offset"));
+    }
+
+    #[tokio::test]
+    async fn paging_mw_passes_invalid_json_array_and_refuses_oversized_body() {
+        let pool = sqlx::postgres::PgPoolOptions::new()
+            .connect_lazy("postgres://nobody:nothing@127.0.0.1:1/none")
+            .unwrap();
+        let env = axa::Environment::Test;
+        let cfg = axa::config::Config::from_env(&env, &axa::config::Defaults::default()).unwrap();
+        let ctx = AppContext::new(env, pool, cfg);
+        let app = Router::new()
+            .route(
+                "/bad",
+                get(|| async {
+                    (
+                        [(header::CONTENT_TYPE, "application/json")],
+                        "[not valid json",
+                    )
+                }),
+            )
+            .route(
+                "/huge",
+                get(|| async {
+                    (
+                        [(header::CONTENT_TYPE, "application/json")],
+                        vec![b' '; MAX_BODY + 1],
+                    )
+                }),
+            )
+            .layer(axum::middleware::from_fn_with_state(ctx, paging_mw));
+
+        let bad_resp = app
+            .clone()
+            .oneshot(
+                axum::http::Request::builder()
+                    .uri("/bad")
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(bad_resp.status(), StatusCode::OK);
+
+        let huge_resp = app
+            .oneshot(
+                axum::http::Request::builder()
+                    .uri("/huge")
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(huge_resp.status(), StatusCode::INTERNAL_SERVER_ERROR);
     }
 }

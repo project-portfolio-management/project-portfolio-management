@@ -134,7 +134,7 @@ async fn create_schedule(
         Some(serde_json::json!({ "audience": b.audience, "day_of_month": b.day_of_month })),
     )
     .await
-    .map_err(|e| Error::string(&e.to_string()))?;
+    .map_err(super::audit_failed)?;
     tx.commit().await?;
     format::json(schedule_json(&row))
 }
@@ -215,7 +215,7 @@ async fn update_schedule(
         None,
     )
     .await
-    .map_err(|e| Error::string(&e.to_string()))?;
+    .map_err(super::audit_failed)?;
     tx.commit().await?;
     format::json(schedule_json(&row))
 }
@@ -366,7 +366,7 @@ async fn review(
         None,
     )
     .await
-    .map_err(|e| Error::string(&e.to_string()))?;
+    .map_err(super::audit_failed)?;
     tx.commit().await?;
     format::json(serde_json::json!({ "pid": row.pid, "reviewed": true }))
 }
@@ -471,7 +471,7 @@ async fn set_subscription(
         Some(serde_json::json!({ "audience": b.audience, "subscribed": b.subscribed })),
     )
     .await
-    .map_err(|e| Error::string(&e.to_string()))?;
+    .map_err(super::audit_failed)?;
     tx.commit().await?;
     format::json(serde_json::json!({ "audience": b.audience, "subscribed": b.subscribed }))
 }

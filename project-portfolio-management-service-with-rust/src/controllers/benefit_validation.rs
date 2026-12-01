@@ -145,7 +145,7 @@ async fn classify(
         Some(serde_json::json!({ "benefit": row.pid, "recurrence": b.recurrence, "classification": b.classification })),
     )
     .await
-    .map_err(|e| Error::string(&e.to_string()))?;
+    .map_err(super::audit_failed)?;
     tx.commit().await?;
     format::json(serde_json::json!({
         "benefit": row.pid, "recurrence": row.recurrence, "annualized_minor": row.annualized_minor,
@@ -323,7 +323,7 @@ async fn validate(
         Some(serde_json::json!({ "benefit": row.pid, "amount_minor": v.amount_minor })),
     )
     .await
-    .map_err(|e| Error::string(&e.to_string()))?;
+    .map_err(super::audit_failed)?;
     tx.commit().await?;
     format::json(serde_json::json!({
         "validation": v.pid, "benefit": row.pid, "amount_minor": v.amount_minor, "currency": v.currency,

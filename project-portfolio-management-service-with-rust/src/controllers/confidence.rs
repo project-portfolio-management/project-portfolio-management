@@ -156,7 +156,7 @@ async fn set_confidence(
         })),
     )
     .await
-    .map_err(|e| Error::string(&e.to_string()))?;
+    .map_err(super::audit_failed)?;
     // DP-3: reaching amber-red or red opens an exception; a worsening while one is open is recorded and
     // does not restart its clock; improving never closes it (only a decision does).
     let mut exception = None;
@@ -188,7 +188,7 @@ async fn set_confidence(
                     Some(serde_json::json!({ "from": open.worst_value, "to": b.value })),
                 )
                 .await
-                .map_err(|e| Error::string(&e.to_string()))?;
+                .map_err(super::audit_failed)?;
                 updated
             } else {
                 open
@@ -215,7 +215,7 @@ async fn set_confidence(
                 Some(serde_json::json!({ "plan_pid": plan.pid, "value": b.value })),
             )
             .await
-            .map_err(|e| Error::string(&e.to_string()))?;
+            .map_err(super::audit_failed)?;
             opened
         });
     }
@@ -439,7 +439,7 @@ async fn complete_exception(
         Some(serde_json::json!({ "complete": done })),
     )
     .await
-    .map_err(|e| Error::string(&e.to_string()))?;
+    .map_err(super::audit_failed)?;
     tx.commit().await?;
     format::json(exception_json(
         &saved,
@@ -501,7 +501,7 @@ async fn decide_exception(
         None,
     )
     .await
-    .map_err(|e| Error::string(&e.to_string()))?;
+    .map_err(super::audit_failed)?;
     tx.commit().await?;
     let now = exception_by_pid(&ctx, row.pid)
         .await?
@@ -581,7 +581,7 @@ async fn mark_aim(
         None,
     )
     .await
-    .map_err(|e| Error::string(&e.to_string()))?;
+    .map_err(super::audit_failed)?;
     tx.commit().await?;
     format::json(serde_json::json!({ "objective_pid": objective.pid, "strategic": b.strategic }))
 }
@@ -650,7 +650,7 @@ async fn set_primary(
         Some(serde_json::json!({ "objective_pid": b.objective_pid })),
     )
     .await
-    .map_err(|e| Error::string(&e.to_string()))?;
+    .map_err(super::audit_failed)?;
     tx.commit().await?;
     format::json(serde_json::json!({ "plan_pid": plan.pid, "primary_aim": b.objective_pid }))
 }

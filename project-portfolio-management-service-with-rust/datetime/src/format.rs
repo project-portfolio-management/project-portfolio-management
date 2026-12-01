@@ -269,5 +269,18 @@ mod tests {
         assert!(fmt::write(&mut String::new(), format_args!("{f}")).is_err());
         let f = Formatted::new(Fields::date(civil::date(2026, 1, 2)), "%Y-%m-%d 100%%");
         assert_eq!(f.to_string(), "2026-01-02 100%");
+        assert_eq!(format!("{f:?}"), "2026-01-02 100%");
+        let neg = Formatted::new(Fields::date(civil::date(-42, 3, 4)), "%Y-%m-%d");
+        assert_eq!(neg.to_string(), "-0042-03-04");
+        let mut s = String::new();
+        write_rfc3339(
+            &mut s,
+            civil::date(2026, 1, 2).at(3, 4, 5, 123_456_789),
+            0,
+            SecondsFormat::Millis,
+            true,
+        )
+        .unwrap();
+        assert_eq!(s, "2026-01-02T03:04:05.123Z");
     }
 }

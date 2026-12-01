@@ -427,12 +427,17 @@ fn derive_action_matrix() {
     ] {
         assert_eq!(derive_action(&Method::POST, path), Action::Destructive);
     }
-    // SEC-G6: a trailing slash must not downgrade a destructive POST.
+    // SEC-G6: a trailing slash or percent-encoded path must not downgrade a destructive POST.
     for path in [
         "/api/x/merge/",
         "/api/x/merge//",
         "/api/x/deduplicate/",
         "/api/x/import/",
+        "/api/plans/%6derge",
+        "/api/plans/merg%65/",
+        "/api/plans/%69mport",
+        "/api/plans/deduplicat%65",
+        "/api/plans/%ZZ",
     ] {
         assert_eq!(
             derive_action(&Method::POST, path),
@@ -440,6 +445,11 @@ fn derive_action_matrix() {
             "{path}"
         );
     }
+    assert!(!enforcement::is_public_path("/api/feeds/%2e%2e/plans"));
+    assert!(!enforcement::is_public_path(
+        "/api/public/roadmaps/../plans"
+    ));
+    assert!(!enforcement::is_public_path("/api/feeds/%ZZ"));
     assert_eq!(derive_action(&Method::POST, "/api/projects"), Action::Write);
     assert_eq!(
         derive_action(&Method::POST, "/api/projects/check-duplicates"),

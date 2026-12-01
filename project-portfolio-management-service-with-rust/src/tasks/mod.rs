@@ -1,5 +1,8 @@
 //! CLI tasks (extension point).
 
+/// `deployment_rename` — rename this database's stored deployment identity (SA-21, SA-R13 rule 5).
+pub mod deployment_rename;
+
 /// `dhcw_roadmaps_apply` — write the DHCW roadmap spreadsheet onto existing Product plans, unpublished (RE-5).
 pub mod dhcw_roadmaps_apply;
 

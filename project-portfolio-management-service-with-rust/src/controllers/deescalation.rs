@@ -78,8 +78,7 @@ fn has_role(caller: &MaybeAuthUser, role: &str) -> bool {
 async fn readable(ctx: &AppContext, caller: &MaybeAuthUser) -> Result<HashSet<Uuid>> {
     let all: Vec<Uuid> = sqlx::query_scalar("SELECT pid FROM plans WHERE deleted_at IS NULL")
         .fetch_all(crate::db::pool(ctx))
-        .await
-        .map_err(|e| db_err(&e))?;
+        .await?;
     Ok(super::plan_access::readable_plans(ctx, caller, &all).await)
 }
 
@@ -137,8 +136,7 @@ async fn create(
 async fn list(State(ctx): State<AppContext>) -> Result<Response> {
     let rows: Vec<scorecards::Model> = sqlx::query_as("SELECT * FROM scorecards ORDER BY name")
         .fetch_all(crate::db::pool(&ctx))
-        .await
-        .map_err(|e| db_err(&e))?;
+        .await?;
     format::json(
         json!({ "scorecards": rows.iter().map(|r| json!({ "pid": r.pid, "name": r.name, "for_deescalation": r.for_deescalation, "active": r.active })).collect::<Vec<_>>() }),
     )
@@ -157,8 +155,7 @@ async fn find_scorecard(ctx: &AppContext, pid: &str) -> Result<scorecards::Model
     sqlx::query_as("SELECT * FROM scorecards WHERE pid = $1 LIMIT 1")
         .bind(pid)
         .fetch_optional(crate::db::pool(ctx))
-        .await
-        .map_err(|e| db_err(&e))?
+        .await?
         .ok_or(Error::NotFound)
 }
 
@@ -185,8 +182,7 @@ async fn set_kpis(
         sqlx::query_scalar("SELECT pid FROM kpis WHERE pid = ANY($1) AND deleted_at IS NULL")
             .bind(&wanted)
             .fetch_all(crate::db::pool(&ctx))
-            .await
-            .map_err(|e| db_err(&e))?;
+            .await?;
     // A hidden KPI gets the answer of one that does not exist, and stays on the card: the caller cannot see to remove it.
     let hidden: Vec<Uuid> = super::plan_access::HiddenScope::of(&ctx, &caller)
         .await?
@@ -203,8 +199,7 @@ async fn set_kpis(
         .bind(sc.pid)
         .bind(&hidden)
         .execute(tx.conn())
-        .await
-        .map_err(|e| db_err(&e))?;
+        .await?;
     for k in &wanted {
         insert_member(&mut tx, sc.pid, *k).await?;
     }
@@ -230,8 +225,7 @@ async fn insert_member(tx: &mut crate::db::Tx, scorecard: Uuid, kpi: Uuid) -> Re
     .bind(scorecard)
     .bind(kpi)
     .fetch_one(tx.conn())
-    .await
-    .map_err(|e| db_err(&e))?;
+    .await?;
     Ok(())
 }
 
@@ -308,8 +302,7 @@ async fn from_template(
         .bind(p.red_value)
         .bind(key)
         .fetch_one(tx.conn())
-        .await
-        .map_err(|e| db_err(&e))?;
+        .await?;
         insert_member(&mut tx, sc.pid, k).await?;
         made.push(k);
     }
@@ -339,14 +332,12 @@ async fn kpi_rows(
     )
     .bind(sc.pid)
     .fetch_all(crate::db::pool(ctx))
-    .await
-    .map_err(|e| db_err(&e))?;
+    .await?;
     let all: Vec<kpis::Model> =
         sqlx::query_as("SELECT * FROM kpis WHERE pid = ANY($1) AND deleted_at IS NULL")
             .bind(&ids)
             .fetch_all(crate::db::pool(ctx))
-            .await
-            .map_err(|e| db_err(&e))?;
+            .await?;
     let by: HashMap<Uuid, kpis::Model> = all.into_iter().map(|k| (k.pid, k)).collect();
     let mut hidden = 0;
     let mut rows = Vec::new();
@@ -363,8 +354,7 @@ async fn kpi_rows(
         )
         .bind(k.pid)
         .fetch_all(crate::db::pool(ctx))
-        .await
-        .map_err(|e| db_err(&e))?;
+        .await?;
         let mut per = Vec::new();
         for (i, q) in quarters.iter().enumerate() {
             let latest = readings
@@ -463,8 +453,7 @@ async fn set_level(
     .bind(caller.actor())
     .bind(crate::tz::deployment_today())
     .fetch_one(tx.conn())
-    .await
-    .map_err(|e| db_err(&e))?;
+    .await?;
     AuditModel::record_on(
         tx.conn(),
         row.pid,
@@ -504,8 +493,7 @@ async fn add_criterion(
     .bind(Uuid::new_v4())
     .bind(b.criterion.trim())
     .fetch_one(tx.conn())
-    .await
-    .map_err(|e| db_err(&e))?;
+    .await?;
     AuditModel::record_on(
         tx.conn(),
         row.pid,
@@ -546,8 +534,7 @@ async fn set_evidence(
         sqlx::query_as("SELECT * FROM deescalation_criteria WHERE pid = $1 LIMIT 1")
             .bind(pid)
             .fetch_optional(crate::db::pool(&ctx))
-            .await
-            .map_err(|e| db_err(&e))?
+            .await?
             .ok_or(Error::NotFound)?;
     let Some(q) = Quarter::parse(&b.quarter) else {
         return Err(unprocessable("quarter must be YYYY-Qn"));
@@ -585,8 +572,7 @@ async fn set_evidence(
     .bind(caller.actor())
     .bind(crate::tz::deployment_today())
     .fetch_one(tx.conn())
-    .await
-    .map_err(|e| db_err(&e))?;
+    .await?;
     AuditModel::record_on(
         tx.conn(),
         c.pid,
@@ -616,22 +602,18 @@ pub(crate) async fn tracker_view(
     let level: Option<levels::Model> =
         sqlx::query_as("SELECT * FROM escalation_levels ORDER BY id DESC LIMIT 1")
             .fetch_optional(crate::db::pool(ctx))
-            .await
-            .map_err(|e| db_err(&e))?;
+            .await?;
     let history: Vec<levels::Model> =
         sqlx::query_as("SELECT * FROM escalation_levels ORDER BY id DESC")
             .fetch_all(crate::db::pool(ctx))
-            .await
-            .map_err(|e| db_err(&e))?;
+            .await?;
     let criteria: Vec<crits::Model> =
         sqlx::query_as("SELECT * FROM deescalation_criteria WHERE active = TRUE ORDER BY id")
             .fetch_all(crate::db::pool(ctx))
-            .await
-            .map_err(|e| db_err(&e))?;
+            .await?;
     let evid: Vec<evidence::Model> = sqlx::query_as("SELECT * FROM criterion_evidence ORDER BY id")
         .fetch_all(crate::db::pool(ctx))
-        .await
-        .map_err(|e| db_err(&e))?;
+        .await?;
     let mut latest: HashMap<(Uuid, String), &evidence::Model> = HashMap::new();
     for e in &evid {
         latest.insert((e.criterion_pid, e.quarter.clone()), e);
@@ -639,8 +621,7 @@ pub(crate) async fn tracker_view(
     let sc: Option<scorecards::Model> =
         sqlx::query_as("SELECT * FROM scorecards WHERE for_deescalation = TRUE LIMIT 1")
             .fetch_optional(crate::db::pool(ctx))
-            .await
-            .map_err(|e| db_err(&e))?;
+            .await?;
     let (kpi_rows_v, hidden, mut inputs) = match &sc {
         Some(s) => kpi_rows(ctx, s, &qs, visible).await?,
         None => (Vec::new(), 0, vec![Vec::new(); qs.len()]),
@@ -721,4 +702,23 @@ pub(crate) async fn pack_section(ctx: &AppContext, include: &HashSet<Uuid>) -> R
         }
     }
     Ok(v)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use axum::response::IntoResponse;
+
+    #[test]
+    fn db_err_maps_scorecard_conflicts_and_generic_errors() {
+        for needle in ["sc_name", "sc_one_deescalation"] {
+            let err = db_err(&sqlx::Error::Protocol(format!("duplicate key {needle}")));
+            assert_eq!(err.into_response().status(), StatusCode::CONFLICT);
+        }
+        let other = db_err(&sqlx::Error::Protocol("boom".into()));
+        assert_eq!(
+            other.into_response().status(),
+            StatusCode::INTERNAL_SERVER_ERROR
+        );
+    }
 }

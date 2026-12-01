@@ -1526,5 +1526,51 @@ mod tests {
         let v = people_impact_at(Some(base), plan, None, None, None).await;
         assert_unknown(&v, "the request carried no bearer token to forward to WPM");
         assert!(seen.lock().unwrap().is_empty(), "nothing is called");
+
+        // Lowercase bearer prefix, non-UTF8 header, insecure URL, and unreachable send_demand.
+        let mut hdrs = axum::http::HeaderMap::new();
+        hdrs.insert(
+            axum::http::header::AUTHORIZATION,
+            axum::http::HeaderValue::from_static("bearer tok-lower"),
+        );
+        assert_eq!(bearer_of(&hdrs).as_deref(), Some("tok-lower"));
+        hdrs.insert(
+            axum::http::header::AUTHORIZATION,
+            axum::http::HeaderValue::from_bytes(&[0xff]).unwrap(),
+        );
+        assert!(bearer_of(&hdrs).is_none());
+
+        let v = people_impact_at(
+            Some("http://not-loopback.example.org".into()),
+            plan,
+            None,
+            None,
+            Some("t"),
+        )
+        .await;
+        assert_unknown(
+            &v,
+            "the worker service URL is not https:// (or http:// on loopback), or is not public in strict mode",
+        );
+
+        let ds = DemandSend {
+            base: "http://not-loopback.example.org".into(),
+            bearer: "t".into(),
+            peer_pool_ref: "pool-1".into(),
+            plan_pid: plan,
+            month: d("2026-10-01"),
+            fte_centi: 100,
+            peer_event_id: Uuid::new_v4().to_string(),
+            sent_at: Timestamp::now(),
+        };
+        assert_eq!(send_demand(&ds).await.0, "unreachable");
+        let ds_closed = DemandSend {
+            base: "http://127.0.0.1:9".into(),
+            ..ds
+        };
+        assert_eq!(
+            send_demand(&ds_closed).await,
+            ("unreachable", "WPM could not be reached".into())
+        );
     }
 }

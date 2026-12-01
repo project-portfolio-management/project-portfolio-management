@@ -401,50 +401,43 @@ async fn act_assign(
     action_value: &serde_json::Value,
     subject_kind: &str,
     subject_pid: Uuid,
-) -> (&'static str, serde_json::Value) {
+) -> Result<(&'static str, serde_json::Value)> {
     let Some(assignee) = action_str(action_value, "assignee_ref") else {
-        return ("failed", serde_json::json!({ "reason": "no assignee_ref" }));
+        return Ok(("failed", serde_json::json!({ "reason": "no assignee_ref" })));
     };
     if subject_kind != "task" {
-        return (
+        return Ok((
             "skipped",
             serde_json::json!({ "reason": "assign only applies to a task" }),
-        );
+        ));
     }
     let Ok(task) = find_live_task(ctx, subject_pid).await else {
-        return (
+        return Ok((
             "skipped",
             serde_json::json!({ "reason": "task no longer live" }),
-        );
+        ));
     };
     let previous = task.assignee_ref.clone();
     // `fetch_one`: an update that finds no row is an error, as before SQ-1.
-    let updated = sqlx::query_scalar::<_, i32>(
-        "UPDATE tasks SET assignee_ref = $1 WHERE id = $2 RETURNING id",
+    sqlx::query_scalar::<_, i32>("UPDATE tasks SET assignee_ref = $1 WHERE id = $2 RETURNING id")
+        .bind(&assignee)
+        .bind(task.id)
+        .fetch_one(crate::db::pool(ctx))
+        .await?;
+    cap_models::notify_on(
+        &mut crate::db::pool(ctx),
+        &assignee,
+        "task",
+        subject_pid,
+        "task_assigned",
+        &format!("Assigned to you by automation `{rule_name}`"),
     )
-    .bind(&assignee)
-    .bind(task.id)
-    .fetch_one(crate::db::pool(ctx))
-    .await;
-    match updated {
-        Ok(_) => {
-            cap_models::notify_on(
-                &mut crate::db::pool(ctx),
-                &assignee,
-                "task",
-                subject_pid,
-                "task_assigned",
-                &format!("Assigned to you by automation `{rule_name}`"),
-            )
-            .await
-            .ok();
-            (
-                "applied",
-                serde_json::json!({ "from": previous, "to": assignee }),
-            )
-        }
-        Err(e) => ("failed", serde_json::json!({ "reason": e.to_string() })),
-    }
+    .await
+    .ok();
+    Ok((
+        "applied",
+        serde_json::json!({ "from": previous, "to": assignee }),
+    ))
 }
 
 /// `set_task_status` — move the task itself.
@@ -456,27 +449,27 @@ async fn act_set_task_status(
     action_value: &serde_json::Value,
     subject_kind: &str,
     subject_pid: Uuid,
-) -> (&'static str, serde_json::Value) {
+) -> Result<(&'static str, serde_json::Value)> {
     let Some(status) = action_str(action_value, "status") else {
-        return ("failed", serde_json::json!({ "reason": "no status" }));
+        return Ok(("failed", serde_json::json!({ "reason": "no status" })));
     };
     if subject_kind != "task" {
-        return (
+        return Ok((
             "skipped",
             serde_json::json!({ "reason": "set_task_status only applies to a task" }),
-        );
+        ));
     }
     let Ok(task) = find_live_task(ctx, subject_pid).await else {
-        return (
+        return Ok((
             "skipped",
             serde_json::json!({ "reason": "task no longer live" }),
-        );
+        ));
     };
     if task.status == status {
-        return (
+        return Ok((
             "skipped",
             serde_json::json!({ "reason": "task already in that status" }),
-        );
+        ));
     }
     let from = task.status.clone();
     let first_done = task.done_at.is_none() && status == "done";
@@ -487,16 +480,13 @@ async fn act_set_task_status(
     } else {
         "UPDATE tasks SET status = $1, status_changed_at = $2 WHERE id = $3 RETURNING id"
     };
-    let updated = sqlx::query_scalar::<_, i32>(sql)
+    sqlx::query_scalar::<_, i32>(sql)
         .bind(&status)
         .bind(now)
         .bind(task.id)
         .fetch_one(crate::db::pool(ctx))
-        .await;
-    match updated {
-        Ok(_) => ("applied", serde_json::json!({ "from": from, "to": status })),
-        Err(e) => ("failed", serde_json::json!({ "reason": e.to_string() })),
-    }
+        .await?;
+    Ok(("applied", serde_json::json!({ "from": from, "to": status })))
 }
 
 /// `notify` — write one in-app notification.
@@ -506,12 +496,12 @@ async fn act_notify(
     action_value: &serde_json::Value,
     subject_kind: &str,
     subject_pid: Uuid,
-) -> (&'static str, serde_json::Value) {
+) -> Result<(&'static str, serde_json::Value)> {
     let Some(recipient) = action_str(action_value, "recipient_ref") else {
-        return (
+        return Ok((
             "failed",
             serde_json::json!({ "reason": "no recipient_ref" }),
-        );
+        ));
     };
     let message = action_str(action_value, "message")
         .unwrap_or_else(|| format!("Automation `{rule_name}` fired"));
@@ -523,15 +513,14 @@ async fn act_notify(
         "automation",
         &message,
     )
-    .await
+    .await?
     {
-        Ok(Some(_)) => ("applied", serde_json::json!({ "recipient_ref": recipient })),
+        Some(_) => Ok(("applied", serde_json::json!({ "recipient_ref": recipient }))),
         // The recipient switched this kind off (PL-5): not a failure.
-        Ok(None) => (
+        None => Ok((
             "skipped",
             serde_json::json!({ "recipient_ref": recipient, "reason": "recipient_opted_out" }),
-        ),
-        Err(e) => ("failed", serde_json::json!({ "reason": e.to_string() })),
+        )),
     }
 }
 
@@ -543,25 +532,25 @@ async fn act_schedule(
     subject_kind: &str,
     subject_pid: Uuid,
     actor: Option<&str>,
-) -> (&'static str, serde_json::Value) {
+) -> Result<(&'static str, serde_json::Value)> {
     let Some(action_kind) = action_str(action_value, "action_kind") else {
-        return ("failed", serde_json::json!({ "reason": "no action_kind" }));
+        return Ok(("failed", serde_json::json!({ "reason": "no action_kind" })));
     };
     let Some(days) = action_value
         .get("in_days")
         .and_then(serde_json::Value::as_i64)
     else {
-        return ("failed", serde_json::json!({ "reason": "no in_days" }));
+        return Ok(("failed", serde_json::json!({ "reason": "no in_days" })));
     };
     let Some(due_at) = crate::datetime::Duration::try_days(days)
         .and_then(|offset| crate::datetime::Timestamp::now().checked_add_signed(offset))
     else {
-        return (
+        return Ok((
             "failed",
             serde_json::json!({ "reason": "in_days is outside the range of dates" }),
-        );
+        ));
     };
-    match cap_models::schedule_on(
+    let row = cap_models::schedule_on(
         &mut crate::db::pool(ctx),
         cap_models::NewScheduledAction {
             subject_kind: subject_kind.to_string(),
@@ -573,17 +562,14 @@ async fn act_schedule(
             created_by: actor.map(std::string::ToString::to_string),
         },
     )
-    .await
-    {
-        Ok(row) => (
-            "applied",
-            serde_json::json!({
-                "scheduled_action_pid": row.pid.to_string(),
-                "due_at": row.due_at.to_rfc3339(),
-            }),
-        ),
-        Err(e) => ("failed", serde_json::json!({ "reason": e.to_string() })),
-    }
+    .await?;
+    Ok((
+        "applied",
+        serde_json::json!({
+            "scheduled_action_pid": row.pid.to_string(),
+            "due_at": row.due_at.to_rfc3339(),
+        }),
+    ))
 }
 
 /// The shared context every action of one matched rule's firing needs
@@ -602,15 +588,13 @@ struct FiringContext<'a> {
     actor: Option<&'a str>,
 }
 
-/// Apply one action of a matched rule and return the run outcome and its detail (`applied`, `skipped` or `failed`, with a reason on failure). Dispatches on the action kind; an unknown kind fails rather than being ignored.
-/// Called once per element of the rule's `actions` array, each independently
-/// logged (FR-32).
-async fn apply_action(
+/// Fallible core of [`apply_action`]; database errors are converted once at the caller boundary.
+async fn apply_action_inner(
     ctx: &AppContext,
     firing: &FiringContext<'_>,
     action: &rules::ParsedAction,
     action_index: i32,
-) -> (&'static str, serde_json::Value) {
+) -> Result<(&'static str, serde_json::Value)> {
     let (rule, fact, subject_kind, subject_pid, actor) = (
         firing.rule,
         firing.fact,
@@ -637,23 +621,38 @@ async fn apply_action(
         }
         "add_label" => {
             let Some(label) = action_str(&action.value, "label") else {
-                return ("failed", serde_json::json!({ "reason": "no label" }));
+                return Ok(("failed", serde_json::json!({ "reason": "no label" })));
             };
-            match add_plan_label(ctx, fact.plan_pid, &label).await {
-                Ok(true) => ("applied", serde_json::json!({ "label": label })),
-                Ok(false) => (
+            if add_plan_label(ctx, fact.plan_pid, &label).await? {
+                Ok(("applied", serde_json::json!({ "label": label })))
+            } else {
+                Ok((
                     "skipped",
                     serde_json::json!({ "reason": "plan already carries that label" }),
-                ),
-                Err(e) => ("failed", serde_json::json!({ "reason": e.to_string() })),
+                ))
             }
         }
         "propose_reschedule" => act_propose_reschedule(ctx, &action.value, fact).await,
         "shift_dependents" => act_shift_dependents(ctx, rule.pid, action_index, fact, actor).await,
-        other => (
+        other => Ok((
             "failed",
             serde_json::json!({ "reason": format!("unknown action_kind `{other}`") }),
-        ),
+        )),
+    }
+}
+
+/// Apply one action of a matched rule and return the run outcome and its detail (`applied`, `skipped` or `failed`, with a reason on failure). Dispatches on the action kind; an unknown kind fails rather than being ignored.
+/// Called once per element of the rule's `actions` array, each independently
+/// logged (FR-32).
+async fn apply_action(
+    ctx: &AppContext,
+    firing: &FiringContext<'_>,
+    action: &rules::ParsedAction,
+    action_index: i32,
+) -> (&'static str, serde_json::Value) {
+    match apply_action_inner(ctx, firing, action, action_index).await {
+        Ok(outcome) => outcome,
+        Err(e) => ("failed", serde_json::json!({ "reason": e.to_string() })),
     }
 }
 
@@ -746,34 +745,31 @@ async fn act_propose_reschedule(
     ctx: &AppContext,
     action_value: &serde_json::Value,
     fact: &rules::TriggerFact,
-) -> (&'static str, serde_json::Value) {
+) -> Result<(&'static str, serde_json::Value)> {
     if fact.kind != "plan_timeframe_changed" {
-        return (
+        return Ok((
             "skipped",
             serde_json::json!({ "reason": "propose_reschedule only applies to plan_timeframe_changed" }),
-        );
+        ));
     }
     let Some(recipient) = action_str(action_value, "recipient_ref") else {
-        return (
+        return Ok((
             "failed",
             serde_json::json!({ "reason": "no recipient_ref" }),
-        );
+        ));
     };
     let Some((old_end, new_end)) = shift_dates(fact) else {
-        return (
+        return Ok((
             "skipped",
             serde_json::json!({ "reason": "no parseable target_date change" }),
-        );
+        ));
     };
-    let successors = match load_successors(ctx, fact.plan_pid).await {
-        Ok(s) => s,
-        Err(e) => return ("failed", serde_json::json!({ "reason": e.to_string() })),
-    };
+    let successors = load_successors(ctx, fact.plan_pid).await?;
     if successors.is_empty() {
-        return (
+        return Ok((
             "skipped",
             serde_json::json!({ "reason": "no dependent plans" }),
-        );
+        ));
     }
     let shifts = rules::propose_shifts(old_end, new_end, &successors);
     let message = format!(
@@ -781,7 +777,7 @@ async fn act_propose_reschedule(
         shifts.len(),
         (new_end - old_end).num_days(),
     );
-    match cap_models::notify_on(
+    cap_models::notify_on(
         &mut crate::db::pool(ctx),
         &recipient,
         "plan",
@@ -789,14 +785,11 @@ async fn act_propose_reschedule(
         "reschedule_proposed",
         &message,
     )
-    .await
-    {
-        Ok(_) => (
-            "applied",
-            serde_json::json!({ "recipient_ref": recipient, "shifts": shifts }),
-        ),
-        Err(e) => ("failed", serde_json::json!({ "reason": e.to_string() })),
-    }
+    .await?;
+    Ok((
+        "applied",
+        serde_json::json!({ "recipient_ref": recipient, "shifts": shifts }),
+    ))
 }
 
 /// `shift_dependents` — apply the same computation `propose_reschedule`
@@ -816,28 +809,25 @@ async fn act_shift_dependents(
     action_index: i32,
     fact: &rules::TriggerFact,
     actor: Option<&str>,
-) -> (&'static str, serde_json::Value) {
+) -> Result<(&'static str, serde_json::Value)> {
     if fact.kind != "plan_timeframe_changed" {
-        return (
+        return Ok((
             "skipped",
             serde_json::json!({ "reason": "shift_dependents only applies to plan_timeframe_changed" }),
-        );
+        ));
     }
     let Some((old_end, new_end)) = shift_dates(fact) else {
-        return (
+        return Ok((
             "skipped",
             serde_json::json!({ "reason": "no parseable target_date change" }),
-        );
+        ));
     };
-    let successors = match load_successors(ctx, fact.plan_pid).await {
-        Ok(s) => s,
-        Err(e) => return ("failed", serde_json::json!({ "reason": e.to_string() })),
-    };
+    let successors = load_successors(ctx, fact.plan_pid).await?;
     if successors.is_empty() {
-        return (
+        return Ok((
             "skipped",
             serde_json::json!({ "reason": "no dependent plans" }),
-        );
+        ));
     }
     let shifts = rules::propose_shifts(old_end, new_end, &successors);
     let mut moved = Vec::with_capacity(shifts.len());
@@ -892,10 +882,10 @@ async fn act_shift_dependents(
         }
         moved.push(shift.successor_pid.to_string());
     }
-    (
+    Ok((
         "applied",
         serde_json::json!({ "moved": moved, "shifts": shifts }),
-    )
+    ))
 }
 
 /// Evaluate every enabled rule against one thing that just happened
@@ -1485,6 +1475,7 @@ mod tests {
 
     fn context() -> AppContext {
         let pool = sqlx::postgres::PgPoolOptions::new()
+            .acquire_timeout(std::time::Duration::from_millis(50))
             .connect_lazy("postgres://nobody:nothing@127.0.0.1:1/none")
             .expect("lazy pool");
         AppContext::for_test(pool).expect("test context")
@@ -1540,13 +1531,19 @@ mod tests {
     }
 
     #[tokio::test]
+    #[expect(
+        clippy::too_many_lines,
+        reason = "unit test covering malformed stored automation actions"
+    )]
     async fn malformed_stored_actions_fail_or_skip_before_touching_the_database() {
+        use tracing::instrument::WithSubscriber;
         let ctx = context();
         let pid = Uuid::nil();
 
         assert_eq!(
             act_assign(&ctx, "rule", &serde_json::json!({}), "task", pid)
                 .await
+                .unwrap()
                 .0,
             "failed"
         );
@@ -1559,30 +1556,55 @@ mod tests {
                 pid
             )
             .await
+            .unwrap()
+            .0,
+            "skipped"
+        );
+        assert_eq!(
+            act_assign(
+                &ctx,
+                "rule",
+                &serde_json::json!({"assignee_ref":"person:x"}),
+                "task",
+                pid
+            )
+            .await
+            .unwrap()
             .0,
             "skipped"
         );
         assert_eq!(
             act_set_task_status(&ctx, &serde_json::json!({}), "task", pid)
                 .await
+                .unwrap()
                 .0,
             "failed"
         );
         assert_eq!(
             act_set_task_status(&ctx, &serde_json::json!({"status":"done"}), "plan", pid)
                 .await
+                .unwrap()
+                .0,
+            "skipped"
+        );
+        assert_eq!(
+            act_set_task_status(&ctx, &serde_json::json!({"status":"done"}), "task", pid)
+                .await
+                .unwrap()
                 .0,
             "skipped"
         );
         assert_eq!(
             act_notify(&ctx, "rule", &serde_json::json!({}), "task", pid)
                 .await
+                .unwrap()
                 .0,
             "failed"
         );
         assert_eq!(
             act_schedule(&ctx, pid, &serde_json::json!({}), "task", pid, None)
                 .await
+                .unwrap()
                 .0,
             "failed"
         );
@@ -1596,6 +1618,21 @@ mod tests {
                 None
             )
             .await
+            .unwrap()
+            .0,
+            "failed"
+        );
+        assert_eq!(
+            act_schedule(
+                &ctx,
+                pid,
+                &serde_json::json!({"action_kind":"notify","in_days":i64::MAX}),
+                "task",
+                pid,
+                None
+            )
+            .await
+            .unwrap()
             .0,
             "failed"
         );
@@ -1604,11 +1641,15 @@ mod tests {
         assert_eq!(
             act_propose_reschedule(&ctx, &serde_json::json!({}), &ordinary)
                 .await
+                .unwrap()
                 .0,
             "skipped"
         );
         assert_eq!(
-            act_shift_dependents(&ctx, pid, 0, &ordinary, None).await.0,
+            act_shift_dependents(&ctx, pid, 0, &ordinary, None)
+                .await
+                .unwrap()
+                .0,
             "skipped"
         );
         let changed = fact(
@@ -1619,6 +1660,7 @@ mod tests {
         assert_eq!(
             act_propose_reschedule(&ctx, &serde_json::json!({}), &changed)
                 .await
+                .unwrap()
                 .0,
             "failed"
         );
@@ -1630,12 +1672,92 @@ mod tests {
                 &bad_dates
             )
             .await
+            .unwrap()
             .0,
             "skipped"
         );
         assert_eq!(
-            act_shift_dependents(&ctx, pid, 0, &bad_dates, None).await.0,
+            act_shift_dependents(&ctx, pid, 0, &bad_dates, None)
+                .await
+                .unwrap()
+                .0,
             "skipped"
         );
+
+        let now: crate::datetime::OffsetDateTime = crate::datetime::Timestamp::now().into();
+        let rule = automations::Model {
+            created_at: now,
+            updated_at: now,
+            id: 1,
+            pid,
+            plan_pid: Some(pid),
+            name: "r".into(),
+            trigger_kind: "task_moved".into(),
+            from_status: None,
+            to_status: None,
+            actions: serde_json::json!([]),
+            enabled: true,
+            deleted_at: None,
+        };
+        let firing = FiringContext {
+            rule: &rule,
+            fact: &ordinary,
+            subject_kind: "task",
+            subject_pid: pid,
+            actor: None,
+        };
+        assert_eq!(
+            apply_action(
+                &ctx,
+                &firing,
+                &rules::ParsedAction {
+                    kind: "add_label".into(),
+                    value: serde_json::json!({}),
+                },
+                0
+            )
+            .await
+            .0,
+            "failed"
+        );
+        assert_eq!(
+            apply_action(
+                &ctx,
+                &firing,
+                &rules::ParsedAction {
+                    kind: "mystery".into(),
+                    value: serde_json::json!({}),
+                },
+                0
+            )
+            .await
+            .0,
+            "failed"
+        );
+        assert_eq!(
+            apply_action(
+                &ctx,
+                &firing,
+                &rules::ParsedAction {
+                    kind: "notify".into(),
+                    value: serde_json::json!({"recipient_ref": "person:x"}),
+                },
+                0
+            )
+            .await
+            .0,
+            "failed"
+        );
+
+        let sub = tracing_subscriber::fmt()
+            .with_max_level(tracing::Level::TRACE)
+            .with_writer(std::io::sink)
+            .finish();
+        async {
+            tracing_core::callsite::rebuild_interest_cache();
+            fire(&ctx, &ordinary, "task", pid, None).await;
+        }
+        .with_subscriber(sub)
+        .await;
     }
 }

@@ -27,6 +27,7 @@ fn entry_of(r: access_records::Model) -> Entry {
         access: r.access,
         action: r.action,
         recorded_on: r.recorded_on,
+        recorded_at: Some(r.created_at.to_utc()),
         recorded_by: r.recorded_by,
         note: r.note,
     }
@@ -53,6 +54,7 @@ async fn confirmations_of(
             person_ref: c.person_ref,
             access: c.access,
             confirmed_on: c.confirmed_on,
+            confirmed_at: Some(c.created_at.to_utc()),
             confirmed_by: Some(c.confirmed_by),
         })
         .collect())
@@ -168,9 +170,14 @@ async fn review(
     }))
 }
 
-/// Whether `person_ref` is the caller `actor`: the token subject itself, or the `person:` reference made from it.
+/// Whether `person_ref` is the caller `actor`: the token subject itself, or a `person:`/`worker:` reference made from it (case-insensitive).
 fn is_own(actor: &str, person_ref: &str) -> bool {
-    person_ref == actor || person_ref == format!("person:{actor}")
+    let trimmed = person_ref.trim();
+    trimmed.eq_ignore_ascii_case(actor)
+        || trimmed
+            .strip_prefix("person:")
+            .or_else(|| trimmed.strip_prefix("worker:"))
+            .is_some_and(|id| id.eq_ignore_ascii_case(actor))
 }
 
 #[cfg(test)]
@@ -178,11 +185,15 @@ mod tests {
     use super::is_own;
 
     #[test]
-    fn a_reviewer_is_the_subject_or_the_person_made_from_it() {
+    fn a_reviewer_is_the_subject_or_the_person_or_worker_made_from_it() {
         assert!(is_own("abc", "abc"));
+        assert!(is_own("abc", "ABC"));
         assert!(is_own("abc", "person:abc"));
+        assert!(is_own("abc", "person:ABC"));
+        assert!(is_own("abc", "worker:abc"));
+        assert!(is_own("abc", "worker:ABC"));
         assert!(!is_own("abc", "person:abd"));
-        assert!(!is_own("abc", "worker:abc"));
+        assert!(!is_own("abc", "organization:abc"));
     }
 }
 
@@ -245,16 +256,21 @@ async fn confirm(
     if !readable.contains(&b.plan_pid) {
         return Err(refuse(StatusCode::NOT_FOUND, "not_found", "no such plan"));
     }
+    let today = crate::tz::deployment_today();
+    let wanted = b.access.trim().to_lowercase();
+    // With enforcement off there is no caller to name; the row says so rather than naming nobody.
+    let by = caller.actor().unwrap_or("(authentication off)").to_string();
+    let mut tx = crate::db::begin(&ctx).await?;
+    // Serialize per plan inside the tx so a concurrent revocation cannot race a confirmation.
+    super::advisory_lock_on(&mut tx, "access_review", b.plan_pid).await?;
     let rows: Vec<access_records::Model> = sqlx::query_as(
         "SELECT * FROM access_records WHERE plan_pid = $1 AND person_ref = $2 ORDER BY id",
     )
     .bind(b.plan_pid)
     .bind(&b.person_ref)
-    .fetch_all(crate::db::pool(&ctx))
+    .fetch_all(tx.conn())
     .await?;
     let entries: Vec<Entry> = rows.into_iter().map(entry_of).collect();
-    let today = crate::tz::deployment_today();
-    let wanted = b.access.trim().to_lowercase();
     if !rules::standing(&entries, &[], today, DEFAULT_STALE_DAYS)
         .iter()
         .any(|s| s.entry.access.trim().to_lowercase() == wanted)
@@ -265,9 +281,6 @@ async fn confirm(
             "that grant does not stand: it was never recorded, or it has been revoked",
         ));
     }
-    // With enforcement off there is no caller to name; the row says so rather than naming nobody.
-    let by = caller.actor().unwrap_or("(authentication off)").to_string();
-    let mut tx = crate::db::begin(&ctx).await?;
     let row: access_confirmations::Model = sqlx::query_as(
         "INSERT INTO access_confirmations (pid, plan_pid, person_ref, access, confirmed_on, confirmed_by, note)
          VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING *",

@@ -66,8 +66,7 @@ pub fn routes() -> Routes {
 async fn visible_plans(ctx: &AppContext, caller: &MaybeAuthUser) -> Result<HashSet<Uuid>> {
     let all: Vec<Uuid> = sqlx::query_scalar("SELECT pid FROM plans WHERE deleted_at IS NULL")
         .fetch_all(crate::db::pool(ctx))
-        .await
-        .map_err(|e| db_err(&e))?;
+        .await?;
     Ok(super::plan_access::readable_plans(ctx, caller, &all).await)
 }
 
@@ -106,8 +105,7 @@ async fn create(
         sqlx::query_as("SELECT * FROM funding_sources WHERE pid = $1 LIMIT 1")
             .bind(b.funding_source_pid)
             .fetch_optional(crate::db::pool(&ctx))
-            .await
-            .map_err(|e| db_err(&e))?
+            .await?
             .ok_or_else(|| unprocessable("funding_source_pid is not a funding source"))?;
     let mut problems = Vec::new();
     if b.amount_minor <= 0 {
@@ -147,8 +145,7 @@ async fn create(
     )
     .bind(caller.actor())
     .fetch_one(tx.conn())
-    .await
-    .map_err(|e| db_err(&e))?;
+    .await?;
     AuditModel::record_on(
         tx.conn(),
         row.pid,
@@ -174,8 +171,7 @@ async fn lines_by_allocation(
          ORDER BY id",
     )
     .fetch_all(crate::db::pool(ctx))
-    .await
-    .map_err(|e| db_err(&e))?
+    .await?
     {
         if visible.contains(&l.plan_pid)
             && let Some(a) = l.funding_allocation_pid
@@ -195,15 +191,13 @@ async fn list(State(ctx): State<AppContext>, caller: MaybeAuthUser) -> Result<Re
     let names: HashMap<Uuid, String> =
         sqlx::query_as::<_, (Uuid, String)>("SELECT pid, name FROM funding_sources")
             .fetch_all(crate::db::pool(&ctx))
-            .await
-            .map_err(|e| db_err(&e))?
+            .await?
             .into_iter()
             .collect();
     let rows: Vec<allocations::Model> =
         sqlx::query_as("SELECT * FROM funding_allocations ORDER BY allocated_on DESC, id DESC")
             .fetch_all(crate::db::pool(&ctx))
-            .await
-            .map_err(|e| db_err(&e))?;
+            .await?;
     format::json(json!({ "allocations": rows.iter().map(|a| {
         let planned: i64 = by.get(&a.pid).map_or(0, |ls| ls.iter().map(|l| l.planned_minor).sum());
         let mut v = view(a, names.get(&a.funding_source_pid).map_or("", String::as_str));
@@ -237,16 +231,14 @@ async fn attach(
     .bind(line)
     .bind(plan.pid)
     .fetch_optional(crate::db::pool(&ctx))
-    .await
-    .map_err(|e| db_err(&e))?
+    .await?
     .ok_or(Error::NotFound)?;
     if let Some(a) = b.funding_allocation_pid {
         let alloc: allocations::Model =
             sqlx::query_as("SELECT * FROM funding_allocations WHERE pid = $1 LIMIT 1")
                 .bind(a)
                 .fetch_optional(crate::db::pool(&ctx))
-                .await
-                .map_err(|e| db_err(&e))?
+                .await?
                 .ok_or_else(|| unprocessable("funding_allocation_pid is not an allocation"))?;
         if row.funding_source_pid != Some(alloc.funding_source_pid) {
             return Err(unprocessable(
@@ -264,8 +256,7 @@ async fn attach(
         .bind(b.funding_allocation_pid)
         .bind(row.id)
         .fetch_one(tx.conn())
-        .await
-        .map_err(|e| db_err(&e))?;
+        .await?;
     AuditModel::record_on(
         tx.conn(),
         plan.pid,
@@ -292,15 +283,13 @@ async fn trace(
         sqlx::query_as("SELECT * FROM funding_allocations WHERE pid = $1 LIMIT 1")
             .bind(pid)
             .fetch_optional(crate::db::pool(&ctx))
-            .await
-            .map_err(|e| db_err(&e))?
+            .await?
             .ok_or(Error::NotFound)?;
     let source: String =
         sqlx::query_scalar("SELECT name FROM funding_sources WHERE pid = $1 LIMIT 1")
             .bind(a.funding_source_pid)
             .fetch_optional(crate::db::pool(&ctx))
-            .await
-            .map_err(|e| db_err(&e))?
+            .await?
             .unwrap_or_default();
     let visible = visible_plans(&ctx, &caller).await?;
     let lines = lines_by_allocation(&ctx, &visible)
@@ -317,8 +306,7 @@ async fn trace(
         sqlx::query_as::<_, (Uuid, String)>("SELECT pid, name FROM plans WHERE pid = ANY($1)")
             .bind(&plan_ids)
             .fetch_all(crate::db::pool(&ctx))
-            .await
-            .map_err(|e| db_err(&e))?
+            .await?
             .into_iter()
             .collect();
     // Milestones met on those plans.
@@ -328,8 +316,7 @@ async fn trace(
         sqlx::query_as("SELECT * FROM milestones WHERE plan_pid = ANY($1) AND deleted_at IS NULL")
             .bind(&plan_ids)
             .fetch_all(crate::db::pool(&ctx))
-            .await
-            .map_err(|e| db_err(&e))?
+            .await?
     };
     let derived =
         super::milestones::derive(&ctx, &ms, crate::tz::deployment_today(), 14, 5, false).await?;
@@ -345,8 +332,7 @@ async fn trace(
         sqlx::query_as("SELECT * FROM benefits WHERE plan_pid = ANY($1) AND deleted_at IS NULL")
             .bind(&plan_ids)
             .fetch_all(crate::db::pool(&ctx))
-            .await
-            .map_err(|e| db_err(&e))?
+            .await?
     };
     let bids: Vec<Uuid> = bens.iter().map(|b| b.pid).collect();
     let vals = if bids.is_empty() {
@@ -357,8 +343,7 @@ async fn trace(
         )
         .bind(bids)
         .fetch_all(crate::db::pool(&ctx))
-        .await
-        .map_err(|e| db_err(&e))?
+        .await?
     };
     let mut validated: BTreeMap<String, i64> = BTreeMap::new();
     let mut planned_b: BTreeMap<String, i64> = BTreeMap::new();
@@ -430,8 +415,7 @@ async fn map_code(
         sqlx::query_as("SELECT * FROM budget_lines WHERE pid = $1 AND deleted_at IS NULL LIMIT 1")
             .bind(b.budget_line_pid)
             .fetch_optional(crate::db::pool(&ctx))
-            .await
-            .map_err(|e| db_err(&e))?
+            .await?
             .ok_or_else(|| unprocessable("budget_line_pid is not a budget line"))?;
     // The line sits on a plan: the caller must be able to read it, or the answer is the same as for no line.
     if !visible_plans(&ctx, &caller).await?.contains(&line.plan_pid) {
@@ -442,8 +426,7 @@ async fn map_code(
     )
     .bind(&code)
     .fetch_optional(crate::db::pool(&ctx))
-    .await
-    .map_err(|e| db_err(&e))?;
+    .await?;
     let mut tx = crate::db::begin(&ctx).await?;
     let row: codes::Model = if let Some(id) = existing {
         sqlx::query_as("UPDATE cost_code_maps SET budget_line_pid = $1 WHERE id = $2 RETURNING *")
@@ -487,15 +470,13 @@ async fn list_codes(State(ctx): State<AppContext>, caller: MaybeAuthUser) -> Res
         "SELECT * FROM budget_lines WHERE deleted_at IS NULL",
     )
     .fetch_all(crate::db::pool(&ctx))
-    .await
-    .map_err(|e| db_err(&e))?
+    .await?
     .into_iter()
     .map(|l| (l.pid, l))
     .collect();
     let rows: Vec<codes::Model> = sqlx::query_as("SELECT * FROM cost_code_maps ORDER BY cost_code")
         .fetch_all(crate::db::pool(&ctx))
-        .await
-        .map_err(|e| db_err(&e))?;
+        .await?;
     format::json(
         json!({ "cost_codes": rows.iter().filter(|c| lines.get(&c.budget_line_pid).is_some_and(|l| visible.contains(&l.plan_pid)))
         .map(|c| json!({ "cost_code": c.cost_code, "budget_line_pid": c.budget_line_pid })).collect::<Vec<_>>() }),
@@ -518,16 +499,14 @@ async fn reconcile(
         "SELECT * FROM budget_lines WHERE deleted_at IS NULL",
     )
     .fetch_all(crate::db::pool(&ctx))
-    .await
-    .map_err(|e| db_err(&e))?
+    .await?
     .into_iter()
     .map(|l| (l.pid, l))
     .collect();
     let map: HashMap<String, Line> =
         sqlx::query_as::<_, codes::Model>("SELECT * FROM cost_code_maps")
             .fetch_all(crate::db::pool(&ctx))
-            .await
-            .map_err(|e| db_err(&e))?
+            .await?
             .into_iter()
             .filter_map(|c| {
                 let l = lines.get(&c.budget_line_pid)?;
@@ -548,4 +527,21 @@ async fn reconcile(
         "rows": rows.len(), "report": report,
         "note": "Each row's cost code is looked up in the cost-code map; the rows for a code are summed and set beside what the register holds as spent on the line. A code that is not mapped (or maps to a line you may not read) is listed as unmatched with its amount. A row in another currency than its line is a mismatch and is not summed in. Nothing is written.",
     }))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use axum::response::IntoResponse;
+
+    #[test]
+    fn db_err_maps_ccm_once_to_conflict_and_others_to_internal() {
+        let conflict = db_err(&sqlx::Error::Protocol("duplicate key ccm_once".into()));
+        assert_eq!(conflict.into_response().status(), StatusCode::CONFLICT);
+        let other = db_err(&sqlx::Error::Protocol("boom".into()));
+        assert_eq!(
+            other.into_response().status(),
+            StatusCode::INTERNAL_SERVER_ERROR
+        );
+    }
 }

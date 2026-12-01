@@ -153,7 +153,14 @@ fn no_licence_file_lives_outside_the_licences_directory() {
                 // Build output, dependencies and git internals are not ours.
                 if !matches!(
                     name.as_str(),
-                    ".git" | "target" | "node_modules" | ".svelte-kit" | "build" | "licenses"
+                    ".git"
+                        | ".claude"
+                        | "target"
+                        | "node_modules"
+                        | ".svelte-kit"
+                        | "build"
+                        | "licenses"
+                        | "vendor"
                 ) {
                     walk(&path, found);
                 }

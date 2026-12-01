@@ -425,3 +425,59 @@ pub async fn request_claims(headers: &HeaderMap) -> Result<Claims, (StatusCode, 
         ))
     }
 }
+
+#[cfg(all(test, feature = "paseto"))]
+mod verifier_unit_tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn fetch_or_uses_remote_keys_on_ok_and_fallback_on_error() {
+        use base64::Engine;
+        let pub_bytes = ed25519_dalek::SigningKey::from_bytes(&[7; 32])
+            .verifying_key()
+            .to_bytes();
+        let x = base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(pub_bytes);
+        let jwks = serde_json::json!({
+            "keys": [{ "kty": "OKP", "crv": "Ed25519", "use": "sig", "kid": "k1", "x": x }]
+        })
+        .to_string();
+
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let app = axum::Router::new()
+            .route(
+                "/ok",
+                axum::routing::get(move || {
+                    let body = jwks.clone();
+                    async move { (StatusCode::OK, body) }
+                }),
+            )
+            .route(
+                "/err",
+                axum::routing::get(|| async { StatusCode::INTERNAL_SERVER_ERROR }),
+            );
+        let srv = tokio::spawn(async move {
+            let _ = axum::serve(listener, app).await;
+        });
+
+        let fallback = empty_verifier(DEFAULT_ISSUER, DEFAULT_AUDIENCE).unwrap();
+        assert_eq!(fallback.key_count(), 0);
+        let got_ok = fetch_or(
+            &format!("http://127.0.0.1:{port}/ok"),
+            DEFAULT_ISSUER,
+            DEFAULT_AUDIENCE,
+            empty_verifier(DEFAULT_ISSUER, DEFAULT_AUDIENCE).unwrap(),
+        )
+        .await;
+        assert_eq!(got_ok.key_count(), 1);
+        let got_err = fetch_or(
+            &format!("http://127.0.0.1:{port}/err"),
+            DEFAULT_ISSUER,
+            DEFAULT_AUDIENCE,
+            fallback,
+        )
+        .await;
+        assert_eq!(got_err.key_count(), 0);
+        srv.abort();
+    }
+}

@@ -14,6 +14,15 @@ mod capabilities;
 mod change_requests;
 mod components;
 mod coverage_gaps;
+mod coverage_wave10;
+mod coverage_wave2;
+mod coverage_wave3;
+mod coverage_wave4;
+mod coverage_wave5;
+mod coverage_wave6;
+mod coverage_wave7;
+mod coverage_wave8;
+mod coverage_wave9;
 mod cpm;
 mod cpm_only;
 mod cross_site;
@@ -92,6 +101,11 @@ use std::sync::Once;
 pub(crate) fn isolate_search_index() {
     static ONCE: Once = Once::new();
     ONCE.call_once(|| {
+        let _ = tracing_subscriber::fmt()
+            .with_max_level(tracing::Level::TRACE)
+            .with_writer(std::io::sink)
+            .try_init();
+        tracing_core::callsite::rebuild_interest_cache();
         let dir = std::env::temp_dir().join(format!(
             "project-portfolio-management-service-test-index-{}",
             std::process::id()

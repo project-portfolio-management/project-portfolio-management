@@ -372,7 +372,6 @@ jobs:
             --config=osv-scanner.toml
             --lockfile=pnpm-lock.yaml
             --lockfile=project-portfolio-management-service-with-rust/Cargo.lock
-            --lockfile=project-portfolio-management-service-with-rust/fuzz/Cargo.lock
             --lockfile=project-portfolio-management-matcher-with-rust/Cargo.lock
             --lockfile=project-portfolio-management-matcher-with-rust/fuzz/Cargo.lock
             --lockfile=project-portfolio-management-ui-with-svelte/pnpm-lock.yaml

@@ -66,6 +66,10 @@ async function stub(page: Page, opts: { refuse?: number } = {}) {
     json(r, { organizations: [] }),
   );
   await page.route(`**/api/plans/${PID}/risks`, (r) => json(r, [risk]));
+  // The form reads the score history when it opens; an unstubbed read would answer 404 and show its own alert.
+  await page.route(`**/api/plans/${PID}/risks/${R1}/scores`, (r) =>
+    json(r, { risk_pid: R1, scores: [] }),
+  );
   await page.route(`**/api/plans/${PID}/risks/${R1}`, async (route) => {
     const body = route.request().postDataJSON() as Record<string, unknown>;
     sent.push({ path: new URL(route.request().url()).pathname, body });
@@ -273,4 +277,25 @@ test("reads in Welsh, and passes axe with the form open", async ({ page }) => {
       .filter((v) => v.impact === "serious" || v.impact === "critical")
       .map((v) => v.id),
   ).toEqual([]);
+});
+
+test("a failed read of the score history says so, and the form still saves", async ({
+  page,
+}) => {
+  await stub(page);
+  await page.route(`**/api/plans/${PID}/risks/${R1}/scores`, (r) =>
+    r.fulfill({
+      status: 500,
+      json: { code: "internal", detail: "service text" },
+    }),
+  );
+  await openForm(page);
+  const form = page.getByRole("region", {
+    name: "Change the risk “Supplier fails”",
+  });
+  await expect(form.getByRole("alert")).toBeVisible();
+  await expect(page.getByText("service text")).toHaveCount(0);
+  await expect(
+    form.getByRole("button", { name: "Save the risk" }),
+  ).toBeEnabled();
 });

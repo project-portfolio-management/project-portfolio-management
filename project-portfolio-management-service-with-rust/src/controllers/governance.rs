@@ -1329,32 +1329,37 @@ async fn list_budget_lines(
     let rows = budget_lines_for(&ctx, item.pid).await?;
     format::json(serde_json::json!({
         "lines": rows,
-        "totals": budget_totals(&rows),
+        "totals": budget_totals(&rows)?,
     }))
 }
 
-/// Per-currency planned / actual / variance rollup.
-fn budget_totals(rows: &[budget_lines::Model]) -> Vec<serde_json::Value> {
+/// Per-currency planned / actual / variance rollup. A sum or difference that does not fit answers `500` through
+/// `or_overflow`, never a clamped figure (spec/rust-checked-arithmetic RCA-DECL-6).
+fn budget_totals(rows: &[budget_lines::Model]) -> Result<Vec<serde_json::Value>> {
     let mut currencies: Vec<&str> = rows.iter().map(|r| r.currency.as_str()).collect();
     currencies.sort_unstable();
     currencies.dedup();
     currencies
         .into_iter()
         .map(|currency| {
-            let planned: i64 = rows
-                .iter()
-                .filter(|r| r.currency == currency)
-                .fold(0_i64, |acc, r| acc.saturating_add(r.planned_minor));
-            let actual: i64 = rows
-                .iter()
-                .filter(|r| r.currency == currency)
-                .fold(0_i64, |acc, r| acc.saturating_add(r.actual_minor));
-            serde_json::json!({
+            let planned = super::or_overflow(
+                rows.iter()
+                    .filter(|r| r.currency == currency)
+                    .try_fold(0_i64, |acc, r| acc.checked_add(r.planned_minor)),
+                "planned budget",
+            )?;
+            let actual = super::or_overflow(
+                rows.iter()
+                    .filter(|r| r.currency == currency)
+                    .try_fold(0_i64, |acc, r| acc.checked_add(r.actual_minor)),
+                "actual budget",
+            )?;
+            Ok(serde_json::json!({
                 "currency": currency,
                 "planned_minor": planned,
                 "actual_minor": actual,
-                "variance_minor": planned.saturating_sub(actual),
-            })
+                "variance_minor": super::or_overflow(planned.checked_sub(actual), "budget variance")?,
+            }))
         })
         .collect()
 }
@@ -1516,7 +1521,7 @@ async fn governance_summary(
             "max_exposure": open_risks.iter().map(|r| r.probability * r.impact).max(),
             "total_exposure": open_risks.iter().map(|r| r.probability * r.impact).sum::<i32>(),
         },
-        "budget": budget_totals(&budgets),
+        "budget": budget_totals(&budgets)?,
     }))
 }
 

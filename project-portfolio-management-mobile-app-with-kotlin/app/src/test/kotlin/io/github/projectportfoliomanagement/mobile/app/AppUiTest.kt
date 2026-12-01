@@ -56,7 +56,7 @@ class AppUiTest {
         service.on("GET", "$base/api/plans?parent=p1", 200, """[{"pid":"c1","name":"Alpha child"}]""")
         service.on(
             "GET", "$base/api/plans/p1/tasks", 200,
-            """[{"pid":"t1","title":"Write it","status":"todo","points":3,"due_date":"2027-02-01","sprint_pid":null}]""",
+            """{"tasks":[{"pid":"t1","title":"Write it","status":"todo","points":3,"due_date":"2027-02-01","sprint_pid":null}],"total":1,"truncated":false}""",
         )
     }
 
@@ -144,7 +144,7 @@ class AppUiTest {
         service.on("POST", "$base/api/plans", 201, """{"pid":"p9","name":"Gamma"}""")
         service.on("GET", "$base/api/plans/p9", 200, """{"name":"Gamma","code":"G-1"}""")
         service.on("GET", "$base/api/plans?parent=p9", 200, "[]")
-        service.on("GET", "$base/api/plans/p9/tasks", 200, "[]")
+        service.on("GET", "$base/api/plans/p9/tasks", 200, """{"tasks":[],"total":0,"truncated":false}""")
         start()
         rule.onNodeWithText("New plan").performClick()
         rule.waitForIdle()

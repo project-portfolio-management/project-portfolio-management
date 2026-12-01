@@ -74,9 +74,10 @@ class ApiClientTest {
     }
 
     @Test fun tasksReadTheRowAndIgnoreUnknownFields() {
-        val body = """[{"pid":"t1","title":"Write it","description":null,"status":"blocked","assignee_ref":"person:7",
+        val body = """{"tasks":[{"pid":"t1","title":"Write it","description":null,"status":"blocked","assignee_ref":"person:7",
             "points":3,"due_date":"2027-02-01","deadline":null,"sprint_pid":null,"created_at":"2027-01-01T00:00:00Z",
-            "status_changed_at":"2027-01-02T00:00:00Z","done_at":null,"blocked_days":4,"is_hammock":false,"new":"x"}]"""
+            "status_changed_at":"2027-01-02T00:00:00Z","done_at":null,"blocked_days":4,"is_hammock":false,"new":"x"}],
+            "counts":{"blocked":1},"total":1,"truncated":false,"limit":100}"""
         val (stub, api) = client(HttpResponse(200, body))
         assertEquals(
             listOf(Task("t1", "Write it", null, "blocked", "person:7", 3, "2027-02-01", 4)),

@@ -39,7 +39,9 @@ public class ApiClient(
 
     /** `GET /api/plans/{pid}/tasks`. */
     public fun tasks(pid: String): ApiResult<List<Task>> =
-        call("GET", "/api/plans/${percentEncode(pid)}/tasks", null) { WireJson.decodeFromString(taskList, it) }
+        call("GET", "/api/plans/${percentEncode(pid)}/tasks", null) {
+            WireJson.decodeFromString(TaskPage.serializer(), it).tasks
+        }
 
     /** `PATCH /api/plans/{pid}/tasks/{tid}` with `{"status": …}`; answers the moved task. */
     public fun moveTask(pid: String, taskPid: String, status: String): ApiResult<Task> = call(
@@ -84,12 +86,11 @@ public class ApiClient(
             ApiResult.Ok(decode(response.body))
         } catch (e: IllegalArgumentException) {
             // kotlinx.serialization's SerializationException is an IllegalArgumentException.
-            ApiResult.Failed(ApiError.Unexpected(0, e.message))
+            ApiResult.Failed(ApiError.Unexpected(response.status, e.message))
         }
     }
 
     private companion object {
         val planRefs: KSerializer<List<PlanRef>> = ListSerializer(PlanRef.serializer())
-        val taskList: KSerializer<List<Task>> = ListSerializer(Task.serializer())
     }
 }

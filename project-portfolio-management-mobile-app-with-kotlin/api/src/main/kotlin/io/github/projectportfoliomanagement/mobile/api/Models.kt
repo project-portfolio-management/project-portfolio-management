@@ -138,6 +138,14 @@ public data class Task(
     @SerialName("blocked_days") val blockedDays: Int? = null,
 )
 
+/** `GET /api/plans/{pid}/tasks` envelope (counts/limit ignored when unused). */
+@Serializable
+public data class TaskPage(
+    val tasks: List<Task>,
+    val total: Int? = null,
+    val truncated: Boolean = false,
+)
+
 /** `PATCH /api/plans/{pid}/tasks/{tid}`. */
 @Serializable
 public data class TaskMove(val status: String)

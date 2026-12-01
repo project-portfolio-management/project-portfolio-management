@@ -39,17 +39,35 @@ class KeystoreTokenStore(context: Context) : TokenStore {
     }
 
     override fun save(tokens: Tokens) {
-        val cipher = Cipher.getInstance(TRANSFORMATION)
-        cipher.init(Cipher.ENCRYPT_MODE, key())
-        val sealed = cipher.doFinal(WireJson.encodeToString(Tokens.serializer(), tokens).toByteArray(Charsets.UTF_8))
-        prefs.edit {
-            putString(IV, Base64.encodeToString(cipher.iv, Base64.NO_WRAP))
+        val plain = WireJson.encodeToString(Tokens.serializer(), tokens).toByteArray(Charsets.UTF_8)
+        val (iv, sealed) = try {
+            encrypt(plain)
+        } catch (_: GeneralSecurityException) {
+            // Key invalidated (for example after a lock-screen or keystore reset): replace the alias and retry once.
+            deleteKey()
+            encrypt(plain)
+        }
+        prefs.edit(commit = true) {
+            putString(IV, Base64.encodeToString(iv, Base64.NO_WRAP))
             putString(DATA, Base64.encodeToString(sealed, Base64.NO_WRAP))
         }
     }
 
     override fun clear() {
-        prefs.edit { clear() }
+        prefs.edit(commit = true) { clear() }
+    }
+
+    private fun encrypt(plain: ByteArray): Pair<ByteArray, ByteArray> {
+        val cipher = Cipher.getInstance(TRANSFORMATION)
+        cipher.init(Cipher.ENCRYPT_MODE, key())
+        return cipher.iv to cipher.doFinal(plain)
+    }
+
+    private fun deleteKey() {
+        runCatching {
+            val keyStore = KeyStore.getInstance(KEYSTORE).apply { load(null) }
+            if (keyStore.containsAlias(ALIAS)) keyStore.deleteEntry(ALIAS)
+        }
     }
 
     private fun key(): SecretKey {

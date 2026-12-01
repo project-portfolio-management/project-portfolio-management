@@ -27,6 +27,7 @@ public data class Discovery(
     @SerialName("authorization_endpoint") val authorizationEndpoint: String,
     @SerialName("token_endpoint") val tokenEndpoint: String,
     @SerialName("end_session_endpoint") val endSessionEndpoint: String? = null,
+    @SerialName("code_challenge_methods_supported") val codeChallengeMethodsSupported: List<String>? = null,
 )
 
 /** The tokens kept in the protected store. [expiresAt] is in epoch seconds, or null when the provider gave no lifetime. */
@@ -98,6 +99,9 @@ public class OidcClient(
         if (doc.issuer != settings.issuer.trim()) return AuthResult.Failed(AuthFailure.IssuerMismatch(doc.issuer))
         val endpoints = listOfNotNull(doc.authorizationEndpoint, doc.tokenEndpoint, doc.endSessionEndpoint)
         if (!endpoints.all(Addresses::isAllowed)) return AuthResult.Failed(AuthFailure.Insecure)
+        if (doc.codeChallengeMethodsSupported != null && Pkce.METHOD !in doc.codeChallengeMethodsSupported) {
+            return AuthResult.Failed(AuthFailure.Insecure)
+        }
         discovered = doc
         return AuthResult.Ok(doc)
     }
@@ -125,7 +129,7 @@ public class OidcClient(
         val params = queryOf(redirect)
         if (!Pkce.stateMatches(pending.state, params["state"])) return AuthResult.Failed(AuthFailure.StateMismatch)
         params["error"]?.let { return AuthResult.Failed(AuthFailure.Provider(it, params["error_description"])) }
-        val code = params["code"] ?: return AuthResult.Failed(AuthFailure.NoCode)
+        val code = params["code"]?.takeIf { it.isNotEmpty() } ?: return AuthResult.Failed(AuthFailure.NoCode)
         return tokenRequest(
             pending.discovery.tokenEndpoint,
             listOf(
@@ -196,11 +200,13 @@ public class OidcClient(
 
         fun queryOf(uri: String): Map<String, String> {
             val raw = runCatching { URI(uri).rawQuery }.getOrNull() ?: return emptyMap()
-            return raw.split('&').filter { it.isNotEmpty() }.associate { part ->
-                val key = part.substringBefore('=')
-                val value = part.substringAfter('=', "")
-                decode(key) to decode(value)
-            }
+            return runCatching {
+                raw.split('&').filter { it.isNotEmpty() }.associate { part ->
+                    val key = part.substringBefore('=')
+                    val value = part.substringAfter('=', "")
+                    decode(key) to decode(value)
+                }
+            }.getOrElse { emptyMap() }
         }
 
         private fun decode(s: String): String = java.net.URLDecoder.decode(s, Charsets.UTF_8)

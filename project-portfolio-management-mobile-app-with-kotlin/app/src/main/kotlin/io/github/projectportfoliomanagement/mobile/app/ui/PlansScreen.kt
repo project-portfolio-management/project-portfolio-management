@@ -22,7 +22,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -65,9 +64,8 @@ class PlansViewModel(private val graph: AppGraph) : ViewModel() {
 }
 
 @Composable
-fun PlansScreen(graph: AppGraph, onOpen: (String) -> Unit, onNew: () -> Unit, onSignedOut: () -> Unit) {
+fun PlansScreen(graph: AppGraph, onOpen: (String) -> Unit, onNew: () -> Unit, onSignOut: () -> Unit) {
     val vm = viewModel(key = "plans") { PlansViewModel(graph) }
-    val scope = rememberCoroutineScope()
     // Loads on entry, and again 300 ms after the person stops typing.
     var typed by remember { mutableStateOf(false) }
     LaunchedEffect(vm.query) {
@@ -77,13 +75,7 @@ fun PlansScreen(graph: AppGraph, onOpen: (String) -> Unit, onNew: () -> Unit, on
     Scaffold(
         topBar = {
             AppBar(stringResource(R.string.plans_title)) {
-                TextButton(onClick = {
-                    scope.launch {
-                        val url = withContext(graph.io) { graph.signOut() }
-                        onSignedOut()
-                        url?.let(graph.browser::open)
-                    }
-                }, modifier = TapTarget) { Text(stringResource(R.string.sign_out)) }
+                TextButton(onClick = onSignOut, modifier = TapTarget) { Text(stringResource(R.string.sign_out)) }
             }
         },
         floatingActionButton = {

@@ -47,8 +47,8 @@ class AccessibilityChecksTest {
         on("GET", "$base/api/plans?parent=p1", 200, """[{"pid":"c1","name":"Alpha child"}]""")
         on(
             "GET", "$base/api/plans/p1/tasks", 200,
-            """[{"pid":"t1","title":"Agree the funding letter","status":"blocked","points":3,"due_date":"2027-02-01","blocked_days":4},
-               {"pid":"t2","title":"Write it","status":"todo"}]""",
+            """{"tasks":[{"pid":"t1","title":"Agree the funding letter","status":"blocked","points":3,"due_date":"2027-02-01","blocked_days":4},
+               {"pid":"t2","title":"Write it","status":"todo"}],"total":2,"truncated":false}""",
         )
         on("PATCH", "$base/api/plans/p1/tasks/t2", 403, """{"status":403,"detail":"rule writers: access=write"}""")
         on("POST", "$base/api/plans", 422, """{"status":422,"detail":"code: exceeds 4096 characters"}""")

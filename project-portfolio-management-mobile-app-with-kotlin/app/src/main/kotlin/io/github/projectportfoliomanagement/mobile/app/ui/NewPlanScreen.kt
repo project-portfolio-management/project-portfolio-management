@@ -224,7 +224,7 @@ private fun DateField(label: String, value: String, onValueChange: (String) -> U
             onValueChange = onValueChange,
             error = error,
             focusRequester = focusRequester,
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii),
         )
         TextButton(onClick = { picking = true }, modifier = TapTarget) { Text(stringResource(R.string.choose_date)) }
     }

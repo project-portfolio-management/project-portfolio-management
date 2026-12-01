@@ -45,11 +45,22 @@ class SignInViewModel(private val graph: AppGraph) : ViewModel() {
     var state by mutableStateOf<State>(State.Idle)
         private set
 
+    private var attempt = 0L
+
+    fun onSessionChanged() {
+        attempt++
+        state = State.Idle
+    }
+
     fun signIn() {
         val oidc = graph.oidc() ?: return
+        val gen = graph.sessionGeneration
+        val seq = ++attempt
         state = State.Waiting
         viewModelScope.launch {
-            when (val begun = withContext(graph.io) { oidc.begin() }) {
+            val begun = withContext(graph.io) { oidc.begin() }
+            if (graph.sessionGeneration != gen || attempt != seq) return@launch
+            when (begun) {
                 is AuthResult.Failed -> state = State.Failed(begun.failure)
                 is AuthResult.Ok -> {
                     graph.pending = begun.value
@@ -66,9 +77,13 @@ class SignInViewModel(private val graph: AppGraph) : ViewModel() {
             return
         }
         val oidc = graph.oidc() ?: return
+        val gen = graph.sessionGeneration
+        val seq = ++attempt
         graph.pending = null
         viewModelScope.launch {
-            when (val done = withContext(graph.io) { oidc.complete(pending, redirect) }) {
+            val done = withContext(graph.io) { oidc.complete(pending, redirect) }
+            if (graph.sessionGeneration != gen || attempt != seq) return@launch
+            when (done) {
                 is AuthResult.Failed -> state = State.Failed(done.failure)
                 is AuthResult.Ok -> {
                     state = State.Idle
@@ -93,6 +108,9 @@ fun authFailureText(failure: AuthFailure?): String = when (failure) {
 @Composable
 fun SignInScreen(graph: AppGraph, onChangeServer: () -> Unit) {
     val vm = viewModel(key = "sign-in") { SignInViewModel(graph) }
+    LaunchedEffect(graph.sessionGeneration) {
+        if (graph.sessionGeneration > 0L) vm.onSessionChanged()
+    }
     val redirect = graph.redirect
     LaunchedEffect(redirect) {
         if (redirect != null) {

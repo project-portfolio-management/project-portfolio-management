@@ -48,6 +48,7 @@ import io.github.projectportfoliomanagement.mobile.api.Task
 import io.github.projectportfoliomanagement.mobile.api.TaskStatuses
 import io.github.projectportfoliomanagement.mobile.app.AppGraph
 import io.github.projectportfoliomanagement.mobile.app.R
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -71,26 +72,31 @@ class PlanViewModel(private val graph: AppGraph, private val pid: String) : View
     var moveOutcome by mutableStateOf<MoveOutcome?>(null)
         private set
 
+    private var loadJob: Job? = null
+    private var loadSeq = 0L
+
     private fun <T> unauthorised(result: ApiResult<T>): Boolean =
         (result is ApiResult.Failed && result.error == ApiError.Unauthorized).also { if (it) graph.sessionExpired() }
 
     fun load() {
-        viewModelScope.launch {
+        loadJob?.cancel()
+        val seq = ++loadSeq
+        loadJob = viewModelScope.launch {
             val api = graph.api()
             val planResult = withContext(graph.io) { api.getPlan(pid) }
-            if (unauthorised(planResult)) return@launch
+            if (seq != loadSeq || unauthorised(planResult)) return@launch
             when (planResult) {
                 is ApiResult.Ok -> { plan = planResult.value; error = null }
                 is ApiResult.Failed -> { error = planResult.error; return@launch }
             }
             val childResult = withContext(graph.io) { api.childPlans(pid) }
-            if (unauthorised(childResult)) return@launch
+            if (seq != loadSeq || unauthorised(childResult)) return@launch
             when (childResult) {
                 is ApiResult.Ok -> { children = childResult.value; childrenError = null }
                 is ApiResult.Failed -> childrenError = childResult.error
             }
             val taskResult = withContext(graph.io) { api.tasks(pid) }
-            if (unauthorised(taskResult)) return@launch
+            if (seq != loadSeq || unauthorised(taskResult)) return@launch
             when (taskResult) {
                 is ApiResult.Ok -> { tasks = taskResult.value; tasksError = null }
                 is ApiResult.Failed -> tasksError = taskResult.error
@@ -105,6 +111,9 @@ class PlanViewModel(private val graph: AppGraph, private val pid: String) : View
             if (unauthorised(result)) return@launch
             moveOutcome = when (result) {
                 is ApiResult.Ok -> {
+                    // Supersede any earlier in-flight load so stale pre-move task status cannot overwrite this move.
+                    loadSeq++
+                    loadJob?.cancel()
                     tasks = tasks?.map { if (it.pid == task.pid) result.value else it }
                     MoveOutcome(task, result.value.status, null)
                 }

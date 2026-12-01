@@ -31,7 +31,7 @@ class LargeTextTest {
             on("GET", "$base/api/plans", 200, """[{"pid":"p1","name":"Alpha programme for the northern region"}]""")
             on("GET", "$base/api/plans/p1", 200, """{"name":"Alpha programme for the northern region","status":"OnHold"}""")
             on("GET", "$base/api/plans?parent=p1", 200, "[]")
-            on("GET", "$base/api/plans/p1/tasks", 200, """[{"pid":"t1","title":"Agree the funding letter","status":"in_review"}]""")
+            on("GET", "$base/api/plans/p1/tasks", 200, """{"tasks":[{"pid":"t1","title":"Agree the funding letter","status":"in_review"}],"total":1,"truncated":false}""")
         }
         val graph = AppGraph(
             InMemorySettingsStore(ServerSettings(base, "https://id.example.org", "c")),

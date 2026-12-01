@@ -39,7 +39,8 @@ fun TextFieldRow(
             value = value,
             onValueChange = onValueChange,
             isError = error != null,
-            keyboardOptions = keyboardOptions,
+            // MA-8.8: disable keyboard auto-correct / learning on record and server fields.
+            keyboardOptions = keyboardOptions.copy(autoCorrectEnabled = false),
             keyboardActions = keyboardActions,
             modifier = fieldModifier
                 .fillMaxWidth()

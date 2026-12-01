@@ -37,6 +37,10 @@ class AppGraph(
     var sessionEnded: Boolean by mutableStateOf(false)
         private set
 
+    /** Monotonic counter bumped on sign-out, 401 expiry or server change so cached screens and ViewModels are dropped (MA-8.8). */
+    var sessionGeneration: Long by mutableStateOf(0L)
+        private set
+
     /** The last redirect the activity received; the sign-in screen completes it. */
     var redirect: String? by mutableStateOf(null)
 
@@ -64,8 +68,11 @@ class AppGraph(
     fun saveSettings(new: ServerSettings) {
         val old = settings
         if (old == null || old.serviceUrl != new.serviceUrl || old.issuer != new.issuer || old.clientId != new.clientId) {
+            pending = null
+            redirect = null
             session.signOut()
             withoutSignIn = false
+            sessionGeneration++
         }
         settingsStore.save(new)
         settings = new
@@ -84,16 +91,22 @@ class AppGraph(
 
     /** MA-3 401: forget the tokens and ask the person to sign in again. */
     fun sessionExpired() {
+        pending = null
+        redirect = null
         session.signOut()
         withoutSignIn = false
         sessionEnded = true
+        sessionGeneration++
     }
 
     /** Sign out (MA-2): forgets the tokens and returns the provider's end-session URL, when it has one. Does network I/O. */
     fun signOut(): String? {
+        pending = null
+        redirect = null
         val tokens = session.signOut()
         withoutSignIn = false
         sessionEnded = false
+        sessionGeneration++
         return runCatching { oidc()?.endSessionUrl(tokens) }.getOrNull()
     }
 }

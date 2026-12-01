@@ -28,32 +28,73 @@ public class Session(
     private val refreshMarginSeconds: Long = 60,
     private val onSignedOut: () -> Unit = {},
 ) : AccessTokenSource {
-    @Synchronized
+    private val stateLock = Any()
+    private val refreshLock = Any()
+    private var generation: Long = 0
+
     override fun accessToken(): String? {
-        val tokens = store.load() ?: return null
-        val expiresAt = tokens.expiresAt ?: return tokens.accessToken
-        if (expiresAt - now() > refreshMarginSeconds) return tokens.accessToken
-        val refreshed = client()?.refresh(tokens)
-        if (refreshed is AuthResult.Ok) {
-            store.save(refreshed.value)
-            return refreshed.value.accessToken
+        val (tokens, gen) = synchronized(stateLock) {
+            val loaded = store.load() ?: return null
+            val expiresAt = loaded.expiresAt ?: return loaded.accessToken
+            if (expiresAt - now() > refreshMarginSeconds) return loaded.accessToken
+            loaded to generation
         }
-        signOut()
-        return null
+        // Serialize refreshes separately from stateLock so signOut()/saveSettings() on the main
+        // thread never block on network I/O (preventing ANRs).
+        return synchronized(refreshLock) {
+            val current = synchronized(stateLock) {
+                if (generation != gen) return@synchronized null
+                val loaded = store.load() ?: return@synchronized null
+                val expiresAt = loaded.expiresAt
+                if (expiresAt == null || expiresAt - now() > refreshMarginSeconds) {
+                    return@synchronized loaded to true
+                }
+                loaded to false
+            } ?: return@synchronized null
+            if (current.second) return@synchronized current.first.accessToken
+
+            val refreshed = client()?.refresh(current.first)
+            if (refreshed is AuthResult.Ok) {
+                synchronized(stateLock) {
+                    if (generation != gen) return@synchronized null
+                    store.save(refreshed.value)
+                    refreshed.value.accessToken
+                }
+            } else {
+                val transient = refreshed is AuthResult.Failed &&
+                    refreshed.failure is AuthFailure.Unreachable &&
+                    (refreshed.failure.status == null || refreshed.failure.status >= 500)
+                if (!transient) {
+                    val shouldNotify = synchronized(stateLock) {
+                        if (generation != gen) return@synchronized false
+                        generation++
+                        store.clear()
+                        true
+                    }
+                    if (shouldNotify) onSignedOut()
+                }
+                null
+            }
+        }
     }
 
-    public val isSignedIn: Boolean @Synchronized get() = store.load() != null
+    public val isSignedIn: Boolean get() = synchronized(stateLock) { store.load() != null }
 
-    @Synchronized
     public fun signedIn(tokens: Tokens) {
-        store.save(tokens)
+        synchronized(stateLock) {
+            generation++
+            store.save(tokens)
+        }
     }
 
     /** Forgets the tokens; returns the ones forgotten (for the end-session call). */
-    @Synchronized
     public fun signOut(): Tokens? {
-        val tokens = store.load()
-        store.clear()
+        val tokens = synchronized(stateLock) {
+            generation++
+            val prev = store.load()
+            store.clear()
+            prev
+        }
         onSignedOut()
         return tokens
     }

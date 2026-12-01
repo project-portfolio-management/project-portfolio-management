@@ -607,6 +607,46 @@ jobs:
         if: always()
         run: docker compose --profile ui down -v
 
+  ui-real:
+    # RE-26. The browser against the real service: sign in to the demonstration stack, read a plan the service stored,
+    # sign out (project-portfolio-management-ui-with-svelte/tests/real). Not in `ci-ok` until it has been stable for a week
+    # (then add it to `needs` below). It cannot show: any other screen, the Entra sign-in, load, or a real identity provider.
+    name: UI against the real service
+    runs-on: ubuntu-latest
+    env:
+      POSTGRES_PASSWORD: ci-only-password
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - name: Build and start the demonstration stack (the service with login on, Postgres, the UI, the seed job)
+        run: docker compose --profile demo up -d --build --wait --wait-timeout 900
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: 11
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 26
+          cache: pnpm
+          cache-dependency-path: ${{ env.UI }}/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+        working-directory: ${{ env.UI }}
+      - run: pnpm exec playwright install --with-deps chromium
+        working-directory: ${{ env.UI }}
+      - name: Playwright against http://localhost:3000
+        run: pnpm exec playwright test -c playwright.real.config.ts
+        working-directory: ${{ env.UI }}
+        env:
+          CI: "true"
+          PPM_REAL_URL: http://localhost:3000
+      - name: Logs on failure
+        if: failure()
+        run: docker compose --profile demo logs --no-color
+      - name: Stop the stack
+        if: always()
+        run: docker compose --profile demo down -v
+
   zap:
     name: ZAP baseline scan
     runs-on: ubuntu-latest

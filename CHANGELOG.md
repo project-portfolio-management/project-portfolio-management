@@ -17,6 +17,12 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 
 
+## 1 December
+
+- **RE-26, the UI against the real service.** New CI job `ui-real` runs the compose `demo` stack and a Playwright spec
+  (`tests/real`) that signs in, reads a plan the service stored, and signs out. Not in `ci-ok` yet. Not verified: it has not
+  run; the planted-field check was not done; the sign-in is the demonstration one.
+
 ## 30 November
 
 - DHCW roadmaps, a fourth reading (head `d1257a9`): lessons 26 and 27, `RE-26` (UI against the real service in CI), `OQ-23` (shared browsers), plan.md §97. Nothing built; the two gaps were found by text search only.

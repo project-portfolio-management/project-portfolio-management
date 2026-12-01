@@ -685,6 +685,12 @@ are blocked. `tests/e2e/hermetic.spec.ts` proves the rule, that a faked origin p
 unfaked one fails. The app's own Content Security Policy already refuses a script's `fetch` to another origin, so the
 guard matters for navigations, popups, images and anything the policy allows.
 
+**The browser against the real service (RE-26).** `tests/real/real-service.spec.ts`, run by `playwright.real.config.ts`
+(no stubs, no web server of its own), signs in to the compose `demo` stack, creates a plan through the UI's proxy, reads it
+and a seeded plan on the plans page, and signs out. CI's `ui-real` job runs it; it is not in `ci-ok` until stable for a
+week. It cannot show any other screen, the Entra sign-in, load, or a real identity provider. The default `playwright test`
+does not run it (its `testDir` is `tests/e2e`).
+
 
 `pnpm run check` (svelte-check strict, 0/0). **vitest** unit tests
 (`tests/unit/`; the current count is the generated block in the entity spec's

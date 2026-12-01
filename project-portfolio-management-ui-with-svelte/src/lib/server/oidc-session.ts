@@ -62,6 +62,8 @@ export interface OidcSession {
   expiresAt: number;
   /** When the session was last used, in ms since the epoch (for the idle timeout). */
   lastSeenAt: number;
+  /** Monotonic token-generation counter incremented on every refresh (PR-5). */
+  revision?: number;
   user: { sub: string; name: string; email?: string; roles: string[] };
 }
 
@@ -202,9 +204,25 @@ export const oidcStore = new OidcStore();
 const REFRESH_MARGIN_MS = 30_000;
 
 /**
+ * Single-flight in-process refresh promises keyed by session id (PR-5).
+ * Simultaneous near-expiry proxy requests share one IdP refresh call so rotating
+ * refresh tokens are never spent twice or invalidated by a racing sibling.
+ */
+const inFlightRefreshes = new Map<string, Promise<string | null>>();
+
+function syncSession(target: OidcSession, source: OidcSession): void {
+  target.accessToken = source.accessToken;
+  target.refreshToken = source.refreshToken;
+  target.idToken = source.idToken;
+  target.accessExpiresAt = source.accessExpiresAt;
+  target.revision = source.revision;
+}
+
+/**
  * A usable access token for the session, refreshing it when it is about to
- * expire. A session that cannot be refreshed is ended and `null` is returned,
- * so the caller treats the person as signed out.
+ * expire. Simultaneous callers for the same session share one refresh; a stale
+ * refresh failure never deletes a session that another replica already refreshed;
+ * and signing out during a refresh prevents resurrecting the deleted session.
  */
 export async function accessTokenFor(
   store: SessionStore,
@@ -216,29 +234,81 @@ export async function accessTokenFor(
     now?: () => number;
   },
 ): Promise<string | null> {
-  const now = (deps.now ?? Date.now)();
-  if (session.accessExpiresAt - REFRESH_MARGIN_MS > now)
+  const nowFn = deps.now ?? Date.now;
+  if (session.accessExpiresAt - REFRESH_MARGIN_MS > nowFn())
     return session.accessToken;
-  if (!session.refreshToken) {
-    await store.delete(session.id);
-    return null;
+
+  const existing = inFlightRefreshes.get(session.id);
+  if (existing) {
+    const token = await existing;
+    if (token) {
+      const latest = await store.get(session.id);
+      if (latest) syncSession(session, latest);
+    }
+    return token;
   }
+
+  const run = (async (): Promise<string | null> => {
+    // Re-read from the shared store first: the user may have signed out, or another
+    // replica may already have refreshed the tokens since this request started.
+    const current = await store.get(session.id);
+    if (!current) return null;
+    if (current.accessExpiresAt - REFRESH_MARGIN_MS > nowFn()) {
+      syncSession(session, current);
+      return current.accessToken;
+    }
+    if (!current.refreshToken) {
+      await store.delete(session.id);
+      return null;
+    }
+    const baseRevision = current.revision ?? 0;
+    const usedRefresh = current.refreshToken;
+    try {
+      const t = await refreshTokens(
+        deps.fetchFn,
+        deps.meta,
+        deps.cfg,
+        usedRefresh,
+      );
+      // Confirm the session was neither deleted (logout) nor already advanced while in flight.
+      const after = await store.get(session.id);
+      if (!after) return null;
+      if ((after.revision ?? 0) > baseRevision) {
+        syncSession(session, after);
+        return after.accessToken;
+      }
+      const refreshedAt = nowFn();
+      const ttlSeconds = Math.max(1, t.expires_in ?? 300);
+      after.accessToken = t.access_token;
+      if (t.refresh_token) after.refreshToken = t.refresh_token;
+      after.accessExpiresAt = refreshedAt + ttlSeconds * 1000;
+      after.revision = baseRevision + 1;
+      await store.save(after);
+      syncSession(session, after);
+      return after.accessToken;
+    } catch {
+      // Another replica may have rotated the refresh token concurrently and saved a newer generation.
+      const latest = await store.get(session.id);
+      if (
+        latest &&
+        ((latest.revision ?? 0) > baseRevision ||
+          latest.refreshToken !== usedRefresh)
+      ) {
+        syncSession(session, latest);
+        if (latest.accessExpiresAt > nowFn()) return latest.accessToken;
+      }
+      await store.delete(session.id);
+      return null;
+    }
+  })();
+
+  inFlightRefreshes.set(session.id, run);
   try {
-    const t = await refreshTokens(
-      deps.fetchFn,
-      deps.meta,
-      deps.cfg,
-      session.refreshToken,
-    );
-    session.accessToken = t.access_token;
-    if (t.refresh_token) session.refreshToken = t.refresh_token;
-    session.accessExpiresAt = now + (t.expires_in ?? 300) * 1000;
-    // A shared store holds its own copy: write the refreshed tokens back.
-    await store.save(session);
-    return session.accessToken;
-  } catch {
-    await store.delete(session.id);
-    return null;
+    return await run;
+  } finally {
+    if (inFlightRefreshes.get(session.id) === run) {
+      inFlightRefreshes.delete(session.id);
+    }
   }
 }
 

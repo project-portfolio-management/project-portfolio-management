@@ -179,8 +179,10 @@ import type {
   NotificationSinkBody,
   SinkDelivery,
   TimesheetDecideBody,
+  AccessConfirmation,
   AccessReview,
   AccessReviewQuery,
+  ConfirmAccessBody,
   BreakGlassGrant,
   BreakGlassList,
   BreakGlassOpenBody,
@@ -3847,6 +3849,13 @@ export class PpmClient {
    */
   accessReviewCsvUrl(q: AccessReviewQuery = {}): string {
     return `${API_BASE_URL}/api/access-review${accessReviewQuery(q, true)}`;
+  }
+  /**
+   * Record that a named reviewer inspected a standing grant and kept it (RE-22): administrators only (403 otherwise;
+   * 403 `own_grant` on self-confirmation; 409 when the grant does not stand). Append-only and audited.
+   */
+  confirmAccess(body: ConfirmAccessBody): Promise<AccessConfirmation> {
+    return this.http.post(`/api/access-review/confirmations`, { body });
   }
   /** The caller's break-glass grants, every grant for an administrator, newest first (RG-10, NC-1 slice 7). */
   breakGlassGrants(): Promise<BreakGlassList> {

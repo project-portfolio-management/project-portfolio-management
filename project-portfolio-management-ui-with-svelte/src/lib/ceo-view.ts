@@ -131,7 +131,7 @@ export function decisionLines(
     lines: sorted.slice(0, n).map((d, i) => ({
       key: `${d.at}-${i}`,
       text: `${DECISION_TEXT[d.kind] ?? d.kind}: ${d.decision}${d.subject.name ? ` — ${d.subject.name}` : ""}`,
-      at: d.at.slice(0, 10),
+      at: d.at,
     })),
     more: Math.max(0, sorted.length - n),
   };

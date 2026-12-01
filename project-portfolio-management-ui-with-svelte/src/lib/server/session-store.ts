@@ -74,6 +74,7 @@ export class MemorySessionStore implements SessionStore {
 const TOUCH_EVERY_MS = 10_000;
 const KEY = {
   session: "ppm:sess:",
+  seen: "ppm:seen:",
   tx: "ppm:tx:",
   idle: "ppm:idle:",
   rate: "ppm:txrate:",
@@ -117,8 +118,15 @@ export class RedisSessionStore implements SessionStore {
   ): Promise<void> {
     if (!TOKEN.test(state)) throw new Error("not a login state");
     const minute = Math.floor(this.now() / 60_000);
-    const n = await this.redis.command("INCR", KEY.rate + minute);
-    if (n === 1) await this.redis.command("EXPIRE", KEY.rate + minute, 120);
+    const rateKey = KEY.rate + minute;
+    const n = await this.redis.command("INCR", rateKey);
+    if (n === 1) {
+      await this.redis.command("EXPIRE", rateKey, 120);
+    } else if (typeof n === "number" && n > MAX_LOGINS_PER_MINUTE) {
+      // Heal an orphaned rate-limit key without a TTL (e.g., if a prior worker crashed between INCR and EXPIRE).
+      const ttl = await this.redis.command("TTL", rateKey);
+      if (ttl === -1) await this.redis.command("EXPIRE", rateKey, 120);
+    }
     if (typeof n === "number" && n > MAX_LOGINS_PER_MINUTE)
       throw new Error("too many sign-ins started; try again in a minute");
     const full: LoginTransaction = { ...tx, expiresAt: this.now() + TX_TTL_MS };
@@ -170,28 +178,58 @@ export class RedisSessionStore implements SessionStore {
       typeof s.accessToken !== "string"
     ) {
       // Not a session we wrote: do not trust it, and do not keep it.
-      await this.delete(id);
+      try {
+        await this.delete(id);
+      } catch (e) {
+        console.error(`session store delete failed: ${(e as Error).message}`);
+      }
       return null;
     }
     const t = this.now();
     if (s.expiresAt <= t) {
-      await this.delete(id);
+      try {
+        await this.delete(id);
+      } catch (e) {
+        console.error(
+          `session store expiry delete failed: ${(e as Error).message}`,
+        );
+      }
       return null;
     }
+    // Activity metadata lives in its own key (`ppm:seen:<id>`) so an idle touch never
+    // overwrites refreshed tokens in `ppm:sess:<id>` (PR-5).
+    try {
+      const seenRaw = await this.redis.command("GET", KEY.seen + id);
+      if (typeof seenRaw === "string") {
+        const seen = Number(seenRaw);
+        if (Number.isFinite(seen) && seen > s.lastSeenAt) s.lastSeenAt = seen;
+      }
+    } catch (e) {
+      console.error(`session seen read failed: ${(e as Error).message}`);
+    }
     if (this.idleMs > 0 && t - s.lastSeenAt >= this.idleMs) {
-      await this.delete(id);
-      await this.redis.command("SET", KEY.idle + id, "1", "EX", 3600);
+      try {
+        await this.delete(id);
+        await this.redis.command("SET", KEY.idle + id, "1", "EX", 3600);
+      } catch (e) {
+        console.error(`session idle eviction failed: ${(e as Error).message}`);
+      }
       return null;
     }
     if (t - s.lastSeenAt >= TOUCH_EVERY_MS) {
       s.lastSeenAt = t;
-      await this.redis.command(
-        "SET",
-        KEY.session + id,
-        JSON.stringify(s),
-        "XX",
-        "KEEPTTL",
-      );
+      const ttlSeconds = Math.max(1, Math.ceil((s.expiresAt - t) / 1000));
+      try {
+        await this.redis.command(
+          "SET",
+          KEY.seen + id,
+          String(t),
+          "EX",
+          ttlSeconds,
+        );
+      } catch (e) {
+        console.error(`session idle touch failed: ${(e as Error).message}`);
+      }
     }
     return s;
   }
@@ -208,7 +246,9 @@ export class RedisSessionStore implements SessionStore {
   }
 
   async delete(id: string | null | undefined): Promise<void> {
-    if (id) await this.redis.command("DEL", KEY.session + id);
+    if (!id || !TOKEN.test(id)) return;
+    await this.redis.command("DEL", KEY.session + id);
+    await this.redis.command("DEL", KEY.seen + id);
   }
 
   async endedIdle(id: string | null | undefined): Promise<boolean> {

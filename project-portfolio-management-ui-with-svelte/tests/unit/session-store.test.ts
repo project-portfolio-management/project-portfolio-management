@@ -172,6 +172,12 @@ async function fakeRedis(requirePassword?: string) {
         if (e) e.exp = clock.now + Number(a[2]) * 1000;
         return `:${e ? 1 : 0}\r\n`;
       }
+      if (cmd === "TTL") {
+        const e = live(a[1]!);
+        if (!e) return ":-2\r\n";
+        if (e.exp === null) return ":-1\r\n";
+        return `:${Math.max(0, Math.ceil((e.exp - clock.now) / 1000))}\r\n`;
+      }
       if (cmd === "SET") {
         const opts = a.slice(3).map((x) => x.toUpperCase());
         const existing = live(a[1]!);

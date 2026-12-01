@@ -38,6 +38,23 @@ function safeMethod(method: string): boolean {
 }
 
 /**
+ * Whether a BFF proxy path targets the public `/api/...` surface and carries no
+ * traversal segments, backslashes, or control characters.
+ */
+export function allowedProxyPath(path: string): boolean {
+  if (!path || (path !== "api" && !path.startsWith("api/"))) return false;
+  if (path.includes("\\") || /[\r\n\0]/.test(path)) return false;
+  let decoded: string;
+  try {
+    decoded = decodeURIComponent(path);
+  } catch {
+    return false;
+  }
+  const segments = decoded.split("/");
+  return !segments.some((s) => s === ".." || s === ".");
+}
+
+/**
  * Why a request must be refused as cross-site, or `null` when it may pass.
  * `appOrigin` is the origin the app is served from (SvelteKit's `url.origin`,
  * which honours `ORIGIN` behind a reverse proxy).
@@ -58,7 +75,58 @@ export function crossSiteRefusal(
   if (site !== null && site !== "same-origin" && site !== "none") {
     return "cross-site request refused: Sec-Fetch-Site is " + site;
   }
-  // Neither header: not a browser request made by another site (browsers send
-  // one of them on every cross-site write), so the session cookie rules apply.
+  const referer = headers.get("referer");
+  if (referer !== null) {
+    try {
+      if (new URL(referer).origin !== appOrigin) {
+        return "cross-site request refused: Referer origin does not match";
+      }
+    } catch {
+      return "cross-site request refused: invalid Referer";
+    }
+  }
+  // No browser cross-site header: not a browser request made by another site (browsers send
+  // Origin or Sec-Fetch-Site on every cross-site write), so the session cookie rules apply.
   return null;
+}
+
+/**
+ * Read a request body incrementally, aborting and returning `null` as soon as it exceeds
+ * `maxBytes` — so chunked uploads without a `Content-Length` header cannot exhaust memory.
+ */
+export async function readBoundedBody(
+  request: Request,
+  maxBytes: number,
+): Promise<Uint8Array<ArrayBuffer> | null> {
+  const declared = Number(request.headers.get("content-length") ?? "0");
+  if (Number.isFinite(declared) && declared > maxBytes) return null;
+  if (!request.body) {
+    const buf = new Uint8Array(await request.arrayBuffer());
+    return buf.byteLength > maxBytes ? null : buf;
+  }
+  const reader = request.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (!value) continue;
+      total += value.byteLength;
+      if (total > maxBytes) {
+        await reader.cancel();
+        return null;
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  const out = new Uint8Array(new ArrayBuffer(total));
+  let offset = 0;
+  for (const chunk of chunks) {
+    out.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return out;
 }

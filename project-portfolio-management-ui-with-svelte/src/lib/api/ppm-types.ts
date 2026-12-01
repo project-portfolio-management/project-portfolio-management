@@ -3725,6 +3725,30 @@ export interface AccessReviewGrant {
   age_calendar_days: number;
   /** Whether it is at or over the review age. */
   review_due: boolean;
+  /** The civil date a reviewer last confirmed this grant, if any (RE-22). */
+  last_confirmed_on?: string | null;
+  /** Who last confirmed this grant, if any (RE-22). */
+  last_confirmed_by?: string | null;
+  /** Calendar days since the grant was granted or last confirmed (RE-22). */
+  review_age_calendar_days?: number;
+}
+
+/** `POST /api/access-review/confirmations`: a named reviewer confirms a standing grant (RE-22). */
+export interface ConfirmAccessBody {
+  plan_pid: string;
+  /** `person:` or `worker:` reference; cannot be the caller. */
+  person_ref: string;
+  /** The access, as it was recorded (compared without case). */
+  access: string;
+  /** Optional note, at most 500 characters. */
+  note?: string | null;
+}
+
+/** The recorded confirmation returned by `POST /api/access-review/confirmations` (RE-22). */
+export interface AccessConfirmation {
+  pid: string;
+  confirmed_on: string;
+  confirmed_by: string;
 }
 
 /** `GET /api/access-review`: administrators only; oldest first; the caller's readable plans only; audited. */

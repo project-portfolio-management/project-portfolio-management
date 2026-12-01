@@ -1,7 +1,9 @@
 import { describe, it, expect } from "vitest";
 import {
+  allowedProxyPath,
   crossSiteRefusal,
   forwardedRequestHeaders,
+  readBoundedBody,
 } from "../../src/lib/server/proxy-guard";
 
 const APP = "https://ppm.example.org";
@@ -124,5 +126,81 @@ describe("crossSiteRefusal (CQ-5)", () => {
 
   it("lets a write with neither header through (not a browser on another site)", () => {
     expect(crossSiteRefusal("POST", new Headers(), APP)).toBeNull();
+  });
+
+  it("checks Referer origin when Origin and Sec-Fetch-Site are absent", () => {
+    expect(
+      crossSiteRefusal("POST", new Headers({ Referer: `${APP}/plans` }), APP),
+    ).toBeNull();
+    expect(
+      crossSiteRefusal(
+        "POST",
+        new Headers({ Referer: "https://evil.example/x" }),
+        APP,
+      ),
+    ).toMatch(/Referer/);
+  });
+});
+
+describe("allowedProxyPath", () => {
+  it("allows /api/... paths and refuses internal, traversal, or malformed paths", () => {
+    expect(allowedProxyPath("api/plans")).toBe(true);
+    expect(allowedProxyPath("api/plans/123/tasks")).toBe(true);
+    expect(allowedProxyPath("_health/ready")).toBe(false);
+    expect(allowedProxyPath("metrics.prom")).toBe(false);
+    expect(allowedProxyPath("api/../metrics.prom")).toBe(false);
+    expect(allowedProxyPath("api/%2e%2e/_health/live")).toBe(false);
+    expect(allowedProxyPath("api/%ZZ")).toBe(false);
+    expect(allowedProxyPath("")).toBe(false);
+  });
+});
+
+describe("readBoundedBody", () => {
+  it("reads bodies within the limit", async () => {
+    const req = new Request(`${APP}/api/proxy/api/plans`, {
+      method: "POST",
+      body: "hello",
+    });
+    const out = await readBoundedBody(req, 10);
+    expect(out).not.toBeNull();
+    expect(new TextDecoder().decode(out!)).toBe("hello");
+  });
+
+  it("rejects oversized Content-Length before reading the body", async () => {
+    const req = new Request(`${APP}/api/proxy/api/plans`, {
+      method: "POST",
+      headers: { "content-length": "100" },
+      body: "hi",
+    });
+    expect(await readBoundedBody(req, 10)).toBeNull();
+  });
+
+  it("aborts a chunked stream without Content-Length as soon as the cap is exceeded", async () => {
+    let pulled = 0;
+    let cancelled = false;
+    let released = false;
+    const req = {
+      headers: new Headers(),
+      body: {
+        getReader() {
+          return {
+            async read() {
+              pulled += 1;
+              return { done: false, value: new Uint8Array(6) };
+            },
+            async cancel() {
+              cancelled = true;
+            },
+            releaseLock() {
+              released = true;
+            },
+          };
+        },
+      },
+    } as unknown as Request;
+    expect(await readBoundedBody(req, 10)).toBeNull();
+    expect(cancelled).toBe(true);
+    expect(released).toBe(true);
+    expect(pulled).toBe(2);
   });
 });

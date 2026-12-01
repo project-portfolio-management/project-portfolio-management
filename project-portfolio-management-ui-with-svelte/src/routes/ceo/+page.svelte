@@ -32,6 +32,7 @@
   } from "#lib/ceo-view.js";
   import { SEVERITY_SYMBOL, SEVERITY_TEXT, ageText, excerpt } from "#lib/announcement-view.js";
   import { t, localeHref } from "#lib/i18n.svelte.js";
+  import { formatDate } from "#lib/locale-format.js";
 
   const ppm = PpmClient.withFetch();
   // Each tile loads on its own, so one failure does not blank the screen.
@@ -145,7 +146,7 @@
       {:else}
         <ul>
           {#each d.lines as l (l.key)}
-            <li>{l.text} <span class="muted small">{l.at}</span></li>
+            <li>{l.text} <span class="muted small">{formatDate(l.at)}</span></li>
           {/each}
         </ul>
         {#if d.more}<p class="small muted">{t("p.ceo.and_more", { more: d.more })}</p>{/if}

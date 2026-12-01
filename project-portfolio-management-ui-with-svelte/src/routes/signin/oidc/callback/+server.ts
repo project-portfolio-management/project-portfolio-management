@@ -31,7 +31,7 @@ export const GET: RequestHandler = async ({ url, cookies, fetch, locals }) => {
 
   const state = url.searchParams.get("state") ?? "";
   const bound = cookies.get(OIDC_TX_COOKIE) ?? "";
-  cookies.delete(OIDC_TX_COOKIE, { path: "/" });
+  cookies.delete(OIDC_TX_COOKIE, OIDC_COOKIE_OPTIONS);
   // The transaction is taken (and so spent) whatever happens next.
   const tx = state ? await sessions().takeTransaction(state) : null;
   if (tx) fallbackLocale = normalizeLocale(tx.locale) ?? fallbackLocale;

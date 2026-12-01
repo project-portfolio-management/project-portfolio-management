@@ -40,14 +40,18 @@ export const GET: RequestHandler = async ({ url, cookies, fetch, locals }) => {
   const redirectUri =
     oidcOptions().redirectUri ?? `${url.origin}/signin/oidc/callback`;
   const returnTo = safeReturnPath(url.searchParams.get("return"));
-  await sessions().startTransaction(state, {
-    nonce,
-    verifier,
-    // Remember where to land, in the reader's own language.
-    returnTo: localizePath(returnTo, locale),
-    redirectUri,
-    locale,
-  });
+  try {
+    await sessions().startTransaction(state, {
+      nonce,
+      verifier,
+      // Remember where to land, in the reader's own language.
+      returnTo: localizePath(returnTo, locale),
+      redirectUri,
+      locale,
+    });
+  } catch {
+    redirect(303, `${localizePath("/signin", locale)}?error=oidc_unavailable`);
+  }
   cookies.set(OIDC_TX_COOKIE, state, {
     ...OIDC_COOKIE_OPTIONS,
     maxAge: TX_TTL_MS / 1000,

@@ -521,6 +521,12 @@ describe("PpmClient access review and break-glass paths (NC-1 slice 7, RG-9, RG-
       plan: "11111111-1111-4111-8111-111111111111",
       older_than_days: 0,
     });
+    await ppm.confirmAccess({
+      plan_pid: "11111111-1111-4111-8111-111111111111",
+      person_ref: "person:6f1c2a3b-0000-4000-8000-00000000000e",
+      access: "editor",
+      note: "Still on the programme",
+    });
     await ppm.breakGlassGrants();
     await ppm.openBreakGlass({
       plan_pid: "11111111-1111-4111-8111-111111111111",
@@ -534,6 +540,7 @@ describe("PpmClient access review and break-glass paths (NC-1 slice 7, RG-9, RG-
     ).toEqual([
       "GET /api/access-review",
       "GET /api/access-review?plan=11111111-1111-4111-8111-111111111111&older_than_days=0",
+      "POST /api/access-review/confirmations",
       "GET /api/break-glass",
       "POST /api/break-glass",
       "POST /api/break-glass/g1/revoke",

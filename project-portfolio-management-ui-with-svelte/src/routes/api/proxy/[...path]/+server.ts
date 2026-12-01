@@ -16,8 +16,10 @@ import { sessions } from "#lib/server/session-store-instance.js";
 import { demoEnabled } from "#lib/server/demo.js";
 import { relayResponseHeaders } from "#lib/server/proxy-headers.js";
 import {
+  allowedProxyPath,
   crossSiteRefusal,
   forwardedRequestHeaders,
+  readBoundedBody,
 } from "#lib/server/proxy-guard.js";
 
 /** A JSON error in the service's own shape (`error`, `description`). */
@@ -37,6 +39,10 @@ const proxy: RequestHandler = async ({
 }) => {
   const refusal = crossSiteRefusal(request.method, request.headers, url.origin);
   if (refusal) return problem(403, "forbidden", refusal);
+
+  if (!allowedProxyPath(params.path)) {
+    return problem(404, "not_found", "unknown API path");
+  }
 
   const target = `${PROJECT_PORTFOLIO_MANAGEMENT_API_URL}/${params.path}${url.search}`;
 
@@ -74,9 +80,22 @@ const proxy: RequestHandler = async ({
     }
   }
 
-  const init: RequestInit = { method: request.method, headers };
+  const MAX_PROXY_BODY_BYTES = 32 * 1024 * 1024;
+  const init: RequestInit = {
+    method: request.method,
+    headers,
+    redirect: "manual",
+  };
   if (request.method !== "GET" && request.method !== "HEAD") {
-    init.body = await request.arrayBuffer();
+    const body = await readBoundedBody(request, MAX_PROXY_BODY_BYTES);
+    if (body === null) {
+      return problem(
+        413,
+        "payload_too_large",
+        "request body exceeds proxy limit",
+      );
+    }
+    init.body = body;
   }
 
   let upstream: Response;

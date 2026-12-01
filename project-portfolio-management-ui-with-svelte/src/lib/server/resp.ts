@@ -149,23 +149,49 @@ export class RedisClient {
   private drop(why: Error): void {
     const s = this.socket;
     this.socket = null;
+    this.connecting = null;
     this.parser = new RespParser();
     s?.destroy();
     for (const w of this.waiting.splice(0)) w.reject(why);
   }
 
+  private connecting: Promise<void> | null = null;
+
   private async ensure(): Promise<void> {
-    if (this.socket) return;
+    if (this.socket && !this.connecting) return;
+    if (this.connecting) {
+      await this.connecting;
+      return;
+    }
+    const p = this.connectAndAuth();
+    this.connecting = p;
+    try {
+      await p;
+    } finally {
+      if (this.connecting === p) this.connecting = null;
+    }
+  }
+
+  private async connectAndAuth(): Promise<void> {
     const { host, port } = this.cfg;
+    const bareHost = host.replace(/^\[|\]$/g, "");
+    const servername = net.isIP(bareHost) ? undefined : bareHost;
     const socket = await new Promise<net.Socket | tls.TLSSocket>(
       (resolve, reject) => {
         const s = this.cfg.tls
-          ? tls.connect({ host, port, servername: host }, () => resolve(s))
+          ? tls.connect(
+              servername ? { host, port, servername } : { host, port },
+              () => resolve(s),
+            )
           : net.connect({ host, port }, () => resolve(s));
-        s.once("error", reject);
-        s.setTimeout(this.timeoutMs, () =>
-          reject(new Error("Redis connect timed out")),
-        );
+        s.once("error", (err) => {
+          s.destroy();
+          reject(err);
+        });
+        s.setTimeout(this.timeoutMs, () => {
+          s.destroy();
+          reject(new Error("Redis connect timed out"));
+        });
       },
     );
     socket.setTimeout(0);
@@ -188,14 +214,20 @@ export class RedisClient {
       }
     });
     this.socket = socket;
-    if (this.cfg.password) {
-      await this.raw(
-        this.cfg.user
-          ? ["AUTH", this.cfg.user, this.cfg.password]
-          : ["AUTH", this.cfg.password],
-      );
+    try {
+      if (this.cfg.password) {
+        await this.raw(
+          this.cfg.user
+            ? ["AUTH", this.cfg.user, this.cfg.password]
+            : ["AUTH", this.cfg.password],
+        );
+      }
+      if (this.cfg.db !== undefined) await this.raw(["SELECT", this.cfg.db]);
+    } catch (e) {
+      // Never leave an unauthenticated or wrong-DB socket reusable after handshake failure.
+      this.drop(e as Error);
+      throw e;
     }
-    if (this.cfg.db !== undefined) await this.raw(["SELECT", this.cfg.db]);
   }
 
   private raw(args: (string | number)[]): Promise<Resp> {

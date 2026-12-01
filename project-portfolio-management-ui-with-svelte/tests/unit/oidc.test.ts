@@ -22,7 +22,11 @@ import {
   type ProviderMetadata,
 } from "../../src/lib/server/oidc";
 import { OidcStore, accessTokenFor } from "../../src/lib/server/oidc-session";
-import { MemorySessionStore } from "../../src/lib/server/session-store";
+import {
+  MAX_LOGINS_PER_MINUTE,
+  MemorySessionStore,
+  RedisSessionStore,
+} from "../../src/lib/server/session-store";
 
 const ISSUER =
   "https://login.example.test/11111111-2222-3333-4444-555555555555/v2.0";
@@ -488,6 +492,167 @@ describe("accessTokenFor", () => {
     ).toBeNull();
     expect(s.get(failing.id)).toBeNull();
   });
+
+  it("shares one refresh across simultaneous callers with rotating refresh tokens (PR-5)", async () => {
+    const { s, advance, now } = store();
+    const sess = s.createSession({
+      accessToken: "old",
+      refreshToken: "r1",
+      expiresInSeconds: 60,
+      sessionSeconds: 7200,
+      claims,
+    });
+    advance(45_000);
+    let release!: () => void;
+    const gate = new Promise<void>((r) => (release = r));
+    let calls = 0;
+    const f = vi.fn(async () => {
+      calls++;
+      await gate;
+      // Rotating provider: only the first refresh succeeds; a second call with r1 fails.
+      if (calls > 1) return new Response("reused", { status: 400 });
+      return new Response(
+        JSON.stringify({
+          access_token: "rotated",
+          refresh_token: "r2",
+          expires_in: 3600,
+        }),
+      );
+    }) as unknown as typeof fetch;
+    const mem = new MemorySessionStore(s);
+    const p1 = accessTokenFor(mem, sess, {
+      fetchFn: f,
+      cfg: CFG,
+      meta: META,
+      now,
+    });
+    const p2 = accessTokenFor(
+      mem,
+      { ...sess },
+      { fetchFn: f, cfg: CFG, meta: META, now },
+    );
+    release();
+    const [t1, t2] = await Promise.all([p1, p2]);
+    expect(calls).toBe(1);
+    expect(t1).toBe("rotated");
+    expect(t2).toBe("rotated");
+    expect(s.get(sess.id)?.refreshToken).toBe("r2");
+  });
+
+  it("does not resurrect a session deleted while a refresh is in flight (PR-5)", async () => {
+    const { s, advance, now } = store();
+    const sess = s.createSession({
+      accessToken: "old",
+      refreshToken: "r1",
+      expiresInSeconds: 60,
+      sessionSeconds: 7200,
+      claims,
+    });
+    advance(45_000);
+    const mem = new MemorySessionStore(s);
+    const f = vi.fn(async () => {
+      await mem.delete(sess.id);
+      return new Response(
+        JSON.stringify({
+          access_token: "late",
+          refresh_token: "r2",
+          expires_in: 3600,
+        }),
+      );
+    }) as unknown as typeof fetch;
+    expect(
+      await accessTokenFor(mem, sess, {
+        fetchFn: f,
+        cfg: CFG,
+        meta: META,
+        now,
+      }),
+    ).toBeNull();
+    expect(s.get(sess.id)).toBeNull();
+  });
+
+  it("does not delete a session when another replica already rotated it (PR-5)", async () => {
+    const { s, advance, now } = store();
+    const sess = s.createSession({
+      accessToken: "old",
+      refreshToken: "r1",
+      expiresInSeconds: 60,
+      sessionSeconds: 7200,
+      claims,
+    });
+    advance(45_000);
+    const mem = new MemorySessionStore(s);
+    const staleCopy = { ...sess };
+    const f = vi.fn(async () => {
+      // Simulate another replica rotating the stored session before our refresh rejects.
+      const live = s.get(sess.id)!;
+      live.accessToken = "replica-fresh";
+      live.refreshToken = "r2";
+      live.accessExpiresAt = now() + 3600_000;
+      live.revision = 1;
+      return new Response("invalid_grant", { status: 400 });
+    }) as unknown as typeof fetch;
+    expect(
+      await accessTokenFor(mem, staleCopy, {
+        fetchFn: f,
+        cfg: CFG,
+        meta: META,
+        now,
+      }),
+    ).toBe("replica-fresh");
+    expect(s.get(sess.id)?.accessToken).toBe("replica-fresh");
+  });
+
+  it("Redis idle-touch writes only activity metadata and never clobbers refreshed tokens (PR-5)", async () => {
+    let t = 1_000_000;
+    const kv = new Map<string, string>();
+    const writes: string[] = [];
+    const mockRedis = {
+      async command(...args: (string | number)[]) {
+        const op = String(args[0]);
+        const key = String(args[1]);
+        if (op === "GET") return kv.get(key) ?? null;
+        if (op === "SET") {
+          writes.push(key);
+          if (args.includes("XX") && !kv.has(key)) return null;
+          kv.set(key, String(args[2]));
+          return "OK";
+        }
+        if (op === "DEL") {
+          kv.delete(key);
+          return 1;
+        }
+        return null;
+      },
+    };
+    const storeA = new RedisSessionStore(mockRedis, () => t);
+    storeA.setIdleSeconds(1800);
+    const created = await storeA.createSession({
+      accessToken: "v1",
+      refreshToken: "r1",
+      expiresInSeconds: 60,
+      sessionSeconds: 3600,
+      claims,
+    });
+    // Advance past TOUCH_EVERY_MS so get() performs an idle touch.
+    t += 15_000;
+    const touched = await storeA.get(created.id);
+    expect(touched?.accessToken).toBe("v1");
+    expect(writes).toEqual([
+      `ppm:sess:${created.id}`,
+      `ppm:seen:${created.id}`,
+    ]);
+    // Another replica writes refreshed tokens; idle touch wrote only ppm:seen, never ppm:sess.
+    await storeA.save({
+      ...created,
+      accessToken: "v2",
+      refreshToken: "r2",
+      revision: 1,
+    });
+    const latest = await storeA.get(created.id);
+    expect(latest?.accessToken).toBe("v2");
+    expect(latest?.lastSeenAt).toBe(t);
+  });
 });
 
 describe("the idle timeout (RG-2)", () => {
@@ -542,5 +707,32 @@ describe("the idle timeout (RG-2)", () => {
     const { store, s, advance } = make(0);
     advance(7 * 3600);
     expect(store.get(s.id)).not.toBeNull();
+  });
+
+  it("RedisSessionStore.startTransaction heals an orphaned rate-limit key with no TTL", async () => {
+    const calls: (string | number)[][] = [];
+    const store = new RedisSessionStore(
+      {
+        async command(...args) {
+          calls.push(args);
+          if (args[0] === "INCR") return MAX_LOGINS_PER_MINUTE + 1;
+          if (args[0] === "TTL") return -1;
+          return 1;
+        },
+      },
+      () => 120_000,
+    );
+    await expect(
+      store.startTransaction("A".repeat(32), {
+        verifier: "v",
+        nonce: "n",
+        returnTo: "/",
+      }),
+    ).rejects.toThrow(/too many sign-ins/);
+    expect(calls).toEqual([
+      ["INCR", "ppm:txrate:2"],
+      ["TTL", "ppm:txrate:2"],
+      ["EXPIRE", "ppm:txrate:2", 120],
+    ]);
   });
 });

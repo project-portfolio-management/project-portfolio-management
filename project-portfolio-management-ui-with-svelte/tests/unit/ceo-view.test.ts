@@ -129,7 +129,7 @@ describe("decisionLines", () => {
       "Gate review: Approved — Apollo",
       "Proposal: Rejected — Zed",
     ]);
-    expect(r.lines[0]!.at).toBe("2026-10-04");
+    expect(r.lines[0]!.at).toBe("2026-10-04T00:00:00Z");
     expect(r.more).toBe(1);
   });
 });

@@ -37,13 +37,21 @@
   let busy = $state(false);
   const choices = $derived(statusChoices(risk.status));
   const score = { min: SCORE_MIN, max: SCORE_MAX };
-  // The score history (OF-3); a failed read shows nothing rather than an error, the form still works.
+  // The score history (OF-3); distinguish a failed read from an empty history while leaving editing available.
   let history = $state<RiskScoreRow[]>([]);
+  let historyError = $state<string | null>(null);
+  let historySeq = 0;
   async function loadHistory() {
+    const seq = ++historySeq;
+    historyError = null;
     try {
-      history = (await ppm.riskScores(pid, risk.pid)).scores;
-    } catch {
-      history = [];
+      const res = await ppm.riskScores(pid, risk.pid);
+      if (seq === historySeq) history = res.scores;
+    } catch (err) {
+      if (seq === historySeq) {
+        history = [];
+        historyError = errorText(err, "p.risk_edit.could_not_save");
+      }
     }
   }
   $effect(() => {
@@ -118,7 +126,10 @@
       <button class="button small" type="button" onclick={onclose}>{t("p.risk_edit.close")}</button>
     </div>
   </form>
-  {#if history.length > 0}
+  {#if historyError}
+    <h4>{t("p.risk_edit.history_h")}</h4>
+    <p class="banner error small" role="alert">{historyError}</p>
+  {:else if history.length > 0}
     <h4>{t("p.risk_edit.history_h")}</h4>
     <ul class="small">
       {#each history as h, i (i)}

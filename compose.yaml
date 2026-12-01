@@ -118,6 +118,7 @@ services:
       timeout: 3s
       retries: 30
       start_period: 5s
+    restart: unless-stopped
 
   # The cache. Not published on the host; only the API reaches it. It holds nothing that cannot be rebuilt
   # (cached reads, each with a short lifetime), so there is no volume.
@@ -131,6 +132,7 @@ services:
       retries: 30
     environment:
       REDIS_PASS: ${PPM_REDIS_PASSWORD:-${POSTGRES_PASSWORD}}
+    restart: unless-stopped
 
   # One-shot: applies the migrations compiled into the binary, then exits.
   # (Production never migrates on start, on purpose.)
@@ -153,7 +155,7 @@ services:
       <<: *api-environment
       PROJECT_PORTFOLIO_MANAGEMENT_REQUIRE_AUTH: "true"
     ports:
-      - "1241:1241"
+      - "${PPM_BIND_ADDR:-127.0.0.1}:1241:1241"
     volumes:
       - ppm-artifacts:/app/data/artifacts
       - ppm-search:/app/data/search-index
@@ -166,6 +168,7 @@ services:
       timeout: 3s
       retries: 20
       start_period: 10s
+    restart: unless-stopped
 
   # The UI (profile `ui`). Sessions are kept in memory (one replica); OIDC_SESSION_STORE=redis shares them.
   ui:
@@ -178,7 +181,7 @@ services:
       PROJECT_PORTFOLIO_MANAGEMENT_API_URL: http://api:1241
       AUTH_API_URL: ${AUTH_API_URL:-http://api:1241}
     ports:
-      - "3000:3000"
+      - "${PPM_BIND_ADDR:-127.0.0.1}:3000:3000"
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/').then(r=>process.exit(r.status<500?0:1),()=>process.exit(1))"]
       interval: 5s
@@ -188,6 +191,7 @@ services:
     depends_on:
       api:
         condition: service_healthy
+    restart: unless-stopped
 
   # ---- The demonstration (profile `demo`): see operations/demo.md ---------------------------------
   # An API that trusts one published test key and a database that holds only FICTITIOUS data, a UI whose sign-in accepts only
@@ -210,8 +214,8 @@ services:
       # Who approves a deployment move.
       PROJECT_PORTFOLIO_MANAGEMENT_DEPLOYMENT_APPROVER: "person:00000000-0000-4000-8000-0000000000a1"
     volumes:
-      - ppm-artifacts:/app/data/artifacts
-      - ppm-search:/app/data/search-index
+      - ppm-demo-artifacts:/app/data/artifacts
+      - ppm-demo-search:/app/data/search-index
     depends_on:
       migrate:
         condition: service_completed_successfully
@@ -233,7 +237,7 @@ services:
       PROJECT_PORTFOLIO_MANAGEMENT_API_URL: http://api-demo:1241
       AUTH_API_URL: http://api-demo:1241
     ports:
-      - "3000:3000"
+      - "127.0.0.1:3000:3000"
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/').then(r=>process.exit(r.status<500?0:1),()=>process.exit(1))"]
       interval: 5s
@@ -317,3 +321,5 @@ volumes:
   postgres-data:
   ppm-artifacts:
   ppm-search:
+  ppm-demo-artifacts:
+  ppm-demo-search:

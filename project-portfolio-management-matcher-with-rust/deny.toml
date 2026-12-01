@@ -44,9 +44,9 @@ private = { ignore = true }
 # Duplicate versions are a warning (the dependency tree pulls a few);
 # not a hard failure, so the gate stays green while still surfacing bloat.
 multiple-versions = "warn"
-wildcards = "warn"
+wildcards = "deny"
 
 [sources]
-unknown-registry = "warn"
-unknown-git = "warn"
+unknown-registry = "deny"
+unknown-git = "deny"
 allow-registry = ["https://github.com/rust-lang/crates.io-index"]

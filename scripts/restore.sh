@@ -41,8 +41,16 @@ echo "verifying checksums ..."
 
 if [ -f "$DIR/db.dump.gpg" ]; then
   command -v gpg >/dev/null 2>&1 || { echo "restore: the backup is encrypted and gpg is not installed" >&2; exit 1; }
+  umask 077
   PLAIN="$(mktemp -d)"
-  trap 'rm -rf "$PLAIN"' EXIT
+  cleanup_plain() {
+    status=$?
+    trap - EXIT HUP INT TERM
+    [ -n "${PLAIN:-}" ] && rm -rf "$PLAIN"
+    exit "$status"
+  }
+  trap cleanup_plain EXIT
+  trap 'exit 1' HUP INT TERM
   decrypt() {
     if [ -n "${BACKUP_PASSPHRASE_FILE:-}" ]; then
       gpg --batch --yes --quiet --pinentry-mode loopback --passphrase-file "$BACKUP_PASSPHRASE_FILE" -o "$2" --decrypt "$1"
@@ -81,6 +89,14 @@ if [ -f "$DIR_DATA/artifacts.tar.gz" ]; then
     echo "restoring the artifact store with ARTIFACT_UNTAR_CMD ..."
     sh -c "$ARTIFACT_UNTAR_CMD" < "$DIR_DATA/artifacts.tar.gz"
   elif [ -n "$ARTIFACTS_OUT" ]; then
+    if [ -d "$ARTIFACTS_OUT" ] && [ -n "$(find "$ARTIFACTS_OUT" -mindepth 1 -maxdepth 1 -print -quit 2>/dev/null)" ]; then
+      if [ "$FORCE" != 1 ]; then
+        echo "restore: artifact directory $ARTIFACTS_OUT is not empty; use -f to replace its contents" >&2
+        exit 1
+      fi
+      echo "clearing existing files in $ARTIFACTS_OUT ..."
+      find "$ARTIFACTS_OUT" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
+    fi
     echo "restoring the artifact store into $ARTIFACTS_OUT ..."
     mkdir -p "$ARTIFACTS_OUT"
     tar -xzf "$DIR_DATA/artifacts.tar.gz" -C "$ARTIFACTS_OUT"

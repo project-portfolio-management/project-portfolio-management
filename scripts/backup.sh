@@ -154,10 +154,14 @@ encrypt "$WORK/db.dump"
   echo "artifacts=$ARTIFACT_NOTE"
   echo "search_index=not backed up (rebuild with: <service> task search_reindex)"
   echo "--- rows per table"
-  $PSQL "$DB_URL" -Atc "select format('%I', relname) from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='public' and c.relkind='r' order by 1" 2>/dev/null \
-    | while read -r t; do
-        printf '%s=%s\n' "$t" "$($PSQL "$DB_URL" -Atc "select count(*) from \"$t\"")"
-      done
+  if $PSQL "$DB_URL" -Atc "select relname from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='public' and c.relkind='r' order by 1" > "$WORK/tables" 2>/dev/null; then
+    while IFS= read -r t; do
+      [ -n "$t" ] || continue
+      qt=$(printf '%s' "$t" | sed 's/"/""/g')
+      printf '%s=%s\n' "$t" "$($PSQL "$DB_URL" -Atc "select count(*) from \"$qt\"")"
+    done < "$WORK/tables"
+  fi
+  rm -f "$WORK/tables"
 } > "$WORK/MANIFEST"
 
 SUFFIX=""; [ "$ENCRYPTION" != none ] && SUFFIX=".gpg"

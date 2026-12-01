@@ -19,7 +19,14 @@ export DB_URL="postgres://postgres:postgres@127.0.0.1:${TEST_DB_PORT}/project_po
 BIN="$PWD/$SVC/target/debug/project-portfolio-management"
 
 $RUNTIME compose -f "$SVC/compose.test.yaml" up -d --wait postgres
-trap '$RUNTIME compose -f "$SVC/compose.test.yaml" down -v >/dev/null 2>&1' EXIT
+cleanup() {
+  status=$?
+  trap - EXIT HUP INT TERM
+  $RUNTIME compose -f "$SVC/compose.test.yaml" down -v >/dev/null 2>&1 || true
+  exit "$status"
+}
+trap cleanup EXIT
+trap 'exit 1' HUP INT TERM
 
 ( cd "$SVC" && APP_ENV=container-dev "$BIN" db migrate >/dev/null )
 node scripts/chaos-test.mjs --service "$BIN" --service-dir "$SVC" --database-url "$DB_URL" --runtime "$RUNTIME" \

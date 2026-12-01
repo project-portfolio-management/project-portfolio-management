@@ -23,8 +23,6 @@ FROM docker.io/library/rust:1.100.0-slim@sha256:e9d95b74296f7126a83ae3d041aeaba1
 RUN apt-get update && apt-get install -y --no-install-recommends \
         ca-certificates \
         pkg-config \
-        libssl-dev \
-        libpq-dev \
         perl \
         make \
         gcc \
@@ -81,8 +79,6 @@ LABEL org.opencontainers.image.version="${VERSION}" \
       org.opencontainers.image.revision="${REVISION}"
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
-        libpq5 \
-        libssl3 \
         ca-certificates \
         curl \
     && rm -rf /var/lib/apt/lists/*

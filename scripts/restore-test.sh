@@ -10,12 +10,13 @@
 #                 run the test suite against the restored database.
 #
 # Checks: archive checksums; the migration history is identical; every table has
-# the same row count; every table has the same content digest (md5 over its rows
-# as text, ordered); restored artifact counts match the manifest. For a local
-# artifact store its paths and contents must also match the quiescent source.
+# the same row count and streaming content digest; restored artifact counts match
+# the manifest. For a local artifact store its paths and contents must also match
+# the quiescent source.
 #
-# DB_URL must be a plain postgres://user:pass@host:port/dbname URL with no
-# query string, and its role must be able to CREATE DATABASE.
+# DB_URL must be a postgres://user:pass@host:port/dbname URL (optional query
+# parameters such as ?sslmode=require are preserved), and its role must be able
+# to CREATE DATABASE.
 set -eu
 
 KEEP=0; AFTER=""
@@ -31,27 +32,50 @@ done
 PSQL="${PSQL:-psql}"
 HERE="$(cd "$(dirname "$0")" && pwd)"
 
-base="${DB_URL%/*}"
+case "$DB_URL" in
+  *\?*)
+    url_no_query="${DB_URL%%\?*}"
+    query="?${DB_URL#*\?}"
+    ;;
+  *)
+    url_no_query="$DB_URL"
+    query=""
+    ;;
+esac
+base="${url_no_query%/*}"
 scratch="ppm_restore_test_$(date -u +%Y%m%d%H%M%S)_$$"
-SCRATCH_URL="$base/$scratch"
+SCRATCH_URL="$base/$scratch$query"
+ADMIN_URL="$base/postgres$query"
 WORK="$(mktemp -d)"
-trap 'rm -rf "$WORK"' EXIT
+cleanup_work() {
+  status=$?
+  trap - EXIT HUP INT TERM
+  rm -rf "$WORK"
+  exit "$status"
+}
+trap cleanup_work EXIT
+trap 'exit 1' HUP INT TERM
 cleanup() {
+  status=$?
+  trap - EXIT HUP INT TERM
   if [ "$KEEP" = 1 ]; then echo "kept scratch database: $SCRATCH_URL"; else
-    $PSQL "$base/postgres" -qc "drop database if exists \"$scratch\"" >/dev/null 2>&1 || true
+    $PSQL "$ADMIN_URL" -qc "drop database if exists \"$scratch\"" >/dev/null 2>&1 || true
   fi
   rm -rf "$WORK"
+  exit "$status"
 }
 
 fail() { echo "RESTORE TEST FAILED: $*" >&2; exit 1; }
 
 echo "1/5 backing up the source ..."
-out="$("$HERE/backup.sh" -o "$WORK/backups" | tail -1)"
+"$HERE/backup.sh" -o "$WORK/backups" > "$WORK/backup.log" || fail "backup.sh failed"
+out="$(tail -1 "$WORK/backup.log")"
 [ -f "$out/db.dump" ] || [ -f "$out/db.dump.gpg" ] || fail "no db.dump produced"
 
 echo "2/5 restoring into scratch database $scratch ..."
-$PSQL "$base/postgres" -qc "create database \"$scratch\"" || fail "cannot create the scratch database"
+$PSQL "$ADMIN_URL" -qc "create database \"$scratch\"" || fail "cannot create the scratch database"
 trap cleanup EXIT
+trap 'exit 1' HUP INT TERM
 # A drill always extracts locally, even if the deployment has a live restore hook.
 ARTIFACT_UNTAR_CMD='' "$HERE/restore.sh" "$out" "$SCRATCH_URL" -a "$WORK/artifacts" >/dev/null || fail "restore failed"
 
@@ -72,7 +96,8 @@ echo "4/5 comparing every table (rows and content digest) ..."
 tables="$($PSQL "$DB_URL" -Atc "select relname from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='public' and c.relkind='r' order by 1")"
 [ -n "$tables" ] || fail "the source has no tables"
 digest() {
-  $PSQL "$1" -Atc "select count(*) || ':' || coalesce(md5(string_agg(x::text, E'\\n' order by x::text)), '') from \"$2\" x"
+  # Constant-memory streaming multiset digest (avoids string_agg's 1 GB varlena cap on large tables).
+  $PSQL "$1" -Atc "select count(*) || ':' || coalesce(bit_xor(hashtextextended(x::text, 0)), 0) || ':' || coalesce(bit_xor(hashtextextended(x::text, 1)), 0) || ':' || coalesce(sum(hashtextextended(x::text, 2)::numeric), 0) from \"$2\" x"
 }
 n=0
 for t in $tables; do

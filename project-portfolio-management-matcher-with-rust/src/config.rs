@@ -152,7 +152,6 @@ impl MatchConfig {
             ("keywords_weight", self.keywords_weight),
             ("relationships_weight", self.relationships_weight),
             ("tags_weight", self.tags_weight),
-            ("timeframe_sigma_days", self.timeframe_sigma_days),
         ];
         for (name, weight) in weights {
             if !weight.is_finite() || weight < 0.0 {
@@ -160,6 +159,12 @@ impl MatchConfig {
                     "{name} must be a finite, non-negative number, got {weight}"
                 )));
             }
+        }
+        if !self.timeframe_sigma_days.is_finite() || self.timeframe_sigma_days <= 0.0 {
+            return Err(Error::InvalidConfig(format!(
+                "timeframe_sigma_days must be a finite, positive number, got {}",
+                self.timeframe_sigma_days
+            )));
         }
         if !self.threshold.is_finite() || !(0.0..=1.0).contains(&self.threshold) {
             return Err(Error::InvalidConfig(format!(
@@ -269,6 +274,12 @@ mod tests {
     fn validated_rejects_a_bad_timeframe_sigma() {
         let c = MatchConfig {
             timeframe_sigma_days: -1.0,
+            ..MatchConfig::default()
+        };
+        assert!(c.validated().is_err());
+
+        let c = MatchConfig {
+            timeframe_sigma_days: 0.0,
             ..MatchConfig::default()
         };
         assert!(c.validated().is_err());

@@ -46,6 +46,19 @@ roadmap is tracked in §13, §14, [`BENCHMARKS.md`](../BENCHMARKS.md) and
   (`agents/share/authentication-sessions.md` (shared family guidance, not in this repository),
   supersedes the RS256-JWT model); leads / assignees are user
   identities resolved by `EntityRef`; no secrets in code or images.
+  **A public repository holds no private identifiers (RE-30).** This repository is public. Its documents, scripts, tests,
+  commit messages and pull request descriptions hold no private identifier: no cloud project ID or number; no organisation,
+  folder or billing-account ID; no hosting address before launch (`run.app` and custom domains alike); no OAuth client ID or
+  secret; no email address of a person who reaches, approves or is alerted by a deployment (a `noreply@` address and the public
+  commit trailers are the only email addresses allowed); and no rate-limit or firewall threshold, break-glass step, or raw
+  output from a private environment. What may be written is the order of steps, the APIs and roles a design needs, the shape
+  of a control and how to check it. Private values live outside the repository (a private state store, a secret manager or the
+  operator's own record). **Before each commit,** a search for these patterns is run over the changed files, the commit message
+  and the pull request body, and every match that is not a placeholder is moved to the private store. **A scan enforces it:**
+  `scripts/check-public-identifiers.py`, with a `--self-test` that plants one of each pattern, runs in `scripts/pre-push.sh` and
+  in CI's `secrets` job over the changed files and fails on a match that is not on a reviewed allow-list that gives a reason
+  for each entry. It does not read commit messages or pull request bodies, so the search before the commit is still the person's.
+  It complements gitleaks, which finds credentials, not identifiers.
   **Read-only tokens (NC-15).** A token whose attributes include `scope=readonly` can read what its other attributes
   let it read and is refused (`403`) every write, delete and destructive action, however much else it holds, an
   administrator included; the service puts this rule first, so a policy file cannot lift it. It is for an

@@ -554,6 +554,18 @@ choice against them.
     service turns on blanket enforcement
     (`PROJECT_PORTFOLIO_MANAGEMENT_REQUIRE_AUTH`, on by default since HD-3). Per
     `../../../agents/share/authentication-sessions.md`.
+
+    **Local HTTP is an explicit opt-in (RE-32).** The session and sign-in cookies are always `__Host-`, `Secure` and `HttpOnly`.
+    There is one exception, and it is never a default. It applies only when **all three** hold: the environment is
+    *explicitly* local (a setting `PPM_ENV` equal to `local`; unset, empty or any other value is not local), a second,
+    separate opt-in is set (`PPM_LOCAL_HTTP_COOKIES=true`), and the app's own origin is an `http://` loopback address
+    (`localhost`, `127.0.0.1` or `[::1]`). Then the cookies drop `Secure` and the `__Host-` prefix and carry the port in their
+    name, because cookies on `localhost` are shared across ports. If any one of the three is missing the exception is
+    ignored, the secure cookies are used and the app logs once that the opt-in was ignored; it never fails open. The reason
+    is narrow: Safari refuses `Secure` cookies over `http://localhost`, so a local sign-in loses its session. The setting
+    names are proposed and fixed when the task is built. Tests: a table of the combinations that must keep the secure
+    cookies (environment unset, `production`, a staging name, an `https://` origin, a non-loopback host, the opt-in without
+    `local`, `local` without the opt-in), and the one that relaxes them.
 16. **Layout shell**: global navigation is a full-width **top bar**
     (header) with a **leftmost hamburger** toggle — NOT a left sidebar —
     the main content area is **full-width**, the nav has a single **Plans**

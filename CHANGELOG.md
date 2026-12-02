@@ -19,6 +19,11 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 2 December
 
+- **Two rules in the spec (owner, 2 December).** A public repository holds no private identifiers, a search runs before each
+  commit, and a scan enforces it (`spec/07` NFR-5, `spec/local-ci-cd.md`; `RE-30` widened). The local-HTTP cookie is an explicit
+  opt-in, allowed only when the environment is explicitly local (UI spec §6.15; new task `RE-32`). Spec and tasks only: no
+  script and no code was written, so neither rule is enforced yet.
+
 - **DHCW roadmaps, a fifth reading.** Head `45affea`, 27 commits after the fourth. Lessons 28 to 33 in
   `spec/lessons/dhcw-roadmaps/index.md`, `plan.md` §98, tasks `RE-27` to `RE-31` and open question `OQ-24`. Advice only: no code
   changed. Not read: the API's source and ADR-017's wait matrix; the five gaps were found by text search and none was tested.

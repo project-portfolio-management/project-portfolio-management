@@ -3863,14 +3863,28 @@ The name is **public product roadmap** throughout, because "roadmap" already mea
   public. Add a short section to `operations/` (a table: what may appear, what stays private) and a script, run by
   `scripts/pre-push.sh` and CI's `secrets` job, that searches the changed files for the identifier patterns gitleaks does not
   look for (ten-digit numbers in a cloud-resource context, `run.app`, `organizations/`, `folders/`, `billingAccounts/`, email
-  addresses outside `noreply@`, OAuth client secrets) and a self-test that plants one of each. **Acceptance:** the script fails
-  on a planted identifier and passes on the repository as it is, or each existing match is read and judged. Not covered: the
-  commit message and the pull request body, which the script cannot see; a reviewer checks them.
+  addresses outside `noreply@`, OAuth client secrets) and a self-test that plants one of each. **Spec added 2026-12-02 (owner):**
+  `spec/07-non-functional-requirements.md` NFR-5 and `spec/local-ci-cd.md` now say a public repository holds no private
+  identifiers, that a search runs before each commit, and that the scan enforces it; so the build also adds the same one line to
+  `AGENTS.md`'s way of working (run the search over the changed files, the message and the pull request body before each commit).
+  **Acceptance:** the script fails on a planted identifier and passes on the repository as it is, or each existing match is read and
+  judged; the allow-list gives a reason for each entry. Not covered: the commit message and the pull request body, which the
+  script cannot see; the search before the commit is the person's.
 - [ ] **RE-31 (S, docs) — Size the response to the slip.** DHCW's retro rule (lesson 33). Add one sentence to `AGENTS.md` rule 6:
   a slip an existing check or the delivery's own review caught the first time is a note in the record and no new rule; a new
   check or guard answers a slip that escaped them or recurred; a gap nothing has hit stays in its comment. **Acceptance:** the
   sentence is there, `scripts/check-agent-guides.py` still passes, and no other rule was added (RE-25's limit is 12 KB at the
   root). Not covered: re-reading the agent files for rules to remove.
+- [ ] **RE-32 (S) — Local HTTP cookies only by explicit opt-in.** DHCW's CHO-067 (fifth reading, "Not taken", now taken on the owner's
+  instruction 2026-12-02). Safari refuses `Secure` cookies over `http://localhost`, so a local sign-in loses its session; the UI sets
+  `__Host-` and `secure: true` always (`src/lib/server/session.ts`, `oidc-session.ts`). The UI spec §6.15 now says the exception
+  is allowed only when the environment is explicitly local (`PPM_ENV=local`), a separate opt-in is set
+  (`PPM_LOCAL_HTTP_COOKIES=true`) and the origin is an `http://` loopback address; anything else keeps the secure cookies and
+  logs once that the opt-in was ignored. **Acceptance:** one function decides the cookie options from those three inputs, a unit
+  test lists every combination that must stay secure (unset, `production`, a staging name, `https://`, a non-loopback host, the
+  opt-in without `local`, `local` without the opt-in) and the one that relaxes, the names are added to `.env.example` and the
+  deployment guide marked "never set in a deployment", and the port is in the relaxed cookie names. Not covered: trying it in
+  Safari (not run), and the mobile apps.
 
 ## Supplier assurance (SA-n, [spec/supplier-assurance.md](spec/supplier-assurance.md)), proposed 2026-11-20
 

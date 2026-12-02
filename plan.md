@@ -2089,8 +2089,10 @@ functions here, on an Alpine database image. `RE-29` makes a hung service test e
 what stays out of a public repository's operations guides, and adds a search for it, before the first hosting runbook is
 written. `RE-31` adds one sentence to `AGENTS.md` rule 6, sizing a response to what the slip cost. `OQ-24` asks whether a
 release needs an approval an agent session cannot give: `release.yml` builds and pushes an image on any version tag, and the
-repository is public. The loopback-cookie exception, the second-opinion skill, the healthcheck interval and CI path filters are
-not taken, each with its reason. The next open items are RE-17 (in progress, many slices done), RE-18 (waits on OQ-17), and the owner's
+repository is public. The second-opinion skill, the healthcheck interval and CI path filters are not taken, each with its reason. Two
+rules were then put in the spec on the owner's instruction (2 December): a public repository holds no private identifiers, with a
+search before each commit and a scan (`spec/07` NFR-5, widening `RE-30`); and the local-HTTP cookie is allowed only by explicit
+opt-in in an explicitly local environment (UI spec §6.15, new `RE-32`). The next open items are RE-17 (in progress, many slices done), RE-18 (waits on OQ-17), and the owner's
 OQ-23 and OQ-24.
 
 **Not done.** The API's source and ADR-017's wait matrix were not read. The searches for the five gaps are text searches. What a

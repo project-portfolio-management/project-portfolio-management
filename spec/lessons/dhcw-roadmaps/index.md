@@ -534,12 +534,12 @@ and it has none.
 - **Cloud Build, Cloud Deploy, Terraform and three Google Cloud projects (ADR-021's mechanics).** Specific to an organisation
   policy that denies external identity providers. This service names no cloud. The lessons that carry over are 31 and 32.
   Whether the GHCR image is promoted by digest, and whether provenance is verified, was not checked here.
-- **Dropping `Secure` and `__Host-` from auth cookies on a local HTTP loopback (CHO-067).** Safari refuses `Secure` cookies over
-  `http://localhost`, so local sign-in lost the transaction cookie. Here the UI's session and OIDC cookies are `__Host-` and
-  `secure: true` always (`src/lib/server/session.ts`, `oidc-session.ts`), so a Safari developer over HTTP would meet the same
-  failure; `ui-real` ran in Chromium and signed in. Not taken: weakening a cookie rule for a development browser. If it is ever
-  wanted, copy DHCW's narrowness (local environment only, off any cloud host, an `http://` loopback origin only, everything else
-  unchanged).
+- **Dropping `Secure` and `__Host-` from auth cookies on a local HTTP loopback (CHO-067): first not taken, then taken as an
+  explicit opt-in (owner, 2026-12-02, RE-32).** Safari refuses `Secure` cookies over `http://localhost`, so local sign-in lost the
+  transaction cookie. Here the UI's session and OIDC cookies are `__Host-` and `secure: true` always (`src/lib/server/session.ts`,
+  `oidc-session.ts`), so a Safari developer over HTTP would meet the same failure; `ui-real` ran in Chromium and signed in. The
+  owner's rule is narrower than a plain relaxation: allowed only when the environment is explicitly local, never by default, and
+  with a separate opt-in; the UI spec §6.15 also requires an `http://` loopback origin and the port in the cookie names.
 - **A second-opinion skill (`consult-opus`).** A fresh read-only subagent on the latest model is asked, per open decision, whether
   it agrees, and any new fact it claims is verified. This repository already has four reviewer agents and a rule that the agent
   that delivered does not grade its own review. A decision-time second opinion is a possible habit, not a task.

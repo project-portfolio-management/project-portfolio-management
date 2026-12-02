@@ -19,6 +19,10 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 2 December
 
+- **RE-17, closed.** A last five `networkidle` waits are gone (ceiling 59 to 54; 440 runs clean here). What remains is named in `tasks.md`: 38 in axe tests, the route sweeps, `load-once`, `structure` and four shared set-ups. Not done: no timings on CI, so no claim of speed; no content wait of its own for each axe test; five unit/e2e pairs unread. CI has not run this slice.
+
+- **RE-29 follow-up, `release.yml` timeouts.** Five jobs now have `timeout-minutes` (the image job 240, above its 169 minutes in the v0.2.2 run, which builds `linux/arm64` under QEMU). Not done: no arm runner tried; the release workflow has not run with the limits.
+
 - **RE-28, `plpgsql_check` over every function.** It builds on the Alpine image (with the LLVM step off) and finds nothing in the 35 functions of a migrated database; `api-db` now checks them (a test-only image, `scripts/check-plpgsql.sh` and its self-test). Not done: the CI steps have not run; three `performance` notes are left; my first image build silently lacked the extension and was caught before use.
 
 - **RE-27, bound the database's waits.** The shipped Compose file sets `DB_STATEMENT_TIMEOUT_MS=30000`; a test shows PostgreSQL cancels a longer statement and the route answers `500` (decided, not 503). Not done: no job was timed against 30 s; no `lock_timeout` or TCP deadline; CI has not run the test.

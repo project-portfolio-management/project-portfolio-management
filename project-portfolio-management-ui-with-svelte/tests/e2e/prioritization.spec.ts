@@ -40,7 +40,7 @@ test.describe("prioritization queue", () => {
   test("lists the ranked plans and moves a column with Alt+Arrow", async ({
     page,
   }) => {
-    await page.goto("/en-001/prioritization", { waitUntil: "networkidle" });
+    await page.goto("/en-001/prioritization");
     await expect(page.getByRole("row", { name: /Alpha.*72\.5/ })).toBeVisible();
     const headers = () => page.getByRole("columnheader").allInnerTexts();
     const before = await headers();
@@ -70,7 +70,7 @@ test.describe("prioritization queue", () => {
         },
       }),
     );
-    await page.goto("/en-001/prioritization", { waitUntil: "networkidle" });
+    await page.goto("/en-001/prioritization");
     await page.getByRole("button", { name: "Explain" }).first().click();
     await expect(
       page.getByRole("heading", { level: 2, name: "Alpha" }),

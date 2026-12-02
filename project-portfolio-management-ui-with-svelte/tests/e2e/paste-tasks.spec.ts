@@ -98,7 +98,7 @@ test("changing the paste starts again, and a paste with nothing good cannot be s
   page,
 }) => {
   const sent = await stub(page);
-  await page.goto(`/en-001/plans/${PID}/board`, { waitUntil: "networkidle" });
+  await page.goto(`/en-001/plans/${PID}/board`);
   await page
     .getByText("Paste rows from a spreadsheet", { exact: true })
     .click();

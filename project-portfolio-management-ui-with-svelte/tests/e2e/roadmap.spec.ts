@@ -131,7 +131,7 @@ test.describe("roadmap (NC-10)", () => {
       .getByRole("combobox", { name: "Effort of Dark mode" })
       .selectOption("low");
     await expect(page.getByTestId("horizon-now")).toContainText("Dark mode");
-    await page.reload({ waitUntil: "networkidle" });
+    await page.reload();
     await expect(page.getByTestId("horizon-now")).toContainText(
       "Idea: Dark mode",
     );

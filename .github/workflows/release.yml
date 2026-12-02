@@ -26,6 +26,7 @@ jobs:
   verify:
     name: Verify tag and versions
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     outputs:
       version: ${{ steps.v.outputs.version }}
       major_minor: ${{ steps.v.outputs.major_minor }}
@@ -73,6 +74,7 @@ jobs:
     name: cargo deny
     needs: verify
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     strategy:
       fail-fast: true
       matrix:
@@ -93,6 +95,7 @@ jobs:
     name: Build and push the container image
     needs: [verify, deny]
     runs-on: ubuntu-latest
+    timeout-minutes: 240   # 169 minutes in the v0.2.2 run: linux/arm64 is built under QEMU, with no cache by design
     permissions:
       contents: read
       packages: write
@@ -150,6 +153,7 @@ jobs:
     name: CycloneDX SBOMs
     needs: [verify, deny]
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -192,6 +196,7 @@ jobs:
     name: Create the GitHub release
     needs: [verify, image, sbom]
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       contents: write
     steps:

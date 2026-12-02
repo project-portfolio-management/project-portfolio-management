@@ -165,7 +165,7 @@ test.describe("schedule gantt", () => {
     await expect(
       chart.getByRole("columnheader", { name: "Start", exact: true }),
     ).toHaveCount(0);
-    await page.reload({ waitUntil: "networkidle" });
+    await page.reload();
     await expect(
       chart.getByRole("columnheader", { name: "Kind", exact: true }),
     ).toBeVisible();

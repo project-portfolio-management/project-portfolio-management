@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Fail if a job in `.github/workflows/ci.yml` has no `timeout-minutes` (RE-29).
+"""Fail if a job in `.github/workflows/ci.yml` or `release.yml` has no `timeout-minutes` (RE-29).
 
 GitHub's default is 360 minutes, so a hung test or a stuck download can hold a runner, and a green result, for six hours. Each
 job states how long it may take, a few times its real duration (see the figures in tasks.md, RE-29).
 
-    python3 scripts/check-job-timeouts.py              # check ci.yml
+    python3 scripts/check-job-timeouts.py              # check ci.yml and release.yml
     python3 scripts/check-job-timeouts.py --self-test  # plant a job with no timeout and see it found
 """
 import re
@@ -12,7 +12,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-WORKFLOW = ROOT / ".github" / "workflows" / "ci.yml"
+WORKFLOWS = [ROOT / ".github" / "workflows" / "ci.yml", ROOT / ".github" / "workflows" / "release.yml"]
 
 
 def jobs_without_timeout(text: str) -> list[str]:
@@ -43,11 +43,15 @@ def self_test() -> int:
 def main() -> int:
     if "--self-test" in sys.argv:
         return self_test()
-    missing = jobs_without_timeout(WORKFLOW.read_text())
-    if missing:
-        print(f"{WORKFLOW.relative_to(ROOT)}: no timeout-minutes on: {', '.join(missing)}")
+    bad = False
+    for workflow in WORKFLOWS:
+        missing = jobs_without_timeout(workflow.read_text())
+        if missing:
+            print(f"{workflow.relative_to(ROOT)}: no timeout-minutes on: {', '.join(missing)}")
+            bad = True
+    if bad:
         return 1
-    print("every job in ci.yml has a timeout")
+    print("every job in ci.yml and release.yml has a timeout")
     return 0
 
 

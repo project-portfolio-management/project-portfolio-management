@@ -548,8 +548,12 @@ and it has none.
 - **Explicit response constructors (CHO-066).** The service's responses are serde structs built field by field already.
 - **Skipping app jobs for changes under `.agents/` and `.claude/` (CHO-062).** `ci.yml` has no path filters at all; whether they
   would save enough to be worth the fail-open risk was not measured.
-- **The roadmap slices (STY-115 to STY-117).** Product work in a product this service does not run; the seeded journey is what
-  RE-26 took.
+- **The roadmap slices (STY-115 to STY-117).** DHCW building the API behind its editor: tenant-owned families and categories,
+  a `roadmaps` table, change sets for each, and the editor's list of them. This service already has its own counterpart
+  (RE-1 to RE-14: product roadmaps on a plan, items, one change set per publish), so there was nothing to add from the
+  headline. The differences below were seen in the commit messages only and **not compared** with our tables: slugs reserved
+  across retired roadmaps, Welsh allowed only beside English, forced row-level security per tenant, and `SECURITY DEFINER`
+  routines that open and sign off a change set. The seeded journey is what RE-26 took.
 
 ## Not taken
 

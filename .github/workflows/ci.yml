@@ -114,6 +114,24 @@ jobs:
         # start). keycloak_container and fluvio_relay need a container runtime or a broker; they are built only with
         # their features, which this job does not turn on.
         run: "cargo nextest run --profile db --test main --run-ignored only -E 'not test(/^requests::/) and not test(/^load_test::/)'"
+      # RE-28: every PL/pgSQL function, read by plpgsql_check on a freshly migrated database (spec/10-persistence.md). The image is
+      # test-only and is built here; the extension is not in the database the tests above ran on. It needs Docker, which this
+      # runner has, and `psql`, which it has too.
+      - name: PL/pgSQL functions pass plpgsql_check
+        env:
+          CHECK_DB_URL: postgres://postgres:postgres@localhost:5433/ppm
+        run: |
+          docker build -t ppm-pg-plpgsql-check ../ci/postgres-plpgsql-check
+          docker run -d --name plcheck -e POSTGRES_PASSWORD=postgres -p 5433:5432 ppm-pg-plpgsql-check
+          # The image restarts its server once after initialising, so wait for the second "ready".
+          until [ "$(docker logs plcheck 2>&1 | grep -c 'ready to accept connections')" -ge 2 ]; do sleep 1; done
+          docker exec plcheck psql -U postgres -c 'create database ppm'
+          DB_URL="$CHECK_DB_URL" cargo run --quiet -- db migrate
+          ../scripts/check-plpgsql.sh "$CHECK_DB_URL" --self-test
+          ../scripts/check-plpgsql.sh "$CHECK_DB_URL"
+      - name: Stop the check database
+        if: always()
+        run: docker rm -f plcheck || true
 
   coverage:
     name: API test coverage (cargo-llvm-cov, the database suites included)

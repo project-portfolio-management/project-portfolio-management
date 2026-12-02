@@ -19,6 +19,8 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 2 December
 
+- **RE-28, `plpgsql_check` over every function.** It builds on the Alpine image (with the LLVM step off) and finds nothing in the 35 functions of a migrated database; `api-db` now checks them (a test-only image, `scripts/check-plpgsql.sh` and its self-test). Not done: the CI steps have not run; three `performance` notes are left; my first image build silently lacked the extension and was caught before use.
+
 - **RE-27, bound the database's waits.** The shipped Compose file sets `DB_STATEMENT_TIMEOUT_MS=30000`; a test shows PostgreSQL cancels a longer statement and the route answers `500` (decided, not 503). Not done: no job was timed against 30 s; no `lock_timeout` or TCP deadline; CI has not run the test.
 
 - **RE-30, a scan for private identifiers.** `scripts/check-public-identifiers.py` (pre-push and CI's `secrets` job), an allow-list with a reason per entry, and `operations/public-repository.md`. It found no real identifier. Not done: AWS and Azure identifiers, commit messages and pull request bodies; CI has not run the step.

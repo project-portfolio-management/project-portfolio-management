@@ -478,8 +478,8 @@ CHO-064 moves 31 PL/pgSQL routines out of Python strings into one `.sql` file pe
 the database image with an exactly pinned `plpgsql_check`. A new integration test checks every routine with it inside a
 rolled-back transaction. A tool fails a `.sql` file named for no revision. A migrated database's `pg_dump --schema-only` is
 unchanged, which is the proof that nothing else moved.
-*Here:* migrations are already plain frozen `.sql` files (no move is needed). A text search found 33 functions in 24 of them, and
-nothing checks a function body except the tests that happen to call it. The database image is `postgres:18-alpine` with TLS
+*Here:* migrations are already plain frozen `.sql` files (no move is needed). A text search found 33 function names in 24 of them (a migrated database holds 35, all trigger functions), and
+nothing checked a function body except the tests that happen to call it (RE-28 now does). The database image is `postgres:18-alpine` with TLS
 (`ci/postgres-tls/Dockerfile`), not Debian with PGDG packages, so the extension would have to be built from source or the base
 changed. Whether it builds on that image, and what it finds in the 33 functions, are the measurements RE-28 starts with.
 

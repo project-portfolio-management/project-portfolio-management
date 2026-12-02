@@ -4,6 +4,14 @@ PostgreSQL via sqlx 0.9 (no ORM; spec §8.3b), owned entirely by the service cra
 migrations in `migration/migrations/`, run by sqlx (until 11 November 2026, by `sea-orm-migration`; §8.3b). Family conventions:
 `agents/share/postgresql.md` (shared family guidance, not in this repository).
 
+**The PL/pgSQL functions are checked (RE-28).** A freshly migrated database holds 35 PL/pgSQL functions (every one a trigger
+function). CI's `api-db` job migrates a throwaway database on `ci/postgres-plpgsql-check` (PostgreSQL 18 with the
+`plpgsql_check` extension, built from a pinned, hash-checked source tarball; test-only, never deployed) and runs
+`scripts/check-plpgsql.sh` over every function, each trigger function against the table of one of its triggers. Any finding
+but `performance` fails the job (three functions carry an implicit-cast `performance` note, left as it is), and a `--self-test`
+plants a broken trigger function and shows it found. A migration is frozen, so a finding in a released function is fixed by a
+new migration.
+
 > **Corrected 2026-08-25.** This paragraph read *"All tables below are
 > **planned** — the entity is spec-only (§14)"*, which §14 contradicts:
 > the service is implemented and green. The tables in §10.1–§10.5 exist;

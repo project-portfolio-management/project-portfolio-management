@@ -64,7 +64,7 @@ test.describe("schedule gantt", () => {
     page,
   }) => {
     await stub(page);
-    await page.goto("/en-001/gantt", { waitUntil: "networkidle" });
+    await page.goto("/en-001/gantt");
     const chart = page.getByTestId("ppm-gantt");
     await expect(
       chart.getByRole("rowheader", { name: "Design (critical path)" }),
@@ -82,7 +82,7 @@ test.describe("schedule gantt", () => {
 
   test("zooms the time scale and exports the schedule", async ({ page }) => {
     await stub(page);
-    await page.goto("/en-001/gantt", { waitUntil: "networkidle" });
+    await page.goto("/en-001/gantt");
     const chart = page.getByTestId("ppm-gantt");
     const columns = () => chart.locator("thead th").count();
     await expect(
@@ -113,7 +113,7 @@ test.describe("schedule gantt", () => {
         json: { source: "plan", weekdays: "1111100", holidays: ["2026-10-14"] },
       }),
     );
-    await page.goto("/en-001/gantt", { waitUntil: "networkidle" });
+    await page.goto("/en-001/gantt");
     const chart = page.getByTestId("ppm-gantt");
     await expect(
       chart.getByRole("button", { name: "Finer time scale" }),
@@ -132,7 +132,7 @@ test.describe("schedule gantt", () => {
 
   test("shades nothing when the plan has no calendar", async ({ page }) => {
     await stub(page);
-    await page.goto("/en-001/gantt", { waitUntil: "networkidle" });
+    await page.goto("/en-001/gantt");
     const chart = page.getByTestId("ppm-gantt");
     await expect(
       chart.getByRole("button", { name: "Finer time scale" }),
@@ -148,7 +148,7 @@ test.describe("schedule gantt", () => {
     page,
   }) => {
     await stub(page);
-    await page.goto("/en-001/gantt", { waitUntil: "networkidle" });
+    await page.goto("/en-001/gantt");
     const chart = page.getByTestId("ppm-gantt");
     const group = page.getByRole("group", { name: "Columns" });
     await expect(
@@ -176,7 +176,7 @@ test.describe("schedule gantt", () => {
 
   test("searches the tasks and draws dependency arrows", async ({ page }) => {
     await stub(page);
-    await page.goto("/en-001/gantt", { waitUntil: "networkidle" });
+    await page.goto("/en-001/gantt");
     const chart = page.getByTestId("ppm-gantt");
     await expect(
       chart.locator("svg[aria-hidden='true']").first(),

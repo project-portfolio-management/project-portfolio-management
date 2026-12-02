@@ -19,6 +19,8 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 2 December
 
+- **RE-17, sixth slice.** `calendar`, `gantt` and `earned-value` lost 20 `networkidle` waits (ceiling 179 to 159), from tests with no axe audit; their axe tests keep theirs. 500 runs passed clean here; CI has not run it. Not done: the other 159 waits.
+
 - **RE-17, fifth slice.** `plan-issues.spec.ts` lost 7 of 9 `networkidle` waits (ceiling 186 to 179); its two axe tests keep theirs, because removing all 9 let an intermittent `target-size` violation through in 1 of 10 loops. The committed version passed 10 loops clean. CI has not run it. Not done: the other 179 waits.
 
 - **RE-17, fourth slice.** `networkidle` is gone from `pickers`, `best-effort`, `unsaved` and `plan-navigation` (12 uses; ceiling 198 to 186). 23 tests passed three times here; CI has not run it. Left on purpose: `load-once`, `structure`, the route sweeps and the axe specs. Not done: the other 186 waits.

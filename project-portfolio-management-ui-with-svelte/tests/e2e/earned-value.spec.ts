@@ -75,9 +75,7 @@ test.describe("earned value", () => {
     page,
   }) => {
     await stub(page);
-    await page.goto(`/en-001/plans/${PID}/earned-value`, {
-      waitUntil: "networkidle",
-    });
+    await page.goto(`/en-001/plans/${PID}/earned-value`);
     await expect(
       page.getByRole("heading", {
         level: 1,
@@ -111,9 +109,7 @@ test.describe("earned value", () => {
     page,
   }) => {
     await stub(page);
-    await page.goto(`/en-001/plans/${PID}/earned-value`, {
-      waitUntil: "networkidle",
-    });
+    await page.goto(`/en-001/plans/${PID}/earned-value`);
     await expect(
       page.getByRole("heading", { name: "30% complete" }),
     ).toBeVisible();
@@ -130,9 +126,7 @@ test.describe("earned value", () => {
 
   test("changing the plan's method sends it", async ({ page }) => {
     const s = await stub(page);
-    await page.goto(`/en-001/plans/${PID}/earned-value`, {
-      waitUntil: "networkidle",
-    });
+    await page.goto(`/en-001/plans/${PID}/earned-value`);
     await page.getByLabel(/^Count tasks/).selectOption("fifty_fifty");
     await expect
       .poll(() => s.sent[`/api/plans/${PID}/earned-value-settings`])
@@ -143,9 +137,7 @@ test.describe("earned value", () => {
     page,
   }) => {
     const s = await stub(page);
-    await page.goto(`/en-001/plans/${PID}/earned-value`, {
-      waitUntil: "networkidle",
-    });
+    await page.goto(`/en-001/plans/${PID}/earned-value`);
     await page
       .getByRole("listitem")
       .filter({ hasText: "Design: 0%" })
@@ -175,9 +167,7 @@ test.describe("earned value", () => {
     page,
   }) => {
     const s = await stub(page);
-    await page.goto(`/en-001/plans/${PID}/earned-value`, {
-      waitUntil: "networkidle",
-    });
+    await page.goto(`/en-001/plans/${PID}/earned-value`);
     await page
       .getByRole("button", { name: "Record today's figures now" })
       .click();
@@ -199,9 +189,7 @@ test.describe("earned value", () => {
       absent: "no_baseline",
       reason: "Take a cost baseline first.",
     });
-    await page.goto(`/en-001/plans/${PID}/earned-value`, {
-      waitUntil: "networkidle",
-    });
+    await page.goto(`/en-001/plans/${PID}/earned-value`);
     await expect(page.getByTestId("ev-absent")).toHaveText(
       "Take a cost baseline first.",
     );
@@ -211,9 +199,7 @@ test.describe("earned value", () => {
     await page.route(`**/api/plans/${PID}/**`, (r) =>
       r.fulfill({ status: 500, json: { error: "boom" } }),
     );
-    await page.goto(`/en-001/plans/${PID}/earned-value`, {
-      waitUntil: "networkidle",
-    });
+    await page.goto(`/en-001/plans/${PID}/earned-value`);
     await expect(page.getByRole("alert")).toBeVisible();
   });
 

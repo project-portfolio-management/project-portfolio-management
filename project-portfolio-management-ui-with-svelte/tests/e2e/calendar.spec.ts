@@ -22,7 +22,7 @@ test.describe("working calendar", () => {
   }) => {
     const saved = { body: "" };
     await stub(page, saved);
-    await page.goto("/en-001/me/calendar", { waitUntil: "networkidle" });
+    await page.goto("/en-001/me/calendar");
     const cal = page.getByTestId("calendar-month");
     await expect(cal.locator("td[data-date]")).toHaveCount(42);
     await cal.getByRole("button", { name: "Next Month" }).click();
@@ -96,7 +96,7 @@ test.describe("delivery calendar", () => {
     page,
   }) => {
     await stubMilestones(page);
-    await page.goto("/en-001/calendar", { waitUntil: "networkidle" });
+    await page.goto("/en-001/calendar");
     const cal = page.getByTestId("milestone-calendar");
     await expect(cal.getByText("demo: Sprint demo")).toBeVisible();
     await expect(cal.getByText("release: Go live ✓ done")).toBeVisible();
@@ -109,7 +109,7 @@ test.describe("delivery calendar", () => {
 
   test("searches the milestones and offers TSV", async ({ page }) => {
     await stubMilestones(page);
-    await page.goto("/en-001/calendar", { waitUntil: "networkidle" });
+    await page.goto("/en-001/calendar");
     const cal = page.getByTestId("milestone-calendar");
     await expect(cal.getByRole("button", { name: "TSV" })).toBeVisible();
     await expect(cal.getByRole("searchbox", { name: "Search" })).toBeVisible();
@@ -117,7 +117,7 @@ test.describe("delivery calendar", () => {
 
   test("exports the milestones as CSV", async ({ page }) => {
     await stubMilestones(page);
-    await page.goto("/en-001/calendar", { waitUntil: "networkidle" });
+    await page.goto("/en-001/calendar");
     const download = page.waitForEvent("download");
     await page
       .getByTestId("milestone-calendar")
@@ -153,12 +153,12 @@ test.describe("first day of the week", () => {
     page,
   }) => {
     await stub(page, { body: "" });
-    await page.goto("/en-001/me/calendar", { waitUntil: "networkidle" });
+    await page.goto("/en-001/me/calendar");
     const cal = page.getByTestId("calendar-month");
     await expect(cal.locator("thead th").first()).toContainText("Mon");
-    await page.goto("/en-001/display", { waitUntil: "networkidle" });
+    await page.goto("/en-001/display");
     await page.getByLabel("Weeks start on").selectOption("sun");
-    await page.goto("/en-001/me/calendar", { waitUntil: "networkidle" });
+    await page.goto("/en-001/me/calendar");
     await expect(
       page.getByTestId("calendar-month").locator("thead th").first(),
     ).toContainText("Sun");

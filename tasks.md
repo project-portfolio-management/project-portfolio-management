@@ -3765,3 +3765,338 @@ The name is **public product roadmap** throughout, because "roadmap" already mea
 
   No test and no assertion was removed, so no check was lost; these slices cut waits, not runs, and the line counts barely move. (Counts of `test(` lines miss tests written in loops.) **Still not done:** timings before and after on CI, the search for rules asserted twice in Vitest and Playwright (the part that would cut runs, as CHO-037 did), and the other 198 waits.
   **Rules asserted twice, first pass 2026-12-02:** the pairs with a Vitest file and a spec of one name (`primary-action`, `proxy-guard`, `sitemap`, `hidden-sections` and others) are layered on purpose (a pure function or the source, then the route that wires it), so no check was removed there. The per-route sweeps are where the runs are: 140 routes, in `a11y` (280, light and dark), `mobile`, `primary-action`, `welsh` and `every-locale` (about 900), plus one loop in `security-headers`. `primary-action.spec.ts` loaded every route in `en-001` under the same stub as `a11y`'s light run to count primary buttons, so that count moved into the `a11y` light run and the spec was deleted: 140 runs and 140 page loads fewer, one assertion kept (at most one visible primary, shown to count a real one: `/cost-risk` has "Run"). **Not done:** the other sweeps were not compared (`mobile` and `welsh` check different rules, not read closely), `hidden-sections`, `onboarding`, `people-impact`, `ppm`, `wbs-rbs` pairs were not read, and the `a11y` run has not yet run in CI with the new check.
+- [ ] **RE-18 (M, owner: OQ-17) — Per-field history of a plan, and a restore.** Only if OQ-17 says yes. Compare `audit_logs`
+  with ADR-015's change set, snapshot and change summary: what is recorded today (the act, not the previous value), what a
+  plan's page can show ("who last changed this field"), and what restoring would write. **Acceptance:** a one-page
+  assessment, then a spec for one entity (the plan), before any migration; it decides how SA-7's hash chain is laid out. Not
+  covered: other entities, and redaction across history (WW-1.8 holds erasure).
+- [x] **RE-19 (S) — Two small checks.** (a) A test fails a route that declares no access policy, and the last administrator
+  cannot be removed; (b) the OpenAPI document lists every refusal code, and a test fails a code the document omits.
+  **Acceptance:** each is confirmed as present, or added; where present, say where. Either may end as a note. Not covered:
+  forced row-level security as a backstop for private plans, which is a design question for a later task.
+  **Closed as a note 2026-11-29; no code.** (a) Route policy is present: `plan-guard-census.txt` declares every route outside the plan guard and `plan_access.rs` test `every_route_outside_the_guard_is_declared` fails an undeclared one. "The last administrator cannot be removed" does not apply: administrators are an identity-provider role claim, not rows the service holds, so the service cannot remove one. The nearest rule is deliberate: removing a plan's last role member turns that plan's enforcement off (`plan_roles.rs` `remove`). (b) Not present and not added: refusal codes are free strings at each call site (`own_grant`, `no_standing_grant`, `cycle`, `no_buffer` and others), with no registry, so a test cannot say which one the OpenAPI document omits. A fix is a design task (one enum of codes, then a check); open it only if clients start to switch on codes. Not verified: that no other route lacks an access policy outside the census's own notion of one.
+- [x] **RE-20 (S, docs) — A record for each delivery.** A short rule in AGENTS.md: a change that was delivered by an agent
+  leaves, in its pull request, the models used, what each review found, what was declined and why, anything found after
+  review, and what it cannot show. Retro lessons go to the agent files. **Acceptance:** the rule is in AGENTS.md and the pull
+  request template asks for it. Two rules from the third reading (lesson 24): a fix commit is re-read by a reviewer who did not
+  write it (five of 63 accepted findings in DHCW's run were regressions a fix introduced), and the agent that delivered does not
+  grade the review of its own work. No tooling. Not covered: counting tokens or cost, which DHCW's records also leave out where the
+  tool does not expose them.
+  **Built 2026-11-29:** AGENTS.md rule 6 and the pull request template's `AI tools` section. **Not done:** nothing checks a pull request carries the record, and no past delivery was back-filled; `agents/` gained no lesson text.
+- [x] **RE-21 (S) — Ban fixed pauses in tests; wait on state.** A lint rule in the UI (no `waitForTimeout`, no `setTimeout`
+  or timer promise in a test or helper, no `networkidle`), and for the service a census test over `tests/` that fails a sleep
+  not on a short list, each entry stating what it waits for and why no event can be awaited. **Acceptance:** the rule fails a
+  planted pause (shown); the 249 `networkidle` uses, 4 `waitForTimeout` (`load-once.spec.ts`) and 4 `setTimeout` are each
+  replaced by waiting on a heading, a response or a fake clock, or listed with a reason; the nine service test files that sleep
+  (`wpm_bridge`, `trace_span_concurrency`, `fluvio_relay`, `sqlx_layer`, `otlp_collector`, `requests/` `event_outbox`,
+  `governance`, `live`, `scheduled_jobs`) are judged one by one. Not covered: `src/` sleeps (back-off and polling are right
+  there), and the mobile apps. Do it with RE-17 so a spec is slimmed once.
+  **Built in part 2026-11-29.** UI: `tests/unit/no-fixed-pauses.test.ts` allows `waitForTimeout` only in `load-once.spec.ts` (4, a check that nothing more is requested, which has no event to await) and holds `networkidle` at a ceiling of 245 that must be lowered with every removal; shown to fail on a planted pause. Service: `tests/no_fixed_pauses.rs` lists every sleep under `tests/` per file with its kind (poll, stub, yield, fixed) and fails a new or extra one. **Not done:** the 245 `networkidle` waits are not replaced (RE-17 does that, spec by spec), and the five `fixed` service sleeps (`event_outbox`, `live`, `scheduled_jobs`, `sqlx_layer`, `wpm_bridge`) are listed, not removed. The kinds were read from the surrounding lines, not run under load. Not covered: `src/`, mobile apps, a `setTimeout` in a unit test's fake task.
+- [x] **RE-22 (M, owner: OQ-22, decided yes 2026-11-29) — Record that access was confirmed.** `GET /api/access-review` reports who has access; add a
+  confirmation: a person, a date and a decision per grant, written as an audited act, and a "not confirmed within N days" read
+  (N a deployment setting, default 183). **Acceptance:** a grant confirmed today is not overdue; a grant never confirmed, or
+  confirmed longer ago than N days, is; a reviewer may not confirm their own grant; every confirmation audits. Not covered: a
+  screen, a reminder, and removing access (the existing revoke stays the only way). Only if OQ-22 says the service owns the
+  confirmation, not the report's reader.
+  **Built 2026-11-29.** Migration `20261129000119_access_confirmations` (a table of its own, append-only by convention, **kept apart from `access_records`** so a confirmation can never read as a grant or a revoke in the onboarding rules); `POST /api/access-review/confirmations` (admin; the plan must be readable; a reviewer cannot confirm their own grant, `403 own_grant`; a grant that does not stand is `409 no_standing_grant`; audited as `access_confirmed`); `GET /api/access-review` gains `last_confirmed_on`, `last_confirmed_by` and `review_age_calendar_days`, a grant is due when it has gone `older_than_days` since it was granted or last confirmed, longest unreviewed first, and the CSV gains two columns; a re-grant after a revoke discards an earlier confirmation. Domain: 3 new unit tests (`domain/src/access_review.rs`); request test against PostgreSQL (`tests/requests/access_review.rs`, passes); the data-subject column list, the personal-data inventory, the route census, `openapi.json`, `api-routes.txt` and the plan-guard census follow. **Changed from the text above:** the period stays the existing `older_than_days` query parameter with its default of 365 days, not a new 183-day deployment setting (changing the default would flag grants the owner has not yet been asked about; say if six months is wanted). **Not built:** a screen, a reminder, a batch confirm, and removal (the revoke stays the only way). **Not verified:** `own_grant` through a request (no test signs a token; the comparison has a unit test); with authentication off the row says `(authentication off)`; CI has not run it.
+- [x] **RE-23 (S, docs) — One register of accepted risks.** `governance/accepted-risks.md`: each risk the owner has knowingly
+  accepted (from the DPIA, SA-D1 to SA-D4, the OQ decisions and the operations guides), with the bounding controls, the
+  decision it rests on and its date. **Acceptance:** every row cites a decision that exists, a check fails a row whose link is
+  dead, and `governance/dpia.md` points at it. Not covered: sign-off by anyone other than the owner, and risks not yet
+  accepted (those stay open questions).
+  **Built 2026-11-29.** `governance/accepted-risks.md`: six rows (AR-1 to AR-6), each with its bound and the decision it rests on, linked from the governance README and the DPIA. **Changed from the text above:** no new check; the repository's link checker already fails a dead link (14,979 broken links are all under `vendor/`, the same count before and after). **Not done:** AR-2 and AR-6 have no dated owner decision, and the page says so; the owner should confirm or date them. DPIA risks to individuals stay in the DPIA.
+- [x] **RE-24 (S) — State and test that email never joins a token to a person.** `claims_from` keys on `sub`. **Acceptance:**
+  a request or unit test shows two tokens with the same email and different `sub` (or the same `sub` from another `iss`) are two
+  people, or the gap is recorded and fixed; `operations/sign-in-with-entra.md` says so in a sentence, and that Entra ID tokens
+  carry no `email_verified`, so a multi-tenant or personal-account registration is never trusted. Either half may end as a note.
+  Not covered: the `acrs` step-up claim (a deployment's Conditional Access decision) and federated workload identity (hosting).
+  **Built 2026-11-29.** `tests/identity_key.rs` (3 tests, no database): two tokens with one email and two `sub`s are two callers; a source scan fails a read of `claims.email` outside `src/auth/oidc.rs` and tests, shown against a planted line. NFR-18 and `operations/sign-in-with-entra.md` say it. **Not covered:** an email read under another name, or by SQL; the same `sub` from a second issuer (one issuer is configured, so it is refused at verification).
+- [x] **RE-25 (S, docs) — Check the guides are a rulebook.** A test (CI, no database) that each `AGENTS.md` has a sibling
+  `CLAUDE.md` that only imports it, that no guide exceeds a stated size, and that the repository paths a guide names exist.
+  **Acceptance:** shown to fail on a planted fault each; the limit is chosen from today's sizes (root 10 KB, service 27 KB, UI
+  24 KB), not guessed. Measure first, with no edit to a guide: which carry status narrative, task IDs or "(owner, date)" stamps.
+  Not covered: judging a rule's worth, which stays a review. Do not remove a rule to meet a limit without the owner.
+  **Built 2026-11-29.** `scripts/check-agent-guides.py` (with `--self-test`, which plants four faults), in `scripts/pre-push.sh` and CI's `pins` job; `spec/local-ci-cd.md`. **Measured first:** five of six guides had no sibling `CLAUDE.md` (only the root had one), so Claude Code did not load a nested guide; five one-line `CLAUDE.md` files now import them. One dead path (`agents/share/...`, said to be outside the repository) is allowed by that wording. Limits 12 KB root and 32 KB others, from today's 10, 24 and 27 KB. **Not done:** the count of status narrative, task IDs and dated stamps in the guides (about 4 task IDs and 6 dates found by `grep`, none judged), and no rule was removed. **Not verified:** CI's `pins` job with the new step has not run.
+- [x] **RE-26 (M) — One suite that runs the UI against the real service.** DHCW's CHO-061 (lesson 26). Add a CI job that builds
+  the UI, starts the service on a migrated Postgres 18, signs in through the mock identity provider the repository already has,
+  and reads a plan through the browser. Start with the smallest: sign-in, then the plans list showing a plan created through the
+  API, then sign-out. The existing stubbed specs stay; this one is for what a stub cannot show. **Acceptance:** the job fails when
+  the UI's client expects a field the service stopped sending (shown by planting one); it runs in `ci.yml`, is not in `ci-ok` until
+  it has been stable for a week, and says in its header what it cannot show. First read the container job (`ci.yml`, "Container
+  (build and compose smoke)"): if it already reads a plan through the UI, this ends as a note. Not covered: every screen,
+  and load.
+  **Built 2026-12-01.** The container job does not read a plan through the UI (it checks the sign-in page, the headers, the
+  health probes and an anonymous 401), so this was built, not noted. CI's `ui-real` job starts the compose `demo` stack (the
+  service with login on, Postgres, the UI, the seed job), and `tests/real/real-service.spec.ts` (config
+  `playwright.real.config.ts`) signs in with the demonstration sign-in, creates a plan through the UI's proxy, reads it and a
+  seeded plan on the plans page, and signs out. Not in `ci-ok` (add it to `needs` after a stable week). **Verified:** the job
+  passed on `main` (run 46685223499), and the planted-field acceptance was met: on a throwaway branch (deleted) the service
+  sent `title` for `name` in the plan refs, and the job failed at the plans page, the plan it had just created not showing
+  (run 46701418215). **Not covered:** the sign-in is the demonstration one, not the mock Entra provider the task named (that
+  one serves a mock API, not this service); and the check was made for one field, not the whole wire. Its first runs found a real UI bug: the proxy's upstream call used `event.fetch`, which re-added `Origin`
+  and the cookie, so a write was refused `origin_mismatch`; fixed in the same item.
+
+## Supplier assurance (SA-n, [spec/supplier-assurance.md](spec/supplier-assurance.md)), proposed 2026-11-20
+
+Why: a supplier that hosts and supports this service for NHS Wales is the data processor, and the buyer assesses the
+supplier. SA-1 to SA-12 build the software requirements SA-R1 to SA-R12, and SA-21 builds SA-R13. SA-13 to SA-18
+give a supplier evidence for the obligations SA-O1 to SA-O9, which no commit can meet. SA-1 is built and SA-21 in part; the rest are not. Decisions SA-D1 to SA-D4 are the owner's
+(SA-19).
+
+- [x] **SA-1 (S) — Single tenant, stated and kept.** A census test fails when a migration adds a tenant or organization
+  discriminator column. The deployment guide says one deployment serves one customer.
+  **Built 2026-11-20.** `tests/migrations.rs`: `no_table_has_a_tenant_column` (database) and
+  `the_service_never_names_an_outbox_tenant`; axa's outbox `tenant` (migration 114) is the one named exception.
+  `operations/deployment.md` § One customer per deployment.
+- [x] **SA-2 (S) — Every outbound host in one list.** The deployment guide lists each setting that names an outbound host.
+  A test fails when a new setting of that kind is missing from the list.
+  **Built 2026-11-23.** `operations/deployment.md` § Outbound hosts: 16 host settings (12 service, 4 operator
+  interface) and 5 named like hosts but not contacted. `tests/outbound_hosts.rs` (no database) scans the service's
+  string literals and the interface's `env.NAME` reads, and fails both ways; checked by planting an unlisted setting
+  and a stale row. Not covered: host settings without a host-like ending (three are named by hand), and `scripts/`.
+- [ ] **SA-3 (S) — No passwords, no built-in account.** A test asserts that no route takes a password or mints a credential
+  and that no subject is hard-coded with access. The Entra sign-in guide states that multi-factor authentication and
+  conditional access are enforced at the provider.
+- [ ] **SA-4 (L) — Customer-approved support grants.** A grant kind for supplier support that takes effect only once a
+  customer administrator approves it. It states a reason, expires within a set number of hours and is audited on every
+  request it serves, with a view of what it served. A threat review before it ships.
+- [ ] **SA-5 (M) — Rates and costs need the finance area.** A census of every route returning `per_hour_minor`,
+  `cost_minor` or a per-person cost total, and a request test for each showing that plan access alone, and `access=admin`
+  without finance, is refused or masked.
+- [ ] **SA-6 (S) — No special-category HR columns.** The personal-data inventory census refuses column names for absence or
+  sickness reasons, occupational health, disciplinary matters, grievances and pay grades. The inventory states the rule.
+- [ ] **SA-7 (L) — Audit hash chain.** `prev_hash` and `hash` on `audit_logs` in a new migration, outside-witness
+  checkpoints, and `GET /api/compliance/audit/verify` reporting the first broken link.
+- [ ] **SA-8 (M) — Audit feed for a SIEM.** A cursor-paged audit feed for a read-only machine token, with a documented JSON
+  schema and a collector example, or relay through the outbox.
+- [ ] **SA-9 (S) — Who encrypts what.** The deployment guide states TLS at the edge, storage encryption at the host,
+  backup encryption by the scripts, and that handling marks do not encrypt. Blocked on SA-D3 for column-level encryption.
+- [ ] **SA-10 (M) — Whole-deployment export.** An operator task writes every table as CSV and JSON with a manifest of counts
+  and SHA-256 digests, plus the artifact files. A test reconciles its counts with the database.
+- [ ] **SA-11 (S) — Erasure at exit.** A runbook procedure destroys hosted volumes, backups and their keys, and writes an
+  erasure record of what was destroyed and when.
+- [ ] **SA-12 (S) — Retention against the NHS Wales code.** A column in the retention schedule for the matching Records
+  Management Code of Practice entry, left blank until the code is read (SA-20).
+- [ ] **SA-13 (M) — Supplier assurance pack templates.** In `governance/`: a sub-processor register, an architecture and
+  data-flow diagram showing UK-only hosting and one tenant, and a support-access procedure, all for a supplier to fill in.
+- [ ] **SA-14 (S) — Patch time.** State a patch time for critical advisories in `SECURITY.md` once SA-D1 is decided.
+- [ ] **SA-15 (S) — Container image scan.** Scan the released image for known vulnerabilities in the release workflow, and
+  fail the release on a critical finding that has a fix.
+- [ ] **SA-16 (S) — Assurance checklist rows.** Add SA-O1 to SA-O9 to `governance/assurance-checklist.md`, each marked
+  **open**, with owner and what the project supplies.
+- [ ] **SA-17 (M) — Health-check scope for testers.** A test plan for a CHECK or CREST tester covering role separation
+  between plan roles, finance, administrators, guests, read-only and capture tokens, and supplier support grants.
+- [ ] **SA-18 (S) — Processor inputs to the DPIA.** A processor section in `governance/dpia.md` covering hosting location,
+  sub-processors, support access and exit, for an NHS Wales DPO to adapt.
+- [ ] **SA-19 (S, owner) — Decide SA-D1 to SA-D4.** SA-D2 decided 2026-11-21: OIDC only, no SAML until a customer
+  needs it (NFR-18, OQ-16).
+- [ ] **SA-20 (S) — Read the sources.** Read the current WIGTK, WHC (2017) 025, the NHS Wales Records Management Code of
+  Practice and an NHS Wales supplier contract template, and correct the spec where the briefing was wrong.
+- [ ] **SA-21 (M) — One customer, one database (SA-R13).** `PROJECT_PORTFOLIO_MANAGEMENT_DEPLOYMENT_ID`, a new
+  migration adding the one-row `deployment` table, and a check at start before migrations, jobs and routes: write the name on
+  first start, refuse to start on a mismatch (naming both values, never the password), refuse in production when the
+  setting is unset. A `deployment_rename` operator task with an audit row. Database tests for first start, match,
+  mismatch, unset in production and unset in development; the restore drill and the deployment guide updated.
+  **Built 2026-11-30 (code + unit tests):** migration `20261130000121_deployment_identity` (`deployment` table),
+  `deployment_id::{verify_or_bind, rename, safe_db_label}` wired into `App::run` before migrations/jobs/routes, and
+  `task deployment_rename` (`src/tasks/deployment_rename.rs`, registered in `App::register_tasks`). **Not yet verified:**
+  PostgreSQL 18 integration tests for first start, match, mismatch, concurrent first starts, and rename; `compose.yaml`
+  still keeps `local-stack` for local convenience.
+
+## Mobile devices (MD-n, [spec/mobile-apps.md](spec/mobile-apps.md) MA-8), proposed 2026-11-23
+
+Why: the mobile apps must run on phones and tablets, and on managed and personal (BYOD) devices, from one build of each
+(MA-8). The first slice has phone layouts, a device-only token store and no permission beyond the network; the rest of MA-8
+is not built, and none of it has been tried on a managed device. The ids are `MD-n` so they do not clash with the spec's
+section ids `MA-n`. Each task says what it does not cover. Order: MD-7, MD-3, MD-1 and MD-2, then MD-4, MD-6, MD-5.
+
+- [ ] **MD-1 (M, iOS and Android) — Tablet layouts (MA-8.1).** On a tablet, the plans list and the plan screen sit side by
+  side (a list and its detail), in portrait and landscape and in a split-screen or multi-window layout (iPad Split View and
+  Slide Over; Android multi-window), and a resize keeps the selection and any text typed. **Acceptance:** at one tablet size
+  per platform, no content is clipped and focus order is right at the largest text size, in both orientations; the
+  accessibility audit of MA-4 passes at that size. **Not covered:** foldable hinge handling, desktop windowing modes, and
+  external keyboards beyond what the system gives.
+- [ ] **MD-2 (M, iOS and Android) — Managed app configuration (MA-8.3).** Read the server settings (the service's base URL,
+  the issuer URL, the client id, the redirect path) from the platform's managed app configuration (iOS
+  `com.apple.configuration.managed`; Android managed configurations, with an app restrictions file). A value so supplied is
+  shown as managed and cannot be edited; one not supplied stays editable; changing the configuration while the app runs is
+  taken up at the next launch. **Acceptance:** a unit test of the rule (managed wins and is locked; absent stays editable) on
+  each platform, and the key names written in each app's spec. **Not covered:** testing against a real management service
+  (MD-5), certificate or single-sign-on extensions pushed by a management service, and managed distribution (packaging).
+- [ ] **MD-3 (S) — Confirm and test the backup and sync exclusions (MA-8.4).** Read the Android `backup_rules.xml` and
+  `data_extraction_rules.xml` (their contents were not read when MA-8 was written) and confirm the token store and the
+  preferences are excluded from cloud backup and from device transfer. On iOS the token is a device-only Keychain item;
+  the server settings sit in ordinary preferences, which iOS backs up, so either keep them out of backups or change MA-8.4
+  to say the settings, which are not secrets, may be backed up (decide, and change the spec in the same commit).
+  **Acceptance:** a test on each platform fails if the token store gains a backup or sync path, and the spec and the code
+  agree. **Not covered:** a restore onto a second device.
+- [ ] **MD-4 (M) — UI tests on a phone size and a tablet size (MA-8.7).** The UI tests of MA-6 run on one phone size and
+  one tablet size per app, in both orientations, and run the accessibility audit on each. **Acceptance:** the run is a
+  command in each app's spec, and a failing audit at the tablet size fails it. **Not covered:** a CI job on a macOS or
+  Android-emulator runner (MA-7), and a device farm.
+- [ ] **MD-5 (S, needs a test device) — Try it on a managed device and a personal one (MA-8.2, MA-8.3, MA-8.5, MA-8.6).**
+  Enrol one test phone or tablet per platform in a management service, push the managed configuration, sign in, and
+  confirm the settings are locked; then revoke the session or refresh token at the identity provider and confirm the next
+  refresh signs the app out. On a personal device with no enrolment, install, sign in and confirm there is no permission
+  prompt. If the provider has a device-compliance policy, try one that requires it, and say what happened.
+  **Acceptance:** a dated record in `operations/` naming the devices, OS versions, management service, identity provider
+  and policy, and listing what was not tried. **Not covered:** any provider or management service not named in the record;
+  nothing in it is a claim about others.
+- [ ] **MD-6 (S, docs) — An operator's guide for managed and personal devices.** `operations/mobile-devices.md`: the
+  managed configuration keys of MD-2 and an example for each platform, how to distribute the apps privately, how to end a
+  person's access (revoke at the identity provider; the app holds only a token), what the service does not do (MA-8.6: it
+  does not tell a managed device from a personal one), and what a personal device may and may not be asked to do (MA-8.2).
+  **Acceptance:** linked from the operations index and `llms.json`; `generate-llms.py --check` passes. Depends on MD-2 for
+  the key names. **Not covered:** the steps of any particular management product.
+- [ ] **MD-7 (S) — State the minimum operating-system versions and device classes.** MA-8 leaves the minimums to each app.
+  Record the minimum iOS and iPadOS version and the minimum Android version, and the tablet classes the layouts target, in
+  each app's `spec/index.md`, equal to the build settings. **Acceptance:** each app's spec states them and a test or a
+  check fails if the build setting differs. **Not covered:** testing on every version in the range.
+
+## Outcome follow-through (OF-n, [spec/outcome-follow-through.md](spec/outcome-follow-through.md)), proposed 2026-11-24
+
+Why: a portfolio can record activity well and still not show whether it became a result. These tasks add the reads and records
+that do (a recommendations register, an effect check, risk score history, how long decisions wait), then focus and ownership.
+The source is anonymous: no task, test, demo record or commit message here may name the organization or quote it. Every new
+field is optional or a finding (OF-P5). The ids equal the idea numbers in
+[spec/lessons/20261124/index.md](spec/lessons/20261124/index.md), and the assessment is [plan.md §95](plan.md). Order: OF-8,
+OF-4 step 1 and OF-7 step 1 (small reads over data already held); OF-3 steps 1 and 2 (the history cannot be rebuilt later);
+OF-1 with OF-2 (decide OF-D1 and OF-D2 first); OF-5, OF-6, OF-9; the rest when a deployment asks. Each task says what it does
+not cover. Nothing here is built.
+
+- [ ] **OF-8 (S) — Repeated slippage across the portfolio.** A read listing milestones moved later more than once, with the
+  original date, net days, reasons, and re-baselines per plan, from `milestone_slips`, `slip_summary` and the baselines. A second
+  move later raises the question *re-plan, reduce, or stop*. **Acceptance:** cutovers delayed for safety are excluded (EX-6);
+  the rule and the period are shown with the result (OF-P1); a milestone with no recorded move is absent, not zero. **Not
+  covered:** any score or ranking of plans or people.
+- [ ] **OF-4a (S) — Time waiting per approval step.** A derived read over the approval log (PL-2, `approval_requests`): time
+  waiting at each step, steps per approval, and what is waiting now and on which step. No new table. **Acceptance:** each
+  duration says calendar or business days; a step still open counts as waiting, not zero; there is no person-level breakdown at
+  any role (OF-P4), including a step only one person can hold. **Not covered:** a target duration, a prediction, the later
+  steps of OF-4.
+- [ ] **OF-7a (S) — Objectives that no work serves.** The reverse of `/api/executive/alignment`: objectives with no linked plan,
+  from `objective_links`, with the period. **Acceptance:** an objective linked only to a closed plan is shown as such; the list
+  states how it was computed. **Not covered:** benefit-to-objective links and the `enables` link (OF-7b).
+- [ ] **OF-3a (S) — Risk score history.** An append-only `risk_scores` table (score, date, actor, reason) written by every
+  create and update of a risk, in the same transaction (today `update_risk` overwrites and audits `risk_updated` with no
+  values). **Acceptance:** no code path changes a score without a history row (a test walks the write paths); a risk with no
+  history before the migration says so; the history is readable through the API and appears in the OpenAPI document. **Not
+  covered:** back-filling old scores, the screen, mitigations, inherent and residual scores.
+  **Partially built 2026-11-25 (step 1 of OF-3):** `risk_scores` table + DB trigger + `GET /api/plans/{pid}/risks/{risk_pid}/scores` + UI `RiskEditForm` history list (`spec/outcome-follow-through.md`); remaining acceptance check (automated write-path walk) and steps 2–4 are still open.
+- [ ] **OF-3b (S) — A risk on an escalation, and its wording at each level.** An optional `risk_pid` on an escalation (FR-54)
+  and the risk's wording as it stood at each level. **Acceptance:** an escalation that names a risk keeps the wording it was
+  given, so softening on the way up can be seen; an escalation with no risk is unchanged. **Not covered:** a verdict on
+  softening; rewriting any text.
+- [ ] **OF-3c (M) — Mitigations as rows, and the flat-risk finding.** Mitigations with an owner, due date, state and target
+  score, and a finding for several mitigations done with no change in score over a stated period (OF-3a gives the history).
+  **Acceptance:** the finding shows its rule and period and asks a question; it never refuses a write. **Not covered:** a risk
+  appetite threshold; any aggregate of scores.
+- [ ] **OF-1 (L) — A recommendations register.** Sources, recommendations with a response (`accepted`, `accepted_in_part`,
+  `not_accepted` with a reason), an owner, a due date, links to plans, tasks and control actions, dependencies with a finding
+  (never a refusal), the states `open`, `in_progress`, `done`, `verified`, `sustained`, `relapsed`, a theme vocabulary, and a
+  recurrence view. **Acceptance:** the owner cannot verify their own recommendation (OF-P7); `verified` with no evidence is
+  refused; the recurrence view names the sources and dates behind each line; counts by state list `unknown` separately. **Blocked
+  by:** OF-D1 and OF-D2. **Not covered:** importing a source document, assigning a theme by reading text, any score.
+- [ ] **OF-2 (M) — An effect check after completion.** An optional check on a recommendation, control action, benefit or closed
+  plan (measure, starting value, expected value, dates to look again; result `held`, `partly`, `not_held`, `not_measured`,
+  recorded by someone other than the owner), the state `sustained` after a stated number of consecutive checks that held, and a
+  portfolio view of actions completed beside effects held. **Acceptance:** a missed check shows as `not_measured`; closing a
+  plan does not close its checks; the view lists the items behind both numbers and gives no percentage. **Not covered:** reading
+  the measure from another system.
+- [ ] **OF-4b (M) — Decide-by, returned, and decision limits.** A `decide_by` date and a named deciding role or forum on
+  proposals and gate reviews with an overdue list; a `returned` outcome with a reason and a count (a rejected proposal cannot
+  go back to draft today); and, only if OF-D3 says yes, a register of standing decision limits that a finding can check.
+  **Acceptance:** as OF-4a. **Not covered:** a target duration; the limits are not built without OF-D3.
+- [ ] **OF-5 (M) — A limit on priorities and deliverables.** Optional limits on open objectives per period and on open
+  milestones per plan with EX-8's shape (a refusal or a recorded override), a rank without ties for objectives kept by a person,
+  and the question *what does it replace?* on each new objective. **Acceptance:** unset means no limit; overrides are listed
+  with reasons; the limit never hides an item. **Not covered:** automatic re-ranking.
+- [ ] **OF-6 (M) — A named owner, with the authority to act.** One accountable owner on a milestone, an owner status
+  (`confirmed`, `interim`, `vacant`), the owner's declaration of authority (`yes`, `in_part`, `no`, `not_asked`) with what is
+  missing, and a count of open milestones and recommendations per owner **role**. **Acceptance:** a `no` on an item in delivery
+  is a finding for whoever set the work; the load count is shown to the owner and to those who assign work, not as a ranking;
+  vacancy and interim cover arrive from the workforce service as a state, never a name. **Not covered:** any person ranking.
+- [ ] **OF-7b (M) — Line of sight to benefits and between plans.** A benefit-to-objective link and an `enables` link from one
+  plan to another recording the version of the parent it was written against, with `parent not approved` and `parent changed
+  since`, and one read from objective to plan, milestone, benefit and effect check with every gap shown as a gap. **Not
+  covered:** forcing a parent to exist.
+- [ ] **OF-9 (S to M) — A stop that finishes.** A stop checklist on the DP-5 decision (who is told and by when; each waiting
+  plan, gate and dependency answered `released`, `re_pointed` or `closed`; thanks; lessons recorded), a reference sent to the
+  workforce service for any hold it owns, and a long-pause finding. **Acceptance:** a stop is never automatic; nothing is
+  deleted; an unanswered dependant keeps the checklist open. **Not covered:** notifying people (the list is shown, not sent).
+- [ ] **OF-10 (M) — Phase entry criteria.** EX-6's frozen, co-signed criteria for entry into a phase, and a follow-up review at the
+  transition, as a readiness **finding** (phase never gates an operational write). **Not covered:** any refusal.
+- [ ] **OF-11 (M) — What we heard, what we decided.** A consultation record on a plan; closing with an unanswered theme is
+  refused; counts by group follow the small-group rules (FR-36). **Not covered:** collecting the answers.
+- [ ] **OF-12 (M) — Forums, papers and follow-through.** A forum on a meeting, a five-part paper, and the reports of items with no
+  conclusion, open actions from earlier meetings and one item in several forums. **Not covered:** reading paper text.
+- [ ] **OF-13 (M) — The team's view beside the lead's.** An anonymous periodic confidence answer shown as a distribution with a
+  minimum group size beside the lead's and the independent view, never blended. **Blocked by:** OF-D4. **Not covered:**
+  identifying anyone.
+- [ ] **OF-14 (S) — Quality and fairness beside money.** A proposal states its expected effect on quality, safety and equality or
+  `not_assessed`, shown wherever the money is. **Not covered:** a weighting of the columns.
+- [ ] **OF-15 (S) — Good practice that spreads.** A plan records `adopted`, `adapted` or `not_suitable_because` for a lesson, and
+  the register shows which lessons travelled. **Not covered:** recommending a lesson.
+- [ ] **OF-16 (M) — Change load on a unit.** Initiatives reaching the same unit in the same months, a read over FB-4, hidden when
+  the bridge is off. **Not covered:** the measure itself (the workforce service owns it).
+
+### Not taken (outcome follow-through)
+
+A health, maturity or trust score; automatic stopping or escalation; confidential concerns about people; person-level decision
+times or completion rates; an AI summary of risks or papers; more required fields. Reasons are in the spec, "Not advised".
+
+## Coverage work in progress (2026-11-20)
+
+- [ ] **CQ-coverage-95 — Raise service-workspace line coverage to at least 95%.** The authoritative database run is
+  **94.11% (50,022 of 53,154 lines)** after adding focused tests across datetime, domain import/risk/validation rules,
+  migration errors, authentication, caching, automation, relays, streaming, webhooks, truncation, canvas,
+  collaboration, CPM, governance, oversight, strategy, scheduled jobs, processes, outbox/audit, and a live-route
+  census. All test runners passed: 27 datetime, 8 migration, 865 domain (one intentional ignore), 472 service unit,
+  240 request and 93 other database tests. Strictly exceeding 95% at that denominator needs another **475 covered
+  lines**.
+- A new operator-CLI integration test subsequently passed for `check`, `db migrate`, `db status`, task listing,
+  invalid task arguments and `search_reindex`. Its targeted tarpaulin run was stopped while compiling when this work
+  was wrapped up, so its gain is not included in 94.11% and the remaining gap has not been remeasured.
+- Tarpaulin 0.37.6 reports `Test failed during run` after the otherwise-green suite because a deliberately failing
+  child process is part of a passing parent test. Running with `--no-fail-fast` writes the complete JSON/HTML/LCOV
+  report before returning that status. **Next:** identify or isolate that child-status interaction, measure the CLI
+  test, then cover the largest remaining deterministic paths (`app`, bulk, capacity heatmap, automation, MSPDI batch,
+  processes, relay/webhooks) and rerun `make coverage-db`.
+- **Not done:** 95% was not reached; no coverage threshold was added (maintainers have not decided one); clippy was
+  not rerun. Formatting and all workspace library tests passed. The database-free integration gate passed 25 tests
+  but its licence census failed because 18 pre-existing `.claude/worktrees/*/LICENSE.md` files sit outside `LICENSE/`;
+  those worktrees were not changed or removed. Mutation testing, feature-gated Keycloak/Fluvio suites, the load test,
+  and UI/matcher coverage were not run.
+
+## Production readiness audit follow-up (2026-11-25, assessed 2026-11-29)
+
+Source: [docs/audits/production-readiness-2026-11-25.md](docs/audits/production-readiness-2026-11-25.md). Its items 2, 3, 6 and 7
+are built (commits `14943f82`, `9c6d975b`, `fd3325f2`, `ff45b903`, `e61d7be3`). The open items follow, in the audit's order.
+The audit's advice, in short: a single-customer, single-node web pilot with low-sensitivity data; hold unattended production
+until PR-1 is done.
+
+- [ ] **PR-1 (M) — Release publishes only a commit that passed CI (P1).** Every registry write and release publication in
+  `.github/workflows/release.yml` depends on a successful `ci-ok` run for the tag's resolved commit (workflow-runs API, filtered by
+  workflow and head SHA). **Acceptance:** a non-publishing test covers successful, absent, pending, failed, cancelled and
+  different-commit results; release evidence records the run URL, tested SHA and image digest. The owner separately requires
+  `ci-ok` on `main` (branch protection; not a commit). **Check:** `python3 scripts/check-actions-pinned.py`.
+- [ ] **PR-4 (M) — Deployment identity binding (P1 for hosted customers; SA-21, SA-R13).** The stored customer identifier survives
+  backup and restore; a mismatched start or operator task refuses before tenant data or migrations are touched; concurrent first
+  starts cannot set two identities; the Compose default `local-stack` no longer gives two installations one name. Cover an upgrade
+  from an unmarked database and the rename path, and two disposable customer fixtures.
+- [ ] **PR-5 (M) — One session refresh per token generation (P1 for direct OIDC).** In `src/lib/server/oidc-session.ts` and
+  `session-store.ts`: simultaneous callers (also across two replicas on Redis) share one refresh; idle touches change activity
+  metadata only; a stale completion cannot overwrite or delete a newer session. **Check:**
+  `pnpm exec vitest run tests/unit/oidc.test.ts tests/unit/session-store.test.ts`, with and without Redis.
+- [ ] **PR-8 (M) — One signed-in workflow against the real API (P2).** A CI browser test signs in with a deterministic issuer,
+  opens a seeded plan, changes a risk with a reason, reloads and sees the persisted history; an identity outside a private plan
+  cannot. Disposable PostgreSQL, normal authorization. Also: the risk-history endpoint returns bounded pages (older entries
+  reachable; the paging census no longer exempts it), and an unavailable history is told apart from an empty one.
+- [ ] **PR-9 (M) — A measured operating envelope (P2).** State topology, dataset, hardware, auth, latency percentiles, error rate and
+  resource peak; add a duplicate-check p99 check to `scripts/load-test.mjs`; measure candidate retrieval as volume grows; reconcile
+  the horizontal-scaling claims in `operations/commitments.md` with the single-node `operations/deployment.md`; correct the
+  "spec-only" introduction of the NFR document. Demonstrate cross-replica search, artifacts and single job execution before any
+  replica commitment.
+- [ ] **PR-A (S) — Acceptance evidence that no commit supplies.** A restore of an encrypted backup at representative size with a
+  seeded attachment checked through its restored row; a rescore walk-through with operators (keyboard and screen-reader users
+  included); named primary and backup operators. Owner: the deployment operator and the service owner.

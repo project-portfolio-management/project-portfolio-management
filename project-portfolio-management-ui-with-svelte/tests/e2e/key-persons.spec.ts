@@ -51,7 +51,7 @@ test.describe("key people", () => {
   test("lists single points of failure, records one, removes one, and marks contingent workers", async ({
     page,
   }) => {
-    await page.goto("/en-001/key-persons", { waitUntil: "networkidle" });
+    await page.goto("/en-001/key-persons");
     await expect(
       page.getByRole("heading", { level: 1, name: /Key people/ }),
     ).toBeVisible();
@@ -86,12 +86,12 @@ test.describe("key people", () => {
     await page.route("**/api/key-persons", (r) =>
       r.fulfill({ status: 404, json: { error: "not_found" } }),
     );
-    await page.goto("/en-001/key-persons", { waitUntil: "networkidle" });
+    await page.goto("/en-001/key-persons");
     await expect(page.getByRole("alert")).toBeVisible();
   });
 
   test("reads in Welsh", async ({ page }) => {
-    await page.goto("/cy-001/key-persons", { waitUntil: "networkidle" });
+    await page.goto("/cy-001/key-persons");
     await expect(
       page.getByRole("heading", { level: 1, name: /Pobl allweddol/ }),
     ).toBeVisible();

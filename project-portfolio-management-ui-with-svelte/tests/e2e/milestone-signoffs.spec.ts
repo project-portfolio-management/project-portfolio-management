@@ -69,7 +69,7 @@ test.describe("milestone sign-off", () => {
   test("shows delivered and met apart, the gap, and records a sign-off", async ({
     page,
   }) => {
-    await page.goto("/en-001/milestone-signoffs", { waitUntil: "networkidle" });
+    await page.goto("/en-001/milestone-signoffs");
     await expect(
       page.getByRole("heading", { level: 1, name: "Milestone sign-off" }),
     ).toBeVisible();
@@ -94,7 +94,7 @@ test.describe("milestone sign-off", () => {
   });
 
   test("reads in Welsh", async ({ page }) => {
-    await page.goto("/cy-001/milestone-signoffs", { waitUntil: "networkidle" });
+    await page.goto("/cy-001/milestone-signoffs");
     await expect(
       page.getByRole("heading", { level: 1, name: "Llofnodi cerrig milltir" }),
     ).toBeVisible();

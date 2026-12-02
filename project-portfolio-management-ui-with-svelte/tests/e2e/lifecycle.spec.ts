@@ -20,7 +20,7 @@ test.describe("lifecycle", () => {
   test("shows every phase, even an empty one, with its counts", async ({
     page,
   }) => {
-    await page.goto("/en-001/lifecycle", { waitUntil: "networkidle" });
+    await page.goto("/en-001/lifecycle");
     await expect(
       page.getByRole("heading", { level: 1, name: "Lifecycle" }),
     ).toBeVisible();
@@ -44,7 +44,7 @@ test.describe("lifecycle", () => {
     await page.route("**/api/lifecycle**", (r) =>
       r.fulfill({ status: 500, json: { error: "boom" } }),
     );
-    await page.goto("/en-001/lifecycle", { waitUntil: "networkidle" });
+    await page.goto("/en-001/lifecycle");
     await expect(page.getByRole("alert")).toBeVisible();
   });
 

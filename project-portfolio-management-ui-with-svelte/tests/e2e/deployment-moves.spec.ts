@@ -89,9 +89,7 @@ test.describe("deployment moves", () => {
   test("lists moves with the knock-on and cost, requests one and decides one", async ({
     page,
   }) => {
-    await page.goto(`/en-001/plans/${PID}/deployment-moves`, {
-      waitUntil: "networkidle",
-    });
+    await page.goto(`/en-001/plans/${PID}/deployment-moves`);
     await expect(
       page.getByRole("heading", { level: 1, name: "Deployment moves" }),
     ).toBeVisible();
@@ -124,9 +122,7 @@ test.describe("deployment moves", () => {
   });
 
   test("reads in Welsh", async ({ page }) => {
-    await page.goto(`/cy-001/plans/${PID}/deployment-moves`, {
-      waitUntil: "networkidle",
-    });
+    await page.goto(`/cy-001/plans/${PID}/deployment-moves`);
     await expect(
       page.getByRole("heading", { level: 1, name: "Symud lleoliadau" }),
     ).toBeVisible();

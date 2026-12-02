@@ -121,7 +121,7 @@ test.describe("portfolio balance", () => {
     page,
   }) => {
     await stub(page);
-    await page.goto("/en-001/balance", { waitUntil: "networkidle" });
+    await page.goto("/en-001/balance");
     await page.getByTestId("balance-currency").selectOption("GBP");
     await expect(
       page.getByRole("heading", { level: 1, name: "Portfolio balance" }),
@@ -154,7 +154,7 @@ test.describe("portfolio balance", () => {
     page,
   }) => {
     await stub(page);
-    await page.goto("/en-001/balance", { waitUntil: "networkidle" });
+    await page.goto("/en-001/balance");
     // The currencies are listed in order and the first (EUR) is shown; choose pounds.
     await page.getByTestId("balance-currency").selectOption("GBP");
     const table = page.getByTestId("balance-table");
@@ -186,7 +186,7 @@ test.describe("portfolio balance", () => {
       benefits: { ...BENEFITS, portfolios: [] },
       heat: { ...HEAT, posture: [] },
     });
-    await page.goto("/en-001/balance", { waitUntil: "networkidle" });
+    await page.goto("/en-001/balance");
     await expect(page.getByTestId("balance-empty")).toBeVisible();
     await audit(page);
   });
@@ -201,7 +201,7 @@ test.describe("portfolio balance", () => {
         json: { error: "internal detail: pg timeout" },
       }),
     );
-    await page.goto("/en-001/balance", { waitUntil: "networkidle" });
+    await page.goto("/en-001/balance");
     await expect(page.getByRole("alert")).toContainText(
       "Could not load the portfolio balance",
     );
@@ -210,7 +210,7 @@ test.describe("portfolio balance", () => {
 
   test("renders in Welsh", async ({ page }) => {
     await stub(page);
-    await page.goto("/cy-001/balance", { waitUntil: "networkidle" });
+    await page.goto("/cy-001/balance");
     await expect(
       page.getByRole("heading", { level: 1, name: "Cydbwysedd y portffolio" }),
     ).toBeVisible();

@@ -44,7 +44,7 @@ test.describe("director packs (DP-11)", () => {
   });
 
   test("lists the packs and opens one", async ({ page }) => {
-    await page.goto("/en-001/director-packs", { waitUntil: "networkidle" });
+    await page.goto("/en-001/director-packs");
     await expect(
       page.getByRole("heading", { name: "Director packs" }),
     ).toBeVisible();
@@ -62,9 +62,7 @@ test.describe("director packs (DP-11)", () => {
   test("shows every section with readings as words and symbols", async ({
     page,
   }) => {
-    await page.goto(`/en-001/director-packs/${PID}`, {
-      waitUntil: "networkidle",
-    });
+    await page.goto(`/en-001/director-packs/${PID}`);
     for (const h of [
       "Data quality",
       "What changed",
@@ -202,9 +200,7 @@ test.describe("director packs (DP-11)", () => {
   });
 
   test("reads in Welsh", async ({ page }) => {
-    await page.goto(`/cy-001/director-packs/${PID}`, {
-      waitUntil: "networkidle",
-    });
+    await page.goto(`/cy-001/director-packs/${PID}`);
     await expect(
       page.getByRole("heading", { level: 2, name: "Map y portffolio" }),
     ).toBeVisible();

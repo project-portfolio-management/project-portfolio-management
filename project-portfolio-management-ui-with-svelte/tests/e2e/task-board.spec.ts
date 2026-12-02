@@ -56,7 +56,7 @@ test.describe("task board", () => {
     page,
   }) => {
     await stub(page, []);
-    await page.goto("/en-001/plans/w-1/board", { waitUntil: "networkidle" });
+    await page.goto("/en-001/plans/w-1/board");
     const board = page.getByTestId("task-board");
     for (const col of ["Todo", "In progress", "In review", "Done", "Blocked"])
       await expect(
@@ -71,7 +71,7 @@ test.describe("task board", () => {
   test("moves a card from its menu and saves the status", async ({ page }) => {
     const moves: { url: string; body: string }[] = [];
     await stub(page, moves);
-    await page.goto("/en-001/plans/w-1/board", { waitUntil: "networkidle" });
+    await page.goto("/en-001/plans/w-1/board");
     await page.getByRole("button", { name: /^Move Wire the API/ }).click();
     await page.getByRole("option", { name: "In review" }).click();
     await expect.poll(() => moves.length).toBe(1);
@@ -83,7 +83,7 @@ test.describe("task board", () => {
     page,
   }) => {
     await stub(page, [], true);
-    await page.goto("/en-001/plans/w-1/board", { waitUntil: "networkidle" });
+    await page.goto("/en-001/plans/w-1/board");
     await page.getByRole("button", { name: /^Move Wire the API/ }).click();
     await page.getByRole("option", { name: "Done" }).click();
     await expect(page.getByRole("alert")).toContainText(
@@ -93,7 +93,7 @@ test.describe("task board", () => {
 
   test("exports the board as CSV", async ({ page }) => {
     await stub(page, []);
-    await page.goto("/en-001/plans/w-1/board", { waitUntil: "networkidle" });
+    await page.goto("/en-001/plans/w-1/board");
     const download = page.waitForEvent("download");
     await page
       .getByTestId("task-board")

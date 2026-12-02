@@ -67,7 +67,7 @@ test.describe("change requests page (IR-4)", () => {
   test("lists the requests with their state in words and the impact as stated", async ({
     page,
   }) => {
-    await page.goto("/en-001/change-requests", { waitUntil: "networkidle" });
+    await page.goto("/en-001/change-requests");
     await expect(
       page.getByRole("heading", { name: "Change requests" }),
     ).toBeVisible();
@@ -82,7 +82,7 @@ test.describe("change requests page (IR-4)", () => {
   });
 
   test("reads in Welsh", async ({ page }) => {
-    await page.goto("/cy-001/change-requests", { waitUntil: "networkidle" });
+    await page.goto("/cy-001/change-requests");
     await expect(
       page.getByRole("heading", { name: "Ceisiadau newid" }),
     ).toBeVisible();

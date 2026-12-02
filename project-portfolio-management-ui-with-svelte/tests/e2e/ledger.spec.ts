@@ -60,7 +60,7 @@ test.describe("funding ledger", () => {
   test("lists allocations with untraced money and traces one", async ({
     page,
   }) => {
-    await page.goto("/en-001/ledger", { waitUntil: "networkidle" });
+    await page.goto("/en-001/ledger");
     await expect(
       page.getByRole("heading", { level: 1, name: "Funding ledger" }),
     ).toBeVisible();
@@ -107,7 +107,7 @@ test.describe("funding ledger", () => {
           },
         }),
       );
-      await page.goto("/en-001/ledger", { waitUntil: "networkidle" });
+      await page.goto("/en-001/ledger");
       await page
         .getByRole("button", { name: "Trace Treasury 1 Apr 2026" })
         .click();
@@ -117,7 +117,7 @@ test.describe("funding ledger", () => {
   }
 
   test("reads in Welsh", async ({ page }) => {
-    await page.goto("/cy-001/ledger", { waitUntil: "networkidle" });
+    await page.goto("/cy-001/ledger");
     await expect(
       page.getByRole("heading", { level: 1, name: "Cyfriflyfr cyllid" }),
     ).toBeVisible();

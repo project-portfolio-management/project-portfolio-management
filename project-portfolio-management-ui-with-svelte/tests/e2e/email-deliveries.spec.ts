@@ -43,7 +43,7 @@ test.describe("email deliveries", () => {
   test("lists the deliveries with status as a word and a symbol", async ({
     page,
   }) => {
-    await page.goto("/en-001/email-deliveries", { waitUntil: "networkidle" });
+    await page.goto("/en-001/email-deliveries");
     await expect(
       page.getByRole("heading", { level: 1, name: "Email deliveries" }),
     ).toBeVisible();
@@ -63,7 +63,7 @@ test.describe("email deliveries", () => {
   test("sorts by a column header and filters by the filter box", async ({
     page,
   }) => {
-    await page.goto("/en-001/email-deliveries", { waitUntil: "networkidle" });
+    await page.goto("/en-001/email-deliveries");
     const rows = page.locator("tbody tr");
     await expect(rows).toHaveCount(2);
     await page.getByRole("button", { name: "Attempts" }).click();
@@ -84,12 +84,12 @@ test.describe("email deliveries", () => {
     await page.route("**/api/email-deliveries**", (r) =>
       r.fulfill({ status: 404, json: { error: "not_found" } }),
     );
-    await page.goto("/en-001/email-deliveries", { waitUntil: "networkidle" });
+    await page.goto("/en-001/email-deliveries");
     await expect(page.getByRole("alert")).toBeVisible();
   });
 
   test("reads in Welsh", async ({ page }) => {
-    await page.goto("/cy-001/email-deliveries", { waitUntil: "networkidle" });
+    await page.goto("/cy-001/email-deliveries");
     await expect(
       page.getByRole("heading", {
         level: 1,

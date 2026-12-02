@@ -45,7 +45,7 @@ test.describe("start queue (EX-8)", () => {
   test("lists the queue in order with the reasons, and withdraws a programme", async ({
     page,
   }) => {
-    await page.goto("/en-001/start-queue", { waitUntil: "networkidle" });
+    await page.goto("/en-001/start-queue");
     await expect(
       page.getByRole("heading", { level: 1, name: "Start queue" }),
     ).toBeVisible();
@@ -69,7 +69,7 @@ test.describe("start queue (EX-8)", () => {
   });
 
   test("reads in Welsh", async ({ page }) => {
-    await page.goto("/cy-001/start-queue", { waitUntil: "networkidle" });
+    await page.goto("/cy-001/start-queue");
     await expect(
       page.getByRole("heading", { level: 1, name: "Ciw dechrau" }),
     ).toBeVisible();

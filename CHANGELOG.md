@@ -19,6 +19,8 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 2 December
 
+- **RE-17, eighth slice.** Fifteen specs lost 45 `networkidle` waits (ceiling 104 to 59), from the bodies of tests with no axe call; their axe tests keep theirs. 1,720 runs passed clean here; CI has not run it. Not done: the other 59 waits.
+
 - **RE-17, seventh slice.** Ten specs lost 55 `networkidle` waits (ceiling 159 to 104), from the bodies of tests with no axe call; their axe tests keep theirs. 1,500 runs passed clean here; CI has not run it. Not done: the other 104 waits.
 
 - **RE-17, sixth slice.** `calendar`, `gantt` and `earned-value` lost 20 `networkidle` waits (ceiling 179 to 159), from tests with no axe audit; their axe tests keep theirs. 500 runs passed clean here; CI has not run it. Not done: the other 159 waits.

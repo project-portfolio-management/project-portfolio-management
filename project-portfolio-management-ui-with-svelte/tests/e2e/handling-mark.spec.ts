@@ -19,11 +19,11 @@ test.describe("handling mark banner", () => {
         },
       }),
     );
-    await page.goto(`/en-001/plans/${PID}`, { waitUntil: "networkidle" });
+    await page.goto(`/en-001/plans/${PID}`);
     await expect(page.getByTestId("handling-mark")).toHaveText(
       "Handling mark: OFFICIAL-SENSITIVE",
     );
-    await page.goto(`/cy-001/plans/${PID}`, { waitUntil: "networkidle" });
+    await page.goto(`/cy-001/plans/${PID}`);
     await expect(page.getByTestId("handling-mark")).toHaveText(
       "Marc trin: OFFICIAL-SENSITIVE",
     );
@@ -38,9 +38,9 @@ test.describe("handling mark banner", () => {
         json: { plan_pid: PID, scheme: [], mark: null, effective: null },
       }),
     );
-    await page.goto(`/en-001/plans/${PID}`, { waitUntil: "networkidle" });
+    await page.goto(`/en-001/plans/${PID}`);
     await expect(page.getByTestId("handling-mark")).toHaveCount(0);
-    await page.goto("/en-001/plans", { waitUntil: "networkidle" });
+    await page.goto("/en-001/plans");
     await expect(page.getByTestId("handling-mark")).toHaveCount(0);
   });
 
@@ -79,7 +79,7 @@ test.describe("handling mark banner", () => {
     await page.route("**/api/plans/*/handling-mark", (route) =>
       route.fulfill({ status: 404, json: { error: "not_found" } }),
     );
-    await page.goto(`/en-001/plans/${PID}`, { waitUntil: "networkidle" });
+    await page.goto(`/en-001/plans/${PID}`);
     await expect(page.getByTestId("handling-mark")).toHaveCount(0);
   });
 });

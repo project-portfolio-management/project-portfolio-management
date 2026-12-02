@@ -207,7 +207,7 @@ test("a board card links to its task's page", async ({ page }) => {
   await page.route(`**/api/plans/${PID}/velocity`, (r) =>
     r.fulfill({ json: { sprints: [], note: "" } }),
   );
-  await page.goto(`/en-001/plans/${PID}/board`, { waitUntil: "networkidle" });
+  await page.goto(`/en-001/plans/${PID}/board`);
   await expect(
     page
       .getByTestId("task-board")
@@ -624,9 +624,7 @@ test("a task's custom fields are set on its page, only what changed sent (RM-1)"
       json: { subject_pid: T1, values, missing_required: [] },
     });
   });
-  await page.goto(`/en-001/plans/${PID}/tasks/${T1}`, {
-    waitUntil: "networkidle",
-  });
+  await page.goto(`/en-001/plans/${PID}/tasks/${T1}`);
   const section = page.getByRole("region", { name: "Custom fields" });
   await expect(section.getByLabel("Size")).toBeVisible();
   await expect(section.getByText("Cost centre")).toHaveCount(0);

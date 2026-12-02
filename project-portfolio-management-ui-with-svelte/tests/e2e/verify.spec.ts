@@ -7,7 +7,7 @@ test.describe("verify", () => {
   test("a link with no token says so and offers a new one", async ({
     page,
   }) => {
-    await page.goto("/en-001/verify", { waitUntil: "networkidle" });
+    await page.goto("/en-001/verify");
     await expect(
       page.getByRole("heading", { level: 1, name: "Sign-in link" }),
     ).toBeVisible();
@@ -22,9 +22,7 @@ test.describe("verify", () => {
   test("a token that cannot be exchanged shows a message on the page", async ({
     page,
   }) => {
-    const res = await page.goto("/en-001/verify?token=not-a-real-token", {
-      waitUntil: "networkidle",
-    });
+    const res = await page.goto("/en-001/verify?token=not-a-real-token");
     expect(res?.status()).toBe(200);
     await expect(page.getByRole("alert")).toHaveText(
       /We could not reach the sign-in service\. Please try again in a moment\.|This sign-in link is invalid or has expired\./,
@@ -32,7 +30,7 @@ test.describe("verify", () => {
   });
 
   test("reads in Welsh", async ({ page }) => {
-    await page.goto("/cy-001/verify", { waitUntil: "networkidle" });
+    await page.goto("/cy-001/verify");
     await expect(page.getByRole("heading", { level: 1 })).not.toHaveText(
       "Sign-in link",
     );

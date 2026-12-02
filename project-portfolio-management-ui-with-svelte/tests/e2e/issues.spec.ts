@@ -64,7 +64,7 @@ test.describe("issues register (IR-2)", () => {
   test("lists the issues in words, most serious first, and says what is overdue", async ({
     page,
   }) => {
-    await page.goto("/en-001/issues", { waitUntil: "networkidle" });
+    await page.goto("/en-001/issues");
     await expect(
       page.getByRole("heading", { name: "Issues register" }),
     ).toBeVisible();
@@ -78,7 +78,7 @@ test.describe("issues register (IR-2)", () => {
   });
 
   test("the same page reads in Welsh", async ({ page }) => {
-    await page.goto("/cy-001/issues", { waitUntil: "networkidle" });
+    await page.goto("/cy-001/issues");
     await expect(
       page.getByRole("heading", { name: "Cofrestr materion" }),
     ).toBeVisible();
@@ -87,7 +87,7 @@ test.describe("issues register (IR-2)", () => {
   });
 
   test("a filter is sent to the service", async ({ page }) => {
-    await page.goto("/en-001/issues", { waitUntil: "networkidle" });
+    await page.goto("/en-001/issues");
     const request = page.waitForRequest(
       (r) =>
         r.url().includes("/api/issues") &&

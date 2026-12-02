@@ -82,7 +82,7 @@ test.beforeEach(async ({ page }) => {
 //
 // The plan name is the row header of the DataGrid table (it links to the plan).
 test("list page renders the seeded plan", async ({ page }) => {
-  await page.goto("/plans", { waitUntil: "networkidle" });
+  await page.goto("/plans");
   await expect(page.getByRole("heading", { name: "Plans" })).toBeVisible();
   await expect(
     page.getByRole("rowheader", { name: "Website replatform" }),
@@ -93,13 +93,13 @@ test("list page renders the seeded plan", async ({ page }) => {
 // case" (`new.title`) — a real, if oddly-worded, i18n value; not a typo
 // in this test.
 test("new page shows the create form", async ({ page }) => {
-  await page.goto("/plans/new", { waitUntil: "networkidle" });
+  await page.goto("/plans/new");
   await expect(page.getByRole("heading", { name: /New case/ })).toBeVisible();
 });
 
 // Pins: the detail route fetches the plan and shows its name.
 test("detail page renders the fetched plan", async ({ page }) => {
-  await page.goto(`/plans/${PID}`, { waitUntil: "networkidle" });
+  await page.goto(`/plans/${PID}`);
   await expect(
     page.getByRole("heading", { name: "Website replatform" }),
   ).toBeVisible();
@@ -112,7 +112,7 @@ test("detail page renders the fetched plan", async ({ page }) => {
 // Pins: the edit route loads the plan and renders the edit form. Heading
 // text is "Edit case" (`edit.title`) — see the `new.title` note above.
 test("edit page renders the edit form", async ({ page }) => {
-  await page.goto(`/plans/${PID}/edit`, { waitUntil: "networkidle" });
+  await page.goto(`/plans/${PID}/edit`);
   await expect(page.getByRole("heading", { name: /Edit case/ })).toBeVisible();
 });
 
@@ -125,7 +125,7 @@ test("merge page renders the form and the recent-merges table", async ({
   await page.route("**/api/plans/merges/recent", async (route) =>
     route.fulfill({ json: [] }),
   );
-  await page.goto("/plans/merge", { waitUntil: "networkidle" });
+  await page.goto("/plans/merge");
   await expect(
     page.getByRole("heading", { name: "Merge plans" }),
   ).toBeVisible();
@@ -140,7 +140,7 @@ test("merge page renders the form and the recent-merges table", async ({
 // Pins: the merge destination is reachable from the nav on another page
 // (the nav lives behind the hamburger at every width).
 test("nav exposes the merge link", async ({ page }) => {
-  await page.goto("/plans", { waitUntil: "networkidle" });
+  await page.goto("/plans");
   await page.getByRole("button", { name: /Toggle navigation/i }).click();
   await expect(
     page.getByRole("link", { name: "Merge", exact: true }),
@@ -176,7 +176,7 @@ test("detail check-duplicates hides the record itself (self-exclusion)", async (
       ],
     }),
   );
-  await page.goto(`/plans/${PID}`, { waitUntil: "networkidle" });
+  await page.goto(`/plans/${PID}`);
   await page.getByRole("button", { name: "Check duplicates" }).click();
   await expect(
     page.getByRole("heading", { name: "Potential duplicates" }),
@@ -216,7 +216,7 @@ test("merge asks in an alert dialog and posts only after OK", async ({
     posts.push(route.request().postDataJSON());
     await route.fulfill({ status: 500, json: { error: "stub" } });
   });
-  await page.goto("/plans/merge", { waitUntil: "networkidle" });
+  await page.goto("/plans/merge");
   await page.locator("#merge-main").fill(MAIN);
   await page.locator("#merge-dup").fill(DUP);
   const ask = page.getByRole("alertdialog");

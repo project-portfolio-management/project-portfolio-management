@@ -70,12 +70,12 @@ no network, database or compilation; counts are source lines, not test runs):
 | UE | 1 | 7 |
 | PE | 1 | 15 |
 | SM | 2 | 15 |
-| RE | 25 | 7 |
+| RE | 26 | 6 |
 | SA | 2 | 19 |
 | MD | 0 | 7 |
 | OF | 0 | 20 |
 | PR | 0 | 5 |
-| **Total** | **276** | **116** |
+| **Total** | **277** | **115** |
 
 <!-- generated:end -->
 

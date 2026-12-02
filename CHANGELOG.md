@@ -19,6 +19,8 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 2 December
 
+- **RE-29, a hung test ends.** nextest ends a test after 10 minutes and names it; every `ci.yml` job has `timeout-minutes`, enforced by `scripts/check-job-timeouts.py`. Not done: `release.yml` has no timeouts; CI has not run the new limits.
+
 - **RE-31, size the response to the slip.** One sentence in `AGENTS.md` rule 6. No code. Not done: no existing rule was removed.
 
 - **Two rules in the spec (owner, 2 December).** A public repository holds no private identifiers, a search runs before each

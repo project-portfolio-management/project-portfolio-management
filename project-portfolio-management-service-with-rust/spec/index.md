@@ -853,7 +853,9 @@ cannot leak between tests): `cargo nextest run --test main` the database-free te
 `cargo nextest run --profile db --test main --run-ignored only -E 'test(/^requests::/)'` the request suites; and
 `... -E 'not test(/^requests::/) and not test(/^load_test::/)'` the rest. The `db` profile holds the whole binary to one
 test at a time, because the suites share one database; `cargo test --test main -- --ignored --test-threads=1` is
-the libtest equivalent and still works. A test that
+the libtest equivalent and still works. **A hung test ends (RE-29):** a test still running after 10 minutes (30 s x 20,
+120 s x 5 in `db`) is terminated, reported `TIMEOUT` by name, and fails the run; the slowest test seen in CI is 44 s. Every job in
+`ci.yml` also has a `timeout-minutes`, which `scripts/check-job-timeouts.py` (pre-push and the `pins` job) enforces. A test that
 sets an environment variable or other process-wide state (the auth
 posture, the ABAC policy, the mark scheme, the MAC key, the event
 transport, a global `tracing` subscriber: each read once per process)

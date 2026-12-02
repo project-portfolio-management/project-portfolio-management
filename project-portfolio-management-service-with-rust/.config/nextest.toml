@@ -10,8 +10,9 @@
 [profile.default]
 # Report every failure, not only the first.
 fail-fast = false
-# Say which tests are slow; do not stop them.
-slow-timeout = { period = "30s" }
+# Say which tests are slow, and end one that hangs (RE-29): 30 s x 20 = 10 minutes, far above the slowest database test seen in CI
+# (44 s; coverage runs are about three times slower). A test that is ended is reported TIMEOUT and named, and fails.
+slow-timeout = { period = "30s", terminate-after = 20 }
 
 [profile.ci]
 inherits = "default"
@@ -27,7 +28,8 @@ database = { max-threads = 1 }
 
 [profile.db]
 inherits = "ci"
-slow-timeout = { period = "120s" }
+# 120 s x 5 = 10 minutes, as above.
+slow-timeout = { period = "120s", terminate-after = 5 }
 
 [[profile.db.overrides]]
 filter = "binary(=main)"

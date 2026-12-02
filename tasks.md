@@ -3854,11 +3854,12 @@ The name is **public product roadmap** throughout, because "roadmap" already mea
   report what it finds. **Acceptance:** a note of the build cost and the findings; only if both are small, a check in `api-db`
   that runs it over every function inside a rolled-back transaction. Not covered: migrations are frozen, so a finding in a
   released function is fixed by a new migration, never by an edit.
-- [ ] **RE-29 (S) — A hung service test ends.** DHCW's hung-test limit (lesson 30). `.config/nextest.toml` only reports a test past
+- [x] **RE-29 (S) — A hung service test ends.** DHCW's hung-test limit (lesson 30). `.config/nextest.toml` only reports a test past
   30 s (120 s in `db`); add `terminate-after` to the `ci` and `db` profiles with a figure well above the slowest test shown by a
   CI report, and a `timeout-minutes` to each CI job that has none. **Acceptance:** a test that sleeps past the limit is ended and
   named in the output (shown once, then removed); each job in `ci.yml` has a timeout. Not covered: the UI and Playwright, which
   have their own limits.
+  **Built 2026-12-02.** `.config/nextest.toml`: `terminate-after` 20 x 30 s (default and `ci`) and 5 x 120 s (`db`), 10 minutes, against the slowest database test seen in the last green run (44 s). Shown with a throwaway test that slept 60 s under a 2 s x 2 limit: it was ended at 4 s and reported `TIMEOUT` with its name (the test and the probe config were removed). Every job in `ci.yml` now has `timeout-minutes` (15 to 90, from each job's real duration in run 46953184746: 2 to 4 times it, 90 for the 40-minute `ui` job), and `scripts/check-job-timeouts.py` (with `--self-test`, and shown to find a planted job) runs in the `pins` job and `scripts/pre-push.sh`; service spec, integration tests. **Not done:** `release.yml` has no timeouts (tag-only jobs, out of this task's scope); the 10 minutes is a figure from one run, and a coverage run under load was not timed; CI has not yet run the new limits.
 - [ ] **RE-30 (S, docs) — What stays out of a public repository's operations guides.** DHCW's CHO-068 (lesson 31). The repository is
   public. Add a short section to `operations/` (a table: what may appear, what stays private) and a script, run by
   `scripts/pre-push.sh` and CI's `secrets` job, that searches the changed files for the identifier patterns gitleaks does not

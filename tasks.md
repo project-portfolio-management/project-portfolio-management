@@ -3753,6 +3753,17 @@ The name is **public product roadmap** throughout, because "roadmap" already mea
   **Started 2026-11-30:** `tests/e2e/cutover.spec.ts` no longer waits on `networkidle` (5 uses removed; the ceiling in `no-fixed-pauses.test.ts` is 240). Every `goto` already waits for a non-empty title (`tests/e2e/test.ts`), and the page renders in the browser only, so the title marks the first render; the spec's own assertions wait for the heading. 7 tests, 3 runs, all passed. **Not done:** the table of runs and lines per spec, the search for rules asserted twice in Vitest and Playwright, any removed check, and the other 240 `networkidle` waits (57 specs; `demo`, `plan-change-requests`, `organizations` have the most). The three runs were on this machine, not CI, so the slow-runner failure the wait guards against is not shown to be gone.
   **Second slice 2026-12-01:** `demo`, `plan-change-requests` and `organizations` no longer wait on `networkidle` (33 uses removed; the ceiling is 207). 36 tests, 3 runs, all passed, on this machine; the `ui` job on `main` is the run that matters. **Still not done:** the runs-and-lines table, the search for rules asserted twice, and the other 207 waits.
   **Third slice 2026-12-02:** `smoke.spec.ts` no longer waits on `networkidle` (8 uses; the ceiling is 199). 9 tests, 3 runs, all passed here; the slice before it passed in CI (run 46767627198). Left on purpose: `calendar`, `gantt`, `earned-value` and `plan-issues` run axe audits, most without `settle()`, so their waits may be doing real work; slim them one at a time with a `settle()` call and more runs. **Still not done:** the table, the double-assertion search, and the other 199 waits.
+  **The table, 2026-12-02** (lines, `test(` lines and `networkidle` uses per spec, before and after the slice that touched it; counted from git, not timed):
+
+  | Spec | Lines | Tests | `networkidle` |
+  | --- | --- | --- | --- |
+  | `cutover` | 245 to 235 | 6 to 6 | 6 to 0 |
+  | `demo` | 220 to 220 | 14 to 14 | 12 to 0 |
+  | `plan-change-requests` | 684 to 664 | 11 to 11 | 11 to 0 |
+  | `organizations` | 284 to 284 | 9 to 9 | 10 to 0 |
+  | `smoke` | 241 to 241 | 9 to 9 | 8 to 0 |
+
+  No test and no assertion was removed, so no check was lost; these slices cut waits, not runs, and the line counts barely move. (Counts of `test(` lines miss tests written in loops.) **Still not done:** timings before and after on CI, the search for rules asserted twice in Vitest and Playwright (the part that would cut runs, as CHO-037 did), and the other 199 waits.
 - [ ] **RE-18 (M, owner: OQ-17) — Per-field history of a plan, and a restore.** Only if OQ-17 says yes. Compare `audit_logs`
   with ADR-015's change set, snapshot and change summary: what is recorded today (the act, not the previous value), what a
   plan's page can show ("who last changed this field"), and what restoring would write. **Acceptance:** a one-page

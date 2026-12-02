@@ -19,6 +19,8 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 2 December
 
+- **RE-31, size the response to the slip.** One sentence in `AGENTS.md` rule 6. No code. Not done: no existing rule was removed.
+
 - **Two rules in the spec (owner, 2 December).** A public repository holds no private identifiers, a search runs before each
   commit, and a scan enforces it (`spec/07` NFR-5, `spec/local-ci-cd.md`; `RE-30` widened). The local-HTTP cookie is an explicit
   opt-in, allowed only when the environment is explicitly local (UI spec §6.15; new task `RE-32`). Spec and tasks only: no

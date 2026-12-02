@@ -3870,11 +3870,12 @@ The name is **public product roadmap** throughout, because "roadmap" already mea
   **Acceptance:** the script fails on a planted identifier and passes on the repository as it is, or each existing match is read and
   judged; the allow-list gives a reason for each entry. Not covered: the commit message and the pull request body, which the
   script cannot see; the search before the commit is the person's.
-- [ ] **RE-31 (S, docs) — Size the response to the slip.** DHCW's retro rule (lesson 33). Add one sentence to `AGENTS.md` rule 6:
+- [x] **RE-31 (S, docs) — Size the response to the slip.** DHCW's retro rule (lesson 33). Add one sentence to `AGENTS.md` rule 6:
   a slip an existing check or the delivery's own review caught the first time is a note in the record and no new rule; a new
   check or guard answers a slip that escaped them or recurred; a gap nothing has hit stays in its comment. **Acceptance:** the
   sentence is there, `scripts/check-agent-guides.py` still passes, and no other rule was added (RE-25's limit is 12 KB at the
   root). Not covered: re-reading the agent files for rules to remove.
+  **Built 2026-12-02.** The sentence is in `AGENTS.md` rule 6 (root guide 10,883 to 11146 bytes of 12,288); `check-agent-guides.py` passes. **Not done:** no existing rule was removed, and no agent file under `agents/` was changed.
 - [ ] **RE-32 (S) — Local HTTP cookies only by explicit opt-in.** DHCW's CHO-067 (fifth reading, "Not taken", now taken on the owner's
   instruction 2026-12-02). Safari refuses `Secure` cookies over `http://localhost`, so a local sign-in loses its session; the UI sets
   `__Host-` and `secure: true` always (`src/lib/server/session.ts`, `oidc-session.ts`). The UI spec §6.15 now says the exception

@@ -29,7 +29,9 @@ Versions: service 0.2.2, matcher 0.2.2, UI 0.2.2 (tag `v0.2.2`). The two mobile 
 6. **A delivery by an agent leaves a record** in its pull request (the `AI tools` section of the template): the models used,
    what each review found, what was declined and why, anything found after review, and what the change cannot show. A fix
    commit is re-read by a reviewer who did not write it, and the agent that delivered does not grade the review of its own
-   work. Lessons from a delivery go into the agent files (`agents/`), not only the pull request.
+   work. Lessons from a delivery go into the agent files (`agents/`), not only the pull request, sized to what the slip cost: a
+   slip an existing check or the delivery's own review caught the first time is a note in the record and no new rule; a new
+   check or guard answers a slip that escaped them or recurred; a gap nothing has hit stays in its comment.
 
 ## Review
 

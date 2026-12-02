@@ -23,6 +23,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 ALLOW_FILE = ROOT / "governance" / "public-identifiers-allow.txt"
+# Not scanned: this script (its self-test plants one of each identifier) and the allow-list (each entry quotes what it allows).
+SELF = {"scripts/check-public-identifiers.py", "governance/public-identifiers-allow.txt"}
 SKIP_SUFFIXES = {
     ".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg", ".ico", ".woff", ".woff2", ".ttf", ".pdf", ".zip", ".gz", ".lock",
     ".sqlite", ".db", ".jsonl", ".wasm", ".mp4", ".mov", ".p12", ".der",
@@ -87,7 +89,7 @@ def tracked_text_files() -> list[Path]:
     out = []
     for name in names:
         path = ROOT / name
-        if name and path.is_file() and path.suffix.lower() not in SKIP_SUFFIXES:
+        if name and name not in SELF and path.is_file() and path.suffix.lower() not in SKIP_SUFFIXES:
             out.append(path)
     return out
 

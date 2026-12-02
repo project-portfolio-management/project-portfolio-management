@@ -41,6 +41,8 @@ record (who approves, who holds a break-glass account). This repository names th
   is fixed by moving the value out, or, once it has been read and judged harmless (a made-up address in a test), listed with a
   reason in [`governance/public-identifiers-allow.txt`](../governance/public-identifiers-allow.txt). An entry that matches
   nothing is an error.
+- **What the scan skips:** itself and the allow-list, which have to quote the identifiers they look for (and its self-test plants
+  one of each). Nothing else is exempt.
 - **What the scan cannot see:** a commit message or a pull request body. The search above, before the commit, is the person's.
 - **What it does not replace:** gitleaks (CI's `secrets` job) finds credentials; this finds identifiers.
 

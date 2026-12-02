@@ -70,6 +70,10 @@ x-api-environment: &api-environment
   PROJECT_PORTFOLIO_MANAGEMENT_DEPLOYMENT_ID: ${PPM_DEPLOYMENT_ID:-local-stack}
   PORT: "1241"
   DB_URL: postgres://ppm:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD (any value for local use)}@postgres:5432/project_portfolio_management?sslmode=require
+  # A statement that runs longer than this is cancelled by PostgreSQL (RE-27; axa's setting, `0` means none and is its default).
+  # 30 s is above the slowest statement seen in the tests. A job that is cancelled says `canceling statement due to statement
+  # timeout` in the log; raise the number for it. Applies to every connection the API opens, the scheduled jobs included.
+  DB_STATEMENT_TIMEOUT_MS: ${PPM_DB_STATEMENT_TIMEOUT_MS:-30000}
   # The cache (Redis). The password defaults to the database's so a local stack needs one secret.
   PROJECT_PORTFOLIO_MANAGEMENT_REDIS_URL: redis://:${PPM_REDIS_PASSWORD:-${POSTGRES_PASSWORD}}@redis:6379/0
   # Signs list cursors (FR-46): 32 bytes or more, the same on every replica. The default is built from the

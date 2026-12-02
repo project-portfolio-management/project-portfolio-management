@@ -19,6 +19,8 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 2 December
 
+- **RE-27, bound the database's waits.** The shipped Compose file sets `DB_STATEMENT_TIMEOUT_MS=30000`; a test shows PostgreSQL cancels a longer statement and the route answers `500` (decided, not 503). Not done: no job was timed against 30 s; no `lock_timeout` or TCP deadline; CI has not run the test.
+
 - **RE-30, a scan for private identifiers.** `scripts/check-public-identifiers.py` (pre-push and CI's `secrets` job), an allow-list with a reason per entry, and `operations/public-repository.md`. It found no real identifier. Not done: AWS and Azure identifiers, commit messages and pull request bodies; CI has not run the step.
 
 - **RE-32, local HTTP cookies by explicit opt-in.** The UI's cookie names and `Secure` come from one policy: secure always, except when `PPM_ENV=local`, `PPM_LOCAL_HTTP_COOKIES=true` and an `http://` loopback origin all hold (then no `Secure`, no `__Host-`, the port in the name). Not tried in Safari; the magic-link `verify` path was covered only by a unit test.

@@ -966,7 +966,10 @@ HIPAA/NHS/GDPR posture for audit and access controls.
   single entity (see e.g. care-pathway's/case's `disclosure::
   record_access` calls for a FHIR search). The write is awaited and
   its error propagated via `?` — a real DB error surfaces as `500`
-  (`503` `unavailable` with `Retry-After: 5` when the database cannot serve for now, since axa 0.11)
+  (`503` `unavailable` with `Retry-After: 5` when the database cannot serve for now, since axa 0.11; **a statement
+  past `DB_STATEMENT_TIMEOUT_MS` is cancelled by PostgreSQL (`57014`) and answers `500`, because `axa` maps `57P…` and `08…` to
+  `503` and not `57014`: a statement that outran its limit is a fault to see in a `5xx` alert, not a reason to ask a client to
+  retry at the same cost, RE-27, `tests/statement_timeout.rs`**)
   before either endpoint constructs a body, so a failed audit write
   never ships alongside a delivered response. `auditor_trail`'s query
   struct carries no `format` (the endpoint always returns JSON), so

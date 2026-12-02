@@ -68,7 +68,9 @@ single integration or office is hitting it:
 
 The database is unavailable or erroring; `/_health/live` is liveness only. Since axa 0.11 a database that cannot serve for now
 (no free connection, a lost connection, a read-only, shutting-down or full server) answers `503` `unavailable` with
-`Retry-After: 5`, not `500`, so an alert that counts only `500` misses it: count `5xx`. Check
+`Retry-After: 5`, not `500`, so an alert that counts only `500` misses it: count `5xx`. A statement that runs past
+`DB_STATEMENT_TIMEOUT_MS` (30 s in the shipped Compose file; `0` means none) is cancelled and answers `500`, with
+`canceling statement due to statement timeout` in the log: find the query, or raise the limit for a job that needs it. Check
 `/_health/ready` (`503`), the database, connections (`DB_MAX_CONNECTIONS` vs the
 server limit), and disk. The service recovers by itself when the database
 returns (verified: after a database restart the next request succeeded).

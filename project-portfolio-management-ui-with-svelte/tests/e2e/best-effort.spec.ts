@@ -36,7 +36,7 @@ async function wbs(page: Page, counts: { status: number; json: unknown }) {
   await page.route(`**/api/plans/${PID}/task-link-counts`, (r) =>
     r.fulfill(counts),
   );
-  await page.goto(`/en-001/plans/${PID}/wbs`, { waitUntil: "networkidle" });
+  await page.goto(`/en-001/plans/${PID}/wbs`);
 }
 
 test("the WBS says when link counts could not be loaded, and not when there are none", async ({
@@ -77,7 +77,7 @@ async function planPage(
     if (path === `/api/plans/${PID}/modules`) return r.fulfill(modules);
     return r.fulfill(absent);
   });
-  await page.goto(`/en-001/plans/${PID}`, { waitUntil: "networkidle" });
+  await page.goto(`/en-001/plans/${PID}`);
 }
 
 test("the plan page says when it could not check the plan's tools", async ({
@@ -122,7 +122,7 @@ async function gantt(page: Page, calendar: { status: number; json: unknown }) {
   await page.route(/\/api\/plans(\?.*)?$/, (r) =>
     r.fulfill({ json: [{ pid: "p1", name: "North Line", kind: "portfolio" }] }),
   );
-  await page.goto("/en-001/gantt", { waitUntil: "networkidle" });
+  await page.goto("/en-001/gantt");
 }
 
 test("the Gantt chart says when the working calendar could not be loaded, and still draws", async ({
@@ -168,7 +168,7 @@ async function announcements(
       ? r.fulfill(all)
       : r.fulfill({ json: FEED }),
   );
-  await page.goto("/en-001/announcements", { waitUntil: "networkidle" });
+  await page.goto("/en-001/announcements");
 }
 
 test("announcements fall back to the live feed only when the full list is refused", async ({

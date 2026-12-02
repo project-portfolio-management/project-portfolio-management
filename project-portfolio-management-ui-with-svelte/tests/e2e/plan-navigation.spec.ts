@@ -38,7 +38,7 @@ test("a duplicate link opens the other plan on the same page", async ({
       });
     return route.fulfill({ status: 404, json: { error: "not_found" } });
   });
-  await page.goto(`/en-001/plans/${PID}`, { waitUntil: "networkidle" });
+  await page.goto(`/en-001/plans/${PID}`);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
     "Website replatform",
   );
@@ -92,7 +92,7 @@ test("a plan sub-page shows the second plan's data after a client-side move betw
       return route.fulfill({ json: { counts: {} } });
     return route.fulfill({ status: 404, json: { error: "not_found" } });
   });
-  await page.goto(`/en-001/plans/${PID}/wbs`, { waitUntil: "networkidle" });
+  await page.goto(`/en-001/plans/${PID}/wbs`);
   await expect(page.getByText("Alpha task").first()).toBeVisible();
   // A link the router handles, as one in a page would be.
   await page.evaluate((href) => {

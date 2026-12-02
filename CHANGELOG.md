@@ -19,6 +19,8 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 2 December
 
+- **RE-17, fourth slice.** `networkidle` is gone from `pickers`, `best-effort`, `unsaved` and `plan-navigation` (12 uses; ceiling 198 to 186). 23 tests passed three times here; CI has not run it. Left on purpose: `load-once`, `structure`, the route sweeps and the axe specs. Not done: the other 186 waits.
+
 - **RE-17, a rule asserted twice.** The one-primary-action count per route moved into `a11y.spec.ts`'s light run, and `primary-action.spec.ts` (a second sweep of all 140 routes under the same stub) was deleted: 140 runs fewer, the assertion kept. Not done: the `a11y` run with the new check has not run in CI; the other sweeps and unit/e2e pairs were not read.
 
 - **RE-17, third slice.** `smoke.spec.ts` no longer waits on `networkidle` (8 uses; ceiling 207 to 199). 9 tests passed three times here; CI has not run it. The axe-audited specs (`calendar`, `gantt`, `earned-value`, `plan-issues`) were left on purpose. Not done: the table, the double-assertion search, the other 198 waits.

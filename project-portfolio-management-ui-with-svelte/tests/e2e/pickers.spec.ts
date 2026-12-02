@@ -45,7 +45,7 @@ for (const viewport of [
       test(`${p.name} picker: dropdown under its button, inside the window, not at the far left, page does not move`, async ({
         page,
       }) => {
-        await page.goto("/en-001/plans", { waitUntil: "networkidle" });
+        await page.goto("/en-001/plans");
         const main = page.locator("main").first();
         const before = await main.boundingBox();
         const button = page.locator(p.button).first();
@@ -93,7 +93,7 @@ for (const viewport of [
 test("the link picker lists the pages, marks the current one and navigates in the app", async ({
   page,
 }) => {
-  await page.goto("/en-001/start-queue", { waitUntil: "networkidle" });
+  await page.goto("/en-001/start-queue");
   await page.locator(".link-picker-button").click();
   const list = page.locator(".link-picker-list");
   await expect(list.getByRole("link", { name: "Start queue" })).toHaveAttribute(
@@ -110,7 +110,7 @@ test("the search picker sends the terms to /search and shows the matching plans"
   await page.route("**/api/plans/search?*", (r) =>
     r.fulfill({ json: [{ pid: "p1", name: "Signalling renewal" }] }),
   );
-  await page.goto("/en-001/plans", { waitUntil: "networkidle" });
+  await page.goto("/en-001/plans");
   await page.locator(".search-picker-button").click();
   await page.locator(".search-picker-input").fill("signal ling");
   await page.keyboard.press("Enter");
@@ -125,7 +125,7 @@ test("the search picker sends the terms to /search and shows the matching plans"
 });
 
 test("the pickers read in Welsh", async ({ page }) => {
-  await page.goto("/cy-001/plans", { waitUntil: "networkidle" });
+  await page.goto("/cy-001/plans");
   await expect(page.getByRole("button", { name: "Tudalennau" })).toBeVisible();
   await expect(
     page.getByRole("button", { name: "Chwilio cynlluniau" }),

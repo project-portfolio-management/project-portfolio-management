@@ -13,7 +13,7 @@ test("a save refused because the session ended keeps what was typed and offers s
       return route.fulfill({ status: 401, json: { error: "unauthorized" } });
     return route.fulfill({ json: { pid: PID, name: "Clinic move" } });
   });
-  await page.goto("/en-001/plans/new", { waitUntil: "networkidle" });
+  await page.goto("/en-001/plans/new");
   const name = page.locator("main form input[type=text]").first();
   await name.fill("Clinic move");
   await page.locator("main form button[type=submit]").click();
@@ -40,7 +40,7 @@ test("leaving the form with changes not saved asks first, and staying keeps them
   page,
 }) => {
   await stubPlansApi(page);
-  await page.goto("/en-001/plans/new", { waitUntil: "networkidle" });
+  await page.goto("/en-001/plans/new");
   const name = page.locator("main form input[type=text]").first();
   await name.fill("Half-written plan");
   const asked: string[] = [];

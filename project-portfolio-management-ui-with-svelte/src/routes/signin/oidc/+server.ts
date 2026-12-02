@@ -13,12 +13,8 @@ import {
   randomToken,
   safeReturnPath,
 } from "#lib/server/oidc.js";
-import {
-  OIDC_COOKIE_OPTIONS,
-  OIDC_TX_COOKIE,
-  TX_TTL_MS,
-  providerMetadata,
-} from "#lib/server/oidc-session.js";
+import { TX_TTL_MS, providerMetadata } from "#lib/server/oidc-session.js";
+import { cookieOptions, cookiesFor } from "#lib/server/cookie-config.js";
 import { sessions } from "#lib/server/session-store-instance.js";
 import { DEFAULT_LOCALE, localizePath } from "#lib/locales.js";
 
@@ -52,8 +48,8 @@ export const GET: RequestHandler = async ({ url, cookies, fetch, locals }) => {
   } catch {
     redirect(303, `${localizePath("/signin", locale)}?error=oidc_unavailable`);
   }
-  cookies.set(OIDC_TX_COOKIE, state, {
-    ...OIDC_COOKIE_OPTIONS,
+  cookies.set(cookiesFor(url).oidcTx, state, {
+    ...cookieOptions(url),
     maxAge: TX_TTL_MS / 1000,
   });
   redirect(

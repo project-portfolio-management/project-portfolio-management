@@ -5,13 +5,9 @@ import type { Actions, PageServerLoad } from "./$types";
 import { redirect } from "@sveltejs/kit";
 import { DEFAULT_LOCALE, localizePath } from "#lib/locales.js";
 import { signout } from "#lib/server/auth.js";
-import { SESSION_COOKIE, SESSION_COOKIE_OPTIONS } from "#lib/server/session.js";
+import { cookieOptions, cookiesFor } from "#lib/server/cookie-config.js";
 import { oidcConfig, oidcOptions } from "#lib/server/config.js";
-import {
-  OIDC_COOKIE,
-  OIDC_COOKIE_OPTIONS,
-  providerMetadata,
-} from "#lib/server/oidc-session.js";
+import { providerMetadata } from "#lib/server/oidc-session.js";
 import { sessions } from "#lib/server/session-store-instance.js";
 import { pageTitle } from "#lib/i18n.svelte.js";
 
@@ -28,14 +24,14 @@ export const actions: Actions = {
     if (locals.sessionId) {
       await signout(fetch, locals.sessionId);
     }
-    cookies.delete(SESSION_COOKIE, SESSION_COOKIE_OPTIONS);
+    cookies.delete(cookiesFor(url).session, cookieOptions(url));
     if (locals.oidc) {
       // End the BFF session. Ending the provider's session too (RP-initiated logout) is
       // opt-in (OIDC_END_SESSION=true): the provider must have our post-logout address
       // registered, or it shows its own error page.
       const idToken = locals.oidc.idToken;
       await sessions().delete(locals.oidc.id);
-      cookies.delete(OIDC_COOKIE, OIDC_COOKIE_OPTIONS);
+      cookies.delete(cookiesFor(url).oidc, cookieOptions(url));
       const cfg = oidcConfig();
       if (cfg && oidcOptions().endProviderSession) {
         try {

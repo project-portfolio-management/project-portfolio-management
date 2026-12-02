@@ -19,6 +19,8 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 2 December
 
+- **RE-32, local HTTP cookies by explicit opt-in.** The UI's cookie names and `Secure` come from one policy: secure always, except when `PPM_ENV=local`, `PPM_LOCAL_HTTP_COOKIES=true` and an `http://` loopback origin all hold (then no `Secure`, no `__Host-`, the port in the name). Not tried in Safari; the magic-link `verify` path was covered only by a unit test.
+
 - **RE-29, a hung test ends.** nextest ends a test after 10 minutes and names it; every `ci.yml` job has `timeout-minutes`, enforced by `scripts/check-job-timeouts.py`. Not done: `release.yml` has no timeouts; CI has not run the new limits.
 
 - **RE-31, size the response to the slip.** One sentence in `AGENTS.md` rule 6. No code. Not done: no existing rule was removed.

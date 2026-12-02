@@ -8,13 +8,8 @@ import type { RequestHandler } from "./$types";
 import { error, redirect } from "@sveltejs/kit";
 import { oidcConfig, oidcOptions } from "#lib/server/config.js";
 import { OidcError, exchangeCode, verifyIdToken } from "#lib/server/oidc.js";
-import {
-  OIDC_COOKIE,
-  OIDC_COOKIE_OPTIONS,
-  OIDC_TX_COOKIE,
-  providerMetadata,
-  signingKeys,
-} from "#lib/server/oidc-session.js";
+import { providerMetadata, signingKeys } from "#lib/server/oidc-session.js";
+import { cookieOptions, cookiesFor } from "#lib/server/cookie-config.js";
 import { sessions } from "#lib/server/session-store-instance.js";
 import { DEFAULT_LOCALE, localizePath, normalizeLocale } from "#lib/locales.js";
 
@@ -30,8 +25,9 @@ export const GET: RequestHandler = async ({ url, cookies, fetch, locals }) => {
   };
 
   const state = url.searchParams.get("state") ?? "";
-  const bound = cookies.get(OIDC_TX_COOKIE) ?? "";
-  cookies.delete(OIDC_TX_COOKIE, OIDC_COOKIE_OPTIONS);
+  const names = cookiesFor(url);
+  const bound = cookies.get(names.oidcTx) ?? "";
+  cookies.delete(names.oidcTx, cookieOptions(url));
   // The transaction is taken (and so spent) whatever happens next.
   const tx = state ? await sessions().takeTransaction(state) : null;
   if (tx) fallbackLocale = normalizeLocale(tx.locale) ?? fallbackLocale;
@@ -92,8 +88,8 @@ export const GET: RequestHandler = async ({ url, cookies, fetch, locals }) => {
     fail(e instanceof OidcError ? e.code : "unexpected");
   }
 
-  cookies.set(OIDC_COOKIE, session!.id, {
-    ...OIDC_COOKIE_OPTIONS,
+  cookies.set(names.oidc, session!.id, {
+    ...cookieOptions(url),
     maxAge: oidcOptions().sessionSeconds,
   });
   redirect(303, tx!.returnTo);

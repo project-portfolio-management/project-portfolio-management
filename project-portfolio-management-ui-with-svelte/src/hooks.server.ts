@@ -6,8 +6,7 @@ import type { Cookies } from "@sveltejs/kit";
 // expose the opaque session id to server `load`/actions/endpoints via
 // `locals`. The browser never reads the cookie (httpOnly); only the
 // SvelteKit server does, and only the server talks to the services.
-import { SESSION_COOKIE } from "#lib/server/session.js";
-import { OIDC_COOKIE, OIDC_COOKIE_OPTIONS } from "#lib/server/oidc-session.js";
+import { cookieOptions, cookiesFor } from "#lib/server/cookie-config.js";
 import { sessions } from "#lib/server/session-store-instance.js";
 import { oidcOptions } from "#lib/server/config.js";
 import {
@@ -67,13 +66,14 @@ export const handle: Handle = async (input) => {
 sessions().setIdleSeconds(oidcOptions().idleSeconds);
 
 const localeHandle: Handle = async ({ event, resolve }) => {
-  event.locals.sessionId = event.cookies.get(SESSION_COOKIE) ?? null;
-  const oidcCookie = event.cookies.get(OIDC_COOKIE);
+  const names = cookiesFor(event.url);
+  event.locals.sessionId = event.cookies.get(names.session) ?? null;
+  const oidcCookie = event.cookies.get(names.oidc);
   event.locals.oidc = await sessions().get(oidcCookie);
   if (!event.locals.oidc && (await sessions().endedIdle(oidcCookie))) {
     // The session sat idle too long (RG-2): clear the cookie and, for a page the person
     // asked for, say why they are back at the sign-in page. API calls just see "signed out".
-    event.cookies.delete(OIDC_COOKIE, OIDC_COOKIE_OPTIONS);
+    event.cookies.delete(names.oidc, cookieOptions(event.url));
     const { pathname } = event.url;
     if (
       event.request.headers.get("sec-fetch-dest") === "document" &&

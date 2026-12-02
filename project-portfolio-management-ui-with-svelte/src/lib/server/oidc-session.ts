@@ -23,18 +23,8 @@ import type { SessionStore } from "./session-store";
 
 type FetchFn = typeof fetch;
 
-/** The httpOnly cookie that names an OIDC session (host-locked via `__Host-`). */
-export const OIDC_COOKIE = "__Host-mxi_oidc";
-/** The short-lived cookie that binds a callback to the browser that started it. */
-export const OIDC_TX_COOKIE = "__Host-mxi_oidc_tx";
-
-/** Cookie attributes: httpOnly, Secure, host-locked, sent on top-level navigations. */
-export const OIDC_COOKIE_OPTIONS = {
-  path: "/",
-  httpOnly: true,
-  secure: true,
-  sameSite: "lax",
-} as const;
+// The browser cookies' names and attributes (`__Host-`, Secure, httpOnly, or the one opt-in local exception) are decided by
+// `cookie-policy.ts` and read through `cookie-config.ts` (RE-32).
 
 /** How long a login may take between redirect and callback. */
 export const TX_TTL_MS = 10 * 60 * 1000;

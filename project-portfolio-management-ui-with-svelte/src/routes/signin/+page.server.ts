@@ -14,7 +14,7 @@ import {
   isDemoEmail,
   mintDemoToken,
 } from "#lib/server/demo.js";
-import { OIDC_COOKIE, OIDC_COOKIE_OPTIONS } from "#lib/server/oidc-session.js";
+import { cookieOptions, cookiesFor } from "#lib/server/cookie-config.js";
 import { sessions } from "#lib/server/session-store-instance.js";
 import { oidcOptions } from "#lib/server/config.js";
 
@@ -43,8 +43,8 @@ export const actions: Actions = {
         sessionSeconds: oidcOptions().sessionSeconds,
         claims: demoClaims(now),
       });
-      cookies.set(OIDC_COOKIE, session.id, {
-        ...OIDC_COOKIE_OPTIONS,
+      cookies.set(cookiesFor(url).oidc, session.id, {
+        ...cookieOptions(url),
         maxAge: oidcOptions().sessionSeconds,
       });
       redirect(303, localizePath("/demo", locals.locale ?? DEFAULT_LOCALE));

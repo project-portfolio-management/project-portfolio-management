@@ -98,6 +98,11 @@ A `task` row is a command of the service binary: in the image, `podman compose r
 `podman compose run --rm api /app/project-portfolio-management doctor --config`
 prints the configuration the service resolved, and `… doctor -e production` checks it.
 
+**The UI's two local-development settings are never set in a deployment.** `PPM_ENV=local` with `PPM_LOCAL_HTTP_COOKIES=true`
+lets a Safari developer sign in over `http://localhost` by dropping `Secure` and the `__Host-` prefix from the UI's cookies
+(UI spec §6.15, RE-32). They take effect only on an `http://` loopback address, so a deployment behind HTTPS ignores them (and
+logs that it did); still, leave them unset. The deployed UI's cookies are always `__Host-`, `Secure` and `HttpOnly`.
+
 ## TLS and a reverse proxy
 
 The service speaks plain HTTP; terminate TLS in front of it (a load balancer,

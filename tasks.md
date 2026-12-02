@@ -3877,7 +3877,7 @@ The name is **public product roadmap** throughout, because "roadmap" already mea
   sentence is there, `scripts/check-agent-guides.py` still passes, and no other rule was added (RE-25's limit is 12 KB at the
   root). Not covered: re-reading the agent files for rules to remove.
   **Built 2026-12-02.** The sentence is in `AGENTS.md` rule 6 (root guide 10,883 to 11146 bytes of 12,288); `check-agent-guides.py` passes. **Not done:** no existing rule was removed, and no agent file under `agents/` was changed.
-- [ ] **RE-32 (S) — Local HTTP cookies only by explicit opt-in.** DHCW's CHO-067 (fifth reading, "Not taken", now taken on the owner's
+- [x] **RE-32 (S) — Local HTTP cookies only by explicit opt-in.** DHCW's CHO-067 (fifth reading, "Not taken", now taken on the owner's
   instruction 2026-12-02). Safari refuses `Secure` cookies over `http://localhost`, so a local sign-in loses its session; the UI sets
   `__Host-` and `secure: true` always (`src/lib/server/session.ts`, `oidc-session.ts`). The UI spec §6.15 now says the exception
   is allowed only when the environment is explicitly local (`PPM_ENV=local`), a separate opt-in is set
@@ -3887,6 +3887,7 @@ The name is **public product roadmap** throughout, because "roadmap" already mea
   opt-in without `local`, `local` without the opt-in) and the one that relaxes, the names are added to `.env.example` and the
   deployment guide marked "never set in a deployment", and the port is in the relaxed cookie names. Not covered: trying it in
   Safari (not run), and the mobile apps.
+  **Built 2026-12-02.** `src/lib/server/cookie-policy.ts` (pure) and `cookie-config.ts` (reads `PPM_ENV` and `PPM_LOCAL_HTTP_COOKIES`, warns once when an opt-in is ignored) decide the names and `Secure` for the eight places that set or read a browser cookie; the old constants were removed so there is one source. `tests/unit/cookie-policy.test.ts` (17 tests) lists the 12 combinations that stay secure and the exception. **Shown in a browser** (Chromium, a built preview): with the opt-in and `PPM_ENV=local` the demo sign-in set `mxi_oidc_4190` (not Secure) and sign-out removed it; with the opt-in but no `local` it set `__Host-mxi_oidc` (Secure) and logged the ignored opt-in once. `.env.example` and `operations/deployment.md` say never to set them in a deployment. **Not done:** Safari was not tried (so whether the relaxed cookies actually fix its sign-in is unproven); the magic-link sign-in's `verify` page uses the same names but was covered only by the unit test; the authentication service's own cookie name is unchanged by design.
 
 ## Supplier assurance (SA-n, [spec/supplier-assurance.md](spec/supplier-assurance.md)), proposed 2026-11-20
 

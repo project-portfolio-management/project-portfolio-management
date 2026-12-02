@@ -10,11 +10,8 @@ import { DEFAULT_LOCALE, localizePath } from "#lib/locales.js";
 import type { PageServerLoad } from "./$types";
 import { pageTitle } from "#lib/i18n.svelte.js";
 import { redirect } from "@sveltejs/kit";
-import {
-  SESSION_COOKIE,
-  SESSION_COOKIE_OPTIONS,
-  sessionIdFromResponse,
-} from "#lib/server/session.js";
+import { sessionIdFromResponse } from "#lib/server/session.js";
+import { cookieOptions, cookiesFor } from "#lib/server/cookie-config.js";
 import { verifyMagicLink } from "#lib/server/auth.js";
 
 // `page.data.title` convention (see `../+layout.svelte`): mirrors this
@@ -59,6 +56,6 @@ export const load: PageServerLoad = async ({ url, fetch, cookies, locals }) => {
       title: pageTitle(url, "p.verify.sign_in_link"),
     };
   }
-  cookies.set(SESSION_COOKIE, sid, SESSION_COOKIE_OPTIONS);
+  cookies.set(cookiesFor(url).session, sid, cookieOptions(url));
   redirect(303, localizePath("/", locals.locale ?? DEFAULT_LOCALE));
 };

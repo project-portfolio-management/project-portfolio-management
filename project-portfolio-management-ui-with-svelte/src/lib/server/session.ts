@@ -6,16 +6,9 @@
 // server reads/sets that cookie and exchanges it for short-lived PASETO
 // tokens server-side — the browser never sees a token.
 
-/** The httpOnly session cookie name (host-locked via the `__Host-` prefix). */
+/** The authentication service's own session cookie name: what it sets on a sign-in response and what the BFF sends it back.
+ *  Fixed by that service. The cookies the browser holds are named by `cookie-policy.ts` (RE-32). */
 export const SESSION_COOKIE = "__Host-mxi_session";
-
-/** Cookie attributes for `cookies.set` — httpOnly, Secure, host-locked. */
-export const SESSION_COOKIE_OPTIONS = {
-  path: "/",
-  httpOnly: true,
-  secure: true,
-  sameSite: "lax",
-} as const;
 
 /** Extract `__Host-mxi_session` from a single `Set-Cookie` header line. */
 export function parseSessionId(setCookie: string): string | null {

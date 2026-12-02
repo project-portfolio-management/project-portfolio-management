@@ -26,4 +26,8 @@ export const variables = defineEnvVars({
   WORKFORCE_APP_URL: { schema: (input) => input ?? "" },
   // Demonstration mode (see src/lib/server/demo.ts): sign in as example@example.com, fictitious data only.
   PPM_DEMO_MODE: { schema: (input) => input ?? "" },
+  // The environment, and the one explicit opt-in that lets a local `http://` run keep its sign-in in Safari (see
+  // src/lib/server/cookie-policy.ts). Never set in a deployment.
+  PPM_ENV: { schema: (input) => input ?? "" },
+  PPM_LOCAL_HTTP_COOKIES: { schema: (input) => input ?? "" },
 });

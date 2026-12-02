@@ -562,8 +562,10 @@ choice against them.
     (`localhost`, `127.0.0.1` or `[::1]`). Then the cookies drop `Secure` and the `__Host-` prefix and carry the port in their
     name, because cookies on `localhost` are shared across ports. If any one of the three is missing the exception is
     ignored, the secure cookies are used and the app logs once that the opt-in was ignored; it never fails open. The reason
-    is narrow: Safari refuses `Secure` cookies over `http://localhost`, so a local sign-in loses its session. The setting
-    names are proposed and fixed when the task is built. Tests: a table of the combinations that must keep the secure
+    is narrow: Safari refuses `Secure` cookies over `http://localhost`, so a local sign-in loses its session. Built:
+    `src/lib/server/cookie-policy.ts` (pure) and `cookie-config.ts`; the relaxed names are `mxi_session_<port>`,
+    `mxi_oidc_<port>` and `mxi_oidc_tx_<port>`; the authentication service's own cookie name is unchanged. Tests
+    (`tests/unit/cookie-policy.test.ts`): a table of the combinations that must keep the secure
     cookies (environment unset, `production`, a staging name, an `https://` origin, a non-loopback host, the opt-in without
     `local`, `local` without the opt-in), and the one that relaxes them.
 16. **Layout shell**: global navigation is a full-width **top bar**

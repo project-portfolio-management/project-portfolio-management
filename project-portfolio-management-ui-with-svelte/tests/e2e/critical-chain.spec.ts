@@ -272,9 +272,7 @@ test.describe("critical chain, buffers and the drum (CC-6)", () => {
   test("shows the chain beside the critical path, with a table for the bars", async ({
     page,
   }) => {
-    await page.goto(`/en-001/plans/${PID}/critical-chain`, {
-      waitUntil: "networkidle",
-    });
+    await page.goto(`/en-001/plans/${PID}/critical-chain`);
     await expect(
       page.getByRole("heading", {
         level: 1,
@@ -302,9 +300,7 @@ test.describe("critical chain, buffers and the drum (CC-6)", () => {
   test("shows buffers as bars with a table, and a feeding buffer that would push the chain in words and a shape", async ({
     page,
   }) => {
-    await page.goto(`/en-001/plans/${PID}/critical-chain`, {
-      waitUntil: "networkidle",
-    });
+    await page.goto(`/en-001/plans/${PID}/critical-chain`);
     await expect(
       page.getByText(/Project buffer: 5 business days/),
     ).toBeVisible();
@@ -324,9 +320,7 @@ test.describe("critical chain, buffers and the drum (CC-6)", () => {
   test("buffer management shows a fever chart per buffer, a table twin and the red chain by name", async ({
     page,
   }) => {
-    await page.goto(`/en-001/plans/${PID}/buffers`, {
-      waitUntil: "networkidle",
-    });
+    await page.goto(`/en-001/plans/${PID}/buffers`);
     await expect(
       page.getByRole("heading", { level: 1, name: "Buffer management" }),
     ).toBeVisible();
@@ -376,9 +370,7 @@ test.describe("critical chain, buffers and the drum (CC-6)", () => {
         return r.fulfill({ json: { pid: "ra1" } });
       },
     );
-    await page.goto(`/en-001/plans/${PID}/buffers`, {
-      waitUntil: "networkidle",
-    });
+    await page.goto(`/en-001/plans/${PID}/buffers`);
     await page
       .getByLabel("What will be done")
       .fill("Borrow a tester from Gemini");
@@ -400,7 +392,7 @@ test.describe("critical chain, buffers and the drum (CC-6)", () => {
   test("the pipeline proposes staggered starts and says nothing is moved", async ({
     page,
   }) => {
-    await page.goto("/en-001/pipeline", { waitUntil: "networkidle" });
+    await page.goto("/en-001/pipeline");
     await expect(
       page.getByRole("heading", { level: 1, name: "Drum and pipeline" }),
     ).toBeVisible();
@@ -420,9 +412,7 @@ test.describe("critical chain, buffers and the drum (CC-6)", () => {
   });
 
   test("reads in Welsh", async ({ page }) => {
-    await page.goto(`/cy-001/plans/${PID}/buffers`, {
-      waitUntil: "networkidle",
-    });
+    await page.goto(`/cy-001/plans/${PID}/buffers`);
     await expect(
       page.getByRole("heading", { level: 1, name: "Rheoli byfferau" }),
     ).toBeVisible();

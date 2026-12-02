@@ -59,7 +59,7 @@ test.describe("roadmap (NC-10)", () => {
   test("rates items with the keyboard, and they move in the matrix and the horizons", async ({
     page,
   }) => {
-    await page.goto("/en-001/roadmap", { waitUntil: "networkidle" });
+    await page.goto("/en-001/roadmap");
     await expect(
       page.getByRole("heading", { level: 1, name: /Roadmap/ }),
     ).toBeVisible();
@@ -123,7 +123,7 @@ test.describe("roadmap (NC-10)", () => {
   test("remembers the ratings in this browser after a reload", async ({
     page,
   }) => {
-    await page.goto("/en-001/roadmap", { waitUntil: "networkidle" });
+    await page.goto("/en-001/roadmap");
     await page
       .getByRole("combobox", { name: "Impact of Dark mode" })
       .selectOption("high");
@@ -149,13 +149,13 @@ test.describe("roadmap (NC-10)", () => {
         json: { error: "internal boom", description: "secret detail" },
       }),
     );
-    await page.goto("/en-001/roadmap", { waitUntil: "networkidle" });
+    await page.goto("/en-001/roadmap");
     await expect(page.getByRole("alert")).toBeVisible();
     await expect(page.getByText(/boom|secret detail/)).toHaveCount(0);
   });
 
   test("reads in Welsh", async ({ page }) => {
-    await page.goto("/cy-001/roadmap", { waitUntil: "networkidle" });
+    await page.goto("/cy-001/roadmap");
     await expect(
       page.getByRole("heading", {
         level: 2,

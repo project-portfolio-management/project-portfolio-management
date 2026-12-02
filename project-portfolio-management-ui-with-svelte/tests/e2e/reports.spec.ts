@@ -28,7 +28,7 @@ test.describe("reports", () => {
     await page.route("**/api/reports/r1/run**", (r) =>
       r.fulfill({ json: RUN }),
     );
-    await page.goto("/en-001/reports", { waitUntil: "networkidle" });
+    await page.goto("/en-001/reports");
     await expect(
       page.getByRole("heading", { level: 1, name: "Reports" }),
     ).toBeVisible();
@@ -58,7 +58,7 @@ test.describe("reports", () => {
       }
       return r.fulfill({ json: [] });
     });
-    await page.goto("/en-001/reports", { waitUntil: "networkidle" });
+    await page.goto("/en-001/reports");
     await page.getByPlaceholder("Report name").fill("Replatform");
     await page.getByPlaceholder("name contains…").fill("replatform");
     await page
@@ -80,7 +80,7 @@ test.describe("reports", () => {
     await page.route("**/api/reports/r1/run**", (r) =>
       r.fulfill({ status: 500, json: { error: "boom" } }),
     );
-    await page.goto("/en-001/reports", { waitUntil: "networkidle" });
+    await page.goto("/en-001/reports");
     await page.getByRole("button", { name: "Run" }).click();
     // The time report below has its own alert when its plan list cannot be read.
     await expect(
@@ -188,7 +188,7 @@ test("the time report: checked first, the defaults not sent, groups in words wit
   page,
 }) => {
   const asked = await stubTime(page, "groups");
-  await page.goto("/en-001/reports", { waitUntil: "networkidle" });
+  await page.goto("/en-001/reports");
   const s = page.getByTestId("time-report");
   await expect(s).toContainText(
     "with billable and not billable always apart. Leave the dates empty for the last 90 days to today.",
@@ -249,7 +249,7 @@ test("a time report with no entries says so, never zero, and a refused one is th
   page,
 }) => {
   await stubTime(page, "empty");
-  await page.goto("/en-001/reports", { waitUntil: "networkidle" });
+  await page.goto("/en-001/reports");
   const s = page.getByTestId("time-report");
   await s.getByRole("button", { name: "Show the time report" }).click();
   await expect(s).toContainText(

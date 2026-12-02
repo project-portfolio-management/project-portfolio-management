@@ -36,7 +36,7 @@ test.describe("announcements", () => {
     await page.route("**/api/announcements**", (r) =>
       r.fulfill({ json: { announcements: FEED, total: 2 } }),
     );
-    await page.goto("/en-001/announcements", { waitUntil: "networkidle" });
+    await page.goto("/en-001/announcements");
     await expect(
       page.getByRole("heading", { level: 1, name: "Announcements" }),
     ).toBeVisible();
@@ -66,7 +66,7 @@ test.describe("announcements", () => {
       }
       return r.fulfill({ json: { announcements: FEED, total: 2 } });
     });
-    await page.goto("/en-001/announcements", { waitUntil: "networkidle" });
+    await page.goto("/en-001/announcements");
     await page.getByLabel("Title").fill("Hello");
     await page.getByLabel("Message").fill("A short note.");
     await page.getByLabel("Severity").selectOption("important");
@@ -92,7 +92,7 @@ test.describe("announcements", () => {
       }
       return r.fulfill({ json: { announcements: FEED, total: 2 } });
     });
-    await page.goto("/en-001/announcements", { waitUntil: "networkidle" });
+    await page.goto("/en-001/announcements");
     await page.getByRole("button", { name: "Retract New report pack" }).click();
     await expect.poll(() => deleted).toMatch(/\/api\/announcements\/a2$/);
   });
@@ -107,7 +107,7 @@ test.describe("announcements", () => {
         ? r.fulfill({ status: 403, json: { error: "forbidden" } })
         : r.fulfill({ json: { announcements: FEED, total: 2 } });
     });
-    await page.goto("/en-001/announcements", { waitUntil: "networkidle" });
+    await page.goto("/en-001/announcements");
     await expect(
       page.getByTestId("announcements").getByRole("listitem"),
     ).toHaveCount(2);
@@ -119,7 +119,7 @@ test.describe("announcements", () => {
     await page.route("**/api/announcements**", (r) =>
       r.fulfill({ json: { announcements: [], total: 0 } }),
     );
-    await page.goto("/en-001/announcements", { waitUntil: "networkidle" });
+    await page.goto("/en-001/announcements");
     await expect(page.getByTestId("no-announcements")).toBeVisible();
   });
 
@@ -162,7 +162,7 @@ test("a publisher changes an announcement in place: every problem first, nothing
     }
     return r.fulfill({ json: { announcements: feed, total: 2 } });
   });
-  await page.goto("/en-001/announcements", { waitUntil: "networkidle" });
+  await page.goto("/en-001/announcements");
   await page.getByRole("button", { name: "Change “New report pack”" }).click();
   const form = page.getByRole("form", { name: "Change “New report pack”" });
   await form.getByRole("button", { name: "Save the changes" }).click();

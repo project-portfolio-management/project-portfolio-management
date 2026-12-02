@@ -68,7 +68,7 @@ test.describe("reviews", () => {
         recommendation: "advance",
       }),
     ]);
-    await page.goto("/en-001/reviews", { waitUntil: "networkidle" });
+    await page.goto("/en-001/reviews");
     await expect(
       page.getByRole("heading", { level: 1, name: "Collaborative review" }),
     ).toBeVisible();
@@ -98,7 +98,7 @@ test.describe("reviews", () => {
     page,
   }) => {
     const s = await stub(page, []);
-    await page.goto("/en-001/reviews", { waitUntil: "networkidle" });
+    await page.goto("/en-001/reviews");
     await expect(page.getByText("No review invitations yet")).toBeVisible();
     await page.getByLabel("Subject pid").fill(SUBJECT);
     await page.getByLabel("reviewer", { exact: true }).fill("person:bbbb");
@@ -121,7 +121,7 @@ test.describe("reviews", () => {
     page,
   }) => {
     const s = await stub(page, [review({ status: "accepted" })]);
-    await page.goto("/en-001/reviews", { waitUntil: "networkidle" });
+    await page.goto("/en-001/reviews");
     page.once("dialog", (d) => d.accept("150"));
     await page.getByRole("button", { name: "Advance" }).click();
     await expect(page.getByRole("alert")).toBeVisible();
@@ -135,7 +135,7 @@ test.describe("reviews", () => {
 
   test("respond and withdraw call the right endpoints", async ({ page }) => {
     const s = await stub(page, [review({})]);
-    await page.goto("/en-001/reviews", { waitUntil: "networkidle" });
+    await page.goto("/en-001/reviews");
     await page.getByRole("button", { name: "Accept" }).click();
     await expect
       .poll(() => s.bodies["/api/reviews/v1/respond"])
@@ -146,7 +146,7 @@ test.describe("reviews", () => {
 
   test("shows the consensus for the subject typed in", async ({ page }) => {
     await stub(page, []);
-    await page.goto("/en-001/reviews", { waitUntil: "networkidle" });
+    await page.goto("/en-001/reviews");
     await page.getByLabel("Subject pid").fill(SUBJECT);
     await page
       .getByRole("button", { name: "Consensus for this subject" })
@@ -163,7 +163,7 @@ test.describe("reviews", () => {
     await page.route("**/api/reviews**", (r) =>
       r.fulfill({ status: 500, json: { error: "boom" } }),
     );
-    await page.goto("/en-001/reviews", { waitUntil: "networkidle" });
+    await page.goto("/en-001/reviews");
     await expect(page.getByRole("alert")).toBeVisible();
   });
 

@@ -99,9 +99,7 @@ test.describe("critical path", () => {
     page,
   }) => {
     await stub(page);
-    await page.goto(`/en-001/plans/${PID}/critical-path`, {
-      waitUntil: "networkidle",
-    });
+    await page.goto(`/en-001/plans/${PID}/critical-path`);
     await expect(
       page.getByRole("heading", { level: 1, name: "Critical path" }),
     ).toBeVisible();
@@ -131,9 +129,7 @@ test.describe("critical path", () => {
     page,
   }) => {
     const puts = await stub(page);
-    await page.goto(`/en-001/plans/${PID}/critical-path`, {
-      waitUntil: "networkidle",
-    });
+    await page.goto(`/en-001/plans/${PID}/critical-path`);
     await expect(
       page.getByRole("heading", { name: "Not scheduled" }),
     ).toBeVisible();
@@ -160,9 +156,7 @@ test.describe("critical path", () => {
     page,
   }) => {
     const puts = await stub(page);
-    await page.goto(`/en-001/plans/${PID}/critical-path`, {
-      waitUntil: "networkidle",
-    });
+    await page.goto(`/en-001/plans/${PID}/critical-path`);
     await page.getByRole("button", { name: "Train staff" }).click();
     await page.getByLabel(/^Constraint(?! date)/).selectOption("mso");
     await expect(page.getByLabel(/^Constraint date/)).toBeVisible();
@@ -185,9 +179,7 @@ test.describe("critical path", () => {
     page,
   }) => {
     const puts = await stub(page);
-    await page.goto(`/en-001/plans/${PID}/critical-path`, {
-      waitUntil: "networkidle",
-    });
+    await page.goto(`/en-001/plans/${PID}/critical-path`);
     await page.getByRole("button", { name: "Train staff" }).click();
     await page.getByLabel(/^Optimistic/).fill("9");
     await page.getByLabel(/^Pessimistic/).fill("2");
@@ -207,17 +199,13 @@ test.describe("critical path", () => {
       critical_chains: [],
       project_finish: null,
     });
-    await page.goto(`/en-001/plans/${PID}/critical-path`, {
-      waitUntil: "networkidle",
-    });
+    await page.goto(`/en-001/plans/${PID}/critical-path`);
     await expect(page.getByText("Nothing is scheduled yet.")).toBeVisible();
     await page.unrouteAll();
     await page.route(`**/api/plans/${PID}/**`, (r) =>
       r.fulfill({ status: 500, json: { error: "boom" } }),
     );
-    await page.goto(`/en-001/plans/${PID}/critical-path`, {
-      waitUntil: "networkidle",
-    });
+    await page.goto(`/en-001/plans/${PID}/critical-path`);
     await expect(page.getByRole("alert")).toBeVisible();
   });
 

@@ -62,7 +62,7 @@ test.describe("raci", () => {
     page,
   }) => {
     await stub(page);
-    await page.goto(`/en-001/plans/${PID}/raci`, { waitUntil: "networkidle" });
+    await page.goto(`/en-001/plans/${PID}/raci`);
     await expect(
       page.getByRole("heading", {
         level: 1,
@@ -93,7 +93,7 @@ test.describe("raci", () => {
 
   test("toggling a letter saves the whole row", async ({ page }) => {
     const puts = await stub(page);
-    await page.goto(`/en-001/plans/${PID}/raci`, { waitUntil: "networkidle" });
+    await page.goto(`/en-001/plans/${PID}/raci`);
     await page
       .getByRole("group", { name: "Build: bbbbbbbb… is Consulted" })
       .getByRole("button", { name: "Responsible" })
@@ -107,7 +107,7 @@ test.describe("raci", () => {
     page,
   }) => {
     const puts = await stub(page);
-    await page.goto(`/en-001/plans/${PID}/raci`, { waitUntil: "networkidle" });
+    await page.goto(`/en-001/plans/${PID}/raci`);
     await page
       .getByRole("group", { name: "Design: bbbbbbbb… has no role" })
       .getByRole("button", { name: "Accountable" })
@@ -129,7 +129,7 @@ test.describe("raci", () => {
     page,
   }) => {
     await stub(page);
-    await page.goto(`/en-001/plans/${PID}/raci`, { waitUntil: "networkidle" });
+    await page.goto(`/en-001/plans/${PID}/raci`);
     await page.getByLabel("Add a person").fill("ann");
     await page.getByRole("button", { name: "Add column" }).click();
     await expect(page.getByRole("alert")).toHaveText(
@@ -159,7 +159,7 @@ test.describe("raci", () => {
         missing_responsible: 0,
       },
     });
-    await page.goto(`/en-001/plans/${PID}/raci`, { waitUntil: "networkidle" });
+    await page.goto(`/en-001/plans/${PID}/raci`);
     await expect(page.getByText("This plan has no tasks yet.")).toBeVisible();
   });
 
@@ -167,7 +167,7 @@ test.describe("raci", () => {
     await page.route(`**/api/plans/${PID}/raci`, (r) =>
       r.fulfill({ status: 500, json: { error: "boom" } }),
     );
-    await page.goto(`/en-001/plans/${PID}/raci`, { waitUntil: "networkidle" });
+    await page.goto(`/en-001/plans/${PID}/raci`);
     await expect(page.getByRole("alert")).toBeVisible();
   });
 

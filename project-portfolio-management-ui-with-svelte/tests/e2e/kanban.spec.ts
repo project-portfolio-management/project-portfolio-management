@@ -48,7 +48,7 @@ async function stub(page: Page, patched: { body: string; url: string }) {
 test.describe("my kanban board", () => {
   test("shows my open tasks in columns by status", async ({ page }) => {
     await stub(page, { body: "", url: "" });
-    await page.goto("/en-001/kanban", { waitUntil: "networkidle" });
+    await page.goto("/en-001/kanban");
     await expect(
       page.getByRole("heading", { level: 1, name: "My kanban board" }),
     ).toBeVisible();
@@ -75,7 +75,7 @@ test.describe("my kanban board", () => {
   }) => {
     const patched = { body: "", url: "" };
     await stub(page, patched);
-    await page.goto("/en-001/kanban", { waitUntil: "networkidle" });
+    await page.goto("/en-001/kanban");
     await page.getByRole("button", { name: /^Move Brief the drivers/ }).click();
     await page.getByRole("option", { name: "In progress" }).click();
     await expect.poll(() => patched.body).toBe('{"status":"in_progress"}');
@@ -89,7 +89,7 @@ test.describe("my kanban board", () => {
     await page.route("**/api/plans/p1/tasks/*", (r) =>
       r.fulfill({ status: 500, json: { error: "x" } }),
     );
-    await page.goto("/en-001/kanban", { waitUntil: "networkidle" });
+    await page.goto("/en-001/kanban");
     await page.getByRole("button", { name: /^Move Brief the drivers/ }).click();
     await page.getByRole("option", { name: "Blocked" }).click();
     await expect(page.getByRole("alert")).toContainText(
@@ -101,7 +101,7 @@ test.describe("my kanban board", () => {
     await page.route("**/api/me/tasks*", (r) =>
       r.fulfill({ status: 401, json: { error: "unauthorized" } }),
     );
-    await page.goto("/en-001/kanban", { waitUntil: "networkidle" });
+    await page.goto("/en-001/kanban");
     await expect(page.getByRole("alert")).toContainText(
       "Sign in to see your board.",
     );
@@ -109,7 +109,7 @@ test.describe("my kanban board", () => {
 
   test("reads in Welsh", async ({ page }) => {
     await stub(page, { body: "", url: "" });
-    await page.goto("/cy-001/kanban", { waitUntil: "networkidle" });
+    await page.goto("/cy-001/kanban");
     await expect(
       page.getByRole("heading", { level: 1, name: "Fy mwrdd kanban" }),
     ).toBeVisible();

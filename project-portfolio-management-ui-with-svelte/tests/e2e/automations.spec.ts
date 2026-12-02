@@ -79,7 +79,7 @@ test.describe("automations", () => {
     page,
   }) => {
     await stub(page, { rules: [RULE], scheduled: [SCHEDULED], runs: [RUN] });
-    await page.goto("/en-001/automations", { waitUntil: "networkidle" });
+    await page.goto("/en-001/automations");
     await expect(
       page.getByRole("heading", { level: 1, name: "Workflow automation" }),
     ).toBeVisible();
@@ -97,7 +97,7 @@ test.describe("automations", () => {
 
   test("says so when there is nothing yet", async ({ page }) => {
     await stub(page, { rules: [], scheduled: [], runs: [] });
-    await page.goto("/en-001/automations", { waitUntil: "networkidle" });
+    await page.goto("/en-001/automations");
     await expect(page.getByText("No rules configured.")).toBeVisible();
     await expect(page.getByText("Nothing pending.")).toBeVisible();
     await expect(page.getByText("Nothing has fired yet.")).toBeVisible();
@@ -107,7 +107,7 @@ test.describe("automations", () => {
     page,
   }) => {
     const s = await stub(page, { rules: [], scheduled: [], runs: [] });
-    await page.goto("/en-001/automations", { waitUntil: "networkidle" });
+    await page.goto("/en-001/automations");
     await page.getByLabel("name", { exact: true }).fill("Label done work");
     await page.getByLabel(/^from/).selectOption("in_review");
     await page.getByLabel(/^to/).selectOption("done");
@@ -136,7 +136,7 @@ test.describe("automations", () => {
       scheduled: [SCHEDULED],
       runs: [],
     });
-    await page.goto("/en-001/automations", { waitUntil: "networkidle" });
+    await page.goto("/en-001/automations");
     await page.getByRole("button", { name: "Disable" }).click();
     await expect
       .poll(() => s.calls)
@@ -153,7 +153,7 @@ test.describe("automations", () => {
     page,
   }) => {
     await stub(page, { rules: [], scheduled: [], runs: [] });
-    await page.goto("/en-001/automations", { waitUntil: "networkidle" });
+    await page.goto("/en-001/automations");
     await page.getByRole("button", { name: "Sweep due actions" }).click();
     await expect(
       page.getByText(
@@ -169,7 +169,7 @@ test.describe("automations", () => {
     await page.route("**/api/scheduled-actions**", (r) =>
       r.fulfill({ status: 500, json: { error: "boom" } }),
     );
-    await page.goto("/en-001/automations", { waitUntil: "networkidle" });
+    await page.goto("/en-001/automations");
     await expect(page.getByRole("alert")).toBeVisible();
   });
 

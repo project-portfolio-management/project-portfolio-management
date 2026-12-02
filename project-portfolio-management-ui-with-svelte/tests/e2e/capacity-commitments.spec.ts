@@ -165,9 +165,7 @@ test("a demand commitment is checked, sent in the reader's number format, and it
       }),
     puts,
   );
-  await page.goto(`/en-001/capacity-commitments?plan=${PLAN}`, {
-    waitUntil: "networkidle",
-  });
+  await page.goto(`/en-001/capacity-commitments?plan=${PLAN}`);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
     "Capacity commitments",
   );
@@ -236,7 +234,7 @@ test("a zero is the withdrawal, a refusal is said plainly, and a supply commitme
       },
     });
   await stub(page, (b) => next(b), puts);
-  await page.goto(`/en-001/capacity-commitments`, { waitUntil: "networkidle" });
+  await page.goto(`/en-001/capacity-commitments`);
   await page.getByLabel("Skill pool", { exact: true }).selectOption(POOL);
   await page.getByLabel("Programme", { exact: true }).selectOption(PLAN);
   await page.getByLabel("Committed (full-time equivalent)").fill("0");
@@ -289,15 +287,15 @@ test("the form is reached from the heatmap and a programme's plan page, and read
       }),
     puts,
   );
-  await page.goto(`/en-001/plans/${PLAN}`, { waitUntil: "networkidle" });
+  await page.goto(`/en-001/plans/${PLAN}`);
   await expect(
     page.locator(`a[href="/en-001/capacity-commitments?plan=${PLAN}"]`),
   ).toBeVisible();
-  await page.goto(`/en-001/capacity-heatmap`, { waitUntil: "networkidle" });
+  await page.goto(`/en-001/capacity-heatmap`);
   await page.getByRole("link", { name: "Set a capacity commitment" }).click();
   await expect(page).toHaveURL(/\/en-001\/capacity-commitments$/);
 
-  await page.goto(`/cy-001/capacity-commitments`, { waitUntil: "networkidle" });
+  await page.goto(`/cy-001/capacity-commitments`);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
     "Ymrwymiadau capasiti",
   );

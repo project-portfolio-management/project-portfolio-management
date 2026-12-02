@@ -24,7 +24,7 @@ const FIXED_PAUSES: Record<string, { count: number; why: string }> = {
 };
 
 /** The number of `networkidle` waits in the tests today. Lower it; never raise it. */
-const NETWORKIDLE_CEILING = 199;
+const NETWORKIDLE_CEILING = 198;
 
 const NETWORKIDLE =
   /waitUntil:\s*"networkidle"|waitForLoadState\(\s*"networkidle"/g;

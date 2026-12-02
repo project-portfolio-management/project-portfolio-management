@@ -227,7 +227,7 @@ A behavioural change is one PR with three parts:
 - **One primary action per screen.** At most one visible `button.primary`;
   repeated per-row buttons are never primary; a multi-step page marks the
   current step with `class:primary={…}`. Enforced by
-  `tests/unit/primary-action.test.ts` and `tests/e2e/primary-action.spec.ts`.
+  `tests/unit/primary-action.test.ts` (static) and the light run of each route in `tests/e2e/a11y.spec.ts` (rendered).
 - **Plain language.** An acronym never stands alone in a heading, label,
   button, link, table header or nav entry: follow it with plain words or wrap
   it in `<Term t="SPI" />` (`src/lib/components/Term.svelte`, glosses in

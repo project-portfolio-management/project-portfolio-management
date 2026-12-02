@@ -41,6 +41,20 @@ test.describe("axe audit of every route (LT-12)", () => {
         });
         await expect(page.locator("h1").first()).toBeVisible();
         await settle(page);
+        if (colorScheme === "light") {
+          // LT-12, one primary action per screen, rendered (the static half is tests/unit/primary-action.test.ts).
+          // It was its own sweep of every route (tests/e2e/primary-action.spec.ts) until RE-17 folded it in: the
+          // same page, the same stub, one load fewer per route.
+          const primaries = await page
+            .locator(
+              "button.primary:visible, a.primary:visible, a.button.primary:visible",
+            )
+            .evaluateAll((els) => els.map((e) => (e.textContent ?? "").trim()));
+          expect(
+            primaries.length,
+            `primary buttons on screen: ${primaries.join(", ")}`,
+          ).toBeLessThanOrEqual(1);
+        }
         const results = await new AxeBuilder({ page })
           .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
           .analyze();

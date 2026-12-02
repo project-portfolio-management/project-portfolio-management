@@ -137,7 +137,7 @@ async function stub(
 
 test("an issue is raised, edited and raised from a risk", async ({ page }) => {
   const sent = await stub(page);
-  await page.goto(`/en-001/plans/${PID}/issues`, { waitUntil: "networkidle" });
+  await page.goto(`/en-001/plans/${PID}/issues`);
   await expect(
     page.getByRole("heading", { name: "Plan issues" }),
   ).toBeVisible();
@@ -212,7 +212,7 @@ test("an issue is raised, edited and raised from a risk", async ({ page }) => {
 
 test("the page reads in Welsh", async ({ page }) => {
   await stub(page);
-  await page.goto(`/cy-001/plans/${PID}/issues`, { waitUntil: "networkidle" });
+  await page.goto(`/cy-001/plans/${PID}/issues`);
   await expect(
     page.getByRole("heading", { name: "Materion y cynllun" }),
   ).toBeVisible();
@@ -281,7 +281,7 @@ test("an issue is removed after a question, and Cancel sends nothing", async ({
   page,
 }) => {
   const sent = await stub(page);
-  await page.goto(`/en-001/plans/${PID}/issues`, { waitUntil: "networkidle" });
+  await page.goto(`/en-001/plans/${PID}/issues`);
   await expect(
     page.getByText("Removing an issue takes it off every list"),
   ).toBeVisible();
@@ -355,7 +355,7 @@ test("only an administrator may remove an issue under a gating workflow: said fi
       ],
     },
   });
-  await page.goto(`/en-001/plans/${PID}/issues`, { waitUntil: "networkidle" });
+  await page.goto(`/en-001/plans/${PID}/issues`);
   await page
     .getByRole("button", { name: "Remove: Build server is down" })
     .click();
@@ -370,7 +370,7 @@ test("a refused removal says the catalogue's sentence; an issue gone is read aga
   page,
 }) => {
   const sent = await stub(page, { refuseDelete: 403 });
-  await page.goto(`/en-001/plans/${PID}/issues`, { waitUntil: "networkidle" });
+  await page.goto(`/en-001/plans/${PID}/issues`);
   await page
     .getByRole("button", { name: "Remove: Build server is down" })
     .click();
@@ -393,7 +393,7 @@ test("an issue gone when editing begins says so", async ({ page }) => {
       json: { code: "not_found", detail: "service text" },
     }),
   );
-  await page.goto(`/en-001/plans/${PID}/issues`, { waitUntil: "networkidle" });
+  await page.goto(`/en-001/plans/${PID}/issues`);
   await page
     .getByRole("button", { name: "Edit: Build server is down" })
     .click();
@@ -408,7 +408,7 @@ test("an issue gone when editing begins says so", async ({ page }) => {
 
 test("removing reads in Welsh", async ({ page }) => {
   await stub(page);
-  await page.goto(`/cy-001/plans/${PID}/issues`, { waitUntil: "networkidle" });
+  await page.goto(`/cy-001/plans/${PID}/issues`);
   await expect(
     page.getByRole("button", { name: "Tynnu: Build server is down" }),
   ).toBeVisible();

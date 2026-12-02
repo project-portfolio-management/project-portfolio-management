@@ -19,6 +19,10 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 2 December
 
+- **DHCW roadmaps, a fifth reading.** Head `45affea`, 27 commits after the fourth. Lessons 28 to 33 in
+  `spec/lessons/dhcw-roadmaps/index.md`, `plan.md` §98, tasks `RE-27` to `RE-31` and open question `OQ-24`. Advice only: no code
+  changed. Not read: the API's source and ADR-017's wait matrix; the five gaps were found by text search and none was tested.
+
 - **RE-17, eighth slice.** Fifteen specs lost 45 `networkidle` waits (ceiling 104 to 59), from the bodies of tests with no axe call; their axe tests keep theirs. 1,720 runs passed clean here; CI has not run it. Not done: the other 59 waits.
 
 - **RE-17, seventh slice.** Ten specs lost 55 `networkidle` waits (ceiling 159 to 104), from the bodies of tests with no axe call; their axe tests keep theirs. 1,500 runs passed clean here; CI has not run it. Not done: the other 104 waits.

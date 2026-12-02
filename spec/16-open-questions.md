@@ -135,3 +135,12 @@ spec §16 once that crate is scaffolded.
   start sends no `prompt` and a write carries no person id; the UI has an idle timeout. If operators use their own devices, say
   so and it becomes an accepted risk (the next number in `governance/accepted-risks.md`); if a workstation is shared, a task is
   needed. (Lean: own devices, accepted, with `prompt=select_account` added anyway, as it costs one parameter. Asked 2026-11-30.)
+- **OQ-24 — Must a release be approved by a person an agent session cannot be?** DHCW's ADR-021 starts from the fact that the
+  repository is public and agent sessions hold the `main` ruleset's bypass credential, so neither a GitHub approval nor a push
+  to `main` proves a person chose to release; their approval sits in Google Cloud, with the approver's account kept from agents.
+  Here `release.yml` builds and pushes the image to GHCR on any `v*.*.*` tag, has no `environment:` and so no required reviewer,
+  and only checks that CI passed for the commit (PR-1). Agent sessions push branches and `main` under `AGENTS.md`; whether one can
+  push a tag was not tried, and branch protection on `main` is not set (owner). Options: (a) a GitHub Environment `release` with
+  you as the required reviewer, which an agent session cannot approve if it does not hold your account; (b) tags only from you
+  (a tag-protection rule, signed tags); (c) accept the risk (the next number in `governance/accepted-risks.md`), since the
+  image is not yet deployed to anything that matters. (Lean: (a), one setting and one job line; asked 2026-12-02.)

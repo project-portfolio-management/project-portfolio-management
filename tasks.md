@@ -3840,6 +3840,37 @@ The name is **public product roadmap** throughout, because "roadmap" already mea
   (run 46701418215). **Not covered:** the sign-in is the demonstration one, not the mock Entra provider the task named (that
   one serves a mock API, not this service); and the check was made for one field, not the whole wire. Its first runs found a real UI bug: the proxy's upstream call used `event.fetch`, which re-added `Origin`
   and the cookie, so a write was refused `origin_mismatch`; fixed in the same item.
+- [ ] **RE-27 (S) — Bound the database's waits.** DHCW's CHO-049 (lesson 28). This service already answers a pool timeout and an
+  unreachable database with `503` and `Retry-After`; set what it does not: `DB_STATEMENT_TIMEOUT_MS` (axa's setting; today `0`,
+  none) in `compose.yaml` and the deployment guide with a stated figure, decide what a cancelled statement (`57014`) answers
+  (a `503` that a client can retry, or the `500` it gets today), and say in `operations/` what a job that runs long (the
+  retention purge, a bulk import, a report) does about it. Look first whether `axa` also sets `lock_timeout` and a TCP user
+  timeout. **Acceptance:** a request test that runs a statement longer than the limit and shows the answer; the figure and the
+  jobs that need a longer one are written down. Not covered: a frozen database process (DHCW keeps a thread for `/ready`), and
+  the figure itself, which the owner may want to choose.
+- [ ] **RE-28 (S, measure first) — Can `plpgsql_check` read this repository's functions?** DHCW's CHO-064 (lesson 29). There are
+  33 functions in 24 migrations and nothing checks a body but the tests that call it. First: does the extension build on
+  `postgres:18-alpine` (the base of `ci/postgres-tls`), or does it need another base? Then run it over the 33 once, by hand, and
+  report what it finds. **Acceptance:** a note of the build cost and the findings; only if both are small, a check in `api-db`
+  that runs it over every function inside a rolled-back transaction. Not covered: migrations are frozen, so a finding in a
+  released function is fixed by a new migration, never by an edit.
+- [ ] **RE-29 (S) — A hung service test ends.** DHCW's hung-test limit (lesson 30). `.config/nextest.toml` only reports a test past
+  30 s (120 s in `db`); add `terminate-after` to the `ci` and `db` profiles with a figure well above the slowest test shown by a
+  CI report, and a `timeout-minutes` to each CI job that has none. **Acceptance:** a test that sleeps past the limit is ended and
+  named in the output (shown once, then removed); each job in `ci.yml` has a timeout. Not covered: the UI and Playwright, which
+  have their own limits.
+- [ ] **RE-30 (S, docs) — What stays out of a public repository's operations guides.** DHCW's CHO-068 (lesson 31). The repository is
+  public. Add a short section to `operations/` (a table: what may appear, what stays private) and a script, run by
+  `scripts/pre-push.sh` and CI's `secrets` job, that searches the changed files for the identifier patterns gitleaks does not
+  look for (ten-digit numbers in a cloud-resource context, `run.app`, `organizations/`, `folders/`, `billingAccounts/`, email
+  addresses outside `noreply@`, OAuth client secrets) and a self-test that plants one of each. **Acceptance:** the script fails
+  on a planted identifier and passes on the repository as it is, or each existing match is read and judged. Not covered: the
+  commit message and the pull request body, which the script cannot see; a reviewer checks them.
+- [ ] **RE-31 (S, docs) — Size the response to the slip.** DHCW's retro rule (lesson 33). Add one sentence to `AGENTS.md` rule 6:
+  a slip an existing check or the delivery's own review caught the first time is a note in the record and no new rule; a new
+  check or guard answers a slip that escaped them or recurred; a gap nothing has hit stays in its comment. **Acceptance:** the
+  sentence is there, `scripts/check-agent-guides.py` still passes, and no other rule was added (RE-25's limit is 12 KB at the
+  root). Not covered: re-reading the agent files for rules to remove.
 
 ## Supplier assurance (SA-n, [spec/supplier-assurance.md](spec/supplier-assurance.md)), proposed 2026-11-20
 

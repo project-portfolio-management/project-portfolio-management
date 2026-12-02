@@ -6,6 +6,11 @@ read at commit `cc81478` (2026-11-14). It has 72 commits, all from 10 to 14 Nove
 TypeScript app on GitHub Pages, MIT-licensed, copyright Digital Health and Care Wales. With it, DHCW Product Leads
 edit the public Now / Next / Later roadmaps of their products.
 
+**Fifth reading, 2026-12-02.** Head `45affea`: 27 commits since the fourth. The API grew its first product slices; the new
+material for this repository is how it bounds database waits, checks its SQL routines, ends a hung test, keeps a public runbook
+free of identifiers, and proves that a person chose a release. New lessons 28 to 33 are in
+[Fifth reading](#fifth-reading-2026-12-02); the tasks are RE-27 to RE-31 and OQ-24.
+
 **Fourth reading, 2026-11-30.** Head `d1257a9`: API-mode editor and sign-in, and a full-stack suite in CI. New lessons 26 and 27 are in
 [Fourth reading](#fourth-reading-2026-11-30); the tasks are RE-26 and OQ-23.
 
@@ -436,6 +441,115 @@ gap or an accepted assumption is the owner's (OQ-23).
   interval.
 - **The editor's workspace and account pages, the person-switch UX, and the threat model's rows for retention purges (TM-30).**
   They belong to a service that signs people in; this one does not (lesson 15).
+
+## Fifth reading, 2026-12-02
+
+**What changed.** 27 commits from 30 November to 2 December (head `45affea`), after the fourth reading's `d1257a9`: 212 files.
+Three API slices (STY-115 to STY-117: tenant families and categories, a roadmaps schema with change sets, the roadmaps list, and
+the editor's API-mode list with a seeded full-stack journey, which is what RE-26 already took). Nine chores on the API and its
+delivery (CHO-049 database waits, CHO-064 SQL routines, CHO-066 response constructors, CHO-067 local cookies, a hung-test limit, a
+healthcheck interval, CI path filters, worktree clean-up, a retro-sizing rule). A hosting plan for Google Cloud (EPC-023, ADR-021)
+and the first public runbook for it (CHO-068). Three dependency bumps. The identity threat model was rewritten and renumbered
+(TM-24 to TM-26, which lesson 27 cites, still mean the same rows) and gained a residual-risk register (RR-nn), the counterpart of
+`governance/accepted-risks.md`.
+
+**Evidence base.** Read: the commit log and the full messages of CHO-049, CHO-064, CHO-066, CHO-067, the hung-test commit, the
+healthcheck commit, CHO-062, CHO-027 and four retros; ADR-021 in full; the first 45 lines of the Google Cloud runbook; the
+`consult-opus` skill; the first rows of the rewritten threat model. **Not read:** the API's source, ADR-017's wait matrix itself,
+EPC-023's full design, the STY-115 to STY-117 stories, threat-model rows from TM-15 on. **Not run.** Every statement about this
+repository below comes from a text search or from a file read, as named; none was tested.
+
+### 28. Bound every wait the database can meet, and answer "busy" as 503 (take: RE-27)
+
+CHO-049 sets, for every API connection, libpq's `tcp_user_timeout` (10 s) and TCP keepalives, and PostgreSQL's `statement_timeout`
+(10 s) and `lock_timeout` (5 s) as session defaults. The purge runner keeps the network deadlines without the statement and lock
+caps. A route's `OperationalError` or pool timeout answers `503 service.unavailable`, logged by codes and names only; any other
+error stays `500`. `/ready` keeps its own thread for a frozen database process, which the deadlines do not bound. ADR-017 holds the
+wait matrix, and the editor maps the new code to a retryable failure.
+*Here:* a pool timeout, a closed pool and a connection error already answer `503` with `Retry-After: 5` (axa 0.11; a test in
+`controllers/mod.rs`). The gap is the other waits. `axa` has `DB_STATEMENT_TIMEOUT_MS`, whose default is `0` (none), and a text
+search of the service, its compose files, `operations/` and `spec/` found it set nowhere, so a slow statement or a lock wait is
+unbounded. No `lock_timeout` setting was found, and whether `axa` offers one was not checked. What a cancelled statement
+(SQLSTATE `57014`) answers here was not checked.
+
+### 29. Put SQL routines where a checker can read them (take: RE-28, measure first)
+
+CHO-064 moves 31 PL/pgSQL routines out of Python strings into one `.sql` file per migration revision, run as written, and builds
+the database image with an exactly pinned `plpgsql_check`. A new integration test checks every routine with it inside a
+rolled-back transaction. A tool fails a `.sql` file named for no revision. A migrated database's `pg_dump --schema-only` is
+unchanged, which is the proof that nothing else moved.
+*Here:* migrations are already plain frozen `.sql` files (no move is needed). A text search found 33 functions in 24 of them, and
+nothing checks a function body except the tests that happen to call it. The database image is `postgres:18-alpine` with TLS
+(`ci/postgres-tls/Dockerfile`), not Debian with PGDG packages, so the extension would have to be built from source or the base
+changed. Whether it builds on that image, and what it finds in the 33 functions, are the measurements RE-28 starts with.
+
+### 30. A hung test must end, and say which one (take: RE-29)
+
+The API's pytest runs now end a test still running after 120 s through the runner's own `faulthandler_timeout`, and under xdist
+fail it by name; the raw sockets in one test get a 10 s timeout, so a silent server cannot orphan the process.
+*Here:* `.config/nextest.toml` has `slow-timeout = { period = "30s" }` (120 s for the `db` profile), which only reports a slow test
+and never stops it, and `ci.yml` sets `timeout-minutes` in two places, so a job without one can run to GitHub's 360-minute default.
+The UI's Playwright tests have a 30 s limit and Vitest has its own default. The service is the gap.
+
+### 31. A public runbook says what stays out, and a search enforces it (take: RE-30)
+
+CHO-068 starts a Google Cloud hosting runbook in a public repository with a two-column table: what may appear (the order of steps,
+the APIs and roles, the shape of a control, how to check it) against what is private only (project IDs and numbers, organisation
+and folder IDs, service URLs before launch, OAuth client IDs, email addresses of who reaches or approves, thresholds, break-glass
+steps, raw command output). Private values live in a private Terraform state bucket or secret, or in DHCW's private governance
+record. Before a commit, a search runs over the changed files, the commit message and the pull request body for ten-digit numbers,
+email addresses, `run.app`, `organizations/`, `folders/` and `billingAccounts/`, OAuth client-secret prefixes, and billing-account
+shapes.
+*Here:* this repository is **public** (`gh repo view`). CI's `secrets` job (gitleaks) finds credentials, not identifiers such as
+an organisation id, a project number or an approver's address. A quick search of `operations/` and `governance/` for three of the
+patterns (`.run.app`, `GOCSPX-`, `organizations/<digits>`) found no match; that is not a review. No hosting target is named in the
+operations guides yet, which is the moment to set the rule, before the first runbook names one.
+
+### 32. Where agents can push, a push is not proof that a person chose to release (take: OQ-24)
+
+ADR-021's context: the repository is public and agent sessions hold the `main` ruleset's bypass credential, so neither a GitHub
+approval nor a push to `main` alone proves a human chose to release. So deployments run in Google Cloud under accounts with no
+keys, GitHub Actions runs CI only and holds no cloud credential, images are promoted by digest and never rebuilt, their build
+provenance is verified first, and the owner approves each promotion in a gate in Google Cloud, independent of GitHub. The
+approving account's separation from agent sessions is the named control.
+*Here:* `release.yml` runs on any `v*.*.*` tag, has no `environment:` and so no required reviewer, and (PR-1) checks that `ci.yml`
+passed for the tagged commit; then it builds and pushes the image to GHCR. Agent sessions here push to `main` and branches by the
+rules of `AGENTS.md`. Branch protection on `main` is not set (owner). Whether an agent session can push a tag was not tried.
+Whether a release needs an approval an agent cannot give is the owner's decision (OQ-24).
+
+### 33. Size the response to the slip (take: RE-31)
+
+The retro skill now says: a slip an existing check or the delivery's own review rounds caught the first time is a no-op; a new
+check, guard or helper answers a slip that escaped them or recurred; a gap nothing has hit, which the retro recommends leaving,
+stays in its comment or the pull request body and is not a record; a measurement joins an open question only if it could change
+the recommended answer. The same week a check was added because a prose rule (keep merge state out of a record's status line)
+had been missed four times, three of them reaching `main`.
+*Here:* `AGENTS.md` rule 6 says lessons go into the agent files, with no measure of how large a response a slip deserves; the
+agent files have only grown. The 2 December slip of this repository (a script that deleted 337 lines of `tasks.md`) was caught on
+its first occurrence by the generated-status check in CI, one run after it reached `main`; by this rule it needs no new guard,
+and it has none.
+
+### Not taken from the fifth reading
+
+- **Cloud Build, Cloud Deploy, Terraform and three Google Cloud projects (ADR-021's mechanics).** Specific to an organisation
+  policy that denies external identity providers. This service names no cloud. The lessons that carry over are 31 and 32.
+  Whether the GHCR image is promoted by digest, and whether provenance is verified, was not checked here.
+- **Dropping `Secure` and `__Host-` from auth cookies on a local HTTP loopback (CHO-067).** Safari refuses `Secure` cookies over
+  `http://localhost`, so local sign-in lost the transaction cookie. Here the UI's session and OIDC cookies are `__Host-` and
+  `secure: true` always (`src/lib/server/session.ts`, `oidc-session.ts`), so a Safari developer over HTTP would meet the same
+  failure; `ui-real` ran in Chromium and signed in. Not taken: weakening a cookie rule for a development browser. If it is ever
+  wanted, copy DHCW's narrowness (local environment only, off any cloud host, an `http://` loopback origin only, everything else
+  unchanged).
+- **A second-opinion skill (`consult-opus`).** A fresh read-only subagent on the latest model is asked, per open decision, whether
+  it agrees, and any new fact it claims is verified. This repository already has four reviewer agents and a rule that the agent
+  that delivered does not grade its own review. A decision-time second opinion is a possible habit, not a task.
+- **`start_interval` on a database healthcheck (idle CPU).** `compose.yaml` checks every 5 s for the life of the container.
+  Support for `start_interval` under Podman was not checked; the saving is small. Not taken.
+- **Explicit response constructors (CHO-066).** The service's responses are serde structs built field by field already.
+- **Skipping app jobs for changes under `.agents/` and `.claude/` (CHO-062).** `ci.yml` has no path filters at all; whether they
+  would save enough to be worth the fail-open risk was not measured.
+- **The roadmap slices (STY-115 to STY-117).** Product work in a product this service does not run; the seeded journey is what
+  RE-26 took.
 
 ## Not taken
 

@@ -2075,3 +2075,24 @@ no `select_account` prompt; whether that is a gap depends on the answer, so no c
 lessons are not taken. The next open items are RE-17 (started) and RE-18 (waits on OQ-17).
 
 **Not done.** The editor's and API's source was not read. The search for the two gaps is a text search.
+
+## 98. The DHCW repository, read a fifth time on 2 December 2026
+
+**What it is now.** Head `45affea`, 27 commits after the fourth reading: three API slices, nine chores on the API and its delivery,
+a Google Cloud hosting plan (ADR-021) and the first public runbook for it, and a rewritten identity threat model. Detail:
+[spec/lessons/dhcw-roadmaps/index.md](spec/lessons/dhcw-roadmaps/index.md), "Fifth reading", lessons 28 to 33.
+
+**Advice.** Five small build tasks and one owner question; none touches the product's behaviour.
+`RE-27` bounds the database's waits: this service answers an unreachable database with 503, but a slow statement or a lock wait has
+no limit, because `DB_STATEMENT_TIMEOUT_MS` is never set. `RE-28` measures first whether `plpgsql_check` can read the 33 SQL
+functions here, on an Alpine database image. `RE-29` makes a hung service test end (nextest only reports it). `RE-30` writes down
+what stays out of a public repository's operations guides, and adds a search for it, before the first hosting runbook is
+written. `RE-31` adds one sentence to `AGENTS.md` rule 6, sizing a response to what the slip cost. `OQ-24` asks whether a
+release needs an approval an agent session cannot give: `release.yml` builds and pushes an image on any version tag, and the
+repository is public. The loopback-cookie exception, the second-opinion skill, the healthcheck interval and CI path filters are
+not taken, each with its reason. The next open items are RE-17 (in progress, many slices done), RE-18 (waits on OQ-17), and the owner's
+OQ-23 and OQ-24.
+
+**Not done.** The API's source and ADR-017's wait matrix were not read. The searches for the five gaps are text searches. What a
+cancelled statement answers, whether `axa` offers a lock timeout, whether `plpgsql_check` builds on the Alpine image, and whether
+an agent session can push a release tag were not tested.

@@ -17,7 +17,10 @@ Versions: service 0.2.2, matcher 0.2.2, UI 0.2.2 (tag `v0.2.2`). The two mobile 
 
 1. **Spec first.** `spec/` and each project's `spec/index.md` are the single source of truth. A behavioural change is
    one commit with a spec edit, a code edit and a test edit (`agents/spec-driven-development.md`).
-2. **One item, one commit, one push**, then look at CI (`gh run list`). Stage named files, never `git add -A`.
+2. **One item, one commit, one push**, then look at CI (`gh run list`). Stage named files, never `git add -A`. This repository is
+   public: before each commit search the changed files, the message and the pull request body for private identifiers (a
+   project number, an organisation id, a hosting address, a person's email; `operations/public-repository.md`).
+   `scripts/check-public-identifiers.py` scans the files, not the message.
 3. **Say plainly what is not built or not tested.** Every change to `CHANGELOG.md` states what was not done or not
    verified. Do not weaken a guard or census test to get green; fix the cause or record why.
 4. **Run the gates before pushing** (below; `scripts/pre-push.sh` runs the fast ones in about a minute, and

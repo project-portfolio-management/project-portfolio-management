@@ -386,6 +386,11 @@
           "description": "Compose deployment, configuration and the doctor command"
         },
         {
+          "title": "What stays out of a public repository",
+          "path": "operations/public-repository.md",
+          "description": "What may be written in this public repository, what stays private, and the identifier scan"
+        },
+        {
           "title": "Backup and restore",
           "path": "operations/backup-and-restore.md",
           "description": "Database and artifact backup, verified restore, RPO and RTO"

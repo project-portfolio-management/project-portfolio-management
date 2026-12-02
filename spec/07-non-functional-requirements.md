@@ -56,8 +56,10 @@ roadmap is tracked in §13, §14, [`BENCHMARKS.md`](../BENCHMARKS.md) and
   operator's own record). **Before each commit,** a search for these patterns is run over the changed files, the commit message
   and the pull request body, and every match that is not a placeholder is moved to the private store. **A scan enforces it:**
   `scripts/check-public-identifiers.py`, with a `--self-test` that plants one of each pattern, runs in `scripts/pre-push.sh` and
-  in CI's `secrets` job over the changed files and fails on a match that is not on a reviewed allow-list that gives a reason
-  for each entry. It does not read commit messages or pull request bodies, so the search before the commit is still the person's.
+  in CI's `secrets` job over every tracked text file (a change cannot add what the scan would not see) and fails on a match that
+  is not allowed by rule (reserved example names, `noreply@`, `git@` remotes) or by an entry in
+  `governance/public-identifiers-allow.txt`, which must give a reason, and which is an error when an entry matches nothing.
+  `operations/public-repository.md` is the guide. It does not read commit messages or pull request bodies, so the search before the commit is still the person's.
   It complements gitleaks, which finds credentials, not identifiers.
   **Read-only tokens (NC-15).** A token whose attributes include `scope=readonly` can read what its other attributes
   let it read and is refused (`403`) every write, delete and destructive action, however much else it holds, an

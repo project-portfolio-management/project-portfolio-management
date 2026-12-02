@@ -101,6 +101,7 @@
 - [Install and use](INSTALL.md): Run the service and the UI, with Podman Compose or from source
 - [Operations pack](operations/README.md): Deployment, backup and restore, recovery objectives, upgrades, runbook
 - [Deployment](operations/deployment.md): Compose deployment, configuration and the doctor command
+- [What stays out of a public repository](operations/public-repository.md): What may be written in this public repository, what stays private, and the identifier scan
 - [Backup and restore](operations/backup-and-restore.md): Database and artifact backup, verified restore, RPO and RTO
 - [Upgrade and migration](operations/upgrade-and-migration.md): Upgrading, migrations and rollback
 - [Runbook](operations/runbook.md): Logs, health, common faults

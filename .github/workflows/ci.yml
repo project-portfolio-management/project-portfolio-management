@@ -747,6 +747,10 @@ jobs:
           echo "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  gitleaks.tgz" | sha256sum -c -
           tar -xzf gitleaks.tgz gitleaks
           ./gitleaks detect --source . --redact --no-banner
+      # Identifiers gitleaks does not look for (RE-30; operations/public-repository.md): a project number, an organisation id, a
+      # hosting address, a person's address. It reads the tracked files only, so it needs no history.
+      - name: Identifier scan
+        run: python3 scripts/check-public-identifiers.py
 
   pins:
     name: workflow lint (pinned actions and images, zizmor)

@@ -1,0 +1,14 @@
+# Reviewed exceptions to scripts/check-public-identifiers.py (RE-30; spec/07 NFR-5).
+# One entry a line:  path | text | reason.  `*` for a path means any file. A reason is required, and an entry that matches
+# nothing is an error. Reserved names (example.*, *.test, *.invalid), noreply@ and git@ SSH remotes need no entry.
+# Add an entry only after reading the match: a private identifier is moved out of the repository, not listed here.
+
+* | joel@joelparkerhenderson.com | the maintainer's published contact: security policy, licence, citation, code owners, crate metadata
+project-portfolio-management-service-with-rust/domain/src/plan_links.rs | pw@evil.com | a made-up address in a test of a link refused for carrying credentials
+project-portfolio-management-service-with-rust/tests/requests/plan_links.rs | pw@evil.com | the same made-up address, in the request test
+project-portfolio-management-service-with-rust/domain/src/sinks.rs | b@x.com | a made-up address in a test of a sink URL
+project-portfolio-management-service-with-rust/domain/src/sinks.rs | pw@hooks.slack.com | a made-up credential in a test URL, to show it is refused
+project-portfolio-management-service-with-rust/src/email.rs | a@x.org | a made-up address in a mail-header test
+project-portfolio-management-service-with-rust/src/email.rs | b@x.org | a made-up address in a mail-header test
+project-portfolio-management-service-with-rust/src/email.rs | a@b.com | a made-up address in a mail-header test
+spec/lessons/dhcw-roadmaps/index.md | .run.app | names the pattern DHCW's runbook keeps out; no hosting address

@@ -479,15 +479,32 @@ test("the English dialects spell as the rule asks", () => {
   expect(read("en-gb-oxendict")).toMatch(/programme/);
 });
 
-test("the sitemaps list every page and only their locale's", async ({ request }) => {
+test("the sitemap index lists one sitemap for each locale, and the sitemaps list every page, each within the limits", async ({ request }) => {
   const res = await request.get("/sitemap.xml");
   expect(res.status()).toBe(200);
-  const xml = await res.text();
-  expect(xml.startsWith("<?xml")).toBe(true);
+  const index = await res.text();
+  expect(index.startsWith("<?xml")).toBe(true);
+  expect(index).toContain("<sitemapindex");
   const base = "https://project-portfolio-management.github.io";
+  const listed = [...index.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1] ?? "");
+  // one sitemap for each locale, named for it, and one for the pages that belong to no locale
+  for (const locale of BRIEF_LOCALES) expect(listed, locale).toContain(`${base}/${locale}/sitemap.xml`);
+  expect(listed).toContain(`${base}/sitemap-site.xml`);
+  expect(listed.length).toBe(BRIEF_LOCALES.length + 1);
+
+  let all = "";
+  for (const loc of listed) {
+    const r = await request.get(loc.slice(base.length));
+    expect(r.status(), loc).toBe(200);
+    const xml = await r.text();
+    // the sitemaps.org limits: 50 000 addresses and 50 MB in one file
+    expect(Buffer.byteLength(xml), loc).toBeLessThan(50 * 1024 * 1024);
+    expect((xml.match(/<loc>/g) ?? []).length, loc).toBeLessThanOrEqual(50_000);
+    all += xml;
+  }
   for (const route of [...homeRoutes, ...topicRoutes, ...compareRoutes, ...docRoutes, ...indexRoutes, ...pathRoutes, "/search/"])
-    expect(xml, route).toContain(`<loc>${base}${encodeURI(route)}</loc>`);
-  for (const route of briefRoutes.slice(0, 3)) expect(xml, route).toContain(encodeURI(route));
+    expect(all, route).toContain(`<loc>${base}${encodeURI(route)}</loc>`);
+  for (const route of briefRoutes.slice(0, 3)) expect(all, route).toContain(encodeURI(route));
 
   for (const locale of BRIEF_LOCALES) {
     const own = await (await request.get(`/${locale}/sitemap.xml`)).text();

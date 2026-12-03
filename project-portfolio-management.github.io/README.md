@@ -23,7 +23,7 @@ exported repository's own `git subtree` history is what GitHub Pages builds; the
 | `/readme/`, `/install/`, `/wpm-bridge/`, `/spec/`, `/skill/` | [`README.md`](../README.md), [`INSTALL.md`](../INSTALL.md), [`operations/wpm-bridge.md`](../operations/wpm-bridge.md), [`spec/index.md`](../spec/index.md), [`SKILL.md`](../project-portfolio-management-skill/SKILL.md) |
 | `/<locale>/for/`, `/<locale>/for/<role>/` | the role briefs, [`locales/<locale>/for/<role>/index.md`](../locales/) (11 locales, 11 roles) |
 | `/search/`, `/search-index.json` | search, in the browser |
-| `/sitemap.xml`, `/<locale>/sitemap.xml` | the sitemaps |
+| `/sitemap.xml`, `/<locale>/sitemap.xml`, `/sitemap-site.xml` | the sitemap index, one sitemap for each locale, and one for the pages that belong to no locale |
 
 A link between two of these stays on the site; a link to any other file in the repository goes to that file on GitHub.
 Raw HTML in the Markdown is shown as text. Every claim on the site must be one the repository supports; see "Claims" in

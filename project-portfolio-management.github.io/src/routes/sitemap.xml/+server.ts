@@ -1,5 +1,8 @@
 import type { RequestHandler } from "./$types";
-import { allRoutes, sitemap } from "#lib/server/content.js";
+import { sitemapIndex } from "#lib/server/content.js";
+import { BRIEF_LOCALES } from "#lib/site.js";
 
 export const prerender = true;
-export const GET: RequestHandler = () => sitemap(allRoutes());
+/** The index of the sitemaps: one for each locale, and `/sitemap-site.xml` for the pages that belong to no locale. */
+export const GET: RequestHandler = () =>
+  sitemapIndex([...BRIEF_LOCALES.map((l) => `/${l}/sitemap.xml`), "/sitemap-site.xml"]);

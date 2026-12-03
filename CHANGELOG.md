@@ -19,6 +19,8 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 3 December
 
+- **LOC-5, site side: `/sitemap.xml` is a sitemap index.** It lists one sitemap for each locale and `/sitemap-site.xml` for the pages that belong to no locale (spec `github-pages-site.md`, README, and the site test, which also checks the 50 MB and 50,000-address limits). Not done: `hreflang` alternates in the site's own sitemaps; whether a locale's file should be named `sitemap-<locale>.xml` (they are `/<locale>/sitemap.xml`).
+
 - **Hindi and Bengali comparison links no longer carry a heading anchor.** CI's offline link check (lychee) could not find the site's anchor for the "known limitations" heading in 54 Hindi and Bengali pages, because the site drops combining marks from heading ids and lychee keeps them. The 54 links now open the page. Not fixed: the two rules still disagree for Indic scripts (owner decision, in `tasks.md`).
 
 - **LOC-3 and LOC-4 for `it-it` and `it-001`.** Nine comparison pages in Italian and the folders named in Italian (`it-001` is an exact copy but for one existing URL). This finishes the nine pages and the translated folders for every locale in the list. Not done: LOC-5, LOC-6 and LOC-7; every translation is an unreviewed machine draft.

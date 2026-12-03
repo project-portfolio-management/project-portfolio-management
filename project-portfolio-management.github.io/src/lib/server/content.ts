@@ -206,6 +206,22 @@ function escapeXml(s: string): string {
   return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 }
 
+/** The sitemaps' limits (sitemaps.org): at most 50 000 addresses and 50 MB uncompressed in one file. */
+export const SITEMAP_MAX_URLS = 50_000;
+export const SITEMAP_MAX_BYTES = 50 * 1024 * 1024;
+
+/** The routes that belong to no locale (the search page, for one): they have a sitemap of their own. */
+export function unlocalisedRoutes(locales: readonly string[]): string[] {
+  return allRoutes().filter((r) => !locales.some((l) => r.startsWith(`/${l}/`)));
+}
+
+/** A sitemap index: one entry for each sitemap file (the standard form for several files). */
+export function sitemapIndex(paths: string[]): Response {
+  const entries = paths.map((p) => `  <sitemap><loc>${escapeXml(SITE_URL + encodeURI(p))}</loc></sitemap>`).join("\n");
+  const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${entries}\n</sitemapindex>\n`;
+  return new Response(xml, { headers: { "content-type": "application/xml" } });
+}
+
 /** A sitemap of these routes. A slug may be in Welsh or Chinese, so each address is percent-encoded. */
 export function sitemap(routes: string[]): Response {
   const urls = routes.map((r) => `  <url><loc>${escapeXml(SITE_URL + encodeURI(r))}</loc></url>`).join("\n");

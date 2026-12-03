@@ -380,6 +380,24 @@ test("the keyboard reaches the last of the 57 themes, scrolled into view", async
   await expect(page.locator(".theme-picker-option").last()).toBeInViewport();
 });
 
+test("every non-English locale's home page has a translated title and its own word for Translations", async ({ request }) => {
+  const words: Record<string, string> = {
+    ar: "الترجمات:", bn: "অনুবাদ:", cy: "Cyfieithiadau:", da: "Oversættelser:", de: "Übersetzungen:", es: "Traducciones:",
+    fr: "Traductions\u00a0:", hi: "अनुवाद:", id: "Terjemahan:", it: "Traduzioni:", ja: "翻訳:", ko: "번역:", nl: "Vertalingen:",
+    pt: "Traduções:", ru: "Переводы:", sv: "Översättningar:", sw: "Tafsiri:", ur: "تراجم:", vi: "Bản dịch:", zh: "翻译：",
+  };
+  for (const locale of BRIEF_LOCALES) {
+    const [language] = locale.split("-");
+    if (language === "en") continue;
+    const html = await (await request.get(`/${locale}/`)).text();
+    const title = /<title>([^<]*)<\/title>/.exec(html)?.[1] ?? "";
+    expect(title, locale).not.toBe("");
+    expect(title, locale).not.toContain("Project Portfolio Management");
+    const word = locale === "zh-tw" ? "翻譯：" : words[language ?? ""];
+    expect(html, locale).toContain(word ?? "?");
+  }
+});
+
 test("every locale's home page has a translated hero and names the translations", async ({ request }) => {
   const heroes: Record<string, [string, string]> = {
     "en-001": ["Project Portfolio Management", "plans an organization funds"],

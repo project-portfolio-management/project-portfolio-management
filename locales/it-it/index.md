@@ -1,8 +1,8 @@
-# Project Portfolio Management
+# Gestione del portafoglio progetti
 
 *Un registro del lavoro finanziato, con rilevamento dei duplicati e uno spazio di lavoro per la gestione dei progetti.*
 
-Project Portfolio Management è un software open source per registrare i piani che un'organizzazione finanzia e gestire il lavoro che contengono. Copre attività, pianificazioni, costi, risorse, rischi e governance. Confronta i piani per individuare possibili duplicati e mostra le prove di ogni corrispondenza. Quando una cifra non può essere calcolata, il software ne indica il motivo.
+Gestione del portafoglio progetti è un software open source per registrare i piani che un'organizzazione finanzia e gestire il lavoro che contengono. Copre attività, pianificazioni, costi, risorse, rischi e governance. Confronta i piani per individuare possibili duplicati e mostra le prove di ogni corrispondenza. Quando una cifra non può essere calcolata, il software ne indica il motivo.
 
 ## Vantaggi principali
 

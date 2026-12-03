@@ -1,8 +1,8 @@
-# Project Portfolio Management
+# Projektportfoliomanagement
 
 *Ein Register der finanzierten Arbeit, mit Dublettenerkennung und einem Arbeitsbereich für das Projektmanagement.*
 
-Project Portfolio Management ist Open-Source-Software, mit der eine Organisation die Pläne erfasst, die sie finanziert, und die Arbeit darin steuert. Sie deckt Aufgaben, Terminplanung, Kosten, Ressourcen, Risiken und Governance ab. Sie vergleicht Pläne, um mögliche Dubletten zu erkennen, und zeigt für jeden Treffer die Belege. Wo sich eine Zahl nicht berechnen lässt, nennt die Software den Grund.
+Projektportfoliomanagement ist Open-Source-Software, mit der eine Organisation die Pläne erfasst, die sie finanziert, und die Arbeit darin steuert. Sie deckt Aufgaben, Terminplanung, Kosten, Ressourcen, Risiken und Governance ab. Sie vergleicht Pläne, um mögliche Dubletten zu erkennen, und zeigt für jeden Treffer die Belege. Wo sich eine Zahl nicht berechnen lässt, nennt die Software den Grund.
 
 ## Die wichtigsten Vorteile
 

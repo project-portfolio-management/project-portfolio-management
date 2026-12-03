@@ -1,8 +1,8 @@
-# Project Portfolio Management
+# Projektporteføljestyring
 
 *Et register over finansieret arbejde med registrering af dubletter og et arbejdsområde til projektledelse.*
 
-Project Portfolio Management er open source-software til at registrere de planer, en organisation finansierer, og til at styre arbejdet i dem. Det dækker opgaver, tidsplaner, omkostninger, ressourcer, risici og governance. Softwaren sammenligner planer for at finde mulige dubletter og viser dokumentationen for hvert match. Hvor et tal ikke kan beregnes, oplyser softwaren årsagen.
+Projektporteføljestyring er open source-software til at registrere de planer, en organisation finansierer, og til at styre arbejdet i dem. Det dækker opgaver, tidsplaner, omkostninger, ressourcer, risici og governance. Softwaren sammenligner planer for at finde mulige dubletter og viser dokumentationen for hvert match. Hvor et tal ikke kan beregnes, oplyser softwaren årsagen.
 
 ## Vigtigste fordele
 

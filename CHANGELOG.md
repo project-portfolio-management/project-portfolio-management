@@ -19,6 +19,8 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 3 December
 
+- **LOC-6: the hero's "Translations:" word and the home titles.** Spanish, Italian, French and German said "Language" in the hero's translations sentence; they now say Traducciones, Traduzioni, Traductions and Übersetzungen. The German, Danish and Italian home pages kept the English product name as heading and title; they are now Projektportfoliomanagement, Projektporteføljestyring and Gestione del portafoglio progetti. A site test covers both. Not done: the CLDR 49 word for "Translations" was not read from CLDR (no data here), so each is the ordinary translation, unreviewed.
+
 - **LOC-5, site side: `/sitemap.xml` is a sitemap index.** It lists one sitemap for each locale and `/sitemap-site.xml` for the pages that belong to no locale (spec `github-pages-site.md`, README, and the site test, which also checks the 50 MB and 50,000-address limits). Not done: `hreflang` alternates in the site's own sitemaps; whether a locale's file should be named `sitemap-<locale>.xml` (they are `/<locale>/sitemap.xml`).
 
 - **Hindi and Bengali comparison links no longer carry a heading anchor.** CI's offline link check (lychee) could not find the site's anchor for the "known limitations" heading in 54 Hindi and Bengali pages, because the site drops combining marks from heading ids and lychee keeps them. The 54 links now open the page. Not fixed: the two rules still disagree for Indic scripts (owner decision, in `tasks.md`).

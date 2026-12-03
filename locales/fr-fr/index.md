@@ -13,7 +13,7 @@ Project Portfolio Management est un logiciel libre qui sert à enregistrer les p
 - **Contrôle d'accès.** L'authentification est activée par défaut, et le service ne s'exécute pas en production lorsqu'elle est désactivée.
 - **Déploiement et licences.** Le logiciel est auto-hébergé et proposé sous cinq licences libres. Les travaux peuvent être importés depuis Jira, Asana et Microsoft Project.
 
-[Voir tous les avantages](topics/avantages/index.md)
+[Voir tous les avantages](thèmes/avantages/index.md)
 
 ## Domaines fonctionnels
 
@@ -24,19 +24,19 @@ Project Portfolio Management est un logiciel libre qui sert à enregistrer les p
 - **Stratégie.** Réception des demandes de travaux, idées, objectifs, buts et résultats clés, et scénarios.
 - **Gouvernance.** Risques, problèmes, revues de jalon, escalade et dossiers mensuels de direction.
 
-[Voir toutes les fonctionnalités](topics/fonctionnalités/index.md)
+[Voir toutes les fonctionnalités](thèmes/fonctionnalités/index.md)
 
 ## Utilisateurs visés
 
 - **Bureaux de portefeuille.** Rapports sur les programmes et les projets.
 - **Responsables de projet et de réalisation.** Gestion du calendrier, des coûts et des risques.
 - **Membres d'équipe.** Une vue personnelle des travaux qui leur sont confiés.
-- **Dirigeants.** Les [fiches par fonction](for/) exposent ce que le logiciel apporte à chaque fonction, ses limites et les décisions à prendre.
+- **Dirigeants.** Les [fiches par fonction](fiches-par-fonction/) exposent ce que le logiciel apporte à chaque fonction, ses limites et les décisions à prendre.
 
 ## État actuel
 
-Le logiciel en est à un stade précoce. Il n'a qu'un seul mainteneur, aucun audit par un tiers et aucun accord de support. Ce qu'exigerait une utilisation en production, point par point et avec une estimation pour chacun, figure sur la page [chemin vers la production](path-to-production/index.md). Les limites connues sont énumérées sur la [page de comparaisons](topics/comparaisons/index.md).
+Le logiciel en est à un stade précoce. Il n'a qu'un seul mainteneur, aucun audit par un tiers et aucun accord de support. Ce qu'exigerait une utilisation en production, point par point et avec une estimation pour chacun, figure sur la page [chemin vers la production](chemin-vers-la-production/index.md). Les limites connues sont énumérées sur la [page de comparaisons](thèmes/comparaisons/index.md).
 
 ## Démonstration
 
-Une démonstration locale utilise une autorité de transport fictive et nécessite Git et Podman. Les étapes figurent dans le [tutoriel](topics/tutoriel/index.md).
+Une démonstration locale utilise une autorité de transport fictive et nécessite Git et Podman. Les étapes figurent dans le [tutoriel](thèmes/tutoriel/index.md).

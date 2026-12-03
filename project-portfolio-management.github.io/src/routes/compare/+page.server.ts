@@ -1,8 +1,10 @@
+import { redirect } from "@sveltejs/kit";
 import type { PageServerLoad } from "./$types";
-import { briefSummary } from "#lib/server/content.js";
-import { COMPARE_PRODUCTS } from "#lib/site.js";
+import { compareRoute } from "#lib/site.js";
+import { href } from "#lib/href.js";
 
-export const load: PageServerLoad = () => ({
-  title: "Compare",
-  products: COMPARE_PRODUCTS.map((slug) => ({ slug, ...briefSummary(`locales/en-001/compare/${slug}/index.md`) })),
-});
+// The comparison pages moved under their locale (`/en-001/compare/`, and each locale's own name for it). The old address
+// is kept as a redirect: prerendered, it is a page that sends the reader on.
+export const load: PageServerLoad = () => {
+  redirect(308, href(compareRoute("en-001")));
+};

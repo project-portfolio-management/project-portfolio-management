@@ -19,6 +19,8 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 3 December
 
+- **LOC-2, routes that follow peer ids.** The site finds the role guides, the comparisons, `path-to-production` and the topics container through the folders' peer ids, so a folder can have a different name in each language; the comparison pages moved to `/<locale>/compare/…` with the old addresses kept as redirects. The site's Playwright suite passed (582 of 583 before the sitemap fix); no folder is renamed yet, so the new routes are not yet exercised by a translated role or product folder. Not done: CI has not run it.
+
 - **LOC-1, peer ids for the container folders.** 165 new `.locale-peer-id` files, `scripts/check-locale-peers.py` in pre-push and CI, and a fix to `sync-content.mjs`, which would have read a peer-id file as a topic. Not done: the site build was not run here.
 
 - **Locales to the owner's pasted standard, audited (LOC-1 to LOC-7).** Read from the files: no locale folder is missing; the nine `compare/` pages exist in `en-001` only; every folder name below a locale is still an English slug, the four container folders have no peer id, the site routes `for`, `compare` and `path-to-production` from fixed English folders, the sitemaps are flat with no index or `hreflang`, and `es` has "Idioma:" for "Translations:". Nothing was translated or changed yet. Not done: the site was not browsed, and the hero text per locale was not read.

@@ -18,6 +18,12 @@
     REPO_URL,
     isBriefLocale,
     isHomeLocale,
+    briefsRoute,
+    compareRoute,
+    hasPage,
+    pathRoute,
+    productRoute,
+    roleRoute,
     isRtl,
     langTag,
     topicSlug,
@@ -116,7 +122,9 @@
 
   // The role-brief locale of this page (null on the English documents).
   const locale = $derived(page.data.locale ?? null);
-  const role = $derived(typeof page.params.role === "string" ? page.params.role : null);
+  // The role and the compared product, by their en-001 names: a route segment is the locale's own word (LOC-2).
+  const role = $derived<string | null>(page.data.role ?? null);
+  const product = $derived<string | null>(page.data.product ?? null);
 
   // Keep <html lang dir> in step on client-side navigation; the prerendered HTML already carries them
   // (hooks.server.ts).
@@ -142,7 +150,7 @@
     if (pathToProduction) {
       if (!isPathLocale(code) || code === page.data.locale) return;
       if (isBriefLocale(code)) choose(code, true);
-      void goto(href(`/${code}/path-to-production/`));
+      void goto(href(pathRoute(code)));
       return;
     }
     if (!isBriefLocale(code) || code === shownLocale()) return;
@@ -158,11 +166,13 @@
   // This page in another locale, or null where it has only the one version (the documents, the search page). Hindi has
   // no home page or topics: its briefs stand in for them.
   function peerRoute(code: string): string | null {
-    if (role) return `/${code}/for/${role}/`;
-    if (pathToProduction) return `/${code}/path-to-production/`;
-    if (isHome) return isHomeLocale(code) ? `/${code}/` : `/${code}/for/`;
-    if (topic) return isHomeLocale(code) ? `/${code}/${topicSlug(code, topic)}/` : `/${code}/for/`;
-    return locale ? `/${code}/for/` : null;
+    // A page the other locale has not got yet (its folder is missing) falls back to the nearest list it does have.
+    if (role) return hasPage(code, `for/${role}`) ? roleRoute(code, role) : briefsRoute(code);
+    if (product) return hasPage(code, `compare/${product}`) ? productRoute(code, product) : hasPage(code, "compare") ? compareRoute(code) : briefsRoute(code);
+    if (pathToProduction) return pathRoute(code);
+    if (isHome) return isHomeLocale(code) ? `/${code}/` : briefsRoute(code);
+    if (topic) return isHomeLocale(code) ? `/${code}/${topicSlug(code, topic)}/` : briefsRoute(code);
+    return locale ? briefsRoute(code) : null;
   }
 
   const nav = $derived([
@@ -171,8 +181,8 @@
     { label: t("nav.features"), route: topicRoute("features") },
     { label: t("nav.comparisons"), route: topicRoute("comparisons") },
     { label: t("nav.tutorial"), route: topicRoute("tutorial") },
-    { label: t("nav.briefs"), route: `/${shownLocale()}/for/` },
-    { label: t("nav.path"), route: `/${shownLocale()}/path-to-production/` },
+    { label: t("nav.briefs"), route: briefsRoute(shownLocale()) },
+    { label: t("nav.path"), route: pathRoute(shownLocale()) },
     { label: t("nav.docs"), route: "/docs/" },
   ]);
   // The link picker adds each reference document.
@@ -185,8 +195,8 @@
   function current(route: string): boolean {
     const here = page.url.pathname;
     const target = href(route);
-    if (route.endsWith("/for/")) return /\/for\//.test(here);
-    if (route === topicRoute("comparisons") && here.startsWith(href("/compare/"))) return true;
+    if (route === briefsRoute(shownLocale())) return here.startsWith(target);
+    if (route === topicRoute("comparisons") && hasPage(shownLocale(), "compare") && here.startsWith(href(compareRoute(shownLocale())))) return true;
     return here === target || here === new URL(target, page.url.href).pathname;
   }
 

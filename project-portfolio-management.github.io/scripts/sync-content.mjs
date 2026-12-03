@@ -41,10 +41,11 @@ const DOCS = [
 function briefs() {
   const out = [];
   for (const locale of folderNames(join(ROOT, "locales"))) {
-    const forDir = join(ROOT, "locales", locale, "for");
+    const forFolder = folder(locale, "for");
+    const forDir = join(ROOT, "locales", locale, forFolder);
     if (!existsSync(forDir)) continue;
     for (const role of folderNames(forDir)) {
-      const p = `locales/${locale}/for/${role}/index.md`;
+      const p = `locales/${locale}/${forFolder}/${role}/index.md`;
       if (existsSync(join(ROOT, p))) out.push(p);
     }
   }
@@ -60,15 +61,71 @@ function localeDirectories() {
   return folderNames(join(ROOT, "locales"));
 }
 
+/**
+ * Every folder that has a `.locale-peer-id`, by locale: `{ locale: { <en-001 folder>: <this locale's folder> } }`, both relative to
+ * `locales/<locale>`. A folder may have a different name in each language (the owner's rule: its name is in the locale's own
+ * language and script), so a page is found through its peer id, never by comparing names. The folders of the topics themselves
+ * (`topics/<topic>`) are left out: `renderTopics` keys those. The `topics` folder is in.
+ * @returns {Record<string, Record<string, string>>}
+ */
+function pageTable() {
+  /** @param {string} locale @returns {Map<string, string>} */
+  const folders = (locale) => {
+    const base = join(ROOT, "locales", locale);
+    /** @type {Map<string, string>} */
+    const out = new Map();
+    /** @param {string} rel */
+    const walk = (rel) => {
+      for (const name of folderNames(rel ? join(base, rel) : base)) {
+        const r = rel ? `${rel}/${name}` : name;
+        const idFile = join(base, r, ".locale-peer-id");
+        if (existsSync(idFile)) out.set(readFileSync(idFile, "utf8").trim(), r);
+        walk(r);
+      }
+    };
+    walk("");
+    return out;
+  };
+  const english = folders("en-001");
+  /** @type {Record<string, Record<string, string>>} */
+  const pages = {};
+  for (const locale of localeDirectories()) {
+    const mine = folders(locale);
+    /** @type {Record<string, string>} */
+    const entry = {};
+    for (const [id, key] of english) {
+      if (key.startsWith("topics/")) continue;
+      const rel = mine.get(id);
+      if (rel) entry[key] = rel;
+    }
+    pages[locale] = entry;
+  }
+  return pages;
+}
+const PAGES = pageTable();
+
+/**
+ * The folder of an en-001 folder (`key`, for example `for/chief-executive-officer`) in `locale`, relative to the locale: its
+ * translated path, or the English one where the locale has no such folder.
+ * @param {string} locale @param {string} key
+ */
+function folder(locale, key) {
+  return PAGES[locale]?.[key] ?? key;
+}
+
 /** The locale home pages, the topic pages, the product comparisons and the path-to-production pages. */
 function sitePages() {
   const out = [];
   for (const locale of localeDirectories()) {
     if (existsSync(join(ROOT, `locales/${locale}/index.md`))) out.push(`locales/${locale}/index.md`);
-    for (const slug of subdirectories(`locales/${locale}/topics`)) out.push(`locales/${locale}/topics/${slug}/index.md`);
-    for (const slug of subdirectories(`locales/${locale}/compare`)) out.push(`locales/${locale}/compare/${slug}/index.md`);
-    if (existsSync(join(ROOT, `locales/${locale}/path-to-production/index.md`)))
-      out.push(`locales/${locale}/path-to-production/index.md`);
+    const topicsFolder = folder(locale, "topics");
+    const compareFolder = folder(locale, "compare");
+    const pathFolder = folder(locale, "path-to-production");
+    for (const slug of subdirectories(`locales/${locale}/${topicsFolder}`))
+      out.push(`locales/${locale}/${topicsFolder}/${slug}/index.md`);
+    for (const slug of subdirectories(`locales/${locale}/${compareFolder}`))
+      out.push(`locales/${locale}/${compareFolder}/${slug}/index.md`);
+    if (existsSync(join(ROOT, `locales/${locale}/${pathFolder}/index.md`))) out.push(`locales/${locale}/${pathFolder}/index.md`);
   }
   return out;
 }
@@ -79,23 +136,24 @@ function sitePages() {
  */
 function renderTopics() {
   /** @type {(locale: string, slug: string) => string} */
-  const peer = (locale, slug) => readFileSync(join(ROOT, `locales/${locale}/topics/${slug}/.locale-peer-id`), "utf8");
+  const peer = (locale, slug) =>
+    readFileSync(join(ROOT, `locales/${locale}/${folder(locale, "topics")}/${slug}/.locale-peer-id`), "utf8");
   const canonical = new Map(subdirectories("locales/en-001/topics").map((slug) => [peer("en-001", slug), slug]));
   /** @type {Record<string, Record<string, string>>} */
   const locales = {};
   for (const locale of localeDirectories()) {
-    const slugs = subdirectories(`locales/${locale}/topics`);
+    const slugs = subdirectories(`locales/${locale}/${folder(locale, "topics")}`);
     if (slugs.length === 0) continue;
     /** @type {Record<string, string>} */
     const entry = {};
     for (const slug of slugs) {
       const key = canonical.get(peer(locale, slug));
-      if (!key) throw new Error(`no en-001 peer for locales/${locale}/topics/${slug}`);
+      if (!key) throw new Error(`no en-001 peer for locales/${locale}/${folder(locale, "topics")}/${slug}`);
       entry[key] = slug;
     }
     locales[locale] = entry;
   }
-  return JSON.stringify({ locales, compare: subdirectories("locales/en-001/compare") }, null, 2) + "\n";
+  return JSON.stringify({ locales, compare: subdirectories("locales/en-001/compare"), pages: PAGES }, null, 2) + "\n";
 }
 
 function render() {

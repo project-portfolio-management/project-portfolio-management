@@ -71,12 +71,12 @@ no network, database or compilation; counts are source lines, not test runs):
 | PE | 1 | 15 |
 | SM | 2 | 15 |
 | RE | 31 | 1 |
-| LOC | 1 | 6 |
+| LOC | 2 | 5 |
 | SA | 2 | 19 |
 | MD | 0 | 7 |
 | OF | 0 | 20 |
 | PR | 0 | 5 |
-| **Total** | **283** | **116** |
+| **Total** | **284** | **115** |
 
 <!-- generated:end -->
 

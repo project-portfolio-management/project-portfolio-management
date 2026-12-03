@@ -175,6 +175,62 @@ export function topicKeyOf(locale: string, slug: string): TopicKey | null {
   return TOPIC_KEYS.find((k) => TOPIC_SLUGS[locale]?.[k] === slug) ?? null;
 }
 
+// ---- Pages whose folder has a name in each language (LOC-2) --------------------------------------------------------------
+// `scripts/sync-content.mjs` writes, for every folder with a `.locale-peer-id`, the folder's path in each locale, keyed by its
+// en-001 path (`for`, `for/chief-executive-officer`, `compare`, `compare/asana`, `path-to-production`, `topics`). A name may be
+// in any language and script, so a page is found through this table, never by comparing names.
+const PAGES: Record<string, Record<string, string>> = topics.pages;
+
+/** Whether `locale` has the folder `key` (an en-001 path such as `compare/asana`). */
+export function hasPage(locale: string, key: string): boolean {
+  return PAGES[locale]?.[key] !== undefined;
+}
+/** The folder of `key` in `locale`, relative to the locale: its translated path, or the English one if the locale has none. */
+export function pagePath(locale: string, key: string): string {
+  return PAGES[locale]?.[key] ?? key;
+}
+/** The last segment of that folder: the segment a route uses. */
+export function slugOf(locale: string, key: string): string {
+  const p = pagePath(locale, key);
+  return p.slice(p.lastIndexOf("/") + 1);
+}
+/** The en-001 name of each page directly under `parent` (`for`, `compare`): the roles, the products. */
+export function childNames(parent: string): string[] {
+  const keys = Object.keys(PAGES["en-001"] ?? {});
+  return keys.filter((k) => k.startsWith(`${parent}/`) && !k.slice(parent.length + 1).includes("/")).map((k) => k.slice(parent.length + 1));
+}
+/** A page under `parent` in `locale`: the segment its route uses. */
+export function childSlug(locale: string, parent: string, name: string): string {
+  return slugOf(locale, `${parent}/${name}`);
+}
+/** The en-001 name of the page under `parent` whose slug in `locale` is `slug`, or null. */
+export function childOfSlug(locale: string, parent: string, slug: string): string | null {
+  return childNames(parent).find((name) => hasPage(locale, `${parent}/${name}`) && childSlug(locale, parent, name) === slug) ?? null;
+}
+/** Every slug any locale uses for a page of this kind: what a route parameter accepts (the page then checks its locale). */
+function slugsOf(keys: (locale: string) => string[]): Set<string> {
+  const out = new Set<string>();
+  for (const locale of Object.keys(PAGES)) for (const k of keys(locale)) if (hasPage(locale, k)) out.add(slugOf(locale, k));
+  return out;
+}
+const BRIEFS_SLUGS = slugsOf(() => ["for"]);
+const PATH_SLUGS = slugsOf(() => ["path-to-production"]);
+const COMPARE_SLUGS = slugsOf(() => ["compare"]);
+const ROLE_SLUGS = slugsOf(() => childNames("for").map((n) => `for/${n}`));
+const PRODUCT_SLUGS = slugsOf(() => childNames("compare").map((n) => `compare/${n}`));
+export const isBriefsSlug = (s: string): boolean => BRIEFS_SLUGS.has(s);
+export const isPathSlug = (s: string): boolean => PATH_SLUGS.has(s);
+export const isCompareSlug = (s: string): boolean => COMPARE_SLUGS.has(s);
+export const isRoleSlug = (s: string): boolean => ROLE_SLUGS.has(s);
+export const isProductSlug = (s: string): boolean => PRODUCT_SLUGS.has(s);
+
+/** The routes of the pages whose names differ by locale. Each is `/<locale>/<segment>/…/`. */
+export const briefsRoute = (l: string): string => `/${l}/${slugOf(l, "for")}/`;
+export const roleRoute = (l: string, role: string): string => `${briefsRoute(l)}${childSlug(l, "for", role)}/`;
+export const pathRoute = (l: string): string => `/${l}/${slugOf(l, "path-to-production")}/`;
+export const compareRoute = (l: string): string => `/${l}/${slugOf(l, "compare")}/`;
+export const productRoute = (l: string, product: string): string => `${compareRoute(l)}${childSlug(l, "compare", product)}/`;
+
 /** The roles that have a brief in every locale. */
 export const ROLES = [
   "chief-executive-officer",
@@ -236,17 +292,25 @@ export function routeOfRepoPath(path: string): string | null {
   }
   const home = /^locales\/([^/]+)(?:\/index\.md)?$/.exec(clean);
   if (home?.[1] && isHomeLocale(home[1])) return `/${home[1]}/`;
-  // Slugs are per locale and need not be ASCII, so a slug is [^/]+, never \w+.
-  const topic = /^locales\/([^/]+)\/topics\/([^/]+)(?:\/index\.md)?$/.exec(clean);
-  if (topic?.[1] && topic[2] && topicKeyOf(topic[1], topic[2])) return `/${topic[1]}/${topic[2]}/`;
-  const product = /^locales\/en-001\/compare\/([^/]+)(?:\/index\.md)?$/.exec(clean);
-  if (product?.[1] && COMPARE_PRODUCTS.includes(product[1])) return `/compare/${product[1]}/`;
-  const ptp = /^locales\/([^/]+)\/path-to-production(?:\/index\.md)?$/.exec(clean);
-  if (ptp?.[1] && isPathLocale(ptp[1])) return `/${ptp[1]}/path-to-production/`;
-  const m = /^locales\/([^/]+)\/for(?:\/([^/]+))?(?:\/index\.md)?$/.exec(clean);
-  if (m && m[1] && isBriefLocale(m[1])) {
-    if (!m[2]) return `/${m[1]}/for/`;
-    if (isRole(m[2])) return `/${m[1]}/for/${m[2]}/`;
+  // A page in a locale: the folder is the locale's own (a slug is any characters but "/", never \w+), found through the table.
+  const m = /^locales\/([^/]+)\/(.+?)(?:\/index\.md)?$/.exec(clean);
+  const locale = m?.[1];
+  const rel = m?.[2];
+  if (!locale || !rel || !isBriefLocale(locale)) return null;
+  const topicsFolder = pagePath(locale, "topics");
+  if (rel.startsWith(`${topicsFolder}/`)) {
+    const slug = rel.slice(topicsFolder.length + 1);
+    return !slug.includes("/") && topicKeyOf(locale, slug) ? `/${locale}/${slug}/` : null;
   }
+  const entry = Object.entries(PAGES[locale] ?? {}).find(([, folder]) => folder === rel);
+  const key = entry?.[0];
+  if (!key) return null;
+  if (key === "for") return briefsRoute(locale);
+  if (key === "path-to-production") return isPathLocale(locale) ? pathRoute(locale) : null;
+  if (key === "compare") return compareRoute(locale);
+  const [parent, name] = key.split("/");
+  if (!parent || !name) return null;
+  if (parent === "for" && isRole(name)) return roleRoute(locale, name);
+  if (parent === "compare" && COMPARE_PRODUCTS.includes(name)) return productRoute(locale, name);
   return null;
 }

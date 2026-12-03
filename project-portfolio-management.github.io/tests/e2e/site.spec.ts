@@ -12,6 +12,11 @@ import {
   PATH_LOCALES,
   ROLES,
   TOPIC_KEYS,
+  briefsRoute,
+  compareRoute,
+  pathRoute,
+  productRoute,
+  roleRoute,
   topicSlug,
 } from "../../src/lib/site.ts";
 import messages from "../../src/lib/messages.json" with { type: "json" };
@@ -25,10 +30,10 @@ const PICKERS = ["Pages", "Search this site", "Theme", "Language", "Time zone", 
 const docRoutes = DOC_PAGES.map((d) => `/${d.slug}/`);
 const homeRoutes = ["/", ...HOME_LOCALES.map((l) => `/${l}/`)];
 const topicRoutes = HOME_LOCALES.flatMap((l) => TOPIC_KEYS.map((k) => `/${l}/${topicSlug(l, k)}/`));
-const compareRoutes = ["/compare/", ...COMPARE_PRODUCTS.map((p) => `/compare/${p}/`)];
-const indexRoutes = BRIEF_LOCALES.map((l) => `/${l}/for/`);
-const briefRoutes = BRIEF_LOCALES.flatMap((l) => ROLES.map((r) => `/${l}/for/${r}/`));
-const pathRoutes = PATH_LOCALES.map((l) => `/${l}/path-to-production/`);
+const compareRoutes = [compareRoute("en-001"), ...COMPARE_PRODUCTS.map((p) => productRoute("en-001", p))];
+const indexRoutes = BRIEF_LOCALES.map((l) => briefsRoute(l));
+const briefRoutes = BRIEF_LOCALES.flatMap((l) => ROLES.map((r) => roleRoute(l, r)));
+const pathRoutes = PATH_LOCALES.map((l) => pathRoute(l));
 // Audited: every document, every locale's list, and one brief per locale (a different role each time).
 const audited = [
   ...docRoutes,
@@ -36,7 +41,7 @@ const audited = [
   ...topicRoutes.filter((r) => /^\/(ar-001|en-001|cy-gb|hi-in|zh-cn)\//.test(r)),
   ...compareRoutes,
   ...indexRoutes,
-  ...BRIEF_LOCALES.map((l, i) => `/${l}/for/${ROLES[i % ROLES.length]}/`),
+  ...BRIEF_LOCALES.map((l, i) => roleRoute(l, ROLES[i % ROLES.length] as string)),
   "/search/?portfolio",
   "/en-001/evaluate/",
   ...pathRoutes,
@@ -515,7 +520,7 @@ for (const name of PICKERS)
 
 test("a comparison page keeps the honest parts", async ({ page }) => {
   for (const product of COMPARE_PRODUCTS) {
-    await page.goto(`/compare/${product}/`);
+    await page.goto(productRoute("en-001", product));
     const text = (await page.locator("main").innerText()).replace(/\s+/g, " ");
     expect(text, product).toMatch(/was not installed or run/);
     expect(text, product).toMatch(/is on the path to production page/);
@@ -527,24 +532,32 @@ test("a comparison page keeps the honest parts", async ({ page }) => {
     expect(text, product).toMatch(/not affiliated with or endorsed by/);
     expect(text, product).toMatch(/may be the better fit/);
   }
-  await page.goto("/compare/trello/");
+  await page.goto(productRoute("en-001", "trello"));
   await expect(page.locator("main")).toContainText("no Trello importer");
   await expect(page.locator("h1").first()).toContainText("Trello");
 });
 
-test("the comparisons page leads to every product, and /compare/ lists them", async ({ page }) => {
-  for (const route of ["/compare/", "/en-001/comparisons/", "/cy-gb/cymariaethau/", "/zh-cn/比较/"]) {
+test("the comparisons page leads to every product, and the comparison list has them", async ({ page }) => {
+  for (const route of [compareRoute("en-001"), "/en-001/comparisons/", "/cy-gb/cymariaethau/", "/zh-cn/比较/"]) {
     await page.goto(route);
     for (const product of COMPARE_PRODUCTS)
       await expect(page.locator(`main a[href$="/compare/${product}/"]`).first(), `${route} ${product}`).toBeVisible();
   }
 });
 
-test("a comparison page shows the note that it is in English to a Welsh reader", async ({ page }) => {
+test("a Welsh reader who opens an English comparison gets the page, and the site's words, in English", async ({ page }) => {
   await open(page, "/readme/", "light");
   await chooseLocale(page, "Language", /Cymraeg/);
-  await page.goto("/compare/jira/");
-  await expect(page.locator(".english-only")).toContainText("Saesneg");
+  await page.goto(productRoute("en-001", "jira"));
+  await expect(page.locator("html")).toHaveAttribute("lang", "en-001");
+  await expect(page.locator("h1").first()).toContainText("Jira");
+});
+
+test("the old /compare/ addresses send the reader on to the page under its locale", async ({ page }) => {
+  await page.goto("/compare/");
+  await expect(page).toHaveURL(new RegExp(`${compareRoute("en-001")}$`));
+  await page.goto("/compare/asana/");
+  await expect(page).toHaveURL(new RegExp(`${productRoute("en-001", "asana")}$`));
 });
 
 test("links between the site's own documents stay on the site; others go to the repository", async ({ page }) => {

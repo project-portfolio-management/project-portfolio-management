@@ -19,12 +19,19 @@ repository's reference documents. It follows the family pattern written down in 
   on the first search. Lily's search picker writes `/search/?foo%20bar`, the whole query string with no key.
 - **Pages.** `/` and `/<locale>/`: the home page, from `locales/<locale>/index.md`, whose heading, italic line and
   first paragraph are the hero. `/<locale>/<topic>/`: benefits, features, comparisons and tutorial, from
-  `locales/<locale>/topics/<slug>/index.md`. `/compare/` and `/compare/<product>/`, from
-  `locales/en-001/compare/<product>/index.md`. `/docs/` (`index.md`), `README.md`, `INSTALL.md`,
+  `locales/<locale>/topics/<slug>/index.md`. `/<locale>/compare/` and `/<locale>/compare/<product>/`, from
+  `locales/<locale>/compare/<product>/index.md` (`/compare/…` is kept as a redirect to `/en-001/compare/…`). `/docs/` (`index.md`), `README.md`, `INSTALL.md`,
   `operations/wpm-bridge.md`, `spec/index.md` and the agent skill's `SKILL.md` (front matter dropped). Every role brief
   `locales/<locale>/for/<role>/index.md` at `/<locale>/for/<role>/`, with a list per locale at `/<locale>/for/`.
-- **Path to production.** `/<locale>/path-to-production/`, from `locales/<locale>/path-to-production/index.md` (the
-  same slug in every locale, and in the navigation), in every brief locale and in `de-001`, `de-de`, `es-001` and
+  **A folder's name differs by locale (LOC-2).** Every one of those folders (`topics`, `for`, each role, `compare`, each product,
+  `path-to-production`) holds a `.locale-peer-id`, and a folder's name in a locale is in that locale's language and script, so the
+  route follows the folder's name there: `/ja-jp/<for-folder>/<role-folder>/`. `scripts/sync-content.mjs` writes the folder of
+  every peer id in every locale into `src/content/topics.json` (`pages`, keyed by the en-001 path), and `src/lib/site.ts` reads
+  it (`pagePath`, `slugOf`, `briefsRoute`, `roleRoute`, `compareRoute`, `productRoute`, `pathRoute`, `routeOfRepoPath`). A route
+  parameter takes a slug from any locale and the page checks it is its own locale's, so no two kinds of page may share a slug
+  (`tests/unit/page-slugs.test.ts`). The English names are the keys, and are unchanged until a locale renames a folder.
+- **Path to production.** `/<locale>/path-to-production/`, from `locales/<locale>/path-to-production/index.md` (its folder name is
+  the locale's own once the locale renames it; the navigation follows), in every brief locale and in `de-001`, `de-de`, `es-001` and
   `fr-001`, which have no other page; on those four the page's `lang` is theirs and the site's own words stay English,
   and the locale picker on this page lists all fifteen: what "production" means for this software, then an honest list of
   what production use would still take. Each list item is written `- **Title** — NN%. Text`, NN a whole number from 0

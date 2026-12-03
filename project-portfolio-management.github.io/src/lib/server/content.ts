@@ -1,7 +1,7 @@
 // Server-only (prerender time): the repository documents and their Markdown, rendered to HTML.
 import { Marked, type Tokens } from "marked";
 import docs from "../../content/docs.json" with { type: "json" };
-import { BRIEF_LOCALES, DOC_PAGES, REPO_URL, SITE_URL, langTag, routeOfRepoPath } from "#lib/site.js";
+import { BRIEF_LOCALES, DOC_PAGES, REPO_URL, SITE_URL, briefsRoute, compareRoute, hasPage, langTag, routeOfRepoPath } from "#lib/site.js";
 import type { SearchDoc } from "#lib/search.js";
 
 const FILES: Record<string, string> = docs.files;
@@ -197,8 +197,9 @@ export function allRoutes(): string[] {
   const repo = Object.keys(FILES)
     .map((p) => routeOfRepoPath(p))
     .filter((r): r is string => r !== null);
-  const lists = BRIEF_LOCALES.map((l) => `/${l}/for/`);
-  return [...new Set(["/", "/compare/", "/search/", ...docs, ...repo, ...lists])].sort();
+  // The lists have no document of their own, so they are added here: each locale's briefs and its comparisons.
+  const lists = BRIEF_LOCALES.flatMap((l) => [hasPage(l, "for") ? briefsRoute(l) : "", hasPage(l, "compare") ? compareRoute(l) : ""]).filter(Boolean);
+  return [...new Set(["/", "/search/", ...docs, ...repo, ...lists])].sort();
 }
 
 function escapeXml(s: string): string {

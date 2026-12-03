@@ -1,7 +1,7 @@
 <script lang="ts">
   import { href } from "#lib/href.js";
   import { siteTag, t } from "#lib/i18n.svelte.js";
-  import { langTag } from "#lib/site.js";
+  import { langTag, roleRoute } from "#lib/site.js";
   import type { PageProps } from "./$types";
 
   let { data }: PageProps = $props();
@@ -24,7 +24,7 @@
 <ul class="briefs">
   {#each data.briefs as b (b.role)}
     <li>
-      <a href={href(`/${data.locale}/for/${b.role}/`)}>{b.title}</a>
+      <a href={href(roleRoute(data.locale, b.role))}>{b.title}</a>
       {#if b.summary}<p>{b.summary}</p>{/if}
     </li>
   {/each}

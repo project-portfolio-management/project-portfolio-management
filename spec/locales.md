@@ -33,8 +33,9 @@ directory or file stem that is named for a locale.
   name UK GDPR and the DTAC alone (a recorded gap).
 - **The site's pages are documents too (GP-4).** `locales/<code>/index.md` and
   `locales/<code>/topics/<slug>/index.md`, for the eight English, Welsh and Mandarin locales, feed the GitHub Pages site,
-  and `locales/en-001/compare/<product>/index.md` its product comparisons. A topic's slug is per locale; its
-  `.locale-peer-id` says which pages are the same page. See [the site's spec](github-pages-site.md).
+  and `locales/<code>/compare/<product>/index.md` its product comparisons (so far `en-001` only; LOC-4 translates them). A folder's
+  name is per locale, in the locale's own language and script (topics already; the role, comparison and path-to-production folders
+  are LOC-3); every folder's `.locale-peer-id` says which folders are the same page. See [the site's spec](github-pages-site.md).
 - `tests/unit/locale-names.test.ts` fails the build if a bare two-letter locale directory or
   file appears, or if a locale directory holds a badly named entry.
 

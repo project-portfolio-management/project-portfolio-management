@@ -13,7 +13,7 @@ Project Portfolio Management er open source-software til at registrere de planer
 - **Adgangskontrol.** Login er slået til som standard, og tjenesten kører ikke i produktion med login slået fra.
 - **Drift og licenser.** Softwaren driftes selv og tilbydes under fem open source-licenser. Arbejde kan importeres fra Jira, Asana og Microsoft Project.
 
-[Se alle fordele](topics/fordele/index.md)
+[Se alle fordele](emner/fordele/index.md)
 
 ## Funktionsområder
 
@@ -24,19 +24,19 @@ Project Portfolio Management er open source-software til at registrere de planer
 - **Strategi.** Modtagelse af arbejde, idéer, mål og nøgleresultater samt scenarier.
 - **Governance.** Risici, problemer, gate-gennemgange, eskalering og månedlige direktionspakker.
 
-[Se alle funktioner](topics/funktioner/index.md)
+[Se alle funktioner](emner/funktioner/index.md)
 
 ## Tiltænkte brugere
 
 - **Porteføljekontorer.** Rapportering på tværs af programmer og projekter.
 - **Projekt- og leveranceledere.** Planlægning samt styring af omkostninger og risici.
 - **Teammedlemmer.** En personlig oversigt over tildelt arbejde.
-- **Topledere.** [Rollebeskrivelserne](for/) viser, hvad softwaren giver for hver rolle, dens begrænsninger og de beslutninger, der skal træffes.
+- **Topledere.** [Rollebeskrivelserne](rollebeskrivelser/) viser, hvad softwaren giver for hver rolle, dens begrænsninger og de beslutninger, der skal træffes.
 
 ## Aktuel status
 
-Softwaren er på et tidligt stadie. Den har én vedligeholder, ingen revision fra tredjepart og ingen supportaftale. Hvad det vil kræve at tage den i produktion, punkt for punkt med et estimat for hvert, står på siden [vejen til produktion](path-to-production/index.md). Kendte begrænsninger er opført på [siden med sammenligninger](topics/sammenligninger/index.md).
+Softwaren er på et tidligt stadie. Den har én vedligeholder, ingen revision fra tredjepart og ingen supportaftale. Hvad det vil kræve at tage den i produktion, punkt for punkt med et estimat for hvert, står på siden [vejen til produktion](vejen-til-produktion/index.md). Kendte begrænsninger er opført på [siden med sammenligninger](emner/sammenligninger/index.md).
 
 ## Demonstration
 
-En lokal demonstration bruger en fiktiv transportmyndighed og kræver Git og Podman. Trinnene står i [vejledningen](topics/vejledning/index.md).
+En lokal demonstration bruger en fiktiv transportmyndighed og kræver Git og Podman. Trinnene står i [vejledningen](emner/vejledning/index.md).

@@ -19,6 +19,8 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 3 December
 
+- **LOC-3 and LOC-4 for `da-001`.** Nine comparison pages in Danish and the folders named in Danish. Not done: the last 2 locales (`it-it`, `it-001`); the Danish is an unreviewed machine draft.
+
 - **LOC-3 and LOC-4 for `ur-001`.** Nine comparison pages in Urdu and the folders named in Urdu. Not done: the other 3 locales; reading the mixed Latin and Urdu paragraphs in a browser for bidirectional order; the Urdu is an unreviewed machine draft.
 
 - **LOC-3 and LOC-4 for `pt-br`, `pt-001` and `pt-pt`.** Nine comparison pages in Portuguese and the folders named in Portuguese: `pt-br` by hand, `pt-001` an exact copy, `pt-pt` derived from `pt-br` by the word list the existing European pages show. Not done: the other 5 locales; a full European-Portuguese read of the derived pages; the Portuguese is an unreviewed machine draft.

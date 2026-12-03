@@ -13,7 +13,7 @@ Projectportfoliomanagement is opensourcesoftware om de plannen vast te leggen di
 - **Toegangsbeheer.** Inloggen staat standaard aan, en de dienst draait in productie niet met uitgeschakelde aanmelding.
 - **Implementatie en licenties.** De software is zelf te hosten en wordt aangeboden onder vijf opensourcelicenties. Werk kan worden geïmporteerd uit Jira, Asana en Microsoft Project.
 
-[Alle voordelen bekijken](topics/voordelen/index.md)
+[Alle voordelen bekijken](onderwerpen/voordelen/index.md)
 
 ## Functionele gebieden
 
@@ -24,19 +24,19 @@ Projectportfoliomanagement is opensourcesoftware om de plannen vast te leggen di
 - **Strategie.** Werkintake, ideeën, doelstellingen, doelen en kernresultaten, en scenario's.
 - **Governance.** Risico's, issues, poortbeoordelingen, escalatie en maandelijkse bestuurspakketten.
 
-[Alle functies bekijken](topics/functies/index.md)
+[Alle functies bekijken](onderwerpen/functies/index.md)
 
 ## Beoogde gebruikers
 
 - **Portfoliokantoren.** Rapportage over programma's en projecten.
 - **Project- en leveringsmanagers.** Planning, kosten- en risicobeheer.
 - **Teamleden.** Een persoonlijk overzicht van toegewezen werk.
-- **Senior leiders.** De [rolbeschrijvingen](for/) geven per rol aan wat de software biedt, wat de grenzen zijn en welke beslissingen nodig zijn.
+- **Senior leiders.** De [rolbeschrijvingen](rolbeschrijvingen/) geven per rol aan wat de software biedt, wat de grenzen zijn en welke beslissingen nodig zijn.
 
 ## Huidige status
 
-De software bevindt zich in een vroeg stadium. Er is één beheerder, geen audit door derden en geen ondersteuningsovereenkomst. Wat productiegebruik zou vergen, punt voor punt met een schatting per punt, staat op de pagina [weg naar productie](path-to-production/index.md). Bekende beperkingen staan op de [vergelijkingspagina](topics/vergelijkingen/index.md).
+De software bevindt zich in een vroeg stadium. Er is één beheerder, geen audit door derden en geen ondersteuningsovereenkomst. Wat productiegebruik zou vergen, punt voor punt met een schatting per punt, staat op de pagina [weg naar productie](weg-naar-productie/index.md). Bekende beperkingen staan op de [vergelijkingspagina](onderwerpen/vergelijkingen/index.md).
 
 ## Demonstratie
 
-Een lokale demonstratie gebruikt een fictieve vervoersautoriteit en vereist Git en Podman. De stappen staan in de [handleiding](topics/handleiding/index.md).
+Een lokale demonstratie gebruikt een fictieve vervoersautoriteit en vereist Git en Podman. De stappen staan in de [handleiding](onderwerpen/handleiding/index.md).

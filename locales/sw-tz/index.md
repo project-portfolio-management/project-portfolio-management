@@ -13,7 +13,7 @@ Usimamizi wa Jalada la Miradi ni programu huria ya kurekodi mipango ambayo shiri
 - **Udhibiti wa ufikiaji.** Kuingia kumewashwa kwa chaguo-msingi, na huduma haifanyi kazi katika uzalishaji ikiwa kuingia kumezimwa.
 - **Usambazaji na leseni.** Programu huendeshwa na mwenyewe na hutolewa chini ya leseni tano huria. Kazi zinaweza kuingizwa kutoka Jira, Asana na Microsoft Project.
 
-[Tazama faida zote](topics/faida/index.md)
+[Tazama faida zote](mada/faida/index.md)
 
 ## Maeneo ya kazi
 
@@ -24,19 +24,19 @@ Usimamizi wa Jalada la Miradi ni programu huria ya kurekodi mipango ambayo shiri
 - **Mkakati.** Mapokezi ya kazi, mawazo, malengo, shabaha na matokeo muhimu, na matukio dhahania.
 - **Utawala.** Hatari, masuala, mapitio ya milango, upandishaji wa masuala na pakiti za kila mwezi za wakurugenzi.
 
-[Tazama vipengele vyote](topics/vipengele/index.md)
+[Tazama vipengele vyote](mada/vipengele/index.md)
 
 ## Watumiaji walengwa
 
 - **Ofisi za majalada.** Ripoti katika programu na miradi yote.
 - **Wasimamizi wa miradi na utekelezaji.** Kupanga ratiba, kusimamia gharama na hatari.
 - **Wanatimu.** Mwonekano binafsi wa kazi walizopewa.
-- **Viongozi waandamizi.** [Muhtasari wa majukumu](for/) unaeleza programu inatoa nini kwa kila jukumu, mipaka yake, na maamuzi yanayohitajika.
+- **Viongozi waandamizi.** [Muhtasari wa majukumu](muhtasari-wa-majukumu/) unaeleza programu inatoa nini kwa kila jukumu, mipaka yake, na maamuzi yanayohitajika.
 
 ## Hali ya sasa
 
-Programu iko katika hatua ya awali. Ina mtunzaji mmoja, haina ukaguzi wa mtu wa tatu wala makubaliano ya msaada. Kinachohitajika ili kuitumia katika uzalishaji, kipengele kwa kipengele na makadirio ya kila kimoja, kiko kwenye ukurasa wa [njia ya kuelekea uzalishaji](path-to-production/index.md). Mapungufu yanayojulikana yameorodheshwa kwenye [ukurasa wa ulinganisho](topics/ulinganisho/index.md).
+Programu iko katika hatua ya awali. Ina mtunzaji mmoja, haina ukaguzi wa mtu wa tatu wala makubaliano ya msaada. Kinachohitajika ili kuitumia katika uzalishaji, kipengele kwa kipengele na makadirio ya kila kimoja, kiko kwenye ukurasa wa [njia ya kuelekea uzalishaji](njia-ya-kuelekea-uzalishaji/index.md). Mapungufu yanayojulikana yameorodheshwa kwenye [ukurasa wa ulinganisho](mada/ulinganisho/index.md).
 
 ## Onyesho
 
-Onyesho la ndani hutumia mamlaka ya usafiri ya kubuni na linahitaji Git na Podman. Hatua ziko katika [mafunzo](topics/mafunzo/index.md).
+Onyesho la ndani hutumia mamlaka ya usafiri ya kubuni na linahitaji Git na Podman. Hatua ziko katika [mafunzo](mada/mafunzo/index.md).

@@ -19,6 +19,8 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 3 December
 
+- **LOC-3 and LOC-4 for `bn-001`, `bn-bd` and `bn-in`.** Nine comparison pages in Bengali and the folders named in Bengali (the variants are exact copies but for one existing URL). The link to the "known limitations" heading uses the site's own anchor for the Bengali heading. Not done: the other 26 locales; the Bengali is an unreviewed machine draft.
+
 - **LOC-3 and LOC-4 for `ru-001`, `ru-ru` and `ru-by`.** Nine comparison pages in Russian and the folders named in Russian (the variants are exact copies, as their existing pages are). Not done: the other 29 locales; the Russian is an unreviewed machine draft.
 
 - **LOC-3 and LOC-4 for `fr-001`, `fr-fr` and `fr-ca`.** Nine comparison pages in French for the base, the variants made from it by the substitutions their existing pages show (ticket; billet and jours ouvrables); folders named in French. Not done: the other 32 locales; the French is an unreviewed machine draft.

@@ -59,6 +59,76 @@
     <xhtml:link rel="alternate" hreflang="x-default" href="https://project-portfolio-management.github.io/en-001/"/>
   </url>
   <url>
+    <loc>https://project-portfolio-management.github.io/en-gb/compare/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://project-portfolio-management.github.io/en-001/compare/"/>
+    <xhtml:link rel="alternate" hreflang="en-GB" href="https://project-portfolio-management.github.io/en-gb/compare/"/>
+    <xhtml:link rel="alternate" hreflang="en-US" href="https://project-portfolio-management.github.io/en-us/compare/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://project-portfolio-management.github.io/en-001/compare/"/>
+  </url>
+  <url>
+    <loc>https://project-portfolio-management.github.io/en-gb/compare/asana/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://project-portfolio-management.github.io/en-001/compare/asana/"/>
+    <xhtml:link rel="alternate" hreflang="en-GB" href="https://project-portfolio-management.github.io/en-gb/compare/asana/"/>
+    <xhtml:link rel="alternate" hreflang="en-US" href="https://project-portfolio-management.github.io/en-us/compare/asana/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://project-portfolio-management.github.io/en-001/compare/asana/"/>
+  </url>
+  <url>
+    <loc>https://project-portfolio-management.github.io/en-gb/compare/jira/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://project-portfolio-management.github.io/en-001/compare/jira/"/>
+    <xhtml:link rel="alternate" hreflang="en-GB" href="https://project-portfolio-management.github.io/en-gb/compare/jira/"/>
+    <xhtml:link rel="alternate" hreflang="en-US" href="https://project-portfolio-management.github.io/en-us/compare/jira/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://project-portfolio-management.github.io/en-001/compare/jira/"/>
+  </url>
+  <url>
+    <loc>https://project-portfolio-management.github.io/en-gb/compare/leantime/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://project-portfolio-management.github.io/en-001/compare/leantime/"/>
+    <xhtml:link rel="alternate" hreflang="en-GB" href="https://project-portfolio-management.github.io/en-gb/compare/leantime/"/>
+    <xhtml:link rel="alternate" hreflang="en-US" href="https://project-portfolio-management.github.io/en-us/compare/leantime/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://project-portfolio-management.github.io/en-001/compare/leantime/"/>
+  </url>
+  <url>
+    <loc>https://project-portfolio-management.github.io/en-gb/compare/microsoft-project/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://project-portfolio-management.github.io/en-001/compare/microsoft-project/"/>
+    <xhtml:link rel="alternate" hreflang="en-GB" href="https://project-portfolio-management.github.io/en-gb/compare/microsoft-project/"/>
+    <xhtml:link rel="alternate" hreflang="en-US" href="https://project-portfolio-management.github.io/en-us/compare/microsoft-project/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://project-portfolio-management.github.io/en-001/compare/microsoft-project/"/>
+  </url>
+  <url>
+    <loc>https://project-portfolio-management.github.io/en-gb/compare/planview/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://project-portfolio-management.github.io/en-001/compare/planview/"/>
+    <xhtml:link rel="alternate" hreflang="en-GB" href="https://project-portfolio-management.github.io/en-gb/compare/planview/"/>
+    <xhtml:link rel="alternate" hreflang="en-US" href="https://project-portfolio-management.github.io/en-us/compare/planview/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://project-portfolio-management.github.io/en-001/compare/planview/"/>
+  </url>
+  <url>
+    <loc>https://project-portfolio-management.github.io/en-gb/compare/projectlibre/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://project-portfolio-management.github.io/en-001/compare/projectlibre/"/>
+    <xhtml:link rel="alternate" hreflang="en-GB" href="https://project-portfolio-management.github.io/en-gb/compare/projectlibre/"/>
+    <xhtml:link rel="alternate" hreflang="en-US" href="https://project-portfolio-management.github.io/en-us/compare/projectlibre/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://project-portfolio-management.github.io/en-001/compare/projectlibre/"/>
+  </url>
+  <url>
+    <loc>https://project-portfolio-management.github.io/en-gb/compare/redmine/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://project-portfolio-management.github.io/en-001/compare/redmine/"/>
+    <xhtml:link rel="alternate" hreflang="en-GB" href="https://project-portfolio-management.github.io/en-gb/compare/redmine/"/>
+    <xhtml:link rel="alternate" hreflang="en-US" href="https://project-portfolio-management.github.io/en-us/compare/redmine/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://project-portfolio-management.github.io/en-001/compare/redmine/"/>
+  </url>
+  <url>
+    <loc>https://project-portfolio-management.github.io/en-gb/compare/smartsheet/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://project-portfolio-management.github.io/en-001/compare/smartsheet/"/>
+    <xhtml:link rel="alternate" hreflang="en-GB" href="https://project-portfolio-management.github.io/en-gb/compare/smartsheet/"/>
+    <xhtml:link rel="alternate" hreflang="en-US" href="https://project-portfolio-management.github.io/en-us/compare/smartsheet/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://project-portfolio-management.github.io/en-001/compare/smartsheet/"/>
+  </url>
+  <url>
+    <loc>https://project-portfolio-management.github.io/en-gb/compare/trello/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://project-portfolio-management.github.io/en-001/compare/trello/"/>
+    <xhtml:link rel="alternate" hreflang="en-GB" href="https://project-portfolio-management.github.io/en-gb/compare/trello/"/>
+    <xhtml:link rel="alternate" hreflang="en-US" href="https://project-portfolio-management.github.io/en-us/compare/trello/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://project-portfolio-management.github.io/en-001/compare/trello/"/>
+  </url>
+  <url>
     <loc>https://project-portfolio-management.github.io/en-gb/for/</loc>
     <xhtml:link rel="alternate" hreflang="ar" href="https://project-portfolio-management.github.io/ar-001/for/"/>
     <xhtml:link rel="alternate" hreflang="ar-DZ" href="https://project-portfolio-management.github.io/ar-dz/for/"/>

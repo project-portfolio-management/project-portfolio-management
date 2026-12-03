@@ -492,6 +492,8 @@ jobs:
         run: python3 scripts/generate-llms.py --check
       - name: Translation review working files are current
         run: python3 scripts/export-translation-review.py --check
+      - name: The locale sitemaps are current (LOC-5)
+        run: python3 scripts/generate-locale-sitemaps.py --check
       - name: The site's translation review files are current
         run: python3 scripts/export-site-translation-review.py --check
       - name: The pre-push gate's own test (LC-4)

@@ -604,6 +604,16 @@
       "topics": "topics"
     },
     "en-us": {
+      "compare": "compare",
+      "compare/asana": "compare/asana",
+      "compare/jira": "compare/jira",
+      "compare/leantime": "compare/leantime",
+      "compare/microsoft-project": "compare/microsoft-project",
+      "compare/planview": "compare/planview",
+      "compare/projectlibre": "compare/projectlibre",
+      "compare/redmine": "compare/redmine",
+      "compare/smartsheet": "compare/smartsheet",
+      "compare/trello": "compare/trello",
       "for": "for",
       "for/chief-executive-officer": "for/chief-executive-officer",
       "for/chief-information-officer": "for/chief-information-officer",

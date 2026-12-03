@@ -7,13 +7,13 @@ The products below serve different purposes and are not scored. These notes are 
 | Project | What it is | Where this project differs |
 | --- | --- | --- |
 | [Leantime](https://github.com/leantime/leantime) | Project management for people who are not project managers | This project also includes the scheduling, cost and governance functions used by a portfolio office |
-| [Redmine](https://www.redmine.org/) | A configurable general-purpose tracker, with organization-defined issue types, statuses and roles | Issue types, statuses and workflows are organization-defined. Roles carry issue permissions, held plan by plan, within what a person's sign-in allows. See the [Redmine comparison](../../../en-001/compare/redmine/index.md) |
+| [Redmine](https://www.redmine.org/) | A configurable general-purpose tracker, with organization-defined issue types, statuses and roles | Issue types, statuses and workflows are organization-defined. Roles carry issue permissions, held plan by plan, within what a person's sign-in allows. See the [Redmine comparison](../../compare/redmine/index.md) |
 | Huly Platform (through its fork, Platform Collective) | A business application framework on many services | Huly is a multi-service platform. This project is one service over PostgreSQL |
 | [ProjectLibre](https://sourceforge.net/p/projectlibre/) | A desktop alternative to Microsoft Project, for one manager and one project | This project is a hosted, multi-user service with access control |
 
 ## Product comparisons
 
-Individual comparison pages: [Trello](../../../en-001/compare/trello/index.md), [Jira](../../../en-001/compare/jira/index.md), [Asana](../../../en-001/compare/asana/index.md), [Microsoft Project](../../../en-001/compare/microsoft-project/index.md), [Planview](../../../en-001/compare/planview/index.md), [Smartsheet](../../../en-001/compare/smartsheet/index.md), [Leantime](../../../en-001/compare/leantime/index.md), [Redmine](../../../en-001/compare/redmine/index.md), [ProjectLibre](../../../en-001/compare/projectlibre/index.md).
+Individual comparison pages: [Trello](../../compare/trello/index.md), [Jira](../../compare/jira/index.md), [Asana](../../compare/asana/index.md), [Microsoft Project](../../compare/microsoft-project/index.md), [Planview](../../compare/planview/index.md), [Smartsheet](../../compare/smartsheet/index.md), [Leantime](../../compare/leantime/index.md), [Redmine](../../compare/redmine/index.md), [ProjectLibre](../../compare/projectlibre/index.md).
 
 ## Interoperability
 

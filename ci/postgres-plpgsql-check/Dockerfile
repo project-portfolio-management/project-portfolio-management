@@ -6,7 +6,7 @@
 # which the official Alpine image would otherwise need clang and llvm-dev for, and which a checker has no use for). Every
 # build step is its own command under `set -e`, and the last line proves the extension was installed: a chain of `&&` hid a
 # failed build in the first attempt (2 December 2026).
-FROM docker.io/library/postgres:18-alpine@sha256:0115267ab5a509022df9319c77be365cef335adb71556c75f60f5360ee247e71
+FROM docker.io/library/postgres:19-alpine@sha256:cac45fb483caee3668946088a1c0532db89d5285c28dbfeac889b4068296e06f
 
 ARG PLPGSQL_CHECK_VERSION=2.11.1
 ARG PLPGSQL_CHECK_SHA256=351ea79e6f77f69099697a13a8db9f9bc26fefbcb5669f5d929d0f300ccf5d48

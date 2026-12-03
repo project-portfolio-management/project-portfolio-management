@@ -13,7 +13,7 @@ Project Portfolio Management es software de código abierto para registrar los p
 - **Control de acceso.** El inicio de sesión está activado de forma predeterminada, y el servicio no se ejecuta en producción con el inicio de sesión desactivado.
 - **Despliegue y licencias.** El software se aloja por cuenta propia y se ofrece bajo cinco licencias de código abierto. El trabajo se puede importar desde Jira, Asana y Microsoft Project.
 
-[Ver todos los beneficios](topics/beneficios/index.md)
+[Ver todos los beneficios](temas/beneficios/index.md)
 
 ## Áreas funcionales
 
@@ -24,19 +24,19 @@ Project Portfolio Management es software de código abierto para registrar los p
 - **Estrategia.** Recepción de trabajo, ideas, objetivos, metas y resultados clave, y escenarios.
 - **Gobernanza.** Riesgos, problemas, revisiones de puerta, escalamiento y paquetes mensuales de dirección.
 
-[Ver todas las funciones](topics/funciones/index.md)
+[Ver todas las funciones](temas/funciones/index.md)
 
 ## Usuarios previstos
 
 - **Oficinas de cartera.** Informes de programas y proyectos.
 - **Responsables de proyectos y de entrega.** Gestión de calendario, costes y riesgos.
 - **Integrantes de equipos.** Una vista personal del trabajo asignado.
-- **Altos directivos.** Las [fichas por función](for/) exponen lo que el software ofrece a cada función, sus límites y las decisiones que corresponden.
+- **Altos directivos.** Las [fichas por función](fichas-por-función/) exponen lo que el software ofrece a cada función, sus límites y las decisiones que corresponden.
 
 ## Estado actual
 
-El software está en una etapa temprana. Tiene una sola persona a cargo del mantenimiento, ninguna auditoría de terceros y ningún acuerdo de soporte. Lo que exigiría el uso en producción, punto por punto y con una estimación para cada uno, está en la página [camino a producción](path-to-production/index.md). Las limitaciones conocidas figuran en la [página de comparaciones](topics/comparaciones/index.md).
+El software está en una etapa temprana. Tiene una sola persona a cargo del mantenimiento, ninguna auditoría de terceros y ningún acuerdo de soporte. Lo que exigiría el uso en producción, punto por punto y con una estimación para cada uno, está en la página [camino a producción](camino-a-producción/index.md). Las limitaciones conocidas figuran en la [página de comparaciones](temas/comparaciones/index.md).
 
 ## Demostración
 
-Una demostración local usa una autoridad de transporte ficticia y requiere Git y Podman. Los pasos están en el [tutorial](topics/tutorial/index.md).
+Una demostración local usa una autoridad de transporte ficticia y requiere Git y Podman. Los pasos están en el [tutorial](temas/tutorial/index.md).

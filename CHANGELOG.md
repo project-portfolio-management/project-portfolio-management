@@ -19,6 +19,8 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 3 December
 
+- **LOC-3 and LOC-4 for `es-001`, `es-mx` and `es-es`.** Nine comparison pages in Spanish for the base, and the two regional variants made from it by the word substitutions their existing pages show (cartera/portafolio with agreement; clave/coste/notificar/ordenador/planificación); the folders named in Spanish. Not done: the other 35 locales; the Spanish is an unreviewed machine draft.
+
 - **LOC-3 and LOC-4 for `ar-001`, `ar-eg` and `ar-dz`.** Nine comparison pages in Modern Standard Arabic and the folders named in Arabic (`ar-eg` and `ar-dz` are exact copies). Not done: the other 38 locales; the Arabic is an unreviewed machine draft; right-to-left layout of the new pages was checked by the site's existing mirroring tests and not by a reader.
 
 - **LOC-3 and LOC-4 for `cy-gb`, `cy-001` and `cy-ar`.** Nine comparison pages in Welsh and the folders named in Welsh (`cy-001` and `cy-ar` are exact copies). Not done: the other 41 locales; the Welsh is an unreviewed machine draft, as the repository's Welsh pages are until a speaker reviews them (`governance/welsh-translation-review.csv`).

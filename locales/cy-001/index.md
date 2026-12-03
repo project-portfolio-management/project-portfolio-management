@@ -13,7 +13,7 @@ Meddalwedd cod agored yw Rheoli Portffolio Prosiectau ar gyfer cofnodi'r cynllun
 - **Rheoli mynediad.** Mae mewngofnodi ymlaen yn ddiofyn, ac nid yw'r gwasanaeth yn rhedeg wrth gynhyrchu gyda mewngofnodi wedi'i ddiffodd.
 - **Defnyddio a thrwyddedu.** Mae'r feddalwedd yn cael ei hunan-letya a'i chynnig dan bum trwydded cod agored. Gellir mewnforio gwaith o Jira, Asana a Microsoft Project.
 
-[Gweld yr holl fanteision](topics/manteision/index.md)
+[Gweld yr holl fanteision](pynciau/manteision/index.md)
 
 ## Meysydd swyddogaethol
 
@@ -24,19 +24,19 @@ Meddalwedd cod agored yw Rheoli Portffolio Prosiectau ar gyfer cofnodi'r cynllun
 - **Strategaeth.** Derbyn gwaith, syniadau, amcanion, nodau a chanlyniadau allweddol, a senarios.
 - **Llywodraethu.** Risgiau, materion, adolygiadau giât, uwchgyfeirio a phecynnau misol i gyfarwyddwyr.
 
-[Gweld yr holl nodweddion](topics/nodweddion/index.md)
+[Gweld yr holl nodweddion](pynciau/nodweddion/index.md)
 
 ## Defnyddwyr bwriedig
 
 - **Swyddfeydd portffolio.** Adrodd ar draws rhaglenni a phrosiectau.
 - **Rheolwyr prosiect a chyflawni.** Rheoli amserlenni, cost a risg.
 - **Aelodau tîm.** Golwg bersonol ar y gwaith a neilltuwyd.
-- **Uwch arweinwyr.** Mae'r [briffiau rôl](for/) yn nodi'r hyn y mae'r feddalwedd yn ei ddarparu i bob rôl, ei chyfyngiadau, a'r penderfyniadau sydd eu hangen.
+- **Uwch arweinwyr.** Mae'r [briffiau rôl](briffiau-rôl/) yn nodi'r hyn y mae'r feddalwedd yn ei ddarparu i bob rôl, ei chyfyngiadau, a'r penderfyniadau sydd eu hangen.
 
 ## Statws presennol
 
-Mae'r feddalwedd ar gam cynnar. Mae ganddi un cynhaliwr, dim archwiliad trydydd parti a dim cytundeb cymorth. Mae'r hyn y byddai defnydd cynhyrchu yn ei olygu, fesul eitem gydag amcangyfrif ar gyfer pob un, ar y dudalen [llwybr i gynhyrchu](path-to-production/index.md). Rhestrir y cyfyngiadau hysbys ar y [dudalen gymariaethau](topics/cymariaethau/index.md).
+Mae'r feddalwedd ar gam cynnar. Mae ganddi un cynhaliwr, dim archwiliad trydydd parti a dim cytundeb cymorth. Mae'r hyn y byddai defnydd cynhyrchu yn ei olygu, fesul eitem gydag amcangyfrif ar gyfer pob un, ar y dudalen [llwybr i gynhyrchu](y-llwybr-i-gynhyrchu/index.md). Rhestrir y cyfyngiadau hysbys ar y [dudalen gymariaethau](pynciau/cymariaethau/index.md).
 
 ## Arddangosiad
 
-Mae arddangosiad lleol yn defnyddio awdurdod trafnidiaeth ffug ac mae angen Git a Podman arno. Mae'r camau yn y [tiwtorial](topics/tiwtorial/index.md).
+Mae arddangosiad lleol yn defnyddio awdurdod trafnidiaeth ffug ac mae angen Git a Podman arno. Mae'r camau yn y [tiwtorial](pynciau/tiwtorial/index.md).

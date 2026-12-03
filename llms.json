@@ -837,112 +837,112 @@
       "links": [
         {
           "title": "Chief executive officer (cy-001)",
-          "path": "locales/cy-001/for/chief-executive-officer/index.md",
+          "path": "locales/cy-001/briffiau-rôl/prif-swyddog-gweithredol/index.md",
           "description": "Chief executive officer guide, locale cy-001"
         },
         {
           "title": "Chief information officer (cy-001)",
-          "path": "locales/cy-001/for/chief-information-officer/index.md",
+          "path": "locales/cy-001/briffiau-rôl/prif-swyddog-gwybodaeth/index.md",
           "description": "Chief information officer guide, locale cy-001"
         },
         {
           "title": "Chief legal officer (cy-001)",
-          "path": "locales/cy-001/for/chief-legal-officer/index.md",
+          "path": "locales/cy-001/briffiau-rôl/prif-swyddog-cyfreithiol/index.md",
           "description": "Chief legal officer guide, locale cy-001"
         },
         {
           "title": "Chief operating officer (cy-001)",
-          "path": "locales/cy-001/for/chief-operating-officer/index.md",
+          "path": "locales/cy-001/briffiau-rôl/prif-swyddog-gweithrediadau/index.md",
           "description": "Chief operating officer guide, locale cy-001"
         },
         {
           "title": "Chief people officer (cy-001)",
-          "path": "locales/cy-001/for/chief-people-officer/index.md",
+          "path": "locales/cy-001/briffiau-rôl/prif-swyddog-pobl/index.md",
           "description": "Chief people officer guide, locale cy-001"
         },
         {
           "title": "Chief risk officer (cy-001)",
-          "path": "locales/cy-001/for/chief-risk-officer/index.md",
+          "path": "locales/cy-001/briffiau-rôl/prif-swyddog-risg/index.md",
           "description": "Chief risk officer guide, locale cy-001"
         },
         {
           "title": "Chief security officer (cy-001)",
-          "path": "locales/cy-001/for/chief-security-officer/index.md",
+          "path": "locales/cy-001/briffiau-rôl/prif-swyddog-diogelwch/index.md",
           "description": "Chief security officer guide, locale cy-001"
         },
         {
           "title": "Chief strategy officer (cy-001)",
-          "path": "locales/cy-001/for/chief-strategy-officer/index.md",
+          "path": "locales/cy-001/briffiau-rôl/prif-swyddog-strategaeth/index.md",
           "description": "Chief strategy officer guide, locale cy-001"
         },
         {
           "title": "Chief technology officer (cy-001)",
-          "path": "locales/cy-001/for/chief-technology-officer/index.md",
+          "path": "locales/cy-001/briffiau-rôl/prif-swyddog-technoleg/index.md",
           "description": "Chief technology officer guide, locale cy-001"
         },
         {
           "title": "Governance risk compliance (cy-001)",
-          "path": "locales/cy-001/for/governance-risk-compliance/index.md",
+          "path": "locales/cy-001/briffiau-rôl/llywodraethu-risg-cydymffurfiaeth/index.md",
           "description": "Governance risk compliance guide, locale cy-001"
         },
         {
           "title": "Independent security tester (cy-001)",
-          "path": "locales/cy-001/for/independent-security-tester/index.md",
+          "path": "locales/cy-001/briffiau-rôl/profi-diogelwch-annibynnol/index.md",
           "description": "Independent security tester guide, locale cy-001"
         },
         {
           "title": "Chief executive officer (cy-gb)",
-          "path": "locales/cy-gb/for/chief-executive-officer/index.md",
+          "path": "locales/cy-gb/briffiau-rôl/prif-swyddog-gweithredol/index.md",
           "description": "Chief executive officer guide, locale cy-gb"
         },
         {
           "title": "Chief information officer (cy-gb)",
-          "path": "locales/cy-gb/for/chief-information-officer/index.md",
+          "path": "locales/cy-gb/briffiau-rôl/prif-swyddog-gwybodaeth/index.md",
           "description": "Chief information officer guide, locale cy-gb"
         },
         {
           "title": "Chief legal officer (cy-gb)",
-          "path": "locales/cy-gb/for/chief-legal-officer/index.md",
+          "path": "locales/cy-gb/briffiau-rôl/prif-swyddog-cyfreithiol/index.md",
           "description": "Chief legal officer guide, locale cy-gb"
         },
         {
           "title": "Chief operating officer (cy-gb)",
-          "path": "locales/cy-gb/for/chief-operating-officer/index.md",
+          "path": "locales/cy-gb/briffiau-rôl/prif-swyddog-gweithrediadau/index.md",
           "description": "Chief operating officer guide, locale cy-gb"
         },
         {
           "title": "Chief people officer (cy-gb)",
-          "path": "locales/cy-gb/for/chief-people-officer/index.md",
+          "path": "locales/cy-gb/briffiau-rôl/prif-swyddog-pobl/index.md",
           "description": "Chief people officer guide, locale cy-gb"
         },
         {
           "title": "Chief risk officer (cy-gb)",
-          "path": "locales/cy-gb/for/chief-risk-officer/index.md",
+          "path": "locales/cy-gb/briffiau-rôl/prif-swyddog-risg/index.md",
           "description": "Chief risk officer guide, locale cy-gb"
         },
         {
           "title": "Chief security officer (cy-gb)",
-          "path": "locales/cy-gb/for/chief-security-officer/index.md",
+          "path": "locales/cy-gb/briffiau-rôl/prif-swyddog-diogelwch/index.md",
           "description": "Chief security officer guide, locale cy-gb"
         },
         {
           "title": "Chief strategy officer (cy-gb)",
-          "path": "locales/cy-gb/for/chief-strategy-officer/index.md",
+          "path": "locales/cy-gb/briffiau-rôl/prif-swyddog-strategaeth/index.md",
           "description": "Chief strategy officer guide, locale cy-gb"
         },
         {
           "title": "Chief technology officer (cy-gb)",
-          "path": "locales/cy-gb/for/chief-technology-officer/index.md",
+          "path": "locales/cy-gb/briffiau-rôl/prif-swyddog-technoleg/index.md",
           "description": "Chief technology officer guide, locale cy-gb"
         },
         {
           "title": "Governance risk compliance (cy-gb)",
-          "path": "locales/cy-gb/for/governance-risk-compliance/index.md",
+          "path": "locales/cy-gb/briffiau-rôl/llywodraethu-risg-cydymffurfiaeth/index.md",
           "description": "Governance risk compliance guide, locale cy-gb"
         },
         {
           "title": "Independent security tester (cy-gb)",
-          "path": "locales/cy-gb/for/independent-security-tester/index.md",
+          "path": "locales/cy-gb/briffiau-rôl/profi-diogelwch-annibynnol/index.md",
           "description": "Independent security tester guide, locale cy-gb"
         },
         {
@@ -1497,22 +1497,22 @@
         },
         {
           "title": "Site topic manteision (cy-gb)",
-          "path": "locales/cy-gb/topics/manteision/index.md",
+          "path": "locales/cy-gb/pynciau/manteision/index.md",
           "description": "A public site page in Welsh"
         },
         {
           "title": "Site topic nodweddion (cy-gb)",
-          "path": "locales/cy-gb/topics/nodweddion/index.md",
+          "path": "locales/cy-gb/pynciau/nodweddion/index.md",
           "description": "A public site page in Welsh"
         },
         {
           "title": "Site topic cymariaethau (cy-gb)",
-          "path": "locales/cy-gb/topics/cymariaethau/index.md",
+          "path": "locales/cy-gb/pynciau/cymariaethau/index.md",
           "description": "A public site page in Welsh"
         },
         {
           "title": "Site topic tiwtorial (cy-gb)",
-          "path": "locales/cy-gb/topics/tiwtorial/index.md",
+          "path": "locales/cy-gb/pynciau/tiwtorial/index.md",
           "description": "A public site page in Welsh"
         },
         {
@@ -1522,22 +1522,22 @@
         },
         {
           "title": "Site topic manteision (cy-001)",
-          "path": "locales/cy-001/topics/manteision/index.md",
+          "path": "locales/cy-001/pynciau/manteision/index.md",
           "description": "A public site page in Welsh"
         },
         {
           "title": "Site topic nodweddion (cy-001)",
-          "path": "locales/cy-001/topics/nodweddion/index.md",
+          "path": "locales/cy-001/pynciau/nodweddion/index.md",
           "description": "A public site page in Welsh"
         },
         {
           "title": "Site topic cymariaethau (cy-001)",
-          "path": "locales/cy-001/topics/cymariaethau/index.md",
+          "path": "locales/cy-001/pynciau/cymariaethau/index.md",
           "description": "A public site page in Welsh"
         },
         {
           "title": "Site topic tiwtorial (cy-001)",
-          "path": "locales/cy-001/topics/tiwtorial/index.md",
+          "path": "locales/cy-001/pynciau/tiwtorial/index.md",
           "description": "A public site page in Welsh"
         },
         {

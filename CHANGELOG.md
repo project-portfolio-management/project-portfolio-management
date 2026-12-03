@@ -19,6 +19,8 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 3 December
 
+- **Hindi and Bengali comparison links no longer carry a heading anchor.** CI's offline link check (lychee) could not find the site's anchor for the "known limitations" heading in 54 Hindi and Bengali pages, because the site drops combining marks from heading ids and lychee keeps them. The 54 links now open the page. Not fixed: the two rules still disagree for Indic scripts (owner decision, in `tasks.md`).
+
 - **LOC-3 and LOC-4 for `it-it` and `it-001`.** Nine comparison pages in Italian and the folders named in Italian (`it-001` is an exact copy but for one existing URL). This finishes the nine pages and the translated folders for every locale in the list. Not done: LOC-5, LOC-6 and LOC-7; every translation is an unreviewed machine draft.
 
 - **LOC-3 and LOC-4 for `da-001`.** Nine comparison pages in Danish and the folders named in Danish. Not done: the last 2 locales (`it-it`, `it-001`); the Danish is an unreviewed machine draft.

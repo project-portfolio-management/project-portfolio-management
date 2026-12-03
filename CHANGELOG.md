@@ -19,6 +19,8 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 3 December
 
+- **LOC-7: the 54 locales published and opened.** Published the site (`make publish-github-pages`); every locale's home, sitemap and every sitemap address answers 200, and a real browser rendered each locale's home and comparison page without a console error (108 pages). Not checked: how any page looks, the bidirectional order of mixed-script text, the live picker bar, and every live link.
+
 - **LOC-6: the hero's "Translations:" word and the home titles.** Spanish, Italian, French and German said "Language" in the hero's translations sentence; they now say Traducciones, Traduzioni, Traductions and Übersetzungen. The German, Danish and Italian home pages kept the English product name as heading and title; they are now Projektportfoliomanagement, Projektporteføljestyring and Gestione del portafoglio progetti. A site test covers both. Not done: the CLDR 49 word for "Translations" was not read from CLDR (no data here), so each is the ordinary translation, unreviewed.
 
 - **LOC-5, site side: `/sitemap.xml` is a sitemap index.** It lists one sitemap for each locale and `/sitemap-site.xml` for the pages that belong to no locale (spec `github-pages-site.md`, README, and the site test, which also checks the 50 MB and 50,000-address limits). Not done: `hreflang` alternates in the site's own sitemaps; whether a locale's file should be named `sitemap-<locale>.xml` (they are `/<locale>/sitemap.xml`).

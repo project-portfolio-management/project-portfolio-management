@@ -14,6 +14,8 @@ import {
   TOPIC_KEYS,
   briefsRoute,
   compareRoute,
+  hasPage,
+  pagePath,
   pathRoute,
   productRoute,
   roleRoute,
@@ -26,6 +28,10 @@ const THEMES = readdirSync("node_modules/@lilydesignsystem/themes/dist")
   .filter((f) => f.endsWith(".css"))
   .map((f) => f.replace(/\.css$/, ""));
 const PICKERS = ["Pages", "Search this site", "Theme", "Language", "Time zone", "Text size", "Share this page"];
+
+/** A URL regexp: ends with one of these routes (the picker may choose either locale of a language). A folder name may be in any script. */
+const endsWith = (...routes: string[]) =>
+  new RegExp(`(${routes.map((r) => encodeURI(r).replace(/[.*+?^${}()|[\]\\/]/g, "\\$&")).join("|")})$`);
 
 const docRoutes = DOC_PAGES.map((d) => `/${d.slug}/`);
 const homeRoutes = ["/", ...HOME_LOCALES.map((l) => `/${l}/`)];
@@ -91,7 +97,7 @@ for (const route of audited)
     });
 
 test("a brief's html carries its locale; a document is English", async ({ page }) => {
-  await page.goto("/cy-gb/for/chief-risk-officer/");
+  await page.goto(roleRoute("cy-gb", "chief-risk-officer"));
   await expect(page.locator("html")).toHaveAttribute("lang", "cy-GB");
   await expect(page.locator("html")).toHaveAttribute("dir", "ltr");
   await page.goto("/install/");
@@ -99,10 +105,10 @@ test("a brief's html carries its locale; a document is English", async ({ page }
 });
 
 test("the locale switcher opens the same brief in the chosen locale", async ({ page }) => {
-  await open(page, "/en-gb/for/chief-risk-officer/", "light");
+  await open(page, roleRoute("en-gb", "chief-risk-officer"), "light");
   await page.getByRole("button", { name: "Language" }).click();
   await page.locator('.locale-picker-option[lang="cy-GB"], .locale-picker-option').filter({ hasText: /Cymraeg|Welsh/ }).first().click();
-  await expect(page).toHaveURL(/\/cy-(gb|001)\/for\/chief-risk-officer\/$/);
+  await expect(page).toHaveURL(endsWith(roleRoute("cy-gb", "chief-risk-officer"), roleRoute("cy-001", "chief-risk-officer")));
   await expect(page.locator("html")).toHaveAttribute("lang", /^cy-/);
   await expect(page.locator("h1").first()).toContainText("Risg");
 });
@@ -142,23 +148,23 @@ test("on a document the locale picker changes the site's words, stays put, and i
   await expect(page.getByRole("link", { name: "Nodweddion" }).first()).toBeVisible();
   await expect(page.locator(".picker-bar").getByRole("button", { name: "Thema" })).toBeVisible();
   await page.getByRole("link", { name: "Briffiau rôl" }).click();
-  await expect(page).toHaveURL(/\/cy-(gb|001)\/for\/$/);
+  await expect(page).toHaveURL(endsWith(briefsRoute("cy-gb"), briefsRoute("cy-001")));
 
   await chooseLocale(page, "Iaith", /中文|Chinese/);
-  await expect(page).toHaveURL(/\/zh-(cn|001)\/for\/$/);
+  await expect(page).toHaveURL(endsWith(briefsRoute("zh-cn"), briefsRoute("zh-001")));
   await expect(page.locator("h1").first()).toHaveText("角色简报");
   await expect(page.locator("html")).toHaveAttribute("lang", /^zh/);
 });
 
 test("a brief's page is prerendered with the site's words in its language", async ({ request }) => {
   const words = async (route: string) => (await request.get(route)).text();
-  expect(await words("/cy-gb/for/")).toContain("Briffiau rôl");
-  expect(await words("/zh-cn/for/chief-risk-officer/")).toContain("所有角色简报");
-  expect(await words("/en-gb/for/")).toContain("Role briefs");
-  expect(await words("/hi-in/for/")).toContain("भूमिका सारांश");
-  expect(await words("/hi-in/for/")).toMatch(/<header[^>]*lang="hi-IN"/);
-  expect(await words("/ar-001/for/")).toContain("موجزات الأدوار");
-  expect(await words("/ar-001/for/")).toMatch(/<header[^>]*lang="ar-001"/);
+  expect(await words(briefsRoute("cy-gb"))).toContain("Briffiau rôl");
+  expect(await words(roleRoute("zh-cn", "chief-risk-officer"))).toContain("所有角色简报");
+  expect(await words(briefsRoute("en-gb"))).toContain("Role briefs");
+  expect(await words(briefsRoute("hi-in"))).toContain("भूमिका सारांश");
+  expect(await words(briefsRoute("hi-in"))).toMatch(/<header[^>]*lang="hi-IN"/);
+  expect(await words(briefsRoute("ar-001"))).toContain("موجزات الأدوار");
+  expect(await words(briefsRoute("ar-001"))).toMatch(/<header[^>]*lang="ar-001"/);
 });
 
 test("a chosen language reaches the search page, and a word with no storage still works", async ({ page }) => {
@@ -169,7 +175,7 @@ test("a chosen language reaches the search page, and a word with no storage stil
   await expect(page.locator("main [lang]").first()).toHaveAttribute("lang", /^zh/);
 });
 
-for (const route of ["/", "/install/", "/search/", "/en-gb/for/", "/en-us/for/chief-risk-officer/"])
+for (const route of ["/", "/install/", "/search/", briefsRoute("en-gb"), roleRoute("en-us", "chief-risk-officer")])
   test(`${route} has the full picker bar, in order`, async ({ page }) => {
     await open(page, route, "light");
     const buttons = page.locator(".picker-bar").getByRole("button");
@@ -444,7 +450,7 @@ test("a home page's and a topic's source files follow the rule", () => {
   };
   for (const locale of HOME_LOCALES) {
     check(`${root}/${locale}`, "home");
-    for (const key of TOPIC_KEYS) check(`${root}/${locale}/topics/${topicSlug(locale, key)}`, key);
+    for (const key of TOPIC_KEYS) check(`${root}/${locale}/${pagePath(locale, "topics")}/${topicSlug(locale, key)}`, key);
   }
   for (const [key, ids] of peers) expect(ids.size, key).toBe(1);
   expect(new Set([...peers.values()].flatMap((ids) => [...ids])).size).toBe(peers.size);
@@ -452,7 +458,7 @@ test("a home page's and a topic's source files follow the rule", () => {
   for (const [from, to] of [["cy-gb", "cy-001"], ["hi-in", "hi-001"], ["zh-cn", "zh-001"]] as const) {
     expect(readFileSync(`${root}/${from}/index.md`, "utf8")).toBe(readFileSync(`${root}/${to}/index.md`, "utf8"));
     for (const key of TOPIC_KEYS) {
-      const path = (l: string) => `${root}/${l}/topics/${topicSlug(l, key)}/index.md`;
+      const path = (l: string) => `${root}/${l}/${pagePath(l, "topics")}/${topicSlug(l, key)}/index.md`;
       expect(readFileSync(path(from), "utf8"), key).toBe(readFileSync(path(to), "utf8"));
     }
   }
@@ -463,7 +469,7 @@ test("a home page's and a topic's source files follow the rule", () => {
 
 test("the English dialects spell as the rule asks", () => {
   const read = (l: string) =>
-    [`../locales/${l}/index.md`, ...TOPIC_KEYS.map((k) => `../locales/${l}/topics/${k}/index.md`)]
+    [`../locales/${l}/index.md`, ...TOPIC_KEYS.map((k) => `../locales/${l}/${pagePath(l, "topics")}/${k}/index.md`)]
       .map((f) => readFileSync(f, "utf8"))
       .join("\n");
   expect(read("en-us")).not.toMatch(/organis|programme|licence|levelling/i);
@@ -538,10 +544,18 @@ test("a comparison page keeps the honest parts", async ({ page }) => {
 });
 
 test("the comparisons page leads to every product, and the comparison list has them", async ({ page }) => {
-  for (const route of [compareRoute("en-001"), "/en-001/comparisons/", "/cy-gb/cymariaethau/", "/zh-cn/比较/"]) {
+  // A locale's comparisons page links to its own product pages, or to en-001's where the locale has none yet.
+  for (const [route, locale] of [
+    [compareRoute("en-001"), "en-001"],
+    ["/en-001/comparisons/", "en-001"],
+    ["/cy-gb/cymariaethau/", "cy-gb"],
+    ["/zh-cn/比较/", "zh-cn"],
+  ] as const) {
     await page.goto(route);
-    for (const product of COMPARE_PRODUCTS)
-      await expect(page.locator(`main a[href$="/compare/${product}/"]`).first(), `${route} ${product}`).toBeVisible();
+    for (const product of COMPARE_PRODUCTS) {
+      const expected = hasPage(locale, `compare/${product}`) ? productRoute(locale, product) : productRoute("en-001", product);
+      await expect(page.locator(`main a[href$="${encodeURI(expected)}"]`).first(), `${route} ${product}`).toBeVisible();
+    }
   }
 });
 
@@ -571,7 +585,7 @@ test("links between the site's own documents stay on the site; others go to the 
   );
 });
 
-for (const route of ["/", "/readme/", "/en-gb/for/", "/zh-cn/for/chief-executive-officer/"])
+for (const route of ["/", "/readme/", briefsRoute("en-gb"), roleRoute("zh-cn", "chief-executive-officer")])
   for (const scheme of ["light", "dark"] as const)
     test(`${route} under dir=rtl mirrors without overflow and passes axe (${scheme})`, async ({ page }) => {
       await open(page, route, scheme);
@@ -591,7 +605,7 @@ for (const route of ["/", "/readme/", "/en-gb/for/", "/zh-cn/for/chief-executive
     });
 
 // Arabic is right to left for real, not forced: from the prerendered HTML, before any script runs.
-for (const route of ["/ar-001/", "/ar-001/المزايا/", "/ar-001/for/", "/ar-001/for/chief-risk-officer/"])
+for (const route of ["/ar-001/", "/ar-001/المزايا/", briefsRoute("ar-001"), roleRoute("ar-001", "chief-risk-officer")])
   for (const scheme of ["light", "dark"] as const)
     test(`${route} is right to left (${scheme})`, async ({ page, request }) => {
       expect(await (await request.get(encodeURI(route))).text()).toMatch(/<html lang="ar-001" dir="rtl">/);
@@ -643,7 +657,7 @@ test("the deploy keeps the .well-known directory", () => {
 
 test("at phone width no page scrolls sideways", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  for (const route of [...docRoutes, "/en-gb/for/", "/hi-in/for/chief-technology-officer/", "/search/?portfolio"]) {
+  for (const route of [...docRoutes, briefsRoute("en-gb"), roleRoute("hi-in", "chief-technology-officer"), "/search/?portfolio"]) {
     await page.goto(route);
     const overflow = await page.evaluate(
       () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
@@ -653,7 +667,7 @@ test("at phone width no page scrolls sideways", async ({ page }) => {
 });
 
 test("no element carries a style attribute (the CSP allows only SvelteKit's announcer)", async ({ page }) => {
-  for (const route of ["/", "/spec/", "/cy-001/for/chief-legal-officer/"]) {
+  for (const route of ["/", "/spec/", roleRoute("cy-001", "chief-legal-officer")]) {
     await open(page, route, "dark");
     const styled = await page.evaluate(() =>
       [...document.querySelectorAll("[style]")]
@@ -666,7 +680,7 @@ test("no element carries a style attribute (the CSP allows only SvelteKit's anno
 
 /** The readiness items of a path-to-production page's Markdown: `- **Title** — NN%. Text`. */
 function readinessItems(locale: string): { title: string; percent: number }[] {
-  const md = readFileSync(`../locales/${locale}/path-to-production/index.md`, "utf8");
+  const md = readFileSync(`../locales/${locale}/${pagePath(locale, "path-to-production")}/index.md`, "utf8");
   return [...md.matchAll(/^- \*\*([^*]+)\*\* — (\d{1,3})%\. /gm)].map((m) => ({
     title: m[1] ?? "",
     percent: Number(m[2]),
@@ -680,7 +694,7 @@ test("every path-to-production page gives each item a slider that starts at its 
     const items = readinessItems(locale);
     // Every locale lists the same items with the same estimates, in the same order.
     expect(items.map((i) => i.percent), locale).toEqual(english.map((i) => i.percent));
-    await page.goto(`/${locale}/path-to-production/`);
+    await page.goto(pathRoute(locale));
     const sliders = page.locator("main input[type=range]");
     await expect(sliders, locale).toHaveCount(items.length);
     for (const [n, item] of items.entries()) {
@@ -712,7 +726,7 @@ test("moving a readiness slider changes only the reader's figure, and it is not 
 test("the locale switcher opens the path to production in the chosen locale", async ({ page }) => {
   await open(page, "/en-gb/path-to-production/", "light");
   await chooseLocale(page, "Language", /中文/);
-  await expect(page).toHaveURL(/\/zh-(cn|001)\/path-to-production\/$/);
+  await expect(page).toHaveURL(endsWith(pathRoute("zh-cn"), pathRoute("zh-001")));
   await expect(page.locator("h1").first()).toHaveText("通往生产之路");
   await expect(page.locator("main input[type=range]").first()).toHaveValue("0");
 });
@@ -735,12 +749,12 @@ test("the path to production opens in German, Spanish and French, with their own
     ["es-001", "es-001", "Camino a producción"],
     ["fr-001", "fr-001", "Chemin vers la production"],
   ] as const) {
-    await page.goto(`/${locale}/path-to-production/`);
+    await page.goto(pathRoute(locale));
     await expect(page.locator("html")).toHaveAttribute("lang", lang);
     await expect(page.locator("h1").first()).toHaveText(heading);
   }
   await open(page, "/en-001/path-to-production/", "light");
   await chooseLocale(page, "Language", /^Deutsch$/);
-  await expect(page).toHaveURL(/\/de-001\/path-to-production\/$/);
+  await expect(page).toHaveURL(endsWith(pathRoute("de-001")));
   await expect(page.locator("h1").first()).toHaveText("Weg in den Produktivbetrieb");
 });

@@ -13,7 +13,7 @@ Projektportföljhantering (Project Portfolio Management) är programvara med öp
 - **Åtkomstkontroll.** Inloggning är på som standard, och tjänsten körs inte i produktion med inloggningen avstängd.
 - **Driftsättning och licensiering.** Programvaran driftas av dig själv och erbjuds under fem licenser med öppen källkod. Arbete kan importeras från Jira, Asana och Microsoft Project.
 
-[Visa alla fördelar](topics/fördelar/index.md)
+[Visa alla fördelar](ämnen/fördelar/index.md)
 
 ## Funktionsområden
 
@@ -24,19 +24,19 @@ Projektportföljhantering (Project Portfolio Management) är programvara med öp
 - **Strategi.** Intag av arbete, idéer, mål och nyckelresultat samt scenarier.
 - **Styrning.** Risker, problem, grindgranskningar, eskalering och månatliga direktionspaket.
 
-[Visa alla funktioner](topics/funktioner/index.md)
+[Visa alla funktioner](ämnen/funktioner/index.md)
 
 ## Avsedda användare
 
 - **Portföljkontor.** Rapportering över program och projekt.
 - **Projekt- och leveranschefer.** Schemaläggning samt kostnads- och riskhantering.
 - **Teammedlemmar.** En personlig vy över tilldelat arbete.
-- **Ledande befattningshavare.** [Rollsammanfattningarna](for/) beskriver vad programvaran ger för varje roll, dess begränsningar och de beslut som krävs.
+- **Ledande befattningshavare.** [Rollsammanfattningarna](rollsammanfattningar/) beskriver vad programvaran ger för varje roll, dess begränsningar och de beslut som krävs.
 
 ## Nuläge
 
-Programvaran är i ett tidigt skede. Den har en enda underhållare, ingen tredjepartsgranskning och inget supportavtal. Vad produktionsanvändning skulle kräva, punkt för punkt med en uppskattning för var och en, finns på sidan [Vägen till produktion](path-to-production/index.md). Kända begränsningar anges på [jämförelsesidan](topics/jämförelser/index.md).
+Programvaran är i ett tidigt skede. Den har en enda underhållare, ingen tredjepartsgranskning och inget supportavtal. Vad produktionsanvändning skulle kräva, punkt för punkt med en uppskattning för var och en, finns på sidan [Vägen till produktion](vägen-till-produktion/index.md). Kända begränsningar anges på [jämförelsesidan](ämnen/jämförelser/index.md).
 
 ## Demonstration
 
-En lokal demonstration använder en fiktiv transportmyndighet och kräver Git och Podman. Stegen finns i [handledningen](topics/handledning/index.md).
+En lokal demonstration använder en fiktiv transportmyndighet och kräver Git och Podman. Stegen finns i [handledningen](ämnen/handledning/index.md).

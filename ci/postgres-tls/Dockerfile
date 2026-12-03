@@ -3,7 +3,7 @@
 # `openssl`, and an entrypoint that makes a self-signed certificate on first start. The service uses sslmode=require:
 # the connection is encrypted, but the certificate is not checked, which is enough on the stack's own network and no
 # more. A database elsewhere should have a certificate the service can verify (sslmode=verify-full).
-FROM docker.io/library/postgres:18-alpine@sha256:0115267ab5a509022df9319c77be365cef335adb71556c75f60f5360ee247e71
+FROM docker.io/library/postgres:19-alpine@sha256:cac45fb483caee3668946088a1c0532db89d5285c28dbfeac889b4068296e06f
 
 RUN apk add --no-cache openssl
 

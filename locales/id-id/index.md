@@ -13,7 +13,7 @@ Manajemen Portofolio Proyek adalah perangkat lunak sumber terbuka untuk mencatat
 - **Kontrol akses.** Login aktif secara bawaan, dan layanan tidak berjalan di produksi dengan login dimatikan.
 - **Penerapan dan lisensi.** Perangkat lunak ini di-host sendiri dan ditawarkan di bawah lima lisensi sumber terbuka. Pekerjaan dapat diimpor dari Jira, Asana, dan Microsoft Project.
 
-[Lihat semua manfaat](topics/manfaat/index.md)
+[Lihat semua manfaat](topik/manfaat/index.md)
 
 ## Area fungsional
 
@@ -24,19 +24,19 @@ Manajemen Portofolio Proyek adalah perangkat lunak sumber terbuka untuk mencatat
 - **Strategi.** Penerimaan pekerjaan, gagasan, sasaran, tujuan dan hasil kunci, serta skenario.
 - **Tata kelola.** Risiko, isu, tinjauan gerbang, eskalasi, dan paket direktur bulanan.
 
-[Lihat semua fitur](topics/fitur/index.md)
+[Lihat semua fitur](topik/fitur/index.md)
 
 ## Pengguna yang dituju
 
 - **Kantor portofolio.** Pelaporan lintas program dan proyek.
 - **Manajer proyek dan pelaksanaan.** Pengelolaan jadwal, biaya, dan risiko.
 - **Anggota tim.** Tampilan pribadi atas pekerjaan yang ditugaskan.
-- **Pimpinan senior.** [Ringkasan peran](for/) menjelaskan apa yang disediakan perangkat lunak untuk setiap peran, batasannya, dan keputusan yang diperlukan.
+- **Pimpinan senior.** [Ringkasan peran](ringkasan-peran/) menjelaskan apa yang disediakan perangkat lunak untuk setiap peran, batasannya, dan keputusan yang diperlukan.
 
 ## Status saat ini
 
-Perangkat lunak ini masih pada tahap awal. Ia memiliki satu pemelihara, belum diaudit pihak ketiga, dan tidak ada perjanjian dukungan. Apa saja yang diperlukan untuk penggunaan produksi, butir demi butir dengan perkiraan untuk masing-masing, ada di halaman [jalan menuju produksi](path-to-production/index.md). Keterbatasan yang diketahui tercantum di [halaman perbandingan](topics/perbandingan/index.md).
+Perangkat lunak ini masih pada tahap awal. Ia memiliki satu pemelihara, belum diaudit pihak ketiga, dan tidak ada perjanjian dukungan. Apa saja yang diperlukan untuk penggunaan produksi, butir demi butir dengan perkiraan untuk masing-masing, ada di halaman [jalan menuju produksi](jalan-menuju-produksi/index.md). Keterbatasan yang diketahui tercantum di [halaman perbandingan](topik/perbandingan/index.md).
 
 ## Demonstrasi
 
-Demonstrasi lokal memakai otoritas transportasi fiktif dan memerlukan Git dan Podman. Langkah-langkahnya ada di [tutorial](topics/tutorial/index.md).
+Demonstrasi lokal memakai otoritas transportasi fiktif dan memerlukan Git dan Podman. Langkah-langkahnya ada di [tutorial](topik/tutorial/index.md).

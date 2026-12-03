@@ -13,7 +13,7 @@ Project Portfolio Management è un software open source per registrare i piani c
 - **Controllo degli accessi.** L'accesso con credenziali è attivo per impostazione predefinita, e il servizio non funziona in produzione con l'accesso disattivato.
 - **Distribuzione e licenze.** Il software è ospitato in proprio ed è offerto con cinque licenze open source. Il lavoro si può importare da Jira, Asana e Microsoft Project.
 
-[Tutti i vantaggi](topics/vantaggi/index.md)
+[Tutti i vantaggi](argomenti/vantaggi/index.md)
 
 ## Aree funzionali
 
@@ -24,19 +24,19 @@ Project Portfolio Management è un software open source per registrare i piani c
 - **Strategia.** Accoglienza del lavoro, idee, obiettivi, traguardi e risultati chiave, e scenari.
 - **Governance.** Rischi, problemi, revisioni di passaggio, escalation e pacchetti mensili per la direzione.
 
-[Tutte le funzionalità](topics/funzionalità/index.md)
+[Tutte le funzionalità](argomenti/funzionalità/index.md)
 
 ## Utenti previsti
 
 - **Uffici di portafoglio.** Reporting su programmi e progetti.
 - **Responsabili di progetto e di consegna.** Pianificazione, gestione dei costi e dei rischi.
 - **Membri del team.** Una vista personale del lavoro assegnato.
-- **Dirigenti.** Le [schede per ruolo](for/) indicano che cosa il software offre a ciascun ruolo, i suoi limiti e le decisioni da prendere.
+- **Dirigenti.** Le [schede per ruolo](schede-per-ruolo/) indicano che cosa il software offre a ciascun ruolo, i suoi limiti e le decisioni da prendere.
 
 ## Stato attuale
 
-Il software è in una fase iniziale. Ha un solo manutentore, nessun audit di terzi e nessun accordo di supporto. Che cosa servirebbe per l'uso in produzione, voce per voce e con una stima per ciascuna, è nella pagina [percorso verso la produzione](path-to-production/index.md). I limiti noti sono elencati nella [pagina dei confronti](topics/confronti/index.md).
+Il software è in una fase iniziale. Ha un solo manutentore, nessun audit di terzi e nessun accordo di supporto. Che cosa servirebbe per l'uso in produzione, voce per voce e con una stima per ciascuna, è nella pagina [percorso verso la produzione](percorso-verso-la-produzione/index.md). I limiti noti sono elencati nella [pagina dei confronti](argomenti/confronti/index.md).
 
 ## Dimostrazione
 
-Una dimostrazione locale usa un'azienda di trasporti fittizia e richiede Git e Podman. I passaggi sono nella [guida](topics/guida/index.md).
+Una dimostrazione locale usa un'azienda di trasporti fittizia e richiede Git e Podman. I passaggi sono nella [guida](argomenti/guida/index.md).

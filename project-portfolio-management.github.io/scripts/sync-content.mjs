@@ -11,6 +11,17 @@ import { readFileSync, writeFileSync, readdirSync, existsSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
+/**
+ * The names of the folders in `dir`, sorted: a file in it (`.locale-peer-id`, `sitemap.xml`) is not a page.
+ * @param {string} dir
+ */
+function folderNames(dir) {
+  return readdirSync(dir, { withFileTypes: true })
+    .filter((e) => e.isDirectory())
+    .map((e) => e.name)
+    .sort();
+}
+
 const SITE = join(dirname(fileURLToPath(import.meta.url)), "..");
 const ROOT = join(SITE, "..");
 const OUT = join(SITE, "src", "content", "docs.json");
@@ -29,10 +40,10 @@ const DOCS = [
 
 function briefs() {
   const out = [];
-  for (const locale of readdirSync(join(ROOT, "locales")).sort()) {
+  for (const locale of folderNames(join(ROOT, "locales"))) {
     const forDir = join(ROOT, "locales", locale, "for");
     if (!existsSync(forDir)) continue;
-    for (const role of readdirSync(forDir).sort()) {
+    for (const role of folderNames(forDir)) {
       const p = `locales/${locale}/for/${role}/index.md`;
       if (existsSync(join(ROOT, p))) out.push(p);
     }
@@ -42,11 +53,11 @@ function briefs() {
 
 /** @param {string} path */
 function subdirectories(path) {
-  return existsSync(join(ROOT, path)) ? readdirSync(join(ROOT, path)).sort() : [];
+  return existsSync(join(ROOT, path)) ? folderNames(join(ROOT, path)) : [];
 }
 
 function localeDirectories() {
-  return readdirSync(join(ROOT, "locales")).sort();
+  return folderNames(join(ROOT, "locales"));
 }
 
 /** The locale home pages, the topic pages, the product comparisons and the path-to-production pages. */

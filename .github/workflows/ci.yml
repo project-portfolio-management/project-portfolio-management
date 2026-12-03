@@ -781,6 +781,7 @@ jobs:
       - run: python3 scripts/check-actions-pinned.py
       - run: python3 scripts/check-agent-guides.py
       - run: python3 scripts/check-job-timeouts.py
+      - run: python3 scripts/check-locale-peers.py
       - uses: taiki-e/install-action@25f51f6b1bf4e18876107cece836f4f77ac17c8c # v2.90.7
         with:
           tool: zizmor

@@ -73,6 +73,7 @@ if has docs; then
     step "site translation review exports" bash -c "cd '$wt' && python3 scripts/export-site-translation-review.py --check"
     step "agent guides" bash -c "cd '$wt' && python3 scripts/check-agent-guides.py"
     step "job timeouts" bash -c "cd '$wt' && python3 scripts/check-job-timeouts.py"
+    step "locale peers" bash -c "cd '$wt' && python3 scripts/check-locale-peers.py"
     step "public identifiers" bash -c "cd '$wt' && python3 scripts/check-public-identifiers.py"
     step "relative links" bash -c "cd '$wt' && python3 scripts/check-links.py ."
     # The site's rule (its Playwright test): a locale page's README.md is a link to its index.md, never a copy.

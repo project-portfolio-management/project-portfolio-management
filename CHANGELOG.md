@@ -17,6 +17,12 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 
 
+## 3 December
+
+- **LOC-1, peer ids for the container folders.** 165 new `.locale-peer-id` files, `scripts/check-locale-peers.py` in pre-push and CI, and a fix to `sync-content.mjs`, which would have read a peer-id file as a topic. Not done: the site build was not run here.
+
+- **Locales to the owner's pasted standard, audited (LOC-1 to LOC-7).** Read from the files: no locale folder is missing; the nine `compare/` pages exist in `en-001` only; every folder name below a locale is still an English slug, the four container folders have no peer id, the site routes `for`, `compare` and `path-to-production` from fixed English folders, the sitemaps are flat with no index or `hreflang`, and `es` has "Idioma:" for "Translations:". Nothing was translated or changed yet. Not done: the site was not browsed, and the hero text per locale was not read.
+
 ## 2 December
 
 - **RE-17, closed.** A last five `networkidle` waits are gone (ceiling 59 to 54; 440 runs clean here). What remains is named in `tasks.md`: 38 in axe tests, the route sweeps, `load-once`, `structure` and four shared set-ups. Not done: no timings on CI, so no claim of speed; no content wait of its own for each axe test; five unit/e2e pairs unread. CI has not run this slice.

@@ -13,7 +13,7 @@ Project Portfolio Management ist Open-Source-Software, mit der eine Organisation
 - **Zugriffskontrolle.** Die Anmeldung ist standardmäßig eingeschaltet, und der Dienst läuft im Produktivbetrieb nicht mit ausgeschalteter Anmeldung.
 - **Betrieb und Lizenzierung.** Die Software wird selbst betrieben und unter fünf Open-Source-Lizenzen angeboten. Arbeit lässt sich aus Jira, Asana und Microsoft Project importieren.
 
-[Alle Vorteile ansehen](topics/vorteile/index.md)
+[Alle Vorteile ansehen](themen/vorteile/index.md)
 
 ## Funktionsbereiche
 
@@ -24,19 +24,19 @@ Project Portfolio Management ist Open-Source-Software, mit der eine Organisation
 - **Strategie.** Arbeitsannahme, Ideen, Ziele und Schlüsselergebnisse sowie Szenarien.
 - **Governance.** Risiken, Probleme, Gate-Reviews, Eskalation und monatliche Leitungspakete.
 
-[Alle Funktionen ansehen](topics/funktionen/index.md)
+[Alle Funktionen ansehen](themen/funktionen/index.md)
 
 ## Vorgesehene Nutzerinnen und Nutzer
 
 - **Portfoliobüros.** Berichte über Programme und Projekte hinweg.
 - **Projekt- und Lieferungsleitung.** Terminplanung, Kosten- und Risikosteuerung.
 - **Teammitglieder.** Eine persönliche Sicht auf die zugewiesene Arbeit.
-- **Führungskräfte.** Die [Rollenbriefings](for/) legen für jede Rolle dar, was die Software bietet, wo ihre Grenzen liegen und welche Entscheidungen anstehen.
+- **Führungskräfte.** Die [Rollenbriefings](rollenbriefings/) legen für jede Rolle dar, was die Software bietet, wo ihre Grenzen liegen und welche Entscheidungen anstehen.
 
 ## Aktueller Stand
 
-Die Software befindet sich in einem frühen Stadium. Sie hat eine Betreuerin oder einen Betreuer, keine Prüfung durch Dritte und keine Supportvereinbarung. Was ein Produktivbetrieb erfordern würde, Punkt für Punkt mit je einer Schätzung, steht auf der Seite [Weg in den Produktivbetrieb](path-to-production/index.md). Bekannte Einschränkungen sind auf der [Vergleichsseite](topics/vergleiche/index.md) aufgeführt.
+Die Software befindet sich in einem frühen Stadium. Sie hat eine Betreuerin oder einen Betreuer, keine Prüfung durch Dritte und keine Supportvereinbarung. Was ein Produktivbetrieb erfordern würde, Punkt für Punkt mit je einer Schätzung, steht auf der Seite [Weg in den Produktivbetrieb](weg-in-den-produktivbetrieb/index.md). Bekannte Einschränkungen sind auf der [Vergleichsseite](themen/vergleiche/index.md) aufgeführt.
 
 ## Demonstration
 
-Eine lokale Demonstration mit einer fiktiven Verkehrsbehörde benötigt Git und Podman. Die Schritte stehen in der [Anleitung](topics/anleitung/index.md).
+Eine lokale Demonstration mit einer fiktiven Verkehrsbehörde benötigt Git und Podman. Die Schritte stehen in der [Anleitung](themen/anleitung/index.md).

@@ -741,8 +741,8 @@ test("no page calls the software production-ready or not ready for production", 
 
 test("the path to production opens in German, Spanish and French, with their own lang", async ({ page }) => {
   // de-de is copied to de-001.
-  expect(readFileSync("../locales/de-de/path-to-production/index.md", "utf8")).toBe(
-    readFileSync("../locales/de-001/path-to-production/index.md", "utf8"),
+  expect(readFileSync("../locales/de-de/weg-in-den-produktivbetrieb/index.md", "utf8")).toBe(
+    readFileSync("../locales/de-001/weg-in-den-produktivbetrieb/index.md", "utf8"),
   );
   for (const [locale, lang, heading] of [
     ["de-de", "de-DE", "Weg in den Produktivbetrieb"],

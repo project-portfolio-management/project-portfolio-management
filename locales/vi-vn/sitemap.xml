@@ -59,7 +59,477 @@
     <xhtml:link rel="alternate" hreflang="x-default" href="https://project-portfolio-management.github.io/en-001/"/>
   </url>
   <url>
-    <loc>https://project-portfolio-management.github.io/vi-vn/for/</loc>
+    <loc>https://project-portfolio-management.github.io/vi-vn/so-s%C3%A1nh-theo-s%E1%BA%A3n-ph%E1%BA%A9m/</loc>
+    <xhtml:link rel="alternate" hreflang="ar" href="https://project-portfolio-management.github.io/ar-001/%D9%85%D9%82%D8%A7%D8%B1%D9%86%D8%A7%D8%AA-%D8%A7%D9%84%D9%85%D9%86%D8%AA%D8%AC%D8%A7%D8%AA/"/>
+    <xhtml:link rel="alternate" hreflang="ar-DZ" href="https://project-portfolio-management.github.io/ar-dz/%D9%85%D9%82%D8%A7%D8%B1%D9%86%D8%A7%D8%AA-%D8%A7%D9%84%D9%85%D9%86%D8%AA%D8%AC%D8%A7%D8%AA/"/>
+    <xhtml:link rel="alternate" hreflang="ar-EG" href="https://project-portfolio-management.github.io/ar-eg/%D9%85%D9%82%D8%A7%D8%B1%D9%86%D8%A7%D8%AA-%D8%A7%D9%84%D9%85%D9%86%D8%AA%D8%AC%D8%A7%D8%AA/"/>
+    <xhtml:link rel="alternate" hreflang="bn" href="https://project-portfolio-management.github.io/bn-001/%E0%A6%AA%E0%A6%A3%E0%A7%8D%E0%A6%AF%E0%A6%AD%E0%A6%BF%E0%A6%A4%E0%A7%8D%E0%A6%A4%E0%A6%BF%E0%A6%95-%E0%A6%A4%E0%A7%81%E0%A6%B2%E0%A6%A8%E0%A6%BE/"/>
+    <xhtml:link rel="alternate" hreflang="bn-BD" href="https://project-portfolio-management.github.io/bn-bd/%E0%A6%AA%E0%A6%A3%E0%A7%8D%E0%A6%AF%E0%A6%AD%E0%A6%BF%E0%A6%A4%E0%A7%8D%E0%A6%A4%E0%A6%BF%E0%A6%95-%E0%A6%A4%E0%A7%81%E0%A6%B2%E0%A6%A8%E0%A6%BE/"/>
+    <xhtml:link rel="alternate" hreflang="bn-IN" href="https://project-portfolio-management.github.io/bn-in/%E0%A6%AA%E0%A6%A3%E0%A7%8D%E0%A6%AF%E0%A6%AD%E0%A6%BF%E0%A6%A4%E0%A7%8D%E0%A6%A4%E0%A6%BF%E0%A6%95-%E0%A6%A4%E0%A7%81%E0%A6%B2%E0%A6%A8%E0%A6%BE/"/>
+    <xhtml:link rel="alternate" hreflang="cy" href="https://project-portfolio-management.github.io/cy-001/cymariaethau-cynnyrch/"/>
+    <xhtml:link rel="alternate" hreflang="cy-AR" href="https://project-portfolio-management.github.io/cy-ar/cymariaethau-cynnyrch/"/>
+    <xhtml:link rel="alternate" hreflang="cy-GB" href="https://project-portfolio-management.github.io/cy-gb/cymariaethau-cynnyrch/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://project-portfolio-management.github.io/en-001/compare/"/>
+    <xhtml:link rel="alternate" hreflang="en-GB" href="https://project-portfolio-management.github.io/en-gb/compare/"/>
+    <xhtml:link rel="alternate" hreflang="en-US" href="https://project-portfolio-management.github.io/en-us/compare/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://project-portfolio-management.github.io/es-001/comparaciones-de-productos/"/>
+    <xhtml:link rel="alternate" hreflang="es-ES" href="https://project-portfolio-management.github.io/es-es/comparaciones-de-productos/"/>
+    <xhtml:link rel="alternate" hreflang="es-MX" href="https://project-portfolio-management.github.io/es-mx/comparaciones-de-productos/"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://project-portfolio-management.github.io/fr-001/comparaisons-par-produit/"/>
+    <xhtml:link rel="alternate" hreflang="fr-CA" href="https://project-portfolio-management.github.io/fr-ca/comparaisons-par-produit/"/>
+    <xhtml:link rel="alternate" hreflang="fr-FR" href="https://project-portfolio-management.github.io/fr-fr/comparaisons-par-produit/"/>
+    <xhtml:link rel="alternate" hreflang="hi" href="https://project-portfolio-management.github.io/hi-001/%E0%A4%89%E0%A4%A4%E0%A5%8D%E0%A4%AA%E0%A4%BE%E0%A4%A6-%E0%A4%A4%E0%A5%81%E0%A4%B2%E0%A4%A8%E0%A4%BE%E0%A4%8F%E0%A4%81/"/>
+    <xhtml:link rel="alternate" hreflang="hi-IN" href="https://project-portfolio-management.github.io/hi-in/%E0%A4%89%E0%A4%A4%E0%A5%8D%E0%A4%AA%E0%A4%BE%E0%A4%A6-%E0%A4%A4%E0%A5%81%E0%A4%B2%E0%A4%A8%E0%A4%BE%E0%A4%8F%E0%A4%81/"/>
+    <xhtml:link rel="alternate" hreflang="hi-NP" href="https://project-portfolio-management.github.io/hi-np/%E0%A4%89%E0%A4%A4%E0%A5%8D%E0%A4%AA%E0%A4%BE%E0%A4%A6-%E0%A4%A4%E0%A5%81%E0%A4%B2%E0%A4%A8%E0%A4%BE%E0%A4%8F%E0%A4%81/"/>
+    <xhtml:link rel="alternate" hreflang="id" href="https://project-portfolio-management.github.io/id-001/perbandingan-produk/"/>
+    <xhtml:link rel="alternate" hreflang="id-ID" href="https://project-portfolio-management.github.io/id-id/perbandingan-produk/"/>
+    <xhtml:link rel="alternate" hreflang="id-MY" href="https://project-portfolio-management.github.io/id-my/perbandingan-produk/"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://project-portfolio-management.github.io/ja-001/%E8%A3%BD%E5%93%81%E5%88%A5%E3%81%AE%E6%AF%94%E8%BC%83/"/>
+    <xhtml:link rel="alternate" hreflang="ja-JP" href="https://project-portfolio-management.github.io/ja-jp/%E8%A3%BD%E5%93%81%E5%88%A5%E3%81%AE%E6%AF%94%E8%BC%83/"/>
+    <xhtml:link rel="alternate" hreflang="ko" href="https://project-portfolio-management.github.io/ko-001/%EC%A0%9C%ED%92%88%EB%B3%84-%EB%B9%84%EA%B5%90/"/>
+    <xhtml:link rel="alternate" hreflang="ko-KR" href="https://project-portfolio-management.github.io/ko-kr/%EC%A0%9C%ED%92%88%EB%B3%84-%EB%B9%84%EA%B5%90/"/>
+    <xhtml:link rel="alternate" hreflang="nl" href="https://project-portfolio-management.github.io/nl-001/productvergelijkingen/"/>
+    <xhtml:link rel="alternate" hreflang="nl-NL" href="https://project-portfolio-management.github.io/nl-nl/productvergelijkingen/"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://project-portfolio-management.github.io/ru-001/%D1%81%D1%80%D0%B0%D0%B2%D0%BD%D0%B5%D0%BD%D0%B8%D1%8F-%D0%BF%D1%80%D0%BE%D0%B4%D1%83%D0%BA%D1%82%D0%BE%D0%B2/"/>
+    <xhtml:link rel="alternate" hreflang="ru-BY" href="https://project-portfolio-management.github.io/ru-by/%D1%81%D1%80%D0%B0%D0%B2%D0%BD%D0%B5%D0%BD%D0%B8%D1%8F-%D0%BF%D1%80%D0%BE%D0%B4%D1%83%D0%BA%D1%82%D0%BE%D0%B2/"/>
+    <xhtml:link rel="alternate" hreflang="ru-RU" href="https://project-portfolio-management.github.io/ru-ru/%D1%81%D1%80%D0%B0%D0%B2%D0%BD%D0%B5%D0%BD%D0%B8%D1%8F-%D0%BF%D1%80%D0%BE%D0%B4%D1%83%D0%BA%D1%82%D0%BE%D0%B2/"/>
+    <xhtml:link rel="alternate" hreflang="sv" href="https://project-portfolio-management.github.io/sv-001/produktj%C3%A4mf%C3%B6relser/"/>
+    <xhtml:link rel="alternate" hreflang="sv-SE" href="https://project-portfolio-management.github.io/sv-se/produktj%C3%A4mf%C3%B6relser/"/>
+    <xhtml:link rel="alternate" hreflang="sw" href="https://project-portfolio-management.github.io/sw-001/ulinganisho-wa-bidhaa/"/>
+    <xhtml:link rel="alternate" hreflang="sw-TZ" href="https://project-portfolio-management.github.io/sw-tz/ulinganisho-wa-bidhaa/"/>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://project-portfolio-management.github.io/vi-001/so-s%C3%A1nh-theo-s%E1%BA%A3n-ph%E1%BA%A9m/"/>
+    <xhtml:link rel="alternate" hreflang="vi-VN" href="https://project-portfolio-management.github.io/vi-vn/so-s%C3%A1nh-theo-s%E1%BA%A3n-ph%E1%BA%A9m/"/>
+    <xhtml:link rel="alternate" hreflang="zh" href="https://project-portfolio-management.github.io/zh-001/%E4%BA%A7%E5%93%81%E5%AF%B9%E6%AF%94/"/>
+    <xhtml:link rel="alternate" hreflang="zh-CN" href="https://project-portfolio-management.github.io/zh-cn/%E4%BA%A7%E5%93%81%E5%AF%B9%E6%AF%94/"/>
+    <xhtml:link rel="alternate" hreflang="zh-TH" href="https://project-portfolio-management.github.io/zh-th/%E4%BA%A7%E5%93%81%E5%AF%B9%E6%AF%94/"/>
+    <xhtml:link rel="alternate" hreflang="zh-TW" href="https://project-portfolio-management.github.io/zh-tw/%E7%94%A2%E5%93%81%E6%AF%94%E8%BC%83/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://project-portfolio-management.github.io/en-001/compare/"/>
+  </url>
+  <url>
+    <loc>https://project-portfolio-management.github.io/vi-vn/so-s%C3%A1nh-theo-s%E1%BA%A3n-ph%E1%BA%A9m/asana/</loc>
+    <xhtml:link rel="alternate" hreflang="ar" href="https://project-portfolio-management.github.io/ar-001/%D9%85%D9%82%D8%A7%D8%B1%D9%86%D8%A7%D8%AA-%D8%A7%D9%84%D9%85%D9%86%D8%AA%D8%AC%D8%A7%D8%AA/asana/"/>
+    <xhtml:link rel="alternate" hreflang="ar-DZ" href="https://project-portfolio-management.github.io/ar-dz/%D9%85%D9%82%D8%A7%D8%B1%D9%86%D8%A7%D8%AA-%D8%A7%D9%84%D9%85%D9%86%D8%AA%D8%AC%D8%A7%D8%AA/asana/"/>
+    <xhtml:link rel="alternate" hreflang="ar-EG" href="https://project-portfolio-management.github.io/ar-eg/%D9%85%D9%82%D8%A7%D8%B1%D9%86%D8%A7%D8%AA-%D8%A7%D9%84%D9%85%D9%86%D8%AA%D8%AC%D8%A7%D8%AA/asana/"/>
+    <xhtml:link rel="alternate" hreflang="bn" href="https://project-portfolio-management.github.io/bn-001/%E0%A6%AA%E0%A6%A3%E0%A7%8D%E0%A6%AF%E0%A6%AD%E0%A6%BF%E0%A6%A4%E0%A7%8D%E0%A6%A4%E0%A6%BF%E0%A6%95-%E0%A6%A4%E0%A7%81%E0%A6%B2%E0%A6%A8%E0%A6%BE/asana/"/>
+    <xhtml:link rel="alternate" hreflang="bn-BD" href="https://project-portfolio-management.github.io/bn-bd/%E0%A6%AA%E0%A6%A3%E0%A7%8D%E0%A6%AF%E0%A6%AD%E0%A6%BF%E0%A6%A4%E0%A7%8D%E0%A6%A4%E0%A6%BF%E0%A6%95-%E0%A6%A4%E0%A7%81%E0%A6%B2%E0%A6%A8%E0%A6%BE/asana/"/>
+    <xhtml:link rel="alternate" hreflang="bn-IN" href="https://project-portfolio-management.github.io/bn-in/%E0%A6%AA%E0%A6%A3%E0%A7%8D%E0%A6%AF%E0%A6%AD%E0%A6%BF%E0%A6%A4%E0%A7%8D%E0%A6%A4%E0%A6%BF%E0%A6%95-%E0%A6%A4%E0%A7%81%E0%A6%B2%E0%A6%A8%E0%A6%BE/asana/"/>
+    <xhtml:link rel="alternate" hreflang="cy" href="https://project-portfolio-management.github.io/cy-001/cymariaethau-cynnyrch/asana/"/>
+    <xhtml:link rel="alternate" hreflang="cy-AR" href="https://project-portfolio-management.github.io/cy-ar/cymariaethau-cynnyrch/asana/"/>
+    <xhtml:link rel="alternate" hreflang="cy-GB" href="https://project-portfolio-management.github.io/cy-gb/cymariaethau-cynnyrch/asana/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://project-portfolio-management.github.io/en-001/compare/asana/"/>
+    <xhtml:link rel="alternate" hreflang="en-GB" href="https://project-portfolio-management.github.io/en-gb/compare/asana/"/>
+    <xhtml:link rel="alternate" hreflang="en-US" href="https://project-portfolio-management.github.io/en-us/compare/asana/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://project-portfolio-management.github.io/es-001/comparaciones-de-productos/asana/"/>
+    <xhtml:link rel="alternate" hreflang="es-ES" href="https://project-portfolio-management.github.io/es-es/comparaciones-de-productos/asana/"/>
+    <xhtml:link rel="alternate" hreflang="es-MX" href="https://project-portfolio-management.github.io/es-mx/comparaciones-de-productos/asana/"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://project-portfolio-management.github.io/fr-001/comparaisons-par-produit/asana/"/>
+    <xhtml:link rel="alternate" hreflang="fr-CA" href="https://project-portfolio-management.github.io/fr-ca/comparaisons-par-produit/asana/"/>
+    <xhtml:link rel="alternate" hreflang="fr-FR" href="https://project-portfolio-management.github.io/fr-fr/comparaisons-par-produit/asana/"/>
+    <xhtml:link rel="alternate" hreflang="hi" href="https://project-portfolio-management.github.io/hi-001/%E0%A4%89%E0%A4%A4%E0%A5%8D%E0%A4%AA%E0%A4%BE%E0%A4%A6-%E0%A4%A4%E0%A5%81%E0%A4%B2%E0%A4%A8%E0%A4%BE%E0%A4%8F%E0%A4%81/asana/"/>
+    <xhtml:link rel="alternate" hreflang="hi-IN" href="https://project-portfolio-management.github.io/hi-in/%E0%A4%89%E0%A4%A4%E0%A5%8D%E0%A4%AA%E0%A4%BE%E0%A4%A6-%E0%A4%A4%E0%A5%81%E0%A4%B2%E0%A4%A8%E0%A4%BE%E0%A4%8F%E0%A4%81/asana/"/>
+    <xhtml:link rel="alternate" hreflang="hi-NP" href="https://project-portfolio-management.github.io/hi-np/%E0%A4%89%E0%A4%A4%E0%A5%8D%E0%A4%AA%E0%A4%BE%E0%A4%A6-%E0%A4%A4%E0%A5%81%E0%A4%B2%E0%A4%A8%E0%A4%BE%E0%A4%8F%E0%A4%81/asana/"/>
+    <xhtml:link rel="alternate" hreflang="id" href="https://project-portfolio-management.github.io/id-001/perbandingan-produk/asana/"/>
+    <xhtml:link rel="alternate" hreflang="id-ID" href="https://project-portfolio-management.github.io/id-id/perbandingan-produk/asana/"/>
+    <xhtml:link rel="alternate" hreflang="id-MY" href="https://project-portfolio-management.github.io/id-my/perbandingan-produk/asana/"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://project-portfolio-management.github.io/ja-001/%E8%A3%BD%E5%93%81%E5%88%A5%E3%81%AE%E6%AF%94%E8%BC%83/asana/"/>
+    <xhtml:link rel="alternate" hreflang="ja-JP" href="https://project-portfolio-management.github.io/ja-jp/%E8%A3%BD%E5%93%81%E5%88%A5%E3%81%AE%E6%AF%94%E8%BC%83/asana/"/>
+    <xhtml:link rel="alternate" hreflang="ko" href="https://project-portfolio-management.github.io/ko-001/%EC%A0%9C%ED%92%88%EB%B3%84-%EB%B9%84%EA%B5%90/asana/"/>
+    <xhtml:link rel="alternate" hreflang="ko-KR" href="https://project-portfolio-management.github.io/ko-kr/%EC%A0%9C%ED%92%88%EB%B3%84-%EB%B9%84%EA%B5%90/asana/"/>
+    <xhtml:link rel="alternate" hreflang="nl" href="https://project-portfolio-management.github.io/nl-001/productvergelijkingen/asana/"/>
+    <xhtml:link rel="alternate" hreflang="nl-NL" href="https://project-portfolio-management.github.io/nl-nl/productvergelijkingen/asana/"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://project-portfolio-management.github.io/ru-001/%D1%81%D1%80%D0%B0%D0%B2%D0%BD%D0%B5%D0%BD%D0%B8%D1%8F-%D0%BF%D1%80%D0%BE%D0%B4%D1%83%D0%BA%D1%82%D0%BE%D0%B2/asana/"/>
+    <xhtml:link rel="alternate" hreflang="ru-BY" href="https://project-portfolio-management.github.io/ru-by/%D1%81%D1%80%D0%B0%D0%B2%D0%BD%D0%B5%D0%BD%D0%B8%D1%8F-%D0%BF%D1%80%D0%BE%D0%B4%D1%83%D0%BA%D1%82%D0%BE%D0%B2/asana/"/>
+    <xhtml:link rel="alternate" hreflang="ru-RU" href="https://project-portfolio-management.github.io/ru-ru/%D1%81%D1%80%D0%B0%D0%B2%D0%BD%D0%B5%D0%BD%D0%B8%D1%8F-%D0%BF%D1%80%D0%BE%D0%B4%D1%83%D0%BA%D1%82%D0%BE%D0%B2/asana/"/>
+    <xhtml:link rel="alternate" hreflang="sv" href="https://project-portfolio-management.github.io/sv-001/produktj%C3%A4mf%C3%B6relser/asana/"/>
+    <xhtml:link rel="alternate" hreflang="sv-SE" href="https://project-portfolio-management.github.io/sv-se/produktj%C3%A4mf%C3%B6relser/asana/"/>
+    <xhtml:link rel="alternate" hreflang="sw" href="https://project-portfolio-management.github.io/sw-001/ulinganisho-wa-bidhaa/asana/"/>
+    <xhtml:link rel="alternate" hreflang="sw-TZ" href="https://project-portfolio-management.github.io/sw-tz/ulinganisho-wa-bidhaa/asana/"/>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://project-portfolio-management.github.io/vi-001/so-s%C3%A1nh-theo-s%E1%BA%A3n-ph%E1%BA%A9m/asana/"/>
+    <xhtml:link rel="alternate" hreflang="vi-VN" href="https://project-portfolio-management.github.io/vi-vn/so-s%C3%A1nh-theo-s%E1%BA%A3n-ph%E1%BA%A9m/asana/"/>
+    <xhtml:link rel="alternate" hreflang="zh" href="https://project-portfolio-management.github.io/zh-001/%E4%BA%A7%E5%93%81%E5%AF%B9%E6%AF%94/asana/"/>
+    <xhtml:link rel="alternate" hreflang="zh-CN" href="https://project-portfolio-management.github.io/zh-cn/%E4%BA%A7%E5%93%81%E5%AF%B9%E6%AF%94/asana/"/>
+    <xhtml:link rel="alternate" hreflang="zh-TH" href="https://project-portfolio-management.github.io/zh-th/%E4%BA%A7%E5%93%81%E5%AF%B9%E6%AF%94/asana/"/>
+    <xhtml:link rel="alternate" hreflang="zh-TW" href="https://project-portfolio-management.github.io/zh-tw/%E7%94%A2%E5%93%81%E6%AF%94%E8%BC%83/asana/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://project-portfolio-management.github.io/en-001/compare/asana/"/>
+  </url>
+  <url>
+    <loc>https://project-portfolio-management.github.io/vi-vn/so-s%C3%A1nh-theo-s%E1%BA%A3n-ph%E1%BA%A9m/jira/</loc>
+    <xhtml:link rel="alternate" hreflang="ar" href="https://project-portfolio-management.github.io/ar-001/%D9%85%D9%82%D8%A7%D8%B1%D9%86%D8%A7%D8%AA-%D8%A7%D9%84%D9%85%D9%86%D8%AA%D8%AC%D8%A7%D8%AA/jira/"/>
+    <xhtml:link rel="alternate" hreflang="ar-DZ" href="https://project-portfolio-management.github.io/ar-dz/%D9%85%D9%82%D8%A7%D8%B1%D9%86%D8%A7%D8%AA-%D8%A7%D9%84%D9%85%D9%86%D8%AA%D8%AC%D8%A7%D8%AA/jira/"/>
+    <xhtml:link rel="alternate" hreflang="ar-EG" href="https://project-portfolio-management.github.io/ar-eg/%D9%85%D9%82%D8%A7%D8%B1%D9%86%D8%A7%D8%AA-%D8%A7%D9%84%D9%85%D9%86%D8%AA%D8%AC%D8%A7%D8%AA/jira/"/>
+    <xhtml:link rel="alternate" hreflang="bn" href="https://project-portfolio-management.github.io/bn-001/%E0%A6%AA%E0%A6%A3%E0%A7%8D%E0%A6%AF%E0%A6%AD%E0%A6%BF%E0%A6%A4%E0%A7%8D%E0%A6%A4%E0%A6%BF%E0%A6%95-%E0%A6%A4%E0%A7%81%E0%A6%B2%E0%A6%A8%E0%A6%BE/jira/"/>
+    <xhtml:link rel="alternate" hreflang="bn-BD" href="https://project-portfolio-management.github.io/bn-bd/%E0%A6%AA%E0%A6%A3%E0%A7%8D%E0%A6%AF%E0%A6%AD%E0%A6%BF%E0%A6%A4%E0%A7%8D%E0%A6%A4%E0%A6%BF%E0%A6%95-%E0%A6%A4%E0%A7%81%E0%A6%B2%E0%A6%A8%E0%A6%BE/jira/"/>
+    <xhtml:link rel="alternate" hreflang="bn-IN" href="https://project-portfolio-management.github.io/bn-in/%E0%A6%AA%E0%A6%A3%E0%A7%8D%E0%A6%AF%E0%A6%AD%E0%A6%BF%E0%A6%A4%E0%A7%8D%E0%A6%A4%E0%A6%BF%E0%A6%95-%E0%A6%A4%E0%A7%81%E0%A6%B2%E0%A6%A8%E0%A6%BE/jira/"/>
+    <xhtml:link rel="alternate" hreflang="cy" href="https://project-portfolio-management.github.io/cy-001/cymariaethau-cynnyrch/jira/"/>
+    <xhtml:link rel="alternate" hreflang="cy-AR" href="https://project-portfolio-management.github.io/cy-ar/cymariaethau-cynnyrch/jira/"/>
+    <xhtml:link rel="alternate" hreflang="cy-GB" href="https://project-portfolio-management.github.io/cy-gb/cymariaethau-cynnyrch/jira/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://project-portfolio-management.github.io/en-001/compare/jira/"/>
+    <xhtml:link rel="alternate" hreflang="en-GB" href="https://project-portfolio-management.github.io/en-gb/compare/jira/"/>
+    <xhtml:link rel="alternate" hreflang="en-US" href="https://project-portfolio-management.github.io/en-us/compare/jira/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://project-portfolio-management.github.io/es-001/comparaciones-de-productos/jira/"/>
+    <xhtml:link rel="alternate" hreflang="es-ES" href="https://project-portfolio-management.github.io/es-es/comparaciones-de-productos/jira/"/>
+    <xhtml:link rel="alternate" hreflang="es-MX" href="https://project-portfolio-management.github.io/es-mx/comparaciones-de-productos/jira/"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://project-portfolio-management.github.io/fr-001/comparaisons-par-produit/jira/"/>
+    <xhtml:link rel="alternate" hreflang="fr-CA" href="https://project-portfolio-management.github.io/fr-ca/comparaisons-par-produit/jira/"/>
+    <xhtml:link rel="alternate" hreflang="fr-FR" href="https://project-portfolio-management.github.io/fr-fr/comparaisons-par-produit/jira/"/>
+    <xhtml:link rel="alternate" hreflang="hi" href="https://project-portfolio-management.github.io/hi-001/%E0%A4%89%E0%A4%A4%E0%A5%8D%E0%A4%AA%E0%A4%BE%E0%A4%A6-%E0%A4%A4%E0%A5%81%E0%A4%B2%E0%A4%A8%E0%A4%BE%E0%A4%8F%E0%A4%81/jira/"/>
+    <xhtml:link rel="alternate" hreflang="hi-IN" href="https://project-portfolio-management.github.io/hi-in/%E0%A4%89%E0%A4%A4%E0%A5%8D%E0%A4%AA%E0%A4%BE%E0%A4%A6-%E0%A4%A4%E0%A5%81%E0%A4%B2%E0%A4%A8%E0%A4%BE%E0%A4%8F%E0%A4%81/jira/"/>
+    <xhtml:link rel="alternate" hreflang="hi-NP" href="https://project-portfolio-management.github.io/hi-np/%E0%A4%89%E0%A4%A4%E0%A5%8D%E0%A4%AA%E0%A4%BE%E0%A4%A6-%E0%A4%A4%E0%A5%81%E0%A4%B2%E0%A4%A8%E0%A4%BE%E0%A4%8F%E0%A4%81/jira/"/>
+    <xhtml:link rel="alternate" hreflang="id" href="https://project-portfolio-management.github.io/id-001/perbandingan-produk/jira/"/>
+    <xhtml:link rel="alternate" hreflang="id-ID" href="https://project-portfolio-management.github.io/id-id/perbandingan-produk/jira/"/>
+    <xhtml:link rel="alternate" hreflang="id-MY" href="https://project-portfolio-management.github.io/id-my/perbandingan-produk/jira/"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://project-portfolio-management.github.io/ja-001/%E8%A3%BD%E5%93%81%E5%88%A5%E3%81%AE%E6%AF%94%E8%BC%83/jira/"/>
+    <xhtml:link rel="alternate" hreflang="ja-JP" href="https://project-portfolio-management.github.io/ja-jp/%E8%A3%BD%E5%93%81%E5%88%A5%E3%81%AE%E6%AF%94%E8%BC%83/jira/"/>
+    <xhtml:link rel="alternate" hreflang="ko" href="https://project-portfolio-management.github.io/ko-001/%EC%A0%9C%ED%92%88%EB%B3%84-%EB%B9%84%EA%B5%90/jira/"/>
+    <xhtml:link rel="alternate" hreflang="ko-KR" href="https://project-portfolio-management.github.io/ko-kr/%EC%A0%9C%ED%92%88%EB%B3%84-%EB%B9%84%EA%B5%90/jira/"/>
+    <xhtml:link rel="alternate" hreflang="nl" href="https://project-portfolio-management.github.io/nl-001/productvergelijkingen/jira/"/>
+    <xhtml:link rel="alternate" hreflang="nl-NL" href="https://project-portfolio-management.github.io/nl-nl/productvergelijkingen/jira/"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://project-portfolio-management.github.io/ru-001/%D1%81%D1%80%D0%B0%D0%B2%D0%BD%D0%B5%D0%BD%D0%B8%D1%8F-%D0%BF%D1%80%D0%BE%D0%B4%D1%83%D0%BA%D1%82%D0%BE%D0%B2/jira/"/>
+    <xhtml:link rel="alternate" hreflang="ru-BY" href="https://project-portfolio-management.github.io/ru-by/%D1%81%D1%80%D0%B0%D0%B2%D0%BD%D0%B5%D0%BD%D0%B8%D1%8F-%D0%BF%D1%80%D0%BE%D0%B4%D1%83%D0%BA%D1%82%D0%BE%D0%B2/jira/"/>
+    <xhtml:link rel="alternate" hreflang="ru-RU" href="https://project-portfolio-management.github.io/ru-ru/%D1%81%D1%80%D0%B0%D0%B2%D0%BD%D0%B5%D0%BD%D0%B8%D1%8F-%D0%BF%D1%80%D0%BE%D0%B4%D1%83%D0%BA%D1%82%D0%BE%D0%B2/jira/"/>
+    <xhtml:link rel="alternate" hreflang="sv" href="https://project-portfolio-management.github.io/sv-001/produktj%C3%A4mf%C3%B6relser/jira/"/>
+    <xhtml:link rel="alternate" hreflang="sv-SE" href="https://project-portfolio-management.github.io/sv-se/produktj%C3%A4mf%C3%B6relser/jira/"/>
+    <xhtml:link rel="alternate" hreflang="sw" href="https://project-portfolio-management.github.io/sw-001/ulinganisho-wa-bidhaa/jira/"/>
+    <xhtml:link rel="alternate" hreflang="sw-TZ" href="https://project-portfolio-management.github.io/sw-tz/ulinganisho-wa-bidhaa/jira/"/>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://project-portfolio-management.github.io/vi-001/so-s%C3%A1nh-theo-s%E1%BA%A3n-ph%E1%BA%A9m/jira/"/>
+    <xhtml:link rel="alternate" hreflang="vi-VN" href="https://project-portfolio-management.github.io/vi-vn/so-s%C3%A1nh-theo-s%E1%BA%A3n-ph%E1%BA%A9m/jira/"/>
+    <xhtml:link rel="alternate" hreflang="zh" href="https://project-portfolio-management.github.io/zh-001/%E4%BA%A7%E5%93%81%E5%AF%B9%E6%AF%94/jira/"/>
+    <xhtml:link rel="alternate" hreflang="zh-CN" href="https://project-portfolio-management.github.io/zh-cn/%E4%BA%A7%E5%93%81%E5%AF%B9%E6%AF%94/jira/"/>
+    <xhtml:link rel="alternate" hreflang="zh-TH" href="https://project-portfolio-management.github.io/zh-th/%E4%BA%A7%E5%93%81%E5%AF%B9%E6%AF%94/jira/"/>
+    <xhtml:link rel="alternate" hreflang="zh-TW" href="https://project-portfolio-management.github.io/zh-tw/%E7%94%A2%E5%93%81%E6%AF%94%E8%BC%83/jira/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://project-portfolio-management.github.io/en-001/compare/jira/"/>
+  </url>
+  <url>
+    <loc>https://project-portfolio-management.github.io/vi-vn/so-s%C3%A1nh-theo-s%E1%BA%A3n-ph%E1%BA%A9m/leantime/</loc>
+    <xhtml:link rel="alternate" hreflang="ar" href="https://project-portfolio-management.github.io/ar-001/%D9%85%D9%82%D8%A7%D8%B1%D9%86%D8%A7%D8%AA-%D8%A7%D9%84%D9%85%D9%86%D8%AA%D8%AC%D8%A7%D8%AA/leantime/"/>
+    <xhtml:link rel="alternate" hreflang="ar-DZ" href="https://project-portfolio-management.github.io/ar-dz/%D9%85%D9%82%D8%A7%D8%B1%D9%86%D8%A7%D8%AA-%D8%A7%D9%84%D9%85%D9%86%D8%AA%D8%AC%D8%A7%D8%AA/leantime/"/>
+    <xhtml:link rel="alternate" hreflang="ar-EG" href="https://project-portfolio-management.github.io/ar-eg/%D9%85%D9%82%D8%A7%D8%B1%D9%86%D8%A7%D8%AA-%D8%A7%D9%84%D9%85%D9%86%D8%AA%D8%AC%D8%A7%D8%AA/leantime/"/>
+    <xhtml:link rel="alternate" hreflang="bn" href="https://project-portfolio-management.github.io/bn-001/%E0%A6%AA%E0%A6%A3%E0%A7%8D%E0%A6%AF%E0%A6%AD%E0%A6%BF%E0%A6%A4%E0%A7%8D%E0%A6%A4%E0%A6%BF%E0%A6%95-%E0%A6%A4%E0%A7%81%E0%A6%B2%E0%A6%A8%E0%A6%BE/leantime/"/>
+    <xhtml:link rel="alternate" hreflang="bn-BD" href="https://project-portfolio-management.github.io/bn-bd/%E0%A6%AA%E0%A6%A3%E0%A7%8D%E0%A6%AF%E0%A6%AD%E0%A6%BF%E0%A6%A4%E0%A7%8D%E0%A6%A4%E0%A6%BF%E0%A6%95-%E0%A6%A4%E0%A7%81%E0%A6%B2%E0%A6%A8%E0%A6%BE/leantime/"/>
+    <xhtml:link rel="alternate" hreflang="bn-IN" href="https://project-portfolio-management.github.io/bn-in/%E0%A6%AA%E0%A6%A3%E0%A7%8D%E0%A6%AF%E0%A6%AD%E0%A6%BF%E0%A6%A4%E0%A7%8D%E0%A6%A4%E0%A6%BF%E0%A6%95-%E0%A6%A4%E0%A7%81%E0%A6%B2%E0%A6%A8%E0%A6%BE/leantime/"/>
+    <xhtml:link rel="alternate" hreflang="cy" href="https://project-portfolio-management.github.io/cy-001/cymariaethau-cynnyrch/leantime/"/>
+    <xhtml:link rel="alternate" hreflang="cy-AR" href="https://project-portfolio-management.github.io/cy-ar/cymariaethau-cynnyrch/leantime/"/>
+    <xhtml:link rel="alternate" hreflang="cy-GB" href="https://project-portfolio-management.github.io/cy-gb/cymariaethau-cynnyrch/leantime/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://project-portfolio-management.github.io/en-001/compare/leantime/"/>
+    <xhtml:link rel="alternate" hreflang="en-GB" href="https://project-portfolio-management.github.io/en-gb/compare/leantime/"/>
+    <xhtml:link rel="alternate" hreflang="en-US" href="https://project-portfolio-management.github.io/en-us/compare/leantime/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://project-portfolio-management.github.io/es-001/comparaciones-de-productos/leantime/"/>
+    <xhtml:link rel="alternate" hreflang="es-ES" href="https://project-portfolio-management.github.io/es-es/comparaciones-de-productos/leantime/"/>
+    <xhtml:link rel="alternate" hreflang="es-MX" href="https://project-portfolio-management.github.io/es-mx/comparaciones-de-productos/leantime/"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://project-portfolio-management.github.io/fr-001/comparaisons-par-produit/leantime/"/>
+    <xhtml:link rel="alternate" hreflang="fr-CA" href="https://project-portfolio-management.github.io/fr-ca/comparaisons-par-produit/leantime/"/>
+    <xhtml:link rel="alternate" hreflang="fr-FR" href="https://project-portfolio-management.github.io/fr-fr/comparaisons-par-produit/leantime/"/>
+    <xhtml:link rel="alternate" hreflang="hi" href="https://project-portfolio-management.github.io/hi-001/%E0%A4%89%E0%A4%A4%E0%A5%8D%E0%A4%AA%E0%A4%BE%E0%A4%A6-%E0%A4%A4%E0%A5%81%E0%A4%B2%E0%A4%A8%E0%A4%BE%E0%A4%8F%E0%A4%81/leantime/"/>
+    <xhtml:link rel="alternate" hreflang="hi-IN" href="https://project-portfolio-management.github.io/hi-in/%E0%A4%89%E0%A4%A4%E0%A5%8D%E0%A4%AA%E0%A4%BE%E0%A4%A6-%E0%A4%A4%E0%A5%81%E0%A4%B2%E0%A4%A8%E0%A4%BE%E0%A4%8F%E0%A4%81/leantime/"/>
+    <xhtml:link rel="alternate" hreflang="hi-NP" href="https://project-portfolio-management.github.io/hi-np/%E0%A4%89%E0%A4%A4%E0%A5%8D%E0%A4%AA%E0%A4%BE%E0%A4%A6-%E0%A4%A4%E0%A5%81%E0%A4%B2%E0%A4%A8%E0%A4%BE%E0%A4%8F%E0%A4%81/leantime/"/>
+    <xhtml:link rel="alternate" hreflang="id" href="https://project-portfolio-management.github.io/id-001/perbandingan-produk/leantime/"/>
+    <xhtml:link rel="alternate" hreflang="id-ID" href="https://project-portfolio-management.github.io/id-id/perbandingan-produk/leantime/"/>
+    <xhtml:link rel="alternate" hreflang="id-MY" href="https://project-portfolio-management.github.io/id-my/perbandingan-produk/leantime/"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://project-portfolio-management.github.io/ja-001/%E8%A3%BD%E5%93%81%E5%88%A5%E3%81%AE%E6%AF%94%E8%BC%83/leantime/"/>
+    <xhtml:link rel="alternate" hreflang="ja-JP" href="https://project-portfolio-management.github.io/ja-jp/%E8%A3%BD%E5%93%81%E5%88%A5%E3%81%AE%E6%AF%94%E8%BC%83/leantime/"/>
+    <xhtml:link rel="alternate" hreflang="ko" href="https://project-portfolio-management.github.io/ko-001/%EC%A0%9C%ED%92%88%EB%B3%84-%EB%B9%84%EA%B5%90/leantime/"/>
+    <xhtml:link rel="alternate" hreflang="ko-KR" href="https://project-portfolio-management.github.io/ko-kr/%EC%A0%9C%ED%92%88%EB%B3%84-%EB%B9%84%EA%B5%90/leantime/"/>
+    <xhtml:link rel="alternate" hreflang="nl" href="https://project-portfolio-management.github.io/nl-001/productvergelijkingen/leantime/"/>
+    <xhtml:link rel="alternate" hreflang="nl-NL" href="https://project-portfolio-management.github.io/nl-nl/productvergelijkingen/leantime/"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://project-portfolio-management.github.io/ru-001/%D1%81%D1%80%D0%B0%D0%B2%D0%BD%D0%B5%D0%BD%D0%B8%D1%8F-%D0%BF%D1%80%D0%BE%D0%B4%D1%83%D0%BA%D1%82%D0%BE%D0%B2/leantime/"/>
+    <xhtml:link rel="alternate" hreflang="ru-BY" href="https://project-portfolio-management.github.io/ru-by/%D1%81%D1%80%D0%B0%D0%B2%D0%BD%D0%B5%D0%BD%D0%B8%D1%8F-%D0%BF%D1%80%D0%BE%D0%B4%D1%83%D0%BA%D1%82%D0%BE%D0%B2/leantime/"/>
+    <xhtml:link rel="alternate" hreflang="ru-RU" href="https://project-portfolio-management.github.io/ru-ru/%D1%81%D1%80%D0%B0%D0%B2%D0%BD%D0%B5%D0%BD%D0%B8%D1%8F-%D0%BF%D1%80%D0%BE%D0%B4%D1%83%D0%BA%D1%82%D0%BE%D0%B2/leantime/"/>
+    <xhtml:link rel="alternate" hreflang="sv" href="https://project-portfolio-management.github.io/sv-001/produktj%C3%A4mf%C3%B6relser/leantime/"/>
+    <xhtml:link rel="alternate" hreflang="sv-SE" href="https://project-portfolio-management.github.io/sv-se/produktj%C3%A4mf%C3%B6relser/leantime/"/>
+    <xhtml:link rel="alternate" hreflang="sw" href="https://project-portfolio-management.github.io/sw-001/ulinganisho-wa-bidhaa/leantime/"/>
+    <xhtml:link rel="alternate" hreflang="sw-TZ" href="https://project-portfolio-management.github.io/sw-tz/ulinganisho-wa-bidhaa/leantime/"/>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://project-portfolio-management.github.io/vi-001/so-s%C3%A1nh-theo-s%E1%BA%A3n-ph%E1%BA%A9m/leantime/"/>
+    <xhtml:link rel="alternate" hreflang="vi-VN" href="https://project-portfolio-management.github.io/vi-vn/so-s%C3%A1nh-theo-s%E1%BA%A3n-ph%E1%BA%A9m/leantime/"/>
+    <xhtml:link rel="alternate" hreflang="zh" href="https://project-portfolio-management.github.io/zh-001/%E4%BA%A7%E5%93%81%E5%AF%B9%E6%AF%94/leantime/"/>
+    <xhtml:link rel="alternate" hreflang="zh-CN" href="https://project-portfolio-management.github.io/zh-cn/%E4%BA%A7%E5%93%81%E5%AF%B9%E6%AF%94/leantime/"/>
+    <xhtml:link rel="alternate" hreflang="zh-TH" href="https://project-portfolio-management.github.io/zh-th/%E4%BA%A7%E5%93%81%E5%AF%B9%E6%AF%94/leantime/"/>
+    <xhtml:link rel="alternate" hreflang="zh-TW" href="https://project-portfolio-management.github.io/zh-tw/%E7%94%A2%E5%93%81%E6%AF%94%E8%BC%83/leantime/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://project-portfolio-management.github.io/en-001/compare/leantime/"/>
+  </url>
+  <url>
+    <loc>https://project-portfolio-management.github.io/vi-vn/so-s%C3%A1nh-theo-s%E1%BA%A3n-ph%E1%BA%A9m/microsoft-project/</loc>
+    <xhtml:link rel="alternate" hreflang="ar" href="https://project-portfolio-management.github.io/ar-001/%D9%85%D9%82%D8%A7%D8%B1%D9%86%D8%A7%D8%AA-%D8%A7%D9%84%D9%85%D9%86%D8%AA%D8%AC%D8%A7%D8%AA/microsoft-project/"/>
+    <xhtml:link rel="alternate" hreflang="ar-DZ" href="https://project-portfolio-management.github.io/ar-dz/%D9%85%D9%82%D8%A7%D8%B1%D9%86%D8%A7%D8%AA-%D8%A7%D9%84%D9%85%D9%86%D8%AA%D8%AC%D8%A7%D8%AA/microsoft-project/"/>
+    <xhtml:link rel="alternate" hreflang="ar-EG" href="https://project-portfolio-management.github.io/ar-eg/%D9%85%D9%82%D8%A7%D8%B1%D9%86%D8%A7%D8%AA-%D8%A7%D9%84%D9%85%D9%86%D8%AA%D8%AC%D8%A7%D8%AA/microsoft-project/"/>
+    <xhtml:link rel="alternate" hreflang="bn" href="https://project-portfolio-management.github.io/bn-001/%E0%A6%AA%E0%A6%A3%E0%A7%8D%E0%A6%AF%E0%A6%AD%E0%A6%BF%E0%A6%A4%E0%A7%8D%E0%A6%A4%E0%A6%BF%E0%A6%95-%E0%A6%A4%E0%A7%81%E0%A6%B2%E0%A6%A8%E0%A6%BE/microsoft-project/"/>
+    <xhtml:link rel="alternate" hreflang="bn-BD" href="https://project-portfolio-management.github.io/bn-bd/%E0%A6%AA%E0%A6%A3%E0%A7%8D%E0%A6%AF%E0%A6%AD%E0%A6%BF%E0%A6%A4%E0%A7%8D%E0%A6%A4%E0%A6%BF%E0%A6%95-%E0%A6%A4%E0%A7%81%E0%A6%B2%E0%A6%A8%E0%A6%BE/microsoft-project/"/>
+    <xhtml:link rel="alternate" hreflang="bn-IN" href="https://project-portfolio-management.github.io/bn-in/%E0%A6%AA%E0%A6%A3%E0%A7%8D%E0%A6%AF%E0%A6%AD%E0%A6%BF%E0%A6%A4%E0%A7%8D%E0%A6%A4%E0%A6%BF%E0%A6%95-%E0%A6%A4%E0%A7%81%E0%A6%B2%E0%A6%A8%E0%A6%BE/microsoft-project/"/>
+    <xhtml:link rel="alternate" hreflang="cy" href="https://project-portfolio-management.github.io/cy-001/cymariaethau-cynnyrch/microsoft-project/"/>
+    <xhtml:link rel="alternate" hreflang="cy-AR" href="https://project-portfolio-management.github.io/cy-ar/cymariaethau-cynnyrch/microsoft-project/"/>
+    <xhtml:link rel="alternate" hreflang="cy-GB" href="https://project-portfolio-management.github.io/cy-gb/cymariaethau-cynnyrch/microsoft-project/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://project-portfolio-management.github.io/en-001/compare/microsoft-project/"/>
+    <xhtml:link rel="alternate" hreflang="en-GB" href="https://project-portfolio-management.github.io/en-gb/compare/microsoft-project/"/>
+    <xhtml:link rel="alternate" hreflang="en-US" href="https://project-portfolio-management.github.io/en-us/compare/microsoft-project/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://project-portfolio-management.github.io/es-001/comparaciones-de-productos/microsoft-project/"/>
+    <xhtml:link rel="alternate" hreflang="es-ES" href="https://project-portfolio-management.github.io/es-es/comparaciones-de-productos/microsoft-project/"/>
+    <xhtml:link rel="alternate" hreflang="es-MX" href="https://project-portfolio-management.github.io/es-mx/comparaciones-de-productos/microsoft-project/"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://project-portfolio-management.github.io/fr-001/comparaisons-par-produit/microsoft-project/"/>
+    <xhtml:link rel="alternate" hreflang="fr-CA" href="https://project-portfolio-management.github.io/fr-ca/comparaisons-par-produit/microsoft-project/"/>
+    <xhtml:link rel="alternate" hreflang="fr-FR" href="https://project-portfolio-management.github.io/fr-fr/comparaisons-par-produit/microsoft-project/"/>
+    <xhtml:link rel="alternate" hreflang="hi" href="https://project-portfolio-management.github.io/hi-001/%E0%A4%89%E0%A4%A4%E0%A5%8D%E0%A4%AA%E0%A4%BE%E0%A4%A6-%E0%A4%A4%E0%A5%81%E0%A4%B2%E0%A4%A8%E0%A4%BE%E0%A4%8F%E0%A4%81/microsoft-project/"/>
+    <xhtml:link rel="alternate" hreflang="hi-IN" href="https://project-portfolio-management.github.io/hi-in/%E0%A4%89%E0%A4%A4%E0%A5%8D%E0%A4%AA%E0%A4%BE%E0%A4%A6-%E0%A4%A4%E0%A5%81%E0%A4%B2%E0%A4%A8%E0%A4%BE%E0%A4%8F%E0%A4%81/microsoft-project/"/>
+    <xhtml:link rel="alternate" hreflang="hi-NP" href="https://project-portfolio-management.github.io/hi-np/%E0%A4%89%E0%A4%A4%E0%A5%8D%E0%A4%AA%E0%A4%BE%E0%A4%A6-%E0%A4%A4%E0%A5%81%E0%A4%B2%E0%A4%A8%E0%A4%BE%E0%A4%8F%E0%A4%81/microsoft-project/"/>
+    <xhtml:link rel="alternate" hreflang="id" href="https://project-portfolio-management.github.io/id-001/perbandingan-produk/microsoft-project/"/>
+    <xhtml:link rel="alternate" hreflang="id-ID" href="https://project-portfolio-management.github.io/id-id/perbandingan-produk/microsoft-project/"/>
+    <xhtml:link rel="alternate" hreflang="id-MY" href="https://project-portfolio-management.github.io/id-my/perbandingan-produk/microsoft-project/"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://project-portfolio-management.github.io/ja-001/%E8%A3%BD%E5%93%81%E5%88%A5%E3%81%AE%E6%AF%94%E8%BC%83/microsoft-project/"/>
+    <xhtml:link rel="alternate" hreflang="ja-JP" href="https://project-portfolio-management.github.io/ja-jp/%E8%A3%BD%E5%93%81%E5%88%A5%E3%81%AE%E6%AF%94%E8%BC%83/microsoft-project/"/>
+    <xhtml:link rel="alternate" hreflang="ko" href="https://project-portfolio-management.github.io/ko-001/%EC%A0%9C%ED%92%88%EB%B3%84-%EB%B9%84%EA%B5%90/microsoft-project/"/>
+    <xhtml:link rel="alternate" hreflang="ko-KR" href="https://project-portfolio-management.github.io/ko-kr/%EC%A0%9C%ED%92%88%EB%B3%84-%EB%B9%84%EA%B5%90/microsoft-project/"/>
+    <xhtml:link rel="alternate" hreflang="nl" href="https://project-portfolio-management.github.io/nl-001/productvergelijkingen/microsoft-project/"/>
+    <xhtml:link rel="alternate" hreflang="nl-NL" href="https://project-portfolio-management.github.io/nl-nl/productvergelijkingen/microsoft-project/"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://project-portfolio-management.github.io/ru-001/%D1%81%D1%80%D0%B0%D0%B2%D0%BD%D0%B5%D0%BD%D0%B8%D1%8F-%D0%BF%D1%80%D0%BE%D0%B4%D1%83%D0%BA%D1%82%D0%BE%D0%B2/microsoft-project/"/>
+    <xhtml:link rel="alternate" hreflang="ru-BY" href="https://project-portfolio-management.github.io/ru-by/%D1%81%D1%80%D0%B0%D0%B2%D0%BD%D0%B5%D0%BD%D0%B8%D1%8F-%D0%BF%D1%80%D0%BE%D0%B4%D1%83%D0%BA%D1%82%D0%BE%D0%B2/microsoft-project/"/>
+    <xhtml:link rel="alternate" hreflang="ru-RU" href="https://project-portfolio-management.github.io/ru-ru/%D1%81%D1%80%D0%B0%D0%B2%D0%BD%D0%B5%D0%BD%D0%B8%D1%8F-%D0%BF%D1%80%D0%BE%D0%B4%D1%83%D0%BA%D1%82%D0%BE%D0%B2/microsoft-project/"/>
+    <xhtml:link rel="alternate" hreflang="sv" href="https://project-portfolio-management.github.io/sv-001/produktj%C3%A4mf%C3%B6relser/microsoft-project/"/>
+    <xhtml:link rel="alternate" hreflang="sv-SE" href="https://project-portfolio-management.github.io/sv-se/produktj%C3%A4mf%C3%B6relser/microsoft-project/"/>
+    <xhtml:link rel="alternate" hreflang="sw" href="https://project-portfolio-management.github.io/sw-001/ulinganisho-wa-bidhaa/microsoft-project/"/>
+    <xhtml:link rel="alternate" hreflang="sw-TZ" href="https://project-portfolio-management.github.io/sw-tz/ulinganisho-wa-bidhaa/microsoft-project/"/>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://project-portfolio-management.github.io/vi-001/so-s%C3%A1nh-theo-s%E1%BA%A3n-ph%E1%BA%A9m/microsoft-project/"/>
+    <xhtml:link rel="alternate" hreflang="vi-VN" href="https://project-portfolio-management.github.io/vi-vn/so-s%C3%A1nh-theo-s%E1%BA%A3n-ph%E1%BA%A9m/microsoft-project/"/>
+    <xhtml:link rel="alternate" hreflang="zh" href="https://project-portfolio-management.github.io/zh-001/%E4%BA%A7%E5%93%81%E5%AF%B9%E6%AF%94/microsoft-project/"/>
+    <xhtml:link rel="alternate" hreflang="zh-CN" href="https://project-portfolio-management.github.io/zh-cn/%E4%BA%A7%E5%93%81%E5%AF%B9%E6%AF%94/microsoft-project/"/>
+    <xhtml:link rel="alternate" hreflang="zh-TH" href="https://project-portfolio-management.github.io/zh-th/%E4%BA%A7%E5%93%81%E5%AF%B9%E6%AF%94/microsoft-project/"/>
+    <xhtml:link rel="alternate" hreflang="zh-TW" href="https://project-portfolio-management.github.io/zh-tw/%E7%94%A2%E5%93%81%E6%AF%94%E8%BC%83/microsoft-project/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://project-portfolio-management.github.io/en-001/compare/microsoft-project/"/>
+  </url>
+  <url>
+    <loc>https://project-portfolio-management.github.io/vi-vn/so-s%C3%A1nh-theo-s%E1%BA%A3n-ph%E1%BA%A9m/planview/</loc>
+    <xhtml:link rel="alternate" hreflang="ar" href="https://project-portfolio-management.github.io/ar-001/%D9%85%D9%82%D8%A7%D8%B1%D9%86%D8%A7%D8%AA-%D8%A7%D9%84%D9%85%D9%86%D8%AA%D8%AC%D8%A7%D8%AA/planview/"/>
+    <xhtml:link rel="alternate" hreflang="ar-DZ" href="https://project-portfolio-management.github.io/ar-dz/%D9%85%D9%82%D8%A7%D8%B1%D9%86%D8%A7%D8%AA-%D8%A7%D9%84%D9%85%D9%86%D8%AA%D8%AC%D8%A7%D8%AA/planview/"/>
+    <xhtml:link rel="alternate" hreflang="ar-EG" href="https://project-portfolio-management.github.io/ar-eg/%D9%85%D9%82%D8%A7%D8%B1%D9%86%D8%A7%D8%AA-%D8%A7%D9%84%D9%85%D9%86%D8%AA%D8%AC%D8%A7%D8%AA/planview/"/>
+    <xhtml:link rel="alternate" hreflang="bn" href="https://project-portfolio-management.github.io/bn-001/%E0%A6%AA%E0%A6%A3%E0%A7%8D%E0%A6%AF%E0%A6%AD%E0%A6%BF%E0%A6%A4%E0%A7%8D%E0%A6%A4%E0%A6%BF%E0%A6%95-%E0%A6%A4%E0%A7%81%E0%A6%B2%E0%A6%A8%E0%A6%BE/planview/"/>
+    <xhtml:link rel="alternate" hreflang="bn-BD" href="https://project-portfolio-management.github.io/bn-bd/%E0%A6%AA%E0%A6%A3%E0%A7%8D%E0%A6%AF%E0%A6%AD%E0%A6%BF%E0%A6%A4%E0%A7%8D%E0%A6%A4%E0%A6%BF%E0%A6%95-%E0%A6%A4%E0%A7%81%E0%A6%B2%E0%A6%A8%E0%A6%BE/planview/"/>
+    <xhtml:link rel="alternate" hreflang="bn-IN" href="https://project-portfolio-management.github.io/bn-in/%E0%A6%AA%E0%A6%A3%E0%A7%8D%E0%A6%AF%E0%A6%AD%E0%A6%BF%E0%A6%A4%E0%A7%8D%E0%A6%A4%E0%A6%BF%E0%A6%95-%E0%A6%A4%E0%A7%81%E0%A6%B2%E0%A6%A8%E0%A6%BE/planview/"/>
+    <xhtml:link rel="alternate" hreflang="cy" href="https://project-portfolio-management.github.io/cy-001/cymariaethau-cynnyrch/planview/"/>
+    <xhtml:link rel="alternate" hreflang="cy-AR" href="https://project-portfolio-management.github.io/cy-ar/cymariaethau-cynnyrch/planview/"/>
+    <xhtml:link rel="alternate" hreflang="cy-GB" href="https://project-portfolio-management.github.io/cy-gb/cymariaethau-cynnyrch/planview/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://project-portfolio-management.github.io/en-001/compare/planview/"/>
+    <xhtml:link rel="alternate" hreflang="en-GB" href="https://project-portfolio-management.github.io/en-gb/compare/planview/"/>
+    <xhtml:link rel="alternate" hreflang="en-US" href="https://project-portfolio-management.github.io/en-us/compare/planview/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://project-portfolio-management.github.io/es-001/comparaciones-de-productos/planview/"/>
+    <xhtml:link rel="alternate" hreflang="es-ES" href="https://project-portfolio-management.github.io/es-es/comparaciones-de-productos/planview/"/>
+    <xhtml:link rel="alternate" hreflang="es-MX" href="https://project-portfolio-management.github.io/es-mx/comparaciones-de-productos/planview/"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://project-portfolio-management.github.io/fr-001/comparaisons-par-produit/planview/"/>
+    <xhtml:link rel="alternate" hreflang="fr-CA" href="https://project-portfolio-management.github.io/fr-ca/comparaisons-par-produit/planview/"/>
+    <xhtml:link rel="alternate" hreflang="fr-FR" href="https://project-portfolio-management.github.io/fr-fr/comparaisons-par-produit/planview/"/>
+    <xhtml:link rel="alternate" hreflang="hi" href="https://project-portfolio-management.github.io/hi-001/%E0%A4%89%E0%A4%A4%E0%A5%8D%E0%A4%AA%E0%A4%BE%E0%A4%A6-%E0%A4%A4%E0%A5%81%E0%A4%B2%E0%A4%A8%E0%A4%BE%E0%A4%8F%E0%A4%81/planview/"/>
+    <xhtml:link rel="alternate" hreflang="hi-IN" href="https://project-portfolio-management.github.io/hi-in/%E0%A4%89%E0%A4%A4%E0%A5%8D%E0%A4%AA%E0%A4%BE%E0%A4%A6-%E0%A4%A4%E0%A5%81%E0%A4%B2%E0%A4%A8%E0%A4%BE%E0%A4%8F%E0%A4%81/planview/"/>
+    <xhtml:link rel="alternate" hreflang="hi-NP" href="https://project-portfolio-management.github.io/hi-np/%E0%A4%89%E0%A4%A4%E0%A5%8D%E0%A4%AA%E0%A4%BE%E0%A4%A6-%E0%A4%A4%E0%A5%81%E0%A4%B2%E0%A4%A8%E0%A4%BE%E0%A4%8F%E0%A4%81/planview/"/>
+    <xhtml:link rel="alternate" hreflang="id" href="https://project-portfolio-management.github.io/id-001/perbandingan-produk/planview/"/>
+    <xhtml:link rel="alternate" hreflang="id-ID" href="https://project-portfolio-management.github.io/id-id/perbandingan-produk/planview/"/>
+    <xhtml:link rel="alternate" hreflang="id-MY" href="https://project-portfolio-management.github.io/id-my/perbandingan-produk/planview/"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://project-portfolio-management.github.io/ja-001/%E8%A3%BD%E5%93%81%E5%88%A5%E3%81%AE%E6%AF%94%E8%BC%83/planview/"/>
+    <xhtml:link rel="alternate" hreflang="ja-JP" href="https://project-portfolio-management.github.io/ja-jp/%E8%A3%BD%E5%93%81%E5%88%A5%E3%81%AE%E6%AF%94%E8%BC%83/planview/"/>
+    <xhtml:link rel="alternate" hreflang="ko" href="https://project-portfolio-management.github.io/ko-001/%EC%A0%9C%ED%92%88%EB%B3%84-%EB%B9%84%EA%B5%90/planview/"/>
+    <xhtml:link rel="alternate" hreflang="ko-KR" href="https://project-portfolio-management.github.io/ko-kr/%EC%A0%9C%ED%92%88%EB%B3%84-%EB%B9%84%EA%B5%90/planview/"/>
+    <xhtml:link rel="alternate" hreflang="nl" href="https://project-portfolio-management.github.io/nl-001/productvergelijkingen/planview/"/>
+    <xhtml:link rel="alternate" hreflang="nl-NL" href="https://project-portfolio-management.github.io/nl-nl/productvergelijkingen/planview/"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://project-portfolio-management.github.io/ru-001/%D1%81%D1%80%D0%B0%D0%B2%D0%BD%D0%B5%D0%BD%D0%B8%D1%8F-%D0%BF%D1%80%D0%BE%D0%B4%D1%83%D0%BA%D1%82%D0%BE%D0%B2/planview/"/>
+    <xhtml:link rel="alternate" hreflang="ru-BY" href="https://project-portfolio-management.github.io/ru-by/%D1%81%D1%80%D0%B0%D0%B2%D0%BD%D0%B5%D0%BD%D0%B8%D1%8F-%D0%BF%D1%80%D0%BE%D0%B4%D1%83%D0%BA%D1%82%D0%BE%D0%B2/planview/"/>
+    <xhtml:link rel="alternate" hreflang="ru-RU" href="https://project-portfolio-management.github.io/ru-ru/%D1%81%D1%80%D0%B0%D0%B2%D0%BD%D0%B5%D0%BD%D0%B8%D1%8F-%D0%BF%D1%80%D0%BE%D0%B4%D1%83%D0%BA%D1%82%D0%BE%D0%B2/planview/"/>
+    <xhtml:link rel="alternate" hreflang="sv" href="https://project-portfolio-management.github.io/sv-001/produktj%C3%A4mf%C3%B6relser/planview/"/>
+    <xhtml:link rel="alternate" hreflang="sv-SE" href="https://project-portfolio-management.github.io/sv-se/produktj%C3%A4mf%C3%B6relser/planview/"/>
+    <xhtml:link rel="alternate" hreflang="sw" href="https://project-portfolio-management.github.io/sw-001/ulinganisho-wa-bidhaa/planview/"/>
+    <xhtml:link rel="alternate" hreflang="sw-TZ" href="https://project-portfolio-management.github.io/sw-tz/ulinganisho-wa-bidhaa/planview/"/>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://project-portfolio-management.github.io/vi-001/so-s%C3%A1nh-theo-s%E1%BA%A3n-ph%E1%BA%A9m/planview/"/>
+    <xhtml:link rel="alternate" hreflang="vi-VN" href="https://project-portfolio-management.github.io/vi-vn/so-s%C3%A1nh-theo-s%E1%BA%A3n-ph%E1%BA%A9m/planview/"/>
+    <xhtml:link rel="alternate" hreflang="zh" href="https://project-portfolio-management.github.io/zh-001/%E4%BA%A7%E5%93%81%E5%AF%B9%E6%AF%94/planview/"/>
+    <xhtml:link rel="alternate" hreflang="zh-CN" href="https://project-portfolio-management.github.io/zh-cn/%E4%BA%A7%E5%93%81%E5%AF%B9%E6%AF%94/planview/"/>
+    <xhtml:link rel="alternate" hreflang="zh-TH" href="https://project-portfolio-management.github.io/zh-th/%E4%BA%A7%E5%93%81%E5%AF%B9%E6%AF%94/planview/"/>
+    <xhtml:link rel="alternate" hreflang="zh-TW" href="https://project-portfolio-management.github.io/zh-tw/%E7%94%A2%E5%93%81%E6%AF%94%E8%BC%83/planview/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://project-portfolio-management.github.io/en-001/compare/planview/"/>
+  </url>
+  <url>
+    <loc>https://project-portfolio-management.github.io/vi-vn/so-s%C3%A1nh-theo-s%E1%BA%A3n-ph%E1%BA%A9m/projectlibre/</loc>
+    <xhtml:link rel="alternate" hreflang="ar" href="https://project-portfolio-management.github.io/ar-001/%D9%85%D9%82%D8%A7%D8%B1%D9%86%D8%A7%D8%AA-%D8%A7%D9%84%D9%85%D9%86%D8%AA%D8%AC%D8%A7%D8%AA/projectlibre/"/>
+    <xhtml:link rel="alternate" hreflang="ar-DZ" href="https://project-portfolio-management.github.io/ar-dz/%D9%85%D9%82%D8%A7%D8%B1%D9%86%D8%A7%D8%AA-%D8%A7%D9%84%D9%85%D9%86%D8%AA%D8%AC%D8%A7%D8%AA/projectlibre/"/>
+    <xhtml:link rel="alternate" hreflang="ar-EG" href="https://project-portfolio-management.github.io/ar-eg/%D9%85%D9%82%D8%A7%D8%B1%D9%86%D8%A7%D8%AA-%D8%A7%D9%84%D9%85%D9%86%D8%AA%D8%AC%D8%A7%D8%AA/projectlibre/"/>
+    <xhtml:link rel="alternate" hreflang="bn" href="https://project-portfolio-management.github.io/bn-001/%E0%A6%AA%E0%A6%A3%E0%A7%8D%E0%A6%AF%E0%A6%AD%E0%A6%BF%E0%A6%A4%E0%A7%8D%E0%A6%A4%E0%A6%BF%E0%A6%95-%E0%A6%A4%E0%A7%81%E0%A6%B2%E0%A6%A8%E0%A6%BE/projectlibre/"/>
+    <xhtml:link rel="alternate" hreflang="bn-BD" href="https://project-portfolio-management.github.io/bn-bd/%E0%A6%AA%E0%A6%A3%E0%A7%8D%E0%A6%AF%E0%A6%AD%E0%A6%BF%E0%A6%A4%E0%A7%8D%E0%A6%A4%E0%A6%BF%E0%A6%95-%E0%A6%A4%E0%A7%81%E0%A6%B2%E0%A6%A8%E0%A6%BE/projectlibre/"/>
+    <xhtml:link rel="alternate" hreflang="bn-IN" href="https://project-portfolio-management.github.io/bn-in/%E0%A6%AA%E0%A6%A3%E0%A7%8D%E0%A6%AF%E0%A6%AD%E0%A6%BF%E0%A6%A4%E0%A7%8D%E0%A6%A4%E0%A6%BF%E0%A6%95-%E0%A6%A4%E0%A7%81%E0%A6%B2%E0%A6%A8%E0%A6%BE/projectlibre/"/>
+    <xhtml:link rel="alternate" hreflang="cy" href="https://project-portfolio-management.github.io/cy-001/cymariaethau-cynnyrch/projectlibre/"/>
+    <xhtml:link rel="alternate" hreflang="cy-AR" href="https://project-portfolio-management.github.io/cy-ar/cymariaethau-cynnyrch/projectlibre/"/>
+    <xhtml:link rel="alternate" hreflang="cy-GB" href="https://project-portfolio-management.github.io/cy-gb/cymariaethau-cynnyrch/projectlibre/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://project-portfolio-management.github.io/en-001/compare/projectlibre/"/>
+    <xhtml:link rel="alternate" hreflang="en-GB" href="https://project-portfolio-management.github.io/en-gb/compare/projectlibre/"/>
+    <xhtml:link rel="alternate" hreflang="en-US" href="https://project-portfolio-management.github.io/en-us/compare/projectlibre/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://project-portfolio-management.github.io/es-001/comparaciones-de-productos/projectlibre/"/>
+    <xhtml:link rel="alternate" hreflang="es-ES" href="https://project-portfolio-management.github.io/es-es/comparaciones-de-productos/projectlibre/"/>
+    <xhtml:link rel="alternate" hreflang="es-MX" href="https://project-portfolio-management.github.io/es-mx/comparaciones-de-productos/projectlibre/"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://project-portfolio-management.github.io/fr-001/comparaisons-par-produit/projectlibre/"/>
+    <xhtml:link rel="alternate" hreflang="fr-CA" href="https://project-portfolio-management.github.io/fr-ca/comparaisons-par-produit/projectlibre/"/>
+    <xhtml:link rel="alternate" hreflang="fr-FR" href="https://project-portfolio-management.github.io/fr-fr/comparaisons-par-produit/projectlibre/"/>
+    <xhtml:link rel="alternate" hreflang="hi" href="https://project-portfolio-management.github.io/hi-001/%E0%A4%89%E0%A4%A4%E0%A5%8D%E0%A4%AA%E0%A4%BE%E0%A4%A6-%E0%A4%A4%E0%A5%81%E0%A4%B2%E0%A4%A8%E0%A4%BE%E0%A4%8F%E0%A4%81/projectlibre/"/>
+    <xhtml:link rel="alternate" hreflang="hi-IN" href="https://project-portfolio-management.github.io/hi-in/%E0%A4%89%E0%A4%A4%E0%A5%8D%E0%A4%AA%E0%A4%BE%E0%A4%A6-%E0%A4%A4%E0%A5%81%E0%A4%B2%E0%A4%A8%E0%A4%BE%E0%A4%8F%E0%A4%81/projectlibre/"/>
+    <xhtml:link rel="alternate" hreflang="hi-NP" href="https://project-portfolio-management.github.io/hi-np/%E0%A4%89%E0%A4%A4%E0%A5%8D%E0%A4%AA%E0%A4%BE%E0%A4%A6-%E0%A4%A4%E0%A5%81%E0%A4%B2%E0%A4%A8%E0%A4%BE%E0%A4%8F%E0%A4%81/projectlibre/"/>
+    <xhtml:link rel="alternate" hreflang="id" href="https://project-portfolio-management.github.io/id-001/perbandingan-produk/projectlibre/"/>
+    <xhtml:link rel="alternate" hreflang="id-ID" href="https://project-portfolio-management.github.io/id-id/perbandingan-produk/projectlibre/"/>
+    <xhtml:link rel="alternate" hreflang="id-MY" href="https://project-portfolio-management.github.io/id-my/perbandingan-produk/projectlibre/"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://project-portfolio-management.github.io/ja-001/%E8%A3%BD%E5%93%81%E5%88%A5%E3%81%AE%E6%AF%94%E8%BC%83/projectlibre/"/>
+    <xhtml:link rel="alternate" hreflang="ja-JP" href="https://project-portfolio-management.github.io/ja-jp/%E8%A3%BD%E5%93%81%E5%88%A5%E3%81%AE%E6%AF%94%E8%BC%83/projectlibre/"/>
+    <xhtml:link rel="alternate" hreflang="ko" href="https://project-portfolio-management.github.io/ko-001/%EC%A0%9C%ED%92%88%EB%B3%84-%EB%B9%84%EA%B5%90/projectlibre/"/>
+    <xhtml:link rel="alternate" hreflang="ko-KR" href="https://project-portfolio-management.github.io/ko-kr/%EC%A0%9C%ED%92%88%EB%B3%84-%EB%B9%84%EA%B5%90/projectlibre/"/>
+    <xhtml:link rel="alternate" hreflang="nl" href="https://project-portfolio-management.github.io/nl-001/productvergelijkingen/projectlibre/"/>
+    <xhtml:link rel="alternate" hreflang="nl-NL" href="https://project-portfolio-management.github.io/nl-nl/productvergelijkingen/projectlibre/"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://project-portfolio-management.github.io/ru-001/%D1%81%D1%80%D0%B0%D0%B2%D0%BD%D0%B5%D0%BD%D0%B8%D1%8F-%D0%BF%D1%80%D0%BE%D0%B4%D1%83%D0%BA%D1%82%D0%BE%D0%B2/projectlibre/"/>
+    <xhtml:link rel="alternate" hreflang="ru-BY" href="https://project-portfolio-management.github.io/ru-by/%D1%81%D1%80%D0%B0%D0%B2%D0%BD%D0%B5%D0%BD%D0%B8%D1%8F-%D0%BF%D1%80%D0%BE%D0%B4%D1%83%D0%BA%D1%82%D0%BE%D0%B2/projectlibre/"/>
+    <xhtml:link rel="alternate" hreflang="ru-RU" href="https://project-portfolio-management.github.io/ru-ru/%D1%81%D1%80%D0%B0%D0%B2%D0%BD%D0%B5%D0%BD%D0%B8%D1%8F-%D0%BF%D1%80%D0%BE%D0%B4%D1%83%D0%BA%D1%82%D0%BE%D0%B2/projectlibre/"/>
+    <xhtml:link rel="alternate" hreflang="sv" href="https://project-portfolio-management.github.io/sv-001/produktj%C3%A4mf%C3%B6relser/projectlibre/"/>
+    <xhtml:link rel="alternate" hreflang="sv-SE" href="https://project-portfolio-management.github.io/sv-se/produktj%C3%A4mf%C3%B6relser/projectlibre/"/>
+    <xhtml:link rel="alternate" hreflang="sw" href="https://project-portfolio-management.github.io/sw-001/ulinganisho-wa-bidhaa/projectlibre/"/>
+    <xhtml:link rel="alternate" hreflang="sw-TZ" href="https://project-portfolio-management.github.io/sw-tz/ulinganisho-wa-bidhaa/projectlibre/"/>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://project-portfolio-management.github.io/vi-001/so-s%C3%A1nh-theo-s%E1%BA%A3n-ph%E1%BA%A9m/projectlibre/"/>
+    <xhtml:link rel="alternate" hreflang="vi-VN" href="https://project-portfolio-management.github.io/vi-vn/so-s%C3%A1nh-theo-s%E1%BA%A3n-ph%E1%BA%A9m/projectlibre/"/>
+    <xhtml:link rel="alternate" hreflang="zh" href="https://project-portfolio-management.github.io/zh-001/%E4%BA%A7%E5%93%81%E5%AF%B9%E6%AF%94/projectlibre/"/>
+    <xhtml:link rel="alternate" hreflang="zh-CN" href="https://project-portfolio-management.github.io/zh-cn/%E4%BA%A7%E5%93%81%E5%AF%B9%E6%AF%94/projectlibre/"/>
+    <xhtml:link rel="alternate" hreflang="zh-TH" href="https://project-portfolio-management.github.io/zh-th/%E4%BA%A7%E5%93%81%E5%AF%B9%E6%AF%94/projectlibre/"/>
+    <xhtml:link rel="alternate" hreflang="zh-TW" href="https://project-portfolio-management.github.io/zh-tw/%E7%94%A2%E5%93%81%E6%AF%94%E8%BC%83/projectlibre/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://project-portfolio-management.github.io/en-001/compare/projectlibre/"/>
+  </url>
+  <url>
+    <loc>https://project-portfolio-management.github.io/vi-vn/so-s%C3%A1nh-theo-s%E1%BA%A3n-ph%E1%BA%A9m/redmine/</loc>
+    <xhtml:link rel="alternate" hreflang="ar" href="https://project-portfolio-management.github.io/ar-001/%D9%85%D9%82%D8%A7%D8%B1%D9%86%D8%A7%D8%AA-%D8%A7%D9%84%D9%85%D9%86%D8%AA%D8%AC%D8%A7%D8%AA/redmine/"/>
+    <xhtml:link rel="alternate" hreflang="ar-DZ" href="https://project-portfolio-management.github.io/ar-dz/%D9%85%D9%82%D8%A7%D8%B1%D9%86%D8%A7%D8%AA-%D8%A7%D9%84%D9%85%D9%86%D8%AA%D8%AC%D8%A7%D8%AA/redmine/"/>
+    <xhtml:link rel="alternate" hreflang="ar-EG" href="https://project-portfolio-management.github.io/ar-eg/%D9%85%D9%82%D8%A7%D8%B1%D9%86%D8%A7%D8%AA-%D8%A7%D9%84%D9%85%D9%86%D8%AA%D8%AC%D8%A7%D8%AA/redmine/"/>
+    <xhtml:link rel="alternate" hreflang="bn" href="https://project-portfolio-management.github.io/bn-001/%E0%A6%AA%E0%A6%A3%E0%A7%8D%E0%A6%AF%E0%A6%AD%E0%A6%BF%E0%A6%A4%E0%A7%8D%E0%A6%A4%E0%A6%BF%E0%A6%95-%E0%A6%A4%E0%A7%81%E0%A6%B2%E0%A6%A8%E0%A6%BE/redmine/"/>
+    <xhtml:link rel="alternate" hreflang="bn-BD" href="https://project-portfolio-management.github.io/bn-bd/%E0%A6%AA%E0%A6%A3%E0%A7%8D%E0%A6%AF%E0%A6%AD%E0%A6%BF%E0%A6%A4%E0%A7%8D%E0%A6%A4%E0%A6%BF%E0%A6%95-%E0%A6%A4%E0%A7%81%E0%A6%B2%E0%A6%A8%E0%A6%BE/redmine/"/>
+    <xhtml:link rel="alternate" hreflang="bn-IN" href="https://project-portfolio-management.github.io/bn-in/%E0%A6%AA%E0%A6%A3%E0%A7%8D%E0%A6%AF%E0%A6%AD%E0%A6%BF%E0%A6%A4%E0%A7%8D%E0%A6%A4%E0%A6%BF%E0%A6%95-%E0%A6%A4%E0%A7%81%E0%A6%B2%E0%A6%A8%E0%A6%BE/redmine/"/>
+    <xhtml:link rel="alternate" hreflang="cy" href="https://project-portfolio-management.github.io/cy-001/cymariaethau-cynnyrch/redmine/"/>
+    <xhtml:link rel="alternate" hreflang="cy-AR" href="https://project-portfolio-management.github.io/cy-ar/cymariaethau-cynnyrch/redmine/"/>
+    <xhtml:link rel="alternate" hreflang="cy-GB" href="https://project-portfolio-management.github.io/cy-gb/cymariaethau-cynnyrch/redmine/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://project-portfolio-management.github.io/en-001/compare/redmine/"/>
+    <xhtml:link rel="alternate" hreflang="en-GB" href="https://project-portfolio-management.github.io/en-gb/compare/redmine/"/>
+    <xhtml:link rel="alternate" hreflang="en-US" href="https://project-portfolio-management.github.io/en-us/compare/redmine/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://project-portfolio-management.github.io/es-001/comparaciones-de-productos/redmine/"/>
+    <xhtml:link rel="alternate" hreflang="es-ES" href="https://project-portfolio-management.github.io/es-es/comparaciones-de-productos/redmine/"/>
+    <xhtml:link rel="alternate" hreflang="es-MX" href="https://project-portfolio-management.github.io/es-mx/comparaciones-de-productos/redmine/"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://project-portfolio-management.github.io/fr-001/comparaisons-par-produit/redmine/"/>
+    <xhtml:link rel="alternate" hreflang="fr-CA" href="https://project-portfolio-management.github.io/fr-ca/comparaisons-par-produit/redmine/"/>
+    <xhtml:link rel="alternate" hreflang="fr-FR" href="https://project-portfolio-management.github.io/fr-fr/comparaisons-par-produit/redmine/"/>
+    <xhtml:link rel="alternate" hreflang="hi" href="https://project-portfolio-management.github.io/hi-001/%E0%A4%89%E0%A4%A4%E0%A5%8D%E0%A4%AA%E0%A4%BE%E0%A4%A6-%E0%A4%A4%E0%A5%81%E0%A4%B2%E0%A4%A8%E0%A4%BE%E0%A4%8F%E0%A4%81/redmine/"/>
+    <xhtml:link rel="alternate" hreflang="hi-IN" href="https://project-portfolio-management.github.io/hi-in/%E0%A4%89%E0%A4%A4%E0%A5%8D%E0%A4%AA%E0%A4%BE%E0%A4%A6-%E0%A4%A4%E0%A5%81%E0%A4%B2%E0%A4%A8%E0%A4%BE%E0%A4%8F%E0%A4%81/redmine/"/>
+    <xhtml:link rel="alternate" hreflang="hi-NP" href="https://project-portfolio-management.github.io/hi-np/%E0%A4%89%E0%A4%A4%E0%A5%8D%E0%A4%AA%E0%A4%BE%E0%A4%A6-%E0%A4%A4%E0%A5%81%E0%A4%B2%E0%A4%A8%E0%A4%BE%E0%A4%8F%E0%A4%81/redmine/"/>
+    <xhtml:link rel="alternate" hreflang="id" href="https://project-portfolio-management.github.io/id-001/perbandingan-produk/redmine/"/>
+    <xhtml:link rel="alternate" hreflang="id-ID" href="https://project-portfolio-management.github.io/id-id/perbandingan-produk/redmine/"/>
+    <xhtml:link rel="alternate" hreflang="id-MY" href="https://project-portfolio-management.github.io/id-my/perbandingan-produk/redmine/"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://project-portfolio-management.github.io/ja-001/%E8%A3%BD%E5%93%81%E5%88%A5%E3%81%AE%E6%AF%94%E8%BC%83/redmine/"/>
+    <xhtml:link rel="alternate" hreflang="ja-JP" href="https://project-portfolio-management.github.io/ja-jp/%E8%A3%BD%E5%93%81%E5%88%A5%E3%81%AE%E6%AF%94%E8%BC%83/redmine/"/>
+    <xhtml:link rel="alternate" hreflang="ko" href="https://project-portfolio-management.github.io/ko-001/%EC%A0%9C%ED%92%88%EB%B3%84-%EB%B9%84%EA%B5%90/redmine/"/>
+    <xhtml:link rel="alternate" hreflang="ko-KR" href="https://project-portfolio-management.github.io/ko-kr/%EC%A0%9C%ED%92%88%EB%B3%84-%EB%B9%84%EA%B5%90/redmine/"/>
+    <xhtml:link rel="alternate" hreflang="nl" href="https://project-portfolio-management.github.io/nl-001/productvergelijkingen/redmine/"/>
+    <xhtml:link rel="alternate" hreflang="nl-NL" href="https://project-portfolio-management.github.io/nl-nl/productvergelijkingen/redmine/"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://project-portfolio-management.github.io/ru-001/%D1%81%D1%80%D0%B0%D0%B2%D0%BD%D0%B5%D0%BD%D0%B8%D1%8F-%D0%BF%D1%80%D0%BE%D0%B4%D1%83%D0%BA%D1%82%D0%BE%D0%B2/redmine/"/>
+    <xhtml:link rel="alternate" hreflang="ru-BY" href="https://project-portfolio-management.github.io/ru-by/%D1%81%D1%80%D0%B0%D0%B2%D0%BD%D0%B5%D0%BD%D0%B8%D1%8F-%D0%BF%D1%80%D0%BE%D0%B4%D1%83%D0%BA%D1%82%D0%BE%D0%B2/redmine/"/>
+    <xhtml:link rel="alternate" hreflang="ru-RU" href="https://project-portfolio-management.github.io/ru-ru/%D1%81%D1%80%D0%B0%D0%B2%D0%BD%D0%B5%D0%BD%D0%B8%D1%8F-%D0%BF%D1%80%D0%BE%D0%B4%D1%83%D0%BA%D1%82%D0%BE%D0%B2/redmine/"/>
+    <xhtml:link rel="alternate" hreflang="sv" href="https://project-portfolio-management.github.io/sv-001/produktj%C3%A4mf%C3%B6relser/redmine/"/>
+    <xhtml:link rel="alternate" hreflang="sv-SE" href="https://project-portfolio-management.github.io/sv-se/produktj%C3%A4mf%C3%B6relser/redmine/"/>
+    <xhtml:link rel="alternate" hreflang="sw" href="https://project-portfolio-management.github.io/sw-001/ulinganisho-wa-bidhaa/redmine/"/>
+    <xhtml:link rel="alternate" hreflang="sw-TZ" href="https://project-portfolio-management.github.io/sw-tz/ulinganisho-wa-bidhaa/redmine/"/>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://project-portfolio-management.github.io/vi-001/so-s%C3%A1nh-theo-s%E1%BA%A3n-ph%E1%BA%A9m/redmine/"/>
+    <xhtml:link rel="alternate" hreflang="vi-VN" href="https://project-portfolio-management.github.io/vi-vn/so-s%C3%A1nh-theo-s%E1%BA%A3n-ph%E1%BA%A9m/redmine/"/>
+    <xhtml:link rel="alternate" hreflang="zh" href="https://project-portfolio-management.github.io/zh-001/%E4%BA%A7%E5%93%81%E5%AF%B9%E6%AF%94/redmine/"/>
+    <xhtml:link rel="alternate" hreflang="zh-CN" href="https://project-portfolio-management.github.io/zh-cn/%E4%BA%A7%E5%93%81%E5%AF%B9%E6%AF%94/redmine/"/>
+    <xhtml:link rel="alternate" hreflang="zh-TH" href="https://project-portfolio-management.github.io/zh-th/%E4%BA%A7%E5%93%81%E5%AF%B9%E6%AF%94/redmine/"/>
+    <xhtml:link rel="alternate" hreflang="zh-TW" href="https://project-portfolio-management.github.io/zh-tw/%E7%94%A2%E5%93%81%E6%AF%94%E8%BC%83/redmine/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://project-portfolio-management.github.io/en-001/compare/redmine/"/>
+  </url>
+  <url>
+    <loc>https://project-portfolio-management.github.io/vi-vn/so-s%C3%A1nh-theo-s%E1%BA%A3n-ph%E1%BA%A9m/smartsheet/</loc>
+    <xhtml:link rel="alternate" hreflang="ar" href="https://project-portfolio-management.github.io/ar-001/%D9%85%D9%82%D8%A7%D8%B1%D9%86%D8%A7%D8%AA-%D8%A7%D9%84%D9%85%D9%86%D8%AA%D8%AC%D8%A7%D8%AA/smartsheet/"/>
+    <xhtml:link rel="alternate" hreflang="ar-DZ" href="https://project-portfolio-management.github.io/ar-dz/%D9%85%D9%82%D8%A7%D8%B1%D9%86%D8%A7%D8%AA-%D8%A7%D9%84%D9%85%D9%86%D8%AA%D8%AC%D8%A7%D8%AA/smartsheet/"/>
+    <xhtml:link rel="alternate" hreflang="ar-EG" href="https://project-portfolio-management.github.io/ar-eg/%D9%85%D9%82%D8%A7%D8%B1%D9%86%D8%A7%D8%AA-%D8%A7%D9%84%D9%85%D9%86%D8%AA%D8%AC%D8%A7%D8%AA/smartsheet/"/>
+    <xhtml:link rel="alternate" hreflang="bn" href="https://project-portfolio-management.github.io/bn-001/%E0%A6%AA%E0%A6%A3%E0%A7%8D%E0%A6%AF%E0%A6%AD%E0%A6%BF%E0%A6%A4%E0%A7%8D%E0%A6%A4%E0%A6%BF%E0%A6%95-%E0%A6%A4%E0%A7%81%E0%A6%B2%E0%A6%A8%E0%A6%BE/smartsheet/"/>
+    <xhtml:link rel="alternate" hreflang="bn-BD" href="https://project-portfolio-management.github.io/bn-bd/%E0%A6%AA%E0%A6%A3%E0%A7%8D%E0%A6%AF%E0%A6%AD%E0%A6%BF%E0%A6%A4%E0%A7%8D%E0%A6%A4%E0%A6%BF%E0%A6%95-%E0%A6%A4%E0%A7%81%E0%A6%B2%E0%A6%A8%E0%A6%BE/smartsheet/"/>
+    <xhtml:link rel="alternate" hreflang="bn-IN" href="https://project-portfolio-management.github.io/bn-in/%E0%A6%AA%E0%A6%A3%E0%A7%8D%E0%A6%AF%E0%A6%AD%E0%A6%BF%E0%A6%A4%E0%A7%8D%E0%A6%A4%E0%A6%BF%E0%A6%95-%E0%A6%A4%E0%A7%81%E0%A6%B2%E0%A6%A8%E0%A6%BE/smartsheet/"/>
+    <xhtml:link rel="alternate" hreflang="cy" href="https://project-portfolio-management.github.io/cy-001/cymariaethau-cynnyrch/smartsheet/"/>
+    <xhtml:link rel="alternate" hreflang="cy-AR" href="https://project-portfolio-management.github.io/cy-ar/cymariaethau-cynnyrch/smartsheet/"/>
+    <xhtml:link rel="alternate" hreflang="cy-GB" href="https://project-portfolio-management.github.io/cy-gb/cymariaethau-cynnyrch/smartsheet/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://project-portfolio-management.github.io/en-001/compare/smartsheet/"/>
+    <xhtml:link rel="alternate" hreflang="en-GB" href="https://project-portfolio-management.github.io/en-gb/compare/smartsheet/"/>
+    <xhtml:link rel="alternate" hreflang="en-US" href="https://project-portfolio-management.github.io/en-us/compare/smartsheet/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://project-portfolio-management.github.io/es-001/comparaciones-de-productos/smartsheet/"/>
+    <xhtml:link rel="alternate" hreflang="es-ES" href="https://project-portfolio-management.github.io/es-es/comparaciones-de-productos/smartsheet/"/>
+    <xhtml:link rel="alternate" hreflang="es-MX" href="https://project-portfolio-management.github.io/es-mx/comparaciones-de-productos/smartsheet/"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://project-portfolio-management.github.io/fr-001/comparaisons-par-produit/smartsheet/"/>
+    <xhtml:link rel="alternate" hreflang="fr-CA" href="https://project-portfolio-management.github.io/fr-ca/comparaisons-par-produit/smartsheet/"/>
+    <xhtml:link rel="alternate" hreflang="fr-FR" href="https://project-portfolio-management.github.io/fr-fr/comparaisons-par-produit/smartsheet/"/>
+    <xhtml:link rel="alternate" hreflang="hi" href="https://project-portfolio-management.github.io/hi-001/%E0%A4%89%E0%A4%A4%E0%A5%8D%E0%A4%AA%E0%A4%BE%E0%A4%A6-%E0%A4%A4%E0%A5%81%E0%A4%B2%E0%A4%A8%E0%A4%BE%E0%A4%8F%E0%A4%81/smartsheet/"/>
+    <xhtml:link rel="alternate" hreflang="hi-IN" href="https://project-portfolio-management.github.io/hi-in/%E0%A4%89%E0%A4%A4%E0%A5%8D%E0%A4%AA%E0%A4%BE%E0%A4%A6-%E0%A4%A4%E0%A5%81%E0%A4%B2%E0%A4%A8%E0%A4%BE%E0%A4%8F%E0%A4%81/smartsheet/"/>
+    <xhtml:link rel="alternate" hreflang="hi-NP" href="https://project-portfolio-management.github.io/hi-np/%E0%A4%89%E0%A4%A4%E0%A5%8D%E0%A4%AA%E0%A4%BE%E0%A4%A6-%E0%A4%A4%E0%A5%81%E0%A4%B2%E0%A4%A8%E0%A4%BE%E0%A4%8F%E0%A4%81/smartsheet/"/>
+    <xhtml:link rel="alternate" hreflang="id" href="https://project-portfolio-management.github.io/id-001/perbandingan-produk/smartsheet/"/>
+    <xhtml:link rel="alternate" hreflang="id-ID" href="https://project-portfolio-management.github.io/id-id/perbandingan-produk/smartsheet/"/>
+    <xhtml:link rel="alternate" hreflang="id-MY" href="https://project-portfolio-management.github.io/id-my/perbandingan-produk/smartsheet/"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://project-portfolio-management.github.io/ja-001/%E8%A3%BD%E5%93%81%E5%88%A5%E3%81%AE%E6%AF%94%E8%BC%83/smartsheet/"/>
+    <xhtml:link rel="alternate" hreflang="ja-JP" href="https://project-portfolio-management.github.io/ja-jp/%E8%A3%BD%E5%93%81%E5%88%A5%E3%81%AE%E6%AF%94%E8%BC%83/smartsheet/"/>
+    <xhtml:link rel="alternate" hreflang="ko" href="https://project-portfolio-management.github.io/ko-001/%EC%A0%9C%ED%92%88%EB%B3%84-%EB%B9%84%EA%B5%90/smartsheet/"/>
+    <xhtml:link rel="alternate" hreflang="ko-KR" href="https://project-portfolio-management.github.io/ko-kr/%EC%A0%9C%ED%92%88%EB%B3%84-%EB%B9%84%EA%B5%90/smartsheet/"/>
+    <xhtml:link rel="alternate" hreflang="nl" href="https://project-portfolio-management.github.io/nl-001/productvergelijkingen/smartsheet/"/>
+    <xhtml:link rel="alternate" hreflang="nl-NL" href="https://project-portfolio-management.github.io/nl-nl/productvergelijkingen/smartsheet/"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://project-portfolio-management.github.io/ru-001/%D1%81%D1%80%D0%B0%D0%B2%D0%BD%D0%B5%D0%BD%D0%B8%D1%8F-%D0%BF%D1%80%D0%BE%D0%B4%D1%83%D0%BA%D1%82%D0%BE%D0%B2/smartsheet/"/>
+    <xhtml:link rel="alternate" hreflang="ru-BY" href="https://project-portfolio-management.github.io/ru-by/%D1%81%D1%80%D0%B0%D0%B2%D0%BD%D0%B5%D0%BD%D0%B8%D1%8F-%D0%BF%D1%80%D0%BE%D0%B4%D1%83%D0%BA%D1%82%D0%BE%D0%B2/smartsheet/"/>
+    <xhtml:link rel="alternate" hreflang="ru-RU" href="https://project-portfolio-management.github.io/ru-ru/%D1%81%D1%80%D0%B0%D0%B2%D0%BD%D0%B5%D0%BD%D0%B8%D1%8F-%D0%BF%D1%80%D0%BE%D0%B4%D1%83%D0%BA%D1%82%D0%BE%D0%B2/smartsheet/"/>
+    <xhtml:link rel="alternate" hreflang="sv" href="https://project-portfolio-management.github.io/sv-001/produktj%C3%A4mf%C3%B6relser/smartsheet/"/>
+    <xhtml:link rel="alternate" hreflang="sv-SE" href="https://project-portfolio-management.github.io/sv-se/produktj%C3%A4mf%C3%B6relser/smartsheet/"/>
+    <xhtml:link rel="alternate" hreflang="sw" href="https://project-portfolio-management.github.io/sw-001/ulinganisho-wa-bidhaa/smartsheet/"/>
+    <xhtml:link rel="alternate" hreflang="sw-TZ" href="https://project-portfolio-management.github.io/sw-tz/ulinganisho-wa-bidhaa/smartsheet/"/>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://project-portfolio-management.github.io/vi-001/so-s%C3%A1nh-theo-s%E1%BA%A3n-ph%E1%BA%A9m/smartsheet/"/>
+    <xhtml:link rel="alternate" hreflang="vi-VN" href="https://project-portfolio-management.github.io/vi-vn/so-s%C3%A1nh-theo-s%E1%BA%A3n-ph%E1%BA%A9m/smartsheet/"/>
+    <xhtml:link rel="alternate" hreflang="zh" href="https://project-portfolio-management.github.io/zh-001/%E4%BA%A7%E5%93%81%E5%AF%B9%E6%AF%94/smartsheet/"/>
+    <xhtml:link rel="alternate" hreflang="zh-CN" href="https://project-portfolio-management.github.io/zh-cn/%E4%BA%A7%E5%93%81%E5%AF%B9%E6%AF%94/smartsheet/"/>
+    <xhtml:link rel="alternate" hreflang="zh-TH" href="https://project-portfolio-management.github.io/zh-th/%E4%BA%A7%E5%93%81%E5%AF%B9%E6%AF%94/smartsheet/"/>
+    <xhtml:link rel="alternate" hreflang="zh-TW" href="https://project-portfolio-management.github.io/zh-tw/%E7%94%A2%E5%93%81%E6%AF%94%E8%BC%83/smartsheet/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://project-portfolio-management.github.io/en-001/compare/smartsheet/"/>
+  </url>
+  <url>
+    <loc>https://project-portfolio-management.github.io/vi-vn/so-s%C3%A1nh-theo-s%E1%BA%A3n-ph%E1%BA%A9m/trello/</loc>
+    <xhtml:link rel="alternate" hreflang="ar" href="https://project-portfolio-management.github.io/ar-001/%D9%85%D9%82%D8%A7%D8%B1%D9%86%D8%A7%D8%AA-%D8%A7%D9%84%D9%85%D9%86%D8%AA%D8%AC%D8%A7%D8%AA/trello/"/>
+    <xhtml:link rel="alternate" hreflang="ar-DZ" href="https://project-portfolio-management.github.io/ar-dz/%D9%85%D9%82%D8%A7%D8%B1%D9%86%D8%A7%D8%AA-%D8%A7%D9%84%D9%85%D9%86%D8%AA%D8%AC%D8%A7%D8%AA/trello/"/>
+    <xhtml:link rel="alternate" hreflang="ar-EG" href="https://project-portfolio-management.github.io/ar-eg/%D9%85%D9%82%D8%A7%D8%B1%D9%86%D8%A7%D8%AA-%D8%A7%D9%84%D9%85%D9%86%D8%AA%D8%AC%D8%A7%D8%AA/trello/"/>
+    <xhtml:link rel="alternate" hreflang="bn" href="https://project-portfolio-management.github.io/bn-001/%E0%A6%AA%E0%A6%A3%E0%A7%8D%E0%A6%AF%E0%A6%AD%E0%A6%BF%E0%A6%A4%E0%A7%8D%E0%A6%A4%E0%A6%BF%E0%A6%95-%E0%A6%A4%E0%A7%81%E0%A6%B2%E0%A6%A8%E0%A6%BE/trello/"/>
+    <xhtml:link rel="alternate" hreflang="bn-BD" href="https://project-portfolio-management.github.io/bn-bd/%E0%A6%AA%E0%A6%A3%E0%A7%8D%E0%A6%AF%E0%A6%AD%E0%A6%BF%E0%A6%A4%E0%A7%8D%E0%A6%A4%E0%A6%BF%E0%A6%95-%E0%A6%A4%E0%A7%81%E0%A6%B2%E0%A6%A8%E0%A6%BE/trello/"/>
+    <xhtml:link rel="alternate" hreflang="bn-IN" href="https://project-portfolio-management.github.io/bn-in/%E0%A6%AA%E0%A6%A3%E0%A7%8D%E0%A6%AF%E0%A6%AD%E0%A6%BF%E0%A6%A4%E0%A7%8D%E0%A6%A4%E0%A6%BF%E0%A6%95-%E0%A6%A4%E0%A7%81%E0%A6%B2%E0%A6%A8%E0%A6%BE/trello/"/>
+    <xhtml:link rel="alternate" hreflang="cy" href="https://project-portfolio-management.github.io/cy-001/cymariaethau-cynnyrch/trello/"/>
+    <xhtml:link rel="alternate" hreflang="cy-AR" href="https://project-portfolio-management.github.io/cy-ar/cymariaethau-cynnyrch/trello/"/>
+    <xhtml:link rel="alternate" hreflang="cy-GB" href="https://project-portfolio-management.github.io/cy-gb/cymariaethau-cynnyrch/trello/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://project-portfolio-management.github.io/en-001/compare/trello/"/>
+    <xhtml:link rel="alternate" hreflang="en-GB" href="https://project-portfolio-management.github.io/en-gb/compare/trello/"/>
+    <xhtml:link rel="alternate" hreflang="en-US" href="https://project-portfolio-management.github.io/en-us/compare/trello/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://project-portfolio-management.github.io/es-001/comparaciones-de-productos/trello/"/>
+    <xhtml:link rel="alternate" hreflang="es-ES" href="https://project-portfolio-management.github.io/es-es/comparaciones-de-productos/trello/"/>
+    <xhtml:link rel="alternate" hreflang="es-MX" href="https://project-portfolio-management.github.io/es-mx/comparaciones-de-productos/trello/"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://project-portfolio-management.github.io/fr-001/comparaisons-par-produit/trello/"/>
+    <xhtml:link rel="alternate" hreflang="fr-CA" href="https://project-portfolio-management.github.io/fr-ca/comparaisons-par-produit/trello/"/>
+    <xhtml:link rel="alternate" hreflang="fr-FR" href="https://project-portfolio-management.github.io/fr-fr/comparaisons-par-produit/trello/"/>
+    <xhtml:link rel="alternate" hreflang="hi" href="https://project-portfolio-management.github.io/hi-001/%E0%A4%89%E0%A4%A4%E0%A5%8D%E0%A4%AA%E0%A4%BE%E0%A4%A6-%E0%A4%A4%E0%A5%81%E0%A4%B2%E0%A4%A8%E0%A4%BE%E0%A4%8F%E0%A4%81/trello/"/>
+    <xhtml:link rel="alternate" hreflang="hi-IN" href="https://project-portfolio-management.github.io/hi-in/%E0%A4%89%E0%A4%A4%E0%A5%8D%E0%A4%AA%E0%A4%BE%E0%A4%A6-%E0%A4%A4%E0%A5%81%E0%A4%B2%E0%A4%A8%E0%A4%BE%E0%A4%8F%E0%A4%81/trello/"/>
+    <xhtml:link rel="alternate" hreflang="hi-NP" href="https://project-portfolio-management.github.io/hi-np/%E0%A4%89%E0%A4%A4%E0%A5%8D%E0%A4%AA%E0%A4%BE%E0%A4%A6-%E0%A4%A4%E0%A5%81%E0%A4%B2%E0%A4%A8%E0%A4%BE%E0%A4%8F%E0%A4%81/trello/"/>
+    <xhtml:link rel="alternate" hreflang="id" href="https://project-portfolio-management.github.io/id-001/perbandingan-produk/trello/"/>
+    <xhtml:link rel="alternate" hreflang="id-ID" href="https://project-portfolio-management.github.io/id-id/perbandingan-produk/trello/"/>
+    <xhtml:link rel="alternate" hreflang="id-MY" href="https://project-portfolio-management.github.io/id-my/perbandingan-produk/trello/"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://project-portfolio-management.github.io/ja-001/%E8%A3%BD%E5%93%81%E5%88%A5%E3%81%AE%E6%AF%94%E8%BC%83/trello/"/>
+    <xhtml:link rel="alternate" hreflang="ja-JP" href="https://project-portfolio-management.github.io/ja-jp/%E8%A3%BD%E5%93%81%E5%88%A5%E3%81%AE%E6%AF%94%E8%BC%83/trello/"/>
+    <xhtml:link rel="alternate" hreflang="ko" href="https://project-portfolio-management.github.io/ko-001/%EC%A0%9C%ED%92%88%EB%B3%84-%EB%B9%84%EA%B5%90/trello/"/>
+    <xhtml:link rel="alternate" hreflang="ko-KR" href="https://project-portfolio-management.github.io/ko-kr/%EC%A0%9C%ED%92%88%EB%B3%84-%EB%B9%84%EA%B5%90/trello/"/>
+    <xhtml:link rel="alternate" hreflang="nl" href="https://project-portfolio-management.github.io/nl-001/productvergelijkingen/trello/"/>
+    <xhtml:link rel="alternate" hreflang="nl-NL" href="https://project-portfolio-management.github.io/nl-nl/productvergelijkingen/trello/"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://project-portfolio-management.github.io/ru-001/%D1%81%D1%80%D0%B0%D0%B2%D0%BD%D0%B5%D0%BD%D0%B8%D1%8F-%D0%BF%D1%80%D0%BE%D0%B4%D1%83%D0%BA%D1%82%D0%BE%D0%B2/trello/"/>
+    <xhtml:link rel="alternate" hreflang="ru-BY" href="https://project-portfolio-management.github.io/ru-by/%D1%81%D1%80%D0%B0%D0%B2%D0%BD%D0%B5%D0%BD%D0%B8%D1%8F-%D0%BF%D1%80%D0%BE%D0%B4%D1%83%D0%BA%D1%82%D0%BE%D0%B2/trello/"/>
+    <xhtml:link rel="alternate" hreflang="ru-RU" href="https://project-portfolio-management.github.io/ru-ru/%D1%81%D1%80%D0%B0%D0%B2%D0%BD%D0%B5%D0%BD%D0%B8%D1%8F-%D0%BF%D1%80%D0%BE%D0%B4%D1%83%D0%BA%D1%82%D0%BE%D0%B2/trello/"/>
+    <xhtml:link rel="alternate" hreflang="sv" href="https://project-portfolio-management.github.io/sv-001/produktj%C3%A4mf%C3%B6relser/trello/"/>
+    <xhtml:link rel="alternate" hreflang="sv-SE" href="https://project-portfolio-management.github.io/sv-se/produktj%C3%A4mf%C3%B6relser/trello/"/>
+    <xhtml:link rel="alternate" hreflang="sw" href="https://project-portfolio-management.github.io/sw-001/ulinganisho-wa-bidhaa/trello/"/>
+    <xhtml:link rel="alternate" hreflang="sw-TZ" href="https://project-portfolio-management.github.io/sw-tz/ulinganisho-wa-bidhaa/trello/"/>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://project-portfolio-management.github.io/vi-001/so-s%C3%A1nh-theo-s%E1%BA%A3n-ph%E1%BA%A9m/trello/"/>
+    <xhtml:link rel="alternate" hreflang="vi-VN" href="https://project-portfolio-management.github.io/vi-vn/so-s%C3%A1nh-theo-s%E1%BA%A3n-ph%E1%BA%A9m/trello/"/>
+    <xhtml:link rel="alternate" hreflang="zh" href="https://project-portfolio-management.github.io/zh-001/%E4%BA%A7%E5%93%81%E5%AF%B9%E6%AF%94/trello/"/>
+    <xhtml:link rel="alternate" hreflang="zh-CN" href="https://project-portfolio-management.github.io/zh-cn/%E4%BA%A7%E5%93%81%E5%AF%B9%E6%AF%94/trello/"/>
+    <xhtml:link rel="alternate" hreflang="zh-TH" href="https://project-portfolio-management.github.io/zh-th/%E4%BA%A7%E5%93%81%E5%AF%B9%E6%AF%94/trello/"/>
+    <xhtml:link rel="alternate" hreflang="zh-TW" href="https://project-portfolio-management.github.io/zh-tw/%E7%94%A2%E5%93%81%E6%AF%94%E8%BC%83/trello/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://project-portfolio-management.github.io/en-001/compare/trello/"/>
+  </url>
+  <url>
+    <loc>https://project-portfolio-management.github.io/vi-vn/t%C3%B3m-t%E1%BA%AFt-theo-vai-tr%C3%B2/</loc>
     <xhtml:link rel="alternate" hreflang="ar" href="https://project-portfolio-management.github.io/ar-001/%D9%85%D9%88%D8%AC%D8%B2%D8%A7%D8%AA-%D8%A7%D9%84%D8%A3%D8%AF%D9%88%D8%A7%D8%B1/"/>
     <xhtml:link rel="alternate" hreflang="ar-DZ" href="https://project-portfolio-management.github.io/ar-dz/%D9%85%D9%88%D8%AC%D8%B2%D8%A7%D8%AA-%D8%A7%D9%84%D8%A3%D8%AF%D9%88%D8%A7%D8%B1/"/>
     <xhtml:link rel="alternate" hreflang="ar-EG" href="https://project-portfolio-management.github.io/ar-eg/%D9%85%D9%88%D8%AC%D8%B2%D8%A7%D8%AA-%D8%A7%D9%84%D8%A3%D8%AF%D9%88%D8%A7%D8%B1/"/>
@@ -107,8 +577,8 @@
     <xhtml:link rel="alternate" hreflang="sw" href="https://project-portfolio-management.github.io/sw-001/muhtasari-wa-majukumu/"/>
     <xhtml:link rel="alternate" hreflang="sw-TZ" href="https://project-portfolio-management.github.io/sw-tz/muhtasari-wa-majukumu/"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://project-portfolio-management.github.io/ur-001/for/"/>
-    <xhtml:link rel="alternate" hreflang="vi" href="https://project-portfolio-management.github.io/vi-001/for/"/>
-    <xhtml:link rel="alternate" hreflang="vi-VN" href="https://project-portfolio-management.github.io/vi-vn/for/"/>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://project-portfolio-management.github.io/vi-001/t%C3%B3m-t%E1%BA%AFt-theo-vai-tr%C3%B2/"/>
+    <xhtml:link rel="alternate" hreflang="vi-VN" href="https://project-portfolio-management.github.io/vi-vn/t%C3%B3m-t%E1%BA%AFt-theo-vai-tr%C3%B2/"/>
     <xhtml:link rel="alternate" hreflang="zh" href="https://project-portfolio-management.github.io/zh-001/%E8%A7%92%E8%89%B2%E7%AE%80%E6%8A%A5/"/>
     <xhtml:link rel="alternate" hreflang="zh-CN" href="https://project-portfolio-management.github.io/zh-cn/%E8%A7%92%E8%89%B2%E7%AE%80%E6%8A%A5/"/>
     <xhtml:link rel="alternate" hreflang="zh-TH" href="https://project-portfolio-management.github.io/zh-th/%E8%A7%92%E8%89%B2%E7%AE%80%E6%8A%A5/"/>
@@ -116,7 +586,7 @@
     <xhtml:link rel="alternate" hreflang="x-default" href="https://project-portfolio-management.github.io/en-001/for/"/>
   </url>
   <url>
-    <loc>https://project-portfolio-management.github.io/vi-vn/for/chief-executive-officer/</loc>
+    <loc>https://project-portfolio-management.github.io/vi-vn/t%C3%B3m-t%E1%BA%AFt-theo-vai-tr%C3%B2/t%E1%BB%95ng-gi%C3%A1m-%C4%91%E1%BB%91c-%C4%91i%E1%BB%81u-h%C3%A0nh/</loc>
     <xhtml:link rel="alternate" hreflang="ar" href="https://project-portfolio-management.github.io/ar-001/%D9%85%D9%88%D8%AC%D8%B2%D8%A7%D8%AA-%D8%A7%D9%84%D8%A3%D8%AF%D9%88%D8%A7%D8%B1/%D8%A7%D9%84%D8%B1%D8%A6%D9%8A%D8%B3-%D8%A7%D9%84%D8%AA%D9%86%D9%81%D9%8A%D8%B0%D9%8A/"/>
     <xhtml:link rel="alternate" hreflang="ar-DZ" href="https://project-portfolio-management.github.io/ar-dz/%D9%85%D9%88%D8%AC%D8%B2%D8%A7%D8%AA-%D8%A7%D9%84%D8%A3%D8%AF%D9%88%D8%A7%D8%B1/%D8%A7%D9%84%D8%B1%D8%A6%D9%8A%D8%B3-%D8%A7%D9%84%D8%AA%D9%86%D9%81%D9%8A%D8%B0%D9%8A/"/>
     <xhtml:link rel="alternate" hreflang="ar-EG" href="https://project-portfolio-management.github.io/ar-eg/%D9%85%D9%88%D8%AC%D8%B2%D8%A7%D8%AA-%D8%A7%D9%84%D8%A3%D8%AF%D9%88%D8%A7%D8%B1/%D8%A7%D9%84%D8%B1%D8%A6%D9%8A%D8%B3-%D8%A7%D9%84%D8%AA%D9%86%D9%81%D9%8A%D8%B0%D9%8A/"/>
@@ -164,8 +634,8 @@
     <xhtml:link rel="alternate" hreflang="sw" href="https://project-portfolio-management.github.io/sw-001/muhtasari-wa-majukumu/afisa-mkuu-mtendaji/"/>
     <xhtml:link rel="alternate" hreflang="sw-TZ" href="https://project-portfolio-management.github.io/sw-tz/muhtasari-wa-majukumu/afisa-mkuu-mtendaji/"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://project-portfolio-management.github.io/ur-001/for/chief-executive-officer/"/>
-    <xhtml:link rel="alternate" hreflang="vi" href="https://project-portfolio-management.github.io/vi-001/for/chief-executive-officer/"/>
-    <xhtml:link rel="alternate" hreflang="vi-VN" href="https://project-portfolio-management.github.io/vi-vn/for/chief-executive-officer/"/>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://project-portfolio-management.github.io/vi-001/t%C3%B3m-t%E1%BA%AFt-theo-vai-tr%C3%B2/t%E1%BB%95ng-gi%C3%A1m-%C4%91%E1%BB%91c-%C4%91i%E1%BB%81u-h%C3%A0nh/"/>
+    <xhtml:link rel="alternate" hreflang="vi-VN" href="https://project-portfolio-management.github.io/vi-vn/t%C3%B3m-t%E1%BA%AFt-theo-vai-tr%C3%B2/t%E1%BB%95ng-gi%C3%A1m-%C4%91%E1%BB%91c-%C4%91i%E1%BB%81u-h%C3%A0nh/"/>
     <xhtml:link rel="alternate" hreflang="zh" href="https://project-portfolio-management.github.io/zh-001/%E8%A7%92%E8%89%B2%E7%AE%80%E6%8A%A5/%E9%A6%96%E5%B8%AD%E6%89%A7%E8%A1%8C%E5%AE%98/"/>
     <xhtml:link rel="alternate" hreflang="zh-CN" href="https://project-portfolio-management.github.io/zh-cn/%E8%A7%92%E8%89%B2%E7%AE%80%E6%8A%A5/%E9%A6%96%E5%B8%AD%E6%89%A7%E8%A1%8C%E5%AE%98/"/>
     <xhtml:link rel="alternate" hreflang="zh-TH" href="https://project-portfolio-management.github.io/zh-th/%E8%A7%92%E8%89%B2%E7%AE%80%E6%8A%A5/%E9%A6%96%E5%B8%AD%E6%89%A7%E8%A1%8C%E5%AE%98/"/>
@@ -173,7 +643,7 @@
     <xhtml:link rel="alternate" hreflang="x-default" href="https://project-portfolio-management.github.io/en-001/for/chief-executive-officer/"/>
   </url>
   <url>
-    <loc>https://project-portfolio-management.github.io/vi-vn/for/chief-information-officer/</loc>
+    <loc>https://project-portfolio-management.github.io/vi-vn/t%C3%B3m-t%E1%BA%AFt-theo-vai-tr%C3%B2/gi%C3%A1m-%C4%91%E1%BB%91c-th%C3%B4ng-tin/</loc>
     <xhtml:link rel="alternate" hreflang="ar" href="https://project-portfolio-management.github.io/ar-001/%D9%85%D9%88%D8%AC%D8%B2%D8%A7%D8%AA-%D8%A7%D9%84%D8%A3%D8%AF%D9%88%D8%A7%D8%B1/%D8%A7%D9%84%D8%B1%D8%A6%D9%8A%D8%B3-%D8%A7%D9%84%D8%AA%D9%86%D9%81%D9%8A%D8%B0%D9%8A-%D9%84%D9%84%D9%85%D8%B9%D9%84%D9%88%D9%85%D8%A7%D8%AA/"/>
     <xhtml:link rel="alternate" hreflang="ar-DZ" href="https://project-portfolio-management.github.io/ar-dz/%D9%85%D9%88%D8%AC%D8%B2%D8%A7%D8%AA-%D8%A7%D9%84%D8%A3%D8%AF%D9%88%D8%A7%D8%B1/%D8%A7%D9%84%D8%B1%D8%A6%D9%8A%D8%B3-%D8%A7%D9%84%D8%AA%D9%86%D9%81%D9%8A%D8%B0%D9%8A-%D9%84%D9%84%D9%85%D8%B9%D9%84%D9%88%D9%85%D8%A7%D8%AA/"/>
     <xhtml:link rel="alternate" hreflang="ar-EG" href="https://project-portfolio-management.github.io/ar-eg/%D9%85%D9%88%D8%AC%D8%B2%D8%A7%D8%AA-%D8%A7%D9%84%D8%A3%D8%AF%D9%88%D8%A7%D8%B1/%D8%A7%D9%84%D8%B1%D8%A6%D9%8A%D8%B3-%D8%A7%D9%84%D8%AA%D9%86%D9%81%D9%8A%D8%B0%D9%8A-%D9%84%D9%84%D9%85%D8%B9%D9%84%D9%88%D9%85%D8%A7%D8%AA/"/>
@@ -221,8 +691,8 @@
     <xhtml:link rel="alternate" hreflang="sw" href="https://project-portfolio-management.github.io/sw-001/muhtasari-wa-majukumu/afisa-mkuu-wa-taarifa/"/>
     <xhtml:link rel="alternate" hreflang="sw-TZ" href="https://project-portfolio-management.github.io/sw-tz/muhtasari-wa-majukumu/afisa-mkuu-wa-taarifa/"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://project-portfolio-management.github.io/ur-001/for/chief-information-officer/"/>
-    <xhtml:link rel="alternate" hreflang="vi" href="https://project-portfolio-management.github.io/vi-001/for/chief-information-officer/"/>
-    <xhtml:link rel="alternate" hreflang="vi-VN" href="https://project-portfolio-management.github.io/vi-vn/for/chief-information-officer/"/>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://project-portfolio-management.github.io/vi-001/t%C3%B3m-t%E1%BA%AFt-theo-vai-tr%C3%B2/gi%C3%A1m-%C4%91%E1%BB%91c-th%C3%B4ng-tin/"/>
+    <xhtml:link rel="alternate" hreflang="vi-VN" href="https://project-portfolio-management.github.io/vi-vn/t%C3%B3m-t%E1%BA%AFt-theo-vai-tr%C3%B2/gi%C3%A1m-%C4%91%E1%BB%91c-th%C3%B4ng-tin/"/>
     <xhtml:link rel="alternate" hreflang="zh" href="https://project-portfolio-management.github.io/zh-001/%E8%A7%92%E8%89%B2%E7%AE%80%E6%8A%A5/%E9%A6%96%E5%B8%AD%E4%BF%A1%E6%81%AF%E5%AE%98/"/>
     <xhtml:link rel="alternate" hreflang="zh-CN" href="https://project-portfolio-management.github.io/zh-cn/%E8%A7%92%E8%89%B2%E7%AE%80%E6%8A%A5/%E9%A6%96%E5%B8%AD%E4%BF%A1%E6%81%AF%E5%AE%98/"/>
     <xhtml:link rel="alternate" hreflang="zh-TH" href="https://project-portfolio-management.github.io/zh-th/%E8%A7%92%E8%89%B2%E7%AE%80%E6%8A%A5/%E9%A6%96%E5%B8%AD%E4%BF%A1%E6%81%AF%E5%AE%98/"/>
@@ -230,7 +700,7 @@
     <xhtml:link rel="alternate" hreflang="x-default" href="https://project-portfolio-management.github.io/en-001/for/chief-information-officer/"/>
   </url>
   <url>
-    <loc>https://project-portfolio-management.github.io/vi-vn/for/chief-legal-officer/</loc>
+    <loc>https://project-portfolio-management.github.io/vi-vn/t%C3%B3m-t%E1%BA%AFt-theo-vai-tr%C3%B2/gi%C3%A1m-%C4%91%E1%BB%91c-ph%C3%A1p-ch%E1%BA%BF/</loc>
     <xhtml:link rel="alternate" hreflang="ar" href="https://project-portfolio-management.github.io/ar-001/%D9%85%D9%88%D8%AC%D8%B2%D8%A7%D8%AA-%D8%A7%D9%84%D8%A3%D8%AF%D9%88%D8%A7%D8%B1/%D8%A7%D9%84%D8%B1%D8%A6%D9%8A%D8%B3-%D8%A7%D9%84%D8%AA%D9%86%D9%81%D9%8A%D8%B0%D9%8A-%D9%84%D9%84%D8%B4%D8%A4%D9%88%D9%86-%D8%A7%D9%84%D9%82%D8%A7%D9%86%D9%88%D9%86%D9%8A%D8%A9/"/>
     <xhtml:link rel="alternate" hreflang="ar-DZ" href="https://project-portfolio-management.github.io/ar-dz/%D9%85%D9%88%D8%AC%D8%B2%D8%A7%D8%AA-%D8%A7%D9%84%D8%A3%D8%AF%D9%88%D8%A7%D8%B1/%D8%A7%D9%84%D8%B1%D8%A6%D9%8A%D8%B3-%D8%A7%D9%84%D8%AA%D9%86%D9%81%D9%8A%D8%B0%D9%8A-%D9%84%D9%84%D8%B4%D8%A4%D9%88%D9%86-%D8%A7%D9%84%D9%82%D8%A7%D9%86%D9%88%D9%86%D9%8A%D8%A9/"/>
     <xhtml:link rel="alternate" hreflang="ar-EG" href="https://project-portfolio-management.github.io/ar-eg/%D9%85%D9%88%D8%AC%D8%B2%D8%A7%D8%AA-%D8%A7%D9%84%D8%A3%D8%AF%D9%88%D8%A7%D8%B1/%D8%A7%D9%84%D8%B1%D8%A6%D9%8A%D8%B3-%D8%A7%D9%84%D8%AA%D9%86%D9%81%D9%8A%D8%B0%D9%8A-%D9%84%D9%84%D8%B4%D8%A4%D9%88%D9%86-%D8%A7%D9%84%D9%82%D8%A7%D9%86%D9%88%D9%86%D9%8A%D8%A9/"/>
@@ -278,8 +748,8 @@
     <xhtml:link rel="alternate" hreflang="sw" href="https://project-portfolio-management.github.io/sw-001/muhtasari-wa-majukumu/afisa-mkuu-wa-sheria/"/>
     <xhtml:link rel="alternate" hreflang="sw-TZ" href="https://project-portfolio-management.github.io/sw-tz/muhtasari-wa-majukumu/afisa-mkuu-wa-sheria/"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://project-portfolio-management.github.io/ur-001/for/chief-legal-officer/"/>
-    <xhtml:link rel="alternate" hreflang="vi" href="https://project-portfolio-management.github.io/vi-001/for/chief-legal-officer/"/>
-    <xhtml:link rel="alternate" hreflang="vi-VN" href="https://project-portfolio-management.github.io/vi-vn/for/chief-legal-officer/"/>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://project-portfolio-management.github.io/vi-001/t%C3%B3m-t%E1%BA%AFt-theo-vai-tr%C3%B2/gi%C3%A1m-%C4%91%E1%BB%91c-ph%C3%A1p-ch%E1%BA%BF/"/>
+    <xhtml:link rel="alternate" hreflang="vi-VN" href="https://project-portfolio-management.github.io/vi-vn/t%C3%B3m-t%E1%BA%AFt-theo-vai-tr%C3%B2/gi%C3%A1m-%C4%91%E1%BB%91c-ph%C3%A1p-ch%E1%BA%BF/"/>
     <xhtml:link rel="alternate" hreflang="zh" href="https://project-portfolio-management.github.io/zh-001/%E8%A7%92%E8%89%B2%E7%AE%80%E6%8A%A5/%E9%A6%96%E5%B8%AD%E6%B3%95%E5%8A%A1%E5%AE%98/"/>
     <xhtml:link rel="alternate" hreflang="zh-CN" href="https://project-portfolio-management.github.io/zh-cn/%E8%A7%92%E8%89%B2%E7%AE%80%E6%8A%A5/%E9%A6%96%E5%B8%AD%E6%B3%95%E5%8A%A1%E5%AE%98/"/>
     <xhtml:link rel="alternate" hreflang="zh-TH" href="https://project-portfolio-management.github.io/zh-th/%E8%A7%92%E8%89%B2%E7%AE%80%E6%8A%A5/%E9%A6%96%E5%B8%AD%E6%B3%95%E5%8A%A1%E5%AE%98/"/>
@@ -287,7 +757,7 @@
     <xhtml:link rel="alternate" hreflang="x-default" href="https://project-portfolio-management.github.io/en-001/for/chief-legal-officer/"/>
   </url>
   <url>
-    <loc>https://project-portfolio-management.github.io/vi-vn/for/chief-operating-officer/</loc>
+    <loc>https://project-portfolio-management.github.io/vi-vn/t%C3%B3m-t%E1%BA%AFt-theo-vai-tr%C3%B2/gi%C3%A1m-%C4%91%E1%BB%91c-v%E1%BA%ADn-h%C3%A0nh/</loc>
     <xhtml:link rel="alternate" hreflang="ar" href="https://project-portfolio-management.github.io/ar-001/%D9%85%D9%88%D8%AC%D8%B2%D8%A7%D8%AA-%D8%A7%D9%84%D8%A3%D8%AF%D9%88%D8%A7%D8%B1/%D8%A7%D9%84%D8%B1%D8%A6%D9%8A%D8%B3-%D8%A7%D9%84%D8%AA%D9%86%D9%81%D9%8A%D8%B0%D9%8A-%D9%84%D9%84%D8%B9%D9%85%D9%84%D9%8A%D8%A7%D8%AA/"/>
     <xhtml:link rel="alternate" hreflang="ar-DZ" href="https://project-portfolio-management.github.io/ar-dz/%D9%85%D9%88%D8%AC%D8%B2%D8%A7%D8%AA-%D8%A7%D9%84%D8%A3%D8%AF%D9%88%D8%A7%D8%B1/%D8%A7%D9%84%D8%B1%D8%A6%D9%8A%D8%B3-%D8%A7%D9%84%D8%AA%D9%86%D9%81%D9%8A%D8%B0%D9%8A-%D9%84%D9%84%D8%B9%D9%85%D9%84%D9%8A%D8%A7%D8%AA/"/>
     <xhtml:link rel="alternate" hreflang="ar-EG" href="https://project-portfolio-management.github.io/ar-eg/%D9%85%D9%88%D8%AC%D8%B2%D8%A7%D8%AA-%D8%A7%D9%84%D8%A3%D8%AF%D9%88%D8%A7%D8%B1/%D8%A7%D9%84%D8%B1%D8%A6%D9%8A%D8%B3-%D8%A7%D9%84%D8%AA%D9%86%D9%81%D9%8A%D8%B0%D9%8A-%D9%84%D9%84%D8%B9%D9%85%D9%84%D9%8A%D8%A7%D8%AA/"/>
@@ -335,8 +805,8 @@
     <xhtml:link rel="alternate" hreflang="sw" href="https://project-portfolio-management.github.io/sw-001/muhtasari-wa-majukumu/afisa-mkuu-wa-uendeshaji/"/>
     <xhtml:link rel="alternate" hreflang="sw-TZ" href="https://project-portfolio-management.github.io/sw-tz/muhtasari-wa-majukumu/afisa-mkuu-wa-uendeshaji/"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://project-portfolio-management.github.io/ur-001/for/chief-operating-officer/"/>
-    <xhtml:link rel="alternate" hreflang="vi" href="https://project-portfolio-management.github.io/vi-001/for/chief-operating-officer/"/>
-    <xhtml:link rel="alternate" hreflang="vi-VN" href="https://project-portfolio-management.github.io/vi-vn/for/chief-operating-officer/"/>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://project-portfolio-management.github.io/vi-001/t%C3%B3m-t%E1%BA%AFt-theo-vai-tr%C3%B2/gi%C3%A1m-%C4%91%E1%BB%91c-v%E1%BA%ADn-h%C3%A0nh/"/>
+    <xhtml:link rel="alternate" hreflang="vi-VN" href="https://project-portfolio-management.github.io/vi-vn/t%C3%B3m-t%E1%BA%AFt-theo-vai-tr%C3%B2/gi%C3%A1m-%C4%91%E1%BB%91c-v%E1%BA%ADn-h%C3%A0nh/"/>
     <xhtml:link rel="alternate" hreflang="zh" href="https://project-portfolio-management.github.io/zh-001/%E8%A7%92%E8%89%B2%E7%AE%80%E6%8A%A5/%E9%A6%96%E5%B8%AD%E8%BF%90%E8%90%A5%E5%AE%98/"/>
     <xhtml:link rel="alternate" hreflang="zh-CN" href="https://project-portfolio-management.github.io/zh-cn/%E8%A7%92%E8%89%B2%E7%AE%80%E6%8A%A5/%E9%A6%96%E5%B8%AD%E8%BF%90%E8%90%A5%E5%AE%98/"/>
     <xhtml:link rel="alternate" hreflang="zh-TH" href="https://project-portfolio-management.github.io/zh-th/%E8%A7%92%E8%89%B2%E7%AE%80%E6%8A%A5/%E9%A6%96%E5%B8%AD%E8%BF%90%E8%90%A5%E5%AE%98/"/>
@@ -344,7 +814,7 @@
     <xhtml:link rel="alternate" hreflang="x-default" href="https://project-portfolio-management.github.io/en-001/for/chief-operating-officer/"/>
   </url>
   <url>
-    <loc>https://project-portfolio-management.github.io/vi-vn/for/chief-people-officer/</loc>
+    <loc>https://project-portfolio-management.github.io/vi-vn/t%C3%B3m-t%E1%BA%AFt-theo-vai-tr%C3%B2/gi%C3%A1m-%C4%91%E1%BB%91c-nh%C3%A2n-s%E1%BB%B1/</loc>
     <xhtml:link rel="alternate" hreflang="ar" href="https://project-portfolio-management.github.io/ar-001/%D9%85%D9%88%D8%AC%D8%B2%D8%A7%D8%AA-%D8%A7%D9%84%D8%A3%D8%AF%D9%88%D8%A7%D8%B1/%D8%A7%D9%84%D8%B1%D8%A6%D9%8A%D8%B3-%D8%A7%D9%84%D8%AA%D9%86%D9%81%D9%8A%D8%B0%D9%8A-%D9%84%D8%B4%D8%A4%D9%88%D9%86-%D8%A7%D9%84%D9%85%D9%88%D8%B8%D9%81%D9%8A%D9%86/"/>
     <xhtml:link rel="alternate" hreflang="ar-DZ" href="https://project-portfolio-management.github.io/ar-dz/%D9%85%D9%88%D8%AC%D8%B2%D8%A7%D8%AA-%D8%A7%D9%84%D8%A3%D8%AF%D9%88%D8%A7%D8%B1/%D8%A7%D9%84%D8%B1%D8%A6%D9%8A%D8%B3-%D8%A7%D9%84%D8%AA%D9%86%D9%81%D9%8A%D8%B0%D9%8A-%D9%84%D8%B4%D8%A4%D9%88%D9%86-%D8%A7%D9%84%D9%85%D9%88%D8%B8%D9%81%D9%8A%D9%86/"/>
     <xhtml:link rel="alternate" hreflang="ar-EG" href="https://project-portfolio-management.github.io/ar-eg/%D9%85%D9%88%D8%AC%D8%B2%D8%A7%D8%AA-%D8%A7%D9%84%D8%A3%D8%AF%D9%88%D8%A7%D8%B1/%D8%A7%D9%84%D8%B1%D8%A6%D9%8A%D8%B3-%D8%A7%D9%84%D8%AA%D9%86%D9%81%D9%8A%D8%B0%D9%8A-%D9%84%D8%B4%D8%A4%D9%88%D9%86-%D8%A7%D9%84%D9%85%D9%88%D8%B8%D9%81%D9%8A%D9%86/"/>
@@ -392,8 +862,8 @@
     <xhtml:link rel="alternate" hreflang="sw" href="https://project-portfolio-management.github.io/sw-001/muhtasari-wa-majukumu/afisa-mkuu-wa-watu/"/>
     <xhtml:link rel="alternate" hreflang="sw-TZ" href="https://project-portfolio-management.github.io/sw-tz/muhtasari-wa-majukumu/afisa-mkuu-wa-watu/"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://project-portfolio-management.github.io/ur-001/for/chief-people-officer/"/>
-    <xhtml:link rel="alternate" hreflang="vi" href="https://project-portfolio-management.github.io/vi-001/for/chief-people-officer/"/>
-    <xhtml:link rel="alternate" hreflang="vi-VN" href="https://project-portfolio-management.github.io/vi-vn/for/chief-people-officer/"/>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://project-portfolio-management.github.io/vi-001/t%C3%B3m-t%E1%BA%AFt-theo-vai-tr%C3%B2/gi%C3%A1m-%C4%91%E1%BB%91c-nh%C3%A2n-s%E1%BB%B1/"/>
+    <xhtml:link rel="alternate" hreflang="vi-VN" href="https://project-portfolio-management.github.io/vi-vn/t%C3%B3m-t%E1%BA%AFt-theo-vai-tr%C3%B2/gi%C3%A1m-%C4%91%E1%BB%91c-nh%C3%A2n-s%E1%BB%B1/"/>
     <xhtml:link rel="alternate" hreflang="zh" href="https://project-portfolio-management.github.io/zh-001/%E8%A7%92%E8%89%B2%E7%AE%80%E6%8A%A5/%E9%A6%96%E5%B8%AD%E4%BA%BA%E5%8A%9B%E5%AE%98/"/>
     <xhtml:link rel="alternate" hreflang="zh-CN" href="https://project-portfolio-management.github.io/zh-cn/%E8%A7%92%E8%89%B2%E7%AE%80%E6%8A%A5/%E9%A6%96%E5%B8%AD%E4%BA%BA%E5%8A%9B%E5%AE%98/"/>
     <xhtml:link rel="alternate" hreflang="zh-TH" href="https://project-portfolio-management.github.io/zh-th/%E8%A7%92%E8%89%B2%E7%AE%80%E6%8A%A5/%E9%A6%96%E5%B8%AD%E4%BA%BA%E5%8A%9B%E5%AE%98/"/>
@@ -401,7 +871,7 @@
     <xhtml:link rel="alternate" hreflang="x-default" href="https://project-portfolio-management.github.io/en-001/for/chief-people-officer/"/>
   </url>
   <url>
-    <loc>https://project-portfolio-management.github.io/vi-vn/for/chief-risk-officer/</loc>
+    <loc>https://project-portfolio-management.github.io/vi-vn/t%C3%B3m-t%E1%BA%AFt-theo-vai-tr%C3%B2/gi%C3%A1m-%C4%91%E1%BB%91c-r%E1%BB%A7i-ro/</loc>
     <xhtml:link rel="alternate" hreflang="ar" href="https://project-portfolio-management.github.io/ar-001/%D9%85%D9%88%D8%AC%D8%B2%D8%A7%D8%AA-%D8%A7%D9%84%D8%A3%D8%AF%D9%88%D8%A7%D8%B1/%D8%A7%D9%84%D8%B1%D8%A6%D9%8A%D8%B3-%D8%A7%D9%84%D8%AA%D9%86%D9%81%D9%8A%D8%B0%D9%8A-%D9%84%D9%84%D9%85%D8%AE%D8%A7%D8%B7%D8%B1/"/>
     <xhtml:link rel="alternate" hreflang="ar-DZ" href="https://project-portfolio-management.github.io/ar-dz/%D9%85%D9%88%D8%AC%D8%B2%D8%A7%D8%AA-%D8%A7%D9%84%D8%A3%D8%AF%D9%88%D8%A7%D8%B1/%D8%A7%D9%84%D8%B1%D8%A6%D9%8A%D8%B3-%D8%A7%D9%84%D8%AA%D9%86%D9%81%D9%8A%D8%B0%D9%8A-%D9%84%D9%84%D9%85%D8%AE%D8%A7%D8%B7%D8%B1/"/>
     <xhtml:link rel="alternate" hreflang="ar-EG" href="https://project-portfolio-management.github.io/ar-eg/%D9%85%D9%88%D8%AC%D8%B2%D8%A7%D8%AA-%D8%A7%D9%84%D8%A3%D8%AF%D9%88%D8%A7%D8%B1/%D8%A7%D9%84%D8%B1%D8%A6%D9%8A%D8%B3-%D8%A7%D9%84%D8%AA%D9%86%D9%81%D9%8A%D8%B0%D9%8A-%D9%84%D9%84%D9%85%D8%AE%D8%A7%D8%B7%D8%B1/"/>
@@ -449,8 +919,8 @@
     <xhtml:link rel="alternate" hreflang="sw" href="https://project-portfolio-management.github.io/sw-001/muhtasari-wa-majukumu/afisa-mkuu-wa-hatari/"/>
     <xhtml:link rel="alternate" hreflang="sw-TZ" href="https://project-portfolio-management.github.io/sw-tz/muhtasari-wa-majukumu/afisa-mkuu-wa-hatari/"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://project-portfolio-management.github.io/ur-001/for/chief-risk-officer/"/>
-    <xhtml:link rel="alternate" hreflang="vi" href="https://project-portfolio-management.github.io/vi-001/for/chief-risk-officer/"/>
-    <xhtml:link rel="alternate" hreflang="vi-VN" href="https://project-portfolio-management.github.io/vi-vn/for/chief-risk-officer/"/>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://project-portfolio-management.github.io/vi-001/t%C3%B3m-t%E1%BA%AFt-theo-vai-tr%C3%B2/gi%C3%A1m-%C4%91%E1%BB%91c-r%E1%BB%A7i-ro/"/>
+    <xhtml:link rel="alternate" hreflang="vi-VN" href="https://project-portfolio-management.github.io/vi-vn/t%C3%B3m-t%E1%BA%AFt-theo-vai-tr%C3%B2/gi%C3%A1m-%C4%91%E1%BB%91c-r%E1%BB%A7i-ro/"/>
     <xhtml:link rel="alternate" hreflang="zh" href="https://project-portfolio-management.github.io/zh-001/%E8%A7%92%E8%89%B2%E7%AE%80%E6%8A%A5/%E9%A6%96%E5%B8%AD%E9%A3%8E%E9%99%A9%E5%AE%98/"/>
     <xhtml:link rel="alternate" hreflang="zh-CN" href="https://project-portfolio-management.github.io/zh-cn/%E8%A7%92%E8%89%B2%E7%AE%80%E6%8A%A5/%E9%A6%96%E5%B8%AD%E9%A3%8E%E9%99%A9%E5%AE%98/"/>
     <xhtml:link rel="alternate" hreflang="zh-TH" href="https://project-portfolio-management.github.io/zh-th/%E8%A7%92%E8%89%B2%E7%AE%80%E6%8A%A5/%E9%A6%96%E5%B8%AD%E9%A3%8E%E9%99%A9%E5%AE%98/"/>
@@ -458,7 +928,7 @@
     <xhtml:link rel="alternate" hreflang="x-default" href="https://project-portfolio-management.github.io/en-001/for/chief-risk-officer/"/>
   </url>
   <url>
-    <loc>https://project-portfolio-management.github.io/vi-vn/for/chief-security-officer/</loc>
+    <loc>https://project-portfolio-management.github.io/vi-vn/t%C3%B3m-t%E1%BA%AFt-theo-vai-tr%C3%B2/gi%C3%A1m-%C4%91%E1%BB%91c-an-ninh/</loc>
     <xhtml:link rel="alternate" hreflang="ar" href="https://project-portfolio-management.github.io/ar-001/%D9%85%D9%88%D8%AC%D8%B2%D8%A7%D8%AA-%D8%A7%D9%84%D8%A3%D8%AF%D9%88%D8%A7%D8%B1/%D8%A7%D9%84%D8%B1%D8%A6%D9%8A%D8%B3-%D8%A7%D9%84%D8%AA%D9%86%D9%81%D9%8A%D8%B0%D9%8A-%D9%84%D9%84%D8%A3%D9%85%D9%86/"/>
     <xhtml:link rel="alternate" hreflang="ar-DZ" href="https://project-portfolio-management.github.io/ar-dz/%D9%85%D9%88%D8%AC%D8%B2%D8%A7%D8%AA-%D8%A7%D9%84%D8%A3%D8%AF%D9%88%D8%A7%D8%B1/%D8%A7%D9%84%D8%B1%D8%A6%D9%8A%D8%B3-%D8%A7%D9%84%D8%AA%D9%86%D9%81%D9%8A%D8%B0%D9%8A-%D9%84%D9%84%D8%A3%D9%85%D9%86/"/>
     <xhtml:link rel="alternate" hreflang="ar-EG" href="https://project-portfolio-management.github.io/ar-eg/%D9%85%D9%88%D8%AC%D8%B2%D8%A7%D8%AA-%D8%A7%D9%84%D8%A3%D8%AF%D9%88%D8%A7%D8%B1/%D8%A7%D9%84%D8%B1%D8%A6%D9%8A%D8%B3-%D8%A7%D9%84%D8%AA%D9%86%D9%81%D9%8A%D8%B0%D9%8A-%D9%84%D9%84%D8%A3%D9%85%D9%86/"/>
@@ -506,8 +976,8 @@
     <xhtml:link rel="alternate" hreflang="sw" href="https://project-portfolio-management.github.io/sw-001/muhtasari-wa-majukumu/afisa-mkuu-wa-usalama/"/>
     <xhtml:link rel="alternate" hreflang="sw-TZ" href="https://project-portfolio-management.github.io/sw-tz/muhtasari-wa-majukumu/afisa-mkuu-wa-usalama/"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://project-portfolio-management.github.io/ur-001/for/chief-security-officer/"/>
-    <xhtml:link rel="alternate" hreflang="vi" href="https://project-portfolio-management.github.io/vi-001/for/chief-security-officer/"/>
-    <xhtml:link rel="alternate" hreflang="vi-VN" href="https://project-portfolio-management.github.io/vi-vn/for/chief-security-officer/"/>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://project-portfolio-management.github.io/vi-001/t%C3%B3m-t%E1%BA%AFt-theo-vai-tr%C3%B2/gi%C3%A1m-%C4%91%E1%BB%91c-an-ninh/"/>
+    <xhtml:link rel="alternate" hreflang="vi-VN" href="https://project-portfolio-management.github.io/vi-vn/t%C3%B3m-t%E1%BA%AFt-theo-vai-tr%C3%B2/gi%C3%A1m-%C4%91%E1%BB%91c-an-ninh/"/>
     <xhtml:link rel="alternate" hreflang="zh" href="https://project-portfolio-management.github.io/zh-001/%E8%A7%92%E8%89%B2%E7%AE%80%E6%8A%A5/%E9%A6%96%E5%B8%AD%E5%AE%89%E5%85%A8%E5%AE%98/"/>
     <xhtml:link rel="alternate" hreflang="zh-CN" href="https://project-portfolio-management.github.io/zh-cn/%E8%A7%92%E8%89%B2%E7%AE%80%E6%8A%A5/%E9%A6%96%E5%B8%AD%E5%AE%89%E5%85%A8%E5%AE%98/"/>
     <xhtml:link rel="alternate" hreflang="zh-TH" href="https://project-portfolio-management.github.io/zh-th/%E8%A7%92%E8%89%B2%E7%AE%80%E6%8A%A5/%E9%A6%96%E5%B8%AD%E5%AE%89%E5%85%A8%E5%AE%98/"/>
@@ -515,7 +985,7 @@
     <xhtml:link rel="alternate" hreflang="x-default" href="https://project-portfolio-management.github.io/en-001/for/chief-security-officer/"/>
   </url>
   <url>
-    <loc>https://project-portfolio-management.github.io/vi-vn/for/chief-strategy-officer/</loc>
+    <loc>https://project-portfolio-management.github.io/vi-vn/t%C3%B3m-t%E1%BA%AFt-theo-vai-tr%C3%B2/gi%C3%A1m-%C4%91%E1%BB%91c-chi%E1%BA%BFn-l%C6%B0%E1%BB%A3c/</loc>
     <xhtml:link rel="alternate" hreflang="ar" href="https://project-portfolio-management.github.io/ar-001/%D9%85%D9%88%D8%AC%D8%B2%D8%A7%D8%AA-%D8%A7%D9%84%D8%A3%D8%AF%D9%88%D8%A7%D8%B1/%D8%A7%D9%84%D8%B1%D8%A6%D9%8A%D8%B3-%D8%A7%D9%84%D8%AA%D9%86%D9%81%D9%8A%D8%B0%D9%8A-%D9%84%D9%84%D8%A7%D8%B3%D8%AA%D8%B1%D8%A7%D8%AA%D9%8A%D8%AC%D9%8A%D8%A9/"/>
     <xhtml:link rel="alternate" hreflang="ar-DZ" href="https://project-portfolio-management.github.io/ar-dz/%D9%85%D9%88%D8%AC%D8%B2%D8%A7%D8%AA-%D8%A7%D9%84%D8%A3%D8%AF%D9%88%D8%A7%D8%B1/%D8%A7%D9%84%D8%B1%D8%A6%D9%8A%D8%B3-%D8%A7%D9%84%D8%AA%D9%86%D9%81%D9%8A%D8%B0%D9%8A-%D9%84%D9%84%D8%A7%D8%B3%D8%AA%D8%B1%D8%A7%D8%AA%D9%8A%D8%AC%D9%8A%D8%A9/"/>
     <xhtml:link rel="alternate" hreflang="ar-EG" href="https://project-portfolio-management.github.io/ar-eg/%D9%85%D9%88%D8%AC%D8%B2%D8%A7%D8%AA-%D8%A7%D9%84%D8%A3%D8%AF%D9%88%D8%A7%D8%B1/%D8%A7%D9%84%D8%B1%D8%A6%D9%8A%D8%B3-%D8%A7%D9%84%D8%AA%D9%86%D9%81%D9%8A%D8%B0%D9%8A-%D9%84%D9%84%D8%A7%D8%B3%D8%AA%D8%B1%D8%A7%D8%AA%D9%8A%D8%AC%D9%8A%D8%A9/"/>
@@ -563,8 +1033,8 @@
     <xhtml:link rel="alternate" hreflang="sw" href="https://project-portfolio-management.github.io/sw-001/muhtasari-wa-majukumu/afisa-mkuu-wa-mkakati/"/>
     <xhtml:link rel="alternate" hreflang="sw-TZ" href="https://project-portfolio-management.github.io/sw-tz/muhtasari-wa-majukumu/afisa-mkuu-wa-mkakati/"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://project-portfolio-management.github.io/ur-001/for/chief-strategy-officer/"/>
-    <xhtml:link rel="alternate" hreflang="vi" href="https://project-portfolio-management.github.io/vi-001/for/chief-strategy-officer/"/>
-    <xhtml:link rel="alternate" hreflang="vi-VN" href="https://project-portfolio-management.github.io/vi-vn/for/chief-strategy-officer/"/>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://project-portfolio-management.github.io/vi-001/t%C3%B3m-t%E1%BA%AFt-theo-vai-tr%C3%B2/gi%C3%A1m-%C4%91%E1%BB%91c-chi%E1%BA%BFn-l%C6%B0%E1%BB%A3c/"/>
+    <xhtml:link rel="alternate" hreflang="vi-VN" href="https://project-portfolio-management.github.io/vi-vn/t%C3%B3m-t%E1%BA%AFt-theo-vai-tr%C3%B2/gi%C3%A1m-%C4%91%E1%BB%91c-chi%E1%BA%BFn-l%C6%B0%E1%BB%A3c/"/>
     <xhtml:link rel="alternate" hreflang="zh" href="https://project-portfolio-management.github.io/zh-001/%E8%A7%92%E8%89%B2%E7%AE%80%E6%8A%A5/%E9%A6%96%E5%B8%AD%E6%88%98%E7%95%A5%E5%AE%98/"/>
     <xhtml:link rel="alternate" hreflang="zh-CN" href="https://project-portfolio-management.github.io/zh-cn/%E8%A7%92%E8%89%B2%E7%AE%80%E6%8A%A5/%E9%A6%96%E5%B8%AD%E6%88%98%E7%95%A5%E5%AE%98/"/>
     <xhtml:link rel="alternate" hreflang="zh-TH" href="https://project-portfolio-management.github.io/zh-th/%E8%A7%92%E8%89%B2%E7%AE%80%E6%8A%A5/%E9%A6%96%E5%B8%AD%E6%88%98%E7%95%A5%E5%AE%98/"/>
@@ -572,7 +1042,7 @@
     <xhtml:link rel="alternate" hreflang="x-default" href="https://project-portfolio-management.github.io/en-001/for/chief-strategy-officer/"/>
   </url>
   <url>
-    <loc>https://project-portfolio-management.github.io/vi-vn/for/chief-technology-officer/</loc>
+    <loc>https://project-portfolio-management.github.io/vi-vn/t%C3%B3m-t%E1%BA%AFt-theo-vai-tr%C3%B2/gi%C3%A1m-%C4%91%E1%BB%91c-c%C3%B4ng-ngh%E1%BB%87/</loc>
     <xhtml:link rel="alternate" hreflang="ar" href="https://project-portfolio-management.github.io/ar-001/%D9%85%D9%88%D8%AC%D8%B2%D8%A7%D8%AA-%D8%A7%D9%84%D8%A3%D8%AF%D9%88%D8%A7%D8%B1/%D8%A7%D9%84%D8%B1%D8%A6%D9%8A%D8%B3-%D8%A7%D9%84%D8%AA%D9%86%D9%81%D9%8A%D8%B0%D9%8A-%D9%84%D9%84%D8%AA%D9%83%D9%86%D9%88%D9%84%D9%88%D8%AC%D9%8A%D8%A7/"/>
     <xhtml:link rel="alternate" hreflang="ar-DZ" href="https://project-portfolio-management.github.io/ar-dz/%D9%85%D9%88%D8%AC%D8%B2%D8%A7%D8%AA-%D8%A7%D9%84%D8%A3%D8%AF%D9%88%D8%A7%D8%B1/%D8%A7%D9%84%D8%B1%D8%A6%D9%8A%D8%B3-%D8%A7%D9%84%D8%AA%D9%86%D9%81%D9%8A%D8%B0%D9%8A-%D9%84%D9%84%D8%AA%D9%83%D9%86%D9%88%D9%84%D9%88%D8%AC%D9%8A%D8%A7/"/>
     <xhtml:link rel="alternate" hreflang="ar-EG" href="https://project-portfolio-management.github.io/ar-eg/%D9%85%D9%88%D8%AC%D8%B2%D8%A7%D8%AA-%D8%A7%D9%84%D8%A3%D8%AF%D9%88%D8%A7%D8%B1/%D8%A7%D9%84%D8%B1%D8%A6%D9%8A%D8%B3-%D8%A7%D9%84%D8%AA%D9%86%D9%81%D9%8A%D8%B0%D9%8A-%D9%84%D9%84%D8%AA%D9%83%D9%86%D9%88%D9%84%D9%88%D8%AC%D9%8A%D8%A7/"/>
@@ -620,8 +1090,8 @@
     <xhtml:link rel="alternate" hreflang="sw" href="https://project-portfolio-management.github.io/sw-001/muhtasari-wa-majukumu/afisa-mkuu-wa-teknolojia/"/>
     <xhtml:link rel="alternate" hreflang="sw-TZ" href="https://project-portfolio-management.github.io/sw-tz/muhtasari-wa-majukumu/afisa-mkuu-wa-teknolojia/"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://project-portfolio-management.github.io/ur-001/for/chief-technology-officer/"/>
-    <xhtml:link rel="alternate" hreflang="vi" href="https://project-portfolio-management.github.io/vi-001/for/chief-technology-officer/"/>
-    <xhtml:link rel="alternate" hreflang="vi-VN" href="https://project-portfolio-management.github.io/vi-vn/for/chief-technology-officer/"/>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://project-portfolio-management.github.io/vi-001/t%C3%B3m-t%E1%BA%AFt-theo-vai-tr%C3%B2/gi%C3%A1m-%C4%91%E1%BB%91c-c%C3%B4ng-ngh%E1%BB%87/"/>
+    <xhtml:link rel="alternate" hreflang="vi-VN" href="https://project-portfolio-management.github.io/vi-vn/t%C3%B3m-t%E1%BA%AFt-theo-vai-tr%C3%B2/gi%C3%A1m-%C4%91%E1%BB%91c-c%C3%B4ng-ngh%E1%BB%87/"/>
     <xhtml:link rel="alternate" hreflang="zh" href="https://project-portfolio-management.github.io/zh-001/%E8%A7%92%E8%89%B2%E7%AE%80%E6%8A%A5/%E9%A6%96%E5%B8%AD%E6%8A%80%E6%9C%AF%E5%AE%98/"/>
     <xhtml:link rel="alternate" hreflang="zh-CN" href="https://project-portfolio-management.github.io/zh-cn/%E8%A7%92%E8%89%B2%E7%AE%80%E6%8A%A5/%E9%A6%96%E5%B8%AD%E6%8A%80%E6%9C%AF%E5%AE%98/"/>
     <xhtml:link rel="alternate" hreflang="zh-TH" href="https://project-portfolio-management.github.io/zh-th/%E8%A7%92%E8%89%B2%E7%AE%80%E6%8A%A5/%E9%A6%96%E5%B8%AD%E6%8A%80%E6%9C%AF%E5%AE%98/"/>
@@ -629,7 +1099,7 @@
     <xhtml:link rel="alternate" hreflang="x-default" href="https://project-portfolio-management.github.io/en-001/for/chief-technology-officer/"/>
   </url>
   <url>
-    <loc>https://project-portfolio-management.github.io/vi-vn/for/governance-risk-compliance/</loc>
+    <loc>https://project-portfolio-management.github.io/vi-vn/t%C3%B3m-t%E1%BA%AFt-theo-vai-tr%C3%B2/qu%E1%BA%A3n-tr%E1%BB%8B-r%E1%BB%A7i-ro-tu%C3%A2n-th%E1%BB%A7/</loc>
     <xhtml:link rel="alternate" hreflang="ar" href="https://project-portfolio-management.github.io/ar-001/%D9%85%D9%88%D8%AC%D8%B2%D8%A7%D8%AA-%D8%A7%D9%84%D8%A3%D8%AF%D9%88%D8%A7%D8%B1/%D8%A7%D9%84%D8%AD%D9%88%D9%83%D9%85%D8%A9-%D9%88%D8%A7%D9%84%D9%85%D8%AE%D8%A7%D8%B7%D8%B1-%D9%88%D8%A7%D9%84%D8%A7%D9%85%D8%AA%D8%AB%D8%A7%D9%84/"/>
     <xhtml:link rel="alternate" hreflang="ar-DZ" href="https://project-portfolio-management.github.io/ar-dz/%D9%85%D9%88%D8%AC%D8%B2%D8%A7%D8%AA-%D8%A7%D9%84%D8%A3%D8%AF%D9%88%D8%A7%D8%B1/%D8%A7%D9%84%D8%AD%D9%88%D9%83%D9%85%D8%A9-%D9%88%D8%A7%D9%84%D9%85%D8%AE%D8%A7%D8%B7%D8%B1-%D9%88%D8%A7%D9%84%D8%A7%D9%85%D8%AA%D8%AB%D8%A7%D9%84/"/>
     <xhtml:link rel="alternate" hreflang="ar-EG" href="https://project-portfolio-management.github.io/ar-eg/%D9%85%D9%88%D8%AC%D8%B2%D8%A7%D8%AA-%D8%A7%D9%84%D8%A3%D8%AF%D9%88%D8%A7%D8%B1/%D8%A7%D9%84%D8%AD%D9%88%D9%83%D9%85%D8%A9-%D9%88%D8%A7%D9%84%D9%85%D8%AE%D8%A7%D8%B7%D8%B1-%D9%88%D8%A7%D9%84%D8%A7%D9%85%D8%AA%D8%AB%D8%A7%D9%84/"/>
@@ -677,8 +1147,8 @@
     <xhtml:link rel="alternate" hreflang="sw" href="https://project-portfolio-management.github.io/sw-001/muhtasari-wa-majukumu/utawala-hatari-kufuata-sheria/"/>
     <xhtml:link rel="alternate" hreflang="sw-TZ" href="https://project-portfolio-management.github.io/sw-tz/muhtasari-wa-majukumu/utawala-hatari-kufuata-sheria/"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://project-portfolio-management.github.io/ur-001/for/governance-risk-compliance/"/>
-    <xhtml:link rel="alternate" hreflang="vi" href="https://project-portfolio-management.github.io/vi-001/for/governance-risk-compliance/"/>
-    <xhtml:link rel="alternate" hreflang="vi-VN" href="https://project-portfolio-management.github.io/vi-vn/for/governance-risk-compliance/"/>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://project-portfolio-management.github.io/vi-001/t%C3%B3m-t%E1%BA%AFt-theo-vai-tr%C3%B2/qu%E1%BA%A3n-tr%E1%BB%8B-r%E1%BB%A7i-ro-tu%C3%A2n-th%E1%BB%A7/"/>
+    <xhtml:link rel="alternate" hreflang="vi-VN" href="https://project-portfolio-management.github.io/vi-vn/t%C3%B3m-t%E1%BA%AFt-theo-vai-tr%C3%B2/qu%E1%BA%A3n-tr%E1%BB%8B-r%E1%BB%A7i-ro-tu%C3%A2n-th%E1%BB%A7/"/>
     <xhtml:link rel="alternate" hreflang="zh" href="https://project-portfolio-management.github.io/zh-001/%E8%A7%92%E8%89%B2%E7%AE%80%E6%8A%A5/%E6%B2%BB%E7%90%86%E9%A3%8E%E9%99%A9%E5%90%88%E8%A7%84/"/>
     <xhtml:link rel="alternate" hreflang="zh-CN" href="https://project-portfolio-management.github.io/zh-cn/%E8%A7%92%E8%89%B2%E7%AE%80%E6%8A%A5/%E6%B2%BB%E7%90%86%E9%A3%8E%E9%99%A9%E5%90%88%E8%A7%84/"/>
     <xhtml:link rel="alternate" hreflang="zh-TH" href="https://project-portfolio-management.github.io/zh-th/%E8%A7%92%E8%89%B2%E7%AE%80%E6%8A%A5/%E6%B2%BB%E7%90%86%E9%A3%8E%E9%99%A9%E5%90%88%E8%A7%84/"/>
@@ -686,7 +1156,7 @@
     <xhtml:link rel="alternate" hreflang="x-default" href="https://project-portfolio-management.github.io/en-001/for/governance-risk-compliance/"/>
   </url>
   <url>
-    <loc>https://project-portfolio-management.github.io/vi-vn/for/independent-security-tester/</loc>
+    <loc>https://project-portfolio-management.github.io/vi-vn/t%C3%B3m-t%E1%BA%AFt-theo-vai-tr%C3%B2/ki%E1%BB%83m-th%E1%BB%AD-b%E1%BA%A3o-m%E1%BA%ADt-%C4%91%E1%BB%99c-l%E1%BA%ADp/</loc>
     <xhtml:link rel="alternate" hreflang="ar" href="https://project-portfolio-management.github.io/ar-001/%D9%85%D9%88%D8%AC%D8%B2%D8%A7%D8%AA-%D8%A7%D9%84%D8%A3%D8%AF%D9%88%D8%A7%D8%B1/%D8%A7%D9%84%D8%A7%D8%AE%D8%AA%D8%A8%D8%A7%D8%B1-%D8%A7%D9%84%D8%A3%D9%85%D9%86%D9%8A-%D8%A7%D9%84%D9%85%D8%B3%D8%AA%D9%82%D9%84/"/>
     <xhtml:link rel="alternate" hreflang="ar-DZ" href="https://project-portfolio-management.github.io/ar-dz/%D9%85%D9%88%D8%AC%D8%B2%D8%A7%D8%AA-%D8%A7%D9%84%D8%A3%D8%AF%D9%88%D8%A7%D8%B1/%D8%A7%D9%84%D8%A7%D8%AE%D8%AA%D8%A8%D8%A7%D8%B1-%D8%A7%D9%84%D8%A3%D9%85%D9%86%D9%8A-%D8%A7%D9%84%D9%85%D8%B3%D8%AA%D9%82%D9%84/"/>
     <xhtml:link rel="alternate" hreflang="ar-EG" href="https://project-portfolio-management.github.io/ar-eg/%D9%85%D9%88%D8%AC%D8%B2%D8%A7%D8%AA-%D8%A7%D9%84%D8%A3%D8%AF%D9%88%D8%A7%D8%B1/%D8%A7%D9%84%D8%A7%D8%AE%D8%AA%D8%A8%D8%A7%D8%B1-%D8%A7%D9%84%D8%A3%D9%85%D9%86%D9%8A-%D8%A7%D9%84%D9%85%D8%B3%D8%AA%D9%82%D9%84/"/>
@@ -734,8 +1204,8 @@
     <xhtml:link rel="alternate" hreflang="sw" href="https://project-portfolio-management.github.io/sw-001/muhtasari-wa-majukumu/majaribio-huru-ya-usalama/"/>
     <xhtml:link rel="alternate" hreflang="sw-TZ" href="https://project-portfolio-management.github.io/sw-tz/muhtasari-wa-majukumu/majaribio-huru-ya-usalama/"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://project-portfolio-management.github.io/ur-001/for/independent-security-tester/"/>
-    <xhtml:link rel="alternate" hreflang="vi" href="https://project-portfolio-management.github.io/vi-001/for/independent-security-tester/"/>
-    <xhtml:link rel="alternate" hreflang="vi-VN" href="https://project-portfolio-management.github.io/vi-vn/for/independent-security-tester/"/>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://project-portfolio-management.github.io/vi-001/t%C3%B3m-t%E1%BA%AFt-theo-vai-tr%C3%B2/ki%E1%BB%83m-th%E1%BB%AD-b%E1%BA%A3o-m%E1%BA%ADt-%C4%91%E1%BB%99c-l%E1%BA%ADp/"/>
+    <xhtml:link rel="alternate" hreflang="vi-VN" href="https://project-portfolio-management.github.io/vi-vn/t%C3%B3m-t%E1%BA%AFt-theo-vai-tr%C3%B2/ki%E1%BB%83m-th%E1%BB%AD-b%E1%BA%A3o-m%E1%BA%ADt-%C4%91%E1%BB%99c-l%E1%BA%ADp/"/>
     <xhtml:link rel="alternate" hreflang="zh" href="https://project-portfolio-management.github.io/zh-001/%E8%A7%92%E8%89%B2%E7%AE%80%E6%8A%A5/%E7%8B%AC%E7%AB%8B%E5%AE%89%E5%85%A8%E6%B5%8B%E8%AF%95/"/>
     <xhtml:link rel="alternate" hreflang="zh-CN" href="https://project-portfolio-management.github.io/zh-cn/%E8%A7%92%E8%89%B2%E7%AE%80%E6%8A%A5/%E7%8B%AC%E7%AB%8B%E5%AE%89%E5%85%A8%E6%B5%8B%E8%AF%95/"/>
     <xhtml:link rel="alternate" hreflang="zh-TH" href="https://project-portfolio-management.github.io/zh-th/%E8%A7%92%E8%89%B2%E7%AE%80%E6%8A%A5/%E7%8B%AC%E7%AB%8B%E5%AE%89%E5%85%A8%E6%B5%8B%E8%AF%95/"/>
@@ -743,7 +1213,7 @@
     <xhtml:link rel="alternate" hreflang="x-default" href="https://project-portfolio-management.github.io/en-001/for/independent-security-tester/"/>
   </url>
   <url>
-    <loc>https://project-portfolio-management.github.io/vi-vn/path-to-production/</loc>
+    <loc>https://project-portfolio-management.github.io/vi-vn/con-%C4%91%C6%B0%E1%BB%9Dng-%C4%91%E1%BA%BFn-v%E1%BA%ADn-h%C3%A0nh/</loc>
     <xhtml:link rel="alternate" hreflang="ar" href="https://project-portfolio-management.github.io/ar-001/%D8%A7%D9%84%D8%B7%D8%B1%D9%8A%D9%82-%D8%A5%D9%84%D9%89-%D8%A7%D9%84%D8%A5%D9%86%D8%AA%D8%A7%D8%AC/"/>
     <xhtml:link rel="alternate" hreflang="ar-DZ" href="https://project-portfolio-management.github.io/ar-dz/%D8%A7%D9%84%D8%B7%D8%B1%D9%8A%D9%82-%D8%A5%D9%84%D9%89-%D8%A7%D9%84%D8%A5%D9%86%D8%AA%D8%A7%D8%AC/"/>
     <xhtml:link rel="alternate" hreflang="ar-EG" href="https://project-portfolio-management.github.io/ar-eg/%D8%A7%D9%84%D8%B7%D8%B1%D9%8A%D9%82-%D8%A5%D9%84%D9%89-%D8%A7%D9%84%D8%A5%D9%86%D8%AA%D8%A7%D8%AC/"/>
@@ -791,8 +1261,8 @@
     <xhtml:link rel="alternate" hreflang="sw" href="https://project-portfolio-management.github.io/sw-001/njia-ya-kuelekea-uzalishaji/"/>
     <xhtml:link rel="alternate" hreflang="sw-TZ" href="https://project-portfolio-management.github.io/sw-tz/njia-ya-kuelekea-uzalishaji/"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://project-portfolio-management.github.io/ur-001/path-to-production/"/>
-    <xhtml:link rel="alternate" hreflang="vi" href="https://project-portfolio-management.github.io/vi-001/path-to-production/"/>
-    <xhtml:link rel="alternate" hreflang="vi-VN" href="https://project-portfolio-management.github.io/vi-vn/path-to-production/"/>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://project-portfolio-management.github.io/vi-001/con-%C4%91%C6%B0%E1%BB%9Dng-%C4%91%E1%BA%BFn-v%E1%BA%ADn-h%C3%A0nh/"/>
+    <xhtml:link rel="alternate" hreflang="vi-VN" href="https://project-portfolio-management.github.io/vi-vn/con-%C4%91%C6%B0%E1%BB%9Dng-%C4%91%E1%BA%BFn-v%E1%BA%ADn-h%C3%A0nh/"/>
     <xhtml:link rel="alternate" hreflang="zh" href="https://project-portfolio-management.github.io/zh-001/%E9%80%9A%E5%BE%80%E7%94%9F%E4%BA%A7%E4%B9%8B%E8%B7%AF/"/>
     <xhtml:link rel="alternate" hreflang="zh-CN" href="https://project-portfolio-management.github.io/zh-cn/%E9%80%9A%E5%BE%80%E7%94%9F%E4%BA%A7%E4%B9%8B%E8%B7%AF/"/>
     <xhtml:link rel="alternate" hreflang="zh-TH" href="https://project-portfolio-management.github.io/zh-th/%E9%80%9A%E5%BE%80%E7%94%9F%E4%BA%A7%E4%B9%8B%E8%B7%AF/"/>

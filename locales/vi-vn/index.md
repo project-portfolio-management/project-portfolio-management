@@ -13,7 +13,7 @@ Quản lý danh mục dự án là phần mềm mã nguồn mở để ghi lại
 - **Kiểm soát truy cập.** Đăng nhập được bật theo mặc định, và dịch vụ không chạy ở môi trường vận hành khi đăng nhập bị tắt.
 - **Triển khai và cấp phép.** Phần mềm do bạn tự lưu trữ và được cung cấp theo năm giấy phép mã nguồn mở. Có thể nhập công việc từ Jira, Asana và Microsoft Project.
 
-[Xem tất cả lợi ích](topics/lợi-ích/index.md)
+[Xem tất cả lợi ích](chủ-đề/lợi-ích/index.md)
 
 ## Các mảng chức năng
 
@@ -24,19 +24,19 @@ Quản lý danh mục dự án là phần mềm mã nguồn mở để ghi lại
 - **Chiến lược.** Tiếp nhận công việc, ý tưởng, mục tiêu, mục tiêu và kết quả then chốt, và các kịch bản.
 - **Quản trị.** Rủi ro, vấn đề, các buổi rà soát cổng, leo thang và gói báo cáo hằng tháng cho ban giám đốc.
 
-[Xem tất cả tính năng](topics/tính-năng/index.md)
+[Xem tất cả tính năng](chủ-đề/tính-năng/index.md)
 
 ## Người dùng dự kiến
 
 - **Văn phòng danh mục.** Báo cáo xuyên suốt các chương trình và dự án.
 - **Quản lý dự án và quản lý triển khai.** Lập lịch, quản lý chi phí và rủi ro.
 - **Thành viên nhóm.** Chế độ xem cá nhân về công việc được giao.
-- **Lãnh đạo cấp cao.** Các [bản tóm tắt theo vai trò](for/) nêu những gì phần mềm cung cấp cho từng vai trò, các giới hạn của nó và các quyết định cần đưa ra.
+- **Lãnh đạo cấp cao.** Các [bản tóm tắt theo vai trò](tóm-tắt-theo-vai-trò/) nêu những gì phần mềm cung cấp cho từng vai trò, các giới hạn của nó và các quyết định cần đưa ra.
 
 ## Tình trạng hiện tại
 
-Phần mềm đang ở giai đoạn đầu. Phần mềm chỉ có một người bảo trì, chưa được bên thứ ba kiểm toán và chưa có thỏa thuận hỗ trợ. Trang [con đường đến vận hành](path-to-production/index.md) nêu từng hạng mục cần có để đưa phần mềm vào sử dụng thực tế, kèm ước tính cho mỗi hạng mục. Các hạn chế đã biết được liệt kê ở [trang so sánh](topics/so-sánh/index.md).
+Phần mềm đang ở giai đoạn đầu. Phần mềm chỉ có một người bảo trì, chưa được bên thứ ba kiểm toán và chưa có thỏa thuận hỗ trợ. Trang [con đường đến vận hành](con-đường-đến-vận-hành/index.md) nêu từng hạng mục cần có để đưa phần mềm vào sử dụng thực tế, kèm ước tính cho mỗi hạng mục. Các hạn chế đã biết được liệt kê ở [trang so sánh](chủ-đề/so-sánh/index.md).
 
 ## Bản trình diễn
 
-Bản trình diễn cục bộ dùng một cơ quan giao thông hư cấu và cần có Git và Podman. Các bước nằm trong [hướng dẫn](topics/hướng-dẫn/index.md).
+Bản trình diễn cục bộ dùng một cơ quan giao thông hư cấu và cần có Git và Podman. Các bước nằm trong [hướng dẫn](chủ-đề/hướng-dẫn/index.md).

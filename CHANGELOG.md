@@ -19,6 +19,8 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 3 December
 
+- **LOC-3 and LOC-4 for `vi-vn` and `vi-001`.** Nine comparison pages in Vietnamese and the folders named in Vietnamese (`vi-001` is an exact copy but for one existing URL). Not done: the other 11 locales; the Vietnamese is an unreviewed machine draft.
+
 - **LOC-3 and LOC-4 for `nl-nl` and `nl-001`.** Nine comparison pages in Dutch and the folders named in Dutch (`nl-001` is an exact copy but for one existing URL). Not done: the other 13 locales; the Dutch is an unreviewed machine draft.
 
 - **LOC-3 and LOC-4 for `sv-se` and `sv-001`.** Nine comparison pages in Swedish and the folders named in Swedish (`sv-001` is an exact copy but for one existing URL). Not done: the other 15 locales; the Swedish is an unreviewed machine draft.

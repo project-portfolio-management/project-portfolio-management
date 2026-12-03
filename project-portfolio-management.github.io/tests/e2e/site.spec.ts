@@ -487,7 +487,7 @@ test("the sitemaps list every page and only their locale's", async ({ request })
   const base = "https://project-portfolio-management.github.io";
   for (const route of [...homeRoutes, ...topicRoutes, ...compareRoutes, ...docRoutes, ...indexRoutes, ...pathRoutes, "/search/"])
     expect(xml, route).toContain(`<loc>${base}${encodeURI(route)}</loc>`);
-  for (const route of briefRoutes.slice(0, 3)) expect(xml, route).toContain(route);
+  for (const route of briefRoutes.slice(0, 3)) expect(xml, route).toContain(encodeURI(route));
 
   for (const locale of BRIEF_LOCALES) {
     const own = await (await request.get(`/${locale}/sitemap.xml`)).text();

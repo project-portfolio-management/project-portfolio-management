@@ -19,6 +19,8 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 3 December
 
+- **LOC-3 and LOC-4 for `ar-001`, `ar-eg` and `ar-dz`.** Nine comparison pages in Modern Standard Arabic and the folders named in Arabic (`ar-eg` and `ar-dz` are exact copies). Not done: the other 38 locales; the Arabic is an unreviewed machine draft; right-to-left layout of the new pages was checked by the site's existing mirroring tests and not by a reader.
+
 - **LOC-3 and LOC-4 for `cy-gb`, `cy-001` and `cy-ar`.** Nine comparison pages in Welsh and the folders named in Welsh (`cy-001` and `cy-ar` are exact copies). Not done: the other 41 locales; the Welsh is an unreviewed machine draft, as the repository's Welsh pages are until a speaker reviews them (`governance/welsh-translation-review.csv`).
 
 - **LOC-3 and LOC-4 for `hi-in`, `hi-001` and `hi-np`.** Nine comparison pages in Hindi and the folders named in Hindi (`hi-001` and `hi-np` are exact copies). The link to the "known limitations" heading uses the site's own (mangled) anchor for the Devanagari heading. Not done: the other 44 locales; the Hindi is an unreviewed draft.

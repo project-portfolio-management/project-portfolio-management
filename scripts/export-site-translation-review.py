@@ -30,17 +30,24 @@ def stamped(path):
     return f"{(path / 'index.md').relative_to(root)} ({digest})"
 
 
+def folders(locale_dir):
+    """{peer id: folder} for every folder in a locale that has a `.locale-peer-id` (a folder's name differs by locale)."""
+    return {peer(p.parent): p.parent for p in locale_dir.rglob(".locale-peer-id") if p.parent != locale_dir}
+
+
 def page_rows(locale):
     base = root / "locales" / "en-001"
     here = root / "locales" / locale
-    english = {peer(p): p for p in (base / "topics").iterdir()}
+    in_english, in_locale = folders(base), folders(here)
+    topics = peer(base / "topics")
+    english = {peer(p): p for p in in_english[topics].iterdir() if p.is_dir()}
     # German, Spanish and French have only the path to production: no home page or topics.
     rows = [("page:home", stamped(base), stamped(here))] if (here / "index.md").exists() else []
-    for path in sorted((here / "topics").iterdir()) if (here / "topics").is_dir() else []:
+    for path in sorted(p for p in in_locale[topics].iterdir() if p.is_dir()) if topics in in_locale else []:
         rows.append((f"page:{english[peer(path)].name}", stamped(english[peer(path)]), stamped(path)))
-    # The path to production has the same slug in every locale, so it needs no peer id.
-    if (here / "path-to-production").is_dir():
-        rows.append(("page:path-to-production", stamped(base / "path-to-production"), stamped(here / "path-to-production")))
+    ptp = peer(base / "path-to-production")
+    if ptp in in_locale:
+        rows.append(("page:path-to-production", stamped(base / "path-to-production"), stamped(in_locale[ptp])))
     return rows
 
 

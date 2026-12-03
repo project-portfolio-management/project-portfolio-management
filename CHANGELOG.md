@@ -19,6 +19,8 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 3 December
 
+- **LOC-3 and LOC-4 for `zh-tw`.** Nine comparison pages in Traditional Chinese (Taiwan usage) and the folders named in it; the `for` folders of the three Simplified locales were renamed 角色简报 to match the site's own word for the section. Not done: the existing `zh-tw` pages still use Mainland-derived wording in places (listed in `tasks.md`); the translations are unreviewed drafts; the other 47 locales.
+
 - **LOC-3 and LOC-4 for `zh-cn`, `zh-001` and `zh-th`.** Nine comparison pages translated into Simplified Chinese; the 14 folders renamed into Chinese by a new tool (`scripts/rename-locale-folders.py`, which rewrites every link and listing); the site builds the translated routes. Product names stay in Latin script in the folder names (to be confirmed by the owner); old English addresses for the renamed locales now answer 404. Not done: the other 48 locales; the translations are machine-written drafts, unreviewed by a Chinese speaker.
 
 - **LOC-4: `en-gb` and `en-gb-oxendict` have their nine comparison pages** (a copy of `en-001` with `organisation`, and an exact copy), and `en-001`'s comparisons page uses the relative links; the seven site translation-review files were regenerated for the changed page hash. Not done: the other 49 locales.

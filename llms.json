@@ -1277,112 +1277,112 @@
         },
         {
           "title": "Chief executive officer (zh-001)",
-          "path": "locales/zh-001/面向/首席执行官/index.md",
+          "path": "locales/zh-001/角色简报/首席执行官/index.md",
           "description": "Chief executive officer guide, locale zh-001"
         },
         {
           "title": "Chief information officer (zh-001)",
-          "path": "locales/zh-001/面向/首席信息官/index.md",
+          "path": "locales/zh-001/角色简报/首席信息官/index.md",
           "description": "Chief information officer guide, locale zh-001"
         },
         {
           "title": "Chief legal officer (zh-001)",
-          "path": "locales/zh-001/面向/首席法务官/index.md",
+          "path": "locales/zh-001/角色简报/首席法务官/index.md",
           "description": "Chief legal officer guide, locale zh-001"
         },
         {
           "title": "Chief operating officer (zh-001)",
-          "path": "locales/zh-001/面向/首席运营官/index.md",
+          "path": "locales/zh-001/角色简报/首席运营官/index.md",
           "description": "Chief operating officer guide, locale zh-001"
         },
         {
           "title": "Chief people officer (zh-001)",
-          "path": "locales/zh-001/面向/首席人力官/index.md",
+          "path": "locales/zh-001/角色简报/首席人力官/index.md",
           "description": "Chief people officer guide, locale zh-001"
         },
         {
           "title": "Chief risk officer (zh-001)",
-          "path": "locales/zh-001/面向/首席风险官/index.md",
+          "path": "locales/zh-001/角色简报/首席风险官/index.md",
           "description": "Chief risk officer guide, locale zh-001"
         },
         {
           "title": "Chief security officer (zh-001)",
-          "path": "locales/zh-001/面向/首席安全官/index.md",
+          "path": "locales/zh-001/角色简报/首席安全官/index.md",
           "description": "Chief security officer guide, locale zh-001"
         },
         {
           "title": "Chief strategy officer (zh-001)",
-          "path": "locales/zh-001/面向/首席战略官/index.md",
+          "path": "locales/zh-001/角色简报/首席战略官/index.md",
           "description": "Chief strategy officer guide, locale zh-001"
         },
         {
           "title": "Chief technology officer (zh-001)",
-          "path": "locales/zh-001/面向/首席技术官/index.md",
+          "path": "locales/zh-001/角色简报/首席技术官/index.md",
           "description": "Chief technology officer guide, locale zh-001"
         },
         {
           "title": "Governance risk compliance (zh-001)",
-          "path": "locales/zh-001/面向/治理风险合规/index.md",
+          "path": "locales/zh-001/角色简报/治理风险合规/index.md",
           "description": "Governance risk compliance guide, locale zh-001"
         },
         {
           "title": "Independent security tester (zh-001)",
-          "path": "locales/zh-001/面向/独立安全测试/index.md",
+          "path": "locales/zh-001/角色简报/独立安全测试/index.md",
           "description": "Independent security tester guide, locale zh-001"
         },
         {
           "title": "Chief executive officer (zh-cn)",
-          "path": "locales/zh-cn/面向/首席执行官/index.md",
+          "path": "locales/zh-cn/角色简报/首席执行官/index.md",
           "description": "Chief executive officer guide, locale zh-cn"
         },
         {
           "title": "Chief information officer (zh-cn)",
-          "path": "locales/zh-cn/面向/首席信息官/index.md",
+          "path": "locales/zh-cn/角色简报/首席信息官/index.md",
           "description": "Chief information officer guide, locale zh-cn"
         },
         {
           "title": "Chief legal officer (zh-cn)",
-          "path": "locales/zh-cn/面向/首席法务官/index.md",
+          "path": "locales/zh-cn/角色简报/首席法务官/index.md",
           "description": "Chief legal officer guide, locale zh-cn"
         },
         {
           "title": "Chief operating officer (zh-cn)",
-          "path": "locales/zh-cn/面向/首席运营官/index.md",
+          "path": "locales/zh-cn/角色简报/首席运营官/index.md",
           "description": "Chief operating officer guide, locale zh-cn"
         },
         {
           "title": "Chief people officer (zh-cn)",
-          "path": "locales/zh-cn/面向/首席人力官/index.md",
+          "path": "locales/zh-cn/角色简报/首席人力官/index.md",
           "description": "Chief people officer guide, locale zh-cn"
         },
         {
           "title": "Chief risk officer (zh-cn)",
-          "path": "locales/zh-cn/面向/首席风险官/index.md",
+          "path": "locales/zh-cn/角色简报/首席风险官/index.md",
           "description": "Chief risk officer guide, locale zh-cn"
         },
         {
           "title": "Chief security officer (zh-cn)",
-          "path": "locales/zh-cn/面向/首席安全官/index.md",
+          "path": "locales/zh-cn/角色简报/首席安全官/index.md",
           "description": "Chief security officer guide, locale zh-cn"
         },
         {
           "title": "Chief strategy officer (zh-cn)",
-          "path": "locales/zh-cn/面向/首席战略官/index.md",
+          "path": "locales/zh-cn/角色简报/首席战略官/index.md",
           "description": "Chief strategy officer guide, locale zh-cn"
         },
         {
           "title": "Chief technology officer (zh-cn)",
-          "path": "locales/zh-cn/面向/首席技术官/index.md",
+          "path": "locales/zh-cn/角色简报/首席技术官/index.md",
           "description": "Chief technology officer guide, locale zh-cn"
         },
         {
           "title": "Governance risk compliance (zh-cn)",
-          "path": "locales/zh-cn/面向/治理风险合规/index.md",
+          "path": "locales/zh-cn/角色简报/治理风险合规/index.md",
           "description": "Governance risk compliance guide, locale zh-cn"
         },
         {
           "title": "Independent security tester (zh-cn)",
-          "path": "locales/zh-cn/面向/独立安全测试/index.md",
+          "path": "locales/zh-cn/角色简报/独立安全测试/index.md",
           "description": "Independent security tester guide, locale zh-cn"
         }
       ]

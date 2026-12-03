@@ -19,6 +19,8 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 3 December
 
+- **LOC-3 and LOC-4 for `ja-jp` and `ja-001`.** Nine comparison pages in Japanese and the folders named in Japanese (`ja-001` is an exact copy but for one existing URL). Not done: the other 21 locales; the Japanese is an unreviewed machine draft.
+
 - **LOC-3 and LOC-4 for `id-001`, `id-id` and `id-my`.** Nine comparison pages in Indonesian and the folders named in Indonesian, except the nine "Chief … Officer" role folders, which keep the English titles the Indonesian role pages themselves use (to be confirmed). The variants are exact copies but for one existing URL. Not done: the other 23 locales; the Indonesian is an unreviewed machine draft.
 
 - **LOC-3 and LOC-4 for `bn-001`, `bn-bd` and `bn-in`.** Nine comparison pages in Bengali and the folders named in Bengali (the variants are exact copies but for one existing URL). The link to the "known limitations" heading uses the site's own anchor for the Bengali heading. Not done: the other 26 locales; the Bengali is an unreviewed machine draft.

@@ -4176,3 +4176,21 @@ until PR-1 is done.
 - [ ] **PR-A (S) — Acceptance evidence that no commit supplies.** A restore of an encrypted backup at representative size with a
   seeded attachment checked through its restored row; a rescore walk-through with operators (keyboard and screen-reader users
   included); named primary and backup operators. Owner: the deployment operator and the service owner.
+
+## Dependabot assessment (2026-12-04)
+
+Seven open pull requests (#50 to #56), no open security alerts. All seven fail `dependency review` with "Forbidden": the repository's dependency graph is not enabled, so it is a **repository setting for the owner**, not a code fault (`dependency-review` is not yet in `ci-ok`, so it does not block merging). The other failures (`Docs`, `ci-ok`) on #53 to #56 are most likely stale branches (they predate the locale and link fixes on `main`); a `@dependabot rebase` comment on each would show it. **Nothing is committed, merged or closed, and the GitHub notifications are not marked done** (the session ended first).
+
+**Checked locally and ready to commit, uncommitted in the working tree** (each is one item, one commit, then watch CI):
+
+- [ ] **#52, the actions** (taiki-e/install-action 2.90.7 to 2.90.10, EmbarkStudios/cargo-deny-action 2.1.3 to 2.1.4): `ci.yml` and `release.yml` edited; `scripts/check-actions-pinned.py` passes; both new SHAs checked against their release tags with the GitHub API.
+- [ ] **#53, the site's Lily packages** (`svelte-picker-bar` 0.10.0 to 0.11.0, `themes` 0.9.0 to 0.10.0): `package.json` and `pnpm-lock.yaml` of `project-portfolio-management.github.io` edited; `pnpm run check`, the unit tests and the whole browser suite pass (584). After committing, republish the site (`make publish-github-pages`).
+- [ ] **#55, the cargo group** (redis 1.8.2 to 1.8.3, jiff 1.0.2 to 1.0.3 with jiff-core and jiff-static, rand_pcg 0.10.2 to 0.10.3, and `rstest` 0.28 to 0.29.1, which needs `Cargo.toml` `rstest = "0.29"`, so Dependabot's lock-only diff would not have had it): `Cargo.toml` and `Cargo.lock` of the service edited; `cargo fmt`, `cargo clippy --workspace --all-targets --all-features -- -D warnings` and `cargo nextest run --workspace --lib` pass (1449). **Not run:** the database suites and the restore drill.
+
+**Tried and not kept:**
+
+- **#51, the UI's Lily packages** (`svelte-locale-translations` 0.6.0 to 0.7.0, `svelte-picker-bar` 0.10.0 to 0.11.0, `themes` 0.9.0 to 0.10.0): the lint, `svelte-check` and unit tests pass once the 17 review records under `governance/translation-reviews/` cite 0.7.0 instead of 0.6.0 (a unit test requires it; every pack except `en-001` still ships `reviewed: false`), but the UI browser suite has **5 failures** (1411 passed): axe `target-size` ("touch targets must be 24px") in `ledger-writes.spec.ts:301`, `organizations.spec.ts:160` and `scheduling-rest.spec.ts:1301`, and two picker-bar placement tests in `pickers.spec.ts:45` (share picker at 1280px, search picker at 390px). The edit was reverted. **The next step** is to read those five failures against the 0.11 picker bar and 0.10 themes (a size or spacing change in the new release, or a change the UI must make), or to ask Lily for a fix; the site (#53) passes with the same versions, so the break is in the UI's own use of them. Until then #51 stays open and its pre-1.0 minor bumps stay held.
+
+**Not taken, for the owner:** **#50, #54, #56, postgres 18-alpine to 19-alpine** (the TLS test image, the plpgsql_check image, and `compose.test.yaml`). This is a major database upgrade, not a routine bump: `AGENTS.md` and the specs say Postgres 18, `ci/postgres-plpgsql-check` builds the extension for 18, and the three must move together with a real run of the database suites, the restore drill and the migrations on 19. A decision on whether and when to move to 19; until then, leave the three open (or close them and ignore the major version in `dependabot.yml`).
+
+**To finish:** enable the dependency graph in the repository settings (owner); commit the three ready items; `@dependabot rebase` on #50, #51 and #54 to #56 and read what still fails; fix #51 as above; mark the six GitHub notifications done only after the pull requests are merged or closed, with `gh api -X PATCH notifications/threads/<id>` (the ids are in `gh api notifications`).

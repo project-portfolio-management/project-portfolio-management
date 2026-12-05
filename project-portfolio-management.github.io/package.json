@@ -20,9 +20,9 @@
   },
   "dependencies": {
     "@lilydesignsystem/svelte-headless": "0.13.1",
-    "@lilydesignsystem/svelte-picker-bar": "0.10.0",
+    "@lilydesignsystem/svelte-picker-bar": "0.11.0",
     "@lilydesignsystem/svelte-share-picker": "0.3.2",
-    "@lilydesignsystem/themes": "0.9.0",
+    "@lilydesignsystem/themes": "0.10.0",
     "marked": "18.3.0"
   },
   "devDependencies": {
@@ -35,7 +35,7 @@
     "svelte": "^5.59.1",
     "svelte-check": "^4.7.8",
     "typescript": "6.0.3",
-    "vite": "8.3.8"
+    "vite": "8.4.0"
   },
   "imports": {
     "#lib": "./src/lib/index.js",

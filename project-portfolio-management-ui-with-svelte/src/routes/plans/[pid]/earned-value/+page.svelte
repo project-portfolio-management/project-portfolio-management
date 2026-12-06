@@ -200,6 +200,10 @@
       </section>
     {/each}
 
+    {#if ev.unreadable_currencies && ev.unreadable_currencies.length > 0}
+      <p class="banner" role="note">{t("p.plans.pid.earned_value.unreadable", { join: ev.unreadable_currencies.join(", ") })}</p>
+    {/if}
+
     {#if ev.unbaselined_currencies && ev.unbaselined_currencies.length > 0}
       <p class="banner" role="note">
         {t("p.plans.pid.earned_value.budget_lines_in_have_no", { join: ev.unbaselined_currencies.join(", ") })}
@@ -259,6 +263,10 @@
       {#if rollup.plans_without_figures > 0}
         <p class="small muted">{tn("p.plans.pid.earned_value.plan_below_have_no_figures", rollup.plans_without_figures, { plans_without_figures: rollup.plans_without_figures })}</p>
       {/if}
+    {/if}
+
+    {#if rollup?.plans_with_a_currency_left_out}
+      <p class="banner" role="note">{t("p.plans.pid.earned_value.rollup_left_out", { n: rollup.plans_with_a_currency_left_out })}</p>
     {/if}
 
     <h2>{t("p.plans.pid.earned_value.count_a_task_another_way")}</h2>

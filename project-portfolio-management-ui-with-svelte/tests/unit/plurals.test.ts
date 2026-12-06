@@ -125,6 +125,41 @@ describe("every plural group has the forms it needs", () => {
     expect(problems, problems.join("\n")).toEqual([]);
   });
 
+  // AU-49. Whole numbers ending 2 to 4 (not 12 to 14) are "few" in Russian and take a form of their own; numbers
+  // ending in 1, such as 21, are "one", so that form has to show the number. "many" reads "other".
+  it("Russian holds one, few and other for every group, each showing what other shows", () => {
+    const ru = STRINGS_BY_LOCALE["ru-001"] as Record<string, string>;
+    const held = (text: string) => new Set(text.match(/\{\w+\}/g) ?? []);
+    const problems: string[] = [];
+    for (const base of PLURAL_KEYS) {
+      const other = held(ru[`${base}_other`] ?? "");
+      for (const form of ["one", "few"]) {
+        const text = ru[`${base}_${form}`];
+        if (text === undefined) problems.push(`${base}_${form} is missing`);
+        else if ([...other].some((p) => !held(text).has(p)))
+          problems.push(`${base}_${form} drops a placeholder: ${text}`);
+        else if ([...held(text)].some((p) => !other.has(p)))
+          problems.push(`${base}_${form} adds a placeholder: ${text}`);
+      }
+    }
+    expect(problems, problems.join("\n")).toEqual([]);
+    // Each is reached and read, not shown as its key: English has no "few" of its own.
+    for (const base of PLURAL_KEYS)
+      expect(translatePlural(base, 2, "ru-001", {})).not.toContain(`${base}_`);
+    expect(
+      [1, 2, 5, 12, 21, 22].map((n) =>
+        translatePlural(KEY, n, "ru-001", { n }),
+      ),
+    ).toEqual([
+      "1 рабочий день",
+      "2 рабочих дня",
+      "5 рабочих дней",
+      "12 рабочих дней",
+      "21 рабочий день",
+      "22 рабочих дня",
+    ]);
+  });
+
   it("Welsh holds every group (one and other at least; zero, two, few and many are not written yet)", () => {
     const cy = STRINGS_BY_LOCALE["cy-001"];
     const missing = PLURAL_KEYS.filter(

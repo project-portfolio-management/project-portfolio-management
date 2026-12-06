@@ -114,7 +114,7 @@ export const PAGES_VI: Record<PageKey, string> = {
   "c.CpmTable.deadline": "Hạn chót",
   "c.CpmTable.finishes": "Kết thúc",
   "c.CpmTable.free_float": "Dự trữ tự do",
-  "c.CpmTable.overrides_its_predecessors": "(ghi đè các nhiệm vụ tiền nhiệm)",
+  "c.CpmTable.hard_conflict": "(ngày cố định mâu thuẫn với kế hoạch hoặc lịch)",
   "c.CpmTable.plan": "kế hoạch",
   "c.CpmTable.plan_assignee": "kế hoạch + người được giao",
   "c.CpmTable.starts": "Bắt đầu",
@@ -1037,6 +1037,10 @@ export const PAGES_VI: Record<PageKey, string> = {
   "p.plans.pid.earned_value.baseline_version":
     "phiên bản đường cơ sở {baseline_version}",
   "p.plans.pid.earned_value.budget_at_completion": "Ngân sách khi hoàn thành",
+  "p.plans.pid.earned_value.unreadable":
+    "Không tính được số liệu cho {join}, nên loại tiền này không thuộc số liệu nào ở trên.",
+  "p.plans.pid.earned_value.rollup_left_out":
+    "Số kế hoạch có một loại tiền không được tính vào các tổng này: {n}.",
   "p.plans.pid.earned_value.budget_lines_in_have_no":
     "Các dòng ngân sách bằng {join} không có đường cơ sở, nên chúng không thuộc số liệu nào ở trên và không bao giờ được cộng vào loại tiền tệ khác.",
   "p.plans.pid.earned_value.by_story_points_when_finished":
@@ -1708,6 +1712,8 @@ export const PAGES_VI: Record<PageKey, string> = {
   "p.reports.csv": "CSV",
   "p.reports.fields_comma_separated": "các trường (phân tách bằng dấu phẩy)",
   "p.reports.name_contains": "tên chứa…",
+  "p.reports.truncated":
+    "Chỉ {max} kế hoạch mới nhất được xem xét, nên báo cáo này có thể chưa đầy đủ.",
   "p.reports.reports_ppm": "Báo cáo — PPM",
   "p.resources.a_multi_skill_booking_counts":
     "Một lượt đặt chỗ đa kỹ năng được tính đầy đủ cho từng kỹ năng của nó, nên các hàng kỹ năng chồng lấn và không cộng lại thành tổng.",
@@ -2018,6 +2024,8 @@ export const PAGES_VI: Record<PageKey, string> = {
     "Điểm câu chuyện (số nguyên từ 0 đến 100; để trống nếu không có)",
   "p.task.f_due": "Hạn (để trống nếu không có)",
   "p.task.save": "Lưu nhiệm vụ",
+  "p.task.refused_changed":
+    "Công việc này đã bị thay đổi sau khi bạn mở nó, nên chưa lưu gì cả. Các chỉnh sửa của bạn được giữ lại, và những trường bạn không sửa hiện hiển thị giá trị mới hơn. Lưu lại sẽ thay thế giá trị mới hơn của những trường bạn đã sửa.",
   "p.task.saved": "Đã lưu nhiệm vụ.",
   "p.task.problem_title_required": "Hãy đặt tiêu đề cho nhiệm vụ.",
   "p.task.problem_title_too_long": "Tiêu đề quá dài.",
@@ -2675,6 +2683,10 @@ export const PAGES_VI: Record<PageKey, string> = {
   "p.plans.pid.wbs.links": "Liên kết",
   "p.plans.pid.wbs.link_one": "· {links} liên kết",
   "p.plans.pid.wbs.link_other": "· {links} liên kết",
+  "p.common.plan_search_found": "Số kế hoạch tìm thấy: {n}",
+  "p.common.plan_search_more":
+    "Có thể còn nhiều kế hoạch khớp hơn số đang hiển thị. Hãy thử từ khác.",
+  "p.common.plan_list_stops": "Danh sách kế hoạch dừng ở {n}; có thể còn nữa.",
   "p.common.on": "bật",
   "p.common.off": "tắt",
   "p.common.pre_gate": "trước cổng",
@@ -3735,6 +3747,8 @@ export const PAGES_VI: Record<PageKey, string> = {
   "l.import_view.dependency_other": "{n} phụ thuộc",
   "l.import_view.word_update": "cập nhật",
   "l.import_view.word_updated": "đã cập nhật",
+  "l.import_view.in_the_file":
+    "Trong tệp: {tasks}; {links}. Kế hoạch chưa tồn tại, nên báo cáo đầy đủ sẽ có khi nhập.",
   "l.rbs.headcount_one": "{headcount} người",
   "l.rbs.headcount_other": "{headcount} người",
   "l.scheduling_view.exactly": "chính xác",
@@ -7599,6 +7613,8 @@ export const PAGES_VI: Record<PageKey, string> = {
   "p.forecast.could_not_read_rollup": "Không thể đọc dự báo tổng hợp.",
   "p.forecast.rollup_line_one": "Từ {name}: đã đọc {n} kế hoạch, {date}.",
   "p.forecast.rollup_line_other": "Từ {name}: đã đọc {n} kế hoạch, {date}.",
+  "p.forecast.rollup_unreadable":
+    "Kế hoạch không được tính trong dự báo này vì không thể cộng đường cơ sở ngân sách của chúng: {n}.",
   "p.forecast.rollup_truncated":
     "Cây lớn hơn phạm vi dịch vụ duyệt qua; các số liệu chỉ bao gồm một phần.",
   "p.forecast.rollup_revisits_one":
@@ -8966,6 +8982,7 @@ export const PAGES_VI: Record<PageKey, string> = {
   "p.util.refused": "Dịch vụ không nhận câu hỏi này.",
   "p.util.says":
     "Nỗ lực đã ghi nhận so với năng lực đã khai báo, trừ thời gian vắng mặt, trong {days} ngày đến hôm nay trừ khi bạn chọn từ 1 đến {max}. Bằng hoặc vượt năng lực là một cảnh báo về hàng đợi. Các nhóm nhỏ và số liệu nhỏ bị giữ lại.",
+  "p.util.truncated": "Chưa đọc hết, nên các số liệu này có thể sai.",
   "p.util.suppression":
     "Bị giữ lại: nhóm dưới {people} người, hoặc số liệu dưới {hours}.",
   "p.util.table": "Mức sử dụng năng lực theo người",

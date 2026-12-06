@@ -124,6 +124,33 @@ test.describe("earned value", () => {
     ).toContainText("finished only");
   });
 
+  test("names a currency whose figures cannot be worked out", async ({
+    page,
+  }) => {
+    await stub(page, { ...EV, unreadable_currencies: ["USD"] });
+    await page.route(`**/api/plans/${PID}/earned-value/rollup`, (r) =>
+      r.fulfill({
+        json: {
+          currencies: [],
+          plans_without_figures: 0,
+          plans_with_a_currency_left_out: 2,
+        },
+      }),
+    );
+    await page.goto(`/en-001/plans/${PID}/earned-value`);
+    await expect(
+      page.getByRole("note").filter({
+        hasText:
+          "No figures could be worked out for USD, so it is not part of any figure above.",
+      }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("note").filter({
+        hasText: "Plans with a currency left out of these totals: 2.",
+      }),
+    ).toBeVisible();
+  });
+
   test("changing the plan's method sends it", async ({ page }) => {
     const s = await stub(page);
     await page.goto(`/en-001/plans/${PID}/earned-value`);

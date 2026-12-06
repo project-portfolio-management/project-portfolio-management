@@ -134,7 +134,9 @@ describe("CpmTable", () => {
     expect(root.querySelectorAll("tbody th[scope=row]")).toHaveLength(3);
     const text = root.textContent ?? "";
     expect(text).toContain("FNLT 6 Oct 2026");
-    expect(text).toContain("overrides its predecessors");
+    expect(text).toContain(
+      "its fixed date conflicts with the plan or calendar",
+    );
     expect(text).toContain("plan + assignee");
     done();
   });

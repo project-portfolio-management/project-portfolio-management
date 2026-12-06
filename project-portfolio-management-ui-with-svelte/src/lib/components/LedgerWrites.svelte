@@ -11,8 +11,8 @@
   import { formatDate } from "#lib/locale-format.js";
   import { money } from "#lib/money.js";
   import { todayIn } from "#lib/timesheet-view.js";
-  import { PlanRepository } from "#lib/api/plans.js";
-  import type { PlanRef } from "#lib/api/types.js";
+  import { keepPlan, PlanRepository, type PlanList } from "#lib/api/plans.js";
+  import PlanListNote from "#lib/components/PlanListNote.svelte";
   import {
     PpmClient,
     type BudgetBoard,
@@ -37,7 +37,7 @@
   const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
 
   let sources = $state<FundingSource[]>([]);
-  let plans = $state<PlanRef[]>([]);
+  let plans = $state<PlanList>([]);
   let codes = $state<Array<{ cost_code: string; budget_line_pid: string }>>([]);
   let busy = $state(false);
 
@@ -224,6 +224,7 @@
       {#each plans as p (p.pid)}<option value={p.pid}>{p.name}</option>{/each}
     </select>
   </label>
+  <PlanListNote {plans} onpick={(p) => { if (planPid === p.pid) return; keepPlan(plans, p); planPid = p.pid; void loadLines(); }} />
   {#if lineError}<p class="banner error" role="alert">{lineError}</p>{/if}
   <p class="small" role="status">{lineNotice}</p>
   {#if lines}

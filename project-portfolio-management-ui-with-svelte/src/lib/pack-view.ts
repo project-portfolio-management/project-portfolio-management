@@ -424,6 +424,13 @@ export function buildPackView(
         }),
       });
     }
+    const unreadable = numOrNull(
+      obj(p.whole_life_forecast).plans_with_an_unreadable_baseline,
+    );
+    if (unreadable)
+      fLines.push(
+        `${str(p.name)}: ${d.t("p.forecast.rollup_unreadable", { n: unreadable })}`,
+      );
     for (const fr of arr(obj(p.whole_life_forecast).rows)) {
       const cur = str(fr.currency);
       fLines.push(
@@ -531,6 +538,11 @@ export function buildPackView(
       d.locale,
     );
   for (const p of arr(ev.programmes)) {
+    const leftOut = numOrNull(p.plans_with_a_currency_left_out);
+    if (leftOut)
+      evLines.push(
+        `${str(p.name)}: ${d.t("p.plans.pid.earned_value.rollup_left_out", { n: leftOut })}`,
+      );
     if (p.state === "no_baseline")
       evLines.push(`${str(p.name)}: ${d.t(`${K}no_baseline`)}`);
     if (p.state === "no_flow_data")

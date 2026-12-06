@@ -117,7 +117,8 @@ export const PAGES_EN = {
   "c.CpmTable.deadline": "Deadline",
   "c.CpmTable.finishes": "Finishes",
   "c.CpmTable.free_float": "Free float",
-  "c.CpmTable.overrides_its_predecessors": "(overrides its predecessors)",
+  "c.CpmTable.hard_conflict":
+    "(its fixed date conflicts with the plan or calendar)",
   "c.CpmTable.plan": "plan",
   "c.CpmTable.plan_assignee": "plan + assignee",
   "c.CpmTable.starts": "Starts",
@@ -1015,6 +1016,10 @@ export const PAGES_EN = {
   "p.plans.pid.earned_value.baseline_version":
     "baseline version {baseline_version}",
   "p.plans.pid.earned_value.budget_at_completion": "Budget at completion",
+  "p.plans.pid.earned_value.unreadable":
+    "No figures could be worked out for {join}, so it is not part of any figure above.",
+  "p.plans.pid.earned_value.rollup_left_out":
+    "Plans with a currency left out of these totals: {n}.",
   "p.plans.pid.earned_value.budget_lines_in_have_no":
     "Budget lines in {join} have no baseline, so they are not part of any figure above and are never added to another currency.",
   "p.plans.pid.earned_value.by_story_points_when_finished":
@@ -1678,6 +1683,8 @@ export const PAGES_EN = {
   "p.reports.csv": "CSV",
   "p.reports.fields_comma_separated": "fields (comma separated)",
   "p.reports.name_contains": "name contains…",
+  "p.reports.truncated":
+    "Only the newest {max} plans were looked at, so the report may be incomplete.",
   "p.reports.reports_ppm": "Reports — PPM",
   "p.resources.a_multi_skill_booking_counts":
     "A multi-skill booking counts fully toward each of its skills, so skill rows overlap and do not add up to the total.",
@@ -1979,6 +1986,8 @@ export const PAGES_EN = {
     "Story points (a whole number from 0 to 100; leave empty for none)",
   "p.task.f_due": "Due date (leave empty for none)",
   "p.task.save": "Save the task",
+  "p.task.refused_changed":
+    "This task was changed after you opened it, so nothing was saved. Your edits are kept, and the fields you did not edit now show the newer values. Saving again replaces the newer values of the fields you edited.",
   "p.task.saved": "The task was saved.",
   "p.task.problem_title_required": "Give the task a title.",
   "p.task.problem_title_too_long": "The title is too long.",
@@ -2613,6 +2622,11 @@ export const PAGES_EN = {
   "p.plans.pid.wbs.links": "Links",
   "p.plans.pid.wbs.link_one": "· {links} link",
   "p.plans.pid.wbs.link_other": "· {links} links",
+  "p.common.plan_search_found": "Plans found: {n}",
+  "p.common.plan_search_more":
+    "More plans may match than are shown. Try other words.",
+  "p.common.plan_list_stops":
+    "The list of plans stops at {n}; there may be more.",
   "p.common.on": "on",
   "p.common.off": "off",
   "p.common.pre_gate": "pre-gate",
@@ -3654,6 +3668,8 @@ export const PAGES_EN = {
   "l.import_view.dependency_other": "{n} dependencies",
   "l.import_view.word_update": "update",
   "l.import_view.word_updated": "updated",
+  "l.import_view.in_the_file":
+    "In the file: {tasks}; {links}. The plan does not exist yet, so the full report comes with the import.",
   "l.rbs.headcount_one": "{headcount} person",
   "l.rbs.headcount_other": "{headcount} people",
   "l.scheduling_view.exactly": "exactly",
@@ -7486,6 +7502,8 @@ export const PAGES_EN = {
   "p.forecast.could_not_read_rollup": "Could not read the rolled-up forecast.",
   "p.forecast.rollup_line_one": "From {name}: {n} plan read, {date}.",
   "p.forecast.rollup_line_other": "From {name}: {n} plans read, {date}.",
+  "p.forecast.rollup_unreadable":
+    "Plans left out of this forecast because their budget baseline cannot be added up: {n}.",
   "p.forecast.rollup_truncated":
     "The tree is larger than the service walks; the figures cover part of it.",
   "p.forecast.rollup_revisits_one":
@@ -8832,6 +8850,7 @@ export const PAGES_EN = {
   "p.util.refused": "The service did not take this question.",
   "p.util.says":
     "Effort recorded over the capacity declared, less time away, over the {days} days to today unless you choose 1 to {max}. At or over capacity is a warning about the queue. Small groups and small figures are withheld.",
+  "p.util.truncated": "Not everything was read, so these figures may be wrong.",
   "p.util.suppression":
     "Withheld: a group under {people} people, or a figure under {hours}.",
   "p.util.table": "Use of capacity by person",

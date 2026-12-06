@@ -6,6 +6,7 @@
   listed with the reason, never dropped quietly.
 -->
 <script lang="ts">
+  import { untrack } from "svelte";
   import { errorText } from "#lib/error-text.js";
   import { page } from "$app/state";
   import { t, localeHref } from "#lib/i18n.svelte.js";
@@ -21,16 +22,26 @@
   let done = $state<TrackerImportReport | null>(null);
   let error = $state<string | null>(null);
   let busy = $state(false);
+  // AU-6: counts every change of plan, tracker or file, so an answer for earlier choices is never shown or acted on.
+  let revision = 0;
 
   async function choose(e: Event) {
     const f = (e.currentTarget as HTMLInputElement).files?.[0];
-    preview = done = null;
-    error = null;
+    reset();
     if (!f) return;
+    const mine = revision;
+    const text = await f.text();
+    if (mine !== revision) return;
     fileName = f.name;
-    csv = await f.text();
+    csv = text;
   }
+  // The route can move to another plan's import without a new page: its preview does not come along.
+  $effect(() => {
+    void pid;
+    untrack(reset);
+  });
   function reset() {
+    revision += 1;
     csv = null;
     fileName = "";
     preview = done = null;
@@ -43,16 +54,18 @@
       return;
     }
     busy = true;
+    const mine = revision;
+    const real = preview !== null;
+    // The preview is spent: a live send that fails is previewed again.
+    preview = done = null;
+    error = null;
     try {
-      if (!preview) {
-        preview = await ppm.importTracker(pid, source, csv, true);
-      } else {
-        done = await ppm.importTracker(pid, source, csv, false);
-        preview = null;
-      }
-      error = null;
+      const got = await ppm.importTracker(pid, source, csv, !real);
+      if (mine !== revision) return;
+      if (real) done = got;
+      else preview = got;
     } catch (err) {
-      error = errorText(err, "p.plans.pid.import.the_import_did_not_work");
+      if (mine === revision) error = errorText(err, "p.plans.pid.import.the_import_did_not_work");
     } finally {
       busy = false;
     }
@@ -71,17 +84,17 @@
   <h2 id="src-h">{t("p.plans.pid.import.where_from")}</h2>
   <label>
     {t("p.plans.pid.import.tracker")}
-    <select bind:value={source} onchange={reset}>
+    <select bind:value={source} onchange={reset} disabled={busy}>
       <option value="jira">{SOURCE_LABEL.jira}</option>
       <option value="asana">{SOURCE_LABEL.asana}</option>
       <option value="mspdi">{SOURCE_LABEL.mspdi}</option>
     </select>
   </label>
-  <label>{t("p.plans.pid.import.file")} <input type="file" accept={SOURCE_ACCEPT[source]} onchange={choose} /></label>
+  <label>{t("p.plans.pid.import.file")} <input type="file" accept={SOURCE_ACCEPT[source]} onchange={choose} disabled={busy} /></label>
   {#if source === "mspdi"}<p class="small muted">{mspdiHint()}</p>{/if}
   {#if fileName}<p class="small muted">{fileName}</p>{/if}
   <button class="button primary" type="submit" disabled={busy || csv === null}>{actionLabel(preview)}</button>
-  {#if preview}<button type="button" class="button" onclick={reset}>{t("p.plans.pid.import.choose_another_file")}</button>{/if}
+  {#if preview}<button type="button" class="button" onclick={reset} disabled={busy}>{t("p.plans.pid.import.choose_another_file")}</button>{/if}
 </form>
 
 {#if shown}

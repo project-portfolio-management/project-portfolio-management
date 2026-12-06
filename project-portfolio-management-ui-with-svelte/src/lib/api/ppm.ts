@@ -240,6 +240,7 @@ import type {
   RegulatorExtract,
   ReportDefinition,
   ReportRun,
+  GroupedReportRun,
   ResourcePlan,
   ReviewGateBody,
   Risk,
@@ -2242,7 +2243,7 @@ export class PpmClient {
   createReport(body: CreateReportBody): Promise<{ pid: string }> {
     return this.http.post("/api/reports", { body });
   }
-  runReport(pid: string): Promise<ReportRun> {
+  runReport(pid: string): Promise<ReportRun | GroupedReportRun> {
     return this.http.get(`/api/reports/${pid}/run`);
   }
 
@@ -3910,13 +3911,20 @@ export class PpmClient {
       body: { status },
     });
   }
-  /** Replace a task's fields (NC-1 slice 3); every field is sent, as the service clears one left out. */
+  /**
+   * Replace a task's fields (NC-1 slice 3); every field is sent, as the service clears one left out. With the task's
+   * `edit_tag` a task changed since it was read is refused with 412 (AU-40).
+   */
   updateTask(
     pid: string,
     taskPid: string,
     body: UpdateTaskBody,
+    editTag?: string,
   ): Promise<Task> {
-    return this.http.put(`/api/plans/${pid}/tasks/${taskPid}`, { body });
+    return this.http.put(`/api/plans/${pid}/tasks/${taskPid}`, {
+      body,
+      headers: editTag ? { "If-Match": editTag } : {},
+    });
   }
   /** A task's links to other tasks, both ways (LT-10). */
   taskRelations(pid: string, taskPid: string): Promise<TaskRelationList> {

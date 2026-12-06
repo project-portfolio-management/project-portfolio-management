@@ -32,8 +32,8 @@
     type ScenarioComparison,
     type ScenarioEvaluation,
   } from "#lib/api/ppm.js";
-  import { PlanRepository } from "#lib/api/plans.js";
-  import type { PlanRef } from "#lib/api/types.js";
+  import { keepPlan, PlanRepository, type PlanList } from "#lib/api/plans.js";
+  import PlanListNote from "#lib/components/PlanListNote.svelte";
   import {
     LIST_MAX,
     NAME_MAX_BYTES,
@@ -63,7 +63,7 @@
   let comparison = $state<ScenarioComparison | null>(null);
 
   // ---- The frontier, a generated draft and the plans every choice must include (NC-7) ----
-  let plans = $state<PlanRef[] | null>(null);
+  let plans = $state<PlanList | null>(null);
   const names = $derived(new Map((plans ?? []).map((p) => [p.pid, p.name])));
   let mustInclude = $state<string[]>([]);
   let fForm = $state<FrontierForm>({ currency: "", how: "steps", steps: null, caps: "", mustInclude: [] });
@@ -390,6 +390,7 @@
       {/each}
     {/if}
   </fieldset>
+  <PlanListNote {plans} onpick={(p) => { keepPlan(plans, p); if (!mustInclude.includes(p.pid)) mustInclude.push(p.pid); }} />
 
   <section aria-labelledby="frontier-h">
     <h3 id="frontier-h">{t("p.frontier.frontier_heading")}</h3>

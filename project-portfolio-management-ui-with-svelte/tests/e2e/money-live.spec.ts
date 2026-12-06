@@ -471,6 +471,7 @@ async function stubRollup(page: Page, opts: { status?: number } = {}) {
             },
           ],
           no_currency_signal: 1,
+          unreadable_baseline: 1,
         },
       },
     });
@@ -500,6 +501,9 @@ test("the forecast is rolled up from a chosen plan, one row per currency; its de
   await expect(r).toContainText("1 plan was reached twice and counted once.");
   await expect(r).toContainText(
     "1 plan has no currency to forecast in and is not added.",
+  );
+  await expect(r).toContainText(
+    "Plans left out of this forecast because their budget baseline cannot be added up: 1.",
   );
   const table = r.getByTestId("fin-rollup-table");
   await expect(table).toContainText("€30.00");

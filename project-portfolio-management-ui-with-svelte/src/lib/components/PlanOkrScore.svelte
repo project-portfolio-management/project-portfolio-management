@@ -11,8 +11,8 @@
   import { errorText } from "#lib/error-text.js";
   import { t, tn } from "#lib/i18n.svelte.js";
   import { formatDateTime, formatInteger } from "#lib/locale-format.js";
-  import { PlanRepository } from "#lib/api/plans.js";
-  import type { PlanRef } from "#lib/api/types.js";
+  import { keepPlan, PlanRepository, type PlanList } from "#lib/api/plans.js";
+  import PlanListNote from "#lib/components/PlanListNote.svelte";
   import { PpmClient, type ObjectiveKeyResult, type PlanOkr } from "#lib/api/ppm.js";
   import { percentText } from "#lib/okr-view.js";
   import { okrReadRefusalKey, scoredSplit, unmeasurableKey } from "#lib/okr-reads-view.js";
@@ -20,7 +20,7 @@
   let { titleOf }: { titleOf: (objectivePid: string) => string | undefined } = $props();
 
   const ppm = PpmClient.withFetch();
-  let plans = $state<PlanRef[] | null>(null);
+  let plans = $state<PlanList | null>(null);
   let plan = $state("");
   let data = $state<PlanOkr | null>(null);
   let problem = $state<string | null>(null);
@@ -80,6 +80,7 @@
         {#each plans ?? [] as p (p.pid)}<option value={p.pid}>{p.name}</option>{/each}
       </select>
     </label>
+    <PlanListNote {plans} onpick={(p) => { keepPlan(plans, p); plan = p.pid; }} />
     <button class="button small" type="submit" disabled={busy || plans === null}>{t("p.planokr.read")}</button>
   </form>
   {#if problem}<p class="banner error" role="alert">{problem}</p>{/if}

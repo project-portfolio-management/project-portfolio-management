@@ -12,15 +12,15 @@
   import GanttView from "#lib/components/GanttView.svelte";
   import { chartTasks } from "#lib/gantt-view.js";
   import { PpmClient } from "#lib/api/ppm.js";
-  import { PlanRepository } from "#lib/api/plans.js";
-  import type { PlanRef } from "#lib/api/types.js";
+  import { keepPlan, PlanRepository, type PlanList } from "#lib/api/plans.js";
+  import PlanListNote from "#lib/components/PlanListNote.svelte";
   import type { ScheduleView } from "#lib/api/ppm.js";
   import { t, localeHref } from "#lib/i18n.svelte.js";
   import { formatDateRange } from "#lib/locale-format.js";
 
   const client = PpmClient.withFetch();
 
-  let portfolios = $state<PlanRef[]>([]);
+  let portfolios = $state<PlanList>([]);
   let selected = $state<string>("");
   let schedule = $state<ScheduleView | null>(null);
   let mask = $state("");
@@ -95,6 +95,7 @@
     </select>
   </label>
 </p>
+<PlanListNote plans={portfolios} onpick={(p) => { if (selected === p.pid) return; keepPlan(portfolios, p); selected = p.pid; void loadSchedule(p.pid); }} />
 
 {#if calendarFailed}
   <p class="banner" role="note" data-testid="calendar-failed">{t("p.gantt.calendar_failed")}</p>

@@ -15,9 +15,9 @@
   import { formatInteger } from "#lib/locale-format.js";
   import { ApiError } from "#lib/api/client.js";
   import { PpmClient, mspdiReport, type MspdiBatchAnswer, type MspdiBatchProject } from "#lib/api/ppm.js";
-  import { PlanRepository } from "#lib/api/plans.js";
-  import type { PlanRef } from "#lib/api/types.js";
-  import { summaryText, unmappedGroups } from "#lib/import-view.js";
+  import { keepPlan, PlanRepository, type PlanList } from "#lib/api/plans.js";
+  import PlanListNote from "#lib/components/PlanListNote.svelte";
+  import { batchSummaryText, unmappedGroups } from "#lib/import-view.js";
 
   const ppm = PpmClient.withFetch();
   const plansRepo = PlanRepository.withFetch();
@@ -26,11 +26,17 @@
 
   type Row = { file: string; xml: string; target: "new" | "existing"; name: string; plan: string };
   let rows = $state<Row[]>([]);
-  let plans = $state<PlanRef[]>([]);
+  let plans = $state<PlanList>([]);
   let parent = $state("");
   let answer = $state<MspdiBatchAnswer | null>(null);
   let error = $state<string | null>(null);
   let busy = $state(false);
+  // AU-6: counts every change to what would be sent, so an answer for earlier choices is never shown or acted on.
+  let revision = 0;
+  function changed() {
+    revision += 1;
+    if (answer?.dry_run) answer = null;
+  }
 
   onMount(async () => {
     try {
@@ -42,6 +48,9 @@
 
   async function choose(e: Event) {
     const files = [...((e.currentTarget as HTMLInputElement).files ?? [])];
+    // Nothing of the last choice stays sendable while the new files are read.
+    const mine = ++revision;
+    rows = [];
     answer = null;
     error = null;
     if (files.length > MAX) {
@@ -54,12 +63,13 @@
       try {
         read.push({ file: f.name, xml: await f.text(), target: "new", name: "", plan: "" });
       } catch {
+        if (mine !== revision) return;
         error = t("p.mspdi_batch.read_failed", { file: f.name });
         rows = [];
         return;
       }
     }
-    rows = read;
+    if (mine === revision) rows = read;
   }
 
   /** The body, or the first problem to say; nothing is sent while a problem stands. */
@@ -85,12 +95,18 @@
       return;
     }
     const real = answer?.dry_run === true;
+    const mine = revision;
     if (real && !(await askConfirm(t("p.mspdi_batch.import_ask")))) return;
+    if (mine !== revision) return;
     busy = true;
     error = null;
+    // The preview is spent: a live send that fails is previewed again.
+    answer = null;
     try {
-      answer = await ppm.importMspdiBatch(b, !real);
+      const got = await ppm.importMspdiBatch(b, !real);
+      if (mine === revision) answer = got;
     } catch (err) {
+      if (mine !== revision) return;
       error =
         err instanceof ApiError && err.status === 422 ? t("p.mspdi_batch.refused") : errorText(err, "p.mspdi_batch.could_not");
     } finally {
@@ -98,6 +114,7 @@
     }
   }
   function reset() {
+    revision += 1;
     rows = [];
     answer = null;
     error = null;
@@ -116,9 +133,9 @@
 {#if error}<p class="banner error" role="alert">{error}</p>{/if}
 
 <form class="surface stack" onsubmit={go} aria-label={t("p.mspdi_batch.title")}>
-  <label>{t("p.mspdi_batch.files")} <input type="file" multiple accept=".xml,application/xml,text/xml" onchange={choose} /></label>
+  <label>{t("p.mspdi_batch.files")} <input type="file" multiple accept=".xml,application/xml,text/xml" onchange={choose} disabled={busy} /></label>
   {#each rows as r, i (r.file + i)}
-    <fieldset>
+    <fieldset disabled={busy} oninput={changed} onchange={changed}>
       <legend>{r.file}</legend>
       <label>
         {t("p.mspdi_batch.target")}
@@ -137,21 +154,23 @@
             {#each plans as p (p.pid)}<option value={p.pid}>{p.name}</option>{/each}
           </select>
         </label>
+        <PlanListNote {plans} onpick={(p) => { keepPlan(plans, p); r.plan = p.pid; changed(); }} disabled={busy} />
       {/if}
     </fieldset>
   {/each}
   {#if rows.some((r) => r.target === "new")}
     <label>
       {t("p.mspdi_batch.parent")}
-      <select bind:value={parent}>
+      <select bind:value={parent} onchange={changed} disabled={busy}>
         <option value="">{t("p.mspdi_batch.no_parent")}</option>
         {#each plans as p (p.pid)}<option value={p.pid}>{p.name}</option>{/each}
       </select>
     </label>
+    <PlanListNote {plans} onpick={(p) => { keepPlan(plans, p); parent = p.pid; changed(); }} disabled={busy} />
   {/if}
   <div class="row">
     <button class="button primary" type="submit" disabled={busy}>{answer?.dry_run ? t("p.mspdi_batch.import") : t("p.mspdi_batch.preview")}</button>
-    {#if answer}<button class="button" type="button" onclick={reset}>{t("p.mspdi_batch.start_over")}</button>{/if}
+    {#if answer || (error && rows.length > 0)}<button class="button" type="button" onclick={reset} disabled={busy}>{t("p.mspdi_batch.start_over")}</button>{/if}
   </div>
 </form>
 
@@ -167,7 +186,7 @@
         {#if p.outcome === "failed"}<p><strong>{t("p.mspdi_batch.failed_note")}</strong></p>{/if}
         {#if p.report}
           {@const r = mspdiReport(p.report)}
-          <p>{summaryText(r)}</p>
+          <p>{batchSummaryText(p.report, r)}</p>
           {#each unmappedGroups(r.unmapped) as g (g.title)}
             <details>
               <summary>{g.title} ({g.reasons.length})</summary>

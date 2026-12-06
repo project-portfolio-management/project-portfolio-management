@@ -8,15 +8,18 @@
   import DataTable from "#lib/components/DataTable.svelte";
   import type { DataGridColumn } from "@lilydesignsystem/svelte-data-grid";
   import { t } from "#lib/i18n.svelte.js";
+  import { formatInteger } from "#lib/locale-format.js";
   import { enumLabel } from "#lib/enum-labels.js";
   import { onMount } from "svelte";
-  import { PpmClient, type ReportDefinition, type ReportRun } from "#lib/api/ppm.js";
+  import { PpmClient, type GroupedReportRun, type ReportDefinition, type ReportRun } from "#lib/api/ppm.js";
+  import { groupRows, isGrouped } from "#lib/report-view.js";
+  import { money } from "#lib/money.js";
   import { COLLECTIONS, type Collection } from "#lib/api/types.js";
   import TimeReport from "#lib/components/TimeReport.svelte";
 
   const ppm = PpmClient.withFetch();
   let reports = $state<ReportDefinition[]>([]);
-  let runs = $state<Record<string, ReportRun>>({});
+  let runs = $state<Record<string, ReportRun | GroupedReportRun>>({});
   let error = $state<string | null>(null);
 
   let name = $state("");
@@ -62,6 +65,27 @@
   /** One column per field of the first row (a report's fields are the author's choice). */
   const reportColumns = (first: Record<string, unknown>): DataGridColumn[] =>
     Object.keys(first).map((k, i) => ({ id: k, header: k, rowHeader: i === 0, format: (v) => (v === null || v === undefined ? "" : String(v)) }));
+
+  /** A grouped run's columns: the grouped field, its plans, then one currency's budget lines. */
+  const groupColumns = (field: string): DataGridColumn[] => {
+    const num = (a: unknown, b: unknown) => Number(a ?? 0) - Number(b ?? 0);
+    const amount = (id: "planned" | "actual" | "remaining", header: string): DataGridColumn => ({
+      id,
+      header,
+      align: "end",
+      compare: num,
+      format: (v, r) => (v === null || v === undefined ? "" : money(Number(v), String(r.currency))),
+    });
+    return [
+      { id: "value", header: field, rowHeader: true },
+      { id: "count", header: t("p.forecast.c_plans"), align: "end", compare: num },
+      { id: "currency", header: t("p.financials.currency"), format: (v) => (v === null || v === undefined ? "" : String(v)) },
+      amount("planned", t("p.financials.planned")),
+      amount("actual", t("p.financials.actual")),
+      amount("remaining", t("p.financials.remaining")),
+      { id: "lines", header: t("p.financials.lines"), align: "end", compare: num },
+    ];
+  };
 </script>
 
 <svelte:head><title>{t("p.reports.reports_ppm")}</title></svelte:head>
@@ -90,8 +114,11 @@
     {#if runs[report.pid]}
       {@const result = runs[report.pid]}
       {#if result}
-        <p class="small muted">{result.rows} {t("ppm.reports.rows")}</p>
-        {#if result.data.length > 0}
+        {#if !isGrouped(result)}<p class="small muted">{result.rows} {t("ppm.reports.rows")}</p>{/if}
+        {#if result.truncated}<p class="banner" role="note">{t("p.reports.truncated", { max: formatInteger(1000) })}</p>{/if}
+        {#if isGrouped(result)}
+          <DataTable label={report.name} columns={groupColumns(result.group_by)} rows={groupRows(result.groups)} rowId={(_r, i) => String(i)} searchable />
+        {:else if result.data.length > 0}
           {@const first = result.data[0] ?? {}}
           <DataTable label={report.name} columns={reportColumns(first)} rows={result.data} rowId={(_r, i) => String(i)} searchable />
         {/if}

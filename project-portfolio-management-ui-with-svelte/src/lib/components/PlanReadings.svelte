@@ -143,6 +143,7 @@
     {#if problems.effort}<p class="banner error" role="alert">{problems.effort}</p>{/if}
     {#if effort}
       {@const p = effort.plan}
+      {#if effort.truncated}<p class="banner" role="note">{t("p.hours.truncated")}</p>{/if}
       {#if p.minutes === 0}
         <p>{t("p.readings.effort_none")}</p>
       {:else}

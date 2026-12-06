@@ -206,3 +206,113 @@ test("the funding page reads in Welsh and passes axe", async ({ page }) => {
     ),
   ).toEqual([]);
 });
+
+// AU-12: a plan the service sends only on a later page can still be chosen.
+test("the plan selector offers plans from every page of the list", async ({
+  page,
+}) => {
+  await stubFunding(page);
+  await page.route(
+    (url) => url.pathname === "/api/proxy/api/plans",
+    (route) => {
+      const second = new URL(route.request().url()).searchParams.has("cursor");
+      return route.fulfill({
+        headers: second
+          ? {}
+          : { link: '</api/plans?cursor=two&limit=500>; rel="next"' },
+        json: second
+          ? [{ pid: PID, name: "An older plan" }]
+          : [
+              {
+                pid: "88888888-8888-4888-8888-888888888888",
+                name: "A newer plan",
+              },
+            ],
+      });
+    },
+  );
+  await page.goto("/en-001/funding");
+  await settle(page);
+  const plan = page
+    .getByRole("region", { name: "Budget lines" })
+    .getByLabel("Plan");
+  await expect(plan.getByRole("option", { name: "An older plan" })).toHaveCount(
+    1,
+  );
+  await expect(page.getByText("The list of plans stops at")).toHaveCount(0);
+});
+
+test("a later page that fails leaves the plans already read, and says there may be more", async ({
+  page,
+}) => {
+  await stubFunding(page);
+  await page.route(
+    (url) => url.pathname === "/api/proxy/api/plans",
+    (route) =>
+      new URL(route.request().url()).searchParams.has("cursor")
+        ? route.fulfill({ status: 400, json: { error: "offset_too_large" } })
+        : route.fulfill({
+            headers: { link: '</api/plans?cursor=two&limit=500>; rel="next"' },
+            json: [{ pid: PID, name: "A newer plan" }],
+          }),
+  );
+  await page.goto("/en-001/funding");
+  await settle(page);
+  const lines = page.getByRole("region", { name: "Budget lines" });
+  await expect(
+    lines.getByLabel("Plan").getByRole("option", { name: "A newer plan" }),
+  ).toHaveCount(1);
+  await expect(lines).toContainText(
+    "The list of plans stops at 1; there may be more.",
+  );
+});
+
+// AU-50: a long list of plans can be searched; the plan found is chosen, even one the list did not hold.
+test("a plan can be chosen by searching, where the list is long", async ({
+  page,
+}) => {
+  await stubFunding(page);
+  const many = Array.from({ length: 51 }, (_, i) => ({
+    pid: `77777777-7777-4777-8777-${String(i).padStart(12, "0")}`,
+    name: `Plan number ${i}`,
+  }));
+  await page.route(
+    (url) => url.pathname === "/api/proxy/api/plans",
+    (route) => route.fulfill({ json: many }),
+  );
+  const asked: string[] = [];
+  await page.route(
+    (url) => url.pathname === "/api/proxy/api/plans/search",
+    (route) => {
+      const q = new URL(route.request().url()).searchParams.get("q") ?? "";
+      asked.push(q);
+      return route.fulfill({
+        headers:
+          q === "older"
+            ? { link: '</api/plans/search?cursor=two>; rel="next"' }
+            : {},
+        json: q === "older" ? [{ pid: PID, name: "An older plan" }] : [],
+      });
+    },
+  );
+  await page.goto("/en-001/funding");
+  await settle(page);
+  const lines = page.getByRole("region", { name: "Budget lines" });
+  const find = lines.getByRole("searchbox", { name: "Search plans" });
+  await find.fill("nothing");
+  await find.press("Enter");
+  await expect(lines.getByText("No plan matches “nothing”.")).toBeVisible();
+  await find.fill("older");
+  await lines.getByRole("button", { name: "Search", exact: true }).click();
+  await expect(
+    lines.getByRole("status").filter({ hasText: "found" }),
+  ).toHaveText(
+    /Plans found: 1\s+More plans may match than are shown\. Try other words\./,
+  );
+  await lines.getByRole("button", { name: "An older plan" }).click();
+  await expect(lines.getByRole("combobox").first()).toHaveValue(PID);
+  await expect(lines.getByText("Servers")).toBeVisible();
+  expect(asked).toEqual(["nothing", "older"]);
+  await settle(page);
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+});

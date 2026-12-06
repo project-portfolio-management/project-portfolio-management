@@ -112,7 +112,7 @@ export const PAGES_AR: Record<PageKey, string> = {
   "c.CpmTable.deadline": "الموعد النهائي",
   "c.CpmTable.finishes": "ينتهي",
   "c.CpmTable.free_float": "الفائض الحر",
-  "c.CpmTable.overrides_its_predecessors": "(يتجاوز المهام السابقة له)",
+  "c.CpmTable.hard_conflict": "(تاريخها الثابت يتعارض مع الخطة أو التقويم)",
   "c.CpmTable.plan": "الخطة",
   "c.CpmTable.plan_assignee": "الخطة + المكلَّف",
   "c.CpmTable.starts": "يبدأ",
@@ -999,6 +999,10 @@ export const PAGES_AR: Record<PageKey, string> = {
   "p.plans.pid.earned_value.baseline_version":
     "إصدار خط الأساس {baseline_version}",
   "p.plans.pid.earned_value.budget_at_completion": "الميزانية عند الإكمال",
+  "p.plans.pid.earned_value.unreadable":
+    "تعذر حساب أرقام لعملة {join}، لذا فهي ليست جزءًا من أي رقم أعلاه.",
+  "p.plans.pid.earned_value.rollup_left_out":
+    "الخطط التي استُبعدت منها عملة من هذه المجاميع: {n}.",
   "p.plans.pid.earned_value.budget_lines_in_have_no":
     "بنود الميزانية بعملة {join} ليس لها خط أساس، لذا فهي ليست جزءًا من أي رقم أعلاه ولا تُضاف أبدًا إلى عملة أخرى.",
   "p.plans.pid.earned_value.by_story_points_when_finished":
@@ -1653,6 +1657,8 @@ export const PAGES_AR: Record<PageKey, string> = {
   "p.reports.csv": "CSV",
   "p.reports.fields_comma_separated": "الحقول (مفصولة بفواصل)",
   "p.reports.name_contains": "الاسم يحتوي على…",
+  "p.reports.truncated":
+    "فُحصت أحدث {max} خطة فقط، لذا قد يكون التقرير غير مكتمل.",
   "p.reports.reports_ppm": "التقارير — PPM",
   "p.resources.a_multi_skill_booking_counts":
     "يُحتسب الحجز متعدد المهارات كاملًا لكل مهارة من مهاراته، لذا تتداخل صفوف المهارات ولا يساوي مجموعها الإجمالي.",
@@ -1952,6 +1958,8 @@ export const PAGES_AR: Record<PageKey, string> = {
     "نقاط القصة (عدد صحيح من 0 إلى 100؛ اتركه فارغًا لعدم التحديد)",
   "p.task.f_due": "تاريخ الاستحقاق (اتركه فارغًا لعدم التحديد)",
   "p.task.save": "حفظ المهمة",
+  "p.task.refused_changed":
+    "تغيّرت هذه المهمة بعد أن فتحتها، لذا لم يُحفظ شيء. احتُفظ بتعديلاتك، وتعرض الحقول التي لم تعدّلها القيم الأحدث الآن. سيؤدي الحفظ مرة أخرى إلى استبدال القيم الأحدث في الحقول التي عدّلتها.",
   "p.task.saved": "حُفظت المهمة.",
   "p.task.problem_title_required": "أعطِ المهمة عنوانًا.",
   "p.task.problem_title_too_long": "العنوان طويل جدًا.",
@@ -2587,6 +2595,10 @@ export const PAGES_AR: Record<PageKey, string> = {
   "p.plans.pid.wbs.links": "الروابط",
   "p.plans.pid.wbs.link_one": "· رابط واحد ({links})",
   "p.plans.pid.wbs.link_other": "· {links} روابط",
+  "p.common.plan_search_found": "الخطط التي عُثر عليها: {n}",
+  "p.common.plan_search_more":
+    "قد توجد خطط مطابقة أكثر مما يظهر. جرّب كلمات أخرى.",
+  "p.common.plan_list_stops": "تتوقف قائمة الخطط عند {n}؛ قد يوجد المزيد.",
   "p.common.on": "مفعّل",
   "p.common.off": "معطّل",
   "p.common.pre_gate": "قبل البوابة",
@@ -3593,6 +3605,8 @@ export const PAGES_AR: Record<PageKey, string> = {
   "l.import_view.dependency_other": "{n} تبعيات",
   "l.import_view.word_update": "تحديث",
   "l.import_view.word_updated": "محدَّث",
+  "l.import_view.in_the_file":
+    "في الملف: {tasks}؛ {links}. الخطة غير موجودة بعد، لذا يأتي التقرير الكامل مع الاستيراد.",
   "l.rbs.headcount_one": "شخص واحد ({headcount})",
   "l.rbs.headcount_other": "{headcount} أشخاص",
   "l.scheduling_view.exactly": "بالضبط",
@@ -7278,6 +7292,8 @@ export const PAGES_AR: Record<PageKey, string> = {
   "p.forecast.could_not_read_rollup": "تعذّرت قراءة التوقع المجمَّع.",
   "p.forecast.rollup_line_one": "من {name}: قُرئت {n} خطة، {date}.",
   "p.forecast.rollup_line_other": "من {name}: قُرئت {n} خطط، {date}.",
+  "p.forecast.rollup_unreadable":
+    "الخطط المستبعدة من هذا التوقع لتعذّر جمع خط أساس ميزانيتها: {n}.",
   "p.forecast.rollup_truncated":
     "الشجرة أكبر مما تمرّ عليه الخدمة؛ والأرقام تغطي جزءًا منها.",
   "p.forecast.rollup_revisits_one": "وُصلت {n} خطة مرتين وعُدّت مرة واحدة.",
@@ -8556,6 +8572,7 @@ export const PAGES_AR: Record<PageKey, string> = {
   "p.util.refused": "لم تقبل الخدمة هذا السؤال.",
   "p.util.says":
     "الجهد المسجّل على الطاقة المعلنة، مطروحًا منها الغياب، خلال {days} يومًا حتى اليوم ما لم تختر من 1 إلى {max}. بلوغ الطاقة أو تجاوزها تحذير بشأن الطابور. تُحجب المجموعات الصغيرة والأرقام الصغيرة.",
+  "p.util.truncated": "لم يُقرأ كل شيء، لذا قد تكون هذه الأرقام غير صحيحة.",
   "p.util.suppression": "يُحجب: مجموعة دون {people} أشخاص، أو رقم دون {hours}.",
   "p.util.table": "استخدام الطاقة حسب الشخص",
   "p.util.team_detail": "{effort} من {available} متاحة، و{away} غياب",

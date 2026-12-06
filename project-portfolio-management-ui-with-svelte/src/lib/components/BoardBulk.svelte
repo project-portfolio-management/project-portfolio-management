@@ -11,8 +11,8 @@
   import { t, tn } from "#lib/i18n.svelte.js";
   import { formatInteger } from "#lib/locale-format.js";
   import { askConfirm } from "#lib/confirm.svelte.js";
-  import { PlanRepository } from "#lib/api/plans.js";
-  import type { PlanRef } from "#lib/api/types.js";
+  import { keepPlan, PlanRepository, type PlanList } from "#lib/api/plans.js";
+  import PlanListNote from "#lib/components/PlanListNote.svelte";
   import { PpmClient, type BulkResult, type Task } from "#lib/api/ppm.js";
   import {
     BULK_MAX,
@@ -41,7 +41,7 @@
   const planRepo = PlanRepository.withFetch();
   let chosen = $state<string[]>([]);
   let form = $state<BulkEditForm>(emptyBulkEditForm());
-  let plans = $state<PlanRef[] | null>(null);
+  let plans = $state<PlanList | null>(null);
   let toPlan = $state("");
   let keepAssignee = $state(false);
   let problem = $state<string | null>(null);
@@ -205,6 +205,7 @@
         {#each plans ?? [] as p (p.pid)}<option value={p.pid}>{p.pid === pid ? t("p.bulk.this_plan", { name: p.name }) : p.name}</option>{/each}
       </select>
     </label>
+    <PlanListNote {plans} onpick={(p) => { keepPlan(plans, p); toPlan = p.pid; }} />
     <label class="check"><input type="checkbox" bind:checked={keepAssignee} /> {t("p.bulk.keep_assignee")}</label>
     <div class="row">
       <button class="button" type="button" disabled={busy || plans === null} onclick={() => void transfer("copy")}>{t("p.bulk.copy")}</button>

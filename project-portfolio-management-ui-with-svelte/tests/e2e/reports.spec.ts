@@ -47,6 +47,65 @@ test.describe("reports", () => {
     ).toBeVisible();
   });
 
+  test("draws a grouped report made through the API (AU-56)", async ({
+    page,
+  }) => {
+    await page.route("**/api/reports", (r) => r.fulfill({ json: [REPORT] }));
+    await page.route("**/api/reports/r1/run**", (r) =>
+      r.fulfill({
+        json: {
+          name: "Late projects",
+          group_by: "status",
+          rows: 3,
+          groups: [
+            {
+              value: "Active",
+              count: 2,
+              money: [
+                {
+                  currency: "GBP",
+                  planned_minor: 100000,
+                  actual_minor: 40000,
+                  remaining_minor: 60000,
+                  overrun: false,
+                  line_count: 1,
+                },
+              ],
+            },
+            { value: "unspecified", count: 1, money: [] },
+          ],
+        },
+      }),
+    );
+    await page.goto("/en-001/reports");
+    await page.getByRole("button", { name: "Run" }).click();
+    await expect(
+      page.getByRole("row", {
+        name: /Active\s+2\s+GBP\s+£1,000\.00\s+£400\.00\s+£600\.00\s+1/,
+      }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("row", { name: /unspecified\s+1/ }),
+    ).toBeVisible();
+  });
+
+  test("says so when a run stopped before the oldest plans", async ({
+    page,
+  }) => {
+    await page.route("**/api/reports", (r) => r.fulfill({ json: [REPORT] }));
+    await page.route("**/api/reports/r1/run**", (r) =>
+      r.fulfill({ json: { ...RUN, truncated: true } }),
+    );
+    await page.goto("/en-001/reports");
+    await page.getByRole("button", { name: "Run" }).click();
+    await expect(
+      page.getByRole("note").filter({
+        hasText:
+          "Only the newest 1,000 plans were looked at, so the report may be incomplete.",
+      }),
+    ).toBeVisible();
+  });
+
   test("saves a definition with the filter and the field list", async ({
     page,
   }) => {

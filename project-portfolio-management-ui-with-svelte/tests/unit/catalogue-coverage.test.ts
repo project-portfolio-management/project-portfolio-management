@@ -202,14 +202,33 @@ for (const [lang, pages] of Object.entries(OTHERS) as [
 ][]) {
   describe(`the ${lang} page catalogue`, () => {
     const keys = Object.keys(PAGES_EN) as (keyof typeof PAGES_EN)[];
+    // Russian also holds a "few" form for each plural group, which English has no key for (AU-49).
+    const few = (k: string) =>
+      lang === "ru" &&
+      k.endsWith("_few") &&
+      `${k.slice(0, -4)}_other` in PAGES_EN;
     it("has every key, and no others", () => {
-      expect(Object.keys(pages).sort()).toEqual([...keys].sort());
+      expect(
+        Object.keys(pages)
+          .filter((k) => !few(k))
+          .sort(),
+      ).toEqual([...keys].sort());
     });
     it("keeps the placeholders of the English text", () => {
-      const bad = keys.filter(
-        (k) =>
-          placeholders(PAGES_EN[k]).join() !== placeholders(pages[k]!).join(),
-      );
+      // A "one" form may show the count where English spells it ("Create 1 task"): in Russian "one" is also 21.
+      const other = (k: string) =>
+        (PAGES_EN as Record<string, string>)[k.replace(/_one$/, "_other")]!;
+      const bad = keys.filter((k) => {
+        const held = placeholders(pages[k]!).join();
+        return (
+          placeholders(PAGES_EN[k]).join() !== held &&
+          !(
+            lang === "ru" &&
+            k.endsWith("_one") &&
+            placeholders(other(k)).join() === held
+          )
+        );
+      });
       expect(bad).toEqual([]);
     });
     it("is translated: few strings are left identical to the English", () => {

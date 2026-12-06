@@ -107,7 +107,7 @@ export const PAGES_ZH: Record<PageKey, string> = {
   "c.CpmTable.deadline": "截止日期",
   "c.CpmTable.finishes": "完成",
   "c.CpmTable.free_float": "自由浮动时间",
-  "c.CpmTable.overrides_its_predecessors": "（覆盖其前置任务）",
+  "c.CpmTable.hard_conflict": "（固定日期与计划或日历冲突）",
   "c.CpmTable.plan": "计划",
   "c.CpmTable.plan_assignee": "计划 + 负责人",
   "c.CpmTable.starts": "开始",
@@ -979,6 +979,10 @@ export const PAGES_ZH: Record<PageKey, string> = {
   "p.plans.pid.earned_value.against_the_budget_vac": "相对预算（VAC）",
   "p.plans.pid.earned_value.baseline_version": "基线版本 {baseline_version}",
   "p.plans.pid.earned_value.budget_at_completion": "完工预算",
+  "p.plans.pid.earned_value.unreadable":
+    "无法算出 {join} 的数字，因此它不计入上方任何数字。",
+  "p.plans.pid.earned_value.rollup_left_out":
+    "有货币未计入这些合计的计划数：{n}。",
   "p.plans.pid.earned_value.budget_lines_in_have_no":
     "{join} 中的预算条目没有基线，因此不计入上方任何数字，也从不与其他货币相加。",
   "p.plans.pid.earned_value.by_story_points_when_finished":
@@ -1608,6 +1612,7 @@ export const PAGES_ZH: Record<PageKey, string> = {
   "p.reports.csv": "CSV",
   "p.reports.fields_comma_separated": "字段（用逗号分隔）",
   "p.reports.name_contains": "名称包含…",
+  "p.reports.truncated": "仅查看了最新的 {max} 个计划，因此此报表可能不完整。",
   "p.reports.reports_ppm": "报表 — PPM",
   "p.resources.a_multi_skill_booking_counts":
     "多技能预订会完整计入其每项技能，因此各技能行有重叠，相加不等于总计。",
@@ -1899,6 +1904,8 @@ export const PAGES_ZH: Record<PageKey, string> = {
   "p.task.f_points": "故事点（0 到 100 的整数；留空表示无）",
   "p.task.f_due": "截止日期（留空表示无）",
   "p.task.save": "保存任务",
+  "p.task.refused_changed":
+    "此任务在您打开之后已被更改，因此未保存任何内容。您的修改已保留，未修改的字段现在显示较新的值。再次保存将替换您所修改字段的较新值。",
   "p.task.saved": "任务已保存。",
   "p.task.problem_title_required": "请为任务输入标题。",
   "p.task.problem_title_too_long": "标题过长。",
@@ -2506,6 +2513,9 @@ export const PAGES_ZH: Record<PageKey, string> = {
   "p.plans.pid.wbs.links": "链接",
   "p.plans.pid.wbs.link_one": "· {links} 个链接",
   "p.plans.pid.wbs.link_other": "· {links} 个链接",
+  "p.common.plan_search_found": "找到的计划：{n}",
+  "p.common.plan_search_more": "匹配的计划可能多于所显示的。请尝试其他词语。",
+  "p.common.plan_list_stops": "计划列表在 {n} 处截止；可能还有更多。",
   "p.common.on": "开",
   "p.common.off": "关",
   "p.common.pre_gate": "关口前",
@@ -3456,6 +3466,8 @@ export const PAGES_ZH: Record<PageKey, string> = {
   "l.import_view.dependency_other": "{n} 个依赖关系",
   "l.import_view.word_update": "将更新",
   "l.import_view.word_updated": "已更新",
+  "l.import_view.in_the_file":
+    "文件中：{tasks}；{links}。该计划尚不存在，因此完整报告将在导入时给出。",
   "l.rbs.headcount_one": "{headcount} 人",
   "l.rbs.headcount_other": "{headcount} 人",
   "l.scheduling_view.exactly": "恰好",
@@ -6974,6 +6986,8 @@ export const PAGES_ZH: Record<PageKey, string> = {
   "p.forecast.could_not_read_rollup": "无法读取汇总预测。",
   "p.forecast.rollup_line_one": "从 {name} 起：读取了 {n} 个计划，{date}。",
   "p.forecast.rollup_line_other": "从 {name} 起：读取了 {n} 个计划，{date}。",
+  "p.forecast.rollup_unreadable":
+    "因预算基线无法加总而未计入本预测的计划：{n}。",
   "p.forecast.rollup_truncated":
     "树的规模超出服务遍历范围；数字仅涵盖其中一部分。",
   "p.forecast.rollup_revisits_one": "有 {n} 个计划被访问两次，只计一次。",
@@ -8197,6 +8211,7 @@ export const PAGES_ZH: Record<PageKey, string> = {
   "p.util.refused": "服务未接受此查询。",
   "p.util.says":
     "已记录投入相对于已申报产能（扣除缺勤），默认统计截至今天的 {days} 天，也可选 1 至 {max} 天。达到或超过产能是排队拥堵的警告。小团体和小数值不予显示。",
+  "p.util.truncated": "未读取全部数据，因此这些数字可能有误。",
   "p.util.suppression":
     "不予显示：少于 {people} 人的团体，或低于 {hours} 的数值。",
   "p.util.table": "按人员的产能利用",

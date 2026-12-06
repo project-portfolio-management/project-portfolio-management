@@ -29,6 +29,7 @@
   import {
     RELATION_KINDS,
     formFromTask,
+    rebaseForm,
     relationProblem,
     relationWordsKey,
     taskBody,
@@ -141,6 +142,19 @@
     if (err instanceof ApiError && err.status === 409) await relations.reload();
   }
 
+  /** AU-40: read the changed task again and keep what the person edited; nothing is saved until they ask again. */
+  async function changedMeanwhile(err: unknown, was: TaskForm, tag: string | undefined) {
+    await loaded.reload();
+    const now = loaded.data;
+    // Not read again, or nothing to take from it: the form stays as it was, and the refusal is still said.
+    if (!now || now.edit_tag === tag) {
+      actionError = errorText(err, "ppm.common.actionFailed");
+      return;
+    }
+    form = rebaseForm(form, was, formFromTask(now));
+    actionError = t("p.task.refused_changed");
+  }
+
   async function save(e: SubmitEvent) {
     e.preventDefault();
     if (!task) return;
@@ -152,15 +166,18 @@
       return;
     }
     saving = true;
+    const was = formFromTask(task);
+    const tag = task.edit_tag;
     try {
-      await ppm.updateTask(pid, task.pid, taskBody(form, task));
+      await ppm.updateTask(pid, task.pid, taskBody(form, task), tag);
       notice = t("p.task.saved");
       await loadTask();
       // A changed title or due date shows in the plan's task list and in the links.
       void planTasks.reload();
       void relations.reload();
     } catch (err) {
-      await refused(err, "edit");
+      if (err instanceof ApiError && err.status === 412) await changedMeanwhile(err, was, tag);
+      else await refused(err, "edit");
     } finally {
       saving = false;
     }

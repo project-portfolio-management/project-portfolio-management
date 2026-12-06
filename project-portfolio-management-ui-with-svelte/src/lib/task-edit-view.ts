@@ -58,6 +58,22 @@ export function formFromTask(task: Task): TaskForm {
   };
 }
 
+/**
+ * The form after the task was changed by someone else (AU-40): a field the person edited (it differs from `was`, the
+ * form of the task they opened) keeps what they typed; every other field takes the task's value `now`.
+ */
+export function rebaseForm(
+  form: TaskForm,
+  was: TaskForm,
+  now: TaskForm,
+): TaskForm {
+  const out = { ...now };
+  for (const key of Object.keys(out) as Array<keyof TaskForm>) {
+    if (form[key] !== was[key]) out[key] = form[key];
+  }
+  return out;
+}
+
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const WHOLE = /^\d+$/;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -190,13 +206,15 @@ export type TaskStep = "edit" | "add_link" | "remove_link";
 /**
  * The catalogue sentence for a refusal of `step`, by HTTP status: 403 that the caller may not change this plan's
  * tasks, 404 that the task or link has gone, 409 that the link already exists, 422 what the service did not accept.
- * `null` for anything else, so the page uses the general rule. The task routes take no `If-Match`, so there is no 412.
+ * 412 that the task changed after
+ * it was read (AU-40). `null` for anything else, so the page uses the general rule.
  */
 export function taskRefusalKey(
   step: TaskStep,
   status: number,
 ):
   | "p.task.refused_forbidden"
+  | "p.task.refused_changed"
   | "p.task.refused_gone"
   | "p.task.refused_link_gone"
   | "p.task.refused_link_exists"
@@ -204,6 +222,7 @@ export function taskRefusalKey(
   | "p.task.refused_link_invalid"
   | null {
   if (status === 403) return "p.task.refused_forbidden";
+  if (status === 412 && step === "edit") return "p.task.refused_changed";
   if (status === 404)
     return step === "remove_link"
       ? "p.task.refused_link_gone"

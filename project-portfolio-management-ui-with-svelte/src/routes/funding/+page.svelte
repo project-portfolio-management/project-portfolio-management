@@ -13,8 +13,8 @@
   import { enumLabel } from "#lib/enum-labels.js";
   import { i18n, t, tDynamic } from "#lib/i18n.svelte.js";
   import { money } from "#lib/money.js";
-  import { PlanRepository } from "#lib/api/plans.js";
-  import type { PlanRef } from "#lib/api/types.js";
+  import { keepPlan, PlanRepository, type PlanList } from "#lib/api/plans.js";
+  import PlanListNote from "#lib/components/PlanListNote.svelte";
   import { PpmClient, type BudgetBoard, type FundingSource } from "#lib/api/ppm.js";
   import { buildPackView, type Section } from "#lib/pack-view.js";
   import { SOURCE_NAME_MAX, fundingRefusalKey, fyProblem, lineChoices, sourceNameProblem } from "#lib/funding-view.js";
@@ -23,7 +23,7 @@
   const plansRepo = PlanRepository.withFetch();
 
   let sources = $state<FundingSource[] | null>(null);
-  let plans = $state<PlanRef[]>([]);
+  let plans = $state<PlanList>([]);
   let loadError = $state<string | null>(null);
   let name = $state("");
   let error = $state<string | null>(null);
@@ -200,6 +200,7 @@
         {#each plans as p (p.pid)}<option value={p.pid}>{p.name}</option>{/each}
       </select>
     </label>
+    <PlanListNote {plans} onpick={(p) => { if (planPid === p.pid) return; keepPlan(plans, p); planPid = p.pid; void loadLines(); }} />
     {#if linesError}<p class="banner error" role="alert">{linesError}</p>{/if}
     <p class="small" role="status">{lineNotice}</p>
     {#if lines}

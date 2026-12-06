@@ -50,6 +50,49 @@ const flat = (secs: Section[]) =>
     .join("\n");
 
 describe("the director pack view", () => {
+  it("says a programme's totals are short of a plan's currency", () => {
+    const body = structuredClone(BODY) as unknown as {
+      earned_value: { programmes: Record<string, unknown>[] };
+    };
+    body.earned_value.programmes = [
+      {
+        name: "Renewal",
+        state: "unreadable_baseline",
+        plans_with_a_currency_left_out: 1,
+      },
+    ];
+    const view = buildPackView(
+      body as never,
+      deps(PAGES_EN as unknown as Record<string, string>, "en-GB", new Set()),
+    );
+    expect(flat(view)).toContain(
+      "Renewal: Plans with a currency left out of these totals: 1.",
+    );
+  });
+
+  it("says a programme's forecast leaves a plan out", () => {
+    const body = structuredClone(BODY) as unknown as {
+      funding: { programmes: Record<string, unknown>[] };
+    };
+    body.funding.programmes = [
+      {
+        name: "Renewal",
+        by_source: [],
+        whole_life_forecast: {
+          rows: [],
+          plans_with_an_unreadable_baseline: 1,
+        },
+      },
+    ];
+    const view = buildPackView(
+      body as never,
+      deps(PAGES_EN as unknown as Record<string, string>, "en-GB", new Set()),
+    );
+    expect(flat(view)).toContain(
+      "Renewal: Plans left out of this forecast because their budget baseline cannot be added up: 1.",
+    );
+  });
+
   const usedEn = new Set<string>();
   const en = buildPackView(
     BODY,

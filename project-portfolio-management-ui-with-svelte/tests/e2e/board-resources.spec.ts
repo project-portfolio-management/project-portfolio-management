@@ -412,6 +412,7 @@ async function stub(
               }),
               people_counted: 6,
               suppression: { floor_minutes: 2400, min_group_people: 5 },
+              truncated: true,
             },
       });
     }
@@ -1047,6 +1048,9 @@ test("effort against capacity: a window checked first, the team and 28 days not 
     "80% · 210 h of 200 h available, 24 h away",
   );
   await expect(u).toContainText("6 people counted.");
+  await expect(u.getByRole("note")).toHaveText(
+    "Not everything was read, so these figures may be wrong.",
+  );
   await f.getByRole("combobox", { name: "Show" }).selectOption("person");
   await f.getByLabel("Days back from today").fill("90");
   await f.getByRole("button", { name: "Read the use of capacity" }).click();
@@ -1058,6 +1062,7 @@ test("effort against capacity: a window checked first, the team and 28 days not 
   await expect(
     u.getByRole("row", { name: /^person:y\s+too little to report/ }),
   ).toBeVisible();
+  await expect(u.getByRole("note")).toHaveCount(0);
   expect(
     sent
       .filter((s) => s.path.startsWith("/api/capacity/utilization"))

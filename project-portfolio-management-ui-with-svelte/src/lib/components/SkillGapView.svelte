@@ -5,17 +5,19 @@
   shown). A placeholder has no person and is left out. Rules in `src/lib/resource-actions-view.ts`.
 -->
 <script lang="ts">
+  import { keepPlan } from "#lib/api/plans.js";
   import { errorText } from "#lib/error-text.js";
+  import type { PlanList } from "#lib/api/plans.js";
   import { t, tn } from "#lib/i18n.svelte.js";
   import { formatInteger } from "#lib/locale-format.js";
   import { rowOf } from "#lib/row-of.js";
   import DataTable from "#lib/components/DataTable.svelte";
   import type { DataGridColumn } from "@lilydesignsystem/svelte-data-grid";
-  import type { PlanRef } from "#lib/api/types.js";
+  import PlanListNote from "#lib/components/PlanListNote.svelte";
   import { PpmClient, type SkillGap, type SkillGapFinding } from "#lib/api/ppm.js";
   import { SKILL_STATUS_KEY, SKILL_STATUS_SYMBOL, skillCounts } from "#lib/resource-actions-view.js";
 
-  let { plans }: { plans: PlanRef[] | null } = $props();
+  let { plans }: { plans: PlanList | null } = $props();
 
   const ppm = PpmClient.withFetch();
   let plan = $state("");
@@ -59,6 +61,7 @@
         {#each plans ?? [] as p (p.pid)}<option value={p.pid}>{p.name}</option>{/each}
       </select>
     </label>
+    <PlanListNote {plans} onpick={(p) => { keepPlan(plans, p); plan = p.pid; }} />
     <button class="button" type="submit" disabled={busy || plans === null}>{t("p.skillgap.read")}</button>
   </form>
   {#if problem}<p class="banner error" role="alert">{problem}</p>{/if}

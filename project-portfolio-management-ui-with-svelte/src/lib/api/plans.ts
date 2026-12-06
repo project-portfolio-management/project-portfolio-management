@@ -12,6 +12,16 @@ import type {
   ScoredRef,
 } from "./types";
 
+/** How many pages of 500 {@link PlanRepository.list} reads before it stops. */
+export const PLAN_LIST_PAGES = 20;
+/** What {@link PlanRepository.list} returns: `incomplete` when it stopped while the service said more followed. */
+export type PlanList = PlanRef[] & { incomplete?: boolean };
+
+/** Add a plan found by searching to a selector's list, if the list did not hold it (AU-50). */
+export function keepPlan(plans: PlanList | null, plan: PlanRef): void {
+  if (plans && !plans.some((p) => p.pid === plan.pid)) plans.push(plan);
+}
+
 /**
  * Facade over {@link ApiClient} mapping each Portfolio Service REST
  * endpoint to a typed method. The service exposes ONE recursive
@@ -43,14 +53,19 @@ export class PlanRepository {
   }
 
   /**
-   * List active plans. `GET /api/plans`.
+   * Every active plan, for selectors and name lookups: `GET /api/plans` and then the service's next links, up to
+   * {@link PLAN_LIST_PAGES} pages (AU-12). A later page that fails (the service refuses a cursor too far down the
+   * list) leaves the plans already read, marked incomplete.
    * @param parentRef Optional parent plan pid to roll up only that
    *   plan's direct children (`?parent=`).
    * @returns Lightweight `{pid, name}` refs for the list page.
    */
-  list(parentRef?: string): Promise<PlanRef[]> {
-    const suffix = parentRef ? `?parent=${encodeURIComponent(parentRef)}` : "";
-    return this.http.get<PlanRef[]>(`${this.base()}${suffix}`);
+  async list(parentRef?: string): Promise<PlanList> {
+    const first = await this.listPage({ limit: 500 }, parentRef);
+    const read = await this.http.followPagesPartly(first, PLAN_LIST_PAGES);
+    const out: PlanList = read.items;
+    if (read.incomplete) out.incomplete = true;
+    return out;
   }
 
   /**
@@ -66,9 +81,20 @@ export class PlanRepository {
   }
 
   /**
-   * Name search. `GET /api/plans/search?q=`.
-   * @param q The case-insensitive substring to match.
-   * @returns Matching refs.
+   * The first page of a search, and whether the service says more follow (it can send fewer than a full page, even
+   * none, and still say so: hits the caller may not see are skipped).
+   * @param q Whole words to search for.
+   */
+  searchPage(q: string): Promise<Page<PlanRef>> {
+    return this.http.getPage<PlanRef>(
+      `${this.base()}/search?q=${encodeURIComponent(q)}`,
+    );
+  }
+
+  /**
+   * Word search. `GET /api/plans/search?q=`.
+   * @param q Whole words to search for (names, identifiers, keywords, tags and more).
+   * @returns The first page of matching refs.
    */
   search(q: string): Promise<PlanRef[]> {
     return this.http.get<PlanRef[]>(

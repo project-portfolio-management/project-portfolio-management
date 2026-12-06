@@ -1789,6 +1789,33 @@ export interface ReportRun {
   collection: string;
   rows: number;
   data: Record<string, string>[];
+  /** True when older plans were not looked at: the service reads the newest 1,000. */
+  truncated?: boolean;
+}
+
+export interface ReportGroup {
+  /** The grouped field's value; `unspecified` when a plan has none. */
+  value: string;
+  count: number;
+  /** One entry per currency; empty when the group has no budget lines. */
+  money: {
+    currency: string;
+    planned_minor: number;
+    actual_minor: number;
+    remaining_minor: number;
+    overrun: boolean;
+    line_count: number;
+  }[];
+}
+
+/** The run of a report that has `group_by`: groups, not rows of fields. */
+export interface GroupedReportRun {
+  name: string;
+  group_by: string;
+  /** Plans grouped. */
+  rows: number;
+  groups: ReportGroup[];
+  truncated?: boolean;
 }
 
 export interface Dashboard {
@@ -2782,6 +2809,8 @@ export interface RegulatorExtract {
 /** One task (the per-item Kanban sub-resource). */
 export interface Task {
   pid: string;
+  /** A digest of the fields a full update writes (AU-40), sent back as `If-Match`. */
+  edit_tag?: string;
   title: string;
   description: string | null;
   status: "todo" | "in_progress" | "in_review" | "done" | "blocked";
@@ -3184,6 +3213,8 @@ export interface EarnedValue {
     }[];
   };
   unbaselined_currencies?: string[];
+  /** Currencies with a baseline whose figures cannot be worked out. */
+  unreadable_currencies?: string[];
   ac_source?: string;
   note?: string;
 }
@@ -3283,6 +3314,7 @@ export interface EvRollup {
     vac_minor: number | null;
   }[];
   plans_without_figures: number;
+  plans_with_a_currency_left_out?: number;
   note: string;
 }
 
@@ -4607,7 +4639,8 @@ export interface Forecast {
   etc_source: EtcSource | null;
   estimate_at_completion_minor: number | null;
   baseline_version: number | null;
-  absent: "no_currency_signal" | null;
+  /** `unreadable_baseline`: the latest budget baseline cannot be totalled, so nothing is estimated from it. */
+  absent: "no_currency_signal" | "unreadable_baseline" | null;
 }
 
 /** `GET /api/plans/{pid}/financials/forecast`. */
@@ -4638,6 +4671,8 @@ export interface ForecastRollup {
       plans: number;
     }[];
     no_currency_signal: number;
+    /** Plans left out of `rows`: their budget baseline cannot be totalled. */
+    unreadable_baseline?: number;
   };
 }
 
@@ -5179,6 +5214,8 @@ export interface PlanEffort {
   plan: EffortTotals;
   by_assignee: { actor_ref: string; totals: EffortTotals }[];
   by_task: { task_pid: string; totals: EffortTotals }[];
+  /** True when there were more entries than the service reads. */
+  truncated?: boolean;
   as_of: string;
 }
 
@@ -5500,6 +5537,8 @@ export interface Utilization {
   utilization: UtilizationFigure | UtilizationFigure[];
   people_counted?: number;
   suppression: { floor_minutes: number; min_group_people: number };
+  /** True when there were more entries or non-working periods than the service reads. */
+  truncated?: boolean;
   note?: string;
 }
 

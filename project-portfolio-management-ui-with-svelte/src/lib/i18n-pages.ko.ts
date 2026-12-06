@@ -110,7 +110,7 @@ export const PAGES_KO: Record<PageKey, string> = {
   "c.CpmTable.deadline": "마감일",
   "c.CpmTable.finishes": "종료",
   "c.CpmTable.free_float": "자유 여유",
-  "c.CpmTable.overrides_its_predecessors": "(선행 작업보다 우선함)",
+  "c.CpmTable.hard_conflict": "(고정 날짜가 계획 또는 달력과 충돌함)",
   "c.CpmTable.plan": "계획",
   "c.CpmTable.plan_assignee": "계획 + 담당자",
   "c.CpmTable.starts": "시작",
@@ -1006,6 +1006,10 @@ export const PAGES_KO: Record<PageKey, string> = {
   "p.plans.pid.earned_value.against_the_budget_vac": "예산 대비(VAC)",
   "p.plans.pid.earned_value.baseline_version": "기준선 버전 {baseline_version}",
   "p.plans.pid.earned_value.budget_at_completion": "완료 시점 예산",
+  "p.plans.pid.earned_value.unreadable":
+    "{join}의 수치를 계산할 수 없어 위의 어떤 수치에도 포함되지 않았습니다.",
+  "p.plans.pid.earned_value.rollup_left_out":
+    "이 합계에서 일부 통화가 빠진 계획 수: {n}.",
   "p.plans.pid.earned_value.budget_lines_in_have_no":
     "{join}의 예산 항목에는 기준선이 없으므로 위의 어떤 수치에도 포함되지 않으며 다른 통화에 합산되지도 않습니다.",
   "p.plans.pid.earned_value.by_story_points_when_finished":
@@ -1660,6 +1664,8 @@ export const PAGES_KO: Record<PageKey, string> = {
   "p.reports.csv": "CSV",
   "p.reports.fields_comma_separated": "필드 (쉼표로 구분)",
   "p.reports.name_contains": "이름에 포함된 문자…",
+  "p.reports.truncated":
+    "가장 최근 계획 {max}개만 확인했으므로 이 보고서는 불완전할 수 있습니다.",
   "p.reports.reports_ppm": "보고서 — PPM",
   "p.resources.a_multi_skill_booking_counts":
     "여러 기술이 필요한 예약은 각 기술에 전부 계산되므로, 기술별 행은 서로 겹치며 합계와 일치하지 않습니다.",
@@ -1965,6 +1971,8 @@ export const PAGES_KO: Record<PageKey, string> = {
     "스토리 포인트 (0에서 100 사이의 정수, 없으면 비워 두십시오)",
   "p.task.f_due": "기한 (없으면 비워 두십시오)",
   "p.task.save": "작업 저장",
+  "p.task.refused_changed":
+    "열어 본 뒤에 이 작업이 변경되어 아무것도 저장되지 않았습니다. 편집한 내용은 그대로이며, 편집하지 않은 항목에는 이제 최신 값이 표시됩니다. 다시 저장하면 편집한 항목의 최신 값이 대체됩니다.",
   "p.task.saved": "작업을 저장했습니다.",
   "p.task.problem_title_required": "작업의 제목을 입력하십시오.",
   "p.task.problem_title_too_long": "제목이 너무 깁니다.",
@@ -2605,6 +2613,11 @@ export const PAGES_KO: Record<PageKey, string> = {
   "p.plans.pid.wbs.links": "링크",
   "p.plans.pid.wbs.link_one": "· 링크 {links}개",
   "p.plans.pid.wbs.link_other": "· 링크 {links}개",
+  "p.common.plan_search_found": "찾은 계획: {n}",
+  "p.common.plan_search_more":
+    "표시된 것보다 일치하는 계획이 더 있을 수 있습니다. 다른 단어로 검색해 보세요.",
+  "p.common.plan_list_stops":
+    "계획 목록은 {n}개에서 끝납니다. 더 있을 수 있습니다.",
   "p.common.on": "켜짐",
   "p.common.off": "꺼짐",
   "p.common.pre_gate": "게이트 이전",
@@ -3646,6 +3659,8 @@ export const PAGES_KO: Record<PageKey, string> = {
   "l.import_view.dependency_other": "의존 관계 {n}개",
   "l.import_view.word_update": "업데이트",
   "l.import_view.word_updated": "업데이트됨",
+  "l.import_view.in_the_file":
+    "파일 내용: {tasks}; {links}. 계획이 아직 없으므로 전체 보고서는 가져올 때 제공됩니다.",
   "l.rbs.headcount_one": "{headcount}명",
   "l.rbs.headcount_other": "{headcount}명",
   "l.scheduling_view.exactly": "정확히",
@@ -7424,6 +7439,8 @@ export const PAGES_KO: Record<PageKey, string> = {
   "p.forecast.rollup_line_one": "{name}에서: 계획 {n}개를 {date}에 읽었습니다.",
   "p.forecast.rollup_line_other":
     "{name}에서: 계획 {n}개를 {date}에 읽었습니다.",
+  "p.forecast.rollup_unreadable":
+    "예산 기준선을 합산할 수 없어 이 예측에서 제외한 계획: {n}.",
   "p.forecast.rollup_truncated":
     "트리가 서비스가 순회하는 범위보다 커서 수치는 일부만 포함합니다.",
   "p.forecast.rollup_revisits_one":
@@ -8749,6 +8766,8 @@ export const PAGES_KO: Record<PageKey, string> = {
   "p.util.refused": "서비스가 이 질의를 받아들이지 않았습니다.",
   "p.util.says":
     "신고된 용량에서 부재 시간을 뺀 값 대비 기록된 투입이며, 1에서 {max} 사이로 선택하지 않으면 오늘까지 {days}일 동안입니다. 용량에 도달했거나 초과한 것은 대기열에 대한 경고입니다. 작은 그룹과 작은 수치는 표시하지 않습니다.",
+  "p.util.truncated":
+    "전부 읽지 않았으므로 이 수치는 정확하지 않을 수 있습니다.",
   "p.util.suppression":
     "표시하지 않음: {people}명 미만의 그룹 또는 {hours} 미만의 수치.",
   "p.util.table": "사람별 용량 사용률",

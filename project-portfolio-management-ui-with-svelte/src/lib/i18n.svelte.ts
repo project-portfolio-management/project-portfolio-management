@@ -868,7 +868,7 @@ const STRINGS = {
     "share.copied": "Dolen wedi'i chopïo",
     "share.copy_failed": "Methu copïo — copïwch o'r bar cyfeiriad",
     "chrome.theme": "Thema",
-    "chrome.theme_system": "Diesem Gerät folgen",
+    "chrome.theme_system": "Dilyn y ddyfais hon",
     "session.title": "Sesiwn",
     "session.tokenAttached": "Tocyn ynghlwm.",
     "session.clearToken": "Clirio'r tocyn",
@@ -6705,7 +6705,13 @@ export function translate(
   locale: Locale = current,
   values?: MessageValues,
 ): string {
-  if (PAGE_KEYS.has(key)) return interpolate(rawString(key, locale), values);
+  // A plural form only some languages have (`_few`) is no English key: it belongs where its `_other` does (AU-49).
+  const sibling = key.replace(
+    /_(zero|one|two|few|many)$/,
+    "_other",
+  ) as StringKey;
+  if (PAGE_KEYS.has(key) || PAGE_KEYS.has(sibling))
+    return interpolate(rawString(key, locale), values);
   return format(key, {
     locale,
     values: values as Record<string, string | number>,

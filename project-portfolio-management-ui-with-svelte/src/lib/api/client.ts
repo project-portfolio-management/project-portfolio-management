@@ -236,6 +236,29 @@ export class ApiClient {
     return out;
   }
 
+  /**
+   * Like {@link followPages}, for a list that must still be usable when it cannot be read to the end (AU-12): a later
+   * page that fails keeps the rows already read, and `incomplete` says the list stopped while more followed.
+   */
+  async followPagesPartly<T>(
+    first: Page<T>,
+    maxPages: number,
+  ): Promise<{ items: T[]; incomplete: boolean }> {
+    const items = [...first.items];
+    let next = first.next;
+    for (let n = 1; next !== null && n < maxPages; n++) {
+      let page: Page<T>;
+      try {
+        page = await this.getPage<T>(next);
+      } catch {
+        break;
+      }
+      items.push(...page.items);
+      next = page.next;
+    }
+    return { items, incomplete: next !== null };
+  }
+
   private async request<T>(
     method: string,
     path: string,

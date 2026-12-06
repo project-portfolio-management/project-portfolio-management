@@ -112,7 +112,8 @@ export const PAGES_BN: Record<PageKey, string> = {
   "c.CpmTable.deadline": "শেষ-তারিখ",
   "c.CpmTable.finishes": "শেষ হয়",
   "c.CpmTable.free_float": "মুক্ত ফ্লোট",
-  "c.CpmTable.overrides_its_predecessors": "(পূর্ববর্তী কাজকে অগ্রাহ্য করে)",
+  "c.CpmTable.hard_conflict":
+    "(এর নির্দিষ্ট তারিখ পরিকল্পনা বা ক্যালেন্ডারের সঙ্গে সাংঘর্ষিক)",
   "c.CpmTable.plan": "পরিকল্পনা",
   "c.CpmTable.plan_assignee": "পরিকল্পনা + দায়িত্বপ্রাপ্ত",
   "c.CpmTable.starts": "শুরু হয়",
@@ -1006,6 +1007,10 @@ export const PAGES_BN: Record<PageKey, string> = {
   "p.plans.pid.earned_value.baseline_version":
     "বেসলাইন সংস্করণ {baseline_version}",
   "p.plans.pid.earned_value.budget_at_completion": "সমাপ্তিকালীন বাজেট",
+  "p.plans.pid.earned_value.unreadable":
+    "{join}-এর কোনো সংখ্যা হিসাব করা যায়নি, তাই এটি ওপরের কোনো সংখ্যার অংশ নয়।",
+  "p.plans.pid.earned_value.rollup_left_out":
+    "যেসব পরিকল্পনার কোনো মুদ্রা এই মোট থেকে বাদ পড়েছে: {n}।",
   "p.plans.pid.earned_value.budget_lines_in_have_no":
     "{join}-এর বাজেট-লাইনের কোনো বেসলাইন নেই, তাই সেগুলো ওপরের কোনো সংখ্যার অংশ নয় এবং অন্য মুদ্রায় কখনো যোগ করা হয় না।",
   "p.plans.pid.earned_value.by_story_points_when_finished":
@@ -1665,6 +1670,8 @@ export const PAGES_BN: Record<PageKey, string> = {
   "p.reports.csv": "CSV",
   "p.reports.fields_comma_separated": "ক্ষেত্র (কমা দিয়ে আলাদা)",
   "p.reports.name_contains": "নামে আছে…",
+  "p.reports.truncated":
+    "শুধু নতুনতম {max}টি পরিকল্পনা দেখা হয়েছে, তাই প্রতিবেদনটি অসম্পূর্ণ হতে পারে।",
   "p.reports.reports_ppm": "প্রতিবেদন — PPM",
   "p.resources.a_multi_skill_booking_counts":
     "একাধিক-দক্ষতার বুকিং তার প্রতিটি দক্ষতায় পুরোপুরি গণ্য হয়, তাই দক্ষতার সারিগুলো একে অপরের সঙ্গে মিলে যায় এবং মোটের সমান হয় না।",
@@ -1964,6 +1971,8 @@ export const PAGES_BN: Record<PageKey, string> = {
     "স্টোরি পয়েন্ট (০ থেকে ১০০-এর মধ্যে পূর্ণসংখ্যা; না থাকলে ফাঁকা রাখুন)",
   "p.task.f_due": "নির্ধারিত তারিখ (না থাকলে ফাঁকা রাখুন)",
   "p.task.save": "কাজটি সংরক্ষণ করুন",
+  "p.task.refused_changed":
+    "আপনি খোলার পরে এই কাজটি বদলানো হয়েছে, তাই কিছুই সংরক্ষণ করা হয়নি। আপনার সম্পাদনা রাখা আছে, আর যে ঘরগুলো আপনি সম্পাদনা করেননি সেগুলোতে এখন নতুন মান দেখাচ্ছে। আবার সংরক্ষণ করলে আপনার সম্পাদিত ঘরগুলোর নতুন মান প্রতিস্থাপিত হবে।",
   "p.task.saved": "কাজটি সংরক্ষিত হয়েছে।",
   "p.task.problem_title_required": "কাজটির একটি শিরোনাম দিন।",
   "p.task.problem_title_too_long": "শিরোনামটি অতি দীর্ঘ।",
@@ -2608,6 +2617,10 @@ export const PAGES_BN: Record<PageKey, string> = {
   "p.plans.pid.wbs.links": "লিঙ্ক",
   "p.plans.pid.wbs.link_one": "· {links}টি লিঙ্ক",
   "p.plans.pid.wbs.link_other": "· {links}টি লিঙ্ক",
+  "p.common.plan_search_found": "পাওয়া পরিকল্পনা: {n}",
+  "p.common.plan_search_more":
+    "দেখানোর চেয়ে আরও পরিকল্পনা মিলতে পারে। অন্য শব্দ দিয়ে চেষ্টা করুন।",
+  "p.common.plan_list_stops": "পরিকল্পনার তালিকা {n}-এ থামে; আরও থাকতে পারে।",
   "p.common.on": "চালু",
   "p.common.off": "বন্ধ",
   "p.common.pre_gate": "গেটের আগে",
@@ -3641,6 +3654,8 @@ export const PAGES_BN: Record<PageKey, string> = {
   "l.import_view.dependency_other": "{n}টি নির্ভরতা",
   "l.import_view.word_update": "হালনাগাদ করা",
   "l.import_view.word_updated": "হালনাগাদ হয়েছে",
+  "l.import_view.in_the_file":
+    "ফাইলে আছে: {tasks}; {links}। পরিকল্পনাটি এখনো নেই, তাই পূর্ণ প্রতিবেদন আমদানির সঙ্গে আসবে।",
   "l.rbs.headcount_one": "{headcount} জন",
   "l.rbs.headcount_other": "{headcount} জন",
   "l.scheduling_view.exactly": "ঠিক",
@@ -7382,6 +7397,8 @@ export const PAGES_BN: Record<PageKey, string> = {
     "{name} থেকে: {n}টি পরিকল্পনা পড়া হয়েছে, {date}।",
   "p.forecast.rollup_line_other":
     "{name} থেকে: {n}টি পরিকল্পনা পড়া হয়েছে, {date}।",
+  "p.forecast.rollup_unreadable":
+    "বাজেট বেসলাইন যোগ করা যায় না বলে এই পূর্বাভাস থেকে বাদ পড়া পরিকল্পনা: {n}।",
   "p.forecast.rollup_truncated":
     "গাছটি সেবার হাঁটার চেয়ে বড়; সংখ্যাগুলো এর একটি অংশ ঢেকে।",
   "p.forecast.rollup_revisits_one":
@@ -8704,6 +8721,7 @@ export const PAGES_BN: Record<PageKey, string> = {
   "p.util.refused": "সেবা এই প্রশ্ন নেয়নি।",
   "p.util.says":
     "ঘোষিত সক্ষমতার বিপরীতে লিপিবদ্ধ প্রচেষ্টা, অনুপস্থিতির সময় বাদে, আজ পর্যন্ত {days} দিনে, যদি না আপনি ১ থেকে {max} বেছে নেন। সক্ষমতার সমান বা বেশি হওয়া সারি নিয়ে একটি সতর্কতা। ছোট দল ও ছোট সংখ্যা আটকে রাখা হয়।",
+  "p.util.truncated": "সবকিছু পড়া হয়নি, তাই এই পরিসংখ্যান ভুল হতে পারে।",
   "p.util.suppression":
     "আটকে রাখা: {people} জনের কম মানুষের দল, অথবা {hours}-এর কম সংখ্যা।",
   "p.util.table": "ব্যক্তি অনুযায়ী সক্ষমতার ব্যবহার",

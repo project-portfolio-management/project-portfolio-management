@@ -22,8 +22,8 @@
     type ForecastRollup,
     type VarianceRow,
   } from "#lib/api/ppm.js";
-  import { PlanRepository } from "#lib/api/plans.js";
-  import type { PlanRef } from "#lib/api/types.js";
+  import { keepPlan, PlanRepository, type PlanList } from "#lib/api/plans.js";
+  import PlanListNote from "#lib/components/PlanListNote.svelte";
   import { errorText } from "#lib/error-text.js";
   import { DEPTH_MAX, depthProblem, rollupRefusalKey } from "#lib/forecast-view.js";
 
@@ -31,7 +31,7 @@
   const plansRepo = PlanRepository.withFetch();
 
   // The estimate at completion rolled up from one plan over the plans beneath it (NC-1 slice 12 part f).
-  let plans = $state<PlanRef[] | null>(null);
+  let plans = $state<PlanList | null>(null);
   let rollPlan = $state("");
   let depth = $state<number | null>(null);
   let rollup = $state<ForecastRollup | null>(null);
@@ -117,6 +117,7 @@
         {#each plans ?? [] as p (p.pid)}<option value={p.pid}>{p.name}</option>{/each}
       </select>
     </label>
+    <PlanListNote {plans} onpick={(p) => { keepPlan(plans, p); rollPlan = p.pid; }} />
     <label>
       {t("p.forecast.f_depth", { max: DEPTH_MAX })}
       <input type="number" min="1" max={DEPTH_MAX} step="1" bind:value={depth} />
@@ -129,6 +130,7 @@
     {#if rollup.tree.truncated}<p class="small">{t("p.forecast.rollup_truncated")}</p>{/if}
     {#if rollup.tree.revisits > 0}<p class="small">{tn("p.forecast.rollup_revisits", rollup.tree.revisits, { n: rollup.tree.revisits })}</p>{/if}
     {#if rollup.rollup.no_currency_signal > 0}<p class="small">{tn("p.forecast.rollup_no_currency", rollup.rollup.no_currency_signal, { n: rollup.rollup.no_currency_signal })}</p>{/if}
+    {#if rollup.rollup.unreadable_baseline}<p class="small">{t("p.forecast.rollup_unreadable", { n: rollup.rollup.unreadable_baseline })}</p>{/if}
     <DataTable label={t("p.forecast.rollup_heading")} columns={rollColumns} rows={rollup.rollup.rows} rowId={(r) => String(r.currency)} emptyText={t("p.forecast.rollup_empty")} sortable={false} testid="fin-rollup-table" />
   {/if}
 </section>

@@ -113,7 +113,8 @@ export const PAGES_CY: Record<PageKey, string> = {
   "c.CpmTable.deadline": "Terfyn amser",
   "c.CpmTable.finishes": "Yn gorffen",
   "c.CpmTable.free_float": "Llac rhydd",
-  "c.CpmTable.overrides_its_predecessors": "(yn diystyru ei ragflaenwyr)",
+  "c.CpmTable.hard_conflict":
+    "(mae ei dyddiad penodol yn gwrthdaro â’r cynllun neu’r calendr)",
   "c.CpmTable.plan": "cynllun",
   "c.CpmTable.plan_assignee": "cynllun + neilltuwyd i",
   "c.CpmTable.starts": "Yn dechrau",
@@ -1032,6 +1033,10 @@ export const PAGES_CY: Record<PageKey, string> = {
   "p.plans.pid.earned_value.baseline_version":
     "fersiwn llinell sylfaen {baseline_version}",
   "p.plans.pid.earned_value.budget_at_completion": "Cyllideb ar gwblhau",
+  "p.plans.pid.earned_value.unreadable":
+    "Ni ellid cyfrifo ffigurau ar gyfer {join}, felly nid yw’n rhan o unrhyw ffigur uchod.",
+  "p.plans.pid.earned_value.rollup_left_out":
+    "Cynlluniau ag arian cyfred wedi’i adael allan o’r cyfansymiau hyn: {n}.",
   "p.plans.pid.earned_value.budget_lines_in_have_no":
     "Nid oes llinell sylfaen gan linellau cyllideb yn {join}, felly nid ydynt yn rhan o unrhyw ffigur uchod ac ni chânt byth eu hadio at arian cyfred arall.",
   "p.plans.pid.earned_value.by_story_points_when_finished":
@@ -1708,6 +1713,8 @@ export const PAGES_CY: Record<PageKey, string> = {
   "p.reports.csv": "CSV",
   "p.reports.fields_comma_separated": "meysydd (wedi'u gwahanu gan atalnodau)",
   "p.reports.name_contains": "enw'n cynnwys…",
+  "p.reports.truncated":
+    "Dim ond y {max} cynllun mwyaf newydd a archwiliwyd, felly gall yr adroddiad fod yn anghyflawn.",
   "p.reports.reports_ppm": "Adroddiadau — PPM",
   "p.resources.a_multi_skill_booking_counts":
     "Mae archeb aml-sgil yn cyfrif yn llawn tuag at bob un o'i sgiliau, felly mae rhesi sgiliau'n gorgyffwrdd ac nid ydynt yn adio i'r cyfanswm.",
@@ -2023,6 +2030,8 @@ export const PAGES_CY: Record<PageKey, string> = {
     "Pwyntiau stori (rhif cyfan o 0 i 100; gadewch yn wag ar gyfer dim)",
   "p.task.f_due": "Dyddiad dyledus (gadewch yn wag ar gyfer dim)",
   "p.task.save": "Cadw'r dasg",
+  "p.task.refused_changed":
+    "Newidiwyd y dasg hon ar ôl i chi ei hagor, felly ni chadwyd dim. Mae eich golygiadau wedi’u cadw, ac mae’r meysydd na wnaethoch eu golygu bellach yn dangos y gwerthoedd mwy newydd. Bydd cadw eto’n disodli gwerthoedd mwy newydd y meysydd a olygwyd gennych.",
   "p.task.saved": "Cadwyd y dasg.",
   "p.task.problem_title_required": "Rhowch deitl i'r dasg.",
   "p.task.problem_title_too_long": "Mae'r teitl yn rhy hir.",
@@ -2673,6 +2682,11 @@ export const PAGES_CY: Record<PageKey, string> = {
   "p.plans.pid.wbs.link_one": "· {links} ddolen",
   "p.plans.pid.wbs.link_other": "· {links} dolen",
   "p.plans.pid.wbs.sub_task_other": "({children} is-dasg)",
+  "p.common.plan_search_found": "Cynlluniau a ganfuwyd: {n}",
+  "p.common.plan_search_more":
+    "Efallai bod mwy o gynlluniau’n cyfateb nag a ddangosir. Rhowch gynnig ar eiriau eraill.",
+  "p.common.plan_list_stops":
+    "Mae’r rhestr gynlluniau’n stopio ar {n}; efallai bod mwy.",
   "p.common.on": "ymlaen",
   "p.common.off": "i ffwrdd",
   "p.common.pre_gate": "cyn y porth",
@@ -3751,6 +3765,8 @@ export const PAGES_CY: Record<PageKey, string> = {
   "l.import_view.dependency_other": "{n} dibyniaeth",
   "l.import_view.word_update": "diweddaru",
   "l.import_view.word_updated": "diweddarwyd",
+  "l.import_view.in_the_file":
+    "Yn y ffeil: {tasks}; {links}. Nid yw’r cynllun yn bodoli eto, felly daw’r adroddiad llawn gyda’r mewnforio.",
   "l.rbs.headcount_one": "{headcount} person",
   "l.rbs.headcount_other": "{headcount} person",
   "l.scheduling_view.exactly": "yn union",
@@ -7661,6 +7677,8 @@ export const PAGES_CY: Record<PageKey, string> = {
   "p.forecast.rollup_line_one": "O {name}: darllenwyd {n} cynllun, {date}.",
   "p.forecast.rollup_line_other":
     "O {name}: darllenwyd {n} o gynlluniau, {date}.",
+  "p.forecast.rollup_unreadable":
+    "Cynlluniau a adawyd allan o'r rhagolwg hwn am na ellir adio eu llinell sylfaen cyllideb: {n}.",
   "p.forecast.rollup_truncated":
     "Mae'r goeden yn fwy nag y mae'r gwasanaeth yn ei cherdded; mae'r ffigurau'n cwmpasu rhan ohoni.",
   "p.forecast.rollup_revisits_one":
@@ -9046,6 +9064,8 @@ export const PAGES_CY: Record<PageKey, string> = {
   "p.util.refused": "Ni dderbyniodd y gwasanaeth y cwestiwn hwn.",
   "p.util.says":
     "Ymdrech a gofnodwyd dros y capasiti a ddatganwyd, llai amser i ffwrdd, dros y {days} diwrnod hyd heddiw oni bai eich bod yn dewis 1 i {max}. Mae bod ar gapasiti neu drosto yn rhybudd am y ciw. Ataliwyd grwpiau bach a ffigurau bach.",
+  "p.util.truncated":
+    "Ni ddarllenwyd popeth, felly gall y ffigurau hyn fod yn anghywir.",
   "p.util.suppression":
     "Wedi'u hatal: grŵp o dan {people} o bobl, neu ffigur o dan {hours}.",
   "p.util.table": "Defnydd o gapasiti fesul unigolyn",

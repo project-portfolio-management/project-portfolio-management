@@ -19,8 +19,8 @@
   import { formatInteger } from "#lib/locale-format.js";
   import { reviseRefusalKey } from "#lib/template-sync-view.js";
   import { tDynamic } from "#lib/i18n.svelte.js";
-  import { PlanRepository } from "#lib/api/plans.js";
-  import type { PlanRef } from "#lib/api/types.js";
+  import { keepPlan, PlanRepository, type PlanList } from "#lib/api/plans.js";
+  import PlanListNote from "#lib/components/PlanListNote.svelte";
   import { PLAN_NAME_MAX, instantiateBody, outline } from "#lib/template-view.js";
 
   const ppm = PpmClient.withFetch();
@@ -29,7 +29,7 @@
 
   let tpl = $state<PlanTemplate | null>(null);
   let loadError = $state<string | null>(null);
-  let plans = $state<PlanRef[]>([]);
+  let plans = $state<PlanList>([]);
   let error = $state<string | null>(null);
   let busy = $state(false);
   let made = $state<InstantiatedTemplate | null>(null);
@@ -204,6 +204,7 @@
           {#each plans as p (p.pid)}<option value={p.pid}>{p.name}</option>{/each}
         </select>
       </label>
+      <PlanListNote {plans} onpick={(p) => { keepPlan(plans, p); parentPid = p.pid; }} />
       <div class="row">
         <button class="button primary" type="submit" disabled={busy}>{t("p.plan_templates.start")}</button>
       </div>
@@ -248,6 +249,7 @@
             {#each plans as p (p.pid)}<option value={p.pid}>{p.name}</option>{/each}
           </select>
         </label>
+        <PlanListNote {plans} onpick={(p) => { keepPlan(plans, p); reviseFrom = p.pid; }} />
         <div class="row"><button class="button" type="submit" disabled={busy}>{t("p.template_sync.revise")}</button></div>
       </form>
     </section>

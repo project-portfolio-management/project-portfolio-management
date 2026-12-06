@@ -81,11 +81,14 @@ describe("PlanForm assembly", () => {
     expect(submitted[0]?.kind).toBeNull();
   });
 
-  it("splits comma-list fields into trimmed, non-empty tokens", async () => {
-    const { container, submitted } = renderForm({
+  it("splits a changed comma-list field into trimmed, non-empty tokens", async () => {
+    const { container, getByDisplayValue, submitted } = renderForm({
       name: "Apollo",
-      keywords: ["infra", " latency ", ""],
+      keywords: ["old"],
       tags: ["q1", "fast-track"],
+    });
+    await fireEvent.input(getByDisplayValue("old"), {
+      target: { value: "infra,  latency , " },
     });
     await submit(container);
     const rec = submitted[0]!;
@@ -142,18 +145,75 @@ describe("PlanForm assembly", () => {
     ]);
   });
 
-  it("drops seeded Custom-scheme identifier rows", async () => {
+  it("keeps Custom-scheme identifiers, which it does not show, in their place", async () => {
+    const identifiers: Plan["identifiers"] = [
+      { scheme: { Custom: "InternalRef" }, value: "X-1" },
+      { scheme: "JiraProjectKey", value: "APOLLO" },
+    ];
+    const { container, queryByDisplayValue, submitted } = renderForm({
+      name: "Apollo",
+      identifiers,
+    });
+    expect(queryByDisplayValue("X-1")).toBeNull();
+    await submit(container);
+    expect(submitted[0]?.identifiers).toEqual(identifiers);
+  });
+
+  it("does not tidy a value the operator did not touch", async () => {
+    const seed: Plan = {
+      name: "Apollo",
+      code: " P-1 ",
+      owner_org_name: "",
+      in_language: "en ",
+    };
+    const { container, submitted } = renderForm(seed);
+    await submit(container);
+    expect(submitted[0]).toMatchObject(seed);
+  });
+
+  it("clears a custom status when the empty choice is picked", async () => {
     const { container, submitted } = renderForm({
       name: "Apollo",
-      identifiers: [
-        { scheme: { Custom: "InternalRef" }, value: "X-1" },
-        { scheme: "JiraProjectKey", value: "APOLLO" },
-      ],
+      status: { Custom: "Paused" },
+    });
+    const select = [...container.querySelectorAll("select")].find((s) =>
+      [...s.options].some((o) => o.value === "Active"),
+    )!;
+    await fireEvent.change(select, { target: { value: "Active" } });
+    await fireEvent.change(select, { target: { value: "" } });
+    await submit(container);
+    expect(submitted[0]?.status).toBeNull();
+  });
+
+  // AU-1: the service replaces the stored plan with what is sent.
+  it("changes only what was edited in a full plan", async () => {
+    const full: Plan = {
+      kind: "Project",
+      name: "Apollo",
+      alternate_names: ["Moon, the programme"],
+      code: "PROJ-1",
+      owner_org_id: "organization:1",
+      owner_org_name: "Acme",
+      lead_ref: "person:1",
+      parent_ref: "11111111-1111-1111-1111-111111111111",
+      status: { Custom: "Paused for audit" },
+      phase: "Executing",
+      goals: [{ title: "Land", target_date: "2027-01-01" }],
+      start_date: "2026-01-01",
+      target_date: "2027-06-30",
+      keywords: ["a, b", "c"],
+      tags: ["q1"],
+      identifiers: [{ scheme: { Custom: "InternalRef" }, value: "X-1" }],
+      same_as: ["https://example.org/a,b"],
+      in_language: "en",
+      relationships: [{ relation: "DependsOn", plan_id: "p2" }],
+    };
+    const { container, getByDisplayValue, submitted } = renderForm(full);
+    await fireEvent.input(getByDisplayValue("Apollo"), {
+      target: { value: "Apollo 2" },
     });
     await submit(container);
-    expect(submitted[0]?.identifiers).toEqual([
-      { scheme: "JiraProjectKey", value: "APOLLO" },
-    ]);
+    expect(submitted[0]).toEqual({ ...full, name: "Apollo 2" });
   });
 
   it("keeps parent_ref for any plan (blank -> null)", async () => {

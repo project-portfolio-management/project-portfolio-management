@@ -16,8 +16,8 @@
   import type { DataGridColumn } from "@lilydesignsystem/svelte-data-grid";
   import { rowOf } from "#lib/row-of.js";
   import { PpmClient, type Task, type TimeEntry } from "#lib/api/ppm.js";
-  import { PlanRepository } from "#lib/api/plans.js";
-  import type { PlanRef } from "#lib/api/types.js";
+  import { keepPlan, PlanRepository, type PlanList } from "#lib/api/plans.js";
+  import PlanListNote from "#lib/components/PlanListNote.svelte";
   import { durationText } from "#lib/timesheet-view.js";
   import {
     CATEGORIES,
@@ -49,7 +49,7 @@
   const ppm = PpmClient.withFetch();
   const planRepo = PlanRepository.withFetch();
   let open = $state(false);
-  let plans = $state<PlanRef[] | null>(null);
+  let plans = $state<PlanList | null>(null);
   let tasks = $state<Task[] | null>(null);
   let entries = $state<TimeEntry[] | null>(null);
   let entriesFor = $state("");
@@ -156,6 +156,7 @@
           {#each plans ?? [] as p (p.pid)}<option value={p.pid}>{p.name}</option>{/each}
         </select>
       </label>
+      <PlanListNote {plans} onpick={(p) => { if (form.planPid === p.pid) return; keepPlan(plans, p); form.planPid = p.pid; void loadPlan(p.pid); }} />
       <label>{t("p.timeentry.f_task")}
         <select bind:value={form.taskPid} disabled={!tasks}>
           <option value="">{t("p.timeentry.no_task")}</option>

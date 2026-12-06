@@ -112,7 +112,7 @@ export const PAGES_JA: Record<PageKey, string> = {
   "c.CpmTable.deadline": "期限",
   "c.CpmTable.finishes": "終了",
   "c.CpmTable.free_float": "フリーフロート",
-  "c.CpmTable.overrides_its_predecessors": "（先行タスクより優先）",
+  "c.CpmTable.hard_conflict": "（固定日が計画またはカレンダーと矛盾）",
   "c.CpmTable.plan": "計画",
   "c.CpmTable.plan_assignee": "計画 + 担当者",
   "c.CpmTable.starts": "開始",
@@ -1025,6 +1025,10 @@ export const PAGES_JA: Record<PageKey, string> = {
   "p.plans.pid.earned_value.baseline_version":
     "ベースラインのバージョン {baseline_version}",
   "p.plans.pid.earned_value.budget_at_completion": "完了時総予算",
+  "p.plans.pid.earned_value.unreadable":
+    "{join} の数値は算出できなかったため、上のどの数値にも含まれていません。",
+  "p.plans.pid.earned_value.rollup_left_out":
+    "ある通貨がこの合計から除かれている計画の数: {n}。",
   "p.plans.pid.earned_value.budget_lines_in_have_no":
     "{join} の予算明細にはベースラインがないため、上のどの数値にも含まれず、他の通貨に加算されることもありません。",
   "p.plans.pid.earned_value.by_story_points_when_finished":
@@ -1692,6 +1696,8 @@ export const PAGES_JA: Record<PageKey, string> = {
   "p.reports.csv": "CSV",
   "p.reports.fields_comma_separated": "フィールド（カンマ区切り）",
   "p.reports.name_contains": "名前に含む文字…",
+  "p.reports.truncated":
+    "確認したのは新しいほうから {max} 件の計画だけなので、このレポートは不完全な可能性があります。",
   "p.reports.reports_ppm": "レポート — PPM",
   "p.resources.a_multi_skill_booking_counts":
     "複数スキルの予約は各スキルに全量がカウントされるため、スキル別の行は重複し、合計とは一致しません。",
@@ -1994,6 +2000,8 @@ export const PAGES_JA: Record<PageKey, string> = {
   "p.task.f_points": "ストーリーポイント（0〜100 の整数。空欄はなし）",
   "p.task.f_due": "期限（空欄はなし）",
   "p.task.save": "タスクを保存",
+  "p.task.refused_changed":
+    "このタスクは開いた後に変更されたため、何も保存されていません。あなたの編集内容は保持され、編集していない項目には新しい値が表示されています。もう一度保存すると、編集した項目の新しい値は置き換えられます。",
   "p.task.saved": "タスクを保存しました。",
   "p.task.problem_title_required": "タスクのタイトルを入力してください。",
   "p.task.problem_title_too_long": "タイトルが長すぎます。",
@@ -2643,6 +2651,11 @@ export const PAGES_JA: Record<PageKey, string> = {
   "p.plans.pid.wbs.links": "リンク",
   "p.plans.pid.wbs.link_one": "· リンク {links} 件",
   "p.plans.pid.wbs.link_other": "· リンク {links} 件",
+  "p.common.plan_search_found": "見つかった計画: {n}",
+  "p.common.plan_search_more":
+    "表示されている以外にも一致する計画がある可能性があります。別の語を試してください。",
+  "p.common.plan_list_stops":
+    "計画の一覧は {n} 件で打ち切られます。ほかにもある可能性があります。",
   "p.common.on": "オン",
   "p.common.off": "オフ",
   "p.common.pre_gate": "ゲート前",
@@ -3705,6 +3718,8 @@ export const PAGES_JA: Record<PageKey, string> = {
   "l.import_view.dependency_other": "{n} 件の依存関係",
   "l.import_view.word_update": "更新",
   "l.import_view.word_updated": "更新済み",
+  "l.import_view.in_the_file":
+    "ファイルの内容: {tasks}、{links}。計画はまだ存在しないため、完全なレポートはインポート時に表示されます。",
   "l.rbs.headcount_one": "{headcount} 人",
   "l.rbs.headcount_other": "{headcount} 人",
   "l.scheduling_view.exactly": "ちょうど",
@@ -7543,6 +7558,8 @@ export const PAGES_JA: Record<PageKey, string> = {
   "p.forecast.rollup_line_one": "{name} から: {n} 件の計画を読み取り、{date}。",
   "p.forecast.rollup_line_other":
     "{name} から: {n} 件の計画を読み取り、{date}。",
+  "p.forecast.rollup_unreadable":
+    "予算ベースラインを合計できないため、この予測から除外した計画: {n}。",
   "p.forecast.rollup_truncated":
     "ツリーがサービスが辿れる範囲より大きいため、数値はその一部のみを対象としています。",
   "p.forecast.rollup_revisits_one":
@@ -8890,6 +8907,8 @@ export const PAGES_JA: Record<PageKey, string> = {
   "p.util.refused": "サービスがこの問い合わせを受け付けませんでした。",
   "p.util.says":
     "申告された稼働可能量から不在時間を差し引いたものに対する、記録された工数です。1 から {max} を選択しない限り、今日までの {days} 日間が対象です。稼働可能量に達している、または超過している場合は、待ち行列についての警告です。小さなグループや小さな数値は表示されません。",
+  "p.util.truncated":
+    "すべては読み込まれていないため、これらの数値は正しくない可能性があります。",
   "p.util.suppression":
     "非表示: {people} 人未満のグループ、または {hours} 未満の数値。",
   "p.util.table": "担当者別の稼働可能量の利用率",

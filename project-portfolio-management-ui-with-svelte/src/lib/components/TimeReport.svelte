@@ -14,8 +14,8 @@
   import type { DataGridColumn } from "@lilydesignsystem/svelte-data-grid";
   import { rowOf } from "#lib/row-of.js";
   import { PpmClient, type TimeReport, type TimeReportQuery } from "#lib/api/ppm.js";
-  import { PlanRepository } from "#lib/api/plans.js";
-  import type { PlanRef } from "#lib/api/types.js";
+  import { keepPlan, PlanRepository, type PlanList } from "#lib/api/plans.js";
+  import PlanListNote from "#lib/components/PlanListNote.svelte";
   import { durationText } from "#lib/timesheet-view.js";
   import {
     GROUP_BYS,
@@ -28,7 +28,7 @@
 
   const ppm = PpmClient.withFetch();
   const planRepo = PlanRepository.withFetch();
-  let plans = $state<PlanRef[] | null>(null);
+  let plans = $state<PlanList | null>(null);
   let plansError = $state<string | null>(null);
   let form = $state<TimeReportForm>({ groupBy: "plan", from: "", to: "", plan: "", person: "" });
   let report = $state<TimeReport | null>(null);
@@ -96,6 +96,7 @@
         {#each plans ?? [] as p (p.pid)}<option value={p.pid}>{p.name}</option>{/each}
       </select>
     </label>
+    <PlanListNote {plans} onpick={(p) => { keepPlan(plans, p); form.plan = p.pid; }} />
     <label>{t("p.timereport.f_person")}
       <input bind:value={form.person} autocomplete="off" spellcheck="false" maxlength="200" />
     </label>

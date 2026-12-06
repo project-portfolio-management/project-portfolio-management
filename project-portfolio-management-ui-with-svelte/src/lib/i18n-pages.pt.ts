@@ -113,7 +113,8 @@ export const PAGES_PT: Record<PageKey, string> = {
   "c.CpmTable.deadline": "Prazo final",
   "c.CpmTable.finishes": "Termina",
   "c.CpmTable.free_float": "Folga livre",
-  "c.CpmTable.overrides_its_predecessors": "(sobrepõe suas predecessoras)",
+  "c.CpmTable.hard_conflict":
+    "(sua data fixa conflita com o plano ou o calendário)",
   "c.CpmTable.plan": "plano",
   "c.CpmTable.plan_assignee": "plano + responsável",
   "c.CpmTable.starts": "Inicia",
@@ -1029,6 +1030,10 @@ export const PAGES_PT: Record<PageKey, string> = {
   "p.plans.pid.earned_value.baseline_version":
     "versão da linha de base {baseline_version}",
   "p.plans.pid.earned_value.budget_at_completion": "Orçamento no término",
+  "p.plans.pid.earned_value.unreadable":
+    "Não foi possível calcular números para {join}, portanto não faz parte de nenhum número acima.",
+  "p.plans.pid.earned_value.rollup_left_out":
+    "Planos com uma moeda fora destes totais: {n}.",
   "p.plans.pid.earned_value.budget_lines_in_have_no":
     "As linhas de orçamento em {join} não têm linha de base, portanto não fazem parte de nenhum número acima e nunca são somadas a outra moeda.",
   "p.plans.pid.earned_value.by_story_points_when_finished":
@@ -1708,6 +1713,8 @@ export const PAGES_PT: Record<PageKey, string> = {
   "p.reports.csv": "CSV",
   "p.reports.fields_comma_separated": "campos (separados por vírgula)",
   "p.reports.name_contains": "o nome contém…",
+  "p.reports.truncated":
+    "Somente os {max} planos mais recentes foram examinados, então este relatório pode estar incompleto.",
   "p.reports.reports_ppm": "Relatórios — PPM",
   "p.resources.a_multi_skill_booking_counts":
     "Uma reserva com várias habilidades conta por inteiro para cada uma delas, então as linhas de habilidades se sobrepõem e não somam o total.",
@@ -2017,6 +2024,8 @@ export const PAGES_PT: Record<PageKey, string> = {
     "Pontos de história (um número inteiro de 0 a 100; deixe vazio para nenhum)",
   "p.task.f_due": "Data de vencimento (deixe vazio para nenhuma)",
   "p.task.save": "Salvar a tarefa",
+  "p.task.refused_changed":
+    "Esta tarefa foi alterada depois que você a abriu, por isso nada foi salvo. Suas edições foram mantidas, e os campos que você não editou agora mostram os valores mais recentes. Salvar novamente substituirá os valores mais recentes dos campos que você editou.",
   "p.task.saved": "A tarefa foi salva.",
   "p.task.problem_title_required": "Dê um título à tarefa.",
   "p.task.problem_title_too_long": "O título é longo demais.",
@@ -2683,6 +2692,10 @@ export const PAGES_PT: Record<PageKey, string> = {
   "p.plans.pid.wbs.links": "Vínculos",
   "p.plans.pid.wbs.link_one": "· {links} vínculo",
   "p.plans.pid.wbs.link_other": "· {links} vínculos",
+  "p.common.plan_search_found": "Planos encontrados: {n}",
+  "p.common.plan_search_more":
+    "Pode haver mais planos correspondentes do que os mostrados. Tente outras palavras.",
+  "p.common.plan_list_stops": "A lista de planos para em {n}; pode haver mais.",
   "p.common.on": "ativado",
   "p.common.off": "desativado",
   "p.common.pre_gate": "pré-portão",
@@ -3786,6 +3799,8 @@ export const PAGES_PT: Record<PageKey, string> = {
   "l.import_view.dependency_other": "{n} dependências",
   "l.import_view.word_update": "atualizar",
   "l.import_view.word_updated": "atualizado",
+  "l.import_view.in_the_file":
+    "No arquivo: {tasks}; {links}. O plano ainda não existe, por isso o relatório completo vem com a importação.",
   "l.rbs.headcount_one": "{headcount} pessoa",
   "l.rbs.headcount_other": "{headcount} pessoas",
   "l.scheduling_view.exactly": "exatamente",
@@ -7748,6 +7763,8 @@ export const PAGES_PT: Record<PageKey, string> = {
   "p.forecast.rollup_line_one": "A partir de {name}: {n} plano lido, {date}.",
   "p.forecast.rollup_line_other":
     "A partir de {name}: {n} planos lidos, {date}.",
+  "p.forecast.rollup_unreadable":
+    "Planos excluídos desta previsão porque não é possível somar a sua linha de base orçamental: {n}.",
   "p.forecast.rollup_truncated":
     "A árvore é maior do que o serviço percorre; os números cobrem parte dela.",
   "p.forecast.rollup_revisits_one":
@@ -9134,6 +9151,8 @@ export const PAGES_PT: Record<PageKey, string> = {
   "p.util.refused": "O serviço não aceitou esta pergunta.",
   "p.util.says":
     "O esforço registrado sobre a capacidade declarada, menos o tempo ausente, nos {days} dias até hoje, a menos que você escolha de 1 a {max}. Na capacidade ou acima dela é um aviso sobre a fila. Grupos pequenos e números pequenos são omitidos.",
+  "p.util.truncated":
+    "Nem tudo foi lido, então estes números podem estar errados.",
   "p.util.suppression":
     "Omitido: um grupo com menos de {people} pessoas, ou um número abaixo de {hours}.",
   "p.util.table": "Uso da capacidade por pessoa",

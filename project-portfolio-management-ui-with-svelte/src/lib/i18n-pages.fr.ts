@@ -115,7 +115,8 @@ export const PAGES_FR: Record<PageKey, string> = {
   "c.CpmTable.deadline": "Date limite",
   "c.CpmTable.finishes": "Fin",
   "c.CpmTable.free_float": "Marge libre",
-  "c.CpmTable.overrides_its_predecessors": "(prime sur ses prédécesseurs)",
+  "c.CpmTable.hard_conflict":
+    "(sa date imposée est incompatible avec le plan ou le calendrier)",
   "c.CpmTable.plan": "plan",
   "c.CpmTable.plan_assignee": "plan + responsable",
   "c.CpmTable.starts": "Début",
@@ -1037,6 +1038,10 @@ export const PAGES_FR: Record<PageKey, string> = {
   "p.plans.pid.earned_value.baseline_version":
     "version de référence {baseline_version}",
   "p.plans.pid.earned_value.budget_at_completion": "Budget à l'achèvement",
+  "p.plans.pid.earned_value.unreadable":
+    "Aucun chiffre n’a pu être calculé pour {join} : il ne figure dans aucun chiffre ci-dessus.",
+  "p.plans.pid.earned_value.rollup_left_out":
+    "Plans dont une devise est absente de ces totaux : {n}.",
   "p.plans.pid.earned_value.budget_lines_in_have_no":
     "Les lignes budgétaires en {join} n'ont pas de référence : elles ne figurent dans aucun chiffre ci-dessus et ne sont jamais additionnées à une autre devise.",
   "p.plans.pid.earned_value.by_story_points_when_finished":
@@ -1715,6 +1720,8 @@ export const PAGES_FR: Record<PageKey, string> = {
   "p.reports.csv": "CSV",
   "p.reports.fields_comma_separated": "champs (séparés par des virgules)",
   "p.reports.name_contains": "le nom contient…",
+  "p.reports.truncated":
+    "Seuls les {max} plans les plus récents ont été examinés : le rapport peut être incomplet.",
   "p.reports.reports_ppm": "Rapports — PPM",
   "p.resources.a_multi_skill_booking_counts":
     "Une réservation multicompétence compte entièrement pour chacune de ses compétences : les lignes de compétences se chevauchent et leur somme ne donne pas le total.",
@@ -2027,6 +2034,8 @@ export const PAGES_FR: Record<PageKey, string> = {
     "Points d'effort (un nombre entier de 0 à 100 ; laisser vide pour aucun)",
   "p.task.f_due": "Date d'échéance (laisser vide pour aucune)",
   "p.task.save": "Enregistrer la tâche",
+  "p.task.refused_changed":
+    "Cette tâche a été modifiée après que vous l’avez ouverte : rien n’a donc été enregistré. Vos modifications sont conservées et les champs que vous n’avez pas modifiés affichent maintenant les valeurs plus récentes. Enregistrer à nouveau remplacera les valeurs plus récentes des champs que vous avez modifiés.",
   "p.task.saved": "La tâche a été enregistrée.",
   "p.task.problem_title_required": "Donnez un intitulé à la tâche.",
   "p.task.problem_title_too_long": "L'intitulé est trop long.",
@@ -2698,6 +2707,11 @@ export const PAGES_FR: Record<PageKey, string> = {
   "p.plans.pid.wbs.links": "Liens",
   "p.plans.pid.wbs.link_one": "· {links} lien",
   "p.plans.pid.wbs.link_other": "· {links} liens",
+  "p.common.plan_search_found": "Plans trouvés : {n}",
+  "p.common.plan_search_more":
+    "D’autres plans peuvent correspondre sans être affichés. Essayez d’autres mots.",
+  "p.common.plan_list_stops":
+    "La liste des plans s’arrête à {n} ; il peut y en avoir d’autres.",
   "p.common.on": "activé",
   "p.common.off": "désactivé",
   "p.common.pre_gate": "avant jalon",
@@ -3801,6 +3815,8 @@ export const PAGES_FR: Record<PageKey, string> = {
   "l.import_view.dependency_other": "{n} dépendances",
   "l.import_view.word_update": "mettre à jour",
   "l.import_view.word_updated": "mises à jour",
+  "l.import_view.in_the_file":
+    "Dans le fichier : {tasks} ; {links}. Le plan n’existe pas encore, le rapport complet viendra donc avec l’importation.",
   "l.rbs.headcount_one": "{headcount} personne",
   "l.rbs.headcount_other": "{headcount} personnes",
   "l.scheduling_view.exactly": "exactement",
@@ -7798,6 +7814,8 @@ export const PAGES_FR: Record<PageKey, string> = {
     "Impossible de lire la prévision consolidée.",
   "p.forecast.rollup_line_one": "Depuis {name} : {n} plan lu, {date}.",
   "p.forecast.rollup_line_other": "Depuis {name} : {n} plans lus, {date}.",
+  "p.forecast.rollup_unreadable":
+    "Plans exclus de cette prévision parce que leur référence budgétaire ne peut pas être additionnée : {n}.",
   "p.forecast.rollup_truncated":
     "L'arbre est plus grand que ce que le service parcourt ; les chiffres en couvrent une partie.",
   "p.forecast.rollup_revisits_one":
@@ -9202,6 +9220,7 @@ export const PAGES_FR: Record<PageKey, string> = {
   "p.util.refused": "Le service n'a pas accepté cette demande.",
   "p.util.says":
     "Effort saisi rapporté à la capacité déclarée, moins les absences, sur les {days} jours jusqu'à aujourd'hui sauf si vous choisissez de 1 à {max}. À ou au-delà de la capacité, c'est un avertissement sur la file. Les petits groupes et petits chiffres sont masqués.",
+  "p.util.truncated": "Tout n’a pas été lu : ces chiffres peuvent être faux.",
   "p.util.suppression":
     "Masqués : un groupe de moins de {people} personnes, ou un chiffre sous {hours}.",
   "p.util.table": "Utilisation de la capacité par personne",

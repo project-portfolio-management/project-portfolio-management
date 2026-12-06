@@ -7,7 +7,11 @@
 
 import type { PageKey } from "./i18n-pages";
 
-export const PAGES_RU: Record<PageKey, string> = {
+/** Russian's "few" form of each plural group: English has none, so it is not a `PageKey` (AU-49). */
+type Few<K> = K extends `${infer Base}_other` ? `${Base}_few` : never;
+
+export const PAGES_RU: Record<PageKey, string> &
+  Partial<Record<Few<PageKey>, string>> = {
   "c.CalendarMonth.next_month": "Следующий месяц",
   "p.calendar.day": "День",
   "p.calendar.agenda": "Повестка",
@@ -113,7 +117,8 @@ export const PAGES_RU: Record<PageKey, string> = {
   "c.CpmTable.deadline": "Крайний срок",
   "c.CpmTable.finishes": "Окончание",
   "c.CpmTable.free_float": "Свободный резерв",
-  "c.CpmTable.overrides_its_predecessors": "(переопределяет предшественников)",
+  "c.CpmTable.hard_conflict":
+    "(фиксированная дата противоречит плану или календарю)",
   "c.CpmTable.plan": "план",
   "c.CpmTable.plan_assignee": "план + исполнитель",
   "c.CpmTable.starts": "Начало",
@@ -231,6 +236,7 @@ export const PAGES_RU: Record<PageKey, string> = {
   "c.CommandPalette.cmd_my_work": "Моя работа",
   "c.CommandPalette.cmd_new_plan": "Новый план",
   "c.CommandPalette.count_one": "{n} результат",
+  "c.CommandPalette.count_few": "{n} результата",
   "c.CommandPalette.count_other": "{n} результатов",
   "c.CommandPalette.failed":
     "Поиск планов сейчас недоступен. Команды по-прежнему работают.",
@@ -257,7 +263,8 @@ export const PAGES_RU: Record<PageKey, string> = {
   "c.PasteTasks.col_notes": "Примечания",
   "c.PasteTasks.col_status": "Статус",
   "c.PasteTasks.col_title": "Название",
-  "c.PasteTasks.create_one": "Создать 1 задачу",
+  "c.PasteTasks.create_one": "Создать {n} задачу",
+  "c.PasteTasks.create_few": "Создать задачи: {n}",
   "c.PasteTasks.create_other": "Создать задачи: {n}",
   "c.PasteTasks.done": "Готово",
   "c.PasteTasks.failed": "Не удалось вставить данные.",
@@ -601,6 +608,7 @@ export const PAGES_RU: Record<PageKey, string> = {
     "Снимите отметку с раздела, чтобы скрыть его из верхней панели. Он останется доступен по своему адресу, и здесь его можно показать снова. Ничего не сохраняется, пока вы не скроете раздел, поэтому добавленные позже разделы будут вам доступны.",
   "p.display.sections_legend": "Показывать эти разделы",
   "p.display.sections_hidden_count_one": "Скрыт {n} раздел",
+  "p.display.sections_hidden_count_few": "Скрыто разделов: {n}",
   "p.display.sections_hidden_count_other": "Скрыто разделов: {n}",
   "p.display.sections_none_hidden": "Скрытых разделов нет.",
   "p.display.sections_show_all": "Показать все разделы",
@@ -771,6 +779,8 @@ export const PAGES_RU: Record<PageKey, string> = {
   "p.lifecycle.live": "Активные",
   "p.lifecycle.live_items_one":
     "{total} активный элемент · порог застоя {stall}",
+  "p.lifecycle.live_items_few":
+    "Активных элементов: {total} · порог застоя {stall}",
   "p.lifecycle.live_items_other":
     "Активных элементов: {total} · порог застоя {stall}",
   "p.lifecycle.phase": "Фаза",
@@ -1030,6 +1040,10 @@ export const PAGES_RU: Record<PageKey, string> = {
   "p.plans.pid.earned_value.baseline_version":
     "версия базового плана {baseline_version}",
   "p.plans.pid.earned_value.budget_at_completion": "Бюджет по завершении",
+  "p.plans.pid.earned_value.unreadable":
+    "Для {join} не удалось вычислить показатели, поэтому эта валюта не входит ни в одну из величин выше.",
+  "p.plans.pid.earned_value.rollup_left_out":
+    "Планов, у которых валюта не вошла в эти итоги: {n}.",
   "p.plans.pid.earned_value.budget_lines_in_have_no":
     "У статей бюджета в {join} нет базового плана, поэтому они не входят ни в одну из величин выше и никогда не суммируются с другой валютой.",
   "p.plans.pid.earned_value.by_story_points_when_finished":
@@ -1664,6 +1678,7 @@ export const PAGES_RU: Record<PageKey, string> = {
     "Нет планов, подходящих под этот фильтр.",
   "p.prioritization.none": "нет",
   "p.prioritization.of_plans_one": "{length} из {scored_of} плана",
+  "p.prioritization.of_plans_few": "{length} из {scored_of} планов",
   "p.prioritization.of_plans_other": "{length} из {scored_of} планов",
   "p.prioritization.plan": "План",
   "p.prioritization.points": "Баллы",
@@ -1707,6 +1722,8 @@ export const PAGES_RU: Record<PageKey, string> = {
   "p.reports.csv": "CSV",
   "p.reports.fields_comma_separated": "поля (через запятую)",
   "p.reports.name_contains": "название содержит…",
+  "p.reports.truncated":
+    "Просмотрены только {max} самых новых планов, поэтому отчёт может быть неполным.",
   "p.reports.reports_ppm": "Отчёты — PPM",
   "p.resources.a_multi_skill_booking_counts":
     "Бронирование с несколькими навыками полностью учитывается для каждого из навыков, поэтому строки навыков пересекаются и не дают в сумме общий итог.",
@@ -1799,6 +1816,7 @@ export const PAGES_RU: Record<PageKey, string> = {
   "l.tolerance.risk": "Риск",
   "l.tolerance.resources": "Ресурсы",
   "l.tolerance.day_one": "{n} день",
+  "l.tolerance.day_few": "{n} дня",
   "l.tolerance.day_other": "{n} дней",
   "l.tolerance.score": "оценка {n}",
   "l.tolerance.points": "{n} п. п. сверх 100%",
@@ -2016,6 +2034,8 @@ export const PAGES_RU: Record<PageKey, string> = {
   "p.task.f_points": "Story points (целое число от 0 до 100; пусто — нет)",
   "p.task.f_due": "Срок (пусто — нет)",
   "p.task.save": "Сохранить задачу",
+  "p.task.refused_changed":
+    "Эта задача была изменена после того, как вы её открыли, поэтому ничего не сохранено. Ваши правки сохранены в форме, а поля, которые вы не меняли, теперь показывают новые значения. Повторное сохранение заменит новые значения в изменённых вами полях.",
   "p.task.saved": "Задача сохранена.",
   "p.task.problem_title_required": "Укажите название задачи.",
   "p.task.problem_title_too_long": "Название слишком длинное.",
@@ -2043,6 +2063,8 @@ export const PAGES_RU: Record<PageKey, string> = {
   "p.task.remove_link_named": "Удалить связь: {link} {title}",
   "p.task.hidden_links_one":
     "Ещё {n} связь ведёт к задаче в плане, который вы не видите.",
+  "p.task.hidden_links_few":
+    "Ещё связей, ведущих к задачам в планах, которые вы не видите: {n}.",
   "p.task.hidden_links_other":
     "Ещё связей, ведущих к задачам в планах, которые вы не видите: {n}.",
   "p.task.add_link_heading": "Связать с другой задачей",
@@ -2082,6 +2104,7 @@ export const PAGES_RU: Record<PageKey, string> = {
   "p.notifications.inbox_heading": "Входящие",
   "p.notifications.unread_only": "Показывать только непрочитанные",
   "p.notifications.unread_count_one": "{n} непрочитанное уведомление.",
+  "p.notifications.unread_count_few": "Непрочитанных уведомлений: {n}.",
   "p.notifications.unread_count_other": "Непрочитанных уведомлений: {n}.",
   "p.notifications.inbox_tz": "Дни считаются в вашем часовом поясе: {tz}.",
   "p.notifications.inbox_empty": "Во входящих ничего нет.",
@@ -2089,6 +2112,7 @@ export const PAGES_RU: Record<PageKey, string> = {
   "p.notifications.status_unread": "Не прочитано",
   "p.notifications.status_read": "Прочитано",
   "p.notifications.digest_count_one": "ежедневная сводка из {n} уведомления",
+  "p.notifications.digest_count_few": "ежедневная сводка из {n} уведомлений",
   "p.notifications.digest_count_other": "ежедневная сводка из {n} уведомлений",
   "p.notifications.open_subject": "Открыть план",
   "p.notifications.mark_read": "Отметить прочитанным",
@@ -2127,6 +2151,7 @@ export const PAGES_RU: Record<PageKey, string> = {
   "p.notifications.no_deliveries":
     "Этому адресату пока ничего не отправлялось.",
   "p.notifications.attempts_one": "{n} попытка",
+  "p.notifications.attempts_few": "{n} попытки",
   "p.notifications.attempts_other": "{n} попыток",
   "p.notifications.delivered_at": "отправлено {date}",
   "p.notifications.next_attempt": "следующая попытка {date}",
@@ -2277,10 +2302,14 @@ export const PAGES_RU: Record<PageKey, string> = {
     "Каждый уровень эскалации — разное целое число от 1 до 9, с указанием, кто рассматривает и что направляет туда.",
   "p.frameworks.confirm_shared_one":
     "Это общий вариант: сохранение изменит его ещё для {n} другого плана.",
+  "p.frameworks.confirm_shared_few":
+    "Это общий вариант: сохранение изменит его ещё для других планов: {n}.",
   "p.frameworks.confirm_shared_other":
     "Это общий вариант: сохранение изменит его ещё для других планов: {n}.",
   "p.frameworks.confirm_problem_one":
     "Отметьте флажок, чтобы подтвердить изменение для {n} другого плана.",
+  "p.frameworks.confirm_problem_few":
+    "Отметьте флажок, чтобы подтвердить изменение для других планов: {n}.",
   "p.frameworks.confirm_problem_other":
     "Отметьте флажок, чтобы подтвердить изменение для других планов: {n}.",
   "p.frameworks.deleted": "Удалено: {name}.",
@@ -2395,8 +2424,10 @@ export const PAGES_RU: Record<PageKey, string> = {
   "p.tolerances.escalate_all_intro":
     "Для каждого показателя, у которого допуск превышен и эскалация ещё не поднята, создаётся эскалация на первом уровне пути эскалации. Сами по себе эскалации не поднимаются.",
   "p.tolerances.escalated_one": "Поднята {n} эскалация.",
+  "p.tolerances.escalated_few": "Поднято эскалаций: {n}.",
   "p.tolerances.escalated_other": "Поднято эскалаций: {n}.",
   "p.tolerances.escalations_one": "{n} открытая эскалация",
+  "p.tolerances.escalations_few": "Открытых эскалаций: {n}",
   "p.tolerances.escalations_other": "Открытых эскалаций: {n}",
   "p.resources.rbs.by_role": "По ролям",
   "p.resources.rbs.show_tasks": "Показать открытые задачи роли «{role}»",
@@ -2598,57 +2629,84 @@ export const PAGES_RU: Record<PageKey, string> = {
   "p.verify.request_a_new_link": "Запросить новую ссылку",
   "p.verify.sign_in_link": "Ссылка для входа",
   "p.milestones.milestone_by_due_date_one": "{length} веха, по сроку",
+  "p.milestones.milestone_by_due_date_few": "{length} вехи, по сроку",
   "p.milestones.milestone_by_due_date_other": "{length} вех, по сроку",
   "p.okrs.objective_least_progressed_first_one":
     "{length} цель, сначала с наименьшим прогрессом",
+  "p.okrs.objective_least_progressed_first_few":
+    "{length} цели, сначала с наименьшим прогрессом",
   "p.okrs.objective_least_progressed_first_other":
     "{length} целей, сначала с наименьшим прогрессом",
   "p.plans.pid.board.blocked_calendar_day_one":
     "заблокирована {blocked_days} календарный день",
+  "p.plans.pid.board.blocked_calendar_day_few":
+    "заблокирована {blocked_days} календарных дня",
   "p.plans.pid.board.blocked_calendar_day_other":
     "заблокирована {blocked_days} календарных дней",
   "p.plans.pid.calendar.holiday_one": "{length} праздник: {join}",
+  "p.plans.pid.calendar.holiday_few": "{length} праздника: {join}",
   "p.plans.pid.calendar.holiday_other": "{length} праздников: {join}",
   "p.plans.pid.costs.for_across_one":
     "{money} за {hoursText} по {entries} записи.",
+  "p.plans.pid.costs.for_across_few":
+    "{money} за {hoursText} по {entries} записям.",
   "p.plans.pid.costs.for_across_other":
     "{money} за {hoursText} по {entries} записям.",
   "p.plans.pid.earned_value.plan_below_have_no_figures_one":
     "У {plans_without_figures} плана ниже пока нет показателей (нет базового плана или нечего измерять); они не угадываются.",
+  "p.plans.pid.earned_value.plan_below_have_no_figures_few":
+    "У {plans_without_figures} планов ниже пока нет показателей (нет базового плана или нечего измерять); они не угадываются.",
   "p.plans.pid.earned_value.plan_below_have_no_figures_other":
     "У {plans_without_figures} планов ниже пока нет показателей (нет базового плана или нечего измерять); они не угадываются.",
   "p.plans.pid.flow.finished_without_ever_moving_backwar_one":
+    "завершено без возвратов назад (возвратов назад: {rework_count}). Читайте это рядом с пропускной способностью: рост пропускной способности при падении доли без возвратов означает, что работа возвращается сама к себе.",
+  "p.plans.pid.flow.finished_without_ever_moving_backwar_few":
     "завершено без возвратов назад (возвратов назад: {rework_count}). Читайте это рядом с пропускной способностью: рост пропускной способности при падении доли без возвратов означает, что работа возвращается сама к себе.",
   "p.plans.pid.flow.finished_without_ever_moving_backwar_other":
     "завершено без возвратов назад (возвратов назад: {rework_count}). Читайте это рядом с пропускной способностью: рост пропускной способности при падении доли без возвратов означает, что работа возвращается сама к себе.",
   "p.plans.pid.flow.of_items_finish_within_this_one":
     "{percent} элементов завершаются в этот срок, по выборке из {sample} завершённого элемента",
+  "p.plans.pid.flow.of_items_finish_within_this_few":
+    "{percent} элементов завершаются в этот срок, по выборке из {sample} завершённых элементов",
   "p.plans.pid.flow.of_items_finish_within_this_other":
     "{percent} элементов завершаются в этот срок, по выборке из {sample} завершённых элементов",
   "p.plans.pid.joint_risk.risk_affect_both_the_schedule_one":
     "{length} риск влияет и на расписание, и на стоимость: каждый срабатывает один раз и влияет на оба показателя.",
+  "p.plans.pid.joint_risk.risk_affect_both_the_schedule_few":
+    "{length} риска влияют и на расписание, и на стоимость: каждый срабатывает один раз и влияет на оба показателя.",
   "p.plans.pid.joint_risk.risk_affect_both_the_schedule_other":
     "{length} рисков влияют и на расписание, и на стоимость: каждый срабатывает один раз и влияет на оба показателя.",
   "p.plans.pid.leveling.apply_move_one": "Применить {length} перенос",
+  "p.plans.pid.leveling.apply_move_few": "Применить переносов: {length}",
   "p.plans.pid.leveling.apply_move_other": "Применить переносов: {length}",
   "p.plans.pid.leveling.business_day_one": "{delay_days} рабочий день",
+  "p.plans.pid.leveling.business_day_few": "{delay_days} рабочих дня",
   "p.plans.pid.leveling.business_day_other": "{delay_days} рабочих дней",
   "p.plans.pid.leveling.other_task_would_be_pushed_one":
     "В результате будет сдвинута {length} другая задача",
+  "p.plans.pid.leveling.other_task_would_be_pushed_few":
+    "В результате будет сдвинуто других задач: {length}",
   "p.plans.pid.leveling.other_task_would_be_pushed_other":
     "В результате будет сдвинуто других задач: {length}",
   "p.plans.pid.onboarding.checklist_about_people_not_shown_one":
     "{hidden} контрольный список о людях вам не показывается.",
+  "p.plans.pid.onboarding.checklist_about_people_not_shown_few":
+    "Контрольных списков о людях, которые вам не показываются: {hidden}.",
   "p.plans.pid.onboarding.checklist_about_people_not_shown_other":
     "Контрольных списков о людях, которые вам не показываются: {hidden}.",
   "p.plans.pid.schedule_health.preset_thresholds_task_one":
     "· набор {preset} (пороги: {source}) · {tasks} задача",
+  "p.plans.pid.schedule_health.preset_thresholds_task_few":
+    "· набор {preset} (пороги: {source}) · задач: {tasks}",
   "p.plans.pid.schedule_health.preset_thresholds_task_other":
     "· набор {preset} (пороги: {source}) · задач: {tasks}",
   "p.plans.pid.schedule_health.task_one": "{length} задача",
+  "p.plans.pid.schedule_health.task_few": "задач: {length}",
   "p.plans.pid.schedule_health.task_other": "задач: {length}",
   "p.plans.pid.schedule_risk.chance_of_adding_business_day_one":
     "{title}: вероятность {probability_percent}% добавить {impact_days} рабочий день",
+  "p.plans.pid.schedule_risk.chance_of_adding_business_day_few":
+    "{title}: вероятность {probability_percent}% добавить {impact_days} рабочих дня",
   "p.plans.pid.schedule_risk.chance_of_adding_business_day_other":
     "{title}: вероятность {probability_percent}% добавить {impact_days} рабочих дней",
   "p.plans.pid.wbs.move_up": "Переместить выше: {title}",
@@ -2666,10 +2724,17 @@ export const PAGES_RU: Record<PageKey, string> = {
     "Этот план очень велик: показатели охватывают каждую задачу, но некоторые названия задач ниже могут отсутствовать.",
   "p.plans.pid.wbs.could_not_move": "Не удалось переместить задачу: {reason}",
   "p.plans.pid.wbs.sub_task_one": "({children} подзадача)",
+  "p.plans.pid.wbs.sub_task_few": "(подзадач: {children})",
   "p.plans.pid.wbs.sub_task_other": "(подзадач: {children})",
   "p.plans.pid.wbs.links": "Связи",
   "p.plans.pid.wbs.link_one": "· {links} связь",
+  "p.plans.pid.wbs.link_few": "· связей: {links}",
   "p.plans.pid.wbs.link_other": "· связей: {links}",
+  "p.common.plan_search_found": "Найдено планов: {n}",
+  "p.common.plan_search_more":
+    "Совпадающих планов может быть больше, чем показано. Попробуйте другие слова.",
+  "p.common.plan_list_stops":
+    "Список планов обрывается на {n}; возможно, есть ещё.",
   "p.common.on": "вкл.",
   "p.common.off": "выкл.",
   "p.common.pre_gate": "до шлюза",
@@ -2681,6 +2746,7 @@ export const PAGES_RU: Record<PageKey, string> = {
   "c.NetworkDiagram.task_summary_critical":
     "{title}, с {early_start} по {early_finish}, резерв времени: {total_float} рабочих дней, на критическом пути",
   "c.NetworkDiagram.lag_one": ", запаздывание {lag_days} рабочий день",
+  "c.NetworkDiagram.lag_few": ", запаздывание {lag_days} рабочих дня",
   "c.NetworkDiagram.lag_other": ", запаздывание {lag_days} рабочих дней",
   "c.KpiCard.direction_higher": "выше",
   "c.KpiCard.direction_lower": "ниже",
@@ -2694,11 +2760,14 @@ export const PAGES_RU: Record<PageKey, string> = {
   "c.CostRiskView.dist_triangular": "Треугольное",
   "c.CostRiskView.risks_without_cost_one":
     "У {count} риска из реестра нет полей стоимости, и он не входит в расчёт.",
+  "c.CostRiskView.risks_without_cost_few":
+    "У рисков из реестра ({count}) нет полей стоимости, и они не входят в расчёт.",
   "c.CostRiskView.risks_without_cost_other":
     "У рисков из реестра ({count}) нет полей стоимости, и они не входят в расчёт.",
   "c.CumulativeFlow.hide_the_numbers": "Скрыть числа",
   "c.CumulativeFlow.show_the_numbers": "Показать числа",
   "c.CostRiskView.scope_all_one": "Все {plans} доступный вам для чтения план",
+  "c.CostRiskView.scope_all_few": "Все доступные вам для чтения планы: {plans}",
   "c.CostRiskView.scope_all_other":
     "Все доступные вам для чтения планы: {plans}",
   "c.CostRiskView.scope_this_plan": "Этот план",
@@ -2716,10 +2785,14 @@ export const PAGES_RU: Record<PageKey, string> = {
     "С тех пор добавлено: {added}, удалено: {removed}.",
   "c.VarianceTable.finish_later_one":
     "Завершение плана позже базового на {days} рабочий день{note}.",
+  "c.VarianceTable.finish_later_few":
+    "Завершение плана позже базового на {days} рабочих дня{note}.",
   "c.VarianceTable.finish_later_other":
     "Завершение плана позже базового на {days} рабочих дней{note}.",
   "c.VarianceTable.finish_earlier_one":
     "Завершение плана раньше базового на {days} рабочий день{note}.",
+  "c.VarianceTable.finish_earlier_few":
+    "Завершение плана раньше базового на {days} рабочих дня{note}.",
   "c.VarianceTable.finish_earlier_other":
     "Завершение плана раньше базового на {days} рабочих дней{note}.",
   "c.VarianceTable.check_removed":
@@ -2761,6 +2834,8 @@ export const PAGES_RU: Record<PageKey, string> = {
   "p.plans.pid.critical_path.moved_start_by": " начало {days}",
   "p.plans.pid.flow.overdue_one":
     "{count} элемент уже вышел за ожидаемый срок. Стареющий элемент — единственное на этой странице, исход чего ещё можно изменить.",
+  "p.plans.pid.flow.overdue_few":
+    "Элементов, уже вышедших за ожидаемый срок: {count}. Стареющий элемент — единственное на этой странице, исход чего ещё можно изменить.",
   "p.plans.pid.flow.overdue_other":
     "Элементов, уже вышедших за ожидаемый срок: {count}. Стареющий элемент — единственное на этой странице, исход чего ещё можно изменить.",
   "p.plans.pid.flow.classified_with": "Классифицировано по {map}:",
@@ -2775,6 +2850,8 @@ export const PAGES_RU: Record<PageKey, string> = {
   "p.plans.pid.joint_risk.dist_triangular": "Треугольное",
   "p.plans.pid.leveling.applied_one":
     "Применён {ok} из {requested} переноса{refused}.",
+  "p.plans.pid.leveling.applied_few":
+    "Применено {ok} из {requested} переносов{refused}.",
   "p.plans.pid.leveling.applied_other":
     "Применено {ok} из {requested} переносов{refused}.",
   "p.plans.pid.leveling.applied_refused": "; отклонено: {refused}",
@@ -2785,6 +2862,8 @@ export const PAGES_RU: Record<PageKey, string> = {
   "p.plans.pid.onboarding.due": ", срок {date}",
   "p.plans.pid.schedule_risk.risks_without_schedule_one":
     "У {count} риска из реестра нет полей расписания, и он не входит в расчёт.",
+  "p.plans.pid.schedule_risk.risks_without_schedule_few":
+    "У рисков из реестра ({count}) нет полей расписания, и они не входят в расчёт.",
   "p.plans.pid.schedule_risk.risks_without_schedule_other":
     "У рисков из реестра ({count}) нет полей расписания, и они не входят в расчёт.",
   "p.resources.from_date": "с {date}",
@@ -2882,7 +2961,7 @@ export const PAGES_RU: Record<PageKey, string> = {
   "c.RiskInputs.adds": "добавляет {toFixed} {cost_currency}",
   "c.RiskInputs.not_used_in_the_simulations": "Не используется в симуляциях",
   "l.cpm_view.cannot_meet_its_constraint_or":
-    "Не может уложиться в ограничение или крайний срок: не хватает {plural}",
+    "Не может уложиться в ограничение или крайний срок. Дефицит: {plural}",
   "l.cpm_view.on_the_critical_path_any":
     "На критическом пути: любой сдвиг переносит завершение",
   "l.cpm_view.of_float_near_critical": "резерв времени {d} (почти критическая)",
@@ -2964,9 +3043,9 @@ export const PAGES_RU: Record<PageKey, string> = {
   "l.import_view.would_create": "Было бы создано",
   "l.import_view.created": "Создано",
   "l.import_view.and":
-    "{verb} {plural}, обновлено {upd} {tasks_updated}{tail}.",
+    "{verb}: {plural}, обновлено {upd} {tasks_updated}{tail}.",
   "l.import_view.preview_the_import": "Предпросмотр импорта",
-  "l.import_view.import": "Импортировать {plural}",
+  "l.import_view.import": "Импортировать: {plural}",
   "l.kpi_view.target_or_more_red_at":
     "Цель {target_value} или больше; красный при {red_value} или меньше{u}",
   "l.kpi_view.target_or_less_red_at":
@@ -3670,17 +3749,24 @@ export const PAGES_RU: Record<PageKey, string> = {
   "p.plans.pid.board.in_progress": "В работе",
   "p.plans.pid.board.in_review": "На проверке",
   "p.common.business_day_one": "{n} рабочий день",
+  "p.common.business_day_few": "{n} рабочих дня",
   "p.common.business_day_other": "{n} рабочих дней",
   "p.common.calendar_day_one": "{n} календарный день",
+  "p.common.calendar_day_few": "{n} календарных дня",
   "p.common.calendar_day_other": "{n} календарных дней",
   "l.milestone_view.rescheduled_one": "перенесена {count} раз",
+  "l.milestone_view.rescheduled_few": "перенесена раз: {count}",
   "l.milestone_view.rescheduled_other": "перенесена раз: {count}",
   "l.milestone_view.open_of_linked_one":
     "{open_tasks} из {linked_tasks} задачи ещё открыта",
+  "l.milestone_view.open_of_linked_few":
+    "{open_tasks} из {linked_tasks} задач ещё открыто",
   "l.milestone_view.open_of_linked_other":
     "{open_tasks} из {linked_tasks} задач ещё открыто",
   "l.cpm_view.restricted_one":
     "{n} зависимость от плана, который вы не видите, не учтена в этих датах.",
+  "l.cpm_view.restricted_few":
+    "Зависимости от плана, который вы не видите ({n}), не учтены в этих датах.",
   "l.cpm_view.restricted_other":
     "Зависимости от плана, который вы не видите ({n}), не учтены в этих датах.",
   "l.cpm_view.monday": "Понедельник",
@@ -3700,29 +3786,43 @@ export const PAGES_RU: Record<PageKey, string> = {
     "{word}: CPI {ratio}, потрачено на {money} больше, чем освоила работа.",
   "l.ev_view.tasks_counted_one":
     "Учтена {count} задача, вес: {weighting}; {how}",
+  "l.ev_view.tasks_counted_few":
+    "Учтено задач: {count}, вес: {weighting}; {how}",
   "l.ev_view.tasks_counted_other":
     "Учтено задач: {count}, вес: {weighting}; {how}",
   "l.ev_view.equally": "поровну",
   "l.onboarding_view.would_move_one": "{n} элемент будет перемещён: {to}.",
+  "l.onboarding_view.would_move_few":
+    "Элементов, которые будут перемещены: {n}. Куда: {to}.",
   "l.onboarding_view.would_move_other":
     "Элементов, которые будут перемещены: {n}. Куда: {to}.",
   "l.onboarding_view.would_release_one":
     "{n} элемент будет освобождён: задачи и риски без назначения, бронирования и роли удалены.",
+  "l.onboarding_view.would_release_few":
+    "Элементов, которые будут освобождены: {n}. Задачи и риски без назначения, бронирования и роли удалены.",
   "l.onboarding_view.would_release_other":
     "Элементов, которые будут освобождены: {n}. Задачи и риски без назначения, бронирования и роли удалены.",
   "l.whatif_view.set_duration_one":
     "Установить для «{name}» {duration_days} рабочий день",
+  "l.whatif_view.set_duration_few":
+    "Установить для «{name}» {duration_days} рабочих дня",
   "l.whatif_view.set_duration_other":
     "Установить для «{name}» {duration_days} рабочих дней",
   "l.work_view.over_capacity_one":
     "Превышение ёмкости на {days_over} календарный день (с {from} по {to}): это требует больше, чем человек может дать.",
+  "l.work_view.over_capacity_few":
+    "Превышение ёмкости на {days_over} календарных дня (с {from} по {to}): это требует больше, чем человек может дать.",
   "l.work_view.over_capacity_other":
     "Превышение ёмкости на {days_over} календарных дней (с {from} по {to}): это требует больше, чем человек может дать.",
   "p.plans.pid.handover.done_one": "Готово: передан и записан {count} элемент.",
+  "p.plans.pid.handover.done_few":
+    "Готово: передано и записано элементов: {count}.",
   "p.plans.pid.handover.done_other":
     "Готово: передано и записано элементов: {count}.",
   "p.plans.pid.what_if.committed_one":
     "Зафиксировано: записано {count} изменение.",
+  "p.plans.pid.what_if.committed_few":
+    "Зафиксировано: записано изменений: {count}.",
   "p.plans.pid.what_if.committed_other":
     "Зафиксировано: записано изменений: {count}.",
   "l.import_view.mspdi_hint":
@@ -3748,12 +3848,17 @@ export const PAGES_RU: Record<PageKey, string> = {
   "l.ev_view.word_behind": "с отставанием",
   "l.ev_view.slipping": "отставание растёт",
   "l.import_view.task_one": "{n} задача",
+  "l.import_view.task_few": "{n} задачи",
   "l.import_view.task_other": "{n} задач",
   "l.import_view.dependency_one": "{n} зависимость",
+  "l.import_view.dependency_few": "{n} зависимости",
   "l.import_view.dependency_other": "{n} зависимостей",
   "l.import_view.word_update": "обновить",
   "l.import_view.word_updated": "обновлено",
+  "l.import_view.in_the_file":
+    "В файле: {tasks}; {links}. План ещё не существует, поэтому полный отчёт появится при импорте.",
   "l.rbs.headcount_one": "{headcount} человек",
+  "l.rbs.headcount_few": "{headcount} человека",
   "l.rbs.headcount_other": "{headcount} человек",
   "l.scheduling_view.exactly": "ровно",
   "l.scheduling_view.strength_strong": "сильная",
@@ -3763,6 +3868,8 @@ export const PAGES_RU: Record<PageKey, string> = {
   "p.plans.pid.board.unassigned": "не назначено",
   "p.plans.pid.costs.recorded_one":
     "Записана {recorded} запись учёта времени; ранее уже записано: {already_recorded}; без ставки: {length}.",
+  "p.plans.pid.costs.recorded_few":
+    "Записано записей учёта времени: {recorded}; ранее уже записано: {already_recorded}; без ставки: {length}.",
   "p.plans.pid.costs.recorded_other":
     "Записано записей учёта времени: {recorded}; ранее уже записано: {already_recorded}; без ставки: {length}.",
   "c.CostRiskView.histogram_label":
@@ -3845,6 +3952,7 @@ export const PAGES_RU: Record<PageKey, string> = {
   "p.issues.none_match": "Подходящих проблем нет.",
   "p.issues.loading": "Загрузка…",
   "p.issues.count_one": "{n} проблема, сначала самые серьёзные",
+  "p.issues.count_few": "Проблем: {n}, сначала самые серьёзные",
   "p.issues.count_other": "Проблем: {n}, сначала самые серьёзные",
   "p.issues.truncated":
     "Показаны первые {n}; чтобы увидеть остальные, сузьте фильтры.",
@@ -4087,6 +4195,7 @@ export const PAGES_RU: Record<PageKey, string> = {
     "Ни один шаблон ещё не сохранён. Сохраните его на странице плана.",
   "p.plan_templates.none_starters": "Встроенных заготовок нет.",
   "p.plan_templates.plans_count_one": "{count} план",
+  "p.plan_templates.plans_count_few": "{count} плана",
   "p.plan_templates.plans_count_other": "{count} планов",
   "p.plan_templates.needs_start": "нужна дата начала",
   "p.plan_templates.could_not_load_list": "Не удалось загрузить шаблоны.",
@@ -4100,6 +4209,7 @@ export const PAGES_RU: Record<PageKey, string> = {
   "p.plan_templates.holds_says":
     "Каждый план, число его задач и его вехи в днях после начала. Люди не сохраняются.",
   "p.plan_templates.tasks_count_one": "{count} задача",
+  "p.plan_templates.tasks_count_few": "{count} задачи",
   "p.plan_templates.tasks_count_other": "{count} задач",
   "p.plan_templates.milestone_at": "{name}: день {days}",
   "p.plan_templates.start_heading": "Создать планы на его основе",
@@ -4141,6 +4251,8 @@ export const PAGES_RU: Record<PageKey, string> = {
     "Сохранено. Планов: {plans}; задач: {tasks}; вех: {milestones}.",
   "p.plan_templates.omitted_one":
     "{count} вложенный план пропущен, потому что вы не можете его прочитать.",
+  "p.plan_templates.omitted_few":
+    "Вложенных планов пропущено: {count}, потому что вы не можете их прочитать.",
   "p.plan_templates.omitted_other":
     "Вложенных планов пропущено: {count}, потому что вы не можете их прочитать.",
   "p.plan_templates.open_template": "Открыть шаблон",
@@ -4198,6 +4310,8 @@ export const PAGES_RU: Record<PageKey, string> = {
   "p.confidence.save": "Добавить оценку",
   "p.confidence.saved_exception_one":
     "Добавлено. Теперь у этого плана есть открытое исключение: его нужно заполнить в течение {hours} ч.",
+  "p.confidence.saved_exception_few":
+    "Добавлено. Теперь у этого плана есть открытое исключение: его нужно заполнить в течение {hours} ч.",
   "p.confidence.saved_exception_other":
     "Добавлено. Теперь у этого плана есть открытое исключение: его нужно заполнить в течение {hours} ч.",
   "p.confidence.saved": "Добавлено.",
@@ -4210,6 +4324,8 @@ export const PAGES_RU: Record<PageKey, string> = {
   "p.confidence.title": "Уверенность в поставке",
   "p.exceptions.a_plan": "План",
   "p.exceptions.breached_one":
+    "Нарушен срок: не заполнено в течение {hours} ч после открытия.",
+  "p.exceptions.breached_few":
     "Нарушен срок: не заполнено в течение {hours} ч после открытия.",
   "p.exceptions.breached_other":
     "Нарушен срок: не заполнено в течение {hours} ч после открытия.",
@@ -4240,6 +4356,8 @@ export const PAGES_RU: Record<PageKey, string> = {
     "Пересекается, когда прогнозируемое окончание позже {date}.",
   "p.thresholds.now_red_packs_one":
     "Пересекается, когда уверенность красная в {n} выпущенном пакете подряд.",
+  "p.thresholds.now_red_packs_few":
+    "Пересекается, когда уверенность красная в выпущенных пакетах подряд: {n}.",
   "p.thresholds.now_red_packs_other":
     "Пересекается, когда уверенность красная в выпущенных пакетах подряд: {n}.",
   "p.thresholds.opened_by_threshold":
@@ -4267,6 +4385,8 @@ export const PAGES_RU: Record<PageKey, string> = {
   "p.thresholds.save_triage": "Записать триаж",
   "p.thresholds.sweep_done_one":
     "Проверено порогов: {checked}; открыто исключение: {n}.",
+  "p.thresholds.sweep_done_few":
+    "Проверено порогов: {checked}; открыто исключений: {n}.",
   "p.thresholds.sweep_done_other":
     "Проверено порогов: {checked}; открыто исключений: {n}.",
   "p.thresholds.sweep_item": "{programme}: {kind} — {outcome}",
@@ -4325,6 +4445,8 @@ export const PAGES_RU: Record<PageKey, string> = {
   "p.exceptions.f_status": "Показать",
   "p.exceptions.intro_one":
     "Исключение открывается, когда уверенность в поставке плана достигает янтарного/красного или красного. Его нужно заполнить в течение {hours} ч, а закрыть его может только записанное решение.",
+  "p.exceptions.intro_few":
+    "Исключение открывается, когда уверенность в поставке плана достигает янтарного/красного или красного. Его нужно заполнить в течение {hours} ч, а закрыть его может только записанное решение.",
   "p.exceptions.intro_other":
     "Исключение открывается, когда уверенность в поставке плана достигает янтарного/красного или красного. Его нужно заполнить в течение {hours} ч, а закрыть его может только записанное решение.",
   "p.exceptions.is_closed": "закрыто {when}",
@@ -4354,6 +4476,7 @@ export const PAGES_RU: Record<PageKey, string> = {
   "p.exceptions.unchanged":
     "Ничего не изменилось, поэтому ничего не отправлено.",
   "p.exceptions.worsened_one": "Ухудшалось {count} раз с момента открытия",
+  "p.exceptions.worsened_few": "Ухудшалось {count} раза с момента открытия",
   "p.exceptions.worsened_other": "Ухудшалось {count} раз с момента открытия",
   "p.exceptions.worst": "Худшая уверенность: {value}",
   "p.aims.aims_heading": "Стратегические цели",
@@ -4420,9 +4543,12 @@ export const PAGES_RU: Record<PageKey, string> = {
     "Ни одна дата контрольной точки не изменилась, поэтому ничего не отправлено.",
   "p.programme.held_allocations_one":
     "{count} распределение помечено, а не удалено.",
+  "p.programme.held_allocations_few":
+    "Распределений помечено, а не удалено: {count}.",
   "p.programme.held_allocations_other":
     "Распределений помечено, а не удалено: {count}.",
   "p.programme.held_benefits_one": "{count} выгода сохранена в записи.",
+  "p.programme.held_benefits_few": "Выгод сохранено в записи: {count}.",
   "p.programme.held_benefits_other": "Выгод сохранено в записи: {count}.",
   "p.programme.held_heading": "Что всё ещё удерживает программа",
   "p.programme.held_money":
@@ -4453,14 +4579,17 @@ export const PAGES_RU: Record<PageKey, string> = {
   "p.programme.buffer_by_rule":
     "Половина критической работы по базовому плану, с округлением вверх",
   "p.programme.buffer_declared_one": "Объявлено: буфер {days} рабочий день.",
+  "p.programme.buffer_declared_few": "Объявлено: буфер {days} рабочих дн.",
   "p.programme.buffer_declared_other": "Объявлено: буфер {days} рабочих дн.",
   "p.programme.buffer_heading": "Буфер проекта",
   "p.programme.buffer_says":
     "Время, удерживаемое в конце программы для поглощения задержек. Диаграмма показывает, какая часть буфера израсходована по сравнению с долей выполненной критической работы. Объявление никогда не заменяет предыдущее; буфером считается последнее. Если есть план буфера критической цепи, используется он.",
   "p.programme.buffer_history": "Объявления, сначала новые",
   "p.programme.buffer_was_days_one": "{days} рабочий день, объявлено",
+  "p.programme.buffer_was_days_few": "{days} рабочих дн., объявлено",
   "p.programme.buffer_was_days_other": "{days} рабочих дн., объявлено",
   "p.programme.buffer_was_rule_one": "{days} рабочий день, по правилу",
+  "p.programme.buffer_was_rule_few": "{days} рабочих дн., по правилу",
   "p.programme.buffer_was_rule_other": "{days} рабочих дн., по правилу",
   "p.programme.could_not_declare_buffer": "Буфер не объявлен.",
   "p.programme.could_not_load_buffer": "Не удалось прочитать буфер проекта.",
@@ -4808,6 +4937,7 @@ export const PAGES_RU: Record<PageKey, string> = {
   "p.change_requests.none_match": "Подходящих запросов на изменение нет.",
   "p.change_requests.loading": "Загрузка…",
   "p.change_requests.count_one": "{n} запрос на изменение, сначала новые",
+  "p.change_requests.count_few": "Запросов на изменение: {n}, сначала новые",
   "p.change_requests.count_other": "Запросов на изменение: {n}, сначала новые",
   "p.change_requests.title_col": "Запрос на изменение",
   "p.change_requests.kind_col": "Вид",
@@ -5666,6 +5796,7 @@ export const PAGES_RU: Record<PageKey, string> = {
   "p.ledger.refused_line":
     "Статья не может финансироваться за счёт этого выделения: у них должны быть одинаковые источник финансирования и валюта.",
   "p.ledger.rows_read_one": "Прочитана {n} строка.",
+  "p.ledger.rows_read_few": "Прочитано строк: {n}.",
   "p.ledger.rows_read_other": "Прочитано строк: {n}.",
   "p.ledger.to_funding":
     "Добавьте источники финансирования на странице «Финансирование»",
@@ -6284,6 +6415,7 @@ export const PAGES_RU: Record<PageKey, string> = {
     "Вы следите за этим: вы получаете уведомления о новых комментариях и изменениях.",
   "p.discussion.you_do_not_follow": "Вы не следите за этим.",
   "p.discussion.followers_one": "Следит {n} человек.",
+  "p.discussion.followers_few": "Следят: {n}.",
   "p.discussion.followers_other": "Следят: {n}.",
   "p.discussion.follow": "Следить",
   "p.discussion.unfollow": "Перестать следить",
@@ -6291,6 +6423,7 @@ export const PAGES_RU: Record<PageKey, string> = {
   "p.discussion.unfollowed": "Вы больше не следите за этим.",
   "p.discussion.reactions_label": "Реакции",
   "p.discussion.reaction_named_one": "{reaction}: {n} человек",
+  "p.discussion.reaction_named_few": "{reaction}: {n} человека",
   "p.discussion.reaction_named_other": "{reaction}: {n} человек",
   "p.discussion.r_thumbs_up": "Палец вверх",
   "p.discussion.r_heart": "Сердце",
@@ -6419,8 +6552,10 @@ export const PAGES_RU: Record<PageKey, string> = {
   "p.timesheet.omitted":
     "Записи, пропущенные из-за планов, которые вам нельзя читать: {n}.",
   "p.timesheet.hours_one": "{n} ч",
+  "p.timesheet.hours_few": "{n} ч",
   "p.timesheet.hours_other": "{n} ч",
   "p.timesheet.minutes_one": "{n} мин",
+  "p.timesheet.minutes_few": "{n} мин",
   "p.timesheet.minutes_other": "{n} мин",
   "p.timesheet.duration_hm": "{h} {m}",
   "p.timesheet.submit": "Отправить эту неделю на утверждение",
@@ -6625,6 +6760,8 @@ export const PAGES_RU: Record<PageKey, string> = {
   "p.deescalation.run_heading": "Кварталы подряд с выполнением",
   "p.deescalation.run_one":
     "Завершённых кварталов с выполнением подряд: {n} из {need}, которые требует правило.",
+  "p.deescalation.run_few":
+    "Завершённых кварталов с выполнением подряд: {n} из {need}, которые требует правило.",
   "p.deescalation.run_other":
     "Завершённых кварталов с выполнением подряд: {n} из {need}, которые требует правило.",
   "p.deescalation.rule_satisfied":
@@ -6638,6 +6775,8 @@ export const PAGES_RU: Record<PageKey, string> = {
     "Ни одна сводная карта не назначена читаемой трекером, поэтому учитываются только критерии. Отметьте одну при добавлении ниже.",
   "p.deescalation.hidden_kpis_one":
     "{n} ключевой показатель этой сводной карты относится к плану, который вам нельзя читать: он здесь не показан и не учитывается.",
+  "p.deescalation.hidden_kpis_few":
+    "Ключевых показателей этой сводной карты, относящихся к планам, которые вам нельзя читать: {n}. Они здесь не показаны и не учитываются.",
   "p.deescalation.hidden_kpis_other":
     "Ключевых показателей этой сводной карты, относящихся к планам, которые вам нельзя читать: {n}. Они здесь не показаны и не учитываются.",
   "p.deescalation.quarters_label": "Каждый завершённый квартал",
@@ -6755,6 +6894,8 @@ export const PAGES_RU: Record<PageKey, string> = {
   "p.deescalation.save_kpis": "Сохранить ключевые показатели",
   "p.deescalation.kpis_saved_one":
     "Теперь в сводной карте {n} ключевой показатель.",
+  "p.deescalation.kpis_saved_few":
+    "Ключевых показателей в сводной карте теперь: {n}.",
   "p.deescalation.kpis_saved_other":
     "Ключевых показателей в сводной карте теперь: {n}.",
   "p.deescalation.problem_kpis_max":
@@ -6776,6 +6917,8 @@ export const PAGES_RU: Record<PageKey, string> = {
   "p.deescalation.add_measures": "Добавить показатели",
   "p.deescalation.measures_added_one":
     "В сводную карту добавлен {n} показатель.",
+  "p.deescalation.measures_added_few":
+    "Показателей добавлено в сводную карту: {n}.",
   "p.deescalation.measures_added_other":
     "Показателей добавлено в сводную карту: {n}.",
   "p.deescalation.problem_pick_one": "Выберите хотя бы один показатель.",
@@ -6814,8 +6957,10 @@ export const PAGES_RU: Record<PageKey, string> = {
   "p.phase.none": "Фаза ещё не записана: первый переход — в «Инициацию».",
   "p.phase.time_heading": "Время в каждой фазе",
   "p.phase.days_in_one": "{phase}: {days} день",
+  "p.phase.days_in_few": "{phase}: дней — {days}",
   "p.phase.days_in_other": "{phase}: дней — {days}",
   "p.phase.visits_one": "вход: {visits} раз",
+  "p.phase.visits_few": "входов: {visits}",
   "p.phase.visits_other": "входов: {visits}",
   "p.phase.current": "сейчас",
   "p.phase.check_heading": "Проверка запуска",
@@ -6950,10 +7095,13 @@ export const PAGES_RU: Record<PageKey, string> = {
   "p.status.could_not_load": "Не удалось загрузить статус плана",
   "p.status.now_heading": "Положение плана",
   "p.status.no_update": "Обновлений статуса пока не опубликовано.",
-  "p.status.cadence_is_one": "Обновление ожидается каждый день.",
+  "p.status.cadence_is_one": "Обновление ожидается раз в {n} день.",
+  "p.status.cadence_is_few": "Обновление ожидается раз в {n} дня.",
   "p.status.cadence_is_other": "Обновление ожидается каждые {n} дней.",
   "p.status.standing_overdue_one":
     "Следующее обновление ожидалось {date}: просрочка {n} день.",
+  "p.status.standing_overdue_few":
+    "Следующее обновление ожидалось {date}: просрочка в днях — {n}.",
   "p.status.standing_overdue_other":
     "Следующее обновление ожидалось {date}: просрочка в днях — {n}.",
   "p.status.standing_due": "Обновление ожидается сегодня, {date}.",
@@ -6998,7 +7146,9 @@ export const PAGES_RU: Record<PageKey, string> = {
   "p.status.problem_cadence":
     "Периодичность — целое число дней от {min} до {max}.",
   "p.status.cadence_saved_one":
-    "Теперь обновление ожидается каждый день; отсчёт начинается сегодня.",
+    "Теперь обновление ожидается раз в {n} день; отсчёт начинается сегодня.",
+  "p.status.cadence_saved_few":
+    "Теперь обновление ожидается раз в {n} дня; отсчёт начинается сегодня.",
   "p.status.cadence_saved_other":
     "Теперь обновление ожидается каждые {n} дней; отсчёт начинается сегодня.",
   "p.status.could_not_save": "Не удалось сохранить периодичность",
@@ -7192,15 +7342,21 @@ export const PAGES_RU: Record<PageKey, string> = {
   "p.plan_change_requests.forecast_finish_unknown":
     "Окончание плана спрогнозировать нельзя.",
   "p.plan_change_requests.forecast_moved_one":
-    "1 задача завершилась бы в другой день.",
+    "{n} задача завершилась бы в другой день.",
+  "p.plan_change_requests.forecast_moved_few":
+    "Задач, которые завершились бы в другой день: {n}.",
   "p.plan_change_requests.forecast_moved_other":
     "Задач, которые завершились бы в другой день: {n}.",
   "p.plan_change_requests.forecast_later_one":
-    "{title}: завершается на 1 рабочий день позже",
+    "{title}: завершается на {n} рабочий день позже",
+  "p.plan_change_requests.forecast_later_few":
+    "{title}: завершается позже, рабочих дней — {n}",
   "p.plan_change_requests.forecast_later_other":
     "{title}: завершается позже, рабочих дней — {n}",
   "p.plan_change_requests.forecast_earlier_one":
-    "{title}: завершается на 1 рабочий день раньше",
+    "{title}: завершается на {n} рабочий день раньше",
+  "p.plan_change_requests.forecast_earlier_few":
+    "{title}: завершается раньше, рабочих дней — {n}",
   "p.plan_change_requests.forecast_earlier_other":
     "{title}: завершается раньше, рабочих дней — {n}",
   "p.plan_change_requests.a_task": "Задача",
@@ -7274,7 +7430,8 @@ export const PAGES_RU: Record<PageKey, string> = {
     "Правило «нет реестра — нет денег» включено: выпуск строки бюджета или оформление твёрдого назначения в неполной программе отклоняется с указанием, чего не хватает.",
   "p.register_completeness.switch_off":
     "Правило «нет реестра — нет денег» выключено: выпуск строки бюджета или оформление твёрдого назначения в неполной программе проходит, а предупреждение сохраняется в журнале аудита.",
-  "p.register_completeness.count_one": "Полна {complete} программа из {n}.",
+  "p.register_completeness.count_one": "Полных программ: {complete} из {n}.",
+  "p.register_completeness.count_few": "Полных программ: {complete} из {n}.",
   "p.register_completeness.count_other": "Полных программ: {complete} из {n}.",
   "p.register_completeness.none": "Программ, которые вам можно читать, нет.",
   "p.register_completeness.loading": "Загрузка…",
@@ -7405,6 +7562,8 @@ export const PAGES_RU: Record<PageKey, string> = {
     "Ни одно предложение не выбрано, поэтому ничего не отправлено.",
   "p.meetings.checked_one":
     "Проверено, ничего не записано: готово предложений — {n}, не готово — {dropped}.",
+  "p.meetings.checked_few":
+    "Проверено, ничего не записано: готово предложений — {n}, не готово — {dropped}.",
   "p.meetings.checked_other":
     "Проверено, ничего не записано: готово предложений — {n}, не готово — {dropped}.",
   "p.meetings.ready": "Готово, без исполнителя.",
@@ -7415,10 +7574,14 @@ export const PAGES_RU: Record<PageKey, string> = {
     "Предложения изменились после проверки: проверьте их снова.",
   "p.meetings.confirm_tasks_one":
     "Создать {n} задачу из действий {title}? На действие приходится только одна задача.",
+  "p.meetings.confirm_tasks_few":
+    "Создать задач из действий {title}: {n}? На действие приходится только одна задача.",
   "p.meetings.confirm_tasks_other":
     "Создать задач из действий {title}: {n}? На действие приходится только одна задача.",
   "p.meetings.tasks_made_one":
     "Создана {n} задача; она связана под своим действием.",
+  "p.meetings.tasks_made_few":
+    "Создано задач: {n}; каждая связана под своим действием.",
   "p.meetings.tasks_made_other":
     "Создано задач: {n}; каждая связана под своим действием.",
   "p.meetings.could_not_check": "Не удалось проверить предложения.",
@@ -7482,6 +7645,7 @@ export const PAGES_RU: Record<PageKey, string> = {
   "p.lessons.loading": "Загрузка уроков…",
   "p.lessons.none": "Уроков пока нет.",
   "p.lessons.count_one": "{n} урок.",
+  "p.lessons.count_few": "Уроков: {n}.",
   "p.lessons.count_other": "Уроков: {n}.",
   "p.lessons.recorded_on": "записано {date}",
   "p.lessons.recorded_on_by": "записано {date}, автор: {who}",
@@ -7507,6 +7671,7 @@ export const PAGES_RU: Record<PageKey, string> = {
   "p.lessons.show_refs": "Показать, что на неё ссылается",
   "p.lessons.problem_target": "Сначала выберите запись.",
   "p.lessons.refs_count_one": "Ссылается {n} элемент.",
+  "p.lessons.refs_count_few": "Ссылающихся элементов: {n}.",
   "p.lessons.refs_count_other": "Ссылающихся элементов: {n}.",
   "p.lessons.refs_meetings": "Пункты совещаний",
   "p.lessons.refs_lessons": "Уроки, которые на неё указывают",
@@ -7664,15 +7829,22 @@ export const PAGES_RU: Record<PageKey, string> = {
     "Этого плана больше нет, или вы не можете его читать.",
   "p.forecast.could_not_read_rollup": "Не удалось прочитать сводный прогноз.",
   "p.forecast.rollup_line_one": "От {name}: прочитан {n} план, {date}.",
+  "p.forecast.rollup_line_few": "От {name}: прочитано планов — {n}, {date}.",
   "p.forecast.rollup_line_other": "От {name}: прочитано планов — {n}, {date}.",
+  "p.forecast.rollup_unreadable":
+    "Планы, не вошедшие в этот прогноз, так как их базовый план бюджета не поддаётся суммированию: {n}.",
   "p.forecast.rollup_truncated":
     "Дерево больше, чем обходит сервис; цифры охватывают его часть.",
   "p.forecast.rollup_revisits_one":
     "{n} план достигнут дважды и учтён один раз.",
+  "p.forecast.rollup_revisits_few":
+    "Планов, достигнутых дважды и учтённых один раз: {n}.",
   "p.forecast.rollup_revisits_other":
     "Планов, достигнутых дважды и учтённых один раз: {n}.",
   "p.forecast.rollup_no_currency_one":
     "У {n} плана нет валюты для прогноза, и он не прибавляется.",
+  "p.forecast.rollup_no_currency_few":
+    "Планов без валюты для прогноза, которые не прибавляются: {n}.",
   "p.forecast.rollup_no_currency_other":
     "Планов без валюты для прогноза, которые не прибавляются: {n}.",
   "p.forecast.rollup_empty": "Ни у одного плана здесь нет прогноза.",
@@ -7684,6 +7856,8 @@ export const PAGES_RU: Record<PageKey, string> = {
   "p.value.measured_share": "измеренные доказательства: {pct} баллов ценности",
   "p.value.ttv_one":
     "Время до получения ценности: медиана {p50} календарных дней, 85-й процентиль {p85} ({n} наблюдение)",
+  "p.value.ttv_few":
+    "Время до получения ценности: медиана {p50} календарных дней, 85-й процентиль {p85} (наблюдений: {n})",
   "p.value.ttv_other":
     "Время до получения ценности: медиана {p50} календарных дней, 85-й процентиль {p85} (наблюдений: {n})",
   "p.value.ttv_absent": "Время до получения ценности не указано: {reason}",
@@ -7762,6 +7936,8 @@ export const PAGES_RU: Record<PageKey, string> = {
     "Smart Score строится по доказательствам, которые хранит сервис; WSJF и RICE оцениваются по оценкам человека, задаваемым для каждого плана кнопкой «Оценки». План, у которого нет всех нужных модели входных данных, остаётся без оценки и ранжируется последним, но не получает ноль. Полоса относится к Smart Score.",
   "p.scoring.of_plans_one":
     "{length} из {scored_of} плана, ранжирование по {model}",
+  "p.scoring.of_plans_few":
+    "{length} из {scored_of} планов, ранжирование по {model}",
   "p.scoring.of_plans_other":
     "{length} из {scored_of} планов, ранжирование по {model}",
   "p.scoring.ranked_by": "Планы, ранжированные по {model}",
@@ -7881,10 +8057,13 @@ export const PAGES_RU: Record<PageKey, string> = {
   "p.frontier.axis_cost": "Стоимость выбранных планов",
   "p.frontier.axis_value": "Ценность (сумма Smart Score)",
   "p.frontier.chart_points_one": "{n} лимит бюджета.",
+  "p.frontier.chart_points_few": "Лимитов бюджета: {n}.",
   "p.frontier.chart_points_other": "Лимитов бюджета: {n}.",
   "p.frontier.chart_best": "Наибольшая ценность, {value}, стоит {cost}.",
   "p.frontier.chart_dominated_one":
     "{n} лимит не даёт больше ценности, чем более дешёвый.",
+  "p.frontier.chart_dominated_few":
+    "Лимитов, не дающих больше ценности, чем более дешёвый: {n}.",
   "p.frontier.chart_dominated_other":
     "Лимитов, не дающих больше ценности, чем более дешёвый: {n}.",
   "p.frontier.legend_efficient": "даёт больше ценности",
@@ -7902,6 +8081,7 @@ export const PAGES_RU: Record<PageKey, string> = {
   "p.frontier.choice_at": "Что выбирает лимит {cap}",
   "p.frontier.choice_of": "Что выбрал {name}",
   "p.frontier.chosen_count_one": "Выбран {n} план из {of}.",
+  "p.frontier.chosen_count_few": "Выбрано планов: {n} из {of}.",
   "p.frontier.chosen_count_other": "Выбрано планов: {n} из {of}.",
   "p.frontier.col_plan": "План в выборе",
   "p.frontier.col_chosen": "Выбран или нет",
@@ -7954,6 +8134,7 @@ export const PAGES_RU: Record<PageKey, string> = {
   "p.frontier.status_draft": "черновик",
   "p.frontier.status_committed": "зафиксирован",
   "p.frontier.violations_one": "{n} ограничение нарушено",
+  "p.frontier.violations_few": "Нарушено ограничений: {n}",
   "p.frontier.violations_other": "Нарушено ограничений: {n}",
   "p.frontier.compare_note":
     "B минус A, по одной валюте; валюты никогда не складываются.",
@@ -7993,6 +8174,8 @@ export const PAGES_RU: Record<PageKey, string> = {
   "p.intake.could_not_forecast": "Не удалось построить прогноз.",
   "p.intake.window": "История с {from} по {to}, периодами по {days} дн.",
   "p.intake.at_least_label_one": "В следующий {n} период ({days} дн.) не менее",
+  "p.intake.at_least_label_few":
+    "В следующие {n} периода ({days} дн.) не менее",
   "p.intake.at_least_label_other":
     "В следующие {n} периодов ({days} дн.) не менее",
   "p.intake.at_least_means":
@@ -8004,6 +8187,7 @@ export const PAGES_RU: Record<PageKey, string> = {
   "p.intake.at_most_means":
     "оптимистичный край: в 85% испытаний утверждается не больше",
   "p.intake.proposals_n_one": "{n} предложение",
+  "p.intake.proposals_n_few": "Предложений: {n}",
   "p.intake.proposals_n_other": "Предложений: {n}",
   "p.intake.absent_history":
     "Прогноза нет: нужна история не менее чем за {needed} периодов, а есть {n}.",
@@ -8026,6 +8210,7 @@ export const PAGES_RU: Record<PageKey, string> = {
   "p.planner.day_hours": "В этом дне {hours} ч из-за перевода часов.",
   "p.planner.nothing_planned": "На этот день ничего не запланировано.",
   "p.planner.clashes_one": "Конфликтует с {n} другим интервалом",
+  "p.planner.clashes_few": "Конфликтует с другими интервалами: {n}",
   "p.planner.clashes_other": "Конфликтует с другими интервалами: {n}",
   "p.planner.remove": "Удалить",
   "p.planner.remove_named": "Удалить интервал для {title}, {time}",
@@ -8034,6 +8219,8 @@ export const PAGES_RU: Record<PageKey, string> = {
   "p.planner.removed": "Интервал для {title}, {time}, удалён.",
   "p.planner.omitted_one":
     "{n} интервал по задаче, которую вам больше нельзя читать, не показан.",
+  "p.planner.omitted_few":
+    "Интервалы по задачам, которые вам больше нельзя читать, не показаны: {n}.",
   "p.planner.omitted_other":
     "Интервалы по задачам, которые вам больше нельзя читать, не показаны: {n}.",
   "p.planner.due_heading": "Срок в этот день",
@@ -8096,6 +8283,7 @@ export const PAGES_RU: Record<PageKey, string> = {
   "p.watching.says":
     "Вам сообщают, когда меняется то, за чем вы следите. За задачей вы следите, когда создаёте её, комментируете или получаете её, если вы не отключили это в настройках уведомлений. Кто следит, другим не сообщается. План показывается по названию; всё остальное — по виду и началу ссылки.",
   "p.watching.count_one": "Вы следите за {n} объектом.",
+  "p.watching.count_few": "Объектов, за которыми вы следите: {n}.",
   "p.watching.count_other": "Объектов, за которыми вы следите: {n}.",
   "p.watching.capped": "Показано только {max} новейших.",
   "p.watching.none": "Сейчас вы ни за чем не следите.",
@@ -8242,6 +8430,8 @@ export const PAGES_RU: Record<PageKey, string> = {
     "Всего: оплачиваемое {billable}, неоплачиваемое {not_billable}, вместе {total}.",
   "p.timereport.omitted_one":
     "{n} запись в плане, который вы не можете читать, пропущена.",
+  "p.timereport.omitted_few":
+    "Записей в планах, которые вы не можете читать, пропущено: {n}.",
   "p.timereport.omitted_other":
     "Записей в планах, которые вы не можете читать, пропущено: {n}.",
   "p.timereport.truncated":
@@ -8279,6 +8469,8 @@ export const PAGES_RU: Record<PageKey, string> = {
     "Сделать {title} гамаком? Его плановое начало будет очищено, а даты начнут браться из связанных с ним задач.",
   "p.hammock.confirm_unmake_one":
     "Сделать {title} снова задачей? Его {n} связь удаляется.",
+  "p.hammock.confirm_unmake_few":
+    "Сделать {title} снова задачей? Удаляется связей: {n}.",
   "p.hammock.confirm_unmake_other":
     "Сделать {title} снова задачей? Удаляется связей: {n}.",
   "p.hammock.confirm_unlink":
@@ -8345,6 +8537,8 @@ export const PAGES_RU: Record<PageKey, string> = {
   "p.crossplan.remove_named": "Удалить зависимость от {other}",
   "p.crossplan.restricted_one":
     "Ещё {n} зависимость связывает задачу, которую вам нельзя читать.",
+  "p.crossplan.restricted_few":
+    "Ещё зависимостей, связывающих задачи, которые вам нельзя читать: {n}.",
   "p.crossplan.restricted_other":
     "Ещё зависимостей, связывающих задачи, которые вам нельзя читать: {n}.",
   "p.crossplan.see_network": "Открыть расписание по всем планам",
@@ -8388,6 +8582,7 @@ export const PAGES_RU: Record<PageKey, string> = {
     "Вычисляется каждый раз по подзадачам этой задачи и никогда не хранится: самый поздний срок среди них, их баллы в сумме, прогресс, взвешенный только по оценённым, и записанное по ним время.",
   "p.taskrollup.subtasks": "Подзадачи",
   "p.taskrollup.done_of_one": "Выполнено {done} из {n}",
+  "p.taskrollup.done_of_few": "Выполнено {done} из {n}",
   "p.taskrollup.done_of_other": "Выполнено {done} из {n}",
   "p.taskrollup.due": "Самый поздний срок",
   "p.taskrollup.points": "Сумма баллов",
@@ -8399,6 +8594,8 @@ export const PAGES_RU: Record<PageKey, string> = {
   "p.taskrollup.absent": "Неизвестно.",
   "p.taskrollup.unestimated_one":
     "У {n} подзадачи нет оценки, поэтому она не входит в прогресс (не считается нулём):",
+  "p.taskrollup.unestimated_few":
+    "У подзадач без оценки ({n}) нет оценки, поэтому они не входят в прогресс (не считаются нулём):",
   "p.taskrollup.unestimated_other":
     "У подзадач без оценки ({n}) нет оценки, поэтому они не входят в прогресс (не считаются нулём):",
   "p.taskrollup.unnamed": "Подзадача, не названная здесь ({ref})",
@@ -8416,9 +8613,12 @@ export const PAGES_RU: Record<PageKey, string> = {
     "Задачи этого плана и всех планов под ним, посчитанные вместе, а не усреднённые; если поле пусто — до {max} уровней вниз.",
   "p.readings.f_depth": "Уровней вниз",
   "p.readings.rollup_plans_one": "{n} план.",
+  "p.readings.rollup_plans_few": "Планов: {n}.",
   "p.readings.rollup_plans_other": "Планов: {n}.",
   "p.readings.rollup_tasks_one":
     "{n} задача: завершено {finished}, в работе {wip}, не начато {not_started}.",
+  "p.readings.rollup_tasks_few":
+    "Задач: {n}: завершено {finished}, в работе {wip}, не начато {not_started}.",
   "p.readings.rollup_tasks_other":
     "Задач: {n}: завершено {finished}, в работе {wip}, не начато {not_started}.",
   "p.readings.rollup_times":
@@ -8427,6 +8627,8 @@ export const PAGES_RU: Record<PageKey, string> = {
     "Учтены не все планы ниже: обход достиг предела.",
   "p.readings.rollup_revisits_one":
     "{n} план достигнут дважды и учтён один раз.",
+  "p.readings.rollup_revisits_few":
+    "Планов, достигнутых дважды и учтённых один раз: {n}.",
   "p.readings.rollup_revisits_other":
     "Планов, достигнутых дважды и учтённых один раз: {n}.",
   "p.readings.rollup_table": "Поток по планам",
@@ -8461,10 +8663,14 @@ export const PAGES_RU: Record<PageKey, string> = {
   "p.readings.f_history": "Периодов истории (если пусто — {n})",
   "p.readings.read_forecast": "Прочитать прогноз",
   "p.readings.forecast_history_one": "Построено по {n} периоду в {days} дн.",
+  "p.readings.forecast_history_few":
+    "Построено по периодам ({n}) по {days} дн.",
   "p.readings.forecast_history_other":
     "Построено по периодам ({n}) по {days} дн.",
   "p.readings.forecast_batch_one":
     "{n} элемент: половина прогонов завершается за {p50} дн., 85 из 100 — за {p85} дн. и 95 из 100 — за {p95} дн.",
+  "p.readings.forecast_batch_few":
+    "Элементов: {n}: половина прогонов завершается за {p50} дн., 85 из 100 — за {p85} дн. и 95 из 100 — за {p95} дн.",
   "p.readings.forecast_batch_other":
     "Элементов: {n}: половина прогонов завершается за {p50} дн., 85 из 100 — за {p85} дн. и 95 из 100 — за {p95} дн.",
   "p.readings.forecast_no_batch":
@@ -8483,6 +8689,8 @@ export const PAGES_RU: Record<PageKey, string> = {
   "p.readings.stakeholders": "Оценка заинтересованных сторон",
   "p.readings.nps_one":
     "{score}, по {n} ответу ({promoters} сторонников, {detractors} критиков)",
+  "p.readings.nps_few":
+    "{score}, по ответам ({n}): {promoters} сторонников, {detractors} критиков",
   "p.readings.nps_other":
     "{score}, по ответам ({n}): {promoters} сторонников, {detractors} критиков",
   "p.readings.nps_none": "Ответов пока нет.",
@@ -8539,8 +8747,10 @@ export const PAGES_RU: Record<PageKey, string> = {
   "p.flowmix.f_depth": "Уровней вниз (если пусто — {max})",
   "p.flowmix.read": "Прочитать состав",
   "p.flowmix.window_one": "Работа, завершённая за последний {n} день.",
+  "p.flowmix.window_few": "Работа, завершённая за последние дни ({n}).",
   "p.flowmix.window_other": "Работа, завершённая за последние дни ({n}).",
   "p.flowmix.plans_one": "Учтён {n} план.",
+  "p.flowmix.plans_few": "Учтено планов: {n}.",
   "p.flowmix.plans_other": "Учтено планов: {n}.",
   "p.flowmix.truncated": "Учтены не все планы ниже: обход достиг предела.",
   "p.flowmix.none": "За этот период работа не завершена.",
@@ -8563,6 +8773,7 @@ export const PAGES_RU: Record<PageKey, string> = {
   "p.ccpm.rule_unusable":
     "Настройку правила развёртывания прочитать не удалось, поэтому используются только заданные оценки.",
   "p.ccpm.attention_one": "У {n} задачи нужны оценки.",
+  "p.ccpm.attention_few": "Задач, которым нужны оценки: {n}.",
   "p.ccpm.attention_other": "Задач, которым нужны оценки: {n}.",
   "p.ccpm.more": "Показаны первые {shown} из {total} задач.",
   "p.ccpm.no_tasks": "В этом плане нет задач для оценки.",
@@ -8621,6 +8832,8 @@ export const PAGES_RU: Record<PageKey, string> = {
   "p.frozen.unsized": "размер не задан",
   "p.frozen.untitled": "Задача без названия",
   "p.frozen.history_one": "Заморожен {n} план буферов: {dates}.",
+  "p.frozen.history_few":
+    "Заморожено планов буферов — {n}, сначала новые: {dates}.",
   "p.frozen.history_other":
     "Заморожено планов буферов — {n}, сначала новые: {dates}.",
   "p.frozen.could_not_load": "Не удалось прочитать замороженный план буферов.",
@@ -8637,13 +8850,19 @@ export const PAGES_RU: Record<PageKey, string> = {
   "p.workingtime.save": "Задать рабочий день",
   "p.workingtime.confirm_plan_one":
     "Задать рабочий день этого плана: {day}, {days} день в неделю? После этого здесь его нельзя изменить.",
+  "p.workingtime.confirm_plan_few":
+    "Задать рабочий день этого плана: {day}, дней в неделю — {days}? После этого здесь его нельзя изменить.",
   "p.workingtime.confirm_plan_other":
     "Задать рабочий день этого плана: {day}, дней в неделю — {days}? После этого здесь его нельзя изменить.",
   "p.workingtime.confirm_default_one":
     "Задать рабочий день организации по умолчанию: {day}, {days} день в неделю? После этого здесь его нельзя изменить.",
+  "p.workingtime.confirm_default_few":
+    "Задать рабочий день организации по умолчанию: {day}, дней в неделю — {days}? После этого здесь его нельзя изменить.",
   "p.workingtime.confirm_default_other":
     "Задать рабочий день организации по умолчанию: {day}, дней в неделю — {days}? После этого здесь его нельзя изменить.",
   "p.workingtime.saved_one": "Задан рабочий день: {day}, {days} день в неделю.",
+  "p.workingtime.saved_few":
+    "Задан рабочий день: {day}, дней в неделю — {days}.",
   "p.workingtime.saved_other":
     "Задан рабочий день: {day}, дней в неделю — {days}.",
   "p.workingtime.away_heading": "Время вне проектной работы",
@@ -8707,13 +8926,18 @@ export const PAGES_RU: Record<PageKey, string> = {
   "p.bulk.choose_none": "Снять выбор",
   "p.bulk.choose_plan": "Выберите план",
   "p.bulk.chosen_one": "Выбрана {n} задача",
+  "p.bulk.chosen_few": "Выбрано задач: {n}",
   "p.bulk.chosen_other": "Выбрано задач: {n}",
   "p.bulk.confirm_delete_one":
     "Удалить {n} задачу? Она исчезнет с доски и из всех представлений плана.",
+  "p.bulk.confirm_delete_few":
+    "Удалить задач: {n}? Они исчезнут с доски и из всех представлений плана.",
   "p.bulk.confirm_delete_other":
     "Удалить задач: {n}? Они исчезнут с доски и из всех представлений плана.",
   "p.bulk.confirm_move_one":
     "Переместить {n} задачу в план {plan}? Её спринт, компонент и родительская задача очищаются, а статус, которого нет в том плане, заменяется первым.",
+  "p.bulk.confirm_move_few":
+    "Переместить задач в план {plan}: {n}? Их спринт, компонент и родительская задача очищаются, а статус, которого нет в том плане, заменяется первым.",
   "p.bulk.confirm_move_other":
     "Переместить задач в план {plan}: {n}? Их спринт, компонент и родительская задача очищаются, а статус, которого нет в том плане, заменяется первым.",
   "p.bulk.copy": "Копировать в план",
@@ -8722,10 +8946,13 @@ export const PAGES_RU: Record<PageKey, string> = {
   "p.bulk.delete": "Удалить выбранные задачи",
   "p.bulk.delete_failed": "Не удалены: {titles}.",
   "p.bulk.deleted_gone_one": "{n} задачи уже не было.",
+  "p.bulk.deleted_gone_few": "Задач, которых уже не было: {n}.",
   "p.bulk.deleted_gone_other": "Задач, которых уже не было: {n}.",
   "p.bulk.deleted_one": "Удалена {n} задача.",
+  "p.bulk.deleted_few": "Удалено задач: {n}.",
   "p.bulk.deleted_other": "Удалено задач: {n}.",
   "p.bulk.done_one": "Выполнено для {done} из {requested} задачи.",
+  "p.bulk.done_few": "Выполнено для {done} из {requested} задач.",
   "p.bulk.done_other": "Выполнено для {done} из {requested} задач.",
   "p.bulk.edit_form": "Задать поля для выбранных задач",
   "p.bulk.f_assignee": "Исполнитель",
@@ -8736,9 +8963,11 @@ export const PAGES_RU: Record<PageKey, string> = {
   "p.bulk.heading": "Изменить много задач сразу",
   "p.bulk.keep_assignee": "Сохранить исполнителя при копировании",
   "p.bulk.mapped_one":
-    "У {n} задачи статуса, которого нет в том плане, поэтому она начинается в первом состоянии того плана.",
+    "{n} задача имеет статус, которого нет в том плане, поэтому она начинается в первом состоянии того плана.",
+  "p.bulk.mapped_few":
+    "Задач со статусом, которого нет в том плане: {n}. Они начинаются в первом состоянии того плана.",
   "p.bulk.mapped_other":
-    "У задач ({n}) статуса, которого нет в том плане, поэтому они начинаются в первом состоянии того плана.",
+    "Задач со статусом, которого нет в том плане: {n}. Они начинаются в первом состоянии того плана.",
   "p.bulk.mode_clear": "Очистить",
   "p.bulk.mode_keep": "Оставить как есть",
   "p.bulk.mode_set": "Задать",
@@ -8781,6 +9010,7 @@ export const PAGES_RU: Record<PageKey, string> = {
   "p.ceremony.form": "Записать церемонию",
   "p.ceremony.heading": "Церемонии: {name}",
   "p.ceremony.held_count_one": "{kind}: проведена {n} раз",
+  "p.ceremony.held_count_few": "{kind}: проведена раз — {n}",
   "p.ceremony.held_count_other": "{kind}: проведена раз — {n}",
   "p.ceremony.held_saved": "Записано: {kind}.",
   "p.ceremony.kind_daily": "Ежедневная планёрка",
@@ -8805,16 +9035,21 @@ export const PAGES_RU: Record<PageKey, string> = {
   "p.checkins.none": "Отметок хода пока нет.",
   "p.checkins.row": "{date}: значение {value}",
   "p.commitment.added_one": "С тех пор добавлена {n} задача: {titles}.",
+  "p.commitment.added_few": "С тех пор добавлено задач: {n}: {titles}.",
   "p.commitment.added_other": "С тех пор добавлено задач: {n}: {titles}.",
   "p.commitment.commit": "Зафиксировать задачи спринта",
   "p.commitment.confirm_one":
     "Зафиксировать сейчас {n} задачу в спринте {name}? Фиксация выполняется один раз и не может быть изменена; задачи, добавленные или удалённые позже, будут показаны как изменение.",
+  "p.commitment.confirm_few":
+    "Зафиксировать сейчас задачи в спринте {name}: {n}? Фиксация выполняется один раз и не может быть изменена; задачи, добавленные или удалённые позже, будут показаны как изменение.",
   "p.commitment.confirm_other":
     "Зафиксировать сейчас задачи в спринте {name}: {n}? Фиксация выполняется один раз и не может быть изменена; задачи, добавленные или удалённые позже, будут показаны как изменение.",
   "p.commitment.could_not": "Не удалось зафиксировать спринт.",
   "p.commitment.heading": "Что спринт взял на себя",
   "p.commitment.not_yet_one":
     "Ещё не зафиксировано; сейчас в спринте {n} задача.",
+  "p.commitment.not_yet_few":
+    "Ещё не зафиксировано; сейчас в спринте задач: {n}.",
   "p.commitment.not_yet_other":
     "Ещё не зафиксировано; сейчас в спринте задач: {n}.",
   "p.commitment.problem_done":
@@ -8824,8 +9059,10 @@ export const PAGES_RU: Record<PageKey, string> = {
   "p.commitment.refused_commit":
     "Сервис отказал: этот спринт уже зафиксирован.",
   "p.commitment.removed_one": "С тех пор удалена {n} задача: {titles}.",
+  "p.commitment.removed_few": "С тех пор удалено задач: {n}: {titles}.",
   "p.commitment.removed_other": "С тех пор удалено задач: {n}: {titles}.",
   "p.commitment.saved_one": "Зафиксирована {n} задача.",
+  "p.commitment.saved_few": "Зафиксировано задач: {n}.",
   "p.commitment.saved_other": "Зафиксировано задач: {n}.",
   "p.commitment.says":
     "Задачи спринта такими, какими они были на момент фиксации, снимаются один раз, поэтому задача, добавленная или удалённая позже, читается как изменение, а не как план с самого начала.",
@@ -8867,6 +9104,7 @@ export const PAGES_RU: Record<PageKey, string> = {
   "p.hours.unplanned_heading":
     "Время, записанное людьми без бронирования в плане",
   "p.hours.unplanned_people_one": "({n} человек)",
+  "p.hours.unplanned_people_few": "(человек: {n})",
   "p.hours.unplanned_people_other": "(человек: {n})",
   "p.hours.window": "С {from} по {to}.",
   "p.kpireadings.col_standing": "Положение",
@@ -8934,8 +9172,11 @@ export const PAGES_RU: Record<PageKey, string> = {
   "p.planokr.heading": "Оценка целей плана",
   "p.planokr.its_key_results": "Ключевые результаты: {title}",
   "p.planokr.key_results_one": "{n} ключевой результат",
+  "p.planokr.key_results_few": "Ключевых результатов: {n}",
   "p.planokr.key_results_other": "Ключевых результатов: {n}",
   "p.planokr.left_out_one": "{n} цель не измеряется и не входит в оценку.",
+  "p.planokr.left_out_few":
+    "Целей, которые не измеряются и не входят в оценку: {n}.",
   "p.planokr.left_out_other":
     "Целей, которые не измеряются и не входят в оценку: {n}.",
   "p.planokr.no_objectives": "С этим планом не согласована ни одна цель.",
@@ -8980,10 +9221,13 @@ export const PAGES_RU: Record<PageKey, string> = {
   "p.skillgap.col_status": "Положение",
   "p.skillgap.could_not": "Не удалось прочитать пробелы в навыках.",
   "p.skillgap.count_covered_one": "{n} навык есть;",
+  "p.skillgap.count_covered_few": "Навыков есть: {n};",
   "p.skillgap.count_covered_other": "Навыков есть: {n};",
   "p.skillgap.count_missing_one": "{n} навыка нет;",
+  "p.skillgap.count_missing_few": "Навыков нет: {n};",
   "p.skillgap.count_missing_other": "Навыков нет: {n};",
   "p.skillgap.count_unknown_one": "{n} неизвестно.",
+  "p.skillgap.count_unknown_few": "Неизвестно: {n}.",
   "p.skillgap.count_unknown_other": "Неизвестно: {n}.",
   "p.skillgap.f_plan": "План",
   "p.skillgap.form": "Пробелы в навыках плана",
@@ -9016,12 +9260,15 @@ export const PAGES_RU: Record<PageKey, string> = {
   "p.util.over":
     "на пределе или выше мощности: это предупреждение, а не достижение",
   "p.util.people_counted_one": "Учтён {n} человек.",
+  "p.util.people_counted_few": "Учтено людей: {n}.",
   "p.util.people_counted_other": "Учтено людей: {n}.",
   "p.util.problem_window": "Укажите окно целым числом дней от 1 до {max}.",
   "p.util.read": "Прочитать использование мощности",
   "p.util.refused": "Сервис не принял этот запрос.",
   "p.util.says":
     "Записанные трудозатраты относительно заявленной мощности за вычетом времени отсутствия за {days} дн. до сегодняшнего дня, если не выбрать от 1 до {max}. На пределе или выше мощности — предупреждение об очереди. Малые группы и малые цифры скрываются.",
+  "p.util.truncated":
+    "Прочитано не всё, поэтому эти значения могут быть неверными.",
   "p.util.suppression":
     "Скрыто: группа меньше {people} человек или цифра меньше {hours}.",
   "p.util.table": "Использование мощности по людям",
@@ -9032,6 +9279,7 @@ export const PAGES_RU: Record<PageKey, string> = {
   "p.util.unavailable_other": "сообщать нельзя",
   "p.util.unavailable_small_group": "слишком мало людей для показа",
   "p.util.window_one": "За последний {n} день.",
+  "p.util.window_few": "За последние дни: {n}.",
   "p.util.window_other": "За последние дни: {n}.",
   "p.jobs.title": "Импорт и экспорт",
   "p.jobs.title_ppm": "Импорт и экспорт — PPM",

@@ -165,3 +165,26 @@ test("Microsoft Project XML goes to its own endpoint and its report reads the sa
   expect(seen).toMatchObject({ type: "application/xml", body: "<Project/>" });
   await audit(page);
 });
+
+// AU-6: a preview answer cannot arrive for choices made after it was asked for.
+test("the tracker and file cannot be changed while a preview is pending", async ({
+  page,
+}) => {
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route(`**/api/plans/${PID}/import/jira**`, async (r) => {
+    await held;
+    await r.fulfill({ json: REPORT });
+  });
+  await page.goto(`/en-001/plans/${PID}/import`);
+  await page.getByLabel("File", { exact: true }).setInputFiles({
+    name: "jira.csv",
+    mimeType: "text/csv",
+    buffer: Buffer.from("Issue key,Summary\nP-1,One\n"),
+  });
+  await page.getByRole("button", { name: "Preview the import" }).click();
+  await expect(page.getByLabel("Tracker")).toBeDisabled();
+  await expect(page.getByLabel("File", { exact: true })).toBeDisabled();
+  release();
+  await expect(page.getByLabel("Tracker")).toBeEnabled();
+});

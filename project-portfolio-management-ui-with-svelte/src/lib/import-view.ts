@@ -109,6 +109,22 @@ export function summaryText(r: TrackerImportReport): string {
   });
 }
 
+/**
+ * A preview for a plan that does not exist yet holds only what is in the file (AU-11): say that, never that nothing
+ * would be created.
+ */
+export function batchSummaryText(
+  raw: Record<string, unknown>,
+  r: TrackerImportReport,
+): string {
+  // Without outcome counts, the service has only read the file: it has no plan to compare it with.
+  if (raw.tasks_created !== undefined) return summaryText(r);
+  return t("l.import_view.in_the_file", {
+    tasks: taskCount(r.items_in_file),
+    links: dependencyCount(r.links_in_file),
+  });
+}
+
 /** The label of the one primary button: preview first, then the import itself. */
 export function actionLabel(report: TrackerImportReport | null): string {
   if (!report) return t("l.import_view.preview_the_import");

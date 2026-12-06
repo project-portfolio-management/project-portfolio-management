@@ -17,6 +17,7 @@ import {
   i18n,
   toMessageFormat,
   type Locale,
+  loadAllLocales,
 } from "../../src/lib/i18n.svelte";
 import { PAGE_KEYS } from "../../src/lib/i18n-pages";
 
@@ -120,9 +121,21 @@ describe("i18n catalog", () => {
         baseline.filter((key) => !table[key]),
         `${locale} missing keys`,
       ).toEqual([]);
-      // Nothing beyond the English source of truth.
+      // Nothing beyond the English source of truth, except a plural form this language uses and English does not
+      // (Russian "few", AU-49): its `_other` must be an English key.
+      const forms = new Intl.PluralRules(locale).resolvedOptions()
+        .pluralCategories as string[];
+      const pluralForm = (key: string) => {
+        const m = key.match(/^(.+)_(zero|two|few|many)$/);
+        return (
+          !!m &&
+          forms.includes(m[2]!) &&
+          known.has(`${m[1]}_other`) &&
+          known.has(`${m[1]}_one`)
+        );
+      };
       expect(
-        Object.keys(table).filter((key) => !known.has(key)),
+        Object.keys(table).filter((key) => !known.has(key) && !pluralForm(key)),
         `${locale} has extra keys`,
       ).toEqual([]);
     }
@@ -260,5 +273,34 @@ describe("copied locales", () => {
     expect(translate("nav.merge", "de-001")).toBe(
       translate("nav.merge", "de-de"),
     );
+  });
+});
+
+// AU-48: the Welsh for one control was the German. Key coverage cannot see that, so a phrase of three words or more
+// may not read the same in two different languages. Spanish and Portuguese share many whole phrases and are exempt.
+describe("a phrase belongs to one language", () => {
+  it("is not shared between two different languages", async () => {
+    await loadAllLocales();
+    const all = STRINGS_BY_LOCALE as unknown as Record<
+      string,
+      Record<string, string>
+    >;
+    const words = (s: string) =>
+      s.replace(/\{[^}]*\}/g, " ").match(/\p{L}{2,}/gu)?.length ?? 0;
+    const shared: string[] = [];
+    for (const [key, english] of Object.entries(all["en-001"]!)) {
+      const seen = new Map<string, Set<string>>();
+      for (const [locale, catalogue] of Object.entries(all)) {
+        const value = catalogue[key];
+        if (!value || value === english || words(value) < 3) continue;
+        const language = locale.slice(0, 2).replace(/^(es|pt)$/, "es/pt");
+        seen.set(value, (seen.get(value) ?? new Set()).add(language));
+      }
+      for (const [value, languages] of seen) {
+        if (languages.size > 1)
+          shared.push(`${key} [${[...languages].join(", ")}] ${value}`);
+      }
+    }
+    expect(shared).toEqual([]);
   });
 });

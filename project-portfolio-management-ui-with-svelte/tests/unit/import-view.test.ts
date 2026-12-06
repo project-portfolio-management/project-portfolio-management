@@ -89,6 +89,7 @@ describe("the client", () => {
 });
 
 import { mspdiReport } from "../../src/lib/api/ppm";
+import { batchSummaryText } from "../../src/lib/import-view";
 import {
   mspdiHint,
   SOURCE_ACCEPT,
@@ -133,5 +134,21 @@ describe("Microsoft Project", () => {
     expect(SOURCE_ACCEPT.mspdi).toContain(".xml");
     expect(mspdiHint()).toMatch(/\.mpp/);
     expect(SOURCE_LABEL.mspdi).toMatch(/Microsoft Project/);
+  });
+});
+
+// AU-11: a preview for a plan that does not exist yet says what the file holds.
+describe("batchSummaryText", () => {
+  it("counts the file when the service gave no outcome counts", () => {
+    const raw = { tasks_in_file: 1, links_in_file: 0 };
+    expect(batchSummaryText(raw, mspdiReport(raw))).toBe(
+      "In the file: 1 task; 0 dependencies. The plan does not exist yet, so the full report comes with the import.",
+    );
+  });
+  it("keeps the outcome sentence when there are counts", () => {
+    const raw = { dry_run: true, tasks_created: 0, tasks_updated: 2 };
+    expect(batchSummaryText(raw, mspdiReport(raw))).toBe(
+      "Would create 0 tasks and update 2.",
+    );
   });
 });

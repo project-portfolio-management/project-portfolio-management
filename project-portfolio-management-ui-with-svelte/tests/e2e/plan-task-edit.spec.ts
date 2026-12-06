@@ -281,6 +281,69 @@ test("a refused edit says the catalogue's sentence, not the service's text", asy
   ).toHaveCount(0);
 });
 
+// AU-40: the task changed after it was opened. Nothing is overwritten unseen: the page reads it again, keeps what was
+// edited, takes the newer values of the rest, and saves only when asked again.
+test("an edit of a task changed meanwhile is held back, and keeps what was typed", async ({
+  page,
+}) => {
+  await stub(page);
+  let theirs = false;
+  const puts: Array<{ tag: string | undefined; body: unknown }> = [];
+  await page.route(`**/api/plans/${PID}/tasks/${T1}`, (route) => {
+    const req = route.request();
+    const now = task(T1, "Write the spec", {
+      points: theirs ? 8 : 3,
+      edit_tag: theirs ? 'W/"two"' : 'W/"one"',
+    });
+    if (req.method() === "GET") return route.fulfill({ json: now });
+    puts.push({ tag: req.headers()["if-match"], body: req.postDataJSON() });
+    if (puts.length === 1) {
+      theirs = true;
+      return route.fulfill({ status: 412, json: { error: "x" } });
+    }
+    return route.fulfill({ json: now });
+  });
+  await open(page);
+  const title = page.getByLabel("Title", { exact: true });
+  await title.fill("My title");
+  await page.getByRole("button", { name: "Save the task" }).click();
+  await expect(page.getByRole("alert")).toHaveText(
+    "This task was changed after you opened it, so nothing was saved. Your edits are kept, and the fields you did not edit now show the newer values. Saving again replaces the newer values of the fields you edited.",
+  );
+  await expect(title).toHaveValue("My title");
+  await expect(page.getByLabel(/^Story points/)).toHaveValue("8");
+  expect(puts).toHaveLength(1);
+  await page.getByRole("button", { name: "Save the task" }).click();
+  await expect(
+    page.getByRole("status").filter({ hasText: "The task was saved." }),
+  ).toBeVisible();
+  expect(puts.map((p) => p.tag)).toEqual(['W/"one"', 'W/"two"']);
+  expect(puts[1]!.body).toMatchObject({ title: "My title", points: 8 });
+});
+
+test("a stale edit still says nothing was saved when the task cannot be read again", async ({
+  page,
+}) => {
+  await stub(page);
+  let refused = false;
+  await page.route(`**/api/plans/${PID}/tasks/${T1}`, (route) => {
+    if (route.request().method() === "PUT") {
+      refused = true;
+      return route.fulfill({ status: 412, json: { error: "x" } });
+    }
+    if (refused) return route.fulfill({ status: 500, json: { error: "x" } });
+    return route.fulfill({
+      json: task(T1, "Write the spec", { edit_tag: "a" }),
+    });
+  });
+  await open(page);
+  await page.getByLabel("Title", { exact: true }).fill("My title");
+  await page.getByRole("button", { name: "Save the task" }).click();
+  await expect(page.getByRole("alert")).toContainText(
+    "It changed since you loaded it",
+  );
+});
+
 test("an edit the caller may not make says so", async ({ page }) => {
   await stub(page, { PUT: 403 });
   await open(page);

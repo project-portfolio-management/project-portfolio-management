@@ -13,8 +13,8 @@
   import { rowOf } from "#lib/row-of.js";
   import DataTable from "#lib/components/DataTable.svelte";
   import type { DataGridColumn } from "@lilydesignsystem/svelte-data-grid";
-  import { PlanRepository } from "#lib/api/plans.js";
-  import type { PlanRef } from "#lib/api/types.js";
+  import { keepPlan, PlanRepository, type PlanList } from "#lib/api/plans.js";
+  import PlanListNote from "#lib/components/PlanListNote.svelte";
   import { PpmClient, type Utilization, type UtilizationFigure } from "#lib/api/ppm.js";
   import {
     UTIL_DEFAULT_DAYS,
@@ -31,7 +31,7 @@
   let by = $state<"team" | "person">("team");
   let windowDays = $state<number | null>(UTIL_DEFAULT_DAYS);
   let plan = $state("");
-  let plans = $state<PlanRef[] | null>(null);
+  let plans = $state<PlanList | null>(null);
   let data = $state<Utilization | null>(null);
   let problem = $state<string | null>(null);
   let busy = $state(false);
@@ -97,10 +97,12 @@
         {#each plans ?? [] as p (p.pid)}<option value={p.pid}>{p.name}</option>{/each}
       </select>
     </label>
+    <PlanListNote {plans} onpick={(p) => { keepPlan(plans, p); plan = p.pid; }} />
     <button class="button" type="submit" disabled={busy}>{t("p.util.read")}</button>
   </form>
   {#if problem}<p class="banner error" role="alert">{problem}</p>{/if}
   {#if data}
+    {#if data.truncated}<p class="banner" role="note">{t("p.util.truncated")}</p>{/if}
     <p>{tn("p.util.window", data.window_days, { n: formatInteger(data.window_days) })}</p>
     {#if data.by === "person"}
       {#if figures.length === 0}

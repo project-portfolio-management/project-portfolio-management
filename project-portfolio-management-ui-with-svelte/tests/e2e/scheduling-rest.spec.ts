@@ -377,6 +377,7 @@ async function stub(
         return route.fulfill({
           json: {
             plan_pid: PID,
+            truncated: true,
             plan: {
               minutes: 600,
               capex_minutes: 120,
@@ -892,6 +893,12 @@ test("the plan's readings are read on asking, their queries checked first and th
   );
   await expect(
     r.getByRole("row", { name: /^Design\s+10 hrs\s+4 hrs/ }),
+  ).toBeVisible();
+
+  await expect(
+    r.getByRole("note").filter({
+      hasText: "Only the first entries were read; the totals may be low.",
+    }),
   ).toBeVisible();
 
   const fc = r.getByRole("form", { name: "Delivery forecast" });

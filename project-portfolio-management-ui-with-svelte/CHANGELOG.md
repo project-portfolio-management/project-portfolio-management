@@ -9,6 +9,119 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Changed — plans left out of a forecast for an unreadable baseline are counted (AU-57, 2026-12-05)
+
+- The financials roll-up and the director pack's money section say how many plans were left out.
+- **Not done:** the plan's costs page shows "Not known" for the estimates without saying why. The pack's line has no
+  browser test of its own, and nothing was tried against a running service.
+
+### Fixed — a grouped report could not be drawn (AU-56, 2026-12-05)
+
+- A report with a grouping (made through the API; the page cannot set one) answers groups, and the page expected rows.
+  It now shows one row per group and currency: plans, currency, planned, actual, remaining and lines. Tests added.
+- **Not done:** the group column is headed with the field's name as stored (as listed reports head their columns), and
+  its values are not translated. Sorting a money column ranks amounts of different currencies by their numbers (as
+  other money tables do). The mobile apps were not examined. Not tried against a running service.
+
+### Fixed — saving a task could overwrite someone else's change (AU-40, 2026-12-05)
+
+- The task page sends the task's `edit_tag`. If the task changed meanwhile nothing is saved: the page reads it again,
+  keeps the edited fields, updates the others and asks for another save. One new sentence, machine-written and not
+  reviewed. Unit and browser tests (the browser test failed before).
+- **Not done:** the page does not say which fields differ, and a second save replaces the newer values of the edited
+  ones. A failed re-read leaves the form and shows the load error. Needs the service change of the same date; not
+  tried against a running service.
+
+### Added — choose a plan by searching (AU-50, 2026-12-05)
+
+- Under every plan selector that has `PlanListNote`, a list of more than 50 plans (or one that stopped) can now be
+  searched by words and the plan picked. Two new sentences, machine-written and not reviewed. Browser test on the funding
+  page (failed before).
+- **Not done:** only the funding page is tested; the other selectors are wired the same way and type-checked, no more.
+  The search matches whole words, any of them, not parts of a word, and shows only the first page. A page with two or
+  more selectors has identically named search boxes. When the only hit is the plan that may not be chosen, it says
+  there is no match. After picking into a list that stopped, the "stops at" count rises by one. The selector itself
+  still lists everything it read. Not tried against a running service, an input method or a screen reader.
+
+### Fixed — Russian counts read wrongly for 2 to 4 and for 21 (AU-49, 2026-12-05)
+
+- No Russian text had a "few" form, so 2 to 4 (and 22 to 24) took the wrong ending; all 148 count messages have one now.
+  Six singular forms did not show the number, which is wrong at 21, and now do. Five sentences around a count were reworded so that the case agrees. A form English has no key for was shown
+  as its raw name; the lookup finds it now. Tests (failed before).
+- The catalogue guards now allow a plural form that only the language has, and a Russian "one" showing the number; the
+  translation review export lists the new texts.
+- **Not done:** the texts are machine-written and not reviewed by a speaker; where the plural form words a count as
+  "label: number", "few" repeats it. Numbers other than the one choosing the form are not inflected, nor are decimal
+  counts. Not every sentence that a count phrase is placed into was checked for case. Arabic and Welsh still have two forms each (AU-60).
+
+### Fixed — one Welsh text was German (AU-48, 2026-12-05)
+
+- The theme picker's "Follow this device" read "Diesem Gerät folgen" in Welsh. It is now "Dilyn y ddyfais hon"
+  (machine-written, not reviewed). Catalogue tests checked that every key had a value, not which language it was in; a
+  new test refuses a phrase of three words or more shared between two languages (failed before).
+- **Not done:** the test cannot see a wrong language in one or two words, in text identical to the English, or between
+  Spanish and Portuguese, which are exempt, and it counts an unspaced run of Chinese or Japanese as one word, so most
+  phrases copied between those two pass. It reads the interface's own catalogues, not Lily's, the site's or the apps'.
+
+### Fixed — a schedule conflict was blamed on predecessors alone (AU-42, 2026-12-05)
+
+- The critical-path table said "(overrides its predecessors)" for every hard conflict, including a pinned date before the
+  task's earliest start or on a day it cannot end on. It now says the fixed date conflicts with the plan or calendar.
+  Unit test (failed before). The text is machine-written in every language and not reviewed.
+- **Not done:** which of the causes applies is not said (the service sends one flag). Not looked at in a browser by a
+  person.
+
+### Fixed — a currency left out of earned value is named (AU-39, 2026-12-05)
+
+- The earned-value page names a currency with no figures and says how many plans below are short of one; the director
+  pack's view says the same for a programme. Tests. The two new texts are machine-written in every language and not
+  reviewed.
+- **Not done:** the plan's schedule and cost performance reading shows only "Not measured." for such a plan.
+
+### Fixed — figures that stop at a limit say so (AU-37, 2026-12-05)
+
+- The plan's recorded effort, effort against capacity and a saved report run show a note when the service says it did
+  not read everything. Browser tests. The one new text is machine-written in every language and not reviewed.
+- **Not done:** the CSV download does not say. A saved report with a grouping still does not draw (AU-56).
+
+### Fixed — plan selectors held only the first 100 plans (AU-12, 2026-12-05)
+
+- The funding, import, template, ledger, timesheet and other plan selectors now read every page of the plan list the
+  service allows (about 10,000 plans at most), and say when there may be more. Browser tests choose a plan from the
+  second page (failed before) and keep the first page when the second fails.
+- **Not done:** the 20-page stop is tested only in the unit test. A selector with thousands of entries is slow to use and has no
+  search. Loading can take up to 20 requests. The new sentence is machine-written, not reviewed. Not tried against a
+  running service.
+
+### Fixed — a new-plan import preview said it created zero tasks (AU-11, 2026-12-05)
+
+- On `/mspdi-import` a preview for a plan that does not exist yet now shows the file's task and dependency counts. The
+  browser test's stand-in answer had the wrong shape; with the service's shape the test failed before.
+- **Not done:** the new sentence is machine-written in every language, none reviewed. Not tried against a running
+  service.
+
+### Fixed — an import could send something other than what was previewed (AU-6, 2026-12-04)
+
+- On `/mspdi-import`, changing a target, name or parent after a preview left the button saying Import, and it sent the
+  new choice. Both import screens could also take a preview answer for choices made after it was asked for, and the
+  single-plan screen kept its preview when moving to another plan. Any change now needs a new preview.
+- **Not done:** no test moves between two plans' import pages, lets a stale
+  answer arrive, or fails a live import. Controls stay disabled while a request hangs (reloading frees them). A preview does not guard against
+  the target plan changing on the server before the import.
+
+### Fixed — saving an edited plan erased the fields the form does not show (AU-1, 2026-12-04)
+
+- Save rebuilt the plan from the form's own inputs, and the service replaces the stored plan with what is sent: goals,
+  start and target dates, lead, phase, relationships, custom status and custom identifiers were lost, and a list value
+  holding a comma was split. Save now starts from the loaded plan.
+- **Not done:** plans already saved this way are not repaired. A caller whose view is masked can still save the masked
+  values (AU-31). Not tested against a running service or in a browser with a real plan.
+
+### Added — a test that outbound TLS offers the post-quantum hybrid (PQC-6, 2026-12-04)
+
+- `tests/unit/tls-groups.test.ts`: Node's default ClientHello carries an `X25519MLKEM768` key share, and no source
+  pins a list of groups. No behaviour changed. Not checked: what any real peer agrees, or the browser's connection.
+
 ### Added — `/plans/[pid]/access` (RM-8, PL-7, 2026-11-28)
 
 - Five client methods; `src/lib/plan-access-view.ts`; a plan workspace link (module `governance`); 43 strings in

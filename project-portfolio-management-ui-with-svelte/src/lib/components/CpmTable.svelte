@@ -30,7 +30,7 @@
 {#snippet stateCell({ row, formatted }: DataGridCellContext)}<span aria-hidden="true">{floatState(rowOf<CpmNode>(row)).marker}</span> {formatted}{/snippet}
 
 {#snippet constraintCell({ row, formatted }: DataGridCellContext)}
-  {formatted}{#if rowOf<CpmNode>(row).hard_conflict}<strong> {t("c.CpmTable.overrides_its_predecessors")}</strong>{/if}
+  {formatted}{#if rowOf<CpmNode>(row).hard_conflict}<strong> {t("c.CpmTable.hard_conflict")}</strong>{/if}
 {/snippet}
 
 

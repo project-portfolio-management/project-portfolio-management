@@ -12,8 +12,8 @@
   import { page } from "$app/state";
   import { ApiError } from "#lib/api/client.js";
   import { PpmClient, type SkillPool } from "#lib/api/ppm.js";
-  import { PlanRepository } from "#lib/api/plans.js";
-  import type { PlanRef } from "#lib/api/types.js";
+  import { keepPlan, PlanRepository, type PlanList } from "#lib/api/plans.js";
+  import PlanListNote from "#lib/components/PlanListNote.svelte";
   import { errorText } from "#lib/error-text.js";
   import { t, localeHref } from "#lib/i18n.svelte.js";
   import DataTable from "#lib/components/DataTable.svelte";
@@ -31,7 +31,7 @@
   const repo = PlanRepository.withFetch();
 
   let pools = $state<SkillPool[]>([]);
-  let plans = $state<PlanRef[]>([]);
+  let plans = $state<PlanList>([]);
   let commitments = $state<CapacityCommitment[] | null>(null);
   let loadError = $state<string | null>(null);
 
@@ -147,6 +147,7 @@
       <option value="">{t("p.commitments.choose")}</option>
       {#each plans as p (p.pid)}<option value={p.pid}>{p.name}</option>{/each}
     </select>
+    <PlanListNote {plans} onpick={(p) => { keepPlan(plans, p); plan = p.pid; }} />
     <p id="c-plan-hint" class="small muted">{t("p.commitments.plan_hint")}</p>
     {#if has("plan")}<p id="c-plan-error" class="small error-text">{t("p.commitments.plan_missing")}</p>{/if}
 

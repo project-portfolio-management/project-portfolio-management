@@ -14,8 +14,8 @@
   import { formatInteger } from "#lib/locale-format.js";
   import { askConfirm } from "#lib/confirm.svelte.js";
   import { PpmClient, type CpmNode, type Task } from "#lib/api/ppm.js";
-  import { PlanRepository } from "#lib/api/plans.js";
-  import type { PlanRef } from "#lib/api/types.js";
+  import { keepPlan, PlanRepository, type PlanList } from "#lib/api/plans.js";
+  import PlanListNote from "#lib/components/PlanListNote.svelte";
   import {
     LAG_MAX,
     LINK_KINDS,
@@ -36,7 +36,7 @@
   let links = $state<FullDependency[] | null>(null);
   let restricted = $state(0);
   let names = $state<Map<string, CpmNode>>(new Map());
-  let plans = $state<PlanRef[] | null>(null);
+  let plans = $state<PlanList | null>(null);
   let otherTasks = $state<Task[] | null>(null);
   let otherFor = $state("");
   let form = $state<CrossLinkForm>(emptyCrossLinkForm());
@@ -67,7 +67,7 @@
   }
   async function loadPlans() {
     try {
-      plans = (await planRepo.list()).filter((p) => p.pid !== pid);
+      plans = await planRepo.list();
     } catch (err) {
       loadError = errorText(err, "p.crossplan.could_not_load_plans");
     }
@@ -183,9 +183,10 @@
     <label>{t("p.crossplan.f_plan")}
       <select bind:value={form.planPid} disabled={!plans} onchange={() => void choosePlan(form.planPid)}>
         <option value="">{t("p.crossplan.choose_plan")}</option>
-        {#each plans ?? [] as p (p.pid)}<option value={p.pid}>{p.name}</option>{/each}
+        {#each (plans ?? []).filter((x) => x.pid !== pid) as p (p.pid)}<option value={p.pid}>{p.name}</option>{/each}
       </select>
     </label>
+    <PlanListNote {plans} onpick={(p) => { if (form.planPid === p.pid) return; keepPlan(plans, p); form.planPid = p.pid; void choosePlan(p.pid); }} except={pid} />
     <label>{t("p.crossplan.f_task")}
       <select bind:value={form.otherPid} disabled={!otherTasks}>
         <option value="">{t("p.crossplan.choose_task")}</option>

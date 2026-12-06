@@ -111,7 +111,7 @@ export const PAGES_HI: Record<PageKey, string> = {
   "c.CpmTable.deadline": "समय-सीमा",
   "c.CpmTable.finishes": "समाप्त होता है",
   "c.CpmTable.free_float": "मुक्त फ़्लोट",
-  "c.CpmTable.overrides_its_predecessors": "(अपने पूर्ववर्तियों को ओवरराइड करता है)",
+  "c.CpmTable.hard_conflict": "(इसकी तय तारीख योजना या कैलेंडर से टकराती है)",
   "c.CpmTable.plan": "योजना",
   "c.CpmTable.plan_assignee": "योजना + असाइनी",
   "c.CpmTable.starts": "आरंभ होता है",
@@ -1004,6 +1004,10 @@ export const PAGES_HI: Record<PageKey, string> = {
   "p.plans.pid.earned_value.baseline_version":
     "बेसलाइन संस्करण {baseline_version}",
   "p.plans.pid.earned_value.budget_at_completion": "समापन पर बजट",
+  "p.plans.pid.earned_value.unreadable":
+    "{join} के लिए कोई आँकड़े निकाले नहीं जा सके, इसलिए यह ऊपर के किसी भी आँकड़े में शामिल नहीं है।",
+  "p.plans.pid.earned_value.rollup_left_out":
+    "ऐसी योजनाएँ जिनकी कोई मुद्रा इन योगों से बाहर रह गई: {n}।",
   "p.plans.pid.earned_value.budget_lines_in_have_no":
     "{join} में बजट पंक्तियों की कोई बेसलाइन नहीं है, इसलिए वे ऊपर के किसी भी आँकड़े में शामिल नहीं हैं और कभी किसी अन्य मुद्रा में नहीं जोड़ी जातीं।",
   "p.plans.pid.earned_value.by_story_points_when_finished":
@@ -1653,6 +1657,8 @@ export const PAGES_HI: Record<PageKey, string> = {
   "p.reports.csv": "CSV",
   "p.reports.fields_comma_separated": "फ़ील्ड (अल्पविराम से अलग)",
   "p.reports.name_contains": "नाम में शामिल है…",
+  "p.reports.truncated":
+    "केवल सबसे नई {max} योजनाएँ देखी गईं, इसलिए रिपोर्ट अधूरी हो सकती है।",
   "p.reports.reports_ppm": "रिपोर्टें — PPM",
   "p.resources.a_multi_skill_booking_counts":
     "बहु-कौशल बुकिंग अपने हर कौशल में पूरी गिनी जाती है, इसलिए कौशल पंक्तियाँ एक-दूसरे पर चढ़ती हैं और उनका योग कुल के बराबर नहीं होता।",
@@ -1949,6 +1955,8 @@ export const PAGES_HI: Record<PageKey, string> = {
   "p.task.f_points": "स्टोरी पॉइंट (0 से 100 तक पूर्ण संख्या; कोई नहीं के लिए खाली छोड़ें)",
   "p.task.f_due": "नियत तिथि (कोई नहीं के लिए खाली छोड़ें)",
   "p.task.save": "कार्य सहेजें",
+  "p.task.refused_changed":
+    "आपके खोलने के बाद यह कार्य बदला गया, इसलिए कुछ भी सहेजा नहीं गया। आपके संपादन रखे गए हैं, और जिन फ़ील्ड को आपने संपादित नहीं किया वे अब नए मान दिखाते हैं। फिर से सहेजने पर आपके संपादित फ़ील्ड के नए मान बदल दिए जाएँगे।",
   "p.task.saved": "कार्य सहेजा गया।",
   "p.task.problem_title_required": "कार्य को एक शीर्षक दें।",
   "p.task.problem_title_too_long": "शीर्षक बहुत लंबा है।",
@@ -2579,6 +2587,11 @@ export const PAGES_HI: Record<PageKey, string> = {
   "p.plans.pid.wbs.links": "लिंक",
   "p.plans.pid.wbs.link_one": "· {links} लिंक",
   "p.plans.pid.wbs.link_other": "· {links} लिंक",
+  "p.common.plan_search_found": "मिली योजनाएँ: {n}",
+  "p.common.plan_search_more":
+    "दिखाई गई योजनाओं से अधिक मेल खा सकती हैं। दूसरे शब्द आज़माएँ।",
+  "p.common.plan_list_stops":
+    "योजनाओं की सूची {n} पर रुक जाती है; और भी हो सकती हैं।",
   "p.common.on": "चालू",
   "p.common.off": "बंद",
   "p.common.pre_gate": "गेट-पूर्व",
@@ -3600,6 +3613,8 @@ export const PAGES_HI: Record<PageKey, string> = {
   "l.import_view.dependency_other": "{n} निर्भरताएँ",
   "l.import_view.word_update": "अपडेट करेगा",
   "l.import_view.word_updated": "अपडेट किए",
+  "l.import_view.in_the_file":
+    "फ़ाइल में: {tasks}; {links}। योजना अभी मौजूद नहीं है, इसलिए पूरी रिपोर्ट आयात के साथ मिलेगी।",
   "l.rbs.headcount_one": "{headcount} व्यक्ति",
   "l.rbs.headcount_other": "{headcount} लोग",
   "l.scheduling_view.exactly": "ठीक",
@@ -7305,6 +7320,8 @@ export const PAGES_HI: Record<PageKey, string> = {
   "p.forecast.could_not_read_rollup": "समेकित पूर्वानुमान नहीं पढ़ा जा सका।",
   "p.forecast.rollup_line_one": "{name} से: {n} योजना पढ़ी गई, {date}।",
   "p.forecast.rollup_line_other": "{name} से: {n} योजनाएँ पढ़ी गईं, {date}।",
+  "p.forecast.rollup_unreadable":
+    "इस पूर्वानुमान से बाहर रखी गई योजनाएँ, क्योंकि उनकी बजट बेसलाइन को जोड़ा नहीं जा सकता: {n}।",
   "p.forecast.rollup_truncated":
     "वृक्ष सेवा की पहुँच से बड़ा है; आँकड़े उसका एक भाग ही दर्शाते हैं।",
   "p.forecast.rollup_revisits_one":
@@ -8601,6 +8618,7 @@ export const PAGES_HI: Record<PageKey, string> = {
   "p.util.refused": "सेवा ने यह प्रश्न स्वीकार नहीं किया।",
   "p.util.says":
     "घोषित क्षमता में से अनुपस्थिति घटाकर उस पर दर्ज प्रयास, आज तक के {days} दिनों में, जब तक आप 1 से {max} न चुनें। क्षमता पर या उससे ऊपर होना कतार के बारे में चेतावनी है। छोटे समूह और छोटे आँकड़े रोके जाते हैं।",
+  "p.util.truncated": "सब कुछ नहीं पढ़ा गया, इसलिए ये आँकड़े गलत हो सकते हैं।",
   "p.util.suppression":
     "रोके गए: {people} से कम लोगों का समूह, या {hours} से कम का आँकड़ा।",
   "p.util.table": "व्यक्तिवार क्षमता का उपयोग",

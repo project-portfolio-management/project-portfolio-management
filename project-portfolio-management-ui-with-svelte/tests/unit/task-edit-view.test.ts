@@ -9,6 +9,7 @@ import {
   formFromTask,
   isPersonRef,
   relationProblem,
+  rebaseForm,
   relationWordsKey,
   taskBody,
   taskProblem,
@@ -245,5 +246,20 @@ describe("refusals", () => {
     expect(taskRefusalKey("add_link", 422)).toBe("p.task.refused_link_invalid");
     expect(taskRefusalKey("edit", 409)).toBeNull();
     expect(taskRefusalKey("edit", 500)).toBeNull();
+  });
+});
+
+// AU-40: after someone else's change, what the person edited stays and everything else follows the task.
+describe("a form rebased on a changed task", () => {
+  it("keeps edited fields and takes the newer values of the rest", () => {
+    const was = formFromTask(task({ points: 3, description: "old" }));
+    const now = formFromTask(task({ points: 8, description: "theirs" }));
+    const mine = { ...was, description: "mine" };
+    expect(rebaseForm(mine, was, now)).toEqual({ ...now, description: "mine" });
+    expect(rebaseForm(was, was, now)).toEqual(now);
+  });
+  it("names a stale edit, and only an edit", () => {
+    expect(taskRefusalKey("edit", 412)).toBe("p.task.refused_changed");
+    expect(taskRefusalKey("add_link", 412)).toBeNull();
   });
 });

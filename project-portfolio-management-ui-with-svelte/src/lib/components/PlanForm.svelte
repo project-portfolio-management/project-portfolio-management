@@ -51,15 +51,25 @@
   let ownerOrgName = $state(seed.owner_org_name ?? "");
   let parentRef = $state(seed.parent_ref ?? "");
   let status = $state<PlanStatus | "">(
-    typeof seed.status === "string" ? seed.status : "",
+    (typeof seed.status === "string" ? seed.status : "") as PlanStatus | "",
   );
-  let alternateNames = $state((seed.alternate_names ?? []).join(", "));
-  let keywords = $state((seed.keywords ?? []).join(", "));
-  let tags = $state((seed.tags ?? []).join(", "));
-  let sameAs = $state((seed.same_as ?? []).join(", "));
+  // The text each list and the status control start with: unchanged text means an unchanged value (AU-1).
+  const shown = {
+    alternateNames: (seed.alternate_names ?? []).join(", "),
+    keywords: (seed.keywords ?? []).join(", "),
+    tags: (seed.tags ?? []).join(", "),
+    sameAs: (seed.same_as ?? []).join(", "),
+  };
+  let alternateNames = $state(shown.alternateNames);
+  let keywords = $state(shown.keywords);
+  let tags = $state(shown.tags);
+  let sameAs = $state(shown.sameAs);
   let inLanguage = $state(seed.in_language ?? "");
+  // Custom schemes are held and sent back, but have no row: the select cannot show them.
+  // Choosing in the control, even choosing "—" again, replaces a custom status.
+  let statusChosen = $state(false);
   let identifiers = $state<PlanIdentifier[]>(
-    (seed.identifiers ?? []).filter((i) => typeof i.scheme === "string"),
+    (seed.identifiers ?? []).map((i) => ({ ...i })),
   );
 
   let submitting = $state(false);
@@ -97,23 +107,46 @@
     identifiers = identifiers.filter((_, idx) => idx !== i);
   }
 
-  // Assemble the wire `Plan` from the flat form state.
+  // A list the operator did not touch is sent as it was: joining and splitting would break a value with a comma.
+  function editedList(text: string, was: string, value: string[] | undefined) {
+    return text === was ? (value ?? []) : splitList(text);
+  }
+
+  // The same for an optional text field: untouched, it is neither trimmed nor turned from "" into null.
+  function editedText(text: string, value: string | null | undefined) {
+    return text === (value ?? "") ? (value ?? null) : blankToNull(text);
+  }
+
+  // Assemble the wire `Plan`. The service replaces the stored plan with it, so it starts from the loaded plan and
+  // only the fields this form edits are overwritten (goals, dates, phase, lead and relationships among the rest).
   function build(): Plan {
-    const record: Plan = { name: name.trim() };
+    const record: Plan = { ...($state.snapshot(seed) as Plan), name: name.trim() };
     record.kind = kind === "" ? null : (kind as PlanKind);
-    record.code = blankToNull(code);
-    record.owner_org_id = blankToNull(ownerOrgId);
-    record.owner_org_name = blankToNull(ownerOrgName);
-    record.parent_ref = blankToNull(parentRef);
-    record.status = status === "" ? null : (status as PlanStatus);
-    record.in_language = blankToNull(inLanguage);
-    record.alternate_names = splitList(alternateNames);
-    record.keywords = splitList(keywords);
-    record.tags = splitList(tags);
-    record.same_as = splitList(sameAs);
-    record.identifiers = identifiers
-      .filter((i) => i.value.trim().length > 0)
-      .map((i) => ({ scheme: i.scheme, value: i.value.trim() }));
+    record.code = editedText(code, record.code);
+    record.owner_org_id = editedText(ownerOrgId, record.owner_org_id);
+    record.owner_org_name = editedText(ownerOrgName, record.owner_org_name);
+    record.parent_ref = editedText(parentRef, record.parent_ref);
+    // A custom status shows as empty, so a control nobody used keeps it.
+    record.status = !statusChosen
+      ? (record.status ?? null)
+      : status === ""
+        ? null
+        : (status as PlanStatus);
+    record.in_language = editedText(inLanguage, record.in_language);
+    record.alternate_names = editedList(
+      alternateNames,
+      shown.alternateNames,
+      record.alternate_names,
+    );
+    record.keywords = editedList(keywords, shown.keywords, record.keywords);
+    record.tags = editedList(tags, shown.tags, record.tags);
+    record.same_as = editedList(sameAs, shown.sameAs, record.same_as);
+    record.identifiers = $state
+      .snapshot(identifiers)
+      .map((i) =>
+        typeof i.scheme === "string" ? { ...i, value: i.value.trim() } : i,
+      )
+      .filter((i) => i.value.length > 0);
     return record;
   }
 
@@ -159,7 +192,7 @@
     </label>
     <label
       >{t("form.status")}
-      <select bind:value={status}>
+      <select bind:value={status} onchange={() => (statusChosen = true)}>
         <option value="">{t("form.empty")}</option>
         {#each ALL_STATUSES as s (String(s))}
           <option value={s as PlanStatus}>{enumLabel("plan_status", s)}</option>
@@ -215,15 +248,17 @@
   <fieldset class="stack">
     <legend>{t("form.identifiers")}</legend>
     {#each identifiers as identifier, i (i)}
-      <div class="row">
-        <select bind:value={identifier.scheme}>
-          {#each ALL_SCHEMES as scheme (String(scheme))}
-            <option value={scheme as IdentifierScheme}>{scheme}</option>
-          {/each}
-        </select>
-        <input type="text" bind:value={identifier.value} placeholder={t("form.valuePlaceholder")} />
-        <button type="button" onclick={() => removeIdentifier(i)}>{t("form.remove")}</button>
-      </div>
+      {#if typeof identifier.scheme === "string"}
+        <div class="row">
+          <select bind:value={identifier.scheme}>
+            {#each ALL_SCHEMES as scheme (String(scheme))}
+              <option value={scheme as IdentifierScheme}>{scheme}</option>
+            {/each}
+          </select>
+          <input type="text" bind:value={identifier.value} placeholder={t("form.valuePlaceholder")} />
+          <button type="button" onclick={() => removeIdentifier(i)}>{t("form.remove")}</button>
+        </div>
+      {/if}
     {/each}
     <button type="button" onclick={addIdentifier}>{t("form.addIdentifier")}</button>
   </fieldset>

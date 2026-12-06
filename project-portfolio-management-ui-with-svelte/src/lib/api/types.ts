@@ -88,6 +88,10 @@ export type PlanStatus =
   | "Cancelled"
   | { Custom: string };
 
+/** The project-management phase, as the matcher spells it. */
+export type PlanPhase =
+  "Initiating" | "Planning" | "Executing" | "Controlling" | "Closing";
+
 /** The unit statuses, for the form's status `<select>`. Excludes `Custom`. */
 export const ALL_STATUSES: PlanStatus[] = [
   "Proposed",
@@ -181,6 +185,8 @@ export interface Plan {
   parent_ref?: string | null;
   /** Lifecycle status (`Active`, … or `{Custom}`). */
   status?: PlanStatus | null;
+  /** Project-management phase; set by `PUT /api/plans/{pid}/phase`, and kept by an edit. */
+  phase?: PlanPhase | null;
   /** Objectives; goal titles feed matching. */
   goals?: Goal[];
   /** Planned/actual start date (ISO). */

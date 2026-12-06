@@ -113,7 +113,8 @@ export const PAGES_ID: Record<PageKey, string> = {
   "c.CpmTable.deadline": "Tenggat",
   "c.CpmTable.finishes": "Selesai",
   "c.CpmTable.free_float": "Kelonggaran bebas",
-  "c.CpmTable.overrides_its_predecessors": "(menimpa pendahulunya)",
+  "c.CpmTable.hard_conflict":
+    "(tanggal tetapnya bertentangan dengan rencana atau kalender)",
   "c.CpmTable.plan": "rencana",
   "c.CpmTable.plan_assignee": "rencana + penanggung jawab",
   "c.CpmTable.starts": "Mulai",
@@ -1028,6 +1029,10 @@ export const PAGES_ID: Record<PageKey, string> = {
   "p.plans.pid.earned_value.baseline_version":
     "baseline versi {baseline_version}",
   "p.plans.pid.earned_value.budget_at_completion": "Anggaran saat selesai",
+  "p.plans.pid.earned_value.unreadable":
+    "Angka untuk {join} tidak dapat dihitung, sehingga tidak termasuk dalam angka di atas.",
+  "p.plans.pid.earned_value.rollup_left_out":
+    "Rencana dengan mata uang yang tidak masuk total ini: {n}.",
   "p.plans.pid.earned_value.budget_lines_in_have_no":
     "Baris anggaran dalam {join} tidak punya baseline, sehingga tidak termasuk dalam angka di atas dan tidak pernah dijumlahkan ke mata uang lain.",
   "p.plans.pid.earned_value.by_story_points_when_finished":
@@ -1701,6 +1706,8 @@ export const PAGES_ID: Record<PageKey, string> = {
   "p.reports.csv": "CSV",
   "p.reports.fields_comma_separated": "bidang (dipisahkan koma)",
   "p.reports.name_contains": "nama mengandung…",
+  "p.reports.truncated":
+    "Hanya {max} rencana terbaru yang diperiksa, sehingga laporan ini mungkin tidak lengkap.",
   "p.reports.reports_ppm": "Laporan — PPM",
   "p.resources.a_multi_skill_booking_counts":
     "Pemesanan multikeahlian dihitung penuh untuk setiap keahliannya, sehingga baris keahlian saling tumpang tindih dan tidak berjumlah sama dengan total.",
@@ -2012,6 +2019,8 @@ export const PAGES_ID: Record<PageKey, string> = {
     "Poin cerita (bilangan bulat dari 0 hingga 100; kosongkan jika tidak ada)",
   "p.task.f_due": "Tenggat (kosongkan jika tidak ada)",
   "p.task.save": "Simpan tugas",
+  "p.task.refused_changed":
+    "Tugas ini diubah setelah Anda membukanya, jadi tidak ada yang disimpan. Suntingan Anda dipertahankan, dan isian yang tidak Anda sunting kini menampilkan nilai yang lebih baru. Menyimpan lagi akan menggantikan nilai yang lebih baru pada isian yang Anda sunting.",
   "p.task.saved": "Tugas tersimpan.",
   "p.task.problem_title_required": "Beri tugas sebuah judul.",
   "p.task.problem_title_too_long": "Judul terlalu panjang.",
@@ -2665,6 +2674,11 @@ export const PAGES_ID: Record<PageKey, string> = {
   "p.plans.pid.wbs.links": "Tautan",
   "p.plans.pid.wbs.link_one": "· {links} tautan",
   "p.plans.pid.wbs.link_other": "· {links} tautan",
+  "p.common.plan_search_found": "Rencana ditemukan: {n}",
+  "p.common.plan_search_more":
+    "Mungkin ada lebih banyak rencana yang cocok daripada yang ditampilkan. Coba kata lain.",
+  "p.common.plan_list_stops":
+    "Daftar rencana berhenti di {n}; mungkin masih ada lagi.",
   "p.common.on": "aktif",
   "p.common.off": "nonaktif",
   "p.common.pre_gate": "pra-gerbang",
@@ -3742,6 +3756,8 @@ export const PAGES_ID: Record<PageKey, string> = {
   "l.import_view.dependency_other": "{n} ketergantungan",
   "l.import_view.word_update": "perbarui",
   "l.import_view.word_updated": "diperbarui",
+  "l.import_view.in_the_file":
+    "Di dalam berkas: {tasks}; {links}. Rencana belum ada, jadi laporan lengkap datang bersama impor.",
   "l.rbs.headcount_one": "{headcount} orang",
   "l.rbs.headcount_other": "{headcount} orang",
   "l.scheduling_view.exactly": "tepat",
@@ -7660,6 +7676,8 @@ export const PAGES_ID: Record<PageKey, string> = {
     "Ramalan yang diringkas tidak dapat dibaca.",
   "p.forecast.rollup_line_one": "Dari {name}: {n} rencana dibaca, {date}.",
   "p.forecast.rollup_line_other": "Dari {name}: {n} rencana dibaca, {date}.",
+  "p.forecast.rollup_unreadable":
+    "Rencana yang tidak disertakan dalam perkiraan ini karena baseline anggarannya tidak dapat dijumlahkan: {n}.",
   "p.forecast.rollup_truncated":
     "Pohon lebih besar daripada yang dijelajahi layanan; angka hanya mencakup sebagian.",
   "p.forecast.rollup_revisits_one":
@@ -9068,6 +9086,8 @@ export const PAGES_ID: Record<PageKey, string> = {
   "p.util.refused": "Layanan tidak menerima pertanyaan ini.",
   "p.util.says":
     "Upaya yang dicatat terhadap kapasitas yang dinyatakan, dikurangi waktu tidak hadir, selama {days} hari sampai hari ini kecuali Anda memilih 1 sampai {max}. Pada atau melebihi kapasitas adalah peringatan tentang antrean. Kelompok kecil dan angka kecil ditahan.",
+  "p.util.truncated":
+    "Tidak semuanya dibaca, sehingga angka-angka ini mungkin salah.",
   "p.util.suppression":
     "Ditahan: kelompok di bawah {people} orang, atau angka di bawah {hours}.",
   "p.util.table": "Penggunaan kapasitas menurut orang",

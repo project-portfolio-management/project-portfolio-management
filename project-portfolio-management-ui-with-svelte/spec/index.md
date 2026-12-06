@@ -370,6 +370,8 @@ code never picks `_one` with `n === 1`. A locale with no text for a group reads 
 missing key. `tests/unit/locale-format.test.ts` scans `src/` (not the catalogues) for `toFixed`, `toLocale*`, a percent
 sign glued to a number, a timestamp sliced to a date and an ISO date field put straight into markup or a placeholder;
 `tests/unit/plurals.test.ts` holds the plural forms and scans `src/` for a plural form chosen by hand.
+Russian holds `_one`, `_few` and `_other` for every group (`many` reads `_other`), and `_one` shows the number, as it is also
+chosen for 21 (AU-49). Arabic and Welsh hold `_one` and `_other` only (AU-60).
 
 **Tables and chart labels (WW-1.16, 2026-10-31).** `DataTable` shows any plain column whose value is an ISO civil date
 as the locale's date (sorting and export keep the ISO value; a column with its own `format`, `cell` or `type` is left
@@ -504,7 +506,12 @@ choice against them.
 8. **Audit timeline** — **not built** (§13). No `AuditEntry` type, no
    `PlanRepository` method, no UI. `GET /api/plans/{pid}/audit` exists on
    the service but nothing in this front-end calls it yet.
-9. **The plan form** (create/edit) edits: `name` (required),
+9. **The plan form** (create/edit). Save **keeps every field it does not show** (AU-1, 2026-12-04): the record sent
+   is the loaded plan with only the edited fields replaced; a list or optional field whose text was not changed is sent as it was (a
+   value may hold a comma or spaces; the name and identifier values are still trimmed); custom statuses and identifier schemes are kept. **Built today:** `name`, `kind`, `status`,
+   `code`, `parent_ref`, `owner_org_id`, `owner_org_name`, `alternate_names`, `keywords`, `tags`, `same_as`,
+   `in_language` and identifiers; there is no editor yet for goals, dates, `lead_ref` or relationships (AU-32).
+   The full design edits: `name` (required),
    `alternate_names`, `code` (owner-scoped), `owner_org_id` (**org
    picker** into the organization entity), `owner_org_name`, `lead_ref`
    (**person / worker picker**), `parent_ref` (**plan picker**; optional
@@ -619,8 +626,8 @@ the plan is not there for the reader (404, 403: a plan above the reader's
 clearance is 404). Any other failed lookup shows "Handling mark: could not be
 checked", never no banner, because no banner reads as unmarked (CQ-19). `PlanForm` builds a `Plan` from the
 inputs (comma lists split, blanks nulled, goals / identifiers /
-relationships as editable rows; empty rows dropped on submit; a seeded
-`Custom` enum collapses to "—"; `kind` is an optional select,
+relationships as editable rows (not built, AU-32); empty rows dropped on submit; a seeded
+`Custom` enum shows as "—" and is kept unless another value is chosen; `kind` is an optional select,
 `owner_org_id` / `lead_ref` / `parent_ref` are raw pid text inputs, not
 typeahead pickers — §16 open question). The project-management views
 (board, and the oversight/executive dashboard routes in §5) call their
@@ -1753,8 +1760,11 @@ links back to the board and to the work breakdown.
   (`src/lib/task-edit-view.ts`): a title (at most 1024 bytes), an assignee that is a `person:` or `worker:`
   reference to a UUID or nobody, whole story points from 0 to 100 or none, a due date or none. The service remains
   the authority: a new due date that breaks a `precedes` link is its 422. The body type `UpdateTaskBody` is checked
-  against `openapi.json` by `client-bodies.test.ts`. The task routes take no `If-Match` and answer no `ETag`, so the
-  edit is last-writer-wins and there is no 412 to handle.
+  against `openapi.json` by `client-bodies.test.ts`.
+- **A task changed meanwhile (AU-40).** The edit sends the task's `edit_tag` as `If-Match`. On a 412 nothing was saved:
+  the page reads the task again, keeps every field the person edited, gives every other field the newer value
+  (`rebaseForm`), says so, and saves only when asked again, which replaces the newer values of the edited fields. A
+  service that sends no `edit_tag` is written to as before.
 - **Links to other tasks.** `GET …/tasks/{t_pid}/relations` lists them from this task's side, in words: "Blocks" /
   "Blocked by", "Comes before" / "Comes after" (`precedes`), "Related to", "Duplicate of" / "Duplicated by",
   "Copied from" / "Copied to". Each names the other task (a link to its page), its status and due date, and has a
@@ -1775,7 +1785,7 @@ links back to the board and to the work breakdown.
   custom fields (`PUT /api/custom-fields/values`); a person picker for the assignee.
 - **Tests:** `tests/unit/task-edit-view.test.ts`, the paths in `tests/unit/ppm.test.ts`, and
   `tests/e2e/plan-task-edit.spec.ts` (the board's link, the edit's body, refusals on the page, a 422 and a 403 on
-  the edit, the links read both ways, add and remove, refusals on the page, a 409, a 422 and a 404 on the links,
+  the edit, a 412 that keeps what was typed, the links read both ways, add and remove, refusals on the page, a 409, a 422 and a 404 on the links,
   Welsh, axe). The Welsh and the other six languages are machine-written and unreviewed.
 
 ## My notifications: inbox, choices and destinations (NC-1 slice 4, PL-5, LT-6, RM-11)
@@ -3481,7 +3491,10 @@ first, every problem at once; each refusal is the catalogue's sentence by action
 - **`/mspdi-import`** (linked from `/jobs`) takes up to ten MS Project (MSPDI XML) files, each into a new plan (named,
   else the project's name in the file) or an existing plan chosen from the plan list, new plans under an optional
   parent. More than ten files, no file, or a file whose plan is not chosen is said before anything is sent. The first
-  step is always a preview (`dry_run=true`) that writes nothing; the same button then imports after a question that
+  step is always a preview (`dry_run=true`) that writes nothing, and **what is imported is what was previewed** (AU-6,
+  2026-12-04, here and on `/plans/[pid]/import`): any change to the files, a target, a name, the parent, the tracker or
+  the plan discards the preview; the controls are disabled while a request is pending; an answer to earlier choices is
+  ignored; a live send that fails is previewed again. The same button then imports after a question that
   says it is not one transaction (a project that fails stops the rest, and plans already created stay).
 - Each project's outcome is a word (would be imported, imported, failed, not attempted), whether a new plan would be
   or was made, and the single-file importer's report drawn as `/plans/[pid]/import` draws it. Links between the files
@@ -3660,3 +3673,23 @@ first, every problem at once; each refusal is the catalogue's sentence by action
 - **Not built** in part m: the handling mark, the masked view and the plan's audit on the plan page; the data-subject
   requests, the audit and records checks, the recent audit and event feeds and the deployment's "today" zone on
   `/security`; members and guests by name (the service stores user ids only).
+
+## A batch import preview for a new plan (AU-11)
+
+Until a project's plan exists, the service's preview holds only what is in the file (`tasks_in_file`, `links_in_file`,
+no outcome counts). `/mspdi-import` then says how many tasks and dependencies the file holds and that the full report
+comes with the import. It never says that zero tasks would be, or were, created.
+
+## Plan selectors reach every plan (AU-12)
+
+`PlanRepository.list()` reads `GET /api/plans?limit=500` and follows the service's next links, for at most 20 pages. The
+service refuses a cursor past 10,000 rows, and plans the reader may not see count towards that and towards a page, so
+the list can stop before 10,000. If it stops while the service says more follow, or a later page fails, the plans already
+read are kept and a line under the selector (`PlanListNote`) says how many the list holds and that there may be more. A
+failure on the first page is an error, as before. The `/plans` page keeps its own paging.
+
+**Searching a long list (AU-50).** Where a selector's list holds more than 50 plans, or stopped, a "Search plans" box under
+it asks `GET /api/plans/search?q=` when Enter or Search is pressed, says how many it found and lists their names as
+buttons; pressing one chooses that plan, adding it to the list if it was not there. The service matches whole words, any of
+them (names, alternate names, owner organisation, identifiers, keywords, tags, goal titles), not parts of a word. Only the
+first page is shown; when the service says more follow, the reader is told to try other words. The box never submits the form around it, and typing in it is not a change to that form.

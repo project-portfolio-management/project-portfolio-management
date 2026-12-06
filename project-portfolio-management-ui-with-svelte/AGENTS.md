@@ -164,9 +164,10 @@ does, under the signed-in person's token. Rules: entity spec §8.5a; tests: `tes
 `tests/e2e/capacity-commitments.spec.ts`.
 
 Rows below are endpoints an actual route calls today. `PlanRepository`
-also defines `search()` (`GET /api/plans/search?q=`) and `listPage()`'s
-`?parent=` roll-up scope, but no route calls either — the list page's
-search box is a client-side filter over the already-loaded rows instead.
+also defines `search()` and `searchPage()`
+(`GET /api/plans/search?q=`: the `/search` page, the command palette and long plan selectors, `PlanListNote`) and
+`listPage()`'s `?parent=` roll-up scope; the `/plans` list page's search box is a client-side filter over the
+already-loaded rows.
 There is no repository method, type, or route at all for a recent-activity
 feed, a per-plan audit timeline, or a match-score breakdown visual (see
 the Status note above).

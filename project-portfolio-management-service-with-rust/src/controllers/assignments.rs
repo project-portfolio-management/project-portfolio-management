@@ -126,7 +126,16 @@ async fn set_assignment(
 ) -> Result<Response> {
     let plan = super::governance::find_item(&ctx, &pid).await?;
     let t_pid = super::parse_pid(&t_pid)?;
-    let task = live_task_of(&ctx, plan.pid, t_pid).await?;
+    // Read under the row lock: what is not given is worked out from the task as it is when written (AU-27).
+    let mut tx = crate::db::begin(&ctx).await?;
+    let task: tasks::Model = sqlx::query_as(
+        "SELECT * FROM tasks WHERE pid = $1 AND plan_pid = $2 AND deleted_at IS NULL FOR UPDATE",
+    )
+    .bind(t_pid)
+    .bind(plan.pid)
+    .fetch_optional(tx.conn())
+    .await?
+    .ok_or(Error::NotFound)?;
     if task.is_hammock {
         return Err(unprocessable(
             "a hammock is a derived span, not work: it takes no assignment",
@@ -219,7 +228,6 @@ async fn set_assignment(
         )),
         None => None,
     };
-    let mut tx = crate::db::begin(&ctx).await?;
     let row: tasks::Model = match triple {
         Some((duration, units, work)) => {
             sqlx::query_as(

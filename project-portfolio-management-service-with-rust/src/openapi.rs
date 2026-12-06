@@ -344,7 +344,7 @@ fn insight_paths() -> Value {
                 "description": "Without include the answer is the bare task, as the list shows it. ?include=children,relations,transitions,raci,time_entries answers {task, included, omitted} instead, each set being the live rows its own route would return (capped at 200). A sub-resource whose module is off for the plan is omitted (reason module_disabled); transitions, raci and time_entries name people, so they are omitted for a caller who may not manage people (reason masked); an omitted name is listed, never silently missing. An unknown name is a 422 listing the allowed ones. A task of another plan, or a deleted one, is 404.",
                 "parameters": [{ "name": "include", "in": "query", "required": false, "description": "comma-separated: children, relations, transitions, raci, time_entries", "schema": { "type": "string" } }],
                 "responses": { "200": { "description": "The task, or {task, included, omitted}" }, "404": { "description": "Unknown plan or task" }, "422": { "description": "An unknown include" } } },
-            "put": { "tags": ["engineering"], "summary": "Update task fields (status changes go through PATCH)", "responses": { "200": { "description": "The task" }, "422": { "description": "Validation failure" } } },
+            "put": { "tags": ["engineering"], "summary": "Update task fields (status changes go through PATCH)", "description": "Replaces the fields it takes; one left out is cleared (flow_type is kept). The task list, a single task and the answers of create, update and move carry edit_tag, a digest of those fields (a plan read with ?include=tasks does not). Sent back as If-Match, a task whose fields changed since is refused with 412 and nothing is written; without If-Match the write goes ahead.", "responses": { "200": { "description": "The task" }, "412": { "description": "If-Match no longer names the task: read it again, then retry" }, "422": { "description": "Validation failure" } } },
             "patch": { "tags": ["engineering"], "summary": "Board move: {status, blocked_reason?}; stamps status_changed_at, first done stamps done_at. blocked_reason (waiting_on_person, external_dependency, awaiting_decision, awaiting_resource, other) is allowed only on a move into blocked and is recorded on the transition", "responses": { "200": { "description": "The task" }, "422": { "description": "Unknown status, or a blocked_reason outside the list or on a move to another status" } } },
             "delete": { "tags": ["engineering"], "summary": "Soft-delete the task", "responses": { "200": { "description": "Deleted" } } }
         },
@@ -424,7 +424,8 @@ fn crud_paths() -> Value {
                     "tags": ["matching"],
                     "summary": "Rank a query against an explicit candidate list (no persistence; kind does not gate matching)",
                     "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/MatchRequest" } } } },
-                    "responses": { "200": { "description": "Ranked results (index + MatchResult)" } }
+                    "responses": { "200": { "description": "Ranked results (index + MatchResult)" },
+                        "422": { "description": "More than 1000 candidates, or the query or a candidate is not a valid plan, by create's checks" } }
                 }
             },
             "/api/plans/check-duplicates": {
@@ -433,7 +434,8 @@ fn crud_paths() -> Value {
                     "summary": "Match a query against stored plans",
                     "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Plan" } } } },
                     "responses": { "200": { "description": "Scored matches",
-                        "content": { "application/json": { "schema": { "type": "array", "items": { "$ref": "#/components/schemas/ScoredRef" } } } } } }
+                        "content": { "application/json": { "schema": { "type": "array", "items": { "$ref": "#/components/schemas/ScoredRef" } } } } },
+                        "422": { "description": "The query is not a valid plan, by create's checks" } }
                 }
             },
             "/api/plans/merge": {
@@ -444,7 +446,7 @@ fn crud_paths() -> Value {
                     "responses": {
                         "200": { "description": "The survivor's merged payload + the merged pids" },
                         "404": { "description": "main_pid or duplicate_pid not found" },
-                        "422": { "description": "main_pid and duplicate_pid are equal" }
+                        "422": { "description": "main_pid and duplicate_pid are equal, or the combined plan is not valid by create's checks (for example a list past its cap); nothing is changed" }
                     }
                 }
             },
@@ -551,6 +553,7 @@ pub(crate) fn components() -> Value {
                     "lead_ref": { "type": "string", "nullable": true, "description": "EntityRef person:<id> | worker:<id>" },
                     "parent_ref": { "type": "string", "nullable": true, "description": "Parent plan pid (the containment link; any plan may contain any other; UUID)" },
                     "status": { "type": "string", "nullable": true, "description": "Proposed | Active | OnHold | Completed | Cancelled | {Custom: string}" },
+                    "phase": { "type": "string", "enum": ["Initiating", "Planning", "Executing", "Controlling", "Closing"], "nullable": true, "description": "Change it with PUT /api/plans/{pid}/phase; an edit of an existing plan ignores a different or missing value" },
                     "goals": { "type": "array", "items": { "type": "object", "properties": { "title": { "type": "string" }, "description": { "type": "string", "nullable": true }, "target_date": { "type": "string", "nullable": true }, "status": { "type": "string", "nullable": true } } } },
                     "start_date": { "type": "string", "nullable": true, "description": "ISO-8601 YYYY / YYYY-MM / YYYY-MM-DD" },
                     "target_date": { "type": "string", "nullable": true },
@@ -806,7 +809,7 @@ fn tpc_paths() -> Value {
             "get": {
                 "tags": ["total-project-control"],
                 "summary": "Portfolio triage ranked by DIPP descending, within one currency",
-                "description": "Plans recorded in another currency and plans whose DIPP is undefined are excluded and reported, rather than sorted last as though measured and bad. This service never converts currency.",
+                "description": "Plans recorded in another currency and plans whose DIPP is undefined are excluded and reported, rather than sorted last as though measured and bad. This service never converts currency. Each plan is ranked once, on its newest observation; at most scanned_cap plans are read, the most recently observed first, and truncated is true when any was left out.",
                 "parameters": [
                     { "name": "currency", "in": "query", "required": true, "description": "A three-letter ISO 4217 code, for example EUR, JPY or GBP. No currency is built in: omitting it is a 422.", "schema": { "type": "string" } }
                 ],
@@ -833,7 +836,7 @@ fn financials_paths() -> Value {
                 "responses": {
                     "200": { "description": "Approved: pid and version" },
                     "404": { "description": "Unknown plan" },
-                    "422": { "description": "Bad currency, no periods, a period ending before it starts, a negative planned_minor, or a re-baseline (version > 1) with no reason" }
+                    "422": { "description": "Bad currency, no periods, a period ending before it starts, a negative planned_minor, periods whose total is too large, or a re-baseline (version > 1) with no reason" }
                 }
             },
             "get": {
@@ -848,7 +851,7 @@ fn financials_paths() -> Value {
             "get": {
                 "tags": ["financials"],
                 "summary": "Estimate at completion: EAC = actual cost (AC) + estimate to complete (ETC)",
-                "description": "ETC prefers the plan's latest TPC cost-estimate-to-complete where recorded; failing that, the baseline's own not-yet-elapsed periods, summed — and the response names which source it used. A plan without a baseline and without a TPC observation reports null with no_currency_signal, unchanged by this endpoint existing. Actual cost recorded in a different currency than the forecast's own is disclosed as excluded_other_currency_minor, never merged in. This task does not build a finance connector — actuals still arrive by hand or by a future bulk import.",
+                "description": "ETC prefers the plan's latest TPC cost-estimate-to-complete where recorded; failing that, the baseline's own not-yet-elapsed periods, summed — and the response names which source it used. A plan without a baseline and without a TPC observation reports null with no_currency_signal, unchanged by this endpoint existing. Where the latest baseline's periods total more than the service can hold and no cost-to-complete gives the estimate, absent is unreadable_baseline and the estimate is null. Actual cost recorded in a different currency than the forecast's own is disclosed as excluded_other_currency_minor, never merged in. This task does not build a finance connector — actuals still arrive by hand or by a future bulk import.",
                 "parameters": [plan],
                 "responses": { "200": { "description": "The forecast" }, "404": { "description": "Unknown plan" } }
             }
@@ -857,7 +860,7 @@ fn financials_paths() -> Value {
             "get": {
                 "tags": ["financials"],
                 "summary": "The EAC/ETC forecast rolled over parent_ref from a root plan, one row per currency (?plan=&depth=)",
-                "description": "Reuses the same bounded, cycle-safe containment walk GET /plans/{pid}/rollup already uses, so a depth/node cap or a revisit is disclosed the same way. Currencies are never merged — a subtree spanning two currencies reports two rows, never one sum. A walked plan with neither a baseline nor a TPC observation is counted under no_currency_signal rather than silently missing from the total.",
+                "description": "Reuses the same bounded, cycle-safe containment walk GET /plans/{pid}/rollup already uses, so a depth/node cap or a revisit is disclosed the same way. Currencies are never merged — a subtree spanning two currencies reports two rows, never one sum. A walked plan with neither a baseline nor a TPC observation is counted under no_currency_signal rather than silently missing from the total, and one whose baseline cannot be totalled under unreadable_baseline.",
                 "parameters": [
                     { "name": "plan", "in": "query", "required": true, "schema": { "type": "string", "format": "uuid" } },
                     { "name": "depth", "in": "query", "schema": { "type": "integer", "default": 32, "minimum": 1, "maximum": 32 } }
@@ -1238,7 +1241,7 @@ fn effort_paths() -> Value {
             "get": {
                 "tags": ["effort"],
                 "summary": "Recorded effort against declared capacity, by plan, team or person",
-                "description": "A team or plan figure over fewer than PROJECT_PORTFOLIO_MANAGEMENT_MIN_GROUP_PEOPLE people (default 5) is withheld as small_group, and a figure on less than PROJECT_PORTFOLIO_MANAGEMENT_SUPPRESSION_FLOOR_MINUTES of declared capacity (default 2400) is suppressed; `suppression` in the answer names the two values used. Both are deployment settings, not legal thresholds (WW-1.6). Per-person utilization is served under the five stated obligations (time-based-analysis §7.1): each figure ships beside its numerator, its denominator and the non-working deduction that produced the denominator; the per-person view returns in stable actor order, never sorted by utilization; a person under the suppression floor is withheld rather than reported on noise; and utilization near or above 100% is a warning about the queue, not an achievement. No per-person cycle time, throughput or flow efficiency is served here or derivable from what it returns — that refusal was narrowed, not repealed.",
+                "description": "A team or plan figure over fewer than PROJECT_PORTFOLIO_MANAGEMENT_MIN_GROUP_PEOPLE people (default 5) is withheld as small_group, and a figure on less than PROJECT_PORTFOLIO_MANAGEMENT_SUPPRESSION_FLOOR_MINUTES of declared capacity (default 2400) is suppressed; `suppression` in the answer names the two values used. Both are deployment settings, not legal thresholds (WW-1.6). Per-person utilization is served under the five stated obligations (time-based-analysis §7.1): each figure ships beside its numerator, its denominator and the non-working deduction that produced the denominator; the per-person view returns in stable actor order, never sorted by utilization; a person under the suppression floor is withheld rather than reported on noise; and utilization near or above 100% is a warning about the queue, not an achievement. No per-person cycle time, throughput or flow efficiency is served here or derivable from what it returns — that refusal was narrowed, not repealed. At most 5,000 time entries (and 5,000 non-working periods) are read; truncated is true when there were more.",
                 "parameters": [
                     { "name": "by", "in": "query",
                       "schema": { "type": "string", "enum": ["plan", "team", "person"], "default": "team" } },

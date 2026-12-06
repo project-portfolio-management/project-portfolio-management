@@ -450,6 +450,12 @@ async fn performance(
                 Some("no_weighted_tasks"),
                 Some("a baseline exists, but there is no task to measure percent complete against".to_string()),
             ),
+            super::earned_value::Outcome::Figures { unreadable_currencies, .. } if !unreadable_currencies.is_empty() => (
+                None,
+                None,
+                Some("unreadable_baseline"),
+                Some("a budget baseline's figures cannot be worked out; see /earned-value".to_string()),
+            ),
             super::earned_value::Outcome::Figures { blocks, .. } => match blocks.as_slice() {
                 [(_, _, b)] => (
                     b.spi.bp,

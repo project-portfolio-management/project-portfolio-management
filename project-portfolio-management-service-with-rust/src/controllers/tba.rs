@@ -70,9 +70,6 @@ async fn classes_for(
 /// unbounded query (spec §11).
 const MAX_TASKS: u64 = 1000;
 
-/// Plans scanned to build the containment map for a rollup.
-const MAX_PLANS_SCANNED: u64 = 1000;
-
 /// Per-task transition cap, for the same reason.
 const MAX_TRANSITIONS: u64 = 5000;
 
@@ -610,6 +607,60 @@ fn rollup_attrition(
     })
 }
 
+/// The containment tree under one root, as [`tba::walk_descendants`] reads it.
+pub(crate) struct Subtree {
+    /// Each walked plan's live, visible direct children, in creation order.
+    pub(crate) children: std::collections::BTreeMap<Uuid, Vec<Uuid>>,
+    /// The names of the plans below the root.
+    pub(crate) names: std::collections::HashMap<Uuid, String>,
+}
+
+/// Load the tree under `root` one level at a time, so what is read depends on the tree and not on how many other plans
+/// there are (AU-5). Hidden plans are left out before their children are looked for. It reads one level past
+/// `max_depth` and one plan past `max_nodes`, which is how the walk knows to say `truncated`.
+pub(crate) async fn load_subtree(
+    ctx: &AppContext,
+    scope: &super::plan_access::HiddenScope,
+    root: Uuid,
+    max_nodes: usize,
+    max_depth: usize,
+) -> Result<Subtree> {
+    let hidden = scope.plan_pids();
+    let mut tree = Subtree {
+        children: std::collections::BTreeMap::new(),
+        names: std::collections::HashMap::new(),
+    };
+    let mut seen = std::collections::HashSet::from([root]);
+    let mut frontier = vec![root];
+    for _ in 0..=max_depth.min(max_nodes) {
+        if frontier.is_empty() || seen.len() > max_nodes {
+            break;
+        }
+        // One more than the walk needs to see, and one for the root itself, which a cycle can return: each other plan
+        // has one parent, so it cannot come back.
+        let wanted = max_nodes.saturating_add(2).saturating_sub(seen.len());
+        let rows: Vec<(Uuid, Uuid, String)> = sqlx::query_as(
+            "SELECT pid, parent_pid, name FROM plans
+             WHERE parent_pid = ANY($1) AND pid <> ALL($2) AND deleted_at IS NULL
+             ORDER BY id LIMIT $3",
+        )
+        .bind(&frontier)
+        .bind(&hidden)
+        .bind(i64::try_from(wanted).unwrap_or(i64::MAX))
+        .fetch_all(crate::db::pool(ctx))
+        .await?;
+        frontier = Vec::new();
+        for (pid, parent, name) in rows {
+            tree.children.entry(parent).or_default().push(pid);
+            if seen.insert(pid) {
+                tree.names.insert(pid, name);
+                frontier.push(pid);
+            }
+        }
+    }
+    Ok(tree)
+}
+
 /// `GET /api/plans/{pid}/rollup` — flow across a plan and everything it
 /// contains (spec §15 TBA-9; the `attrition` key is TBA-12).
 ///
@@ -644,28 +695,16 @@ async fn rollup(
     }
     let root = super::governance::find_item(&ctx, &pid).await?;
 
-    // One query for the whole containment map, so the walk costs no
-    // queries at all — a query per level is the N+1 this avoids.
     // Child plans the caller may not see are not part of the rollup they are given.
-    let all = scope.keep(
-        sqlx::query_as::<_, plans::Model>("SELECT * FROM plans WHERE deleted_at IS NULL LIMIT $1")
-            .bind(i64::try_from(MAX_PLANS_SCANNED).unwrap_or(i64::MAX))
-            .fetch_all(crate::db::pool(&ctx))
-            .await?,
-    );
-    let mut children: std::collections::BTreeMap<Uuid, Vec<Uuid>> =
-        std::collections::BTreeMap::new();
-    for plan in &all {
-        if let Some(parent) = plan.parent_pid {
-            children.entry(parent).or_default().push(plan.pid);
-        }
-    }
-    let names: std::collections::HashMap<Uuid, &str> = all
+    let tree = load_subtree(&ctx, &scope, root.pid, tba::MAX_ROLLUP_NODES, depth).await?;
+    let mut name_of: std::collections::HashMap<Uuid, &str> = tree
+        .names
         .iter()
-        .map(|plan| (plan.pid, plan.name.as_str()))
+        .map(|(pid, name)| (*pid, name.as_str()))
         .collect();
+    name_of.insert(root.pid, root.name.as_str());
 
-    let walk = tba::walk_descendants(&children, root.pid, tba::MAX_ROLLUP_NODES, depth);
+    let walk = tba::walk_descendants(&tree.children, root.pid, tba::MAX_ROLLUP_NODES, depth);
     let classes = classes_for(&ctx, root.pid).await;
 
     // Per plan: its own board only. The union is assembled from the
@@ -690,7 +729,7 @@ async fn rollup(
         per_plan.push(serde_json::json!({
             "plan": {
                 "pid": node.pid,
-                "name": names.get(&node.pid).copied().unwrap_or_default(),
+                "name": name_of.get(&node.pid).copied().unwrap_or_default(),
             },
             "depth": node.depth,
             "tasks": summary.tasks,

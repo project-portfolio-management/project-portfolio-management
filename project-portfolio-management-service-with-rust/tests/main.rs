@@ -61,26 +61,33 @@ macro_rules! own_process {
 }
 
 mod otlp_collector;
+mod reparent_lock;
+mod report_limits;
 mod requests;
+mod task_write_races;
 
 mod approvals;
 mod auth_coverage;
 mod availability_acl;
 mod benefit_validation;
+mod board_moves;
 mod break_glass;
 mod capacity_heatmap;
 mod capture_scope;
+mod change_request_baseline;
 #[path = "change_requests.rs"]
 mod change_request_rights;
 mod cli;
 mod controlled_documents;
 mod coverage_config;
 mod cross_plan;
+mod crypto_inventory;
 mod delivery_confidence;
 mod deployment_identity;
 mod director_packs;
 mod domain_coverage;
 mod drum_pipeline;
+mod earned_value_snapshots;
 mod enforcement;
 mod env_coverage;
 mod escalation_rights;

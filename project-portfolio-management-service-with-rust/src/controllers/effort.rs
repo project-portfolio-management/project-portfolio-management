@@ -79,16 +79,6 @@ async fn create_entry(
         ));
     }
 
-    // LT-11: an approved week is locked against new entries.
-    if super::timesheets::week_is_locked(&ctx, &payload.actor_ref, payload.spent_on).await? {
-        return Err(Error::CustomError(
-            axum::http::StatusCode::CONFLICT,
-            axa::error::ErrorDetail::new(
-                "conflict",
-                "that person's week is approved and locked; it cannot take new entries",
-            ),
-        ));
-    }
     // Time counts on the task it names, so that task must be this plan's.
     if let Some(task) = payload.task_pid {
         let known = sqlx::query(
@@ -104,6 +94,16 @@ async fn create_entry(
         }
     }
     let mut tx = crate::db::begin(&ctx).await?;
+    // LT-11: an approved week is locked against new entries, checked under the week's lock.
+    if super::timesheets::week_is_locked(&mut tx, &payload.actor_ref, payload.spent_on).await? {
+        return Err(Error::CustomError(
+            axum::http::StatusCode::CONFLICT,
+            axa::error::ErrorDetail::new(
+                "conflict",
+                "that person's week is approved and locked; it cannot take new entries",
+            ),
+        ));
+    }
     let row_pid: Uuid = sqlx::query_scalar(
         "INSERT INTO time_entries
              (pid, plan_pid, task_pid, actor_ref, spent_on, minutes, category, billable, note, deleted_at)
@@ -171,13 +171,17 @@ async fn effort_rollup(
     headers: HeaderMap,
 ) -> Result<Response> {
     let plan = find_plan(&ctx, &pid).await?;
-    let rows: Vec<time_entries::Model> = sqlx::query_as(
-        "SELECT * FROM time_entries WHERE plan_pid = $1 AND deleted_at IS NULL LIMIT $2",
+    // One row more than the limit, to say whether the totals stop short (AU-24).
+    let mut rows: Vec<time_entries::Model> = sqlx::query_as(
+        "SELECT * FROM time_entries WHERE plan_pid = $1 AND deleted_at IS NULL ORDER BY id LIMIT $2",
     )
     .bind(plan.pid)
-    .bind(MAX_ROWS)
+    .bind(MAX_ROWS + 1)
     .fetch_all(crate::db::pool(&ctx))
     .await?;
+    let limit = usize::try_from(MAX_ROWS).unwrap_or(usize::MAX);
+    let truncated = rows.len() > limit;
+    rows.truncate(limit);
 
     let mut by_actor: std::collections::BTreeMap<String, Vec<time_entries::Model>> =
         std::collections::BTreeMap::new();
@@ -216,6 +220,7 @@ async fn effort_rollup(
         // obligation 4, never the sole ranking key.
         "by_assignee": assignees,
         "by_task": tasks,
+        "truncated": truncated,
         "as_of": crate::datetime::Timestamp::now(),
     });
     let etag = super::etag_of(&body);
@@ -365,6 +370,48 @@ fn declared_minutes(config: Option<&working_time_configs::Model>, window_days: i
         .map_or(0, |total| total / 7)
 }
 
+/// The effort entries since `since` and the non-working periods still running then, each cut at [`MAX_ROWS`], and whether
+/// either was cut.
+async fn capacity_rows(
+    ctx: &AppContext,
+    since: crate::datetime::Date,
+    plan_pid: Option<Uuid>,
+    hidden: Vec<Uuid>,
+) -> Result<(
+    Vec<time_entries::Model>,
+    Vec<non_working_periods::Model>,
+    bool,
+)> {
+    // Hidden plans are left out in the query, so that they do not use up the row limit (AU-24).
+    // One row past each limit, to say whether the figures stop short (AU-37).
+    let mut entries = sqlx::query_as::<_, time_entries::Model>(
+        "SELECT * FROM time_entries
+         WHERE deleted_at IS NULL AND spent_on >= $1 AND ($2::uuid IS NULL OR plan_pid = $2)
+           AND plan_pid <> ALL($4::uuid[])
+         ORDER BY id
+         LIMIT $3",
+    )
+    .bind(since)
+    .bind(plan_pid)
+    .bind(MAX_ROWS + 1)
+    .bind(hidden)
+    .fetch_all(crate::db::pool(ctx))
+    .await?;
+
+    let mut absences: Vec<non_working_periods::Model> = sqlx::query_as(
+        "SELECT * FROM non_working_periods WHERE deleted_at IS NULL AND ends_on >= $1 ORDER BY id LIMIT $2",
+    )
+    .bind(since)
+    .bind(MAX_ROWS + 1)
+    .fetch_all(crate::db::pool(ctx))
+    .await?;
+    let limit = usize::try_from(MAX_ROWS).unwrap_or(usize::MAX);
+    let truncated = entries.len() > limit || absences.len() > limit;
+    entries.truncate(limit);
+    absences.truncate(limit);
+    Ok((entries, absences, truncated))
+}
+
 /// `GET /api/capacity/utilization?by=plan|team|person` — effort against
 /// declared capacity.
 ///
@@ -377,7 +424,7 @@ async fn utilization(
     Query(params): Query<UtilizationParams>,
     headers: HeaderMap,
 ) -> Result<Response> {
-    let scope = super::plan_access::HiddenScope::of(&ctx, &caller).await?;
+    let scope = super::plan_access::HiddenScope::of_totals(&ctx, &caller).await?;
     let by = params.by.unwrap_or_else(|| "team".to_string());
     if !["plan", "team", "person"].contains(&by.as_str()) {
         return Err(unprocessable("by must be plan, team or person"));
@@ -388,33 +435,14 @@ async fn utilization(
         .unwrap_or(DEFAULT_WINDOW_DAYS);
     let since = super::date_before(crate::tz::deployment_today(), window_days, "window_days")?;
 
-    let entries = scope.keep(
-        sqlx::query_as::<_, time_entries::Model>(
-            "SELECT * FROM time_entries
-             WHERE deleted_at IS NULL AND spent_on >= $1 AND ($2::uuid IS NULL OR plan_pid = $2)
-             LIMIT $3",
-        )
-        .bind(since)
-        .bind(params.plan_pid)
-        .bind(MAX_ROWS)
-        .fetch_all(crate::db::pool(&ctx))
-        .await?,
-    );
-
+    let (entries, absences, truncated) =
+        capacity_rows(&ctx, since, params.plan_pid, scope.plan_pids()).await?;
     let config: Option<working_time_configs::Model> = sqlx::query_as(
         "SELECT * FROM working_time_configs WHERE scope_ref IS NULL AND deleted_at IS NULL LIMIT 1",
     )
     .fetch_optional(crate::db::pool(&ctx))
     .await?;
     let declared = declared_minutes(config.as_ref(), window_days);
-
-    let absences: Vec<non_working_periods::Model> = sqlx::query_as(
-        "SELECT * FROM non_working_periods WHERE deleted_at IS NULL AND ends_on >= $1 LIMIT $2",
-    )
-    .bind(since)
-    .bind(MAX_ROWS)
-    .fetch_all(crate::db::pool(&ctx))
-    .await?;
 
     let mut per_person: std::collections::BTreeMap<String, i64> = std::collections::BTreeMap::new();
     for entry in &entries {
@@ -463,6 +491,7 @@ async fn utilization(
                 "person utilization",
             )?,
             "suppression": { "floor_minutes": floor, "min_group_people": min_people },
+            "truncated": truncated,
             "note": "Utilization near or above 100% is a warning about the queue, \
                      not an achievement. No per-person cycle time, throughput or \
                      flow efficiency is served here or derivable from it.",
@@ -476,6 +505,7 @@ async fn utilization(
             )?,
             "people_counted": facts.len(),
             "suppression": { "floor_minutes": floor, "min_group_people": min_people },
+            "truncated": truncated,
         }),
     };
     let etag = super::etag_of(&body);

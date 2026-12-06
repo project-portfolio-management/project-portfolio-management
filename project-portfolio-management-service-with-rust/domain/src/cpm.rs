@@ -208,8 +208,8 @@ impl Kind {
 /// `Snet` / `Fnet` push the **early** dates later; `Snlt` / `Fnlt` bound the
 /// **late** dates, so a node already past them gets **negative float** instead of
 /// being silently moved; `Mso` / `Mfo` pin the node to a date **overriding
-/// logic** — those two are *hard*, and a node whose predecessors force it later
-/// than the pin is flagged `hard_conflict`.
+/// logic** — those two are *hard*, and a node whose pin cannot hold (its predecessors or earliest start force it
+/// later, or for `Mfo` its assignee cannot finish on that day) is flagged `hard_conflict`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "lowercase")]
 pub enum ConstraintKind {
@@ -342,7 +342,8 @@ pub struct NodeResult {
     pub ef_index: i64,
     /// The constraint applied, if any.
     pub constraint: Option<ConstraintKind>,
-    /// A hard constraint pins this node earlier than its predecessors allow.
+    /// A hard constraint's pin cannot hold: predecessors or the earliest start force the work later, or a
+    /// must-finish-on day is not one the work can end on.
     pub hard_conflict: bool,
 }
 
@@ -364,12 +365,22 @@ pub struct CpmResult {
     pub unscheduled: Vec<Unscheduled>,
     /// Edges that touched an unscheduled or unknown node and were not used.
     pub ignored_edges: Vec<Uuid>,
-    /// The latest early finish among scheduled nodes.
+    /// The latest published early finish among scheduled nodes.
     pub project_finish: Option<Date>,
     /// Every critical chain, along driving edges.
     pub chains: Vec<Vec<Uuid>>,
     /// More chains existed than `max_chains`.
     pub chains_truncated: bool,
+}
+
+impl CpmResult {
+    /// Where the work ends, as a business-day position (exclusive). Compare this, not
+    /// [`project_finish`](Self::project_finish), to tell whether the end moved: a final milestone is dated the day
+    /// after the work before it, so one date can stand for two positions.
+    #[must_use]
+    pub fn finish_index(&self) -> Option<i64> {
+        self.nodes.iter().map(|n| n.ef_index).max()
+    }
 }
 
 /// Why the analysis could not run.
@@ -523,6 +534,14 @@ pub fn analyze_with(
     // Target finish index for a date (exclusive end), for a node of duration d.
     let finish_at =
         |date: Date, d: i64| -> Option<i64> { w(date).map(|i| if d > 0 { i + 1 } else { i }) };
+    // An upper bound rounds **back** (AU-9): the last business day on or before `date`, where the index of a day
+    // nobody works is the next one's. As a latest start; `finish_by` is the latest finish.
+    let start_by = |date: Date| -> Option<i64> {
+        w(date).map(|i| if calendar.is_working(date) { i } else { i - 1 })
+    };
+    let finish_by = |date: Date, d: i64| -> Option<i64> {
+        start_by(date).map(|i| if d > 0 { i + 1 } else { i })
+    };
 
     // Forward pass.
     let mut es: Vec<Option<i64>> = vec![None; nodes.len()];
@@ -556,6 +575,8 @@ pub fn analyze_with(
             lower = Some(lower.map_or(bound, |l| l.max(bound)));
         }
         let mut pinned: Option<i64> = None;
+        // Whether the pin was placed backwards from its finish (must-finish-on).
+        let mut backward = false;
         if let Some(c) = nodes[i].constraint {
             let target_start = |date: Date| w(date);
             match c.kind {
@@ -568,12 +589,23 @@ pub fn analyze_with(
                     lower = Some(lower.map_or(b, |l| l.max(b)));
                 }
                 ConstraintKind::Mso => pinned = target_start(c.date),
-                ConstraintKind::Mfo => pinned = finish_at(c.date, d).map(|f| f - d),
+                // Scheduled backwards on the calendar the work runs on (AU-8); finishing anywhere but on the
+                // pinned day means the pin cannot hold.
+                ConstraintKind::Mfo => {
+                    pinned = finish_by(c.date, d).map(|f| {
+                        let (start, finish) = place_backward(i, f, d);
+                        conflict[i] = finish != f;
+                        backward = true;
+                        start
+                    });
+                }
                 ConstraintKind::Snlt | ConstraintKind::Fnlt => {}
             }
         }
         let start = if let Some(p) = pinned {
-            if lower.is_some_and(|l| l > p) {
+            // A backward pin's span may be longer than `d` plan days, so what it must follow is checked against
+            // where it lands, below, not against `lower` (which assumes `d` days in a row).
+            if !backward && lower.is_some_and(|l| l > p) {
                 conflict[i] = true;
             }
             p
@@ -585,6 +617,21 @@ pub fn analyze_with(
             start
         };
         let (s, f) = place_forward(i, start.max(0), d);
+        if backward {
+            let broken = incoming[i].iter().any(|e| {
+                let before = known[&e.pred];
+                let (Some(pes), Some(pef)) = (es[before], ef[before]) else {
+                    return false;
+                };
+                match e.kind {
+                    Kind::Fs => s < pef + e.lag,
+                    Kind::Ss => s < pes + e.lag,
+                    Kind::Ff => f < pef + e.lag,
+                    Kind::Sf => f < pes + e.lag,
+                }
+            });
+            conflict[i] |= broken || planned_idx[i].is_some_and(|anchor| anchor > s);
+        }
         es[i] = Some(s);
         ef[i] = Some(f);
     }
@@ -643,15 +690,17 @@ pub fn analyze_with(
         // Constraints and the deadline bound the LATE dates only.
         if let Some(c) = nodes[i].constraint {
             let b = match c.kind {
-                ConstraintKind::Snlt | ConstraintKind::Mso => w(c.date).map(|x| x + d),
-                ConstraintKind::Fnlt | ConstraintKind::Mfo => finish_at(c.date, d),
+                ConstraintKind::Snlt => start_by(c.date).map(|x| x + d),
+                // A start pinned on a day nobody works is placed on the next one, and bounded the same.
+                ConstraintKind::Mso => w(c.date).map(|x| x + d),
+                ConstraintKind::Fnlt | ConstraintKind::Mfo => finish_by(c.date, d),
                 ConstraintKind::Snet | ConstraintKind::Fnet => None,
             };
             if let Some(b) = b {
                 upper = upper.min(b);
             }
         }
-        if let Some(x) = nodes[i].deadline.and_then(|x| finish_at(x, d)) {
+        if let Some(x) = nodes[i].deadline.and_then(|x| finish_by(x, d)) {
             upper = upper.min(x);
         }
         let (start, finish) = place_backward(i, upper, d);
@@ -752,6 +801,10 @@ pub fn analyze_with(
         }
     }
 
+    // The latest date any task is published to finish on, so a final milestone, dated the day after the work before
+    // it, is not later than its own project (AU-7).
+    let published_finish = results.iter().map(|r| r.early_finish).max();
+
     Ok(CpmResult {
         nodes: results,
         unscheduled: nodes
@@ -765,7 +818,7 @@ pub fn analyze_with(
             })
             .collect(),
         ignored_edges: ignored,
-        project_finish: Some(calendar.date_of(project_finish.max(1) - 1)),
+        project_finish: published_finish,
         chains,
         chains_truncated: truncated,
     })
@@ -1166,6 +1219,117 @@ mod tests {
         assert_eq!(schedule_problems(Some(d(1960, 1, 1)), Some(-1)).len(), 2);
         assert_eq!(schedule_problems(None, Some(3651)).len(), 1);
         assert_eq!(schedule_problems(Some(d(2101, 1, 1)), None).len(), 1);
+    }
+
+    /// AU-7: the published finish is the latest published node finish, a milestone's included.
+    #[test]
+    fn a_project_finishes_no_earlier_than_its_latest_node() {
+        // A sole milestone on Monday 7 December 2026.
+        let week = |n: &[Node], e: &[Edge]| {
+            analyze(n, e, &WorkCalendar::mon_fri(), Options::default()).unwrap()
+        };
+        let r = week(&[anchored(1, 0, d(2026, 12, 7))], &[]);
+        assert_eq!(r.project_finish, Some(d(2026, 12, 7)));
+        // A final milestone after a task is dated the next business day, and so is the project.
+        let n = vec![anchored(1, 5, d(2026, 11, 30)), node(2, 0)];
+        let r = week(&n, &[edge(1, 1, 2, Kind::Fs, 0)]);
+        assert_eq!(get(&r, 2).early_finish, d(2026, 12, 7));
+        assert_eq!(r.project_finish, Some(d(2026, 12, 7)));
+    }
+
+    /// AU-9: an upper bound on a day nobody works means the last working day before it, never the one after.
+    #[test]
+    fn an_upper_bound_on_a_non_working_day_rounds_back() {
+        let (fri, sun, mon) = (d(2026, 12, 4), d(2026, 12, 6), d(2026, 12, 7));
+        let one = |n: Node, cal: &WorkCalendar| {
+            let r = analyze(&[n], &[], cal, Options::default()).unwrap();
+            get(&r, 1).clone()
+        };
+        let week = WorkCalendar::mon_fri();
+        let due = |dur: i64, on: Date| Node {
+            deadline: Some(on),
+            ..anchored(1, dur, mon)
+        };
+        // A task, and a milestone, on Monday against a Sunday deadline are a day late.
+        let n = one(due(1, sun), &week);
+        assert_eq!((n.total_float, n.late_finish), (-1, fri));
+        let n = one(due(0, sun), &week);
+        assert_eq!((n.total_float, n.late_finish), (-1, fri));
+        // A deadline on a working day is that day.
+        let n = one(due(1, mon), &week);
+        assert_eq!((n.total_float, n.late_finish), (0, mon));
+        // A holiday rounds back too.
+        let off = WorkCalendar::new([true, true, true, true, true, false, false], [fri]).unwrap();
+        assert_eq!(one(due(1, sun), &off).late_finish, d(2026, 12, 3));
+        // Finish-no-later-than and start-no-later-than say the same.
+        for kind in [ConstraintKind::Fnlt, ConstraintKind::Snlt] {
+            let n = one(constrained(anchored(1, 1, mon), kind, sun), &week);
+            assert_eq!((n.total_float, n.late_finish), (-1, fri), "{kind:?}");
+        }
+        // Must-finish-on a Sunday pins the work to end on the Friday.
+        let pinned = constrained(anchored(1, 2, d(2026, 11, 30)), ConstraintKind::Mfo, sun);
+        let n = one(pinned, &week);
+        assert_eq!((n.early_start, n.early_finish), (d(2026, 12, 3), fri));
+        assert!(!n.hard_conflict);
+    }
+
+    /// AU-8: a must-finish-on pin is placed backwards on the calendar the work runs on, and says when it cannot hold.
+    #[test]
+    fn a_must_finish_on_pin_is_placed_on_the_assignees_calendar() {
+        let mondays =
+            [WorkCalendar::new([true, false, false, false, false, false, false], []).unwrap()];
+        let two_days = |pin: Date| Node {
+            own_calendar: Some(0),
+            ..constrained(anchored(1, 2, d(2026, 11, 2)), ConstraintKind::Mfo, pin)
+        };
+        let one = |n: Node| {
+            let week = WorkCalendar::mon_fri();
+            let r = analyze_with(&[n], &[], &week, &mondays, Options::default()).unwrap();
+            get(&r, 1).clone()
+        };
+        // Monday-only, two days, to finish on Monday the 7th: the 30th and the 7th.
+        let n = one(two_days(d(2026, 12, 7)));
+        assert_eq!(
+            (
+                n.early_start,
+                n.early_finish,
+                n.hard_conflict,
+                n.total_float
+            ),
+            (d(2026, 11, 30), d(2026, 12, 7), false, 0)
+        );
+        // To finish on a Wednesday they never work: the Monday before, and a conflict.
+        let n = one(two_days(d(2026, 12, 9)));
+        assert_eq!((n.early_finish, n.hard_conflict), (d(2026, 12, 7), true));
+        // Work that may not start before the 1st cannot hold the pin either.
+        let late = Node {
+            planned_start: Some(d(2026, 12, 1)),
+            ..two_days(d(2026, 12, 7))
+        };
+        assert!(one(late).hard_conflict);
+        // A finish-to-finish link that the finish satisfies is no conflict, though the work starts long before it.
+        let linked = |first: Date| {
+            let r = analyze_with(
+                &[anchored(2, 1, first), two_days(d(2026, 12, 7))],
+                &[edge(1, 2, 1, Kind::Ff, 0)],
+                &WorkCalendar::mon_fri(),
+                &mondays,
+                Options::default(),
+            )
+            .unwrap();
+            get(&r, 1).hard_conflict
+        };
+        assert!(!linked(d(2026, 12, 4)), "finishes before the pin");
+        assert!(linked(d(2026, 12, 8)), "finishes after it");
+        // A deadline on a day they do not work counts from their Monday before it (AU-9).
+        let due = Node {
+            own_calendar: Some(0),
+            deadline: Some(d(2026, 12, 9)),
+            ..anchored(1, 1, d(2026, 12, 14))
+        };
+        let n = one(due);
+        assert_eq!(n.late_finish, d(2026, 12, 7));
+        assert!(n.total_float < 0);
     }
 
     #[test]

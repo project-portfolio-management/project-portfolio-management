@@ -500,6 +500,14 @@ async fn seed(
     )
     .await;
     post(format!("/api/plans/{p}/risks"), json!({ "title": format!("{name} risk"), "probability": 4, "impact": 5, "owner_ref": PERSON, "cost_impact_minor": 5000 * scale, "cost_currency": "GBP", "category": "security" })).await;
+    post(format!("/api/plans/{p}/risks"), json!({ "title": format!("{name} debt"), "probability": 2, "impact": 2, "category": "tech_debt" })).await;
+    post(format!("/api/plans/{p}/controls"), json!({ "name": format!("{name} control"), "timing": "feedforward", "metric": "gate_readiness", "target_value": 10_000, "comparator": "at_least", "cadence_days": 7 })).await;
+    // Marked done by the deleted-plan test, which has the database to hand.
+    post(
+        format!("/api/plans/{p}/milestones"),
+        json!({ "name": format!("{name} delivered"), "due": "2026-10-20" }),
+    )
+    .await;
     post(format!("/api/plans/{p}/risks"), json!({ "title": format!("{name} compliance risk"), "probability": 3, "impact": 3, "category": "compliance" })).await;
     post(
         format!("/api/plans/{p}/milestones"),
@@ -508,11 +516,11 @@ async fn seed(
     .await;
     let t: Value = post(format!("/api/plans/{p}/tasks"), json!({ "title": format!("{name} task"), "start_date": "2026-10-05", "duration_days": 4 * scale, "assignee_ref": PERSON, "points": 3 })).await.json();
     let t = t["pid"].as_str().unwrap().to_string();
-    post(
-        format!("/api/plans/{p}/tasks/{t}/assignment"),
-        json!({ "units_percent": 100 }),
-    )
-    .await;
+    request
+        .put(&format!("/api/plans/{p}/tasks/{t}/assignment"))
+        .add_header(who.0.clone(), who.1.clone())
+        .json(&json!({ "units_percent": 100 }))
+        .await;
     let blocked: Value = post(
         format!("/api/plans/{p}/tasks"),
         json!({ "title": format!("{name} blocked") }),
@@ -532,9 +540,9 @@ async fn seed(
         json!({ "person_ref": PERSON, "percent": 50, "role": "Engineer" }),
     )
     .await;
-    post(format!("/api/plans/{p}/time-entries"), json!({ "task_pid": t, "actor_ref": PERSON, "spent_on": "2026-10-06", "minutes": 120 * scale, "category": "work" })).await;
+    post(format!("/api/plans/{p}/time-entries"), json!({ "task_pid": t, "actor_ref": PERSON, "spent_on": project_portfolio_management::tz::deployment_today().to_string(), "minutes": 120 * scale, "category": "work" })).await;
     post("/api/kpis".into(), json!({ "name": format!("{name} kpi"), "direction": "higher_better", "target_value": 90, "red_value": 50, "plan_pid": p })).await;
-    post(format!("/api/plans/{p}/benefits"), json!({ "title": format!("{name} benefit"), "category": "financial", "currency": "GBP", "target_minor": 9000 * scale })).await;
+    post(format!("/api/plans/{p}/benefits"), json!({ "title": format!("{name} benefit"), "category": "cost_saving", "currency": "GBP", "target_minor": 9000 * scale })).await;
     post(
         format!("/api/plans/{p}/gate-reviews"),
         json!({ "gate": "g0_concept", "decision": "approved" }),
@@ -849,6 +857,113 @@ async fn a_private_plan_is_in_no_aggregate_for_a_non_member() {
         assert!(!for_rm.text().contains("CF5 secret task") && !for_rm.text().contains(&secret.plan), "{}", for_rm.text());
         let for_admin = request.get("/api/resource-plan/role-tasks?role=cf5-drill").add_header(admin.0.clone(), admin.1.clone()).await.text();
         assert!(for_admin.contains("CF5 secret task"), "{for_admin}");
+    })
+    .await;
+}
+
+/// What still differs once a plan has come and been deleted, and why that is not a total of its records.
+const AFTER_DELETION_STILL_SHOWN: &[&str] = &[
+    // The series has gained the snapshot the test itself took (its figures are asserted there).
+    "/api/board/trends",
+    // History: what happened stays on the record.
+    "/api/auditor/evidence-pack",
+    "/api/auditor/trail",
+    "/api/compliance/audit/verify",
+    "/api/compliance/records/verify",
+    "/api/plans/audit/recent",
+    "/api/plans/events/recent",
+    "/api/executive/decisions",
+    "/api/board/pack",
+    "/api/compliance/findings",
+    // Records in their own right, which name the plan: whether they should follow it is not decided (tasks.md AU-66).
+    "/api/documents",
+    "/api/reviews",
+];
+
+/// AU-65 (spec §10.3): deleting a plan takes its records out of every total, as if it had never been there. The same
+/// differential method as above, with the plan deleted instead of private.
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (DB_URL); run with `cargo test --test main private_aggregates:: -- --ignored`"]
+async fn a_deleted_plan_is_in_no_total() {
+    axa_test::own_process!();
+    let (keys, kid) = keys_and_kid();
+    // SAFETY: the tests here are `#[serial]`, and each writes the same values.
+    unsafe {
+        std::env::set_var("PROJECT_PORTFOLIO_MANAGEMENT_PASETO_KEYS", keys.to_string());
+        std::env::set_var("PROJECT_PORTFOLIO_MANAGEMENT_REQUIRE_AUTH", "1");
+    }
+    let admin = hdr(&kid, ADMIN, &["admin"]);
+    request::<App, _, _>(|request, ctx| async move {
+        let shared: Value = request
+            .post("/api/objectives")
+            .add_header(admin.0.clone(), admin.1.clone())
+            .json(&json!({ "title": "Shared objective" }))
+            .await
+            .json();
+        let shared = shared["pid"].as_str().unwrap().to_string();
+        let hub: Value = request
+            .post("/api/plans")
+            .add_header(admin.0.clone(), admin.1.clone())
+            .json(&json!({ "kind": "Portfolio", "name": "Hub" }))
+            .await
+            .json();
+        let hub = hub["pid"].as_str().unwrap().to_string();
+        let public = seed(&request, &admin, "Public", 1, &shared, &hub).await;
+        let deliver = || {
+            sqlx::query(
+                "UPDATE milestones SET done = true, done_at = now() WHERE name LIKE '% delivered' AND done = false",
+            )
+            .execute(project_portfolio_management::db::pool(&ctx))
+        };
+        deliver().await.unwrap();
+        let without = capture(&request, &admin, &public.plan, &hub).await;
+        let gone = seed(&request, &admin, "Gone", 2, &shared, &hub).await;
+        deliver().await.unwrap();
+        let with = capture(&request, &admin, &public.plan, &hub).await;
+        // Not vacuous: each of these totals does move when the second plan is there.
+        for path in [
+            "/api/at-a-glance",
+            "/api/capacity/utilization?by=person",
+            "/api/controls/coverage",
+            "/api/executive/benefits",
+            "/api/technology/debt",
+            "/api/technology/flow",
+            "/api/time-reports?group_by=plan",
+        ] {
+            assert_ne!(without[path], with[path], "{path} does not see the seed");
+        }
+        let snapshot = || async {
+            request
+                .post("/api/board/snapshots")
+                .add_header(admin.0.clone(), admin.1.clone())
+                .await
+                .assert_status_ok();
+            let trends: Value = request
+                .get("/api/board/trends")
+                .add_header(admin.0.clone(), admin.1.clone())
+                .await
+                .json();
+            trends["series"].as_array().unwrap().last().unwrap()["body"].clone()
+        };
+        request
+            .delete(&format!("/api/plans/{}", gone.plan))
+            .add_header(admin.0.clone(), admin.1.clone())
+            .await
+            .assert_status_ok();
+        // A snapshot taken now holds the live plans only, as the one before the second plan would have.
+        let stored = snapshot().await;
+        assert_eq!(stored["open_exposure"], 20 + 9 + 4, "{stored}");
+        let after = capture(&request, &admin, &public.plan, &hub).await;
+        let mut changed: Vec<&str> = without
+            .keys()
+            .filter(|path| without[*path] != after[*path])
+            .map(String::as_str)
+            .collect();
+        let mut expected = AFTER_DELETION_STILL_SHOWN.to_vec();
+        changed.sort_unstable();
+        expected.sort_unstable();
+        assert_eq!(changed, expected, "a deleted plan still shows in a total");
     })
     .await;
 }

@@ -352,6 +352,72 @@ const MSPDI: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
 #[tokio::test]
 #[serial]
 #[ignore = "requires PostgreSQL (DB_URL); run with `cargo test -- --ignored`"]
+// AU-78: on a re-import, a value the file gives but that is not imported leaves the stored one.
+async fn a_reimport_keeps_what_it_cannot_read() {
+    super::isolate_search_index();
+    request::<App, _, _>(|request, _ctx| async move {
+        let plan: Value = request.post("/api/plans").json(&json!({ "kind": "Project", "name": "Kept" })).await.json();
+        let p = plan["pid"].as_str().unwrap().to_string();
+        let project = |start: &str, duration: &str, kind: &str, on: &str, deadline: &str| {
+            format!(
+                "<Project xmlns=\"http://schemas.microsoft.com/project\"><Tasks><Task><UID>1</UID><Name>Pour</Name>\
+                 <Start>{start}</Start><Duration>{duration}</Duration><ConstraintType>{kind}</ConstraintType>\
+                 <ConstraintDate>{on}</ConstraintDate><Deadline>{deadline}</Deadline></Task></Tasks></Project>"
+            )
+        };
+        let good = project("2026-10-05T08:00:00", "PT16H0M0S", "4", "2026-10-07T08:00:00", "2026-10-30T17:00:00");
+        let url = format!("/api/plans/{p}/import/mspdi?dry_run=false");
+        let tasks = format!("/api/plans/{p}/tasks");
+        let kept = ["start_date", "duration_days", "deadline"];
+        let constraint = format!("/api/plans/{p}/cpm");
+        request.post(&url).content_type("application/xml").text(good.as_str()).await.assert_status_ok();
+        let first: Value = request.get(&tasks).await.json();
+        assert!(kept.iter().all(|f| !first["tasks"][0][f].is_null()), "{first}");
+        let node: Value = request.get(&constraint).await.json();
+        assert_eq!(node["nodes"][0]["constraint"], "snet", "{node}");
+
+        for bad in [
+            project("soon", "two days", "99", "later", "someday"),
+            project("2026-10-05T08:00:00", "two days", "4", "later", "9999-01-01T17:00:00"),
+            // As late as possible is not supported, and a duration past the column's range cannot be stored.
+            project("2026-10-05T08:00:00", "PT99999999999H0M0S", "1", "", "someday"),
+        ] {
+            let report: Value = request.post(&url).content_type("application/xml").text(bad.as_str()).await.json();
+            assert_eq!(report["tasks_updated"], 1, "{report}");
+            // The import screen has no heading of its own for a deadline: it is a date.
+            for what in ["schedule", "constraint", "date"] {
+                assert!(report["unmapped"].as_array().unwrap().iter().any(|u| u["what"] == what), "{what}: {report}");
+            }
+            let after: Value = request.get(&tasks).await.json();
+            for field in kept {
+                assert_eq!(after["tasks"][0][field], first["tasks"][0][field], "{field}");
+            }
+            let node: Value = request.get(&constraint).await.json();
+            assert_eq!(node["nodes"][0]["constraint"], "snet", "{node}");
+        }
+
+        // A tracker export's due date, the same way.
+        let url = format!("/api/plans/{p}/import/jira?dry_run=false");
+        let csv = |due: &str| format!("Issue key,Summary,Status,Due date\nAB-1,Cure,To Do,{due}\n");
+        let deadline = async || {
+            let all: Value = request.get(&tasks).await.json();
+            all["tasks"].as_array().unwrap().iter().find(|t| t["title"] == "Cure").unwrap()["deadline"].clone()
+        };
+        request.post(&url).content_type("text/csv").text(csv("2026-11-02")).await.assert_status_ok();
+        for bad in ["whenever", "9999-01-01"] {
+            request.post(&url).content_type("text/csv").text(csv(bad)).await.assert_status_ok();
+            assert_eq!(deadline().await, "2026-11-02", "{bad}");
+        }
+        // No due date in the file is the tracker saying there is none.
+        request.post(&url).content_type("text/csv").text(csv("")).await.assert_status_ok();
+        assert_eq!(deadline().await, Value::Null);
+    })
+    .await;
+}
+
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (DB_URL); run with `cargo test -- --ignored`"]
 async fn an_ms_project_file_imports_once_idempotently_and_reports_what_it_dropped() {
     super::isolate_search_index();
     request::<App, _, _>(|request, _ctx| async move {

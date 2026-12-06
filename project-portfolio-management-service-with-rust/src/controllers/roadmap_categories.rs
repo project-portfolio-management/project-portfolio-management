@@ -167,7 +167,11 @@ async fn update(
     )
     .bind(row.id)
     .bind(name.trim())
-    .bind(stored(translations))
+    // Translations the edit does not give are left as stored, even ones that cannot be read (AU-79).
+    .bind(match &b.translations {
+        Some(given) => stored(given),
+        None => row.translations.clone(),
+    })
     .bind(b.active.unwrap_or(row.active))
     .fetch_one(tx.conn())
     .await

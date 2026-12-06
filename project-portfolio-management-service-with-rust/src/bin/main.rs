@@ -24,6 +24,8 @@ use project_portfolio_management::app::App;
 
 #[tokio::main]
 async fn main() -> axa::Result<()> {
+    // First, so every command's connections take it and not the one axa would install (spec PQC-1).
+    project_portfolio_management::tls::install_provider();
     App::run(axa::cli::parse(
         env!("CARGO_PKG_NAME"),
         env!("CARGO_PKG_VERSION"),

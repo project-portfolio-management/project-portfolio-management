@@ -352,7 +352,7 @@ pub(super) async fn capacity(
     caller: MaybeAuthUser,
     Query(params): Query<CapacityParams>,
 ) -> Result<Response> {
-    let scope = super::super::plan_access::HiddenScope::of(&ctx, &caller).await?;
+    let scope = super::super::plan_access::HiddenScope::of_totals(&ctx, &caller).await?;
     let today = crate::tz::deployment_today();
     let from = params.from.unwrap_or(today);
     let to = params.to.unwrap_or_else(|| {

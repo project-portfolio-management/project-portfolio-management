@@ -22,6 +22,8 @@ use base64::Engine;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use ed25519_dalek::SigningKey;
 use project_portfolio_management::app::App;
+use project_portfolio_management::controllers::plans::CHECK_DUPLICATES_CANDIDATE_LIMIT;
+use project_portfolio_management_matcher::Plan;
 use rusty_paseto::core::{Footer, Key, Paseto, PasetoAsymmetricPrivateKey, Payload, Public, V4};
 use serde_json::{Value, json};
 use serial_test::serial;
@@ -276,4 +278,157 @@ async fn denied_reader_never_sees_the_plan_via_list_search_or_check_duplicates()
         std::env::remove_var("PROJECT_PORTFOLIO_MANAGEMENT_ABAC_POLICY");
         std::env::remove_var("PROJECT_PORTFOLIO_MANAGEMENT_PASETO_KEYS");
     }
+}
+
+/// AU-58: candidates the caller cannot see take none of the places a duplicate check scores. More private plans than
+/// the candidate limit, each ranking above the one visible duplicate, must not stop it being found.
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (DB_URL); run with `cargo test --test main list_search_check_duplicates_authz:: -- --ignored`"]
+async fn hidden_candidates_take_no_place_from_a_visible_duplicate() {
+    axa_test::own_process!();
+    let (keys, kid) = keys_and_kid();
+    unsafe {
+        std::env::set_var("PROJECT_PORTFOLIO_MANAGEMENT_REQUIRE_AUTH", "1");
+        std::env::set_var("PROJECT_PORTFOLIO_MANAGEMENT_PASETO_KEYS", keys.to_string());
+        std::env::set_var(
+            "PROJECT_PORTFOLIO_MANAGEMENT_ABAC_POLICY",
+            json!({ "rules": [{ "effect": "allow", "actions": ["write"], "when": { "access": ["write"] } }] })
+                .to_string(),
+        );
+        std::env::set_var(
+            "PROJECT_PORTFOLIO_MANAGEMENT_SEARCH_INDEX_PATH",
+            std::env::temp_dir().join(format!(
+                "ppm-hidden-candidates-index-{}",
+                std::process::id()
+            )),
+        );
+        std::env::set_var("PROJECT_PORTFOLIO_MANAGEMENT_SEARCH_BOOT_REINDEX", "0");
+    }
+
+    request::<App, _, _>(|request, ctx| async move {
+        let (k, v) = auth_header(&mint(&kid, &[("access", &["write"])]));
+        let create = |body: Value| {
+            let (request, k, v) = (&request, k.clone(), v.clone());
+            async move {
+                let r = request.post("/api/plans").add_header(k, v).json(&body).await;
+                assert_eq!(r.status_code(), 200, "{}", r.text());
+                r.json::<Value>()["pid"].as_str().expect("pid").to_string()
+            }
+        };
+        // A name no other test's plan shares.
+        let name = format!("Quillwort Ledger {}", std::process::id());
+        // The name twice ranks these above the visible plan.
+        let mut hidden = Vec::new();
+        for _ in 0..=CHECK_DUPLICATES_CANDIDATE_LIMIT {
+            hidden.push(
+                create(json!({ "name": name, "code": "QUILL-1", "alternate_names": [name] })).await,
+            );
+        }
+        let visible = create(json!({ "name": name, "code": "QUILL-1" })).await;
+        for pid in &hidden {
+            sqlx::query("INSERT INTO plan_access_settings (pid, plan_pid, private, members, created_at, updated_at) VALUES (gen_random_uuid(), $1::uuid, true, '[]', now(), now())")
+                .bind(pid)
+                .execute(project_portfolio_management::db::pool(&ctx))
+                .await
+                .expect("make private");
+        }
+
+        // The case under test: the index alone ranks the visible plan behind the limit.
+        let query: Plan = serde_json::from_value(json!({ "name": name, "code": "QUILL-1" })).expect("query");
+        let first = project_portfolio_management::search::engine()
+            .expect("the index")
+            .candidates(&query, CHECK_DUPLICATES_CANDIDATE_LIMIT)
+            .expect("candidates");
+        assert_eq!(first.len(), CHECK_DUPLICATES_CANDIDATE_LIMIT);
+        assert!(!first.contains(&visible), "the setup no longer ranks it behind");
+
+        let r = request
+            .post("/api/plans/check-duplicates")
+            .add_header(k.clone(), v.clone())
+            .json(&json!({ "name": name, "code": "QUILL-1" }))
+            .await;
+        assert_eq!(r.status_code(), 200, "{}", r.text());
+        let found: Vec<String> = r
+            .json::<Vec<Value>>()
+            .iter()
+            .map(|h| h["pid"].as_str().expect("pid").to_string())
+            .collect();
+        assert_eq!(found, [visible]);
+    })
+    .await;
+}
+
+/// AU-70: a bulk import's duplicate check has the same rule. More private plans than the import's candidate limit, each
+/// ranking above the one visible duplicate, must not let a keyless row be created beside it.
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (DB_URL); run with `cargo test --test main list_search_check_duplicates_authz:: -- --ignored`"]
+async fn hidden_candidates_take_no_place_from_a_visible_duplicate_in_an_import() {
+    axa_test::own_process!();
+    let (keys, kid) = keys_and_kid();
+    let dir = tempfile::tempdir().expect("tempdir");
+    unsafe {
+        std::env::set_var("PROJECT_PORTFOLIO_MANAGEMENT_REQUIRE_AUTH", "1");
+        std::env::set_var("PROJECT_PORTFOLIO_MANAGEMENT_PASETO_KEYS", keys.to_string());
+        std::env::set_var(
+            "PROJECT_PORTFOLIO_MANAGEMENT_ABAC_POLICY",
+            json!({ "rules": [{ "effect": "allow", "actions": ["*"], "when": { "access": ["write"] } }] }).to_string(),
+        );
+        std::env::set_var(
+            "PROJECT_PORTFOLIO_MANAGEMENT_SEARCH_INDEX_PATH",
+            std::env::temp_dir().join(format!("ppm-hidden-import-index-{}", std::process::id())),
+        );
+        std::env::set_var("PROJECT_PORTFOLIO_MANAGEMENT_SEARCH_BOOT_REINDEX", "0");
+        std::env::set_var("PROJECT_PORTFOLIO_MANAGEMENT_ARTIFACT_DIR", dir.path());
+    }
+
+    request::<App, _, _>(|request, ctx| async move {
+        let (k, v) = auth_header(&mint(&kid, &[("access", &["write"])]));
+        let create = |body: Value| {
+            let (request, k, v) = (&request, k.clone(), v.clone());
+            async move {
+                let r = request.post("/api/plans").add_header(k, v).json(&body).await;
+                assert_eq!(r.status_code(), 200, "{}", r.text());
+                r.json::<Value>()["pid"].as_str().expect("pid").to_string()
+            }
+        };
+        let name = format!("Stonecrop Register {}", std::process::id());
+        // The import looks at its 50 best candidates; one more than that ranks above the visible plan.
+        let mut hidden = Vec::new();
+        for _ in 0..=50 {
+            hidden.push(create(json!({ "name": name, "code": "STONE-1", "alternate_names": [name] })).await);
+        }
+        let visible = create(json!({ "name": name, "code": "STONE-1" })).await;
+        for pid in &hidden {
+            sqlx::query("INSERT INTO plan_access_settings (pid, plan_pid, private, members, created_at, updated_at) VALUES (gen_random_uuid(), $1::uuid, true, '[]', now(), now())")
+                .bind(pid)
+                .execute(project_portfolio_management::db::pool(&ctx))
+                .await
+                .expect("make private");
+        }
+        let query: Plan = serde_json::from_value(json!({ "name": name, "code": "STONE-1" })).expect("query");
+        let first = project_portfolio_management::search::engine()
+            .expect("the index")
+            .candidates(&query, 50)
+            .expect("candidates");
+        assert!(!first.contains(&visible), "the setup no longer ranks it behind");
+
+        let row = json!({ "name": name, "code": "STONE-1" }).to_string();
+        let queued = request
+            .post("/api/plans/import?format=jsonl&on_keyless=review")
+            .add_header(k.clone(), v.clone())
+            .content_type("text/plain")
+            .bytes(axum::body::Bytes::from(row));
+        let queued = queued.await;
+        assert_eq!(queued.status_code(), 202, "{}", queued.text());
+        let id = queued.json::<Value>()["job_id"].as_str().expect("job").to_string();
+        let job: Value = request
+            .get(&format!("/api/plans/import/{id}"))
+            .add_header(k, v)
+            .await
+            .json();
+        assert_eq!((job["counts"]["queued_for_review"].as_i64(), job["counts"]["created"].as_i64()), (Some(1), Some(0)), "{job}");
+    })
+    .await;
 }

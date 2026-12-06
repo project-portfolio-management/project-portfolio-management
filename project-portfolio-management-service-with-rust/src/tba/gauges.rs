@@ -53,6 +53,8 @@ pub struct FlowMetricSet {
     pub suppressed_plans: usize,
     /// Plans dropped because the series cap was reached.
     pub dropped_plans: usize,
+    /// Plans with tasks that the pass did not read, because it stops at a number of plans.
+    pub unscanned_plans: usize,
 }
 
 /// FIG-2: the plans dropped when fewer are eligible than the cap.
@@ -127,5 +129,7 @@ pub fn flow_metric_rows(
             .collect(),
         suppressed_plans: suppressed,
         dropped_plans: dropped,
+        // The caller read the samples, so only it knows; it sets this after.
+        unscanned_plans: 0,
     }
 }

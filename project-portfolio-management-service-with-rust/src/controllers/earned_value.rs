@@ -141,11 +141,14 @@ pub(crate) enum Outcome {
         /// Plan-wide default percent-complete method used for tasks without their own.
         default: DefaultMethod,
         /// Computed percent complete for the plan, including which tasks were counted or unweighted.
-        pc: ev::PercentComplete,
+        pc: Box<ev::PercentComplete>,
         /// Per-block figures as (currency, baseline version, block); currencies are never merged.
         blocks: Vec<(String, i32, ev::Block)>,
         /// Currencies that have spend or budget lines but no phased baseline, listed so they are not silently omitted.
         unbaselined_currencies: Vec<String>,
+        /// Currencies with a baseline whose figures cannot be worked out (no periods, or a total too large), so they
+        /// have no block (AU-39).
+        unreadable_currencies: Vec<String>,
     },
 }
 
@@ -230,6 +233,7 @@ pub(crate) async fn compute_with(
             .await?
     };
     let mut blocks = Vec::new();
+    let mut unreadable = Vec::new();
     for b in seen {
         let periods = periods_of(ctx, b.pid).await?;
         let budget_ac = super::or_overflow(
@@ -257,22 +261,25 @@ pub(crate) async fn compute_with(
                 "actual and labour cost",
             )?),
         };
-        if let Some(block) = ev::block(&periods, pc.numerator, pc.denominator, ac, as_of) {
-            blocks.push((b.currency.clone(), b.version, block));
+        match ev::block(&periods, pc.numerator, pc.denominator, ac, as_of) {
+            Some(block) => blocks.push((b.currency.clone(), b.version, block)),
+            None => unreadable.push(b.currency.clone()),
         }
     }
+    unreadable.sort();
     let mut unbaselined: Vec<String> = lines
         .iter()
         .map(|(currency, _)| currency.clone())
-        .filter(|c| !blocks.iter().any(|(bc, _, _)| bc == c))
+        .filter(|c| !blocks.iter().any(|(bc, _, _)| bc == c) && !unreadable.contains(c))
         .collect();
     unbaselined.sort();
     unbaselined.dedup();
     Ok(Outcome::Figures {
         default,
-        pc,
+        pc: Box::new(pc),
         blocks,
         unbaselined_currencies: unbaselined,
+        unreadable_currencies: unreadable,
     })
 }
 
@@ -338,6 +345,7 @@ async fn earned_value(
             pc,
             blocks,
             unbaselined_currencies,
+            unreadable_currencies,
         } => serde_json::json!({
             "plan_pid": plan.pid,
             "as_of": as_of,
@@ -349,6 +357,7 @@ async fn earned_value(
                 v
             }).collect::<Vec<_>>(),
             "unbaselined_currencies": unbaselined_currencies,
+            "unreadable_currencies": unreadable_currencies,
             "ac_source": source.token(),
             "note": "Measured as of today: actuals carry no date and intermediate task progress is not stored by date, so the past is not reconstructed. Planned value is linear within each baseline period. Percent complete is physical (work finished), not elapsed time. Cost per currency is never added across currencies. Actual cost defaults to the recorded budget-line actuals; ac=labour uses recorded labour cost (time entries x the rate in force, rate stored) and ac=both adds the two, which is only right when the budget lines do not already include labour. A currency with no recorded labour has no actual cost (null), never zero. The forecast, S-curve, snapshots and portfolio figures still use budget-line actuals.",
         }),
@@ -595,23 +604,42 @@ async fn forecast(State(ctx): State<AppContext>, Path(pid): Path<String>) -> Res
             serde_json::json!({ "plan_pid": plan.pid, "as_of": as_of, "forecasts": null,
             "absent": "no_weighted_tasks", "reason": "nothing to measure percent complete against, so no forecast" })
         }
-        Outcome::Figures { blocks, .. } => {
-            let own = super::financials::forecast_of(&ctx, plan.pid).await?;
+        Outcome::Figures {
+            blocks,
+            unreadable_currencies,
+            ..
+        } => {
+            // The plan's own forecast is in its newest baseline's currency, and sums that baseline. With no figures for
+            // that currency there is no block to give it to, and its sums may not fit, so it is not asked for.
+            let newest: Option<String> = sqlx::query_scalar(
+                "SELECT currency FROM budget_baselines WHERE plan_pid = $1 ORDER BY version DESC LIMIT 1",
+            )
+            .bind(plan.pid)
+            .fetch_optional(crate::db::pool(&ctx))
+            .await?;
+            let own = if newest.is_some_and(|c| unreadable_currencies.contains(&c)) {
+                None
+            } else {
+                Some(super::financials::forecast_of(&ctx, plan.pid).await?)
+            };
             let forecasts: Vec<serde_json::Value> = blocks
                 .iter()
                 .map(|(cur, ver, b)| {
                     // Only a real estimate counts as bottom-up (a TPC cost-estimate-to-complete).
                     // The baseline's not-yet-elapsed periods is a schedule-driven fallback, not
                     // someone re-estimating, so it is not offered as one.
-                    let bottom_up = (own.currency.as_deref() == Some(cur.as_str())
-                        && own.etc_source == Some(crate::financials::EtcSource::Tpc))
-                    .then_some(own.estimate_at_completion_minor)
-                    .flatten();
+                    let bottom_up = own.as_ref().and_then(|own| {
+                        (own.currency.as_deref() == Some(cur.as_str())
+                            && own.etc_source == Some(crate::financials::EtcSource::Tpc))
+                        .then_some(own.estimate_at_completion_minor)
+                        .flatten()
+                    });
                     forecast_view(cur, *ver, b, bottom_up, &t)
                 })
                 .collect();
             serde_json::json!({
                 "plan_pid": plan.pid, "as_of": as_of, "forecasts": forecasts,
+                "unreadable_currencies": unreadable_currencies,
                 "thresholds": { "values": t, "source": if defaulted { "default" } else { "PROJECT_PORTFOLIO_MANAGEMENT_EV_THRESHOLDS" } },
                 "note": "Every EAC names its formula; none is the answer, because which is right depends on whether past overruns will continue. `recommended` is a stated rule, and the others are returned beside it. A TCPI above 1.00 means the remaining work must be done more efficiently than the work so far; a target already spent is budget_exhausted, not infinity. Currencies are never added together.",
             })
@@ -621,12 +649,21 @@ async fn forecast(State(ctx): State<AppContext>, Path(pid): Path<String>) -> Res
 }
 
 /// Record today's figures for a plan (one row per currency; a second call the
-/// same day replaces the first). Returns how many currencies were recorded.
-pub(crate) async fn snapshot_plan(ctx: &AppContext, plan: Uuid) -> Result<usize> {
+/// same day replaces the first). Returns how many currencies were recorded. The
+/// currencies commit together or not at all (AU-25). Also returns the currencies whose figures could not be worked out.
+pub(crate) async fn snapshot_plan(ctx: &AppContext, plan: Uuid) -> Result<(usize, Vec<String>)> {
     let today = crate::tz::deployment_today();
-    let Outcome::Figures { blocks, .. } = compute(ctx, plan, today).await? else {
-        return Ok(0);
+    let Outcome::Figures {
+        mut blocks,
+        unreadable_currencies,
+        ..
+    } = compute(ctx, plan, today).await?
+    else {
+        return Ok((0, Vec::new()));
     };
+    // Written in currency order, so two snapshots of one plan take their rows in the same order.
+    blocks.sort_by(|a, b| a.0.cmp(&b.0));
+    let mut tx = crate::db::begin(ctx).await?;
     // One statement per currency, so two snapshots on the same day cannot race into a
     // unique-index error: the second replaces the first (CQ-11).
     let now: crate::datetime::OffsetDateTime = crate::datetime::Timestamp::now().into();
@@ -651,10 +688,11 @@ pub(crate) async fn snapshot_plan(ctx: &AppContext, plan: Uuid) -> Result<usize>
         .bind(b.ev_minor)
         .bind(b.ac_minor)
         .bind(now)
-        .execute(crate::db::pool(ctx))
+        .execute(tx.conn())
         .await?;
     }
-    Ok(blocks.len())
+    tx.commit().await?;
+    Ok((blocks.len(), unreadable_currencies))
 }
 
 /// Snapshot every plan that has a baseline and no snapshot yet today. The
@@ -662,15 +700,18 @@ pub(crate) async fn snapshot_plan(ctx: &AppContext, plan: Uuid) -> Result<usize>
 ///
 /// # Errors
 ///
-/// Propagates database errors from finding the plans.
+/// Propagates database errors from finding the plans. A plan that cannot be recorded does not stop the others;
+/// the pass then ends with an error naming each such plan.
 pub async fn snapshot_all(ctx: &AppContext) -> Result<usize> {
     let today = crate::tz::deployment_today();
-    let with_baseline: std::collections::BTreeSet<Uuid> =
-        sqlx::query_scalar::<_, Uuid>("SELECT plan_pid FROM budget_baselines")
-            .fetch_all(crate::db::pool(ctx))
-            .await?
-            .into_iter()
-            .collect();
+    let with_baseline: std::collections::BTreeSet<Uuid> = sqlx::query_scalar::<_, Uuid>(
+        "SELECT b.plan_pid FROM budget_baselines b
+             JOIN plans p ON p.pid = b.plan_pid AND p.deleted_at IS NULL",
+    )
+    .fetch_all(crate::db::pool(ctx))
+    .await?
+    .into_iter()
+    .collect();
     let done: std::collections::BTreeSet<Uuid> = sqlx::query_scalar::<_, Uuid>(
         "SELECT plan_pid FROM earned_value_snapshots WHERE as_of = $1",
     )
@@ -680,8 +721,26 @@ pub async fn snapshot_all(ctx: &AppContext) -> Result<usize> {
     .into_iter()
     .collect();
     let mut n = 0;
+    let mut failed = Vec::new();
     for plan in with_baseline.difference(&done) {
-        n += snapshot_plan(ctx, *plan).await.unwrap_or(0);
+        match snapshot_plan(ctx, *plan).await {
+            Ok((recorded, unreadable)) => {
+                n += recorded;
+                if !unreadable.is_empty() {
+                    failed.push(format!("{plan}: no figures for {}", unreadable.join(", ")));
+                }
+            }
+            Err(err) => failed.push(format!("{plan}: {err}")),
+        }
+    }
+    if !failed.is_empty() {
+        // The count is complete; the list is cut, so a widespread fault stays one readable line.
+        let count = failed.len();
+        failed.truncate(10);
+        return Err(Error::string(&format!(
+            "recorded {n}; not recorded for {count} plan(s), the first being: {}",
+            failed.join("; ")
+        )));
     }
     Ok(n)
 }
@@ -690,9 +749,10 @@ pub async fn snapshot_all(ctx: &AppContext) -> Result<usize> {
 #[debug_handler]
 async fn snapshot(State(ctx): State<AppContext>, Path(pid): Path<String>) -> Result<Response> {
     let plan = super::governance::find_item(&ctx, &pid).await?;
-    let n = snapshot_plan(&ctx, plan.pid).await?;
+    let (n, unreadable) = snapshot_plan(&ctx, plan.pid).await?;
     format::json(
-        serde_json::json!({ "plan_pid": plan.pid, "as_of": crate::tz::deployment_today(), "snapshotted": n }),
+        serde_json::json!({ "plan_pid": plan.pid, "as_of": crate::tz::deployment_today(), "snapshotted": n,
+                                     "unreadable_currencies": unreadable }),
     )
 }
 
@@ -727,9 +787,11 @@ async fn series(
         }
     }
     let mut curves = Vec::new();
+    let mut unreadable = Vec::new();
     for b in seen {
         let periods = periods_of(&ctx, b.pid).await?;
-        let Some(start) = ev::baseline_start(&periods) else {
+        let (Some(start), Some(bac)) = (ev::baseline_start(&periods), ev::bac(&periods)) else {
+            unreadable.push(b.currency.clone());
             continue;
         };
         let mine: Vec<&earned_value_snapshots::Model> =
@@ -761,12 +823,16 @@ async fn series(
             })
             .collect();
         curves.push(serde_json::json!({
-            "currency": b.currency, "baseline_version": b.version, "bac_minor": super::or_overflow(ev::bac(&periods), "budget at completion")?,
+            "currency": b.currency, "baseline_version": b.version, "bac_minor": bac,
             "snapshots": mine.len(), "points": points,
         }));
     }
     if p.format.as_deref() == Some("csv") {
         let mut out = String::from("currency,date,pv_minor,ev_minor,ac_minor\n");
+        // A currency with no figures keeps one row, empty past its code, so the file does not just lack it.
+        for currency in &unreadable {
+            let _ = writeln!(out, "{currency},,,,");
+        }
         for c in &curves {
             for pt in c["points"].as_array().into_iter().flatten() {
                 let cell = |k: &str| pt[k].as_i64().map_or(String::new(), |n| n.to_string());
@@ -796,6 +862,7 @@ async fn series(
     format::json(serde_json::json!({
         "plan_pid": plan.pid,
         "curves": curves,
+        "unreadable_currencies": unreadable,
         "note": "The planned-value curve is the whole baseline. Earned value and actual cost appear only on the days a snapshot was recorded (daily by the scheduler, or POST …/earned-value/snapshot): they carry no date at source, so the past cannot be reconstructed and is never filled in between.",
     }))
 }
@@ -840,7 +907,7 @@ pub(crate) async fn rollup_over(
     t: &Thresholds,
     source: AcSource,
     bac_thresholds: Option<&std::collections::BTreeMap<String, i64>>,
-) -> Result<(Vec<serde_json::Value>, usize)> {
+) -> Result<(Vec<serde_json::Value>, usize, usize)> {
     let mut totals = std::collections::BTreeMap::new();
     let mut eac: std::collections::BTreeMap<String, (i64, usize)> =
         std::collections::BTreeMap::new();
@@ -849,9 +916,16 @@ pub(crate) async fn rollup_over(
         std::collections::BTreeSet<&'static str>,
     > = std::collections::BTreeMap::new();
     let mut without = 0_usize;
+    // Plans with a baselined currency that has no figures, so the totals below are short of it (AU-39).
+    let mut left_out = 0_usize;
     for plan in plans {
         match compute_with(ctx, *plan, as_of, source).await? {
-            Outcome::Figures { blocks, .. } => {
+            Outcome::Figures {
+                blocks,
+                unreadable_currencies,
+                ..
+            } => {
+                left_out += usize::from(!unreadable_currencies.is_empty());
                 for (cur, _, b) in &blocks {
                     super::or_overflow(
                         evm::add(
@@ -919,7 +993,7 @@ pub(crate) async fn rollup_over(
             })
         })
         .collect();
-    Ok((currencies, without))
+    Ok((currencies, without, left_out))
 }
 
 /// `GET /api/plans/{pid}/earned-value/rollup` — the plan and everything beneath it,
@@ -941,11 +1015,12 @@ async fn rollup(
         .filter(|p| readable.contains(p))
         .copied()
         .collect();
-    let (currencies, without) =
+    let (currencies, without, left_out) =
         rollup_over(&ctx, &plans, as_of, &t, AcSource::BudgetLines, None).await?;
     format::json(serde_json::json!({
         "root_plan_pid": root.pid, "as_of": as_of, "currencies": currencies,
         "plans_without_figures": without,
+        "plans_with_a_currency_left_out": left_out,
         "thresholds": { "values": t, "source": if defaulted { "default" } else { "PROJECT_PORTFOLIO_MANAGEMENT_EV_THRESHOLDS" } },
         "note": "Summed per currency, never across currencies. A partial cost (some plans with no recorded cost) gives no CPI rather than a flattering one. Plans you cannot read are not included.",
     }))
@@ -1024,10 +1099,16 @@ pub(crate) async fn portfolio_section(
             out.push(entry);
             continue;
         }
-        let (currencies, without) = rollup_over(ctx, &plans, as_of, &t, source, Some(&bac)).await?;
+        let (currencies, without, left_out) =
+            rollup_over(ctx, &plans, as_of, &t, source, Some(&bac)).await?;
         entry["plans_without_figures"] = without.into();
+        entry["plans_with_a_currency_left_out"] = left_out.into();
         entry["method"] = "evm".into();
-        if currencies.is_empty() {
+        if currencies.is_empty() && left_out > 0 {
+            entry["state"] = "unreadable_baseline".into();
+            entry["reason"] =
+                "the programme has budget baselines whose figures cannot be worked out".into();
+        } else if currencies.is_empty() {
             entry["state"] = "no_baseline".into();
             entry["reason"] = "no plan in the programme has a phased budget baseline with something to measure percent complete against, so there are no earned-value figures".into();
         } else {

@@ -97,17 +97,22 @@ async fn role_tasks(
     .bind(&q.role)
     .fetch_all(crate::db::pool(&ctx))
     .await?;
+    let scope = super::plan_access::HiddenScope::of(&ctx, &caller).await?;
+    // Tasks the caller cannot be shown (a private or deleted plan) sort last, so that they do not use up the row limit
+    // before visible ones (AU-38). They are still read, up to the limit, to be counted as omitted.
     let mut rows: Vec<tasks::Model> = if people.is_empty() {
         Vec::new()
     } else {
         sqlx::query_as(
-            "SELECT * FROM tasks
-             WHERE assignee_ref = ANY($1) AND deleted_at IS NULL AND done_at IS NULL
-             ORDER BY id
+            "SELECT t.* FROM tasks t
+             LEFT JOIN plans p ON p.pid = t.plan_pid AND p.deleted_at IS NULL
+             WHERE t.assignee_ref = ANY($1) AND t.deleted_at IS NULL AND t.done_at IS NULL
+             ORDER BY (p.pid IS NULL OR t.plan_pid = ANY($3)), t.id
              LIMIT $2",
         )
         .bind(&people)
         .bind(i64::try_from(ROW_CAP + 1).unwrap_or(i64::MAX))
+        .bind(scope.plan_pids())
         .fetch_all(crate::db::pool(&ctx))
         .await?
     };
@@ -145,7 +150,7 @@ async fn role_tasks(
         "tasks": shown,
         "omitted_unreadable": rows.len() - shown,
         "truncated": truncated,
-        "note": "Open (not done) tasks assigned to the people whose primary role this is, in plans the caller can read; tasks in other plans are counted in omitted_unreadable and not shown. At most 500 tasks are read.",
+        "note": "Open (not done) tasks assigned to the people whose primary role this is, in plans the caller can read; tasks in other plans are not shown. At most 500 tasks are read, those of private and deleted plans last; omitted_unreadable counts the unshown among those read.",
     }))
 }
 

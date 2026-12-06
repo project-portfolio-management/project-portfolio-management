@@ -256,14 +256,23 @@ async fn edit_one_inner(
     if *due != Change::Keep {
         super::task_relations::check_due_change(ctx, pid, due.apply(task.due_date)).await?;
     }
+    // The change and its audit row are one change: an item whose audit row cannot be written is refused.
+    // The task is read again under its row lock: a field left alone keeps what it holds now (AU-27).
+    let mut tx = crate::db::begin(ctx).await?;
+    let task: tasks::Model = sqlx::query_as(
+        "SELECT * FROM tasks WHERE id = $1 AND plan_pid = $2 AND deleted_at IS NULL FOR UPDATE",
+    )
+    .bind(task.id)
+    .bind(task.plan_pid)
+    .fetch_optional(tx.conn())
+    .await?
+    .ok_or_else(|| ItemErr::Refused("unknown task".to_string()))?;
     let (new_assignee, new_due, new_component) = (
         assignee.apply(task.assignee_ref.clone()),
         due.apply(task.due_date),
         component.apply(task.component_pid),
     );
     let new_start = edit.start.apply(task.start_date);
-    // The change and its audit row are one change: an item whose audit row cannot be written is refused.
-    let mut tx = crate::db::begin(ctx).await?;
     // `fetch_one`: an update that finds no row is an error, as before SQ-1.
     sqlx::query_scalar::<_, i32>(
         "UPDATE tasks SET assignee_ref = $1, due_date = $2, start_date = $3, component_pid = $4

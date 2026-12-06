@@ -21,7 +21,8 @@ use std::collections::{HashMap, HashSet};
 use serde::Serialize;
 use uuid::Uuid;
 
-use crate::cpm::Edge;
+use crate::cpm::{Edge, WorkCalendar};
+use crate::datetime::Date;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
@@ -205,6 +206,17 @@ pub fn feeding_chains(
     out
 }
 
+/// The date `days` business days past the chain's finish as published (a milestone's own date included).
+#[must_use]
+pub fn finish_with_buffer(calendar: &WorkCalendar, chain_finish: Date, days: i64) -> Date {
+    calendar.date_of(
+        calendar
+            .index_of(chain_finish)
+            .unwrap_or(0)
+            .saturating_add(days),
+    )
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -293,6 +305,23 @@ mod tests {
         let f = feeding_chains(&[id(10), id(11), id(12)], &nodes, &edges, &dur);
         assert_eq!(f.len(), 1);
         assert_eq!(f[0].joins, id(11));
+    }
+
+    /// AU-7: the buffer is counted from the chain's published finish, which for a milestone is its own date.
+    #[test]
+    fn the_buffer_is_counted_from_the_published_finish() {
+        let cal = WorkCalendar::mon_fri();
+        let d = |day| Date::from_ymd_opt(2026, 12, day).unwrap();
+        assert_eq!(
+            finish_with_buffer(&cal, d(4), 2),
+            d(8),
+            "Friday and two days"
+        );
+        assert_eq!(
+            finish_with_buffer(&cal, d(7), 0),
+            d(7),
+            "a milestone, no buffer"
+        );
     }
 
     #[test]

@@ -1058,7 +1058,7 @@ async fn portfolio_coverage(
     caller: MaybeAuthUser,
     headers: HeaderMap,
 ) -> Result<Response> {
-    let scope = super::plan_access::HiddenScope::of(&ctx, &caller).await?;
+    let scope = super::plan_access::HiddenScope::of_totals(&ctx, &caller).await?;
     let rows = scope.keep(
         sqlx::query_as::<_, controls::Model>("SELECT * FROM controls WHERE deleted_at IS NULL")
             .fetch_all(crate::db::pool(&ctx))

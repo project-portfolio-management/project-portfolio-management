@@ -337,6 +337,16 @@ async fn import(
     let hidden = super::plan_access::HiddenScope::of(&ctx, &caller)
         .await?
         .plan_pids();
+    // Likewise which plans the caller reads in full, by the stage the read decision turns on. A stage not listed (one
+    // first used after this request, too) counts as redacted, so the stored lead is kept.
+    let stages: Vec<Option<String>> =
+        sqlx::query_scalar("SELECT DISTINCT stage FROM plans WHERE deleted_at IS NULL")
+            .fetch_all(crate::db::pool(&ctx))
+            .await?;
+    let unmasked: Vec<Option<String>> = stages
+        .into_iter()
+        .filter(|stage| !super::plans::shown_masked(&caller, stage.as_deref()))
+        .collect();
     // The job row and the audit row of its request are one change.
     let mut tx = crate::db::begin(&ctx).await?;
     let job = new_job(
@@ -345,7 +355,7 @@ async fn import(
         format,
         key,
         caller.actor(),
-        serde_json::json!({ "on_keyless": on_keyless, "hidden_plans": hidden }),
+        serde_json::json!({ "on_keyless": on_keyless, "hidden_plans": hidden, "unmasked_stages": unmasked }),
         Some(source.pid),
     )
     .await?;
@@ -472,6 +482,15 @@ async fn export(
         .map(|p| p.pid)
         .collect();
     let readable = readable_plans(&ctx, &caller, &live).await;
+    // A failed lookup would queue an export of nothing: refuse before the job exists (AU-83).
+    if super::plan_access::lookup_failed() {
+        return Ok(super::problem(
+            axum::http::StatusCode::SERVICE_UNAVAILABLE,
+            "unavailable",
+            "could not check who may see this; try again",
+        )
+        .into_response());
+    }
     // A soft-deleted plan is only reachable with the destructive right, which
     // was required above; a live one must be readable by this caller.
     let pids: Vec<Uuid> = candidates
@@ -1093,7 +1112,21 @@ struct ImportRun<'a> {
     job_pid: Uuid,
     /// The plans hidden from whoever asked.
     hidden: std::collections::HashSet<Uuid>,
+    /// The stages whose plans whoever asked reads in full; `None` for a job queued before this was recorded.
+    unmasked_stages: Option<Vec<Option<String>>>,
 }
+
+impl ImportRun<'_> {
+    /// Whether whoever asked is shown this plan redacted.
+    fn shown_masked(&self, plan: &PlanModel) -> bool {
+        self.unmasked_stages
+            .as_ref()
+            .is_some_and(|stages| !stages.contains(&plan.stage))
+    }
+}
+
+/// How many of the index's candidates, hidden ones not counted, an imported row is scored against.
+const IMPORT_CANDIDATE_LIMIT: usize = 50;
 
 /// Error from a single imported row, unified at [`process_row`]'s boundary.
 enum RowErr {
@@ -1218,17 +1251,16 @@ async fn process_row_inner(
     }
     if let Some(model) = existing {
         let current = model.to_plan()?;
+        // A row from a masked export must not store the mask.
+        let mut restored = plan.clone();
+        crate::privacy::restore_masked(&current, &mut restored, run.shown_masked(&model));
+        // Nor does a row move the phase, so a row differing only in that is unchanged.
+        restored.phase = model.phase_to_keep();
+        let plan = &restored;
         if serde_json::to_value(&current).ok() == serde_json::to_value(plan).ok() {
             return Ok(RowOutcome::Unchanged);
         }
-        if let Err(e) = super::plans::check_no_cycle(ctx, Some(model.pid), plan).await {
-            return Err(RowErr::Row {
-                field: "parent_ref",
-                code: "cycle",
-                message: text_of(&e),
-            });
-        }
-        streaming::update_and_emit(ctx, model, plan, run.actor).await?;
+        update_row(ctx, model, &current, plan, run.actor).await?;
         return Ok(RowOutcome::Updated);
     }
     if let Err(e) = super::plans::check_no_cycle(ctx, None, plan).await {
@@ -1245,16 +1277,23 @@ async fn process_row_inner(
                 "the search index is unavailable, so duplicates cannot be checked".into(),
             ));
         };
+        // A title must not find a hidden plan here either: held or created, the answer is the one no match gives. They
+        // are dropped before the limit, so they take no place from a duplicate that is visible (AU-70).
         let candidates = index
-            .candidates(plan, 50)
+            // Hidden plans can take at most as many places as there are of them.
+            .candidates(
+                plan,
+                super::plans::CHECK_DUPLICATES_CANDIDATE_SCAN
+                    .min(IMPORT_CANDIDATE_LIMIT + run.hidden.len()),
+            )
             .map_err(|e| RowErr::SearchUnavailable(e.to_string()))?;
         let pids: Vec<Uuid> = candidates
             .iter()
             .filter_map(|s| Uuid::parse_str(s).ok())
+            .filter(|pid| !run.hidden.contains(pid))
+            .take(IMPORT_CANDIDATE_LIMIT)
             .collect();
-        let mut rows = PlanModel::find_by_pids(ctx, &pids).await?;
-        // A title must not find a hidden plan here either: held or created, the answer is the one no match gives.
-        rows.retain(|r| !run.hidden.contains(&r.pid));
+        let rows = PlanModel::find_by_pids(ctx, &pids).await?;
         let engine = MatchingEngine::new(MatchConfig::default());
         let mut hits = Vec::new();
         for r in &rows {
@@ -1288,6 +1327,58 @@ async fn process_row_inner(
     }
     streaming::create_and_emit(ctx, plan, run.actor).await?;
     Ok(RowOutcome::Created)
+}
+
+/// Writes an imported row over a stored plan. A row that changes the parent is checked and written under the
+/// reparenting lock (AU-75).
+async fn update_row(
+    ctx: &AppContext,
+    model: PlanModel,
+    current: &project_portfolio_management_matcher::Plan,
+    plan: &project_portfolio_management_matcher::Plan,
+    actor: Option<&str>,
+) -> std::result::Result<(), RowErr> {
+    // Only the refusal is a cycle; a failure to check or write is not.
+    let cycle = |e: Error| match e {
+        Error::CustomError(StatusCode::UNPROCESSABLE_ENTITY, _) => RowErr::Row {
+            field: "parent_ref",
+            code: "cycle",
+            message: text_of(&e),
+        },
+        other => RowErr::Internal(other.to_string()),
+    };
+    if current.parent_ref == plan.parent_ref {
+        super::plans::check_no_cycle(ctx, Some(model.pid), plan)
+            .await
+            .map_err(cycle)?;
+        // The plan is locked and its parent read again, so a reparenting made since is not written over (AU-80).
+        let mut tx = crate::db::begin(ctx).await?;
+        let locked: PlanModel =
+            sqlx::query_as("SELECT * FROM plans WHERE pid = $1 AND deleted_at IS NULL FOR UPDATE")
+                .bind(model.pid)
+                .fetch_optional(tx.conn())
+                .await?
+                .ok_or(Error::NotFound)?;
+        if locked.to_plan()?.parent_ref != current.parent_ref {
+            return Err(RowErr::Row {
+                field: "parent_ref",
+                code: "moved",
+                message: "the plan was moved while the import ran; import the row again".into(),
+            });
+        }
+        let updated = streaming::update_in_tx(&mut tx, locked, plan, actor).await?;
+        tx.commit().await?;
+        streaming::after_update_commit(&updated, plan, actor).await;
+        return Ok(());
+    }
+    let mut tx = super::plans::reparent_tx(ctx).await?;
+    super::plans::check_no_cycle_on(&mut tx, model.pid, plan)
+        .await
+        .map_err(cycle)?;
+    let updated = streaming::update_in_tx(&mut tx, model, plan, actor).await?;
+    tx.commit().await?;
+    streaming::after_update_commit(&updated, plan, actor).await;
+    Ok(())
 }
 
 /// Validates, matches and applies one imported row through the normal create/update path, so events and audit match a single request. Returns the outcome or the row errors; a pid naming no live plan is an error, never a silent create. A row that reaches a plan in `hidden` gets the error of one that matched nothing.
@@ -1433,6 +1524,8 @@ async fn run_import(ctx: &AppContext, job: &bulk_jobs::Model) -> std::result::Re
         actor: job.requested_by.as_deref(),
         job_pid: job.pid,
         hidden: hidden_of(job),
+        unmasked_stages: serde_json::from_value(job.params["unmasked_stages"].clone())
+            .unwrap_or_default(),
     };
     let mut counters = Counters::default();
     let mut errors: Vec<RowError> = Vec::new();

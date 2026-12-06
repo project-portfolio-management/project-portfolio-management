@@ -24,14 +24,19 @@ pub async fn capture_on(db: &mut impl crate::db::Session) -> Result<insight_snap
     let items: Vec<plans::Model> = sqlx::query_as("SELECT * FROM plans WHERE deleted_at IS NULL")
         .fetch_all(db.ex())
         .await?;
-    let risk_rows: Vec<risks::Model> =
-        sqlx::query_as("SELECT * FROM risks WHERE deleted_at IS NULL")
-            .fetch_all(db.ex())
-            .await?;
-    let budget_rows: Vec<budget_lines::Model> =
-        sqlx::query_as("SELECT * FROM budget_lines WHERE deleted_at IS NULL")
-            .fetch_all(db.ex())
-            .await?;
+    // A deleted plan's records stay in the database but count for nothing (spec §10.3, AU-65).
+    let risk_rows: Vec<risks::Model> = sqlx::query_as(
+        "SELECT * FROM risks WHERE deleted_at IS NULL
+           AND plan_pid IN (SELECT pid FROM plans WHERE deleted_at IS NULL)",
+    )
+    .fetch_all(db.ex())
+    .await?;
+    let budget_rows: Vec<budget_lines::Model> = sqlx::query_as(
+        "SELECT * FROM budget_lines WHERE deleted_at IS NULL
+           AND plan_pid IN (SELECT pid FROM plans WHERE deleted_at IS NULL)",
+    )
+    .fetch_all(db.ex())
+    .await?;
 
     let open_exposure: i32 = risk_rows
         .iter()

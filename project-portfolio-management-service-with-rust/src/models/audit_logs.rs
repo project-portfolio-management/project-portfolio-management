@@ -233,7 +233,7 @@ mod tests {
     /// A handler that holds a transaction must not ask the pool for a second connection: with one connection (the test
     /// and development default) the second request waits for the first, which is waiting for it, and under load the
     /// same thing starves the pool. Between `let mut tx = db::begin(&ctx)` (or the raw pool's `begin`) and
-    /// `tx.commit()` every database call goes through `tx`, so the word `ctx` may not appear there, after the line that
+    /// `tx.commit()` (or where it is returned or passed on by value) every database call goes through `tx`, so the word `ctx` may not appear there, after the line that
     /// opens it. Every file under `src/`, `let mut` included. (Until SQ-1 batch 18 this read only `src/controllers/`,
     /// without its subdirectories, for `ctx.db.begin()` alone, which no code calls now.)
     #[test]
@@ -267,11 +267,14 @@ mod tests {
                             continue;
                         };
                         let var = text[open + 4..at].trim().trim_start_matches("mut ").trim();
-                        // The transaction ends at its commit, its rollback, or when it is dropped.
+                        // The transaction ends at its commit, its rollback, when it is dropped, or when it is handed on
+                        // (returned, or passed on by value, to a function that finishes it).
                         let Some(close) = [
                             format!("{var}.commit()"),
                             format!("{var}.rollback()"),
                             format!("drop({var})"),
+                            format!("Ok({var})"),
+                            format!("({var},"),
                         ]
                         .iter()
                         .filter_map(|end| text[at..].find(end.as_str()))

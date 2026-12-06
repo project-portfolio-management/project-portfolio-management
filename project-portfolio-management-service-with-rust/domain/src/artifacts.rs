@@ -105,6 +105,20 @@ pub fn sanitize_filename(raw: &str) -> String {
     }
 }
 
+/// A filename of a person's `name` and a `tail` that must survive (a date, a marker, the extension): a long name is
+/// cut short instead of the tail, and a `/` in the name does not drop what comes before it (AU-56).
+#[must_use]
+pub fn filename_with_tail(name: &str, tail: &str) -> String {
+    let keep = 200_usize.saturating_sub(tail.chars().count());
+    let head: String = name
+        .chars()
+        .filter(|c| !c.is_control())
+        .map(|c| if matches!(c, '/' | '\\') { '-' } else { c })
+        .take(keep)
+        .collect();
+    sanitize_filename(&format!("{head}{tail}"))
+}
+
 /// An RFC 6266 `Content-Disposition: attachment` value carrying both an ASCII
 /// fallback and the RFC 5987 `filename*` UTF-8 form, so a non-Latin name
 /// downloads under its real name (and never as a double extension).
@@ -232,6 +246,18 @@ impl Store {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_tail_of_a_filename_survives_a_long_or_slashed_name() {
+        let long = "n".repeat(400);
+        let name = filename_with_tail(&long, "-truncated.csv");
+        assert_eq!(name.chars().count(), 200);
+        assert!(name.ends_with("-truncated.csv"), "{name}");
+        assert_eq!(
+            filename_with_tail("Spend 2026/27\\Q1", "-truncated.csv"),
+            "Spend 2026-27-Q1-truncated.csv"
+        );
+    }
 
     #[test]
     fn declared_types_normalize_and_unsafe_ones_are_refused() {

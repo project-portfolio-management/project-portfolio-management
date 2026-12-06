@@ -311,6 +311,94 @@ async fn tpc_triage_needs_a_currency_and_has_no_default() {
     .await;
 }
 
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (DB_URL); run with `cargo test -- --ignored`"]
+// AU-55: a deleted plan is not offered for triage, ranked or listed as excluded.
+async fn tpc_triage_leaves_out_deleted_plans() {
+    super::isolate_search_index();
+    request::<App, _, _>(|request, _ctx| async move {
+        let kept = create_plan!(request, "Still here");
+        let gone = create_plan!(request, "Deleted");
+        let gone_in_yen = create_plan!(request, "Deleted, other currency");
+        for (plan, currency) in [(&kept, "SEK"), (&gone, "SEK"), (&gone_in_yen, "JPY")] {
+            request
+                .post(&format!("/api/plans/{plan}/tpc"))
+                .json(
+                    &json!({ "currency": currency, "expected_monetary_value": 2_000_000,
+                               "cost_estimate_to_complete": 1_000_000 }),
+                )
+                .await
+                .assert_status_ok();
+        }
+        for plan in [&gone, &gone_in_yen] {
+            request
+                .delete(&format!("/api/plans/{plan}"))
+                .await
+                .assert_status_success();
+        }
+        let answer = request.get("/api/tpc?currency=SEK").await.text();
+        assert!(answer.contains(kept.as_str()), "{answer}");
+        assert!(!answer.contains(gone.as_str()), "{answer}");
+        assert!(!answer.contains(gone_in_yen.as_str()), "{answer}");
+    })
+    .await;
+}
+
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (DB_URL); run with `cargo test -- --ignored`"]
+// AU-35: the limit is on plans, not on observations, so one plan observed many times does not push the others out;
+// and an answer that did leave plans out says so.
+async fn tpc_triage_ranks_each_plan_once_and_says_when_it_stops() {
+    super::isolate_search_index();
+    request::<App, _, _>(|request, ctx| async move {
+        let quiet = create_plan!(request, "Observed once");
+        let busy = create_plan!(request, "Observed often");
+        for plan in [&quiet, &busy] {
+            request
+                .post(&format!("/api/plans/{plan}/tpc"))
+                .json(&json!({ "currency": "CHF", "expected_monetary_value": 2_000_000,
+                               "cost_estimate_to_complete": 1_000_000 }))
+                .await
+                .assert_status_ok();
+        }
+        let db = project_portfolio_management::db::pool(&ctx);
+        // Copies of an observation, newer than both, for the busy plan, or (`new_plans`) each for a plan of its own.
+        let copy = "INSERT INTO total_project_control (pid, plan_pid, currency, observed_at,
+                 total_project_control_expected_monetary_value, total_project_control_cost_estimate_to_complete)
+             SELECT gen_random_uuid(), CASE WHEN $3 THEN gen_random_uuid() ELSE plan_pid END, currency,
+                 now() + interval '1 hour', total_project_control_expected_monetary_value,
+                 total_project_control_cost_estimate_to_complete
+             FROM total_project_control, generate_series(1, $2) WHERE plan_pid = $1::uuid LIMIT $2";
+        sqlx::query(copy).bind(&busy).bind(1_000_i32).bind(false).execute(db).await.unwrap();
+
+        let ranked = |body: &Value| -> Vec<String> {
+            body["ranked"]
+                .as_array()
+                .expect("ranked")
+                .iter()
+                .map(|row| row["plan_pid"].as_str().expect("pid").to_string())
+                .collect()
+        };
+        let answer: Value = request.get("/api/tpc?currency=CHF").await.json();
+        assert!(ranked(&answer).contains(&quiet), "{answer}");
+        assert_eq!(ranked(&answer).iter().filter(|p| **p == busy).count(), 1);
+        assert_eq!(answer["truncated"], false);
+
+        sqlx::query(copy).bind(&quiet).bind(1_000_i32).bind(true).execute(db).await.unwrap();
+        let answer: Value = request.get("/api/tpc?currency=CHF").await.json();
+        sqlx::query("DELETE FROM total_project_control WHERE currency = 'CHF'")
+            .execute(db)
+            .await
+            .unwrap();
+        assert_eq!(answer["truncated"], true);
+        assert_eq!(answer["scanned_cap"], 1000);
+        assert_eq!(ranked(&answer).len(), 1000);
+    })
+    .await;
+}
+
 // ------------------------------------------------------------- controls
 
 #[tokio::test]

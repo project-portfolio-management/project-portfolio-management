@@ -67,6 +67,46 @@ pub fn mask_plan(plan: &Plan) -> Plan {
     masked
 }
 
+/// A write made from a masked view must not store the mask. `incoming` is about to replace `stored`.
+///
+/// A redacted owner value sent back unchanged keeps the stored one. A lead the writer was never shown cannot be left
+/// out on purpose: it is kept when `writer_masked`, or when the body carries a redacted owner and so came from a masked
+/// view. Any other value is the writer's own and is stored.
+pub fn restore_masked(stored: &Plan, incoming: &mut Plan, writer_masked: bool) {
+    let shown = mask_plan(stored);
+    let mut from_masked_view = writer_masked;
+    if is_redaction(
+        incoming.owner_org_id.as_deref(),
+        stored.owner_org_id.as_deref(),
+        shown.owner_org_id.as_deref(),
+    ) {
+        incoming.owner_org_id.clone_from(&stored.owner_org_id);
+        from_masked_view = true;
+    }
+    if is_redaction(
+        incoming.owner_org_name.as_deref(),
+        stored.owner_org_name.as_deref(),
+        shown.owner_org_name.as_deref(),
+    ) {
+        incoming.owner_org_name.clone_from(&stored.owner_org_name);
+        from_masked_view = true;
+    }
+    // `None` equals the redaction of nothing, so an owner being removed is not taken for one.
+    let no_lead = incoming
+        .lead_ref
+        .as_deref()
+        .is_none_or(|lead| lead.trim().is_empty());
+    if from_masked_view && no_lead {
+        incoming.lead_ref.clone_from(&stored.lead_ref);
+    }
+}
+
+/// Whether `sent` is the redaction of `stored` coming back, outer spaces aside. A value too short to redact reads as
+/// itself, so it is never taken for one.
+fn is_redaction(sent: Option<&str>, stored: Option<&str>, shown: Option<&str>) -> bool {
+    sent != stored && shown != stored && sent.map(str::trim) == shown.map(str::trim)
+}
+
 /// Mask a string, keeping only its last `visible_chars` characters.
 ///
 /// Alphanumerics in the hidden prefix become `*`; punctuation is kept so
@@ -215,5 +255,88 @@ mod tests {
                 .is_some_and(|n| n.contains("Partial")),
             "a masked export must say so"
         );
+    }
+
+    fn led() -> Plan {
+        let mut plan = apollo_plan();
+        plan.lead_ref = Some("person:0c4f".into());
+        plan
+    }
+
+    /// AU-31: sending the masked view back keeps what is stored.
+    #[test]
+    fn a_write_of_the_masked_view_keeps_the_stored_values() {
+        let stored = led();
+        for writer_masked in [true, false] {
+            let mut sent = mask_plan(&stored);
+            sent.name = "Renamed".into();
+            restore_masked(&stored, &mut sent, writer_masked);
+            assert_eq!(sent.owner_org_id, stored.owner_org_id);
+            assert_eq!(sent.owner_org_name, stored.owner_org_name);
+            assert_eq!(sent.lead_ref, stored.lead_ref);
+            assert_eq!(sent.name, "Renamed");
+        }
+    }
+
+    /// With no redacted owner to go by, only a writer shown the masked view keeps the lead by leaving it out.
+    #[test]
+    fn an_absent_lead_is_kept_only_for_a_masked_view() {
+        let mut stored = led();
+        stored.owner_org_id = None;
+        stored.owner_org_name = None;
+        for (writer_masked, kept) in [(true, true), (false, false)] {
+            for absent in [None, Some("  ".to_string())] {
+                let mut sent = stored.clone();
+                sent.lead_ref = absent;
+                restore_masked(&stored, &mut sent, writer_masked);
+                assert_eq!(sent.lead_ref == stored.lead_ref, kept, "{writer_masked}");
+            }
+        }
+    }
+
+    /// A spreadsheet or a CSV cell can add spaces around a redacted value; it is still the redaction, not a new owner.
+    #[test]
+    fn a_redaction_with_outer_spaces_is_still_the_redaction() {
+        let stored = led();
+        let shown = mask_plan(&stored);
+        let pad = |value: &Option<String>| value.as_ref().map(|v| format!("  {v} "));
+        let mut sent = shown.clone();
+        sent.owner_org_id = pad(&shown.owner_org_id);
+        sent.owner_org_name = pad(&shown.owner_org_name);
+        restore_masked(&stored, &mut sent, false);
+        assert_eq!(sent.owner_org_id, stored.owner_org_id);
+        assert_eq!(sent.owner_org_name, stored.owner_org_name);
+        assert_eq!(sent.lead_ref, stored.lead_ref);
+    }
+
+    /// A value too short to redact was never a mask: typing it with spaces is the writer's own value.
+    #[test]
+    fn a_short_owner_with_spaces_is_not_taken_for_a_redaction() {
+        let mut stored = led();
+        stored.owner_org_id = Some("AB".into());
+        stored.owner_org_name = None;
+        let mut sent = stored.clone();
+        sent.owner_org_id = Some(" AB ".into());
+        sent.lead_ref = None;
+        restore_masked(&stored, &mut sent, false);
+        assert_eq!(sent.owner_org_id.as_deref(), Some(" AB "));
+        assert_eq!(sent.lead_ref, None);
+    }
+
+    /// A value the writer chose is stored, masked writer or not; so is removing an owner.
+    #[test]
+    fn a_new_value_is_stored() {
+        let stored = led();
+        for writer_masked in [true, false] {
+            let mut sent = stored.clone();
+            sent.lead_ref = Some("person:new".into());
+            sent.owner_org_id = Some("organization:new".into());
+            sent.owner_org_name = None;
+            let wanted = sent.clone();
+            restore_masked(&stored, &mut sent, writer_masked);
+            assert_eq!(sent.lead_ref, wanted.lead_ref);
+            assert_eq!(sent.owner_org_id, wanted.owner_org_id);
+            assert_eq!(sent.owner_org_name, None);
+        }
     }
 }

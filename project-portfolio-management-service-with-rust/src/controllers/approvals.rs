@@ -225,6 +225,7 @@ async fn decide(
         row.subject_pid,
     );
     let mut tx = crate::db::begin(&ctx).await?;
+    lock_execution(&mut tx, row.process_execution_pid).await?;
     let updated = settle(
         &mut tx,
         request_pid,
@@ -246,10 +247,8 @@ async fn decide(
     )
     .await
     .map_err(super::audit_failed)?;
+    apply_outcome(&mut tx, &updated).await?;
     tx.commit().await?;
-    // An approval that belongs to a process moves that process on (or ends it).
-    super::processes::on_approval(&ctx, &updated).await?;
-    super::controlled_documents::on_approval(&ctx, &updated).await?;
     if let Some(target) = discussion_rules::sub_as_recipient(&requester) {
         cap_models::notify_on(
             &mut crate::db::pool(&ctx),
@@ -289,6 +288,7 @@ async fn withdraw(
     let status = rules::withdraw(&row.status).map_err(|r| conflict(&r.message()))?;
     let request_pid = row.pid;
     let mut tx = crate::db::begin(&ctx).await?;
+    lock_execution(&mut tx, row.process_execution_pid).await?;
     let updated = settle(&mut tx, request_pid, status, None, None).await?;
     AuditModel::record_on(
         tx.conn(),
@@ -299,10 +299,35 @@ async fn withdraw(
     )
     .await
     .map_err(super::audit_failed)?;
+    apply_outcome(&mut tx, &updated).await?;
     tx.commit().await?;
-    super::processes::on_approval(&ctx, &updated).await?;
-    super::controlled_documents::on_approval(&ctx, &updated).await?;
     format::json(updated)
+}
+
+/// Lock the process execution a request belongs to before the request itself: `cancel` takes them in that order, and
+/// taking them the other way round here could deadlock with it.
+async fn lock_execution(tx: &mut crate::db::Tx, execution: Option<Uuid>) -> Result<()> {
+    if let Some(pid) = execution {
+        sqlx::query("SELECT 1 FROM process_executions WHERE pid = $1 FOR UPDATE")
+            .bind(pid)
+            .execute(tx.conn())
+            .await?;
+    }
+    Ok(())
+}
+
+/// Apply a settled request to what hangs off it (a process step, a document version), in the same transaction as the
+/// settling, so neither is recorded without the other (AU-22). Safe to call again.
+///
+/// # Errors
+///
+/// A database failure; the transaction must then not be committed.
+pub(crate) async fn apply_outcome(
+    tx: &mut crate::db::Tx,
+    approval: &approval_requests::Model,
+) -> Result<()> {
+    super::processes::on_approval(tx, approval).await?;
+    super::controlled_documents::on_approval(tx, approval).await
 }
 
 /// Move a request out of `pending`, and only out of `pending`: the write itself carries

@@ -39,7 +39,7 @@ sha3 = { version = "0.12" }
 axa = { workspace = true }
 # The command line.
 # Sending mail (src/email.rs) and the shared cache (src/cache.rs).
-lettre = { version = "0.11", default-features = false, features = ["builder", "hostname", "pool", "smtp-transport", "tokio1", "tokio1-rustls", "rustls-platform-verifier", "ring"] }
+lettre = { version = "0.11", default-features = false, features = ["builder", "hostname", "pool", "smtp-transport", "tokio1", "tokio1-rustls", "rustls-platform-verifier", "aws-lc-rs"] }
 redis = { version = "1", default-features = false, features = ["connection-manager", "tokio-comp", "tokio-rustls-comp", "tls-rustls-webpki-roots"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["float_roundtrip"] }
@@ -60,6 +60,10 @@ tokio = { version = "1.54", default-features = false, features = [
 async-stream = { version = "0.3" }
 async-trait = { version = "0.1" }
 axum = { version = "0.8" }
+# The process's TLS provider (src/tls.rs, spec "Post-quantum key exchange"): aws-lc-rs offers the hybrid group
+# X25519MLKEM768, which ring has not. This crate selects `ring` nowhere (PQC-13); libraries still link it (axa builds
+# sqlx on it), so the provider is installed by name.
+rustls = { version = "0.23.46", default-features = false, features = ["aws_lc_rs", "prefer-post-quantum", "std", "tls12"] }
 tracing = { version = "0.1" }
 tracing-subscriber = { version = "0.3", features = ["env-filter", "json"] }
 # Embedded full-text search index (see src/search/). Same version as the
@@ -115,8 +119,8 @@ reqwest = { version = "0.13", default-features = false, features = [
   "rustls-no-provider",
   "json",
 ] }
-# reqwest takes no bundled TLS provider: `axa::tls::install_provider()` installs ring (axa 0.21), at boot and before
-# each client is built.
+# reqwest takes no bundled TLS provider: `crate::tls::install_provider()` installs aws-lc-rs, at boot and before each
+# client is built (spec PQC-1).
 
 # Any OpenID Connect provider's signed JWT access tokens (src/auth/oidc.rs, WW-1.12): JWKS keys and
 # RS/PS/ES/EdDSA verification. The same 9.x already in the tree (the verifier's Keycloak engine and the
@@ -179,7 +183,7 @@ serial_test = { version = "4.0.1" }
 # `ServiceExt::oneshot` to drive a bare `axum::Router` in the middleware unit
 # tests (security headers, CORS, rate limiting). Already in the tree via axum.
 tower = { version = "0.5", features = ["util"] }
-rstest = { version = "0.28" }
+rstest = { version = "0.29" }
 insta = { version = "1.49", features = ["redactions", "yaml", "filters"] }
 # Mint PASETO v4.public tokens + a matching Ed25519 key set in-process so the extractor.s
 # happy path is verified un-gated (no auth-service / network dependency).
@@ -190,7 +194,7 @@ base64 = { version = "0.23" }
 tempfile = { version = "3" }
 # A real Keycloak in a container for tests/keycloak_container.rs (Podman via
 # its Docker-compatible socket; see the test's module docs). `#[ignore]`d.
-testcontainers = { version = "0.28" }
+testcontainers = { version = "0.28", default-features = false, features = ["aws-lc-rs"] }
 # RS256 ID tokens from the Entra stand-in in tests/keycloak_entra_broker.rs (already in the tree
 # via the verifier's test-idp feature).
 jsonwebtoken = { version = "9" }

@@ -243,13 +243,8 @@ async fn wave7_value_webhook_deliveries_plans_insights_and_collaboration() {
             .await
             .assert_status_ok();
 
-        // Merging child (p2, parent_ref=p1) into parent (p1) would copy parent_ref=p1 onto p1 -> 422 cycle;
-        // merging parent (p1) into child (p2) clears outcome.merged.parent_ref == Some(duplicate.pid) (L934-937)!
-        let bad_merge = request
-            .post("/api/plans/merge")
-            .json(&json!({ "main_pid": p1, "duplicate_pid": p2 }))
-            .await;
-        assert_eq!(bad_merge.status_code(), 422);
+        // Merging parent (p1) into child (p2) clears outcome.merged.parent_ref == Some(duplicate.pid) (L934-937)!
+        // (Merging the child into the parent was a 422 here until AU-73; it has its own test, in plans.rs.)
         request
             .post("/api/plans/merge")
             .json(&json!({ "main_pid": p2, "duplicate_pid": p1 }))

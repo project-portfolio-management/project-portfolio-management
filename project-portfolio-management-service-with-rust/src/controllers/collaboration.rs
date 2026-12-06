@@ -417,7 +417,7 @@ async fn submit_review(
         problems.push("score, when given, must be between 0 and 100".to_string());
     }
     if let Some(comment) = payload.comment.as_deref()
-        && comment.len() > MAX_TEXT_LEN
+        && comment.chars().count() > MAX_TEXT_LEN
     {
         problems.push(format!("comment exceeds {MAX_TEXT_LEN} characters"));
     }
@@ -615,16 +615,17 @@ async fn assign_task(
     }
     let plan = super::governance::find_item(&ctx, &pid).await?;
     let task_pid = crate::models::governance::parse_pid(&t_pid)?;
+    // Read under the row lock, so the audit entry names who held it just before (AU-27).
+    let mut tx = crate::db::begin(&ctx).await?;
     let task: tasks::Model = sqlx::query_as(
-        "SELECT * FROM tasks WHERE pid = $1 AND plan_pid = $2 AND deleted_at IS NULL LIMIT 1",
+        "SELECT * FROM tasks WHERE pid = $1 AND plan_pid = $2 AND deleted_at IS NULL FOR UPDATE",
     )
     .bind(task_pid)
     .bind(plan.pid)
-    .fetch_optional(crate::db::pool(&ctx))
+    .fetch_optional(tx.conn())
     .await?
     .ok_or(Error::NotFound)?;
     let previous = task.assignee_ref.clone();
-    let mut tx = crate::db::begin(&ctx).await?;
     let row: tasks::Model =
         sqlx::query_as("UPDATE tasks SET assignee_ref = $1 WHERE id = $2 RETURNING *")
             .bind(assignee)
@@ -677,7 +678,7 @@ async fn assignee_workload(
     headers: HeaderMap,
     Query(params): Query<WorkloadParams>,
 ) -> Result<Response> {
-    let scope = super::plan_access::HiddenScope::of(&ctx, &caller).await?;
+    let scope = super::plan_access::HiddenScope::of_totals(&ctx, &caller).await?;
     let mut query =
         sqlx::QueryBuilder::<sqlx::Postgres>::new("SELECT * FROM tasks WHERE deleted_at IS NULL");
     if let Some(plan) = params.plan {

@@ -172,7 +172,7 @@ pub(super) async fn devops_metrics(
     caller: MaybeAuthUser,
     headers: HeaderMap,
 ) -> Result<Response> {
-    let scope = super::super::plan_access::HiddenScope::of(&ctx, &caller).await?;
+    let scope = super::super::plan_access::HiddenScope::of_totals(&ctx, &caller).await?;
     let months = i64::from(super::super::within(query.months, "months", (1, 24), 3)?);
     let now = crate::datetime::Timestamp::now();
     // `months` is 1 to 24, so `months * 31` is at most 744.
@@ -280,13 +280,16 @@ pub(super) async fn devops_releases(
     caller: MaybeAuthUser,
     headers: HeaderMap,
 ) -> Result<Response> {
-    let scope = super::super::plan_access::HiddenScope::of(&ctx, &caller).await?;
+    let scope = super::super::plan_access::HiddenScope::of_totals(&ctx, &caller).await?;
     let items = live!(plans, &ctx, &scope);
     let by_pid: std::collections::BTreeMap<Uuid, &plans::Model> =
         items.iter().map(|i| (i.pid, i)).collect();
+    // Hidden plans are left out in the query, so that they do not use up the row limit (AU-38).
     let rows: Vec<devops_events::Model> = sqlx::query_as(
-        "SELECT * FROM devops_events WHERE kind = 'deploy' ORDER BY occurred_at DESC LIMIT 200",
+        "SELECT * FROM devops_events WHERE kind = 'deploy' AND plan_pid <> ALL($1::uuid[])
+         ORDER BY occurred_at DESC LIMIT 200",
     )
+    .bind(scope.plan_pids())
     .fetch_all(crate::db::pool(&ctx))
     .await?;
     let rows = scope.keep(rows);

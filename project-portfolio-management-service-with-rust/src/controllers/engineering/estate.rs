@@ -21,7 +21,7 @@ pub(super) async fn blocked(
     caller: MaybeAuthUser,
     headers: HeaderMap,
 ) -> Result<Response> {
-    let scope = super::super::plan_access::HiddenScope::of(&ctx, &caller).await?;
+    let scope = super::super::plan_access::HiddenScope::of_totals(&ctx, &caller).await?;
     let items = live!(plans, &ctx, &scope);
     let by_pid: std::collections::BTreeMap<Uuid, &plans::Model> =
         items.iter().map(|i| (i.pid, i)).collect();
@@ -177,7 +177,7 @@ pub(super) async fn milestone_calendar(
     caller: MaybeAuthUser,
     headers: HeaderMap,
 ) -> Result<Response> {
-    let scope = super::super::plan_access::HiddenScope::of(&ctx, &caller).await?;
+    let scope = super::super::plan_access::HiddenScope::of_totals(&ctx, &caller).await?;
     if let Some(kind) = query.kind.as_deref()
         && !rules::MILESTONE_KINDS.contains(&kind)
     {

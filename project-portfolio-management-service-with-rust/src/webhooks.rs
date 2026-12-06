@@ -430,7 +430,7 @@ enum AttemptResult {
 pub(crate) fn client() -> Result<&'static reqwest::Client, &'static str> {
     static CLIENT: std::sync::OnceLock<Result<reqwest::Client, String>> =
         std::sync::OnceLock::new();
-    axa::tls::install_provider(); // reqwest is built with `rustls-no-provider` (idempotent).
+    crate::tls::install_provider(); // reqwest is built with `rustls-no-provider` (idempotent).
     CLIENT
         .get_or_init(|| {
             reqwest::Client::builder()
@@ -501,7 +501,7 @@ async fn attempt_once(
 ) -> AttemptResult {
     let pinned_client = match resolve_strict(url).await {
         Ok(Some((host, resolved))) => {
-            axa::tls::install_provider();
+            crate::tls::install_provider();
             match reqwest::Client::builder()
                 .timeout(Duration::from_secs(10))
                 .redirect(reqwest::redirect::Policy::none())
@@ -763,7 +763,7 @@ mod tests {
     #[tokio::test]
     async fn a_transport_error_is_stored_without_the_url() {
         // Port 1 on loopback refuses the connection, so the send fails in transport, as a dead receiver would.
-        axa::tls::install_provider(); // reqwest is built with `rustls-no-provider` (idempotent).
+        crate::tls::install_provider(); // reqwest is built with `rustls-no-provider` (idempotent).
         let err = reqwest::Client::new()
             .post("http://127.0.0.1:1/hooks/s3cret-token")
             .send()

@@ -69,13 +69,17 @@ async fn find_process(ctx: &AppContext, pid: &str) -> Result<processes::Model> {
 }
 
 /// Load the immutable step list of one process version; executions use it so edits never affect a run in flight.
-async fn version_steps(ctx: &AppContext, process: Uuid, version: i32) -> Result<Vec<Step>> {
+async fn version_steps(
+    db: &mut impl crate::db::Session,
+    process: Uuid,
+    version: i32,
+) -> Result<Vec<Step>> {
     let row: process_versions::Model = sqlx::query_as(
         "SELECT * FROM process_versions WHERE process_pid = $1 AND version = $2 LIMIT 1",
     )
     .bind(process)
     .bind(version)
-    .fetch_optional(crate::db::pool(ctx))
+    .fetch_optional(db.ex())
     .await?
     .ok_or(Error::NotFound)?;
     serde_json::from_value(row.steps).map_err(|e| Error::Any(e.into()))
@@ -499,7 +503,12 @@ async fn start(
         )));
     }
     let subject = resolve_subject(&ctx, &caller, &b.subject_kind, &b.subject_pid).await?;
-    let steps = version_steps(&ctx, process.pid, process.current_version).await?;
+    let steps = version_steps(
+        &mut crate::db::pool(&ctx),
+        process.pid,
+        process.current_version,
+    )
+    .await?;
     let mut tx = crate::db::begin(&ctx).await?;
     let ex: process_executions::Model = sqlx::query_as(
         "INSERT INTO process_executions
@@ -586,7 +595,7 @@ async fn execution_json(
     ctx: &AppContext,
     ex: &process_executions::Model,
 ) -> Result<serde_json::Value> {
-    let steps = version_steps(ctx, ex.process_pid, ex.version).await?;
+    let steps = version_steps(&mut crate::db::pool(ctx), ex.process_pid, ex.version).await?;
     let logs: Vec<process_execution_logs::Model> =
         sqlx::query_as("SELECT * FROM process_execution_logs WHERE execution_pid = $1 ORDER BY id")
             .bind(ex.pid)
@@ -660,7 +669,7 @@ async fn may_read(
     if ex.started_by == claims.sub || is_admin(claims) {
         return true;
     }
-    if let Ok(steps) = version_steps(ctx, ex.process_pid, ex.version).await
+    if let Ok(steps) = version_steps(&mut crate::db::pool(ctx), ex.process_pid, ex.version).await
         && steps
             .iter()
             .any(|s| is_approver(&s.person_ref, Some(&claims.sub)))
@@ -775,7 +784,7 @@ async fn complete_step(
     Json(b): Json<NoteBody>,
 ) -> Result<Response> {
     let ex0 = find_execution(&ctx, &pid).await?;
-    let steps = version_steps(&ctx, ex0.process_pid, ex0.version).await?;
+    let steps = version_steps(&mut crate::db::pool(&ctx), ex0.process_pid, ex0.version).await?;
     let step = steps.get(index).ok_or(Error::NotFound)?;
     if !is_approver(&step.person_ref, Some(&claims.sub)) {
         return Err(forbidden(
@@ -859,7 +868,7 @@ async fn cancel(
             "only the person who started this execution, or an admin, may cancel it",
         ));
     }
-    let steps = version_steps(&ctx, ex0.process_pid, ex0.version).await?;
+    let steps = version_steps(&mut crate::db::pool(&ctx), ex0.process_pid, ex0.version).await?;
     let mut tx = crate::db::begin(&ctx).await?;
     let ex = lock(&mut tx, ex0.pid).await?;
     if Status::is_final(&ex.status) {
@@ -897,32 +906,37 @@ async fn cancel(
 /// decision (or withdrawal); safe to call again — it only acts when the execution is
 /// still waiting on exactly that step.
 ///
+/// Runs in the caller's transaction, so the decision and the step that follows commit together or not at all
+/// (AU-22).
+///
 /// # Errors
 ///
-/// A database failure; the approval's decision stands, and `resume` can apply it.
-pub(crate) async fn on_approval(
-    ctx: &AppContext,
-    approval: &approval_requests::Model,
-) -> Result<()> {
+/// A database failure; the caller's transaction must then not be committed.
+pub(crate) async fn on_approval(tx: &mut Tx, approval: &approval_requests::Model) -> Result<()> {
     let (Some(ex_pid), Some(step)) = (approval.process_execution_pid, approval.process_step) else {
         return Ok(());
     };
     let Ok(index) = usize::try_from(step) else {
         return Ok(());
     };
-    let ex0 = execution_by_pid(ctx, ex_pid).await?;
-    let Some(ex0) = ex0 else { return Ok(()) };
-    let steps = version_steps(ctx, ex0.process_pid, ex0.version).await?;
+    let Some(ex) = sqlx::query_as::<_, process_executions::Model>(
+        "SELECT * FROM process_executions WHERE pid = $1 LIMIT 1 FOR UPDATE",
+    )
+    .bind(ex_pid)
+    .fetch_optional(tx.conn())
+    .await?
+    else {
+        return Ok(());
+    };
+    let steps = version_steps(tx, ex.process_pid, ex.version).await?;
     let actor = approval.decided_by.clone();
-    let mut tx = crate::db::begin(ctx).await?;
-    let ex = lock(&mut tx, ex_pid).await?;
     if Status::is_final(&ex.status) || usize::try_from(ex.current_step).ok() != Some(index) {
         return Ok(()); // already applied, or not the step it is waiting on
     }
     match approval.status.as_str() {
         "approved" => {
             log(
-                &mut tx,
+                tx,
                 ex.pid,
                 Some(index),
                 "step_completed",
@@ -930,12 +944,11 @@ pub(crate) async fn on_approval(
                 approval.decision_comment.as_deref(),
             )
             .await?;
-            run_from(&mut tx, ex, &steps, index + 1, actor.as_deref()).await?;
-            tx.commit().await?;
+            run_from(tx, ex, &steps, index + 1, actor.as_deref()).await?;
         }
         "rejected" => {
             log(
-                &mut tx,
+                tx,
                 ex.pid,
                 Some(index),
                 "step_rejected",
@@ -944,7 +957,7 @@ pub(crate) async fn on_approval(
             )
             .await?;
             end_early(
-                &mut tx,
+                tx,
                 ex,
                 &steps,
                 Ending {
@@ -957,11 +970,10 @@ pub(crate) async fn on_approval(
                 },
             )
             .await?;
-            tx.commit().await?;
         }
         "withdrawn" => {
             end_early(
-                &mut tx,
+                tx,
                 ex,
                 &steps,
                 Ending {
@@ -974,7 +986,6 @@ pub(crate) async fn on_approval(
                 },
             )
             .await?;
-            tx.commit().await?;
         }
         _ => {}
     }
@@ -982,8 +993,9 @@ pub(crate) async fn on_approval(
 }
 
 /// `POST /api/process-executions/{pid}/resume` — reconcile a running execution with the
-/// approval it is waiting on (after a crash between a decision and the step that
-/// follows it). Idempotent: nothing happens when it is already in step.
+/// approval it is waiting on, or start a step that never began (after a crash between
+/// starting an execution and running it). A decision now commits with its step; a decided
+/// approval still waiting here is from before that. Idempotent: nothing happens when it is already in step.
 #[debug_handler]
 async fn resume(
     State(ctx): State<AppContext>,
@@ -1006,7 +1018,9 @@ async fn resume(
         .fetch_optional(crate::db::pool(&ctx))
         .await?;
         if let Some(a) = waiting {
-            on_approval(&ctx, &a).await?;
+            let mut tx = crate::db::begin(&ctx).await?;
+            on_approval(&mut tx, &a).await?;
+            tx.commit().await?;
         } else {
             // Nothing is waiting and the current step has no log at all: the process stopped
             // between creating the execution and starting its first step (or the next one).
@@ -1021,7 +1035,8 @@ async fn resume(
             .await?
             .is_some();
             if !begun {
-                let steps = version_steps(&ctx, ex.process_pid, ex.version).await?;
+                let steps =
+                    version_steps(&mut crate::db::pool(&ctx), ex.process_pid, ex.version).await?;
                 let from = usize::try_from(ex.current_step).unwrap_or(0);
                 advance_or_fail(&ctx, ex.pid, from, &steps, Some(&claims.sub)).await?;
             }

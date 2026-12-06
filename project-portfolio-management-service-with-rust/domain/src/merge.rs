@@ -30,7 +30,7 @@ pub struct MergeOutcome {
 /// - **Lists** (`alternate_names`, `goals`, `keywords`, `tags`,
 ///   `same_as`, `identifiers`, `relationships`): unioned, dropping exact
 ///   duplicates.
-/// - The duplicate's primary `name` is added to the survivor's
+/// - The duplicate's primary `name` is put first in the survivor's
 ///   `alternate_names` (when it differs). `name` and `kind` are never
 ///   changed.
 #[must_use]
@@ -38,9 +38,11 @@ pub fn merge_plans(main: &Plan, duplicate: &Plan) -> MergeOutcome {
     let mut merged = main.clone();
 
     // The duplicate's former name becomes an alternate name on main.
+    // It goes first: the matcher compares only the first alternate names of two records with each other (AU-46).
     let mut alt_seed = main.alternate_names.clone();
-    if duplicate.name != main.name && !alt_seed.iter().any(|n| n == &duplicate.name) {
-        alt_seed.push(duplicate.name.clone());
+    if duplicate.name != main.name {
+        alt_seed.retain(|n| n != &duplicate.name);
+        alt_seed.insert(0, duplicate.name.clone());
     }
     merged.alternate_names = union_strings(&alt_seed, &duplicate.alternate_names);
 
@@ -142,6 +144,30 @@ mod tests {
             out.merged
                 .alternate_names
                 .contains(&"Apollo migration".to_string())
+        );
+    }
+
+    /// AU-46: the matcher pairs only the first alternate names, so the one a merge adds goes in front of the rest,
+    /// whether or not the survivor already listed it further down.
+    #[test]
+    fn duplicate_name_leads_the_alternate_names() {
+        let mut main = project("Apollo");
+        main.alternate_names = (0..20).map(|i| format!("alias {i}")).collect();
+        let mut dup = project("Artemis");
+        dup.alternate_names = vec!["Gemini".into()];
+        let names = merge_plans(&main, &dup).merged.alternate_names;
+        assert_eq!(
+            (names[0].as_str(), names[1].as_str(), names.len()),
+            ("Artemis", "alias 0", 22)
+        );
+        assert_eq!(names.last().map(String::as_str), Some("Gemini"));
+
+        main.alternate_names.push("Artemis".into());
+        let names = merge_plans(&main, &dup).merged.alternate_names;
+        assert_eq!(
+            (names[0].as_str(), names.len()),
+            ("Artemis", 22),
+            "{names:?}"
         );
     }
 

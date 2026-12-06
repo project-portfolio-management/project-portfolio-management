@@ -21,7 +21,7 @@ pub(super) async fn at_a_glance(
     caller: MaybeAuthUser,
     headers: HeaderMap,
 ) -> Result<Response> {
-    let scope = super::super::plan_access::HiddenScope::of(&ctx, &caller).await?;
+    let scope = super::super::plan_access::HiddenScope::of_totals(&ctx, &caller).await?;
     let today = crate::tz::deployment_today();
     // Each table whole and in the database's order, as before (no `ORDER BY`).
     let items: Vec<plans::Model> = scope.keep(

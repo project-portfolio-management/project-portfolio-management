@@ -195,6 +195,76 @@ async fn intake_pipeline_promotes_into_the_registry() {
 #[tokio::test]
 #[serial]
 #[ignore = "requires PostgreSQL (DB_URL); run with `cargo test -- --ignored`"]
+// AU-77: a text limit is in characters, as the message says, not bytes.
+async fn a_proposals_text_limit_counts_characters() {
+    super::isolate_search_index();
+    request::<App, _, _>(|request, _ctx| async move {
+        for (summary, status) in [("é".repeat(1024), 200), ("é".repeat(1025), 422)] {
+            let mut body = a_proposal("Characters");
+            body["summary"] = json!(summary);
+            assert_eq!(
+                request
+                    .post("/api/proposals")
+                    .json(&body)
+                    .await
+                    .status_code(),
+                status
+            );
+        }
+    })
+    .await;
+}
+
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (DB_URL); run with `cargo test -- --ignored`"]
+// AU-72: a summary that is not a valid keyword (blank, or past a keyword's length) is left on the proposal, so the
+// promoted plan can still be edited. One that is stays a keyword.
+async fn a_promoted_plan_passes_creates_checks() {
+    super::isolate_search_index();
+    request::<App, _, _>(|request, _ctx| async move {
+        for (summary, keywords) in [
+            ("long ".repeat(120), json!([])),
+            ("  ".to_string(), json!([])),
+            ("Replace it".to_string(), json!(["Replace it"])),
+            // The cap is in characters, not bytes.
+            ("é".repeat(512), json!(["é".repeat(512)])),
+            ("a".repeat(513), json!([])),
+        ] {
+            let mut body = a_proposal("Intake check");
+            body["summary"] = json!(summary);
+            let created = request.post("/api/proposals").json(&body).await;
+            assert_eq!(created.status_code(), 200, "{}", created.text());
+            let pid = created.json::<Value>()["pid"]
+                .as_str()
+                .expect("pid")
+                .to_string();
+            for action in ["submit", "review", "approve"] {
+                request
+                    .post(&format!("/api/proposals/{pid}/{action}"))
+                    .await
+                    .assert_status_ok();
+            }
+            let promoted: Value = request
+                .post(&format!("/api/proposals/{pid}/promote"))
+                .await
+                .json();
+            let plan = format!(
+                "/api/plans/{}",
+                promoted["plan_pid"].as_str().expect("plan")
+            );
+            let read: Value = request.get(&plan).await.json();
+            assert_eq!(read["keywords"], keywords);
+            let edit = request.put(&plan).json(&read).await;
+            assert_eq!(edit.status_code(), 200, "{}", edit.text());
+        }
+    })
+    .await;
+}
+
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (DB_URL); run with `cargo test -- --ignored`"]
 // Duplicate-demand detection at intake: a proposal whose title matches
 // a live plan (and a sibling proposal) is flagged before funding.
 async fn duplicate_demand_is_flagged_at_intake() {
@@ -589,6 +659,49 @@ async fn budgets_track_variance_and_the_summary_aggregates() {
         assert_eq!(summary["risks"]["open"], 1);
         assert_eq!(summary["risks"]["max_exposure"], 12);
         assert_eq!(summary["budget"][0]["variance_minor"], 5_000_000_i64);
+    })
+    .await;
+}
+
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (DB_URL); run with `cargo test -- --ignored`"]
+// AU-3: `stage` and `data` are covered by the record's integrity values, so a gate approval and a phase change must
+// write new ones, or verification reports an untouched record as tampered with.
+async fn gate_approval_and_phase_change_leave_the_record_verifiable() {
+    super::isolate_search_index();
+    request::<App, _, _>(|request, _ctx| async move {
+        let plan: Value = request
+            .post("/api/plans")
+            .json(&json!({ "kind": "Project", "name": "Verified through its gates" }))
+            .await
+            .json();
+        let pid = plan["pid"].as_str().expect("pid").to_string();
+        let mismatched = async || -> bool {
+            let report: Value = request.get("/api/compliance/records/verify").await.json();
+            report["mismatched"]
+                .as_array()
+                .expect("mismatched")
+                .iter()
+                .any(|m| m["pid"] == pid.as_str())
+        };
+        assert!(!mismatched().await, "as created");
+
+        request
+            .post(&format!("/api/plans/{pid}/gate-reviews"))
+            .json(&json!({ "gate": "g0_concept", "decision": "approved" }))
+            .await
+            .assert_status_ok();
+        assert!(!mismatched().await, "after a gate approval");
+
+        request
+            .put(&format!("/api/plans/{pid}/phase"))
+            .json(&json!({ "phase": "initiating" }))
+            .await
+            .assert_status_ok();
+        assert!(!mismatched().await, "after a phase change");
+        let read: Value = request.get(&format!("/api/plans/{pid}")).await.json();
+        assert_eq!(read["phase"], "Initiating", "{read}");
     })
     .await;
 }

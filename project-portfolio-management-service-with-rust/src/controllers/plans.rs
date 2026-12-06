@@ -41,6 +41,11 @@ pub const CHECK_DUPLICATES_SCAN_CAP: u64 = 1000;
 /// unreachable however obvious a duplicate it was.
 pub const CHECK_DUPLICATES_CANDIDATE_LIMIT: usize = 200;
 
+/// How many of the index's candidates `check-duplicates` reads to find
+/// [`CHECK_DUPLICATES_CANDIDATE_LIMIT`] the caller can see (AU-58): ten
+/// times the limit, as a list reads past hidden rows.
+pub const CHECK_DUPLICATES_CANDIDATE_SCAN: usize = 2000;
+
 /// Parse an optional descriptive `kind` label from a string, accepting
 /// both the singular `PlanKind` variant name (`"Project"`) and the legacy
 /// plural collection segment (`"projects"`). `None` for anything else —
@@ -79,6 +84,21 @@ pub fn validate(wi: &Plan) -> Result<()> {
     Err(Error::CustomError(
         StatusCode::UNPROCESSABLE_ENTITY,
         ErrorDetail::new("validation", problems.join("; ")),
+    ))
+}
+
+/// Most candidates one `POST /api/plans/match` ranks.
+const MAX_MATCH_CANDIDATES: usize = 1000;
+
+/// [`validate`] for a plan inside a larger body, saying where it is.
+fn validate_at(place: &str, wi: &Plan) -> Result<()> {
+    let problems = crate::validation::problems(wi);
+    if problems.is_empty() {
+        return Ok(());
+    }
+    Err(Error::CustomError(
+        StatusCode::UNPROCESSABLE_ENTITY,
+        ErrorDetail::new("validation", format!("{place}: {}", problems.join("; "))),
     ))
 }
 
@@ -149,7 +169,11 @@ pub(crate) async fn check_no_cycle(
 }
 
 /// Same as [`check_no_cycle`], evaluated inside an open reparenting transaction.
-async fn check_no_cycle_on(tx: &mut crate::db::Tx, self_pid: uuid::Uuid, wi: &Plan) -> Result<()> {
+pub(crate) async fn check_no_cycle_on(
+    tx: &mut crate::db::Tx,
+    self_pid: uuid::Uuid,
+    wi: &Plan,
+) -> Result<()> {
     let Some(parent) = wi
         .parent_ref
         .as_deref()
@@ -165,6 +189,18 @@ async fn check_no_cycle_on(tx: &mut crate::db::Tx, self_pid: uuid::Uuid, wi: &Pl
         return cycle_error();
     }
     Ok(())
+}
+
+/// Open a transaction holding the reparenting lock. A write that changes a parent checks for a loop
+/// ([`check_no_cycle_on`]) and writes in it, so two cannot link plans into a loop (AU-75).
+///
+/// # Errors
+///
+/// When the transaction or the lock fails.
+pub(crate) async fn reparent_tx(ctx: &AppContext) -> Result<crate::db::Tx> {
+    let mut tx = crate::db::begin(ctx).await?;
+    super::advisory_lock_on(&mut tx, "plan_reparent", uuid::Uuid::nil()).await?;
+    Ok(tx)
 }
 
 /// The shared `422` for a containment cycle.
@@ -544,6 +580,23 @@ async fn get_export(
     ))
 }
 
+/// An edit by a caller who is shown the masked record keeps what the mask hid (`crate::privacy::restore_masked`).
+fn keep_what_was_masked(caller: &MaybeAuthUser, stored: &PlanModel, edit: &mut Plan) -> Result<()> {
+    let masked = shown_masked(caller, stored.stage.as_deref());
+    crate::privacy::restore_masked(&stored.to_plan()?, edit, masked);
+    Ok(())
+}
+
+/// Whether this caller is shown a plan at `stage` redacted. A caller who may not read it is shown none of it.
+pub(super) fn shown_masked(caller: &MaybeAuthUser, stage: Option<&str>) -> bool {
+    crate::auth::authorize_record(
+        caller,
+        authentication_verifier::Action::Read,
+        &crate::auth::plan_resource_attrs(stage),
+    )
+    .map_or(true, |obligations| obligations.iter().any(|o| o == "mask"))
+}
+
 /// Replace a plan's payload. `PUT /api/plans/{pid}`.
 ///
 /// # Errors
@@ -554,7 +607,7 @@ async fn update(
     Path(pid): Path<String>,
     State(ctx): State<AppContext>,
     caller: MaybeAuthUser,
-    Json(wi): Json<Plan>,
+    Json(mut wi): Json<Plan>,
 ) -> Result<Response> {
     validate(&wi)?;
     let model = PlanModel::find_by_pid(&ctx, &pid).await?;
@@ -580,6 +633,7 @@ async fn update(
             &crate::auth::plan_resource_attrs(locked.stage.as_deref()),
         )
         .map_err(super::record_rejection)?;
+        keep_what_was_masked(&caller, &locked, &mut wi)?;
         let updated = streaming::update_in_tx(&mut tx, locked, &wi, caller.actor()).await?;
         tx.commit().await?;
         streaming::after_update_commit(&updated, &wi, caller.actor()).await;
@@ -596,7 +650,25 @@ async fn update(
             &crate::auth::plan_resource_attrs(model.stage.as_deref()),
         )
         .map_err(super::record_rejection)?;
-        streaming::update_and_emit(&ctx, model, &wi, caller.actor()).await?
+        // The plan is locked and its parent read again: a reparenting made since it was read is not written over with
+        // the old one (AU-80). The caller reads the plan again and decides.
+        let mut tx = crate::db::begin(&ctx).await?;
+        let locked: PlanModel =
+            sqlx::query_as("SELECT * FROM plans WHERE pid = $1 AND deleted_at IS NULL FOR UPDATE")
+                .bind(plan_pid)
+                .fetch_optional(tx.conn())
+                .await?
+                .ok_or(Error::NotFound)?;
+        if locked.to_plan()?.parent_ref != current {
+            return Err(super::conflict(
+                "the plan was moved while you edited it; read it again",
+            ));
+        }
+        keep_what_was_masked(&caller, &locked, &mut wi)?;
+        let updated = streaming::update_in_tx(&mut tx, locked, &wi, caller.actor()).await?;
+        tx.commit().await?;
+        streaming::after_update_commit(&updated, &wi, caller.actor()).await;
+        updated
     };
     // Audit is written inside `update_and_emit` (see `streaming`).
     Metrics::with(|m| m.plan_updated_total.inc());
@@ -797,23 +869,71 @@ async fn search(
 /// Score a query against an explicit candidate list (no persistence).
 /// `POST /api/plans/match`.
 ///
+/// The query and every candidate must pass the checks create makes (AU-45): the matcher's cost grows with the
+/// length of their lists.
+///
 /// # Errors
 ///
-/// Never (infallible matcher); returns the ranked results.
+/// `422` on more than 1000 candidates, or a query or candidate that create would refuse as invalid.
 #[debug_handler]
 async fn match_against(Json(req): Json<MatchRequest>) -> Result<Response> {
+    // The matching runs on the request's own thread, so the count is bounded as well as each plan.
+    if req.candidates.len() > MAX_MATCH_CANDIDATES {
+        return Err(Error::CustomError(
+            StatusCode::UNPROCESSABLE_ENTITY,
+            ErrorDetail::new(
+                "validation",
+                format!("candidates: more than {MAX_MATCH_CANDIDATES}"),
+            ),
+        ));
+    }
+    validate_at("query", &req.query)?;
+    for (i, candidate) in req.candidates.iter().enumerate() {
+        validate_at(&format!("candidates[{i}]"), candidate)?;
+    }
     let engine = MatchingEngine::new(MatchConfig::default());
     let results = engine.rank(&req.query, &req.candidates);
     format::json(results)
 }
 
+/// The first [`CHECK_DUPLICATES_CANDIDATE_LIMIT`] of the index's candidates, in its order, that the caller can see.
+///
+/// Hidden ones are dropped before the limit, not after, so they take no place from a duplicate the caller can see
+/// (AU-58). A private or handling-marked plan, and one the record-level policy denies, is hidden.
+async fn visible_candidates(
+    ctx: &AppContext,
+    caller: &MaybeAuthUser,
+    pids: &[uuid::Uuid],
+) -> Result<Vec<PlanModel>> {
+    let mut visible = Vec::new();
+    for batch in pids.chunks(CHECK_DUPLICATES_CANDIDATE_LIMIT) {
+        let rows = PlanModel::find_by_pids(ctx, batch).await?;
+        let seen: Vec<uuid::Uuid> = rows.iter().map(|r| r.pid).collect();
+        let hidden = super::plan_access::hidden_plans(ctx, &seen, caller).await;
+        visible.extend(rows.into_iter().filter(|row| {
+            !hidden.contains(&row.pid)
+                && crate::auth::authorize_record(
+                    caller,
+                    authentication_verifier::Action::Read,
+                    &crate::auth::plan_resource_attrs(row.stage.as_deref()),
+                )
+                .is_ok()
+        }));
+        if visible.len() >= CHECK_DUPLICATES_CANDIDATE_LIMIT {
+            visible.truncate(CHECK_DUPLICATES_CANDIDATE_LIMIT);
+            break;
+        }
+    }
+    Ok(visible)
+}
+
 /// Find stored plans matching the query above the threshold.
 /// `POST /api/plans/check-duplicates`.
 ///
-/// The search index supplies a **blocked** candidate set — up to
-/// [`CHECK_DUPLICATES_CANDIDATE_LIMIT`] plausible matches via fuzzy
-/// name, exact identifier, and phonetic retrieval — each scored against
-/// the query. Deliberately **not** filtered by `kind`: the matcher is
+/// The search index supplies a **blocked** candidate set — plausible
+/// matches via fuzzy name, exact identifier, and phonetic retrieval — of
+/// which up to [`CHECK_DUPLICATES_CANDIDATE_LIMIT`] the caller can see are
+/// each scored against the query. Deliberately **not** filtered by `kind`: the matcher is
 /// kind-agnostic, so a `Portfolio`-labelled plan and a
 /// `Program`-labelled plan may still be the same identity (see
 /// `src/search/mod.rs`).
@@ -825,14 +945,15 @@ async fn match_against(Json(req): Json<MatchRequest>) -> Result<Response> {
 ///
 /// # Errors
 ///
-/// `503` when the search index is unavailable, so duplicates cannot be
-/// checked; a DB error when the row fetch fails.
+/// `422` on a query that create would refuse as invalid (AU-45); `503` when the search index is unavailable, so
+/// duplicates cannot be checked; a DB error when the row fetch fails.
 #[debug_handler]
 async fn check_duplicates(
     State(ctx): State<AppContext>,
     caller: MaybeAuthUser,
     Json(query): Json<Plan>,
 ) -> Result<Response> {
+    validate(&query)?;
     let engine = MatchingEngine::new(MatchConfig::default());
     // Blocking, not scanning: the index supplies plausible candidates,
     // so a duplicate's reachability depends on how similar it is rather
@@ -849,41 +970,19 @@ async fn check_duplicates(
             ),
         ));
     };
-    let candidates = index.candidates(&query, CHECK_DUPLICATES_CANDIDATE_LIMIT)?;
-    let rows = PlanModel::find_by_pids(&ctx, &parse_pids(&candidates)).await?;
-    // A private plan never appears as a duplicate to someone who cannot see it.
-    let hidden = super::plan_access::hidden_plans(
-        &ctx,
-        &rows.iter().map(|r| r.pid).collect::<Vec<_>>(),
-        &caller,
-    )
-    .await;
+    let found = index.candidates(&query, CHECK_DUPLICATES_CANDIDATE_SCAN)?;
     let mut hits: Vec<ScoredRef> = Vec::new();
-    for row in &rows {
-        if hidden.contains(&row.pid) {
-            continue;
+    for row in visible_candidates(&ctx, &caller, &parse_pids(&found)).await? {
+        let r = engine.match_plans(&query, &row.to_plan()?);
+        if r.is_match {
+            hits.push(ScoredRef {
+                pid: row.pid.to_string(),
+                name: row.name.clone(),
+                score: r.score,
+                confidence: format!("{:?}", r.confidence),
+                is_match: r.is_match,
+            });
         }
-        let candidate = row.to_plan()?;
-        let r = engine.match_plans(&query, &candidate);
-        if !r.is_match {
-            continue;
-        }
-        if crate::auth::authorize_record(
-            &caller,
-            authentication_verifier::Action::Read,
-            &crate::auth::plan_resource_attrs(row.stage.as_deref()),
-        )
-        .is_err()
-        {
-            continue;
-        }
-        hits.push(ScoredRef {
-            pid: row.pid.to_string(),
-            name: row.name.clone(),
-            score: r.score,
-            confidence: format!("{:?}", r.confidence),
-            is_match: r.is_match,
-        });
     }
     hits.sort_by(|a, b| score_desc(a.score, b.score));
     format::json(hits)
@@ -894,7 +993,7 @@ async fn check_duplicates(
 ///
 /// # Errors
 ///
-/// `404` unknown pid; `422` self-merge.
+/// `404` unknown pid; `422` self-merge, or a combined plan that create would refuse as invalid.
 #[debug_handler]
 async fn merge(
     State(ctx): State<AppContext>,
@@ -907,11 +1006,31 @@ async fn merge(
             ErrorDetail::new("validation", "main_pid and duplicate_pid must differ"),
         ));
     }
-    let main = PlanModel::find_by_pid(&ctx, &req.main_pid).await?;
-    let duplicate = PlanModel::find_by_pid(&ctx, &req.duplicate_pid).await?;
+    let (main_pid, duplicate_pid) = (
+        PlanModel::find_by_pid(&ctx, &req.main_pid).await?.pid,
+        PlanModel::find_by_pid(&ctx, &req.duplicate_pid).await?.pid,
+    );
     // The route needs an administrator, whom a handling mark and record-level ABAC still bind.
-    super::plan_access::require_readable(&ctx, &caller, main.pid).await?;
-    super::plan_access::require_readable(&ctx, &caller, duplicate.pid).await?;
+    super::plan_access::require_readable(&ctx, &caller, main_pid).await?;
+    super::plan_access::require_readable(&ctx, &caller, duplicate_pid).await?;
+
+    // A merge can give the survivor a parent. It is checked and written under the reparenting lock, on both plans as
+    // they are once it is held (AU-75).
+    let mut tx = reparent_tx(&ctx).await?;
+    let mut locked: Vec<PlanModel> = sqlx::query_as(
+        "SELECT * FROM plans WHERE pid = ANY($1) AND deleted_at IS NULL ORDER BY id FOR UPDATE",
+    )
+    .bind(vec![main_pid, duplicate_pid])
+    .fetch_all(tx.conn())
+    .await?;
+    let [Some(main), Some(duplicate)] = [main_pid, duplicate_pid].map(|pid| {
+        locked
+            .iter()
+            .position(|m| m.pid == pid)
+            .map(|at| locked.swap_remove(at))
+    }) else {
+        return Err(Error::NotFound);
+    };
     crate::auth::authorize_record(
         &caller,
         authentication_verifier::Action::Write,
@@ -926,33 +1045,41 @@ async fn merge(
     .map_err(super::record_rejection)?;
 
     let mut outcome = merge_plans(&main.to_plan()?, &duplicate.to_plan()?);
-    // Avoid leaving the surviving plan pointing at the duplicate being deleted, or creating a cycle.
-    if outcome
-        .merged
-        .parent_ref
-        .as_deref()
-        .and_then(|s| uuid::Uuid::parse_str(s.trim()).ok())
-        == Some(duplicate.pid)
-    {
-        outcome.merged.parent_ref = None;
+    // Two valid plans can add up to an invalid one, which an edit would then refuse (AU-59). Nothing is cut to fit.
+    validate_at("merged plan", &outcome.merged)?;
+    // The survivor keeps its own parent, else takes the duplicate's, else has none (AU-82). A parent that is the
+    // duplicate being deleted or the survivor itself (AU-73), or that would close a loop, is passed over.
+    let candidates = [main.to_plan()?.parent_ref, duplicate.to_plan()?.parent_ref];
+    let mut chosen = None;
+    for candidate in candidates.into_iter().flatten() {
+        let named = uuid::Uuid::parse_str(candidate.trim()).ok();
+        if named.is_some_and(|p| p == duplicate.pid || p == main.pid) {
+            continue;
+        }
+        outcome.merged.parent_ref = Some(candidate.clone());
+        match check_no_cycle_on(&mut tx, main.pid, &outcome.merged).await {
+            Ok(()) => {
+                chosen = Some(candidate);
+                break;
+            }
+            Err(Error::CustomError(StatusCode::UNPROCESSABLE_ENTITY, _)) => {}
+            Err(other) => return Err(other),
+        }
     }
-    check_no_cycle(&ctx, Some(main.pid), &outcome.merged).await?;
+    outcome.merged.parent_ref = chosen;
 
-    let (merged, dup_pid, _dup_name) =
-        streaming::merge_and_emit(&ctx, main, duplicate, &outcome.merged, caller.actor()).await?;
-
-    if let Err(err) = MergeRecordModel::record(
-        &ctx,
-        merged.pid,
-        dup_pid,
+    // The merge record is part of the merge: one that cannot be written refuses it (AU-80).
+    MergeRecordModel::record_on(
+        tx.conn(),
+        main.pid,
+        duplicate.pid,
         req.reason.as_deref(),
         caller.actor(),
         Some(outcome.transferred),
     )
-    .await
-    {
-        tracing::warn!(error = %err, "failed to write merge record");
-    }
+    .await?;
+    let (merged, dup_pid, _dup_name) =
+        streaming::merge_and_emit(tx, main, duplicate, &outcome.merged, caller.actor()).await?;
     // The two audit entries (survivor "merged", duplicate "merged_into")
     // are written inside `merge_and_emit` (see `streaming`).
     Metrics::with(|m| m.plan_merged_total.inc());

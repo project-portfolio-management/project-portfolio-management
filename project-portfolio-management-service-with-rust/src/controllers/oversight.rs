@@ -749,7 +749,7 @@ async fn compliance_register(
     caller: MaybeAuthUser,
     headers: HeaderMap,
 ) -> Result<Response> {
-    let scope = super::plan_access::HiddenScope::of(&ctx, &caller).await?;
+    let scope = super::plan_access::HiddenScope::of_totals(&ctx, &caller).await?;
     let body = risk_register_body(&ctx, "compliance", &scope).await?;
     conditional(&headers, &body)
 }
@@ -884,7 +884,7 @@ async fn risk_heatmap(
     caller: MaybeAuthUser,
     headers: HeaderMap,
 ) -> Result<Response> {
-    let scope = super::plan_access::HiddenScope::of(&ctx, &caller).await?;
+    let scope = super::plan_access::HiddenScope::of_totals(&ctx, &caller).await?;
     let today = crate::tz::deployment_today();
     let items = live!(plans, &ctx, &scope);
     let risk_rows = live!(risks, &ctx, &scope);
@@ -1042,7 +1042,7 @@ async fn security_register(
     caller: MaybeAuthUser,
     headers: HeaderMap,
 ) -> Result<Response> {
-    let scope = super::plan_access::HiddenScope::of(&ctx, &caller).await?;
+    let scope = super::plan_access::HiddenScope::of_totals(&ctx, &caller).await?;
     let mut body = risk_register_body(&ctx, "security", &scope).await?;
     let items = live!(plans, &ctx, &scope);
     let risk_rows = live!(risks, &ctx, &scope);

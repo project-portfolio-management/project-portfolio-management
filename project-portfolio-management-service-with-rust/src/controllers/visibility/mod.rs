@@ -28,7 +28,7 @@ pub(crate) use dependencies::DependencyPayload;
 use dependencies::{create_dependency, delete_dependency, list_dependencies, portfolio_schedule};
 pub(crate) use milestones::{MilestonePayload, MilestoneReschedulePayload};
 use milestones::{complete_milestone, create_milestone, list_milestones, reschedule_milestone};
-pub(crate) use reports::{ReportPayload, execute_report};
+pub(crate) use reports::{ReportPayload, TRUNCATED_HEADER, execute_report};
 use reports::{create_report, delete_report, list_reports, run_report};
 
 /// Find an active plan by pid across **any** collection (edges

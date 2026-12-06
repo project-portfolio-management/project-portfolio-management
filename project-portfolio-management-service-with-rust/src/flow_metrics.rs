@@ -32,7 +32,7 @@ use crate::prelude::*;
 use crate::metrics::Metrics;
 use crate::tba;
 
-/// Plans scanned per pass, matching the insight views' own cap.
+/// Plans with tasks scanned per pass, matching the insight views' own cap.
 const MAX_PLANS_SCANNED: i64 = 1000;
 
 /// Parse a refresh interval, or `None` when the loop is switched off.
@@ -117,16 +117,41 @@ pub async fn refresh_with(
     ctx: &AppContext,
     limits: Option<&std::collections::BTreeMap<String, usize>>,
 ) -> Result<tba::FlowMetricSet> {
+    refresh_scanning(ctx, limits, MAX_PLANS_SCANNED).await
+}
+
+/// [`refresh_with`] reading at most `max_scanned` plans with tasks, so a test can reach the limit.
+///
+/// # Errors
+///
+/// As [`refresh_once`].
+pub async fn refresh_scanning(
+    ctx: &AppContext,
+    limits: Option<&std::collections::BTreeMap<String, usize>>,
+    max_scanned: i64,
+) -> Result<tba::FlowMetricSet> {
     let as_of = crate::datetime::Timestamp::now();
     let as_of_ms = as_of.timestamp_millis();
     let classes = tba::classes_in_force();
 
-    // Only the pid is used. No `ORDER BY`, as before: which plans a cap of 1000 reaches is the table's order.
-    let plans: Vec<uuid::Uuid> =
-        sqlx::query_scalar("SELECT pid FROM plans WHERE deleted_at IS NULL LIMIT $1")
-            .bind(MAX_PLANS_SCANNED)
-            .fetch_all(crate::db::pool(ctx))
-            .await?;
+    // Only plans with tasks, so the others do not use up the limit; in pid order, so each pass reads the same ones. The
+    // window count is taken before the limit.
+    let found: Vec<(uuid::Uuid, i64)> = sqlx::query_as(
+        "SELECT p.pid, count(*) OVER () FROM plans p
+         WHERE p.deleted_at IS NULL
+           AND EXISTS (SELECT 1 FROM tasks t WHERE t.plan_pid = p.pid AND t.deleted_at IS NULL)
+         ORDER BY p.pid
+         LIMIT $1",
+    )
+    .bind(max_scanned)
+    .fetch_all(crate::db::pool(ctx))
+    .await?;
+    let unscanned = found.first().map_or(0, |(_, total)| {
+        usize::try_from(*total)
+            .unwrap_or(0)
+            .saturating_sub(found.len())
+    });
+    let plans: Vec<uuid::Uuid> = found.into_iter().map(|(pid, _)| pid).collect();
 
     let mut samples = Vec::with_capacity(plans.len());
     for &plan in &plans {
@@ -167,7 +192,8 @@ pub async fn refresh_with(
         });
     }
 
-    let set = tba::flow_metric_rows(&samples, max_plans_from_env(), min_tasks_from_env());
+    let mut set = tba::flow_metric_rows(&samples, max_plans_from_env(), min_tasks_from_env());
+    set.unscanned_plans = unscanned;
     #[expect(clippy::cast_precision_loss)] // seconds since the epoch
     Metrics::with(|m| m.publish_flow(&set, as_of.timestamp() as f64));
     Ok(set)

@@ -289,15 +289,19 @@ async fn hours(
         .map(|a| (a.plan_pid, a.person_ref.clone()))
         .collect();
 
+    // Hidden plans are left out in the query, so that they do not use up the row limit (AU-24).
+    let scope = super::plan_access::HiddenScope::of_totals(&ctx, &caller).await?;
     let entries: Vec<time_entries::Model> = sqlx::query_as(
         "SELECT * FROM time_entries
          WHERE deleted_at IS NULL AND spent_on >= $1 AND spent_on <= $2
+           AND plan_pid <> ALL($4::uuid[])
          ORDER BY id
          LIMIT $3",
     )
     .bind(from)
     .bind(to)
     .bind(ROW_CAP + 1)
+    .bind(scope.plan_pids())
     .fetch_all(crate::db::pool(&ctx))
     .await?;
     let truncated = i64::try_from(entries.len()).unwrap_or(i64::MAX) > ROW_CAP;

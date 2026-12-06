@@ -18,7 +18,6 @@ use crate::governance as rules;
 use crate::models::_entities::{budget_lines, gate_reviews, plans, proposals, risks};
 use crate::models::audit_logs::Model as AuditModel;
 use crate::models::governance as gov;
-use crate::models::plans::Model as PlanModel;
 use crate::streaming;
 use crate::validation::MAX_TEXT_LEN;
 
@@ -56,9 +55,9 @@ pub(crate) fn valid_ref(value: &str, schemes: &[&str]) -> bool {
 }
 
 /// Pushes a "too long" problem onto `problems` when `value` is longer than
-/// [`MAX_TEXT_LEN`] bytes; `field` names the offending input in the message.
+/// [`MAX_TEXT_LEN`] characters; `field` names the offending input in the message.
 fn cap(problems: &mut Vec<String>, field: &str, value: &str) {
-    if value.len() > MAX_TEXT_LEN {
+    if value.chars().count() > MAX_TEXT_LEN {
         problems.push(format!("{field} exceeds {MAX_TEXT_LEN} characters"));
     }
 }
@@ -544,9 +543,14 @@ async fn promote_proposal(
         name: row.title.clone(),
         ..Plan::default()
     };
-    if let Some(summary) = &row.summary {
+    // The summary is a keyword where it can be one; where it is blank or too long it stays on the proposal alone (AU-72).
+    if let Some(summary) = &row.summary
+        && !summary.trim().is_empty()
+        && summary.chars().count() <= crate::validation::MAX_ITEM_LEN
+    {
         plan.keywords = vec![summary.clone()];
     }
+    super::plans::validate(&plan)?;
     let model = streaming::create_in_tx(&mut tx, &plan, caller.actor()).await?;
     let updated: proposals::Model = sqlx::query_as(
         "UPDATE proposals SET status = $1, promoted_plan_pid = $2 WHERE id = $3 RETURNING *",
@@ -724,10 +728,15 @@ async fn proposal_duplicates(
     };
     let mut hits: Vec<DemandHit> = Vec::new();
     // Live plans (one recursive collection).
-    let items = PlanModel::list(&ctx, super::plans::CHECK_DUPLICATES_SCAN_CAP).await?;
-    let items = super::plan_access::HiddenScope::of(&ctx, &caller)
-        .await?
-        .keep(items);
+    // Hidden plans are left out in the query, so that they do not use up the scan limit (AU-38).
+    let scope = super::plan_access::HiddenScope::of(&ctx, &caller).await?;
+    let items: Vec<plans::Model> = sqlx::query_as(
+        "SELECT * FROM plans WHERE deleted_at IS NULL AND pid <> ALL($1::uuid[]) ORDER BY id DESC LIMIT $2",
+    )
+    .bind(scope.plan_pids())
+    .bind(i64::try_from(super::plans::CHECK_DUPLICATES_SCAN_CAP).unwrap_or(i64::MAX))
+    .fetch_all(crate::db::pool(&ctx))
+    .await?;
     for item in &items {
         let candidate = item.to_plan()?;
         let result = engine.match_plans(&query, &candidate);
@@ -852,12 +861,7 @@ async fn create_gate_review(
     .await?;
     let item_pid = item.pid;
     let old_stage = item.stage.clone();
-    // `fetch_one`: an update that finds no row is an error, as before SQ-1.
-    sqlx::query_scalar::<_, i64>("UPDATE plans SET stage = $1 WHERE id = $2 RETURNING id")
-        .bind(new_stage.as_deref())
-        .bind(item.id)
-        .fetch_one(tx.conn())
-        .await?;
+    item.set_stage_on(&mut tx, new_stage.as_deref()).await?;
     let snapshot = serde_json::json!({
         "gate": payload.gate,
         "decision": payload.decision,

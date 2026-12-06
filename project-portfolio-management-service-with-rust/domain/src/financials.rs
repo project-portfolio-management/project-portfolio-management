@@ -49,6 +49,16 @@ pub struct Baseline {
 }
 
 impl Baseline {
+    /// Whether the periods, all of them, total more than an `i64` holds: stored before such a baseline was refused,
+    /// and nothing is estimated from it (AU-57).
+    #[must_use]
+    pub fn is_unreadable(&self) -> bool {
+        self.periods
+            .iter()
+            .try_fold(0_i64, |acc, p| acc.checked_add(p.planned_minor))
+            .is_none()
+    }
+
     /// Planned cost of periods not yet fully elapsed as of `today` —
     /// the fallback estimate-to-complete when no TPC observation
     /// exists.
@@ -80,22 +90,18 @@ pub enum EtcSource {
     BaselineRemaining,
 }
 
-/// Why a forecast is absent. The **only** case: neither a baseline nor
-/// a TPC observation names a currency to forecast in. Once a currency
-/// is known — from either source — an estimate to complete always
-/// resolves too: a TPC observation carries its own CEC, and a
-/// baseline's [`Baseline::remaining_planned_minor`] always returns an
-/// answer, `0` included (all periods elapsed is a real, meaningful
-/// "nothing left", not an absence). There is deliberately no second
-/// variant for "currency known, ETC unresolvable" — that state cannot
-/// occur given how `currency` and the ETC source are resolved
-/// together in [`forecast`].
+/// Why a forecast, or its estimate, is absent. A currency known from either source otherwise always has an estimate
+/// to complete: a TPC observation carries its own, and [`Baseline::remaining_planned_minor`] answers `0` when every
+/// period has elapsed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ForecastAbsent {
     /// Neither a baseline nor a TPC observation names a currency to
     /// forecast in — there is nothing to forecast *in*.
     NoCurrencySignal,
+    /// The latest baseline's periods total more than can be held, and no
+    /// TPC observation in its currency gives the estimate instead.
+    UnreadableBaseline,
 }
 
 /// One plan's estimate-at-completion forecast: `EAC = AC + ETC`.
@@ -176,9 +182,14 @@ pub fn forecast(
         .filter(|(c, _)| *c != currency)
         .try_fold(0_i64, |acc, (_, m)| acc.checked_add(*m))?;
 
+    let mut absent = None;
     let (etc, source) = match tpc_cec.filter(|(c, _)| *c == currency) {
         Some((_, cec)) => (Some(cec), Some(EtcSource::Tpc)),
         None => match baseline {
+            Some(b) if b.is_unreadable() => {
+                absent = Some(ForecastAbsent::UnreadableBaseline);
+                (None, None)
+            }
             Some(b) => (
                 Some(b.remaining_planned_minor(today)?),
                 Some(EtcSource::BaselineRemaining),
@@ -193,9 +204,13 @@ pub fn forecast(
         excluded_other_currency_minor,
         estimate_to_complete_minor: etc,
         etc_source: source,
-        estimate_at_completion_minor: etc.and_then(|e| actual_minor.checked_add(e)),
+        // An estimate that does not add to the actual cost gives no forecast, never an estimate with no total (AU-68).
+        estimate_at_completion_minor: match etc {
+            Some(e) => Some(actual_minor.checked_add(e)?),
+            None => None,
+        },
         baseline_version: baseline.map(|b| b.version),
-        absent: None,
+        absent,
     })
 }
 
@@ -237,6 +252,9 @@ pub struct Rollup {
     /// Plans walked that had neither a baseline nor a TPC observation
     /// — no currency to attribute them to at all.
     pub no_currency_signal: usize,
+    /// Plans left out of `rows` because nothing can be estimated from their
+    /// latest baseline ([`ForecastAbsent::UnreadableBaseline`]).
+    pub unreadable_baseline: usize,
 }
 
 /// Build the per-currency rollup from a walked subtree's individual
@@ -248,11 +266,16 @@ pub fn rollup_forecast(forecasts: &[Forecast]) -> Option<Rollup> {
     let mut per: std::collections::BTreeMap<&str, RollupForecastRow> =
         std::collections::BTreeMap::new();
     let mut no_currency_signal = 0_usize;
+    let mut unreadable_baseline = 0_usize;
     for f in forecasts {
         let Some(currency) = f.currency.as_deref() else {
             no_currency_signal += 1;
             continue;
         };
+        if f.absent == Some(ForecastAbsent::UnreadableBaseline) {
+            unreadable_baseline += 1;
+            continue;
+        }
         let row = per.entry(currency).or_insert_with(|| RollupForecastRow {
             currency: currency.to_string(),
             actual_minor: 0,
@@ -261,8 +284,8 @@ pub fn rollup_forecast(forecasts: &[Forecast]) -> Option<Rollup> {
             plans: 0,
         });
         row.actual_minor = row.actual_minor.checked_add(f.actual_minor)?;
-        // A forecast with a currency always has an estimate (see `ForecastAbsent`), so `unwrap_or(0)` is a missing
-        // optional addend of a sum, not an unknown total.
+        // A plan with an estimate to complete has its total too (`forecast` gives none otherwise), so a missing one is a
+        // plan with no estimate, which adds nothing.
         row.estimate_to_complete_minor = row
             .estimate_to_complete_minor
             .checked_add(f.estimate_to_complete_minor.unwrap_or(0))?;
@@ -274,6 +297,7 @@ pub fn rollup_forecast(forecasts: &[Forecast]) -> Option<Rollup> {
     Some(Rollup {
         rows: per.into_values().collect(),
         no_currency_signal,
+        unreadable_baseline,
     })
 }
 
@@ -313,6 +337,21 @@ mod tests {
             )
         };
         assert!(super::rollup_forecast(&[big.clone(), big]).is_none());
+    }
+
+    /// AU-68: an actual cost and an estimate to complete that each fit but do not fit together give no forecast, not an
+    /// estimate with no total that a roll-up would add as nothing.
+    #[test]
+    fn an_actual_and_an_estimate_that_do_not_total_give_no_forecast() {
+        assert!(
+            super::forecast(
+                &[("GBP".to_string(), i64::MAX - 1)],
+                Some(("GBP", 5)),
+                None,
+                crate::datetime::Date::MIN
+            )
+            .is_none()
+        );
     }
 
     fn date(y: i32, m: u32, d: u32) -> crate::datetime::Date {
@@ -477,18 +516,43 @@ mod tests {
         assert_eq!(rollup.no_currency_signal, 1);
     }
 
+    /// AU-57: a stored baseline whose periods cannot be totalled gives no estimate, even when the periods still to come
+    /// would fit; the roll-up counts that plan and leaves it out of its rows. A cost-to-complete still gives one.
+    #[test]
+    fn an_unreadable_baseline_gives_no_estimate_and_no_row() {
+        let b = baseline(
+            "GBP",
+            2,
+            &[
+                (2025, 1, 1, 2025, 12, 31, i64::MAX),
+                (2026, 1, 1, 2026, 12, 31, 1),
+            ],
+        );
+        let f = forecast(&[], None, Some(&b), date(2026, 6, 1));
+        assert_eq!(f.absent, Some(ForecastAbsent::UnreadableBaseline));
+        assert_eq!(f.estimate_to_complete_minor, None);
+        assert_eq!(f.currency.as_deref(), Some("GBP"));
+        let rollup = rollup_forecast(std::slice::from_ref(&f));
+        assert!(rollup.rows.is_empty());
+        assert_eq!(rollup.unreadable_baseline, 1);
+        let with_tpc = forecast(&[], Some(("GBP", 7)), Some(&b), date(2026, 6, 1));
+        assert_eq!(with_tpc.estimate_to_complete_minor, Some(7));
+        assert_eq!(with_tpc.absent, None);
+    }
+
     /// Never panics on untrusted extreme inputs.
     #[test]
     fn extreme_values_never_panic() {
         let b = baseline("GBP", 1, &[(2026, 1, 1, 2026, 12, 31, i64::MAX)]);
-        let f = forecast(
-            &[("GBP".to_string(), i64::MAX)],
-            None,
-            Some(&b),
-            date(2026, 6, 1),
+        // Checked arithmetic throughout: never a panic; the total does not fit, so there is no forecast.
+        assert!(
+            super::forecast(
+                &[("GBP".to_string(), i64::MAX)],
+                None,
+                Some(&b),
+                date(2026, 6, 1),
+            )
+            .is_none()
         );
-        // Saturating arithmetic throughout: never a panic, whatever
-        // the answer is.
-        let _ = f.estimate_at_completion_minor;
     }
 }

@@ -48,7 +48,7 @@ async fn concurrent_requests_through_the_trace_middleware_all_complete() {
     let address = listener.local_addr().expect("an address");
     tokio::spawn(async move { axum::serve(listener, app).await.expect("serve") });
 
-    axa::tls::install_provider(); // reqwest has no bundled provider.
+    project_portfolio_management::tls::install_provider(); // reqwest has no bundled provider.
     let client = reqwest::Client::new();
     let failed = Arc::new(AtomicUsize::new(0));
     let workers: Vec<_> = (0..16)

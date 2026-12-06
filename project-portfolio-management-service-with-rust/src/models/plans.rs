@@ -4,7 +4,7 @@
 //! the containment link (any plan may contain any other).
 
 use crate::prelude::*;
-use project_portfolio_management_matcher::Plan as MatchPlan;
+use project_portfolio_management_matcher::{Plan as MatchPlan, PlanPhase};
 use uuid::Uuid;
 
 pub use super::_entities::plans::{self, Model};
@@ -40,6 +40,15 @@ impl Model {
         serde_json::from_value(self.data.clone()).map_err(|e| ModelError::Any(e.into()))
     }
 
+    /// The phase an edit's payload keeps: the column's, or the stored payload's where the column is unset.
+    #[must_use]
+    pub fn phase_to_keep(&self) -> Option<PlanPhase> {
+        self.phase
+            .as_deref()
+            .and_then(PlanPhase::parse)
+            .or_else(|| self.to_plan().ok().and_then(|stored| stored.phase))
+    }
+
     /// Replace the payload of an existing plan (and the denormalized `name`, `kind` and `parent_pid`), in a
     /// transaction or on the pool ([`crate::db::Session`]), so the update can share a transaction with the outbox
     /// insert (see [`Model::create`]). The update names only the columns it changes; one that finds no row is an
@@ -53,6 +62,10 @@ impl Model {
         db: &mut impl crate::db::Session,
         pl: &MatchPlan,
     ) -> Result<Model> {
+        // Only the phase route moves the phase (`set_phase_on`): an edit's payload keeps the one the row has.
+        let mut kept = pl.clone();
+        kept.phase = self.phase_to_keep();
+        let pl = &kept;
         let data = serde_json::to_value(pl).map_err(|e| Error::Model(ModelError::Any(e.into())))?;
         let kind = kind_of(pl);
         let parent_pid = parent_pid_of(pl);
@@ -83,6 +96,75 @@ impl Model {
         .bind(kind)
         .bind(data)
         .bind(parent_pid)
+        .bind(Some(d.sha256))
+        .bind(Some(d.sha3))
+        .bind(d.mac)
+        .bind(self.id)
+        .fetch_one(db.ex())
+        .await?)
+    }
+
+    /// Advance (or set) the gate stage. `stage` is in the integrity pre-image, so the digests are written with it.
+    /// `self` must be the row as locked in this transaction: the digests cover its other columns too.
+    ///
+    /// # Errors
+    ///
+    /// When the update fails, or finds no row.
+    pub async fn set_stage_on(
+        &self,
+        db: &mut impl crate::db::Session,
+        stage: Option<&str>,
+    ) -> Result<Model> {
+        let mut next = self.clone();
+        next.stage = stage.map(str::to_string);
+        let d = crate::compliance::record_integrity::digests(
+            &crate::compliance::record_integrity::input_for(&next),
+        );
+        Ok(sqlx::query_as(
+            "UPDATE plans
+             SET stage = $1, content_hash = $2, content_hash_sha3 = $3, content_mac = $4
+             WHERE id = $5
+             RETURNING *",
+        )
+        .bind(next.stage)
+        .bind(Some(d.sha256))
+        .bind(Some(d.sha3))
+        .bind(d.mac)
+        .bind(self.id)
+        .fetch_one(db.ex())
+        .await?)
+    }
+
+    /// Move the project phase: the `phase` column and the payload's `phase` together, with digests over the new
+    /// payload. `self` must be the row as locked in this transaction.
+    ///
+    /// # Errors
+    ///
+    /// When the update fails, or finds no row.
+    pub async fn set_phase_on(
+        &self,
+        db: &mut impl crate::db::Session,
+        phase: PlanPhase,
+    ) -> Result<Model> {
+        let mut next = self.clone();
+        if let Some(object) = next.data.as_object_mut() {
+            // The payload spells the phase as the matcher serializes it, the column as its token.
+            object.insert(
+                "phase".to_string(),
+                serde_json::Value::String(format!("{phase:?}")),
+            );
+        }
+        let d = crate::compliance::record_integrity::digests(
+            &crate::compliance::record_integrity::input_for(&next),
+        );
+        Ok(sqlx::query_as(
+            "UPDATE plans
+             SET phase = $1, data = $2, content_hash = $3, content_hash_sha3 = $4, content_mac = $5
+             WHERE id = $6
+             RETURNING *",
+        )
+        .bind(Some(phase.token()))
+        .bind(next.data)
         .bind(Some(d.sha256))
         .bind(Some(d.sha3))
         .bind(d.mac)
@@ -412,6 +494,44 @@ mod tests {
         assert_eq!(escape_like("100%"), "100\\%");
         assert_eq!(escape_like("a_b"), "a\\_b");
         assert_eq!(escape_like("a\\%"), "a\\\\\\%");
+    }
+
+    /// Only this file writes the `plans` table, so no write can change a column the integrity values cover and leave
+    /// them stale (spec §13, "Integrity verification").
+    #[test]
+    fn only_the_model_updates_plans() {
+        let src = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+        let mut stack = vec![src.clone()];
+        let mut offenders = Vec::new();
+        while let Some(dir) = stack.pop() {
+            for entry in std::fs::read_dir(&dir).expect("read src") {
+                let path = entry.expect("entry").path();
+                if path.is_dir() {
+                    stack.push(path);
+                } else if path.extension().is_some_and(|e| e == "rs")
+                    && path != src.join("models/plans.rs")
+                {
+                    // Case and line breaks do not hide a statement.
+                    let text = std::fs::read_to_string(&path)
+                        .expect("read file")
+                        .to_lowercase()
+                        .split_whitespace()
+                        .collect::<Vec<_>>()
+                        .join(" ");
+                    let updates = text.match_indices("update plans").any(|(at, found)| {
+                        !text[at + found.len()..]
+                            .starts_with(|c: char| c == '_' || c.is_ascii_alphanumeric())
+                    });
+                    if updates {
+                        offenders.push(path.display().to_string());
+                    }
+                }
+            }
+        }
+        assert!(
+            offenders.is_empty(),
+            "write plans through the model: {offenders:?}"
+        );
     }
 
     /// Pins `parent_pid_of`: a valid UUID `parent_ref` projects to

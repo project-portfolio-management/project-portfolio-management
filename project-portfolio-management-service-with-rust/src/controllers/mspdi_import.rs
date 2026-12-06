@@ -28,7 +28,7 @@ use crate::auth::MaybeAuthUser;
 use crate::cpm::{self, ConstraintKind};
 use crate::models::_entities::tasks;
 use crate::models::audit_logs::Model as AuditModel;
-use crate::mspdi::{self, MsConstraint};
+use crate::mspdi::{self, MsConstraint, Unread};
 
 /// Query parameters for `POST /api/plans/{pid}/import/mspdi`.
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
@@ -38,8 +38,21 @@ pub(crate) struct ImportParams {
     dry_run: Option<bool>,
 }
 
+/// The parts of an existing task a re-import leaves alone: the file gives them and they are not imported.
+#[derive(Clone, Copy)]
+struct Keep {
+    /// Start and duration.
+    schedule: bool,
+    /// Constraint kind and date.
+    constraint: bool,
+    /// Deadline.
+    deadline: bool,
+}
+
 /// One planned task write.
 struct Planned {
+    /// What an update leaves as stored.
+    keep: Keep,
     /// MS Project task UID, the key used to match tasks on re-import (stored as `mspdi:<uid>`).
     uid: i64,
     /// Stable external reference (`mspdi:<uid>`) stored on the task so a re-import updates instead of duplicating.
@@ -196,10 +209,24 @@ pub(super) async fn run(
                 "the title was truncated to the text cap",
             );
         }
+        // A part the file gives and that is not imported leaves what an existing task has (AU-78).
+        let mut keep = Keep {
+            schedule: !t.summary && t.unread.contains(&Unread::Schedule),
+            constraint: t.unread.contains(&Unread::Constraint),
+            deadline: t.unread.contains(&Unread::Deadline),
+        };
         let (start, duration) = if t.summary {
             (None, None)
         } else {
             let dur = t.duration_days.and_then(|d| i32::try_from(d).ok());
+            if t.duration_days.is_some() && dur.is_none() {
+                report.note(
+                    "schedule",
+                    Some(t.uid),
+                    "the duration is out of range; an existing task keeps its schedule",
+                );
+                keep.schedule = true;
+            }
             let problems = cpm::schedule_problems(t.start, dur);
             if problems.is_empty() {
                 (t.start, dur)
@@ -209,6 +236,7 @@ pub(super) async fn run(
                     Some(t.uid),
                     format!("not imported: {}", problems.join("; ")),
                 );
+                keep.schedule = true;
                 (None, None)
             }
         };
@@ -224,6 +252,7 @@ pub(super) async fn run(
                 let ours = ms_constraint_name(kind).unwrap_or_default();
                 if ConstraintKind::parse(ours).is_some_and(ConstraintKind::is_hard) && !hard_ok {
                     report.note("constraint", Some(t.uid), format!("{ours} overrides the schedule's logic and needs access=admin or scheduling=hard_constraints; imported without it"));
+                    keep.constraint = true;
                     None
                 } else if !cpm::constraint_problems(Some(ours), Some(date), None).is_empty() {
                     report.note(
@@ -231,6 +260,7 @@ pub(super) async fn run(
                         Some(t.uid),
                         "the constraint date is out of range; imported without it",
                     );
+                    keep.constraint = true;
                     None
                 } else {
                     Some((ours.to_string(), date))
@@ -242,7 +272,19 @@ pub(super) async fn run(
             let line = format!("Assigned in MS Project: {}", who.join(", "));
             description = Some(description.map_or(line.clone(), |d| format!("{d}\n\n{line}")));
         }
+        let deadline = t
+            .deadline
+            .filter(|d| cpm::constraint_problems(None, None, Some(*d)).is_empty());
+        if t.deadline.is_some() && deadline.is_none() {
+            report.note(
+                "date",
+                Some(t.uid),
+                "the deadline is out of range; not imported",
+            );
+            keep.deadline = true;
+        }
         planned.push(Planned {
+            keep,
             uid: t.uid,
             ext: format!("mspdi:{}", t.uid),
             title,
@@ -250,9 +292,7 @@ pub(super) async fn run(
             start,
             duration,
             constraint,
-            deadline: t
-                .deadline
-                .filter(|d| cpm::constraint_problems(None, None, Some(*d)).is_empty()),
+            deadline,
             parent_uid,
             status: match t.percent_complete {
                 100 if done.is_some() => StatusChoice::Done,
@@ -309,8 +349,13 @@ pub(super) async fn run(
                 // By id, as the update of the row read above was before SQ-1; no row back is an error, as it was.
                 sqlx::query_scalar::<_, i32>(
                     "UPDATE tasks
-                     SET title = $1, start_date = $2, duration_days = $3, constraint_kind = $4, constraint_date = $5,
-                         deadline = $6, parent_task_pid = $7
+                     SET title = $1,
+                         start_date = CASE WHEN $9 THEN start_date ELSE $2 END,
+                         duration_days = CASE WHEN $9 THEN duration_days ELSE $3 END,
+                         constraint_kind = CASE WHEN $10 THEN constraint_kind ELSE $4 END,
+                         constraint_date = CASE WHEN $10 THEN constraint_date ELSE $5 END,
+                         deadline = CASE WHEN $11 THEN deadline ELSE $6 END,
+                         parent_task_pid = $7
                      WHERE id = $8
                      RETURNING id",
                 )
@@ -322,6 +367,9 @@ pub(super) async fn run(
                 .bind(p.deadline)
                 .bind(parent)
                 .bind(row.id)
+                .bind(p.keep.schedule)
+                .bind(p.keep.constraint)
+                .bind(p.keep.deadline)
                 .fetch_one(tx.conn())
                 .await?;
                 pid_of.insert(p.uid, row.pid);
@@ -493,7 +541,7 @@ pub(super) async fn run(
         "links_already_present": links_existing,
         "calendar_imported": calendar_imported,
         "unmapped": report.unmapped,
-        "note": "Summary tasks are imported without schedule fields (their dates are roll-ups, so they would double-count in the critical path). A re-import updates schedule fields, constraints, deadlines, titles and parents and never changes status. Hard constraints need access=admin or scheduling=hard_constraints.",
+        "note": "Summary tasks are imported without schedule fields (their dates are roll-ups, so they would double-count in the critical path). A re-import updates schedule fields, constraints, deadlines, titles and parents and never changes status; a value the file gives that is not imported leaves the stored one. Hard constraints need access=admin or scheduling=hard_constraints.",
     }))
 }
 

@@ -1,6 +1,7 @@
 //! Saved reports and running them.
 
 use super::super::unprocessable;
+use crate::artifacts;
 use axum::http::{StatusCode, header};
 use serde::Deserialize;
 use std::fmt::Write as _;
@@ -181,7 +182,13 @@ pub(crate) struct RunParams {
     format: Option<String>,
 }
 
-/// `GET /api/reports/{pid}/run` handler. Runs a saved report for the caller, hiding plans the caller's access scope excludes, so two callers can get different rows from the same definition.
+/// The most plans one run reads, newest first.
+const MAX_PLANS_READ: i64 = 1000;
+
+/// Set to `true` on a run that stopped at [`MAX_PLANS_READ`].
+pub(crate) const TRUNCATED_HEADER: &str = "x-report-truncated";
+
+/// `GET /api/reports/{pid}/run` handler. Runs a saved report for the caller, hiding plans the caller's access scope excludes, so two callers can get different rows from the same definition. The newest 1,000 plans are read and then filtered. A run that left older plans unread says `truncated` (JSON), sends `x-report-truncated: true`, and for CSV names the file `…-truncated.csv`.
 #[debug_handler]
 pub(super) async fn run_report(
     State(ctx): State<AppContext>,
@@ -218,7 +225,18 @@ pub(crate) async fn execute_report(
         .get("name_like")
         .and_then(|v| v.as_str())
         .map(str::to_lowercase);
-    let rows = scope.keep(crate::models::plans::Model::list(ctx, 1000).await?);
+    // The newest 1,000 plans the caller may see: hidden ones are left out in the query (AU-24). One more is read to say
+    // whether older plans were not looked at (AU-37); the filters apply to those read.
+    let mut rows: Vec<plans::Model> = sqlx::query_as(
+        "SELECT * FROM plans WHERE deleted_at IS NULL AND pid <> ALL($1::uuid[]) ORDER BY id DESC LIMIT $2",
+    )
+    .bind(scope.plan_pids())
+    .bind(MAX_PLANS_READ + 1)
+    .fetch_all(crate::db::pool(ctx))
+    .await?;
+    let limit = usize::try_from(MAX_PLANS_READ).unwrap_or(usize::MAX);
+    let truncated = rows.len() > limit;
+    rows.truncate(limit);
     let selected: Vec<&plans::Model> = rows
         .iter()
         .filter(|m| {
@@ -235,24 +253,61 @@ pub(crate) async fn execute_report(
                 .is_none_or(|want| m.name.to_lowercase().contains(want))
         })
         .collect();
-    if let Some(group_field) = def.group_by.as_deref() {
-        return run_grouped(
-            ctx,
-            &def.name,
-            group_field,
-            &selected,
-            params.format.as_deref(),
-        )
-        .await;
+    let csv = params.format.as_deref() == Some("csv");
+    let response = match def.group_by.as_deref() {
+        Some(field) => run_grouped(ctx, &def.name, field, &selected, csv, truncated).await?,
+        None => run_listed(def, &fields, &selected, csv, truncated)?,
+    };
+    Ok(if truncated {
+        say_truncated(response, &def.name, csv)
+    } else {
+        response
+    })
+}
+
+/// A run that stopped says so beside its body, as a CSV has no field for it (AU-56): the header, and for a CSV
+/// download the file's name.
+fn say_truncated(mut response: Response, name: &str, csv: bool) -> Response {
+    let headers = response.headers_mut();
+    headers.insert(TRUNCATED_HEADER, header::HeaderValue::from_static("true"));
+    let file = artifacts::filename_with_tail(name, "-truncated.csv");
+    // A sanitized name always makes a valid header value; one that did not would leave the header above.
+    if csv && let Ok(value) = header::HeaderValue::from_str(&artifacts::content_disposition(&file))
+    {
+        headers.insert(header::CONTENT_DISPOSITION, value);
     }
-    if params.format.as_deref() == Some("csv") {
+    response
+}
+
+/// A CSV answer.
+fn csv_response(csv: String) -> Response {
+    (
+        StatusCode::OK,
+        [(
+            header::CONTENT_TYPE,
+            header::HeaderValue::from_static("text/csv"),
+        )],
+        csv,
+    )
+        .into_response()
+}
+
+/// An ungrouped run: one row per plan, the report's fields as columns.
+fn run_listed(
+    def: &report_definitions::Model,
+    fields: &[String],
+    selected: &[&plans::Model],
+    as_csv: bool,
+    truncated: bool,
+) -> Result<Response> {
+    if as_csv {
         let mut csv = fields
             .iter()
             .map(|f| rules::csv_field(f))
             .collect::<Vec<_>>()
             .join(",");
         csv.push('\n');
-        for model in &selected {
+        for model in selected {
             let line = fields
                 .iter()
                 .map(|f| rules::csv_field(&report_cell(model, f)))
@@ -261,15 +316,7 @@ pub(crate) async fn execute_report(
             csv.push_str(&line);
             csv.push('\n');
         }
-        return Ok((
-            StatusCode::OK,
-            [(
-                header::CONTENT_TYPE,
-                header::HeaderValue::from_static("text/csv"),
-            )],
-            csv,
-        )
-            .into_response());
+        return Ok(csv_response(csv));
     }
     let objects: Vec<serde_json::Value> = selected
         .iter()
@@ -286,6 +333,7 @@ pub(crate) async fn execute_report(
         "collection": def.collection,
         "rows": objects.len(),
         "data": objects,
+        "truncated": truncated,
     }))
 }
 
@@ -297,7 +345,8 @@ async fn run_grouped(
     name: &str,
     group_field: &str,
     selected: &[&plans::Model],
-    format: Option<&str>,
+    as_csv: bool,
+    truncated: bool,
 ) -> Result<Response> {
     let pids: Vec<Uuid> = selected.iter().map(|m| m.pid).collect();
     // In the database's order, as before (no `ORDER BY`); the pids bound as one array.
@@ -330,7 +379,7 @@ async fn run_grouped(
         crate::insights::group_report(entries),
         "grouped budget lines",
     )?;
-    if format == Some("csv") {
+    if as_csv {
         let mut csv = format!(
             "{},plans,currency,planned_minor,actual_minor,remaining_minor,line_count\n",
             rules::csv_field(group_field)
@@ -352,21 +401,14 @@ async fn run_grouped(
                 );
             }
         }
-        return Ok((
-            StatusCode::OK,
-            [(
-                header::CONTENT_TYPE,
-                header::HeaderValue::from_static("text/csv"),
-            )],
-            csv,
-        )
-            .into_response());
+        return Ok(csv_response(csv));
     }
     format::json(serde_json::json!({
         "name": name,
         "group_by": group_field,
         "rows": selected.len(),
         "groups": groups,
+        "truncated": truncated,
     }))
 }
 

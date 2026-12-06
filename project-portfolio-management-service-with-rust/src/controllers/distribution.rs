@@ -18,7 +18,7 @@ use uuid::Uuid;
 
 use super::find_live_plan as find_plan;
 use crate::distribution as rules;
-use crate::models::_entities::{plans, risks, tasks};
+use crate::models::_entities::{risks, tasks};
 use crate::tba;
 
 /// Default window, matching the flow-analysis default.
@@ -129,26 +129,11 @@ async fn flow_distribution(
     let declared = intent();
 
     let (items, scanned_plans, capped) = if params.rollup.unwrap_or(false) {
-        // One query for the containment map, then the walk costs none —
-        // the same N+1 avoidance the TBA rollup already uses.
         // A child plan the caller may not see is not part of the subtree they roll up.
-        let all = scope.keep(
-            sqlx::query_as::<_, plans::Model>(
-                "SELECT * FROM plans WHERE deleted_at IS NULL LIMIT $1",
-            )
-            .bind(MAX_ROWS)
-            .fetch_all(crate::db::pool(&ctx))
-            .await?,
-        );
-        let mut children: std::collections::BTreeMap<Uuid, Vec<Uuid>> =
-            std::collections::BTreeMap::new();
-        for row in &all {
-            if let Some(parent) = row.parent_pid {
-                children.entry(parent).or_default().push(row.pid);
-            }
-        }
         let depth = params.depth.unwrap_or(tba::MAX_ROLLUP_DEPTH);
-        let walk = tba::walk_descendants(&children, plan.pid, tba::MAX_ROLLUP_NODES, depth);
+        let tree =
+            super::tba::load_subtree(&ctx, &scope, plan.pid, tba::MAX_ROLLUP_NODES, depth).await?;
+        let walk = tba::walk_descendants(&tree.children, plan.pid, tba::MAX_ROLLUP_NODES, depth);
         let mut all_items = Vec::new();
         for node in &walk.nodes {
             all_items.extend(items_for(&ctx, node.pid, since).await?);

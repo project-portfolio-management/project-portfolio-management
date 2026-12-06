@@ -257,6 +257,13 @@ pub fn lines(meta: &Value, body: &Value) -> Vec<String> {
                 money_of(fr, "estimate_at_completion_minor", c)
             ));
         }
+        // Left out of the rows above, and said so (AU-57).
+        let left_out = &p["whole_life_forecast"]["plans_with_an_unreadable_baseline"];
+        if left_out.as_u64().is_some_and(|n| n > 0) {
+            o.push(format!(
+                "  forecast: plans left out, as their budget baseline cannot be totalled: {left_out}"
+            ));
+        }
     }
     let dqf = &f["data_quality"];
     o.push(format!(
@@ -293,6 +300,16 @@ pub fn lines(meta: &Value, body: &Value) -> Vec<String> {
     for p in arr(ev, "programmes") {
         if p["state"] == "no_baseline" {
             o.push(format!("{}: no baseline", s(p, "name")));
+        }
+        // AU-39: totals that are short of a plan's currency say so, with or without any figures left.
+        if let Some(n) = p["plans_with_a_currency_left_out"]
+            .as_u64()
+            .filter(|n| *n > 0)
+        {
+            o.push(format!(
+                "{}: plans with a currency left out of these totals: {n}",
+                s(p, "name")
+            ));
         }
         for c in arr(p, "currencies") {
             let cur = s(c, "currency");
@@ -409,6 +426,22 @@ mod tests {
         ] {
             assert!(text.contains(needle), "missing {needle:?} in:\n{text}");
         }
+    }
+
+    /// AU-39.
+    #[test]
+    fn a_programme_short_of_a_plans_currency_is_said_in_the_text() {
+        let meta = json!({ "period": "2026-10", "audience": "board", "version": 1, "status": "draft", "cut_off": "x" });
+        let body = json!({ "earned_value": { "programmes": [
+            { "name": "Care", "state": "unreadable_baseline", "plans_with_a_currency_left_out": 2 },
+            { "name": "Whole", "plans_with_a_currency_left_out": 0 },
+        ] } });
+        let t = lines(&meta, &body).join("; ");
+        assert!(
+            t.contains("Care: plans with a currency left out of these totals: 2"),
+            "{t}"
+        );
+        assert!(!t.contains("Whole: plans with"), "{t}");
     }
 
     #[test]

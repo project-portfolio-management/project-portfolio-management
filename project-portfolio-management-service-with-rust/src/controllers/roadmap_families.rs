@@ -195,8 +195,16 @@ async fn put_family(
             if !problems.is_empty() {
                 return Err(unprocessable(&problems.join("; ")));
             }
-            let stored: BTreeMap<&String, &str> =
-                translations.iter().map(|(k, v)| (k, v.trim())).collect();
+            let stored: serde_json::Value = match (&b.translations, &old) {
+                // Not given: what is stored stays, even if it cannot be read (AU-79).
+                (None, Some(f)) => f.translations.clone(),
+                _ => json!(
+                    translations
+                        .iter()
+                        .map(|(k, v)| (k, v.trim()))
+                        .collect::<BTreeMap<&String, &str>>()
+                ),
+            };
             Some(
                 sqlx::query_as::<_, fams::Model>(
                     "INSERT INTO roadmap_families (plan_pid, colour, translations) VALUES ($1, $2, $3)
@@ -205,7 +213,7 @@ async fn put_family(
                 )
                 .bind(plan.pid)
                 .bind(&c)
-                .bind(json!(stored))
+                .bind(stored)
                 .fetch_one(tx.conn())
                 .await?,
             )

@@ -91,29 +91,56 @@ fn view(b: &schedule_baselines::Model) -> serde_json::Value {
     })
 }
 
-/// Take the next baseline of `plan_pid` with `reason` (already checked). The one place a baseline is made, so
-/// the endpoint and a change request (IR-5) cannot differ.
-pub(crate) async fn take(
-    ctx: &AppContext,
-    caller: &MaybeAuthUser,
-    plan_pid: Uuid,
-    reason: String,
-) -> Result<schedule_baselines::Model> {
-    let (snaps, finish, _, _) = current(ctx, plan_pid).await?;
-    if finish.is_none() {
+/// A plan's schedule as it is now, ready to store as a baseline.
+pub(crate) struct Snapshot {
+    /// One entry per live task: its early dates, float and why it could not be placed.
+    tasks: Vec<(Snap, Option<i32>, Option<&'static str>)>,
+    /// The project's early finish.
+    finish: crate::datetime::Date,
+}
+
+/// Read the schedule to baseline. It is read before the transaction that stores it.
+///
+/// # Errors
+///
+/// `422` when nothing is scheduled, or the dependencies contain a cycle.
+pub(crate) async fn snapshot(ctx: &AppContext, plan_pid: Uuid) -> Result<Snapshot> {
+    let (tasks, finish, _, _) = current(ctx, plan_pid).await?;
+    let Some(finish) = finish else {
         return Err(unprocessable(
             "nothing is scheduled yet, so there is nothing to baseline: give tasks a duration and a start date",
         ));
-    }
-    let existing = baselines_of(ctx, plan_pid).await?;
-    if i64::try_from(existing.len()).unwrap_or(i64::MAX) >= max_baselines() {
+    };
+    Ok(Snapshot { tasks, finish })
+}
+
+/// Store `snapshot` as the next baseline of `plan_pid` with `reason` (already checked), in the caller's transaction.
+/// The one place a baseline is made, so the endpoint and a change request (IR-5) cannot differ.
+///
+/// # Errors
+///
+/// `409` when the plan holds as many baselines as it keeps; a database failure.
+pub(crate) async fn insert_on(
+    tx: &mut crate::db::Tx,
+    actor: Option<&str>,
+    plan_pid: Uuid,
+    reason: String,
+    snapshot: &Snapshot,
+) -> Result<schedule_baselines::Model> {
+    // One baseline of a plan at a time, so the count and the next version are read as they are.
+    super::advisory_lock_on(tx, "schedule_baseline", plan_pid).await?;
+    let (held, latest): (i64, Option<i32>) =
+        sqlx::query_as("SELECT COUNT(*), MAX(version) FROM schedule_baselines WHERE plan_pid = $1")
+            .bind(plan_pid)
+            .fetch_one(tx.conn())
+            .await?;
+    if held >= max_baselines() {
         return Err(conflict(&format!(
-            "this plan already holds {} baselines, the most it keeps; baselines are append-only and are never overwritten",
-            existing.len()
+            "this plan already holds {held} baselines, the most it keeps; baselines are append-only and are never overwritten"
         )));
     }
-    let version = existing.first().map_or(1, |l| l.version + 1);
-    let mut tx = crate::db::begin(ctx).await?;
+    let version = latest.map_or(1, |v| v + 1);
+    let snaps = &snapshot.tasks;
     let row: schedule_baselines::Model = sqlx::query_as(
         "INSERT INTO schedule_baselines (pid, plan_pid, version, reason, created_by, task_count, project_finish)
          VALUES ($1, $2, $3, $4, $5, $6, $7)
@@ -123,9 +150,9 @@ pub(crate) async fn take(
     .bind(plan_pid)
     .bind(version)
     .bind(&reason)
-    .bind(caller.actor())
+    .bind(actor)
     .bind(i32::try_from(snaps.len()).unwrap_or(i32::MAX))
-    .bind(finish)
+    .bind(snapshot.finish)
     .fetch_one(tx.conn())
     .await
     .map_err(|e| {
@@ -136,7 +163,7 @@ pub(crate) async fn take(
             e.into()
         }
     })?;
-    for (s, total_float, why) in &snaps {
+    for (s, total_float, why) in snaps {
         sqlx::query(
             "INSERT INTO schedule_baseline_tasks
                  (pid, baseline_pid, task_pid, title, start_date, finish_date, duration_days, total_float,
@@ -160,7 +187,7 @@ pub(crate) async fn take(
         tx.conn(),
         row.pid,
         "schedule_baselined",
-        caller.actor(),
+        actor,
         Some(
             serde_json::json!({ "plan_pid": plan_pid, "version": version, "reason": reason,
                                   "tasks": snaps.len(), "at": Timestamp::now() }),
@@ -168,8 +195,6 @@ pub(crate) async fn take(
     )
     .await
     .map_err(super::audit_failed)?;
-    tx.commit().await?;
-
     Ok(row)
 }
 
@@ -188,7 +213,10 @@ async fn create(
             "a baseline needs a reason, up to 500 characters",
         ));
     }
-    let row = take(&ctx, &caller, plan.pid, reason).await?;
+    let snapshot = snapshot(&ctx, plan.pid).await?;
+    let mut tx = crate::db::begin(&ctx).await?;
+    let row = insert_on(&mut tx, caller.actor(), plan.pid, reason, &snapshot).await?;
+    tx.commit().await?;
     format::json(view(&row))
 }
 

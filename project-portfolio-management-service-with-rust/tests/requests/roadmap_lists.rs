@@ -230,3 +230,38 @@ async fn a_roadmap_category_is_defined_once_with_its_translations() {
     })
     .await;
 }
+
+/// AU-79: stored translations that cannot be read are kept as they are by an edit that does not touch them, not
+/// written back empty.
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (DB_URL); run with `cargo test -- --ignored`"]
+async fn an_edit_that_leaves_translations_alone_keeps_unreadable_ones() {
+    request::<App, _, _>(|request, ctx| async move {
+        let tag = uuid::Uuid::new_v4().simple().to_string()[..6].to_string();
+        let made: Value = request
+            .post("/api/roadmap-categories")
+            .json(&json!({ "name": format!("Damaged {tag}"), "translations": { "cy": "Wedi'i ddifrodi" } }))
+            .await
+            .json();
+        let pid = made["pid"].as_str().unwrap().to_string();
+        sqlx::query("UPDATE roadmap_categories SET translations = $2 WHERE pid = $1::uuid")
+            .bind(&pid)
+            .bind(json!({ "cy": 5 }))
+            .execute(project_portfolio_management::db::pool(&ctx))
+            .await
+            .expect("damage");
+        request
+            .put(&format!("/api/roadmap-categories/{pid}"))
+            .json(&json!({ "active": false }))
+            .await
+            .assert_status_ok();
+        let kept: Value = sqlx::query_scalar("SELECT translations FROM roadmap_categories WHERE pid = $1::uuid")
+            .bind(&pid)
+            .fetch_one(project_portfolio_management::db::pool(&ctx))
+            .await
+            .expect("read");
+        assert_eq!(kept, json!({ "cy": 5 }), "left as it was");
+    })
+    .await;
+}

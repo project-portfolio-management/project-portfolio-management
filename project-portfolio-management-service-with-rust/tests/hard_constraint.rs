@@ -129,6 +129,10 @@ async fn a_hard_constraint_needs_the_permission_and_a_reason() {
         import(mk.clone(), mv.clone(), p3.clone()).await;
         let cpm: Value = request.get(&format!("/api/plans/{p3}/cpm")).add_header(ak.clone(), av.clone()).await.json();
         assert_eq!(cpm["nodes"][0]["constraint"], "mso", "an admin's import keeps it");
+        // AU-78: a re-import that may not set it does not remove it either.
+        import(ak.clone(), av.clone(), p3.clone()).await;
+        let cpm: Value = request.get(&format!("/api/plans/{p3}/cpm")).add_header(ak.clone(), av.clone()).await.json();
+        assert_eq!(cpm["nodes"][0]["constraint"], "mso", "kept");
     })
     .await;
 }

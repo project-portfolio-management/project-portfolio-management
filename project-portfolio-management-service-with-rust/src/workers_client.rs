@@ -106,7 +106,7 @@ fn store(pid: Uuid, result: &Result<Vec<String>, String>) {
 /// operator-configured worker-service base URL.
 fn client() -> Result<&'static reqwest::Client, &'static str> {
     static CLIENT: OnceLock<Result<reqwest::Client, String>> = OnceLock::new();
-    axa::tls::install_provider(); // reqwest is built with `rustls-no-provider` (idempotent).
+    crate::tls::install_provider(); // reqwest is built with `rustls-no-provider` (idempotent).
     CLIENT
         .get_or_init(|| {
             reqwest::Client::builder()

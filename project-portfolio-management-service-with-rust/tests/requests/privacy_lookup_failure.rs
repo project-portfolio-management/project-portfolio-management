@@ -98,3 +98,118 @@ async fn a_failed_lookup_under_a_list_answers_503() {
     })
     .await;
 }
+
+/// AU-69: `check-duplicates` is a read by `POST`. A failed lookup under it answers `503` too, not `200` with fewer hits, which
+/// reads as "no duplicates".
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (DB_URL); run with `cargo test -- --ignored`"]
+async fn a_failed_lookup_under_check_duplicates_answers_503() {
+    super::isolate_search_index();
+    request::<App, _, _>(|request, ctx| async move {
+        let name = "Duplicate under failure";
+        request
+            .post("/api/plans")
+            .json(&json!({ "kind": "Project", "name": name }))
+            .await
+            .assert_status_success();
+        let check = || {
+            request
+                .post("/api/plans/check-duplicates")
+                .json(&json!({ "name": name }))
+        };
+        let found: Value = check().await.json();
+        assert_eq!(found.as_array().map(Vec::len), Some(1), "{found}");
+
+        sqlx::raw_sql("ALTER TABLE plan_access_settings RENAME TO plan_access_settings_au69")
+            .execute(project_portfolio_management::db::pool(&ctx))
+            .await
+            .expect("rename");
+        let res = check().await;
+        sqlx::raw_sql("ALTER TABLE plan_access_settings_au69 RENAME TO plan_access_settings")
+            .execute(project_portfolio_management::db::pool(&ctx))
+            .await
+            .expect("rename back");
+
+        assert_eq!(res.status_code(), 503, "{}", res.text());
+        assert_eq!(res.json::<Value>()["code"], "unavailable");
+        assert_eq!(check().await.status_code(), 200);
+
+        // The same request with an Idempotency-Key: the short answer is not kept and replayed once the fault is over.
+        let key = axum::http::HeaderName::from_static("idempotency-key");
+        let value = axum::http::HeaderValue::from_static("au69-check-duplicates");
+        sqlx::raw_sql("ALTER TABLE plan_access_settings RENAME TO plan_access_settings_au69")
+            .execute(project_portfolio_management::db::pool(&ctx))
+            .await
+            .expect("rename");
+        let faulted = check().add_header(key.clone(), value.clone()).await;
+        sqlx::raw_sql("ALTER TABLE plan_access_settings_au69 RENAME TO plan_access_settings")
+            .execute(project_portfolio_management::db::pool(&ctx))
+            .await
+            .expect("rename back");
+        assert_eq!(faulted.status_code(), 503, "{}", faulted.text());
+        let retried = check().add_header(key, value).await;
+        assert_eq!(retried.status_code(), 200, "{}", retried.text());
+        assert_eq!(
+            retried.json::<Value>().as_array().map(Vec::len),
+            Some(1),
+            "the retry is answered afresh"
+        );
+    })
+    .await;
+}
+
+/// AU-83: the other two reads made by POST (an export and a ledger reconcile) answer 503 when a lookup fails, and the
+/// export queues no job.
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (DB_URL); run with `cargo test -- --ignored`"]
+async fn a_failed_lookup_under_export_and_reconcile_answers_503() {
+    super::isolate_search_index();
+    request::<App, _, _>(|request, ctx| async move {
+        request
+            .post("/api/plans")
+            .json(&json!({ "kind": "Project", "name": "Export under failure" }))
+            .await
+            .assert_status_success();
+        let jobs = || async { request.get("/api/plans/bulk-jobs").await.json::<Value>() };
+        let before = jobs().await.as_array().map(Vec::len);
+        let csv = "cost_code,amount_minor,currency\nX1,100,USD\n";
+        let fault = |on: bool| {
+            let sql = if on {
+                "ALTER TABLE plan_access_settings RENAME TO plan_access_settings_au83"
+            } else {
+                "ALTER TABLE plan_access_settings_au83 RENAME TO plan_access_settings"
+            };
+            sqlx::raw_sql(sql).execute(project_portfolio_management::db::pool(&ctx))
+        };
+        fault(true).await.expect("rename");
+        let export = request.post("/api/plans/export").json(&json!({})).await;
+        let reconcile = request.post("/api/ledger/reconcile").text(csv).await;
+        fault(false).await.expect("rename back");
+        assert_eq!(export.status_code(), 503, "{}", export.text());
+        assert_eq!(reconcile.status_code(), 503, "{}", reconcile.text());
+        assert_eq!(
+            jobs().await.as_array().map(Vec::len),
+            before,
+            "no job was queued"
+        );
+        assert_eq!(
+            request
+                .post("/api/plans/export")
+                .json(&json!({}))
+                .await
+                .status_code(),
+            202
+        );
+        assert_eq!(
+            request
+                .post("/api/ledger/reconcile")
+                .text(csv)
+                .await
+                .status_code(),
+            200
+        );
+    })
+    .await;
+}

@@ -2625,6 +2625,18 @@
             "nullable": true,
             "type": "string"
           },
+          "phase": {
+            "description": "Change it with PUT /api/plans/{pid}/phase; an edit of an existing plan ignores a different or missing value",
+            "enum": [
+              "Initiating",
+              "Planning",
+              "Executing",
+              "Controlling",
+              "Closing"
+            ],
+            "nullable": true,
+            "type": "string"
+          },
           "relationships": {
             "items": {
               "properties": {
@@ -5865,7 +5877,7 @@
     },
     "/api/capacity/utilization": {
       "get": {
-        "description": "A team or plan figure over fewer than PROJECT_PORTFOLIO_MANAGEMENT_MIN_GROUP_PEOPLE people (default 5) is withheld as small_group, and a figure on less than PROJECT_PORTFOLIO_MANAGEMENT_SUPPRESSION_FLOOR_MINUTES of declared capacity (default 2400) is suppressed; `suppression` in the answer names the two values used. Both are deployment settings, not legal thresholds (WW-1.6). Per-person utilization is served under the five stated obligations (time-based-analysis §7.1): each figure ships beside its numerator, its denominator and the non-working deduction that produced the denominator; the per-person view returns in stable actor order, never sorted by utilization; a person under the suppression floor is withheld rather than reported on noise; and utilization near or above 100% is a warning about the queue, not an achievement. No per-person cycle time, throughput or flow efficiency is served here or derivable from what it returns — that refusal was narrowed, not repealed.",
+        "description": "A team or plan figure over fewer than PROJECT_PORTFOLIO_MANAGEMENT_MIN_GROUP_PEOPLE people (default 5) is withheld as small_group, and a figure on less than PROJECT_PORTFOLIO_MANAGEMENT_SUPPRESSION_FLOOR_MINUTES of declared capacity (default 2400) is suppressed; `suppression` in the answer names the two values used. Both are deployment settings, not legal thresholds (WW-1.6). Per-person utilization is served under the five stated obligations (time-based-analysis §7.1): each figure ships beside its numerator, its denominator and the non-working deduction that produced the denominator; the per-person view returns in stable actor order, never sorted by utilization; a person under the suppression floor is withheld rather than reported on noise; and utilization near or above 100% is a warning about the queue, not an achievement. No per-person cycle time, throughput or flow efficiency is served here or derivable from what it returns — that refusal was narrowed, not repealed. At most 5,000 time entries (and 5,000 non-working periods) are read; truncated is true when there were more.",
         "parameters": [
           {
             "in": "query",
@@ -8957,7 +8969,7 @@
     },
     "/api/financials/forecast": {
       "get": {
-        "description": "Reuses the same bounded, cycle-safe containment walk GET /plans/{pid}/rollup already uses, so a depth/node cap or a revisit is disclosed the same way. Currencies are never merged — a subtree spanning two currencies reports two rows, never one sum. A walked plan with neither a baseline nor a TPC observation is counted under no_currency_signal rather than silently missing from the total.",
+        "description": "Reuses the same bounded, cycle-safe containment walk GET /plans/{pid}/rollup already uses, so a depth/node cap or a revisit is disclosed the same way. Currencies are never merged — a subtree spanning two currencies reports two rows, never one sum. A walked plan with neither a baseline nor a TPC observation is counted under no_currency_signal rather than silently missing from the total, and one whose baseline cannot be totalled under unreadable_baseline.",
         "parameters": [
           {
             "in": "query",
@@ -13515,6 +13527,9 @@
               }
             },
             "description": "Scored matches"
+          },
+          "422": {
+            "description": "The query is not a valid plan, by create's checks"
           }
         },
         "summary": "Match a query against stored plans",
@@ -13749,7 +13764,7 @@
     },
     "/api/plans/import": {
       "post": {
-        "description": "Formats: jsonl (one plan object per line, the lossless reference) and csv (RFC 4180 with every repeated or nested field as compact JSON in its cell, so it round-trips exactly as jsonl does). Send the file as the request body; format=jsonl|csv and on_keyless=review|create are query parameters, and an Idempotency-Key header makes a retried request return the original job (200, replayed true). Each row goes through the same validation, cycle check, events and audit as POST /api/plans. A row is matched to an existing plan by its stable key, in this order: pid; a globally-unique external identifier (Jira key, Asana gid, Trello id, MS Project id, GitHub project id, Linear id, URI, UUID); owner_org_id plus code (a bare code is not a key). A keyed row is created, updated, or reported unchanged (re-importing the same file changes nothing). A pid that names no plan is an error row, never a silent create. A keyless row is checked for duplicates and, if it looks like one, held in the review queue (provenance import) rather than created or merged (on_keyless=create skips the check). One bad row never aborts the load, and the counts always reconcile: created + updated + unchanged + queued_for_review + failed equals total. Import is a destructive action at the guard; per-row record-level stage policy is not applied because the background worker has no claims.",
+        "description": "Formats: jsonl (one plan object per line, the lossless reference) and csv (RFC 4180 with every repeated or nested field as compact JSON in its cell, so it round-trips exactly as jsonl does). Send the file as the request body; format=jsonl|csv and on_keyless=review|create are query parameters, and an Idempotency-Key header makes a retried request return the original job (200, replayed true). Each row goes through the same validation, cycle check, events and audit as POST /api/plans. A row is matched to an existing plan by its stable key, in this order: pid; a globally-unique external identifier (Jira key, Asana gid, Trello id, MS Project id, GitHub project id, Linear id, URI, UUID); owner_org_id plus code (a bare code is not a key, nor is a code with no letter or digit). A keyed row is created, updated, or reported unchanged (re-importing the same file changes nothing). A pid that names no plan is an error row, never a silent create. A keyless row is checked for duplicates and, if it looks like one, held in the review queue (provenance import) rather than created or merged (on_keyless=create skips the check). One bad row never aborts the load, and the counts always reconcile: created + updated + unchanged + queued_for_review + failed equals total. Import is a destructive action at the guard; per-row record-level stage policy is not applied because the background worker has no claims.",
         "parameters": [
           {
             "description": "jsonl (default) or csv",
@@ -13842,6 +13857,9 @@
         "responses": {
           "200": {
             "description": "Ranked results (index + MatchResult)"
+          },
+          "422": {
+            "description": "More than 1000 candidates, or the query or a candidate is not a valid plan, by create's checks"
           }
         },
         "summary": "Rank a query against an explicit candidate list (no persistence; kind does not gate matching)",
@@ -13870,7 +13888,7 @@
             "description": "main_pid or duplicate_pid not found"
           },
           "422": {
-            "description": "main_pid and duplicate_pid are equal"
+            "description": "main_pid and duplicate_pid are equal, or the combined plan is not valid by create's checks (for example a list past its cap); nothing is changed"
           }
         },
         "summary": "Merge a confirmed duplicate into a surviving plan",
@@ -15330,7 +15348,7 @@
             "description": "Unknown plan"
           },
           "422": {
-            "description": "Bad currency, no periods, a period ending before it starts, a negative planned_minor, or a re-baseline (version > 1) with no reason"
+            "description": "Bad currency, no periods, a period ending before it starts, a negative planned_minor, periods whose total is too large, or a re-baseline (version > 1) with no reason"
           }
         },
         "summary": "Approve a new budget-baseline version: planned cost per period, in one currency",
@@ -18497,7 +18515,7 @@
     },
     "/api/plans/{pid}/earned-value": {
       "get": {
-        "description": "Planned value follows the phased budget baseline (the latest version in each currency; linear within a period, the standard EVM convention). Earned value is the budget times the plan's PHYSICAL percent complete: each task is counted 0/100, 0/50/100, or by a person-entered percent (always flagged, always with a note), weighted equally or by story points (the plan default, PUT …/earned-value-settings). Actual cost is, by default, the plan's recorded budget-line actuals in that currency; ?ac=labour uses recorded labour cost instead (time entries x the rate in force, the rate stored with each; a currency with none recorded has no actual cost, null, never zero) and ?ac=both adds the two, which is only right when the budget lines do not already include labour. The response names the source in ac_source. ac=labour and ac=both are finance data and need finance access (403 otherwise); the forecast, S-curve, snapshots and portfolio figures still use budget-line actuals. Ratios are basis points (10000 = 1.0), money minor units, all integer. SPI(t) is earned schedule over actual time and, unlike SPI, still says so when a project finishes late. Undefined figures are null with a reason (no_planned_value_yet, no_actuals_recorded, no_planned_value), never zero or 1.0; with no baseline the answer is blocks null, absent no_baseline; with nothing to weigh, no_weighted_tasks. Measured as of today (UTC date): actuals carry no date, so the past is not reconstructed. Currencies never merge: budget lines in a currency with no baseline are listed in unbaselined_currencies.",
+        "description": "Planned value follows the phased budget baseline (the latest version in each currency; linear within a period, the standard EVM convention). Earned value is the budget times the plan's PHYSICAL percent complete: each task is counted 0/100, 0/50/100, or by a person-entered percent (always flagged, always with a note), weighted equally or by story points (the plan default, PUT …/earned-value-settings). Actual cost is, by default, the plan's recorded budget-line actuals in that currency; ?ac=labour uses recorded labour cost instead (time entries x the rate in force, the rate stored with each; a currency with none recorded has no actual cost, null, never zero) and ?ac=both adds the two, which is only right when the budget lines do not already include labour. The response names the source in ac_source. ac=labour and ac=both are finance data and need finance access (403 otherwise); the forecast, S-curve, snapshots and portfolio figures still use budget-line actuals. Ratios are basis points (10000 = 1.0), money minor units, all integer. SPI(t) is earned schedule over actual time and, unlike SPI, still says so when a project finishes late. Undefined figures are null with a reason (no_planned_value_yet, no_actuals_recorded, no_planned_value), never zero or 1.0; with no baseline the answer is blocks null, absent no_baseline; with nothing to weigh, no_weighted_tasks. Measured as of today (UTC date): actuals carry no date, so the past is not reconstructed. Currencies never merge: budget lines in a currency with no baseline are listed in unbaselined_currencies. A baselined currency whose figures cannot be worked out (no periods, or a total too large) has no block and is listed in unreadable_currencies; the forecast, S-curve and snapshot answers list it too, the roll-up counts plans_with_a_currency_left_out, and performance answers absent unreadable_baseline.",
         "parameters": [
           {
             "in": "path",
@@ -19428,7 +19446,7 @@
     },
     "/api/plans/{pid}/financials/forecast": {
       "get": {
-        "description": "ETC prefers the plan's latest TPC cost-estimate-to-complete where recorded; failing that, the baseline's own not-yet-elapsed periods, summed — and the response names which source it used. A plan without a baseline and without a TPC observation reports null with no_currency_signal, unchanged by this endpoint existing. Actual cost recorded in a different currency than the forecast's own is disclosed as excluded_other_currency_minor, never merged in. This task does not build a finance connector — actuals still arrive by hand or by a future bulk import.",
+        "description": "ETC prefers the plan's latest TPC cost-estimate-to-complete where recorded; failing that, the baseline's own not-yet-elapsed periods, summed — and the response names which source it used. A plan without a baseline and without a TPC observation reports null with no_currency_signal, unchanged by this endpoint existing. Where the latest baseline's periods total more than the service can hold and no cost-to-complete gives the estimate, absent is unreadable_baseline and the estimate is null. Actual cost recorded in a different currency than the forecast's own is disclosed as excluded_other_currency_minor, never merged in. This task does not build a finance connector — actuals still arrive by hand or by a future bulk import.",
         "parameters": [
           {
             "in": "path",
@@ -27531,6 +27549,7 @@
         ]
       },
       "put": {
+        "description": "Replaces the fields it takes; one left out is cleared (flow_type is kept). The task list, a single task and the answers of create, update and move carry edit_tag, a digest of those fields (a plan read with ?include=tasks does not). Sent back as If-Match, a task whose fields changed since is refused with 412 and nothing is written; without If-Match the write goes ahead.",
         "requestBody": {
           "content": {
             "application/json": {
@@ -27633,6 +27652,9 @@
         "responses": {
           "200": {
             "description": "The task"
+          },
+          "412": {
+            "description": "If-Match no longer names the task: read it again, then retry"
           },
           "422": {
             "description": "Validation failure"
@@ -30245,7 +30267,7 @@
     },
     "/api/portfolio-money": {
       "get": {
-        "description": "For the programmes you can read: budget (planned_minor), spend to date (actual_minor) and variance by funding source, class (capex is capital, opex is revenue) and currency, with the existing whole-life forecast per currency. ?fy= is the year the financial year starts in (default: the one containing today); ?combine_classes=true sums capital and revenue, otherwise they are never summed. Currencies are never summed. A line with no funding source is counted and listed under data_quality; a line belongs to the year its period start falls in; a line with no dates is outside every year and counted. The year starts in PROJECT_PORTFOLIO_MANAGEMENT_FINANCIAL_YEAR_START_MONTH (1 to 12; default 1, the calendar year: no country's financial year is assumed).",
+        "description": "For the programmes you can read: budget (planned_minor), spend to date (actual_minor) and variance by funding source, class (capex is capital, opex is revenue) and currency, with the existing whole-life forecast per currency; a plan whose latest baseline cannot be totalled is left out of that forecast and counted (plans_with_an_unreadable_baseline). ?fy= is the year the financial year starts in (default: the one containing today); ?combine_classes=true sums capital and revenue, otherwise they are never summed. Currencies are never summed. A line with no funding source is counted and listed under data_quality; a line belongs to the year its period start falls in; a line with no dates is outside every year and counted. The year starts in PROJECT_PORTFOLIO_MANAGEMENT_FINANCIAL_YEAR_START_MONTH (1 to 12; default 1, the calendar year: no country's financial year is assumed).",
         "parameters": [
           {
             "description": "year the financial year starts in",
@@ -32155,7 +32177,7 @@
     },
     "/api/reports/{pid}/run": {
       "get": {
-        "description": "`GET /api/reports/{pid}/run` handler. Runs a saved report for the caller, hiding plans the caller's access scope excludes, so two callers can get different rows from the same definition.",
+        "description": "`GET /api/reports/{pid}/run` handler. Runs a saved report for the caller, hiding plans the caller's access scope excludes, so two callers can get different rows from the same definition. The newest 1,000 plans are read and then filtered. A run that left older plans unread says `truncated` (JSON), sends `x-report-truncated: true`, and for CSV names the file `…-truncated.csv`.",
         "parameters": [
           {
             "in": "path",
@@ -34613,7 +34635,7 @@
     },
     "/api/tpc": {
       "get": {
-        "description": "Plans recorded in another currency and plans whose DIPP is undefined are excluded and reported, rather than sorted last as though measured and bad. This service never converts currency.",
+        "description": "Plans recorded in another currency and plans whose DIPP is undefined are excluded and reported, rather than sorted last as though measured and bad. This service never converts currency. Each plan is ranked once, on its newest observation; at most scanned_cap plans are read, the most recently observed first, and truncated is true when any was left out.",
         "parameters": [
           {
             "description": "A three-letter ISO 4217 code, for example EUR, JPY or GBP. No currency is built in: omitting it is a 422.",

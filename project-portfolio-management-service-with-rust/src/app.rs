@@ -206,8 +206,9 @@ impl App {
     ///
     /// When any of those cannot be set up.
     pub async fn context(environment: Environment, config: ServiceConfig) -> Result<AppContext> {
-        // reqwest is built with `rustls-no-provider`; `db::connect` installs ring too, but the cache and mailer come first.
-        axa::tls::install_provider();
+        // reqwest is built with `rustls-no-provider`, and `db::connect` would install ring if none were installed:
+        // this comes first (spec PQC-1).
+        crate::tls::install_provider();
         crate::handling_marks::init().map_err(Error::Message)?;
         crate::settings::validate().map_err(Error::Message)?;
         let db = axa::db::connect(&config.database).await?;
@@ -623,6 +624,11 @@ impl App {
                 ctx.clone(),
                 controllers::paging::paging_mw,
             ))
+            // A read whose visibility lookup failed answers 503, not a short 200 (CQ-6). Inside the idempotency layer,
+            // so a short answer is never stored and replayed after the fault is over (AU-69).
+            .layer(axum::middleware::from_fn(
+                controllers::plan_access::lookup_fault_mw,
+            ))
             // A retried write returns the first answer (BR-1). Inside the guards below, so a replay never
             // answers a caller they would refuse.
             .layer(axum::middleware::from_fn_with_state(
@@ -630,10 +636,6 @@ impl App {
                 axa::idempotency::idempotent,
             ))
             .layer(axum::middleware::from_fn(crate::idempotency::caller_mw))
-            // A read whose visibility lookup failed answers 503, not a short 200 (CQ-6).
-            .layer(axum::middleware::from_fn(
-                controllers::plan_access::lookup_fault_mw,
-            ))
             // A successful write anywhere orphans every cached response (response_cache.rs).
             .layer(axum::middleware::from_fn_with_state(
                 ctx.clone(),
@@ -714,6 +716,7 @@ impl App {
         tasks.register(crate::tasks::dhcw_roadmaps_dry_run::DhcwRoadmapsDryRun);
         tasks.register(crate::tasks::dhcw_roadmaps_apply::DhcwRoadmapsApply);
         tasks.register(crate::tasks::deployment_rename::DeploymentRename);
+        tasks.register(crate::tasks::reconcile_approvals::ReconcileApprovals);
         // tasks-inject (do not remove)
     }
 
@@ -819,7 +822,7 @@ mod tests {
     #[test]
     fn every_task_has_been_decided_on_for_production() {
         use axa::task::Task;
-        let decided: [(&str, &dyn Task); 10] = [
+        let decided: [(&str, &dyn Task); 11] = [
             (
                 "deployment_rename",
                 &crate::tasks::deployment_rename::DeploymentRename,
@@ -847,6 +850,10 @@ mod tests {
             (
                 "outbox_retry_failed",
                 &crate::tasks::outbox_retry_failed::OutboxRetryFailed,
+            ),
+            (
+                "reconcile_approvals",
+                &crate::tasks::reconcile_approvals::ReconcileApprovals,
             ),
             (
                 "retention_purge",
@@ -967,8 +974,8 @@ mod tests {
             Some(0),
             "no request limit unless asked"
         );
-        axa::tls::install_provider();
-        axa::tls::install_provider();
+        crate::tls::install_provider();
+        crate::tls::install_provider();
         let environment = Environment::Test;
         let config = ServiceConfig::from_env(&environment, &defaults).unwrap();
         if std::env::var_os("REQUEST_TIMEOUT_SECONDS").is_none() {

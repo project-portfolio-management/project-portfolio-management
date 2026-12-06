@@ -49,21 +49,34 @@ fn fail_closed(lookup: &'static str, error: &sqlx::Error) {
     tracing::error!(lookup, %error, "visibility lookup failed; hiding what could not be checked");
 }
 
+/// Whether a visibility lookup has failed so far in this request (false outside a request scoped by [`lookup_fault_mw`]).
+pub(crate) fn lookup_failed() -> bool {
+    LOOKUP_FAILED
+        .try_with(|f| f.load(std::sync::atomic::Ordering::Relaxed))
+        .unwrap_or(false)
+}
+
 tokio::task_local! {
     /// Set by [`fail_closed`] during a request scoped by [`lookup_fault_mw`].
     static LOOKUP_FAILED: std::sync::atomic::AtomicBool;
 }
 
-/// A read whose visibility lookup failed answers `503`, not a `200` with less in it (CQ-6).
+/// A read (`GET`, `HEAD`, or `POST /api/plans/check-duplicates`) whose visibility lookup failed answers `503`, not a `200` with less in it (CQ-6).
 ///
 /// `hidden_plans` and `readable_plans` return sets, so a fault shows up as an empty one; this
 /// records the fault for the request and replaces a successful read with `503`. Writes are left
 /// alone: the write has already happened and a `503` would invite a retry of it.
 pub async fn lookup_fault_mw(req: Request, next: Next) -> AxumResponse {
+    // These read by `POST` (they take a body); a miss there reads as "no duplicates" or "nothing matched" (AU-69,
+    // AU-83). A reconcile writes nothing. An export queues a job, so it checks for itself before it does.
     let is_read = matches!(
         *req.method(),
         axum::http::Method::GET | axum::http::Method::HEAD
-    );
+    ) || (*req.method() == axum::http::Method::POST
+        && matches!(
+            req.uri().path(),
+            "/api/plans/check-duplicates" | "/api/ledger/reconcile"
+        ));
     LOOKUP_FAILED
         .scope(std::sync::atomic::AtomicBool::new(false), async move {
             let response = next.run(req).await;
@@ -435,6 +448,31 @@ impl HiddenScope {
             .await?;
         let tasks = tasks.into_iter().collect();
         Ok(Self { plans, tasks })
+    }
+
+    /// The scope for a total, list or ranking of what is going on now: [`Self::of`], and every deleted plan with its
+    /// tasks, whose records stay in the database but count for nothing (spec §10.3, AU-65). History views (audit,
+    /// events, decisions) use [`Self::of`]: a deleted plan's past stays on the record.
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::of`].
+    pub(crate) async fn of_totals(ctx: &AppContext, caller: &MaybeAuthUser) -> Result<Self> {
+        let mut scope = Self::of(ctx, caller).await?;
+        let deleted: Vec<Uuid> =
+            sqlx::query_scalar("SELECT pid FROM plans WHERE deleted_at IS NOT NULL")
+                .fetch_all(crate::db::pool(ctx))
+                .await?;
+        if deleted.is_empty() {
+            return Ok(scope);
+        }
+        let tasks: Vec<Uuid> = sqlx::query_scalar("SELECT pid FROM tasks WHERE plan_pid = ANY($1)")
+            .bind(&deleted)
+            .fetch_all(crate::db::pool(ctx))
+            .await?;
+        scope.plans.extend(deleted);
+        scope.tasks.extend(tasks);
+        Ok(scope)
     }
 
     /// Whether nothing is hidden from this caller.

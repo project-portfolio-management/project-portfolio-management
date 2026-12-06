@@ -73,7 +73,7 @@ fn week_of(raw: &str) -> Result<Date> {
 
 /// One person's non-deleted time entries for the Monday-to-Sunday week starting at `monday`, oldest first, capped at `ROW_CAP`.
 async fn week_entries(
-    ctx: &AppContext,
+    db: &mut impl Session,
     person: &str,
     monday: Date,
 ) -> Result<Vec<time_entries::Model>> {
@@ -88,7 +88,7 @@ async fn week_entries(
     .bind(monday)
     .bind(sunday)
     .bind(ROW_CAP)
-    .fetch_all(crate::db::pool(ctx))
+    .fetch_all(db.ex())
     .await?)
 }
 
@@ -119,13 +119,25 @@ async fn week_row(
     .await?)
 }
 
-/// Whether `person`'s week containing `date` is approved (and so locked).
-pub(crate) async fn week_is_locked(ctx: &AppContext, person: &str, date: Date) -> Result<bool> {
+/// Serializes every write to one person's week for the rest of the transaction: a submission, a decision and a new
+/// entry each read the week's state under it, so none acts on a state another is changing.
+async fn lock_week(tx: &mut crate::db::Tx, person: &str, monday: Date) -> Result<()> {
+    super::advisory_lock_on(tx, "timesheet_week", format!("{person}:{monday}")).await
+}
+
+/// Whether `person`'s week containing `date` is approved (and so locked), read under the week's lock: the answer holds
+/// until `tx` ends.
+pub(crate) async fn week_is_locked(
+    tx: &mut crate::db::Tx,
+    person: &str,
+    date: Date,
+) -> Result<bool> {
     // A week that starts before the first date a `Date` holds has no row, so it is not locked.
     let Some(monday) = rules::monday_of(date) else {
         return Ok(false);
     };
-    Ok(week_row(&mut crate::db::pool(ctx), person, monday)
+    lock_week(tx, person, monday).await?;
+    Ok(week_row(tx, person, monday)
         .await?
         .is_some_and(|r| r.status == "approved"))
 }
@@ -154,7 +166,7 @@ async fn get_week(
         ));
     }
     let monday = week_of(&p.week)?;
-    let rows = week_entries(&ctx, &person, monday).await?;
+    let rows = week_entries(&mut crate::db::pool(&ctx), &person, monday).await?;
     // Plans the *reader* may not see are left out of the grid (and counted).
     let caller = MaybeAuthUser(Some(claims.clone()));
     let mut plan_pids: Vec<Uuid> = rows.iter().map(|e| e.plan_pid).collect();
@@ -278,8 +290,10 @@ async fn submit(
         ));
     }
     let monday = week_of(&b.week)?;
-    let entries = week_entries(&ctx, &person, monday).await?;
-    let current = week_row(&mut crate::db::pool(&ctx), &person, monday).await?;
+    let mut tx = crate::db::begin(&ctx).await?;
+    lock_week(&mut tx, &person, monday).await?;
+    let entries = week_entries(&mut tx, &person, monday).await?;
+    let current = week_row(&mut tx, &person, monday).await?;
     let next =
         rules::submit(current.as_ref().map(|r| r.status.as_str()), entries.len()).map_err(|r| {
             match r {
@@ -287,7 +301,6 @@ async fn submit(
                 _ => conflict(&r.message()),
             }
         })?;
-    let mut tx = crate::db::begin(&ctx).await?;
     let row = set_state(&mut tx, &person, monday, next, true, None).await?;
     AuditModel::record_on(
         tx.conn(),
@@ -336,7 +349,9 @@ async fn decide(
         _ => return Err(unprocessable("decision must be approved or rejected")),
     };
     let monday = week_of(&b.week)?;
-    let current = week_row(&mut crate::db::pool(&ctx), &person, monday).await?;
+    let mut tx = crate::db::begin(&ctx).await?;
+    lock_week(&mut tx, &person, monday).await?;
+    let current = week_row(&mut tx, &person, monday).await?;
     let next = rules::decide(
         current.as_ref().map(|r| r.status.as_str()),
         approve,
@@ -346,7 +361,6 @@ async fn decide(
         rules::Refusal::CommentRequired => unprocessable(&r.message()),
         _ => conflict(&r.message()),
     })?;
-    let mut tx = crate::db::begin(&ctx).await?;
     let row = set_state(
         &mut tx,
         &person,
@@ -412,11 +426,15 @@ async fn time_report(
     if from > to {
         return Err(unprocessable("from must not be after to"));
     }
+    // Entries of a private plan the caller is not in do not exist for them: not shown, not counted, and left out
+    // in the query, so that they do not use up the row limit either (AU-24).
+    let scope = super::plan_access::HiddenScope::of_totals(&ctx, &caller).await?;
     let rows: Vec<time_entries::Model> = sqlx::query_as(
         "SELECT * FROM time_entries
          WHERE deleted_at IS NULL AND spent_on >= $1 AND spent_on <= $2
            AND ($3::uuid IS NULL OR plan_pid = $3)
            AND ($4::text IS NULL OR actor_ref = $4)
+           AND plan_pid <> ALL($6::uuid[])
          ORDER BY id
          LIMIT $5",
     )
@@ -425,11 +443,9 @@ async fn time_report(
     .bind(p.plan)
     .bind(p.person.as_deref())
     .bind(ROW_CAP + 1)
+    .bind(scope.plan_pids())
     .fetch_all(crate::db::pool(&ctx))
     .await?;
-    let scope = super::plan_access::HiddenScope::of(&ctx, &caller).await?;
-    // Entries of a private plan the caller is not in do not exist for them: not shown, not counted.
-    let rows = scope.keep(rows);
     let truncated = i64::try_from(rows.len()).unwrap_or(i64::MAX) > ROW_CAP;
     let mut plan_pids: Vec<Uuid> = rows.iter().map(|e| e.plan_pid).collect();
     plan_pids.sort();

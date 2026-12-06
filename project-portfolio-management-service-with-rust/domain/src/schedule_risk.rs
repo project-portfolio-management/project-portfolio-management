@@ -402,6 +402,7 @@ pub fn simulate_with<S: std::hash::BuildHasher, H: FnMut(usize, Date, i64, &[Uui
     let mut rng = Rng::new(params.seed);
     let n = nodes.len();
     let mut finishes: Vec<Date> = Vec::with_capacity(params.iterations);
+    let mut on_time = 0_usize;
     let mut finish_idx: Vec<f64> = Vec::with_capacity(params.iterations);
     let mut critical = vec![0usize; n];
     let mut durations: Vec<Vec<f64>> = vec![Vec::with_capacity(params.iterations); n];
@@ -438,7 +439,10 @@ pub fn simulate_with<S: std::hash::BuildHasher, H: FnMut(usize, Date, i64, &[Uui
             return Err(RunError::NothingScheduled);
         };
         finishes.push(f);
-        let delay = calendar.index_of(f).unwrap_or(0) - calendar.index_of(cpm_finish).unwrap_or(0);
+        // By position, not by date: a final milestone's date and a task's can stand for different positions.
+        let delay = res.finish_index().unwrap_or(0) - base.finish_index().unwrap_or(0);
+        // On time by position too, so it agrees with the delay.
+        on_time += usize::from(delay <= 0);
         hook(finishes.len() - 1, f, delay, &struck, &mut rng);
         finish_idx.push(f64::from(f.num_days_from_ce()));
         for r in &res.nodes {
@@ -463,7 +467,6 @@ pub fn simulate_with<S: std::hash::BuildHasher, H: FnMut(usize, Date, i64, &[Uui
             finish: nearest_rank(&sorted, *p),
         })
         .collect();
-    let on_time = sorted.iter().filter(|f| **f <= cpm_finish).count();
     let mut histogram: Vec<(Date, usize)> = Vec::new();
     for f in &sorted {
         match histogram.last_mut() {
@@ -587,6 +590,28 @@ mod tests {
             serde_json::to_string(&a.histogram).unwrap(),
             serde_json::to_string(&c.histogram).unwrap()
         );
+    }
+
+    /// AU-7: a run that takes the work a day past a final milestone's position is not "on time", although its
+    /// finish date equals the milestone's.
+    #[test]
+    fn a_run_a_day_longer_is_not_on_time_beside_a_final_milestone() {
+        // A (5) then a milestone, dated the next Monday; B (5) beside them, which every run makes 6.
+        let nodes = vec![node(1, 5, true), node(2, 0, false), node(3, 5, true)];
+        let est = estimates(&[(1, 5, 5), (3, 5, 5)]);
+        let certain = Event {
+            risk: id(900),
+            task: id(3),
+            probability_bp: 10_000,
+            impact_days: 1,
+        };
+        let out = run(&nodes, &[fs(1, 1, 2)], &est, &[certain], Params::default());
+        assert_eq!(
+            Some(out.percentiles[0].finish),
+            out.cpm_finish,
+            "the dates cannot tell"
+        );
+        assert_eq!(out.cpm_finish_confidence_bp, 0);
     }
 
     #[test]

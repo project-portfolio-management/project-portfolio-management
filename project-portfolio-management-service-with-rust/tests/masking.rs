@@ -108,14 +108,14 @@ async fn mask_obligation_redacts_reads_and_exports() {
     axa_test::own_process!();
     let (keys, kid) = keys_and_kid();
     // `dept=partner` may read, but only masked. Everyone else reads in
-    // full by the default policy; `access=write` may create. Set
+    // full by the default policy; `access=write` may create and import. Set
     // BEFORE the app boots — the auth `OnceLock`s read these on first
     // use.
     let policy = json!({
         "rules": [
             { "effect": "allow", "actions": ["read"],
               "when": { "dept": ["partner"] }, "obligations": ["mask"] },
-            { "effect": "allow", "actions": ["write"], "when": { "access": ["write"] } }
+            { "effect": "allow", "actions": ["write", "destructive"], "when": { "access": ["write"] } }
         ]
     });
     unsafe {
@@ -135,9 +135,16 @@ async fn mask_obligation_redacts_reads_and_exports() {
             )),
         );
         std::env::set_var("PROJECT_PORTFOLIO_MANAGEMENT_SEARCH_BOOT_REINDEX", "0");
+        std::env::set_var(
+            "PROJECT_PORTFOLIO_MANAGEMENT_ARTIFACT_DIR",
+            std::env::temp_dir().join(format!(
+                "project-portfolio-management-masking-artifacts-{}",
+                std::process::id()
+            )),
+        );
     }
 
-    request::<App, _, _>(|request, _ctx| async move {
+    request::<App, _, _>(|request, ctx| async move {
         let (wk, wv) = auth_header(&mint(&kid, &[("access", &["write"])]));
         let created = request
             .post("/api/plans")
@@ -228,6 +235,114 @@ async fn mask_obligation_redacts_reads_and_exports() {
             .as_array()
             .map_or_default(|rows| rows.iter().filter(|r| r["action"] == "exported").count());
         assert_eq!(export_count, 2, "every export is audited: {audit}");
+
+        let e_k_full = auth_header(&mint(&kid, &[("access", &["write"])]));
+
+        // AU-31: a caller who only sees the masked record can edit it without storing the mask.
+        let (e_k, e_v) = auth_header(&mint(
+            &kid,
+            &[("dept", &["partner"]), ("access", &["write"])],
+        ));
+        let mut edit: Value = request
+            .get(&format!("/api/plans/{pid}"))
+            .add_header(e_k.clone(), e_v.clone())
+            .await
+            .json();
+        assert!(
+            edit["lead_ref"].is_null(),
+            "this writer reads masked: {edit}"
+        );
+        edit["name"] = json!("Apollo renamed");
+        let put = request
+            .put(&format!("/api/plans/{pid}"))
+            .add_header(e_k.clone(), e_v.clone())
+            .json(&edit)
+            .await;
+        assert_eq!(put.status_code(), 200, "{}", put.text());
+        let after: Value = request
+            .get(&format!("/api/plans/{pid}"))
+            .add_header(ok_k.clone(), ok_v.clone())
+            .await
+            .json();
+        assert_eq!(after["name"], "Apollo renamed");
+        for field in ["lead_ref", "owner_org_id", "owner_org_name"] {
+            assert_eq!(
+                after[field],
+                apollo_plan()[field],
+                "{field} was not stored masked"
+            );
+        }
+
+        // The same body sent by a writer who reads in full keeps them too: it carries the redaction.
+        let put = request
+            .put(&format!("/api/plans/{pid}"))
+            .add_header(e_k_full.0, e_k_full.1)
+            .json(&edit)
+            .await;
+        assert_eq!(put.status_code(), 200, "{}", put.text());
+        let after: Value = request
+            .get(&format!("/api/plans/{pid}"))
+            .add_header(ok_k.clone(), ok_v.clone())
+            .await
+            .json();
+        for field in ["lead_ref", "owner_org_id", "owner_org_name"] {
+            assert_eq!(
+                after[field],
+                apollo_plan()[field],
+                "{field} survives a pasted masked view"
+            );
+        }
+
+        // AU-52: a bulk row with no redacted owner to go by keeps the lead only for an importer shown masked records;
+        // the job has no token, so the decision travels with it.
+        let led = json!({ "kind": "Project", "name": "Led, no owner",
+                          "lead_ref": "person:0c4f1e2a-0000-4000-8000-000000000000" });
+        // With a stage on the plan too, so that a recorded stage name has to survive the trip through the job.
+        for (attrs, stage, kept) in [
+            (
+                &[("dept", &["partner"][..]), ("access", &["write"][..])][..],
+                None,
+                true,
+            ),
+            (&[("access", &["write"][..])][..], None, false),
+            (&[("access", &["write"][..])][..], Some("gate-2"), false),
+        ] {
+            let (k, v) = auth_header(&mint(&kid, &[("access", &["write"])]));
+            let made: Value = request
+                .post("/api/plans")
+                .add_header(k, v)
+                .json(&led)
+                .await
+                .json();
+            let pid = made["pid"].as_str().expect("pid").to_string();
+            sqlx::query("UPDATE plans SET stage = $1 WHERE pid = $2::uuid")
+                .bind(stage)
+                .bind(&pid)
+                .execute(project_portfolio_management::db::pool(&ctx))
+                .await
+                .expect("stage");
+            let row = json!({ "pid": pid, "kind": "Project", "name": "Led, renamed" });
+            let (k, v) = auth_header(&mint(&kid, attrs));
+            let run = request
+                .post("/api/plans/import?format=jsonl")
+                .add_header(k, v)
+                .content_type("text/plain")
+                .bytes(row.to_string().into_bytes().into())
+                .await;
+            assert_eq!(run.status_code(), 202, "{}", run.text());
+            let after: Value = request
+                .get(&format!("/api/plans/{pid}"))
+                .add_header(ok_k.clone(), ok_v.clone())
+                .await
+                .json();
+            assert_eq!(after["name"], "Led, renamed", "{after}");
+            let wanted = if kept {
+                led["lead_ref"].clone()
+            } else {
+                Value::Null
+            };
+            assert_eq!(after["lead_ref"], wanted, "kept: {kept}");
+        }
 
         // The always-masked view needs no policy to produce the same
         // redaction for an ordinary caller.

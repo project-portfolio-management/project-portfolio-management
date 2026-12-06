@@ -341,15 +341,22 @@ pub(crate) async fn money_section(
         .into_iter()
         .map(|s| (s.pid, s.name))
         .collect();
-    let rows: Vec<budget_lines::Model> =
-        sqlx::query_as("SELECT * FROM budget_lines WHERE deleted_at IS NULL")
-            .fetch_all(crate::db::pool(ctx))
-            .await?;
+    // Earliest first, so the capped list below keeps the same lines on every read.
+    let rows: Vec<budget_lines::Model> = sqlx::query_as(
+        "SELECT * FROM budget_lines WHERE deleted_at IS NULL
+         ORDER BY COALESCE(period_start, period_end), id",
+    )
+    .fetch_all(crate::db::pool(ctx))
+    .await?;
     let mut lines: Vec<Line> = Vec::new();
     let mut unsourced: Vec<serde_json::Value> = Vec::new();
     for b in rows.iter().filter(|b| include.contains(&b.plan_pid)) {
         let programme = ancestors_programme(&by_pid, b.plan_pid, include).unwrap_or(Uuid::nil());
-        if b.funding_source_pid.is_none() && unsourced.len() < 100 {
+        // The list holds the lines `lines_with_no_funding_source` counts: this year's only.
+        if b.funding_source_pid.is_none()
+            && rules::placement(b.period_start, b.period_end, &year) == rules::Placement::InYear
+            && unsourced.len() < 100
+        {
             unsourced.push(serde_json::json!({
                 "line": b.pid, "plan": by_pid.get(&b.plan_pid).map(|p| p.name.clone()),
                 "category": b.category, "description": b.description, "currency": b.currency,
@@ -401,6 +408,7 @@ pub(crate) async fn money_section(
             "by_funding_source": by_programme.get(&p.pid).map_or_default(|v| v.iter().map(|r| row_json(r, &names)).collect::<Vec<_>>()),
             "whole_life_forecast": {
                 "rows": roll.rows, "plans_without_a_currency_signal": roll.no_currency_signal,
+                "plans_with_an_unreadable_baseline": roll.unreadable_baseline,
                 "note": "The existing forecast (actual to date plus estimate to complete) over the whole life of the programme, not the financial year; one row per currency.",
             },
         }));
@@ -421,7 +429,7 @@ pub(crate) async fn money_section(
             "lines_in_other_financial_years": quality.other_year_lines,
             "lines_running_past_the_year_end": quality.spanning_lines,
         },
-        "note": "Capital (capex) and revenue (opex) are shown apart and are never summed unless classes_combined is true; currencies are never summed. A line belongs to the financial year its period start falls in (its period end when it has no start); a line with no dates is outside every year and counted above. Budget is planned_minor and spend is actual_minor; variance is budget less spend. A line with no funding source is under \"no funding source\".",
+        "note": "Capital (capex) and revenue (opex) are shown apart and are never summed unless classes_combined is true; currencies are never summed. A line belongs to the financial year its period start falls in (its period end when it has no start); a line with no dates is outside every year and counted above. Budget is planned_minor and spend is actual_minor; variance is budget less spend. A line with no funding source is under \"no funding source\"; this year's are counted and the earliest 100 listed.",
     }))
 }
 

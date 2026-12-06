@@ -1,0 +1,170 @@
+//! The cryptography inventory cannot go stale unnoticed (spec "Post-quantum key exchange", PQC-7): every crate in a
+//! lock file whose name says it does cryptography is named in `spec/post-quantum-cryptography/inventory.md`. When this
+//! fails, say in the inventory what the new crate is for, which algorithm it brings and whether it opens a connection
+//! (a TLS stack with a provider of its own may not offer the hybrid).
+
+use std::path::Path;
+
+/// Words that, as a part of a crate's name between `-` and `_`, mark it. A name test cannot know every library: a
+/// cryptographic crate with an unrelated name passes unseen.
+const WORDS: &[&str] = &[
+    "aes",
+    "argon2",
+    "bcrypt",
+    "blake2",
+    "blake3",
+    "boring",
+    "chacha",
+    "chacha20",
+    "chacha20poly1305",
+    "crypto",
+    "curve25519",
+    "dalek",
+    "digest",
+    "dsa",
+    "ecdsa",
+    "ed25519",
+    "fiat",
+    "hkdf",
+    "hmac",
+    "jsonwebtoken",
+    "keccak",
+    "kem",
+    "keycloak",
+    "mac",
+    "md",
+    "openssl",
+    "oqs",
+    "p256",
+    "p384",
+    "p521",
+    "paseto",
+    "pbkdf2",
+    "pqcrypto",
+    "ring",
+    "rsa",
+    "rustls",
+    "scrypt",
+    "sha1",
+    "sha2",
+    "sha3",
+    "signature",
+    "stringprep",
+    "subtle",
+    "tls",
+    "webpki",
+    "x25519",
+];
+
+fn is_cryptographic(name: &str) -> bool {
+    name.starts_with("aws-lc")
+        || name == "authentication-verifier"
+        || name.split(['-', '_']).any(|part| WORDS.contains(&part))
+}
+
+#[test]
+fn the_name_test_finds_what_it_should() {
+    for name in [
+        "ring",
+        "aws-lc-sys",
+        "tokio-rustls",
+        "md-5",
+        "ml-kem",
+        "ml-dsa",
+        "rusty_paseto",
+        "native-tls",
+        "s2n-tls",
+    ] {
+        assert!(is_cryptographic(name), "{name}");
+    }
+    for name in [
+        "sharded-slab",
+        "windows-strings",
+        "serde-querystring",
+        "tokio",
+        "aws-config",
+    ] {
+        assert!(!is_cryptographic(name), "{name}");
+    }
+}
+
+#[test]
+fn every_cryptographic_crate_is_in_the_inventory() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
+    let inventory =
+        std::fs::read_to_string(root.join("spec/post-quantum-cryptography/inventory.md"))
+            .expect("the inventory");
+    let mut missing = Vec::new();
+    for lock in [
+        "project-portfolio-management-service-with-rust/Cargo.lock",
+        "project-portfolio-management-matcher-with-rust/Cargo.lock",
+    ] {
+        let text = std::fs::read_to_string(root.join(lock)).expect("a lock file");
+        let names = text
+            .lines()
+            .filter_map(|line| line.strip_prefix("name = \""))
+            .filter_map(|rest| rest.strip_suffix('"'));
+        for name in names.filter(|name| is_cryptographic(name)) {
+            if !inventory.contains(&format!("`{name}`")) {
+                missing.push(format!("{lock}: {name}"));
+            }
+        }
+    }
+    assert!(
+        missing.is_empty(),
+        "not in spec/post-quantum-cryptography/inventory.md: {missing:#?}"
+    );
+}
+
+/// PQC-13: where this service chooses a cryptography provider, it chooses `aws-lc-rs`. `ring` is still linked, because
+/// libraries choose it (the inventory says which).
+#[test]
+fn the_service_selects_ring_nowhere_itself() {
+    let manifest =
+        std::fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("Cargo.toml"))
+            .expect("the manifest");
+    let mut offenders = Vec::new();
+    for line in manifest
+        .lines()
+        .filter(|line| !line.trim_start().starts_with('#'))
+    {
+        if line.contains("\"ring\"") {
+            offenders.push(line.to_string());
+        }
+        // Its default feature is `ring`.
+        if line.starts_with("testcontainers =")
+            && !(line.contains("default-features = false") && line.contains("aws-lc-rs"))
+        {
+            offenders.push(line.to_string());
+        }
+    }
+    assert!(offenders.is_empty(), "choose aws-lc-rs: {offenders:#?}");
+}
+
+/// PQC-1: axa's own `install_provider` installs `ring`, so neither the service nor its tests call it.
+#[test]
+fn the_service_installs_its_own_provider_not_axas() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let mut stack = vec![root.join("src"), root.join("tests"), root.join("benches")];
+    let mut offenders = Vec::new();
+    while let Some(dir) = stack.pop() {
+        for entry in std::fs::read_dir(&dir).expect("read a directory") {
+            let path = entry.expect("entry").path();
+            if path.is_dir() {
+                stack.push(path);
+            } else if !path.ends_with("tls.rs")
+                // This file names the call it looks for.
+                && !path.ends_with("crypto_inventory.rs")
+                && std::fs::read_to_string(&path)
+                    .expect("read")
+                    .contains("axa::tls::install_provider")
+            {
+                offenders.push(path);
+            }
+        }
+    }
+    assert!(
+        offenders.is_empty(),
+        "use crate::tls::install_provider: {offenders:?}"
+    );
+}

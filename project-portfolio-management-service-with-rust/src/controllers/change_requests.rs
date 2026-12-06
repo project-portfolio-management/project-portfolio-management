@@ -693,6 +693,18 @@ async fn sandbox_preview(
     super::sandbox::preview_json(ctx, caller, plan, edits).await
 }
 
+/// Whether a change request in `status`, already linked to `baseline` or not, may have a baseline taken for it.
+fn may_baseline(status: &str, baseline: Option<Uuid>) -> Result<()> {
+    let why = if !matches!(status, "approved" | "implemented") {
+        "only an approved change request can be the reason for a baseline"
+    } else if baseline.is_some() {
+        "a baseline has already been taken for this change request"
+    } else {
+        return Ok(());
+    };
+    Err(refuse(StatusCode::CONFLICT, "conflict", why))
+}
+
 /// `POST …/{cr}/baseline` — take a schedule baseline because of this approved change (IR-5).
 #[debug_handler]
 async fn baseline(
@@ -702,26 +714,27 @@ async fn baseline(
 ) -> Result<Response> {
     let plan = find_item(&ctx, &pid).await?;
     let row = find_cr(&ctx, plan.pid, &cr).await?;
-    if !matches!(row.status.as_str(), "approved" | "implemented") {
-        return Err(refuse(
-            StatusCode::CONFLICT,
-            "conflict",
-            "only an approved change request can be the reason for a baseline",
-        ));
-    }
-    if row.baseline_pid.is_some() {
-        return Err(refuse(
-            StatusCode::CONFLICT,
-            "conflict",
-            "a baseline has already been taken for this change request",
-        ));
-    }
+    may_baseline(&row.status, row.baseline_pid)?;
     let reason: String = format!("Change request {}: {}", row.pid, row.title)
         .chars()
         .take(500)
         .collect();
-    let taken = super::schedule_baselines::take(&ctx, &caller, plan.pid, reason).await?;
+    let snapshot = super::schedule_baselines::snapshot(&ctx, plan.pid).await?;
+    // The baseline, its link and both audit rows commit together, under the request's row lock (AU-23), so a
+    // request gets one baseline however many ask, and none is left unlinked.
     let mut tx = crate::db::begin(&ctx).await?;
+    let (status, existing): (String, Option<Uuid>) = sqlx::query_as(
+        "SELECT status, baseline_pid FROM change_requests
+         WHERE id = $1 AND deleted_at IS NULL FOR UPDATE",
+    )
+    .bind(row.id)
+    .fetch_optional(tx.conn())
+    .await?
+    .ok_or(Error::NotFound)?;
+    may_baseline(&status, existing)?;
+    let taken =
+        super::schedule_baselines::insert_on(&mut tx, caller.actor(), plan.pid, reason, &snapshot)
+            .await?;
     // By id, the one column the update named before SQ-1; no row back is an error, as its was. Only the pid is used.
     let row_pid: Uuid = sqlx::query_scalar(
         "UPDATE change_requests SET baseline_pid = $1 WHERE id = $2 RETURNING pid",

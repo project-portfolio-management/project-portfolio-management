@@ -316,3 +316,55 @@ async fn listing_baselines_runs_the_same_number_of_queries_for_one_baseline_or_f
     })
     .await;
 }
+
+/// AU-5: a rollup walks the tree under its root, however many other plans there are.
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL; run with `cargo test -- --ignored`"]
+async fn rollups_reach_a_subtree_created_after_thousands_of_other_plans() {
+    super::isolate_search_index();
+    request::<App, _, _>(|request, ctx| async move {
+        sqlx::query(
+            "INSERT INTO plans (pid, name, data)
+             SELECT gen_random_uuid(), 'au5 filler', '{\"name\":\"au5 filler\"}'::jsonb
+             FROM generate_series(1, 5100)",
+        )
+        .execute(project_portfolio_management::db::pool(&ctx))
+        .await
+        .expect("fillers");
+        let root = seed_plan(&request, "Au5 root").await;
+        let child = seed_child(&request, &root, "Au5 child").await;
+        let grandchild = seed_child(&request, &child, "Au5 grandchild").await;
+
+        let forecast: Value = request
+            .get(&format!("/api/financials/forecast?plan={root}"))
+            .await
+            .json();
+        let flow: Value = request
+            .get(&format!("/api/plans/{root}/rollup"))
+            .await
+            .json();
+        let mix: Value = request
+            .get(&format!("/api/plans/{root}/flow-distribution?rollup=true"))
+            .await
+            .json();
+        let shallow: Value = request
+            .get(&format!("/api/financials/forecast?plan={root}&depth=1"))
+            .await
+            .json();
+        sqlx::query("DELETE FROM plans WHERE name = 'au5 filler'")
+            .execute(project_portfolio_management::db::pool(&ctx))
+            .await
+            .expect("clean up");
+
+        assert_eq!(forecast["tree"]["plans"], 3, "{forecast}");
+        assert_eq!(forecast["tree"]["truncated"], false);
+        assert!(flow.to_string().contains(&grandchild), "{flow}");
+        assert_eq!(mix["plans_counted"], 3, "{mix}");
+        assert_eq!(mix["truncated"], false);
+        // A cap that leaves plans out still says so.
+        assert_eq!(shallow["tree"]["plans"], 2, "{shallow}");
+        assert_eq!(shallow["tree"]["truncated"], true);
+    })
+    .await;
+}

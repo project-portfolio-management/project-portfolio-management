@@ -323,6 +323,15 @@ async fn run_one(ctx: &AppContext, s: &report_schedules::Model) -> Result<()> {
     // private plans are out of it (a recipient who is a member opens the report themselves).
     let scope = super::plan_access::HiddenScope::of(ctx, &crate::auth::MaybeAuthUser(None)).await?;
     let resp = super::visibility::execute_report(ctx, &def, Some(&s.format), &scope).await?;
+    // A run that stopped at its row limit says so in the stored file's name (AU-56).
+    let stopped = if resp
+        .headers()
+        .contains_key(super::visibility::TRUNCATED_HEADER)
+    {
+        "-truncated"
+    } else {
+        ""
+    };
     let bytes = axum::body::to_bytes(resp.into_body(), 64 << 20)
         .await
         .map_err(|e| Error::string(&e.to_string()))?
@@ -334,11 +343,8 @@ async fn run_one(ctx: &AppContext, s: &report_schedules::Model) -> Result<()> {
     } else {
         ("application/json", "json")
     };
-    let filename = artifacts::sanitize_filename(&format!(
-        "{}-{}.{ext}",
-        def.name,
-        crate::tz::deployment_today()
-    ));
+    let tail = format!("-{}{stopped}.{ext}", crate::tz::deployment_today());
+    let filename = artifacts::filename_with_tail(&def.name, &tail);
     let sha = artifacts::sha256_hex(&bytes);
     let size = i64::try_from(bytes.len()).unwrap_or(i64::MAX);
     let key = tokio::task::spawn_blocking(move || Store::from_env().put(&bytes))

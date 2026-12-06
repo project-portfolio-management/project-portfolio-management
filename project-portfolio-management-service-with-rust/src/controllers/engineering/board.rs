@@ -3,6 +3,7 @@
 use crate::auth::MaybeAuthUser;
 use crate::engineering as rules;
 use crate::prelude::*;
+use axum::http::HeaderMap;
 use serde::Deserialize;
 use uuid::Uuid;
 
@@ -10,12 +11,71 @@ use super::{find_task, refuse, valid_person_ref};
 use crate::models::_entities::tasks;
 use crate::models::audit_logs::Model as AuditModel;
 
+/// A task's entity tag (AU-40): a digest of the fields `PUT` writes, so it changes when one of them does and not
+/// when the task is only moved or scheduled.
+fn edit_tag(task: &tasks::Model) -> String {
+    let written = serde_json::json!([
+        task.title,
+        task.description,
+        task.assignee_ref,
+        task.points,
+        task.due_date,
+        task.component_pid,
+        task.parent_task_pid,
+        task.sprint_pid,
+        task.flow_type,
+    ]);
+    let hex = crate::artifacts::sha256_hex(written.to_string().as_bytes());
+    format!("W/\"{}\"", &hex[..16])
+}
+
+/// Refuse with `412` when `If-Match` was sent and does not name `task` as it is (AU-40). One that cannot be read
+/// names nothing.
+fn check_task_if_match(headers: &HeaderMap, task: &tasks::Model) -> Result<()> {
+    let Some(sent) = headers.get(axum::http::header::IF_MATCH) else {
+        return Ok(());
+    };
+    if sent
+        .to_str()
+        .is_ok_and(|sent| crate::controllers::goals::if_match_names(sent, &edit_tag(task)))
+    {
+        return Ok(());
+    }
+    Err(Error::CustomError(
+        axum::http::StatusCode::PRECONDITION_FAILED,
+        axa::error::ErrorDetail::new(
+            "precondition_failed",
+            "the task changed since you read it; read it again, then retry",
+        ),
+    ))
+}
+
+/// Compare again with the row locked, so a change committed meanwhile is not overwritten. The task must still be in
+/// the plan the request was authorised for.
+async fn recheck_task_if_match(
+    tx: &mut crate::db::Tx,
+    headers: &HeaderMap,
+    task: &tasks::Model,
+) -> Result<()> {
+    if !headers.contains_key(axum::http::header::IF_MATCH) {
+        return Ok(());
+    }
+    let current: Option<tasks::Model> = sqlx::query_as(
+        "SELECT * FROM tasks WHERE id = $1 AND plan_pid = $2 AND deleted_at IS NULL FOR UPDATE",
+    )
+    .bind(task.id)
+    .bind(task.plan_pid)
+    .fetch_optional(tx.conn())
+    .await?;
+    check_task_if_match(headers, &current.ok_or(Error::NotFound)?)
+}
 /// The task wire view (adds blocked-age calendar days to the stored row).
 pub(crate) fn task_view(task: &tasks::Model) -> serde_json::Value {
     let blocked_days = (task.status == "blocked")
         .then(|| (crate::datetime::Timestamp::now() - task.status_changed_at.to_utc()).num_days());
     serde_json::json!({
         "pid": task.pid,
+        "edit_tag": edit_tag(task),
         "title": task.title,
         "description": task.description,
         "status": task.status,
@@ -437,15 +497,20 @@ enum ComponentFilter {
 
 /// `PUT /api/plans/{pid}/tasks/{t_pid}` — update fields
 /// (status changes route through PATCH so the flow stamps stay true).
+/// With `If-Match: <edit_tag>` (AU-40) a task changed since it was read is refused with `412`; without it the write
+/// goes ahead as sent.
 #[debug_handler]
 pub(super) async fn update_task(
     State(ctx): State<AppContext>,
     caller: MaybeAuthUser,
     Path((pid, t_pid)): Path<(String, String)>,
+    headers: HeaderMap,
     Json(payload): Json<TaskPayload>,
 ) -> Result<Response> {
     let item = super::super::governance::find_item(&ctx, &pid).await?;
     let task = find_task(&ctx, item.pid, &t_pid).await?;
+    // Before anything the body carries is judged: a stale copy is told it is stale.
+    check_task_if_match(&headers, &task)?;
     if payload.status.as_deref().is_some_and(|s| s != task.status) {
         return Err(refuse("status changes go through PATCH (the board move)"));
     }
@@ -471,6 +536,7 @@ pub(super) async fn update_task(
          RETURNING *"
     };
     let mut tx = crate::db::begin(&ctx).await?;
+    recheck_task_if_match(&mut tx, &headers, &task).await?;
     let mut update = sqlx::query_as(sql)
         .bind(&payload.title)
         .bind(payload.description.as_deref())
@@ -543,7 +609,7 @@ pub(crate) struct MovePayload {
 /// A refused move writes **no** transition row — the log must not
 /// record work that did not happen.
 pub(super) async fn check_wip(
-    ctx: &AppContext,
+    tx: &mut crate::db::Tx,
     plan_pid: Uuid,
     status: &str,
     workflow: &crate::workflow::WorkflowDef,
@@ -565,7 +631,7 @@ pub(super) async fn check_wip(
     )
     .bind(plan_pid)
     .bind(status)
-    .fetch_one(crate::db::pool(ctx))
+    .fetch_one(tx.conn())
     .await?;
     if usize::try_from(occupancy).unwrap_or(usize::MAX) >= *cap {
         return Err(refuse(&format!(
@@ -626,20 +692,48 @@ pub(super) async fn move_task(
     if crate::workflow::is_done(&workflow, &payload.status) {
         super::super::task_relations::ensure_not_blocked(&ctx, &caller, task.pid).await?;
     }
+    // Moves on one plan's board take turns (AU-21): the task is read again and the column counted under that lock,
+    // so two moves cannot both take the last place, or one act on a status another has replaced.
+    let mut tx = crate::db::begin(&ctx).await?;
+    super::super::advisory_lock_on(&mut tx, "task_board", item.pid).await?;
+    // `plan_pid` too: a move to another plan takes no board lock, and the task is then no longer on this board.
+    let current: tasks::Model = sqlx::query_as(
+        "SELECT * FROM tasks WHERE id = $1 AND plan_pid = $2 AND deleted_at IS NULL FOR UPDATE",
+    )
+    .bind(task.id)
+    .bind(item.pid)
+    .fetch_optional(tx.conn())
+    .await?
+    .ok_or(Error::NotFound)?;
+    if current.status == payload.status {
+        return format::json(task_view(&current));
+    }
+    if current.status != task.status {
+        return Err(Error::CustomError(
+            axum::http::StatusCode::CONFLICT,
+            axa::error::ErrorDetail::new(
+                "conflict",
+                format!(
+                    "the task moved to `{}` in the meantime; read it again before moving it",
+                    current.status
+                ),
+            ),
+        ));
+    }
     // WIP limits (env-configured, per plan board): refuse a move
     // into a capped column that is already full. No config ⇒ no caps.
-    check_wip(&ctx, item.pid, &payload.status, &workflow).await?;
-    let from = task.status.clone();
-    let task_pid = task.pid;
-    let assignee = task.assignee_ref.clone();
+    check_wip(&mut tx, item.pid, &payload.status, &workflow).await?;
+    let from = current.status.clone();
+    let task_pid = current.pid;
+    let assignee = current.assignee_ref.clone();
     // Category, not the literal string — see `create_task`.
-    let first_done = task.done_at.is_none() && crate::workflow::is_done(&workflow, &payload.status);
+    let first_done =
+        current.done_at.is_none() && crate::workflow::is_done(&workflow, &payload.status);
     let now = crate::datetime::Timestamp::now();
     // The move and its transition commit together. A refused move (an
     // unknown status, a full WIP column) has already returned above, so
     // the log never records a move that did not happen.
     let at = crate::datetime::OffsetDateTime::from(now);
-    let mut tx = crate::db::begin(&ctx).await?;
     // `done_at` is written only on the first finish (kept thereafter).
     let sql = if first_done {
         "UPDATE tasks SET status = $1, status_changed_at = $2, done_at = $2 WHERE id = $3 RETURNING *"

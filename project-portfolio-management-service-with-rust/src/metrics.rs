@@ -33,6 +33,7 @@
 //! | `ppm_flow_plans_exported` | gauge | — |
 //! | `ppm_flow_plans_suppressed` | gauge | — |
 //! | `ppm_flow_plans_dropped` | gauge | — |
+//! | `ppm_flow_plans_unscanned` | gauge | — |
 //! | `ppm_flow_last_refresh_timestamp_seconds` | gauge | — |
 //! | `ppm_event_outbox_rows` | gauge vec | `status` (`pending`, `claimed`, `held`, `failed`, `tampered`) |
 //! | `ppm_event_outbox_oldest_owed_seconds` | gauge | — |
@@ -130,6 +131,8 @@ pub struct Metrics {
     pub flow_plans_suppressed: Gauge,
     /// Plans dropped in the last pass for exceeding the series cap.
     pub flow_plans_dropped: Gauge,
+    /// Plans with tasks the last pass did not read, past its limit.
+    pub flow_plans_unscanned: Gauge,
     /// Unix time of the last successful refresh. A scraper alerts on
     /// this going stale — the only way to tell a healthy zero from a
     /// refresh loop that died.
@@ -179,6 +182,8 @@ struct FlowGauges {
     plans_suppressed: Gauge,
     /// `ppm_flow_plans_dropped`: plans dropped in the last refresh for exceeding the series cap.
     plans_dropped: Gauge,
+    /// `ppm_flow_plans_unscanned`: plans with tasks the last refresh did not read, past its limit.
+    plans_unscanned: Gauge,
     /// `ppm_flow_last_refresh_timestamp_seconds`: Unix time of the last successful refresh; alert on it going stale.
     last_refresh_timestamp_seconds: Gauge,
 }
@@ -227,6 +232,10 @@ impl FlowGauges {
                 "ppm_flow_plans_dropped",
                 "Plans dropped in the last refresh for exceeding the series cap.",
             )?,
+            plans_unscanned: scalar(
+                "ppm_flow_plans_unscanned",
+                "Plans with tasks the last refresh did not read, past its limit.",
+            )?,
             last_refresh_timestamp_seconds: scalar(
                 "ppm_flow_last_refresh_timestamp_seconds",
                 "Unix time of the last successful flow-metrics refresh; alert on it going stale.",
@@ -241,6 +250,7 @@ impl FlowGauges {
             Box::new(gauges.plans_exported.clone()),
             Box::new(gauges.plans_suppressed.clone()),
             Box::new(gauges.plans_dropped.clone()),
+            Box::new(gauges.plans_unscanned.clone()),
             Box::new(gauges.last_refresh_timestamp_seconds.clone()),
         ] {
             registry.register(collector)?;
@@ -381,6 +391,7 @@ impl Metrics {
             flow_plans_exported: flow.plans_exported,
             flow_plans_suppressed: flow.plans_suppressed,
             flow_plans_dropped: flow.plans_dropped,
+            flow_plans_unscanned: flow.plans_unscanned,
             flow_last_refresh_timestamp_seconds: flow.last_refresh_timestamp_seconds,
             event_outbox_rows: outbox.rows,
             event_outbox_oldest_owed_seconds: outbox.oldest_owed_seconds,
@@ -494,6 +505,7 @@ impl Metrics {
             self.flow_plans_exported.set(set.rows.len() as f64);
             self.flow_plans_suppressed.set(set.suppressed_plans as f64);
             self.flow_plans_dropped.set(set.dropped_plans as f64);
+            self.flow_plans_unscanned.set(set.unscanned_plans as f64);
         }
         self.flow_last_refresh_timestamp_seconds.set(now_unix);
     }
@@ -586,6 +598,7 @@ mod tests {
                 }],
                 suppressed_plans: 3,
                 dropped_plans: 7,
+                unscanned_plans: 11,
             },
             1_700_000_000.0,
         );
@@ -608,6 +621,7 @@ mod tests {
         );
         assert!(body.contains("ppm_flow_plans_suppressed 3"), "{body}");
         assert!(body.contains("ppm_flow_plans_dropped 7"), "{body}");
+        assert!(body.contains("ppm_flow_plans_unscanned 11"), "{body}");
         assert!(
             body.contains("ppm_flow_last_refresh_timestamp_seconds 1700000000"),
             "a scraper alerts on this going stale: {body}"
@@ -633,6 +647,7 @@ mod tests {
                 rows: vec![row("gone"), row("stays")],
                 suppressed_plans: 0,
                 dropped_plans: 0,
+                unscanned_plans: 0,
             },
             1.0,
         );
@@ -642,6 +657,7 @@ mod tests {
                 rows: vec![row("stays")],
                 suppressed_plans: 1,
                 dropped_plans: 0,
+                unscanned_plans: 0,
             },
             2.0,
         );
@@ -672,6 +688,7 @@ mod tests {
                 }],
                 suppressed_plans: 0,
                 dropped_plans: 0,
+                unscanned_plans: 0,
             },
             3.0,
         );

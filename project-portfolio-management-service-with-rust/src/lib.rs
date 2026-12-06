@@ -163,6 +163,8 @@ pub mod tasks;
 /// rework and first-pass yield, the service level expectation,
 /// constraint ranking, and queueing-theory flow.
 pub mod tba;
+/// The TLS crypto provider, which offers the post-quantum hybrid key exchange (spec "Post-quantum key exchange").
+pub mod tls;
 pub mod trusted_proxy;
 /// Header-based API versioning (`Accepts-version`) for the REST surface.
 pub mod version;

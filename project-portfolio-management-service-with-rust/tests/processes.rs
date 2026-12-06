@@ -264,6 +264,24 @@ async fn a_process_runs_one_step_at_a_time_and_ends_honestly() {
         let again: Value = with!(request.post(&format!("/api/process-executions/{e5}/resume")), starter).await.json();
         assert_eq!(again["log"].as_array().unwrap().len(), log_len, "resuming twice changes nothing");
 
+        // ── AU-22: a decision whose step cannot be applied does not stand on its own ──
+        let ex: Value = start(&starter).await.json();
+        let e6 = ex["pid"].as_str().unwrap().to_string();
+        let db = project_portfolio_management::db::pool(&ctx);
+        let approval: uuid::Uuid = sqlx::query_scalar("SELECT pid FROM approval_requests WHERE process_execution_pid = $1::uuid").bind(e6.as_str()).fetch_one(db).await.unwrap();
+        sqlx::raw_sql(sqlx::AssertSqlSafe(format!(
+            "CREATE OR REPLACE FUNCTION au22_refuse() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'au22'; END $$;
+             CREATE TRIGGER au22_step BEFORE INSERT ON process_execution_logs FOR EACH ROW
+               WHEN (NEW.execution_pid = '{e6}' AND NEW.event = 'step_completed') EXECUTE FUNCTION au22_refuse();"
+        ))).execute(db).await.unwrap();
+        let decide = || async { with!(request.post(&format!("/api/approvals/{approval}/decide")), bob).json(&json!({ "decision": "approved" })).await.status_code().as_u16() };
+        let failed = decide().await;
+        let status: String = sqlx::query_scalar("SELECT status FROM approval_requests WHERE pid = $1").bind(approval).fetch_one(db).await.unwrap();
+        sqlx::raw_sql("DROP TRIGGER au22_step ON process_execution_logs").execute(db).await.unwrap();
+        assert_eq!((failed, status.as_str()), (500, "pending"));
+        assert_eq!(decide().await, 200, "and it can be decided again");
+        assert_eq!(get_ex(&e6, &starter).await["current_step"], 2);
+
         // ── the log and the versions are append-only, in the database itself ──
         for q in [
             "UPDATE process_execution_logs SET note = 'rewritten'",

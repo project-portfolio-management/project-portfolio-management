@@ -83,6 +83,8 @@ pub struct Item {
     pub start: Option<Date>,
     /// A due date, kept as the task's deadline.
     pub due: Option<Date>,
+    /// The export gives a due date that was not understood, so a re-import leaves the stored one (AU-78).
+    pub due_unread: bool,
     /// The parent item's key (resolved), or `None`.
     pub parent: Option<String>,
     /// Keys of items this one must finish before (this blocks them).
@@ -451,6 +453,7 @@ fn jira(h: &Header, body: &[Vec<String>], out: &mut Parsed) -> Result<(), ParseE
             .filter(|s| !s.is_empty())
             .collect();
         let due = date_cell(cell(row, due_c), &key, &mut out.unmapped);
+        let due_unread = due.is_none() && !cell(row, due_c).is_empty();
         for (i, rest) in h.all("outward issue link (") {
             for other in cell(row, Some(i))
                 .split([',', ' '])
@@ -485,6 +488,7 @@ fn jira(h: &Header, body: &[Vec<String>], out: &mut Parsed) -> Result<(), ParseE
             bucket: jira_bucket(cell(row, status_c)),
             start: None,
             due,
+            due_unread,
             parent: Some(cell(row, parent_c).to_string()).filter(|p| !p.is_empty()),
             blocks: Vec::new(),
         });
@@ -602,6 +606,7 @@ fn asana(h: &Header, body: &[Vec<String>], out: &mut Parsed) -> Result<(), Parse
             continue;
         }
         let due = date_cell(cell(row, due_c), &key, &mut out.unmapped);
+        let due_unread = due.is_none() && !cell(row, due_c).is_empty();
         let start = date_cell(cell(row, start_c), &key, &mut out.unmapped);
         if let (Some(s), Some(d)) = (start, due)
             && s > d
@@ -645,6 +650,7 @@ fn asana(h: &Header, body: &[Vec<String>], out: &mut Parsed) -> Result<(), Parse
             },
             start,
             due,
+            due_unread,
             parent: None,
             blocks: Vec::new(),
         });

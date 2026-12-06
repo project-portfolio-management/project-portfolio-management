@@ -221,6 +221,18 @@ async fn money_by_funding_source_keeps_its_promises() {
         assert!(!pack.to_string().contains("777000"), "a private project's money is not in the pack");
         // The forecast sits beside it per currency, never merged.
         assert!(pack["body"]["funding"]["programmes"][0]["whole_life_forecast"]["rows"].is_array());
+
+        // ── AU-10: the exception list holds the lines the count counts, earliest first ──
+        // Created latest first, so table order would not pass.
+        let (_, late) = line(project.clone(), "opex", "GBP", 11, Some("2026-09-01"), None).await;
+        let (_, early) = line(project.clone(), "opex", "GBP", 12, Some("2026-04-02"), None).await;
+        line(project.clone(), "opex", "GBP", 13, Some("2024-05-01"), None).await;
+        line(project.clone(), "opex", "GBP", 14, None, None).await;
+        let money: Value = with!(request.get("/api/portfolio-money?fy=2026"), writer).await.json();
+        let dq = &money["data_quality"];
+        let listed: Vec<&Value> = dq["listed_lines_with_no_funding_source"].as_array().unwrap().iter().map(|l| &l["line"]).collect();
+        assert_eq!(dq["lines_with_no_funding_source"], 2, "{dq}");
+        assert_eq!(listed, [&early["pid"], &late["pid"]], "{dq}");
     })
     .await;
 }

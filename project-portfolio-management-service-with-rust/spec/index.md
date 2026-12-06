@@ -165,17 +165,35 @@ is expressed by `parent_ref`, never by a collection boundary.
 5. `DELETE /api/plans/{pid}` — soft-delete.
 6. `POST /api/plans/match` — rank an explicit `{query, candidates}` set
    (no persistence). Candidates are scored regardless of their
-   (optional) `kind` labels — there is no kind gate.
+   (optional) `kind` labels — there is no kind gate. The query, each
+   candidate, and the body of check-duplicates (7) must pass create's field
+   checks, else `422` naming the place, and a match takes at most 1000
+   candidates (AU-45). A custom identifier scheme or relation name is capped
+   like any other list entry.
 7. `POST /api/plans/check-duplicates` — match a query against stored
-   active plans; return those above threshold, ranked. `POST
+   active plans; return those above threshold, ranked. The 200 candidates
+   scored are the search index's first 200 **that the caller can see**: a
+   hidden one takes no place (AU-58). It reads at most 2,000 of the index's
+   candidates to find them, so a duplicate behind more hidden ones than
+   that is not found, and the answer does not say so. A keyless row of a bulk import is checked the same way, against
+   the first 50 candidates that are not private or marked out of the importer's reach, of at most 2,000 read (AU-70). `POST
    /api/plans/deduplicate` — batch scan of active plans into the review
    queue (status `Pending`/`Confirmed`/`Rejected`/`AutoMerged`).
 8. `POST /api/plans/merge` — fold a duplicate into **any** survivor
-   (union payload fields, former-name alias, soft-delete the duplicate,
+   (union payload fields, former-name alias put first, soft-delete the duplicate,
    `merge_records` history + transferred snapshot, `Replaces` link from
-   survivor → duplicate, `Merged` event); `422` equal pids, `404`
-   unknown. Merge is **not** scoped by kind or collection — any two
-   plans may merge. `GET /api/plans/merges/recent` — merge history.
+   survivor → duplicate (not built, AU-64; nor is re-homing), `Merged` event); `422` equal pids, `404`
+   unknown. The combined payload must pass create's field checks, else `422`
+   naming the field and neither plan changes (AU-59): nothing is cut to fit, so
+   the person shortens one plan and merges again. This includes a duplicate
+   `name` over 512 characters, which is valid as a name and not as an
+   alternate name. Merge is **not** scoped by kind or collection — any two
+   plans may merge. The survivor keeps its own parent, else takes the duplicate's; one that is the survivor itself, the duplicate, or would close a loop is passed over, and with none left the survivor has no parent (AU-73, AU-82). A merge is one transaction (both plans, both audit rows, and under `outbox` both events), so a
+   failed audit row fails the merge. An edit that changes the parent, a merge and a bulk-import update that changes it
+   each check for a containment cycle and write while holding one lock (`plan_reparent`), so two at once cannot link
+   plans into a loop; a merge also reads both plans again once it holds the lock (AU-75). The merge record is written
+   in the same transaction, and one that cannot be written refuses the merge (AU-80). An edit that keeps the parent it read
+   locks the plan and reads its parent again; a plan moved meanwhile answers `409`, and a bulk-import row for it fails as `moved` (AU-80). `GET /api/plans/merges/recent` — merge history.
 9. Operational sub-resource CRUD on **any** plan (separate tables keyed
    by the parent plan `pid`):
 - **Goals** — `…/plans/{pid}/goals` (also part of the matcher payload
@@ -326,6 +344,21 @@ for a malformed body; `409 Conflict` for a real-time create duplicate
 path segment; `parent_ref` (containment) is a payload field, denormalized
 to `parent_pid` for the `?parent=` roll-up.
 
+**An edit does not change the phase.** The phase is moved only by `PUT /api/plans/{pid}/phase`. Any other write of an
+existing plan (`PUT`, bulk import, merge, goals, automation) keeps the row's phase in the payload, whatever it sends. A
+row whose column is unset keeps the payload value it was stored with. Not covered: a create whose payload names a phase
+leaves the column unset, and a write racing a phase move.
+
+**A write from a masked view does not store the mask** (`PUT`, and a bulk import row that updates a plan). A redacted
+`owner_org_id` or `owner_org_name` sent back as the mask shows it keeps the stored value. An absent or blank
+`lead_ref` keeps the stored lead when the body carries a redacted owner, or when the caller (for a bulk row, whoever
+asked for the import) is shown the masked record or may not read it; such a caller can set a new lead but cannot remove
+one. An import job has no token, so the stages whose plans its requester reads in full are recorded with it when it is
+queued; any other stage counts as redacted. Outer spaces around a redacted value are ignored (CSV cells are trimmed already). Any other value is stored
+as sent. Not covered: a create; a redacted row that does not find its plan by `pid` or identifier; a body with no
+redacted owner to recognise (no owner, or one too short to redact) sent by a caller who reads in full, which removes
+the lead if it omits it; and a bulk row of a job queued before the stages were recorded.
+
 ### 9.2 Match / dedupe / merge
 
 | Method | Path | Purpose |
@@ -333,7 +366,7 @@ to `parent_pid` for the `?parent=` roll-up.
 | POST | `/api/plans/match` | Rank `{query, candidates}` (no persistence; kind-agnostic) |
 | POST | `/api/plans/check-duplicates` | Match a query vs stored active plans |
 | POST | `/api/plans/deduplicate` | Batch scan active plans → review queue |
-| POST | `/api/plans/merge` | Merge a duplicate into any survivor (`422` equal pids, `404` unknown) |
+| POST | `/api/plans/merge` | Merge a duplicate into any survivor (`422` equal pids or an invalid combined plan, `404` unknown) |
 | GET | `/api/plans/merges/recent` | Merge-history records |
 
 Matching is **kind-agnostic** — there is no kind gate, so two plans may
@@ -421,7 +454,11 @@ Three invariants: an action's shape is validated at **write** time (a
 malformed rule can never fail silently at fire time); a rule **never
 breaks the operator's action** (a failure is a `failed` run, not an
 undo); and actions are applied **without re-entering the engine**, so
-automations cannot cascade. A rule scoped to a plan never fires on
+automations cannot cascade. `add_label` on a plan already holding 256 tags or more, and not the label, is a `failed` run and adds
+nothing (AU-72). `add_label` and `shift_dependents` read the plan under a lock and write it as an edit does: an
+edit made meanwhile is kept, and the change is audited as `updated`, published and indexed (AU-76). `shift_dependents` writes only the dates it can move: a partial date (a month, a year) or an
+absent one stays as it is, and a successor with neither date readable is not written, counted as moved or given a run of its own (it stays
+in the action run's `shifts`, with no proposed dates) (AU-74). A rule scoped to a plan never fires on
 another plan; a rule constraining a status the trigger does not carry
 fails closed.
 
@@ -569,6 +606,11 @@ Design in [`spec/bulk-import-export.md`](../../spec/bulk-import-export.md). Buil
 (`src/controllers/bulk.rs`), plus `POST /api/plans/bulk-jobs/{id}/cancel`, `GET /api/plans/bulk-jobs/{id}/errors`,
 `POST /api/plans/bulk-jobs/sweep` and `GET /api/plans/export/{id}/download`; the per-plan importers
 (`POST /api/plans/{pid}/import/mspdi|jira|asana`, `POST /api/import/mspdi-batch`) are listed in [`api-routes.txt`](../api-routes.txt).
+A re-import updates the tasks it made before. A date, duration, constraint or deadline the file **gives** and that is
+not imported (not understood, out of range, as-late-as-possible, a constraint type without the date it needs, or a
+hard constraint the caller may not set) leaves the stored value, and is reported; one the file does not give is
+cleared as before (a tracker's start date excepted, which is kept). A task's parent always follows the file's outline
+(AU-78).
 
 The five uniform endpoints on the plans collection
 ([`agents/share/bulk-import-export.md`](../../spec/bulk-import-export.md) §4):
@@ -584,7 +626,7 @@ GET  /api/plans/bulk-jobs       list (filter by kind/status)
 **Stable upsert key** = a deterministic external PM identifier
 (`JiraProjectKey` / `AsanaGid` / `TrelloBoardId` / `MsProjectId` /
 `GitHubProjectId` / `LinearId` / `Uri` / `Uuid`) or owner-scoped `code`
-(with `owner_org_id`, same-owner only) or `pid`; keyless rows run the
+(with `owner_org_id`, same-owner only; a code with no letter or digit is none, AU-44) or `pid`; keyless rows run the
 normal duplicate detection → review queue (`provenance = import`),
 kind-agnostic. CSV flattens every repeated/nested field to a
 JSON-in-cell. **Every CSV the service writes defuses formulas** (CQ-1,
@@ -600,10 +642,10 @@ is audited (even zero-row).
 
 | Method | Path | Purpose |
 |---|---|---|
-| POST / GET | `/api/proposals` | Intake a plan candidate; list (draft→submitted→in_review→approved/rejected→promoted) |
+| POST / GET | `/api/proposals` | Intake a plan candidate; list (draft→submitted→in_review→approved/rejected→promoted). Text limits count characters, not bytes (AU-77), as do the review comment and the automation message |
 | GET / PUT | `/api/proposals/{pid}` | Fetch / edit a proposal |
 | POST | `/api/proposals/{pid}/submit` · `/review` · `/approve` · `/reject` | Pipeline transitions |
-| POST | `/api/proposals/{pid}/promote` | Mint the plan (`create_and_emit`, `provenance=intake`) |
+| POST | `/api/proposals/{pid}/promote` | Mint the plan (`create_in_tx`, `provenance=intake`); it passes create's checks, so a blank or over-512-character summary is not made a keyword (AU-72) |
 | GET | `/api/proposals/{pid}/duplicates` | Matcher-backed duplicate-demand check vs live plans + sibling proposals |
 | POST / GET | `/api/plans/{pid}/gate-reviews` | Strictly-ordered g0–g5 stage gates |
 | POST / GET | `/api/plans/{pid}/risks` | 1–5×1–5 exposure-ranked risks |
@@ -733,7 +775,7 @@ for unrelated reasons.
 | Method | Path | Purpose |
 |---|---|---|
 | POST / GET | `/api/plans/{pid}/tasks` | Create / list Kanban tasks (story points 0–100) |
-| PUT | `/api/plans/{pid}/tasks/{t_pid}` | Update (never changes status — flow stamps stay true) |
+| PUT | `/api/plans/{pid}/tasks/{t_pid}` | Update (never changes status — flow stamps stay true). The task list, a single task and the answers of create, update and move carry `edit_tag`, a digest of the fields this writes (a plan read with `?include=tasks` does not); sent as `If-Match`, a task changed since is refused with `412` and nothing written (the row is locked for the comparison). Optional: without it the write goes ahead |
 | PATCH | `/api/plans/{pid}/tasks/{t_pid}` | Move (board column change; `status_changed_at` stamped; first `done` entry stamps `done_at`; `PROJECT_PORTFOLIO_MANAGEMENT_WIP_LIMITS` caps enforced, `422` on a full column) |
 | DELETE | `/api/plans/{pid}/tasks/{t_pid}` | Soft-delete |
 | POST / GET | `/api/plans/{pid}/sprints` | Time-boxed sprints (`ends_on >= starts_on`) |
@@ -778,7 +820,12 @@ deleted wholesale.
 ## 10. Persistence
 
 PostgreSQL via sqlx, with no ORM (root spec §8.3b); the migrations are frozen SQL files run by sqlx. `auto_migrate`
-on in development. Tables / migrations:
+on in development. **The migration runner has no `statement_timeout`** (AU-67): `DB_STATEMENT_TIMEOUT_MS`, or a
+`statement_timeout` the database sets for the role, does not stop a long migration or the wait for another process's.
+Where there was a limit and no `lock_timeout`, it becomes the runner's `lock_timeout` once it holds the migration
+lock, so a migration waiting for a busy table still gives up. Other limits (a `lock_timeout` or
+`transaction_timeout` set on the database) still apply. The runner's connection is closed afterwards, not pooled
+(`tests/migrations.rs`). Tables / migrations:
 
 - `m20220101_000001_plans` — the single plan row table: `id` serial PK,
   `pid` UUID unique, `name` (denormalized from `data.name`), `data`
@@ -1424,7 +1471,15 @@ HIPAA/NHS/GDPR posture for audit and access controls.
   `GET /api/compliance/audit/verify` (§9.15). Default off without
   `PORTFOLIO_INTEGRITY_MAC_KEY[_FILE]` (rows report `mac_absent`, never
   a false mismatch). No hash chain (unlike person/worker/care-pathway/
-  case) — a MAC proves content integrity, not non-deletion. This landed
+  case) — a MAC proves content integrity, not non-deletion.
+  **Every write of a covered field writes the integrity values with it**
+  (AU-3, 2026-12-04): gate approval changes `stage` and phase change
+  rewrites `data`, each from the row locked in its transaction, and only
+  `src/models/plans.rs` holds an `UPDATE plans` statement (a census of that
+  text in `src/`). Writers that start from an earlier read can still leave
+  them stale (AU-2). Phase change checks the
+  move again under that lock. Rows left stale before this are still
+  reported as mismatched; nothing rewrites them. This landed
   alongside the same-day integrity rollout across every remaining entity
   service but had no `spec/13`/`spec/14`/`AGENTS.md` entry until this
   pass.
@@ -1623,7 +1678,9 @@ HIPAA/NHS/GDPR posture for audit and access controls.
   never to compare across teams/plans); **WIP limits** via
   `PROJECT_PORTFOLIO_MANAGEMENT_WIP_LIMITS` JSON (per-status caps per
   plan board; a move into a full capped column is `422`; unset ⇒ no
-  caps, fail-open by design and disclosed); **sprint notes** (retro +
+  caps, fail-open by design and disclosed; moves on one plan's board take turns, and the task and the column are
+  read under that lock, so a move whose task meanwhile took a third status is `409`, and one whose task left the plan
+  or was removed is `404` (AU-21, 2026-12-05)); **sprint notes** (retro +
   RAD feedback log: `went_well` / `improve` / `action` / `feedback`,
   with `action`/`feedback` convertible once into a task —
   `sprint_note_converted` audit); **`DevOps` event ingest** (`POST
@@ -1758,6 +1815,10 @@ none. Limits: `scheduling_rules.rs` keeps 480 minutes per business day for work 
 The financial year starts on the first of `PROJECT_PORTFOLIO_MANAGEMENT_FINANCIAL_YEAR_START_MONTH` (1 to 12). Unset,
 it is the calendar year (January), the same default as the contact relationship service's organization fiscal year
 (CRM-T171); until 2026-10-31 it was April. A year that starts in January is labelled `2026`, any other `2026/27`.
+
+In `GET /api/portfolio-money` and the director pack, `listed_lines_with_no_funding_source` and the count
+`lines_with_no_funding_source` use one rule, the line's placement in the financial year. The list holds the earliest
+100 by period start (end when it has no start); the count is not capped (AU-10, 2026-12-04).
 
 ## Small-cell suppression (WW-1.6)
 
@@ -1911,7 +1972,7 @@ plus `unwrap_or(bound)` and cites the rule; none wraps, saturates silently or pa
   removed site by site. Done: the work-limit guards of the three risk simulations (a product past `usize` is over the
   cap and refused), the ticker periods (too large: no ticker, said aloud), the reindex offset (past `i64`: no further
   page), the search page end (error), the body-limit ceilings (the cap itself), the cumulative-flow step (ends at the
-  window's end), idea votes and baseline version (`422`), `milli_of_centi` (`None`, unknown), the effort roll-up (`effort::totals` is `None` when a total does not fit, and `GET /api/plans/{pid}/effort` answers `500` rather than a bound), and the budget variance (`insights::variance_by_currency` and `group_report` are `None` when a total or a difference does not fit; the executive, board-pack, regulator, grouped-report and snapshot routes answer `500`, `controllers::or_overflow`), the plan forecast and roll-up (`financials::forecast`, `rollup_forecast`, `remaining_planned_minor`), the baseline's budget at completion (`earned_value::bac`; `block` is `None` for it) and the portfolio earned-value totals (`evm::add`), each answering `500` in its routes, and the earned-value controller's actual-cost, labour and estimate-at-completion sums, the benefit grouping (`benefit_validation::group`) the transformation ROI (`value::roi`, and its investment and realized sums), and the scenarios (`strategy::evaluate_scenario`, `generate_scenario` and `frontier`, and the comparison's planned delta), whose amounts, exposure and alignment totals are `None` when they do not fit. The oversight and insights benefit totals (targets, realized amounts) and the tolerances baseline total answer `500` when they do not fit. The capacity heatmap's cell reading (`capacity_heatmap::verdict`, `linked_verdict`; demand, supply and gap), the plan-phase durations (`phase::durations`) and the payback crossing (`viability`) are `None` when a figure does not fit, and their routes answer `500`. **Time analysis (`tba`):** every stored time (a task's created and done time, each transition, and the as-of time) must lie in `0..=MAX_EPOCH_MS` (1970 to 2100); `check_times` refuses the board with a `500` otherwise (RCA-IN-1, RCA-IN-6), so spans and their sums inside `tba` fit an `i64` (RCA-EXC-2, cited at each site). `history_window` and `throughput_history` are `None` and empty for a window past an `i64`; the forecasts report a `reason` for a history or period count out of range; the period, cumulative-flow window and absence-minute products answer `500`. **Team and group utilization** (`effort::utilization`, `team_utilization`, `group_utilization`) are `None` when a sum or `declared − non-working` does not fit, and the utilization route answers `500`. No site reports a bound on overflow any more; `domain/src/figures.rs` (`Figure::total_*`) is deleted.
+  window's end), idea votes and baseline version (`422`), `milli_of_centi` (`None`, unknown), the effort roll-up (`effort::totals` is `None` when a total does not fit, and `GET /api/plans/{pid}/effort` answers `500` rather than a bound), and the budget variance (`insights::variance_by_currency` and `group_report` are `None` when a total or a difference does not fit; the executive, board-pack, regulator, grouped-report and snapshot routes answer `500`, `controllers::or_overflow`), the plan forecast, which is `None` too when the actual cost and the estimate to complete do not add (AU-68), and roll-up (`financials::forecast`, `rollup_forecast`, `remaining_planned_minor`), the baseline's budget at completion (`earned_value::bac`; `block` is `None` for it) and the portfolio earned-value totals (`evm::add`), each answering `500` in its routes, and the earned-value controller's actual-cost, labour and estimate-at-completion sums, the benefit grouping (`benefit_validation::group`) the transformation ROI (`value::roi`, and its investment and realized sums), and the scenarios (`strategy::evaluate_scenario`, `generate_scenario` and `frontier`, and the comparison's planned delta), whose amounts, exposure and alignment totals are `None` when they do not fit. The oversight and insights benefit totals (targets, realized amounts) and the tolerances baseline total answer `500` when they do not fit. The capacity heatmap's cell reading (`capacity_heatmap::verdict`, `linked_verdict`; demand, supply and gap), the plan-phase durations (`phase::durations`) and the payback crossing (`viability`) are `None` when a figure does not fit, and their routes answer `500`. **Time analysis (`tba`):** every stored time (a task's created and done time, each transition, and the as-of time) must lie in `0..=MAX_EPOCH_MS` (1970 to 2100); `check_times` refuses the board with a `500` otherwise (RCA-IN-1, RCA-IN-6), so spans and their sums inside `tba` fit an `i64` (RCA-EXC-2, cited at each site). `history_window` and `throughput_history` are `None` and empty for a window past an `i64`; the forecasts report a `reason` for a history or period count out of range; the period, cumulative-flow window and absence-minute products answer `500`. **Team and group utilization** (`effort::utilization`, `team_utilization`, `group_utilization`) are `None` when a sum or `declared − non-working` does not fit, and the utilization route answers `500`. No site reports a bound on overflow any more; `domain/src/figures.rs` (`Figure::total_*`) is deleted.
 - **FIG-2. A count taken from a smaller count.** A remaining or dropped count that would be negative is `0`, written
   `checked_sub(..).unwrap_or(NAMED_ZERO)` with the constant citing this rule: the plans dropped when fewer are eligible than
   the cap (`NONE_DROPPED`), the rows of a CSV with no lines (`NO_ROWS`), open work and a sprint's remaining work when more
@@ -1981,3 +2042,68 @@ maintainers' review). A value that used to be accepted and is now refused: `BULK
 PCG-XSL-RR 128/64 from the `rand_pcg` crate, seeded with `seed_from_u64`; the workspace's own code no longer wraps. A
 given `seed` still gives the same stream on every run, but not the stream it gave before this change, so a simulation
 re-run with an old seed gives slightly different percentiles.
+
+## Post-quantum key exchange (PQC-n)
+
+The risk is traffic recorded now and read later, so key exchange comes first
+([guidance](../../spec/post-quantum-cryptography/index.md); every use is in the
+[inventory](../../spec/post-quantum-cryptography/inventory.md)). The hybrid `X25519MLKEM768` is **preferred, never
+required**: no peer is refused for lacking it. No document says the project is quantum-safe or compliant with anything.
+
+| Id | Requirement | Checked by |
+| --- | --- | --- |
+| PQC-1 | The service installs rustls's `aws-lc-rs` provider (`src/tls.rs`) as the process's before anything opens a connection, first thing in `main` and again in `App::context`. Its default groups are taken unchanged. No source in `src/`, `tests/` or `benches/` calls `axa::tls::install_provider`, which installs `ring`. | `tls::tests`, `crypto_inventory::the_service_installs_its_own_provider_not_axas` |
+| PQC-2 | The TLS clients that take the process's provider (`reqwest`: identity provider, webhooks, sinks, the workforce service; `redis` over `rediss://`; `lettre`) therefore offer the hybrid first and keep the classical groups. | `tls::tests::a_client_sends_a_hybrid_key_share` checks the provider on a bare rustls client; **no test drives `reqwest`, `redis` or `lettre`** (their sources were read; `rediss://` and the key fetch were observed by hand, SMTP not) |
+| PQC-3 | **Not met:** the database connection does not offer the hybrid. axa builds sqlx with `tls-rustls-ring-webpki`, and sqlx then hands `ring` to rustls itself, whatever is installed; Cargo features only add, so this crate cannot turn it off. It needs an axa release (tasks PQC-3). | none; the inventory states it |
+| PQC-4 | The Compose stack's PostgreSQL sets `ssl_groups = X25519MLKEM768:X25519:prime256v1`; PostgreSQL 18's default has no hybrid. A database elsewhere is the deployer's to set ([deployment](../../operations/deployment.md#post-quantum-key-exchange)). | CI's container job (`scripts/check-tls-group.sh` against the database) |
+| PQC-5 | `scripts/check-tls-group.sh` says whether a server agrees the hybrid, and refuses to answer with an openssl that cannot ask. | the same CI step |
+| PQC-6 | The UI server takes Node's default groups, which offer the hybrid; no source pins a list. | UI `tls-groups.test.ts` |
+| PQC-7 | A crate in the service's or matcher's lock file whose name matches the test's words, and that the inventory does not name, fails the tests. A cryptographic crate with another name passes unseen. | `crypto_inventory::every_cryptographic_crate_is_in_the_inventory` |
+| PQC-13 | Where this service chooses a cryptography provider it chooses `aws-lc-rs`: `rustls`, `lettre` and the test-only `testcontainers`. **`ring` is still linked and still used**, because libraries choose it (the inventory says which), and this crate cannot turn that off. | `crypto_inventory::the_service_selects_ring_nowhere_itself` (reads this crate's manifest only) |
+
+**Not built:** a metric of the group each connection agreed (guidance rule 9): neither sqlx, `redis`, `lettre` nor
+`reqwest` tells the service. Signatures (tokens, certificates, releases) are unchanged.
+
+## Earned-value snapshots (SC-5, AU-25, 2026-12-05)
+
+`POST …/earned-value/snapshot` and the scheduler's pass (live plans only) record a plan's figures for the day, one row per
+currency. A plan's currencies **commit together** or not at all. A plan that cannot be recorded does not stop the
+pass: the others are recorded, and the pass then fails, counting the plans left out and naming the first 10. A later pass
+the **same day** tries them again; a day that passes unrecorded is lost.
+
+**A currency with no figures is named** (AU-39, 2026-12-05). A budget baseline whose periods total more than a 64-bit
+integer holds is refused (`422`). A baselined currency whose figures cannot be worked out (one stored earlier, or with no
+periods) has no block; the figures, forecast, S-curve and snapshot answers list it in `unreadable_currencies`, the
+roll-up counts `plans_with_a_currency_left_out`, performance answers `unreadable_baseline`, the director pack and its text say it, and the series CSV keeps an empty
+row for the currency. The daily pass records the plan's other currencies and fails naming it, **once**: a plan with any
+row for the day is not tried again that day.
+
+**Nor does it fail other views** (AU-57, 2026-12-05). Where a stored baseline's periods cannot be totalled and no
+cost-to-complete in its currency gives the estimate, a plan's forecast answers `absent: unreadable_baseline` with no
+estimate; the forecast roll-up and a director pack's whole-life forecast leave that plan out of their rows and count it
+(`unreadable_baseline`, `plans_with_an_unreadable_baseline`). The cost tolerance of such a plan is `unknown` with that
+reason, with or without a cost-to-complete.
+
+## Schedule dates: the project finish (AU-7, 2026-12-05)
+
+A task's published finish is its last working day; a milestone's is the day it falls on, which for one following other
+work is the **next** working day. The project's published finish is the **latest published node finish**, so it is
+never earlier than a final milestone. Leveling (its finish delay and its refusal to move the finish), the
+schedule-health checks and the schedule-risk delay and on-time share judge the end of the work by business-day
+**position**, not by that date. A buffered finish counts its days from the chain's published finish.
+
+**Stated limit:** one date can stand for two positions (a milestone dated at the start of a day, work running through
+it). Measures that compare **dates** (schedule slip against a baseline or target, baseline variance, the fever chart,
+what-if and critical-chain finishes, schedule-risk percentiles) do not see a day of work that ends on a final
+milestone's own date, and leveling allowed to move critical work can report one day's delay between two equal dates
+(AU-41).
+
+**Dates on days nobody works (AU-9, 2026-12-05).** In the plan's calendar, a **lower** bound (start date,
+start-no-earlier-than, finish-no-earlier-than) rounds **forward** to the next working day. An **upper** bound (deadline,
+finish-no-later-than, start-no-later-than, must-finish-on) rounds **back** to the last working day on or before it, so
+work that can only follow that day shows negative float. Must-finish-on pins the work to end on that day, and is scheduled
+**backwards** from it on the calendar the work runs on (an assignee's own, where they have one; AU-8). Work that cannot
+end there (a day the assignee does not work, or a predecessor or earlier start that pushes past it) is flagged
+`hard_conflict`; the pin still places it, ending on the date, or on the assignee's last working day before it. A
+finish-to-finish or start-to-finish link is judged by where the work ends, not where it starts. A
+must-start-on date rounds forward, as a start does.

@@ -113,9 +113,16 @@ async fn measure_schedule(ctx: &AppContext, plan: Uuid) -> Result<Measure> {
     })
 }
 
+/// Why cost is unmeasured when the stored baseline cannot be totalled.
+const UNREADABLE_BASELINE: &str =
+    "the latest budget baseline's periods total more than the service can hold";
+
 /// Cost dimension: overrun of the estimate at completion against the approved budget baseline total, in basis points. No measure when the estimate, baseline or a non-zero total is missing.
 async fn measure_cost(ctx: &AppContext, plan: Uuid) -> Result<Measure> {
     let forecast = super::financials::forecast_of(ctx, plan).await?;
+    if forecast.absent == Some(crate::financials::ForecastAbsent::UnreadableBaseline) {
+        return Ok(Measure::none(UNREADABLE_BASELINE));
+    }
     let Some(eac) = forecast.estimate_at_completion_minor else {
         return Ok(Measure::none(
             "there is no estimate at completion (no budget baseline or cost-to-complete observation)",
@@ -126,13 +133,14 @@ async fn measure_cost(ctx: &AppContext, plan: Uuid) -> Result<Measure> {
             "there is no approved budget baseline to hold the estimate against",
         ));
     };
-    let total = super::or_overflow(
-        baseline
-            .periods
-            .iter()
-            .try_fold(0_i64, |a, p| a.checked_add(p.planned_minor)),
-        "baseline total",
-    )?;
+    // A total no figure can hold leaves this dimension unmeasured, not the whole board failed (AU-57).
+    let Some(total) = baseline
+        .periods
+        .iter()
+        .try_fold(0_i64, |a, p| a.checked_add(p.planned_minor))
+    else {
+        return Ok(Measure::none(UNREADABLE_BASELINE));
+    };
     Ok(rules::overrun_bps(eac, total).map_or_else(
         || Measure::none("the approved baseline totals zero, so an overrun has no percentage"),
         Measure::of,

@@ -38,20 +38,24 @@ struct Holding {
     label: String,
 }
 
-/// What a person holds on a plan, ordered by kind then pid (so it is repeatable).
+/// What a person holds on a plan, ordered by kind then pid (so it is repeatable). With `lock`, in a transaction, each
+/// row is locked until it ends: another writer waits, and a row changed first is read as it now is (AU-27).
 async fn holdings(
     db: &mut impl Session,
     plan: Uuid,
     person: &str,
     def: &WorkflowDef,
     today: Date,
+    lock: bool,
 ) -> Result<Vec<Holding>> {
+    // A literal of this module, never anything from the request.
+    let tail = if lock { " FOR UPDATE" } else { "" };
     let mut out = Vec::new();
-    for t in sqlx::query_as::<_, tasks::Model>(
+    for t in sqlx::query_as::<_, tasks::Model>(sqlx::AssertSqlSafe(format!(
         "SELECT * FROM tasks
          WHERE plan_pid = $1 AND deleted_at IS NULL AND assignee_ref = $2
-         ORDER BY pid",
-    )
+         ORDER BY pid{tail}",
+    )))
     .bind(plan)
     .bind(person)
     .fetch_all(db.ex())
@@ -65,11 +69,11 @@ async fn holdings(
             });
         }
     }
-    for a in sqlx::query_as::<_, allocations::Model>(
+    for a in sqlx::query_as::<_, allocations::Model>(sqlx::AssertSqlSafe(format!(
         "SELECT * FROM allocations
          WHERE plan_pid = $1 AND deleted_at IS NULL AND person_ref = $2
-         ORDER BY pid",
-    )
+         ORDER BY pid{tail}",
+    )))
     .bind(plan)
     .bind(person)
     .fetch_all(db.ex())
@@ -89,11 +93,11 @@ async fn holdings(
             });
         }
     }
-    for r in sqlx::query_as::<_, raci_assignments::Model>(
+    for r in sqlx::query_as::<_, raci_assignments::Model>(sqlx::AssertSqlSafe(format!(
         "SELECT * FROM raci_assignments
          WHERE plan_pid = $1 AND deleted_at IS NULL AND person_ref = $2
-         ORDER BY pid",
-    )
+         ORDER BY pid{tail}",
+    )))
     .bind(plan)
     .bind(person)
     .fetch_all(db.ex())
@@ -105,12 +109,12 @@ async fn holdings(
             label: format!("RACI role {}", r.role),
         });
     }
-    for r in sqlx::query_as::<_, risks::Model>(
+    for r in sqlx::query_as::<_, risks::Model>(sqlx::AssertSqlSafe(format!(
         "SELECT * FROM risks
          WHERE plan_pid = $1 AND deleted_at IS NULL AND owner_ref = $2
            AND status IN ('open', 'mitigating')
-         ORDER BY pid",
-    )
+         ORDER BY pid{tail}",
+    )))
     .bind(plan)
     .bind(person)
     .fetch_all(db.ex())
@@ -200,6 +204,7 @@ async fn preview(
         &b.from_person,
         &def,
         crate::tz::deployment_today(),
+        false,
     )
     .await?;
     let tag = etag(&b.from_person, b.to_person.as_deref(), &h);
@@ -258,10 +263,11 @@ async fn commit(
     let today = crate::tz::deployment_today();
     let to = b.to_person.as_deref();
     // The freshness check is made through the transaction that writes, behind a lock
-    // on the plan, so a second commit waits and then sees the first one's changes.
+    // on the plan, so a second commit waits and then sees the first one's changes; and
+    // each holding's row stays locked, so no other writer changes it before the commit.
     let mut tx = crate::db::begin(&ctx).await?;
     super::advisory_lock_on(&mut tx, "handover", plan.pid).await?;
-    let h = holdings(&mut tx, plan.pid, &b.from_person, &def, today).await?;
+    let h = holdings(&mut tx, plan.pid, &b.from_person, &def, today, true).await?;
     if etag(&b.from_person, to, &h) != expected {
         return Err(stale());
     }

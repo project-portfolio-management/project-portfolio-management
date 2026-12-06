@@ -97,6 +97,16 @@ async fn set_phase(
     }
 
     let mut tx = crate::db::begin(&ctx).await?;
+    // Lock the row and check the move again: another change may have landed since it was read, and the digests below
+    // must cover the row as it is now.
+    let plan: crate::models::plans::Model =
+        sqlx::query_as("SELECT * FROM plans WHERE id = $1 AND deleted_at IS NULL FOR UPDATE")
+            .bind(plan.id)
+            .fetch_optional(tx.conn())
+            .await?
+            .ok_or(Error::NotFound)?;
+    let from = plan.phase.as_deref().and_then(PlanPhase::parse);
+    rules::check_move(from, to, payload.reason.as_deref()).map_err(|e| refuse(&e))?;
     sqlx::query(
         "INSERT INTO phase_transitions (pid, plan_pid, from_phase, to_phase, actor, reason)
          VALUES ($1, $2, $3, $4, $5, $6)",
@@ -111,23 +121,8 @@ async fn set_phase(
     .await?;
 
     // Payload and column together, so the two cannot drift.
-    let mut data = plan.data.clone();
-    if let Some(object) = data.as_object_mut() {
-        object.insert(
-            "phase".to_string(),
-            serde_json::Value::String(format!("{to:?}")),
-        );
-    }
     let plan_pid = plan.pid;
-    // `fetch_one`: an update that finds no row is an error, as before SQ-1.
-    sqlx::query_scalar::<_, i64>(
-        "UPDATE plans SET phase = $1, data = $2 WHERE id = $3 RETURNING id",
-    )
-    .bind(Some(to.token()))
-    .bind(&data)
-    .bind(plan.id)
-    .fetch_one(tx.conn())
-    .await?;
+    plan.set_phase_on(&mut tx, to).await?;
 
     AuditModel::record_on(tx.conn(), plan_pid, "phase_changed", caller.actor(), None)
         .await

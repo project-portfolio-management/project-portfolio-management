@@ -239,26 +239,30 @@ async fn triage(
         .await?
         .plan_pids();
     // The hidden plans as one bound array, so no number of them can pass the bind-parameter limit.
-    let rows: Vec<tpc_rows::Model> = sqlx::query_as(
-        "SELECT * FROM total_project_control
-         WHERE deleted_at IS NULL AND plan_pid <> ALL($1)
-         ORDER BY observed_at DESC
+    // Each plan's newest observation, then the limit: the limit counts plans, so a plan observed often crowds out no
+    // other. One row past the limit shows whether any plan was left out.
+    let mut rows: Vec<tpc_rows::Model> = sqlx::query_as(
+        "SELECT * FROM (
+             SELECT DISTINCT ON (plan_pid) * FROM total_project_control AS observation
+             WHERE deleted_at IS NULL AND plan_pid <> ALL($1)
+               AND NOT EXISTS (SELECT 1 FROM plans
+                               WHERE plans.pid = observation.plan_pid AND plans.deleted_at IS NOT NULL)
+             ORDER BY plan_pid, observed_at DESC, id DESC
+         ) AS latest
+         ORDER BY observed_at DESC, id DESC
          LIMIT $2",
     )
     .bind(hidden)
-    .bind(i64::try_from(MAX_PLANS_SCANNED).unwrap_or(i64::MAX))
+    .bind(i64::try_from(MAX_PLANS_SCANNED + 1).unwrap_or(i64::MAX))
     .fetch_all(crate::db::pool(&ctx))
     .await?;
-
-    // Newest observation per plan wins; the query is already newest
-    // first, so the first sighting of a plan is the one to keep.
-    let mut seen: std::collections::HashSet<Uuid> = std::collections::HashSet::new();
-    let mut entries: Vec<(Uuid, rules::TpcFacts)> = Vec::new();
-    for row in &rows {
-        if seen.insert(row.plan_pid) {
-            entries.push((row.plan_pid, facts_of(row)));
-        }
-    }
+    let limit = usize::try_from(MAX_PLANS_SCANNED).unwrap_or(usize::MAX);
+    let truncated = rows.len() > limit;
+    rows.truncate(limit);
+    let entries: Vec<(Uuid, rules::TpcFacts)> = rows
+        .iter()
+        .map(|row| (row.plan_pid, facts_of(row)))
+        .collect();
 
     let (ranked, wrong_currency, undefined) = rules::triage(&entries, &currency);
     let body = serde_json::json!({
@@ -275,6 +279,7 @@ async fn triage(
         "excluded_undefined_dipp": undefined
             .iter().map(ToString::to_string).collect::<Vec<_>>(),
         "scanned_cap": MAX_PLANS_SCANNED,
+        "truncated": truncated,
         "asserted": true,
     });
     let etag = super::etag_of(&body);

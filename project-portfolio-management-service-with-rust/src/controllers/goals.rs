@@ -69,16 +69,19 @@ fn with_etag(goals: Vec<Goal>) -> Result<Response> {
     Ok(res)
 }
 
+/// Whether an `If-Match` value (a list of entity tags, or `*`) names `current`; a weak tag compares by its value.
+pub(crate) fn if_match_names(sent: &str, current: &str) -> bool {
+    sent.split(',')
+        .map(str::trim)
+        .any(|t| t == "*" || t.trim_start_matches("W/") == current.trim_start_matches("W/"))
+}
+
 /// Refuse with `412` when the caller sent `If-Match` for a goal list that has changed.
 fn check_if_match(headers: &HeaderMap, goals: &[Goal]) -> Result<()> {
     let Some(sent) = headers.get(header::IF_MATCH).and_then(|v| v.to_str().ok()) else {
         return Ok(());
     };
-    let current = goals_etag(goals);
-    let matches = sent.split(',').map(str::trim).any(|t| {
-        t == "*" || t == current || t.trim_start_matches("W/") == current.trim_start_matches("W/")
-    });
-    if matches {
+    if if_match_names(sent, &goals_etag(goals)) {
         Ok(())
     } else {
         Err(Error::CustomError(
@@ -105,7 +108,21 @@ async fn save(
         &crate::auth::plan_resource_attrs(model.stage.as_deref()),
     )
     .map_err(super::record_rejection)?;
-    let updated = streaming::update_and_emit(ctx, model, &plan, caller.actor()).await?;
+    // The goals go onto the plan as it is once locked, not onto the copy read earlier: everything else in it,
+    // such as a parent set meanwhile, stays as it now is (AU-80).
+    let mut tx = crate::db::begin(ctx).await?;
+    let locked: PlanModel =
+        sqlx::query_as("SELECT * FROM plans WHERE pid = $1 AND deleted_at IS NULL FOR UPDATE")
+            .bind(model.pid)
+            .fetch_optional(tx.conn())
+            .await?
+            .ok_or(Error::NotFound)?;
+    let mut current = locked.to_plan().map_err(Error::Model)?;
+    current.goals = plan.goals;
+    validate(&current)?;
+    let updated = streaming::update_in_tx(&mut tx, locked, &current, caller.actor()).await?;
+    tx.commit().await?;
+    streaming::after_update_commit(&updated, &current, caller.actor()).await;
     Metrics::with(|m| m.plan_updated_total.inc());
     with_etag(updated.to_plan().map_err(Error::Model)?.goals)
 }

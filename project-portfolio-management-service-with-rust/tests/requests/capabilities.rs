@@ -441,6 +441,48 @@ async fn a_multi_action_rule_applies_every_action_in_order_and_logs_each_outcome
 #[tokio::test]
 #[serial]
 #[ignore = "requires PostgreSQL (DB_URL); run with `cargo test -- --ignored`"]
+// AU-72: the label action does not take a plan past the tags an edit accepts; the run says it failed.
+async fn add_label_stops_at_the_most_tags_a_plan_holds() {
+    super::isolate_search_index();
+    request::<App, _, _>(|request, _ctx| async move {
+        let plan_pid = create_plan!(request, "Full of tags");
+        let tags: Vec<String> = (0..256).map(|i| format!("t{i}")).collect();
+        request
+            .put(&format!("/api/plans/{plan_pid}"))
+            .json(&json!({ "name": "Full of tags", "tags": tags }))
+            .await
+            .assert_status_ok();
+        let rule: Value = request
+            .post("/api/automations")
+            .json(&json!({
+                "plan_pid": plan_pid, "name": "One more", "trigger_kind": "task_moved", "to_status": "in_review",
+                "actions": [{ "kind": "add_label", "value": { "label": "one-more" } }],
+            }))
+            .await
+            .json();
+        let rule_pid = rule["pid"].as_str().expect("pid");
+        let task: Value = request
+            .post(&format!("/api/plans/{plan_pid}/tasks"))
+            .json(&json!({ "title": "Move me" }))
+            .await
+            .json();
+        request
+            .patch(&format!("/api/plans/{plan_pid}/tasks/{}", task["pid"].as_str().expect("task")))
+            .json(&json!({ "status": "in_review" }))
+            .await
+            .assert_status_ok();
+        let plan: Value = request.get(&format!("/api/plans/{plan_pid}")).await.json();
+        assert_eq!(plan["tags"].as_array().map(Vec::len), Some(256));
+        let runs: Value = request.get(&format!("/api/automations/runs?automation={rule_pid}")).await.json();
+        assert_eq!(runs[0]["outcome"], "failed", "{runs}");
+        assert!(runs[0].to_string().contains("256 tags or more"), "{runs}");
+    })
+    .await;
+}
+
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (DB_URL); run with `cargo test -- --ignored`"]
 // Exercise the remaining action kinds together, and the operator lifecycle
 // and filters around their rule. The action order is observable in the run log.
 async fn automation_status_notify_schedule_filters_enable_and_delete_round_trip() {
@@ -856,6 +898,53 @@ async fn shift_dependents_applies_the_shift_without_cascading() {
             Some(0),
             "shift_dependents must not re-enter the engine"
         );
+    })
+    .await;
+}
+
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (DB_URL); run with `cargo test -- --ignored`"]
+// AU-74: a successor's date the shift cannot read (a month, a year) is left as it is, and a successor with no date
+// it can read is not written or reported as moved.
+async fn shift_dependents_keeps_the_dates_it_cannot_read() {
+    super::isolate_search_index();
+    request::<App, _, _>(|request, _ctx| async move {
+        let make = async |body: Value| {
+            let created: Value = request.post("/api/plans").json(&body).await.json();
+            created["pid"].as_str().expect("pid").to_string()
+        };
+        let predecessor = make(json!({ "name": "Partial predecessor", "target_date": "2026-03-01" })).await;
+        let half = make(json!({ "name": "Half dated", "start_date": "2026-05", "target_date": "2026-06-20" })).await;
+        let none = make(json!({ "name": "Not dated", "start_date": "2026-05", "target_date": "2027" })).await;
+        for successor in [&half, &none] {
+            request
+                .post("/api/dependencies")
+                .json(&json!({ "predecessor_pid": predecessor, "successor_pid": successor }))
+                .await
+                .assert_status_ok();
+        }
+        let rule: Value = request
+            .post("/api/automations")
+            .json(&json!({
+                "plan_pid": predecessor, "name": "Shift partial", "trigger_kind": "plan_timeframe_changed",
+                "actions": [{ "kind": "shift_dependents", "value": {} }],
+            }))
+            .await
+            .json();
+        request
+            .put(&format!("/api/plans/{predecessor}"))
+            .json(&json!({ "name": "Partial predecessor", "target_date": "2026-03-06" }))
+            .await
+            .assert_status_ok();
+
+        let read: Value = request.get(&format!("/api/plans/{half}")).await.json();
+        assert_eq!((&read["start_date"], &read["target_date"]), (&json!("2026-05"), &json!("2026-06-25")));
+        let read: Value = request.get(&format!("/api/plans/{none}")).await.json();
+        assert_eq!((&read["start_date"], &read["target_date"]), (&json!("2026-05"), &json!("2027")));
+        let rule_pid = rule["pid"].as_str().expect("pid");
+        let runs: Value = request.get(&format!("/api/automations/runs?automation={rule_pid}&subject={none}")).await.json();
+        assert_eq!(runs.as_array().map(Vec::len), Some(0), "not moved: {runs}");
     })
     .await;
 }
@@ -1454,6 +1543,40 @@ async fn lifecycle_reports_every_phase_and_names_each_blocker() {
             Some(5),
             "every check is reported, passing or not"
         );
+    })
+    .await;
+}
+
+/// AU-76: a label an automation adds is an edit like any other: it writes an `updated` audit row.
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (DB_URL); run with `cargo test -- --ignored`"]
+async fn a_label_added_by_a_rule_is_audited_as_an_update() {
+    super::isolate_search_index();
+    request::<App, _, _>(|request, _ctx| async move {
+        let plan_pid = create_plan!(request, "Labelled by a rule");
+        request
+            .post("/api/automations")
+            .json(&json!({
+                "plan_pid": plan_pid, "name": "Label it", "trigger_kind": "task_moved", "to_status": "in_review",
+                "actions": [{ "kind": "add_label", "value": { "label": "auto-labelled" } }],
+            }))
+            .await
+            .assert_status_success();
+        let task: Value = request
+            .post(&format!("/api/plans/{plan_pid}/tasks"))
+            .json(&json!({ "title": "Move me" }))
+            .await
+            .json();
+        request
+            .patch(&format!("/api/plans/{plan_pid}/tasks/{}", task["pid"].as_str().expect("task")))
+            .json(&json!({ "status": "in_review" }))
+            .await
+            .assert_status_ok();
+        let plan: Value = request.get(&format!("/api/plans/{plan_pid}")).await.json();
+        assert_eq!(plan["tags"], json!(["auto-labelled"]), "{plan}");
+        let audit: Value = request.get(&format!("/api/plans/{plan_pid}/audit")).await.json();
+        assert!(audit.to_string().contains("\"updated\""), "no updated row: {audit}");
     })
     .await;
 }

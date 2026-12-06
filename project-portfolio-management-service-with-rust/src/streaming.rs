@@ -631,77 +631,62 @@ pub async fn delete_and_emit(
     Ok((pid, name))
 }
 
-/// Fold a duplicate into a survivor and emit the pair of events (`Merged`
-/// on the survivor, `Deleted` on the duplicate), atomically under the
-/// active transport. Under `outbox`, both writes and both outbox rows
-/// share one transaction. `merged_wi` is the pre-computed merged payload
-/// (`merge::merge_plans` runs in the controller). Returns
-/// `(merged_survivor, duplicate_pid, duplicate_name)` for the caller's
-/// merge-record / audit follow-up.
+/// Fold a duplicate into a survivor in the caller's transaction, which is committed here: both writes and both audit
+/// rows (and, under `outbox`, the `Merged` and `Deleted` events) happen or none does. The caller opens it so that what
+/// it checked under a lock still holds at the write (AU-75). `merged_wi` is the pre-computed merged payload
+/// (`merge::merge_plans` runs in the controller). Returns `(merged_survivor, duplicate_pid, duplicate_name)` for the
+/// caller's merge record and response.
 ///
 /// # Errors
 ///
-/// When either write (or, for `outbox`, the transaction / outbox inserts)
-/// fails; the transaction rolls back the whole merge on any error.
+/// When a write, an audit row, an outbox insert or the commit fails; the whole merge is rolled back.
 pub async fn merge_and_emit(
-    ctx: &AppContext,
+    mut tx: crate::db::Tx,
     main: PlanModel,
     duplicate: PlanModel,
     merged_wi: &Plan,
     actor: Option<&str>,
 ) -> axa::Result<(PlanModel, Uuid, String)> {
     let (dup_pid, dup_name) = (duplicate.pid, duplicate.name.clone());
-    let outcome = match transport() {
-        EventTransport::Memory => {
-            let merged = main
-                .update_data_on(&mut crate::db::pool(ctx), merged_wi)
-                .await?;
-            duplicate.soft_delete_on(&mut crate::db::pool(ctx)).await?;
-            publish_with_actor(
-                EventKind::Merged,
-                &merged.pid.to_string(),
-                &merged.name,
-                actor,
-            );
-            publish_with_actor(EventKind::Deleted, &dup_pid.to_string(), &dup_name, actor);
-            audit_best_effort(ctx, merged.pid, "merged", actor, Some(merged.data.clone())).await;
-            audit_best_effort(ctx, dup_pid, "merged_into", actor, None).await;
-            (merged, dup_pid, dup_name)
-        }
-        EventTransport::Outbox => {
-            let mut tx = crate::db::begin(ctx).await?;
-            let merged = main.update_data_on(&mut tx, merged_wi).await?;
-            duplicate.soft_delete_on(&mut tx).await?;
-            let merged_env = envelope(
-                EventKind::Merged,
-                &merged.pid.to_string(),
-                &merged.name,
-                actor,
-            );
-            OutboxPublisher.publish(&mut tx, &merged_env).await?;
-            let deleted_env = envelope(EventKind::Deleted, &dup_pid.to_string(), &dup_name, actor);
-            OutboxPublisher.publish(&mut tx, &deleted_env).await?;
-            // Both audit rows join the same transaction as the merge.
-            AuditModel::record_on(
-                tx.conn(),
-                merged.pid,
-                "merged",
-                actor,
-                Some(merged.data.clone()),
-            )
-            .await?;
-            AuditModel::record_on(tx.conn(), dup_pid, "merged_into", actor, None).await?;
-            tx.commit().await?;
-            (merged, dup_pid, dup_name)
-        }
-    };
+    let merged = main.update_data_on(&mut tx, merged_wi).await?;
+    duplicate.soft_delete_on(&mut tx).await?;
+    if matches!(transport(), EventTransport::Outbox) {
+        let merged_env = envelope(
+            EventKind::Merged,
+            &merged.pid.to_string(),
+            &merged.name,
+            actor,
+        );
+        OutboxPublisher.publish(&mut tx, &merged_env).await?;
+        let deleted_env = envelope(EventKind::Deleted, &dup_pid.to_string(), &dup_name, actor);
+        OutboxPublisher.publish(&mut tx, &deleted_env).await?;
+    }
+    AuditModel::record_on(
+        tx.conn(),
+        merged.pid,
+        "merged",
+        actor,
+        Some(merged.data.clone()),
+    )
+    .await?;
+    AuditModel::record_on(tx.conn(), dup_pid, "merged_into", actor, None).await?;
+    tx.commit().await?;
+    if matches!(transport(), EventTransport::Memory) {
+        publish_with_actor(
+            EventKind::Merged,
+            &merged.pid.to_string(),
+            &merged.name,
+            actor,
+        );
+        publish_with_actor(EventKind::Deleted, &dup_pid.to_string(), &dup_name, actor);
+    }
     // The survivor absorbed the duplicate's names and identifiers, so it
     // is re-indexed with the merged payload; the duplicate is
     // soft-deleted and leaves the index. Doing only one of the two would
     // let a merged pair keep matching as two records.
-    index_best_effort(outcome.0.pid, merged_wi).await;
-    deindex_best_effort(outcome.1).await;
-    Ok(outcome)
+    index_best_effort(merged.pid, merged_wi).await;
+    deindex_best_effort(dup_pid).await;
+    Ok((merged, dup_pid, dup_name))
 }
 
 #[cfg(test)]

@@ -75,7 +75,7 @@ async fn a_served_request_exports_a_span_and_returns_its_traceparent() {
         axum::serve(listener, router).await.ok();
     });
 
-    axa::tls::install_provider(); // reqwest has no bundled provider.
+    project_portfolio_management::tls::install_provider(); // reqwest has no bundled provider.
     let response = reqwest::Client::new()
         .get(format!("http://{addr}/api/health"))
         .send()

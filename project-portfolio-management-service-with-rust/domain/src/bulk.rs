@@ -434,7 +434,8 @@ pub fn keys_of(pid: Option<&str>, plan: &Plan) -> Vec<Key> {
     }
     if let (Some(owner), Some(code)) = (plan.owner_org_id.as_deref(), plan.code.as_deref())
         && !owner.trim().is_empty()
-        && !code.trim().is_empty()
+        // A code with no letter or digit (`--`) names nothing (AU-44), as in the matcher's comparison.
+        && !project_portfolio_management_matcher::normalize::code(code).is_empty()
     {
         out.push(Key::OwnerCode {
             owner: owner.trim().to_string(),
@@ -698,6 +699,12 @@ mod tests {
             })
         );
         assert!(keys_of(None, &Plan::new("keyless")).is_empty());
+        // A code with nothing in it but punctuation or invisible characters is no key (AU-44).
+        for nothing in ["--", " . / ", "\u{200b}", ""] {
+            p.code = Some(nothing.into());
+            p.identifiers.clear();
+            assert!(keys_of(None, &p).is_empty(), "{nothing:?}");
+        }
     }
 
     #[test]

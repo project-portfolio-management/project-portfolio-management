@@ -124,7 +124,7 @@ pub(crate) async fn build(
         "days": project_days,
         "safety_removed_days": chain_pids.iter().filter_map(&safety).sum::<i64>(),
         "chain_finish": last.early_finish,
-        "finish_with_buffer": cal.date_of(last.ef_index - 1 + project_days),
+        "finish_with_buffer": buffers::finish_with_buffer(cal, last.early_finish, project_days),
     });
 
     let aggressive: HashMap<Uuid, i64> = nodes

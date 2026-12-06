@@ -22,15 +22,9 @@ use uuid::Uuid;
 use super::find_live_plan as find_plan;
 use crate::auth::MaybeAuthUser;
 use crate::financials as rules;
-use crate::models::_entities::{
-    budget_baseline_periods, budget_baselines, plans, total_project_control,
-};
+use crate::models::_entities::{budget_baseline_periods, budget_baselines, total_project_control};
 use crate::models::audit_logs::Model as AuditModel;
 use crate::validation::{MAX_ARRAY_LEN, MAX_TEXT_LEN};
-
-/// Plans scanned to build the containment map for the portfolio-wide
-/// rollup (mirrors `controllers::tba::rollup`'s own cap).
-const MAX_PLANS_SCANNED: i64 = 1000;
 
 /// Normalise a currency code to its canonical upper-case form; `None`
 /// means it is not a recognised three-letter code.
@@ -112,6 +106,18 @@ async fn create(
         if period.planned_minor < 0 {
             return Err(unprocessable("planned_minor must not be negative"));
         }
+    }
+
+    // The budget at completion is their sum; one no figure can hold would leave the currency out of every reading.
+    if payload
+        .periods
+        .iter()
+        .try_fold(0_i64, |a, p| a.checked_add(p.planned_minor))
+        .is_none()
+    {
+        return Err(unprocessable(
+            "the periods' total planned_minor is too large",
+        ));
     }
 
     let version = next_version(&ctx, plan.pid).await?;
@@ -422,22 +428,16 @@ async fn rollup(
         return Err(Error::NotFound);
     }
 
-    let all = scope.keep(
-        sqlx::query_as::<_, plans::Model>("SELECT * FROM plans WHERE deleted_at IS NULL LIMIT $1")
-            .bind(MAX_PLANS_SCANNED)
-            .fetch_all(crate::db::pool(&ctx))
-            .await?,
-    );
-    let mut children: std::collections::BTreeMap<Uuid, Vec<Uuid>> =
-        std::collections::BTreeMap::new();
-    for plan in &all {
-        if let Some(parent) = plan.parent_pid {
-            children.entry(parent).or_default().push(plan.pid);
-        }
-    }
+    let tree =
+        super::tba::load_subtree(&ctx, &scope, root.pid, crate::tba::MAX_ROLLUP_NODES, depth)
+            .await?;
 
-    let walk =
-        crate::tba::walk_descendants(&children, root.pid, crate::tba::MAX_ROLLUP_NODES, depth);
+    let walk = crate::tba::walk_descendants(
+        &tree.children,
+        root.pid,
+        crate::tba::MAX_ROLLUP_NODES,
+        depth,
+    );
     let pids: Vec<Uuid> = walk.nodes.iter().map(|n| n.pid).collect();
     let mut by_pid = forecasts_of(&ctx, &pids).await?;
     let forecasts: Vec<rules::Forecast> = pids.iter().filter_map(|p| by_pid.remove(p)).collect();

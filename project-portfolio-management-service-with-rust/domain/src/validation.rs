@@ -24,7 +24,7 @@
 //!   (amplified by the check-duplicates scan) — rejected here, before the
 //!   record is stored or matched.
 
-use project_portfolio_management_matcher::{IdentifierScheme, Plan};
+use project_portfolio_management_matcher::{IdentifierScheme, Plan, RelationKind};
 
 /// Maximum length, in Unicode scalar values, of any single scalar text
 /// field (e.g. `name`, `code`). SEC-M1 denial-of-service guard.
@@ -209,7 +209,24 @@ fn push_size_cap_problems(wi: &Plan, out: &mut Vec<String>) {
             ));
         }
     }
+    // A custom scheme or relation is free text the matcher reads too.
+    for (i, ident) in inspected(&wi.identifiers) {
+        if let IdentifierScheme::Custom(s) = &ident.scheme
+            && s.chars().count() > MAX_ITEM_LEN
+        {
+            out.push(format!(
+                "identifiers[{i}].scheme: exceeds {MAX_ITEM_LEN} characters"
+            ));
+        }
+    }
     for (i, rel) in inspected(&wi.relationships) {
+        if let RelationKind::Custom(s) = &rel.relation
+            && s.chars().count() > MAX_ITEM_LEN
+        {
+            out.push(format!(
+                "relationships[{i}].relation: exceeds {MAX_ITEM_LEN} characters"
+            ));
+        }
         if rel.plan_id.chars().count() > MAX_ITEM_LEN {
             out.push(format!(
                 "relationships[{i}].plan_id: exceeds {MAX_ITEM_LEN} characters"
@@ -281,6 +298,24 @@ mod tests {
             value: "APOLLO".into(),
         }];
         assert!(problems(&wi).is_empty(), "{:?}", problems(&wi));
+    }
+
+    /// AU-45: the matcher also reads the text of a custom relation and a custom identifier scheme.
+    #[test]
+    fn custom_relation_and_scheme_names_are_capped() {
+        let long = "x".repeat(MAX_ITEM_LEN + 1);
+        let wi: Plan = serde_json::from_value(serde_json::json!({
+            "name": "Apollo",
+            "identifiers": [{ "scheme": { "Custom": long }, "value": "a" }],
+            "relationships": [{ "relation": { "Custom": long }, "plan_id": "b" }],
+        }))
+        .expect("a plan");
+        let found = problems(&wi).join("; ");
+        assert!(found.contains("identifiers[0].scheme: exceeds"), "{found}");
+        assert!(
+            found.contains("relationships[0].relation: exceeds"),
+            "{found}"
+        );
     }
 
     #[test]

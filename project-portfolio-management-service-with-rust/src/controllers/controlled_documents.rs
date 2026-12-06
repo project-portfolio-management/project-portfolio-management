@@ -551,17 +551,18 @@ async fn submit(
 /// What an approval's outcome does to the version under review: approved → `approved`;
 /// rejected or withdrawn → back to `draft` (edit and resubmit). Safe to call twice.
 ///
+/// Runs in the caller's transaction, so the decision and the version commit together or not at all (AU-22).
+///
 /// # Errors
 ///
-/// A database failure; the approval's decision stands.
+/// A database failure; the caller's transaction must then not be committed.
 pub(crate) async fn on_approval(
-    ctx: &AppContext,
+    tx: &mut crate::db::Tx,
     approval: &approval_requests::Model,
 ) -> Result<()> {
     if approval.subject_kind != "document_version" {
         return Ok(());
     }
-    let mut tx = crate::db::begin(ctx).await?;
     let Some(v) = sqlx::query_as::<_, versions::Model>(
         "SELECT * FROM document_versions WHERE pid = $1 LIMIT 1 FOR UPDATE",
     )
@@ -595,7 +596,6 @@ pub(crate) async fn on_approval(
     .await?;
     AuditModel::record_on(tx.conn(), row.pid, event, approval.decided_by.as_deref().or(Some(&approval.requested_by)), Some(serde_json::json!({ "document_pid": doc, "version": n, "approval_pid": approval.pid, "comment": approval.decision_comment })))
         .await?;
-    tx.commit().await?;
     Ok(())
 }
 

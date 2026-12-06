@@ -495,7 +495,7 @@ pub fn propose(input: &Input, params: Params) -> Result<Proposal, CpmError> {
         let valid = negative(&after).is_subset(&negative(&current))
             && conflicted(&after).is_subset(&conflicted(&current))
             && after.unscheduled.len() <= current.unscheduled.len()
-            && (params.allow_critical || after.project_finish == current.project_finish);
+            && (params.allow_critical || after.finish_index() == current.finish_index());
         if !moved {
             frozen.insert(before.pid, "did_not_move");
         } else if !valid {
@@ -559,10 +559,8 @@ pub fn propose(input: &Input, params: Params) -> Result<Proposal, CpmError> {
         .into_iter()
         .filter(|m| !overrides.contains_key(&m.pid))
         .collect();
-    let finish_delay_days = match (base.project_finish, current.project_finish) {
-        (Some(b), Some(a)) => {
-            input.calendar.index_of(a).unwrap_or(0) - input.calendar.index_of(b).unwrap_or(0)
-        }
+    let finish_delay_days = match (base.finish_index(), current.finish_index()) {
+        (Some(b), Some(a)) => a - b,
         _ => 0,
     };
     Ok(Proposal {
@@ -652,6 +650,27 @@ mod tests {
         assert_eq!(p.finish_before, p.finish_after);
         assert_eq!(p.finish_delay_days, 0);
         assert!(p.unresolved.is_empty());
+    }
+
+    /// AU-7: a final milestone's date is the day after the work before it, so a task pushed one day past that work
+    /// reaches the same date. It still moves the finish, and is refused.
+    #[test]
+    fn a_final_milestone_does_not_hide_a_day_of_delay() {
+        // A (3 days) then a milestone; B and C (2 days, float 1) share a person and need two days apart.
+        let nodes = [node(1, 3), node(4, 0), node(2, 2), node(3, 2)];
+        let edges = [Edge {
+            pid: id(100),
+            pred: id(1),
+            succ: id(4),
+            kind: Kind::Fs,
+            lag: 0,
+        }];
+        let demands = [demand(2, "x", true), demand(3, "x", true)];
+        let p = go(&nodes, &edges, &demands, &HashMap::new(), Params::default());
+        assert_eq!((p.finish_before, p.finish_delay_days), (p.finish_after, 0));
+        // A's last day is Wednesday the 7th; nothing may be pushed past it.
+        let latest = p.moves.iter().map(|m| m.to_finish).max();
+        assert!(latest.is_none_or(|f| f <= d(2026, 10, 7)), "{:?}", p.moves);
     }
 
     #[test]

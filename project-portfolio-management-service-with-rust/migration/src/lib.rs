@@ -238,24 +238,40 @@ pub async fn bridge(conn: &mut PgConnection) -> Result<Bridged, Error> {
     Ok(Bridged(recorded.len()))
 }
 
-/// Run `work` on one connection that holds sqlx's migration lock, so two processes migrating at once take turns. On
-/// a failure the connection is closed rather than given back, so no lock is left held on a pooled connection.
+/// Run `work` on one connection that holds sqlx's migration lock, so two processes migrating at once take turns. The
+/// connection is taken out of the pool and closed afterwards, so neither the settings made here nor a lock a failure
+/// left held reaches anything else.
+///
+/// It has no `statement_timeout` (AU-67): the limit a service puts on its requests' statements must not stop a long
+/// migration, or the wait for another process's. Where there was one, and no `lock_timeout`, it becomes the
+/// `lock_timeout` once the migration lock is held: a migration waiting for a busy table, with the service's own
+/// statements queued behind it, still gives up.
 async fn locked<T>(
     pool: &PgPool,
     work: impl AsyncFnOnce(&mut PgConnection) -> Result<T, Error>,
 ) -> Result<T, Error> {
-    let mut conn = pool.acquire().await?;
+    let mut conn = pool.acquire().await?.detach();
+    let limit: String = sqlx::query_scalar("SELECT current_setting('statement_timeout')")
+        .fetch_one(&mut conn)
+        .await?;
+    sqlx::query("SET statement_timeout = 0")
+        .execute(&mut conn)
+        .await?;
     conn.lock().await?;
-    match work(&mut conn).await {
-        Ok(value) => {
-            conn.unlock().await?;
-            Ok(value)
-        }
-        Err(error) => {
-            let _ = conn.detach().close().await;
-            Err(error)
-        }
+    sqlx::query(
+        "SELECT set_config('lock_timeout', $1, false)
+         WHERE $1 <> '0' AND current_setting('lock_timeout') = '0'",
+    )
+    .bind(&limit)
+    .execute(&mut conn)
+    .await?;
+    let result = work(&mut conn).await;
+    if result.is_ok() {
+        conn.unlock().await?;
     }
+    // Closing releases the lock after a failure.
+    let _ = conn.close().await;
+    result
 }
 
 /// Apply every pending migration (`db migrate`, and the boot outside production): [`bridge`], then sqlx's runner,
@@ -340,6 +356,10 @@ fn quoted(name: &str) -> String {
 /// A statement fails, or a migration does.
 pub async fn fresh(pool: &PgPool) -> Result<(), Error> {
     let mut tx = pool.begin().await?;
+    // No statement limit on the drops either; it ends with the transaction.
+    sqlx::query("SET LOCAL statement_timeout = 0")
+        .execute(&mut *tx)
+        .await?;
     let tables: Vec<String> = sqlx::query_scalar(
         "SELECT table_name::text FROM information_schema.tables
          WHERE table_schema = CURRENT_SCHEMA() AND table_type = 'BASE TABLE'",

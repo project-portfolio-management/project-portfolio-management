@@ -52,8 +52,11 @@ async fn outbox_create_update_merge_delete_write_events_and_audit_atomically() {
             .await
             .expect("create duplicate under outbox transport");
         let duplicate_pid = duplicate.pid;
+        let tx = project_portfolio_management::db::begin(&ctx)
+            .await
+            .expect("begin");
         let (merged, returned_duplicate, _) =
-            streaming::merge_and_emit(&ctx, model, duplicate, &changed, Some(actor))
+            streaming::merge_and_emit(tx, model, duplicate, &changed, Some(actor))
                 .await
                 .expect("merge_and_emit under outbox transport");
         assert_eq!(returned_duplicate, duplicate_pid);

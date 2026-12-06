@@ -669,7 +669,10 @@ async fn find_live_task(ctx: &AppContext, pid: Uuid) -> Result<tasks::Model> {
 /// de-duplicated (the tag convention in the entity spec §5.4).
 /// `Ok(false)` when the plan already carries it.
 async fn add_plan_label(ctx: &AppContext, plan_pid: Uuid, label: &str) -> Result<bool> {
-    let model = find_live_plan(ctx, plan_pid)
+    // The plan is read under a lock and written through the edit path, so a concurrent edit is not overwritten and the
+    // change is audited, published and indexed like any other (AU-76).
+    let mut tx = crate::db::begin(ctx).await?;
+    let model = lock_live_plan(&mut tx, plan_pid)
         .await?
         .ok_or(Error::NotFound)?;
     let mut plan = model.to_plan().map_err(Error::Model)?;
@@ -680,11 +683,28 @@ async fn add_plan_label(ctx: &AppContext, plan_pid: Uuid, label: &str) -> Result
     {
         return Ok(false);
     }
+    // An edit refuses a plan with more (AU-72).
+    let most = crate::validation::MAX_ARRAY_LEN;
+    if plan.tags.len() >= most {
+        return Err(Error::Message(format!(
+            "the plan already has {most} tags or more, the most an edit accepts"
+        )));
+    }
     plan.tags.push(label.to_string());
-    model
-        .update_data_on(&mut crate::db::pool(ctx), &plan)
-        .await?;
+    let updated = crate::streaming::update_in_tx(&mut tx, model, &plan, None).await?;
+    tx.commit().await?;
+    crate::streaming::after_update_commit(&updated, &plan, None).await;
     Ok(true)
+}
+
+/// One live plan by pid, locked for the rest of the transaction.
+async fn lock_live_plan(tx: &mut crate::db::Tx, pid: Uuid) -> Result<Option<plans::Model>> {
+    Ok(
+        sqlx::query_as("SELECT * FROM plans WHERE pid = $1 AND deleted_at IS NULL FOR UPDATE")
+            .bind(pid)
+            .fetch_optional(tx.conn())
+            .await?,
+    )
 }
 
 /// One live plan by pid, `None` when there is none.
@@ -832,22 +852,31 @@ async fn act_shift_dependents(
     let shifts = rules::propose_shifts(old_end, new_end, &successors);
     let mut moved = Vec::with_capacity(shifts.len());
     for shift in &shifts {
-        let Ok(Some(model)) = find_live_plan(ctx, shift.successor_pid).await else {
+        // No date it can read: nothing to move (AU-74).
+        if shift.proposed_start.is_none() && shift.proposed_end.is_none() {
+            continue;
+        }
+        // The shift, its run record and its audit row are one change: a shift that cannot be audited is not
+        // made (the rule never blocks the action that triggered it, so it is skipped, and logged). The plan is read
+        // under a lock, so an edit made since the shift was worked out is kept (AU-76).
+        let Ok(mut tx) = crate::db::begin(ctx).await else {
+            continue;
+        };
+        let Ok(Some(model)) = lock_live_plan(&mut tx, shift.successor_pid).await else {
             continue;
         };
         let Ok(mut plan) = model.to_plan() else {
             continue;
         };
-        plan.start_date = shift.proposed_start.map(|d| d.to_string());
-        plan.target_date = shift.proposed_end.map(|d| d.to_string());
-        // The shift, its run record and its audit row are one change: a shift that cannot be audited is not
-        // made (the rule never blocks the action that triggered it, so it is skipped, and logged).
-        let Ok(mut tx) = crate::db::begin(ctx).await else {
+        // A date the shift could not read, such as a month alone, stays as written.
+        let shifted = |new: Option<crate::datetime::Date>, old: Option<String>| {
+            new.map(|d| d.to_string()).or(old)
+        };
+        plan.start_date = shifted(shift.proposed_start, plan.start_date.take());
+        plan.target_date = shifted(shift.proposed_end, plan.target_date.take());
+        let Ok(updated) = crate::streaming::update_in_tx(&mut tx, model, &plan, actor).await else {
             continue;
         };
-        if model.update_data_on(&mut tx, &plan).await.is_err() {
-            continue;
-        }
         cap_models::record_run_on(
             &mut tx,
             rule_pid,
@@ -880,6 +909,7 @@ async fn act_shift_dependents(
         if tx.commit().await.is_err() {
             continue;
         }
+        crate::streaming::after_update_commit(&updated, &plan, actor).await;
         moved.push(shift.successor_pid.to_string());
     }
     Ok((
@@ -1158,7 +1188,7 @@ async fn create_scheduled_action(
         );
     }
     if let Some(message) = payload.message.as_deref()
-        && message.len() > MAX_TEXT_LEN
+        && message.chars().count() > MAX_TEXT_LEN
     {
         problems.push(format!("message exceeds {MAX_TEXT_LEN} characters"));
     }

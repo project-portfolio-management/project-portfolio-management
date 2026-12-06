@@ -19,6 +19,7 @@ use base64::Engine;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use ed25519_dalek::SigningKey;
 use project_portfolio_management::app::App;
+use project_portfolio_management::tasks::reconcile_approvals::run as reconcile;
 use rusty_paseto::core::{Footer, Key, Paseto, PasetoAsymmetricPrivateKey, Payload, Public, V4};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
@@ -244,6 +245,141 @@ async fn a_controlled_document_is_immutable_once_effective_and_never_without_an_
         assert_eq!(with!(request.get(&format!("/api/onboarding/cases/{case}")), owner).await.status_code(), 200);
         // Someone who cannot read the plan cannot create a document in it, nor ask for its approval.
         assert_eq!(with!(request.post("/api/documents"), stranger).json(&json!({ "title": "x", "plan_pid": plan })).await.status_code(), 404);
+    })
+    .await;
+}
+
+/// AU-22: the decision and what it changes commit together, and versions left behind before that can be repaired.
+#[tokio::test]
+#[ignore = "requires PostgreSQL (DB_URL); run with `cargo test --test main controlled_documents:: -- --ignored`"]
+async fn a_decision_and_its_document_version_commit_together() {
+    axa_test::own_process!();
+    let (keys, kid) = keys_and_kid();
+    // SAFETY: `own_process!` runs this test alone in its process, so nothing races the process-wide verifier.
+    unsafe {
+        std::env::set_var("PROJECT_PORTFOLIO_MANAGEMENT_PASETO_KEYS", keys.to_string());
+        std::env::set_var("PROJECT_PORTFOLIO_MANAGEMENT_REQUIRE_AUTH", "1");
+    }
+    let (owner, approver) = (
+        hdr(&kid, OWNER, &["write"]),
+        hdr(&kid, APPROVER, &["write"]),
+    );
+    request::<App, _, _>(|request, ctx| async move {
+        let db = project_portfolio_management::db::pool(&ctx);
+        let doc: Value = request
+            .post("/api/documents")
+            .add_header(owner.0.clone(), owner.1.clone())
+            .json(&json!({ "title": "Atomic policy", "body": "Text." }))
+            .await
+            .json();
+        let d = doc["pid"].as_str().expect("pid").to_string();
+        let submitted: Value = request
+            .post(&format!("/api/documents/{d}/versions/1/submit"))
+            .add_header(owner.0.clone(), owner.1.clone())
+            .json(&json!({ "approver_ref": format!("person:{APPROVER}") }))
+            .await
+            .json();
+        let version = submitted["pid"].as_str().expect("version pid").to_string();
+        let approval = submitted["approval_pid"].as_str().expect("approval pid").to_string();
+        let state = || async {
+            sqlx::query_as::<_, (String, String)>(
+                "SELECT a.status, v.status FROM approval_requests a, document_versions v
+                 WHERE a.pid = $1::uuid AND v.pid = $2::uuid",
+            )
+            .bind(approval.as_str())
+            .bind(version.as_str())
+            .fetch_one(db)
+            .await
+            .expect("state")
+        };
+        let decide = || async {
+            request
+                .post(&format!("/api/approvals/{approval}/decide"))
+                .add_header(approver.0.clone(), approver.1.clone())
+                .json(&json!({ "decision": "approved" }))
+                .await
+                .status_code()
+                .as_u16()
+        };
+
+        // The step after the decision fails: the decision does not stand on its own.
+        sqlx::raw_sql(sqlx::AssertSqlSafe(format!(
+            "CREATE OR REPLACE FUNCTION au22_refuse() RETURNS trigger LANGUAGE plpgsql AS
+               $$ BEGIN RAISE EXCEPTION 'au22'; END $$;
+             CREATE TRIGGER au22_version BEFORE UPDATE ON document_versions FOR EACH ROW
+               WHEN (NEW.pid = '{version}' AND NEW.status = 'approved') EXECUTE FUNCTION au22_refuse();"
+        )))
+        .execute(db)
+        .await
+        .expect("trigger");
+        let failed = decide().await;
+        let after_failure = state().await;
+        sqlx::raw_sql("DROP TRIGGER au22_version ON document_versions")
+            .execute(db)
+            .await
+            .expect("drop");
+        assert_eq!(failed, 500);
+        assert_eq!(after_failure, ("pending".to_string(), "in_review".to_string()));
+        assert_eq!(decide().await, 200, "and it can be decided again");
+        assert_eq!(state().await, ("approved".to_string(), "approved".to_string()));
+
+        // A withdrawal commits together with its version too.
+        let second: Value = request
+            .post("/api/documents")
+            .add_header(owner.0.clone(), owner.1.clone())
+            .json(&json!({ "title": "Atomic withdrawal", "body": "Text." }))
+            .await
+            .json();
+        let d2 = second["pid"].as_str().expect("pid").to_string();
+        let sent: Value = request
+            .post(&format!("/api/documents/{d2}/versions/1/submit"))
+            .add_header(owner.0.clone(), owner.1.clone())
+            .json(&json!({ "approver_ref": format!("person:{APPROVER}") }))
+            .await
+            .json();
+        let (v2, a2) = (
+            sent["pid"].as_str().expect("pid").to_string(),
+            sent["approval_pid"].as_str().expect("approval").to_string(),
+        );
+        sqlx::raw_sql(sqlx::AssertSqlSafe(format!(
+            "CREATE TRIGGER au22_withdraw BEFORE UPDATE ON document_versions FOR EACH ROW
+               WHEN (NEW.pid = '{v2}' AND NEW.status = 'draft') EXECUTE FUNCTION au22_refuse();"
+        )))
+        .execute(db)
+        .await
+        .expect("trigger");
+        let withdrawn = request
+            .post(&format!("/api/approvals/{a2}/withdraw"))
+            .add_header(owner.0.clone(), owner.1.clone())
+            .await
+            .status_code()
+            .as_u16();
+        let still: String =
+            sqlx::query_scalar("SELECT status FROM approval_requests WHERE pid = $1::uuid")
+                .bind(a2.as_str())
+                .fetch_one(db)
+                .await
+                .expect("status");
+        sqlx::raw_sql("DROP TRIGGER au22_withdraw ON document_versions")
+            .execute(db)
+            .await
+            .expect("drop");
+        assert_eq!((withdrawn, still.as_str()), (500, "pending"));
+
+        // A version left behind before this change: decided, never applied. The task repairs it.
+        sqlx::query("UPDATE document_versions SET status = 'in_review' WHERE pid = $1::uuid")
+            .bind(version.as_str())
+            .execute(db)
+            .await
+            .expect("stuck");
+        let ours = |found: Vec<project_portfolio_management::models::_entities::approval_requests::Model>| {
+            found.iter().filter(|a| a.pid.to_string() == approval).count()
+        };
+        assert_eq!(ours(reconcile(&ctx, false).await.expect("dry run")), 1);
+        assert_eq!(state().await.1, "in_review", "a dry run changes nothing");
+        assert_eq!(ours(reconcile(&ctx, true).await.expect("apply")), 1);
+        assert_eq!(state().await.1, "approved");
+        assert_eq!(ours(reconcile(&ctx, false).await.expect("again")), 0);
     })
     .await;
 }

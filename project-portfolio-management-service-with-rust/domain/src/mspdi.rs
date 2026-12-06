@@ -97,6 +97,19 @@ pub struct MsTask {
     pub deadline: Option<Date>,
     /// `Notes`.
     pub notes: Option<String>,
+    /// What the file gives and could not be read, so a re-import leaves the stored value (AU-78).
+    pub unread: Vec<Unread>,
+}
+
+/// A part of a task's timing that the file gives in a form not understood.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Unread {
+    /// `Start` or `Duration`.
+    Schedule,
+    /// `ConstraintType`, or the `ConstraintDate` it needs.
+    Constraint,
+    /// `Deadline`.
+    Deadline,
 }
 
 /// A predecessor link.
@@ -284,6 +297,59 @@ fn int(n: roxmltree::Node<'_, '_>, name: &str) -> Option<i64> {
 /// Calendar date from a named child, reading only the leading `YYYY-MM-DD` and dropping any time and zone suffix; None when missing or malformed.
 fn date(n: roxmltree::Node<'_, '_>, name: &str) -> Option<Date> {
     text(n, name).and_then(|t| Date::parse_from_str(t.get(..10)?, "%Y-%m-%d").ok())
+}
+
+/// The parts of a task's timing that are present and not understood, each reported.
+fn unread(
+    t: roxmltree::Node<'_, '_>,
+    milestone: bool,
+    unmapped: &mut Vec<Unmapped>,
+    uid: i64,
+) -> Vec<Unread> {
+    // A summary row's schedule is a roll-up and is never imported.
+    let timed = text(t, "Summary") != Some("1");
+    let bad_date = |name| text(t, name).is_some() && date(t, name).is_none();
+    let bad_duration =
+        !milestone && text(t, "Duration").is_some_and(|d| duration_minutes(d).is_none());
+    let kind = int(t, "ConstraintType").and_then(constraint_of);
+    let bad_kind = text(t, "ConstraintType").is_some() && kind.is_none();
+    let dated = !matches!(kind, None | Some(MsConstraint::Asap | MsConstraint::Alap));
+    let found = [
+        (
+            timed && (bad_date("Start") || bad_duration),
+            Unread::Schedule,
+            "schedule",
+            "the start or duration was not understood; an existing task keeps its schedule",
+        ),
+        (
+            bad_kind,
+            Unread::Constraint,
+            "constraint",
+            "the constraint type was not understood; not imported",
+        ),
+        (
+            bad_date("Deadline"),
+            Unread::Deadline,
+            "date",
+            "the deadline was not understood; not imported",
+        ),
+    ];
+    let mut out = Vec::new();
+    // Also kept, and reported where the constraint is read: as late as possible, and a dated kind without its date.
+    if kind == Some(MsConstraint::Alap) || (dated && date(t, "ConstraintDate").is_none()) {
+        out.push(Unread::Constraint);
+    }
+    for (bad, part, what, reason) in found {
+        if bad {
+            unmapped.push(Unmapped {
+                what,
+                uid: Some(uid),
+                reason: reason.to_string(),
+            });
+            out.push(part);
+        }
+    }
+    out
 }
 
 /// Minutes in an ISO 8601 duration as MSPDI writes it (`PT40H0M0S`, `P1DT2H`).
@@ -672,7 +738,9 @@ pub fn parse(xml: &str) -> Result<Parsed, ParseError> {
                     });
                 }
             }
+            let unread = unread(t, milestone, &mut unmapped, uid);
             tasks.push(MsTask {
+                unread,
                 uid,
                 name,
                 outline_level: int(t, "OutlineLevel").unwrap_or(1).max(1),
@@ -927,6 +995,7 @@ mod tests {
                 constraint: None,
                 deadline: None,
                 notes: None,
+                unread: Vec::new(),
             },
             MsTask {
                 uid: 9,
@@ -940,6 +1009,7 @@ mod tests {
                 constraint: Some((MsConstraint::Snet, d(2026, 11, 2))),
                 deadline: Some(d(2026, 12, 1)),
                 notes: Some("line one\nline two".into()),
+                unread: Vec::new(),
             },
             MsTask {
                 uid: 10,
@@ -953,6 +1023,7 @@ mod tests {
                 constraint: None,
                 deadline: None,
                 notes: None,
+                unread: Vec::new(),
             },
         ];
         let links = vec![
@@ -1000,6 +1071,7 @@ mod tests {
             constraint: None,
             deadline: None,
             notes: None,
+            unread: Vec::new(),
         };
         assert!(parse(&write("p", "n", 480, &[t], &[], None)).is_ok());
     }

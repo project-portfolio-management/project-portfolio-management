@@ -395,7 +395,7 @@ async fn executive_benefits(
     caller: MaybeAuthUser,
     headers: HeaderMap,
 ) -> Result<Response> {
-    let scope = super::plan_access::HiddenScope::of(&ctx, &caller).await?;
+    let scope = super::plan_access::HiddenScope::of_totals(&ctx, &caller).await?;
     let items = live!(plans, "plans", &ctx, &scope);
     let benefit_rows = live!(benefits, "benefits", &ctx, &scope);
     let portfolio_of: std::collections::BTreeMap<Uuid, Option<Uuid>> = items
@@ -484,7 +484,7 @@ async fn financial_variance(
     caller: MaybeAuthUser,
     headers: HeaderMap,
 ) -> Result<Response> {
-    let scope = super::plan_access::HiddenScope::of(&ctx, &caller).await?;
+    let scope = super::plan_access::HiddenScope::of_totals(&ctx, &caller).await?;
     let items = live!(plans, "plans", &ctx, &scope);
     let budget_rows = live!(budget_lines, "budget_lines", &ctx, &scope);
     let kind_of: std::collections::BTreeMap<Uuid, &str> = items
@@ -569,7 +569,7 @@ async fn financial_exposure(
     caller: MaybeAuthUser,
     headers: HeaderMap,
 ) -> Result<Response> {
-    let scope = super::plan_access::HiddenScope::of(&ctx, &caller).await?;
+    let scope = super::plan_access::HiddenScope::of_totals(&ctx, &caller).await?;
     let budget_rows = live!(budget_lines, "budget_lines", &ctx, &scope);
     let lines: Vec<insights::MoneyLine> = budget_rows
         .iter()
@@ -629,7 +629,7 @@ async fn technology_dependency_risk(
     caller: MaybeAuthUser,
     headers: HeaderMap,
 ) -> Result<Response> {
-    let scope = super::plan_access::HiddenScope::of(&ctx, &caller).await?;
+    let scope = super::plan_access::HiddenScope::of_totals(&ctx, &caller).await?;
     let today = crate::tz::deployment_today();
     let items = live!(plans, "plans", &ctx, &scope);
     let risk_rows = live!(risks, "risks", &ctx, &scope);
@@ -798,7 +798,7 @@ async fn executive_alignment(
     caller: MaybeAuthUser,
     headers: HeaderMap,
 ) -> Result<Response> {
-    let scope = super::plan_access::HiddenScope::of(&ctx, &caller).await?;
+    let scope = super::plan_access::HiddenScope::of_totals(&ctx, &caller).await?;
     let items = live!(plans, "plans", &ctx, &scope);
     let budget_rows = live!(budget_lines, "budget_lines", &ctx, &scope);
     let link_rows = scope.keep(
@@ -904,7 +904,7 @@ async fn technology_debt(
     caller: MaybeAuthUser,
     headers: HeaderMap,
 ) -> Result<Response> {
-    let scope = super::plan_access::HiddenScope::of(&ctx, &caller).await?;
+    let scope = super::plan_access::HiddenScope::of_totals(&ctx, &caller).await?;
     let items = live!(plans, "plans", &ctx, &scope);
     let risk_rows = live!(risks, "risks", &ctx, &scope);
     let by_pid: std::collections::BTreeMap<Uuid, &plans::Model> =
@@ -963,7 +963,7 @@ async fn technology_flow(
     caller: MaybeAuthUser,
     headers: HeaderMap,
 ) -> Result<Response> {
-    let scope = super::plan_access::HiddenScope::of(&ctx, &caller).await?;
+    let scope = super::plan_access::HiddenScope::of_totals(&ctx, &caller).await?;
     let months = i64::from(super::within(query.months, "months", (1, 24), 6)?);
     let now = crate::datetime::Timestamp::now();
     // `months` is 1 to 24, so `months * 31` is at most 744.

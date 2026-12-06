@@ -180,3 +180,92 @@ async fn timesheets_report_submit_approve_and_lock() {
     })
     .await;
 }
+
+/// AU-4: submit, decide and a new entry for one person's week are serialized, and each reads the week's state under
+/// that lock. The test holds the lock, approves the week in the same transaction, and lets the three requests wait.
+#[tokio::test]
+#[ignore = "requires PostgreSQL (DB_URL); run with `cargo test --test main timesheets:: -- --ignored`"]
+async fn a_week_is_read_under_its_lock_by_every_writer() {
+    axa_test::own_process!();
+    let (keys, kid) = keys_and_kid();
+    // SAFETY: `own_process!` runs this test alone in its process; nothing has read these variables yet.
+    unsafe {
+        std::env::set_var("PROJECT_PORTFOLIO_MANAGEMENT_PASETO_KEYS", keys.to_string());
+        // The holder takes one connection; the waiting requests need their own.
+        std::env::set_var("DB_MAX_CONNECTIONS", "8");
+    }
+    let (ak, av) = auth_header(&mint(&kid, ALICE, &[]));
+    let (ck, cv) = auth_header(&mint(&kid, CAROL, &["timesheet_approver"]));
+
+    request::<App, _, _>(|request, ctx| async move {
+        let alice = format!("person:{ALICE}");
+        let plan: Value = request
+            .post("/api/plans")
+            .json(&json!({ "kind": "Project", "name": "Concurrent week" }))
+            .await
+            .json();
+        let entries = format!("/api/plans/{}/time-entries", plan["pid"].as_str().expect("pid"));
+        let entry = json!({ "actor_ref": alice, "spent_on": "2026-11-02", "minutes": 60, "billable": true });
+        request.post(&entries).json(&entry).await.assert_status_ok();
+        request
+            .post("/api/timesheets/submit")
+            .add_header(ak.clone(), av.clone())
+            .json(&json!({ "week": "2026-W45" }))
+            .await
+            .assert_status_ok();
+
+        let mut holder = project_portfolio_management::db::begin(&ctx).await.expect("begin");
+        sqlx::query("SELECT pg_advisory_xact_lock(hashtext($1))")
+            .bind(format!("timesheet_week:{alice}:2026-11-02"))
+            .execute(holder.conn())
+            .await
+            .expect("lock");
+        sqlx::query("UPDATE timesheet_weeks SET status = 'approved' WHERE person_ref = $1")
+            .bind(&alice)
+            .execute(holder.conn())
+            .await
+            .expect("approve");
+
+        let release = async move {
+            let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+            let mut waiting = 0_i64;
+            while waiting < 3 && std::time::Instant::now() < deadline {
+                waiting = sqlx::query_scalar(
+                    "SELECT COUNT(*) FROM pg_locks WHERE locktype = 'advisory' AND NOT granted
+                       AND database = (SELECT oid FROM pg_database WHERE datname = current_database())",
+                )
+                .fetch_one(holder.conn())
+                .await
+                .expect("pg_locks");
+            }
+            holder.commit().await.expect("commit");
+            waiting
+        };
+        let reject = async {
+            request
+                .post("/api/timesheets/decide")
+                .add_header(ck.clone(), cv.clone())
+                .json(&json!({ "person": alice, "week": "2026-W45", "decision": "rejected", "comment": "late" }))
+                .await
+                .status_code()
+                .as_u16()
+        };
+        let resubmit = async {
+            let answer = request
+                .post("/api/timesheets/submit")
+                .add_header(ak.clone(), av.clone())
+                .json(&json!({ "week": "2026-W45" }))
+                .await;
+            (answer.status_code().as_u16(), answer.text())
+        };
+        let another = async { request.post(&entries).json(&entry).await.status_code().as_u16() };
+        let (waiting, reject, resubmit, another) = tokio::join!(release, reject, resubmit, another);
+        assert_eq!(waiting, 3, "all three writers wait for the week's lock");
+        assert_eq!((reject, resubmit.0, another), (409, 409, 409), "each sees the committed approval");
+        // A stale `submitted` would be refused too: the words show which state was read.
+        assert!(resubmit.1.contains("the week is approved"), "{}", resubmit.1);
+        let rows: Value = request.get(&entries).await.json();
+        assert_eq!(rows.as_array().expect("entries").len(), 1);
+    })
+    .await;
+}

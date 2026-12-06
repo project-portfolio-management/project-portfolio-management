@@ -450,3 +450,197 @@ async fn masked_view_and_export_are_404_for_unknown_pid() {
     })
     .await;
 }
+
+/// AU-73: a plan merged into its own parent leaves the parent as it was; it does not become its own parent.
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL"]
+async fn a_child_merges_into_its_parent_without_a_loop() {
+    super::isolate_search_index();
+    request::<App, _, _>(|request, _ctx| async move {
+        let make = async |body: Value| {
+            let created: Value = request.post("/api/plans").json(&body).await.json();
+            created["pid"].as_str().expect("pid").to_string()
+        };
+        let parent = make(json!({ "name": "Whole programme" })).await;
+        let child = make(json!({ "name": "Part of it", "parent_ref": parent })).await;
+        let merged = request
+            .post("/api/plans/merge")
+            .json(&json!({ "main_pid": parent, "duplicate_pid": child }))
+            .await;
+        assert_eq!(merged.status_code(), 200, "{}", merged.text());
+        let read: Value = request.get(&format!("/api/plans/{parent}")).await.json();
+        assert_eq!(read["parent_ref"], Value::Null, "{read}");
+        assert_eq!(
+            request
+                .get(&format!("/api/plans/{child}"))
+                .await
+                .status_code(),
+            404
+        );
+    })
+    .await;
+}
+
+/// AU-59: a merge whose union breaks a cap is refused, and neither plan changes.
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL"]
+async fn a_merge_past_a_list_cap_is_refused_and_changes_nothing() {
+    super::isolate_search_index();
+    request::<App, _, _>(|request, _ctx| async move {
+        let words = |prefix: &str| (0..150).map(|i| format!("{prefix}{i}")).collect::<Vec<_>>();
+        let mut pids = Vec::new();
+        for prefix in ["kept", "folded"] {
+            let created = request
+                .post("/api/plans")
+                .json(&json!({ "name": format!("Cap {prefix}"), "keywords": words(prefix) }))
+                .await;
+            assert_eq!(created.status_code(), 200, "{}", created.text());
+            pids.push(
+                created.json::<Value>()["pid"]
+                    .as_str()
+                    .expect("pid")
+                    .to_string(),
+            );
+        }
+        let merged = request
+            .post("/api/plans/merge")
+            .json(&json!({ "main_pid": pids[0], "duplicate_pid": pids[1] }))
+            .await;
+        assert_eq!(merged.status_code(), 422, "{}", merged.text());
+        assert!(
+            merged.text().contains("keywords: exceeds 256 entries"),
+            "{}",
+            merged.text()
+        );
+        for pid in &pids {
+            let read = request.get(&format!("/api/plans/{pid}")).await;
+            assert_eq!(read.status_code(), 200, "{}", read.text());
+            assert_eq!(
+                read.json::<Value>()["keywords"].as_array().map(Vec::len),
+                Some(150)
+            );
+        }
+    })
+    .await;
+}
+
+/// AU-45: match and check-duplicates refuse what create refuses, saying where it is.
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL"]
+async fn matching_validates_its_body_as_create_does() {
+    super::isolate_search_index();
+    request::<App, _, _>(|request, _ctx| async move {
+        let good = json!({ "name": "Apollo platform migration" });
+        let too_many = json!({ "name": "Apollo", "alternate_names": vec!["x"; 100_000] });
+        for bad in [json!({ "name": " " }), too_many] {
+            let create = request.post("/api/plans").json(&bad).await;
+            assert_eq!(create.status_code(), 422);
+
+            let dup = request.post("/api/plans/check-duplicates").json(&bad).await;
+            assert_eq!(dup.status_code(), 422, "{}", dup.text());
+
+            for (body, place) in [
+                (json!({ "query": bad, "candidates": [good] }), "query: "),
+                (
+                    json!({ "query": good, "candidates": [good, bad] }),
+                    "candidates[1]: ",
+                ),
+            ] {
+                let matched = request.post("/api/plans/match").json(&body).await;
+                assert_eq!(matched.status_code(), 422, "{place}");
+                assert!(matched.text().contains(place), "{}", matched.text());
+            }
+        }
+        // The count is bounded too.
+        let crowd = json!({ "query": good, "candidates": vec![good.clone(); 1001] });
+        let matched = request.post("/api/plans/match").json(&crowd).await;
+        assert_eq!(matched.status_code(), 422, "{}", matched.text());
+
+        let fine = request
+            .post("/api/plans/match")
+            .json(&json!({ "query": good, "candidates": [good] }))
+            .await;
+        assert_eq!(fine.status_code(), 200, "{}", fine.text());
+    })
+    .await;
+}
+
+/// AU-82: a survivor that was under the duplicate takes the duplicate's own parent, not none; and a duplicate whose
+/// parent is below the survivor leaves the survivor where it was, not a refused loop.
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL"]
+async fn a_merge_keeps_the_survivor_out_of_a_loop_and_in_the_tree() {
+    super::isolate_search_index();
+    request::<App, _, _>(|request, _ctx| async move {
+        let make = async |body: Value| {
+            let created: Value = request.post("/api/plans").json(&body).await.json();
+            created["pid"].as_str().expect("pid").to_string()
+        };
+        let merge = async |main: &str, duplicate: &str| {
+            request
+                .post("/api/plans/merge")
+                .json(&json!({ "main_pid": main, "duplicate_pid": duplicate }))
+                .await
+        };
+        // The survivor sat under the duplicate, which sat under a grandparent: it moves up to the grandparent.
+        let grand = make(json!({ "name": "Grandparent unit" })).await;
+        let dup = make(json!({ "name": "Duplicate unit", "parent_ref": grand })).await;
+        let main = make(json!({ "name": "Survivor unit", "parent_ref": dup })).await;
+        let r = merge(&main, &dup).await;
+        assert_eq!(r.status_code(), 200, "{}", r.text());
+        let read: Value = request.get(&format!("/api/plans/{main}")).await.json();
+        assert_eq!(read["parent_ref"], json!(grand), "{read}");
+
+        // The duplicate sat under a plan that is below the survivor: the survivor keeps its place.
+        let top = make(json!({ "name": "Survivor two" })).await;
+        let below = make(json!({ "name": "Below it", "parent_ref": top })).await;
+        let dup2 = make(json!({ "name": "Duplicate two", "parent_ref": below })).await;
+        let r = merge(&top, &dup2).await;
+        assert_eq!(r.status_code(), 200, "{}", r.text());
+        let read: Value = request.get(&format!("/api/plans/{top}")).await.json();
+        assert_eq!(read["parent_ref"], Value::Null, "{read}");
+    })
+    .await;
+}
+
+/// AU-80: the merge record is part of the merge. When it cannot be written, the merge is refused and nothing changes.
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL"]
+async fn a_merge_whose_record_cannot_be_written_is_refused() {
+    super::isolate_search_index();
+    request::<App, _, _>(|request, ctx| async move {
+        let make = async |body: Value| {
+            let created: Value = request.post("/api/plans").json(&body).await.json();
+            created["pid"].as_str().expect("pid").to_string()
+        };
+        let main = make(json!({ "name": "Record survivor" })).await;
+        let duplicate = make(json!({ "name": "Record duplicate" })).await;
+        sqlx::raw_sql("ALTER TABLE merge_records RENAME TO merge_records_au80")
+            .execute(project_portfolio_management::db::pool(&ctx))
+            .await
+            .expect("rename");
+        let refused = request
+            .post("/api/plans/merge")
+            .json(&json!({ "main_pid": main, "duplicate_pid": duplicate }))
+            .await;
+        sqlx::raw_sql("ALTER TABLE merge_records_au80 RENAME TO merge_records")
+            .execute(project_portfolio_management::db::pool(&ctx))
+            .await
+            .expect("rename back");
+        assert!(!refused.status_code().is_success(), "{}", refused.text());
+        assert_eq!(
+            request
+                .get(&format!("/api/plans/{duplicate}"))
+                .await
+                .status_code(),
+            200,
+            "the duplicate is still there"
+        );
+    })
+    .await;
+}

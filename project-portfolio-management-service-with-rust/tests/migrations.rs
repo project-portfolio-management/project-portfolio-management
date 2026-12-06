@@ -9,7 +9,9 @@
 //! `cargo test --test main migrations:: -- --ignored --test-threads=1`.
 
 use project_portfolio_management_migration::{self as migrations, Bridged, Error, MIGRATOR};
+use sqlx::postgres::{PgConnectOptions, PgPoolOptions};
 use sqlx::{AssertSqlSafe, PgPool};
+use std::str::FromStr;
 
 /// The server's own database, from which the throwaway ones are made.
 fn server_url() -> String {
@@ -677,4 +679,92 @@ async fn cli_db_commands_health_and_background_queue_context() {
 
     let _ = std::fs::remove_dir_all(&search_path);
     db.drop_it().await;
+}
+
+/// A pool of one connection on `scratch` with a `statement_timeout` of 200 ms, as a service's has its own.
+async fn limited_to_200ms(scratch: &Scratch) -> PgPool {
+    PgPoolOptions::new()
+        .max_connections(1)
+        .connect_with(
+            PgConnectOptions::from_str(&with_database(&server_url(), &scratch.name))
+                .expect("a database URL")
+                .options([("statement_timeout", "200")]),
+        )
+        .await
+        .expect("connect with a limit")
+}
+
+/// AU-67: the statement limit bounds a request's statements, not a migration's, here made to wait for another
+/// process's migration lock for longer than the limit. The pool's connections keep their limit.
+#[tokio::test]
+#[ignore = "requires PostgreSQL (DB_URL) and the right to create a database"]
+async fn the_statement_timeout_does_not_apply_to_migrations() {
+    use sqlx::migrate::Migrate;
+    let scratch = Scratch::new().await;
+    migrations::up(&scratch.pool).await.expect("migrate");
+    let limited = limited_to_200ms(&scratch).await;
+    let mut holder = scratch.pool.acquire().await.expect("acquire");
+    holder.lock().await.expect("take the migration lock");
+    // Release it once the runner has waited well past the limit (or give up, if it was cancelled).
+    let release = async {
+        let started = std::time::Instant::now();
+        while started.elapsed() < std::time::Duration::from_secs(5) {
+            let waited: bool = sqlx::query_scalar(
+                "SELECT EXISTS (SELECT 1 FROM pg_stat_activity WHERE datname = current_database()
+                 AND wait_event = 'advisory' AND query_start < now() - interval '500 milliseconds')",
+            )
+            .fetch_one(&scratch.pool)
+            .await
+            .expect("look for the waiter");
+            if waited {
+                break;
+            }
+            tokio::task::yield_now().await;
+        }
+        holder.unlock().await.expect("release");
+    };
+    let (up, ()) = tokio::join!(migrations::up(&limited), release);
+    up.expect("migrations wait past the statement limit");
+
+    let after: String = sqlx::query_scalar("SHOW statement_timeout")
+        .fetch_one(&limited)
+        .await
+        .expect("show");
+    assert_eq!(after, "200ms", "the pool's connections keep their limit");
+    limited.close().await;
+    drop(holder);
+    scratch.drop_it().await;
+}
+
+/// AU-67: a migration waiting for a table another transaction holds still gives up after the limit, so the service's
+/// own statements do not stay queued behind it.
+#[tokio::test]
+#[ignore = "requires PostgreSQL (DB_URL) and the right to create a database"]
+async fn the_statement_timeout_still_bounds_a_migrations_wait_for_a_table() {
+    let scratch = Scratch::new().await;
+    migrations::up(&scratch.pool).await.expect("migrate");
+    // Back to before the migration that indexes `plans`.
+    let since = MIGRATOR
+        .iter()
+        .filter(|m| m.migration_type.is_up_migration() && m.version >= 20_261_204_000_122)
+        .count();
+    migrations::down(&scratch.pool, u32::try_from(since).expect("a few"))
+        .await
+        .expect("roll back");
+    let limited = limited_to_200ms(&scratch).await;
+    let mut holder = scratch.pool.begin().await.expect("begin");
+    sqlx::query("LOCK TABLE plans IN ACCESS EXCLUSIVE MODE")
+        .execute(&mut *holder)
+        .await
+        .expect("hold the table");
+    let gave_up =
+        tokio::time::timeout(std::time::Duration::from_secs(10), migrations::up(&limited))
+            .await
+            .expect("the wait is bounded")
+            .expect_err("the table is held");
+    assert!(gave_up.to_string().contains("lock timeout"), "{gave_up}");
+    holder.rollback().await.expect("release");
+    migrations::up(&limited).await.expect("then it runs");
+    limited.close().await;
+    scratch.drop_it().await;
 }

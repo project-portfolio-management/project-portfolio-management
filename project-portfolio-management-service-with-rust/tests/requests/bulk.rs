@@ -378,6 +378,56 @@ async fn export_masks_by_default_and_a_zero_row_export_is_still_audited() {
     unsafe { std::env::remove_var("PROJECT_PORTFOLIO_MANAGEMENT_ARTIFACT_DIR") };
 }
 
+/// AU-31: the default export is the redacted one; importing it again must not store the redaction.
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (DB_URL); run with `cargo test -- --ignored`"]
+async fn re_importing_a_masked_export_keeps_what_was_hidden() {
+    super::isolate_search_index();
+    let dir = tempfile::tempdir().expect("tempdir");
+    // SAFETY: `#[serial]` — nothing else runs while this is set.
+    unsafe { std::env::set_var("PROJECT_PORTFOLIO_MANAGEMENT_ARTIFACT_DIR", dir.path()) };
+    request::<App, _, _>(|request, _ctx| async move {
+        let plan = json!({ "kind": "Project", "name": "Round trip through the mask",
+                           "lead_ref": "person:3f2c6b7e-0000-4000-8000-000000000001",
+                           "owner_org_id": "organization:3f2c6b7e-0000-4000-8000-0000000000aa",
+                           "owner_org_name": "Acme Corporation Ltd" });
+        let made: Value = request.post("/api/plans").json(&plan).await.json();
+        let pid = made["pid"].as_str().expect("pid").to_string();
+        let exported: Value = request
+            .post("/api/plans/export")
+            .json(&json!({ "name_like": "Round trip through" }))
+            .await
+            .json();
+        let eid = exported["job_id"].as_str().expect("job id").to_string();
+        let file = request
+            .get(&format!("/api/plans/export/{eid}/download"))
+            .await
+            .text();
+        assert!(file.contains('*'), "the default export is masked: {file}");
+
+        // A phase in the row changes nothing either (AU-33), so the plan is unchanged, not "updated".
+        let mut row: Value = serde_json::from_str(file.trim()).expect("one exported row");
+        let target = if row.get("data").is_some() {
+            &mut row["data"]
+        } else {
+            &mut row
+        };
+        target["phase"] = json!("Closing");
+        let file = row.to_string();
+
+        let (code, run) = import(&request, "jsonl", &file, None, "review").await;
+        assert_eq!(code, 202, "{run}");
+        let j = job(&request, run["job_id"].as_str().expect("job id")).await;
+        assert_eq!(j["counts"]["unchanged"], 1, "{j}");
+        let after: Value = request.get(&format!("/api/plans/{pid}")).await.json();
+        for field in ["lead_ref", "owner_org_id", "owner_org_name"] {
+            assert_eq!(after[field], plan[field], "{field}");
+        }
+    })
+    .await;
+}
+
 #[tokio::test]
 #[serial]
 #[ignore = "requires PostgreSQL (DB_URL); run with `cargo test -- --ignored`"]

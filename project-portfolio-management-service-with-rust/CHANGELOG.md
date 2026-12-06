@@ -9,6 +9,533 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Fixed — a goal edit no longer overwrites a reparenting made meanwhile (AU-80, last part, 2026-12-06)
+
+- Adding, replacing or removing a goal wrote the whole plan as it was read, so a reparenting (or any other edit) committed
+  since was overwritten. The goals are now put onto the plan as it is once locked. A test that holds a reparenting open
+  failed first (the parent came back empty).
+- **Not done:** the goal list itself is still last write wins unless the caller sends `If-Match` (as before). AU-80 is now
+  done. Not run in CI.
+
+### Fixed — a bulk-import update no longer overwrites a reparenting made meanwhile (AU-80, part, 2026-12-06)
+
+- An imported row that kept the parent it read wrote the whole payload, so a reparenting committed since was
+  overwritten. It now locks the plan, reads its parent again, and fails the row with `moved` ("the plan was moved while the
+  import ran; import the row again"). A test that holds a reparenting open failed first.
+- **Not done:** the goals writer (the last part of AU-80). A row that fails this way is a failed row in the report, not
+  retried. Not run in CI.
+
+### Fixed — the merge record is written inside the merge (AU-80, part, 2026-12-06)
+
+- The record of a merge (who, why, what was carried over) was written after the merge committed, and a failure was only
+  logged, so a merge could stand with no record, which the auditor view reports as a finding. It is now written in the
+  merge's transaction: one that cannot be written refuses the merge and changes nothing. A test that renames the table
+  failed first (the merge went through).
+- **Not done:** a bulk-import update that keeps the parent, and the goals writer (the rest of AU-80). Not run in CI.
+
+### Fixed — a plain edit no longer overwrites a reparenting made meanwhile (AU-80, part, 2026-12-06)
+
+- `PUT /api/plans/{pid}` that keeps the parent it read wrote the whole payload, so a reparenting committed since it was
+  read was overwritten (and could close a loop with a third write). The edit now locks the plan, reads its parent again,
+  and answers `409` ("the plan was moved while you edited it") if it changed. A test that holds a reparenting open failed
+  first (the edit answered `200`). The two automations that write a plan (AU-76) read it under the same row lock now.
+- **Not done:** a bulk import update that keeps the parent, and the goals writer, still write a stale payload; the merge
+  record is still written outside the merge's transaction. `tests/reparent_lock.rs`'s waiting check now also counts a
+  row-lock wait. Not run in CI.
+
+### Fixed — an actual cost and an estimate that do not add no longer read as no estimate (AU-68, 2026-12-06)
+
+- A plan whose actual cost and estimate to complete each fit a number but not together got an estimate to complete with no
+  estimate at completion and `absent: null`, which a roll-up then added as zero. `financials::forecast` now gives no
+  forecast (the route's `500`, the rule for every other sum that does not fit, RCA-IN-6). A unit test failed first. One
+  older test that expected an answer here was changed to expect none.
+- **Not done:** sums across plans that overflow still answer `500` (the standing rule in the spec), not a figure with a
+  note; AU-68 had asked for the forecast and earned-value roll-ups, portfolio money and director pack drafting to be
+  looked at, and I did not change them. Not tried through the routes, only the domain function. Not run in CI.
+
+### Fixed — a merge no longer drops the survivor's place in the tree (AU-82, 2026-12-06)
+
+- A survivor that sat under the duplicate lost its parent (it became a root) instead of taking the duplicate's own parent.
+  The parent is now chosen from the survivor's, then the duplicate's, skipping the duplicate itself, the survivor itself
+  and any that would close a loop. A test failed first.
+- A merge whose duplicate sat under a plan below the survivor was refused as a loop; it now goes ahead and the survivor
+  keeps its place. `tests/reparent_lock.rs` expected the `422` and was changed on purpose; the lock check itself is
+  unchanged and the test still shows no loop.
+- **Not done:** the duplicate's children are still not moved to the survivor (AU-64, an owner decision). Not run in CI.
+
+### Fixed — an edit that leaves translations alone no longer erases unreadable ones (AU-79, 2026-12-06)
+
+- Editing a roadmap category (or a plan's roadmap family colour) without giving translations wrote the stored ones back
+  after reading them, and ones that could not be read (for example a value that is not text) were written back empty.
+  They are now left as stored. A test on a category failed first.
+- **Not done:** the family path has the same change but no test of its own; the data has to be damaged by hand to show
+  it (the table only checks that it holds an object). Not run in CI.
+
+### Fixed — the label and date automations write as an edit does (AU-76, 2026-12-06)
+
+- `add_label` and `shift_dependents` read a plan, changed their copy and wrote it back with no lock, so a concurrent
+  edit could be overwritten; and they wrote no `updated` audit row, event or search update. They now lock the plan, write
+  through the edit path and publish after commit. A test that expects the `updated` row failed first.
+- **Not done:** the lost-update race itself has no test (it needs two requests interleaved); only the audit row is
+  tested. A dependent's shift now writes an `updated` row beside its `automation_shifted_dependent` one. The other
+  automation actions were not re-read for the same pattern. Not run in CI.
+
+### Fixed — an export and a ledger reconcile no longer answer success when a visibility lookup fails (AU-83, 2026-12-06)
+
+- `POST /api/plans/export` queued a job for no plans, and `POST /api/ledger/reconcile` listed every code as unmatched, when the
+  lookup of who may see a plan failed. Both now answer `503` (`unavailable`); the export checks before it queues, so no
+  job exists. A test that renames a table failed first.
+- **Not done:** the list of read-by-`POST` routes is by hand, with no census; other routes may read this way. Not tried
+  against a real database fault, only a renamed table.
+
+### Fixed — bulk import took its duplicate candidates before dropping hidden ones (AU-70, 2026-12-06)
+
+- A keyless import row was scored against the index's best 50 candidates and the hidden ones dropped afterwards, so
+  50 or more private plans ranking above a visible duplicate let the row be created beside it. Hidden ones are now
+  dropped first, as `check-duplicates` does since AU-58 (up to 2,000 candidates read). The scan is as long as the limit plus the
+  number of hidden plans, so an import with none pays no more than before. A real-token test with 51 private plans
+  failed first.
+- **Not done:** a duplicate behind more than 2,000 hidden candidates is still not found, and nothing says so. The
+  hidden set is the one recorded when the import was queued, as before. Not tried with a large import or on
+  the review queue's confirm path.
+
+### Fixed — a failed visibility lookup in a duplicate check answered 200 (AU-69, 2026-12-06)
+
+- `POST /api/plans/check-duplicates` reads by `POST`, so the `503` a failed visibility lookup brings to a `GET` did not reach
+  it: it answered `200` with fewer hits or none, which reads as "no duplicates". It now answers `503`. A test failed
+  first.
+- The fault check now sits inside the idempotency layer: a short answer to a request with an `Idempotency-Key` was
+  stored and replayed after the fault was over (a retry got the empty answer). A test failed first.
+- **Not done:** two other routes that read by `POST` still answer success with less when a lookup fails: `POST
+  /api/plans/export` (a job for no plans) and `POST /api/ledger/reconcile` (every code unmatched) (AU-83), and the
+  bulk import's duplicate check, which runs in a job (AU-70). The route list in the middleware is by hand, with no
+  census. Not tried against a real database fault, only a renamed table.
+
+### Fixed — a child could not be merged into its parent (AU-73, 2026-12-06)
+
+- Merging a plan into its own parentless parent took the child's parent, which is the survivor itself, and was then
+  refused as a loop (422). The survivor now keeps no parent in that case, as it already did when the duplicate was
+  its parent. A test failed first.
+- A test of an earlier wave (`coverage_wave7`) expected the old `422` for this merge, and its assertion was removed;
+  the new test covers the case.
+- **Not done:** when the parent is cleared, the duplicate's own parent is not taken in its place; a duplicate whose
+  parent is a descendant of the survivor is still refused as a loop; the duplicate's children are not re-homed
+  (AU-64). The UI merge screen was not changed or tried (AU-82).
+
+### Fixed — three text limits counted bytes, not characters (AU-77, 2026-12-06)
+
+- Proposal text fields, a review's comment and an automation's notification message refused accented or non-Latin text
+  at about half the limit the error named (1024 "characters"). They now count characters. A test failed first
+  (1025 two-byte characters were accepted as 1024 was refused).
+- **Not done:** about 35 other checks of user text still count bytes against a limit named in characters (AU-81), so
+  they refuse accented or non-Latin text early. Not tried with right-to-left or combining text, where a character is
+  not a letter. No database column counts bytes.
+
+### Fixed — merge and bulk update could close a containment loop (AU-75, 2026-12-06)
+
+- A merge and a bulk-import update that changes a plan's parent checked for a loop and then wrote, without the lock an
+  edit takes, so two such writes at once could put two plans inside each other. They now check and write under that
+  lock. A test that holds the lock and reparents a plan failed first for both.
+- **Behaviour change:** a merge is now one transaction under the default (in-memory) event transport too, so a failed
+  audit row fails the merge; before, it was logged and the merge stood.
+- A merge also reads both plans again once it holds the lock, so an edit made while it waited is not overwritten, and
+  merging a plan already merged or deleted is a `404`. Every merge now waits for the one reparenting lock.
+- The guard that no handler uses the pool while it holds a transaction now ends its scan where the transaction is
+  returned or passed on by value; it was not otherwise loosened.
+- **Not done:** a writer that leaves the parent as it read it still checks and writes outside the lock, so a
+  reparenting made at the same moment can be overwritten: a plain edit, a bulk-import update that keeps the parent,
+  goals, and the label and date automations (AU-80, AU-76). The merge record is written after the merge and is not in
+  its transaction. One request test (an attachment upload at the size cap) failed once in the full run under heavy
+  machine load and passed three times alone; its cause is not known. Plans already in a loop are not found. Not tried under real load
+  or with two service instances.
+
+### Fixed — a re-import erased what it could not read (AU-78, 2026-12-06)
+
+- Re-importing an MS Project, Jira or Asana file overwrote an existing task's dates, duration, constraint or deadline
+  with nothing when the file's value was not understood or was refused. The stored value now stays, and an MS Project
+  value that was dropped without a word is now reported. A test failed first.
+- **Behaviour change:** where the file carries a hard constraint the caller may not set, or an as-late-as-possible
+  one, the stored constraint is now kept, not removed.
+- **Not done:** values already erased are not recovered. A value the file simply leaves out is still cleared; whether
+  it should be is a product decision. A parent still follows the file's outline. Where one of a start and duration is not understood, neither is updated. Not
+  tried with real exports.
+
+### Fixed — shifting dependent plans erased partial dates (AU-74, 2026-12-06)
+
+- The `shift_dependents` automation wrote back nothing for a date it could not read, such as `2026-05`. Such a date
+  now stays as written, and a successor with no date it can read is not written or counted as moved. A test failed
+  first.
+- **Not done:** dates already erased are not recovered. Where only one of two dates can be read, only that one moves
+  (which can leave the start after the end), and nobody is told the other did not. The automation still writes its own copy of the plan (AU-76).
+
+### Fixed — two writers could save a plan an edit refuses (AU-72, 2026-12-06)
+
+- Promoting a proposal stored its whole summary as a keyword, even blank or past a keyword's 512 characters; such a
+  summary now stays on the proposal alone, and the promoted plan is checked as a new plan is.
+- The `add_label` automation could take a plan past 256 tags; it now records a failed run. Tests failed first.
+- **Not done:** plans already saved this way are not found or repaired. The label automation still writes its own
+  copy of the plan, so it can overwrite an edit made at the same moment (AU-76). A review reading the other writers of a
+  plan's payload found no other that skips create's field checks; two related faults are AU-74 and AU-75.
+
+### Fixed — the statement limit stopped migrations (AU-67, 2026-12-06)
+
+- `DB_STATEMENT_TIMEOUT_MS` (30 s in the shipped Compose file) also bounded the migration runner, so a long migration,
+  or waiting for another replica's, failed the start. The runner's connection now has no `statement_timeout` and is
+  closed afterwards. The limit still bounds each wait for a busy table, as the runner's `lock_timeout`, so the
+  service's statements do not stay queued behind a blocked migration. Tests failed first; this was also why the
+  `statement_timeout` test failed now and then.
+- **Behaviour change:** a `statement_timeout` set on the database role no longer stops a migration either.
+- **Not done:** with no limit set (`0`), a blocked migration waits as long as before. Not tried with a long real
+  migration, two replicas or a connection pooler.
+
+### Fixed — a merge could save a plan past the list caps (AU-59, 2026-12-05)
+
+- `POST /api/plans/merge` saved the combined lists unchecked, so the survivor could exceed what an edit and the duplicate
+  check accept. Such a merge now answers `422` naming the field, and neither plan changes. A test failed first.
+- **Not done:** plans already merged past a cap are not found or repaired. A plan that was already invalid usually
+  cannot now be merged, as survivor or duplicate, until it is fixed; nor can a duplicate whose name is over 512
+  characters. The test covers one list cap; the others use the same check. **The merge screen does not say which field:**
+  it shows only that something entered is not accepted (AU-71). It was not tried in a browser.
+
+### Fixed — hidden plans used up the duplicate check's candidates (AU-58, 2026-12-05)
+
+- `POST /api/plans/check-duplicates` took the search index's first 200 candidates and then dropped the ones the caller
+  may not read, so enough hidden plans ranking higher left a visible duplicate unfound. It now takes the first 200 the
+  caller can see, reading at most 2,000. A test failed first.
+- **Not done:** past 2,000 candidates a duplicate is still not found, and nothing says so. The test covers private
+  plans, not marked or policy-denied ones, which share the filter. Every check now asks the index for up to 2,000
+  candidates, and one with fewer than 200 visible reads up to ten batches from the database; neither was timed,
+  and nothing was tried against a running service.
+
+### Changed — `aws-lc-rs` wherever this crate chooses the provider (PQC-13, 2026-12-05)
+
+- `lettre`, the direct `rustls` entry and the test-only `testcontainers` no longer select `ring`. A test reads the
+  manifest.
+- **Not done:** `ring` is not removed. axa (with sqlx), `authentication-verifier`, `jsonwebtoken`, `rusty_paseto` and,
+  with the `keycloak` feature, `axum-keycloak-auth` still bring it, and the database connection and OIDC and
+  Keycloak signature checks still use it. `jsonwebtoken` is this crate's own pinned dependency too. No SMTP server was sent to over TLS, and the tests that need containers were not run.
+
+### Fixed — one stored oversized baseline failed other views (AU-57, 2026-12-05)
+
+- A budget baseline whose periods total more than the service can hold (storable before AU-39 refused it) made the
+  plan's financial forecast, the forecast roll-up, the tolerance board, portfolio money and director pack drafting
+  answer `500`. Now the forecast says `absent: unreadable_baseline` with no estimate, roll-ups leave the plan out of
+  their rows and count it, and the cost tolerance is `unknown` with the reason. Tests (the service one failed before).
+- **Not done:** the stored baseline is not repaired; budget lines or costs that overflow on their own still answer
+  `500`, as do sums across plans that overflow (AU-68). The plan left out takes its actual spend out of those rows too. The tolerance task and the other readers of baselines not named here were not exercised with such a baseline.
+
+### Fixed — a CSV report run did not say it had stopped (AU-56, 2026-12-05)
+
+- A saved report run reads the newest 1,000 plans; only the JSON body said so. A run that stopped now sends
+  `x-report-truncated: true`, a CSV download is named `…-truncated.csv`, and the file a scheduled run stores (CSV or
+  JSON) ends `-truncated`. Test in `tests/report_limits.rs` (failed before).
+- A long report name is now cut short rather than the ending, and a `/` or `\` in it no longer drops what comes
+  before it, in these downloads and in every scheduled run's file name (found in review).
+- **Not done:** the schedule's own listing does not say it, nor does the interface's CSV link beyond the file's name.
+  The web interface's proxy does not pass the new header on.
+
+### Fixed — a task update from a stale copy overwrote newer values (AU-40, 2026-12-05)
+
+- The task list, a single task and the answers of create, update and move now carry `edit_tag`, a digest of the fields `PUT …/tasks/{t_pid}` writes. Sent back as
+  `If-Match`, a task changed since is refused with `412` and nothing written; the row is locked for the comparison.
+  A status move or schedule edit does not change the tag. A stale copy is told so before the rest of its body is
+  judged. Database test, with the change landing while the update waits (failed before).
+- **Not done:** `If-Match` is optional, so a client that sends none still overwrites. Only this route: other task
+  writers do not take it. Checks made before the update (parent, due date against links) still use the earlier read. A plan read with
+  `?include=tasks` carries no tag. The tag is weak and compared weakly, as the goals routes do.
+
+### Fixed — a merged-in name could be out of the matcher's reach (AU-46, 2026-12-05)
+
+- A merge appended the duplicate's name after the survivor's other alternate names. It is now put first, also when the
+  survivor already listed it further down. Unit test (failed before).
+- **Not done:** the matcher still compares only the first 16 alternate names with another record's, so older former
+  names move down with each merge. The duplicate's own alternate names are still appended. Survivors merged earlier are
+  not reordered. The limit applies only once the service takes a matcher with AU-15.
+
+### Fixed — matching took plans that create refuses (AU-45, 2026-12-05)
+
+- `POST /api/plans/match` and `/check-duplicates` did not validate their bodies, so lists of any length reached the
+  matcher, whose cost grows with them. Both now make create's field checks and answer `422`, naming the place for
+  `match`. A match takes at most 1000 candidates. A custom identifier scheme or relation name, which the matcher also
+  reads, is now capped at 512 characters, on create and edit too. Tests (the request test failed before at
+  check-duplicates, the cap's unit test before the cap).
+- **Behaviour change:** a caller sending a blank name or an oversized field now gets `422`, including a duplicate check
+  of a plan stored before a rule existed, or of a survivor whose merged lists exceed a cap (merge does not validate
+  what it unions: AU-59). Creating or editing with a longer custom name is now refused.
+- **Not done:** the cost of the largest permitted request was not measured, and matching still runs on the request's
+  thread. Error messages still quote some of the caller's own values in full, as create's do. Create's other checks (parent,
+  containment cycle) do not apply. The match half was not run against the old code.
+
+### Fixed — a placeholder code could update an unrelated plan on import (AU-44, 2026-12-05)
+
+- Bulk import formed its `(owner, code)` key from any non-blank code, so rows coded `--` under one owner updated one
+  another's plan. A code with no letter or digit is no longer a key. Unit test (failed before).
+- **Behaviour change:** such a row with no `pid` or external identifier is now keyless (held for review as a probable
+  duplicate, or created), so importing the same file again can create duplicates.
+- **Not done:** plans already overwritten are not repaired. No request test of the whole import. An owner of only
+  zero-width characters still counts as an owner.
+
+### Fixed — hidden rows used up four more row limits (AU-38, 2026-12-05)
+
+- The release register (200), capacity commitments (1,000) and the duplicate-demand check (newest 1,000 plans) took
+  their rows first and removed hidden plans afterwards. Hidden plans, and for commitments another organization's rows,
+  are now left out in the query, and deleted plans' commitments. The role drill-down (500 tasks) reads the tasks of private
+  and deleted plans last; `omitted_unreadable` now counts only those among the 500 read, so it falls when visible tasks
+  fill the limit. Request test with more hidden rows than each limit (failed before at the drill-down).
+- **Not done:** only the drill-down's failure was seen before the fix; the other three were not run against the old code.
+  Plans refused only by an attribute policy still count towards the drill-down's and commitments' limits (the release
+  register and duplicate check apply no attribute policy, as before). The release register,
+  commitments (which keep the **earliest** months) and the duplicate check still do not say when they stop. The
+  organization filter on commitments was not tested with more rows than the limit. `check-duplicates` takes its search
+  candidates before filtering (AU-58).
+
+### Fixed — a currency could vanish from earned value (AU-39, 2026-12-05)
+
+- A budget baseline whose periods total more than the service can hold was accepted, then left out of the earned-value
+  figures, snapshots and roll-ups without a word (and the S-curve answered 500). It is now refused, and a stored one is
+  named (`unreadable_currencies`, `plans_with_a_currency_left_out`, performance `unreadable_baseline`). The forecast
+  still answers for the other currencies. Request test (failed before).
+- **Not done:** stored baselines of this kind are not repaired. The plan's financial forecast, the portfolio forecasts, the
+  tolerance board and, where the baseline is a plan's newest, drafting a director pack can still fail on one (AU-57). A baseline with no periods (which the API does not create) was not
+  tested; nor was the director pack's section.
+
+### Fixed — utilization and saved report runs stopped at a limit without saying (AU-37, 2026-12-05)
+
+- `GET /api/capacity/utilization` and `GET /api/reports/{pid}/run` (listed and grouped) now answer `truncated`: more
+  than 5,000 time entries or non-working periods, or older plans than the newest 1,000. Request test (failed before).
+- The task also named resource-plan allocations: they are read without any limit, so nothing changed there.
+- **Not done:** nothing pages. A CSV run does not say, nor does a scheduled run's stored CSV file (a scheduled JSON file does) (AU-56). The non-working-period
+  limit alone was not tested. The new ordering by id of utilization's reads was not timed on a large estate.
+
+### Fixed — two plan limits that left plans out without saying (AU-35, 2026-12-05)
+
+- `GET /api/tpc` took the newest 1,000 *observations*, so a plan observed often pushed others out of the ranking. It now
+  takes each plan's newest observation, then at most 1,000 plans, and answers `truncated`. Request test (failed before).
+- The flow-metrics refresh read the first 1,000 plans in no order, tasks or not. It now reads plans with tasks in `pid`
+  order and publishes `ppm_flow_plans_unscanned`.
+- **Not done:** neither pages: plans past a limit are still not ranked or measured; while the plans do not change, the
+  same ones are left out of every metrics refresh. The new queries were not timed on a large estate, and the triage reads
+  the whole observation history each time. (That the triage ranked soft-deleted plans is fixed above, AU-55.)
+
+### Fixed — an edit could change or drop a plan's phase (AU-33, 2026-12-05)
+
+- `PUT`, bulk import and the other edits wrote whatever `phase` the payload held, or none, while the phase column and
+  history stayed. The payload now keeps the row's phase; a different value sent is ignored without an error. A plan
+  already out of step is put right the next time it is edited, from its column. Request test (failed before).
+- **Not done:** plans created with a `phase` in the payload still have no column value or history (AU-53). An edit racing a phase move was not
+  covered (AU-2). Plans not edited again are not repaired.
+
+### Fixed — deleted plans still counted in portfolio totals (AU-65, 2026-12-05)
+
+- A deleted plan's records stayed in the dashboard, capacity and utilization, budget exposure and variance, the risk,
+  security, compliance and technical-debt registers, blocked tasks, the milestone calendar and flow, delivery metrics
+  and releases, workload, controls coverage, benefits, alignment, dependency risk, time reports, resource hours and new
+  estate snapshots. Time reports and resource hours already left them out of the figures; its entries no longer use up
+  their row limit, and time reports no longer count them as ones the caller may not read.
+- A differential test (failed before) compares the aggregate routes with and without a plan that was added and then
+  deleted. History (audit, events, decisions) still shows what happened.
+- Records stranded on a merged duplicate (AU-64: tasks, and also its risks, budget lines and benefits, which merge
+  does not move) now drop out of these views too.
+- Views over past periods (releases, delivery metrics, capacity for past dates, time reports) now leave a deleted plan
+  out of the past as well. Snapshots already stored are not rewritten.
+- **Not done:** only what the test's data reaches is shown to be right, and dependency edges to a deleted plan are not
+  seeded. Documents, reviews, compliance findings and the board pack still name a deleted plan; leveling still treats
+  its bookings as load, the milestone-due sweep still selects its milestones, and your weekly timesheet still counts
+  its entries as unreadable (AU-66).
+
+### Known — merge leaves the duplicate's tasks behind (AU-64, 2026-12-05)
+
+- The specification says merge re-homes the duplicate's tasks and issues. It does not: they stay with the deleted
+  duplicate and are listed on neither plan. Reproduced for a task with a temporary test, since removed; issues by reading.
+  A stranded task can still be moved with `POST /api/tasks/move`; read the warnings in `tasks.md` first. **Not fixed**; it needs decisions (`tasks.md`).
+
+### Fixed — the triage ranking offered deleted plans (AU-55, 2026-12-05)
+
+- `GET /api/tpc` ranked, or listed as excluded, plans that had been deleted. A request test (failed before).
+- The per-plan TPC routes already refuse a deleted plan (read, not tested).
+- **Not done:** other portfolio views were not audited. Observations of deleted plans are kept, including those of a
+  plan merged into another: they are not carried to the survivor (AU-64).
+
+### Fixed — two ways a mask still got through (AU-52, part, 2026-12-05)
+
+- A bulk import by someone shown only masked records removed the lead of a plan with no redacted owner to recognise.
+  Which stages the requester reads in full is now recorded with the job (a request test, failed before). A redacted
+  owner with outer spaces, in a `PUT` or a JSONL row, was stored as the owner; spaces are now ignored (unit test, failed
+  before; no request test). CSV cells were already trimmed, so the CSV case AU-31 and AU-52 named did not exist, short of
+  a stored owner that itself has outer spaces.
+- **Not done:** a full reader's `PUT` of a masked view that has no redacted owner still removes the lead, as it cannot
+  be told from a removal; a create with redacted values and a redacted row matched only by owner and code store them
+  (a decision, AU-52). Import jobs queued before this behave as before. A decision that changes between the request and
+  the run is not re-read.
+
+### Fixed — saving a masked view stored the mask (AU-31, 2026-12-05)
+
+- A caller shown the masked record who saved it removed the lead and stored the redacted owner. So did importing a bulk
+  export, whose default profile is masked. Redacted owner values are now kept; so is an omitted lead when the body
+  carries a redacted owner, or on `PUT` when the caller is shown the masked record. Unit, request and bulk-import tests
+  (failed before).
+- **Not done:** records already saved this way are not repaired. Without a redacted owner to recognise, a bulk row, or a
+  `PUT` by a full reader, that omits the lead still removes it, also when the importer is only shown masked records
+  (AU-52). A create with redacted values, a redacted row matched only by owner and code, and a CSV cell differing from
+  the mask in outer spaces are stored as sent (AU-52). A caller who only sees the masked record cannot remove a lead.
+  Other people references were not examined.
+
+### Fixed — a must-finish-on pin slipped a week on an assignee's calendar (AU-8, 2026-12-05)
+
+- The pin was turned into a start on the plan calendar and then placed forward on the assignee's, so it could end after
+  the date without a flag. It is now scheduled backwards on the assignee's calendar, and `hard_conflict` is set when the
+  work cannot end on that day. Tested with a Monday-only assignee, a day they never work and a late earliest start
+  (failed before), and an assignee's deadline, which AU-9 had left untested. A finish-to-finish link to such a pin is judged by the finish.
+- **Not done:** a zero-duration milestone on a day its assignee does not work is not flagged. Must-start-on on an
+  assignee's calendar was not examined. Not tested through the service's calendar loading. The interface still labels every conflict "overrides its
+  predecessors" (AU-42). Work with more days than the calendar has had since 1970 can be misplaced without a flag.
+
+### Fixed — a weekend or holiday deadline counted as the next working day (AU-9, 2026-12-05)
+
+- A deadline, finish-no-later-than, start-no-later-than or must-finish-on date on a day nobody works now means the last
+  working day before it. Tested with a task and a milestone, a holiday, and an ordinary day (failed before).
+- **Behaviour change:** plans with such dates can now show negative float, and a must-finish-on pin lands on the earlier
+  day.
+- **Not done:** must-start-on still rounds forward. The bound's date is rounded on the plan calendar; late dates then
+  follow the assignee's own working days (the must-finish-on placement on them is AU-8, above).
+
+### Fixed — a project could finish before its own final milestone (AU-7, 2026-12-05)
+
+- The published project finish is now the latest published node finish. Leveling, the schedule-health checks and the
+  schedule-risk delay and on-time share compare positions, not that date; a final milestone and a task ending with it
+  both count as the finish; a buffered finish no longer starts a day early after a milestone. Tested in the domain
+  crate (finish, leveling, health, buffer and schedule-risk cases).
+- **A new limit:** work running through a final milestone's own date does not change the project's date, so measures
+  that compare dates (schedule tolerance, baseline variance, fever chart, what-if, critical chain, risk percentiles) do
+  not show that day (AU-41; it was visible before).
+- **Behaviour change:** a plan ending in a milestone that follows work now shows a finish one working day later than
+  before. Baselines already taken keep the old date, so variance, the schedule tolerance and the fever chart can show
+  one day of slip against them that is not new work.
+- **Not done:** a floating milestone's late finish can still read after the project finish. The buffer
+  endpoint has no test of its own with a milestone.
+
+### Fixed — task writers acting on a stale read (AU-27, 2026-12-05)
+
+- A handover could overwrite an assignment made after its freshness check; it now locks each holding as it reads it. A
+  bulk edit could put a previous assignee back when changing another field; an assignment setting could work from old
+  units, as could a schedule change; the assign action could record the wrong previous holder. Each now reads the task
+  under its row lock inside its transaction. One held-lock test with five cases, each seen failing without its fix.
+- **Not done:** something newly given to the person after the commit's check is not moved and does not refuse it. The
+  full task update (`PUT`) writes what the client sent, so a client's stale copy still wins (AU-40). Moves between
+  plans and imports were not examined. A deadlock between a handover and a writer of several rows was not tested
+  (PostgreSQL would refuse one of them).
+
+### Fixed — a half-saved earned-value snapshot, and failures counted as nothing (AU-25, 2026-12-05)
+
+- A plan's currencies were written one statement at a time, so a failure left some of the day's rows, and the daily pass
+  then took the plan as done. They now commit together. The pass counted a failing plan as zero rows; it now records the
+  others and ends with an error counting the failed plans and naming the first 10, which the scheduler logs. Deleted
+  plans are no longer swept. Tested with a refused second currency, by
+  request and by the pass (failed before).
+- **Not done:** days already left with only some currencies are not found or repaired (earned value and actual cost are
+  not dated at source). The figures are read before the transaction. Two snapshots of one plan at once were not tested. A currency whose figures cannot be computed (no periods, or a
+  total that does not fit) is still left out without an error (named since AU-39, above).
+
+### Fixed — hidden plans used up report row limits (AU-24, 2026-12-05)
+
+- The time report, utilization, resource-plan hours and saved report runs took their capped rows first and removed a
+  caller's hidden plans afterwards, so those rows could push visible ones out. Hidden plans are now left out in the
+  query. The effort roll-up gains `truncated` when it stops at 5,000 entries. Tested with more hidden rows than each
+  limit (failed before at the time report).
+- **Not done:** utilization, resource-plan allocations and saved report runs still stop at their limits without saying
+  so. Plans refused by an attribute policy rather than a private mark still count towards the limits. Absences are
+  capped as before. The interface does not show the new `truncated`. Releases, role tasks, capacity commitments and
+  the duplicate-demand check also limit before filtering visibility (AU-38). Not tested: handling marks, scheduled
+  report runs.
+
+### Fixed — a change request could get two baselines, or leave one unlinked (AU-23, 2026-12-05)
+
+- `POST …/change-requests/{cr}/baseline` checked "none yet" unlocked, took the baseline in one transaction and linked it
+  in another. It now does both, with their audit rows, in one, under the request's row lock. Baselines of one plan are
+  also taken one at a time, so the kept-baselines limit and the next version are read as they are. Tested with a refused
+  link and two simultaneous callers (failed before).
+- **Not done:** the schedule is still read just before that transaction, so an edit in between is not in the snapshot.
+  Baselines already left unlinked are not found or removed (they are append-only). The per-plan limit was not tested
+  under concurrency.
+
+### Fixed — a decision could be recorded and never applied (AU-22, 2026-12-05)
+
+- `decide` and `withdraw` committed the request first and applied it to the document version or process execution in a
+  second transaction; a failure between left the version `in_review` (or the process waiting) on a request nobody
+  could decide again. Both now commit together. The execution is locked before the request, the order `cancel` uses.
+- New `task reconcile_approvals` (dry run unless `apply:true`) repairs what is already stuck.
+- Behaviour change: when applying fails, the decision is refused (`500`) and stays `pending`.
+- Tested with database triggers that make the second step fail, for `decide` (failed before) and `withdraw`; the
+  request, approval, process and document suites, library and integration tests passed. **Not tested:** the lock order under
+  concurrency, the task against a stuck process execution (documents only) or through the command line.
+
+### Fixed — concurrent board moves (AU-21, 2026-12-05)
+
+- `PATCH …/tasks/{t_pid}` counted a capped column and read the task before its transaction, so two moves could both
+  take the last place and a move could overwrite a newer status, logging a transition from the old one. Moves on a
+  plan's board now take turns; the task and the count are read under that lock. A task that meanwhile took a third
+  status is `409` (already in the requested one: `200`); one that left the plan is `404`. Tested with the lock held by
+  the test (failed before); the request suites, library and integration tests and clippy passed.
+- **Not done:** bulk move, task relations and automation still write status from an earlier read, automation writes no
+  transition or audit row, and none of them applies a column limit (AU-36). The blocker check still runs before the lock.
+
+### Fixed — the unfunded-line list did not match its count (AU-10, 2026-12-04)
+
+- `listed_lines_with_no_funding_source` took lines of every year, and undated ones, in table order, while the count
+  beside it was for the financial year only. Both now use the year; the list is the earliest 100. Tested (failed
+  before). A director pack keeps the list computed when it was drafted: drafts and issued packs alike, until redrafted.
+- **Not done:** the cap of 100 itself is not tested.
+
+### Fixed — roll-ups could leave out parts of their own subtree (AU-5, 2026-12-04)
+
+- The forecast, time-based and flow-distribution roll-ups read the first 1,000 (distribution: 5,000) plans of the
+  whole table and walked what they got, so in a larger estate descendants went missing with `truncated: false`. They
+  now load the tree under the chosen plan level by level. New migration `20261204000122`: an index on
+  `plans (parent_pid)` for live plans. Tested with a three-plan tree after 5,100 others (failed before).
+- **Not done:** the same whole-table cap remains in the flow gauges (`flow_metrics`) and `GET /api/tpc`. Latency was not
+  measured; the index was not tried on a large database, and it is built without `CONCURRENTLY` (writes to `plans` wait).
+
+### Fixed — concurrent writes to one timesheet week (AU-4, 2026-12-04)
+
+- Submission, decision and a new time entry read the week's state before their transaction, so overlapping requests
+  could record two decisions or add time to a week just approved. All three now take a per-person, per-week advisory
+  lock and read under it. Tested by holding that lock while the three wait (the test failed before the change); the
+  298 request tests, the timesheet suites and the library tests passed.
+- **Not done:** weeks already affected are not found or repaired. Contention and latency were not measured.
+
+### Fixed — the published `Plan` request schema left out `phase` (AU-1, 2026-12-04)
+
+- The service already read it; the web client now sends it back on an edit. Not done: an edit that sends a different
+  phase still changes the payload and not the `phase` column (AU-33).
+
+### Fixed — gate approval and phase change left the integrity values stale (AU-3, 2026-12-04)
+
+- Both changed a field the record's hashes cover without rewriting them, so `GET /api/compliance/records/verify`
+  reported an untouched record as mismatched. Both now write the hashes and MAC from the locked row; phase change also
+  locks the row and checks the move again. Tested over the routes with and without a MAC key.
+- **Not done:** records already affected stay reported as mismatched until their next edit, which re-digests them
+  without any check, as every edit already did (AU-30). Two concurrent writers were not tested.
+  Plan edit, delete, merge and automation writes still start from an earlier read, so one that overlaps a gate
+  approval or phase change can still leave stale values (AU-2).
+
+### Changed — outbound TLS offers the post-quantum hybrid (PQC-1 to PQC-7, 2026-12-04)
+
+- The service installs rustls's `aws-lc-rs` provider (new `src/tls.rs`), so its HTTPS clients, `rediss://` and SMTP
+  STARTTLS offer `X25519MLKEM768` first and keep the classical groups. `ring` stays linked; `aws-lc-sys` is new and
+  needs a C compiler to build. The Compose PostgreSQL sets `ssl_groups`; `scripts/check-tls-group.sh` and a CI step
+  check it. A test holds the inventory of cryptographic crates (`spec/post-quantum-cryptography/inventory.md`).
+- Checked by hand: the built binary's `rediss://` connection and identity-key fetch sent a hybrid key share to
+  `openssl s_server`; the rebuilt database image agrees the hybrid and still takes X25519; the container image builds.
+- Tests run: clippy, the 1,452 library tests, the database-free integration tests, `cargo deny`, and the database suites on
+  PostgreSQL 18 from the new image: 296 of 297 request tests (one,
+  `requests::status_evidence::claims_cite_checked_sources_and_the_numbers_are_counted_as_published`, failed in the full run
+  and passed alone; cause not established, its message was not kept) and 102 of 102 others. Not run: the restore drill,
+  the load and chaos tests, the new CI step.
+- **Not done:** the database connection offers no hybrid (axa builds sqlx on `ring`; PQC-3); no metric of the group a
+  connection agreed; SMTP was not observed on the wire; the Fluvio relay sends event payloads
+  with no TLS (PQC-12); signatures are unchanged; no cryptographer has reviewed this.
+  Nothing here makes the service quantum-safe or compliant with anything.
+
 ### Added — a record that access was confirmed (RE-22)
 
 - `POST /api/access-review/confirmations` records that a named administrator looked at a standing grant and kept it; the access

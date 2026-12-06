@@ -159,7 +159,7 @@ async fn the_ticker_starts_only_when_configured_and_one_pass_runs_every_sweep() 
 #[serial]
 #[ignore = "requires PostgreSQL (DB_URL); run with `cargo test -- --ignored`"]
 async fn flow_metrics_read_plans_with_tasks_and_count_a_column_over_its_limit() {
-    use project_portfolio_management::flow_metrics::{refresh_with, spawn_every};
+    use project_portfolio_management::flow_metrics::{refresh_scanning, refresh_with, spawn_every};
     super::isolate_search_index();
     request::<App, _, _>(|request, ctx| async move {
         let plan = |name: &'static str| {
@@ -190,6 +190,31 @@ async fn flow_metrics_read_plans_with_tasks_and_count_a_column_over_its_limit() 
         let capped = refresh_with(&ctx, Some(&limits)).await.unwrap();
         assert_eq!(unlimited.suppressed_plans, capped.suppressed_plans);
         assert_eq!(unlimited.rows.len(), capped.rows.len());
+
+        // AU-35: a pass that cannot reach every plan with tasks says how many it left out, and plans without tasks do
+        // not use up its limit.
+        assert_eq!(unlimited.unscanned_plans, 0);
+        let second = plan("Flow with tasks, again").await;
+        request
+            .post(&format!("/api/plans/{second}/tasks"))
+            .json(&serde_json::json!({ "title": "One" }))
+            .await
+            .assert_status_success();
+        let all = refresh_scanning(&ctx, None, 10_000).await.unwrap();
+        assert_eq!(all.unscanned_plans, 0);
+        let one = refresh_scanning(&ctx, None, 1).await.unwrap();
+        let with_tasks: i64 = sqlx::query_scalar(
+            "SELECT count(*) FROM plans p WHERE p.deleted_at IS NULL
+             AND EXISTS (SELECT 1 FROM tasks t WHERE t.plan_pid = p.pid AND t.deleted_at IS NULL)",
+        )
+        .fetch_one(project_portfolio_management::db::pool(&ctx))
+        .await
+        .unwrap();
+        assert!(with_tasks >= 2);
+        assert_eq!(
+            one.unscanned_plans,
+            usize::try_from(with_tasks - 1).unwrap()
+        );
 
         // The loop refreshes at once on start, then every period.
         let ticking = spawn_every(&ctx, std::time::Duration::from_millis(20));

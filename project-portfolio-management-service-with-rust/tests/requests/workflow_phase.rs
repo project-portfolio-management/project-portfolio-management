@@ -329,3 +329,42 @@ async fn an_untouched_board_keeps_its_disclosed_classification() {
     })
     .await;
 }
+
+/// AU-33: only the phase route moves the phase. An edit that names another phase, or none, leaves the payload agreeing
+/// with the column and the transition log.
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (DB_URL); run with `cargo test -- --ignored`"]
+async fn an_edit_does_not_change_the_phase() {
+    super::isolate_search_index();
+    request::<App, _, _>(|request, _ctx| async move {
+        let plan = create_plan!(request, "Phase kept through edits");
+        request
+            .put(&format!("/api/plans/{plan}/phase"))
+            .json(&json!({ "phase": "initiating" }))
+            .await
+            .assert_status_ok();
+        for sent in [json!("Closing"), Value::Null] {
+            let mut edit: Value = request.get(&format!("/api/plans/{plan}")).await.json();
+            edit["phase"] = sent.clone();
+            edit["name"] = json!(format!("Edited with {sent}"));
+            request
+                .put(&format!("/api/plans/{plan}"))
+                .json(&edit)
+                .await
+                .assert_status_ok();
+            let after: Value = request.get(&format!("/api/plans/{plan}")).await.json();
+            assert_eq!(
+                after["name"], edit["name"],
+                "the rest of the edit is applied"
+            );
+            assert_eq!(after["phase"], "Initiating", "sent {sent}");
+            let history: Value = request
+                .get(&format!("/api/plans/{plan}/phase-history"))
+                .await
+                .json();
+            assert_eq!(history["current_phase"], "initiating", "sent {sent}");
+        }
+    })
+    .await;
+}

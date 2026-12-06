@@ -179,6 +179,7 @@ async fn export(
                 .and_then(constraint_of)
                 .zip(t.constraint_date),
             deadline: t.deadline,
+            unread: Vec::new(),
             notes: t.description.clone(),
         })
         .collect();

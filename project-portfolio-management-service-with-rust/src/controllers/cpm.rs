@@ -685,7 +685,7 @@ async fn plan_cpm(
         "ignored_edges": result.ignored_edges,
         "critical_chains": result.chains,
         "chains_truncated": result.chains_truncated,
-        "note": "Float is computed over the plan's tasks and the tasks of other plans they are linked to (cross_plan edges, external nodes, each on its own plan's calendar intersected with this one); a link to a plan you cannot read is left out of the calculation and shown only as a restricted edge, with nothing about the other side. Float is computed over the plan's tasks only, in business days of the plan calendar named above (a task whose assignee has their own calendar or recorded absences runs its work on the days both work). Negative float means a constraint or deadline cannot be met; a hard constraint (mso, mfo) overrides logic and a node it pins earlier than its predecessors allow is flagged hard_conflict. A task with no duration, or with no start and no scheduled predecessor, is unscheduled; completed tasks are included and carry their status.",
+        "note": "Float is computed over the plan's tasks and the tasks of other plans they are linked to (cross_plan edges, external nodes, each on its own plan's calendar intersected with this one); a link to a plan you cannot read is left out of the calculation and shown only as a restricted edge, with nothing about the other side. Float is computed over the plan's tasks only, in business days of the plan calendar named above (a task whose assignee has their own calendar or recorded absences runs its work on the days both work). Negative float means a constraint or deadline cannot be met; a hard constraint (mso, mfo) overrides logic, and a node whose pin cannot hold (predecessors or an earlier start push past it, or its assignee cannot finish on an mfo day) is flagged hard_conflict. A task with no duration, or with no start and no scheduled predecessor, is unscheduled; completed tasks are included and carry their status.",
     });
     // Only worth storing when it is not enormous; a failure to store never fails the request.
     if net.rows.len() <= 5_000 {
@@ -774,12 +774,19 @@ async fn set_schedule(
             return Err(unprocessable("a hard constraint needs a reason"));
         }
     }
+    let analyse = |net: &Network| net.analyze(Options::default().near_critical_days);
+    let before = analyse(&load_network(&ctx, plan.pid).await?);
+    // The change and its audit row (with the reason) land together or not at all.
+    let mut tx = crate::db::begin(&ctx).await?;
+    // The same lock a what-if commit holds: a plain edit cannot slip in between its freshness check and its writes.
+    super::advisory_lock_on(&mut tx, "sandbox", plan.pid).await?;
+    // Read under the row lock: what is recomputed starts from the task as it is when written (AU-27).
     let task: tasks::Model = sqlx::query_as(
-        "SELECT * FROM tasks WHERE pid = $1 AND plan_pid = $2 AND deleted_at IS NULL LIMIT 1",
+        "SELECT * FROM tasks WHERE pid = $1 AND plan_pid = $2 AND deleted_at IS NULL FOR UPDATE",
     )
     .bind(t_pid)
     .bind(plan.pid)
-    .fetch_optional(crate::db::pool(&ctx))
+    .fetch_optional(tx.conn())
     .await?
     .ok_or(Error::NotFound)?;
     if task.is_hammock {
@@ -787,8 +794,6 @@ async fn set_schedule(
             "a hammock's span is derived from the tasks it links to: it has no schedule of its own to set",
         ));
     }
-    let analyse = |net: &Network| net.analyze(Options::default().near_critical_days);
-    let before = analyse(&load_network(&ctx, plan.pid).await?);
     // A task that carries an assignment (units and work) has its third quantity
     // recomputed, per its rule, when its duration changes (PJ-6).
     let assignment = super::assignments::recompute_for_duration(&task, b.duration_days)
@@ -800,10 +805,6 @@ async fn set_schedule(
         task.constraint_date,
         task.deadline,
     );
-    // The change and its audit row (with the reason) land together or not at all.
-    let mut tx = crate::db::begin(&ctx).await?;
-    // The same lock a what-if commit holds: a plain edit cannot slip in between its freshness check and its writes.
-    super::advisory_lock_on(&mut tx, "sandbox", plan.pid).await?;
     // The columns the schedule sets, and the assignment's two when the rule recomputed them.
     let row: tasks::Model = if let Some(r) = &assignment {
         sqlx::query_as(

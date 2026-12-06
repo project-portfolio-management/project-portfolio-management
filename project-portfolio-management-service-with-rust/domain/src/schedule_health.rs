@@ -356,13 +356,13 @@ pub fn assess(input: &Input, t: &Thresholds) -> Report {
         let (start, finish) = cpm.as_ref().ok().map_or((None, None), |r| {
             (
                 r.nodes.iter().map(|n| n.early_start).min(),
-                r.project_finish,
+                r.finish_index(),
             )
         });
-        let placed: HashMap<Uuid, (Date, Date)> = cpm.as_ref().ok().map_or_default(|r| {
+        let placed: HashMap<Uuid, (Date, i64)> = cpm.as_ref().ok().map_or_default(|r| {
             r.nodes
                 .iter()
-                .map(|n| (n.pid, (n.early_start, n.early_finish)))
+                .map(|n| (n.pid, (n.early_start, n.ef_index)))
                 .collect()
         });
         let has_pred: HashSet<Uuid> = input
@@ -770,7 +770,7 @@ pub fn assess(input: &Input, t: &Thresholds) -> Report {
                             ),
                         )
                     });
-                match (pick, r.project_finish) {
+                match (pick, r.finish_index()) {
                     (Some(p), Some(before)) => {
                         let mut nodes = input.nodes.to_vec();
                         if let Some(n) = nodes.iter_mut().find(|n| n.pid == p.pid) {
@@ -779,10 +779,7 @@ pub fn assess(input: &Input, t: &Thresholds) -> Report {
                         match analyze_with(&nodes, input.edges, input.calendar, input.own, options)
                         {
                             Ok(after) => {
-                                let moved = after.project_finish.map_or(0, |a| {
-                                    input.calendar.index_of(a).unwrap_or(0)
-                                        - input.calendar.index_of(before).unwrap_or(0)
-                                });
+                                let moved = after.finish_index().map_or(0, |a| a - before);
                                 c.count = moved;
                                 c.of = t.critical_path_test_days;
                                 c.value = {
@@ -826,12 +823,10 @@ pub fn assess(input: &Input, t: &Thresholds) -> Report {
             Err(_) => Err("cycle"),
             Ok(r) => {
                 let first = placed_incomplete.iter().map(|n| n.early_start).min();
-                match (first, r.project_finish) {
+                match (first, r.finish_index()) {
                     (Some(first), Some(finish)) if !placed_incomplete.is_empty() => {
                         let from = first.max(input.as_of);
-                        let len = input.calendar.index_of(finish).unwrap_or(0)
-                            - input.calendar.index_of(from).unwrap_or(0)
-                            + 1;
+                        let len = finish - input.calendar.index_of(from).unwrap_or(0);
                         let float = placed_incomplete
                             .iter()
                             .map(|n| n.total_float)
@@ -1037,6 +1032,19 @@ mod tests {
         assert_eq!(c.offenders, vec![id(5)]);
         assert_eq!(c.pass, Some(false), "20% against a 5% limit");
         assert_eq!(c.value, Some(20.0));
+    }
+
+    /// AU-7: a final milestone, and a task ending at the same moment, are both the project's finish.
+    #[test]
+    fn a_final_milestone_and_a_task_ending_with_it_are_both_the_finish() {
+        let mut n = chain();
+        n.tasks.push(task(5));
+        n.nodes.push(node(5, 20, true));
+        n.tasks.push(task(6));
+        n.nodes.push(node(6, 0, false));
+        n.edges.push(edge(4, 4, 6, Kind::Fs, 0));
+        let r = n.run();
+        assert_eq!(get(&r, "missing_logic").offenders, Vec::<Uuid>::new());
     }
 
     #[test]

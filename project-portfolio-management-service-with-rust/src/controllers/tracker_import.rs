@@ -67,6 +67,11 @@ fn deadline_of(item: &Item) -> Option<crate::datetime::Date> {
         .filter(|d| crate::cpm::constraint_problems(None, None, Some(*d)).is_empty())
 }
 
+/// Whether a re-import must leave an item's deadline as it is: the file gives one that is not imported (AU-78).
+fn keeps_deadline(item: &Item) -> bool {
+    item.due_unread || (item.due.is_some() && deadline_of(item).is_none())
+}
+
 /// Shared body of both import routes: parse the export, map statuses onto the plan's workflow, and report what would be created, updated or left unmapped. Nothing is written unless `dry_run` is explicitly false; every skipped or altered value is reported in `unmapped`.
 #[expect(clippy::too_many_lines)]
 async fn run(
@@ -190,19 +195,23 @@ async fn run(
                 // start date is named only when the file gives one, as before.
                 let update = if it.start.is_some() {
                     sqlx::query_scalar::<_, i32>(
-                        "UPDATE tasks SET title = $1, deadline = $2, start_date = $3 WHERE id = $4 RETURNING id",
+                        "UPDATE tasks SET title = $1, deadline = CASE WHEN $5 THEN deadline ELSE $2 END, start_date = $3
+                         WHERE id = $4 RETURNING id",
                     )
                     .bind(title_of(it))
                     .bind(deadline_of(it))
                     .bind(it.start)
                     .bind(row.id)
+                    .bind(keeps_deadline(it))
                 } else {
                     sqlx::query_scalar::<_, i32>(
-                        "UPDATE tasks SET title = $1, deadline = $2 WHERE id = $3 RETURNING id",
+                        "UPDATE tasks SET title = $1, deadline = CASE WHEN $4 THEN deadline ELSE $2 END WHERE id = $3
+                         RETURNING id",
                     )
                     .bind(title_of(it))
                     .bind(deadline_of(it))
                     .bind(row.id)
+                    .bind(keeps_deadline(it))
                 };
                 update.fetch_one(tx.conn()).await?;
                 pid_of.insert(it.key.clone(), row.pid);
@@ -316,7 +325,7 @@ async fn run(
         "links_created": links_created,
         "links_already_present": links_existing,
         "unmapped": unmapped,
-        "note": "Due dates come across as deadlines; no durations are guessed, so imported tasks have no schedule until you give them one. A re-import updates titles, deadlines, start dates and parents, and never changes status or description. Assignees are names, not identities, and stay in the description.",
+        "note": "Due dates come across as deadlines; no durations are guessed, so imported tasks have no schedule until you give them one. A re-import updates titles, deadlines, start dates and parents, and never changes status or description; a date that is not imported leaves the stored one. Assignees are names, not identities, and stay in the description.",
     }))
 }
 

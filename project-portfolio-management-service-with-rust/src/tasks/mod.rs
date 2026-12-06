@@ -21,6 +21,9 @@ pub mod exception_breaches;
 /// `outbox_retry_failed` — send the event outbox's failed rows again.
 pub mod outbox_retry_failed;
 
+/// `reconcile_approvals` — apply approval decisions that never reached what they decide (AU-22).
+pub mod reconcile_approvals;
+
 /// `retention_purge` — delete records past their retention period.
 pub mod retention_purge;
 

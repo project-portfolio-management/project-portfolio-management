@@ -766,11 +766,28 @@ async fn list_commitments(
     State(ctx): State<AppContext>,
     caller: MaybeAuthUser,
 ) -> Result<Response> {
-    let rows: Vec<commitments::Model> =
-        sqlx::query_as("SELECT * FROM capacity_commitments ORDER BY month LIMIT $1")
-            .bind(1000_i64)
-            .fetch_all(crate::db::pool(&ctx))
-            .await?;
+    // A caller who belongs to an organization (the `organization` attribute) sees only that organization's
+    // commitments (EX-3): a partner reads its own, not another's and not the organization's own.
+    let mine = super::organizations::caller_organizations(&caller);
+    let belongs = caller
+        .claims()
+        .is_some_and(|c| c.attrs.contains_key("organization"));
+    // Both of those, and hidden and deleted plans, are left out in the query, so that they do not use up the row limit (AU-38).
+    let hidden = super::plan_access::HiddenScope::of(&ctx, &caller)
+        .await?
+        .plan_pids();
+    let rows: Vec<commitments::Model> = sqlx::query_as(
+        "SELECT c.* FROM capacity_commitments c
+         JOIN plans p ON p.pid = c.plan_pid AND p.deleted_at IS NULL
+         WHERE c.plan_pid <> ALL($2::uuid[]) AND (NOT $3 OR c.organization_pid = ANY($4::uuid[]))
+         ORDER BY c.month LIMIT $1",
+    )
+    .bind(1000_i64)
+    .bind(hidden)
+    .bind(belongs)
+    .bind(mine)
+    .fetch_all(crate::db::pool(&ctx))
+    .await?;
     let plans_of: Vec<Uuid> = rows
         .iter()
         .map(|r| r.plan_pid)
@@ -778,12 +795,6 @@ async fn list_commitments(
         .into_iter()
         .collect();
     let readable = super::plan_access::readable_plans(&ctx, &caller, &plans_of).await;
-    // A caller who belongs to an organization (the `organization` attribute) sees only that organization's
-    // commitments (EX-3): a partner reads its own, not another's and not the organization's own.
-    let mine = super::organizations::caller_organizations(&caller);
-    let belongs = caller
-        .claims()
-        .is_some_and(|c| c.attrs.contains_key("organization"));
     let sends: HashMap<(Uuid, Uuid, Date), peer_demand_sends::Model> =
         sqlx::query_as::<_, peer_demand_sends::Model>("SELECT * FROM peer_demand_sends")
             .fetch_all(crate::db::pool(&ctx))
@@ -802,7 +813,6 @@ async fn list_commitments(
     format::json(serde_json::json!({
         "commitments": rows.iter()
             .filter(|r| readable.contains(&r.plan_pid))
-            .filter(|r| !belongs || r.organization_pid.is_some_and(|o| mine.contains(&o)))
             .map(|r| {
                 let mut j = commitment_json(r);
                 let sent = sends.get(&(r.pool_pid, r.plan_pid, r.month));

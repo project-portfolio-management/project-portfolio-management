@@ -118,7 +118,7 @@ async fn send_http(sink: &notification_sinks::Model, note: &Note<'_>) -> Outcome
                         "the destination resolves to a non-public address".to_string(),
                     );
                 }
-                axa::tls::install_provider();
+                crate::tls::install_provider();
                 match reqwest::Client::builder()
                     .timeout(Duration::from_secs(10))
                     .redirect(reqwest::redirect::Policy::none())

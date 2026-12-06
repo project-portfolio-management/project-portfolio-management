@@ -222,7 +222,10 @@ such text is one token for the set components.
 
 ## 9. Name similarity
 
-Best Jaro-Winkler over `name` + `alternate_names` (folded), with a
+Best Jaro-Winkler (folded) between the two `name`s, between each `name` and all of the other's `alternate_names`,
+and between alternate names of the two. Blank alternate names (as for an owner, §11) are skipped. Only the first **16** non-blank alternate
+names of each record, in list order, are paired with the other's (at most 256 comparisons); a shared alternate name
+beyond them is not found. With a
 Soundex +0.05 bonus on the primary names capped at 0.95. Soundex is for **Latin script only** (a stated limit,
 WW-1.10): accents are removed and `ß`, `æ`, `ø`, `œ`, `ł`, `đ`, `þ` spelled out before encoding; a name holding a letter
 of any other script gets no code and so no bonus (Jaro-Winkler alone), rather than a code from a Latin fragment of it. `name` is
@@ -241,16 +244,19 @@ Within the same non-empty `owner_org_id`: 1.0 if normalized codes equal,
 else 0.0. Across owners (or missing owner): `None` (a local code like
 `PROJ-01` is not globally unique).
 
+An `owner_org_id` that is empty or only white space and zero-width characters is **missing**, here, in R-1 and in §11a. A code that normalizes to
+nothing (only punctuation or spaces) is missing too: `None`, never 0.0 or 1.0.
+
 ### 11a. Owner org
 
 `owner_org_id` case-folded exact match → 1.0 else 0.0. `None` when
-either side is unset. Keys solely on the opaque id, never on
+either side is unset or blank. Keys solely on the opaque id, never on
 `owner_org_name`.
 
 ### 11b. Parent
 
 Parent-plan corroboration for **any** plan carrying a containment link:
-when both sides carry a non-empty `parent_ref`, 1.0 if the (case-folded)
+when both sides carry a non-blank `parent_ref` (not empty, nor only white space and zero-width characters), 1.0 if the (case-folded)
 parent plan `pid`s are equal else 0.0. `None` (does not participate) when
 either side is unset (e.g. a root plan with no parent). An exact-match
 **supporting** signal weighted `parent` (§7, default `0.08`); two plans
@@ -272,7 +278,9 @@ The two records' available dates are compared pairwise (start↔start,
 target↔target) by a **Gaussian decay** on the calendar-day gap — `exp(-(Δdays /
 σ)² / 2)` — averaged over the date pairs both sides carry, with a
 configurable `σ` (default 90 calendar days). `None` when neither side carries a
-date that the other side also carries (no comparable pair). Gaussian
+date that the other side also carries (no comparable pair). A date is `YYYY`, `YYYY-MM` or `YYYY-MM-DD` (a missing
+part means the first; digit widths are not enforced, so `25-4-1` is year 25); a day its month does not have (`2025-02-29`, `2025-04-31`) is not a date, so that field is
+absent. Gaussian
 decay is chosen over hard window-overlap so that near-miss dates degrade
 smoothly rather than snapping to 0.
 
@@ -318,7 +326,7 @@ globally unique).
 
 ## 16. Owner+code, same_as, and open questions
 
-R-1: shared non-empty `owner_org_id` + equal normalized `code` → 1.0.
+R-1: shared `owner_org_id`, not blank (§11), + equal normalized `code`, not empty → 1.0.
 R-2: any case-folded `same_as` URL overlap → 1.0. Both apply regardless
 of the two records' (optional) `kind`.
 

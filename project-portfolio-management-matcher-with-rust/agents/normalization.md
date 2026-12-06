@@ -20,7 +20,7 @@ keywords, and tags Jaccards.
 
 ## Timeframe dates
 
-Built in `matcher.rs` (not a public normalize fn): `start_date` /
+`iso_date_to_days` reads them; a day its month does not have is not a date. In `matcher.rs`, `start_date` /
 `target_date` are compared pairwise by calendar-day gap, fed through the Gaussian
 decay `exp(-(Δdays/σ)²/2)`. No string folding applies — dates are
 compared as calendar values.
@@ -29,10 +29,9 @@ compared as calendar values.
 
 Compared by `fold` (case-folded exact) only — it is an opaque parent
 plan `pid` (the containment link), never fuzzy-matched. No alphanumeric
-stripping applies.
+stripping applies. A blank value (only white space or zero-width characters) is treated as unset.
 
 ## Rule of thumb
 
 New normalization behaviour lives **here**, documented, with a unit
-test — never inlined into `matcher.rs` (the timeframe date helper is the
-one documented exception, kept local to the scorer).
+test — never inlined into `matcher.rs`.

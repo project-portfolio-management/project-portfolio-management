@@ -88,9 +88,10 @@ pub fn fold_set(items: &[String]) -> Vec<String> {
 ///
 /// The timeframe component compares `start_date` / `target_date` by calendar-day
 /// gap, so each date is reduced to a single ordinal. A bare `YYYY`
-/// defaults to January 1st and `YYYY-MM` to the 1st of the month. Parsing
-/// is strict: non-numeric parts, out-of-range months/days, and trailing
-/// junk all yield `None` (the component then treats the date as absent).
+/// defaults to January 1st and `YYYY-MM` to the 1st of the month. Non-numeric
+/// parts, a month or day the calendar does not have, and trailing junk all
+/// yield `None` (the component then treats the date as absent). Digit widths
+/// are not enforced: `25-4-1` is read as 1 April of year 25.
 /// Pure arithmetic — no `chrono`/`time` dependency.
 ///
 /// `s` is the raw date string. Returns `Some(days_since_epoch)` for a
@@ -117,7 +118,10 @@ pub fn iso_date_to_days(s: &str) -> Option<i64> {
         None => 1,
     };
     let day: i64 = match parts.next() {
-        Some(d) => d.parse().ok().filter(|v| (1..=31).contains(v))?,
+        Some(d) => d
+            .parse()
+            .ok()
+            .filter(|v| (1..=days_in_month(year, month)).contains(v))?,
         None => 1,
     };
     // Any extra `-`-separated part is malformed input.
@@ -125,6 +129,16 @@ pub fn iso_date_to_days(s: &str) -> Option<i64> {
         return None;
     }
     Some(days_from_civil(year, month, day))
+}
+
+/// The number of days in `month` (`1..=12`) of the proleptic-Gregorian year `y`.
+fn days_in_month(y: i64, month: i64) -> i64 {
+    match month {
+        4 | 6 | 9 | 11 => 30,
+        2 if y % 4 == 0 && (y % 100 != 0 || y % 400 == 0) => 29,
+        2 => 28,
+        _ => 31,
+    }
 }
 
 /// Calendar days from the Unix epoch for a proleptic-Gregorian `(y, m, d)`, via
@@ -257,6 +271,39 @@ mod tests {
         let b = iso_date_to_days("2024-03-01").unwrap();
         // Jan (31) + Feb (29, leap) = 60 calendar days.
         assert_eq!(b - a, 60);
+    }
+
+    /// AU-16: a day its month does not have is not a date.
+    #[test]
+    fn iso_date_rejects_days_the_month_does_not_have() {
+        for good in [
+            "2024-02-29",
+            "2000-02-29",
+            "0000-02-29",
+            "2025-02-28",
+            "2025-04-30",
+            "2025-12-31",
+            "2025-02",
+            "2025",
+        ] {
+            assert!(iso_date_to_days(good).is_some(), "{good}");
+        }
+        for bad in [
+            "2025-02-29",
+            "1900-02-29",
+            "2100-02-29",
+            "2024-02-30",
+            "2025-04-31",
+            "2025-06-31",
+            "2025-09-31",
+            "2025-11-31",
+        ] {
+            assert_eq!(iso_date_to_days(bad), None, "{bad}");
+        }
+        for month in [1, 3, 5, 7, 8, 10, 12] {
+            let last = format!("2025-{month:02}-31");
+            assert!(iso_date_to_days(&last).is_some(), "{last}");
+        }
     }
 
     // Malformed input yields None.

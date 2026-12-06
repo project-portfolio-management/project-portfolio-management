@@ -213,9 +213,17 @@ impl MatchingEngine {
 /// organization-name comparison.
 ///
 /// `w` is the record to key. Returns the borrowed key, or `None` when
-/// `owner_org_id` is unset or empty.
+/// `owner_org_id` is unset or blank (empty, or only white space and zero-width characters).
 fn owner_key(w: &Plan) -> Option<&str> {
-    w.owner_org_id.as_deref().filter(|s| !s.is_empty())
+    w.owner_org_id.as_deref().filter(|s| !is_blank(s))
+}
+
+/// Whether `s` shows nothing: empty, or only white space and zero-width characters (which Unicode does not count
+/// as white space).
+fn is_blank(s: &str) -> bool {
+    s.chars().all(|c| {
+        c.is_whitespace() || matches!(c, '\u{200b}'..='\u{200d}' | '\u{2060}' | '\u{feff}')
+    })
 }
 
 /// Decide whether the deterministic short-circuit fires for `a` vs `b`
@@ -279,10 +287,16 @@ fn deterministic_match(a: &Plan, b: &Plan) -> bool {
 
 // ─── Probabilistic components ────────────────────────────────────
 
+/// How many alternate names of each record are compared with the other's alternate names. Pairing is the one
+/// quadratic part of the name score, and the lists can be long.
+const MAX_PAIRED_ALIASES: usize = 16;
+
 /// Score the name component for `a` vs `b` in `[0.0, 1.0]`.
 ///
-/// Best Jaro-Winkler (case-insensitive after folding) across each
-/// record's primary name and all of its alternate names, plus a Soundex
+/// Best Jaro-Winkler (case-insensitive after folding) between the primary
+/// names, each primary name and all of the other's alternate names, and the
+/// first [`MAX_PAIRED_ALIASES`] alternate names of one with those of the other.
+/// Blank alternate names are skipped. Plus a Soundex
 /// +[`PHONETIC_BONUS`] (clamped to [`PHONETIC_CEILING`]) on the primary
 /// names when they agree phonetically but the literal score is below the
 /// ceiling. Name is required, so this component is always present.
@@ -290,11 +304,24 @@ fn name_score(a: &Plan, b: &Plan) -> f64 {
     let an = normalize::fold(&a.name);
     let bn = normalize::fold(&b.name);
     let mut best = jaro_winkler(&an, &bn);
-    for alt in &a.alternate_names {
-        best = best.max(jaro_winkler(&normalize::fold(alt), &bn));
+    let aliases = |names: &[String]| -> Vec<String> {
+        names
+            .iter()
+            .map(|n| normalize::fold(n))
+            .filter(|n| !is_blank(n))
+            .collect()
+    };
+    let (a_alt, b_alt) = (aliases(&a.alternate_names), aliases(&b.alternate_names));
+    for alt in &a_alt {
+        best = best.max(jaro_winkler(alt, &bn));
     }
-    for alt in &b.alternate_names {
-        best = best.max(jaro_winkler(&an, &normalize::fold(alt)));
+    for alt in &b_alt {
+        best = best.max(jaro_winkler(&an, alt));
+    }
+    for x in a_alt.iter().take(MAX_PAIRED_ALIASES) {
+        for y in b_alt.iter().take(MAX_PAIRED_ALIASES) {
+            best = best.max(jaro_winkler(x, y));
+        }
     }
     if best < PHONETIC_CEILING && phonetic::same(&an, &bn) {
         best = (best + PHONETIC_BONUS).min(PHONETIC_CEILING);
@@ -312,18 +339,22 @@ fn goal_titles(w: &Plan) -> Vec<String> {
 ///
 /// A code only identifies a plan *within* its owning organization,
 /// so this is a binary, owner-gated comparison. Both records must carry a
-/// non-empty code AND share an `owner_org_id`; otherwise the component is
+/// code that normalizes to something AND share an `owner_org_id`; otherwise the component is
 /// skipped (`None`) so a local code cannot match across owners. Returns
 /// `Some(1.0)` for equal normalized codes under the same owner,
 /// `Some(0.0)` for differing codes under the same owner, else `None`.
 fn code_score(a: &Plan, b: &Plan) -> Option<f64> {
-    let (ac, bc) = match (a.code.as_deref(), b.code.as_deref()) {
-        (Some(ac), Some(bc)) if !ac.is_empty() && !bc.is_empty() => (ac, bc),
-        _ => return None,
+    let (Some(ac), Some(bc)) = (a.code.as_deref(), b.code.as_deref()) else {
+        return None;
     };
+    // A code with no letter or digit in it is missing, not a code that differs or agrees.
+    let (ac, bc) = (normalize::code(ac), normalize::code(bc));
+    if ac.is_empty() || bc.is_empty() {
+        return None;
+    }
     match (owner_key(a), owner_key(b)) {
         (Some(ak), Some(bk)) if ak == bk => {
-            if normalize::code(ac) == normalize::code(bc) {
+            if ac == bc {
                 Some(1.0)
             } else {
                 Some(0.0)
@@ -353,14 +384,14 @@ fn owner_org_score(a: &Plan, b: &Plan) -> Option<f64> {
 /// Score the parent plan component for `a` vs `b`.
 ///
 /// Applies to any plan (there is no kind restriction). Both records
-/// must carry a non-empty `parent_ref`: `Some(1.0)` when they name the
+/// must carry a non-blank `parent_ref`: `Some(1.0)` when they name the
 /// same parent, `Some(0.0)` when they differ, `None` otherwise. Two
 /// children of the same parent are mildly more likely to be the same
 /// initiative — a supporting signal, never decisive.
 fn parent_score(a: &Plan, b: &Plan) -> Option<f64> {
     match (
-        a.parent_ref.as_deref().filter(|s| !s.is_empty()),
-        b.parent_ref.as_deref().filter(|s| !s.is_empty()),
+        a.parent_ref.as_deref().filter(|s| !is_blank(s)),
+        b.parent_ref.as_deref().filter(|s| !is_blank(s)),
     ) {
         (Some(x), Some(y)) => Some(if normalize::fold(x) == normalize::fold(y) {
             1.0
@@ -671,6 +702,82 @@ mod tests {
         assert!(deterministic_match(&a, &b));
     }
 
+    /// AU-14: an owner of spaces, or a code with nothing in it, is missing, not shared.
+    #[test]
+    fn blank_owners_and_empty_codes_are_missing_not_matching() {
+        let engine = MatchingEngine::default_config();
+        let with = |name: &str, owner: &str, code: &str| {
+            let mut p = project(name);
+            p.owner_org_id = Some(owner.into());
+            p.code = Some(code.into());
+            p
+        };
+        for blank in ["", "   ", "\t\u{a0}\u{3000}", "\u{200b}\u{2060}\u{feff}"] {
+            let (a, b) = (
+                with("Warehouse", blank, "001"),
+                with("Orchid", blank, "001"),
+            );
+            let r = engine.match_plans(&a, &b);
+            assert!(!r.breakdown.deterministic_match, "{blank:?}");
+            assert_eq!(
+                (r.breakdown.code_score, r.breakdown.owner_org_score),
+                (None, None),
+                "{blank:?}"
+            );
+        }
+        // Codes of punctuation only normalize to nothing, under a real owner.
+        let r = engine.match_plans(
+            &with("Warehouse", "org:1", "--"),
+            &with("Orchid", "org:1", " . "),
+        );
+        assert!(!r.breakdown.deterministic_match);
+        assert_eq!(r.breakdown.code_score, None);
+        // A real shared owner and code are still conclusive.
+        let r = engine.match_plans(
+            &with("Warehouse", "org:1", "001"),
+            &with("Orchid", "org:1", "0-01"),
+        );
+        assert!(r.breakdown.deterministic_match);
+    }
+
+    /// AU-15: alternate names are compared with each other, blank ones are not evidence, and the pairing is capped.
+    #[test]
+    fn alternate_names_are_compared_with_each_other() {
+        let engine = MatchingEngine::default_config();
+        let with = |name: &str, aliases: &[&str]| {
+            let mut p = project(name);
+            p.alternate_names = aliases.iter().map(|s| (*s).to_string()).collect();
+            p
+        };
+        let score = |a: &Plan, b: &Plan| engine.match_plans(a, b).breakdown.name_score;
+        let (a, b) = (
+            with("Warehouse", &["Bluebird"]),
+            with("Orchid", &[" BLUEBIRD "]),
+        );
+        assert_eq!((score(&a, &b), score(&b, &a)), (Some(1.0), Some(1.0)));
+        assert!(engine.match_plans(&a, &b).is_match);
+        // Two blank aliases are not a shared name.
+        let (a, b) = (
+            with("Warehouse", &["  ", "\u{200b}"]),
+            with("Orchid", &["", "\u{200b}"]),
+        );
+        let plain = score(&project("Warehouse"), &project("Orchid"));
+        assert_eq!(score(&a, &b), plain);
+        // The first sixteen non-blank aliases of each side are paired; one beyond them is not.
+        let many = |shared_at: usize| {
+            let mut names: Vec<String> = (0..20).map(|n| format!("zq{n}")).collect();
+            names.insert(0, " ".into());
+            names[shared_at + 1] = "Bluebird".into();
+            let mut p = project("Warehouse");
+            p.alternate_names = names;
+            p
+        };
+        let other = with("Orchid", &["Bluebird"]);
+        assert_eq!(score(&many(15), &other), Some(1.0));
+        assert!(score(&many(16), &other) < Some(1.0));
+        assert!(score(&other, &many(16)) < Some(1.0));
+    }
+
     // Pins R-2: an overlapping same_as URL short-circuits (whitespace ok).
     #[test]
     fn same_as_overlap_short_circuits() {
@@ -754,6 +861,14 @@ mod tests {
         // Absent on one side → not comparable.
         b.parent_ref = None;
         assert_eq!(parent_score(&a, &b), None);
+        // A blank one is absent too: two of them are not the same parent (AU-43).
+        for blank in ["", "  ", "\t", "\u{200b}"] {
+            a.parent_ref = Some(blank.into());
+            b.parent_ref = Some(blank.into());
+            assert_eq!(parent_score(&a, &b), None, "{blank:?}");
+            b.parent_ref = Some("parent-1".into());
+            assert_eq!(parent_score(&a, &b), None, "{blank:?}");
+        }
     }
 
     // Pins the timeframe Gaussian: equal dates → 1.0, a σ-sized gap →

@@ -12,6 +12,24 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ### Fixed
 
+- A `parent_ref` of only white space or zero-width characters is now treated as unset, as an empty one already was;
+  two such scored as the same parent (AU-43). **Behaviour change:** a blank against a real parent no longer scores 0.0,
+  so that pair's score can rise. Unit test (failed before). Not done: the service gets this only when it takes a matcher
+  release.
+- An impossible date such as `2025-02-29` or `2025-04-31` is no longer read as a day in the next month and scored as
+  matching evidence; the field is treated as absent (AU-16). Tested at month ends and leap years (failed before). Not
+  done: the service still accepts such text in `start_date` and `target_date` (AU-29), and gets this change only when
+  it takes a matcher release.
+- Two plans that share an alternate name are no longer missed: alternate names are now compared with each other, not
+  only with the other primary name (AU-15). Blank alternate names are skipped. Tested in both orders through the
+  public engine (failed before). **Behaviour change:** name scores can only rise, except where a blank was matching a
+  blank. Not done: only the first 16 non-blank alternate names of each record are paired (a merge appends at the end, AU-46;
+  validate match bodies before taking this in the service, AU-45). The cost on long lists was
+  not benchmarked. The service gets this only when it takes a matcher release.
+- An `owner_org_id` of only white space no longer counts as a shared owner, which with equal local codes scored two
+  unrelated plans as a certain duplicate (AU-14). A code that normalizes to nothing is now missing instead of scoring.
+  Tested through the public engine (failed before). Zero-width characters count as blank for an owner. The service gets
+  this only when it takes a matcher release.
 - The matcher now scores identical plans as `1.0` when their combined custom weights overflow.
   It also preserves fractional scores when the total weight is subnormal. Verification covers the
   public Rust API. Service integration with a published crate is unverified.

@@ -49,7 +49,9 @@ class AppGraph(
 
     private var oidcClient: OidcClient? = null
 
-    val session = Session(tokenStore, { oidc() }, onSignedOut = { signedIn = false })
+    // A refused refresh is recorded here, not by the screen that made the call: signing out replaces that screen, which
+    // cancels it before it can read the answer.
+    val session = Session(tokenStore, { oidc() }, onSignedOut = { signedIn = false }, onRefused = { endSession() })
 
     /** The OIDC client for the current settings, or null when no issuer is set. */
     @Synchronized
@@ -72,6 +74,7 @@ class AppGraph(
             redirect = null
             session.signOut()
             withoutSignIn = false
+            sessionEnded = false
             sessionGeneration++
         }
         settingsStore.save(new)
@@ -89,11 +92,20 @@ class AppGraph(
         withoutSignIn = true
     }
 
-    /** MA-3 401: forget the tokens and ask the person to sign in again. */
-    fun sessionExpired() {
+    /**
+     * MA-3 401: forget the tokens and ask the person to sign in again. [since] is [sessionGeneration] as it was when the
+     * call was made: a call from a session already ended says nothing about the present one (AU-54).
+     */
+    fun sessionExpired(since: Long) {
+        if (since != sessionGeneration) return
+        session.signOut()
+        endSession()
+    }
+
+    /** What the app drops when a session ends unasked; the sign-in screen then says so. */
+    private fun endSession() {
         pending = null
         redirect = null
-        session.signOut()
         withoutSignIn = false
         sessionEnded = true
         sessionGeneration++

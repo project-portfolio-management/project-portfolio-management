@@ -6,10 +6,18 @@ import kotlinx.serialization.KSerializer
 import kotlinx.serialization.builtins.ListSerializer
 import java.io.IOException
 
-/** Gives the access token for the next request, refreshing it first when it is near expiry; null when signed out. */
+/**
+ * Gives the access token for the next request, refreshing it first when it is near expiry; null when there is none to
+ * send (nobody has signed in, as against a service with enforcement off). When there should be a token and none can be
+ * had, it throws, and no request is sent: [SignedOutException] when the sign-in has ended, [IOException] when the
+ * provider cannot answer for now.
+ */
 public fun interface AccessTokenSource {
     public fun accessToken(): String?
 }
+
+/** The sign-in has ended: the person must sign in again. */
+public class SignedOutException : RuntimeException("signed out")
 
 public class ApiClient(
     baseUrl: String,
@@ -78,6 +86,8 @@ public class ApiClient(
             transport.execute(request(method, path, body, authorised))
         } catch (e: IOException) {
             return ApiResult.Failed(ErrorMapping.fromException(e))
+        } catch (_: SignedOutException) {
+            return ApiResult.Failed(ApiError.Unauthorized)
         }
         if (response.status !in 200..299) {
             return ApiResult.Failed(ErrorMapping.fromResponse(response.status, response.body, isCreate))

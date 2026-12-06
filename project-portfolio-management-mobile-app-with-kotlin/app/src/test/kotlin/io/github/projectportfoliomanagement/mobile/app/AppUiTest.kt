@@ -3,6 +3,7 @@
 // Framework finds nothing under Robolectric, so it runs on a device instead: src/androidTest/AccessibilityChecksTest.kt.
 package io.github.projectportfoliomanagement.mobile.app
 
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
@@ -21,12 +22,18 @@ import io.github.projectportfoliomanagement.mobile.app.ui.PpmApp
 import io.github.projectportfoliomanagement.mobile.app.ui.PpmTheme
 import io.github.projectportfoliomanagement.mobile.auth.InMemoryTokenStore
 import io.github.projectportfoliomanagement.mobile.auth.Tokens
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import kotlin.coroutines.CoroutineContext
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.onAllNodesWithText
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -60,13 +67,49 @@ class AppUiTest {
         )
     }
 
-    private fun start(signedIn: Boolean = true, url: String = base, issuer: String = "https://id.example.org") {
+    /** Runs calls at once, except while `slow` is set: they then go to another thread, as in the app. */
+    private class Calls : CoroutineDispatcher() {
+        var slow = false
+        val threads = mutableListOf<Thread>()
+        override fun dispatch(context: CoroutineContext, block: Runnable) {
+            if (slow) threads += Thread(block).also { it.start() } else block.run()
+        }
+    }
+
+    /** Presses Create with the service's answer held back, runs [meanwhile], then lets the answer arrive. */
+    private fun createSlowly(meanwhile: () -> Unit) {
+        val arrived = CountDownLatch(1)
+        val answer = CountDownLatch(1)
+        service.beforeAnswer = {
+            if (it.method == "POST") {
+                arrived.countDown()
+                check(answer.await(10, TimeUnit.SECONDS))
+            }
+        }
+        calls.slow = true
+        create()
+        assert(arrived.await(10, TimeUnit.SECONDS))
+        calls.slow = false
+        meanwhile()
+        answer.countDown()
+        calls.threads.forEach { it.join(10_000) }
+        rule.waitForIdle()
+    }
+
+    private val calls = Calls()
+
+    private fun start(
+        signedIn: Boolean = true,
+        url: String = base,
+        issuer: String = "https://id.example.org",
+        io: CoroutineDispatcher = Dispatchers.Unconfined,
+    ) {
         graph = AppGraph(
             InMemorySettingsStore(ServerSettings(url, issuer, "ppm-mobile")),
             InMemoryTokenStore(if (signedIn) Tokens("tok") else null),
             service,
             { opened += it },
-            io = Dispatchers.Unconfined,
+            io = io,
         )
         rule.setContent { PpmTheme { PpmApp(graph) } }
         rule.waitForIdle()
@@ -107,6 +150,17 @@ class AppUiTest {
         checkScreen()
     }
 
+    // AU-18: an empty stored date reads "Not set", as on iOS; a partial one is shown as stored.
+    @Test fun anEmptyPlanDateReadsNotSetAndAPartialOneIsShownAsStored() {
+        service.on("GET", "$base/api/plans/p1", 200, """{"name":"Alpha","start_date":"","target_date":"2027-06"}""")
+        start()
+        rule.onNodeWithText("Alpha").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithText("2027-06").assertExists()
+        // Kind, status, code, organisation and the empty start date.
+        rule.onAllNodesWithText("Not set", useUnmergedTree = true).assertCountEquals(5)
+    }
+
     @Test fun aMoveSendsThePatchAndShowsTheNewStatus() {
         service.on("PATCH", "$base/api/plans/p1/tasks/t1", 200, """{"pid":"t1","title":"Write it","status":"done"}""")
         start()
@@ -138,6 +192,71 @@ class AppUiTest {
         rule.onNode(hasContentDescription("rule writers: access=write", substring = true), useUnmergedTree = true).assertExists()
         rule.onNode(hasContentDescription("To do\n", substring = true), useUnmergedTree = true).assertExists()
         checkScreen()
+    }
+
+    private fun serveGamma() {
+        service.on("POST", "$base/api/plans", 201, """{"pid":"p9","name":"Gamma"}""")
+        service.on("GET", "$base/api/plans/p9", 200, """{"name":"Gamma","code":"G-1"}""")
+        service.on("GET", "$base/api/plans?parent=p9", 200, "[]")
+        service.on("GET", "$base/api/plans/p9/tasks", 200, """{"tasks":[],"total":0,"truncated":false}""")
+    }
+
+    /** What a text field holds. `onNodeWithText` did not find typed values here, so the value is read itself. */
+    private fun typed(label: String): String = field(label).fetchSemanticsNode().config[SemanticsProperties.EditableText].text
+
+    private fun openNewPlan() {
+        rule.onNodeWithText("New plan").performClick()
+        rule.waitForIdle()
+    }
+
+    private fun back() {
+        rule.onNodeWithContentDescription("Back").performClick()
+        rule.waitForIdle()
+    }
+
+    private fun create() {
+        rule.onNodeWithText("Create plan").performScrollTo().performClick()
+        rule.waitForIdle()
+    }
+
+    // AU-19: each opening of the form starts empty.
+    @Test fun aSecondNewPlanFormStartsEmpty() {
+        serveGamma()
+        start()
+        openNewPlan()
+        field("Name").performTextInput("Gamma")
+        field("Code").performTextInput("G-1")
+        create()
+        back()
+        openNewPlan()
+        assertEquals("", typed("Name"))
+        assertEquals("", typed("Code"))
+    }
+
+    // AU-19: a save that finishes after Back opens nothing.
+    @Test fun aSaveFinishingAfterBackOpensNothing() {
+        serveGamma()
+        start(io = calls)
+        openNewPlan()
+        field("Name").performTextInput("Gamma")
+        createSlowly { back() }
+        assertNotNull(service.sent("POST", "$base/api/plans"))
+        rule.onNodeWithText("Alpha").assertExists()
+        rule.onNodeWithText("No tasks").assertDoesNotExist()
+    }
+
+    // AU-19: nor does it take over a form opened since.
+    @Test fun aSaveFinishingAfterAReopenedFormLeavesThatForm() {
+        serveGamma()
+        start(io = calls)
+        openNewPlan()
+        field("Name").performTextInput("Gamma")
+        createSlowly {
+            back()
+            openNewPlan()
+            field("Name").performTextInput("Delta")
+        }
+        assertEquals("Delta", typed("Name"))
     }
 
     @Test fun aCreatePostsThePlanAndOpensIt() {
@@ -212,6 +331,51 @@ class AppUiTest {
             .assertExists()
         assertTrue(!graph.signedIn)
         checkScreen()
+    }
+
+    // AU-54: the notice was about the old server's session.
+    @Test fun changingServerDropsTheSessionEndedNotice() {
+        service.on("GET", "$base/api/plans", 401, """{"status":401}""")
+        start()
+        rule.waitForIdle()
+        assertTrue(graph.sessionEnded)
+        rule.runOnIdle { graph.saveSettings(graph.settings!!.copy(serviceUrl = "https://other.example.org")) }
+        rule.waitForIdle()
+        assertTrue(!graph.sessionEnded)
+        rule.onNode(hasContentDescription("Your session has ended", substring = true), useUnmergedTree = true)
+            .assertDoesNotExist()
+    }
+
+    // AU-54: an answer to a call made before a sign-out says nothing about what came after it. The screens pass the
+    // generation they read before calling; this drives the check itself, not a late answer through a screen.
+    @Test fun a401FromAnEndedSessionNeitherSaysSoNorEndsTheNextOne() {
+        start()
+        rule.waitForIdle()
+        val before = graph.sessionGeneration
+        rule.runOnIdle { graph.signOut(); graph.sessionExpired(before) }
+        assertTrue("a sign-out that was asked for", !graph.sessionEnded)
+        rule.runOnIdle { graph.signedIn(Tokens("next")); graph.sessionExpired(before) }
+        assertTrue("the next session goes on", graph.signedIn && !graph.sessionEnded)
+    }
+
+    // AU-34: the notice does not depend on a screen still being there to read the refused call's answer. Redrawing for
+    // the sign-out cancels the screen that made it.
+    @Test fun aRefusedRefreshSaysTheSessionEndedWithNoScreenReadingTheAnswer() {
+        val id = "https://id.example.org"
+        service.on(
+            "GET", "$id/.well-known/openid-configuration", 200,
+            """{"issuer":"$id","authorization_endpoint":"$id/auth","token_endpoint":"$id/token"}""",
+        )
+        service.on("POST", "$id/token", 400, """{"error":"invalid_grant"}""")
+        start()
+        val before = graph.sessionGeneration
+        graph.session.signedIn(Tokens("old", refreshToken = "r", expiresAt = 0))
+        rule.runOnIdle { graph.api().listPlans() }
+        rule.waitForIdle()
+        rule.onNode(hasContentDescription("Your session has ended. Sign in again.", substring = true), useUnmergedTree = true)
+            .assertExists()
+        assertTrue(!graph.signedIn)
+        assertTrue("cached screens are dropped", graph.sessionGeneration > before)
     }
 
     @Test fun aServerThatCannotBeReachedOffersToTryAgain() {

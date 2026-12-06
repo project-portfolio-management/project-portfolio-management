@@ -5,6 +5,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.IOException
 
 class ApiClientTest {
     private val base = "https://ppm.example.org/"
@@ -35,6 +36,21 @@ class ApiClientTest {
         val (stub, api) = client(HttpResponse(200, "[]"), token = null)
         ok(api.listPlans())
         assertEquals(json, stub.requests.single().headers)
+    }
+
+    // AU-26: with no token to give, nothing is sent at all.
+    @Test fun aTokenThatCannotBeHadSendsNoRequest() {
+        val outage = StubTransport()
+        assertEquals(
+            ApiResult.Failed(ApiError.Unreachable(ApiError.Unreachable.Reason.Network)),
+            ApiClient(base, outage) { throw IOException("refresh failed") }.listPlans(),
+        )
+        val refused = StubTransport()
+        assertEquals(
+            ApiResult.Failed(ApiError.Unauthorized),
+            ApiClient(base, refused) { throw SignedOutException() }.listPlans(),
+        )
+        assertTrue(outage.requests.isEmpty() && refused.requests.isEmpty())
     }
 
     @Test fun searchEncodesTheQuery() {

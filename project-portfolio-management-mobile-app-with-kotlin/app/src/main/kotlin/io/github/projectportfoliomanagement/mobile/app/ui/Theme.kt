@@ -21,8 +21,11 @@ fun PpmTheme(dark: Boolean = isSystemInDarkTheme(), content: @Composable () -> U
     val tokens = if (dark) LilyTokens.dark else LilyTokens.light
     val base = if (dark) darkColorScheme() else lightColorScheme()
     val colors = base.copy(
-        primary = tokens.primary,
-        onPrimary = tokens.primaryContent,
+        // AU-62: Material writes with `primary` (text buttons, focused field labels) as well as filling with it. The dark theme's
+        // primary on its base is about 3.4:1, so dark takes the link colour, which Lily holds at 4.5:1 or better on the
+        // base, with the base colour on it.
+        primary = if (dark) tokens.link else tokens.primary,
+        onPrimary = if (dark) tokens.base100 else tokens.primaryContent,
         secondary = tokens.secondary,
         onSecondary = tokens.secondaryContent,
         background = tokens.base100,

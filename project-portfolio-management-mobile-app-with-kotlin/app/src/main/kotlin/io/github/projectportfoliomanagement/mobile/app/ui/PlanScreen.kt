@@ -75,28 +75,29 @@ class PlanViewModel(private val graph: AppGraph, private val pid: String) : View
     private var loadJob: Job? = null
     private var loadSeq = 0L
 
-    private fun <T> unauthorised(result: ApiResult<T>): Boolean =
-        (result is ApiResult.Failed && result.error == ApiError.Unauthorized).also { if (it) graph.sessionExpired() }
+    private fun <T> unauthorised(result: ApiResult<T>, since: Long): Boolean =
+        (result is ApiResult.Failed && result.error == ApiError.Unauthorized).also { if (it) graph.sessionExpired(since) }
 
     fun load() {
         loadJob?.cancel()
         val seq = ++loadSeq
         loadJob = viewModelScope.launch {
+            val since = graph.sessionGeneration
             val api = graph.api()
             val planResult = withContext(graph.io) { api.getPlan(pid) }
-            if (seq != loadSeq || unauthorised(planResult)) return@launch
+            if (seq != loadSeq || unauthorised(planResult, since)) return@launch
             when (planResult) {
                 is ApiResult.Ok -> { plan = planResult.value; error = null }
                 is ApiResult.Failed -> { error = planResult.error; return@launch }
             }
             val childResult = withContext(graph.io) { api.childPlans(pid) }
-            if (seq != loadSeq || unauthorised(childResult)) return@launch
+            if (seq != loadSeq || unauthorised(childResult, since)) return@launch
             when (childResult) {
                 is ApiResult.Ok -> { children = childResult.value; childrenError = null }
                 is ApiResult.Failed -> childrenError = childResult.error
             }
             val taskResult = withContext(graph.io) { api.tasks(pid) }
-            if (seq != loadSeq || unauthorised(taskResult)) return@launch
+            if (seq != loadSeq || unauthorised(taskResult, since)) return@launch
             when (taskResult) {
                 is ApiResult.Ok -> { tasks = taskResult.value; tasksError = null }
                 is ApiResult.Failed -> tasksError = taskResult.error
@@ -106,9 +107,10 @@ class PlanViewModel(private val graph: AppGraph, private val pid: String) : View
 
     fun move(task: Task, to: String) {
         viewModelScope.launch {
+            val since = graph.sessionGeneration
             val api = graph.api()
             val result = withContext(graph.io) { api.moveTask(pid, task.pid, to) }
-            if (unauthorised(result)) return@launch
+            if (unauthorised(result, since)) return@launch
             moveOutcome = when (result) {
                 is ApiResult.Ok -> {
                     // Supersede any earlier in-flight load so stale pre-move task status cannot overwrite this move.
@@ -214,8 +216,8 @@ private fun PlanDetails(plan: Plan) {
             if (status == null) Text(notSet) else Tag(text = planStatusText(status), label = stringResource(R.string.plan_status))
         }
         SummaryListItem(term = stringResource(R.string.plan_code)) { Text(plan.code ?: notSet) }
-        SummaryListItem(term = stringResource(R.string.plan_start_date)) { Text(plan.startDate?.let(::localDate) ?: notSet) }
-        SummaryListItem(term = stringResource(R.string.plan_target_date)) { Text(plan.targetDate?.let(::localDate) ?: notSet) }
+        SummaryListItem(term = stringResource(R.string.plan_start_date)) { Text(plan.startDate?.takeIf { it.isNotEmpty() }?.let(::localDate) ?: notSet) }
+        SummaryListItem(term = stringResource(R.string.plan_target_date)) { Text(plan.targetDate?.takeIf { it.isNotEmpty() }?.let(::localDate) ?: notSet) }
         SummaryListItem(term = stringResource(R.string.plan_organisation)) { Text(plan.ownerOrgName ?: notSet) }
     }
 }

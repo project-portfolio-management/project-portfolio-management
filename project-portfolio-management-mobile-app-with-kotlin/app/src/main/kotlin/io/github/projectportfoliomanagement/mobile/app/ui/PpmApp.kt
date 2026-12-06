@@ -36,6 +36,18 @@ class Navigator {
     fun replaceTop(screen: Screen) { stack[stack.lastIndex] = screen }
 }
 
+/** View models that live only while [content] is on screen. */
+@Composable
+private fun OwnViewModels(content: @Composable () -> Unit) {
+    val owner = remember {
+        object : ViewModelStoreOwner {
+            override val viewModelStore = ViewModelStore()
+        }
+    }
+    DisposableEffect(owner) { onDispose { owner.viewModelStore.clear() } }
+    CompositionLocalProvider(LocalViewModelStoreOwner provides owner, content = content)
+}
+
 @Composable
 fun PpmApp(graph: AppGraph) {
     val nav = remember { Navigator() }
@@ -79,7 +91,11 @@ fun PpmApp(graph: AppGraph) {
                         },
                     )
                     is Screen.Plan -> PlanScreen(graph, screen.pid, onBack = nav::pop, onOpen = { nav.push(Screen.Plan(it)) })
-                    Screen.NewPlan -> NewPlanScreen(graph, onBack = nav::pop, onCreated = { nav.replaceTop(Screen.Plan(it)) })
+                    // Each opening of the form has its own model, so it starts empty, and leaving it cancels the wait for a
+                    // save: a late answer opens nothing.
+                    Screen.NewPlan -> OwnViewModels {
+                        NewPlanScreen(graph, onBack = nav::pop, onCreated = { nav.replaceTop(Screen.Plan(it)) })
+                    }
                 }
             }
         }

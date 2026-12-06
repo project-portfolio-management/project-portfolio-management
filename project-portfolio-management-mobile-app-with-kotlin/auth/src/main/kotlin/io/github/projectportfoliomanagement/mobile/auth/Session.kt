@@ -2,6 +2,8 @@
 package io.github.projectportfoliomanagement.mobile.auth
 
 import io.github.projectportfoliomanagement.mobile.api.AccessTokenSource
+import io.github.projectportfoliomanagement.mobile.api.SignedOutException
+import java.io.IOException
 
 /** Where the tokens are kept. On Android, values encrypted with an Android Keystore key (`:app` KeystoreTokenStore). */
 public interface TokenStore {
@@ -18,8 +20,10 @@ public class InMemoryTokenStore(private var tokens: Tokens? = null) : TokenStore
 }
 
 /**
- * Gives the access token for each request. A token within [refreshMarginSeconds] of expiry is refreshed first; when the
- * refresh fails, or there is no refresh token, the tokens are forgotten and [onSignedOut] runs.
+ * Gives the access token for each request. A token within [refreshMarginSeconds] of expiry is refreshed first. When the
+ * provider refuses the refresh, or there is no refresh token, the tokens are forgotten, [onSignedOut] runs and
+ * [SignedOutException] is thrown. When the provider cannot answer for now (no answer, `429`, `5xx`, or no readable
+ * discovery document) the tokens are kept and an [IOException] is thrown (MA-2, as the iOS app does).
  */
 public class Session(
     private val store: TokenStore,
@@ -27,51 +31,76 @@ public class Session(
     private val now: () -> Long = { System.currentTimeMillis() / 1000 },
     private val refreshMarginSeconds: Long = 60,
     private val onSignedOut: () -> Unit = {},
+    /** Runs, after [onSignedOut], when the provider refused the refresh: the session ended without being asked to. */
+    private val onRefused: () -> Unit = {},
 ) : AccessTokenSource {
     private val stateLock = Any()
     private val refreshLock = Any()
     private var generation: Long = 0
 
+    private fun isFresh(tokens: Tokens): Boolean =
+        tokens.expiresAt?.let { it - now() > refreshMarginSeconds } ?: true
+
     override fun accessToken(): String? {
-        val (tokens, gen) = synchronized(stateLock) {
+        val gen = synchronized(stateLock) {
             val loaded = store.load() ?: return null
-            val expiresAt = loaded.expiresAt ?: return loaded.accessToken
-            if (expiresAt - now() > refreshMarginSeconds) return loaded.accessToken
-            loaded to generation
+            if (isFresh(loaded)) return loaded.accessToken
+            generation
         }
         // Serialize refreshes separately from stateLock so signOut()/saveSettings() on the main
         // thread never block on network I/O (preventing ANRs).
-        return synchronized(refreshLock) {
-            val current = synchronized(stateLock) {
-                if (generation != gen) return@synchronized null
-                val loaded = store.load() ?: return@synchronized null
-                val expiresAt = loaded.expiresAt
-                if (expiresAt == null || expiresAt - now() > refreshMarginSeconds) {
-                    return@synchronized loaded to true
-                }
-                loaded to false
-            } ?: return@synchronized null
-            if (current.second) return@synchronized current.first.accessToken
+        synchronized(refreshLock) {
+            // The client is read with the tokens: a server change signs out first, so these belong together.
+            val (current, oidc) = synchronized(stateLock) {
+                checkSame(gen)
+                (store.load() ?: throw SignedOutException()) to client()
+            }
+            // Another caller refreshed while this one waited.
+            if (isFresh(current)) return current.accessToken
 
-            val refreshed = client()?.refresh(current.first)
-            if (refreshed is AuthResult.Ok) {
-                synchronized(stateLock) {
-                    if (generation != gen) return@synchronized null
-                    store.save(refreshed.value)
-                    refreshed.value.accessToken
+            val refreshed = refresh(oidc, current)
+            synchronized(stateLock) {
+                checkSame(gen)
+                if (refreshed != null) {
+                    runCatching { store.save(refreshed) }
+                        .onFailure { throw IOException("the new tokens could not be stored", it) }
+                    return refreshed.accessToken
                 }
-            } else {
-                val transient = refreshed is AuthResult.Failed &&
-                    refreshed.failure is AuthFailure.Unreachable &&
-                    (refreshed.failure.status == null || refreshed.failure.status >= 500)
-                if (!transient) {
-                    val shouldNotify = synchronized(stateLock) {
-                        if (generation != gen) return@synchronized false
-                        generation++
-                        store.clear()
-                        true
-                    }
-                    if (shouldNotify) onSignedOut()
+                generation++
+                store.clear()
+                // Recorded before the lock is let go, so a sign-in or sign-out made at the same moment comes after and
+                // has the last word. Signed out first: what onRefused drops is rebuilt, and must not be rebuilt as a
+                // signed-in screen. Neither callback may block or call back into another thread.
+                onSignedOut()
+                onRefused()
+            }
+            throw SignedOutException()
+        }
+    }
+
+    /** A sign-in or sign-out happened meanwhile: this request belongs to the old one, so it is not sent. */
+    private fun checkSame(gen: Long) {
+        if (generation == gen) return
+        if (store.load() == null) throw SignedOutException()
+        throw IOException("the session changed")
+    }
+
+    /** The new tokens, or null when the provider refuses; throws [IOException] when it cannot answer for now. */
+    private fun refresh(oidc: OidcClient?, tokens: Tokens): Tokens? {
+        // With no refresh token there is nothing to ask for, whether or not the provider can answer.
+        if (oidc == null || tokens.refreshToken == null) return null
+        val discovered = oidc.discover()
+        if (discovered is AuthResult.Failed && discovered.failure is AuthFailure.Unreachable) {
+            throw IOException("the identity provider's discovery document could not be read")
+        }
+        return when (val answer = oidc.refresh(tokens)) {
+            is AuthResult.Ok -> answer.value
+            is AuthResult.Failed -> {
+                val failure = answer.failure
+                if (failure is AuthFailure.Unreachable &&
+                    (failure.status == null || failure.status == 429 || failure.status >= 500)
+                ) {
+                    throw IOException("the identity provider could not be reached")
                 }
                 null
             }

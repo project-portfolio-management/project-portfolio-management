@@ -88,13 +88,14 @@ class NewPlanViewModel(private val graph: AppGraph) : ViewModel() {
         )
         busy = true
         viewModelScope.launch {
+            val since = graph.sessionGeneration
             val api = graph.api()
             val result = withContext(graph.io) { api.createPlan(plan) }
             busy = false
             when (result) {
                 is ApiResult.Ok -> onCreated(result.value.pid)
                 is ApiResult.Failed -> when (val e = result.error) {
-                    ApiError.Unauthorized -> graph.sessionExpired()
+                    ApiError.Unauthorized -> graph.sessionExpired(since)
                     is ApiError.Invalid -> problems = e.problems.map { FormProblem(it.field.takeIf { f -> f in FIELDS }, text = it.message) }
                         .ifEmpty { listOf(FormProblem(null, text = "")) }
                     else -> error = e

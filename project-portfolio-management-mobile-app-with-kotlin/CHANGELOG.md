@@ -2,6 +2,45 @@
 
 ## 0.1.0 (unreleased)
 
+Fixed (AU-54, 2026-12-05): three session-end edges. The "session ended" notice stayed after changing server; an expired
+token with no refresh token was kept when the discovery document could not be read; and a sign-out or sign-in made as a
+refresh was refused could be overwritten by the notice. The refusal is now recorded before the session lock is let go;
+and a `401` answering a call made before a sign-out or server change is ignored, where a screen could act on it and
+end the next session. Tests failed before; they drive the two checks directly, not a late answer through a screen. Not
+verified on a device or against a real identity provider. The iOS app already behaved so (read, not tested for this).
+
+Fixed (AU-62, 2026-12-05): in dark mode, text buttons (and focused field labels) were about 3.4:1 against the background. `primary` is
+now Lily's link colour there, with the base colour on filled buttons, so filled buttons look different too (pale blue,
+dark label, as on iOS). Tests of the theme's colour pairs (failed before in dark) and of the labels text and outlined buttons are given.
+Outlined labels use the body text colour and were never faint. The device accessibility checks
+passed on an emulator set to dark (font scale 1.0 and 2.0), and also passed with the old colours, so they do not catch
+this kind of fault. Not done: no screen was looked at; nothing makes the checks run dark by themselves; in dark, text buttons are now close to the body text's colour, so
+colour hardly marks them as buttons; the floating
+"New plan" button takes Material's own colours and was not checked.
+
+Fixed (AU-34, 2026-12-05): when the provider refused a token refresh, the app often returned to sign-in without saying
+the session had ended, and kept its place in the app for the next sign-in: redrawing cancelled the screen that would have
+recorded it. The refusal now records it itself, after the app is marked signed out. Robolectric and session tests (the
+first failed before); neither drives a refresh from a background thread while screens are redrawing. Not done: the notice
+stays after changing server, and a sign-out pressed in the instant a refresh is refused can still show it (AU-54). Not
+verified on a device or against a real identity provider.
+
+Fixed (AU-19, 2026-12-05): opening New plan again showed the previous entries, and a save finishing after Back replaced
+whatever screen was then showing. Each opening now has its own form, and leaving it stops waiting for the answer. Three
+Robolectric tests (failed before). The request itself is not stopped, so the plan may still be created, and the list
+does not say so; an expired session answered to an abandoned save is noticed at the next call instead. Not verified on a
+device or emulator.
+
+Fixed (AU-18, 2026-12-05): an empty stored plan date showed as a blank field; it now reads "Not set", as on iOS. A
+Robolectric screen test covers it with a year-and-month date shown as stored. Not verified on a device or emulator.
+
+Fixed (AU-26, 2026-12-04): when refreshing the access token failed, the request was still sent with no token; the
+service's `401` then signed the person out, even for an outage. A `429` or an unreadable discovery document also
+discarded the tokens. Now no request is sent: a refusal signs out, an outage keeps the tokens (MA-2). Not verified on a
+device or against a real identity provider. Any token-endpoint answer other than `200`, `429` or `5xx` (a `3xx` or `408`
+among them), or an unreadable `200`, counts as a refusal, as on iOS. Concurrent refresh and sign-out during a refresh
+have no test, and the "session ended" notice could still be missed (AU-34, fixed above).
+
 The first slice of the Android app, to `../spec/mobile-apps.md` (opened 2026-11-23).
 
 Built:

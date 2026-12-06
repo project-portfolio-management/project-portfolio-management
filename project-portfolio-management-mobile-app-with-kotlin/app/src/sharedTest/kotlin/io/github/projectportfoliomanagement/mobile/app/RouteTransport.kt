@@ -13,10 +13,14 @@ class RouteTransport : HttpTransport {
         routes["$method $url"] = HttpResponse(status, body)
     }
 
+    /** Runs once a request has arrived and before it is answered, so a test can hold the answer back. */
+    var beforeAnswer: (HttpRequest) -> Unit = {}
+
     fun sent(method: String, url: String): HttpRequest? = requests.lastOrNull { it.method == method && it.url == url }
 
     override fun execute(request: HttpRequest): HttpResponse {
         requests += request
+        beforeAnswer(request)
         return routes["${request.method} ${request.url}"] ?: HttpResponse(404, """{"status":404,"title":"Not Found"}""")
     }
 }

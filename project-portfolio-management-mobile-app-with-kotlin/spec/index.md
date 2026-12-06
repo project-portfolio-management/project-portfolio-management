@@ -52,7 +52,9 @@ move the problems are shown in a `LilyAlert` (there is no form to summarise).
 ## MA-4 Design system and accessibility
 
 - `PpmTheme` wraps `LilyTheme(LilyTokens.light | dark)` by `isSystemInDarkTheme()`, and gives Material 3 a colour scheme
-  from the same tokens and Lily its text styles from Material's type scale (sp, so the font size setting applies).
+  from the same tokens and Lily its text styles from Material's type scale (sp, so the font size setting applies). In the
+  dark theme Material's `primary` is Lily's link colour and `onPrimary` its base colour (AU-62): Material also writes with
+  `primary`, and the dark theme's own is about 3.4:1 on the base. `ThemeContrastTest` holds both pairs at 4.5:1.
 - Lily: `Field` (every text field and choice), `ErrorSummary` (server and new-plan forms), `SummaryList` (plan fields),
   `Tag` (plan and task status), `RecordList` / `RecordListItem` (child plans, tasks), `InsetText`, `LilyAlert`. `LilyCard`
   is not used yet.

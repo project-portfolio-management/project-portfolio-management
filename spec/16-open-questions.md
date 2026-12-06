@@ -144,3 +144,9 @@ spec §16 once that crate is scaffolded.
   you as the required reviewer, which an agent session cannot approve if it does not hold your account; (b) tags only from you
   (a tag-protection rule, signed tags); (c) accept the risk (the next number in `governance/accepted-risks.md`), since the
   image is not yet deployed to anything that matters. (Lean: (a), one setting and one job line; asked 2026-12-02.)
+- **OQ-25 — How does a plan record its time zones?** A plan may be in several (§7.x). To decide: whether the zones are
+  listed on the plan, derived from its people and working calendars, or both; whether one of them may be marked as the
+  zone its deadlines are judged in, instead of the deployment's; and how working hours that do not overlap affect
+  scheduling and meeting times. A nomad worker's zone is personal data and may reveal their whereabouts. (Lean: a list of
+  IANA names on the plan, in the service's own records and never used as matching evidence; one optional deadline zone,
+  falling back to the deployment's; no tracking of a person's location, only a zone they set themselves.)

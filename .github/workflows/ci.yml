@@ -220,6 +220,9 @@ jobs:
       - name: Restore drill cleans up only its own scratch database
         working-directory: .
         run: sh scripts/test-restore-cleanup.sh
+      - name: A refused restore never touches the database
+        working-directory: .
+        run: sh scripts/test-restore-refusal.sh
       # pg_dump must not be older than the server (18): take the client from PGDG.
       - name: PostgreSQL 18 client tools
         working-directory: .
@@ -613,6 +616,9 @@ jobs:
           echo "network connections with TLS|without: $used"
           test "${used%%|*}" -gt 0
           test "${used##*|}" = 0
+      - name: The database agrees the post-quantum hybrid key exchange
+        # Service spec PQC-4 and PQC-5. Run inside the database image, whose openssl is 3.5 (the runner's is older).
+        run: docker compose exec -T postgres sh -s -- localhost:5432 postgres < scripts/check-tls-group.sh
       - name: The UI serves its sign-in page, with its security headers, and its proxy refuses an anonymous call
         run: |
           curl --fail --silent --show-error --location --retry 5 --retry-delay 2 -o /dev/null http://localhost:3000/

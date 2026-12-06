@@ -96,6 +96,14 @@ refuses to restore over a database that already has tables unless you pass `-f`.
 The database restore runs in a single transaction, so a failure leaves the
 target as it was.
 
+With `-a`, the artifact directory is checked and the archive unpacked into a
+`.restore-staging.*` directory inside it **before** the database is touched, so
+it needs room for the old and the new files at once. The old files are removed
+only after the database restore succeeds. The database and the files are not one
+transaction: if the script stops after "restoring the artifact store", run it
+again with `-f`. With `ARTIFACT_UNTAR_CMD` only the archive is checked first,
+not what the command writes to.
+
 With Compose (this exact sequence was exercised after deleting every volume):
 
 ```sh

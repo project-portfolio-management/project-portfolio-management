@@ -94,7 +94,8 @@ For each row, in file order, independently (one failure never aborts):
       `AsanaGid`, `TrelloBoardId`, `MsProjectId`, `GitHubProjectId`,
       `LinearId`, `Uri`, `Uuid`) — globally unique;
    3. `(owner_org_id, code)` — only when `owner_org_id` is present, and
-      same-owner only. A `code` without an owner is **not** a key.
+      same-owner only. A `code` without an owner is **not** a key, nor is one with
+      no letter or digit, such as `--` (AU-44): such a row is keyless.
 4. **Keyed row:** look up the existing plan.
    - found → compare; identical → `unchanged`; else `update_and_emit`
      (`updated`, honouring record-level ABAC on the stored `stage`, so a

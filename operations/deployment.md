@@ -69,7 +69,7 @@ unless shown). `compose.yaml` sets the essentials; the rest have defaults.
 | List cursors | `CURSOR_KEY` | **required in production**, or the service refuses to start: at least 32 bytes of secret text, the same on every replica, for example `openssl rand -hex 32`. It signs the `?cursor=` in every list's `Link: rel="next"`, so a caller cannot make one up or move one to another list. Changing it makes cursors already handed out answer `422`, so a client in the middle of a list starts again. Development and test make a random one per process. `compose.yaml` builds one from `POSTGRES_PASSWORD` unless `PPM_CURSOR_KEY` is set |
 | Public roadmaps | `PUBLIC_ROADMAPS` (off), `PUBLIC_ROADMAPS_REVIEWED_ONLY` (off), `PUBLIC_ROADMAPS_NOINDEX` (off), `ROADMAP_STALE_DAYS` (42 calendar days) | **The one thing served with no token**, and supported as an opt-in (OQ-14). `on` opens `GET /api/public/roadmaps` and `/api/public/roadmaps/{slug}`: only roadmaps a person published, of live plans that are neither private nor marked above the lowest level, with a fixed list of fields that holds no person, plan id or internal id (spec FR-16e22). Off, both are `404`. Before turning it on, tell the people who write roadmaps that **roadmap text names a role or a team, never a person**, and holds nothing that may not be public: it is free text, and nothing checks it (DPIA risk 17). Responses may be cached for a minute, so unpublishing takes up to a minute to show everywhere. `REVIEWED_ONLY=on` leaves out translations whose source changed since they were made; `NOINDEX=on` asks search engines not to index the reader. The rate limiter applies as to every request |
 | Browser access | `CORS_ORIGINS` | none (same-origin only); exact origins, comma-separated, no wildcard |
-| Database waits | `DB_STATEMENT_TIMEOUT_MS` (no prefix; `0` is none, axa's default; the shipped Compose file sets `30000`, `PPM_DB_STATEMENT_TIMEOUT_MS`) | PostgreSQL cancels a statement that runs longer, on every connection the API opens, the scheduled jobs included; the request answers `500`. A frozen database process is not bounded by it (the readiness probe has its own limit). No `lock_timeout` or TCP deadline is set (RE-27 did not find one in axa) |
+| Database waits | `DB_STATEMENT_TIMEOUT_MS` (no prefix; `0` is none, axa's default; the shipped Compose file sets `30000`, `PPM_DB_STATEMENT_TIMEOUT_MS`) | PostgreSQL cancels a statement that runs longer, on every connection the API opens, the scheduled jobs included; the request answers `500`. The migration runner is not stopped by it: a long migration, or the wait for another replica's, goes on; only its waits for a table another transaction holds are given up after the same time (run the migration again). A frozen database process is not bounded by it (the readiness probe has its own limit). No `lock_timeout` or TCP deadline is set (RE-27 did not find one in axa) |
 | Behind a proxy | `TRUSTED_PROXIES` (no prefix), `HSTS` | list your proxy's address(es) so client addresses and HTTPS are believed; one list, read by axa, for both. `PROJECT_PORTFOLIO_MANAGEMENT_TRUSTED_PROXIES` still works alone, with a warning, and set to a different list the service refuses to start. `HSTS=proxy` (default) |
 | Rate limits | `RATE_LIMIT` (on), `RATE_LIMIT_GENERAL_PER_MINUTE` (600) / `_BURST` (200), `RATE_LIMIT_EXPENSIVE_PER_MINUTE` (30) / `_BURST` (10), `LOCKOUT_CLIENT_ADDRESS_AFTER_COUNT` (20, no prefix), `RATE_LIMIT_FAILURES_PER_MINUTE` (6) | per process; each allows its burst per window of 60 × burst ÷ per-minute seconds (general 200 per 20 s, expensive 10 per 20 s). A client address with 20 `401`s is locked out until its window ends (200 s by default). `RATE_LIMIT_FAILURES_BURST`, the old name for the count, still works alone with a warning; set to a different count, the service refuses to start |
 | Files | `ARTIFACT_DIR` | `/app/data/artifacts` (a volume in Compose); `ATTACHMENT_MAX_BYTES` (10 MiB); `BULK_MAX_BYTES`; `BULK_TTL_HOURS`; `REPORT_TTL_DAYS` (calendar days) |
@@ -87,6 +87,7 @@ unless shown). `compose.yaml` sets the essentials; the rest have defaults.
 | Handling marks | `HANDLING_MARKS` | unset: off. A JSON array, lowest first, e.g. `["OFFICIAL","OFFICIAL-SENSITIVE"]` or `["公开","内部","秘密"]`: each code 1 to 40 letters or digits of any script, spaces, `-`, `_` or `/` (WW-1.11); a clearance must match a code exactly, in the same Unicode form. With it set, a plan above a caller's `clearance` attribute is invisible to them (administrators included), unmarked plans are the lowest level, and every plan response carries `X-Handling-Mark`. A malformed value stops the service at start. Changing the scheme later: a stored mark the new scheme does not list counts as the highest level, so rename codes with care |
 | Retention | `project-portfolio-management task retention_purge` | a dry run unless `apply:true`; schedule it daily after reading the dry run. Covers read notifications, delivery logs, idempotency keys and trend snapshots. Each period is a setting, `RETENTION_<RULE>_DAYS` (`NOTIFICATIONS` 90, `WEBHOOK_LOG` 30, `SINK_LOG` 30, `IDEMPOTENCY_KEYS` 1, `INSIGHT_SNAPSHOTS` 1095, `ADOPTION_SNAPSHOTS` 1095 calendar days; 1 to 36 500), read by the task and the scheduled job; a value outside the range fails the run instead of purging by the default. The defaults are working choices, not periods a law sets (WW-1.7); see the [retention schedule](../governance/retention-schedule.md) |
 | Failed events | `project-portfolio-management task outbox_retry_failed` | a dry run (the failed rows, with their last error) unless `apply:true`, which puts every failed row back to pending with its attempts reset. Run it by hand after fixing the cause, not on a schedule: a row that fails for a reason still there fails again |
+| Unapplied approvals | `project-portfolio-management task reconcile_approvals` | once, after upgrading from a build before AU-22: a dry run (decided or withdrawn requests whose document version or process still waits) unless `apply:true`. Not for a schedule: nothing new gets stuck |
 | Tolerance escalations | `project-portfolio-management task tolerance_escalations` | schedule daily: raises one escalation per red tolerance nobody has escalated (FR-54), as `system:tolerance-escalations`. Not run by the in-process ticker |
 | Exception breaches | `project-portfolio-management task exception_breaches` | schedule every few minutes: tells the owner of each delivery exception not completed within its window, once (DP-3). Not run by the in-process ticker |
 | Director packs | `project-portfolio-management task director_pack_schedule` | schedule daily, **or** set `SCHEDULER_MINUTES`, whose ticker drafts due packs too (DP-12). It only drafts; a person issues |
@@ -118,6 +119,32 @@ nginx, Caddy, or your platform's ingress). Then:
    none by default) and bind the API to the proxy's network.
 4. Probe `/_health/ready` from the load balancer. `/_health/live` is liveness only (it stays `200` with the database
    down). `/_ping`, `/_health` and `/_readiness`, axa 0.10's routes, are gone: a check still on one fails.
+
+## Post-quantum key exchange
+
+Traffic recorded today may be read once a large quantum computer exists. The hybrid key exchange `X25519MLKEM768` in TLS 1.3
+addresses that for the connections that use it; [the inventory](../spec/post-quantum-cryptography/inventory.md) says
+which do. It does not make a deployment quantum-safe, and nobody has reviewed it as such. What a deployer does:
+
+1. **The proxy** that ends TLS for browsers, apps and API clients: use TLS 1.3 and a release that offers the hybrid by
+   default (OpenSSL 3.5 or later), and do not pin a list of curves. A CDN may offer it to browsers and not to the origin.
+2. **The database** (PostgreSQL 18 with OpenSSL 3.5 or later): set
+   `ssl_groups = 'X25519MLKEM768:X25519:prime256v1'`; the default has no hybrid. The Compose stack does. **The service's
+   own database connection does not offer the hybrid yet** (service spec PQC-3), so keep that link on a network you
+   trust, or end it in a local proxy that does.
+3. **Redis, the mail relay, the identity provider, webhook receivers:** the service offers the hybrid; each peer
+   decides. Check each.
+4. **The telemetry collector**, and the Fluvio broker where the `fluvio` feature is used, are reached without TLS: keep
+   them on this machine or a private network.
+5. **SSH and VPN:** OpenSSH 10.0 or later on both ends prefers a hybrid.
+6. **Backups** kept for years: encrypt with `BACKUP_PASSPHRASE_FILE` (AES-256), not an RSA or elliptic-curve gpg key.
+
+Check a server, with OpenSSL 3.5 or later (`OPENSSL=` names another binary):
+
+```sh
+scripts/check-tls-group.sh portfolio.example:443
+scripts/check-tls-group.sh db.example:5432 postgres
+```
 
 ## Persistence
 

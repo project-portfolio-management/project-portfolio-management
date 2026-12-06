@@ -4146,7 +4146,8 @@ times or completion rates; an AI summary of risks or papers; more required field
 
 ## Production readiness audit follow-up (2026-11-25, assessed 2026-11-29)
 
-Source: [docs/audits/production-readiness-2026-11-25.md](docs/audits/production-readiness-2026-11-25.md). Its items 2, 3, 6 and 7
+Source: the production readiness audit of 25 November 2026 (`docs/audits/production-readiness-2026-11-25.md`, removed on
+4 December 2026; in git history). Its items 2, 3, 6 and 7
 are built (commits `14943f82`, `9c6d975b`, `fd3325f2`, `ff45b903`, `e61d7be3`). The open items follow, in the audit's order.
 The audit's advice, in short: a single-customer, single-node web pilot with low-sensitivity data; hold unattended production
 until PR-1 is done.
@@ -4156,23 +4157,28 @@ until PR-1 is done.
   workflow and head SHA). **Acceptance:** a non-publishing test covers successful, absent, pending, failed, cancelled and
   different-commit results; release evidence records the run URL, tested SHA and image digest. The owner separately requires
   `ci-ok` on `main` (branch protection; not a commit). **Check:** `python3 scripts/check-actions-pinned.py`.
+  **Checked by reading code, 2026-12-04:** built in `81385cfb` (`scripts/check-release-ci.py`, the `verify` job, the run URL, SHA and digest in the summary). **Left:** nothing in CI, the `Makefile` or `pre-push.sh` runs `scripts/test-check-release-ci.py`; wire it in. Branch protection is the owner's.
 - [ ] **PR-4 (M) — Deployment identity binding (P1 for hosted customers; SA-21, SA-R13).** The stored customer identifier survives
   backup and restore; a mismatched start or operator task refuses before tenant data or migrations are touched; concurrent first
   starts cannot set two identities; the Compose default `local-stack` no longer gives two installations one name. Cover an upgrade
   from an unmarked database and the rename path, and two disposable customer fixtures.
+  **Checked by reading code, 2026-12-04:** partly built in `781c93c3`. **Left:** a concurrent first-start test, an upgrade from an unmarked database, two customer fixtures, `compose.yaml` still defaults to `local-stack`, and `operations/` does not describe `deployment_rename`.
 - [ ] **PR-5 (M) — One session refresh per token generation (P1 for direct OIDC).** In `src/lib/server/oidc-session.ts` and
   `session-store.ts`: simultaneous callers (also across two replicas on Redis) share one refresh; idle touches change activity
   metadata only; a stale completion cannot overwrite or delete a newer session. **Check:**
   `pnpm exec vitest run tests/unit/oidc.test.ts tests/unit/session-store.test.ts`, with and without Redis.
+  **Checked by reading code, 2026-12-04:** partly built in `fdd8b6e4` (one refresh per process, a revision counter, a separate idle-touch key). **Left:** across replicas there is no lock, `save` is `SET XX` rather than compare-and-set, and a losing replica that fails first deletes the session.
 - [ ] **PR-8 (M) — One signed-in workflow against the real API (P2).** A CI browser test signs in with a deterministic issuer,
   opens a seeded plan, changes a risk with a reason, reloads and sees the persisted history; an identity outside a private plan
   cannot. Disposable PostgreSQL, normal authorization. Also: the risk-history endpoint returns bounded pages (older entries
   reachable; the paging census no longer exempts it), and an unavailable history is told apart from an empty one.
+  **Checked by reading code, 2026-12-04:** partly built (RE-26: `ui-real` signs in, creates and reads a plan; the UI tells unavailable history from empty). **Left:** a risk change with a reason read back after reload, the private-plan refusal, paging of risk score history (capped at 500), and `ui-real` is not in `ci-ok`.
 - [ ] **PR-9 (M) — A measured operating envelope (P2).** State topology, dataset, hardware, auth, latency percentiles, error rate and
   resource peak; add a duplicate-check p99 check to `scripts/load-test.mjs`; measure candidate retrieval as volume grows; reconcile
   the horizontal-scaling claims in `operations/commitments.md` with the single-node `operations/deployment.md`; correct the
   "spec-only" introduction of the NFR document. Demonstrate cross-replica search, artifacts and single job execution before any
   replica commitment.
+  **Checked by reading code, 2026-12-04:** partly built (single node stated; the NFR introduction corrected). **Left:** the envelope statement, a duplicate-check p99 check, NFR-3's horizontal-scaling claim. Also time the opening of a board pack on a realistic mix of plans against a target agreed beforehand.
 - [ ] **PR-A (S) — Acceptance evidence that no commit supplies.** A restore of an encrypted backup at representative size with a
   seeded attachment checked through its restored row; a rescore walk-through with operators (keyboard and screen-reader users
   included); named primary and backup operators. Owner: the deployment operator and the service owner.
@@ -4181,7 +4187,9 @@ until PR-1 is done.
 
 Seven open pull requests (#50 to #56), no open security alerts. All seven fail `dependency review` with "Forbidden": the repository's dependency graph is not enabled, so it is a **repository setting for the owner**, not a code fault (`dependency-review` is not yet in `ci-ok`, so it does not block merging). The other failures (`Docs`, `ci-ok`) on #53 to #56 are most likely stale branches (they predate the locale and link fixes on `main`); a `@dependabot rebase` comment on each would show it. **Nothing is committed, merged or closed, and the GitHub notifications are not marked done** (the session ended first).
 
-**Checked locally and ready to commit, uncommitted in the working tree** (each is one item, one commit, then watch CI):
+**Checked locally and ready to commit, uncommitted in the working tree** (each is one item, one commit, then watch CI).
+The post-quantum change of the same day (PQC-n below) is uncommitted too and edits `ci.yml`, `Cargo.toml` and
+`Cargo.lock` as well: commit the #52 and #55 hunks first, by hunk.
 
 - [ ] **#52, the actions** (taiki-e/install-action 2.90.7 to 2.90.10, EmbarkStudios/cargo-deny-action 2.1.3 to 2.1.4): `ci.yml` and `release.yml` edited; `scripts/check-actions-pinned.py` passes; both new SHAs checked against their release tags with the GitHub API.
 - [ ] **#53, the site's Lily packages** (`svelte-picker-bar` 0.10.0 to 0.11.0, `themes` 0.9.0 to 0.10.0): `package.json` and `pnpm-lock.yaml` of `project-portfolio-management.github.io` edited; `pnpm run check`, the unit tests and the whole browser suite pass (584). After committing, republish the site (`make publish-github-pages`).
@@ -4194,3 +4202,321 @@ Seven open pull requests (#50 to #56), no open security alerts. All seven fail `
 **Not taken, for the owner:** **#50, #54, #56, postgres 18-alpine to 19-alpine** (the TLS test image, the plpgsql_check image, and `compose.test.yaml`). This is a major database upgrade, not a routine bump: `AGENTS.md` and the specs say Postgres 18, `ci/postgres-plpgsql-check` builds the extension for 18, and the three must move together with a real run of the database suites, the restore drill and the migrations on 19. A decision on whether and when to move to 19; until then, leave the three open (or close them and ignore the major version in `dependabot.yml`).
 
 **To finish:** enable the dependency graph in the repository settings (owner); commit the three ready items; `@dependabot rebase` on #50, #51 and #54 to #56 and read what still fails; fix #51 as above; mark the six GitHub notifications done only after the pull requests are merged or closed, with `gh api -X PATCH notifications/threads/<id>` (the ids are in `gh api notifications`).
+
+## Time zones (TZ-n), requested 2026-12-05
+
+- [ ] **TZ-1 — A plan may be in several time zones** (spec §2.0, §7.x). Decide OQ-25, then record a plan's zones and a
+  person's own zone, and show which zone a deadline or "today" was judged in (portfolio-wide answers do not name it today, though spec §7.x
+  says they should; found by review, not audited). The requirement is written; nothing new is built.
+
+## Post-quantum cryptography (PQC-n, [spec/post-quantum-cryptography](spec/post-quantum-cryptography/index.md)), started 2026-12-04
+
+The first steps are in the working tree: the [inventory](spec/post-quantum-cryptography/inventory.md), the service's
+outbound TLS on `aws-lc-rs`, `ssl_groups` on the Compose database, a check script with a CI step, and guard tests
+(service spec PQC-1 to PQC-7). No cryptographer has reviewed it.
+
+- [ ] **PQC-3 (M, upstream first) — The database connection offers the hybrid.** axa (0.24.2 too) builds sqlx with
+  `tls-rustls-ring-webpki` and bans `aws-lc-rs` (its SRV-18). Needs an axa release that lets a service choose the
+  provider, then the bump. **Acceptance:** a connection to a server with `ssl_groups` of only `X25519MLKEM768` succeeds.
+- [x] **PQC-13 (S) — `aws-lc-rs` wherever the service chooses a provider** (asked for 2026-12-05). Done 2026-12-05
+  (uncommitted). `ring` is still linked: PQC-3 and PQC-14.
+- [ ] **PQC-14 (M, upstream first) — Take `ring` out of the build.** Needs: axa letting a service choose (PQC-3);
+  `authentication-verifier` not turning on `rustls`'s `ring`, and moving to `jsonwebtoken` 10 or later (which can use
+  `aws-lc-rs`) with this crate's own use of it; `rusty_paseto`'s `v4_public` without the `ring` dependency; `axum-keycloak-auth` likewise.
+  Then ban the crate in `deny.toml`.
+- [ ] **PQC-8 (S) — Measure what each hop agrees** in a deployment (guidance rule 9): a metric where a library tells,
+  else a documented periodic check. Includes SMTP, which was not observed on the wire.
+- [ ] **PQC-9 (S, needs devices) — The apps.** Capture the groups `URLSession` and OkHttp offer on the supported
+  iOS and Android versions, and state them in the inventory.
+- [ ] **PQC-10 (S) — Signatures replaceable.** Check that every signed or MACed value names its algorithm and key and
+  that an unknown one is refused (guidance rules 6 and 8): tokens, webhook signatures, cursors, integrity MACs.
+- [ ] **PQC-12 (S) — The Fluvio relay uses TLS** (the `fluvio` feature): `FluvioConfig::new` leaves it disabled.
+  Add a setting, and refuse a plaintext broker outside development unless told to.
+- [ ] **PQC-11 (owner) — Answer the guidance's open questions** (dates and contracts, how long data stays secret,
+  FIPS, who reviews). The inventory records the answers assumed meanwhile.
+
+## Repository audit of 3 December 2026 (AU-n), assessed 2026-12-04
+
+Source: `docs/audits/codex-2026-12-03.md` (removed after this assessment). **Assessment:** all 27 findings hold on a
+second reading of the code; nothing was refuted. They were confirmed by reading, not by running a failing test: write
+that test first. **Advice:** order AU-3, AU-2 with AU-13, AU-1, AU-26, AU-6, then AU-4, AU-5, then the rest. One
+item, one commit, with its spec edit. AU-1 to AU-27 are the audit's numbers; AU-28 on were found while checking. The
+database tests with two writers need a pool larger than the test default of one, in a process of their own.
+
+AU-2 and AU-28 concern authorization. The repository is public: handle their detail through private reporting
+([`SECURITY.md`](SECURITY.md)) before writing more here.
+
+### First
+
+- [x] **AU-1 (M, UI, high) — Saving an edited plan keeps the fields the form does not show.** Done 2026-12-04
+  (uncommitted); the masked-view part is AU-31. Not checked: whether plans already saved lost fields (their audit rows
+  may show when).
+- [x] **AU-31 (S, service) — A write from a masked view does not persist the mask**: refuse it, or keep the stored
+  values of the masked fields. Done 2026-12-05 (uncommitted): the stored values are kept.
+- [ ] **AU-52 (S, service) — The masked writes AU-31 does not cover**: with no redacted owner to recognise, a bulk
+  row (the importer's mask decision is not recorded with the job) or a full reader's `PUT` of a masked view removes the
+  lead; a create, a row matched only by owner and code, or a CSV cell with outer spaces stores redacted values.
+  Part done 2026-12-05 (uncommitted): the importer's decision is recorded with the job, and outer spaces are ignored
+  (they mattered for `PUT` and JSONL; CSV cells were already trimmed, so that part of this entry was wrong).
+  **Left, owner decision:** refuse redacted-looking values on a create or an owner-and-code row (a real value could
+  contain `*`); and whether a full reader must say they mean to remove a lead.
+- [ ] **AU-32 (M, UI) — The plan form's missing editors** (goals, dates, lead, relationships; UI spec item 9). Also the
+  parent field is labelled "opened date".
+- [x] **AU-33 (S, service) — An edit cannot make the phase payload and column disagree.** Done 2026-12-05
+  (uncommitted). An edit racing a phase move is left to AU-2.
+- [ ] **AU-53 (S, owner decision) — A create can name a phase**: it lands in the payload only, with no column value or
+  history. Refuse it, drop it, or record it as a first transition (which must respect the start limit).
+- [ ] **AU-2 (M, service) — An ordinary plan write authorizes and writes the row as it is at write time**, in one
+  transaction, on every write path. Detail: private.
+- [x] **AU-3 (M, service, high) — Gate approval and phase change keep integrity hashes true.** Done 2026-12-04
+  (uncommitted): both write through the model from the locked row; a census keeps other code off `UPDATE plans`.
+- [ ] **AU-30 (S, owner decision) — Records left stale before AU-3.** Decide how to reconcile them against their gate and
+  phase history before any repair. Note that any later edit re-digests a mismatched record without checking it first.
+- [x] **AU-4 (M, service, high) — A week's submit, decision and time entry are serialized.** Done 2026-12-04
+  (uncommitted). Weeks already affected are not searched for.
+- [x] **AU-5 (M, service, high) — Rollups walk the chosen subtree.** Done 2026-12-04 (uncommitted). Follow-up: AU-35.
+- [x] **AU-6 (S, UI, high) — An import runs only the payload that was previewed.** Done 2026-12-04 (uncommitted), on
+  both import screens. Not tested: moving between two plans' import pages.
+- [ ] **AU-13 (M, service) — A plan write whose audit row cannot be written is refused** (root NFR-6). The default
+  event transport only warns. Write entity and audit in one transaction in both transports and widen the census beyond
+  `controllers/`. The audit advised only counting; NFR-6 asks for more. **Test:** a refusing trigger gives `500` and no change.
+- [x] **AU-26 (S, Android, high) — A failed token refresh sends no request and does not sign out on an outage.** Done
+  2026-12-04 (uncommitted): MA-2 says which is which; iOS already matched. Not verified on a device or a real provider.
+- [x] **AU-35 (S, service) — Two more whole-table plan caps.** `flow_metrics` samples the first 1,000 plans in no stated
+  order, and `GET /api/tpc` scans at most 1,000 (it publishes `scanned_cap`). Decide whether each should page or disclose.
+  Done 2026-12-05 (uncommitted): both disclose.
+- [x] **AU-55 (S, service) — The triage ranking leaves out soft-deleted plans.** `GET /api/tpc` never looks at
+  `plans.deleted_at` (found by AU-35's review; read, not reproduced). Done 2026-12-05 (uncommitted).
+- [x] **AU-34 (S, Android) — The "session ended" notice is not lost** when `onSignedOut` redraws before the screen
+  reads the `Unauthorized` answer. Done 2026-12-05 (uncommitted).
+- [x] **AU-54 (S, Android) — Session-end edges** (from AU-34's review): the "session ended" notice stays after changing
+  server; with no refresh token and an unreadable discovery document the tokens are kept, which MA-2's wording does not
+  allow for; a sign-out pressed as a refresh is refused can show the notice. Done 2026-12-05 (uncommitted).
+
+### Service and scripts
+
+- [x] **AU-10 (S) — The funding exception list and its count use one year predicate**, ordered before the cap. Done
+  2026-12-04 (uncommitted).
+- [x] **AU-20 (S) — `restore.sh` checks both destinations before `pg_restore`** and stages the artifacts first.
+  **Test:** a script with command doubles, in CI: no restore call when refused. Done 2026-12-04 (uncommitted).
+- [x] **AU-21 (M) — A board move locks and rechecks the task and the column's limit.** Done 2026-12-05 (uncommitted).
+  The other writers are AU-36.
+- [ ] **AU-36 (M, owner decision) — The other status writers.** Bulk move, task relations and automation write from an
+  earlier read; automation also writes no transition or audit row. Decide whether column limits apply beyond the board.
+- [x] **AU-22 (M) — An approval and what it changes commit together.** Done 2026-12-05 (uncommitted); stuck ones are
+  repaired by `task reconcile_approvals` (tested on documents only).
+- [x] **AU-23 (S) — One baseline per change request**: lock, snapshot, link and audit in one transaction. Done
+  2026-12-05 (uncommitted); the schedule itself is read just before it.
+- [x] **AU-24 (S) — The time report scopes visibility before its row limit**; the same fault is in utilization and
+  saved reports, and the effort rollup caps without saying so. Done 2026-12-05 (uncommitted), resource-plan hours too.
+- [x] **AU-37 (S) — Say when utilization, resource-plan allocations and saved report runs stop at a limit**, and show the
+  effort roll-up's `truncated` in the interface. Done 2026-12-05 (uncommitted); resource-plan allocations have no limit.
+- [x] **AU-56 (S) — The rest of a saved report's limit and grouping:** a CSV run, scheduled or not, does not say it stopped
+  at 1,000 plans; the reports page expects `data` and so cannot draw a grouped report made through the API (read,
+  not reproduced). Done 2026-12-05 (uncommitted); both reproduced by failing tests first.
+- [x] **AU-39 (S) — Report a currency the earned-value figures leave out** (`ev::block` answers none), in snapshots and
+  wherever else the blocks are read. Done 2026-12-05 (uncommitted).
+- [x] **AU-57 (S, service) — One oversized stored baseline still fails** the plan's financial forecast, the portfolio
+  forecasts, the tolerance board and, where it is a plan's newest baseline, director pack drafting (the funding section)
+  (read, not reproduced). Done 2026-12-05 (uncommitted).
+- [x] **AU-68 (S, service) — Sums near the largest number still fail or mislead** (found by AU-57's review; read, not
+  reproduced). Plans whose own baselines are readable can still overflow when added together, which answers `500` from the
+  forecast and earned-value roll-ups, portfolio money and director pack drafting; and a plan whose actual plus estimate to
+  complete does not fit has a null estimate with `absent: null`, which a roll-up adds as zero. Done 2026-12-06 (uncommitted) for
+  that second part (no forecast, unit-tested). Sums across plans stay `500` by the spec's standing rule; not changed.
+- [x] **AU-74 (M, service) — The `shift_dependents` automation erases dates it cannot read**: a successor's partial date
+  (such as `2026-05`) is read as none and written back as none (found by AU-72's review). Reproduced and done 2026-12-06 (uncommitted).
+- [x] **AU-75 (S, service) — Bulk update and merge check for a containment cycle without the reparent lock** that `PUT`
+  takes, so two writes at once can make a cycle. Reproduced and done 2026-12-06 (uncommitted).
+- [x] **AU-76 (M, service) — The label and date automations write their own copy of a plan**, which can overwrite a
+  concurrent edit, and publish no event, `updated` audit row or search update. Done 2026-12-06 (uncommitted): the missing audit row reproduced; the race not tested.
+- [x] **AU-78 (M, service) — A re-import can erase stored dates**: updating a task from an MS Project file writes the
+  dates, duration, constraint and parent even when the file's value could not be read; a Jira or tracker re-import does
+  the same to the deadline. The report says "not imported" (found by AU-74's review). Reproduced for tasks and done 2026-12-06 (uncommitted). The parent
+  still follows the file's outline, by design of the importer.
+- [x] **AU-79 (S, service)** — Editing a roadmap category whose stored translations cannot be read writes them empty
+  (needs already-damaged data). Reproduced for categories and done 2026-12-06 (uncommitted); the family path is changed, untested.
+- [x] **AU-83 (S, service) — Two more reads by `POST` answer success when a visibility lookup fails**: `POST /api/plans/export`
+  queues a job for no plans, and `POST /api/ledger/reconcile` lists every code as unmatched (found by AU-69's review;
+  read, not reproduced). Fix by making the lookup helpers return the failure, or add both to the middleware and
+  add a census of read-by-`POST` routes. Done 2026-12-06 (uncommitted) for these two, reproduced by a test; the census
+  is not built.
+- [x] **AU-82 (S, service) — A merge that clears the survivor's parent could take the duplicate's instead**, and a
+  duplicate whose parent is below the survivor is refused as a loop where the survivor could simply keep its place;
+  neither case, nor the duplicate's children (AU-64), has a test (found by AU-73's review). Both cases reproduced and done
+  2026-12-06 (uncommitted); the duplicate's children stay with AU-64.
+- [ ] **AU-81 (M, service) — About 35 text limits still count bytes**: titles, names, notes and reasons in `lessons`, `okr`,
+  `strategy`, `kpis`, `financials`, `controls`, `workflow`, `engineering`, `visibility`, the MS Project import, saved views,
+  plan links and the automation label, among others (found by AU-77's review). Add one shared character count and a
+  census test that fails on a byte count of text against a limit; first read which limits are identifiers or column
+  sizes, where bytes may be meant.
+- [x] **AU-80 (S, service) — Writers that keep the parent as they read it do so outside the reparenting lock**: a plain edit, a
+  bulk-import update that keeps the parent, goals and the two automations write a whole stale payload, so a
+  reparenting made at the same moment can be overwritten and close a loop. Also: the merge record is outside the
+  merge's transaction (found by AU-75's review). Plain edit reproduced and done 2026-12-06 (uncommitted), and the two automations by AU-76;
+  the merge record is now in the transaction (done 2026-12-06, uncommitted). The bulk-import update is done too
+  (2026-12-06, uncommitted). Goals too (2026-12-06, uncommitted): AU-80 is done.
+- [x] **AU-77 (S, service) — Governance text limits count bytes but say characters**: `cap` in
+  `src/controllers/governance.rs` refuses accented or non-Latin text, such as a proposal summary, earlier than the
+  message says (reproduced by AU-72's test: 513 two-byte characters against a limit of 1024). Done 2026-12-06
+  (uncommitted): also a review comment and an automation message.
+- [x] **AU-69 (S, service) — A failed visibility lookup in `check-duplicates` answers `200`** with fewer hits or none,
+  so it can read as "no duplicates" (the `503` for a failed lookup covers `GET` and `HEAD` only). Reproduced and done 2026-12-06 (uncommitted).
+- [x] **AU-70 (S, service) — Bulk import's duplicate detection takes its candidates before dropping hidden ones**, as
+  `check-duplicates` did before AU-58. Reproduced and done 2026-12-06 (uncommitted).
+- [ ] **AU-71 (S, UI) — The merge screen does not say why a merge was refused** for a list past its cap (AU-59): it
+  shows only the general "not accepted" message. Needs a message of its own, in every catalogue.
+- [x] **AU-72 (S, service) — Two writers skip create's checks** (found by AU-59's review; read, not reproduced):
+  promoting a proposal stores its summary as a keyword (up to 1024 bytes, or blank, where a keyword is 1 to 512
+  characters), and the automation that adds a label can take tags past 256. Edits and merges of such a plan are then
+  refused. Done 2026-12-06 (uncommitted); both reproduced first.
+- [x] **AU-73 (S, service) — A child cannot be merged as the duplicate into its parentless parent**: the survivor takes
+  the duplicate's parent, which is itself, and the merge is refused as a cycle. Reproduced and done 2026-12-06 (uncommitted).
+- [x] **AU-67 (S, service) — `DB_STATEMENT_TIMEOUT_MS` also limits the start-up migrations**, so a short limit can stop
+  the service booting on a slow database. Seen 2026-12-05 as `statement_timeout` failing under heavy machine load (it
+  passed 3 of 3 re-runs). Seen again 2026-12-06 under moderate load: failed in the suite, then 3 of 4 alone passed,
+  each failure a different start-up migration.
+  Done 2026-12-06 (uncommitted).
+- [x] **AU-42 (S) — Word a hard conflict for all its causes** in the critical-path table ("overrides its predecessors"
+  is only one), with its translations. Done 2026-12-05 (uncommitted).
+- [x] **AU-38 (S) — Filter visibility before the row limit** in releases, role tasks, capacity commitments and the
+  duplicate-demand check (found by AU-24's review; read, not yet reproduced). Done 2026-12-05 (uncommitted).
+- [x] **AU-58 (S, service) — `POST /api/plans/check-duplicates` takes its search candidates before filtering** hidden
+  plans, so they can use up the candidate limit (read, not reproduced). Done 2026-12-05 (uncommitted); reproduced first.
+- [x] **AU-25 (S) — Earned-value snapshots for a plan and day commit together**, and a failure is reported, not counted as zero. Done
+  2026-12-05 (uncommitted).
+- [x] **AU-27 (M) — A handover commit locks the holdings it previewed** and answers `409` if they changed; task
+  assignment, task update and bulk edit also write from an earlier read. Done 2026-12-05 (uncommitted), except the
+  full task update, which writes the client's copy: AU-40.
+- [x] **AU-40 (M) — A task update from a stale copy is refused**, not applied: a precondition on `PUT` (a contract
+  change, with the interface and both mobile apps). Done 2026-12-05 (uncommitted). `If-Match` is optional; the mobile
+  apps only move tasks and are unchanged.
+
+### Schedule and matcher
+
+- [x] **AU-7 (S) — A project finishes no earlier than its latest published node**; check buffers, schedule health and leveling.
+  Done 2026-12-05 (uncommitted).
+- [ ] **AU-41 (owner decision) — How a milestone that follows work is dated.** Dated the next working day (as now), one
+  date can mean "the milestone" or "work through that day", and date-based slip misses the difference; dated the day the
+  work ends, it does not, but milestone dates move.
+- [x] **AU-8 (M) — A must-finish-on pin is scheduled backwards on the assignee's calendar**, and flags a conflict when it cannot hold.
+  Done 2026-12-05 (uncommitted).
+- [x] **AU-9 (S) — Upper bounds round back to a working day** (deadline, finish-no-later-than, must-finish-on); write the
+  rounding rule for AU-7 to AU-9 into the spec. Done 2026-12-05 (uncommitted).
+- [x] **AU-14 (S) — Blank owners and codes that normalize to nothing are missing**, not matching. Done 2026-12-05
+  (uncommitted).
+- [x] **AU-43 (S) — A blank `parent_ref` is missing** in the matcher (two blank ones scored as the same parent). Done 2026-12-05 (uncommitted).
+- [x] **AU-44 (S) — Bulk import forms no `(owner, code)` upsert key from a code that normalizes to nothing**
+  (`domain/src/bulk.rs` checks only for blank, so a `--` code can update an unrelated plan under the same owner). Done 2026-12-05 (uncommitted).
+- [x] **AU-45 (S) — Match and check-duplicates validate their body as create does.** Do this before the service takes a
+  matcher with AU-15. Done 2026-12-05 (uncommitted).
+- [x] **AU-59 (S, service) — Merge does not validate the lists it unions**, so a survivor can exceed the caps that edit
+  and duplicate check then refuse (found by AU-45's review; read, not reproduced). Done 2026-12-05 (uncommitted);
+  reproduced first.
+- [x] **AU-46 (S) — A merge keeps the duplicate's name findable**: it is appended after the other alternate names, so it
+  can fall outside the matcher's first 16 paired ones. Done 2026-12-05 (uncommitted).
+- [x] **AU-15 (S) — Alternate names are compared with each other**, blanks skipped, with a stated cap (the lists can be long).
+  Done 2026-12-05 (uncommitted).
+- [x] **AU-16 (S) — An impossible date is not a date.** Done 2026-12-05 (uncommitted). AU-14 to AU-16 reach the service only after a matcher release and a bump.
+
+### Web and mobile
+
+- [x] **AU-11 (S, UI) — A new-plan import preview shows the file's counts**, in catalogue strings; fix the test stub's shape.
+  Done 2026-12-05 (uncommitted).
+- [x] **AU-49 (S, UI) — Plural forms for Russian counts** (for example `l.import_view.task` and
+  `dependency` had only `one` and `other`, so Russian read wrongly for 2 to 4). Done 2026-12-05 (uncommitted); the
+  Arabic half is AU-60.
+- [ ] **AU-60 (M, UI) — Plural forms for Arabic and Welsh counts**: both hold only `one` and `other` for all 148 groups,
+  though each language has six categories. Best written or checked by a speaker.
+- [x] **AU-48 (S, UI) — The Welsh for "Follow this device" (`chrome.theme_system`) is German** (the `cy-001` block of
+  `i18n.svelte.ts`). Find why no catalogue test caught it. Done 2026-12-05 (uncommitted).
+- [x] **AU-12 (M, UI) — Plan selectors reach every plan** (funding, import, and the other first-page-only selectors), and
+  say when they stop. Done 2026-12-05 (uncommitted).
+- [x] **AU-50 (M, UI) — Choose a plan by searching**, where the list is long (`GET /api/plans/search`). Done 2026-12-05
+  (uncommitted).
+- [ ] **AU-51 (S, iOS) — The accessibility audit fails contrast at the largest text size** on the plan screen
+  ('Status', 'Active') and the sign-in screen ('Sign in'), on an iPhone 18 Pro simulator (seen 2026-12-05, twice). Find
+  whether the app, Lily or the audit changed. Investigated 2026-12-05, **not fixed**: the failures are intermittent (5 of
+  8 runs of the audit suite failed, on three different elements; four of the runs had a screenshot-on-failure step
+  added) and by its frame each named text was not on show: wholly above the navigation bar's bottom edge, or wholly below
+  the screen. The 'Status', 'Active' and 'Sign in' reports first seen did not recur. Why they began is not known. **Owner
+  decision:** let `isIgnored` skip a contrast report for an element wholly off the screen or wholly above the navigation
+  bar's bottom edge (the app's rule is that the list may only shrink). Trialled and reverted: 6 of 6 runs passed, and it
+  skipped three reports, all the under-bar kind; the off-screen kind did not recur in the trial.
+- [x] **AU-61 (S, iOS) — A prominent button cannot be read in dark mode**: white text on the pale blue tint, 1.37:1
+  (measured on "Save and continue", 2026-12-05). The audit does not report it. Check all four
+  `.borderedProminent` uses, and the Android app. Done 2026-12-05 (uncommitted) for iOS; Android's three filled
+  `Button`s use a pair Lily tests (its floating "New plan" button takes Material's own colours, not looked at); its other
+  buttons are AU-62. Still to look at on iOS in dark mode: the two switches and the date pickers' selected day.
+- [x] **AU-62 (S, Android) — Text buttons are faint in dark mode**: they draw the theme's `primary` on the
+  dark background, about 3.4:1 by calculation from Lily's tokens (not measured on a device). The device accessibility
+  checks follow the system's setting and nothing makes them run dark, so they may never have seen it. Focused field
+  labels and the date picker's "today" use `primary` too. Done 2026-12-05 (uncommitted): dark takes Lily's link colour, guarded
+  by `ThemeContrastTest`; the device checks, run dark, pass with or without the fix. Outlined buttons turned out never to
+  have been faint.
+- [ ] **AU-64 (M, service, owner decision) — Merge does not move the duplicate's records.** FR-11b says tasks and issues are re-keyed to
+  the survivor; merge only updates the survivor and soft-deletes the duplicate, so they stay with the deleted plan, as
+  do its TPC observations (found by AU-55's review). Reproduced 2026-12-05 for a task: after the merge the duplicate's
+  list is `404` and the survivor's is empty; issues and the other tables keyed by plan are the same by reading. The
+  specs now say it is not built, as they do for the `Replaces` link the service spec names (none is written).
+  By reading, the duplicate's child plans are not re-parented. Since AU-65 its records are also out of the portfolio
+  totals (blocked tasks, workload, capacity, risk and budget).
+  **Recovery** (first check the duplicate was not private or marked, or the move shows its tasks to more people):
+  `POST /api/tasks/move` still moves a stranded task when given its `pid` (tried); find them with
+  `SELECT t.pid, m.main_pid FROM tasks t JOIN merge_records m ON m.duplicate_pid = t.plan_pid WHERE t.deleted_at IS
+  NULL` (not run; it misses a merge whose history row failed to write, and a survivor merged again must be followed to
+  the live plan). By reading, the move clears sprint and component, refuses a task with subtasks (moving those first
+  loses the nesting), should fail on an `external_ref` the survivor already uses, and leaves time entries behind. There
+  is no move for issues.
+  **Decide:** (1) what moves: recommended tasks with their sprints and components, and issues, in the merge's
+  transaction; (2) when the duplicate is private or marked and the survivor is not: recommended refuse the merge, since
+  moving would show its records to more people; (3) statuses the survivor's workflow lacks: recommended map as bulk
+  move does; (4) risks, budget lines, time entries and the rest; (5) until then, whether to refuse merging a plan that
+  has tasks or open issues.
+- [x] **AU-65 (M, service) — Cross-plan views count a deleted plan's records.** `HiddenScope` drops private and marked
+  plans, not deleted ones, so blocked tasks, workload, capacity and leveling load, risk exposure and snapshots can
+  include them, against spec §10.3 ("hides its sub-resources from read paths"). From AU-64's review. Done 2026-12-05
+  (uncommitted) for the views the differential test reaches and stored snapshots; the rest is AU-66.
+- [ ] **AU-66 (S, service, part owner decision) — The rest of what a deleted plan leaves visible.** Decide whether its
+  documents, reviews, compliance findings and board-pack decisions should go with it (they name it today). Examine
+  leveling (a deleted plan's bookings are fixed background load, `controllers/leveling.rs`), the milestone-due sweep
+  (selects a deleted plan's overdue milestones, `controllers/automation.rs`), compliance and auditor findings, the board
+  pack's releases and completed milestones, the weekly timesheet (a deleted plan's entries count as unreadable), and anything the AU-65 test's data does not reach (dependency edges).
+- [ ] **AU-63 (S, Android) — To look at**: in dark, text buttons are now near the body text's colour (about 1.3:1), with
+  no border or underline; in light, the `error` colour is 2.9:1 on white, below 3:1 for the border of a field in error
+  (the error words use the text colour). Both by calculation; no screen looked at.
+- [x] **AU-17 (S, iOS) — Dates are encoded from Gregorian components** in the picker's time zone. Done 2026-12-05
+  (uncommitted).
+- [x] **AU-18 (S, iOS) — A partial or unreadable plan date does not hide the plan**; keep the text. Update `spec/mobile-apps.md`.
+  Done 2026-12-05 (uncommitted).
+- [x] **AU-19 (S, Android and iOS) — Each new-plan form is its own**, and a late success after Back or Cancel changes nothing.
+  Done 2026-12-05 (uncommitted).
+
+### Found while checking
+
+- [ ] **AU-28 (S, service) — Review record authorization on the phase-change route.** Detail: private.
+- [ ] **AU-29 (S, service) — Say what rejecting a badly formed plan date on write would break**, then decide: the
+  service checks only the length of `start_date` and `target_date`.
+
+## Older audits (OA-n), assessed 2026-12-04
+
+Sources, removed after assessment and kept in git history: `docs/audits/gpt-6.2-astra-high/`, `mistral/`,
+`mistral-medium-3-5-high/`. **Assessment:** most of what is worth doing is built or already tracked (EX-6a, OF-n,
+PR-n, PE-n, RG-21, MD-n, SA-13, LC-n). **Advice:** take the items below and nothing else. **Not taken:** marketing and
+community drives (owner's choice); a new `docs/` tree, ADRs or generated OpenAPI (against spec-first); caching, replicas,
+search ranking and similar without a measurement (PR-9 first); Helm, Vault, autoscaling and other platform work (single
+node); MFA and token lifecycle (the identity provider's); reintroducing an ORM; a different error envelope; a clinical
+measure interface and the pilot timetable (sponsor's decisions). The second Mistral report's grading is withdrawn by its
+own corrections.
+
+- [ ] **OA-1 (S) — The capacity statement-count test is not flaky**: count the request's statements, not the process's.
+- [ ] **OA-9 (S) — `requests::status_evidence::claims_cite_checked_sources…` failed once** in a full serial run on 4 December
+  2026 and passed alone. Find why (keep the panic message) before trusting a green rerun.
+- [ ] **OA-2 (S) — Cutover screen and director pack show each signature's role, time, evidence digest and staleness.**
+- [ ] **OA-3 (S, owner) — Decide whether co-signers must be different people**; a safety delay is never blocked.
+- [ ] **OA-4 (S, docs) — What free text may hold, and how a mistaken entry is withdrawn** from every copy; rehearse once.
+- [ ] **OA-5 (S) — A release evidence index**: digest, versions, intended use, CI run, open risks, next review.
+- [ ] **OA-6 (S, docs) — Dated corrections to stale assurance statements** (hazard analysis H14 on erasure tests; the
+  versions the DTAC assessment names).
+- [ ] **OA-7 (M) — Mutation testing for the domain crate**: changed lines in CI and a weekly full run.
+- [ ] **OA-8 (S) — Authentication failures and refusals are counted**, without tokens or personal data, with an alert.

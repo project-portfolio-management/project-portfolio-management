@@ -28,13 +28,13 @@ no network, database or compilation; counts are source lines, not test runs):
 | Service version | 0.2.2 | `version` in the service `Cargo.toml` |
 | Matcher version | 0.2.2 | `version` in the matcher `Cargo.toml` |
 | Front-end version | 0.2.2 | `version` in the front-end `package.json` |
-| Migrations | 155 | files in `migration/migrations` (a `.sql` or `.up.sql` each) |
+| Migrations | 156 | files in `migration/migrations` (a `.sql` or `.up.sql` each) |
 | Mounted routes | 707 | `METHOD /path` lines in the service's `api-routes.txt` (one per method, so this exceeds the path count) |
 | Documented API paths | 561 | path keys in the service's `openapi.json` |
-| Service tests | 1897, plus 404 `#[ignore]`d (database or container gated) | `#[test]` and `#[tokio::test]` lines; `#[ignore]` lines, in `src`, `tests`, `migration/src`, `domain/src`, `datetime/src` |
-| Matcher tests | 93, plus 0 `#[ignore]`d | the same patterns in the matcher `src` and `tests` |
-| Front-end unit tests (vitest) | 1347 | `it(` / `test(` lines in `tests/unit` |
-| Front-end end-to-end tests (Playwright) | 690 | `test(` lines in `tests/e2e` |
+| Service tests | 1962, plus 442 `#[ignore]`d (database or container gated) | `#[test]` and `#[tokio::test]` lines; `#[ignore]` lines, in `src`, `tests`, `migration/src`, `domain/src`, `datetime/src` |
+| Matcher tests | 96, plus 0 `#[ignore]`d | the same patterns in the matcher `src` and `tests` |
+| Front-end unit tests (vitest) | 1364 | `it(` / `test(` lines in `tests/unit` |
+| Front-end end-to-end tests (Playwright) | 701 | `test(` lines in `tests/e2e` |
 | Locales | 17 | entries of `LOCALES` in `src/lib/locales.ts` |
 
 **Task boxes in [`tasks.md`](../tasks.md)** (ticked / open, by prefix):
@@ -76,7 +76,11 @@ no network, database or compilation; counts are source lines, not test runs):
 | MD | 0 | 7 |
 | OF | 0 | 20 |
 | PR | 0 | 5 |
-| **Total** | **284** | **115** |
+| TZ | 0 | 1 |
+| PQC | 1 | 7 |
+| AU | 65 | 17 |
+| OA | 0 | 9 |
+| **Total** | **350** | **149** |
 
 <!-- generated:end -->
 

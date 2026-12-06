@@ -66,7 +66,7 @@ mutation (§10.2).
   until auth enforced), `snapshot` (JSONB at the time).
 - **`merge_records`** — one row per record-merge: `main_pid`,
   `duplicate_pid`, `reason?`, `actor?`, `transferred` (snapshot of the
-  duplicate's payload, plus a tally of re-homed sub-resources).
+  duplicate's payload, plus a tally of re-homed sub-resources; no tally until AU-64).
 - **`plan_links`** (built, LT-8) — typed external links on a plan:
   `plan_pid`, `kind` (CHECK in `docs`/`repo`/`ticket`/`design`/`chat`/
   `tracker`/`other`), `url`, `label`, `system?` (CHECK in `jira`/`trello`/`asana`/
@@ -184,8 +184,10 @@ severity, etc. is relational), which is why they are *not* in the JSONB
 - `auto_migrate` is on in development (`cargo run -- start` migrates).
 - Soft delete is application-level (`deleted_at`); all queries filter
   `deleted_at IS NULL`. Soft-deleting a plan hides its
-  sub-resources from read paths (§5.8); merge re-homes them to the
-  survivor (§6.3).
+  sub-resources from read paths (§5.8): the totals, lists and registers across plans leave them out too, while history
+  (audit, events, decisions) keeps them (AU-65, 2026-12-05; the test
+  `a_deleted_plan_is_in_no_total` shows what is covered, and tasks.md AU-66 lists what is not settled); merge is to re-home them to the
+  survivor (§6.3; not built, AU-64).
 - The `parent_pid` column on `plans` is indexed for the child roll-up
   (FR-2 `?parent=` filter); it is kept consistent with
   `data.parent_ref` by the model layer (§5.6 / §5.8).

@@ -54,11 +54,20 @@ def render(locale, main, en):
         for row in csv.DictReader(out.open(newline="", encoding="utf-8")):
             previous[row["key"]] = row
     rows = []
-    for key in en:
+    # A plural form this language has and English does not (Russian "few") is reviewed beside English's "other".
+    texts = {}
+    for key, text in en.items():
+        if key.endswith("_other"):
+            base = key[: -len("_other")]
+            for form in ("zero", "two", "few", "many"):
+                if f"{base}_{form}" in tr and f"{base}_{form}" not in en:
+                    texts[f"{base}_{form}"] = text
+        texts[key] = text
+    for key, english in texts.items():
         old = previous.get(key)
-        same = old and old["english"] == en[key] and old["translation"] == tr.get(key, "")
+        same = old and old["english"] == english and old["translation"] == tr.get(key, "")
         rows.append({
-            "key": key, "english": en[key], "translation": tr.get(key, ""),
+            "key": key, "english": english, "translation": tr.get(key, ""),
             "reviewed_by": old["reviewed_by"] if same else "",
             "reviewed_on": old["reviewed_on"] if same else "",
             "verdict": old["verdict"] if same else "",

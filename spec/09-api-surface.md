@@ -40,7 +40,7 @@ accepts a `?parent=<pid>` roll-up filter.
 | DELETE | `/api/plans/{pid}` | Soft-delete (cascades to sub-resources on read paths) | empty JSON |
 | POST | `/api/plans/match` | Rank `{query, candidates}` (no persistence) | `[(index, MatchResult)]` |
 | POST | `/api/plans/check-duplicates` | Match a query against stored plans | `[{pid, name, score, confidence, is_match}]` sorted by score |
-| POST | `/api/plans/merge` | Merge a duplicate into a survivor (any two plans; `{main_pid, duplicate_pid, reason?}`; re-homes sub-resources); equal pids → `422`, unknown → `404` | `{main_pid, duplicate_pid, main: Plan}` |
+| POST | `/api/plans/merge` | Merge a duplicate into a survivor (any two plans; `{main_pid, duplicate_pid, reason?}`; re-homing of sub-resources is **not built**, AU-64); equal pids, or a combined plan that create would refuse (AU-59), → `422`, unknown → `404` | `{main_pid, duplicate_pid, main: Plan}` |
 | GET | `/api/plans/merges/recent` | Recent merge-history records, newest first | `[MergeRecord]` |
 | GET | `/api/plans/whoami` | Echo verified bearer-token claims; `401` without a valid token | `Claims` |
 | GET | `/api/plans/audit/recent` | Recent audit-log entries (plans + sub-resources), newest first, cap 100 | `[AuditLog]` |
@@ -472,7 +472,8 @@ Each job runs on the one plans collection. **Stable key(s) for upsert**
 - the **owner-scoped code** keyed by `(owner_org_id, code)` — never
   globally unique, so it upserts **only within the same
   `owner_org_id`** (the cross-owner-uniqueness invariant, §5.8); the
-  matcher likewise never short-circuits across owners; or
+  matcher likewise never short-circuits across owners; a code with no letter
+  or digit (`--`) is no key (AU-44); or
 - the record **`pid`** (the plan UUID) when present in the row.
 
 A row with neither runs the normal duplicate detection

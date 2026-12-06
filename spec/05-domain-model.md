@@ -235,6 +235,8 @@ All subprojects MUST uphold:
   optional `kind` labels (§5.5 / §6.3) — end to end, in the matcher and
   in every service endpoint.
 - `name` is non-empty; the stored `name` column equals `data.name`.
+- A plan is not confined to one time zone: its people and work may be in
+  several at once (§2.0). No field records a plan's zones today.
 - When `parent_ref` is set the denormalized `parent_pid` column equals
   it; a `parent_ref` may point at any other plan but never forms a
   containment cycle (points a plan at itself or a descendant → `422`,

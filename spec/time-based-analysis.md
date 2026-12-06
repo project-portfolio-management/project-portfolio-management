@@ -524,6 +524,12 @@ cap**, so one enormous portfolio cannot become an unbounded response.
 that is not a tree; neither is silent, because a rollup that quietly
 covers half an estate reads as if it covered all of it.
 
+**What is read follows the subtree, not the estate** (AU-5, 2026-12-04).
+The tree is loaded level by level from its root, so the number of other
+plans cannot leave a descendant out. Hidden plans are dropped before their
+children are looked for. The financial forecast roll-up and the flow
+distribution roll-up load it the same way.
+
 **The response also carries an `attrition` record** (TBA-12): a named,
 ordered, parent-linked trail — `root_plan` → `walked_plans` →
 `tasks_scanned`, then a three-way partition into `finished` /
@@ -932,7 +938,9 @@ In `project-portfolio-management-ui-with-svelte`:
 
 TBA-10 (flow gauges) landed 2026-08-23: `src/flow_metrics.rs` (a
 default-off refresh loop) plus the `ppm_flow_*` family in
-`src/metrics.rs`. Per-plan series are **capped** and small boards are
+`src/metrics.rs`. A refresh reads at most 1,000 plans that have tasks, in
+`pid` order, and `ppm_flow_plans_unscanned` says how many it did not read
+(AU-35). Per-plan series are **capped** and small boards are
 **suppressed**, because `/metrics.prom` is exposed to every scraper and
 a flow efficiency over two tasks describes two people's week — which
 §12.4 refuses to measure, and reaching it by arithmetic is the same

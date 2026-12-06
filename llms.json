@@ -6,6 +6,11 @@
       "title": "Specification",
       "links": [
         {
+          "title": "Cryptography inventory",
+          "path": "spec/post-quantum-cryptography/inventory.md",
+          "description": "Every use of cryptography, whether each hop offers the post-quantum hybrid, and what is not done"
+        },
+        {
           "title": "Entity living spec",
           "path": "spec/index.md",
           "description": "Entity-level contract: the Plan model, the trio, shared invariants; index of sections 1-18"
@@ -529,16 +534,6 @@
           "title": "Translation review: zh-cn",
           "path": "governance/translation-reviews/zh-cn.md",
           "description": "Review record for zh-cn: machine draft, not reviewed"
-        },
-        {
-          "title": "Project portfolio management audit for healthcare use",
-          "path": "docs/audits/gpt-6.2-astra-high/index.md",
-          "description": "Source-based assessment of a health-board pilot, cutover decisions, customer isolation and outcome measurement"
-        },
-        {
-          "title": "Production readiness audit, 25 November 2026",
-          "path": "docs/audits/production-readiness-2026-11-25.md",
-          "description": "Prioritized engineering tasks, acceptance cases and production pilot evidence across the service, matcher, web UI and native apps"
         },
         {
           "title": "Path to production: the evidence",

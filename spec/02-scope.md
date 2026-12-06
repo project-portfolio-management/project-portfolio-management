@@ -29,6 +29,14 @@ gap to close, not a design. Gaps are recorded in `tasks.md` (WW-1) and the
 [worldwide equity audit](../governance/worldwide-equity-audit.md), and the Welsh and other non-English
 text stay marked machine-written until a speaker reviews them.
 
+**A plan may be in several time zones.** A plan of any kind (a portfolio,
+programme, project or any other) is not confined to one: global companies,
+worldwide nonprofits, multinational agencies and nomad workers are ordinary
+users, and a person may move between zones during one plan. No design may assume
+that a plan, an organization or a person has a single fixed zone. What follows
+from this, and what is not yet built, is in
+[§7.x Time and time zones](07-non-functional-requirements.md).
+
 ### 2.1 In scope — entity level
 
 This spec owns the **cross-subproject contract**:

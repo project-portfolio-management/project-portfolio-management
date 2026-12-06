@@ -170,7 +170,10 @@ roadmap is tracked in §13, §14, [`BENCHMARKS.md`](../BENCHMARKS.md) and
   with the scripts' own guarantee distinguished from what point-in-time
   recovery adds. A restore is **tested automatically**: a CI job restores a
   `pg_dump` into a fresh database, checks it against the source and runs the
-  test suite against it. The drill may drop or report a retained scratch database only after its
+  test suite against it. A restore that will be refused for the artifacts
+  does not touch the database: the destination is checked and the archive unpacked into a staging directory inside
+  it first, and the old files are replaced only after the database restore succeeds (AU-20, 2026-12-04). For
+  `ARTIFACT_UNTAR_CMD` only the archive is checked beforehand. The drill may drop or report a retained scratch database only after its
   own `CREATE DATABASE` succeeds. A backup failure or name collision leaves existing databases intact.
   For both plain and encrypted backups the drill extracts an archived
   artifact store into a scratch directory and checks its file count against the manifest.
@@ -294,6 +297,30 @@ instance re-reads it within a minute, so a change reaches all instances
 without a restart. Until an administrator sets it, "today" is the UTC date,
 exactly as before. It changes which calendar day a portfolio-wide default or
 "overdue" test means; it never moves a stored date or instant.
+
+**A plan in several time zones (requirement, 2026-12-05).** A plan of any kind
+may span several zones at once (§2.0): for example a global company, a worldwide
+nonprofit, a multinational agency, or people who move as they work. The product
+must therefore:
+
+- let a plan have more than one zone, none being assumed from the server's own
+  zone, the viewer's or the plan owner's (the deployment's "today" zone is an
+  administrator's explicit setting, not an assumption);
+- let a person's zone differ from the plan's and from their colleagues', and
+  change over time;
+- say which zone a "today", a deadline or a time of day was judged in, wherever
+  the answer depends on it;
+- keep one answer for a shared view, whoever reads it, and keep stored instants
+  in UTC and calendar dates without a zone.
+
+**Today only part of this holds, and none of the per-plan part is built.**
+Instants are stored in UTC, dates carry no zone, portfolio-wide views use the one
+deployment zone and some personal views take `?tz=`. No plan, person or working
+calendar records a zone, so a plan's zones cannot be listed, shown or used in
+scheduling. The doctrine above says a portfolio-wide answer names the zone it
+used; a review found no such field outside the setting itself and the personal
+views, so that part is largely unbuilt too. How to record a plan's zones is open
+(OQ-25, task TZ-1).
 
 Audit of every use of "today" (CQ-13, 2026-10-24): the 93 `deployment_today()` calls are of three
 kinds, and all are deployment-wide on purpose. (1) *Views and defaults over the portfolio* (earned

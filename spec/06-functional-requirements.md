@@ -58,17 +58,17 @@ the matcher [spec §5–§18](../project-portfolio-management-matcher-with-rust/
     (`Uri`, `Uuid`, `JiraProjectKey`, `AsanaGid`, `TrelloBoardId`,
     `MsProjectId`, `GitHubProjectId`, `LinearId`); the owner-scoped
     `Code` / `LocalId` and `Custom` are **excluded**;
-  - **R-1**: same non-empty `owner_org_id` + equal normalized `code`;
+  - **R-1**: same `owner_org_id`, not blank, + equal normalized `code`, not empty;
   - **R-2**: any case-folded `same_as` URL overlap.
 - **FR-8** Probabilistic components (matcher), renormalized weighted
   average over the components both records carry:
 
   | Component | Weight | Algorithm |
   |---|---:|---|
-  | Name | 0.30 | Best Jaro-Winkler over `name` + `alternate_names`; Soundex +0.05 bonus capped at 0.95 |
+  | Name | 0.30 | Best Jaro-Winkler over `name` + `alternate_names` (alternate against alternate too, first 16 non-blank of each); Soundex +0.05 bonus capped at 0.95 |
   | Goals | 0.15 | Jaccard over folded goal *titles* |
   | Code | 0.15 | Same `owner_org_id`: 1.0/0.0; differing or missing owner: skipped |
-  | Owner org | 0.10 | `owner_org_id` exact `EntityRef`; skipped when either unset |
+  | Owner org | 0.10 | `owner_org_id` exact `EntityRef`; skipped when either unset or blank |
   | Parent | 0.08 | `parent_ref` exact parent-plan match; skipped when either unset |
   | Timeframe | 0.07 | Date proximity over `start_date` / `target_date`; skipped when no dates |
   | Keywords | 0.05 | Jaccard over folded sets |
@@ -98,8 +98,10 @@ the matcher [spec §5–§18](../project-portfolio-management-matcher-with-rust/
 - **FR-11b** Record merge (service): `POST /api/plans/merge`
   folds a confirmed-duplicate plan into a surviving one (any two plans;
   no kind restriction) — union the list fields, keep the duplicate's
-  name as an `alternate_names` entry, **re-home the duplicate's
-  sub-resources** (tasks / issues re-keyed to the survivor's `pid`),
+  name as the first `alternate_names` entry (so the matcher's capped pairing
+  reaches it, AU-46), **re-home the duplicate's
+  sub-resources** (tasks / issues re-keyed to the survivor's `pid`; **not built**, AU-64:
+  they stay with the soft-deleted duplicate and are listed on neither plan),
   soft-delete the duplicate, write a `merge_records` history row
   (snapshot of the transferred payload), and publish a `Merged` event.
   Equal `main_pid`/`duplicate_pid` → `422`; unknown pid → `404`.
@@ -181,7 +183,7 @@ hang off **any** plan.
   take a new **baseline** (never replacing one) only when a person chooses to;
   the decision log keeps who decided, when and why; impacts are stated, not
   guessed (the schedule impact may be shown as a *what-if* preview from the
-  existing scheduler and is labelled a forecast). **Built (IR-4, IR-5):** `/api/plans/{pid}/change-requests` with the actions `submit`, `review`, `decision`, `implement`, `withdraw`, `links`, `preview` and `baseline`, and `GET /api/change-requests` across plans; the named approver is the only person who reviews or decides, and not even an administrator decides for them. **Screen (NC-1 slice 2):** `/plans/{pid}/change-requests` drafts, edits a draft, submits, reviews, decides and withdraws (UI spec); implement, links, preview and baseline have no screen yet. **Not built:** an approval chain of more than one approver; a notification to the approver.
+  existing scheduler and is labelled a forecast). **Built (IR-4, IR-5):** `/api/plans/{pid}/change-requests` with the actions `submit`, `review`, `decision`, `implement`, `withdraw`, `links`, `preview` and `baseline` (one per request: the baseline, its link and the audit rows commit together under the request's lock, AU-23, 2026-12-05), and `GET /api/change-requests` across plans; the named approver is the only person who reviews or decides, and not even an administrator decides for them. **Screen (NC-1 slice 2):** `/plans/{pid}/change-requests` drafts, edits a draft, submits, reviews, decides and withdraws (UI spec); implement, links, preview and baseline have no screen yet. **Not built:** an approval chain of more than one approver; a notification to the approver.
 - **FR-15 Timeline (derived).** `GET /api/plans/{pid}/timeline`
   returns a Gantt-style projection: goals with a `target_date` as
   milestones + tasks with `due_date` / date ranges as bars. Read-only;
@@ -547,6 +549,28 @@ matcher payload (§5.6); every mutation audits and emits its event
   roll-up is labelled as **asserted**, distinguishing it from the
   observed transition log — which matters more now that a per-person
   figure is published from it.
+  A person's week (Monday to Sunday) can be submitted and then approved,
+  which locks it against new entries. Submission, decision and a new entry
+  are **serialized per person and week**, and each reads the week's state
+  under that lock (AU-4, 2026-12-04).
+  In the time report, utilization, resource-plan hours and saved report runs, a
+  private plan the caller is not in is left out **before** the row limit, so its
+  rows never push a visible plan's out. The effort roll-up says
+  `truncated` when it stops at its limit (AU-24, 2026-12-05). So do
+  utilization (5,000 time entries or non-working periods) and a saved report
+  run (the newest 1,000 plans, read before its filters), listed or grouped; the
+  interface says it for all three (AU-37, 2026-12-05). A saved report run that
+  stopped also sends `x-report-truncated: true`, as a CSV has no field to say
+  it in; a CSV download, and the file a scheduled run stores (CSV or JSON),
+  have names ending `-truncated`. The reports page draws a grouped run as one
+  row per group and currency (AU-56, 2026-12-05).
+  The release register, the capacity commitments and the duplicate-demand check
+  likewise leave a private plan out before their limits, and the commitments
+  another organization's, and a deleted plan's commitments; the role drill-down
+  reads the tasks of private and deleted plans last, and counts what it omits
+  among the 500 it reads. A plan refused only by an attribute policy still
+  counts towards the drill-down's and the commitments' limits (AU-38,
+  2026-12-05).
 - **FR-29 Sprint ceremonies.** CRUD sprints and the four ceremonies
   (planning / daily / review / retrospective) with categorized notes.
   Planning writes a **commitment snapshot** of the task set at sprint
@@ -736,7 +760,11 @@ sentiment.
     as a finding rather than resolved by preferring either.
   - **Triage ordering**: `GET /api/tpc` ranks plans by DIPP descending,
     which is the use Devaux intends — scarce resources go to the highest
-    DIPP, and **sunk cost appears nowhere in the figure**.
+    DIPP, and **sunk cost appears nowhere in the figure**. Each plan is ranked
+    once, on its newest observation; a deleted plan is left out of the ranking
+    and of the excluded lists. At most 1,000 plans are read
+    (`scanned_cap`), the most recently observed first, and `truncated` says
+    when any was left out.
 
   Rules: money in minor units, ratios in basis points, **no float**;
   `CEC = 0` yields `null` with a reason, never infinity; a **negative
@@ -818,7 +846,8 @@ across currencies.
   guard cannot tell whether a plan is private it answers `503`
   (`unavailable`), and an aggregate hides what it could not check;
   either way the failure is logged and counted in
-  `visibility_lookup_failed_total` (CQ-6).
+  `visibility_lookup_failed_total` (CQ-6). A read answers `503` when a lookup under it failed, including
+  `POST /api/plans/check-duplicates`, which reads by `POST`, so a failure is not read as "no duplicates" (AU-69).
 - **FR-46 Uniform paging and task `include` (RM-12b).** Every `GET`
   answering `200` with a bare JSON array pages by signed cursor
   (`axa-cursor-pagination`): `?limit=` (1 to 500, and 500 when absent;
@@ -853,7 +882,11 @@ across currencies.
   every later step; `cancel` does the same. State is in the database
   (execution status `running`, `completed`, `rejected`, `cancelled`,
   `failed`) with an append-only log; `resume` reconciles an execution
-  with its approval after a restart.
+  with its approval after a restart. A decision or withdrawal and what it
+  changes (a process step, a document version) **commit together**: if the
+  change fails, the request stays `pending` (AU-22, 2026-12-05). Decisions
+  left unapplied before that are repaired by
+  `task reconcile_approvals` (a dry run unless `apply:true`).
 - **FR-49 Controlled documents (PL-6).** Versions move `draft` ->
   `in_review` -> `approved` -> `effective` -> `superseded`. Review is an
   approval request on the version, so only the named approver approves;
@@ -876,7 +909,11 @@ across currencies.
   person's live holdings (unfinished tasks, bookings, RACI roles, open
   risks) and what each becomes; `…/handover/commit` applies it in one
   transaction and needs `If-Match` with the preview's handover ETag
-  (`409` if holdings changed). Anything naming a person needs the
+  (`409` if holdings changed). The commit reads each holding **under its row
+  lock** and keeps it until it commits, so a change made meanwhile is either
+  seen (`409`) or waits. A bulk edit, a task assignment and an assignment's
+  units, duration and work, and a schedule change, likewise read the task under
+  its row lock before writing (AU-27, 2026-12-05). Anything naming a person needs the
   permission to manage people.
 - **FR-51 Announcements.** `GET /api/announcements` is the live feed for
   anyone; publish / edit / retract need `access=admin` or

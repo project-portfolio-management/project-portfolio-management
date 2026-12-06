@@ -27,11 +27,16 @@ UI; the dashboards, governance, scheduling, cost, merge and administration scree
 | MA-1.5 | Move a task to another status | `PATCH /api/plans/{pid}/tasks/{tid}` with `{"status": …}` |
 | MA-1.6 | New plan: name (required), kind, status, code, start and target dates | `POST /api/plans` |
 
+Each time the new-plan form is opened it is empty. A save that succeeds after the person has left the form (Back or
+Cancel) opens nothing and closes nothing; the service may still have created the plan.
+
 The wire shapes are the service's: `Plan` (the matcher type), `PlanRef` (`{pid, name}`), and the task row
 (`pid`, `title`, `description`, `status` one of `todo`, `in_progress`, `in_review`, `done`, `blocked`, `assignee_ref`,
 `points`, `due_date`, `blocked_days`, …). `PlanStatus` is a unit string or `{"Custom": "…"}`; an app reads both and
 shows a custom status by its text. An app ignores a field it does not know, so a newer service does not break it.
 Dates are ISO calendar dates (`YYYY-MM-DD`) and are shown in the device's locale, never converted through a time zone.
+A date sent to the service is Gregorian, whatever calendar the device or its picker shows. A plan's stored date that is
+not a full date (`2026`, `2026-12`, or other text) is shown as stored and never stops the plan being read; an empty value is not set.
 
 Every request sends `Accept: application/json` and `Accepts-version: 1.0` (service spec §9).
 
@@ -51,7 +56,12 @@ Android. It never shows a password field of its own, and never uses an embedded 
   protected store (the iOS Keychain, `kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly`; on Android, values encrypted
   with an Android Keystore key). The server settings above are kept in the platform's ordinary preferences; no token,
   plan or task data is written anywhere else. A sign-in under way is held in memory only.
-- An access token near expiry is refreshed with the refresh token; when refresh fails the app is signed out.
+- An access token near expiry is refreshed with the refresh token. When the provider **refuses** the refresh (or there
+  is no refresh token) the app is signed out and the sign-in screen says the session ended. When the provider **cannot answer for now** (no answer, `429`, `5xx`, or
+  no readable discovery document) the tokens are kept and the person is told the service could not be reached. In
+  neither case is the request sent, with or without a token (AU-26, 2026-12-04). With no refresh token the provider is
+  not asked, so its being unreachable changes nothing. The "session ended" notice is dropped when the server settings
+  change, and never replaces the outcome of a sign-in or sign-out made as the refresh is refused (AU-54, 2026-12-05).
 - Sign out forgets the tokens, and calls the provider's `end_session_endpoint` when it has one.
 - A service whose enforcement is off (a development profile) needs no token. The app offers **Continue without signing
   in** only when the server address is a loopback address (`localhost`, `127.0.0.1`, `[::1]`) or, on Android

@@ -3,7 +3,9 @@
 #
 #   scripts/restore.sh BACKUP_DIR TARGET_DB_URL [-a ARTIFACT_DIR] [-f]
 #
-# Verifies SHA256SUMS first and refuses to continue on any mismatch. Refuses to
+# Verifies SHA256SUMS first and refuses to continue on any mismatch. Both destinations are checked, and the
+# artifact archive is unpacked into a staging directory inside ARTIFACT_DIR, before the database is touched; the
+# files replace what is there only after the database has been restored. Refuses to
 # restore into a database that already has tables unless -f is given (-f drops
 # the existing objects it replaces: pg_restore --clean --if-exists). The target
 # database must exist (createdb), and the restoring role needs to create tables.
@@ -11,7 +13,7 @@
 # Environment: PG_RESTORE, PSQL override the commands (see scripts/backup.sh).
 # ARTIFACT_UNTAR_CMD reads the gzip tar on stdin and unpacks it where the service
 # expects it (compose: "podman compose exec -T api tar -C /app/data/artifacts -xz");
-# it replaces -a. With the compose overrides pg_restore must read the dump from stdin
+# it replaces -a. Only the archive is checked beforehand for such a command, not its destination. With the compose overrides pg_restore must read the dump from stdin
 # (PG_RESTORE="podman compose exec -T postgres pg_restore" and RESTORE_FROM_STDIN=1).
 # An encrypted backup (db.dump.gpg, see scripts/backup.sh) is decrypted into a private temporary
 # directory that is removed on exit: set BACKUP_PASSPHRASE_FILE for a passphrase backup; a
@@ -33,6 +35,17 @@ done
 PG_RESTORE="${PG_RESTORE:-pg_restore}"
 PSQL="${PSQL:-psql}"
 
+PLAIN=""; STAGE=""
+cleanup() {
+  status=$?
+  trap - EXIT HUP INT TERM
+  [ -z "$PLAIN" ] || rm -rf "$PLAIN"
+  [ -z "$STAGE" ] || rm -rf "$STAGE"
+  exit "$status"
+}
+trap cleanup EXIT
+trap 'exit 1' HUP INT TERM
+
 sha256check() { if command -v sha256sum >/dev/null 2>&1; then sha256sum -c "$@"; else shasum -a 256 -c "$@"; fi; }
 
 [ -f "$DIR/SHA256SUMS" ] || { echo "restore: $DIR has no SHA256SUMS; not a backup" >&2; exit 1; }
@@ -43,14 +56,6 @@ if [ -f "$DIR/db.dump.gpg" ]; then
   command -v gpg >/dev/null 2>&1 || { echo "restore: the backup is encrypted and gpg is not installed" >&2; exit 1; }
   umask 077
   PLAIN="$(mktemp -d)"
-  cleanup_plain() {
-    status=$?
-    trap - EXIT HUP INT TERM
-    [ -n "${PLAIN:-}" ] && rm -rf "$PLAIN"
-    exit "$status"
-  }
-  trap cleanup_plain EXIT
-  trap 'exit 1' HUP INT TERM
   decrypt() {
     if [ -n "${BACKUP_PASSPHRASE_FILE:-}" ]; then
       gpg --batch --yes --quiet --pinentry-mode loopback --passphrase-file "$BACKUP_PASSPHRASE_FILE" -o "$2" --decrypt "$1"
@@ -76,6 +81,26 @@ if [ "$existing" != "0" ] && [ "$FORCE" != 1 ]; then
   exit 1
 fi
 
+# The artifacts, checked before the database is touched (a restore must not stop half way).
+ARCHIVE="$DIR_DATA/artifacts.tar.gz"
+[ -f "$ARCHIVE" ] || ARCHIVE=""
+if [ -n "$ARCHIVE" ] && [ -n "${ARTIFACT_UNTAR_CMD:-}" ]; then
+  tar -tzf "$ARCHIVE" >/dev/null || { echo "restore: cannot read the artifact archive; nothing was restored" >&2; exit 1; }
+elif [ -n "$ARCHIVE" ] && [ -n "$ARTIFACTS_OUT" ]; then
+  if [ -e "$ARTIFACTS_OUT" ] && [ ! -d "$ARTIFACTS_OUT" ]; then
+    echo "restore: artifact destination $ARTIFACTS_OUT is not a directory; nothing was restored" >&2
+    exit 1
+  fi
+  if [ "$FORCE" != 1 ] && [ -d "$ARTIFACTS_OUT" ] && [ -n "$(find "$ARTIFACTS_OUT/" -mindepth 1 -maxdepth 1 -print -quit)" ]; then
+    echo "restore: artifact directory $ARTIFACTS_OUT is not empty; use -f to replace its contents (nothing was restored)" >&2
+    exit 1
+  fi
+  mkdir -p "$ARTIFACTS_OUT"
+  STAGE="$(mktemp -d "$ARTIFACTS_OUT/.restore-staging.XXXXXX")"
+  echo "unpacking the artifact archive ..."
+  tar -xzf "$ARCHIVE" -C "$STAGE" || { echo "restore: cannot unpack the artifact archive; nothing was restored" >&2; exit 1; }
+fi
+
 echo "restoring the database ..."
 # Single transaction so a failure leaves the target as it was.
 if [ "${RESTORE_FROM_STDIN:-0}" = 1 ]; then
@@ -84,22 +109,21 @@ else
   $PG_RESTORE --no-owner --no-privileges --clean --if-exists --single-transaction --dbname="$TARGET" "$DIR_DATA/db.dump"
 fi
 
-if [ -f "$DIR_DATA/artifacts.tar.gz" ]; then
+if [ -n "$ARCHIVE" ]; then
   if [ -n "${ARTIFACT_UNTAR_CMD:-}" ]; then
     echo "restoring the artifact store with ARTIFACT_UNTAR_CMD ..."
-    sh -c "$ARTIFACT_UNTAR_CMD" < "$DIR_DATA/artifacts.tar.gz"
-  elif [ -n "$ARTIFACTS_OUT" ]; then
-    if [ -d "$ARTIFACTS_OUT" ] && [ -n "$(find "$ARTIFACTS_OUT" -mindepth 1 -maxdepth 1 -print -quit 2>/dev/null)" ]; then
-      if [ "$FORCE" != 1 ]; then
-        echo "restore: artifact directory $ARTIFACTS_OUT is not empty; use -f to replace its contents" >&2
-        exit 1
-      fi
-      echo "clearing existing files in $ARTIFACTS_OUT ..."
-      find "$ARTIFACTS_OUT" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
-    fi
+    sh -c "$ARTIFACT_UNTAR_CMD" < "$ARCHIVE"
+  elif [ -n "$STAGE" ]; then
     echo "restoring the artifact store into $ARTIFACTS_OUT ..."
-    mkdir -p "$ARTIFACTS_OUT"
-    tar -xzf "$DIR_DATA/artifacts.tar.gz" -C "$ARTIFACTS_OUT"
+    # The trailing slash follows a destination that is a symbolic link.
+    find "$ARTIFACTS_OUT/" -mindepth 1 -maxdepth 1 ! -name "$(basename "$STAGE")" -exec rm -rf {} +
+    find "$STAGE" -mindepth 1 -maxdepth 1 -exec sh -c 'mv "$@" "$0"/' "$ARTIFACTS_OUT" {} +
+    # The archive's "./" entry (the store's own mode and owner) landed on the staging directory: pass it on.
+    if tar -tzf "$ARCHIVE" | grep -qx './'; then
+      tar -cf - -C "$STAGE" --no-recursion . | tar -xf - -C "$ARTIFACTS_OUT/"
+    fi
+    rmdir "$STAGE"
+    STAGE=""
   else
     echo "note: the backup holds an artifact archive; pass -a ARTIFACT_DIR to restore it" >&2
   fi

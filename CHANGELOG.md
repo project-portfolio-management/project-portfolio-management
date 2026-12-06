@@ -17,6 +17,133 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 
 
+## 6 December
+
+- **A goal edit keeps a reparenting made at the same moment (AU-80, last part).** AU-80 is done.
+- **A bulk-import update fails the row ("moved") instead of overwriting a reparenting made at the same moment (AU-80, part).**
+  The goals writer is the part left.
+- **A merge's record is written inside the merge (AU-80, part):** one that cannot be written refuses the merge.
+- **A plain plan edit answers 409 instead of overwriting a reparenting made at the same moment (AU-80, part).** The
+  bulk-import update, goals and the merge record are not done.
+- **A plan forecast whose actual and estimate do not add gives no forecast, not a half answer (AU-68, part).** Sums across
+  plans still answer 500 by the spec's rule; unit-tested only.
+- **A merge keeps the survivor in the tree (AU-82):** it takes the duplicate's parent when its own was the duplicate, and a
+  duplicate under a plan below it no longer makes the merge a refused loop. An earlier test's 422 was changed on purpose.
+- **Editing a roadmap category no longer empties translations that cannot be read (AU-79).** The family path is changed
+  the same way, untested.
+- **The label and date automations lock the plan and write as an edit does (AU-76).** The race itself is not tested,
+  only the audit row.
+- **An export and a ledger reconcile answer 503, not a short success, when the visibility lookup fails (AU-83).** No
+  census of read-by-POST routes; not tried against a real fault.
+- **A bulk import row is no longer created beside a visible duplicate when many private plans rank above it (AU-70).**
+  Not tried with a large import.
+- **A failed visibility lookup under the duplicate check now answers 503, not an empty 200 (AU-69).** Tried only by
+  renaming a table.
+- **A child can be merged into its parent (AU-73).** The UI screen was not tried.
+- **Proposal, review-comment and automation-message limits count characters, not bytes (AU-77).** About 35 other
+  byte counts remain (AU-81); not tried with right-to-left text.
+- **Merging and bulk updates can no longer close a containment loop between plans (AU-75).** A merge is now atomic
+  (a failed audit row fails it; its merge record is still written after). Loops that already exist are not found; not tried under real load.
+- **Re-imports no longer erase values they cannot read (AU-78).** Values already erased are not recovered; not tried
+  with real exports.
+- **Date-shifting automation no longer erases partial dates (AU-74).** Dates already erased are not recovered; not
+  tried against a running service.
+- **Promoted and auto-labelled plans stay editable (AU-72).** Existing ones are not repaired, and nothing was tried against a
+  running service.
+- **Upgrades are not cut off by the statement limit (AU-67).** Database migrations now run without it; their waits for busy tables
+  keep the same limit. Not tried on a real upgrade or with two replicas.
+
+## 5 December
+
+- **Merge limits (AU-59).** A merge that would give a plan longer lists than editing allows is now refused.
+- **Duplicate check (AU-58).** Plans you cannot see no longer crowd a duplicate you can see out of the check.
+- **`aws-lc-rs` instead of `ring` where the service chooses (PQC-13).** `ring` is still in the build and still used for
+  the database connection and OIDC token signatures, because libraries choose it.
+- **A budget baseline too large to total is left out and counted (AU-57),** instead of failing the forecast, tolerances and director pack drafting.
+- **Saved reports (AU-56).** A CSV run that stopped at 1,000 plans now says so in its file name and a header, and the
+  reports page draws grouped reports instead of failing on them.
+- **Deleted plans no longer count in portfolio totals (AU-65).** Risk, budget, capacity, workload and similar views
+  included them. Records stranded by a merge (AU-64) drop out of those views too.
+- **Known fault: merging plans leaves tasks behind (AU-64).** The duplicate's tasks and issues are not moved to the
+  plan you keep, and are listed on neither. Not fixed; see `tasks.md` for how to recover them and what needs deciding.
+- **Triage ranking (AU-55).** Deleted plans no longer appear in it.
+- **Android session-end edges (AU-54).** The "session ended" notice no longer survives a change of server or a sign-out
+  made at the same moment, and an expired session with no refresh token signs out even when the provider is down. Not
+  tried on a device.
+- **Two more ways a mask got through (AU-52, part).** A bulk import by someone shown only masked records now keeps the
+  stored lead, and spaces around a redacted value no longer turn it into the owner. Creates and some other cases are
+  left for a decision.
+- **iOS audit findings (AU-51, AU-61).** The contrast failures are intermittent and name text that is hidden; nothing is
+  changed. The dark-mode button that could not be read is fixed on iOS (AU-61). Android's faint text buttons
+  in dark mode are fixed (AU-62); its device accessibility checks do not catch this kind of fault.
+- **A stale task edit is refused (AU-40).** For clients that send `If-Match`, as the web page now does. The mobile apps
+  never replace a task (they only move it), so they are unchanged.
+- **Search for a plan (AU-50).** Long plan selectors have a search box. It matches whole words; only one page is tested.
+- **Russian plurals (AU-49).** Count messages now have the forms for 2 to 4 and 21. The new text is not reviewed by a speaker.
+  Arabic, which the task also named, is not done (AU-60).
+- **Welsh theme setting (AU-48).** "Follow this device" was German in the Welsh interface. The new Welsh is not reviewed
+  by a speaker.
+- **A merged-in name goes first (AU-46).** It is now the survivor's first alternate name, so the matcher compares it
+  with other records' alternate names until later merges move it past the limit. Earlier merges are not reordered, and
+  the duplicate's other names still go last.
+- **Matching validates what it is given (AU-45).** The match and duplicate-check routes make create's field checks, and a
+  match takes at most 1000 candidates. A plan whose merged lists are over a limit can no longer be duplicate-checked.
+- **Specification: a plan may be in several time zones.** Global companies, worldwide nonprofits, multinational agencies
+  and nomad workers are named as ordinary cases (spec §2.0, §7.x). Only the requirement is written: no plan or person
+  records a zone yet, how to record them is open (OQ-25) and the work is TZ-1.
+- **A placeholder code is no import key (AU-44).** A code such as `--` no longer lets a bulk import update another plan
+  of the same owner. Re-importing such rows can create duplicates; earlier overwrites are not repaired.
+- **A blank parent is no parent to the matcher (AU-43).** Two blank ones no longer count as the same parent, and one against a
+  real parent no longer counts against a match. The service needs a matcher release.
+- **A schedule conflict is worded for all its causes (AU-42).** It no longer blames predecessors alone.
+- **Four more lists filter before they stop (AU-38).** Private plans' rows no longer push others out of the
+  release register, capacity commitments, the duplicate-demand check or a role's tasks.
+- **Earned value names what it leaves out (AU-39).** A baseline too large to total is refused, and one already stored is
+  named instead of silently dropping its currency. Some forecasts still fail on one.
+- **Cut-off figures say so (AU-37).** Effort roll-ups, utilization and saved report runs show when the service stopped
+  at a limit. CSV runs, scheduled or not, do not.
+- **Triage and flow-metric limits (AU-35).** The triage ranking no longer loses plans to others' many observations and
+  says when it is cut off; the flow metrics report how many plans they did not read. Neither pages.
+- **Android session-ended notice (AU-34).** A refused token refresh now always says the session ended and drops the
+  cached screens. Not tried on a device.
+- **Phase kept through edits (AU-33).** An edit no longer changes or drops a plan's phase; only the phase route moves it,
+  and a different value sent with an edit is ignored. A phase sent when creating a plan is still a mismatch (AU-53), and
+  an edit racing a phase move is not covered (AU-2).
+- **Masked saves (AU-31).** Editing a plan from its masked view, or importing the default masked export, no longer stores
+  the redaction. Records already saved this way are not repaired; some masked writes are still not covered (AU-52).
+- **Mobile new-plan form (AU-19).** On Android each opening starts empty; on both apps a save that succeeds after Back or
+  Cancel opens nothing. The plan may still be created. Not tried on a device; the iOS screen wiring is untested.
+- **iOS partial plan dates (AU-18).** A plan dated only by year or month opens and shows the stored text, and an empty date reads "Not set" on both apps. Not seen on a device or simulator screen.
+- **iOS dates (AU-17).** A non-Gregorian device calendar no longer changes the date sent; dates already saved wrongly are not repaired. Not tried on a device.
+- **Plan selectors (AU-12).** They read past the first 100, up to the service's own limit of about 10,000, and say when there may be more. Long lists have no search yet.
+- **Import preview for a new plan (AU-11).** It shows the file's counts, not "Created 0 tasks". The new text is not reviewed by a speaker.
+- **Duplicate matcher: impossible dates (AU-16).** They no longer count as evidence. The service needs a matcher release.
+- **Duplicate matcher: shared alternate names (AU-15).** They are now compared, up to 16 on each side. Not benchmarked; the service needs a matcher release.
+- **Duplicate matcher: blank owners and codes (AU-14).** Neither counts as evidence now. The service gets it only with a matcher release. Bulk import has its own weaker check (AU-44).
+- **Must-finish-on and assignee calendars (AU-8).** The pin is placed backwards on the assignee's working days and flagged when it cannot hold. A milestone on their day off is not flagged, and the interface's wording for a conflict is now too narrow (AU-42).
+- **Weekend deadlines (AU-9).** Upper bounds round back to a working day, so some plans now show negative float.
+- **Project finish and milestones (AU-7).** A plan ending in a milestone is dated with it, one working day later than before; older baselines keep the old date. Date-based slip can now miss a day of work ending on that milestone's date (AU-41).
+- **Task write races (AU-27).** Handover, bulk edit, assignment and schedule change read under the row lock. The full task update can still overwrite from a client's stale copy.
+- **Earned-value snapshots (AU-25).** A plan's currencies are saved together and a failure is reported. Days already half saved stay so; concurrent snapshots are untested.
+- **Report row limits (AU-24).** Hidden plans are left out before the limit, and the effort roll-up says when it stops short. Other capped reports still do not say; the interface does not show the new flag.
+- **Change-request baselines (AU-23).** One baseline per request, linked or not taken at all. Unlinked ones from before stay; the schedule is read just before the transaction; the per-plan limit under concurrency is untested.
+- **Approvals (AU-22).** A decision and the document version or process step it changes commit together. Run `task reconcile_approvals` once after upgrading to repair stuck ones. Not tested: concurrency with `cancel`; the task on a stuck process.
+- **Board moves (AU-21).** Two moves can no longer take the last place in a capped column, and a move decided on a stale status or plan is refused. Bulk move, task relations and automation are unchanged (AU-36).
+
+## 4 December
+
+- **Restore (AU-20).** `scripts/restore.sh` refused a non-empty artifact directory only after it had replaced the database. It now checks the directory and unpacks the archive before `pg_restore`, and replaces files afterwards. New script test with command doubles in the `restore` job; the drill passed plain and encrypted on a small local database. Not tested: the Compose sequence, a full disk, an unwritable directory, an interrupted file move. `ARTIFACT_UNTAR_CMD` destinations are not checked. A review found, and the change now covers, a symlinked artifact directory and the directory's own mode (GNU tar); restoring its owner as root was not tried.
+- **Unfunded lines (AU-10).** The money view's list of lines with no funding source matches its count (financial year). Director packs already drafted or issued keep their old list; the cap of 100 is not tested.
+- **Roll-ups (AU-5).** Forecast, time-based and distribution roll-ups load the chosen subtree, not the first plans of the estate. One new index migration. The flow gauges and `GET /api/tpc` keep their whole-table caps; latency and a large database were not tried.
+- **Timesheet weeks (AU-4).** Submit, decision and new entries are serialized per person and week. Weeks already affected are not found or repaired.
+- **Android: a failed token refresh no longer sends a request without a token (AU-26).** An outage at the identity provider keeps the sign-in. Not verified on a device or a real provider; iOS already behaved this way.
+- **Imports send what was previewed (AU-6).** A change after a preview now discards it on both import screens. A target plan that changes on the server in between is not detected.
+- **Editing a plan keeps what the form does not show (AU-1).** Goals, dates, lead, phase, relationships and custom values were erased on save. Plans already affected are not repaired, and a masked view could still be saved over the real values (AU-31, fixed 5 December).
+- **Integrity hashes stay true (AU-3).** Gate approval and phase change now rewrite them. Records affected earlier are not repaired, and a write that starts from an earlier read can still leave them stale (AU-2).
+- **Post-quantum key exchange, first steps** (spec/post-quantum-cryptography, service PQC-1 to PQC-7): an inventory; the service's HTTPS, `rediss://` and SMTP clients now offer `X25519MLKEM768` (SMTP not observed on the wire; the new CI step has not run); the Compose database offers it; a check script, a CI step and guard tests. Not done: the database connection itself (axa builds sqlx on `ring`), a metric of what was agreed, the mobile apps (not tested), signatures, and TLS on the Fluvio relay, which has none (PQC-12); no cryptographer reviewed it, and nothing here is a claim of quantum safety.
+- **Audits assessed and removed.** Every file in `docs/audits/` was turned into tasks (AU-n, OA-n, and notes on PR-n in `tasks.md`) and deleted. The 3 December findings were confirmed by reading code, not by failing tests; none is fixed.
+- **PostgreSQL stays at 18.** The upgrade asked for applies below 18, and every image, workflow and guide read is at 18.
+
 ## 3 December
 
 - **LOC-7: the 54 locales published and opened.** Published the site (`make publish-github-pages`); every locale's home, sitemap and every sitemap address answers 200, and a real browser rendered each locale's home and comparison page without a console error (108 pages). Not checked: how any page looks, the bidirectional order of mixed-script text, the live picker bar, and every live link.
@@ -494,7 +621,7 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 25 November (production readiness audit)
 
-- Added a [production readiness audit](docs/audits/production-readiness-2026-11-25.md) with test results, implementation priorities and acceptance criteria. Remediation, a hosted restore and device verification remain open.
+- Added a production readiness audit (`docs/audits/production-readiness-2026-11-25.md`, since removed) with test results, implementation priorities and acceptance criteria. Remediation, a hosted restore and device verification remain open.
 - 29 November: the audit's five open items are now tasks PR-1, PR-4, PR-5, PR-8, PR-9 and PR-A in `tasks.md`; its items 2, 3, 6 and 7 were built earlier. Not done: none of the five open items.
 
 ## 25 November (risk history screen, reason on canvas promotion)
@@ -526,7 +653,7 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 25 November (cutover signatures bound to evidence)
 
-- Implemented finding 1 of the [healthcare audit](docs/audits/gpt-6.2-astra-high/index.md) (spec EX-6a, migration
+- Implemented finding 1 of the healthcare audit (`docs/audits/gpt-6.2-astra-high/index.md`, since removed) (spec EX-6a, migration
   `20261125000117`). A cutover co-signature stores a SHA-256 digest of the marked criteria; changing a mark or its
   evidence makes earlier signatures stop counting toward a go, and the roles sign again (old signatures stay as
   history). Required roles are frozen when a decision opens. Marking, co-signing and deciding lock the decision row and
@@ -541,7 +668,7 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 25 November (healthcare portfolio audit)
 
-- Added a [healthcare-use audit](docs/audits/gpt-6.2-astra-high/index.md) with a proposed roadmap pilot and acceptance criteria for cutover evidence, confidentiality, recovery and benefits measurement. No product behaviour changed. The audit did not verify a live health-board deployment or clinical outcomes.
+- Added a healthcare-use audit (`docs/audits/gpt-6.2-astra-high/index.md`, since removed) with a proposed roadmap pilot and acceptance criteria for cutover evidence, confidentiality, recovery and benefits measurement. No product behaviour changed. The audit did not verify a live health-board deployment or clinical outcomes.
 
 ## 23 November (two mobile apps, first slice)
 

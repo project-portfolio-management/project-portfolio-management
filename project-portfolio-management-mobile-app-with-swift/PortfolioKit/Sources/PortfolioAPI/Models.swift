@@ -128,9 +128,12 @@ public struct CalendarDate: Sendable, Hashable, Comparable, Codable, CustomStrin
         self.init(year: y, month: m, day: d)
     }
 
-    /// The day a person picked on a date picker, read in the calendar and zone the picker showed it in.
+    /// The day a person picked on a date picker, in the Gregorian calendar and the zone the picker showed it in. The
+    /// picker may show another calendar (Buddhist, Japanese); the wire date is always Gregorian.
     public init(pickedDate date: Date, calendar: Calendar = .current) {
-        let c = calendar.dateComponents([.year, .month, .day], from: date)
+        var gregorian = Self.fixedCalendar
+        gregorian.timeZone = calendar.timeZone
+        let c = gregorian.dateComponents([.year, .month, .day], from: date)
         self.year = c.year ?? 1970
         self.month = c.month ?? 1
         self.day = c.day ?? 1
@@ -166,6 +169,26 @@ public struct CalendarDate: Sendable, Hashable, Comparable, Codable, CustomStrin
     }
 }
 
+/// A plan's stored date as read from the service. The plan model also allows `YYYY` and `YYYY-MM`, and stored text is
+/// not checked, so the text is kept and shown as stored when it is not a full date.
+public struct PlanDate: Sendable, Hashable, Decodable {
+    public let text: String
+    /// The day, when the text is a full `YYYY-MM-DD` date.
+    public var day: CalendarDate? { CalendarDate(iso: text) }
+
+    public init(text: String) {
+        self.text = text
+    }
+
+    public init(from decoder: any Decoder) throws {
+        text = try decoder.singleValueContainer().decode(String.self)
+    }
+
+    public func formatted(locale: Locale = .current) -> String {
+        day?.formatted(locale: locale) ?? text
+    }
+}
+
 /// `{pid, name}`: what the list, search and create answer.
 public struct PlanRef: Sendable, Hashable, Codable, Identifiable {
     public let pid: String
@@ -188,8 +211,8 @@ public struct Plan: Sendable, Hashable, Decodable {
     public let ownerOrgName: String?
     public let leadRef: String?
     public let parentRef: String?
-    public let startDate: CalendarDate?
-    public let targetDate: CalendarDate?
+    public let startDate: PlanDate?
+    public let targetDate: PlanDate?
     public let alternateNames: [String]
     public let keywords: [String]
     public let tags: [String]
@@ -213,8 +236,9 @@ public struct Plan: Sendable, Hashable, Decodable {
         ownerOrgName = try c.decodeIfPresent(String.self, forKey: .ownerOrgName)
         leadRef = try c.decodeIfPresent(String.self, forKey: .leadRef)
         parentRef = try c.decodeIfPresent(String.self, forKey: .parentRef)
-        startDate = try c.decodeIfPresent(CalendarDate.self, forKey: .startDate)
-        targetDate = try c.decodeIfPresent(CalendarDate.self, forKey: .targetDate)
+        // An empty value is no date at all, not an empty row on the plan screen.
+        startDate = try c.decodeIfPresent(PlanDate.self, forKey: .startDate).flatMap { $0.text.isEmpty ? nil : $0 }
+        targetDate = try c.decodeIfPresent(PlanDate.self, forKey: .targetDate).flatMap { $0.text.isEmpty ? nil : $0 }
         alternateNames = try c.decodeIfPresent([String].self, forKey: .alternateNames) ?? []
         keywords = try c.decodeIfPresent([String].self, forKey: .keywords) ?? []
         tags = try c.decodeIfPresent([String].self, forKey: .tags) ?? []

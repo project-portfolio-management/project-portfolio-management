@@ -9,6 +9,45 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [0.1.0] — Unreleased
 
+### Fixed — the main buttons could not be read in dark mode (AU-61, 2026-12-05)
+
+- "Save and continue", "Sign in", "Create plan" and "Try again" had white labels on pale blue, 1.37:1. The label is now
+  the theme's base colour. A UI test measures the first three in light and dark (failed before in dark).
+- **Not done:** "Try again" is not measured. The two switches on the new-plan form take the same pale tint under a white
+  knob in dark mode; they were not measured or changed. The same
+  may be true of the selected day in the two date pickers' calendar; not looked at. A disabled button's faint label
+  (while saving or signing in) was not looked at either. Only an iPhone 18 Pro simulator, not a device or iPad, and
+  not with Increase Contrast. The platform audit still does not report this kind of fault.
+
+### Fixed — a save finishing after Cancel (AU-19, 2026-12-05)
+
+- If the new-plan sheet was cancelled while saving, the late answer could close a form opened since, or open the old
+  plan when a later sheet closed. A save that succeeds after the form was left now opens nothing. View-model test
+  (failed before). A late "session expired" answer still signs out, as any call does; Android notices it at the next call.
+- **Not done:** the screen's two lines that mark the form as left (Cancel, and the sheet disappearing) have no test, and
+  were not tried on a simulator or device. The request is not stopped, so the plan may still be created. A sheet swiped
+  away is marked as left only once it has gone, so a success arriving while it is closing may still open the plan.
+
+### Fixed — a plan with a partial date could not be opened (AU-18, 2026-12-05)
+
+- A start or target date of `2026`, `2026-12` or other text made the whole plan unreadable. The text is now kept and
+  shown as stored; a full date is shown in the device's locale as before. Package decoding tests (failed before). The
+  test that expected a plan with an impossible date to be refused now checks a task's due date instead.
+- **Not done:** not seen on a device or simulator screen. A task's due date is still read strictly (the service stores
+  it as a date). A partial date is shown as stored, not written out in words.
+
+### Fixed — a date picked in a non-Gregorian calendar was sent wrongly (AU-17, 2026-12-05)
+
+- With a Buddhist, Japanese or other calendar set on the device, a new plan's dates were sent in that calendar's
+  numbering: a wrong year, and under Persian or Hebrew calendars a wrong month and day too. They are now Gregorian, in
+  the picker's time zone. Package tests cover six calendars (the non-Gregorian ones failed before).
+- **Not done:** not tried on a device or simulator with the calendar changed. How the app *shows* dates under such a
+  calendar was not examined. Plans already saved with wrong dates are not repaired. The accessibility audit currently fails two contrast checks at
+  the largest text size (plan screen, sign-in screen) on Xcode 27.2, on views this change does not touch (AU-51; found
+  later the same day to be intermittent, on text faded under the navigation bar or off the screen, and not only at that
+  size; the "Save and continue" button also reads at 1.37:1 in dark mode, which the audit does not report, AU-61); the
+  four flow tests pass.
+
 ### Fixed — sign-out during a token refresh
 
 - An old refresh could restore credentials after sign-out or a server change. A late failure could

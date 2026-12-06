@@ -81,7 +81,7 @@ struct ServerScreen: View {
                     // After the summary has been drawn, bring it into view.
                     if showSummary { Task { @MainActor in withAnimation { scroller.scrollTo("summary", anchor: .top) } } }
                 }
-                .buttonStyle(.borderedProminent)
+                .prominentButton()
                 .frame(minHeight: 44)
                 .accessibilityIdentifier("server-save")
             }

@@ -135,6 +135,27 @@ import Testing
         #expect(model.moveError?.canRetry == true)
     }
 
+    /// AU-19: a save that finishes after the form was left opens nothing.
+    @Test(arguments: [true, false])
+    func aSaveFinishingAfterTheFormIsLeftAnswersNothing(left: Bool) async {
+        let (started, signal) = AsyncStream<Void>.makeStream()
+        let (release, resume) = AsyncStream<Void>.makeStream()
+        let transport = ScriptedTransport { _ in
+            signal.yield()
+            var it = release.makeAsyncIterator()
+            _ = await it.next()
+            return HTTPResponse(status: 201, body: Data(#"{"pid":"p-9","name":"Ferry"}"#.utf8))
+        }
+        let model = NewPlanViewModel(app: readyApp(transport))
+        model.name = "Ferry"
+        let save = Task { await model.submit() }
+        var it = started.makeAsyncIterator()
+        _ = await it.next()
+        model.left = left
+        resume.yield()
+        #expect(await save.value == (left ? nil : PlanRef(pid: "p-9", name: "Ferry")))
+    }
+
     @Test func aCreateSendsTheFormAndAnswersTheRef() async throws {
         let transport = ScriptedTransport(status: 201, json: #"{"pid":"p-9","name":"Ferry"}"#)
         let model = NewPlanViewModel(app: readyApp(transport))

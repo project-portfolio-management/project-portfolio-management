@@ -51,7 +51,8 @@ app yet (MA-7): the gates are run by hand on a Mac.
 
 - The task model is `PlanTask`, not `Task`: `Task` is Swift's concurrency type and is used everywhere in the UI.
 - Dates are `CalendarDate` (`YYYY-MM-DD`), never `Date`, on the wire. Showing one uses a UTC Gregorian calendar so the day
-  never moves; reading a date picker uses the picker's own calendar (`CalendarDate(pickedDate:)`).
+  never moves; reading a date picker uses the Gregorian calendar in the picker's
+  time zone (`CalendarDate(pickedDate:)`), whatever calendar the device shows.
 - `PlanStatus` is a string or `{"Custom": …}`; an unknown unit string is `.other` and is sent back as a string, not as
   `Custom`. A task status the app does not know is `TaskStatus.other`.
 - A `401` is never shown as an error: the view model hands it to `AppModel.handle`, which signs out.

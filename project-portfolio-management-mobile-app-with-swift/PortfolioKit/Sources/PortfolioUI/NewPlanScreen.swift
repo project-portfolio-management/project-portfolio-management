@@ -95,7 +95,7 @@ struct NewPlanScreen: View {
                     Button(Copy.newPlanSave.text) {
                         Task { if let ref = await model.submit() { created(ref) } }
                     }
-                    .buttonStyle(.borderedProminent)
+                    .prominentButton()
                     .frame(minHeight: 44)
                     .disabled(model.saving)
                     .accessibilityIdentifier("new-plan-save")
@@ -108,10 +108,15 @@ struct NewPlanScreen: View {
             }
             }
             .navigationTitle(Copy.newPlanTitle.text)
+            .onAppear { model.left = false }
+            .onDisappear { model.left = true }
             .inlineTitle()
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button(role: .cancel) { dismiss() } label: {
+                    Button(role: .cancel) {
+                        model.left = true
+                        dismiss()
+                    } label: {
                         Label { Text(verbatim: Copy.newPlanCancel.text) } icon: { Image(systemName: "xmark") }
                     }
                     .accessibilityIdentifier("new-plan-cancel")

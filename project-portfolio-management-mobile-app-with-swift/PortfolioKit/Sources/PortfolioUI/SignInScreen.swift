@@ -51,7 +51,7 @@ struct SignInScreen: View {
                     }
                 }
             }
-            .buttonStyle(.borderedProminent)
+            .prominentButton()
             .frame(minHeight: 44)
             .disabled(app.signingIn)
             .accessibilityIdentifier("sign-in")

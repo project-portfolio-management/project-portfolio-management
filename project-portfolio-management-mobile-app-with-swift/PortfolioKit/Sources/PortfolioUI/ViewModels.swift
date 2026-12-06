@@ -241,6 +241,8 @@ public final class NewPlanViewModel {
     /// Any other failure (`409`, `403`, unreachable).
     public var failure: ErrorPresentation?
     public private(set) var saving = false
+    /// Set while the form is off screen: a save that finishes then opens nothing.
+    @ObservationIgnored public var left = false
     @ObservationIgnored private let app: AppModel
 
     public init(app: AppModel) {
@@ -263,7 +265,7 @@ public final class NewPlanViewModel {
         return messages.isEmpty ? nil : messages.joined(separator: "\n")
     }
 
-    /// `POST /api/plans`. Returns the new plan's reference, or nil with `problems` or `failure` set.
+    /// `POST /api/plans`. Returns nil if the form was left before the answer. Otherwise the new plan's reference, or nil with `problems` or `failure` set.
     public func submit() async -> PlanRef? {
         guard let client = app.client, !saving else { return nil }
         let session = app.sessionID
@@ -273,7 +275,7 @@ public final class NewPlanViewModel {
         defer { saving = false }
         do {
             let created = try await client.createPlan(body())
-            return session == app.sessionID ? created : nil
+            return session == app.sessionID && !left ? created : nil
         } catch {
             if session != app.sessionID || app.handle(error) { return nil }
             if case .validation(let found) = error, !found.isEmpty {

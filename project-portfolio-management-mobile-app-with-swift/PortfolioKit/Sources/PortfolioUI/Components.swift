@@ -1,8 +1,28 @@
 // Pieces the screens share: the failed-call block (Lily's alert with a native retry button), the loading row, and the few
 // modifiers that differ between iOS and the macOS build the unit tests use.
 
+import LilyThemes
 import LilyUI
 import SwiftUI
+
+/// A prominent button whose label can be read (AU-61). Lily tints with the theme's link colour, pale in the dark theme,
+/// where the system's white label is about 1.4:1. The label takes the page's base colour instead: Lily holds link on
+/// base at 4.5:1 or better in every theme. A disabled button's label is the faint system style.
+private struct ProminentButton: ViewModifier {
+    @Environment(\.lilyTokens) private var tokens
+    @Environment(\.isEnabled) private var isEnabled
+
+    // No `if`: the audit reports a Form row inside a taken branch as not supporting Dynamic Type (spec S-6).
+    func body(content: Content) -> some View {
+        content.buttonStyle(.borderedProminent)
+            .foregroundStyle(isEnabled ? AnyShapeStyle(tokens.base100) : AnyShapeStyle(.tertiary))
+    }
+}
+
+extension View {
+    /// The screen's main action.
+    func prominentButton() -> some View { modifier(ProminentButton()) }
+}
 
 /// A failed call: Lily's error alert, and **Try again** when trying again can help (MA-3). Never a stack trace.
 struct FailureView: View {
@@ -14,7 +34,7 @@ struct FailureView: View {
             LilyAlert(kind: .error, heading: presentation.heading, message: presentation.message)
             if presentation.canRetry, let retry {
                 Button(Copy.retry.text) { Task { await retry() } }
-                    .buttonStyle(.borderedProminent)
+                    .prominentButton()
                     .frame(minHeight: 44)
                     .accessibilityIdentifier("retry")
             }

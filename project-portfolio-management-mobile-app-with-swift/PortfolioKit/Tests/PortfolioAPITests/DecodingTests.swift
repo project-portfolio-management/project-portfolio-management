@@ -38,7 +38,7 @@ import Testing
         #expect(plan.code == "Q-1")
         #expect(plan.ownerOrgName == "Port")
         #expect(plan.parentRef == "p-0")
-        #expect(plan.startDate == CalendarDate(year: 2026, month: 3, day: 2))
+        #expect(plan.startDate?.day == CalendarDate(year: 2026, month: 3, day: 2))
         #expect(plan.targetDate == nil)
     }
 
@@ -110,9 +110,17 @@ import Testing
         await #expect(throws: APIError.unexpected(status: 200, detail: nil)) { try await client.listPlans() }
     }
 
+    /// A task's due date is a date to the service, so a malformed one is still refused. A plan's dates are free text
+    /// and are not (AU-18, below).
     @Test func aMalformedDateIsAnInvalidResponse() async {
-        let (client, _) = client(#"{"name":"x","start_date":"2026-02-30"}"#)
-        await #expect(throws: APIError.unexpected(status: 200, detail: nil)) { try await client.plan("p") }
+        let (client, _) = client(#"{"tasks":[{"pid":"t","title":"x","status":"todo","due_date":"2026-02-30"}]}"#)
+        await #expect(throws: APIError.unexpected(status: 200, detail: nil)) { try await client.tasks(planPID: "p") }
+    }
+
+    /// The control for the test above: the same body with a real date is read, so the date is what was refused.
+    @Test func theSameTaskWithARealDateIsRead() async throws {
+        let (client, _) = client(#"{"tasks":[{"pid":"t","title":"x","status":"todo","due_date":"2026-02-28"}]}"#)
+        #expect(try await client.tasks(planPID: "p").tasks.first?.dueDate?.iso == "2026-02-28")
     }
 }
 
@@ -145,5 +153,36 @@ import Testing
         calendar.timeZone = TimeZone(identifier: "Pacific/Kiritimati")!
         let lateEvening = calendar.date(from: DateComponents(year: 2026, month: 3, day: 1, hour: 23, minute: 30))!
         #expect(CalendarDate(pickedDate: lateEvening, calendar: calendar).iso == "2026-03-01")
+    }
+
+    /// AU-18: a stored plan date may be partial or unreadable; the plan is still read.
+    @Test(arguments: ["2026", "2026-12", "2026-12-03", "next spring", "2026-02-29", ""])
+    func aPlanDateOfAnyPrecisionIsRead(text: String) throws {
+        let json = #"{"name":"Ferry","start_date":"\#(text)","target_date":"\#(text)"}"#
+        let plan = try JSONDecoder().decode(Plan.self, from: Data(json.utf8))
+        #expect(plan.name == "Ferry")
+        let stored = text.isEmpty ? nil : text
+        #expect(plan.startDate?.text == stored)
+        #expect(plan.targetDate?.text == stored)
+        // Only a full, real date is formatted; anything else is shown as stored.
+        let english = Locale(identifier: "en_GB")
+        #expect(plan.startDate?.formatted(locale: english) == (text == "2026-12-03" ? "3 Dec 2026" : stored))
+    }
+
+    /// AU-17: the wire date is Gregorian whatever calendar the device shows, in that calendar's time zone.
+    @Test(arguments: [Calendar.Identifier.gregorian, .buddhist, .japanese, .republicOfChina, .persian, .hebrew])
+    func aPickedDateIsSentInTheGregorianCalendar(identifier: Calendar.Identifier) {
+        var gregorian = Calendar(identifier: .gregorian)
+        gregorian.timeZone = TimeZone(identifier: "Pacific/Kiritimati")!
+        var device = Calendar(identifier: identifier)
+        device.timeZone = gregorian.timeZone
+        for (parts, wire) in [
+            (DateComponents(year: 2026, month: 12, day: 3, hour: 12), "2026-12-03"),
+            (DateComponents(year: 2026, month: 12, day: 3, hour: 0, minute: 5), "2026-12-03"),
+            (DateComponents(year: 2026, month: 12, day: 3, hour: 23, minute: 55), "2026-12-03"),
+        ] {
+            let picked = gregorian.date(from: parts)!
+            #expect(CalendarDate(pickedDate: picked, calendar: device).iso == wire)
+        }
     }
 }

@@ -27,7 +27,25 @@ impl BackgroundWorker<BulkWorkerArgs> for BulkWorker {
         Self { ctx: ctx.clone() }
     }
 
+    /// [`crate::controllers::bulk::run_job`] leaves a job that is not `queued` alone.
+    fn safe_to_repeat() -> bool {
+        true
+    }
+
     async fn perform(&self, args: BulkWorkerArgs) -> Result<()> {
         crate::controllers::bulk::run_job(&self.ctx, args.job_pid).await
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::BulkWorker;
+    use crate::prelude::BackgroundWorker;
+
+    /// A job lost with its worker is run again, not held for a person: `run_job` claims only a `queued` job, so a
+    /// second run is harmless, and one lost before that claim would otherwise stay `queued`, which no sweep reads.
+    #[test]
+    fn a_lost_bulk_job_may_run_again() {
+        assert!(BulkWorker::safe_to_repeat());
     }
 }

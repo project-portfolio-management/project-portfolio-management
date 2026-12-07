@@ -19,6 +19,8 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 6 December
 
+- **axa 0.25.0; the database connection offers the post-quantum hybrid (PQC-3).** Run migration `20261206000123` with
+  relays stopped. Taken inside the publish-age cooldown by request. No image build, CI run or upgrade rehearsal.
 - **A goal edit keeps a reparenting made at the same moment (AU-80, last part).** AU-80 is done.
 - **A bulk-import update fails the row ("moved") instead of overwriting a reparenting made at the same moment (AU-80, part).**
   The goals writer is the part left.

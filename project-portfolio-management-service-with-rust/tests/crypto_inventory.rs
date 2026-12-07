@@ -141,7 +141,7 @@ fn the_service_selects_ring_nowhere_itself() {
     assert!(offenders.is_empty(), "choose aws-lc-rs: {offenders:#?}");
 }
 
-/// PQC-1: axa's own `install_provider` installs `ring`, so neither the service nor its tests call it.
+/// PQC-1: the provider is this service's choice, so neither the service nor its tests call axa's `install_provider`.
 #[test]
 fn the_service_installs_its_own_provider_not_axas() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR"));
@@ -166,5 +166,44 @@ fn the_service_installs_its_own_provider_not_axas() {
     assert!(
         offenders.is_empty(),
         "use crate::tls::install_provider: {offenders:?}"
+    );
+}
+
+/// PQC-3: the database client offers the post-quantum hybrid. A stand-in server says yes to TLS and reads what sqlx
+/// sends first.
+#[tokio::test]
+async fn the_database_client_offers_a_hybrid_key_share() {
+    use sqlx::Connection as _;
+    use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
+
+    project_portfolio_management::tls::install_provider();
+    let server = tokio::net::TcpListener::bind("127.0.0.1:0")
+        .await
+        .expect("bind");
+    let url = format!(
+        "postgres://u:p@{}/d?sslmode=require",
+        server.local_addr().expect("address")
+    );
+    let hello = tokio::spawn(async move {
+        let (mut socket, _) = server.accept().await.expect("accept");
+        let mut ssl_request = [0; 8];
+        socket
+            .read_exact(&mut ssl_request)
+            .await
+            .expect("SSLRequest");
+        socket.write_all(b"S").await.expect("yes");
+        let mut header = [0; 5];
+        socket.read_exact(&mut header).await.expect("record header");
+        let mut body = vec![0; usize::from(u16::from_be_bytes([header[3], header[4]]))];
+        socket.read_exact(&mut body).await.expect("ClientHello");
+        body
+    });
+    // The stand-in hangs up after the ClientHello, so the connection fails.
+    assert!(sqlx::PgConnection::connect(&url).await.is_err());
+    let hello = hello.await.expect("the server task");
+    // The group, 0x11EC, and its key share's length, 0x04C0.
+    assert!(
+        hello.windows(4).any(|w| w == [0x11, 0xEC, 0x04, 0xC0]),
+        "no hybrid key share"
     );
 }

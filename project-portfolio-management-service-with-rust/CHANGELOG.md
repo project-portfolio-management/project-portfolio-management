@@ -9,6 +9,20 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Changed — axa 0.25.0, and the database connection offers the post-quantum hybrid (2026-12-06)
+
+- `axa` 0.24.1 → 0.25.0 and `axa-test` 0.15.1 → 0.16.0, with the seven axa crates they bring. Taken the day of
+  release, inside the 2-day publish-age cooldown, at the maintainer's request (overridden for the one `cargo update`).
+- sqlx is now built on `aws-lc-rs`, which closes PQC-3: the client connected to a local PostgreSQL 18.4 offering only
+  `X25519MLKEM768` (by hand, once). A test that reads the `ClientHello` failed on 0.24 and passes now.
+- New migration `20261206000123`: the outbox's `sending_since` column. Without it the relay could not connect; a test
+  on a database built from the migrations failed first. It rolls back to the schema before it.
+- The bulk-job worker says it is safe to run again; otherwise axa 0.25 would hold a lost job for review, and one lost
+  before its claim would stay `queued`.
+- **Not done:** `ring` is still linked and used by other libraries (PQC-14). No container image was built, nothing was
+  run in CI, no upgrade of a database holding events was rehearsed, and no relay was run against a real broker. Not
+  reviewed independently.
+
 ### Fixed — a goal edit no longer overwrites a reparenting made meanwhile (AU-80, last part, 2026-12-06)
 
 - Adding, replacing or removing a goal wrote the whole plan as it was read, so a reparenting (or any other edit) committed

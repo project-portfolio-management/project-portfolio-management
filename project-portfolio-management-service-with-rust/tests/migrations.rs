@@ -427,6 +427,37 @@ async fn a_rollback_that_worked_before_works_still_and_is_not_undone_by_the_brid
     db.drop_it().await;
 }
 
+/// The relay connects to the tables the migrations made, and refuses ones that lack what its version of the outbox
+/// needs. So an upgrade of the outbox crate that needs a new column fails here until a migration adds it.
+#[tokio::test]
+#[ignore = "needs PostgreSQL via DB_URL"]
+async fn the_relay_accepts_the_outbox_the_migrations_made() {
+    project_portfolio_management::tls::install_provider();
+    let db = Scratch::new().await;
+    migrations::up(&db.pool).await.unwrap();
+    let url = with_database(&server_url(), &db.name);
+    let connected =
+        axa::outbox::Outbox::connect_existing(&url, project_portfolio_management::relay::options())
+            .await
+            .map(|_| ())
+            .map_err(|e| e.to_string());
+    db.drop_it().await;
+    assert_eq!(connected, Ok(()));
+}
+
+#[tokio::test]
+#[ignore = "needs PostgreSQL via DB_URL"]
+async fn rolling_back_the_publishing_mark_restores_the_schema_before_it() {
+    let db = Scratch::new().await;
+    MIGRATOR.run_to(20_261_204_000_122, &db.pool).await.unwrap();
+    let before = schema(&db.pool).await;
+    MIGRATOR.run_to(20_261_206_000_123, &db.pool).await.unwrap();
+    assert_ne!(schema(&db.pool).await, before);
+    migrations::down(&db.pool, 1).await.unwrap();
+    assert_eq!(schema(&db.pool).await, before);
+    db.drop_it().await;
+}
+
 #[tokio::test]
 #[ignore = "needs PostgreSQL via DB_URL"]
 async fn reset_drops_both_histories_and_builds_from_nothing() {

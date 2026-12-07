@@ -1,11 +1,12 @@
 //! The TLS crypto provider for the connections this service opens (spec "Post-quantum key exchange", PQC-1).
 //!
-//! rustls takes one process-wide provider, and the first one installed stays. Axa installs `ring`, which has no
-//! post-quantum key exchange, "unless one is installed already" ([`axa::tls`]), so this service installs `aws-lc-rs`
-//! first: its default groups put the hybrid `X25519MLKEM768` first and keep the classical ones for old peers.
+//! rustls takes one process-wide provider, and the first one installed stays. This service installs `aws-lc-rs` itself,
+//! first: its default groups put the hybrid `X25519MLKEM768` first and keep the classical ones for old peers. Axa (0.25
+//! on) would install the same family "unless one is installed already" ([`axa::tls`]); the call here keeps the choice
+//! this service's own.
 //!
-//! It does **not** reach the database: sqlx, built by axa with `tls-rustls-ring-webpki`, passes `ring` to rustls itself
-//! (PQC-3).
+//! The database connection does not take the installed provider: sqlx, built by axa with `tls-rustls-aws-lc-rs`, passes
+//! `aws-lc-rs` to rustls itself, and offers the hybrid (PQC-3).
 
 use rustls::crypto::{CryptoProvider, aws_lc_rs};
 

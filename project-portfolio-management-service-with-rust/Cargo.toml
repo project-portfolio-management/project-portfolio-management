@@ -27,7 +27,7 @@ include = ["src/**/*", "README.md"]
 [workspace.dependencies]
 # The plumbing every service shares. `postgres-sqlx` (called `sqlx` before axa 0.12) makes `AppContext::db` sqlx's
 # `PgPool` (spec §8.3b).
-axa = { version = "0.24.1", features = ["cursor-pagination", "idempotency", "openapi", "outbox", "queue", "ratelimit", "postgres-sqlx"] }
+axa = { version = "0.25.0", features = ["cursor-pagination", "idempotency", "openapi", "outbox", "queue", "ratelimit", "postgres-sqlx"] }
 
 [dependencies]
 # Keyed integrity MACs with key handling (retired keys, key files): one implementation shared by every service,
@@ -61,8 +61,8 @@ async-stream = { version = "0.3" }
 async-trait = { version = "0.1" }
 axum = { version = "0.8" }
 # The process's TLS provider (src/tls.rs, spec "Post-quantum key exchange"): aws-lc-rs offers the hybrid group
-# X25519MLKEM768, which ring has not. This crate selects `ring` nowhere (PQC-13); libraries still link it (axa builds
-# sqlx on it), so the provider is installed by name.
+# X25519MLKEM768, which ring has not. This crate selects `ring` nowhere (PQC-13); libraries still link it (the
+# inventory says which), so the provider is installed by name.
 rustls = { version = "0.23.46", default-features = false, features = ["aws_lc_rs", "prefer-post-quantum", "std", "tls12"] }
 tracing = { version = "0.1" }
 tracing-subscriber = { version = "0.3", features = ["env-filter", "json"] }
@@ -167,7 +167,7 @@ path = "tests/main.rs"
 authentication-verifier = { version = "0.9.3", default-features = false, features = ["test-idp"] }
 criterion = { version = "0.8", features = ["html_reports"] }
 axa = { workspace = true }
-axa-test = { version = "0.15.1" }
+axa-test = { version = "0.16.0" }
 # Name the `TestServer` type in shared request-test helpers.
 axum-test = { version = "21" }
 # `#[tokio::test]` + a local ephemeral-port HTTP listener for the boot-time key-set fetch tests.

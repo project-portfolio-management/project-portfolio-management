@@ -45,6 +45,8 @@
      another origin writes to the API directly;
    - axa 0.14 adds a `tenant` column to the outbox in migration `20261115000114`, which **cannot be rolled back**:
      **stop every relay** (`EVENT_RELAY`) before it runs, and read [Upgrading to axa 0.14](#upgrading-to-axa-014);
+   - axa 0.25 adds a column to the outbox in migration `20261206000123`: **stop every relay**, run `db migrate` before
+     the new image's relay starts, and read [Upgrading to axa 0.25](#upgrading-to-axa-025);
    - migrations move from `sea-orm-migration` to sqlx: the first `db migrate` copies the history, and from then
      on an older image must not run against the database: read
      [Upgrading to sqlx migrations](#upgrading-to-sqlx-migrations).
@@ -139,6 +141,18 @@ differently:
 No migration comes with the axa change, so going back is redeploying the previous tag. The same release carries
 migrations `20261114000110` to `20261114000112` (RE-7, RE-1, RE-8), which add tables and columns only, each with a
 down file.
+
+## Upgrading to axa 0.25
+
+The release that moves the service from axa 0.24.1 to 0.25.0 renames no setting and changes no route or answer.
+
+1. **Migration `20261206000123`** adds `axa_outbox_owed.sending_since`. **Stop every relay** (`EVENT_RELAY`), run
+   `db migrate`, then start the new image. Without the column the new relay cannot connect, logs "cannot reach the
+   outbox" and sends nothing. A relay of the old version sets no publishing mark.
+2. **The job queue adds `axa_queue.safe_to_repeat` itself** when the service connects, so the database user needs the
+   right to alter that table, as it needed to create it. A bulk job lost with its worker is still queued again or failed.
+   A job queued before the upgrade is held in `needs_review` if its worker is lost.
+3. **The database connection now uses `aws-lc-rs`** and offers the post-quantum hybrid key exchange.
 
 ## Upgrading to axa 0.24
 

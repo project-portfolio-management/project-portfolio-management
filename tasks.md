@@ -4215,12 +4215,12 @@ The first steps are in the working tree: the [inventory](spec/post-quantum-crypt
 outbound TLS on `aws-lc-rs`, `ssl_groups` on the Compose database, a check script with a CI step, and guard tests
 (service spec PQC-1 to PQC-7). No cryptographer has reviewed it.
 
-- [ ] **PQC-3 (M, upstream first) — The database connection offers the hybrid.** axa (0.24.2 too) builds sqlx with
-  `tls-rustls-ring-webpki` and bans `aws-lc-rs` (its SRV-18). Needs an axa release that lets a service choose the
-  provider, then the bump. **Acceptance:** a connection to a server with `ssl_groups` of only `X25519MLKEM768` succeeds.
+- [x] **PQC-3 (M) — The database connection offers the hybrid.** Done 2026-12-06 with axa 0.25.0, which
+  builds sqlx on `aws-lc-rs`. The client connected over TLS 1.3 to a local PostgreSQL 18.4 whose `ssl_groups` was only
+  `X25519MLKEM768` (run by hand once; the test kept in the suite reads the `ClientHello` against a stand-in).
 - [x] **PQC-13 (S) — `aws-lc-rs` wherever the service chooses a provider** (asked for 2026-12-05). Done 2026-12-05
-  (uncommitted). `ring` is still linked: PQC-3 and PQC-14.
-- [ ] **PQC-14 (M, upstream first) — Take `ring` out of the build.** Needs: axa letting a service choose (PQC-3);
+  (uncommitted). `ring` is still linked: PQC-14.
+- [ ] **PQC-14 (M, upstream first) — Take `ring` out of the build.** Needs:
   `authentication-verifier` not turning on `rustls`'s `ring`, and moving to `jsonwebtoken` 10 or later (which can use
   `aws-lc-rs`) with this crate's own use of it; `rusty_paseto`'s `v4_public` without the `ring` dependency; `axum-keycloak-auth` likewise.
   Then ban the crate in `deny.toml`.

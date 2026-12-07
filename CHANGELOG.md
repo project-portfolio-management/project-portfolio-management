@@ -17,6 +17,10 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 
 
+## 7 December
+
+- **Post-quantum cryptography documents (`spec/post-quantum-cryptography/`).** Fixed the service spec anchor link, updated the database server inventory row to reflect PQC-3 agreement, and escaped `### C\#` for Markdown lint. Checked with `check-links.py` and `sync-content.mjs --check`; `rumdl` and `lychee` are not installed locally, and CI has not run this commit.
+
 ## 6 December
 
 - **axa 0.25.0; the database connection offers the post-quantum hybrid (PQC-3).** Run migration `20261206000123` with

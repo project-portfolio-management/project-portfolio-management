@@ -3,7 +3,7 @@
 This project's inventory under [the guidance](index.md), made 2026-12-04. **No cryptographer, security officer or data
 protection officer has reviewed it.** Nothing here makes the project, or a deployment of it, safe against a quantum
 computer, and no document may say so (guidance rule 12). Requirements PQC-1 to PQC-7 are in the
-[service specification](../../project-portfolio-management-service-with-rust/spec/index.md#post-quantum-key-exchange-pqc-1-to-pqc-7).
+[service specification](../../project-portfolio-management-service-with-rust/spec/index.md#post-quantum-key-exchange-pqc-n).
 
 "Hybrid" is the key exchange `X25519MLKEM768`. Owner: *project* (a change in this repository), *upstream* (a library),
 *deployer* (a setting or product this repository does not ship).
@@ -13,7 +13,7 @@ computer, and no document may say so (guidance rule 12). Requirements PQC-1 to P
 | Use | Where | Algorithm and library | At risk | Hybrid today | Owner |
 |---|---|---|---|---|---|
 | Service to database | sqlx, built by axa with `tls-rustls-aws-lc-rs` | TLS, `rustls` with `aws-lc-rs` | Key exchange, now | Offered by the client (PQC-3); agreed where the server offers it | project |
-| Database server | `ci/postgres-tls` (the Compose stack) | PostgreSQL 18, OpenSSL 3.5 | Key exchange, now | Offered (PQC-4); the service does not take it | project; elsewhere deployer |
+| Database server | `ci/postgres-tls` (the Compose stack) | PostgreSQL 18, OpenSSL 3.5 | Key exchange, now | Offered (PQC-4); agreed with the service (PQC-3) | project; elsewhere deployer |
 | Service to Redis (`rediss://`) | `src/cache.rs` | `rustls` with `aws-lc-rs` | Key exchange, now | Offered (PQC-2); the Compose Redis is plain TCP inside the stack's network | project; deployer |
 | Service to mail relay (STARTTLS) | `src/email.rs`, `lettre` | the same | Key exchange, now | Offered (PQC-2) | project; deployer |
 | Service to identity provider, webhooks, sinks, workforce service | `reqwest` | the same | Key exchange, now | Offered (PQC-2) | project; the peer decides |

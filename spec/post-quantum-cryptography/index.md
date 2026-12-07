@@ -297,7 +297,7 @@ Brand byte arrays by role, such as `EncapsulationKey`, `Ciphertext` and `SharedS
 
 **Check.** The same run-time check as JavaScript. A type check is not evidence that a connection is hybrid.
 
-### C#
+### C\#
 
 **Assessment.** Good on Linux, uneven elsewhere. **.NET uses the operating system's cryptography**, so one program differs by platform. .NET 10 added `MLKem`, `MLDsa` and `SlhDsa`, and .NET Framework gets types through `Microsoft.Bcl.Cryptography` [NETX]. In .NET 11's source `MLKem` carries no experimental mark, `MLDsa` carries it on some members (pre-hash and external mu), and `SlhDsa` is still experimental (`SYSLIB5006`) [NETSRC].
 

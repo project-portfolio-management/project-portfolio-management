@@ -9,6 +9,14 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Fixed — MS Project UTF-8 title truncation and Asana out-of-range start dates (AU-78 follow-up, 2026-12-07)
+
+- `src/controllers/mspdi_import.rs`: truncate task titles at `MAX_TEXT_LEN` characters rather than bytes, preventing
+  panics when a multi-byte UTF-8 character straddles byte 1024.
+- `src/controllers/tracker_import.rs`: validate `start` with `cpm::schedule_problems`, report out-of-range start dates
+  in `unmapped`, and keep stored `start_date` values on re-import when out of range.
+- **Not done:** not run in CI.
+
 ### Fixed — `axa_outbox_owed_line` index includes `tenant` (2026-12-07)
 
 - Added migration `20261207000124_axa_outbox_owed_line_index` to drop and recreate `axa_outbox_owed_line` on

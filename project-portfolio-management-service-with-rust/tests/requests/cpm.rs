@@ -411,6 +411,59 @@ async fn a_reimport_keeps_what_it_cannot_read() {
         // No due date in the file is the tracker saying there is none.
         request.post(&url).content_type("text/csv").text(csv("")).await.assert_status_ok();
         assert_eq!(deadline().await, Value::Null);
+
+        // Asana start dates: out-of-range start dates are reported and leave the stored start date intact.
+        let asana_url = format!("/api/plans/{p}/import/asana?dry_run=false");
+        let asana_csv = |start: &str, due: &str| {
+            format!("Task ID,Name,Section/Column,Start Date,Due Date\nAS-1,Mix,To Do,{start},{due}\n")
+        };
+        request
+            .post(&asana_url)
+            .content_type("text/csv")
+            .text(asana_csv("2026-10-05", "2026-11-10"))
+            .await
+            .assert_status_ok();
+        let start_date = async || {
+            let all: Value = request.get(&tasks).await.json();
+            all["tasks"].as_array().unwrap().iter().find(|t| t["title"] == "Mix").unwrap()["start_date"].clone()
+        };
+        assert_eq!(start_date().await, "2026-10-05");
+        for (bad_start, due) in [("1800-01-01", "2026-11-10"), ("2300-01-01", "")] {
+            let rep: Value = request
+                .post(&asana_url)
+                .content_type("text/csv")
+                .text(asana_csv(bad_start, due))
+                .await
+                .json();
+            assert!(
+                rep["unmapped"].to_string().contains("start date is out of range"),
+                "{bad_start}: {rep}"
+            );
+            assert_eq!(start_date().await, "2026-10-05", "{bad_start}");
+        }
+
+        // MSPDI task titles with multi-byte UTF-8 straddling MAX_TEXT_LEN truncate by character, never panicking.
+        let long_utf8 = "é".repeat(1030);
+        let long_xml = format!(
+            "<Project xmlns=\"http://schemas.microsoft.com/project\"><Tasks><Task><UID>99</UID><Name>{long_utf8}</Name></Task></Tasks></Project>"
+        );
+        let utf8_rep: Value = request
+            .post(&format!("/api/plans/{p}/import/mspdi?dry_run=false"))
+            .content_type("application/xml")
+            .text(long_xml.as_str())
+            .await
+            .json();
+        assert_eq!(utf8_rep["tasks_created"], 1, "{utf8_rep}");
+        let after_utf8: Value = request.get(&tasks).await.json();
+        let stored_title = after_utf8["tasks"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|t| t["title"].as_str().is_some_and(|s| s.starts_with("éé")))
+            .unwrap()["title"]
+            .as_str()
+            .unwrap();
+        assert_eq!(stored_title.chars().count(), 1024);
     })
     .await;
 }

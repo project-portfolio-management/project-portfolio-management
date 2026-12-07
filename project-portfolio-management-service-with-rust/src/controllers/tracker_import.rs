@@ -61,6 +61,12 @@ fn title_of(item: &Item) -> String {
         .collect()
 }
 
+/// An item's start date, if the scheduler accepts it.
+fn start_of(item: &Item) -> Option<crate::datetime::Date> {
+    item.start
+        .filter(|s| crate::cpm::schedule_problems(Some(*s), None).is_empty())
+}
+
 /// An item's due date, if the scheduler accepts it.
 fn deadline_of(item: &Item) -> Option<crate::datetime::Date> {
     item.due
@@ -142,6 +148,13 @@ async fn run(
         );
     }
     for it in &parsed.items {
+        if it.start.is_some() && start_of(it).is_none() {
+            note(
+                "date",
+                Some(&it.key),
+                "the start date is out of range; not imported".into(),
+            );
+        }
         if it.due.is_some() && deadline_of(it).is_none() {
             note(
                 "date",
@@ -193,14 +206,14 @@ async fn run(
             if let Some(row) = existing.get(&ext(&it.key)) {
                 // By id, as the update of the row read above was before SQ-1; no row back is an error, as it was. The
                 // start date is named only when the file gives one, as before.
-                let update = if it.start.is_some() {
+                let update = if let Some(start) = start_of(it) {
                     sqlx::query_scalar::<_, i32>(
                         "UPDATE tasks SET title = $1, deadline = CASE WHEN $5 THEN deadline ELSE $2 END, start_date = $3
                          WHERE id = $4 RETURNING id",
                     )
                     .bind(title_of(it))
                     .bind(deadline_of(it))
-                    .bind(it.start)
+                    .bind(start)
                     .bind(row.id)
                     .bind(keeps_deadline(it))
                 } else {
@@ -230,7 +243,7 @@ async fn run(
                 .bind(title_of(it))
                 .bind(&it.description)
                 .bind(&status)
-                .bind(it.start)
+                .bind(start_of(it))
                 .bind(deadline_of(it))
                 .bind(ext(&it.key))
                 .bind(at)

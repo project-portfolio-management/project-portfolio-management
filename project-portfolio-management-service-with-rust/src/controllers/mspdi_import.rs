@@ -201,8 +201,11 @@ pub(super) async fn run(
         let parent_uid = level_stack.last().map(|(_, u)| *u);
         level_stack.push((t.outline_level, t.uid));
         let mut title = t.name.clone();
-        if title.len() > crate::validation::MAX_TEXT_LEN {
-            title.truncate(crate::validation::MAX_TEXT_LEN);
+        if title.chars().count() > crate::validation::MAX_TEXT_LEN {
+            title = title
+                .chars()
+                .take(crate::validation::MAX_TEXT_LEN)
+                .collect();
             report.note(
                 "task",
                 Some(t.uid),

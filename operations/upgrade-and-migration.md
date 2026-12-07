@@ -146,7 +146,8 @@ down file.
 
 The release that moves the service from axa 0.24.1 to 0.25.0 renames no setting and changes no route or answer.
 
-1. **Migration `20261206000123`** adds `axa_outbox_owed.sending_since`. **Stop every relay** (`EVENT_RELAY`), run
+1. **Migrations `20261206000123` and `20261207000124`** add `axa_outbox_owed.sending_since` and recreate
+   `axa_outbox_owed_line` on `(topic, key, tenant, id)`. **Stop every relay** (`EVENT_RELAY`), run
    `db migrate`, then start the new image. Without the column the new relay cannot connect, logs "cannot reach the
    outbox" and sends nothing. A relay of the old version sets no publishing mark.
 2. **The job queue adds `axa_queue.safe_to_repeat` itself** when the service connects, so the database user needs the

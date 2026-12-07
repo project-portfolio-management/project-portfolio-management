@@ -9,6 +9,15 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Fixed — `axa_outbox_owed_line` index includes `tenant` (2026-12-07)
+
+- Added migration `20261207000124_axa_outbox_owed_line_index` to drop and recreate `axa_outbox_owed_line` on
+  `(topic, key, tenant, id) WHERE state <> 'failed'` (because `20261206000123`'s `CREATE INDEX IF NOT EXISTS` was a
+  no-op over migrations `109` and `114`).
+- Strengthened `tests/migrations.rs` `schema()` to capture `tgenabled`, `prosecdef`, and `proconfig`, and asserted the
+  four-column index and two-step rollback back to `20261204000122`.
+- **Not done:** not run in CI.
+
 ### Changed — axa 0.25.0, and the database connection offers the post-quantum hybrid (2026-12-06)
 
 - `axa` 0.24.1 → 0.25.0 and `axa-test` 0.15.1 → 0.16.0, with the seven axa crates they bring. Taken the day of

@@ -139,9 +139,10 @@ async fn schema(pool: &PgPool) -> Vec<String> {
            SELECT 'idx ' || indexdef FROM pg_indexes
            WHERE schemaname = current_schema() AND tablename NOT IN ('_sqlx_migrations', 'seaql_migrations')
          UNION ALL
-           SELECT 'trg ' || pg_get_triggerdef(oid) FROM pg_trigger WHERE NOT tgisinternal
+           SELECT 'trg ' || tgenabled::text || ' ' || pg_get_triggerdef(oid) FROM pg_trigger WHERE NOT tgisinternal
          UNION ALL
-           SELECT 'fn ' || proname || ' ' || md5(prosrc) FROM pg_proc
+           SELECT 'fn ' || proname || ' ' || prosecdef::text || ' '
+                  || coalesce(array_to_string(proconfig, ','), '') || ' ' || md5(prosrc) FROM pg_proc
            WHERE pronamespace = current_schema()::regnamespace
          ) lines ORDER BY line",
     )
@@ -451,9 +452,19 @@ async fn rolling_back_the_publishing_mark_restores_the_schema_before_it() {
     let db = Scratch::new().await;
     MIGRATOR.run_to(20_261_204_000_122, &db.pool).await.unwrap();
     let before = schema(&db.pool).await;
-    MIGRATOR.run_to(20_261_206_000_123, &db.pool).await.unwrap();
+    MIGRATOR.run_to(20_261_207_000_124, &db.pool).await.unwrap();
     assert_ne!(schema(&db.pool).await, before);
-    migrations::down(&db.pool, 1).await.unwrap();
+    let idx: String = sqlx::query_scalar(
+        "SELECT indexdef FROM pg_indexes WHERE schemaname = current_schema() AND indexname = 'axa_outbox_owed_line'",
+    )
+    .fetch_one(&db.pool)
+    .await
+    .unwrap();
+    assert!(
+        idx.contains("(topic, key, tenant, id)"),
+        "expected four-column index on axa_outbox_owed, got: {idx}"
+    );
+    migrations::down(&db.pool, 2).await.unwrap();
     assert_eq!(schema(&db.pool).await, before);
     db.drop_it().await;
 }

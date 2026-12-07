@@ -4192,7 +4192,7 @@ The post-quantum change of the same day (PQC-n below) is uncommitted too and edi
 `Cargo.lock` as well: commit the #52 and #55 hunks first, by hunk.
 
 - [ ] **#52, the actions** (taiki-e/install-action 2.90.7 to 2.90.10, EmbarkStudios/cargo-deny-action 2.1.3 to 2.1.4): `ci.yml` and `release.yml` edited; `scripts/check-actions-pinned.py` passes; both new SHAs checked against their release tags with the GitHub API.
-- [ ] **#53, the site's Lily packages** (`svelte-picker-bar` 0.10.0 to 0.11.0, `themes` 0.9.0 to 0.10.0): `package.json` and `pnpm-lock.yaml` of `project-portfolio-management.github.io` edited; `pnpm run check`, the unit tests and the whole browser suite pass (584). After committing, republish the site (`make publish-github-pages`).
+- [ ] **#53, the site's Lily packages** (`svelte-picker-bar` 0.10.0 to 0.11.0, `themes` 0.9.0 to 0.10.0): `package.json` and `pnpm-lock.yaml` of `project-portfolio-management.github.io` edited in `3ece10a0` and reverted on 2026-12-07 because CI's `syncpack lint` requires the site and UI (`#51`) to match; `#53` moves together with `#51` once `#51`'s five UI Playwright failures are resolved, then republish the site (`make publish-github-pages`).
 - [ ] **#55, the cargo group** (redis 1.8.2 to 1.8.3, jiff 1.0.2 to 1.0.3 with jiff-core and jiff-static, rand_pcg 0.10.2 to 0.10.3, and `rstest` 0.28 to 0.29.1, which needs `Cargo.toml` `rstest = "0.29"`, so Dependabot's lock-only diff would not have had it): `Cargo.toml` and `Cargo.lock` of the service edited; `cargo fmt`, `cargo clippy --workspace --all-targets --all-features -- -D warnings` and `cargo nextest run --workspace --lib` pass (1449). **Not run:** the database suites and the restore drill.
 
 **Tried and not kept:**

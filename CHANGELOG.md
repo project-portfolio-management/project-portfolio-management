@@ -19,6 +19,7 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 7 December
 
+- **Site Lily packages held with the UI (`#53` / `syncpack lint`).** Reverted `project-portfolio-management.github.io`'s `@lilydesignsystem/svelte-picker-bar` (`0.11.0` -> `0.10.0`) and `@lilydesignsystem/themes` (`0.10.0` -> `0.9.0`) from `3ece10a0` so `syncpack lint` passes against `project-portfolio-management-ui-with-svelte`; `#53` must land with `#51`. Checked `syncpack lint`, site `svelte-check` and unit tests; `pnpm install --frozen-lockfile` and Playwright were not run offline.
 - **Post-quantum cryptography documents (`spec/post-quantum-cryptography/`).** Fixed the service spec anchor link, updated the database server inventory row to reflect PQC-3 agreement, and escaped `### C\#` for Markdown lint. Checked with `check-links.py` and `sync-content.mjs --check`; `rumdl` and `lychee` are not installed locally, and CI has not run this commit.
 
 ## 6 December

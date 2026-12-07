@@ -4520,3 +4520,25 @@ own corrections.
   versions the DTAC assessment names).
 - [ ] **OA-7 (M) — Mutation testing for the domain crate**: changed lines in CI and a weekly full run.
 - [ ] **OA-8 (S) — Authentication failures and refusals are counted**, without tokens or personal data, with an alert.
+
+## Handoff, 2026-12-07
+
+State: branch `mobile-apps` at `643ab6b6`, pushed to all four remotes. No pull request. The audit fixes and the axa
+0.25.0 upgrade are committed, so an older note here that says "(uncommitted)" is out of date. Untracked `doc/` was left
+alone on purpose. No loop or background task is running, and the local Postgres is stopped.
+
+Nothing is half-built. Waiting or next:
+
+1. **CI has not run** on any commit after `a788c4fa`. A push does not start it on this branch:
+   `gh workflow run CI --ref mobile-apps` (40 to 50 minutes). Offered, not yet answered.
+2. **Review.** Most of the 2026-12-06 changes had no independent review (of the later ones only AU-69 and AU-70 did),
+   and the axa upgrade had none. Read the diff before merging.
+3. **Not verified:** no image build, device run or upgrade rehearsal on a database holding events. Before a deployment,
+   follow "Upgrading to axa 0.25" in [operations/upgrade-and-migration.md](operations/upgrade-and-migration.md).
+4. **Open, unblocked but large:** AU-81 (text limits that count bytes), AU-71 (a merge-screen message in every locale
+   catalogue, machine-written until a speaker reviews it).
+5. **Needs an owner decision:** AU-30, AU-36, AU-41, AU-51, the rest of AU-52, AU-53, AU-64, AU-66, OQ-25 (blocks TZ-1).
+6. **Seen, cause unknown:** the attachments upload-at-cap request test failed twice in earlier full runs and passed
+   since; one Welsh end-to-end UI test was intermittent.
+7. **Small leftovers:** the UI may not handle the new `409` from a plan edit (AU-80); `MergeRecordModel::record` is
+   unused; no census covers reads made by `POST`.

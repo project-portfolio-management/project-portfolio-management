@@ -6,6 +6,11 @@ read at commit `cc81478` (2026-11-14). It has 72 commits, all from 10 to 14 Nove
 TypeScript app on GitHub Pages, MIT-licensed, copyright Digital Health and Care Wales. With it, DHCW Product Leads
 edit the public Now / Next / Later roadmaps of their products.
 
+**Sixth reading, 2026-12-07.** Head `00ea667`: 105 commits since the fifth. The API reached parity with the
+spreadsheet, and agents deliver about 20 commits a day for one maintainer. New lessons 34 to 36 are in
+[Sixth reading](#sixth-reading-2026-12-07); task ids are left for the owner, and the assessment is in
+[the audit of 7 December](../../../docs/audits/claude/2026-12-07-roadmaps.md).
+
 **Fifth reading, 2026-12-02.** Head `45affea`: 27 commits since the fourth. The API grew its first product slices; the new
 material for this repository is how it bounds database waits, checks its SQL routines, ends a hung test, keeps a public runbook
 free of identifiers, and proves that a person chose a release. New lessons 28 to 33 are in
@@ -554,6 +559,62 @@ and it has none.
   headline. The differences below were seen in the commit messages only and **not compared** with our tables: slugs reserved
   across retired roadmaps, Welsh allowed only beside English, forced row-level security per tenant, and `SECURITY DEFINER`
   routines that open and sign off a change set. The seeded journey is what RE-26 took.
+
+## Sixth reading, 2026-12-07
+
+**What changed.** 105 commits from 2 to 7 December (head `00ea667`), after the fifth reading's `45affea`: 763 files, +90,217
+and −9,155 lines, as many as 30 commits a day. The API reached parity slices with the spreadsheet (STY-130 to STY-155):
+organisations and tags, roadmap items, publications with forced row-level security, private scratches, a pure three-way merge,
+and an atomic save that can also publish. The editor gained an API mode for each. Item details became one outline per language
+(STY-151). The delivery machinery grew too: model lanes, one orchestrated session per story, delivery-run records with timings
+and token counts, and `verify:gate`. The API is still run locally and in CI only. The assessment and the advice for DHCW are in
+[the audit of 7 December](../../../docs/audits/claude/2026-12-07-roadmaps.md).
+
+**Evidence base.** Read: the commit log with line stats, the README diff, `AGENTS.md`, `.agents/lanes.md`, the `main` ruleset,
+ADR-015's amendment index, the ADR-011 diff, the heads of `roadmap_merge.py`, `services/roadmap_save.py` and migration 0012,
+the delivery run of 6 December, and DEF-053 and DEF-057 in full. **Not read:** most of the source, the tests, `infra/` and the
+threat models. **Not run.** Every statement about this repository below comes from a text search or a file read, as named.
+
+### 34. One fixture of merge cases, read by client and server (take: not yet assigned)
+
+`roadmap_merge.py` imports no database or framework (import-linter holds it). One file,
+`fixtures/roadmap-merge/vectors.json`, is read by both the Python merge and the editor's `planRoadmapPublish`. So the conflict the
+editor previews and the verdict the API returns cannot drift apart silently.
+*Here:* the PlanForm 409 rebase (AU-75, `b73ed5ff`) and RE-2's per-field publish conflicts are decided in the service and
+presented by the UI, and each side has its own tests. A JSON file of (base, mine, theirs, expected) cases, read by a Rust test and
+a Vitest test, would keep the two in step.
+
+### 35. A timestamp taken under a lock is taken after the lock (take: not yet assigned, check first)
+
+DEF-053: `publications.published_at` defaults to `now()`, which is the transaction's start time, but the roadmap lock is taken
+later. A publish that waited for the lock therefore starts before the publication it supersedes, so the history lists them out of
+order.
+*Here:* `audit_logs.created_at` defaults to `CURRENT_TIMESTAMP`, which is also the transaction's start time
+(`20220101000002_audit_logs.up.sql`). Two screens order by it (`controllers/engineering/agile.rs:150`,
+`controllers/oversight.rs:705`). With the plan, goal and reparenting locks of `b73ed5ff`, a transaction that waited for a lock
+can write an audit row stamped earlier than the row of the transaction it waited for. This is a source reading and has not been
+reproduced. The check is whether any reader takes that order as the order of events. If one does, order by `id` or stamp with
+`clock_timestamp()`.
+
+### 36. A reviewer on a second vendor's model for security-relevant changes (take: not yet assigned)
+
+`.agents/lanes.md` runs one correctness reviewer on Claude Opus and a second on another vendor's model. In the publications run,
+the slice's only P2 was caught by the other vendor's lane: a view keyed by roadmap id alone, so state could follow a tab across
+tenants. The Opus lane missed it.
+*Here:* the four reviewer agents in `.claude/agents/` run on one provider. For a change that touches authorisation or tenancy,
+one more review on another provider's model is cheap, and the PR's *AI tools* record (`AGENTS.md` rule 6) already has a place
+to report it.
+
+### Not taken from the sixth reading
+
+- **Private scratches with a shared draft and a publication history (ADR-015 *Editing*).** Our public roadmap has one
+  `published` flag and a `reviewed_on` date, and nothing yet asks for more.
+- **The orchestrator and the delivery-run template.** Lesson 24 (RE-20) already took the measurable part, and `AGENTS.md`
+  rule 6 covers the record.
+- **The model-lanes file.** It is worth revisiting only if lesson 36 is taken.
+- **Spreadsheet contract changes.** STY-151's Welsh details agree with our dry run, which already drops a Welsh cell that lacks
+  its source's shape (`dhcw_apply.rs`). CHO-077's white-space collapse applies to names in their API, and our import creates
+  no family or organisation.
 
 ## Not taken
 

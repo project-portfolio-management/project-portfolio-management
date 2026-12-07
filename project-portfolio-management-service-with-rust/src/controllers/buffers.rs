@@ -120,11 +120,16 @@ pub(crate) async fn build(
     out["chain_days_at_aggressive"] = json!(chain.chain_days);
     out["crosses_paths"] = json!(chain.crosses_paths);
     out["chain"] = json!(chain_pids.iter().map(titled).collect::<Vec<_>>());
+    // RCA-INT-4: a buffer too long to count is refused, never answered as a saturated date.
+    let finish_with_buffer = buffers::finish_with_buffer(cal, last.early_finish, project_days)
+        .ok_or_else(|| {
+            Error::Message("the project buffer is too long to count in business days".to_string())
+        })?;
     out["project_buffer"] = json!({
         "days": project_days,
         "safety_removed_days": chain_pids.iter().filter_map(&safety).sum::<i64>(),
         "chain_finish": last.early_finish,
-        "finish_with_buffer": buffers::finish_with_buffer(cal, last.early_finish, project_days),
+        "finish_with_buffer": finish_with_buffer,
     });
 
     let aggressive: HashMap<Uuid, i64> = nodes

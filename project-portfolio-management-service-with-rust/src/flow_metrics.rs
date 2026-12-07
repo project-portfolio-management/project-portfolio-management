@@ -120,6 +120,9 @@ pub async fn refresh_with(
     refresh_scanning(ctx, limits, MAX_PLANS_SCANNED).await
 }
 
+/// The fallback for a plan count whose window total is below the rows it returned, which the database cannot give.
+const NONE_UNSCANNED: usize = 0;
+
 /// [`refresh_with`] reading at most `max_scanned` plans with tasks, so a test can reach the limit.
 ///
 /// # Errors
@@ -146,10 +149,12 @@ pub async fn refresh_scanning(
     .bind(max_scanned)
     .fetch_all(crate::db::pool(ctx))
     .await?;
-    let unscanned = found.first().map_or(0, |(_, total)| {
+    // RCA-LEN-1: the window's total counts the rows it returned, so it is never below them (`NONE_UNSCANNED`).
+    let unscanned = found.first().map_or(NONE_UNSCANNED, |(_, total)| {
         usize::try_from(*total)
             .unwrap_or(0)
-            .saturating_sub(found.len())
+            .checked_sub(found.len())
+            .unwrap_or(NONE_UNSCANNED)
     });
     let plans: Vec<uuid::Uuid> = found.into_iter().map(|(pid, _)| pid).collect();
 

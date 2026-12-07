@@ -109,7 +109,11 @@ pub fn sanitize_filename(raw: &str) -> String {
 /// cut short instead of the tail, and a `/` in the name does not drop what comes before it (AU-56).
 #[must_use]
 pub fn filename_with_tail(name: &str, tail: &str) -> String {
-    let keep = 200_usize.saturating_sub(tail.chars().count());
+    // A tail of 200 characters or more keeps none of the name (the declared fallback, RCA-DECL-2).
+    const NONE_OF_THE_NAME: usize = 0;
+    let keep = 200_usize
+        .checked_sub(tail.chars().count())
+        .unwrap_or(NONE_OF_THE_NAME);
     let head: String = name
         .chars()
         .filter(|c| !c.is_control())

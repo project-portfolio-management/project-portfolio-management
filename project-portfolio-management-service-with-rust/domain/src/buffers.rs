@@ -206,15 +206,15 @@ pub fn feeding_chains(
     out
 }
 
-/// The date `days` business days past the chain's finish as published (a milestone's own date included).
+/// The date `days` business days past the chain's finish as published (a milestone's own date included), or `None`
+/// when that many days cannot be counted (RCA-INT-4: never a saturated date).
 #[must_use]
-pub fn finish_with_buffer(calendar: &WorkCalendar, chain_finish: Date, days: i64) -> Date {
-    calendar.date_of(
-        calendar
-            .index_of(chain_finish)
-            .unwrap_or(0)
-            .saturating_add(days),
-    )
+pub fn finish_with_buffer(calendar: &WorkCalendar, chain_finish: Date, days: i64) -> Option<Date> {
+    calendar
+        .index_of(chain_finish)
+        .unwrap_or(0)
+        .checked_add(days)
+        .map(|index| calendar.date_of(index))
 }
 
 #[cfg(test)]
@@ -314,13 +314,18 @@ mod tests {
         let d = |day| Date::from_ymd_opt(2026, 12, day).unwrap();
         assert_eq!(
             finish_with_buffer(&cal, d(4), 2),
-            d(8),
+            Some(d(8)),
             "Friday and two days"
         );
         assert_eq!(
             finish_with_buffer(&cal, d(7), 0),
-            d(7),
+            Some(d(7)),
             "a milestone, no buffer"
+        );
+        assert_eq!(
+            finish_with_buffer(&cal, d(4), i64::MAX),
+            None,
+            "a buffer too long to count is no date, not a saturated one"
         );
     }
 

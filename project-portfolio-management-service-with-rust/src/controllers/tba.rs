@@ -638,7 +638,14 @@ pub(crate) async fn load_subtree(
         }
         // One more than the walk needs to see, and one for the root itself, which a cycle can return: each other plan
         // has one parent, so it cannot come back.
-        let wanted = max_nodes.saturating_add(2).saturating_sub(seen.len());
+        // RCA-INT-4: the loop stops once `seen` passes `max_nodes`, so this cannot underflow; an overflow of the cap is
+        // refused rather than read as some other limit.
+        let wanted = max_nodes
+            .checked_add(2)
+            .and_then(|n| n.checked_sub(seen.len()))
+            .ok_or_else(|| {
+                Error::Message("the plan walk's node limit is out of range".to_string())
+            })?;
         let rows: Vec<(Uuid, Uuid, String)> = sqlx::query_as(
             "SELECT pid, parent_pid, name FROM plans
              WHERE parent_pid = ANY($1) AND pid <> ALL($2) AND deleted_at IS NULL

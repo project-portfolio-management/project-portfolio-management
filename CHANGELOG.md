@@ -19,6 +19,12 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 7 December
 
+- **Plan, goal, and bulk-reparenting locking, OpenAPI `409`, and UI `PlanForm` `409` rebase (AU-80/AU-75 fixes).**
+  Bulk import's reparenting branch now locks `FOR UPDATE` and re-applies masking/phase rules; `goals` locks before checking
+  `If-Match` and ABAC; `plans::update` checks ABAC on the locked stage and documents `409`; `plans::merge` compares parsed
+  UUIDs for self-merge (`422`) and validates after parent selection; `reparent_tx` is tracked in the pool-in-tx census;
+  unused `MergeRecordModel::record` removed; UI `PlanForm` rebases backing fields and an untouched `parent_ref` on `409`.
+  Verified service clippy/DB tests and UI lint/check/unit tests; Playwright and CI were not run.
 - **MS Project UTF-8 title truncation and Asana out-of-range start dates (AU-78 fixes).** `mspdi_import` now truncates
   task titles by character count instead of byte offset (avoiding panics when multi-byte UTF-8 characters straddle
   1,024 bytes), and `tracker_import` checks Asana `start` dates against `cpm::schedule_problems`, reports out-of-range

@@ -644,3 +644,76 @@ async fn a_merge_whose_record_cannot_be_written_is_refused() {
     })
     .await;
 }
+
+/// Self-merge checks parsed UUIDs so differently cased/formatted forms return 422 rather than 404.
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL"]
+async fn self_merge_with_uppercase_uuid_returns_422() {
+    super::isolate_search_index();
+    request::<App, _, _>(|request, _ctx| async move {
+        let created: Value = request
+            .post("/api/plans")
+            .json(&json!({ "name": "Case check" }))
+            .await
+            .json();
+        let pid = created["pid"].as_str().expect("pid");
+        let resp = request
+            .post("/api/plans/merge")
+            .json(&json!({
+                "main_pid": pid.to_ascii_lowercase(),
+                "duplicate_pid": pid.to_ascii_uppercase(),
+            }))
+            .await;
+        assert_eq!(resp.status_code(), 422, "{}", resp.text());
+    })
+    .await;
+}
+
+/// Goals mutations lock FOR UPDATE before reading ETag/If-Match, so stale tags return 412 and concurrent adds keep both goals.
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL"]
+async fn goals_locking_preserves_concurrent_adds_and_enforces_if_match() {
+    super::isolate_search_index();
+    request::<App, _, _>(|request, _ctx| async move {
+        let created: Value = request
+            .post("/api/plans")
+            .json(&json!({ "name": "Goal Lock Plan", "goals": [{ "title": "First" }] }))
+            .await
+            .json();
+        let pid = created["pid"].as_str().expect("pid");
+        let list = request.get(&format!("/api/plans/{pid}/goals")).await;
+        let etag = list
+            .headers()
+            .get("etag")
+            .expect("etag")
+            .to_str()
+            .expect("str")
+            .to_string();
+
+        // A concurrent add changes the list and shifts the ETag.
+        request
+            .post(&format!("/api/plans/{pid}/goals"))
+            .json(&json!({ "title": "Second" }))
+            .await
+            .assert_status_ok();
+
+        let stale_put = request
+            .put(&format!("/api/plans/{pid}/goals/0"))
+            .add_header("If-Match", etag.as_str())
+            .json(&json!({ "title": "Overwrite" }))
+            .await;
+        assert_eq!(stale_put.status_code(), 412, "{}", stale_put.text());
+
+        let stale_del = request
+            .delete(&format!("/api/plans/{pid}/goals/0"))
+            .add_header("If-Match", etag.as_str())
+            .await;
+        assert_eq!(stale_del.status_code(), 412, "{}", stale_del.text());
+
+        let after: Value = request.get(&format!("/api/plans/{pid}/goals")).await.json();
+        assert_eq!(after.as_array().map(Vec::len), Some(2), "{after}");
+    })
+    .await;
+}

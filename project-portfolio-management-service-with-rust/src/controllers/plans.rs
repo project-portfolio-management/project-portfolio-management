@@ -601,7 +601,7 @@ pub(super) fn shown_masked(caller: &MaybeAuthUser, stage: Option<&str>) -> bool 
 ///
 /// # Errors
 ///
-/// `404` unknown pid; `422` on validation failure or a containment cycle.
+/// `404` unknown pid; `409` if the plan moved while being edited; `422` on validation failure or a containment cycle.
 #[debug_handler]
 async fn update(
     Path(pid): Path<String>,
@@ -640,18 +640,8 @@ async fn update(
         updated
     } else {
         check_no_cycle(&ctx, Some(model.pid), &wi).await?;
-        // Record-level ABAC (PPM-3): the item's phase-gate stage is a
-        // `resource.stage` attribute, so "deny write past gate N unless
-        // access=admin" is a policy statement. A no-op while enforcement
-        // is off.
-        crate::auth::authorize_record(
-            &caller,
-            authentication_verifier::Action::Write,
-            &crate::auth::plan_resource_attrs(model.stage.as_deref()),
-        )
-        .map_err(super::record_rejection)?;
-        // The plan is locked and its parent read again: a reparenting made since it was read is not written over with
-        // the old one (AU-80). The caller reads the plan again and decides.
+        // The plan is locked and its parent and stage read again: a reparenting made since it was read is not written
+        // over with the old one (AU-80). The caller reads the plan again and decides.
         let mut tx = crate::db::begin(&ctx).await?;
         let locked: PlanModel =
             sqlx::query_as("SELECT * FROM plans WHERE pid = $1 AND deleted_at IS NULL FOR UPDATE")
@@ -659,6 +649,16 @@ async fn update(
                 .fetch_optional(tx.conn())
                 .await?
                 .ok_or(Error::NotFound)?;
+        // Record-level ABAC (PPM-3): the item's phase-gate stage is a
+        // `resource.stage` attribute, so "deny write past gate N unless
+        // access=admin" is a policy statement. A no-op while enforcement
+        // is off.
+        crate::auth::authorize_record(
+            &caller,
+            authentication_verifier::Action::Write,
+            &crate::auth::plan_resource_attrs(locked.stage.as_deref()),
+        )
+        .map_err(super::record_rejection)?;
         if locked.to_plan()?.parent_ref != current {
             return Err(super::conflict(
                 "the plan was moved while you edited it; read it again",
@@ -1000,16 +1000,16 @@ async fn merge(
     caller: MaybeAuthUser,
     Json(req): Json<MergeRequest>,
 ) -> Result<Response> {
-    if req.main_pid == req.duplicate_pid {
+    let (main_pid, duplicate_pid) = (
+        PlanModel::find_by_pid(&ctx, &req.main_pid).await?.pid,
+        PlanModel::find_by_pid(&ctx, &req.duplicate_pid).await?.pid,
+    );
+    if main_pid == duplicate_pid {
         return Err(Error::CustomError(
             StatusCode::UNPROCESSABLE_ENTITY,
             ErrorDetail::new("validation", "main_pid and duplicate_pid must differ"),
         ));
     }
-    let (main_pid, duplicate_pid) = (
-        PlanModel::find_by_pid(&ctx, &req.main_pid).await?.pid,
-        PlanModel::find_by_pid(&ctx, &req.duplicate_pid).await?.pid,
-    );
     // The route needs an administrator, whom a handling mark and record-level ABAC still bind.
     super::plan_access::require_readable(&ctx, &caller, main_pid).await?;
     super::plan_access::require_readable(&ctx, &caller, duplicate_pid).await?;
@@ -1045,8 +1045,6 @@ async fn merge(
     .map_err(super::record_rejection)?;
 
     let mut outcome = merge_plans(&main.to_plan()?, &duplicate.to_plan()?);
-    // Two valid plans can add up to an invalid one, which an edit would then refuse (AU-59). Nothing is cut to fit.
-    validate_at("merged plan", &outcome.merged)?;
     // The survivor keeps its own parent, else takes the duplicate's, else has none (AU-82). A parent that is the
     // duplicate being deleted or the survivor itself (AU-73), or that would close a loop, is passed over.
     let candidates = [main.to_plan()?.parent_ref, duplicate.to_plan()?.parent_ref];
@@ -1067,6 +1065,8 @@ async fn merge(
         }
     }
     outcome.merged.parent_ref = chosen;
+    // Two valid plans can add up to an invalid one, which an edit would then refuse (AU-59). Nothing is cut to fit.
+    validate_at("merged plan", &outcome.merged)?;
 
     // The merge record is part of the merge: one that cannot be written refuses it (AU-80).
     MergeRecordModel::record_on(

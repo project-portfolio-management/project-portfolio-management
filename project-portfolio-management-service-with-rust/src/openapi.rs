@@ -484,7 +484,7 @@ fn aux_paths() -> Value {
                     "responses": { "200": { "description": "Plan, or { plan, included, omitted } with include", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Plan" } } } }, "404": { "description": "Not found" }, "422": { "description": "Unknown include name" } } },
                 "put": { "tags": ["plans"], "summary": "Replace a plan's payload",
                     "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Plan" } } } },
-                    "responses": { "200": { "description": "Updated", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/PlanRef" } } } }, "404": { "description": "Not found" }, "422": { "description": "Validation failure" } } },
+                    "responses": { "200": { "description": "Updated", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/PlanRef" } } } }, "404": { "description": "Not found" }, "409": { "description": "Conflict: plan moved concurrently" }, "422": { "description": "Validation failure" } } },
                 "delete": { "tags": ["plans"], "summary": "Soft-delete a plan", "responses": { "200": { "description": "Deleted" } } }
             },
             "/api/plans/{pid}/audit": {

@@ -46,7 +46,9 @@
   }
 </script>
 
-<svelte:head><title>{t("p.plans.pid.edit.main_x", { t: t("edit.title") })}</title></svelte:head>
+<svelte:head>
+  <title>{t("p.plans.pid.edit.main_x", { t: t("edit.title") })}</title>
+</svelte:head>
 
 <h1>{t("edit.title")}</h1>
 
@@ -55,5 +57,12 @@
 {:else if error}
   <p class="banner" role="alert">{error}</p>
 {:else if record}
-  {#key pid}<PlanForm initial={record} submitLabel={t("edit.saveChanges")} onsubmit={handleSubmit} />{/key}
+  {#key pid}
+    <PlanForm
+      initial={record}
+      submitLabel={t("edit.saveChanges")}
+      onsubmit={handleSubmit}
+      onconflict={() => repo.get(pid)}
+    />
+  {/key}
 {/if}

@@ -4,6 +4,7 @@
 // general parent_ref (kept for any plan).
 import { describe, it, expect, vi } from "vitest";
 import { render, fireEvent } from "@testing-library/svelte";
+import { ApiError } from "#lib/api/client.js";
 import PlanForm from "#lib/components/PlanForm.svelte";
 import { ALL_KINDS } from "#lib/api/types.js";
 import type { Plan } from "#lib/api/types.js";
@@ -229,5 +230,62 @@ describe("PlanForm assembly", () => {
     const rootPlan = renderForm({ name: "Roadmap" });
     await submit(rootPlan.container);
     expect(rootPlan.submitted[0]?.parent_ref).toBeNull();
+  });
+
+  it("rebases backing fields and an untouched parent_ref on HTTP 409 without losing typed edits", async () => {
+    const latestParent = "22222222-2222-2222-2222-222222222222";
+    const initial: Plan = {
+      name: "Apollo",
+      parent_ref: "11111111-1111-1111-1111-111111111111",
+      goals: [{ title: "Original goal" }],
+    };
+    const submitted: Plan[] = [];
+    let attempt = 0;
+    const onsubmit = vi.fn(async (record: Plan) => {
+      attempt += 1;
+      if (attempt === 1) {
+        throw new ApiError(
+          409,
+          "Conflict",
+          "the plan was moved while you edited it",
+        );
+      }
+      submitted.push(record);
+    });
+    const onconflict = vi.fn(async (): Promise<Plan> => ({
+      name: "Apollo",
+      parent_ref: latestParent,
+      goals: [{ title: "Rebased goal" }],
+    }));
+
+    const { container, getByDisplayValue } = render(PlanForm, {
+      initial,
+      onsubmit,
+      onconflict,
+    });
+    await fireEvent.input(getByDisplayValue("Apollo"), {
+      target: { value: "Apollo edited" },
+    });
+    await submit(container);
+    expect(onconflict).toHaveBeenCalledTimes(1);
+    expect(container.querySelector('[role="alert"]')).toBeTruthy();
+
+    await submit(container);
+    expect(submitted[0]).toEqual({
+      name: "Apollo edited",
+      kind: null,
+      code: null,
+      owner_org_id: null,
+      owner_org_name: null,
+      parent_ref: latestParent,
+      status: null,
+      in_language: null,
+      alternate_names: [],
+      keywords: [],
+      tags: [],
+      same_as: [],
+      identifiers: [],
+      goals: [{ title: "Rebased goal" }],
+    });
   });
 });

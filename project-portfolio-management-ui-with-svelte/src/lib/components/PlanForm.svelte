@@ -12,8 +12,12 @@
     - submitLabel: string — button text.
     - onsubmit   : (record: Plan) => Promise<void> — parent persists;
                    errors thrown here surface in the inline banner.
+    - onconflict : (() => Promise<Plan | null>) — optional refresh hook
+                   invoked on HTTP 409 so backing fields and an untouched
+                   parent_ref rebase without discarding in-progress edits.
 -->
 <script lang="ts">
+  import { ApiError } from "#lib/api/client.js";
   import { errorText } from "#lib/error-text.js";
   import { untrack } from "svelte";
   import { ALL_KINDS, ALL_SCHEMES, ALL_STATUSES } from "#lib/api/types.js";
@@ -33,15 +37,18 @@
     initial,
     submitLabel,
     onsubmit,
+    onconflict,
   }: {
     initial: Plan;
     submitLabel?: string;
     onsubmit: (record: Plan) => Promise<void>;
+    onconflict?: () => Promise<Plan | null>;
   } = $props();
 
   // Seed once from `initial` (untracked) so parent re-renders don't clobber
-  // in-progress edits.
+  // in-progress edits; `backing` can be rebased on a 409 conflict without re-seeding edited fields.
   const seed = untrack(() => initial);
+  let backing = seed;
 
   let name = $state(seed.name ?? "");
   // `kind` is an optional descriptive label ("" = none).
@@ -120,7 +127,10 @@
   // Assemble the wire `Plan`. The service replaces the stored plan with it, so it starts from the loaded plan and
   // only the fields this form edits are overwritten (goals, dates, phase, lead and relationships among the rest).
   function build(): Plan {
-    const record: Plan = { ...($state.snapshot(seed) as Plan), name: name.trim() };
+    const record: Plan = {
+      ...($state.snapshot(backing) as Plan),
+      name: name.trim(),
+    };
     record.kind = kind === "" ? null : (kind as PlanKind);
     record.code = editedText(code, record.code);
     record.owner_org_id = editedText(ownerOrgId, record.owner_org_id);
@@ -164,7 +174,28 @@
       saved = true;
     } catch (err) {
       sessionEnded = isSessionEnded(err);
-      error = sessionEnded ? t("form.sessionEnded") : errorText(err, "form.saveFailed");
+      error = sessionEnded
+        ? t("form.sessionEnded")
+        : errorText(err, "form.saveFailed");
+      if (
+        !sessionEnded &&
+        err instanceof ApiError &&
+        err.status === 409 &&
+        onconflict
+      ) {
+        try {
+          const latest = await onconflict();
+          if (latest) {
+            const previousParent = backing.parent_ref ?? "";
+            backing = latest;
+            if (parentRef === previousParent) {
+              parentRef = latest.parent_ref ?? "";
+            }
+          }
+        } catch {
+          // Keep the 409 conflict message so the operator can retry or reload.
+        }
+      }
     } finally {
       submitting = false;
     }
@@ -179,10 +210,12 @@
     saved = false;
   }}
 >
-  <label>{t("form.title")}<input type="text" bind:value={name} required /></label>
+  <label>
+    {t("form.title")}<input type="text" bind:value={name} required />
+  </label>
   <div class="row">
-    <label
-      >{t("form.caseType")}
+    <label>
+      {t("form.caseType")}
       <select bind:value={kind} data-testid="form-kind">
         <option value="">{t("form.empty")}</option>
         {#each ALL_KINDS as k (k)}
@@ -190,8 +223,8 @@
         {/each}
       </select>
     </label>
-    <label
-      >{t("form.status")}
+    <label>
+      {t("form.status")}
       <select bind:value={status} onchange={() => (statusChosen = true)}>
         <option value="">{t("form.empty")}</option>
         {#each ALL_STATUSES as s (String(s))}
@@ -201,49 +234,63 @@
     </label>
   </div>
   <div class="row">
-    <label
-      >{t("form.caseNumber")}<input
+    <label>
+      {t("form.caseNumber")}<input
         type="text"
         bind:value={code}
         placeholder={t("c.PlanForm.proj_2026")}
-      /></label
-    >
-    <label>{t("form.openedDate")}<input type="text" bind:value={parentRef} placeholder={t("c.PlanForm.parent_plan_pid_uuid")} /></label>
+      />
+    </label>
+    <label>
+      {t("form.openedDate")}<input
+        type="text"
+        bind:value={parentRef}
+        placeholder={t("c.PlanForm.parent_plan_pid_uuid")}
+      />
+    </label>
   </div>
   <div class="row">
-    <label>{t("form.agencyId")}<input type="text" bind:value={ownerOrgId} placeholder={t("c.PlanForm.organization")} /></label>
-    <label>{t("form.agencyName")}<input type="text" bind:value={ownerOrgName} /></label>
+    <label>
+      {t("form.agencyId")}<input
+        type="text"
+        bind:value={ownerOrgId}
+        placeholder={t("c.PlanForm.organization")}
+      />
+    </label>
+    <label>
+      {t("form.agencyName")}<input type="text" bind:value={ownerOrgName} />
+    </label>
   </div>
-  <label
-    >{t("form.alternateTitles")} <small>{t("form.commaSeparated")}</small><input
+  <label>
+    {t("form.alternateTitles")} <small>{t("form.commaSeparated")}</small><input
       type="text"
       bind:value={alternateNames}
-    /></label
-  >
-  <label
-    >{t("form.keywords")} <small>{t("form.commaSeparated")}</small><input
+    />
+  </label>
+  <label>
+    {t("form.keywords")} <small>{t("form.commaSeparated")}</small><input
       type="text"
       bind:value={keywords}
-    /></label
-  >
-  <label
-    >{t("form.subjects")} <small>{t("form.commaSeparated")}</small><input
+    />
+  </label>
+  <label>
+    {t("form.subjects")} <small>{t("form.commaSeparated")}</small><input
       type="text"
       bind:value={tags}
-    /></label
-  >
-  <label
-    >{t("form.sameAs")} <small>{t("form.commaSeparated")}</small><input
+    />
+  </label>
+  <label>
+    {t("form.sameAs")} <small>{t("form.commaSeparated")}</small><input
       type="text"
       bind:value={sameAs}
-    /></label
-  >
-  <label
-    >{t("form.languages")} <small>{t("form.commaSeparatedIso")}</small><input
+    />
+  </label>
+  <label>
+    {t("form.languages")} <small>{t("form.commaSeparatedIso")}</small><input
       type="text"
       bind:value={inLanguage}
-    /></label
-  >
+    />
+  </label>
 
   <fieldset class="stack">
     <legend>{t("form.identifiers")}</legend>
@@ -255,12 +302,20 @@
               <option value={scheme as IdentifierScheme}>{scheme}</option>
             {/each}
           </select>
-          <input type="text" bind:value={identifier.value} placeholder={t("form.valuePlaceholder")} />
-          <button type="button" onclick={() => removeIdentifier(i)}>{t("form.remove")}</button>
+          <input
+            type="text"
+            bind:value={identifier.value}
+            placeholder={t("form.valuePlaceholder")}
+          />
+          <button type="button" onclick={() => removeIdentifier(i)}>
+            {t("form.remove")}
+          </button>
         </div>
       {/if}
     {/each}
-    <button type="button" onclick={addIdentifier}>{t("form.addIdentifier")}</button>
+    <button type="button" onclick={addIdentifier}>
+      {t("form.addIdentifier")}
+    </button>
   </fieldset>
 
   <button class="button" type="submit" disabled={submitting}>
@@ -270,7 +325,9 @@
     <p class="banner" role="alert">
       {error}
       {#if sessionEnded}
-        <a href={localeHref("/signin")} target="_blank" rel="noopener">{t("form.signInNewTab")}</a>
+        <a href={localeHref("/signin")} target="_blank" rel="noopener">
+          {t("form.signInNewTab")}
+        </a>
       {/if}
     </p>
   {/if}

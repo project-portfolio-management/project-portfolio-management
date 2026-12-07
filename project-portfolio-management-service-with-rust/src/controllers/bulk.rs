@@ -1260,7 +1260,7 @@ async fn process_row_inner(
         if serde_json::to_value(&current).ok() == serde_json::to_value(plan).ok() {
             return Ok(RowOutcome::Unchanged);
         }
-        update_row(ctx, model, &current, plan, run.actor).await?;
+        update_row(ctx, &model, &current, plan, run).await?;
         return Ok(RowOutcome::Updated);
     }
     if let Err(e) = super::plans::check_no_cycle(ctx, None, plan).await {
@@ -1330,13 +1330,14 @@ async fn process_row_inner(
 }
 
 /// Writes an imported row over a stored plan. A row that changes the parent is checked and written under the
-/// reparenting lock (AU-75).
+/// reparenting lock (AU-75), locking the live plan row before applying masking/phase rules so integrity digests and
+/// deletion state stay consistent (AU-80).
 async fn update_row(
     ctx: &AppContext,
-    model: PlanModel,
+    model: &PlanModel,
     current: &project_portfolio_management_matcher::Plan,
-    plan: &project_portfolio_management_matcher::Plan,
-    actor: Option<&str>,
+    raw_plan: &project_portfolio_management_matcher::Plan,
+    run: &ImportRun<'_>,
 ) -> std::result::Result<(), RowErr> {
     // Only the refusal is a cycle; a failure to check or write is not.
     let cycle = |e: Error| match e {
@@ -1347,8 +1348,15 @@ async fn update_row(
         },
         other => RowErr::Internal(other.to_string()),
     };
-    if current.parent_ref == plan.parent_ref {
-        super::plans::check_no_cycle(ctx, Some(model.pid), plan)
+    let prepare = |locked: &PlanModel| -> std::result::Result<project_portfolio_management_matcher::Plan, RowErr> {
+        let latest = locked.to_plan()?;
+        let mut prepared = raw_plan.clone();
+        crate::privacy::restore_masked(&latest, &mut prepared, run.shown_masked(locked));
+        prepared.phase = locked.phase_to_keep();
+        Ok(prepared)
+    };
+    if current.parent_ref == raw_plan.parent_ref {
+        super::plans::check_no_cycle(ctx, Some(model.pid), raw_plan)
             .await
             .map_err(cycle)?;
         // The plan is locked and its parent read again, so a reparenting made since is not written over (AU-80).
@@ -1358,7 +1366,11 @@ async fn update_row(
                 .bind(model.pid)
                 .fetch_optional(tx.conn())
                 .await?
-                .ok_or(Error::NotFound)?;
+                .ok_or_else(|| RowErr::Row {
+                    field: "pid",
+                    code: "not_found",
+                    message: "the plan no longer exists".into(),
+                })?;
         if locked.to_plan()?.parent_ref != current.parent_ref {
             return Err(RowErr::Row {
                 field: "parent_ref",
@@ -1366,18 +1378,30 @@ async fn update_row(
                 message: "the plan was moved while the import ran; import the row again".into(),
             });
         }
-        let updated = streaming::update_in_tx(&mut tx, locked, plan, actor).await?;
+        let plan = prepare(&locked)?;
+        let updated = streaming::update_in_tx(&mut tx, locked, &plan, run.actor).await?;
         tx.commit().await?;
-        streaming::after_update_commit(&updated, plan, actor).await;
+        streaming::after_update_commit(&updated, &plan, run.actor).await;
         return Ok(());
     }
     let mut tx = super::plans::reparent_tx(ctx).await?;
-    super::plans::check_no_cycle_on(&mut tx, model.pid, plan)
+    let locked: PlanModel =
+        sqlx::query_as("SELECT * FROM plans WHERE pid = $1 AND deleted_at IS NULL FOR UPDATE")
+            .bind(model.pid)
+            .fetch_optional(tx.conn())
+            .await?
+            .ok_or_else(|| RowErr::Row {
+                field: "pid",
+                code: "not_found",
+                message: "the plan no longer exists".into(),
+            })?;
+    let plan = prepare(&locked)?;
+    super::plans::check_no_cycle_on(&mut tx, locked.pid, &plan)
         .await
         .map_err(cycle)?;
-    let updated = streaming::update_in_tx(&mut tx, model, plan, actor).await?;
+    let updated = streaming::update_in_tx(&mut tx, locked, &plan, run.actor).await?;
     tx.commit().await?;
-    streaming::after_update_commit(&updated, plan, actor).await;
+    streaming::after_update_commit(&updated, &plan, run.actor).await;
     Ok(())
 }
 

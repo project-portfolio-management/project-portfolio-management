@@ -9,6 +9,12 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Fixed — `PlanForm` rebases backing fields and untouched `parent_ref` on HTTP `409` (2026-12-07)
+
+- `/plans/[pid]/edit` passes `onconflict={() => repo.get(pid)}` to `PlanForm`, which refreshes backing fields and an
+  untouched `parent_ref` on `409` while preserving in-progress operator edits. Unit-tested in `plan-form.test.ts`.
+- **Not done:** no Playwright browser test for the `409` edit flow; not tried against a running service; not run in CI.
+
 ### Changed — plans left out of a forecast for an unreadable baseline are counted (AU-57, 2026-12-05)
 
 - The financials roll-up and the director pack's money section say how many plans were left out.

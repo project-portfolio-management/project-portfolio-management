@@ -9,6 +9,18 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Fixed — Plan, goal, and bulk-reparenting locking, merge UUID check, and OpenAPI `409` (2026-12-07)
+
+- `src/controllers/bulk.rs`: `update_row`'s reparenting branch now locks `plans` `FOR UPDATE` (`deleted_at IS NULL`) and
+  re-applies `restore_masked` and `phase_to_keep` against the locked row in both branches so integrity digests stay true.
+- `src/controllers/goals.rs`: lock `plans` `FOR UPDATE` before checking record ABAC, `If-Match`, and mutating `goals`.
+- `src/controllers/plans.rs` & `src/openapi.rs`: check `authorize_record` on the locked stage in `plans::update`, compare
+  parsed UUIDs for self-merge (`422`), run `validate_at` after parent choice in `plans::merge`, and document `409` on
+  `PUT /api/plans/{pid}`.
+- `src/models/audit_logs.rs` & `src/models/merge_records.rs`: include `reparent_tx` in the pool-while-holding-transaction
+  census and remove unused `MergeRecordModel::record` (in favour of `record_on`).
+- **Not done:** not run in CI.
+
 ### Fixed — MS Project UTF-8 title truncation and Asana out-of-range start dates (AU-78 follow-up, 2026-12-07)
 
 - `src/controllers/mspdi_import.rs`: truncate task titles at `MAX_TEXT_LEN` characters rather than bytes, preventing

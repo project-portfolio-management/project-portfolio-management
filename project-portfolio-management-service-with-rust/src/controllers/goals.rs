@@ -1,6 +1,6 @@
 //! Goals under a plan (FR-12). A goal lives in the plan's `data.goals[]`
 //! (the matchable payload), so each write rewrites the plan through the
-//! same path as `PUT /api/plans/{pid}`: one transaction-free update, the
+//! same path as `PUT /api/plans/{pid}`: a locked transaction with the
 //! same validation, audit row and event. A `Goal` has no identifier, so a
 //! goal is addressed by its zero-based position; a delete shifts the ones
 //! after it down.
@@ -94,31 +94,54 @@ fn check_if_match(headers: &HeaderMap, goals: &[Goal]) -> Result<()> {
     }
 }
 
-/// Write the changed plan back and answer with the goals.
-async fn save(
+/// One goal-list mutation applied after locking the plan row.
+enum GoalOp {
+    /// Append a goal to the end of the list.
+    Add(Goal),
+    /// Replace the goal at the given zero-based index.
+    Replace(usize, Goal),
+    /// Remove the goal at the given zero-based index.
+    Remove(usize),
+}
+
+/// Lock the plan `FOR UPDATE`, verify record ABAC and optional `If-Match`, apply `op`, and write inside one transaction.
+async fn mutate_locked(
     ctx: &AppContext,
     caller: &MaybeAuthUser,
-    model: PlanModel,
-    plan: project_portfolio_management_matcher::Plan,
+    pid: &str,
+    headers: Option<&HeaderMap>,
+    op: GoalOp,
 ) -> Result<Response> {
-    validate(&plan)?;
-    crate::auth::authorize_record(
-        caller,
-        authentication_verifier::Action::Write,
-        &crate::auth::plan_resource_attrs(model.stage.as_deref()),
-    )
-    .map_err(super::record_rejection)?;
-    // The goals go onto the plan as it is once locked, not onto the copy read earlier: everything else in it,
-    // such as a parent set meanwhile, stays as it now is (AU-80).
+    let plan_pid = PlanModel::find_by_pid(ctx, pid).await?.pid;
     let mut tx = crate::db::begin(ctx).await?;
     let locked: PlanModel =
         sqlx::query_as("SELECT * FROM plans WHERE pid = $1 AND deleted_at IS NULL FOR UPDATE")
-            .bind(model.pid)
+            .bind(plan_pid)
             .fetch_optional(tx.conn())
             .await?
             .ok_or(Error::NotFound)?;
+    crate::auth::authorize_record(
+        caller,
+        authentication_verifier::Action::Write,
+        &crate::auth::plan_resource_attrs(locked.stage.as_deref()),
+    )
+    .map_err(super::record_rejection)?;
     let mut current = locked.to_plan().map_err(Error::Model)?;
-    current.goals = plan.goals;
+    if let Some(h) = headers {
+        check_if_match(h, &current.goals)?;
+    }
+    match op {
+        GoalOp::Add(goal) => current.goals.push(goal),
+        GoalOp::Replace(index, goal) => {
+            *current.goals.get_mut(index).ok_or_else(no_such_goal)? = goal;
+        }
+        GoalOp::Remove(index) => {
+            if index >= current.goals.len() {
+                return Err(no_such_goal());
+            }
+            current.goals.remove(index);
+        }
+    }
     validate(&current)?;
     let updated = streaming::update_in_tx(&mut tx, locked, &current, caller.actor()).await?;
     tx.commit().await?;
@@ -150,9 +173,7 @@ async fn add(
     Path(pid): Path<String>,
     Json(goal): Json<Goal>,
 ) -> Result<Response> {
-    let (model, mut plan) = load(&ctx, &pid).await?;
-    plan.goals.push(goal);
-    save(&ctx, &caller, model, plan).await
+    mutate_locked(&ctx, &caller, &pid, None, GoalOp::Add(goal)).await
 }
 
 /// `PUT /api/plans/{pid}/goals/{index}`: replace the goal at a position.
@@ -164,10 +185,14 @@ async fn replace(
     Path((pid, index)): Path<(String, usize)>,
     Json(goal): Json<Goal>,
 ) -> Result<Response> {
-    let (model, mut plan) = load(&ctx, &pid).await?;
-    check_if_match(&headers, &plan.goals)?;
-    *plan.goals.get_mut(index).ok_or_else(no_such_goal)? = goal;
-    save(&ctx, &caller, model, plan).await
+    mutate_locked(
+        &ctx,
+        &caller,
+        &pid,
+        Some(&headers),
+        GoalOp::Replace(index, goal),
+    )
+    .await
 }
 
 /// `DELETE /api/plans/{pid}/goals/{index}` and its POST twin.
@@ -178,13 +203,7 @@ async fn remove(
     headers: HeaderMap,
     Path((pid, index)): Path<(String, usize)>,
 ) -> Result<Response> {
-    let (model, mut plan) = load(&ctx, &pid).await?;
-    check_if_match(&headers, &plan.goals)?;
-    if index >= plan.goals.len() {
-        return Err(no_such_goal());
-    }
-    plan.goals.remove(index);
-    save(&ctx, &caller, model, plan).await
+    mutate_locked(&ctx, &caller, &pid, Some(&headers), GoalOp::Remove(index)).await
 }
 
 /// The goal routes.

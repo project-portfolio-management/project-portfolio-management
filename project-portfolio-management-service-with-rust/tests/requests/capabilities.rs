@@ -1285,8 +1285,8 @@ async fn db_truncate_empties_the_service_and_recreates_the_outbox() {
     request::<App, _, _>(|request, ctx| async move {
         let plan_pid = create_plan!(request, "Disposable truncate check");
         let duplicate_pid = create_plan!(request, "Disposable duplicate");
-        project_portfolio_management::models::merge_records::Model::record(
-            &ctx,
+        project_portfolio_management::models::merge_records::Model::record_on(
+            project_portfolio_management::db::pool(&ctx),
             plan_pid.parse().unwrap(),
             duplicate_pid.parse().unwrap(),
             Some("coverage drill"),

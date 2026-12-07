@@ -240,10 +240,12 @@ mod tests {
     fn nothing_uses_the_pool_while_it_holds_a_transaction() {
         // The first is the raw pool's own `begin`, which `db.rs`'s census refuses outright; split so that census does
         // not read this line as one.
-        const OPENS: [&str; 3] = [
+        const OPENS: [&str; 5] = [
             concat!("= ctx.", "db.begin()"),
             "= crate::db::begin(",
             "= db::begin(",
+            "= reparent_tx(",
+            "= super::plans::reparent_tx(",
         ];
         let manifest = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
         let mut stack = vec![manifest.join("src"), manifest.join("domain/src")];

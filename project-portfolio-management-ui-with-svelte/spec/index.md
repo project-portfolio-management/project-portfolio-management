@@ -510,7 +510,7 @@ choice against them.
    is the loaded plan with only the edited fields replaced; a list or optional field whose text was not changed is sent as it was (a
    value may hold a comma or spaces; the name and identifier values are still trimmed); custom statuses and identifier schemes are kept. **Built today:** `name`, `kind`, `status`,
    `code`, `parent_ref`, `owner_org_id`, `owner_org_name`, `alternate_names`, `keywords`, `tags`, `same_as`,
-   `in_language` and identifiers; there is no editor yet for goals, dates, `lead_ref` or relationships (AU-32).
+   `in_language` and identifiers; there is no editor yet for goals, dates, `lead_ref` or relationships (AU-32). On an HTTP `409` conflict from `/plans/[pid]/edit`, the form refreshes the server's latest plan into its backing state (updating `parent_ref` if the operator left it untouched) and keeps in-progress edits so the operator can save again without reloading.
    The full design edits: `name` (required),
    `alternate_names`, `code` (owner-scoped), `owner_org_id` (**org
    picker** into the organization entity), `owner_org_name`, `lead_ref`

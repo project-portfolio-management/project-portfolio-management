@@ -4542,3 +4542,136 @@ Nothing is half-built. Waiting or next:
    since; one Welsh end-to-end UI test was intermittent.
 7. **Small leftovers:** the UI may not handle the new `409` from a plan edit (AU-80); `MergeRecordModel::record` is
    unused; no census covers reads made by `POST`.
+
+## Review of 6–7 December changes and repository audit of 7 December 2026 (AU-84 to AU-103)
+
+Sources: independent checklist review of the 2026-12-06 changes and `axa` 0.25.0 upgrade (`3ece10a0`..`643ab6b6`), and
+[the 7 December repository audit](docs/audits/codex/2026-12-07.md) (all 16 findings verified accurate against source on
+`b3ad9398`). Fixes already committed on 7 December: `bf67c073` (PQC spec anchor, database inventory row, and `### C\#`
+heading), `e880b3a6` (site/UI `syncpack lint` alignment), `b1fb4fcb` (migration `20261207000124` recreating
+`axa_outbox_owed_line` on `(topic, key, tenant, id)` and strengthened `schema()`), `af6ee84b` (AU-78 MSPDI UTF-8
+char-truncation and Asana `start` range validation/preservation), `b73ed5ff` (AU-80/AU-75 bulk-reparent, goals, plan,
+and merge locking, OpenAPI `409`, UI `PlanForm` `409` rebase, `reparent_tx` census, and removing unused
+`MergeRecordModel::record`), plus `beae6a85` (checked arithmetic replacements) and `af7b1e5d` (audit Markdown heading
+links). Remaining verified items follow:
+
+### Remaining from the 6 December / `axa` 0.25 review
+
+- [ ] **AU-84 (S, service) — Automation `shift_dependents` lock-then-compute, run-log transaction safety, and `add_label` actor (AU-76/AU-74 follow-up).**
+  In `src/controllers/automation.rs`: recompute `propose_shifts` from the `FOR UPDATE`-locked successor `plan`'s
+  `start_date`/`target_date` inside `tx`; replace `record_run_on(&mut tx, ...).await.ok()` (`L880`) with explicit
+  error handling/rollback so a failed run-log insert never leaves `tx` in PostgreSQL `25P02` aborted state; pass
+  `firing.actor.as_deref()` instead of `None` in `add_plan_label` (`L671`, `L695`).
+- [ ] **AU-85 (S, service) — Omitted `translations` on roadmap category and family edits (AU-79 follow-up).**
+  In `src/controllers/roadmap_categories.rs` and `src/controllers/roadmap_families.rs`: validate `translations` only
+  when `b.translations` is `Some(_)` so damaged stored string entries (`{"Welsh": "Cleifion"}`, `{"cy": ""}`) do not
+  reject unrelated `active` or `colour` edits with `422`; add the missing request test for
+  `PUT /api/plans/{pid}/roadmap-family` in `tests/requests/roadmap_lists.rs`.
+- [ ] **AU-86 (S, service) — `POST /api/plans/import` refuses with `503` on a visibility lookup failure (AU-83 follow-up).**
+  In `src/controllers/bulk.rs` (`import`): check `super::plan_access::lookup_failed()` after `HiddenScope::of` and
+  return `503` before storing an artifact or job row with over-hidden private plans (matching `bulk::export`); update
+  `lookup_fault_mw` doc comment (`src/controllers/plan_access.rs:64`).
+- [ ] **AU-87 (S, Android) — Thread-safe Compose `MutableState` and session-generation locking (AU-54 follow-up).**
+  In `AppGraph.kt` and `Session.kt`: synchronize `saveSettings`, `signedIn`, `continueWithoutSignIn`, `sessionExpired`,
+  `signOut`, and `endSession` under one shared lock and wrap background-thread (`Dispatchers.IO`) Compose state
+  mutations in `Snapshot.withMutableSnapshot`.
+
+### High-priority findings from the 7 December audit
+
+- [ ] **AU-88 (M, service, high) — Crash-safe per-row bulk import outcome recording and resume.**
+  New migration adding `bulk_job_rows` (`UNIQUE (job_pid, row_number)`, `outcome`, `plan_pid`, `row_errors`); persist
+  each row's outcome in the same transaction as `streaming::create_in_tx` / `update_in_tx` / `review_queue_items`,
+  skip recorded rows on resume (re-ensuring search indexing), and derive terminal `Counters` and `error_artifact` from
+  `bulk_job_rows` (`spec/bulk-import-export.md` §4–§5).
+- [ ] **AU-89 (S, UI, high) — Stable `Idempotency-Key` across retries of one intended import.**
+  In `src/lib/jobs-view.ts`, `src/lib/api/ppm.ts` (`startImport`), and `src/routes/jobs/+page.svelte`: retain one
+  `Idempotency-Key` across network/timeout/`5xx`/`408`/`429` failures and repeated submits of the same
+  `(selectionSeq, file, format, onKeyless)`, rotating on a newly chosen file, changed options, or definite `4xx` refusal
+  (preserving `ApiClient`'s default `inflight` contract).
+- [ ] **AU-90 (M, service, high) — Bulk-job lease renewal, `claim_token` ownership, and atomic sweep reclaim.**
+  New migration adding `bulk_jobs.claim_token`; renew `updated_at` on `set_progress` and row/chunk heartbeats conditioned
+  on `status = 'running' AND claim_token = $token`; reclaim expired jobs in `run_sweep` with one conditional
+  `UPDATE ... WHERE status = 'running' AND updated_at < $cutoff RETURNING *`; require the active `claim_token` on
+  terminal/failure writes (`spec/bulk-import-export.md` §2, §4).
+- [ ] **AU-91 (S, domain, high) — Critical-chain topological ordering for consecutive zero-day milestones and input-order tie-breaking.**
+  In `domain/src/critical_chain.rs`: remove the `rank[&e.pred] < rank[&e.succ]` filter that drops tight edges between
+  same-day milestones when reversed in `nodes`; process tight FS and resource links in Kahn topological order; break
+  equal-duration ties deterministically by lexicographic input `path_positions` with `tied_chains = true`.
+- [ ] **AU-92 (S, service, high) — Single-transaction export publication and `bulk_export` audit entry.**
+  In `src/controllers/bulk.rs`: commit `result_artifact`, counts, terminal `status`, and
+  `AuditModel::record_on(..., "bulk_export", ...)` in one `db::Tx` (`finish_on`), clearing `result_artifact = NULL` on
+  failure so an unaudited export is never published (`spec/bulk-import-export.md` §8).
+
+### Other findings from the 7 December audit
+
+- [ ] **AU-93 (S, service) — Durable bulk-job dispatch reconciliation (`dispatched_at`).**
+  Add `bulk_jobs.dispatched_at`; reconcile undispatched `queued` jobs on keyed import replay and in `run_sweep`
+  (`status = 'queued' AND (dispatched_at IS NULL OR updated_at < $cutoff)`).
+- [ ] **AU-94 (S, service) — Artifact retention keeps `storage_key` on removal failure.**
+  In `bulk::run_sweep`: inspect `Store::remove(&key)` and only null `storage_key` and count a deletion on `Ok(Ok(()))`
+  (keeping `storage_key` for retry on I/O error).
+- [ ] **AU-95 (S, domain) — Column-typed CSV decoding for scalar text, whitespace, and tagged `Custom` statuses.**
+  In `domain/src/bulk.rs` (`decode_csv`): decode by column schema so scalar text (`name`, `code`, `owner_org_id`,
+  `owner_org_name`, `lead_ref`) preserves outer spaces and JSON-looking text like `[2026]`, while `status` supports
+  `{"Custom":...}` and `JSON_COLUMNS` parse arrays (`spec/bulk-import-export.md` §9).
+- [ ] **AU-96 (S, domain) — Malformed supplied `pid` fails the import row instead of creating a keyless plan.**
+  In `domain/src/bulk.rs`: distinguish omitted/blank `pid` (`Ok(None)`) from an invalid UUID or non-string JSON `pid`
+  (row error on `"pid"`, never echoing the value; `spec/bulk-import-export.md` §5.3, §6).
+- [ ] **AU-97 (S, matcher) — `same_as` URL normalization preserves case-sensitive paths and queries.**
+  In `matcher/src/normalize.rs` (`url`): case-fold scheme and authority host only (RFC 3986 §6.2.2.1), preserving
+  userinfo, path, query, and fragment case; update `matcher/spec/index.md` (§8, §16),
+  `matcher/agents/{normalization,matching-algorithm}.md`, `spec/06-functional-requirements.md` (FR-7 R-2), and
+  `agents/matching.md` (reaches service on next matcher release).
+- [ ] **AU-98 (S, matcher) — Trim relationship target `plan_id` before token construction.**
+  In `matcher/src/matcher.rs` (`relationship_tokens` and `RelationKind::Custom`), trim whitespace before formatting the
+  comparison token (`matcher/spec/index.md` §6).
+- [ ] **AU-99 (S, service) — Filter `GET /api/plans/bulk-jobs` by `requested_by` before `LIMIT 200`.**
+  In `bulk::list_jobs`: push `AND requested_by = $actor` (or `AND requested_by IS NULL` when auth is off) for non-admin
+  callers before `ORDER BY id DESC LIMIT 200`, with an index on `(entity, requested_by, id DESC)` and a real-token test
+  in `tests/auth_coverage.rs`.
+- [ ] **AU-100 (S, UI) — Follow `GET /api/reports` cursor pages in `PpmClient.listReports()`.**
+  Use `getPage` + `followPages` in `src/lib/api/ppm.ts` so saved report definitions past #500 are listed and runnable on
+  `/reports`.
+- [ ] **AU-101 (S, UI) — Cross-locale negative money parsing in `src/lib/money.ts`.**
+  Inspect `nf.formatToParts(-1234567.5)` in `symbols(locale)`, strip Unicode bidi controls (`\u200e`, `\u061c`, etc.)
+  and format literals, and normalize locale/Unicode minus (`\u2212`) to `-` so negative amounts round-trip across all 17
+  `LOCALES` (including `ar-001` change-request edits).
+- [ ] **AU-102 (S, iOS and Android) — Bind server readiness state to the checked address.**
+  Update `spec/mobile-apps.md` §MA-1.1, Swift `ServerViewModel` (`ViewModels.swift`), and Android
+  `ServerViewModel`/`ServerScreen` (`ServerScreen.kt`) to clear readiness on URL edit, disable overlapping Android
+  checks, and discard stale replies.
+- [ ] **AU-103 (S, iOS) — Surface server-settings storage failures before advancing to sign-in.**
+  Update `swift/spec/index.md` §S-5, `AppModel.save` / `continueWithoutSigningIn`, `ServerViewModel`,
+  `ServerScreen.swift`, and `Copy.swift`/`Localizable.xcstrings` so a `KeyValueStore` write error keeps the current
+  screen/state and shows a `LilyAlert`.
+
+## Faster test automation (TA-n, [docs/audits/codex/testing.md](docs/audits/codex/testing.md)), assessed 2026-12-08
+
+- [ ] **TA-1 (M, CI/UI) — Split the `every-locale` Playwright project (`--project=every-locale --no-deps`, 140 tests) onto its own runner and preview server**, keeping both UI jobs in `ci-ok`.
+- [ ] **TA-2 (M, UI) — Replace `networkidle` in `every-locale.spec.ts` with `domcontentloaded` and rendered-content assertions**, tested with delayed API and locale-catalogue fixtures.
+- [ ] **TA-3 (S, CI/UI/site) — Build the UI and Pages site once per browser configuration** instead of rebuilding inside Playwright `webServer` startups.
+- [ ] **TA-4 (M, CI/service) — Run the `requests::` and non-`requests::` PostgreSQL suites concurrently on separate runners/databases**, preserving test-manifest parity and `check-plpgsql.sh`.
+- [ ] **TA-5 (M, CI/ops) — Replace the clean-schema request suite inside `restore-test.sh` with a non-resetting restored-data & artifact verification probe** (keeping the full request suite in `api-db`).
+- [ ] **TA-6 (S, CI) — Cache or use a verified pinned binary for `rumdl` in `markdown-lint`** (currently ~6.7 min source compile on cold runners).
+- [ ] **TA-7 (S, service) — Emit `cargo-llvm-cov` reports once at the end of `llvm-cov.sh`** rather than intermediate summaries after each of the four test runs, verifying identical line counts.
+
+## Handoff, 2026-12-08
+
+State: branch `mobile-apps` at `af7b1e5d` (plus this `tasks.md` update), clean working tree apart from untracked `doc/`
+left alone on purpose; no background task or local PostgreSQL cluster running.
+
+Landed on 7 December (`bf67c073`..`af7b1e5d`): PQC spec link/inventory/heading fix (`bf67c073`), site/UI
+`syncpack lint` alignment (`e880b3a6`), outbox four-column `axa_outbox_owed_line` index migration `20261207000124`
+(`b1fb4fcb`), AU-78 MSPDI UTF-8 char-truncation and Asana `start` range validation/preservation (`af6ee84b`), AU-80/AU-75
+bulk-reparent/goals/plan/merge locking + OpenAPI `409` + UI `PlanForm` `409` rebase + `reparent_tx` census + removal of
+unused `MergeRecordModel::record` (`b73ed5ff`), DHCW roadmaps sixth reading (`e7e138e4`), checked-arithmetic replacements
+(`beae6a85`), and Codex audit heading links (`af7b1e5d`).
+
+Recommended execution order:
+
+1. High-priority bulk-import/export & critical-chain correctness (`AU-91`, `AU-92`, `AU-90`, `AU-93`, `AU-88`, `AU-89`);
+2. Remaining 6–7 December review and audit fixes (`AU-84`–`AU-87`, `AU-94`–`AU-103`);
+3. In-progress items near completion: `PR-1` (wire `scripts/test-check-release-ci.py` into `ci.yml`, `pre-push.sh`,
+   `Makefile`), `OF-3a` (automated `risk_scores` write-path walk test), and `SA-21`/`PR-4` (PostgreSQL integration tests
+   for `deployment_id`, explicit `PPM_DEPLOYMENT_ID` in `compose.yaml` + CI/docs, `deployment_rename` docs);
+4. Unblocked small backlog items (`AU-71`, `SA-3`, `SA-6`, `MD-7`), then `AU-81` and `TA-1`..`TA-7`.

@@ -37,4 +37,7 @@ pub struct Model {
     pub progress: i32,
     pub cancel_requested_at: Option<DateTimeWithTimeZone>,
     pub cancelled_by: Option<String>,
+    /// The token of the worker holding the job's lease, set when it is claimed (AU-90).
+    #[sqlx(default)]
+    pub claim_token: Option<Uuid>,
 }

@@ -4603,11 +4603,15 @@ links). Remaining verified items follow:
   `Idempotency-Key` across network/timeout/`5xx`/`408`/`429` failures and repeated submits of the same
   `(selectionSeq, file, format, onKeyless)`, rotating on a newly chosen file, changed options, or definite `4xx` refusal
   (preserving `ApiClient`'s default `inflight` contract).
-- [ ] **AU-90 (M, service, high) — Bulk-job lease renewal, `claim_token` ownership, and atomic sweep reclaim.**
+- [x] **AU-90 (M, service, high) — Bulk-job lease renewal, `claim_token` ownership, and atomic sweep reclaim.**
   New migration adding `bulk_jobs.claim_token`; renew `updated_at` on `set_progress` and row/chunk heartbeats conditioned
   on `status = 'running' AND claim_token = $token`; reclaim expired jobs in `run_sweep` with one conditional
   `UPDATE ... WHERE status = 'running' AND updated_at < $cutoff RETURNING *`; require the active `claim_token` on
   terminal/failure writes (`spec/bulk-import-export.md` §2, §4).
+  **Done 2026-12-10:** migration `20261210000125_bulk_job_claim_token`; `bulk::heartbeat` renews the lease under the token
+  and a lost lease stops the job; finish, cancel-finish and failure writes need the token; the sweep reclaims in one
+  `UPDATE … RETURNING *`. Test `requests::bulk::a_reclaimed_lease_belongs_to_the_new_worker_alone`. Not shown: two
+  workers racing for real (the test profile runs jobs inline, so the dead worker is simulated by writing its row).
 - [x] **AU-91 (S, domain, high) — Critical-chain topological ordering for consecutive zero-day milestones and input-order tie-breaking.**
   In `domain/src/critical_chain.rs`: remove the `rank[&e.pred] < rank[&e.succ]` filter that drops tight edges between
   same-day milestones when reversed in `nodes`; process tight FS and resource links in Kahn topological order; break

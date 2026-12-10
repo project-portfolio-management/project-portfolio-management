@@ -562,3 +562,75 @@ async fn an_export_whose_audit_row_cannot_be_written_publishes_no_file() {
     .await;
     unsafe { std::env::remove_var("PROJECT_PORTFOLIO_MANAGEMENT_ARTIFACT_DIR") };
 }
+
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (DB_URL); run with `cargo test -- --ignored`"]
+async fn a_reclaimed_lease_belongs_to_the_new_worker_alone() {
+    use project_portfolio_management::controllers::bulk::{heartbeat, run_sweep};
+    super::isolate_search_index();
+    let dir = tempfile::tempdir().expect("tempdir");
+    // SAFETY: `#[serial]` — nothing else runs while this is set.
+    unsafe { std::env::set_var("PROJECT_PORTFOLIO_MANAGEMENT_ARTIFACT_DIR", dir.path()) };
+    request::<App, _, _>(|request, ctx| async move {
+        let db = project_portfolio_management::db::pool(&ctx);
+        let r: Value = request
+            .post("/api/plans/export")
+            .json(&json!({ "format": "jsonl" }))
+            .await
+            .json();
+        let pid = uuid::Uuid::parse_str(r["job_id"].as_str().unwrap()).unwrap();
+        let token = |db| async move {
+            sqlx::query_scalar::<_, Option<uuid::Uuid>>("SELECT claim_token FROM bulk_jobs WHERE pid = $1")
+                .bind(pid)
+                .fetch_one(db)
+                .await
+                .unwrap()
+        };
+        let first = token(db).await.expect("the claim wrote a token");
+        assert!(!heartbeat(&ctx, pid, Some(first), 50).await.unwrap(), "a finished job takes no heartbeat");
+
+        // A worker that died holding the lease: running, its token, and an expired `updated_at` (AU-90).
+        let dead = uuid::Uuid::new_v4();
+        sqlx::query(
+            "UPDATE bulk_jobs SET status = 'running', claim_token = $1, updated_at = NOW() - INTERVAL '5 hours'
+             WHERE pid = $2",
+        )
+        .bind(dead)
+        .bind(pid)
+        .execute(db)
+        .await
+        .unwrap();
+        assert!(!heartbeat(&ctx, pid, Some(uuid::Uuid::new_v4()), 10).await.unwrap(), "another token renews nothing");
+        let swept = run_sweep(&ctx).await.unwrap();
+        assert!(swept["jobs_requeued"].as_u64().unwrap() >= 1, "{swept}");
+        // The test profile runs the re-queued job at once: a new worker claimed it with a new token and finished it.
+        let after: Value = request.get(&format!("/api/plans/export/{pid}")).await.json();
+        assert_eq!(after["status"], "completed", "{after}");
+        let second = token(db).await.expect("the new claim wrote a token");
+        assert_ne!(second, dead);
+        assert!(!heartbeat(&ctx, pid, Some(dead), 90).await.unwrap(), "the old worker's lease is gone");
+
+        // A live lease is renewed by its own heartbeat, which the sweep then leaves alone.
+        let live = uuid::Uuid::new_v4();
+        sqlx::query(
+            "UPDATE bulk_jobs SET status = 'running', claim_token = $1, updated_at = NOW() - INTERVAL '5 hours'
+             WHERE pid = $2",
+        )
+        .bind(live)
+        .bind(pid)
+        .execute(db)
+        .await
+        .unwrap();
+        assert!(heartbeat(&ctx, pid, Some(live), 95).await.unwrap(), "its own heartbeat renews the lease");
+        run_sweep(&ctx).await.unwrap();
+        assert_eq!(token(db).await, Some(live), "a renewed lease is not reclaimed");
+        sqlx::query("UPDATE bulk_jobs SET status = 'failed' WHERE pid = $1")
+            .bind(pid)
+            .execute(db)
+            .await
+            .unwrap();
+    })
+    .await;
+    unsafe { std::env::remove_var("PROJECT_PORTFOLIO_MANAGEMENT_ARTIFACT_DIR") };
+}

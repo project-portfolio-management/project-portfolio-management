@@ -937,21 +937,19 @@ pub async fn run_sweep(ctx: &AppContext) -> Result<serde_json::Value> {
     let lease_cutoff = now
         .checked_sub_signed(crate::datetime::Duration::seconds(LEASE_SECS))
         .ok_or_else(|| Error::string("the lease cutoff is outside the range of dates"))?;
-    // Unordered, as before.
-    let stale: Vec<bulk_jobs::Model> =
-        sqlx::query_as("SELECT * FROM bulk_jobs WHERE status = 'running' AND updated_at < $1")
-            .bind(lease_cutoff)
-            .fetch_all(crate::db::pool(ctx))
-            .await?;
+    // One conditional statement reclaims every expired lease and drops its token, so a heartbeat that lands between
+    // a read and a write cannot be overwritten, and the old worker can write the job no more (AU-90).
+    let stale: Vec<bulk_jobs::Model> = sqlx::query_as(
+        "UPDATE bulk_jobs SET status = 'queued', claim_token = NULL, updated_at = $1
+         WHERE status = 'running' AND updated_at < $2
+         RETURNING *",
+    )
+    .bind(crate::datetime::OffsetDateTime::from(now))
+    .bind(lease_cutoff)
+    .fetch_all(crate::db::pool(ctx))
+    .await?;
     let mut requeued = 0usize;
     for j in stale {
-        sqlx::query_scalar::<_, i64>(
-            "UPDATE bulk_jobs SET status = 'queued', updated_at = $1 WHERE id = $2 RETURNING id",
-        )
-        .bind(crate::datetime::OffsetDateTime::from(now))
-        .bind(j.id)
-        .fetch_one(crate::db::pool(ctx))
-        .await?;
         queue_job(ctx, &j).await?;
         requeued += 1;
     }
@@ -969,12 +967,14 @@ pub async fn run_sweep(ctx: &AppContext) -> Result<serde_json::Value> {
 /// (`failed` + `failure_reason`) rather than returned.
 pub async fn run_job(ctx: &AppContext, job_pid: Uuid) -> Result<()> {
     let now = crate::datetime::Timestamp::now();
+    // The claim writes a fresh token; every later write of this run needs it (AU-90).
     let claimed = sqlx::query(
-        "UPDATE bulk_jobs SET status = 'running', started_at = $1, updated_at = $1
+        "UPDATE bulk_jobs SET status = 'running', started_at = $1, updated_at = $1, claim_token = $3
          WHERE pid = $2 AND status = 'queued'",
     )
     .bind(now)
     .bind(job_pid)
+    .bind(Uuid::new_v4())
     .execute(crate::db::pool(ctx))
     .await?;
     if claimed.rows_affected() != 1 {
@@ -987,18 +987,18 @@ pub async fn run_job(ctx: &AppContext, job_pid: Uuid) -> Result<()> {
         run_export(ctx, &job).await
     };
     if let Err(JobErr(reason)) = outcome {
-        let failed = find_job(ctx, &job_pid.to_string(), None).await?;
-        sqlx::query_scalar::<_, i64>(
+        // Only while this run still holds the lease: a job the sweep handed to another worker is that worker's to end.
+        sqlx::query(
             "UPDATE bulk_jobs SET status = 'failed', failure_reason = $1, finished_at = $2, updated_at = $3,
                  result_artifact = NULL
-             WHERE id = $4
-             RETURNING id",
+             WHERE id = $4 AND status = 'running' AND claim_token = $5",
         )
         .bind(reason)
         .bind(stamp())
         .bind(stamp())
-        .bind(failed.id)
-        .fetch_one(crate::db::pool(ctx))
+        .bind(job.id)
+        .bind(job.claim_token)
+        .execute(crate::db::pool(ctx))
         .await?;
     }
     Ok(())
@@ -1434,7 +1434,7 @@ async fn finish<'e, E: sqlx::Executor<'e, Database = sqlx::Postgres>>(
          SET status = $1, progress = 100, rows_total = $2, rows_created = $3, rows_updated = $4,
              rows_unchanged = $5, rows_queued_for_review = $6, rows_failed = $7, rows_omitted = $8,
              result_artifact = $9, error_artifact = $10, finished_at = $11, updated_at = $12
-         WHERE id = $13
+         WHERE id = $13 AND status = 'running' AND claim_token = $14
          RETURNING id",
     )
     .bind(c.status())
@@ -1450,21 +1450,50 @@ async fn finish<'e, E: sqlx::Executor<'e, Database = sqlx::Postgres>>(
     .bind(stamp())
     .bind(stamp())
     .bind(job.id)
+    .bind(job.claim_token)
     .fetch_one(db)
     .await?;
     Ok(())
 }
 
-/// Record how far a running job is. A trigger in the database makes the stored
-/// value monotone even if two updates race or a caller passes a lower number.
-async fn set_progress(ctx: &AppContext, job: Uuid, percent: i32) {
-    let _ = sqlx::query(
-        "UPDATE bulk_jobs SET progress = GREATEST(progress, $1) WHERE pid = $2 AND status = 'running'",
+/// Record how far a running job is and renew its lease (`updated_at`), only while the worker holding `claim_token`
+/// still owns it (AU-90). A trigger in the database makes the stored value monotone even if two updates race or a
+/// caller passes a lower number. Whether the lease is still this worker's: `false` when the sweep reclaimed it, or
+/// the job is no longer running.
+///
+/// # Errors
+///
+/// Propagates database errors.
+pub async fn heartbeat(
+    ctx: &AppContext,
+    job: Uuid,
+    claim_token: Option<Uuid>,
+    percent: i32,
+) -> Result<bool> {
+    let renewed = sqlx::query(
+        "UPDATE bulk_jobs SET progress = GREATEST(progress, $1), updated_at = $2
+         WHERE pid = $3 AND status = 'running' AND claim_token = $4",
     )
     .bind(percent)
+    .bind(stamp())
     .bind(job)
+    .bind(claim_token)
     .execute(crate::db::pool(ctx))
-    .await;
+    .await?;
+    Ok(renewed.rows_affected() == 1)
+}
+
+/// A heartbeat inside a job: a lost lease stops the job, as another worker now runs it.
+async fn set_progress(
+    ctx: &AppContext,
+    job: &bulk_jobs::Model,
+    percent: i32,
+) -> std::result::Result<(), JobErr> {
+    if heartbeat(ctx, job.pid, job.claim_token, percent).await? {
+        Ok(())
+    } else {
+        Err(JobErr("the job's lease was lost to another worker".into()))
+    }
 }
 
 /// Whether someone asked for this job to stop.
@@ -1496,7 +1525,7 @@ async fn finish_cancelled(
          SET status = $1, rows_total = $2, rows_created = $3, rows_updated = $4, rows_unchanged = $5,
              rows_queued_for_review = $6, rows_failed = $7, rows_omitted = $8, error_artifact = $9,
              finished_at = $10, updated_at = $11
-         WHERE id = $12
+         WHERE id = $12 AND status = 'running' AND claim_token = $13
          RETURNING id",
     )
     .bind(bulk::Counters::cancelled_status())
@@ -1511,6 +1540,7 @@ async fn finish_cancelled(
     .bind(stamp())
     .bind(stamp())
     .bind(job.id)
+    .bind(job.claim_token)
     .fetch_one(crate::db::pool(ctx))
     .await?;
     AuditModel::record_or_log_on(
@@ -1580,12 +1610,7 @@ async fn run_import(ctx: &AppContext, job: &bulk_jobs::Model) -> std::result::Re
         // Each row is complete before the next begins, so stopping here leaves no
         // half-written row. Look at the cancel flag every few rows, and say how far we are.
         if (n + 1) % bulk::CANCEL_CHECK_EVERY == 0 {
-            set_progress(
-                ctx,
-                job.pid,
-                bulk::progress_percent(counters.total, total_rows),
-            )
-            .await;
+            set_progress(ctx, job, bulk::progress_percent(counters.total, total_rows)).await?;
             cancelled = cancel_requested(ctx, job.pid).await;
         }
     }
@@ -1661,10 +1686,10 @@ async fn run_export(ctx: &AppContext, job: &bulk_jobs::Model) -> std::result::Re
         }
         set_progress(
             ctx,
-            job.pid,
+            job,
             bulk::progress_percent(i64::try_from(n).unwrap_or(0), chunks),
         )
-        .await;
+        .await?;
         let rows: Vec<plans::Model> =
             sqlx::query_as("SELECT * FROM plans WHERE pid = ANY($1) ORDER BY id")
                 .bind(chunk)

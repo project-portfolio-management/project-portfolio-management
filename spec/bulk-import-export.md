@@ -75,10 +75,15 @@ storing the uploaded source), never after the work. A repeated
 Work runs in an axa `BackgroundWorker` (Postgres-backed queue),
 registered in `connect_workers` beside the placeholder `DownloadWorker`.
 The worker claims a job by `UPDATE ... SET status='running' WHERE
-status='queued'` (one winner), processes rows, writes counters in
-batches, then sets the terminal status. A worker that dies leaves the job
-`running`; a sweep re-queues a `running` job whose `updated_at` is older
-than a lease (default 10 min). Re-running is safe because the row
+status='queued'` (one winner), writing a fresh `claim_token`, processes rows,
+writes counters in batches, then sets the terminal status. Each progress write
+(every ten import rows, every export chunk) is a heartbeat that renews the lease
+(`updated_at`) only while `status = 'running' AND claim_token` is still the
+worker's; a heartbeat that finds the lease gone stops the job. The terminal and
+failure writes carry the same condition (AU-90). A worker that dies leaves the job
+`running`; a sweep re-queues, in one conditional `UPDATE … WHERE status =
+'running' AND updated_at < cutoff RETURNING *` that also clears `claim_token`, a
+job whose lease (default 10 min) has expired, so the old worker can write it no more. Re-running is safe because the row
 pipeline is idempotent (§5).
 
 ## 5. The per-row import pipeline

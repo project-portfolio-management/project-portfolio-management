@@ -18,6 +18,9 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 10 December
 
+- **Bulk-job leases have an owner (AU-90).** A claimed job carries a `claim_token` (new migration); progress writes renew
+  the lease only for that token, terminal writes need it, and the sweep reclaims expired leases in one statement. Request
+  test; not shown: two real workers racing (the test simulates the dead one).
 - **An unaudited export is never downloadable (AU-92).** The export's terminal status, its file and its `bulk_export` audit
   row now commit together, and a failed job keeps no file. Request test, red before (the file downloaded). Checked
   against PostgreSQL 19.0.

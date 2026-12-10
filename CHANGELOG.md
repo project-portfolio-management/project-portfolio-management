@@ -18,6 +18,11 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 10 December
 
+- **An unaudited export leaves no file (AU-92 review).** When the export's audit row cannot be written, the file it stored
+  is removed at once instead of waiting a day for the expiry sweep. The request test now also checks the store is
+  empty, and drops a constraint a panicking earlier run left behind. Red before, green after, on PostgreSQL 19.0. Not
+  changed: a failed commit still leaves its file to the sweep. Declined: moving the five `set_var` tests in
+  `tests/requests/bulk.rs` into their own processes; the new tests follow the file's existing practice, recorded here.
 - **Critical chain, after review (AU-91).** A lead that makes a tight dependency run backwards is no longer a link, so a
   resource link cannot close a loop with it; the tie-break walks paths only on a tie instead of copying every path
   (memory was quadratic in a long serial chain). The new lead test passes on the code before too (its fallback order

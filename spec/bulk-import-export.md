@@ -183,7 +183,9 @@ reports filter on: `kind`, `stage`, `status`, `name_like`).
   published (its `result_artifact` and terminal status) in the same
   transaction as that audit row, so an export whose audit row could not be
   written is `failed` with no file to download (AU-92); a failed job never
-  keeps a `result_artifact`.
+  keeps a `result_artifact`, and the file such an export wrote is removed at
+  once rather than at its expiry (a commit that fails is left to the expiry
+  sweep, as it may have landed).
 - Row order is `id` ascending, so two exports of unchanged data are
   byte-identical.
 

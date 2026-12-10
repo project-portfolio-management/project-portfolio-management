@@ -527,6 +527,11 @@ async fn an_export_whose_audit_row_cannot_be_written_publishes_no_file() {
             .await
             .assert_status_ok();
         let db = project_portfolio_management::db::pool(&ctx);
+        // A constraint a panicking earlier run left behind would fail every export after it.
+        sqlx::query("ALTER TABLE audit_logs DROP CONSTRAINT IF EXISTS au92_refuse_bulk_export")
+            .execute(db)
+            .await
+            .unwrap();
         // Make the audit row of an export fail to insert, as a full disk or a lost connection would (AU-92).
         sqlx::query(
             "ALTER TABLE audit_logs ADD CONSTRAINT au92_refuse_bulk_export CHECK (action <> 'bulk_export') NOT VALID",
@@ -558,6 +563,26 @@ async fn an_export_whose_audit_row_cannot_be_written_publishes_no_file() {
                 .await
                 .unwrap();
         assert!(stored.is_none(), "a failed job keeps no result file");
+        // And the file it wrote is gone now, not at its expiry.
+        let left: Option<String> = sqlx::query_scalar(
+            "SELECT storage_key FROM artifacts WHERE kind = 'bulk_result' ORDER BY id DESC LIMIT 1",
+        )
+        .fetch_one(db)
+        .await
+        .unwrap();
+        assert!(left.is_none(), "the unaudited file was removed");
+        fn files(at: &std::path::Path) -> usize {
+            std::fs::read_dir(at).map_or(0, |d| {
+                d.filter_map(Result::ok)
+                    .map(|e| {
+                        let p = e.path();
+                        if p.is_dir() { files(&p) } else { 1 }
+                    })
+                    .sum()
+            })
+        }
+        let root = std::env::var("PROJECT_PORTFOLIO_MANAGEMENT_ARTIFACT_DIR").unwrap();
+        assert_eq!(files(std::path::Path::new(&root)), 0, "no file is left in the store");
     })
     .await;
     unsafe { std::env::remove_var("PROJECT_PORTFOLIO_MANAGEMENT_ARTIFACT_DIR") };

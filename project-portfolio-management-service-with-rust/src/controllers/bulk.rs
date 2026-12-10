@@ -1732,26 +1732,60 @@ async fn run_export(ctx: &AppContext, job: &bulk_jobs::Model) -> std::result::Re
         queued_for_review: 0,
         failed: 0,
     };
-    // Every export is audited — **even a zero-row one** — and the file is published (the job's `result_artifact`) only in
-    // the transaction that writes that audit row, so an unaudited export is never downloadable (spec §8, AU-92).
+    publish_export(ctx, job, counters, omitted, &artifact, items.len()).await
+}
+
+/// Every export is audited — **even a zero-row one** — and the file is published (the job's `result_artifact`) only in
+/// the transaction that writes that audit row, so an unaudited export is never downloadable (spec §8, AU-92).
+async fn publish_export(
+    ctx: &AppContext,
+    job: &bulk_jobs::Model,
+    counters: Counters,
+    omitted: i64,
+    artifact: &artifact_rows::Model,
+    rows: usize,
+) -> std::result::Result<(), JobErr> {
     let mut tx = crate::db::begin(ctx).await?;
-    finish(tx.conn(), job, counters, omitted, Some(artifact.pid), None).await?;
-    AuditModel::record_on(
-        tx.conn(),
-        job.pid,
-        "bulk_export",
-        job.requested_by.as_deref(),
-        Some(serde_json::json!({
-            "masking_profile": job.params["masking_profile"],
-            "include_soft_deleted": job.params["include_soft_deleted"],
-            "filter": job.params["filter"],
-            "rows": items.len(),
-            "omitted": omitted,
-        })),
-    )
-    .await?;
+    let written: std::result::Result<(), JobErr> = async {
+        finish(tx.conn(), job, counters, omitted, Some(artifact.pid), None).await?;
+        AuditModel::record_on(
+            tx.conn(),
+            job.pid,
+            "bulk_export",
+            job.requested_by.as_deref(),
+            Some(serde_json::json!({
+                "masking_profile": job.params["masking_profile"],
+                "include_soft_deleted": job.params["include_soft_deleted"],
+                "filter": job.params["filter"],
+                "rows": rows,
+                "omitted": omitted,
+            })),
+        )
+        .await?;
+        Ok(())
+    }
+    .await;
+    if let Err(e) = written {
+        // Nothing audited it and nothing will publish it: remove the file now rather than at its expiry, as a full
+        // export holds people's data. A failed commit is left to the expiry sweep, since it may have landed.
+        drop(tx);
+        discard_artifact(ctx, artifact).await;
+        return Err(e);
+    }
     tx.commit().await?;
     Ok(())
+}
+
+/// Removes a stored file that will never be published, and clears its key, as the expiry sweep would. Best effort: a
+/// failure leaves the file to that sweep.
+async fn discard_artifact(ctx: &AppContext, artifact: &artifact_rows::Model) {
+    if let Some(key) = artifact.storage_key.clone() {
+        let _ = tokio::task::spawn_blocking(move || Store::from_env().remove(&key)).await;
+    }
+    let _ = sqlx::query("UPDATE artifacts SET storage_key = NULL WHERE id = $1")
+        .bind(artifact.id)
+        .execute(crate::db::pool(ctx))
+        .await;
 }
 
 /// The bulk routes.

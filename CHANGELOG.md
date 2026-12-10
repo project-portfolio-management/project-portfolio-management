@@ -18,6 +18,11 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 10 December
 
+- **Audits assessed and removed.** The four files in `docs/audits/` were read against `tasks.md` and deleted (they stay in
+  git history). Three were already tasks (AU-1 to AU-103, TA-1 to TA-7); the roadmaps audit's three lessons had no ids and are
+  now RE-33 to RE-35, with a priority order for the open audit work at the end of `tasks.md`. RE-33's source reading was
+  rechecked (the three readers that order `audit_logs` by `created_at`); nothing was reproduced. `doc/audits/antigravity.md`
+  (untracked, outside `docs/audits/`) was not assessed.
 - **Dependencies and toolchain refreshed.** Rust 1.100.1 (`rust-toolchain.toml`, every `dtolnay/rust-toolchain` step at
   `be52e43a`, `RUST_TOOLCHAIN`, the service image's `rust:1.100.1-slim`); `cargo update` in both workspaces and both fuzz
   crates (redis 1.8.4, zip 9.9.0, rstest 0.29, jiff 1.1, rustls 0.23.48, authentication-verifier 0.9.4 among them; serde stays

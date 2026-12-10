@@ -8,8 +8,8 @@ edit the public Now / Next / Later roadmaps of their products.
 
 **Sixth reading, 2026-12-07.** Head `00ea667`: 105 commits since the fifth. The API reached parity with the
 spreadsheet, and agents deliver about 20 commits a day for one maintainer. New lessons 34 to 36 are in
-[Sixth reading](#sixth-reading-2026-12-07); task ids are left for the owner, and the assessment is in
-[the audit of 7 December](../../../docs/audits/claude/2026-12-07-roadmaps.md).
+[Sixth reading](#sixth-reading-2026-12-07); task ids RE-33 to RE-35 were assigned on 10 December, and the assessment is in
+the audit of 7 December (`docs/audits/claude/2026-12-07-roadmaps.md`, removed after assessment on 10 December and kept in git history; its three lessons are RE-33 to RE-35).
 
 **Fifth reading, 2026-12-02.** Head `45affea`: 27 commits since the fourth. The API grew its first product slices; the new
 material for this repository is how it bounds database waits, checks its SQL routines, ends a hung test, keeps a public runbook
@@ -568,14 +568,14 @@ organisations and tags, roadmap items, publications with forced row-level securi
 and an atomic save that can also publish. The editor gained an API mode for each. Item details became one outline per language
 (STY-151). The delivery machinery grew too: model lanes, one orchestrated session per story, delivery-run records with timings
 and token counts, and `verify:gate`. The API is still run locally and in CI only. The assessment and the advice for DHCW are in
-[the audit of 7 December](../../../docs/audits/claude/2026-12-07-roadmaps.md).
+the audit of 7 December (`docs/audits/claude/2026-12-07-roadmaps.md`, removed after assessment on 10 December and kept in git history; its three lessons are RE-33 to RE-35).
 
 **Evidence base.** Read: the commit log with line stats, the README diff, `AGENTS.md`, `.agents/lanes.md`, the `main` ruleset,
 ADR-015's amendment index, the ADR-011 diff, the heads of `roadmap_merge.py`, `services/roadmap_save.py` and migration 0012,
 the delivery run of 6 December, and DEF-053 and DEF-057 in full. **Not read:** most of the source, the tests, `infra/` and the
 threat models. **Not run.** Every statement about this repository below comes from a text search or a file read, as named.
 
-### 34. One fixture of merge cases, read by client and server (take: not yet assigned)
+### 34. One fixture of merge cases, read by client and server (take: RE-34)
 
 `roadmap_merge.py` imports no database or framework (import-linter holds it). One file,
 `fixtures/roadmap-merge/vectors.json`, is read by both the Python merge and the editor's `planRoadmapPublish`. So the conflict the
@@ -584,7 +584,7 @@ editor previews and the verdict the API returns cannot drift apart silently.
 presented by the UI, and each side has its own tests. A JSON file of (base, mine, theirs, expected) cases, read by a Rust test and
 a Vitest test, would keep the two in step.
 
-### 35. A timestamp taken under a lock is taken after the lock (take: not yet assigned, check first)
+### 35. A timestamp taken under a lock is taken after the lock (take: RE-33, check first)
 
 DEF-053: `publications.published_at` defaults to `now()`, which is the transaction's start time, but the roadmap lock is taken
 later. A publish that waited for the lock therefore starts before the publication it supersedes, so the history lists them out of
@@ -596,7 +596,7 @@ can write an audit row stamped earlier than the row of the transaction it waited
 reproduced. The check is whether any reader takes that order as the order of events. If one does, order by `id` or stamp with
 `clock_timestamp()`.
 
-### 36. A reviewer on a second vendor's model for security-relevant changes (take: not yet assigned)
+### 36. A reviewer on a second vendor's model for security-relevant changes (take: RE-35, owner decision)
 
 `.agents/lanes.md` runs one correctness reviewer on Claude Opus and a second on another vendor's model. In the publications run,
 the slice's only P2 was caught by the other vendor's lane: a view keyed by roadmap id alone, so state could follow a tab across

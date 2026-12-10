@@ -3894,6 +3894,20 @@ The name is **public product roadmap** throughout, because "roadmap" already mea
   **Built 2026-12-02.** `src/lib/server/cookie-policy.ts` (pure) and `cookie-config.ts` (reads `PPM_ENV` and `PPM_LOCAL_HTTP_COOKIES`, warns once when an opt-in is ignored) decide the names and `Secure` for the eight places that set or read a browser cookie; the old constants were removed so there is one source. `tests/unit/cookie-policy.test.ts` (17 tests) lists the 12 combinations that stay secure and the exception. **Shown in a browser** (Chromium, a built preview): with the opt-in and `PPM_ENV=local` the demo sign-in set `mxi_oidc_4190` (not Secure) and sign-out removed it; with the opt-in but no `local` it set `__Host-mxi_oidc` (Secure) and logged the ignored opt-in once. `.env.example` and `operations/deployment.md` say never to set them in a deployment. **Not done:** Safari was not tried (so whether the relaxed cookies actually fix its sign-in is unproven); the magic-link sign-in's `verify` page uses the same names but was covered only by the unit test; the authentication service's own cookie name is unchanged by design.
 
 
+- [ ] **RE-33 (S, service) — Order audit rows by commit, not transaction start** (DHCW lesson 35, sixth reading; from
+  the roadmaps audit of 7 December). `audit_logs.created_at` defaults to `CURRENT_TIMESTAMP`, the transaction's start, and
+  after the plan, goal and reparenting locks of `b73ed5ff` a transaction that waited on a lock stamps its row before the row of
+  the one it waited for. Readers that order by it: `controllers/engineering/agile.rs:150`, `controllers/oversight.rs:519` and
+  `:705` (checked 2026-12-10). **Acceptance:** each reader either orders by `id` (with `created_at` kept for display) or the
+  column is stamped with `clock_timestamp()` in a new migration; a two-connection DB test where B waits on A's lock shows A's
+  row before B's. Source reading only so far; not reproduced.
+- [ ] **RE-34 (S, service + UI) — One fixture of merge cases read by both sides** (DHCW lesson 34). A JSON file of
+  (base, mine, theirs, expected) cases for the PlanForm `409` rebase (AU-75) and RE-2's per-field publish conflicts, read by a
+  Rust test and a Vitest test. **Acceptance:** a case changed in the file fails whichever side disagrees.
+- [ ] **RE-35 (S, owner decision) — A second-vendor review lane for authorisation and tenancy changes** (DHCW lesson 36).
+  One extra review on another provider's model for a change touching authorisation or tenancy, recorded in the PR's
+  *AI tools* section. Needs the owner's choice of provider; nothing to build until then.
+
 ## Locales to the pasted standard (LOC-n), started 2026-12-03
 
 Why: the owner pasted a locale standard (every locale complete and translated, paths and sitemaps correct, the site's hero, titles and picker right) and asked for it to be met in this order: en-us en-001 en-gb, zh-cn zh-001 zh-tw, hi-in hi-001 hi-np, cy-gb cy-001 cy-ar, ar-eg ar-001 ar-dz, es-mx es-001 es-es, fr-fr fr-001 fr-ca, ru-ru ru-001 ru-by, bn-bd bn-001 bn-in, id-id id-001 id-my, ja-jp ja-001, ko-kr ko-001, sw-tz sw-001, sv-se sv-001, nl-nl nl-001, vi-vn vi-001, de-de de-001 de-at, pt-br pt-001 pt-pt, ur-001, da-001, it-it it-001 (52 locales; the repository also holds `en-gb-oxendict` and `zh-th`, outside the list, which are checked last). Rules that bind every step: complete translations and no stubs; regional variants copy the base locale with light edits; formal register where there is a choice; each `README.md` below the top one is a symlink to `index.md`; translate serially, never with subagents; commit, push and publish each step.
@@ -4546,7 +4560,7 @@ Nothing is half-built. Waiting or next:
 ## Review of 6–7 December changes and repository audit of 7 December 2026 (AU-84 to AU-103)
 
 Sources: independent checklist review of the 2026-12-06 changes and `axa` 0.25.0 upgrade (`3ece10a0`..`643ab6b6`), and
-[the 7 December repository audit](docs/audits/codex/2026-12-07.md) (all 16 findings verified accurate against source on
+the 7 December repository audit (`docs/audits/codex/2026-12-07.md`, removed 2026-12-10 after assessment; in git history) (all 16 findings verified accurate against source on
 `b3ad9398`). Fixes already committed on 7 December: `bf67c073` (PQC spec anchor, database inventory row, and `### C\#`
 heading), `e880b3a6` (site/UI `syncpack lint` alignment), `b1fb4fcb` (migration `20261207000124` recreating
 `axa_outbox_owed_line` on `(topic, key, tenant, id)` and strengthened `schema()`), `af6ee84b` (AU-78 MSPDI UTF-8
@@ -4645,7 +4659,7 @@ links). Remaining verified items follow:
   `ServerScreen.swift`, and `Copy.swift`/`Localizable.xcstrings` so a `KeyValueStore` write error keeps the current
   screen/state and shows a `LilyAlert`.
 
-## Faster test automation (TA-n, [docs/audits/codex/testing.md](docs/audits/codex/testing.md)), assessed 2026-12-08
+## Faster test automation (TA-n, from `docs/audits/codex/testing.md`, removed 2026-12-10; in git history), assessed 2026-12-08
 
 - [ ] **TA-1 (M, CI/UI) — Split the `every-locale` Playwright project (`--project=every-locale --no-deps`, 140 tests) onto its own runner and preview server**, keeping both UI jobs in `ci-ok`.
 - [ ] **TA-2 (M, UI) — Replace `networkidle` in `every-locale.spec.ts` with `domcontentloaded` and rendered-content assertions**, tested with delayed API and locale-catalogue fixtures.
@@ -4675,3 +4689,26 @@ Recommended execution order:
    `Makefile`), `OF-3a` (automated `risk_scores` write-path walk test), and `SA-21`/`PR-4` (PostgreSQL integration tests
    for `deployment_id`, explicit `PPM_DEPLOYMENT_ID` in `compose.yaml` + CI/docs, `deployment_rename` docs);
 4. Unblocked small backlog items (`AU-71`, `SA-3`, `SA-6`, `MD-7`), then `AU-81` and `TA-1`..`TA-7`.
+
+## Audits assessed and removed, 2026-12-10
+
+Every file in `docs/audits/` was read against `tasks.md` and removed; each stays in git history.
+
+- `codex-2026-12-03.md`: an untracked reading copy, restored on 9 December, of an audit already assessed and removed on
+  4 December (AU-1 to AU-83). Nothing new.
+- `codex/2026-12-07.md`: its 16 findings are AU-84 to AU-103 (assessed 2026-12-08). Nothing new.
+- `codex/testing.md`: its five proposals and two smaller savings are TA-1 to TA-7. Nothing new.
+- `claude/2026-12-07-roadmaps.md`: §3 is advice to DHCW, not work here; §4's three lessons, which had no task ids, are
+  now RE-33 to RE-35. The lessons file links the audit by its history path.
+
+`doc/audits/antigravity.md` (untracked, 30 November, revision `59ff223e`) is outside `docs/audits/` and was left alone, as
+in earlier handoffs; it is not assessed here.
+
+**Open audit work, in priority order** (the handoff of 2026-12-08 still holds; this adds the new items):
+
+1. AU-91, AU-92, AU-90, AU-93, AU-88, AU-89 (bulk import and export, critical chain correctness).
+2. AU-84 to AU-87 and AU-94 to AU-103.
+3. RE-33 (audit order under locks: a correctness question for two oversight screens).
+4. PR-1, OF-3a, SA-21 and PR-4 (near done).
+5. AU-71, SA-3, SA-6, MD-7, then AU-81, RE-34 and TA-1 to TA-7.
+6. Owner decisions: RE-35 and those listed in the handoff of 2026-12-07.

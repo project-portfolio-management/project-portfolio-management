@@ -28,7 +28,7 @@ Die Anmeldung ist standardmäßig eingeschaltet, und der Dienst startet im Produ
 
 ## Kontrolle und Übertragbarkeit
 
-- **Lizenzierung.** Die Software ist Open Source, wahlweise unter MIT, Apache-2.0, BSD-3-Clause, GPL-2.0, GPL-3.0, OGL-UK-3.0 oder CC-BY-NC-SA-4.0.
+- **Lizenzierung.** Die Software ist Open Source, wahlweise unter MIT, Apache-2.0, BSD-3-Clause, GPL-2.0, GPL-3.0, OGL-UK-3.0 oder CC-BY-SA-4.0.
 - **Betrieb.** Die Software wird selbst betrieben: ein Rust-Dienst über PostgreSQL mit einer SvelteKit-Oberfläche.
 - **Datenimport.** CSV-Dateien aus Jira und Asana lassen sich importieren, mit einer Vorschau und einem genannten Grund für alles Ausgeschlossene. Microsoft-Project-XML lässt sich importieren und exportieren.
 - **Sprachen.** Die Oberfläche gibt es in zehn Sprachfassungen, darunter das von rechts nach links geschriebene Arabisch. Die Übersetzungen sind Entwürfe, die auf die Prüfung durch Sprachkundige warten.

@@ -28,7 +28,7 @@ El inicio de sesión está activado de forma predeterminada, y el servicio no ar
 
 ## Control y portabilidad
 
-- **Licencias.** El software es de código abierto, con la opción de MIT, Apache-2.0, BSD-3-Clause, GPL-2.0, GPL-3.0, OGL-UK-3.0 o CC-BY-NC-SA-4.0.
+- **Licencias.** El software es de código abierto, con la opción de MIT, Apache-2.0, BSD-3-Clause, GPL-2.0, GPL-3.0, OGL-UK-3.0 o CC-BY-SA-4.0.
 - **Alojamiento.** El software se aloja por cuenta propia: un servicio en Rust sobre PostgreSQL, con una interfaz en SvelteKit.
 - **Importación de datos.** Se pueden importar archivos CSV de Jira y Asana, con una vista previa y el motivo declarado de todo lo que se excluye. El XML de Microsoft Project se puede importar y exportar.
 - **Idiomas.** La interfaz está disponible en diez configuraciones regionales, incluido el árabe, que se escribe de derecha a izquierda. Las traducciones son borradores pendientes de revisión por hablantes.

@@ -28,7 +28,7 @@ L'authentification est activée par défaut, et le service ne démarre pas en pr
 
 ## Maîtrise et portabilité
 
-- **Licences.** Le logiciel est libre, au choix sous MIT, Apache-2.0, BSD-3-Clause, GPL-2.0, GPL-3.0, OGL-UK-3.0 ou CC-BY-NC-SA-4.0.
+- **Licences.** Le logiciel est libre, au choix sous MIT, Apache-2.0, BSD-3-Clause, GPL-2.0, GPL-3.0, OGL-UK-3.0 ou CC-BY-SA-4.0.
 - **Hébergement.** Le logiciel est auto-hébergé : un seul service Rust au-dessus de PostgreSQL, avec une interface SvelteKit.
 - **Import de données.** Les fichiers CSV de Jira et d'Asana peuvent être importés, avec un aperçu et une raison indiquée pour tout ce qui est exclu. Le XML de Microsoft Project peut être importé et exporté.
 - **Langues.** L'interface est disponible dans dix paramètres régionaux, dont l'arabe, qui s'écrit de droite à gauche. Les traductions sont des brouillons en attente de relecture par des locuteurs.

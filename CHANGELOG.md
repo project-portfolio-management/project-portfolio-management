@@ -18,6 +18,10 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 10 December
 
+- **Licence named correctly in every locale.** The legal-officer briefings and the benefits pages of every locale still
+  offered CC-BY-NC-SA-4.0, which the licence change of 24 November replaced with CC-BY-SA-4.0; 108 files now name
+  CC-BY-SA-4.0 (an identifier swap only; no wording about commercial use was found in them). The translations are still
+  machine-written and unreviewed.
 - **Audits assessed and removed.** The four files in `docs/audits/` were read against `tasks.md` and deleted (they stay in
   git history). Three were already tasks (AU-1 to AU-103, TA-1 to TA-7); the roadmaps audit's three lessons had no ids and are
   now RE-33 to RE-35, with a priority order for the open audit work at the end of `tasks.md`. RE-33's source reading was

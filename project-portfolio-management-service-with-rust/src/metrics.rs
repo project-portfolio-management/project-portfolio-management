@@ -146,7 +146,8 @@ pub struct Metrics {
     pub event_outbox_oldest_owed_seconds: GaugeVec,
     /// Unix time of the relay's last read. No labels. Alert on it going stale.
     pub event_outbox_last_refresh_timestamp_seconds: GaugeVec,
-    /// Bytes allocated and not freed, as jemalloc counts them ([`crate::allocator`]); read at each render.
+    /// Bytes allocated through jemalloc and not freed ([`crate::allocator`]); read at each render. jemalloc's symbols
+    /// are prefixed, so what C libraries such as aws-lc allocate with the system malloc is not in it.
     pub allocator_allocated_bytes: Gauge,
     /// Bytes in pages jemalloc holds resident; read at each render.
     pub allocator_resident_bytes: Gauge,
@@ -379,7 +380,7 @@ impl Metrics {
 
         let allocator_allocated_bytes = Gauge::with_opts(Opts::new(
             "ppm_allocator_allocated_bytes",
-            "Bytes the process has allocated and not freed, as jemalloc counts them.",
+            "Bytes Rust code has allocated through jemalloc and not freed (C libraries' own malloc is not counted).",
         ))?;
         let allocator_resident_bytes = Gauge::with_opts(Opts::new(
             "ppm_allocator_resident_bytes",

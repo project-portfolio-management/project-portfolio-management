@@ -18,6 +18,9 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 10 December
 
+- **Review notes.** `operations/deployment.md` named PostgreSQL 18 and `postgres:18-alpine`; it now says 19. The allocator
+  gauge's help says it counts what Rust allocates through jemalloc, not C libraries' own malloc (jemalloc's symbols are
+  prefixed); not measured.
 - **An unaudited export leaves no file (AU-92 review).** When the export's audit row cannot be written, the file it stored
   is removed at once instead of waiting a day for the expiry sweep. The request test now also checks the store is
   empty, and drops a constraint a panicking earlier run left behind. Red before, green after, on PostgreSQL 19.0. Not

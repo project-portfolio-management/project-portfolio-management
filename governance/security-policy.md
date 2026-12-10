@@ -292,7 +292,7 @@ plans, audit, SQL or secrets SHOULD also be put through the `security-reviewer` 
 
 10.3. **Gates.** Before a change is pushed, the gates in [`AGENTS.md`](../AGENTS.md#gates) MUST pass:
 `cargo fmt --check`,
-`cargo clippy --all-targets --all-features -- -D warnings`, the unit tests, the database tests on PostgreSQL 18, and
+`cargo clippy --all-targets --all-features -- -D warnings`, the unit tests, the database tests on PostgreSQL 19, and
 the UI's lint, type check, unit and Playwright tests (spec NFR-9). CI runs them on every push to `main` and every pull
 request, and the single aggregate job `ci-ok` fails if any job fails, is cancelled or is skipped
 ([`ci.yml`](../.github/workflows/ci.yml)).
@@ -340,7 +340,7 @@ services, Compose `image:`, Dockerfile `FROM`) to a `sha256` digest.
 *Evidence:* `scripts/check-actions-pinned.py` and `zizmor`, both in the CI `pins` job.
 
 11.5. **Toolchain.** The Rust toolchain MUST be pinned exactly in [`rust-toolchain.toml`](../rust-toolchain.toml)
-(1.100.0), and the CI workflows' `dtolnay/rust-toolchain` ref and `RUST_TOOLCHAIN` MUST equal it (checked by the `fresh-clone` job). The
+(1.100.1), and the CI workflows' `dtolnay/rust-toolchain` ref and `RUST_TOOLCHAIN` MUST equal it (checked by the `fresh-clone` job). The
 fuzz workflow uses a dated nightly. Downloaded tools SHOULD be pinned by version with `--locked`, or by checksum (as
 `cargo-fuzz`, `rumdl` and gitleaks are); `cargo-cyclonedx` in the release `sbom` job is installed `--locked` but with
 no version (section 17).

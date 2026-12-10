@@ -49,7 +49,7 @@ through them; if it disagrees with a file, the file wins and this skill needs fi
 - UI: `style:` directives, never `style="…"`; Playwright waits on state, not `waitForTimeout` or `networkidle`
   (`tests/unit/no-fixed-pauses.test.ts` is a ratchet that only goes down); in-app links through `localeHref()`.
 - `axum-test` follows `axa`; `jsonwebtoken` stays pinned; bump with care. Action pins are SHAs; bump `rust-toolchain.toml`
-  and the `# 1.100.0` comments together.
+  and the `# 1.100.1` comments together.
 - Counts in prose go stale: write them with `scripts/generate-status.sh`, not by hand.
 
 ## Gates (run what you touched; `scripts/pre-push.sh` runs the fast ones, `scripts/install-pre-push.sh` hooks it)

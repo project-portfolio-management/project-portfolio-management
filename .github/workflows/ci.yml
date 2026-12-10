@@ -22,7 +22,7 @@ permissions:
 
 env:
   # Must equal `channel` in rust-toolchain.toml (the fresh-clone job checks it).
-  RUST_TOOLCHAIN: "1.100.0"
+  RUST_TOOLCHAIN: "1.100.1"
   CARGO_TERM_COLOR: always
   API: project-portfolio-management-service-with-rust
   MATCHER: project-portfolio-management-matcher-with-rust
@@ -40,14 +40,14 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      # The Rust version is this action's ref (the `# 1.100.0` below), not an input; the fresh-clone job checks it.
-      - uses: dtolnay/rust-toolchain@9522411a9bce8484da960823fc2f46e52f981f71 # 1.100.0
+      # The Rust version is this action's ref (the `# 1.100.1` below), not an input; the fresh-clone job checks it.
+      - uses: dtolnay/rust-toolchain@be52e43a62bf64eb2a436df752ae83cd2f34e88b # 1.100.1
         with:
           components: rustfmt, clippy
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: ${{ env.API }}
-      - uses: taiki-e/install-action@893d6ee8d714b6c7dfe2bcd94e5759e9a7958a7e # v2.90.10
+      - uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11
         with:
           tool: nextest
       # `--all` and `--workspace`: the service and its `domain` crate (the pure modules) together.
@@ -97,12 +97,12 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      # The Rust version is this action's ref (the `# 1.100.0` below), not an input; the fresh-clone job checks it.
-      - uses: dtolnay/rust-toolchain@9522411a9bce8484da960823fc2f46e52f981f71 # 1.100.0
+      # The Rust version is this action's ref (the `# 1.100.1` below), not an input; the fresh-clone job checks it.
+      - uses: dtolnay/rust-toolchain@be52e43a62bf64eb2a436df752ae83cd2f34e88b # 1.100.1
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: ${{ env.API }}
-      - uses: taiki-e/install-action@893d6ee8d714b6c7dfe2bcd94e5759e9a7958a7e # v2.90.10
+      - uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11
         with:
           tool: nextest
       # Both steps run the one integration-test binary (tests/main.rs); a suite that changes process-wide state runs
@@ -165,8 +165,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      # The Rust version is this action's ref (the `# 1.100.0` below), not an input; the fresh-clone job checks it.
-      - uses: dtolnay/rust-toolchain@9522411a9bce8484da960823fc2f46e52f981f71 # 1.100.0
+      # The Rust version is this action's ref (the `# 1.100.1` below), not an input; the fresh-clone job checks it.
+      - uses: dtolnay/rust-toolchain@be52e43a62bf64eb2a436df752ae83cd2f34e88b # 1.100.1
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: ${{ env.API }}
@@ -238,12 +238,12 @@ jobs:
           # ("server version mismatch"); put the 18 binaries first and say which one runs.
           echo "/usr/lib/postgresql/18/bin" >> "$GITHUB_PATH"
           /usr/lib/postgresql/18/bin/pg_dump --version
-      # The Rust version is this action's ref (the `# 1.100.0` below), not an input; the fresh-clone job checks it.
-      - uses: dtolnay/rust-toolchain@9522411a9bce8484da960823fc2f46e52f981f71 # 1.100.0
+      # The Rust version is this action's ref (the `# 1.100.1` below), not an input; the fresh-clone job checks it.
+      - uses: dtolnay/rust-toolchain@be52e43a62bf64eb2a436df752ae83cd2f34e88b # 1.100.1
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: ${{ env.API }}
-      - uses: taiki-e/install-action@893d6ee8d714b6c7dfe2bcd94e5759e9a7958a7e # v2.90.10
+      - uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11
         with:
           tool: nextest
       - name: Put real data in the source database (migrations + a few suites that leave rows)
@@ -293,8 +293,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      # The Rust version is this action's ref (the `# 1.100.0` below), not an input; the fresh-clone job checks it.
-      - uses: dtolnay/rust-toolchain@9522411a9bce8484da960823fc2f46e52f981f71 # 1.100.0
+      # The Rust version is this action's ref (the `# 1.100.1` below), not an input; the fresh-clone job checks it.
+      - uses: dtolnay/rust-toolchain@be52e43a62bf64eb2a436df752ae83cd2f34e88b # 1.100.1
         with:
           components: rustfmt, clippy
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
@@ -323,7 +323,7 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
-      - uses: dtolnay/rust-toolchain@9522411a9bce8484da960823fc2f46e52f981f71 # 1.100.0
+      - uses: dtolnay/rust-toolchain@be52e43a62bf64eb2a436df752ae83cd2f34e88b # 1.100.1
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: ${{ env.MATCHER }}
@@ -358,7 +358,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: EmbarkStudios/cargo-deny-action@81891abc19297b21343b15ef67dc61e4aea74fda # v2.1.4
+      - uses: EmbarkStudios/cargo-deny-action@bb119f768ea239e765aeaef5769558d4f21213aa # v2.1.5
         with:
           manifest-path: ${{ matrix.crate }}/Cargo.toml
           arguments: --all-features
@@ -738,8 +738,8 @@ jobs:
           bad="$(grep -HnE '^ *- uses: dtolnay/rust-toolchain@' .github/workflows/*.yml | grep -v "# ${pinned}\$" || true)"
           if [ -n "$bad" ]; then echo "not pinned to $pinned:"; echo "$bad"; exit 1; fi
           grep -cE '^ *- uses: dtolnay/rust-toolchain@' .github/workflows/*.yml | grep -v ':0$'
-      # The Rust version is this action's ref (the `# 1.100.0` below), not an input; the fresh-clone job checks it.
-      - uses: dtolnay/rust-toolchain@9522411a9bce8484da960823fc2f46e52f981f71 # 1.100.0
+      # The Rust version is this action's ref (the `# 1.100.1` below), not an input; the fresh-clone job checks it.
+      - uses: dtolnay/rust-toolchain@be52e43a62bf64eb2a436df752ae83cd2f34e88b # 1.100.1
       - name: Build the matcher
         run: cargo build --locked
         working-directory: ${{ env.MATCHER }}
@@ -790,7 +790,7 @@ jobs:
       - run: python3 scripts/check-agent-guides.py
       - run: python3 scripts/check-job-timeouts.py
       - run: python3 scripts/check-locale-peers.py
-      - uses: taiki-e/install-action@893d6ee8d714b6c7dfe2bcd94e5759e9a7958a7e # v2.90.10
+      - uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11
         with:
           tool: zizmor
       - run: zizmor --offline .github

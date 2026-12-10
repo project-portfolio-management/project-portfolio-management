@@ -11,7 +11,7 @@ Entry point for AI coding agents at the repository root. Five projects live here
 | iOS and iPadOS app (Swift 6, SwiftUI, Lily for Swift) | `project-portfolio-management-mobile-app-with-swift` | [AGENTS.md](project-portfolio-management-mobile-app-with-swift/AGENTS.md) |
 | Android app (Kotlin, Jetpack Compose, Lily for Kotlin) | `project-portfolio-management-mobile-app-with-kotlin` | [AGENTS.md](project-portfolio-management-mobile-app-with-kotlin/AGENTS.md) |
 
-Versions: service 0.2.2, matcher 0.2.2, UI 0.2.2 (tag `v0.2.2`). The two mobile apps are 0.1.0, unreleased, and outside the release tag (`spec/mobile-apps.md`). Rust 1.100.0 (pinned in `rust-toolchain.toml`; the minimum supported version is 1.98 for every crate; axa 0.25 needs it for the service), Node 26, pnpm, Podman.
+Versions: service 0.2.2, matcher 0.2.2, UI 0.2.2 (tag `v0.2.2`). The two mobile apps are 0.1.0, unreleased, and outside the release tag (`spec/mobile-apps.md`). Rust 1.100.1 (pinned in `rust-toolchain.toml`; the minimum supported version is 1.98 for every crate; axa 0.25 needs it for the service), Node 26, pnpm, Podman.
 
 ## How work is done here
 
@@ -99,7 +99,7 @@ cd project-portfolio-management-mobile-app-with-kotlin && ./gradlew assembleDebu
 - The UI wraps one table component (`DataTable`) and Lily widgets (`@lilydesignsystem/*`); there is no SVAR.
   Computed styles use Svelte's `style:` directive, never a `style="…"` attribute (the CSP blocks those).
 - `axum-test` follows `axa`, and `jsonwebtoken` stays at the version the Keycloak and OIDC code was written against; do not bump them alone. `dtolnay/rust-toolchain` is pinned by commit SHA, and the Rust
-  version is the action's ref (the trailing `# 1.100.0`), not an input (`toolchain:` is ignored at a version ref); bump both by hand together with
+  version is the action's ref (the trailing `# 1.100.1`), not an input (`toolchain:` is ignored at a version ref); bump both by hand together with
   `rust-toolchain.toml` (the `fresh-clone` job checks that every step's comment and `RUST_TOOLCHAIN` agree with it).
 - Releases: a `v*.*.*` tag must equal the service crate and UI versions; the workflow pushes an image to GHCR.
 - Use Podman (`podman compose`), not Docker, in instructions and scripts. CI still builds with Docker.

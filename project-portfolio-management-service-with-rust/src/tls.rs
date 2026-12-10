@@ -70,10 +70,16 @@ mod tests {
         let entry = [0x11, 0xEC, 0x04, 0xC0];
         let hello = client_hello(provider());
         assert!(hello.windows(4).any(|w| w == entry), "no hybrid key share");
-        let without = client_hello(rustls::crypto::ring::default_provider());
+        // The control: the same provider with the hybrid taken out (rustls 0.23.48 deprecated ring's provider, which
+        // this test used before, and the crate is meant to leave the build: PQC-14).
+        let mut classical = provider();
+        classical
+            .kx_groups
+            .retain(|group| group.name() != NamedGroup::X25519MLKEM768);
+        let without = client_hello(classical);
         assert!(
             !without.windows(4).any(|w| w == entry),
-            "ring offers no hybrid"
+            "a provider without the hybrid offers no hybrid key share"
         );
     }
 

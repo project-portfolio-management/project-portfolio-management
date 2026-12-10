@@ -29,7 +29,7 @@ sqlx = ["dep:sqlx"]
 # The time zone database is bundled into the binary (`tzdb-bundle-always`) and read only through
 # `TimeZoneDatabase::bundled()`, so the image needs no `/usr/share/zoneinfo` and the process zone is never read
 # (no `tz-system`).
-jiff = { version = "1.0", default-features = false, features = ["std", "tzdb-bundle-always", "tz-fat", "perf-inline"] }
+jiff = { version = "1.1", default-features = false, features = ["std", "tzdb-bundle-always", "tz-fat", "perf-inline"] }
 serde = { version = "1", features = ["derive"] }
 # Request-body schemas: the same inline `{"type":"string","format":…}` that schemars' `chrono04` feature wrote.
 schemars = { version = "1" }

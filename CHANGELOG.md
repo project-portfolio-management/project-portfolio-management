@@ -16,6 +16,19 @@ It is pre-1.0; the first release cut from the root release workflow is
 [0.2.0](#020---2026-10-21) (tag `v0.2.0`). Dates are 2026.
 
 
+## 10 December
+
+- **Dependencies and toolchain refreshed.** Rust 1.100.1 (`rust-toolchain.toml`, every `dtolnay/rust-toolchain` step at
+  `be52e43a`, `RUST_TOOLCHAIN`, the service image's `rust:1.100.1-slim`); `cargo update` in both workspaces and both fuzz
+  crates (redis 1.8.4, zip 9.9.0, rstest 0.29, jiff 1.1, rustls 0.23.48, authentication-verifier 0.9.4 among them; serde stays
+  1.0.228, the newest the 1.98 minimum allows); UI and site npm packages, with Lily picker bar 0.11.0, themes 0.10.0 and
+  locale translations 0.7.0 moved together so `syncpack lint` holds (the translation-review records name 0.7.0's packs, which
+  still ship `"reviewed": false`); `taiki-e/install-action` 2.90.11 and `cargo-deny-action` 2.1.5. rustls 0.23.48 deprecates
+  ring's provider, so `tls::tests::a_client_sends_a_hybrid_key_share` now uses the aws-lc-rs provider with the hybrid
+  removed as its control. Covers Dependabot #52, #57, #58 and #59. **Held back:** Vite stays 8.3.8 (8.4 broke Playwright's
+  preview before; not retried) and TypeScript stays 6.0.3 (7 is a new compiler). Checked: service fmt, clippy, workspace unit
+  tests and the database-free integration tests; matcher gates; UI lint, check and unit tests; site check; `syncpack lint`.
+  **Not run:** Playwright, the database suites (run with the PostgreSQL 19 change below), the image build.
 
 ## 7 December
 

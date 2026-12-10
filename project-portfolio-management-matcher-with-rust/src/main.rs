@@ -5,11 +5,11 @@
 #![deny(missing_docs)]
 #![warn(clippy::pedantic)]
 
-/// Use mimalloc as the global allocator on MUSL static builds, where it
-/// noticeably outperforms the default allocator.
+/// Use jemalloc as the global allocator on MUSL static builds, where musl's
+/// own allocator is slow under contention.
 #[cfg(target_env = "musl")]
 #[global_allocator]
-static GLOBAL: mimalloc::MiMalloc = mimalloc::MiMalloc;
+static GLOBAL: tikv_jemallocator::Jemalloc = tikv_jemallocator::Jemalloc;
 
 use project_portfolio_management_matcher::{
     Goal, IdentifierScheme, MatchConfig, MatchingEngine, Plan, PlanIdentifier,

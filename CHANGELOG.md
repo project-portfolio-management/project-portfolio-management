@@ -18,6 +18,11 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 10 December
 
+- **jemalloc replaces mimalloc.** The service binary allocates with jemalloc (`tikv-jemallocator`) on every target but
+  MSVC, and `/metrics.prom` reports jemalloc's allocated and resident bytes through `tikv-jemalloc-ctl`
+  (`ppm_allocator_*`); the matcher's demo binary uses jemalloc on MUSL, as it used mimalloc. Until now the glibc image
+  ran on glibc's allocator, as mimalloc was MUSL-only. **Not measured:** memory or latency against the old allocator; no
+  image or MUSL build was made.
 - **TLS to the Fluvio broker (PQC-12).** The event relay reaches a Fluvio broker over TLS (rustls on `aws-lc-rs`, hybrid
   preferred) when `PROJECT_PORTFOLIO_MANAGEMENT_FLUVIO_TLS` is `verified` (four file settings) or `anonymous`; outside
   development a plaintext broker refuses to start the relay unless `…_FLUVIO_ALLOW_PLAINTEXT=1`. **Behaviour change** for a

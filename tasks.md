@@ -4707,6 +4707,11 @@ Every file in `docs/audits/` was read against `tasks.md` and removed; each stays
 `doc/audits/antigravity.md` (untracked, 30 November, revision `59ff223e`) is outside `docs/audits/` and was left alone, as
 in earlier handoffs; it is not assessed here.
 
+**Waiting on the crate cooldown:** `cargo deny` fails on lettre 0.11.25 (RUSTSEC-2026-0665, a path traversal in
+`FileTransport::read`, a feature this service does not enable; RUSTSEC-2026-0666, quadratic line-ending conversion, which
+may apply to mail it builds). 0.11.26 fixes both but was published 2026-12-09 14:09 UTC, inside this machine's two-day
+`global-min-publish-age`; run `cargo update -p lettre` after 2026-12-11 14:10 UTC. CI's `cargo deny` job is red until then.
+
 **Open audit work, in priority order** (the handoff of 2026-12-08 still holds; this adds the new items):
 
 1. AU-91, AU-92, AU-90, AU-93, AU-88, AU-89 (bulk import and export, critical chain correctness).

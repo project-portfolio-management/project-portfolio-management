@@ -58,6 +58,7 @@ pub use project_portfolio_management_domain::{
     task_rollup, thresholds, timesheets, tolerances, tpc, tracker_import, tz, validation, value,
     viability, visibility, watermelon, work_profile, working_time,
 };
+pub mod allocator;
 pub mod app;
 /// `axa::prelude`, with `axa::extract`'s `Json`, `Path` and `Query` in place of Axum's, so a bad body, path or query
 /// answers a problem that says which and quotes nothing the caller sent (spec §8.3a). Handlers import this, not

@@ -80,7 +80,6 @@ sqlx = { version = "0.9", default-features = false, features = ["derive", "json"
 # `total_project_control`'s `NUMERIC` columns; `serde` keeps its row's JSON (a string), as before.
 rust_decimal = { version = "1", default-features = false, features = ["serde", "std"] }
 uuid = { version = "1.29", features = ["v4", "serde"] }
-mimalloc = { version = "0.1.52" }
 prometheus = { version = "0.14" }
 
 # Canonical matching algorithm (published crate) — embedded and used directly as the API DTO.
@@ -160,6 +159,12 @@ required-features = []
 [[test]]
 name = "main"
 path = "tests/main.rs"
+
+# The process allocator, jemalloc (set in src/bin/main.rs), and its figures in /metrics.prom (src/allocator.rs). MSVC has
+# no jemalloc build, so the system allocator stays there.
+[target.'cfg(not(target_env = "msvc"))'.dependencies]
+tikv-jemallocator = { version = "0.8" }
+tikv-jemalloc-ctl = { version = "0.8", features = ["stats"] }
 
 [dev-dependencies]
 # A local OIDC provider so tests/keycloak_guard.rs can push a Keycloak access

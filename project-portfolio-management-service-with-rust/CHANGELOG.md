@@ -9,6 +9,14 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Changed — jemalloc replaces mimalloc, with its figures in `/metrics.prom` (2026-12-10)
+
+- `src/bin/main.rs`: the global allocator is `tikv_jemallocator::Jemalloc` on every target but MSVC (it was `mimalloc` on
+  MUSL only, so the glibc image used glibc's allocator). `src/allocator.rs` reads jemalloc's allocated and resident bytes
+  through `tikv-jemalloc-ctl`; `Metrics::render` publishes them as `ppm_allocator_allocated_bytes` and
+  `ppm_allocator_resident_bytes`. Spec §7 "Allocator". **Not measured:** memory use or latency against the old allocator;
+  the image was not built.
+
 ### Added — TLS to the Fluvio broker (PQC-12, 2026-12-10)
 
 - `src/relay.rs`: `PROJECT_PORTFOLIO_MANAGEMENT_FLUVIO_TLS` (`verified` with the domain, CA, client certificate and key

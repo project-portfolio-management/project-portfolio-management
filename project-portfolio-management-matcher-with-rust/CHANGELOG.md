@@ -10,6 +10,11 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Changed
+
+- The demo binary's allocator on MUSL static builds is jemalloc (`tikv-jemallocator`), replacing `mimalloc` (2026-12-10),
+  as in the service. Still a MUSL-only dependency; the library is unchanged. **Not run:** a MUSL build.
+
 ### Fixed
 
 - A `parent_ref` of only white space or zero-width characters is now treated as unset, as an empty one already was;

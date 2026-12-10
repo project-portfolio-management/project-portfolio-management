@@ -38,6 +38,8 @@
 //! | `ppm_event_outbox_rows` | gauge vec | `status` (`pending`, `claimed`, `held`, `failed`, `tampered`) |
 //! | `ppm_event_outbox_oldest_owed_seconds` | gauge | — |
 //! | `ppm_event_outbox_last_refresh_timestamp_seconds` | gauge | — |
+//! | `ppm_allocator_allocated_bytes` | gauge | — (jemalloc's figure, read at each render) |
+//! | `ppm_allocator_resident_bytes` | gauge | — (jemalloc's figure, read at each render) |
 //!
 //! # The outbox gauges are absent without a relay
 //!
@@ -144,6 +146,10 @@ pub struct Metrics {
     pub event_outbox_oldest_owed_seconds: GaugeVec,
     /// Unix time of the relay's last read. No labels. Alert on it going stale.
     pub event_outbox_last_refresh_timestamp_seconds: GaugeVec,
+    /// Bytes allocated and not freed, as jemalloc counts them ([`crate::allocator`]); read at each render.
+    pub allocator_allocated_bytes: Gauge,
+    /// Bytes in pages jemalloc holds resident; read at each render.
+    pub allocator_resident_bytes: Gauge,
 }
 
 /// One read of the outbox, as the relay publishes it.
@@ -371,6 +377,17 @@ impl Metrics {
         registry.register(Box::new(http_requests_total.clone()))?;
         registry.register(Box::new(scheduled_job_runs_total.clone()))?;
 
+        let allocator_allocated_bytes = Gauge::with_opts(Opts::new(
+            "ppm_allocator_allocated_bytes",
+            "Bytes the process has allocated and not freed, as jemalloc counts them.",
+        ))?;
+        let allocator_resident_bytes = Gauge::with_opts(Opts::new(
+            "ppm_allocator_resident_bytes",
+            "Bytes in pages the allocator (jemalloc) holds resident.",
+        ))?;
+        registry.register(Box::new(allocator_allocated_bytes.clone()))?;
+        registry.register(Box::new(allocator_resident_bytes.clone()))?;
+
         let flow = FlowGauges::register_into(&registry)?;
         Ok(Self {
             registry,
@@ -396,7 +413,18 @@ impl Metrics {
             event_outbox_rows: outbox.rows,
             event_outbox_oldest_owed_seconds: outbox.oldest_owed_seconds,
             event_outbox_last_refresh_timestamp_seconds: outbox.last_refresh_timestamp_seconds,
+            allocator_allocated_bytes,
+            allocator_resident_bytes,
         })
+    }
+
+    /// Set the allocator gauges from one reading; `None` (no jemalloc, or a failed read) leaves them as they were.
+    #[expect(clippy::cast_precision_loss)] // byte counts, exact below 2^53 (8 PiB)
+    pub fn publish_allocator(&self, reading: Option<crate::allocator::Reading>) {
+        if let Some(reading) = reading {
+            self.allocator_allocated_bytes.set(reading.allocated as f64);
+            self.allocator_resident_bytes.set(reading.resident as f64);
+        }
     }
 
     /// Publish one read of the outbox.
@@ -517,6 +545,7 @@ impl Metrics {
     ///
     /// The encoder fails to write a family. It writes into a `Vec`, so this is not expected.
     pub fn render(&self) -> Result<String, prometheus::Error> {
+        self.publish_allocator(crate::allocator::read());
         let encoder = TextEncoder::new();
         let metric_families = self.registry.gather();
         let mut buf = Vec::new();
@@ -529,6 +558,19 @@ impl Metrics {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(not(target_env = "msvc"))]
+    #[test]
+    fn each_render_reads_the_allocator() {
+        let metrics = Metrics::isolated();
+        let text = metrics.render().unwrap();
+        let resident = text
+            .lines()
+            .find_map(|line| line.strip_prefix("ppm_allocator_resident_bytes "))
+            .expect("the resident figure is rendered");
+        assert!(resident.parse::<f64>().unwrap() > 0.0, "{resident}");
+        assert!(text.contains("ppm_allocator_allocated_bytes "), "{text}");
+    }
 
     #[test]
     fn the_outbox_family_is_absent_until_a_relay_publishes_it() {

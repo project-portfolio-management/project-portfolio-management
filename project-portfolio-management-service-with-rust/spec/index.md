@@ -257,6 +257,13 @@ are sized for high-volume operational churn and are kept off the matcher
 hot path (the matcher only ever sees the thin JSONB payload). The dedup
 scan ranges over the plans collection's active rows with no kind gate.
 
+**Allocator (10 December 2026).** The binary's global allocator is jemalloc (`tikv-jemallocator`) on every target but
+MSVC, which keeps the system allocator; it replaced `mimalloc`, which only MUSL builds used, so the glibc image ran on
+glibc's allocator until then. `GET /metrics.prom` reads jemalloc's figures at each scrape through `tikv-jemalloc-ctl`
+(`src/allocator.rs`): `ppm_allocator_allocated_bytes` and `ppm_allocator_resident_bytes`. Checked by
+`allocator::tests::jemalloc_answers_and_holds_at_least_what_it_handed_out` and
+`metrics::tests::each_render_reads_the_allocator`. **Not measured:** memory or latency against the old allocator.
+
 ## 8. Architecture
 
 `App` (`src/app.rs`) registers the single plan-collection controller

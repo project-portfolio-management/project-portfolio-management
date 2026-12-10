@@ -612,7 +612,7 @@ fn bulk_paths() -> Value {
         "/api/plans/bulk-jobs/sweep": {
             "post": op("bulk", "Delete expired artifact files and re-queue abandoned jobs",
                 "Admin only. Deletes the files of artifacts past their expiry (the rows remain as tombstones) and re-queues running jobs untouched for ten minutes; processing a job is idempotent, so a re-run is safe.",
-                vec![], &[("200", "artifacts_deleted, jobs_requeued"), ("403", "Not an admin")])
+                vec![], &[("200", "artifacts_deleted, jobs_requeued, jobs_redispatched"), ("403", "Not an admin")])
         },
         "/api/plans/review-queue": {
             "get": op("bulk", "Imported rows held for a human decision",

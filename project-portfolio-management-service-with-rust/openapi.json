@@ -13425,7 +13425,7 @@
         "parameters": [],
         "responses": {
           "200": {
-            "description": "artifacts_deleted, jobs_requeued"
+            "description": "artifacts_deleted, jobs_requeued, jobs_redispatched"
           },
           "403": {
             "description": "Not an admin"

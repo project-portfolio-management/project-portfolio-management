@@ -249,11 +249,17 @@ fn accepted(job: &bulk_jobs::Model) -> Response {
         .into_response()
 }
 
-/// Hands the job to the background [`BulkWorker`]; the worker re-reads the job by pid, so only the pid travels.
+/// Hands the job to the background [`BulkWorker`]; the worker re-reads the job by pid, so only the pid travels. Once
+/// the queue has it, `dispatched_at` records so; a job whose hand-off failed keeps none and is handed over again by
+/// a keyed replay or the sweep (AU-93).
 async fn queue_job(ctx: &AppContext, job: &bulk_jobs::Model) -> Result<()> {
-    BulkWorker::perform_later(ctx, BulkWorkerArgs { job_pid: job.pid })
-        .await
-        .map(|_| ())
+    BulkWorker::perform_later(ctx, BulkWorkerArgs { job_pid: job.pid }).await?;
+    sqlx::query("UPDATE bulk_jobs SET dispatched_at = $1 WHERE pid = $2")
+        .bind(stamp())
+        .bind(job.pid)
+        .execute(crate::db::pool(ctx))
+        .await?;
+    Ok(())
 }
 
 // ───────────────────────────── import ─────────────────────────────
@@ -311,8 +317,16 @@ async fn import(
         .fetch_optional(crate::db::pool(&ctx))
         .await?
     {
-        // A retried request returns the original job.
+        // A retried request returns the original job, handing it to the queue again if the first hand-off failed.
         visible(&existing, &caller)?;
+        let existing = if existing.status == "queued" && existing.dispatched_at.is_none() {
+            queue_job(&ctx, &existing).await?;
+            find_job(&ctx, &existing.pid.to_string(), None)
+                .await
+                .unwrap_or(existing)
+        } else {
+            existing
+        };
         return Ok((
             StatusCode::OK,
             axum::Json(serde_json::json!({ "job_id": existing.pid, "status": existing.status, "replayed": true })),
@@ -953,7 +967,23 @@ pub async fn run_sweep(ctx: &AppContext) -> Result<serde_json::Value> {
         queue_job(ctx, &j).await?;
         requeued += 1;
     }
-    Ok(serde_json::json!({ "artifacts_deleted": deleted, "jobs_requeued": requeued }))
+    // A queued job whose hand-off failed, or that has waited past the lease, is handed over again (AU-93).
+    let owed: Vec<bulk_jobs::Model> = sqlx::query_as(
+        "SELECT * FROM bulk_jobs WHERE status = 'queued' AND (dispatched_at IS NULL OR updated_at < $1) ORDER BY id",
+    )
+    .bind(lease_cutoff)
+    .fetch_all(crate::db::pool(ctx))
+    .await?;
+    let mut redispatched = 0usize;
+    for j in owed {
+        queue_job(ctx, &j).await?;
+        redispatched += 1;
+    }
+    Ok(serde_json::json!({
+        "artifacts_deleted": deleted,
+        "jobs_requeued": requeued,
+        "jobs_redispatched": redispatched,
+    }))
 }
 
 // ───────────────────────────── the worker's work ─────────────────────────────

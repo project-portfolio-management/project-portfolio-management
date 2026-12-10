@@ -18,6 +18,9 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 10 December
 
+- **A failed hand-off to the worker queue is retried (AU-93).** `bulk_jobs.dispatched_at` (new migration) records the
+  hand-off; a keyed import replay and the sweep hand a queued job without it over again. Request test, red before; a
+  real queue failure is simulated by clearing the column.
 - **Review notes.** `operations/deployment.md` named PostgreSQL 18 and `postgres:18-alpine`; it now says 19. The allocator
   gauge's help says it counts what Rust allocates through jemalloc, not C libraries' own malloc (jemalloc's symbols are
   prefixed); not measured.

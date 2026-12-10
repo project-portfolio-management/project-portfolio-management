@@ -40,4 +40,7 @@ pub struct Model {
     /// The token of the worker holding the job's lease, set when it is claimed (AU-90).
     #[sqlx(default)]
     pub claim_token: Option<Uuid>,
+    /// When the job was last handed to the worker queue; `None` while a queued job's hand-off is owed (AU-93).
+    #[sqlx(default)]
+    pub dispatched_at: Option<DateTimeWithTimeZone>,
 }

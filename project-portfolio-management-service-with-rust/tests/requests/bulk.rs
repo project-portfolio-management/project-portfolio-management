@@ -659,3 +659,54 @@ async fn a_reclaimed_lease_belongs_to_the_new_worker_alone() {
     .await;
     unsafe { std::env::remove_var("PROJECT_PORTFOLIO_MANAGEMENT_ARTIFACT_DIR") };
 }
+
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (DB_URL); run with `cargo test -- --ignored`"]
+async fn a_job_whose_hand_off_failed_is_handed_over_again() {
+    super::isolate_search_index();
+    let dir = tempfile::tempdir().expect("tempdir");
+    // SAFETY: `#[serial]` — nothing else runs while this is set.
+    unsafe { std::env::set_var("PROJECT_PORTFOLIO_MANAGEMENT_ARTIFACT_DIR", dir.path()) };
+    request::<App, _, _>(|request, ctx| async move {
+        let db = project_portfolio_management::db::pool(&ctx);
+        let body = r#"{"kind":"Project","name":"Owed hand-off plan"}"#;
+        let key = format!("au93-{}", uuid::Uuid::new_v4());
+        let (code, first) = import(&request, "jsonl", body, Some(&key), "review").await;
+        assert_eq!(code, 202, "{first}");
+        let id = first["job_id"].as_str().unwrap().to_string();
+        let pid = uuid::Uuid::parse_str(&id).unwrap();
+        let dispatched = |db| async move {
+            sqlx::query_scalar::<_, Option<project_portfolio_management::datetime::OffsetDateTime>>(
+                "SELECT dispatched_at FROM bulk_jobs WHERE pid = $1",
+            )
+            .bind(pid)
+            .fetch_one(db)
+            .await
+            .unwrap()
+        };
+        assert!(dispatched(db).await.is_some(), "a handed-over job says so");
+        // As if the hand-off had failed after the job row committed (AU-93).
+        let owe = |db| async move {
+            sqlx::query("UPDATE bulk_jobs SET status = 'queued', dispatched_at = NULL, claim_token = NULL WHERE pid = $1")
+                .bind(pid)
+                .execute(db)
+                .await
+                .unwrap();
+        };
+        owe(db).await;
+        // A keyed replay hands it over again; the test profile runs it at once.
+        let (code, again) = import(&request, "jsonl", body, Some(&key), "review").await;
+        assert_eq!(code, 200, "{again}");
+        assert_eq!(again["replayed"], true);
+        assert_eq!(job(&request, &id).await["status"], "completed");
+        assert!(dispatched(db).await.is_some());
+        // And so does the sweep.
+        owe(db).await;
+        let swept = project_portfolio_management::controllers::bulk::run_sweep(&ctx).await.unwrap();
+        assert!(swept["jobs_redispatched"].as_u64().unwrap() >= 1, "{swept}");
+        assert_eq!(job(&request, &id).await["status"], "completed");
+    })
+    .await;
+    unsafe { std::env::remove_var("PROJECT_PORTFOLIO_MANAGEMENT_ARTIFACT_DIR") };
+}

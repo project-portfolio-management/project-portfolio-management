@@ -4630,9 +4630,12 @@ links). Remaining verified items follow:
 
 ### Other findings from the 7 December audit
 
-- [ ] **AU-93 (S, service) — Durable bulk-job dispatch reconciliation (`dispatched_at`).**
+- [x] **AU-93 (S, service) — Durable bulk-job dispatch reconciliation (`dispatched_at`).**
   Add `bulk_jobs.dispatched_at`; reconcile undispatched `queued` jobs on keyed import replay and in `run_sweep`
   (`status = 'queued' AND (dispatched_at IS NULL OR updated_at < $cutoff)`).
+  **Done 2026-12-10:** migration `20261210000126_bulk_job_dispatched_at` (jobs past `queued` backfilled); `queue_job`
+  records it; replay and sweep hand owed jobs over. Test `requests::bulk::a_job_whose_hand_off_failed_is_handed_over_again`
+  (red before). Not shown: a real queue failure (the test clears the column).
 - [ ] **AU-94 (S, service) — Artifact retention keeps `storage_key` on removal failure.**
   In `bulk::run_sweep`: inspect `Store::remove(&key)` and only null `storage_key` and count a deletion on `Ok(Ok(()))`
   (keeping `storage_key` for retry on I/O error).

@@ -83,7 +83,12 @@ worker's; a heartbeat that finds the lease gone stops the job. The terminal and
 failure writes carry the same condition (AU-90). A worker that dies leaves the job
 `running`; a sweep re-queues, in one conditional `UPDATE … WHERE status =
 'running' AND updated_at < cutoff RETURNING *` that also clears `claim_token`, a
-job whose lease (default 10 min) has expired, so the old worker can write it no more. Re-running is safe because the row
+job whose lease (default 10 min) has expired, so the old worker can write it no more.
+Handing a job to the queue sets `dispatched_at`. A `queued` job without it (the
+hand-off failed after the job row committed) is handed over again by a keyed
+import replay, and the sweep hands over every `queued` job with no
+`dispatched_at` or one waiting past the lease (`jobs_redispatched`); a second
+hand-off is safe, as the claim has one winner (AU-93). Re-running is safe because the row
 pipeline is idempotent (§5).
 
 ## 5. The per-row import pipeline

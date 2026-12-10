@@ -4728,6 +4728,14 @@ may apply to mail it builds). 0.11.26 fixes both but was published 2026-12-09 14
 
 **Open audit work, in priority order** (the handoff of 2026-12-08 still holds; this adds the new items):
 
+**Work in progress, 2026-12-10 (end of session).** AU-91, AU-92, AU-90, AU-93 and AU-89 are done, with the rust and
+database reviews' follow-ups (critical-chain links kept acyclic and the tie-break linear; an unaudited export's file
+removed at once; the deployment guide names PostgreSQL 19). Both database suites passed on PostgreSQL 19.0 (322 and
+122). Next: AU-88. Blocked: `cargo deny` fails on lettre 0.11.25 (RUSTSEC-2026-0665, -0666) until 0.11.26 clears the
+two-day publish cooldown (2026-12-11 14:10 UTC); then `cargo update -p lettre`, push, CI, close the superseded
+Dependabot PRs (#50, #52, #54, #56, #57, #58, #59), merge, bump to 0.2.3 and release. The Fluvio TLS change (PQC-12) needs
+an upgrade note in `operations/upgrade-and-migration.md` with that release.
+
 1. AU-91, AU-92, AU-90, AU-93, AU-88, AU-89 (bulk import and export, critical chain correctness).
 2. AU-84 to AU-87 and AU-94 to AU-103.
 3. RE-33 (audit order under locks: a correctness question for two oversight screens).

@@ -511,3 +511,54 @@ async fn a_job_can_be_cancelled_keeps_what_it_finished_and_progress_never_goes_b
     })
     .await;
 }
+
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (DB_URL); run with `cargo test -- --ignored`"]
+async fn an_export_whose_audit_row_cannot_be_written_publishes_no_file() {
+    super::isolate_search_index();
+    let dir = tempfile::tempdir().expect("tempdir");
+    // SAFETY: `#[serial]` — nothing else runs while this is set.
+    unsafe { std::env::set_var("PROJECT_PORTFOLIO_MANAGEMENT_ARTIFACT_DIR", dir.path()) };
+    request::<App, _, _>(|request, ctx| async move {
+        request
+            .post("/api/plans")
+            .json(&json!({ "kind": "Project", "name": "Unaudited export plan" }))
+            .await
+            .assert_status_ok();
+        let db = project_portfolio_management::db::pool(&ctx);
+        // Make the audit row of an export fail to insert, as a full disk or a lost connection would (AU-92).
+        sqlx::query(
+            "ALTER TABLE audit_logs ADD CONSTRAINT au92_refuse_bulk_export CHECK (action <> 'bulk_export') NOT VALID",
+        )
+        .execute(db)
+        .await
+        .unwrap();
+        let r = request
+            .post("/api/plans/export")
+            .json(&json!({ "name_like": "Unaudited export" }))
+            .await;
+        sqlx::query("ALTER TABLE audit_logs DROP CONSTRAINT au92_refuse_bulk_export")
+            .execute(db)
+            .await
+            .unwrap();
+        assert_eq!(r.status_code().as_u16(), 202, "{}", r.text());
+        let id = r.json::<Value>()["job_id"].as_str().unwrap().to_string();
+        let st: Value = request.get(&format!("/api/plans/export/{id}")).await.json();
+        assert_eq!(st["status"], "failed", "{st}");
+        assert!(st["download_url"].is_null(), "{st}");
+        let download = request
+            .get(&format!("/api/plans/export/{id}/download"))
+            .await;
+        assert_eq!(download.status_code().as_u16(), 404, "no file without its audit row");
+        let stored: Option<uuid::Uuid> =
+            sqlx::query_scalar("SELECT result_artifact FROM bulk_jobs WHERE pid = $1::uuid")
+                .bind(&id)
+                .fetch_one(db)
+                .await
+                .unwrap();
+        assert!(stored.is_none(), "a failed job keeps no result file");
+    })
+    .await;
+    unsafe { std::env::remove_var("PROJECT_PORTFOLIO_MANAGEMENT_ARTIFACT_DIR") };
+}

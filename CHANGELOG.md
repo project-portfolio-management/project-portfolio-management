@@ -18,6 +18,9 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 10 December
 
+- **An unaudited export is never downloadable (AU-92).** The export's terminal status, its file and its `bulk_export` audit
+  row now commit together, and a failed job keeps no file. Request test, red before (the file downloaded). Checked
+  against PostgreSQL 19.0.
 - **Critical chain order (AU-91).** Same-day milestones keep their link whatever their input order, and equally long
   chains break their tie by the tasks' input order, not the edges'. Two unit tests, red before. Not run: a request test.
 - **jemalloc replaces mimalloc.** The service binary allocates with jemalloc (`tikv-jemallocator`) on every target but

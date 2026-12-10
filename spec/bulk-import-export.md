@@ -174,7 +174,11 @@ reports filter on: `kind`, `stage`, `status`, `name_like`).
   `rows_omitted` in the job so a shortfall is explained.
 - **Every export is audited** — a row in `audit_logs` per job with the
   profile, flags, filter and row count, **even when zero rows match**.
-  This is the acceptance case the task names.
+  This is the acceptance case the task names. The job's result file is
+  published (its `result_artifact` and terminal status) in the same
+  transaction as that audit row, so an export whose audit row could not be
+  written is `failed` with no file to download (AU-92); a failed job never
+  keeps a `result_artifact`.
 - Row order is `id` ascending, so two exports of unchanged data are
   byte-identical.
 

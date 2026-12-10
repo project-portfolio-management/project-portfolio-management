@@ -4615,10 +4615,14 @@ links). Remaining verified items follow:
   **Done 2026-12-10:** as described, plus a zero-day milestone that follows another end now extends the chain rather than
   tying with it (without that the same-day case still ended at the task before). Two unit tests, both red before. Not
   done: no request-level test of `/critical-chain`.
-- [ ] **AU-92 (S, service, high) — Single-transaction export publication and `bulk_export` audit entry.**
+- [x] **AU-92 (S, service, high) — Single-transaction export publication and `bulk_export` audit entry.**
   In `src/controllers/bulk.rs`: commit `result_artifact`, counts, terminal `status`, and
   `AuditModel::record_on(..., "bulk_export", ...)` in one `db::Tx` (`finish_on`), clearing `result_artifact = NULL` on
   failure so an unaudited export is never published (`spec/bulk-import-export.md` §8).
+  **Done 2026-12-10:** `finish` takes an executor; `run_export` writes the finish and the audit row on one `db::Tx`, and a
+  failed job's update clears `result_artifact`. `requests::bulk::an_export_whose_audit_row_cannot_be_written_publishes_no_file`
+  (red before: the unaudited file downloaded with `200`). Not done: the stored file of such a job is left in the artifact
+  store until its expiry sweep.
 
 ### Other findings from the 7 December audit
 

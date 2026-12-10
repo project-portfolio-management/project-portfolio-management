@@ -989,7 +989,8 @@ pub async fn run_job(ctx: &AppContext, job_pid: Uuid) -> Result<()> {
     if let Err(JobErr(reason)) = outcome {
         let failed = find_job(ctx, &job_pid.to_string(), None).await?;
         sqlx::query_scalar::<_, i64>(
-            "UPDATE bulk_jobs SET status = 'failed', failure_reason = $1, finished_at = $2, updated_at = $3
+            "UPDATE bulk_jobs SET status = 'failed', failure_reason = $1, finished_at = $2, updated_at = $3,
+                 result_artifact = NULL
              WHERE id = $4
              RETURNING id",
         )
@@ -1419,8 +1420,8 @@ async fn process_row(
 }
 
 /// Records the terminal state of a job: status derived from the counters, progress 100, counters, omitted count, result/error artifacts and finish time.
-async fn finish(
-    ctx: &AppContext,
+async fn finish<'e, E: sqlx::Executor<'e, Database = sqlx::Postgres>>(
+    db: E,
     job: &bulk_jobs::Model,
     c: Counters,
     omitted: i64,
@@ -1449,7 +1450,7 @@ async fn finish(
     .bind(stamp())
     .bind(stamp())
     .bind(job.id)
-    .fetch_one(crate::db::pool(ctx))
+    .fetch_one(db)
     .await?;
     Ok(())
 }
@@ -1615,7 +1616,7 @@ async fn run_import(ctx: &AppContext, job: &bulk_jobs::Model) -> std::result::Re
         )
         .await;
     }
-    finish(ctx, job, counters, 0, None, error_artifact).await?;
+    finish(crate::db::pool(ctx), job, counters, 0, None, error_artifact).await?;
     AuditModel::record_or_log_on(
         crate::db::pool(ctx),
         job.pid,
@@ -1706,10 +1707,12 @@ async fn run_export(ctx: &AppContext, job: &bulk_jobs::Model) -> std::result::Re
         queued_for_review: 0,
         failed: 0,
     };
-    finish(ctx, job, counters, omitted, Some(artifact.pid), None).await?;
-    // Every export is audited — **even a zero-row one**.
+    // Every export is audited — **even a zero-row one** — and the file is published (the job's `result_artifact`) only in
+    // the transaction that writes that audit row, so an unaudited export is never downloadable (spec §8, AU-92).
+    let mut tx = crate::db::begin(ctx).await?;
+    finish(tx.conn(), job, counters, omitted, Some(artifact.pid), None).await?;
     AuditModel::record_on(
-        crate::db::pool(ctx),
+        tx.conn(),
         job.pid,
         "bulk_export",
         job.requested_by.as_deref(),
@@ -1722,6 +1725,7 @@ async fn run_export(ctx: &AppContext, job: &bulk_jobs::Model) -> std::result::Re
         })),
     )
     .await?;
+    tx.commit().await?;
     Ok(())
 }
 

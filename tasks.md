@@ -3892,8 +3892,6 @@ The name is **public product roadmap** throughout, because "roadmap" already mea
   deployment guide marked "never set in a deployment", and the port is in the relaxed cookie names. Not covered: trying it in
   Safari (not run), and the mobile apps.
   **Built 2026-12-02.** `src/lib/server/cookie-policy.ts` (pure) and `cookie-config.ts` (reads `PPM_ENV` and `PPM_LOCAL_HTTP_COOKIES`, warns once when an opt-in is ignored) decide the names and `Secure` for the eight places that set or read a browser cookie; the old constants were removed so there is one source. `tests/unit/cookie-policy.test.ts` (17 tests) lists the 12 combinations that stay secure and the exception. **Shown in a browser** (Chromium, a built preview): with the opt-in and `PPM_ENV=local` the demo sign-in set `mxi_oidc_4190` (not Secure) and sign-out removed it; with the opt-in but no `local` it set `__Host-mxi_oidc` (Secure) and logged the ignored opt-in once. `.env.example` and `operations/deployment.md` say never to set them in a deployment. **Not done:** Safari was not tried (so whether the relaxed cookies actually fix its sign-in is unproven); the magic-link sign-in's `verify` page uses the same names but was covered only by the unit test; the authentication service's own cookie name is unchanged by design.
-
-
 - [ ] **RE-33 (S, service) — Order audit rows by commit, not transaction start** (DHCW lesson 35, sixth reading; from
   the roadmaps audit of 7 December). `audit_logs.created_at` defaults to `CURRENT_TIMESTAMP`, the transaction's start, and
   after the plan, goal and reparenting locks of `b73ed5ff` a transaction that waited on a lock stamps its row before the row of

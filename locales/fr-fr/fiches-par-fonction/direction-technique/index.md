@@ -9,7 +9,7 @@ Trois sous-projets, une seule entité ([architecture](../../../../spec/08-archit
 | Partie | Technologie |
 |---|---|
 | Bibliothèque de rapprochement | Rust ; rapprochement par paires déterministe et probabiliste, explicable ; intégrée par le service |
-| Service | Rust, axa sur axum, sqlx, PostgreSQL 18 ; REST sous `/api`, OpenAPI dérivé des routes |
+| Service | Rust, axa sur axum, sqlx, PostgreSQL 19 ; REST sous `/api`, OpenAPI dérivé des routes |
 | Interface | SvelteKit 3, application monopage Svelte 5 avec un backend-for-frontend ; catalogues d'internationalisation |
 
 La chaîne d'outils est figée dans [`rust-toolchain.toml`](../../../../rust-toolchain.toml). La persistance est décrite dans la [spécification 10](../../../../spec/10-persistence.md) ; l'API, dans la [spécification 09](../../../../spec/09-api-surface.md).

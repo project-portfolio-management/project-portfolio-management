@@ -15,7 +15,7 @@ Read the repository's own text before answering from memory: `README.md`, `INSTA
 
 ## Run it
 
-Requirements: Podman with Compose (not Docker), or Rust 1.100.1 and PostgreSQL 18; Node 26 and pnpm for the interface.
+Requirements: Podman with Compose (not Docker), or Rust 1.100.1 and PostgreSQL 19; Node 26 and pnpm for the interface.
 
 ```sh
 # Real use: sign-in is ON. The service will not start without keys to verify tokens.

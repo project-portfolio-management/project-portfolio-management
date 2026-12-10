@@ -69,7 +69,7 @@ jobs:
       - run: cargo nextest run --test main --profile ci
 
   api-db:
-    name: API (Postgres 18 integration tests)
+    name: API (Postgres 19 integration tests)
     runs-on: ubuntu-latest
     timeout-minutes: 60
     defaults:
@@ -77,7 +77,7 @@ jobs:
         working-directory: project-portfolio-management-service-with-rust
     services:
       postgres:
-        image: postgres:18-alpine@sha256:10a5c69a83035ab5239f5620d708520e8b28f5aa1f2b20143e6024532edadfb5
+        image: postgres:19-alpine@sha256:5486f5ec5895b1865a92723024e364ed90d09f3def5380251a0523df50608baa
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
@@ -147,7 +147,7 @@ jobs:
         working-directory: project-portfolio-management-service-with-rust
     services:
       postgres:
-        image: postgres:18-alpine@sha256:10a5c69a83035ab5239f5620d708520e8b28f5aa1f2b20143e6024532edadfb5
+        image: postgres:19-alpine@sha256:5486f5ec5895b1865a92723024e364ed90d09f3def5380251a0523df50608baa
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
@@ -197,7 +197,7 @@ jobs:
         working-directory: project-portfolio-management-service-with-rust
     services:
       postgres:
-        image: postgres:18-alpine@sha256:10a5c69a83035ab5239f5620d708520e8b28f5aa1f2b20143e6024532edadfb5
+        image: postgres:19-alpine@sha256:5486f5ec5895b1865a92723024e364ed90d09f3def5380251a0523df50608baa
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
@@ -223,8 +223,8 @@ jobs:
       - name: A refused restore never touches the database
         working-directory: .
         run: sh scripts/test-restore-refusal.sh
-      # pg_dump must not be older than the server (18): take the client from PGDG.
-      - name: PostgreSQL 18 client tools
+      # pg_dump must not be older than the server (19): take the client from PGDG.
+      - name: PostgreSQL 19 client tools
         working-directory: .
         run: |
           set -euo pipefail
@@ -233,11 +233,11 @@ jobs:
           . /etc/os-release
           echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt ${VERSION_CODENAME}-pgdg main" | sudo tee /etc/apt/sources.list.d/pgdg.list
           sudo apt-get update
-          sudo apt-get install -y postgresql-client-18
+          sudo apt-get install -y postgresql-client-19
           # The runner image also carries PostgreSQL 16, and Ubuntu's `pg_dump` wrapper picked that one
-          # ("server version mismatch"); put the 18 binaries first and say which one runs.
-          echo "/usr/lib/postgresql/18/bin" >> "$GITHUB_PATH"
-          /usr/lib/postgresql/18/bin/pg_dump --version
+          # ("server version mismatch"); put the 19 binaries first and say which one runs.
+          echo "/usr/lib/postgresql/19/bin" >> "$GITHUB_PATH"
+          /usr/lib/postgresql/19/bin/pg_dump --version
       # The Rust version is this action's ref (the `# 1.100.1` below), not an input; the fresh-clone job checks it.
       - uses: dtolnay/rust-toolchain@be52e43a62bf64eb2a436df752ae83cd2f34e88b # 1.100.1
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3

@@ -14,7 +14,7 @@
 
 | Angen | Manylion |
 |---|---|
-| Gwasanaeth | Un gwasanaeth Rust, PostgreSQL 18, Redis dewisol (storfa gynhyrchu, sesiynau a rennir dewisol), rhyngwyneb SvelteKit |
+| Gwasanaeth | Un gwasanaeth Rust, PostgreSQL 19, Redis dewisol (storfa gynhyrchu, sesiynau a rennir dewisol), rhyngwyneb SvelteKit |
 | Llawlyfr rhedeg | [pecyn gweithrediadau](../../../../operations/README.md): defnyddio, llawlyfr rhedeg, copïo wrth gefn ac adfer, amcanion adfer, uwchraddio a mudo |
 | Swyddi wedi'u hamserlennu | Nid oes dim yn amserlennu ei hun. Rhaid i'ch gweithredwyr roi tasgau fel glanhau cadw a hysbysiadau toriad eithriad ar amserlennydd |
 | Cymorth | Un cynhaliwr, dim cytundeb lefel gwasanaeth; cyllidebwch ar gyfer eich cymorth rheng flaen eich hun |

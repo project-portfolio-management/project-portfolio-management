@@ -103,7 +103,7 @@ x-api-build: &api-build
   dockerfile: project-portfolio-management-service-with-rust/Dockerfile
 
 services:
-  # PostgreSQL 18 with TLS (ci/postgres-tls/Dockerfile): production refuses a DB_URL without sslmode, so the
+  # PostgreSQL 19 with TLS (ci/postgres-tls/Dockerfile): production refuses a DB_URL without sslmode, so the
   # API connects with sslmode=require to a self-signed certificate made on first start.
   postgres:
     build:

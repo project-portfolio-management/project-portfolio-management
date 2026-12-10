@@ -9,7 +9,7 @@ Tre delprojekter, én enhed ([arkitektur](../../../../spec/08-architecture.md)):
 | Del | Teknologi |
 |---|---|
 | Matcher-bibliotek | Rust; deterministisk og probabilistisk, forklarlig parvis matchning; indlejret i tjenesten |
-| Tjeneste | Rust, axa på axum, sqlx, PostgreSQL 18; REST under `/api`, OpenAPI afledt af ruterne |
+| Tjeneste | Rust, axa på axum, sqlx, PostgreSQL 19; REST under `/api`, OpenAPI afledt af ruterne |
 | Brugerflade | SvelteKit 3, Svelte 5 SPA med en backend-for-frontend; i18n-kataloger |
 
 Værktøjskæden er fastlagt i [`rust-toolchain.toml`](../../../../rust-toolchain.toml). Persistens er beskrevet i [specifikation 10](../../../../spec/10-persistence.md); API'et i [specifikation 09](../../../../spec/09-api-surface.md).

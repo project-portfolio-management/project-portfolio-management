@@ -9,7 +9,7 @@ Tres subproyectos, una sola entidad ([arquitectura](../../../../spec/08-architec
 | Parte | Tecnología |
 |---|---|
 | Biblioteca de comparación | Rust; comparación por pares determinista y probabilística, explicable; incorporada por el servicio |
-| Servicio | Rust, axa sobre axum, sqlx, PostgreSQL 18; REST bajo `/api`, OpenAPI derivado de las rutas |
+| Servicio | Rust, axa sobre axum, sqlx, PostgreSQL 19; REST bajo `/api`, OpenAPI derivado de las rutas |
 | Interfaz | SvelteKit 3, SPA de Svelte 5 con un backend-for-frontend; catálogos de i18n |
 
 La cadena de herramientas está fijada en [`rust-toolchain.toml`](../../../../rust-toolchain.toml). La persistencia está en la [especificación 10](../../../../spec/10-persistence.md); la API, en la [especificación 09](../../../../spec/09-api-surface.md).

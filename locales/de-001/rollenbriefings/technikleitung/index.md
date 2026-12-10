@@ -9,7 +9,7 @@ Drei Teilprojekte, eine Einheit ([Architektur](../../../../spec/08-architecture.
 | Teil | Technik |
 |---|---|
 | Abgleichsbibliothek | Rust; deterministischer und probabilistischer, nachvollziehbarer paarweiser Abgleich; vom Dienst eingebettet |
-| Dienst | Rust, axa auf axum, sqlx, PostgreSQL 18; REST unter `/api`, OpenAPI aus den Routen abgeleitet |
+| Dienst | Rust, axa auf axum, sqlx, PostgreSQL 19; REST unter `/api`, OpenAPI aus den Routen abgeleitet |
 | Oberfläche | SvelteKit 3, Svelte-5-SPA mit einem Backend-for-Frontend; i18n-Kataloge |
 
 Die Toolchain ist in [`rust-toolchain.toml`](../../../../rust-toolchain.toml) festgelegt. Die Persistenz steht in [Spezifikation 10](../../../../spec/10-persistence.md); die API in [Spezifikation 09](../../../../spec/09-api-surface.md).

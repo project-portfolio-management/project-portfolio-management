@@ -1,4 +1,4 @@
-# A test-only PostgreSQL 18 with the `plpgsql_check` extension (RE-28, spec §8.3 "functions are checked"). CI's `api-db` job
+# A test-only PostgreSQL 19 with the `plpgsql_check` extension (RE-28, spec §8.3 "functions are checked"). CI's `api-db` job
 # migrates a throwaway database on this image and runs scripts/check-plpgsql.sh over every PL/pgSQL function. It is never
 # deployed: the Compose stack's database is ci/postgres-tls, which has no extension.
 #
@@ -6,10 +6,10 @@
 # which the official Alpine image would otherwise need clang and llvm-dev for, and which a checker has no use for). Every
 # build step is its own command under `set -e`, and the last line proves the extension was installed: a chain of `&&` hid a
 # failed build in the first attempt (2 December 2026).
-FROM docker.io/library/postgres:18-alpine@sha256:0115267ab5a509022df9319c77be365cef335adb71556c75f60f5360ee247e71
+FROM docker.io/library/postgres:19-alpine@sha256:5486f5ec5895b1865a92723024e364ed90d09f3def5380251a0523df50608baa
 
-ARG PLPGSQL_CHECK_VERSION=2.11.1
-ARG PLPGSQL_CHECK_SHA256=351ea79e6f77f69099697a13a8db9f9bc26fefbcb5669f5d929d0f300ccf5d48
+ARG PLPGSQL_CHECK_VERSION=2.12.1
+ARG PLPGSQL_CHECK_SHA256=da676f4d95bb1ce6e18e82256337b36e58e130fa10a37dfe5343dbd33c5ba430
 
 RUN set -eux; \
     apk add --no-cache --virtual .build-deps build-base curl; \

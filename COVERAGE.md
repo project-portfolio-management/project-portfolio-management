@@ -167,7 +167,7 @@ None of these tests were written in this change.
 
 ## In CI
 
-The `coverage` job in [`ci.yml`](.github/workflows/ci.yml) runs `./llvm-cov.sh --db` on Ubuntu against a PostgreSQL 18 service container (as `api-db` does), prints the totals by
+The `coverage` job in [`ci.yml`](.github/workflows/ci.yml) runs `./llvm-cov.sh --db` on Ubuntu against a PostgreSQL 19 service container (as `api-db` does), prints the totals by
 crate and the least-covered files, writes them to the job summary, and uploads `target/coverage/` as the
 `coverage-api` artifact (30 days). It fails only if cargo-llvm-cov or a test fails, never on a figure.
 

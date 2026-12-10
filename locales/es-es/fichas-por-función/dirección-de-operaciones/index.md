@@ -14,7 +14,7 @@
 
 | Necesidad | Detalle |
 |---|---|
-| Servicio | Un servicio en Rust, PostgreSQL 18, Redis opcional (caché de producción, sesiones compartidas opcionales) y una interfaz SvelteKit |
+| Servicio | Un servicio en Rust, PostgreSQL 19, Redis opcional (caché de producción, sesiones compartidas opcionales) y una interfaz SvelteKit |
 | Manual de operación | [paquete de operaciones](../../../../operations/README.md): despliegue, manual de operación, copia de seguridad y restauración, objetivos de recuperación, actualización y migración |
 | Tareas programadas | Nada se programa solo. La depuración por retención, los avisos de incumplimiento de excepciones y tareas similares deben ponerse en un programador por quienes operan el sistema |
 | Soporte | Una sola persona a cargo del mantenimiento, sin SLA; presupueste su propio soporte de primer nivel |

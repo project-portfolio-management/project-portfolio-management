@@ -9,7 +9,7 @@ Miradi midogo mitatu, kiumbe kimoja ([usanifu](../../../../spec/08-architecture.
 | Sehemu | Teknolojia |
 |---|---|
 | Maktaba ya kilinganishi | Rust; ulinganishaji wa jozi unaoelezeka, wa kubainisha na wa uwezekano; hujengwa ndani ya huduma |
-| Huduma | Rust, axa juu ya axum, sqlx, PostgreSQL 18; REST chini ya `/api`, OpenAPI inayotokana na njia |
+| Huduma | Rust, axa juu ya axum, sqlx, PostgreSQL 19; REST chini ya `/api`, OpenAPI inayotokana na njia |
 | Kiolesura | SvelteKit 3, SPA ya Svelte 5 yenye backend-for-frontend; katalogi za i18n |
 
 Zana za ujenzi zimefungwa katika [`rust-toolchain.toml`](../../../../rust-toolchain.toml). Uhifadhi uko katika [maelezo 10](../../../../spec/10-persistence.md); API katika [maelezo 09](../../../../spec/09-api-surface.md).

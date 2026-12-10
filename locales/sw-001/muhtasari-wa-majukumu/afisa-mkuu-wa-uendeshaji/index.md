@@ -14,7 +14,7 @@
 
 | Hitaji | Maelezo |
 |---|---|
-| Huduma | Huduma moja ya Rust, PostgreSQL 18, Redis ya hiari (akiba ya uzalishaji, vikao vya pamoja vya hiari), kiolesura cha SvelteKit |
+| Huduma | Huduma moja ya Rust, PostgreSQL 19, Redis ya hiari (akiba ya uzalishaji, vikao vya pamoja vya hiari), kiolesura cha SvelteKit |
 | Mwongozo wa uendeshaji | [pakiti ya uendeshaji](../../../../operations/README.md): usambazaji, mwongozo wa uendeshaji, nakala rudufu na urejeshaji, malengo ya urejeshaji, uboreshaji na uhamishaji |
 | Kazi zilizopangwa | Hakuna kinachojipangia chenyewe. Usafishaji wa uhifadhi, arifa za ukiukaji wa vighairi na kazi kama hizo lazima ziwekwe kwenye kipangaji na waendeshaji wako |
 | Msaada | Mtunzaji mmoja, hakuna SLA; panga bajeti ya msaada wako wa mstari wa kwanza |

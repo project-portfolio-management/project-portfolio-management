@@ -9,7 +9,7 @@ Tre sottoprogetti, un'unica entità ([architettura](../../../../spec/08-architec
 | Parte | Tecnologia |
 |---|---|
 | Libreria di corrispondenza | Rust; confronto a coppie deterministico e probabilistico, spiegabile; incorporata nel servizio |
-| Servizio | Rust, axa su axum, sqlx, PostgreSQL 18; REST sotto `/api`, OpenAPI derivato dai percorsi |
+| Servizio | Rust, axa su axum, sqlx, PostgreSQL 19; REST sotto `/api`, OpenAPI derivato dai percorsi |
 | Interfaccia | SvelteKit 3, SPA Svelte 5 con un backend-for-frontend; cataloghi i18n |
 
 La toolchain è fissata in [`rust-toolchain.toml`](../../../../rust-toolchain.toml). La persistenza è nella [specifica 10](../../../../spec/10-persistence.md); l'API nella [specifica 09](../../../../spec/09-api-surface.md).

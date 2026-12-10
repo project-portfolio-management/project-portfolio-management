@@ -128,7 +128,7 @@ which do. It does not make a deployment quantum-safe, and nobody has reviewed it
 
 1. **The proxy** that ends TLS for browsers, apps and API clients: use TLS 1.3 and a release that offers the hybrid by
    default (OpenSSL 3.5 or later), and do not pin a list of curves. A CDN may offer it to browsers and not to the origin.
-2. **The database** (PostgreSQL 18 with OpenSSL 3.5 or later): set
+2. **The database** (PostgreSQL 19, or 18, with OpenSSL 3.5 or later): set
    `ssl_groups = 'X25519MLKEM768:X25519:prime256v1'`; the default has no hybrid. The Compose stack does. The service's
    own database connection offers the hybrid (service spec PQC-3).
 3. **Redis, the mail relay, the identity provider, webhook receivers:** the service offers the hybrid; each peer

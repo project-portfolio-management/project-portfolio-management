@@ -9,7 +9,7 @@
 | حصہ | ٹیکنالوجی |
 |---|---|
 | مَیچر لائبریری | Rust؛ جبری اور احتمالی، قابلِ وضاحت جوڑا بہ جوڑا مطابقت؛ سروس کے اندر شامل |
-| سروس | Rust، axum پر axa، sqlx، PostgreSQL 18؛ `/api` کے تحت REST، راستوں سے اخذ شدہ OpenAPI |
+| سروس | Rust، axum پر axa، sqlx، PostgreSQL 19؛ `/api` کے تحت REST، راستوں سے اخذ شدہ OpenAPI |
 | UI | SvelteKit 3، Svelte 5 SPA بمع backend-for-frontend؛ i18n کیٹلاگ |
 
 ٹول چین [`rust-toolchain.toml`](../../../../rust-toolchain.toml) میں مقرر ہے۔ پرسسٹنس [تفصیل 10](../../../../spec/10-persistence.md) میں ہے؛ API [تفصیل 09](../../../../spec/09-api-surface.md) میں۔

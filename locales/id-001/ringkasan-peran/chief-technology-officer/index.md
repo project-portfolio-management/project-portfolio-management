@@ -9,7 +9,7 @@ Tiga subproyek, satu entitas ([arsitektur](../../../../spec/08-architecture.md))
 | Bagian | Teknologi |
 |---|---|
 | Pustaka pencocok | Rust; pencocokan berpasangan deterministik dan probabilistik yang dapat dijelaskan; disematkan oleh layanan |
-| Layanan | Rust, axa di atas axum, sqlx, PostgreSQL 18; REST di bawah `/api`, OpenAPI diturunkan dari rute |
+| Layanan | Rust, axa di atas axum, sqlx, PostgreSQL 19; REST di bawah `/api`, OpenAPI diturunkan dari rute |
 | UI | SvelteKit 3, SPA Svelte 5 dengan backend-for-frontend; katalog i18n |
 
 Rantai alat dikunci di [`rust-toolchain.toml`](../../../../rust-toolchain.toml). Persistensi ada di [spesifikasi 10](../../../../spec/10-persistence.md); API di [spesifikasi 09](../../../../spec/09-api-surface.md).

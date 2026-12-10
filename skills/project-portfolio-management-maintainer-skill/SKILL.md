@@ -1,6 +1,6 @@
 ---
 name: project-portfolio-management-maintainer-skill
-description: Expert maintainer workflow for the Project Portfolio Management repository (Rust matcher, Rust Axum/axa service on sqlx and PostgreSQL 18, SvelteKit 3 UI, Swift and Kotlin apps, specs, governance, releases). Use when changing code, specs, tasks.md, migrations, CI, governance or documents, preparing or checking a release, reviewing a change, or deciding what to do next from the backlog.
+description: Expert maintainer workflow for the Project Portfolio Management repository (Rust matcher, Rust Axum/axa service on sqlx and PostgreSQL 19, SvelteKit 3 UI, Swift and Kotlin apps, specs, governance, releases). Use when changing code, specs, tasks.md, migrations, CI, governance or documents, preparing or checking a release, reviewing a change, or deciding what to do next from the backlog.
 ---
 
 # Maintaining Project Portfolio Management

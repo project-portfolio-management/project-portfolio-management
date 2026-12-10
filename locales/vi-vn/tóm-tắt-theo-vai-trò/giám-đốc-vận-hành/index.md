@@ -14,7 +14,7 @@
 
 | Nhu cầu | Chi tiết |
 |---|---|
-| Dịch vụ | Một dịch vụ Rust, PostgreSQL 18, Redis tùy chọn (bộ nhớ đệm khi vận hành, phiên dùng chung tùy chọn), giao diện SvelteKit |
+| Dịch vụ | Một dịch vụ Rust, PostgreSQL 19, Redis tùy chọn (bộ nhớ đệm khi vận hành, phiên dùng chung tùy chọn), giao diện SvelteKit |
 | Sổ tay vận hành | [gói vận hành](../../../../operations/README.md): triển khai, sổ tay vận hành, sao lưu và khôi phục, mục tiêu khôi phục, nâng cấp và di chuyển |
 | Các tác vụ theo lịch | Không có gì tự lên lịch. Việc xóa theo thời hạn lưu giữ, thông báo vi phạm ngoại lệ và các tác vụ tương tự phải được người vận hành của bạn đặt vào một bộ lập lịch |
 | Hỗ trợ | Một người bảo trì, không có SLA; hãy dự trù ngân sách cho hỗ trợ tuyến đầu của chính bạn |

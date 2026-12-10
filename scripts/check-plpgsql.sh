@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Run plpgsql_check over every PL/pgSQL function in a migrated database (RE-28).
 #
-# The database must run the image in ci/postgres-plpgsql-check (PostgreSQL 18 with the extension) and have the service's
+# The database must run the image in ci/postgres-plpgsql-check (PostgreSQL 19 with the extension) and have the service's
 # migrations applied (`project-portfolio-management db migrate`). A function that is a trigger function is checked against
 # the table of one of its triggers. The script fails on any finding except `performance` (an implicit cast on three
 # functions at the first run, which no one has been asked to change), and says which function and what.

@@ -14,7 +14,7 @@
 
 | Behoefte | Details |
 |---|---|
-| Dienst | Eén Rust-dienst, PostgreSQL 18, optioneel Redis (productiecache, optioneel gedeelde sessies), een SvelteKit-interface |
+| Dienst | Eén Rust-dienst, PostgreSQL 19, optioneel Redis (productiecache, optioneel gedeelde sessies), een SvelteKit-interface |
 | Draaiboek | [beheerpakket](../../../../operations/README.md): implementatie, draaiboek, back-up en herstel, hersteldoelen, upgrade en migratie |
 | Geplande taken | Niets plant zichzelf in. Opschoning van bewaartermijnen, meldingen van uitzonderingsoverschrijdingen en dergelijke taken moeten door uw beheerders op een planner worden gezet |
 | Ondersteuning | Eén beheerder, geen SLA; begroot uw eigen eerstelijnsondersteuning |

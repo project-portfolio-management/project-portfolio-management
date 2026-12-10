@@ -13,7 +13,7 @@ computer, and no document may say so (guidance rule 12). Requirements PQC-1 to P
 | Use | Where | Algorithm and library | At risk | Hybrid today | Owner |
 |---|---|---|---|---|---|
 | Service to database | sqlx, built by axa with `tls-rustls-aws-lc-rs` | TLS, `rustls` with `aws-lc-rs` | Key exchange, now | Offered by the client (PQC-3); agreed where the server offers it | project |
-| Database server | `ci/postgres-tls` (the Compose stack) | PostgreSQL 18, OpenSSL 3.5 | Key exchange, now | Offered (PQC-4); agreed with the service (PQC-3) | project; elsewhere deployer |
+| Database server | `ci/postgres-tls` (the Compose stack) | PostgreSQL 19, OpenSSL 3.5 or later | Key exchange, now | Offered (PQC-4); agreed with the service (PQC-3) | project; elsewhere deployer |
 | Service to Redis (`rediss://`) | `src/cache.rs` | `rustls` with `aws-lc-rs` | Key exchange, now | Offered (PQC-2); the Compose Redis is plain TCP inside the stack's network | project; deployer |
 | Service to mail relay (STARTTLS) | `src/email.rs`, `lettre` | the same | Key exchange, now | Offered (PQC-2) | project; deployer |
 | Service to identity provider, webhooks, sinks, workforce service | `reqwest` | the same | Key exchange, now | Offered (PQC-2) | project; the peer decides |

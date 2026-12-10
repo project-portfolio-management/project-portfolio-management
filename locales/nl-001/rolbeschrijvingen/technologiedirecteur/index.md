@@ -9,7 +9,7 @@ Drie deelprojecten, één entiteit ([architectuur](../../../../spec/08-architect
 | Onderdeel | Technologie |
 |---|---|
 | Matchbibliotheek | Rust; deterministische en probabilistische, verklaarbare matching per paar; ingebed in de dienst |
-| Dienst | Rust, axa op axum, sqlx, PostgreSQL 18; REST onder `/api`, OpenAPI afgeleid van de routes |
+| Dienst | Rust, axa op axum, sqlx, PostgreSQL 19; REST onder `/api`, OpenAPI afgeleid van de routes |
 | Interface | SvelteKit 3, Svelte 5 SPA met een backend-for-frontend; i18n-catalogi |
 
 De toolchain ligt vast in [`rust-toolchain.toml`](../../../../rust-toolchain.toml). Persistentie staat in [spec 10](../../../../spec/10-persistence.md); de API in [spec 09](../../../../spec/09-api-surface.md).

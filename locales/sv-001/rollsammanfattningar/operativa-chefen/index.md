@@ -14,7 +14,7 @@
 
 | Behov | Detaljer |
 |---|---|
-| Tjänst | En Rust-tjänst, PostgreSQL 18, valfri Redis (produktionscache, valfria delade sessioner), ett SvelteKit-gränssnitt |
+| Tjänst | En Rust-tjänst, PostgreSQL 19, valfri Redis (produktionscache, valfria delade sessioner), ett SvelteKit-gränssnitt |
 | Driftshandbok | [driftpaketet](../../../../operations/README.md): driftsättning, driftshandbok, säkerhetskopiering och återställning, återställningsmål, uppgradering och migrering |
 | Schemalagda jobb | Ingenting schemalägger sig självt. Gallringsrensning, meddelanden om överträdna undantag och liknande uppgifter måste läggas på en schemaläggare av dina operatörer |
 | Support | En underhållare, inget servicenivåavtal; budgetera för din egen första linjens support |

@@ -14,7 +14,7 @@
 
 | Need | Detail |
 |---|---|
-| Service | One Rust service, PostgreSQL 18, optional Redis (production cache, optional shared sessions), a SvelteKit UI |
+| Service | One Rust service, PostgreSQL 19, optional Redis (production cache, optional shared sessions), a SvelteKit UI |
 | Runbook | [operations pack](../../../../operations/README.md): deployment, runbook, backup and restore, recovery objectives, upgrade and migration |
 | Scheduled jobs | Nothing schedules itself. Retention purge, exception-breach notices and similar tasks must be put on a scheduler by your operators |
 | Support | One maintainer, no SLA; budget for your own first-line support |

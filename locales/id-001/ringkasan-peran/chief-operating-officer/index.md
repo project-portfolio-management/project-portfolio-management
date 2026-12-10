@@ -14,7 +14,7 @@
 
 | Kebutuhan | Rincian |
 |---|---|
-| Layanan | Satu layanan Rust, PostgreSQL 18, Redis opsional (cache produksi, sesi bersama opsional), UI SvelteKit |
+| Layanan | Satu layanan Rust, PostgreSQL 19, Redis opsional (cache produksi, sesi bersama opsional), UI SvelteKit |
 | Buku panduan | [paket operasi](../../../../operations/README.md): penerapan, buku panduan, pencadangan dan pemulihan, sasaran pemulihan, peningkatan dan migrasi |
 | Pekerjaan terjadwal | Tidak ada yang menjadwalkan dirinya sendiri. Pembersihan retensi, pemberitahuan pelanggaran pengecualian, dan tugas serupa harus dipasang pada penjadwal oleh operator Anda |
 | Dukungan | Satu pemelihara, tanpa SLA; anggarkan dukungan lini pertama Anda sendiri |

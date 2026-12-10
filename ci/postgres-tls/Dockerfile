@@ -4,10 +4,10 @@
 # the connection is encrypted, but the certificate is not checked, which is enough on the stack's own network and no
 # more. A database elsewhere should have a certificate the service can verify (sslmode=verify-full).
 #
-# `ssl_groups`: PostgreSQL 18's own default (X25519:prime256v1) does not offer the post-quantum hybrid, whatever its
+# `ssl_groups`: PostgreSQL 19's own default (X25519:prime256v1, as in 18) does not offer the post-quantum hybrid, whatever its
 # OpenSSL, so it is set here, hybrid first, the classical groups kept for older clients (spec PQC-4). The service's own
 # database client offers the hybrid (PQC-3).
-FROM docker.io/library/postgres:18-alpine@sha256:0115267ab5a509022df9319c77be365cef335adb71556c75f60f5360ee247e71
+FROM docker.io/library/postgres:19-alpine@sha256:5486f5ec5895b1865a92723024e364ed90d09f3def5380251a0523df50608baa
 
 RUN apk add --no-cache openssl
 

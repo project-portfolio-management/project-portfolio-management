@@ -9,7 +9,7 @@ Ba dự án con, một thực thể ([kiến trúc](../../../../spec/08-architec
 | Thành phần | Công nghệ |
 |---|---|
 | Thư viện đối chiếu | Rust; đối chiếu theo cặp có giải thích được, mang tính xác định và xác suất; được dịch vụ nhúng vào |
-| Dịch vụ | Rust, axa trên axum, sqlx, PostgreSQL 18; REST dưới `/api`, OpenAPI được suy ra từ các tuyến |
+| Dịch vụ | Rust, axa trên axum, sqlx, PostgreSQL 19; REST dưới `/api`, OpenAPI được suy ra từ các tuyến |
 | Giao diện | SvelteKit 3, SPA Svelte 5 với một backend-for-frontend; các danh mục i18n |
 
 Bộ công cụ được cố định trong [`rust-toolchain.toml`](../../../../rust-toolchain.toml). Lưu trữ dữ liệu nằm trong [spec 10](../../../../spec/10-persistence.md); API nằm trong [spec 09](../../../../spec/09-api-surface.md).

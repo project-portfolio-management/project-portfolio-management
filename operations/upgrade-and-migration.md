@@ -341,3 +341,20 @@ failure that leaves the schema half-changed is the case for a restore.
 Major versions: dump with `scripts/backup.sh`, start the new server, restore
 with `scripts/restore.sh`, then run `scripts/restore-test.sh` against it. Use
 client tools of the **new** major version for the restore.
+
+### PostgreSQL 18 to 19 in the Compose stack (December 2026)
+
+The images moved to PostgreSQL 19 on 10 December 2026. Each major keeps its cluster in
+`/var/lib/postgresql/<major>/docker` on the `postgres-data` volume, so a 19 server on a volume that 18 wrote would start a
+second, empty database. The stack's entrypoint (`ci/postgres-tls/tls-entrypoint.sh`) refuses to start in that case and
+names the old cluster. To upgrade:
+
+1. With the old stack still running, take a backup (`scripts/backup.sh`) and check it (`scripts/check-backup-age.sh`).
+2. `podman compose down`, then pull this version and `podman compose build postgres`.
+3. Start the database on a **new** volume (or remove the old one only after step 5), then restore with
+   `scripts/restore.sh` using PostgreSQL 19 client tools.
+4. Start the rest of the stack; the service runs its migrations as usual (none depend on the major version).
+5. Run `scripts/restore-test.sh` and compare row counts before removing the old volume.
+
+`PPM_ALLOW_NEW_CLUSTER=1` lets the database start empty on purpose (a throwaway stack). Not rehearsed: an upgrade of a
+populated production volume; the guard was tried once with a stack-made 18 volume (see the changelog).

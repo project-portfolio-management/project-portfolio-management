@@ -9,7 +9,7 @@ Três subprojetos, uma entidade ([arquitetura](../../../../spec/08-architecture.
 | Parte | Tecnologia |
 |---|---|
 | Biblioteca de correspondência | Rust; correspondência par a par determinística e probabilística, explicável; incorporada ao serviço |
-| Serviço | Rust, axa sobre axum, sqlx, PostgreSQL 18; REST em `/api`, OpenAPI derivado das rotas |
+| Serviço | Rust, axa sobre axum, sqlx, PostgreSQL 19; REST em `/api`, OpenAPI derivado das rotas |
 | Interface | SvelteKit 3, SPA Svelte 5 com um backend-for-frontend; catálogos de i18n |
 
 A cadeia de ferramentas está fixada em [`rust-toolchain.toml`](../../../../rust-toolchain.toml). A persistência está na [especificação 10](../../../../spec/10-persistence.md); a API, na [especificação 09](../../../../spec/09-api-surface.md).

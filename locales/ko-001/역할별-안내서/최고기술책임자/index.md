@@ -9,7 +9,7 @@
 | 부분 | 기술 |
 |---|---|
 | 일치 탐지 라이브러리 | Rust. 결정적이고 확률적이며 설명 가능한 쌍별 일치 탐지. 서비스에 내장됨 |
-| 서비스 | Rust, axum 위의 axa, sqlx, PostgreSQL 18. `/api` 아래의 REST, 경로에서 파생된 OpenAPI |
+| 서비스 | Rust, axum 위의 axa, sqlx, PostgreSQL 19. `/api` 아래의 REST, 경로에서 파생된 OpenAPI |
 | UI | SvelteKit 3, 프런트엔드용 백엔드를 갖춘 Svelte 5 SPA. i18n 카탈로그 |
 
 툴체인은 [`rust-toolchain.toml`](../../../../rust-toolchain.toml)에 고정되어 있습니다. 영속성은 [명세 10](../../../../spec/10-persistence.md)에, API는 [명세 09](../../../../spec/09-api-surface.md)에 있습니다.

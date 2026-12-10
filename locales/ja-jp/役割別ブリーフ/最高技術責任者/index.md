@@ -9,7 +9,7 @@
 | 部品 | 技術 |
 |---|---|
 | マッチャーライブラリ | Rust。決定論的および確率的で、説明可能なペアごとの照合。サービスに組み込み |
-| サービス | Rust、axum 上の axa、sqlx、PostgreSQL 18。`/api` 配下の REST と、ルートから導出される OpenAPI |
+| サービス | Rust、axum 上の axa、sqlx、PostgreSQL 19。`/api` 配下の REST と、ルートから導出される OpenAPI |
 | UI | SvelteKit 3、Backend-for-Frontend 付きの Svelte 5 SPA。i18n カタログ |
 
 ツールチェーンは [`rust-toolchain.toml`](../../../../rust-toolchain.toml) で固定されています。永続化は[仕様 10](../../../../spec/10-persistence.md)、API は[仕様 09](../../../../spec/09-api-surface.md) にあります。

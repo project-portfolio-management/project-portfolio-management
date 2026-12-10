@@ -9,7 +9,7 @@
 | অংশ | প্রযুক্তি |
 |---|---|
 | মিলকারক লাইব্রেরি | Rust; নির্ধারিত ও সম্ভাব্যতাভিত্তিক, ব্যাখ্যাযোগ্য জোড়া-মিলকরণ; সেবার ভেতরে অন্তর্ভুক্ত |
-| সেবা | Rust, axum-এর ওপর axa, sqlx, PostgreSQL 18; `/api`-র অধীনে REST, রুট থেকে উদ্ভূত OpenAPI |
+| সেবা | Rust, axum-এর ওপর axa, sqlx, PostgreSQL 19; `/api`-র অধীনে REST, রুট থেকে উদ্ভূত OpenAPI |
 | UI | SvelteKit 3, ব্যাকএন্ড-ফর-ফ্রন্টএন্ডসহ Svelte 5 SPA; i18n ক্যাটালগ |
 
 টুলচেইন আটকানো আছে [`rust-toolchain.toml`](../../../../rust-toolchain.toml)-এ। ডেটা সংরক্ষণ আছে [বিনির্দেশ ১০](../../../../spec/10-persistence.md)-এ; API আছে [বিনির্দেশ ০৯](../../../../spec/09-api-surface.md)-এ।

@@ -18,6 +18,17 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 10 December
 
+- **PostgreSQL 19.** CI's database services, `compose.test.yaml`, the Compose stack's image (`ci/postgres-tls`) and the
+  `plpgsql_check` image (with plpgsql_check 2.12.1) moved from `postgres:18-alpine` to `postgres:19-alpine`, CI's restore drill
+  takes PostgreSQL 19 client tools, and the documents that name the current version say 19 (frozen migrations, measured
+  benchmarks and dated records keep 18). PostgreSQL 19's default `ssl_groups` still has no hybrid, so the stack still sets
+  it (PQC-4). A 19 server on a volume that 18 wrote would start a second, empty cluster beside the old one, so the stack's
+  entrypoint now refuses that and names the old cluster (`PPM_ALLOW_NEW_CLUSTER=1` overrides); the upgrade is written up in
+  `operations/upgrade-and-migration.md`. Covers Dependabot #50, #54 and #56. **Checked:** both database suites against a
+  local PostgreSQL 19.0 (319 request tests and 122 others, all passed); the guard against a volume a real 18.7 container
+  wrote (refused, and passed with the override or on a fresh volume). **Not run:** the two images were not built here (Alpine
+  package fetches failed on the Podman VM's DNS), so plpgsql_check 2.12.1 on PostgreSQL 19 is first built by CI; no
+  populated volume was upgraded.
 - **Licence named correctly in every locale.** The legal-officer briefings and the benefits pages of every locale still
   offered CC-BY-NC-SA-4.0, which the licence change of 24 November replaced with CC-BY-SA-4.0; 108 files now name
   CC-BY-SA-4.0 (an identifier swap only; no wording about commercial use was found in them). The translations are still

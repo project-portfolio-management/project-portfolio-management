@@ -14,7 +14,7 @@
 
 | Bedarf | Einzelheiten |
 |---|---|
-| Dienst | Ein Rust-Dienst, PostgreSQL 18, optional Redis (Cache im Produktivbetrieb, optional gemeinsame Sitzungen), eine SvelteKit-Oberfläche |
+| Dienst | Ein Rust-Dienst, PostgreSQL 19, optional Redis (Cache im Produktivbetrieb, optional gemeinsame Sitzungen), eine SvelteKit-Oberfläche |
 | Betriebshandbuch | [Betriebspaket](../../../../operations/README.md): Betrieb, Betriebshandbuch, Sicherung und Wiederherstellung, Wiederherstellungsziele, Upgrade und Migration |
 | Geplante Aufträge | Nichts plant sich selbst. Die Bereinigung nach Aufbewahrungsfristen, Meldungen über Fristüberschreitungen bei Ausnahmen und ähnliche Aufgaben muss Ihr Betriebsteam in einen Scheduler legen |
 | Support | Eine Betreuerin oder ein Betreuer, keine SLA; planen Sie Ihren eigenen Ersten-Level-Support ein |

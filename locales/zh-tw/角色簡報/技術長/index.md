@@ -9,7 +9,7 @@
 | 部分 | 技術 |
 |---|---|
 | 匹配庫 | Rust；確定性與機率性、可解釋的成對匹配；由服務嵌入 |
-| 服務 | Rust、基於 axum 的 axa、sqlx、PostgreSQL 18；`/api` 下的 REST，OpenAPI 由路由推導 |
+| 服務 | Rust、基於 axum 的 axa、sqlx、PostgreSQL 19；`/api` 下的 REST，OpenAPI 由路由推導 |
 | 介面 | SvelteKit 3、Svelte 5 單頁應用，帶前端專用後端；i18n 語言目錄 |
 
 工具鏈固定在 [`rust-toolchain.toml`](../../../../rust-toolchain.toml)。持久化見[規範 10](../../../../spec/10-persistence.md)；API 見[規範 09](../../../../spec/09-api-surface.md)。

@@ -60,7 +60,7 @@ cargo fmt --check && cargo clippy --all-targets --all-features -- -D warnings &&
 RUSTDOCFLAGS="-D warnings" cargo doc --no-deps
 # service: the one integration-test binary (tests/main.rs; each former tests/*.rs binary is a module of it), database-free part
 cargo nextest run --test main
-# database tests need Postgres 18 (the file also starts a Redis 8 on 127.0.0.1:6379, password `redis`, not needed by the tests): podman compose -f project-portfolio-management-service-with-rust/compose.test.yaml up -d --wait
+# database tests need Postgres 19 (the file also starts a Redis 8 on 127.0.0.1:6379, password `redis`, not needed by the tests): podman compose -f project-portfolio-management-service-with-rust/compose.test.yaml up -d --wait
 #   then, as CI's `api-db` job runs them, the request suites and then everything else that is ignored:
 #   DB_URL=postgres://postgres:postgres@localhost:5432/project_portfolio_management_test cargo nextest run --profile db --test main --run-ignored only -E 'test(/^requests::/)'
 #   DB_URL=… cargo nextest run --profile db --test main --run-ignored only -E 'not test(/^requests::/) and not test(/^load_test::/)'

@@ -14,7 +14,7 @@
 
 | Necessità | Dettaglio |
 |---|---|
-| Servizio | Un servizio Rust, PostgreSQL 18, Redis facoltativo (cache di produzione, sessioni condivise facoltative), un'interfaccia SvelteKit |
+| Servizio | Un servizio Rust, PostgreSQL 19, Redis facoltativo (cache di produzione, sessioni condivise facoltative), un'interfaccia SvelteKit |
 | Manuale operativo | [pacchetto operativo](../../../../operations/README.md): installazione, manuale operativo, backup e ripristino, obiettivi di ripristino, aggiornamento e migrazione |
 | Lavori pianificati | Nulla si pianifica da sé. La pulizia per la conservazione, gli avvisi di violazione delle eccezioni e simili vanno messi in un pianificatore dai tuoi operatori |
 | Supporto | Un solo manutentore, nessun accordo sul livello di servizio; prevedi un budget per il tuo supporto di primo livello |

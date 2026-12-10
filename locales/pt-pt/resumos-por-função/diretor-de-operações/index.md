@@ -14,7 +14,7 @@
 
 | Necessidade | Detalhe |
 |---|---|
-| Serviço | Um serviço em Rust, PostgreSQL 18, Redis opcional (cache de produção, sessões partilhadas opcionais), uma interface SvelteKit |
+| Serviço | Um serviço em Rust, PostgreSQL 19, Redis opcional (cache de produção, sessões partilhadas opcionais), uma interface SvelteKit |
 | Manual de operação | [pacote de operações](../../../../operations/README.md): implantação, manual de operação, backup e restauração, metas de recuperação, atualização e migração |
 | Tarefas agendadas | Nada se agenda sozinho. A limpeza de retenção, os avisos de violação de exceção e tarefas semelhantes devem ser colocados em um agendador por seus operadores |
 | Suporte | Um único mantenedor, sem SLA; reserve orçamento para o seu próprio suporte de primeiro nível |

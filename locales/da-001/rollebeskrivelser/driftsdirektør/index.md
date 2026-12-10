@@ -14,7 +14,7 @@
 
 | Behov | Detaljer |
 |---|---|
-| Tjeneste | Én Rust-tjeneste, PostgreSQL 18, valgfri Redis (produktionscache, valgfri delte sessioner), en SvelteKit-brugerflade |
+| Tjeneste | Én Rust-tjeneste, PostgreSQL 19, valgfri Redis (produktionscache, valgfri delte sessioner), en SvelteKit-brugerflade |
 | Driftshåndbog | [driftspakken](../../../../operations/README.md): installation, driftshåndbog, sikkerhedskopiering og gendannelse, genopretningsmål, opgradering og migrering |
 | Planlagte job | Intet planlægger sig selv. Sletning efter opbevaringsreglerne, meddelelser om overskredne undtagelser og lignende opgaver skal sættes på en planlægger af dine driftsfolk |
 | Support | Én vedligeholder, ingen serviceaftale; afsæt budget til din egen førstelinjesupport |

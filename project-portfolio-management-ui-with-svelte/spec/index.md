@@ -3451,8 +3451,11 @@ first, every problem at once; each refusal is the catalogue's sentence by action
   references needs the destructive right; it sends only what differs from the service's defaults (`format`,
   `masking_profile: full`, a trimmed `kind` and `name_like`). **Import** takes one file, guesses its format from the
   name (`.csv`, else JSON lines) and lets the reader change it, and asks what a row with no identifier that looks like an
-  existing plan does (held for review, the default, or created anyway); the file goes as the raw body, so sending the
-  same file again is answered with the job it already started, which is said.
+  existing plan does (held for review, the default, or created anyway); the file goes as the raw body. One intended
+  import (one file choice, one format, one choice for such rows) keeps one `Idempotency-Key` across no answer, a
+  timeout, `408`, `429`, a `5xx` and a repeated submit, so sending it again is answered with the job it already
+  started, which is said; a new file choice, changed options or any other `4xx` takes a fresh key (`ImportKey`,
+  AU-89).
 - Refusals are the catalogue's sentences: a full export without the right (403), an export or a file the service
   refuses (422), a file over the deployment's limit (413), a job that is gone (404). The service's `note` and
   `failure_reason` are English and never shown.

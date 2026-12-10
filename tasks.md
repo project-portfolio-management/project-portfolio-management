@@ -4598,11 +4598,13 @@ links). Remaining verified items follow:
   each row's outcome in the same transaction as `streaming::create_in_tx` / `update_in_tx` / `review_queue_items`,
   skip recorded rows on resume (re-ensuring search indexing), and derive terminal `Counters` and `error_artifact` from
   `bulk_job_rows` (`spec/bulk-import-export.md` §4–§5).
-- [ ] **AU-89 (S, UI, high) — Stable `Idempotency-Key` across retries of one intended import.**
+- [x] **AU-89 (S, UI, high) — Stable `Idempotency-Key` across retries of one intended import.**
   In `src/lib/jobs-view.ts`, `src/lib/api/ppm.ts` (`startImport`), and `src/routes/jobs/+page.svelte`: retain one
   `Idempotency-Key` across network/timeout/`5xx`/`408`/`429` failures and repeated submits of the same
   `(selectionSeq, file, format, onKeyless)`, rotating on a newly chosen file, changed options, or definite `4xx` refusal
   (preserving `ApiClient`'s default `inflight` contract).
+  **Done 2026-12-10:** `ImportKey` and `retryable` in `jobs-view.ts`, `startImport(…, key?)`, the page bumps a selection
+  counter per file choice. Unit tests. Not done: no Playwright case that retries through a stubbed `503`.
 - [x] **AU-90 (M, service, high) — Bulk-job lease renewal, `claim_token` ownership, and atomic sweep reclaim.**
   New migration adding `bulk_jobs.claim_token`; renew `updated_at` on `set_progress` and row/chunk heartbeats conditioned
   on `status = 'running' AND claim_token = $token`; reclaim expired jobs in `run_sweep` with one conditional

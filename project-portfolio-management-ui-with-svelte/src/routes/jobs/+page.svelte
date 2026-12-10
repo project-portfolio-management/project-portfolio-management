@@ -14,7 +14,7 @@
   import { onMount } from "svelte";
   import { ApiError } from "#lib/api/client.js";
   import { PpmClient, type BulkJob, type BulkJobKind, type BulkJobStatus } from "#lib/api/ppm.js";
-  import { STATUSES, cancellable, decisionRefusalKey, exportBody, formatOfName, heldName, matchText, orderJobs, refusalKey, rowsText, stateOf, type ExportForm } from "#lib/jobs-view.js";
+  import { ImportKey, STATUSES, cancellable, decisionRefusalKey, exportBody, formatOfName, heldName, matchText, orderJobs, refusalKey, rowsText, stateOf, type ExportForm } from "#lib/jobs-view.js";
   import { enumLabel } from "#lib/enum-labels.js";
   import type { ReviewQueueItem } from "#lib/api/ppm.js";
 
@@ -110,8 +110,12 @@
   let file = $state<File | null>(null);
   let importFormat = $state<"jsonl" | "csv">("jsonl");
   let onKeyless = $state<"review" | "create">("review");
+  // One key per intended import, kept across retries (AU-89); every file choice is a new intent.
+  const importKey = new ImportKey();
+  let selection = 0;
   function choose(e: Event) {
     const f = (e.currentTarget as HTMLInputElement).files?.[0] ?? null;
+    selection += 1;
     file = f;
     if (f) importFormat = formatOfName(f.name);
   }
@@ -123,11 +127,13 @@
     }
     busy = true;
     try {
-      const r = await ppm.startImport(file, importFormat, onKeyless);
+      const key = importKey.for({ selection, format: importFormat, onKeyless });
+      const r = await ppm.startImport(file, importFormat, onKeyless, key);
       notice = r.replayed ? t("p.jobs.replayed") : t("p.jobs.queued_ok");
       error = null;
       await load();
     } catch (err) {
+      importKey.failed(statusOf(err));
       error = say("import", err);
     } finally {
       busy = false;

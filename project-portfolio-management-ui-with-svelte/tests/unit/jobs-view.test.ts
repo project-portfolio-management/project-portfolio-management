@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
+  ImportKey,
+  retryable,
   STATUSES,
   cancellable,
   decisionRefusalKey,
@@ -168,5 +170,51 @@ describe("jobs-view (T-8, NC-1 slice 12 part k)", () => {
     expect(decisionRefusalKey(422)).toBe("p.jobs.review_invalid");
     expect(decisionRefusalKey(404)).toBe("p.jobs.review_gone");
     expect(decisionRefusalKey(500)).toBe("p.jobs.could_not_decide");
+  });
+});
+
+describe("ImportKey (AU-89)", () => {
+  const keys = () => {
+    let n = 0;
+    return new ImportKey(() => `k${++n}`);
+  };
+  const intent = {
+    selection: 1,
+    format: "jsonl" as const,
+    onKeyless: "review" as const,
+  };
+
+  it("keeps one key across retryable failures and repeated submits of one intent", () => {
+    const k = keys();
+    const first = k.for(intent);
+    for (const status of [undefined, 408, 429, 500, 503]) {
+      k.failed(status);
+      expect(k.for(intent)).toBe(first);
+    }
+    expect(k.for({ ...intent })).toBe(first);
+  });
+
+  it("takes a fresh key for a new file choice or changed options", () => {
+    const k = keys();
+    const first = k.for(intent);
+    const chosen = k.for({ ...intent, selection: 2 });
+    expect(chosen).not.toBe(first);
+    expect(k.for({ ...intent, selection: 2, format: "csv" })).not.toBe(chosen);
+    const csv = k.for({ ...intent, selection: 2, format: "csv" });
+    expect(
+      k.for({ ...intent, selection: 2, format: "csv", onKeyless: "create" }),
+    ).not.toBe(csv);
+  });
+
+  it("drops the key after a definite refusal", () => {
+    const k = keys();
+    const first = k.for(intent);
+    k.failed(422);
+    expect(k.for(intent)).not.toBe(first);
+  });
+
+  it("calls only no answer, 408, 429 and 5xx retryable", () => {
+    expect([undefined, 408, 429, 500, 502].every(retryable)).toBe(true);
+    expect([400, 401, 403, 404, 409, 413, 422].some(retryable)).toBe(false);
   });
 });

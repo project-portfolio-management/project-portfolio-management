@@ -18,6 +18,10 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 10 December
 
+- **An import keeps its key across retries (AU-89).** The `/jobs` page sends one `Idempotency-Key` per intended import
+  (file choice and options) across failures that may be the same request again, and rotates it on a new choice or a
+  definite refusal. Before, a retry after the first request finished sent a fresh key and could start a second job.
+  Unit tests; no Playwright retry case.
 - **A failed hand-off to the worker queue is retried (AU-93).** `bulk_jobs.dispatched_at` (new migration) records the
   hand-off; a keyed import replay and the sweep hand a queued job without it over again. Request test, red before; a
   real queue failure is simulated by clearing the column.

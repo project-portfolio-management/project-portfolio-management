@@ -2276,17 +2276,23 @@ export class PpmClient {
     return this.http.post("/api/plans/export", { body });
   }
   /**
-   * Queue an import of a file: JSON lines or CSV, sent as the raw body. The client's Idempotency-Key for the same
-   * file means a retry is answered with the job it already started (`replayed`).
+   * Queue an import of a file: JSON lines or CSV, sent as the raw body. `key` is the Idempotency-Key, kept by the
+   * caller across retries of one intended import (`ImportKey`, AU-89), so a retry is answered with the job it already
+   * started (`replayed`); omitted, the client chooses one, reused only while an identical request is in flight.
    */
   startImport(
     file: Blob | string,
     format: "jsonl" | "csv",
     onKeyless: "review" | "create",
+    key?: string,
   ): Promise<BulkJobStarted> {
     return this.http.post(
       `/api/plans/import?format=${format}&on_keyless=${onKeyless}`,
-      { rawBody: file, headers: { "content-type": "text/plain" } },
+      {
+        rawBody: file,
+        headers: { "content-type": "text/plain" },
+        ...(key ? { idempotencyKey: key } : {}),
+      },
     );
   }
 

@@ -130,3 +130,57 @@ export function decisionRefusalKey(status: number | undefined): string {
   if (status === 404) return "p.jobs.review_gone";
   return "p.jobs.could_not_decide";
 }
+
+/** One intended import: which file choice (a counter the page bumps on every choice), and the options sent with it. */
+export interface ImportIntent {
+  selection: number;
+  format: "jsonl" | "csv";
+  onKeyless: "review" | "create";
+}
+
+/**
+ * Whether a failed import may be the same request again: no answer at all (a network error, a timeout), `408`, `429`
+ * or a `5xx`. Any other `4xx` is a definite refusal.
+ */
+export function retryable(status: number | undefined): boolean {
+  return (
+    status === undefined || status === 408 || status === 429 || status >= 500
+  );
+}
+
+/**
+ * The `Idempotency-Key` of an import, kept for one intended import (AU-89): the same file choice and options send the
+ * same key, across a network failure, a timeout, a `5xx`, `408`, `429` and a repeated submit, so the service answers
+ * a retry with the job it already started. A new file choice or changed options take a fresh key, as does a definite
+ * refusal (any other `4xx`), since the next submit is then a new request.
+ */
+export class ImportKey {
+  private intent: string | null = null;
+  private key: string | null = null;
+  constructor(private readonly fresh: () => string = freshKey) {}
+
+  /** The key for this intent: the one held when the intent is unchanged, else a fresh one. */
+  for(i: ImportIntent): string {
+    const sig = `${i.selection}\n${i.format}\n${i.onKeyless}`;
+    if (this.key === null || this.intent !== sig) {
+      this.intent = sig;
+      this.key = this.fresh();
+    }
+    return this.key;
+  }
+
+  /** After a failure with this status (`undefined`: no answer): a definite refusal drops the key. */
+  failed(status: number | undefined): void {
+    if (!retryable(status)) {
+      this.key = null;
+      this.intent = null;
+    }
+  }
+}
+
+/** A fresh key. `crypto.randomUUID` needs a secure context; the fallback is for plain http and tests. */
+function freshKey(): string {
+  const c = globalThis.crypto;
+  if (c && typeof c.randomUUID === "function") return c.randomUUID();
+  return `k-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`;
+}

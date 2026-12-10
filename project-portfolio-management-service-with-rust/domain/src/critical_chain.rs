@@ -117,9 +117,15 @@ pub fn find(
         let (Some(p), Some(s)) = (at.get(&e.pred), at.get(&e.succ)) else {
             continue;
         };
-        // No schedule-rank filter: two milestones on the same day keep their link whichever comes first in the input
-        // (AU-91). The dependency graph is acyclic (cpm refuses a cycle), so the links are too.
-        if s.es_index == p.ef_index + e.lag && e.pred != e.succ && seen.insert((e.pred, e.succ)) {
+        // A link runs forward in (start, finish), or between tasks that share both (two milestones on the same day),
+        // whichever is listed first (AU-91). A lead can make a tight dependency run backwards; it is no link, since
+        // with a resource link it could close a loop. Resource links always run strictly forward (both tasks take a
+        // day or more), and dependency links alone are acyclic (cpm refuses a cycle), so the links are acyclic.
+        if s.es_index == p.ef_index + e.lag
+            && e.pred != e.succ
+            && (p.es_index, p.ef_index) <= (s.es_index, s.ef_index)
+            && seen.insert((e.pred, e.succ))
+        {
             into.entry(e.succ)
                 .or_default()
                 .push((e.pred, LinkKind::Dependency, None));
@@ -151,26 +157,30 @@ pub fn find(
     // Longest path over the links, in a topological order of the links themselves (Kahn's algorithm, the schedule
     // order breaking ties), so a link between two same-day milestones is followed whichever is listed first (AU-91).
     let topo = link_order(&order, &rank, &into);
-    // Per task: the chain's length to it, which link it took, and the input positions of its tasks from the first,
-    // which breaks a tie between equally long chains (the lexicographically first wins; AU-91).
-    let mut best: HashMap<Uuid, (i64, Option<usize>, Vec<usize>)> = HashMap::new();
+    // Per task: the chain's length to it and which link it took. A tie between equally long chains goes to the one
+    // whose tasks' input positions, from the first, sort first (AU-91); the paths are walked only on a tie, so memory
+    // stays linear in the tasks.
+    let mut best: Best = HashMap::new();
     for pid in &topo {
         let own = dur.get(pid).copied().unwrap_or(0);
-        let mut pick: Option<(i64, usize, &Vec<usize>)> = None;
+        let mut pick: Option<(i64, usize, Uuid)> = None;
         for (i, (from, _, _)) in into.get(pid).into_iter().flatten().enumerate() {
-            let Some((len, _, path)) = best.get(from) else {
+            let Some((len, _)) = best.get(from) else {
                 continue;
             };
-            if pick.is_none_or(|(l, _, p)| *len > l || (*len == l && path < p)) {
-                pick = Some((*len, i, path));
+            let better = match pick {
+                None => true,
+                Some((l, _, _)) if *len != l => *len > l,
+                Some((_, _, other)) => {
+                    path_of(*from, &best, &into, &position)
+                        < path_of(other, &best, &into, &position)
+                }
+            };
+            if better {
+                pick = Some((*len, i, *from));
             }
         }
-        let mut path = pick.map_or_else(Vec::new, |p| p.2.clone());
-        path.push(position.get(pid).copied().unwrap_or(usize::MAX));
-        best.insert(
-            *pid,
-            (own + pick.map_or(0, |p| p.0), pick.map(|p| p.1), path),
-        );
+        best.insert(*pid, (own + pick.map_or(0, |p| p.0), pick.map(|p| p.1)));
     }
 
     let finish = order.iter().map(|n| n.ef_index).max().unwrap_or(0);
@@ -192,7 +202,7 @@ pub fn find(
     if at_top.iter().any(|n| !followed.contains(&n.pid)) {
         at_top.retain(|n| !followed.contains(&n.pid));
     }
-    at_top.sort_by(|a, b| best[&a.pid].2.cmp(&best[&b.pid].2));
+    at_top.sort_by_cached_key(|n| path_of(n.pid, &best, &into, &position));
     let Some(end) = at_top.first() else {
         return Outcome::NoCriticalChain {
             reason: "no_scheduled_tasks",
@@ -238,9 +248,24 @@ pub fn find(
     })
 }
 
+/// Per task: the chain's length to it, and the index in its `Into` entry of the link it took.
+type Best = HashMap<Uuid, (i64, Option<usize>)>;
+
+/// The input positions of the tasks on the best chain to `pid`, from the first.
+fn path_of(pid: Uuid, best: &Best, into: &Into, position: &HashMap<Uuid, usize>) -> Vec<usize> {
+    let mut path = vec![position.get(&pid).copied().unwrap_or(usize::MAX)];
+    let mut cur = pid;
+    while let Some(i) = best.get(&cur).and_then(|b| b.1) {
+        cur = into[&cur][i].0;
+        path.push(position.get(&cur).copied().unwrap_or(usize::MAX));
+    }
+    path.reverse();
+    path
+}
+
 /// The tasks in an order where every link's earlier task comes first (Kahn's algorithm), taking the task first in
-/// schedule order (`rank`) whenever several are free. A task on a cycle, which the links cannot form from an acyclic
-/// schedule, is put last in schedule order rather than dropped.
+/// schedule order (`rank`) whenever several are free. The links are acyclic (see `find`); were a task ever on a
+/// cycle, it would be put last in schedule order rather than dropped.
 fn link_order(
     order: &[&crate::cpm::NodeResult],
     rank: &HashMap<Uuid, usize>,
@@ -491,5 +516,34 @@ mod tests {
         };
         assert_eq!(pids(&c), [id(1), id(3)]);
         assert!(c.tied_chains);
+    }
+
+    #[test]
+    fn a_lead_that_runs_a_link_backwards_closes_no_loop() {
+        // One person does A(2) and B(1). C(2) holds B to day 2, so A -> B is a resource link (A ends as B starts).
+        // B -> A with a lead of three days is tight too (A starts at B's finish less three) but runs backwards, so it
+        // is no link and B and A are no loop (review of AU-91). The fallback order of the code before also answered
+        // this case; the test guards the filter.
+        let edges = [
+            fs(1, 3, 2),
+            Edge {
+                pid: id(2),
+                pred: id(2),
+                succ: id(1),
+                kind: Kind::Fs,
+                lag: -3,
+            },
+        ];
+        let nodes = [
+            node(1, 2, Some(day())),
+            node(2, 1, None),
+            node(3, 2, Some(day())),
+        ];
+        let r = run(&nodes, &edges);
+        let Outcome::Chain(c) = find(&nodes, &edges, &r, &who(&[(1, "x"), (2, "x")])) else {
+            panic!("a chain")
+        };
+        assert_eq!(c.chain_days, 3, "{:?}", pids(&c));
+        assert_eq!(pids(&c).last(), Some(&id(2)));
     }
 }

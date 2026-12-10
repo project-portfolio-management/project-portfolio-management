@@ -2079,7 +2079,8 @@ The critical chain (`domain/src/critical_chain.rs`) follows its dependency and r
 the links themselves, so a link between two milestones on the same day is followed whichever is listed first. Of equally
 long chains, the one whose tasks' input positions, from the first, sort first is returned, and `tied_chains` is set; the
 order of the edges does not change the answer. A zero-day milestone that another end of the project links to extends the
-chain rather than tying with it. Checked by `critical_chain::tests::same_day_milestones_keep_their_link_whichever_is_listed_first`
+chain rather than tying with it. A tight dependency that a lead makes run backwards in (start, finish) is no link, so the
+links stay acyclic; equal chains are compared by walking their paths only on a tie, so memory stays linear in the tasks. Checked by `critical_chain::tests::same_day_milestones_keep_their_link_whichever_is_listed_first`
 and `…::equally_long_chains_break_the_tie_by_input_order_whatever_the_edge_order` (both failed before).
 
 ## Earned-value snapshots (SC-5, AU-25, 2026-12-05)

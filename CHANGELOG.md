@@ -18,6 +18,10 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 10 December
 
+- **Critical chain, after review (AU-91).** A lead that makes a tight dependency run backwards is no longer a link, so a
+  resource link cannot close a loop with it; the tie-break walks paths only on a tie instead of copying every path
+  (memory was quadratic in a long serial chain). The new lead test passes on the code before too (its fallback order
+  coped); it guards the filter. The memory figure was not measured.
 - **Bulk-job leases have an owner (AU-90).** A claimed job carries a `claim_token` (new migration); progress writes renew
   the lease only for that token, terminal writes need it, and the sweep reclaims expired leases in one statement. Request
   test; not shown: two real workers racing (the test simulates the dead one).

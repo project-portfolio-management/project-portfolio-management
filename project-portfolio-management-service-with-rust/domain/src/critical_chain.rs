@@ -11,8 +11,10 @@
 //! exactly when the predecessor finishes plus its lag (the dependency is what held it back). A **resource
 //! link** joins a task to each task of the same person that finishes exactly when it starts (it started when
 //! the person came free). The chain is the path of such links with the greatest summed duration that ends at
-//! a task finishing on the project's last day; ties go to the earlier task in the input, so the answer is a
-//! pure function of its input.
+//! a task finishing on the project's last day. Links are followed in their own topological order, so two
+//! milestones on the same day stay linked whatever their input order; of equally long chains the one whose
+//! tasks' input positions sort first wins, and a zero-day milestone that follows another end extends the chain
+//! (AU-91). The answer is a pure function of the tasks' order, not the edges'.
 //!
 //! Stated limits: only finish-to-start dependencies are followed (the other three kinds still shape the
 //! schedule, but are not chain links); a milestone carries no work and is not a resource link; only the
@@ -26,6 +28,9 @@ use serde::Serialize;
 use uuid::Uuid;
 
 use crate::cpm::{CpmResult, Edge, Kind, Node};
+
+/// What held each task back: (earlier task, link kind, the person for a resource link), by task.
+type Into = HashMap<Uuid, Vec<(Uuid, LinkKind, Option<String>)>>;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
@@ -106,16 +111,15 @@ pub fn find(
     let at: HashMap<Uuid, &crate::cpm::NodeResult> = order.iter().map(|n| (n.pid, *n)).collect();
 
     // What held each task back, as (earlier task, link).
-    let mut into: HashMap<Uuid, Vec<(Uuid, LinkKind, Option<String>)>> = HashMap::new();
+    let mut into: Into = HashMap::new();
     let mut seen: HashSet<(Uuid, Uuid)> = HashSet::new();
     for e in edges.iter().filter(|e| e.kind == Kind::Fs) {
         let (Some(p), Some(s)) = (at.get(&e.pred), at.get(&e.succ)) else {
             continue;
         };
-        if s.es_index == p.ef_index + e.lag
-            && rank[&e.pred] < rank[&e.succ]
-            && seen.insert((e.pred, e.succ))
-        {
+        // No schedule-rank filter: two milestones on the same day keep their link whichever comes first in the input
+        // (AU-91). The dependency graph is acyclic (cpm refuses a cycle), so the links are too.
+        if s.es_index == p.ef_index + e.lag && e.pred != e.succ && seen.insert((e.pred, e.succ)) {
             into.entry(e.succ)
                 .or_default()
                 .push((e.pred, LinkKind::Dependency, None));
@@ -133,7 +137,6 @@ pub fn find(
                 && people.get(&a.pid) == Some(person)
                 && dur.get(&a.pid).copied().unwrap_or(0) > 0
                 && a.ef_index == b.es_index
-                && rank[&a.pid] < rank[&b.pid]
                 && seen.insert((a.pid, b.pid))
             {
                 into.entry(b.pid).or_default().push((
@@ -145,29 +148,51 @@ pub fn find(
         }
     }
 
-    // Longest path, in schedule order (every link goes from an earlier rank to a later one).
-    let mut best: HashMap<Uuid, (i64, Option<usize>)> = HashMap::new();
-    for n in &order {
-        let own = dur.get(&n.pid).copied().unwrap_or(0);
-        let mut pick: Option<(i64, usize)> = None;
-        for (i, (from, _, _)) in into.get(&n.pid).into_iter().flatten().enumerate() {
-            let len = best[from].0;
-            if pick.is_none_or(|(l, _)| len > l) {
-                pick = Some((len, i));
+    // Longest path over the links, in a topological order of the links themselves (Kahn's algorithm, the schedule
+    // order breaking ties), so a link between two same-day milestones is followed whichever is listed first (AU-91).
+    let topo = link_order(&order, &rank, &into);
+    // Per task: the chain's length to it, which link it took, and the input positions of its tasks from the first,
+    // which breaks a tie between equally long chains (the lexicographically first wins; AU-91).
+    let mut best: HashMap<Uuid, (i64, Option<usize>, Vec<usize>)> = HashMap::new();
+    for pid in &topo {
+        let own = dur.get(pid).copied().unwrap_or(0);
+        let mut pick: Option<(i64, usize, &Vec<usize>)> = None;
+        for (i, (from, _, _)) in into.get(pid).into_iter().flatten().enumerate() {
+            let Some((len, _, path)) = best.get(from) else {
+                continue;
+            };
+            if pick.is_none_or(|(l, _, p)| *len > l || (*len == l && path < p)) {
+                pick = Some((*len, i, path));
             }
         }
-        best.insert(n.pid, (own + pick.map_or(0, |p| p.0), pick.map(|p| p.1)));
+        let mut path = pick.map_or_else(Vec::new, |p| p.2.clone());
+        path.push(position.get(pid).copied().unwrap_or(usize::MAX));
+        best.insert(
+            *pid,
+            (own + pick.map_or(0, |p| p.0), pick.map(|p| p.1), path),
+        );
     }
 
     let finish = order.iter().map(|n| n.ef_index).max().unwrap_or(0);
     let ends: Vec<&&crate::cpm::NodeResult> =
         order.iter().filter(|n| n.ef_index == finish).collect();
     let top = ends.iter().map(|n| best[&n.pid].0).max().unwrap_or(0);
-    let at_top: Vec<&&crate::cpm::NodeResult> = ends
+    let mut at_top: Vec<&&crate::cpm::NodeResult> = ends
         .iter()
         .copied()
         .filter(|n| best[&n.pid].0 == top)
         .collect();
+    // A zero-day milestone linked from another end has the same length; the chain runs on to it (AU-91).
+    let top_set: HashSet<Uuid> = at_top.iter().map(|n| n.pid).collect();
+    let followed: HashSet<Uuid> = into
+        .iter()
+        .filter(|(to, _)| top_set.contains(*to))
+        .flat_map(|(_, froms)| froms.iter().map(|(from, _, _)| *from))
+        .collect();
+    if at_top.iter().any(|n| !followed.contains(&n.pid)) {
+        at_top.retain(|n| !followed.contains(&n.pid));
+    }
+    at_top.sort_by(|a, b| best[&a.pid].2.cmp(&best[&b.pid].2));
     let Some(end) = at_top.first() else {
         return Outcome::NoCriticalChain {
             reason: "no_scheduled_tasks",
@@ -211,6 +236,53 @@ pub fn find(
         links,
         chain_days,
     })
+}
+
+/// The tasks in an order where every link's earlier task comes first (Kahn's algorithm), taking the task first in
+/// schedule order (`rank`) whenever several are free. A task on a cycle, which the links cannot form from an acyclic
+/// schedule, is put last in schedule order rather than dropped.
+fn link_order(
+    order: &[&crate::cpm::NodeResult],
+    rank: &HashMap<Uuid, usize>,
+    into: &Into,
+) -> Vec<Uuid> {
+    let mut waiting: HashMap<Uuid, usize> = order.iter().map(|n| (n.pid, 0)).collect();
+    let mut out_of: HashMap<Uuid, Vec<Uuid>> = HashMap::new();
+    for (to, froms) in into {
+        for (from, _, _) in froms {
+            if let Some(count) = waiting.get_mut(to) {
+                *count += 1;
+            }
+            out_of.entry(*from).or_default().push(*to);
+        }
+    }
+    let mut ready: std::collections::BTreeSet<(usize, Uuid)> = waiting
+        .iter()
+        .filter(|(_, count)| **count == 0)
+        .map(|(pid, _)| (rank.get(pid).copied().unwrap_or(usize::MAX), *pid))
+        .collect();
+    let mut sorted = Vec::with_capacity(order.len());
+    while let Some(first) = ready.pop_first() {
+        sorted.push(first.1);
+        for to in out_of.get(&first.1).into_iter().flatten() {
+            if let Some(count) = waiting.get_mut(to) {
+                *count -= 1;
+                if *count == 0 {
+                    ready.insert((rank.get(to).copied().unwrap_or(usize::MAX), *to));
+                }
+            }
+        }
+    }
+    if sorted.len() < order.len() {
+        let placed: HashSet<Uuid> = sorted.iter().copied().collect();
+        sorted.extend(
+            order
+                .iter()
+                .map(|n| n.pid)
+                .filter(|pid| !placed.contains(pid)),
+        );
+    }
+    sorted
 }
 
 #[cfg(test)]
@@ -373,5 +445,51 @@ mod tests {
         };
         assert_eq!(pids(&c), [id(2)]);
         assert!(c.links.is_empty());
+    }
+
+    fn milestone(n: u128) -> Node {
+        Node {
+            pid: id(n),
+            duration: Some(0),
+            ..Node::default()
+        }
+    }
+
+    #[test]
+    fn same_day_milestones_keep_their_link_whichever_is_listed_first() {
+        // A(2) -> M1 -> M2, both milestones on A's finish day, M2 listed before M1 (AU-91).
+        let edges = [fs(1, 1, 11), fs(2, 11, 12)];
+        let nodes = [milestone(12), node(1, 2, Some(day())), milestone(11)];
+        let r = run(&nodes, &edges);
+        let Outcome::Chain(c) = find(&nodes, &edges, &r, &who(&[(1, "a")])) else {
+            panic!("a chain")
+        };
+        assert_eq!(
+            pids(&c),
+            [id(1), id(11), id(12)],
+            "the chain runs through both milestones"
+        );
+        assert!(c.links.iter().all(|l| l.kind == LinkKind::Dependency));
+        assert_eq!(c.chain_days, 2);
+        assert!(!c.tied_chains);
+    }
+
+    #[test]
+    fn equally_long_chains_break_the_tie_by_input_order_whatever_the_edge_order() {
+        // A(2) -> C(1) and B(2) -> C(1): two equal chains into C. The edges list B's link first; the answer follows
+        // the tasks' input order (A before B), and says it was a tie (AU-91).
+        let edges = [fs(1, 2, 3), fs(2, 1, 3)];
+        let nodes = [
+            node(1, 2, Some(day())),
+            node(2, 2, Some(day())),
+            node(3, 1, None),
+        ];
+        let r = run(&nodes, &edges);
+        let people = who(&[(1, "a"), (2, "b"), (3, "c")]);
+        let Outcome::Chain(c) = find(&nodes, &edges, &r, &people) else {
+            panic!("a chain")
+        };
+        assert_eq!(pids(&c), [id(1), id(3)]);
+        assert!(c.tied_chains);
     }
 }

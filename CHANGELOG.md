@@ -18,6 +18,8 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 10 December
 
+- **Critical chain order (AU-91).** Same-day milestones keep their link whatever their input order, and equally long
+  chains break their tie by the tasks' input order, not the edges'. Two unit tests, red before. Not run: a request test.
 - **jemalloc replaces mimalloc.** The service binary allocates with jemalloc (`tikv-jemallocator`) on every target but
   MSVC, and `/metrics.prom` reports jemalloc's allocated and resident bytes through `tikv-jemalloc-ctl`
   (`ppm_allocator_*`); the matcher's demo binary uses jemalloc on MUSL, as it used mimalloc. Until now the glibc image

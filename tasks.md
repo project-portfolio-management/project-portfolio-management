@@ -4608,10 +4608,13 @@ links). Remaining verified items follow:
   on `status = 'running' AND claim_token = $token`; reclaim expired jobs in `run_sweep` with one conditional
   `UPDATE ... WHERE status = 'running' AND updated_at < $cutoff RETURNING *`; require the active `claim_token` on
   terminal/failure writes (`spec/bulk-import-export.md` §2, §4).
-- [ ] **AU-91 (S, domain, high) — Critical-chain topological ordering for consecutive zero-day milestones and input-order tie-breaking.**
+- [x] **AU-91 (S, domain, high) — Critical-chain topological ordering for consecutive zero-day milestones and input-order tie-breaking.**
   In `domain/src/critical_chain.rs`: remove the `rank[&e.pred] < rank[&e.succ]` filter that drops tight edges between
   same-day milestones when reversed in `nodes`; process tight FS and resource links in Kahn topological order; break
   equal-duration ties deterministically by lexicographic input `path_positions` with `tied_chains = true`.
+  **Done 2026-12-10:** as described, plus a zero-day milestone that follows another end now extends the chain rather than
+  tying with it (without that the same-day case still ended at the task before). Two unit tests, both red before. Not
+  done: no request-level test of `/critical-chain`.
 - [ ] **AU-92 (S, service, high) — Single-transaction export publication and `bulk_export` audit entry.**
   In `src/controllers/bulk.rs`: commit `result_artifact`, counts, terminal `status`, and
   `AuditModel::record_on(..., "bulk_export", ...)` in one `db::Tx` (`finish_on`), clearing `result_artifact = NULL` on

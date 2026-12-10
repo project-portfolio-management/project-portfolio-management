@@ -2073,6 +2073,15 @@ required**: no peer is refused for lacking it. No document says the project is q
 **Not built:** a metric of the group each connection agreed (guidance rule 9): neither sqlx, `redis`, `lettre` nor
 `reqwest` tells the service. Signatures (tokens, certificates, releases) are unchanged.
 
+## Critical chain ordering (CC-1, AU-91, 2026-12-10)
+
+The critical chain (`domain/src/critical_chain.rs`) follows its dependency and resource links in a topological order of
+the links themselves, so a link between two milestones on the same day is followed whichever is listed first. Of equally
+long chains, the one whose tasks' input positions, from the first, sort first is returned, and `tied_chains` is set; the
+order of the edges does not change the answer. A zero-day milestone that another end of the project links to extends the
+chain rather than tying with it. Checked by `critical_chain::tests::same_day_milestones_keep_their_link_whichever_is_listed_first`
+and `…::equally_long_chains_break_the_tie_by_input_order_whatever_the_edge_order` (both failed before).
+
 ## Earned-value snapshots (SC-5, AU-25, 2026-12-05)
 
 `POST …/earned-value/snapshot` and the scheduler's pass (live plans only) record a plan's figures for the day, one row per

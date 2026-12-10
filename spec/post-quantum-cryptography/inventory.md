@@ -18,7 +18,7 @@ computer, and no document may say so (guidance rule 12). Requirements PQC-1 to P
 | Service to mail relay (STARTTLS) | `src/email.rs`, `lettre` | the same | Key exchange, now | Offered (PQC-2) | project; deployer |
 | Service to identity provider, webhooks, sinks, workforce service | `reqwest` | the same | Key exchange, now | Offered (PQC-2) | project; the peer decides |
 | Service to telemetry collector | `opentelemetry-otlp`, no TLS feature | plain gRPC | Not encrypted at all | No | deployer (keep it on this machine or a private network) |
-| Event relay to a Fluvio broker (the `fluvio` feature, off by default) | `src/relay.rs`, `FluvioConfig::new` | **no TLS**: the client's default is disabled, so event payloads travel in clear | Not encrypted at all | No | project (PQC-12); deployer (a private network) |
+| Event relay to a Fluvio broker (the `fluvio` feature, off by default) | `src/relay.rs`, `FluvioConfig::with_tls` | rustls on `aws-lc-rs` with `prefer-post-quantum` (the `fluvio` crate's default features) when `PROJECT_PORTFOLIO_MANAGEMENT_FLUVIO_TLS` is `verified` or `anonymous`; plaintext only in development or when allowed by a setting (PQC-12, 10 December 2026) | Key exchange, now | Offered, not observed: no broker was run | project; deployer (the broker's TLS and its certificates) |
 | Client to service and to UI | a reverse proxy; both serve plain HTTP | the proxy's TLS | Key exchange, now | The proxy's | deployer |
 | UI server to identity provider, Redis, API | Node 26 `fetch` and `node:tls` | OpenSSL 3.5, default groups | Key exchange, now | Offered (PQC-6) | project; the peer decides |
 | Browser to UI | the browser and the proxy | TLS | Key exchange, now | As both support it | deployer |

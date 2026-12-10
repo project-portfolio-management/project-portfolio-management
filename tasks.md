@@ -4244,8 +4244,11 @@ outbound TLS on `aws-lc-rs`, `ssl_groups` on the Compose database, a check scrip
   iOS and Android versions, and state them in the inventory.
 - [ ] **PQC-10 (S) — Signatures replaceable.** Check that every signed or MACed value names its algorithm and key and
   that an unknown one is refused (guidance rules 6 and 8): tokens, webhook signatures, cursors, integrity MACs.
-- [ ] **PQC-12 (S) — The Fluvio relay uses TLS** (the `fluvio` feature): `FluvioConfig::new` leaves it disabled.
-  Add a setting, and refuse a plaintext broker outside development unless told to.
+- [x] **PQC-12 (S) — The Fluvio relay uses TLS** (the `fluvio` feature): `FluvioConfig::new` leaves it disabled.
+  Add a setting, and refuse a plaintext broker outside development unless told to. **Done 2026-12-10:**
+  `PROJECT_PORTFOLIO_MANAGEMENT_FLUVIO_TLS` (`verified` with four file settings, `anonymous`, `off`) and
+  `…_FLUVIO_ALLOW_PLAINTEXT` (service spec PQC-12); unit tests cover the decision. **Not verified:** no TLS handshake with a
+  Fluvio broker (none was run), so the hybrid's use on that hop is offered, not observed.
 - [ ] **PQC-11 (owner) — Answer the guidance's open questions** (dates and contracts, how long data stays secret,
   FIPS, who reviews). The inventory records the answers assumed meanwhile.
 

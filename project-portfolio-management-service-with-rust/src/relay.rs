@@ -159,14 +159,14 @@ pub struct FluvioSink {
 
 #[cfg(feature = "fluvio")]
 impl FluvioSink {
-    /// Connect to the Fluvio cluster at `endpoint` and open a producer for
+    /// Connect to the Fluvio cluster at `endpoint` over `tls` and open a producer for
     /// `topic`.
     ///
     /// # Errors
     ///
     /// When the cluster connection or the producer handshake fails.
-    pub async fn connect(endpoint: &str, topic: &str) -> Result<Self, SinkError> {
-        let config = fluvio::FluvioConfig::new(endpoint);
+    pub async fn connect(endpoint: &str, topic: &str, tls: FluvioTls) -> Result<Self, SinkError> {
+        let config = fluvio::FluvioConfig::new(endpoint).with_tls(tls);
         let client = fluvio::Fluvio::connect_with_config(&config).await?;
         let producer = client.topic_producer(topic).await?;
         Ok(Self { producer })
@@ -236,6 +236,113 @@ pub fn fluvio_endpoint() -> Option<String> {
         .filter(|s| !s.trim().is_empty())
 }
 
+/// The setting that says how the relay reaches its Fluvio broker (spec PQC-12): `verified`, `anonymous` or `off`.
+pub const FLUVIO_TLS_ENV: &str = "PROJECT_PORTFOLIO_MANAGEMENT_FLUVIO_TLS";
+/// With `verified`: the name the broker's certificate must carry.
+pub const FLUVIO_TLS_DOMAIN_ENV: &str = "PROJECT_PORTFOLIO_MANAGEMENT_FLUVIO_TLS_DOMAIN";
+/// With `verified`: the file of the authority that signed the broker's certificate.
+pub const FLUVIO_TLS_CA_CERT_ENV: &str = "PROJECT_PORTFOLIO_MANAGEMENT_FLUVIO_TLS_CA_CERT";
+/// With `verified`: the file of this service's client certificate (Fluvio's verified mode is mutual).
+pub const FLUVIO_TLS_CERT_ENV: &str = "PROJECT_PORTFOLIO_MANAGEMENT_FLUVIO_TLS_CERT";
+/// With `verified`: the file of this service's client key.
+pub const FLUVIO_TLS_KEY_ENV: &str = "PROJECT_PORTFOLIO_MANAGEMENT_FLUVIO_TLS_KEY";
+/// Outside development, a plaintext broker is refused unless this is on.
+pub const FLUVIO_ALLOW_PLAINTEXT_ENV: &str = "PROJECT_PORTFOLIO_MANAGEMENT_FLUVIO_ALLOW_PLAINTEXT";
+
+/// How the relay reaches its Fluvio broker (spec PQC-12). The TLS is rustls on `aws-lc-rs` with the hybrid preferred,
+/// as the `fluvio` crate's default features choose.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum FluvioTls {
+    /// Plaintext: development, or a deployment that said so.
+    Off,
+    /// TLS without a certificate check: the link is encrypted, the broker is not authenticated.
+    Anonymous,
+    /// TLS with the broker's certificate checked against `ca_cert` for `domain`, and this service's own certificate.
+    Verified {
+        /// The name the broker's certificate must carry.
+        domain: String,
+        /// The certificate authority's file.
+        ca_cert: std::path::PathBuf,
+        /// This service's certificate file.
+        cert: std::path::PathBuf,
+        /// This service's key file.
+        key: std::path::PathBuf,
+    },
+}
+
+/// The broker's TLS from the settings `get` reads. `guarded` is false only in development, test and `container-dev`
+/// (`crate::app::opts_out_of_guards`). Unset means `off` there and is refused elsewhere, as is `off` itself unless
+/// [`FLUVIO_ALLOW_PLAINTEXT_ENV`] is on.
+///
+/// # Errors
+///
+/// A message naming the setting to fix: an unknown value, a missing `verified` file setting, or plaintext refused.
+pub fn fluvio_tls(
+    get: impl Fn(&str) -> Option<String>,
+    guarded: bool,
+) -> Result<FluvioTls, String> {
+    let read = |name: &str| {
+        get(name)
+            .map(|v| v.trim().to_string())
+            .filter(|v| !v.is_empty())
+    };
+    let plaintext = || {
+        if !guarded
+            || read(FLUVIO_ALLOW_PLAINTEXT_ENV).is_some_and(|v| crate::settings::flag_is_on(&v))
+        {
+            Ok(FluvioTls::Off)
+        } else {
+            Err(format!(
+                "the Fluvio broker would be reached in plaintext: set {FLUVIO_TLS_ENV} to `verified` (or `anonymous`), \
+                 or {FLUVIO_ALLOW_PLAINTEXT_ENV}=1 to allow it"
+            ))
+        }
+    };
+    match read(FLUVIO_TLS_ENV)
+        .map(|v| v.to_ascii_lowercase())
+        .as_deref()
+    {
+        None | Some("off") => plaintext(),
+        Some("anonymous") => Ok(FluvioTls::Anonymous),
+        Some("verified") => {
+            let need = |name: &str| {
+                read(name).ok_or_else(|| format!("{FLUVIO_TLS_ENV}=verified needs {name}"))
+            };
+            Ok(FluvioTls::Verified {
+                domain: need(FLUVIO_TLS_DOMAIN_ENV)?,
+                ca_cert: need(FLUVIO_TLS_CA_CERT_ENV)?.into(),
+                cert: need(FLUVIO_TLS_CERT_ENV)?.into(),
+                key: need(FLUVIO_TLS_KEY_ENV)?.into(),
+            })
+        }
+        Some(other) => Err(format!(
+            "{FLUVIO_TLS_ENV}={other} is not one of `verified`, `anonymous` or `off`"
+        )),
+    }
+}
+
+#[cfg(feature = "fluvio")]
+impl From<FluvioTls> for fluvio::config::TlsPolicy {
+    fn from(tls: FluvioTls) -> Self {
+        match tls {
+            FluvioTls::Off => Self::Disabled,
+            FluvioTls::Anonymous => Self::Anonymous,
+            FluvioTls::Verified {
+                domain,
+                ca_cert,
+                cert,
+                key,
+            } => fluvio::config::TlsPaths {
+                domain,
+                key,
+                cert,
+                ca_cert,
+            }
+            .into(),
+        }
+    }
+}
+
 /// The topic events publish to
 /// (`PROJECT_PORTFOLIO_MANAGEMENT_EVENT_TOPIC`, default `mxi.plan.events`
 /// per §7's `mxi.<entity>.events` convention).
@@ -266,6 +373,7 @@ const RECONNECT_BACKOFF_SECS: u64 = 5;
 #[cfg(feature = "fluvio")]
 async fn build_sink(
     endpoint: Option<&str>,
+    tls: FluvioTls,
     stopped: &mut watch::Receiver<bool>,
 ) -> Option<Box<dyn EventSink>> {
     if *stopped.borrow() {
@@ -279,7 +387,7 @@ async fn build_sink(
         if *stopped.borrow() {
             return None;
         }
-        match FluvioSink::connect(endpoint, &topic).await {
+        match FluvioSink::connect(endpoint, &topic, tls.clone()).await {
             Ok(sink) => {
                 tracing::info!(endpoint, topic, "relay: connected FluvioSink");
                 return Some(Box::new(sink));
@@ -303,6 +411,7 @@ async fn build_sink(
 #[expect(clippy::unused_async)]
 async fn build_sink(
     _endpoint: Option<&str>,
+    _tls: FluvioTls,
     stopped: &mut watch::Receiver<bool>,
 ) -> Option<Box<dyn EventSink>> {
     if *stopped.borrow() {
@@ -523,6 +632,25 @@ pub fn spawn(ctx: &axa::AppContext) {
             return;
         }
     }
+    // Only a configured broker is reached, so only then is its TLS decided (spec PQC-12).
+    let tls = match endpoint {
+        None => FluvioTls::Off,
+        Some(_) => match fluvio_tls(
+            |name| std::env::var(name).ok(),
+            !crate::app::opts_out_of_guards(&ctx.environment),
+        ) {
+            Ok(tls) => tls,
+            Err(reason) => {
+                tracing::error!("{reason}; the relay will NOT start");
+                return;
+            }
+        },
+    };
+    if tls == FluvioTls::Anonymous {
+        tracing::warn!(
+            "the Fluvio broker is reached over TLS without checking its certificate ({FLUVIO_TLS_ENV}=anonymous)"
+        );
+    }
     let interval = interval_secs();
     if retired_retention_is_set() {
         tracing::warn!(
@@ -548,7 +676,7 @@ pub fn spawn(ctx: &axa::AppContext) {
         let Some(outbox) = connect(&uri, &mut stopped).await else {
             return;
         };
-        let Some(primary) = build_sink(endpoint.as_deref(), &mut stopped).await else {
+        let Some(primary) = build_sink(endpoint.as_deref(), tls, &mut stopped).await else {
             return;
         };
         let sink = with_webhooks(
@@ -566,6 +694,73 @@ pub fn spawn(ctx: &axa::AppContext) {
 mod tests {
     use super::*;
     use std::sync::Mutex;
+
+    fn settings<'a>(pairs: &'a [(&'a str, &'a str)]) -> impl Fn(&str) -> Option<String> + 'a {
+        move |name| {
+            pairs
+                .iter()
+                .find(|(k, _)| *k == name)
+                .map(|(_, v)| (*v).to_string())
+        }
+    }
+
+    #[test]
+    fn a_plaintext_broker_is_refused_outside_development_unless_allowed() {
+        assert_eq!(fluvio_tls(settings(&[]), false), Ok(FluvioTls::Off));
+        assert_eq!(
+            fluvio_tls(settings(&[(FLUVIO_TLS_ENV, "off")]), false),
+            Ok(FluvioTls::Off)
+        );
+        for set in [
+            &[][..],
+            &[(FLUVIO_TLS_ENV, "off")][..],
+            &[(FLUVIO_ALLOW_PLAINTEXT_ENV, "0")][..],
+        ] {
+            let refused =
+                fluvio_tls(settings(set), true).expect_err("plaintext outside development");
+            assert!(refused.contains(FLUVIO_ALLOW_PLAINTEXT_ENV), "{refused}");
+        }
+        assert_eq!(
+            fluvio_tls(settings(&[(FLUVIO_ALLOW_PLAINTEXT_ENV, "1")]), true),
+            Ok(FluvioTls::Off)
+        );
+    }
+
+    #[test]
+    fn verified_tls_names_each_missing_file_and_anonymous_needs_none() {
+        assert_eq!(
+            fluvio_tls(settings(&[(FLUVIO_TLS_ENV, " Anonymous ")]), true),
+            Ok(FluvioTls::Anonymous)
+        );
+        let all = [
+            (FLUVIO_TLS_ENV, "verified"),
+            (FLUVIO_TLS_DOMAIN_ENV, "broker.example"),
+            (FLUVIO_TLS_CA_CERT_ENV, "/tls/ca.pem"),
+            (FLUVIO_TLS_CERT_ENV, "/tls/client.pem"),
+            (FLUVIO_TLS_KEY_ENV, "/tls/client.key"),
+        ];
+        assert_eq!(
+            fluvio_tls(settings(&all), true),
+            Ok(FluvioTls::Verified {
+                domain: "broker.example".into(),
+                ca_cert: "/tls/ca.pem".into(),
+                cert: "/tls/client.pem".into(),
+                key: "/tls/client.key".into(),
+            })
+        );
+        for missing in 1..all.len() {
+            let some: Vec<_> = all
+                .iter()
+                .enumerate()
+                .filter(|(i, _)| *i != missing)
+                .map(|(_, p)| *p)
+                .collect();
+            let refused = fluvio_tls(settings(&some), true).expect_err("a missing file setting");
+            assert!(refused.contains(all[missing].0), "{refused}");
+        }
+        let unknown = fluvio_tls(settings(&[(FLUVIO_TLS_ENV, "yes")]), false).expect_err("unknown");
+        assert!(unknown.contains("verified"), "{unknown}");
+    }
 
     /// A capturing sink for tests: records every `(entity, key)` sent.
     struct CapturingSink(Mutex<Vec<(String, String)>>);
@@ -780,12 +975,18 @@ mod tests {
     #[tokio::test]
     async fn no_fluvio_build_uses_the_logging_sink_and_options_keep_the_defaults() {
         let (_tx, mut stopped) = watch::channel(false);
-        let sink = build_sink(None, &mut stopped).await.unwrap();
+        let sink = build_sink(None, FluvioTls::Off, &mut stopped)
+            .await
+            .unwrap();
         sink.send("plan", "p", &serde_json::json!({}))
             .await
             .unwrap();
         let (_tx_stopped, mut already_stopped) = watch::channel(true);
-        assert!(build_sink(None, &mut already_stopped).await.is_none());
+        assert!(
+            build_sink(None, FluvioTls::Off, &mut already_stopped)
+                .await
+                .is_none()
+        );
         let configured = options();
         assert!(configured.poll_interval >= Duration::from_secs(1));
     }

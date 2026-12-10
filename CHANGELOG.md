@@ -18,6 +18,11 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 10 December
 
+- **TLS to the Fluvio broker (PQC-12).** The event relay reaches a Fluvio broker over TLS (rustls on `aws-lc-rs`, hybrid
+  preferred) when `PROJECT_PORTFOLIO_MANAGEMENT_FLUVIO_TLS` is `verified` (four file settings) or `anonymous`; outside
+  development a plaintext broker refuses to start the relay unless `…_FLUVIO_ALLOW_PLAINTEXT=1`. **Behaviour change** for a
+  deployment relaying to Fluvio in plaintext. Checked: unit tests of the decision, clippy with the `fluvio` feature. **Not
+  run:** a handshake with a broker.
 - **PostgreSQL 19.** CI's database services, `compose.test.yaml`, the Compose stack's image (`ci/postgres-tls`) and the
   `plpgsql_check` image (with plpgsql_check 2.12.1) moved from `postgres:18-alpine` to `postgres:19-alpine`, CI's restore drill
   takes PostgreSQL 19 client tools, and the documents that name the current version say 19 (frozen migrations, measured

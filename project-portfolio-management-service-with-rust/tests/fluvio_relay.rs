@@ -56,9 +56,14 @@ async fn fluvio_relay_publishes_an_outbox_row_to_a_real_topic() {
             .await
             .expect("create_and_emit under outbox transport");
 
-        let sink = FluvioSink::connect(&endpoint, "mxi.plan.events.test")
-            .await
-            .expect("connect FluvioSink to the live broker");
+        let sink = FluvioSink::connect(
+            &endpoint,
+            "mxi.plan.events.test",
+            relay::fluvio_tls(|name| std::env::var(name).ok(), false)
+                .expect("the broker's TLS settings (PROJECT_PORTFOLIO_MANAGEMENT_FLUVIO_TLS…)"),
+        )
+        .await
+        .expect("connect FluvioSink to the live broker");
 
         let outbox =
             axa::outbox::Outbox::connect_existing(&ctx.config.database.uri, relay::options())

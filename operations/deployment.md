@@ -133,8 +133,12 @@ which do. It does not make a deployment quantum-safe, and nobody has reviewed it
    own database connection offers the hybrid (service spec PQC-3).
 3. **Redis, the mail relay, the identity provider, webhook receivers:** the service offers the hybrid; each peer
    decides. Check each.
-4. **The telemetry collector**, and the Fluvio broker where the `fluvio` feature is used, are reached without TLS: keep
-   them on this machine or a private network.
+4. **The telemetry collector** is reached without TLS: keep it on this machine or a private network. **The Fluvio
+   broker** (the `fluvio` feature) is reached over TLS that prefers the hybrid when
+   `PROJECT_PORTFOLIO_MANAGEMENT_FLUVIO_TLS=verified` (with `…_FLUVIO_TLS_DOMAIN`, `…_FLUVIO_TLS_CA_CERT`, and the client's
+   `…_FLUVIO_TLS_CERT` and `…_FLUVIO_TLS_KEY` files, as Fluvio's verified mode is mutual) or `anonymous` (encrypted, broker
+   not authenticated). Outside development the relay refuses to start against a plaintext broker unless
+   `PROJECT_PORTFOLIO_MANAGEMENT_FLUVIO_ALLOW_PLAINTEXT=1` (service spec PQC-12).
 5. **SSH and VPN:** OpenSSH 10.0 or later on both ends prefers a hybrid.
 6. **Backups** kept for years: encrypt with `BACKUP_PASSPHRASE_FILE` (AES-256), not an RSA or elliptic-curve gpg key.
 

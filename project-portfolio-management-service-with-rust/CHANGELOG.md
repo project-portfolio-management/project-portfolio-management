@@ -9,6 +9,13 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Added — TLS to the Fluvio broker (PQC-12, 2026-12-10)
+
+- `src/relay.rs`: `PROJECT_PORTFOLIO_MANAGEMENT_FLUVIO_TLS` (`verified` with the domain, CA, client certificate and key
+  file settings; `anonymous`; `off`) and `…_FLUVIO_ALLOW_PLAINTEXT`. Outside development, test and `container-dev` the
+  relay refuses to start against a plaintext broker unless allowed. **Behaviour change** for a deployment that relays to
+  Fluvio in plaintext: set one of the two. **Not verified:** no handshake with a Fluvio broker was run.
+
 ### Fixed — Plan, goal, and bulk-reparenting locking, merge UUID check, and OpenAPI `409` (2026-12-07)
 
 - `src/controllers/bulk.rs`: `update_row`'s reparenting branch now locks `plans` `FOR UPDATE` (`deleted_at IS NULL`) and

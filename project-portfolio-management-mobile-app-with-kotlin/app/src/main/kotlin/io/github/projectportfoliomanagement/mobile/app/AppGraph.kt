@@ -5,6 +5,7 @@ package io.github.projectportfoliomanagement.mobile.app
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.Snapshot
 import io.github.projectportfoliomanagement.mobile.api.Addresses
 import io.github.projectportfoliomanagement.mobile.api.ApiClient
 import io.github.projectportfoliomanagement.mobile.api.HttpTransport
@@ -23,6 +24,19 @@ class AppGraph(
     /** Where calls run; a test passes Dispatchers.Unconfined to run them in step. */
     val io: CoroutineContext = Dispatchers.IO,
 ) {
+    /**
+     * One lock for everything that begins or ends a session, shared with [session], so the tokens and what the screens
+     * read change together whichever thread asks: a screen on the main thread, or a call on [io] whose refresh was
+     * refused (AU-87).
+     */
+    private val lock = Any()
+
+    /**
+     * Runs [block] under [lock] and in one snapshot, so a screen never sees half of a change (signed out but the
+     * generation not yet bumped), and a write from a background thread is applied as a whole.
+     */
+    private fun <T> change(block: () -> T): T = synchronized(lock) { Snapshot.withMutableSnapshot(block) }
+
     var settings: ServerSettings? by mutableStateOf(settingsStore.load())
         private set
 
@@ -41,8 +55,12 @@ class AppGraph(
     var sessionGeneration: Long by mutableStateOf(0L)
         private set
 
-    /** The last redirect the activity received; the sign-in screen completes it. */
-    var redirect: String? by mutableStateOf(null)
+    private var lastRedirect: String? by mutableStateOf(null)
+
+    /** The last redirect the activity received; the sign-in screen completes it. Written under the lock, as the rest. */
+    var redirect: String?
+        get() = lastRedirect
+        set(value) = change { lastRedirect = value }
 
     /** The sign-in under way. Kept in memory only, so a process killed while the browser is open starts again. */
     @Volatile var pending: PendingAuthorization? = null
@@ -51,7 +69,13 @@ class AppGraph(
 
     // A refused refresh is recorded here, not by the screen that made the call: signing out replaces that screen, which
     // cancels it before it can read the answer.
-    val session = Session(tokenStore, { oidc() }, onSignedOut = { signedIn = false }, onRefused = { endSession() })
+    val session = Session(
+        tokenStore,
+        { oidc() },
+        onSignedOut = { change { signedIn = false } },
+        onRefused = { endSession() },
+        lock = lock,
+    )
 
     /** The OIDC client for the current settings, or null when no issuer is set. */
     @Synchronized
@@ -67,11 +91,11 @@ class AppGraph(
     val mayContinueWithoutSignIn: Boolean get() = settings?.let { Addresses.isDevelopment(it.serviceUrl) } == true
 
     /** Saves new settings. A change of service, issuer or client forgets the tokens: they belong to the old one. */
-    fun saveSettings(new: ServerSettings) {
+    fun saveSettings(new: ServerSettings) = change {
         val old = settings
         if (old == null || old.serviceUrl != new.serviceUrl || old.issuer != new.issuer || old.clientId != new.clientId) {
             pending = null
-            redirect = null
+            lastRedirect = null
             session.signOut()
             withoutSignIn = false
             sessionEnded = false
@@ -81,13 +105,13 @@ class AppGraph(
         settings = new
     }
 
-    fun signedIn(tokens: io.github.projectportfoliomanagement.mobile.auth.Tokens) {
+    fun signedIn(tokens: io.github.projectportfoliomanagement.mobile.auth.Tokens) = change {
         session.signedIn(tokens)
         sessionEnded = false
         signedIn = true
     }
 
-    fun continueWithoutSignIn() {
+    fun continueWithoutSignIn() = change {
         sessionEnded = false
         withoutSignIn = true
     }
@@ -96,16 +120,17 @@ class AppGraph(
      * MA-3 401: forget the tokens and ask the person to sign in again. [since] is [sessionGeneration] as it was when the
      * call was made: a call from a session already ended says nothing about the present one (AU-54).
      */
-    fun sessionExpired(since: Long) {
-        if (since != sessionGeneration) return
-        session.signOut()
-        endSession()
+    fun sessionExpired(since: Long) = change {
+        if (since == sessionGeneration) {
+            session.signOut()
+            endSession()
+        }
     }
 
     /** What the app drops when a session ends unasked; the sign-in screen then says so. */
-    private fun endSession() {
+    private fun endSession() = change {
         pending = null
-        redirect = null
+        lastRedirect = null
         withoutSignIn = false
         sessionEnded = true
         sessionGeneration++
@@ -113,12 +138,16 @@ class AppGraph(
 
     /** Sign out (MA-2): forgets the tokens and returns the provider's end-session URL, when it has one. Does network I/O. */
     fun signOut(): String? {
-        pending = null
-        redirect = null
-        val tokens = session.signOut()
-        withoutSignIn = false
-        sessionEnded = false
-        sessionGeneration++
+        val tokens = change {
+            pending = null
+            lastRedirect = null
+            val forgotten = session.signOut()
+            withoutSignIn = false
+            sessionEnded = false
+            sessionGeneration++
+            forgotten
+        }
+        // The network call is made with the lock let go.
         return runCatching { oidc()?.endSessionUrl(tokens) }.getOrNull()
     }
 }

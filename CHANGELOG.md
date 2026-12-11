@@ -18,6 +18,10 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 11 December
 
+- **Android: one lock and one snapshot for a change of session (AU-87).** Sign-in, sign-out, expiry, a refused refresh
+  and a change of server touched the screens' state from several threads with no common lock. They now share one
+  lock with the token store and apply as one snapshot. One of the two new tests failed before; the other passes on
+  the old code too. Not run on a device.
 - **iOS: settings that cannot be stored are not used (AU-103).** A failed write of the server settings was ignored and
   the app went on with settings that vanished at the next launch. It now stays on the screen, changes nothing and
   says so. View-model test. Not run in Xcode or a simulator; the alert has not been seen on a screen.

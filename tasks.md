@@ -4595,7 +4595,7 @@ links). Remaining verified items follow:
   or `lookup_failed()` is set; OpenAPI lists the `503`. Test
   `requests::privacy_lookup_failure::a_failed_lookup_under_import_answers_503_and_stores_nothing` (`500` before). Not
   shown: a lookup that fails part-way (after the first statement).
-- [ ] **AU-87 (S, Android) — Thread-safe Compose `MutableState` and session-generation locking (AU-54 follow-up).**
+- [x] **AU-87 (S, Android) — Thread-safe Compose `MutableState` and session-generation locking (AU-54 follow-up).** Done 2026-12-11 (Robolectric tests; not run on a device).
   In `AppGraph.kt` and `Session.kt`: synchronize `saveSettings`, `signedIn`, `continueWithoutSignIn`, `sessionExpired`,
   `signOut`, and `endSession` under one shared lock and wrap background-thread (`Dispatchers.IO`) Compose state
   mutations in `Snapshot.withMutableSnapshot`.

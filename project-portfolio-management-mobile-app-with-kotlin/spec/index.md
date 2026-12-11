@@ -37,6 +37,10 @@ back pops. The plan list and the task list read the first page the service answe
   exclude everything (`allowBackup="false"`, `backup_rules.xml`, `data_extraction_rules.xml`).
 - A token within 60 seconds of expiry is refreshed before a request; a failed refresh signs out.
 - Changing the service address, issuer or client ID forgets the tokens.
+- Whatever begins or ends a session (a sign-in, a sign-out, an expiry, a refused refresh, a change of server, a
+  redirect arriving) runs under one lock, shared by `AppGraph` and `Session`, and is applied to the screens' state as
+  one snapshot, so a screen never reads half of a change and a change made on a background thread is whole (AU-87).
+  Network calls are made with the lock let go.
 - The server settings (address, issuer, client ID, redirect URI) are not secrets and are kept in plain SharedPreferences.
 - HTTPS: the server screen refuses an `http://` address other than a development one, and
   `network_security_config.xml` permits cleartext only to `localhost`, `127.0.0.1` and `10.0.2.2`.

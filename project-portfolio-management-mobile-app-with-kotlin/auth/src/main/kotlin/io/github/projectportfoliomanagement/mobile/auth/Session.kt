@@ -33,8 +33,13 @@ public class Session(
     private val onSignedOut: () -> Unit = {},
     /** Runs, after [onSignedOut], when the provider refused the refresh: the session ended without being asked to. */
     private val onRefused: () -> Unit = {},
+    /**
+     * Guards the tokens and the generation. An owner that keeps state of its own in step with the session (the app's
+     * graph) passes its lock, so both change under one lock and neither order of taking two can deadlock (AU-87).
+     */
+    lock: Any = Any(),
 ) : AccessTokenSource {
-    private val stateLock = Any()
+    private val stateLock = lock
     private val refreshLock = Any()
     private var generation: Long = 0
 

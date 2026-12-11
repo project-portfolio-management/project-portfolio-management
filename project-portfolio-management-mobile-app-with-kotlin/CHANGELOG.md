@@ -2,6 +2,13 @@
 
 ## 0.1.0 (unreleased)
 
+Fixed (AU-87, 2026-12-11): session state was changed from the main thread and from background calls with no common
+lock, and as separate writes, so a screen could read "signed out" with the old session's generation, or a sign-in and a
+refused refresh could interleave. `AppGraph` and `Session` now share one lock, and each change is one Compose
+snapshot. Two tests: a reader thread never sees half of an expiry (failed before); eight threads signing in, expiring,
+signing out and changing server leave the flag and the token store agreeing (passed before too, so it shows no
+deadlock or crash, not the old fault). Not run on a device; no test drives a real refused refresh against a screen.
+
 Fixed (AU-102, 2026-12-11): the address check's answer stayed after the address was edited, so "ready" could be shown
 for an address never checked; a second check could be started while one ran, and the slower answer won. An edit now
 takes the answer away, a late answer is dropped, and the button is off while a check runs. Robolectric tests (the

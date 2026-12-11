@@ -4672,9 +4672,11 @@ links). Remaining verified items follow:
   userinfo, path, query, and fragment case; update `matcher/spec/index.md` (§8, §16),
   `matcher/agents/{normalization,matching-algorithm}.md`, `spec/06-functional-requirements.md` (FR-7 R-2), and
   `agents/matching.md` (reaches service on next matcher release).
-- [ ] **AU-98 (S, matcher) — Trim relationship target `plan_id` before token construction.**
+- [x] **AU-98 (S, matcher) — Trim relationship target `plan_id` before token construction.**
   In `matcher/src/matcher.rs` (`relationship_tokens` and `RelationKind::Custom`), trim whitespace before formatting the
   comparison token (`matcher/spec/index.md` §6).
+  **Done 2026-12-11:** in `relationship_tokens` and `relation_label`; the rule is in matcher spec §13.1. Unit test.
+  Reaches the service with the next matcher release.
 - [ ] **AU-99 (S, service) — Filter `GET /api/plans/bulk-jobs` by `requested_by` before `LIMIT 200`.**
   In `bulk::list_jobs`: push `AND requested_by = $actor` (or `AND requested_by IS NULL` when auth is off) for non-admin
   callers before `ORDER BY id DESC LIMIT 200`, with an index on `(entity, requested_by, id DESC)` and a real-token test

@@ -18,6 +18,9 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 11 December
 
+- **Matcher: a relationship's target id is trimmed before comparison (AU-98).** ` plan-1` and `plan-1` are now one
+  reference, as is a `Custom` relation's label with outer spaces. Unit test. The service uses the published matcher,
+  so it gets this with the next matcher release.
 - **CSV import reads each column as what it holds (AU-95).** A text column (`name`, `code`, `owner_org_id`,
   `owner_org_name`, `lead_ref`) is taken as written: before, outer spaces were trimmed and a value such as `[2026]`
   was parsed as JSON, so an exported plan did not come back the same. Other columns are trimmed as before. A

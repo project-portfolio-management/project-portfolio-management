@@ -451,7 +451,9 @@ fn timeframe_score(a: &Plan, b: &Plan, sigma: f64) -> Option<f64> {
 fn relationship_tokens(rels: &[PlanRelationship]) -> Vec<String> {
     rels.iter()
         .filter(|r| !r.plan_id.trim().is_empty())
-        .map(|r| format!("{}\u{1f}{}", relation_label(&r.relation), r.plan_id))
+        // The id is trimmed: the set folding trims only the ends of the whole token, so a space before the id
+        // made the same link two different tokens (AU-98).
+        .map(|r| format!("{}\u{1f}{}", relation_label(&r.relation), r.plan_id.trim()))
         .collect()
 }
 
@@ -467,7 +469,7 @@ fn relation_label(r: &RelationKind) -> String {
         RelationKind::SupersededBy => "SupersededBy".to_string(),
         RelationKind::SimilarTo => "SimilarTo".to_string(),
         RelationKind::RelatedTo => "RelatedTo".to_string(),
-        RelationKind::Custom(s) => format!("Custom:{s}"),
+        RelationKind::Custom(s) => format!("Custom:{}", s.trim()),
     }
 }
 
@@ -892,6 +894,31 @@ mod tests {
 
     // Pins relationships typed-set Jaccard: same (relation, id) agrees;
     // a different relation kind to the same id does not; strict-empty.
+    #[test]
+    fn a_relationship_token_ignores_white_space_around_its_id_and_custom_label() {
+        let link = |relation: RelationKind, id: &str| {
+            relationship_tokens(&[PlanRelationship {
+                relation,
+                plan_id: id.into(),
+            }])
+        };
+        assert_eq!(
+            link(RelationKind::DependsOn, " plan-1 "),
+            link(RelationKind::DependsOn, "plan-1")
+        );
+        assert_eq!(
+            link(RelationKind::Custom(" funds ".into()), "\tplan-1"),
+            link(RelationKind::Custom("funds".into()), "plan-1")
+        );
+        assert_eq!(
+            set_jaccard_strict(
+                &link(RelationKind::DependsOn, " plan-1"),
+                &link(RelationKind::DependsOn, "plan-1")
+            ),
+            Some(1.0)
+        );
+    }
+
     #[test]
     fn relationships_typed_set_jaccard() {
         let a = relationship_tokens(&[PlanRelationship {

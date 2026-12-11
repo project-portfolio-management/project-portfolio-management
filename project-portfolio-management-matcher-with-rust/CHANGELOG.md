@@ -17,6 +17,10 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ### Fixed
 
+- A relationship's `plan_id`, and a `Custom` relation's label, are compared with the white space around them removed.
+  Before, a space before the id made the same link two different tokens and lowered `relationships_score` (AU-98).
+  **Behaviour change:** that score can rise for such pairs. Unit test. Not done: the service gets this only when it
+  takes a matcher release.
 - A `parent_ref` of only white space or zero-width characters is now treated as unset, as an empty one already was;
   two such scored as the same parent (AU-43). **Behaviour change:** a blank against a real parent no longer scores 0.0,
   so that pair's score can rise. Unit test (failed before). Not done: the service gets this only when it takes a matcher

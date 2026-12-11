@@ -11,8 +11,10 @@
 //! `full` masking and soft-deleted rows need the *destructive* right. An
 //! import is a destructive named POST at the guard.
 //!
-//! **Imports go through the normal create / update path** (`create_and_emit`,
-//! `update_and_emit`), so events and audit are exactly as for a single request.
+//! **Imports go through the normal create / update path** (`create_in_tx`,
+//! `update_in_tx`), so events and audit are exactly as for a single request,
+//! and each row's outcome is recorded in `bulk_job_rows` in the same transaction,
+//! so a job that starts again after its worker died repeats no row (AU-88).
 //! Per-row **record-level stage policy is not applied to imports** — the
 //! background worker has no claims — which is why the whole import is a
 //! destructive action. One bad row never aborts the load; the counters always
@@ -570,6 +572,8 @@ async fn cancel_job(
     .execute(tx.conn())
     .await?;
     let (changed, kind) = if queued.rows_affected() == 1 {
+        // A job waiting to start again keeps the count of what its earlier run wrote (AU-88).
+        settle_counts(tx.conn(), job.pid).await?;
         (true, "bulk_job_cancelled")
     } else {
         let running = sqlx::query(
@@ -724,13 +728,7 @@ async fn job_errors(
     let errors: Vec<RowError> = text
         .lines()
         .filter_map(|l| serde_json::from_str::<serde_json::Value>(l).ok())
-        .map(|v| RowError {
-            row_number: usize::try_from(v["row_number"].as_u64().unwrap_or(0)).unwrap_or(0),
-            source_line: usize::try_from(v["source_line"].as_u64().unwrap_or(0)).unwrap_or(0),
-            field: v["field"].as_str().unwrap_or_default().to_string(),
-            code: code_of(v["code"].as_str().unwrap_or_default()),
-            message: v["message"].as_str().unwrap_or_default().to_string(),
-        })
+        .map(|v| row_error_of(&v))
         .collect();
     if p.format.as_deref() == Some("jsonl") {
         return Ok((
@@ -746,6 +744,17 @@ async fn job_errors(
         .into_response())
 }
 
+/// Reads one stored error record (a line of the error report, or an entry of `bulk_job_rows.row_errors`).
+fn row_error_of(v: &serde_json::Value) -> RowError {
+    RowError {
+        row_number: usize::try_from(v["row_number"].as_u64().unwrap_or(0)).unwrap_or(0),
+        source_line: usize::try_from(v["source_line"].as_u64().unwrap_or(0)).unwrap_or(0),
+        field: v["field"].as_str().unwrap_or_default().to_string(),
+        code: code_of(v["code"].as_str().unwrap_or_default()),
+        message: v["message"].as_str().unwrap_or_default().to_string(),
+    }
+}
+
 /// Map a stored error code back to its `'static` form.
 fn code_of(s: &str) -> &'static str {
     const CODES: &[&str] = &[
@@ -756,6 +765,8 @@ fn code_of(s: &str) -> &'static str {
         "search_unavailable",
         "unmapped_field",
         "conflict",
+        "not_found",
+        "moved",
         "internal",
     ];
     CODES
@@ -979,10 +990,24 @@ pub async fn run_sweep(ctx: &AppContext) -> Result<serde_json::Value> {
         queue_job(ctx, &j).await?;
         redispatched += 1;
     }
+    // A finished job's counts and error report were taken from its row records, which are then kept as long as its
+    // files are and no longer (AU-88).
+    let rows_cutoff = now
+        .checked_sub_signed(ttl())
+        .ok_or_else(|| Error::string("the retention cutoff is outside the range of dates"))?;
+    let job_rows_deleted = sqlx::query(
+        "DELETE FROM bulk_job_rows r USING bulk_jobs j
+         WHERE j.pid = r.job_pid AND j.status NOT IN ('queued', 'running') AND j.finished_at < $1",
+    )
+    .bind(rows_cutoff)
+    .execute(crate::db::pool(ctx))
+    .await?
+    .rows_affected();
     Ok(serde_json::json!({
         "artifacts_deleted": deleted,
         "jobs_requeued": requeued,
         "jobs_redispatched": redispatched,
+        "job_rows_deleted": job_rows_deleted,
     }))
 }
 
@@ -1018,7 +1043,9 @@ pub async fn run_job(ctx: &AppContext, job_pid: Uuid) -> Result<()> {
     };
     if let Err(JobErr(reason)) = outcome {
         // Only while this run still holds the lease: a job the sweep handed to another worker is that worker's to end.
-        sqlx::query(
+        // A failed import still counts the rows it wrote before it failed, in the same transaction (AU-88).
+        let mut tx = crate::db::begin(ctx).await?;
+        let failed = sqlx::query(
             "UPDATE bulk_jobs SET status = 'failed', failure_reason = $1, finished_at = $2, updated_at = $3,
                  result_artifact = NULL
              WHERE id = $4 AND status = 'running' AND claim_token = $5",
@@ -1028,8 +1055,13 @@ pub async fn run_job(ctx: &AppContext, job_pid: Uuid) -> Result<()> {
         .bind(stamp())
         .bind(job.id)
         .bind(job.claim_token)
-        .execute(crate::db::pool(ctx))
-        .await?;
+        .execute(tx.conn())
+        .await?
+        .rows_affected();
+        if failed == 1 {
+            settle_counts(tx.conn(), job.pid).await?;
+        }
+        tx.commit().await?;
     }
     Ok(())
 }
@@ -1102,6 +1134,101 @@ enum RowOutcome {
     Unchanged,
     /// The row was ambiguous or keyless and was held in the review queue instead of being written.
     Queued,
+    /// The row failed; its error records say why.
+    Failed,
+}
+
+impl RowOutcome {
+    /// The value stored in `bulk_job_rows.outcome`.
+    const fn as_str(&self) -> &'static str {
+        match self {
+            Self::Created => "created",
+            Self::Updated => "updated",
+            Self::Unchanged => "unchanged",
+            Self::Queued => "queued_for_review",
+            Self::Failed => "failed",
+        }
+    }
+}
+
+/// Records what the job did with one source row (AU-88), only while `run` still holds the job's lease. On a
+/// transaction, the record commits with the row's own writes or not at all, so a job that starts again neither
+/// repeats a recorded row nor skips an unwritten one. The job row is locked `FOR SHARE` until that transaction
+/// ends, so the sweep reclaims the job only after the row it is on has committed, and the next worker reads that
+/// row as recorded. Whether this call recorded it: `false` when the lease is gone or the row already has a record
+/// ([`lease_held`] tells which).
+async fn record_row<'e, E: sqlx::Executor<'e, Database = sqlx::Postgres>>(
+    db: E,
+    run: &ImportRun<'_>,
+    d: &Decoded,
+    outcome: &RowOutcome,
+    plan_pid: Option<Uuid>,
+    errors: &[RowError],
+) -> std::result::Result<bool, sqlx::Error> {
+    let recorded = sqlx::query(
+        "INSERT INTO bulk_job_rows (job_pid, row_number, outcome, plan_pid, row_errors)
+         SELECT j.pid, $2, $3, $4, $5 FROM bulk_jobs j
+         WHERE j.pid = $1 AND j.status = 'running' AND j.claim_token = $6
+         FOR SHARE OF j
+         ON CONFLICT (job_pid, row_number) DO NOTHING",
+    )
+    .bind(run.job_pid)
+    .bind(i32::try_from(d.row_number).unwrap_or(i32::MAX))
+    .bind(outcome.as_str())
+    .bind(plan_pid)
+    .bind(serde_json::json!(errors))
+    .bind(run.claim_token)
+    .execute(db)
+    .await?;
+    Ok(recorded.rows_affected() == 1)
+}
+
+/// Whether `run` still holds the job's lease.
+async fn lease_held<'e, E: sqlx::Executor<'e, Database = sqlx::Postgres>>(
+    db: E,
+    run: &ImportRun<'_>,
+) -> std::result::Result<bool, sqlx::Error> {
+    sqlx::query_scalar(
+        "SELECT EXISTS (SELECT 1 FROM bulk_jobs WHERE pid = $1 AND status = 'running' AND claim_token = $2)",
+    )
+    .bind(run.job_pid)
+    .bind(run.claim_token)
+    .fetch_one(db)
+    .await
+}
+
+/// [`record_row`] in the transaction of a row's own writes. A row that takes no record must not commit: the lease
+/// is gone ([`RowErr::Lost`]), or the row is already recorded ([`RowErr::Recorded`]).
+async fn record_written(
+    tx: &mut crate::db::Tx,
+    run: &ImportRun<'_>,
+    d: &Decoded,
+    outcome: &RowOutcome,
+    plan_pid: Option<Uuid>,
+) -> std::result::Result<(), RowErr> {
+    if record_row(tx.conn(), run, d, outcome, plan_pid, &[]).await? {
+        Ok(())
+    } else if lease_held(tx.conn(), run).await? {
+        Err(RowErr::Recorded)
+    } else {
+        Err(RowErr::Lost)
+    }
+}
+
+/// [`record_row`] for a row that wrote nothing (unchanged, or failed), outside any transaction. Whether the job is
+/// still this worker's: a row already recorded keeps its record, and only a lost lease is `false`.
+async fn record_alone(
+    ctx: &AppContext,
+    run: &ImportRun<'_>,
+    d: &Decoded,
+    outcome: &RowOutcome,
+    plan_pid: Option<Uuid>,
+    errors: &[RowError],
+) -> std::result::Result<bool, sqlx::Error> {
+    Ok(
+        record_row(crate::db::pool(ctx), run, d, outcome, plan_pid, errors).await?
+            || lease_held(crate::db::pool(ctx), run).await?,
+    )
 }
 
 /// The field of a row that names no plan the job may touch: a pid that names nothing, or anything in `hidden`.
@@ -1141,6 +1268,8 @@ struct ImportRun<'a> {
     actor: Option<&'a str>,
     /// The job.
     job_pid: Uuid,
+    /// The token of this worker's claim on the job; a row is recorded only while it is still the job's.
+    claim_token: Option<Uuid>,
     /// The plans hidden from whoever asked.
     hidden: std::collections::HashSet<Uuid>,
     /// The stages whose plans whoever asked reads in full; `None` for a job queued before this was recorded.
@@ -1159,6 +1288,9 @@ impl ImportRun<'_> {
 /// How many of the index's candidates, hidden ones not counted, an imported row is scored against.
 const IMPORT_CANDIDATE_LIMIT: usize = 50;
 
+/// Why a job stops when another worker has taken it.
+const LEASE_LOST: &str = "the job's lease was lost to another worker";
+
 /// Error from a single imported row, unified at [`process_row`]'s boundary.
 enum RowErr {
     /// A row-scoped validation/domain error naming its field and code.
@@ -1174,6 +1306,10 @@ enum RowErr {
     SearchUnavailable(String),
     /// An unexpected storage or framework error.
     Internal(String),
+    /// The job's lease is no longer this worker's.
+    Lost,
+    /// The row already has a record: it was written before, and is not written again.
+    Recorded,
 }
 
 impl RowErr {
@@ -1187,6 +1323,7 @@ impl RowErr {
             } => (field, code, message),
             Self::SearchUnavailable(message) => ("", "search_unavailable", message),
             Self::Internal(message) => ("", "internal", message),
+            Self::Lost | Self::Recorded => ("", "internal", LEASE_LOST.into()),
         };
         vec![row_error(d, field, code, message)]
     }
@@ -1249,14 +1386,59 @@ impl From<axa::model::ModelError> for JobErr {
     }
 }
 
-/// Fallible core of [`process_row`].
+/// The visible plans a keyless row matches, as the review queue shows them. An index that cannot be asked is an
+/// error, not "no match".
+async fn duplicate_hits(
+    ctx: &AppContext,
+    plan: &project_portfolio_management_matcher::Plan,
+    run: &ImportRun<'_>,
+) -> std::result::Result<Vec<serde_json::Value>, RowErr> {
+    let Some(index) = crate::search::engine() else {
+        return Err(RowErr::SearchUnavailable(
+            "the search index is unavailable, so duplicates cannot be checked".into(),
+        ));
+    };
+    // A title must not find a hidden plan here either: held or created, the answer is the one no match gives. They
+    // are dropped before the limit, so they take no place from a duplicate that is visible (AU-70).
+    let candidates = index
+        // Hidden plans can take at most as many places as there are of them.
+        .candidates(
+            plan,
+            super::plans::CHECK_DUPLICATES_CANDIDATE_SCAN
+                .min(IMPORT_CANDIDATE_LIMIT + run.hidden.len()),
+        )
+        .map_err(|e| RowErr::SearchUnavailable(e.to_string()))?;
+    let pids: Vec<Uuid> = candidates
+        .iter()
+        .filter_map(|s| Uuid::parse_str(s).ok())
+        .filter(|pid| !run.hidden.contains(pid))
+        .take(IMPORT_CANDIDATE_LIMIT)
+        .collect();
+    let rows = PlanModel::find_by_pids(ctx, &pids).await?;
+    let engine = MatchingEngine::new(MatchConfig::default());
+    let mut hits = Vec::new();
+    for r in &rows {
+        if let Ok(c) = r.to_plan() {
+            let m = engine.match_plans(plan, &c);
+            if m.is_match {
+                hits.push(
+                    serde_json::json!({ "pid": r.pid, "name": r.name, "score": m.score,
+                                              "confidence": format!("{:?}", m.confidence) }),
+                );
+            }
+        }
+    }
+    Ok(hits)
+}
+
+/// Fallible core of [`process_row`]. A row that succeeds is recorded here, in the transaction of its own writes.
 async fn process_row_inner(
     ctx: &AppContext,
     d: &Decoded,
     pid: Option<&str>,
     plan: &project_portfolio_management_matcher::Plan,
     run: &ImportRun<'_>,
-) -> std::result::Result<RowOutcome, RowErr> {
+) -> std::result::Result<(), RowErr> {
     if let Err(e) = super::plans::validate(plan) {
         return Err(RowErr::Row {
             field: "",
@@ -1289,10 +1471,14 @@ async fn process_row_inner(
         restored.phase = model.phase_to_keep();
         let plan = &restored;
         if serde_json::to_value(&current).ok() == serde_json::to_value(plan).ok() {
-            return Ok(RowOutcome::Unchanged);
+            let unchanged = RowOutcome::Unchanged;
+            return if record_alone(ctx, run, d, &unchanged, Some(model.pid), &[]).await? {
+                Ok(())
+            } else {
+                Err(RowErr::Lost)
+            };
         }
-        update_row(ctx, &model, &current, plan, run).await?;
-        return Ok(RowOutcome::Updated);
+        return update_row(ctx, d, &model, &current, plan, run).await;
     }
     if let Err(e) = super::plans::check_no_cycle(ctx, None, plan).await {
         return Err(RowErr::Row {
@@ -1303,42 +1489,9 @@ async fn process_row_inner(
     }
     // Keyless ⇒ the normal duplicate detection decides.
     if keys.is_empty() && run.on_keyless == "review" {
-        let Some(index) = crate::search::engine() else {
-            return Err(RowErr::SearchUnavailable(
-                "the search index is unavailable, so duplicates cannot be checked".into(),
-            ));
-        };
-        // A title must not find a hidden plan here either: held or created, the answer is the one no match gives. They
-        // are dropped before the limit, so they take no place from a duplicate that is visible (AU-70).
-        let candidates = index
-            // Hidden plans can take at most as many places as there are of them.
-            .candidates(
-                plan,
-                super::plans::CHECK_DUPLICATES_CANDIDATE_SCAN
-                    .min(IMPORT_CANDIDATE_LIMIT + run.hidden.len()),
-            )
-            .map_err(|e| RowErr::SearchUnavailable(e.to_string()))?;
-        let pids: Vec<Uuid> = candidates
-            .iter()
-            .filter_map(|s| Uuid::parse_str(s).ok())
-            .filter(|pid| !run.hidden.contains(pid))
-            .take(IMPORT_CANDIDATE_LIMIT)
-            .collect();
-        let rows = PlanModel::find_by_pids(ctx, &pids).await?;
-        let engine = MatchingEngine::new(MatchConfig::default());
-        let mut hits = Vec::new();
-        for r in &rows {
-            if let Ok(c) = r.to_plan() {
-                let m = engine.match_plans(plan, &c);
-                if m.is_match {
-                    hits.push(
-                        serde_json::json!({ "pid": r.pid, "name": r.name, "score": m.score,
-                                                  "confidence": format!("{:?}", m.confidence) }),
-                    );
-                }
-            }
-        }
+        let hits = duplicate_hits(ctx, plan, run).await?;
         if !hits.is_empty() {
+            let mut tx = crate::db::begin(ctx).await?;
             // The columns the insert set before SQ-1, no more.
             sqlx::query(
                 "INSERT INTO review_queue_items
@@ -1351,13 +1504,21 @@ async fn process_row_inner(
             .bind(serde_json::json!(hits))
             .bind(run.job_pid)
             .bind(i32::try_from(d.source_line).unwrap_or(i32::MAX))
-            .execute(crate::db::pool(ctx))
+            .execute(tx.conn())
             .await?;
-            return Ok(RowOutcome::Queued);
+            record_written(&mut tx, run, d, &RowOutcome::Queued, None).await?;
+            tx.commit().await?;
+            return Ok(());
         }
     }
-    streaming::create_and_emit(ctx, plan, run.actor).await?;
-    Ok(RowOutcome::Created)
+    // The plan, its event, its audit row and the row's record commit together, so a job that starts again after
+    // this point does not create the plan a second time (AU-88).
+    let mut tx = crate::db::begin(ctx).await?;
+    let model = streaming::create_in_tx(&mut tx, plan, run.actor).await?;
+    record_written(&mut tx, run, d, &RowOutcome::Created, Some(model.pid)).await?;
+    tx.commit().await?;
+    streaming::after_create_commit(&model, plan, run.actor).await;
+    Ok(())
 }
 
 /// Writes an imported row over a stored plan. A row that changes the parent is checked and written under the
@@ -1365,6 +1526,7 @@ async fn process_row_inner(
 /// deletion state stay consistent (AU-80).
 async fn update_row(
     ctx: &AppContext,
+    d: &Decoded,
     model: &PlanModel,
     current: &project_portfolio_management_matcher::Plan,
     raw_plan: &project_portfolio_management_matcher::Plan,
@@ -1411,6 +1573,7 @@ async fn update_row(
         }
         let plan = prepare(&locked)?;
         let updated = streaming::update_in_tx(&mut tx, locked, &plan, run.actor).await?;
+        record_written(&mut tx, run, d, &RowOutcome::Updated, Some(updated.pid)).await?;
         tx.commit().await?;
         streaming::after_update_commit(&updated, &plan, run.actor).await;
         return Ok(());
@@ -1431,22 +1594,136 @@ async fn update_row(
         .await
         .map_err(cycle)?;
     let updated = streaming::update_in_tx(&mut tx, locked, &plan, run.actor).await?;
+    record_written(&mut tx, run, d, &RowOutcome::Updated, Some(updated.pid)).await?;
     tx.commit().await?;
     streaming::after_update_commit(&updated, &plan, run.actor).await;
     Ok(())
 }
 
-/// Validates, matches and applies one imported row through the normal create/update path, so events and audit match a single request. Returns the outcome or the row errors; a pid naming no live plan is an error, never a silent create. A row that reaches a plan in `hidden` gets the error of one that matched nothing.
+/// Validates, matches and applies one imported row through the normal create/update path, so events and audit match a
+/// single request, and records what became of it (AU-88). A pid naming no live plan is an error, never a silent
+/// create. A row that reaches a plan in `hidden` gets the error of one that matched nothing. A row's own failure is
+/// recorded and the job goes on; only losing the job to another worker, or failing to record, stops it.
 async fn process_row(
     ctx: &AppContext,
     d: &Decoded,
     pid: Option<&str>,
     plan: &project_portfolio_management_matcher::Plan,
     run: &ImportRun<'_>,
-) -> std::result::Result<RowOutcome, Vec<RowError>> {
-    process_row_inner(ctx, d, pid, plan, run)
-        .await
-        .map_err(|e| e.into_errors(d))
+) -> std::result::Result<(), JobErr> {
+    let errors = match process_row_inner(ctx, d, pid, plan, run).await {
+        Ok(()) | Err(RowErr::Recorded) => return Ok(()),
+        Err(RowErr::Lost) => return Err(JobErr(LEASE_LOST.into())),
+        Err(e) => e.into_errors(d),
+    };
+    // No transaction is open here: the row's own was rolled back. A row already recorded is one whose commit
+    // landed though it reported a failure, and its record stands.
+    if record_alone(ctx, run, d, &RowOutcome::Failed, None, &errors).await? {
+        Ok(())
+    } else {
+        Err(JobErr(LEASE_LOST.into()))
+    }
+}
+
+/// The rows of this job already recorded, and the plan the last of them wrote. Empty for a job running for the
+/// first time.
+async fn recorded_rows(
+    ctx: &AppContext,
+    job_pid: Uuid,
+) -> std::result::Result<(std::collections::HashSet<usize>, Option<Uuid>), JobErr> {
+    let rows: Vec<(i32, String, Option<Uuid>)> = sqlx::query_as(
+        "SELECT row_number, outcome, plan_pid FROM bulk_job_rows WHERE job_pid = $1 ORDER BY row_number",
+    )
+    .bind(job_pid)
+    .fetch_all(crate::db::pool(ctx))
+    .await?;
+    let last_written = rows
+        .iter()
+        .rev()
+        .filter(|(_, outcome, _)| outcome == "created" || outcome == "updated")
+        .find_map(|(_, _, plan)| *plan);
+    let done = rows
+        .iter()
+        .filter_map(|(n, _, _)| usize::try_from(*n).ok())
+        .collect();
+    Ok((done, last_written))
+}
+
+/// Puts the last plan an earlier run of the job wrote into the search index again: that run may have died between
+/// the row's commit and its indexing. Rows are written and indexed one after another, so no earlier row can be
+/// owed. A plan deleted since is left out.
+async fn reindex_last_written(
+    ctx: &AppContext,
+    last: Option<Uuid>,
+) -> std::result::Result<(), JobErr> {
+    let Some(pid) = last else { return Ok(()) };
+    for model in PlanModel::find_by_pids(ctx, &[pid]).await? {
+        if let Ok(plan) = model.to_plan() {
+            streaming::index_best_effort(model.pid, &plan).await;
+        }
+    }
+    Ok(())
+}
+
+/// Writes an import job's counts from its recorded rows, for a job that ends without finishing (failed, or cancelled
+/// while it waited to start again): what an earlier run wrote is still counted. Such a job has no error report.
+async fn settle_counts<'e, E: sqlx::Executor<'e, Database = sqlx::Postgres>>(
+    db: E,
+    job_pid: Uuid,
+) -> std::result::Result<(), sqlx::Error> {
+    sqlx::query(
+        "UPDATE bulk_jobs j
+         SET rows_total = t.total, rows_created = t.created, rows_updated = t.updated,
+             rows_unchanged = t.unchanged, rows_queued_for_review = t.queued, rows_failed = t.failed
+         FROM (SELECT COUNT(*) AS total,
+                      COUNT(*) FILTER (WHERE outcome = 'created') AS created,
+                      COUNT(*) FILTER (WHERE outcome = 'updated') AS updated,
+                      COUNT(*) FILTER (WHERE outcome = 'unchanged') AS unchanged,
+                      COUNT(*) FILTER (WHERE outcome = 'queued_for_review') AS queued,
+                      COUNT(*) FILTER (WHERE outcome = 'failed') AS failed
+               FROM bulk_job_rows WHERE job_pid = $1) t
+         WHERE j.pid = $1 AND j.kind = 'import'",
+    )
+    .bind(job_pid)
+    .execute(db)
+    .await?;
+    Ok(())
+}
+
+/// The job's counters and error records, read from its recorded rows, so they are the same whichever run of the job
+/// processed a row (AU-88).
+async fn tally(
+    ctx: &AppContext,
+    job_pid: Uuid,
+) -> std::result::Result<(Counters, Vec<RowError>), JobErr> {
+    let counts: Vec<(String, i64)> = sqlx::query_as(
+        "SELECT outcome, COUNT(*) FROM bulk_job_rows WHERE job_pid = $1 GROUP BY outcome ORDER BY outcome",
+    )
+    .bind(job_pid)
+    .fetch_all(crate::db::pool(ctx))
+    .await?;
+    let mut c = Counters::default();
+    for (outcome, n) in counts {
+        c.total += n;
+        match outcome.as_str() {
+            "created" => c.created += n,
+            "updated" => c.updated += n,
+            "unchanged" => c.unchanged += n,
+            "queued_for_review" => c.queued_for_review += n,
+            _ => c.failed += n,
+        }
+    }
+    let failed: Vec<(serde_json::Value,)> = sqlx::query_as(
+        "SELECT row_errors FROM bulk_job_rows WHERE job_pid = $1 AND outcome = 'failed' ORDER BY row_number",
+    )
+    .bind(job_pid)
+    .fetch_all(crate::db::pool(ctx))
+    .await?;
+    let errors = failed
+        .iter()
+        .flat_map(|(v,)| v.as_array().into_iter().flatten().map(row_error_of))
+        .collect();
+    Ok((c, errors))
 }
 
 /// Records the terminal state of a job: status derived from the counters, progress 100, counters, omitted count, result/error artifacts and finish time.
@@ -1522,7 +1799,7 @@ async fn set_progress(
     if heartbeat(ctx, job.pid, job.claim_token, percent).await? {
         Ok(())
     } else {
-        Err(JobErr("the job's lease was lost to another worker".into()))
+        Err(JobErr(LEASE_LOST.into()))
     }
 }
 
@@ -1608,42 +1885,40 @@ async fn run_import(ctx: &AppContext, job: &bulk_jobs::Model) -> std::result::Re
         on_keyless: &on_keyless,
         actor: job.requested_by.as_deref(),
         job_pid: job.pid,
+        claim_token: job.claim_token,
         hidden: hidden_of(job),
         unmasked_stages: serde_json::from_value(job.params["unmasked_stages"].clone())
             .unwrap_or_default(),
     };
-    let mut counters = Counters::default();
-    let mut errors: Vec<RowError> = Vec::new();
+    // A job that starts again (its worker died, and the sweep re-queued it) takes up after the rows already
+    // recorded: each was recorded in the transaction that wrote it, so none is written twice (AU-88).
+    let (done, last_written) = recorded_rows(ctx, job.pid).await?;
+    reindex_last_written(ctx, last_written).await?;
     let total_rows = i64::try_from(decoded.len()).unwrap_or(i64::MAX);
     let mut cancelled = cancel_requested(ctx, job.pid).await;
     for (n, d) in decoded.iter().enumerate() {
         if cancelled {
             break;
         }
-        counters.total += 1;
-        match &d.result {
-            Err(errs) => {
-                counters.failed += 1;
-                errors.extend(errs.iter().cloned());
-            }
-            Ok((pid, plan)) => match process_row(ctx, d, pid.as_deref(), plan, &run).await {
-                Ok(RowOutcome::Created) => counters.created += 1,
-                Ok(RowOutcome::Updated) => counters.updated += 1,
-                Ok(RowOutcome::Unchanged) => counters.unchanged += 1,
-                Ok(RowOutcome::Queued) => counters.queued_for_review += 1,
+        if !done.contains(&d.row_number) {
+            match &d.result {
                 Err(errs) => {
-                    counters.failed += 1;
-                    errors.extend(errs);
+                    if !record_alone(ctx, &run, d, &RowOutcome::Failed, None, errs).await? {
+                        return Err(JobErr(LEASE_LOST.into()));
+                    }
                 }
-            },
+                Ok((pid, plan)) => process_row(ctx, d, pid.as_deref(), plan, &run).await?,
+            }
         }
         // Each row is complete before the next begins, so stopping here leaves no
         // half-written row. Look at the cancel flag every few rows, and say how far we are.
         if (n + 1) % bulk::CANCEL_CHECK_EVERY == 0 {
-            set_progress(ctx, job, bulk::progress_percent(counters.total, total_rows)).await?;
+            let reached = i64::try_from(n + 1).unwrap_or(i64::MAX);
+            set_progress(ctx, job, bulk::progress_percent(reached, total_rows)).await?;
             cancelled = cancel_requested(ctx, job.pid).await;
         }
     }
+    let (counters, errors) = tally(ctx, job.pid).await?;
     debug_assert!(counters.reconciles());
     let error_artifact = if errors.is_empty() {
         None

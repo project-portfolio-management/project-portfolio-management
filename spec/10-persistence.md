@@ -198,7 +198,8 @@ severity, etc. is relational), which is why they are *not* in the JSONB
 
 ### 10.4 Bulk import / export — `bulk_jobs`
 
-Async bulk operations (§9.6) add one table, `bulk_jobs`, per the
+Async bulk operations (§9.6) add `bulk_jobs` (and `bulk_job_rows`, an import's per-row
+outcomes: bulk import/export §5.2), per the
 family-wide schema in
 [bulk import/export §3](bulk-import-export.md) — the
 canonical column list lives there and is **not** restated. It tracks

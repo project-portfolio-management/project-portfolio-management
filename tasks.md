@@ -4593,11 +4593,19 @@ links). Remaining verified items follow:
 
 ### High-priority findings from the 7 December audit
 
-- [ ] **AU-88 (M, service, high) — Crash-safe per-row bulk import outcome recording and resume.**
+- [x] **AU-88 (M, service, high) — Crash-safe per-row bulk import outcome recording and resume.**
   New migration adding `bulk_job_rows` (`UNIQUE (job_pid, row_number)`, `outcome`, `plan_pid`, `row_errors`); persist
   each row's outcome in the same transaction as `streaming::create_in_tx` / `update_in_tx` / `review_queue_items`,
   skip recorded rows on resume (re-ensuring search indexing), and derive terminal `Counters` and `error_artifact` from
   `bulk_job_rows` (`spec/bulk-import-export.md` §4–§5).
+  **Done 2026-12-10:** migration `20261210000127_bulk_job_rows`; every outcome is recorded in its row's transaction
+  (`record_row`) and only under the worker's own claim, with the job row share-locked, so a worker that lost its
+  lease writes nothing more; a job that starts again skips recorded rows and indexes the last written plan again;
+  `tally` reads the counts and errors; a failed or cancelled-while-waiting job keeps its counts; and the sweep deletes
+  a finished job's records after the artifact expiry. Test `requests::bulk::a_job_whose_worker_died_takes_up_after_the_rows_it_recorded` (a
+  trigger stops the worker after ten rows). Not shown: the test against the old code (no table there), a process
+  killed for real, a stalled worker waking beside its replacement; the in-memory event of a row committed just before
+  the death is not published again.
 - [x] **AU-89 (S, UI, high) — Stable `Idempotency-Key` across retries of one intended import.**
   In `src/lib/jobs-view.ts`, `src/lib/api/ppm.ts` (`startImport`), and `src/routes/jobs/+page.svelte`: retain one
   `Idempotency-Key` across network/timeout/`5xx`/`408`/`429` failures and repeated submits of the same

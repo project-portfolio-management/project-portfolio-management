@@ -18,6 +18,23 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 10 December
 
+- **An import that starts again repeats no row (AU-88).** New table `bulk_job_rows` (migration
+  `20261210000127`): each row's outcome is recorded in the transaction of the row's own writes, a re-queued job skips
+  the recorded rows and indexes the last written plan again, and the counts and error report are read from the records.
+  A record is written only under the worker's own claim (the job row is share-locked for the row's transaction), so a
+  worker that lost its lease writes no further row; a failed job, and one cancelled while waiting to start again, keep
+  the counts of the rows they wrote. Before, a
+  job re-run after its worker died created every keyless `on_keyless=create` row a second time and lost the first
+  run's errors. A created row's audit row now shares its transaction on the in-memory event transport too. The error
+  report keeps the codes `not_found` and `moved` (they were rewritten to `internal`). The sweep deletes a finished
+  job's records after the artifact expiry. Request test with the worker stopped by a database trigger after ten rows.
+  Not done: the test could not run against the old code (it has no such table); a process killed for real, and a
+  stalled worker waking beside the one that replaced it, are not shown by a test; on the in-memory event transport a
+  row committed just before the worker died publishes no event (the outbox transport is not affected); a failed job
+  has counts but no error report, and no test ends a job `failed` after rows were written; the sweep waits for a row
+  transaction that holds the job's share lock, with no lock timeout; a stalled worker that wakes may index its last
+  row's older copy over a newer one until the plan's next write. Review (Rust and database reviewers): the lease check, the re-indexing bound and the
+  counts of unfinished jobs came from it.
 - **An import keeps its key across retries (AU-89).** The `/jobs` page sends one `Idempotency-Key` per intended import
   (file choice and options) across failures that may be the same request again, and rotates it on a new choice or a
   definite refusal. Before, a retry after the first request finished sent a fresh key and could start a second job.

@@ -88,8 +88,9 @@ Handing a job to the queue sets `dispatched_at`. A `queued` job without it (the
 hand-off failed after the job row committed) is handed over again by a keyed
 import replay, and the sweep hands over every `queued` job with no
 `dispatched_at` or one waiting past the lease (`jobs_redispatched`); a second
-hand-off is safe, as the claim has one winner (AU-93). Re-running is safe because the row
-pipeline is idempotent (§5).
+hand-off is safe, as the claim has one winner (AU-93). Re-running is safe because each
+row's outcome is recorded with the row's own writes, and a job that starts again
+skips the rows already recorded (§5.2, AU-88).
 
 ## 5. The per-row import pipeline
 
@@ -141,6 +142,43 @@ Resolution endpoints (small, follow-on): `GET /api/plans/review-queue`,
 the existing `merge_plans`), `POST .../{pid}/reject`. Reviewing is
 `Action::Write`; confirming-as-merge is `Destructive`.
 
+### 5.2 `bulk_job_rows`: what became of each row (AU-88)
+
+A keyed row is idempotent, but a keyless row created with `on_keyless=create`
+is not, and a job's counts and error report used to live only in the worker's
+memory. So each row's outcome is a record, written in the **same transaction**
+as the row's own writes (the plan, its event and its audit row; or the
+review-queue item), or alone for a row that writes nothing (`unchanged`,
+`failed`).
+
+| Column | Notes |
+|---|---|
+| `job_pid`, `row_number` | **`UNIQUE (job_pid, row_number)`**: a row is recorded once |
+| `outcome` | `created` \| `updated` \| `unchanged` \| `queued_for_review` \| `failed` |
+| `plan_pid` | the plan the row created, updated or matched; null otherwise |
+| `row_errors` | jsonb: the row's error records (§6), which carry no source value |
+
+- A job that starts again (its worker died and the sweep re-queued it) reads its
+  records, puts the last plan they name into the search index again (the worker
+  may have died between a commit and its indexing), skips every recorded row,
+  and goes on from the first row with no record.
+- A record is written only while the worker's `claim_token` is still the
+  job's, and the job row is locked `FOR SHARE` until the row's transaction
+  ends. A worker whose lease the sweep has taken therefore writes nothing more:
+  its transaction rolls back and it stops, and the worker that holds the lease
+  goes on. The sweep's reclaim waits for a row in flight to commit, so the next
+  worker reads that row as recorded. A row found already recorded under a lease
+  still held is left as recorded, and is not written again.
+- Only the last plan an earlier run wrote is indexed again: rows are written
+  and indexed one after another, so no earlier row can be owed.
+- The terminal counts and the error report are read from these records, so they
+  cover the whole file whichever run processed a row. A job that ends `failed`,
+  or is cancelled while it waits to start again, keeps the counts of its
+  recorded rows and has no error report; its `rows_omitted` is not known (the
+  file was not read again) and stays 0.
+- The sweep deletes the records of a job that finished longer ago than the
+  artifact TTL (`job_rows_deleted`); the counts stay on the job row.
+
 ## 6. The per-row error report
 
 Downloadable as CSV or JSONL, one record per failed row:
@@ -151,7 +189,8 @@ Downloadable as CSV or JSONL, one record per failed row:
   the physical line (they differ for multi-line CSV cells and for the
   CSV header).
 - `code` is a stable machine string (`decode`, `validation`, `cycle`,
-  `forbidden`, `search_unavailable`, `unmapped_field`, `conflict`);
+  `forbidden`, `search_unavailable`, `unmapped_field`, `conflict`,
+  `unknown_pid`, `not_found`, `moved`, `internal`);
   `message` is for people. `field` may be empty for a whole-row failure.
 - A row can produce several records (one per bad field).
 - Counts reconcile (§2 invariant); a test asserts it.
@@ -227,6 +266,10 @@ Integration tests (Postgres, in the existing DB-gated suite):
 6. Plus: `Idempotency-Key` replay returns the same job; an unreadable
    plan is omitted and counted; a gate-locked plan update is an error
    row; the lease sweep re-queues a stale `running` job.
+7. **A job whose worker died repeats no row** — an import of keyless rows
+   is stopped after ten rows, re-queued by the sweep and finished by a second
+   run: every plan exists once, and the counts and error report are those of
+   the whole file (AU-88).
 
 ## 11. Delivery order
 

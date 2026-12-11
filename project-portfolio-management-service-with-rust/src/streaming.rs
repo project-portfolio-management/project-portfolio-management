@@ -356,7 +356,7 @@ async fn audit_best_effort(
 /// The index write takes the writer lock and commits (an fsync), so it runs on the blocking pool,
 /// not on an async worker (CQ-10). The request still waits for it, so a plan is searchable as soon
 /// as its create answers, as before.
-async fn index_best_effort(pid: Uuid, plan: &Plan) {
+pub(crate) async fn index_best_effort(pid: Uuid, plan: &Plan) {
     let Some(engine) = crate::search::engine() else {
         return;
     };

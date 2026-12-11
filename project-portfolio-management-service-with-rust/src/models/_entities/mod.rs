@@ -32,6 +32,7 @@ pub mod budget_lines;
 pub mod buffer_plans;
 pub mod buffer_recovery_actions;
 pub mod buffer_snapshots;
+pub mod bulk_job_rows;
 pub mod bulk_jobs;
 pub mod business_case_targets;
 pub mod canvas_items;

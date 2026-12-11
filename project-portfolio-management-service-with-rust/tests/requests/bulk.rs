@@ -489,8 +489,14 @@ async fn a_job_can_be_cancelled_keeps_what_it_finished_and_progress_never_goes_b
         assert_eq!(audits("bulk_job_cancelled").await, 1, "audited once");
 
         // A running job notices between rows, ends cancelled, keeps and counts what it did.
-        // (Re-queue the finished import with the cancel flag already raised.)
+        // (Re-queue the finished import with the cancel flag already raised, and without its row records, which
+        // would otherwise say every row is done: AU-88.)
         let plans_before = plan_count(&request).await;
+        sqlx::query("DELETE FROM bulk_job_rows WHERE job_pid = $1::uuid")
+            .bind(&id)
+            .execute(project_portfolio_management::db::pool(&ctx))
+            .await
+            .unwrap();
         sqlx::raw_sql(sqlx::AssertSqlSafe(format!(
             "UPDATE bulk_jobs SET status='queued', rows_total=0, rows_created=0, rows_updated=0, rows_unchanged=0, rows_queued_for_review=0, rows_failed=0, finished_at=NULL, cancel_requested_at=now() WHERE pid='{id}'"
         ))).execute(project_portfolio_management::db::pool(&ctx)).await.unwrap();
@@ -706,6 +712,147 @@ async fn a_job_whose_hand_off_failed_is_handed_over_again() {
         let swept = project_portfolio_management::controllers::bulk::run_sweep(&ctx).await.unwrap();
         assert!(swept["jobs_redispatched"].as_u64().unwrap() >= 1, "{swept}");
         assert_eq!(job(&request, &id).await["status"], "completed");
+    })
+    .await;
+    unsafe { std::env::remove_var("PROJECT_PORTFOLIO_MANAGEMENT_ARTIFACT_DIR") };
+}
+
+/// Starts an import whose worker dies at its first heartbeat, after ten rows: no write of the running job lands, not
+/// the heartbeat and not the note that the job failed, so the job is left `running` as a killed process leaves it
+/// (AU-88). The trigger fires only for a job whose key starts `au88-`.
+async fn import_whose_worker_dies(
+    request: &axum_test::TestServer,
+    ctx: &axa::AppContext,
+    body: &str,
+    key: &str,
+) {
+    let db = project_portfolio_management::db::pool(ctx);
+    let drop_fault = "DROP TRIGGER IF EXISTS au88_worker_dies ON bulk_jobs";
+    // A trigger a panicking earlier run left behind is replaced.
+    sqlx::query(drop_fault).execute(db).await.unwrap();
+    sqlx::query(
+        "CREATE OR REPLACE FUNCTION au88_worker_dies() RETURNS trigger LANGUAGE plpgsql AS $$
+         BEGIN RAISE EXCEPTION 'the worker died (AU-88 test)'; END $$",
+    )
+    .execute(db)
+    .await
+    .unwrap();
+    sqlx::query(
+        "CREATE TRIGGER au88_worker_dies BEFORE UPDATE ON bulk_jobs FOR EACH ROW
+         WHEN (OLD.status = 'running' AND OLD.idempotency_key LIKE 'au88-%') EXECUTE FUNCTION au88_worker_dies()",
+    )
+    .execute(db)
+    .await
+    .unwrap();
+    let _ = import(request, "jsonl", body, Some(key), "create").await;
+    sqlx::query(drop_fault).execute(db).await.unwrap();
+    sqlx::query("DROP FUNCTION IF EXISTS au88_worker_dies()")
+        .execute(db)
+        .await
+        .unwrap();
+}
+
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (DB_URL); run with `cargo test -- --ignored`"]
+async fn a_job_whose_worker_died_takes_up_after_the_rows_it_recorded() {
+    super::isolate_search_index();
+    let dir = tempfile::tempdir().expect("tempdir");
+    // SAFETY: `#[serial]` — nothing else runs while this is set.
+    unsafe { std::env::set_var("PROJECT_PORTFOLIO_MANAGEMENT_ARTIFACT_DIR", dir.path()) };
+    request::<App, _, _>(|request, ctx| async move {
+        let db = project_portfolio_management::db::pool(&ctx);
+        let tag = uuid::Uuid::new_v4().simple().to_string();
+        // Twelve keyless rows, created without duplicate detection: nothing but the row records can tell a second
+        // run that a row is already written. The thirteenth cannot be decoded.
+        let mut rows: Vec<String> = (1..=12)
+            .map(|n| json!({ "kind": "Project", "name": format!("Resumed {tag} plan {n:02}") }).to_string())
+            .collect();
+        rows.push("not json".into());
+        let body = rows.join("\n");
+        let plans = |db| {
+            let like = format!("Resumed {tag} plan %");
+            async move {
+                sqlx::query_scalar::<_, i64>("SELECT COUNT(*) FROM plans WHERE name LIKE $1")
+                    .bind(like)
+                    .fetch_one(db)
+                    .await
+                    .unwrap()
+            }
+        };
+        let key = format!("au88-{tag}");
+        import_whose_worker_dies(&request, &ctx, &body, &key).await;
+        let (pid, status): (uuid::Uuid, String) =
+            sqlx::query_as("SELECT pid, status FROM bulk_jobs WHERE idempotency_key = $1")
+                .bind(&key)
+                .fetch_one(db)
+                .await
+                .unwrap();
+        assert_eq!(status, "running", "the dead worker left the job running");
+        assert_eq!(plans(db).await, 10, "ten rows were written before the worker died");
+        let recorded = |db| async move {
+            sqlx::query_scalar::<_, i64>("SELECT COUNT(*) FROM bulk_job_rows WHERE job_pid = $1")
+                .bind(pid)
+                .fetch_one(db)
+                .await
+                .unwrap()
+        };
+        assert_eq!(recorded(db).await, 10, "each with its record");
+
+        // Its lease runs out; the sweep hands the job to a new worker, which the test profile runs at once.
+        sqlx::query("UPDATE bulk_jobs SET updated_at = NOW() - INTERVAL '5 hours' WHERE pid = $1")
+            .bind(pid)
+            .execute(db)
+            .await
+            .unwrap();
+        let swept = project_portfolio_management::controllers::bulk::run_sweep(&ctx).await.unwrap();
+        assert!(swept["jobs_requeued"].as_u64().unwrap() >= 1, "{swept}");
+        let st = job(&request, &pid.to_string()).await;
+        assert_eq!(st["status"], "completed_with_errors", "{st}");
+        assert_eq!(plans(db).await, 12, "no row was written twice, and none was left out");
+        // The counts are those of the whole file, though this run wrote two of its rows.
+        let c = &st["counts"];
+        assert_eq!(c["total"], 13, "{st}");
+        assert_eq!(c["created"], 12, "{st}");
+        assert_eq!(c["failed"], 1, "{st}");
+        assert_eq!(recorded(db).await, 13);
+        let report = request
+            .get(&format!("/api/plans/bulk-jobs/{pid}/errors?format=jsonl"))
+            .await
+            .text();
+        assert_eq!(report.lines().count(), 1, "{report}");
+        assert!(report.contains("\"row_number\":13"), "{report}");
+        // Every plan it wrote can be found, whichever run wrote it.
+        let found: Value = request.get(&format!("/api/plans/search?q=Resumed%20{tag}&limit=50")).await.json();
+        assert_eq!(found.as_array().map(Vec::len), Some(12), "{found}");
+
+        // Once the job's files have expired, the sweep removes its row records too; the counts stay on the job.
+        sqlx::query("UPDATE bulk_jobs SET finished_at = NOW() - INTERVAL '90 days' WHERE pid = $1")
+            .bind(pid)
+            .execute(db)
+            .await
+            .unwrap();
+        let swept = project_portfolio_management::controllers::bulk::run_sweep(&ctx).await.unwrap();
+        assert!(swept["job_rows_deleted"].as_u64().unwrap() >= 13, "{swept}");
+        assert_eq!(recorded(db).await, 0);
+        assert_eq!(job(&request, &pid.to_string()).await["counts"]["created"], 12);
+
+        // A job cancelled while it waits to start again still counts what its dead worker wrote.
+        let key = format!("au88-{tag}-cancelled");
+        import_whose_worker_dies(&request, &ctx, &body.replace("Resumed", "Stopped"), &key).await;
+        let waiting: uuid::Uuid = sqlx::query_scalar(
+            "UPDATE bulk_jobs SET status = 'queued', claim_token = NULL WHERE idempotency_key = $1 RETURNING pid",
+        )
+        .bind(&key)
+        .fetch_one(db)
+        .await
+        .unwrap();
+        let r: Value = request.post(&format!("/api/plans/bulk-jobs/{waiting}/cancel")).await.json();
+        assert_eq!(r["status"], "cancelled", "{r}");
+        let st = job(&request, &waiting.to_string()).await;
+        assert_eq!(st["counts"]["created"], 10, "{st}");
+        assert_eq!(st["counts"]["total"], 10, "{st}");
+        assert_eq!(st["reconciles"], true, "{st}");
     })
     .await;
     unsafe { std::env::remove_var("PROJECT_PORTFOLIO_MANAGEMENT_ARTIFACT_DIR") };

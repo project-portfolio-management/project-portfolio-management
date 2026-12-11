@@ -385,7 +385,10 @@ describe("PpmClient discussion paths (NC-1 slice 5, LT-4, LT-5, RM-3)", () => {
         const url = String(input);
         const method = init?.method ?? "GET";
         calls.push({ url, method, init });
-        if (method === "GET" && /\/api\/(comments|attachments)\?/.test(url)) {
+        if (
+          method === "GET" &&
+          /\/api\/(comments|attachments|reports)\?/.test(url)
+        ) {
           const second = url.includes("cursor=");
           return new Response(JSON.stringify([{ pid: second ? "b" : "a" }]), {
             status: 200,
@@ -426,6 +429,15 @@ describe("PpmClient discussion paths (NC-1 slice 5, LT-4, LT-5, RM-3)", () => {
       "/api/comments?subject_kind=task&subject_pid=t1&cursor=c2",
       "/api/attachments?subject_kind=task&subject_pid=t1",
       "/api/attachments?subject_kind=task&subject_pid=t1&cursor=c2",
+    ]);
+  });
+
+  it("reads every page of saved reports (AU-100)", async () => {
+    const { ppm, calls } = pagedClient();
+    expect((await ppm.listReports()).map((r) => r.pid)).toEqual(["a", "b"]);
+    expect(calls.map((c) => c.url.replace("http://svc", ""))).toEqual([
+      "/api/reports?limit=500",
+      "/api/reports?limit=500&cursor=c2",
     ]);
   });
 

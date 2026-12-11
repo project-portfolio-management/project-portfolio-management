@@ -172,7 +172,7 @@ match breakdown).
 /proposals                   work-intake proposal pipeline
 /roadmap                     ideas and proposals on an impact / effort
                              matrix and in Now / Next / Later (NC-10)
-/reports                     saved reports + CSV download
+/reports                     saved reports (every page of the list, AU-100) + CSV download
 /scenarios                   scenario planning + side-by-side compare
 /board                       board pack + investments + snapshot trends
 /auditor                     audit explorer + SoD findings + evidence pack

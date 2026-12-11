@@ -4689,7 +4689,7 @@ links). Remaining verified items follow:
   callers before `ORDER BY id DESC LIMIT 200`, with an index on `(entity, requested_by, id DESC)` and a real-token test
   in `tests/auth_coverage.rs`.
   **Done 2026-12-11:** as described; migration `20261211000128_bulk_jobs_by_requester`. Not done: a cursor past 200.
-- [ ] **AU-100 (S, UI) — Follow `GET /api/reports` cursor pages in `PpmClient.listReports()`.**
+- [x] **AU-100 (S, UI) — Follow `GET /api/reports` cursor pages in `PpmClient.listReports()`.** Done 2026-12-11 (unit test only).
   Use `getPage` + `followPages` in `src/lib/api/ppm.ts` so saved report definitions past #500 are listed and runnable on
   `/reports`.
 - [ ] **AU-101 (S, UI) — Cross-locale negative money parsing in `src/lib/money.ts`.**

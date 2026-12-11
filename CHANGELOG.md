@@ -18,6 +18,9 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 11 December
 
+- **`/reports` lists every saved report (AU-100).** The client read one page of `GET /api/reports` and showed no
+  sign of the rest; it now follows the `Link` header to the end (up to 20 pages of 500). Unit test. Not done: no
+  browser test with more than one page.
 - **Automation: a shift is worked out under the lock, and its log cannot poison it (AU-84).** `shift_dependents`
   now computes each dependent plan's new dates from the dates the plan has once it is locked, so an edit made since
   the dependents were read is moved rather than written over; a run record that cannot be written ends that shift

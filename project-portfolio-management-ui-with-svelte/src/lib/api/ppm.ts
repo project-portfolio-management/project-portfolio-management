@@ -2237,8 +2237,12 @@ export class PpmClient {
   }
 
   // ---- reports (PPM-9) ----
-  listReports(): Promise<ReportDefinition[]> {
-    return this.http.get("/api/reports");
+  /** Every saved report, every page: one read gave the first 500 at most and no sign of the rest (AU-100). */
+  async listReports(): Promise<ReportDefinition[]> {
+    const first = await this.http.getPage<ReportDefinition>(
+      `/api/reports?limit=500`,
+    );
+    return this.http.followPages(first);
   }
   createReport(body: CreateReportBody): Promise<{ pid: string }> {
     return this.http.post("/api/reports", { body });

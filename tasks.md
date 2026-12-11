@@ -3942,7 +3942,7 @@ give a supplier evidence for the obligations SA-O1 to SA-O9, which no commit can
   interface) and 5 named like hosts but not contacted. `tests/outbound_hosts.rs` (no database) scans the service's
   string literals and the interface's `env.NAME` reads, and fails both ways; checked by planting an unlisted setting
   and a stale row. Not covered: host settings without a host-like ending (three are named by hand), and `scripts/`.
-- [ ] **SA-3 (S) — No passwords, no built-in account.** A test asserts that no route takes a password or mints a credential
+- [x] **SA-3 (S) — No passwords, no built-in account.** Done 2026-12-11 (`tests/no_passwords.rs`; the Entra guide's sentence). A test asserts that no route takes a password or mints a credential
   and that no subject is hard-coded with access. The Entra sign-in guide states that multi-factor authentication and
   conditional access are enforced at the provider.
 - [ ] **SA-4 (L) — Customer-approved support grants.** A grant kind for supplier support that takes effect only once a

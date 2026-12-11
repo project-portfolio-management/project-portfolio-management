@@ -175,7 +175,10 @@ checklist below once with a real tenant.
 2. Sign in as a person assigned no role: you can read, not write.
 3. Remove the person's assignment in Entra; with *Assignment required* on, sign-in is refused.
 4. Sign in with an account from another tenant: refused.
-5. Conditional Access and MFA, if you use them, apply at the Entra step.
+5. Conditional Access and MFA, if you use them, apply at the Entra step. The service has no second factor of its own
+   and takes no password: it accepts the token your provider issued, so multi-factor authentication and conditional
+   access are enforced there or nowhere (a test, `tests/no_passwords.rs`, keeps a password or a built-in account out
+   of the service; supplier assurance SA-3).
 6. Change a person's role in Entra and sign in again: access follows (sync mode *force*).
 7. Sign out; confirm the API refuses the old session; confirm the audit log names the person.
 

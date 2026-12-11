@@ -116,6 +116,7 @@ mod matching;
 mod migrations;
 mod my_work;
 mod no_fixed_pauses;
+mod no_passwords;
 mod notification_prefs;
 mod oidc_provider;
 mod organizations;

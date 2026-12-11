@@ -91,9 +91,12 @@ Each requirement states what is already true, checked against the code on 2026-1
   named otherwise is missed. The scripts in `scripts/` are not scanned.
 - **SA-R3 — No local passwords and no vendor backdoor.** The service keeps no passwords and has no built-in account. Every
   caller is a verified token from the configured identity provider (NFR-5, NFR-18), and the service will not start in
-  production with login off (NFR-12). *Missing:* a test asserting that no route accepts a password or issues its own
-  credential, and that no subject is hard-coded with access; a documented Entra ID sign-in with multi-factor authentication
-  enforced at the provider (SA-3). NADEX is reached through Entra ID or a Keycloak realm. **OIDC only; SAML 2.0 is not
+  production with login off (NFR-12). Built 2026-12-11 (SA-3): `tests/no_passwords.rs` fails when a request or
+  response names a password or a secret, when a route that looks like a sign-in or hands out a credential is not on its
+  short list (today a caller's own calendar-feed token, and its two revocations), or when a subject identifier or an
+  address is written into `src/auth`; the Entra ID guide says multi-factor authentication and conditional access are
+  enforced at the provider. The test reads names and source text: it does not prove that no code path grants access
+  another way. NADEX is reached through Entra ID or a Keycloak realm. **OIDC only; SAML 2.0 is not
   supported** (SA-D2, decided 2026-11-21): a SAML-only provider is brokered, for example by a Keycloak realm, until a
   customer needs SAML and cannot broker it.
 - **SA-R4 — Supplier support access is granted, limited in time and recorded.** A support engineer acting in the

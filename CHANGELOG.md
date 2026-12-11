@@ -18,6 +18,13 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 11 December
 
+- **A test keeps passwords and built-in accounts out (SA-3).** `tests/no_passwords.rs` reads the OpenAPI document, the
+  route table and `src/auth`: no request or response field named for a password or a secret; no sign-in or
+  credential-minting route beyond a listed three (a caller's calendar-feed token and its revocations); no subject
+  identifier or address written into the authorisation code. The Entra ID guide now says that multi-factor
+  authentication and conditional access are enforced at the provider or nowhere. The test reads names and text; it
+  cannot show that no code path grants access another way, and the guest grant route was read, not listed, because
+  it issues no token (the guest arrives with their own).
 - **No column may be named for a special-category HR matter (SA-6).** The personal-data census now refuses a column,
   in an entity file or a migration, named for the reason for an absence or a sickness, occupational health, a
   disciplinary matter, a grievance or a pay grade; a second test plants such names and ordinary ones.

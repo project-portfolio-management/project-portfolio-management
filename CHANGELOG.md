@@ -33,6 +33,19 @@ It is pre-1.0; the first release cut from the root release workflow is
   own (it is the same `ORDER BY id`); the scans still read names only. Checked: the two scan modules, the domain
   `bulk` tests, `requests::oversight` and `requests::bulk` on a local PostgreSQL 19, UI lint, check and vitest, the
   minimums self-test. This fix has not been re-read.
+- **Second round, from the re-read of that fix.** The reviewer found nothing blocking. Whole-word matching had let
+  through names the old substring scans refused: a plural (`credentials`, `api_keys`, `grievances`,
+  `absence_reasons`, `illnesses`), a run-together name (`newpassword`, `clientsecret`, `/api/resetpassword`,
+  `/api/tokeninfo`, `/api/oauth2`, `/api/authorize`) and `diagnosed_on`. Each is now refused again and is a
+  planted name in the tests. `credentials_checked` is refused again too, as it was before the first fix. The minimums
+  check reads "Android 12L" and accepts "Android 7" for 7.0. Not changed, recorded here: the comment stripper counts
+  quotes, so a `'"'` literal earlier on a line can hide an address in a later one; the subject check misses
+  `claims.sub.eq("x")` and a `match` on the subject; the split at `#[cfg(test)]` and `mod` would hide code after a
+  mid-file `mod x;` declared under it; `sql_names` reads one line at a time, so a string spanning lines confuses it; the
+  merge screen's `samePid` reads a pid with stray spaces or misplaced hyphens as equal, where the service answers
+  `404` (a misleading message, not a wrong merge); a JSONL `code` of only spaces becomes `""`. Checked: clippy, the
+  whole DB-free `--test main` (54 passed), and on a local PostgreSQL 19 the request suites (327 passed) and the other
+  database suites (123 passed). This second round has not been re-read.
 - **Fixes from a second reader's review of the mobile commits (MD-2, MD-3, AU-87, MD-6).** A security reviewer read
   `8d801e4d`, `aa75dc83`, `4a4d3349`, `ca325350`, `58604933` and `97b513ca`: nothing blocking, four should-fix,
   five notes. Fixed: a refused managed value now says why as the server screen opens; the two platforms now agree on a

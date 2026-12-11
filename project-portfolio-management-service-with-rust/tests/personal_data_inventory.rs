@@ -124,6 +124,7 @@ const SPECIAL_CATEGORY_HR: &[&[&str]] = &[
     &["illness"],
     &["diagnosis"],
     &["diagnoses"],
+    &["diagnosed"],
     &["medical"],
     &["health", "condition"],
     &["disability"],
@@ -166,15 +167,20 @@ fn words(name: &str) -> Vec<String> {
     out
 }
 
-/// The entry of [`SPECIAL_CATEGORY_HR`] a name holds, as words, if any.
+/// The entry of [`SPECIAL_CATEGORY_HR`] a name holds, as words, if any. An entry's last word may be the start of the
+/// name's word, so a plural or a longer form (`grievances`, `absence_reasons`, `illnesses`) is found too.
 fn special_category(name: &str) -> Option<String> {
     let words = words(name);
     SPECIAL_CATEGORY_HR
         .iter()
         .find(|entry| {
-            words
-                .windows(entry.len())
-                .any(|w| w.iter().zip(entry.iter()).all(|(a, b)| a == b))
+            let last = entry.len() - 1;
+            words.windows(entry.len()).any(|w| {
+                w.iter()
+                    .zip(entry.iter())
+                    .enumerate()
+                    .all(|(n, (a, b))| if n == last { a.starts_with(b) } else { a == b })
+            })
         })
         .map(|entry| entry.join("_"))
 }
@@ -481,6 +487,10 @@ fn the_special_category_rule_finds_planted_names_and_no_others() {
         "afc_band",
         "hourly_wage",
         "misconduct_finding",
+        "grievances",
+        "absence_reasons",
+        "illnesses",
+        "diagnosed_on",
     ] {
         assert!(special_category(bad).is_some(), "{bad} should be refused");
     }

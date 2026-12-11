@@ -47,9 +47,10 @@ def android_problems(spec: str, gradle: str) -> list[str]:
     if said.group(1) != built.group(1):
         return [f"the Android spec says API level {said.group(1)}; the build's minSdk is {built.group(1)}"]
     # The version named beside the level must be that level's (review of MD-7: "Android 8.0 (API level 24)" passed).
-    version = re.search(r"Android (\d+(?:\.\d+)?)", line)
+    version = re.search(r"Android (\d+(?:L|\.\d+)?)", line)
     expected = ANDROID_VERSIONS.get(int(said.group(1)))
-    if version and expected and version.group(1) != expected:
+    # "Android 7" names 7.0 as well.
+    if version and expected and version.group(1) not in (expected, expected.removesuffix(".0")):
         return [f"the Android spec says Android {version.group(1)}; API level {said.group(1)} is Android {expected}"]
     return []
 
@@ -90,6 +91,9 @@ def self_test() -> int:
     wrong = a_spec.replace("Android 7.0", "Android 8.0")
     assert wrong != a_spec, "the self-test's spec names Android 7.0"
     assert android_problems(wrong, "    minSdk = 24\n"), "a version that is not the level's was not reported"
+    assert android_problems(a_spec.replace("Android 7.0", "Android 7"), "    minSdk = 24\n") == [], "Android 7 is 7.0"
+    twelve_l = a_spec.replace("Android 7.0", "Android 12L").replace("API level 24", "API level 32")
+    assert android_problems(twelve_l, "    minSdk = 32\n") == [], "Android 12L is API level 32"
     i_spec = f"- {MARK} iOS and iPadOS 18.0 or later, iPhone and iPad.\n"
     proj = 'IPHONEOS_DEPLOYMENT_TARGET = 18.0;\nTARGETED_DEVICE_FAMILY = "1,2";\n'
     assert ios_problems(i_spec, proj, ".iOS(.v18)") == []

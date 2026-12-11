@@ -11,7 +11,8 @@ use std::path::Path;
 use serde_json::Value;
 
 /// Names of a password or a secret, as whole words (a name is split at `_`, `-` and a change to upper case), so
-/// `secretary_ref` and `credentials_checked` pass and `new_pwd` and `clientSecret` do not.
+/// `secretary_ref` passes and `new_pwd` and `clientSecret` do not. A plural counts (`credentials`), and so does a
+/// run-together name ([`RUN_TOGETHER_SECRETS`]).
 const SECRET_WORDS: &[&[&str]] = &[
     &["password"],
     &["passwd"],
@@ -95,28 +96,83 @@ fn words(name: &str) -> Vec<String> {
     out
 }
 
-/// The entry of `list` whose words appear in a row in `name`, if any.
-fn holds(list: &[&[&str]], name: &str) -> Option<String> {
-    let words = words(name);
+/// Whether a route (`METHOD /path`) holds a minting word, read one path segment at a time (so `/api/key-persons` is
+/// not "api key").
+fn mints(route: &str) -> bool {
+    route.split('/').any(|segment| {
+        holds_or_plural(MINTING_WORDS, segment).is_some()
+            || RUN_TOGETHER_MINTING
+                .iter()
+                .any(|w| squeezed(segment).contains(w))
+    })
+}
+
+/// Secrets written as one run-together word (`newpassword`, `clientsecret`): searched in the name with its separators
+/// taken out. Words that are also the start of harmless words (`secret` in `secretary`) are not here.
+const RUN_TOGETHER_SECRETS: &[&str] = &[
+    "password",
+    "passwd",
+    "passphrase",
+    "passcode",
+    "credential",
+    "apikey",
+    "accesskey",
+    "privatekey",
+    "clientsecret",
+];
+
+/// Minting words searched in a path segment with its separators taken out (`resetpassword`, `tokeninfo`,
+/// `oauth2`, `authorize`).
+const RUN_TOGETHER_MINTING: &[&str] = &[
+    "password",
+    "passwd",
+    "login",
+    "logon",
+    "signin",
+    "signup",
+    "token",
+    "credential",
+    "secret",
+    "apikey",
+    "accesskey",
+    "serviceaccount",
+    "oauth",
+    "authoriz",
+    "authenticat",
+];
+
+/// `name` lower-cased with everything but letters and digits taken out.
+fn squeezed(name: &str) -> String {
+    name.chars()
+        .filter(char::is_ascii_alphanumeric)
+        .map(|c| c.to_ascii_lowercase())
+        .collect()
+}
+
+/// The entry of `list` whose words appear in a row in `name`, if any; the entry's last word may also take a plural
+/// `s` (`credentials`, `api_keys`).
+fn holds_or_plural(list: &[&[&str]], name: &str) -> Option<String> {
+    let name_words = words(name);
     list.iter()
         .find(|entry| {
-            words
-                .windows(entry.len())
-                .any(|w| w.iter().zip(entry.iter()).all(|(a, b)| a == b))
+            let final_word = entry.len() - 1;
+            name_words.windows(entry.len()).any(|w| {
+                w.iter().zip(entry.iter()).enumerate().all(|(n, (a, b))| {
+                    a == b || (n == final_word && a.strip_suffix('s') == Some(*b))
+                })
+            })
         })
         .map(|entry| entry.join("_"))
 }
 
-/// Whether a route (`METHOD /path`) holds a minting word, read one path segment at a time (so `/api/key-persons` is
-/// not "api key").
-fn mints(route: &str) -> bool {
-    route
-        .split('/')
-        .any(|segment| holds(MINTING_WORDS, segment).is_some())
-}
-
 fn secret_word(name: &str) -> Option<String> {
-    holds(SECRET_WORDS, name)
+    holds_or_plural(SECRET_WORDS, name).or_else(|| {
+        let name = squeezed(name);
+        RUN_TOGETHER_SECRETS
+            .iter()
+            .find(|w| name.contains(*w))
+            .map(|w| (*w).to_string())
+    })
 }
 
 fn manifest(file: &str) -> String {
@@ -338,7 +394,6 @@ fn the_scans_find_what_they_are_for() {
     for fine in [
         "name",
         "secretary_ref",
-        "credentials_checked",
         "keyword",
         "key_results",
         "passport_ref",

@@ -36,15 +36,17 @@ pub async fn count_statements<F: std::future::Future>(work: F) -> (F::Output, u6
 /// The response header that carries a request's own statement count, in a debug build only (OA-1).
 pub const STATEMENT_COUNT_HEADER: &str = "x-statement-count";
 
-/// When `enabled` (a debug build under the test environment, `src/app.rs`), counts the statements one request runs ([`count_statements`] around the rest of the stack) and
-/// answers the count in [`STATEMENT_COUNT_HEADER`], so a test can read its own request's count whatever else the
-/// process runs meanwhile; the test server serves a request on a task of its own, which a count around the client
-/// call would not see. A release build passes the request straight on and adds nothing.
+/// When `enabled` (a debug build under the test environment, `src/app.rs`), counts the statements one request runs
+/// ([`count_statements`] around the rest of the stack) and answers the count in [`STATEMENT_COUNT_HEADER`], so a test
+/// can read its own request's count whatever else the process runs meanwhile; the test server serves a request on a
+/// task of its own, which a count around the client call would not see. Otherwise it passes the request straight on
+/// and adds nothing, and a release build never adds it.
 pub async fn statement_count_mw(
+    axum::extract::State(enabled): axum::extract::State<bool>,
     req: axum::extract::Request,
     next: axum::middleware::Next,
 ) -> axum::response::Response {
-    if !cfg!(debug_assertions) {
+    if !(enabled && cfg!(debug_assertions)) {
         return next.run(req).await;
     }
     let (mut response, statements) = count_statements(next.run(req)).await;
@@ -206,6 +208,35 @@ pub async fn begin(ctx: &AppContext) -> Result<Tx, Error> {
 
 #[cfg(test)]
 mod tests {
+    /// The statement-count header (OA-1) is sent only when the layer is enabled: a development server, whose layer
+    /// `src/app.rs` builds disabled, answers without it.
+    #[tokio::test]
+    async fn the_statement_count_header_is_sent_only_when_enabled() {
+        use tower::ServiceExt;
+        for enabled in [false, true] {
+            let router = axum::Router::new()
+                .route("/", axum::routing::get(|| async { "ok" }))
+                .layer(axum::middleware::from_fn_with_state(
+                    enabled,
+                    super::statement_count_mw,
+                ));
+            let response = router
+                .oneshot(axum::http::Request::new(axum::body::Body::empty()))
+                .await
+                .unwrap();
+            let header = response.headers().get(super::STATEMENT_COUNT_HEADER);
+            if enabled {
+                assert_eq!(
+                    header.and_then(|v| v.to_str().ok()),
+                    Some("0"),
+                    "enabled, no statements"
+                );
+            } else {
+                assert!(header.is_none(), "disabled, no header");
+            }
+        }
+    }
+
     /// Whether a line of code reaches the context's pool itself: `<context>.db` as a field (not `.db_…` or a call), or
     /// `get_postgres_connection_pool`, the way to it the service used until SQ-1 (c), anywhere on the line, as the census
     /// always read it. A `.db` in a comment does not count.

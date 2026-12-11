@@ -423,6 +423,7 @@ fn the_scans_find_what_they_are_for() {
         "GET /api/authorize",
         "POST /api/me/credentials",
         "POST /api/webhooksecret",
+        "POST /api/webhooksecrets",
         "POST /api/rotate-clientsecret",
     ] {
         assert!(mints(minting), "{minting}");

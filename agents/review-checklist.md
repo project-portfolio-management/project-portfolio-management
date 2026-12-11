@@ -54,3 +54,7 @@ look at.
 2. Files are staged by name, never `git add -A`. (root `AGENTS.md`; memory: stage specific paths)
 3. After adding tests: `bash scripts/generate-status.sh`; after editing `llms.json`: `python3 scripts/generate-llms.py`; each passes with `--check`. (root `AGENTS.md`)
 4. Every test was run (`cargo test --test main`, and its `--ignored` database suites), not only the modules near the change. (`CHANGELOG.md`, BR-4: a census test in another binary failed CI)
+5. What the message and `CHANGELOG.md` say was changed, planted or tested is in the diff. A scripted find-and-replace whose
+   anchor misses (a formatter reflowed the text after it was read) changes nothing and fails silently; the author checks
+   each edit landed before describing it. (11 December 2026: three commits described edits that never reached the file,
+   one of them a privacy gate that did nothing)

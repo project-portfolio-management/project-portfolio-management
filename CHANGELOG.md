@@ -18,6 +18,14 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 11 December
 
+- **Fix: the statement-count header's test-environment gate did nothing.** `4e154abe` passed the flag to
+  `db::statement_count_mw`, but the edit that made the middleware read it never applied (its anchor missed after a
+  formatter run), so a debug development server still sent `x-statement-count`, the leak that commit said it closed. The
+  middleware now reads the flag; a unit test (`db::tests::the_statement_count_header_is_sent_only_when_enabled`) shows no
+  header when it is off. `POST /api/webhooksecrets` is planted in the SA-3 minting scan. Found by the re-read of
+  `4e154abe`. It is the third edit today that silently missed, so `agents/review-checklist.md` gains "Every change" item 5:
+  what a commit says it changed is in the diff. Checked: clippy, the new unit test, `no_passwords`, and on PostgreSQL
+  `sqlx_layer`, `requests::scale`, `requests::strategy` and `requests::financials` (21 passed). Not re-read.
 - **OA-9: the status-evidence test no longer straddles midnight.** `requests::status_evidence::claims_cite_checked_sources…`
   failed once in an overnight run and passed alone; its panic message was not kept, so the cause is **not proven**. The
   likely one: the test reads today at its start and the service reads it at each request, and the counts turn on "due

@@ -18,6 +18,11 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 11 December
 
+- **The merge screen says why a merge past a cap was refused (AU-71).** A `422` from a merge (equal pids never
+  reach the service) now shows `merge.tooLong`: the two plans together hold more than one plan may; shorten one and
+  merge again. The sentence is in all 17 catalogues; every one but the English is machine-written and unreviewed, the
+  Welsh included, and the review exports list them. It does not name the field that was too long (the service's text
+  is not shown, by rule). Unit tests only; no browser test was written or run.
 - **The supplier's nine obligations are in the assurance checklist (SA-16).** `governance/assurance-checklist.md` gains
   rows 15 to 23, one per SA-O1 to SA-O9, each **open**, with its owner and what the project supplies. Documentation
   only: none of the nine is met, and no row was checked with a supplier or a buyer.

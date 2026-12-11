@@ -80,6 +80,8 @@ const STRINGS = {
     "merge.recentEmpty": "لا توجد عمليات دمج مسجَّلة بعد.",
     "merge.mergedAt": "تاريخ الدمج",
     "merge.actor": "المنفِّذ",
+    "merge.tooLong":
+      "تحتوي الخطتان معًا على أكثر مما يُسمح به لخطة واحدة، مثل عدد كبير جدًا من الكلمات المفتاحية أو الأسماء البديلة. اختصر إحداهما ثم ادمج مرة أخرى.",
     "merge.confirm":
       "هل تريد دمج {dup} في {main}؟ ستُحذف الخطة المكرّرة حذفًا مبدئيًا.",
     "ppm.nav.engineering": "الهندسة",
@@ -458,6 +460,8 @@ const STRINGS = {
     "merge.recentEmpty": "এখনো কোনো একত্রীকরণ লিপিবদ্ধ হয়নি।",
     "merge.mergedAt": "একত্র করার সময়",
     "merge.actor": "সম্পাদনকারী",
+    "merge.tooLong":
+      "দুটি পরিকল্পনা একসঙ্গে একটি পরিকল্পনার অনুমোদিত সীমার চেয়ে বেশি ধারণ করে, যেমন অতিরিক্ত কীওয়ার্ড বা বিকল্প নাম। একটি ছোট করুন, তারপর আবার একত্র করুন।",
     "merge.confirm": "{dup}-কে {main}-এর সঙ্গে একত্র করবেন? সদৃশটি সফট-ডিলিট হবে।",
     "ppm.nav.engineering": "প্রকৌশল",
     "ppm.nav.calendar": "ক্যালেন্ডার",
@@ -842,6 +846,8 @@ const STRINGS = {
     "merge.recentEmpty": "Dim unoiadau wedi'u cofnodi eto.",
     "merge.mergedAt": "Amser uno",
     "merge.actor": "Gweithredwr",
+    "merge.tooLong":
+      "Mae'r ddau gynllun gyda'i gilydd yn dal mwy nag y caiff un cynllun, er enghraifft gormod o allweddeiriau neu enwau amgen. Byrhewch un ohonynt, yna unwch eto.",
     "merge.confirm":
       "Uno {dup} i mewn i {main}? Caiff y dyblyg ei ddileu'n feddal.",
     "ppm.nav.engineering": "Peirianneg",
@@ -1230,6 +1236,8 @@ const STRINGS = {
     "merge.recentEmpty": "Noch keine Zusammenführungen erfasst.",
     "merge.mergedAt": "Zusammengeführt am",
     "merge.actor": "Akteur",
+    "merge.tooLong":
+      "Die beiden Pläne enthalten zusammen mehr, als ein Plan enthalten darf, zum Beispiel zu viele Schlagwörter oder alternative Namen. Kürzen Sie einen der Pläne und führen Sie sie dann erneut zusammen.",
     "merge.confirm":
       "{dup} in {main} zusammenführen? Das Duplikat wird logisch gelöscht.",
     "ppm.nav.engineering": "Engineering",
@@ -1619,6 +1627,8 @@ const STRINGS = {
     "merge.recentEmpty": "Noch keine Zusammenführungen erfasst.",
     "merge.mergedAt": "Zusammengeführt am",
     "merge.actor": "Akteur",
+    "merge.tooLong":
+      "Die beiden Pläne enthalten zusammen mehr, als ein Plan enthalten darf, zum Beispiel zu viele Schlagwörter oder alternative Namen. Kürzen Sie einen der Pläne und führen Sie sie dann erneut zusammen.",
     "merge.confirm":
       "{dup} in {main} zusammenführen? Das Duplikat wird logisch gelöscht.",
     "ppm.nav.engineering": "Engineering",
@@ -2007,6 +2017,8 @@ const STRINGS = {
     "merge.recentEmpty": "No merges recorded yet.",
     "merge.mergedAt": "Merged at",
     "merge.actor": "Actor",
+    "merge.tooLong":
+      "Together these two plans hold more than one plan may, such as too many keywords or alternate names. Shorten one of them, then merge again.",
     "merge.confirm": "Merge {dup} into {main}? The duplicate is soft-deleted.",
     "ppm.nav.engineering": "Engineering",
     "ppm.nav.calendar": "Calendar",
@@ -2400,6 +2412,8 @@ const STRINGS = {
     "merge.recentEmpty": "Todavía no hay combinaciones registradas.",
     "merge.mergedAt": "Combinado el",
     "merge.actor": "Actor",
+    "merge.tooLong":
+      "Los dos planes juntos contienen más de lo que puede contener un plan, por ejemplo demasiadas palabras clave o nombres alternativos. Acorte uno de ellos y vuelva a fusionar.",
     "merge.confirm":
       "¿Combinar {dup} en {main}? El duplicado se eliminará de forma lógica.",
     "ppm.nav.engineering": "Ingeniería",
@@ -2789,6 +2803,8 @@ const STRINGS = {
     "merge.recentEmpty": "Aucune fusion enregistrée pour l'instant.",
     "merge.mergedAt": "Fusionné le",
     "merge.actor": "Auteur",
+    "merge.tooLong":
+      "Ensemble, les deux plans contiennent plus que ce qu’un plan peut contenir, par exemple trop de mots-clés ou de noms alternatifs. Raccourcissez l’un d’eux, puis fusionnez à nouveau.",
     "merge.confirm":
       "Fusionner {dup} dans {main} ? Le doublon sera supprimé logiquement.",
     "ppm.nav.engineering": "Ingénierie",
@@ -3176,6 +3192,8 @@ const STRINGS = {
     "merge.recentEmpty": "अभी तक कोई विलय दर्ज नहीं।",
     "merge.mergedAt": "विलय का समय",
     "merge.actor": "कर्ता",
+    "merge.tooLong":
+      "दोनों योजनाओं में मिलाकर एक योजना की अनुमत सीमा से अधिक सामग्री है, जैसे बहुत अधिक कीवर्ड या वैकल्पिक नाम। किसी एक को छोटा करें, फिर दोबारा मर्ज करें।",
     "merge.confirm":
       "क्या {dup} को {main} में मिलाना है? डुप्लिकेट सॉफ़्ट-डिलीट हो जाएगा।",
     "ppm.nav.engineering": "इंजीनियरिंग",
@@ -3554,6 +3572,8 @@ const STRINGS = {
     "merge.recentEmpty": "Belum ada penggabungan yang tercatat.",
     "merge.mergedAt": "Digabungkan pada",
     "merge.actor": "Pelaku",
+    "merge.tooLong":
+      "Kedua rencana ini bersama-sama memuat lebih banyak daripada yang boleh dimuat satu rencana, misalnya terlalu banyak kata kunci atau nama alternatif. Persingkat salah satunya, lalu gabungkan lagi.",
     "merge.confirm":
       "Gabungkan {dup} ke {main}? Duplikat akan dihapus sementara.",
     "ppm.nav.engineering": "Rekayasa",
@@ -3936,6 +3956,8 @@ const STRINGS = {
     "merge.recentEmpty": "記録された統合はまだありません。",
     "merge.mergedAt": "統合日時",
     "merge.actor": "実行者",
+    "merge.tooLong":
+      "2つの計画を合わせると、1つの計画に保持できる量を超えます（キーワードや別名が多すぎるなど）。どちらかを短くしてから、もう一度統合してください。",
     "merge.confirm":
       "{dup} を {main} に統合しますか？ 重複する計画は論理削除されます。",
     "ppm.nav.engineering": "エンジニアリング",
@@ -4322,6 +4344,8 @@ const STRINGS = {
     "merge.recentEmpty": "기록된 병합이 아직 없습니다.",
     "merge.mergedAt": "병합 일시",
     "merge.actor": "실행자",
+    "merge.tooLong":
+      "두 계획을 합치면 한 계획이 담을 수 있는 한도를 넘습니다(예: 키워드나 대체 이름이 너무 많음). 둘 중 하나를 줄인 다음 다시 병합하세요.",
     "merge.confirm":
       "{dup}을(를) {main}에 병합하시겠습니까? 중복 계획은 소프트 삭제됩니다.",
     "ppm.nav.engineering": "엔지니어링",
@@ -4704,6 +4728,8 @@ const STRINGS = {
     "merge.recentEmpty": "Nenhuma mesclagem registrada ainda.",
     "merge.mergedAt": "Mesclado em",
     "merge.actor": "Autor",
+    "merge.tooLong":
+      "Em conjunto, os dois planos contêm mais do que um plano pode conter, por exemplo demasiadas palavras-chave ou nomes alternativos. Encurte um deles e volte a fundir.",
     "merge.confirm":
       "Mesclar {dup} em {main}? O duplicado é excluído de forma reversível.",
     "ppm.nav.engineering": "Engenharia",
@@ -5088,6 +5114,8 @@ const STRINGS = {
     "merge.recentEmpty": "Слияний пока не зарегистрировано.",
     "merge.mergedAt": "Время слияния",
     "merge.actor": "Исполнитель",
+    "merge.tooLong":
+      "Вместе два плана содержат больше, чем допускается для одного плана, например слишком много ключевых слов или альтернативных названий. Сократите один из них и повторите объединение.",
     "merge.confirm":
       "Объединить {dup} с {main}? Дубликат будет помечен как удалённый.",
     "ppm.nav.engineering": "Инженерия",
@@ -5472,6 +5500,8 @@ const STRINGS = {
     "merge.recentEmpty": "Chưa ghi nhận lần gộp nào.",
     "merge.mergedAt": "Gộp lúc",
     "merge.actor": "Người thực hiện",
+    "merge.tooLong":
+      "Hai kế hoạch gộp lại chứa nhiều hơn mức một kế hoạch được phép, chẳng hạn quá nhiều từ khóa hoặc tên thay thế. Hãy rút gọn một trong hai rồi gộp lại.",
     "merge.confirm": "Gộp {dup} vào {main}? Bản trùng lặp sẽ bị xóa mềm.",
     "ppm.nav.engineering": "Kỹ thuật",
     "ppm.nav.calendar": "Lịch",
@@ -5855,6 +5885,8 @@ const STRINGS = {
     "merge.recentEmpty": "暂无合并记录。",
     "merge.mergedAt": "合并时间",
     "merge.actor": "操作者",
+    "merge.tooLong":
+      "两个计划合起来超出了一个计划允许的内容，例如关键词或别名过多。请缩短其中一个，然后重新合并。",
     "merge.confirm": "确定将 {dup} 合并到 {main} 吗？重复计划将被软删除。",
     "ppm.nav.engineering": "工程",
     "ppm.nav.calendar": "日历",
@@ -6214,6 +6246,8 @@ const STRINGS = {
     "merge.recentEmpty": "暂无合并记录。",
     "merge.mergedAt": "合并时间",
     "merge.actor": "操作者",
+    "merge.tooLong":
+      "两个计划合起来超出了一个计划允许的内容，例如关键词或别名过多。请缩短其中一个，然后重新合并。",
     "merge.confirm": "确定将 {dup} 合并到 {main} 吗？重复计划将被软删除。",
     "ppm.nav.engineering": "工程",
     "ppm.nav.calendar": "日历",

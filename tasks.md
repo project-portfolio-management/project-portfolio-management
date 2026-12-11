@@ -4386,8 +4386,9 @@ AU-2 and AU-28 concern authorization. The repository is public: handle their det
   so it can read as "no duplicates" (the `503` for a failed lookup covers `GET` and `HEAD` only). Reproduced and done 2026-12-06 (uncommitted).
 - [x] **AU-70 (S, service) — Bulk import's duplicate detection takes its candidates before dropping hidden ones**, as
   `check-duplicates` did before AU-58. Reproduced and done 2026-12-06 (uncommitted).
-- [ ] **AU-71 (S, UI) — The merge screen does not say why a merge was refused** for a list past its cap (AU-59): it
+- [x] **AU-71 (S, UI) — The merge screen does not say why a merge was refused** for a list past its cap (AU-59): it
   shows only the general "not accepted" message. Needs a message of its own, in every catalogue.
+  Done 2026-12-11 (`merge.tooLong`, shown for a `422`; 16 of the 17 texts are machine-written and unreviewed).
 - [x] **AU-72 (S, service) — Two writers skip create's checks** (found by AU-59's review; read, not reproduced):
   promoting a proposal stores its summary as a keyword (up to 1024 bytes, or blank, where a keyword is 1 to 512
   characters), and the automation that adds a label can take tags past 256. Edits and merges of such a plan are then

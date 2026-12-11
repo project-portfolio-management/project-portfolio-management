@@ -3,7 +3,12 @@
 // an i18n KEY (the page renders it through `translate`), so these pin the
 // keys rather than English sentences.
 import { describe, expect, it } from "vitest";
-import { validateMerge } from "../../src/lib/components/merge-validation";
+import {
+  mergeRefusalKey,
+  validateMerge,
+} from "../../src/lib/components/merge-validation";
+import { translate } from "#lib/i18n.svelte.js";
+import { LOCALES } from "#lib/locales.js";
 
 describe("validateMerge", () => {
   // A missing survivor pid blocks the merge.
@@ -25,5 +30,25 @@ describe("validateMerge", () => {
   // Two distinct, present pids pass the guard.
   it("accepts two distinct pids", () => {
     expect(validateMerge("main-1", "dup-1")).toBeNull();
+  });
+});
+
+// AU-71: a merge refused because the combined plan is past a cap gets its own sentence, in every catalogue.
+describe("mergeRefusalKey", () => {
+  it("names the too-long refusal for a 422 and nothing else", () => {
+    expect(mergeRefusalKey(422)).toBe("merge.tooLong");
+    for (const status of [400, 403, 404, 409, 500]) {
+      expect(mergeRefusalKey(status)).toBeNull();
+    }
+  });
+
+  it("has a sentence of its own in every locale", () => {
+    const english = translate("merge.tooLong", "en-001");
+    expect(english).toContain("Shorten");
+    for (const locale of LOCALES) {
+      const text = translate("merge.tooLong", locale);
+      expect(text, locale).not.toBe("merge.tooLong");
+      if (!locale.startsWith("en")) expect(text, locale).not.toBe(english);
+    }
   });
 });

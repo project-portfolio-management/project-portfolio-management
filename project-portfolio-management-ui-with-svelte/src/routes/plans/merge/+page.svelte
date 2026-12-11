@@ -28,7 +28,7 @@
   import { goto } from "$app/navigation";
   import { PlanRepository } from "#lib/api/plans.js";
   import { ApiError } from "#lib/api/client.js";
-  import { validateMerge } from "#lib/components/merge-validation.js";
+  import { mergeRefusalKey, validateMerge } from "#lib/components/merge-validation.js";
   import type { MergeRecordRow, MergeResponse, Plan } from "#lib/api/types.js";
   import { t, translate, localeHref } from "#lib/i18n.svelte.js";
   import { formatDateTime } from "#lib/locale-format.js";
@@ -98,7 +98,8 @@
       // The history now has one more row; keep the table honest.
       await loadRecent();
     } catch (err) {
-      error = describe(err);
+      const own = err instanceof ApiError ? mergeRefusalKey(err.status) : null;
+      error = own ? translate(own) : describe(err);
     } finally {
       merging = false;
     }

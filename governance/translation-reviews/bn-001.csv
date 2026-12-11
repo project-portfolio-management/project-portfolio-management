@@ -22,6 +22,7 @@ merge.recent,Recent merges,সাম্প্রতিক একত্রীক�
 merge.recentEmpty,No merges recorded yet.,এখনো কোনো একত্রীকরণ লিপিবদ্ধ হয়নি।,,,
 merge.mergedAt,Merged at,একত্র করার সময়,,,
 merge.actor,Actor,সম্পাদনকারী,,,
+merge.tooLong,"Together these two plans hold more than one plan may, such as too many keywords or alternate names. Shorten one of them, then merge again.","দুটি পরিকল্পনা একসঙ্গে একটি পরিকল্পনার অনুমোদিত সীমার চেয়ে বেশি ধারণ করে, যেমন অতিরিক্ত কীওয়ার্ড বা বিকল্প নাম। একটি ছোট করুন, তারপর আবার একত্র করুন।",,,
 merge.confirm,Merge {dup} into {main}? The duplicate is soft-deleted.,{dup}-কে {main}-এর সঙ্গে একত্র করবেন? সদৃশটি সফট-ডিলিট হবে।,,,
 ppm.nav.engineering,Engineering,প্রকৌশল,,,
 ppm.nav.calendar,Calendar,ক্যালেন্ডার,,,

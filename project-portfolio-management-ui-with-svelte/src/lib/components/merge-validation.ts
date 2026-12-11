@@ -24,3 +24,16 @@ export function validateMerge(
   if (mainId === duplicateId) return "merge.mustDiffer";
   return null;
 }
+
+/**
+ * The page's own message for a merge the service refused, when it has one (AU-71).
+ *
+ * Equal pids never reach the service (`validateMerge`), so a `422` from a merge means the combined plan failed
+ * create's field checks: the two plans together hold more than one plan may (AU-59).
+ *
+ * @param status - The HTTP status of the refusal.
+ * @returns An i18n key, or `null` to fall back to the general message for that status.
+ */
+export function mergeRefusalKey(status: number): StringKey | null {
+  return status === 422 ? "merge.tooLong" : null;
+}

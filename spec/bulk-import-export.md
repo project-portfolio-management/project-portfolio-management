@@ -245,9 +245,10 @@ reports filter on: `kind`, `stage`, `status`, `name_like`).
   format. Round-trips exactly (a property test pins it).
 - **CSV** — RFC-4180 (reusing `rules::csv_field`); header row required.
   Scalar fields are columns, each read as what it holds (AU-95): a text column
-  (`name`, `code`, `owner_org_id`, `owner_org_name`, `lead_ref`) is taken as
+  (`name`, `owner_org_name`, `lead_ref`) is taken as
   written, outer spaces kept and JSON-looking text such as `[2026]` left as
-  text; any other scalar cell is trimmed, and a `status` cell may be a tagged
+  text; the natural key's columns (`code`, `owner_org_id`) are text too, never
+  read as JSON, but trimmed, since a row is matched by the trimmed key; any other scalar cell is trimmed, and a `status` cell may be a tagged
   value such as `{"Custom":"Paused"}`; a blank cell is no value. **Every repeated or nested field**
   (`alternate_names`, `goals`, `keywords`, `tags`, `identifiers`,
   `same_as`, `relationships`) is one cell of **compact JSON**, so CSV is

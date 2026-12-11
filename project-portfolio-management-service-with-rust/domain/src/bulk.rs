@@ -54,7 +54,12 @@ const JSON_COLUMNS: &[&str] = &[
 
 /// Columns whose cell is text, taken as written: outer spaces are kept, and text that looks like JSON (`[2026]`,
 /// `{draft}`) stays text (AU-95).
-const TEXT_COLUMNS: &[&str] = &["name", "code", "owner_org_id", "owner_org_name", "lead_ref"];
+const TEXT_COLUMNS: &[&str] = &["name", "owner_org_name", "lead_ref"];
+
+/// Text columns that are a row's natural key: never read as JSON, but trimmed, because the key a row is matched by
+/// is the trimmed text (`keys_of`) and the stored value is compared exactly; a kept space made a second import of
+/// the same file miss the plan the first one made.
+const KEY_COLUMNS: &[&str] = &["code", "owner_org_id"];
 
 /// Cap on rows in one import.
 pub const MAX_ROWS: usize = 100_000;
@@ -328,6 +333,7 @@ pub fn decode_csv(text: &str) -> Result<Vec<Decoded>, String> {
                 ));
                 continue;
             }
+            let text = text || KEY_COLUMNS.contains(&name.as_str());
             let value = if JSON_COLUMNS.contains(&name.as_str()) {
                 let Ok(v) = serde_json::from_str::<Value>(cell) else {
                     errors.push(err(
@@ -619,6 +625,12 @@ mod tests {
         assert_eq!(no_pid, None);
         assert_eq!(serde_json::to_value(got.kind).unwrap(), json!("Project"));
         assert_eq!(got.code, None);
+        // The natural key's columns are text, trimmed: the key is matched by the trimmed text.
+        let rows =
+            decode_csv("kind,name,code,owner_org_id\nProject,N, [A-1] , org1 \n").expect("parses");
+        let (_, got) = rows.into_iter().next().unwrap().result.expect("decodes");
+        assert_eq!(got.code.as_deref(), Some("[A-1]"));
+        assert_eq!(got.owner_org_id.as_deref(), Some("org1"));
     }
 
     fn rich() -> Value {

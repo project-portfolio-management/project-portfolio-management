@@ -18,6 +18,18 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 11 December
 
+- **Review of the night's fixes (three reviewers who did not write them: Rust, security, UI).** Nothing blocking;
+  four points fixed here. (1) AU-95 kept outer spaces in a CSV `code` and `owner_org_id`, but a row is matched by the
+  trimmed key against the stored text, so importing the same file twice could make a second plan; those two columns
+  are trimmed again (still never read as JSON). (2) AU-86: a database fault between storing the uploaded file and
+  creating the job could still leave a file with no job; that read now comes first. (3) AU-97: text before a `://`
+  that sits later in the string (in a query, say) was lowercased as if it were a scheme. (4) AU-101's spec now names
+  every dash the parser reads as minus. Declined: `listReports` still stops silently after 20 pages (10 000
+  reports); the pid of an import row accepts braced and unhyphenated UUIDs (re-parsed downstream). Recorded, not
+  fixed: AU-84 has no spec or test edit; `add_label`'s audit row names the person whose action fired the rule and
+  does not say a rule made the change (the run record is the only link); `Example.com:8080/P` (no scheme) has its
+  host lowercased where `Example.com/P` does not. The reviewers read code only and ran no tests; these fixes were
+  not themselves re-read.
 - **Mobile: the address check's answer belongs to the address checked (AU-102).** On both apps "ready" stayed on
   screen after the address was edited, and a late answer could be shown for a different address; on Android two
   checks could run at once. An edit now takes the answer away, a late answer is dropped, and Android's button is off

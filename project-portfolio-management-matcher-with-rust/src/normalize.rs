@@ -56,7 +56,7 @@ pub fn code(s: &str) -> String {
 /// whole string was lowercased).
 ///
 /// `s` is the raw URL string. The split is textual, not a URL parser: with
-/// `://`, the scheme is what precedes it and the authority runs to the next
+/// `://` after text shaped like a scheme, the scheme is what precedes it and the authority runs to the next
 /// `/`, `?` or `#`, its host being what follows the last `@`. Without
 /// `://`, a leading `scheme:` (as in `urn:` or `mailto:`) is lowercased
 /// and the rest kept; a string with neither is kept as written. Returns the
@@ -65,7 +65,9 @@ pub fn code(s: &str) -> String {
 #[must_use]
 pub fn url(s: &str) -> String {
     let text: String = s.trim().nfkc().collect();
-    let folded = if let Some((scheme, rest)) = text.split_once("://") {
+    let folded = if let Some((scheme, rest)) = text.split_once("://")
+        && is_scheme(scheme)
+    {
         let end = rest.find(['/', '?', '#']).unwrap_or(rest.len());
         let (authority, tail) = rest.split_at(end);
         let (userinfo, host) = authority
@@ -270,6 +272,12 @@ mod tests {
         );
         // A host with no path, before a query.
         assert_eq!(url("https://EXAMPLE.com?A=B"), "https://example.com?A=B");
+        // A `://` later in the text, as in a query, is not the scheme's.
+        assert_eq!(
+            url("/Go?u=http://Foo/Bar"),
+            "/Go?u=http://Foo/Bar",
+            "kept as written"
+        );
         // No authority: the scheme alone is folded.
         assert_eq!(url("URN:ISBN:0-306-40615-X"), "urn:ISBN:0-306-40615-X");
         assert_eq!(

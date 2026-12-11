@@ -366,7 +366,7 @@ the same way (it had no such module on 2026-10-30). PPM adds `formatDayMonth` fo
 
 A typed amount (`parseAmount` in `src/lib/money.ts`) reads a negative number as the locale itself writes one: a
 direction mark before the sign (Arabic, Hebrew, Urdu) is ignored, and the locale's own minus sign or a Unicode one
-(U+2212) is read as `-`, so an amount the page shows in an input is one it accepts back (AU-101). A sign after the
+(U+2212, and the dashes U+2012, U+2013, U+FE63 and U+FF0D) is read as `-`, so an amount the page shows in an input is one it accepts back (AU-101). A sign after the
 number is not read.
 
 A string that fills a count is a plural group (`<base>_one`, `<base>_other`, and `_zero`, `_two`, `_few`, `_many` where

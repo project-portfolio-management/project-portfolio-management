@@ -385,6 +385,12 @@ async fn import(
         Ok(hidden) => hidden,
         Err(refusal) => return Ok(refusal),
     };
+    // Read before the file is stored too, so a failure here leaves no file without a job. Likewise which plans the caller reads in full, by the stage the read decision turns on. A stage not listed (one
+    // first used after this request, too) counts as redacted, so the stored lead is kept.
+    let stages: Vec<Option<String>> =
+        sqlx::query_scalar("SELECT DISTINCT stage FROM plans WHERE deleted_at IS NULL")
+            .fetch_all(crate::db::pool(&ctx))
+            .await?;
     let source = store_artifact(
         &ctx,
         "bulk_source",
@@ -394,12 +400,6 @@ async fn import(
         caller.actor(),
     )
     .await?;
-    // Likewise which plans the caller reads in full, by the stage the read decision turns on. A stage not listed (one
-    // first used after this request, too) counts as redacted, so the stored lead is kept.
-    let stages: Vec<Option<String>> =
-        sqlx::query_scalar("SELECT DISTINCT stage FROM plans WHERE deleted_at IS NULL")
-            .fetch_all(crate::db::pool(&ctx))
-            .await?;
     let unmasked: Vec<Option<String>> = stages
         .into_iter()
         .filter(|stage| !super::plans::shown_masked(&caller, stage.as_deref()))

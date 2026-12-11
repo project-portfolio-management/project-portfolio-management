@@ -18,6 +18,9 @@ pub mod exceptions_digest;
 /// `exception_breaches` — notify breached delivery exceptions.
 pub mod exception_breaches;
 
+/// `outbox_erase` — blank the payload of a record's outbox events that hold some text (OA-10).
+pub mod outbox_erase;
+
 /// `outbox_retry_failed` — send the event outbox's failed rows again.
 pub mod outbox_retry_failed;
 

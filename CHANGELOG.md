@@ -18,6 +18,15 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 11 December
 
+- **OA-10: `task outbox_erase`.** The outbox keeps every event with no end date, by the owner's decision of 9 November,
+  and each plan event carries the plan's name, so a withdrawn name stayed there. The task lists one record's events whose
+  payload holds a given text and, with `apply:true by:<who> reason:<code>`, blanks each through `axa::outbox::erase` in one
+  transaction, the outbox's record keeping who and why. It is in the task census for production; the free-text page,
+  the deployment guide, the retention schedule and the service spec name it. Also in `tasks.md`: OA-10 rewritten to
+  keep the owner's decision (the first draft asked for a retention rule), and OA-11, a sanctioned audit-row redaction,
+  for the owner. Not done: sealed payloads are counted, not searched; there is no route; webhook targets keep what they
+  received. Checked: clippy, the lib suite (1488, the task census included), the DB-free `--test main` (54), and
+  `requests::event_outbox` (6) on PostgreSQL 19; the other database suites are not yet run on this commit.
 - **OA-4 corrections from review.** The copies table missed the published event (the outbox, or the in-memory stream,
   and `/api/plans/events/recent`), which carries a plan's name and which no retention rule purges, the webhook targets
   that received it, and schedule baselines, which copy task titles append-only; all are listed now. The search row says

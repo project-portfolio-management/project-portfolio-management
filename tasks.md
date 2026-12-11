@@ -4559,6 +4559,15 @@ own corrections.
   `requests::retention` existed when it was written; exit erasure stays a gap), and both documents carry a dated note on
   the versions they name. Not done: neither document was re-checked against the current code.
 - [ ] **OA-7 (M) — Mutation testing for the domain crate**: changed lines in CI and a weekly full run.
+- [x] **OA-10 (S, service) — A withdrawn name can be erased from the event outbox.** Found by OA-4: each plan event
+  carries the plan's name, and the outbox keeps every payload with no end date (an owner decision of 9 November, kept).
+  Done 2026-12-11: `task outbox_erase key:<pid> text:<words>` lists that record's events holding the text and, with
+  `apply:true by: reason:`, blanks them through `axa::outbox::erase`, on record. Tests: the arguments, and a database
+  test. Not done: sealed payloads are counted, not searched; no route, only the task; webhook targets keep what they got.
+- [ ] **OA-11 (M, service, owner decision) — A sanctioned redaction of an audit row.** Found by OA-4: removing mistaken
+  text from an audit snapshot today makes the integrity check fail. Decide whether to build a redaction the check accepts
+  (for example a redaction row that names the row, who decided and why, with the snapshot's text replaced and the MAC
+  recomputed under the key), then build it with its test.
 - [x] **OA-8 (S) — Authentication failures and refusals are counted**, without tokens or personal data, with an alert. Done 2026-12-11: `http_requests_total` is now counted (it never was), and `PpmAuthRefusals` alerts.
 
 ## Handoff, 2026-12-07

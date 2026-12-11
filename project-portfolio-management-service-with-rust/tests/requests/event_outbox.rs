@@ -543,3 +543,103 @@ async fn a_dead_relays_claim_is_taken_back_and_sent() {
     })
     .await;
 }
+
+/// A name withdrawn from a record is erased from that record's outbox events (OA-10): the dry run lists the events that
+/// hold it and changes nothing; applied, their payloads are blank, the record keeps who erased them and why, and another
+/// record's event, and an event of the same record without the text, are untouched.
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (DB_URL); run with: cargo test -- --ignored"]
+async fn a_withdrawn_name_is_erased_from_its_records_outbox_events_and_nothing_else() {
+    use project_portfolio_management::tasks::outbox_erase::{self, Ask};
+    super::isolate_search_index();
+    request::<App, _, _>(|_request, ctx| async move {
+        let marker = format!("Zebedee{}", &Uuid::new_v4().simple().to_string()[..8]);
+        let mut txn = project_portfolio_management::db::begin(&ctx)
+            .await
+            .expect("begin tx");
+        let mistaken = PlanModel::create(&mut txn, &Plan::new(format!("Refit for {marker}")))
+            .await
+            .expect("create plan");
+        let other = PlanModel::create(&mut txn, &Plan::new(format!("Other {marker}")))
+            .await
+            .expect("create plan");
+        let holds = created_envelope(&mistaken);
+        let mut corrected = created_envelope(&mistaken);
+        corrected.event_id = Uuid::new_v4();
+        corrected.name = "Refit".into();
+        for envelope in [&holds, &corrected, &created_envelope(&other)] {
+            event_outbox::write(&mut txn, envelope)
+                .await
+                .expect("write");
+        }
+        txn.commit().await.expect("commit");
+        let payload = |event: Uuid| {
+            let db = project_portfolio_management::db::pool(&ctx);
+            async move {
+                sqlx::query_scalar::<_, Option<serde_json::Value>>(
+                    "SELECT payload FROM axa_outbox_payloads WHERE event_id = $1",
+                )
+                .bind(event)
+                .fetch_one(db)
+                .await
+                .expect("payload row")
+            }
+        };
+
+        let mut ask = Ask {
+            key: mistaken.pid.to_string(),
+            text: marker.clone(),
+            erase: None,
+        };
+        let dry = outbox_erase::run(&ctx, &ask).await.expect("dry run");
+        assert_eq!(
+            dry.found.iter().map(|f| f.0).collect::<Vec<_>>(),
+            [holds.event_id],
+            "{dry:?}"
+        );
+        assert_eq!(dry.erased, 0);
+        assert!(
+            payload(holds.event_id).await.is_some(),
+            "a dry run changes nothing"
+        );
+
+        ask.erase = Some(("ops-test".into(), "withdrawn_name".into()));
+        let applied = outbox_erase::run(&ctx, &ask).await.expect("apply");
+        assert_eq!(applied.erased, 1);
+        assert!(
+            payload(holds.event_id).await.is_none(),
+            "the payload is blank"
+        );
+        assert!(
+            payload(corrected.event_id).await.is_some(),
+            "the same record's event without the text is kept"
+        );
+        let others: Vec<Uuid> =
+            sqlx::query_scalar("SELECT event_id FROM axa_outbox_events WHERE key = $1")
+                .bind(other.pid.to_string())
+                .fetch_all(project_portfolio_management::db::pool(&ctx))
+                .await
+                .expect("other events");
+        for event in others {
+            assert!(
+                payload(event).await.is_some(),
+                "another record's event is kept, though it holds the text too"
+            );
+        }
+        let (by, reason): (Option<String>, Option<String>) = sqlx::query_as(
+            "SELECT by, reason FROM axa_outbox_attempts WHERE event_id = $1 AND outcome = 'erased'",
+        )
+        .bind(holds.event_id)
+        .fetch_one(project_portfolio_management::db::pool(&ctx))
+        .await
+        .expect("the erasure is on record");
+        assert_eq!(
+            (by.as_deref(), reason.as_deref()),
+            (Some("ops-test"), Some("withdrawn_name"))
+        );
+        let again = outbox_erase::run(&ctx, &ask).await.expect("again");
+        assert!(again.found.is_empty(), "nothing left to find: {again:?}");
+    })
+    .await;
+}

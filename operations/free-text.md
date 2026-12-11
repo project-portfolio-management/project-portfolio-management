@@ -27,7 +27,7 @@ teach (DPIA risk 3, `governance/dpia.md`).
 | The record itself | Yes |
 | The search index | Yes, on the same write (rehearsed). The update is best effort: if it fails it is logged and the old entry stays until `task search_reindex` runs |
 | The audit trail's snapshot of each write (`audit_logs`) | **No.** Each row keeps what that write said, sealed by its integrity MAC (rehearsed) |
-| The event published for each write: the outbox (`EVENT_TRANSPORT=outbox`) or the in-memory stream, and `GET /api/plans/events/recent` | **No.** A plan's event carries its name; the outbox keeps it, and no retention rule purges the outbox today |
+| The event published for each write: the outbox (`EVENT_TRANSPORT=outbox`) or the in-memory stream, and `GET /api/plans/events/recent` | **No.** A plan's event carries its name, and the outbox keeps it with no end date by design. `task outbox_erase` blanks the payloads that hold the text, on record; the in-memory stream forgets at restart |
 | Webhook targets the operator configured | **No.** They received the same event, with the name, and it cannot be recalled (the delivery log holds no body) |
 | Notifications already created, and any sent by mail or to a chat webhook | **No.** A message can quote a title; one sent out cannot be recalled |
 | A schedule baseline taken since | **No.** A baseline copies task titles and is append-only |
@@ -44,8 +44,8 @@ teach (DPIA risk 3, `governance/dpia.md`).
    breach, and whether to report it is theirs to decide, not the service's.
 3. **Find the other copies** from the table: the audit trail of that record (`GET /api/plans/{pid}/audit` as an
    administrator), the published events and webhook targets, notifications that quote it, director packs and schedule
-   baselines made since, exports taken since. Removing the text from the outbox is, like the audit row, a database
-   operation for the controller to decide on.
+   baselines made since, exports taken since. Erase the text from the record's outbox events with
+   `task outbox_erase key:<pid> text:<words>`: read the dry run, then add `apply:true by:<who> reason:<code>`.
 4. **The audit snapshot.** The service has no way to edit it. Removing the text from an audit row is a database operation
    the controller must decide on and record: the row's integrity check will then fail
    (`GET /api/compliance/audit/verify`), which is what it is for, so the record of the decision is what explains it.

@@ -157,6 +157,23 @@ impl Tx {
         axa::outbox::release(&mut self.0, event_id, by, reason).await
     }
 
+    /// Blanks the payload of `event_id` (`axa::outbox::erase`), on this transaction, naming who and why in the outbox's
+    /// record (OA-10). `axa-outbox` runs the statements itself, on the transaction; it is counted here as one. Whether
+    /// there was a payload to erase.
+    ///
+    /// # Errors
+    ///
+    /// As [`axa::outbox::erase`]: a database error, `by` or `reason` refused, or the event being sent at that moment.
+    pub async fn erase_outbox(
+        &mut self,
+        event_id: uuid::Uuid,
+        by: &str,
+        reason: &str,
+    ) -> Result<bool, Error> {
+        count_one();
+        axa::outbox::erase(&mut self.0, event_id, by, reason).await
+    }
+
     /// Commits.
     ///
     /// # Errors

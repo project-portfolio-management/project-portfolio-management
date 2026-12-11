@@ -720,6 +720,7 @@ impl App {
         tasks.register(crate::tasks::exceptions_digest::ExceptionsDigest);
         tasks.register(crate::tasks::director_pack_schedule::DirectorPackSchedule);
         tasks.register(crate::tasks::outbox_retry_failed::OutboxRetryFailed);
+        tasks.register(crate::tasks::outbox_erase::OutboxErase);
         tasks.register(crate::tasks::dhcw_roadmaps_dry_run::DhcwRoadmapsDryRun);
         tasks.register(crate::tasks::dhcw_roadmaps_apply::DhcwRoadmapsApply);
         tasks.register(crate::tasks::deployment_rename::DeploymentRename);
@@ -829,7 +830,7 @@ mod tests {
     #[test]
     fn every_task_has_been_decided_on_for_production() {
         use axa::task::Task;
-        let decided: [(&str, &dyn Task); 11] = [
+        let decided: [(&str, &dyn Task); 12] = [
             (
                 "deployment_rename",
                 &crate::tasks::deployment_rename::DeploymentRename,
@@ -854,6 +855,7 @@ mod tests {
                 "exceptions_digest",
                 &crate::tasks::exceptions_digest::ExceptionsDigest,
             ),
+            ("outbox_erase", &crate::tasks::outbox_erase::OutboxErase),
             (
                 "outbox_retry_failed",
                 &crate::tasks::outbox_retry_failed::OutboxRetryFailed,

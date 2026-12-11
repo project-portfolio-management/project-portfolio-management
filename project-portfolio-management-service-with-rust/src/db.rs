@@ -11,6 +11,50 @@ use futures_core::stream::BoxStream;
 use sqlx::postgres::{PgQueryResult, PgRow, PgStatement, PgTypeInfo};
 use sqlx::{Either, Error, Execute, Executor, PgConnection, PgPool, Postgres, SqlStr};
 
+tokio::task_local! {
+    /// The statements run by the task inside [`count_statements`], apart from the process's other work.
+    static SCOPE: std::sync::Arc<std::sync::atomic::AtomicU64>;
+}
+
+/// Counts one statement: in the process's total ([`crate::query_count`]) and, inside [`count_statements`], in that
+/// task's own count.
+fn count_one() {
+    crate::query_count::add_one();
+    let _outside = SCOPE.try_with(|n| n.fetch_add(1, std::sync::atomic::Ordering::Relaxed));
+}
+
+/// Runs `work` and returns its output with the number of statements it ran itself, on this task (OA-1). Statements
+/// the rest of the process runs meanwhile (a ticker, a spawned audit write, another test) are not counted, so a test
+/// of a request's statement count need not be the only thing running; work `work` spawns onto another task is not
+/// counted either.
+pub async fn count_statements<F: std::future::Future>(work: F) -> (F::Output, u64) {
+    let count = std::sync::Arc::new(std::sync::atomic::AtomicU64::new(0));
+    let output = SCOPE.scope(count.clone(), work).await;
+    (output, count.load(std::sync::atomic::Ordering::Relaxed))
+}
+
+/// The response header that carries a request's own statement count, in a debug build only (OA-1).
+pub const STATEMENT_COUNT_HEADER: &str = "x-statement-count";
+
+/// In a debug build, counts the statements one request runs ([`count_statements`] around the rest of the stack) and
+/// answers the count in [`STATEMENT_COUNT_HEADER`], so a test can read its own request's count whatever else the
+/// process runs meanwhile; the test server serves a request on a task of its own, which a count around the client
+/// call would not see. A release build passes the request straight on and adds nothing.
+pub async fn statement_count_mw(
+    req: axum::extract::Request,
+    next: axum::middleware::Next,
+) -> axum::response::Response {
+    if !cfg!(debug_assertions) {
+        return next.run(req).await;
+    }
+    let (mut response, statements) = count_statements(next.run(req)).await;
+    response.headers_mut().insert(
+        STATEMENT_COUNT_HEADER,
+        axum::http::HeaderValue::from(statements),
+    );
+    response
+}
+
 /// An executor that counts each statement it runs.
 #[derive(Clone, Copy, Debug)]
 pub struct Counted<X>(X);
@@ -26,7 +70,7 @@ impl<'c, X: Executor<'c, Database = Postgres>> Executor<'c> for Counted<X> {
         'c: 'e,
         E: 'q + Execute<'q, Postgres>,
     {
-        crate::query_count::add_one();
+        count_one();
         self.0.fetch_many(query)
     }
 
@@ -35,7 +79,7 @@ impl<'c, X: Executor<'c, Database = Postgres>> Executor<'c> for Counted<X> {
         'c: 'e,
         E: 'q + Execute<'q, Postgres>,
     {
-        crate::query_count::add_one();
+        count_one();
         self.0.fetch_optional(query)
     }
 
@@ -90,7 +134,7 @@ impl Tx {
     ///
     /// As [`axa::outbox::write`]: a database error (a repeated `event_id` among them), or a payload refused.
     pub async fn write_outbox(&mut self, event: &axa::outbox::Event) -> Result<(), Error> {
-        crate::query_count::add_one();
+        count_one();
         axa::outbox::write(&mut self.0, event).await
     }
 
@@ -107,7 +151,7 @@ impl Tx {
         by: &str,
         reason: &str,
     ) -> Result<bool, Error> {
-        crate::query_count::add_one();
+        count_one();
         axa::outbox::release(&mut self.0, event_id, by, reason).await
     }
 

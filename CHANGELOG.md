@@ -18,6 +18,16 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 11 December
 
+- **OA-1: a statement-count test counts its own request's statements only.** The tests that hold a route's statement
+  count flat as rows grow (`requests::scale`, the scenario and baseline counts) took a difference of the process's total,
+  so a ticker or a spawned write that ran meanwhile could fail them. A debug build now answers every request with
+  `x-statement-count`, the statements that request ran (a task-local count, `db::count_statements`, around the stack
+  inside the request span); the tests read it. A release build adds no header and counts nothing extra. New test:
+  `sqlx_layer::a_scoped_count_sees_its_own_statements_and_not_another_tasks`. Root spec §8.3b says so. Not done: work a
+  handler spawns onto another task is not in its request's count (none of the counted routes does that today); the
+  flake was never reproduced, so this removes its cause rather than a seen failure. Checked: clippy, the lib suite (1485),
+  the DB-free `--test main` (54), and on a local PostgreSQL 19 the request suites (327) and the other database suites
+  (124). Not re-read yet.
 - **Fixes from a second reader's review of the service, UI and script commits.** A Rust reviewer read `97eb8518`,
   `0b99b989`, `906fa775`, `5f260390`, `c103313e`, `1981d613`, `b9fff1a4`, `fb3e752a` and the handoff: nothing
   blocking, four should-fix, eight notes. Fixed: the merge screen now catches the same pid written two ways (case,

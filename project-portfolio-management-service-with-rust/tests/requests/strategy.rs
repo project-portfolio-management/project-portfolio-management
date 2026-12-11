@@ -837,14 +837,12 @@ async fn creating_a_scenario_runs_the_same_number_of_queries_for_one_plan_or_fou
         let counted = |members: Vec<String>| {
             let request = &request;
             async move {
-                let before = project_portfolio_management::query_count::total();
                 let created = request
                     .post("/api/scenarios")
                     .json(&json!({ "name": "Counted", "plan_pids": members }))
                     .await;
-                let after = project_portfolio_management::query_count::total();
                 created.assert_status_ok();
-                after - before
+                super::scale::statements_of(&created)
             }
         };
         let one = counted(plans[..1].to_vec()).await;

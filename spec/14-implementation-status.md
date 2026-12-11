@@ -79,9 +79,9 @@ no network, database or compilation; counts are source lines, not test runs):
 | TZ | 0 | 1 |
 | PQC | 3 | 5 |
 | AU | 86 | 16 |
-| OA | 1 | 8 |
+| OA | 2 | 7 |
 | TA | 0 | 7 |
-| **Total** | **383** | **146** |
+| **Total** | **384** | **145** |
 
 <!-- generated:end -->
 

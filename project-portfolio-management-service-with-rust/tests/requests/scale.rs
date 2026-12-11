@@ -20,18 +20,25 @@ use project_portfolio_management::app::App;
 use serde_json::{Value, json};
 use serial_test::serial;
 
-/// Run `f`, returning its result plus the number of statements the app
-/// ran meanwhile. The test is `#[serial]`, so nothing
-/// else in this process runs statements while it is counted.
-async fn count_queries<F, Fut, T>(f: F) -> (T, u64)
+/// Run `f`, returning its response plus the number of statements that request itself ran (OA-1), from the header a
+/// debug build answers with: a statement the rest of the process runs meanwhile (a ticker, a spawned write) is not
+/// counted, as it once was and made this flaky.
+async fn count_queries<F, Fut>(f: F) -> (axum_test::TestResponse, u64)
 where
     F: FnOnce() -> Fut,
-    Fut: Future<Output = T>,
+    Fut: Future<Output = axum_test::TestResponse>,
 {
-    let before = project_portfolio_management::query_count::total();
-    let result = f().await;
-    let after = project_portfolio_management::query_count::total();
-    (result, after - before)
+    let response = f().await;
+    let statements = statements_of(&response);
+    (response, statements)
+}
+
+/// The statement count a debug build answers a request with.
+pub(super) fn statements_of(response: &axum_test::TestResponse) -> u64 {
+    response
+        .maybe_header(project_portfolio_management::db::STATEMENT_COUNT_HEADER)
+        .and_then(|v| v.to_str().ok()?.parse().ok())
+        .expect("a debug build answers with the statement count")
 }
 
 /// Create one plan and one allocation for it; returns the plan pid.

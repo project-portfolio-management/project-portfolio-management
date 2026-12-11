@@ -4532,7 +4532,7 @@ node); MFA and token lifecycle (the identity provider's); reintroducing an ORM; 
 measure interface and the pilot timetable (sponsor's decisions). The second Mistral report's grading is withdrawn by its
 own corrections.
 
-- [ ] **OA-1 (S) — The capacity statement-count test is not flaky**: count the request's statements, not the process's.
+- [x] **OA-1 (S) — The capacity statement-count test is not flaky**: count the request's statements, not the process's. Done 2026-12-11: a debug build answers each request with its own count (`x-statement-count`, `db::statement_count_mw`), and the three statement-count tests read it. A count around the client call did not work: the test server serves each request on a task of its own.
 - [ ] **OA-9 (S) — `requests::status_evidence::claims_cite_checked_sources…` failed once** in a full serial run on 4 December
   2026 and passed alone. Find why (keep the panic message) before trusting a green rerun.
 - [ ] **OA-2 (S) — Cutover screen and director pack show each signature's role, time, evidence digest and staleness.**

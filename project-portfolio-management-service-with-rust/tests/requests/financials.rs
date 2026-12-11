@@ -297,11 +297,10 @@ async fn listing_baselines_runs_the_same_number_of_queries_for_one_baseline_or_f
         let counted = |url: String| {
             let request = &request;
             async move {
-                let before = project_portfolio_management::query_count::total();
                 let listed = request.get(&url).await;
-                let after = project_portfolio_management::query_count::total();
                 listed.assert_status_ok();
-                (listed.json::<Value>().as_array().expect("array").len(), after - before)
+                let statements = super::scale::statements_of(&listed);
+                (listed.json::<Value>().as_array().expect("array").len(), statements)
             }
         };
         request.post(&url).json(&baseline(None, 100_000)).await.assert_status_ok();

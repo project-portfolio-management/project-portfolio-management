@@ -37,6 +37,71 @@ async fn the_count_sees_a_statement_on_the_pool_and_in_a_transaction() {
     .await;
 }
 
+/// A request's own count (OA-1): `db::count_statements` sees the statements its work runs and none another task runs
+/// meanwhile, where the process's total sees both.
+#[tokio::test]
+#[ignore = "needs PostgreSQL via DB_URL"]
+#[serial]
+async fn a_scoped_count_sees_its_own_statements_and_not_another_tasks() {
+    request::<App, _, _>(|request, ctx| async move {
+        let ((), none) = db::count_statements(async {}).await;
+        assert_eq!(none, 0);
+
+        let ((), two) = db::count_statements(async {
+            sqlx::query("SELECT 1")
+                .execute(db::pool(&ctx))
+                .await
+                .unwrap();
+            sqlx::query("SELECT 2")
+                .execute(db::pool(&ctx))
+                .await
+                .unwrap();
+        })
+        .await;
+        assert_eq!(two, 2, "the scope's own statements");
+
+        // Another task runs ten statements while the scope runs one: the scope counts one, the total at least eleven.
+        let other_ctx = ctx.clone();
+        let (go, wait) = tokio::sync::oneshot::channel::<()>();
+        let other = tokio::spawn(async move {
+            wait.await.unwrap();
+            for _ in 0..10 {
+                sqlx::query("SELECT 3")
+                    .execute(db::pool(&other_ctx))
+                    .await
+                    .unwrap();
+            }
+        });
+        let before = query_count::total();
+        let ((), one) = db::count_statements(async {
+            go.send(()).unwrap();
+            other.await.unwrap();
+            sqlx::query("SELECT 4")
+                .execute(db::pool(&ctx))
+                .await
+                .unwrap();
+        })
+        .await;
+        assert_eq!(one, 1, "another task's statements are not the scope's");
+        assert!(
+            query_count::total() - before >= 11,
+            "the total still sees them all"
+        );
+
+        // A request is served on a task of its own; a debug build answers with that request's own count.
+        let response = request.get("/api/plans").await;
+        response.assert_status_ok();
+        let served: u64 = response
+            .header(db::STATEMENT_COUNT_HEADER)
+            .to_str()
+            .unwrap()
+            .parse()
+            .unwrap();
+        assert!(served > 0, "a request's statements are in its header");
+    })
+    .await;
+}
+
 #[tokio::test]
 #[ignore = "needs PostgreSQL via DB_URL"]
 #[serial]

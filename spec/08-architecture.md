@@ -139,7 +139,8 @@ configuration; `/_health/ready` pings it, and a database that cannot serve answe
 `src/db.rs` is the only way to the pool: `db::pool(&ctx)` for a statement that commits on its own, and `db::begin(&ctx)`
 for a transaction (`db::Tx`: `conn`, `commit`, `rollback`, and `write_outbox` and `release_outbox`, which hand the
 transaction to `axa-outbox`). Both count each statement in `query_count`, so a guard on how many statements a route runs
-sees every one. Two uncounted ways out exist, each for one caller: `db::for_axa_crate` (the idempotency layer, which runs
+sees every one. A test reads one request's own count, not the process's, from the `x-statement-count` header a debug
+build answers every request with (`db::statement_count_mw`, OA-1); a release build sends no such header. Two uncounted ways out exist, each for one caller: `db::for_axa_crate` (the idempotency layer, which runs
 its own statements) and `db::for_migrations` (the migration runner, whose statements are the schema's). A census test in
 `src/db.rs` refuses the raw pool anywhere else, in `src/`, `tests/` and `benches/` alike: no code outside `src/db.rs` may
 name the context's `db` field. A second census (in `models::audit_logs`) refuses the pool inside an open transaction, in

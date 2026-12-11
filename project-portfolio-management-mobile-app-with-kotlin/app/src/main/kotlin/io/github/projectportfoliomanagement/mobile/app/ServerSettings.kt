@@ -33,8 +33,9 @@ fun ServerSettings.problems(): List<Pair<String, Int>> = buildList {
     } else {
         if (!Addresses.isAllowed(issuer)) add("issuer" to R.string.server_error_issuer)
         if (clientId.isBlank()) add("client" to R.string.server_error_client_id)
+        // The redirect URI matters only with a sign-in, as on iOS: with no issuer it is never used.
+        if (!redirectUri.trim().startsWith(ServerSettings.REDIRECT_SCHEME + ":")) add("redirect" to R.string.server_error_redirect)
     }
-    if (!redirectUri.trim().startsWith(ServerSettings.REDIRECT_SCHEME + ":")) add("redirect" to R.string.server_error_redirect)
 }
 
 /**

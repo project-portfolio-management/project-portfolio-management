@@ -116,10 +116,13 @@ cannot be edited; whatever reaches the field, the supplied value is what is save
 not supplied, and that field stays the person's. The values are read once, when the app starts; a configuration changed
 while the app runs is taken up at the next launch. With a service address and sign-in settings supplied, the server
 screen is not shown at all. Where the supplied values change the service address, the issuer or the client id, the
-tokens are forgotten at that launch, as for a change the person makes. A supplied value the app would refuse from a
-person (an address that is not HTTPS, a redirect URI with another scheme) is not used: the saved settings and tokens
-are dropped and the server screen shows the supplied values, locked, with what is wrong; the fix is in the management
-service. Both apps read the same four keys.
+tokens are forgotten at that launch, as for a change the person makes; a new redirect URI alone keeps them. A supplied
+value the app would refuse from a person (an address that is not HTTPS or a loopback development address, or, with a
+sign-in, a redirect URI with another scheme) is not used: the tokens are forgotten and the server screen opens with
+the supplied values locked and the reason shown at once; the fix is in the management service. The person's own saved
+settings are kept on the device, so they return if the configuration is later removed. **Change server** on the
+sign-in screen still opens the server screen, with the supplied fields locked. Both apps read the same four keys and
+behave the same.
 
 A locked field is drawn disabled. Tests: `ManagedSettingsTests` (the rule, the launch, the locked fields, the
 user-defaults key). Not tested: a real management service or a real managed device (MD-5); the look and the spoken

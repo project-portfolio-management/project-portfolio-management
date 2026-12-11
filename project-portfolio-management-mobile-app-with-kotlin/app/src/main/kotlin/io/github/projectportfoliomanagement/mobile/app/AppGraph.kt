@@ -78,6 +78,7 @@ class AppGraph(
         onSignedOut = { change { signedIn = false } },
         onRefused = { endSession() },
         lock = lock,
+        together = { block -> change(block) },
     )
 
     init {

@@ -70,9 +70,22 @@ class ManagedSettingsTest {
         assertNull(tokens.load())
         val vm = ServerViewModel(graph)
         assertEquals("http://ppm.example.org", vm.serviceUrl)
+        // Said on arrival, not only after Save: the person cannot change it.
+        assertEquals(listOf("url" to R.string.server_error_url), vm.problems)
         assertFalse(vm.save())
         // What the person had saved is gone with the session, so the other fields are empty and say so too.
         assertEquals("url" to R.string.server_error_url, vm.problems.first())
+    }
+
+    @Test fun aNewRedirectUriAloneKeepsTheSessionAndMattersOnlyWithASignIn() {
+        val (graph, _, tokens) = graph(ManagedSettings(redirectUri = "io.github.projectportfoliomanagement.mobile:/other"))
+        assertEquals("io.github.projectportfoliomanagement.mobile:/other", graph.settings?.redirectUri)
+        assertTrue("the tokens belong to the service, the issuer and the client", graph.signedIn)
+        assertEquals(Tokens("tok"), tokens.load())
+        // A development address with no sign-in never uses the redirect URI, so a strange one is not a reason to refuse.
+        val dev = ServerSettings("http://127.0.0.1:5150")
+        val (devGraph, _, _) = graph(ManagedSettings(redirectUri = "https://x.example.org"), saved = dev, tokens = null)
+        assertEquals("https://x.example.org", devGraph.settings?.redirectUri)
     }
 
     @Test fun aLockedFieldCannotBeEditedAndIsSavedAsSupplied() {

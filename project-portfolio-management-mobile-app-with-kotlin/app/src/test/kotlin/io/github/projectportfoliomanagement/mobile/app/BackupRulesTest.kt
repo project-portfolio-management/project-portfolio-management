@@ -60,13 +60,19 @@ class BackupRulesTest {
         // The rule above covers these two stores only while they stay SharedPreferences files.
         val sources = File(main, "kotlin").walkTopDown().filter { it.extension == "kt" }.toList()
         assertTrue("the sources were read", sources.size > 5)
+        val calls = sources.sumOf { Regex("getSharedPreferences\\(").findAll(it.readText()).count() }
         val stores = sources.flatMap { file ->
             Regex("getSharedPreferences\\(\"([a-z_]+)\"").findAll(file.readText()).map { it.groupValues[1] }
         }.toSet()
         assertEquals(setOf("tokens", "server_settings"), stores)
+        // A store opened through a constant would not be named above: every call must be one of the two.
+        assertEquals("every getSharedPreferences call names its file", 2, calls)
         val elsewhere = sources.filter { file ->
             val text = file.readText()
-            listOf("openFileOutput", "preferencesDataStore", "Room.databaseBuilder", "getExternalFilesDir", "SQLiteOpenHelper")
+            listOf(
+                "openFileOutput", "preferencesDataStore", "dataStore", "Room.databaseBuilder", "getExternalFilesDir",
+                "SQLiteOpenHelper", "filesDir", "cacheDir", "getDatabasePath", "noBackupFilesDir", "FileOutputStream",
+            )
                 .any { it in text }
         }
         assertTrue("no other store: ${elsewhere.map { it.name }}", elsewhere.isEmpty())

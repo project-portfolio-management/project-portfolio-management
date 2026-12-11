@@ -26,7 +26,8 @@ public struct KeychainStore: KeyValueStore {
 
     /// How every item is kept (MA-8.4): readable after the first unlock, on this device only, so it is in no backup
     /// that another device can restore and is not offered to iCloud Keychain. Nothing here sets
-    /// `kSecAttrSynchronizable`, and a test fails if that changes (MD-3).
+    /// `kSecAttrSynchronizable`. A test pins this dictionary (MD-3); it does not see an attribute added to a query
+    /// elsewhere in this type, so every write goes through `protection`.
     public static var protection: [String: Any] {
         [kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly]
     }

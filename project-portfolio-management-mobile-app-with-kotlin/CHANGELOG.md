@@ -2,6 +2,14 @@
 
 ## 0.1.0 (unreleased)
 
+Fixed (review of MD-2, MD-3 and AU-87, 2026-12-11): a refused refresh now marks the session signed out and ended in
+one snapshot (`Session`'s new `together`; before, two, with a moment in which the sign-in screen had no notice);
+`Session.signOut` runs its callback under the lock, so a sign-out cannot land after a sign-in made meanwhile (a flake
+`AppGraphThreadsTest` could hit); a refused managed value says why as the server screen opens, not only after Save;
+the redirect URI is checked only with a sign-in, as on iOS; `BackupRulesTest` now also counts every
+`getSharedPreferences` call and looks for more kinds of file. Tests for each but the flake, which is a race the test
+does not drive on purpose. Not run on a device.
+
 Added (MD-2, MA-8.3, 2026-12-11): the app reads `service_url`, `issuer`, `client_id` and `redirect_uri` from its
 managed configuration at launch (`ManagedSettings`, `res/xml/app_restrictions.xml`; spec "Managed configuration"). A
 supplied value is read-only on the server screen and is what is saved; a change of service, issuer or client forgets

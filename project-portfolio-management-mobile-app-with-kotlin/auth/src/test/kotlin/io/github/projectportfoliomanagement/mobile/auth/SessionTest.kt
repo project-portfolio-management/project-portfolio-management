@@ -61,6 +61,27 @@ class SessionTest {
         assertEquals(1, refused)
     }
 
+    /** A refused refresh's two callbacks run as one change, and a sign-out's runs before the lock is let go. */
+    @Test fun aRefusedRefreshRunsItsCallbacksTogetherAndASignOutUnderTheLock() {
+        val ran = mutableListOf<String>()
+        val lock = Any()
+        val store = InMemoryTokenStore(Tokens("a1", "r1", expiresAt = 1000))
+        val oidc = client(discovery, HttpResponse(400, """{"error":"invalid_grant"}"""))
+        val session = Session(
+            store, { oidc }, { 1000 },
+            onSignedOut = { ran += "signed out, lock held: ${Thread.holdsLock(lock)}" },
+            onRefused = { ran += "refused" },
+            lock = lock,
+            together = { block -> ran += "begin"; block(); ran += "end" },
+        )
+        assertThrows(SignedOutException::class.java) { session.accessToken() }
+        assertEquals(listOf("begin", "signed out, lock held: true", "refused", "end"), ran)
+        ran.clear()
+        session.signedIn(Tokens("a2"))
+        session.signOut()
+        assertEquals(listOf("signed out, lock held: true"), ran)
+    }
+
     // AU-26: an outage is not a refusal. No token is given (so no request goes out without one) and nothing is forgotten.
     @Test fun aProviderThatCannotAnswerKeepsTheTokens() {
         val outages = listOf(

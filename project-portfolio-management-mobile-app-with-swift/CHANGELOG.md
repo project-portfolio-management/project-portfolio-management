@@ -9,6 +9,14 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [0.1.0] — Unreleased
 
+### Fixed — from the review of MD-2 and MD-3 (2026-12-11)
+
+A refused managed value says why as the server screen opens; a managed redirect URI alone no longer forgets the
+tokens, as on Android; when a managed change of service fails to remove the old tokens, the app still asks for a
+sign-in, so they are not sent to the new service. The `KeychainStore.protection` comment no longer claims more than
+its test checks. Two tests added. Not fixed: a managed change whose settings cannot be stored asks for a sign-in at
+every launch until the store works (rare; the tokens are safe). Xcode UI tests not run.
+
 ### Added — server settings from managed app configuration (MD-2, MA-8.3, 2026-12-11)
 
 The app reads `service_url`, `issuer`, `client_id` and `redirect_uri` from `com.apple.configuration.managed` at

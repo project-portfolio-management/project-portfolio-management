@@ -77,6 +77,12 @@ class ServerViewModel(private val graph: AppGraph) : ViewModel() {
         data class Failed(val error: ApiError) : CheckState
     }
 
+    init {
+        // A supplied value the app refused says why at once: the person cannot change it, so waiting for Save would
+        // leave a locked field and no reason (MA-8.3).
+        if (!managed.isEmpty) problems = entered().problems().filter { managed.locks(it.first) }
+    }
+
     /** What would be saved: the fields as typed, with the managed values over them whatever was typed. */
     private fun entered(): ServerSettings = managed.fill(ServerSettings(serviceUrl, issuer, clientId, redirectUri))
 

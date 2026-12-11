@@ -100,12 +100,21 @@ public final class AppModel {
         self.environment = environment
         storedSettings = StoredValue(store: environment.preferences, key: Self.settingsKey)
         var settings = storedSettings.load()
+        var signInAgain = false
         // MA-8.3: the managed values are taken up here, once. Where they change the service or the sign-in settings,
         // the tokens belong to the old ones and are forgotten, as for a change the person makes (`save`).
         if !environment.managed.isEmpty {
             let effective = environment.managed.over(settings)
             if effective != settings {
-                try? environment.store.remove(AuthSession.tokensKey)
+                // The tokens belong to a service, an issuer and a client; a new redirect URI alone keeps them, as on
+                // Android.
+                if effective?.serviceURL != settings?.serviceURL || effective?.oidc?.issuer != settings?.oidc?.issuer
+                    || effective?.oidc?.clientID != settings?.oidc?.clientID
+                {
+                    // Signed in again even when the removal fails: the old service's tokens must not go to the new one.
+                    try? environment.store.remove(AuthSession.tokensKey)
+                    signInAgain = true
+                }
                 // Not stored is not fatal here: the same values are supplied again at the next launch.
                 if let effective { try? storedSettings.save(effective) }
                 settings = effective
@@ -120,7 +129,7 @@ public final class AppModel {
             phase = .signIn
             if settings.withoutSignIn && ServerAddress.isDevelopment(settings.serviceURL) {
                 phase = .ready
-            } else if (try? environment.store.read(AuthSession.tokensKey)) != nil {
+            } else if !signInAgain, (try? environment.store.read(AuthSession.tokensKey)) != nil {
                 phase = .ready
             }
         }

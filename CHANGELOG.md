@@ -18,6 +18,15 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 11 December
 
+- **Fixes from a second reader's review of the mobile commits (MD-2, MD-3, AU-87, MD-6).** A security reviewer read
+  `8d801e4d`, `aa75dc83`, `4a4d3349`, `ca325350`, `58604933` and `97b513ca`: nothing blocking, four should-fix,
+  five notes. Fixed: a refused managed value now says why as the server screen opens; the two platforms now agree on a
+  managed redirect URI (it keeps the session, and matters only with a sign-in); Android applies a refused refresh as
+  one change and runs a sign-out's callback under the lock; iOS asks for a sign-in when a managed change of service
+  could not remove the old tokens; the Android backup test looks wider; the specs and `operations/mobile-devices.md`
+  no longer say the saved settings are dropped, that the server screen is never seen, or that only HTTPS is allowed.
+  Declined: an iOS store that cannot write the managed settings asks for a sign-in at every launch (rare, and safe).
+  Not run: devices, Xcode UI tests, on-device accessibility checks. The fix itself has not been re-read.
 - **Requests are counted, refusals included, and a rise in refusals alerts (OA-8).** `http_requests_total` was
   registered but never incremented, so the `PpmServerErrors` alert could never fire; `trace_mw` now counts every
   answer. Its labels are bounded and carry no token, address or record id (the path is its first two segments, and

@@ -7,12 +7,15 @@ import SwiftUI
 struct ServerScreen: View {
     let app: AppModel
     @State private var model: ServerViewModel
-    @State private var showSummary = false
+    @State private var showSummary: Bool
     @FocusState private var focused: String?
 
     init(app: AppModel) {
         self.app = app
-        _model = State(initialValue: ServerViewModel(app: app))
+        let model = ServerViewModel(app: app)
+        _model = State(initialValue: model)
+        // A refused managed value is reported on arrival (MA-8.3).
+        _showSummary = State(initialValue: !model.orderedErrors.isEmpty)
     }
 
     /// A managed field says so in place of its hint (MA-8.3).

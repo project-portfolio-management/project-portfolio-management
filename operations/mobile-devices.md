@@ -35,15 +35,16 @@ All four are text. The keys are the same on both platforms.
 - A key you supply is shown on the app's server screen as "Set by your organization. It cannot be changed here." and
   cannot be edited.
 - A key you leave out stays the person's to enter. You may supply only the service address, for example.
-- With the service address and the sign-in settings supplied, the person never sees the server screen: the app opens at
-  sign-in.
+- With the service address and the sign-in settings supplied, the app opens at sign-in, not at the server screen. The
+  person can still open the server screen with **Change server**, where the supplied fields are locked.
 - The app reads the configuration when it starts. A change you push is taken up the next time the app is launched.
 - If a change moves the app to another service, issuer or client, the app forgets the old tokens at that launch and the
-  person signs in again.
+  person signs in again. A new redirect URI alone does not sign anyone out.
 - The app checks a supplied value as it checks a typed one. The service address and the issuer must start with
-  `https://`, and the redirect URI must keep the scheme `io.github.projectportfoliomanagement.mobile`. A value that
-  fails is not used: the app shows the server screen with the value locked and the reason, and stays there until the
-  configuration is corrected.
+  `https://` (a development address on the device itself may use `http://`), and, with a sign-in, the redirect URI must
+  keep the scheme `io.github.projectportfoliomanagement.mobile`. A value that fails is not used: the app forgets the
+  tokens and opens the server screen with the value locked and the reason shown, and stays there until the
+  configuration is corrected. What the person had saved before is kept, and returns if you remove the configuration.
 - Leave `redirect_uri` out unless you registered something other than the default.
 
 **iOS and iPadOS.** Supply the keys as the app's managed app configuration (the dictionary the system delivers under

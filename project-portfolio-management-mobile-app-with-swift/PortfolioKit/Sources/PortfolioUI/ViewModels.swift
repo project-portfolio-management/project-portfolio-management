@@ -58,6 +58,11 @@ public final class ServerViewModel {
         issuer = entry.issuer
         clientID = entry.clientID
         redirectURI = entry.redirectURI
+        // A supplied value the app refused says why at once: the person cannot change it, so waiting for Save would
+        // leave a locked field and no reason (MA-8.3).
+        if !managed.isEmpty {
+            errors = entry.validated().errors.filter { managed.locks($0.key) }
+        }
     }
 
     /// The problems in field order, for the error summary.

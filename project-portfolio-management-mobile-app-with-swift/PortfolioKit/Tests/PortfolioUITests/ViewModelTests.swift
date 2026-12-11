@@ -545,8 +545,17 @@ private final class RefusingStore: KeyValueStore, @unchecked Sendable {
         #expect(try store.read(AuthSession.tokensKey) == nil)
         let model = ServerViewModel(app: app)
         #expect(model.serviceURL == "http://ppm.example.org")
+        // Said on arrival, not only after Save: the person cannot change it.
+        #expect(model.errors == ["serviceURL": Copy.serverErrorNeedsHTTPS.text])
         #expect(!model.save())
         #expect(model.errors["serviceURL"] == Copy.serverErrorNeedsHTTPS.text)
+    }
+
+    @Test func aNewRedirectURIAloneKeepsTheSession() throws {
+        let (app, store) = try app(ManagedSettings(redirectURI: "io.github.projectportfoliomanagement.mobile:/other"))
+        #expect(app.settings?.oidc?.redirectURI == "io.github.projectportfoliomanagement.mobile:/other")
+        #expect(app.phase == .ready)
+        #expect(try store.read(AuthSession.tokensKey) != nil)
     }
 
     @Test func aLockedFieldCannotBeEditedAndIsSavedAsSupplied() throws {

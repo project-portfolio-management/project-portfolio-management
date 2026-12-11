@@ -38,6 +38,11 @@ public class Session(
      * graph) passes its lock, so both change under one lock and neither order of taking two can deadlock (AU-87).
      */
     lock: Any = Any(),
+    /**
+     * Runs the callbacks of one change together. The app's graph passes its own, which makes them one Compose snapshot,
+     * so a screen never reads a refused refresh half applied (signed out, but the session not yet marked ended).
+     */
+    private val together: (() -> Unit) -> Unit = { it() },
 ) : AccessTokenSource {
     private val stateLock = lock
     private val refreshLock = Any()
@@ -76,8 +81,10 @@ public class Session(
                 // Recorded before the lock is let go, so a sign-in or sign-out made at the same moment comes after and
                 // has the last word. Signed out first: what onRefused drops is rebuilt, and must not be rebuilt as a
                 // signed-in screen. Neither callback may block or call back into another thread.
-                onSignedOut()
-                onRefused()
+                together {
+                    onSignedOut()
+                    onRefused()
+                }
             }
             throw SignedOutException()
         }
@@ -123,13 +130,14 @@ public class Session(
 
     /** Forgets the tokens; returns the ones forgotten (for the end-session call). */
     public fun signOut(): Tokens? {
-        val tokens = synchronized(stateLock) {
+        // The callback runs under the lock, as a refused refresh's does: run after it, it could land after a sign-in made
+        // meanwhile and mark that session signed out while its tokens are stored.
+        return synchronized(stateLock) {
             generation++
             val prev = store.load()
             store.clear()
+            onSignedOut()
             prev
         }
-        onSignedOut()
-        return tokens
     }
 }

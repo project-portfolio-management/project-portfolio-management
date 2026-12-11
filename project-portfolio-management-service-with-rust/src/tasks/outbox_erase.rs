@@ -8,8 +8,11 @@
 //!
 //! The outbox is kept with no end date and only ever appended to (the retention schedule's `EVT` class): the one removal
 //! is `axa::outbox::erase`, which blanks one event's payload and keeps who did it and why in the outbox's record. This task
-//! finds the events of one record (`key`, the record's pid) whose payload holds `text`, lists them, and with
-//! `apply:true` erases them all in one transaction. An erased event is never published again; one already delivered
+//! finds the events of one record (`key`, the record's pid) with a string value in their payload that holds `text`
+//! (exactly as written: case and Unicode form count; keys are not searched, but a word such as `created` matches the
+//! event's kind, so read the dry run), lists them, and with
+//! `apply:true` erases them all in one transaction, with an `outbox_erased` audit row naming the events, who and why
+//! (never the text). An erased event is never published again; one already delivered
 //! stays with whoever received it. A payload sealed at rest cannot be searched, so such events are counted, not erased.
 //! An event a relay is sending at that moment is refused, and nothing is erased: run it again.
 
@@ -89,7 +92,10 @@ pub fn ask<'a>(args: impl IntoIterator<Item = (&'a String, &'a String)>) -> Resu
 pub async fn run(ctx: &AppContext, ask: &Ask) -> Result<Report> {
     let found: Vec<(uuid::Uuid, String)> = sqlx::query_as(
         "SELECT e.event_id, e.kind FROM axa_outbox_events e JOIN axa_outbox_payloads p ON p.event_id = e.event_id
-         WHERE e.key = $1 AND p.payload IS NOT NULL AND strpos(p.payload::text, $2) > 0 ORDER BY e.id",
+         WHERE e.key = $1 AND p.payload IS NOT NULL
+           AND EXISTS (SELECT 1 FROM jsonb_path_query(p.payload, 'strict $.**') v
+                       WHERE jsonb_typeof(v) = 'string' AND strpos(v #>> '{}', $2) > 0)
+         ORDER BY e.id",
     )
     .bind(&ask.key)
     .bind(&ask.text)
@@ -114,6 +120,19 @@ pub async fn run(ctx: &AppContext, ask: &Ask) -> Result<Report> {
             {
                 erased += 1;
             }
+        }
+        // On the audit trail too, in the same transaction: which events, by whom and why, never the text erased.
+        if erased > 0 {
+            let entity = uuid::Uuid::parse_str(&ask.key).unwrap_or_default();
+            let events: Vec<String> = found.iter().map(|(e, _)| e.to_string()).collect();
+            crate::models::audit_logs::Model::record_on(
+                tx.conn(),
+                entity,
+                "outbox_erased",
+                Some(by.as_str()),
+                Some(serde_json::json!({ "events": events, "reason": reason })),
+            )
+            .await?;
         }
         tx.commit().await.map_err(outbox_err)?;
     }

@@ -27,7 +27,7 @@ teach (DPIA risk 3, `governance/dpia.md`).
 | The record itself | Yes |
 | The search index | Yes, on the same write (rehearsed). The update is best effort: if it fails it is logged and the old entry stays until `task search_reindex` runs |
 | The audit trail's snapshot of each write (`audit_logs`) | **No.** Each row keeps what that write said, sealed by its integrity MAC (rehearsed) |
-| The event published for each write: the outbox (`EVENT_TRANSPORT=outbox`) or the in-memory stream, and `GET /api/plans/events/recent` | **No.** A plan's event carries its name, and the outbox keeps it with no end date by design. `task outbox_erase` blanks the payloads that hold the text, on record; the in-memory stream forgets at restart |
+| The event published for each write: the outbox (`EVENT_TRANSPORT=outbox`) or the in-memory stream, and `GET /api/plans/events/recent` | **Only by `task outbox_erase`.** A plan's event carries its name, and the outbox keeps it with no end date by design; the task blanks the payloads that hold the text, with an audit row. The in-memory stream forgets at restart |
 | Webhook targets the operator configured | **No.** They received the same event, with the name, and it cannot be recalled (the delivery log holds no body) |
 | Notifications already created, and any sent by mail or to a chat webhook | **No.** A message can quote a title; one sent out cannot be recalled |
 | A schedule baseline taken since | **No.** A baseline copies task titles and is append-only |

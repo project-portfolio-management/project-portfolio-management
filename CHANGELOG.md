@@ -18,6 +18,16 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 11 December
 
+- **OA-10 fixes from the security review.** `task outbox_erase` searched the payload's JSON text, so a name with a quote
+  or a backslash (escaped in JSON) was missed and a word could match a key; it now searches the payload's string values
+  (`jsonb_path_query`), and the test's name holds a quote. An erasure now also writes an `outbox_erased` audit row in
+  the same transaction, naming the events, who and why, never the text; the test checks it. The free-text page says
+  "only by" the task rather than "No". Recorded, not changed: the match is exact (case, Unicode form, a stray space);
+  a word such as `created` matches an event's kind; the in-flight refusal has no test; events of other records that
+  carry the name under another key are not searched. Checked: clippy and `requests::event_outbox` (6 passed). The full
+  database run at `e387c56f` passed 451 of 452; `requests::coverage_wave6::wave6_mspdi_batch_and_cost_rates_edges`
+  failed once while I ran another test on the same database at the same time, and passed alone afterwards; that is the
+  likely cause, not a proven one.
 - **OA-10: `task outbox_erase`.** The outbox keeps every event with no end date, by the owner's decision of 9 November,
   and each plan event carries the plan's name, so a withdrawn name stayed there. The task lists one record's events whose
   payload holds a given text and, with `apply:true by:<who> reason:<code>`, blanks each through `axa::outbox::erase` in one

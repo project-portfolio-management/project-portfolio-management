@@ -1376,11 +1376,13 @@ HIPAA/NHS/GDPR posture for audit and access controls.
   `requests::event_outbox` (a dry run lists a failed event and leaves it;
   applied, it is released on record and sent once).
 - [x] **`task outbox_erase` (2026-12-11, OA-10).** Lists one record's
-  (`key:<pid>`) outbox events whose payload holds `text:<words>` (at least
-  three characters) and changes nothing, unless `apply:true` with
-  `by:<who>` and `reason:<code>`, which blanks each payload
-  (`axa::outbox::erase`) in one transaction, each kept in the record as an
-  `erased` attempt naming who and why. Sealed payloads are counted, not
+  (`key:<pid>`) outbox events with a string value in the payload that holds
+  `text:<words>` (at least three characters, exactly as written; keys are not
+  searched) and changes nothing, unless `apply:true` with `by:<who>` and
+  `reason:<code>`, which blanks each payload (`axa::outbox::erase`) in one
+  transaction, each kept in the record as an `erased` attempt naming who
+  and why, with one `outbox_erased` audit row naming the events (never the
+  text). Sealed payloads are counted, not
   searched. For withdrawing text that should never have been typed
   (`operations/free-text.md`); decided for production in the task census.
   Tests: `tasks::outbox_erase` (the arguments) and `requests::event_outbox`

@@ -558,10 +558,10 @@ async fn a_withdrawn_name_is_erased_from_its_records_outbox_events_and_nothing_e
         let mut txn = project_portfolio_management::db::begin(&ctx)
             .await
             .expect("begin tx");
-        let mistaken = PlanModel::create(&mut txn, &Plan::new(format!("Refit for {marker}")))
+        let mistaken = PlanModel::create(&mut txn, &Plan::new(format!("Refit for {marker} \"Ward 4\"")))
             .await
             .expect("create plan");
-        let other = PlanModel::create(&mut txn, &Plan::new(format!("Other {marker}")))
+        let other = PlanModel::create(&mut txn, &Plan::new(format!("Other {marker} \"Ward 4\"")))
             .await
             .expect("create plan");
         let holds = created_envelope(&mistaken);
@@ -587,9 +587,10 @@ async fn a_withdrawn_name_is_erased_from_its_records_outbox_events_and_nothing_e
             }
         };
 
+        // A quote in the name, as typed: the search reads the payload's string values, not its JSON text.
         let mut ask = Ask {
             key: mistaken.pid.to_string(),
-            text: marker.clone(),
+            text: format!("{marker} \"Ward"),
             erase: None,
         };
         let dry = outbox_erase::run(&ctx, &ask).await.expect("dry run");
@@ -638,6 +639,15 @@ async fn a_withdrawn_name_is_erased_from_its_records_outbox_events_and_nothing_e
             (by.as_deref(), reason.as_deref()),
             (Some("ops-test"), Some("withdrawn_name"))
         );
+        let audited: (String, serde_json::Value) = sqlx::query_as(
+            "SELECT action, snapshot FROM audit_logs WHERE entity_pid = $1 AND action = 'outbox_erased'",
+        )
+        .bind(mistaken.pid)
+        .fetch_one(project_portfolio_management::db::pool(&ctx))
+        .await
+        .expect("the erasure is on the audit trail");
+        assert!(!audited.1.to_string().contains(&marker), "the audit row never holds the text: {audited:?}");
+        assert_eq!(audited.1["events"], serde_json::json!([holds.event_id.to_string()]));
         let again = outbox_erase::run(&ctx, &ask).await.expect("again");
         assert!(again.found.is_empty(), "nothing left to find: {again:?}");
     })

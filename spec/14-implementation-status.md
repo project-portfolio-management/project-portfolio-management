@@ -73,7 +73,7 @@ no network, database or compilation; counts are source lines, not test runs):
 | RE | 31 | 4 |
 | LOC | 2 | 5 |
 | SA | 2 | 19 |
-| MD | 0 | 7 |
+| MD | 1 | 6 |
 | OF | 0 | 20 |
 | PR | 0 | 5 |
 | TZ | 0 | 1 |
@@ -81,7 +81,7 @@ no network, database or compilation; counts are source lines, not test runs):
 | AU | 85 | 17 |
 | OA | 0 | 9 |
 | TA | 0 | 7 |
-| **Total** | **372** | **157** |
+| **Total** | **373** | **156** |
 
 <!-- generated:end -->
 

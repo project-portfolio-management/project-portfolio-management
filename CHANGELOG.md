@@ -18,6 +18,11 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 11 December
 
+- **Each mobile app states its minimum version and devices (MD-7).** iOS and iPadOS 18.0, iPhone and iPad; Android 7.0
+  (API level 24), phones and tablets. `scripts/check-mobile-minimums.py` compares each statement with the build
+  settings (`minSdk`; the Xcode deployment target, device families and the package's platform) and runs in CI's
+  `pins` job and the pre-push gate; its self-test plants each fault. Not done: neither app has been run on its
+  minimum version; both specs say a tablet gets the phone layout, which is what is built, not what MA-8.1 asks.
 - **The release gate's tests now run (PR-1).** `scripts/test-check-release-ci.py` (the check that a release publishes
   only a commit whose CI run passed) was run by nothing. CI's `pins` job, the pre-push gate and
   `make test-release-gate` run it. Not done: hosted CI has not run with the new step; branch protection requiring

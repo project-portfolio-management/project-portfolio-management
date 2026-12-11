@@ -9,6 +9,11 @@ Status: **first slice, 0.1.0, unreleased** (2026-11-23). Not in the App Store.
 ## S-1 Platform
 
 - iOS and iPadOS 18 or later; Swift 6 language mode with complete strict concurrency; SwiftUI.
+- **Minimum version and devices.** iOS and iPadOS 18.0 or later, iPhone and iPad, in every orientation. The layouts are
+  the same at every width: a tablet gets the system's adaptation of the phone layout, not one of its own (MA-8.1).
+  `scripts/check-mobile-minimums.py` fails when the Xcode project's deployment target or device families, or the
+  package's platform, differ from this line (MD-7). Not covered: running on each version from 18.0 up; only the
+  simulator named in the gates has been used.
 - Built with Xcode 27 (tested with 27.2 and Swift 6.4). The package's tests also build and run on macOS 15 or later
   (`swift test`), so the API, sign-in and view-model code compiles for macOS too; there is no macOS app.
 - No third-party dependency other than Lily Design System for Swift (`LilyUI`, `LilyThemes`).

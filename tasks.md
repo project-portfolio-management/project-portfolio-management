@@ -4036,7 +4036,7 @@ section ids `MA-n`. Each task says what it does not cover. Order: MD-7, MD-3, MD
   does not tell a managed device from a personal one), and what a personal device may and may not be asked to do (MA-8.2).
   **Acceptance:** linked from the operations index and `llms.json`; `generate-llms.py --check` passes. Depends on MD-2 for
   the key names. **Not covered:** the steps of any particular management product.
-- [ ] **MD-7 (S) — State the minimum operating-system versions and device classes.** MA-8 leaves the minimums to each app.
+- [x] **MD-7 (S) — State the minimum operating-system versions and device classes.** Done 2026-12-11: each app's `spec/index.md` has a "Minimum version and devices" line and `scripts/check-mobile-minimums.py` (CI's `pins` job, the pre-push gate) fails when the build differs. MA-8 leaves the minimums to each app.
   Record the minimum iOS and iPadOS version and the minimum Android version, and the tablet classes the layouts target, in
   each app's `spec/index.md`, equal to the build settings. **Acceptance:** each app's spec states them and a test or a
   check fails if the build setting differs. **Not covered:** testing on every version in the range.

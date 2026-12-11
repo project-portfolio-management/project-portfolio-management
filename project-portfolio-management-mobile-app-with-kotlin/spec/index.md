@@ -14,6 +14,12 @@ Status: first slice, 0.1.0, unreleased (2026-11-23).
 | Toolchain | AGP 9.5.1, Kotlin 2.4.21, Compose BOM 2026.11.01, Gradle 9.9.1, JVM bytecode 17: Lily's, so the composite build resolves |
 | Third-party libraries | AndroidX (activity, lifecycle, browser, core), Compose and Material 3, kotlinx-serialization, OkHttp. No AppAuth. |
 
+**Minimum version and devices.** Android 7.0 (API level 24) or later, phones and tablets; the manifest restricts
+neither screen size nor orientation. The layouts are the same at every width: a tablet gets the phone layout in a
+wider window, not one of its own (MA-8.1). `scripts/check-mobile-minimums.py` fails when `minSdk` differs from this
+line (MD-7). Not covered: running on each version from API 24 up; the Robolectric tests run at one SDK level and the
+device checks on one emulator image.
+
 ## MA-1 Screens
 
 One activity (`MainActivity`) and Compose screens. Which screen shows first follows the state: no settings, the server

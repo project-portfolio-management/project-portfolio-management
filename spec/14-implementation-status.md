@@ -28,7 +28,7 @@ no network, database or compilation; counts are source lines, not test runs):
 | Service version | 0.2.2 | `version` in the service `Cargo.toml` |
 | Matcher version | 0.2.2 | `version` in the matcher `Cargo.toml` |
 | Front-end version | 0.2.2 | `version` in the front-end `package.json` |
-| Migrations | 161 | files in `migration/migrations` (a `.sql` or `.up.sql` each) |
+| Migrations | 162 | files in `migration/migrations` (a `.sql` or `.up.sql` each) |
 | Mounted routes | 707 | `METHOD /path` lines in the service's `api-routes.txt` (one per method, so this exceeds the path count) |
 | Documented API paths | 561 | path keys in the service's `openapi.json` |
 | Service tests | 1984, plus 453 `#[ignore]`d (database or container gated) | `#[test]` and `#[tokio::test]` lines; `#[ignore]` lines, in `src`, `tests`, `migration/src`, `domain/src`, `datetime/src` |
@@ -78,10 +78,10 @@ no network, database or compilation; counts are source lines, not test runs):
 | PR | 0 | 5 |
 | TZ | 0 | 1 |
 | PQC | 3 | 5 |
-| AU | 78 | 24 |
+| AU | 79 | 23 |
 | OA | 0 | 9 |
 | TA | 0 | 7 |
-| **Total** | **365** | **164** |
+| **Total** | **366** | **163** |
 
 <!-- generated:end -->
 

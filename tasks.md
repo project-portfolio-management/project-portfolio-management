@@ -4681,10 +4681,11 @@ links). Remaining verified items follow:
   comparison token (`matcher/spec/index.md` §6).
   **Done 2026-12-11:** in `relationship_tokens` and `relation_label`; the rule is in matcher spec §13.1. Unit test.
   Reaches the service with the next matcher release.
-- [ ] **AU-99 (S, service) — Filter `GET /api/plans/bulk-jobs` by `requested_by` before `LIMIT 200`.**
+- [x] **AU-99 (S, service) — Filter `GET /api/plans/bulk-jobs` by `requested_by` before `LIMIT 200`.**
   In `bulk::list_jobs`: push `AND requested_by = $actor` (or `AND requested_by IS NULL` when auth is off) for non-admin
   callers before `ORDER BY id DESC LIMIT 200`, with an index on `(entity, requested_by, id DESC)` and a real-token test
   in `tests/auth_coverage.rs`.
+  **Done 2026-12-11:** as described; migration `20261211000128_bulk_jobs_by_requester`. Not done: a cursor past 200.
 - [ ] **AU-100 (S, UI) — Follow `GET /api/reports` cursor pages in `PpmClient.listReports()`.**
   Use `getPage` + `followPages` in `src/lib/api/ppm.ts` so saved report definitions past #500 are listed and runnable on
   `/reports`.

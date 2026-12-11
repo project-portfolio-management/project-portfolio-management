@@ -167,6 +167,35 @@ async fn authenticated_controller_edge_branches() {
             403
         );
 
+        // 3a. Bulk list: a caller's own jobs are found before the 200-row limit, not after it (AU-99). Alice's job
+        // is older than 205 of someone else's.
+        let mine: Value = request
+            .post("/api/plans/export")
+            .add_header(alice.0.clone(), alice.1.clone())
+            .json(&json!({ "format": "jsonl" }))
+            .await
+            .json();
+        let mine = mine["job_id"].as_str().expect("an export job").to_string();
+        sqlx::query(
+            "INSERT INTO bulk_jobs (pid, entity, kind, status, format, requested_by, params, rows_total, rows_created,
+                 rows_updated, rows_unchanged, rows_queued_for_review, rows_failed, rows_omitted, progress)
+             SELECT gen_random_uuid(), 'plans', 'export', 'completed', 'jsonl', $1, '{}'::jsonb, 0, 0, 0, 0, 0, 0, 0, 100
+             FROM generate_series(1, 205)",
+        )
+        .bind(BOB)
+        .execute(project_portfolio_management::db::pool(&ctx))
+        .await
+        .expect("205 newer jobs of Bob's");
+        let listed = |who: &(axum::http::HeaderName, axum::http::HeaderValue)| {
+            let r = request.get("/api/plans/bulk-jobs?limit=500").add_header(who.0.clone(), who.1.clone());
+            async move { r.await.json::<Value>().as_array().cloned().unwrap_or_default() }
+        };
+        let hers = listed(&alice).await;
+        assert!(hers.iter().any(|j| j["job_id"] == mine.as_str()), "Alice's job is listed: {} rows", hers.len());
+        assert!(hers.len() < 200, "and none of Bob's: {} rows", hers.len());
+        assert_eq!(listed(&bob).await.len(), 200, "Bob sees his newest 200");
+        assert_eq!(listed(&admin).await.len(), 200, "an administrator sees the newest 200 of everyone's");
+
         // 4. Processes: non-owner Bob (with destructive right) cannot retire Alice's process (403).
         let proc: Value = request
             .post("/api/processes")

@@ -62,7 +62,7 @@ POST /api/plans/import         202 {job_id}    body: file + params; header Idemp
 GET  /api/plans/import/{id}    status, counts, errors_url, review_url
 POST /api/plans/export         202 {job_id}    body: params
 GET  /api/plans/export/{id}    status, download_url, expires_at
-GET  /api/plans/bulk-jobs      list; filter by kind, status; paged
+GET  /api/plans/bulk-jobs      the caller's newest 200 jobs (an admin: everyone's); filter by kind, status
 GET  /api/plans/bulk-jobs/{id}/errors   the per-row error report (§6)
 ```
 

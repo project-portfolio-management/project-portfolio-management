@@ -18,6 +18,10 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 11 December
 
+- **The bulk-jobs list finds a caller's own jobs (AU-99).** `GET /api/plans/bulk-jobs` filtered by requester after
+  taking the newest 200 jobs of everyone's, so a caller whose jobs were older saw none. The filter is now in the
+  query, with an index on `(entity, requested_by, id DESC)` (migration `20261211000128`). Real-token test
+  (`auth_coverage`). Not done: the list is still capped at 200 with no cursor; the full database suites were not run.
 - **Stored translations no longer refuse an unrelated edit (AU-85).** A roadmap category or family whose stored
   translations would not pass the rule now (a language name where a code belongs, an empty text) answered `422` to an
   edit of `active`, the name or the colour that did not touch them. Only translations the edit gives are checked.

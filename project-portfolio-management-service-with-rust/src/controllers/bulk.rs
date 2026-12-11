@@ -718,7 +718,7 @@ pub(crate) struct JobListParams {
     status: Option<String>,
 }
 
-/// `GET /api/plans/bulk-jobs` — the caller's jobs (an admin sees all).
+/// `GET /api/plans/bulk-jobs` — the caller's newest 200 jobs (an admin: the newest 200 of everyone's).
 #[debug_handler]
 async fn list_jobs(
     State(ctx): State<AppContext>,
@@ -733,6 +733,14 @@ async fn list_jobs(
     }
     if let Some(s) = p.status {
         q.push(" AND status = ").push_bind(s);
+    }
+    // Whose jobs is decided before the limit: filtered after it, a caller whose jobs are older than the newest 200
+    // of everyone's saw none of them (AU-99). The check on each row below stays.
+    if !is_admin(&caller) {
+        match caller.actor() {
+            Some(actor) => q.push(" AND requested_by = ").push_bind(actor.to_string()),
+            None => q.push(" AND requested_by IS NULL"),
+        };
     }
     q.push(" ORDER BY id DESC LIMIT 200");
     let rows: Vec<bulk_jobs::Model> = q.build_query_as().fetch_all(crate::db::pool(&ctx)).await?;

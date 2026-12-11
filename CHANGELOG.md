@@ -28,6 +28,15 @@ It is pre-1.0; the first release cut from the root release workflow is
   flake was never reproduced, so this removes its cause rather than a seen failure. Checked: clippy, the lib suite (1485),
   the DB-free `--test main` (54), and on a local PostgreSQL 19 the request suites (327) and the other database suites
   (124). Not re-read yet.
+- **From the re-read of OA-1 and the SA-3 third round.** Nothing blocking. Fixed: the minting scan had lost the
+  "ends in `secret`" rule the secret scan kept, so `POST /api/webhooksecret` would have passed; both are planted now.
+  The `x-statement-count` header is now sent only under the test environment as well as a debug build, so a shared
+  development server does not let a non-member tell a private plan's `404` from a missing one's by its count. Recorded,
+  not changed: `7f6333be` carries the status count of the test that only arrived in `bb0cbee5`, so
+  `generate-status.sh --check` fails at that one commit (history, not rewritten); the service `AGENTS.md` middleware
+  list was already missing several layers and still does. Not tested: that a development or release build sends no
+  header (the test binary is a debug build under the test environment). Checked: clippy, `no_passwords`, and on
+  PostgreSQL `sqlx_layer`, `requests::scale`, `requests::strategy` and `requests::financials` (21 passed). Not re-read.
 - **Fixes from a second reader's review of the service, UI and script commits.** A Rust reviewer read `97eb8518`,
   `0b99b989`, `906fa775`, `5f260390`, `c103313e`, `1981d613`, `b9fff1a4`, `fb3e752a` and the handoff: nothing
   blocking, four should-fix, eight notes. Fixed: the merge screen now catches the same pid written two ways (case,

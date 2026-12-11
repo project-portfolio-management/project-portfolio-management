@@ -101,9 +101,11 @@ fn words(name: &str) -> Vec<String> {
 fn mints(route: &str) -> bool {
     route.split('/').any(|segment| {
         holds_or_plural(MINTING_WORDS, segment).is_some()
-            || words(segment)
-                .iter()
-                .any(|word| RUN_TOGETHER_MINTING.iter().any(|w| word.contains(w)))
+            || words(segment).iter().any(|word| {
+                RUN_TOGETHER_MINTING.iter().any(|w| word.contains(w))
+                    || word.ends_with("secret")
+                    || word.ends_with("secrets")
+            })
     })
 }
 
@@ -420,6 +422,8 @@ fn the_scans_find_what_they_are_for() {
         "GET /api/oauth2/token",
         "GET /api/authorize",
         "POST /api/me/credentials",
+        "POST /api/webhooksecret",
+        "POST /api/rotate-clientsecret",
     ] {
         assert!(mints(minting), "{minting}");
     }

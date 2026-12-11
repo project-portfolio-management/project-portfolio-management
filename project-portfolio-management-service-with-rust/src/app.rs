@@ -695,9 +695,13 @@ impl App {
             // trace, not invisible to it. This is this crate's only
             // router-construction surface — see `src/observability.rs`'s
             // module docs.
-            // A request's own statement count, answered in a header in a debug build (OA-1): inside the span, outside
-            // every layer that may run a statement.
-            .layer(axum::middleware::from_fn(crate::db::statement_count_mw))
+            // A request's own statement count, answered in a header in a debug build under the test environment
+            // only (OA-1), so a shared development server does not tell a private plan's 404 from a missing one's by
+            // its count: inside the span, outside every layer that may run a statement.
+            .layer(axum::middleware::from_fn_with_state(
+                cfg!(debug_assertions) && ctx.environment == Environment::Test,
+                crate::db::statement_count_mw,
+            ))
             .layer(axum::middleware::from_fn(observability::trace_mw)))
     }
 

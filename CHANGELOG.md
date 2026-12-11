@@ -18,6 +18,13 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 11 December
 
+- **SA-17: a health-check scope for testers.** `governance/health-check-scope.md` sets up a test deployment (the
+  production environment, a key pair for the engagement, never the published demonstration key), lists each role with
+  the attributes that make it and what it may and must not do (reader, writer, administrator, finance, communications,
+  private-plan member, guest, read-only and capture integrations, break-glass, calendar feed), and names eight cases
+  most worth trying. The supplier support grant of SA-R4 is not built; the scope says to record that as a finding, not
+  a pass. Linked from `governance/README.md` and `llms.json`. Not done: no test against it; the role table was written
+  from the code and spec, and has not been checked by a tester.
 - **Fix: the statement-count header's test-environment gate did nothing.** `4e154abe` passed the flag to
   `db::statement_count_mw`, but the edit that made the middleware read it never applied (its anchor missed after a
   formatter run), so a debug development server still sent `x-statement-count`, the leak that commit said it closed. The

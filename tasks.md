@@ -4656,10 +4656,12 @@ links). Remaining verified items follow:
   **Done 2026-12-11:** as described, with `artifacts_kept` in the sweep's answer. Test
   `requests::bulk::an_expired_file_that_cannot_be_removed_keeps_its_key_for_the_next_sweep`. Not done: the unordered
   `LIMIT 1000` read, which over 1000 unremovable files would fill.
-- [ ] **AU-95 (S, domain) — Column-typed CSV decoding for scalar text, whitespace, and tagged `Custom` statuses.**
+- [x] **AU-95 (S, domain) — Column-typed CSV decoding for scalar text, whitespace, and tagged `Custom` statuses.**
   In `domain/src/bulk.rs` (`decode_csv`): decode by column schema so scalar text (`name`, `code`, `owner_org_id`,
   `owner_org_name`, `lead_ref`) preserves outer spaces and JSON-looking text like `[2026]`, while `status` supports
   `{"Custom":...}` and `JSON_COLUMNS` parse arrays (`spec/bulk-import-export.md` §9).
+  **Done 2026-12-11:** `TEXT_COLUMNS` in `decode_csv`; unit test `a_csv_column_is_read_as_what_it_holds`. A blank
+  cell is still no value, so a text value of spaces alone does not round-trip.
 - [x] **AU-96 (S, domain) — Malformed supplied `pid` fails the import row instead of creating a keyless plan.**
   In `domain/src/bulk.rs`: distinguish omitted/blank `pid` (`Ok(None)`) from an invalid UUID or non-string JSON `pid`
   (row error on `"pid"`, never echoing the value; `spec/bulk-import-export.md` §5.3, §6).

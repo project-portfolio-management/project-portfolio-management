@@ -52,6 +52,10 @@ const JSON_COLUMNS: &[&str] = &[
     "relationships",
 ];
 
+/// Columns whose cell is text, taken as written: outer spaces are kept, and text that looks like JSON (`[2026]`,
+/// `{draft}`) stays text (AU-95).
+const TEXT_COLUMNS: &[&str] = &["name", "code", "owner_org_id", "owner_org_name", "lead_ref"];
+
 /// Cap on rows in one import.
 pub const MAX_ROWS: usize = 100_000;
 
@@ -304,12 +308,15 @@ pub fn decode_csv(text: &str) -> Result<Vec<Decoded>, String> {
         let mut errors = Vec::new();
         let mut obj = Map::new();
         for (i, name) in columns.iter().enumerate() {
-            // The `'` that export put before a formula-like cell is taken off again.
-            let cell = crate::csv_cell::read(rec.cells.get(i).map_or("", String::as_str).trim());
-            // An empty cell loses nothing, whatever its column.
-            if cell.is_empty() {
+            let raw = rec.cells.get(i).map_or("", String::as_str);
+            // An empty or blank cell carries nothing, whatever its column.
+            if raw.trim().is_empty() {
                 continue;
             }
+            // Each column is read as what it holds (AU-95). A text column is taken as written; any other is trimmed.
+            let text = TEXT_COLUMNS.contains(&name.as_str());
+            // The `'` that export put before a formula-like cell is taken off again.
+            let cell = crate::csv_cell::read(if text { raw } else { raw.trim() });
             if !CSV_COLUMNS.contains(&name.as_str()) {
                 // Reported once per row, never dropped silently.
                 errors.push(err(
@@ -333,7 +340,8 @@ pub fn decode_csv(text: &str) -> Result<Vec<Decoded>, String> {
                     continue;
                 };
                 v
-            } else if cell.starts_with('{') || cell.starts_with('[') {
+            } else if !text && (cell.starts_with('{') || cell.starts_with('[')) {
+                // A tagged value in an enumerated column, such as a status of `{"Custom":"Paused"}`.
                 serde_json::from_str(cell).unwrap_or_else(|_| Value::String(cell.to_string()))
             } else {
                 Value::String(cell.to_string())
@@ -578,6 +586,39 @@ mod tests {
         let csv = decode_csv("pid,name\nnot-a-uuid,A\n,B\n").expect("parses");
         assert_eq!(csv[0].result.as_ref().expect_err("refused")[0].field, "pid");
         assert_eq!(csv[1].result.as_ref().expect("decodes").0, None);
+    }
+
+    #[test]
+    fn a_csv_column_is_read_as_what_it_holds() {
+        let pid = Uuid::from_u128(10);
+        let plan = json!({
+            "kind": "Project", "name": " [2026] plan ", "code": "{A-1}",
+            "owner_org_id": "[org]", "owner_org_name": "  Spaced  ", "lead_ref": "[\"x\"]",
+            "status": { "Custom": "Paused" }, "keywords": ["a", "b"],
+        });
+        let text = encode_csv(&[(pid, plan)]);
+        let rows = decode_csv(&text).expect("parses");
+        let (got_pid, got) = rows.into_iter().next().unwrap().result.expect("decodes");
+        assert_eq!(got_pid.as_deref(), Some(pid.to_string().as_str()));
+        assert_eq!(
+            got.name, " [2026] plan ",
+            "text is kept as written, spaces and brackets too"
+        );
+        assert_eq!(got.code.as_deref(), Some("{A-1}"));
+        assert_eq!(got.owner_org_id.as_deref(), Some("[org]"));
+        assert_eq!(got.owner_org_name.as_deref(), Some("  Spaced  "));
+        assert_eq!(got.lead_ref.as_deref(), Some("[\"x\"]"));
+        assert_eq!(
+            serde_json::to_value(&got.status).unwrap(),
+            json!({ "Custom": "Paused" })
+        );
+        assert_eq!(got.keywords, vec!["a".to_string(), "b".to_string()]);
+        // Other columns are still trimmed, and a blank cell is still no value.
+        let rows = decode_csv("pid,kind,name,code\n , Project ,N,   \n").expect("parses");
+        let (no_pid, got) = rows.into_iter().next().unwrap().result.expect("decodes");
+        assert_eq!(no_pid, None);
+        assert_eq!(serde_json::to_value(got.kind).unwrap(), json!("Project"));
+        assert_eq!(got.code, None);
     }
 
     fn rich() -> Value {

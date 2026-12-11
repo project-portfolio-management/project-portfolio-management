@@ -18,6 +18,11 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 11 December
 
+- **CSV import reads each column as what it holds (AU-95).** A text column (`name`, `code`, `owner_org_id`,
+  `owner_org_name`, `lead_ref`) is taken as written: before, outer spaces were trimmed and a value such as `[2026]`
+  was parsed as JSON, so an exported plan did not come back the same. Other columns are trimmed as before. A
+  hand-written file with a space after a comma now keeps that space in a text column. Unit test (round trip); no
+  request-level test.
 - **A malformed `pid` fails its import row (AU-96).** A row whose `pid` is given but is not a UUID (or is not
   text) is an error row on `pid`; the value is not echoed. Before, it was read as no `pid`, so the row was keyless
   and could create a second plan. An absent, null or blank `pid` is still "no key". Unit test in the domain crate;

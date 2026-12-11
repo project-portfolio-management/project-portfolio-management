@@ -101,14 +101,14 @@ fn words(name: &str) -> Vec<String> {
 fn mints(route: &str) -> bool {
     route.split('/').any(|segment| {
         holds_or_plural(MINTING_WORDS, segment).is_some()
-            || RUN_TOGETHER_MINTING
+            || words(segment)
                 .iter()
-                .any(|w| squeezed(segment).contains(w))
+                .any(|word| RUN_TOGETHER_MINTING.iter().any(|w| word.contains(w)))
     })
 }
 
-/// Secrets written as one run-together word (`newpassword`, `clientsecret`): searched in the name with its separators
-/// taken out. Words that are also the start of harmless words (`secret` in `secretary`) are not here.
+/// Secrets written as one run-together word (`newpassword`, `privatekey`), searched within each word of a name. A word
+/// ending in `secret` (`clientsecret`, `webhooksecret`) is one too; `secret` is not here, as it starts `secretary`.
 const RUN_TOGETHER_SECRETS: &[&str] = &[
     "password",
     "passwd",
@@ -118,11 +118,11 @@ const RUN_TOGETHER_SECRETS: &[&str] = &[
     "apikey",
     "accesskey",
     "privatekey",
-    "clientsecret",
 ];
 
-/// Minting words searched in a path segment with its separators taken out (`resetpassword`, `tokeninfo`,
-/// `oauth2`, `authorize`).
+/// Minting words searched within each word of a path segment (`resetpassword`, `tokeninfo`, `oauth2`, `authorize`);
+/// a word is never joined to the next, so `design-inputs` is not "signin". `secret` is a whole word only
+/// ([`MINTING_WORDS`]), as it starts `secretaries`.
 const RUN_TOGETHER_MINTING: &[&str] = &[
     "password",
     "passwd",
@@ -132,7 +132,6 @@ const RUN_TOGETHER_MINTING: &[&str] = &[
     "signup",
     "token",
     "credential",
-    "secret",
     "apikey",
     "accesskey",
     "serviceaccount",
@@ -140,14 +139,6 @@ const RUN_TOGETHER_MINTING: &[&str] = &[
     "authoriz",
     "authenticat",
 ];
-
-/// `name` lower-cased with everything but letters and digits taken out.
-fn squeezed(name: &str) -> String {
-    name.chars()
-        .filter(char::is_ascii_alphanumeric)
-        .map(|c| c.to_ascii_lowercase())
-        .collect()
-}
 
 /// The entry of `list` whose words appear in a row in `name`, if any; the entry's last word may also take a plural
 /// `s` (`credentials`, `api_keys`).
@@ -167,11 +158,18 @@ fn holds_or_plural(list: &[&[&str]], name: &str) -> Option<String> {
 
 fn secret_word(name: &str) -> Option<String> {
     holds_or_plural(SECRET_WORDS, name).or_else(|| {
-        let name = squeezed(name);
-        RUN_TOGETHER_SECRETS
-            .iter()
-            .find(|w| name.contains(*w))
-            .map(|w| (*w).to_string())
+        // Each word on its own, so `bypass_code` is not "passcode"; a word that ends in `secret` is one
+        // (`webhooksecret`), one that starts with it need not be (`secretary`).
+        words(name).into_iter().find_map(|word| {
+            RUN_TOGETHER_SECRETS
+                .iter()
+                .find(|w| word.contains(*w))
+                .map(|w| (*w).to_string())
+                .or_else(|| {
+                    (word.ends_with("secret") || word.ends_with("secrets"))
+                        .then(|| "secret".to_string())
+                })
+        })
     })
 }
 
@@ -388,6 +386,14 @@ fn the_scans_find_what_they_are_for() {
         "otp_code",
         "api_key",
         "accessKey",
+        "credentials",
+        "passwords",
+        "api_keys",
+        "accessKeys",
+        "newpassword",
+        "clientsecret",
+        "webhookSecret",
+        "hmacsecret",
     ] {
         assert!(secret_word(secret).is_some(), "{secret}");
     }
@@ -397,6 +403,10 @@ fn the_scans_find_what_they_are_for() {
         "keyword",
         "key_results",
         "passport_ref",
+        "secretaries",
+        "secretary_pid",
+        "bypass_code",
+        "access_keyword",
     ] {
         assert_eq!(secret_word(fine), None, "{fine}");
     }
@@ -405,6 +415,11 @@ fn the_scans_find_what_they_are_for() {
         "POST /api/service-accounts",
         "POST /api/me/access-keys",
         "POST /api/login",
+        "POST /api/resetpassword",
+        "GET /api/tokeninfo",
+        "GET /api/oauth2/token",
+        "GET /api/authorize",
+        "POST /api/me/credentials",
     ] {
         assert!(mints(minting), "{minting}");
     }
@@ -412,6 +427,10 @@ fn the_scans_find_what_they_are_for() {
         "GET /api/key-persons",
         "PUT /api/issue-types/{key}",
         "GET /api/plans/{pid}/authors",
+        "GET /api/plans/{pid}/design-inputs",
+        "GET /api/design-updates",
+        "GET /api/catalog-index",
+        "GET /api/secretaries/{secretary_pid}",
     ] {
         assert!(!mints(fine), "{fine}");
     }

@@ -50,7 +50,7 @@ def android_problems(spec: str, gradle: str) -> list[str]:
     version = re.search(r"Android (\d+(?:L|\.\d+)?)", line)
     expected = ANDROID_VERSIONS.get(int(said.group(1)))
     # "Android 7" names 7.0 as well.
-    if version and expected and version.group(1) not in (expected, expected.removesuffix(".0")):
+    if version and expected and version.group(1).removesuffix(".0") != expected.removesuffix(".0"):
         return [f"the Android spec says Android {version.group(1)}; API level {said.group(1)} is Android {expected}"]
     return []
 
@@ -92,6 +92,8 @@ def self_test() -> int:
     assert wrong != a_spec, "the self-test's spec names Android 7.0"
     assert android_problems(wrong, "    minSdk = 24\n"), "a version that is not the level's was not reported"
     assert android_problems(a_spec.replace("Android 7.0", "Android 7"), "    minSdk = 24\n") == [], "Android 7 is 7.0"
+    ten = a_spec.replace("Android 7.0", "Android 10.0").replace("API level 24", "API level 29")
+    assert android_problems(ten, "    minSdk = 29\n") == [], "Android 10.0 is 10"
     twelve_l = a_spec.replace("Android 7.0", "Android 12L").replace("API level 24", "API level 32")
     assert android_problems(twelve_l, "    minSdk = 32\n") == [], "Android 12L is API level 32"
     i_spec = f"- {MARK} iOS and iPadOS 18.0 or later, iPhone and iPad.\n"

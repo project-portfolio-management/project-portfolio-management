@@ -46,6 +46,15 @@ It is pre-1.0; the first release cut from the root release workflow is
   `404` (a misleading message, not a wrong merge); a JSONL `code` of only spaces becomes `""`. Checked: clippy, the
   whole DB-free `--test main` (54 passed), and on a local PostgreSQL 19 the request suites (327 passed) and the other
   database suites (123 passed). This second round has not been re-read.
+- **Third round, from the re-read of the second.** The second round said its restored SA-3 names were planted in the
+  tests; they were not (a formatter had reflowed the lists the edit looked for), so emptying the run-together lists left
+  every test green. They are planted now: `credentials`, `newpassword`, `clientsecret`, `webhookSecret`,
+  `/api/resetpassword`, `/api/tokeninfo`, `/api/oauth2/token`, `/api/authorize`. The run-together search had read
+  across separators (`design-inputs` as "signin", `bypass_code` as "passcode"); it now reads each word alone, and a word
+  ending in `secret` counts while one starting with it (`secretaries`) does not; each of those is planted as a fine
+  name. The minimums check accepts "Android 10.0" for 10. Still open, as the re-read noted: SA-6 finds a term only at
+  the start of a word (`basesalary` passes) and refuses `pay_bandwidth`; a level with no "Android N" beside it passes.
+  Checked: clippy, the `no_passwords` module, the minimums self-test. Not re-read.
 - **Fixes from a second reader's review of the mobile commits (MD-2, MD-3, AU-87, MD-6).** A security reviewer read
   `8d801e4d`, `aa75dc83`, `4a4d3349`, `ca325350`, `58604933` and `97b513ca`: nothing blocking, four should-fix,
   five notes. Fixed: a refused managed value now says why as the server screen opens; the two platforms now agree on a

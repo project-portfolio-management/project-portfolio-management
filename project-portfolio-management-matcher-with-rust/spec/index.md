@@ -294,7 +294,7 @@ exactly one side is populated.
 Typed-set **Jaccard** over the `(relation, plan_id)` pairs: `score =
 |A ∩ B| / |A ∪ B|`, where each side's set is `{ (r.relation,
 r.plan_id) for r in relationships }`, each `plan_id` (and a `Custom`
-relation's label) with the white space around it removed, so ` plan-1`
+relation's label) with the white space around it removed, so `plan-1` typed with a space before it
 and `plan-1` are one reference (AU-98). The relation kind is part of
 the key, so a `Supersedes` reference only agrees with a `Supersedes`
 reference to the **same** plan id; `ParentOf` / `ChildOf` /

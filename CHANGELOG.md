@@ -18,6 +18,13 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 11 December
 
+- **A first walk-through of the API for newcomers.** [`docs/api-first-steps/index.md`](docs/api-first-steps/index.md):
+  ten minutes with `curl` on the login-off development profile (create two plans, catch a duplicate, search, add and
+  move a task, two refusals, the audit trail), linked from `INSTALL.md` and listed in `llms.json`. Every answer shown
+  was returned by the service, run from source on a local PostgreSQL. Not done: the Compose command in its first step
+  was not run (the local Podman machine is unusable), so the page is untested through the container image; English
+  only; not added to the public site's pages. Also fixes a Markdown lint error (a space inside a code span) that the
+  AU-98 commit put in the matcher's specification, which the delivery checks did not run the linter to catch.
 - **Android: one lock and one snapshot for a change of session (AU-87).** Sign-in, sign-out, expiry, a refused refresh
   and a change of server touched the screens' state from several threads with no common lock. They now share one
   lock with the token store and apply as one snapshot. One of the two new tests failed before; the other passes on

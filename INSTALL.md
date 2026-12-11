@@ -36,6 +36,9 @@ POSTGRES_PASSWORD=x podman compose --profile dev-insecure up -d --build --wait \
 curl -s http://localhost:1241/api/plans
 ```
 
+[API first steps](docs/api-first-steps/index.md) is a ten-minute walk-through from there: create plans, catch a
+duplicate, add a task and read the audit trail, with the answers the service gives.
+
 The deployment guide covers configuration, volumes, backups and upgrades:
 [`operations/deployment.md`](operations/deployment.md),
 [`operations/backup-and-restore.md`](operations/backup-and-restore.md),

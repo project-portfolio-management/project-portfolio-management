@@ -173,6 +173,7 @@
 
 ## Project documents
 
+- [API first steps](docs/api-first-steps/index.md): Ten minutes with curl: create plans, catch a duplicate, add a task, read the audit trail
 - [Frequently asked questions](docs/faq/index.md): Answers for portfolio users on getting started, importing work, delivery, reporting and sharing
 - [README](README.md): Overview, routes and quick start
 - [Changelog](CHANGELOG.md): Everything that changed, with what was not done or not verified

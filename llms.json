@@ -706,6 +706,11 @@
       "title": "Project documents",
       "links": [
         {
+          "title": "API first steps",
+          "path": "docs/api-first-steps/index.md",
+          "description": "Ten minutes with curl: create plans, catch a duplicate, add a task, read the audit trail"
+        },
+        {
           "title": "Frequently asked questions",
           "path": "docs/faq/index.md",
           "description": "Answers for portfolio users on getting started, importing work, delivery, reporting and sharing"

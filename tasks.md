@@ -4577,11 +4577,13 @@ links). Remaining verified items follow:
   `start_date`/`target_date` inside `tx`; replace `record_run_on(&mut tx, ...).await.ok()` (`L880`) with explicit
   error handling/rollback so a failed run-log insert never leaves `tx` in PostgreSQL `25P02` aborted state; pass
   `firing.actor.as_deref()` instead of `None` in `add_plan_label` (`L671`, `L695`).
-- [ ] **AU-85 (S, service) — Omitted `translations` on roadmap category and family edits (AU-79 follow-up).**
+- [x] **AU-85 (S, service) — Omitted `translations` on roadmap category and family edits (AU-79 follow-up).**
   In `src/controllers/roadmap_categories.rs` and `src/controllers/roadmap_families.rs`: validate `translations` only
   when `b.translations` is `Some(_)` so damaged stored string entries (`{"Welsh": "Cleifion"}`, `{"cy": ""}`) do not
   reject unrelated `active` or `colour` edits with `422`; add the missing request test for
   `PUT /api/plans/{pid}/roadmap-family` in `tests/requests/roadmap_lists.rs`.
+  **Done 2026-12-11:** both controllers; test
+  `requests::roadmap_lists::an_edit_that_leaves_translations_alone_is_not_refused_for_stored_ones`.
 - [x] **AU-86 (S, service) — `POST /api/plans/import` refuses with `503` on a visibility lookup failure (AU-83 follow-up).**
   In `src/controllers/bulk.rs` (`import`): check `super::plan_access::lookup_failed()` after `HiddenScope::of` and
   return `503` before storing an artifact or job row with over-hidden private plans (matching `bulk::export`); update

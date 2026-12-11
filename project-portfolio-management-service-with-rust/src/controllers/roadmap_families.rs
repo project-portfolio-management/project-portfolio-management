@@ -177,11 +177,10 @@ async fn put_family(
                     "colour is #rrggbb: a hash and six hexadecimal digits",
                 ));
             };
-            let kept: BTreeMap<String, String> = old
-                .as_ref()
-                .and_then(|f| serde_json::from_value(f.translations.clone()).ok())
-                .unwrap_or_default();
-            let translations = b.translations.as_ref().unwrap_or(&kept);
+            // Only translations the edit gives are checked: stored ones it leaves alone, even ones that would not
+            // pass now, must not refuse a change of colour (AU-85).
+            let none = BTreeMap::new();
+            let translations = b.translations.as_ref().unwrap_or(&none);
             let mut problems = crate::issues::label_problems(translations);
             if translations
                 .values()

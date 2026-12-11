@@ -265,3 +265,80 @@ async fn an_edit_that_leaves_translations_alone_keeps_unreadable_ones() {
     })
     .await;
 }
+
+/// AU-85: stored translations that would not pass the rule now (a language name for a code, an empty text) do not
+/// refuse an edit that leaves them alone; translations the edit gives are still checked.
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (DB_URL); run with `cargo test -- --ignored`"]
+async fn an_edit_that_leaves_translations_alone_is_not_refused_for_stored_ones() {
+    request::<App, _, _>(|request, ctx| async move {
+        let db = project_portfolio_management::db::pool(&ctx);
+        let tag = uuid::Uuid::new_v4().simple().to_string()[..6].to_string();
+        let made: Value = request
+            .post("/api/roadmap-categories")
+            .json(&json!({ "name": format!("Old rule {tag}") }))
+            .await
+            .json();
+        let pid = made["pid"].as_str().unwrap().to_string();
+        let damaged = json!({ "Welsh": "Cleifion" });
+        sqlx::query("UPDATE roadmap_categories SET translations = $2 WHERE pid = $1::uuid")
+            .bind(&pid)
+            .bind(&damaged)
+            .execute(db)
+            .await
+            .expect("damage");
+        let url = format!("/api/roadmap-categories/{pid}");
+        let r = request.put(&url).json(&json!({ "active": false })).await;
+        assert_eq!(r.status_code().as_u16(), 200, "{}", r.text());
+        assert_eq!(r.json::<Value>()["translations"], damaged, "left as stored");
+        let r = request
+            .put(&url)
+            .json(&json!({ "translations": damaged }))
+            .await;
+        assert_eq!(
+            r.status_code().as_u16(),
+            422,
+            "given translations are still checked"
+        );
+
+        // The same for a family's colour.
+        let plan: Value = request
+            .post("/api/plans")
+            .json(&json!({ "kind": "Portfolio", "name": format!("Family {tag}") }))
+            .await
+            .json();
+        let plan = plan["pid"].as_str().unwrap().to_string();
+        let url = format!("/api/plans/{plan}/roadmap-family");
+        request
+            .put(&url)
+            .json(&json!({ "colour": "#32508a", "translations": { "cy": "Teulu" } }))
+            .await
+            .assert_status_ok();
+        let damaged = json!({ "cy": "" });
+        sqlx::query("UPDATE roadmap_families SET translations = $2 WHERE plan_pid = $1::uuid")
+            .bind(&plan)
+            .bind(&damaged)
+            .execute(db)
+            .await
+            .expect("damage");
+        let r = request
+            .put(&url)
+            .json(&json!({ "colour": "#ffeb3b" }))
+            .await;
+        assert_eq!(r.status_code().as_u16(), 200, "{}", r.text());
+        let f: Value = r.json();
+        assert_eq!(f["colour"], "#ffeb3b");
+        assert_eq!(f["translations"], damaged, "left as stored");
+        let r = request
+            .put(&url)
+            .json(&json!({ "colour": "#ffeb3b", "translations": damaged }))
+            .await;
+        assert_eq!(
+            r.status_code().as_u16(),
+            422,
+            "given translations are still checked"
+        );
+    })
+    .await;
+}

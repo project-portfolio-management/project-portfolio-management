@@ -153,11 +153,11 @@ async fn update(
             .fetch_optional(tx.conn())
             .await?
             .ok_or(Error::NotFound)?;
-    let old: BTreeMap<String, String> =
-        serde_json::from_value(row.translations.clone()).unwrap_or_default();
     let name = b.name.as_deref().unwrap_or(&row.name);
-    let translations = b.translations.as_ref().unwrap_or(&old);
-    let found = problems(name, translations);
+    // Only translations the edit gives are checked: stored ones it leaves alone, even ones that would not pass now,
+    // must not refuse an unrelated change (AU-85).
+    let none = BTreeMap::new();
+    let found = problems(name, b.translations.as_ref().unwrap_or(&none));
     if !found.is_empty() {
         return Err(unprocessable(&found.join("; ")));
     }

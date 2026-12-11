@@ -433,7 +433,9 @@ matcher payload (§5.6); every mutation audits (§6.6).
   `/api/roadmap-categories` (`GET`, `POST`, `PUT /{pid}`) holds the categories a public product roadmap is filed under:
   a name (1 to 100 characters, unique ignoring case) with translations by language code under the issue-label rule,
   retired rather than deleted. A roadmap links a category by id and holds no copy, so a rename shows everywhere and
-  nothing can drift. Not built: product families with a colour (a product's family is its parent plan, which the
+  nothing can drift. An edit that gives no `translations` leaves the stored ones as they are and does not check them,
+  so a stored set that would not pass the rule now cannot refuse a rename, a retirement or (for a family) a change of
+  colour; translations an edit gives are checked (AU-79, AU-85). Not built: product families with a colour (a product's family is its parent plan, which the
   service already has); a category's colour.
 - **FR-16e19 The public product roadmap (RE-1).** A plan of kind `Product` may have one public product roadmap
   (`/api/plans/{pid}/roadmap`, module `roadmap`): a title, a public `slug` (made from the title when not given;

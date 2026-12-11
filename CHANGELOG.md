@@ -18,6 +18,11 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 11 December
 
+- **Stored translations no longer refuse an unrelated edit (AU-85).** A roadmap category or family whose stored
+  translations would not pass the rule now (a language name where a code belongs, an empty text) answered `422` to an
+  edit of `active`, the name or the colour that did not touch them. Only translations the edit gives are checked.
+  Request test covering both routes, including the missing one for `PUT /api/plans/{pid}/roadmap-family`. Only the
+  roadmap modules of the database suite were run.
 - **Matcher: `same_as` URLs keep the case of their path and query (AU-97).** Only the scheme and host are compared
   without case, so two URLs that differ in the case of a path no longer force a certain match. Unit test. No
   percent-decoding or port handling. The service uses the published matcher, so it gets this with the next matcher

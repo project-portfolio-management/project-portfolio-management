@@ -18,6 +18,11 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 11 December
 
+- **The test AU-84 owed, and its line in the specification.** `reparent_lock::a_rule_shifts_a_dependent_from_the_dates_it_has_under_the_lock`
+  holds a dependent plan's row with an uncommitted edit, slips the predecessor, and checks the dependent ends five
+  days on from the edited dates. Run against the code before AU-84 it fails (the old dates plus five days); it passes
+  now. Service spec §FR-32 states the rule. Still not tested: a run record that cannot be written, and the actor on a
+  label a rule adds.
 - **The audit trail, the evidence pack and the stand-up read rows in the order written (RE-33).** They sorted by
   `created_at`, which is the recording instance's clock: with two instances, or two rows in one microsecond, the order
   shown could differ from the order written. They now sort by `id`; `created_at` is still shown and filtered on. The

@@ -464,7 +464,9 @@ breaks the operator's action** (a failure is a `failed` run, not an
 undo); and actions are applied **without re-entering the engine**, so
 automations cannot cascade. `add_label` on a plan already holding 256 tags or more, and not the label, is a `failed` run and adds
 nothing (AU-72). `add_label` and `shift_dependents` read the plan under a lock and write it as an edit does: an
-edit made meanwhile is kept, and the change is audited as `updated`, published and indexed (AU-76). `shift_dependents` writes only the dates it can move: a partial date (a month, a year) or an
+edit made meanwhile is kept, and the change is audited as `updated`, published and indexed (AU-76). A shift is worked
+out from the dates the dependent has once its row is held, so an edit committed since the rule fired is moved by the
+slip, not written over; the shift, its run record and its audit row are one transaction (AU-84). `shift_dependents` writes only the dates it can move: a partial date (a month, a year) or an
 absent one stays as it is, and a successor with neither date readable is not written, counted as moved or given a run of its own (it stays
 in the action run's `shifts`, with no proposed dates) (AU-74). A rule scoped to a plan never fires on
 another plan; a rule constraining a status the trigger does not carry

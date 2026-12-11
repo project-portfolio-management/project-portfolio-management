@@ -250,3 +250,68 @@ async fn a_goal_edit_does_not_overwrite_a_reparenting_made_meanwhile() {
     })
     .await;
 }
+
+/// AU-84: a rule's shift of a dependent plan is worked out from the dates the plan has once the rule holds its row,
+/// not from the dates read when the rule fired. An edit committed in between is moved, not written over.
+#[tokio::test]
+#[ignore = "requires PostgreSQL (DB_URL); run with `cargo test --test main reparent_lock:: -- --ignored`"]
+async fn a_rule_shifts_a_dependent_from_the_dates_it_has_under_the_lock() {
+    axa_test::own_process!();
+    let dir = tempfile::tempdir().expect("tempdir");
+    // SAFETY: `own_process!` runs this test alone in its process; nothing has read these variables yet.
+    unsafe {
+        std::env::set_var("DB_MAX_CONNECTIONS", "8");
+        std::env::set_var("PROJECT_PORTFOLIO_MANAGEMENT_ARTIFACT_DIR", dir.path());
+    }
+    request::<App, _, _>(|request, ctx| async move {
+        let make = async |body: Value| {
+            let created: Value = request.post("/api/plans").json(&body).await.json();
+            created["pid"].as_str().expect("pid").to_string()
+        };
+        let predecessor = make(json!({ "name": "Shift race predecessor", "target_date": "2026-03-01" })).await;
+        let successor = make(json!({
+            "name": "Shift race successor", "start_date": "2026-03-05", "target_date": "2026-03-20"
+        }))
+        .await;
+        request
+            .post("/api/dependencies")
+            .json(&json!({ "predecessor_pid": predecessor, "successor_pid": successor }))
+            .await
+            .assert_status_ok();
+        request
+            .post("/api/automations")
+            .json(&json!({
+                "plan_pid": predecessor, "name": "Shift under the lock", "trigger_kind": "plan_timeframe_changed",
+                "actions": [{ "kind": "shift_dependents", "value": {} }],
+            }))
+            .await
+            .assert_status_ok();
+
+        // Another writer moves the successor a month on and has not committed: it holds the row.
+        let mut holder = project_portfolio_management::db::begin(&ctx).await.expect("begin");
+        sqlx::query(
+            "UPDATE plans SET data = jsonb_set(jsonb_set(data, '{start_date}', '\"2026-04-05\"'),
+                                               '{target_date}', '\"2026-04-20\"') WHERE pid = $1",
+        )
+        .bind(Uuid::parse_str(&successor).expect("successor"))
+        .execute(holder.conn())
+        .await
+        .expect("the other edit");
+
+        // The predecessor slips five days; the rule fires and waits for the successor's row.
+        let slip = request
+            .put(&format!("/api/plans/{predecessor}"))
+            .json(&json!({ "name": "Shift race predecessor", "target_date": "2026-03-06" }));
+        let (slipped, waited) = release(holder, async move { slip.await }).await;
+        assert!(waited, "the shift waits for the row: {}", slipped.text());
+        assert_eq!(slipped.status_code(), 200, "{}", slipped.text());
+
+        let read: Value = request.get(&format!("/api/plans/{successor}")).await.json();
+        assert_eq!(
+            (&read["start_date"], &read["target_date"]),
+            (&json!("2026-04-10"), &json!("2026-04-25")),
+            "five days on from the dates the other edit left, not from the ones first read: {read}"
+        );
+    })
+    .await;
+}

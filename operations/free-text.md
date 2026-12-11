@@ -25,21 +25,27 @@ teach (DPIA risk 3, `governance/dpia.md`).
 | Copy | Does editing the record correct it? |
 | --- | --- |
 | The record itself | Yes |
-| The search index | Yes, on the same write (rehearsed) |
+| The search index | Yes, on the same write (rehearsed). The update is best effort: if it fails it is logged and the old entry stays until `task search_reindex` runs |
 | The audit trail's snapshot of each write (`audit_logs`) | **No.** Each row keeps what that write said, sealed by its integrity MAC (rehearsed) |
+| The event published for each write: the outbox (`EVENT_TRANSPORT=outbox`) or the in-memory stream, and `GET /api/plans/events/recent` | **No.** A plan's event carries its name; the outbox keeps it, and no retention rule purges the outbox today |
+| Webhook targets the operator configured | **No.** They received the same event, with the name, and it cannot be recalled (the delivery log holds no body) |
 | Notifications already created, and any sent by mail or to a chat webhook | **No.** A message can quote a title; one sent out cannot be recalled |
+| A schedule baseline taken since | **No.** A baseline copies task titles and is append-only |
 | An issued director pack | **No.** It is frozen by the database; a reissue leaves the old version readable (DPIA risk 13) |
-| Exports, bulk-job files and a person's data export already downloaded | **No.** They are outside the service once downloaded; bulk files on the server expire with their job |
+| Exports, bulk-job files and a person's data export already downloaded | **No.** They are outside the service once downloaded; bulk files on the server expire after their time limit (24 hours by default) |
 | Backups | **No**, until they expire under the backup retention (`operations/backup-and-restore.md`) |
 | Request logs and telemetry | Not affected: they record paths and timings, not bodies |
 
 ## Withdrawing a mistaken entry
 
-1. **Edit the record** to remove the text (any person who may edit it). The record and search are corrected at once.
+1. **Edit the record** to remove the text (any person who may edit it). The record and search are corrected at once; if
+   the service logs a search-index failure for that record, run `task search_reindex`.
 2. **Tell the controller's information governance lead** what was typed, where, and when: it may be a personal data
    breach, and whether to report it is theirs to decide, not the service's.
 3. **Find the other copies** from the table: the audit trail of that record (`GET /api/plans/{pid}/audit` as an
-   administrator), notifications that quote it, director packs issued since, exports taken since.
+   administrator), the published events and webhook targets, notifications that quote it, director packs and schedule
+   baselines made since, exports taken since. Removing the text from the outbox is, like the audit row, a database
+   operation for the controller to decide on.
 4. **The audit snapshot.** The service has no way to edit it. Removing the text from an audit row is a database operation
    the controller must decide on and record: the row's integrity check will then fail
    (`GET /api/compliance/audit/verify`), which is what it is for, so the record of the decision is what explains it.
@@ -52,5 +58,7 @@ teach (DPIA risk 3, `governance/dpia.md`).
 
 `requests::withdrawal::a_mistaken_name_is_withdrawn_from_the_record_and_search_and_stays_in_the_audit_snapshot` types a
 fictitious name into a plan's name, finds it by search, edits it out, and checks that the record and search no longer hold
-it and that the audit snapshot still does. **Not rehearsed:** steps 2 to 6, notifications, director packs, exports and
-backups; the test covers a plan's name only, not the other free-text fields.
+it and that the audit snapshot still does. **Not rehearsed:** steps 2 to 6, events, webhooks, notifications, director
+packs, baselines, exports and backups; the test covers a plan's name only, not the other free-text fields. Not checked:
+other copies made by budget baselines, framework versions and adoption snapshots, and whether the live-update stream
+carries titles.

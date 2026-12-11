@@ -18,6 +18,12 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 11 December
 
+- **OA-4 corrections from review.** The copies table missed the published event (the outbox, or the in-memory stream,
+  and `/api/plans/events/recent`), which carries a plan's name and which no retention rule purges, the webhook targets
+  that received it, and schedule baselines, which copy task titles append-only; all are listed now. The search row says
+  the update is best effort (a failure leaves the old entry until `task search_reindex`), and bulk files expire after
+  their time limit. The earlier message's "every copy" was wrong. Not checked: budget baselines, framework versions,
+  adoption snapshots and the live-update stream.
 - **OA-4: free text, and withdrawing a mistaken entry.** `operations/free-text.md` says what free text may not hold
   (anything about a patient, staff matters beyond work, secrets), lists every copy saved text reaches and whether an edit
   corrects it, and gives the withdrawal steps. New test `requests::withdrawal::a_mistaken_name_is_withdrawn…` rehearses

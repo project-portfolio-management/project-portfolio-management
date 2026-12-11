@@ -623,7 +623,7 @@ async fn apply_action_inner(
             let Some(label) = action_str(&action.value, "label") else {
                 return Ok(("failed", serde_json::json!({ "reason": "no label" })));
             };
-            if add_plan_label(ctx, fact.plan_pid, &label).await? {
+            if add_plan_label(ctx, fact.plan_pid, &label, actor).await? {
                 Ok(("applied", serde_json::json!({ "label": label })))
             } else {
                 Ok((
@@ -668,7 +668,12 @@ async fn find_live_task(ctx: &AppContext, pid: Uuid) -> Result<tasks::Model> {
 /// Append a label to a plan's payload tags, case-insensitively
 /// de-duplicated (the tag convention in the entity spec §5.4).
 /// `Ok(false)` when the plan already carries it.
-async fn add_plan_label(ctx: &AppContext, plan_pid: Uuid, label: &str) -> Result<bool> {
+async fn add_plan_label(
+    ctx: &AppContext,
+    plan_pid: Uuid,
+    label: &str,
+    actor: Option<&str>,
+) -> Result<bool> {
     // The plan is read under a lock and written through the edit path, so a concurrent edit is not overwritten and the
     // change is audited, published and indexed like any other (AU-76).
     let mut tx = crate::db::begin(ctx).await?;
@@ -691,9 +696,10 @@ async fn add_plan_label(ctx: &AppContext, plan_pid: Uuid, label: &str) -> Result
         )));
     }
     plan.tags.push(label.to_string());
-    let updated = crate::streaming::update_in_tx(&mut tx, model, &plan, None).await?;
+    // The audit row and the event name whoever's action fired the rule, as a shift does (AU-84).
+    let updated = crate::streaming::update_in_tx(&mut tx, model, &plan, actor).await?;
     tx.commit().await?;
-    crate::streaming::after_update_commit(&updated, &plan, None).await;
+    crate::streaming::after_update_commit(&updated, &plan, actor).await;
     Ok(true)
 }
 
@@ -849,73 +855,96 @@ async fn act_shift_dependents(
             serde_json::json!({ "reason": "no dependent plans" }),
         ));
     }
-    let shifts = rules::propose_shifts(old_end, new_end, &successors);
+    // What the answer lists for a plan that was not moved: the shift as first read.
+    let mut shifts = rules::propose_shifts(old_end, new_end, &successors);
     let mut moved = Vec::with_capacity(shifts.len());
-    for shift in &shifts {
-        // No date it can read: nothing to move (AU-74).
-        if shift.proposed_start.is_none() && shift.proposed_end.is_none() {
-            continue;
-        }
-        // The shift, its run record and its audit row are one change: a shift that cannot be audited is not
-        // made (the rule never blocks the action that triggered it, so it is skipped, and logged). The plan is read
-        // under a lock, so an edit made since the shift was worked out is kept (AU-76).
-        let Ok(mut tx) = crate::db::begin(ctx).await else {
-            continue;
-        };
-        let Ok(Some(model)) = lock_live_plan(&mut tx, shift.successor_pid).await else {
-            continue;
-        };
-        let Ok(mut plan) = model.to_plan() else {
-            continue;
-        };
-        // A date the shift could not read, such as a month alone, stays as written.
-        let shifted = |new: Option<crate::datetime::Date>, old: Option<String>| {
-            new.map(|d| d.to_string()).or(old)
-        };
-        plan.start_date = shifted(shift.proposed_start, plan.start_date.take());
-        plan.target_date = shifted(shift.proposed_end, plan.target_date.take());
-        let Ok(updated) = crate::streaming::update_in_tx(&mut tx, model, &plan, actor).await else {
-            continue;
-        };
-        cap_models::record_run_on(
-            &mut tx,
-            rule_pid,
-            "plan",
-            shift.successor_pid,
-            action_index,
-            "applied",
-            serde_json::json!({
-                "edge_pid": shift.edge_pid.to_string(),
-                "delta_days": shift.delta_days,
-                "proposed_start": shift.proposed_start,
-                "proposed_end": shift.proposed_end,
-                "already_violated": shift.already_violated,
-            }),
-        )
-        .await
-        .ok();
-        if let Err(error) = AuditModel::record_on(
-            tx.conn(),
-            shift.successor_pid,
-            "automation_shifted_dependent",
-            actor,
-            Some(serde_json::json!({ "edge_pid": shift.edge_pid.to_string() })),
-        )
-        .await
+    for (successor, listed) in successors.iter().zip(shifts.iter_mut()) {
+        let ends = (old_end, new_end);
+        if let Some(applied) = shift_one(ctx, rule_pid, action_index, ends, successor, actor).await
         {
-            let _ = super::audit_failed(error);
-            continue;
+            *listed = applied;
+            moved.push(applied.successor_pid.to_string());
         }
-        if tx.commit().await.is_err() {
-            continue;
-        }
-        crate::streaming::after_update_commit(&updated, &plan, actor).await;
-        moved.push(shift.successor_pid.to_string());
     }
     Ok((
         "applied",
         serde_json::json!({ "moved": moved, "shifts": shifts }),
     ))
+}
+
+/// Moves one dependent plan, or leaves it: `Some` with the shift made. The shift, its run record and its audit row
+/// are one change: a shift that cannot be logged or audited is not made (the rule never blocks the action that
+/// triggered it, so it is skipped). The plan is locked first and the shift worked out from the dates it has then, so
+/// an edit made since the successors were read is moved, not written over (AU-76, AU-84). Any failure drops the
+/// transaction, which rolls it back; nothing more is run on it.
+async fn shift_one(
+    ctx: &AppContext,
+    rule_pid: Uuid,
+    action_index: i32,
+    (old_end, new_end): (crate::datetime::Date, crate::datetime::Date),
+    successor: &rules::SuccessorFact,
+    actor: Option<&str>,
+) -> Option<rules::ProposedShift> {
+    let mut tx = crate::db::begin(ctx).await.ok()?;
+    let model = lock_live_plan(&mut tx, successor.successor_pid)
+        .await
+        .ok()??;
+    let mut plan = model.to_plan().ok()?;
+    let locked = rules::SuccessorFact {
+        current_start: plan.start_date.as_deref().and_then(|d| d.parse().ok()),
+        current_end: plan.target_date.as_deref().and_then(|d| d.parse().ok()),
+        ..*successor
+    };
+    let shift = *rules::propose_shifts(old_end, new_end, &[locked]).first()?;
+    // No date it can read: nothing to move (AU-74).
+    if shift.proposed_start.is_none() && shift.proposed_end.is_none() {
+        return None;
+    }
+    // A date the shift could not read, such as a month alone, stays as written.
+    let shifted = |new: Option<crate::datetime::Date>, old: Option<String>| {
+        new.map(|d| d.to_string()).or(old)
+    };
+    plan.start_date = shifted(shift.proposed_start, plan.start_date.take());
+    plan.target_date = shifted(shift.proposed_end, plan.target_date.take());
+    let updated = crate::streaming::update_in_tx(&mut tx, model, &plan, actor)
+        .await
+        .ok()?;
+    // A failed statement leaves the transaction unusable, so a run record that cannot be written ends it here.
+    let logged = cap_models::record_run_on(
+        &mut tx,
+        rule_pid,
+        "plan",
+        shift.successor_pid,
+        action_index,
+        "applied",
+        serde_json::json!({
+            "edge_pid": shift.edge_pid.to_string(),
+            "delta_days": shift.delta_days,
+            "proposed_start": shift.proposed_start,
+            "proposed_end": shift.proposed_end,
+            "already_violated": shift.already_violated,
+        }),
+    )
+    .await;
+    if let Err(error) = logged {
+        tracing::error!(%error, successor = %shift.successor_pid, "a shift's run record could not be written; the shift was not made");
+        return None;
+    }
+    if let Err(error) = AuditModel::record_on(
+        tx.conn(),
+        shift.successor_pid,
+        "automation_shifted_dependent",
+        actor,
+        Some(serde_json::json!({ "edge_pid": shift.edge_pid.to_string() })),
+    )
+    .await
+    {
+        let _ = super::audit_failed(error);
+        return None;
+    }
+    tx.commit().await.ok()?;
+    crate::streaming::after_update_commit(&updated, &plan, actor).await;
+    Some(shift)
 }
 
 /// Evaluate every enabled rule against one thing that just happened

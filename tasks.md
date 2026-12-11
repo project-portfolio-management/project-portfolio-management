@@ -4572,11 +4572,14 @@ links). Remaining verified items follow:
 
 ### Remaining from the 6 December / `axa` 0.25 review
 
-- [ ] **AU-84 (S, service) — Automation `shift_dependents` lock-then-compute, run-log transaction safety, and `add_label` actor (AU-76/AU-74 follow-up).**
+- [x] **AU-84 (S, service) — Automation `shift_dependents` lock-then-compute, run-log transaction safety, and `add_label` actor (AU-76/AU-74 follow-up).**
   In `src/controllers/automation.rs`: recompute `propose_shifts` from the `FOR UPDATE`-locked successor `plan`'s
   `start_date`/`target_date` inside `tx`; replace `record_run_on(&mut tx, ...).await.ok()` (`L880`) with explicit
   error handling/rollback so a failed run-log insert never leaves `tx` in PostgreSQL `25P02` aborted state; pass
   `firing.actor.as_deref()` instead of `None` in `add_plan_label` (`L671`, `L695`).
+  **Done 2026-12-11:** `shift_one` (one dependent, one transaction, dates read under the lock) and the actor on
+  `add_plan_label`. **No new test** (the three cases need a race, a failing insert and a real token); the existing
+  automation request suites pass. A test for each is still owed.
 - [x] **AU-85 (S, service) — Omitted `translations` on roadmap category and family edits (AU-79 follow-up).**
   In `src/controllers/roadmap_categories.rs` and `src/controllers/roadmap_families.rs`: validate `translations` only
   when `b.translations` is `Some(_)` so damaged stored string entries (`{"Welsh": "Cleifion"}`, `{"cy": ""}`) do not

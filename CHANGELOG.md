@@ -18,6 +18,13 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 11 December
 
+- **Automation: a shift is worked out under the lock, and its log cannot poison it (AU-84).** `shift_dependents`
+  now computes each dependent plan's new dates from the dates the plan has once it is locked, so an edit made since
+  the dependents were read is moved rather than written over; a run record that cannot be written ends that shift
+  (before, the failure was ignored and the next statement ran on an aborted transaction); and `add_label` names
+  whoever's action fired the rule in its audit row and event (it named no one). No new test: the existing automation
+  request suites pass, but none races an edit against a shift, fails a run-record insert, or runs with a token to
+  show the actor.
 - **The bulk-jobs list finds a caller's own jobs (AU-99).** `GET /api/plans/bulk-jobs` filtered by requester after
   taking the newest 200 jobs of everyone's, so a caller whose jobs were older saw none. The filter is now in the
   query, with an index on `(entity, requested_by, id DESC)` (migration `20261211000128`). Real-token test

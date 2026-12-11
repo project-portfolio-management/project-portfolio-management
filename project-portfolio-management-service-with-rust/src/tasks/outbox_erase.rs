@@ -63,8 +63,8 @@ pub fn ask<'a>(args: impl IntoIterator<Item = (&'a String, &'a String)>) -> Resu
         }
     }
     let key = key
-        .filter(|k| !k.is_empty())
-        .ok_or_else(|| Error::string("key:<pid> is needed"))?;
+        .filter(|k| uuid::Uuid::parse_str(k).is_ok())
+        .ok_or_else(|| Error::string("key:<pid> is needed, and must be the record's UUID"))?;
     // A short text would match payloads it was not meant for.
     let text = text
         .filter(|t| t.chars().count() >= 3)
@@ -112,6 +112,8 @@ pub async fn run(ctx: &AppContext, ask: &Ask) -> Result<Report> {
     if let Some((by, reason)) = &ask.erase {
         let outbox_err = |e: sqlx::Error| Error::string(&format!("outbox: {e}"));
         let mut tx = crate::db::begin(ctx).await.map_err(outbox_err)?;
+        // Only the events this run blanked: one blanked meanwhile by another run is not this erasure's.
+        let mut erased_ids: Vec<String> = Vec::new();
         for (event, _) in &found {
             if tx
                 .erase_outbox(*event, by, reason)
@@ -119,18 +121,19 @@ pub async fn run(ctx: &AppContext, ask: &Ask) -> Result<Report> {
                 .map_err(outbox_err)?
             {
                 erased += 1;
+                erased_ids.push(event.to_string());
             }
         }
         // On the audit trail too, in the same transaction: which events, by whom and why, never the text erased.
         if erased > 0 {
-            let entity = uuid::Uuid::parse_str(&ask.key).unwrap_or_default();
-            let events: Vec<String> = found.iter().map(|(e, _)| e.to_string()).collect();
+            let entity =
+                uuid::Uuid::parse_str(&ask.key).map_err(|_| Error::string("key is not a UUID"))?;
             crate::models::audit_logs::Model::record_on(
                 tx.conn(),
                 entity,
                 "outbox_erased",
                 Some(by.as_str()),
-                Some(serde_json::json!({ "events": events, "reason": reason })),
+                Some(serde_json::json!({ "events": erased_ids, "reason": reason })),
             )
             .await?;
         }
@@ -197,6 +200,8 @@ mod tests {
     use super::*;
     use std::collections::BTreeMap;
 
+    const PID: &str = "3f2c6b7e-0000-4000-8000-0000000000a1";
+
     fn args(pairs: &[(&str, &str)]) -> BTreeMap<String, String> {
         pairs
             .iter()
@@ -206,18 +211,18 @@ mod tests {
 
     #[test]
     fn it_is_a_dry_run_unless_asked_and_names_who_and_why_when_it_is() {
-        let dry = ask(&args(&[("key", "p1"), ("text", "Zebedee")])).unwrap();
+        let dry = ask(&args(&[("key", PID), ("text", "Zebedee")])).unwrap();
         assert_eq!(dry.erase, None);
         assert!(
             ask(&args(&[
-                ("key", "p1"),
+                ("key", PID),
                 ("text", "Zebedee"),
                 ("apply", "true")
             ]))
             .is_err()
         );
         let applied = ask(&args(&[
-            ("key", "p1"),
+            ("key", PID),
             ("text", "Zebedee"),
             ("apply", "true"),
             ("by", "ops-test"),
@@ -233,13 +238,17 @@ mod tests {
     #[test]
     fn it_needs_a_record_and_a_text_long_enough_to_mean_something() {
         assert!(ask(&args(&[("text", "Zebedee")])).is_err(), "no key");
-        assert!(ask(&args(&[("key", "p1")])).is_err(), "no text");
         assert!(
-            ask(&args(&[("key", "p1"), ("text", "Ze")])).is_err(),
+            ask(&args(&[("key", "p1"), ("text", "Zebedee")])).is_err(),
+            "a key that is not a UUID"
+        );
+        assert!(ask(&args(&[("key", PID)])).is_err(), "no text");
+        assert!(
+            ask(&args(&[("key", PID), ("text", "Ze")])).is_err(),
             "too short"
         );
         assert!(
-            ask(&args(&[("key", "p1"), ("text", "Zebedee"), ("other", "x")])).is_err(),
+            ask(&args(&[("key", PID), ("text", "Zebedee"), ("other", "x")])).is_err(),
             "unknown"
         );
     }

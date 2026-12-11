@@ -18,6 +18,10 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 11 December
 
+- **OA-10, second re-read.** A key that is not a UUID is now refused (the audit row was filed under the nil UUID); the
+  `outbox_erased` row names only the events this run blanked, not every one it found; the test's name holds a backslash
+  as well as a quote, since the earlier entry claimed both. Checked: clippy, the task's and the census's unit tests, and
+  `requests::event_outbox` (6 passed). The full database suites run next, alone on the database.
 - **OA-10 fixes from the security review.** `task outbox_erase` searched the payload's JSON text, so a name with a quote
   or a backslash (escaped in JSON) was missed and a word could match a key; it now searches the payload's string values
   (`jsonb_path_query`), and the test's name holds a quote. An erasure now also writes an `outbox_erased` audit row in

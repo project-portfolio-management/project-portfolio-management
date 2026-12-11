@@ -558,7 +558,7 @@ async fn a_withdrawn_name_is_erased_from_its_records_outbox_events_and_nothing_e
         let mut txn = project_portfolio_management::db::begin(&ctx)
             .await
             .expect("begin tx");
-        let mistaken = PlanModel::create(&mut txn, &Plan::new(format!("Refit for {marker} \"Ward 4\"")))
+        let mistaken = PlanModel::create(&mut txn, &Plan::new(format!("Refit for {marker} \"Ward 4\" \\ bay")))
             .await
             .expect("create plan");
         let other = PlanModel::create(&mut txn, &Plan::new(format!("Other {marker} \"Ward 4\"")))
@@ -590,7 +590,7 @@ async fn a_withdrawn_name_is_erased_from_its_records_outbox_events_and_nothing_e
         // A quote in the name, as typed: the search reads the payload's string values, not its JSON text.
         let mut ask = Ask {
             key: mistaken.pid.to_string(),
-            text: format!("{marker} \"Ward"),
+            text: format!("{marker} \"Ward 4\" \\ bay"),
             erase: None,
         };
         let dry = outbox_erase::run(&ctx, &ask).await.expect("dry run");

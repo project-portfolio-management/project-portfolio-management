@@ -278,6 +278,66 @@ pub(crate) struct ImportParams {
     on_keyless: Option<String>,
 }
 
+/// The answer to an import that repeats an `Idempotency-Key`: the original job, handed to the queue again if its
+/// first hand-off failed (AU-93). `None` when no import has used the key.
+async fn replay_of(
+    ctx: &AppContext,
+    caller: &MaybeAuthUser,
+    key: &str,
+) -> Result<Option<Response>> {
+    let Some(existing) = sqlx::query_as::<_, bulk_jobs::Model>(
+        "SELECT * FROM bulk_jobs WHERE entity = $1 AND kind = 'import' AND idempotency_key = $2 LIMIT 1",
+    )
+    .bind(ENTITY)
+    .bind(key)
+    .fetch_optional(crate::db::pool(ctx))
+    .await?
+    else {
+        return Ok(None);
+    };
+    visible(&existing, caller)?;
+    let existing = if existing.status == "queued" && existing.dispatched_at.is_none() {
+        queue_job(ctx, &existing).await?;
+        find_job(ctx, &existing.pid.to_string(), None)
+            .await
+            .unwrap_or(existing)
+    } else {
+        existing
+    };
+    Ok(Some(
+        (
+            StatusCode::OK,
+            axum::Json(serde_json::json!({ "job_id": existing.pid, "status": existing.status, "replayed": true })),
+        )
+            .into_response(),
+    ))
+}
+
+/// The plans hidden from whoever asks for an import, to travel with the job: it runs after the request, with no
+/// token to ask. A lookup that failed, in whole or in part, would record too little or every private plan as hidden
+/// and run the job on that, so it is a `503` instead (AU-86).
+async fn hidden_for_job(
+    ctx: &AppContext,
+    caller: &MaybeAuthUser,
+) -> std::result::Result<serde_json::Value, Response> {
+    match super::plan_access::HiddenScope::of(ctx, caller).await {
+        Ok(scope) if !super::plan_access::lookup_failed() => {
+            Ok(serde_json::json!(scope.plan_pids()))
+        }
+        outcome => {
+            if let Err(error) = outcome {
+                tracing::error!(%error, "visibility lookup failed; the import was not queued");
+            }
+            Err(super::problem(
+                axum::http::StatusCode::SERVICE_UNAVAILABLE,
+                "unavailable",
+                "could not check who may see this; try again",
+            )
+            .into_response())
+        }
+    }
+}
+
 /// `POST /api/plans/import` — queue an import of the request body.
 #[debug_handler]
 async fn import(
@@ -311,34 +371,19 @@ async fn import(
         .filter(|k| !k.is_empty())
         .map(|k| k.chars().take(200).collect::<String>());
     if let Some(k) = &key
-        && let Some(existing) = sqlx::query_as::<_, bulk_jobs::Model>(
-            "SELECT * FROM bulk_jobs WHERE entity = $1 AND kind = 'import' AND idempotency_key = $2 LIMIT 1",
-        )
-        .bind(ENTITY)
-        .bind(k.as_str())
-        .fetch_optional(crate::db::pool(&ctx))
-        .await?
+        && let Some(replayed) = replay_of(&ctx, &caller, k).await?
     {
-        // A retried request returns the original job, handing it to the queue again if the first hand-off failed.
-        visible(&existing, &caller)?;
-        let existing = if existing.status == "queued" && existing.dispatched_at.is_none() {
-            queue_job(&ctx, &existing).await?;
-            find_job(&ctx, &existing.pid.to_string(), None)
-                .await
-                .unwrap_or(existing)
-        } else {
-            existing
-        };
-        return Ok((
-            StatusCode::OK,
-            axum::Json(serde_json::json!({ "job_id": existing.pid, "status": existing.status, "replayed": true })),
-        )
-            .into_response());
+        return Ok(replayed);
     }
     let ctype = if format == "csv" {
         "text/csv"
     } else {
         "application/x-ndjson"
+    };
+    // Before the file or the job is stored, as an export does (AU-86).
+    let hidden = match hidden_for_job(&ctx, &caller).await {
+        Ok(hidden) => hidden,
+        Err(refusal) => return Ok(refusal),
     };
     let source = store_artifact(
         &ctx,
@@ -349,10 +394,6 @@ async fn import(
         caller.actor(),
     )
     .await?;
-    // The job runs after this request, with no token to ask: what was hidden from the caller travels with it.
-    let hidden = super::plan_access::HiddenScope::of(&ctx, &caller)
-        .await?
-        .plan_pids();
     // Likewise which plans the caller reads in full, by the stage the read decision turns on. A stage not listed (one
     // first used after this request, too) counts as redacted, so the stored lead is kept.
     let stages: Vec<Option<String>> =

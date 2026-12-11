@@ -4582,10 +4582,14 @@ links). Remaining verified items follow:
   when `b.translations` is `Some(_)` so damaged stored string entries (`{"Welsh": "Cleifion"}`, `{"cy": ""}`) do not
   reject unrelated `active` or `colour` edits with `422`; add the missing request test for
   `PUT /api/plans/{pid}/roadmap-family` in `tests/requests/roadmap_lists.rs`.
-- [ ] **AU-86 (S, service) — `POST /api/plans/import` refuses with `503` on a visibility lookup failure (AU-83 follow-up).**
+- [x] **AU-86 (S, service) — `POST /api/plans/import` refuses with `503` on a visibility lookup failure (AU-83 follow-up).**
   In `src/controllers/bulk.rs` (`import`): check `super::plan_access::lookup_failed()` after `HiddenScope::of` and
   return `503` before storing an artifact or job row with over-hidden private plans (matching `bulk::export`); update
   `lookup_fault_mw` doc comment (`src/controllers/plan_access.rs:64`).
+  **Done 2026-12-11:** `hidden_for_job` runs before the file is stored and answers `503` when `HiddenScope::of` fails
+  or `lookup_failed()` is set; OpenAPI lists the `503`. Test
+  `requests::privacy_lookup_failure::a_failed_lookup_under_import_answers_503_and_stores_nothing` (`500` before). Not
+  shown: a lookup that fails part-way (after the first statement).
 - [ ] **AU-87 (S, Android) — Thread-safe Compose `MutableState` and session-generation locking (AU-54 follow-up).**
   In `AppGraph.kt` and `Session.kt`: synchronize `saveSettings`, `signedIn`, `continueWithoutSignIn`, `sessionExpired`,
   `signOut`, and `endSession` under one shared lock and wrap background-thread (`Dispatchers.IO`) Compose state

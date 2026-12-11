@@ -13806,6 +13806,9 @@
           },
           "422": {
             "description": "Empty body, over the size limit, or an unknown format"
+          },
+          "503": {
+            "description": "What is hidden from the caller could not be checked; nothing was stored, so send it again"
           }
         },
         "summary": "Queue an import of the request body (202 with a job id)",

@@ -67,7 +67,9 @@ GET  /api/plans/bulk-jobs/{id}/errors   the per-row error report (§6)
 ```
 
 `POST` returns `202` after inserting the job row (and, for import,
-storing the uploaded source), never after the work. A repeated
+storing the uploaded source), never after the work. A job carries what was
+hidden from its caller, so a `POST` whose visibility lookup fails answers
+`503` and stores neither a file nor a job (export AU-83, import AU-86). A repeated
 `Idempotency-Key` returns the original `job_id` with `200`.
 
 ## 4. Execution

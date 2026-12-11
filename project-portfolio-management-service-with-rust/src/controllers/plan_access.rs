@@ -68,7 +68,8 @@ tokio::task_local! {
 /// alone: the write has already happened and a `503` would invite a retry of it.
 pub async fn lookup_fault_mw(req: Request, next: Next) -> AxumResponse {
     // These read by `POST` (they take a body); a miss there reads as "no duplicates" or "nothing matched" (AU-69,
-    // AU-83). A reconcile writes nothing. An export queues a job, so it checks for itself before it does.
+    // AU-83). A reconcile writes nothing. An export and an import queue a job, so each checks for itself before it does
+    // (AU-86).
     let is_read = matches!(
         *req.method(),
         axum::http::Method::GET | axum::http::Method::HEAD

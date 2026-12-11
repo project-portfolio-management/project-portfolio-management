@@ -16,6 +16,15 @@ It is pre-1.0; the first release cut from the root release workflow is
 [0.2.0](#020---2026-10-21) (tag `v0.2.0`). Dates are 2026.
 
 
+## 11 December
+
+- **An import whose visibility lookup fails is refused (AU-86).** `POST /api/plans/import` answers `503` before it
+  stores the file or the job, as an export does. Before, a lookup that failed outright answered `500` and left the
+  uploaded file stored, and one that failed part-way queued a job that treated every private plan as hidden. Request
+  test (the access table renamed for one request; `500` before). Not shown: the part-way failure, which the test's
+  fault does not reach; the full database suites were not run again for this change, only the bulk and lookup-failure
+  modules.
+
 ## 10 December
 
 - **An import that starts again repeats no row (AU-88).** New table `bulk_job_rows` (migration

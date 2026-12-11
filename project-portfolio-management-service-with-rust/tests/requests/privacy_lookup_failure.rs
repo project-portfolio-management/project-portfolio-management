@@ -213,3 +213,45 @@ async fn a_failed_lookup_under_export_and_reconcile_answers_503() {
     })
     .await;
 }
+
+/// AU-86: an import queues a job that carries what was hidden from the caller. A failed lookup under it answers 503
+/// and stores neither the file nor a job.
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (DB_URL); run with `cargo test -- --ignored`"]
+async fn a_failed_lookup_under_import_answers_503_and_stores_nothing() {
+    super::isolate_search_index();
+    request::<App, _, _>(|request, ctx| async move {
+        let db = project_portfolio_management::db::pool(&ctx);
+        let stored = |db| async move {
+            sqlx::query_as::<_, (i64, i64)>(
+                "SELECT (SELECT COUNT(*) FROM bulk_jobs), (SELECT COUNT(*) FROM artifacts WHERE kind = 'bulk_source')",
+            )
+            .fetch_one(db)
+            .await
+            .unwrap()
+        };
+        let before = stored(db).await;
+        let import = || {
+            request
+                .post("/api/plans/import?format=jsonl")
+                .content_type("text/plain")
+                .text(r#"{"kind":"Project","name":"Import under failure"}"#)
+        };
+        sqlx::raw_sql("ALTER TABLE plan_access_settings RENAME TO plan_access_settings_au86")
+            .execute(db)
+            .await
+            .expect("rename");
+        let refused = import().await;
+        sqlx::raw_sql("ALTER TABLE plan_access_settings_au86 RENAME TO plan_access_settings")
+            .execute(db)
+            .await
+            .expect("rename back");
+        assert_eq!(refused.status_code(), 503, "{}", refused.text());
+        assert_eq!(refused.json::<Value>()["code"], "unavailable");
+        assert_eq!(stored(db).await, before, "no file and no job were stored");
+        let accepted = import().await;
+        assert_eq!(accepted.status_code(), 202, "{}", accepted.text());
+    })
+    .await;
+}

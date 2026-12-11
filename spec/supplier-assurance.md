@@ -124,8 +124,9 @@ Each requirement states what is already true, checked against the code on 2026-1
   can poll, or a relay of audit rows through the outbox (SA-8). Retention follows the retention schedule, and the customer's
   SIEM keeps its own copy for as long as its own rules require.
 - **SA-R9 — Encryption.** TLS 1.2 or 1.3 at the edge (NFR-5). The service sends `Strict-Transport-Security` (NFR-13).
-  Storage encryption (AES-256) belongs to the hosting layer, and backups can be encrypted (NFR-21). *Missing:* a statement
-  in the deployment guide of which layer encrypts what (SA-9), and a decision on **column-level encryption** for per-person
+  Storage encryption (AES-256) belongs to the hosting layer, and backups can be encrypted (NFR-21). The deployment
+  guide states which layer encrypts what ([`operations/deployment.md`](../operations/deployment.md), "Who encrypts
+  what"; SA-9, 2026-12-11). *Missing:* a decision on **column-level encryption** for per-person
   rates and costs (SA-D3). Handling marks hide data but do not encrypt it (`src/handling_marks.rs`). Column-level encryption
   is **not built**, and it adds key management that the deployer would run.
 - **SA-R10 — Exit: a complete structured export.** When the contract ends, the customer receives everything the deployment

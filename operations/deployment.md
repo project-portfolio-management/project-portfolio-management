@@ -156,6 +156,33 @@ it up**), and `ppm-search` (derived; safe to lose). Without `ARTIFACT_DIR` on a
 volume, uploaded files would live in the container's temporary directory and
 vanish on restart; the shipped `compose.yaml` and image set it up for you.
 
+## Who encrypts what
+
+The service encrypts nothing it stores. Each layer below has an owner; where the owner is you, nothing in this
+repository does it for you (supplier assurance SA-R9, SA-9).
+
+| What | Encrypted by | State as shipped |
+| --- | --- | --- |
+| Browser, app or API client to the service | **Your proxy** (TLS 1.2 or 1.3; see above) | The service speaks plain HTTP and sends `Strict-Transport-Security` once the proxy says the request came over `https` |
+| Service to PostgreSQL | **The database's TLS** | In the Compose stack: on, `sslmode=require`, a self-signed certificate that is not checked. Outside it: use `sslmode=verify-full` |
+| Service to Redis | **Your Redis and network** | The Compose stack uses `redis://` (no TLS) on the stack's private network, with a password |
+| Service to the identity provider, mail relay and webhook receivers | **TLS, per peer** | Offered by the service. A notification destination a user gives must be `https`; with `OUTBOUND_STRICT` on, so must the webhook and worker addresses you configure |
+| Service to the telemetry collector | **Nobody** | Plain; keep the collector on the same machine or a private network |
+| The database's files, uploaded files (`ppm-artifacts`) and the search index (`ppm-search`) | **Your host or storage** (disk or volume encryption) | Not encrypted by the stack. The search index holds plan text; uploaded files are stored as received |
+| Backups | **`scripts/backup.sh`**, when you set `BACKUP_PASSPHRASE_FILE` (AES-256) or `BACKUP_GPG_RECIPIENT` | Off unless one is set. Set one for any backup that leaves the machine, and keep the key apart from the backup |
+| Access tokens | **Nobody**: a token is signed, not encrypted | Its claims can be read by whoever holds it; TLS protects it in transit |
+| The mobile apps' tokens | **The device** (the iOS Keychain; the Android Keystore) | On. The server settings are stored in the clear and hold no secret |
+
+Three things that are sometimes taken for encryption and are not:
+
+- **Handling marks** label and hide records by policy. A marked record is stored in the clear.
+- **Masking** (the lead and owner fields in an export or a redacted view) changes what is shown, not what is stored.
+- **The audit hashes and the integrity key** (`PORTFOLIO_INTEGRITY_MAC_KEY`) show that a row was not altered. They do
+  not hide it.
+
+Not built: column-level encryption, for per-person rates and costs or anything else. Whether to build it is an open
+decision (SA-D3); it would add key management that you would run.
+
 ## One customer per deployment
 
 A deployment serves **one customer organization**. It has its own database, its own artifact volume and its own

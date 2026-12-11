@@ -18,6 +18,11 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 11 December
 
+- **The deployment guide says who encrypts what (SA-9).** A table of each link and store (client to service, service
+  to database, Redis, outbound peers, telemetry, files on disk, backups, tokens, the mobile apps' tokens), who
+  encrypts it and its state as shipped, and three things that are not encryption (handling marks, masking, the audit
+  hashes). Written from the code, the Compose file and the scripts; nothing was run to confirm a row. Column-level
+  encryption is still not built and still undecided (SA-D3).
 - **Each mobile app states its minimum version and devices (MD-7).** iOS and iPadOS 18.0, iPhone and iPad; Android 7.0
   (API level 24), phones and tablets. `scripts/check-mobile-minimums.py` compares each statement with the build
   settings (`minSdk`; the Xcode deployment target, device families and the package's platform) and runs in CI's

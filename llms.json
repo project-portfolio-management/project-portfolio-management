@@ -426,6 +426,11 @@
           "description": "Single sign-on through Keycloak and Microsoft Entra"
         },
         {
+          "title": "Mobile apps on managed and personal devices",
+          "path": "operations/mobile-devices.md",
+          "description": "Managed app configuration keys, distribution, ending access, and what the service does not do"
+        },
+        {
           "title": "Email with Stalwart",
           "path": "operations/email-with-stalwart.md",
           "description": "Outgoing mail with a local Stalwart server"

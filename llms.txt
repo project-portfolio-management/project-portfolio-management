@@ -109,6 +109,7 @@
 - [Alert rules](operations/prometheus/alerts.yml): Prometheus alert rules for the service, with promtool unit tests beside them
 - [Demo](operations/demo.md): A seeded demonstration stack
 - [Sign in with Entra](operations/sign-in-with-entra.md): Single sign-on through Keycloak and Microsoft Entra
+- [Mobile apps on managed and personal devices](operations/mobile-devices.md): Managed app configuration keys, distribution, ending access, and what the service does not do
 - [Email with Stalwart](operations/email-with-stalwart.md): Outgoing mail with a local Stalwart server
 - [Tutorial: the bridge to the workforce service (WPM)](operations/wpm-bridge.md): Tutorial: link a pool to the workforce service (WPM), read supply, send demand, read people impact
 - [The DHCW Roadmap Editor against this service](operations/dhcw-roadmaps-editor.md): A paper mapping of the DHCW Roadmap Editor's repository port onto this service, with each gap (RE-5)

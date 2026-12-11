@@ -4037,7 +4037,7 @@ section ids `MA-n`. Each task says what it does not cover. Order: MD-7, MD-3, MD
   **Acceptance:** a dated record in `operations/` naming the devices, OS versions, management service, identity provider
   and policy, and listing what was not tried. **Not covered:** any provider or management service not named in the record;
   nothing in it is a claim about others.
-- [ ] **MD-6 (S, docs) — An operator's guide for managed and personal devices.** `operations/mobile-devices.md`: the
+- [x] **MD-6 (S, docs) — An operator's guide for managed and personal devices.** Done 2026-12-11 (`operations/mobile-devices.md`; written from the code, not tried on a device). `operations/mobile-devices.md`: the
   managed configuration keys of MD-2 and an example for each platform, how to distribute the apps privately, how to end a
   person's access (revoke at the identity provider; the app holds only a token), what the service does not do (MA-8.6: it
   does not tell a managed device from a personal one), and what a personal device may and may not be asked to do (MA-8.2).

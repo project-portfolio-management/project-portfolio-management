@@ -18,6 +18,11 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 11 December
 
+- **An operator's guide for the mobile apps on managed and personal devices (MD-6).** `operations/mobile-devices.md`:
+  the four managed configuration keys with an example for each platform, private distribution, what is on the device,
+  how to end a person's access, and what the service does not do. Linked from the operations index and `llms.json`.
+  Written from the code and the specs: nothing in it was tried with a management service, a managed device or an
+  identity provider's device policy (MD-5), and the steps of any particular management product are not given.
 - **A device-management service can supply the mobile apps' server settings (MD-2, MA-8.3).** Both apps read
   `service_url`, `issuer`, `client_id` and `redirect_uri` from the platform's managed app configuration (iOS
   `com.apple.configuration.managed`; Android managed configurations, declared in `app_restrictions.xml`), once at

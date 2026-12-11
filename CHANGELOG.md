@@ -18,6 +18,11 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 11 December
 
+- **OA-5: a release evidence index.** `operations/release-evidence.md` names the fields (version and commit, components,
+  image digest, provenance, CI, intended use, open risks, next review) and records v0.2.2: commit `e800bd8a`, image
+  digest, CI run and Release run (both successful), the non-clinical intended use, and the open risks that matter most.
+  It says v0.2.1 was never completed and is not to be deployed. Not done: the attestation was not verified (a registry
+  login was not available); the next review date is the owner's; the Release workflow does not write entries.
 - **OA-6: dated corrections to two assurance documents.** The ISO 14971 hazard analysis said no test of erasure existed
   (H14); `requests::subjects` and `requests::retention` did, from 2026-10-10. The row now says so, and keeps exit erasure
   as the gap (SA-R11). The DTAC assessment names "service 0.3.0", true on its date but older than today's 0.2.2 after a

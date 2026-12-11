@@ -1,0 +1,35 @@
+# Release evidence (OA-5)
+
+One entry per release, newest first: what was released, from which commit, what checked it, what it is for, and what is
+still open. An assessor or a deployer reads it beside the release notes; it holds no secret and no private identifier.
+Each entry is written by hand after the Release workflow ends, from `gh release view`, `gh run view` and the
+registry; a field nobody has checked says so.
+
+## Fields
+
+| Field | What it holds |
+| --- | --- |
+| Version and commit | The tag, and the commit it names |
+| Components | The service, matcher and web client versions in that commit; the mobile apps are outside the release tag (`spec/mobile-apps.md`) |
+| Image | The registry, and the multi-architecture image's digest (a tag can move; the digest cannot) |
+| Provenance | Whether the build-provenance attestation was made, and whether anyone verified it |
+| CI | The CI run on the tagged commit, and the Release workflow run |
+| Intended use | What the release is for and not for, in the words the specification uses |
+| Open risks | Where the known open risks are recorded, and the ones that matter most for this release |
+| Next review | When this entry, the accepted risks and the assurance documents are next read again, and by whom |
+
+## v0.2.2
+
+| Field | Value |
+| --- | --- |
+| Version and commit | `v0.2.2`, commit `e800bd8a2adc74d1b9cf476e3773cade3d8b93b9`; published 2026-11-24 |
+| Components | service 0.2.2, matcher 0.2.2, web client 0.2.2 |
+| Image | `ghcr.io/project-portfolio-management/project-portfolio-management`, digest `sha256:9b9c02c7a158ac700f0c5468749cfa6a3886c55723a2e20bffec7fd789fd2faa` (tags `0.2.2`, `0.2`, `latest`, `sha-e800bd8a…`; `latest` and `0.2` move with later releases) |
+| Provenance | The Release workflow's attestation step ran in the successful run below. **Not verified for this entry:** `gh attestation verify` against the digest needs a registry login, which was not available when this was written |
+| CI | CI run 45474746577 on the tagged commit: success. Release run 45483109843: success. Both under the repository's GitHub Actions |
+| Intended use | Portfolio and project management: plans, schedules, costs, risks, governance and oversight. Not a medical device and not for clinical decisions: it holds no clinical data and makes no clinical calculation (`spec/01-purpose-and-vision.md`; the MHRA reading in `docs/united-kingdom/medicines-and-healthcare-products-regulatory-agency/`). A deployer that gives it a medical purpose must run its own risk process |
+| Open risks | Accepted: `governance/accepted-risks.md`. Open work: `tasks.md`, in particular PR-1 (a release publishes only a commit that passed CI, enforced by the workflow), PR-4 (deployment identity binding, built and not yet tested on a database), PR-5 (one session refresh per token generation) and SA-4 (no customer-approved support grant) |
+| Next review | ‹owner›: no date has been set |
+
+`v0.2.1` is tagged and its image was pushed, but its Release run failed before the attestation and the GitHub Release; it
+was left as it is and superseded by `v0.2.2`. Do not deploy it.

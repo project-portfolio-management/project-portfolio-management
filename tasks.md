@@ -4547,7 +4547,10 @@ own corrections.
 - [ ] **OA-2 (S) — Cutover screen and director pack show each signature's role, time, evidence digest and staleness.**
 - [ ] **OA-3 (S, owner) — Decide whether co-signers must be different people**; a safety delay is never blocked.
 - [ ] **OA-4 (S, docs) — What free text may hold, and how a mistaken entry is withdrawn** from every copy; rehearse once.
-- [ ] **OA-5 (S) — A release evidence index**: digest, versions, intended use, CI run, open risks, next review.
+- [x] **OA-5 (S) — A release evidence index**: digest, versions, intended use, CI run, open risks, next review. Done
+  2026-12-11: `operations/release-evidence.md`, with the fields and an entry for v0.2.2 read from `gh` and the registry.
+  Not done: the attestation was not verified (it needs a registry login); the next review date is the owner's; entries
+  are written by hand, not by the Release workflow.
 - [x] **OA-6 (S, docs) — Dated corrections to stale assurance statements** (hazard analysis H14 on erasure tests; the
   versions the DTAC assessment names). Done 2026-12-11: H14 corrected (the erasure tests `requests::subjects` and
   `requests::retention` existed when it was written; exit erasure stays a gap), and both documents carry a dated note on

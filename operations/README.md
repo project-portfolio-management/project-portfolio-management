@@ -9,6 +9,7 @@ back. Each guide says what was **tested** and what was not.
 | [Operating commitments](commitments.md) | one page: what is committed about backups, recovery, support and data requests, and what is not offered |
 | [Recovery objectives](recovery-objectives.md) | read the stated recovery point and recovery time targets, and what each backup mode guarantees |
 | [Backup and restore](backup-and-restore.md) | back up the database and the artifact store, restore them, and run the restore drill |
+| [Release evidence](release-evidence.md) | see, for each release, the commit, the image digest, the CI and Release runs, the intended use and the open risks (OA-5) |
 | [Upgrade and migration](upgrade-and-migration.md) | move to a new version safely, and roll back |
 | [Runbook](runbook.md) | diagnose a symptom and act: refusals at start-up, `401`, `429`, `500`, slow, disk, search, keys |
 | [Sign in with Microsoft Entra ID](sign-in-with-entra.md) | let people sign in through Entra (OpenID Connect), directly or through Keycloak |

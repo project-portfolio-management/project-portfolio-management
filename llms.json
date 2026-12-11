@@ -406,6 +406,11 @@
           "description": "Upgrading, migrations and rollback"
         },
         {
+          "title": "Release evidence",
+          "path": "operations/release-evidence.md",
+          "description": "Per release: commit, image digest, CI and Release runs, intended use, open risks, next review"
+        },
+        {
           "title": "Runbook",
           "path": "operations/runbook.md",
           "description": "Logs, health, common faults"

@@ -9,6 +9,14 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [0.1.0] — Unreleased
 
+### Fixed — settings that could not be stored were used anyway (AU-103, 2026-12-11)
+
+- When the device refused to store the server settings, the app went on to sign-in (or to the plans, for "Continue
+  without signing in") with settings that were gone at the next launch. It now stays where it is, changes nothing and
+  shows an error alert. View-model test with a store that refuses writes.
+- **Not done:** the Xcode UI tests, the simulator and the accessibility audit were not run, so the alert has not been
+  seen on a screen. A failure to remove the old tokens is still ignored.
+
 ### Fixed — "ready" shown for an address never checked (AU-102, 2026-12-11)
 
 - The address check's answer stayed after the address was edited, and an answer arriving after an edit was shown for

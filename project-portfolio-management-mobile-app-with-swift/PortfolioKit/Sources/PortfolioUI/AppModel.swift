@@ -133,18 +133,22 @@ public final class AppModel {
         settings.map { ServerAddress.isDevelopment($0.serviceURL) } ?? false
     }
 
-    /// Stores new settings, forgetting any tokens for the old ones, and goes to the sign-in screen.
-    public func save(_ new: ServerSettings) {
-        supersedeSession()
-        try? environment.store.remove(AuthSession.tokensKey)
+    /// Stores new settings, forgetting any tokens for the old ones, and goes to the sign-in screen. False, with
+    /// nothing changed, when the settings could not be stored: going on would use settings that are gone at the next
+    /// launch (S-5).
+    @discardableResult
+    public func save(_ new: ServerSettings) -> Bool {
         var new = new
         new.withoutSignIn = false
-        try? storedSettings.save(new)
+        do { try storedSettings.save(new) } catch { return false }
+        supersedeSession()
+        try? environment.store.remove(AuthSession.tokensKey)
         settings = new
         auth = new.oidc.map { AuthSession(settings: $0, transport: environment.transport, store: environment.store) }
         signInNotice = nil
         signInError = nil
         phase = .signIn
+        return true
     }
 
     public func changeServer() {
@@ -188,10 +192,14 @@ public final class AppModel {
     /// Uses a development service with no token (MA-2); refused for any other address.
     public func continueWithoutSigningIn() {
         guard var settings, offersWithoutSignIn else { return }
+        settings.withoutSignIn = true
+        // Not stored, not done: the sign-in screen stays and says so (S-5).
+        do { try storedSettings.save(settings) } catch {
+            signInError = Copy.serverSaveFailed.text
+            return
+        }
         supersedeSession()
         try? environment.store.remove(AuthSession.tokensKey)
-        settings.withoutSignIn = true
-        try? storedSettings.save(settings)
         self.settings = settings
         signInNotice = nil
         signInError = nil

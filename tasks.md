@@ -4700,7 +4700,7 @@ links). Remaining verified items follow:
   Update `spec/mobile-apps.md` §MA-1.1, Swift `ServerViewModel` (`ViewModels.swift`), and Android
   `ServerViewModel`/`ServerScreen` (`ServerScreen.kt`) to clear readiness on URL edit, disable overlapping Android
   checks, and discard stale replies.
-- [ ] **AU-103 (S, iOS) — Surface server-settings storage failures before advancing to sign-in.**
+- [x] **AU-103 (S, iOS) — Surface server-settings storage failures before advancing to sign-in.** Done 2026-12-11 (view-model test; Xcode UI tests not run).
   Update `swift/spec/index.md` §S-5, `AppModel.save` / `continueWithoutSigningIn`, `ServerViewModel`,
   `ServerScreen.swift`, and `Copy.swift`/`Localizable.xcstrings` so a `KeyValueStore` write error keeps the current
   screen/state and shows a `LilyAlert`.

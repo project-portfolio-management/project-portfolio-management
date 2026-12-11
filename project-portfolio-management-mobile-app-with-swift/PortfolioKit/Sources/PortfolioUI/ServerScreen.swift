@@ -84,6 +84,9 @@ struct ServerScreen: View {
                 .prominentButton()
                 .frame(minHeight: 44)
                 .accessibilityIdentifier("server-save")
+                if model.saveFailed {
+                    LilyAlert(kind: .error, message: Copy.serverSaveFailed.text)
+                }
             }
         }
         }

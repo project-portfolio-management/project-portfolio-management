@@ -257,6 +257,31 @@ import Testing
         #expect(up.check == .idle)
     }
 
+    @Test func settingsThatCannotBeStoredChangeNothingAndSaySo() {
+        let preferences = RefusingStore()
+        let app = AppModel(environment: AppEnvironment(
+            transport: StubTransport(), store: InMemoryStore(), preferences: preferences))
+        let model = ServerViewModel(app: app)
+        model.serviceURL = "http://127.0.0.1:5150"
+        preferences.refuses = true
+        #expect(!model.save())
+        #expect(model.saveFailed)
+        #expect(model.errors.isEmpty)
+        #expect(app.phase == .server)
+        #expect(app.settings == nil)
+
+        preferences.refuses = false
+        #expect(model.save())
+        #expect(!model.saveFailed)
+        #expect(app.phase == .signIn)
+
+        preferences.refuses = true
+        app.continueWithoutSigningIn()
+        #expect(app.phase == .signIn)
+        #expect(app.settings?.withoutSignIn == false)
+        #expect(app.signInError == Copy.serverSaveFailed.text)
+    }
+
     @Test func signingInThroughTheBrowser() async throws {
         let provider = ScriptedTransport { request in
             if request.url.path().hasSuffix("openid-configuration") {
@@ -409,4 +434,23 @@ import Testing
         #expect(AppModel(environment: environment).phase == .signIn)
         #expect(provider.requests.filter { $0.url.path() == "/token" }.count == (pause == .exchange ? 1 : 0))
     }
+}
+
+/// A store that can be told to refuse every write, as a full or locked device does.
+private final class RefusingStore: KeyValueStore, @unchecked Sendable {
+    struct Refused: Error {}
+    private let inner = InMemoryStore()
+    private let lock = NSLock()
+    private var refusing = false
+    var refuses: Bool {
+        get { lock.withLock { refusing } }
+        set { lock.withLock { refusing = newValue } }
+    }
+
+    func read(_ key: String) throws -> Data? { try inner.read(key) }
+    func write(_ data: Data, for key: String) throws {
+        if refuses { throw Refused() }
+        try inner.write(data, for: key)
+    }
+    func remove(_ key: String) throws { try inner.remove(key) }
 }

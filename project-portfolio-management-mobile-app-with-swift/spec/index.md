@@ -62,6 +62,10 @@ redirect URI, and whether **Continue without signing in** was chosen); they hold
 `state` and verifier) is held in memory only. No plan or task data is stored. `URLSession` runs with an ephemeral
 configuration: no cookie store and no URL cache.
 
+A write of the server settings that fails changes nothing: **Save and continue** stays on the server screen, and
+**Continue without signing in** stays on the sign-in screen, each with an error alert saying the settings could not be
+saved; the app does not go on with settings that would be gone at the next launch (AU-103).
+
 ## S-6 Strings and accessibility (MA-4)
 
 - Every word is in `PortfolioKit/Sources/PortfolioUI/Resources/Localizable.xcstrings`, looked up by key through the `Copy`

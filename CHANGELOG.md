@@ -18,6 +18,9 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 11 December
 
+- **iOS: settings that cannot be stored are not used (AU-103).** A failed write of the server settings was ignored and
+  the app went on with settings that vanished at the next launch. It now stays on the screen, changes nothing and
+  says so. View-model test. Not run in Xcode or a simulator; the alert has not been seen on a screen.
 - **Review of the night's fixes (three reviewers who did not write them: Rust, security, UI).** Nothing blocking;
   four points fixed here. (1) AU-95 kept outer spaces in a CSV `code` and `owner_org_id`, but a row is matched by the
   trimmed key against the stored text, so importing the same file twice could make a second plan; those two columns

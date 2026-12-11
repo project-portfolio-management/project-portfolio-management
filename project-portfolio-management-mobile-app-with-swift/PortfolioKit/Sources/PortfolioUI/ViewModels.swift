@@ -37,6 +37,8 @@ public final class ServerViewModel {
     /// Problems by field (`serviceURL`, `issuer`, `clientID`, `redirectURI`), after a save or a check.
     public private(set) var errors: [String: String] = [:]
     public private(set) var check: Check = .idle
+    /// The last save found no problem in the fields but the device could not store the settings (S-5).
+    public private(set) var saveFailed = false
     @ObservationIgnored private let app: AppModel
 
     public static let fieldOrder = ["serviceURL", "issuer", "clientID", "redirectURI"]
@@ -118,9 +120,10 @@ public final class ServerViewModel {
     /// Validates and stores the settings; false when there are problems.
     @discardableResult
     public func save() -> Bool {
+        saveFailed = false
         guard let settings = validated() else { return false }
-        app.save(settings)
-        return true
+        saveFailed = !app.save(settings)
+        return !saveFailed
     }
 
     static let unreachable = ErrorPresentation(

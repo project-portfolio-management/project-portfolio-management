@@ -464,3 +464,103 @@ private final class RefusingStore: KeyValueStore, @unchecked Sendable {
         #expect(!live.isStub)
     }
 }
+
+/// MA-8.3, MD-2: a server setting a device-management service supplies wins and cannot be edited; one it does not
+/// supply stays the person's. Nothing here talks to a management service.
+@MainActor @Suite struct ManagedSettingsTests {
+    private let stored = ServerSettings(
+        serviceURL: URL(string: "https://ppm.example.org")!,
+        oidc: OIDCSettings(issuer: "https://id.example.org", clientID: "ppm-mobile"))
+
+    /// An app whose stores already hold `stored` and a token, started with `managed`.
+    private func app(_ managed: ManagedSettings, saved: Bool = true) throws -> (AppModel, InMemoryStore) {
+        let store = InMemoryStore()
+        if saved {
+            try StoredValue<ServerSettings>(store: store, key: AppModel.settingsKey).save(stored)
+            try store.write(Data("tokens".utf8), for: AuthSession.tokensKey)
+        }
+        let environment = AppEnvironment(transport: StubTransport(), store: store, managed: managed)
+        return (AppModel(environment: environment), store)
+    }
+
+    @Test func aSuppliedValueWinsAndAnAbsentOneStaysThePersons() {
+        let managed = ManagedSettings(configuration: [
+            "service_url": " https://managed.example.org ", "issuer": "   ", "client_id": 7,
+        ])
+        #expect(managed == ManagedSettings(serviceURL: "https://managed.example.org"))
+        #expect(managed.locks("serviceURL"))
+        #expect(!managed.locks("issuer") && !managed.locks("clientID") && !managed.locks("redirectURI"))
+        var expected = stored
+        expected.serviceURL = URL(string: "https://managed.example.org")!
+        #expect(managed.over(stored) == expected)
+        // Nothing supplied: nothing changes, and nothing is locked.
+        #expect(ManagedSettings(configuration: nil).isEmpty)
+        #expect(ManagedSettings().over(stored) == stored)
+        #expect(ManagedSettings().over(nil) == nil)
+    }
+
+    @Test func theValuesComeFromTheManagedConfigurationInUserDefaults() throws {
+        let name = "portfolio-managed-\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: name))
+        defer { defaults.removePersistentDomain(forName: name) }
+        #expect(ManagedSettings.ofDevice(defaults: defaults).isEmpty)
+        defaults.set(
+            ["service_url": "https://managed.example.org", "client_id": "managed-client"],
+            forKey: "com.apple.configuration.managed")
+        #expect(
+            ManagedSettings.ofDevice(defaults: defaults)
+                == ManagedSettings(serviceURL: "https://managed.example.org", clientID: "managed-client"))
+    }
+
+    @Test func aFullConfigurationNeedsNoServerScreen() throws {
+        let managed = ManagedSettings(
+            serviceURL: "https://managed.example.org", issuer: "https://login.example.org", clientID: "managed-client")
+        let (app, store) = try app(managed, saved: false)
+        #expect(app.phase == .signIn)
+        #expect(app.settings?.serviceURL.absoluteString == "https://managed.example.org")
+        #expect(app.settings?.oidc?.issuer == "https://login.example.org")
+        // Kept, so the next launch starts from it.
+        #expect(StoredValue<ServerSettings>(store: store, key: AppModel.settingsKey).load() == app.settings)
+    }
+
+    @Test func aChangeOfServiceAtLaunchForgetsTheOldServicesTokens() throws {
+        let (app, store) = try app(ManagedSettings(serviceURL: "https://managed.example.org"))
+        #expect(app.settings?.serviceURL.absoluteString == "https://managed.example.org")
+        #expect(app.settings?.oidc == stored.oidc)
+        #expect(app.phase == .signIn)
+        #expect(try store.read(AuthSession.tokensKey) == nil)
+    }
+
+    @Test func theSameValuesAtLaunchKeepTheSession() throws {
+        let (app, store) = try app(ManagedSettings(serviceURL: "https://ppm.example.org", clientID: "ppm-mobile"))
+        #expect(app.settings == stored)
+        #expect(app.phase == .ready)
+        #expect(try store.read(AuthSession.tokensKey) != nil)
+    }
+
+    @Test func aSuppliedAddressTheAppWouldRefuseIsNotUsed() throws {
+        let (app, store) = try app(ManagedSettings(serviceURL: "http://ppm.example.org"))
+        #expect(app.settings == nil)
+        #expect(app.phase == .server)
+        #expect(try store.read(AuthSession.tokensKey) == nil)
+        let model = ServerViewModel(app: app)
+        #expect(model.serviceURL == "http://ppm.example.org")
+        #expect(!model.save())
+        #expect(model.errors["serviceURL"] == Copy.serverErrorNeedsHTTPS.text)
+    }
+
+    @Test func aLockedFieldCannotBeEditedAndIsSavedAsSupplied() throws {
+        let (app, _) = try app(
+            ManagedSettings(serviceURL: "https://ppm.example.org", issuer: "https://id.example.org"))
+        let model = ServerViewModel(app: app)
+        model.serviceURL = "https://elsewhere.example.org"
+        #expect(model.serviceURL == "https://ppm.example.org")
+        // The issuer field is plain state; whatever reaches it, the supplied value is what is saved.
+        model.issuer = "https://evil.example.org"
+        model.clientID = "another-client"
+        #expect(model.save())
+        #expect(app.settings?.serviceURL.absoluteString == "https://ppm.example.org")
+        #expect(app.settings?.oidc?.issuer == "https://id.example.org")
+        #expect(app.settings?.oidc?.clientID == "another-client")
+    }
+}

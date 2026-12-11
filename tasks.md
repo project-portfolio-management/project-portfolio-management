@@ -4011,7 +4011,7 @@ section ids `MA-n`. Each task says what it does not cover. Order: MD-7, MD-3, MD
   per platform, no content is clipped and focus order is right at the largest text size, in both orientations; the
   accessibility audit of MA-4 passes at that size. **Not covered:** foldable hinge handling, desktop windowing modes, and
   external keyboards beyond what the system gives.
-- [ ] **MD-2 (M, iOS and Android) — Managed app configuration (MA-8.3).** Read the server settings (the service's base URL,
+- [x] **MD-2 (M, iOS and Android) — Managed app configuration (MA-8.3).** Done 2026-12-11 (keys `service_url`, `issuer`, `client_id`, `redirect_uri`; unit tests on both; not tried on a managed device, MD-5). Read the server settings (the service's base URL,
   the issuer URL, the client id, the redirect path) from the platform's managed app configuration (iOS
   `com.apple.configuration.managed`; Android managed configurations, with an app restrictions file). A value so supplied is
   shown as managed and cannot be edited; one not supplied stays editable; changing the configuration while the app runs is

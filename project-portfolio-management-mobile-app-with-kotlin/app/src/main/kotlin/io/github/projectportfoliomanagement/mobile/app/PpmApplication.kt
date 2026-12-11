@@ -10,6 +10,7 @@ class PpmApplication : Application() {
             tokenStore = KeystoreTokenStore(this),
             transport = OkHttpTransport(),
             browser = CustomTabsBrowser(this),
+            managed = ManagedSettings.of(this),
         )
     }
 }

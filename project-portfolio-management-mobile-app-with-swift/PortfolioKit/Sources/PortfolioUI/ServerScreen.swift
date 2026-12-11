@@ -15,6 +15,11 @@ struct ServerScreen: View {
         _model = State(initialValue: ServerViewModel(app: app))
     }
 
+    /// A managed field says so in place of its hint (MA-8.3).
+    private func hint(_ field: String, _ hint: String?) -> String? {
+        model.managed.locks(field) ? Copy.serverManaged.text : hint
+    }
+
     var body: some View {
         ScrollViewReader { scroller in
         Form {
@@ -31,12 +36,13 @@ struct ServerScreen: View {
             }
             Section {
                 Field(
-                    label: Copy.serverServiceURL.text, description: Copy.serverServiceURLHint.text,
+                    label: Copy.serverServiceURL.text, description: hint("serviceURL", Copy.serverServiceURLHint.text),
                     error: model.errors["serviceURL"], required: true, requiredLabel: Copy.fieldRequired.text
                 ) {
                     TextField("", text: $model.serviceURL, axis: .vertical)
                         .urlEntry().fieldBox()
                         .focused($focused, equals: "serviceURL")
+                        .disabled(model.managed.locks("serviceURL"))
                         .accessibilityIdentifier("server-service-url")
                 }
                 Button(Copy.serverCheck.text) { Task { await model.checkAddress() } }
@@ -52,26 +58,32 @@ struct ServerScreen: View {
             }
             Section {
                 Field(
-                    label: Copy.serverIssuer.text, description: Copy.serverIssuerHint.text, error: model.errors["issuer"]
+                    label: Copy.serverIssuer.text, description: hint("issuer", Copy.serverIssuerHint.text),
+                    error: model.errors["issuer"]
                 ) {
                     TextField("", text: $model.issuer, axis: .vertical)
                         .urlEntry().fieldBox()
                         .focused($focused, equals: "issuer")
+                        .disabled(model.managed.locks("issuer"))
                         .accessibilityIdentifier("server-issuer")
                 }
-                Field(label: Copy.serverClientID.text, error: model.errors["clientID"]) {
+                Field(
+                    label: Copy.serverClientID.text, description: hint("clientID", nil), error: model.errors["clientID"]
+                ) {
                     TextField("", text: $model.clientID, axis: .vertical)
                         .plainEntry().fieldBox()
                         .focused($focused, equals: "clientID")
+                        .disabled(model.managed.locks("clientID"))
                         .accessibilityIdentifier("server-client-id")
                 }
                 Field(
-                    label: Copy.serverRedirectURI.text, description: Copy.serverRedirectURIHint.text,
+                    label: Copy.serverRedirectURI.text, description: hint("redirectURI", Copy.serverRedirectURIHint.text),
                     error: model.errors["redirectURI"]
                 ) {
                     TextField("", text: $model.redirectURI, axis: .vertical)
                         .urlEntry().fieldBox()
                         .focused($focused, equals: "redirectURI")
+                        .disabled(model.managed.locks("redirectURI"))
                         .accessibilityIdentifier("server-redirect-uri")
                 }
             }

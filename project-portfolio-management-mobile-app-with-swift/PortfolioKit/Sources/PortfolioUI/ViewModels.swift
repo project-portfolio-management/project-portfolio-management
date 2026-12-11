@@ -25,6 +25,11 @@ public final class ServerViewModel {
     public var serviceURL: String {
         didSet {
             guard serviceURL != oldValue else { return }
+            // A managed address cannot be edited (MA-8.3).
+            if let supplied = managed.serviceURL, serviceURL != supplied {
+                serviceURL = supplied
+                return
+            }
             checks += 1
             check = .idle
         }
@@ -40,16 +45,19 @@ public final class ServerViewModel {
     /// The last save found no problem in the fields but the device could not store the settings (S-5).
     public private(set) var saveFailed = false
     @ObservationIgnored private let app: AppModel
+    /// MA-8.3: the values a management service supplies. They are shown, and cannot be edited here.
+    public let managed: ManagedSettings
 
     public static let fieldOrder = ["serviceURL", "issuer", "clientID", "redirectURI"]
 
     public init(app: AppModel) {
         self.app = app
-        let settings = app.settings
-        serviceURL = settings?.serviceURL.absoluteString ?? ""
-        issuer = settings?.oidc?.issuer ?? ""
-        clientID = settings?.oidc?.clientID ?? ""
-        redirectURI = settings?.oidc?.redirectURI ?? OIDCSettings.defaultRedirectURI
+        managed = app.environment.managed
+        let entry = managed.fill(ServerEntry(app.settings))
+        serviceURL = entry.serviceURL
+        issuer = entry.issuer
+        clientID = entry.clientID
+        redirectURI = entry.redirectURI
     }
 
     /// The problems in field order, for the error summary.
@@ -57,39 +65,13 @@ public final class ServerViewModel {
         Self.fieldOrder.compactMap { field in errors[field].map { (field, $0) } }
     }
 
-    /// The settings as typed, or nil with `errors` filled.
+    /// The settings as typed, with the managed values over them whatever was typed, or nil with `errors` filled.
     public func validated() -> ServerSettings? {
-        var found: [String: String] = [:]
-        var service: URL?
-        switch ServerAddress.parse(serviceURL) {
-        case .success(let url): service = url
-        case .failure(.notAURL): found["serviceURL"] = Copy.serverErrorNotAURL.text
-        case .failure(.needsHTTPS): found["serviceURL"] = Copy.serverErrorNeedsHTTPS.text
-        }
-        let issuerText = issuer.trimmingCharacters(in: .whitespacesAndNewlines)
-        var oidc: OIDCSettings?
-        if issuerText.isEmpty {
-            if let service, !ServerAddress.isDevelopment(service) {
-                found["issuer"] = Copy.serverErrorIssuerRequired.text
-            }
-        } else {
-            switch ServerAddress.parse(issuerText) {
-            case .success: break
-            case .failure(.notAURL): found["issuer"] = Copy.serverErrorNotAURL.text
-            case .failure(.needsHTTPS): found["issuer"] = Copy.serverErrorNeedsHTTPS.text
-            }
-            let client = clientID.trimmingCharacters(in: .whitespacesAndNewlines)
-            if client.isEmpty { found["clientID"] = Copy.serverErrorClientID.text }
-            let redirect = redirectURI.trimmingCharacters(in: .whitespacesAndNewlines)
-            let expectedScheme = URL(string: OIDCSettings.defaultRedirectURI)?.scheme?.lowercased()
-            if URL(string: redirect)?.scheme?.lowercased() != expectedScheme {
-                found["redirectURI"] = Copy.serverErrorRedirectURI.text
-            }
-            oidc = OIDCSettings(issuer: issuerText, clientID: client, redirectURI: redirect)
-        }
+        let entry = managed.fill(
+            ServerEntry(serviceURL: serviceURL, issuer: issuer, clientID: clientID, redirectURI: redirectURI))
+        let (settings, found) = entry.validated()
         errors = found
-        guard found.isEmpty, let service else { return nil }
-        return ServerSettings(serviceURL: service, oidc: oidc)
+        return settings
     }
 
     /// `GET /_health/ready` at the typed address.

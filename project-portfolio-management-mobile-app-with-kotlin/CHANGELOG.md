@@ -2,6 +2,13 @@
 
 ## 0.1.0 (unreleased)
 
+Added (MD-2, MA-8.3, 2026-12-11): the app reads `service_url`, `issuer`, `client_id` and `redirect_uri` from its
+managed configuration at launch (`ManagedSettings`, `res/xml/app_restrictions.xml`; spec "Managed configuration"). A
+supplied value is read-only on the server screen and is what is saved; a change of service, issuer or client forgets
+the old tokens; a value the app would refuse is not used. `ServerSettings.problems()` now holds the field checks the
+view model had. Eight tests under Robolectric. Not verified: a real management service or managed device; the
+on-device accessibility checks were not run with a locked field.
+
 Tested (MD-3, 2026-12-11): `BackupRulesTest` reads the manifest, `backup_rules.xml` and `data_extraction_rules.xml`
 and fails if backup is turned on, if cloud backup or device transfer stops excluding the shared preferences or the
 root, if a rule includes anything, or if the app gains a store other than its two SharedPreferences files. No code

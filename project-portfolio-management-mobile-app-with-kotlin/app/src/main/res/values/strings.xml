@@ -19,6 +19,11 @@
     <string name="server_client_id">Client ID</string>
     <string name="server_redirect">Redirect URI</string>
     <string name="server_redirect_hint">Register this with the identity provider. Its scheme must stay io.github.projectportfoliomanagement.mobile.</string>
+    <string name="server_managed">Set by your organization. It cannot be changed here.</string>
+    <string name="managed_service_url_description">The portfolio service\'s address, starting with https://</string>
+    <string name="managed_issuer_description">The identity provider\'s issuer URL</string>
+    <string name="managed_client_id_description">The client ID registered with the identity provider</string>
+    <string name="managed_redirect_uri_description">The redirect URI registered with the identity provider. Its scheme must be io.github.projectportfoliomanagement.mobile.</string>
     <string name="server_check">Check address</string>
     <string name="server_save">Save</string>
     <string name="server_ready">The service answered and is ready.</string>

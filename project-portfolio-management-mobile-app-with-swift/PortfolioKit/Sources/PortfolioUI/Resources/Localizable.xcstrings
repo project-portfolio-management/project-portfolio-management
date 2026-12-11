@@ -997,6 +997,18 @@
         }
       }
     },
+    "server.managed": {
+      "comment": "Under a server-screen field whose value the organization's device management supplies",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Set by your organization. It cannot be changed here."
+          }
+        }
+      }
+    },
     "server.save.failed": {
       "comment": "Error alert: the device could not store the server settings",
       "extractionState": "manual",

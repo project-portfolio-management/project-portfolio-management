@@ -9,6 +9,15 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [0.1.0] — Unreleased
 
+### Added — server settings from managed app configuration (MD-2, MA-8.3, 2026-12-11)
+
+The app reads `service_url`, `issuer`, `client_id` and `redirect_uri` from `com.apple.configuration.managed` at
+launch (`ManagedSettings`; spec S-5). A supplied value is locked on the server screen and is what is saved; a change
+of service or sign-in settings forgets the old tokens; a value the app would refuse is not used. `ServerEntry` now
+holds the field checks the view model had. Seven unit tests. Not verified: a real management service or managed
+device; the Xcode UI tests and accessibility audit were not run; a locked field is drawn disabled and its contrast
+was not measured.
+
 ### Changed — the storage section says what the app does (MD-3, 2026-12-11)
 
 Spec S-5 and `AGENTS.md` said the server settings are in user defaults; the app has kept them in the Keychain, beside

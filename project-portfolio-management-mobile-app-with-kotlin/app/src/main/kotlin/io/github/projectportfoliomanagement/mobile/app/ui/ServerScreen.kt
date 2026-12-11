@@ -38,18 +38,21 @@ import io.github.projectportfoliomanagement.mobile.api.ApiResult
 import io.github.projectportfoliomanagement.mobile.app.AppGraph
 import io.github.projectportfoliomanagement.mobile.app.R
 import io.github.projectportfoliomanagement.mobile.app.ServerSettings
+import io.github.projectportfoliomanagement.mobile.app.problems
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 class ServerViewModel(private val graph: AppGraph) : ViewModel() {
-    private val initial = graph.settings ?: ServerSettings("")
+    /** MA-8.3: the values a management service supplies. They are shown, and cannot be edited here. */
+    val managed = graph.managed
+    private val initial = managed.fill(graph.settings ?: ServerSettings(""))
     private var typedUrl by mutableStateOf(initial.serviceUrl)
 
     /** The address as typed. An edit drops the last check's answer: it was for another address (MA-1.1). */
     var serviceUrl: String
         get() = typedUrl
         set(value) {
-            if (value == typedUrl) return
+            if (value == typedUrl || managed.locks("url")) return
             typedUrl = value
             checks++
             check = CheckState.None
@@ -74,17 +77,8 @@ class ServerViewModel(private val graph: AppGraph) : ViewModel() {
         data class Failed(val error: ApiError) : CheckState
     }
 
-    private fun validate(): List<Pair<String, Int>> = buildList {
-        val dev = Addresses.isDevelopment(serviceUrl)
-        if (!Addresses.isAllowed(serviceUrl)) add("url" to R.string.server_error_url)
-        if (issuer.isBlank()) {
-            if (!dev) add("issuer" to R.string.server_error_issuer_required)
-        } else {
-            if (!Addresses.isAllowed(issuer)) add("issuer" to R.string.server_error_issuer)
-            if (clientId.isBlank()) add("client" to R.string.server_error_client_id)
-        }
-        if (!redirectUri.trim().startsWith(ServerSettings.REDIRECT_SCHEME + ":")) add("redirect" to R.string.server_error_redirect)
-    }
+    /** What would be saved: the fields as typed, with the managed values over them whatever was typed. */
+    private fun entered(): ServerSettings = managed.fill(ServerSettings(serviceUrl, issuer, clientId, redirectUri))
 
     fun checkAddress() {
         val url = serviceUrl
@@ -106,10 +100,13 @@ class ServerViewModel(private val graph: AppGraph) : ViewModel() {
     }
 
     fun save(): Boolean {
-        problems = validate()
+        val entered = entered()
+        problems = entered.problems()
         if (problems.isNotEmpty()) return false
         graph.saveSettings(
-            ServerSettings(Addresses.normalise(serviceUrl), issuer.trim(), clientId.trim(), redirectUri.trim()),
+            ServerSettings(
+                Addresses.normalise(entered.serviceUrl), entered.issuer.trim(), entered.clientId.trim(), entered.redirectUri.trim(),
+            ),
         )
         return true
     }
@@ -120,6 +117,9 @@ fun ServerScreen(graph: AppGraph, onBack: (() -> Unit)?, onSaved: () -> Unit) {
     val vm = viewModel(key = "server") { ServerViewModel(graph) }
     val focus = remember { mapOf("url" to FocusRequester(), "issuer" to FocusRequester(), "client" to FocusRequester(), "redirect" to FocusRequester()) }
     fun errorFor(key: String): Int? = vm.problems.firstOrNull { it.first == key }?.second
+    val managedNote = stringResource(R.string.server_managed)
+    // A managed field says so in place of its hint, and cannot be edited.
+    fun hint(key: String, hint: String?): String? = if (vm.managed.locks(key)) managedNote else hint
     Scaffold(topBar = { AppBar(stringResource(R.string.server_title), onBack) }) { padding ->
         Column(
             Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(16.dp),
@@ -134,7 +134,8 @@ fun ServerScreen(graph: AppGraph, onBack: (() -> Unit)?, onSaved: () -> Unit) {
             InsetText { Text(stringResource(R.string.server_intro)) }
             TextFieldRow(
                 label = stringResource(R.string.server_url),
-                description = stringResource(R.string.server_url_hint),
+                description = hint("url", stringResource(R.string.server_url_hint)),
+                locked = vm.managed.locks("url"),
                 value = vm.serviceUrl,
                 onValueChange = { vm.serviceUrl = it },
                 error = errorFor("url")?.let { stringResource(it) },
@@ -159,7 +160,8 @@ fun ServerScreen(graph: AppGraph, onBack: (() -> Unit)?, onSaved: () -> Unit) {
             }
             TextFieldRow(
                 label = stringResource(R.string.server_issuer),
-                description = stringResource(R.string.server_issuer_hint),
+                description = hint("issuer", stringResource(R.string.server_issuer_hint)),
+                locked = vm.managed.locks("issuer"),
                 value = vm.issuer,
                 onValueChange = { vm.issuer = it },
                 error = errorFor("issuer")?.let { stringResource(it) },
@@ -168,6 +170,8 @@ fun ServerScreen(graph: AppGraph, onBack: (() -> Unit)?, onSaved: () -> Unit) {
             )
             TextFieldRow(
                 label = stringResource(R.string.server_client_id),
+                description = hint("client", null),
+                locked = vm.managed.locks("client"),
                 value = vm.clientId,
                 onValueChange = { vm.clientId = it },
                 error = errorFor("client")?.let { stringResource(it) },
@@ -175,7 +179,8 @@ fun ServerScreen(graph: AppGraph, onBack: (() -> Unit)?, onSaved: () -> Unit) {
             )
             TextFieldRow(
                 label = stringResource(R.string.server_redirect),
-                description = stringResource(R.string.server_redirect_hint),
+                description = hint("redirect", stringResource(R.string.server_redirect_hint)),
+                locked = vm.managed.locks("redirect"),
                 value = vm.redirectUri,
                 onValueChange = { vm.redirectUri = it },
                 error = errorFor("redirect")?.let { stringResource(it) },

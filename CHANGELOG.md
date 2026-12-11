@@ -18,6 +18,15 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 11 December
 
+- **A device-management service can supply the mobile apps' server settings (MD-2, MA-8.3).** Both apps read
+  `service_url`, `issuer`, `client_id` and `redirect_uri` from the platform's managed app configuration (iOS
+  `com.apple.configuration.managed`; Android managed configurations, declared in `app_restrictions.xml`), once at
+  launch. A supplied value is shown as set by the organization and cannot be edited; an absent one stays editable; a
+  change of service or sign-in settings at launch forgets the old tokens; a supplied value the app would refuse from
+  a person is not used. MA-8.3 now says redirect URI where it said redirect path. Unit tests on both platforms (8
+  on Android, 7 on iOS). Not done: any trial with a management service or a managed device (MD-5); the Xcode UI
+  tests and the on-device accessibility checks were not run, so how a locked field looks and is spoken is unchecked;
+  on iOS a locked field is drawn disabled, whose contrast was not measured.
 - **The backup and sync exclusions are read and tested (MD-3, MA-8.4).** Android: `BackupRulesTest` reads the
   manifest and both rule files and fails if backup is on, if a section stops excluding the shared preferences or the
   root, if anything is included, or if the app gains a store that is not one of its two SharedPreferences files (it

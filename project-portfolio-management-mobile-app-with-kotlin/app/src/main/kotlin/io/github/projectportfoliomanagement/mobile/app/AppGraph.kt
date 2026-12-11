@@ -23,6 +23,8 @@ class AppGraph(
     val browser: Browser,
     /** Where calls run; a test passes Dispatchers.Unconfined to run them in step. */
     val io: CoroutineContext = Dispatchers.IO,
+    /** MA-8.3: what a device-management service supplies; empty on a device that is not managed. */
+    val managed: ManagedSettings = ManagedSettings(),
 ) {
     /**
      * One lock for everything that begins or ends a session, shared with [session], so the tokens and what the screens
@@ -37,6 +39,7 @@ class AppGraph(
      */
     private fun <T> change(block: () -> T): T = synchronized(lock) { Snapshot.withMutableSnapshot(block) }
 
+    /** What the person saved; the managed values are put over it in the `init` below. */
     var settings: ServerSettings? by mutableStateOf(settingsStore.load())
         private set
 
@@ -76,6 +79,23 @@ class AppGraph(
         onRefused = { endSession() },
         lock = lock,
     )
+
+    init {
+        // MA-8.3: the managed values are taken up here, once. Where they change the service, the issuer or the client,
+        // the tokens belong to the old one and are forgotten, as for a change the person makes (saveSettings).
+        if (!managed.isEmpty) {
+            val effective = managed.over(settings)
+            if (effective == null) {
+                // Nothing usable: the server screen shows the supplied values, locked, and what is wrong with them.
+                if (settings != null) {
+                    session.signOut()
+                    settings = null
+                }
+            } else if (effective != settings) {
+                saveSettings(effective)
+            }
+        }
+    }
 
     /** The OIDC client for the current settings, or null when no issuer is set. */
     @Synchronized

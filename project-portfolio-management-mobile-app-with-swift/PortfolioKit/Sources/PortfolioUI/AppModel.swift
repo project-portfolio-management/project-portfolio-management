@@ -7,7 +7,7 @@ import PortfolioAPI
 import PortfolioAuth
 import PortfolioStub
 
-/// The server screen's settings (MA-1.1), kept in user defaults (they hold no secret; MA-2).
+/// The server screen's settings (MA-1.1). They hold no secret (MA-2) and are kept in the Keychain beside the tokens.
 public struct ServerSettings: Sendable, Hashable, Codable {
     public var serviceURL: URL
     /// The sign-in settings; nil only for a development address used without signing in.
@@ -36,11 +36,14 @@ public struct AppEnvironment: Sendable {
     /// The server settings' store: the Keychain too, so that no backup holds them (MA-8.4).
     public let preferences: any KeyValueStore
     public let isStub: Bool
+    /// MA-8.3: what a device-management service supplies; empty on a device that is not managed.
+    public let managed: ManagedSettings
 
     public init(
         transport: any HTTPTransport, store: any KeyValueStore, preferences: (any KeyValueStore)? = nil,
-        isStub: Bool = false
+        isStub: Bool = false, managed: ManagedSettings = ManagedSettings()
     ) {
+        self.managed = managed
         self.transport = transport
         self.store = store
         self.preferences = preferences ?? store
@@ -51,7 +54,8 @@ public struct AppEnvironment: Sendable {
         // MA-8.4: keep both tokens and server settings in the device-only Keychain
         // (`kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly`) so neither is included in device or iCloud backups.
         let keychain = KeychainStore()
-        return AppEnvironment(transport: URLSessionTransport(), store: keychain, preferences: keychain)
+        return AppEnvironment(
+            transport: URLSessionTransport(), store: keychain, preferences: keychain, managed: .ofDevice())
     }
 
     /// The stub service at a loopback address, in memory, starting at `start`.
@@ -95,7 +99,18 @@ public final class AppModel {
     public init(environment: AppEnvironment) {
         self.environment = environment
         storedSettings = StoredValue(store: environment.preferences, key: Self.settingsKey)
-        let settings = storedSettings.load()
+        var settings = storedSettings.load()
+        // MA-8.3: the managed values are taken up here, once. Where they change the service or the sign-in settings,
+        // the tokens belong to the old ones and are forgotten, as for a change the person makes (`save`).
+        if !environment.managed.isEmpty {
+            let effective = environment.managed.over(settings)
+            if effective != settings {
+                try? environment.store.remove(AuthSession.tokensKey)
+                // Not stored is not fatal here: the same values are supplied again at the next launch.
+                if let effective { try? storedSettings.save(effective) }
+                settings = effective
+            }
+        }
         self.settings = settings
         phase = .server
         if let settings {

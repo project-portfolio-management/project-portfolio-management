@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- MA-8.3: the server settings a device-management service may supply (Android managed configurations). A value
+     supplied here is shown as managed and cannot be edited in the app; one left out stays the person's to enter. The
+     keys are ManagedSettings.KEY_*; a test keeps the two in step. -->
+<restrictions xmlns:android="http://schemas.android.com/apk/res/android">
+    <restriction
+        android:key="service_url"
+        android:title="@string/server_url"
+        android:description="@string/managed_service_url_description"
+        android:restrictionType="string" />
+    <restriction
+        android:key="issuer"
+        android:title="@string/server_issuer"
+        android:description="@string/managed_issuer_description"
+        android:restrictionType="string" />
+    <restriction
+        android:key="client_id"
+        android:title="@string/server_client_id"
+        android:description="@string/managed_client_id_description"
+        android:restrictionType="string" />
+    <restriction
+        android:key="redirect_uri"
+        android:title="@string/server_redirect"
+        android:description="@string/managed_redirect_uri_description"
+        android:restrictionType="string" />
+</restrictions>

@@ -42,6 +42,7 @@ back pops. The plan list and the task list read the first page the service answe
   ciphertext in a private SharedPreferences file. A value that does not decrypt is forgotten. Backup and device transfer
   exclude everything (`allowBackup="false"`, `backup_rules.xml`, `data_extraction_rules.xml`).
 - A token within 60 seconds of expiry is refreshed before a request; a failed refresh signs out.
+- Managed configuration (MA-8.3, MD-2): see "Managed configuration" below.
 - Changing the service address, issuer or client ID forgets the tokens.
 - Whatever begins or ends a session (a sign-in, a sign-out, an expiry, a refused refresh, a change of server, a
   redirect arriving) runs under one lock, shared by `AppGraph` and `Session`, and is applied to the screens' state as
@@ -81,3 +82,32 @@ move the problems are shown in a `LilyAlert` (there is no form to summarise).
 | `auth/src/test` | RFC 7636 appendix B verifier and challenge, `state`, discovery and issuer check, exchange, refresh, end session, `Session` |
 | `app/src/test` | Robolectric: plans and search, plan screen, move (success and refusal), create (success, 422, local check, 409), 401, 5xx with retry, sign-in round trip, wrong `state`, development address, server screen; large text; the screen checks themselves |
 | `app/src/androidTest` | ATF and the screen checks over every screen, on a device or emulator |
+
+## Managed configuration (MA-8.3, MD-2)
+
+On a device enrolled in Android Enterprise the app reads its server settings from its managed configuration
+(`RestrictionsManager.applicationRestrictions`, read by `ManagedSettings.of`). The keys are declared in
+`res/xml/app_restrictions.xml`, which the manifest names (`android.content.APP_RESTRICTIONS`), so a management console
+can show them.
+
+| Key | Field | Example |
+| --- | --- | --- |
+| `service_url` | Service address | `https://portfolio.example.org` |
+| `issuer` | Sign-in issuer | `https://login.example.org/realms/portfolio` |
+| `client_id` | Client ID | `portfolio-mobile` |
+| `redirect_uri` | Redirect URI | `io.github.projectportfoliomanagement.mobile:/oauth2redirect` |
+
+A value supplied is shown on the server screen with "Set by your organization. It cannot be changed here." and
+cannot be edited; whatever reaches the field, the supplied value is what is saved. A key left out, blank or not text is
+not supplied, and that field stays the person's. The values are read once, when the app starts; a configuration changed
+while the app runs is taken up at the next launch. With a service address and sign-in settings supplied, the server
+screen is not shown at all. Where the supplied values change the service address, the issuer or the client id, the
+tokens are forgotten at that launch, as for a change the person makes. A supplied value the app would refuse from a
+person (an address that is not HTTPS, a redirect URI with another scheme) is not used: the saved settings and tokens
+are dropped and the server screen shows the supplied values, locked, with what is wrong; the fix is in the management
+service. Both apps read the same four keys.
+
+A locked field is read-only: it can be focused and read, not changed. Tests: `ManagedSettingsTest` (the rule, the
+launch, the locked fields, the restrictions the device supplies under Robolectric, and that the restrictions file
+declares exactly the keys the app reads). Not tested: a real management service or a real managed device (MD-5); a
+locked field under the accessibility checks on a device.

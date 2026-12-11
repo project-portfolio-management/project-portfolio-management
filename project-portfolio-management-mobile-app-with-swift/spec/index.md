@@ -99,6 +99,32 @@ saved; the app does not go on with settings that would be gone at the next launc
   Type, though it does. The forms therefore keep shown rows out of `if`s: a busy state disables the button rather than
   replacing it, and the sign-in screen chooses one of two whole forms.
 
+### Managed app configuration (MA-8.3, MD-2)
+
+On a managed device the app reads its server settings from the managed app configuration: the dictionary iOS puts
+under `com.apple.configuration.managed` in user defaults (`ManagedSettings`, read by `AppEnvironment.live()`).
+
+| Key | Field | Example |
+| --- | --- | --- |
+| `service_url` | Service address | `https://portfolio.example.org` |
+| `issuer` | Sign-in issuer | `https://login.example.org/realms/portfolio` |
+| `client_id` | Client ID | `portfolio-mobile` |
+| `redirect_uri` | Redirect URI | `io.github.projectportfoliomanagement.mobile:/oauth2redirect` |
+
+A value supplied is shown on the server screen with "Set by your organization. It cannot be changed here." and
+cannot be edited; whatever reaches the field, the supplied value is what is saved. A key left out, blank or not text is
+not supplied, and that field stays the person's. The values are read once, when the app starts; a configuration changed
+while the app runs is taken up at the next launch. With a service address and sign-in settings supplied, the server
+screen is not shown at all. Where the supplied values change the service address, the issuer or the client id, the
+tokens are forgotten at that launch, as for a change the person makes. A supplied value the app would refuse from a
+person (an address that is not HTTPS, a redirect URI with another scheme) is not used: the saved settings and tokens
+are dropped and the server screen shows the supplied values, locked, with what is wrong; the fix is in the management
+service. Both apps read the same four keys.
+
+A locked field is drawn disabled. Tests: `ManagedSettingsTests` (the rule, the launch, the locked fields, the
+user-defaults key). Not tested: a real management service or a real managed device (MD-5); the look and the spoken
+label of a locked field in the Xcode UI tests and the accessibility audit.
+
 ## S-7 The stub (MA-6)
 
 In a Debug build the launch argument `-stub` runs the app on `PortfolioStub` (fixture plans and tasks, in memory, at

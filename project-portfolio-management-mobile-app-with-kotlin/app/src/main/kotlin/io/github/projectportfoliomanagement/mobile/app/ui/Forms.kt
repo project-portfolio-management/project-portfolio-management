@@ -26,6 +26,8 @@ fun TextFieldRow(
     focusRequester: FocusRequester? = null,
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
     keyboardActions: KeyboardActions = KeyboardActions.Default,
+    /** Shown and focusable, so it can be read, but not editable (MA-8.3: a value a management service supplies). */
+    locked: Boolean = false,
 ) {
     Field(
         label = label,
@@ -38,6 +40,7 @@ fun TextFieldRow(
         OutlinedTextField(
             value = value,
             onValueChange = onValueChange,
+            readOnly = locked,
             isError = error != null,
             // MA-8.8: disable keyboard auto-correct / learning on record and server fields.
             keyboardOptions = keyboardOptions.copy(autoCorrectEnabled = false),

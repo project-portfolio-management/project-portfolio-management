@@ -21,6 +21,18 @@ done for this project.
 | 12 | Incident response and breach notification process | Deployer | The [runbook](../operations/runbook.md) gives the technical steps | **open** |
 | 13 | Language-duty review (Welsh or others) by a professional translator | Deployer or supplier | [Review record](welsh-translation-review.md) and a CSV export for the translator | **open** |
 | 14 | Records management: retention periods agreed, purge scheduled, legal hold procedure | Deployer's records manager | Retention schedule; the purge task; no legal-hold feature | **open** |
+| 15 | Data processing agreement under UK GDPR Article 28, with sub-processors and the breach-notice period (SA-O1) | Supplier and controller | The pre-filled [DPIA](dpia.md), [record of processing](record-of-processing.md) and [data-flow diagram](data-flow.md) | **open** |
+| 16 | Supplier onboarding with the buyer's information-governance scheme, before go-live (SA-O2) | Supplier | The [supplier assurance requirements](../spec/supplier-assurance.md) say what the code does and does not do | **open** |
+| 17 | Cyber Essentials Plus and ISO/IEC 27001 for the hosting and support operation (SA-O3) | Supplier | The [assurance mapping](assurance-mapping.md) lines up controls; a certificate is of an organization, not of software | **open** |
+| 18 | Sub-processor register: cloud, email relay and backup storage, each with location and attestation (SA-O4) | Supplier | Every host the service reaches is one an operator names in a setting, and the [deployment guide](../operations/deployment.md) lists those settings; the project names no provider | **open** |
+| 19 | Support staff based and vetted as the contract requires; privileged access just-in-time, recorded and approved (SA-O5) | Supplier | Break-glass access to a private plan is audited; a support grant that a customer administrator approves is not built (SA-4), and access to the hosting is outside the software | **open** |
+| 20 | Yearly independent IT health check of the hosted service, with role separation and the supplier's own access in scope (SA-O6) | Supplier, with a CHECK or CREST tester | The passive CI scan (item 1), which is no substitute; a scope for testers is not yet written (SA-17) | **open** |
+| 21 | A stated time from an advisory to a deployed fix (SA-O7) | Supplier | Advisory checks in CI and release, bills of materials with each release; [SECURITY.md](../SECURITY.md) states acknowledgement targets only, and the released image is not scanned (SA-14, SA-15) | **open** |
+| 22 | Incident response staffed at all hours and tested, with notice to the customer inside the contract's period (SA-O8) | Supplier | The [runbook](../operations/runbook.md) and the alert rules that ship | **open** |
+| 23 | Licence statement: which of the offered licences the supplier takes, and what it means for hosted use (SA-O9) | Supplier | The licence files in the repository | **open** |
+
+Items 15 to 23 are the supplier's obligations in the [supplier assurance requirements](../spec/supplier-assurance.md)
+(SA-O1 to SA-O9); some overlap an earlier item seen from the deployer's side (1, 4, 6 and 12), and both stay.
 
 The [assurance mapping](assurance-mapping.md) lines these items up with ISO/IEC 27001, SOC 2 and national schemes
 (WW-1.21).

@@ -18,6 +18,9 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 11 December
 
+- **The supplier's nine obligations are in the assurance checklist (SA-16).** `governance/assurance-checklist.md` gains
+  rows 15 to 23, one per SA-O1 to SA-O9, each **open**, with its owner and what the project supplies. Documentation
+  only: none of the nine is met, and no row was checked with a supplier or a buyer.
 - **The test AU-84 owed, and its line in the specification.** `reparent_lock::a_rule_shifts_a_dependent_from_the_dates_it_has_under_the_lock`
   holds a dependent plan's row with an uncommitted edit, slips the predecessor, and checks the dependent ends five
   days on from the edited dates. Run against the code before AU-84 it fails (the old dates plus five days); it passes

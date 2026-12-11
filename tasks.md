@@ -4542,7 +4542,7 @@ own corrections.
 - [ ] **OA-6 (S, docs) — Dated corrections to stale assurance statements** (hazard analysis H14 on erasure tests; the
   versions the DTAC assessment names).
 - [ ] **OA-7 (M) — Mutation testing for the domain crate**: changed lines in CI and a weekly full run.
-- [ ] **OA-8 (S) — Authentication failures and refusals are counted**, without tokens or personal data, with an alert.
+- [x] **OA-8 (S) — Authentication failures and refusals are counted**, without tokens or personal data, with an alert. Done 2026-12-11: `http_requests_total` is now counted (it never was), and `PpmAuthRefusals` alerts.
 
 ## Handoff, 2026-12-07
 

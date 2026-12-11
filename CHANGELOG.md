@@ -18,6 +18,14 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 11 December
 
+- **Requests are counted, refusals included, and a rise in refusals alerts (OA-8).** `http_requests_total` was
+  registered but never incremented, so the `PpmServerErrors` alert could never fire; `trace_mw` now counts every
+  answer. Its labels are bounded and carry no token, address or record id (the path is its first two segments, and
+  `-` for a refused or unmatched request). A new alert, `PpmAuthRefusals`, fires when `401` and `403` are more than
+  a fifth of the answers and at least 100 in 15 minutes; three promtool cases cover it (run with promtool 3.7.3 in
+  Podman; `check rules` and `test rules` pass). Unit tests of the labels and of a counted refusal; the lib suite passed
+  (1484). Not done: the thresholds are a starting point, not measured on real traffic; a dashboard; a count by reason
+  (bad token, expired, lacking right), which would need the refusal's cause passed out of the guard.
 - **An operator's guide for the mobile apps on managed and personal devices (MD-6).** `operations/mobile-devices.md`:
   the four managed configuration keys with an example for each platform, private distribution, what is on the device,
   how to end a person's access, and what the service does not do. Linked from the operations index and `llms.json`.

@@ -483,6 +483,7 @@ fn http_metrics() -> &'static HttpMetrics {
 /// the person-style ports"), unlike the person-style crates' two.
 pub async fn trace_mw(req: Request, next: Next) -> Response {
     let method = req.method().clone();
+    let path = req.uri().path().to_string();
     // A fixed span name, not the semconv-preferred `{method} {route}`: a
     // `from_fn` layer runs outside routing, so no `MatchedPath` is available
     // yet, and the raw path is not usable as a name here — this service's
@@ -514,10 +515,63 @@ pub async fn trace_mw(req: Request, next: Next) -> Response {
         ],
     );
 
+    // OA-8: every answer is counted, a refusal (`401`, `403`, `429`) included, so an alert can see a rise in them. The
+    // labels carry no token, address or record id: the method from a fixed list and the path's area (see
+    // [`path_area`]), both bounded whatever a caller sends.
+    crate::metrics::Metrics::with(|m| {
+        m.http_requests_total
+            .with_label_values(&[
+                method_label(&method),
+                &path_area(&path, status.as_u16()),
+                status.as_str(),
+            ])
+            .inc();
+    });
+
     if let Some(value) = traceparent(&span) {
         response.headers_mut().insert(TRACEPARENT, value);
     }
     response
+}
+
+/// The method as a metric label: one of the standard methods, else `OTHER`, so a caller cannot add label values.
+fn method_label(method: &axum::http::Method) -> &'static str {
+    use axum::http::Method;
+    match *method {
+        Method::GET => "GET",
+        Method::POST => "POST",
+        Method::PUT => "PUT",
+        Method::PATCH => "PATCH",
+        Method::DELETE => "DELETE",
+        Method::HEAD => "HEAD",
+        Method::OPTIONS => "OPTIONS",
+        _ => "OTHER",
+    }
+}
+
+/// The path as a metric label: its first two segments (`/api/plans` for `/api/plans/{pid}/tasks`), which name the
+/// area and never a record. A refused or unmatched request (`401`, `403`, `404`, `405`, `429`) may carry any path a
+/// caller makes up, so it is labelled `-`: a path label is kept only for a request that reached a route, and so the
+/// label values stay bounded by the routes the service mounts. A segment that is not plain (letters, digits, `-`,
+/// `_`, `.`) is replaced too.
+fn path_area(path: &str, status: u16) -> String {
+    if matches!(status, 401 | 403 | 404 | 405 | 429) {
+        return "-".to_string();
+    }
+    let plain = |s: &&str| {
+        !s.is_empty()
+            && s.len() <= 40
+            && s.bytes()
+                .all(|b| b.is_ascii_alphanumeric() || b"-_.".contains(&b))
+    };
+    let segments: Vec<&str> = path.split('/').filter(|s| !s.is_empty()).take(2).collect();
+    if segments.is_empty() {
+        return "/".to_string();
+    }
+    if !segments.iter().all(plain) {
+        return "-".to_string();
+    }
+    format!("/{}", segments.join("/"))
 }
 
 /// The W3C `traceparent` value for `span`, or `None` when the span carries
@@ -544,6 +598,53 @@ mod tests {
     use opentelemetry::trace::Tracer as _;
 
     use super::*;
+
+    #[test]
+    fn the_request_count_labels_name_an_area_never_a_record_or_a_made_up_path() {
+        let pid = "/api/plans/3f2c6b7e-0000-4000-8000-0000000000a1/tasks";
+        assert_eq!(path_area(pid, 200), "/api/plans");
+        assert_eq!(path_area("/metrics.prom", 200), "/metrics.prom");
+        assert_eq!(path_area("/", 200), "/");
+        assert_eq!(path_area("/api/plans", 500), "/api/plans");
+        for refused in [401, 403, 404, 405, 429] {
+            assert_eq!(path_area("/api/anything-a-caller-likes", refused), "-");
+        }
+        assert_eq!(path_area("/api/%7Bweird%7D", 200), "-");
+        assert_eq!(path_area(&format!("/api/{}", "x".repeat(41)), 200), "-");
+        assert_eq!(method_label(&axum::http::Method::GET), "GET");
+        assert_eq!(
+            method_label(&axum::http::Method::from_bytes(b"BREW").unwrap()),
+            "OTHER"
+        );
+    }
+
+    #[tokio::test]
+    async fn every_answer_is_counted_a_refusal_included() {
+        use axum::{Router, body::Body, http::StatusCode, routing::get};
+        use tower::ServiceExt as _;
+        let router = Router::new()
+            .route("/api/counted", get(|| async { StatusCode::UNAUTHORIZED }))
+            .layer(axum::middleware::from_fn(trace_mw));
+        let count = || {
+            crate::metrics::Metrics::global().map_or(0, |m| {
+                m.http_requests_total
+                    .with_label_values(&["GET", "-", "401"])
+                    .get()
+            })
+        };
+        let before = count();
+        let response = router
+            .oneshot(
+                Request::builder()
+                    .uri("/api/counted")
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
+        assert!(count() > before, "the refusal was counted");
+    }
 
     fn dead_end() -> TelemetryConfig {
         // Port 1 on the loopback: nothing answers, which export must survive.

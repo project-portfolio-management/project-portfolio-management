@@ -235,7 +235,12 @@ is expressed by `parent_ref`, never by a collection boundary.
    under `/api`) and public under blanket auth enforcement so a scraper
    needs no token. Exposes plan CRUD/merge counters
    (`portfolio_plan_created_total` / `_updated_total` / `_deleted_total`
-   / `_merged_total`) plus `http_requests_total`.
+   / `_merged_total`) plus `http_requests_total`, counted for every answer by the outermost middleware (`trace_mw`),
+   refusals included (OA-8). Its labels are bounded and carry no token, address or record id: `method` (a standard
+   method or `OTHER`), `path` (the first two segments, such as `/api/plans`; `-` for a `401`, `403`, `404`, `405` or
+   `429`, whose path a caller can make up) and `status`. Before 2026-12-11 it was registered but never counted, so the
+   `PpmServerErrors` alert could not fire. `PpmAuthRefusals` fires when `401` and `403` are over a fifth of at least
+   100 refusals in 15 minutes (`operations/prometheus/alerts.yml`).
 16. Bulk import/export (deferred, §13) — async, job-based, on the axa
    queue worker: the five endpoints on the plans collection (§9.8).
    The uniform family contract (execution model, JSONL/CSV/Parquet

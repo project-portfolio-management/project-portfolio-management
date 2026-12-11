@@ -121,3 +121,49 @@ tests:
       - eval_time: 10m
         alertname: PpmEventOutboxStatsStale
         exp_alerts: []
+
+  - name: many refusals fire the authentication alert, a few do not
+    interval: 1m
+    input_series:
+      - series: http_requests_total{method="GET",path="-",status="401",instance="a"}
+        values: "0+20x20"
+      - series: http_requests_total{method="GET",path="/api/plans",status="200",instance="a"}
+        values: "0+20x20"
+      - series: http_requests_total{method="GET",path="-",status="403",instance="b"}
+        values: "0+1x20"
+      - series: http_requests_total{method="GET",path="/api/plans",status="200",instance="b"}
+        values: "0+50x20"
+    alert_rule_test:
+      - eval_time: 16m
+        alertname: PpmAuthRefusals
+        exp_alerts:
+          - exp_labels: { severity: warning }
+            exp_annotations:
+              summary: Many requests refused for authentication or rights
+              description: "23.08% of requests in the last 15 minutes were refused with 401 or 403."
+
+  - name: a high share of few requests, or many refusals among many answers, does not
+    interval: 1m
+    input_series:
+      - series: http_requests_total{method="GET",path="-",status="401",instance="a"}
+        values: "0+1x20"
+      - series: http_requests_total{method="GET",path="/api/plans",status="200",instance="a"}
+        values: "0+1x20"
+      - series: http_requests_total{method="GET",path="-",status="403",instance="b"}
+        values: "0+0x20"
+    alert_rule_test:
+      - eval_time: 16m
+        alertname: PpmAuthRefusals
+        exp_alerts: []
+
+  - name: many refusals among many more answers do not fire
+    interval: 1m
+    input_series:
+      - series: http_requests_total{method="GET",path="-",status="401",instance="a"}
+        values: "0+10x20"
+      - series: http_requests_total{method="GET",path="/api/plans",status="200",instance="a"}
+        values: "0+100x20"
+    alert_rule_test:
+      - eval_time: 16m
+        alertname: PpmAuthRefusals
+        exp_alerts: []

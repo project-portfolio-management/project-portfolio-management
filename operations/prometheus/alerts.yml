@@ -40,6 +40,20 @@ groups:
           summary: Many client addresses locked out
           description: "{{ $value | humanize }} lockouts in the last 15 minutes. The log line \"client address locked out\" has the time of each."
 
+      # OA-8: many requests refused for a missing, bad or expired token (401) or a lacking right (403). Counted without
+      # the token, the address or the path (`path="-"` for every refusal). A rise is a client with a broken token, a
+      # key rotation the callers missed, or someone trying their luck; the log has the time of each.
+      - alert: PpmAuthRefusals
+        expr: |
+          sum(increase(http_requests_total{status=~"401|403"}[15m]))
+              / sum(increase(http_requests_total[15m])) > 0.2
+            and sum(increase(http_requests_total{status=~"401|403"}[15m])) >= 100
+        labels:
+          severity: warning
+        annotations:
+          summary: Many requests refused for authentication or rights
+          description: "{{ $value | humanizePercentage }} of requests in the last 15 minutes were refused with 401 or 403."
+
       - alert: PpmServerErrors
         expr: |
           sum(rate(http_requests_total{status=~"5.."}[5m]))

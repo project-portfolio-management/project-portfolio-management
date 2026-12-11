@@ -20,7 +20,7 @@
 //! | `plan_updated_total` | counter | — |
 //! | `plan_deleted_total` | counter | — |
 //! | `plan_merged_total` | counter | — |
-//! | `http_requests_total` | counter vec | `method`, `path`, `status` |
+//! | `http_requests_total` | counter vec | `method` (a standard method or `OTHER`), `path` (the first two segments, or `-` for a refused or unmatched request), `status` |
 //! | `client_address_lockouts_total` | counter | — |
 //! | `audit_write_failed_total` | counter | — |
 //! | `visibility_lookup_failed_total` | counter | — |
@@ -351,7 +351,7 @@ impl Metrics {
         let http_requests_total = IntCounterVec::new(
             Opts::new(
                 "http_requests_total",
-                "Total HTTP requests handled, labeled by method, path, and status.",
+                "Total HTTP requests answered, labeled by method, path area (first two segments; - when refused or unmatched), and status.",
             ),
             &["method", "path", "status"],
         )?;

@@ -18,6 +18,11 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 11 December
 
+- **SA-18: processor inputs to the DPIA.** `governance/dpia.md` gains a section for the controller's DPO to adapt:
+  hosting location, sub-processors, support access, exit and breach notice. What only the processor can state is a
+  ‹processor› marker; what the software does is filled in from the data-flow diagram and the supplier-assurance spec,
+  and says plainly what is not built (a customer-approved support grant, a whole-deployment export, an erasure record).
+  Not done: nothing was checked with a DPO, and the section is written for any buyer, not NHS Wales alone.
 - **SA-17 corrections from the security review.** The role table gains escalations (`escalation=acknowledge` and
   `escalation=resolve`, neither giving the other), shared frameworks (`framework=edit`), the resource manager
   (`role=resource_manager`) and the director-pack reader (`role=pack_reader`); the writer may not delete, merge or import

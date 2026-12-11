@@ -3983,8 +3983,10 @@ give a supplier evidence for the obligations SA-O1 to SA-O9, which no commit can
   between plan roles, finance, administrators, guests, read-only and capture tokens, and supplier support grants.
   Done 2026-12-11: `governance/health-check-scope.md`. Supplier support grants are not built (SA-4), so the scope tells
   the tester to record that as a finding. Not done: no test has been run against it.
-- [ ] **SA-18 (S) — Processor inputs to the DPIA.** A processor section in `governance/dpia.md` covering hosting location,
-  sub-processors, support access and exit, for an NHS Wales DPO to adapt.
+- [x] **SA-18 (S) — Processor inputs to the DPIA.** A processor section in `governance/dpia.md` covering hosting location,
+  sub-processors, support access and exit, for an NHS Wales DPO to adapt. Done 2026-12-11: "Processor inputs (SA-18)" in
+  the DPIA, with ‹processor› markers for what only a processor can state and the software's own part filled in,
+  including what is not built (the support grant, the whole-deployment export, the erasure record). Breach notice added.
 - [ ] **SA-19 (S, owner) — Decide SA-D1 to SA-D4.** SA-D2 decided 2026-11-21: OIDC only, no SAML until a customer
   needs it (NFR-18, OQ-16).
 - [ ] **SA-20 (S) — Read the sources.** Read the current WIGTK, WHC (2017) 025, the NHS Wales Records Management Code of

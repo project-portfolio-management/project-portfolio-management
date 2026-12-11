@@ -107,6 +107,37 @@ Risks the project owner has accepted for the software itself (sign-in, MFA, publ
 | Object | Process to be defined by you; where the basis is public task or legitimate interests |
 | Automated decisions | Not applicable (risk 10) |
 
+## Processor inputs (SA-18)
+
+For the controller's data protection officer to adapt: what the processor (the organization that hosts and supports the
+service) must state, and what the software itself does. Each ‹processor› marker is the processor's to fill in; nothing
+here says a processor has done so. The obligations are in [`spec/supplier-assurance.md`](../spec/supplier-assurance.md)
+(SA-O1 to SA-O9).
+
+**Hosting location.** Where the database, the attached files, the backups and any disaster-recovery copy are held, by
+country and provider: ‹processor›. The software holds nothing outside the deployment's own database and file store;
+it sends data out only along the flows in the [data-flow diagram](data-flow.md) (mail, chat webhooks a user entered,
+event webhooks the operator configured, telemetry without bodies, and the workforce-service bridge when it is turned on).
+
+**Sub-processors.** Each organization that processes the controller's data for the processor, with its location and
+attestation (ISO/IEC 27001 or SOC 2; SA-O4): the cloud or hosting provider ‹processor›; the mail relay ‹processor›; backup
+storage ‹processor›; the telemetry collector, if it is not the processor's own ‹processor›. A chat service a user sends
+notifications to is chosen by that user, not by the processor: the controller decides whether to allow those kinds.
+
+**Support access.** Who may reach the service and its data, from where, and under what approval: ‹processor› (SA-O5).
+In the application, break-glass is the only time-limited grant: an eligible person opens one private plan for up to
+four hours, with a reason and a named witness, and every request it serves is audited. **A supplier support grant that a
+customer administrator approves is not built** (SA-R4, SA-4). Access to the host, the database or the cloud console is
+outside the software's control and must be stated by the processor.
+
+**Exit.** What the controller receives at the end of the contract, and how every copy is destroyed: ‹processor›. Today
+the software provides a database backup with its file archive and manifest, a per-plan export and a bulk plan export.
+**Not built:** a whole-deployment export of every table with counts and digests (SA-R10, SA-10), and an erasure
+procedure that destroys backup keys and writes an erasure record (SA-R11, SA-11).
+
+**Breach notice.** The period the processor commits to notify the controller within: ‹processor› (SA-O1; the period the
+project's documents assume is an open decision, SA-D4).
+
 ## 7. Sign-off and review
 
 | | Name | Date |

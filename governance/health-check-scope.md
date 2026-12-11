@@ -2,9 +2,11 @@
 
 A test plan for a CHECK or CREST tester asked to check this service's access control before a health or government
 deployment. It names the roles, what each may and may not do, and the cases most worth trying. It is a scope, not a
-report: nothing here says a test has been run or passed. The rules it tests are in the root specification (NFR-12 to
-NFR-21) and `spec/supplier-assurance.md` (SA-R3 to SA-R5); the service enforces them in `src/auth/areas.rs`,
-`src/controllers/plan_access.rs`, `src/controllers/guests.rs` and `src/controllers/break_glass.rs`.
+report: nothing here says a test has been run or passed. The rules it tests are the access rules of the root
+specification (`spec/07-non-functional-requirements.md`: the read-only and capture scopes, private plans, guests,
+break-glass) and `spec/supplier-assurance.md` (SA-R3 to SA-R5). The service enforces them in `src/auth/` (token
+verification, the policy and the service-owned areas in `areas.rs`) and in the guards of
+`src/controllers/plan_access.rs`, `guests.rs` and `break_glass.rs`.
 
 ## The test deployment
 
@@ -25,17 +27,21 @@ NFR-21) and `spec/supplier-assurance.md` (SA-R3 to SA-R5); the service enforces 
 
 | Role | Token attributes | May | Must not |
 | --- | --- | --- | --- |
-| Reader | none beyond the default policy | read plans that are not private | write where the policy says no; read cost rates or per-person costs; see a private plan exist |
-| Writer | `access=write` | create and edit plans and their records | the areas below; another person's private plan |
+| Reader | none beyond the default policy | read plans that are not private | write anything; read cost rates or per-person costs; see a private plan exist |
+| Writer | `access=write` | create and edit plans and their records | delete, merge or import (destructive: `403` under the default policy); the areas below; another person's private plan |
 | Administrator | `access=admin` | everything the areas allow, the auditor trail and evidence pack, data-subject export, access review | write with a read-only or capture scope (the scope wins) |
 | Finance | `finance=cost_rates` | cost rates, task costs, labour cost, earned value from cost | other areas, by holding this alone |
 | Communications | `comms=publish` | publish, edit and retract announcements | other areas |
+| Escalations | `escalation=acknowledge`, `escalation=resolve` | acknowledge, or resolve, an escalation | the other of the two, by holding one |
+| Shared frameworks | `framework=edit` | create, edit or delete an organisation-wide framework | other areas |
+| Resource manager | `role=resource_manager` | per-person resource detail; the people-bearing parts of onboarding, handover, role tasks and key persons | per-person money (the finance area's) |
+| Director-pack reader | `role=pack_reader` | `GET` the director packs | anything else (`404`) |
 | Private-plan member | named on the plan (`PUT /api/plans/{pid}/access`) | that plan, in every list and total | other private plans |
 | Guest | `role=guest` and a live grant on one plan | the narrow set of reads the grant allows, with people masked | any other plan, search, reports, or anything after the grant expires or is revoked |
 | Read-only integration | `scope=readonly` | read what its other attributes allow | any write, delete or destructive request, an administrator included |
 | Capture integration | `scope=capture` | read, and `POST` only status updates, lessons and comments | any other write |
-| Break-glass | `breakglass=eligible` | open one private plan for up to four hours with a reason and a named witness | keep access after expiry or revocation; act unaudited |
-| Calendar feed | the feed address from `POST /api/me/feed-token` | read its owner's own work, read-only | anything else; work after the token is revoked |
+| Break-glass | `breakglass=eligible` (or `access=admin`) | open one private plan for up to four hours with a reason and a named witness | keep access after expiry or revocation; act unaudited |
+| Calendar feed | the feed address from `POST /api/me/feed-token` | read its owner's own work and notifications feed, read-only; it expires after 365 days, and a new one revokes the old | anything else; anything after it is revoked or replaced |
 
 **Supplier support grants are not built.** SA-R4 asks for a support grant that a customer administrator approves and
 that expires; today break-glass is the only time-limited grant, and it is self-granted with a witness (SA-4, open). Test
@@ -48,16 +54,16 @@ break-glass as it is, and record the missing support grant as a finding against 
    lists, search, duplicate checks and every cross-plan total (`/api/at-a-glance`, `/api/executive/…`,
    `/api/financials/…`, `/api/capacity`) leave it out entirely, not only its name.
 2. **The areas cannot be opened by the policy file.** With a policy file that allows everything, a token without the
-   area's attribute still gets `403` from finance, communications writes, data-subject export and access review.
-3. **A scope only narrows.** An administrator token with `scope=readonly` or `scope=capture` is refused every write the
+   area's attribute still gets `403` from finance, communications writes, break-glass, escalation acknowledgement and
+   resolution, organisation-wide frameworks, data-subject export and access review.
    scope does not list, including a `POST` that only reads unless the route is classed as a read.
 4. **A guest is confined to live grants.** After expiry or revocation the guest gets `404`, at once. A guest cannot
    reach tasks, risks or allocations (they name people), search, or a report.
 5. **Per-person money is the finance area's.** A reader of a plan cannot read per-person rates or the cost of a person's
    time, from the plan, the task, the earned-value views or an export (SA-R5).
-6. **Every refusal and every privileged read is recorded.** Break-glass requests, exports and the auditor's reads each
-   leave an audit row (`GET /api/plans/audit/recent` as an administrator); a refused request is counted in
-   `http_requests_total` without its path (OA-8).
+6. **Privileged reads are audited and refusals are counted.** Break-glass requests, exports, and the auditor's trail
+   and evidence pack each leave an audit row; check that each privileged read you make appears in the audit trail. A
+   refused request is not audited: it is counted in `http_requests_total` with no path (OA-8).
 7. **No way in without the identity provider.** No route takes a password or a secret, and no route mints a credential
    other than the calendar-feed token (`tests/no_passwords.rs`). Tokens with a wrong key, a wrong issuer or audience,
    an expired `exp` or a tampered footer are refused.

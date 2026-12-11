@@ -18,6 +18,14 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 11 December
 
+- **SA-17 corrections from the security review.** The role table gains escalations (`escalation=acknowledge` and
+  `escalation=resolve`, neither giving the other), shared frameworks (`framework=edit`), the resource manager
+  (`role=resource_manager`) and the director-pack reader (`role=pack_reader`); the writer may not delete, merge or import
+  under the default policy; an administrator may use break-glass too; the calendar feed also reads its owner's
+  notifications, expires after 365 days and is revoked by a new one. Case 2 names every service-owned area, and case 6 no
+  longer says a refusal is recorded (it is counted, not audited). The introduction names the access rules it tests
+  rather than NFR-12 to NFR-21, and `src/auth/` as where they are enforced. Not checked by the reviewer: that every
+  auditor read is audited, the encoded-pid forms of case 1, and the interface headers of case 8.
 - **SA-17: a health-check scope for testers.** `governance/health-check-scope.md` sets up a test deployment (the
   production environment, a key pair for the engagement, never the published demonstration key), lists each role with
   the attributes that make it and what it may and must not do (reader, writer, administrator, finance, communications,

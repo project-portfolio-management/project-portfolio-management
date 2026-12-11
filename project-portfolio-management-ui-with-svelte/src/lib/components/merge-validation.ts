@@ -21,15 +21,30 @@ export function validateMerge(
   duplicateId: string,
 ): StringKey | null {
   if (!mainId || !duplicateId) return "merge.bothIdsRequired";
-  if (mainId === duplicateId) return "merge.mustDiffer";
+  if (samePid(mainId, duplicateId)) return "merge.mustDiffer";
   return null;
+}
+
+/**
+ * Whether two typed pids name the same plan as the service reads them: case, braces, a `urn:uuid:` prefix and
+ * hyphens do not matter to its UUID parser, so `{3F2C…}` and `3f2c…` are one plan (AU-71's review).
+ */
+export function samePid(a: string, b: string): boolean {
+  const norm = (s: string) =>
+    s
+      .trim()
+      .toLowerCase()
+      .replace(/^urn:uuid:/, "")
+      .replace(/[{}-]/g, "");
+  return norm(a) === norm(b);
 }
 
 /**
  * The page's own message for a merge the service refused, when it has one (AU-71).
  *
- * Equal pids never reach the service (`validateMerge`), so a `422` from a merge means the combined plan failed
- * create's field checks: the two plans together hold more than one plan may (AU-59).
+ * Equal pids, however they are written, never reach the service (`validateMerge`, `samePid`), so a `422` from a
+ * merge is the combined plan failing create's field checks: the two plans together hold more than one plan may
+ * (AU-59). Should the service add another `422` to merge, this must learn to tell them apart.
  *
  * @param status - The HTTP status of the refusal.
  * @returns An i18n key, or `null` to fall back to the general message for that status.

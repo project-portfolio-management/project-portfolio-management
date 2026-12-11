@@ -107,36 +107,83 @@ const RETENTION_CLASSES: &[&str] = &[
     "AUD", "OPS", "PPL", "COM", "DOC", "GEN", "CRD", "EVT", "DRV",
 ];
 
-/// Names a column may not have, as fragments (SA-6, supplier assurance SA-R6): the reason for an absence or a
-/// sickness, occupational health, disciplinary matters, grievances and pay grades. An absence itself (a date range
-/// with no reason) is not refused.
-const SPECIAL_CATEGORY_HR: &[&str] = &[
-    "absence_reason",
-    "absence_type",
-    "sickness",
-    "illness",
-    "diagnos",
-    "medical",
-    "occupational_health",
-    "occ_health",
-    "disciplinary",
-    "grievance",
-    "pay_grade",
-    "paygrade",
-    "pay_band",
-    "salary",
+/// Words a column's name may not hold (SA-6, supplier assurance SA-R6): the reason for an absence or a sickness,
+/// health, occupational health, disciplinary matters, grievances and pay grades. A name is split into words at `_`
+/// (and at a change to upper case), and each entry here is matched as whole words, so `diagnostics` or `discipline`
+/// pass and `sick_days` does not. An absence itself (a date range with no reason) is not refused. The list reads names
+/// only: a differently named column is not caught, which is why governance/record-of-processing.md states the rule.
+const SPECIAL_CATEGORY_HR: &[&[&str]] = &[
+    &["absence", "reason"],
+    &["reason", "for", "absence"],
+    &["absence", "type"],
+    &["absence", "note"],
+    &["leave", "reason"],
+    &["sick"],
+    &["sickness"],
+    &["sickleave"],
+    &["illness"],
+    &["diagnosis"],
+    &["diagnoses"],
+    &["medical"],
+    &["health", "condition"],
+    &["disability"],
+    &["occupational", "health"],
+    &["occ", "health"],
+    &["disciplinary"],
+    &["misconduct"],
+    &["grievance"],
+    &["pay", "grade"],
+    &["paygrade"],
+    &["pay", "band"],
+    &["afc", "band"],
+    &["salary"],
+    &["wage"],
+    &["wages"],
 ];
 
-/// The fragment of [`SPECIAL_CATEGORY_HR`] a name holds, if any.
-fn special_category(name: &str) -> Option<&'static str> {
-    let name = name.to_ascii_lowercase();
-    if name.split('_').any(|word| word == "sick") {
-        return Some("sick");
+/// The words of a name: split at `_`, `-` and a change from lower to upper case, lower-cased.
+fn words(name: &str) -> Vec<String> {
+    let mut out = Vec::new();
+    let mut current = String::new();
+    let mut last_lower = false;
+    for c in name.chars() {
+        if !c.is_ascii_alphanumeric() {
+            if !current.is_empty() {
+                out.push(std::mem::take(&mut current));
+            }
+            last_lower = false;
+            continue;
+        }
+        if c.is_ascii_uppercase() && last_lower && !current.is_empty() {
+            out.push(std::mem::take(&mut current));
+        }
+        last_lower = c.is_ascii_lowercase() || c.is_ascii_digit();
+        current.push(c.to_ascii_lowercase());
     }
+    if !current.is_empty() {
+        out.push(current);
+    }
+    out
+}
+
+/// The entry of [`SPECIAL_CATEGORY_HR`] a name holds, as words, if any.
+fn special_category(name: &str) -> Option<String> {
+    let words = words(name);
     SPECIAL_CATEGORY_HR
         .iter()
-        .copied()
-        .find(|fragment| name.contains(fragment))
+        .find(|entry| {
+            words
+                .windows(entry.len())
+                .any(|w| w.iter().zip(entry.iter()).all(|(a, b)| a == b))
+        })
+        .map(|entry| entry.join("_"))
+}
+
+/// A migration line with its comment and its string literals taken out: a comment may say what a table does not
+/// hold, and a literal is a value (a seeded category, a `CHECK` list), not a name.
+fn sql_names(line: &str) -> String {
+    let code = line.split("--").next().unwrap_or_default();
+    code.split('\'').step_by(2).collect::<Vec<_>>().join(" ")
 }
 
 fn is_candidate(column: &str) -> bool {
@@ -384,15 +431,16 @@ fn no_column_is_named_for_a_special_category_hr_matter() {
         }
     }
     let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("migration/migrations");
+    let mut read = 0;
     for entry in std::fs::read_dir(&dir).expect("migrations directory") {
         let path = entry.expect("entry").path();
         if path.extension().is_none_or(|e| e != "sql") {
             continue;
         }
         let text = std::fs::read_to_string(&path).expect("read migration");
+        read += 1;
         for line in text.lines() {
-            // A comment may say what a table does not hold.
-            let code = line.split("--").next().unwrap_or_default();
+            let code = sql_names(line);
             for word in code.split(|c: char| !(c.is_ascii_alphanumeric() || c == '_')) {
                 if let Some(fragment) = special_category(word) {
                     found.push(format!(
@@ -403,6 +451,7 @@ fn no_column_is_named_for_a_special_category_hr_matter() {
             }
         }
     }
+    assert!(read > 100, "the migrations were read: {read}");
     assert!(
         found.is_empty(),
         "a column is named for a special-category HR matter, which this service does not hold \
@@ -424,6 +473,14 @@ fn the_special_category_rule_finds_planted_names_and_no_others() {
         "pay_grade",
         "Salary_Band",
         "medical_note",
+        "reason_for_absence",
+        "leave_reason",
+        "sickLeave",
+        "health_condition",
+        "disability_flag",
+        "afc_band",
+        "hourly_wage",
+        "misconduct_finding",
     ] {
         assert!(special_category(bad).is_some(), "{bad} should be refused");
     }
@@ -436,7 +493,18 @@ fn the_special_category_rule_finds_planted_names_and_no_others() {
         "discipline",
         "rate_per_hour_minor",
         "note",
+        "diagnostics",
+        "secretary_ref",
+        "leave_type",
+        "health_check_at",
     ] {
         assert!(special_category(fine).is_none(), "{fine} should pass");
     }
+    // A literal is a value, not a name; a comment is not code.
+    let check = sql_names("CHECK (category IN ('salary', 'medical_devices')) -- no sickness here");
+    assert!(
+        !check.contains("salary") && !check.contains("medical") && !check.contains("sickness"),
+        "{check}"
+    );
+    assert!(sql_names("ALTER TABLE people ADD COLUMN sick_days int").contains("sick_days"));
 }

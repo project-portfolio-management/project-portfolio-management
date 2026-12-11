@@ -4793,7 +4793,8 @@ SA-16, MD-2, MD-3, MD-6, MD-7, PR-1 (CI and pre-push wiring; branch protection i
 walk-through for newcomers (`docs/api-first-steps/`), and four fixes from the review of AU-86 to AU-101.
 
 **Verified locally:** both full database suites on the code as of the review fixes (`c103313e`): 326 of 326 request
-tests and 122 of 122 others. Later service commits ran only their own modules (named in each entry). UI: lint, check
+tests and 122 of 122 others. Later service commits ran only the modules they touch; the SA-3 and SA-6 entries do not name theirs (the
+`no_passwords` and `personal_data_inventory` modules, DB-free, passed). UI: lint, check
 and vitest after AU-71. Swift: `swift test` after MD-2. Android: `./gradlew assembleDebug test lint` after MD-2.
 
 **Not verified:**

@@ -41,7 +41,8 @@ for key in en:
         "verdict": old["verdict"] if same else "",
     })
 with out.open("w", newline="", encoding="utf-8") as f:
-    w = csv.DictWriter(f, fieldnames=["key", "english", "welsh", "reviewed_by", "reviewed_on", "verdict"])
+    # LF, as the other review exports write: the default CRLF rewrote every line of the file (review of AU-71).
+    w = csv.DictWriter(f, fieldnames=["key", "english", "welsh", "reviewed_by", "reviewed_on", "verdict"], lineterminator="\n")
     w.writeheader(); w.writerows(rows)
 missing = [k for k in en if k not in cy]
 reviewed = sum(1 for r in rows if r["verdict"])

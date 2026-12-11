@@ -22,6 +22,13 @@ IOS = ROOT / "project-portfolio-management-mobile-app-with-swift"
 MARK = "**Minimum version and devices.**"
 
 
+# Android's version for each API level the apps might name as a minimum.
+ANDROID_VERSIONS = {
+    21: "5.0", 22: "5.1", 23: "6.0", 24: "7.0", 25: "7.1", 26: "8.0", 27: "8.1", 28: "9", 29: "10", 30: "11",
+    31: "12", 32: "12L", 33: "13", 34: "14", 35: "15", 36: "16",
+}
+
+
 def stated(spec: str) -> str | None:
     """The specification's line of minimums, or None when it has none."""
     return next((line for line in spec.split("\n") if line.lstrip("- ").startswith(MARK)), None)
@@ -39,6 +46,11 @@ def android_problems(spec: str, gradle: str) -> list[str]:
         return ["app/build.gradle.kts has no `minSdk = N`"]
     if said.group(1) != built.group(1):
         return [f"the Android spec says API level {said.group(1)}; the build's minSdk is {built.group(1)}"]
+    # The version named beside the level must be that level's (review of MD-7: "Android 8.0 (API level 24)" passed).
+    version = re.search(r"Android (\d+(?:\.\d+)?)", line)
+    expected = ANDROID_VERSIONS.get(int(said.group(1)))
+    if version and expected and version.group(1) != expected:
+        return [f"the Android spec says Android {version.group(1)}; API level {said.group(1)} is Android {expected}"]
     return []
 
 
@@ -75,6 +87,9 @@ def self_test() -> int:
     assert android_problems(a_spec, "    minSdk = 24\n") == []
     assert android_problems(a_spec, "    minSdk = 26\n"), "a different minSdk was not reported"
     assert android_problems("no such line\n", "    minSdk = 24\n"), "a spec with no line was not reported"
+    wrong = a_spec.replace("Android 7.0", "Android 8.0")
+    assert wrong != a_spec, "the self-test's spec names Android 7.0"
+    assert android_problems(wrong, "    minSdk = 24\n"), "a version that is not the level's was not reported"
     i_spec = f"- {MARK} iOS and iPadOS 18.0 or later, iPhone and iPad.\n"
     proj = 'IPHONEOS_DEPLOYMENT_TARGET = 18.0;\nTARGETED_DEVICE_FAMILY = "1,2";\n'
     assert ios_problems(i_spec, proj, ".iOS(.v18)") == []

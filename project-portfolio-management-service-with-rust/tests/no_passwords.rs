@@ -10,33 +10,54 @@ use std::path::Path;
 
 use serde_json::Value;
 
-/// A name holding one of these is a password or a secret by another name.
-const SECRET_WORDS: &[&str] = &[
-    "password",
-    "passwd",
-    "passphrase",
-    "secret",
-    "credential",
-    "api_key",
-    "apikey",
-    "private_key",
+/// Names of a password or a secret, as whole words (a name is split at `_`, `-` and a change to upper case), so
+/// `secretary_ref` and `credentials_checked` pass and `new_pwd` and `clientSecret` do not.
+const SECRET_WORDS: &[&[&str]] = &[
+    &["password"],
+    &["passwd"],
+    &["passphrase"],
+    &["passcode"],
+    &["pwd"],
+    &["otp"],
+    &["secret"],
+    &["credential"],
+    &["apikey"],
+    &["api", "key"],
+    &["access", "key"],
+    &["private", "key"],
 ];
 
-/// A route whose path holds one of these words signs someone in or hands out a credential.
-const MINTING_WORDS: &[&str] = &[
-    "password",
-    "login",
-    "signin",
-    "sign-in",
-    "token",
-    "credential",
-    "session",
-    "api-key",
-    "secret",
+/// A route whose path holds one of these, as whole words of a segment, signs someone in or hands out a credential.
+const MINTING_WORDS: &[&[&str]] = &[
+    &["password"],
+    &["login"],
+    &["logon"],
+    &["signin"],
+    &["sign", "in"],
+    &["signup"],
+    &["sign", "up"],
+    &["auth"],
+    &["oauth"],
+    &["token"],
+    &["tokens"],
+    &["credential"],
+    &["credentials"],
+    &["session"],
+    &["sessions"],
+    &["secret"],
+    &["secrets"],
+    &["apikey"],
+    &["api", "key"],
+    &["api", "keys"],
+    &["access", "key"],
+    &["access", "keys"],
+    &["service", "account"],
+    &["service", "accounts"],
 ];
 
-/// The routes that may hold a minting word, each with why it is not a way in. The list may only shrink; a new entry
-/// is a decision for the security reviewer.
+/// The routes that hold a minting word, each with why it is not a way in. A new entry is a decision for the security
+/// reviewer (`agents/review-checklist.md`), recorded with its reason: a route that merely shares a word (a planning
+/// session, say) is listed with that reason, not renamed.
 const ALLOWED_MINTING_ROUTES: &[(&str, &str)] = &[
     (
         "POST /api/me/feed-token",
@@ -49,14 +70,58 @@ const ALLOWED_MINTING_ROUTES: &[(&str, &str)] = &[
     ),
 ];
 
+/// The words of a name: split at anything not a letter or digit and at a change from lower to upper case, lower-cased.
+fn words(name: &str) -> Vec<String> {
+    let mut out = Vec::new();
+    let mut current = String::new();
+    let mut last_lower = false;
+    for c in name.chars() {
+        if !c.is_ascii_alphanumeric() {
+            if !current.is_empty() {
+                out.push(std::mem::take(&mut current));
+            }
+            last_lower = false;
+            continue;
+        }
+        if c.is_ascii_uppercase() && last_lower && !current.is_empty() {
+            out.push(std::mem::take(&mut current));
+        }
+        last_lower = c.is_ascii_lowercase() || c.is_ascii_digit();
+        current.push(c.to_ascii_lowercase());
+    }
+    if !current.is_empty() {
+        out.push(current);
+    }
+    out
+}
+
+/// The entry of `list` whose words appear in a row in `name`, if any.
+fn holds(list: &[&[&str]], name: &str) -> Option<String> {
+    let words = words(name);
+    list.iter()
+        .find(|entry| {
+            words
+                .windows(entry.len())
+                .any(|w| w.iter().zip(entry.iter()).all(|(a, b)| a == b))
+        })
+        .map(|entry| entry.join("_"))
+}
+
+/// Whether a route (`METHOD /path`) holds a minting word, read one path segment at a time (so `/api/key-persons` is
+/// not "api key").
+fn mints(route: &str) -> bool {
+    route
+        .split('/')
+        .any(|segment| holds(MINTING_WORDS, segment).is_some())
+}
+
+fn secret_word(name: &str) -> Option<String> {
+    holds(SECRET_WORDS, name)
+}
+
 fn manifest(file: &str) -> String {
     std::fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join(file))
         .unwrap_or_else(|e| panic!("read {file}: {e}"))
-}
-
-fn secret_word(name: &str) -> Option<&'static str> {
-    let name = name.to_ascii_lowercase();
-    SECRET_WORDS.iter().copied().find(|w| name.contains(w))
 }
 
 /// Every property name and parameter name in the document, with where it was found.
@@ -113,10 +178,7 @@ fn no_route_signs_anyone_in_or_mints_a_credential_beyond_the_listed_ones() {
     let minting: Vec<&str> = routes
         .lines()
         .map(str::trim)
-        .filter(|line| {
-            let path = line.to_ascii_lowercase();
-            MINTING_WORDS.iter().any(|w| path.contains(w))
-        })
+        .filter(|line| mints(line))
         .collect();
     let unlisted: Vec<&&str> = minting
         .iter()
@@ -146,38 +208,86 @@ fn no_route_signs_anyone_in_or_mints_a_credential_beyond_the_listed_ones() {
     );
 }
 
-/// The authorisation code names no person: no subject identifier and no address is written into it. Test files
-/// (`tests.rs`, `*_tests.rs`) are not read; they name fictitious subjects on purpose.
+/// The code that decides access names no person: no subject identifier or address is written into it, and no
+/// subject is compared with a literal anywhere in `src`. Unit tests (`tests.rs`, `*_tests.rs`, and a `#[cfg(test)]
+/// mod` at a file's foot) are not read; they name fictitious subjects on purpose.
 #[test]
 fn no_subject_is_written_into_the_authorisation_code() {
-    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/auth");
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+    let deciding = |path: &Path| {
+        path.starts_with(root.join("auth")) || path.ends_with("controllers/plan_access.rs")
+    };
     let mut found = Vec::new();
     let mut read = 0;
-    for entry in std::fs::read_dir(&dir).expect("src/auth") {
-        let path = entry.expect("entry").path();
-        let name = path.file_name().unwrap().to_string_lossy().to_string();
-        let stem = path.file_stem().unwrap().to_string_lossy().to_string();
-        if path.extension().is_none_or(|e| e != "rs") || stem == "tests" || stem.ends_with("_tests")
-        {
-            continue;
-        }
-        read += 1;
-        let text = std::fs::read_to_string(&path).expect("read");
-        // The unit tests at the foot of a file are not the code that decides.
-        let code = text.split("#[cfg(test)]").next().unwrap_or_default();
-        for (n, line) in code.lines().enumerate() {
-            let line_code = line.split("//").next().unwrap_or_default();
-            if has_uuid(line_code) || has_address(line_code) {
-                found.push(format!("{name}:{}: {}", n + 1, line.trim()));
+    let mut pending = vec![root.clone()];
+    while let Some(dir) = pending.pop() {
+        for entry in std::fs::read_dir(&dir).expect("read a source directory") {
+            let path = entry.expect("entry").path();
+            if path.is_dir() {
+                pending.push(path);
+                continue;
+            }
+            let stem = path.file_stem().unwrap().to_string_lossy().to_string();
+            if path.extension().is_none_or(|e| e != "rs")
+                || stem == "tests"
+                || stem.ends_with("_tests")
+            {
+                continue;
+            }
+            read += 1;
+            let text = std::fs::read_to_string(&path).expect("read");
+            let code = text.split("#[cfg(test)]\nmod ").next().unwrap_or_default();
+            let name = path.strip_prefix(&root).unwrap().display().to_string();
+            for (n, line) in code.lines().enumerate() {
+                let line_code = without_comment(line);
+                let named = deciding(&path) && (has_uuid(line_code) || has_address(line_code));
+                if named || compares_subject_with_literal(line_code) {
+                    found.push(format!("{name}:{}: {}", n + 1, line.trim()));
+                }
             }
         }
     }
-    assert!(read >= 4, "src/auth was read: {read} files");
+    assert!(read >= 100, "src was read: {read} files");
     assert!(
         found.is_empty(),
-        "a subject or an address is written into the authorisation code; access comes from the token's claims and the \
-         policy, never from a name in the source (SA-3): {found:?}"
+        "a subject or an address is written into the code that decides access; access comes from the token's claims \
+         and the policy, never from a name in the source (SA-3): {found:?}"
     );
+}
+
+/// `line` without a `//` comment: a whole-line one, or one that starts outside a string literal (so a URL in a
+/// literal is kept).
+fn without_comment(line: &str) -> &str {
+    if line.trim_start().starts_with("//") {
+        return "";
+    }
+    let mut quotes = 0;
+    let bytes = line.as_bytes();
+    for (i, b) in bytes.iter().enumerate() {
+        if *b == b'"' {
+            quotes += 1;
+        } else if *b == b'/' && bytes.get(i + 1) == Some(&b'/') && quotes % 2 == 0 {
+            return &line[..i];
+        }
+    }
+    line
+}
+
+/// Whether `line` compares a subject with a string literal (`sub == "admin"`, `"svc" == claims.sub`).
+fn compares_subject_with_literal(line: &str) -> bool {
+    let compact: String = line.split_whitespace().collect();
+    [
+        "sub==\"",
+        "sub!=\"",
+        "sub()==\"",
+        "subject==\"",
+        "sub.as_str()==\"",
+    ]
+    .iter()
+    .any(|p| compact.contains(p))
+        || ["\"==claims.sub", "\"==caller.sub", "\"!=claims.sub"]
+            .iter()
+            .any(|p| compact.contains(p))
 }
 
 /// Whether `line` holds a UUID in its hyphenated form.
@@ -198,7 +308,8 @@ fn has_uuid(line: &str) -> bool {
                 at += 1;
             }
         }
-        true
+        // The nil UUID names nobody.
+        !bytes[start..at].iter().all(|b| *b == b'0' || *b == b'-')
     })
 }
 
@@ -213,9 +324,56 @@ fn has_address(line: &str) -> bool {
 
 #[test]
 fn the_scans_find_what_they_are_for() {
-    assert_eq!(secret_word("new_Password"), Some("password"));
-    assert_eq!(secret_word("client_secret"), Some("secret"));
-    assert_eq!(secret_word("name"), None);
+    for secret in [
+        "new_Password",
+        "client_secret",
+        "clientSecret",
+        "pwd",
+        "otp_code",
+        "api_key",
+        "accessKey",
+    ] {
+        assert!(secret_word(secret).is_some(), "{secret}");
+    }
+    for fine in [
+        "name",
+        "secretary_ref",
+        "credentials_checked",
+        "keyword",
+        "key_results",
+        "passport_ref",
+    ] {
+        assert_eq!(secret_word(fine), None, "{fine}");
+    }
+    for minting in [
+        "POST /api/auth/local",
+        "POST /api/service-accounts",
+        "POST /api/me/access-keys",
+        "POST /api/login",
+    ] {
+        assert!(mints(minting), "{minting}");
+    }
+    for fine in [
+        "GET /api/key-persons",
+        "PUT /api/issue-types/{key}",
+        "GET /api/plans/{pid}/authors",
+    ] {
+        assert!(!mints(fine), "{fine}");
+    }
+    assert!(compares_subject_with_literal(
+        r#"if claims.sub == "admin" {"#
+    ));
+    assert!(compares_subject_with_literal(
+        r#"if "svc-support" == claims.sub {"#
+    ));
+    assert!(!compares_subject_with_literal("if claims.sub == owner {"));
+    assert_eq!(
+        without_comment(r#"let iss = "https://idp.example.org"; // why"#),
+        r#"let iss = "https://idp.example.org"; "#
+    );
+    assert!(!has_uuid(
+        "Uuid::from_str(\"00000000-0000-0000-0000-000000000000\")"
+    ));
     assert!(has_uuid(
         r#"if sub == "3f2c6b7e-0000-4000-8000-0000000000a1" {"#
     ));

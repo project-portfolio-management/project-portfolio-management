@@ -18,6 +18,21 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 11 December
 
+- **Fixes from a second reader's review of the service, UI and script commits.** A Rust reviewer read `97eb8518`,
+  `0b99b989`, `906fa775`, `5f260390`, `c103313e`, `1981d613`, `b9fff1a4`, `fb3e752a` and the handoff: nothing
+  blocking, four should-fix, eight notes. Fixed: the merge screen now catches the same pid written two ways (case,
+  braces, `urn:uuid:`, hyphens), so a `422` from a merge again means only "too much together" (AU-71); a JSONL
+  import's `code` and `owner_org_id` are trimmed as a CSV's are, so re-importing the same JSONL finds the plan; the
+  SA-3 and SA-6 scans match whole words (no more `secretary_ref`, `diagnostics` or `/api/key-persons` false alarms),
+  know more names (`pwd`, `otp`, access keys, service accounts, `auth` routes; `reason_for_absence`, `wage`,
+  `misconduct`), skip SQL literals and comments, check that the migrations were read, and look for a subject
+  compared with a literal anywhere in `src`; the evidence pack's order now has a test and its note says "in the order
+  written"; the Welsh review export writes LF again (it had rewritten every line as CRLF); the matcher CHANGELOG's
+  fused bullet; a fused comment in `bulk.rs`; the mobile-minimums check now refuses an Android version that is not
+  the API level's; the handoff's claim about which modules ran. Declined: the stand-up's order has no test of its
+  own (it is the same `ORDER BY id`); the scans still read names only. Checked: the two scan modules, the domain
+  `bulk` tests, `requests::oversight` and `requests::bulk` on a local PostgreSQL 19, UI lint, check and vitest, the
+  minimums self-test. This fix has not been re-read.
 - **Fixes from a second reader's review of the mobile commits (MD-2, MD-3, AU-87, MD-6).** A security reviewer read
   `8d801e4d`, `aa75dc83`, `4a4d3349`, `ca325350`, `58604933` and `97b513ca`: nothing blocking, four should-fix,
   five notes. Fixed: a refused managed value now says why as the server screen opens; the two platforms now agree on a

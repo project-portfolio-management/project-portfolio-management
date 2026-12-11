@@ -134,6 +134,28 @@ async fn the_audit_trail_is_in_the_order_written_not_the_order_of_the_clocks() {
             ["written_second", "written_first_by_a_fast_clock"],
             "newest written first, whatever each row's clock said"
         );
+
+        // The evidence pack lists the same rows oldest written first. Its window reaches past the fast clock's row.
+        // From a minute ago, so the 2000-row cap cannot push these two out on a busy test database.
+        let from: String = sqlx::query_scalar(
+            "SELECT to_char((now() - interval '1 minute') AT TIME ZONE 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"')",
+        )
+        .fetch_one(db)
+        .await
+        .expect("a minute ago");
+        let pack: Value = request
+            .get(&format!("/api/auditor/evidence-pack?format=json&from={from}&to=2099-01-01T00:00:00Z"))
+            .await
+            .json();
+        let entity = entity.to_string();
+        let in_pack: Vec<&str> = pack["audit_rows"]
+            .as_array()
+            .expect("audit_rows")
+            .iter()
+            .filter(|r| r["entity_pid"] == entity.as_str())
+            .filter_map(|r| r["action"].as_str())
+            .collect();
+        assert_eq!(in_pack, ["written_first_by_a_fast_clock", "written_second"], "{pack}");
     })
     .await;
 }

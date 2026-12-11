@@ -506,8 +506,8 @@ choice against them.
    (`{main_pid, duplicate_pid, reason?}`), and a recent-merge history
    table (`GET /api/plans/merges/recent`). Equal pids are guarded
    client-side (the service `422`s on a self-merge); errors render as
-   `"<status>: <message>"`, except a `422`, which can then only mean the two plans together hold more than one
-   plan may (service AU-59): the page says so in its own sentence, `merge.tooLong`, in every catalogue (AU-71). Reachable from a **Merge** entry in the
+   `"<status>: <message>"`, except a `422`, which, with equal pids caught on the page however they are written
+   (case, braces, `urn:uuid:`, hyphens), means the two plans together hold more than one plan may (service AU-59): the page says so in its own sentence, `merge.tooLong`, in every catalogue (AU-71). Reachable from a **Merge** entry in the
    top-bar nav.
 8. **Audit timeline** — **not built** (§13). No `AuditEntry` type, no
    `PlanRepository` method, no UI. `GET /api/plans/{pid}/audit` exists on

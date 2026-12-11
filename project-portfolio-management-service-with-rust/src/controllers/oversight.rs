@@ -674,7 +674,7 @@ pub(crate) struct EvidenceQuery {
 }
 
 /// `GET /api/auditor/evidence-pack?from=&to=&format=json|csv` — the
-/// period's decisions plus its audit rows (cap 2000, oldest first) in
+/// period's decisions plus its audit rows (cap 2000, in the order written, oldest first) in
 /// one bundle; `csv` flattens the audit rows for spreadsheet review.
 ///
 /// A bulk export of governance/audit content is itself audited
@@ -738,7 +738,7 @@ async fn evidence_pack(
         "window": { "from": from, "to": to },
         "audit_rows": audit_rows,
         "decisions": decisions,
-        "note": "audit rows capped at 2000 oldest-first; narrow the window for completeness",
+        "note": "audit rows capped at 2000, in the order written (oldest first); narrow the window for completeness",
     }))
 }
 

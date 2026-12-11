@@ -239,6 +239,16 @@ fn plan_of(
             )]);
         }
     };
+    // A natural key is trimmed whatever the format, as for CSV (`KEY_COLUMNS`): the key a row is matched by is the
+    // trimmed text, and a kept space would make a second import of the same JSONL miss the plan the first one made.
+    for key in KEY_COLUMNS {
+        if let Some(Value::String(s)) = obj.get_mut(*key) {
+            let trimmed = s.trim();
+            if trimmed.len() != s.len() {
+                *s = trimmed.to_string();
+            }
+        }
+    }
     serde_json::from_value::<Plan>(Value::Object(obj))
         .map(|p| (pid, p))
         .map_err(|e| {
@@ -834,5 +844,15 @@ mod tests {
             }
             .reconciles()
         );
+    }
+
+    /// A JSONL row's natural key is trimmed as a CSV cell's is, so re-importing the same file finds the plan.
+    #[test]
+    fn a_jsonl_rows_key_is_trimmed_as_a_csv_cells_is() {
+        let decoded = decode_jsonl(r#"{"name":" Kept ","code":" A-1 ","owner_org_id":" org-9 "}"#);
+        let plan = &decoded[0].result.as_ref().expect("a plan").1;
+        assert_eq!(plan.code.as_deref(), Some("A-1"));
+        assert_eq!(plan.owner_org_id.as_deref(), Some("org-9"));
+        assert_eq!(plan.name, " Kept ", "a text column is taken as written");
     }
 }

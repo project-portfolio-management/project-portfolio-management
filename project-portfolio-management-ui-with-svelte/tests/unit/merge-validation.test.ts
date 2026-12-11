@@ -5,6 +5,7 @@
 import { describe, expect, it } from "vitest";
 import {
   mergeRefusalKey,
+  samePid,
   validateMerge,
 } from "../../src/lib/components/merge-validation";
 import { translate } from "#lib/i18n.svelte.js";
@@ -25,6 +26,20 @@ describe("validateMerge", () => {
   // and this catches it before the round trip.
   it("rejects identical main and duplicate pids", () => {
     expect(validateMerge("same", "same")).toBe("merge.mustDiffer");
+  });
+
+  // The service reads a pid with any case, braces, a urn prefix or no hyphens as the same UUID.
+  it("rejects the same pid written two ways", () => {
+    const pid = "3f2c6b7e-0000-4000-8000-0000000000a1";
+    for (const other of [
+      pid.toUpperCase(),
+      `{${pid}}`,
+      `urn:uuid:${pid}`,
+      pid.replace(/-/g, ""),
+    ]) {
+      expect(validateMerge(pid, other), other).toBe("merge.mustDiffer");
+    }
+    expect(samePid(pid, "3f2c6b7e-0000-4000-8000-0000000000a2")).toBe(false);
   });
 
   // Two distinct, present pids pass the guard.

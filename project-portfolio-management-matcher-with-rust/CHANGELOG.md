@@ -19,7 +19,8 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 - AU-97 follow-up (review): `normalize::url` took any text before a `://` as a scheme, so a URL-like value with
   `://` later in it (`/Go?u=http://Foo/Bar`) had its start lowercased. The text before `://` must now have a
-  scheme's shape. Unit test.- `same_as` URLs are compared with only the scheme and host lowercased (RFC 3986 §6.2.2.1); the path, query, fragment
+  scheme's shape. Unit test. The matcher's `spec/index.md` does not yet state the scheme-shape rule.
+- `same_as` URLs are compared with only the scheme and host lowercased (RFC 3986 §6.2.2.1); the path, query, fragment
   and userinfo keep their case (AU-97). Before, the whole URL was lowercased, so `/p/ABC` and `/p/abc` were one
   identity and forced a score of 1.0. **Behaviour change:** two records whose `same_as` URLs differ only in the case of
   the path or query no longer match by rule R-2; a string with no scheme is compared as written. Unit test. The split

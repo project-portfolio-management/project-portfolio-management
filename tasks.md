@@ -4779,3 +4779,35 @@ an upgrade note in `operations/upgrade-and-migration.md` with that release.
 4. PR-1, OF-3a, SA-21 and PR-4 (near done).
 5. AU-71, SA-3, SA-6, MD-7, then AU-81, RE-34 and TA-1 to TA-7.
 6. Owner decisions: RE-35 and those listed in the handoff of 2026-12-07.
+
+## Handoff, 2026-12-11
+
+An overnight run on the `mobile-apps` branch (10 December 23:00 to 11 December 07:00 UTC), one item per commit, each
+pushed to GitHub, GitLab and Codefloe. **Codeberg refuses every push** ("Cannot find repository"); the branch is not
+there. **Hosted CI has not run** on any of these commits (it does not start on push for this branch; start it with
+`gh workflow run CI --ref mobile-apps`). No pull request exists, so the agent's record is in `CHANGELOG.md`.
+
+**Done** (each entry in `CHANGELOG.md` under 11 December says what was not done or verified): AU-84 (and its lock test),
+AU-85, AU-87, AU-99, AU-100, AU-101, AU-102, AU-103, AU-71, RE-33 (its premise corrected above), SA-3, SA-6, SA-9,
+SA-16, MD-2, MD-3, MD-6, MD-7, PR-1 (CI and pre-push wiring; branch protection is the owner's, box left open), an API
+walk-through for newcomers (`docs/api-first-steps/`), and four fixes from the review of AU-86 to AU-101.
+
+**Verified locally:** both full database suites on the code as of the review fixes (`c103313e`): 326 of 326 request
+tests and 122 of 122 others. Later service commits ran only their own modules (named in each entry). UI: lint, check
+and vitest after AU-71. Swift: `swift test` after MD-2. Android: `./gradlew assembleDebug test lint` after MD-2.
+
+**Not verified:**
+
+- No Playwright run, no Xcode UI test or accessibility audit, no Android on-device accessibility check, no device.
+- **Not reviewed by a second reader** (AGENTS.md rule 6): AU-102, AU-103, AU-87, the review fixes `c103313e`, PR-1, MD-7,
+  SA-9, SA-3, SA-6, SA-16, RE-33, the AU-84 test, AU-71, MD-3, MD-2, MD-6 and the walk-through. Two reviewer agents
+  were started at 02:21 and stopped at once on a usage limit; they reported nothing. Review MD-2 first: it changes
+  token handling at launch on both platforms.
+- AU-84: no test of a run record that cannot be written, or of the actor on a label a rule adds.
+- `cargo deny` is blocked by the two-day publish cooldown on lettre 0.11.26 until 2026-12-11 14:10 UTC; do not override.
+
+**Next, in order:** a second reader for the list above; hosted CI on `mobile-apps`; the matcher release owed for
+AU-97 and AU-98; MD-5 (a managed and a personal device per platform), then MD-1 and MD-4; OA-8 (count authentication
+failures and refusals, with an alert in `operations/prometheus/alerts.yml` and a promtool test); OA-1 and OA-9 (test
+flakes); SA-17 (a scope for health-check testers); the open owner decisions (SA-19, AU-30, AU-53, AU-66, RE-35, OA-3).
+Codeberg: the owner to say whether the repository moved or was removed.

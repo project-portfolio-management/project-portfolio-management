@@ -113,7 +113,14 @@ run-demo-ui:
 # make test: Test everything.
 ##
 .PHONY: test
-test: test-service test-ui test-github-discussions test-demo
+test: test-service test-ui test-github-discussions test-demo test-release-gate
+
+##
+# make test-release-gate: Test the check that a release publishes only a commit whose CI run passed (PR-1).
+##
+.PHONY: test-release-gate
+test-release-gate:
+	python3 scripts/test-check-release-ci.py
 
 ##
 # make test-service: Test the back-end service.

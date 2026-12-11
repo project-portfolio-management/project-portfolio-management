@@ -18,6 +18,10 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 11 December
 
+- **The release gate's tests now run (PR-1).** `scripts/test-check-release-ci.py` (the check that a release publishes
+  only a commit whose CI run passed) was run by nothing. CI's `pins` job, the pre-push gate and
+  `make test-release-gate` run it. Not done: hosted CI has not run with the new step; branch protection requiring
+  `ci-ok` on `main` is the owner's and is not set.
 - **A first walk-through of the API for newcomers.** [`docs/api-first-steps/index.md`](docs/api-first-steps/index.md):
   ten minutes with `curl` on the login-off development profile (create two plans, catch a duplicate, search, add and
   move a task, two refusals, the audit trail), linked from `INSTALL.md` and listed in `llms.json`. Every answer shown

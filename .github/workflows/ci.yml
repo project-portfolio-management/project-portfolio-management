@@ -787,6 +787,8 @@ jobs:
         with:
           persist-credentials: false
       - run: python3 scripts/check-actions-pinned.py
+      # The release gate's own tests (PR-1): a release publishes only a commit whose CI run passed.
+      - run: python3 scripts/test-check-release-ci.py
       - run: python3 scripts/check-agent-guides.py
       - run: python3 scripts/check-job-timeouts.py
       - run: python3 scripts/check-locale-peers.py

@@ -10,7 +10,7 @@
 # Stages:
 #   docs  in a detached worktree of the commit being pushed (so uncommitted and untracked files cannot hide or cause a
 #         failure): the generated status block, OpenAPI bodies, llms files, both translation review exports, the
-#         site's content copy, the offline link check, the locale README.md links and, when rumdl is installed, the
+#         site's content copy, the release gate's tests, the offline link check, the locale README.md links and, when rumdl is installed, the
 #         Markdown lint.
 #   rust  in the working tree: service and matcher fmt and clippy (-D warnings), the service workspace's lib tests,
 #         and, when cargo-deny is installed, its advisory check.
@@ -71,6 +71,7 @@ if has docs; then
     step "llms.txt and llms.json" bash -c "cd '$wt' && python3 scripts/generate-llms.py --check"
     step "translation review exports" bash -c "cd '$wt' && python3 scripts/export-translation-review.py --check"
     step "site translation review exports" bash -c "cd '$wt' && python3 scripts/export-site-translation-review.py --check"
+    step "release gate tests" bash -c "cd '$wt' && python3 scripts/test-check-release-ci.py"
     step "agent guides" bash -c "cd '$wt' && python3 scripts/check-agent-guides.py"
     step "job timeouts" bash -c "cd '$wt' && python3 scripts/check-job-timeouts.py"
     step "locale peers" bash -c "cd '$wt' && python3 scripts/check-locale-peers.py"

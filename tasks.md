@@ -4169,7 +4169,7 @@ until PR-1 is done.
   workflow and head SHA). **Acceptance:** a non-publishing test covers successful, absent, pending, failed, cancelled and
   different-commit results; release evidence records the run URL, tested SHA and image digest. The owner separately requires
   `ci-ok` on `main` (branch protection; not a commit). **Check:** `python3 scripts/check-actions-pinned.py`.
-  **Checked by reading code, 2026-12-04:** built in `81385cfb` (`scripts/check-release-ci.py`, the `verify` job, the run URL, SHA and digest in the summary). **Left:** nothing in CI, the `Makefile` or `pre-push.sh` runs `scripts/test-check-release-ci.py`; wire it in. Branch protection is the owner's.
+  **Checked by reading code, 2026-12-04:** built in `81385cfb` (`scripts/check-release-ci.py`, the `verify` job, the run URL, SHA and digest in the summary). **Wired in 2026-12-11:** CI's `pins` job, the pre-push gate's docs stage and `make test-release-gate` run `scripts/test-check-release-ci.py`. **Left, and the owner's:** requiring `ci-ok` on `main` (branch protection). The box stays open for that.
 - [ ] **PR-4 (M) — Deployment identity binding (P1 for hosted customers; SA-21, SA-R13).** The stored customer identifier survives
   backup and restore; a mismatched start or operator task refuses before tenant data or migrations are touched; concurrent first
   starts cannot set two identities; the Compose default `local-stack` no longer gives two installations one name. Cover an upgrade

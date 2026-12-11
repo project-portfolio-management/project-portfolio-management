@@ -4533,8 +4533,13 @@ measure interface and the pilot timetable (sponsor's decisions). The second Mist
 own corrections.
 
 - [x] **OA-1 (S) — The capacity statement-count test is not flaky**: count the request's statements, not the process's. Done 2026-12-11: a debug build answers each request with its own count (`x-statement-count`, `db::statement_count_mw`), and the three statement-count tests read it. A count around the client call did not work: the test server serves each request on a task of its own.
-- [ ] **OA-9 (S) — `requests::status_evidence::claims_cite_checked_sources…` failed once** in a full serial run on 4 December
-  2026 and passed alone. Find why (keep the panic message) before trusting a green rerun.
+- [x] **OA-9 (S) — `requests::status_evidence::claims_cite_checked_sources…` failed once** in a full serial run on 4 December
+  2026 and passed alone. Find why (keep the panic message) before trusting a green rerun. Done 2026-12-11, **cause not
+  proven**: the panic message was not kept. The likely cause is midnight: the test dates its tasks by today read at its
+  start and the service counts by today read at each request, so a run crossing midnight in the deployment zone (the
+  4 December run was overnight) counts the "due today" task as overdue. The test now waits out the last two minutes
+  before midnight, and each step's failure names the step, the day and the body. Other tests that read today on both
+  sides were not surveyed.
 - [ ] **OA-2 (S) — Cutover screen and director pack show each signature's role, time, evidence digest and staleness.**
 - [ ] **OA-3 (S, owner) — Decide whether co-signers must be different people**; a safety delay is never blocked.
 - [ ] **OA-4 (S, docs) — What free text may hold, and how a mistaken entry is withdrawn** from every copy; rehearse once.

@@ -9,11 +9,30 @@ use project_portfolio_management::datetime::Days;
 use serde_json::{Value, json};
 use serial_test::serial;
 
+/// Waits out the last two minutes before midnight in the deployment's "today" zone, so the day this test dates its
+/// tasks by is the day the service counts them by (OA-9: the counts compare "due today" with "overdue", and a run that
+/// crossed midnight between the two readings of today would count one task in the other bucket).
+async fn clear_of_midnight() {
+    use project_portfolio_management::datetime::{Duration, Timestamp};
+    use project_portfolio_management::tz::{deployment_today_at, today_zone};
+    loop {
+        let now = Timestamp::now();
+        let soon = now
+            .checked_add_signed(Duration::minutes(2))
+            .expect("two minutes on");
+        if deployment_today_at(now, today_zone()) == deployment_today_at(soon, today_zone()) {
+            return;
+        }
+        tokio::time::sleep(std::time::Duration::from_secs(5)).await;
+    }
+}
+
 #[tokio::test]
 #[serial]
 #[ignore = "requires PostgreSQL (DB_URL); run with `cargo test -- --ignored`"]
 async fn claims_cite_checked_sources_and_the_numbers_are_counted_as_published() {
     super::isolate_search_index();
+    clear_of_midnight().await;
     request::<App, _, _>(|request, _ctx| async move {
         let today = project_portfolio_management::tz::deployment_today();
         let on = |d: i64| {
@@ -36,13 +55,23 @@ async fn claims_cite_checked_sources_and_the_numbers_are_counted_as_published() 
             .await
             .json();
         let other = other["pid"].as_str().unwrap().to_string();
+        // Each step names itself when it fails, so a failure in a long serial run says which (OA-9).
         let make = async |plan: &str, body: Value| -> String {
-            let t: Value = request
+            let response = request
                 .post(&format!("/api/plans/{plan}/tasks"))
                 .json(&body)
-                .await
-                .json();
-            t["pid"].as_str().unwrap().to_string()
+                .await;
+            assert_eq!(
+                response.status_code(),
+                200,
+                "creating {body}: {}",
+                response.text()
+            );
+            let t: Value = response.json();
+            t["pid"]
+                .as_str()
+                .unwrap_or_else(|| panic!("no pid creating {body}: {t}"))
+                .to_string()
         };
         // one overdue, one due today (not overdue), one due in three days and blocked, one done long ago, one undated
         let late = make(&plan, json!({ "title": "Late survey", "due_date": on(-2) })).await;
@@ -110,13 +139,13 @@ async fn claims_cite_checked_sources_and_the_numbers_are_counted_as_published() 
                 c[0]["sources"][1]["known"].as_bool()
             ),
             (Some(1), Some(true)),
-            "due today is not overdue"
+            "due today is not overdue (today {today}): {posted}"
         );
         assert_eq!(c[1]["sources"][0]["value"], 1);
         assert_eq!(c[2]["sources"][0]["value"], 1);
         assert_eq!(
             c[2]["sources"][1]["value"], 2,
-            "due today and in three days; the done task is not counted"
+            "due today and in three days; the done task is not counted (today {today}): {posted}"
         );
         assert!(
             c[0]["sources"][1]["definition"]

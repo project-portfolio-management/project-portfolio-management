@@ -18,6 +18,12 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 11 December
 
+- **OA-9: the status-evidence test no longer straddles midnight.** `requests::status_evidence::claims_cite_checked_sources…`
+  failed once in an overnight run and passed alone; its panic message was not kept, so the cause is **not proven**. The
+  likely one: the test reads today at its start and the service reads it at each request, and the counts turn on "due
+  today is not overdue". The test now waits out the last two minutes before midnight in the deployment zone, and each
+  task creation and count assertion names the step, the day and the response. Not done: a survey of other tests that
+  read today on both sides. Checked: clippy and `requests::status_evidence` (2 passed) on PostgreSQL 19. Not re-read.
 - **OA-1: a statement-count test counts its own request's statements only.** The tests that hold a route's statement
   count flat as rows grow (`requests::scale`, the scenario and baseline counts) took a difference of the process's total,
   so a ticker or a spawned write that ran meanwhile could fail them. A debug build now answers every request with

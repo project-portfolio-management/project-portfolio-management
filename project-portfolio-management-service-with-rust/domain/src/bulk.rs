@@ -208,15 +208,27 @@ fn err(row: usize, line: usize, field: &str, code: &'static str, message: String
     }
 }
 
-/// Turn one decoded JSON object into a plan plus its optional `pid` (blank means none). A decode failure reports only the field name and a fixed message, never the offending value.
+/// Turn one decoded JSON object into a plan plus its optional `pid` (absent, null or blank means none; anything else that is not a UUID is a row error on `pid`). A decode failure reports only the field name and a fixed message, never the offending value.
 fn plan_of(
     mut obj: Map<String, Value>,
     row: usize,
     line: usize,
 ) -> Result<(Option<String>, Plan), Vec<RowError>> {
+    // No pid, or a blank one, is a row without that key. A pid that is given but is not a UUID is an error: read as
+    // "no pid", the row would be keyless and create a plan the file meant to update (AU-96).
     let pid = match obj.remove("pid") {
-        Some(Value::String(s)) if !s.trim().is_empty() => Some(s.trim().to_string()),
-        _ => None,
+        None | Some(Value::Null) => None,
+        Some(Value::String(s)) if s.trim().is_empty() => None,
+        Some(Value::String(s)) if Uuid::parse_str(s.trim()).is_ok() => Some(s.trim().to_string()),
+        Some(_) => {
+            return Err(vec![err(
+                row,
+                line,
+                "pid",
+                "decode",
+                "the pid is not a UUID".to_string(),
+            )]);
+        }
     };
     serde_json::from_value::<Plan>(Value::Object(obj))
         .map(|p| (pid, p))
@@ -529,6 +541,44 @@ mod tests {
     }
 
     use serde_json::json;
+
+    #[test]
+    fn a_pid_that_is_not_a_uuid_fails_the_row_and_a_blank_one_is_no_key() {
+        let good = Uuid::from_u128(9).to_string();
+        let text = [
+            json!({ "name": "A", "pid": "not-a-uuid" }).to_string(),
+            json!({ "name": "B", "pid": 42 }).to_string(),
+            json!({ "name": "C", "pid": "  " }).to_string(),
+            json!({ "name": "D", "pid": null }).to_string(),
+            json!({ "name": "E" }).to_string(),
+            json!({ "name": "F", "pid": format!(" {good} ") }).to_string(),
+        ]
+        .join("\n");
+        let rows = decode_jsonl(&text);
+        for bad in &rows[..2] {
+            let errors = bad.result.as_ref().expect_err("a malformed pid is refused");
+            assert_eq!(errors.len(), 1);
+            assert_eq!(
+                (errors[0].field.as_str(), errors[0].code),
+                ("pid", "decode")
+            );
+            assert!(
+                !errors[0].message.contains("not-a-uuid"),
+                "the value is not echoed"
+            );
+        }
+        for keyless in &rows[2..5] {
+            assert_eq!(keyless.result.as_ref().expect("decodes").0, None);
+        }
+        assert_eq!(
+            rows[5].result.as_ref().expect("decodes").0.as_deref(),
+            Some(good.as_str())
+        );
+        // The same in CSV, where every cell arrives as text.
+        let csv = decode_csv("pid,name\nnot-a-uuid,A\n,B\n").expect("parses");
+        assert_eq!(csv[0].result.as_ref().expect_err("refused")[0].field, "pid");
+        assert_eq!(csv[1].result.as_ref().expect("decodes").0, None);
+    }
 
     fn rich() -> Value {
         json!({

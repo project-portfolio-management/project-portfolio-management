@@ -102,7 +102,9 @@ For each row, in file order, independently (one failure never aborts):
 2. **Validate** with the same `validate(&plan)` the single create uses,
    plus the containment-cycle check. Failure → error row.
 3. **Resolve the stable key**, in this order:
-   1. `pid`, if supplied;
+   1. `pid`, if supplied (absent, null or blank is "not supplied"; a supplied
+      `pid` that is not a UUID is an error row, `decode` on `pid`, never a
+      keyless row that would create a plan the file meant to update: AU-96);
    2. a **deterministic identifier** in `identifiers[]` (`JiraProjectKey`,
       `AsanaGid`, `TrelloBoardId`, `MsProjectId`, `GitHubProjectId`,
       `LinearId`, `Uri`, `Uuid`) — globally unique;

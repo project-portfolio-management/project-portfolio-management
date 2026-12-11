@@ -18,6 +18,10 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 11 December
 
+- **A malformed `pid` fails its import row (AU-96).** A row whose `pid` is given but is not a UUID (or is not
+  text) is an error row on `pid`; the value is not echoed. Before, it was read as no `pid`, so the row was keyless
+  and could create a second plan. An absent, null or blank `pid` is still "no key". Unit test in the domain crate;
+  no request-level test.
 - **An expired file that cannot be removed is tried again (AU-94).** The sweep clears an artifact's `storage_key` only
   once its file is gone; a failed removal keeps the key, is logged and counted `artifacts_kept`. Before, the key was
   cleared whatever happened, so the file stayed on disk with nothing pointing to it. Request test (a directory stands

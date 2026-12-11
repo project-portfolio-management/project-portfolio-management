@@ -116,17 +116,22 @@ here says a processor has done so. The obligations are in [`spec/supplier-assura
 
 **Hosting location.** Where the database, the attached files, the backups and any disaster-recovery copy are held, by
 country and provider: ‹processor›. The software holds nothing outside the deployment's own database and file store;
-it sends data out only along the flows in the [data-flow diagram](data-flow.md) (mail, chat webhooks a user entered,
-event webhooks the operator configured, telemetry without bodies, and the workforce-service bridge when it is turned on).
+it sends data out only along the flows in the [data-flow diagram](data-flow.md): to the identity provider people sign in
+with; mail; chat webhooks a user entered; event webhooks the operator configured; telemetry without bodies; and, each
+off unless configured, a virus scanner that receives the whole bytes of every attachment (over plain TCP: run it inside
+your own network), the worker-skills service and the workforce-service bridge.
 
 **Sub-processors.** Each organization that processes the controller's data for the processor, with its location and
-attestation (ISO/IEC 27001 or SOC 2; SA-O4): the cloud or hosting provider ‹processor›; the mail relay ‹processor›; backup
-storage ‹processor›; the telemetry collector, if it is not the processor's own ‹processor›. A chat service a user sends
-notifications to is chosen by that user, not by the processor: the controller decides whether to allow those kinds.
+attestation (ISO/IEC 27001 or SOC 2; SA-O4): the cloud or hosting provider ‹processor›; the identity provider, if the
+processor runs or contracts it rather than the controller ‹processor›; the mail relay ‹processor›; backup storage
+‹processor›; the telemetry collector and the virus scanner, if either is not the processor's own ‹processor›. A chat
+service a user sends notifications to is chosen by that user, not by the processor. There is no switch to turn the chat
+kinds off: a controller that forbids them blocks that traffic at the network edge (data-flow diagram, Known limits).
 
 **Support access.** Who may reach the service and its data, from where, and under what approval: ‹processor› (SA-O5).
 In the application, break-glass is the only time-limited grant: an eligible person opens one private plan for up to
-four hours, with a reason and a named witness, and every request it serves is audited. **A supplier support grant that a
+four hours, with a reason and a named witness; every request it opens to that plan is audited, but an aggregate view it
+opens is not audited per request (risk 12). **A supplier support grant that a
 customer administrator approves is not built** (SA-R4, SA-4). Access to the host, the database or the cloud console is
 outside the software's control and must be stated by the processor.
 

@@ -18,6 +18,12 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 11 December
 
+- **Corrections from the review of SA-18, OA-5 and OA-6.** The DPIA's processor section named five of the eight outbound
+  flows; it now names the identity provider, the virus scanner (whole attachments, plain TCP) and the worker-skills
+  service too, and lists the identity provider and the scanner as possible sub-processors. It had said the controller
+  decides whether chat notifications are allowed; there is no switch, so it now says to block them at the network edge.
+  Its break-glass sentence now agrees with risk 12 (an aggregate view a grant opens is not audited per request). The
+  release index cites the MHRA reading, not the purpose spec, for "not a medical device". Not re-read.
 - **OA-5: a release evidence index.** `operations/release-evidence.md` names the fields (version and commit, components,
   image digest, provenance, CI, intended use, open risks, next review) and records v0.2.2: commit `e800bd8a`, image
   digest, CI run and Release run (both successful), the non-clinical intended use, and the open risks that matter most.
@@ -32,7 +38,8 @@ It is pre-1.0; the first release cut from the root release workflow is
   and ran only that module. The sleep is the step of a loop that re-reads the clock until the last two minutes before
   midnight have passed, so it is listed as a `poll`, as the census allows; it grows the list by one entry. The rest of
   the full run at `b2161ce2` passed: the lib suite (1486), the other 53 DB-free tests, and on PostgreSQL 19 the request
-  suites (327) and the other database suites (124).
+  suites (327) and the other database suites (124). Not done: the full suites were not run again after the listing, only
+  the DB-free `--test main` (54 passed); the sleep is still a sleep, waiting up to two minutes near midnight.
 - **SA-18: processor inputs to the DPIA.** `governance/dpia.md` gains a section for the controller's DPO to adapt:
   hosting location, sub-processors, support access, exit and breach notice. What only the processor can state is a
   ‹processor› marker; what the software does is filled in from the data-flow diagram and the supplier-assurance spec,

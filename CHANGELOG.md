@@ -18,6 +18,11 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 11 December
 
+- **The audit trail, the evidence pack and the stand-up read rows in the order written (RE-33).** They sorted by
+  `created_at`, which is the recording instance's clock: with two instances, or two rows in one microsecond, the order
+  shown could differ from the order written. They now sort by `id`; `created_at` is still shown and filtered on. The
+  item's premise (that `created_at` is the transaction's start) was wrong and is corrected in `tasks.md`. Request test
+  for the trail only; the test was not run against the old ordering; `id` is insert order, not commit order.
 - **A test keeps passwords and built-in accounts out (SA-3).** `tests/no_passwords.rs` reads the OpenAPI document, the
   route table and `src/auth`: no request or response field named for a password or a secret; no sign-in or
   credential-minting route beyond a listed three (a caller's calendar-feed token and its revocations); no subject

@@ -147,7 +147,8 @@ pub(super) async fn standup(
         .collect();
 
     let recent: Vec<audit_logs::Model> = sqlx::query_as(
-        "SELECT * FROM audit_logs WHERE created_at >= $1 ORDER BY created_at DESC LIMIT 500",
+        // In the order written (`id`), not by the clock that stamped each row (RE-33).
+        "SELECT * FROM audit_logs WHERE created_at >= $1 ORDER BY id DESC LIMIT 500",
     )
     .bind(crate::datetime::OffsetDateTime::from(since))
     .fetch_all(crate::db::pool(&ctx))

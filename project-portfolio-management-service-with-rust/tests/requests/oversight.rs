@@ -81,6 +81,63 @@ async fn auditor_trail_read_is_audited() {
     .await;
 }
 
+/// RE-33: the trail is in the order rows were written, not in the order of the clocks that stamped them. A row from
+/// an instance whose clock runs five minutes ahead, written first, stays behind the row written after it.
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (DB_URL); run with `cargo test -- --ignored`"]
+async fn the_audit_trail_is_in_the_order_written_not_the_order_of_the_clocks() {
+    use project_portfolio_management::compliance::audit_integrity::{AuditInput, digests};
+    super::isolate_search_index();
+    request::<App, _, _>(|request, ctx| async move {
+        let db = project_portfolio_management::db::pool(&ctx);
+        let entity = uuid::Uuid::new_v4();
+        let ahead_micros: i64 = sqlx::query_scalar(
+            "SELECT (extract(epoch FROM date_trunc('microseconds', now() + interval '5 minutes')) * 1000000)::bigint",
+        )
+        .fetch_one(db)
+        .await
+        .expect("a time five minutes ahead");
+        // Digests as the service would make them, so the integrity checks other tests run still pass.
+        let stamp = digests(&AuditInput {
+            entity_pid: entity,
+            action: "written_first_by_a_fast_clock",
+            actor: None,
+            snapshot: None,
+            created_at_micros: ahead_micros,
+        });
+        sqlx::query(
+            "INSERT INTO audit_logs (entity_pid, action, actor, snapshot, created_at, hash, hash_sha3, mac)
+             VALUES ($1, 'written_first_by_a_fast_clock', NULL, NULL, to_timestamp($2::double precision / 1000000), $3, $4, $5)",
+        )
+        .bind(entity)
+        .bind(ahead_micros)
+        .bind(stamp.sha256)
+        .bind(stamp.sha3)
+        .bind(stamp.mac)
+        .execute(db)
+        .await
+        .expect("the first row");
+        project_portfolio_management::models::audit_logs::Model::record_on(db, entity, "written_second", None, None)
+            .await
+            .expect("the second row");
+
+        let trail: Value = request.get(&format!("/api/auditor/trail?entity={entity}")).await.json();
+        let actions: Vec<&str> = trail["rows"]
+            .as_array()
+            .expect("rows")
+            .iter()
+            .filter_map(|r| r["action"].as_str())
+            .collect();
+        assert_eq!(
+            actions,
+            ["written_second", "written_first_by_a_fast_clock"],
+            "newest written first, whatever each row's clock said"
+        );
+    })
+    .await;
+}
+
 #[tokio::test]
 #[serial]
 #[ignore = "requires PostgreSQL (DB_URL); run with `cargo test -- --ignored`"]

@@ -1637,7 +1637,9 @@ HIPAA/NHS/GDPR posture for audit and access controls.
   /api/board/snapshots` + `GET /api/board/trends` (stored estate
   snapshots only — no interpolated history; optional env-gated ticker
   `PROJECT_PORTFOLIO_MANAGEMENT_SNAPSHOT_HOURS`, default off), `GET
-  /api/auditor/trail` (filterable explorer + integrity stats), `GET
+  /api/auditor/trail` (filterable explorer + integrity stats; rows in the order
+  written, by `id`, as the evidence pack and the stand-up read are: `created_at` is
+  the recording instance's clock, shown and filtered on but not sorted by, RE-33), `GET
   /api/auditor/findings` (segregation-of-duties over recorded audit
   actors only — never cross-identifier-space), `GET
   /api/auditor/evidence-pack` (JSON/CSV, capped 2000), `GET

@@ -516,7 +516,10 @@ async fn auditor_trail(
     if let Some(to) = query.to.as_deref().and_then(|raw| parse_instant(raw, true)) {
         find.push(" AND created_at <= ").push_bind(to);
     }
-    find.push(" ORDER BY created_at DESC LIMIT ")
+    // In the order written (`id`), newest first. `created_at` is the clock of the instance that recorded the row; two
+    // instances' clocks differ, and two rows can share a microsecond, so it is shown and filtered on but not sorted by
+    // (RE-33).
+    find.push(" ORDER BY id DESC LIMIT ")
         .push_bind(i64::try_from(limit).unwrap_or(i64::MAX));
     let rows: Vec<audit_logs::Model> = find
         .build_query_as()
@@ -702,7 +705,7 @@ async fn evidence_pack(
     )
     .await?;
     let audit_rows: Vec<audit_logs::Model> = sqlx::query_as(
-        "SELECT * FROM audit_logs WHERE created_at >= $1 AND created_at <= $2 ORDER BY created_at LIMIT 2000",
+        "SELECT * FROM audit_logs WHERE created_at >= $1 AND created_at <= $2 ORDER BY id LIMIT 2000",
     )
     .bind(from)
     .bind(to)

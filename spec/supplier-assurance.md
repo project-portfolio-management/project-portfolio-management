@@ -110,7 +110,9 @@ Each requirement states what is already true, checked against the code on 2026-1
   utilization keeps its five obligations.
 - **SA-R6 — No special-category HR fields.** No migration adds a column for absence or sickness reasons, occupational
   health, disciplinary matters, grievances or pay grades. The personal-data inventory census (NFR-17) refuses such column
-  names, and the inventory states the rule. *Missing:* the name list and the refusal (SA-6). Operator guidance on free text
+  names, and the inventory states the rule. Built 2026-12-11 (SA-6): the name list and the refusal are in
+  `tests/personal_data_inventory.rs`, and the rule is stated in `governance/record-of-processing.md`. It reads column
+  names only. Operator guidance on free text
   stays as it is.
 - **SA-R7 — Audit trail that shows tampering.** The audit trail is append-only, and the database refuses changes (NFR-21).
   *Missing:* a hash chain over `audit_logs` (`prev_hash`, `hash`) with checkpoints taken by an outside witness, which the

@@ -18,6 +18,11 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 11 December
 
+- **No column may be named for a special-category HR matter (SA-6).** The personal-data census now refuses a column,
+  in an entity file or a migration, named for the reason for an absence or a sickness, occupational health, a
+  disciplinary matter, a grievance or a pay grade; a second test plants such names and ordinary ones.
+  `governance/record-of-processing.md` states the rule. It reads names only: a differently named column, or what a
+  person types into free text, is not caught.
 - **The deployment guide says who encrypts what (SA-9).** A table of each link and store (client to service, service
   to database, Redis, outbound peers, telemetry, files on disk, backups, tokens, the mobile apps' tokens), who
   encrypts it and its state as shipped, and three things that are not encryption (handling marks, masking, the audit

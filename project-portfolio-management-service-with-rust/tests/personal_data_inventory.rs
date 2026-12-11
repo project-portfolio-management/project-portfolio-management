@@ -9,7 +9,9 @@
 //! - the inventory names a table or column that no longer exists;
 //! - a row has an unknown class or retention class, or leaves a field blank;
 //! - a retention class used by the inventory is missing from the retention
-//!   schedule (`governance/retention-schedule.md`).
+//!   schedule (`governance/retention-schedule.md`);
+//! - a column, in an entity file or a migration, is named for a special-category HR matter (SA-6): this service
+//!   is not an HR system, and such a column is refused, not listed.
 //!
 //! The rule is deliberately broad (it errs towards listing); a column judged not
 //! personal is still listed, with class `opaque`, so a change is a decision.
@@ -104,6 +106,38 @@ const CLASSES: &[&str] = &[
 const RETENTION_CLASSES: &[&str] = &[
     "AUD", "OPS", "PPL", "COM", "DOC", "GEN", "CRD", "EVT", "DRV",
 ];
+
+/// Names a column may not have, as fragments (SA-6, supplier assurance SA-R6): the reason for an absence or a
+/// sickness, occupational health, disciplinary matters, grievances and pay grades. An absence itself (a date range
+/// with no reason) is not refused.
+const SPECIAL_CATEGORY_HR: &[&str] = &[
+    "absence_reason",
+    "absence_type",
+    "sickness",
+    "illness",
+    "diagnos",
+    "medical",
+    "occupational_health",
+    "occ_health",
+    "disciplinary",
+    "grievance",
+    "pay_grade",
+    "paygrade",
+    "pay_band",
+    "salary",
+];
+
+/// The fragment of [`SPECIAL_CATEGORY_HR`] a name holds, if any.
+fn special_category(name: &str) -> Option<&'static str> {
+    let name = name.to_ascii_lowercase();
+    if name.split('_').any(|word| word == "sick") {
+        return Some("sick");
+    }
+    SPECIAL_CATEGORY_HR
+        .iter()
+        .copied()
+        .find(|fragment| name.contains(fragment))
+}
 
 fn is_candidate(column: &str) -> bool {
     EXACT.contains(&column)
@@ -334,5 +368,75 @@ fn every_identifier_column_is_covered_by_the_data_subject_tools() {
             !why.trim().is_empty(),
             "{t}.{c} is excluded without a reason"
         );
+    }
+}
+
+/// SA-6: no column is named for a special-category HR matter. Entity files give the columns the service reads;
+/// the migrations give every identifier the database was told, so a table with no entity file is covered too.
+#[test]
+fn no_column_is_named_for_a_special_category_hr_matter() {
+    let mut found = Vec::new();
+    for (table, columns) in schema() {
+        for column in columns {
+            if let Some(fragment) = special_category(&column) {
+                found.push(format!("{table}.{column} ({fragment})"));
+            }
+        }
+    }
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("migration/migrations");
+    for entry in std::fs::read_dir(&dir).expect("migrations directory") {
+        let path = entry.expect("entry").path();
+        if path.extension().is_none_or(|e| e != "sql") {
+            continue;
+        }
+        let text = std::fs::read_to_string(&path).expect("read migration");
+        for line in text.lines() {
+            // A comment may say what a table does not hold.
+            let code = line.split("--").next().unwrap_or_default();
+            for word in code.split(|c: char| !(c.is_ascii_alphanumeric() || c == '_')) {
+                if let Some(fragment) = special_category(word) {
+                    found.push(format!(
+                        "{}: {word} ({fragment})",
+                        path.file_name().unwrap().to_string_lossy()
+                    ));
+                }
+            }
+        }
+    }
+    assert!(
+        found.is_empty(),
+        "a column is named for a special-category HR matter, which this service does not hold \
+         (supplier assurance SA-R6; governance/record-of-processing.md): {found:?}"
+    );
+}
+
+/// The rule finds what it is for and leaves ordinary names alone.
+#[test]
+fn the_special_category_rule_finds_planted_names_and_no_others() {
+    for bad in [
+        "absence_reason",
+        "sickness_note",
+        "sick_days",
+        "is_sick",
+        "occupational_health_referral",
+        "disciplinary_stage",
+        "grievance_pid",
+        "pay_grade",
+        "Salary_Band",
+        "medical_note",
+    ] {
+        assert!(special_category(bad).is_some(), "{bad} should be refused");
+    }
+    for fine in [
+        "absence_from",
+        "available_from",
+        "person_ref",
+        "schedule_health",
+        "grade",
+        "discipline",
+        "rate_per_hour_minor",
+        "note",
+    ] {
+        assert!(special_category(fine).is_none(), "{fine} should pass");
     }
 }

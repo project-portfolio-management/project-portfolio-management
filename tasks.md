@@ -3951,7 +3951,7 @@ give a supplier evidence for the obligations SA-O1 to SA-O9, which no commit can
 - [ ] **SA-5 (M) — Rates and costs need the finance area.** A census of every route returning `per_hour_minor`,
   `cost_minor` or a per-person cost total, and a request test for each showing that plan access alone, and `access=admin`
   without finance, is refused or masked.
-- [ ] **SA-6 (S) — No special-category HR columns.** The personal-data inventory census refuses column names for absence or
+- [x] **SA-6 (S) — No special-category HR columns.** Done 2026-12-11 (`tests/personal_data_inventory.rs`; names only, in entity files and migrations). The personal-data inventory census refuses column names for absence or
   sickness reasons, occupational health, disciplinary matters, grievances and pay grades. The inventory states the rule.
 - [ ] **SA-7 (L) — Audit hash chain.** `prev_hash` and `hash` on `audit_logs` in a new migration, outside-witness
   checkpoints, and `GET /api/compliance/audit/verify` reporting the first broken link.

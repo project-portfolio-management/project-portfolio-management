@@ -25,6 +25,11 @@ act as a processor for someone else, keep the processor version of the record
 | 7 | Sign-in and access control | Authenticate people; authorize actions | Everyone who signs in | Subject and display name from the identity provider; attributes that drive the access policy | ‹buyer› | The identity provider; the service |
 | 8 | Backups | Recover from loss | As above | A copy of everything | ‹buyer› | Your backup storage provider |
 
+**No special-category HR data.** The service holds no column for the reason for an absence or a sickness, occupational
+health, disciplinary matters, grievances or pay grades, and a test refuses a column named for one
+(`tests/personal_data_inventory.rs`, supplier assurance SA-R6). The test reads names, in the entity files and the
+migrations; it cannot see what a person types into a free-text field, which the guidance to operators covers.
+
 The full column-level list is in the [personal-data inventory](personal-data-inventory.csv):
 every column that can hold personal data, each with a class and a retention class.
 

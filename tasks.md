@@ -4667,11 +4667,13 @@ links). Remaining verified items follow:
   (row error on `"pid"`, never echoing the value; `spec/bulk-import-export.md` §5.3, §6).
   **Done 2026-12-11:** `plan_of`; unit test `a_pid_that_is_not_a_uuid_fails_the_row_and_a_blank_one_is_no_key` (JSONL
   and CSV). No request-level test.
-- [ ] **AU-97 (S, matcher) — `same_as` URL normalization preserves case-sensitive paths and queries.**
+- [x] **AU-97 (S, matcher) — `same_as` URL normalization preserves case-sensitive paths and queries.**
   In `matcher/src/normalize.rs` (`url`): case-fold scheme and authority host only (RFC 3986 §6.2.2.1), preserving
   userinfo, path, query, and fragment case; update `matcher/spec/index.md` (§8, §16),
   `matcher/agents/{normalization,matching-algorithm}.md`, `spec/06-functional-requirements.md` (FR-7 R-2), and
   `agents/matching.md` (reaches service on next matcher release).
+  **Done 2026-12-11:** `normalize::url` and its unit test; matcher spec §16, `agents/matching-algorithm.md`, root
+  `spec/06` R-2 and `agents/matching.md`. A string with no scheme is compared as written. Not done: a matcher release.
 - [x] **AU-98 (S, matcher) — Trim relationship target `plan_id` before token construction.**
   In `matcher/src/matcher.rs` (`relationship_tokens` and `RelationKind::Custom`), trim whitespace before formatting the
   comparison token (`matcher/spec/index.md` §6).

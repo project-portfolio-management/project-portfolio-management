@@ -329,7 +329,9 @@ globally unique).
 ## 16. Owner+code, same_as, and open questions
 
 R-1: shared `owner_org_id`, not blank (§11), + equal normalized `code`, not empty → 1.0.
-R-2: any case-folded `same_as` URL overlap → 1.0. Both apply regardless
+R-2: any `same_as` URL overlap → 1.0, the URLs compared after `normalize::url`: trimmed, NFKC, the **scheme and host**
+lowercased and nothing else (RFC 3986 §6.2.2.1: a path, query, fragment or userinfo keeps its case, so
+`/p/ABC` and `/p/abc` are not one identity; AU-97), and one trailing slash dropped. Both apply regardless
 of the two records' (optional) `kind`.
 
 Open questions: should a goal-title exact overlap alone be a strong pin

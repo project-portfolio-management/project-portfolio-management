@@ -18,6 +18,10 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 11 December
 
+- **Matcher: `same_as` URLs keep the case of their path and query (AU-97).** Only the scheme and host are compared
+  without case, so two URLs that differ in the case of a path no longer force a certain match. Unit test. No
+  percent-decoding or port handling. The service uses the published matcher, so it gets this with the next matcher
+  release; `spec/06` and `agents/matching.md` say so.
 - **Matcher: a relationship's target id is trimmed before comparison (AU-98).** ` plan-1` and `plan-1` are now one
   reference, as is a `Custom` relation's label with outer spaces. Unit test. The service uses the published matcher,
   so it gets this with the next matcher release.

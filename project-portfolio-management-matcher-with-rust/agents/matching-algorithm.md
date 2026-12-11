@@ -28,7 +28,7 @@ gate nor a weight.
 |---|---|
 | **R-0** | Both records share a value on a *deterministic* identifier scheme. |
 | **R-1** | Both share `owner_org_id` (not blank) AND normalized `code` (not empty). |
-| **R-2** | A `same_as` URL overlaps (case-folded). |
+| **R-2** | A `same_as` URL overlaps (scheme and host compared without case, the rest exactly; one trailing slash ignored). |
 
 Deterministic schemes (`IdentifierScheme::is_deterministic`): `Uri`,
 `Uuid`, `JiraProjectKey`, `AsanaGid`, `TrelloBoardId`, `MsProjectId`,

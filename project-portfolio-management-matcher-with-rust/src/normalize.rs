@@ -46,19 +46,54 @@ pub fn code(s: &str) -> String {
 }
 
 /// Normalize a `same_as` URL for the deterministic overlap rule: trim +
-/// NFKC + lowercase, then drop a trailing slash so trivial formatting
-/// differences do not defeat the comparison.
+/// NFKC, lowercase the **scheme and host only**, then drop a trailing slash
+/// so trivial formatting differences do not defeat the comparison.
 ///
-/// `s` is the raw URL string. Returns the folded URL with at most one
-/// trailing slash removed. A lone `"/"` is left intact, and the
-/// comparison stays purely textual — no scheme/host parsing.
+/// Only the scheme and the host are case-insensitive (RFC 3986 §6.2.2.1);
+/// userinfo, path, query and fragment keep their case, so
+/// `https://example.com/P/AbC` and `https://example.com/p/abc`, which
+/// may name two different things, are not one identity (AU-97; before, the
+/// whole string was lowercased).
+///
+/// `s` is the raw URL string. The split is textual, not a URL parser: with
+/// `://`, the scheme is what precedes it and the authority runs to the next
+/// `/`, `?` or `#`, its host being what follows the last `@`. Without
+/// `://`, a leading `scheme:` (as in `urn:` or `mailto:`) is lowercased
+/// and the rest kept; a string with neither is kept as written. Returns the
+/// result with at most one trailing slash removed; a lone `"/"` is left
+/// intact.
 #[must_use]
 pub fn url(s: &str) -> String {
-    let folded = fold(s);
+    let text: String = s.trim().nfkc().collect();
+    let folded = if let Some((scheme, rest)) = text.split_once("://") {
+        let end = rest.find(['/', '?', '#']).unwrap_or(rest.len());
+        let (authority, tail) = rest.split_at(end);
+        let (userinfo, host) = authority
+            .rfind('@')
+            .map_or(("", authority), |at| authority.split_at(at + 1));
+        format!(
+            "{}://{userinfo}{}{tail}",
+            scheme.to_lowercase(),
+            host.to_lowercase()
+        )
+    } else if let Some((scheme, rest)) = text.split_once(':')
+        && is_scheme(scheme)
+    {
+        format!("{}:{rest}", scheme.to_lowercase())
+    } else {
+        text
+    };
     match folded.strip_suffix('/') {
         Some(trimmed) if !trimmed.is_empty() => trimmed.to_string(),
         _ => folded,
     }
+}
+
+/// Whether `s` has the shape of a URI scheme: a letter, then letters, digits, `+`, `-` or `.`.
+fn is_scheme(s: &str) -> bool {
+    let mut chars = s.chars();
+    chars.next().is_some_and(|c| c.is_ascii_alphabetic())
+        && chars.all(|c| c.is_ascii_alphanumeric() || matches!(c, '+' | '-' | '.'))
 }
 
 /// Lower-case + trim + dedupe a `Vec<String>`, dropping empty entries.
@@ -215,6 +250,35 @@ mod tests {
             "https://pm.example.com/p/1"
         );
         assert_eq!(url("/"), "/");
+    }
+
+    #[test]
+    fn url_folds_the_scheme_and_host_and_nothing_else() {
+        assert_eq!(
+            url("HTTPS://User@PM.Example.COM:8443/P/AbC?Q=Z#Frag"),
+            "https://User@pm.example.com:8443/P/AbC?Q=Z#Frag"
+        );
+        assert_eq!(url("HTTP://Example.com"), url("http://example.COM/"));
+        assert_ne!(
+            url("https://example.com/p/ABC"),
+            url("https://example.com/p/abc"),
+            "a path is case-sensitive"
+        );
+        assert_ne!(
+            url("https://example.com/?id=A"),
+            url("https://example.com/?id=a")
+        );
+        // A host with no path, before a query.
+        assert_eq!(url("https://EXAMPLE.com?A=B"), "https://example.com?A=B");
+        // No authority: the scheme alone is folded.
+        assert_eq!(url("URN:ISBN:0-306-40615-X"), "urn:ISBN:0-306-40615-X");
+        assert_eq!(
+            url("MailTo:Someone@Example.org"),
+            "mailto:Someone@Example.org"
+        );
+        // Neither: kept as written.
+        assert_eq!(url("Example.com/Path/"), "Example.com/Path");
+        assert_eq!(url("not a url: at all"), "not a url: at all");
     }
 
     #[test]

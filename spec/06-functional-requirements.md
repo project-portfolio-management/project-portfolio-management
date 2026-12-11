@@ -59,7 +59,8 @@ the matcher [spec §5–§18](../project-portfolio-management-matcher-with-rust/
     `MsProjectId`, `GitHubProjectId`, `LinearId`); the owner-scoped
     `Code` / `LocalId` and `Custom` are **excluded**;
   - **R-1**: same `owner_org_id`, not blank, + equal normalized `code`, not empty;
-  - **R-2**: any case-folded `same_as` URL overlap.
+  - **R-2**: any `same_as` URL overlap, the scheme and host compared without case and the rest exactly
+    (AU-97). The service has this from the matcher release after 0.2.2; with 0.2.2 the whole URL is lowercased.
 - **FR-8** Probabilistic components (matcher), renormalized weighted
   average over the components both records carry:
 

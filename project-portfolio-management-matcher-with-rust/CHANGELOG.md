@@ -17,6 +17,12 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ### Fixed
 
+- `same_as` URLs are compared with only the scheme and host lowercased (RFC 3986 §6.2.2.1); the path, query, fragment
+  and userinfo keep their case (AU-97). Before, the whole URL was lowercased, so `/p/ABC` and `/p/abc` were one
+  identity and forced a score of 1.0. **Behaviour change:** two records whose `same_as` URLs differ only in the case of
+  the path or query no longer match by rule R-2; a string with no scheme is compared as written. Unit test. The split
+  is textual, not a URL parser: no percent-decoding, no default-port or dot-segment handling. Not done: the service
+  gets this only when it takes a matcher release.
 - A relationship's `plan_id`, and a `Custom` relation's label, are compared with the white space around them removed.
   Before, a space before the id made the same link two different tokens and lowered `relationships_score` (AU-98).
   **Behaviour change:** that score can rise for such pairs. Unit test. Not done: the service gets this only when it

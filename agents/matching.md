@@ -33,7 +33,7 @@ Evaluated for any pair (kind is never consulted):
 |---|---|
 | R-0 | Any shared value on a deterministic identifier scheme: `Uri`, `Uuid`, `JiraProjectKey`, `AsanaGid`, `TrelloBoardId`, `MsProjectId`, `GitHubProjectId`, `LinearId` (empty values ignored) |
 | R-1 | Same non-empty `owner_org_id` AND equal normalized `code` |
-| R-2 | Any case-folded `same_as` URL overlap |
+| R-2 | Any `same_as` URL overlap: scheme and host compared without case, the rest exactly (AU-97; the published matcher 0.2.2, which the service uses, still lowercases the whole URL) |
 
 `Code` / `LocalId` / `Custom` schemes are **excluded** from R-0 —
 owner-scoped codes are not globally unique.

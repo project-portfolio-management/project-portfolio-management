@@ -3,6 +3,7 @@
 
 import Foundation
 import PortfolioAuth
+import Security
 import Testing
 
 @Suite(.enabled(if: ProcessInfo.processInfo.environment["PORTFOLIO_KEYCHAIN_TESTS"] == "1"))
@@ -18,6 +19,19 @@ struct KeychainTests {
         try store.remove("k")
         #expect(try store.read("k") == nil)
         try store.remove("k")
+    }
+}
+
+/// MD-3, MA-8.4: what the Keychain store writes never leaves this device. Needs no Keychain.
+@Suite struct KeychainProtectionTests {
+    @Test func everyItemIsDeviceOnlyAndNeverSynchronized() {
+        let protection = KeychainStore.protection
+        #expect(
+            protection[kSecAttrAccessible as String] as? String
+                == kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly as String)
+        // Absent is not synchronized; present must not be true.
+        #expect(protection[kSecAttrSynchronizable as String] as? Bool != true)
+        #expect(protection[kSecAttrAccessGroup as String] == nil, "no shared group another app could read")
     }
 }
 

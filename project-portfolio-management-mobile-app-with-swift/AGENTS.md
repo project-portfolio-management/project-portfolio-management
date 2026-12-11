@@ -16,7 +16,8 @@ anything. Where code and spec disagree, the spec wins: fix the code, or change t
    other language and no machine-written translation.
 5. **Lily where Lily has the component, the system's control where it has none** (buttons, pickers, toggles, lists,
    search, sheets, navigation). Lily takes `String`s; never pass it a literal.
-6. **Tokens only in the Keychain.** The server settings are in user defaults; no plan or task data is stored.
+6. **Tokens only in the Keychain**, device-only and never synchronized. The server settings are there too, so that no
+   backup holds them (MA-8.4); no plan or task data is stored.
 7. **The view does not decide.** Behaviour lives in the view models and `PortfolioAPI` / `PortfolioAuth`, where the unit
    tests reach it on macOS; a view only lays it out.
 8. **Say plainly what is not built or not verified**, in `CHANGELOG.md`, every change.

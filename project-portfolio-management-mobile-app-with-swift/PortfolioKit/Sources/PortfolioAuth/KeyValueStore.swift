@@ -1,6 +1,6 @@
 // Where the app keeps what it keeps (spec/mobile-apps.md MA-2): the tokens in the iOS Keychain, readable after the first
 // unlock and never leaving this device (`kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly`); the server settings (no
-// secret) in user defaults. No token, plan or task data is written anywhere else; a sign-in under way is held in memory.
+// secret) beside them, so no backup holds either (MA-8.4). `UserDefaultsStore` is for a caller that wants one; the app does not use it. No token, plan or task data is written anywhere else; a sign-in under way is held in memory.
 
 import Foundation
 import Security
@@ -24,6 +24,13 @@ public struct KeychainStore: KeyValueStore {
         self.service = service
     }
 
+    /// How every item is kept (MA-8.4): readable after the first unlock, on this device only, so it is in no backup
+    /// that another device can restore and is not offered to iCloud Keychain. Nothing here sets
+    /// `kSecAttrSynchronizable`, and a test fails if that changes (MD-3).
+    public static var protection: [String: Any] {
+        [kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly]
+    }
+
     private func query(_ key: String) -> [String: Any] {
         [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service, kSecAttrAccount as String: key]
     }
@@ -40,10 +47,7 @@ public struct KeychainStore: KeyValueStore {
     }
 
     public func write(_ data: Data, for key: String) throws {
-        let attributes: [String: Any] = [
-            kSecValueData as String: data,
-            kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly,
-        ]
+        let attributes = Self.protection.merging([kSecValueData as String: data]) { $1 }
         let status = SecItemUpdate(query(key) as CFDictionary, attributes as CFDictionary)
         if status == errSecItemNotFound {
             let added = SecItemAdd(query(key).merging(attributes) { $1 } as CFDictionary, nil)

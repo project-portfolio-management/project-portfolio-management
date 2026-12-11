@@ -18,6 +18,13 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 11 December
 
+- **The backup and sync exclusions are read and tested (MD-3, MA-8.4).** Android: `BackupRulesTest` reads the
+  manifest and both rule files and fails if backup is on, if a section stops excluding the shared preferences or the
+  root, if anything is included, or if the app gains a store that is not one of its two SharedPreferences files (it
+  failed when one exclusion was removed). iOS: the app already kept the server settings in the Keychain, device-only;
+  its spec S-5 and guide said user defaults and are corrected, and two tests pin the item attributes and the stores
+  the running app uses. Not done: a backup, restore or device transfer on a real device; the Xcode UI tests were not
+  run.
 - **The merge screen says why a merge past a cap was refused (AU-71).** A `422` from a merge (equal pids never
   reach the service) now shows `merge.tooLong`: the two plans together hold more than one plan may; shorten one and
   merge again. The sentence is in all 17 catalogues; every one but the English is machine-written and unreviewed, the

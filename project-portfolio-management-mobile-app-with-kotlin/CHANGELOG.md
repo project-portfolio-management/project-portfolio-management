@@ -2,6 +2,11 @@
 
 ## 0.1.0 (unreleased)
 
+Tested (MD-3, 2026-12-11): `BackupRulesTest` reads the manifest, `backup_rules.xml` and `data_extraction_rules.xml`
+and fails if backup is turned on, if cloud backup or device transfer stops excluding the shared preferences or the
+root, if a rule includes anything, or if the app gains a store other than its two SharedPreferences files. No code
+changed. Not run: a backup or a device transfer on a device.
+
 Fixed (AU-87, 2026-12-11): session state was changed from the main thread and from background calls with no common
 lock, and as separate writes, so a screen could read "signed out" with the old session's generation, or a sign-in and a
 refused refresh could interleave. `AppGraph` and `Session` now share one lock, and each change is one Compose

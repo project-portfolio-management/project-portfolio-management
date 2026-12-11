@@ -61,9 +61,12 @@ the environment Xcode or `xcodebuild` was started from.
 ## S-5 Storage
 
 The Keychain holds one generic-password item, `tokens` (access, refresh and id token, and the expiry), under the service
-`io.github.projectportfoliomanagement.mobile`, `kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly`. User defaults hold the
-server settings under the key `io.github.projectportfoliomanagement.mobile.server-settings` (service URL, issuer, client id,
-redirect URI, and whether **Continue without signing in** was chosen); they hold no secret. A sign-in under way (its
+`io.github.projectportfoliomanagement.mobile`, `kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly`. The server settings (service URL,
+issuer, client id, redirect URI, and whether **Continue without signing in** was chosen) are a second item of the same
+kind, `server-settings`: they hold no secret, and are kept there, not in user defaults, so that they too stay out of
+device and iCloud backups (`../spec/mobile-apps.md` MA-8.4). No item sets `kSecAttrSynchronizable`. Two tests pin this
+(MD-3): the attributes every item is written with, and that the running app keeps both in the Keychain. Until
+2026-12-11 this section said user defaults, which the code had already left. A sign-in under way (its
 `state` and verifier) is held in memory only. No plan or task data is stored. `URLSession` runs with an ephemeral
 configuration: no cookie store and no URL cache.
 

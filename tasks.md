@@ -4018,7 +4018,7 @@ section ids `MA-n`. Each task says what it does not cover. Order: MD-7, MD-3, MD
   taken up at the next launch. **Acceptance:** a unit test of the rule (managed wins and is locked; absent stays editable) on
   each platform, and the key names written in each app's spec. **Not covered:** testing against a real management service
   (MD-5), certificate or single-sign-on extensions pushed by a management service, and managed distribution (packaging).
-- [ ] **MD-3 (S) — Confirm and test the backup and sync exclusions (MA-8.4).** Read the Android `backup_rules.xml` and
+- [x] **MD-3 (S) — Confirm and test the backup and sync exclusions (MA-8.4).** Done 2026-12-11: MA-8.4 holds as written on both platforms (the iOS settings were already in the Keychain; its spec said otherwise and is corrected); tests on each. No backup or restore was run. Read the Android `backup_rules.xml` and
   `data_extraction_rules.xml` (their contents were not read when MA-8 was written) and confirm the token store and the
   preferences are excluded from cloud backup and from device transfer. On iOS the token is a device-only Keychain item;
   the server settings sit in ordinary preferences, which iOS backs up, so either keep them out of backups or change MA-8.4

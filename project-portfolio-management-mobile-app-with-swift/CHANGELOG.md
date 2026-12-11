@@ -9,6 +9,13 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [0.1.0] — Unreleased
 
+### Changed — the storage section says what the app does (MD-3, 2026-12-11)
+
+Spec S-5 and `AGENTS.md` said the server settings are in user defaults; the app has kept them in the Keychain, beside
+the tokens and device-only, since the change that moved them. Both now say so. `KeychainStore.protection` names the
+attributes every item is written with, and two tests pin them and the stores `AppEnvironment.live()` uses. Not
+verified: a device or iCloud backup and restore; the Xcode UI tests were not run for this change.
+
 ### Fixed — settings that could not be stored were used anyway (AU-103, 2026-12-11)
 
 - When the device refused to store the server settings, the app went on to sign-in (or to the plans, for "Continue

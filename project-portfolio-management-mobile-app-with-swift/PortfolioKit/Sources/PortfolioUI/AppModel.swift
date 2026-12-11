@@ -22,7 +22,7 @@ public struct ServerSettings: Sendable, Hashable, Codable {
     }
 }
 
-/// What the app runs against: the real network, the Keychain for the tokens and user defaults for the settings; or the
+/// What the app runs against: the real network and the Keychain for the tokens and the settings; or the
 /// stub and memory (the UI tests' `-stub`).
 public struct AppEnvironment: Sendable {
     /// Where the UI tests' stub starts.
@@ -33,7 +33,7 @@ public struct AppEnvironment: Sendable {
     public let transport: any HTTPTransport
     /// The tokens' store: the Keychain.
     public let store: any KeyValueStore
-    /// The server settings' store: user defaults.
+    /// The server settings' store: the Keychain too, so that no backup holds them (MA-8.4).
     public let preferences: any KeyValueStore
     public let isStub: Bool
 

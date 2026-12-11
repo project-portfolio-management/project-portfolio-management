@@ -187,8 +187,13 @@ jailbroken device can read the app's memory. The service does not enforce this r
 
 Nothing in MA-8 is verified on a real managed device or a real management service. Found in the apps' sources on
 2026-11-23: the Android manifest asks only for the network permission and sets `allowBackup="false"` with backup and
-data-extraction rule files (their contents were not read, so MA-8.4 is not confirmed for the preferences); the iOS token
-store uses a device-only Keychain class (`kSecAttrAccessible`) and sets no synchronizable flag. No tablet-specific layout
+data-extraction rule files; the iOS token
+store uses a device-only Keychain class (`kSecAttrAccessible`) and sets no synchronizable flag. Read and tested on
+2026-12-11 (MD-3): both Android rule files exclude the shared preferences (where the tokens and the server settings
+are) and the app's root, for cloud backup and for device transfer, and include nothing (`BackupRulesTest`); the iOS app
+keeps the server settings in the Keychain beside the tokens, not in user defaults, with the same device-only class
+(`KeychainProtectionTests`, `LiveStorageTests`). The tests read the rule files and the attributes; no backup, restore
+or transfer was run on a device. No tablet-specific layout
 code was found, so a tablet gets the system's default adaptation. **Not built:** the tablet layouts and the split-screen
 checks of MA-8.1, managed app configuration (MA-8.3), and the tests of MA-8.7. Each is a later item, not a promise (MA-7).
 

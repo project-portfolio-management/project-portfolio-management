@@ -454,3 +454,13 @@ private final class RefusingStore: KeyValueStore, @unchecked Sendable {
     }
     func remove(_ key: String) throws { try inner.remove(key) }
 }
+
+/// MD-3, MA-8.4: the running app keeps the tokens and the server settings in the Keychain and nowhere a backup reads.
+@Suite struct LiveStorageTests {
+    @Test func theRunningAppKeepsTokensAndSettingsInTheKeychain() {
+        let live = AppEnvironment.live()
+        #expect(live.store is KeychainStore)
+        #expect(live.preferences is KeychainStore)
+        #expect(!live.isStub)
+    }
+}

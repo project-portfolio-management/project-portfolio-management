@@ -18,6 +18,12 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 11 December
 
+- **Fix: OA-9's wait is listed in the fixed-pause census.** The full suite at `b2161ce2` failed
+  `no_fixed_pauses::every_sleep_in_the_tests_is_listed…`: `d7623697` added a sleep to `requests/status_evidence.rs`
+  and ran only that module. The sleep is the step of a loop that re-reads the clock until the last two minutes before
+  midnight have passed, so it is listed as a `poll`, as the census allows; it grows the list by one entry. The rest of
+  the full run at `b2161ce2` passed: the lib suite (1486), the other 53 DB-free tests, and on PostgreSQL 19 the request
+  suites (327) and the other database suites (124).
 - **SA-18: processor inputs to the DPIA.** `governance/dpia.md` gains a section for the controller's DPO to adapt:
   hosting location, sub-processors, support access, exit and breach notice. What only the processor can state is a
   ‹processor› marker; what the software does is filled in from the data-flow diagram and the supplier-assurance spec,

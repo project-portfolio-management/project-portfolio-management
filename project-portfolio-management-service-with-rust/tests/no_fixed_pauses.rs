@@ -29,6 +29,11 @@ const SLEEPS: &[(&str, usize, &str)] = &[
     ),
     ("requests/governance.rs", 1, "poll"),
     (
+        "requests/status_evidence.rs",
+        1,
+        "poll (re-reads the clock until the two minutes before midnight have passed, OA-9; at most two minutes)",
+    ),
+    (
         "requests/live.rs",
         2,
         "fixed (150 ms, so a later timestamp is later)",

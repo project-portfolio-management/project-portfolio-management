@@ -4696,7 +4696,7 @@ links). Remaining verified items follow:
   Inspect `nf.formatToParts(-1234567.5)` in `symbols(locale)`, strip Unicode bidi controls (`\u200e`, `\u061c`, etc.)
   and format literals, and normalize locale/Unicode minus (`\u2212`) to `-` so negative amounts round-trip across all 17
   `LOCALES` (including `ar-001` change-request edits).
-- [ ] **AU-102 (S, iOS and Android) — Bind server readiness state to the checked address.**
+- [x] **AU-102 (S, iOS and Android) — Bind server readiness state to the checked address.** Done 2026-12-11 (unit and Robolectric tests; no device or simulator run).
   Update `spec/mobile-apps.md` §MA-1.1, Swift `ServerViewModel` (`ViewModels.swift`), and Android
   `ServerViewModel`/`ServerScreen` (`ServerScreen.kt`) to clear readiness on URL edit, disable overlapping Android
   checks, and discard stale replies.

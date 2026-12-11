@@ -9,6 +9,12 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [0.1.0] — Unreleased
 
+### Fixed — "ready" shown for an address never checked (AU-102, 2026-12-11)
+
+- The address check's answer stayed after the address was edited, and an answer arriving after an edit was shown for
+  the new address. An edit now takes the answer away and a late answer is dropped. View-model test.
+- **Not done:** the Xcode UI tests and the simulator were not run for this.
+
 ### Fixed — the main buttons could not be read in dark mode (AU-61, 2026-12-05)
 
 - "Save and continue", "Sign in", "Create plan" and "Try again" had white labels on pale blue, 1.37:1. The label is now

@@ -18,6 +18,10 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 11 December
 
+- **Mobile: the address check's answer belongs to the address checked (AU-102).** On both apps "ready" stayed on
+  screen after the address was edited, and a late answer could be shown for a different address; on Android two
+  checks could run at once. An edit now takes the answer away, a late answer is dropped, and Android's button is off
+  while a check runs. Tests on both (Swift view model; Robolectric). Not run on a device or simulator.
 - **A negative amount is read back in every locale (AU-101).** In Arabic the page writes a negative amount with a
   direction mark before the sign, and other locales use the Unicode minus; `parseAmount` refused both, so a negative
   amount shown in an input could not be saved. It now ignores direction marks and reads the locale's or a Unicode

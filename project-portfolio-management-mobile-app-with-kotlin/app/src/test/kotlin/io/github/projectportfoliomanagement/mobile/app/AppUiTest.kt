@@ -33,6 +33,8 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.onAllNodesWithText
 import org.junit.Rule
 import org.junit.Test
@@ -455,14 +457,51 @@ class AppUiTest {
         field("Service address").performTextClearanceAndInput("https://other.example.org")
         rule.onNodeWithText("Check address").performScrollTo().performClick()
         rule.waitForIdle()
-        rule.onNode(hasContentDescription("The service answered and is ready.", substring = true), useUnmergedTree = true)
-            .assertExists()
+        val ready = hasContentDescription("The service answered and is ready.", substring = true)
+        rule.onNode(ready, useUnmergedTree = true).assertExists()
+        // The answer was for that address: an edit takes it away.
+        field("Service address").performTextInput("x")
+        rule.waitForIdle()
+        rule.onAllNodes(ready, useUnmergedTree = true).assertCountEquals(0)
+        field("Service address").performTextClearanceAndInput("https://other.example.org")
         field("Sign-in issuer").performTextInput("https://id.example.org")
         field("Client ID").performTextInput("ppm-mobile")
         rule.onNodeWithText("Save").performScrollTo().performClick()
         rule.waitForIdle()
         assertEquals(ServerSettings("https://other.example.org", "https://id.example.org", "ppm-mobile"), graph.settings)
         rule.onNode(hasText("Sign in") and hasClickAction()).assertExists()
+    }
+
+    @Test fun aReadinessAnswerForAnAddressEditedSinceIsDropped() {
+        service.on("GET", "https://other.example.org/_health/ready", 200, """{"ok":true}""")
+        val arrived = CountDownLatch(1)
+        val answer = CountDownLatch(1)
+        service.beforeAnswer = {
+            if (it.url.endsWith("/_health/ready")) {
+                arrived.countDown()
+                check(answer.await(10, TimeUnit.SECONDS))
+            }
+        }
+        graph = AppGraph(InMemorySettingsStore(), InMemoryTokenStore(), service, { }, io = calls)
+        rule.setContent { PpmTheme { PpmApp(graph) } }
+        rule.waitForIdle()
+        field("Service address").performTextInput("https://other.example.org")
+        calls.slow = true
+        rule.onNodeWithText("Check address").performScrollTo().performClick()
+        assert(arrived.await(10, TimeUnit.SECONDS))
+        calls.slow = false
+        rule.waitForIdle()
+        // One check at a time.
+        rule.onNodeWithText("Check address").assertIsNotEnabled()
+        field("Service address").performTextInput(".invalid")
+        rule.waitForIdle()
+        rule.onNodeWithText("Check address").assertIsEnabled()
+        answer.countDown()
+        calls.threads.forEach { it.join(10_000) }
+        rule.waitForIdle()
+        rule.onAllNodes(hasContentDescription("The service answered and is ready.", substring = true), useUnmergedTree = true)
+            .assertCountEquals(0)
+        assertEquals(1, service.requests.count { it.url.endsWith("/_health/ready") })
     }
 
     private fun SemanticsNodeInteraction.performTextClearanceAndInput(text: String) {

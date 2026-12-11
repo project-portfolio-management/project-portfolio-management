@@ -227,6 +227,36 @@ import Testing
         #expect(down.check == .failed(ServerViewModel.unreachable))
     }
 
+    @Test func aReadinessAnswerForAnAddressEditedSinceIsDropped() async {
+        let (startedFirst, signalFirst) = AsyncStream<Void>.makeStream()
+        let (releaseFirst, resumeFirst) = AsyncStream<Void>.makeStream()
+        let transport = ScriptedTransport { _ in
+            signalFirst.yield()
+            var it = releaseFirst.makeAsyncIterator()
+            _ = await it.next()
+            return HTTPResponse(status: 200, body: Data("{}".utf8))
+        }
+        let model = ServerViewModel(app: AppModel(environment: AppEnvironment(transport: transport, store: InMemoryStore())))
+        model.serviceURL = "https://portfolio.example.org"
+        let first = Task { await model.checkAddress() }
+        var started = startedFirst.makeAsyncIterator()
+        _ = await started.next()
+        #expect(model.check == .checking)
+        model.serviceURL = "https://other.example.org"
+        #expect(model.check == .idle)
+        resumeFirst.yield()
+        await first.value
+        #expect(model.check == .idle)
+
+        // An answer still shown is taken away by an edit.
+        let up = ServerViewModel(app: AppModel(environment: AppEnvironment(transport: StubTransport(), store: InMemoryStore())))
+        up.serviceURL = "http://127.0.0.1:5150"
+        await up.checkAddress()
+        #expect(up.check == .ready)
+        up.serviceURL = "http://127.0.0.1:5151"
+        #expect(up.check == .idle)
+    }
+
     @Test func signingInThroughTheBrowser() async throws {
         let provider = ScriptedTransport { request in
             if request.url.path().hasSuffix("openid-configuration") {

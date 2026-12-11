@@ -43,7 +43,20 @@ import kotlinx.coroutines.withContext
 
 class ServerViewModel(private val graph: AppGraph) : ViewModel() {
     private val initial = graph.settings ?: ServerSettings("")
-    var serviceUrl by mutableStateOf(initial.serviceUrl)
+    private var typedUrl by mutableStateOf(initial.serviceUrl)
+
+    /** The address as typed. An edit drops the last check's answer: it was for another address (MA-1.1). */
+    var serviceUrl: String
+        get() = typedUrl
+        set(value) {
+            if (value == typedUrl) return
+            typedUrl = value
+            checks++
+            check = CheckState.None
+        }
+
+    /** Counts checks and edits, so an answer is kept only when nothing has happened since it was asked for. */
+    private var checks = 0
     var issuer by mutableStateOf(initial.issuer)
     var clientId by mutableStateOf(initial.clientId)
     var redirectUri by mutableStateOf(initial.redirectUri)
@@ -79,9 +92,12 @@ class ServerViewModel(private val graph: AppGraph) : ViewModel() {
             problems = listOf("url" to R.string.server_error_url)
             return
         }
+        if (check == CheckState.Checking) return
         check = CheckState.Checking
+        val mine = ++checks
         viewModelScope.launch {
             val result = withContext(graph.io) { ApiClient(url, graph.transport).checkReady() }
+            if (mine != checks) return@launch
             check = when (result) {
                 is ApiResult.Ok -> CheckState.Ready
                 is ApiResult.Failed -> CheckState.Failed(result.error)
@@ -126,7 +142,11 @@ fun ServerScreen(graph: AppGraph, onBack: (() -> Unit)?, onSaved: () -> Unit) {
                 focusRequester = focus["url"],
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
             )
-            OutlinedButton(onClick = vm::checkAddress, modifier = TapTarget) { Text(stringResource(R.string.server_check)) }
+            OutlinedButton(
+                onClick = vm::checkAddress,
+                enabled = vm.check != ServerViewModel.CheckState.Checking,
+                modifier = TapTarget,
+            ) { Text(stringResource(R.string.server_check)) }
             when (val check = vm.check) {
                 ServerViewModel.CheckState.None -> Unit
                 ServerViewModel.CheckState.Checking -> Text(stringResource(R.string.loading))

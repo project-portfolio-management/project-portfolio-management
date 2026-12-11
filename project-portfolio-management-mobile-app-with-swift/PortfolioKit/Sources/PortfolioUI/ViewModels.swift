@@ -21,7 +21,16 @@ public final class ServerViewModel {
         case failed(ErrorPresentation)
     }
 
-    public var serviceURL: String
+    /// The address as typed. An edit drops the last check's answer: it was for another address (MA-1.1).
+    public var serviceURL: String {
+        didSet {
+            guard serviceURL != oldValue else { return }
+            checks += 1
+            check = .idle
+        }
+    }
+    /// Counts checks and edits, so an answer is kept only when nothing has happened since it was asked for.
+    @ObservationIgnored private var checks = 0
     public var issuer: String
     public var clientID: String
     public var redirectURI: String
@@ -94,10 +103,14 @@ public final class ServerViewModel {
             return
         }
         check = .checking
+        checks += 1
+        let mine = checks
         do {
             try await PortfolioClient(baseURL: url, transport: app.environment.transport).checkReady()
+            guard mine == checks else { return }
             check = .ready
         } catch {
+            guard mine == checks else { return }
             check = .failed(ErrorPresentation.of(error, subject: .list) ?? Self.unreachable)
         }
     }

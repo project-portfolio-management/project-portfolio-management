@@ -987,9 +987,17 @@ pub async fn run_sweep(ctx: &AppContext) -> Result<serde_json::Value> {
     .fetch_all(crate::db::pool(ctx))
     .await?;
     let mut deleted = 0usize;
+    let mut kept = 0usize;
     for a in expired {
         if let Some(key) = a.storage_key.clone() {
-            let _ = tokio::task::spawn_blocking(move || Store::from_env().remove(&key)).await;
+            // The key is the only way back to the file: it is cleared once the file is gone (a file already absent
+            // counts), and kept when the removal failed, so the next sweep tries again (AU-94).
+            let removed = tokio::task::spawn_blocking(move || Store::from_env().remove(&key)).await;
+            if !matches!(removed, Ok(Ok(()))) {
+                tracing::error!(artifact = %a.pid, "an expired artifact's file could not be removed; kept for the next sweep");
+                kept += 1;
+                continue;
+            }
         }
         // By id, as the update of the row read above was before SQ-1; no row back is an error, as it was.
         sqlx::query_scalar::<_, i64>(
@@ -1046,6 +1054,7 @@ pub async fn run_sweep(ctx: &AppContext) -> Result<serde_json::Value> {
     .rows_affected();
     Ok(serde_json::json!({
         "artifacts_deleted": deleted,
+        "artifacts_kept": kept,
         "jobs_requeued": requeued,
         "jobs_redispatched": redispatched,
         "job_rows_deleted": job_rows_deleted,

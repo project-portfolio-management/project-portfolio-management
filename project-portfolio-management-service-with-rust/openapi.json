@@ -13425,7 +13425,7 @@
         "parameters": [],
         "responses": {
           "200": {
-            "description": "artifacts_deleted, jobs_requeued, jobs_redispatched, job_rows_deleted"
+            "description": "artifacts_deleted, artifacts_kept (files that could not be removed, left for the next sweep), jobs_requeued, jobs_redispatched, job_rows_deleted"
           },
           "403": {
             "description": "Not an admin"

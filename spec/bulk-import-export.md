@@ -204,7 +204,9 @@ Downloadable as CSV or JSONL, one record per failed row:
 Uploaded sources, exports and error reports are stored as **artifacts**
 under a configurable directory (`PROJECT_PORTFOLIO_MANAGEMENT_BULK_DIR`),
 addressed by id, with a TTL (`..._BULK_TTL_HOURS`, default 24) after which
-a sweep deletes the file and nulls the column; the job row remains.
+a sweep deletes the file and nulls the column; the job row remains. The column
+is nulled only once the file is gone: a removal that fails keeps it, is counted
+`artifacts_kept`, and is tried again by the next sweep (AU-94).
 Downloads are authenticated and re-checked against the caller's right to
 read the job. This is the "artifact store" T-28e's scheduled runs reuse.
 

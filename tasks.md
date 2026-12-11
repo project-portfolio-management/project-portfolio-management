@@ -4650,9 +4650,12 @@ links). Remaining verified items follow:
   **Done 2026-12-10:** migration `20261210000126_bulk_job_dispatched_at` (jobs past `queued` backfilled); `queue_job`
   records it; replay and sweep hand owed jobs over. Test `requests::bulk::a_job_whose_hand_off_failed_is_handed_over_again`
   (red before). Not shown: a real queue failure (the test clears the column).
-- [ ] **AU-94 (S, service) — Artifact retention keeps `storage_key` on removal failure.**
+- [x] **AU-94 (S, service) — Artifact retention keeps `storage_key` on removal failure.**
   In `bulk::run_sweep`: inspect `Store::remove(&key)` and only null `storage_key` and count a deletion on `Ok(Ok(()))`
   (keeping `storage_key` for retry on I/O error).
+  **Done 2026-12-11:** as described, with `artifacts_kept` in the sweep's answer. Test
+  `requests::bulk::an_expired_file_that_cannot_be_removed_keeps_its_key_for_the_next_sweep`. Not done: the unordered
+  `LIMIT 1000` read, which over 1000 unremovable files would fill.
 - [ ] **AU-95 (S, domain) — Column-typed CSV decoding for scalar text, whitespace, and tagged `Custom` statuses.**
   In `domain/src/bulk.rs` (`decode_csv`): decode by column schema so scalar text (`name`, `code`, `owner_org_id`,
   `owner_org_name`, `lead_ref`) preserves outer spaces and JSON-looking text like `[2026]`, while `status` supports

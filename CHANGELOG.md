@@ -18,6 +18,11 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 11 December
 
+- **An expired file that cannot be removed is tried again (AU-94).** The sweep clears an artifact's `storage_key` only
+  once its file is gone; a failed removal keeps the key, is logged and counted `artifacts_kept`. Before, the key was
+  cleared whatever happened, so the file stayed on disk with nothing pointing to it. Request test (a directory stands
+  where the file was). Not done: the sweep still reads 1000 expired artifacts in no order, so more than 1000 that
+  cannot be removed would hold the others back; only the bulk module of the database suite was run for this change.
 - **An import whose visibility lookup fails is refused (AU-86).** `POST /api/plans/import` answers `503` before it
   stores the file or the job, as an export does. Before, a lookup that failed outright answered `500` and left the
   uploaded file stored, and one that failed part-way queued a job that treated every private plan as hidden. Request

@@ -857,3 +857,57 @@ async fn a_job_whose_worker_died_takes_up_after_the_rows_it_recorded() {
     .await;
     unsafe { std::env::remove_var("PROJECT_PORTFOLIO_MANAGEMENT_ARTIFACT_DIR") };
 }
+
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (DB_URL); run with `cargo test -- --ignored`"]
+async fn an_expired_file_that_cannot_be_removed_keeps_its_key_for_the_next_sweep() {
+    use project_portfolio_management::controllers::bulk::run_sweep;
+    super::isolate_search_index();
+    let dir = tempfile::tempdir().expect("tempdir");
+    // SAFETY: `#[serial]` — nothing else runs while this is set.
+    unsafe { std::env::set_var("PROJECT_PORTFOLIO_MANAGEMENT_ARTIFACT_DIR", dir.path()) };
+    let root = dir.path().to_path_buf();
+    request::<App, _, _>(|request, ctx| async move {
+        let db = project_portfolio_management::db::pool(&ctx);
+        let r: Value = request.post("/api/plans/export").json(&json!({ "format": "jsonl" })).await.json();
+        let job: uuid::Uuid = r["job_id"].as_str().unwrap().parse().unwrap();
+        let (artifact, key): (uuid::Uuid, String) = sqlx::query_as(
+            "SELECT a.pid, a.storage_key FROM artifacts a JOIN bulk_jobs j ON j.result_artifact = a.pid WHERE j.pid = $1",
+        )
+        .bind(job)
+        .fetch_one(db)
+        .await
+        .unwrap();
+        sqlx::query("UPDATE artifacts SET expires_at = NOW() - INTERVAL '1 day' WHERE pid = $1")
+            .bind(artifact)
+            .execute(db)
+            .await
+            .unwrap();
+        let stored_key = |db| async move {
+            sqlx::query_scalar::<_, Option<String>>("SELECT storage_key FROM artifacts WHERE pid = $1")
+                .bind(artifact)
+                .fetch_one(db)
+                .await
+                .unwrap()
+        };
+        // The file cannot be removed: a directory with something in it stands where it was (AU-94).
+        let path = root.join(&key);
+        std::fs::remove_file(&path).unwrap();
+        std::fs::create_dir(&path).unwrap();
+        std::fs::write(path.join("held"), b"x").unwrap();
+        let swept = run_sweep(&ctx).await.unwrap();
+        assert!(swept["artifacts_kept"].as_u64().unwrap() >= 1, "{swept}");
+        assert_eq!(stored_key(db).await.as_deref(), Some(key.as_str()), "the key is kept for the retry");
+
+        // Once it can be removed, the next sweep removes it and clears the key.
+        std::fs::remove_dir_all(&path).unwrap();
+        std::fs::write(&path, b"x").unwrap();
+        let swept = run_sweep(&ctx).await.unwrap();
+        assert!(swept["artifacts_deleted"].as_u64().unwrap() >= 1, "{swept}");
+        assert_eq!(stored_key(db).await, None);
+        assert!(!path.exists());
+    })
+    .await;
+    unsafe { std::env::remove_var("PROJECT_PORTFOLIO_MANAGEMENT_ARTIFACT_DIR") };
+}

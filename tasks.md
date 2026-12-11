@@ -4546,7 +4546,10 @@ own corrections.
   sides were not surveyed.
 - [ ] **OA-2 (S) — Cutover screen and director pack show each signature's role, time, evidence digest and staleness.**
 - [ ] **OA-3 (S, owner) — Decide whether co-signers must be different people**; a safety delay is never blocked.
-- [ ] **OA-4 (S, docs) — What free text may hold, and how a mistaken entry is withdrawn** from every copy; rehearse once.
+- [x] **OA-4 (S, docs) — What free text may hold, and how a mistaken entry is withdrawn** from every copy; rehearse once.
+  Done 2026-12-11: `operations/free-text.md` and the rehearsal test `requests::withdrawal` (a plan's name: the record and
+  search are corrected; the audit snapshot keeps the text). Not built: a sanctioned redaction of an audit row that keeps
+  the trail verifiable. Not rehearsed: notifications, director packs, exports, backups, other free-text fields.
 - [x] **OA-5 (S) — A release evidence index**: digest, versions, intended use, CI run, open risks, next review. Done
   2026-12-11: `operations/release-evidence.md`, with the fields and an entry for v0.2.2 read from `gh` and the registry.
   Not done: the attestation was not verified (it needs a registry login); the next review date is the owner's; entries

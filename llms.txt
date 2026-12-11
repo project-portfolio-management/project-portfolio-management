@@ -105,6 +105,7 @@
 - [What stays out of a public repository](operations/public-repository.md): What may be written in this public repository, what stays private, and the identifier scan
 - [Backup and restore](operations/backup-and-restore.md): Database and artifact backup, verified restore, RPO and RTO
 - [Upgrade and migration](operations/upgrade-and-migration.md): Upgrading, migrations and rollback
+- [Free text, and withdrawing a mistaken entry](operations/free-text.md): What free text may hold, where saved text is copied, and how a mistaken entry is withdrawn
 - [Release evidence](operations/release-evidence.md): Per release: commit, image digest, CI and Release runs, intended use, open risks, next review
 - [Runbook](operations/runbook.md): Logs, health, common faults
 - [Alert rules](operations/prometheus/alerts.yml): Prometheus alert rules for the service, with promtool unit tests beside them

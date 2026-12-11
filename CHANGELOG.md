@@ -18,6 +18,13 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 11 December
 
+- **OA-4: free text, and withdrawing a mistaken entry.** `operations/free-text.md` says what free text may not hold
+  (anything about a patient, staff matters beyond work, secrets), lists every copy saved text reaches and whether an edit
+  corrects it, and gives the withdrawal steps. New test `requests::withdrawal::a_mistaken_name_is_withdrawn…` rehearses
+  the first step on a plan's name: the record and search are corrected, and the audit snapshot still holds the text,
+  which the page says. **Not built:** a way to redact an audit row that keeps the integrity check passing; today it is a
+  database operation the controller decides on, and the check then fails. Not rehearsed: notifications, director packs,
+  exports, backups, or any field but a plan's name. Checked: clippy and the new test on PostgreSQL 19. Not re-read.
 - **Corrections from the review of SA-18, OA-5 and OA-6.** The DPIA's processor section named five of the eight outbound
   flows; it now names the identity provider, the virus scanner (whole attachments, plain TCP) and the worker-skills
   service too, and lists the identity provider and the scanner as possible sub-processors. It had said the controller

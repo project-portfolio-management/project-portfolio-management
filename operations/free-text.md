@@ -1,0 +1,56 @@
+# Free text, and withdrawing a mistaken entry (OA-4)
+
+What the free-text fields may hold, where a piece of text is copied once it is saved, and how to withdraw text that should
+never have been typed (a patient's name in a plan's title, a person's health in a risk's note). The rehearsal is a test:
+`tests/requests/withdrawal.rs` runs the first steps below on every database test run and checks which copies the
+correction reaches.
+
+## What free text may hold
+
+Titles, names, notes, descriptions, reasons, comments, lessons and status narratives are about **work**: what a plan,
+task, risk or decision is, and why. They must not hold:
+
+- anything about a patient or a member of the public: no names, initials, ward and bed, dates of birth, NHS or other
+  health numbers, or clinical details. The service is not built or assured to hold clinical data
+  (`operations/release-evidence.md`, intended use);
+- anything about a member of staff beyond their work: no health, absence reasons, disciplinary or grievance matters, or
+  pay (the HR-data rule, `governance/record-of-processing.md`). People are named by reference, not in text;
+- secrets: passwords, keys, tokens, webhook addresses.
+
+The service cannot tell a name from a word, so it does not refuse such text; this rule is the controller's to set and
+teach (DPIA risk 3, `governance/dpia.md`).
+
+## Where saved text is copied
+
+| Copy | Does editing the record correct it? |
+| --- | --- |
+| The record itself | Yes |
+| The search index | Yes, on the same write (rehearsed) |
+| The audit trail's snapshot of each write (`audit_logs`) | **No.** Each row keeps what that write said, sealed by its integrity MAC (rehearsed) |
+| Notifications already created, and any sent by mail or to a chat webhook | **No.** A message can quote a title; one sent out cannot be recalled |
+| An issued director pack | **No.** It is frozen by the database; a reissue leaves the old version readable (DPIA risk 13) |
+| Exports, bulk-job files and a person's data export already downloaded | **No.** They are outside the service once downloaded; bulk files on the server expire with their job |
+| Backups | **No**, until they expire under the backup retention (`operations/backup-and-restore.md`) |
+| Request logs and telemetry | Not affected: they record paths and timings, not bodies |
+
+## Withdrawing a mistaken entry
+
+1. **Edit the record** to remove the text (any person who may edit it). The record and search are corrected at once.
+2. **Tell the controller's information governance lead** what was typed, where, and when: it may be a personal data
+   breach, and whether to report it is theirs to decide, not the service's.
+3. **Find the other copies** from the table: the audit trail of that record (`GET /api/plans/{pid}/audit` as an
+   administrator), notifications that quote it, director packs issued since, exports taken since.
+4. **The audit snapshot.** The service has no way to edit it. Removing the text from an audit row is a database operation
+   the controller must decide on and record: the row's integrity check will then fail
+   (`GET /api/compliance/audit/verify`), which is what it is for, so the record of the decision is what explains it.
+   Not built: a sanctioned redaction that keeps the trail verifiable (for example, a redaction row that the check
+   accepts).
+5. **Mail and chat already sent** are recalled, if at all, in those systems, by their owners.
+6. **Record what was done** in the controller's own incident or breach log.
+
+## Rehearsal
+
+`requests::withdrawal::a_mistaken_name_is_withdrawn_from_the_record_and_search_and_stays_in_the_audit_snapshot` types a
+fictitious name into a plan's name, finds it by search, edits it out, and checks that the record and search no longer hold
+it and that the audit snapshot still does. **Not rehearsed:** steps 2 to 6, notifications, director packs, exports and
+backups; the test covers a plan's name only, not the other free-text fields.

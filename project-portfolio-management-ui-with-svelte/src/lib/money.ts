@@ -121,40 +121,55 @@ export function minorToInput(
   }
 }
 
+/** Marks that set the direction of text and are not part of a number (a right-to-left locale writes one before "-"). */
+const BIDI_MARKS = /[\u200e\u200f\u061c\u202a-\u202e\u2066-\u2069]/g;
+/** Every sign read as minus: the hyphen-minus is what is kept. */
+const MINUS_SIGNS = ["\u2212", "\u2012", "\u2013", "\ufe63", "\uff0d"];
+
 function symbols(locale: string): {
   decimal: string;
   group: string;
+  minus: string;
   digits: string[];
 } {
   let decimal = ".";
   let group = ",";
+  let minus = "-";
   const digits: string[] = [];
   try {
     const nf = new Intl.NumberFormat(locale);
-    for (const p of nf.formatToParts(1234567.5)) {
+    // A negative number, so the locale's own minus sign is among the parts (AU-101).
+    for (const p of nf.formatToParts(-1234567.5)) {
       if (p.type === "decimal") decimal = p.value;
       if (p.type === "group") group = p.value;
+      if (p.type === "minusSign") minus = p.value.replace(BIDI_MARKS, "");
     }
     for (let d = 0; d < 10; d++) digits.push(nf.format(d));
   } catch {
     for (let d = 0; d < 10; d++) digits.push(String(d));
   }
-  return { decimal, group, digits };
+  return { decimal, group, minus, digits };
 }
 
 /**
  * An amount typed in `locale`'s own format to a number of major units, or `null` when it is not a plain
  * number. The locale's decimal mark is the only decimal mark ("1,5" and "1 234,50" in a decimal-comma
- * locale, "1,234.50" in an English one); its group mark and any space are ignored.
+ * locale, "1,234.50" in an English one); its group mark and any space are ignored. A leading minus may be the
+ * locale's own sign or a Unicode one, with or without a direction mark, as the locale itself writes a negative
+ * number (AU-101).
  */
 export function parseAmount(
   text: string,
   locale: string = currentLocale(),
 ): number | null {
-  const { decimal, group, digits } = symbols(locale);
-  let s = text.trim();
+  const { decimal, group, minus, digits } = symbols(locale);
+  let s = text.replace(BIDI_MARKS, "").trim();
   if (s === "") return null;
   s = s.replace(/[\s\u00a0\u202f']/g, "");
+  for (const sign of [minus, ...MINUS_SIGNS]) {
+    if (sign !== "" && sign !== "-" && s.startsWith(sign))
+      s = "-" + s.slice(sign.length);
+  }
   if (group !== decimal && group.trim() !== "") s = s.split(group).join("");
   s = s.split(decimal).join(".");
   s = [...s]

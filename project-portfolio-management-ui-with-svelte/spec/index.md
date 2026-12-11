@@ -364,6 +364,11 @@ takes ISO dates, basis points and fractions. The module is a port of the workfor
 `locale-format.ts` (WPM-T375, WPM-T377) and shares its behaviour; the contact relationship management UI is to format
 the same way (it had no such module on 2026-10-30). PPM adds `formatDayMonth` for chart axes. Gregorian only.
 
+A typed amount (`parseAmount` in `src/lib/money.ts`) reads a negative number as the locale itself writes one: a
+direction mark before the sign (Arabic, Hebrew, Urdu) is ignored, and the locale's own minus sign or a Unicode one
+(U+2212) is read as `-`, so an amount the page shows in an input is one it accepts back (AU-101). A sign after the
+number is not read.
+
 A string that fills a count is a plural group (`<base>_one`, `<base>_other`, and `_zero`, `_two`, `_few`, `_many` where
 a language uses them) chosen by `tn(base, count, values)` with `Intl.PluralRules` in the page's locale, as WPM's `tn`;
 code never picks `_one` with `n === 1`. A locale with no text for a group reads English by English's rules, as for any

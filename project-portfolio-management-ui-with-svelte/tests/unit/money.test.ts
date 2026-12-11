@@ -5,6 +5,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { LOCALES } from "../../src/lib/locales";
 import {
   MINOR_UNITS,
   currencyCode,
@@ -140,6 +141,20 @@ describe("parseAmount and toMinor", () => {
     expect(parseAmount("abc", "en-GB")).toBeNull();
     expect(parseAmount("1.2.3", "en-GB")).toBeNull();
     expect(parseAmount("12 EUR", "en-GB")).toBeNull();
+  });
+  it("reads back a negative amount as every locale writes it (AU-101)", () => {
+    for (const locale of [...LOCALES, "fa", "he", "sv-SE"]) {
+      const shown = minorToInput(-123_450, "EUR", locale);
+      expect([locale, toMinor(shown, "EUR", locale)]).toEqual([
+        locale,
+        -123_450,
+      ]);
+    }
+    expect(parseAmount("\u200e-1234.50", "ar-001")).toBe(-1234.5);
+    expect(parseAmount("\u22121 234,50", "sv-SE")).toBe(-1234.5);
+    expect(parseAmount("-5", "sv-SE")).toBe(-5);
+    expect(parseAmount("5-", "en-GB")).toBeNull();
+    expect(parseAmount("--5", "en-GB")).toBeNull();
   });
   it("scales by the exponent without float error", () => {
     expect(toMinor("1500", "JPY", "en-GB")).toBe(1500);

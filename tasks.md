@@ -4692,7 +4692,7 @@ links). Remaining verified items follow:
 - [x] **AU-100 (S, UI) — Follow `GET /api/reports` cursor pages in `PpmClient.listReports()`.** Done 2026-12-11 (unit test only).
   Use `getPage` + `followPages` in `src/lib/api/ppm.ts` so saved report definitions past #500 are listed and runnable on
   `/reports`.
-- [ ] **AU-101 (S, UI) — Cross-locale negative money parsing in `src/lib/money.ts`.**
+- [x] **AU-101 (S, UI) — Cross-locale negative money parsing in `src/lib/money.ts`.** Done 2026-12-11 (unit test; the CRM and WPM copies of `money.ts` still owe the same fix).
   Inspect `nf.formatToParts(-1234567.5)` in `symbols(locale)`, strip Unicode bidi controls (`\u200e`, `\u061c`, etc.)
   and format literals, and normalize locale/Unicode minus (`\u2212`) to `-` so negative amounts round-trip across all 17
   `LOCALES` (including `ar-001` change-request edits).

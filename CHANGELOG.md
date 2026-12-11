@@ -18,6 +18,11 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 11 December
 
+- **A negative amount is read back in every locale (AU-101).** In Arabic the page writes a negative amount with a
+  direction mark before the sign, and other locales use the Unicode minus; `parseAmount` refused both, so a negative
+  amount shown in an input could not be saved. It now ignores direction marks and reads the locale's or a Unicode
+  minus. Unit test over all 17 locales (fails on the old code). Not done: the same fix in the CRM and WPM copies of
+  `money.ts`, which share this rule; no browser test.
 - **`/reports` lists every saved report (AU-100).** The client read one page of `GET /api/reports` and showed no
   sign of the rest; it now follows the `Link` header to the end (up to 20 pages of 500). Unit test. Not done: no
   browser test with more than one page.

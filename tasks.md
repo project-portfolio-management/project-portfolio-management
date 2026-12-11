@@ -4548,8 +4548,10 @@ own corrections.
 - [ ] **OA-3 (S, owner) — Decide whether co-signers must be different people**; a safety delay is never blocked.
 - [ ] **OA-4 (S, docs) — What free text may hold, and how a mistaken entry is withdrawn** from every copy; rehearse once.
 - [ ] **OA-5 (S) — A release evidence index**: digest, versions, intended use, CI run, open risks, next review.
-- [ ] **OA-6 (S, docs) — Dated corrections to stale assurance statements** (hazard analysis H14 on erasure tests; the
-  versions the DTAC assessment names).
+- [x] **OA-6 (S, docs) — Dated corrections to stale assurance statements** (hazard analysis H14 on erasure tests; the
+  versions the DTAC assessment names). Done 2026-12-11: H14 corrected (the erasure tests `requests::subjects` and
+  `requests::retention` existed when it was written; exit erasure stays a gap), and both documents carry a dated note on
+  the versions they name. Not done: neither document was re-checked against the current code.
 - [ ] **OA-7 (M) — Mutation testing for the domain crate**: changed lines in CI and a weekly full run.
 - [x] **OA-8 (S) — Authentication failures and refusals are counted**, without tokens or personal data, with an alert. Done 2026-12-11: `http_requests_total` is now counted (it never was), and `PpmAuthRefusals` alerts.
 

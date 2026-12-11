@@ -5,6 +5,10 @@ Assessment Criteria, form v2.0, 24 February 2026). It is the answers a manufactu
 repository as it stood on **2026-10-10**, for the **service 0.3.0**, the **matcher library 0.2.0** and the **web
 client 0.1.0**.
 
+*Correction, 2026-12-11 (OA-6):* those were the versions on 2026-10-10. The service was renumbered afterwards, so the
+"0.3.0" named here is an older service than today's 0.2.2, not a newer one; the current versions are in the root
+`AGENTS.md`. The answers have not been re-checked against the current code.
+
 > ⚠️ **This is a self-assessment, written by the maintainer's AI coding assistant, and nobody independent has
 > reviewed it.** It is **not** a submitted DTAC form and does not say the product passes. Every answer cites the
 > file, requirement or test it rests on; where it cannot be answered from the repository, it says

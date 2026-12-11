@@ -5,6 +5,9 @@ follows the shape of [ISO 14971 as scoped on this project](index.md) and is mode
 CRM's `spec/compliance/risk-management.md`. Written on **2026-10-28** for the service 0.2.0, the matcher 0.2.1 and
 the web client 0.2.0.
 
+*Correction, 2026-12-11 (OA-6):* the H14 row said no test of erasure existed; two did (see the row). The versions
+named are those of 28 October; the current ones are in the root `AGENTS.md`.
+
 > ⚠️ **This is not a risk management file, claims no conformity with ISO 14971 or ISO/TR 24971, and invents no
 > severity or probability.** It was written by the maintainer's AI coding assistant; **the standard itself was not
 > read** and nobody has reviewed this against it or against any clinical use. It names hazards a care use would add
@@ -46,7 +49,7 @@ the web client 0.2.0.
 | H11 | The data is **unavailable or lost** | A record cannot be read when it is needed | Backup and restore are in the [runbook](../../../operations/runbook.md); CI runs a restore drill that runs the whole test suite against a restored copy (`scripts/restore-test.sh`). **No clinical availability target exists** | Implemented for restore; the target is **Deployer**; **Gap** for any clinical target |
 | H12 | A **software change breaks a control** unnoticed | Any of the above | CI runs fmt, clippy `-D warnings`, unit, database, restore, UI, axe and security scans on every push, and changes are spec, code and test together ([AGENTS.md](../../../AGENTS.md)). A clinical change-control process is not supplied | Implemented; clinical change control is **Deployer** |
 | H13 | **Clinical use goes unnoticed** | Every hazard above, with nobody having assessed it | Nothing detects or warns. The maintainer receives no telemetry and has no access to any deployment | **Gap** |
-| H14 | **Personal data kept longer than needed**, or erased while still needed | A record needed for a dispute is gone, or kept without cause | A [retention schedule](../../../governance/retention-schedule.md) and a personal-data inventory with a test (`tests/personal_data_inventory.rs`) exist. **I did not find a test of erasure itself** | Partly; erasure is a **Gap** |
+| H14 | **Personal data kept longer than needed**, or erased while still needed | A record needed for a dispute is gone, or kept without cause | A [retention schedule](../../../governance/retention-schedule.md) and a personal-data inventory with a test (`tests/personal_data_inventory.rs`) exist. **I did not find a test of erasure itself** (*corrected 2026-12-11:* there was one: `requests::subjects` exports a person and pseudonymises them everywhere, or deletes them where the deployment chooses, and checks nobody else is touched; `requests::retention` purges only what is past its period. Both date from 2026-10-10) | Partly; erasure of a person is tested, erasure of a whole deployment at exit is a **Gap** (SA-R11) |
 
 ## 4. Risks the controls themselves create
 

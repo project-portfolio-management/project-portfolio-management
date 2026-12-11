@@ -18,6 +18,10 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 11 December
 
+- **OA-6: dated corrections to two assurance documents.** The ISO 14971 hazard analysis said no test of erasure existed
+  (H14); `requests::subjects` and `requests::retention` did, from 2026-10-10. The row now says so, and keeps exit erasure
+  as the gap (SA-R11). The DTAC assessment names "service 0.3.0", true on its date but older than today's 0.2.2 after a
+  renumbering; a dated note says so. Not done: neither document was re-checked against the current code.
 - **Fix: OA-9's wait is listed in the fixed-pause census.** The full suite at `b2161ce2` failed
   `no_fixed_pauses::every_sleep_in_the_tests_is_listed…`: `d7623697` added a sleep to `requests/status_evidence.rs`
   and ran only that module. The sleep is the step of a loop that re-reads the clock until the last two minutes before

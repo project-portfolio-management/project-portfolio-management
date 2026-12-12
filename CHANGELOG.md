@@ -18,6 +18,20 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 12 December
 
+- **Time to value's percentiles and an exact payback now follow the spec.** Found by the mutation work of shard
+  15/16 (0a0267d0).
+  - **Time to value.** `value::percentile` took `floor(p × n)` as a 0-based index, so with an even count it
+    reported the value above the nearest rank: P50 of four values was the 3rd, not the 2nd. It now uses
+    `ceil(p × n)`, 1-indexed, as the spec and the cycle-time and schedule-risk percentiles do. P50 and P85 of an odd
+    count are unchanged.
+  - **Payback.** A payback that ends exactly at a period's end read as one basis point short, for example 0 periods
+    and 9,999 instead of 1 and 0. It is now whole periods; no verdict changes, because a fraction already counted
+    as past a limit only when the periods equalled it.
+  - **Spec.** `spec/13-tasks.md` (T-22) and `spec/learning-economics.md` say both rules.
+
+  Checked: the domain tests (new cases: an even count's P50 and P75, two exact paybacks), clippy and fmt. Not done:
+  the value-realization request suite was not re-run; its one time-to-value case has a single observation, which
+  both rules answer alike. AU-108 and AU-109 are unchanged.
 - **OA-7: shard 15/16's 48 survivors closed, but one. Every shard has now been run and read.**
   - **Value and viability (22 of 23).** New tests are checked against hand-computed values:
     - present value rounding half away from zero at each period;

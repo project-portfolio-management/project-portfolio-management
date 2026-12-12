@@ -197,11 +197,14 @@ pub fn percentile(values: &[i64], percentile_basis_points: i64) -> Option<i64> {
     let mut sorted = values.to_vec();
     sorted.sort_unstable();
     let count = i64::try_from(sorted.len()).ok()?;
-    let rank = percentile_basis_points
+    // Nearest rank, `ceil(p × n)`, 1-indexed; P0 is the smallest value.
+    let rank = (percentile_basis_points
         .clamp(0, BASIS_POINTS)
         .checked_mul(count)?
+        + BASIS_POINTS
+        - 1)
         / BASIS_POINTS;
-    let index = usize::try_from(rank.clamp(0, count - 1)).ok()?;
+    let index = usize::try_from((rank - 1).clamp(0, count - 1)).ok()?;
     sorted.get(index).copied()
 }
 
@@ -441,6 +444,10 @@ mod tests {
         // P100: nearest rank ceil(1.00 * 5) = 5, the largest value; P0 is the smallest.
         assert_eq!(percentile(&days, 10_000), Some(100));
         assert_eq!(percentile(&days, 0), Some(10));
+        // An even count: P50 of four is the 2nd value (ceil(0.5 × 4) = 2), not the 3rd; P75 the 3rd.
+        assert_eq!(percentile(&[40, 10, 30, 20], 5_000), Some(20));
+        assert_eq!(percentile(&[40, 10, 30, 20], 7_500), Some(30));
+        assert_eq!(percentile(&[40, 10, 30, 20], 7_501), Some(40));
         // Every answer is a member of the input.
         assert!(days.contains(&percentile(&days, 5_000).unwrap()));
     }

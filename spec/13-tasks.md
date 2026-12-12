@@ -328,7 +328,8 @@ described manual check confirms it. Split tasks too big for one PR
   - `approved_at` has no update path, and a **second first-measurable
     value point is refused by a partial unique index** — the
     Time-to-Value clock stops once.
-  - Time to Value is a **distribution** (nearest-rank p50/p85), never a
+  - Time to Value is a **distribution** (nearest-rank p50/p85, `ceil(p × n)`, 1-indexed, as the cycle-time
+    percentiles), never a
     mean.
   - Adoption refuses a zero denominator **at write**, and stores its own
     `definition` and `window_days` — "active user" is the term most

@@ -105,10 +105,16 @@ fn crossing(before: i128, flow: i128, period: u32, last_out: u32) -> Option<Payb
     let fraction = need * BP / flow;
     // `period > last_out` (the caller checks), so this is at least zero; `None` would be a broken contract (RCA-P-9).
     let whole = period.checked_sub(last_out)?.checked_sub(1)?;
-    let fraction_bp = u32::try_from(fraction).unwrap_or(0).min(9_999);
+    // `need <= flow`, so the fraction is at most a whole period; a whole one is the next period, exactly.
+    if fraction >= BP {
+        return Some(Payback {
+            periods: whole.checked_add(1)?,
+            fraction_bp: 0,
+        });
+    }
     Some(Payback {
         periods: whole,
-        fraction_bp,
+        fraction_bp: u32::try_from(fraction).ok()?,
     })
 }
 
@@ -353,5 +359,31 @@ mod tests {
         let a = assess(&[flow(0, -1000), flow(1, 600), flow(2, 600)], 500, None);
         let b = assess(&[flow(2, 600), flow(0, -1000), flow(1, 600)], 500, None);
         assert_eq!(a, b);
+    }
+
+    /// A total that reaches zero exactly at a period's end is that many whole periods, not one short by a basis point.
+    #[test]
+    fn an_exact_payback_is_whole_periods() {
+        let one = assess(&[flow(0, -100), flow(1, 100), flow(2, 100)], 0, Some(1));
+        assert_eq!(
+            one.payback,
+            Some(Payback {
+                periods: 1,
+                fraction_bp: 0
+            })
+        );
+        assert_eq!(one.verdict, Verdict::Viable);
+        let two = assess(
+            &[flow(0, -100), flow(1, 50), flow(2, 50), flow(3, 50)],
+            0,
+            None,
+        );
+        assert_eq!(
+            two.payback,
+            Some(Payback {
+                periods: 2,
+                fraction_bp: 0
+            })
+        );
     }
 }

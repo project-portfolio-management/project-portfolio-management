@@ -65,18 +65,17 @@ pub fn check_move(
     };
 
     let (a, b) = (from.ordinal(), to.ordinal());
-    if a == b {
-        return Err(Refusal::NoChange);
-    }
-    if b > a {
-        if b - a > 1 {
+    match b.cmp(&a) {
+        std::cmp::Ordering::Equal => return Err(Refusal::NoChange),
+        std::cmp::Ordering::Greater if b - a > 1 => {
             // Name the first phase jumped over, not merely "too far".
             let skipped = PlanPhase::ALL[a + 1];
             return Err(Refusal::SkippedPhase {
                 skipped: skipped.token().to_string(),
             });
         }
-        return Ok(());
+        std::cmp::Ordering::Greater => return Ok(()),
+        std::cmp::Ordering::Less => {}
     }
     // Backward: permitted, but never silently. A plan returning from
     // Executing to Planning is re-planning, which is normal and worth
@@ -325,5 +324,12 @@ mod tests {
         let empty = durations(&[], 0).expect("fits");
         assert_eq!(empty.len(), 5);
         assert!(empty.iter().all(|r| r.ms == 0 && !r.current));
+    }
+
+    #[test]
+    fn every_single_step_forward_is_allowed() {
+        for pair in PlanPhase::ALL.windows(2) {
+            assert_eq!(check_move(Some(pair[0]), pair[1], None), Ok(()), "{pair:?}");
+        }
     }
 }

@@ -102,4 +102,12 @@ mod tests {
             .collect();
         assert!(normalize_members(&many).is_err());
     }
+
+    #[test]
+    fn exactly_the_member_limit_is_allowed() {
+        let full: Vec<String> = (0..MAX_MEMBERS as u128)
+            .map(|n| uuid::Uuid::from_u128(n + 1).to_string())
+            .collect();
+        assert_eq!(normalize_members(&full).unwrap().len(), MAX_MEMBERS);
+    }
 }

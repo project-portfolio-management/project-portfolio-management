@@ -764,4 +764,85 @@ mod tests {
         assert!(z.unplanned, "time with no allocation is listed");
         assert_eq!((z.planned_minutes, z.actual_minutes), (0, Some(90)));
     }
+
+    #[test]
+    fn placeholders_days_and_grains_are_read_exactly() {
+        assert!(is_placeholder("placeholder:dev-1"));
+        assert!(!is_placeholder("person:a"));
+        assert_eq!(week()[0].days(), 7);
+        let one = Period {
+            from: d(2026, 10, 5),
+            to: d(2026, 10, 5),
+        };
+        assert_eq!(one.days(), 1);
+        assert_eq!(Grain::parse("week"), Some(Grain::Week));
+        assert_eq!(Grain::parse("month"), Some(Grain::Month));
+        assert_eq!(Grain::parse("day"), None);
+    }
+
+    #[test]
+    fn window_limits_sit_exactly_at_their_bounds() {
+        // A one-day window is one period, not a reversed window.
+        assert_eq!(
+            periods(d(2026, 10, 5), d(2026, 10, 5), Grain::Week)
+                .unwrap()
+                .len(),
+            1
+        );
+        // Exactly MAX_PERIODS weeks is allowed; one more is not.
+        let start = d(2026, 10, 5);
+        let last = start.plus_days(7 * 120 - 1).unwrap();
+        assert_eq!(
+            periods(start, last, Grain::Week).unwrap().len(),
+            MAX_PERIODS
+        );
+        let over = periods(start, last.plus_days(1).unwrap(), Grain::Week).unwrap_err();
+        assert!(over.contains("periods"), "{over}");
+        // A span of exactly MAX_DAYS passes the day check (and fails on months); one more day fails it.
+        let from = d(2020, 1, 1);
+        let at = periods(from, from.plus_days(MAX_DAYS).unwrap(), Grain::Month).unwrap_err();
+        assert!(at.contains("periods"), "{at}");
+        let past = periods(from, from.plus_days(MAX_DAYS + 1).unwrap(), Grain::Month).unwrap_err();
+        assert!(past.contains("ten years"), "{past}");
+    }
+
+    #[test]
+    fn placeholder_total_and_supply_only_rows_are_kept() {
+        let allocs = [
+            alloc(1, None, Some("dev"), 100),
+            alloc(1, None, Some("dev"), 50),
+            alloc(1, Some("person:a"), Some("dev"), 30),
+        ];
+        let p = plan(
+            &week(),
+            &allocs,
+            &[person("person:q", Some("qa"))],
+            GroupBy::Role,
+        );
+        assert_eq!(p.periods[0].total_placeholder_percent_days, 7 * 150);
+        let keys: Vec<&str> = p.periods[0].rows.iter().map(|r| r.key.as_str()).collect();
+        assert_eq!(
+            keys,
+            vec!["dev", "qa"],
+            "a row with supply only still names its role"
+        );
+    }
+
+    #[test]
+    fn planned_time_with_nothing_recorded_is_not_unplanned() {
+        let any: HashSet<(Uuid, String)> = HashSet::new();
+        let allocs = [alloc(1, Some("person:a"), Some("dev"), 100)];
+        let rows = hours(
+            d(2026, 10, 5),
+            d(2026, 10, 11),
+            &allocs,
+            &any,
+            &[],
+            mon_fri,
+            480,
+        );
+        assert_eq!(rows.len(), 1);
+        assert!(!rows[0].unplanned);
+        assert_eq!(rows[0].actual_minutes, None);
+    }
 }

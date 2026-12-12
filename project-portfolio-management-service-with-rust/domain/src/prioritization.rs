@@ -554,4 +554,75 @@ mod tests {
         assert_eq!(band(Some(MEDIUM_BAND - 0.1)), "low");
         assert_eq!(band(None), "unscored");
     }
+
+    #[test]
+    fn each_fact_normalizes_to_its_documented_share() {
+        let raw = |facts: ScoreFacts, name: &str| normalize(name, &facts).expect("present");
+        let half = [
+            (
+                raw(
+                    ScoreFacts {
+                        roi_basis_points: Some(ROI_FULL_MARKS_BP / 2),
+                        ..ScoreFacts::default()
+                    },
+                    "roi",
+                ),
+                0.5,
+            ),
+            (
+                raw(
+                    ScoreFacts {
+                        objective_weight: Some(50),
+                        ..ScoreFacts::default()
+                    },
+                    "strategic_alignment",
+                ),
+                0.5,
+            ),
+            (
+                raw(
+                    ScoreFacts {
+                        review_score: Some(50),
+                        ..ScoreFacts::default()
+                    },
+                    "expert_review",
+                ),
+                0.5,
+            ),
+            (
+                raw(
+                    ScoreFacts {
+                        votes: Some(VOTES_FULL_MARKS / 2),
+                        ..ScoreFacts::default()
+                    },
+                    "demand",
+                ),
+                0.5,
+            ),
+            (
+                raw(
+                    ScoreFacts {
+                        days_since_update: Some(STALE_DAYS / 2),
+                        ..ScoreFacts::default()
+                    },
+                    "momentum",
+                ),
+                0.5,
+            ),
+        ];
+        for (got, want) in half {
+            assert!(approx(got, want), "{got} != {want}");
+        }
+        let band = |b: &str| {
+            raw(
+                ScoreFacts {
+                    moscow_band: Some(b.to_string()),
+                    ..ScoreFacts::default()
+                },
+                "priority",
+            )
+        };
+        assert!(approx(band("should"), 2.0 / 3.0), "{}", band("should"));
+        assert!(approx(band("could"), 1.0 / 3.0), "{}", band("could"));
+    }
 }

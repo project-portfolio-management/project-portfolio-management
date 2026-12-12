@@ -175,4 +175,12 @@ mod tests {
             "in start order"
         );
     }
+
+    #[test]
+    fn a_slot_of_exactly_twelve_hours_is_allowed_and_a_last_clash_is_kept() {
+        assert!(slot_problems(at(0, 0), at(12, 0)).is_empty());
+        assert!(!slot_problems(at(0, 0), at(12, 1)).is_empty());
+        let only = clashes(&[span(1, (9, 0), (10, 0)), span(2, (9, 30), (11, 0))]);
+        assert_eq!(only, [vec![Uuid::from_u128(1), Uuid::from_u128(2)]]);
+    }
 }

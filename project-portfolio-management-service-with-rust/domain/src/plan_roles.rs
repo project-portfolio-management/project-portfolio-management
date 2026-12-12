@@ -234,4 +234,13 @@ mod tests {
         let asked = ["issue_add".to_string(), "fly".to_string()];
         assert_eq!(unknown_permissions(&asked), ["fly"]);
     }
+
+    #[test]
+    fn a_held_role_counts_only_when_the_catalogue_lists_it() {
+        let catalogue = [role("lead", &[ISSUE_EDIT], false)];
+        let lead = standing(false, &[], Some(ME), &[member(ME, "lead")], &catalogue);
+        assert_eq!(lead.roles, ["lead"]);
+        let ghost = standing(false, &[], Some(ME), &[member(ME, "ghost")], &catalogue);
+        assert!(ghost.roles.is_empty());
+    }
 }

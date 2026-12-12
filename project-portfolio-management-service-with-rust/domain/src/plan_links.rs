@@ -343,4 +343,57 @@ mod tests {
         );
         assert_eq!(host_of("http://localhost/x"), "localhost");
     }
+
+    #[test]
+    fn each_hosted_system_is_held_to_its_own_domain() {
+        for (system, url) in [
+            ("asana", "https://app.asana.com/0/1"),
+            ("linear", "https://linear.app/team/issue/T-1"),
+            ("monday", "https://acme.monday.com/boards/1"),
+            ("clickup", "https://app.clickup.com/t/1"),
+            ("azure_devops", "https://dev.azure.com/org/project"),
+            ("azure_devops", "https://org.visualstudio.com/project"),
+        ] {
+            assert!(
+                problems("tracker", url, "x", Some(system), None).is_empty(),
+                "{system} {url}"
+            );
+            let elsewhere = problems("tracker", "https://trello.com/b/1", "x", Some(system), None);
+            assert_eq!(elsewhere.len(), 1, "{system} on trello.com");
+        }
+    }
+
+    #[test]
+    fn every_link_limit_is_inclusive() {
+        let id = |n: usize| "i".repeat(n);
+        let with_id = |s: &str| {
+            problems(
+                "ticket",
+                "https://trello.com/c/1",
+                "x",
+                Some("trello"),
+                Some(s),
+            )
+        };
+        assert!(with_id(&id(MAX_EXTERNAL_ID)).is_empty());
+        assert_eq!(with_id(&id(MAX_EXTERNAL_ID + 1)).len(), 1);
+        let url = |n: usize| format!("https://x.com/{}", "a".repeat(n - "https://x.com/".len()));
+        assert!(problems("docs", &url(MAX_URL), "x", None, None).is_empty());
+        assert_eq!(
+            problems("docs", &url(MAX_URL + 1), "x", None, None).len(),
+            1
+        );
+        assert!(problems("docs", "https://x.com", &"l".repeat(MAX_LABEL), None, None).is_empty());
+        assert_eq!(
+            problems(
+                "docs",
+                "https://x.com",
+                &"l".repeat(MAX_LABEL + 1),
+                None,
+                None
+            )
+            .len(),
+            1
+        );
+    }
 }

@@ -18,6 +18,23 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 12 December
 
+- **OA-7: shard 10/16's 46 survivors closed.** New tests:
+  - Portfolio resources: placeholders, period days and grains are read exactly; each window limit sits at its bound
+    (120 weeks allowed, 121 refused; a span of exactly the day limit fails on its period count); the placeholder
+    total is added up; a role with supply and no demand keeps its key; planned time with nothing recorded is not
+    "unplanned".
+  - Prioritization: each fact normalizes to its documented share ("should" is 2/3, "could" 1/3).
+  - Plan links: each hosted tracker (Asana, Linear, Monday, ClickUp, Azure DevOps) is held to its own domain; the
+    external id, URL and label limits are inclusive.
+  - Phase moves: every single step forward is allowed (one from the second phase on was untested). Plan members,
+    planner slots (exactly 12 hours), process steps and titles: each limit is inclusive; a clash in the last group
+    of slots is kept; a held plan role counts only when the catalogue lists it.
+
+  One behaviour-keeping rewrite: `phase::check_move` matches on the ordering of the two phases, so the `>` that
+  could not differ from `>=` (equal phases are refused just before) is gone.
+
+  Checked: clippy, fmt, the workspace's lib tests, `--test main`, and `cargo mutants` on every changed file (none
+  missed), one mutation run at a time. Not done: five shards; the database suites were not re-run (domain only).
 - **From the review of 8d339bbb.** The notifications test now has a daily group with one member read and one
   unread, so it tells "any member unread" from "all members unread" (its single-member items could not; checked by
   making that change by hand, which fails it). The review confirmed the `GROUPS` table lists the same 89 groups

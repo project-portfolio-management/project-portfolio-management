@@ -268,4 +268,15 @@ mod tests {
             assert!(Status::is_final(s.token()));
         }
     }
+
+    #[test]
+    fn the_step_and_title_limits_are_inclusive() {
+        assert!(problems(&vec![step(Kind::Notify, "a"); MAX_STEPS]).is_empty());
+        let titled = |n: usize| Step {
+            title: "t".repeat(n),
+            ..step(Kind::Todo, "a")
+        };
+        assert!(problems(&[titled(200)]).is_empty());
+        assert_eq!(problems(&[titled(201)]).len(), 1);
+    }
 }

@@ -18,6 +18,11 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 12 December
 
+- **From the review of 656f4d03.** The triangular and PERT tests held their means to a share of the mean, which
+  includes the offset, so a sampler shifted by a fifth of a day would have passed; they now allow six standard errors
+  of the mean. The shard 12/16 entry no longer says `d * d` and `powi(2)` are guaranteed identical (Rust does not
+  promise it; they are in practice). The review recomputed every theoretical value and confirmed the rewrites and
+  the exclusion's three matches. Not done: no other change.
 - **OA-7: shard 12/16's 102 survivors closed.** 98 were in the schedule risk engine (Monte Carlo): no test checked
   that its samplers draw from the distributions they claim, so a wrong normal or gamma sampler, triangular or PERT
   draw, or correlation would have passed. New seeded tests compare sample statistics with theory: the normal
@@ -32,7 +37,8 @@ It is pre-1.0; the first release cut from the root release workflow is
 
   Three behaviour-keeping rewrites: the simulation takes the default CPM options (it never reads near-critical
   results); a milestone's duration is taken by the `p <= o` test alone (its spread is always zero); correlation
-  computes each deviation once (`d * d` is what `powi(2)` computes). One exclusion, with its reason, covers three
+  computes each deviation once (`d * d`, which is what `powi(2)` computes in practice; Rust leaves `powi`'s
+  precision unspecified, and the result is rounded to two places). One exclusion, with its reason, covers three
   comparisons that differ only when a continuous draw equals its bound exactly.
 
   Checked: clippy, fmt, the workspace's lib tests, `--test main`, and `cargo mutants` on both files (372 tested,

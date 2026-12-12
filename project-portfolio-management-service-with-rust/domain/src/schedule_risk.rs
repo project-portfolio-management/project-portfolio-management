@@ -971,7 +971,8 @@ mod tests {
             let (mean, var) = moments(100_000, || {
                 draw(&mut rng, o, m, p, Distribution::Triangular)
             });
-            near(mean, want_mean, 0.02 * want_mean.max(1.0), "mean");
+            // Six standard errors of the mean, whatever the offset `o`.
+            near(mean, want_mean, 6.0 * (want_var / 100_000.0).sqrt(), "mean");
             near(var, want_var, 0.04 * want_var, "variance");
             let mut rng = Rng::new(22);
             let below = share_below(100_000, m, || {
@@ -995,7 +996,7 @@ mod tests {
             let want_var = (want_mean - o) * (p - want_mean) / 7.0;
             let mut rng = Rng::new(31);
             let (mean, var) = moments(50_000, || draw(&mut rng, o, m, p, Distribution::Pert));
-            near(mean, want_mean, 0.02 * want_mean, "mean");
+            near(mean, want_mean, 6.0 * (want_var / 50_000.0).sqrt(), "mean");
             near(var, want_var, 0.05 * want_var, "variance");
             let mut rng = Rng::new(32);
             assert!((0..10_000).all(|_| {

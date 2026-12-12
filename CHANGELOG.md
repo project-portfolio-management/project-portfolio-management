@@ -18,6 +18,9 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 12 December
 
+- **From the review of 1b80ddbf.** The shard 7/16 records now agree with the code: three rewrites and one exclusion
+  (CHANGELOG, `tasks.md`), and `BENCHMARKS.md` lists shard 7's rewrites and counts five excluded mutants. The review
+  confirmed that each rewrite keeps behaviour for every input. Not done: no code changed.
 - **OA-7: shard 7/16's 41 survivors closed.** New tests:
   - Issues: every length limit (title, description, resolution, label count and length) is inclusive; a quarter is
     92 days.
@@ -35,8 +38,9 @@ It is pre-1.0; the first release cut from the root release workflow is
   ever displaced), and "moved" means its start changed (a later planned start can only move it later). The
   `cost_risk` exclusion for a draw equal to the probability now also names `joint_risk`, which draws the same way.
 
-  Checked: clippy, the touched modules' tests, and `cargo mutants` on every changed function (195 tested, none
-  missed but the two equivalents above, then 90 of 90 after the rewrite), with `--timeout 120`: two mutation runs at
+  Checked: clippy, the touched modules' tests, and `cargo mutants` on every changed function (195 tested,
+  two missed: the `moved` comparison and the `joint_risk` draw, closed by the last rewrite and the exclusion; then
+  90 of 90 caught), with `--timeout 120`: two mutation runs at
   once timed out at the default. Not done: eight shards; the database suites were not re-run (domain only).
 - **From the review of d48d96a4.** `guests::Attempt::Own` no longer claims a guest gets `/api/whoami` (no such route
   is mounted, and `/api/plans/whoami` is denied first; AU-104). AU-104 says why it is listed in full while other

@@ -364,4 +364,47 @@ mod tests {
             "lines planned beyond the allocation"
         );
     }
+
+    #[test]
+    fn a_doubled_quote_is_a_quote_and_the_limits_are_inclusive() {
+        let rows = parse("cost_code,amount_minor,currency\n\"CC \"\"A\"\"\",1,GBP\n").unwrap();
+        assert_eq!(rows[0].cost_code, "CC \"A\"");
+        let code = |n: usize| format!("cost_code,amount_minor,currency\n{},1,GBP\n", "c".repeat(n));
+        assert!(parse(&code(60)).is_ok());
+        assert!(parse(&code(61)).is_err());
+        let many = |n: usize| {
+            use std::fmt::Write;
+            (0..n).fold(
+                String::from("cost_code,amount_minor,currency\n"),
+                |mut s, i| {
+                    writeln!(s, "C{i},1,GBP").unwrap();
+                    s
+                },
+            )
+        };
+        assert_eq!(parse(&many(MAX_ROWS)).unwrap().len(), MAX_ROWS);
+        assert!(parse(&many(MAX_ROWS + 1)).unwrap_err()[0].contains("split the file"));
+    }
+
+    #[test]
+    fn rows_of_one_code_are_added_up() {
+        let l = line("GBP", 700);
+        let map = HashMap::from([("cc-1".to_string(), l)]);
+        let row = |amount| Row {
+            line: 2,
+            cost_code: "CC-1".into(),
+            amount_minor: amount,
+            currency: "GBP".into(),
+        };
+        let r = reconcile(&[row(500), row(200)], &map);
+        assert_eq!(
+            (
+                r.matched[0].ledger_minor,
+                r.matched[0].rows,
+                r.matched[0].difference_minor
+            ),
+            (700, 2, 0)
+        );
+        assert!(r.reconciled);
+    }
 }

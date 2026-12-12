@@ -18,6 +18,26 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 12 December
 
+- **OA-7: shard 7/16's 41 survivors closed.** New tests:
+  - Issues: every length limit (title, description, resolution, label count and length) is inclusive; a quarter is
+    92 days.
+  - Ledger import: a doubled quote inside a quoted field is a quote; the 60-character cost code and the 5,000-row
+    limit are inclusive; rows of one code are added up.
+  - Joint cost and schedule risk: the work cap counts cost events and allows exactly the cap; certain and impossible
+    cost risks give exact means; a line with a spread is drawn.
+  - Leveling: runs split on a gap or a change of demand; background load outside its dates does not count; a delay
+    into negative float or a hard conflict is refused, and one that spends all the float is allowed; the search stops
+    at its iteration limit (3,000 runs, 3,001 truncates); the task that does not fit moves, not a smaller one after it.
+
+  Three behaviour-keeping rewrites remove equivalent mutants: `issues::times_after` no longer repeats the
+  `done`/terminal test it makes again below; leveling's trial run uses the default CPM options (it never reads the
+  near-critical flag it switched off); leveling takes the last displaced task directly (only a task that may move is
+  ever displaced), and "moved" means its start changed (a later planned start can only move it later). The
+  `cost_risk` exclusion for a draw equal to the probability now also names `joint_risk`, which draws the same way.
+
+  Checked: clippy, the touched modules' tests, and `cargo mutants` on every changed function (195 tested, none
+  missed but the two equivalents above, then 90 of 90 after the rewrite), with `--timeout 120`: two mutation runs at
+  once timed out at the default. Not done: eight shards; the database suites were not re-run (domain only).
 - **From the review of d48d96a4.** `guests::Attempt::Own` no longer claims a guest gets `/api/whoami` (no such route
   is mounted, and `/api/plans/whoami` is denied first; AU-104). AU-104 says why it is listed in full while other
   authorization items in its section are private: it fails closed. The shard 6/16 entry now lists every test run.

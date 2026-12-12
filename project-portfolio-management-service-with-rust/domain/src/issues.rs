@@ -201,8 +201,9 @@ pub fn times_after(
     now: Timestamp,
 ) -> Times {
     let crossed_ack = to.category != "todo" && from.is_none_or(|f| f.category == "todo");
-    let crossed_done = is_done(to.category) && !from.is_some_and(|f| is_done(f.category));
-    let crossed_terminal = to.terminal && !from.is_some_and(|f| f.terminal);
+    // Whether the move came from outside `done` / a terminal state; each is read below only when `to` is inside it.
+    let crossed_done = !from.is_some_and(|f| is_done(f.category));
+    let crossed_terminal = !from.is_some_and(|f| f.terminal);
     Times {
         acknowledged_at: before.acknowledged_at.or(crossed_ack.then_some(now)),
         resolved_at: if is_done(to.category) {
@@ -481,5 +482,46 @@ mod tests {
     fn severity_sorts_critical_highest() {
         assert!(severity_rank("critical") > severity_rank("high"));
         assert!(severity_rank("low") < severity_rank("med"));
+    }
+
+    #[test]
+    fn every_issue_limit_is_inclusive() {
+        let title = "t".repeat(TITLE_MAX);
+        let text = "d".repeat(TEXT_MAX);
+        let fine = Draft {
+            title: &title,
+            description: Some(&text),
+            resolution: Some(&text),
+            due_date: Some(draft().raised_on),
+            occurred_at: Some(draft().now),
+            detected_at: Some(draft().now),
+            ..draft()
+        };
+        assert!(problems(&fine).is_empty(), "{:?}", problems(&fine));
+        let (title_over, text_over) = ("t".repeat(TITLE_MAX + 1), "d".repeat(TEXT_MAX + 1));
+        let over = Draft {
+            title: &title_over,
+            description: Some(&text_over),
+            resolution: Some(&text_over),
+            ..draft()
+        };
+        assert_eq!(problems(&over).len(), 3, "{:?}", problems(&over));
+        let labels = |n: usize, len: usize| -> std::collections::BTreeMap<String, String> {
+            (0..n)
+                .map(|i| {
+                    let code: String = [
+                        b'a' + u8::try_from(i / 26).unwrap(),
+                        b'a' + u8::try_from(i % 26).unwrap(),
+                    ]
+                    .map(char::from)
+                    .iter()
+                    .collect();
+                    (code, "x".repeat(len))
+                })
+                .collect()
+        };
+        assert!(label_problems(&labels(LABELS_MAX, LABEL_MAX)).is_empty());
+        assert_eq!(label_problems(&labels(LABELS_MAX + 1, 1)).len(), 1);
+        assert_eq!(label_problems(&labels(1, LABEL_MAX + 1)).len(), 1);
     }
 }

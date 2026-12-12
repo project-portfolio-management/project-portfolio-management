@@ -628,8 +628,9 @@ test of the domain crate can reach it.
 | 2026-12-12 | same | `--shard 4/16 --jobs 4` (`delivery_confidence.rs` to `earned_value.rs`) | 387 | 292 | **50** | 20 min (12 timeouts, 33 unviable) |
 | 2026-12-12 | same | `--shard 5/16 --jobs 4` (`earned_value.rs` to `exceptions_digest.rs`) | 387 | 326 | **35** | 17 min (0 timeouts, 26 unviable) |
 | 2026-12-12 | same | `--shard 6/16 --jobs 4` (`exceptions_digest.rs` to `guests.rs`) | 387 | 318 | **39** | 21 min (13 timeouts, 17 unviable) |
+| 2026-12-12 | same | `--shard 7/16 --jobs 4` (`issues.rs` to `leveling.rs`) | 386 | 319 | **41** | 20 min (3 timeouts, 23 unviable) |
 
-**Seven slices, not a baseline.** Every survivor of the seven shards has been read one by one. Nearly all were real gaps,
+**Eight slices, not a baseline.** Every survivor of the eight shards has been read one by one. Nearly all were real gaps,
 now caught by a new test. Where no input could tell a mutant apart, the code was rewritten so that mutant no longer
 exists (the CSV parser's record test; three acyclic-only pieces of the critical chain; the drum's delay filter; three in earned value and EVM), or, for four mutants (two in
 shard 2, one each in shards 3 and 6), it was excluded by name in `.cargo/mutants.toml` with its reason. The slices are

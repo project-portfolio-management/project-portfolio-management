@@ -3,7 +3,7 @@
 # `mutants-domain` job in .github/workflows/ci.yml (the changed lines) and mutants.yml (every mutant, weekly).
 #
 # An entry here is an equivalent mutant: the mutated code behaves identically for every input, so no test can tell it
-# apart. Each says why, as the matcher's do. Only shards 0 to 3 of 16 have been read.
+# apart. Each says why, as the matcher's do. Only shards 0 to 7 of 16 have been read.
 exclude_re = [
     # An upper bound on the date search: a larger bound finds the same date, only later. Not quite equivalent: the larger
     # bound overflows from an index past i64::MAX / (7 x days worked a week), where the real one overflows only near
@@ -14,8 +14,8 @@ exclude_re = [
     # Not quite equivalent: for many probabilities some draw does equal it (the double nearest bp / 10,000 can have an odd
     # 53-bit mantissa), at a chance of 2^-52 per draw, which no test can sample. A probability of 1 is above every draw
     # (`schedule_risk::tests::a_unit_draw_is_strictly_between_zero_and_one_at_both_extremes`), and 0 is filtered out
-    # before the draw. (The only `<` in `simulate`.)
-    'cost_risk\.rs:.*replace < with <= in simulate$',
+    # before the draw. (The only `<` in `simulate`.) `joint_risk::simulate` draws its cost events the same way.
+    '(cost_risk|joint_risk)\.rs:.*replace < with <= in simulate$',
     # The tie between two chains into a task: `<` and `<=` on the input positions of their paths differ only when the
     # paths are equal, and two paths ending at different tasks end at different positions. That holds while every task in
     # the levelled result is also in `nodes`, as both callers ensure; a missing one would take position usize::MAX.

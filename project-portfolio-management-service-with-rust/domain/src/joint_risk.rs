@@ -557,4 +557,67 @@ mod tests {
         assert_eq!(finish_text(None), None);
         assert_eq!(finish_text(Some(monday())).as_deref(), Some("2026-10-05"));
     }
+
+    fn cost_event(risk: u128, probability_bp: i64, impact_minor: i64) -> CostEvent {
+        CostEvent {
+            risk: id(risk),
+            plan: id(1),
+            currency: "GBP".into(),
+            probability_bp,
+            impact_minor,
+        }
+    }
+
+    #[test]
+    fn the_work_cap_counts_events_and_allows_exactly_the_cap() {
+        let (nodes, edges) = chain();
+        let e = est(&[(1, 5, 5), (2, 3, 3)]);
+        let l = [line(10, 100, 100, 100)];
+        let params = Params {
+            iterations: 1_000,
+            ..Params::default()
+        };
+        let per = cost_risk::MAX_WORK / 1_000;
+        let at = |k: usize| {
+            let cev: Vec<CostEvent> = (0..k).map(|_| cost_event(90, 0, 1)).collect();
+            let cal = WorkCalendar::mon_fri();
+            simulate(&nodes, &edges, &cal, &[], &e, &[], &l, &cev, 0, params)
+        };
+        assert!(
+            at(per - 1).is_ok(),
+            "one line and the rest events: exactly the cap"
+        );
+        assert!(matches!(
+            at(per),
+            Err(JointError::Schedule(RunError::TooMuchWork(_)))
+        ));
+    }
+
+    #[test]
+    fn certain_and_impossible_cost_risks_are_exact() {
+        // A certain separate cost risk always strikes; a cost risk at 0 bp never does, even though its
+        // schedule side (certain, two business days) strikes. Delay at 1 000 a day.
+        let e = est(&[(1, 5, 5), (2, 3, 3)]);
+        let l = [line(10, 10_000, 10_000, 10_000)];
+        let sev = [Event {
+            risk: id(80),
+            task: id(1),
+            probability_bp: 10_000,
+            impact_days: 2,
+        }];
+        let cev = [cost_event(79, 10_000, 2_000), cost_event(80, 0, 5_000)];
+        let o = run(&e, &sev, &l, &cev, 1_000, Params::default());
+        assert_eq!(o.mean_cost_minor, 14_000, "10 000 + 2 000 + 2 x 1 000");
+        assert_eq!(o.mean_delay_cost_minor, 2_000);
+        assert!(o.cost_percentiles.iter().all(|(_, c)| *c == 14_000));
+    }
+
+    #[test]
+    fn a_line_with_a_spread_is_drawn() {
+        let e = est(&[(1, 5, 5), (2, 3, 3)]);
+        let l = [line(10, 10_000, 7_000, 18_000)];
+        let o = run(&e, &[], &l, &[], 0, Params::default());
+        let (p10, p90) = (o.cost_percentiles[0].1, o.cost_percentiles[3].1);
+        assert!(p10 < 10_000 && 10_000 < p90, "{p10} {p90}");
+    }
 }

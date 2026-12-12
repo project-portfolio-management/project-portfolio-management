@@ -4593,8 +4593,8 @@ own corrections.
   chain) likewise: one excluded as equivalent, and two guards and one match guard rewritten so their equivalent mutants
   no longer exist. Shard 4/16 (387 mutants, 50 missed, 15 in the roadmap import) likewise, with one filter rewritten
   as a range. Shard 5/16 (387 mutants, 35 missed, 12 in EVM) likewise, with three equivalent pieces rewritten. Shard 6/16
-  (387 mutants, 39 missed, 12 in frameworks) likewise; it found AU-104. Not done: the other nine sixteenths (about
-  3,500 mutants)
+  (387 mutants, 39 missed, 12 in frameworks) likewise; it found AU-104. Shard 7/16 (386, 41 missed, closed; two
+  equivalents, one rewritten and one excluded). Not done: the other eight sixteenths (about 3,100 mutants)
   have not been run or read; the jobs have not run in hosted CI.
 - [x] **OA-10 (S, service) — A withdrawn name can be erased from the event outbox.** Found by OA-4: each plan event
   carries the plan's name, and the outbox keeps every payload with no end date (an owner decision of 9 November, kept).

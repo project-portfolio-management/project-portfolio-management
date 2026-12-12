@@ -182,7 +182,8 @@ struct OverDay {
     active: Vec<usize>,
 }
 
-/// Run CPM on the input with the given planned-start overrides applied, without near-critical analysis. Used to trial a delay before accepting it.
+/// Run CPM on the input with the given planned-start overrides applied. Used to trial a delay before accepting it;
+/// only dates, float, conflicts and the finish are read, never the near-critical flag.
 fn run(input: &Input, overrides: &HashMap<Uuid, Date>) -> Result<CpmResult, CpmError> {
     let nodes: Vec<Node> = input
         .nodes
@@ -200,10 +201,7 @@ fn run(input: &Input, overrides: &HashMap<Uuid, Date>) -> Result<CpmResult, CpmE
         input.edges,
         input.calendar,
         input.own,
-        Options {
-            near_critical_days: 0,
-            ..Options::default()
-        },
+        Options::default(),
     )
 }
 
@@ -466,12 +464,8 @@ pub fn propose(input: &Input, params: Params) -> Result<Proposal, CpmError> {
                 displaced.push(i);
             }
         }
-        // The lowest-priority displaced task that is allowed to move.
-        let candidate = displaced.iter().rev().copied().find(|&i| {
-            let n = &current.nodes[i];
-            blocked(n.pid, n).is_none() && !frozen.contains_key(&n.pid)
-        });
-        let Some(c) = candidate else {
+        // The lowest-priority displaced task: only a task that may move is ever displaced.
+        let Some(c) = displaced.last().copied() else {
             skipped.insert((d.person.clone(), d.day));
             continue 'search;
         };
@@ -491,7 +485,8 @@ pub fn propose(input: &Input, params: Params) -> Result<Proposal, CpmError> {
             .nodes
             .iter()
             .find(|n| n.pid == before.pid)
-            .is_some_and(|n| n.es_index > before.es_index);
+            // A later planned start can only move the task later, so a changed start is a later one.
+            .is_some_and(|n| n.es_index != before.es_index);
         let valid = negative(&after).is_subset(&negative(&current))
             && conflicted(&after).is_subset(&conflicted(&current))
             && after.unscheduled.len() <= current.unscheduled.len()
@@ -580,7 +575,7 @@ pub fn propose(input: &Input, params: Params) -> Result<Proposal, CpmError> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::cpm::Kind;
+    use crate::cpm::{Constraint, ConstraintKind, Kind};
     use crate::datetime::Duration;
 
     fn id(n: u128) -> Uuid {
@@ -955,5 +950,208 @@ mod tests {
             }
             assert!(res.nodes.iter().all(|n| n.total_float >= 0));
         }
+    }
+
+    fn fixed(who: &str, pids: &[u128]) -> Vec<Demand> {
+        pids.iter().map(|n| demand(*n, who, false)).collect()
+    }
+
+    #[test]
+    fn runs_split_on_a_gap_or_a_change_of_demand() {
+        // B and C are six business days, D one: 300% on Monday, 200% Tuesday to Friday and the next Monday.
+        let nodes = [node(2, 6), node(3, 6), node(4, 1)];
+        let p = go(
+            &nodes,
+            &[],
+            &fixed("x", &[2, 3, 4]),
+            &HashMap::new(),
+            Params::default(),
+        );
+        let seen: Vec<(Date, Date, i64, Vec<Uuid>)> = p
+            .over_before
+            .iter()
+            .map(|r| (r.from, r.to, r.demand, r.tasks.clone()))
+            .collect();
+        let (both, all) = (vec![id(2), id(3)], vec![id(2), id(3), id(4)]);
+        assert_eq!(
+            seen,
+            vec![
+                (monday(), monday(), 300, all),
+                (d(2026, 10, 6), d(2026, 10, 9), 200, both.clone()),
+                (d(2026, 10, 12), d(2026, 10, 12), 200, both),
+            ],
+            "a new demand and the weekend each start a new run; a task is listed once"
+        );
+    }
+
+    #[test]
+    fn background_load_outside_its_dates_does_not_count() {
+        let nodes = [node(1, 5), node(2, 1)];
+        let mut r = HashMap::new();
+        r.insert(
+            "x".to_string(),
+            Resource {
+                ranges: vec![],
+                background: vec![Alloc {
+                    percent: 60,
+                    start: Some(d(2026, 10, 7)),
+                    end: Some(d(2026, 10, 7)),
+                }],
+            },
+        );
+        let p = go(&nodes, &[], &[demand(2, "x", true)], &r, Params::default());
+        assert!(
+            p.over_before.is_empty() && p.moves.is_empty(),
+            "{:?}",
+            p.over_before
+        );
+    }
+
+    #[test]
+    fn a_delay_may_spend_all_the_float() {
+        // A is four business days; B and C (two, float 2) share a person: C slides to Wednesday, float 0.
+        let nodes = [node(1, 4), node(2, 2), node(3, 2)];
+        let demands = [demand(2, "x", true), demand(3, "x", true)];
+        let p = go(&nodes, &[], &demands, &HashMap::new(), Params::default());
+        assert!(p.unresolved.is_empty(), "{:?}", p.unresolved);
+        let m = &p.moves[..];
+        assert_eq!(
+            (m.len(), m[0].pid, m[0].delay_days, m[0].float_after),
+            (1, id(3), 2, 0)
+        );
+        assert_eq!(p.finish_delay_days, 0);
+    }
+
+    #[test]
+    fn a_delay_into_negative_float_is_refused() {
+        // B (Monday to Wednesday, deadline Friday: float 2) meets fixed C on Wednesday; Thursday would be late.
+        let late = Node {
+            deadline: Some(d(2026, 10, 9)),
+            ..node(2, 3)
+        };
+        let wed = Node {
+            planned_start: Some(d(2026, 10, 7)),
+            ..node(3, 1)
+        };
+        let nodes = [node(1, 10), late, wed];
+        let demands = [demand(2, "x", true), demand(3, "x", false)];
+        let p = go(&nodes, &[], &demands, &HashMap::new(), Params::default());
+        assert!(p.moves.is_empty(), "{:?}", p.moves);
+        assert_eq!(p.unresolved[0].reason, Some("no_float"));
+    }
+
+    #[test]
+    fn a_delay_into_a_hard_conflict_is_refused() {
+        // B (two days, already late on its deadline) feeds E, pinned to start on Wednesday. Moving B a day
+        // breaks the pin; B's float was already negative, so only the conflict refuses it.
+        let late = Node {
+            deadline: Some(monday()),
+            ..node(2, 2)
+        };
+        let pinned = Node {
+            constraint: Some(Constraint {
+                kind: ConstraintKind::Mso,
+                date: d(2026, 10, 7),
+            }),
+            ..node(5, 1)
+        };
+        let nodes = [late, node(3, 1), pinned];
+        let edges = [Edge {
+            pid: id(100),
+            pred: id(2),
+            succ: id(5),
+            kind: Kind::Fs,
+            lag: 0,
+        }];
+        let demands = [demand(2, "x", true), demand(3, "x", false)];
+        let allow = Params {
+            allow_critical: true,
+        };
+        let p = go(&nodes, &edges, &demands, &HashMap::new(), allow);
+        assert!(p.moves.is_empty(), "{:?}", p.moves);
+        assert_eq!(p.unresolved[0].reason, Some("no_float"));
+    }
+
+    /// B slides a day per iteration past background load that fills each of `days` business days from Monday.
+    fn slide_past(days: i64) -> Proposal {
+        let cal = WorkCalendar::mon_fri();
+        let last = cal.date_of(cal.index_of(monday()).unwrap() + days - 1);
+        let nodes = [node(1, 3_100), node(2, 1)];
+        let mut r = HashMap::new();
+        r.insert(
+            "x".to_string(),
+            Resource {
+                ranges: vec![],
+                background: vec![Alloc {
+                    percent: 100,
+                    start: Some(monday()),
+                    end: Some(last),
+                }],
+            },
+        );
+        go(&nodes, &[], &[demand(2, "x", true)], &r, Params::default())
+    }
+
+    #[test]
+    fn the_search_stops_at_its_iteration_limit() {
+        let limit = i64::try_from(MAX_ITERATIONS).unwrap();
+        let p = slide_past(limit);
+        assert!(
+            !p.truncated,
+            "the last allowed iteration completes the search"
+        );
+        assert_eq!(p.moves[0].delay_days, limit);
+        let p = slide_past(limit + 1);
+        assert!(p.truncated);
+        assert_eq!(p.unresolved[0].reason, Some("limit"));
+    }
+
+    fn share(n: u128, percent: i32, movable: bool) -> Demand {
+        Demand {
+            percent,
+            ..demand(n, "x", movable)
+        }
+    }
+
+    #[test]
+    fn the_task_that_does_not_fit_moves_not_a_smaller_one_after_it() {
+        // 80 + 30 + 20 on Monday: B and D fit, C does not. Background on Wednesday only does not count on Monday.
+        let nodes = [node(1, 5), node(2, 1), node(3, 1), node(4, 1)];
+        let demands = [share(2, 80, true), share(3, 30, true), share(4, 20, true)];
+        let mut r = HashMap::new();
+        r.insert(
+            "x".to_string(),
+            Resource {
+                ranges: vec![],
+                background: vec![Alloc {
+                    percent: 10,
+                    start: Some(d(2026, 10, 7)),
+                    end: Some(d(2026, 10, 7)),
+                }],
+            },
+        );
+        let p = go(&nodes, &[], &demands, &r, Params::default());
+        let moved: Vec<Uuid> = p.moves.iter().map(|m| m.pid).collect();
+        assert_eq!(moved, vec![id(3)]);
+    }
+
+    #[test]
+    fn fixed_tasks_always_keep_their_share() {
+        // Two started tasks at 60% each leave no room: the movable 30% task gives way.
+        let nodes = [node(1, 5), node(2, 1), node(3, 1), node(4, 1)];
+        let demands = [share(2, 60, false), share(3, 60, false), share(4, 30, true)];
+        let p = go(&nodes, &[], &demands, &HashMap::new(), Params::default());
+        let moved: Vec<Uuid> = p.moves.iter().map(|m| m.pid).collect();
+        assert_eq!(moved, vec![id(4)]);
+        assert_eq!(p.unresolved[0].reason, Some("fixed_tasks"));
+    }
+
+    #[test]
+    fn the_reason_is_read_from_the_task_itself() {
+        // Z (no demand, float 4) comes first; A and B are critical and share a person.
+        let nodes = [node(9, 1), node(1, 5), node(2, 5)];
+        let demands = [demand(1, "x", true), demand(2, "x", true)];
+        let p = go(&nodes, &[], &demands, &HashMap::new(), Params::default());
+        assert_eq!(p.unresolved[0].reason, Some("critical_task"));
     }
 }

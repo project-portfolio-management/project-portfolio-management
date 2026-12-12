@@ -314,4 +314,9 @@ mod tests {
             (2, 1, 1, 1, 5)
         );
     }
+
+    #[test]
+    fn a_quarter_is_92_days() {
+        assert_eq!(cadence_days("quarterly"), Some(92));
+    }
 }

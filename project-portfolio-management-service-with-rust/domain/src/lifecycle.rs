@@ -329,4 +329,12 @@ mod tests {
             "an unknown stage claims the minimum, not the maximum"
         );
     }
+
+    #[test]
+    fn every_gate_before_the_last_is_in_delivery() {
+        // AU-105: `gated_complete` is never produced; this pins today's answer until the maintainers decide.
+        for gate in &GATES[..GATES.len() - 1] {
+            assert_eq!(phase_of_plan(Some(gate), true), "in_delivery", "{gate}");
+        }
+    }
 }

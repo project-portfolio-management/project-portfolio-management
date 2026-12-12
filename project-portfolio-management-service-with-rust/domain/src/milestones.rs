@@ -274,4 +274,13 @@ mod tests {
         assert_eq!(Mode::parse("linked"), Some(Mode::Linked));
         assert_eq!(Mode::parse("auto"), None);
     }
+
+    #[test]
+    fn a_reschedule_to_the_same_day_is_not_a_later_move() {
+        let same = Slip {
+            from: d(2026, 5, 1),
+            to: d(2026, 5, 1),
+        };
+        assert_eq!(slip_summary(&[same], d(2026, 5, 1)).later_moves, 0);
+    }
 }

@@ -332,4 +332,27 @@ mod tests {
         assert!(held.contains("Held on: 2026-11-02") && held.contains("  Go."));
         assert!(held.contains("1. [decision] Go ahead"));
     }
+
+    #[test]
+    fn every_meeting_limit_is_inclusive() {
+        let full: Vec<AgendaIn> = (0..MAX_ITEMS)
+            .map(|_| agenda(&"a".repeat(MAX_TEXT)))
+            .collect();
+        assert!(problems_planned(&"t".repeat(MAX_TITLE), &full).is_empty());
+        assert_eq!(problems_planned(&"t".repeat(MAX_TITLE + 1), &[]).len(), 1);
+        assert_eq!(
+            problems_planned("T", &[agenda(&"a".repeat(MAX_TEXT + 1))]).len(),
+            1
+        );
+        let outcome = |text: &str| OutcomeIn {
+            kind: "note".into(),
+            text: text.into(),
+            link: None,
+        };
+        let held: Vec<OutcomeIn> = (0..MAX_ITEMS).map(|_| outcome("ok")).collect();
+        assert!(problems_held(&"m".repeat(MAX_MINUTES), &held).is_empty());
+        assert_eq!(problems_held(&"m".repeat(MAX_MINUTES + 1), &[]).len(), 1);
+        let over: Vec<OutcomeIn> = (0..=MAX_ITEMS).map(|_| outcome("ok")).collect();
+        assert_eq!(problems_held("m", &over).len(), 1);
+    }
 }

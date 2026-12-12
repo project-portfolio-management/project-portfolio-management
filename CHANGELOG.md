@@ -18,6 +18,30 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 12 December
 
+- **OA-7: shard 8/16's 40 survivors closed, and eight more found once their timeouts cleared; one question for the
+  maintainers (AU-105).** New tests:
+  - MS Project import: each unread part of a task is flagged once; only calendar weekday and exception elements, and
+    only resource elements, are read (decoy elements of another name are ignored in every list); rates and cost per
+    use are read in minor units; the 5 MiB size limit is inclusive; a document over the node limit is refused; a day
+    of 600 minutes is kept and one of 0 falls back to 480.
+  - Meetings and meeting actions: every title, text, minutes, item-count and points limit is inclusive.
+  - Merge: an identifier or relationship is one only when both its parts match.
+  - Milestones: the sign-off share rounds half up (4 of 6 is 6,667 bp); a reschedule to the same day is not a later
+    move. Modules: unset, the deployment default is every module, and `settings_env` now checks its variable name.
+
+  Two rewrites. The module path decoder adds the hex digits (`hi * 16 + lo`) rather than or-ing them, which gave an
+  equivalent `^` mutant. The MS Project parser names all three XML parsing options (no DTD, the node limit, no
+  entity resolver) instead of taking the rest from the default: deleting `allow_dtd: false` was equivalent, since
+  roxmltree's default also refuses a DTD, and is now a compile error, as is any option a new roxmltree adds.
+  cargo-mutants' `exclude_re` does not apply to field-deletion mutants, so that one could not be excluded. One
+  exclusion, with its reason in `.cargo/mutants.toml`: the dead `gated_complete` arm of `lifecycle::phase_of_plan`.
+
+  Found: the lifecycle funnel (FR-16f) has a `gated_complete` phase that no plan can reach, so its count is always
+  zero. Which stage should give it changes what the funnel reports, and no spec says, so behaviour is unchanged: a
+  test pins it and AU-105 asks the maintainers.
+
+  Checked: clippy, fmt, the workspace's lib tests, `--test main`, and `cargo mutants` on every changed function
+  (`--timeout 120`; none missed but the two excluded). Not done: seven shards; the database suites were not re-run.
 - **From the review of 1b80ddbf.** The shard 7/16 records now agree with the code: three rewrites and one exclusion
   (CHANGELOG, `tasks.md`), and `BENCHMARKS.md` lists shard 7's rewrites and counts five excluded mutants. The review
   confirmed that each rewrite keeps behaviour for every input. Not done: no code changed.

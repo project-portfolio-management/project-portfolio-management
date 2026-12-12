@@ -4545,6 +4545,14 @@ AU-2 and AU-28 concern authorization. The repository is public: handle their det
   `/api/plans/whoami` before the plan branch (the caller's own claims; spec it), or drop the dead arm. Found
   2026-12-12 by a mutation test; the unit test pins today's denial. Listed in full, unlike the private items in
   this section, because it fails closed: a guest gets less than the code meant, never more.
+- [ ] **AU-105 (S, service; needs the maintainers) — Decide which gate stage puts a plan in the `gated_complete`
+  funnel phase.** The funnel (FR-16f, entity spec §1.5.1) runs `idea` → `proposal` → `in_delivery` →
+  `gated_complete` → `benefits` → `closed` and reports every phase even at zero, but `lifecycle::phase_of_plan`
+  never returns `gated_complete`: its arm asks for a known gate with no next gate, and the only such gate
+  (`g5_benefits`) is taken first as `benefits`. So a plan at `g4_launch` reads `in_delivery`, and the funnel's
+  `gated_complete` count is always zero. Either map a stage to it (`g4_launch` is the likely one; spec it) or drop
+  the phase from the funnel and the spec. Found 2026-12-12 by a mutation test; a unit test pins today's answer and
+  `.cargo/mutants.toml` excludes the dead arm's mutant, naming this item.
 
 ## Older audits (OA-n), assessed 2026-12-04
 
@@ -4594,7 +4602,8 @@ own corrections.
   no longer exist. Shard 4/16 (387 mutants, 50 missed, 15 in the roadmap import) likewise, with one filter rewritten
   as a range. Shard 5/16 (387 mutants, 35 missed, 12 in EVM) likewise, with three equivalent pieces rewritten. Shard 6/16
   (387 mutants, 39 missed, 12 in frameworks) likewise; it found AU-104. Shard 7/16 (386, 41 missed, closed; three
-  rewrites and one exclusion remove its equivalents). Not done: the other eight sixteenths (about 3,100 mutants)
+  rewrites and one exclusion remove its equivalents). Shard 8/16 (386, 40 missed, closed, and eight more found once
+  timeouts cleared; one excluded); it found AU-105. Not done: the other seven sixteenths (about 2,700 mutants)
   have not been run or read; the jobs have not run in hosted CI.
 - [x] **OA-10 (S, service) — A withdrawn name can be erased from the event outbox.** Found by OA-4: each plan event
   carries the plan's name, and the outbox keeps every payload with no end date (an owner decision of 9 November, kept).

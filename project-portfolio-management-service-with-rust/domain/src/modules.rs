@@ -131,7 +131,7 @@ fn percent_decode_segment(raw: &str) -> Option<String> {
         if bytes[i] == b'%' {
             let hi = (*bytes.get(i + 1)? as char).to_digit(16)?;
             let lo = (*bytes.get(i + 2)? as char).to_digit(16)?;
-            out.push(u8::try_from((hi << 4) | lo).ok()?);
+            out.push(u8::try_from(hi * 16 + lo).ok()?);
             i += 3;
         } else {
             out.push(bytes[i]);
@@ -352,5 +352,12 @@ mod tests {
     #[test]
     fn unknown_modules_are_each_reported() {
         assert_eq!(problems(&["tasks".into(), "x".into(), "y".into()]).len(), 2);
+    }
+
+    #[test]
+    fn the_unset_deployment_default_is_every_module() {
+        if std::env::var_os(DEFAULT_ENV).is_none() {
+            assert_eq!(deployment_default(), all_keys());
+        }
     }
 }

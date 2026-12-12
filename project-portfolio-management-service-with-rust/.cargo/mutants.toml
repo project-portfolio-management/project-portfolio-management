@@ -26,5 +26,8 @@ exclude_re = [
     # `settings_env::each_domain_setting_is_read_from_its_own_variable`, which `--package` of the domain crate does
     # not run. Not equivalent; caught there.
     'replace start_month -> u32 with 1$',
+    # Never true for a known gate: every gate before the last has a next one, and the last is matched by the arm
+    # above, so `gated_complete` is never produced. Which stage should give it is AU-105, for the maintainers.
+    'replace match guard next_gate\(Some\(stage\)\)\.is_none\(\) with false in phase_of_plan$',
 ]
 timeout_multiplier = 3.0

@@ -210,4 +210,21 @@ mod tests {
             "nothing delivered: no share"
         );
     }
+
+    #[test]
+    fn the_met_share_rounds_half_up() {
+        let states = [
+            State::Met,
+            State::Met,
+            State::Met,
+            State::Met,
+            State::DeliveredNotMet,
+            State::DeliveredNotMet,
+        ];
+        assert_eq!(
+            totals(&states).met_share_of_delivered_bp,
+            Some(6667),
+            "4 of 6 is 6,666.7 bp"
+        );
+    }
 }

@@ -550,10 +550,11 @@ pub fn parse(xml: &str) -> Result<Parsed, ParseError> {
     let doc = roxmltree::Document::parse_with_options(
         xml,
         roxmltree::ParsingOptions {
+            // Every option is named, with no `..Default::default()`: a DTD is refused outright, so there is no
+            // entity to resolve, and an option a new roxmltree adds fails to compile here until someone reads it.
             allow_dtd: false,
             nodes_limit: MAX_NODES,
-            // No other option is set: a DTD is refused outright, so there is no entity to resolve.
-            ..roxmltree::ParsingOptions::default()
+            entity_resolver: None,
         },
     )
     .map_err(|e| ParseError::Xml(e.to_string()))?;
@@ -1388,6 +1389,154 @@ mod tests {
             parse("<Project/>").unwrap().tasks.is_empty(),
             "an empty project is fine"
         );
+    }
+
+    #[test]
+    fn each_unread_part_of_a_task_is_flagged_once() {
+        let p = parse(
+            r"<Project><Tasks>
+              <Task><UID>1</UID><Start>bad</Start><Duration>PT8H0M0S</Duration></Task>
+              <Task><UID>2</UID><Summary>1</Summary><Start>bad</Start><Duration>bad</Duration></Task>
+              <Task><UID>3</UID><Start>2026-01-05</Start><Duration>bad</Duration></Task>
+              <Task><UID>4</UID><Milestone>1</Milestone><Duration>bad</Duration></Task>
+              <Task><UID>5</UID><ConstraintType>1</ConstraintType></Task>
+              <Task><UID>6</UID><ConstraintType>4</ConstraintType></Task>
+              <Task><UID>7</UID><ConstraintType>x</ConstraintType><Deadline>bad</Deadline></Task>
+              <Task><UID>8</UID><Start>2026-01-05</Start><ConstraintType>4</ConstraintType><ConstraintDate>2026-01-05</ConstraintDate></Task>
+            </Tasks></Project>",
+        )
+        .unwrap();
+        let unread = p
+            .tasks
+            .iter()
+            .map(|t| (t.uid, t.unread.clone()))
+            .collect::<Vec<_>>();
+        assert_eq!(
+            unread,
+            [
+                (1, vec![Unread::Schedule]),
+                (2, vec![]),
+                (3, vec![Unread::Schedule]),
+                (4, vec![]),
+                (5, vec![Unread::Constraint]),
+                (6, vec![Unread::Constraint]),
+                (7, vec![Unread::Constraint, Unread::Deadline]),
+                (8, vec![]),
+            ]
+        );
+    }
+
+    #[test]
+    fn only_calendar_weekday_and_exception_elements_are_read() {
+        let xml = r"<Project><Calendars>
+          <Other><UID>1</UID><IsBaseCalendar>1</IsBaseCalendar></Other>
+          <Calendar><UID>1</UID><IsBaseCalendar>1</IsBaseCalendar>
+            <WeekDays>
+              <WeekDay><DayType>2</DayType><DayWorking>0</DayWorking></WeekDay>
+              <Other><DayType>7</DayType><DayWorking>1</DayWorking></Other>
+            </WeekDays>
+            <Exceptions>
+              <Other><DayWorking>0</DayWorking><TimePeriod><FromDate>2026-01-02</FromDate><ToDate>2026-01-02</ToDate></TimePeriod></Other>
+            </Exceptions>
+          </Calendar></Calendars></Project>";
+        let doc = roxmltree::Document::parse(xml).unwrap();
+        let want = MsCalendar {
+            weekdays: "0111100".into(),
+            holidays: Vec::new(),
+        };
+        assert_eq!(
+            calendar_with(doc.root_element(), Some(1), false),
+            Some(want.clone())
+        );
+        assert_eq!(calendar_with(doc.root_element(), None, true), Some(want));
+    }
+
+    #[test]
+    fn resource_rates_and_cost_per_use_are_read_from_resource_elements_only() {
+        let p = parse(
+            r"<Project><Resources>
+              <Other><UID>5</UID><Name>Not a resource</Name></Other>
+              <Resource><UID>1</UID><Name>Alex</Name><StandardRate>0</StandardRate>
+                <OvertimeRate>3</OvertimeRate><CostPerUse>12.5</CostPerUse></Resource>
+            </Resources></Project>",
+        )
+        .unwrap();
+        let r = p.resource_terms.iter().map(|r| {
+            (
+                r.uid,
+                r.standard_per_hour_minor,
+                r.overtime_per_hour_minor,
+                r.cost_per_use_minor,
+            )
+        });
+        assert_eq!(r.collect::<Vec<_>>(), [(1, None, Some(300), Some(1250))]);
+    }
+
+    #[test]
+    fn the_size_node_and_day_limits_are_the_documented_ones() {
+        let open = "<Project><MinutesPerDay>600</MinutesPerDay>";
+        let close = "</Project>";
+        let five_mib = 5 * 1024 * 1024;
+        let at_limit = format!(
+            "{open}{}{close}",
+            "x".repeat(five_mib - open.len() - close.len())
+        );
+        assert_eq!(at_limit.len(), five_mib);
+        assert_eq!(parse(&at_limit).unwrap().minutes_per_day, 600);
+        let nodes = usize::try_from(MAX_NODES).unwrap();
+        let too_many = format!("<Project>{}</Project>", "<a/>".repeat(nodes));
+        assert!(matches!(parse(&too_many), Err(ParseError::Xml(_))));
+    }
+
+    #[test]
+    fn elements_of_another_name_are_not_read_as_list_entries() {
+        let p = parse(
+            r"<Project><MinutesPerDay>0</MinutesPerDay>
+              <ExtendedAttributes>
+                <ExtendedAttribute><FieldID>1</FieldID></ExtendedAttribute>
+                <Other><FieldID>2</FieldID></Other>
+              </ExtendedAttributes>
+              <Tasks>
+                <Other><UID>9</UID></Other>
+                <Task><UID>1</UID>
+                  <PredecessorLink><PredecessorUID>2</PredecessorUID></PredecessorLink>
+                  <Other><PredecessorUID>3</PredecessorUID></Other>
+                  <ExtendedAttribute><FieldID>1</FieldID><Value>a</Value></ExtendedAttribute>
+                  <Other><FieldID>2</FieldID><Value>b</Value></Other>
+                </Task>
+              </Tasks>
+              <Resources>
+                <Resource><UID>1</UID><Name>Alex</Name></Resource>
+                <Other><UID>2</UID><Name>Not one</Name></Other>
+              </Resources>
+              <Assignments>
+                <Assignment><TaskUID>1</TaskUID><ResourceUID>1</ResourceUID></Assignment>
+                <Other><TaskUID>1</TaskUID><ResourceUID>2</ResourceUID></Other>
+              </Assignments></Project>",
+        )
+        .unwrap();
+        assert_eq!(p.minutes_per_day, 480, "a zero-minute day falls back");
+        assert_eq!(
+            p.fields
+                .iter()
+                .map(|f| f.field_id.as_str())
+                .collect::<Vec<_>>(),
+            ["1"]
+        );
+        assert_eq!(p.tasks.iter().map(|t| t.uid).collect::<Vec<_>>(), [1]);
+        assert_eq!(
+            p.links.iter().map(|l| l.predecessor).collect::<Vec<_>>(),
+            [2]
+        );
+        assert_eq!(
+            p.extended
+                .iter()
+                .map(|e| e.value.as_str())
+                .collect::<Vec<_>>(),
+            ["a"]
+        );
+        assert_eq!(p.resources, [(1, "Alex".to_string())]);
+        assert_eq!(p.assignments, [(1, 1)]);
     }
 
     #[test]

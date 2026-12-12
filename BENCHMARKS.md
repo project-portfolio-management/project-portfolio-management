@@ -629,11 +629,12 @@ test of the domain crate can reach it.
 | 2026-12-12 | same | `--shard 5/16 --jobs 4` (`earned_value.rs` to `exceptions_digest.rs`) | 387 | 326 | **35** | 17 min (0 timeouts, 26 unviable) |
 | 2026-12-12 | same | `--shard 6/16 --jobs 4` (`exceptions_digest.rs` to `guests.rs`) | 387 | 318 | **39** | 21 min (13 timeouts, 17 unviable) |
 | 2026-12-12 | same | `--shard 7/16 --jobs 4` (`issues.rs` to `leveling.rs`) | 386 | 319 | **41** | 20 min (3 timeouts, 23 unviable) |
+| 2026-12-12 | same | `--shard 8/16 --jobs 4` (`lifecycle.rs` to `mspdi.rs`) | 386 | 292 | **40** | 17 min (21 timeouts, 33 unviable) |
 
-**Eight slices, not a baseline.** Every survivor of the eight shards has been read one by one. Nearly all were real gaps,
+**Nine slices, not a baseline.** Every survivor of the nine shards has been read one by one. Nearly all were real gaps,
 now caught by a new test. Where no input could tell a mutant apart, the code was rewritten so that mutant no longer
-exists (the CSV parser's record test; three acyclic-only pieces of the critical chain; the drum's delay filter; three in earned value and EVM; three in issues and leveling), or, for five mutants (two in
-shard 2, one each in shards 3, 6 and 7), it was excluded by name in `.cargo/mutants.toml` with its reason. The slices are
+exists (the CSV parser's record test; three acyclic-only pieces of the critical chain; the drum's delay filter; three in earned value and EVM; three in issues and leveling; the module path decoder and the MS Project parser's options), or, for six mutants (two in
+shard 2, one each in shards 3, 6, 7 and 8), it was excluded by name in `.cargo/mutants.toml` with its reason. The slices are
 the start of the alphabet, not a random sample, so the rate need not hold for the crate. At this machine's rate the
 whole crate is about 5 hours with `--jobs 4`; a CI shard of an eighth (`--jobs 2` on a smaller runner) may come close
 to the 300-minute timeout, which is still a guess. The full run has not been made, here or in CI; until its report is

@@ -249,4 +249,26 @@ mod tests {
         assert_eq!(out.transferred["name"], "Q");
         assert_eq!(out.transferred["keywords"][0], "x");
     }
+
+    #[test]
+    fn an_identifier_is_one_only_when_scheme_and_value_both_match() {
+        let mut main = project("Apollo");
+        main.identifiers = vec![ident(IdentifierScheme::JiraProjectKey, "APOLLO")];
+        let mut dup = project("Apollo 2");
+        dup.identifiers = vec![
+            ident(IdentifierScheme::JiraProjectKey, "ARTEMIS"),
+            ident(IdentifierScheme::LinearId, "APOLLO"),
+        ];
+        assert_eq!(merge_plans(&main, &dup).merged.identifiers.len(), 3);
+        let rel = |relation, plan_id: &str| PlanRelationship {
+            relation,
+            plan_id: plan_id.into(),
+        };
+        main.relationships = vec![rel(RelationKind::DependsOn, "p2")];
+        dup.relationships = vec![
+            rel(RelationKind::DependsOn, "p3"),
+            rel(RelationKind::BlockedBy, "p2"),
+        ];
+        assert_eq!(merge_plans(&main, &dup).merged.relationships.len(), 3);
+    }
 }

@@ -210,4 +210,32 @@ mod tests {
         p.assignee_ref = None;
         assert_eq!(judged(&p, &[]), Verdict::Ready(None));
     }
+
+    #[test]
+    fn the_title_and_points_limits_are_inclusive() {
+        let titled = |n: usize| ProposalIn {
+            title: "t".repeat(n),
+            ..proposal()
+        };
+        assert!(matches!(judged(&titled(MAX_TITLE), &[]), Verdict::Ready(_)));
+        assert_eq!(
+            judged(&titled(MAX_TITLE + 1), &[]),
+            Verdict::Dropped("title_invalid")
+        );
+        assert_eq!(judged(&titled(0), &[]), Verdict::Dropped("title_invalid"));
+        let pointed = |n| ProposalIn {
+            points: Some(n),
+            ..proposal()
+        };
+        assert!(matches!(judged(&pointed(1000), &[]), Verdict::Ready(_)));
+        assert!(matches!(judged(&pointed(0), &[]), Verdict::Ready(_)));
+        assert_eq!(
+            judged(&pointed(1001), &[]),
+            Verdict::Dropped("points_invalid")
+        );
+        assert_eq!(
+            judged(&pointed(-1), &[]),
+            Verdict::Dropped("points_invalid")
+        );
+    }
 }

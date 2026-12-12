@@ -198,11 +198,10 @@ pub fn percentile(values: &[i64], percentile_basis_points: i64) -> Option<i64> {
     sorted.sort_unstable();
     let count = i64::try_from(sorted.len()).ok()?;
     // Nearest rank, `ceil(p × n)`, 1-indexed; P0 is the smallest value.
-    let rank = (percentile_basis_points
+    let rank = percentile_basis_points
         .clamp(0, BASIS_POINTS)
         .checked_mul(count)?
-        + BASIS_POINTS
-        - 1)
+        .checked_add(BASIS_POINTS - 1)?
         / BASIS_POINTS;
     let index = usize::try_from((rank - 1).clamp(0, count - 1)).ok()?;
     sorted.get(index).copied()
@@ -359,7 +358,7 @@ mod tests {
         assert_eq!(
             r.measured_share_basis_points,
             Some(5_000),
-            "half the value is measured; the reader should see that"
+            "one of the two value points is measured (a share of points, AU-109)"
         );
     }
 

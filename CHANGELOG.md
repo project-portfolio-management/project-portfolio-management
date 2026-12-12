@@ -18,6 +18,14 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 12 December
 
+- **From the reviews of 0a0267d0 and feb51068.**
+  - `value::percentile` adds its rounding with `checked_add`, so even an impossibly large count answers `None`
+    rather than overflowing.
+  - AU-108 says its open mutant could be killed, and is left open only so that no test pins the behaviour in
+    question.
+  - An older ROI test's message no longer calls a share of points "half the value".
+  - The value-realization request suite has now been run on Postgres 19 (6 passed).
+  - Not done: AU-108 and AU-109 still wait for the maintainers.
 - **Time to value's percentiles and an exact payback now follow the spec.** Found by the mutation work of shard
   15/16 (0a0267d0).
   - **Time to value.** `value::percentile` took `floor(p × n)` as a 0-based index, so with an even count it

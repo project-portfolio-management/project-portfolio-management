@@ -4565,7 +4565,8 @@ AU-2 and AU-28 concern authorization. The repository is public: handle their det
   outflow. When the money comes back in the same period as the last outflow, for example
   `assess(&[(0, -100), (0, 150)], 0, Some(5))`, no crossing is found and payback is `None`: the NPV is 50, but the
   verdict is `too_slow`. A later inflow does not help either, because the total is then at or above zero, not below
-  it. One mutant (`before < 0` to `<=`) is left open on this. The spec says payback is "in whole periods and basis
+  it. One mutant (`before < 0` to `<=`) is left open on purpose: a test such as
+  `[(0, -100), (0, 100), (1, 10)]` would kill it, but only by pinning the behaviour this item questions. The spec says payback is "in whole periods and basis
   points of the next" and does not say how to count a recovery in that period: zero periods, or nothing.
   Found 2026-12-12 by the mutation work of shard 15/16; behaviour unchanged.
 - [ ] **AU-109 (S, service; needs the maintainers) — Decide whether the ROI's measured share counts points or

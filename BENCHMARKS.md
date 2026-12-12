@@ -626,10 +626,11 @@ test can reach it.
 | 2026-12-12 | same | `--shard 2/16 --jobs 4` (`cost_rates.rs` to `cpm.rs`) | 387 | 236 | **67** | 15 min (18 timeouts, 66 unviable) |
 | 2026-12-12 | same | `--shard 3/16 --jobs 4` (`cpm.rs` to `delivery_confidence.rs`) | 387 | 297 | **45** | 22 min (33 timeouts, 12 unviable) |
 | 2026-12-12 | same | `--shard 4/16 --jobs 4` (`delivery_confidence.rs` to `earned_value.rs`) | 387 | 292 | **50** | 20 min (12 timeouts, 33 unviable) |
+| 2026-12-12 | same | `--shard 5/16 --jobs 4` (`earned_value.rs` to `exceptions_digest.rs`) | 387 | 326 | **35** | 17 min (0 timeouts, 26 unviable) |
 
-**Five slices, not a baseline.** Every survivor of the five shards has been read one by one. Nearly all were real gaps,
+**Six slices, not a baseline.** Every survivor of the six shards has been read one by one. Nearly all were real gaps,
 now caught by a new test. Where no input could tell a mutant apart, the code was rewritten so that mutant no longer
-exists (the CSV parser's record test; three acyclic-only pieces of the critical chain; the drum's delay filter), or, for three mutants (two in
+exists (the CSV parser's record test; three acyclic-only pieces of the critical chain; the drum's delay filter; three in earned value and EVM), or, for three mutants (two in
 shard 2, one in shard 3), it was excluded by name in `.cargo/mutants.toml` with its reason. The slices are
 the start of the alphabet, not a random sample, so the rate need not hold for the crate. At this machine's rate the
 whole crate is about 5 hours with `--jobs 4`; a CI shard of an eighth (`--jobs 2` on a smaller runner) may come close

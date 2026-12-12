@@ -169,4 +169,11 @@ mod tests {
         assert_eq!(limits["in_progress"], 3);
         assert_eq!(limits["in_review"], 2);
     }
+
+    #[test]
+    fn a_wip_limit_of_one_is_a_limit() {
+        let one = parse_wip_limits(Some(r#"{"in_progress": 1}"#)).unwrap();
+        assert_eq!(one.get("in_progress"), Some(&1));
+        assert_eq!(parse_wip_limits(Some(r#"{"in_progress": 0}"#)), None);
+    }
 }

@@ -18,6 +18,22 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 12 December
 
+- **OA-7: shard 5/16's 35 survivors closed.** New tests:
+  - Earned value: a percent complete rounds half up (2 of 3 is 6,667 bp), a ratio rounds to nearest at the edge,
+    and the baseline's first day is day one.
+  - EVM: `round_div` in every sign; a zero CPI or SPI gives no extrapolated EAC; the TCPI thresholds parse, and an
+    amber line of 0 is refused; at exactly 1.0 TCPI does not ask for more efficiency; an SPI of 0, or exactly at
+    the amber line, leads with the CPI forecast.
+  - Escalations: inclusive text limits, a reply wanted today, and the message for acknowledging twice.
+  - Effort: the settings' defaults, and a person exactly at the suppression floor is counted. A WIP limit of 1 is a
+    limit. A digest of exactly 20 items is not truncated.
+
+  Three equivalent pieces were rewritten, keeping behaviour: `pv_after`'s `t > offset` branch is now `.max(0)` (it
+  added 0 at the boundary); `block`'s `actual_days == 0` arm is gone (`ratio` already answers a zero denominator
+  with no value and the same reason); `round_div`'s `n.signum() * d.signum()` is a sign comparison (multiplying and
+  dividing two signs give the same). `cargo mutants` on the changed functions: none missed (224 tested, 49 timeouts
+  under the load of the database suites running beside them). Checked: clippy, fmt, the workspace's lib tests
+  (1,579) and `--test main` (54). Not done: ten shards; the database suites (running; a later entry has the result).
 - **Fix, from the review of 51d5be0a: after WPM answers, a month it left out is `unknown`, not an older figure.**
   The heat map showed a month WPM's answer did not include as `last_received` with the figure this caller fetched
   earlier. Entity spec §8.5a and `operations/wpm-bridge.md` say a kept figure is shown only when WPM could not be

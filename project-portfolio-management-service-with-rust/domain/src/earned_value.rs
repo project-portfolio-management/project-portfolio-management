@@ -260,8 +260,10 @@ pub fn pv_after(periods: &[Period], start: Date, t: i64) -> i64 {
         }
         if t >= offset + len {
             total += i128::from(p.planned_minor);
-        } else if t > offset {
-            total += i128::from(p.planned_minor) * i128::from(t - offset) / i128::from(len);
+        } else {
+            // Before the period (t at or below its offset) this is 0.
+            total +=
+                i128::from(p.planned_minor) * i128::from((t - offset).max(0)) / i128::from(len);
         }
     }
     i64::try_from(total).unwrap_or(i64::MAX)
@@ -377,10 +379,7 @@ pub fn block(
             bp: None,
             absent: Some(Absent::NoPlannedValue),
         },
-        Some(_) if actual_days == 0 => Ratio {
-            bp: None,
-            absent: Some(Absent::NoPlannedValueYet),
-        },
+        // With no elapsed day the ratio has a zero denominator: no value, nothing planned yet.
         Some(es) => ratio(es, actual_days, Absent::NoPlannedValueYet),
     };
     Some(Block {
@@ -738,6 +737,44 @@ mod tests {
             DefaultMethod::parse("manual"),
             None,
             "a plan's default is never manual"
+        );
+    }
+
+    #[test]
+    fn a_percent_rounds_half_up_and_a_ratio_rounds_to_nearest() {
+        let t = [
+            task(1, None, TaskState::Done),
+            task(2, None, TaskState::Done),
+            task(3, None, TaskState::Todo),
+        ];
+        let pc = percent_complete(DefaultMethod::ZeroHundred, &t).unwrap();
+        assert_eq!(pc.percent_bp, 6_667, "2/3 is 6,666.7 bp");
+        // 1 / 20,001 is 0.49998 bp: nearest is 0, not 1.
+        assert_eq!(ratio(1, 20_001, Absent::NoActualsRecorded).bp, Some(0));
+        assert_eq!(
+            ratio(1, 20_000, Absent::NoActualsRecorded).bp,
+            Some(1),
+            "exactly a half rounds up"
+        );
+    }
+
+    #[test]
+    fn the_first_day_of_the_baseline_is_day_one() {
+        let first = block(&periods(), 0, 10_000, None, d(2026, 1, 1)).unwrap();
+        assert_eq!(first.actual_days, 1);
+        assert_eq!(first.pv_minor, 100, "one tenth of the first period");
+        let before = block(&periods(), 0, 10_000, None, d(2025, 12, 31)).unwrap();
+        assert_eq!((before.actual_days, before.pv_minor), (0, 0));
+        assert_eq!(before.spi_t.absent, Some(Absent::NoPlannedValueYet));
+        assert_eq!(
+            pv_after(&periods(), d(2026, 1, 1), 10),
+            1_000,
+            "the first period, whole"
+        );
+        assert_eq!(
+            pv_after(&periods(), d(2026, 1, 1), 11),
+            1_300,
+            "and one tenth of the second"
         );
     }
 }

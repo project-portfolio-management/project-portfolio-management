@@ -4585,7 +4585,8 @@ own corrections.
   excluded by name in `.cargo/mutants.toml`, neither strictly equivalent (each says why no test can reach it). Shard 3/16 (387 mutants, 45 missed, 17 in the critical
   chain) likewise: one excluded as equivalent, and two guards and one match guard rewritten so their equivalent mutants
   no longer exist. Shard 4/16 (387 mutants, 50 missed, 15 in the roadmap import) likewise, with one filter rewritten
-  as a range. Not done: the other eleven sixteenths (about 4,200 mutants)
+  as a range. Shard 5/16 (387 mutants, 35 missed, 12 in EVM) likewise, with three equivalent pieces rewritten. Not
+  done: the other ten sixteenths (about 3,900 mutants)
   have not been run or read; the jobs have not run in hosted CI.
 - [x] **OA-10 (S, service) — A withdrawn name can be erased from the event outbox.** Found by OA-4: each plan event
   carries the plan's name, and the outbox keeps every payload with no end date (an owner decision of 9 November, kept).

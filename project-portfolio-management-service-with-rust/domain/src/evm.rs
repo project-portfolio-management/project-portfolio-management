@@ -83,7 +83,12 @@ pub struct Eac {
 fn round_div(n: i128, d: i128) -> i128 {
     let (q, r) = (n / d, n % d);
     if r.abs() * 2 >= d.abs() {
-        q + n.signum() * d.signum()
+        // Away from zero: up when the exact quotient is positive, down when negative (r is not 0, so neither is n).
+        if n.signum() == d.signum() {
+            q + 1
+        } else {
+            q - 1
+        }
     } else {
         q
     }
@@ -762,5 +767,69 @@ mod tests {
         assert_eq!(ratio_bp(1_200, 1_200), Some(10_000));
         assert_eq!(ratio_bp(2, 3), Some(6_667));
         assert_eq!(ratio_bp(5, 0), None);
+    }
+
+    #[test]
+    fn round_div_rounds_halves_away_from_zero_in_every_sign() {
+        let cases = [
+            ((5, 2), 3),
+            ((-5, 2), -3),
+            ((5, -2), -3),
+            ((-5, -2), 3),
+            ((1, 3), 0),
+            ((2, 3), 1),
+            ((-2, 3), -1),
+            ((7, 7), 1),
+        ];
+        for ((n, d), want) in cases {
+            assert_eq!(round_div(n, d), want, "{n} / {d}");
+        }
+    }
+
+    #[test]
+    fn a_zero_index_gives_no_extrapolated_eac() {
+        let pick = |v: &[Eac], name| v.iter().find(|e| e.variant == name).unwrap().eac;
+        let no_cost_index = eac_variants(10_000, 5_000, Some(4_000), Some(0), Some(10_000), None);
+        assert_eq!(
+            pick(&no_cost_index, "cpi_spi").absent,
+            Some(Absent::UndefinedDenominator)
+        );
+        let no_schedule_index =
+            eac_variants(10_000, 5_000, Some(4_000), Some(10_000), Some(0), None);
+        assert_eq!(
+            pick(&no_schedule_index, "cpi_spi").absent,
+            Some(Absent::UndefinedDenominator)
+        );
+        assert_eq!(pick(&no_schedule_index, "cpi").minor, Some(9_000));
+    }
+
+    #[test]
+    fn tcpi_thresholds_parse_and_their_edges_hold() {
+        let (t, flagged) = parse_thresholds(Some("tcpi_amber=11000, tcpi_red=13000"));
+        assert!(!flagged);
+        assert_eq!((t.tcpi_amber_bp, t.tcpi_red_bp), (11_000, 13_000));
+        assert!(
+            parse_thresholds(Some("tcpi_amber=0, tcpi_red=0")).1,
+            "an amber line of 0 is refused"
+        );
+        assert!(!parse_thresholds(Some("tcpi_amber=1, tcpi_red=1")).1);
+        // Funds gone with no work left asks for nothing; exactly 1.0 is not a call for more efficiency.
+        assert!(!tcpi(100, 100, Some(200), 100).needs_improved_efficiency);
+        let even = tcpi(100, 0, Some(0), 100);
+        assert_eq!(
+            (even.bp, even.needs_improved_efficiency),
+            (Some(10_000), false)
+        );
+        // SPI of 0, or exactly at the amber line, does not call for the combined forecast.
+        let d = Thresholds::default();
+        assert_eq!(recommended(Some(10_000), Some(0), &d).0, "cpi");
+        assert_eq!(
+            recommended(Some(10_000), Some(d.spi_cpi_amber_bp), &d).0,
+            "cpi"
+        );
+        assert_eq!(
+            recommended(Some(10_000), Some(d.spi_cpi_amber_bp - 1), &d).0,
+            "cpi_spi"
+        );
     }
 }

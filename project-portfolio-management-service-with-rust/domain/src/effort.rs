@@ -594,4 +594,26 @@ mod tests {
             "a team sum that does not fit gives no figure"
         );
     }
+
+    #[test]
+    fn the_settings_default_when_unset_and_a_person_at_the_floor_is_counted() {
+        if std::env::var_os("PROJECT_PORTFOLIO_MANAGEMENT_SUPPRESSION_FLOOR_MINUTES").is_none() {
+            assert_eq!(floor_minutes(), DEFAULT_SUPPRESSION_FLOOR_MINUTES);
+        }
+        if std::env::var_os("PROJECT_PORTFOLIO_MANAGEMENT_MIN_GROUP_PEOPLE").is_none() {
+            assert_eq!(min_group_people(), MIN_GROUP_PEOPLE);
+        }
+        let fact = |declared| CapacityFact {
+            actor_ref: "person:1".into(),
+            declared_minutes: declared,
+            non_working_minutes: 0,
+            effort_minutes: 1_200,
+        };
+        let at = utilization(&fact(2_400), 2_400).unwrap();
+        assert_eq!((at.unavailable, at.basis_points), (None, Some(5_000)));
+        assert_eq!(
+            utilization(&fact(2_399), 2_400).unwrap().unavailable,
+            Some(Unavailable::BelowFloor)
+        );
+    }
 }

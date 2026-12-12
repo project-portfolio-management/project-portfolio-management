@@ -195,4 +195,20 @@ mod tests {
             "Portfolio exceptions for the week to 2026-10-26: none."
         );
     }
+
+    #[test]
+    fn exactly_the_cap_is_not_truncated() {
+        let many = |n: usize| {
+            (0..n)
+                .map(|i| item(Kind::Threshold, &format!("P{i:02}"), 1))
+                .collect()
+        };
+        let full = build(many(MAX_ITEMS), day());
+        assert_eq!((full.items.len(), full.truncated), (MAX_ITEMS, false));
+        let over = build(many(MAX_ITEMS + 1), day());
+        assert_eq!(
+            (over.items.len(), over.truncated, over.counts.threshold),
+            (MAX_ITEMS, true, MAX_ITEMS + 1)
+        );
+    }
 }

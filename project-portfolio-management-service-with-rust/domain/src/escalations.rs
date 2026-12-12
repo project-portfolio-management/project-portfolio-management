@@ -320,4 +320,31 @@ mod tests {
         assert_eq!(age_days(d(2026, 11, 1), today), 0);
         assert!(is_person_ref("worker:1") && !is_person_ref("worker:") && !is_person_ref("team:x"));
     }
+
+    #[test]
+    fn the_text_limits_are_inclusive_and_a_reply_may_be_wanted_today() {
+        let long = |n: usize| "x".repeat(n);
+        let (title, title_over) = (long(200), long(201));
+        let (desc, desc_over) = (long(10_000), long(10_001));
+        let (to, to_over) = (long(120), long(121));
+        let fine = Draft {
+            title: &title,
+            description: Some(&desc),
+            escalated_to: Some(&to),
+            respond_by: Some(ok().today),
+            ..ok()
+        };
+        assert!(problems(&fine).is_empty(), "{:?}", problems(&fine));
+        let over = Draft {
+            title: &title_over,
+            description: Some(&desc_over),
+            escalated_to: Some(&to_over),
+            ..ok()
+        };
+        assert_eq!(problems(&over).len(), 3, "{:?}", problems(&over));
+        assert_eq!(
+            apply("acknowledged", Action::Acknowledge),
+            Err("this escalation is already acknowledged".to_string())
+        );
+    }
 }

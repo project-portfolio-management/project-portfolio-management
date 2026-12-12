@@ -18,6 +18,13 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 12 December
 
+- **OA-7: the last survivors of shard 0/16 closed.** New tests: access-review entries given newest first still leave
+  the latest standing, and on different days a confirmation's date (not its recorded time) decides whether it follows
+  the grant; an approval comment of exactly 2,000 characters is accepted; exactly 20 automation actions are accepted,
+  and a successor starting exactly at its earliest start is not violated; only a claim with nothing validated counts as
+  claimed-only; a buffer with no chain says so; the bulk error report's JSONL is one object per line. `cargo mutants`
+  on those functions: 60 mutants, 49 caught, 8 unviable, 3 timeouts, none missed. All 42 survivors of the shard are now
+  caught. Not done: the rest of the crate (about 5,800 mutants) has not been run.
 - **OA-7: `artifacts.rs`'s mutation survivors closed.** The attachment store's key check had a gap no test reached:
   every refused key in the tests had four or five parts, so the "exactly three parts" rule never decided an outcome.
   New tests: `../../x` (three parts, not hex) is refused, a hyphenated id is accepted, four parts or an empty part are

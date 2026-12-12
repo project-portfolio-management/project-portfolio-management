@@ -352,4 +352,56 @@ mod tests {
         assert_eq!(csv.lines().count(), 2);
         assert!(csv.contains(",'=cmd(),"), "{csv}");
     }
+
+    #[test]
+    fn the_latest_entry_wins_whatever_order_the_rows_come_in() {
+        // Newest first: the re-grant on 1 March must not be replaced by the older revoke.
+        let rows = vec![
+            entry(3, "person:a", "edit", "granted", day(3, 1)),
+            entry(2, "person:a", "edit", "revoked", day(2, 1)),
+            entry(1, "person:a", "edit", "granted", day(1, 1)),
+        ];
+        let s = standing(&rows, &[], day(10, 10), 365);
+        assert_eq!(s.len(), 1);
+        assert_eq!(s[0].entry.id, 3);
+    }
+
+    #[test]
+    fn on_different_days_the_dates_decide_and_only_a_same_day_tie_reads_the_times() {
+        let at = |m: u32, d: u32, h: u32| Timestamp::with_ymd_and_hms(2026, m, d, h, 0, 0).unwrap();
+        let mut grant = entry(1, "person:a", "edit", "granted", day(5, 5));
+        grant.recorded_at = Some(at(5, 5, 12));
+        let confirm = |on: Date, when: Timestamp| Confirmation {
+            id: 9,
+            plan_pid: Uuid::nil(),
+            person_ref: "person:a".into(),
+            access: "edit".into(),
+            confirmed_on: on,
+            confirmed_at: Some(when),
+            confirmed_by: Some("person:admin".into()),
+        };
+        // A confirmation dated the next day counts, even if its recorded time reads earlier than the grant's.
+        let s = standing(
+            &[grant.clone()],
+            &[confirm(day(5, 6), at(5, 5, 11))],
+            day(10, 10),
+            365,
+        );
+        assert!(s[0].confirmation.is_some());
+        // The same day: the times decide, and an earlier confirmation belongs to an older grant.
+        let s = standing(
+            &[grant.clone()],
+            &[confirm(day(5, 5), at(5, 5, 11))],
+            day(10, 10),
+            365,
+        );
+        assert!(s[0].confirmation.is_none());
+        let s = standing(
+            &[grant],
+            &[confirm(day(5, 5), at(5, 5, 13))],
+            day(10, 10),
+            365,
+        );
+        assert!(s[0].confirmation.is_some());
+    }
 }

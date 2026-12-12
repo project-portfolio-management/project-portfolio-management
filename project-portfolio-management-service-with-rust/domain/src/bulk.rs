@@ -855,4 +855,18 @@ mod tests {
         assert_eq!(plan.owner_org_id.as_deref(), Some("org-9"));
         assert_eq!(plan.name, " Kept ", "a text column is taken as written");
     }
+
+    #[test]
+    fn the_jsonl_report_is_one_object_per_line() {
+        let errors = [
+            err(1, 2, "name", "required", "name is required".into()),
+            err(3, 5, "", "malformed", "the row could not be read".into()),
+        ];
+        assert_eq!(
+            errors_jsonl(&errors),
+            "{\"row_number\":1,\"source_line\":2,\"field\":\"name\",\"code\":\"required\",\"message\":\"name is required\"}\n\
+             {\"row_number\":3,\"source_line\":5,\"field\":\"\",\"code\":\"malformed\",\"message\":\"the row could not be read\"}\n"
+        );
+        assert_eq!(errors_jsonl(&[]), "");
+    }
 }

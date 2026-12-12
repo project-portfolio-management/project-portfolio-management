@@ -306,4 +306,16 @@ mod tests {
         assert!(!is_member("", &refs));
         assert!(!is_member("anyone", &[]));
     }
+
+    #[test]
+    fn only_a_claim_with_nothing_validated_counts_as_claimed_only() {
+        let rows = group(&[
+            fin(None, None, "GBP", Some(100), 500, None),
+            fin(None, None, "GBP", Some(100), 500, Some(500)),
+            fin(None, None, "GBP", Some(100), 500, Some(200)),
+            fin(None, None, "GBP", Some(100), 0, None),
+        ]);
+        assert_eq!(rows.len(), 1);
+        assert_eq!(rows[0].claimed_only, 1);
+    }
 }

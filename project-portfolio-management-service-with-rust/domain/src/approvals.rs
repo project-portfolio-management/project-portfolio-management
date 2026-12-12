@@ -196,4 +196,18 @@ mod tests {
         assert_eq!(Decision::parse("rejected"), Some(Decision::Rejected));
         assert_eq!(Decision::parse("maybe"), None);
     }
+
+    #[test]
+    fn a_comment_of_exactly_the_limit_is_accepted() {
+        let at_limit = "c".repeat(MAX_TEXT);
+        assert_eq!(
+            decide("pending", Decision::Approved, Some(&at_limit)),
+            Ok("approved")
+        );
+        let over = "c".repeat(MAX_TEXT + 1);
+        assert_eq!(
+            decide("pending", Decision::Approved, Some(&over)),
+            Err(Refusal::CommentTooLong)
+        );
+    }
 }

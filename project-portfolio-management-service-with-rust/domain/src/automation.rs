@@ -944,4 +944,33 @@ mod tests {
         assert_eq!(shifts[0].delta_days, 0);
         assert_eq!(shifts[0].proposed_start, Some(date(2026, 2, 1)));
     }
+
+    #[test]
+    fn exactly_the_most_actions_is_accepted() {
+        let who = format!("person:{}", Uuid::new_v4());
+        let actions: Vec<Value> = (0..MAX_ACTIONS_PER_RULE)
+            .map(|_| json!({ "kind": "assign", "value": { "assignee_ref": who } }))
+            .collect();
+        assert_eq!(
+            validate_actions(&actions, STATUSES).unwrap().len(),
+            MAX_ACTIONS_PER_RULE
+        );
+    }
+
+    #[test]
+    fn a_successor_starting_exactly_at_the_earliest_start_is_not_violated() {
+        let fact = |start: u32| SuccessorFact {
+            edge_pid: Uuid::from_u128(1),
+            successor_pid: Uuid::from_u128(2),
+            lag_days: 2,
+            current_start: Some(date(2026, 2, start)),
+            current_end: Some(date(2026, 2, 20)),
+        };
+        let shifts = propose_shifts(date(2026, 2, 1), date(2026, 2, 4), &[fact(3), fact(2)]);
+        assert!(
+            !shifts[0].already_violated,
+            "1 February plus two days is 3 February"
+        );
+        assert!(shifts[1].already_violated);
+    }
 }

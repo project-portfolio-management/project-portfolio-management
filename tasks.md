@@ -4579,9 +4579,9 @@ own corrections.
   Done 2026-12-12: `ci.yml` `mutants-domain` (in `ci-ok`) and `mutants.yml` `domain` (eight shards); config in the
   service's `.cargo/mutants.toml`. Tried locally on one earlier change (4 mutants, all caught). Shard 0/16 run locally
   (388 mutants, 42 missed; `BENCHMARKS.md`); the survivors in `break_glass.rs`, `announcements.rs`, `availability.rs`
-  and `buffers.rs` (30) are closed by new tests. Not done: the other 12 survivors of that shard (`artifacts.rs` 9, and
-  one or two in four more files); the full run (6,203 mutants) has not been made or read; the jobs have not run in
-  hosted CI.
+  and `buffers.rs` (30), then `artifacts.rs` and six more files (12), are closed by new tests: none of the shard's 42
+  survivors remains. Not done: the other fifteen sixteenths (about 5,800 mutants) have not been run or read; the jobs
+  have not run in hosted CI.
 - [x] **OA-10 (S, service) — A withdrawn name can be erased from the event outbox.** Found by OA-4: each plan event
   carries the plan's name, and the outbox keeps every payload with no end date (an owner decision of 9 November, kept).
   Done 2026-12-11: `task outbox_erase key:<pid> text:<words>` lists that record's events holding the text and, with

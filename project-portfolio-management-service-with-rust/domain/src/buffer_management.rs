@@ -190,4 +190,21 @@ mod tests {
         );
         assert_eq!(r.no_point, Some(Absent::NoForecast));
     }
+
+    #[test]
+    fn a_buffer_with_no_chain_to_measure_says_so() {
+        let empty = Spec {
+            tasks: vec![],
+            ..spec(Some(5))
+        };
+        let r = read(
+            &empty,
+            &HashSet::new(),
+            Some(day(12)),
+            &WorkCalendar::mon_fri(),
+            &DEFAULT_LINES,
+        );
+        assert_eq!(r.point, None);
+        assert_eq!(r.no_point, Some(Absent::NoChain));
+    }
 }

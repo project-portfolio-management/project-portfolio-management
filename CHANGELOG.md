@@ -18,6 +18,16 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 12 December
 
+- **SA-15: the release scans its container image.** `release.yml` gains a `scan` job: it builds the image for
+  linux/amd64 without pushing, loads it, and runs Grype v0.122.1 through `anchore/scan-action` v7.4.3 (both immutable
+  releases, the action pinned by commit SHA), failing on a critical vulnerability that has a fix. `image` now needs
+  `scan`, so a failing scan stops the release before anything is pushed. The job holds only `contents: read` and no
+  secret, so the scanner never runs beside the registry token or the signing identity. Grype rather than Trivy:
+  `trivy-action`'s tags were rewritten by an attacker in March 2026. Checked: `zizmor --offline`, the pinned-actions
+  check, the workflow parses, the action's inputs read at the pinned commit. Not done: the job has not run (there has
+  been no release since), and no local scan was made; the arm64 image is not scanned on its own; the scanned image is a
+  second build of the same commit, not the bytes pushed; the scan adds an amd64 build (time not measured) before
+  `image` starts.
 - **SA-13, from its review.** The hosted architecture now puts the Redis cache and the search index inside each
   customer's deployment, and says why the cache is never shared (its keys are not separated by deployment); backups
   cover the file store as well as the database; the operations box carries a ‹supplier› marker instead of stating

@@ -3979,8 +3979,11 @@ give a supplier evidence for the obligations SA-O1 to SA-O9, which no commit can
   Done 2026-12-12: `sub-processor-register.md`, `hosted-architecture.md`, `support-access-procedure.md`. Not done: no
   supplier has filled them in; the customer-approved support grant they refer to is not built (SA-4).
 - [ ] **SA-14 (S) — Patch time.** State a patch time for critical advisories in `SECURITY.md` once SA-D1 is decided.
-- [ ] **SA-15 (S) — Container image scan.** Scan the released image for known vulnerabilities in the release workflow, and
-  fail the release on a critical finding that has a fix.
+- [x] **SA-15 (S) — Container image scan.** Scan the released image for known vulnerabilities in the release workflow, and
+  fail the release on a critical finding that has a fix. Done 2026-12-12: `release.yml`'s `scan` job (Grype v0.122.1
+  through `anchore/scan-action` v7.4.3, pinned by SHA) builds the amd64 image without pushing and fails on a critical
+  finding with a fix; `image` waits for it, so nothing is pushed first. Not done: the arm64 image is not scanned on its
+  own; the scanned build is not the pushed bytes; the job has not run (no release since); no local scan was made.
 - [x] **SA-16 (S) — Assurance checklist rows.** Done 2026-12-11 (rows 15 to 23). Add SA-O1 to SA-O9 to `governance/assurance-checklist.md`, each marked
   **open**, with owner and what the project supplies.
 - [x] **SA-17 (M) — Health-check scope for testers.** A test plan for a CHECK or CREST tester covering role separation

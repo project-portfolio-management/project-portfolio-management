@@ -198,7 +198,8 @@ brackets) but can meet none of them.
   findings are fixed, and the fix is recorded. *(The CI ZAP scan is passive and is no substitute.)*
 - **SA-O7 — Patch commitment.** A stated time from an upstream advisory to a deployed fix: **critical within 14 calendar
   days** in the briefing (SA-D1). *(`cargo deny` advisories in CI and release, Dependabot, CycloneDX SBOMs with each release.
-  `SECURITY.md` states acknowledgement targets only, not a patch time, and no container image scan runs.)*
+  `SECURITY.md` states acknowledgement targets only, not a patch time. The release scans the image with Grype and
+  fails on a critical vulnerability that has a fix, before it pushes (SA-15).)*
 - **SA-O8 — Incident response**, staffed 24 hours a day, every day, and tested, with notice to the customer inside the
   contract's period. *(The runbook gives technical steps; alert rules ship, NFR-7.)*
 - **SA-O9 — Licence statement.** The repository is offered under MIT, Apache-2.0, BSD-3-Clause, GPL-2.0-only or

@@ -1342,7 +1342,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn a_month_not_asked_for_is_not_kept_and_a_future_dated_answer_is_refused() {
+    async fn a_month_not_asked_for_is_not_kept_and_a_future_dated_answer_reads_as_unreachable() {
         let peer = Uuid::new_v4().to_string();
         let pool = Uuid::new_v4();
         let (asked, other) = (d("2026-11-01"), d("2030-01-01"));

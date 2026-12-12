@@ -18,6 +18,11 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 12 December
 
+- **From the review of e01366ae.** `operations/wpm-bridge.md` listed "no URL, no token" among the causes of
+  `unknown`. Both are read as WPM unreachable, so this caller's own last figure, if any, is shown, as entity spec
+  §8.5a item 4 allows. The walk-through now says which cases give `last_received` and which give `unknown`. A test
+  name that still said a future-dated answer is "refused" is renamed. The review found the recall rule right on
+  every branch. Not done: no code changed beyond the test's name.
 - **OA-7: shard 5/16's 35 survivors closed.** New tests:
   - Earned value: a percent complete rounds half up (2 of 3 is 6,667 bp), a ratio rounds to nearest at the edge,
     and the baseline's first day is day one.

@@ -104,9 +104,11 @@ curl -s -H "Authorization: Bearer $TOKEN" "$PPM/api/capacity-heatmap?from=2026-1
 - `supply_source: "wpm"` and `supply_fte`, WPM's figure in FTE;
 - `peer_supply`: `{source, status, supply_fte, as_of, age_seconds, reason}`, where `status` is
   - `live`: WPM answered just now;
-  - `last_received`: WPM could not be reached, so this is the last figure **your own** token fetched, with its age;
+  - `last_received`: WPM could not be reached (including no URL or no token, a timeout, or an answer dated in the
+    future), so this is the last figure **your own** token fetched, with its age;
   - `hidden`: WPM hides a month made of fewer workers than its floor;
-  - `unknown`: nothing to show, with the `reason` (no URL, no token, WPM refused you, or nothing received yet);
+  - `unknown`: nothing to show, with the `reason`: WPM refused you; it answered without this month, or with a
+    figure that is not a supply; or it could not be reached and your token has fetched nothing for this month;
 - `entered_here_supply_fte`: what PPM holds for that pool, shown beside WPM's figure and never added to it.
 
 A hidden or unknown month has the state `supply_unknown`. It is never zero, and it never falls back to PPM's figure.

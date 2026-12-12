@@ -441,6 +441,7 @@ mod tests {
         assert_eq!(candidates("Yes"), [Value::from("Yes"), Value::Bool(true)]);
         assert_eq!(candidates("1").len(), 3);
         assert_eq!(candidates("plain"), [Value::from("plain")]);
+        assert_eq!(candidates("No"), [Value::from("No"), Value::Bool(false)]);
     }
 
     #[test]
@@ -470,6 +471,13 @@ mod tests {
         let (ok, bad) = resolve_cross_links(&[("Alpha".into(), &a), ("Beta".into(), &b_missing)]);
         assert!(
             ok.is_empty() && bad[0].reason.contains("task 99"),
+            "{bad:?}"
+        );
+        // A link naming a file outside the job is not placed in whichever other file is there.
+        let b_gamma = parse(&b_xml.replace("Alpha.mpp", "Gamma.mpp")).unwrap();
+        let (ok, bad) = resolve_cross_links(&[("Alpha".into(), &a), ("Beta".into(), &b_gamma)]);
+        assert!(
+            ok.is_empty() && bad[0].reason.contains("not among the files"),
             "{bad:?}"
         );
     }
@@ -536,5 +544,10 @@ mod tests {
         assert_eq!(infer_type(["Yes", "no"]), "bool");
         assert_eq!(infer_type(["1", "x"]), "text");
         assert_eq!(infer_type([]), "text");
+        assert_eq!(
+            infer_type(["not a date at all"]),
+            "text",
+            "ten characters are not a date"
+        );
     }
 }

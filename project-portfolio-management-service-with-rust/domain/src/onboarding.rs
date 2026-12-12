@@ -389,6 +389,14 @@ mod tests {
             .len(),
             1
         );
+        let seed = |title: String| Seed {
+            title,
+            offset_days: 0,
+        };
+        assert!(template_problems(&vec![seed("x".into()); 50]).is_empty());
+        assert_eq!(template_problems(&vec![seed("x".into()); 51]).len(), 1);
+        assert!(template_problems(&[seed("x".repeat(200))]).is_empty());
+        assert_eq!(template_problems(&[seed("x".repeat(201))]).len(), 1);
     }
 
     #[test]
@@ -426,6 +434,15 @@ mod tests {
             progress(&[], d(10)).resolved_bp,
             None,
             "no items is not 100%"
+        );
+        let open = |day| ItemState {
+            resolution: None,
+            due: Some(d(day)),
+        };
+        assert_eq!(
+            [9, 10, 11].map(|day| progress(&[open(day)], d(10)).overdue),
+            [1, 0, 0],
+            "due today is not yet overdue"
         );
     }
 
@@ -465,6 +482,9 @@ mod tests {
         let mut rev = recs.clone();
         rev.reverse();
         assert_eq!(outstanding(&rev), out);
+        // A repeated row (same id, same day) does not replace the first.
+        let dup = [r(7, "c", "repo", true, 1), r(7, "c", "repo", false, 1)];
+        assert_eq!(outstanding(&dup), vec![("c".into(), "repo".into(), d(1))]);
     }
 
     #[test]

@@ -281,4 +281,17 @@ mod tests {
         let items = collapse(e, &daily(&[]), tz::parse_zone("UTC").unwrap());
         assert_eq!(items[0].pids, [Uuid::from_u128(2)]);
     }
+
+    #[test]
+    fn an_item_is_unread_only_while_a_member_is_unread() {
+        let e = vec![
+            entry(1, "comment", 1, at(2, 8), true),
+            entry(2, "comment", 2, at(2, 12), false),
+        ];
+        let items = collapse(e, &daily(&[]), tz::parse_zone("UTC").unwrap());
+        assert_eq!(
+            items.iter().map(|i| i.unread).collect::<Vec<_>>(),
+            [true, false]
+        );
+    }
 }

@@ -244,6 +244,7 @@ mod tests {
         let text = text_of(&render("x", &lines(&["café Артемида 日本"])));
         assert!(text.contains("caf\u{e9}") || text.contains("caf"), "{text}");
         assert!(text.contains("????????") && !text.contains('А'), "{text}");
+        assert_eq!(escape("é ÿ€"), [0xE9, 0xA0, 0xFF, b'?']);
     }
 
     /// WW-1.9: a PDF that could not carry a script says so, and counts what it replaced; one that could, does not.
@@ -270,6 +271,9 @@ mod tests {
             3,
             "an over-long word is hard-broken"
         );
+        assert_eq!(wrap("abcde", 5), ["abcde"], "a word of exactly the width");
+        assert_eq!(wrap("ab cd", 5), ["ab cd"], "a line of exactly the width");
+        assert_eq!(wrap("ab cd", 4), ["ab", "cd"]);
         let many: Vec<String> = (0..130).map(|i| format!("line {i}")).collect();
         let pdf = render("x", &many);
         let s = String::from_utf8_lossy(&pdf);

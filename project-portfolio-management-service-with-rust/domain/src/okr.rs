@@ -152,8 +152,7 @@ pub fn objective_score(key_results: &[KeyResultFact]) -> Option<i64> {
     let total: i64 = measured.iter().sum();
     i64::try_from(measured.len())
         .ok()
-        .filter(|count| *count > 0)
-        .map(|count| total / count)
+        .and_then(|count| total.checked_div(count))
 }
 
 /// One objective's contribution to a plan.
@@ -179,11 +178,13 @@ pub fn plan_score(objectives: &[AlignedObjective]) -> Option<i64> {
     let mut weighted = 0_i64;
     let mut total_weight = 0_i64;
     for objective in objectives {
-        let (Some(score), true) = (objective.score, objective.weight > 0) else {
+        let Some(score) = objective.score else {
             continue;
         };
-        weighted = weighted.checked_add(score.checked_mul(objective.weight)?)?;
-        total_weight = total_weight.checked_add(objective.weight)?;
+        // A zero or negative weight counts for nothing.
+        let weight = objective.weight.max(0);
+        weighted = weighted.checked_add(score.checked_mul(weight)?)?;
+        total_weight = total_weight.checked_add(weight)?;
     }
     if total_weight == 0 {
         return None;

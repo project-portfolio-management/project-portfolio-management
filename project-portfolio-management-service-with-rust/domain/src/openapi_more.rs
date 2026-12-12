@@ -72,100 +72,107 @@ pub fn merge(dst: &mut Value, src: Value) {
     }
 }
 
+/// Every group of entries, in the order they are merged. A new group is added here, and the module's tests then
+/// check it is non-empty, well formed and in [`paths`].
+const GROUPS: &[fn() -> Value] = &[
+    component_paths,
+    custom_field_paths,
+    watcher_paths,
+    approval_paths,
+    relation_paths,
+    rollup_paths,
+    feed_paths,
+    access_paths,
+    bulk_task_paths,
+    timesheet_paths,
+    template_paths,
+    live_paths,
+    planner_paths,
+    attachment_paths,
+    bulk_paths,
+    guest_paths,
+    goal_paths,
+    framework_paths,
+    tolerance_paths,
+    escalation_paths,
+    link_paths,
+    pdf_paths,
+    sink_paths,
+    attachment_search_paths,
+    report_schedule_paths,
+    cpm_paths,
+    calendar_paths,
+    mspdi_paths,
+    availability_paths,
+    booking_paths,
+    baseline_paths,
+    raci_paths,
+    issues_paths,
+    subjects_paths,
+    access_review_paths,
+    break_glass_paths,
+    handling_marks_paths,
+    change_request_paths,
+    director_summary_paths,
+    director_pack_paths,
+    confidence_paths,
+    programme_gate_paths,
+    funding_paths,
+    fever_paths,
+    portfolio_evm_paths,
+    benefit_paths,
+    capacity_paths,
+    pack_rhythm_paths,
+    earned_value_paths,
+    evm_paths,
+    leveling_paths,
+    critical_chain_paths,
+    ccpm_estimate_paths,
+    buffer_paths,
+    buffer_management_paths,
+    drum_paths,
+    organization_paths,
+    public_roadmap_paths,
+    milestone_signoff_paths,
+    programme_profile_paths,
+    external_ask_paths,
+    register_paths,
+    key_person_paths,
+    threshold_paths,
+    start_control_paths,
+    deployment_move_paths,
+    cutover_paths,
+    scorecard_paths,
+    ledger_paths,
+    email_delivery_paths,
+    webhook_delivery_paths,
+    portfolio_resource_paths,
+    schedule_risk_paths,
+    schedule_health_paths,
+    kpi_okr_paths,
+    milestone_paths,
+    cost_risk_paths,
+    assignment_paths,
+    cost_rate_paths,
+    announcement_paths,
+    sandbox_paths,
+    onboarding_paths,
+    hammock_paths,
+    job_cancel_paths,
+    dependency_paths,
+    process_paths,
+    document_paths,
+    tracker_import_paths,
+    self_service_paths,
+];
+
 /// All the entries in this module.
 #[must_use]
 pub fn paths() -> Value {
     let mut all = json!({});
-    // Feature path functions are merged here as they land.
-    merge(&mut all, component_paths());
-    merge(&mut all, custom_field_paths());
-    merge(&mut all, watcher_paths());
-    merge(&mut all, approval_paths());
-    merge(&mut all, relation_paths());
-    merge(&mut all, rollup_paths());
-    merge(&mut all, feed_paths());
-    merge(&mut all, access_paths());
-    merge(&mut all, bulk_task_paths());
-    merge(&mut all, timesheet_paths());
-    merge(&mut all, template_paths());
-    merge(&mut all, live_paths());
-    merge(&mut all, planner_paths());
-    merge(&mut all, attachment_paths());
-    merge(&mut all, bulk_paths());
-    merge(&mut all, guest_paths());
-    merge(&mut all, goal_paths());
-    merge(&mut all, framework_paths());
-    merge(&mut all, tolerance_paths());
-    merge(&mut all, escalation_paths());
-    merge(&mut all, link_paths());
-    merge(&mut all, pdf_paths());
-    merge(&mut all, sink_paths());
-    merge(&mut all, attachment_search_paths());
-    merge(&mut all, report_schedule_paths());
-    merge(&mut all, cpm_paths());
-    merge(&mut all, calendar_paths());
-    merge(&mut all, mspdi_paths());
-    merge(&mut all, availability_paths());
-    merge(&mut all, booking_paths());
-    merge(&mut all, baseline_paths());
-    merge(&mut all, raci_paths());
-    merge(&mut all, issues_paths());
-    merge(&mut all, subjects_paths());
-    merge(&mut all, access_review_paths());
-    merge(&mut all, break_glass_paths());
-    merge(&mut all, handling_marks_paths());
-    merge(&mut all, change_request_paths());
-    merge(&mut all, director_summary_paths());
-    merge(&mut all, director_pack_paths());
-    merge(&mut all, confidence_paths());
-    merge(&mut all, programme_gate_paths());
-    merge(&mut all, funding_paths());
-    merge(&mut all, fever_paths());
-    merge(&mut all, portfolio_evm_paths());
-    merge(&mut all, benefit_paths());
-    merge(&mut all, capacity_paths());
-    merge(&mut all, pack_rhythm_paths());
-    merge(&mut all, earned_value_paths());
-    merge(&mut all, evm_paths());
-    merge(&mut all, leveling_paths());
-    merge(&mut all, critical_chain_paths());
-    merge(&mut all, ccpm_estimate_paths());
-    merge(&mut all, buffer_paths());
-    merge(&mut all, buffer_management_paths());
-    merge(&mut all, drum_paths());
-    merge(&mut all, organization_paths());
-    merge(&mut all, public_roadmap_paths());
-    merge(&mut all, milestone_signoff_paths());
-    merge(&mut all, programme_profile_paths());
-    merge(&mut all, external_ask_paths());
-    merge(&mut all, register_paths());
-    merge(&mut all, key_person_paths());
-    merge(&mut all, threshold_paths());
-    merge(&mut all, start_control_paths());
-    merge(&mut all, deployment_move_paths());
-    merge(&mut all, cutover_paths());
-    merge(&mut all, scorecard_paths());
-    merge(&mut all, ledger_paths());
-    merge(&mut all, email_delivery_paths());
-    merge(&mut all, webhook_delivery_paths());
-    merge(&mut all, portfolio_resource_paths());
-    merge(&mut all, schedule_risk_paths());
-    merge(&mut all, schedule_health_paths());
-    merge(&mut all, kpi_okr_paths());
-    merge(&mut all, milestone_paths());
-    merge(&mut all, cost_risk_paths());
-    merge(&mut all, assignment_paths());
-    merge(&mut all, cost_rate_paths());
-    merge(&mut all, announcement_paths());
-    merge(&mut all, sandbox_paths());
-    merge(&mut all, onboarding_paths());
-    merge(&mut all, hammock_paths());
-    merge(&mut all, job_cancel_paths());
-    merge(&mut all, dependency_paths());
-    merge(&mut all, process_paths());
-    merge(&mut all, document_paths());
-    merge(&mut all, tracker_import_paths());
-    merge(&mut all, self_service_paths());
+    for group in GROUPS {
+        merge(&mut all, group());
+    }
     all
 }
 
@@ -2775,4 +2782,84 @@ fn public_roadmap_paths() -> Value {
                 vec![plan(), item(), str_param("lang")], &[("200", "The item"), ("404", "No such item"), ("422", "A bad language code, field or shape")])
         }
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_group_is_well_formed_and_in_the_document() {
+        let all = paths();
+        let all = all.as_object().unwrap();
+        for (i, group) in GROUPS.iter().enumerate() {
+            let entries = group();
+            let entries = entries.as_object().unwrap();
+            assert!(!entries.is_empty(), "group {i} is empty");
+            for (path, item) in entries {
+                assert!(path.starts_with("/api/"), "{path}");
+                let methods = item.as_object().unwrap();
+                assert!(!methods.is_empty(), "{path}");
+                for (method, operation) in methods {
+                    assert!(
+                        !operation["tags"][0].as_str().unwrap().is_empty(),
+                        "{method} {path}"
+                    );
+                    assert!(
+                        !operation["summary"].as_str().unwrap().is_empty(),
+                        "{method} {path}"
+                    );
+                    assert!(
+                        !operation["responses"].as_object().unwrap().is_empty(),
+                        "{method} {path}"
+                    );
+                    assert_eq!(
+                        &all[path][method], operation,
+                        "{method} {path} is in the document"
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn the_builders_write_the_openapi_shapes() {
+        assert_eq!(
+            uuid_param("pid"),
+            json!({ "name": "pid", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } })
+        );
+        assert_eq!(
+            str_param("key"),
+            json!({ "name": "key", "in": "path", "required": true, "schema": { "type": "string" } })
+        );
+        assert_eq!(
+            query("q", false, "Text"),
+            json!({ "name": "q", "in": "query", "required": false, "description": "Text", "schema": { "type": "string" } })
+        );
+        assert_eq!(
+            op(
+                "Tag",
+                "Sum",
+                "Desc",
+                vec![query("q", true, "d")],
+                &[("200", "OK"), ("404", "None")]
+            ),
+            json!({ "tags": ["Tag"], "summary": "Sum", "description": "Desc",
+                "parameters": [query("q", true, "d")],
+                "responses": { "200": { "description": "OK" }, "404": { "description": "None" } } })
+        );
+    }
+
+    #[test]
+    fn merging_joins_the_methods_of_a_shared_path() {
+        let mut all = json!({ "/api/a": { "get": 1 } });
+        merge(
+            &mut all,
+            json!({ "/api/a": { "put": 2 }, "/api/b": { "get": 3 } }),
+        );
+        assert_eq!(
+            all,
+            json!({ "/api/a": { "get": 1, "put": 2 }, "/api/b": { "get": 3 } })
+        );
+    }
 }

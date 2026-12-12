@@ -18,6 +18,25 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 12 December
 
+- **OA-7: shard 9/16's 114 survivors closed.** 94 were in `openapi_more`, the later OpenAPI entries: the service's
+  route-parity test reads them, but no test of the domain crate did, so any group could be emptied unnoticed there.
+  `paths()` now merges one `GROUPS` table, and new tests check that every group is non-empty, every operation has
+  a tag, a summary and responses and is in the merged document, that the parameter and operation builders write the
+  exact OpenAPI shapes, and that merging joins the methods of a shared path. The other 20:
+  - MS Project batch import: "No" is read as false; a cross-project link to a file outside the job stays unresolved;
+    a value that is not a date makes a field text.
+  - Notifications: an item is unread only while a member is unread.
+  - Onboarding: the item-count and title limits are inclusive; an item due today is not overdue; a repeated access
+    record does not replace the first.
+  - PDF: Latin-1 characters (including a no-break space) are kept and others become `?`; wrapping at exactly the
+    width, and at a space, is tested.
+  - OKR: two behaviour-keeping rewrites remove equivalent mutants (an average by `checked_div`; a weight of zero or
+    less counted as zero, which adds nothing, instead of being skipped).
+
+  Checked: clippy, fmt, the workspace's lib tests, `--test main`, and `cargo mutants` on every changed file (none
+  missed; `openapi_more`, 95 of 95). Two mutation runs at once on this machine left test processes running for
+  close to an hour past their 120-second timeout, so each file's final run was made alone. Not done: six shards; the
+  database suites were not re-run (domain only).
 - **From the review of ca3b7166.** `settings_env` sets the modules variable by its literal name, as it does every
   other, so a renamed constant fails it (it used the constant, which the entry claimed it checked).
   `.cargo/mutants.toml` says shards 0 to 8 have been read. The review confirmed the parser options keep behaviour,

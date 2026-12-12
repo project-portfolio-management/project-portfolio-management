@@ -3989,8 +3989,12 @@ give a supplier evidence for the obligations SA-O1 to SA-O9, which no commit can
   including what is not built (the support grant, the whole-deployment export, the erasure record). Breach notice added.
 - [ ] **SA-19 (S, owner) — Decide SA-D1 to SA-D4.** SA-D2 decided 2026-11-21: OIDC only, no SAML until a customer
   needs it (NFR-18, OQ-16).
-- [ ] **SA-20 (S) — Read the sources.** Read the current WIGTK, WHC (2017) 025, the NHS Wales Records Management Code of
+- [x] **SA-20 (S) — Read the sources.** Read the current WIGTK, WHC (2017) 025, the NHS Wales Records Management Code of
   Practice and an NHS Wales supplier contract template, and correct the spec where the briefing was wrong.
+  Done 2026-12-12: `spec/supplier-assurance.md` "Sources read", and SA-O1 to SA-O4, SA-O6 and SA-D4 corrected (no hours
+  in the breach notice; Cyber Essentials Plus is the Moderate level and ISO/IEC 27001 the High; WIGTK timing is the
+  buyer's; the 2018 terms refuse any third-party processor unless the contract consents). Not read: version 4 (2023) of
+  the NHS Wales services terms.
 - [ ] **SA-21 (M) — One customer, one database (SA-R13).** `PROJECT_PORTFOLIO_MANAGEMENT_DEPLOYMENT_ID`, a new
   migration adding the one-row `deployment` table, and a check at start before migrations, jobs and routes: write the name on
   first start, refuse to start on a mismatch (naming both values, never the password), refuse in production when the

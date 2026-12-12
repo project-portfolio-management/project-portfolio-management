@@ -18,6 +18,17 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 12 December
 
+- **SA-20: the supplier-assurance spec checked against its sources.** Five primary documents were read: WHC (2017) 025,
+  the WIGTK landing page, requirement guidance 1.6 and registration guidance, the Records Management Code of Practice for
+  Health and Social Care 2022, and the NHS Wales services terms (2018 edition). Corrected in
+  `spec/supplier-assurance.md`: the breach notice has no hours in the terms ("without undue delay", 35.4(f);
+  "forthwith" for security incidents, 36.1), so the briefing's 24 to 48 hours is not a source; Cyber Essentials Plus is
+  WHC (2017) 025's Moderate level and ISO/IEC 27001 work its High, not "the minimum"; WIGTK onboarding "before go-live"
+  was not found and is the buyer's to require; the 2018 terms refuse any third-party processor unless the contract
+  consents, which a cloud-hosted deployment needs; UK-only hosting is stricter than the terms. A "Sources read" table
+  says what each settled. The assurance checklist's item 17 follows. Not done: version 4 (2023) of the NHS Wales services
+  terms, current for new contracts, was not read; the gov.wales PDFs refused a plain download and were read from the
+  fetch tool's saved copies; the Records Code's periods are mapped in SA-12, not here. Nothing here is legal advice.
 - **OA-7, from its review.** The matcher's `mutants` job comment still said the service would join later; it now names
   `mutants-domain`. The weekly domain shards use `--sharding round-robin` (every eighth mutant each) rather than
   consecutive ranges, which are whole files and so uneven in time. Checked: `zizmor --offline`, the pinned-actions

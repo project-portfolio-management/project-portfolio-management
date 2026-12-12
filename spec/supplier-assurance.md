@@ -17,10 +17,10 @@ kinds of requirement:
   party. No commit can meet these;
 - **what the buyer keeps** (the shared-responsibility matrix below).
 
-The source is a pasted procurement briefing on NHS Wales supplier onboarding. It was **not checked** against the current
-text of the Welsh Information Governance Toolkit (WIGTK), Welsh Health Circular WHC (2017) 025, the NHS Wales Records
-Management Code of Practice or any NHS Wales contract template. Read those before anything here is quoted to a buyer
-(SA-20).
+The first source was a pasted procurement briefing on NHS Wales supplier onboarding. On 12 December 2026 it was checked
+against the primary documents (SA-20; "Sources read" below), and the obligations below now say where the briefing was
+wrong or went further than the sources. The current NHS Wales services terms (version 4, 2023) were **not** read; the
+2018 edition was. Read version 4 before quoting contract terms to a buyer.
 
 ## This is not an HR system
 
@@ -154,17 +154,39 @@ These belong to whichever organization supplies the service. The project can sup
 brackets) but can meet none of them.
 
 - **SA-O1 — Data processing agreement** under UK GDPR Article 28 with the controller. It covers scope, sub-processors and
-  breach notice within the contract's period (the briefing says 24 to 48 hours; SA-D4). *(DPIA, record of processing and
+  breach notice within the contract's period. *Sources:* the NHS Wales services terms (2018 edition) put the processing
+  in clause 35 and its details in Schedule 6, and require notice of a personal data breach "without undue delay"
+  (35.4(f)) and of information security breaches or near misses "forthwith" (36.1). Neither gives hours: the briefing's
+  24 to 48 hours is not in the terms (SA-D4). WIGTK requirement 1.6 lists what the contract must contain (Article 28's
+  terms, including sub-processors, end-of-contract handling, audits and inspections). *(DPIA, record of processing and
   data-flow diagram are in `governance/`.)*
-- **SA-O2 — WIGTK supplier onboarding** through DHCW, completed before go-live.
-- **SA-O3 — Cyber Essentials Plus**, the briefing's stated minimum, and **ISO/IEC 27001** covering the hosting and support
-  operation. *(The assurance mapping lines up controls; certification is of an organization.)*
+- **SA-O2 — The Welsh IG Toolkit.** *Sources:* the WIGTK is a yearly self-assessment, run by DHCW on the Caforb
+  platform (the 2026/27 form is due by 31 March 2027). Its guidance has sections marked "not applicable to Third Party
+  Contractors", so a third-party contractor answers a reduced form, and an organisation not in its list registers through
+  an onboarding form. The briefing's "onboarding through DHCW, completed before go-live" was **not found** in the
+  sources: whether a buyer requires a supplier to complete it, and when, is the buyer's to say.
+- **SA-O3 — Cyber security certification.** *Sources:* WHC (2017) 025 (4 July 2017, "action required: immediate",
+  no review date, and not marked superseded in the circular listings up to 2027) has the buyer rate each supplier
+  contract by risk. A supplier storing or processing "greater volumes of, or more sensitive" staff or patient data is
+  **Moderate**: Cyber Essentials Plus, recertified at least yearly, with vulnerability testing by a qualified external
+  tester. **High** (bulk sensitive personal data, or a contract essential to key clinical capability) adds evidence of
+  working towards ISO/IEC 27001. The buyer sets the level; this service, holding staff references and per-person rates
+  but no patient data, would most likely be rated Moderate. WIGTK requirement 1.6 asks the buyer to make sure IT
+  suppliers hold "Cyber Essentials, or ISO27001, in line with ... WHC 2017/025". So the briefing's "Cyber Essentials Plus
+  and ISO/IEC 27001" is the High level, not the minimum. Parts of the circular are dated (it names NWIS, now DHCW, the
+  Caldicott CPIP tool and the EU-US Privacy Shield). *(The assurance mapping lines up controls; certification is of an
+  organization.)*
 - **SA-O4 — Sub-processor register.** Cloud provider, email relay and backup storage, each with location and attestation
-  (ISO/IEC 27001 or SOC 2). All are UK-only, including disaster-recovery replicas.
+  (ISO/IEC 27001 or SOC 2). All are UK-only, including disaster-recovery replicas. *Sources:* the 2018 services terms say
+  "The Authority does not consent to the Contractor appointing any third party processor" (clause 35, after 35.4), so a
+  hosted deployment on a cloud provider needs that consent written into the contract. They allow transfers outside the
+  European Economic Area only with prior written consent (35.4(d)); UK-only hosting is stricter than the terms, and is
+  this project's choice, not a quoted rule.
 - **SA-O5 — UK-based, vetted support staff.** Every engineer with production access is UK-based and vetted to BPSS (or DBS
   where the buyer requires it). Privileged infrastructure access is just-in-time, uses multi-factor authentication, is
   recorded and is approved by the customer.
-- **SA-O6 — Independent IT health check** each year by a CHECK or CREST tester. It covers the hosted application, the API
+- **SA-O6 — Independent IT health check** each year by a CHECK or CREST tester (WHC (2017) 025's summary of the
+  simpler NHS Wales IT terms asks for penetration testing at go-live and yearly, to CHECK standards). It covers the hosted application, the API
   and the cloud estate, and it tests role separation, including the supplier's own support access. Critical and High
   findings are fixed, and the fix is recorded. *(The CI ZAP scan is passive and is no substitute.)*
 - **SA-O7 — Patch commitment.** A stated time from an upstream advisory to a deployed fix: **critical within 14 calendar
@@ -181,7 +203,7 @@ brackets) but can meet none of them.
 | Area | Supplier | Customer (health board, trust or DHCW) |
 | --- | --- | --- |
 | DPIA and controller duties | Technical inputs (the governance pack, SA-R1 to SA-R13) | Completes and signs the DPIA (DPO and SIRO) |
-| Hosting and backups | UK-only hosting, hardening, monitoring, backups, sub-processors | Approves location; reviews evidence through WIGTK |
+| Hosting and backups | UK-only hosting, hardening, monitoring, backups, sub-processors | Approves location and each sub-processor (SA-O4); reviews the supplier's evidence |
 | Code and patching | Tracks advisories, builds releases, patches (SA-O7), commissions the health check | Reviews summaries; approves maintenance windows |
 | Identity | Maintains the OIDC integration and the ABAC role map | Accounts, multi-factor authentication and leavers in Entra ID or NADEX; assigns roles |
 | Sensitive data | Enforces ABAC, rate separation (SA-R5) and export masking | Decides who may see rates and costs; audits use |
@@ -197,11 +219,26 @@ brackets) but can meet none of them.
   (NFR-18).
 - **SA-D3** — Whether to build column-level encryption for per-person rates and costs, given the key-management burden.
 - **SA-D4** — The breach-notice period the project's documents assume: 24 hours, 48 hours, or left blank for the contract.
+  The 2018 NHS Wales terms say "without undue delay" with no hours (SA-O1), which favours leaving it to the contract.
 
 ## Honest limits
 
-- The briefing is secondary. No NHS Wales document was read for this spec.
+- The briefing is secondary. Five primary documents were read on 12 December 2026 ("Sources read"); the current
+  version 4 (2023) of the NHS Wales services terms and any NHS Wales IT-specific contract were not.
 - Most of what an NHS Wales assessor asks for is organizational (SA-O1 to SA-O9). Building every SA-R item would still not
   get a supplier through onboarding.
 - The HR categories map onto this service only loosely. An assessor reading an HR checklist should be told that early, with
   the table above.
+
+## Sources read (SA-20, 12 December 2026)
+
+Read from the publishers' own sites. Quotations above are from these texts; where a point comes from a summary rather
+than the text, it says so.
+
+| Source | What it settled | Not settled |
+| --- | --- | --- |
+| Welsh Health Circular WHC (2017) 025, *Guidance on Cyber Security and Information Governance requirements relating to suppliers and the supply-chain* (gov.wales) | The buyer's risk levels and the certification each needs (SA-O3); the information governance terms it expects in a contract; the summary of the simpler IT terms (deletion at the end, yearly penetration testing, no data off the NHS Wales network without consent) | Whether a later circular replaces it: none is listed to 2027, which is not proof |
+| WIGTK landing page and requirement guidance 1.6, *Contracts and Information Sharing* (dhcw.nhs.wales) | Who completes it and when (SA-O2); what a contract with a processor must contain; the third-party contractor form | The full 2026/27 question set |
+| WIGTK registration guidance (version 3, review January 2027) | The Caforb platform and the onboarding form | |
+| *Records Management Code of Practice for Health and Social Care 2022* (Welsh Government) | Retention periods for the records this service holds (SA-12 maps them); a system with audit trails is kept for the period of its last entry | Whether a later edition exists |
+| NHS Wales Standard Terms and Conditions for the Provision of Services, 2018 edition ("Version 3, issued 1 May 2018"; NWSSP) | Clause 35 (data protection: instructions, measures, transfers, breach notice, deletion or return, audit, no third-party processor) and 36.1 (security incidents "forthwith") | Version 4 (2023), which applies to new agreements from 1 August 2023, was **not read** |

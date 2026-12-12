@@ -18,6 +18,10 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 12 December
 
+- **From the review of 11e2c7e5.** The service spec's generator paragraph (RCA-EXC-3) now says a draw lies strictly
+  between 0 and 1 and that seeded streams changed again on 2026-12-12. The fix's entry wrongly listed the flow forecast
+  among the draw's users; the forecast has its own generator and its results did not change, so that entry is corrected.
+  Not done: nothing further; no code changed.
 - **OA-7: shard 3/16's 45 survivors closed.** New tests:
   - The critical chain: a dependency with a gap after it is no link, a lag is added, a person's milestone is no
     resource link, the longer chain into a task wins in either edge order, two unlinked ends of one length are a tie,
@@ -39,7 +43,7 @@ It is pre-1.0; the first release cut from the root release workflow is
 
   `cargo mutants` on the changed functions: none missed. Not done: twelve shards.
 - **Fix: a Monte Carlo draw could be exactly 1, so a certain risk could fail to strike.** `Rng::unit` (schedule,
-  cost and joint risk, and the flow forecast) was documented as uniform in (0, 1), but it divided 53 random bits plus a
+  cost and joint risk) was documented as uniform in (0, 1), but it divided 53 random bits plus a
   half by 2^53, and the largest value, 2^53 - 0.5, rounds to 2^53 in a double: the draw was 1.0 about once in 2^52, and
   an event at 10,000 basis points then missed. It now uses 52 bits (`(k + 0.5) / 2^52`, exact and below 1), through a
   pure `unit_from` tested at both extremes. Every seeded run now draws slightly different numbers than before: the

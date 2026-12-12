@@ -2078,7 +2078,10 @@ maintainers' review). A value that used to be accepted and is now refused: `BULK
 **The simulations' generator (RCA-EXC-3).** `schedule_risk::Rng`, shared by the schedule, cost and joint risk simulations, is
 PCG-XSL-RR 128/64 from the `rand_pcg` crate, seeded with `seed_from_u64`; the workspace's own code no longer wraps. A
 given `seed` still gives the same stream on every run, but not the stream it gave before this change, so a simulation
-re-run with an old seed gives slightly different percentiles.
+re-run with an old seed gives slightly different percentiles. A uniform draw lies strictly between 0 and 1
+(`(k + 0.5) / 2^52` for 52 random bits `k`), so an event with a probability of 1 always strikes; since 2026-12-12
+(when the draw could be exactly 1 before), every seed's stream differs once more from the one it gave before.
+`schedule_risk::tests::a_unit_draw_is_strictly_between_zero_and_one_at_both_extremes`.
 
 ## Post-quantum key exchange (PQC-n)
 

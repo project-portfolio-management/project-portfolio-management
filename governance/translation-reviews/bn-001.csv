@@ -5128,7 +5128,7 @@ p.director_pack.c_decided_on,Decided on,সিদ্ধান্তের তা
 p.director_pack.c_signatures,Signatures,স্বাক্ষর,,,
 p.director_pack.co_sig,"{role}, {at}, evidence fingerprint {digest}","{role}, {at}, প্রমাণের আঙুলের ছাপ {digest}",,,
 p.director_pack.co_sig_stale,"{role}, {at}, evidence fingerprint {digest} (stale: signed before the evidence changed)","{role}, {at}, প্রমাণের আঙুলের ছাপ {digest} (পুরোনো: প্রমাণ বদলানোর আগে স্বাক্ষরিত)",,,
-p.director_pack.co_sig_note,Each signature shows the first characters of its evidence's fingerprint: matching codes mean the same evidence. A stale one was given before the evidence the decision was taken on changed.,প্রতিটি স্বাক্ষর তার প্রমাণের আঙুলের ছাপের প্রথম অক্ষরগুলো দেখায়: মিলে যাওয়া কোড মানে একই প্রমাণ। পুরোনো মানে সিদ্ধান্তের ভিত্তি প্রমাণ বদলানোর আগে দেওয়া।,,,
+p.director_pack.co_sig_note,Each signature shows the first characters of its evidence's fingerprint: matching codes mean the same evidence. A stale one was given on evidence that changed before the decision.,প্রতিটি স্বাক্ষর তার প্রমাণের আঙুলের ছাপের প্রথম অক্ষরগুলো দেখায়: মিলে যাওয়া কোড মানে একই প্রমাণ। পুরোনো মানে সিদ্ধান্তের ভিত্তি প্রমাণ বদলানোর আগে দেওয়া।,,,
 p.director_pack.co_sig_none,none,কিছু নয়,,,
 p.director_pack.s_outcomes,Outcomes and de-escalation,ফলাফল ও স্তর কমানো,,,
 p.director_pack.oc_note,"The escalation level is what the sponsor set, and is never worked out here. The run below counts finished quarters in which every scorecard measure and every criterion is met; it is offered to the person who decides.","উচ্চস্তরে প্রেরণের স্তর পৃষ্ঠপোষক যা নির্ধারণ করেছেন, এবং তা এখানে কখনো হিসাব করা হয় না। নিচের ধারা সেই সম্পন্ন ত্রৈমাসিক গোনে যাতে প্রতিটি স্কোরকার্ড পরিমাপ ও প্রতিটি মাপকাঠি পূরণ হয়েছে; এটি সিদ্ধান্তদাতাকে দেওয়া হয়।",,,

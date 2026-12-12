@@ -694,6 +694,20 @@ async fn organizations_are_records_and_a_partner_sees_its_own() {
         assert_eq!(delayed["outcome"], "delay_for_safety");
         let v2: Value = with!(request.post(&format!("{two}/new-version")), writer).await.json();
         assert_eq!((v2["version"].as_i64(), v2["status"].as_str(), v2["supersedes_pid"].as_str()), (Some(2), Some("draft"), c2["pid"].as_str()));
+        // OA-2: a signature from before digests were kept is neither current nor stale in the view.
+        let v2pid = v2["pid"].as_str().unwrap().to_string();
+        with!(request.post(&format!("{cut}/{v2pid}/publish")), writer).await.assert_status_ok();
+        with!(request.post(&format!("{cut}/{v2pid}/open")), writer).await.assert_status_ok();
+        sqlx::query("INSERT INTO cutover_cosignatures (pid, decision_pid, role, signed_on, created_at, updated_at) VALUES (gen_random_uuid(), $1::uuid, 'safety_officer', CURRENT_DATE, now(), now())")
+            .bind(&v2pid)
+            .execute(project_portfolio_management::db::pool(&_ctx))
+            .await
+            .expect("a signature without a digest, as one given before EX-6a");
+        let view: Value = with!(request.get(&cut), writer).await.json();
+        let old = view["decisions"].as_array().unwrap().iter().find(|x| x["pid"] == v2pid.as_str()).expect("version 2");
+        let signed = old["cosignatures"]["signed"].as_array().unwrap();
+        assert_eq!(signed.len(), 1, "{old}");
+        assert!(signed[0]["evidence_digest"].is_null() && signed[0]["current"].is_null(), "{old}");
         let d8: Value = with!(request.post("/api/director-packs"), issuer).json(&json!({ "period": month, "audience": format!("org:{other_pid}") })).await.json();
         let pack8: Value = with!(request.get(&format!("/api/director-packs/{}", d8["pid"].as_str().unwrap())), issuer).await.json();
         let cd = &pack8["body"]["cutover_decisions"];

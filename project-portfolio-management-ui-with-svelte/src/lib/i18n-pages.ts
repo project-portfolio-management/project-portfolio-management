@@ -5815,7 +5815,7 @@ export const PAGES_EN = {
   "p.director_pack.co_sig_stale":
     "{role}, {at}, evidence fingerprint {digest} (stale: signed before the evidence changed)",
   "p.director_pack.co_sig_note":
-    "Each signature shows the first characters of its evidence's fingerprint: matching codes mean the same evidence. A stale one was given before the evidence the decision was taken on changed.",
+    "Each signature shows the first characters of its evidence's fingerprint: matching codes mean the same evidence. A stale one was given on evidence that changed before the decision.",
   "p.director_pack.co_sig_none": "none",
   "p.director_pack.s_outcomes": "Outcomes and de-escalation",
   "p.director_pack.oc_note":

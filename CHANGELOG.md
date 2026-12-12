@@ -18,6 +18,11 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 12 December
 
+- **OA-2, second re-read.** The service's `current: null` for a signature without a digest now has a database test
+  (`organizations`: a signature inserted with no digest reads null, not stale); the earlier entry's "a new test" was a
+  browser test against a mocked response. The pack note's English reads "given on evidence that changed before the
+  decision" (the other catalogues keep their wording, which says the same). Checked: clippy, `organizations` (the
+  decision is opened first: a trigger takes signatures only on an open one), the pack-view unit tests.
 - **OA-2 fixes from the UI review.** A signature from before evidence digests were kept read "stale" on the cutover
   screen, which was untrue: the decision view now gives `current: null` for it, as the pack already did, the screen
   shows "not recorded", and only a current signature is listed as signed. "Evidence digest" became "evidence

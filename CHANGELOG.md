@@ -18,6 +18,10 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 12 December
 
+- **From the review of 8d339bbb.** The notifications test now has a daily group with one member read and one
+  unread, so it tells "any member unread" from "all members unread" (its single-member items could not; checked by
+  making that change by hand, which fails it). The review confirmed the `GROUPS` table lists the same 89 groups
+  in the same order and that both OKR rewrites keep every result. Not done: no behaviour changed.
 - **OA-7: shard 9/16's 114 survivors closed.** 94 were in `openapi_more`, the later OpenAPI entries: the service's
   route-parity test reads them, but no test of the domain crate did, so any group could be emptied unnoticed there.
   `paths()` now merges one `GROUPS` table, and new tests check that every group is non-empty, every operation has

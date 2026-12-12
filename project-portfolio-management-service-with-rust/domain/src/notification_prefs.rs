@@ -293,5 +293,18 @@ mod tests {
             items.iter().map(|i| i.unread).collect::<Vec<_>>(),
             [true, false]
         );
+        // A daily group with one member read and one unread is unread; with both read it is read.
+        let utc = tz::parse_zone("UTC").unwrap();
+        let mixed = vec![
+            entry(3, "comment", 1, at(2, 8), true),
+            entry(4, "comment", 1, at(2, 9), false),
+        ];
+        let grouped = collapse(mixed, &daily(&["comment"]), utc);
+        assert_eq!((grouped.len(), grouped[0].unread), (1, true));
+        let both_read = vec![
+            entry(5, "comment", 1, at(2, 8), true),
+            entry(6, "comment", 1, at(2, 9), true),
+        ];
+        assert!(!collapse(both_read, &daily(&["comment"]), utc)[0].unread);
     }
 }

@@ -432,4 +432,20 @@ mod tests {
         let l = load(d(2000, 1, 1), d(2100, 1, 1), &[a(150, None, None)], &[]);
         assert!(l.days_over <= MAX_WINDOW_DAYS + 1);
     }
+
+    #[test]
+    fn a_range_of_exactly_ten_years_is_allowed_and_the_capacity_is_named_plainly() {
+        let from = d(2026, 1, 1);
+        assert!(problems(from, d(2035, 12, 30), 50).is_empty());
+        assert_eq!(problems(from, d(2035, 12, 31), 50).len(), 1);
+        let to = d(2026, 1, 10);
+        assert_eq!(
+            load(from, to, &[], &[]).capacity_phrase(),
+            "no declared capacity (more than the 100% any range allows)"
+        );
+        assert_eq!(
+            load(from, to, &[], &[r(from, to, 40)]).capacity_phrase(),
+            "a capacity of 40%"
+        );
+    }
 }

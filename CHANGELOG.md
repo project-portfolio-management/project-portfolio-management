@@ -18,6 +18,12 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 12 December
 
+- **OA-7: the sample shard's survivors in three files closed.** New tests pin the inclusive limits of a break-glass
+  reason (exactly 20 and exactly 1,000 characters), the break-glass notice's text and its 200-character cut, each
+  announcement severity and the inclusive title (120) and body (4,000) limits, the inclusive ten-year availability
+  range and the two capacity phrases. `cargo mutants` on `break_glass.rs`, `announcements.rs` and `availability.rs`:
+  119 mutants, 112 caught, 7 unviable, none missed. Not done: the other 31 survivors of shard 0/16 (`buffers.rs`,
+  `artifacts.rs` and six more files).
 - **OA-7: one sample shard of the domain crate's mutants measured.** `BENCHMARKS.md` records shard 0/16 (388
   mutants, `access_review.rs` to `bulk.rs`): 295 caught, 42 missed, 19 timeouts, 32 unviable, in 19 minutes with
   four jobs. Not done: the 42 survivors are not read or fixed; the full run has not been made; the CI shard time is an

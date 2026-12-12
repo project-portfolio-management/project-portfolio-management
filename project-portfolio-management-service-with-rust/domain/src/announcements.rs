@@ -173,4 +173,18 @@ mod tests {
             1
         );
     }
+
+    #[test]
+    fn each_severity_parses_and_the_length_limits_are_inclusive() {
+        assert_eq!(Severity::parse("info"), Some(Severity::Info));
+        assert_eq!(Severity::parse("important"), Some(Severity::Important));
+        assert_eq!(Severity::parse("urgent"), Some(Severity::Urgent));
+        assert_eq!(Severity::parse("Urgent"), None);
+        let ok = |t: &str, b: &str| problems(t, b, "info", at(9), None);
+        assert!(ok(&"t".repeat(120), "body").is_empty());
+        assert_eq!(ok(&"t".repeat(121), "body").len(), 1);
+        assert!(ok("title", &"b".repeat(4000)).is_empty());
+        assert_eq!(ok("title", &"b".repeat(4001)).len(), 1);
+        assert_eq!(ok("title", &"b".repeat(9000)).len(), 1);
+    }
 }

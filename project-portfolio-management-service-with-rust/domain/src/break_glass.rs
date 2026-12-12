@@ -144,4 +144,25 @@ mod tests {
         );
         assert!(!is_live(at(10, 0), true, at(9, 0)));
     }
+
+    #[test]
+    fn the_reason_limits_are_inclusive_at_both_ends() {
+        let min = "r".repeat(MIN_REASON);
+        assert!(problems(&min, Some(30), "person:b", "a").is_empty());
+        assert_eq!(problems(&min[1..], Some(30), "person:b", "a").len(), 1);
+        let max = "r".repeat(MAX_REASON);
+        assert!(problems(&max, Some(30), "person:b", "a").is_empty());
+    }
+
+    #[test]
+    fn the_notice_names_who_for_how_long_and_why_cut_at_200_characters() {
+        assert_eq!(
+            notice("person:a", 90, "  Incident 4412: owner unreachable  "),
+            "Break-glass access: person:a opened a private plan for 90 minutes. Reason given: Incident 4412: owner unreachable"
+        );
+        let long = format!("{}{}", "é".repeat(200), "TAIL");
+        let n = notice("person:a", 30, &long);
+        assert!(n.ends_with(&"é".repeat(200)), "{n}");
+        assert!(!n.contains("TAIL"));
+    }
 }

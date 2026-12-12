@@ -172,11 +172,12 @@ pub struct Received {
     pub as_of: Timestamp,
 }
 
-/// How far ahead of this clock a peer's `as_of` may be (clock skew) before its answer is refused.
+/// How far ahead of this clock a peer's `as_of` may be (clock skew) before its answer is read as unreachable.
 pub const AS_OF_SKEW_SECONDS: i64 = 300;
 
 /// Whether a peer's `as_of` is further ahead of `now` than [`AS_OF_SKEW_SECONDS`]: such an answer's age cannot be
-/// told (it would read as fresh for as long as it is kept), so it is refused as unreadable.
+/// told (it would read as fresh for as long as it is kept), so the answer is read as unreachable: this caller's own
+/// last figure, if any, is shown with that reason.
 #[must_use]
 pub fn dated_ahead(as_of: Timestamp, now: Timestamp) -> bool {
     as_of.signed_duration_since(now).num_seconds() > AS_OF_SKEW_SECONDS
@@ -571,7 +572,9 @@ async fn supply_at(
     };
     let mut out = HashMap::new();
     while let Some(Ok((pool, peer, live))) = set.join_next().await {
-        let (got, why, refused): (HashMap<Date, Received>, Option<String>, bool) = match live {
+        // `may_recall`: only when WPM could not be reached. After a refusal no kept figure stands in (WPM-D135), and
+        // after an answer the answer is what counts: a month it left out is unknown, not an older figure.
+        let (got, why, may_recall): (HashMap<Date, Received>, Option<String>, bool) = match live {
             Ok(mut rows) => {
                 // Only the months asked for: another month is neither shown nor kept, so it cannot crowd this
                 // caller's kept figures or come back later for a window it was not fetched for.
@@ -588,16 +591,16 @@ async fn supply_at(
                     false,
                 )
             }
-            Err(Fetch::Unreachable(e)) => (HashMap::new(), Some(e), false),
-            Err(Fetch::Refused(e)) => (HashMap::new(), Some(e), true),
+            Err(Fetch::Unreachable(e)) => (HashMap::new(), Some(e), true),
+            Err(Fetch::Refused(e)) => (HashMap::new(), Some(e), false),
         };
         let readings = months
             .iter()
             .map(|m| {
                 let why = why.as_deref();
-                // Only this caller's own kept figure, and none after a refusal (WPM-D135).
-                let last = match (refused, caller) {
-                    (false, Some(c)) => recall(c, &peer, *m),
+                // Only this caller's own kept figure (WPM-D135), and only when WPM could not be reached.
+                let last = match (may_recall, caller) {
+                    (true, Some(c)) => recall(c, &peer, *m),
                     _ => None,
                 };
                 read_month(got.get(m).copied(), last, why)
@@ -1369,11 +1372,17 @@ mod tests {
             Duration::ZERO,
         )
         .await;
-        let answered = supply_at(Some(only_other), &linked, &[d("2026-12-01")], &a).await;
+        // A asked for November and kept 3.0 FTE; now WPM answers without November. The answer counts, not the
+        // older figure.
+        let answered = supply_at(Some(only_other), &linked, &[asked], &a).await;
         assert_eq!(
-            answered[&pool][0].reason.as_deref(),
-            Some("WPM gave no figure for this month"),
-            "WPM answered, so it was reached"
+            (
+                answered[&pool][0].status,
+                answered[&pool][0].milli,
+                answered[&pool][0].reason.as_deref()
+            ),
+            ("unknown", None, Some("WPM gave no figure for this month")),
+            "WPM answered, so it was reached, and its answer has no November"
         );
 
         let ahead = serve(

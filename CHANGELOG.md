@@ -18,6 +18,14 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 12 December
 
+- **Fix, from the review of 51d5be0a: after WPM answers, a month it left out is `unknown`, not an older figure.**
+  The heat map showed a month WPM's answer did not include as `last_received` with the figure this caller fetched
+  earlier. Entity spec §8.5a and `operations/wpm-bridge.md` say a kept figure is shown only when WPM could not be
+  reached. The code now follows them: a kept figure is recalled only after an unreachable WPM (as before, never
+  after a refusal). The test now checks the status and figure, not only the reason, and two doc comments that
+  still said "refused" for a future-dated answer are corrected. Checked: clippy, the bridge's unit tests (20),
+  `--test main` and the bridge and heat-map database tests. Not done: the other database suites (started after this
+  commit; their result goes in a later entry) and the UI.
 - **From the review of b1bd07b5.** The spec and the entry before this one said a future-dated WPM answer is
   "refused". It is read as unreachable, so the caller's own last figure is shown with the reason; a refusal (4xx)
   would hide it, and nothing in WPM-D135 asks for that. The wording is corrected in entity spec §8.5a. A month WPM

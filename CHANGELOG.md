@@ -16,6 +16,16 @@ It is pre-1.0; the first release cut from the root release workflow is
 [0.2.0](#020---2026-10-21) (tag `v0.2.0`). Dates are 2026.
 
 
+## 12 December
+
+- **lettre 0.11.26 (RUSTSEC-2026-0665 to 0669).** `cargo deny` failed on five advisories in lettre 0.11.25 (header and SMTP
+  command injection through line breaks, a quadratic line-ending conversion, a file-transport path traversal, wasm MIME
+  boundaries). `Cargo.lock` now takes 0.11.26 (and email-encoding 0.4.4), which cleared the two-day publish age on 11
+  December. The service uses only the SMTP transport (`src/email.rs`); its addresses and headers come from settings and
+  records. Checked: `cargo deny check` (all four ok), clippy, the lib suite (1488), `--test main` (54), the database
+  tests matching mail, digest or notification (6). Not done: no mail was sent to a real SMTP server; the full database
+  suites were not re-run for a lock-only change (they passed at 968b9b84, the commit before).
+
 ## 11 December
 
 - **OA-10, second re-read.** A key that is not a UUID is now refused (the audit row was filed under the nil UUID); the

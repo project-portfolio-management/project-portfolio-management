@@ -68,9 +68,10 @@ impl Standing {
     }
 }
 
-/// Work out a caller's standing from what the token says, the plan's members and the catalogue. A role the catalogue
-/// does not list keeps its place in `roles`, because a workflow's gate can name it and an empty catalogue checks nothing,
-/// but it carries no permissions.
+/// Work out a caller's standing from what the token says, the plan's members and the catalogue. A token role the
+/// catalogue does not list keeps its place in `roles`, because a workflow's gate can name it and an empty catalogue
+/// checks nothing, but it carries no permissions. A role held on the plan counts only while the catalogue lists it and
+/// it is not retired (`spec/issue-configuration.md`).
 #[must_use]
 pub fn standing(
     admin: bool,

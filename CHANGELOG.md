@@ -18,6 +18,10 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 12 December
 
+- **From the review of 2847fb3a.** `plan_roles::standing`'s doc comment said any role the catalogue does not list
+  stays in `roles`; only a token role does, and a role held on the plan counts only while the catalogue lists it,
+  as the code, the new test and `spec/issue-configuration.md` say. The review confirmed the phase-move rewrite and
+  every new expected value. Not done: no behaviour changed.
 - **OA-7: shard 10/16's 46 survivors closed.** New tests:
   - Portfolio resources: placeholders, period days and grains are read exactly; each window limit sits at its bound
     (120 weeks allowed, 121 refused; a span of exactly the day limit fails on its period count); the placeholder

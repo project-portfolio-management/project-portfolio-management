@@ -149,4 +149,26 @@ mod tests {
         );
         assert_eq!(decision_problems("maybe", "short", None, today).len(), 2);
     }
+
+    #[test]
+    fn a_reason_of_exactly_10_characters_is_enough() {
+        let today = d(6, 1);
+        assert!(decision_problems("pause", "0123456789", None, today).is_empty());
+        assert_eq!(
+            decision_problems("pause", "012345678", None, today),
+            ["a reason of at least 10 characters is required"]
+        );
+    }
+
+    #[test]
+    fn an_override_may_last_366_days_and_not_one_more() {
+        let today = d(6, 1);
+        let last = today.plus_days(366).unwrap();
+        let reason = "Sponsor accepts the risk";
+        assert!(decision_problems("override", reason, Some(last), today).is_empty());
+        assert_eq!(
+            decision_problems("override", reason, last.plus_days(1), today),
+            ["an override may last at most a year"]
+        );
+    }
 }

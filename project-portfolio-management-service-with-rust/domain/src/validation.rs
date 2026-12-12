@@ -319,6 +319,16 @@ mod tests {
     }
 
     #[test]
+    fn a_well_formed_uuid_identifier_is_no_problem() {
+        let mut wi = project("Apollo");
+        wi.identifiers = vec![PlanIdentifier {
+            scheme: IdentifierScheme::Uuid,
+            value: "67e55044-10b1-426f-9247-bb680e5fe0c8".into(),
+        }];
+        assert!(problems(&wi).is_empty(), "{:?}", problems(&wi));
+    }
+
+    #[test]
     fn blank_name_is_a_problem() {
         assert_eq!(
             problems(&project("   ")),
@@ -492,6 +502,41 @@ mod tests {
         wi.tags = vec!["y".repeat(MAX_ITEM_LEN); MAX_ARRAY_LEN];
         assert!(problems(&wi).is_empty(), "{:?}", problems(&wi));
     }
+    #[test]
+    fn every_entry_exactly_at_its_cap_has_no_problems() {
+        let item = "x".repeat(MAX_ITEM_LEN);
+        let text = "y".repeat(MAX_TEXT_LEN);
+        let mut wi = project("Apollo");
+        wi.owner_org_name = Some(text);
+        wi.alternate_names = vec![item.clone(); MAX_ARRAY_LEN];
+        wi.same_as = vec![item.clone()];
+        wi.goals = vec![Goal {
+            title: item.clone(),
+            ..Default::default()
+        }];
+        wi.identifiers = vec![PlanIdentifier {
+            scheme: IdentifierScheme::Custom(item.clone()),
+            value: item.clone(),
+        }];
+        wi.relationships = vec![PlanRelationship {
+            relation: RelationKind::Custom(item.clone()),
+            plan_id: item,
+        }];
+        assert!(problems(&wi).is_empty(), "{:?}", problems(&wi));
+    }
+
+    #[test]
+    fn uri_and_language_shapes_need_every_part() {
+        assert!(looks_like_uri("urn:x"));
+        for bad in ["1abc:x", "a_b:x", "https:", ":x"] {
+            assert!(!looks_like_uri(bad), "{bad}");
+        }
+        assert!(looks_like_bcp47("en-GB"));
+        for bad in ["e1", "english", "en-G!B", "en--GB"] {
+            assert!(!looks_like_bcp47(bad), "{bad}");
+        }
+    }
+
     /// SEC-M8: the *report* is bounded, not just the work. A caller
     /// sending ten thousand blank entries used to get ten thousand
     /// problem strings back — a small request buying a large response.

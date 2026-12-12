@@ -18,6 +18,39 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 12 December
 
+- **OA-7: shard 14/16's 71 survivors closed, and 13 more in the same files.**
+  - **Tracker import (Jira, Asana and CSV, 41 survivors).** New tests cover:
+    - a file of exactly the byte limit;
+    - the row limit, with and without a final newline;
+    - a quote in the middle of a field, a lone `\r`, and a last row with no line end;
+    - two-digit and three-digit years;
+    - a field of exactly the field limit;
+    - the exact columns each importer reports as unmapped;
+    - a due date given but not understood;
+    - an Asana start on its due date, a blocking column alone, and a task named as its own parent;
+    - a parent chain exactly at its cap;
+    - every missing Jira parent being reported.
+
+    The CSV reader no longer pairs `\r` with a following `\n`: that `\n` already ends an empty row, which is
+    skipped as a blank line, so the result is the same. One wording issue is pinned and not changed: an Asana task
+    named as its own parent is reported as "not a task in the file".
+  - **Timesheets, tolerances, TPC, thresholds and validation (29 survivors).** New tests cover:
+    - each timesheet grouping and its count;
+    - each refusal's exact message;
+    - each tolerance dimension's exact unit and basis;
+    - the TPC bands meeting at break-even;
+    - the override length and reason limits;
+    - every validation size limit at its cap;
+    - the URI and language-tag shapes.
+
+    Two rewrites keep behaviour: the overbooking edge filters are written as ranges, and the TPC ratio checks for a
+    negative value before zero.
+  - **The deployment's "today" zone.** `tz::set_today_zone` is shared state that defaults to UTC, so its "do
+    nothing" mutant is excluded; `tests/today_time_zone.rs` (a database suite) sets the zone and reads it back.
+
+  Checked: clippy, fmt, the workspace's lib tests, `--test main`, and `cargo mutants` on every changed file. None
+  was missed besides the excluded one. Not done: one shard is left. The database suites were not re-run, because
+  only the domain crate changed.
 - **From the review of 5058aa41.** The shard 13/16 entry claimed the address tests accept a public neighbour on each
   side of every range; they cover the ranges the guard writes out by hand, so the entry now says that. BENCHMARKS now
   lists the pseudonym and WIP-limit rewrites. The review found an older gap, now AU-107: the guard does not refuse

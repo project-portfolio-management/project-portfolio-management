@@ -387,6 +387,59 @@ mod tests {
     }
 
     #[test]
+    fn each_plan_row_holds_its_own_minutes_by_day() {
+        let g = grid(
+            &[
+                e(1, 5, 60, true),
+                e(1, 5, 30, false),
+                e(1, 6, 15, true),
+                e(2, 7, 45, false),
+            ],
+            d(5),
+        )
+        .unwrap();
+        let rows: Vec<_> = g
+            .rows
+            .iter()
+            .map(|r| (r.plan_pid, r.by_day, r.total))
+            .collect();
+        assert_eq!(
+            rows,
+            [
+                (p(1), [90, 15, 0, 0, 0, 0, 0], 105),
+                (p(2), [0, 0, 45, 0, 0, 0, 0], 45)
+            ]
+        );
+    }
+
+    #[test]
+    fn every_group_token_parses_and_a_group_counts_its_entries() {
+        use GroupBy::{Billable, Category, Month, Person, Plan};
+        let tokens = ["person", "plan", "category", "billable", "month"];
+        let parsed: Vec<_> = tokens.iter().filter_map(|t| GroupBy::parse(t)).collect();
+        assert_eq!(parsed, [Person, Plan, Category, Billable, Month]);
+        let es = [e(1, 5, 60, true), e(1, 6, 30, false), e(2, 6, 10, true)];
+        let counts: Vec<_> = report(&es, Plan).iter().map(|g| g.entries).collect();
+        assert_eq!(counts, [2, 1]);
+    }
+
+    #[test]
+    fn each_refusal_has_its_message() {
+        assert_eq!(
+            Refusal::Empty.message(),
+            "the week has no time entries to submit"
+        );
+        assert_eq!(
+            Refusal::Not("submit", "approved".into()).message(),
+            "cannot submit: the week is approved"
+        );
+        assert_eq!(
+            Refusal::CommentRequired.message(),
+            "a rejection must say why (comment is required)"
+        );
+    }
+
+    #[test]
     fn the_week_status_machine() {
         assert_eq!(submit(None, 3), Ok("submitted"));
         assert_eq!(submit(None, 0), Err(Refusal::Empty));

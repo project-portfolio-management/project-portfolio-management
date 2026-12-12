@@ -190,9 +190,7 @@ pub fn read_csv(text: &str) -> Result<Vec<Vec<String>>, ParseError> {
             }
             ',' => end_field(&mut row, &mut field)?,
             '\r' | '\n' => {
-                if c == '\r' && chars.peek() == Some(&'\n') {
-                    chars.next();
-                }
+                // `\r\n` needs no pairing: its `\n` finds an empty row and is skipped as a blank line.
                 let blank = row.is_empty() && field.is_empty() && !was_quoted;
                 if !blank {
                     end_field(&mut row, &mut field)?;
@@ -1048,5 +1046,154 @@ P-4,Odd,To Do,,31/13/26,,P-9,,,P-99,,,\n";
         let b = parse(Source::Asana, ASANA).unwrap();
         assert_eq!(a.items, b.items);
         assert_eq!(a.unmapped, b.unmapped);
+    }
+
+    #[test]
+    fn source_prefixes_are_the_stored_external_ref_tokens() {
+        assert_eq!(Source::Jira.prefix(), "jira");
+        assert_eq!(Source::Asana.prefix(), "asana");
+    }
+
+    #[test]
+    fn csv_takes_a_file_of_exactly_the_byte_limit() {
+        assert_eq!(MAX_BYTES, 5_242_880);
+        let rows = read_csv(&"x".repeat(MAX_BYTES)).unwrap();
+        assert_eq!(rows.len(), 1);
+        assert_eq!(rows[0][0].len(), MAX_BYTES);
+    }
+
+    #[test]
+    fn csv_keeps_a_mid_field_quote_a_lone_cr_and_an_unterminated_last_row() {
+        assert_eq!(read_csv("a\"b,c\n").unwrap(), [["a\"b", "c"]]);
+        assert_eq!(read_csv("a\rb\n").unwrap(), [["a"], ["b"]]);
+        assert_eq!(
+            read_csv("a\nb,c\nd").unwrap(),
+            vec![vec!["a"], vec!["b", "c"], vec!["d"]]
+        );
+    }
+
+    #[test]
+    fn csv_row_limit_counts_the_header_with_or_without_a_final_newline() {
+        let full = "a\n".repeat(MAX_ROWS + 1);
+        assert_eq!(read_csv(&full).unwrap().len(), MAX_ROWS + 1);
+        let open = format!("{}a", "a\n".repeat(MAX_ROWS));
+        assert_eq!(read_csv(&open).unwrap().len(), MAX_ROWS + 1);
+        let over = format!("{full}a");
+        assert_eq!(read_csv(&over).unwrap_err(), ParseError::TooManyRows);
+    }
+
+    #[test]
+    fn a_two_digit_year_is_this_century_but_a_three_digit_one_is_not() {
+        assert_eq!(parse_date("1/Jan/99"), Date::from_ymd_opt(2099, 1, 1));
+        assert_eq!(parse_date("1/Jan/100"), Date::from_ymd_opt(100, 1, 1));
+    }
+
+    #[test]
+    fn a_field_of_exactly_the_limit_is_not_cut() {
+        let csv = format!("Issue key,Summary\nA-1,{}\n", "x".repeat(MAX_FIELD));
+        let p = parse(Source::Jira, &csv).unwrap();
+        assert_eq!(p.items[0].title.chars().count(), MAX_FIELD);
+        assert!(p.unmapped.is_empty(), "{:?}", p.unmapped);
+    }
+
+    /// The reasons of the unmapped entries of one kind, in order.
+    fn reasons(p: &Parsed, what: &str) -> Vec<String> {
+        p.unmapped
+            .iter()
+            .filter(|u| u.what == what)
+            .map(|u| u.reason.clone())
+            .collect()
+    }
+
+    #[test]
+    fn only_the_columns_neither_reader_maps_are_reported() {
+        let p = parse(Source::Jira, JIRA).unwrap();
+        assert_eq!(reasons(&p, "column"), ["sprint: not imported"]);
+        let csv = "Issue key,Summary,\nA-1,t,x\n";
+        assert!(parse(Source::Jira, csv).unwrap().unmapped.is_empty());
+        let p = parse(Source::Asana, ASANA).unwrap();
+        assert_eq!(
+            reasons(&p, "column"),
+            ["created at: not imported", "projects: not imported"]
+        );
+    }
+
+    #[test]
+    fn due_unread_is_set_only_for_a_due_date_that_was_given_and_not_understood() {
+        let p = parse(Source::Jira, JIRA).unwrap();
+        let unread = |k: &str| p.items.iter().find(|i| i.key == k).unwrap().due_unread;
+        assert!(!unread("P-1"), "understood");
+        assert!(!unread("P-3"), "empty");
+        assert!(unread("P-4"), "31/13/26");
+        let csv = "Task ID,Name,Due Date\n1,a,2026-10-01\n2,b,\n3,c,soon\n";
+        let p = parse(Source::Asana, csv).unwrap();
+        let flags: Vec<bool> = p.items.iter().map(|i| i.due_unread).collect();
+        assert_eq!(flags, [false, false, true]);
+    }
+
+    #[test]
+    fn an_asana_start_on_or_before_the_due_date_is_kept_silently() {
+        let csv = "Task ID,Name,Start Date,Due Date\n1,a,2026-10-01,2026-10-01\n2,b,2026-10-01,2026-10-09\n3,c,2026-10-09,2026-10-01\n";
+        let p = parse(Source::Asana, csv).unwrap();
+        let starts: Vec<Option<Date>> = p.items.iter().map(|i| i.start).collect();
+        let d = Date::from_ymd_opt(2026, 10, 1);
+        assert_eq!(starts, [d, d, None]);
+        assert_eq!(
+            reasons(&p, "date"),
+            ["the start is after the due date; the start was not imported"]
+        );
+        assert_eq!(p.unmapped[0].key.as_deref(), Some("3"));
+    }
+
+    #[test]
+    fn an_asana_blocking_column_alone_makes_the_link() {
+        let csv = "Task ID,Name,Blocking (Dependencies)\n1,a,2\n2,b,\n";
+        let p = parse(Source::Asana, csv).unwrap();
+        assert_eq!(p.items[0].blocks, ["2"]);
+        assert!(p.unmapped.is_empty(), "{:?}", p.unmapped);
+    }
+
+    #[test]
+    fn an_asana_task_named_as_its_own_parent_is_reported_once() {
+        let csv = "Task ID,Name,Parent Task\n1,Self,Self\n";
+        let p = parse(Source::Asana, csv).unwrap();
+        assert_eq!(p.items[0].parent, None);
+        assert_eq!(
+            reasons(&p, "parent"),
+            ["the parent \"Self\" is not a task in the file; imported at the top level"]
+        );
+    }
+
+    #[test]
+    fn a_chain_of_exactly_the_cap_keeps_its_parents() {
+        let mut deep = String::from("Issue key,Summary,Parent\n");
+        for n in 0..=MAX_DEPTH + 1 {
+            let parent = if n == 0 {
+                String::new()
+            } else {
+                format!("K{}", n - 1)
+            };
+            writeln!(deep, "K{n},t,{parent}").unwrap();
+        }
+        let p = parse(Source::Jira, &deep).unwrap();
+        let parent = |k: &str| p.items.iter().find(|i| i.key == k).unwrap().parent.clone();
+        assert_eq!(
+            parent(&format!("K{MAX_DEPTH}")),
+            Some(format!("K{}", MAX_DEPTH - 1))
+        );
+        assert_eq!(parent(&format!("K{}", MAX_DEPTH + 1)), None);
+        assert_eq!(reasons(&p, "parent").len(), 1, "{:?}", p.unmapped);
+    }
+
+    #[test]
+    fn every_missing_jira_parent_is_reported() {
+        let p = parse(Source::Jira, "Issue key,Summary,Parent\nA,a,X\nB,b,Y\n").unwrap();
+        assert_eq!(
+            reasons(&p, "parent"),
+            [
+                "the parent X is not in the file; imported at the top level",
+                "the parent Y is not in the file; imported at the top level"
+            ]
+        );
     }
 }

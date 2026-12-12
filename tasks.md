@@ -4621,7 +4621,8 @@ own corrections.
   them the OpenAPI groups no domain test read; closed). Shard 10/16 (385, 46 missed, closed). Shard 11/16 (385, 67 missed, closed, and
   four more once timeouts cleared); it found AU-106. Shard 12/16 (385, 102 missed, 98 of them the
   schedule risk samplers no test checked against their theory; closed). Shard 13/16 (384, 53 missed: 21 in the outbound
-  address guard and 10 in pseudonyms; closed). Not done: the other two sixteenths (about 770 mutants)
+  address guard and 10 in pseudonyms; closed). Shard 14/16 (384, 71 missed: 41 in the tracker
+  importers; closed, with 13 more in the same files). Not done: the last sixteenth (about 385 mutants)
   have not been run or read; the jobs have not run in hosted CI.
 - [x] **OA-10 (S, service) — A withdrawn name can be erased from the event outbox.** Found by OA-4: each plan event
   carries the plan's name, and the outbox keeps every payload with no end date (an owner decision of 9 November, kept).

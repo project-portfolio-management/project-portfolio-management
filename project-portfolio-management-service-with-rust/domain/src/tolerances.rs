@@ -251,12 +251,12 @@ pub fn peak_overbooking(bookings: &[Booking], from: Date, to: Date) -> i64 {
     // after each booking's last day.
     let mut edges: Vec<Date> = vec![from];
     for (s, e, _) in bookings {
-        if let Some(s) = s.filter(|s| *s > from && *s <= to) {
+        if let Some(s) = s.filter(|s| (from..=to).contains(s)) {
             edges.push(s);
         }
         if let Some(day_after) = e
             .and_then(|e| e.succ_opt())
-            .filter(|d| *d > from && *d <= to)
+            .filter(|d| (from..=to).contains(d))
         {
             edges.push(day_after);
         }
@@ -390,11 +390,14 @@ mod tests {
             0,
             "back to back is not overlap"
         );
-        // A booking that ends before the window, or starts after it, does not count.
+        // A booking that ends before the window, or starts after it, does not count, even on a day another booking's
+        // end makes a change day (11 October and 2 December, outside the window).
         let outside = [
             (Some(d(2026, 10, 1)), Some(d(2026, 10, 31)), 100),
             (Some(d(2026, 12, 1)), None, 100),
             (None, None, 90),
+            (None, Some(d(2026, 10, 10)), 0),
+            (None, Some(d(2026, 12, 1)), 0),
         ];
         assert_eq!(peak_overbooking(&outside, from, to), 0);
         assert_eq!(peak_overbooking(&[], from, to), 0);
@@ -402,6 +405,51 @@ mod tests {
             peak_overbooking(&[(None, None, 200)], to, from),
             0,
             "an empty window"
+        );
+        assert_eq!(
+            peak_overbooking(&[(None, None, 200)], from, from),
+            100,
+            "a one-day window"
+        );
+    }
+
+    #[test]
+    fn a_note_of_exactly_1000_characters_is_allowed() {
+        assert!(problems(Dimension::Cost, 10, 75, Some(&"n".repeat(1000))).is_empty());
+    }
+
+    #[test]
+    fn each_dimension_names_its_unit_and_basis() {
+        let units: Vec<_> = Dimension::ALL.iter().map(|d| d.unit()).collect();
+        assert_eq!(
+            units,
+            [
+                "calendar_days",
+                "calendar_days",
+                "basis_points",
+                "risk_score",
+                "percentage_points"
+            ]
+        );
+        assert_eq!(
+            Dimension::Time.basis(),
+            "calendar days the critical-path forecast finish is after the plan's target_date (zero when on or ahead)"
+        );
+        assert_eq!(
+            Dimension::Schedule.basis(),
+            "calendar days the critical-path forecast finish is after the finish recorded in the plan's latest schedule baseline (zero when on or ahead)"
+        );
+        assert_eq!(
+            Dimension::Cost.basis(),
+            "basis points the estimate at completion is over the latest approved budget baseline (zero when under)"
+        );
+        assert_eq!(
+            Dimension::Risk.basis(),
+            "the highest probability x impact among the plan's open and mitigating risks"
+        );
+        assert_eq!(
+            Dimension::Resources.basis(),
+            "percentage points above 100 that the plan's named, committed people are booked at worst in the next 90 days, across the plans you can read"
         );
     }
 }

@@ -123,11 +123,11 @@ pub struct TpcReport {
 /// # Errors
 /// Returns the [`Undefined`] reason rather than a sentinel.
 pub fn ratio_basis_points(numerator: i64, denominator: i64) -> Result<i64, Undefined> {
-    if denominator == 0 {
-        return Err(Undefined::ZeroDenominator);
-    }
     if denominator < 0 {
         return Err(Undefined::NegativeDenominator);
+    }
+    if denominator == 0 {
+        return Err(Undefined::ZeroDenominator);
     }
     numerator
         .checked_mul(BASIS_POINTS)
@@ -313,6 +313,24 @@ mod tests {
             dipp_basis_points(1_000_000, -1),
             Err(Undefined::NegativeDenominator)
         );
+    }
+
+    /// Break-even itself is at or above it; a zero EMV is below it, not value-destroying.
+    #[test]
+    fn the_bands_meet_at_break_even() {
+        assert_eq!(
+            band(BREAK_EVEN_BASIS_POINTS - 1, 1),
+            DippBand::BelowBreakEven
+        );
+        assert_eq!(
+            band(BREAK_EVEN_BASIS_POINTS, 1),
+            DippBand::AtOrAboveBreakEven
+        );
+        assert_eq!(
+            band(2 * BREAK_EVEN_BASIS_POINTS, 1),
+            DippBand::AtOrAboveBreakEven
+        );
+        assert_eq!(band(0, 0), DippBand::BelowBreakEven);
     }
 
     /// Untrusted operator input must never panic (security invariant 2).

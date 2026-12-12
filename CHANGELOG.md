@@ -18,6 +18,13 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 12 December
 
+- **From the review of b1bd07b5.** The spec and the entry before this one said a future-dated WPM answer is
+  "refused". It is read as unreachable, so the caller's own last figure is shown with the reason; a refusal (4xx)
+  would hide it, and nothing in WPM-D135 asks for that. The wording is corrected in entity spec §8.5a. A month WPM
+  answered without now reads "WPM gave no figure for this month" even when nothing else WPM sent was kept. It read
+  "WPM could not be reached" before, which was wrong: WPM had answered, with no months or only months not asked for.
+  Tests go through `supply_at` for both. Checked: clippy, the bridge's unit tests and the bridge and heat-map
+  database tests. Not done: the UI was not looked at.
 - **Security (input checking), from the review of 3832f423: the rest of WPM's supply answer is checked too.**
   - A rejected figure (negative, or too large to hold) now reads `unknown` with a reason, not `live` with a null
     FTE and no reason.

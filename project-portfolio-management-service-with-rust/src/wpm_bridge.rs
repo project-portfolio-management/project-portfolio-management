@@ -581,7 +581,12 @@ async fn supply_at(
                         remember(c, &peer, *m, *r);
                     }
                 }
-                (rows.into_iter().collect(), None, false)
+                // WPM answered: a month it gave no figure for says so, whatever else it sent.
+                (
+                    rows.into_iter().collect(),
+                    Some("WPM gave no figure for this month".to_string()),
+                    false,
+                )
             }
             Err(Fetch::Unreachable(e)) => (HashMap::new(), Some(e), false),
             Err(Fetch::Refused(e)) => (HashMap::new(), Some(e), true),
@@ -589,11 +594,7 @@ async fn supply_at(
         let readings = months
             .iter()
             .map(|m| {
-                let why = why.as_deref().or(if got.is_empty() {
-                    None
-                } else {
-                    Some("WPM gave no figure for this month")
-                });
+                let why = why.as_deref();
                 // Only this caller's own kept figure, and none after a refusal (WPM-D135).
                 let last = match (refused, caller) {
                     (false, Some(c)) => recall(c, &peer, *m),
@@ -1362,6 +1363,18 @@ mod tests {
             ("unknown", None),
             "the unasked month was not kept"
         );
+        let only_other = serve(
+            serde_json::json!({ "as_of": "2026-10-30T09:00:00Z", "months": [
+                { "month": "2030-01-01", "supply_centi": 900 } ] }),
+            Duration::ZERO,
+        )
+        .await;
+        let answered = supply_at(Some(only_other), &linked, &[d("2026-12-01")], &a).await;
+        assert_eq!(
+            answered[&pool][0].reason.as_deref(),
+            Some("WPM gave no figure for this month"),
+            "WPM answered, so it was reached"
+        );
 
         let ahead = serve(
             serde_json::json!({ "as_of": "2999-01-01T00:00:00Z", "months": [
@@ -1374,6 +1387,19 @@ mod tests {
             Err(Fetch::Unreachable(
                 "WPM's answer is dated in the future, so its age cannot be told".to_string()
             ))
+        );
+        // Read as unreachable, not refused: this caller's own last figure stands, with the reason.
+        let shown = supply_at(Some(ahead), &linked, &[asked], &a).await;
+        assert_eq!(
+            (shown[&pool][0].status, shown[&pool][0].milli),
+            ("last_received", Some(3000))
+        );
+        assert!(
+            shown[&pool][0]
+                .reason
+                .as_deref()
+                .unwrap()
+                .contains("dated in the future")
         );
     }
 

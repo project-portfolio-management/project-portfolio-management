@@ -353,7 +353,9 @@ zero, `sent_at`, and the withdrawals on unlink) against a real WPM (WPM supports
    figure is shown only when WPM could not be reached; when WPM **refuses** the caller (4xx), the month is `unknown`,
    so a caller WPM turns away never sees a figure another caller's token fetched (WPM-D135). A hidden
    or unknown month is the state `supply_unknown`, never zero and never a fall back to the local figure. A figure
-   WPM sends that is negative, or too large to hold, is read as no figure (`milli` null), not shown. Everything
+   WPM sends that is negative, or too large to hold, reads `unknown` (`supply_fte` null) with that reason. An
+   answer dated more than five minutes ahead of this service's clock is refused as unreadable (its age could not be
+   told), and a month WPM sends that was not asked for is neither shown nor kept. Everything
    PPM holds on the supply side for that pool (its people's availability, its own and partners' supply commitments)
    is kept and shown as `entered_here_supply_fte`, and is **never added** to WPM's figure. Demand stays PPM's
    (allocations plus demand commitments) on both sides.

@@ -172,6 +172,16 @@ pub struct Received {
     pub as_of: Timestamp,
 }
 
+/// How far ahead of this clock a peer's `as_of` may be (clock skew) before its answer is refused.
+pub const AS_OF_SKEW_SECONDS: i64 = 300;
+
+/// Whether a peer's `as_of` is further ahead of `now` than [`AS_OF_SKEW_SECONDS`]: such an answer's age cannot be
+/// told (it would read as fresh for as long as it is kept), so it is refused as unreadable.
+#[must_use]
+pub fn dated_ahead(as_of: Timestamp, now: Timestamp) -> bool {
+    as_of.signed_duration_since(now).num_seconds() > AS_OF_SKEW_SECONDS
+}
+
 /// Read one month: a live figure when this call succeeded, else the last one received with its time, else
 /// `unknown`. Never zero for a figure that is not there.
 #[must_use]
@@ -210,11 +220,22 @@ pub fn read_month(
                 "WPM hides a month made up of fewer workers than its floor".to_string()
             })),
         },
-        Some(c) => SupplyReading {
-            status: if fresh { "live" } else { "last_received" },
-            milli: milli_of_centi(c),
-            as_of: Some(r.as_of),
-            reason,
+        Some(c) => match milli_of_centi(c) {
+            Some(milli) => SupplyReading {
+                status: if fresh { "live" } else { "last_received" },
+                milli: Some(milli),
+                as_of: Some(r.as_of),
+                reason,
+            },
+            None => SupplyReading {
+                status: "unknown",
+                milli: None,
+                as_of: Some(r.as_of),
+                reason: Some(
+                    "WPM sent a figure that is not a supply (negative, or too large to hold)"
+                        .to_string(),
+                ),
+            },
         },
     }
 }
@@ -455,6 +476,11 @@ async fn fetch_supply(
         .json()
         .await
         .map_err(|_| Fetch::Unreachable("WPM's answer could not be read".to_string()))?;
+    if dated_ahead(body.as_of, Timestamp::now()) {
+        return Err(Fetch::Unreachable(
+            "WPM's answer is dated in the future, so its age cannot be told".to_string(),
+        ));
+    }
     Ok(body
         .months
         .into_iter()
@@ -546,7 +572,10 @@ async fn supply_at(
     let mut out = HashMap::new();
     while let Some(Ok((pool, peer, live))) = set.join_next().await {
         let (got, why, refused): (HashMap<Date, Received>, Option<String>, bool) = match live {
-            Ok(rows) => {
+            Ok(mut rows) => {
+                // Only the months asked for: another month is neither shown nor kept, so it cannot crowd this
+                // caller's kept figures or come back later for a window it was not fetched for.
+                rows.retain(|(m, _)| months.contains(m));
                 if let Some(c) = caller {
                     for (m, r) in &rows {
                         remember(c, &peer, *m, *r);
@@ -891,6 +920,27 @@ mod tests {
         assert_eq!(milli_of_centi(150), Some(1500));
         assert_eq!(milli_of_centi(0), Some(0), "no supply is a figure");
         assert_eq!(milli_of_centi(-1), None, "a negative supply is no figure");
+        let at = Timestamp::from_timestamp(1_800_000_000, 0).unwrap();
+        let bad = read_month(
+            Some(Received {
+                centi: Some(-5),
+                as_of: at,
+            }),
+            None,
+            None,
+        );
+        assert_eq!((bad.status, bad.milli), ("unknown", None));
+        assert!(bad.reason.unwrap().contains("not a supply"));
+        let later = |s| Timestamp::from_timestamp(1_800_000_000 + s, 0).unwrap();
+        assert!(
+            !dated_ahead(later(AS_OF_SKEW_SECONDS), at),
+            "within the skew"
+        );
+        assert!(dated_ahead(later(AS_OF_SKEW_SECONDS + 1), at));
+        assert!(
+            !dated_ahead(later(-86_400), at),
+            "an old answer is old, not refused"
+        );
         assert_eq!(
             milli_of_centi(i64::MAX),
             None,
@@ -1284,6 +1334,46 @@ mod tests {
         assert_eq!(
             (kept[&pool][0].status, kept[&pool][0].milli),
             ("unknown", None)
+        );
+    }
+
+    #[tokio::test]
+    async fn a_month_not_asked_for_is_not_kept_and_a_future_dated_answer_is_refused() {
+        let peer = Uuid::new_v4().to_string();
+        let pool = Uuid::new_v4();
+        let (asked, other) = (d("2026-11-01"), d("2030-01-01"));
+        let base = serve(
+            serde_json::json!({ "as_of": "2026-10-30T09:00:00Z", "months": [
+                { "month": "2026-11-01", "supply_centi": 300 },
+                { "month": "2030-01-01", "supply_centi": 900 } ] }),
+            Duration::ZERO,
+        )
+        .await;
+        let linked = vec![(pool, peer.clone())];
+        let a = SupplyRead::live(None, Some(format!("token-a-{peer}")));
+        assert_eq!(
+            supply_at(Some(base), &linked, &[asked], &a).await[&pool][0].milli,
+            Some(3000)
+        );
+        let gone = Some("http://127.0.0.1:9".to_string());
+        let later = supply_at(gone, &linked, &[other], &a).await;
+        assert_eq!(
+            (later[&pool][0].status, later[&pool][0].milli),
+            ("unknown", None),
+            "the unasked month was not kept"
+        );
+
+        let ahead = serve(
+            serde_json::json!({ "as_of": "2999-01-01T00:00:00Z", "months": [
+                { "month": "2026-11-01", "supply_centi": 300 } ] }),
+            Duration::ZERO,
+        )
+        .await;
+        assert_eq!(
+            fetch_supply(&ahead, "t", &peer, asked, 1).await,
+            Err(Fetch::Unreachable(
+                "WPM's answer is dated in the future, so its age cannot be told".to_string()
+            ))
         );
     }
 

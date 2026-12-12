@@ -18,6 +18,18 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 12 December
 
+- **Security (input checking), from the review of 3832f423: the rest of WPM's supply answer is checked too.**
+  - A rejected figure (negative, or too large to hold) now reads `unknown` with a reason, not `live` with a null
+    FTE and no reason.
+  - An answer dated more than five minutes ahead of this clock is refused as unreadable. Before, its age showed as 0
+    and a kept figure looked fresh for as long as it was kept.
+  - A month WPM sends that was not asked for is dropped before anything is kept, so it can no longer crowd out the
+    caller's kept figures or come back later as `last_received`.
+
+  Entity spec §8.5a states all three, and the service spec's FIG-1 note names the negative case. Tests: a pure
+  `dated_ahead` at the skew boundary, `read_month` on a negative figure, and a stand-in WPM that sends an unasked
+  month and a future `as_of`. Checked: clippy, the workspace's lib tests, `--test main` and the bridge and heat-map
+  database tests. Not done: the UI's rendering of an `unknown` month with this reason was not looked at.
 - **Security (input checking): a negative supply from the workforce service is read as no figure.** WPM's
   `supply_centi` was taken as sent, so a negative one appeared on the capacity heat map as a live negative FTE.
   `wpm_bridge::milli_of_centi` now reads a negative figure as `None`, as it already read one too large to hold, and

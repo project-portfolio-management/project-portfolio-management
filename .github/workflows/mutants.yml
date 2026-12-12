@@ -1,4 +1,5 @@
-# Mutation testing, the full suites: every mutant cargo-mutants can make in the matcher, weekly and on demand.
+# Mutation testing, the full suites: every mutant cargo-mutants can make in the matcher and in the service's domain crate
+# (OA-7), weekly and on demand.
 #
 # ci.yml's `mutants` job mutates only the lines a push changed and is a merge gate; this run catches what that misses
 # (a test deleted, a mutant in code that has not changed since the exclusions were written). Like the fuzz and chaos
@@ -38,4 +39,38 @@ jobs:
         with:
           name: mutants-matcher
           path: project-portfolio-management-matcher-with-rust/mutants.out
+          retention-days: 30
+
+  domain:
+    # OA-7: the service's pure rules. About 6,200 mutants, too many for one job, so eight shards run side by side, each
+    # uploading its own report. Not yet measured end to end in CI; the timeout is a guess to be revisited after the
+    # first run (BENCHMARKS.md, "Mutation testing").
+    name: Domain crate, every mutant (shard ${{ matrix.shard }} of 8)
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5, 6, 7]
+    defaults:
+      run:
+        working-directory: project-portfolio-management-service-with-rust
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # The Rust version is this action's ref (the `# 1.100.1` below), not an input; the fresh-clone job checks it.
+      - uses: dtolnay/rust-toolchain@be52e43a62bf64eb2a436df752ae83cd2f34e88b # 1.100.1
+      - name: Install cargo-mutants
+        run: cargo install cargo-mutants --version 27.1.0 --locked
+      - name: Every mutant of this shard
+        env:
+          SHARD: ${{ matrix.shard }}
+        run: cargo mutants --package project-portfolio-management-domain --shard "$SHARD/8" --jobs 2 --no-shuffle
+      - name: Upload the report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mutants-domain-${{ matrix.shard }}
+          path: project-portfolio-management-service-with-rust/mutants.out
           retention-days: 30

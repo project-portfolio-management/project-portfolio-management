@@ -70,6 +70,8 @@ cargo nextest run --test main
 #   (load_test needs a running service: see its module docs; keycloak_container and fluvio_relay need their features)
 # restore drill, as CI runs it (the request suites on a restored copy; run it alone, two at once collide):
 #   scripts/restore-test.sh -t 'cd project-portfolio-management-service-with-rust && DB_URL="$RESTORED_DB_URL" cargo nextest run --profile db --test main --run-ignored only -E "test(/^requests::/)"'
+# mutation test of the service's domain crate (CI's `mutants-domain` job; weekly, every mutant in eight shards):
+#   cd project-portfolio-management-service-with-rust && git diff --relative origin/main -- domain > /tmp/d && cargo mutants --package project-portfolio-management-domain --in-diff /tmp/d
 # mutation test of the matcher (CI's `mutants` job mutates the changed lines; weekly, every mutant):
 #   cd project-portfolio-management-matcher-with-rust && git diff --relative origin/main -- . > /tmp/d && cargo mutants --in-diff /tmp/d
 # chaos test (random database and service faults under load; Podman, Node 22+; weekly in CI, not a merge gate): scripts/chaos-test.sh --seconds 60

@@ -608,11 +608,22 @@ How to read it:
 changed (`--in-diff`) and fails on a survivor. `mutants.yml` runs every mutant weekly and uploads the report; like the
 fuzz and chaos runs it is not a merge gate.
 
-**Not done.** The service is not mutation tested yet. It has about 14,100 mutants, 6,100 of them in controllers whose
-tests need PostgreSQL, so a blanket run would report most of them as missed when `cargo test --lib` cannot reach them.
-Its scope (the pure calculation modules, such as `cpm`, `evm`, `schedule_risk` and `cost_risk`, tested by the
-library tests, and since 17 November all in the `project-portfolio-management-domain` crate, so a run can be
-pointed at that crate alone) is set after its move from `chrono` to `jiff`, which rewrites much of that code. The UI is not mutation
+**The service's domain crate (OA-7, 12 December 2026).** The service's scope is its pure rules, the
+`project-portfolio-management-domain` crate, tested by its own library tests, which need no database; the controllers
+are left out, as their tests need PostgreSQL and a run would report them as missed. The move to `jiff` that the scope
+waited for is done. `ci.yml`'s `mutants-domain` job mutates the domain lines a push changed and fails on a survivor
+(part of `ci-ok`); `mutants.yml`'s `domain` job runs every mutant weekly in eight shards. Command, from the service's
+directory: `cargo mutants --package project-portfolio-management-domain` (add `--in-diff <file>` for changed lines).
+The configuration is the service's `.cargo/mutants.toml`, with no exclusions yet.
+
+| Date | Machine | Run | Mutants | Caught | Missed | Time |
+|---|---|---|---|---|---|---|
+| 2026-12-12 | Apple M4 Max, shared with other work | `--list` | 6,203 | | | |
+| 2026-12-12 | same | `--in-diff` of commit 2f547c24 (the JSONL key trim in `bulk.rs`), `--jobs 4` | 4 | 4 | 0 | 88 s (15 s build, 3 s test baseline) |
+
+**Not measured.** The full run has not been made, here or in CI, so how many mutants are missed and how long a shard
+takes are unknown; the shard timeout (300 minutes) is a guess. Until its report is read, a weekly red run says only
+that a baseline is owed. The UI is not mutation
 tested (no Stryker); that is not planned yet.
 
 ## How to add a benchmark

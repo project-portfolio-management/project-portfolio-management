@@ -1,0 +1,8 @@
+# cargo-mutants configuration for the service workspace (OA-7; BENCHMARKS.md, "Mutation testing"). Only the domain
+# crate is mutated: `cargo mutants --package project-portfolio-management-domain` from this directory. CI: the
+# `mutants-domain` job in .github/workflows/ci.yml (the changed lines) and mutants.yml (every mutant, weekly).
+#
+# An entry here is an equivalent mutant: the mutated code behaves identically for every input, so no test can tell it
+# apart. Each says why, as the matcher's do. None yet: the first full run has not been read.
+exclude_re = []
+timeout_multiplier = 3.0

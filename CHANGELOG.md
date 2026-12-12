@@ -18,6 +18,15 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 12 December
 
+- **OA-7: mutation testing for the service's domain crate.** `ci.yml` gains `mutants-domain` (in `ci-ok`): it mutates
+  the domain lines a push or pull request changed and fails on a survivor, as `mutants` does for the matcher.
+  `mutants.yml` gains `domain`, every mutant weekly in eight shards with a report each. The service's
+  `.cargo/mutants.toml` holds the settings, with no exclusions. BENCHMARKS.md, the security policy and AGENTS.md say
+  so. Checked: `cargo mutants --list` (6,203 mutants) and an `--in-diff` run on commit 2f547c24's domain change (4
+  mutants, 4 caught, 88 s), both locally; `zizmor --offline` (no findings), `check-actions-pinned.py`, and both
+  workflow files parse. `actionlint` is not installed here and was not run. Not done: the full run has not been made,
+  so the missed count and a shard's time are unknown and the 300-minute timeout is a guess; neither job has run in
+  hosted CI (hosted CI is not started from here).
 - **OA-2, second re-read.** The service's `current: null` for a signature without a digest now has a database test
   (`organizations`: a signature inserted with no digest reads null, not stale); the earlier entry's "a new test" was a
   browser test against a mocked response. The pack note's English reads "given on evidence that changed before the

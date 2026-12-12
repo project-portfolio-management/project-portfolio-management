@@ -22,3 +22,6 @@ target/
 # committed. Default path is `./data/search-index`
 # (`PROJECT_PORTFOLIO_MANAGEMENT_SEARCH_INDEX_PATH`).
 /data/
+# cargo-mutants reports (OA-7)
+mutants.out/
+mutants.out.old/

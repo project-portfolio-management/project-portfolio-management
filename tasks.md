@@ -4561,7 +4561,11 @@ own corrections.
   versions the DTAC assessment names). Done 2026-12-11: H14 corrected (the erasure tests `requests::subjects` and
   `requests::retention` existed when it was written; exit erasure stays a gap), and both documents carry a dated note on
   the versions they name. Not done: neither document was re-checked against the current code.
-- [ ] **OA-7 (M) — Mutation testing for the domain crate**: changed lines in CI and a weekly full run.
+- [x] **OA-7 (M) — Mutation testing for the domain crate**: changed lines in CI and a weekly full run.
+  Done 2026-12-12: `ci.yml` `mutants-domain` (in `ci-ok`) and `mutants.yml` `domain` (eight shards); config in the
+  service's `.cargo/mutants.toml`. Tried locally on one earlier change (4 mutants, all caught). Not done: the full run
+  (6,203 mutants) has not been made or read, so its missed count and the shard time are unknown; the jobs have not run in
+  hosted CI.
 - [x] **OA-10 (S, service) — A withdrawn name can be erased from the event outbox.** Found by OA-4: each plan event
   carries the plan's name, and the outbox keeps every payload with no end date (an owner decision of 9 November, kept).
   Done 2026-12-11: `task outbox_erase key:<pid> text:<words>` lists that record's events holding the text and, with

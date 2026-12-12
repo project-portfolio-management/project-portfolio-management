@@ -344,6 +344,42 @@ jobs:
           if [ ! -s "$RUNNER_TEMP/changes.diff" ]; then echo "No matcher change; nothing to mutate."; exit 0; fi
           cargo mutants --in-diff "$RUNNER_TEMP/changes.diff" --no-shuffle
 
+  mutants-domain:
+    name: Domain crate mutation test of the changed lines (cargo-mutants)
+    # OA-7. As `mutants`, for the service's pure rules (the `project-portfolio-management-domain` crate, tested by its
+    # own library tests, which need no database). The controllers are not mutated: their tests need PostgreSQL. Equivalent
+    # mutants go in the service's .cargo/mutants.toml, each with its reason. The full run is weekly, in mutants.yml.
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    defaults:
+      run:
+        working-directory: project-portfolio-management-service-with-rust
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: dtolnay/rust-toolchain@be52e43a62bf64eb2a436df752ae83cd2f34e88b # 1.100.1
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: project-portfolio-management-service-with-rust
+      - name: Install cargo-mutants
+        run: cargo install cargo-mutants --version 27.1.0 --locked
+      - name: The diff of the domain crate, relative to the workspace
+        env:
+          BASE_REF: ${{ github.base_ref }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          if [ -n "$BASE_REF" ]; then base="origin/$BASE_REF"
+          elif [ -n "$BEFORE" ] && [ "$BEFORE" != "0000000000000000000000000000000000000000" ] && git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then base="$BEFORE"
+          else base="HEAD^"; fi
+          git diff --relative "$base"...HEAD -- domain > "$RUNNER_TEMP/changes.diff"
+          wc -l < "$RUNNER_TEMP/changes.diff"
+      - name: Mutate the changed lines
+        run: |
+          if [ ! -s "$RUNNER_TEMP/changes.diff" ]; then echo "No domain change; nothing to mutate."; exit 0; fi
+          cargo mutants --package project-portfolio-management-domain --in-diff "$RUNNER_TEMP/changes.diff" --no-shuffle
+
   deny:
     name: cargo deny (advisories, licenses, bans, sources)
     runs-on: ubuntu-latest
@@ -812,6 +848,7 @@ jobs:
       - deny
       - machete
       - mutants
+      - mutants-domain
       - ui
       - site
       - docs

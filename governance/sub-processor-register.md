@@ -17,13 +17,20 @@ recorded; it does not give it.
 | 2 | Backup storage ‹supplier› (if not row 1) | Holds encrypted backups | A full copy, encrypted | ‹supplier› | ‹supplier› | ‹customer› |
 | 3 | Mail relay ‹supplier› | Sends notification e-mail | The address a user entered for their own notifications, and the notification text | ‹supplier› | ‹supplier› | ‹customer› |
 | 4 | Identity provider ‹supplier› (only if the supplier runs or contracts it; usually the customer's own) | Signs people in | The person's sign-in and the claims it issues | ‹supplier› | ‹supplier› | ‹customer› |
-| 5 | Telemetry collector ‹supplier› (if not the supplier's own) | Receives traces and metrics | Routes, status codes and timings; no request or response bodies | ‹supplier› | ‹supplier› | ‹customer› |
+| 5 | Telemetry collector ‹supplier› (if not the supplier's own) | Receives traces, metrics and logs | Routes, status codes, timings and log lines; no request or response bodies, but a log line can name a record or a person's reference | ‹supplier› | ‹supplier› | ‹customer› |
 | 6 | Virus scanner ‹supplier› (if used and not the supplier's own) | Scans uploaded attachments | The whole bytes of every attachment, over plain TCP: run it inside the same network | ‹supplier› | ‹supplier› | ‹customer› |
+| 7 | Managed Redis ‹supplier› (if not row 1) | The shared response cache (required in production) | Cached answers, which hold record content; its keys are not separated by deployment, so it is never shared between customers | ‹supplier› | ‹supplier› | ‹customer› |
+| 8 | Event broker ‹supplier› (only with the Fluvio relay, if the supplier runs or contracts it) | Receives every relayed event | Each event: the kind of change, the record's reference and the actor's reference, and a plan's name | ‹supplier› | ‹supplier› | ‹customer› |
+| 9 | Webhook targets and the workforce service ‹supplier› (each one the supplier, not the customer, chooses or hosts) | Receives events, or the bridge's calls | As the [data-flow diagram](data-flow.md) says for that flow | ‹supplier› | ‹supplier› | ‹customer› |
 
-**Not sub-processors of the supplier.** A chat service a user sends their own notifications to is chosen by that user,
-not by the supplier; there is no switch to turn the chat kinds off, so a customer that forbids them blocks that traffic
-at the network edge ([data-flow diagram](data-flow.md), Known limits). Event and webhook targets are configured by the
-operator for the customer, and the workforce-service bridge reaches a service the customer names.
+**When a row counts.** In a hosted deployment the supplier is the operator, so any target the supplier picks or runs is
+its sub-processor (rows 8 and 9). A webhook target, broker or workforce service the customer names and runs is the
+customer's own, not the supplier's sub-processor: say so in the register rather than leaving it out.
+
+**Not sub-processors of the supplier.** A chat service or mail address a user sends their own notifications to is chosen
+by that user. To stop delivery to every such destination, set `PROJECT_PORTFOLIO_MANAGEMENT_SINKS_TICK_SECS=0` (nothing
+is delivered unless an administrator dispatches it; [Outbound hosts](../operations/deployment.md)), or block that
+traffic at the network edge ([data-flow diagram](data-flow.md), Known limits).
 
 **Where the list comes from.** Every outbound host the service or the operator interface can reach is a setting listed
 in [the deployment guide](../operations/deployment.md), "Outbound hosts" (SA-R2), and a test fails if a new one is not

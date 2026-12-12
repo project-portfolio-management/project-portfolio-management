@@ -163,7 +163,8 @@ brackets) but can meet none of them.
   data-flow diagram are in `governance/`.)*
 - **SA-O2 — The Welsh IG Toolkit.** *Sources:* the WIGTK is a yearly self-assessment, run by DHCW on the Caforb
   platform (the 2026/27 form is due by 31 March 2027). Its guidance has sections marked "not applicable to Third Party
-  Contractors", which suggests (an inference, not a statement in the guidance) that a third-party contractor answers a reduced form, and an organisation not in its list registers through
+  Contractors", which suggests (an inference, not a statement in the guidance) that a third-party contractor answers a
+  reduced form, and an organisation not in its list registers through
   an onboarding form. The briefing's "onboarding through DHCW, completed before go-live" was **not found** in the
   sources: whether a buyer requires a supplier to complete it, and when, is the buyer's to say.
 - **SA-O3 — Cyber security certification.** *Sources:* WHC (2017) 025 (4 July 2017, "action required: immediate",
@@ -171,11 +172,13 @@ brackets) but can meet none of them.
   contract by risk. A supplier storing or processing "greater volumes of, or more sensitive" staff or patient data is
   **Moderate**: Cyber Essentials Plus, recertified at least yearly, with vulnerability testing by a qualified external
   tester. **High** (bulk sensitive personal data, or a contract essential to key clinical capability) adds evidence of
-  working towards ISO/IEC 27001 (2013 in the circular), not holding it. The buyer sets the level; this service, holding staff references and per-person rates
+  working towards ISO/IEC 27001 (2013 in the circular), not holding it. The buyer sets the level; this service,
+  holding staff references and per-person rates
   but no patient data, would most likely be rated Moderate. WIGTK requirement 1.6 asks the buyer to make sure IT
   suppliers hold "Cyber Essentials, or ISO27001, in line with ... WHC 2017/025". So the briefing's "Cyber Essentials Plus
   and ISO/IEC 27001" is not the minimum, and asks for more than even High, which needs only evidence of work towards
-  27001. The 2018 services terms ask for Cyber Essentials "at the level set out in the Specification" (36.3). Parts of the circular are dated (it names NWIS, now DHCW, the
+  27001. The 2018 services terms ask for Cyber Essentials "at the level set out in the Specification" (36.3). Parts of
+  the circular are dated (it names NWIS, now DHCW, the
   Caldicott CPIP tool and the EU-US Privacy Shield). *(The assurance mapping lines up controls; certification is of an
   organization.)*
 - **SA-O4 — Sub-processor register.** Cloud provider, email relay and backup storage, each with location and attestation

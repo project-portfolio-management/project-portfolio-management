@@ -18,6 +18,14 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 12 December
 
+- **SA-13, from its review.** The hosted architecture now puts the Redis cache and the search index inside each
+  customer's deployment, and says why the cache is never shared (its keys are not separated by deployment); backups
+  cover the file store as well as the database; the operations box carries a ‹supplier› marker instead of stating
+  vetting as a fact; the encryption row links the plain-text internal links. The sub-processor register gains rows for
+  a managed Redis, an event broker the supplier runs (Fluvio) and webhook targets or a workforce service the supplier
+  picks, with a rule for when a target is the supplier's sub-processor; the telemetry row says logs are sent; the chat
+  paragraph names `SINKS_TICK_SECS=0`. Three long lines in the supplier-assurance spec are rewrapped. Not done: the
+  diagram is still not rendered here.
 - **SA-13: supplier assurance pack templates.** Three governance templates with ‹supplier› and ‹customer› markers: a
   sub-processor register (six rows a hosted deployment usually needs, each with location, attestation and the customer's
   consent, which the 2018 NHS Wales terms require before any third-party processor), a hosted-architecture diagram (one

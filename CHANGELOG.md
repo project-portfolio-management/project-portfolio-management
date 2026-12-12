@@ -18,6 +18,10 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 12 December
 
+- **From the review of ca3b7166.** `settings_env` sets the modules variable by its literal name, as it does every
+  other, so a renamed constant fails it (it used the constant, which the entry claimed it checked).
+  `.cargo/mutants.toml` says shards 0 to 8 have been read. The review confirmed the parser options keep behaviour,
+  the decoder rewrite, and AU-105's analysis. Not done: no behaviour changed.
 - **OA-7: shard 8/16's 40 survivors closed, and eight more found once their timeouts cleared; one question for the
   maintainers (AU-105).** New tests:
   - MS Project import: each unread part of a task is flagged once; only calendar weekday and exception elements, and

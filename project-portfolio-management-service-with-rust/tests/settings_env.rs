@@ -31,7 +31,7 @@ fn each_domain_setting_is_read_from_its_own_variable() {
         ] {
             std::env::set_var(name, value);
         }
-        std::env::set_var(modules::DEFAULT_ENV, &one_module);
+        std::env::set_var("PROJECT_PORTFOLIO_MANAGEMENT_DEFAULT_MODULES", &one_module);
     }
     assert_eq!(financial_year::start_month(), 4);
     assert_eq!(effort::floor_minutes(), 960);

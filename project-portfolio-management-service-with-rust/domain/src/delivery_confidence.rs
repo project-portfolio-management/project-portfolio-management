@@ -331,4 +331,16 @@ mod tests {
             1
         );
     }
+
+    #[test]
+    fn a_part_of_three_characters_is_not_missing() {
+        let p = |cause| Parts {
+            cause: Some(cause),
+            decision_needed: Some("decide"),
+            owner_ref: Some("person:1"),
+            decide_by: crate::datetime::Date::from_ymd_opt(2026, 1, 1),
+        };
+        assert!(missing(&p("abc")).is_empty());
+        assert_eq!(missing(&p(" ab ")), ["cause"]);
+    }
 }

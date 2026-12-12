@@ -15,10 +15,20 @@ pub const CONTROLLED_MODEL: &str = "central_platform_local_deployment";
 /// The default approver, if the deployment sets one: `PROJECT_PORTFOLIO_MANAGEMENT_DEPLOYMENT_APPROVER`.
 #[must_use]
 pub fn default_approver() -> Option<String> {
-    std::env::var("PROJECT_PORTFOLIO_MANAGEMENT_DEPLOYMENT_APPROVER")
-        .ok()
-        .map(|v| v.trim().to_string())
+    approver_from(
+        std::env::var("PROJECT_PORTFOLIO_MANAGEMENT_DEPLOYMENT_APPROVER")
+            .ok()
+            .as_deref(),
+    )
+}
+
+/// [`default_approver`] from the setting's value (`None` when it is not set): trimmed, and `None` when blank.
+#[must_use]
+pub fn approver_from(value: Option<&str>) -> Option<String> {
+    value
+        .map(str::trim)
         .filter(|v| !v.is_empty())
+        .map(str::to_string)
 }
 
 /// What is wrong with naming `approver` for a move asked for by `requester`.
@@ -110,5 +120,27 @@ mod tests {
             "the requester holds the role but cannot decide their own"
         );
         assert!(!may_decide(bob, None, &[], None), "nobody signed in");
+    }
+
+    #[test]
+    fn the_default_approver_is_the_trimmed_setting_and_a_blank_one_is_none() {
+        assert_eq!(approver_from(None), None);
+        assert_eq!(approver_from(Some("   ")), None);
+        assert_eq!(
+            approver_from(Some(" role:cso ")).as_deref(),
+            Some("role:cso")
+        );
+        if std::env::var_os("PROJECT_PORTFOLIO_MANAGEMENT_DEPLOYMENT_APPROVER").is_none() {
+            assert_eq!(default_approver(), None);
+        }
+    }
+
+    #[test]
+    fn a_role_name_may_be_sixty_characters() {
+        assert_eq!(
+            approver_problem(&format!("role:{}", "r".repeat(60)), None),
+            None
+        );
+        assert!(approver_problem(&format!("role:{}", "r".repeat(61)), None).is_some());
     }
 }

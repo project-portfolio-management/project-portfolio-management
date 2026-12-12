@@ -205,4 +205,14 @@ mod tests {
         assert_eq!(c.iter().find(|(k, _)| *k == "heart").unwrap().1, 2);
         assert_eq!(c.iter().find(|(k, _)| *k == "celebrate").unwrap().1, 0);
     }
+
+    #[test]
+    fn a_comment_of_exactly_the_maximum_is_accepted() {
+        let kind = SUBJECT_KINDS[0];
+        assert!(comment_problems(kind, &"c".repeat(MAX_COMMENT_LEN)).is_empty());
+        assert_eq!(
+            comment_problems(kind, &"c".repeat(MAX_COMMENT_LEN + 1)).len(),
+            1
+        );
+    }
 }

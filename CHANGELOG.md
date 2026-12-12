@@ -18,6 +18,21 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 12 December
 
+- **OA-7: shard 4/16's 50 survivors closed.** New tests:
+  - The roadmap import's dry run: the row numbers of index and tab rows, every total (skipped roadmaps, item rows,
+    mapped and skipped items), the first use of a public id kept and a repeat dropped, and a good date raising no
+    problem. Its malformed example moved into a helper, and the new checks into a test of their own.
+  - The drum: only projects in the same days are named as blockers, a proposal never moves a project earlier, and FTE
+    is written with two decimals, truncated.
+  - The director pack's text: field rendering, an issued pack, and plans left out named only when there are some.
+  - Inclusive limits in delivery confidence, deployment moves (a 60-character role), the director pack note,
+    discussion, distribution intents (0 and a sum of exactly 10,000) and documents.
+  - An issue due today is not yet overdue; every flow type and earned-value method parses.
+
+  The deployment approver setting is read through a pure `approver_from`. The drum's candidate filter is now
+  `(1..=MAX_DELAY_DAYS).contains(d)`: its `> 0` against `>= 0` mutant was equivalent, since a delay of 0 is where
+  `fits(0)` already failed. `cargo mutants` on the changed functions: none missed (117 tested, 10 timeouts).
+  Not done: eleven shards.
 - **From the review of 70e9fec8.** `BENCHMARKS.md` no longer says the mutants configuration has no exclusions (it has
   three) or that the shards' survivors were not read one by one, and it names the excluded mutants. The critical-chain
   exclusion's reason now states what it relies on: every task in the levelled result is also in `nodes`. The review

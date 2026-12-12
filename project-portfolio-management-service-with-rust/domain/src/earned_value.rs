@@ -720,4 +720,24 @@ mod tests {
         assert_eq!(DefaultMethod::parse("points"), Some(DefaultMethod::Points));
         assert_eq!(DefaultMethod::parse("manual"), None);
     }
+
+    #[test]
+    fn every_method_name_parses() {
+        assert_eq!(Method::parse("zero_hundred"), Some(Method::ZeroHundred));
+        assert_eq!(Method::parse("fifty_fifty"), Some(Method::FiftyFifty));
+        assert_eq!(
+            DefaultMethod::parse("zero_hundred"),
+            Some(DefaultMethod::ZeroHundred)
+        );
+        assert_eq!(
+            DefaultMethod::parse("fifty_fifty"),
+            Some(DefaultMethod::FiftyFifty)
+        );
+        assert_eq!(DefaultMethod::parse("points"), Some(DefaultMethod::Points));
+        assert_eq!(
+            DefaultMethod::parse("manual"),
+            None,
+            "a plan's default is never manual"
+        );
+    }
 }

@@ -314,4 +314,14 @@ mod tests {
         let o = s.oldest_open.unwrap();
         assert_eq!((o.title.as_str(), o.age_calendar_days), ("Waiting", 39));
     }
+
+    #[test]
+    fn an_issue_due_today_is_not_yet_overdue() {
+        let mut due_today = issue("a", "high", "open", d(1, 5));
+        due_today.due_date = Some(d(3, 10));
+        let mut due_yesterday = due_today.clone();
+        due_yesterday.due_date = Some(d(3, 9));
+        assert_eq!(issues(&[due_today], d(3, 10), 30).overdue, 0);
+        assert_eq!(issues(&[due_yesterday], d(3, 10), 30).overdue, 1);
+    }
 }

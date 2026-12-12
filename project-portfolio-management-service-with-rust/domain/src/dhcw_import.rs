@@ -660,8 +660,8 @@ mod tests {
         assert_eq!(list("National, SBUHB, "), ["National", "SBUHB"]);
     }
 
-    #[test]
-    fn malformed_missing_and_duplicate_spreadsheet_rows_are_all_accounted_for() {
+    /// An index and tabs with every kind of bad row.
+    fn malformed() -> Input {
         let index = "Sheet,Enabled,Title,Vision,Service description,Category,Last updated,Title (cy),Vision (cy),Service description (cy),Family,Product Lead\n\
 ,Yes,No sheet,,,,,,,,,\n\
 Template,Yes,Template,,,,,,,,,\n\
@@ -674,7 +674,7 @@ Good,No,Good title,,,,2026-01-02,,,,,\n";
 ,,,,,,,,,,,,,,\n\
 One,Description,Outcome,Soon,Discovery,one two,KNOWN unknown,root,k7q2xwbn,Un,Disgrifiad,Canlyniad,Cyfnod,un dau,- manylion\n\
 Two,,,,,,,,k7q2xwbn,,,,,,\n";
-        let input = Input {
+        Input {
             index: index.to_string(),
             tabs: BTreeMap::from([
                 ("BadTab".to_string(), "Title\n\"unclosed".to_string()),
@@ -683,8 +683,12 @@ Two,,,,,,,,k7q2xwbn,,,,,,\n";
             ]),
             known_codes: vec!["known".into()],
             known_categories: vec![],
-        };
+        }
+    }
 
+    #[test]
+    fn malformed_missing_and_duplicate_spreadsheet_rows_are_all_accounted_for() {
+        let input = malformed();
         let report = dry_run(&input);
         assert_eq!(report["totals"]["index_rows"], 7);
         assert_eq!(report["totals"]["roadmaps_mapped"], 3);
@@ -736,5 +740,48 @@ Two,,,,,,,,k7q2xwbn,,,,,,\n";
         let empty = Input::default();
         assert!(dry_run(&empty)["error"].as_str().unwrap().contains("index"));
         assert!(parse(&empty).is_err());
+    }
+
+    #[test]
+    fn rows_counts_and_kept_ids_of_the_malformed_example() {
+        let input = malformed();
+        let report = dry_run(&input);
+        let good = &report["roadmaps"][6];
+        assert_eq!(
+            good["items"]["each"][1]["public_id"], "k7q2xwbn",
+            "the first use of an id is kept"
+        );
+        let item_rows: Vec<&Value> = good["items"]["each"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|i| &i["row"])
+            .collect();
+        assert_eq!(item_rows, [2, 3, 4], "row 1 is the header");
+        let index_rows: Vec<&Value> = report["roadmaps"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|r| &r["row"])
+            .collect();
+        assert_eq!(index_rows, [2, 3, 4, 5, 6, 7, 8]);
+        let t = &report["totals"];
+        assert_eq!(
+            (
+                &t["roadmaps_skipped"],
+                &t["item_rows"],
+                &t["items_mapped"],
+                &t["items_skipped"]
+            ),
+            (&json!(4), &json!(3), &json!(2), &json!(1))
+        );
+        assert_eq!(good["problems"], json!([]), "a good date is no problem");
+
+        let parsed = parse(&input).unwrap();
+        let items = parsed[2].items.as_ref().unwrap();
+        assert_eq!((parsed[1].row, parsed[2].row), (7, 8));
+        assert_eq!((items[0].row, items[1].row), (3, 4));
+        assert_eq!(items[0].public_id.as_deref(), Some("k7q2xwbn"));
+        assert_eq!(items[1].public_id, None, "a repeated id is not kept");
     }
 }

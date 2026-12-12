@@ -191,7 +191,8 @@ pub fn stagger(projects: &[Project], capacity_milli: i64, buffer_days: i64) -> V
                     Some(((free_from - first).num_days(), name.clone()))
                 })
             })
-            .filter(|(d, _)| *d > 0 && *d <= MAX_DELAY_DAYS)
+            // A later start only: a delay of 0 is where `fits(0)` already failed.
+            .filter(|(d, _)| (1..=MAX_DELAY_DAYS).contains(d))
             .collect();
         candidates.sort();
         candidates.dedup_by_key(|c| c.0);
@@ -333,5 +334,34 @@ mod tests {
         let c = out.iter().find(|p| p.name == "C").unwrap();
         // A is placed first (earliest start, then name), B waits for A, C waits for both.
         assert!(c.proposed_first_use > d(3, 20), "{c:?}");
+    }
+
+    #[test]
+    fn fte_is_written_with_two_decimals_truncated() {
+        assert_eq!(
+            [fte(1250), fte(999), fte(5), fte(-1250)],
+            ["1.25", "0.99", "0.00", "-1.25"]
+        );
+    }
+
+    #[test]
+    fn only_the_projects_in_the_same_days_are_named_and_a_move_is_never_earlier() {
+        // Z early in February, B 1-3 March, A 4-10 March, each at the whole drum. C (8-12 March) collides with A only.
+        // Moving C to just after Z would fit, but a proposal only ever delays: C starts the day after A.
+        let ps = [
+            project(1, "Z", d(2, 1), d(2, 2), 1000),
+            project(2, "B", d(3, 1), d(3, 3), 1000),
+            project(3, "A", d(3, 4), d(3, 10), 1000),
+            project(4, "C", d(3, 8), d(3, 12), 1000),
+        ];
+        let out = stagger(&ps, 1000, 0);
+        let c = out.iter().find(|p| p.name == "C").unwrap();
+        assert_eq!(c.outcome, Outcome::Staggered);
+        assert_eq!(c.delay_days, 3);
+        assert!(
+            c.explanation.contains("while A already uses the drum"),
+            "{}",
+            c.explanation
+        );
     }
 }

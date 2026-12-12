@@ -264,4 +264,13 @@ mod tests {
         assert_eq!(problems(Some(&"a".repeat(201)), None).len(), 1);
         assert_eq!(problems(None, Some(&"a".repeat(200_001))).len(), 1);
     }
+
+    #[test]
+    fn the_text_limits_are_inclusive() {
+        assert!(problems(Some(&"t".repeat(200)), Some(&"b".repeat(200_000))).is_empty());
+        assert_eq!(
+            problems(Some(&"t".repeat(201)), Some(&"b".repeat(200_001))).len(),
+            2
+        );
+    }
 }

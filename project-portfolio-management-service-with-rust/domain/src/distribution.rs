@@ -349,4 +349,21 @@ mod tests {
         let ok = distribution(&many, &[(FlowType::Feature, 10_000)]);
         assert_eq!(ok.shares[0].gap_basis_points, Some(0));
     }
+
+    #[test]
+    fn every_flow_type_parses_and_an_intent_may_be_zero_or_sum_to_the_whole() {
+        assert_eq!(FlowType::parse(Some(" Defect ")), FlowType::Defect);
+        assert_eq!(FlowType::parse(Some("risk")), FlowType::Risk);
+        assert_eq!(FlowType::parse(Some("debt")), FlowType::Debt);
+        assert_eq!(
+            parse_intent(Some("defect=0, risk=2500, debt=2500, feature=5000")),
+            Some(vec![
+                (FlowType::Defect, 0),
+                (FlowType::Risk, 2500),
+                (FlowType::Debt, 2500),
+                (FlowType::Feature, 5000)
+            ])
+        );
+        assert_eq!(parse_intent(Some("risk=5000, feature=5001")), None);
+    }
 }

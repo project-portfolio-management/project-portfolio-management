@@ -562,4 +562,39 @@ mod tests {
             "the bracket is escaped, so it cannot close the string"
         );
     }
+
+    #[test]
+    fn a_field_is_written_as_it_is_and_absent_is_a_dash() {
+        let v = json!({ "s": "text", "b": true, "n": 3, "z": null });
+        assert_eq!(
+            [
+                num(&v, "s"),
+                num(&v, "b"),
+                num(&v, "n"),
+                num(&v, "z"),
+                num(&v, "gone")
+            ],
+            ["text", "true", "3", "-", "-"]
+        );
+    }
+
+    #[test]
+    fn an_issued_pack_says_when_and_plans_left_out_are_named_only_when_there_are_some() {
+        let meta = json!({ "period": "2026-10", "audience": "board", "version": 2, "status": "issued", "cut_off": "x", "issued_at": "noon" });
+        let body = |n: u64| {
+            json!({ "funding": { "programmes": [{ "name": "Care", "by_funding_source": [],
+                "whole_life_forecast": { "rows": [], "plans_with_an_unreadable_baseline": n } }] } })
+        };
+        let none = lines(&meta, &body(0)).join("\n");
+        assert!(
+            none.contains("Issued noon") && !none.contains("DRAFT"),
+            "{none}"
+        );
+        assert!(!none.contains("plans left out"), "{none}");
+        let one = lines(&meta, &body(1)).join("\n");
+        assert!(
+            one.contains("plans left out, as their budget baseline cannot be totalled: 1"),
+            "{one}"
+        );
+    }
 }

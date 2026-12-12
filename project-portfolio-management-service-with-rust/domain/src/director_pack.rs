@@ -267,4 +267,10 @@ mod tests {
             serde_json::json!({ "key": "open_issues", "now": 4, "before": 6 })
         );
     }
+
+    #[test]
+    fn a_note_of_exactly_the_minimum_is_enough() {
+        assert_eq!(note_problem(&"n".repeat(MIN_NOTE)), None);
+        assert!(note_problem(&format!(" {} ", "n".repeat(MIN_NOTE - 1))).is_some());
+    }
 }

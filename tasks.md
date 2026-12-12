@@ -4577,8 +4577,10 @@ own corrections.
   the versions they name. Not done: neither document was re-checked against the current code.
 - [x] **OA-7 (M) — Mutation testing for the domain crate**: changed lines in CI and a weekly full run.
   Done 2026-12-12: `ci.yml` `mutants-domain` (in `ci-ok`) and `mutants.yml` `domain` (eight shards); config in the
-  service's `.cargo/mutants.toml`. Tried locally on one earlier change (4 mutants, all caught). Not done: the full run
-  (6,203 mutants) has not been made or read, so its missed count and the shard time are unknown; the jobs have not run in
+  service's `.cargo/mutants.toml`. Tried locally on one earlier change (4 mutants, all caught). Shard 0/16 run locally
+  (388 mutants, 42 missed; `BENCHMARKS.md`); the survivors in `break_glass.rs`, `announcements.rs`, `availability.rs`
+  and `buffers.rs` (30) are closed by new tests. Not done: the other 12 survivors of that shard (`artifacts.rs` 9, and
+  one or two in four more files); the full run (6,203 mutants) has not been made or read; the jobs have not run in
   hosted CI.
 - [x] **OA-10 (S, service) — A withdrawn name can be erased from the event outbox.** Found by OA-4: each plan event
   carries the plan's name, and the outbox keeps every payload with no end date (an owner decision of 9 November, kept).

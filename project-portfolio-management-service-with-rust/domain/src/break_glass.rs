@@ -152,6 +152,8 @@ mod tests {
         assert_eq!(problems(&min[1..], Some(30), "person:b", "a").len(), 1);
         let max = "r".repeat(MAX_REASON);
         assert!(problems(&max, Some(30), "person:b", "a").is_empty());
+        let over = "r".repeat(MAX_REASON + 1);
+        assert_eq!(problems(&over, Some(30), "person:b", "a").len(), 1);
     }
 
     #[test]

@@ -18,6 +18,11 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 12 December
 
+- **SA-21, from its review: the race test now races.** The test pool held one connection, so the second start waited
+  for the first and the advisory lock was never exercised. The test now sets `DB_MAX_CONNECTIONS=4` in its own
+  process. Checked: with the lock deleted the test fails at round 0 (a duplicate key, not a refusal naming both); with it
+  restored the test passes. Also from the review: a 1,001-character break-glass reason is now tested as refused, and
+  OA-7 in `tasks.md` records the closed survivors.
 - **Fix: `buffers.rs` failed clippy.** Commit 45d00b77 pushed two identical match arms (`match_same_arms`), which
   clippy refuses; they are merged. The check before the push piped clippy into `tail`, so its failure did not stop
   the commit, and this clone had no pre-push hook. `agents/testing.md` now says to read a gate's own exit code and to

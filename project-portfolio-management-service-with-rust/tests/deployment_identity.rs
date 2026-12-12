@@ -95,6 +95,11 @@ async fn first_start_binds_mismatch_refuses_and_rename_audits() {
 #[ignore = "requires PostgreSQL (DB_URL); run with `cargo test --test main deployment_identity:: -- --ignored`"]
 async fn concurrent_first_starts_bind_exactly_one_name() {
     axa_test::own_process!();
+    // SAFETY: `own_process!` runs this test alone in its process. A pool of more than one connection, so the two
+    // starts' transactions really overlap (with the default pool of one, the second waits for the first).
+    unsafe {
+        std::env::set_var("DB_MAX_CONNECTIONS", "4");
+    }
     request::<App, _, _>(|_request, ctx| async move {
         let pool = project_portfolio_management::db::pool(&ctx);
         for round in 0..5 {

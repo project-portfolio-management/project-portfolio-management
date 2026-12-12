@@ -18,6 +18,18 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 12 December
 
+- **OA-7: shard 2/16's last survivors closed (`cost_risk.rs`, `cost_rates.rs`).** New tests for the cost Monte
+  Carlo: one estimate (low or high alone) is an estimate, not the fallback band, and "widened" means an estimate lay
+  beyond the planned amount; the iteration and work caps accept exactly their limit; an event that always strikes is
+  counted to its own plan and currency, and a plan's budget in one currency leaves out its lines in another; the
+  histogram's bins span the range and hold every draw, checked with totals at both ends and the middle. Every accrual
+  rule parses. One equivalent mutant is excluded by name with its reason (whether an event strikes: `<` and `<=`
+  differ only when the uniform draw equals the probability exactly). `cargo mutants` on both files: none missed
+  (`simulate`: 71 of 71 caught). All 67 survivors of shard 2/16 are now caught or excluded with a reason.
+  From the review of eabcf9d1: the service spec now states the fallback two new tests pin (late dates on an assignee's
+  own calendar fall back to the plan's calendar when no day of theirs ends by the bound); the `search_span` exclusion
+  says it is not quite equivalent (the larger bound overflows sooner, at indexes no calendar reaches); the second
+  unreachable fallback carries the same comment as the first. Not done: thirteen shards.
 - **OA-7: the critical-path engine's mutation survivors closed (shard 2/16, `cpm.rs`).** Shard 2/16 found 36 in
   `cpm.rs`; with them, every mutant of `analyze_with`, `WorkCalendar::index_of` and `date_of` and the two `parse`
   functions is now caught or times out. The gaps were real: nothing tested work on an assignee's own calendar placed

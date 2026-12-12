@@ -716,4 +716,133 @@ mod tests {
             RunError::NoLines
         );
     }
+
+    fn event(risk: u128, plan: u128, cur: &str, bp: i64, impact: i64) -> CostEvent {
+        CostEvent {
+            risk: id(risk),
+            plan: id(plan),
+            currency: cur.to_string(),
+            probability_bp: bp,
+            impact_minor: impact,
+        }
+    }
+
+    #[test]
+    fn one_estimate_is_enough_and_widened_means_it_lay_beyond_the_plan() {
+        let only_low = Line {
+            low: Some(900),
+            ..line(1, 1, "GBP", 1_000)
+        };
+        assert_eq!(
+            spread(&only_low, 20),
+            (900, 1_000, 1_000, Source::Estimated, false)
+        );
+        let only_high = Line {
+            high: Some(1_300),
+            ..line(1, 1, "GBP", 1_000)
+        };
+        assert_eq!(
+            spread(&only_high, 20),
+            (1_000, 1_000, 1_300, Source::Estimated, false)
+        );
+        assert!(
+            !spread(&est(line(1, 1, "GBP", 1_000), 1_000, 1_000), 20).4,
+            "at the plan is not beyond it"
+        );
+        assert!(
+            spread(&est(line(1, 1, "GBP", 1_000), 1_100, 1_200), 20).4,
+            "low above the plan"
+        );
+        assert!(
+            spread(&est(line(1, 1, "GBP", 1_000), 800, 900), 20).4,
+            "high below the plan"
+        );
+    }
+
+    #[test]
+    fn the_limits_are_inclusive() {
+        let one = [line(1, 1, "GBP", 1_000)];
+        let at = |iterations: usize| {
+            simulate(
+                &one,
+                &[],
+                Params {
+                    iterations,
+                    ..Params::default()
+                },
+            )
+        };
+        assert!(at(MAX_ITERATIONS).is_ok());
+        assert!(at(MAX_ITERATIONS + 1).is_err());
+        // Work counts lines and events: 50,000 x (1 + 99) is exactly the cap; one more event is over it.
+        let events: Vec<CostEvent> = (0..100).map(|k| event(k, 1, "GBP", 0, 1)).collect();
+        let run = |e: &[CostEvent]| {
+            simulate(
+                &one,
+                e,
+                Params {
+                    iterations: MAX_ITERATIONS,
+                    ..Params::default()
+                },
+            )
+        };
+        assert!(run(&events[..99]).is_ok());
+        assert!(matches!(run(&events), Err(RunError::TooMuchWork(_))));
+    }
+
+    #[test]
+    fn an_event_that_always_strikes_is_counted_to_its_plan_and_currency() {
+        let lines = [
+            est(line(1, 1, "GBP", 1_000), 1_000, 1_000),
+            est(line(2, 2, "GBP", 500), 500, 500),
+            est(line(3, 2, "EUR", 700), 700, 700),
+        ];
+        let o = simulate(
+            &lines,
+            &[event(9, 2, "GBP", 10_000, 250)],
+            Params {
+                iterations: 100,
+                ..Params::default()
+            },
+        )
+        .unwrap();
+        let gbp = cur(&o, "GBP");
+        let share = |plan: u128| gbp.plans.iter().find(|s| s.plan == id(plan)).unwrap();
+        assert_eq!((share(1).budget_minor, share(1).mean_minor), (1_000, 1_000));
+        // Plan 2's GBP budget leaves out its EUR line; its mean carries the event.
+        assert_eq!((share(2).budget_minor, share(2).mean_minor), (500, 750));
+        assert_eq!(gbp.events[0].hit_bp, 10_000);
+    }
+
+    #[test]
+    fn the_histogram_bins_span_the_range_and_hold_every_draw() {
+        // A fixed line of 1,000 and two even chances of 1,000 more: every total is 1,000, 2,000 or 3,000.
+        let lines = [est(line(1, 1, "GBP", 1_000), 1_000, 1_000)];
+        let events = [
+            event(8, 1, "GBP", 5_000, 1_000),
+            event(9, 1, "GBP", 5_000, 1_000),
+        ];
+        let o = simulate(
+            &lines,
+            &events,
+            Params {
+                iterations: 400,
+                ..Params::default()
+            },
+        )
+        .unwrap();
+        let g = cur(&o, "GBP");
+        let h = &g.histogram;
+        assert_eq!(h.len(), BINS);
+        assert_eq!((h[0].from_minor, h[0].to_minor), (1_000, 1_100));
+        assert_eq!((h[10].from_minor, h[10].to_minor), (2_000, 2_100));
+        assert_eq!((h[19].from_minor, h[19].to_minor), (2_900, 3_000));
+        assert_eq!(h[0].count + h[10].count + h[19].count, 400);
+        assert!(h[0].count > 0 && h[10].count > 0 && h[19].count > 0);
+        assert!(
+            h.iter()
+                .enumerate()
+                .all(|(b, bin)| [0, 10, 19].contains(&b) || bin.count == 0)
+        );
+    }
 }

@@ -269,4 +269,12 @@ mod tests {
         assert_eq!(Accrual::parse("start"), Some(Accrual::Start));
         assert_eq!(Accrual::parse("weekly"), None);
     }
+
+    #[test]
+    fn every_accrual_rule_parses_by_its_name() {
+        assert_eq!(Accrual::parse("start"), Some(Accrual::Start));
+        assert_eq!(Accrual::parse("prorated"), Some(Accrual::Prorated));
+        assert_eq!(Accrual::parse("end"), Some(Accrual::End));
+        assert_eq!(Accrual::parse("End"), None);
+    }
 }

@@ -533,6 +533,7 @@ pub fn analyze_with(
                 let end_date = e.date_of(last);
                 let s_date = e.date_of((last - (d - 1)).max(0));
                 (
+                    // As in `place_forward`: `date_of` never answers before the epoch.
                     calendar.index_of(s_date).unwrap_or_default(),
                     calendar.index_of(end_date).map_or(finish, |v| v + 1),
                 )

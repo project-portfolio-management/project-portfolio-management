@@ -5,8 +5,13 @@
 # An entry here is an equivalent mutant: the mutated code behaves identically for every input, so no test can tell it
 # apart. Each says why, as the matcher's do. Only shards 0 to 2 of 16 have been read.
 exclude_re = [
-    # An upper bound on the date search: a larger bound finds the same date, only later. (Every mutant that shrinks it
-    # is caught by `cpm::tests::index_and_date_stay_inverse_under_many_holidays_and_far_dates`.)
+    # An upper bound on the date search: a larger bound finds the same date, only later. Not quite equivalent: the larger
+    # bound overflows from an index past i64::MAX / (7 x days worked a week), where the real one overflows only near
+    # i64::MAX / 7; no calendar reaches either. (Every mutant that shrinks the bound is caught by
+    # `cpm::tests::index_and_date_stay_inverse_under_many_holidays_and_far_dates`.)
     'replace / with \* in search_span$',
+    # Whether a cost event strikes: `rng.unit() < p` and `<=` differ only when the uniform draw equals the probability
+    # exactly; an event with probability 0 is filtered out before the draw. (The only `<` in `simulate`.)
+    'cost_risk\.rs:.*replace < with <= in simulate$',
 ]
 timeout_multiplier = 3.0

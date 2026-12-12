@@ -4581,8 +4581,9 @@ own corrections.
   (388 mutants, 42 missed; `BENCHMARKS.md`); the survivors in `break_glass.rs`, `announcements.rs`, `availability.rs`
   and `buffers.rs` (24), then `artifacts.rs` and six more files (18), are closed by new tests: none of the shard's 42
   survivors remains. Shard 1/16 (388 mutants, 41 missed) likewise: all caught, the last three in a run over its nine
-  files. Not done: the other fourteen sixteenths (about 5,400 mutants) have not been run or read; the jobs have not run
-  in hosted CI.
+  files. Shard 2/16 (387 mutants, 67 missed, 36 of them in the critical-path engine) likewise, with two equivalent
+  mutants excluded by name in `.cargo/mutants.toml`. Not done: the other thirteen sixteenths (about 5,000 mutants)
+  have not been run or read; the jobs have not run in hosted CI.
 - [x] **OA-10 (S, service) — A withdrawn name can be erased from the event outbox.** Found by OA-4: each plan event
   carries the plan's name, and the outbox keeps every payload with no end date (an owner decision of 9 November, kept).
   Done 2026-12-11: `task outbox_erase key:<pid> text:<words>` lists that record's events holding the text and, with

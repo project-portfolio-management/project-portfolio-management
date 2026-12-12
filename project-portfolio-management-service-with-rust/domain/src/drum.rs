@@ -89,7 +89,9 @@ fn peak(segs: &[Segment]) -> i64 {
 
 /// Format milli-FTE as FTE with two decimals (truncated, not rounded) for the explanation text.
 fn fte(m: i64) -> String {
-    format!("{}.{:02}", m / 1000, (m.abs() % 1000) / 10)
+    let sign = if m < 0 { "-" } else { "" };
+    let m = m.unsigned_abs();
+    format!("{sign}{}.{:02}", m / 1000, (m % 1000) / 10)
 }
 
 /// Stagger `projects` against a drum of `capacity_milli` with `buffer_days` between successive projects.
@@ -362,6 +364,14 @@ mod tests {
             c.explanation.contains("while A already uses the drum"),
             "{}",
             c.explanation
+        );
+    }
+
+    #[test]
+    fn a_negative_fte_below_one_keeps_its_sign() {
+        assert_eq!(
+            [fte(-500), fte(-5), fte(i64::MIN)],
+            ["-0.50", "-0.00", "-9223372036854775.80"]
         );
     }
 }

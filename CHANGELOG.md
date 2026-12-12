@@ -18,6 +18,12 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 12 December
 
+- **Fix: the drum's explanation dropped the sign of a negative FTE below one.** `drum::fte(-500)` wrote "0.50": the
+  whole part, `-500 / 1000`, is 0, which has no sign. It now writes "-0.50" (and `i64::MIN` no longer depends on
+  `abs`). Only the explanation text was affected, and only for a negative capacity or demand. Found by the review of
+  1245feed, which also noted that the shard 4/16 entry did not say what was checked: clippy, fmt, the workspace's lib
+  tests (1,568) and `--test main` (54) ran; the database suites and hosted CI did not. Not done: whether a negative
+  capacity should be refused before it reaches the drum is not decided.
 - **OA-7: shard 4/16's 50 survivors closed.** New tests:
   - The roadmap import's dry run: the row numbers of index and tab rows, every total (skipped roadmaps, item rows,
     mapped and skipped items), the first use of a public id kept and a repeat dropped, and a good date raising no

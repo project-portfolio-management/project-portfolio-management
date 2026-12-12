@@ -623,8 +623,9 @@ The configuration is the service's `.cargo/mutants.toml`, with no exclusions yet
 | 2026-12-12 | same | `--shard 0/16 --jobs 4` (cargo-mutants' default slice sharding: the first sixteenth in file order, `access_review.rs` to `bulk.rs`) | 388 | 295 | **42** | 19 min (19 timeouts, 32 unviable) |
 | 2026-12-12 | same | `--shard 1/16 --jobs 4` (`bulk.rs` to `controls.rs`) | 388 | 309 | **41** | 15 min (3 timeouts, 35 unviable) |
 | 2026-12-12 | same | `--shard 2/16 --jobs 4` (`cost_rates.rs` to `cpm.rs`) | 387 | 236 | **67** | 15 min (18 timeouts, 66 unviable) |
+| 2026-12-12 | same | `--shard 3/16 --jobs 4` (`cpm.rs` to `delivery_confidence.rs`) | 387 | 297 | **45** | 22 min (33 timeouts, 12 unviable) |
 
-**Two slices, not a baseline.** Every survivor of both shards has since been caught by a new test, or, where no input
+**Four slices, not a baseline.** Every survivor of the four shards has since been caught by a new test, or, where no input
 could tell the mutant apart (the CSV parser's record test), the code was rewritten so the equivalent mutant no longer
 exists. Of the 388 mutants in
 the first slice, 42 (11 %) went unnoticed: `buffers.rs` 13,

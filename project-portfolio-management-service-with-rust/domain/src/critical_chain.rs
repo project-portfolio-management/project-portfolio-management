@@ -170,11 +170,14 @@ pub fn find(
             };
             let better = match pick {
                 None => true,
-                Some((l, _, _)) if *len != l => *len > l,
-                Some((_, _, other)) => {
-                    path_of(*from, &best, &into, &position)
-                        < path_of(other, &best, &into, &position)
-                }
+                Some((l, _, other)) => match len.cmp(&l) {
+                    std::cmp::Ordering::Greater => true,
+                    std::cmp::Ordering::Less => false,
+                    std::cmp::Ordering::Equal => {
+                        path_of(*from, &best, &into, &position)
+                            < path_of(other, &best, &into, &position)
+                    }
+                },
             };
             if better {
                 pick = Some((*len, i, *from));
@@ -199,9 +202,8 @@ pub fn find(
         .filter(|(to, _)| top_set.contains(*to))
         .flat_map(|(_, froms)| froms.iter().map(|(from, _, _)| *from))
         .collect();
-    if at_top.iter().any(|n| !followed.contains(&n.pid)) {
-        at_top.retain(|n| !followed.contains(&n.pid));
-    }
+    // Some end is always left: the links are acyclic, so not every end can be followed by another.
+    at_top.retain(|n| !followed.contains(&n.pid));
     at_top.sort_by_cached_key(|n| path_of(n.pid, &best, &into, &position));
     let Some(end) = at_top.first() else {
         return Outcome::NoCriticalChain {
@@ -298,15 +300,14 @@ fn link_order(
             }
         }
     }
-    if sorted.len() < order.len() {
-        let placed: HashSet<Uuid> = sorted.iter().copied().collect();
-        sorted.extend(
-            order
-                .iter()
-                .map(|n| n.pid)
-                .filter(|pid| !placed.contains(pid)),
-        );
-    }
+    // Nothing is left when every task was placed, as it always is outside a hand-made cycle.
+    let placed: HashSet<Uuid> = sorted.iter().copied().collect();
+    sorted.extend(
+        order
+            .iter()
+            .map(|n| n.pid)
+            .filter(|pid| !placed.contains(pid)),
+    );
     sorted
 }
 
@@ -545,5 +546,100 @@ mod tests {
         };
         assert_eq!(c.chain_days, 3, "{:?}", pids(&c));
         assert_eq!(pids(&c).last(), Some(&id(2)));
+    }
+
+    fn at(n: u128, days: i64, offset: i64) -> Node {
+        node(n, days, day().plus_days(offset))
+    }
+
+    fn chain(nodes: &[Node], edges: &[Edge], people: &[(u128, &str)]) -> Chain {
+        let r = run(nodes, edges);
+        let Outcome::Chain(c) = find(nodes, edges, &r, &who(people)) else {
+            panic!("a chain")
+        };
+        c
+    }
+
+    #[test]
+    fn a_dependency_with_a_gap_after_it_is_no_link() {
+        // A(2) -> B(1), but B starts two days after A finishes: the dependency did not hold it back.
+        let c = chain(
+            &[at(1, 2, 0), at(2, 1, 4)],
+            &[fs(1, 1, 2)],
+            &[(1, "a"), (2, "b")],
+        );
+        assert_eq!(pids(&c), [id(2)]);
+        assert_eq!(c.chain_days, 1);
+    }
+
+    #[test]
+    fn a_dependency_with_a_lag_links_when_the_successor_starts_after_the_lag() {
+        // A(2) -> B(1) with a lag of two days: B starts on day 4, exactly when the lag ends.
+        let mut edge = fs(1, 1, 2);
+        edge.lag = 2;
+        let c = chain(
+            &[at(1, 2, 0), node(2, 1, None)],
+            &[edge],
+            &[(1, "a"), (2, "b")],
+        );
+        assert_eq!(pids(&c), [id(1), id(2)]);
+        assert_eq!(c.links[0].kind, LinkKind::Dependency);
+        assert_eq!(c.chain_days, 3);
+    }
+
+    #[test]
+    fn a_persons_milestone_is_no_resource_link() {
+        // One person has a milestone on day 2 and a task starting on day 2: the milestone holds no work, so the task
+        // was not waiting for them.
+        let mut m = at(1, 0, 2);
+        m.duration = Some(0);
+        let c = chain(&[m, at(2, 3, 2)], &[], &[(1, "x"), (2, "x")]);
+        assert_eq!(pids(&c), [id(2)]);
+        assert!(!c.crosses_paths);
+    }
+
+    #[test]
+    fn the_longer_chain_into_a_task_wins_whatever_the_edge_order() {
+        // A(1) from day 2 and B(3) from day 0 both finish on day 3, when C(2) starts. A is listed first, but B's chain
+        // is longer, so the chain is B, C in either edge order.
+        let nodes = [at(1, 1, 2), at(2, 3, 0), node(3, 2, None)];
+        let people = [(1, "a"), (2, "b"), (3, "c")];
+        for edges in [[fs(1, 1, 3), fs(2, 2, 3)], [fs(2, 2, 3), fs(1, 1, 3)]] {
+            let c = chain(&nodes, &edges, &people);
+            assert_eq!(pids(&c), [id(2), id(3)], "{edges:?}");
+            assert_eq!(c.chain_days, 5);
+            assert!(!c.tied_chains);
+        }
+    }
+
+    #[test]
+    fn two_unlinked_ends_of_the_same_length_are_a_tie() {
+        let c = chain(&[at(1, 2, 0), at(2, 2, 0)], &[], &[(1, "a"), (2, "b")]);
+        assert_eq!(pids(&c), [id(1)], "the first in input order");
+        assert!(c.tied_chains);
+    }
+
+    #[test]
+    fn a_task_on_a_cycle_of_links_is_put_last_in_schedule_order() {
+        // The links are acyclic (see `find`), so only a hand-made set can hold a cycle: A and B wait for each other.
+        let r = run(&[at(1, 1, 0), at(2, 1, 0), at(3, 1, 0)], &[]);
+        let order: Vec<&crate::cpm::NodeResult> = r.nodes.iter().collect();
+        let rank: HashMap<Uuid, usize> =
+            order.iter().enumerate().map(|(i, n)| (n.pid, i)).collect();
+        let mut into: Into = HashMap::new();
+        into.insert(id(1), vec![(id(2), LinkKind::Dependency, None)]);
+        into.insert(id(2), vec![(id(1), LinkKind::Dependency, None)]);
+        let sorted = link_order(&order, &rank, &into);
+        let free: Vec<Uuid> = order
+            .iter()
+            .map(|n| n.pid)
+            .filter(|p| *p == id(3))
+            .collect();
+        let stuck: Vec<Uuid> = order
+            .iter()
+            .map(|n| n.pid)
+            .filter(|p| *p != id(3))
+            .collect();
+        assert_eq!(sorted, [free, stuck].concat());
     }
 }

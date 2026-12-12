@@ -170,12 +170,21 @@ pub fn consecutive_met(states: &[QuarterState]) -> usize {
 /// The quarters the rule asks for: `PROJECT_PORTFOLIO_MANAGEMENT_DEESCALATION_QUARTERS`, 1 to 12, default 2.
 #[must_use]
 pub fn required_quarters() -> (usize, bool) {
-    match std::env::var("PROJECT_PORTFOLIO_MANAGEMENT_DEESCALATION_QUARTERS") {
-        Err(_) => (2, false),
-        Ok(v) => match v.trim().parse::<usize>() {
-            Ok(n) if (1..=12).contains(&n) => (n, false),
-            _ => (2, true),
-        },
+    quarters_from(
+        std::env::var("PROJECT_PORTFOLIO_MANAGEMENT_DEESCALATION_QUARTERS")
+            .ok()
+            .as_deref(),
+    )
+}
+
+/// [`required_quarters`] from the setting's value (`None` when it is not set); the flag is true when a value was set
+/// but unusable (the default is then used).
+#[must_use]
+pub fn quarters_from(value: Option<&str>) -> (usize, bool) {
+    match value.map(|v| v.trim().parse::<usize>()) {
+        None => (2, false),
+        Some(Ok(n)) if (1..=12).contains(&n) => (n, false),
+        Some(_) => (2, true),
     }
 }
 
@@ -327,5 +336,18 @@ mod tests {
                     .chars()
                     .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_')
         }));
+    }
+
+    #[test]
+    fn the_quarters_are_one_to_twelve_and_two_by_default() {
+        assert_eq!(quarters_from(None), (2, false));
+        assert_eq!(quarters_from(Some(" 1 ")), (1, false));
+        assert_eq!(quarters_from(Some("12")), (12, false));
+        assert_eq!(quarters_from(Some("13")), (2, true));
+        assert_eq!(quarters_from(Some("0")), (2, true));
+        assert_eq!(quarters_from(Some("two")), (2, true));
+        if std::env::var_os("PROJECT_PORTFOLIO_MANAGEMENT_DEESCALATION_QUARTERS").is_none() {
+            assert_eq!(required_quarters(), (2, false));
+        }
     }
 }

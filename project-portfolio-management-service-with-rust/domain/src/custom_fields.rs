@@ -299,4 +299,57 @@ mod tests {
         ));
         assert!(matches(&def("text", &[]), &json!("x"), "x"));
     }
+
+    #[test]
+    fn the_definition_limits_are_inclusive_and_kinds_belong_to_plan_fields() {
+        let opts = |n: usize| -> Vec<String> { (0..n).map(|i| format!("o{i}")).collect() };
+        let short = "s".repeat(MAX_SHORT);
+        assert!(def_problems("k", &short, "text", "plan", &[], &[]).is_empty());
+        assert_eq!(
+            def_problems("k", &format!("{short}s"), "text", "plan", &[], &[]).len(),
+            1
+        );
+        assert!(
+            def_problems(
+                "k",
+                "K",
+                "list",
+                "plan",
+                &["project".into()],
+                &opts(MAX_OPTIONS)
+            )
+            .is_empty()
+        );
+        assert_eq!(
+            def_problems("k", "K", "list", "plan", &[], &opts(MAX_OPTIONS + 1)).len(),
+            1
+        );
+        assert!(
+            def_problems("k", "K", "list", "plan", &[], std::slice::from_ref(&short)).is_empty()
+        );
+        assert_eq!(
+            def_problems("k", "K", "list", "plan", &[], &[format!("{short}s")]).len(),
+            1
+        );
+        assert_eq!(
+            def_problems("k", "K", "list", "plan", &[], &["a".into(), " ".into()]).len(),
+            1,
+            "a blank option"
+        );
+        assert_eq!(
+            def_problems("k", "K", "text", "task", &["project".into()], &[]).len(),
+            1
+        );
+        assert!(def_problems("k", "K", "text", "task", &[], &[]).is_empty());
+    }
+
+    #[test]
+    fn text_up_to_the_limit_is_kept_and_false_matches_a_false_flag() {
+        let text = def("text", &[]);
+        assert!(validate_value(&text, &json!("t".repeat(MAX_TEXT))).is_ok());
+        assert!(validate_value(&text, &json!("t".repeat(MAX_TEXT + 1))).is_err());
+        let flag = def("bool", &[]);
+        assert!(matches(&flag, &json!(false), "false"));
+        assert!(!matches(&flag, &json!(true), "false"));
+    }
 }

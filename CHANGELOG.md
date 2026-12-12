@@ -18,6 +18,26 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 12 December
 
+- **OA-7: shard 3/16's 45 survivors closed.** New tests:
+  - The critical chain: a dependency with a gap after it is no link, a lag is added, a person's milestone is no
+    resource link, the longer chain into a task wins in either edge order, two unlinked ends of one length are a tie,
+    and a hand-made cycle of links is put last.
+  - The schedule and constraint date ranges are inclusive at 1970-01-05 and 2100-12-31.
+  - The custom-field limits are inclusive, and `false` matches a false flag.
+  - Green ranks first, and a rationale of exactly the minimum is enough.
+
+  The cutover co-signers and the de-escalation quarters are read through new pure `roles_from` and `quarters_from`,
+  so their parsing is tested without setting the environment.
+
+  In `critical_chain::find`, three pieces of code only acyclic links made equivalent were rewritten, keeping
+  behaviour; the review is asked to confirm:
+  - a guard before the end filter is dropped (an impossible all-followed set would now give no chain rather than one);
+  - the cycle fallback in `link_order` always runs (it adds nothing when every task is placed);
+  - the length comparison is a `cmp` match.
+
+  One mutant is excluded with its reason (`<` against `<=` on two different tasks' paths).
+
+  `cargo mutants` on the changed functions: none missed. Not done: twelve shards.
 - **Fix: a Monte Carlo draw could be exactly 1, so a certain risk could fail to strike.** `Rng::unit` (schedule,
   cost and joint risk, and the flow forecast) was documented as uniform in (0, 1), but it divided 53 random bits plus a
   half by 2^53, and the largest value, 2^53 - 0.5, rounds to 2^53 in a double: the draw was 1.0 about once in 2^52, and

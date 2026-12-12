@@ -2165,4 +2165,26 @@ mod tests {
         }
         assert!(r.nodes.iter().any(|n| n.critical));
     }
+
+    #[test]
+    fn schedule_and_constraint_dates_run_from_the_epoch_to_the_end_of_2100() {
+        let (first, last) = (EPOCH, d(2100, 12, 31));
+        let (before, after) = (d(1970, 1, 4), d(2101, 1, 1));
+        for ok in [first, last] {
+            assert!(schedule_problems(Some(ok), Some(1)).is_empty(), "{ok}");
+            assert!(
+                constraint_problems(Some("snet"), Some(ok), Some(ok)).is_empty(),
+                "{ok}"
+            );
+        }
+        for bad in [before, after] {
+            assert_eq!(schedule_problems(Some(bad), Some(1)).len(), 1, "{bad}");
+            assert_eq!(
+                constraint_problems(Some("snet"), Some(bad), None).len(),
+                1,
+                "{bad}"
+            );
+            assert_eq!(constraint_problems(None, None, Some(bad)).len(), 1, "{bad}");
+        }
+    }
 }

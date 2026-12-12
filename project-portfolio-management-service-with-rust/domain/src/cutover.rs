@@ -37,8 +37,17 @@ pub fn parse_roles(raw: &str) -> Vec<String> {
 /// of role names, by default the partner's accountable professional lead and the delivery organization.
 #[must_use]
 pub fn required_roles() -> Vec<String> {
-    std::env::var("PROJECT_PORTFOLIO_MANAGEMENT_CUTOVER_COSIGNERS")
-        .map_or_else(|_| default_roles(), |v| parse_roles(&v))
+    roles_from(
+        std::env::var("PROJECT_PORTFOLIO_MANAGEMENT_CUTOVER_COSIGNERS")
+            .ok()
+            .as_deref(),
+    )
+}
+
+/// [`required_roles`] from the setting's value (`None` when it is not set).
+#[must_use]
+pub fn roles_from(value: Option<&str>) -> Vec<String> {
+    value.map_or_else(default_roles, parse_roles)
 }
 
 /// The digest a co-signature attests to (EX-6a): SHA-256, in hex, over each criterion's position, mark and
@@ -229,5 +238,20 @@ mod tests {
             parse_roles(" , "),
             ["accountable_professional_lead", "delivery_organization"]
         );
+    }
+
+    #[test]
+    fn the_cosigners_come_from_the_setting_or_the_two_defaults() {
+        assert_eq!(
+            roles_from(None),
+            vec!["accountable_professional_lead", "delivery_organization"]
+        );
+        assert_eq!(
+            roles_from(Some(" Clinical_Safety_Officer , dpo")),
+            vec!["clinical_safety_officer", "dpo"]
+        );
+        if std::env::var_os("PROJECT_PORTFOLIO_MANAGEMENT_CUTOVER_COSIGNERS").is_none() {
+            assert_eq!(required_roles(), roles_from(None));
+        }
     }
 }

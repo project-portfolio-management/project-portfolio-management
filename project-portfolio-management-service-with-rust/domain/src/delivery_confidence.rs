@@ -320,4 +320,15 @@ mod tests {
     fn the_window_is_bounded() {
         assert_eq!(window_hours(), 48);
     }
+
+    #[test]
+    fn green_ranks_first_and_a_rationale_of_exactly_the_minimum_is_enough() {
+        assert_eq!(rank_of_rag("green"), Some(0));
+        let value = SCALE[0];
+        assert!(assessment_problems(value, "self", &"r".repeat(MIN_RATIONALE)).is_empty());
+        assert_eq!(
+            assessment_problems(value, "self", &"r".repeat(MIN_RATIONALE - 1)).len(),
+            1
+        );
+    }
 }

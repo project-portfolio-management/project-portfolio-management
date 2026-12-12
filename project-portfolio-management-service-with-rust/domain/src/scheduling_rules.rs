@@ -442,4 +442,15 @@ mod tests {
         let b = recompute(Rule::FixedDuration, Field::Work, t(7, 100, 1_111)).unwrap();
         assert_eq!(a, b);
     }
+
+    #[test]
+    fn work_is_allowed_up_to_ten_full_time_years_and_exact_needs_a_whole_minute() {
+        // 3,650 business days x 480 minutes x 10 people.
+        assert!(check(t(1, 100, 17_520_000)).is_ok());
+        assert!(check(t(1, 100, 17_520_001)).is_err());
+        // 1 day at 1% is 4.8 minutes: 4 is the truncated quotient, not an exact match.
+        assert!(!is_exact(t(1, 1, 4)));
+        // 1 day at 2% is 9.6 minutes: not exact either, whichever way the product is taken.
+        assert!(!is_exact(t(1, 2, 9)));
+    }
 }

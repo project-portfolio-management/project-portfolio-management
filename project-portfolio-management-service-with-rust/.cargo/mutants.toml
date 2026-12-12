@@ -3,7 +3,7 @@
 # `mutants-domain` job in .github/workflows/ci.yml (the changed lines) and mutants.yml (every mutant, weekly).
 #
 # An entry here is an equivalent mutant: the mutated code behaves identically for every input, so no test can tell it
-# apart. Each says why, as the matcher's do. Only shards 0 to 11 of 16 have been read.
+# apart. Each says why, as the matcher's do. Only shards 0 to 12 of 16 have been read.
 exclude_re = [
     # An upper bound on the date search: a larger bound finds the same date, only later. Not quite equivalent: the larger
     # bound overflows from an index past i64::MAX / (7 x days worked a week), where the real one overflows only near
@@ -29,6 +29,11 @@ exclude_re = [
     # Likewise: the register is not enforced when the variable is unset, so "never enforced" passes every domain test;
     # `settings_env` sets it and catches this one.
     'register_completeness\.rs:.*replace enforced -> bool with false$',
+    # Three comparisons in the schedule risk engine that differ only when a continuous random draw equals its bound
+    # exactly (a chance of about 2^-52 a draw): the Marsaglia-Tsang acceptance test in `gamma`, the triangular
+    # draw's `u < f` (both branches give the mode at u = f), and an event's `unit() < p` (as in `cost_risk`). Each
+    # is the only such comparison in its function.
+    'schedule_risk\.rs:.*replace < with <= in (Rng::gamma|draw|simulate_with)$',
     # Never true for a known gate: every gate before the last has a next one, and the last is matched by the arm
     # above, so `gated_complete` is never produced. Which stage should give it is AU-105, for the maintainers.
     'replace match guard next_gate\(Some\(stage\)\)\.is_none\(\) with false in phase_of_plan$',

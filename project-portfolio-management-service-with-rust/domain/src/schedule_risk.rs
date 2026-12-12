@@ -308,9 +308,10 @@ pub(crate) fn correlation(x: &[f64], y: &[f64]) -> Option<f64> {
     let (mx, my) = (x.iter().sum::<f64>() / n, y.iter().sum::<f64>() / n);
     let (mut sxy, mut sxx, mut syy) = (0.0, 0.0, 0.0);
     for (a, b) in x.iter().zip(y) {
-        sxy += (a - mx) * (b - my);
-        sxx += (a - mx).powi(2);
-        syy += (b - my).powi(2);
+        let (da, db) = (a - mx, b - my);
+        sxy += da * db;
+        sxx += da * da;
+        syy += db * db;
     }
     if sxx < 1e-12 || syy < 1e-12 {
         return None;
@@ -387,10 +388,8 @@ pub fn simulate_with<S: std::hash::BuildHasher, H: FnMut(usize, Date, i64, &[Uui
             "iterations x tasks may be at most {MAX_WORK}; lower the iterations"
         )));
     }
-    let options = Options {
-        near_critical_days: 0,
-        ..Options::default()
-    };
+    // Only `critical` and the finish are read, so the near-critical threshold does not matter.
+    let options = Options::default();
     let base = analyze_with(nodes, edges, calendar, own, options)
         .map_err(|CpmError::Cycle(on)| RunError::Cycle(on))?;
     let Some(cpm_finish) = base.project_finish else {
@@ -418,9 +417,10 @@ pub fn simulate_with<S: std::hash::BuildHasher, H: FnMut(usize, Date, i64, &[Uui
     for _ in 0..params.iterations {
         let mut drawn: Vec<i64> = Vec::with_capacity(n);
         for (i, node) in trial.iter_mut().enumerate() {
-            let (o, m, p, source, _) = spread[i];
+            let (o, m, p, _, _) = spread[i];
             #[expect(clippy::cast_precision_loss, clippy::cast_possible_truncation)]
-            let d = if source == Source::Milestone || p <= o {
+            // A milestone's spread is (0, 0, 0), so `p <= o` covers it.
+            let d = if p <= o {
                 m
             } else {
                 draw(&mut rng, o as f64, m as f64, p as f64, params.distribution).round() as i64
@@ -890,5 +890,253 @@ mod tests {
         assert!(unit_from(0) > 0.0);
         assert_eq!(unit_from(0), 0.5 / 4_503_599_627_370_496.0);
         // So a probability of 1 (10,000 basis points) is always above the draw: a certain event always strikes.
+    }
+
+    /// Mean and (population) variance of `n` draws.
+    fn moments(n: usize, mut draw_one: impl FnMut() -> f64) -> (f64, f64) {
+        let xs: Vec<f64> = (0..n).map(|_| draw_one()).collect();
+        #[expect(clippy::cast_precision_loss)]
+        let len = n as f64;
+        let mean = xs.iter().sum::<f64>() / len;
+        let var = xs.iter().map(|x| (x - mean).powi(2)).sum::<f64>() / len;
+        (mean, var)
+    }
+
+    /// Share of `n` draws below `at`.
+    fn share_below(n: usize, at: f64, mut draw_one: impl FnMut() -> f64) -> f64 {
+        let below = (0..n).filter(|_| draw_one() < at).count();
+        #[expect(clippy::cast_precision_loss)]
+        let share = below as f64 / n as f64;
+        share
+    }
+
+    fn near(got: f64, want: f64, tolerance: f64, what: &str) {
+        assert!(
+            (got - want).abs() <= tolerance,
+            "{what}: got {got}, want {want} +/- {tolerance}"
+        );
+    }
+
+    /// Box-Muller gives a standard normal: mean 0, variance 1, and the normal's share below -1, 0 and 1. With 100 000
+    /// draws the standard error of the mean is 0.003 and of each share at most 0.0016, so the tolerances are five or
+    /// more standard errors wide.
+    #[test]
+    fn the_normal_sampler_is_standard_normal() {
+        let mut rng = Rng::new(7);
+        let (mean, var) = moments(100_000, || rng.normal());
+        near(mean, 0.0, 0.02, "mean");
+        near(var, 1.0, 0.03, "variance");
+        for (at, want) in [(-1.0, 0.158_655), (0.0, 0.5), (1.0, 0.841_345)] {
+            let mut rng = Rng::new(8);
+            near(
+                share_below(100_000, at, || rng.normal()),
+                want,
+                0.01,
+                "share",
+            );
+        }
+    }
+
+    /// Gamma(shape, 1) has mean and variance both equal to the shape, and the PERT draw uses shapes from 1 to 5. 50 000
+    /// draws put the mean within a few hundredths; the tolerance is 3 % of the shape (at least five standard errors)
+    /// and 8 % for the variance. The share below the shape is checked too: 0.632 for shape 1 (the exponential).
+    #[test]
+    fn the_gamma_sampler_has_mean_and_variance_equal_to_its_shape() {
+        for shape in [1.0, 1.5, 2.5, 5.0] {
+            let mut rng = Rng::new(11);
+            let (mean, var) = moments(50_000, || rng.gamma(shape));
+            near(mean, shape, 0.03 * shape, "mean");
+            near(var, shape, 0.08 * shape, "variance");
+        }
+        let mut rng = Rng::new(12);
+        let exponential = share_below(50_000, 1.0, || rng.gamma(1.0));
+        near(exponential, 1.0 - (-1.0_f64).exp(), 0.01, "P(X < 1)");
+        let mut rng = Rng::new(13);
+        assert!((0..10_000).all(|_| rng.gamma(1.0) > 0.0), "always positive");
+    }
+
+    /// Triangular(o, m, p): mean (o + m + p) / 3, variance (o² + m² + p² - om - op - mp) / 18, and a share
+    /// (m - o) / (p - o) below the mode; every draw in [o, p]. 100 000 draws; tolerances five or more standard errors.
+    #[test]
+    fn the_triangular_draw_matches_its_closed_form() {
+        for (o, m, p) in [
+            (2.0, 5.0, 14.0),
+            (0.0, 9.0, 10.0),
+            (3.0, 3.0, 7.0),
+            (10.0, 13.0, 14.0),
+        ] {
+            let want_mean = (o + m + p) / 3.0;
+            let want_var = (o * o + m * m + p * p - o * m - o * p - m * p) / 18.0;
+            let mut rng = Rng::new(21);
+            let (mean, var) = moments(100_000, || {
+                draw(&mut rng, o, m, p, Distribution::Triangular)
+            });
+            near(mean, want_mean, 0.02 * want_mean.max(1.0), "mean");
+            near(var, want_var, 0.04 * want_var, "variance");
+            let mut rng = Rng::new(22);
+            let below = share_below(100_000, m, || {
+                draw(&mut rng, o, m, p, Distribution::Triangular)
+            });
+            near(below, (m - o) / (p - o), 0.01, "share below the mode");
+            let mut rng = Rng::new(23);
+            assert!((0..10_000).all(|_| {
+                let x = draw(&mut rng, o, m, p, Distribution::Triangular);
+                (o..=p).contains(&x)
+            }));
+        }
+    }
+
+    /// Beta-PERT(o, m, p) with weight 4: mean (o + 4m + p) / 6 and variance (mean - o)(p - mean) / 7; every draw in
+    /// [o, p]. 50 000 draws; tolerances five or more standard errors.
+    #[test]
+    fn the_pert_draw_matches_its_closed_form() {
+        for (o, m, p) in [(2.0, 5.0, 14.0), (0.0, 9.0, 10.0), (4.0, 4.0, 10.0)] {
+            let want_mean = (o + 4.0 * m + p) / 6.0;
+            let want_var = (want_mean - o) * (p - want_mean) / 7.0;
+            let mut rng = Rng::new(31);
+            let (mean, var) = moments(50_000, || draw(&mut rng, o, m, p, Distribution::Pert));
+            near(mean, want_mean, 0.02 * want_mean, "mean");
+            near(var, want_var, 0.05 * want_var, "variance");
+            let mut rng = Rng::new(32);
+            assert!((0..10_000).all(|_| {
+                let x = draw(&mut rng, o, m, p, Distribution::Pert);
+                (o..=p).contains(&x)
+            }));
+        }
+    }
+
+    #[test]
+    fn correlation_matches_hand_computed_values() {
+        let x = [1.0, 2.0, 3.0, 4.0, 5.0];
+        // sxy 10, sxx 10, syy 14.8: 10 / sqrt(148) = 0.82199..., rounded to 0.82.
+        assert_eq!(correlation(&x, &[2.0, 1.0, 4.0, 3.0, 6.0]), Some(0.82));
+        assert_eq!(correlation(&x, &[5.0, 7.0, 9.0, 11.0, 13.0]), Some(1.0));
+        assert_eq!(correlation(&x, &[10.0, 8.0, 6.0, 4.0, 2.0]), Some(-1.0));
+        // Independent by construction: y is symmetric about the middle of x.
+        assert_eq!(correlation(&x, &[3.0, 1.0, 0.0, 1.0, 3.0]), Some(0.0));
+        // Two points are enough.
+        assert_eq!(correlation(&[1.0, 2.0], &[3.0, 5.0]), Some(1.0));
+        assert_eq!(correlation(&[1.0, 2.0], &[5.0, 3.0]), Some(-1.0));
+        assert_eq!(correlation(&[], &[]), None);
+    }
+
+    /// No variance (a sum of squares below 1e-12) is `None`; exactly 1e-12 is variance.
+    #[test]
+    fn correlation_needs_variance_on_both_sides() {
+        let flat = [4.0, 4.0, 4.0, 4.0];
+        let moving = [1.0, 2.0, 3.0, 5.0];
+        assert_eq!(correlation(&flat, &moving), None);
+        assert_eq!(correlation(&moving, &flat), None);
+        let tiny = [0.0, 0.0, 1e-9, 1e-9];
+        assert_eq!(
+            correlation(&moving, &tiny),
+            None,
+            "a sum of squares of 1e-18"
+        );
+        assert_eq!(correlation(&tiny, &moving), None);
+        // 4 x (5e-7)² is exactly 1e-12 in f64, and the mean is exactly 0.
+        let edge = [-5e-7, -5e-7, 5e-7, 5e-7];
+        let signs = [-1.0, -1.0, 1.0, 1.0];
+        assert_eq!(correlation(&edge, &signs), Some(1.0));
+        assert_eq!(correlation(&signs, &edge), Some(1.0));
+    }
+
+    #[test]
+    fn an_estimate_is_widened_only_when_the_likely_value_lies_outside_it() {
+        let nodes = [node(1, 5, true)];
+        let widened = |o: i64, p: i64| resolve(&nodes, &estimates(&[(1, o, p)]), 20)[0].4;
+        assert!(!widened(3, 9));
+        assert!(!widened(5, 9), "optimistic equal to likely");
+        assert!(!widened(3, 5), "pessimistic equal to likely");
+        assert!(!widened(5, 5));
+        assert!(widened(6, 9));
+        assert!(widened(3, 4));
+        assert_eq!(resolve(&nodes, &estimates(&[(1, 3, 4)]), 20)[0].2, 5);
+    }
+
+    /// Work of exactly [`MAX_WORK`] is allowed: the run goes on to the network (here a cycle) instead of refusing.
+    #[test]
+    fn work_of_exactly_the_cap_is_allowed() {
+        let nodes: Vec<Node> = (1..=250).map(|n| node(n, 1, true)).collect();
+        assert_eq!(nodes.len() * MAX_ITERATIONS, MAX_WORK);
+        let out = simulate(
+            &nodes,
+            &[fs(1, 1, 2), fs(2, 2, 1)],
+            &WorkCalendar::mon_fri(),
+            &[],
+            &HashMap::new(),
+            &[],
+            Params {
+                iterations: MAX_ITERATIONS,
+                ..Params::default()
+            },
+        );
+        assert!(matches!(out, Err(RunError::Cycle(_))), "{out:?}");
+    }
+
+    /// An event that cannot fire (no probability, or a task not in the network) takes no draw from the stream, so
+    /// the run is the same as without it.
+    #[test]
+    fn an_event_that_cannot_fire_does_not_disturb_the_draws() {
+        let (nodes, edges) = diamond();
+        let est = estimates(&[(1, 2, 14), (2, 1, 12), (3, 1, 8)]);
+        let p = Params {
+            iterations: 300,
+            ..Params::default()
+        };
+        let plain = serde_json::to_string(&run(&nodes, &edges, &est, &[], p)).unwrap();
+        let ev = |task: u128, probability_bp: i64| Event {
+            risk: id(700 + task),
+            task: id(task),
+            probability_bp,
+            impact_days: 3,
+        };
+        for idle in [ev(1, 0), ev(2, -5), ev(99, 5_000)] {
+            let with = serde_json::to_string(&run(&nodes, &edges, &est, &[idle], p)).unwrap();
+            assert_eq!(plain, with, "{idle:?}");
+        }
+    }
+
+    /// The gamma stream for seed 1 is pinned, as every published simulation depends on it. Some changes to
+    /// Marsaglia-Tsang keep the distribution but not the draws (a larger `c`, the normal's sign flipped, a lower
+    /// acceptance bound): the statistical tests cannot see those, and this can. Values taken from the code of
+    /// 2026-12-12 (the 52-bit [`unit_from`]).
+    #[test]
+    fn the_gamma_stream_for_a_seed_is_pinned() {
+        let mut rng = Rng::new(1);
+        let want = [
+            (1.0, 1.270_335_795_973_36),
+            (1.0, 0.788_931_362_994_939_8),
+            (1.0, 0.053_030_250_446_219_57),
+            (1.0, 2.006_308_723_325_959),
+            (4.0, 5.133_309_912_081_336),
+            (4.0, 1.888_500_002_522_097_5),
+            (4.0, 2.366_480_221_900_698_4),
+            (4.0, 6.211_964_973_032_622_5),
+        ];
+        for (shape, value) in want {
+            near(rng.gamma(shape), value, 1e-12, "pinned draw");
+        }
+    }
+
+    #[test]
+    fn the_hook_sees_each_iteration_by_its_index() {
+        let (nodes, edges) = diamond();
+        let mut seen = Vec::new();
+        simulate_with(
+            &nodes,
+            &edges,
+            &WorkCalendar::mon_fri(),
+            &[],
+            &HashMap::<Uuid, Estimate>::new(),
+            &[],
+            Params {
+                iterations: 5,
+                ..Params::default()
+            },
+            |i, _, _, _, _| seen.push(i),
+        )
+        .unwrap();
+        assert_eq!(seen, [0, 1, 2, 3, 4]);
     }
 }

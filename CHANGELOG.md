@@ -18,6 +18,25 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 12 December
 
+- **OA-7: shard 12/16's 102 survivors closed.** 98 were in the schedule risk engine (Monte Carlo): no test checked
+  that its samplers draw from the distributions they claim, so a wrong normal or gamma sampler, triangular or PERT
+  draw, or correlation would have passed. New seeded tests compare sample statistics with theory: the normal
+  sampler's mean, variance and tail shares (100,000 draws); gamma's mean and variance at shapes 1 to 5 (PERT's range)
+  and its first eight draws for one seed, since some changes keep the distribution but change the stream; the
+  triangular and PERT draws' means, variances and bounds; correlation against hand-computed values and its
+  no-variance guard; when an estimate is widened; that events which cannot fire leave the draws alone; the work cap
+  at exactly its limit. Tolerances are about five standard errors at each sample size, and the seeds are fixed, so
+  the tests give the same answer every run. Every sampler matched its theory: no fault was found. Scheduling rules:
+  the work limit (ten full-time years) is inclusive, and "exact to the minute" is tested where the product's order
+  matters.
+
+  Three behaviour-keeping rewrites: the simulation takes the default CPM options (it never reads near-critical
+  results); a milestone's duration is taken by the `p <= o` test alone (its spread is always zero); correlation
+  computes each deviation once (`d * d` is what `powi(2)` computes). One exclusion, with its reason, covers three
+  comparisons that differ only when a continuous draw equals its bound exactly.
+
+  Checked: clippy, fmt, the workspace's lib tests, `--test main`, and `cargo mutants` on both files (372 tested,
+  none missed). Not done: three shards; the database suites were not re-run (domain only).
 - **From the review of 507dc154.** The schedule-health test is named for what it checks (the open critical task that
   finishes last, not the first) and asserts the 595-day move; AU-106 says why the check fails (the pinned task does
   not move, so the days between its predecessor and the pinned finish come off the delay; that task has no slack).

@@ -144,9 +144,10 @@ Each requirement states what is already true, checked against the code on 2026-1
   keys (cryptographic erasure) and the hosted volumes, and writes a signed erasure record listing what was destroyed and when
   (SA-11). The software cannot certify the destruction of a cloud volume. The record states what the supplier did.
 - **SA-R12 — Retention aligned with the buyer's code.** The retention schedule and the purge task (NFR-21) let the deployer
-  set a period for each kind of record. *Missing:* a column in the retention schedule for the matching NHS Wales Records
-  Management Code of Practice entry, left blank until someone reads the code (SA-12). Legal hold is not built
-  (assurance checklist item 14).
+  set a period for each kind of record. *Done (SA-12, 2026-12-12):* the retention schedule maps each class to the nearest
+  entries of the NHS Wales Records Management Code of Practice (2022), and names where the Code asks for longer
+  (meeting minutes, controlled documents, major projects). *Missing:* changing the proposed periods is the buyer's;
+  legal hold and a transfer to the Place of Deposit are not built (assurance checklist item 14).
 
 ## Supplier obligations (outside the code)
 

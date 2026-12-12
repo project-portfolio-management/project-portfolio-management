@@ -18,6 +18,14 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 12 December
 
+- **SA-12: the retention schedule against the NHS Wales Records Code.** `governance/retention-schedule.md` gains a column
+  mapping each class to the nearest entries of the Records Management Code of Practice for Health and Social Care 2022,
+  and a section naming where the Code asks for longer than proposed here: meeting minutes (6 or up to 20 years, against
+  2), controlled documents (life of the organisation plus 6 years, against 6 after superseded) and major projects (up to
+  20 years, then transfer to the Place of Deposit). None of the three is purged today, so nothing is deleted early.
+  Not done: the proposed periods are unchanged, as choosing them is the buyer's; no transfer step to a Place of Deposit;
+  the map is a reading of the Code, not advice. Checked: `personal_data_inventory` (the schedule still defines every
+  class).
 - **SA-20: the supplier-assurance spec checked against its sources.** Five primary documents were read: WHC (2017) 025,
   the WIGTK landing page, requirement guidance 1.6 and registration guidance, the Records Management Code of Practice for
   Health and Social Care 2022, and the NHS Wales services terms (2018 edition). Corrected in

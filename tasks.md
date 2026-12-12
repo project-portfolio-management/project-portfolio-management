@@ -3970,8 +3970,10 @@ give a supplier evidence for the obligations SA-O1 to SA-O9, which no commit can
   and SHA-256 digests, plus the artifact files. A test reconciles its counts with the database.
 - [ ] **SA-11 (S) — Erasure at exit.** A runbook procedure destroys hosted volumes, backups and their keys, and writes an
   erasure record of what was destroyed and when.
-- [ ] **SA-12 (S) — Retention against the NHS Wales code.** A column in the retention schedule for the matching Records
-  Management Code of Practice entry, left blank until the code is read (SA-20).
+- [x] **SA-12 (S) — Retention against the NHS Wales code.** A column in the retention schedule for the matching Records
+  Management Code of Practice entry, left blank until the code is read (SA-20). Done 2026-12-12: the column, and "Against
+  the NHS Wales code" naming three classes where the Code asks for longer. Not done: the proposed periods are unchanged
+  (the buyer's decision); no purge rule exists for those classes.
 - [ ] **SA-13 (M) — Supplier assurance pack templates.** In `governance/`: a sub-processor register, an architecture and
   data-flow diagram showing UK-only hosting and one tenant, and a support-access procedure, all for a supplier to fill in.
 - [ ] **SA-14 (S) — Patch time.** State a patch time for critical advisories in `SECURITY.md` once SA-D1 is decided.

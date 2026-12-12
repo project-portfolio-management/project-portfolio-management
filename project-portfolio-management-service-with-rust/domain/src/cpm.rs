@@ -152,9 +152,11 @@ impl WorkCalendar {
     #[must_use]
     pub fn date_of(&self, index: i64) -> Date {
         let index = index.max(0);
-        let span = (index / self.per_week() + 2) * 7
-            + 7 * i64::try_from(self.holidays.len()).unwrap_or(0)
-            + 7;
+        let span = search_span(
+            index,
+            self.per_week(),
+            i64::try_from(self.holidays.len()).unwrap_or(0),
+        );
         let (mut lo, mut hi) = (0_i64, span);
         // Smallest day offset whose *next* day has index > `index`.
         while lo < hi {
@@ -173,6 +175,12 @@ impl WorkCalendar {
         // A day past the last date a `Date` holds reads as the last date.
         EPOCH.plus_days(lo).unwrap_or(Date::MAX)
     }
+}
+
+/// How many days past the epoch [`WorkCalendar::date_of`] may look for business day `index`: the weeks the index needs,
+/// a week for each holiday, and three weeks to spare. An upper bound only: a larger one finds the same date.
+const fn search_span(index: i64, per_week: i64, holidays: i64) -> i64 {
+    7 * (index / per_week + holidays + 3)
 }
 
 /// A relationship type.
@@ -505,7 +513,8 @@ pub fn analyze_with(
                 let end_date = e.date_of(first + d - 1);
                 (
                     calendar.index_of(s_date).unwrap_or(start),
-                    calendar.index_of(end_date).map_or(start + d, |x| x + 1),
+                    // `date_of` never answers before the epoch, so `index_of` always does.
+                    calendar.index_of(end_date).unwrap_or_default() + 1,
                 )
             }
             _ => (start, start + d),
@@ -524,7 +533,7 @@ pub fn analyze_with(
                 let end_date = e.date_of(last);
                 let s_date = e.date_of((last - (d - 1)).max(0));
                 (
-                    calendar.index_of(s_date).unwrap_or(finish - d),
+                    calendar.index_of(s_date).unwrap_or_default(),
                     calendar.index_of(end_date).map_or(finish, |v| v + 1),
                 )
             }
@@ -1857,5 +1866,302 @@ mod tests {
                 r.nodes.len()
             );
         }
+    }
+
+    #[test]
+    fn every_link_and_constraint_kind_parses_by_name() {
+        for (name, kind) in [
+            ("fs", Kind::Fs),
+            (" SS ", Kind::Ss),
+            ("Ff", Kind::Ff),
+            ("sf", Kind::Sf),
+        ] {
+            assert_eq!(Kind::parse(name), Some(kind), "{name}");
+        }
+        assert_eq!(Kind::parse("fx"), None);
+        for (name, kind) in [
+            ("snet", ConstraintKind::Snet),
+            ("SNLT", ConstraintKind::Snlt),
+            (" fnet", ConstraintKind::Fnet),
+            ("fnlt", ConstraintKind::Fnlt),
+            ("mso", ConstraintKind::Mso),
+            ("Mfo", ConstraintKind::Mfo),
+        ] {
+            assert_eq!(ConstraintKind::parse(name), Some(kind), "{name}");
+        }
+    }
+
+    #[test]
+    fn the_epoch_is_index_zero_and_the_day_before_has_none() {
+        let cal = WorkCalendar::mon_fri();
+        assert_eq!(cal.index_of(EPOCH), Some(0));
+        assert_eq!(cal.index_of(d(1970, 1, 4)), None);
+        assert_eq!(cal.date_of(0), EPOCH);
+    }
+
+    #[test]
+    fn index_and_date_stay_inverse_under_many_holidays_and_far_dates() {
+        // Mondays only, the first 300 of them holidays: business day 0 is the 301st Monday.
+        let mondays: Vec<Date> = (0..300).map(|w| EPOCH.plus_days(7 * w).unwrap()).collect();
+        let sparse =
+            WorkCalendar::new([true, false, false, false, false, false, false], mondays).unwrap();
+        assert_eq!(sparse.date_of(0), EPOCH.plus_days(7 * 300).unwrap());
+        for i in [0, 1, 2, 50, 299, 300, 1000] {
+            let day = sparse.date_of(i);
+            assert!(sparse.is_working(day), "{i} {day}");
+            assert_eq!(sparse.index_of(day), Some(i), "{i} {day}");
+        }
+        // Weekends only, no holidays: business day 0 is the first Saturday, five days past the epoch.
+        let weekends =
+            WorkCalendar::new([false, false, false, false, false, true, true], []).unwrap();
+        assert_eq!(weekends.date_of(0), d(1970, 1, 10));
+        assert_eq!(weekends.date_of(3), d(1970, 1, 18));
+        // A five-day week with no holidays, far on.
+        let plain = WorkCalendar::mon_fri();
+        assert_eq!(plain.index_of(plain.date_of(30_000)), Some(30_000));
+        // A five-day week, a century on, with a holiday each year.
+        let yearly: Vec<Date> = (1971..2100).map(|y| d(y, 7, 1)).collect();
+        let cal = WorkCalendar::new([true, true, true, true, true, false, false], yearly).unwrap();
+        for i in [0, 4, 5, 6, 26_000, 33_000] {
+            let day = cal.date_of(i);
+            assert!(cal.is_working(day), "{i} {day}");
+            assert_eq!(cal.index_of(day), Some(i), "{i} {day}");
+        }
+    }
+
+    fn own(n: Node, cal: &[WorkCalendar], edges: &[Edge], more: &[Node]) -> CpmResult {
+        let mut nodes = vec![Node {
+            own_calendar: Some(0),
+            ..n
+        }];
+        nodes.extend_from_slice(more);
+        analyze_with(
+            &nodes,
+            edges,
+            &WorkCalendar::mon_fri(),
+            cal,
+            Options::default(),
+        )
+        .unwrap()
+    }
+
+    fn mondays(holidays: &[Date]) -> [WorkCalendar; 1] {
+        [WorkCalendar::new(
+            [true, false, false, false, false, false, false],
+            holidays.iter().copied(),
+        )
+        .unwrap()]
+    }
+
+    #[test]
+    fn work_on_an_own_calendar_is_placed_both_ways_on_its_own_days() {
+        // Two days of a Monday-only person from Monday 2 November: the 2nd and the 9th, early and late alike.
+        let r = own(anchored(1, 2, d(2026, 11, 2)), &mondays(&[]), &[], &[]);
+        let n = get(&r, 1);
+        assert_eq!(
+            (
+                n.early_start,
+                n.early_finish,
+                n.late_start,
+                n.late_finish,
+                n.total_float
+            ),
+            (
+                d(2026, 11, 2),
+                d(2026, 11, 9),
+                d(2026, 11, 2),
+                d(2026, 11, 9),
+                0
+            )
+        );
+        // A milestone on that calendar: one date, no float.
+        let r = own(anchored(1, 0, d(2026, 11, 2)), &mondays(&[]), &[], &[]);
+        let n = get(&r, 1);
+        assert_eq!(
+            (n.late_start, n.late_finish, n.total_float),
+            (n.early_start, n.early_finish, 0)
+        );
+    }
+
+    #[test]
+    fn a_deadline_before_the_own_calendars_first_day_falls_back_to_the_plan_calendar() {
+        let due = |cal: [WorkCalendar; 1]| {
+            let n = Node {
+                deadline: Some(d(1970, 1, 9)),
+                ..anchored(1, 1, EPOCH)
+            };
+            let r = own(n, &cal, &[], &[]);
+            let n = get(&r, 1);
+            (n.late_start, n.late_finish)
+        };
+        // The person's first Monday is a holiday, so no day of theirs ends by Friday the 9th: the plan's Friday.
+        assert_eq!(due(mondays(&[EPOCH])), (d(1970, 1, 9), d(1970, 1, 9)));
+        // Their first Monday is a working day, and the plan runs to Friday: the work may end as late as that Monday.
+        let r = own(
+            anchored(1, 1, EPOCH),
+            &mondays(&[]),
+            &[],
+            &[anchored(2, 5, EPOCH)],
+        );
+        let n = get(&r, 1);
+        assert_eq!(
+            (n.late_start, n.late_finish, n.total_float),
+            (EPOCH, EPOCH, 0)
+        );
+    }
+
+    #[test]
+    fn a_finish_no_earlier_than_on_a_milestone_is_that_day() {
+        let n = constrained(anchored(1, 0, MON()), ConstraintKind::Fnet, d(2026, 10, 8));
+        let r = analyze(&[n], &[], &WorkCalendar::mon_fri(), Options::default()).unwrap();
+        assert_eq!(get(&r, 1).early_finish, d(2026, 10, 8));
+    }
+
+    #[test]
+    fn a_must_start_on_pin_conflicts_only_when_logic_needs_it_later() {
+        // Task 2 (three days from Monday 5 October) must precede task 1, so task 1 can start on Thursday the 8th.
+        let at = |pin: Date| {
+            let r = analyze(
+                &[
+                    constrained(node(1, 1), ConstraintKind::Mso, pin),
+                    anchored(2, 3, MON()),
+                ],
+                &[edge(1, 2, 1, Kind::Fs, 0)],
+                &WorkCalendar::mon_fri(),
+                Options::default(),
+            )
+            .unwrap();
+            get(&r, 1).hard_conflict
+        };
+        assert!(!at(d(2026, 10, 8)));
+        assert!(at(d(2026, 10, 7)));
+    }
+
+    #[test]
+    fn a_backward_pin_conflicts_only_when_a_start_link_is_broken() {
+        // Two Monday-only days pinned to finish on Monday 7 December: they start on 30 November.
+        let pinned = || {
+            constrained(
+                anchored(1, 2, d(2026, 11, 2)),
+                ConstraintKind::Mfo,
+                d(2026, 12, 7),
+            )
+        };
+        let conflict = |pred: Node, kind: Kind, lag: i64| {
+            get(
+                &own(
+                    pinned(),
+                    &mondays(&[]),
+                    &[edge(1, 2, 1, kind, lag)],
+                    &[pred],
+                ),
+                1,
+            )
+            .hard_conflict
+        };
+        // Finish-to-start: a predecessor ending on Friday the 27th is fine; one ending on the 30th is not.
+        assert!(!conflict(anchored(2, 1, d(2026, 11, 27)), Kind::Fs, 0));
+        assert!(conflict(anchored(2, 1, d(2026, 11, 30)), Kind::Fs, 0));
+        // With a day of lag, ending on the 26th is fine and the 27th is not.
+        assert!(!conflict(anchored(2, 1, d(2026, 11, 26)), Kind::Fs, 1));
+        assert!(conflict(anchored(2, 1, d(2026, 11, 27)), Kind::Fs, 1));
+        // Start-to-start: a predecessor starting on the 30th is fine; one starting on 1 December is not.
+        assert!(!conflict(anchored(2, 1, d(2026, 11, 30)), Kind::Ss, 0));
+        assert!(conflict(anchored(2, 1, d(2026, 12, 1)), Kind::Ss, 0));
+        assert!(!conflict(anchored(2, 1, d(2026, 11, 27)), Kind::Ss, 1));
+        assert!(conflict(anchored(2, 1, d(2026, 11, 30)), Kind::Ss, 1));
+    }
+
+    #[test]
+    fn a_successor_due_on_the_epoch_leaves_its_own_calendar_predecessor_a_day_short() {
+        let due = Node {
+            deadline: Some(EPOCH),
+            ..anchored(2, 1, EPOCH)
+        };
+        let r = own(
+            anchored(1, 1, EPOCH),
+            &mondays(&[]),
+            &[edge(1, 1, 2, Kind::Fs, 0)],
+            &[due],
+        );
+        assert_eq!(get(&r, 1).total_float, -1);
+    }
+
+    #[test]
+    fn a_backward_pin_conflicts_only_when_a_finish_link_is_broken_or_it_starts_before_its_plan() {
+        let pinned = || {
+            constrained(
+                anchored(1, 2, d(2026, 11, 2)),
+                ConstraintKind::Mfo,
+                d(2026, 12, 7),
+            )
+        };
+        let conflict = |pred: Node, kind: Kind, lag: i64| {
+            get(
+                &own(
+                    pinned(),
+                    &mondays(&[]),
+                    &[edge(1, 2, 1, kind, lag)],
+                    &[pred],
+                ),
+                1,
+            )
+            .hard_conflict
+        };
+        // Finish-to-finish against the pinned finish, Monday 7 December.
+        assert!(!conflict(anchored(2, 1, d(2026, 12, 7)), Kind::Ff, 0));
+        assert!(!conflict(anchored(2, 1, d(2026, 12, 4)), Kind::Ff, 1));
+        assert!(conflict(anchored(2, 1, d(2026, 12, 7)), Kind::Ff, 1));
+        // Start-to-finish: a predecessor starting by the 8th is fine (its start bounds the finish's day after).
+        assert!(!conflict(anchored(2, 1, d(2026, 12, 8)), Kind::Sf, 0));
+        assert!(conflict(anchored(2, 1, d(2026, 12, 9)), Kind::Sf, 0));
+        assert!(!conflict(anchored(2, 1, d(2026, 12, 7)), Kind::Sf, 1));
+        assert!(conflict(anchored(2, 1, d(2026, 12, 8)), Kind::Sf, 1));
+        // Planned to start on the 30th, where it lands: no conflict.
+        let on_plan = constrained(
+            anchored(1, 2, d(2026, 11, 30)),
+            ConstraintKind::Mfo,
+            d(2026, 12, 7),
+        );
+        assert!(!get(&own(on_plan, &mondays(&[]), &[], &[]), 1).hard_conflict);
+    }
+
+    #[test]
+    fn a_must_start_on_pin_holds_its_late_dates_too() {
+        // Two days pinned to start on Monday 5 October, beside a ten-day task: no float.
+        let r = analyze(
+            &[
+                constrained(node(1, 2), ConstraintKind::Mso, MON()),
+                anchored(2, 10, MON()),
+            ],
+            &[],
+            &WorkCalendar::mon_fri(),
+            Options::default(),
+        )
+        .unwrap();
+        let n = get(&r, 1);
+        assert_eq!(
+            (n.late_start, n.late_finish, n.total_float),
+            (MON(), d(2026, 10, 6), 0)
+        );
+    }
+
+    #[test]
+    fn a_critical_node_is_not_also_near_critical() {
+        let (nodes, edges) = textbook();
+        let r = analyze(
+            &nodes,
+            &edges,
+            &WorkCalendar::seven_day(),
+            Options {
+                near_critical_days: 5,
+                ..Options::default()
+            },
+        )
+        .unwrap();
+        for n in &r.nodes {
+            assert!(!(n.critical && n.near_critical), "{:?}", n.pid);
+        }
+        assert!(r.nodes.iter().any(|n| n.critical));
     }
 }

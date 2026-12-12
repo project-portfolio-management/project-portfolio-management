@@ -18,6 +18,18 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 12 December
 
+- **OA-7: the critical-path engine's mutation survivors closed (shard 2/16, `cpm.rs`).** Shard 2/16 found 36 in
+  `cpm.rs`; with them, every mutant of `analyze_with`, `WorkCalendar::index_of` and `date_of` and the two `parse`
+  functions is now caught or times out. The gaps were real: nothing tested work on an assignee's own calendar placed
+  backwards (late dates), a must-finish-on pin's finish-to-finish and start-to-finish links at their boundaries or with
+  lag, a planned start equal to where a pin lands, a must-start-on pin's late dates, a successor due on the epoch,
+  a critical node not also near-critical, every link and constraint name, the epoch's index, or the date search under
+  hundreds of holidays, a weekend-only calendar or a century of business days. The date search's upper bound is a new
+  `search_span` (the same value), so its one equivalent mutant (a larger bound) is excluded by name in the service's
+  `.cargo/mutants.toml`, with the reason. Two fallbacks that cannot be reached (`date_of` never answers before the
+  epoch, so `index_of` always does) are `unwrap_or_default` instead of arithmetic. Checked: the domain crate's tests;
+  `cargo mutants` on `analyze_with` (160 mutants: 156 caught, 3 timeouts, 1 unviable) and on the calendar functions.
+  Not done: `cost_risk.rs` (29) and `cost_rates.rs` (2) from the same shard.
 - **Fix: a linked pool with an unknown reading and no demand is grey again.** c9c79ad3 dropped the linked heat-map
   verdict's `colour: "grey"` override as equivalent; it was not: with no demand the unlinked verdict's colour is
   `"none"`, and the controller does call `linked_verdict` for a cell with no demand when the workforce service sends

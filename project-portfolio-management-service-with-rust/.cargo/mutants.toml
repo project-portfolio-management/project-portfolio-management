@@ -3,6 +3,10 @@
 # `mutants-domain` job in .github/workflows/ci.yml (the changed lines) and mutants.yml (every mutant, weekly).
 #
 # An entry here is an equivalent mutant: the mutated code behaves identically for every input, so no test can tell it
-# apart. Each says why, as the matcher's do. None yet: the first full run has not been read.
-exclude_re = []
+# apart. Each says why, as the matcher's do. Only shards 0 to 2 of 16 have been read.
+exclude_re = [
+    # An upper bound on the date search: a larger bound finds the same date, only later. (Every mutant that shrinks it
+    # is caught by `cpm::tests::index_and_date_stay_inverse_under_many_holidays_and_far_dates`.)
+    'replace / with \* in search_span$',
+]
 timeout_multiplier = 3.0

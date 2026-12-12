@@ -13,7 +13,7 @@ flowchart LR
       API_A["API service\nDEPLOYMENT_ID = ‹customer-a›"]
       DB_A[("PostgreSQL: customer A only")]
       FS_A[("File store: customer A only")]
-      RD_A[("Redis cache: customer A only")]
+      RD_A[("Redis: the service's cache and the\ninterface's sessions, customer A only")]
       IX_A[("Search index: customer A only")]
     end
     subgraph B["Deployment for customer B (its own network)"]
@@ -32,6 +32,7 @@ flowchart LR
   API_A --> DB_A
   API_A --> FS_A
   API_A --> RD_A
+  AUI -. "sessions, if OIDC_SESSION_STORE=redis" .-> RD_A
   API_A --> IX_A
   AUI -- "sign-in" --> IDP_A
   API_A -- "verifies tokens" --> IDP_A
@@ -46,7 +47,7 @@ flowchart LR
 
 | Claim | What the software does | What the supplier must state |
 |---|---|---|
-| One customer per deployment | No table has a tenant column (`no_table_has_a_tenant_column`, SA-R1); a production start needs `PROJECT_PORTFOLIO_MANAGEMENT_DEPLOYMENT_ID` (SA-R13, in part) | That no database, file store, Redis cache, search index or backup is shared between customers (the cache's keys are not separated by deployment): ‹supplier› |
+| One customer per deployment | No table has a tenant column (`no_table_has_a_tenant_column`, SA-R1); a production start needs `PROJECT_PORTFOLIO_MANAGEMENT_DEPLOYMENT_ID` (SA-R13, in part) | That no database, file store, Redis, search index or backup is shared between customers (neither the service's cache keys nor the interface's session keys are separated by deployment): ‹supplier› |
 | Every copy in the UK | Nothing: the software does not know where it runs. Every outbound host is a setting ([Outbound hosts](../operations/deployment.md), SA-R2) | The region of each box above, including backups and the disaster-recovery copy: ‹supplier› |
 | Encrypted in transit and at rest | TLS at the edge, HSTS; backups can be encrypted. Some internal links are plain text by default (telemetry, and Redis in the Compose stack): [who encrypts what](../operations/deployment.md) lists them (SA-R9) | Which layer encrypts storage and backups, and who holds the keys: ‹supplier› |
 | Support access is approved | Break-glass for private plans, audited (a customer-approved support grant is not built, SA-R4) | The [support-access procedure](support-access-procedure.md), filled in |

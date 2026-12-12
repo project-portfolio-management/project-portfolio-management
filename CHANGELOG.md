@@ -18,6 +18,11 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 12 December
 
+- **SA-13 and SA-15, from the re-read.** The operator interface keeps its sessions (with refreshed tokens) in Redis when
+  `OIDC_SESSION_STORE=redis`, under keys with no deployment id; the hosted-architecture diagram, its claim row and the
+  register's Redis row now name that store beside the service's cache. The release's scan build sets
+  `provenance: false` and `sbom: false`, so the local load carries no attestation. Checked: `zizmor --offline` and
+  the pinned-actions check. The scan job has still not run.
 - **SA-15: the release scans its container image.** `release.yml` gains a `scan` job: it builds the image for
   linux/amd64 without pushing, loads it, and runs Grype v0.122.1 through `anchore/scan-action` v7.4.3 (both immutable
   releases, the action pinned by commit SHA), failing on a critical vulnerability that has a fix. `image` now needs

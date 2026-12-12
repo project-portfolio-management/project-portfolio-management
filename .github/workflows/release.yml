@@ -116,6 +116,9 @@ jobs:
           load: true
           platforms: linux/amd64
           tags: ppm-release-candidate:local
+          # No attestations on this local build: they would not change what Grype finds, and plain output loads cleanly.
+          provenance: false
+          sbom: false
           build-args: |
             VERSION=${{ needs.verify.outputs.version }}
             REVISION=${{ github.sha }}

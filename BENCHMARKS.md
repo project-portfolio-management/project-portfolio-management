@@ -638,7 +638,7 @@ test of the domain crate can reach it.
 
 **Fourteen slices, not a baseline.** Every survivor of the fourteen shards has been read one by one. Nearly all were real gaps,
 now caught by a new test. Where no input could tell a mutant apart, the code was rewritten so that mutant no longer
-exists (the CSV parser's record test; three acyclic-only pieces of the critical chain; the drum's delay filter; three in earned value and EVM; three in issues and leveling; the module path decoder and the MS Project parser's options; two in OKR scoring; the phase-move comparison; the monthly report schedule and two in schedule health; three in schedule risk; one in the outbound address guard, a broadcast test the reserved range already covers), or, for eleven mutants (two in
+exists (the CSV parser's record test; three acyclic-only pieces of the critical chain; the drum's delay filter; three in earned value and EVM; three in issues and leveling; the module path decoder and the MS Project parser's options; two in OKR scoring; the phase-move comparison; the monthly report schedule and two in schedule health; three in schedule risk; one in the outbound address guard, a broadcast test the reserved range already covers; the pseudonym bits set by `uuid::Builder`; the WIP limit's parsing split out), or, for eleven mutants (two in
 shard 2, three in shard 12, one each in shards 3, 6, 7, 8, 11 and 13), it was excluded by name in `.cargo/mutants.toml` with its reason. The slices are
 the start of the alphabet, not a random sample, so the rate need not hold for the crate. At this machine's rate the
 whole crate is about 5 hours with `--jobs 4`; a CI shard of an eighth (`--jobs 2` on a smaller runner) may come close

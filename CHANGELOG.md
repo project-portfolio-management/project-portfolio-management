@@ -18,10 +18,15 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 12 December
 
+- **From the review of 5058aa41.** The shard 13/16 entry claimed the address tests accept a public neighbour on each
+  side of every range; they cover the ranges the guard writes out by hand, so the entry now says that. BENCHMARKS now
+  lists the pseudonym and WIP-limit rewrites. The review found an older gap, now AU-107: the guard does not refuse
+  IPv4-compatible, 6to4 or Teredo IPv6 addresses. It is recorded, not fixed. Not done: no code change.
 - **OA-7: shard 13/16's 53 survivors closed.**
   - **Outbound address guard (`sinks::ip_is_public`, 21 survivors).** This guard keeps webhooks and other
     deliveries from reaching internal addresses, but no test named most of its reserved ranges. The new tests refuse
-    each IPv4 and IPv6 range the guard lists, and accept a public neighbour on each side of it. They also check that
+    each IPv4 and IPv6 range the guard lists, and accept public neighbours of the ranges it writes out by hand
+   (not of every standard-library range, nor on both sides of each). They also check that
     a URL holding only a user name, or only a password, is refused; that a control character spoils an email
     address; and that the URL limit of 2,048 characters is inclusive. The guard refused everything it should, so no
     fault was found. `is_broadcast()` is dropped, because 255.255.255.255 is already in the reserved 240.0.0.0/4.

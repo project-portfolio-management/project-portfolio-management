@@ -4560,6 +4560,13 @@ AU-2 and AU-28 concern authorization. The repository is public: handle their det
   check fails naming that predecessor though the network is sound. Either pick the task that drives the finish (skipping complete ones), or say in the spec that a pinned
   complete finish fails the check. Found 2026-12-12 while closing mutation survivors; behaviour unchanged, and a test
   pins it.
+- [ ] **AU-107 (S, service, security) — Refuse IPv6 forms that carry an IPv4 address in the outbound address guard.**
+  `sinks::ip_is_public` refuses IPv4-mapped addresses (`::ffff:a.b.c.d`) whose IPv4 part is not public, but it calls
+  the deprecated IPv4-compatible form (`::10.0.0.1`) public, and it does not check 6to4 (`2002::/16`, which carries
+  an IPv4 address in its next 32 bits) or Teredo (`2001::/32`). Common SSRF guards refuse all three, or refuse those
+  whose embedded IPv4 is not public. Whether one of these could reach an internal host depends on the network's
+  routing; on a host with no 6to4 or Teredo relay, none can. Found 2026-12-12 by the review of shard 13/16's commit.
+  Not changed yet, because it changes which webhook destinations are allowed: it needs a spec line and a test.
 
 ## Older audits (OA-n), assessed 2026-12-04
 

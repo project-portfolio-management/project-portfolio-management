@@ -78,10 +78,10 @@ no network, database or compilation; counts are source lines, not test runs):
 | PR | 0 | 5 |
 | TZ | 0 | 1 |
 | PQC | 3 | 5 |
-| AU | 86 | 19 |
+| AU | 86 | 20 |
 | OA | 9 | 2 |
 | TA | 0 | 7 |
-| **Total** | **397** | **137** |
+| **Total** | **397** | **138** |
 
 <!-- generated:end -->
 

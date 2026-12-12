@@ -340,4 +340,21 @@ mod tests {
         }
         assert_eq!(PromoteTarget::parse("proposal"), None);
     }
+
+    #[test]
+    fn the_title_and_body_limits_are_inclusive() {
+        let t = &TEMPLATES[0];
+        let b = t.boxes[0].key;
+        assert!(canvas_problems(t.key, &"t".repeat(MAX_TITLE_LEN)).is_empty());
+        assert_eq!(
+            canvas_problems(t.key, &"t".repeat(MAX_TITLE_LEN + 1)).len(),
+            1
+        );
+        assert!(canvas_problems(t.key, "short").is_empty());
+        assert!(item_problems(t.key, b, &"b".repeat(MAX_BODY_LEN)).is_empty());
+        assert_eq!(
+            item_problems(t.key, b, &"b".repeat(MAX_BODY_LEN + 1)).len(),
+            1
+        );
+    }
 }

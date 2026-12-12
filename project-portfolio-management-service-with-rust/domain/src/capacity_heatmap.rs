@@ -125,11 +125,11 @@ pub fn linked_verdict(i: &Inputs, peer_supply: Option<i64>) -> Option<Verdict> {
     if peer_supply.is_some() {
         return Some(v);
     }
+    // The colour stays the unlinked verdict's: with no supply it is already grey.
     Some(Verdict {
         state: "supply_unknown",
         word: "supply unknown",
         shape: "question mark",
-        colour: "grey",
         ..v
     })
 }
@@ -316,5 +316,11 @@ mod tests {
         );
         assert!(parse_month("2026-13").is_none());
         assert!(parse_month("soon").is_none());
+    }
+
+    #[test]
+    fn a_linked_pool_with_no_reading_is_grey_whatever_the_demand() {
+        let v = linked_verdict(&i(1000, 0, Some(9000), None, None), None);
+        assert_eq!((v.state, v.colour), ("supply_unknown", "grey"));
     }
 }

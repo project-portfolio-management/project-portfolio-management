@@ -127,4 +127,13 @@ mod tests {
         );
         assert_eq!((b[0].open, b[0].done), (1, 1));
     }
+
+    #[test]
+    fn a_name_of_exactly_the_limit_is_accepted() {
+        assert!(problems(&"n".repeat(MAX_NAME_LEN), None, |_| true).is_empty());
+        assert_eq!(
+            problems(&"n".repeat(MAX_NAME_LEN + 1), None, |_| true).len(),
+            1
+        );
+    }
 }

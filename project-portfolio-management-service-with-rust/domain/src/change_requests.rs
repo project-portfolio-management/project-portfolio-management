@@ -307,4 +307,53 @@ mod tests {
         assert_eq!(age_calendar_days(d(10, 1), d(10, 11)), 10);
         assert_eq!(age_calendar_days(d(10, 11), d(10, 1)), 0);
     }
+
+    #[test]
+    fn the_length_limits_are_inclusive_and_a_reason_needs_ten_characters() {
+        let title = "t".repeat(TITLE_MAX);
+        let text = "x".repeat(TEXT_MAX);
+        let over = "x".repeat(TEXT_MAX + 1);
+        let at = Draft {
+            title: &title,
+            description: &text,
+            reason: &text,
+            impact_summary: Some(&text),
+            ..draft()
+        };
+        assert!(problems(&at).is_empty());
+        let long_title = "t".repeat(TITLE_MAX + 1);
+        assert_eq!(
+            problems(&Draft {
+                title: &long_title,
+                ..draft()
+            })
+            .len(),
+            1
+        );
+        assert_eq!(
+            problems(&Draft {
+                description: &over,
+                ..draft()
+            })
+            .len(),
+            1
+        );
+        assert_eq!(
+            problems(&Draft {
+                impact_summary: Some(&over),
+                ..draft()
+            })
+            .len(),
+            1
+        );
+        assert!(
+            problems(&Draft {
+                impact_summary: Some("short"),
+                ..draft()
+            })
+            .is_empty()
+        );
+        assert!(decision_problem(&"r".repeat(MIN_DECISION_REASON)).is_none());
+        assert!(decision_problem(&"r".repeat(MIN_DECISION_REASON - 1)).is_some());
+    }
 }

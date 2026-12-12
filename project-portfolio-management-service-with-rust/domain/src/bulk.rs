@@ -166,7 +166,9 @@ pub fn csv_parse(text: &str) -> Result<Vec<CsvRecord>, String> {
             }
             '\r' => {}
             '\n' => {
-                if touched || !cell.is_empty() || !cells.is_empty() {
+                // A cell or a separator since the last line break always sets `touched`, so it alone says whether
+                // this line held a record.
+                if touched {
                     cells.push(std::mem::take(&mut cell));
                     out.push(CsvRecord {
                         line: record_line,
@@ -185,7 +187,7 @@ pub fn csv_parse(text: &str) -> Result<Vec<CsvRecord>, String> {
     if in_quotes {
         return Err("a quoted field is never closed".to_string());
     }
-    if touched || !cell.is_empty() || !cells.is_empty() {
+    if touched {
         cells.push(cell);
         out.push(CsvRecord {
             line: record_line,
@@ -868,5 +870,60 @@ mod tests {
              {\"row_number\":3,\"source_line\":5,\"field\":\"\",\"code\":\"malformed\",\"message\":\"the row could not be read\"}\n"
         );
         assert_eq!(errors_jsonl(&[]), "");
+    }
+
+    #[test]
+    fn a_quote_inside_an_unquoted_cell_is_kept_and_an_empty_quoted_line_is_a_record() {
+        let recs = csv_parse("name\nab\"c\n\"\"\n").unwrap();
+        assert_eq!(recs.len(), 3);
+        assert_eq!(recs[1].cells, vec!["ab\"c".to_string()]);
+        assert_eq!(
+            recs[2].cells,
+            vec![String::new()],
+            "a line holding only an empty quoted cell"
+        );
+        let recs = csv_parse("name\n\"\"").unwrap();
+        assert_eq!(recs.len(), 2, "the same without a final newline");
+    }
+
+    #[test]
+    fn rows_and_lines_count_from_one() {
+        let rows = decode_jsonl("{\"name\":\"A\"}\n\n{\"name\":\"B\"}\n");
+        assert_eq!(
+            rows.iter()
+                .map(|r| (r.row_number, r.source_line))
+                .collect::<Vec<_>>(),
+            vec![(1, 1), (2, 3)]
+        );
+        let rows = decode_csv("name\nA\nB\n").unwrap();
+        assert_eq!(
+            rows.iter().map(|r| r.row_number).collect::<Vec<_>>(),
+            vec![1, 2]
+        );
+    }
+
+    #[test]
+    fn a_decode_error_never_names_a_value_with_spaces() {
+        let rows = decode_jsonl("{\"name\":\"A\",\"kind\":\"secret project words\"}\n");
+        let errors = rows[0].result.as_ref().expect_err("not a kind");
+        assert!(
+            errors.iter().all(|e| !e.field.contains("secret")),
+            "{errors:?}"
+        );
+        assert!(
+            errors.iter().all(|e| !e.message.contains("secret")),
+            "{errors:?}"
+        );
+    }
+
+    #[test]
+    fn a_string_in_a_json_column_is_written_as_json() {
+        let text = encode_csv(&[(Uuid::nil(), json!({ "name": "A", "tags": "x" }))]);
+        assert!(text.contains("\"\"\"x\"\"\""), "{text}");
+    }
+
+    #[test]
+    fn a_cancelled_job_says_cancelled() {
+        assert_eq!(Counters::cancelled_status(), "cancelled");
     }
 }

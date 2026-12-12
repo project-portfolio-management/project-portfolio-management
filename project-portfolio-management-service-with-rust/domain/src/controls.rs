@@ -535,4 +535,40 @@ mod tests {
         assert_eq!(report.overdue, 0);
         assert_eq!(report.never_read, 0);
     }
+
+    #[test]
+    fn a_tolerance_of_zero_is_allowed_and_a_negative_one_is_not() {
+        assert!(
+            validate(
+                "Flow floor",
+                &standard(Comparator::Within, 100, Some(0)),
+                METRICS
+            )
+            .is_ok()
+        );
+        assert_eq!(
+            validate(
+                "Flow floor",
+                &standard(Comparator::Within, 100, Some(-1)),
+                METRICS
+            )
+            .unwrap_err(),
+            vec![Invalid::NegativeTolerance]
+        );
+    }
+
+    #[test]
+    fn a_reading_exactly_one_cadence_old_is_not_yet_overdue() {
+        let at = |age: i64| {
+            coverage(&[control(
+                Timing::Feedback,
+                Some(7),
+                &[(age, Verdict::Pass, true)],
+            )])
+            .overdue
+        };
+        assert_eq!(at(6), 0);
+        assert_eq!(at(7), 0);
+        assert_eq!(at(8), 1);
+    }
 }

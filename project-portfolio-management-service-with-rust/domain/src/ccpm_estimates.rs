@@ -37,13 +37,20 @@ impl Rule {
 /// The rule in force; the flag is true when a value was set but unusable (the default is then used).
 #[must_use]
 pub fn configured_rule() -> (Rule, bool) {
-    match std::env::var("PROJECT_PORTFOLIO_MANAGEMENT_CCPM_ESTIMATE_RULE") {
-        Err(_) => (Rule::ExplicitOnly, false),
-        Ok(v) => match v.trim() {
-            "explicit_only" => (Rule::ExplicitOnly, false),
-            "half_of_safe" => (Rule::HalfOfSafe, false),
-            _ => (Rule::ExplicitOnly, true),
-        },
+    rule_from(
+        std::env::var("PROJECT_PORTFOLIO_MANAGEMENT_CCPM_ESTIMATE_RULE")
+            .ok()
+            .as_deref(),
+    )
+}
+
+/// [`configured_rule`] from the setting's value (`None` when it is not set).
+#[must_use]
+pub fn rule_from(value: Option<&str>) -> (Rule, bool) {
+    match value.map(str::trim) {
+        None | Some("explicit_only") => (Rule::ExplicitOnly, false),
+        Some("half_of_safe") => (Rule::HalfOfSafe, false),
+        Some(_) => (Rule::ExplicitOnly, true),
     }
 }
 
@@ -317,5 +324,39 @@ mod tests {
             problems(Some(0), None, None).is_empty(),
             "clearing is always allowed"
         );
+    }
+
+    #[test]
+    fn the_rule_is_read_from_its_setting() {
+        assert_eq!(rule_from(None), (Rule::ExplicitOnly, false));
+        assert_eq!(
+            rule_from(Some(" explicit_only ")),
+            (Rule::ExplicitOnly, false)
+        );
+        assert_eq!(rule_from(Some("half_of_safe")), (Rule::HalfOfSafe, false));
+        assert_eq!(
+            rule_from(Some("half")),
+            (Rule::ExplicitOnly, true),
+            "unusable: the default, flagged"
+        );
+    }
+
+    #[test]
+    fn explicit_only_derives_nothing_and_equal_figures_are_consistent() {
+        // A recorded safe figure alone: explicit_only does not invent the aggressive one.
+        let r = resolve(Some(10), (None, Some(8)), (None, None), Rule::ExplicitOnly);
+        assert_eq!(fig(&r), (None, Some((8, Source::Recorded)), State::Missing));
+        // Aggressive equal to safe is a (tight) complete pair, not inconsistent.
+        let r = resolve(
+            Some(10),
+            (Some(6), Some(6)),
+            (None, None),
+            Rule::ExplicitOnly,
+        );
+        assert_eq!(r.state, State::Complete);
+        assert!(problems(Some(10), Some(6), Some(6)).is_empty());
+        assert_eq!(problems(Some(10), Some(7), Some(6)).len(), 1);
+        // No duration and no figures: nothing to refuse.
+        assert!(problems(None, None, None).is_empty());
     }
 }

@@ -154,4 +154,29 @@ mod tests {
         );
         assert!(expand_absences(&[]).is_empty());
     }
+
+    #[test]
+    fn the_holiday_limits_are_inclusive() {
+        let many = |n: usize| -> Vec<Date> {
+            (0..i64::try_from(n).unwrap())
+                .map(|i| d(2026, 1, 1).plus_days(i).unwrap())
+                .collect()
+        };
+        assert!(problems("1111100", &many(MAX_HOLIDAYS)).is_empty());
+        assert!(problems("1111100", &[d(1970, 1, 5), d(2100, 12, 31)]).is_empty());
+        assert_eq!(problems("1111100", &[d(1970, 1, 4)]).len(), 1);
+        assert_eq!(problems("1111100", &[d(2101, 1, 1)]).len(), 1);
+    }
+
+    #[test]
+    fn a_one_day_absence_is_that_day() {
+        assert_eq!(
+            expand_absences(&[(d(2026, 3, 2), d(2026, 3, 2))]),
+            vec![d(2026, 3, 2)]
+        );
+        assert!(
+            expand_absences(&[(d(2026, 3, 3), d(2026, 3, 2))]).is_empty(),
+            "reversed"
+        );
+    }
 }

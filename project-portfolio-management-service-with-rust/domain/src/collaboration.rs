@@ -390,4 +390,13 @@ mod tests {
         assert!(workload(&[]).is_empty());
         assert!(workload(&[task(Some("person:a"), "done", Some(1))]).is_empty());
     }
+
+    #[test]
+    fn a_token_is_one_of_its_set_exactly() {
+        assert!(is_token(REVIEWER_SCOPES, "external"));
+        assert!(!is_token(REVIEWER_SCOPES, "External"));
+        assert!(!is_token(REVIEWER_SCOPES, "public"));
+        assert!(is_token(RECOMMENDATIONS, "hold"));
+        assert!(!is_token(RECOMMENDATIONS, ""));
+    }
 }

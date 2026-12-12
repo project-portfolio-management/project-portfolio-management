@@ -309,4 +309,15 @@ mod tests {
         );
         assert_eq!(empty, atom(id, "Inbox", &[]), "and byte-identical");
     }
+
+    #[test]
+    fn a_line_of_exactly_75_octets_is_not_folded() {
+        let exact = "a".repeat(75);
+        assert_eq!(ical_fold(&exact), exact);
+        let over = "a".repeat(76);
+        assert_eq!(ical_fold(&over), format!("{}\r\n a", "a".repeat(75)));
+        // A two-octet character that would make 76 goes to the next line whole.
+        let wide = format!("{}é", "a".repeat(74));
+        assert_eq!(ical_fold(&wide), format!("{}\r\n é", "a".repeat(74)));
+    }
 }

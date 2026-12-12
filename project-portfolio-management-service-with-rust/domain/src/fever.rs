@@ -307,4 +307,27 @@ mod tests {
         assert!(parse_lines(r#"{"green_amber":{"at_start":-1,"at_end":60},"amber_red":{"at_start":50,"at_end":90}}"#).is_none());
         assert!(parse_lines("30,0.4").is_none());
     }
+
+    #[test]
+    fn the_lines_may_meet_but_not_cross_and_a_one_day_buffer_counts() {
+        let lines = |ga: (f64, f64), ar: (f64, f64)| {
+            parse_lines(&format!(
+                r#"{{"green_amber":{{"at_start":{},"at_end":{}}},"amber_red":{{"at_start":{},"at_end":{}}}}}"#,
+                ga.0, ga.1, ar.0, ar.1
+            ))
+        };
+        assert!(lines((30.0, 60.0), (30.0, 60.0)).is_some(), "equal lines");
+        assert!(
+            lines((30.0, 60.0), (29.0, 90.0)).is_none(),
+            "red below amber at the start"
+        );
+        assert!(
+            lines((30.0, 60.0), (40.0, 50.0)).is_none(),
+            "red below amber at the end"
+        );
+        assert!(
+            point(1, 1, 0, 1, &DEFAULT_LINES).is_ok(),
+            "a one-day buffer and a one-task chain"
+        );
+    }
 }

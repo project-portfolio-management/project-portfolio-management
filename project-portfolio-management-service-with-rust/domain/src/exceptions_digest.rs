@@ -211,4 +211,12 @@ mod tests {
             (MAX_ITEMS, true, MAX_ITEMS + 1)
         );
     }
+
+    #[test]
+    fn one_exception_of_any_kind_is_not_none() {
+        for kind in [Kind::Tolerance, Kind::Threshold, Kind::Escalation] {
+            let m = message(&build(vec![item(kind, "A", 1)], day()));
+            assert!(!m.contains("none"), "{kind:?}: {m}");
+        }
+    }
 }

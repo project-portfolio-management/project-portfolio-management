@@ -375,4 +375,11 @@ mod tests {
         );
         assert_eq!(rows.len(), 1);
     }
+
+    #[test]
+    fn an_unset_start_month_is_the_default() {
+        if std::env::var_os("PROJECT_PORTFOLIO_MANAGEMENT_FINANCIAL_YEAR_START_MONTH").is_none() {
+            assert_eq!(start_month(), DEFAULT_START_MONTH);
+        }
+    }
 }

@@ -308,4 +308,61 @@ mod tests {
             Extraction::Unindexed("archive_too_large")
         );
     }
+
+    #[test]
+    fn an_ampersand_inside_a_tag_is_not_text() {
+        assert_eq!(strip_xml(r#"<a title="x&amp;y">t</a>"#), "t");
+    }
+
+    #[test]
+    fn a_workbook_shares_its_strings_and_a_large_part_is_read_whole() {
+        let xlsx = zip_of(&[(
+            "xl/sharedStrings.xml",
+            "<sst><si><t>Budget line</t></si></sst>",
+        )]);
+        assert_eq!(office_text(&xlsx).unwrap().trim(), "Budget line");
+        // Two MiB of prose in one part: within the five-MiB part cap, so its last word is kept.
+        let body = format!("<w:t>{} last</w:t>", "word ".repeat(2 * 1024 * 1024 / 5));
+        let text = office_text(&zip_of(&[("word/document.xml", &body)])).unwrap();
+        assert!(text.trim_end().ends_with("last"), "the part was cut short");
+    }
+
+    #[test]
+    fn the_entry_count_and_total_size_caps_are_inclusive() {
+        let names: Vec<String> = (0..MAX_ENTRIES)
+            .map(|i| format!("docProps/{i}.xml"))
+            .collect();
+        let parts: Vec<(&str, &str)> = names.iter().map(|n| (n.as_str(), "<x/>")).collect();
+        assert!(
+            office_text(&zip_of(&parts)).is_ok(),
+            "exactly the entry cap"
+        );
+        let mut over = parts.clone();
+        over.push(("docProps/extra.xml", "<x/>"));
+        assert_eq!(office_text(&zip_of(&over)), Err("too_many_entries"));
+        // Four parts of exactly 5 MiB of tags (no text) are 20 MiB: at the total cap, not past it.
+        let full = "<a/>".repeat(usize::try_from(MAX_ENTRY_BYTES).unwrap() / 4);
+        let names: Vec<String> = (0..5).map(|i| format!("word/p{i}.xml")).collect();
+        let four: Vec<(&str, &str)> = names[..4]
+            .iter()
+            .map(|n| (n.as_str(), full.as_str()))
+            .collect();
+        assert!(office_text(&zip_of(&four)).is_ok());
+        let mut five = four.clone();
+        five.push((names[4].as_str(), "<a/>"));
+        assert_eq!(office_text(&zip_of(&five)), Err("archive_too_large"));
+    }
+
+    #[test]
+    fn reading_stops_after_the_part_that_passes_the_text_cap() {
+        // 999,999 characters and a space is exactly the cap: the next part is still read.
+        let at_cap = "a".repeat(MAX_TEXT_CHARS - 1);
+        let text =
+            office_text(&zip_of(&[("word/a.xml", &at_cap), ("word/b.xml", "next")])).unwrap();
+        assert!(text.contains("next"));
+        // One more character passes it: the next part is not read.
+        let past = "a".repeat(MAX_TEXT_CHARS);
+        let text = office_text(&zip_of(&[("word/a.xml", &past), ("word/b.xml", "next")])).unwrap();
+        assert!(!text.contains("next"));
+    }
 }

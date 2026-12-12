@@ -18,6 +18,29 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 12 December
 
+- **OA-7: shard 6/16's 39 survivors closed; one question for the maintainers (AU-104).** New tests:
+  - Attachment text extraction: an ampersand inside a tag is not text; a workbook's shared strings are read; a 2 MiB
+    part is read whole. The entry-count, total-size and text caps are tested at exactly their limits.
+  - Calendar feeds: a line of exactly 75 octets is not folded, and a two-octet character moves to the next line whole.
+  - Fever chart lines may meet but not cross; a one-day buffer counts.
+  - Exactly at their limit, framework records are accepted, and one past it they are refused.
+  - A gate held on its planned day is not late; a guest grant ends at its expiry instant; every proposal action and
+    framework family has its tokens; one exception of any kind is not "none".
+
+  A new DB-free integration module, `settings_env`, sets each domain setting in a process of its own and reads it
+  back, so every variable's name is checked (financial year, suppression floor, minimum group, de-escalation quarters,
+  cutover co-signers, deployment approver). `start_month` returning 1 (the default) is excluded from the domain
+  crate's mutants with that reason, as only that module can catch it.
+
+  Found: a guest is denied `GET /api/plans/whoami` although `guests::classify` has an arm meant to allow it, because
+  the plan branch takes the path first. No spec says what a guest may read, so behaviour is unchanged: the test pins
+  the denial and AU-104 asks the maintainers to decide.
+
+  Checked: clippy, the touched modules' tests, `settings_env`, and `cargo mutants` on the changed functions (none
+  missed). The full database suites passed on the build of e01366ae: the request suites (329) and the rest (125).
+  They have not been re-run on the commits since, which changed only domain tests, documents and `wpm_bridge`'s test
+  name. Also, from the review of fe6358d3: `pv_after` subtracts with `saturating_sub`, so a direct call with a day
+  count near `i64::MIN` cannot overflow (no caller passes one). Not done: nine shards.
 - **From the review of e01366ae.** `operations/wpm-bridge.md` listed "no URL, no token" among the causes of
   `unknown`. Both are read as WPM unreachable, so this caller's own last figure, if any, is shown, as entity spec
   §8.5a item 4 allows. The walk-through now says which cases give `last_received` and which give `unknown`. A test

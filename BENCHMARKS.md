@@ -614,8 +614,8 @@ are left out, as their tests need PostgreSQL and a run would report them as miss
 waited for is done. `ci.yml`'s `mutants-domain` job mutates the domain lines a push changed and fails on a survivor
 (part of `ci-ok`); `mutants.yml`'s `domain` job runs every mutant weekly in eight shards. Command, from the service's
 directory: `cargo mutants --package project-portfolio-management-domain` (add `--in-diff <file>` for changed lines).
-The configuration is the service's `.cargo/mutants.toml`, which excludes three mutants by name, each with the reason no
-test can reach it.
+The configuration is the service's `.cargo/mutants.toml`, which excludes four mutants by name, each with the reason no
+test of the domain crate can reach it.
 
 | Date | Machine | Run | Mutants | Caught | Missed | Time |
 |---|---|---|---|---|---|---|
@@ -627,11 +627,12 @@ test can reach it.
 | 2026-12-12 | same | `--shard 3/16 --jobs 4` (`cpm.rs` to `delivery_confidence.rs`) | 387 | 297 | **45** | 22 min (33 timeouts, 12 unviable) |
 | 2026-12-12 | same | `--shard 4/16 --jobs 4` (`delivery_confidence.rs` to `earned_value.rs`) | 387 | 292 | **50** | 20 min (12 timeouts, 33 unviable) |
 | 2026-12-12 | same | `--shard 5/16 --jobs 4` (`earned_value.rs` to `exceptions_digest.rs`) | 387 | 326 | **35** | 17 min (0 timeouts, 26 unviable) |
+| 2026-12-12 | same | `--shard 6/16 --jobs 4` (`exceptions_digest.rs` to `guests.rs`) | 387 | 318 | **39** | 21 min (13 timeouts, 17 unviable) |
 
-**Six slices, not a baseline.** Every survivor of the six shards has been read one by one. Nearly all were real gaps,
+**Seven slices, not a baseline.** Every survivor of the seven shards has been read one by one. Nearly all were real gaps,
 now caught by a new test. Where no input could tell a mutant apart, the code was rewritten so that mutant no longer
-exists (the CSV parser's record test; three acyclic-only pieces of the critical chain; the drum's delay filter; three in earned value and EVM), or, for three mutants (two in
-shard 2, one in shard 3), it was excluded by name in `.cargo/mutants.toml` with its reason. The slices are
+exists (the CSV parser's record test; three acyclic-only pieces of the critical chain; the drum's delay filter; three in earned value and EVM), or, for four mutants (two in
+shard 2, one each in shards 3 and 6), it was excluded by name in `.cargo/mutants.toml` with its reason. The slices are
 the start of the alphabet, not a random sample, so the rate need not hold for the crate. At this machine's rate the
 whole crate is about 5 hours with `--jobs 4`; a CI shard of an eighth (`--jobs 2` on a smaller runner) may come close
 to the 300-minute timeout, which is still a guess. The full run has not been made, here or in CI; until its report is

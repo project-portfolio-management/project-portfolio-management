@@ -330,4 +330,25 @@ mod tests {
             Some("Displaces the records migration")
         ));
     }
+
+    #[test]
+    fn every_proposal_action_has_its_audit_token() {
+        assert_eq!(
+            [
+                ProposalAction::Submit,
+                ProposalAction::Review,
+                ProposalAction::Approve,
+                ProposalAction::Reject,
+                ProposalAction::Promote
+            ]
+            .map(ProposalAction::token),
+            [
+                "proposal_submitted",
+                "proposal_in_review",
+                "proposal_approved",
+                "proposal_rejected",
+                "proposal_promoted"
+            ]
+        );
+    }
 }

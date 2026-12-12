@@ -335,4 +335,24 @@ mod tests {
         assert!(check_transition("active", "active").is_err());
         assert!(check_transition("active", "frozen").is_err());
     }
+
+    #[test]
+    fn a_hold_is_late_only_after_its_planned_day() {
+        let r = [
+            rev("g1_feasibility", "hold", "2026-10-05"),
+            rev("g2_definition", "hold", "2026-10-06"),
+        ];
+        let p = [
+            plan("g1_feasibility", "2026-10-31"),
+            plan("g2_definition", "2026-10-21"),
+        ];
+        let v = classify(&r, &p, "2026-10", d("2026-10-31"));
+        let late: Vec<(&str, Option<i64>)> = v
+            .deferred
+            .iter()
+            .map(|l| (l.gate.as_str(), l.days_late))
+            .collect();
+        assert!(late.contains(&("g1_feasibility", None)), "{late:?}");
+        assert!(late.contains(&("g2_definition", Some(10))), "{late:?}");
+    }
 }

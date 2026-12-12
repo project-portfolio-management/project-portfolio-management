@@ -64,6 +64,7 @@ mod otlp_collector;
 mod reparent_lock;
 mod report_limits;
 mod requests;
+mod settings_env;
 mod task_write_races;
 
 mod approvals;

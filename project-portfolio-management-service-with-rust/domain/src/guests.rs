@@ -204,4 +204,27 @@ mod tests {
             "another kind"
         );
     }
+
+    #[test]
+    fn a_grant_ends_at_its_expiry_and_a_guest_reads_attachments_and_who_it_is() {
+        let now = Timestamp::from_timestamp(1_800_000_000, 0).unwrap();
+        assert!(
+            !grant_live(Some(now), false, now),
+            "expired at this instant"
+        );
+        assert!(grant_live(
+            Some(Timestamp::from_timestamp(1_800_000_001, 0).unwrap()),
+            false,
+            now
+        ));
+        assert_eq!(
+            classify("GET", "/api/attachments"),
+            Attempt::ReadAttachments
+        );
+        assert_eq!(classify("HEAD", "/api/whoami"), Attempt::Own);
+        // The only mounted whoami is under /api/plans/, and the plan branch takes that path first: a guest is denied it
+        // today, so the arm's "/api/plans/whoami" is never reached (AU-104 asks whether a guest should have it).
+        assert_eq!(classify("GET", "/api/plans/whoami"), Attempt::Denied);
+        assert_eq!(classify("POST", "/api/whoami"), Attempt::Denied);
+    }
 }

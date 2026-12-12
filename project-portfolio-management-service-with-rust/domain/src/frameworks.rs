@@ -488,4 +488,67 @@ mod tests {
             .is_err()
         );
     }
+
+    #[test]
+    fn each_family_has_its_token_key_and_noun() {
+        assert_eq!(
+            [
+                Family::WaysOfWorking.token(),
+                Family::WaysOfWorking.key(),
+                Family::WaysOfWorking.noun()
+            ],
+            ["ways_of_working", "ways_of_working", "ways of working"]
+        );
+        assert_eq!(
+            [
+                Family::Governance.token(),
+                Family::Governance.key(),
+                Family::Governance.noun()
+            ],
+            ["governance", "governance_framework", "governance framework"]
+        );
+    }
+
+    #[test]
+    fn every_limit_is_inclusive() {
+        let at_cap = |n: usize, s: &str| s.repeat(n);
+        let ceremonies: Vec<Value> = (0..LIST_MAX)
+            .map(|_| json!({ "name": "a", "cadence": "b", "purpose": at_cap(300, "p") }))
+            .collect();
+        let wow = check(
+            Family::WaysOfWorking,
+            "x",
+            None,
+            fields(
+                json!({ "methodology": "scrum", "definition_of_done": at_cap(TEXT_MAX, "d"), "ceremonies": ceremonies }),
+            ),
+        );
+        assert!(wow.is_ok(), "{wow:?}");
+        let rights: Vec<Value> = (0..LIST_MAX)
+            .map(|i| json!({ "decision": format!("d{i}"), "decides": "board", "consulted": at_cap(120, "c") }))
+            .collect();
+        let gov = check(
+            Family::Governance,
+            "x",
+            None,
+            fields(json!({
+                "escalation_path": [{ "level": 1, "body": "board", "trigger": at_cap(300, "t") }],
+                "decision_rights": rights,
+                "forums": [{ "name": "f", "cadence": "monthly", "purpose": at_cap(300, "p") }]
+            })),
+        );
+        assert!(gov.is_ok(), "{gov:?}");
+        let over = check(
+            Family::Governance,
+            "x",
+            None,
+            fields(json!({
+                "escalation_path": [{ "level": 1, "body": "board", "trigger": at_cap(301, "t") }],
+                "decision_rights": [{ "decision": "d", "decides": "b", "consulted": at_cap(121, "c") }],
+                "forums": [{ "name": "f", "cadence": "monthly", "purpose": at_cap(301, "p") }]
+            })),
+        )
+        .expect_err("over");
+        assert_eq!(over.len(), 3, "{over:?}");
+    }
 }

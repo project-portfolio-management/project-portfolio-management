@@ -21,5 +21,10 @@ exclude_re = [
     # the levelled result is also in `nodes`, as both callers ensure; a missing one would take position usize::MAX.
     # (The only `<` in `find`.)
     'critical_chain\.rs:.*replace < with <= in find$',
+    # The default financial year starts in January (1), so with the setting unset this mutant gives the right answer.
+    # Only a test that sets the variable can tell, and that needs a process of its own: the service's
+    # `settings_env::each_domain_setting_is_read_from_its_own_variable`, which `--package` of the domain crate does
+    # not run. Not equivalent; caught there.
+    'replace start_month -> u32 with 1$',
 ]
 timeout_multiplier = 3.0

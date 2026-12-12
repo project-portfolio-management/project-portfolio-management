@@ -4538,6 +4538,12 @@ AU-2 and AU-28 concern authorization. The repository is public: handle their det
 - [ ] **AU-28 (S, service) — Review record authorization on the phase-change route.** Detail: private.
 - [ ] **AU-29 (S, service) — Say what rejecting a badly formed plan date on write would break**, then decide: the
   service checks only the length of `start_date` and `target_date`.
+- [ ] **AU-104 (S, service; needs the maintainers) — Decide whether a guest may read its own identity.**
+  `guests::classify` has an arm that lets a guest `GET /api/whoami` or `/api/plans/whoami`, but no `/api/whoami`
+  route is mounted, and `/api/plans/whoami` is taken first by the plan branch, which denies it (`whoami` is not a
+  plan id). So a guest is denied both today, and no spec says what a guest may read. Either allow
+  `/api/plans/whoami` before the plan branch (the caller's own claims; spec it), or drop the dead arm. Found
+  2026-12-12 by a mutation test; the unit test pins today's denial.
 
 ## Older audits (OA-n), assessed 2026-12-04
 
@@ -4585,8 +4591,9 @@ own corrections.
   excluded by name in `.cargo/mutants.toml`, neither strictly equivalent (each says why no test can reach it). Shard 3/16 (387 mutants, 45 missed, 17 in the critical
   chain) likewise: one excluded as equivalent, and two guards and one match guard rewritten so their equivalent mutants
   no longer exist. Shard 4/16 (387 mutants, 50 missed, 15 in the roadmap import) likewise, with one filter rewritten
-  as a range. Shard 5/16 (387 mutants, 35 missed, 12 in EVM) likewise, with three equivalent pieces rewritten. Not
-  done: the other ten sixteenths (about 3,900 mutants)
+  as a range. Shard 5/16 (387 mutants, 35 missed, 12 in EVM) likewise, with three equivalent pieces rewritten. Shard 6/16
+  (387 mutants, 39 missed, 12 in frameworks) likewise; it found AU-104. Not done: the other nine sixteenths (about
+  3,500 mutants)
   have not been run or read; the jobs have not run in hosted CI.
 - [x] **OA-10 (S, service) — A withdrawn name can be erased from the event outbox.** Found by OA-4: each plan event
   carries the plan's name, and the outbox keeps every payload with no end date (an owner decision of 9 November, kept).

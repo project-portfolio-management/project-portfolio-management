@@ -262,8 +262,8 @@ pub fn pv_after(periods: &[Period], start: Date, t: i64) -> i64 {
             total += i128::from(p.planned_minor);
         } else {
             // Before the period (t at or below its offset) this is 0.
-            total +=
-                i128::from(p.planned_minor) * i128::from((t - offset).max(0)) / i128::from(len);
+            total += i128::from(p.planned_minor) * i128::from(t.saturating_sub(offset).max(0))
+                / i128::from(len);
         }
     }
     i64::try_from(total).unwrap_or(i64::MAX)

@@ -311,8 +311,8 @@ jobs:
     name: Matcher mutation test of the changed lines (cargo-mutants)
     # Mutates only the lines this push or pull request changed (`--in-diff`) and fails if a mutant survives: a
     # survivor is a change no test notices. Equivalent mutants are excluded, each with its reason, in the crate's
-    # .cargo/mutants.toml. The full suites run weekly in mutants.yml. The service joins once its scope is set
-    # (BENCHMARKS.md, "Mutation testing").
+    # .cargo/mutants.toml. The full suites run weekly in mutants.yml. The service's domain crate has its own job,
+    # `mutants-domain`, below (BENCHMARKS.md, "Mutation testing").
     runs-on: ubuntu-latest
     timeout-minutes: 40
     defaults:

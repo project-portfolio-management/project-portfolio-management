@@ -18,6 +18,10 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 12 December
 
+- **OA-7, from its review.** The matcher's `mutants` job comment still said the service would join later; it now names
+  `mutants-domain`. The weekly domain shards use `--sharding round-robin` (every eighth mutant each) rather than
+  consecutive ranges, which are whole files and so uneven in time. Checked: `zizmor --offline`, the pinned-actions
+  check. Recorded, not run: the whole `--test main` for 2ffa3875, which only added steps inside one test that passed.
 - **OA-7: mutation testing for the service's domain crate.** `ci.yml` gains `mutants-domain` (in `ci-ok`): it mutates
   the domain lines a push or pull request changed and fails on a survivor, as `mutants` does for the matcher.
   `mutants.yml` gains `domain`, every mutant weekly in eight shards with a report each. The service's

@@ -43,7 +43,7 @@ jobs:
 
   domain:
     # OA-7: the service's pure rules. About 6,200 mutants, too many for one job, so eight shards run side by side, each
-    # uploading its own report. Not yet measured end to end in CI; the timeout is a guess to be revisited after the
+    # uploading its own report. Round-robin: each shard takes every eighth mutant, so no shard holds the slowest files. Not yet measured end to end in CI; the timeout is a guess to be revisited after the
     # first run (BENCHMARKS.md, "Mutation testing").
     name: Domain crate, every mutant (shard ${{ matrix.shard }} of 8)
     runs-on: ubuntu-latest
@@ -66,7 +66,7 @@ jobs:
       - name: Every mutant of this shard
         env:
           SHARD: ${{ matrix.shard }}
-        run: cargo mutants --package project-portfolio-management-domain --shard "$SHARD/8" --jobs 2 --no-shuffle
+        run: cargo mutants --package project-portfolio-management-domain --shard "$SHARD/8" --sharding round-robin --jobs 2 --no-shuffle
       - name: Upload the report
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

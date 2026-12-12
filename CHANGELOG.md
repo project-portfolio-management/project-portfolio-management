@@ -18,6 +18,11 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 12 December
 
+- **From the review of 507dc154.** The schedule-health test is named for what it checks (the open critical task that
+  finishes last, not the first) and asserts the 595-day move; AU-106 says why the check fails (the pinned task does
+  not move, so the days between its predecessor and the pinned finish come off the delay; that task has no slack).
+  The shard 11/16 entry now says the monthly rewrite changes one answer, after a date in November 9999. The review
+  confirmed the other rewrites, the public roadmap tests and every new expected value. Not done: no other change.
 - **OA-7: shard 11/16's 67 survivors closed, and four more found once timeouts cleared; one question for the
   maintainers (AU-106).** New tests:
   - Public roadmap (shown outside the organisation): every title, text, phase, tag and detail limit admits its
@@ -26,14 +31,15 @@ It is pre-1.0; the first release cut from the root release workflow is
     the stale period is the default. Before, emptying its text or phase validator went unnoticed.
   - Schedule health: percentages round half up to one place; an "at most" share passes on its limit; float of
     exactly the threshold is not high; dates on the status date are valid; the critical path test adds its days to
-    the first open critical task; CPLI lists only negative float and its report adds up.
+    the open critical task that finishes last; CPLI lists only negative float and its report adds up.
   - Sandbox edit and lag limits, link placeholder ids and the critical path order; saved-view, RACI and completeness
     limits and rounding; product throughput at exactly four weeks back; the statement counter. `settings_env` now
     sets the register-required variable, and the register's "never enforced" mutant is excluded from the domain run
     for that reason.
 
-  Three behaviour-keeping rewrites: the monthly report schedule computes the next month directly (its loop always
-  moved a month before comparing, and December always has 31 days); schedule health takes the default CPM options
+  Three rewrites: the monthly report schedule computes the next month directly (its loop always moved a month before
+  comparing, and December always has 31 days), which keeps every answer but one: after a date in November 9999, it
+  now gives the December date instead of none (the old code looked up 1 January 10000, past the date range); schedule health takes the default CPM options
   (it never reads near-critical results) and drops a guard that `first` being set already implies.
 
   Found: when the last critical task is complete and pinned, schedule health's critical path test delays its open

@@ -4555,9 +4555,9 @@ AU-2 and AU-28 concern authorization. The repository is public: handle their det
   `.cargo/mutants.toml` excludes the dead arm's mutant, naming this item.
 - [ ] **AU-106 (S, service; needs the maintainers) — Decide which task schedule health's critical path test delays.**
   The test (DCMA check 12) adds days to "the last open critical task" and expects the finish to move by as many. When
-  the last critical task is complete and pinned (must finish on), its open predecessor is delayed instead, its slack
-  to the pinned finish absorbs part of the delay, and the check fails naming that predecessor though the network is
-  sound. Either pick the task that drives the finish (skipping complete ones), or say in the spec that a pinned
+  the last critical task is complete and pinned (must finish on), its open predecessor is delayed instead; the pinned
+  task does not move, so the days between the predecessor's finish and the pinned finish come off the delay, and the
+  check fails naming that predecessor though the network is sound. Either pick the task that drives the finish (skipping complete ones), or say in the spec that a pinned
   complete finish fails the check. Found 2026-12-12 while closing mutation survivors; behaviour unchanged, and a test
   pins it.
 

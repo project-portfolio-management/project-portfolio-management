@@ -1390,11 +1390,12 @@ mod tests {
     }
 
     #[test]
-    fn the_critical_path_test_adds_its_days_to_the_first_open_critical_task() {
+    fn the_critical_path_test_adds_its_days_to_the_open_critical_task_that_finishes_last() {
         let c = get(&chain().run(), "critical_path_test").clone();
         assert_eq!(c.count, 600, "the finish moves by exactly the delay");
-        // A completed last task is not picked: its open predecessor is (five days short of the pinned finish, so the
-        // finish moves 595 and the test fails on it).
+        // A completed last task is not picked: its open predecessor is. The pinned task does not move, so the five days
+        // between the predecessor's finish and the pinned finish come off the delay: the finish moves 595 and the test
+        // fails on the predecessor (AU-106).
         let mut n = chain();
         n.tasks[3].complete = true;
         n.nodes[3].constraint = Some(crate::cpm::Constraint {
@@ -1402,7 +1403,8 @@ mod tests {
             date: d(2026, 10, 30),
         });
         let c = get(&n.run(), "critical_path_test").clone();
-        assert_eq!(c.offenders, vec![id(3)], "moved {}", c.count); // Two critical tasks finish together: the first in input order is picked, and its pin swallows the delay.
+        assert_eq!((c.count, c.offenders), (595, vec![id(3)]));
+        // Two critical tasks finish together: the first in input order is picked, and its pin swallows the delay.
         let mut n = Net {
             tasks: vec![task(1), task(2)],
             nodes: vec![node(1, 5, true), node(2, 5, true)],

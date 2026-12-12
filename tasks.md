@@ -4560,6 +4560,19 @@ AU-2 and AU-28 concern authorization. The repository is public: handle their det
   check fails naming that predecessor though the network is sound. Either pick the task that drives the finish (skipping complete ones), or say in the spec that a pinned
   complete finish fails the check. Found 2026-12-12 while closing mutation survivors; behaviour unchanged, and a test
   pins it.
+- [ ] **AU-108 (S, service; needs the maintainers) — Decide how payback counts a recovery inside the last outflow's
+  period.** `viability::payback_of` looks for the running total crossing zero only in a period after the last
+  outflow. When the money comes back in the same period as the last outflow, for example
+  `assess(&[(0, -100), (0, 150)], 0, Some(5))`, no crossing is found and payback is `None`: the NPV is 50, but the
+  verdict is `too_slow`. A later inflow does not help either, because the total is then at or above zero, not below
+  it. One mutant (`before < 0` to `<=`) is left open on this. The spec says payback is "in whole periods and basis
+  points of the next" and does not say how to count a recovery in that period: zero periods, or nothing.
+  Found 2026-12-12 by the mutation work of shard 15/16; behaviour unchanged.
+- [ ] **AU-109 (S, service; needs the maintainers) — Decide whether the ROI's measured share counts points or
+  value.** `value::roi`'s `measured_share_basis_points` is the share of value points that are `measured`. The spec
+  says it shows "how much of itself was measured", which reads as a share of value. An existing test has 1.5 m measured
+  out of 2 m, which is 75 % by value, but the field reports 50 %. Either weight it by amount, or say in the spec and
+  the API document that it counts points. Found 2026-12-12; behaviour unchanged.
 - [ ] **AU-107 (S, service, security) — Refuse IPv6 forms that carry an IPv4 address in the outbound address guard.**
   `sinks::ip_is_public` refuses IPv4-mapped addresses (`::ffff:a.b.c.d`) whose IPv4 part is not public, but it calls
   the deprecated IPv4-compatible form (`::10.0.0.1`) public, and it does not check 6to4 (`2002::/16`, which carries
@@ -4622,8 +4635,9 @@ own corrections.
   four more once timeouts cleared); it found AU-106. Shard 12/16 (385, 102 missed, 98 of them the
   schedule risk samplers no test checked against their theory; closed). Shard 13/16 (384, 53 missed: 21 in the outbound
   address guard and 10 in pseudonyms; closed). Shard 14/16 (384, 71 missed: 41 in the tracker
-  importers; closed, with 13 more in the same files). Not done: the last sixteenth (about 385 mutants)
-  have not been run or read; the jobs have not run in hosted CI.
+  importers; closed, with 13 more in the same files). Shard 15/16 (370, 48 missed; closed but one, which
+  waits on AU-108). Every shard has now been run and read once. Not done: one viability survivor stays open until
+  AU-108 is decided; the weekly job's later runs have not been read; the jobs have not run in hosted CI.
 - [x] **OA-10 (S, service) — A withdrawn name can be erased from the event outbox.** Found by OA-4: each plan event
   carries the plan's name, and the outbox keeps every payload with no end date (an owner decision of 9 November, kept).
   Done 2026-12-11: `task outbox_erase key:<pid> text:<words>` lists that record's events holding the text and, with

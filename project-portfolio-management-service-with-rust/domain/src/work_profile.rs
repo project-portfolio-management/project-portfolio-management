@@ -110,8 +110,8 @@ pub fn weights(contour: &Contour, days: usize) -> Vec<i64> {
             Contour::Turtle => (i + 1).min((d / 4).max(1)).min(d - i),
             Contour::Custom(w) => {
                 let k = i64::try_from(w.len()).unwrap_or(1);
-                let ix = usize::try_from(i * k / d).unwrap_or(0).min(w.len() - 1);
-                w[ix]
+                // i < d, so i * k / d < k: always an index of w.
+                w[usize::try_from(i * k / d).unwrap_or(0)]
             }
         })
         .collect()
@@ -329,6 +329,18 @@ mod tests {
                 .contains("needs its weights")
         );
         assert!(parse("custom", Some(&vec![1; 41])).is_err());
+        let mut forty = vec![0; 40];
+        forty[0] = 100;
+        assert!(parse("custom", Some(&forty)).is_ok());
+        forty.push(0);
+        assert_eq!(
+            parse("custom", Some(&forty)).unwrap_err(),
+            "a custom contour has 1 to 40 weights"
+        );
+        assert_eq!(
+            parse("custom", Some(&[])).unwrap_err(),
+            "a custom contour has 1 to 40 weights"
+        );
         assert!(parse("wavy", None).is_err());
         for t in ["flat", "front_loaded", "back_loaded", "bell", "turtle"] {
             assert_eq!(parse(t, None).unwrap().token(), t);
@@ -365,6 +377,8 @@ mod tests {
         assert_eq!(spread(10, &[1, 1, 1]), vec![4, 3, 3]);
         // 100 over 1:2:3 is 16.67, 33.33, 50: the biggest remainder (the first, .67) gets the spare.
         assert_eq!(spread(100, &[1, 2, 3]), vec![17, 33, 50]);
+        // 10 over 1:3 is 2.5 and 7.5: equal remainders, so the earlier day gets the spare.
+        assert_eq!(spread(10, &[1, 3]), vec![3, 7]);
         assert_eq!(spread(5, &[0, 0]), vec![0, 0]);
         assert_eq!(spread(0, &[1, 1]), vec![0, 0]);
     }
@@ -442,7 +456,16 @@ mod tests {
         );
         assert!(periods(d(2026, 10, 1), d(2027, 6, 1), Grain::Day).is_err());
         assert!(periods(d(2026, 10, 2), d(2026, 10, 1), Grain::Day).is_err());
+        assert_eq!(
+            periods(d(2026, 10, 5), d(2026, 10, 5), Grain::Day),
+            Ok(vec![Period {
+                from: d(2026, 10, 5),
+                to: d(2026, 10, 5)
+            }])
+        );
+        assert_eq!(Grain::parse("day"), Some(Grain::Day));
         assert_eq!(Grain::parse("week"), Some(Grain::Week));
+        assert_eq!(Grain::parse("month"), Some(Grain::Month));
         assert_eq!(Grain::parse("year"), None);
     }
 }

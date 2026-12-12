@@ -386,6 +386,34 @@ mod tests {
         assert_eq!(Method::parse(None), Method::Asserted);
     }
 
+    /// Each method parses from its wire token and writes it back unchanged.
+    #[test]
+    fn each_method_round_trips_through_its_wire_token() {
+        assert_eq!(Method::parse(Some(" Estimated ")), Method::Estimated);
+        assert_eq!(Method::Measured.token(), "measured");
+        assert_eq!(Method::Estimated.token(), "estimated");
+        assert_eq!(Method::Asserted.token(), "asserted");
+        for m in [Method::Measured, Method::Estimated, Method::Asserted] {
+            assert_eq!(Method::parse(Some(m.token())), m);
+        }
+    }
+
+    /// The measured share counts only measured points.
+    #[test]
+    fn the_measured_share_counts_only_measured_points() {
+        let r = roi_of(
+            &[
+                value(100, Method::Measured),
+                value(100, Method::Asserted),
+                value(100, Method::Estimated),
+            ],
+            200,
+        );
+        // (300 - 200) / 200 = 0.5 = 5000 bp; 1 measured of 3 = 10000 / 3 = 3333 bp.
+        assert_eq!(r.basis_points, Some(5_000));
+        assert_eq!(r.measured_share_basis_points, Some(3_333));
+    }
+
     /// Value Realization Rate counts **initiatives**, and refuses an
     /// empty denominator.
     #[test]
@@ -410,6 +438,9 @@ mod tests {
         assert_eq!(percentile(&days, 5_000), Some(30));
         assert_eq!(percentile(&days, 8_500), Some(100));
         assert_eq!(percentile(&[], 5_000), None);
+        // P100: nearest rank ceil(1.00 * 5) = 5, the largest value; P0 is the smallest.
+        assert_eq!(percentile(&days, 10_000), Some(100));
+        assert_eq!(percentile(&days, 0), Some(10));
         // Every answer is a member of the input.
         assert!(days.contains(&percentile(&days, 5_000).unwrap()));
     }

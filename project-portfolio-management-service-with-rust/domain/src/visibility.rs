@@ -360,6 +360,7 @@ mod tests {
         assert_eq!(parse_flex_date("2024-02", true), Some(date(2024, 2, 29)));
         assert_eq!(parse_flex_date("2026", false), Some(date(2026, 1, 1)));
         assert_eq!(parse_flex_date("2026", true), Some(date(2026, 12, 31)));
+        assert_eq!(parse_flex_date("2026-12", true), Some(date(2026, 12, 31)));
         assert_eq!(parse_flex_date("someday", true), None);
         assert_eq!(parse_flex_date("2026-13", true), None);
     }
@@ -425,6 +426,8 @@ mod tests {
         assert!(violations(&items_ok, &[edge(pid(1), pid(2), 5)]).is_empty());
         // Lag pushes earliest start past the actual start ⇒ violation.
         assert_eq!(violations(&items_ok, &[edge(pid(1), pid(2), 15)]).len(), 1);
+        // Starting on the earliest start itself is no violation.
+        assert!(violations(&items_ok, &[edge(pid(1), pid(2), 10)]).is_empty());
         // Undated endpoint ⇒ skipped.
         assert!(violations(&items, &[edge(pid(1), pid(3), 0)]).is_empty());
     }
@@ -506,6 +509,55 @@ mod tests {
         );
     }
 
+    /// Durations are inclusive and reversed dates count 0; a successor or tie
+    /// adds to a chain only when it makes it strictly longer; an own duration
+    /// and a lag add.
+    #[test]
+    fn critical_path_edges_and_ties() {
+        let item = |n, s: Option<(i32, u32, u32)>, e: Option<(i32, u32, u32)>| ScheduleItem {
+            pid: pid(n),
+            start: s.map(|s| date(s.0, s.1, s.2)),
+            end: e.map(|e| date(e.0, e.1, e.2)),
+        };
+        let edge = |p, s, lag| ScheduleEdge {
+            pid: pid(99),
+            predecessor: pid(p),
+            successor: pid(s),
+            lag_days: lag,
+            kind: crate::cpm::Kind::Fs,
+        };
+        let day = Some((2026, 1, 1));
+        // One one-day item is a path of one; one undated item is no path.
+        assert_eq!(critical_path(&[item(1, day, day)], &[]), vec![pid(1)]);
+        assert!(critical_path(&[item(1, None, None)], &[]).is_empty());
+        // An undated successor adds nothing, so it is not on the path.
+        let pair = [item(1, day, day), item(2, None, None)];
+        assert_eq!(critical_path(&pair, &[edge(1, 2, 0)]), vec![pid(1)]);
+        // a(10d) → b(5d) is 15 days, longer than a alone.
+        let ab = [
+            item(1, Some((2026, 1, 1)), Some((2026, 1, 10))),
+            item(2, Some((2026, 1, 11)), Some((2026, 1, 15))),
+        ];
+        assert_eq!(critical_path(&ab, &[edge(1, 2, 0)]), vec![pid(1), pid(2)]);
+        // a(10d) + 2d lag + b(10d) is 22 days, shorter than c(25d).
+        let abc = [
+            item(1, Some((2026, 1, 1)), Some((2026, 1, 10))),
+            item(2, Some((2026, 1, 13)), Some((2026, 1, 22))),
+            item(3, Some((2026, 3, 1)), Some((2026, 3, 25))),
+        ];
+        assert_eq!(critical_path(&abc, &[edge(1, 2, 2)]), vec![pid(3)]);
+        // x(1d) → r(reversed, 0d) → y(5d) is 6 days.
+        let rev = [
+            item(1, day, day),
+            item(2, Some((2026, 1, 20)), Some((2026, 1, 10))),
+            item(3, Some((2026, 2, 1)), Some((2026, 2, 5))),
+        ];
+        assert_eq!(
+            critical_path(&rev, &[edge(1, 2, 0), edge(2, 3, 0)]),
+            vec![pid(1), pid(2), pid(3)]
+        );
+    }
+
     /// RAG: red beats amber beats green; finished items don't go red
     /// on a past target.
     #[test]
@@ -528,6 +580,7 @@ mod tests {
             rag(true, Some(date(2026, 7, 1)), today, 0, 0, false, false),
             "green"
         );
+        assert_eq!(rag(false, Some(today), today, 0, 0, false, false), "green");
         assert_eq!(rag(false, None, today, 1, 0, false, false), "red");
         assert_eq!(rag(false, None, today, 0, 0, true, false), "red");
     }

@@ -122,7 +122,8 @@ fn payback_of(flows: &[Flow], rate_bp: u32, last_out: u32) -> Option<Payback> {
         let value = present_value(f.amount_minor, f.period, rate_bp)?;
         let before = total;
         total += value;
-        if before < 0 && total >= 0 && value > 0 && f.period > last_out {
+        // `before < 0 <= total` makes `value` positive.
+        if before < 0 && total >= 0 && f.period > last_out {
             return crossing(before, value, f.period, last_out);
         }
     }
@@ -134,13 +135,11 @@ fn payback_of(flows: &[Flow], rate_bp: u32, last_out: u32) -> Option<Payback> {
 pub fn assess(flows: &[Flow], rate_bp: u32, max_payback_periods: Option<u32>) -> Viability {
     let investment: i128 = flows
         .iter()
-        .filter(|f| f.amount_minor < 0)
-        .map(|f| -i128::from(f.amount_minor))
+        .map(|f| -i128::from(f.amount_minor.min(0)))
         .sum();
     let benefit: i128 = flows
         .iter()
-        .filter(|f| f.amount_minor > 0)
-        .map(|f| i128::from(f.amount_minor))
+        .map(|f| i128::from(f.amount_minor.max(0)))
         .sum();
     let to_i64 = |n: i128| i64::try_from(n).ok();
     let absent_result = |absent: Absent, verdict: Verdict| Viability {
@@ -283,6 +282,70 @@ mod tests {
         let v = assess(&[flow(0, -1), flow(MAX_PERIODS + 1, 5)], 100, None);
         assert_eq!(v.absent, Some(Absent::OutOfRange));
         assert_eq!(v.verdict, Verdict::Unmeasured);
+    }
+
+    #[test]
+    fn present_value_rounds_half_away_from_zero_each_period() {
+        // 100 / 1.1 = 90.909, rounds to 91; -100 / 1.1 = -90.909, rounds to -91.
+        assert_eq!(present_value(100, 1, 1_000), Some(91));
+        assert_eq!(present_value(-100, 1, 1_000), Some(-91));
+        // Two periods, rounded each step: 91 / 1.1 = 82.727, so 83; and -83.
+        assert_eq!(present_value(100, 2, 1_000), Some(83));
+        assert_eq!(present_value(-100, 2, 1_000), Some(-83));
+        assert_eq!(present_value(-100, 0, 1_000), Some(-100));
+    }
+
+    #[test]
+    fn a_flow_at_the_period_limit_is_in_range() {
+        let v = assess(&[flow(0, -1), flow(MAX_PERIODS, 5)], 0, None);
+        // Undiscounted: 5 - 1 = 4.
+        assert_eq!(v.absent, None);
+        assert_eq!(v.npv_minor, Some(4));
+    }
+
+    #[test]
+    fn a_zero_flow_is_not_an_outflow_for_payback() {
+        // Payback after period 0: 100 needed of the 150 in period 1, 100 / 150 = 0.6666 periods.
+        let v = assess(&[flow(0, -100), flow(1, 150), flow(3, 0)], 0, None);
+        assert_eq!(
+            v.payback,
+            Some(Payback {
+                periods: 0,
+                fraction_bp: 6_666
+            })
+        );
+    }
+
+    #[test]
+    fn a_last_outflow_period_that_nets_below_zero_is_not_payback() {
+        // Period 0 nets -100 + 100 - 50 = -50; period 1 brings 100, so 50 / 100 = 0.5 periods after period 0.
+        let flows = [flow(0, -100), flow(0, 100), flow(0, -50), flow(1, 100)];
+        assert_eq!(
+            assess(&flows, 0, None).payback,
+            Some(Payback {
+                periods: 0,
+                fraction_bp: 5_000
+            })
+        );
+    }
+
+    #[test]
+    fn a_payback_at_the_limit_is_within_only_with_no_fraction_left() {
+        // Payback 1 + 400 / 600 = 1.6666 periods; NPV at 0 percent is 200.
+        let late = [flow(0, -1000), flow(1, 600), flow(2, 600)];
+        assert_eq!(assess(&late, 0, Some(1)).verdict, Verdict::TooSlow);
+        assert_eq!(assess(&late, 0, Some(2)).verdict, Verdict::Viable);
+        // Payback 1 + 1 / 20000 periods, under a basis point: { 1, 0 }, so a limit of 1 holds.
+        let exact = [flow(0, -1), flow(2, 20_000)];
+        let v = assess(&exact, 0, Some(1));
+        assert_eq!(
+            v.payback,
+            Some(Payback {
+                periods: 1,
+                fraction_bp: 0
+            })
+        );
+        assert_eq!(v.verdict, Verdict::Viable);
     }
 
     #[test]

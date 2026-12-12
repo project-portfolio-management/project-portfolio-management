@@ -4,7 +4,7 @@
 
 use project_portfolio_management::{
     cutover, deescalation, deployment_moves, effort, financial_year, modules,
-    register_completeness, start_control,
+    register_completeness, start_control, working_time,
 };
 
 #[test]
@@ -27,6 +27,11 @@ fn each_domain_setting_is_read_from_its_own_variable() {
             ("PROJECT_PORTFOLIO_MANAGEMENT_CUTOVER_COSIGNERS", "dpo"),
             ("PROJECT_PORTFOLIO_MANAGEMENT_REGISTER_REQUIRED", "yes"),
             ("PROJECT_PORTFOLIO_MANAGEMENT_WIP_LIMIT", "12"),
+            ("PROJECT_PORTFOLIO_MANAGEMENT_MINUTES_PER_DAY", "450"),
+            (
+                "PROJECT_PORTFOLIO_MANAGEMENT_DEFAULT_WORKING_WEEK",
+                "0111110",
+            ),
             (
                 "PROJECT_PORTFOLIO_MANAGEMENT_DEPLOYMENT_APPROVER",
                 "role:cso",
@@ -43,6 +48,8 @@ fn each_domain_setting_is_read_from_its_own_variable() {
     assert_eq!(cutover::required_roles(), ["dpo"]);
     assert!(register_completeness::enforced());
     assert_eq!(start_control::limit(), (Some(12), false));
+    assert_eq!(working_time::minutes_per_day(), 450);
+    assert_eq!(working_time::working_week(), "0111110");
     assert_eq!(
         deployment_moves::default_approver().as_deref(),
         Some("role:cso")

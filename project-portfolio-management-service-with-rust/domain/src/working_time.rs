@@ -69,4 +69,15 @@ mod tests {
             assert_eq!(parse_working_week(Some(bad)), "1111100", "{bad}");
         }
     }
+
+    /// The deployment readers give the defaults when their variables are unset (only that case is testable here).
+    #[test]
+    fn the_readers_give_the_defaults_when_unset() {
+        if std::env::var_os(MINUTES_PER_DAY_VAR).is_none() {
+            assert_eq!(minutes_per_day(), 480);
+        }
+        if std::env::var_os(WORKING_WEEK_VAR).is_none() {
+            assert_eq!(working_week(), "1111100");
+        }
+    }
 }

@@ -18,6 +18,44 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 12 December
 
+- **OA-7: shard 15/16's 48 survivors closed, but one. Every shard has now been run and read.**
+  - **Value and viability (22 of 23).** New tests are checked against hand-computed values:
+    - present value rounding half away from zero at each period;
+    - payback inside the last outflow period and at the owner's limit;
+    - a zero flow, which is not an outflow;
+    - a flow at the period limit;
+    - each evidence method's wire token;
+    - the measured share;
+    - P0 and P100.
+
+    Two rewrites keep behaviour the same:
+    - investment and benefit sum `min(0)` and `max(0)`;
+    - payback drops `value > 0`, which its other two conditions imply.
+
+    The one left open (`before < 0` to `<=` in `payback_of`) is tied to a gap now recorded as AU-108: a recovery
+    inside the last outflow's period finds no payback. The mutation work found three more possible faults:
+    - **Time to value's percentile** uses `floor(p × n)` where the spec and the other two percentile functions use
+      nearest-rank, `ceil(p × n)`.
+    - **An exact payback** reads as 0 periods and 9,999 basis points, not as 1 period and 0.
+    - **The measured share** counts points, though the spec reads as a share of value (AU-109).
+
+    The first two are fixed in the next commit, and the third waits for the maintainers.
+  - **Visibility, work profile and working time (25).** New tests cover:
+    - the last day of December;
+    - a successor starting exactly at its lag;
+    - an item due today;
+    - the edges and ties of the critical path;
+    - the custom contour's 40-weight limit;
+    - the order the remainder is spread in;
+    - every grain;
+    - a one-day window.
+
+    A work-profile index bound that could never bind is removed. `settings_env` checks the working-day and
+    working-week variables.
+
+  Checked: clippy, fmt, the workspace's lib tests, `--test main` and `cargo mutants` on the five files: 1 missed,
+  the AU-108 mutant. Not done: AU-108 and AU-109, which wait for the maintainers. The database suites were not re-run,
+  because only the domain crate and one DB-free test changed.
 - **OA-7: shard 14/16's 71 survivors closed, and 13 more in the same files.**
   - **Tracker import (Jira, Asana and CSV, 41 survivors).** New tests cover:
     - a file of exactly the byte limit;

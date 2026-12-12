@@ -5339,7 +5339,7 @@ export const PAGES_KO: Record<PageKey, string> = {
   "p.cutover.sig_caption": "제공된 서명",
   "p.cutover.col_role": "역할",
   "p.cutover.col_signed_at": "서명 시각",
-  "p.cutover.col_digest": "증거 다이제스트",
+  "p.cutover.col_digest": "증거 지문",
   "p.cutover.col_state": "상태",
   "p.cutover.sig_current": "최신",
   "p.cutover.sig_stale": "만료됨: 이후 증거가 변경됨",
@@ -5770,8 +5770,11 @@ export const PAGES_KO: Record<PageKey, string> = {
   "p.director_pack.c_decision": "결정",
   "p.director_pack.c_decided_on": "결정일",
   "p.director_pack.c_signatures": "서명",
-  "p.director_pack.co_sig": "{role}, {at}, 증거 {digest}",
-  "p.director_pack.co_sig_stale": "{role}, {at}, 증거 {digest} (만료됨)",
+  "p.director_pack.co_sig": "{role}, {at}, 증거 지문 {digest}",
+  "p.director_pack.co_sig_stale":
+    "{role}, {at}, 증거 지문 {digest} (만료됨: 증거 변경 전에 서명됨)",
+  "p.director_pack.co_sig_note":
+    "각 서명은 증거 지문의 앞부분 문자를 보여 줍니다. 같은 코드는 같은 증거를 뜻합니다. 만료된 서명은 결정의 근거가 된 증거가 바뀌기 전에 한 것입니다.",
   "p.director_pack.co_sig_none": "없음",
   "p.director_pack.s_outcomes": "성과와 에스컬레이션 완화",
   "p.director_pack.oc_note":

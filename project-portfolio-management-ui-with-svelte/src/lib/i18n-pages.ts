@@ -5376,7 +5376,7 @@ export const PAGES_EN = {
   "p.cutover.sig_caption": "Signatures given",
   "p.cutover.col_role": "Role",
   "p.cutover.col_signed_at": "Signed at",
-  "p.cutover.col_digest": "Evidence digest",
+  "p.cutover.col_digest": "Evidence fingerprint",
   "p.cutover.col_state": "State",
   "p.cutover.sig_current": "current",
   "p.cutover.sig_stale": "stale: the evidence changed since",
@@ -5811,8 +5811,11 @@ export const PAGES_EN = {
   "p.director_pack.c_decision": "Decision",
   "p.director_pack.c_decided_on": "Decided on",
   "p.director_pack.c_signatures": "Signatures",
-  "p.director_pack.co_sig": "{role}, {at}, evidence {digest}",
-  "p.director_pack.co_sig_stale": "{role}, {at}, evidence {digest} (stale)",
+  "p.director_pack.co_sig": "{role}, {at}, evidence fingerprint {digest}",
+  "p.director_pack.co_sig_stale":
+    "{role}, {at}, evidence fingerprint {digest} (stale: signed before the evidence changed)",
+  "p.director_pack.co_sig_note":
+    "Each signature shows the first characters of its evidence's fingerprint: matching codes mean the same evidence. A stale one was given before the evidence the decision was taken on changed.",
   "p.director_pack.co_sig_none": "none",
   "p.director_pack.s_outcomes": "Outcomes and de-escalation",
   "p.director_pack.oc_note":

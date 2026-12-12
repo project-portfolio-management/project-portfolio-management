@@ -6017,8 +6017,11 @@ export const PAGES_ES: Record<PageKey, string> = {
   "p.director_pack.c_decision": "Decisión",
   "p.director_pack.c_decided_on": "Decidida el",
   "p.director_pack.c_signatures": "Firmas",
-  "p.director_pack.co_sig": "{role}, {at}, evidencia {digest}",
-  "p.director_pack.co_sig_stale": "{role}, {at}, evidencia {digest} (caducada)",
+  "p.director_pack.co_sig": "{role}, {at}, huella de la evidencia {digest}",
+  "p.director_pack.co_sig_stale":
+    "{role}, {at}, huella de la evidencia {digest} (caducada: firmada antes de que cambiara la evidencia)",
+  "p.director_pack.co_sig_note":
+    "Cada firma muestra los primeros caracteres de la huella de su evidencia: códigos iguales significan la misma evidencia. Caducada: dada antes de que cambiara la evidencia sobre la que se tomó la decisión.",
   "p.director_pack.co_sig_none": "ninguna",
   "p.director_pack.s_outcomes": "Resultados y desescalado",
   "p.director_pack.oc_note":

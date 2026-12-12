@@ -5493,7 +5493,7 @@ export const PAGES_CY: Record<PageKey, string> = {
   "p.cutover.sig_caption": "Llofnodion a roddwyd",
   "p.cutover.col_role": "Rôl",
   "p.cutover.col_signed_at": "Llofnodwyd am",
-  "p.cutover.col_digest": "Crynodeb y dystiolaeth",
+  "p.cutover.col_digest": "Ôl bys y dystiolaeth",
   "p.cutover.col_state": "Cyflwr",
   "p.cutover.sig_current": "cyfredol",
   "p.cutover.sig_stale": "hen: mae'r dystiolaeth wedi newid ers hynny",
@@ -5938,8 +5938,11 @@ export const PAGES_CY: Record<PageKey, string> = {
   "p.director_pack.c_decision": "Penderfyniad",
   "p.director_pack.c_decided_on": "Penderfynwyd ar",
   "p.director_pack.c_signatures": "Llofnodion",
-  "p.director_pack.co_sig": "{role}, {at}, tystiolaeth {digest}",
-  "p.director_pack.co_sig_stale": "{role}, {at}, tystiolaeth {digest} (hen)",
+  "p.director_pack.co_sig": "{role}, {at}, ôl bys y dystiolaeth {digest}",
+  "p.director_pack.co_sig_stale":
+    "{role}, {at}, ôl bys y dystiolaeth {digest} (hen: llofnodwyd cyn i'r dystiolaeth newid)",
+  "p.director_pack.co_sig_note":
+    "Mae pob llofnod yn dangos nodau cyntaf ôl bys ei dystiolaeth: mae codau sy'n cyfateb yn golygu'r un dystiolaeth. Hen: fe'i rhoddwyd cyn i'r dystiolaeth y seiliwyd y penderfyniad arni newid.",
   "p.director_pack.co_sig_none": "dim",
   "p.director_pack.s_outcomes": "Canlyniadau a dad-ddwysáu",
   "p.director_pack.oc_note":

@@ -57,7 +57,7 @@ describe("signatureRows (OA-2)", () => {
         evidence_digest: "b".repeat(64),
         current: true,
       },
-      { role: "supplier" },
+      { role: "supplier", evidence_digest: null, current: null },
     ]);
     expect(rows.map((r) => r.state)).toEqual(["stale", "current", "unknown"]);
     expect(rows[0]?.digest).toBe("a".repeat(DIGEST_SHOWN));

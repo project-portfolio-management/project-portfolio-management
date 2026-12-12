@@ -56,7 +56,7 @@ export function signatureRows(
     role: string;
     signed_at?: string;
     evidence_digest?: string | null;
-    current?: boolean;
+    current?: boolean | null;
   }[],
 ): SignatureRow[] {
   return signed.map((s, i) => ({

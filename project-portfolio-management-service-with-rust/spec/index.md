@@ -1937,7 +1937,8 @@ A co-signature on a cutover decision (EX-6) attests to the criteria **as marked 
   signatures inside the transaction, and refuse unless it is still open. A go is validated against the digest it
   commits; `decided_evidence_digest` records it.
 - **Visible.** Each signature in the decision view shows `signed_at`, `evidence_digest` and `current` (whether it
-  matches the present marks); the decision shows `evidence_digest`. A go refused for stale signatures says which
+  matches the present marks; null for a signature given before digests were kept, which never counts); the decision
+  shows `evidence_digest`. A go refused for stale signatures says which
   roles ("co-signatures out of date, the evidence changed since: …").
 - **In the director pack (OA-2).** Each decided cutover in `cutover_decisions` carries `decided_evidence_digest` and
   `signatures`, oldest first: `role`, `signed_at`, `evidence_digest` and `current` (whether it is the digest the

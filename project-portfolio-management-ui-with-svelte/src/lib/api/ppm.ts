@@ -4388,8 +4388,8 @@ export interface CutoverDecision {
       signed_at?: string;
       /** Digest of the marked criteria it was given on; none when signed before EX-6a. */
       evidence_digest?: string | null;
-      /** Whether it is for the evidence as it stands now. */
-      current?: boolean;
+      /** Whether it is for the evidence as it stands now; null when signed before digests were kept. */
+      current?: boolean | null;
     }[];
     missing: string[];
   };

@@ -5245,7 +5245,7 @@ export const PAGES_AR: Record<PageKey, string> = {
   "p.cutover.sig_caption": "التوقيعات المقدمة",
   "p.cutover.col_role": "الدور",
   "p.cutover.col_signed_at": "وقت التوقيع",
-  "p.cutover.col_digest": "ملخص الأدلة",
+  "p.cutover.col_digest": "بصمة الأدلة",
   "p.cutover.col_state": "الحالة",
   "p.cutover.sig_current": "سارٍ",
   "p.cutover.sig_stale": "قديم: تغيّرت الأدلة منذ ذلك الحين",
@@ -5668,8 +5668,11 @@ export const PAGES_AR: Record<PageKey, string> = {
   "p.director_pack.c_decision": "القرار",
   "p.director_pack.c_decided_on": "تاريخ القرار",
   "p.director_pack.c_signatures": "التوقيعات",
-  "p.director_pack.co_sig": "{role}، {at}، الأدلة {digest}",
-  "p.director_pack.co_sig_stale": "{role}، {at}، الأدلة {digest} (قديم)",
+  "p.director_pack.co_sig": "{role}، {at}، بصمة الأدلة {digest}",
+  "p.director_pack.co_sig_stale":
+    "{role}، {at}، بصمة الأدلة {digest} (قديم: وُقّع قبل تغيّر الأدلة)",
+  "p.director_pack.co_sig_note":
+    "يعرض كل توقيع الأحرف الأولى من بصمة أدلته: الرموز المتطابقة تعني الأدلة نفسها. التوقيع القديم أُعطي قبل تغيّر الأدلة التي اتُّخذ القرار بناءً عليها.",
   "p.director_pack.co_sig_none": "لا شيء",
   "p.director_pack.s_outcomes": "النتائج وخفض التصعيد",
   "p.director_pack.oc_note":

@@ -18,6 +18,17 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 12 December
 
+- **OA-2 fixes from the UI review.** A signature from before evidence digests were kept read "stale" on the cutover
+  screen, which was untrue: the decision view now gives `current: null` for it, as the pack already did, the screen
+  shows "not recorded", and only a current signature is listed as signed. "Evidence digest" became "evidence
+  fingerprint", the pack's stale mark says "signed before the evidence changed", and a line under the pack's cutover
+  table says matching codes mean the same evidence (all 15 catalogues; the 14 translations machine-written and
+  unreviewed). The cutover browser test's older fixture now has the shape the service sends, and a new test covers a
+  signature without a digest. Recorded, not changed: the screen judges a signature against the evidence now and the
+  pack against the evidence decided on (the spec says both); the pack fields have no TypeScript type, as the pack body
+  never had one. Checked: clippy, the lib suite (1488), `organizations`, both database suites (329 and 124, the second
+  built after this service change), UI lint, check, vitest (1816) and the cutover and director-pack browser specs (25);
+  the whole Playwright run was not.
 - **OA-2: each cutover signature shown with its evidence.** The director pack's `cutover_decisions` now carries, per
   decided cutover, `decided_evidence_digest` and `signatures` (role, `signed_at`, `evidence_digest`, and `current`:
   whether it was given on the evidence the decision was taken on). The cutover screen lists every signature in a table

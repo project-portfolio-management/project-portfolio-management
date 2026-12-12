@@ -6039,8 +6039,11 @@ export const PAGES_FR: Record<PageKey, string> = {
   "p.director_pack.c_decision": "Décision",
   "p.director_pack.c_decided_on": "Décidé le",
   "p.director_pack.c_signatures": "Signatures recueillies",
-  "p.director_pack.co_sig": "{role}, {at}, preuves {digest}",
-  "p.director_pack.co_sig_stale": "{role}, {at}, preuves {digest} (périmée)",
+  "p.director_pack.co_sig": "{role}, {at}, empreinte des preuves {digest}",
+  "p.director_pack.co_sig_stale":
+    "{role}, {at}, empreinte des preuves {digest} (périmée : signée avant que les preuves changent)",
+  "p.director_pack.co_sig_note":
+    "Chaque signature montre les premiers caractères de l'empreinte de ses preuves : des codes identiques signifient les mêmes preuves. Périmée : donnée avant que changent les preuves sur lesquelles la décision a été prise.",
   "p.director_pack.co_sig_none": "aucune",
   "p.director_pack.s_outcomes": "Résultats et désescalade",
   "p.director_pack.oc_note":

@@ -945,6 +945,7 @@ export function buildPackView(
     "cutovers",
     [
       d.t(`${K}co_note`),
+      d.t(`${K}co_sig_note`),
       d.t(`${K}co_counts`, {
         go: numOrNull(cc.go) ?? 0,
         nogo: numOrNull(cc.no_go) ?? 0,

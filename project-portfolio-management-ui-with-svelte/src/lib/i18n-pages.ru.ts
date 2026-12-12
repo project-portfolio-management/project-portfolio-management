@@ -5619,7 +5619,7 @@ export const PAGES_RU: Record<PageKey, string> &
   "p.cutover.sig_caption": "Поставленные подписи",
   "p.cutover.col_role": "Роль",
   "p.cutover.col_signed_at": "Подписано",
-  "p.cutover.col_digest": "Дайджест доказательств",
+  "p.cutover.col_digest": "Отпечаток доказательств",
   "p.cutover.col_state": "Состояние",
   "p.cutover.sig_current": "актуальна",
   "p.cutover.sig_stale": "устарела: доказательства с тех пор изменились",
@@ -6069,9 +6069,11 @@ export const PAGES_RU: Record<PageKey, string> &
   "p.director_pack.c_decision": "Решение",
   "p.director_pack.c_decided_on": "Решено",
   "p.director_pack.c_signatures": "Подписи",
-  "p.director_pack.co_sig": "{role}, {at}, доказательства {digest}",
+  "p.director_pack.co_sig": "{role}, {at}, отпечаток доказательств {digest}",
   "p.director_pack.co_sig_stale":
-    "{role}, {at}, доказательства {digest} (устарела)",
+    "{role}, {at}, отпечаток доказательств {digest} (устарела: подписана до изменения доказательств)",
+  "p.director_pack.co_sig_note":
+    "Каждая подпись показывает первые символы отпечатка её доказательств: одинаковые коды означают одни и те же доказательства. Устаревшая подпись поставлена до изменения доказательств, на которых основано решение.",
   "p.director_pack.co_sig_none": "нет",
   "p.director_pack.s_outcomes": "Результаты и деэскалация",
   "p.director_pack.oc_note":

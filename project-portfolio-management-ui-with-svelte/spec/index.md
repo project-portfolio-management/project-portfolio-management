@@ -2437,10 +2437,11 @@ already carried `funding_allocation_pid`. `src/lib/ledger-actions.ts` holds the 
 ## Each cutover signature shown with its evidence (OA-2)
 
 `/plans/[pid]/cutover` lists every co-signature of a decision in a table: the role, when it was signed (date and time
-in the reader's zone), the first 12 characters of its evidence digest, and whether it is for the evidence as it stands
+in the reader's zone), the first 12 characters of its evidence fingerprint (the digest, named in plain words), and whether it is for the evidence as it stands
 (current, a dot), was given before the evidence changed (stale, a triangle) or was signed before digests were kept (not
-recorded). The director pack's cutover table gains a "Signatures" column with the same facts per signature, the stale
-ones marked. `signatureRows` in `src/lib/cutover-view.ts` holds the rules. Tests: `tests/unit/cutover-view.test.ts`,
+recorded; only a current one is listed as signed). The director pack's cutover table gains a "Signatures" column with
+the same facts per signature, the stale ones marked "stale: signed before the evidence changed", and a line saying that
+matching codes mean the same evidence and that the pack's stale is against the evidence the decision was taken on. `signatureRows` in `src/lib/cutover-view.ts` holds the rules. Tests: `tests/unit/cutover-view.test.ts`,
 `tests/unit/pack-view.test.ts`, `tests/e2e/cutover.spec.ts` (axe in every locale). The new strings in the 14 other
 catalogues are machine-written and unreviewed.
 

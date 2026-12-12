@@ -5258,7 +5258,7 @@ export const PAGES_HI: Record<PageKey, string> = {
   "p.cutover.sig_caption": "दिए गए हस्ताक्षर",
   "p.cutover.col_role": "भूमिका",
   "p.cutover.col_signed_at": "हस्ताक्षर का समय",
-  "p.cutover.col_digest": "साक्ष्य डाइजेस्ट",
+  "p.cutover.col_digest": "साक्ष्य फ़िंगरप्रिंट",
   "p.cutover.col_state": "स्थिति",
   "p.cutover.sig_current": "वर्तमान",
   "p.cutover.sig_stale": "पुराना: तब से साक्ष्य बदल गया है",
@@ -5687,8 +5687,11 @@ export const PAGES_HI: Record<PageKey, string> = {
   "p.director_pack.c_decision": "निर्णय",
   "p.director_pack.c_decided_on": "निर्णय तिथि",
   "p.director_pack.c_signatures": "हस्ताक्षर",
-  "p.director_pack.co_sig": "{role}, {at}, साक्ष्य {digest}",
-  "p.director_pack.co_sig_stale": "{role}, {at}, साक्ष्य {digest} (पुराना)",
+  "p.director_pack.co_sig": "{role}, {at}, साक्ष्य फ़िंगरप्रिंट {digest}",
+  "p.director_pack.co_sig_stale":
+    "{role}, {at}, साक्ष्य फ़िंगरप्रिंट {digest} (पुराना: साक्ष्य बदलने से पहले हस्ताक्षरित)",
+  "p.director_pack.co_sig_note":
+    "हर हस्ताक्षर अपने साक्ष्य के फ़िंगरप्रिंट के पहले अक्षर दिखाता है: मेल खाते कोड का अर्थ है वही साक्ष्य। पुराना यानी निर्णय जिस साक्ष्य पर लिया गया, उसके बदलने से पहले दिया गया।",
   "p.director_pack.co_sig_none": "कोई नहीं",
   "p.director_pack.s_outcomes": "परिणाम और डी-एस्केलेशन",
   "p.director_pack.oc_note":

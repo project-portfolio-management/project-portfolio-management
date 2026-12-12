@@ -5427,7 +5427,7 @@ export const PAGES_JA: Record<PageKey, string> = {
   "p.cutover.sig_caption": "付与された署名",
   "p.cutover.col_role": "役割",
   "p.cutover.col_signed_at": "署名日時",
-  "p.cutover.col_digest": "証拠ダイジェスト",
+  "p.cutover.col_digest": "証拠の指紋",
   "p.cutover.col_state": "状態",
   "p.cutover.sig_current": "最新",
   "p.cutover.sig_stale": "古い：その後証拠が変更されました",
@@ -5864,8 +5864,11 @@ export const PAGES_JA: Record<PageKey, string> = {
   "p.director_pack.c_decision": "決定",
   "p.director_pack.c_decided_on": "決定日",
   "p.director_pack.c_signatures": "署名",
-  "p.director_pack.co_sig": "{role}、{at}、証拠 {digest}",
-  "p.director_pack.co_sig_stale": "{role}、{at}、証拠 {digest}（古い）",
+  "p.director_pack.co_sig": "{role}、{at}、証拠の指紋 {digest}",
+  "p.director_pack.co_sig_stale":
+    "{role}、{at}、証拠の指紋 {digest}（古い：証拠の変更前に署名）",
+  "p.director_pack.co_sig_note":
+    "各署名には証拠の指紋の先頭の文字が表示されます。同じコードは同じ証拠を意味します。古い署名は、決定の根拠となった証拠が変更される前に行われたものです。",
   "p.director_pack.co_sig_none": "なし",
   "p.director_pack.s_outcomes": "成果とエスカレーション解除",
   "p.director_pack.oc_note":

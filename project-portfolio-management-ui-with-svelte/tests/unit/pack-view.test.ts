@@ -169,8 +169,9 @@ describe("the director pack view", () => {
       "2.50",
       // OA-2: a cutover's signatures, with a short digest and the stale one marked.
       "accountable_professional_lead",
-      "evidence 0123456789ab (stale)",
-      "evidence fedcba987654",
+      "evidence fingerprint 0123456789ab (stale: signed before the evidence changed)",
+      "evidence fingerprint fedcba987654",
+      "matching codes mean the same evidence",
     ]) {
       expect(text, needle).toContain(needle);
     }

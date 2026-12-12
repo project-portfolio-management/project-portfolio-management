@@ -138,7 +138,7 @@ fn view(d: &decisions::Model, c: &[criteria::Model], s: &[cosigs::Model]) -> Val
         "evidence_digest": digest, "decided_evidence_digest": d.decided_evidence_digest,
         "criteria": c.iter().map(|x| json!({ "n": x.position, "criterion": x.criterion, "met": x.met, "evidence": x.evidence, "marked_on": x.marked_on })).collect::<Vec<_>>(),
         "cosignatures": { "required": required,
-            "signed": s.iter().map(|x| json!({ "role": x.role, "signed_on": x.signed_on, "signed_at": x.created_at, "evidence_digest": x.evidence_digest, "current": x.evidence_digest.as_deref() == Some(digest.as_str()) })).collect::<Vec<_>>(),
+            "signed": s.iter().map(|x| json!({ "role": x.role, "signed_on": x.signed_on, "signed_at": x.created_at, "evidence_digest": x.evidence_digest, "current": x.evidence_digest.as_deref().map(|given| given == digest) })).collect::<Vec<_>>(),
             "missing": required.iter().filter(|r| !ok.contains(r)).collect::<Vec<_>>() },
         "go_would_be_refused_because": if d.status == "open" { go_refusal(d, c, s) } else { vec![] },
     })

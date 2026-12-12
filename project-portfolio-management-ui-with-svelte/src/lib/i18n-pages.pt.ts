@@ -5551,7 +5551,7 @@ export const PAGES_PT: Record<PageKey, string> = {
   "p.cutover.sig_caption": "Assinaturas dadas",
   "p.cutover.col_role": "Função",
   "p.cutover.col_signed_at": "Assinado em",
-  "p.cutover.col_digest": "Resumo da evidência",
+  "p.cutover.col_digest": "Impressão digital da evidência",
   "p.cutover.col_state": "Estado",
   "p.cutover.sig_current": "atual",
   "p.cutover.sig_stale": "desatualizada: a evidência mudou desde então",
@@ -5996,9 +5996,12 @@ export const PAGES_PT: Record<PageKey, string> = {
   "p.director_pack.c_decision": "Decisão",
   "p.director_pack.c_decided_on": "Decidida em",
   "p.director_pack.c_signatures": "Assinaturas",
-  "p.director_pack.co_sig": "{role}, {at}, evidência {digest}",
+  "p.director_pack.co_sig":
+    "{role}, {at}, impressão digital da evidência {digest}",
   "p.director_pack.co_sig_stale":
-    "{role}, {at}, evidência {digest} (desatualizada)",
+    "{role}, {at}, impressão digital da evidência {digest} (desatualizada: assinada antes de a evidência mudar)",
+  "p.director_pack.co_sig_note":
+    "Cada assinatura mostra os primeiros caracteres da impressão digital da sua evidência: códigos iguais significam a mesma evidência. Desatualizada: dada antes de mudar a evidência em que a decisão se baseou.",
   "p.director_pack.co_sig_none": "nenhuma",
   "p.director_pack.s_outcomes": "Resultados e desescalonamento",
   "p.director_pack.oc_note":

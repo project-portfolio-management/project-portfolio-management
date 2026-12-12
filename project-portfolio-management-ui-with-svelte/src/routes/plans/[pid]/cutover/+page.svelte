@@ -182,7 +182,7 @@
       {/if}
 
       <h3>{t("p.cutover.cosign_h3")}</h3>
-      <p>{t("p.cutover.cosign_signed", { roles: list(d.cosignatures.signed.filter((s) => s.current !== false).map((s) => s.role)) })} {t("p.cutover.cosign_missing", { roles: list(d.cosignatures.missing) })}</p>
+      <p>{t("p.cutover.cosign_signed", { roles: list(d.cosignatures.signed.filter((s) => s.current === true).map((s) => s.role)) })} {t("p.cutover.cosign_missing", { roles: list(d.cosignatures.missing) })}</p>
       {#if d.cosignatures.signed.length > 0}
         <DataTable label={`${d.title}: ${t("p.cutover.sig_caption")}`} columns={signatureColumns} rows={signatureRows(d.cosignatures.signed)} rowId={(r) => `${d.pid}-sig-${r.id}`} />
       {/if}

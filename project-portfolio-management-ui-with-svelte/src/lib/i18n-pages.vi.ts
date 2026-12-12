@@ -5468,7 +5468,7 @@ export const PAGES_VI: Record<PageKey, string> = {
   "p.cutover.sig_caption": "Chữ ký đã đưa ra",
   "p.cutover.col_role": "Vai trò",
   "p.cutover.col_signed_at": "Ký lúc",
-  "p.cutover.col_digest": "Mã tóm tắt bằng chứng",
+  "p.cutover.col_digest": "Dấu vân tay bằng chứng",
   "p.cutover.col_state": "Trạng thái",
   "p.cutover.sig_current": "hiện hành",
   "p.cutover.sig_stale": "cũ: bằng chứng đã thay đổi từ đó",
@@ -5907,8 +5907,11 @@ export const PAGES_VI: Record<PageKey, string> = {
   "p.director_pack.c_decision": "Quyết định",
   "p.director_pack.c_decided_on": "Quyết định vào",
   "p.director_pack.c_signatures": "Chữ ký",
-  "p.director_pack.co_sig": "{role}, {at}, bằng chứng {digest}",
-  "p.director_pack.co_sig_stale": "{role}, {at}, bằng chứng {digest} (cũ)",
+  "p.director_pack.co_sig": "{role}, {at}, dấu vân tay bằng chứng {digest}",
+  "p.director_pack.co_sig_stale":
+    "{role}, {at}, dấu vân tay bằng chứng {digest} (cũ: ký trước khi bằng chứng thay đổi)",
+  "p.director_pack.co_sig_note":
+    "Mỗi chữ ký hiển thị các ký tự đầu của dấu vân tay bằng chứng: mã giống nhau nghĩa là cùng bằng chứng. Cũ nghĩa là được ký trước khi bằng chứng làm căn cứ cho quyết định thay đổi.",
   "p.director_pack.co_sig_none": "không có",
   "p.director_pack.s_outcomes": "Kết quả và giảm leo thang",
   "p.director_pack.oc_note":

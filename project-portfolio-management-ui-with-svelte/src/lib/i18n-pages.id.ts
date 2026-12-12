@@ -5482,7 +5482,7 @@ export const PAGES_ID: Record<PageKey, string> = {
   "p.cutover.sig_caption": "Tanda tangan yang diberikan",
   "p.cutover.col_role": "Peran",
   "p.cutover.col_signed_at": "Ditandatangani pada",
-  "p.cutover.col_digest": "Digest bukti",
+  "p.cutover.col_digest": "Sidik bukti",
   "p.cutover.col_state": "Status",
   "p.cutover.sig_current": "berlaku",
   "p.cutover.sig_stale": "usang: bukti berubah sejak itu",
@@ -5928,8 +5928,11 @@ export const PAGES_ID: Record<PageKey, string> = {
   "p.director_pack.c_decision": "Keputusan",
   "p.director_pack.c_decided_on": "Diputuskan pada",
   "p.director_pack.c_signatures": "Tanda tangan",
-  "p.director_pack.co_sig": "{role}, {at}, bukti {digest}",
-  "p.director_pack.co_sig_stale": "{role}, {at}, bukti {digest} (usang)",
+  "p.director_pack.co_sig": "{role}, {at}, sidik bukti {digest}",
+  "p.director_pack.co_sig_stale":
+    "{role}, {at}, sidik bukti {digest} (usang: ditandatangani sebelum bukti berubah)",
+  "p.director_pack.co_sig_note":
+    "Setiap tanda tangan menampilkan karakter pertama sidik buktinya: kode yang sama berarti bukti yang sama. Usang berarti diberikan sebelum bukti yang menjadi dasar keputusan berubah.",
   "p.director_pack.co_sig_none": "tidak ada",
   "p.director_pack.s_outcomes": "Hasil dan penurunan eskalasi",
   "p.director_pack.oc_note":

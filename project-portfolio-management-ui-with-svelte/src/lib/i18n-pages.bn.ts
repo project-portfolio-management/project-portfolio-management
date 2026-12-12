@@ -5323,7 +5323,7 @@ export const PAGES_BN: Record<PageKey, string> = {
   "p.cutover.sig_caption": "দেওয়া স্বাক্ষর",
   "p.cutover.col_role": "ভূমিকা",
   "p.cutover.col_signed_at": "স্বাক্ষরের সময়",
-  "p.cutover.col_digest": "প্রমাণের ডাইজেস্ট",
+  "p.cutover.col_digest": "প্রমাণের আঙুলের ছাপ",
   "p.cutover.col_state": "অবস্থা",
   "p.cutover.sig_current": "বর্তমান",
   "p.cutover.sig_stale": "পুরোনো: এর পরে প্রমাণ বদলেছে",
@@ -5751,8 +5751,11 @@ export const PAGES_BN: Record<PageKey, string> = {
   "p.director_pack.c_decision": "সিদ্ধান্ত",
   "p.director_pack.c_decided_on": "সিদ্ধান্তের তারিখ",
   "p.director_pack.c_signatures": "স্বাক্ষর",
-  "p.director_pack.co_sig": "{role}, {at}, প্রমাণ {digest}",
-  "p.director_pack.co_sig_stale": "{role}, {at}, প্রমাণ {digest} (পুরোনো)",
+  "p.director_pack.co_sig": "{role}, {at}, প্রমাণের আঙুলের ছাপ {digest}",
+  "p.director_pack.co_sig_stale":
+    "{role}, {at}, প্রমাণের আঙুলের ছাপ {digest} (পুরোনো: প্রমাণ বদলানোর আগে স্বাক্ষরিত)",
+  "p.director_pack.co_sig_note":
+    "প্রতিটি স্বাক্ষর তার প্রমাণের আঙুলের ছাপের প্রথম অক্ষরগুলো দেখায়: মিলে যাওয়া কোড মানে একই প্রমাণ। পুরোনো মানে সিদ্ধান্তের ভিত্তি প্রমাণ বদলানোর আগে দেওয়া।",
   "p.director_pack.co_sig_none": "কিছু নয়",
   "p.director_pack.s_outcomes": "ফলাফল ও স্তর কমানো",
   "p.director_pack.oc_note":

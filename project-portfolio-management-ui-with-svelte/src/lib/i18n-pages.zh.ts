@@ -5039,7 +5039,7 @@ export const PAGES_ZH: Record<PageKey, string> = {
   "p.cutover.sig_caption": "已给出的签名",
   "p.cutover.col_role": "角色",
   "p.cutover.col_signed_at": "签署时间",
-  "p.cutover.col_digest": "证据摘要",
+  "p.cutover.col_digest": "证据指纹",
   "p.cutover.col_state": "状态",
   "p.cutover.sig_current": "有效",
   "p.cutover.sig_stale": "已过期：此后证据已更改",
@@ -5455,8 +5455,11 @@ export const PAGES_ZH: Record<PageKey, string> = {
   "p.director_pack.c_decision": "决定",
   "p.director_pack.c_decided_on": "决定日期",
   "p.director_pack.c_signatures": "签名",
-  "p.director_pack.co_sig": "{role}，{at}，证据 {digest}",
-  "p.director_pack.co_sig_stale": "{role}，{at}，证据 {digest}（已过期）",
+  "p.director_pack.co_sig": "{role}，{at}，证据指纹 {digest}",
+  "p.director_pack.co_sig_stale":
+    "{role}，{at}，证据指纹 {digest}（已过期：在证据更改前签署）",
+  "p.director_pack.co_sig_note":
+    "每个签名显示其证据指纹的前几个字符：相同的代码表示相同的证据。已过期表示在决定所依据的证据更改之前签署。",
   "p.director_pack.co_sig_none": "无",
   "p.director_pack.s_outcomes": "成果与降级",
   "p.director_pack.oc_note":

@@ -32,7 +32,15 @@ const OPEN = {
   ],
   cosignatures: {
     required: ["safety", "operations"],
-    signed: [{ role: "safety", signed_on: "2026-10-05" }],
+    signed: [
+      {
+        role: "safety",
+        signed_on: "2026-10-05",
+        signed_at: "2026-10-05T10:00:00Z",
+        evidence_digest: "fedcba9876543210fedc",
+        current: true,
+      },
+    ],
     missing: ["operations"],
   },
   go_would_be_refused_because: [
@@ -148,6 +156,37 @@ test.describe("cutover go/no-go", () => {
     await expect(
       page.getByRole("row", { name: /operations.*now.*current/ }),
     ).toBeVisible();
+  });
+
+  test("a signature from before digests were kept reads as not recorded, not as stale (OA-2)", async ({
+    page,
+  }) => {
+    const OLD = {
+      ...OPEN,
+      cosignatures: {
+        required: ["safety"],
+        signed: [
+          {
+            role: "safety",
+            signed_on: "2026-09-01",
+            evidence_digest: null,
+            current: null,
+          },
+        ],
+        missing: ["safety"],
+      },
+    };
+    await page.route(`**/api/plans/${PID}/cutover-decisions`, (r) =>
+      r.fulfill({ json: { decisions: [OLD], required_cosigners: ["safety"] } }),
+    );
+    await page.goto(`/en-001/plans/${PID}/cutover`);
+    await expect(
+      page.getByRole("row", { name: /safety.*not recorded.*not recorded/ }),
+    ).toBeVisible();
+    await expect(
+      page.getByText("Signed: none. Still needed: safety.").first(),
+    ).toBeVisible();
+    await expect(page.getByText(/needs signing again/)).toHaveCount(0);
   });
 
   test("shows criteria, evidence, co-signatures and why go would be refused, and takes the decision", async ({

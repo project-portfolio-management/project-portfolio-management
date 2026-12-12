@@ -5588,7 +5588,7 @@ export const PAGES_DE: Record<PageKey, string> = {
   "p.cutover.sig_caption": "Gegebene Unterschriften",
   "p.cutover.col_role": "Rolle",
   "p.cutover.col_signed_at": "Unterschrieben am",
-  "p.cutover.col_digest": "Nachweis-Prüfsumme",
+  "p.cutover.col_digest": "Nachweis-Fingerabdruck",
   "p.cutover.col_state": "Stand",
   "p.cutover.sig_current": "aktuell",
   "p.cutover.sig_stale": "veraltet: der Nachweis hat sich seitdem geändert",
@@ -6044,8 +6044,11 @@ export const PAGES_DE: Record<PageKey, string> = {
   "p.director_pack.c_decision": "Entscheidung",
   "p.director_pack.c_decided_on": "Entschieden am",
   "p.director_pack.c_signatures": "Unterschriften",
-  "p.director_pack.co_sig": "{role}, {at}, Nachweis {digest}",
-  "p.director_pack.co_sig_stale": "{role}, {at}, Nachweis {digest} (veraltet)",
+  "p.director_pack.co_sig": "{role}, {at}, Nachweis-Fingerabdruck {digest}",
+  "p.director_pack.co_sig_stale":
+    "{role}, {at}, Nachweis-Fingerabdruck {digest} (veraltet: vor der Änderung des Nachweises unterschrieben)",
+  "p.director_pack.co_sig_note":
+    "Jede Unterschrift zeigt die ersten Zeichen des Fingerabdrucks ihres Nachweises: gleiche Codes bedeuten denselben Nachweis. Veraltet heißt: gegeben, bevor sich der Nachweis änderte, auf dem die Entscheidung beruht.",
   "p.director_pack.co_sig_none": "keine",
   "p.director_pack.s_outcomes": "Ergebnisse und Deeskalation",
   "p.director_pack.oc_note":

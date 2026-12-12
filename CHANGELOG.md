@@ -18,6 +18,13 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 12 December
 
+- **OA-7: `artifacts.rs`'s mutation survivors closed.** The attachment store's key check had a gap no test reached:
+  every refused key in the tests had four or five parts, so the "exactly three parts" rule never decided an outcome.
+  New tests: `../../x` (three parts, not hex) is refused, a hyphenated id is accepted, four parts or an empty part are
+  refused; removing a key whose path is a directory reports the error rather than swallowing it; the default cap is
+  10 MiB. The cap's setting is read through a new pure `max_bytes_from` (`max_bytes` behaves as before). `cargo
+  mutants` on the file: 53 mutants, none missed after the last test. Not done: 8 survivors of shard 0/16 in
+  `access_review.rs`, `approvals.rs`, `automation.rs`, `benefit_validation.rs`, `buffer_management.rs` and `bulk.rs`.
 - **SA-21, from its review: the race test now races.** The test pool held one connection, so the second start waited
   for the first and the advisory lock was never exercised. The test now sets `DB_MAX_CONNECTIONS=4` in its own
   process. Checked: with the lock deleted the test fails at round 0 (a duplicate key, not a refusal naming both); with it

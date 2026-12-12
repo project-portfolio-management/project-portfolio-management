@@ -46,8 +46,13 @@ pub const ALLOWED_TYPES: &[&str] = &[
 /// The per-file cap currently in force.
 #[must_use]
 pub fn max_bytes() -> usize {
-    std::env::var(MAX_ENV)
-        .ok()
+    max_bytes_from(std::env::var(MAX_ENV).ok().as_deref())
+}
+
+/// [`max_bytes`] from the setting's value: [`DEFAULT_MAX_BYTES`] when it is unset or not a whole number.
+#[must_use]
+pub fn max_bytes_from(value: Option<&str>) -> usize {
+    value
         .and_then(|v| v.trim().parse().ok())
         .unwrap_or(DEFAULT_MAX_BYTES)
 }
@@ -347,5 +352,46 @@ mod tests {
         assert!(store.get(&key).is_err(), "removed");
         store.remove(&key).unwrap();
         store.remove("../escape").unwrap();
+    }
+
+    #[test]
+    fn the_cap_is_ten_mebibytes_unless_a_whole_number_is_set() {
+        assert_eq!(DEFAULT_MAX_BYTES, 10_485_760);
+        assert_eq!(max_bytes_from(None), DEFAULT_MAX_BYTES);
+        assert_eq!(max_bytes_from(Some(" 2048 ")), 2048);
+        assert_eq!(max_bytes_from(Some("10MB")), DEFAULT_MAX_BYTES);
+        assert_eq!(max_bytes_from(Some("-1")), DEFAULT_MAX_BYTES);
+        // Read without changing the process: the test environment does not set the cap.
+        if std::env::var_os(MAX_ENV).is_none() {
+            assert_eq!(max_bytes(), DEFAULT_MAX_BYTES);
+        }
+    }
+
+    #[test]
+    fn a_key_is_three_hex_parts_and_nothing_else() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = Store::at(dir.path());
+        assert!(store.path_of("ab/cd/0123abcd").is_some());
+        assert!(
+            store.path_of("ab/cd/0123-abcd").is_some(),
+            "a hyphenated id"
+        );
+        assert!(
+            store.path_of("../../x").is_none(),
+            "three parts, but not hex: escapes the root"
+        );
+        assert!(store.path_of("ab/cd/zz").is_none());
+        assert!(store.path_of("ab/cd/ef/01").is_none(), "four hex parts");
+        assert!(store.path_of("ab//ef").is_none(), "an empty part");
+    }
+
+    #[test]
+    fn removing_reports_an_error_other_than_already_gone() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = Store::at(dir.path());
+        // A directory where the file would be: removing it as a file fails, and that is not swallowed.
+        std::fs::create_dir_all(dir.path().join("ab/cd/ef")).unwrap();
+        assert!(store.remove("ab/cd/ef").is_err());
+        store.remove("ab/cd/00").unwrap();
     }
 }

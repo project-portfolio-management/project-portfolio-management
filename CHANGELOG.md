@@ -18,19 +18,25 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 12 December
 
+- **Correction: shard 0/16's survivor counts.** Recounted from the shard's own list: `break_glass.rs`,
+  `announcements.rs`, `availability.rs` and `buffers.rs` held 24 survivors (4, 4, 3 and 13), not 30, so 18 were
+  left after them (`artifacts.rs` 9, and 9 in six more files), not 12; the entry before the last said 8 where it was 9.
+  The entries below and OA-7 in `tasks.md` now carry the right figures. The outcome is unchanged: none of the 42
+  remains missed. Found by the review of the closing commits.
 - **OA-7: the last survivors of shard 0/16 closed.** New tests: access-review entries given newest first still leave
   the latest standing, and on different days a confirmation's date (not its recorded time) decides whether it follows
   the grant; an approval comment of exactly 2,000 characters is accepted; exactly 20 automation actions are accepted,
   and a successor starting exactly at its earliest start is not violated; only a claim with nothing validated counts as
   claimed-only; a buffer with no chain says so; the bulk error report's JSONL is one object per line. `cargo mutants`
-  on those functions: 60 mutants, 49 caught, 8 unviable, 3 timeouts, none missed. All 42 survivors of the shard are now
+  on those functions: 60 mutants, 49 caught, 8 unviable, 3 timeouts (a timeout is detected, not a clean catch), none
+  missed. All 42 survivors of the shard are now
   caught. Not done: the rest of the crate (about 5,800 mutants) has not been run.
 - **OA-7: `artifacts.rs`'s mutation survivors closed.** The attachment store's key check had a gap no test reached:
   every refused key in the tests had four or five parts, so the "exactly three parts" rule never decided an outcome.
   New tests: `../../x` (three parts, not hex) is refused, a hyphenated id is accepted, four parts or an empty part are
   refused; removing a key whose path is a directory reports the error rather than swallowing it; the default cap is
   10 MiB. The cap's setting is read through a new pure `max_bytes_from` (`max_bytes` behaves as before). `cargo
-  mutants` on the file: 53 mutants, none missed after the last test. Not done: 8 survivors of shard 0/16 in
+  mutants` on the file: 53 mutants, none missed after the last test. Not done: 9 survivors of shard 0/16 in
   `access_review.rs`, `approvals.rs`, `automation.rs`, `benefit_validation.rs`, `buffer_management.rs` and `bulk.rs`.
 - **SA-21, from its review: the race test now races.** The test pool held one connection, so the second start waited
   for the first and the advisory lock was never exercised. The test now sets `DB_MAX_CONNECTIONS=4` in its own
@@ -48,7 +54,7 @@ It is pre-1.0; the first release cut from the root release workflow is
   names, a negative safety counting as none, an edge from the chain into an outside task not hiding it, outside tasks
   walked in dependency order whatever order they are given, and the longer summed path winning with a tie keeping the
   first. `cargo mutants` on the file: 50 mutants, 38 caught, 8 unviable, 4 timeouts (loops a mutant makes endless),
-  none missed. Not done: `artifacts.rs` (9), and one or two in five more files of shard 0/16.
+  none missed. Not done: `artifacts.rs` (9), and one or two in each of six more files of shard 0/16 (9).
 - **OA-7: the sample shard's survivors in three files closed.** New tests pin the inclusive limits of a break-glass
   reason (exactly 20 and exactly 1,000 characters), the break-glass notice's text and its 200-character cut, each
   announcement severity and the inclusive title (120) and body (4,000) limits, the inclusive ten-year availability

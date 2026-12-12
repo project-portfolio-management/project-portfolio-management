@@ -624,7 +624,8 @@ The configuration is the service's `.cargo/mutants.toml`, with no exclusions yet
 | 2026-12-12 | same | `--shard 1/16 --jobs 4` (`bulk.rs` to `controls.rs`) | 388 | 309 | **41** | 15 min (3 timeouts, 35 unviable) |
 
 **Two slices, not a baseline.** Every survivor of both shards has since been caught by a new test, or, where no input
-could tell the mutant apart, the code was rewritten so the equivalent mutant no longer exists. Of the 388 mutants in
+could tell the mutant apart (the CSV parser's record test), the code was rewritten so the equivalent mutant no longer
+exists. Of the 388 mutants in
 the first slice, 42 (11 %) went unnoticed: `buffers.rs` 13,
 `artifacts.rs` 9, `announcements.rs` and `break_glass.rs` 4 each, `availability.rs` 3, and one or two in six more
 files. They have not been read one by one, so how many are real gaps and how many equivalent is unknown. The slice is

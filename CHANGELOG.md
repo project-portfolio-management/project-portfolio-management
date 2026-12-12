@@ -18,16 +18,22 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 12 December
 
+- **Fix: a linked pool with an unknown reading and no demand is grey again.** c9c79ad3 dropped the linked heat-map
+  verdict's `colour: "grey"` override as equivalent; it was not: with no demand the unlinked verdict's colour is
+  `"none"`, and the controller does call `linked_verdict` for a cell with no demand when the workforce service sends
+  a reading without a figure. The override is back, and the test now covers demand 0, which would have caught it.
+  Found by the review of that commit. Checked: the heat-map tests pass. Not done: the commit was never deployed, but it
+  was on the pushed branch for about an hour; the `--test main` and database suites were not run for either commit.
 - **OA-7: shard 1/16 of the domain crate's mutants run and its survivors closed.** 388 mutants (`bulk.rs` to
   `controls.rs`), 41 missed, in 15 minutes. New tests: a CSV quote inside an unquoted cell is kept, a line holding
   only `""` is a record, JSONL and CSV rows and lines count from one, a decode error never names a value with spaces
   (the privacy rule the field filter exists for), a string in a JSON column is written as JSON, a cancelled job says
   `cancelled`; the holiday, canvas, change-request, component and decision-reason limits are inclusive; a one-day
   absence is that day; a control tolerance of zero is allowed and a reading exactly one cadence old is not overdue;
-  the review scope and recommendation sets are matched exactly; an unlinked supply reading is grey; `explicit_only`
+  the review scope and recommendation sets are matched exactly; a linked pool with no supply reading is grey; `explicit_only`
   derives nothing and equal aggressive and safe figures are consistent. The CCPM estimate rule is read through a pure
-  `rule_from`, as the buffer rule is. Two conditions were equivalent to simpler ones and are rewritten (the CSV parser's
-  record test is `touched` alone; the linked heat-map verdict's grey colour is the unlinked verdict's own). `cargo
+  `rule_from`, as the buffer rule is. The CSV parser's record test was equivalent to `touched` alone and is rewritten. (This
+  entry first said the same of the linked heat-map verdict's grey colour; that was wrong, see the fix above.) `cargo
   mutants` over the nine files: 412 mutants, 3 missed, then those 3 closed (30 mutants, none missed). Not done: the
   other fourteen shards.
 - **Correction: shard 0/16's survivor counts.** Recounted from the shard's own list: `break_glass.rs`,

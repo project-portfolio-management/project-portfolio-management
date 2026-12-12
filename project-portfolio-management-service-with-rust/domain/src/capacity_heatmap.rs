@@ -125,11 +125,12 @@ pub fn linked_verdict(i: &Inputs, peer_supply: Option<i64>) -> Option<Verdict> {
     if peer_supply.is_some() {
         return Some(v);
     }
-    // The colour stays the unlinked verdict's: with no supply it is already grey.
+    // Grey whatever the demand: with none, the unlinked verdict's colour would be "none".
     Some(Verdict {
         state: "supply_unknown",
         word: "supply unknown",
         shape: "question mark",
+        colour: "grey",
         ..v
     })
 }
@@ -321,6 +322,9 @@ mod tests {
     #[test]
     fn a_linked_pool_with_no_reading_is_grey_whatever_the_demand() {
         let v = linked_verdict(&i(1000, 0, Some(9000), None, None), None);
+        assert_eq!((v.state, v.colour), ("supply_unknown", "grey"));
+        // No demand: the unlinked verdict would say "none"; an unknown reading is still grey.
+        let v = linked_verdict(&i(0, 0, None, None, None), None);
         assert_eq!((v.state, v.colour), ("supply_unknown", "grey"));
     }
 }

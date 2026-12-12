@@ -4543,7 +4543,8 @@ AU-2 and AU-28 concern authorization. The repository is public: handle their det
   route is mounted, and `/api/plans/whoami` is taken first by the plan branch, which denies it (`whoami` is not a
   plan id). So a guest is denied both today, and no spec says what a guest may read. Either allow
   `/api/plans/whoami` before the plan branch (the caller's own claims; spec it), or drop the dead arm. Found
-  2026-12-12 by a mutation test; the unit test pins today's denial.
+  2026-12-12 by a mutation test; the unit test pins today's denial. Listed in full, unlike the private items in
+  this section, because it fails closed: a guest gets less than the code meant, never more.
 
 ## Older audits (OA-n), assessed 2026-12-04
 

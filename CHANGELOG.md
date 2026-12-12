@@ -18,6 +18,11 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 12 December
 
+- **From the review of d48d96a4.** `guests::Attempt::Own` no longer claims a guest gets `/api/whoami` (no such route
+  is mounted, and `/api/plans/whoami` is denied first; AU-104). AU-104 says why it is listed in full while other
+  authorization items in its section are private: it fails closed. The shard 6/16 entry now lists every test run.
+  The review confirmed the AU-104 analysis, the `settings_env` names and the extraction caps' arithmetic. Not done:
+  no behaviour changed.
 - **OA-7: shard 6/16's 39 survivors closed; one question for the maintainers (AU-104).** New tests:
   - Attachment text extraction: an ampersand inside a tag is not text; a workbook's shared strings are read; a 2 MiB
     part is read whole. The entry-count, total-size and text caps are tested at exactly their limits.
@@ -36,8 +41,8 @@ It is pre-1.0; the first release cut from the root release workflow is
   the plan branch takes the path first. No spec says what a guest may read, so behaviour is unchanged: the test pins
   the denial and AU-104 asks the maintainers to decide.
 
-  Checked: clippy, the touched modules' tests, `settings_env`, and `cargo mutants` on the changed functions (none
-  missed). The full database suites passed on the build of e01366ae: the request suites (329) and the rest (125).
+  Checked: clippy, fmt, the workspace's lib tests (1,592), `--test main` (55, `settings_env` among them), and
+  `cargo mutants` on the changed functions (none missed). The full database suites passed on the build of e01366ae: the request suites (329) and the rest (125).
   They have not been re-run on the commits since, which changed only domain tests, documents and `wpm_bridge`'s test
   name. Also, from the review of fe6358d3: `pv_after` subtracts with `saturating_sub`, so a direct call with a day
   count near `i64::MIN` cannot overflow (no caller passes one). Not done: nine shards.

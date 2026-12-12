@@ -39,7 +39,9 @@ pub enum Attempt {
     PostComment,
     /// Reading attachments of a subject.
     ReadAttachments,
-    /// The guest's own harmless endpoints (`/api/whoami`, `/api/me/…` GETs).
+    /// The guest's own harmless endpoints (`/api/me/…` GETs). The `whoami` paths in `classify` are never reached as
+    /// mounted: no `/api/whoami` route exists, and `/api/plans/whoami` is taken (and denied) by the plan branch first
+    /// (AU-104).
     Own,
     /// Anything else: denied.
     Denied,

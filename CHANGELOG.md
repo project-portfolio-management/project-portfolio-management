@@ -18,6 +18,18 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 12 December
 
+- **Fix: a Monte Carlo draw could be exactly 1, so a certain risk could fail to strike.** `Rng::unit` (schedule,
+  cost and joint risk, and the flow forecast) was documented as uniform in (0, 1), but it divided 53 random bits plus a
+  half by 2^53, and the largest value, 2^53 - 0.5, rounds to 2^53 in a double: the draw was 1.0 about once in 2^52, and
+  an event at 10,000 basis points then missed. It now uses 52 bits (`(k + 0.5) / 2^52`, exact and below 1), through a
+  pure `unit_from` tested at both extremes. Every seeded run now draws slightly different numbers than before: the
+  same seed still gives the same result, but not the result an earlier version gave. Found by the review of 0ccafe59,
+  which also corrected the reason for excluding the `<` to `<=` mutant in `simulate`: not quite equivalent, since a
+  draw can equal some probabilities exactly (a first rewrite of the reason claimed it could not; the new test refuted
+  that). The spec's own-calendar fallback sentence now names both causes; `tasks.md` no longer calls the two
+  exclusions equivalent. Checked: clippy, fmt, the workspace's lib tests (1,542), `--test main`, and 96 database
+  tests across the 14 suites that call the risk and forecast endpoints, run with the new draw. Not done: the other
+  database suites.
 - **OA-7: shard 2/16's last survivors closed (`cost_risk.rs`, `cost_rates.rs`).** New tests for the cost Monte
   Carlo: one estimate (low or high alone) is an estimate, not the fallback band, and "widened" means an estimate lay
   beyond the planned amount; the iteration and work caps accept exactly their limit; an event that always strikes is

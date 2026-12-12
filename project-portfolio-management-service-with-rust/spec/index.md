@@ -2155,6 +2155,6 @@ end there (a day the assignee does not work, or a predecessor or earlier start t
 `hard_conflict`; the pin still places it, ending on the date, or on the assignee's last working day before it. A
 finish-to-finish or start-to-finish link is judged by where the work ends, not where it starts. A
 must-start-on date rounds forward, as a start does. Late dates of work on an assignee's own calendar are placed backwards
-on that calendar too; where no day of theirs ends by the bound (it falls before their first working day), the work is
-placed on the plan's calendar instead, ending on the bound, and its float shows how far short it falls (2026-12-12;
+on that calendar too; where no day of theirs ends by the bound (it falls before their first working day, or is the
+calendar's first day, 1970-01-05), the work is placed on the plan's calendar instead, ending on the bound, and its float shows how far short it falls (2026-12-12;
 `cpm::tests::a_deadline_before_the_own_calendars_first_day_falls_back_to_the_plan_calendar`).

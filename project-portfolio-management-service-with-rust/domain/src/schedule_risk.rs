@@ -197,6 +197,14 @@ pub enum RunError {
 /// (RCA-EXC-3), so the generator is not written here.
 pub struct Rng(rand_pcg::Pcg64);
 
+/// [`Rng::unit`] from 64 random bits: the top 52, centred in their step.
+#[must_use]
+pub(crate) fn unit_from(bits: u64) -> f64 {
+    #[expect(clippy::cast_precision_loss)]
+    let v = ((bits >> 12) as f64 + 0.5) / (1u64 << 52) as f64;
+    v
+}
+
 impl Rng {
     /// A generator for `seed`; `rand_pcg` expands the seed so nearby seeds give unrelated streams.
     pub(crate) fn new(seed: u64) -> Self {
@@ -210,11 +218,11 @@ impl Rng {
         rand_core::Rng::next_u64(&mut self.0)
     }
 
-    /// Uniform in `(0, 1)`.
+    /// Uniform in `(0, 1)`, both ends excluded: `(k + 0.5) / 2^52` for a 52-bit `k` needs at most 53 significant bits,
+    /// so it is exact and below 1. (Until 2026-12-12 it used 53 bits, and `2^53 - 0.5` rounded to `2^53`, so it could
+    /// return exactly 1.0 and an event certain to happen could miss, about once in 2^52 draws.)
     pub(crate) fn unit(&mut self) -> f64 {
-        #[expect(clippy::cast_precision_loss)]
-        let v = ((self.next_u64() >> 11) as f64 + 0.5) / (1u64 << 53) as f64;
-        v
+        unit_from(self.next_u64())
     }
 
     /// Standard normal (Box–Muller).
@@ -871,5 +879,16 @@ mod tests {
             (p(90) - p(10)).num_days()
         };
         assert!(spread(Distribution::Pert) < spread(Distribution::Triangular));
+    }
+
+    #[test]
+    fn a_unit_draw_is_strictly_between_zero_and_one_at_both_extremes() {
+        assert!(
+            unit_from(u64::MAX) < 1.0,
+            "the old 53-bit form gave exactly 1.0 here"
+        );
+        assert!(unit_from(0) > 0.0);
+        assert_eq!(unit_from(0), 0.5 / 4_503_599_627_370_496.0);
+        // So a probability of 1 (10,000 basis points) is always above the draw: a certain event always strikes.
     }
 }

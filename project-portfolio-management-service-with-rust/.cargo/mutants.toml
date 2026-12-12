@@ -10,8 +10,11 @@ exclude_re = [
     # i64::MAX / 7; no calendar reaches either. (Every mutant that shrinks the bound is caught by
     # `cpm::tests::index_and_date_stay_inverse_under_many_holidays_and_far_dates`.)
     'replace / with \* in search_span$',
-    # Whether a cost event strikes: `rng.unit() < p` and `<=` differ only when the uniform draw equals the probability
-    # exactly; an event with probability 0 is filtered out before the draw. (The only `<` in `simulate`.)
+    # Whether a cost event strikes: `rng.unit() < p` and `<=` differ only when the draw equals the probability exactly.
+    # Not quite equivalent: for many probabilities some draw does equal it (the double nearest bp / 10,000 can have an odd
+    # 53-bit mantissa), at a chance of 2^-52 per draw, which no test can sample. A probability of 1 is above every draw
+    # (`schedule_risk::tests::a_unit_draw_is_strictly_between_zero_and_one_at_both_extremes`), and 0 is filtered out
+    # before the draw. (The only `<` in `simulate`.)
     'cost_risk\.rs:.*replace < with <= in simulate$',
 ]
 timeout_multiplier = 3.0

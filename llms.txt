@@ -125,6 +125,9 @@
 - [Security policy](SECURITY.md): Reporting a vulnerability and what is covered
 - [Privacy notice for the documentation site](PRIVACY.md): What the site keeps in the reader's browser (theme, language, time zone, text size), where, and why
 - [Health-check scope for testers](governance/health-check-scope.md): Roles, what each may and may not do, and the access-control cases a CHECK or CREST tester should try
+- [Sub-processor register (template)](governance/sub-processor-register.md): One row per organization a hosting supplier uses, with location, attestation and the customer's consent
+- [Hosted architecture (template)](governance/hosted-architecture.md): One customer per deployment, every copy in the UK: the diagram, and what the software and the supplier each make true
+- [Supplier support-access procedure (template)](governance/support-access-procedure.md): Ask, customer approval, just-in-time grant, record, revoke and review, for application and infrastructure access
 - [Accessibility statement](governance/accessibility-statement.md): Conformance and known gaps
 - [Welsh language statement](governance/language-statement.md): What is translated and by whom
 - [Welsh translation review](governance/welsh-translation-review.md): How the machine-written Welsh is reviewed; every string is in the CSV, none reviewed yet

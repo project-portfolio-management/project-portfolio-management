@@ -18,6 +18,9 @@ decisions that belong to the buyer clearly marked.
 | [Accessibility statement](accessibility-statement.md) | WCAG 2.2 AA: what is tested, what is not, known gaps, how to ask |
 | [Language statement](language-statement.md) | Which languages the interface is available in and how complete each is |
 | [Path to production: the evidence](production-readiness.md) | The evidence behind the [path to production](../locales/en-001/path-to-production/index.md) for major medical and governmental organizations: what is strong, what is not done yet |
+| [Sub-processor register](sub-processor-register.md) | A template for a hosting supplier: each sub-processor, where it processes, its attestation and the customer's consent (SA-13) |
+| [Hosted architecture](hosted-architecture.md) | A template diagram of one customer per deployment with every copy in the UK, and what the software and the supplier each make true (SA-13) |
+| [Support-access procedure](support-access-procedure.md) | A template for a supplier's support access: ask, customer approval, just-in-time grant, record, revoke, review (SA-13) |
 | [Health-check scope](health-check-scope.md) | A test plan for a CHECK or CREST tester: the roles, what each may and may not do, the cases most worth trying, and what is not built (SA-17) |
 | [Assurance checklist](assurance-checklist.md) | What an assessor will ask for, who owns each item, and what the project can supply |
 | [Assurance mapping](assurance-mapping.md) | The checklist against ISO/IEC 27001 and SOC 2, and national and sector schemes as examples (WW-1.21) |

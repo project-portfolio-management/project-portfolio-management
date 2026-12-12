@@ -18,6 +18,14 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 12 December
 
+- **SA-13: supplier assurance pack templates.** Three governance templates with ‹supplier› and ‹customer› markers: a
+  sub-processor register (six rows a hosted deployment usually needs, each with location, attestation and the customer's
+  consent, which the 2018 NHS Wales terms require before any third-party processor), a hosted-architecture diagram (one
+  customer per deployment, every copy in the UK, and a table of what the software makes true and what the supplier must
+  state), and a support-access procedure (ask, customer approval, just-in-time grant, record, revoke, review, for both
+  application and infrastructure access). Linked from `governance/README.md` and `llms.json`. Not done: no supplier
+  has filled them in; the customer-approved support grant (SA-4) is not built, and the procedure says what stands in for
+  it meanwhile. The Mermaid diagram was not rendered here.
 - **SA-20 and SA-12, from the sources review.** Every quotation was confirmed against the source text; three points
   overstated it and are corrected. The Records Code's "up to 20 years" for major committees is a ceiling, and whether a
   project's plan records fall under it is a reading, so the schedule no longer says a deployment "should take the Code's

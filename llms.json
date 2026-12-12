@@ -496,6 +496,21 @@
           "description": "Roles, what each may and may not do, and the access-control cases a CHECK or CREST tester should try"
         },
         {
+          "title": "Sub-processor register (template)",
+          "path": "governance/sub-processor-register.md",
+          "description": "One row per organization a hosting supplier uses, with location, attestation and the customer's consent"
+        },
+        {
+          "title": "Hosted architecture (template)",
+          "path": "governance/hosted-architecture.md",
+          "description": "One customer per deployment, every copy in the UK: the diagram, and what the software and the supplier each make true"
+        },
+        {
+          "title": "Supplier support-access procedure (template)",
+          "path": "governance/support-access-procedure.md",
+          "description": "Ask, customer approval, just-in-time grant, record, revoke and review, for application and infrastructure access"
+        },
+        {
           "title": "Accessibility statement",
           "path": "governance/accessibility-statement.md",
           "description": "Conformance and known gaps"

@@ -3974,8 +3974,10 @@ give a supplier evidence for the obligations SA-O1 to SA-O9, which no commit can
   Management Code of Practice entry, left blank until the code is read (SA-20). Done 2026-12-12: the column, and "Against
   the NHS Wales code" naming three classes where the Code asks for longer. Not done: the proposed periods are unchanged
   (the buyer's decision); no purge rule exists for those classes.
-- [ ] **SA-13 (M) — Supplier assurance pack templates.** In `governance/`: a sub-processor register, an architecture and
+- [x] **SA-13 (M) — Supplier assurance pack templates.** In `governance/`: a sub-processor register, an architecture and
   data-flow diagram showing UK-only hosting and one tenant, and a support-access procedure, all for a supplier to fill in.
+  Done 2026-12-12: `sub-processor-register.md`, `hosted-architecture.md`, `support-access-procedure.md`. Not done: no
+  supplier has filled them in; the customer-approved support grant they refer to is not built (SA-4).
 - [ ] **SA-14 (S) — Patch time.** State a patch time for critical advisories in `SECURITY.md` once SA-D1 is decided.
 - [ ] **SA-15 (S) — Container image scan.** Scan the released image for known vulnerabilities in the release workflow, and
   fail the release on a critical finding that has a fix.

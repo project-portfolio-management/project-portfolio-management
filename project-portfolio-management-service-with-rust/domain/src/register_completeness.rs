@@ -217,4 +217,26 @@ mod tests {
         );
         assert_eq!(a.score_bp, 0);
     }
+
+    #[test]
+    fn the_score_rounds_half_up_and_incomplete_is_not_complete() {
+        // Nine apply (partners do not); five present is 5,555.6 bp.
+        let a = assess(&Facts {
+            partners_required: false,
+            sro: false,
+            stage: false,
+            baseline: false,
+            target_date: false,
+            ..full()
+        });
+        assert_eq!((a.applicable, a.present, a.score_bp), (9, 5, 5_556));
+        assert!(!a.complete());
+    }
+
+    #[test]
+    fn unset_the_register_is_not_enforced() {
+        if std::env::var_os("PROJECT_PORTFOLIO_MANAGEMENT_REGISTER_REQUIRED").is_none() {
+            assert!(!enforced());
+        }
+    }
 }

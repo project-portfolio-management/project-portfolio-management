@@ -23,20 +23,13 @@ pub fn next_after(cadence: &str, anchor: Date, after: Date) -> Option<Date> {
         "daily" => after.plus_days(1),
         "weekly" => after.plus_days(7),
         "monthly" => {
-            let (mut y, mut m) = (after.year(), after.month());
-            loop {
-                if m == 12 {
-                    y += 1;
-                    m = 1;
-                } else {
-                    m += 1;
-                }
-                let last = last_day(y, m)?;
-                let d = Date::from_ymd_opt(y, m, anchor.day().min(last))?;
-                if d > after {
-                    return Some(d);
-                }
-            }
+            // The month after `after`'s, so the date is always later than `after`.
+            let (y, m) = if after.month() == 12 {
+                (after.year() + 1, 1)
+            } else {
+                (after.year(), after.month() + 1)
+            };
+            Date::from_ymd_opt(y, m, anchor.day().min(last_day(y, m)?))
         }
         _ => None,
     }
@@ -44,12 +37,11 @@ pub fn next_after(cadence: &str, anchor: Date, after: Date) -> Option<Date> {
 
 /// Last day of month `m` in year `y`, or None when the date is out of range. Used to clamp a schedule day to a short month.
 fn last_day(y: i32, m: u32) -> Option<u32> {
-    let first_next = if m == 12 {
-        Date::from_ymd_opt(y + 1, 1, 1)?
-    } else {
-        Date::from_ymd_opt(y, m + 1, 1)?
-    };
-    Some(first_next.pred_opt()?.day())
+    if m == 12 {
+        // December always has 31 days.
+        return Some(31);
+    }
+    Some(Date::from_ymd_opt(y, m + 1, 1)?.pred_opt()?.day())
 }
 
 /// After a run on `today`: the next date to run (always in the future, so a

@@ -618,4 +618,98 @@ mod tests {
         assert!(translation_problem(f, "details", &src, &moved).is_some());
         assert!(translation_problem(f, "title", &json!("Now"), &json!(["Nawr"])).is_some());
     }
+
+    #[test]
+    fn every_length_limit_admits_its_maximum_and_refuses_one_more() {
+        let check = |f: &dyn Fn(&str, &mut Vec<String>), max: usize| {
+            let mut out = Vec::new();
+            f(&"x".repeat(max), &mut out);
+            assert!(out.is_empty(), "{max}: {out:?}");
+            f(&"x".repeat(max + 1), &mut out);
+            assert_eq!(out.len(), 1, "{max}");
+        };
+        check(&|s, out| title_problems(Some(s), out), TITLE_MAX);
+        check(&|s, out| text_problems("vision", Some(s), out), TEXT_MAX);
+        check(&|s, out| phase_problems(Some(s), out), PHASE_MAX);
+        check(&|s, out| tag_problems(&[s.to_string()], out), TAG_MAX);
+        check(&|s, out| detail_problems(&[d(s, 0)], out), DETAIL_MAX);
+        let mut out = Vec::new();
+        text_problems("vision", None, &mut out);
+        phase_problems(None, &mut out);
+        assert!(out.is_empty(), "optional");
+    }
+
+    #[test]
+    fn at_most_twenty_tags_and_fifty_detail_lines() {
+        let tags = |n: usize| (0..n).map(|i| format!("t{i}")).collect::<Vec<_>>();
+        let mut out = Vec::new();
+        tag_problems(&tags(TAGS_MAX), &mut out);
+        assert!(out.is_empty(), "{out:?}");
+        tag_problems(&tags(TAGS_MAX + 1), &mut out);
+        assert_eq!(out, vec![format!("at most {TAGS_MAX} tags")]);
+        let lines = |n: usize| vec![d("line", 0); n];
+        let mut out = Vec::new();
+        detail_problems(&lines(DETAILS_MAX), &mut out);
+        assert!(out.is_empty(), "{out:?}");
+        detail_problems(&lines(DETAILS_MAX + 1), &mut out);
+        assert_eq!(out, vec![format!("at most {DETAILS_MAX} detail lines")]);
+        // Lines are numbered from 1.
+        let mut out = Vec::new();
+        detail_problems(&[d(" ", 0), d("ok", 0), d("", 0)], &mut out);
+        assert!(out[0].starts_with("detail 1 "), "{out:?}");
+        assert!(out[1].starts_with("detail 3 "), "{out:?}");
+    }
+
+    #[test]
+    fn tags_and_details_are_stored_trimmed_in_order() {
+        assert_eq!(
+            stored_tags(&[" Patients ".into(), "Carers".into()]),
+            vec!["Patients".to_string(), "Carers".to_string()]
+        );
+        assert_eq!(
+            stored_details(&[d(" Follow-up ", 0), d("Dermatology\t", 1)]),
+            vec![d("Follow-up", 0), d("Dermatology", 1)]
+        );
+    }
+
+    #[test]
+    fn a_public_id_is_taken_from_the_bytes_by_remainder() {
+        // 255 % 26 = 21 (v), 255 % 36 = 3 (d).
+        assert_eq!(public_id_from(&[255; 16]), "vddddddd");
+    }
+
+    #[test]
+    fn a_translation_is_held_to_its_fields_own_length() {
+        let f = &ITEM_FIELDS;
+        let text = |n: usize| json!("x".repeat(n));
+        let src = json!("source");
+        for (field, max) in [
+            ("title", TITLE_MAX),
+            ("phase", PHASE_MAX),
+            ("description", TEXT_MAX),
+        ] {
+            assert!(
+                translation_problem(f, field, &src, &text(max)).is_none(),
+                "{field}"
+            );
+            assert_eq!(
+                translation_problem(f, field, &src, &text(max + 1)),
+                Some(format!(
+                    "the `{field}` translation is 1 to {max} characters"
+                ))
+            );
+        }
+        // A list for a text field has the wrong shape, and is not read as details.
+        assert_eq!(
+            translation_problem(f, "title", &json!(["a"]), &json!(["b"])),
+            Some("the `title` translation has the source's shape".to_string())
+        );
+    }
+
+    #[test]
+    fn the_stale_period_is_the_default_when_unset() {
+        if std::env::var_os(STALE_DAYS_ENV).is_none() {
+            assert_eq!(stale_days(), STALE_DAYS_DEFAULT);
+        }
+    }
 }

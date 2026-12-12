@@ -441,4 +441,12 @@ mod tests {
             "task,person:ann,gaps\n\"Design, v2\",RA,\nBuild,,no accountable; no responsible\n"
         );
     }
+
+    #[test]
+    fn exactly_the_party_limit_is_allowed() {
+        let people =
+            |n: usize| -> Vec<Entry> { (0..n).map(|i| e(&format!("person:p{i}"), "C")).collect() };
+        assert!(refusals(&people(MAX_PARTIES)).is_empty());
+        assert_eq!(refusals(&people(MAX_PARTIES + 1)).len(), 1);
+    }
 }

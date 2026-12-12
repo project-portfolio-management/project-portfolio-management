@@ -3,7 +3,7 @@
 # `mutants-domain` job in .github/workflows/ci.yml (the changed lines) and mutants.yml (every mutant, weekly).
 #
 # An entry here is an equivalent mutant: the mutated code behaves identically for every input, so no test can tell it
-# apart. Each says why, as the matcher's do. Only shards 0 to 10 of 16 have been read.
+# apart. Each says why, as the matcher's do. Only shards 0 to 11 of 16 have been read.
 exclude_re = [
     # An upper bound on the date search: a larger bound finds the same date, only later. Not quite equivalent: the larger
     # bound overflows from an index past i64::MAX / (7 x days worked a week), where the real one overflows only near
@@ -26,6 +26,9 @@ exclude_re = [
     # `settings_env::each_domain_setting_is_read_from_its_own_variable`, which `--package` of the domain crate does
     # not run. Not equivalent; caught there.
     'replace start_month -> u32 with 1$',
+    # Likewise: the register is not enforced when the variable is unset, so "never enforced" passes every domain test;
+    # `settings_env` sets it and catches this one.
+    'register_completeness\.rs:.*replace enforced -> bool with false$',
     # Never true for a known gate: every gate before the last has a next one, and the last is matched by the arm
     # above, so `gated_complete` is never produced. Which stage should give it is AU-105, for the maintainers.
     'replace match guard next_gate\(Some\(stage\)\)\.is_none\(\) with false in phase_of_plan$',

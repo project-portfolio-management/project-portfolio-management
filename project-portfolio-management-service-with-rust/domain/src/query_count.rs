@@ -19,3 +19,15 @@ pub fn add_one() {
 pub fn total() -> u64 {
     STATEMENTS.load(Ordering::Relaxed)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn each_statement_adds_one_to_the_total() {
+        let before = total();
+        add_one();
+        assert!(total() > before);
+    }
+}

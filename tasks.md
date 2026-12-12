@@ -4553,6 +4553,13 @@ AU-2 and AU-28 concern authorization. The repository is public: handle their det
   `gated_complete` count is always zero. Either map a stage to it (`g4_launch` is the likely one; spec it) or drop
   the phase from the funnel and the spec. Found 2026-12-12 by a mutation test; a unit test pins today's answer and
   `.cargo/mutants.toml` excludes the dead arm's mutant, naming this item.
+- [ ] **AU-106 (S, service; needs the maintainers) — Decide which task schedule health's critical path test delays.**
+  The test (DCMA check 12) adds days to "the last open critical task" and expects the finish to move by as many. When
+  the last critical task is complete and pinned (must finish on), its open predecessor is delayed instead, its slack
+  to the pinned finish absorbs part of the delay, and the check fails naming that predecessor though the network is
+  sound. Either pick the task that drives the finish (skipping complete ones), or say in the spec that a pinned
+  complete finish fails the check. Found 2026-12-12 while closing mutation survivors; behaviour unchanged, and a test
+  pins it.
 
 ## Older audits (OA-n), assessed 2026-12-04
 
@@ -4604,8 +4611,8 @@ own corrections.
   (387 mutants, 39 missed, 12 in frameworks) likewise; it found AU-104. Shard 7/16 (386, 41 missed, closed; three
   rewrites and one exclusion remove its equivalents). Shard 8/16 (386, 40 missed, closed, and eight more found once
   timeouts cleared; one excluded); it found AU-105. Shard 9/16 (386, 114 missed, 94 of
-  them the OpenAPI groups no domain test read; closed). Shard 10/16 (385, 46 missed, closed). Not
-  done: the other five sixteenths (about 1,900 mutants)
+  them the OpenAPI groups no domain test read; closed). Shard 10/16 (385, 46 missed, closed). Shard 11/16 (385, 67 missed, closed, and
+  four more once timeouts cleared); it found AU-106. Not done: the other four sixteenths (about 1,550 mutants)
   have not been run or read; the jobs have not run in hosted CI.
 - [x] **OA-10 (S, service) — A withdrawn name can be erased from the event outbox.** Found by OA-4: each plan event
   carries the plan's name, and the outbox keeps every payload with no end date (an owner decision of 9 November, kept).

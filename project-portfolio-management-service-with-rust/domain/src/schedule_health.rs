@@ -314,10 +314,8 @@ fn pct_threshold(op: &'static str, limit: i64) -> Threshold {
 #[must_use]
 #[expect(clippy::too_many_lines)]
 pub fn assess(input: &Input, t: &Thresholds) -> Report {
-    let options = Options {
-        near_critical_days: 0,
-        ..Options::default()
-    };
+    // Near-critical flags are not read by any check, so the engine's defaults serve.
+    let options = Options::default();
     let cpm: Result<CpmResult, CpmError> =
         analyze_with(input.nodes, input.edges, input.calendar, input.own, options);
     let known: HashSet<Uuid> = input.tasks.iter().map(|x| x.pid).collect();
@@ -824,7 +822,7 @@ pub fn assess(input: &Input, t: &Thresholds) -> Report {
             Ok(r) => {
                 let first = placed_incomplete.iter().map(|n| n.early_start).min();
                 match (first, r.finish_index()) {
-                    (Some(first), Some(finish)) if !placed_incomplete.is_empty() => {
+                    (Some(first), Some(finish)) => {
                         let from = first.max(input.as_of);
                         let len = finish - input.calendar.index_of(from).unwrap_or(0);
                         let float = placed_incomplete
@@ -1325,5 +1323,111 @@ mod tests {
             ..Thresholds::default()
         };
         assert_eq!(get(&n.run_with(&tight), "high_float").pass, Some(false));
+    }
+
+    #[test]
+    fn a_value_is_a_percent_rounded_half_up_to_one_place() {
+        // Seven tasks in a chain: six relationships, two leads and one lag.
+        let tasks: Vec<Task> = (1..=7).map(task).collect();
+        let nodes: Vec<Node> = (1..=7).map(|i| node(i, 5, i == 1)).collect();
+        let mut edges: Vec<Edge> = (1..=6).map(|i| edge(i, i, i + 1, Kind::Fs, 0)).collect();
+        edges[0].lag = 1;
+        edges[1].lag = -1;
+        edges[2].lag = -1;
+        let n = Net {
+            tasks,
+            nodes,
+            edges,
+            as_of: monday(),
+            baseline: false,
+        };
+        let r = n.run();
+        assert_eq!(get(&r, "lags").value, Some(16.7), "1 of 6 is 16.67");
+        assert_eq!(get(&r, "leads").value, Some(33.3), "2 of 6 is 33.33");
+    }
+
+    #[test]
+    fn an_at_most_share_passes_exactly_on_its_limit() {
+        let mut n = chain();
+        n.edges[1].lag = 2;
+        // 1 of 3 relationships is 33.3%.
+        let at = |pct| Thresholds {
+            lags_pct: pct,
+            ..Thresholds::default()
+        };
+        assert_eq!(get(&n.run_with(&at(34)), "lags").pass, Some(true));
+        assert_eq!(get(&n.run_with(&at(33)), "lags").pass, Some(false));
+    }
+
+    #[test]
+    fn float_of_exactly_the_threshold_is_not_high() {
+        let n = Net {
+            tasks: vec![task(1), task(2)],
+            nodes: vec![node(1, 49, true), node(2, 5, true)],
+            edges: vec![],
+            as_of: monday(),
+            baseline: false,
+        };
+        let hf = get(&n.run(), "high_float").clone();
+        assert_eq!((hf.count, hf.pass), (0, Some(true)), "44 is not above 44");
+    }
+
+    #[test]
+    fn dates_on_the_status_date_are_valid() {
+        // The first task finishes on Friday the 9th: a forecast on the status date is not in the past.
+        let mut n = chain();
+        n.as_of = d(2026, 10, 9);
+        assert_eq!(get(&n.run(), "invalid_dates").count, 0);
+        // Done on the status date, or done with no date, is valid; an open task's date is not read.
+        let mut n = chain();
+        n.as_of = d(2026, 10, 9);
+        n.tasks[0].complete = true;
+        n.tasks[0].done_on = Some(n.as_of);
+        n.tasks[1].complete = true;
+        n.tasks[2].done_on = Some(d(2026, 12, 1));
+        let c = get(&n.run(), "invalid_dates").clone();
+        assert_eq!((c.count, c.pass), (0, Some(true)), "{:?}", c.offenders);
+    }
+
+    #[test]
+    fn the_critical_path_test_adds_its_days_to_the_first_open_critical_task() {
+        let c = get(&chain().run(), "critical_path_test").clone();
+        assert_eq!(c.count, 600, "the finish moves by exactly the delay");
+        // A completed last task is not picked: its open predecessor is (five days short of the pinned finish, so the
+        // finish moves 595 and the test fails on it).
+        let mut n = chain();
+        n.tasks[3].complete = true;
+        n.nodes[3].constraint = Some(crate::cpm::Constraint {
+            kind: ConstraintKind::Mfo,
+            date: d(2026, 10, 30),
+        });
+        let c = get(&n.run(), "critical_path_test").clone();
+        assert_eq!(c.offenders, vec![id(3)], "moved {}", c.count); // Two critical tasks finish together: the first in input order is picked, and its pin swallows the delay.
+        let mut n = Net {
+            tasks: vec![task(1), task(2)],
+            nodes: vec![node(1, 5, true), node(2, 5, true)],
+            edges: vec![],
+            as_of: monday(),
+            baseline: false,
+        };
+        n.nodes[0].constraint = Some(crate::cpm::Constraint {
+            kind: ConstraintKind::Mfo,
+            date: d(2026, 10, 9),
+        });
+        let c = get(&n.run(), "critical_path_test").clone();
+        assert_eq!((c.pass, c.offenders), (Some(false), vec![id(1)]));
+    }
+
+    #[test]
+    fn cpli_lists_only_negative_float_and_the_report_adds_up() {
+        // The chain misses a deadline on 4 (float -10); 5 is as long as the chain (float 0), 6 is short.
+        let mut n = chain();
+        n.nodes[3].deadline = Some(d(2026, 10, 16));
+        n.tasks.extend([task(5), task(6)]);
+        n.nodes.extend([node(5, 20, true), node(6, 2, true)]);
+        let r = n.run();
+        assert_eq!(get(&r, "cpli").offenders, vec![id(1), id(2), id(3), id(4)]);
+        assert!(r.failed > 0);
+        assert_eq!(r.passed + r.failed + r.not_computable, r.checks.len());
     }
 }

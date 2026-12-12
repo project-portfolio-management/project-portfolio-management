@@ -141,4 +141,18 @@ mod tests {
             "old completions do not count"
         );
     }
+
+    #[test]
+    fn throughput_counts_completions_after_the_day_four_weeks_back() {
+        let done = |day| Item {
+            created: d(9, 1),
+            done: Some(d(10, day)),
+        };
+        let f = flow(&[done(3), done(4)], d(10, 31), 4).unwrap();
+        assert_eq!(
+            f.throughput_per_week.to_bits(),
+            0.25_f64.to_bits(),
+            "10-03 is 28 days back: out"
+        );
+    }
 }

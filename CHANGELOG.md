@@ -18,6 +18,30 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 12 December
 
+- **OA-7: shard 11/16's 67 survivors closed, and four more found once timeouts cleared; one question for the
+  maintainers (AU-106).** New tests:
+  - Public roadmap (shown outside the organisation): every title, text, phase, tag and detail limit admits its
+    maximum and refuses one more; at most 20 tags and 50 detail lines; tags and details are stored trimmed and in
+    order; a translation is held to its own field's length and shape; the public id is taken by remainder; unset,
+    the stale period is the default. Before, emptying its text or phase validator went unnoticed.
+  - Schedule health: percentages round half up to one place; an "at most" share passes on its limit; float of
+    exactly the threshold is not high; dates on the status date are valid; the critical path test adds its days to
+    the first open critical task; CPLI lists only negative float and its report adds up.
+  - Sandbox edit and lag limits, link placeholder ids and the critical path order; saved-view, RACI and completeness
+    limits and rounding; product throughput at exactly four weeks back; the statement counter. `settings_env` now
+    sets the register-required variable, and the register's "never enforced" mutant is excluded from the domain run
+    for that reason.
+
+  Three behaviour-keeping rewrites: the monthly report schedule computes the next month directly (its loop always
+  moved a month before comparing, and December always has 31 days); schedule health takes the default CPM options
+  (it never reads near-critical results) and drops a guard that `first` being set already implies.
+
+  Found: when the last critical task is complete and pinned, schedule health's critical path test delays its open
+  predecessor, whose slack absorbs part of the delay, so the check fails on a sound network. Behaviour unchanged; a
+  test pins it and AU-106 asks the maintainers.
+
+  Checked: clippy, fmt, the workspace's lib tests, `--test main`, and `cargo mutants` on every changed file (none
+  missed), one mutation run at a time. Not done: four shards; the database suites were not re-run (domain only).
 - **From the review of 2847fb3a.** `plan_roles::standing`'s doc comment said any role the catalogue does not list
   stays in `roles`; only a token role does, and a role held on the plan counts only while the catalogue lists it,
   as the code, the new test and `spec/issue-configuration.md` say. The review confirmed the phase-move rewrite and

@@ -803,4 +803,56 @@ mod tests {
             "boundaries matter"
         );
     }
+
+    #[test]
+    fn edit_limits_lag_bounds_and_soft_constraints() {
+        let mv = |n| Edit::Move {
+            task_pid: id(n),
+            start_date: d(6),
+        };
+        assert!(check(&(0..MAX_EDITS as u128).map(mv).collect::<Vec<_>>()).is_empty());
+        assert_eq!(
+            check(&(0..=MAX_EDITS as u128).map(mv).collect::<Vec<_>>()).len(),
+            1
+        );
+        let lag = |l| Edit::AddLink {
+            predecessor_pid: id(1),
+            successor_pid: id(2),
+            kind: None,
+            lag_days: Some(l),
+        };
+        assert!(check(&[lag(-3650), lag(3650)]).is_empty());
+        assert_eq!(check(&[lag(-3651)]).len(), 1);
+        let soft = Edit::Constraint {
+            task_pid: id(1),
+            constraint_kind: Some("SNET".into()),
+            constraint_date: Some(d(9)),
+            reason: None,
+        };
+        assert!(
+            check(&[soft]).is_empty(),
+            "a soft constraint needs no reason"
+        );
+    }
+
+    #[test]
+    fn a_placeholder_link_pid_mixes_both_ends() {
+        let rotated = 1_u128 << 17;
+        assert_eq!(placeholder_link_pid(id(1), id(1)), id(rotated ^ 1));
+        assert_eq!(placeholder_link_pid(id(1), id(rotated)), id(0));
+    }
+
+    #[test]
+    fn the_critical_path_lists_the_critical_tasks_in_order() {
+        let cal = cpm::WorkCalendar::seven_day();
+        let r = cpm::analyze_with(
+            &[node(2, 2), node(1, 3), node(3, 1)],
+            &[link(10, 1, 2)],
+            &cal,
+            &[],
+            cpm::Options::default(),
+        )
+        .unwrap();
+        assert_eq!(critical_path(&r), [id(1), id(2)]);
+    }
 }

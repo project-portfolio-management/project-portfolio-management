@@ -80,4 +80,26 @@ mod tests {
         let huge = serde_json::json!({ "q": "x".repeat(MAX_TEXT_LEN * 9) });
         assert!(json_blob_too_large(&huge));
     }
+
+    #[test]
+    fn every_saved_view_limit_is_inclusive() {
+        let cols =
+            |n: usize, len: usize| -> Vec<String> { (0..n).map(|_| "c".repeat(len)).collect() };
+        assert!(
+            problems(
+                &"r".repeat(MAX_ROUTE_LEN),
+                &"n".repeat(MAX_NAME_LEN),
+                &cols(MAX_ARRAY_LEN, MAX_ITEM_LEN)
+            )
+            .is_empty()
+        );
+        assert_eq!(problems(&"r".repeat(MAX_ROUTE_LEN + 1), "n", &[]).len(), 1);
+        assert_eq!(problems("r", &"n".repeat(MAX_NAME_LEN + 1), &[]).len(), 1);
+        assert_eq!(problems("r", "n", &cols(MAX_ARRAY_LEN + 1, 1)).len(), 1);
+        assert_eq!(problems("r", "n", &cols(1, MAX_ITEM_LEN + 1)).len(), 1);
+        // A JSON string is its text and two quotes.
+        let blob = |n: usize| serde_json::Value::String("x".repeat(n - 2));
+        assert!(!json_blob_too_large(&blob(MAX_TEXT_LEN * 8)));
+        assert!(json_blob_too_large(&blob(MAX_TEXT_LEN * 8 + 1)));
+    }
 }

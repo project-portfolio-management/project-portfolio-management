@@ -3,7 +3,7 @@
 //! module checks the names. DB-free.
 
 use project_portfolio_management::{
-    cutover, deescalation, deployment_moves, effort, financial_year, modules,
+    cutover, deescalation, deployment_moves, effort, financial_year, modules, register_completeness,
 };
 
 #[test]
@@ -24,6 +24,7 @@ fn each_domain_setting_is_read_from_its_own_variable() {
             ("PROJECT_PORTFOLIO_MANAGEMENT_MIN_GROUP_PEOPLE", "7"),
             ("PROJECT_PORTFOLIO_MANAGEMENT_DEESCALATION_QUARTERS", "3"),
             ("PROJECT_PORTFOLIO_MANAGEMENT_CUTOVER_COSIGNERS", "dpo"),
+            ("PROJECT_PORTFOLIO_MANAGEMENT_REGISTER_REQUIRED", "yes"),
             (
                 "PROJECT_PORTFOLIO_MANAGEMENT_DEPLOYMENT_APPROVER",
                 "role:cso",
@@ -38,6 +39,7 @@ fn each_domain_setting_is_read_from_its_own_variable() {
     assert_eq!(effort::min_group_people(), 7);
     assert_eq!(deescalation::required_quarters(), (3, false));
     assert_eq!(cutover::required_roles(), ["dpo"]);
+    assert!(register_completeness::enforced());
     assert_eq!(
         deployment_moves::default_approver().as_deref(),
         Some("role:cso")

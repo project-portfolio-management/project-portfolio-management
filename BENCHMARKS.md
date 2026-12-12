@@ -620,10 +620,15 @@ The configuration is the service's `.cargo/mutants.toml`, with no exclusions yet
 |---|---|---|---|---|---|---|
 | 2026-12-12 | Apple M4 Max, shared with other work | `--list` | 6,203 | | | |
 | 2026-12-12 | same | `--in-diff` of commit 2f547c24 (the JSONL key trim in `bulk.rs`), `--jobs 4` | 4 | 4 | 0 | 88 s (15 s build, 3 s test baseline) |
+| 2026-12-12 | same | `--shard 0/16 --jobs 4` (cargo-mutants' default slice sharding: the first sixteenth in file order, `access_review.rs` to `bulk.rs`) | 388 | 295 | **42** | 19 min (19 timeouts, 32 unviable) |
 
-**Not measured.** The full run has not been made, here or in CI, so how many mutants are missed and how long a shard
-takes are unknown; the shard timeout (300 minutes) is a guess. Until its report is read, a weekly red run says only
-that a baseline is owed. The UI is not mutation
+**One sample, not a baseline.** Of the 388 mutants in that slice, 42 (11 %) went unnoticed: `buffers.rs` 13,
+`artifacts.rs` 9, `announcements.rs` and `break_glass.rs` 4 each, `availability.rs` 3, and one or two in six more
+files. They have not been read one by one, so how many are real gaps and how many equivalent is unknown. The slice is
+the start of the alphabet, not a random sample, so the rate need not hold for the crate. At this machine's rate the
+whole crate is about 5 hours with `--jobs 4`; a CI shard of an eighth (`--jobs 2` on a smaller runner) may come close
+to the 300-minute timeout, which is still a guess. The full run has not been made, here or in CI; until its report is
+read, a weekly red run says only that a baseline is owed. The UI is not mutation
 tested (no Stryker); that is not planned yet.
 
 ## How to add a benchmark

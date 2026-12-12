@@ -18,6 +18,10 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 12 December
 
+- **OA-7: one sample shard of the domain crate's mutants measured.** `BENCHMARKS.md` records shard 0/16 (388
+  mutants, `access_review.rs` to `bulk.rs`): 295 caught, 42 missed, 19 timeouts, 32 unviable, in 19 minutes with
+  four jobs. Not done: the 42 survivors are not read or fixed; the full run has not been made; the CI shard time is an
+  estimate.
 - **SA-21: concurrent first starts tested.** `deployment_identity::concurrent_first_starts_bind_exactly_one_name` races
   two first starts five times: with different names exactly one binds and the other is refused naming both; with the
   same name both start and one row holds it. The task's "not yet verified" note was stale: the existing test of first

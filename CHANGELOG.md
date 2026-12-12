@@ -18,6 +18,13 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 12 December
 
+- **OA-7: `buffers.rs`'s mutation survivors closed.** The buffer rule's setting is read through a new pure
+  `rule_from`, so a test covers each value (`configured_rule` behaves as before). The safety sums use `max(0)` in
+  place of a `> 0` filter, which is the same sum but leaves no mutant that no input can tell apart. New tests: the rule
+  names, a negative safety counting as none, an edge from the chain into an outside task not hiding it, outside tasks
+  walked in dependency order whatever order they are given, and the longer summed path winning with a tie keeping the
+  first. `cargo mutants` on the file: 50 mutants, 38 caught, 8 unviable, 4 timeouts (loops a mutant makes endless),
+  none missed. Not done: `artifacts.rs` (9), and one or two in five more files of shard 0/16.
 - **OA-7: the sample shard's survivors in three files closed.** New tests pin the inclusive limits of a break-glass
   reason (exactly 20 and exactly 1,000 characters), the break-glass notice's text and its 200-character cut, each
   announcement severity and the inclusive title (120) and body (4,000) limits, the inclusive ten-year availability

@@ -44,27 +44,36 @@ impl SizeRule {
 /// The rule in force; the flag is true when a value was set but unusable (the default is then used).
 #[must_use]
 pub fn configured_rule() -> (SizeRule, bool) {
-    match std::env::var("PROJECT_PORTFOLIO_MANAGEMENT_BUFFER_RULE") {
-        Err(_) => (SizeRule::CutAndPaste, false),
-        Ok(v) => match v.trim() {
-            "cut_and_paste" => (SizeRule::CutAndPaste, false),
-            "root_sum_squares" => (SizeRule::RootSumSquares, false),
-            _ => (SizeRule::CutAndPaste, true),
-        },
+    rule_from(
+        std::env::var("PROJECT_PORTFOLIO_MANAGEMENT_BUFFER_RULE")
+            .ok()
+            .as_deref(),
+    )
+}
+
+/// [`configured_rule`] from the setting's value (`None` when it is not set).
+#[must_use]
+pub fn rule_from(value: Option<&str>) -> (SizeRule, bool) {
+    match value.map(str::trim) {
+        None => (SizeRule::CutAndPaste, false),
+        Some("cut_and_paste") => (SizeRule::CutAndPaste, false),
+        Some("root_sum_squares") => (SizeRule::RootSumSquares, false),
+        Some(_) => (SizeRule::CutAndPaste, true),
     }
 }
 
 /// A buffer's size in business days from each task's removed safety.
 #[must_use]
 pub fn size(rule: SizeRule, safety: &[i64]) -> i64 {
-    let total: i64 = safety.iter().copied().filter(|s| *s > 0).sum();
+    // A negative safety (safe shorter than aggressive) counts as none.
+    let total: i64 = safety.iter().map(|s| (*s).max(0)).sum();
     if total == 0 {
         return 0;
     }
     let days = match rule {
         SizeRule::CutAndPaste => (total + 1) / 2,
         SizeRule::RootSumSquares => {
-            let squares: i64 = safety.iter().filter(|s| **s > 0).map(|s| s * s).sum();
+            let squares: i64 = safety.iter().map(|s| (*s).max(0)).map(|s| s * s).sum();
             isqrt_ceil(squares)
         }
     };
@@ -339,5 +348,91 @@ mod tests {
             &HashMap::new(),
         );
         assert!(f.is_empty());
+    }
+
+    #[test]
+    fn the_rule_is_named_and_read_from_its_setting() {
+        assert_eq!(SizeRule::CutAndPaste.name(), "cut_and_paste");
+        assert_eq!(SizeRule::RootSumSquares.name(), "root_sum_squares");
+        assert_eq!(rule_from(None), (SizeRule::CutAndPaste, false));
+        assert_eq!(
+            rule_from(Some(" cut_and_paste ")),
+            (SizeRule::CutAndPaste, false)
+        );
+        assert_eq!(
+            rule_from(Some("root_sum_squares")),
+            (SizeRule::RootSumSquares, false)
+        );
+        assert_eq!(
+            rule_from(Some("rss")),
+            (SizeRule::CutAndPaste, true),
+            "unusable: the default, flagged"
+        );
+    }
+
+    #[test]
+    fn a_negative_safety_counts_as_none() {
+        assert_eq!(size(SizeRule::CutAndPaste, &[-6, 4]), 2);
+        assert_eq!(size(SizeRule::RootSumSquares, &[-6, 4]), 4);
+        assert_eq!(size(SizeRule::CutAndPaste, &[-3]), 0);
+    }
+
+    fn dur(pairs: &[(u128, i64)]) -> HashMap<Uuid, i64> {
+        pairs.iter().map(|(n, d)| (id(*n), *d)).collect()
+    }
+
+    #[test]
+    fn a_chain_task_before_an_outside_one_does_not_hide_it() {
+        // Chain 10 -> 11; 10 -> 1 -> 11. The edge from the chain into task 1 is not a dependency between outside tasks.
+        let nodes = [id(10), id(11), id(1)];
+        let edges = [edge(1, 10, 11), edge(2, 10, 1), edge(3, 1, 11)];
+        let f = feeding_chains(&[id(10), id(11)], &nodes, &edges, &dur(&[(1, 3)]));
+        assert_eq!(f.len(), 1);
+        assert_eq!(
+            (f[0].joins, &f[0].tasks[..], f[0].duration_days),
+            (id(11), &[id(1)][..], 3)
+        );
+    }
+
+    #[test]
+    fn outside_tasks_are_walked_in_dependency_order_whatever_order_they_are_given() {
+        // 1 -> 2 -> 11, with 2 listed before 1.
+        let nodes = [id(10), id(11), id(2), id(1)];
+        let edges = [edge(1, 10, 11), edge(2, 1, 2), edge(3, 2, 11)];
+        let f = feeding_chains(&[id(10), id(11)], &nodes, &edges, &dur(&[(1, 3), (2, 2)]));
+        assert_eq!(f.len(), 1);
+        assert_eq!(
+            (&f[0].tasks[..], f[0].duration_days),
+            (&[id(1), id(2)][..], 5)
+        );
+    }
+
+    #[test]
+    fn the_longer_path_by_summed_days_wins_and_a_tie_keeps_the_first() {
+        // Chain 10 -> 11; task 5 feeds 11. Into 5: task 1 alone (first edge), or 3 -> 4 (second edge).
+        let nodes = [id(10), id(11), id(1), id(3), id(4), id(5)];
+        let edges = [
+            edge(1, 10, 11),
+            edge(2, 1, 5),
+            edge(3, 4, 5),
+            edge(4, 3, 4),
+            edge(5, 5, 11),
+        ];
+        let run = |d1: i64, d3: i64, d4: i64| {
+            feeding_chains(
+                &[id(10), id(11)],
+                &nodes,
+                &edges,
+                &dur(&[(1, d1), (3, d3), (4, d4), (5, 1)]),
+            )
+            .remove(0)
+            .tasks
+        };
+        // 1 + 4 = 5 beats 4: the summed path, not one task.
+        assert_eq!(run(4, 1, 4), vec![id(3), id(4), id(5)]);
+        // 6 beats 2 + 2 = 4: the longer path is taken, not the later one.
+        assert_eq!(run(6, 2, 2), vec![id(1), id(5)]);
+        // 5 against 2 + 3 = 5: a tie keeps the first.
+        assert_eq!(run(5, 2, 3), vec![id(1), id(5)]);
     }
 }

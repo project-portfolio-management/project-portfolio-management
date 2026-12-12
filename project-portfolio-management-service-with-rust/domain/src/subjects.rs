@@ -242,10 +242,7 @@ pub fn deployment_policy() -> Result<ErasurePolicy, String> {
 /// recompute it.
 #[must_use]
 pub fn erasure_marker() -> Uuid {
-    let mut bytes = *Uuid::new_v4().as_bytes();
-    bytes[6] = (bytes[6] & 0x0f) | 0x80;
-    bytes[8] = (bytes[8] & 0x3f) | 0x80;
-    Uuid::from_bytes(bytes)
+    uuid::Builder::from_custom_bytes(*Uuid::new_v4().as_bytes()).into_uuid()
 }
 
 /// Identifier columns in the inventory that are **not** person references, with the reason.
@@ -328,10 +325,8 @@ pub fn pseudonym(subject: &str, salt: &str) -> Uuid {
     let digest = hasher.finalize();
     let mut bytes = [0_u8; 16];
     bytes.copy_from_slice(&digest[..16]);
-    // Mark it as a version-8 (custom) UUID so it is recognisable and valid.
-    bytes[6] = (bytes[6] & 0x0f) | 0x80;
-    bytes[8] = (bytes[8] & 0x3f) | 0x80;
-    Uuid::from_bytes(bytes)
+    // A version-8 (custom) UUID, so it is recognisable and valid: the builder sets the version and variant bits.
+    uuid::Builder::from_custom_bytes(bytes).into_uuid()
 }
 
 /// Whether a value is already a pseudonym this module produced (version 8, variant 1) in any form.
@@ -428,5 +423,22 @@ mod tests {
                 "{a:?} is both included and excluded"
             );
         }
+    }
+
+    /// A pseudonym is stored in place of the person's id, so its value for a given subject and salt must never
+    /// change; this one was taken from the code before its version and variant bits were set by `uuid::Builder`.
+    #[test]
+    fn a_pseudonym_is_stable_and_an_erasure_marker_is_a_random_version_8() {
+        assert_eq!(
+            pseudonym("person:ada", "salt-1").to_string(),
+            "d78bec9d-6f7a-85f3-ba08-01536314006f"
+        );
+        let markers: Vec<Uuid> = (0..64).map(|_| erasure_marker()).collect();
+        for m in &markers {
+            assert_eq!(m.get_version_num(), 8, "{m}");
+            assert_eq!(m.get_variant(), uuid::Variant::RFC4122, "{m}");
+        }
+        let distinct: std::collections::HashSet<&Uuid> = markers.iter().collect();
+        assert_eq!(distinct.len(), markers.len(), "random, not derived");
     }
 }

@@ -100,6 +100,14 @@ mod tests {
     }
 
     #[test]
+    fn a_narrative_may_use_every_character_allowed_and_no_more() {
+        let at_cap = "x".repeat(MAX_NARRATIVE);
+        assert!(update_problems("on_track", &at_cap).is_empty());
+        let over = "x".repeat(MAX_NARRATIVE + 1);
+        assert_eq!(update_problems("on_track", &over).len(), 1);
+    }
+
+    #[test]
     fn with_no_update_the_clock_runs_from_when_the_cadence_was_set() {
         let s = standing(7, d(10, 1), None, d(10, 7)).unwrap();
         assert_eq!(s.due_on, d(10, 8));

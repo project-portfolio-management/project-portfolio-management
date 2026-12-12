@@ -296,4 +296,34 @@ mod tests {
         assert_eq!(problems(&[bad]).len(), 2 + 6);
         assert_eq!(problems(&vec![ok; 11]).len(), 1);
     }
+
+    #[test]
+    fn the_caps_are_reached_and_not_crossed() {
+        let claim = |chars: usize, sources: usize| Claim {
+            text: "x".repeat(chars),
+            sources: vec!["metric:blocked".into(); sources],
+        };
+        let full = claim(MAX_CLAIM, MAX_SOURCES);
+        assert!(
+            problems(&vec![full; MAX_CLAIMS]).is_empty(),
+            "every cap met"
+        );
+        assert_eq!(
+            problems(&[claim(MAX_CLAIM + 1, 1)]).len(),
+            1,
+            "one too long"
+        );
+    }
+
+    #[test]
+    fn every_overdue_task_counts_and_due_soon_is_read_by_key() {
+        let t = [
+            task(Some("2026-11-01"), true, false),
+            task(Some("2026-11-02"), true, false),
+            task(Some("2026-11-03"), true, false),
+        ];
+        let c = counts(&t, day("2026-11-03"));
+        assert_eq!(c.overdue, Some(2));
+        assert_eq!(c.value("due_soon"), Some(1));
+    }
 }

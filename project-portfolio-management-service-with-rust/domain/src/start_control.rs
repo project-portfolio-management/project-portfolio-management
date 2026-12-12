@@ -20,9 +20,17 @@ pub fn in_delivery(phase: Option<&str>, status: &str) -> bool {
 /// unusable means no limit; the flag says an unusable value was set.
 #[must_use]
 pub fn limit() -> (Option<usize>, bool) {
-    match std::env::var("PROJECT_PORTFOLIO_MANAGEMENT_WIP_LIMIT") {
-        Err(_) => (None, false),
-        Ok(v) => match v.trim().parse::<usize>() {
+    limit_from(std::env::var(LIMIT_VAR).ok().as_deref())
+}
+
+/// The variable that sets the limit.
+const LIMIT_VAR: &str = "PROJECT_PORTFOLIO_MANAGEMENT_WIP_LIMIT";
+
+/// The limit a value of [`LIMIT_VAR`] sets (`None`: unset, or not readable as text), as [`limit`] gives it.
+fn limit_from(value: Option<&str>) -> (Option<usize>, bool) {
+    match value {
+        None => (None, false),
+        Some(v) => match v.trim().parse::<usize>() {
             Ok(n) if (1..=1000).contains(&n) => (Some(n), false),
             _ => (None, true),
         },
@@ -177,6 +185,19 @@ mod tests {
             refusals(0, None, Some(("Engineering", &[]))).is_empty(),
             "no short month, no refusal"
         );
+    }
+
+    #[test]
+    fn the_limit_is_a_whole_number_from_one_to_a_thousand() {
+        assert_eq!(limit_from(None), (None, false), "unset: no limit");
+        assert_eq!(limit_from(Some(" 1 ")), (Some(1), false));
+        assert_eq!(limit_from(Some("1000")), (Some(1000), false));
+        for bad in ["0", "1001", "-1", "two", ""] {
+            assert_eq!(limit_from(Some(bad)), (None, true), "{bad:?}");
+        }
+        if std::env::var_os(LIMIT_VAR).is_none() {
+            assert_eq!(limit(), (None, false));
+        }
     }
 
     #[test]

@@ -496,6 +496,18 @@ mod tests {
             },
         );
         assert!(other.violations.is_empty());
+        let at_cap = evaluate_scenario(
+            &members,
+            &Constraints {
+                budget_cap_minor: Some(800_000),
+                currency: Some("GBP".to_string()),
+                must_include: vec![],
+            },
+        );
+        assert!(
+            at_cap.violations.is_empty(),
+            "spending the whole cap is allowed"
+        );
     }
 
     /// ROI: positive, negative, and the undefined zero-cost case.
@@ -637,6 +649,21 @@ mod tests {
         let json_a = serde_json::to_string(&rows_a).unwrap();
         let json_b = serde_json::to_string(&rows_b).unwrap();
         assert_eq!(json_a, json_b);
+    }
+
+    /// The order of the included rows is the ranking: score over cost, not score alone or score times cost.
+    #[test]
+    fn a_cheaper_candidate_with_a_lower_score_can_rank_first() {
+        let rows = generate_scenario(
+            vec![
+                candidate(1, Some(10.0), Some(100)), // 0.1 per unit
+                candidate(2, Some(5.0), Some(10)),   // 0.5 per unit
+            ],
+            None,
+            &[],
+        );
+        let order: Vec<Uuid> = rows.iter().map(|r| r.pid).collect();
+        assert_eq!(order, [pid(2), pid(1)]);
     }
 
     fn fixture() -> Vec<GenerateCandidateFact> {

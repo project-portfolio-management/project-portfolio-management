@@ -394,6 +394,14 @@ mod tests {
             validate(&ModelInputs::default()).is_ok(),
             "no input at all is allowed"
         );
+        assert!(
+            validate(&ModelInputs {
+                reach: Some(0),
+                ..ModelInputs::default()
+            })
+            .is_ok(),
+            "a reach of zero is allowed"
+        );
         let nan = ModelInputs {
             effort: Some(f64::NAN),
             ..ModelInputs::default()

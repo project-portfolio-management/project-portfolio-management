@@ -43,13 +43,12 @@ pub fn ip_is_public(ip: IpAddr) -> bool {
                 || v4.is_private()
                 || v4.is_link_local()
                 || v4.is_unspecified()
-                || v4.is_broadcast()
                 || v4.is_multicast()
                 || v4.is_documentation()
                 || (o[0] == 100 && (64..=127).contains(&o[1])) // 100.64.0.0/10 CGNAT
                 || (o[0] == 192 && o[1] == 0 && o[2] == 0) // 192.0.0.0/24 IETF protocol assignments
                 || (o[0] == 198 && (o[1] == 18 || o[1] == 19)) // 198.18.0.0/15 benchmarking
-                || o[0] >= 240 // 240.0.0.0/4 reserved
+                || o[0] >= 240 // 240.0.0.0/4 reserved, with the broadcast address 255.255.255.255
                 || o[0] == 0)
         }
         IpAddr::V6(v6) => {
@@ -502,5 +501,110 @@ mod tests {
             (Some(1), Some(5), Some(25), Some(125))
         );
         assert_eq!(mins(MAX_ATTEMPTS), None, "given up");
+    }
+
+    #[test]
+    fn each_reserved_ipv4_range_is_refused_and_its_neighbours_are_not() {
+        let public = |s: &str| ip_is_public(s.parse().unwrap());
+        for refused in [
+            "100.64.0.1",
+            "100.127.255.255",
+            "192.0.0.8",
+            "198.18.0.1",
+            "198.19.255.1",
+            "240.0.0.1",
+            "255.255.255.254",
+            "255.255.255.255",
+            "0.1.2.3",
+            "224.0.0.1",
+            "192.0.2.1",
+            "198.51.100.1",
+            "203.0.113.5",
+            "169.254.169.254",
+            "127.0.0.1",
+            "10.0.0.1",
+            "172.16.0.1",
+            "192.168.1.1",
+        ] {
+            assert!(!public(refused), "{refused} must not be public");
+        }
+        for allowed in [
+            "100.63.255.255",
+            "100.128.0.0",
+            "100.1.0.0",
+            "192.0.1.1",
+            "192.1.0.1",
+            "193.0.0.1",
+            "198.17.0.1",
+            "198.20.0.1",
+            "8.18.0.1",
+            "8.19.0.1",
+            "223.255.255.255",
+            "1.1.1.1",
+        ] {
+            assert!(public(allowed), "{allowed} is public");
+        }
+    }
+
+    #[test]
+    fn each_reserved_ipv6_range_is_refused_and_its_neighbours_are_not() {
+        let public = |s: &str| ip_is_public(s.parse().unwrap());
+        for refused in [
+            "::1",
+            "::",
+            "ff02::1",
+            "fc00::1",
+            "fd12::1",
+            "fe80::1",
+            "febf::1",
+            "fec0::1",
+            "feff::1",
+            "2001:db8::1",
+            "100::1",
+            "64:ff9b::a00:1",
+            "64:ff9b:1::1",
+            "::ffff:10.0.0.1",
+            "::ffff:127.0.0.1",
+        ] {
+            assert!(!public(refused), "{refused} must not be public");
+        }
+        for allowed in [
+            "2606:4700::1111",
+            "2001:db9::1",
+            "2002:db8::1",
+            "100:0:0:1::1",
+            "100:0:1::1",
+            "100:1::1",
+            "2600::",
+            "2600:0:1::",
+            "64:ff9b:0:1::1",
+            "64:ff9b:0:0:1::1",
+            "64:ff9b:2::1",
+            "::ffff:8.8.8.8",
+        ] {
+            assert!(public(allowed), "{allowed} is public");
+        }
+    }
+
+    #[test]
+    fn credentials_control_characters_and_the_url_length_are_refused() {
+        assert!(
+            !destination_url_ok("https://user@example.com/hook", false),
+            "a user name alone"
+        );
+        assert!(
+            !destination_url_ok("https://:pw@example.com/hook", false),
+            "a password alone"
+        );
+        assert!(!email_shaped("ops\u{7}@example.com"), "a control character");
+        let none = json!({});
+        let url = |n: usize| {
+            format!(
+                "https://example.com/{}",
+                "a".repeat(n - "https://example.com/".len())
+            )
+        };
+        assert!(problems("webhook", &url(2_048), &none, false).is_empty());
+        assert_eq!(problems("webhook", &url(2_049), &none, false).len(), 1);
     }
 }

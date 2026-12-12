@@ -18,6 +18,27 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 12 December
 
+- **OA-7: shard 13/16's 53 survivors closed.**
+  - **Outbound address guard (`sinks::ip_is_public`, 21 survivors).** This guard keeps webhooks and other
+    deliveries from reaching internal addresses, but no test named most of its reserved ranges. The new tests refuse
+    each IPv4 and IPv6 range the guard lists, and accept a public neighbour on each side of it. They also check that
+    a URL holding only a user name, or only a password, is refused; that a control character spoils an email
+    address; and that the URL limit of 2,048 characters is inclusive. The guard refused everything it should, so no
+    fault was found. `is_broadcast()` is dropped, because 255.255.255.255 is already in the reserved 240.0.0.0/4.
+  - **Pseudonyms and erasure markers (`subjects`, 10 survivors).** These now set their version-8 and variant bits
+    through `uuid::Builder::from_custom_bytes` rather than by hand, and the bits are the same. A test pins one
+    pseudonym's value, taken before the change: a pseudonym is stored in place of a person's id, so its value must
+    never change. The test also checks that erasure markers are random version-8 UUIDs.
+  - **Limits and edges (22 survivors, in scoring_models, start_control, status_evidence, status_updates, strategy
+    and task_rollup).** New tests put each limit at its exact value. Other new tests cover the `due_soon` count, a
+    cheaper but lower-scoring candidate ranking first, and estimates that sum to zero.
+  - **The WIP limit.** Its parsing is now `start_control::limit_from`, so every branch can be tested, and
+    `settings_env` checks the variable's name (`PROJECT_PORTFOLIO_MANAGEMENT_WIP_LIMIT`). Its "unset" mutant is
+    excluded, for the same reason as the others.
+
+  Checked: clippy, fmt, the workspace's lib tests, `--test main`, and `cargo mutants` on every changed file (none
+  missed, besides the excluded one). Not done: two shards remain; the database suites were not re-run, as only the
+  domain crate changed.
 - **From the review of 656f4d03.** The triangular and PERT tests held their means to a share of the mean, which
   includes the offset, so a sampler shifted by a fifth of a day would have passed; they now allow six standard errors
   of the mean. The shard 12/16 entry no longer says `d * d` and `powi(2)` are guaranteed identical (Rust does not

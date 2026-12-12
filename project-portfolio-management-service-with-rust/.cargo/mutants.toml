@@ -3,7 +3,7 @@
 # `mutants-domain` job in .github/workflows/ci.yml (the changed lines) and mutants.yml (every mutant, weekly).
 #
 # An entry here is an equivalent mutant: the mutated code behaves identically for every input, so no test can tell it
-# apart. Each says why, as the matcher's do. Only shards 0 to 12 of 16 have been read.
+# apart. Each says why, as the matcher's do. Only shards 0 to 13 of 16 have been read.
 exclude_re = [
     # An upper bound on the date search: a larger bound finds the same date, only later. Not quite equivalent: the larger
     # bound overflows from an index past i64::MAX / (7 x days worked a week), where the real one overflows only near
@@ -29,6 +29,8 @@ exclude_re = [
     # Likewise: the register is not enforced when the variable is unset, so "never enforced" passes every domain test;
     # `settings_env` sets it and catches this one.
     'register_completeness\.rs:.*replace enforced -> bool with false$',
+    # Likewise the WIP limit: "no limit, not set" is the unset answer; `settings_env` sets the variable.
+    'start_control\.rs:.*replace limit -> \(Option<usize>, bool\) with \(None, false\)$',
     # Three comparisons in the schedule risk engine that differ only when a continuous random draw equals its bound
     # exactly (a chance of about 2^-52 a draw): the Marsaglia-Tsang acceptance test in `gamma`, the triangular
     # draw's `u < f` (both branches give the mode at u = f), and an event's `unit() < p` (as in `cost_risk`). Each

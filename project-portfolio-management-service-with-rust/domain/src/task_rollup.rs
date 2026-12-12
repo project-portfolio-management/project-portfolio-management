@@ -228,6 +228,13 @@ mod tests {
     }
 
     #[test]
+    fn estimates_that_sum_to_zero_give_no_progress() {
+        let r = rollup(&[fact(1, None, Some(0), true, 0)], 0);
+        assert_eq!(r.estimate_points.value, Some(0));
+        assert_eq!(r.progress_bp, Derived::none("no_estimates"));
+    }
+
+    #[test]
     fn nothing_estimated_or_dated_says_why() {
         let r = rollup(&[fact(1, None, None, false, 0)], 0);
         assert_eq!(r.estimate_points, Derived::none("no_estimates"));
@@ -256,5 +263,7 @@ mod tests {
             deep.insert(id(n + 1), id(n));
         }
         assert!(parent_allowed(&deep, id(999), id(u128::try_from(MAX_DEPTH).unwrap())).is_err());
+        // One shorter: the new child is exactly MAX_DEPTH deep, which is allowed.
+        assert!(parent_allowed(&deep, id(999), id(u128::try_from(MAX_DEPTH - 1).unwrap())).is_ok());
     }
 }

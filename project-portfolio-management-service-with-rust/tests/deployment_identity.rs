@@ -90,3 +90,61 @@ async fn first_start_binds_mismatch_refuses_and_rename_audits() {
     })
     .await;
 }
+
+#[tokio::test]
+#[ignore = "requires PostgreSQL (DB_URL); run with `cargo test --test main deployment_identity:: -- --ignored`"]
+async fn concurrent_first_starts_bind_exactly_one_name() {
+    axa_test::own_process!();
+    request::<App, _, _>(|_request, ctx| async move {
+        let pool = project_portfolio_management::db::pool(&ctx);
+        for round in 0..5 {
+            sqlx::raw_sql("DELETE FROM deployment")
+                .execute(pool)
+                .await
+                .unwrap();
+            // Two different names race: the advisory lock lets exactly one bind, and the other is refused naming both.
+            let (a, b) = tokio::join!(
+                deployment_id::verify_or_bind(&ctx, Some("race-one")),
+                deployment_id::verify_or_bind(&ctx, Some("race-two")),
+            );
+            assert!(a.is_ok() != b.is_ok(), "round {round}: {a:?} {b:?}");
+            let stored: String =
+                sqlx::query_scalar("SELECT deployment_id FROM deployment WHERE id = 1")
+                    .fetch_one(pool)
+                    .await
+                    .unwrap();
+            let (winner, loser) = if a.is_ok() {
+                ("race-one", b)
+            } else {
+                ("race-two", a)
+            };
+            assert_eq!(stored, winner, "round {round}");
+            let loser = loser.unwrap_err();
+            assert!(
+                loser.contains("race-one") && loser.contains("race-two"),
+                "{loser}"
+            );
+
+            // The same name twice at once: both start, and one row holds it.
+            sqlx::raw_sql("DELETE FROM deployment")
+                .execute(pool)
+                .await
+                .unwrap();
+            let (a, b) = tokio::join!(
+                deployment_id::verify_or_bind(&ctx, Some("race-same")),
+                deployment_id::verify_or_bind(&ctx, Some("race-same")),
+            );
+            assert!(a.is_ok() && b.is_ok(), "round {round}: {a:?} {b:?}");
+            let rows: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM deployment")
+                .fetch_one(pool)
+                .await
+                .unwrap();
+            assert_eq!(rows, 1, "round {round}");
+        }
+        sqlx::raw_sql("DELETE FROM deployment")
+            .execute(pool)
+            .await
+            .unwrap();
+    })
+    .await;
+}

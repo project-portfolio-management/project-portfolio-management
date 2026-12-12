@@ -4009,9 +4009,12 @@ give a supplier evidence for the obligations SA-O1 to SA-O9, which no commit can
   mismatch, unset in production and unset in development; the restore drill and the deployment guide updated.
   **Built 2026-11-30 (code + unit tests):** migration `20261130000121_deployment_identity` (`deployment` table),
   `deployment_id::{verify_or_bind, rename, safe_db_label}` wired into `App::run` before migrations/jobs/routes, and
-  `task deployment_rename` (`src/tasks/deployment_rename.rs`, registered in `App::register_tasks`). **Not yet verified:**
-  PostgreSQL 18 integration tests for first start, match, mismatch, concurrent first starts, and rename; `compose.yaml`
-  still keeps `local-stack` for local convenience.
+  `task deployment_rename` (`src/tasks/deployment_rename.rs`, registered in `App::register_tasks`). **Verified 2026-12-12**
+  on PostgreSQL 19: `tests/deployment_identity.rs` covers first start, match, mismatch, rename (with audit rows) and,
+  new, concurrent first starts (two names race: exactly one binds and the other is refused naming both; the same name
+  twice: both start, one row). Unset in production is the unit test in `src/deployment_id.rs`. Still open:
+  `compose.yaml` keeps `local-stack` for local convenience; the cache and session keys in Redis are not prefixed with
+  the deployment id, so the documents require one Redis per customer (SA-13) rather than the software enforcing it.
 
 ## Mobile devices (MD-n, [spec/mobile-apps.md](spec/mobile-apps.md) MA-8), proposed 2026-11-23
 

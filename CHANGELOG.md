@@ -18,6 +18,11 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 12 December
 
+- **SA-21: concurrent first starts tested.** `deployment_identity::concurrent_first_starts_bind_exactly_one_name` races
+  two first starts five times: with different names exactly one binds and the other is refused naming both; with the
+  same name both start and one row holds it. The task's "not yet verified" note was stale: the existing test of first
+  start, match, mismatch and rename passes on PostgreSQL 19, and the note now says so. Not done: Redis keys are still not
+  prefixed with the deployment id; `compose.yaml` still keeps `local-stack`.
 - **SA-13 and SA-15, from the re-read.** The operator interface keeps its sessions (with refreshed tokens) in Redis when
   `OIDC_SESSION_STORE=redis`, under keys with no deployment id; the hosted-architecture diagram, its claim row and the
   register's Redis row now name that store beside the service's cache. The release's scan build sets

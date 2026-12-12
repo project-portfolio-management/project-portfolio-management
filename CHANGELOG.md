@@ -18,6 +18,11 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 12 December
 
+- **From the review of 70e9fec8.** `BENCHMARKS.md` no longer says the mutants configuration has no exclusions (it has
+  three) or that the shards' survivors were not read one by one, and it names the excluded mutants. The critical-chain
+  exclusion's reason now states what it relies on: every task in the levelled result is also in `nodes`. The review
+  confirmed all three critical-chain rewrites keep behaviour for every input the service can produce. Not done: no
+  code changed; `--test main` and hosted CI were not run for 70e9fec8 (its lib tests, 1,554, were).
 - **From the review of 11e2c7e5.** The service spec's generator paragraph (RCA-EXC-3) now says a draw lies strictly
   between 0 and 1 and that seeded streams changed again on 2026-12-12. The fix's entry wrongly listed the flow forecast
   among the draw's users; the forecast has its own generator and its results did not change, so that entry is corrected.

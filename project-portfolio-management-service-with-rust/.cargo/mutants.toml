@@ -17,7 +17,9 @@ exclude_re = [
     # before the draw. (The only `<` in `simulate`.)
     'cost_risk\.rs:.*replace < with <= in simulate$',
     # The tie between two chains into a task: `<` and `<=` on the input positions of their paths differ only when the
-    # paths are equal, and two paths ending at different tasks end at different positions. (The only `<` in `find`.)
+    # paths are equal, and two paths ending at different tasks end at different positions. That holds while every task in
+    # the levelled result is also in `nodes`, as both callers ensure; a missing one would take position usize::MAX.
+    # (The only `<` in `find`.)
     'critical_chain\.rs:.*replace < with <= in find$',
 ]
 timeout_multiplier = 3.0

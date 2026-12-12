@@ -18,6 +18,16 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 12 December
 
+- **SA-20 and SA-12, from the sources review.** Every quotation was confirmed against the source text; three points
+  overstated it and are corrected. The Records Code's "up to 20 years" for major committees is a ceiling, and whether a
+  project's plan records fall under it is a reading, so the schedule no longer says a deployment "should take the Code's
+  period" (the 6 years for minor committee minutes is firm and stays). The controlled-documents comparison is marked as
+  a reading of the cell over its note. The briefing's "Cyber Essentials Plus and ISO/IEC 27001" asks for more than
+  WHC (2017) 025's High level, which needs only evidence of work towards 27001. Also: the "reduced form" for third-party
+  contractors is marked an inference; the terms' clause allowing standard processor clauses on 30 days' notice and
+  36.3 (Cyber Essentials at the specified level) are named; the circular asks for CHECK testers (CREST is the project's
+  addition; CLAS has closed); the Code's exception for a duplicate that becomes a new record is quoted. Not checked by
+  the reviewer: the WIGTK landing page's dates and the circular listings, which were read by the fetch agents only.
 - **SA-12: the retention schedule against the NHS Wales Records Code.** `governance/retention-schedule.md` gains a column
   mapping each class to the nearest entries of the Records Management Code of Practice for Health and Social Care 2022,
   and a section naming where the Code asks for longer than proposed here: meeting minutes (6 or up to 20 years, against

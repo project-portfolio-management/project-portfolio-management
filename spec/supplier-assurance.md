@@ -163,7 +163,7 @@ brackets) but can meet none of them.
   data-flow diagram are in `governance/`.)*
 - **SA-O2 — The Welsh IG Toolkit.** *Sources:* the WIGTK is a yearly self-assessment, run by DHCW on the Caforb
   platform (the 2026/27 form is due by 31 March 2027). Its guidance has sections marked "not applicable to Third Party
-  Contractors", so a third-party contractor answers a reduced form, and an organisation not in its list registers through
+  Contractors", which suggests (an inference, not a statement in the guidance) that a third-party contractor answers a reduced form, and an organisation not in its list registers through
   an onboarding form. The briefing's "onboarding through DHCW, completed before go-live" was **not found** in the
   sources: whether a buyer requires a supplier to complete it, and when, is the buyer's to say.
 - **SA-O3 — Cyber security certification.** *Sources:* WHC (2017) 025 (4 July 2017, "action required: immediate",
@@ -171,23 +171,26 @@ brackets) but can meet none of them.
   contract by risk. A supplier storing or processing "greater volumes of, or more sensitive" staff or patient data is
   **Moderate**: Cyber Essentials Plus, recertified at least yearly, with vulnerability testing by a qualified external
   tester. **High** (bulk sensitive personal data, or a contract essential to key clinical capability) adds evidence of
-  working towards ISO/IEC 27001. The buyer sets the level; this service, holding staff references and per-person rates
+  working towards ISO/IEC 27001 (2013 in the circular), not holding it. The buyer sets the level; this service, holding staff references and per-person rates
   but no patient data, would most likely be rated Moderate. WIGTK requirement 1.6 asks the buyer to make sure IT
   suppliers hold "Cyber Essentials, or ISO27001, in line with ... WHC 2017/025". So the briefing's "Cyber Essentials Plus
-  and ISO/IEC 27001" is the High level, not the minimum. Parts of the circular are dated (it names NWIS, now DHCW, the
+  and ISO/IEC 27001" is not the minimum, and asks for more than even High, which needs only evidence of work towards
+  27001. The 2018 services terms ask for Cyber Essentials "at the level set out in the Specification" (36.3). Parts of the circular are dated (it names NWIS, now DHCW, the
   Caldicott CPIP tool and the EU-US Privacy Shield). *(The assurance mapping lines up controls; certification is of an
   organization.)*
 - **SA-O4 — Sub-processor register.** Cloud provider, email relay and backup storage, each with location and attestation
   (ISO/IEC 27001 or SOC 2). All are UK-only, including disaster-recovery replicas. *Sources:* the 2018 services terms say
   "The Authority does not consent to the Contractor appointing any third party processor" (clause 35, after 35.4), so a
-  hosted deployment on a cloud provider needs that consent written into the contract. They allow transfers outside the
+  hosted deployment on a cloud provider needs that consent written into the contract. The next clause lets either party
+  replace clause 35 with standard controller-to-processor clauses on 30 days' notice. They allow transfers outside the
   European Economic Area only with prior written consent (35.4(d)); UK-only hosting is stricter than the terms, and is
   this project's choice, not a quoted rule.
 - **SA-O5 — UK-based, vetted support staff.** Every engineer with production access is UK-based and vetted to BPSS (or DBS
   where the buyer requires it). Privileged infrastructure access is just-in-time, uses multi-factor authentication, is
   recorded and is approved by the customer.
 - **SA-O6 — Independent IT health check** each year by a CHECK or CREST tester (WHC (2017) 025's summary of the
-  simpler NHS Wales IT terms asks for penetration testing at go-live and yearly, to CHECK standards). It covers the hosted application, the API
+  simpler NHS Wales IT terms asks for penetration testing at go-live and yearly, "via a CLAS Consultant and adherence to
+  CHECK Standards"; CREST is this project's addition, and CLAS has since closed). It covers the hosted application, the API
   and the cloud estate, and it tests role separation, including the supplier's own support access. Critical and High
   findings are fixed, and the fix is recorded. *(The CI ZAP scan is passive and is no substitute.)*
 - **SA-O7 — Patch commitment.** A stated time from an upstream advisory to a deployed fix: **critical within 14 calendar

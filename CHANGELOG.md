@@ -18,6 +18,13 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 12 December
 
+- **Security (input checking): a negative supply from the workforce service is read as no figure.** WPM's
+  `supply_centi` was taken as sent, so a negative one appeared on the capacity heat map as a live negative FTE.
+  `wpm_bridge::milli_of_centi` now reads a negative figure as `None`, as it already read one too large to hold, and
+  entity spec §8.5a says so. Found while the review of 828d703e traced where a negative capacity could come from.
+  Checked: clippy, the bridge's unit tests (19) and the bridge and heat-map database tests (2). Not done: such a month
+  still reads `status: "live"` with `supply_fte` null, as an overflowing figure already did, rather than a status
+  of its own; the UI's rendering of that case was not looked at.
 - **Fix: the drum's explanation dropped the sign of a negative FTE below one.** `drum::fte(-500)` wrote "0.50": the
   whole part, `-500 / 1000`, is 0, which has no sign. It now writes "-0.50" (and `i64::MIN` no longer depends on
   `abs`). Only the explanation text was affected, and only for a negative capacity or demand. Found by the review of

@@ -81,9 +81,13 @@ pub fn centi_of_milli(milli: i64) -> i64 {
     (milli.max(0) + 5) / 10
 }
 
-/// Hundredths of an FTE to thousandths; `None` when the figure does not fit, which is unknown, not a number.
+/// Hundredths of an FTE to thousandths; `None` when the figure is negative (no supply is) or does not fit, which
+/// is unknown, not a number. WPM's answer is another service's data, so it is checked, not trusted.
 #[must_use]
 pub fn milli_of_centi(centi: i64) -> Option<i64> {
+    if centi < 0 {
+        return None;
+    }
     centi.checked_mul(10)
 }
 
@@ -885,6 +889,8 @@ mod tests {
         assert_eq!(centi_of_milli(4), 0, "0.004 FTE is no hundredth");
         assert_eq!(centi_of_milli(-10), 0);
         assert_eq!(milli_of_centi(150), Some(1500));
+        assert_eq!(milli_of_centi(0), Some(0), "no supply is a figure");
+        assert_eq!(milli_of_centi(-1), None, "a negative supply is no figure");
         assert_eq!(
             milli_of_centi(i64::MAX),
             None,

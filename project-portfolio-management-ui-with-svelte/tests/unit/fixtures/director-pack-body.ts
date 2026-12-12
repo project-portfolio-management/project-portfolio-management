@@ -396,6 +396,20 @@ export const BODY = {
         title: "First site cutover",
         outcome: "go",
         decided_on: "2026-10-20",
+        signatures: [
+          {
+            role: "accountable_professional_lead",
+            signed_at: "2026-10-18T09:00:00Z",
+            evidence_digest: "0123456789abcdef0123",
+            current: false,
+          },
+          {
+            role: "accountable_professional_lead",
+            signed_at: "2026-10-19T09:00:00Z",
+            evidence_digest: "fedcba9876543210fedc",
+            current: true,
+          },
+        ],
       },
       {
         plan: "Go-live",

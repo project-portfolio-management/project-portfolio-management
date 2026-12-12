@@ -2434,6 +2434,16 @@ already carried `funding_allocation_pid`. `src/lib/ledger-actions.ts` holds the 
   `tests/e2e/cutover-criteria.spec.ts` (the rules said first, nothing for no change, the list sent whole and in order,
   a 409, the new-draft form's rule; Welsh; axe on the open editor). The translations are machine-written and unreviewed.
 
+## Each cutover signature shown with its evidence (OA-2)
+
+`/plans/[pid]/cutover` lists every co-signature of a decision in a table: the role, when it was signed (date and time
+in the reader's zone), the first 12 characters of its evidence digest, and whether it is for the evidence as it stands
+(current, a dot), was given before the evidence changed (stale, a triangle) or was signed before digests were kept (not
+recorded). The director pack's cutover table gains a "Signatures" column with the same facts per signature, the stale
+ones marked. `signatureRows` in `src/lib/cutover-view.ts` holds the rules. Tests: `tests/unit/cutover-view.test.ts`,
+`tests/unit/pack-view.test.ts`, `tests/e2e/cutover.spec.ts` (axe in every locale). The new strings in the 14 other
+catalogues are machine-written and unreviewed.
+
 ## Triage, thresholds and threshold decisions (NC-1 slice 11, EX-7)
 
 A programme's triage and thresholds are set on `/plans/[pid]/programme` (`ProgrammeThresholds.svelte`), and the

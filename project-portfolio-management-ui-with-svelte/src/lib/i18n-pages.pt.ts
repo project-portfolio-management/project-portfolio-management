@@ -5548,6 +5548,14 @@ export const PAGES_PT: Record<PageKey, string> = {
   "p.cutover.cosign_stale":
     "Assinado para evidências anteriores, por isso precisa ser assinado de novo: {roles}.",
   "p.cutover.cosign_none": "nenhuma",
+  "p.cutover.sig_caption": "Assinaturas dadas",
+  "p.cutover.col_role": "Função",
+  "p.cutover.col_signed_at": "Assinado em",
+  "p.cutover.col_digest": "Resumo da evidência",
+  "p.cutover.col_state": "Estado",
+  "p.cutover.sig_current": "atual",
+  "p.cutover.sig_stale": "desatualizada: a evidência mudou desde então",
+  "p.cutover.sig_no_digest": "não registado",
   "p.cutover.cosign_role": "Função com que assinar (seu token deve contê-la)",
   "p.cutover.cosign": "Cossignar",
   "p.cutover.refused_h3": "O go seria recusado porque",
@@ -5987,6 +5995,11 @@ export const PAGES_PT: Record<PageKey, string> = {
   "p.director_pack.c_cutover": "Virada",
   "p.director_pack.c_decision": "Decisão",
   "p.director_pack.c_decided_on": "Decidida em",
+  "p.director_pack.c_signatures": "Assinaturas",
+  "p.director_pack.co_sig": "{role}, {at}, evidência {digest}",
+  "p.director_pack.co_sig_stale":
+    "{role}, {at}, evidência {digest} (desatualizada)",
+  "p.director_pack.co_sig_none": "nenhuma",
   "p.director_pack.s_outcomes": "Resultados e desescalonamento",
   "p.director_pack.oc_note":
     "O nível de escalonamento é o que o patrocinador definiu, e nunca é calculado aqui. A sequência abaixo conta trimestres concluídos em que toda medida do painel de indicadores e todo critério são cumpridos; ela é oferecida a quem decide.",

@@ -5616,6 +5616,14 @@ export const PAGES_RU: Record<PageKey, string> &
   "p.cutover.cosign_stale":
     "Подписано для прежних доказательств, поэтому нужна новая подпись: {roles}.",
   "p.cutover.cosign_none": "нет",
+  "p.cutover.sig_caption": "Поставленные подписи",
+  "p.cutover.col_role": "Роль",
+  "p.cutover.col_signed_at": "Подписано",
+  "p.cutover.col_digest": "Дайджест доказательств",
+  "p.cutover.col_state": "Состояние",
+  "p.cutover.sig_current": "актуальна",
+  "p.cutover.sig_stale": "устарела: доказательства с тех пор изменились",
+  "p.cutover.sig_no_digest": "не записан",
   "p.cutover.cosign_role":
     "Роль, в которой подписать (она должна быть в вашем токене)",
   "p.cutover.cosign": "Подписать",
@@ -6060,6 +6068,11 @@ export const PAGES_RU: Record<PageKey, string> &
   "p.director_pack.c_cutover": "Переход",
   "p.director_pack.c_decision": "Решение",
   "p.director_pack.c_decided_on": "Решено",
+  "p.director_pack.c_signatures": "Подписи",
+  "p.director_pack.co_sig": "{role}, {at}, доказательства {digest}",
+  "p.director_pack.co_sig_stale":
+    "{role}, {at}, доказательства {digest} (устарела)",
+  "p.director_pack.co_sig_none": "нет",
   "p.director_pack.s_outcomes": "Результаты и деэскалация",
   "p.director_pack.oc_note":
     "Уровень эскалации задаёт спонсор, и здесь он никогда не рассчитывается. Серия ниже считает завершённые кварталы, в которых выполнены все показатели оценочной карты и все критерии; она предлагается тому, кто принимает решение.",

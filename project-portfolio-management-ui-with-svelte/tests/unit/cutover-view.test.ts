@@ -4,6 +4,8 @@ import {
   criteriaProblem,
   parseCriteria,
   sameCriteria,
+  signatureRows,
+  DIGEST_SHOWN,
 } from "../../src/lib/cutover-view";
 
 describe("stop criteria", () => {
@@ -37,5 +39,30 @@ describe("stop criteria", () => {
     expect(sameCriteria(["a", "b"], ["a", "b"])).toBe(true);
     expect(sameCriteria(["a", "b"], ["b", "a"])).toBe(false);
     expect(sameCriteria(["a"], ["a", "b"])).toBe(false);
+  });
+});
+
+describe("signatureRows (OA-2)", () => {
+  it("lists every signature with its time, a short digest and whether it is still for the evidence", () => {
+    const rows = signatureRows([
+      {
+        role: "lead",
+        signed_at: "2026-10-20T09:00:00Z",
+        evidence_digest: "a".repeat(64),
+        current: false,
+      },
+      {
+        role: "lead",
+        signed_at: "2026-10-21T09:00:00Z",
+        evidence_digest: "b".repeat(64),
+        current: true,
+      },
+      { role: "supplier" },
+    ]);
+    expect(rows.map((r) => r.state)).toEqual(["stale", "current", "unknown"]);
+    expect(rows[0]?.digest).toBe("a".repeat(DIGEST_SHOWN));
+    expect(rows[1]?.signed_at).toBe("2026-10-21T09:00:00Z");
+    expect(rows[2]?.digest).toBeNull();
+    expect(new Set(rows.map((r) => r.id)).size).toBe(3);
   });
 });

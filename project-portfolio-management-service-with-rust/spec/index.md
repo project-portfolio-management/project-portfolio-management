@@ -1939,6 +1939,12 @@ A co-signature on a cutover decision (EX-6) attests to the criteria **as marked 
 - **Visible.** Each signature in the decision view shows `signed_at`, `evidence_digest` and `current` (whether it
   matches the present marks); the decision shows `evidence_digest`. A go refused for stale signatures says which
   roles ("co-signatures out of date, the evidence changed since: …").
+- **In the director pack (OA-2).** Each decided cutover in `cutover_decisions` carries `decided_evidence_digest` and
+  `signatures`, oldest first: `role`, `signed_at`, `evidence_digest` and `current` (whether it is the digest the
+  decision was taken on; null when either is missing). The operator screen lists the same per signature in a table
+  (role, time, the first 12 characters of the digest, current or stale, in words and a symbol), and the pack shows
+  them in the cutover table's last column. Tests: `tests/organizations.rs` (four signatures, two stale),
+  `tests/unit/cutover-view.test.ts`, `tests/unit/pack-view.test.ts`, `tests/e2e/cutover.spec.ts`.
 - **A safety delay or no-go** needs no signatures and is never blocked by any of this.
 
 Not done: a rule that signers be different people (the board may require it; the role attribute is the only check),

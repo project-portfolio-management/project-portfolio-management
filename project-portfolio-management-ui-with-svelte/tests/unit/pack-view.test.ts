@@ -167,6 +167,10 @@ describe("the director pack view", () => {
       "£200.00",
       "£400.00",
       "2.50",
+      // OA-2: a cutover's signatures, with a short digest and the stale one marked.
+      "accountable_professional_lead",
+      "evidence 0123456789ab (stale)",
+      "evidence fedcba987654",
     ]) {
       expect(text, needle).toContain(needle);
     }

@@ -5424,6 +5424,14 @@ export const PAGES_JA: Record<PageKey, string> = {
   "p.cutover.cosign_stale":
     "以前の証拠に対する署名のため、再度署名が必要です：{roles}。",
   "p.cutover.cosign_none": "なし",
+  "p.cutover.sig_caption": "付与された署名",
+  "p.cutover.col_role": "役割",
+  "p.cutover.col_signed_at": "署名日時",
+  "p.cutover.col_digest": "証拠ダイジェスト",
+  "p.cutover.col_state": "状態",
+  "p.cutover.sig_current": "最新",
+  "p.cutover.sig_stale": "古い：その後証拠が変更されました",
+  "p.cutover.sig_no_digest": "記録なし",
   "p.cutover.cosign_role":
     "署名する役割（トークンに含まれている必要があります）",
   "p.cutover.cosign": "共同署名",
@@ -5855,6 +5863,10 @@ export const PAGES_JA: Record<PageKey, string> = {
   "p.director_pack.c_cutover": "切り替え",
   "p.director_pack.c_decision": "決定",
   "p.director_pack.c_decided_on": "決定日",
+  "p.director_pack.c_signatures": "署名",
+  "p.director_pack.co_sig": "{role}、{at}、証拠 {digest}",
+  "p.director_pack.co_sig_stale": "{role}、{at}、証拠 {digest}（古い）",
+  "p.director_pack.co_sig_none": "なし",
   "p.director_pack.s_outcomes": "成果とエスカレーション解除",
   "p.director_pack.oc_note":
     "エスカレーションのレベルはスポンサーが設定したもので、ここで算出されることはありません。以下の連続記録は、すべてのスコアカード指標とすべての基準を満たした終了済みの四半期を数えたもので、決定する人に提示されます。",

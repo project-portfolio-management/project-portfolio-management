@@ -699,6 +699,14 @@ async fn organizations_are_records_and_a_partner_sees_its_own() {
         let cd = &pack8["body"]["cutover_decisions"];
         assert_eq!((cd["counts"]["go"].as_u64(), cd["counts"]["delay_for_safety"].as_u64(), cd["counts"]["no_go"].as_u64()), (Some(1), Some(1), Some(0)), "{cd}");
         assert!(cd["note"].as_str().unwrap().contains("not counted as slippage"));
+        // OA-2: each signature with its role, time and evidence digest; the two given before the evidence changed are stale.
+        let go_row = cd["decisions"].as_array().unwrap().iter().find(|x| x["outcome"] == "go").expect("the go");
+        let sigs = go_row["signatures"].as_array().unwrap();
+        assert_eq!(sigs.len(), 4, "{go_row}");
+        assert!(sigs.iter().all(|s| s["role"].is_string() && s["signed_at"].is_string() && s["evidence_digest"].is_string()), "{go_row}");
+        assert_eq!(sigs.iter().map(|s| s["current"].as_bool()).collect::<Vec<_>>(), [Some(false), Some(false), Some(true), Some(true)], "{go_row}");
+        assert_eq!(sigs[0]["evidence_digest"], digest0.as_str());
+        assert_eq!(sigs[3]["evidence_digest"], go_row["decided_evidence_digest"]);
 
         // ── EX-10: the outcome scorecard and the de-escalation tracker ──
         let today = project_portfolio_management::datetime::Timestamp::now().date_naive();

@@ -5465,6 +5465,14 @@ export const PAGES_VI: Record<PageKey, string> = {
   "p.cutover.cosign_stale":
     "Đã ký cho bằng chứng trước đó, nên cần ký lại: {roles}.",
   "p.cutover.cosign_none": "không có",
+  "p.cutover.sig_caption": "Chữ ký đã đưa ra",
+  "p.cutover.col_role": "Vai trò",
+  "p.cutover.col_signed_at": "Ký lúc",
+  "p.cutover.col_digest": "Mã tóm tắt bằng chứng",
+  "p.cutover.col_state": "Trạng thái",
+  "p.cutover.sig_current": "hiện hành",
+  "p.cutover.sig_stale": "cũ: bằng chứng đã thay đổi từ đó",
+  "p.cutover.sig_no_digest": "không ghi lại",
   "p.cutover.cosign_role":
     "Vai trò để ký (mã thông báo của bạn phải mang vai trò này)",
   "p.cutover.cosign": "Đồng ký",
@@ -5898,6 +5906,10 @@ export const PAGES_VI: Record<PageKey, string> = {
   "p.director_pack.c_cutover": "Chuyển đổi",
   "p.director_pack.c_decision": "Quyết định",
   "p.director_pack.c_decided_on": "Quyết định vào",
+  "p.director_pack.c_signatures": "Chữ ký",
+  "p.director_pack.co_sig": "{role}, {at}, bằng chứng {digest}",
+  "p.director_pack.co_sig_stale": "{role}, {at}, bằng chứng {digest} (cũ)",
+  "p.director_pack.co_sig_none": "không có",
   "p.director_pack.s_outcomes": "Kết quả và giảm leo thang",
   "p.director_pack.oc_note":
     "Mức leo thang là do nhà tài trợ đặt và không bao giờ được tính ở đây. Chuỗi dưới đây đếm các quý đã kết thúc trong đó mọi thước đo bảng điểm và mọi tiêu chí đều đạt; nó được đưa cho người quyết định.",

@@ -5566,6 +5566,14 @@ export const PAGES_ES: Record<PageKey, string> = {
   "p.cutover.cosign_stale":
     "Firmado para pruebas anteriores, por lo que debe firmarse de nuevo: {roles}.",
   "p.cutover.cosign_none": "ninguna",
+  "p.cutover.sig_caption": "Firmas dadas",
+  "p.cutover.col_role": "Rol",
+  "p.cutover.col_signed_at": "Firmado el",
+  "p.cutover.col_digest": "Huella de la evidencia",
+  "p.cutover.col_state": "Estado",
+  "p.cutover.sig_current": "vigente",
+  "p.cutover.sig_stale": "caducada: la evidencia cambió después",
+  "p.cutover.sig_no_digest": "no registrada",
   "p.cutover.cosign_role":
     "Función con la que firmar (su token debe incluirla)",
   "p.cutover.cosign": "Cofirmar",
@@ -6008,6 +6016,10 @@ export const PAGES_ES: Record<PageKey, string> = {
   "p.director_pack.c_cutover": "Transición",
   "p.director_pack.c_decision": "Decisión",
   "p.director_pack.c_decided_on": "Decidida el",
+  "p.director_pack.c_signatures": "Firmas",
+  "p.director_pack.co_sig": "{role}, {at}, evidencia {digest}",
+  "p.director_pack.co_sig_stale": "{role}, {at}, evidencia {digest} (caducada)",
+  "p.director_pack.co_sig_none": "ninguna",
   "p.director_pack.s_outcomes": "Resultados y desescalado",
   "p.director_pack.oc_note":
     "El nivel de escalado es el que fijó el patrocinador, y nunca se calcula aquí. La racha siguiente cuenta los trimestres terminados en los que se cumplen todos los indicadores del cuadro de mando y todos los criterios; se ofrece a la persona que decide.",

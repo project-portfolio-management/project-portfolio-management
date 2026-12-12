@@ -5490,6 +5490,14 @@ export const PAGES_CY: Record<PageKey, string> = {
   "p.cutover.cosign_stale":
     "Wedi llofnodi ar gyfer tystiolaeth gynharach, felly mae angen llofnodi eto: {roles}.",
   "p.cutover.cosign_none": "dim",
+  "p.cutover.sig_caption": "Llofnodion a roddwyd",
+  "p.cutover.col_role": "Rôl",
+  "p.cutover.col_signed_at": "Llofnodwyd am",
+  "p.cutover.col_digest": "Crynodeb y dystiolaeth",
+  "p.cutover.col_state": "Cyflwr",
+  "p.cutover.sig_current": "cyfredol",
+  "p.cutover.sig_stale": "hen: mae'r dystiolaeth wedi newid ers hynny",
+  "p.cutover.sig_no_digest": "heb ei gofnodi",
   "p.cutover.cosign_role":
     "Rôl i lofnodi fel hi (rhaid i'ch tocyn ei chynnwys)",
   "p.cutover.cosign": "Cyd-lofnodi",
@@ -5929,6 +5937,10 @@ export const PAGES_CY: Record<PageKey, string> = {
   "p.director_pack.c_cutover": "Newid drosodd",
   "p.director_pack.c_decision": "Penderfyniad",
   "p.director_pack.c_decided_on": "Penderfynwyd ar",
+  "p.director_pack.c_signatures": "Llofnodion",
+  "p.director_pack.co_sig": "{role}, {at}, tystiolaeth {digest}",
+  "p.director_pack.co_sig_stale": "{role}, {at}, tystiolaeth {digest} (hen)",
+  "p.director_pack.co_sig_none": "dim",
   "p.director_pack.s_outcomes": "Canlyniadau a dad-ddwysáu",
   "p.director_pack.oc_note":
     "Y lefel ddwysáu yw'r hyn a osododd y noddwr, ac ni chaiff ei gweithio allan yma byth. Mae'r rhediad isod yn cyfrif chwarteri gorffenedig lle mae pob mesur cerdyn sgorio a phob maen prawf wedi'i fodloni; fe'i cynigir i'r sawl sy'n penderfynu.",

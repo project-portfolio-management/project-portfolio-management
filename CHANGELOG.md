@@ -18,6 +18,16 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 12 December
 
+- **OA-2: each cutover signature shown with its evidence.** The director pack's `cutover_decisions` now carries, per
+  decided cutover, `decided_evidence_digest` and `signatures` (role, `signed_at`, `evidence_digest`, and `current`:
+  whether it was given on the evidence the decision was taken on). The cutover screen lists every signature in a table
+  (role, time, a 12-character digest, current or stale or not recorded, in a word and a symbol), and the pack's cutover
+  table gains a Signatures column with the stale ones marked. Twelve new strings in each of the 15 catalogues; the 14
+  translations are machine-written and the review files list them unreviewed (French "Signatures" became "Signatures
+  recueillies", as the catalogue check refuses a string left as the English). Checked: clippy, `organizations` on
+  PostgreSQL 19 (the go's four signatures, two stale), UI lint, check, vitest (1816), and Playwright's cutover and
+  director-pack specs (24, axe included). Not done: the printed pack (the browser's print of the page; the service renders no PDF of this section) was not looked at; the full database suites
+  and the whole Playwright run were not re-run for this commit.
 - **lettre 0.11.26 (RUSTSEC-2026-0665 to 0669).** `cargo deny` failed on five advisories in lettre 0.11.25 (header and SMTP
   command injection through line breaks, a quadratic line-ending conversion, a file-transport path traversal, wasm MIME
   boundaries). `Cargo.lock` now takes 0.11.26 (and email-encoding 0.4.4), which cleared the two-day publish age on 11

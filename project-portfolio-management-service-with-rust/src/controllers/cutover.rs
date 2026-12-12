@@ -750,8 +750,29 @@ pub(crate) async fn pack_section(
             .filter(|d| d.outcome.as_deref() == Some(o))
             .count()
     };
+    // Each decision's co-signatures, oldest first (OA-2): the role, when, the evidence it was given on, and whether that
+    // is the evidence the decision was taken on (a signature given before the evidence changed is kept, as stale).
+    let pids: Vec<Uuid> = rows.iter().map(|d| d.pid).collect();
+    let sigs: Vec<cosigs::Model> = sqlx::query_as(
+        "SELECT * FROM cutover_cosignatures WHERE decision_pid = ANY($1) ORDER BY id",
+    )
+    .bind(&pids)
+    .fetch_all(crate::db::pool(ctx))
+    .await?;
+    let signatures = |d: &decisions::Model| {
+        sigs.iter()
+            .filter(|s| s.decision_pid == d.pid)
+            .map(|s| {
+                let current = match (s.evidence_digest.as_deref(), d.decided_evidence_digest.as_deref()) {
+                    (Some(given), Some(decided)) => Some(given == decided),
+                    _ => None,
+                };
+                json!({ "role": s.role, "signed_at": s.created_at, "evidence_digest": s.evidence_digest, "current": current })
+            })
+            .collect::<Vec<_>>()
+    };
     Ok(json!({
-        "decisions": rows.iter().map(|d| json!({ "plan": names[&d.plan_pid], "title": d.title, "version": d.version, "outcome": d.outcome, "decided_on": d.decided_on })).collect::<Vec<_>>(),
+        "decisions": rows.iter().map(|d| json!({ "plan": names[&d.plan_pid], "title": d.title, "version": d.version, "outcome": d.outcome, "decided_on": d.decided_on, "decided_evidence_digest": d.decided_evidence_digest, "signatures": signatures(d) })).collect::<Vec<_>>(),
         "counts": { "go": count("go"), "no_go": count("no_go"), "delay_for_safety": count("delay_for_safety") },
         "note": "A cutover decided in the period. A no-go or a delay for safety is a decision taken on the stop criteria, and is not counted as slippage.",
     }))

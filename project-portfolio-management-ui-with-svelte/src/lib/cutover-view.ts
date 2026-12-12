@@ -36,3 +36,39 @@ export function sameCriteria(current: string[], next: string[]): boolean {
     current.length === next.length && current.every((c, i) => c === next[i])
   );
 }
+
+/** The first characters of an evidence digest shown on screen and in the pack; enough to compare by eye. */
+export const DIGEST_SHOWN = 12;
+
+/** One co-signature as the screen lists it (OA-2). */
+export interface SignatureRow {
+  id: string;
+  role: string;
+  signed_at: string | null;
+  digest: string | null;
+  /** `current`: for the evidence as it stands; `stale`: given before it changed; `unknown`: signed before digests were kept. */
+  state: "current" | "stale" | "unknown";
+}
+
+/** Every co-signature, oldest first, with its time, a short digest and whether it is still for the evidence. */
+export function signatureRows(
+  signed: {
+    role: string;
+    signed_at?: string;
+    evidence_digest?: string | null;
+    current?: boolean;
+  }[],
+): SignatureRow[] {
+  return signed.map((s, i) => ({
+    id: `${i}`,
+    role: s.role,
+    signed_at: s.signed_at ?? null,
+    digest: s.evidence_digest ? s.evidence_digest.slice(0, DIGEST_SHOWN) : null,
+    state:
+      s.current === true
+        ? "current"
+        : s.current === false
+          ? "stale"
+          : "unknown",
+  }));
+}

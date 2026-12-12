@@ -7,7 +7,7 @@
   import { rowOf } from "#lib/row-of.js";
   import { errorText } from "#lib/error-text.js";
   import { t, tDynamic } from "#lib/i18n.svelte.js";
-  import { formatDate } from "#lib/locale-format.js";
+  import { formatDate, formatDateTime } from "#lib/locale-format.js";
   import { onMount } from "svelte";
   import { page } from "$app/state";
   import { PpmClient, type CutoverDecision } from "#lib/api/ppm.js";
@@ -15,7 +15,7 @@
   import type { DataGridCellContext, DataGridColumn } from "@lilydesignsystem/svelte-data-grid";
   import type { Snippet } from "svelte";
   import { ApiError } from "#lib/api/client.js";
-  import { criteriaProblem, parseCriteria, sameCriteria } from "#lib/cutover-view.js";
+  import { criteriaProblem, parseCriteria, sameCriteria, signatureRows, type SignatureRow } from "#lib/cutover-view.js";
 
   const ppm = PpmClient.withFetch();
   const pid = $derived(page.params.pid ?? "");
@@ -110,9 +110,20 @@
     if (d.status === "open") cols.push({ id: "mark", header: t("p.cutover.col_mark"), sortable: false, accessor: () => "", cell: mark });
     return cols;
   }
+  /** Every co-signature with its time, evidence digest and whether it is still for the evidence (OA-2). */
+  const signatureColumns: DataGridColumn[] = [
+    { id: "role", header: t("p.cutover.col_role"), rowHeader: true },
+    { id: "signed_at", header: t("p.cutover.col_signed_at"), format: (v) => formatDateTime(v as string | null) },
+    { id: "digest", header: t("p.cutover.col_digest"), format: (v) => (v ? String(v) : t("p.cutover.sig_no_digest")) },
+    { id: "state", header: t("p.cutover.col_state"), cell: stateCell, cellClass: (c) => (c.value === "current" ? "cell-green" : c.value === "stale" ? "cell-amber" : "") },
+  ];
   const list = (xs: string[]) => (xs.length ? xs.join(", ") : t("p.cutover.cosign_none"));
 </script>
 
+{#snippet stateCell({ row }: DataGridCellContext)}
+  {@const s = rowOf<SignatureRow>(row)}
+  {#if s.state === "current"}<span aria-hidden="true">●</span> {t("p.cutover.sig_current")}{:else if s.state === "stale"}<span aria-hidden="true">▲</span> {t("p.cutover.sig_stale")}{:else}<span aria-hidden="true">–</span> {t("p.cutover.sig_no_digest")}{/if}
+{/snippet}
 {#snippet metCell({ value, formatted }: DataGridCellContext)}<span aria-hidden="true">{value ? "●" : "✖"}</span> {formatted}{/snippet}
 
 
@@ -172,6 +183,9 @@
 
       <h3>{t("p.cutover.cosign_h3")}</h3>
       <p>{t("p.cutover.cosign_signed", { roles: list(d.cosignatures.signed.filter((s) => s.current !== false).map((s) => s.role)) })} {t("p.cutover.cosign_missing", { roles: list(d.cosignatures.missing) })}</p>
+      {#if d.cosignatures.signed.length > 0}
+        <DataTable label={`${d.title}: ${t("p.cutover.sig_caption")}`} columns={signatureColumns} rows={signatureRows(d.cosignatures.signed)} rowId={(r) => `${d.pid}-sig-${r.id}`} />
+      {/if}
       {#if d.cosignatures.signed.some((s) => s.current === false && d.cosignatures.missing.includes(s.role))}
         <p>{t("p.cutover.cosign_stale", { roles: list(d.cosignatures.missing.filter((r) => d.cosignatures.signed.some((s) => s.role === r))) })}</p>
       {/if}

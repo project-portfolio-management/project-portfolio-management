@@ -108,7 +108,8 @@ test.describe("cutover go/no-go", () => {
           {
             role: "safety",
             signed_on: "2026-10-05",
-            evidence_digest: "old",
+            signed_at: "2026-10-05T09:30:00Z",
+            evidence_digest: "0123456789abcdef0123",
             current: false,
           },
           {
@@ -139,6 +140,13 @@ test.describe("cutover go/no-go", () => {
           "Signed for earlier evidence, so it needs signing again: safety.",
         )
         .first(),
+    ).toBeVisible();
+    // OA-2: each signature in a table, with its time, a short digest and whether it is still for the evidence.
+    await expect(
+      page.getByRole("row", { name: /safety.*0123456789ab.*stale/ }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("row", { name: /operations.*now.*current/ }),
     ).toBeVisible();
   });
 

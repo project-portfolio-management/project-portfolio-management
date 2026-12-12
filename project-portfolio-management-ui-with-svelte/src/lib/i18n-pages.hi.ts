@@ -5255,6 +5255,14 @@ export const PAGES_HI: Record<PageKey, string> = {
   "p.cutover.cosign_stale":
     "पहले के साक्ष्य के लिए हस्ताक्षर किए गए थे, इसलिए फिर से हस्ताक्षर आवश्यक हैं: {roles}।",
   "p.cutover.cosign_none": "कोई नहीं",
+  "p.cutover.sig_caption": "दिए गए हस्ताक्षर",
+  "p.cutover.col_role": "भूमिका",
+  "p.cutover.col_signed_at": "हस्ताक्षर का समय",
+  "p.cutover.col_digest": "साक्ष्य डाइजेस्ट",
+  "p.cutover.col_state": "स्थिति",
+  "p.cutover.sig_current": "वर्तमान",
+  "p.cutover.sig_stale": "पुराना: तब से साक्ष्य बदल गया है",
+  "p.cutover.sig_no_digest": "दर्ज नहीं",
   "p.cutover.cosign_role":
     "किस भूमिका के रूप में हस्ताक्षर करें (आपके टोकन में यह होनी चाहिए)",
   "p.cutover.cosign": "सह-हस्ताक्षर करें",
@@ -5678,6 +5686,10 @@ export const PAGES_HI: Record<PageKey, string> = {
   "p.director_pack.c_cutover": "कटओवर",
   "p.director_pack.c_decision": "निर्णय",
   "p.director_pack.c_decided_on": "निर्णय तिथि",
+  "p.director_pack.c_signatures": "हस्ताक्षर",
+  "p.director_pack.co_sig": "{role}, {at}, साक्ष्य {digest}",
+  "p.director_pack.co_sig_stale": "{role}, {at}, साक्ष्य {digest} (पुराना)",
+  "p.director_pack.co_sig_none": "कोई नहीं",
   "p.director_pack.s_outcomes": "परिणाम और डी-एस्केलेशन",
   "p.director_pack.oc_note":
     "एस्केलेशन स्तर वही है जो प्रायोजक ने तय किया है, और इसकी गणना यहाँ कभी नहीं की जाती। नीचे का क्रम उन पूरी तिमाहियों को गिनता है जिनमें हर स्कोरकार्ड माप और हर मानदंड पूरा हुआ; यह निर्णय लेने वाले व्यक्ति को प्रस्तुत किया जाता है।",

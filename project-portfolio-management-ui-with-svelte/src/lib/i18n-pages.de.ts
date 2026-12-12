@@ -5585,6 +5585,14 @@ export const PAGES_DE: Record<PageKey, string> = {
   "p.cutover.cosign_stale":
     "Für frühere Nachweise unterzeichnet, daher erneut zu unterzeichnen: {roles}.",
   "p.cutover.cosign_none": "keine",
+  "p.cutover.sig_caption": "Gegebene Unterschriften",
+  "p.cutover.col_role": "Rolle",
+  "p.cutover.col_signed_at": "Unterschrieben am",
+  "p.cutover.col_digest": "Nachweis-Prüfsumme",
+  "p.cutover.col_state": "Stand",
+  "p.cutover.sig_current": "aktuell",
+  "p.cutover.sig_stale": "veraltet: der Nachweis hat sich seitdem geändert",
+  "p.cutover.sig_no_digest": "nicht erfasst",
   "p.cutover.cosign_role":
     "Rolle, in der Sie zeichnen (Ihr Token muss sie enthalten)",
   "p.cutover.cosign": "Mitzeichnen",
@@ -6035,6 +6043,10 @@ export const PAGES_DE: Record<PageKey, string> = {
   "p.director_pack.c_cutover": "Umstellung",
   "p.director_pack.c_decision": "Entscheidung",
   "p.director_pack.c_decided_on": "Entschieden am",
+  "p.director_pack.c_signatures": "Unterschriften",
+  "p.director_pack.co_sig": "{role}, {at}, Nachweis {digest}",
+  "p.director_pack.co_sig_stale": "{role}, {at}, Nachweis {digest} (veraltet)",
+  "p.director_pack.co_sig_none": "keine",
   "p.director_pack.s_outcomes": "Ergebnisse und Deeskalation",
   "p.director_pack.oc_note":
     "Die Eskalationsstufe ist die vom Sponsor festgelegte und wird hier nie berechnet. Die Folge unten zählt abgeschlossene Quartale, in denen jede Scorecard-Kennzahl und jedes Kriterium erfüllt ist; sie wird der entscheidenden Person angeboten.",

@@ -3,7 +3,12 @@
 // fixed word comes through `deps.t` / `deps.label`; free text (names, causes, decisions) is shown as
 // entered. A server sentence in the JSON (`note`, `basis`) is not shown: the catalogue carries it.
 
-import { formatBasisPoints, formatPercentValue } from "./locale-format.js";
+import {
+  formatBasisPoints,
+  formatDateTime,
+  formatPercentValue,
+} from "./locale-format.js";
+import { DIGEST_SHOWN } from "./cutover-view.js";
 import { exponentOf, money } from "./money.js";
 
 export type Tone = "red" | "amber" | "green" | "grey";
@@ -922,6 +927,18 @@ export function buildPackView(
         tone: look.tone,
       },
       plain(str(x.decided_on)),
+      // OA-2: each co-signature's role, time and evidence digest, and whether it was for the evidence decided on.
+      plain(
+        arr(x.signatures)
+          .map((s) =>
+            d.t(`${K}${s.current === false ? "co_sig_stale" : "co_sig"}`, {
+              role: str(s.role),
+              at: formatDateTime(str(s.signed_at) || null, d.locale),
+              digest: str(s.evidence_digest).slice(0, DIGEST_SHOWN) || dash,
+            }),
+          )
+          .join("; ") || d.t(`${K}co_sig_none`),
+      ),
     ];
   });
   add(
@@ -943,6 +960,7 @@ export function buildPackView(
               "c_programme",
               "c_decision",
               "c_decided_on",
+              "c_signatures",
             ].map((k) => d.t(`${K}${k}`)),
             rows: coRows,
           },

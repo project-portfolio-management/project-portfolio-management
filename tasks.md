@@ -4544,7 +4544,10 @@ own corrections.
   4 December run was overnight) counts the "due today" task as overdue. The test now waits out the last two minutes
   before midnight, and each step's failure names the step, the day and the body. Other tests that read today on both
   sides were not surveyed.
-- [ ] **OA-2 (S) — Cutover screen and director pack show each signature's role, time, evidence digest and staleness.**
+- [x] **OA-2 (S) — Cutover screen and director pack show each signature's role, time, evidence digest and staleness.**
+  Done 2026-12-12: the pack's `cutover_decisions` carries each decision's signatures (role, `signed_at`, digest,
+  current against the digest decided on); the cutover screen lists them in a table and the pack in a column. Not done:
+  the translations are machine-written; the printed pack was not looked at.
 - [ ] **OA-3 (S, owner) — Decide whether co-signers must be different people**; a safety delay is never blocked.
 - [x] **OA-4 (S, docs) — What free text may hold, and how a mistaken entry is withdrawn** from every copy; rehearse once.
   Done 2026-12-11: `operations/free-text.md` and the rehearsal test `requests::withdrawal` (a plan's name: the record and

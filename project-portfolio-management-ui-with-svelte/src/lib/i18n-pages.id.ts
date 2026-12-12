@@ -5479,6 +5479,14 @@ export const PAGES_ID: Record<PageKey, string> = {
   "p.cutover.cosign_stale":
     "Ditandatangani untuk bukti sebelumnya, sehingga perlu ditandatangani lagi: {roles}.",
   "p.cutover.cosign_none": "tidak ada",
+  "p.cutover.sig_caption": "Tanda tangan yang diberikan",
+  "p.cutover.col_role": "Peran",
+  "p.cutover.col_signed_at": "Ditandatangani pada",
+  "p.cutover.col_digest": "Digest bukti",
+  "p.cutover.col_state": "Status",
+  "p.cutover.sig_current": "berlaku",
+  "p.cutover.sig_stale": "usang: bukti berubah sejak itu",
+  "p.cutover.sig_no_digest": "tidak tercatat",
   "p.cutover.cosign_role":
     "Peran untuk menandatangani (token Anda harus membawanya)",
   "p.cutover.cosign": "Tanda tangan bersama",
@@ -5919,6 +5927,10 @@ export const PAGES_ID: Record<PageKey, string> = {
   "p.director_pack.c_cutover": "Peralihan",
   "p.director_pack.c_decision": "Keputusan",
   "p.director_pack.c_decided_on": "Diputuskan pada",
+  "p.director_pack.c_signatures": "Tanda tangan",
+  "p.director_pack.co_sig": "{role}, {at}, bukti {digest}",
+  "p.director_pack.co_sig_stale": "{role}, {at}, bukti {digest} (usang)",
+  "p.director_pack.co_sig_none": "tidak ada",
   "p.director_pack.s_outcomes": "Hasil dan penurunan eskalasi",
   "p.director_pack.oc_note":
     "Tingkat eskalasi adalah yang ditetapkan sponsor, dan tidak pernah dihitung di sini. Rangkaian di bawah menghitung kuartal selesai yang setiap ukuran kartu skor dan setiap kriterianya terpenuhi; ini ditawarkan kepada orang yang memutuskan.",

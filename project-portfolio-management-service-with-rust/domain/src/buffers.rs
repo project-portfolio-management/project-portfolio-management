@@ -55,8 +55,7 @@ pub fn configured_rule() -> (SizeRule, bool) {
 #[must_use]
 pub fn rule_from(value: Option<&str>) -> (SizeRule, bool) {
     match value.map(str::trim) {
-        None => (SizeRule::CutAndPaste, false),
-        Some("cut_and_paste") => (SizeRule::CutAndPaste, false),
+        None | Some("cut_and_paste") => (SizeRule::CutAndPaste, false),
         Some("root_sum_squares") => (SizeRule::RootSumSquares, false),
         Some(_) => (SizeRule::CutAndPaste, true),
     }

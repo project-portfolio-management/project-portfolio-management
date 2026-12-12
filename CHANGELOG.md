@@ -18,6 +18,11 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 12 December
 
+- **Fix: `buffers.rs` failed clippy.** Commit 45d00b77 pushed two identical match arms (`match_same_arms`), which
+  clippy refuses; they are merged. The check before the push piped clippy into `tail`, so its failure did not stop
+  the commit, and this clone had no pre-push hook. `agents/testing.md` now says to read a gate's own exit code and to
+  install the hook. Checked: clippy clean on the workspace, the buffer tests pass. Not done: hosted CI is still not
+  running, so nothing outside this machine checked either commit.
 - **OA-7: `buffers.rs`'s mutation survivors closed.** The buffer rule's setting is read through a new pure
   `rule_from`, so a test covers each value (`configured_rule` behaves as before). The safety sums use `max(0)` in
   place of a `> 0` filter, which is the same sum but leaves no mutant that no input can tell apart. New tests: the rule

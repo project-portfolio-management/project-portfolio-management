@@ -36,6 +36,11 @@ pnpm run build
 Three-part PR discipline: a behavioural change carries its spec edit
 and its test edit in the same PR.
 
+Read a gate's own exit code. `cargo clippy … | tail -2 && git push` pushes whatever clippy said, because a pipeline's
+status is its last command's (`tail`); on 12 December 2026 a clippy error reached the remote that way, in a clone
+without the pre-push hook. Run the gate unpiped (or under `set -o pipefail`) and test its status before committing,
+and install the hook once per clone (`scripts/install-pre-push.sh`), which runs the gates with `pipefail`.
+
 ## What is missing
 
 The request suites need a Postgres (`compose.test.yaml`); confirm what CI

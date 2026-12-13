@@ -4886,6 +4886,30 @@ an upgrade note in `operations/upgrade-and-migration.md` with that release.
 5. AU-71, SA-3, SA-6, MD-7, then AU-81, RE-34 and TA-1 to TA-7.
 6. Owner decisions: RE-35 and those listed in the handoff of 2026-12-07.
 
+## Handoff, 2026-12-13
+
+The loop of 12 December ended on the `mobile-apps` branch at the commit that adds this section. Each item was one
+commit, pushed to GitHub, GitLab and Codefloe; Codeberg still refuses. Hosted CI has not run on these commits.
+
+**Done:** OA-7. Every one of the domain crate's 16 mutation shards has been run and read once, and each shard's
+survivors are closed, with one exception: a viability survivor waits on AU-108. A rust-reviewer read each fix commit
+and each review fix. The work found and fixed two faults against the spec: time to value's percentile, and an exact
+payback that read one basis point short. It also recorded AU-104 to AU-109.
+
+**Verified locally at `cf2121fb`:** both full database suites on Postgres 19 (329 of 329 request tests and 125 of 125
+others), the workspace's lib tests, `--test main`, clippy and fmt.
+
+**Waiting on the maintainers:**
+- AU-104: may a guest read whoami?
+- AU-105: which stage gives `gated_complete`?
+- AU-106: which task the critical path test delays.
+- AU-107: which IPv6 forms that carry an IPv4 address the outbound guard refuses.
+- AU-108: payback inside the last outflow's period.
+- AU-109: whether the measured share counts points or value.
+
+**Not done:** the weekly mutation job's later runs have not been read. No UI, mobile or Playwright run was made,
+because nothing outside the service changed.
+
 ## Handoff, 2026-12-11
 
 An overnight run on the `mobile-apps` branch (10 December 23:00 to 11 December 07:00 UTC), one item per commit, each

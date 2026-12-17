@@ -110,7 +110,7 @@ audited; people stay references.
   the page) and removes one; no other subject kind has a screen, and the UI container's `BODY_SIZE_LIMIT` is set to
   the service's transport ceiling.
 
-- [x] **LT-6 (M) — Per-user webhooks and chat sinks.** **Landed 2026-10-03.** Service: `notification_sinks` + `sink_deliveries` (migrations `…_000021`, `…_000022`), `POST/GET /api/me/notification-sinks`, remove (DELETE + POST twin), `…/{pid}/deliveries`, admin `POST /api/notification-sinks/dispatch`; a ticker (`PROJECT_PORTFOLIO_MANAGEMENT_SINKS_TICK_SECS`, 0 = off); `src/sinks.rs` (8 unit tests) + `tests/sinks.rs` end to end with a **real local HTTP receiver**. A person registers destinations for **their own** notifications: signed `webhook` (the family envelope + `X-Mxi-Event-Id` / `X-Mxi-Signature`), and chat formats `slack`, `mattermost`, `discord`, `telegram` (golden-pinned bodies carrying **only the notification's own text**). **Never in the notification's path:** `notify()` only *enqueues* (asserted: nothing is sent until dispatch); failures retry at 1/5/25/125 min then give up, keeping the last error, so a dead destination cannot delay or fail a notification. Per-channel preferences (`webhook`/`chat`/`email`) are honoured per kind; one person's notifications never reach another's sink. **Safe by construction (SSRF):** https to a **public** host only — loopback, private, link-local/metadata (169.254.169.254), CGNAT, unique-local, `.internal`/`.local` names and URLs with credentials are refused, the name is **re-resolved at send time** and refused if any answer is private, redirects are not followed; the destination is a **secret returned only masked**. **Residual risk, stated:** DNS rebinding between the check and the connection is not closed (the client resolves again). **Not built:** a front-end; a per-sink test-send button. **Screen 2026-11-10 (NC-1 slice 4):** `/me/notifications` lists, adds and removes the caller's destinations (masked as the service returns them) and shows their recent deliveries without `last_error`; there is still no test send and no way to pause one. Extend T-28m
+- [x] **LT-6 (M) — Per-user webhooks and chat sinks.** **Landed 2026-10-03.** Service: `notification_sinks` + `sink_deliveries` (migrations `…_000021`, `…_000022`), `POST/GET /api/me/notification-sinks`, remove (DELETE + POST twin), `…/{pid}/deliveries`, admin `POST /api/notification-sinks/dispatch`; a ticker (`PROJECT_PORTFOLIO_MANAGEMENT_SINKS_TICK_SECS`, 0 = off); `src/sinks.rs` (8 unit tests) + `tests/sinks.rs` end to end with a **real local HTTP receiver**. A person registers destinations for **their own** notifications: signed `webhook` (the family envelope + `X-Mxi-Event-Id` / `X-Mxi-Signature`), and chat formats `slack`, `mattermost`, `discord`, `telegram` (golden-pinned bodies carrying **only the notification's own text**). **Never in the notification's path:** `notify()` only *enqueues* (asserted: nothing is sent until dispatch); failures retry at 1/5/25/125 min then give up, keeping the last error, so a dead destination cannot delay or fail a notification. Per-channel preferences (`webhook`/`chat`/`email`) are honoured per kind; one person's notifications never reach another's sink. **Safe by construction (SSRF):** https to a **public** host only — loopback, private, link-local/metadata (169.254.169.254), CGNAT, unique-local, `.internal`/`.local` names and URLs with credentials are refused, the name is **re-resolved at send time** and refused if any answer is private, redirects are not followed; the destination is a **secret returned only masked**. **Residual risk, stated:** DNS rebinding between the check and the connection is not closed (the client resolves again). (Closed since: both senders pin the checked addresses with `resolve_to_addrs`, `781c93c3`; found by the AG assessment of 2026-12-17.) **Not built:** a front-end; a per-sink test-send button. **Screen 2026-11-10 (NC-1 slice 4):** `/me/notifications` lists, adds and removes the caller's destinations (masked as the service returns them) and shows their recent deliveries without `last_error`; there is still no test send and no way to pause one. Extend T-28m
   (`src/webhooks.rs`): a user registers their own destination for **their**
   notifications; and a `format` option renders the payload for Slack,
   Mattermost, Discord or Telegram instead of the family envelope.
@@ -2335,7 +2335,8 @@ came from grep.
   switched off now rolls back by dropping its transaction, so a failed rollback no longer answers `500` instead of the
   `422`.
   **Found, not changed:** `run_due` does not claim a delivery before sending it, so the sink ticker and
-  `POST /api/notification-sinks/dispatch` running at once can send one delivery twice; registering a sink counts and
+  `POST /api/notification-sinks/dispatch` running at once can send one delivery twice (since fixed: `FOR UPDATE SKIP
+  LOCKED` with a lease, `781c93c3`; the cap race is AG-5); registering a sink counts and
   then inserts, so two at once can pass `MAX_PER_PERSON`; registering and removing a sink write no audit row;
   `expire_review` matches reviews by `subject_pid` alone, whatever their `subject_kind`; break-glass's audit failure is
   a plain `500` (`Error::string`) rather than `audit_failed`, so `audit_write_failed_total` does not count it, and
@@ -4909,7 +4910,7 @@ Every file in `docs/audits/` was read against `tasks.md` and removed; each stays
   now RE-33 to RE-35. The lessons file links the audit by its history path.
 
 `doc/audits/antigravity.md` (untracked, 30 November, revision `59ff223e`) is outside `docs/audits/` and was left alone, as
-in earlier handoffs; it is not assessed here.
+in earlier handoffs; it is not assessed here. (Assessed and removed on 2026-12-17: AG-1 to AG-25, at the end of this file.)
 
 **Waiting on the crate cooldown:** `cargo deny` fails on lettre 0.11.25 (RUSTSEC-2026-0665, a path traversal in
 `FileTransport::read`, a feature this service does not enable; RUSTSEC-2026-0666, quadratic line-ending conversion, which
@@ -4989,3 +4990,121 @@ AU-97 and AU-98; MD-5 (a managed and a personal device per platform), then MD-1 
 failures and refusals, with an alert in `operations/prometheus/alerts.yml` and a promtool test); OA-1 and OA-9 (test
 flakes); SA-17 (a scope for health-check testers); the open owner decisions (SA-19, AU-30, AU-53, AU-66, RE-35, OA-3).
 Codeberg: the owner to say whether the repository moved or was removed.
+
+## Antigravity audit of 30 November (AG-n), assessed 2026-12-17
+
+Source: `doc/audits/antigravity.md` (untracked, never committed, removed after this assessment), written against
+`59ff223e`: findings F-1 to F-22, the prior items PR-1 to PR-9, and seven "waves" of fixes. Each finding was checked by
+reading today's code (`18441873`), not by trusting the audit. **Fixed since:** nearly all of it, mostly in `781c93c3`
+(service: F-1, F-2, F-3, F-4, F-5.1 to F-5.3, F-6, F-7, F-11, most of F-12 and F-13, F-14), `92755e03` (backup, restore,
+compose binding), `81385cfb` (release CI gate), `fdd8b6e4` (UI: F-8, F-9 within one process, F-10), `b3d2901e` and
+AU-87 (Android: F-17 to F-19), and `72edc6a4` and MD-3 (iOS: F-21, F-22). **Already tracked, not repeated here:** PR-1
+(branch protection), PR-4 and SA-21 (the compose `local-stack` default), PR-5 (session refresh across replicas), PR-8
+(mocked browser tests), PR-9 (operating envelope, NFR-3), and AU-107 (IPv4-compatible, 6to4 and Teredo addresses).
+**Not defects:** a lesson's soft delete (not append-only), the approvals notice after commit, `delete_comment`'s
+idempotent delete, writes with only `Referer`, the single 422 message on the risk form, an ephemeral iOS sign-out
+session, and the audit's strategic advice (the owner's). Nothing was run for this assessment; "open" means found in the
+code as read.
+
+### Service
+
+- [ ] **AG-1 (S–M, service, security; needs the maintainers) — POST `…/delete` twins of shared records are open to
+  writers.** `derive_action` (`src/auth/enforcement.rs`) classes every POST as `Write` unless it ends in `/merge`,
+  `/deduplicate` or `/import`, so the default policy, which refuses `DELETE` to everyone, allows
+  `POST /api/plan-templates/{pid}/delete` (`controllers/plan_templates.rs` `delete_template`) to any `access=write`
+  caller. `spec/09` says the twins are for self-service undo. Decide per twin (shared templates at least; goals, links,
+  tolerances and roadmap items follow the plan's write access, which may be intended). **Acceptance:** each twin is
+  classed `Delete` or recorded in the spec as self-service, with a test per twin; a writer gets `403` deleting a
+  template they did not make, as from `DELETE`.
+- [ ] **AG-2 (S, service) — Attachment search checks access once per unindexed attachment in the deployment.**
+  `controllers/attachments.rs` (the `unindexed` count, F-5.1's fix) calls `resolve_subject` per row, unbounded.
+  **Acceptance:** a bounded number of queries (one filtered count, or a cap reported as `truncated`), tested with more
+  rows than the cap.
+- [ ] **AG-3 (S, service) — An onboarding item can be edited after its case closes.** `put_item`
+  (`controllers/onboarding.rs`) checks `status == "open"` before its transaction, without locking the case.
+  **Acceptance:** concurrent `put_item` and `complete` give either the edit before the close or a `409`; no item
+  changes after the case's closing audit row.
+- [ ] **AG-4 (S, service, database) — `control_readings` has no append-only trigger, and its migration comment is
+  wrong.** `controls.rs` updates `accepted_at` and `accepted_reason`; `20260825000002_controls.up.sql` says there is no
+  update path; `20261130000120` left the table out. **Acceptance:** a new migration's trigger allows only the
+  `accepted_*` columns to change, once; updating `value` or deleting raises; the accept route still works.
+- [ ] **AG-5 (S, service) — Two creates at once can pass a person's sink or report-schedule cap.** `add_sink`
+  (`controllers/sinks.rs`) and the report-schedule create count on the pool, then insert in a transaction.
+  **Acceptance:** at cap minus one, two concurrent creates give one `200` and one `422` (count inside the transaction
+  under an advisory lock on the person).
+- [ ] **AG-6 (S, service) — Webhook delivery tasks are unbounded and not drained at shutdown.** `webhooks.rs` spawns
+  one task per target per event; the 64-permit semaphore caps only sends. **Acceptance:** a bounded backlog, with
+  refusals counted in a metric, and shutdown waits up to a timeout and logs how many retries were abandoned.
+
+### Web UI
+
+- [ ] **AG-7 (S, UI) — No screen confirms access (RE-22's UI).** `confirmAccess` and the `last_confirmed_on` types in
+  `src/lib/api/ppm.ts` are not used by any route. **Acceptance:** `/security/access` shows the last confirmation (who,
+  when, age) and offers "Confirm" per grant; an e2e test confirms one and sees the date.
+- [ ] **AG-8 (S, UI) — A failed risk-history read says "could not save".** `RiskEditForm.svelte` uses
+  `p.risk_edit.could_not_save` for it. **Acceptance:** its own key ("could not load the history"), in every catalogue,
+  machine-written and listed for review, with a unit or e2e test.
+
+### Mobile apps
+
+- [ ] **AG-9 (S, Android) — Fields do not stop keyboard learning, suggestions or autofill (MA-8.8).** `ui/Forms.kt`
+  sets only `autoCorrectEnabled = false`. **Acceptance:** a Robolectric test reads the plan name and search fields'
+  `EditorInfo` and finds `IME_FLAG_NO_PERSONALIZED_LEARNING` and `TYPE_TEXT_FLAG_NO_SUGGESTIONS`, and the fields are
+  excluded from autofill.
+- [ ] **AG-10 (S, iOS) — Custom keyboards are not refused (MA-8.8).** No
+  `application(_:shouldAllowExtensionPointIdentifier:)`. **Acceptance:** the app delegate returns false for
+  `.keyboard`, with a unit test.
+- [ ] **AG-11 (M, CI, mobile) — No CI job builds or tests either mobile app.** `spec/mobile-apps.md` calls it a later
+  item; MD-4 lists it as not covered. **Acceptance:** a macOS job runs `swift test` (and `xcodebuild test`) and a Linux
+  job runs `./gradlew assembleDebug test lint` on changes under the mobile directories, before either app is released.
+
+### CI and supply chain
+
+- [ ] **AG-12 (S, CI) — The release installs `cargo-cyclonedx` unpinned.** `release.yml`: `cargo install
+  cargo-cyclonedx --locked` with no `--version`. **Acceptance:** an exact version, and `check-actions-pinned.py` (or a
+  sibling) refuses an unpinned `cargo install` in a workflow.
+- [ ] **AG-13 (S, CI) — The OSV scan misses `project-portfolio-management-service-with-rust/fuzz/Cargo.lock`.**
+  **Acceptance:** it is listed, and a check fails when a tracked `Cargo.lock` or `pnpm-lock.yaml` is not.
+- [ ] **AG-14 (S, CI) — `yanked = "warn"` in both `deny.toml` files.** **Acceptance:** `"deny"`, and `cargo deny
+  check` passes on both.
+- [ ] **AG-15 (S, CI) — The UI image's pnpm (12.10.1) differs from CI's (`version: 11`).** **Acceptance:** one version
+  from one source (`packageManager`), checked in CI.
+- [ ] **AG-16 (S, CI) — The fuzz lockfiles are neither updated nor used.** `dependabot.yml` has no `fuzz/` entries,
+  and `fuzz.yml` runs `cargo fuzz run` without `--locked`. **Acceptance:** both added.
+- [ ] **AG-17 (S, CI; needs the owner) — Release tags are unsigned** (`security-policy.md` §17.3; `v0.3.0` included).
+  **Acceptance:** `git tag -v` verifies the next release's tag, and the release workflow checks it. Pairs with OQ-24.
+- [ ] **AG-18 (S, CI; needs the owner) — Secret scanning and push protection are off** (`security-policy.md` §17.2).
+  **Acceptance:** on in the repository settings, and §17 updated.
+- [ ] **AG-19 (S, CI or spec) — The UI container image is built but never published or attested.** `release.yml`
+  builds only the service image. **Acceptance:** the release pushes and attests a UI image, or the spec says it is not
+  shipped and why.
+
+### Operations
+
+- [ ] **AG-20 (S, ops) — The demo profile shares the production database while trusting a published key.**
+  `compose.yaml`: `api-demo` inherits `*api-environment` (the same `project_portfolio_management` database) and
+  trusts the demo signing key; only `operations/demo.md` warns. **Acceptance:** the demo and `seed-demo` have their own
+  database and volume, shown by `podman compose config`.
+- [ ] **AG-21 (S, ops) — Compose defaults that suit a laptop, not production.** The cursor key is derived from
+  `POSTGRES_PASSWORD`; Redis is plaintext, reuses that password and takes it on the command line; no CPU or memory
+  limits except Redis's. **Acceptance:** a required cursor key (or production refuses the derived prefix); Redis's own
+  required password, not in argv; limits on `api`, `ui` and `postgres`.
+- [ ] **AG-22 (S, ops) — `backup.sh` hides a failed table listing in its manifest.** A `psql` failure leaves the
+  per-table section blank, and the archive's file count is line-based. **Acceptance:** a failing `PSQL` (faked in
+  `test-backup-publication.sh`) fails the backup; the count survives a filename with a newline.
+- [ ] **AG-23 (S, docs) — The deployment guide calls the pseudonym salt optional.** `operations/deployment.md`; since
+  `781c93c3` production answers `503` to pseudonymising without a salt of 16 or more characters. **Acceptance:** the guide
+  says required in production and what happens without it.
+
+### Documents
+
+- [ ] **AG-24 (S, docs) — `llms.txt` and `llms.json` drift.** axa 0.24 (it is 0.25); "the three projects" (five); no
+  entries for `governance/accepted-risks.md` or `osv-scanner.toml`. And the DTAC 2.0 snapshot's gap claims are stale
+  (no release cut; actions pinned by tag; no secret scanning). **Acceptance:** corrected, `generate-llms.py --check`
+  passes, and the DTAC page marks each superseded claim with today's state.
+- [ ] **AG-25 (S, owner) — AR-2, AR-6 and AR-8 have no dated owner decision** (`governance/accepted-risks.md` says so
+  itself). **Acceptance:** each row carries the owner's decision and date.
+
+**Order:** AG-1 first (it lets writers delete shared records; it needs a decision per twin), then AG-20 (a demo on the
+production database), AG-11 before any mobile release, AG-2 to AG-6, then the rest. AG-17, AG-18 and AG-25 are the
+owner's.

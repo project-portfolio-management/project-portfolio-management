@@ -25,6 +25,11 @@ It is pre-1.0; the first release cut from the root release workflow is
   - The service still uses the published matcher 0.2.2: a crate published today is inside this machine's two-day
     publish-age rule, so the service takes 0.3.0 in a later release.
   - The mobile apps stay 0.1.0 and outside the tag.
+  - Matcher 0.3.0 is published on crates.io. The tag `v0.3.0` is on `1faed3d1`. Its release run (50156792036)
+    passed the tag check, both cargo deny jobs, the SBOMs and the image scan, and was then cancelled by the owner
+    during the image build: no image was pushed and there is no GitHub Release. To be run again the week of
+    21 December.
+  - The root `AGENTS.md` version line was left at 0.2.2 by the release commit and is corrected after the tag.
   - Not done: the image digest and evidence (`operations/release-evidence.md`) are recorded after the release run.
 
 ## 17 December

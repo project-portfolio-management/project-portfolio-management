@@ -24,7 +24,9 @@ const RUN = {
 
 test.describe("reports", () => {
   test("lists a saved report and runs it into a table", async ({ page }) => {
-    await page.route("**/api/reports", (r) => r.fulfill({ json: [REPORT] }));
+    await page.route(/\/api\/reports(\?|$)/, (r) =>
+      r.fulfill({ json: [REPORT] }),
+    );
     await page.route("**/api/reports/r1/run**", (r) =>
       r.fulfill({ json: RUN }),
     );
@@ -50,7 +52,9 @@ test.describe("reports", () => {
   test("draws a grouped report made through the API (AU-56)", async ({
     page,
   }) => {
-    await page.route("**/api/reports", (r) => r.fulfill({ json: [REPORT] }));
+    await page.route(/\/api\/reports(\?|$)/, (r) =>
+      r.fulfill({ json: [REPORT] }),
+    );
     await page.route("**/api/reports/r1/run**", (r) =>
       r.fulfill({
         json: {
@@ -92,7 +96,9 @@ test.describe("reports", () => {
   test("says so when a run stopped before the oldest plans", async ({
     page,
   }) => {
-    await page.route("**/api/reports", (r) => r.fulfill({ json: [REPORT] }));
+    await page.route(/\/api\/reports(\?|$)/, (r) =>
+      r.fulfill({ json: [REPORT] }),
+    );
     await page.route("**/api/reports/r1/run**", (r) =>
       r.fulfill({ json: { ...RUN, truncated: true } }),
     );
@@ -110,7 +116,7 @@ test.describe("reports", () => {
     page,
   }) => {
     let posted: Record<string, unknown> | null = null;
-    await page.route("**/api/reports", async (r) => {
+    await page.route(/\/api\/reports(\?|$)/, async (r) => {
       if (r.request().method() === "POST") {
         posted = r.request().postDataJSON();
         return r.fulfill({ status: 201, json: { pid: "r2" } });
@@ -135,7 +141,9 @@ test.describe("reports", () => {
   });
 
   test("says so when a report cannot be run", async ({ page }) => {
-    await page.route("**/api/reports", (r) => r.fulfill({ json: [REPORT] }));
+    await page.route(/\/api\/reports(\?|$)/, (r) =>
+      r.fulfill({ json: [REPORT] }),
+    );
     await page.route("**/api/reports/r1/run**", (r) =>
       r.fulfill({ status: 500, json: { error: "boom" } }),
     );
@@ -148,7 +156,9 @@ test.describe("reports", () => {
   });
 
   test("passes axe with a report run and shown", async ({ page }) => {
-    await page.route("**/api/reports", (r) => r.fulfill({ json: [REPORT] }));
+    await page.route(/\/api\/reports(\?|$)/, (r) =>
+      r.fulfill({ json: [REPORT] }),
+    );
     await page.route("**/api/reports/r1/run**", (r) =>
       r.fulfill({ json: RUN }),
     );
@@ -178,7 +188,7 @@ const ME = "person:6f1c2a3b-0000-4000-8000-000000000009";
 /** The plan list and the time report; `answer` is what the report answers with, or a status to refuse it. */
 async function stubTime(page: Page, answer: "groups" | "empty" | number) {
   const asked: string[] = [];
-  await page.route("**/api/reports", (r) => r.fulfill({ json: [] }));
+  await page.route(/\/api\/reports(\?|$)/, (r) => r.fulfill({ json: [] }));
   await page.route(/\/api\/proxy\/api\/plans(\?.*)?$/, (r) =>
     r.fulfill({ json: [{ pid: PLAN_A, name: "Website replatform" }] }),
   );

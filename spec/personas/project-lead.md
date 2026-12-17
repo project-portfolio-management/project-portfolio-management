@@ -20,7 +20,8 @@ None yet.
 
 1. Is the DHCW Product Lead's week (30 minutes, monthly updates) typical of the leads this project serves?
 2. Is six weeks the right default for a stale public roadmap (RE-3)?
-3. May a public product roadmap ever name its lead? (Recommended in plan.md §92: no; name a role or a team.)
+3. May a public product roadmap ever name its lead? (Recommended in plan.md §92: no; name a role or a team. Now
+   OQ-27, with a free-text contact as the lean, since DHCW treats a named lead as accountability.)
 
 ## To check with real users
 

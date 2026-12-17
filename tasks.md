@@ -3912,6 +3912,53 @@ The name is **public product roadmap** throughout, because "roadmap" already mea
 - [ ] **RE-35 (S, owner decision) — A second-vendor review lane for authorisation and tenancy changes** (DHCW lesson 36).
   One extra review on another provider's model for a change touching authorisation or tenancy, recorded in the PR's
   *AI tools* section. Needs the owner's choice of provider; nothing to build until then.
+- [ ] **RE-36 (M, service + UI) — On a published roadmap, every change goes through the change set**
+  ([spec/public-product-roadmap-value.md](spec/public-product-roadmap-value.md) PV-1; plan.md §99). Today the editor saves
+  each edit at once unless "gather my edits" is ticked, and the reader serves the stored rows, so an edit to a published
+  roadmap is public within the reader's 60-second cache. (a) Service: while a roadmap is published, `PUT …/roadmap`, the
+  item writes, moves, removals and translation writes answer `409` with a code of their own and write nothing. They
+  point at `…/publish`. `…/reviewed` stays direct, since it changes no public text. (b) UI: on a published roadmap,
+  gathering is always on and cannot be turned off. The publish question names the product and says the changes will be
+  public. **Acceptance:** a request test publishes, tries each direct write and gets the `409` with nothing written,
+  then reads the reader and sees the old text; the same change through `…/publish` is served. An unpublished roadmap
+  still takes direct writes. An e2e test shows that a published roadmap's page offers no direct save. **First,** a
+  request test that shows the present behaviour (a direct `PUT` on a published roadmap changes what the reader
+  serves), so the change is seen to fix something.
+- [ ] **RE-37 (M, service + UI) — Moves, removals and conflict choices in the change set** (PV-2, PV-3). The change set
+  gains removals (each with the item's base fields, so a colleague's edit since is a conflict) and each touched
+  placement's order (its base order and its new order). In the UI, a move or a removal is gathered and can be undone,
+  undoing a removal restores the item's earlier pending edits, and removing a gathered new item drops it. The review
+  counts an order change once per placement and clears it when the order returns to the base. A `409` shows each
+  clashing field's saved value beside the lead's, and the lead keeps one or the other, per field, before reviewing again.
+  **Acceptance:** DHCW journey 4 as an e2e test (remove an edited item, undo, move twice, review: the wording survives
+  and one order change is reported). A request test in which a colleague's move between base and publish is a conflict
+  naming the placement. A Vitest test of the order count. Builds on RE-34's fixture if that is done first.
+- [ ] **RE-38 (S–M, service; waits for OQ-26) — Filter the public reader by organization** (PV-4).
+  `GET /api/public/roadmaps/{slug}?organization=CODE&national=include|exclude|only`. National work is included by
+  default, and the answer says so. An item that matches twice counts once, and page order is kept. The answer gives
+  matching and total counts for the roadmap and each placement. A pure rule with unit tests, then the reader. The list
+  route gains `q` over title, family and service description, in the language asked for, ignoring case and accents.
+  **Acceptance:** DHCW journey 8 as a request test (a local, a national and another board's item: the local filter
+  gives two of three, excluding national gives one, clearing gives three). An unknown code is an empty match, not a
+  `422`, so the reader reveals nothing about which codes exist. The census test still passes.
+- [ ] **RE-39 (S, docs) — Urgent withdrawal of a public roadmap** (PV-5). A section in `operations/` saying what can
+  still show a withdrawn roadmap: the reader's `max-age=60`, an `ETag` a cache keeps, a deployer's CDN or a site
+  that copies the reader, earlier addresses (which stop redirecting, FR-16e23), and search engines. It says how to
+  check from outside with no token, in English and Welsh, and when to escalate to the service owner. It is no proof of
+  removal that the editor says "unpublished". Kept free of private identifiers (RE-30). **Acceptance:** the steps,
+  rehearsed once against a local service with the reader on, are recorded with the time each step took.
+- [ ] **RE-40 (S, UI) — Small editor gaps** from DHCW §5 and §6. (a) Several titles in a row: a title-only add goes to
+  the end of the chosen placement, and the field stays ready for the next one. (b) Before publishing, a warning when
+  nothing is placed, and on a first publication, a note that the pending changes go with it. (c) "Mark reviewed today"
+  offered in the publish question, unticked. (d) Words, where the placements are edited, saying that the horizons
+  carry no dates and that order is reading order, not priority. (e) Check that cancelling a confirmation returns
+  focus to the button that opened it, in `en-001` and `cy-001`. **Acceptance:** Vitest for (a) to (c); an e2e and an
+  aria snapshot for (d) and (e); strings machine-written and listed for review.
+- [ ] **RE-41 (S, docs; waits for a deployment with users) — Measures for the public roadmap** (spec page, "How to
+  judge whether it helps"). Add the roadmap to [spec/product-evaluation.md](spec/product-evaluation.md)'s practice:
+  corrections within a day of a publish, read from the audit log; `409`s on publish; the stale list over time; and the
+  three observed sessions. No person-level metric. **Acceptance:** the measures and how to read each are written down.
+  The audit-log read is a query in the guide, not a route.
 
 ## Locales to the pasted standard (LOC-n), started 2026-12-03
 

@@ -16,6 +16,17 @@ It is pre-1.0; the first release cut from the root release workflow is
 [0.2.0](#020---2026-10-21) (tag `v0.2.0`). Dates are 2026.
 
 
+## 17 December
+
+- **The owner's business value specification for DHCW's Roadmaps, assessed (plan.md §99).** A new spec page,
+  [spec/public-product-roadmap-value.md](spec/public-product-roadmap-value.md), matches its ten acceptance journeys to
+  the public product roadmap. It adds RE-36 to RE-41 to `tasks.md` and OQ-26 and OQ-27 to `spec/16`, and links the
+  two personas.
+  - The main finding: on a published roadmap, an edit saved from the editor (whose default is to save at once) is public
+    at the reader's next read. RE-36 routes every change there through the change set.
+  - Not done: no code changed, and nothing was run. "Public at once" was read from the code, not shown by a test; RE-36
+    starts with that test.
+
 ## 12 December
 
 - **From the reviews of 0a0267d0 and feb51068.**

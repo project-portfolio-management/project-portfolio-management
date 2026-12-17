@@ -211,7 +211,7 @@ rewritten.
 ### Planned, not built
 
 - **Proposed 2026-11-05, not yet confirmed:** [product evaluation](product-evaluation.md) (PE-n) and [service management](service-management.md) (SM-n). Order in [`plan.md`](../plan.md) §87.
-- **Proposed 2026-11-14, not yet confirmed:** the public product roadmap and its interop with the DHCW Roadmap Editor (RE-n, [lessons](lessons/dhcw-roadmaps/index.md)). This is not the roadmap on this page, which is the project's own plan. Order in [`plan.md`](../plan.md) §92. A second reading on 2026-11-23 adds RE-16 to RE-20 (§94).
+- **Proposed 2026-11-14, not yet confirmed:** the public product roadmap and its interop with the DHCW Roadmap Editor (RE-n, [lessons](lessons/dhcw-roadmaps/index.md)). This is not the roadmap on this page, which is the project's own plan. Order in [`plan.md`](../plan.md) §92. A second reading on 2026-11-23 adds RE-16 to RE-20 (§94). The owner's business value specification for DHCW's Roadmaps, read on 2026-12-17, adds RE-36 to RE-41 and OQ-26 and OQ-27 ([public-product-roadmap-value.md](public-product-roadmap-value.md), §99).
 
 The director pack (DP-1 … DP-12), the escalation-driven capabilities
 (EX-1 … EX-14) and critical chain buffers (CC-1 … CC-6), once listed here,

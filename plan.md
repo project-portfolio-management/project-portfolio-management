@@ -2098,3 +2098,62 @@ OQ-23 and OQ-24.
 **Not done.** The API's source and ADR-017's wait matrix were not read. The searches for the five gaps are text searches. What a
 cancelled statement answers, whether `axa` offers a lock timeout, whether `plpgsql_check` builds on the Alpine image, and whether
 an agent session can push a release tag were not tested.
+
+## 99. A business value specification for DHCW's Roadmaps, read on 17 December 2026
+
+**What it is.** A short specification, in the owner's own wording, of what DHCW's Roadmaps service is worth to the people who use it. It covers
+five roles and the decisions each must make, what a roadmap and its six placements mean to a reader, access and
+handover, publishing, working together, the public reading, two languages, ten acceptance journeys, and how to judge
+value. It is in [spec/lessons/dhcw-roadmaps-user-value/index.md](spec/lessons/dhcw-roadmaps-user-value/index.md). Unlike
+the six readings of DHCW's repository (§88 to §98), this one is about the people the feature is for, not how DHCW
+builds it. It is the owner's account of DHCW's service, not owner answers for this project's personas. The checks it gives are in [spec/public-product-roadmap-value.md](spec/public-product-roadmap-value.md).
+
+**Where we match or lead.** The data model is DHCW's: six placements and unplaced, outcome, phase, tags, organizations with
+a national flag, and three levels of detail (RE-1). We also match on review dates set only on purpose (RE-3), addresses
+that survive a rename (RE-8), and a change set that publishes all or nothing and names each conflict (RE-2). Pending
+edits survive an ended session (RE-13). The last administrator cannot be removed (RE-19). Translations are kept and
+marked when their source changes, which DHCW cannot do (RE-6). An unpublished, private or marked roadmap is the same
+`404` as a missing one (RE-4).
+
+**Gaps worth considering.** Each was checked against the routes, the editor page and its strings.
+
+1. **A save on a published roadmap is public at once.** This is the finding that matters. The editor saves each edit
+   as it is made unless "gather my edits" is ticked, and it is not ticked by default. The reader reads the stored rows,
+   so a typo fix, a rename or a half-written item on a published roadmap is public within the reader's 60-second cache.
+   The specification's rule is that a person who means to save privately must never publish by surprise. `RE-36`: on a published
+   roadmap, every change goes through the change set. The service refuses direct writes there, so the rule holds for
+   every client, not only this editor.
+2. **Moves and removals are outside the change set**, with no undo, so the review before publishing is not the whole
+   change. A conflict is shown but cannot be settled field by field. `RE-37`.
+3. **A planner cannot filter by organization.** The reader serves each item's organizations but no filter or count,
+   and the rules for national work are easy to get wrong. `RE-38`, worth doing only if a page or a deployer's site will
+   use it (OQ-26).
+4. **No guide for an urgent take-down.** Unpublishing works, but nothing says what can still show the roadmap (the
+   reader's cache, a deployer's cache or copy, search engines) or how to check from outside. `RE-39`, docs only.
+5. **Small editor gaps:** capturing several titles in a row, a warning before publishing a roadmap with nothing
+   placed, offering "reviewed today" at the moment of publishing, and words saying the horizons carry no dates.
+   `RE-40`.
+6. **No measure of whether it helps.** `RE-41`, docs only.
+
+**Owner questions.** `OQ-26`: does this project ship a public roadmap page, or does a deployer's own site read the API?
+This was P4's open question 1. Its answer decides RE-38 and the reader-facing half of the journeys. `OQ-27`: may a
+public roadmap name a contact chosen for readers? DHCW names a public product lead and treats it as accountability.
+§92 recommended no person. The lean now is a free-text contact that grants no access, with a role or team
+recommended.
+
+**Advice.** Do RE-36 first and soon. It is the one gap that can publish something nobody chose to publish, and
+the public reader is already built and can be turned on. Then RE-39, a few lines of guide that cost nothing. RE-37
+next, since it completes RE-2's promise. RE-40 alongside it. RE-38 waits for OQ-26, and RE-41 waits for a first
+deployment with users.
+
+**Not taken**, with reasons in the spec page: invitations, membership screens, choosing between organizations, and
+session lengths (the identity provider's, SA-1 and SA-D2); a preview of a family change (the reader does not show
+colours yet); DHCW's larger text limits, until a real export is refused; a panel-or-dialog preference.
+
+**What changes about earlier readings.** §92's "no person on a public roadmap" becomes an open question (OQ-27)
+rather than a settled recommendation. Nothing else is withdrawn.
+
+**Evidence limits.** The specification is the owner's own wording (confirmed 2026-12-17), so it needs no
+licence notice. Nothing was run. The gaps come from reading `roadmap_publish.rs`, `public_reader.rs`, the editor page
+`/plans/[pid]/roadmap` and its English strings. "Public at once" follows from the reader reading the stored rows
+(FR-16e22) and the editor's default; no test demonstrates it yet. RE-36's first test does.

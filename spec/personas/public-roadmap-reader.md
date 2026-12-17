@@ -18,6 +18,7 @@ None yet.
 ## Open questions for the owner
 
 1. Is the public reader served by this service to a deployer's own site, or rendered by a page this project ships?
+   (Now OQ-26; DHCW's reader journeys are in [public-product-roadmap-value.md](../public-product-roadmap-value.md).)
 2. Which languages must a public roadmap offer, and may it show a translation marked as needing review (RE-6)?
 
 ## To check with real users

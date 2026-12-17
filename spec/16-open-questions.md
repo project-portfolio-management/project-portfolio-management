@@ -150,3 +150,15 @@ spec §16 once that crate is scaffolded.
   scheduling and meeting times. A nomad worker's zone is personal data and may reveal their whereabouts. (Lean: a list of
   IANA names on the plan, in the service's own records and never used as matching evidence; one optional deadline zone,
   falling back to the deployment's; no tracking of a person's location, only a zone they set themselves.)
+- **OQ-26 — Does this project ship a public roadmap page?** The reader (FR-16e22) serves JSON with no token, off by
+  default. DHCW's readers search, filter by organization, share a filtered view and read in Welsh on a phone. Either
+  this project ships a page that does that, or a deployer's own site reads the API (P4's open question 1). A page is
+  a new public surface with its own accessibility, language and security work. An API alone leaves each deployer to get the
+  national-work rules right. (Lean: the API first, with RE-38's filter and counts so the rules live in one place; a
+  page only when a deployment asks.) Decides RE-38 and the reader-facing journeys in
+  [public-product-roadmap-value.md](public-product-roadmap-value.md). Asked 2026-12-17.
+- **OQ-27 — May a public roadmap name a contact?** DHCW shows a public product lead, chosen for readers and granting
+  no access, as part of accountability. plan.md §92 recommended naming no person. (Lean: an optional free-text
+  `public_contact` of at most 200 characters, edited and published like the vision, classified public in the reader's
+  census, with the editor recommending a role, a team or a shared mailbox. Never a person reference, never derived from
+  the plan's lead. Not built until answered.) Asked 2026-12-17.

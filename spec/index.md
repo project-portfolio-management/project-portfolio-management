@@ -128,3 +128,4 @@ kept whole rather than split across them:
 - **Service management and security reporting (proposed):** [service-management.md](service-management.md).
 - **Supplier assurance for a managed, hosted deployment (proposed; NHS Wales first):** [supplier-assurance.md](supplier-assurance.md).
 - **Outcome follow-through, from activity to results (proposed):** [outcome-follow-through.md](outcome-follow-through.md).
+- **Public product roadmap: what readers and leads need (proposed):** [public-product-roadmap-value.md](public-product-roadmap-value.md).

@@ -70,7 +70,7 @@ no network, database or compilation; counts are source lines, not test runs):
 | UE | 1 | 7 |
 | PE | 1 | 15 |
 | SM | 2 | 15 |
-| RE | 32 | 3 |
+| RE | 32 | 9 |
 | LOC | 2 | 5 |
 | SA | 12 | 9 |
 | MD | 4 | 3 |
@@ -81,7 +81,7 @@ no network, database or compilation; counts are source lines, not test runs):
 | AU | 86 | 22 |
 | OA | 9 | 2 |
 | TA | 0 | 7 |
-| **Total** | **397** | **140** |
+| **Total** | **397** | **146** |
 
 <!-- generated:end -->
 

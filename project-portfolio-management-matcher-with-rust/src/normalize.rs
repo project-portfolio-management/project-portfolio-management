@@ -71,8 +71,10 @@ pub fn url(s: &str) -> String {
         let end = rest.find(['/', '?', '#']).unwrap_or(rest.len());
         let (authority, tail) = rest.split_at(end);
         let (userinfo, host) = authority
-            .rfind('@')
-            .map_or(("", authority), |at| authority.split_at(at + 1));
+            .rsplit_once('@')
+            .map_or((String::new(), authority), |(user, host)| {
+                (format!("{user}@"), host)
+            });
         format!(
             "{}://{userinfo}{}{tail}",
             scheme.to_lowercase(),
@@ -287,6 +289,13 @@ mod tests {
         // Neither: kept as written.
         assert_eq!(url("Example.com/Path/"), "Example.com/Path");
         assert_eq!(url("not a url: at all"), "not a url: at all");
+        // Userinfo keeps its case, up to and including its last letter.
+        assert_eq!(
+            url("HTTPS://USER@PM.Example.COM/x"),
+            "https://USER@pm.example.com/x"
+        );
+        // Text before `://` that starts with a letter but has a space is no scheme.
+        assert_eq!(url("not a url://Host/X"), "not a url://Host/X");
     }
 
     #[test]

@@ -12,6 +12,10 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [0.3.0] - 2026-12-17
 
+- Release check (2026-12-17): `normalize::url` splits the userinfo with `rsplit_once`, not an index sum that a
+  mutant could change without changing the result, and two tests pin the userinfo's case and a non-scheme before
+  `://`. The release's mutation test of the matcher's changed lines missed 3 of 64 mutants; it now misses none.
+
 ### Changed
 
 - The demo binary's allocator on MUSL static builds is jemalloc (`tikv-jemallocator`), replacing `mimalloc` (2026-12-10),

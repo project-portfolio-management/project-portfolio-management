@@ -1679,7 +1679,7 @@
     }
   ],
   "facts": {
-    "version": "service 0.2.2, matcher 0.2.2, UI 0.2.2 (tag v0.2.2)",
+    "version": "service 0.3.0, matcher 0.3.0, UI 0.3.0 (tag v0.3.0)",
     "layout": {
       "service": "project-portfolio-management-service-with-rust",
       "matcher": "project-portfolio-management-matcher-with-rust",

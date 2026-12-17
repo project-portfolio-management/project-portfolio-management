@@ -9,6 +9,8 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-17
+
 ### Changed — jemalloc replaces mimalloc, with its figures in `/metrics.prom` (2026-12-10)
 
 - `src/bin/main.rs`: the global allocator is `tikv_jemallocator::Jemalloc` on every target but MSVC (it was `mimalloc` on

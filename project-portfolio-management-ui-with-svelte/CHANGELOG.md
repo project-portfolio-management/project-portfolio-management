@@ -9,6 +9,8 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-17
+
 ### Fixed — `PlanForm` rebases backing fields and untouched `parent_ref` on HTTP `409` (2026-12-07)
 
 - `/plans/[pid]/edit` passes `onconflict={() => repo.get(pid)}` to `PlanForm`, which refreshes backing fields and an

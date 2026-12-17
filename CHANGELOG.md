@@ -16,6 +16,17 @@ It is pre-1.0; the first release cut from the root release workflow is
 [0.2.0](#020---2026-10-21) (tag `v0.2.0`). Dates are 2026.
 
 
+## 17 December (release 0.3.0)
+
+- **Release 0.3.0: service, UI and matcher.** Each changelog's `[Unreleased]` section is now `[0.3.0] - 2026-12-17`.
+  Since 0.2.2 (24 November) the branch `mobile-apps` brought 342 commits to `main`, among them 24 new database
+  migrations, axa 0.25, jiff in place of chrono, the domain crate, and the RE-, OF-, SA-, AU- and OA- work listed below.
+  - The matcher's version is 0.3.0 because its rules change behaviour (AU-16, AU-43, AU-97, AU-98).
+  - The service still uses the published matcher 0.2.2: a crate published today is inside this machine's two-day
+    publish-age rule, so the service takes 0.3.0 in a later release.
+  - The mobile apps stay 0.1.0 and outside the tag.
+  - Not done: the image digest and evidence (`operations/release-evidence.md`) are recorded after the release run.
+
 ## 17 December
 
 - **The owner's business value specification for DHCW's Roadmaps, assessed (plan.md §99).** A new spec page,

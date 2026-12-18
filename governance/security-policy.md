@@ -342,9 +342,8 @@ services, Compose `image:`, Dockerfile `FROM`) to a `sha256` digest.
 
 11.5. **Toolchain.** The Rust toolchain MUST be pinned exactly in [`rust-toolchain.toml`](../rust-toolchain.toml)
 (1.100.1), and the CI workflows' `dtolnay/rust-toolchain` ref and `RUST_TOOLCHAIN` MUST equal it (checked by the `fresh-clone` job). The
-fuzz workflow uses a dated nightly. Downloaded tools SHOULD be pinned by version with `--locked`, or by checksum (as
-`cargo-fuzz`, `rumdl` and gitleaks are); `cargo-cyclonedx` in the release `sbom` job is installed `--locked` but with
-no version (section 17).
+fuzz workflow uses a dated nightly. Downloaded tools SHOULD be pinned by checksum (as gitleaks is) or by version; a
+workflow's `cargo install` MUST name an exact version and `--locked` (`scripts/check-actions-pinned.py`).
 
 11.6. A dependency held back on purpose (for example `axum-test` and `jsonwebtoken`, which follow `axa` and the
 authentication code; TypeScript 7) MUST be named in `dependabot.yml` with its reason and is an exception under
@@ -414,7 +413,7 @@ checked against its lockfile (`scripts/check-sbom.py`).
 14.4. A deployer SHOULD pull the image by digest (the release notes give it) and MAY verify its attestation with
 `gh attestation verify`.
 
-14.5. What release integrity does not yet include is in section 17 (no signed tags, no published UI image, and `cargo-cyclonedx` installed without a pinned version).
+14.5. What release integrity does not yet include is in section 17 (no signed tags and no published UI image).
 
 ## 15. Backup and recovery
 
@@ -487,8 +486,7 @@ them true)
 
 1. `release.yml` now verifies a completed passing `ci.yml` run for the tagged commit via `scripts/check-release-ci.py` (PR-1; its tests, `scripts/test-check-release-ci.py`, run in CI's `pins` job, the pre-push gate and `make test-release-gate`), though `main` itself still has no branch protection ruleset requiring `ci-ok`.
 2. Only the service image is published; the UI image is not a release artifact, so it has no provenance attestation.
-3. `cargo-cyclonedx` is installed in the release `sbom` job without a pinned version.
-4. No cosign or maintainer-key signature on the image beyond the GitHub attestation; the SBOMs on the release are not
+3. No cosign or maintainer-key signature on the image beyond the GitHub attestation; the SBOMs on the release are not
    themselves attested.
 
 **Supply chain**

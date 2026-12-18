@@ -18,6 +18,8 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 18 December
 
+- **AG-12: the release installs an exact version of `cargo-cyclonedx`** (0.5.10), and the pin check refuses a workflow's `cargo install`
+  without one crate, an exact version and `--locked`. Not tested: the release job itself, which runs only on a tag.
 - **RE-44: the roadmap page no longer asks about unsaved changes that were saved**, when it could not be read again after the save.
 - **RE-43: two people who save the same plan no longer undo each other** in the web interface. The service compares a tag the edit page
   sends; other API clients must send it to be covered (the two changelogs have it, and what was not tested).

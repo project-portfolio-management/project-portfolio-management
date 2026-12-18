@@ -200,7 +200,7 @@ jobs:
           persist-credentials: false
       - uses: dtolnay/rust-toolchain@be52e43a62bf64eb2a436df752ae83cd2f34e88b # 1.100.1
       # No build cache in a release job: a poisoned cache must not reach a published artifact.
-      - run: cargo install cargo-cyclonedx --locked
+      - run: cargo install cargo-cyclonedx --version 0.5.10 --locked
       - name: Rust SBOMs
         run: |
           set -euo pipefail

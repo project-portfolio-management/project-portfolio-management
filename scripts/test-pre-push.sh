@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Tests for the pre-push gate (LC-4): the installer refuses a foreign hook and installs and removes its own; a skip is
-# recorded with its reason; a failing stage fails the gate; a deleted ref is not checked. Runs in a throwaway repository.
+# Tests for the pre-push gate (LC-4, LC-11): installer safety, skip log, failure handling,
+# deleted ref, change-scoped selection, 4-mirror deduplication, lagged-mirror delta,
+# fail-retry, mode invalidation, dry-run, and no-cache. Runs in a throwaway repository.
 # Usage: bash scripts/test-pre-push.sh
 set -euo pipefail
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -9,7 +10,7 @@ trap 'rm -rf "$tmp"' EXIT
 fail() { echo "FAIL: $*" >&2; exit 1; }
 
 cd "$tmp"
-git init --quiet repo && cd repo
+git init --quiet -b main repo && cd repo
 git config user.email test@example.invalid && git config user.name test
 mkdir scripts && cp "$here/pre-push.sh" "$here/install-pre-push.sh" scripts/
 git add scripts && git commit --quiet -m init
@@ -42,4 +43,101 @@ echo "$out" | grep -q "FAIL  generated status block" || fail "the failing check 
 zero=0000000000000000000000000000000000000000
 out="$(printf 'refs/heads/gone %s refs/heads/gone %s\n' "$zero" "$(git rev-parse HEAD)" | PPM_PRE_PUSH_STAGES=none scripts/pre-push.sh 2>&1)" || fail "a deletion failed: $out"
 echo "$out" | grep -q "all checks passed" || fail "unexpected: $out"
+
+# --- LC-11 tests: change-scoped selection, 4-mirror dedup, lagged delta, fail-retry, mode invalidation ---
+cd "$tmp"
+git init --quiet -b main dedup && cd dedup
+git config user.email test@example.invalid && git config user.name test
+mkdir -p scripts project-portfolio-management-ui-with-svelte/src docs
+cp "$here/pre-push.sh" "$here/ci-changes.sh" scripts/
+cat > scripts/ci-local.sh <<'EOF'
+#!/bin/sh
+set -eu
+mode="smoke"
+for arg in "$@"; do
+  case "$arg" in
+    --smoke) mode="smoke" ;;
+    --fast) mode="fast" ;;
+  esac
+done
+printf '%s\t%s\t%s\n' "$mode" "${PPM_CI_ONLY:-all}" "$PWD" >> "$PPM_TEST_RUN_LOG"
+if [ "${PPM_TEST_FAIL:-0}" = "1" ]; then
+  echo "  FAIL  stubbed failure"
+  exit 1
+fi
+echo "  ok    stubbed ($mode ${PPM_CI_ONLY:-all})"
+EOF
+chmod +x scripts/ci-local.sh
+echo "base" > README.md
+git add scripts README.md && git commit --quiet -m "c0"
+c0="$(git rev-parse HEAD)"
+
+# c1 changes UI only
+echo "export const ui = 1;" > project-portfolio-management-ui-with-svelte/src/a.ts
+git add project-portfolio-management-ui-with-svelte/src/a.ts && git commit --quiet -m "c1 ui"
+c1="$(git rev-parse HEAD)"
+
+# c2 changes docs only
+echo "doc" > docs/note.md
+git add docs/note.md && git commit --quiet -m "c2 docs"
+c2="$(git rev-parse HEAD)"
+
+stamp="$(git rev-parse --git-common-dir)/pre-push.stamp"
+export PPM_TEST_RUN_LOG="$tmp/runs.log"
+
+# Dry-run writes no stamp and logs no runs.
+: > "$PPM_TEST_RUN_LOG"
+dry_out="$(printf 'refs/heads/main %s refs/heads/main %s\n' "$c2" "$c1" | PPM_PRE_PUSH_DRY_RUN=1 scripts/pre-push.sh)"
+echo "$dry_out" | grep -q "dry-run mode=smoke" || fail "dry-run output: $dry_out"
+[ ! -s "$PPM_TEST_RUN_LOG" ] || fail "dry-run executed ci-local.sh"
+[ ! -e "$stamp" ] || fail "dry-run wrote stamp"
+
+# Fail-retry: failure never writes stamp, next run re-executes and succeeds.
+: > "$PPM_TEST_RUN_LOG"
+if printf 'refs/heads/main %s refs/heads/main %s\n' "$c2" "$c1" | PPM_TEST_FAIL=1 scripts/pre-push.sh >/dev/null 2>&1; then
+  fail "failing stub passed"
+fi
+[ ! -e "$stamp" ] || fail "failure wrote stamp"
+
+# 4-mirror deduplication on c1..c2 (docs-only push -> selects docs only, not service/ui).
+: > "$PPM_TEST_RUN_LOG"
+for mirror in 1 2 3 4; do
+  out="$(printf 'refs/heads/main %s refs/heads/main %s\n' "$c2" "$c1" | scripts/pre-push.sh 2>&1)"
+  if [ "$mirror" -gt 1 ]; then
+    echo "$out" | grep -q "skipping duplicate run" || fail "mirror $mirror did not hit stamp: $out"
+  fi
+done
+[ "$(wc -l < "$PPM_TEST_RUN_LOG" | tr -d ' ')" -eq 1 ] || fail "expected 1 run across 4 mirrors, got: $(cat "$PPM_TEST_RUN_LOG")"
+grep -q '^smoke	docs	' "$PPM_TEST_RUN_LOG" || fail "docs-only push did not scope to docs: $(cat "$PPM_TEST_RUN_LOG")"
+
+# Lagged mirror delta: mirror 5 lags at c0, pushing c0..c2 (needs docs + ui, not service).
+# docs already passed for c2, so ONLY missing delta 'ui' runs!
+: > "$PPM_TEST_RUN_LOG"
+out_delta="$(printf 'refs/heads/main %s refs/heads/main %s\n' "$c2" "$c0" | scripts/pre-push.sh 2>&1)"
+[ "$(wc -l < "$PPM_TEST_RUN_LOG" | tr -d ' ')" -eq 1 ] || fail "lagged mirror ran wrong count: $(cat "$PPM_TEST_RUN_LOG")"
+grep -q '^smoke	ui	' "$PPM_TEST_RUN_LOG" || fail "lagged mirror did not run only delta ui: $(cat "$PPM_TEST_RUN_LOG")"
+
+# Another lagged mirror at c0 pushing c0..c2 now hits stamp for both docs + ui!
+: > "$PPM_TEST_RUN_LOG"
+out_cached="$(printf 'refs/heads/main %s refs/heads/main %s\n' "$c2" "$c0" | scripts/pre-push.sh 2>&1)"
+echo "$out_cached" | grep -q "skipping duplicate run" || fail "second lagged mirror did not hit merged stamp: $out_cached"
+[ ! -s "$PPM_TEST_RUN_LOG" ] || fail "second lagged mirror re-ran ci-local"
+
+# Mode-change invalidation: fast mode does not reuse smoke stamp.
+: > "$PPM_TEST_RUN_LOG"
+printf 'refs/heads/main %s refs/heads/main %s\n' "$c2" "$c1" | PPM_PRE_PUSH_MODE=fast scripts/pre-push.sh >/dev/null
+grep -q '^fast	docs	' "$PPM_TEST_RUN_LOG" || fail "fast mode reused smoke stamp"
+
+# No-cache bypasses stamp.
+: > "$PPM_TEST_RUN_LOG"
+printf 'refs/heads/main %s refs/heads/main %s\n' "$c2" "$c1" | PPM_PRE_PUSH_NO_CACHE=1 scripts/pre-push.sh >/dev/null
+grep -q '^smoke	docs	' "$PPM_TEST_RUN_LOG" || fail "PPM_PRE_PUSH_NO_CACHE=1 did not bypass stamp"
+
+# Working tree diff state change invalidates stamp.
+: > "$PPM_TEST_RUN_LOG"
+echo "dirty" > project-portfolio-management-ui-with-svelte/src/dirty.ts
+printf 'refs/heads/main %s refs/heads/main %s\n' "$c2" "$c1" | scripts/pre-push.sh >/dev/null
+grep -q '^smoke	docs	' "$PPM_TEST_RUN_LOG" || fail "dirty working tree did not invalidate stamp"
+rm -f project-portfolio-management-ui-with-svelte/src/dirty.ts
+
 echo "pre-push gate: all tests passed"

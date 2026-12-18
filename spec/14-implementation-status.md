@@ -66,7 +66,7 @@ no network, database or compilation; counts are source lines, not test runs):
 | FB | 6 | 2 |
 | GP | 8 | 0 |
 | OC | 25 | 0 |
-| LC | 1 | 9 |
+| LC | 2 | 9 |
 | UE | 1 | 7 |
 | PE | 1 | 15 |
 | SM | 2 | 15 |
@@ -82,7 +82,7 @@ no network, database or compilation; counts are source lines, not test runs):
 | OA | 9 | 2 |
 | TA | 0 | 7 |
 | AG | 12 | 13 |
-| **Total** | **421** | **155** |
+| **Total** | **422** | **155** |
 
 <!-- generated:end -->
 

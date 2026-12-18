@@ -18,6 +18,21 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 18 December
 
+- **LC-11: smoke-first local CI runner, change classifier, CPU speed-ups and four-mirror pre-push deduplication**
+  (`scripts/ci-changes.sh`, `scripts/ci-local.sh`, `scripts/pre-push.sh`, `Makefile` `smoke` and `test-changed`,
+  `scripts/generate-status.sh`, `project-portfolio-management-matcher-with-rust/Cargo.toml`):
+  - `scripts/generate-status.sh` replaces the `2 * N` `grep` loop over `tasks.md` with one `awk` pass (`0.72 s` -> `0.30 s`,
+    byte-identical output); the matcher crate adds `[profile.dev.package."*"] opt-level = 2`,
+    `[profile.test] opt-level = 1` (`overflow-checks = true`), and `[profile.release] overflow-checks = true`
+    (`1.51 s` -> `0.71 s` warm `cargo test --locked`; `tests/main.rs` `0.60 s` -> `0.06 s`; `Cargo.lock` untouched).
+  - Vitest `// @vitest-environment node` on 117 non-DOM UI unit tests was measured and not kept (`11.05 s` -> `10.82 s`
+    warm, dominated by `setup-locales.ts` in `vmThreads`, with Node 26 `localStorage` warnings).
+  - `scripts/ci-local.sh` (`--smoke`, `--changed`, `--fast`, `--list`, `PPM_CI_ONLY`, stripping `kache/shims` and
+    wrapper variables unless `PPM_CI_KEEP_CACHE=1`) and `scripts/pre-push.sh` (`PPM_PRE_PUSH_MODE=smoke|fast`,
+    `PPM_PRE_PUSH_DRY_RUN=1`, `PPM_PRE_PUSH_NO_CACHE=1`) scope pushes via `scripts/ci-changes.sh` so docs-only and
+    UI-only pushes do not rebuild Rust, and deduplicate across `origin`'s four mirrors via `<git-common-dir>/pre-push.stamp`.
+  - Not done / not verified: mobile (`swift`, `kotlin`) unit tests skipped without a fetched `vendor/lily-design-system`
+    checkout; `--fast` container/DB/Playwright suites remain in CI.
 - **AG-11: CI builds and tests the two mobile apps when their files change** (`mobile.yml`). The iOS UI tests are a job of their own, which
   may fail at first: one accessibility audit fails locally (MD-8). Three more UI tests failed once on a simulated iPhone 17 and passed on
   an iPhone 18 Pro, on an overloaded machine; the cause was not found. Not covered: an Android emulator.

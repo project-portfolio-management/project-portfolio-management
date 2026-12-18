@@ -42,7 +42,7 @@
 - [Supplier assurance](spec/supplier-assurance.md): Proposed (SA-1 to SA-20): what a UK-hosted, supported deployment for NHS Wales needs: software requirements, supplier obligations and shared responsibility
 - [Outcome follow-through](spec/outcome-follow-through.md): Proposed (OF-1 to OF-16): show whether activity became a result: a recommendations register, effect checks, risk score history, how long decisions wait, focus and ownership
 - [Public product roadmap value](spec/public-product-roadmap-value.md): Proposed (RE-36 to RE-41, OQ-26, OQ-27): DHCW's ten acceptance journeys matched to the public product roadmap; no surprise publication, the whole change reviewed, filters that say they filter
-- [Local-first CI/CD](spec/local-ci-cd.md): Proposed (LC-1 to LC-10): run CI locally first and record the result; the options assessed, the risks and the order
+- [Local-first CI/CD](spec/local-ci-cd.md): Proposed (LC-1 to LC-11): run CI locally first and record the result; smoke-first runner, change classifier and pre-push deduplication
 - [Bulk import/export](spec/bulk-import-export.md): Design of asynchronous import and export jobs
 - [Project management standards](spec/project-management-standards/index.md): ISO 21502, PMI and IPMA mapped onto the service; which terms are one method's
 - [PRINCE2 mapping](spec/prince2/index.md): How the service maps to PRINCE2, one example method

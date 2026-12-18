@@ -31,7 +31,7 @@ def guides(root: Path) -> list[Path]:
 
 
 def problems(root: Path, files: list[Path]) -> list[str]:
-    tops = {p.name for p in root.iterdir() if not p.name.startswith(".")}
+    tops = {p.name for p in root.iterdir() if not p.name.startswith(".") and p.name not in {"target", "node_modules", "vendor"}}
     found = []
     for guide in files:
         rel = guide.relative_to(root)

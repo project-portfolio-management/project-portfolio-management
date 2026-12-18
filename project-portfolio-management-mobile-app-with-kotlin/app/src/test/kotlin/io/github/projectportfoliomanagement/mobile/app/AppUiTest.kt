@@ -443,6 +443,7 @@ class AppUiTest {
         calls.slow = false
         graph.redirect = redirect
         rule.waitForIdle()
+        rule.onNode(hasText("The sign-in was interrupted", substring = true), useUnmergedTree = true).assertExists()
         assertTrue(!graph.signedIn)
         answer.countDown()
         calls.threads.forEach { it.join(10_000) }

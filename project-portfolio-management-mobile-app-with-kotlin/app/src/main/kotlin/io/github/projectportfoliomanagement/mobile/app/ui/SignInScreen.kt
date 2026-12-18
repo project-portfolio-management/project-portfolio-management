@@ -70,6 +70,8 @@ class SignInViewModel(private val graph: AppGraph) : ViewModel() {
                 is AuthResult.Failed -> state = failed(begun.failure)
                 is AuthResult.Ok -> {
                     graph.pending = begun.value
+                    // A stray redirect may have said "interrupted" meanwhile; this sign-in goes on.
+                    state = State.Waiting
                     graph.browser.open(begun.value.url)
                 }
             }

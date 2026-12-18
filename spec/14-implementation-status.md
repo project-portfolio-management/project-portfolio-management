@@ -34,7 +34,7 @@ no network, database or compilation; counts are source lines, not test runs):
 | Service tests | 2238, plus 466 `#[ignore]`d (database or container gated) | `#[test]` and `#[tokio::test]` lines; `#[ignore]` lines, in `src`, `tests`, `migration/src`, `domain/src`, `datetime/src` |
 | Matcher tests | 98, plus 0 `#[ignore]`d | the same patterns in the matcher `src` and `tests` |
 | Front-end unit tests (vitest) | 1408 | `it(` / `test(` lines in `tests/unit` |
-| Front-end end-to-end tests (Playwright) | 726 | `test(` lines in `tests/e2e` |
+| Front-end end-to-end tests (Playwright) | 728 | `test(` lines in `tests/e2e` |
 | Locales | 17 | entries of `LOCALES` in `src/lib/locales.ts` |
 
 **Task boxes in [`tasks.md`](../tasks.md)** (ticked / open, by prefix):
@@ -70,7 +70,7 @@ no network, database or compilation; counts are source lines, not test runs):
 | UE | 1 | 7 |
 | PE | 1 | 15 |
 | SM | 2 | 15 |
-| RE | 39 | 6 |
+| RE | 40 | 6 |
 | LOC | 2 | 5 |
 | SA | 12 | 9 |
 | MD | 4 | 3 |
@@ -82,7 +82,7 @@ no network, database or compilation; counts are source lines, not test runs):
 | OA | 9 | 2 |
 | TA | 0 | 7 |
 | AG | 6 | 19 |
-| **Total** | **410** | **162** |
+| **Total** | **411** | **162** |
 
 <!-- generated:end -->
 

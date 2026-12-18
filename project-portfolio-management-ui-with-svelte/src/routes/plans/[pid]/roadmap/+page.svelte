@@ -11,7 +11,7 @@
   every edit but a review is gathered in memory into one pending change set (RE-13, RE-37; always on while published, RE-36): fields, new items, translations, moves
   (one order change a placement) and removals (put back with their earlier edits), previewed and published together, each
   conflict settled between the saved value and the lead's, kept
-  through an ended session, and leaving with any, or with typed text, asks first. An item is changed in Lily's RecordEditor. Translating details is not on this page yet. Rules in
+  through an ended session, and leaving with any, or with typed text, asks first (not yet with an item's editor open, RE-46). An item is changed in Lily's RecordEditor. Translating details is not on this page yet. Rules in
   `src/lib/product-roadmap-view.ts`.
 -->
 <script lang="ts">
@@ -108,7 +108,7 @@
   const shown = $derived(roadmap ? withPending(roadmap, gathered) : null);
   const unsent = <T extends object>(now: T, was: T) => Object.keys(typedSince(now, was)).length > 0;
   beforeNavigate(({ cancel, type }) => {
-    if (pendingCount(gathered) === 0 && !typed() && !unsent(form, sentForm ?? roadmapFormOf(shown)) && !unsent(draft, itemFormOf(null))) return;
+    if (pendingCount(gathered) === 0 && !typedAndUnsent() && !unsent(draft, itemFormOf(null))) return;
     if (type === "leave") {
       cancel();
       return;
@@ -188,11 +188,12 @@
   let preview = $state<{ changes: ChangeLine[]; conflicts: ConflictLine[]; problems: string[]; would_publish: boolean } | null>(null);
   const clashes = $derived(clashesOf(preview?.conflicts ?? []));
 
-  /** Whether a translation's input holds text that is neither saved nor gathered. */
-  function typedTranslation(): boolean {
+  /** Whether a translation's input holds text that is neither saved nor gathered, nor the text in `sent`. */
+  function typedTranslation(sent: typeof trInputs = {}): boolean {
     if (!shown) return false;
     const differs = (key: string, record: object, fields: readonly string[], of: Record<string, { value: unknown }> | undefined) =>
-      trInputs[key] !== undefined && translationChange(fields, fieldsOf(record), of, trInputs[key]) !== null;
+      trInputs[key] !== undefined &&
+      (sent[key] ? unsent(trInputs[key], sent[key]) : translationChange(fields, fieldsOf(record), of, trInputs[key]) !== null);
     return (
       differs("roadmap", shown, ROADMAP_TRANSLATABLE, shown.translations?.[lang]) ||
       shown.items.some((i) => differs(i.pid, i, ITEM_TRANSLATABLE, i.translations?.[lang]))
@@ -209,6 +210,11 @@
   /** What was sent and not read back yet, so text typed since can be told from it. */
   let sentForm: RoadmapForm | null = null;
   let sentTranslations: typeof trInputs = {};
+  /** Whether leaving would lose typed text. What a save sent is saved, though it could not be read back (RE-44). */
+  const typedAndUnsent = () =>
+    (sentForm === null && shown !== null && roadmapChange(form, shown) !== null) ||
+    unsent(form, sentForm ?? roadmapFormOf(shown)) ||
+    typedTranslation(sentTranslations);
   /** Typed fields whose saved value a colleague has changed meanwhile. */
   let overtaken = $state<Overtaken[]>([]);
   const overtakenNow = $derived(
@@ -341,8 +347,8 @@
     const inForm = typedSince(form, sentForm ?? roadmapFormOf(shown));
     gathered = emptyPending();
     preview = pendingSet = null;
-    [sentForm, sentTranslations] = [null, {}];
-    form = { ...roadmapFormOf(roadmap), ...inForm };
+    // What was saved and not read back is still newer than the roadmap shown (RE-44).
+    form = { ...(sentForm ?? roadmapFormOf(roadmap)), ...inForm };
     if (before) followTranslations(before);
     notice = t("p.product_roadmap.pending_discarded");
   }

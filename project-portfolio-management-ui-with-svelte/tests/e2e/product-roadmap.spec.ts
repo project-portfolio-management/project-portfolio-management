@@ -1503,6 +1503,88 @@ test("what was written is not invited again when the page cannot be read after i
   await expect(vision).toHaveValue("Pay by phone");
 });
 
+for (const part of ["form", "translation"])
+  test(`what was saved from the ${part} is left without a question when the page cannot be read after it (RE-44)`, async ({
+    page,
+  }) => {
+    await stub(page, { rereadFails: true });
+    await page.goto(`/en-001/plans/${PID}/roadmap`);
+    await settle(page);
+    if (part === "translation")
+      await page.getByTestId("translations").getByText("Item: Wallets").click();
+    const form = page.getByRole("form", {
+      name: part === "form" ? "The roadmap" : "Item: Wallets",
+      exact: true,
+    });
+    const box = form.getByLabel(part === "form" ? /^Vision/ : /^Title/);
+    await box.fill("Saved text");
+    await form.getByRole("button", { name: /^Save the/ }).click();
+    await expect(
+      page.getByRole("button", { name: "Reload the roadmap" }),
+    ).toBeVisible();
+    const back = page.getByRole("link", { name: /back/i }).first();
+    const asked: string[] = [];
+    page.on("dialog", (d) => {
+      asked.push(d.message());
+      void d.dismiss();
+    });
+    // Text typed since the save is not saved, so it asks.
+    await box.fill("Typed since");
+    await back.click();
+    await expect.poll(() => asked.length).toBe(1);
+    // What was sent is saved, so it does not.
+    await box.fill("Saved text");
+    await back.click();
+    await expect(page).toHaveURL(new RegExp(`/plans/${PID}$`));
+    expect(asked).toHaveLength(1);
+  });
+
+test("discarding gathered edits does not forget what was saved and not read back (RE-44)", async ({
+  page,
+}) => {
+  await stub(page, { rereadFails: true });
+  await page.goto(`/en-001/plans/${PID}/roadmap`);
+  await settle(page);
+  await page.getByTestId("translations").getByText("Item: Wallets").click();
+  const form = page.getByRole("form", { name: "Item: Wallets" });
+  const box = form.getByLabel(/^Title/);
+  await box.fill("Waledi");
+  await form.getByRole("button", { name: "Save the translation" }).click();
+  await expect(
+    page.getByRole("button", { name: "Reload the roadmap" }),
+  ).toBeVisible();
+  const pending = page.getByTestId("pending");
+  await pending
+    .getByRole("checkbox", { name: "Gather my edits into one change set" })
+    .check();
+  const item = page
+    .getByTestId("placement-now")
+    .getByRole("listitem")
+    .filter({ hasText: "Wallets" })
+    .first();
+  await item.getByRole("combobox", { name: "Move to" }).selectOption("next");
+  await item.getByRole("button", { name: "Move", exact: true }).click();
+  // The order of each of the two placements.
+  await expect(pending.getByTestId("pending-count")).toHaveText("Pending: 2");
+  await pending
+    .getByRole("button", { name: "Discard the pending changes" })
+    .click();
+  await page
+    .getByRole("alertdialog")
+    .getByRole("button", { name: "OK" })
+    .click();
+  await expect(pending.getByTestId("pending-count")).toHaveCount(0);
+  await expect(box).toHaveValue("Waledi");
+  let asked = 0;
+  page.on("dialog", (d) => {
+    asked += 1;
+    void d.dismiss();
+  });
+  await page.getByRole("link", { name: /back/i }).first().click();
+  await expect(page).toHaveURL(new RegExp(`/plans/${PID}$`));
+  expect(asked).toBe(0);
+});
+
 test("a translation of an item to be removed is discarded with the rest, and a colleague's is named after a put back (RE-40)", async ({
   page,
 }) => {

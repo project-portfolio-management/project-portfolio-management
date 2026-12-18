@@ -24,14 +24,24 @@ export const actions: Actions = {
     if (locals.sessionId) {
       await signout(fetch, locals.sessionId);
     }
+    // Whatever the session store says: without its cookie this browser is signed out.
     cookies.delete(cookiesFor(url).session, cookieOptions(url));
+    cookies.delete(cookiesFor(url).oidc, cookieOptions(url));
+    if (locals.oidcUnavailable) {
+      console.error(
+        "sign-out: the session store is away, so the session stays",
+      );
+    }
     if (locals.oidc) {
       // End the BFF session. Ending the provider's session too (RP-initiated logout) is
       // opt-in (OIDC_END_SESSION=true): the provider must have our post-logout address
       // registered, or it shows its own error page.
       const idToken = locals.oidc.idToken;
-      await sessions().delete(locals.oidc.id);
-      cookies.delete(cookiesFor(url).oidc, cookieOptions(url));
+      try {
+        await sessions().delete(locals.oidc.id);
+      } catch (e) {
+        console.error(`sign-out: the session stays: ${(e as Error).message}`);
+      }
       const cfg = oidcConfig();
       if (cfg && oidcOptions().endProviderSession) {
         try {

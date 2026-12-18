@@ -252,6 +252,24 @@ describe("RedisClient", () => {
     fake.close();
   });
 
+  it("does not add up the waits behind a server that never answers", async () => {
+    const silent = net.createServer(() => {});
+    await new Promise<void>((r) => silent.listen(0, "127.0.0.1", r));
+    const { port } = silent.address() as net.AddressInfo;
+    const c = new RedisClient({
+      url: `redis://127.0.0.1:${port}`,
+      timeoutMs: 200,
+    });
+    const started = Date.now();
+    const all = await Promise.allSettled(
+      Array.from({ length: 10 }, () => c.command("GET", "a")),
+    );
+    expect(all.every((r) => r.status === "rejected")).toBe(true);
+    expect(Date.now() - started).toBeLessThan(900); // two timeouts, not ten
+    c.close();
+    silent.close();
+  });
+
   it("leaves what it sent out of an error, as errors are logged", async () => {
     const fake = await fakeRedis();
     const c = new RedisClient({ url: `redis://127.0.0.1:${fake.port}` });
@@ -611,6 +629,38 @@ describe("the Redis store, details", () => {
     expect(t.fetchFn).not.toHaveBeenCalled();
     expect(await t.kept()).toBe("r1");
     t.done();
+  });
+
+  it("does not end a session as idle when Redis cannot say when it was last used", async () => {
+    const fake = await fakeRedis();
+    const client = new RedisClient({ url: `redis://127.0.0.1:${fake.port}` });
+    let away = false;
+    const store = new RedisSessionStore(
+      {
+        command: async (...args) => {
+          if (away && String(args[1]).startsWith("ppm:seen:"))
+            throw new Error("timed out");
+          return client.command(...args);
+        },
+      },
+      () => fake.clock.now,
+    );
+    store.setIdleSeconds(1800);
+    const s = await store.createSession({
+      accessToken: "at",
+      sessionSeconds: 8 * 3600,
+      claims,
+    });
+    for (let minutes = 0; minutes < 40; minutes += 10) {
+      fake.clock.now += 600_000;
+      expect(await store.get(s.id)).not.toBeNull();
+    }
+    away = true;
+    await expect(store.get(s.id)).rejects.toThrow("timed out");
+    away = false;
+    expect(await store.get(s.id)).not.toBeNull();
+    client.close();
+    fake.close();
   });
 
   it("keeps the session when Redis fails at a read", async () => {

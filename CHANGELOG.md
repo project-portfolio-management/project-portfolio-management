@@ -21,7 +21,9 @@ It is pre-1.0; the first release cut from the root release workflow is
 - **PR-10: a provider that cannot answer for now no longer signs people out of the web client.** No answer, `408`, `429`, `5xx` or an answer that is no token keeps the session: the
   old token is used while it works, and after that the proxy answers `503` and the next request tries again. Only a refusal (another `4xx`) ends it. When Redis cannot be reached the proxy
   answers `503` too, where it sent the request on as signed out. A request waits 2 seconds at most for a refresh while the old token works. A working token no longer
-  needs the provider's metadata. The provider has 10 seconds for that too, at sign-in as well. Tested with a mock provider in a browser, not with a real one.
+  needs the provider's metadata. The provider has 10 seconds for that too, at sign-in as well. One failed Redis read can no longer end a session as idle,
+  and signing out clears the browser's cookie also when Redis is away. The page still shows a general message for the `503`. The provider's outage is tested in a browser with a
+  mock provider, the rest in unit tests; nothing with a real provider.
 - **AG-29: the iOS app says that a task was not moved when its sheet was closed before the answer came.** The message was drawn only in the sheet, so nobody saw it. The plan
   screen says it now, with the task's name, and brings it into view. A move that ends late no longer closes the sheet of another task. Tested in a simulator with one
   task; going on to another task's sheet is tested only below the screen, and nothing was tried with VoiceOver. If the person has left the plan, iOS still says nothing (AG-31). If the person is pulling the list down at that moment, the message is there but may not be scrolled to.

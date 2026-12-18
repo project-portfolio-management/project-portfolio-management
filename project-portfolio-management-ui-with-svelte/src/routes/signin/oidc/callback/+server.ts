@@ -29,7 +29,14 @@ export const GET: RequestHandler = async ({ url, cookies, fetch, locals }) => {
   const bound = cookies.get(names.oidcTx) ?? "";
   cookies.delete(names.oidcTx, cookieOptions(url));
   // The transaction is taken (and so spent) whatever happens next.
-  const tx = state ? await sessions().takeTransaction(state) : null;
+  let tx;
+  try {
+    tx = state ? await sessions().takeTransaction(state) : null;
+  } catch (e) {
+    console.error(`session store unavailable: ${(e as Error).message}`);
+    const to = localizePath("/signin", fallbackLocale);
+    redirect(303, `${to}?error=oidc_unavailable`);
+  }
   if (tx) fallbackLocale = normalizeLocale(tx.locale) ?? fallbackLocale;
   if (!tx || !bound || bound !== state) fail("state");
 

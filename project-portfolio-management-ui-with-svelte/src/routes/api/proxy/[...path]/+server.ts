@@ -22,7 +22,7 @@ import {
   readBoundedBody,
 } from "#lib/server/proxy-guard.js";
 
-/** A JSON error with the members of the service's own (`detail`, `code`), which the browser reads; the others are older. */
+/** A JSON error with the members of the service's own (`detail`, `code`), which the web client reads; the others are older. */
 function problem(status: number, error: string, description: string): Response {
   const body = { status, detail: description, code: error, error, description };
   return new Response(JSON.stringify(body), {

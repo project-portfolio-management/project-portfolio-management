@@ -251,14 +251,11 @@ export class RedisSessionStore implements SessionStore {
     }
     // Activity metadata lives in its own key (`ppm:seen:<id>`) so an idle touch never
     // overwrites refreshed tokens in `ppm:sess:<id>` (PR-5).
-    try {
-      const seenRaw = await this.redis.command("GET", KEY.seen + id);
-      if (typeof seenRaw === "string") {
-        const seen = Number(seenRaw);
-        if (Number.isFinite(seen) && seen > s.lastSeenAt) s.lastSeenAt = seen;
-      }
-    } catch (e) {
-      console.error(`session seen read failed: ${(e as Error).message}`);
+    // Without it nobody can say whether the session sat idle, and an idle one is ended: so a failure is not swallowed.
+    const seenRaw = await this.redis.command("GET", KEY.seen + id);
+    if (typeof seenRaw === "string") {
+      const seen = Number(seenRaw);
+      if (Number.isFinite(seen) && seen > s.lastSeenAt) s.lastSeenAt = seen;
     }
     if (this.idleMs > 0 && t - s.lastSeenAt >= this.idleMs) {
       try {

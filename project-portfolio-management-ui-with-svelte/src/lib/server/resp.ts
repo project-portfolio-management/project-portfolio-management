@@ -137,9 +137,17 @@ export class RedisClient {
     this.timeoutMs = opts.timeoutMs ?? 3000;
   }
 
-  /** Run one command; commands are sent one at a time, in order. */
+  /**
+   * Run one command; commands are sent one at a time, in order. One that has waited `timeoutMs` for its
+   * turn fails unsent, or the waits would add up behind a Redis that accepts connections and does not answer.
+   */
   command(...args: (string | number)[]): Promise<Resp> {
-    const run = () => this.send(args);
+    const asked = Date.now();
+    const run = () => {
+      if (Date.now() - asked >= this.timeoutMs)
+        throw new Error("Redis is too slow: the command was not sent");
+      return this.send(args);
+    };
     const next = this.chain.then(run, run);
     this.chain = next.catch(() => undefined);
     return next;

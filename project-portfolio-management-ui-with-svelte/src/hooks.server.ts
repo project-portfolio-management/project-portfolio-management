@@ -77,7 +77,11 @@ const localeHandle: Handle = async ({ event, resolve }) => {
     event.locals.oidc = null;
     event.locals.oidcUnavailable = true;
   }
-  if (!event.locals.oidc && (await sessions().endedIdle(oidcCookie))) {
+  if (
+    !event.locals.oidc &&
+    !event.locals.oidcUnavailable &&
+    (await sessions().endedIdle(oidcCookie))
+  ) {
     // The session sat idle too long (RG-2): clear the cookie and, for a page the person
     // asked for, say why they are back at the sign-in page. API calls just see "signed out".
     event.cookies.delete(names.oidc, cookieOptions(event.url));

@@ -87,5 +87,5 @@ test("a page smaller than the one it is compared with is not whole", async ({
   const size = await german(page);
   await expect(
     openWhole(page, "/de-001/plans", size + 1, 2_000),
-  ).rejects.toThrow();
+  ).rejects.toThrow(/elements/);
 });

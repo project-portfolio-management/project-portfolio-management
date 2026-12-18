@@ -7,8 +7,8 @@ export const elements = (page: Page): Promise<number> =>
   page.evaluate(() => document.body.querySelectorAll("*").length);
 
 /**
- * Open `path` and wait until it is whole: its heading is there, it has at least `atLeast` elements, and no request is out,
- * still so two frames later. `atLeast` is the size of the same page in English: text that has not arrived cannot be
+ * Open `path` and wait until it looks whole: its heading is there, it has at least `atLeast` elements, and no request is out
+ * and its text is the same two frames later. `atLeast` is the size of the same page in English: text that has not arrived cannot be
  * found untranslated, so a page read too early would pass.
  */
 export async function openWhole(
@@ -28,13 +28,16 @@ export async function openWhole(
     await expect(page.locator("h1").first()).toBeVisible();
     await expect(async () => {
       expect(out.size, "requests still out").toBe(0);
+      const before = await page.locator("body").innerText();
       await page.evaluate(
         () =>
           new Promise<void>((done) =>
             requestAnimationFrame(() => requestAnimationFrame(() => done())),
           ),
       );
-      expect(await elements(page)).toBeGreaterThanOrEqual(atLeast);
+      expect(await elements(page), "elements").toBeGreaterThanOrEqual(atLeast);
+      // One line swapped for another ("Loading" for what was loaded) leaves the number of elements as it was.
+      expect(await page.locator("body").innerText(), "the text").toBe(before);
       expect(out.size, "requests sent meanwhile").toBe(0);
     }).toPass({ timeout, intervals: [10, 20, 50, 100] });
   } finally {

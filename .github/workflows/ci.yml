@@ -76,8 +76,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     # Two runners, each with its own database (TA-4). The second filter is the first one's opposite, so a new test is in one of them.
-    # Not in either: load_test (it needs a service already running, which CI does not start). keycloak_container and fluvio_relay
-    # need a container runtime or a broker; they are built only with their features, which this job does not turn on.
+    # Not in either: load_test (it needs a service already running, which CI does not start). keycloak_container, keycloak_entra_broker
+    # and fluvio_relay need a container runtime or a broker; they are built only with their features, which this job does not turn on.
     strategy:
       fail-fast: false
       matrix:

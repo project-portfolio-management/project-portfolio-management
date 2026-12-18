@@ -153,18 +153,32 @@ export function plansMade(a: MspdiBatchAnswer): (MadePlan | undefined)[] {
 }
 
 /**
- * The same by file name, for a file that is mended and chosen again. A name chosen twice says nothing about which
- * file it is, so it is left out.
+ * How a chosen file is known again after it is mended: its name and the first name written in it (the project's), as
+ * two folders may each hold a `project.xml`.
  */
-export function plansMadeByFile(
-  files: string[],
-  made: (MadePlan | undefined)[],
+export function fileKey(f: { file: string; xml: string }): string {
+  const name = /<Name>([^<]*)<\/Name>/.exec(f.xml)?.[1] ?? "";
+  return JSON.stringify([f.file, name.trim()]);
+}
+
+/**
+ * The plans to remember after a live import, by `fileKey`, so that a mended file that is chosen again goes into its
+ * plan: what was remembered, without the files of a job that finished, or with the plans of one that did not. Two files
+ * with one key say nothing about which is which, so neither is remembered.
+ */
+export function rememberMade(
+  before: ReadonlyMap<string, MadePlan>,
+  keys: string[],
+  a: MspdiBatchAnswer,
 ): Map<string, MadePlan> {
-  const out = new Map<string, MadePlan>();
-  files.forEach((file, i) => {
+  const out = new Map(before);
+  const made = plansMade(a);
+  const finished = a.failed_at === null && !a.job_error;
+  keys.forEach((key, i) => {
     const plan = made[i];
-    if (plan && files.indexOf(file) === files.lastIndexOf(file))
-      out.set(file, plan);
+    if (finished || keys.indexOf(key) !== keys.lastIndexOf(key))
+      out.delete(key);
+    else if (plan) out.set(key, plan);
   });
   return out;
 }

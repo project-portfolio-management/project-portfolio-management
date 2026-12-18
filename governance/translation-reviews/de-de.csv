@@ -7717,6 +7717,7 @@ p.mspdi_batch.links_h,Links between the files,Verknüpfungen zwischen den Dateie
 p.mspdi_batch.links_would,Links between the files that would be made: {n}.,"Verknüpfungen zwischen den Dateien, die angelegt würden: {n}.",,,
 p.mspdi_batch.links_made,Links made: {n}; already there: {m}.,Angelegte Verknüpfungen: {n}; schon vorhanden: {m}.,,,
 p.mspdi_batch.links_unresolved,"Links that point outside the files or to a missing task, not made: {n}.","Verknüpfungen nach außerhalb der Dateien oder zu einer fehlenden Aufgabe, nicht angelegt: {n}.",,,
+p.mspdi_batch.not_finished,"The projects were saved, but the links between the files were not made. Import again to finish: plans that exist are updated, not duplicated.","Die Projekte wurden gespeichert, aber die Verknüpfungen zwischen den Dateien wurden nicht angelegt. Importieren Sie erneut, um abzuschließen: Vorhandene Pläne werden aktualisiert, nicht verdoppelt.",,,
 p.mspdi_batch.links_after_failure,"No links between the files were made, because a project failed.","Es wurden keine Verknüpfungen zwischen den Dateien angelegt, weil ein Projekt fehlgeschlagen ist.",,,
 p.mspdi_batch.not_offered,"Not offered here: mapping the files' custom fields, matching resources to people and importing their rates.","Hier nicht angeboten: die benutzerdefinierten Felder der Dateien zuordnen, Ressourcen Personen zuordnen und ihre Sätze importieren.",,,
 p.mspdi_batch.could_not,The import did not work.,Der Import hat nicht funktioniert.,,,

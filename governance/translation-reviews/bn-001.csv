@@ -7717,6 +7717,7 @@ p.mspdi_batch.links_h,Links between the files,ফাইলগুলোর মধ
 p.mspdi_batch.links_would,Links between the files that would be made: {n}.,ফাইলগুলোর মধ্যে যে সংযোগ তৈরি হবে: {n}।,,,
 p.mspdi_batch.links_made,Links made: {n}; already there: {m}.,তৈরি হওয়া সংযোগ: {n}; আগে থেকেই আছে: {m}।,,,
 p.mspdi_batch.links_unresolved,"Links that point outside the files or to a missing task, not made: {n}.","ফাইলের বাইরে বা অনুপস্থিত কাজের দিকে নির্দেশ করা সংযোগ, তৈরি হয়নি: {n}।",,,
+p.mspdi_batch.not_finished,"The projects were saved, but the links between the files were not made. Import again to finish: plans that exist are updated, not duplicated.","প্রকল্পগুলো সংরক্ষিত হয়েছে, কিন্তু ফাইলগুলোর মধ্যে সংযোগ তৈরি হয়নি। শেষ করতে আবার আমদানি করুন: বিদ্যমান পরিকল্পনা হালনাগাদ হয়, সদৃশ হয় না।",,,
 p.mspdi_batch.links_after_failure,"No links between the files were made, because a project failed.",একটি প্রকল্প ব্যর্থ হওয়ায় ফাইলগুলোর মধ্যে কোনো সংযোগ তৈরি হয়নি।,,,
 p.mspdi_batch.not_offered,"Not offered here: mapping the files' custom fields, matching resources to people and importing their rates.","এখানে দেওয়া হয় না: ফাইলের কাস্টম ক্ষেত্র মেলানো, সম্পদকে ব্যক্তির সঙ্গে মেলানো এবং তাঁদের হার আমদানি।",,,
 p.mspdi_batch.could_not,The import did not work.,আমদানি কাজ করেনি।,,,

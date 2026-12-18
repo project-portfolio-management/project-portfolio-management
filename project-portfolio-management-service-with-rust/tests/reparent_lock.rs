@@ -567,3 +567,63 @@ async fn a_moved_or_copied_task_waits_for_a_delete_of_either_plan() {
     })
     .await;
 }
+
+/// A move decides on the task as it is when it has it: one moved or deleted meanwhile is refused (AU-114).
+#[tokio::test]
+#[ignore = "requires PostgreSQL (DB_URL); run with `cargo test --test main reparent_lock:: -- --ignored`"]
+async fn a_move_does_not_take_a_task_that_has_gone_meanwhile() {
+    axa_test::own_process!();
+    // SAFETY: `own_process!` runs this test alone in its process; nothing has read this variable yet.
+    unsafe { std::env::set_var("DB_MAX_CONNECTIONS", "8") };
+    request::<App, _, _>(|request, ctx| async move {
+        let db = project_portfolio_management::db::pool(&ctx);
+        let plan = async |name: &str| -> String {
+            let made: Value = request
+                .post("/api/plans")
+                .json(&json!({ "name": name }))
+                .await
+                .json();
+            made["pid"].as_str().expect("plan").to_string()
+        };
+        let (from, to, other) = (plan("From").await, plan("To").await, plan("Other").await);
+        for meanwhile in [
+            "plan_pid = $2::uuid",
+            "deleted_at = now() + 0 * length($2) * interval '1 day'",
+        ] {
+            let task: Value = request
+                .post(&format!("/api/plans/{from}/tasks"))
+                .json(&json!({ "title": "Wanted twice" }))
+                .await
+                .json();
+            let mut holder = project_portfolio_management::db::begin(&ctx)
+                .await
+                .expect("begin");
+            sqlx::query(sqlx::AssertSqlSafe(format!(
+                "UPDATE tasks SET {meanwhile} WHERE pid = $1::uuid"
+            )))
+            .bind(task["pid"].as_str())
+            .bind(&other)
+            .execute(holder.conn())
+            .await
+            .expect("gone underneath");
+            let carry = request
+                .post("/api/tasks/move")
+                .json(&json!({ "ids": [task["pid"]], "to_plan_pid": to }));
+            let (answer, waited) = release(holder, async move { carry.await }).await;
+            assert!(waited, "{meanwhile}: {}", answer.text());
+            assert!(
+                answer.text().contains("moved or deleted meanwhile"),
+                "{meanwhile}: {}",
+                answer.text()
+            );
+        }
+        let arrived: i64 =
+            sqlx::query_scalar("SELECT COUNT(*) FROM tasks WHERE plan_pid = $1::uuid")
+                .bind(&to)
+                .fetch_one(db)
+                .await
+                .expect("tasks");
+        assert_eq!(arrived, 0);
+    })
+    .await;
+}

@@ -502,25 +502,31 @@ async fn move_one(
                 .into(),
         );
     }
+    let old_plan = task.plan_pid;
+    let now = crate::datetime::Timestamp::now();
+    let at = crate::datetime::OffsetDateTime::from(now);
+    let mut tx = crate::db::begin(ctx).await?;
+    hold_target(&mut tx, target, &[old_plan]).await?;
+    // What follows is decided on the task as it is now: it may have been moved, deleted or changed while this waited.
+    let task: tasks::Model = sqlx::query_as(
+        "SELECT * FROM tasks WHERE id = $1 AND plan_pid = $2 AND deleted_at IS NULL FOR UPDATE",
+    )
+    .bind(task.id)
+    .bind(old_plan)
+    .fetch_optional(tx.conn())
+    .await?
+    .ok_or_else(|| "the task was moved or deleted meanwhile; read it again".to_string())?;
     let children: i64 = sqlx::query_scalar(
         "SELECT COUNT(*) FROM tasks WHERE parent_task_pid = $1 AND deleted_at IS NULL",
     )
     .bind(pid)
-    .fetch_one(crate::db::pool(ctx))
+    .fetch_one(tx.conn())
     .await?;
     if children > 0 {
         return Err(format!("it has {children} subtask(s); move or detach them first").into());
     }
     let (status, mapped) = rules::map_status(workflow, &task.status);
-    let (from_status, assignee, old_plan) = (
-        task.status.clone(),
-        task.assignee_ref.clone(),
-        task.plan_pid,
-    );
-    let now = crate::datetime::Timestamp::now();
-    let at = crate::datetime::OffsetDateTime::from(now);
-    let mut tx = crate::db::begin(ctx).await?;
-    hold_target(&mut tx, target, &[old_plan]).await?;
+    let (from_status, assignee) = (task.status.clone(), task.assignee_ref.clone());
     // Plan-specific links do not survive the move; a status the target lacks is mapped and stamped.
     let moved = if mapped {
         sqlx::query_scalar::<_, i32>(

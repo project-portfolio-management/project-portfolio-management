@@ -7865,6 +7865,7 @@ p.mspdi_batch.links_h,Links between the files,Связи между файлам
 p.mspdi_batch.links_would,Links between the files that would be made: {n}.,"Связи между файлами, которые будут созданы: {n}.",,,
 p.mspdi_batch.links_made,Links made: {n}; already there: {m}.,Создано связей: {n}; уже были: {m}.,,,
 p.mspdi_batch.links_unresolved,"Links that point outside the files or to a missing task, not made: {n}.","Связи, ведущие за пределы файлов или к отсутствующей задаче, не созданы: {n}.",,,
+p.mspdi_batch.not_finished,"The projects were saved, but the links between the files were not made. Import again to finish: plans that exist are updated, not duplicated.","Проекты сохранены, но связи между файлами не созданы. Импортируйте снова, чтобы завершить: существующие планы обновляются, а не дублируются.",,,
 p.mspdi_batch.links_after_failure,"No links between the files were made, because a project failed.","Связи между файлами не созданы, потому что проект не удался.",,,
 p.mspdi_batch.not_offered,"Not offered here: mapping the files' custom fields, matching resources to people and importing their rates.","Здесь не предлагается: сопоставление настраиваемых полей файлов, сопоставление ресурсов с людьми и импорт их ставок.",,,
 p.mspdi_batch.could_not,The import did not work.,Импорт не удался.,,,

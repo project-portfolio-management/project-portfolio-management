@@ -7717,6 +7717,7 @@ p.mspdi_batch.links_h,Links between the files,الروابط بين الملفا
 p.mspdi_batch.links_would,Links between the files that would be made: {n}.,الروابط بين الملفات التي ستُنشأ: {n}.,,,
 p.mspdi_batch.links_made,Links made: {n}; already there: {m}.,روابط أُنشئت: {n}؛ موجودة من قبل: {m}.,,,
 p.mspdi_batch.links_unresolved,"Links that point outside the files or to a missing task, not made: {n}.",روابط تشير إلى خارج الملفات أو إلى مهمة مفقودة، لم تُنشأ: {n}.,,,
+p.mspdi_batch.not_finished,"The projects were saved, but the links between the files were not made. Import again to finish: plans that exist are updated, not duplicated.",حُفظت المشاريع، لكن لم تُنشأ الروابط بين الملفات. استورد مرة أخرى لإكمال العملية: تُحدَّث الخطط الموجودة ولا تُكرَّر.,,,
 p.mspdi_batch.links_after_failure,"No links between the files were made, because a project failed.",لم تُنشأ روابط بين الملفات لأن مشروعًا فشل.,,,
 p.mspdi_batch.not_offered,"Not offered here: mapping the files' custom fields, matching resources to people and importing their rates.",غير متاح هنا: مطابقة الحقول المخصصة في الملفات، ومطابقة الموارد بالأشخاص، واستيراد أسعارهم.,,,
 p.mspdi_batch.could_not,The import did not work.,لم ينجح الاستيراد.,,,

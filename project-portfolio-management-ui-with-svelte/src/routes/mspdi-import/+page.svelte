@@ -17,7 +17,7 @@
   import { PpmClient, mspdiReport, type MspdiBatchAnswer, type MspdiBatchProject } from "#lib/api/ppm.js";
   import { keepPlan, PlanRepository, type PlanList } from "#lib/api/plans.js";
   import PlanListNote from "#lib/components/PlanListNote.svelte";
-  import { batchSummaryText, plansMade, plansMadeByFile, unmappedGroups, type MadePlan } from "#lib/import-view.js";
+  import { batchSummaryText, fileKey, plansMade, rememberMade, unmappedGroups, type MadePlan } from "#lib/import-view.js";
 
   const ppm = PpmClient.withFetch();
   const plansRepo = PlanRepository.withFetch();
@@ -33,7 +33,7 @@
   let busy = $state(false);
   // AU-6: counts every change to what would be sent, so an answer for earlier choices is never shown or acted on.
   let revision = 0;
-  // The plans an unfinished import made, by file name: a mended file has to be chosen again (AU-112).
+  // The plans an unfinished import made, by `fileKey`: a mended file has to be chosen again (AU-112).
   let made: Map<string, MadePlan> = new Map();
   function changed() {
     revision += 1;
@@ -72,7 +72,10 @@
       }
     }
     if (mine !== revision) return;
-    for (const row of read) if (files.filter((f) => f.name === row.file).length === 1) aimAt(row, made.get(row.file));
+    const keys = read.map(fileKey);
+    read.forEach((row, i) => {
+      if (keys.indexOf(keys[i]!) === keys.lastIndexOf(keys[i]!)) aimAt(row, made.get(keys[i]!));
+    });
     rows = read;
   }
 
@@ -98,6 +101,8 @@
     keepPlan(plans, plan);
     row.target = "existing";
     row.plan = plan.pid;
+    // What the other files' links may know this project by; the field is hidden now.
+    row.name ||= plan.name;
   }
 
   async function go(e: SubmitEvent) {
@@ -121,13 +126,10 @@
         answer = got;
         if (real) {
           const now = plansMade(got);
-          const files = rows.map((r) => r.file);
-          const byFile = plansMadeByFile(files, now);
-          // Finished: nothing is remembered. Not finished: a plan of an earlier try stays remembered beside the new ones.
-          made = got.failed_at === null && !got.job_error ? new Map() : new Map([...made, ...byFile]);
+          made = rememberMade(made, rows.map(fileKey), got);
           rows.forEach((row, i) => aimAt(row, now[i]));
         }
-        if (got.job_error) error = t("p.mspdi_batch.not_finished");
+        if (got.job_error && got.failed_at === null) error = t("p.mspdi_batch.not_finished");
       }
     } catch (err) {
       if (mine !== revision) return;
@@ -224,10 +226,10 @@
     <h3>{t("p.mspdi_batch.links_h")}</h3>
     {#if answer.dry_run}
       <p>{t("p.mspdi_batch.links_would", { n: formatInteger(answer.cross_project_links.would_create ?? 0) })}</p>
-    {:else if answer.job_error}
-      <p>{t("p.mspdi_batch.not_finished")}</p>
     {:else if answer.failed_at !== null}
       <p>{t("p.mspdi_batch.links_after_failure")}</p>
+    {:else if answer.job_error}
+      <p>{t("p.mspdi_batch.not_finished")}</p>
     {:else}
       <p>{t("p.mspdi_batch.links_made", { n: formatInteger(answer.cross_project_links.created ?? 0), m: formatInteger(answer.cross_project_links.already_present ?? 0) })}</p>
     {/if}

@@ -5,8 +5,9 @@ import type {
 } from "../../src/lib/api/ppm";
 import {
   actionLabel,
+  fileKey,
   plansMade,
-  plansMadeByFile,
+  rememberMade,
   summaryText,
   unmappedGroups,
 } from "../../src/lib/import-view";
@@ -201,16 +202,32 @@ describe("the plans an unfinished batch import made (AU-112)", () => {
     expect(plansMade(answer({ dry_run: true }))).toEqual([]);
     expect(plansMade(answer({ failed_at: null, job_error: null }))).toEqual([]);
   });
-  it("goes by file name, but not for a name chosen twice", () => {
-    const made = plansMade(answer({}));
-    expect([
-      ...plansMadeByFile(["1.xml", "2.xml", "3.xml", "4.xml"], made),
-    ]).toEqual([
-      ["1.xml", one],
-      ["3.xml", three],
+  it("knows a mended file by its name and the project's name in it", () => {
+    const key = (file: string, name: string, rest = "") =>
+      fileKey({ file, xml: `<Project><Name>${name}</Name>${rest}</Project>` });
+    expect(key("project.xml", "One", "<Title>mended</Title>")).toBe(
+      key("project.xml", "One"),
+    );
+    expect(key("project.xml", "Other")).not.toBe(key("project.xml", "One"));
+    expect(key("copy.xml", "One")).not.toBe(key("project.xml", "One"));
+    expect(fileKey({ file: "a.xml", xml: "not a project" })).toBe(
+      fileKey({ file: "a.xml", xml: "" }),
+    );
+  });
+  it("remembers the plans of an unfinished job until that file finishes", () => {
+    const first = rememberMade(new Map(), ["1", "2", "3", "4"], answer({}));
+    expect([...first]).toEqual([
+      ["1", one],
+      ["3", three],
     ]);
+    const finished = answer({ failed_at: null });
+    // Another file finishing forgets nothing of these.
+    expect([...rememberMade(first, ["9"], finished)]).toEqual([...first]);
+    expect([...rememberMade(first, ["3"], finished)]).toEqual([["1", one]]);
+  });
+  it("remembers neither of two files it cannot tell apart", () => {
     expect([
-      ...plansMadeByFile(["1.xml", "2.xml", "1.xml", "4.xml"], made),
+      ...rememberMade(new Map(), ["1", "2", "1", "4"], answer({})),
     ]).toEqual([]);
   });
 });

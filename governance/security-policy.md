@@ -192,8 +192,9 @@ left to review (section 17).
 
 6.5. A user-supplied outbound destination (webhook, sink) MUST be `https` to a public address: no credentials, no
 loopback, private, link-local or internal names, checked again on the resolved address (server-side request forgery). An
-IPv6 address that carries an IPv4 one to a gateway (NAT64, 6to4, Teredo, or the deprecated IPv4-compatible form) is not
-public, whatever the IPv4 address is.
+IPv6 address that carries an IPv4 one to a gateway (NAT64, 6to4, Teredo, IPv4-translated, or the deprecated
+IPv4-compatible form) is not public, whatever the IPv4 address is. A network's own NAT64 or 6rd prefix cannot be told from
+other addresses: such a network has to stop these calls itself.
 *Evidence:* `domain/src/sinks.rs` (`destination_url_ok`, `resolved_ok`) and its unit tests; `tests/sinks.rs`.
 
 6.6. **Output encoding.** Every API response MUST carry the security headers of spec NFR-13 (`nosniff`, a restrictive

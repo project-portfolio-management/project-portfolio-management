@@ -34,7 +34,7 @@ pub const MAX_PER_PERSON: usize = 10;
 /// loopback, private (RFC 1918), link-local (incl. cloud metadata
 /// `169.254.169.254`), carrier-grade NAT, unique-local IPv6, multicast,
 /// unspecified and documentation ranges, and the IPv6 ranges that carry an IPv4
-/// address to a gateway (NAT64, 6to4, Teredo, IPv4-compatible), whatever that
+/// address to a gateway (NAT64, 6to4, Teredo, IPv4-translated, IPv4-compatible), whatever that
 /// address is. An IPv4-mapped address is judged by its IPv4 address.
 #[must_use]
 pub fn ip_is_public(ip: IpAddr) -> bool {
@@ -71,6 +71,7 @@ pub fn ip_is_public(ip: IpAddr) -> bool {
                     && seg[5] == 0) // 64:ff9b::/96 NAT64 well-known prefix
                 || (seg[0] == 0x0064 && seg[1] == 0xff9b && seg[2] == 0x0001) // 64:ff9b:1::/48 NAT64 local-use
                 || seg[..6] == [0; 6] // ::/96 IPv4-compatible, deprecated: an IPv4 address in the last 32 bits
+                || (seg[..4] == [0; 4] && seg[4] == 0xffff && seg[5] == 0) // ::ffff:0:0:0/96 IPv4-translated
                 || seg[0] == 0x2002 // 2002::/16 6to4: an IPv4 address in the next 32 bits
                 || (seg[0] == 0x2001 && seg[1] == 0) // 2001::/32 Teredo: IPv4 addresses of a server and a client
                 || v6.to_ipv4_mapped().is_some_and(|m| !ip_is_public(IpAddr::V4(m))))
@@ -570,6 +571,8 @@ mod tests {
             "64:ff9b:1::1",
             "::ffff:10.0.0.1",
             "::ffff:127.0.0.1",
+            "::ffff:0:10.0.0.1",
+            "::ffff:0:8.8.8.8",
             "::10.0.0.1",
             "::8.8.8.8",
             "::2",
@@ -588,6 +591,9 @@ mod tests {
             "2001:1::1",
             "2003::1",
             "::1:0:0",
+            "::fffe:0:a00:1",
+            "::ffff:1:a00:1",
+            "::1:ffff:0:a00:1",
             "0:0:0:0:1::",
             "0:0:0:1::",
             "0:0:1::",

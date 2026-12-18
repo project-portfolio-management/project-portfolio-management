@@ -4679,7 +4679,7 @@ AU-2 and AU-28 concern authorization. The repository is public: handle their det
   whose embedded IPv4 is not public. Whether one of these could reach an internal host depends on the network's
   routing; on a host with no 6to4 or Teredo relay, none can. Found 2026-12-12 by the review of shard 13/16's commit.
   Not changed yet, because it changes which webhook destinations are allowed: it needs a spec line and a test.
-  Done 2026-12-18: `::/96`, `2002::/16` and `2001::/32` are refused whole (`security-policy.md` 6.5).
+  Done 2026-12-18: `::/96`, `::ffff:0:0:0/96`, `2002::/16` and `2001::/32` are refused whole (`security-policy.md` 6.5).
 
 ## Older audits (OA-n), assessed 2026-12-04
 

@@ -54,7 +54,9 @@ export const actions: Actions = {
             const q = new URLSearchParams({
               post_logout_redirect_uri: `${url.origin}${home}`,
             });
+            // The provider needs one of them to know whose address that is. Without the hint it may ask first.
             if (idToken) q.set("id_token_hint", idToken);
+            else q.set("client_id", cfg.clientId);
             const sep = meta.end_session_endpoint.includes("?") ? "&" : "?";
             redirect(303, `${meta.end_session_endpoint}${sep}${q.toString()}`, {
               external: true,

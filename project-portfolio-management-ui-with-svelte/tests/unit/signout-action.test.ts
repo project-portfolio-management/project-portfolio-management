@@ -10,7 +10,9 @@ vi.mock("../../src/lib/server/config", async (original) => {
   return {
     ...real,
     oidcConfig: () =>
-      provider.on ? { issuer: "https://idp.example" } : real.oidcConfig(),
+      provider.on
+        ? { issuer: "https://idp.example", clientId: "ppm" }
+        : real.oidcConfig(),
     oidcOptions: () => ({
       ...real.oidcOptions(),
       endProviderSession: provider.on,
@@ -45,7 +47,7 @@ describe("sign out", () => {
   it("clears the cookies when the authentication service is away", async () => {
     const away = vi.fn().mockRejectedValue(new Error("ECONNREFUSED"));
     expect(await signOut({ sessionId: "s" }, away)).toHaveLength(2);
-    expect(away).toHaveBeenCalled();
+    expect(away.mock.calls[0]?.[1]?.signal).toBeInstanceOf(AbortSignal);
   });
 
   it("ends the provider's session also while the session store is away", async () => {
@@ -63,7 +65,7 @@ describe("sign out", () => {
       await signOut(
         { oidcUnavailable: true },
         meta,
-        expect.stringContaining("https://idp.example/out?"),
+        expect.stringMatching(/^https:\/\/idp\.example\/out\?.*client_id=ppm/),
       );
     } finally {
       provider.on = false;

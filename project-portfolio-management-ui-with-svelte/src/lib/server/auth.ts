@@ -49,13 +49,18 @@ export async function exchangeToken(
   return body.token ?? null;
 }
 
-/** Revoke the session server-side (best-effort) before the cookie clear. */
+/** Revoke the session server-side. The person waits for it, so a service that does not answer has 5 seconds for both calls. */
 export async function signout(fetchFn: FetchFn, sid: string): Promise<void> {
-  const token = await exchangeToken(fetchFn, sid);
+  const signal = AbortSignal.timeout(5_000);
+  const token = await exchangeToken(
+    (url, init) => fetchFn(url, { ...init, signal }),
+    sid,
+  );
   if (!token) return;
   await fetchFn(`${AUTH_API_URL}/api/auth/signout`, {
     method: "POST",
     headers: { authorization: `Bearer ${token}` },
+    signal,
   });
 }
 

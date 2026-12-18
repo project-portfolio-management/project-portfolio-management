@@ -423,8 +423,8 @@ targets and an upgrade guide (spec NFR-16): [backup and restore](../operations/b
 backups), [upgrade and migration](../operations/upgrade-and-migration.md), [deployment](../operations/deployment.md).
 
 15.2. A restore MUST be tested automatically: the CI `restore` job backs up a database holding real rows, restores it
-into a fresh database, compares the two and runs the request suite against the copy, plain and with an encrypted
-backup.
+into a fresh database and compares the two (schema, sequences, rows and files), plain and with an encrypted backup. On the
+plain copy it also reads the plans and their files through the service.
 
 15.3. Backups that leave the machine SHOULD be encrypted (`BACKUP_PASSPHRASE_FILE` or `BACKUP_GPG_RECIPIENT`), with
 the key kept outside the backup location. Running, scheduling, monitoring (`scripts/check-backup-age.sh`) and testing

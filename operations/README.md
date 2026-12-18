@@ -23,6 +23,6 @@ back. Each guide says what was **tested** and what was not.
 
 The scripts live in [`../scripts`](../scripts): `backup.sh`, `restore.sh`,
 `restore-test.sh`, `check-backup-age.sh`. The CI job `restore` runs the restore
-drill on every push, including the test suite against the restored database.
+drill on every push, and reads the restored copy through the service (`restored-probe.sh`).
 
 Related: the information governance pack is in [`../governance`](../governance).

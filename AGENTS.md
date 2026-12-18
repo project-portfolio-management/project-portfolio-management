@@ -68,8 +68,9 @@ cargo nextest run --test main
 #   (or a throwaway database on a local Postgres: createdb -U postgres -O "$USER" <name>, and drop it after)
 #   one former binary is a module filter: cargo nextest run --profile db --test main --run-ignored only -E 'test(/^approvals::/)'
 #   (load_test needs a running service: see its module docs; keycloak_container and fluvio_relay need their features)
-# restore drill, as CI runs it (the request suites on a restored copy; run it alone, two at once collide):
-#   scripts/restore-test.sh -t 'cd project-portfolio-management-service-with-rust && DB_URL="$RESTORED_DB_URL" cargo nextest run --profile db --test main --run-ignored only -E "test(/^requests::/)"'
+# restore drill, as CI runs it (reads the restored copy through the service; `seed` first gives a test source a file to read back, never a live one; run it alone):
+#   export SERVICE=project-portfolio-management-service-with-rust/target/debug/project-portfolio-management ARTIFACT_DIR=<a directory>
+#   scripts/restored-probe.sh seed <database> && scripts/restore-test.sh -t 'scripts/restored-probe.sh check'
 # mutation test of the service's domain crate (CI's `mutants-domain` job; weekly, every mutant in eight shards):
 #   cd project-portfolio-management-service-with-rust && git diff --relative origin/main -- domain > /tmp/d && cargo mutants --package project-portfolio-management-domain --in-diff /tmp/d
 # mutation test of the matcher (CI's `mutants` job mutates the changed lines; weekly, every mutant):

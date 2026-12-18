@@ -11,7 +11,7 @@ The following suites exercise distinct parts of the contract. CI records which p
 | Service | Workspace library tests and the database-free part of the `main` integration binary | Domain calculations, validation, route and schema inventories, and repository invariants hold for the cases under test. |
 | Service with PostgreSQL | The ignored request suites and real-identity suites in `tests/main.rs` | Actual handlers, migrations, database transactions and access decisions work together on the test database. |
 | Operator UI | Type checks, Vitest and Playwright | The production UI build renders and responds through the tested workflows. The browser fixtures supply the API responses. |
-| Recovery | The `restore` CI job | A scratch database agrees with its source, the request suites run on the restored copy, and the artifact checks in NFR-16 pass. |
+| Recovery | The `restore` CI job | A scratch database agrees with its source in schema, sequence positions and rows, the service reads its plans and attached files and creates a plan there, and the artifact checks in NFR-16 pass. |
 
 ### 11.2 Cross-subproject contracts
 

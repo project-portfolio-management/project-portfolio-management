@@ -18,6 +18,9 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 18 December
 
+- **TA-5: the restore drill compares the schema and every sequence's position**, not only the rows: a lost index, trigger, constraint or default was not
+  noticed before. In CI the service then reads the restored plans and files (`scripts/restored-probe.sh`) instead of running the request suites, which
+  emptied the tables first. Not read through the service: private plans, and files attached to anything but a plan. Not run in CI yet.
 - **CI keeps the iOS tests' result bundle when they fail** (AG-30): the accessibility audit fails there now and then, differently each time, and passes here.
   The cause is not known.
 - **TA-4: CI runs the database suites on two runners**, the request suites on one and the rest, with the PL/pgSQL check, on the other, each with its own

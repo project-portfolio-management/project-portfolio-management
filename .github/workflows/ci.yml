@@ -202,7 +202,7 @@ jobs:
           retention-days: 30
 
   restore:
-    name: Restore drill (pg_dump, restore, compare, run the test suite on it)
+    name: Restore drill (pg_dump, restore, compare, read it through the service)
     runs-on: ubuntu-latest
     timeout-minutes: 50
     defaults:
@@ -223,6 +223,7 @@ jobs:
     env:
       DB_URL: postgres://postgres:postgres@localhost:5432/ppm_source
       ARTIFACT_DIR: ${{ github.workspace }}/restore-artifacts
+      SERVICE: ${{ github.workspace }}/project-portfolio-management-service-with-rust/target/debug/project-portfolio-management
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -265,11 +266,27 @@ jobs:
           cargo nextest run --profile db --test main --run-ignored only -E 'test(/^approvals::/) or test(/^feeds::/) or test(/^planner::/) or test(/^private_aggregates::/)'
           mkdir -p "$ARTIFACT_DIR/ab/cd" && echo "attachment bytes" > "$ARTIFACT_DIR/ab/cd/example"
           printf '\000\377' > "$ARTIFACT_DIR/ab/cd/"$'ملف\n資料'
-      - name: Back up, restore into a scratch database, compare, run the suite on it
+          ../scripts/restored-probe.sh seed ppm_source
+      # The request suites empty the tables first, so they said nothing about what was restored; they run in api-db (TA-5).
+      - name: Back up, restore into a scratch database, compare, read it through the service
         working-directory: .
-        run: >-
-          scripts/restore-test.sh
-          -t 'cd project-portfolio-management-service-with-rust && DB_URL="$RESTORED_DB_URL" cargo nextest run --profile db --test main --run-ignored only -E "test(/^requests::/)"'
+        run: scripts/restore-test.sh -t 'scripts/restored-probe.sh check'
+      - name: The drill notices an index that was not restored
+        working-directory: .
+        run: |
+          cat > "$RUNNER_TEMP/lose-index" <<'SH'
+          #!/bin/sh
+          set -eu
+          pg_restore "$@"
+          for a in "$@"; do case "$a" in --dbname=*) psql "${a#--dbname=}" -Xqc 'drop index plans_parent_pid' ;; esac; done
+          SH
+          chmod +x "$RUNNER_TEMP/lose-index"
+          if PG_RESTORE="$RUNNER_TEMP/lose-index" scripts/restore-test.sh > "$RUNNER_TEMP/index.log" 2>&1; then
+            echo "Drill accepted a database without one of its indexes" >&2
+            exit 1
+          fi
+          cat "$RUNNER_TEMP/index.log"
+          grep -F 'RESTORE TEST FAILED: the schema differs' "$RUNNER_TEMP/index.log"
       - name: The same drill with an encrypted backup (passphrase)
         working-directory: .
         run: |

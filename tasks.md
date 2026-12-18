@@ -4929,7 +4929,9 @@ links). Remaining verified items follow:
   Done 2026-12-18: `PW_PREBUILT`. The every-locale and real-service jobs build once already.
 - [x] **TA-4 (M, CI/service) — Run the `requests::` and non-`requests::` PostgreSQL suites concurrently on separate runners/databases**, preserving test-manifest parity and `check-plpgsql.sh`.
   Done 2026-12-18: 333 and 130 tests, none in both; with `load_test`, which CI never ran, they are all 464. The 130 pass on a fresh database here.
-- [ ] **TA-5 (M, CI/ops) — Replace the clean-schema request suite inside `restore-test.sh` with a non-resetting restored-data & artifact verification probe** (keeping the full request suite in `api-db`).
+- [x] **TA-5 (M, CI/ops) — Replace the clean-schema request suite inside `restore-test.sh` with a non-resetting restored-data & artifact verification probe** (keeping the full request suite in `api-db`).
+  Done 2026-12-18: `scripts/restored-probe.sh`, and the drill compares the schema and the sequences. Private plans, and files attached to anything
+  but a plan, are compared as rows and bytes but not read through the service.
 - [x] **TA-6 (S, CI) — Cache or use a verified pinned binary for `rumdl` in `markdown-lint`** (currently ~6.7 min source compile on cold runners).
   Done 2026-12-18 by a cache of the program CI compiled itself; the first run after a change of version still compiles it.
 - [x] **TA-7 (S, service) — Emit `cargo-llvm-cov` reports once at the end of `llvm-cov.sh`** rather than intermediate summaries after each of the four test runs, verifying identical line counts.

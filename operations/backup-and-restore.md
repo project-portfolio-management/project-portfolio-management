@@ -134,8 +134,9 @@ DB_URL=postgres://user:pass@db-host:5432/project_portfolio_management \
 
 It takes a backup of the source, restores it into a scratch database, and fails
 unless **the migration history is identical** (`_sqlx_migrations`, and `seaql_migrations` where a database
-migrated before the move to sqlx keeps it), **every table has the same rows
-and the same content digest**, and the **restored artifact file count matches**.
+migrated before the move to sqlx keeps it), **the schema is the same** (tables, constraints, indexes, triggers and
+functions, but for the text casts and brackets in check constraints and lists of words, which PostgreSQL rewrites), **every sequence is where it was**, **every table
+has the same rows and the same content digest**, and the **restored artifact file count matches**.
 Both plain and encrypted archives are extracted into the drill's private directory, including when
 the deployment sets `ARTIFACT_UNTAR_CMD` for a live restore. With a local artifact directory the drill
 also compares every path and file's bytes with the source. Run it against a quiet copy so that a
@@ -143,8 +144,11 @@ concurrent upload or purge cannot change the comparison. With `ARTIFACT_TAR_CMD`
 the archive checksum and restored count. A database-only drill omits the store settings. If a store
 was configured but the backup omitted it, the drill fails.
 `-t COMMAND` runs a command against the restored database before it is dropped
-(`RESTORED_DB_URL` is exported); CI uses it to run the whole request test
-suite against the restored copy. `-k` keeps the scratch database so you can
+(`RESTORED_DB_URL` and `RESTORED_ARTIFACT_DIR` are exported). CI runs `scripts/restored-probe.sh check` there, and you
+can: it starts the service on the copy, reads every plan that is not private and every file attached to one, compares
+each file's SHA-256, and creates a plan. It needs the service's program (`SERVICE`), `curl` and `jq`. The service then has
+sign-in off, so it listens on `127.0.0.1` only. It gets none of your environment and its notification dispatcher is off, so
+no webhook, notification or mail is sent from the copy, and the probe checks that none was tried; anyone signed in to that machine could still read it while it runs. `-k` keeps the scratch database so you can
 inspect it and time the restore.
 
 The CI job `restore` runs this on every push. Run it yourself on production
@@ -154,7 +158,8 @@ and the elapsed time.
 ### What was verified when this was written
 
 - the drill passes on a database with 109 tables and real rows, and the 153
-  request tests pass against the restored copy;
+  request tests pass against the restored copy (since 18 December 2026 the probe above runs there instead: those tests empty
+  the tables first, so they said nothing about the rows that were restored);
 - a flipped byte in `db.dump`, a non-empty target without `-f`, a stale backup,
   a missing backup directory and a failing follow-up command are all refused or
   reported (exit status checked);

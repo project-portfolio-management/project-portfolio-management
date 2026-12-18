@@ -4921,13 +4921,14 @@ links). Remaining verified items follow:
 
 - [x] **TA-1 (M, CI/UI) — Split the `every-locale` Playwright project (`--project=every-locale --no-deps`, 140 tests) onto its own runner and preview server**, keeping both UI jobs in `ci-ok`.
   Done 2026-12-18: the `ui-locales` job. The two jobs list 1,483 and 140 tests, the 1,623 of before. Its share of the time (about 19 of 45 minutes) is
-  extrapolated from 18 tests run here; CI's first run gives the real figure.
+  extrapolated from 18 tests run here. CI's first run (50380613627): 22 and 21 minutes, where one job took 50.
 - [x] **TA-2 (M, UI) — Replace `networkidle` in `every-locale.spec.ts` with `domcontentloaded` and rendered-content assertions**, tested with delayed API and locale-catalogue fixtures.
   Done 2026-12-18 (`tests/e2e/rendered.ts`). English, which the others are measured by, still waits for `networkidle`: if it were read too early, the
   others could be too, and an untranslated line would not be seen. 15 pages took 65 s instead of 117 s here, with two workers.
 - [x] **TA-3 (S, CI/UI/site) — Build the UI and Pages site once per browser configuration** instead of rebuilding inside Playwright `webServer` startups.
   Done 2026-12-18: `PW_PREBUILT`. The every-locale and real-service jobs build once already.
-- [ ] **TA-4 (M, CI/service) — Run the `requests::` and non-`requests::` PostgreSQL suites concurrently on separate runners/databases**, preserving test-manifest parity and `check-plpgsql.sh`.
+- [x] **TA-4 (M, CI/service) — Run the `requests::` and non-`requests::` PostgreSQL suites concurrently on separate runners/databases**, preserving test-manifest parity and `check-plpgsql.sh`.
+  Done 2026-12-18: 333 and 130 tests, none in both; with `load_test`, which CI never ran, they are all 464. The 130 pass on a fresh database here.
 - [ ] **TA-5 (M, CI/ops) — Replace the clean-schema request suite inside `restore-test.sh` with a non-resetting restored-data & artifact verification probe** (keeping the full request suite in `api-db`).
 - [x] **TA-6 (S, CI) — Cache or use a verified pinned binary for `rumdl` in `markdown-lint`** (currently ~6.7 min source compile on cold runners).
   Done 2026-12-18 by a cache of the program CI compiled itself; the first run after a change of version still compiles it.

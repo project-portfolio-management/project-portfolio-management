@@ -80,9 +80,9 @@ no network, database or compilation; counts are source lines, not test runs):
 | PQC | 3 | 5 |
 | AU | 86 | 22 |
 | OA | 9 | 2 |
-| TA | 5 | 2 |
+| TA | 6 | 1 |
 | AG | 22 | 7 |
-| **Total** | **436** | **143** |
+| **Total** | **437** | **142** |
 
 <!-- generated:end -->
 

@@ -72,9 +72,21 @@ jobs:
       - run: cargo nextest run --test main --profile ci
 
   api-db:
-    name: API (Postgres 19 integration tests)
+    name: API (Postgres 19 integration tests, ${{ matrix.suite }})
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    # Two runners, each with its own database (TA-4). The second filter is the first one's opposite, so a new test is in one of them.
+    # Not in either: load_test (it needs a service already running, which CI does not start). keycloak_container and fluvio_relay
+    # need a container runtime or a broker; they are built only with their features, which this job does not turn on.
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - suite: request suites
+            filter: test(/^requests::/)
+          - suite: real-token and other suites
+            filter: not test(/^requests::/) and not test(/^load_test::/)
+            plpgsql: true
     defaults:
       run:
         working-directory: project-portfolio-management-service-with-rust
@@ -108,19 +120,17 @@ jobs:
       - uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11
         with:
           tool: nextest
-      # Both steps run the one integration-test binary (tests/main.rs); a suite that changes process-wide state runs
+      # Both halves run the one integration-test binary (tests/main.rs); a suite that changes process-wide state runs
       # each of its tests in a process of its own (axa_test::own_process!, wrapped in tests/main.rs).
-      - name: Request-level suites (tests/requests)
-        run: "cargo nextest run --profile db --test main --run-ignored only -E 'test(/^requests::/)'"
-      - name: Real-token and other database suites
-        # Every other `#[ignore]`d test, except load_test (it needs a service already running, which CI does not
-        # start). keycloak_container and fluvio_relay need a container runtime or a broker; they are built only with
-        # their features, which this job does not turn on.
-        run: "cargo nextest run --profile db --test main --run-ignored only -E 'not test(/^requests::/) and not test(/^load_test::/)'"
+      - name: Database suites
+        env:
+          FILTER: ${{ matrix.filter }}
+        run: cargo nextest run --profile db --test main --run-ignored only -E "$FILTER"
       # RE-28: every PL/pgSQL function, read by plpgsql_check on a freshly migrated database (spec/10-persistence.md). The image is
       # test-only and is built here; the extension is not in the database the tests above ran on. It needs Docker, which this
       # runner has, and `psql`, which it has too.
       - name: PL/pgSQL functions pass plpgsql_check
+        if: matrix.plpgsql
         env:
           CHECK_DB_URL: postgres://postgres:postgres@localhost:5433/ppm
         run: |
@@ -133,7 +143,7 @@ jobs:
           ../scripts/check-plpgsql.sh "$CHECK_DB_URL" --self-test
           ../scripts/check-plpgsql.sh "$CHECK_DB_URL"
       - name: Stop the check database
-        if: always()
+        if: always() && matrix.plpgsql
         run: docker rm -f plcheck || true
 
   coverage:

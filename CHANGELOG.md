@@ -18,6 +18,9 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 18 December
 
+- **TA-4: CI runs the database suites on two runners**, the request suites on one and the rest, with the PL/pgSQL check, on the other, each with its own
+  database. The same 463 tests run; the 130 others pass on a database the request suites have not used. Not run in CI yet. The split of the UI's tests (TA-1)
+  took its longest job from 50 minutes to 22.
 - **TA-2: the check of every page in every locale waits until a page is whole, not for half a second of silence.** Whole: no request is out and the page
   has at least as many elements as in English. English itself still waits for silence. 15 pages took 65 s instead of 117 s here; all 140 pass. CI's time is not
   measured yet.

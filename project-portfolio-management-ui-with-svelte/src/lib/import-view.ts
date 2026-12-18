@@ -153,10 +153,10 @@ export function plansMade(a: MspdiBatchAnswer): (MadePlan | undefined)[] {
 }
 
 /**
- * How a chosen file is known again after it is mended: its name, with what the file says of its project (the name, the id
- * and the day it was made, read where the service reads them: directly under the root). Two folders may each hold a
- * `project.xml`, and MS Project often writes the file's own name as the project's. Null when the file says nothing that
- * tells it from another of the same name: then no plan may be assumed.
+ * How a chosen file is known again after it is mended: its name, with the project's name, id and creation date, each
+ * read directly under the root, as a calendar has a name too. Two folders may each hold a `project.xml`, and MS Project
+ * often writes the file's own name as the project's. Null when the file says nothing that tells it from another of the
+ * same name: then no plan may be assumed.
  */
 export function fileKey(f: { file: string; xml: string }): string | null {
   const root = new DOMParser().parseFromString(

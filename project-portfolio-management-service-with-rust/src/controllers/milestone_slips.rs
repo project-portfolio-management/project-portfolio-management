@@ -130,14 +130,6 @@ async fn list(
     plans.dedup();
     let readable = super::plan_access::readable_plans(&ctx, &caller, &plans).await;
     rows.retain(|m| readable.contains(&m.plan_pid));
-    // Achieved through its tasks, so there is nothing left to re-plan.
-    let linked: Vec<milestones::Model> = rows
-        .iter()
-        .filter(|m| rules::Mode::parse(&m.completion_mode) == Some(rules::Mode::Linked))
-        .cloned()
-        .collect();
-    let achieved = super::milestones::achieved_by_tasks(&ctx, &linked).await?;
-    rows.retain(|m| !achieved.contains(&m.pid));
     plans.retain(|p| readable.contains(p));
 
     let held = held(&ctx, &rows, &plans).await?;
@@ -165,6 +157,14 @@ async fn list(
             pairs.push(slip);
         }
         if counts.0 < rules::REPEATED_MOVES {
+            continue;
+        }
+        // Achieved through its tasks, so there is nothing left to re-plan. Asked only of those that would be listed.
+        if rules::Mode::parse(&m.completion_mode) == Some(rules::Mode::Linked)
+            && !super::milestones::achieved_by_tasks(&ctx, std::slice::from_ref(m))
+                .await?
+                .is_empty()
+        {
             continue;
         }
         if listed.len() == MAX_LISTED {

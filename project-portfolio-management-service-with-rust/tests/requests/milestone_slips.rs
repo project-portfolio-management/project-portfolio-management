@@ -97,7 +97,36 @@ async fn milestones_moved_later_twice_are_listed_with_their_rule() {
         let bad = request.get("/api/milestone-slips?from=2027-02-01&to=2027-01-01").await;
         assert_eq!(bad.status_code(), 422);
 
-        // An achieved milestone has nothing left to re-plan.
+        // An achieved milestone has nothing left to re-plan: through its tasks, or marked by hand.
+        let task: Value = request
+            .post(&format!("/api/plans/{late}/tasks"))
+            .json(&json!({ "title": "All there is to do" }))
+            .await
+            .json();
+        sqlx::query(
+            "WITH m AS (UPDATE milestones SET completion_mode = 'linked' WHERE plan_pid = $1 AND name = 'Twice' RETURNING pid)
+             INSERT INTO milestone_tasks (pid, milestone_pid, task_pid) SELECT gen_random_uuid(), pid, $2::uuid FROM m",
+        )
+        .bind(late)
+        .bind(task["pid"].as_str())
+        .execute(db)
+        .await
+        .unwrap();
+        for (status, shown) in [("todo", 1), ("done", 0)] {
+            sqlx::query("UPDATE tasks SET status = $1 WHERE pid = $2::uuid")
+                .bind(status)
+                .bind(task["pid"].as_str())
+                .execute(db)
+                .await
+                .unwrap();
+            let linked = slips(&format!("?plan={late}")).await;
+            assert_eq!(linked["milestones"].as_array().unwrap().len(), shown, "{status}");
+        }
+        sqlx::query("UPDATE milestones SET completion_mode = 'manual' WHERE plan_pid = $1")
+            .bind(late)
+            .execute(db)
+            .await
+            .unwrap();
         sqlx::query("UPDATE milestones SET done = TRUE, done_at = now() WHERE plan_pid = $1 AND name = 'Twice'")
             .bind(late)
             .execute(db)

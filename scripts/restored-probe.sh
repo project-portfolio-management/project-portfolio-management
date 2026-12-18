@@ -47,9 +47,12 @@ trap cleanup EXIT
 trap 'exit 1' HUP INT TERM
 
 sql() { $PSQL "$url" -XAtq -v ON_ERROR_STOP=1 -c "$1"; }
-# psql would take a missing host from PGHOST, which the service is not given, so the two could reach different servers.
+# psql would follow the caller's PGHOST, PGHOSTADDR, PGPORT, PGSERVICE and so on, which the service is not given, so the two could
+# reach different servers: psql does without them, and the URL must say where the server is in a way both read.
+for v in $(env | sed -n 's/^\(PG[A-Z]*\)=.*/\1/p'); do unset "$v"; done
 host="${url#*://}"; host="${host%%[/?]*}"; host="${host##*@}"
-[ -n "$host" ] || die "the database URL must name its host"
+case "$host" in ''|:*) case "$url" in *[?\&]host=?*) ;; *) die "the database URL must name its host" ;; esac ;; esac
+case "$url" in *[?\&]service=*|*[?\&]hostaddr=*) die "the database URL may not use service= or hostaddr=" ;; esac
 # The name is the server's answer, not read from the URL: a query parameter can name another database than the path does.
 name="$(sql 'select current_database()')" || die "cannot reach the database"
 if [ "$mode" = seed ]; then

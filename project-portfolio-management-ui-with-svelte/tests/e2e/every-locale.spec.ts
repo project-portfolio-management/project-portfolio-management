@@ -5,6 +5,7 @@
 
 import { test, expect } from "./test";
 import { ROUTES, stubPlansApi } from "./fixtures";
+import { elements, openWhole } from "./rendered";
 import { LOCALES, LOCALE_LABELS } from "../../src/lib/locales";
 
 /** Lines that are the same in every language by design: product, data and fixture names, units, codes. */
@@ -141,12 +142,7 @@ const SAME: Partial<Record<string, ReadonlySet<string>>> = {
   ]),
 };
 
-async function lines(
-  page: import("@playwright/test").Page,
-  path: string,
-): Promise<string[]> {
-  await page.goto(path, { waitUntil: "networkidle" });
-  await expect(page.locator("h1").first()).toBeVisible();
+async function lines(page: import("@playwright/test").Page): Promise<string[]> {
   const text = await page.locator("body").innerText();
   return text
     .split("\n")
@@ -167,11 +163,16 @@ test.describe("every page renders in every locale (WW-1.1, NFR-19)", () => {
     test(`${route} is translated in every locale`, async ({ page }) => {
       test.setTimeout(180_000);
       const suffix = route === "/" ? "" : route;
-      const en = new Set(await lines(page, `/en-001${suffix}`));
+      // English is what the others are measured by, so it waits for silence; each of them waits until it is as large.
+      await page.goto(`/en-001${suffix}`, { waitUntil: "networkidle" });
+      await expect(page.locator("h1").first()).toBeVisible();
+      const en = new Set(await lines(page));
+      const size = await elements(page);
       const untranslated: string[] = [];
       for (const locale of LOCALES.filter((l) => l !== "en-001")) {
-        const shown = await lines(page, `/${locale}${suffix}`);
+        await openWhole(page, `/${locale}${suffix}`, size);
         await expect(page.locator("html")).toHaveAttribute("lang", locale);
+        const shown = await lines(page);
         const same = SAME[locale] ?? new Set<string>();
         for (const l of shown)
           if (en.has(l) && !NAMES.has(l) && !same.has(l))

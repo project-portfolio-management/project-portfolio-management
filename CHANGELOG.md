@@ -18,6 +18,9 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 18 December
 
+- **TA-2: the check of every page in every locale waits until a page is whole, not for half a second of silence.** Whole: no request is out and the page
+  has at least as many elements as in English. English itself still waits for silence. 15 pages took 65 s instead of 117 s here; all 140 pass. CI's time is not
+  measured yet.
 - **AG-28: the iOS test of button labels in dark mode sets the app's appearance itself** (`-stub-dark`, Debug builds only): CI's simulator stayed light
   when the device was set to dark. It measures the same pixels. That the app follows the device's setting is no longer tested.
 - **TA-3: CI builds the UI and the site once each**, instead of three times and twice: Playwright serves the build that is there when `PW_PREBUILT` is set.

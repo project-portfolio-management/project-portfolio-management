@@ -33,7 +33,9 @@ pub const MAX_PER_PERSON: usize = 10;
 /// never be talked into calling on a user's behalf is **not** public:
 /// loopback, private (RFC 1918), link-local (incl. cloud metadata
 /// `169.254.169.254`), carrier-grade NAT, unique-local IPv6, multicast,
-/// unspecified and documentation ranges.
+/// unspecified and documentation ranges, and the IPv6 ranges that carry an IPv4
+/// address to a gateway (NAT64, 6to4, Teredo, IPv4-compatible), whatever that
+/// address is. An IPv4-mapped address is judged by its IPv4 address.
 #[must_use]
 pub fn ip_is_public(ip: IpAddr) -> bool {
     match ip {
@@ -68,6 +70,9 @@ pub fn ip_is_public(ip: IpAddr) -> bool {
                     && seg[4] == 0
                     && seg[5] == 0) // 64:ff9b::/96 NAT64 well-known prefix
                 || (seg[0] == 0x0064 && seg[1] == 0xff9b && seg[2] == 0x0001) // 64:ff9b:1::/48 NAT64 local-use
+                || seg[..6] == [0; 6] // ::/96 IPv4-compatible, deprecated: an IPv4 address in the last 32 bits
+                || seg[0] == 0x2002 // 2002::/16 6to4: an IPv4 address in the next 32 bits
+                || (seg[0] == 0x2001 && seg[1] == 0) // 2001::/32 Teredo: IPv4 addresses of a server and a client
                 || v6.to_ipv4_mapped().is_some_and(|m| !ip_is_public(IpAddr::V4(m))))
         }
     }
@@ -565,13 +570,28 @@ mod tests {
             "64:ff9b:1::1",
             "::ffff:10.0.0.1",
             "::ffff:127.0.0.1",
+            "::10.0.0.1",
+            "::8.8.8.8",
+            "::2",
+            "2002:a00:1::1",
+            "2002::",
+            "2002:ffff:ffff:ffff:ffff:ffff:ffff:ffff",
+            "2001::1",
+            "2001:0:a00:1::1",
+            "2001:0:ffff:ffff:ffff:ffff:ffff:ffff",
         ] {
             assert!(!public(refused), "{refused} must not be public");
         }
         for allowed in [
             "2606:4700::1111",
             "2001:db9::1",
-            "2002:db8::1",
+            "2001:1::1",
+            "2003::1",
+            "::1:0:0",
+            "0:0:0:0:1::",
+            "0:0:0:1::",
+            "0:0:1::",
+            "0:1::",
             "100:0:0:1::1",
             "100:0:1::1",
             "100:1::1",

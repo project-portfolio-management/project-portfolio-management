@@ -191,7 +191,9 @@ left to review (section 17).
 `src/controllers/mspdi_import.rs`.
 
 6.5. A user-supplied outbound destination (webhook, sink) MUST be `https` to a public address: no credentials, no
-loopback, private, link-local or internal names, checked again on the resolved address (server-side request forgery).
+loopback, private, link-local or internal names, checked again on the resolved address (server-side request forgery). An
+IPv6 address that carries an IPv4 one to a gateway (NAT64, 6to4, Teredo, or the deprecated IPv4-compatible form) is not
+public, whatever the IPv4 address is.
 *Evidence:* `domain/src/sinks.rs` (`destination_url_ok`, `resolved_ok`) and its unit tests; `tests/sinks.rs`.
 
 6.6. **Output encoding.** Every API response MUST carry the security headers of spec NFR-13 (`nosniff`, a restrictive

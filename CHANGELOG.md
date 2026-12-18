@@ -18,6 +18,9 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 18 December
 
+- **AU-107: a notification sink or webhook may not go to an IPv6 address that carries an IPv4 one to a gateway**: 6to4 (`2002::/16`), Teredo (`2001::/32`) and the
+  deprecated IPv4-compatible form (`::/96`), as NAT64 already could not. A destination registered before with such an address, or a name that resolves to one, is
+  refused when it is next sent to. Whether any could have reached an internal host depends on the network; none was tried.
 - **TA-5: the restore drill compares the schema and every sequence's position**, not only the rows: a lost index, trigger, constraint or default was not
   noticed before. In CI the service then reads the restored plans and files (`scripts/restored-probe.sh`) instead of running the request suites, which
   emptied the tables first. Not read through the service: private plans, and files attached to anything but a plan. Not run in CI yet.

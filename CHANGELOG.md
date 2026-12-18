@@ -21,7 +21,7 @@ It is pre-1.0; the first release cut from the root release workflow is
 - **PR-5: front-end replicas that share Redis refresh a session's tokens once between them.** Before, two replicas could spend the same refresh token, and the one the
   provider refused signed the person out. A late refresh can no longer overwrite or end newer tokens. **Before upgrading with `OIDC_SESSION_STORE=redis`:** the Redis user must
   be allowed `EVAL` and the keys `ppm:*`; without, no token is refreshed, the API answers 401 and the log says why. The provider now has 10 seconds to answer at its token endpoint, at sign-in too. Replicas of the old version do not take the lock, so the old fault can
-  still happen while both versions run. Tested with three copies of the module on one real Redis, not with separate servers or a real provider.
+  still happen while both versions run. With a Redis so slow that storing the new tokens takes 10 seconds or more, a person can still be signed out. Tested with three copies of the module on one real Redis, not with separate servers or a real provider.
 - **AU-107: a person's notification sink may not go to an IPv6 address that carries an IPv4 one to a gateway**: 6to4 (`2002::/16`), Teredo (`2001::/32`),
   IPv4-translated (`::ffff:0:0:0/96`) and the deprecated IPv4-compatible form (`::/96`), as NAT64 already could not. A sink registered before with such an
   address, or a name with one among its addresses, fails at its next delivery. The webhooks an operator configures follow the same rule only with

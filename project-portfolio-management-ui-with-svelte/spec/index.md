@@ -578,8 +578,9 @@ choice against them.
 
     **One refresh per token generation (PR-5).** With direct OpenID Connect, requests that need a new access token at the same
     time share one refresh, also across replicas that share Redis: a provider that rotates refresh tokens takes each only once.
-    One replica holds a lock that lapses after 60 seconds. It spends the refresh token only while 30 of them are left, of which the
-    provider has 10 to answer. The others wait up to 25 seconds, then use the old token if it still works. A refresh stores its tokens, or
+    One replica holds a lock that lapses after 30 seconds. It spends the refresh token only while 20 of them are left, of which the
+    provider has 10 to answer. The others use the old token after 2 seconds if it still works, and otherwise wait until the lock
+    must have lapsed. A refresh stores its tokens, or
     ends the session after a failure, only if the session still holds the generation it started from; a session signed out
     meanwhile stays ended.
 

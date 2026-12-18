@@ -630,9 +630,16 @@ describe("accessTokenFor", () => {
       expect(await mem.save(next, 0)).toBe(true);
       await vi.advanceTimersByTimeAsync(1_000);
       expect(await first).toBe("theirs");
-      // Nobody answered for the other: its own token still works for 15 s.
-      await vi.advanceTimersByTimeAsync(30_000);
-      expect(await second).toBe("old");
+      // Nobody answered for the other within 2 s: its own token still works for 15 s.
+      await vi.advanceTimersByTimeAsync(200);
+      expect(await Promise.race([second, "waiting"])).toBe("old");
+      // Once it has expired there is nothing to use: wait until the lock must have lapsed.
+      advance(16_000);
+      const third = accessTokenFor(mem, { ...left }, deps);
+      await vi.advanceTimersByTimeAsync(31_000);
+      expect(await Promise.race([third, "waiting"])).toBe("waiting");
+      await vi.advanceTimersByTimeAsync(1_200);
+      expect(await Promise.race([third, "waiting"])).toBeNull();
       expect(f).not.toHaveBeenCalled();
     } finally {
       vi.useRealTimers();

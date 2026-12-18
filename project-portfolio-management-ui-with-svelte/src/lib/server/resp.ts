@@ -47,8 +47,11 @@ export class RespParser {
     switch (type) {
       case "+":
         return { value: l.text, end: l.end };
-      case "-":
-        return { value: new Error(l.text), end: l.end };
+      case "-": {
+        // Redis may quote what it was sent, which here holds session ids, and errors are logged.
+        const text = l.text.replace(/,? with args beginning with.*$/, "");
+        return { value: new Error(text), end: l.end };
+      }
       case ":":
         return { value: Number(l.text), end: l.end };
       case "$": {

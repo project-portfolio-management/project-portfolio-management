@@ -222,9 +222,17 @@ function syncSession(target: OidcSession, source: OidcSession): void {
   target.revision = source.revision;
 }
 
-/** How often, and how many times (25 s in all), a replica looks again while another one refreshes. */
+/**
+ * How long one replica may hold the right to refresh a session. As long as the margin, so that when a
+ * replica dies holding it, the right is free again at about the time the old token expires.
+ */
+export const REFRESH_LOCK_MS = 30_000;
+/** How often a replica looks again while another one refreshes. */
 const REFRESH_POLL_MS = 100;
-const REFRESH_POLLS = 250;
+/** How long it waits before it uses the old token, while that still works. */
+const REFRESH_PATIENCE_MS = 2_000;
+/** How long it waits when the old token has expired: past the end of a lock that nobody gives back. */
+const REFRESH_WAIT_MS = REFRESH_LOCK_MS + 2_000;
 
 /**
  * A usable access token for the session, refreshing it when it is about to
@@ -315,7 +323,8 @@ export async function accessTokenFor(
   };
 
   const run = (async (): Promise<string | null> => {
-    for (let i = 0; i < REFRESH_POLLS; i++) {
+    const started = Date.now();
+    for (;;) {
       const lock = await store.lockRefresh(session.id);
       if (lock) {
         try {
@@ -331,8 +340,10 @@ export async function accessTokenFor(
         syncSession(session, latest);
         return latest.accessToken;
       }
+      const works = latest.accessExpiresAt > nowFn();
+      const patience = works ? REFRESH_PATIENCE_MS : REFRESH_WAIT_MS;
+      if (Date.now() - started >= patience) return stored();
     }
-    return stored();
   })();
 
   inFlightRefreshes.set(session.id, run);

@@ -11,6 +11,7 @@
 
 import {
   OidcStore,
+  REFRESH_LOCK_MS,
   buildSession,
   type LoginTransaction,
   type NewSession,
@@ -108,14 +109,11 @@ const KEY = {
   refresh: "ppm:refresh:",
 } as const;
 
-/** How long one replica may hold the right to refresh a session. */
-export const REFRESH_LOCK_MS = 60_000;
-
 /**
  * How much of it must be left when the refresh token is spent. The provider has 10 s of these
  * (`TOKEN_REQUEST_TIMEOUT_MS`); the rest is for storing the answer over a slow or busy connection.
  */
-const SPEND_NEEDS_MS = 30_000;
+const SPEND_NEEDS_MS = 20_000;
 
 /**
  * Scripts, because Redis runs each as one step: between a separate read and write another replica
@@ -329,28 +327,32 @@ export class RedisSessionStore implements SessionStore {
     const holder = randomToken(16);
     // Counted from before the command is sent: Redis starts later, so it never lapses sooner than this says.
     const spendBy = this.now() + REFRESH_LOCK_MS - SPEND_NEEDS_MS;
-    const got = await this.redis.command(
-      "EVAL",
-      SCRIPT.lock,
-      1,
-      key,
-      holder,
-      REFRESH_LOCK_MS,
-    );
-    if (got !== 1) return null;
-    return {
-      timeToSpend: () => this.now() <= spendBy,
-      release: async () => {
-        try {
-          await this.redis.command("EVAL", SCRIPT.unlock, 1, key, holder);
-        } catch (e) {
-          // It lapses by itself.
-          console.error(
-            `session refresh unlock failed: ${(e as Error).message}`,
-          );
-        }
-      },
+    const release = async () => {
+      try {
+        await this.redis.command("EVAL", SCRIPT.unlock, 1, key, holder);
+      } catch (e) {
+        // It lapses by itself.
+        console.error(`session refresh unlock failed: ${(e as Error).message}`);
+      }
     };
+    let got;
+    try {
+      got = await this.redis.command(
+        "EVAL",
+        SCRIPT.lock,
+        1,
+        key,
+        holder,
+        REFRESH_LOCK_MS,
+      );
+    } catch (e) {
+      // Redis may have taken it and only the reply was lost: do not leave it to nobody.
+      await release();
+      throw e;
+    }
+    return got === 1
+      ? { timeToSpend: () => this.now() <= spendBy, release }
+      : null;
   }
 
   async delete(id: string | null | undefined): Promise<void> {

@@ -11,12 +11,15 @@ import {
 } from "../../src/lib/server/resp";
 import {
   MemorySessionStore,
-  REFRESH_LOCK_MS,
   RedisSessionStore,
   SCRIPT,
   type SessionStore,
 } from "../../src/lib/server/session-store";
-import { OidcStore, accessTokenFor } from "../../src/lib/server/oidc-session";
+import {
+  OidcStore,
+  REFRESH_LOCK_MS,
+  accessTokenFor,
+} from "../../src/lib/server/oidc-session";
 import { randomToken } from "../../src/lib/server/oidc";
 import { runScript } from "./redis-scripts";
 
@@ -208,7 +211,7 @@ async function fakeRedis(requirePassword?: string) {
         );
         return `:${n}\r\n`;
       }
-      return `-ERR unknown command ${cmd}\r\n`;
+      return `-ERR unknown command '${a[0]}', with args beginning with: '${a[1]}' \r\n`;
     }
   });
   await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
@@ -246,6 +249,16 @@ describe("RedisClient", () => {
     });
     expect(await good.command("SET", "a", "1")).toBe("OK");
     good.close();
+    fake.close();
+  });
+
+  it("leaves what it sent out of an error, as errors are logged", async () => {
+    const fake = await fakeRedis();
+    const c = new RedisClient({ url: `redis://127.0.0.1:${fake.port}` });
+    await expect(c.command("NOPE", "ppm:sess:secret")).rejects.toThrow(
+      /^ERR unknown command 'NOPE'$/,
+    );
+    c.close();
     fake.close();
   });
 
@@ -593,6 +606,23 @@ describe("the Redis store, details", () => {
     await expect(t.token()).rejects.toThrow("NOPERM");
     expect(t.fetchFn).not.toHaveBeenCalled();
     expect(await t.kept()).toBe("r1");
+    t.done();
+  });
+
+  it("gives back a lock whose reply was lost, so that the next request can refresh", async () => {
+    let lost = false;
+    const t = await failing(async (send, args) => {
+      const reply = await send();
+      if (args[1] === SCRIPT.lock && !lost) {
+        lost = true;
+        throw new Error("Redis command timed out");
+      }
+      return reply;
+    });
+    await expect(t.token()).rejects.toThrow("timed out");
+    const started = Date.now();
+    expect(await t.token()).toBe("fresh");
+    expect(Date.now() - started).toBeLessThan(1_000);
     t.done();
   });
 

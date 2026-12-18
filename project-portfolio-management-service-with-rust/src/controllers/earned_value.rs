@@ -494,7 +494,7 @@ async fn put_percent(
                 "a manual percent needs a note saying why it is what it is",
             ));
         };
-        if note.len() > crate::validation::MAX_TEXT_LEN {
+        if crate::validation::too_long(note, crate::validation::MAX_TEXT_LEN) {
             return Err(unprocessable("note exceeds the text cap"));
         }
         (Some(percent), Some(note.to_string()))

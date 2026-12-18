@@ -196,7 +196,7 @@ pub(super) async fn validate_task(
     if payload.title.trim().is_empty() {
         return Err(refuse("title is required"));
     }
-    if payload.title.len() > crate::validation::MAX_TEXT_LEN {
+    if crate::validation::too_long(&payload.title, crate::validation::MAX_TEXT_LEN) {
         return Err(refuse("title exceeds the text cap"));
     }
     // The vocabulary comes from the workflow in force, not from a

@@ -20,7 +20,7 @@ pub fn problems(route: &str, name: &str, columns: &[String]) -> Vec<String> {
     }
     if name.trim().is_empty() {
         out.push("name is required".to_string());
-    } else if name.len() > MAX_NAME_LEN {
+    } else if crate::validation::too_long(name, MAX_NAME_LEN) {
         out.push(format!("name: exceeds {MAX_NAME_LEN} characters"));
     }
     if columns.len() > MAX_ARRAY_LEN {
@@ -36,12 +36,15 @@ pub fn problems(route: &str, name: &str, columns: &[String]) -> Vec<String> {
     out
 }
 
+/// The largest JSON-encoded blob, in bytes: a size, not a length of text.
+const MAX_JSON_BYTES: usize = MAX_TEXT_LEN * 8;
+
 /// The cap on the JSON-encoded `filter`/`sort` blobs, so a caller
 /// cannot use a "preference" endpoint to store an arbitrarily large
 /// document.
 #[must_use]
 pub fn json_blob_too_large(value: &serde_json::Value) -> bool {
-    serde_json::to_string(value).is_ok_and(|s| s.len() > MAX_TEXT_LEN * 8)
+    serde_json::to_string(value).is_ok_and(|s| s.len() > MAX_JSON_BYTES)
 }
 
 #[cfg(test)]
@@ -53,6 +56,18 @@ mod tests {
         let found = problems("", "", &[]);
         assert!(found.iter().any(|p| p.contains("route is required")));
         assert!(found.iter().any(|p| p.contains("name is required")));
+    }
+
+    /// AU-81: a name is counted in characters, so an accented or non-Latin one may be as long as any other.
+    #[test]
+    fn a_name_is_counted_in_characters() {
+        assert!(problems("/plans", &"ŵ".repeat(MAX_NAME_LEN), &[]).is_empty());
+        assert!(problems("/plans", &"計".repeat(MAX_NAME_LEN), &[]).is_empty());
+        let over = problems("/plans", &"ŵ".repeat(MAX_NAME_LEN + 1), &[]);
+        assert!(
+            over.iter().any(|p| p.starts_with("name: exceeds")),
+            "{over:?}"
+        );
     }
 
     #[test]

@@ -18,6 +18,10 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 18 December
 
+- **AU-81: limits on text count characters everywhere, as their messages say.** Titles, names, notes, reasons and labels in objectives, key results, proposals, scenarios, benefits,
+  milestones, sprints and their notes, tasks, KPIs, controls, workflows, lessons, reports, rules and saved views were counted in bytes, so accented text was refused at about half the
+  stated length, and Chinese or Arabic at a third or a half. No limit is lower than before, so nothing accepted is now refused. One limit is tested through the API, the others by their
+  shared function and a census of the source that reads limits by their names.
 - **AU-13: creating or deleting a plan is refused when its audit row cannot be written** (root NFR-6), as an edit and a merge already were: `500` with the code
   `audit_unavailable`, nothing is changed and no event is published. With the default event transport the write was kept before and only a warning was logged. While the audit table
   cannot be written, no plan can be created or deleted: alert on `audit_write_failed_total`, which counts these refusals too. A delete now acts on the plan as it is at that moment, so

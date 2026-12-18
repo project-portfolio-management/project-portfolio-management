@@ -101,7 +101,7 @@ async fn create_automation(
     Json(payload): Json<AutomationPayload>,
 ) -> Result<Response> {
     let mut problems = Vec::new();
-    if payload.name.trim().is_empty() || payload.name.len() > MAX_TEXT_LEN {
+    if payload.name.trim().is_empty() || crate::validation::too_long(&payload.name, MAX_TEXT_LEN) {
         problems.push(format!(
             "name is required and capped at {MAX_TEXT_LEN} characters"
         ));

@@ -1287,7 +1287,7 @@ HIPAA/NHS/GDPR posture for audit and access controls.
   kind-agnostic). Implemented: `controllers/plans.rs` + `validation.rs`
   + `migration/…_000001_plans`.
 - [x] **SEC-M1 — input-size caps in `src/validation.rs`** (2026-07-13).
-  Bound every scalar text field (`MAX_TEXT_LEN = 1024` chars), every
+  Bound every scalar text field (`MAX_TEXT_LEN = 1024` characters, not bytes: AU-81), every
   array (`MAX_ARRAY_LEN = 256` entries), and every string entry inside
   an array (`MAX_ITEM_LEN = 512` chars, incl. `goals[i].title` /
   `identifiers[i].value` / `relationships[i].plan_id`) → `422`, before

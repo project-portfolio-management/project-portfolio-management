@@ -57,7 +57,7 @@ pub(super) async fn create_report(
     Json(payload): Json<ReportPayload>,
 ) -> Result<Response> {
     let mut problems = Vec::new();
-    if payload.name.trim().is_empty() || payload.name.len() > MAX_TEXT_LEN {
+    if payload.name.trim().is_empty() || crate::validation::too_long(&payload.name, MAX_TEXT_LEN) {
         problems.push("name is required (and capped)".to_string());
     }
     // `collection` is legacy metadata now that there is one recursive

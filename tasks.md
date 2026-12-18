@@ -4485,11 +4485,13 @@ AU-2 and AU-28 concern authorization. The repository is public: handle their det
   duplicate whose parent is below the survivor is refused as a loop where the survivor could simply keep its place;
   neither case, nor the duplicate's children (AU-64), has a test (found by AU-73's review). Both cases reproduced and done
   2026-12-06 (uncommitted); the duplicate's children stay with AU-64.
-- [ ] **AU-81 (M, service) — About 35 text limits still count bytes**: titles, names, notes and reasons in `lessons`, `okr`,
+- [x] **AU-81 (M, service) — About 35 text limits still count bytes**: titles, names, notes and reasons in `lessons`, `okr`,
   `strategy`, `kpis`, `financials`, `controls`, `workflow`, `engineering`, `visibility`, the MS Project import, saved views,
   plan links and the automation label, among others (found by AU-77's review). Add one shared character count and a
   census test that fails on a byte count of text against a limit; first read which limits are identifiers or column
   sizes, where bytes may be meant.
+  Done 2026-12-18: 29 limits through `validation::too_long`, with the census in `tests/text_limits.rs`. Keys, codes, references, addresses and the
+  saved views' route and JSON stay in bytes; the import's and the plan links' limits already counted characters.
 - [x] **AU-80 (S, service) — Writers that keep the parent as they read it do so outside the reparenting lock**: a plain edit, a
   bulk-import update that keeps the parent, goals and the two automations write a whole stale payload, so a
   reparenting made at the same moment can be overwritten and close a loop. Also: the merge record is outside the

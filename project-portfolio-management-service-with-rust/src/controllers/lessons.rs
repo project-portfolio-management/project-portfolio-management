@@ -61,7 +61,10 @@ fn problems(p: &LessonPayload) -> Vec<String> {
     if p.summary.trim().is_empty() || p.summary.chars().count() > 300 {
         out.push("summary is required (up to 300 characters)".to_string());
     }
-    if p.detail.as_deref().is_some_and(|d| d.len() > MAX_TEXT_LEN) {
+    if p.detail
+        .as_deref()
+        .is_some_and(|d| crate::validation::too_long(d, MAX_TEXT_LEN))
+    {
         out.push("detail is too long".to_string());
     }
     out

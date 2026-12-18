@@ -302,7 +302,7 @@ async fn register_control(
     if !["metric", "query", "manual"].contains(&payload.source_kind.as_str()) {
         return Err(RegisterError::BadSourceKind);
     }
-    if payload.name.len() > MAX_TEXT_LEN {
+    if crate::validation::too_long(&payload.name, MAX_TEXT_LEN) {
         return Err(RegisterError::NameTooLong);
     }
     if payload.cadence_days.is_some_and(|d| d <= 0) {
@@ -719,7 +719,9 @@ async fn add_action(
             "kind must be correct, adjust, retrain, accept, or escalate",
         ));
     }
-    if payload.description.trim().is_empty() || payload.description.len() > MAX_TEXT_LEN {
+    if payload.description.trim().is_empty()
+        || crate::validation::too_long(&payload.description, MAX_TEXT_LEN)
+    {
         return Err(unprocessable("description is required (and capped)"));
     }
 

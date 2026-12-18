@@ -147,6 +147,7 @@ mod saved_views;
 mod sinks;
 mod sqlx_layer;
 mod statement_timeout;
+mod text_limits;
 mod timesheets;
 mod today_time_zone;
 mod trace_span_concurrency;

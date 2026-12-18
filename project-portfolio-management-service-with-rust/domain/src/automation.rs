@@ -216,7 +216,7 @@ pub fn validate_action(
         }
         "add_label" => {
             let label = required_str(value, "label")?;
-            if label.len() > MAX_LABEL_LEN {
+            if crate::validation::too_long(label, MAX_LABEL_LEN) {
                 return Err(format!(
                     "action_value.label is capped at {MAX_LABEL_LEN} characters"
                 ));

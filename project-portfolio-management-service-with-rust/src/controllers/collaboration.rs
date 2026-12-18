@@ -134,7 +134,7 @@ fn invite_problems(payload: &InvitePayload, scope: &str) -> Vec<String> {
         ));
     }
     if let Some(expertise) = payload.expertise.as_deref()
-        && (expertise.trim().is_empty() || expertise.len() > MAX_TEXT_LEN)
+        && (expertise.trim().is_empty() || crate::validation::too_long(expertise, MAX_TEXT_LEN))
     {
         problems.push(format!(
             "expertise, when set, must be non-blank and at most {MAX_TEXT_LEN} characters"

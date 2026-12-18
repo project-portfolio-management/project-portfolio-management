@@ -30,6 +30,13 @@ use project_portfolio_management_matcher::{IdentifierScheme, Plan, RelationKind}
 /// field (e.g. `name`, `code`). SEC-M1 denial-of-service guard.
 pub const MAX_TEXT_LEN: usize = 1024;
 
+/// Whether `text` has more than `max` characters. Every limit on what a person writes is counted so: counted in bytes,
+/// accented and non-Latin text is refused at a half or a third of the length the message states (AU-81).
+#[must_use]
+pub fn too_long(text: &str, max: usize) -> bool {
+    text.chars().count() > max
+}
+
 /// Maximum number of entries in any array field (e.g. `keywords`,
 /// `identifiers`). SEC-M1 denial-of-service guard.
 pub const MAX_ARRAY_LEN: usize = 256;

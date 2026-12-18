@@ -588,7 +588,9 @@ async fn create(
         require_readable_plan(&ctx, &caller, plan_pid).await?;
     }
     check_scope(&ctx, &caller, &payload).await?;
-    if payload.name.trim().is_empty() || payload.name.len() > crate::validation::MAX_TEXT_LEN {
+    if payload.name.trim().is_empty()
+        || crate::validation::too_long(&payload.name, crate::validation::MAX_TEXT_LEN)
+    {
         return Err(unprocessable("name is required (and capped)"));
     }
 
@@ -650,7 +652,7 @@ async fn change(
     }
     require_workflow_admin(&caller)?;
     let name = payload.name.trim().to_string();
-    if name.is_empty() || name.len() > crate::validation::MAX_TEXT_LEN {
+    if name.is_empty() || crate::validation::too_long(&name, crate::validation::MAX_TEXT_LEN) {
         return Err(unprocessable("name is required (and capped)"));
     }
     let def = definition_from(&ctx, "issue", &payload.states, &payload.transitions).await?;

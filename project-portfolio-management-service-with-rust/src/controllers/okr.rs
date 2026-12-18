@@ -151,7 +151,9 @@ async fn create_key_result(
             "direction must be increase, decrease or maintain",
         ));
     };
-    if payload.title.trim().is_empty() || payload.title.len() > crate::validation::MAX_TEXT_LEN {
+    if payload.title.trim().is_empty()
+        || crate::validation::too_long(&payload.title, crate::validation::MAX_TEXT_LEN)
+    {
         return Err(unprocessable("title is required (and capped)"));
     }
     if direction == rules::Direction::Maintain && payload.tolerance.is_none() {
@@ -515,7 +517,9 @@ async fn update_objective(
     Json(b): Json<ObjectiveUpdate>,
 ) -> Result<Response> {
     let objective = find_objective(&ctx, &pid).await?;
-    if b.title.trim().is_empty() || b.title.len() > crate::validation::MAX_TEXT_LEN {
+    if b.title.trim().is_empty()
+        || crate::validation::too_long(&b.title, crate::validation::MAX_TEXT_LEN)
+    {
         return Err(unprocessable("title is required (and capped)"));
     }
     let was = serde_json::json!({ "title": objective.title, "description": objective.description,
@@ -608,7 +612,9 @@ async fn update_key_result(
     Json(b): Json<KeyResultUpdate>,
 ) -> Result<Response> {
     let kr = find_key_result(&ctx, &pid).await?;
-    if b.title.trim().is_empty() || b.title.len() > crate::validation::MAX_TEXT_LEN {
+    if b.title.trim().is_empty()
+        || crate::validation::too_long(&b.title, crate::validation::MAX_TEXT_LEN)
+    {
         return Err(unprocessable("title is required (and capped)"));
     }
     if b.tolerance.is_some_and(|t| t < 0) {

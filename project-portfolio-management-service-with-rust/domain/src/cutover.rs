@@ -24,7 +24,9 @@ pub fn parse_roles(raw: &str) -> Vec<String> {
     let roles: Vec<String> = raw
         .split(',')
         .map(|r| r.trim().to_lowercase())
-        .filter(|r| !r.is_empty() && r.len() <= 60 && !r.contains(char::is_whitespace))
+        .filter(|r| {
+            !r.is_empty() && !crate::validation::too_long(r, 60) && !r.contains(char::is_whitespace)
+        })
         .collect();
     if roles.is_empty() {
         default_roles()

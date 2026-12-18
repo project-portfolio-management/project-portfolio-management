@@ -65,14 +65,15 @@ async fn create_idea(
     caller: MaybeAuthUser,
     Json(payload): Json<IdeaPayload>,
 ) -> Result<Response> {
-    if payload.title.trim().is_empty() || payload.title.len() > MAX_TEXT_LEN {
+    if payload.title.trim().is_empty() || crate::validation::too_long(&payload.title, MAX_TEXT_LEN)
+    {
         return Err(unprocessable("title is required (and capped)"));
     }
     if payload.tags.len() > 32
         || payload
             .tags
             .iter()
-            .any(|t| t.trim().is_empty() || t.len() > 64)
+            .any(|t| t.trim().is_empty() || crate::validation::too_long(t, 64))
     {
         return Err(unprocessable(
             "tags: at most 32, non-blank, each ≤ 64 chars",
@@ -296,7 +297,7 @@ async fn create_scenario(
     Json(payload): Json<ScenarioPayload>,
 ) -> Result<Response> {
     let mut problems = Vec::new();
-    if payload.name.trim().is_empty() || payload.name.len() > MAX_TEXT_LEN {
+    if payload.name.trim().is_empty() || crate::validation::too_long(&payload.name, MAX_TEXT_LEN) {
         problems.push("name is required (and capped)".to_string());
     }
     if payload.plan_pids.len() + payload.proposal_pids.len() > 256 {
@@ -1132,7 +1133,8 @@ async fn create_objective(
     caller: MaybeAuthUser,
     Json(payload): Json<ObjectivePayload>,
 ) -> Result<Response> {
-    if payload.title.trim().is_empty() || payload.title.len() > MAX_TEXT_LEN {
+    if payload.title.trim().is_empty() || crate::validation::too_long(&payload.title, MAX_TEXT_LEN)
+    {
         return Err(unprocessable("title is required (and capped)"));
     }
     let row_pid = Uuid::new_v4();
@@ -1345,7 +1347,8 @@ async fn create_benefit(
     Json(payload): Json<BenefitPayload>,
 ) -> Result<Response> {
     let mut problems = Vec::new();
-    if payload.title.trim().is_empty() || payload.title.len() > MAX_TEXT_LEN {
+    if payload.title.trim().is_empty() || crate::validation::too_long(&payload.title, MAX_TEXT_LEN)
+    {
         problems.push("title is required (and capped)".to_string());
     }
     if !rules::BENEFIT_CATEGORIES.contains(&payload.category.as_str()) {

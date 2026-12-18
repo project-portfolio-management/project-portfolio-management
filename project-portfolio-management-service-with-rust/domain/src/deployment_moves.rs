@@ -35,10 +35,10 @@ pub fn approver_from(value: Option<&str>) -> Option<String> {
 #[must_use]
 pub fn approver_problem(approver: &str, requester: Option<&str>) -> Option<String> {
     if let Some(role) = approver.trim().strip_prefix("role:") {
-        return (role.trim().is_empty() || role.len() > 60 || role.contains(char::is_whitespace))
-            .then(|| {
-                "a role approver is role:<name> with no spaces, up to 60 characters".to_string()
-            });
+        return (role.trim().is_empty()
+            || crate::validation::too_long(role, 60)
+            || role.contains(char::is_whitespace))
+        .then(|| "a role approver is role:<name> with no spaces, up to 60 characters".to_string());
     }
     if !crate::issues::is_person_ref(approver) {
         return Some("approver must be a person: or worker: reference, or role:<name>".to_string());
@@ -142,5 +142,10 @@ mod tests {
             None
         );
         assert!(approver_problem(&format!("role:{}", "r".repeat(61)), None).is_some());
+        // In characters, not bytes (AU-81).
+        assert_eq!(
+            approver_problem(&format!("role:{}", "é".repeat(60)), None),
+            None
+        );
     }
 }

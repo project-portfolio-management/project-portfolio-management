@@ -131,7 +131,7 @@ async fn create(
             "a re-baseline (version > 1) requires a reason",
         ));
     }
-    if reason.is_some_and(|r| r.len() > MAX_TEXT_LEN) {
+    if reason.is_some_and(|r| crate::validation::too_long(r, MAX_TEXT_LEN)) {
         return Err(unprocessable("reason is too long"));
     }
 

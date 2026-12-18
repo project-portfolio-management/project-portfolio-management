@@ -32,7 +32,9 @@ pub(super) async fn create_sprint(
     Path(pid): Path<String>,
     Json(payload): Json<SprintPayload>,
 ) -> Result<Response> {
-    if payload.name.trim().is_empty() || payload.name.len() > crate::validation::MAX_TEXT_LEN {
+    if payload.name.trim().is_empty()
+        || crate::validation::too_long(&payload.name, crate::validation::MAX_TEXT_LEN)
+    {
         return Err(refuse("name is required (and capped)"));
     }
     if payload.ends_on < payload.starts_on {
@@ -255,7 +257,9 @@ pub(super) async fn create_note(
             rules::NOTE_CATEGORIES
         )));
     }
-    if payload.body.trim().is_empty() || payload.body.len() > crate::validation::MAX_TEXT_LEN {
+    if payload.body.trim().is_empty()
+        || crate::validation::too_long(&payload.body, crate::validation::MAX_TEXT_LEN)
+    {
         return Err(refuse("body is required (and capped)"));
     }
     let item = super::super::governance::find_item(&ctx, &pid).await?;

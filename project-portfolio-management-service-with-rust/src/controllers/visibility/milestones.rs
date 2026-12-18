@@ -32,7 +32,7 @@ pub(super) async fn create_milestone(
     Path(pid): Path<String>,
     Json(payload): Json<MilestonePayload>,
 ) -> Result<Response> {
-    if payload.name.trim().is_empty() || payload.name.len() > MAX_TEXT_LEN {
+    if payload.name.trim().is_empty() || crate::validation::too_long(&payload.name, MAX_TEXT_LEN) {
         return Err(unprocessable("name is required (and capped)"));
     }
     if let Some(kind) = payload.kind.as_deref()

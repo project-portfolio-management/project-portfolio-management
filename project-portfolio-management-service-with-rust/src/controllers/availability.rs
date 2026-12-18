@@ -161,7 +161,7 @@ async fn create(
     let mut problems = rules::problems(b.from, b.to, b.max_percent);
     if b.note
         .as_deref()
-        .is_some_and(|n| n.len() > crate::validation::MAX_TEXT_LEN)
+        .is_some_and(|n| crate::validation::too_long(n, crate::validation::MAX_TEXT_LEN))
     {
         problems.push("note exceeds the text cap".to_string());
     }

@@ -30,7 +30,8 @@ fn field_problems(
     owner_ref: Option<&str>,
 ) -> Vec<String> {
     let mut out = Vec::new();
-    if name.trim().is_empty() || name.len() > crate::validation::MAX_TEXT_LEN {
+    if name.trim().is_empty() || crate::validation::too_long(name, crate::validation::MAX_TEXT_LEN)
+    {
         out.push("name is required (and capped)".to_string());
     }
     if unit.is_some_and(|u| u.chars().count() > 40) {
@@ -468,7 +469,7 @@ async fn add_reading(
     }
     if b.note
         .as_deref()
-        .is_some_and(|n| n.len() > crate::validation::MAX_TEXT_LEN)
+        .is_some_and(|n| crate::validation::too_long(n, crate::validation::MAX_TEXT_LEN))
     {
         return Err(unprocessable("note is too long"));
     }

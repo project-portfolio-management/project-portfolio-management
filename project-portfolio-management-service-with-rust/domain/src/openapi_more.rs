@@ -2303,6 +2303,12 @@ fn milestone_paths() -> Value {
                 vec![query("plan", false, "a plan pid"), query("status", false, "achieved, late, due_soon or upcoming"), query("kind", false, "a milestone kind"), query("from", false, "due on or after"), query("to", false, "due on or before"), query("due_soon_days", false, "default 14"), query("at_risk_days", false, "default 5"), query("as_of", false, "the date today means (default today)")],
                 &[("200", "milestones and a summary"), ("422", "A bad status, window or range")])
         },
+        "/api/milestone-slips": {
+            "get": op("milestones", "Milestones moved later more than once",
+                "The milestones, in the plans the caller can read (others are left out without a trace), whose due date was moved later at least twice, with the date each started with, the net calendar days, and every recorded move with its reason and what it counts as (later, for_safety, not_later, outside_period). from and to limit the moves that are counted by the day they were recorded. A later move recorded from the day a cutover of the same plan was delayed for safety until fourteen days after it is shown and not counted. plans gives the number of listed milestones and of re-baselines per plan; rebaselines is null where the schedule was never baselined. The rule and the period are in the answer. Ordered by due date, at most 500 (truncated says when there were more). It does not say who moved a date, and gives no score.",
+                vec![query("plan", false, "a plan pid"), query("from", false, "moves recorded on or after"), query("to", false, "moves recorded on or before")],
+                &[("200", "The milestones, the plans, the rule and the period"), ("422", "to is before from, or a bad value")])
+        },
         "/api/milestones/{pid}": {
             "get": op("milestones", "One milestone with its linked tasks and slip history",
                 "Everything the portfolio view derives, plus links (each linked task with whether it is done, its early finish and float) and history (every reschedule: from, to, reason, who, when).",

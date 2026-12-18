@@ -48,6 +48,7 @@ mod live;
 mod meeting_actions;
 mod meetings;
 mod metrics_control;
+mod milestone_slips;
 mod modules;
 mod mspdi_batch;
 mod mspdi_export;

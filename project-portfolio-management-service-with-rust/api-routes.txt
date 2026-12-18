@@ -203,6 +203,7 @@ POST /api/me/planned-slots/{pid}/delete
 GET /api/me/tasks
 GET /api/me/watching
 GET /api/milestone-signoffs
+GET /api/milestone-slips
 GET /api/milestones
 GET /api/milestones/{pid}
 POST /api/non-working

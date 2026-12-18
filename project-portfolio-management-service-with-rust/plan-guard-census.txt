@@ -218,6 +218,7 @@ POST /api/me/planned-slots/{pid}/delete	own
 GET /api/me/tasks	own
 GET /api/me/watching	own
 GET /api/milestone-signoffs	filters
+GET /api/milestone-slips	filters
 GET /api/milestones	filters
 GET /api/milestones/{pid}	checks
 POST /api/non-working	no-plan

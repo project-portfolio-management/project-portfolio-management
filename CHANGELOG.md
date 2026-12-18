@@ -18,6 +18,10 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 18 December
 
+- **OF-8: milestones that slip repeatedly.** `GET /api/milestone-slips` lists the milestones, in the plans the caller can read, whose due date was moved later at least twice: the first date, the net calendar days,
+  every move with its reason, and the re-baselines of each plan. It asks *re-plan, reduce, or stop*, ranks nothing and names nobody. A later move in the fourteen days from a cutover's delay for safety is
+  shown and not counted; a cutover decision names no milestone, so the plan and the days decide, and another milestone of that plan moved in those days is not counted either. The fourteen days are our
+  choice. Not built: a web page for it. Moves made before October were not recorded.
 - **AU-114: a task is not moved or copied into a plan that is being deleted.** The target plan was checked once, before the write, so a delete at the same moment left the task in a deleted plan, and a
   move could carry a link out of a plan while it was deleted. Both hold the plans they write to now, and a move acts on the task as it is then: one that someone else has moved or deleted is refused, where it was moved again. A task is still moved out of
   a deleted plan, and its links to tasks left there stay. Tested with a delete or a move underneath.

@@ -540,6 +540,7 @@ impl App {
             .add_route(controllers::programme_profile::routes())
             .add_route(controllers::people_impact::routes())
             .add_route(controllers::milestone_signoffs::routes())
+            .add_route(controllers::milestone_slips::routes())
             .add_route(controllers::leveling::routes())
             .add_route(controllers::milestones::routes())
             .add_route(controllers::portfolio_resources::routes())

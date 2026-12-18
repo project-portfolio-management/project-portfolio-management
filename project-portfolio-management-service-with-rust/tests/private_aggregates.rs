@@ -115,6 +115,7 @@ const AGGREGATES: &[&str] = &[
     "/api/portfolio-drum",
     "/api/portfolio-pipeline",
     "/api/milestone-signoffs",
+    "/api/milestone-slips",
     "/api/start-queue",
     "/api/deescalation",
     "/api/funding-allocations",
@@ -514,6 +515,24 @@ async fn seed(
         json!({ "name": format!("{name} milestone"), "due": "2026-10-20" }),
     )
     .await;
+    // Moved later twice, for /api/milestone-slips.
+    let slipping: Value = post(
+        format!("/api/plans/{p}/milestones"),
+        json!({ "name": format!("{name} slipping"), "due": "2026-10-20" }),
+    )
+    .await
+    .json();
+    for due in ["2026-10-21", "2026-10-22"] {
+        request
+            .put(&format!(
+                "/api/plans/{p}/milestones/{}",
+                slipping["pid"].as_str().unwrap()
+            ))
+            .add_header(who.0.clone(), who.1.clone())
+            .json(&json!({ "due": due }))
+            .await
+            .assert_status_ok();
+    }
     let t: Value = post(format!("/api/plans/{p}/tasks"), json!({ "title": format!("{name} task"), "start_date": "2026-10-05", "duration_days": 4 * scale, "assignee_ref": PERSON, "points": 3 })).await.json();
     let t = t["pid"].as_str().unwrap().to_string();
     request
@@ -927,6 +946,7 @@ async fn a_deleted_plan_is_in_no_total() {
             "/api/capacity/utilization?by=person",
             "/api/controls/coverage",
             "/api/executive/benefits",
+            "/api/milestone-slips",
             "/api/technology/debt",
             "/api/technology/flow",
             "/api/time-reports?group_by=plan",

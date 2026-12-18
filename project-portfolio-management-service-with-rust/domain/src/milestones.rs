@@ -156,6 +156,52 @@ pub fn slip_summary(history: &[Slip], current_due: Date) -> SlipSummary {
     }
 }
 
+/// How many later moves make a milestone's slipping repeated (OF-8).
+pub const REPEATED_MOVES: usize = 2;
+
+/// Calendar days after a "delay for safety" decision in which a later move on the same plan is taken as part of that
+/// decision (OF-8, EX-6). A decision names no milestone, so the plan and the time are what there is to go by.
+pub const SAFETY_DELAY_DAYS: i64 = 14;
+
+/// What one recorded move counts as, when asking whether a milestone slips repeatedly.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum MoveCount {
+    /// Moved later, in the period: counted.
+    Later,
+    /// Moved later after the plan's cutover was delayed for safety: shown, not counted.
+    ForSafety,
+    /// Moved earlier, or not at all.
+    NotLater,
+    /// Recorded outside the period asked for.
+    OutsidePeriod,
+}
+
+/// What a move recorded on `recorded_on` counts as, for a period (either end may be open) and the days on which a
+/// cutover of the plan was delayed for safety.
+#[must_use]
+pub fn move_count(
+    slip: Slip,
+    recorded_on: Date,
+    period: (Option<Date>, Option<Date>),
+    safety_delays: &[Date],
+) -> MoveCount {
+    if period.0.is_some_and(|from| recorded_on < from)
+        || period.1.is_some_and(|to| recorded_on > to)
+    {
+        MoveCount::OutsidePeriod
+    } else if slip.to <= slip.from {
+        MoveCount::NotLater
+    } else if safety_delays
+        .iter()
+        .any(|d| (0..=SAFETY_DELAY_DAYS).contains(&(recorded_on - *d).num_days()))
+    {
+        MoveCount::ForSafety
+    } else {
+        MoveCount::Later
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -282,5 +328,43 @@ mod tests {
             to: d(2026, 5, 1),
         };
         assert_eq!(slip_summary(&[same], d(2026, 5, 1)).later_moves, 0);
+    }
+
+    #[test]
+    fn a_move_counts_when_it_is_later_in_the_period_and_not_for_safety() {
+        let later = Slip {
+            from: d(2026, 5, 1),
+            to: d(2026, 6, 1),
+        };
+        let earlier = Slip {
+            from: later.to,
+            to: later.from,
+        };
+        let on = d(2026, 4, 20);
+        let open = (None, None);
+        assert_eq!(move_count(later, on, open, &[]), MoveCount::Later);
+        assert_eq!(move_count(earlier, on, open, &[]), MoveCount::NotLater);
+        assert_eq!(
+            move_count(earlier, on, open, &[on]),
+            MoveCount::NotLater,
+            "only a delay can be for safety"
+        );
+        // The period includes both its ends.
+        assert_eq!(
+            move_count(later, on, (Some(on), Some(on)), &[]),
+            MoveCount::Later
+        );
+        for period in [(Some(d(2026, 4, 21)), None), (None, Some(d(2026, 4, 19)))] {
+            assert_eq!(move_count(later, on, period, &[]), MoveCount::OutsidePeriod);
+        }
+        // From the day of the decision to fourteen days after it.
+        for (decided, counts) in [
+            (d(2026, 4, 21), MoveCount::Later),
+            (on, MoveCount::ForSafety),
+            (d(2026, 4, 6), MoveCount::ForSafety),
+            (d(2026, 4, 5), MoveCount::Later),
+        ] {
+            assert_eq!(move_count(later, on, open, &[decided]), counts, "{decided}");
+        }
     }
 }

@@ -106,6 +106,13 @@ The reverse list first (objectives that no work serves, a query over `objective_
 
 A read listing milestones moved later more than once, with the original date, net days, reasons, and re-baselines per plan, from `milestone_slips` and `slip_summary`. A second move later raises a question with three answers: *re-plan, reduce, or stop*. Cutovers delayed for safety are excluded, because a delay for safety must never look like failure (EX-6).
 
+**Built** (2026-12-18): `GET /api/milestone-slips`, with `plan`, `from` and `to` (the days the moves were recorded, in the deployment's time zone).
+
+- A milestone is listed when at least two counted moves took it later. One with no recorded move is absent, not zero.
+- Each move is shown as `later`, `for_safety`, `not_later` or `outside_period`; only `later` counts. `for_safety` is a later move recorded from the day a cutover of the same plan was delayed for safety until fourteen days after it. A cutover decision names no milestone, so this can also leave out another milestone of that plan.
+- `original_due` and `net_days` are over the whole history, in calendar days. `rebaselines` is null for a plan that was never baselined.
+- The answer carries the rule, the period and the question. It is ordered by due date, holds at most 500 milestones (`truncated`), and says neither who moved a date nor any score (OF-P4).
+
 ### OF-9 A stop that finishes
 
 A **stop checklist** on the DP-5 stop decision: who is told and by when; plans, gates and dependencies that were waiting on it, each given an answer (`released`, `re_pointed`, `closed`); thanks to the people who worked on it; and the lessons recorded. A hold that belongs to the workforce service, such as a recruitment freeze, is sent as a reference for that service to act on. A **long pause** finding covers the opposite case: paused past a stated period, with the list of what is still waiting.

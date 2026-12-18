@@ -296,6 +296,7 @@ pub const ROUTE_DOCS: &[(&str, &str, &str, &str)] = &[
     ("get", "/api/me/tasks", "my_work", "`GET /api/me/tasks` — see the module docs."),
     ("get", "/api/me/watching", "watchers", "`GET /api/me/watching` — what the caller follows, newest first."),
     ("get", "/api/milestone-signoffs", "milestone_signoffs", "`GET /api/milestone-signoffs` — for the plans you can read."),
+    ("get", "/api/milestone-slips", "milestone_slips", "`GET /api/milestone-slips` — milestones moved later more than once, in the plans you can read."),
     ("get", "/api/milestones", "milestones", "`GET /api/milestones` — the portfolio view."),
     ("get", "/api/milestones/{pid}", "milestones", "`GET /api/milestones/{pid}` — one milestone, its linked tasks and its slip history."),
     ("post", "/api/non-working", "effort", "`POST /api/non-working` — record leave or other non-working time.  This is what stops somebody on leave reporting 0% utilization, which would read as measured idleness."),

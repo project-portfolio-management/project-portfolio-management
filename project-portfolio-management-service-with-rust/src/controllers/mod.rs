@@ -781,6 +781,8 @@ pub mod live;
 pub mod meeting_actions;
 pub mod meetings;
 pub mod milestone_signoffs;
+/// Milestones that slip repeatedly (OF-8).
+pub mod milestone_slips;
 pub mod milestones;
 pub mod mspdi_batch;
 pub mod mspdi_export;

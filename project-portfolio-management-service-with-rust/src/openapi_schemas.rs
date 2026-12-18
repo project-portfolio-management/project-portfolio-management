@@ -418,6 +418,21 @@ pub fn schemas() -> Value {
         "BufferFever": obj(&["lines", "programmes", "table"], json!({
             "lines": r("FeverLines"), "configured_lines_unusable_default_used": boolean(),
             "programmes": list(r("FeverProgramme")), "table": list(any_object()), "note": s() })),
+        "MilestoneMove": obj(&["from", "to", "days", "recorded_on", "counted_as"], json!({
+            "from": date(), "to": date(), "days": int(), "recorded_on": date(),
+            "reason": { "type": "string", "nullable": true },
+            "counted_as": en(&["later", "for_safety", "not_later", "outside_period"]) })),
+        "SlippingMilestone": obj(&["pid", "plan_pid", "name", "due", "original_due", "net_days", "later_moves", "moves"], json!({
+            "pid": uuid(), "plan_pid": uuid(), "name": s(), "kind": s(), "done": boolean(), "due": date(),
+            "original_due": date(), "net_days": int(), "later_moves": int(), "later_moves_for_safety": int(),
+            "moves": list(r("MilestoneMove")) })),
+        "MilestoneSlips": obj(&["rule", "period", "milestones", "plans", "truncated"], json!({
+            "rule": any_object(), "period": any_object(), "question": list(en(&["re_plan", "reduce", "stop"])),
+            "milestones": list(r("SlippingMilestone")),
+            "plans": list(obj(&["plan_pid", "milestones", "baselines"], json!({
+                "plan_pid": uuid(), "plan": s(), "milestones": int(), "baselines": int(),
+                "rebaselines": { "type": "integer", "nullable": true } }))),
+            "truncated": boolean(), "note": s() })),
         "ProjectBufferView": obj(&["plan_pid", "history", "now", "lines"], json!({
             "plan_pid": uuid(), "history": list(any_object()), "now": r("FeverProgramme"),
             "lines": r("FeverLines"), "configured_lines_unusable": boolean() }))
@@ -663,6 +678,12 @@ pub const ATTACH: &[Attach] = &[
         &[("200", "ProjectBufferView")],
     ),
     ("get", "/api/buffer-fever", None, &[("200", "BufferFever")]),
+    (
+        "get",
+        "/api/milestone-slips",
+        None,
+        &[("200", "MilestoneSlips")],
+    ),
     (
         "get",
         "/api/portfolio-earned-value",

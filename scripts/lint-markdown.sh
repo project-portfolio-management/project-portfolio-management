@@ -24,7 +24,7 @@ case "$ACTION" in
             rumdl check .
         else
             echo "ERROR: rumdl is not installed."
-            echo "Install it with: cargo install rumdl"
+            echo "Install it with: cargo install rumdl --locked --version <RUMDL in .github/workflows/ci.yml>"
             exit 1
         fi
         ;;
@@ -36,7 +36,7 @@ case "$ACTION" in
             rumdl fmt .
         else
             echo "ERROR: rumdl is not installed."
-            echo "Install it with: cargo install rumdl"
+            echo "Install it with: cargo install rumdl --locked --version <RUMDL in .github/workflows/ci.yml>"
             exit 1
         fi
         ;;

@@ -598,23 +598,32 @@ jobs:
     name: Markdown linting (rumdl)
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    env:
+      # The version to run; the install below says it again, as check-actions-pinned.py reads it there.
+      RUMDL: "0.3.0"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      # The built program, kept between runs (TA-6): compiling it took six minutes. The key names the version, so change both together.
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      # The built program, kept between runs (TA-6): compiling it took six minutes. Saved before the check, so a run that finds
+      # something still leaves it for the next.
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         id: rumdl
         with:
           path: ~/.cargo/bin/rumdl
-          key: rumdl-0.3.0-${{ runner.os }}-${{ runner.arch }}
+          key: rumdl-${{ env.RUMDL }}-${{ runner.os }}-${{ runner.arch }}
       - name: Install rumdl
         if: steps.rumdl.outputs.cache-hit != 'true'
         run: cargo install rumdl --version 0.3.0 --locked
+      - name: The version asked for is the version here
+        run: test "$(rumdl --version)" = "rumdl $RUMDL"
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: steps.rumdl.outputs.cache-hit != 'true'
+        with:
+          path: ~/.cargo/bin/rumdl
+          key: rumdl-${{ env.RUMDL }}-${{ runner.os }}-${{ runner.arch }}
       - name: Run rumdl check
-        run: |
-          rumdl --version | grep -F 'rumdl 0.3.0'
-          rumdl check .
+        run: rumdl check .
 
   site:
     name: GitHub Pages site (content copy, check, build, Playwright and axe)

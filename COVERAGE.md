@@ -64,8 +64,7 @@ refusals, the roadmap change-set preview's problems, budget-baseline refusals, t
 onboarding template, case and item refusals, the idea refusals, scheduled-action list filters, and review and
 notification validation. Most of these are refusal branches (a 422 or 409 naming the field), not new behaviour.
 
-**Not done:** the measurement is local (macOS, LLVM engine); CI's `coverage` job on Linux has not run it, and its figure
-may differ by a few lines. The largest uncovered blocks are still the spawn loops and shutdown paths (`relay.rs`,
+**Not done:** the measurement is local (macOS, LLVM engine); CI's `coverage` job on Linux has since run it (see "In CI"). The largest uncovered blocks are still the spawn loops and shutdown paths (`relay.rs`,
 `scheduler.rs`, `webhooks.rs`, `app.rs`), MSPDI import notes, `processes.rs` failure paths and the error arms of
 `bulk.rs`. No threshold was added.
 
@@ -172,8 +171,9 @@ crate and the least-covered files, writes them to the job summary, and uploads `
 `coverage-api` artifact (30 days). It fails only if cargo-llvm-cov or a test fails, never on a figure.
 
 It runs on every push and pull request, beside the other jobs, rather than weekly: locally the full run took under
-ten minutes after the build, and CI's longest job (the UI, about 30 minutes) already sets the wall-clock time, so a
+ten minutes after the build, and CI's longest jobs (the UI and the database suites) already set the wall-clock time, so a
 coverage job in parallel adds runner time but not waiting. It is **not** part of `ci-ok`: a failing test already fails
 `api` or `api-db`, so the coverage job would only add a second, slower report of the same failure, and a fault in
 cargo-llvm-cov itself (not in the code) would block merging. Make it a required check, and set a threshold, when a gate is
-decided. **Not verified:** the job's run time and figures on a GitHub runner (it has not run in CI yet).
+decided. **CI's figure, 2026-12-18** (run 50371537169, 30 minutes): 98.06% of lines (107,151 of 109,276): domain 99.40%, datetime 99.21%,
+migration 99.71%, service 97.39%.

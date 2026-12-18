@@ -4254,13 +4254,14 @@ times or completion rates; an AI summary of risks or papers; more required field
 
 ## Coverage work in progress (2026-11-20)
 
-- [ ] **CQ-coverage-95 — Raise service-workspace line coverage to at least 95%.** The authoritative database run is
+- [x] **CQ-coverage-95 — Raise service-workspace line coverage to at least 95%.** The authoritative database run is
   **94.11% (50,022 of 53,154 lines)** after adding focused tests across datetime, domain import/risk/validation rules,
   migration errors, authentication, caching, automation, relays, streaming, webhooks, truncation, canvas,
   collaboration, CPM, governance, oversight, strategy, scheduled jobs, processes, outbox/audit, and a live-route
   census. All test runners passed: 27 datetime, 8 migration, 865 domain (one intentional ignore), 472 service unit,
   240 request and 93 other database tests. Strictly exceeding 95% at that denominator needs another **475 covered
-  lines**.
+  lines**. **Reached:** 98.00% on 2026-12-01 with cargo-llvm-cov, which replaced tarpaulin, and 98.06% in CI on 2026-12-18 (`COVERAGE.md`).
+  No threshold is set: that is the maintainers' decision.
 - A new operator-CLI integration test subsequently passed for `check`, `db migrate`, `db status`, task listing,
   invalid task arguments and `search_reindex`. Its targeted tarpaulin run was stopped while compiling when this work
   was wrapped up, so its gain is not included in 94.11% and the remaining gap has not been remeasured.

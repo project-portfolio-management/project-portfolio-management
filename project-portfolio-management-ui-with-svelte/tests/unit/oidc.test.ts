@@ -27,6 +27,7 @@ import {
   MemorySessionStore,
   RedisSessionStore,
 } from "../../src/lib/server/session-store";
+import { runScript } from "./redis-scripts";
 
 const ISSUER =
   "https://login.example.test/11111111-2222-3333-4444-555555555555/v2.0";
@@ -571,6 +572,33 @@ describe("accessTokenFor", () => {
     expect(s.get(sess.id)).toBeNull();
   });
 
+  it("uses the tokens another replica stored while this one waited, and asks for none (PR-5)", async () => {
+    const { s, advance, now } = store();
+    const sess = s.createSession({
+      accessToken: "old",
+      refreshToken: "r1",
+      expiresInSeconds: 60,
+      sessionSeconds: 7200,
+      claims,
+    });
+    const before = { ...sess };
+    advance(45_000);
+    const mem = new MemorySessionStore(s);
+    const next = {
+      ...sess,
+      accessToken: "theirs",
+      refreshToken: "r2",
+      accessExpiresAt: now() + 3600_000,
+      revision: 1,
+    };
+    expect(await mem.save(next, 0)).toBe(true);
+    const f = vi.fn() as unknown as typeof fetch;
+    const deps = { fetchFn: f, cfg: CFG, meta: META, now };
+    expect(await accessTokenFor(mem, before, deps)).toBe("theirs");
+    expect(f).not.toHaveBeenCalled();
+    expect(before.refreshToken).toBe("r2");
+  });
+
   it("does not delete a session when another replica already rotated it (PR-5)", async () => {
     const { s, advance, now } = store();
     const sess = s.createSession({
@@ -622,6 +650,15 @@ describe("accessTokenFor", () => {
           kv.delete(key);
           return 1;
         }
+        if (op === "EVAL")
+          return runScript(
+            {
+              get: (k) => kv.get(k),
+              put: (k, v) => kv.set(k, v),
+              del: (k) => kv.delete(k),
+            },
+            args.slice(1).map(String),
+          );
         return null;
       },
     };
@@ -643,12 +680,10 @@ describe("accessTokenFor", () => {
       `ppm:seen:${created.id}`,
     ]);
     // Another replica writes refreshed tokens; idle touch wrote only ppm:seen, never ppm:sess.
-    await storeA.save({
-      ...created,
-      accessToken: "v2",
-      refreshToken: "r2",
-      revision: 1,
-    });
+    await storeA.save(
+      { ...created, accessToken: "v2", refreshToken: "r2", revision: 1 },
+      0,
+    );
     const latest = await storeA.get(created.id);
     expect(latest?.accessToken).toBe("v2");
     expect(latest?.lastSeenAt).toBe(t);

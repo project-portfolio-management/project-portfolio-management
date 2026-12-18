@@ -3,7 +3,7 @@
 // the same checks against a real Redis.
 
 import net from "node:net";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   RedisClient,
   RespParser,
@@ -11,10 +11,13 @@ import {
 } from "../../src/lib/server/resp";
 import {
   MemorySessionStore,
+  REFRESH_LOCK_MS,
   RedisSessionStore,
   type SessionStore,
 } from "../../src/lib/server/session-store";
 import { OidcStore, accessTokenFor } from "../../src/lib/server/oidc-session";
+import { randomToken } from "../../src/lib/server/oidc";
+import { runScript } from "./redis-scripts";
 
 const claims = {
   iss: "i",
@@ -88,7 +91,7 @@ describe("RESP", () => {
   });
 });
 
-/** A fake Redis: GET, SET (EX/XX/KEEPTTL), GETDEL, DEL, AUTH, SELECT, with a clock the test moves. */
+/** A fake Redis: GET, SET (EX/PX/NX/XX/KEEPTTL), EVAL of the store's own scripts, GETDEL, DEL, AUTH, SELECT, with a clock the test moves. */
 async function fakeRedis(requirePassword?: string) {
   const data = new Map<string, { v: string; exp: number | null }>();
   const clock = { now: 1_000_000 };
@@ -182,12 +185,26 @@ async function fakeRedis(requirePassword?: string) {
         const opts = a.slice(3).map((x) => x.toUpperCase());
         const existing = live(a[1]!);
         if (opts.includes("XX") && !existing) return "$-1\r\n";
+        if (opts.includes("NX") && existing) return "$-1\r\n";
         let exp: number | null = null;
         const ex = opts.indexOf("EX");
+        const px = opts.indexOf("PX");
         if (ex >= 0) exp = clock.now + Number(a[3 + ex + 1]) * 1000;
+        else if (px >= 0) exp = clock.now + Number(a[3 + px + 1]);
         else if (opts.includes("KEEPTTL") && existing) exp = existing.exp;
         data.set(a[1]!, { v: a[2]!, exp });
         return "+OK\r\n";
+      }
+      if (cmd === "EVAL") {
+        const n = runScript(
+          {
+            get: (k) => live(k)?.v,
+            put: (k, v) => data.set(k, { v, exp: live(k)?.exp ?? null }),
+            del: (k) => data.delete(k),
+          },
+          a.slice(1),
+        );
+        return `:${n}\r\n`;
       }
       return `-ERR unknown command ${cmd}\r\n`;
     }
@@ -268,13 +285,48 @@ function behaves(
         name: "Ada",
         roles: ["Portfolio.Editor"],
       });
-      s.accessToken = "new";
-      await store.save(s);
+      expect(
+        await store.save({ ...s, accessToken: "new", revision: 1 }, 0),
+      ).toBe(true);
       expect((await store.get(s.id))?.accessToken).toBe("new");
       await store.delete(s.id);
       expect(await store.get(s.id)).toBeNull();
       expect(await store.get("not-a-real-id-not-a-real-id")).toBeNull();
       expect(await store.get(null)).toBeNull();
+      done?.();
+    });
+
+    it("neither overwrites nor ends a newer token generation (PR-5)", async () => {
+      const { store, done } = await make();
+      const s = await store.createSession({
+        accessToken: "first",
+        refreshToken: "r1",
+        sessionSeconds: 3600,
+        claims,
+      });
+      const tokens = async () => {
+        const now = await store.get(s.id);
+        return [now?.accessToken, now?.refreshToken, now?.revision];
+      };
+      const second = {
+        ...s,
+        accessToken: "second",
+        refreshToken: "r2",
+        revision: 1,
+      };
+      expect(await store.save(second, 0)).toBe(true);
+      // A refresh that also started from generation 0 ends later.
+      expect(
+        await store.save({ ...s, accessToken: "stale", revision: 1 }, 0),
+      ).toBe(false);
+      expect(await store.deleteIfUnchanged(s.id, 0)).toBe(false);
+      expect(await tokens()).toEqual(["second", "r2", 1]);
+      expect(await store.deleteIfUnchanged(s.id, 1)).toBe(true);
+      expect(await store.get(s.id)).toBeNull();
+      // Nothing brings an ended session back.
+      expect(await store.save({ ...second, revision: 2 }, 1)).toBe(false);
+      expect(await store.deleteIfUnchanged(s.id, 1)).toBe(false);
+      expect(await store.get(s.id)).toBeNull();
       done?.();
     });
 
@@ -338,7 +390,127 @@ behaves("RedisSessionStore against a fake server", async () => {
   };
 });
 
+/** Several replicas over one Redis. `connect` opens a store of its own, as each replica has. */
+function acrossReplicas(
+  name: string,
+  connect: () => Promise<{
+    open: () => { store: RedisSessionStore; close: () => void };
+    end: () => void;
+  }>,
+) {
+  describe(name, () => {
+    const meta = {
+      issuer: "i",
+      authorization_endpoint: "a",
+      token_endpoint: "http://idp/token",
+      jwks_uri: "j",
+    };
+    const cfg = { issuer: "i", clientId: "c", scopes: "openid" };
+
+    it("shares one refresh among the callers of every replica (PR-5)", async () => {
+      const { open, end } = await connect();
+      const replicas = [];
+      for (let i = 0; i < 3; i++) {
+        // A module of its own, as a process has: the refreshes shared inside one process are kept there.
+        vi.resetModules();
+        const mod = await import("../../src/lib/server/oidc-session");
+        replicas.push({ ...open(), accessTokenFor: mod.accessTokenFor });
+      }
+      const s = await replicas[0]!.store.createSession({
+        accessToken: "old",
+        refreshToken: "r1",
+        expiresInSeconds: 10,
+        sessionSeconds: 3600,
+        claims,
+      });
+      const spent: string[] = [];
+      const fetchFn = (async (_url: string, init: RequestInit) => {
+        const used = (init.body as URLSearchParams).get("refresh_token")!;
+        const again = spent.includes(used);
+        spent.push(used);
+        await new Promise((r) => setTimeout(r, 150));
+        // A provider that rotates: a refresh token works once.
+        if (again) return new Response("reused", { status: 400 });
+        return new Response(
+          JSON.stringify({
+            access_token: "fresh",
+            refresh_token: "r2",
+            expires_in: 3600,
+          }),
+        );
+      }) as unknown as typeof fetch;
+      const tokens = await Promise.all(
+        replicas.flatMap((r) =>
+          [0, 1].map(async () =>
+            r.accessTokenFor(r.store, (await r.store.get(s.id))!, {
+              fetchFn,
+              cfg,
+              meta,
+            }),
+          ),
+        ),
+      );
+      expect(new Set(replicas.map((r) => r.accessTokenFor)).size).toBe(3);
+      expect(spent).toEqual(["r1"]);
+      expect(tokens).toEqual(Array(6).fill("fresh"));
+      const kept = await replicas[2]!.store.get(s.id);
+      expect([kept?.refreshToken, kept?.revision]).toEqual(["r2", 1]);
+      await replicas[0]!.store.delete(s.id);
+      for (const r of replicas) r.close();
+      end();
+    });
+
+    it("lets one replica at a time refresh a session, and each free only its own turn", async () => {
+      const { open, end } = await connect();
+      const [a, b] = [open(), open()];
+      // Random, so that a run that died cannot hold up the next one in a real Redis.
+      const [id, other] = [randomToken(32), randomToken(32)];
+      const first = await a.store.lockRefresh(id);
+      expect(first).not.toBeNull();
+      expect(await b.store.lockRefresh(id)).toBeNull();
+      const free = await b.store.lockRefresh(other);
+      expect(free).not.toBeNull();
+      await first!();
+      const second = await b.store.lockRefresh(id);
+      expect(second).not.toBeNull();
+      await first!(); // late: the turn is b's now
+      expect(await a.store.lockRefresh(id)).toBeNull();
+      await second!();
+      await free!();
+      a.close();
+      b.close();
+      end();
+    });
+  });
+}
+
+acrossReplicas("replicas over a fake Redis", async () => {
+  const fake = await fakeRedis();
+  fake.clock.now = Date.now();
+  return {
+    open: () => {
+      const c = new RedisClient({ url: `redis://127.0.0.1:${fake.port}` });
+      return { store: new RedisSessionStore(c), close: () => c.close() };
+    },
+    end: () => fake.close(),
+  };
+});
+
 describe("the Redis store, details", () => {
+  it("lets another replica refresh once the lock of one that died lapses", async () => {
+    const fake = await fakeRedis();
+    const client = new RedisClient({ url: `redis://127.0.0.1:${fake.port}` });
+    const store = new RedisSessionStore(client, () => fake.clock.now);
+    const id = "D".repeat(43);
+    expect(await store.lockRefresh(id)).not.toBeNull();
+    fake.clock.now += REFRESH_LOCK_MS - 1;
+    expect(await store.lockRefresh(id)).toBeNull();
+    fake.clock.now += 1;
+    expect(await store.lockRefresh(id)).not.toBeNull();
+    client.close();
+    fake.close();
+  });
+
   it("keeps the same expiry when it marks a session used, and does not write on every request", async () => {
     const fake = await fakeRedis();
     const client = new RedisClient({ url: `redis://127.0.0.1:${fake.port}` });
@@ -518,7 +690,7 @@ describe("the Redis store refuses what it did not write", () => {
     });
     await store.delete(s.id);
     s.accessToken = "late";
-    await store.save(s); // SET ... XX: a no-op when the key is gone
+    expect(await store.save(s, 0)).toBe(false);
     expect(await store.get(s.id)).toBeNull();
     client.close();
     fake.close();
@@ -537,4 +709,26 @@ describe.skipIf(!REAL)("against a real Redis (REDIS_TEST_URL)", () => {
       done: () => client.close(),
     };
   });
+  it("keeps the session's end when it stores refreshed tokens", async () => {
+    const client = new RedisClient({ url: REAL! });
+    const store = new RedisSessionStore(client);
+    const s = await store.createSession({
+      accessToken: "at",
+      sessionSeconds: 3600,
+      claims,
+    });
+    expect(await store.save({ ...s, revision: 1 }, 0)).toBe(true);
+    const ttl = await client.command("TTL", `ppm:sess:${s.id}`);
+    expect(ttl).toBeGreaterThan(3500);
+    expect(ttl).toBeLessThanOrEqual(3600);
+    await store.delete(s.id);
+    client.close();
+  });
+  acrossReplicas("replicas over a real Redis", async () => ({
+    open: () => {
+      const c = new RedisClient({ url: REAL! });
+      return { store: new RedisSessionStore(c), close: () => c.close() };
+    },
+    end: () => {},
+  }));
 });

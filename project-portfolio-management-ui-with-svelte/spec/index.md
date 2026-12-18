@@ -576,6 +576,12 @@ choice against them.
     (`PROJECT_PORTFOLIO_MANAGEMENT_REQUIRE_AUTH`, on by default since HD-3). Per
     `../../../agents/share/authentication-sessions.md`.
 
+    **One refresh per token generation (PR-5).** With direct OpenID Connect, requests that need a new access token at the same
+    time share one refresh, also across replicas that share Redis: a provider that rotates refresh tokens takes each only once.
+    One replica holds a lock that lapses after 20 seconds, and the provider has 10 to answer. A refresh stores its tokens, or
+    ends the session after a failure, only if the session still holds the generation it started from; a session signed out
+    meanwhile stays ended.
+
     **Local HTTP is an explicit opt-in (RE-32).** The session and sign-in cookies are always `__Host-`, `Secure` and `HttpOnly`.
     There is one exception, and it is never a default. It applies only when **all three** hold: the environment is
     *explicitly* local (a setting `PPM_ENV` equal to `local`; unset, empty or any other value is not local), a second,

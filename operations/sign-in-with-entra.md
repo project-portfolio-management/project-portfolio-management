@@ -121,7 +121,7 @@ stays enforced; a service with enforcement on and no verifier refuses to start.
 | `OIDC_CLIENT_ID` | `mxi-web` |
 | `OIDC_IDP_HINT` | `entra` (skips Keycloak's own chooser and goes straight to Entra) |
 | `OIDC_SESSION_HOURS` | `8` (hard limit; the access token is refreshed inside it) |
-| `OIDC_SESSION_STORE`, `REDIS_URL` | `memory` (default): sessions live in the front-end process, so run one replica or use sticky sessions, and a restart signs everyone out. `redis`: sessions live in Redis (`REDIS_URL=rediss://:password@host:6379/0`), so any replica serves any request and a restart signs nobody out. **Sessions hold the identity provider's tokens: use `rediss://` and a password, and keep Redis off the public network** (the server warns about a non-local `redis://`). If Redis is unreachable people appear signed out and cannot sign in; it is a dependency of sign-in. Starting a sign-in is capped at 600 a minute for the whole deployment |
+| `OIDC_SESSION_STORE`, `REDIS_URL` | `memory` (default): sessions live in the front-end process, so run one replica or use sticky sessions, and a restart signs everyone out. `redis`: sessions live in Redis (`REDIS_URL=rediss://:password@host:6379/0`), so any replica serves any request and a restart signs nobody out. **Sessions hold the identity provider's tokens: use `rediss://` and a password, and keep Redis off the public network** (the server warns about a non-local `redis://`). If Redis is unreachable people appear signed out and cannot sign in; it is a dependency of sign-in. The Redis user must be allowed `EVAL` (the store's scripts compare a session before they change it); no cluster mode. Starting a sign-in is capped at 600 a minute for the whole deployment |
 | `OIDC_IDLE_MINUTES` | `30`: sign out after this long without a request (sliding); `0` turns it off. The person lands on the sign-in page with a sentence saying why |
 | `OIDC_END_SESSION` | `true` to also end the Keycloak session on sign-out (register the post-logout address in Keycloak first) |
 | `OIDC_REDIRECT_URI` | only if the public address differs from what the server sees behind a proxy |
@@ -144,9 +144,10 @@ through the same-origin proxy, which adds the access token as the bearer and
 refreshes it shortly before it expires; if it cannot be refreshed the person is
 signed out.
 
-**Limit.** Sessions are held in the front-end process's memory. A restart signs
-people out (one click to sign back in), and several front-end instances need
-sticky sessions or a shared store.
+**Limit.** By default sessions are held in the front-end process's memory. A
+restart signs people out (one click to sign back in), and several front-end
+instances need sticky sessions or the shared store (`OIDC_SESSION_STORE=redis`),
+where they also share one token refresh per session.
 
 ## Why not Entra directly
 
@@ -162,7 +163,7 @@ you need that, it is a new feature, not a setting.
 | Test | Proves | Run |
 |---|---|---|
 | `tests/e2e/oidc-signin.spec.ts` (7 browser tests, mock Entra-compatible provider and API) | the whole round trip signs the person in with PKCE; tokens never reach the browser; a short-lived token is refreshed; cancelling shows a sentence; a person from another tenant, a forged `state` and a replayed code are refused; sign-out ends the session here and at the provider; the page passes the WCAG 2.2 AA audit | `pnpm exec playwright test tests/e2e/oidc-signin.spec.ts` |
-| `tests/unit/oidc.test.ts` (38 tests) | ID-token validation (signature, algorithm confusion, issuer, audience, nonce, expiry, tenant), PKCE, discovery checks, safe return paths, the session store and refresh | `pnpm exec vitest run tests/unit/oidc.test.ts` |
+| `tests/unit/oidc.test.ts` | ID-token validation (signature, algorithm confusion, issuer, audience, nonce, expiry, tenant), PKCE, discovery checks, safe return paths, the session store and refresh | `pnpm exec vitest run tests/unit/oidc.test.ts` |
 | `tests/keycloak_entra_broker.rs` (real Keycloak in a container, mock Entra) | Entra sign-in **through a real Keycloak** ends in an access token that the real API guard accepts, with Entra's `Portfolio.Editor` role mapped to write access, a person without a role read-only, PKCE enforced on the provider leg, and a tampered token refused | `cargo test --features keycloak --test keycloak_entra_broker -- --ignored` (needs Podman; see the test's header) |
 
 **Not tested against real Entra.** The provider in the tests follows Entra's

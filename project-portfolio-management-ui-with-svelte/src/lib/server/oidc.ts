@@ -305,6 +305,9 @@ export function verifyIdToken(
   return claims;
 }
 
+/** How long the provider may take to answer at its token endpoint. */
+export const TOKEN_REQUEST_TIMEOUT_MS = 10_000;
+
 async function tokenRequest(
   fetchFn: FetchFn,
   meta: ProviderMetadata,
@@ -322,6 +325,7 @@ async function tokenRequest(
         accept: "application/json",
       },
       body,
+      signal: AbortSignal.timeout(TOKEN_REQUEST_TIMEOUT_MS),
     });
   } catch {
     throw new OidcError(

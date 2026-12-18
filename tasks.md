@@ -4295,11 +4295,15 @@ until PR-1 is done.
   starts cannot set two identities; the Compose default `local-stack` no longer gives two installations one name. Cover an upgrade
   from an unmarked database and the rename path, and two disposable customer fixtures.
   **Checked by reading code, 2026-12-04:** partly built in `781c93c3`. **Left:** a concurrent first-start test, an upgrade from an unmarked database, two customer fixtures, `compose.yaml` still defaults to `local-stack`, and `operations/` does not describe `deployment_rename`.
-- [ ] **PR-5 (M) — One session refresh per token generation (P1 for direct OIDC).** In `src/lib/server/oidc-session.ts` and
+- [x] **PR-5 (M) — One session refresh per token generation (P1 for direct OIDC).** In `src/lib/server/oidc-session.ts` and
   `session-store.ts`: simultaneous callers (also across two replicas on Redis) share one refresh; idle touches change activity
   metadata only; a stale completion cannot overwrite or delete a newer session. **Check:**
   `pnpm exec vitest run tests/unit/oidc.test.ts tests/unit/session-store.test.ts`, with and without Redis.
   **Checked by reading code, 2026-12-04:** partly built in `fdd8b6e4` (one refresh per process, a revision counter, a separate idle-touch key). **Left:** across replicas there is no lock, `save` is `SET XX` rather than compare-and-set, and a losing replica that fails first deletes the session.
+  **Done 2026-12-18:** a lock per session in Redis, and compare-and-set scripts for storing and ending one (UI spec, item 15).
+- [ ] **PR-10 (S, UI) — A provider that cannot answer for now signs people out** (seen in PR-5, older than it). Any failed refresh ends the web
+  session, also no answer, `429` or `5xx`; the mobile apps keep the session then (AU-26, `spec/mobile-apps.md`). **Acceptance:** only a refusal
+  ends it; otherwise the request is answered as unavailable and the next one tries again, with a test for each kind of answer.
 - [ ] **PR-8 (M) — One signed-in workflow against the real API (P2).** A CI browser test signs in with a deterministic issuer,
   opens a seeded plan, changes a risk with a reason, reloads and sees the persisted history; an identity outside a private plan
   cannot. Disposable PostgreSQL, normal authorization. Also: the risk-history endpoint returns bounded pages (older entries

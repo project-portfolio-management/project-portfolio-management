@@ -17,6 +17,7 @@ import {
   type OidcSession,
   TX_TTL_MS,
 } from "./oidc-session";
+import { randomToken } from "./oidc";
 import { RedisClient } from "./resp";
 
 export interface SessionStore {
@@ -29,9 +30,19 @@ export interface SessionStore {
   createSession(p: NewSession): Promise<OidcSession>;
   /** The live session for a cookie value (and mark it used), or `null`. */
   get(id: string | null | undefined): Promise<OidcSession | null>;
-  /** Write a changed session back (refreshed tokens). */
-  save(session: OidcSession): Promise<void>;
+  /**
+   * Write refreshed tokens back, only over the token generation they were made from (`revision`; none
+   * counts as 0). `false`: the session ended, or a newer generation is stored, and nothing was written.
+   */
+  save(session: OidcSession, overRevision: number): Promise<boolean>;
   delete(id: string | null | undefined): Promise<void>;
+  /** End the session only if it still holds this token generation; `false` if it does not. */
+  deleteIfUnchanged(id: string, revision: number): Promise<boolean>;
+  /**
+   * Take the right to refresh this session's tokens, among every replica that shares the store.
+   * Returns what gives it back, or `null` while another holds it. It lapses after `REFRESH_LOCK_MS`.
+   */
+  lockRefresh(id: string): Promise<(() => Promise<void>) | null>;
   /** Whether this session id ended because it was idle; asking forgets it. */
   endedIdle(id: string | null | undefined): Promise<boolean>;
   /** Idle seconds before sign-out; `0` turns the idle timeout off. */
@@ -56,11 +67,20 @@ export class MemorySessionStore implements SessionStore {
   async get(id: string | null | undefined): Promise<OidcSession | null> {
     return this.inner.get(id);
   }
-  async save(): Promise<void> {
-    // The session object is the stored one.
+  async save(session: OidcSession, overRevision: number): Promise<boolean> {
+    return this.inner.replace(session, overRevision);
   }
   async delete(id: string | null | undefined): Promise<void> {
     this.inner.delete(id);
+  }
+  async deleteIfUnchanged(id: string, revision: number): Promise<boolean> {
+    if (this.inner.revisionOf(id) !== revision) return false;
+    this.inner.delete(id);
+    return true;
+  }
+  async lockRefresh(): Promise<() => Promise<void>> {
+    // One process holds these sessions, and `accessTokenFor` already shares one refresh inside it.
+    return async () => {};
   }
   async endedIdle(id: string | null | undefined): Promise<boolean> {
     return this.inner.endedIdle(id);
@@ -78,6 +98,32 @@ const KEY = {
   tx: "ppm:tx:",
   idle: "ppm:idle:",
   rate: "ppm:txrate:",
+  refresh: "ppm:refresh:",
+} as const;
+
+/**
+ * How long one replica may hold the right to refresh a session. Longer than a refresh can take: the
+ * provider has `TOKEN_REQUEST_TIMEOUT_MS` (10 s) and each Redis command 3 s.
+ */
+export const REFRESH_LOCK_MS = 20_000;
+
+/**
+ * Scripts, because Redis runs each as one step: between a separate read and write another replica
+ * could store newer tokens. Each touches one key. A session without a `revision` is generation 0.
+ */
+export const SCRIPT = {
+  /** KEYS[1] session; ARGV[1] the new session, ARGV[2] the generation it replaces. */
+  save: `local raw = redis.call('GET', KEYS[1])
+if not raw or (cjson.decode(raw).revision or 0) ~= tonumber(ARGV[2]) then return 0 end
+redis.call('SET', KEYS[1], ARGV[1], 'KEEPTTL')
+return 1`,
+  /** KEYS[1] session; ARGV[1] the generation it must still hold. */
+  deleteIfUnchanged: `local raw = redis.call('GET', KEYS[1])
+if not raw or (cjson.decode(raw).revision or 0) ~= tonumber(ARGV[1]) then return 0 end
+return redis.call('DEL', KEYS[1])`,
+  /** KEYS[1] lock; ARGV[1] the holder. A holder whose lock lapsed must not free the next one's. */
+  unlock: `if redis.call('GET', KEYS[1]) ~= ARGV[1] then return 0 end
+return redis.call('DEL', KEYS[1])`,
 } as const;
 
 /** Random identifiers made by `randomToken` (base64url). Anything else is not one of ours. */
@@ -234,15 +280,54 @@ export class RedisSessionStore implements SessionStore {
     return s;
   }
 
-  async save(session: OidcSession): Promise<void> {
+  async save(session: OidcSession, overRevision: number): Promise<boolean> {
     if (!TOKEN.test(session.id)) throw new Error("not a session id");
-    await this.redis.command(
-      "SET",
+    const done = await this.redis.command(
+      "EVAL",
+      SCRIPT.save,
+      1,
       KEY.session + session.id,
       JSON.stringify(session),
-      "XX",
-      "KEEPTTL",
+      overRevision,
     );
+    return done === 1;
+  }
+
+  async deleteIfUnchanged(id: string, revision: number): Promise<boolean> {
+    if (!TOKEN.test(id)) return false;
+    const done = await this.redis.command(
+      "EVAL",
+      SCRIPT.deleteIfUnchanged,
+      1,
+      KEY.session + id,
+      revision,
+    );
+    if (done !== 1) return false;
+    await this.redis.command("DEL", KEY.seen + id);
+    return true;
+  }
+
+  async lockRefresh(id: string): Promise<(() => Promise<void>) | null> {
+    if (!TOKEN.test(id)) throw new Error("not a session id");
+    const key = KEY.refresh + id;
+    const holder = randomToken(16);
+    const got = await this.redis.command(
+      "SET",
+      key,
+      holder,
+      "NX",
+      "PX",
+      REFRESH_LOCK_MS,
+    );
+    if (got !== "OK") return null;
+    return async () => {
+      try {
+        await this.redis.command("EVAL", SCRIPT.unlock, 1, key, holder);
+      } catch (e) {
+        // It lapses by itself.
+        console.error(`session refresh unlock failed: ${(e as Error).message}`);
+      }
+    };
   }
 
   async delete(id: string | null | undefined): Promise<void> {

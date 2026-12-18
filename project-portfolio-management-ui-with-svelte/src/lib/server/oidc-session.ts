@@ -182,6 +182,20 @@ export class OidcStore {
     if (id) this.sessions.delete(id);
   }
 
+  /** The token generation stored for this session, or `null` if it has ended. */
+  revisionOf(id: string): number | null {
+    const s = this.sessions.get(id);
+    return s ? (s.revision ?? 0) : null;
+  }
+
+  /** Put new tokens in the stored session, if it still holds generation `overRevision`. */
+  replace(session: OidcSession, overRevision: number): boolean {
+    const s = this.sessions.get(session.id);
+    if (!s || (s.revision ?? 0) !== overRevision) return false;
+    syncSession(s, session);
+    return true;
+  }
+
   get size(): number {
     return this.sessions.size;
   }
@@ -208,11 +222,17 @@ function syncSession(target: OidcSession, source: OidcSession): void {
   target.revision = source.revision;
 }
 
+/** How often, and how many times, a replica looks again while another one refreshes: past `REFRESH_LOCK_MS`. */
+const REFRESH_POLL_MS = 100;
+const REFRESH_POLLS = 250;
+
 /**
  * A usable access token for the session, refreshing it when it is about to
- * expire. Simultaneous callers for the same session share one refresh; a stale
- * refresh failure never deletes a session that another replica already refreshed;
- * and signing out during a refresh prevents resurrecting the deleted session.
+ * expire. Simultaneous callers for the same session share one refresh, also
+ * across the replicas that share the store, because a provider that rotates
+ * refresh tokens takes each only once. What a refresh writes or ends is the
+ * token generation it started from, never a newer one, and a session that was
+ * signed out meanwhile stays ended (PR-5). `null`: there is no usable token.
  */
 export async function accessTokenFor(
   store: SessionStore,
@@ -225,8 +245,9 @@ export async function accessTokenFor(
   },
 ): Promise<string | null> {
   const nowFn = deps.now ?? Date.now;
-  if (session.accessExpiresAt - REFRESH_MARGIN_MS > nowFn())
-    return session.accessToken;
+  const fresh = (s: OidcSession) =>
+    s.accessExpiresAt - REFRESH_MARGIN_MS > nowFn();
+  if (fresh(session)) return session.accessToken;
 
   const existing = inFlightRefreshes.get(session.id);
   if (existing) {
@@ -238,58 +259,72 @@ export async function accessTokenFor(
     return token;
   }
 
-  const run = (async (): Promise<string | null> => {
-    // Re-read from the shared store first: the user may have signed out, or another
-    // replica may already have refreshed the tokens since this request started.
+  /** The token another replica stored meanwhile, if there is one that still works. */
+  const stored = async (): Promise<string | null> => {
+    const latest = await store.get(session.id);
+    if (!latest || latest.accessExpiresAt <= nowFn()) return null;
+    syncSession(session, latest);
+    return latest.accessToken;
+  };
+
+  /** Refresh, holding the lock. */
+  const refresh = async (): Promise<string | null> => {
+    // Read again: the person may have signed out, or another replica refreshed before the lock was free.
     const current = await store.get(session.id);
     if (!current) return null;
-    if (current.accessExpiresAt - REFRESH_MARGIN_MS > nowFn()) {
+    if (fresh(current)) {
       syncSession(session, current);
       return current.accessToken;
     }
+    const revision = current.revision ?? 0;
     if (!current.refreshToken) {
-      await store.delete(session.id);
+      await store.deleteIfUnchanged(session.id, revision);
       return null;
     }
-    const baseRevision = current.revision ?? 0;
-    const usedRefresh = current.refreshToken;
+    let t;
     try {
-      const t = await refreshTokens(
+      t = await refreshTokens(
         deps.fetchFn,
         deps.meta,
         deps.cfg,
-        usedRefresh,
+        current.refreshToken,
       );
-      // Confirm the session was neither deleted (logout) nor already advanced while in flight.
-      const after = await store.get(session.id);
-      if (!after) return null;
-      if ((after.revision ?? 0) > baseRevision) {
-        syncSession(session, after);
-        return after.accessToken;
-      }
-      const refreshedAt = nowFn();
-      const ttlSeconds = Math.max(1, t.expires_in ?? 300);
-      after.accessToken = t.access_token;
-      if (t.refresh_token) after.refreshToken = t.refresh_token;
-      after.accessExpiresAt = refreshedAt + ttlSeconds * 1000;
-      after.revision = baseRevision + 1;
-      await store.save(after);
-      syncSession(session, after);
-      return after.accessToken;
     } catch {
-      // Another replica may have rotated the refresh token concurrently and saved a newer generation.
-      const latest = await store.get(session.id);
-      if (
-        latest &&
-        ((latest.revision ?? 0) > baseRevision ||
-          latest.refreshToken !== usedRefresh)
-      ) {
-        syncSession(session, latest);
-        if (latest.accessExpiresAt > nowFn()) return latest.accessToken;
-      }
-      await store.delete(session.id);
-      return null;
+      return (await store.deleteIfUnchanged(session.id, revision))
+        ? null
+        : stored();
     }
+    const next: OidcSession = {
+      ...current,
+      accessToken: t.access_token,
+      refreshToken: t.refresh_token || current.refreshToken,
+      accessExpiresAt: nowFn() + Math.max(1, t.expires_in ?? 300) * 1000,
+      revision: revision + 1,
+    };
+    if (!(await store.save(next, revision))) return stored();
+    syncSession(session, next);
+    return next.accessToken;
+  };
+
+  const run = (async (): Promise<string | null> => {
+    for (let i = 0; i < REFRESH_POLLS; i++) {
+      const unlock = await store.lockRefresh(session.id);
+      if (unlock) {
+        try {
+          return await refresh();
+        } finally {
+          await unlock();
+        }
+      }
+      await new Promise((r) => setTimeout(r, REFRESH_POLL_MS));
+      const latest = await store.get(session.id);
+      if (!latest) return null;
+      if (fresh(latest)) {
+        syncSession(session, latest);
+        return latest.accessToken;
+      }
+    }
+    return null;
   })();
 
   inFlightRefreshes.set(session.id, run);

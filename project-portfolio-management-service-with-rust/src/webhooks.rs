@@ -906,7 +906,8 @@ impl Backlog {
             return 0;
         }
         let capacity = usize::try_from(self.capacity).unwrap_or(usize::MAX);
-        let left = capacity.saturating_sub(self.places.available_permits());
+        // Never more free places than places, so the difference exists.
+        let left = capacity.abs_diff(self.places.available_permits());
         self.stop.send_replace(true);
         let recorded = tokio::time::timeout(RECORD_WAIT, self.places.acquire_many(self.capacity))
             .await

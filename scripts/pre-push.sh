@@ -12,8 +12,9 @@
 #         failure): the generated status block, OpenAPI bodies, llms files, both translation review exports, the
 #         site's content copy, the release gate's tests, the offline link check, the locale README.md links and, when rumdl is installed, the
 #         Markdown lint.
-#   rust  in the working tree: service and matcher fmt and clippy (-D warnings), the service workspace's lib tests,
-#         and, when cargo-deny is installed, its advisory check.
+#   rust  in the working tree: service and matcher fmt and clippy (-D warnings), the steps of CI's API job (its
+#         arithmetic rule, rustdoc, the lib tests and the DB-free integration tests), the fuzz lockfiles, and, when
+#         cargo-deny is installed, its advisory check.
 #   ui    in the working tree, when node_modules is installed: the UI's lint (prettier and eslint).
 # What it does not run: the database suites, Playwright, coverage, licences and bans, the container builds (CI's slow
 # jobs).
@@ -100,7 +101,10 @@ if has rust; then
   step "fuzz lockfiles" bash -c "for c in $api $matcher; do cargo metadata --locked --format-version 1 --manifest-path \$c/fuzz/Cargo.toml > /dev/null || exit 1; done"
   step "service fmt" bash -c "cd $api && cargo fmt --all --check"
   step "service clippy" bash -c "cd $api && cargo clippy --workspace --all-targets --all-features -- -D warnings"
+  step "service arithmetic (RCA-ENF-5)" bash -c "cd $api && ! grep -rnwE '(saturating|wrapping|overflowing)_[a-z0-9_]+' --include='*.rs' src domain/src datetime/src migration"
+  step "service docs" bash -c "cd $api && RUSTDOCFLAGS='-D warnings' cargo doc --workspace --no-deps --document-private-items"
   step "service lib tests" bash -c "cd $api && cargo test --workspace --lib"
+  step "service DB-free integration tests" bash -c "cd $api && cargo test --test main"
   step "matcher fmt" bash -c "cd $matcher && cargo fmt --check"
   step "matcher clippy" bash -c "cd $matcher && cargo clippy --all-targets --all-features -- -D warnings"
   if cargo deny --version >/dev/null 2>&1; then

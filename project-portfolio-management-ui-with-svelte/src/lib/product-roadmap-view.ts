@@ -572,6 +572,28 @@ export function translationInput(value: unknown): string {
   return value === null || value === undefined ? "" : String(value);
 }
 
+/** Whether two texts of one translated field say the same: spaces around them do not count, nor those after a tag's comma. */
+export function sameTranslation(field: string, a: string, b: string): boolean {
+  return field === "tags"
+    ? tagsOf(a).join(", ") === tagsOf(b).join(", ")
+    : a.trim() === b.trim();
+}
+
+/**
+ * What a form's fields hold with nothing typed in them: each as gathered (`now` differs from `read`), else as `sent`
+ * and not read back yet, else as read (RE-47).
+ */
+export function withSent<T extends object>(
+  now: T,
+  read: Partial<T>,
+  sent: Partial<T> | null | undefined,
+): T {
+  const kept = Object.entries(sent ?? {}).filter(
+    ([f]) => f in now && now[f as keyof T] === read[f as keyof T],
+  );
+  return { ...now, ...Object.fromEntries(kept) };
+}
+
 /** A record's fields by name, for reading its translatable sources without a cast. */
 export function fieldsOf(record: object): Record<string, unknown> {
   return Object.fromEntries(Object.entries(record));
@@ -603,7 +625,7 @@ export function translationChange(
       continue;
     const typed = (inputs[f] ?? "").trim();
     const before = translationInput(shown?.[f]?.value).trim();
-    if (typed === before) continue;
+    if (sameTranslation(f, typed, before)) continue;
     if (typed === "") {
       body[f] = "";
       continue;

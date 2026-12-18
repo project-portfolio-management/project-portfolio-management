@@ -42,6 +42,8 @@ import {
   isPublishedRefusal,
   publishNotes,
   typedSince,
+  sameTranslation,
+  withSent,
   overtakenFields,
   stillOvertaken,
   translationCount,
@@ -993,5 +995,25 @@ describe("moves, removals and translations in a change set (RE-37)", () => {
     expect(translationCount(gatherItem(p, tagged, { description: "E" }))).toBe(
       2,
     );
+  });
+});
+
+describe("what a form holds with nothing typed (RE-47)", () => {
+  it("takes the gathered value, else the one sent, else the one read", () => {
+    const read = { title: "A", vision: "V", slug: "s" };
+    const gathered = { ...read, title: "C" };
+    expect(withSent(gathered, read, { title: "B", vision: "W" })).toEqual({
+      title: "C",
+      vision: "W",
+      slug: "s",
+    });
+    expect(withSent(gathered, read, null)).toEqual(gathered);
+  });
+
+  it("reads a translation's text as the service stores it", () => {
+    expect(sameTranslation("tags", "x,y", "x, y")).toBe(true);
+    expect(sameTranslation("tags", "x,z", "x, y")).toBe(false);
+    expect(sameTranslation("title", "Waledi ", "Waledi")).toBe(true);
+    expect(sameTranslation("title", "a,b", "a, b")).toBe(false);
   });
 });

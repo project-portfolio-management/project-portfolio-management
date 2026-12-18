@@ -1,6 +1,6 @@
 // RE-13: what was typed into the plan form outlives an ended session, and leaving with changes not saved asks first.
-import { test, expect } from "./test";
-import { PID, stubPlansApi } from "./fixtures";
+import { test, expect, type Page } from "./test";
+import { PID, settle, stubPlansApi } from "./fixtures";
 
 test("a save refused because the session ended keeps what was typed and offers sign-in in a new tab", async ({
   page,
@@ -75,7 +75,8 @@ test("leaving by the command palette while a save is on its way asks, and the sa
     asked += 1;
     void d.dismiss();
   });
-  await page.goto("/en-001/plans/new", { waitUntil: "networkidle" });
+  await page.goto("/en-001/plans/new");
+  await settle(page);
   const name = page.locator("main form input[type=text]").first();
   await name.fill("Clinic move");
   const sent = page.waitForRequest(
@@ -93,4 +94,73 @@ test("leaving by the command palette while a save is on its way asks, and the sa
   answer();
   await expect(page).toHaveURL(new RegExp(`/plans/${PID}$`));
   expect(asked).toBe(1);
+});
+
+/** The new-plan page with a first save held until `answer` is called; what is written is kept in `sent`. */
+async function heldSave(page: Page) {
+  await stubPlansApi(page);
+  let answer = () => {};
+  const held = new Promise<void>((done) => (answer = done));
+  const sent: { method: string; body: { name: string } }[] = [];
+  await page.route(/\/api\/proxy\/api\/plans(\/[^/]+)?$/, async (route) => {
+    const r = route.request();
+    if (r.method() === "GET" && r.url().endsWith(PID))
+      return route.fulfill({ json: { name: "Clinic move" } });
+    if (r.method() === "GET") return route.fallback();
+    sent.push({ method: r.method(), body: r.postDataJSON() });
+    if (r.method() === "POST") await held;
+    return route.fulfill({ json: { pid: PID, name: "Clinic move" } });
+  });
+  await page.goto("/en-001/plans/new");
+  await settle(page);
+  const name = page.locator("main form input[type=text]").first();
+  await name.fill("Clinic move");
+  await page.locator("main form button[type=submit]").click();
+  await expect.poll(() => sent.length).toBe(1);
+  return { sent, name, answer: () => answer() };
+}
+
+test("text typed while a save is on its way asks before the page moves on, and saving again makes no second plan (RE-48)", async ({
+  page,
+}) => {
+  const { sent, name, answer } = await heldSave(page);
+  let asked = 0;
+  page.on("dialog", (d) => {
+    asked += 1;
+    void d.dismiss();
+  });
+  await name.fill("Clinic move, phase 2");
+  answer();
+  await expect.poll(() => asked).toBe(1);
+  await expect(name).toHaveValue("Clinic move, phase 2");
+  const save = page.locator("main form button[type=submit]");
+  await expect(save).toBeEnabled();
+  await save.click();
+  await expect(page).toHaveURL(new RegExp(`/plans/${PID}$`));
+  expect(sent.map((s) => [s.method, s.body.name])).toEqual([
+    ["POST", "Clinic move"],
+    ["PUT", "Clinic move, phase 2"],
+  ]);
+  expect(asked).toBe(1);
+});
+
+test("a save that ends after the person left does not pull them back (RE-48)", async ({
+  page,
+}) => {
+  const { answer } = await heldSave(page);
+  page.on("dialog", (d) => void d.accept());
+  await page.evaluate(() =>
+    document.querySelector<HTMLAnchorElement>('a[href$="/me"]')?.click(),
+  );
+  await expect(page).toHaveURL(/\/me$/);
+  const answered = page.waitForResponse(
+    (r) => r.request().method() === "POST" && r.url().endsWith("/api/plans"),
+  );
+  answer();
+  await answered;
+  // Being pulled back would show the plan's address within this time.
+  await expect(
+    page.waitForURL(new RegExp(`/plans/${PID}$`), { timeout: 3000 }),
+  ).rejects.toThrow();
+  await expect(page).toHaveURL(/\/me$/);
 });

@@ -87,6 +87,13 @@
   // RE-13: what was typed stays in memory through an ended session; leaving with changes not saved asks first.
   let changed = $state(false);
   let saved = $state(false);
+  /** Counts the edits, so those made while a save is on its way are told from what it sent. */
+  let edits = 0;
+  function edited() {
+    edits += 1;
+    changed = true;
+    saved = false;
+  }
   let sessionEnded = $state(false);
 
   beforeNavigate(({ cancel, type }) => {
@@ -147,6 +154,7 @@
   }
   function removeIdentifier(i: number) {
     identifiers = identifiers.filter((_, idx) => idx !== i);
+    edited();
   }
 
   // A list the operator did not touch is sent as it was: joining and splitting would break a value with a comma.
@@ -211,9 +219,20 @@
     // Taken now: the props follow the page to another plan while this save is on its way.
     const readAgain = onconflict;
     try {
-      const done = () => (saved = true);
-      await onsubmit(build(), done);
+      const record = build();
+      const at = edits;
+      const done = () => {
+        if (edits === at) saved = true;
+      };
+      await onsubmit(record, done);
       done();
+      if (edits !== at) {
+        // Typed since it was sent, and the person chose to stay: go on from what was saved, with that text over it.
+        backing = record;
+        shown = listTexts(record);
+        const latest = await readAgain?.().catch(() => null);
+        if (latest) rebaseOn(latest);
+      }
     } catch (err) {
       sessionEnded = isSessionEnded(err);
       let reason = sessionEnded
@@ -246,10 +265,7 @@
 <form
   class="stack"
   onsubmit={handleSubmit}
-  oninput={() => {
-    changed = true;
-    saved = false;
-  }}
+  oninput={edited}
 >
   <label>
     {t("form.title")}<input type="text" bind:value={name} required />

@@ -1617,6 +1617,44 @@ test("discarding gathered edits does not forget what was saved and not read back
   expect(asked).toBe(0);
 });
 
+test("a field typed back while its save was on its way is sent, though the page could not be read again (RE-47)", async ({
+  page,
+}) => {
+  const sent = await stub(page, { rereadFails: true });
+  let answer = () => {};
+  const held = new Promise<void>((done) => (answer = done));
+  await page.route(/\/roadmap\/items\/b$/, async (route) => {
+    await held;
+    await route.fallback();
+  });
+  await page.goto(`/en-001/plans/${PID}/roadmap`);
+  await settle(page);
+  await page
+    .getByTestId("placement-now")
+    .getByRole("listitem")
+    .filter({ hasText: "Wallets" })
+    .first()
+    .getByRole("button", { name: "Change" })
+    .click();
+  const form = page.getByRole("form", { name: /^Change “Wallets/ });
+  const save = form.getByRole("button", { name: "Save the item" });
+  const asked = page.waitForRequest(/\/roadmap\/items\/b$/);
+  await form.getByLabel(/^Title/).fill("Wallets and cards");
+  await save.click();
+  await asked;
+  await form.getByLabel(/^Title/).fill("Wallets");
+  answer();
+  await expect(
+    page.getByRole("button", { name: "Reload the roadmap" }),
+  ).toBeVisible();
+  await save.click();
+  await expect(form).toHaveCount(0);
+  expect(sent.map((s) => s.body)).toEqual([
+    { title: "Wallets and cards" },
+    { title: "Wallets" },
+  ]);
+});
+
 /** Discard the gathered edits, saying yes to the question. */
 async function discardGathered(page: Page) {
   const pending = page.getByTestId("pending");

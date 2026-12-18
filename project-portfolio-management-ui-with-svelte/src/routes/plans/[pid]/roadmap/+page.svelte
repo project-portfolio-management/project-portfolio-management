@@ -49,6 +49,8 @@
     dropNew,
     restoreItem,
     clashesOf,
+    sameTranslation,
+    withSent,
     hasChoice,
     isDropped,
     isPublishedRefusal,
@@ -219,19 +221,11 @@
     unsent(form, formBase()) ||
     typedTranslation(sentTranslationsNow());
   /** The form with nothing typed in it: each field as gathered, else as sent and not read back, else as read (RE-47). */
-  function formBase(): RoadmapForm {
-    const now = roadmapFormOf(shown);
-    const read = roadmapFormOf(roadmap);
-    const kept = Object.entries(sentForm ?? {}).filter(([f]) => now[f as keyof RoadmapForm] === read[f as keyof RoadmapForm]);
-    return { ...now, ...Object.fromEntries(kept) };
-  }
+  const formBase = (): RoadmapForm => withSent(roadmapFormOf(shown), roadmapFormOf(roadmap), sentForm);
   /** The translation inputs with nothing typed in them, for the roadmap `at` some gathered edits; as `formBase`. */
   function translationBase(at: ProductRoadmap): typeof trInputs {
-    const now = translationInputs(at);
     const read = roadmap ? translationInputs(roadmap) : {};
-    for (const [key, sent] of Object.entries(sentTranslations))
-      for (const [f, text] of Object.entries(now[key] ?? {})) if (text === (read[key]?.[f] ?? "")) now[key]![f] = sent[f] ?? text;
-    return now;
+    return Object.fromEntries(Object.entries(translationInputs(at)).map(([key, now]) => [key, withSent(now, read[key] ?? {}, sentTranslations[key])]));
   }
   /** Of the records whose translation was sent and not read back, what their inputs hold with nothing typed. */
   function sentTranslationsNow(): typeof trInputs {
@@ -348,7 +342,7 @@
     const now = translationBase(shown ?? before);
     for (const [key, fields] of Object.entries(now)) {
       const typedIn = (trInputs[key] ??= { ...fields });
-      for (const [f, text] of Object.entries(fields)) if (typedIn[f] === (was[key]?.[f] ?? "")) typedIn[f] = text;
+      for (const [f, text] of Object.entries(fields)) if (sameTranslation(f, typedIn[f] ?? "", was[key]?.[f] ?? "")) typedIn[f] = text;
     }
   }
   /** Keep the gathered edits and say how many are pending. */
@@ -461,7 +455,11 @@
         () => ppm.changeRoadmapItem(pid, i.pid, r.body),
         t("p.product_roadmap.item_saved", { title: r.body.title ?? i.title }),
         "p.product_roadmap.could_not_change_item",
-        () => held?.draft.accept(sent),
+        () => {
+          held?.draft.accept(sent);
+          // Shown as saved from now on, so the next save compares with it even if the page cannot be read again.
+          if (roadmap) roadmap = { ...roadmap, items: roadmap.items.map((x) => (x.pid === i.pid ? ({ ...x, ...r.body } as RoadmapItem) : x)) };
+        },
       )) &&
       editing === held &&
       held?.draft.changed.length === 0

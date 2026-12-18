@@ -607,6 +607,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      # Before the cache is read: with a hit the install line does not run, so a bump of that line alone would change nothing.
+      - name: The two versions of rumdl in this job agree
+        run: grep -qF -- " rumdl --version $RUMDL --locked" .github/workflows/ci.yml
       # The built program, kept between runs (TA-6): compiling it took six minutes. Saved before the check, so a run that finds
       # something still leaves it for the next.
       - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0

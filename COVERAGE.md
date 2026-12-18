@@ -175,5 +175,5 @@ ten minutes after the build, and CI's longest jobs (the UI and the database suit
 coverage job in parallel adds runner time but not waiting. It is **not** part of `ci-ok`: a failing test already fails
 `api` or `api-db`, so the coverage job would only add a second, slower report of the same failure, and a fault in
 cargo-llvm-cov itself (not in the code) would block merging. Make it a required check, and set a threshold, when a gate is
-decided. **CI's figure, 2026-12-18** (run 50371537169, 30 minutes): 98.06% of lines (107,151 of 109,276): domain 99.40%, datetime 99.21%,
+decided. **CI's figure, 2026-12-18** (run 50371537169, 23 minutes): 98.06% of lines (107,151 of 109,276): domain 99.40%, datetime 99.21%,
 migration 99.71%, service 97.39%.

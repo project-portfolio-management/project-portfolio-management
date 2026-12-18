@@ -6,7 +6,7 @@ import { defineConfig, devices } from "@playwright/test";
 // reusing it would test the wrong app: run with PW_PORT=4183 (or any free port) to avoid that.
 const PORT = Number(process.env.PW_PORT ?? 4173);
 const DEMO_PORT = PORT + 1;
-// The app is built first, unless PW_PREBUILT says that `build/` is this code's already, as in CI's `ui` job (TA-3). One build
+// The app is built first, unless PW_PREBUILT says that the last build is this code's already, as in CI's `ui` job (TA-3). One build
 // serves every configuration: the settings below are read when the server starts.
 const BUILD = process.env.PW_PREBUILT ? "" : "npm run build && ";
 

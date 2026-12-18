@@ -182,6 +182,67 @@ async fn servable(ctx: &AppContext, slug: Option<&str>) -> Result<Vec<roadmaps::
         .collect())
 }
 
+/// Whether the reader may serve a plan with this privacy and stored mark.
+fn plan_is_open(private: bool, mark: Option<&str>) -> bool {
+    !private && crate::handling_marks::scheme().plan_level(mark) == 0
+}
+
+/// A write about to change one of the two things that keep a plan's published roadmap off the reader.
+pub(crate) enum PlanOpening<'a> {
+    /// The plan's privacy becomes this.
+    Private(bool),
+    /// The plan's stored handling mark becomes this.
+    Mark(Option<&'a str>),
+}
+
+/// RE-42: whether `change` makes the plan's published roadmap public, so the write can say so in its audit row; a `409`
+/// with the code `roadmap_becomes_public` when it does and `confirmed` is false. Call it in the write's own transaction,
+/// before the write and under the plan's `plan_access` advisory lock, so that of two writes that each lift one of the
+/// two, the later is asked. It locks the roadmap too, against a publish.
+pub(crate) async fn opens_roadmap(
+    tx: &mut crate::db::Tx,
+    plan_pid: Uuid,
+    change: PlanOpening<'_>,
+    confirmed: bool,
+) -> Result<bool> {
+    let Some(roadmap) = super::public_roadmaps::find_roadmap(tx, plan_pid, true).await? else {
+        return Ok(false);
+    };
+    if !roadmap.published {
+        return Ok(false);
+    }
+    let private: bool = sqlx::query_scalar(
+        "SELECT EXISTS (SELECT 1 FROM plan_access_settings WHERE plan_pid = $1 AND private)",
+    )
+    .bind(plan_pid)
+    .fetch_one(tx.conn())
+    .await?;
+    let mark: Option<String> =
+        sqlx::query_scalar("SELECT mark FROM plan_handling_marks WHERE plan_pid = $1")
+            .bind(plan_pid)
+            .fetch_optional(tx.conn())
+            .await?;
+    let mark = mark.as_deref();
+    let open_after = match change {
+        PlanOpening::Private(private) => plan_is_open(private, mark),
+        PlanOpening::Mark(mark) => plan_is_open(private, mark),
+    };
+    let opens = open_after && !plan_is_open(private, mark);
+    if opens && !confirmed {
+        return Err(Error::CustomError(
+            axum::http::StatusCode::CONFLICT,
+            axa::error::ErrorDetail::new(
+                "roadmap_becomes_public",
+                format!(
+                    "this makes the plan's published roadmap {:?} public: send confirm_roadmap_public: true, or take the roadmap off the public reader first",
+                    roadmap.title
+                ),
+            ),
+        ));
+    }
+    Ok(opens)
+}
+
 /// Translations as a reader sees them; with reviewed-only on, those needing review are left out.
 fn public_translations(
     stored: &Value,

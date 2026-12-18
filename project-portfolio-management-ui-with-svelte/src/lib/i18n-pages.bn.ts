@@ -9641,6 +9641,8 @@ export const PAGES_BN: Record<PageKey, string> = {
   "p.plan_access.unchanged": "কিছুই বদলায়নি, তাই কিছুই পাঠানো হয়নি।",
   "p.plan_access.saved_private": "পরিকল্পনাটি এখন ব্যক্তিগত।",
   "p.plan_access.saved_open": "পরিকল্পনাটি এখন আর ব্যক্তিগত নয়।",
+  "p.plan_access.opens_roadmap_ask":
+    "“{title}” রোডম্যাপটি প্রকাশিত। এই পরিকল্পনাটি আর ব্যক্তিগত না থাকলে যে কেউ পাবলিক রিডারে এটি পড়তে পারবেন। পরিকল্পনাটি আর ব্যক্তিগত না রাখবেন?",
   "p.plan_access.member_bad":
     "প্রতিটি সদস্য একটি ব্যবহারকারী আইডি, যেমন 3f2c6b7e-0000-4000-8000-000000000001।",
   "p.plan_access.members_many": "একটি পরিকল্পনায় সর্বোচ্চ ২০০ জন সদস্য।",

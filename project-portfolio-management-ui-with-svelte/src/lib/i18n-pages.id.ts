@@ -10051,6 +10051,8 @@ export const PAGES_ID: Record<PageKey, string> = {
     "Tidak ada yang berubah, jadi tidak ada yang dikirim.",
   "p.plan_access.saved_private": "Rencana sekarang pribadi.",
   "p.plan_access.saved_open": "Rencana sekarang tidak pribadi.",
+  "p.plan_access.opens_roadmap_ask":
+    "Peta jalan “{title}” sudah diterbitkan. Begitu rencana ini tidak lagi pribadi, siapa pun dapat membacanya di pembaca publik. Jadikan rencana ini tidak pribadi?",
   "p.plan_access.member_bad":
     "Setiap anggota adalah ID pengguna, misalnya 3f2c6b7e-0000-4000-8000-000000000001.",
   "p.plan_access.members_many": "Rencana memiliki paling banyak 200 anggota.",

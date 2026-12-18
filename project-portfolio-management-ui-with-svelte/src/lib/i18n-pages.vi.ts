@@ -9927,6 +9927,8 @@ export const PAGES_VI: Record<PageKey, string> = {
   "p.plan_access.unchanged": "Không có gì thay đổi nên không gửi gì.",
   "p.plan_access.saved_private": "Kế hoạch giờ là riêng tư.",
   "p.plan_access.saved_open": "Kế hoạch giờ không còn riêng tư.",
+  "p.plan_access.opens_roadmap_ask":
+    "Lộ trình “{title}” đã được xuất bản. Ngay khi kế hoạch này không còn riêng tư, bất kỳ ai cũng có thể đọc lộ trình trên trang công khai. Bỏ chế độ riêng tư của kế hoạch?",
   "p.plan_access.member_bad":
     "Mỗi thành viên là một mã người dùng, như 3f2c6b7e-0000-4000-8000-000000000001.",
   "p.plan_access.members_many": "Một kế hoạch có tối đa 200 thành viên.",

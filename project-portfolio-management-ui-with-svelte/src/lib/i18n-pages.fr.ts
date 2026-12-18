@@ -10207,6 +10207,8 @@ export const PAGES_FR: Record<PageKey, string> = {
   "p.plan_access.unchanged": "Rien n'a changé, donc rien n'a été envoyé.",
   "p.plan_access.saved_private": "Le plan est désormais privé.",
   "p.plan_access.saved_open": "Le plan n'est plus privé.",
+  "p.plan_access.opens_roadmap_ask":
+    "La feuille de route « {title} » est publiée. Dès que ce plan ne sera plus privé, tout le monde pourra la lire dans la vue publique. Rendre le plan non privé ?",
   "p.plan_access.member_bad":
     "Chaque membre est un identifiant d'utilisateur, comme 3f2c6b7e-0000-4000-8000-000000000001.",
   "p.plan_access.members_many": "Un plan compte au plus 200 membres.",

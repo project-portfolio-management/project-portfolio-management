@@ -18,7 +18,16 @@ export interface PlanAccess {
 export interface AccessBody {
   private: boolean;
   members: string[];
+  /** Agrees that opening the plan makes its published roadmap public (RE-42). */
+  confirm_roadmap_public?: boolean;
 }
+
+/** Whether a refusal says that the change would make the plan's published roadmap public (RE-42). */
+export const isOpeningRefusal = (body: unknown): boolean =>
+  typeof body === "object" &&
+  body !== null &&
+  "code" in body &&
+  body.code === "roadmap_becomes_public";
 
 /** One guest grant, live or not. */
 export interface GuestGrant {

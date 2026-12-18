@@ -9522,6 +9522,8 @@ export const PAGES_HI: Record<PageKey, string> = {
   "p.plan_access.unchanged": "कुछ नहीं बदला, इसलिए कुछ नहीं भेजा गया।",
   "p.plan_access.saved_private": "योजना अब निजी है।",
   "p.plan_access.saved_open": "योजना अब निजी नहीं है।",
+  "p.plan_access.opens_roadmap_ask":
+    "रोडमैप “{title}” प्रकाशित है। यह योजना निजी न रहते ही उसे कोई भी सार्वजनिक रीडर पर पढ़ सकता है। क्या योजना को निजी न रखें?",
   "p.plan_access.member_bad":
     "हर सदस्य एक उपयोगकर्ता आईडी है, जैसे 3f2c6b7e-0000-4000-8000-000000000001।",
   "p.plan_access.members_many": "एक योजना में अधिकतम 200 सदस्य होते हैं।",

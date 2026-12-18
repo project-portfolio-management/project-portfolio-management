@@ -25,6 +25,13 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 - Not built: an alert on the new count; sending a refused or given-up delivery again by itself. Not tested: stopping the real process
   with deliveries in hand (the test calls the same drain directly), nor a database too busy to record a refusal.
 
+### Changed — opening a plan says when that publishes its roadmap (RE-42, 2026-12-18)
+
+- **Breaking for API clients, in one case:** `PUT /api/plans/{pid}/access` and `PUT /api/plans/{pid}/handling-mark` answer
+  `409 roadmap_becomes_public`, and write nothing, when the change would put the plan's published roadmap on the public reader. Send
+  `confirm_roadmap_public: true` to agree. The audit row says `roadmap_made_public` (FR-16e24).
+- Not covered: a changed handling-mark scheme, or turning the reader on. Not tested: two such writes at the same moment.
+
 ### Fixed — a checklist's items do not change once it is closed (AG-3, 2026-12-18)
 
 - `PUT /api/onboarding/cases/{pid}/items/{item}` read the checklist as open before its transaction, so an edit could land after the

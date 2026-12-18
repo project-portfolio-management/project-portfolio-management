@@ -31,10 +31,10 @@ no network, database or compilation; counts are source lines, not test runs):
 | Migrations | 163 | files in `migration/migrations` (a `.sql` or `.up.sql` each) |
 | Mounted routes | 707 | `METHOD /path` lines in the service's `api-routes.txt` (one per method, so this exceeds the path count) |
 | Documented API paths | 561 | path keys in the service's `openapi.json` |
-| Service tests | 2235, plus 464 `#[ignore]`d (database or container gated) | `#[test]` and `#[tokio::test]` lines; `#[ignore]` lines, in `src`, `tests`, `migration/src`, `domain/src`, `datetime/src` |
+| Service tests | 2236, plus 465 `#[ignore]`d (database or container gated) | `#[test]` and `#[tokio::test]` lines; `#[ignore]` lines, in `src`, `tests`, `migration/src`, `domain/src`, `datetime/src` |
 | Matcher tests | 98, plus 0 `#[ignore]`d | the same patterns in the matcher `src` and `tests` |
-| Front-end unit tests (vitest) | 1401 | `it(` / `test(` lines in `tests/unit` |
-| Front-end end-to-end tests (Playwright) | 723 | `test(` lines in `tests/e2e` |
+| Front-end unit tests (vitest) | 1402 | `it(` / `test(` lines in `tests/unit` |
+| Front-end end-to-end tests (Playwright) | 724 | `test(` lines in `tests/e2e` |
 | Locales | 17 | entries of `LOCALES` in `src/lib/locales.ts` |
 
 **Task boxes in [`tasks.md`](../tasks.md)** (ticked / open, by prefix):
@@ -70,7 +70,7 @@ no network, database or compilation; counts are source lines, not test runs):
 | UE | 1 | 7 |
 | PE | 1 | 15 |
 | SM | 2 | 15 |
-| RE | 36 | 6 |
+| RE | 37 | 5 |
 | LOC | 2 | 5 |
 | SA | 12 | 9 |
 | MD | 4 | 3 |
@@ -82,7 +82,7 @@ no network, database or compilation; counts are source lines, not test runs):
 | OA | 9 | 2 |
 | TA | 0 | 7 |
 | AG | 6 | 19 |
-| **Total** | **407** | **162** |
+| **Total** | **408** | **161** |
 
 <!-- generated:end -->
 

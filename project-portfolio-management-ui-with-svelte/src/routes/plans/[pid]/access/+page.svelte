@@ -1,7 +1,8 @@
 <!--
   Who may see a plan (`/plans/[pid]/access`, RM-8, PL-7; NC-1 slice 12 part m). Private or not, and a private plan's
   members as user ids, one to a line (`GET`/`PUT /api/plans/{pid}/access`: the whole setting, sent only when it
-  changed; the service adds the person saving as a member when making a plan private). Its guests: outside
+  changed; the service adds the person saving as a member when making a plan private). When opening the plan would make
+  its published roadmap public, the service refuses and the page asks, naming the roadmap (RE-42). Its guests: outside
   collaborators granted read or comment access, with an optional end, listed live first
   (`GET`/`POST /api/plans/{pid}/guests`), and revoked after a question (`POST …/guests/{grant}/revoke`). Every problem
   is said first. Rules in `src/lib/plan-access-view.ts`.
@@ -20,8 +21,10 @@
     accessChange,
     grantChange,
     grantState,
+    isOpeningRefusal,
     membersText,
     sortedGrants,
+    type AccessBody,
     type GuestGrant,
     type PlanAccess,
   } from "#lib/plan-access-view.js";
@@ -55,11 +58,12 @@
   }
   onMount(load);
 
+  /** Do `work`, say `done` and read again; `false` from `work` means the person answered no, so nothing is said. */
   async function run(work: () => Promise<unknown>, done: string) {
     busy = true;
     error = notice = null;
     try {
-      await work();
+      if ((await work()) === false) return false;
       notice = done;
       await load();
       return true;
@@ -75,6 +79,19 @@
     }
   }
 
+  /** Send the setting; when that would make a published roadmap public, ask first. False when the answer is no. */
+  async function sendAccess(body: AccessBody): Promise<boolean> {
+    try {
+      await ppm.setPlanAccess(pid, body);
+    } catch (err) {
+      if (!(err instanceof ApiError && err.status === 409 && isOpeningRefusal(err.body))) throw err;
+      const title = (await ppm.productRoadmap(pid))?.title ?? "";
+      if (!(await askConfirm(t("p.plan_access.opens_roadmap_ask", { title })))) return false;
+      await ppm.setPlanAccess(pid, { ...body, confirm_roadmap_public: true });
+    }
+    return true;
+  }
+
   async function saveAccess(e: SubmitEvent) {
     e.preventDefault();
     if (!access) return;
@@ -87,7 +104,7 @@
     if ("problems" in r) return void (problems = r.problems);
     problems = [];
     const body = r.body;
-    await run(() => ppm.setPlanAccess(pid, body), body.private ? t("p.plan_access.saved_private") : t("p.plan_access.saved_open"));
+    await run(() => sendAccess(body), body.private ? t("p.plan_access.saved_private") : t("p.plan_access.saved_open"));
   }
 
   async function grant(e: SubmitEvent) {

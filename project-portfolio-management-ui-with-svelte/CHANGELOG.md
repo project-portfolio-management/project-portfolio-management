@@ -9,6 +9,12 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Added — a question before opening a plan makes its roadmap public (RE-42, 2026-12-18)
+
+- The access page names the published roadmap and asks before the plan stops being private. A no changes nothing. The new sentence is
+  machine-written in every language but English, and no speaker has reviewed it.
+- Not built: a page that sets a handling mark, so lowering one is questioned by the API only.
+
 ### Added — small aids on the roadmap page (RE-40, 2026-12-18)
 
 - Several titles can be added in a row: the title takes the focus after each, in the same placement.

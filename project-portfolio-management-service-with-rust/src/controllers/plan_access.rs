@@ -1018,6 +1018,9 @@ pub(crate) struct AccessPayload {
     /// User ids allowed to see a private plan; the caller is added automatically when making it private. Normalized by the rules module.
     #[serde(default)]
     members: Vec<String>,
+    /// `true` agrees that opening the plan makes its published roadmap public (RE-42); without it that is a `409`.
+    #[serde(default)]
+    confirm_roadmap_public: bool,
 }
 
 /// `PUT /api/plans/{pid}/access` — make a plan private (with its members) or
@@ -1052,6 +1055,13 @@ async fn put_access(
             .bind(plan.pid)
             .fetch_optional(tx.conn())
             .await?;
+    let opens_roadmap = super::public_reader::opens_roadmap(
+        &mut tx,
+        plan.pid,
+        super::public_reader::PlanOpening::Private(p.private),
+        p.confirm_roadmap_public,
+    )
+    .await?;
     let before = existing.as_ref().map(|r| (r.private, members_of(r)));
     match existing {
         Some(row) => {
@@ -1085,6 +1095,7 @@ async fn put_access(
         Some(serde_json::json!({
             "before": before,
             "after": { "private": p.private, "members": members },
+            "roadmap_made_public": opens_roadmap,
         })),
     )
     .await

@@ -1,6 +1,7 @@
 // RM-8 and PL-7 (NC-1 slice 12 part m) in a real browser: `/plans/[pid]/access` makes a plan private with its
 // members (the whole setting, only when it changed), grants a guest read or comment access with an end, lists the
-// grants live first, and revokes one after a question; every problem is said first. Welsh; axe.
+// grants live first, and revokes one after a question; every problem is said first. Opening a plan whose roadmap is
+// published is asked about first (RE-42). Welsh; axe.
 
 import { test, expect, type Page } from "./test";
 import AxeBuilder from "@axe-core/playwright";
@@ -119,6 +120,55 @@ test("a plan is made private with its members, only when the setting changed", a
       .filter((v) => v.impact === "serious" || v.impact === "critical")
       .map((v) => v.id),
   ).toEqual([]);
+});
+
+test("opening a plan whose roadmap is published names the roadmap and asks first", async ({
+  page,
+}) => {
+  const puts: unknown[] = [];
+  let isPrivate = true;
+  await stubPlansApi(page);
+  await page.route(/\/api\/plans\/[^/]+\/guests$/, (r) =>
+    r.fulfill({ json: [] }),
+  );
+  await page.route(/\/api\/plans\/[^/]+\/roadmap$/, (r) =>
+    r.fulfill({ json: { title: "Vaccines", published: true, items: [] } }),
+  );
+  await page.route(/\/api\/plans\/[^/]+\/access$/, async (r) => {
+    if (r.request().method() === "PUT") {
+      const body = r.request().postDataJSON();
+      puts.push(body);
+      if (!body.confirm_roadmap_public)
+        return r.fulfill({
+          status: 409,
+          json: { code: "roadmap_becomes_public", detail: "service text" },
+        });
+      isPrivate = body.private;
+    }
+    return r.fulfill({
+      json: { plan_pid: PID, private: isPrivate, members: [U1] },
+    });
+  });
+  await page.goto(`/en-001/plans/${PID}/access`);
+  await settle(page);
+  await page.getByRole("checkbox", { name: /^Private/ }).uncheck();
+  const save = page.getByRole("button", { name: "Save who can see it" });
+  const ask = page.getByRole("alertdialog");
+  await save.click();
+  await expect(ask).toContainText("“Vaccines” is published");
+  await ask.getByRole("button", { name: "Cancel" }).click();
+  await expect(save).toBeEnabled();
+  await expect(page.getByTestId("access-state")).toHaveText(/is private/);
+  await expect(page.getByTestId("access-notice")).toHaveCount(0);
+  await expect(page.getByTestId("access-error")).toHaveCount(0);
+  const open = { private: false, members: [U1] };
+  expect(puts).toEqual([open]);
+  await save.click();
+  await ask.getByRole("button", { name: "OK" }).click();
+  await expect(page.getByTestId("access-notice")).toHaveText(
+    "The plan is not private now.",
+  );
+  expect(puts).toEqual([open, open, { ...open, confirm_roadmap_public: true }]);
 });
 
 test("a guest is granted access with an end, listed live first, and revoked after a question", async ({

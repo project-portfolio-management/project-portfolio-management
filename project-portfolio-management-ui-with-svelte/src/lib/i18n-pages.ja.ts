@@ -9847,6 +9847,8 @@ export const PAGES_JA: Record<PageKey, string> = {
   "p.plan_access.unchanged": "変更がないため、何も送信しませんでした。",
   "p.plan_access.saved_private": "計画は非公開になりました。",
   "p.plan_access.saved_open": "計画は非公開ではなくなりました。",
+  "p.plan_access.opens_roadmap_ask":
+    "ロードマップ「{title}」は公開設定になっています。この計画が非公開でなくなるとすぐに、公開ページで誰でも読めるようになります。計画の非公開を解除しますか。",
   "p.plan_access.member_bad":
     "メンバーはそれぞれユーザー ID です（例: 3f2c6b7e-0000-4000-8000-000000000001）。",
   "p.plan_access.members_many": "計画のメンバーは 200 人までです。",

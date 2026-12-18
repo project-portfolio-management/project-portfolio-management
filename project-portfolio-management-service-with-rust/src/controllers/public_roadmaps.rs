@@ -314,6 +314,8 @@ async fn put_roadmap(
 ) -> Result<Response> {
     let plan = super::governance::find_item(&ctx, &pid).await?;
     let mut tx = crate::db::begin(&ctx).await?;
+    // A roadmap made here, published, is seen by a write that opens the plan at the same moment (RE-42).
+    super::advisory_lock_on(&mut tx, "plan_access", plan.pid).await?;
     let existing = find_roadmap(&mut tx, plan.pid, true).await?;
     if existing.is_none() && plan.kind.as_deref() != Some("Product") {
         return Err(unprocessable(

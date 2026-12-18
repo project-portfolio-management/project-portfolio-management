@@ -69,14 +69,8 @@ fn bearer(
     auth_header(&mint(kid, sub, attrs))
 }
 
-#[tokio::test]
-#[ignore = "requires PostgreSQL (DB_URL); run with `cargo test --test main public_reader:: -- --ignored`"]
-#[expect(
-    clippy::too_many_lines,
-    reason = "one linear end-to-end story of the reader"
-)]
-async fn the_public_reader_serves_only_what_was_published_from_an_open_plan() {
-    axa_test::own_process!();
+/// The settings of a deployment with the reader on and two handling marks, and a lead cleared for both.
+fn configured() -> (axum::http::HeaderName, axum::http::HeaderValue) {
     let (keys, kid) = keys_and_kid();
     // SAFETY: `own_process!` runs this test alone in its process, so nothing races the process-wide settings.
     unsafe {
@@ -92,11 +86,22 @@ async fn the_public_reader_serves_only_what_was_published_from_an_open_plan() {
         );
         std::env::set_var("PROJECT_PORTFOLIO_MANAGEMENT_PUBLIC_ROADMAPS", "on");
     }
-    let lead = bearer(
+    bearer(
         &kid,
         "3f2c6b7e-0000-4000-8000-0000000000e1",
         &[("access", "write"), ("clearance", "Internal")],
-    );
+    )
+}
+
+#[tokio::test]
+#[ignore = "requires PostgreSQL (DB_URL); run with `cargo test --test main public_reader:: -- --ignored`"]
+#[expect(
+    clippy::too_many_lines,
+    reason = "one linear end-to-end story of the reader"
+)]
+async fn the_public_reader_serves_only_what_was_published_from_an_open_plan() {
+    axa_test::own_process!();
+    let lead = configured();
     request::<App, _, _>(|request, _ctx| async move {
         let tag = uuid::Uuid::new_v4().simple().to_string()[..6].to_string();
         let as_lead = |r: axum_test::TestRequest| r.add_header(lead.0.clone(), lead.1.clone());
@@ -270,6 +275,88 @@ async fn the_public_reader_serves_only_what_was_published_from_an_open_plan() {
         assert_eq!(request.get("/api/public/roadmaps").await.status_code(), 404);
         // The editor's routes still need a token.
         assert_eq!(request.get(&url).await.status_code(), 401);
+    })
+    .await;
+}
+
+/// RE-42: a private or marked plan may hold a published roadmap, which the reader does not serve. The write that would
+/// open the plan is refused, and changes nothing, until it says it knows.
+#[tokio::test]
+#[ignore = "requires PostgreSQL (DB_URL); run with `cargo test --test main public_reader:: -- --ignored`"]
+async fn opening_a_plan_with_a_published_roadmap_is_confirmed_first() {
+    axa_test::own_process!();
+    let lead = configured();
+    request::<App, _, _>(|request, ctx| async move {
+        let tag = uuid::Uuid::new_v4().simple().to_string()[..6].to_string();
+        let put = async |path: &str, body: Value| {
+            let r = request
+                .put(path)
+                .add_header(lead.0.clone(), lead.1.clone())
+                .json(&body)
+                .await;
+            (r.status_code().as_u16(), r.json::<Value>())
+        };
+        let plan: Value = request
+            .post("/api/plans")
+            .add_header(lead.0.clone(), lead.1.clone())
+            .json(&json!({ "kind": "Product", "name": format!("Quiet product {tag}") }))
+            .await
+            .json();
+        let plan = plan["pid"].as_str().unwrap().to_string();
+        let (roadmap, access, mark) = (
+            format!("/api/plans/{plan}/roadmap"),
+            format!("/api/plans/{plan}/access"),
+            format!("/api/plans/{plan}/handling-mark"),
+        );
+        let served = async || {
+            let r = request
+                .get(&format!("/api/public/roadmaps/quiet-{tag}"))
+                .await;
+            r.status_code().as_u16()
+        };
+        let refused = |(status, body): (u16, Value)| {
+            assert_eq!(status, 409, "{body}");
+            assert_eq!(body["code"], "roadmap_becomes_public", "{body}");
+            assert!(body.to_string().contains("Quiet roadmap"), "it names the roadmap: {body}");
+        };
+
+        // ---- private, with a roadmap that is not published: opening asks nothing
+        assert_eq!(put(&roadmap, json!({ "title": "Quiet roadmap", "slug": format!("quiet-{tag}") })).await.0, 200);
+        assert_eq!(put(&access, json!({ "private": true })).await.0, 200);
+        assert_eq!(put(&access, json!({ "private": false })).await.0, 200);
+
+        // ---- published behind a private plan: opening is refused, and the plan stays private
+        assert_eq!(put(&access, json!({ "private": true })).await.0, 200);
+        assert_eq!(put(&roadmap, json!({ "published": true })).await.0, 200);
+        assert_eq!(put(&access, json!({ "private": true, "members": [] })).await.0, 200, "still private");
+        refused(put(&access, json!({ "private": false })).await);
+        assert_eq!(served().await, 404);
+        let now: Value = request.get(&access).add_header(lead.0.clone(), lead.1.clone()).await.json();
+        assert_eq!(now["private"], true, "nothing was written");
+        assert_eq!(put(&access, json!({ "private": false, "confirm_roadmap_public": true })).await.0, 200);
+        assert_eq!(served().await, 200);
+        assert_eq!(put(&access, json!({ "private": false })).await.0, 200, "already public");
+
+        // ---- private and marked: the first of the two to go opens nothing, so only the second is asked about
+        assert_eq!(put(&mark, json!({ "mark": "Internal" })).await.0, 200);
+        assert_eq!(put(&access, json!({ "private": true })).await.0, 200);
+        assert_eq!(put(&access, json!({ "private": false })).await.0, 200, "the mark still hides it");
+        assert_eq!(served().await, 404);
+        refused(put(&mark, json!({ "mark": null })).await);
+        refused(put(&mark, json!({ "mark": "Public" })).await);
+        assert_eq!(served().await, 404);
+        assert_eq!(put(&mark, json!({ "mark": "Public", "confirm_roadmap_public": true })).await.0, 200);
+        assert_eq!(served().await, 200);
+
+        // ---- each opening is in the audit log as one
+        let opened: Vec<String> = sqlx::query_scalar(
+            "SELECT action FROM audit_logs WHERE entity_pid = $1 AND snapshot->>'roadmap_made_public' = 'true' ORDER BY id",
+        )
+        .bind(uuid::Uuid::parse_str(&plan).unwrap())
+        .fetch_all(project_portfolio_management::db::pool(&ctx))
+        .await
+        .unwrap();
+        assert_eq!(opened, ["plan_access_changed", "handling_mark_set"]);
     })
     .await;
 }

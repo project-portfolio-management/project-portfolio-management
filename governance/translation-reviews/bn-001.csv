@@ -8281,6 +8281,7 @@ p.plan_access.save,Save who can see it,কে দেখতে পারে স�
 p.plan_access.unchanged,"Nothing changed, so nothing was sent.","কিছুই বদলায়নি, তাই কিছুই পাঠানো হয়নি।",,,
 p.plan_access.saved_private,The plan is private now.,পরিকল্পনাটি এখন ব্যক্তিগত।,,,
 p.plan_access.saved_open,The plan is not private now.,পরিকল্পনাটি এখন আর ব্যক্তিগত নয়।,,,
+p.plan_access.opens_roadmap_ask,"The roadmap “{title}” is published. Once this plan is not private, anyone can read it on the public reader. Make the plan not private?",“{title}” রোডম্যাপটি প্রকাশিত। এই পরিকল্পনাটি আর ব্যক্তিগত না থাকলে যে কেউ পাবলিক রিডারে এটি পড়তে পারবেন। পরিকল্পনাটি আর ব্যক্তিগত না রাখবেন?,,,
 p.plan_access.member_bad,"Each member is a user id, such as 3f2c6b7e-0000-4000-8000-000000000001.","প্রতিটি সদস্য একটি ব্যবহারকারী আইডি, যেমন 3f2c6b7e-0000-4000-8000-000000000001।",,,
 p.plan_access.members_many,A plan has at most 200 members.,একটি পরিকল্পনায় সর্বোচ্চ ২০০ জন সদস্য।,,,
 p.plan_access.guests_h,Guests,অতিথি,,,

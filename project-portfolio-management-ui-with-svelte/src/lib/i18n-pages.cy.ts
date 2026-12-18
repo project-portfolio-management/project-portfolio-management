@@ -10020,6 +10020,8 @@ export const PAGES_CY: Record<PageKey, string> = {
   "p.plan_access.unchanged": "Ni newidiodd dim, felly ni anfonwyd dim.",
   "p.plan_access.saved_private": "Mae'r cynllun yn breifat nawr.",
   "p.plan_access.saved_open": "Nid yw'r cynllun yn breifat nawr.",
+  "p.plan_access.opens_roadmap_ask":
+    "Mae'r map ffordd “{title}” wedi'i gyhoeddi. Cyn gynted ag na fydd y cynllun hwn yn breifat, gall unrhyw un ei ddarllen ar y darllenydd cyhoeddus. Gwneud y cynllun yn un nad yw'n breifat?",
   "p.plan_access.member_bad":
     "Mae pob aelod yn ddynodwr defnyddiwr, fel 3f2c6b7e-0000-4000-8000-000000000001.",
   "p.plan_access.members_many": "Mae gan gynllun 200 aelod ar y mwyaf.",

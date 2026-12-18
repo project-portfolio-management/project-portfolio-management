@@ -9083,6 +9083,8 @@ export const PAGES_ZH: Record<PageKey, string> = {
   "p.plan_access.unchanged": "没有更改，因此未发送任何内容。",
   "p.plan_access.saved_private": "计划现在是私密的。",
   "p.plan_access.saved_open": "计划现在不再私密。",
+  "p.plan_access.opens_roadmap_ask":
+    "路线图“{title}”已发布。此计划一旦不再私密，任何人都可以在公开阅读页面上看到它。要让计划不再私密吗？",
   "p.plan_access.member_bad":
     "每个成员都是一个用户 ID，例如 3f2c6b7e-0000-4000-8000-000000000001。",
   "p.plan_access.members_many": "一个计划最多 200 个成员。",

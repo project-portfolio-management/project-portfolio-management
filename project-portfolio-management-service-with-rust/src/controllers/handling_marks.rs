@@ -59,6 +59,9 @@ async fn get_mark(State(ctx): State<AppContext>, Path(pid): Path<String>) -> Res
 pub(crate) struct SetBody {
     /// A code in the scheme, or `null` to reset to the lowest level.
     mark: Option<String>,
+    /// `true` agrees that lowering the mark makes the plan's published roadmap public (RE-42); without it that is a `409`.
+    #[serde(default)]
+    confirm_roadmap_public: bool,
 }
 
 /// `PUT /api/plans/{pid}/handling-mark`.
@@ -70,7 +73,14 @@ async fn put_mark(
     Json(b): Json<SetBody>,
 ) -> Result<Response> {
     let plan = find_item(&ctx, &pid).await?;
-    let existing = current(&ctx, plan.pid).await?;
+    let mut tx = crate::db::begin(&ctx).await?;
+    // The lock of every write that can open the plan, or publish the roadmap it holds (RE-42): nothing read below changes.
+    super::advisory_lock_on(&mut tx, "plan_access", plan.pid).await?;
+    let existing: Option<marks::Model> =
+        sqlx::query_as("SELECT * FROM plan_handling_marks WHERE plan_pid = $1 LIMIT 1")
+            .bind(plan.pid)
+            .fetch_optional(tx.conn())
+            .await?;
     let clearance = clearance_of(caller.claims());
     scheme()
         .can_set(
@@ -88,7 +98,13 @@ async fn put_mark(
             Error::CustomError(status, ErrorDetail::new("handling_mark", m))
         })?;
     let was = existing.as_ref().map(|r| r.mark.clone());
-    let mut tx = crate::db::begin(&ctx).await?;
+    let opens_roadmap = super::public_reader::opens_roadmap(
+        &mut tx,
+        plan.pid,
+        super::public_reader::PlanOpening::Mark(b.mark.as_deref()),
+        b.confirm_roadmap_public,
+    )
+    .await?;
     match (existing, b.mark.as_deref()) {
         (Some(row), Some(new)) => {
             // The two columns the update set before SQ-1, by id; no row back is an error, as before.
@@ -126,7 +142,9 @@ async fn put_mark(
         plan.pid,
         "handling_mark_set",
         caller.actor(),
-        Some(serde_json::json!({ "from": was, "to": b.mark })),
+        Some(
+            serde_json::json!({ "from": was, "to": b.mark, "roadmap_made_public": opens_roadmap }),
+        ),
     )
     .await
     .map_err(super::audit_failed)?;

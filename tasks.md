@@ -3971,11 +3971,14 @@ The name is **public product roadmap** throughout, because "roadmap" already mea
   corrections within a day of a publish, read from the audit log; `409`s on publish; the stale list over time; and the
   three observed sessions. No person-level metric. **Acceptance:** the measures and how to read each are written down.
   The audit-log read is a query in the guide, not a route.
-- [ ] **RE-42 (S, service + UI) — Opening a plan says when that publishes its roadmap** (PV-1; found reviewing RE-36). A
+- [x] **RE-42 (S, service + UI) — Opening a plan says when that publishes its roadmap** (PV-1; found reviewing RE-36). A
   private or marked plan may hold a roadmap with `published: true`, which the reader does not serve. `PUT …/access` with
   `private: false`, or a lower handling mark, then makes the whole roadmap public with no step that says so. **Acceptance:** a
   request test shows it; the write is refused with its own code until the caller confirms or the roadmap is unpublished;
   the access page asks, naming the product. The same question for a renamed category or organization is weighed and recorded.
+  **Done 2026-12-18:** FR-16e24; `409 roadmap_becomes_public` on both routes, and a question on the access page. A renamed category or
+  organization is not asked about (the reasons are in FR-16e24). Not built: a page that sets a handling mark, so that question is the
+  API's only.
 
 ## Locales to the pasted standard (LOC-n), started 2026-12-03
 

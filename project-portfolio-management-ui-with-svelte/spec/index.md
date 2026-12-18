@@ -3727,7 +3727,9 @@ first, every problem at once; each refusal is the catalogue's sentence by action
   whether the plan is private, and a private plan's members as user ids, one to a line (at most 200; a repeat once;
   any case); `PUT /api/plans/{pid}/access` takes the whole setting and is sent only when the privacy or the set of
   members changed. The service adds the person saving as a member when making a plan private, said beside the field;
-  a sign-in with no user id (422 `sub_not_addressable`) has its own sentence. Its guests: each grant's guest id,
+  a sign-in with no user id (422 `sub_not_addressable`) has its own sentence. When opening the plan would make its published
+  roadmap public (409 `roadmap_becomes_public`, RE-42), a question names the roadmap; only a yes sends the setting again with
+  `confirm_roadmap_public`, and a no changes nothing. Its guests: each grant's guest id,
   access (read, or read and comment), state (live, revoked, ended), end or none, and who granted it, live first
   (`GET /api/plans/{pid}/guests`); one is granted with a user id, an access and an optional end in the future
   (`datetime-local`, read in the browser's zone; `POST`), and a live one revoked after a question

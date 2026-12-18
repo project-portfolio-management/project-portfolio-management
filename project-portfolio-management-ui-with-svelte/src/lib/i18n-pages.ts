@@ -9788,6 +9788,8 @@ export const PAGES_EN = {
   "p.plan_access.unchanged": "Nothing changed, so nothing was sent.",
   "p.plan_access.saved_private": "The plan is private now.",
   "p.plan_access.saved_open": "The plan is not private now.",
+  "p.plan_access.opens_roadmap_ask":
+    "The roadmap “{title}” is published. Once this plan is not private, anyone can read it on the public reader. Make the plan not private?",
   "p.plan_access.member_bad":
     "Each member is a user id, such as 3f2c6b7e-0000-4000-8000-000000000001.",
   "p.plan_access.members_many": "A plan has at most 200 members.",

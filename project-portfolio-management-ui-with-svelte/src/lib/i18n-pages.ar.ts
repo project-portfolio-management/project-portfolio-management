@@ -9475,6 +9475,8 @@ export const PAGES_AR: Record<PageKey, string> = {
   "p.plan_access.unchanged": "لم يتغيّر شيء، فلم يُرسل شيء.",
   "p.plan_access.saved_private": "الخطة خاصة الآن.",
   "p.plan_access.saved_open": "الخطة لم تعد خاصة.",
+  "p.plan_access.opens_roadmap_ask":
+    "خارطة الطريق «{title}» منشورة. بمجرد ألا تعود هذه الخطة خاصة، يمكن لأي شخص قراءتها في القارئ العام. هل تريد جعل الخطة غير خاصة؟",
   "p.plan_access.member_bad":
     "كل عضو معرّف مستخدم، مثل 3f2c6b7e-0000-4000-8000-000000000001.",
   "p.plan_access.members_many": "للخطة 200 عضو على الأكثر.",

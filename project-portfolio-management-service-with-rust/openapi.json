@@ -14274,7 +14274,7 @@
         ]
       },
       "put": {
-        "description": "Members are user ids (UUIDs, the token sub). Making a plan private always adds the caller as a member, so it can never be locked away from the person who locked it. Every change is audited with the before and after. WHAT IS ENFORCED: any request addressed to /api/plans/{pid} or beneath it answers 404 (never 403, so existence is not disclosed) to a non-member who is not an admin; plan lists, search and duplicate checks omit it; discussion, watchers, approvals, custom fields, task relations and My work resolve their subjects through the same check. A private plan with no identity at all is hidden (fail closed). WHAT IS NOT ENFORCED: cross-plan aggregate views (at-a-glance, executive, board, financials, reports, capacity, scenarios) are computed over every plan and still include a private plan's figures.",
+        "description": "Members are user ids (UUIDs, the token sub). Making a plan private always adds the caller as a member, so it can never be locked away from the person who locked it. A change that would make the plan's published roadmap public is 409 roadmap_becomes_public unless the body says confirm_roadmap_public: true. Every change is audited with the before and after. WHAT IS ENFORCED: any request addressed to /api/plans/{pid} or beneath it answers 404 (never 403, so existence is not disclosed) to a non-member who is not an admin; plan lists, search and duplicate checks omit it; discussion, watchers, approvals, custom fields, task relations and My work resolve their subjects through the same check. A private plan with no identity at all is hidden (fail closed). WHAT IS NOT ENFORCED: cross-plan aggregate views (at-a-glance, executive, board, financials, reports, capacity, scenarios) are computed over every plan and still include a private plan's figures.",
         "parameters": [
           {
             "in": "path",
@@ -14292,6 +14292,11 @@
               "schema": {
                 "description": "`PUT /api/plans/{pid}/access` body.",
                 "properties": {
+                  "confirm_roadmap_public": {
+                    "default": false,
+                    "description": "`true` agrees that opening the plan makes its published roadmap public (RE-42); without it that is a `409`.",
+                    "type": "boolean"
+                  },
                   "members": {
                     "default": [],
                     "description": "User ids allowed to see a private plan; the caller is added automatically when making it private. Normalized by the rules module.",
@@ -14323,6 +14328,9 @@
           },
           "404": {
             "description": "Unknown plan, or a private plan the caller cannot see"
+          },
+          "409": {
+            "description": "It would make the plan's published roadmap public, and the body does not confirm it (roadmap_becomes_public)"
           },
           "422": {
             "description": "Invalid members, or an identity that is not a user id"
@@ -20371,7 +20379,7 @@
         ]
       },
       "put": {
-        "description": "Send {mark: code} (one of the scheme) or {mark: null} to reset to the lowest level. You may set a mark only up to your own clearance and only on a plan you can see (403 otherwise, 404 when no scheme is configured). Audited.",
+        "description": "Send {mark: code} (one of the scheme) or {mark: null} to reset to the lowest level. You may set a mark only up to your own clearance and only on a plan you can see (403 otherwise, 404 when no scheme is configured). A change that would make the plan's published roadmap public is 409 roadmap_becomes_public unless the body says confirm_roadmap_public: true. Audited.",
         "parameters": [
           {
             "in": "path",
@@ -20389,6 +20397,11 @@
               "schema": {
                 "description": "Request body for setting a plan's handling mark.",
                 "properties": {
+                  "confirm_roadmap_public": {
+                    "default": false,
+                    "description": "`true` agrees that lowering the mark makes the plan's published roadmap public (RE-42); without it that is a `409`.",
+                    "type": "boolean"
+                  },
                   "mark": {
                     "description": "A code in the scheme, or `null` to reset to the lowest level.",
                     "nullable": true,
@@ -20410,6 +20423,9 @@
           },
           "404": {
             "description": "Unknown plan, or no scheme"
+          },
+          "409": {
+            "description": "It would make the plan's published roadmap public, and the body does not confirm it (roadmap_becomes_public)"
           }
         },
         "summary": "Set or reset a plan's handling mark",

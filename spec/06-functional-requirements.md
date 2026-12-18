@@ -508,7 +508,15 @@ matcher payload (§5.6); every mutation audits (§6.6).
   carry other fields, as no reader sees them), and `…/reviewed`, which changes no public text. On an unpublished
   roadmap every direct write is taken, `published: true` among them. The rule covers the roadmap's own text, address, items,
   order and translations. What the reader takes from elsewhere still changes at its next read: a category's or an
-  organization's name, code or retirement, and the plan's own visibility (RE-42).
+  organization's name, code or retirement, and the plan's own visibility.
+  **Opening a plan says when that publishes its roadmap (RE-42).** A private or marked plan may hold a published roadmap, which the
+  reader does not serve. A `PUT …/access` or `PUT …/handling-mark` that would make it public answers `409` with the code
+  `roadmap_becomes_public`, naming the roadmap, and writes nothing, until the body says `confirm_roadmap_public: true` or the
+  roadmap is taken off the reader. With both a privacy and a mark in the way, only the write that lifts the last one is asked. It is
+  asked whether or not the reader is turned on, and the audit row says `roadmap_made_public`. Not covered: a change of the
+  deployment's handling-mark scheme, or turning the reader on. Renaming a category or an organization is **not** asked about: it
+  is one name shown wherever it is used, it opens no text that was not public, and a question could name only the roadmaps
+  the person may read.
 - **FR-16e25 The editors' list of roadmaps (RE-5).** `GET /api/public-roadmaps` lists every public product roadmap
   of a live plan the caller may read, published or not, ordered by title ignoring case, as a bare array paged as
   every list is (FR-46). Each carries its plan id, which every editor route goes by, its slug, title, category id,

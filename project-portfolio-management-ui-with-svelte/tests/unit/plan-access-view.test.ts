@@ -3,6 +3,7 @@ import {
   accessChange,
   grantChange,
   grantState,
+  isOpeningRefusal,
   isUserId,
   membersText,
   parseMembers,
@@ -12,6 +13,15 @@ import {
 
 const U1 = "3f2c6b7e-0000-4000-8000-000000000001";
 const U2 = "3f2c6b7e-0000-4000-8000-000000000002";
+
+describe("opening a plan with a published roadmap (RE-42)", () => {
+  it("knows the refusal by its code alone", () => {
+    expect(isOpeningRefusal({ code: "roadmap_becomes_public" })).toBe(true);
+    expect(isOpeningRefusal({ code: "conflict" })).toBe(false);
+    expect(isOpeningRefusal("roadmap_becomes_public")).toBe(false);
+    expect(isOpeningRefusal(null)).toBe(false);
+  });
+});
 
 describe("a plan's members (RM-8)", () => {
   it("reads user ids a line or a comma each, once, in lower case", () => {

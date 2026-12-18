@@ -9683,6 +9683,8 @@ export const PAGES_KO: Record<PageKey, string> = {
   "p.plan_access.unchanged": "바뀐 것이 없어 아무것도 보내지 않았습니다.",
   "p.plan_access.saved_private": "이제 계획은 비공개입니다.",
   "p.plan_access.saved_open": "이제 계획은 비공개가 아닙니다.",
+  "p.plan_access.opens_roadmap_ask":
+    "로드맵 “{title}”이(가) 게시되어 있습니다. 이 계획이 비공개가 아니게 되는 즉시 누구나 공개 보기에서 읽을 수 있습니다. 계획의 비공개를 해제할까요?",
   "p.plan_access.member_bad":
     "구성원은 각각 사용자 ID입니다(예: 3f2c6b7e-0000-4000-8000-000000000001).",
   "p.plan_access.members_many": "계획의 구성원은 최대 200명입니다.",

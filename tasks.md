@@ -4926,7 +4926,8 @@ links). Remaining verified items follow:
 - [ ] **TA-4 (M, CI/service) — Run the `requests::` and non-`requests::` PostgreSQL suites concurrently on separate runners/databases**, preserving test-manifest parity and `check-plpgsql.sh`.
 - [ ] **TA-5 (M, CI/ops) — Replace the clean-schema request suite inside `restore-test.sh` with a non-resetting restored-data & artifact verification probe** (keeping the full request suite in `api-db`).
 - [ ] **TA-6 (S, CI) — Cache or use a verified pinned binary for `rumdl` in `markdown-lint`** (currently ~6.7 min source compile on cold runners).
-- [ ] **TA-7 (S, service) — Emit `cargo-llvm-cov` reports once at the end of `llvm-cov.sh`** rather than intermediate summaries after each of the four test runs, verifying identical line counts.
+- [x] **TA-7 (S, service) — Emit `cargo-llvm-cov` reports once at the end of `llvm-cov.sh`** rather than intermediate summaries after each of the four test runs, verifying identical line counts.
+  Done 2026-12-18: `--no-report`. Without a database, 55,153 of 109,276 lines before and after, and again on a second run; `--db` is left to CI.
 
 ## Handoff, 2026-12-08
 

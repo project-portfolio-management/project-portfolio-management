@@ -18,6 +18,8 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 18 December
 
+- **TA-7: the coverage script makes its reports once, at the end**, not a summary after each test run as well. The line, function and region counts are the same
+  before and after, without a database; the database form runs in CI. The time saved is not measured.
 - **TA-1: CI runs the every-locale browser tests on a runner of their own** (`ui-locales`, required by `ci-ok`), beside the rest instead of after them.
   The same 1,623 tests run. The UI job was CI's longest, at 50 minutes; the time saved is not measured yet.
 - **AG-27: the mobile apps bring a refused create or move into view.** The message is above the button that was pressed, so on a long form (a

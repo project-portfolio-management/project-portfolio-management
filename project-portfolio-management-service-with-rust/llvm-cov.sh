@@ -4,7 +4,7 @@
 # DB_URL as the database tests do, see AGENTS.md). Run from this directory. Keep the exclusion regex below in step with
 # `tests/coverage_config.rs`, which checks that every file it names still exists.
 #
-# Each `--no-clean --summary-only` run below adds to one profile; the reports at the end merge them. LLVM source-based coverage
+# Each `--no-report` run below adds to one profile, and reports nothing itself; the reports at the end merge them. LLVM source-based coverage
 # (`-C instrument-coverage`) on macOS and Linux alike, so a local figure and CI's compare; LLVM's runtime writes a profile
 # from every process (`%m-%p`), so the suites that run each test in a child process (`axa_test::own_process!`) count.
 #
@@ -32,16 +32,16 @@ out=target/coverage
 
 cargo llvm-cov clean --workspace
 # `cargo test --workspace --lib`: the service's, the domain crate's, the datetime crate's and the migration crate's unit tests.
-cargo llvm-cov --summary-only --locked --workspace --lib
+cargo llvm-cov --no-report --locked --workspace --lib
 # `cargo test --test main`: the one integration-test binary, every test in it that needs no database (the rest are `#[ignore]`d).
-cargo llvm-cov --no-clean --summary-only --locked --test main
+cargo llvm-cov --no-report --locked --test main
 
 if [ "${1:-}" = "--db" ]; then
   # The request suites (shared database, serial).
-  cargo llvm-cov --no-clean --summary-only --locked --test main -- requests:: --ignored --test-threads=1
+  cargo llvm-cov --no-report --locked --test main -- requests:: --ignored --test-threads=1
   # The real-token and other database suites (each real-token test in a process of its own). `load_test` needs a running
   # service and is left out, as in CI.
-  cargo llvm-cov --no-clean --summary-only --locked --test main -- --ignored --test-threads=1 --skip requests:: --skip load_test::
+  cargo llvm-cov --no-report --locked --test main -- --ignored --test-threads=1 --skip requests:: --skip load_test::
 fi
 
 rm -rf "$out"

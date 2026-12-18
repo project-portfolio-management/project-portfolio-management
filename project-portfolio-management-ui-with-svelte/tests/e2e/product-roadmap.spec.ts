@@ -1655,6 +1655,40 @@ test("a field typed back while its save was on its way is sent, though the page 
   ]);
 });
 
+test("the roadmap's form and a translation typed back after a save that was not read back are sent (RE-47)", async ({
+  page,
+}) => {
+  const sent = await stub(page, { rereadFails: true });
+  await page.goto(`/en-001/plans/${PID}/roadmap`);
+  await settle(page);
+  const vision = page.getByLabel(/^Vision/).first();
+  const saveForm = page
+    .locator("form")
+    .filter({ has: vision })
+    .first()
+    .locator("button[type=submit]");
+  await page.getByTestId("translations").getByText("Item: Wallets").click();
+  const translation = page.getByRole("form", { name: "Item: Wallets" });
+  const saveTranslation = translation.locator("button[type=submit]");
+  for (const [box, button, texts] of [
+    [vision, saveForm, ["Pay in one tap", "Pay in a tap"]],
+    [translation.getByLabel(/^Title/), saveTranslation, ["Waledi", ""]],
+  ] as const)
+    for (const text of texts) {
+      const before = sent.length;
+      await box.fill(text);
+      await button.click();
+      await expect.poll(() => sent.length).toBe(before + 1);
+      await expect(button).toBeEnabled();
+    }
+  expect(sent.map((s) => s.body)).toEqual([
+    { vision: "Pay in one tap" },
+    { vision: "Pay in a tap" },
+    { title: "Waledi" },
+    { title: "" },
+  ]);
+});
+
 /** Discard the gathered edits, saying yes to the question. */
 async function discardGathered(page: Page) {
   const pending = page.getByTestId("pending");

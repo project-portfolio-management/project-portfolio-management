@@ -44,6 +44,7 @@ import {
   typedSince,
   sameTranslation,
   withSent,
+  withTranslation,
   overtakenFields,
   stillOvertaken,
   translationCount,
@@ -1008,6 +1009,24 @@ describe("what a form holds with nothing typed (RE-47)", () => {
       slug: "s",
     });
     expect(withSent(gathered, read, null)).toEqual(gathered);
+  });
+
+  it("shows a saved translation, and none for an emptied field", () => {
+    const item = {
+      pid: "a",
+      translations: { cy: { title: { value: "X" }, phase: { value: "P" } } },
+    };
+    const roadmap = { title: "R", items: [item] } as never;
+    const saved = withTranslation(roadmap, "a", "cy", {
+      title: "Y",
+      phase: "",
+    });
+    expect(saved.items[0]!.translations).toEqual({
+      cy: { title: { value: "Y", needs_review: false } },
+    });
+    expect(
+      withTranslation(roadmap, null, "cy", { title: "T" }).translations,
+    ).toEqual({ cy: { title: { value: "T", needs_review: false } } });
   });
 
   it("reads a translation's text as the service stores it", () => {

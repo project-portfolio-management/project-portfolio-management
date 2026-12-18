@@ -12,7 +12,8 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 ### Fixed — leaving a plan's form during a save always asks (RE-48, 2026-12-18)
 
 - The command palette and the language picker left without a question while a save was on its way, and the edits were lost if it was then
-  refused. Text typed after pressing save was lost too: the page now asks before it moves on, and on the new-plan page saving again then
+  refused. Text typed while the save was on its way was lost too: the page now asks before it moves on (not for text
+  typed in the moment it takes to open the next page), and on the new-plan page saving again then
   changes the plan just made. A save that ends after the person left no longer pulls them back. Tested with the command palette on the new-plan page; not tested with the language picker or on the edit page.
 
 ### Fixed — the roadmap page keeps text typed in an item's editor, and discards to what was saved (RE-47, 2026-12-18)

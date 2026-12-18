@@ -89,6 +89,8 @@
   let saved = $state(false);
   /** Counts the edits, so those made while a save is on its way are told from what it sent. */
   let edits = 0;
+  /** Whether `backing` is what was last sent, not the plan as the service has it since. */
+  let behind = false;
   function edited() {
     edits += 1;
     changed = true;
@@ -219,6 +221,12 @@
     // Taken now: the props follow the page to another plan while this save is on its way.
     const readAgain = onconflict;
     try {
+      if (behind && readAgain) {
+        // A save went through and the plan could not be read after it: read it first, or this one would write over what is newer.
+        const latest = await readAgain();
+        if (latest) rebaseOn(latest);
+        behind = false;
+      }
       const record = build();
       const at = edits;
       const done = () => {
@@ -230,8 +238,12 @@
         // Typed since it was sent, and the person chose to stay: go on from what was saved, with that text over it.
         backing = record;
         shown = listTexts(record);
+        behind = true;
         const latest = await readAgain?.().catch(() => null);
-        if (latest) rebaseOn(latest);
+        if (latest) {
+          rebaseOn(latest);
+          behind = false;
+        }
       }
     } catch (err) {
       sessionEnded = isSessionEnded(err);

@@ -594,6 +594,44 @@ export function withSent<T extends object>(
   return { ...now, ...Object.fromEntries(kept) };
 }
 
+/** The roadmap once a translation is saved: of an item, or of the roadmap itself (`pid` null). An emptied field has none. */
+export function withTranslation<
+  I extends { pid: string; translations?: unknown },
+  R extends { translations?: unknown; items: I[] },
+>(
+  roadmap: R,
+  pid: string | null,
+  lang: string,
+  body: Record<string, unknown>,
+): R {
+  type Of = Record<
+    string,
+    Record<string, { value: unknown; needs_review?: boolean }>
+  >;
+  const put = <T extends { translations?: unknown }>(record: T): T => {
+    const all = (record.translations ?? {}) as Of;
+    const fields = Object.entries({
+      ...all[lang],
+      ...Object.fromEntries(
+        Object.entries(body).map(([f, value]) => [
+          f,
+          { value, needs_review: false },
+        ]),
+      ),
+    }).filter(([, t]) => t.value !== "");
+    return {
+      ...record,
+      translations: { ...all, [lang]: Object.fromEntries(fields) },
+    };
+  };
+  return pid === null
+    ? put(roadmap)
+    : {
+        ...roadmap,
+        items: roadmap.items.map((i) => (i.pid === pid ? put(i) : i)),
+      };
+}
+
 /** A record's fields by name, for reading its translatable sources without a cast. */
 export function fieldsOf(record: object): Record<string, unknown> {
   return Object.fromEntries(Object.entries(record));

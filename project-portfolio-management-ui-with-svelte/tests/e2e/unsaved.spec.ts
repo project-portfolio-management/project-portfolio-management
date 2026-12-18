@@ -97,15 +97,17 @@ test("leaving by the command palette while a save is on its way asks, and the sa
 });
 
 /** The new-plan page with a first save held until `answer` is called; what is written is kept in `sent`. */
-async function heldSave(page: Page) {
+async function heldSave(page: Page, unreadable = 0) {
   await stubPlansApi(page);
   let answer = () => {};
   const held = new Promise<void>((done) => (answer = done));
-  const sent: { method: string; body: { name: string } }[] = [];
+  const sent: { method: string; body: { name: string; code?: string } }[] = [];
   await page.route(/\/api\/proxy\/api\/plans(\/[^/]+)?$/, async (route) => {
     const r = route.request();
     if (r.method() === "GET" && r.url().endsWith(PID))
-      return route.fulfill({ json: { name: "Clinic move" } });
+      return unreadable-- > 0
+        ? route.fulfill({ status: 503, json: { code: "unavailable" } })
+        : route.fulfill({ json: { name: "Clinic move", code: "THEIRS" } });
     if (r.method() === "GET") return route.fallback();
     sent.push({ method: r.method(), body: r.postDataJSON() });
     if (r.method() === "POST") await held;
@@ -142,6 +144,26 @@ test("text typed while a save is on its way asks before the page moves on, and s
     ["PUT", "Clinic move, phase 2"],
   ]);
   expect(asked).toBe(1);
+});
+
+test("saving again after the new plan could not be read keeps what a colleague added to it (RE-48)", async ({
+  page,
+}) => {
+  const { sent, name, answer } = await heldSave(page, 1);
+  const asked = page.waitForEvent("dialog");
+  await name.fill("Clinic move, phase 2");
+  const unread = page.waitForResponse((r) => r.status() === 503);
+  answer();
+  await (await asked).dismiss();
+  await unread;
+  const save = page.locator("main form button[type=submit]");
+  await expect(save).toBeEnabled();
+  await save.click();
+  await expect.poll(() => sent.length).toBe(2);
+  expect(sent[1]?.body).toMatchObject({
+    name: "Clinic move, phase 2",
+    code: "THEIRS",
+  });
 });
 
 test("a save that ends after the person left does not pull them back (RE-48)", async ({

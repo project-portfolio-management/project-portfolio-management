@@ -51,6 +51,7 @@
     clashesOf,
     sameTranslation,
     withSent,
+    withTranslation,
     hasChoice,
     isDropped,
     isPublishedRefusal,
@@ -393,7 +394,11 @@
       () => ppm.saveProductRoadmap(pid, r.body),
       roadmap ? t("p.product_roadmap.saved") : t("p.product_roadmap.made"),
       "p.product_roadmap.could_not_save",
-      () => (sentForm = sent),
+      () => {
+        sentForm = sent;
+        // Shown as saved from now on, as an item is (RE-47).
+        if (roadmap) roadmap = { ...roadmap, ...r.body } as ProductRoadmap;
+      },
     );
   }
 
@@ -676,7 +681,10 @@
       () => (item ? ppm.translateRoadmapItem(pid, item.pid, code, body) : ppm.translateRoadmap(pid, code, body)),
       t("p.product_roadmap.tr_saved", { lang: code }),
       "p.product_roadmap.could_not_save",
-      () => (sentTranslations[key] = sent),
+      () => {
+        sentTranslations[key] = sent;
+        if (roadmap) roadmap = withTranslation(roadmap, item?.pid ?? null, code, body);
+      },
     );
   }
 

@@ -745,12 +745,13 @@ async fn record_access(
         }
     }
     let mut tx = crate::db::begin(&ctx).await?;
-    // The lock a confirmation takes (`access_review::confirm`): a grant revoked at that moment is not confirmed.
+    // The lock a confirmation takes (`access_review::confirm`): a grant revoked at that moment is not confirmed. The row's time is
+    // the clock's, after the wait, not the transaction's start: a same-day grant and confirmation are ordered by it.
     super::advisory_lock_on(&mut tx, "access_review", plan.pid).await?;
     let row: access_records::Model = sqlx::query_as(
         "INSERT INTO access_records
-             (pid, plan_pid, case_pid, person_ref, access, action, recorded_on, recorded_by, note)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+             (pid, plan_pid, case_pid, person_ref, access, action, recorded_on, recorded_by, note, created_at)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, clock_timestamp())
          RETURNING *",
     )
     .bind(Uuid::new_v4())

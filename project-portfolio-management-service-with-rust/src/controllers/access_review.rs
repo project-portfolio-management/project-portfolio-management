@@ -290,8 +290,8 @@ async fn confirm(
         ));
     }
     let row: access_confirmations::Model = sqlx::query_as(
-        "INSERT INTO access_confirmations (pid, plan_pid, person_ref, access, confirmed_on, confirmed_by, note)
-         VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING *",
+        "INSERT INTO access_confirmations (pid, plan_pid, person_ref, access, confirmed_on, confirmed_by, note, created_at)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, clock_timestamp()) RETURNING *",
     )
     .bind(Uuid::new_v4())
     .bind(b.plan_pid)

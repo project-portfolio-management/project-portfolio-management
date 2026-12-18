@@ -19,10 +19,13 @@ It is pre-1.0; the first release cut from the root release workflow is
 ## 18 December
 
 - **AG-27: the mobile apps bring a refused create or move into view.** The message is above the button that was pressed, so on a long form (a
-  large text size, or a small screen) a `409` was said off the screen; only a `422` was scrolled to. The iOS move sheet's part is not tested.
+  large text size, or a small screen) a `409` was said off the screen; only a `422` was scrolled to, and on Android only the
+  first time. The same refusal twice now shows twice, a failed sign-in and a server address that cannot be stored are covered too, and iOS does
+  it without movement under Reduce Motion. Not tested: those last three, the iOS move sheet, and VoiceOver and TalkBack.
 - **AG-26: access cannot be recorded with a date after today** (`422`). A grant recorded that way before answered `200` to a confirmation that
   never showed, and outranked a revocation made before its day; it now counts from the day it was written, in the access review, what is
-  outstanding and the close-out. Recording access and confirming it now wait for each other.
+  outstanding and the close-out. Recording access and confirming it now wait for each other. **Not handled:** two
+  such old rows for one person's access count in the order they were written, so check any access recorded ahead of its date.
 - **AG-21 (breaking for a Compose deployment): the cursor key and the cache's password are secrets of their own**, no longer made from the
   database's. Set `PPM_REDIS_PASSWORD` and `PPM_CURSOR_KEY` before any `podman compose` command of this version
   ([how](operations/upgrade-and-migration.md#upgrading-the-compose-stack-two-secrets-of-their-own-ag-21)). The cache's password is no longer on its

@@ -182,8 +182,8 @@ async fn access_dated_after_today_is_refused_and_an_older_row_counts_from_the_da
         }
 
         sqlx::query(
-            "INSERT INTO access_records (pid, plan_pid, person_ref, access, action, recorded_on)
-             VALUES (gen_random_uuid(), $1::uuid, $2, 'wiki editor', 'granted', $3)",
+            "INSERT INTO access_records (pid, plan_pid, person_ref, access, action, recorded_on, created_at)
+             VALUES (gen_random_uuid(), $1::uuid, $2, 'wiki editor', 'granted', $3, now() - interval '10 days')",
         )
         .bind(&p)
         .bind(BOB)
@@ -205,9 +205,12 @@ async fn access_dated_after_today_is_refused_and_an_older_row_counts_from_the_da
         let kept = review().await;
         assert_eq!(kept["standing"], 1, "{kept}");
         assert_eq!(kept["grants"][0]["last_confirmed_on"], today.to_string(), "{kept}");
+        assert_eq!(kept["grants"][0]["age_calendar_days"], 10, "{kept}");
+        // Dated after the day the grant was written, and before today.
+        let since = today.checked_sub_days(project_portfolio_management::datetime::Days::new(5)).unwrap();
         request
             .post(&format!("/api/plans/{p}/access-records"))
-            .json(&json!({ "person_ref": BOB, "access": "wiki editor", "action": "revoked" }))
+            .json(&json!({ "person_ref": BOB, "access": "wiki editor", "action": "revoked", "recorded_on": since.to_string() }))
             .await
             .assert_status_ok();
         let gone = review().await;

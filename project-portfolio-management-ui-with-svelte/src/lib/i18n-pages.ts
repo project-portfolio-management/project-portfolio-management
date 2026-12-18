@@ -9788,6 +9788,8 @@ export const PAGES_EN = {
   "p.plan_access.unchanged": "Nothing changed, so nothing was sent.",
   "p.plan_access.saved_private": "The plan is private now.",
   "p.plan_access.saved_open": "The plan is not private now.",
+  "p.plan_edit.refused_changed":
+    "This plan was changed after you opened it, so nothing was saved. Your edits are kept, and the fields you did not edit now show the newer values. Saving again replaces the newer values of the fields you edited.",
   "p.plan_access.opens_roadmap_ask":
     "The roadmap “{title}” is published. Once this plan is not private, anyone can read it on the public reader. Make the plan not private?",
   "p.plan_access.member_bad":

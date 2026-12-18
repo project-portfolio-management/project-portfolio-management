@@ -18,6 +18,8 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 18 December
 
+- **RE-43: two people who save the same plan no longer undo each other** in the web interface. The service compares a tag the edit page
+  sends; other API clients must send it to be covered (the two changelogs have it, and what was not tested).
 - **AG-6: webhook deliveries are bounded, and waited for at shutdown.** One too many is counted and recorded, to redeliver, and so is
   one given up when the service stops (the service's changelog has it, and what was not tested).
 - **RE-34: the service and the web interface are tested with one file of merge cases.** It found, and this fixes, a plan form that undid

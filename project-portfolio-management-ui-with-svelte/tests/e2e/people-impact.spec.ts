@@ -101,7 +101,7 @@ async function planPage(
           pid: PID,
           kind,
           name: "Care closer to home",
-          in_language: ["en"],
+          in_language: "en",
         },
       });
     if (path === `/api/plans/${PID}/people-impact`) {

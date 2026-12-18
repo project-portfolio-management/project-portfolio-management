@@ -10020,6 +10020,8 @@ export const PAGES_CY: Record<PageKey, string> = {
   "p.plan_access.unchanged": "Ni newidiodd dim, felly ni anfonwyd dim.",
   "p.plan_access.saved_private": "Mae'r cynllun yn breifat nawr.",
   "p.plan_access.saved_open": "Nid yw'r cynllun yn breifat nawr.",
+  "p.plan_edit.refused_changed":
+    "Newidiwyd y cynllun hwn ar ôl i chi ei agor, felly ni chadwyd dim. Mae eich golygiadau wedi’u cadw, ac mae’r meysydd na wnaethoch eu golygu bellach yn dangos y gwerthoedd mwy newydd. Bydd cadw eto’n disodli gwerthoedd mwy newydd y meysydd a olygwyd gennych.",
   "p.plan_access.opens_roadmap_ask":
     "Mae'r map ffordd “{title}” wedi'i gyhoeddi. Cyn gynted ag na fydd y cynllun hwn yn breifat, gall unrhyw un ei ddarllen ar y darllenydd cyhoeddus. Gwneud y cynllun yn un nad yw'n breifat?",
   "p.plan_access.member_bad":

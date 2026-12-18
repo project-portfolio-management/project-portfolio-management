@@ -352,4 +352,36 @@ describe("PlanForm assembly", () => {
       { scheme: "JiraProjectKey", value: "APO" },
     ]);
   });
+
+  it("goes on from the newer plan after HTTP 412, and says so only when it was read (RE-43)", async () => {
+    const sent: Plan[] = [];
+    let reads = 0;
+    const { container, getByDisplayValue } = render(PlanForm, {
+      initial: { name: "Apollo", code: "OLD" } as Plan,
+      onsubmit: async (record: Plan) => {
+        sent.push(record);
+        if (sent.length < 3)
+          throw new ApiError(412, "Precondition Failed", "the plan changed");
+      },
+      onconflict: async () => {
+        reads += 1;
+        if (reads === 1) throw new Error("offline");
+        return { name: "Apollo", code: "NEW" } as Plan;
+      },
+    });
+    await fireEvent.input(getByDisplayValue("Apollo"), {
+      target: { value: "Apollo edited" },
+    });
+    const alert = () => container.querySelector('[role="alert"]')?.textContent;
+    await submit(container);
+    await expect.poll(alert).toContain("Save failed");
+    await submit(container);
+    await expect.poll(alert).toContain("Your edits are kept");
+    await submit(container);
+    expect(sent.map((p) => [p.name, p.code])).toEqual([
+      ["Apollo edited", "OLD"],
+      ["Apollo edited", "OLD"],
+      ["Apollo edited", "NEW"],
+    ]);
+  });
 });

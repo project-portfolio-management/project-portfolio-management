@@ -9,7 +9,7 @@ const plan = (pid: string, name: string) => ({
   pid,
   kind: "Project",
   name,
-  in_language: ["en"],
+  in_language: "en",
 });
 
 test("a duplicate link opens the other plan on the same page", async ({

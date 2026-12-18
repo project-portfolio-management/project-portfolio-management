@@ -12,7 +12,7 @@
 
 use crate::prelude::*;
 use axa::error::ErrorDetail;
-use axum::http::StatusCode;
+use axum::http::{HeaderMap, HeaderValue, StatusCode, header};
 use project_portfolio_management_matcher::{MatchConfig, MatchingEngine, Plan, PlanKind};
 use serde::{Deserialize, Serialize};
 
@@ -488,9 +488,16 @@ async fn get_one(
     } else {
         serde_json::json!(plan)
     };
+    let tagged = |body: serde_json::Value| {
+        let mut res = format::json(body)?;
+        if let Ok(tag) = HeaderValue::from_str(&plan_tag(&plan, masked)) {
+            res.headers_mut().insert(header::ETAG, tag);
+        }
+        Ok(res)
+    };
     // RM-12: without `include` the response is the bare plan, unchanged.
     let Some(raw) = params.include.as_deref() else {
-        return format::json(body);
+        return tagged(body);
     };
     let names = super::includes::parse(raw).map_err(|m| {
         Error::CustomError(
@@ -597,20 +604,86 @@ pub(super) fn shown_masked(caller: &MaybeAuthUser, stage: Option<&str>) -> bool 
     .map_or(true, |obligations| obligations.iter().any(|o| o == "mask"))
 }
 
-/// Replace a plan's payload. `PUT /api/plans/{pid}`.
+/// The entity tag of a plan as a caller is shown it (RE-43): a masked reader's tag does not change with what the mask hides,
+/// which their edit keeps anyway.
+fn plan_tag(plan: &Plan, masked: bool) -> String {
+    let shown = if masked {
+        serde_json::json!(crate::privacy::mask_plan(plan))
+    } else {
+        serde_json::json!(plan)
+    };
+    let hex = crate::artifacts::sha256_hex(shown.to_string().as_bytes());
+    format!("W/\"{}\"", &hex[..16])
+}
+
+/// Refuse with `403` an edit the caller may not make, then with `412` one that sent `If-Match` when `plan` is no longer as
+/// they read it (RE-43). A value that cannot be read names nothing.
+fn check_edit(caller: &MaybeAuthUser, headers: &HeaderMap, plan: &PlanModel) -> Result<()> {
+    // Record-level ABAC (PPM-3): the item's phase-gate stage is a `resource.stage` attribute, so "deny write past gate N
+    // unless access=admin" is a policy statement. A no-op while enforcement is off.
+    crate::auth::authorize_record(
+        caller,
+        authentication_verifier::Action::Write,
+        &crate::auth::plan_resource_attrs(plan.stage.as_deref()),
+    )
+    .map_err(super::record_rejection)?;
+    let Some(sent) = headers.get(header::IF_MATCH) else {
+        return Ok(());
+    };
+    let masked =
+        shown_masked(caller, plan.stage.as_deref()) || super::guests::caller_is_guest(caller);
+    let now = plan_tag(&plan.to_plan()?, masked);
+    if sent
+        .to_str()
+        .is_ok_and(|sent| super::goals::if_match_names(sent, &now))
+    {
+        return Ok(());
+    }
+    Err(Error::CustomError(
+        StatusCode::PRECONDITION_FAILED,
+        ErrorDetail::new(
+            "precondition_failed",
+            "the plan changed since you read it; read it again, then retry",
+        ),
+    ))
+}
+
+/// Lock a live plan for an edit, and check the edit against it as it is now (`check_edit`).
+async fn lock_for_edit(
+    tx: &mut crate::db::Tx,
+    pid: uuid::Uuid,
+    headers: &HeaderMap,
+    caller: &MaybeAuthUser,
+) -> Result<PlanModel> {
+    let locked: PlanModel =
+        sqlx::query_as("SELECT * FROM plans WHERE pid = $1 AND deleted_at IS NULL FOR UPDATE")
+            .bind(pid)
+            .fetch_optional(tx.conn())
+            .await?
+            .ok_or(Error::NotFound)?;
+    check_edit(caller, headers, &locked)?;
+    Ok(locked)
+}
+
+/// Replace a plan's payload. `PUT /api/plans/{pid}`. With `If-Match` (the `ETag` of the plan as read, RE-43), a plan changed or
+/// moved since is refused with `412`; without it the write goes ahead.
 ///
 /// # Errors
 ///
-/// `404` unknown pid; `409` if the plan moved while being edited; `422` on validation failure or a containment cycle.
+/// `404` unknown pid; `412` as above; `409` if the plan moved while being edited; `422` on validation failure or a containment cycle.
 #[debug_handler]
 async fn update(
     Path(pid): Path<String>,
     State(ctx): State<AppContext>,
     caller: MaybeAuthUser,
+    headers: HeaderMap,
     Json(mut wi): Json<Plan>,
 ) -> Result<Response> {
     validate(&wi)?;
     let model = PlanModel::find_by_pid(&ctx, &pid).await?;
+    // Before the parent is looked at: an old parent the caller cannot see would otherwise read as a `404`, not as a
+    // plan moved since. Checked again under the lock.
+    check_edit(&caller, &headers, &model)?;
     let current = model.to_plan()?.parent_ref;
     require_visible_parent(&ctx, &caller, &wi, current.as_deref()).await?;
     let reparenting = current != wi.parent_ref;
@@ -620,19 +693,8 @@ async fn update(
         // Serialize concurrent reparentings so two plans cannot link to each other into a cycle.
         let mut tx = crate::db::begin(&ctx).await?;
         super::advisory_lock_on(&mut tx, "plan_reparent", uuid::Uuid::nil()).await?;
-        let locked: PlanModel =
-            sqlx::query_as("SELECT * FROM plans WHERE pid = $1 AND deleted_at IS NULL FOR UPDATE")
-                .bind(plan_pid)
-                .fetch_optional(tx.conn())
-                .await?
-                .ok_or(Error::NotFound)?;
+        let locked = lock_for_edit(&mut tx, plan_pid, &headers, &caller).await?;
         check_no_cycle_on(&mut tx, locked.pid, &wi).await?;
-        crate::auth::authorize_record(
-            &caller,
-            authentication_verifier::Action::Write,
-            &crate::auth::plan_resource_attrs(locked.stage.as_deref()),
-        )
-        .map_err(super::record_rejection)?;
         keep_what_was_masked(&caller, &locked, &mut wi)?;
         let updated = streaming::update_in_tx(&mut tx, locked, &wi, caller.actor()).await?;
         tx.commit().await?;
@@ -643,22 +705,7 @@ async fn update(
         // The plan is locked and its parent and stage read again: a reparenting made since it was read is not written
         // over with the old one (AU-80). The caller reads the plan again and decides.
         let mut tx = crate::db::begin(&ctx).await?;
-        let locked: PlanModel =
-            sqlx::query_as("SELECT * FROM plans WHERE pid = $1 AND deleted_at IS NULL FOR UPDATE")
-                .bind(plan_pid)
-                .fetch_optional(tx.conn())
-                .await?
-                .ok_or(Error::NotFound)?;
-        // Record-level ABAC (PPM-3): the item's phase-gate stage is a
-        // `resource.stage` attribute, so "deny write past gate N unless
-        // access=admin" is a policy statement. A no-op while enforcement
-        // is off.
-        crate::auth::authorize_record(
-            &caller,
-            authentication_verifier::Action::Write,
-            &crate::auth::plan_resource_attrs(locked.stage.as_deref()),
-        )
-        .map_err(super::record_rejection)?;
+        let locked = lock_for_edit(&mut tx, plan_pid, &headers, &caller).await?;
         if locked.to_plan()?.parent_ref != current {
             return Err(super::conflict(
                 "the plan was moved while you edited it; read it again",

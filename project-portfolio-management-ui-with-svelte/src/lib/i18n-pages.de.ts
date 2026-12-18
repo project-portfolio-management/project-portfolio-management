@@ -10252,6 +10252,8 @@ export const PAGES_DE: Record<PageKey, string> = {
   "p.plan_access.unchanged": "Nichts geändert, daher nichts gesendet.",
   "p.plan_access.saved_private": "Der Plan ist jetzt privat.",
   "p.plan_access.saved_open": "Der Plan ist jetzt nicht mehr privat.",
+  "p.plan_edit.refused_changed":
+    "Dieser Plan wurde geändert, nachdem Sie ihn geöffnet hatten; deshalb wurde nichts gespeichert. Ihre Änderungen bleiben erhalten, und die nicht bearbeiteten Felder zeigen jetzt die neueren Werte. Erneutes Speichern ersetzt die neueren Werte der von Ihnen bearbeiteten Felder.",
   "p.plan_access.opens_roadmap_ask":
     "Die Roadmap „{title}“ ist veröffentlicht. Sobald dieser Plan nicht mehr privat ist, kann sie jeder in der öffentlichen Ansicht lesen. Soll der Plan nicht mehr privat sein?",
   "p.plan_access.member_bad":

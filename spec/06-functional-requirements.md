@@ -29,10 +29,13 @@ gates nor scores.
   `{pid, name}` refs, most-recent first, capped at 100. A
   `?parent=<pid>` filter rolls up one plan's children.
 - **FR-3** Read: `GET /api/plans/{pid}` returns the stored thin
-  `Plan`; `404` for unknown or soft-deleted `pid`.
+  `Plan`; `404` for unknown or soft-deleted `pid`. The bare plan (no
+  `include`) carries a weak `ETag` of what the caller is shown.
 - **FR-4** Update: `PUT /api/plans/{pid}` replaces the whole
   thin payload (and the denormalized `name` / `parent_pid`); same
-  validation as FR-1a.
+  validation as FR-1a. With `If-Match` naming an older tag it is `412`
+  (`precondition_failed`) and writes nothing, whether the plan was edited
+  or moved since (RE-43); without it the write goes ahead.
 - **FR-5** Soft delete: `DELETE /api/plans/{pid}` sets
   `deleted_at`; the record and its sub-resources disappear from list /
   read / match.

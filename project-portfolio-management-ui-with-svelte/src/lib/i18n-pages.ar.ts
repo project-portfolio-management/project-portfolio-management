@@ -9475,6 +9475,8 @@ export const PAGES_AR: Record<PageKey, string> = {
   "p.plan_access.unchanged": "لم يتغيّر شيء، فلم يُرسل شيء.",
   "p.plan_access.saved_private": "الخطة خاصة الآن.",
   "p.plan_access.saved_open": "الخطة لم تعد خاصة.",
+  "p.plan_edit.refused_changed":
+    "تغيّرت هذه الخطة بعد أن فتحتها، لذا لم يُحفظ شيء. احتُفظ بتعديلاتك، وتعرض الحقول التي لم تعدّلها القيم الأحدث الآن. سيؤدي الحفظ مرة أخرى إلى استبدال القيم الأحدث في الحقول التي عدّلتها.",
   "p.plan_access.opens_roadmap_ask":
     "خارطة الطريق «{title}» منشورة. بمجرد ألا تعود هذه الخطة خاصة، يمكن لأي شخص قراءتها في القارئ العام. هل تريد جعل الخطة غير خاصة؟",
   "p.plan_access.member_bad":

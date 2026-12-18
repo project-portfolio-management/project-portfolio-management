@@ -9927,6 +9927,8 @@ export const PAGES_VI: Record<PageKey, string> = {
   "p.plan_access.unchanged": "Không có gì thay đổi nên không gửi gì.",
   "p.plan_access.saved_private": "Kế hoạch giờ là riêng tư.",
   "p.plan_access.saved_open": "Kế hoạch giờ không còn riêng tư.",
+  "p.plan_edit.refused_changed":
+    "Kế hoạch này đã bị thay đổi sau khi bạn mở nó, nên chưa lưu gì cả. Các chỉnh sửa của bạn được giữ lại, và những trường bạn không sửa hiện hiển thị giá trị mới hơn. Lưu lại sẽ thay thế giá trị mới hơn của những trường bạn đã sửa.",
   "p.plan_access.opens_roadmap_ask":
     "Lộ trình “{title}” đã được xuất bản. Ngay khi kế hoạch này không còn riêng tư, bất kỳ ai cũng có thể đọc lộ trình trên trang công khai. Bỏ chế độ riêng tư của kế hoạch?",
   "p.plan_access.member_bad":

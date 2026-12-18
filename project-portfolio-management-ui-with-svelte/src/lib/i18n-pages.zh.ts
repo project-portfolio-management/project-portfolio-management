@@ -9083,6 +9083,8 @@ export const PAGES_ZH: Record<PageKey, string> = {
   "p.plan_access.unchanged": "没有更改，因此未发送任何内容。",
   "p.plan_access.saved_private": "计划现在是私密的。",
   "p.plan_access.saved_open": "计划现在不再私密。",
+  "p.plan_edit.refused_changed":
+    "此计划在您打开之后已被更改，因此未保存任何内容。您的修改已保留，未修改的字段现在显示较新的值。再次保存将替换您所修改字段的较新值。",
   "p.plan_access.opens_roadmap_ask":
     "路线图“{title}”已发布。此计划一旦不再私密，任何人都可以在公开阅读页面上看到它。要让计划不再私密吗？",
   "p.plan_access.member_bad":

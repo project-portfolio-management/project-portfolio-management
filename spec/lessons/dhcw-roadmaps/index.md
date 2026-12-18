@@ -83,7 +83,7 @@ A refresh keeps pending edits on top of what was re-read, and a co-lead's change
 the Product Lead's and never overwritten. Before publishing, a dialog shows what will change. If the write's answer
 is lost, the next read decides whether it landed. Text is stored exactly as typed and trimmed, never parsed as a
 number, date or formula.
-*Here:* `If-Match` exists on a few resources (goals, handover, the sandbox), not on plans or tasks as a whole. There
+*Here:* `If-Match` exists on a few resources (goals, handover, the sandbox, and since AU-40 and RE-43 a task's and a plan's edit). There
 is no multi-record change set with per-field bases and a preview.
 
 ### 3. Freshness is a stated rule, set only on purpose (take: RE-3)

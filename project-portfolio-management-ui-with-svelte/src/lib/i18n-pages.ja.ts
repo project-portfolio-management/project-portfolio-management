@@ -9847,6 +9847,8 @@ export const PAGES_JA: Record<PageKey, string> = {
   "p.plan_access.unchanged": "変更がないため、何も送信しませんでした。",
   "p.plan_access.saved_private": "計画は非公開になりました。",
   "p.plan_access.saved_open": "計画は非公開ではなくなりました。",
+  "p.plan_edit.refused_changed":
+    "この計画は開いた後に変更されたため、何も保存されていません。あなたの編集内容は保持され、編集していない項目には新しい値が表示されています。もう一度保存すると、編集した項目の新しい値は置き換えられます。",
   "p.plan_access.opens_roadmap_ask":
     "ロードマップ「{title}」は公開設定になっています。この計画が非公開でなくなるとすぐに、公開ページで誰でも読めるようになります。計画の非公開を解除しますか。",
   "p.plan_access.member_bad":

@@ -71,7 +71,7 @@ async function planPage(
           pid: PID,
           kind: "Project",
           name: "Signal upgrade",
-          in_language: ["en"],
+          in_language: "en",
         },
       });
     if (path === `/api/plans/${PID}/modules`) return r.fulfill(modules);

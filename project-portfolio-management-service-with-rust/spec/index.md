@@ -158,9 +158,9 @@ is expressed by `parent_ref`, never by a collection boundary.
    tolerance, `?phonetic=true` for Soundex, `?kind=` to narrow to one
    exact kind label — an opt-in filter, never a matching gate; blank `q`
    → `400`, an unavailable index → `503`).
-3. `GET /api/plans/{pid}` — return the stored `Plan`.
-4. `PUT /api/plans/{pid}` — replace the payload (`409` if the plan
-   moved while being edited; `422` if `name` is blank, or any `goals` /
+3. `GET /api/plans/{pid}` — return the stored `Plan`, with a weak `ETag` of it as the caller is shown it (masked or not).
+4. `PUT /api/plans/{pid}` — replace the payload (`412`, nothing written, if `If-Match` was sent and the
+   plan, compared under its row lock, is no longer as read, RE-43; `409` if the plan moved during the save itself; `422` if `name` is blank, or any `goals` /
    `identifiers` / `in_language` entry is malformed, or `parent_ref` is
    malformed or would form a cycle).
 5. `DELETE /api/plans/{pid}` — soft-delete.

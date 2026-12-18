@@ -3983,12 +3983,13 @@ The name is **public product roadmap** throughout, because "roadmap" already mea
   **Done 2026-12-18:** FR-16e24; `409 roadmap_becomes_public` on both routes, and a question on the access page. A renamed category or
   organization is not asked about (the reasons are in FR-16e24). Not built: a page that sets a handling mark, so that question is the
   API's only.
-- [ ] **RE-43 (M, service + UI) — Two people who save the same plan undo each other** (found by RE-34; read, not reproduced).
+- [x] **RE-43 (M, service + UI) — Two people who save the same plan undo each other** (found by RE-34).
   `PUT /api/plans/{pid}` replaces the whole plan and takes no `If-Match`; it is a `409` only when the plan is moved during the save
   itself. So the later of two saves writes the older values back over the earlier one, and a plan a colleague moved while the form was
   open is moved back, with nothing said. **Acceptance:** a plan read gives a tag; a `PUT` that sends an
   older one is refused and writes nothing; the plan form sends it, rebases and asks to save again, as a task's does (AU-40). The
-  header stays optional, so other clients are not broken.
+  header stays optional, so other clients are not broken. Done 2026-12-18 (FR-3, FR-4). Not done: the form does not show the newer
+  value of a field both people edited.
 - [ ] **RE-44 (S, UI) — The roadmap page asks about unsaved changes that were saved** (found reviewing RE-40). When a save succeeds
   and the reading after it fails, leaving the page still asks. **Acceptance:** the guard compares with what was sent, with an e2e test
   that fails the second reading.

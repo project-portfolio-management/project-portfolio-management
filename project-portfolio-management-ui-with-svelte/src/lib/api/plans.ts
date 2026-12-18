@@ -111,6 +111,16 @@ export class PlanRepository {
     return this.http.get<Plan>(`${this.base()}/${encodeURIComponent(pid)}`);
   }
 
+  /** One full plan with its `ETag`, to send back with {@link update} (RE-43). */
+  async getTagged(pid: string): Promise<{ plan: Plan; etag: string | null }> {
+    let etag: string | null = null;
+    const plan = await this.http.get<Plan>(
+      `${this.base()}/${encodeURIComponent(pid)}`,
+      { onResponse: (r) => (etag = r.headers.get("etag")) },
+    );
+    return { plan, etag };
+  }
+
   /**
    * Create a plan. `POST /api/plans`.
    * @param record The plan payload (matcher `Plan` shape).
@@ -124,11 +134,17 @@ export class PlanRepository {
    * Replace a plan. `PUT /api/plans/{pid}`.
    * @param pid Persistent id (URL-encoded into the path).
    * @param record The full replacement payload.
+   * @param etag The tag of the plan as it was read: with one, a plan changed since is refused with `412` (RE-43).
    * @returns The updated `{pid, name}` ref.
    */
-  update(pid: string, record: Plan): Promise<PlanRef> {
+  update(
+    pid: string,
+    record: Plan,
+    etag: string | null = null,
+  ): Promise<PlanRef> {
     return this.http.put<PlanRef>(`${this.base()}/${encodeURIComponent(pid)}`, {
       body: record,
+      ...(etag === null ? {} : { headers: { "if-match": etag } }),
     });
   }
 

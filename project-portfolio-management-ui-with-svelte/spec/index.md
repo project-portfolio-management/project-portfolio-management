@@ -524,7 +524,7 @@ choice against them.
    is the loaded plan with only the edited fields replaced; a list or optional field whose text was not changed is sent as it was (a
    value may hold a comma or spaces; the name and identifier values are still trimmed); custom statuses and identifier schemes are kept. **Built today:** `name`, `kind`, `status`,
    `code`, `parent_ref`, `owner_org_id`, `owner_org_name`, `alternate_names`, `keywords`, `tags`, `same_as`,
-   `in_language` and identifiers; there is no editor yet for goals, dates, `lead_ref` or relationships (AU-32). On an HTTP `409` conflict from `/plans/[pid]/edit`, the form reads the latest plan, gives every field the operator did not edit its newer value (`rebased`, `src/lib/rebase.ts`, RE-34), and keeps every edit, so the operator can save again without reloading.
+   `in_language` and identifiers; there is no editor yet for goals, dates, `lead_ref` or relationships (AU-32). The edit page sends the plan's `ETag` as `If-Match` (RE-43; a service that sends none is written to as before). On an HTTP `409` or `412` from `/plans/[pid]/edit`, the form reads the latest plan, gives every field the operator did not edit its newer value (`rebased`, `src/lib/rebase.ts`, RE-34), keeps every edit, and says so, so the operator can save again without reloading. If the plan cannot be read again, the form keeps its edits and its old tag.
    The full design edits: `name` (required),
    `alternate_names`, `code` (owner-scoped), `owner_org_id` (**org
    picker** into the organization entity), `owner_org_name`, `lead_ref`

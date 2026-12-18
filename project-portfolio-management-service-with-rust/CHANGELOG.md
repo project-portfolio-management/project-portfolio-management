@@ -9,6 +9,13 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Added — a plan edit can be refused when the plan changed since it was read (RE-43, 2026-12-18)
+
+- `GET /api/plans/{pid}` answers an `ETag`, and `PUT /api/plans/{pid}` takes it as `If-Match`: a plan edited or moved since is a
+  `412` and nothing is written. Without the header the later save still replaces the earlier one, so a client that does not send it must.
+- Not covered: the tag does not come with `?include=`, and deleting or merging a plan takes no `If-Match`. Not tested: a masked reader's
+  tag, nor two saves at the same moment (they are compared under the plan's row lock).
+
 ### Changed — the attachment search's count of unindexed files is bounded (AG-2, 2026-12-18)
 
 - `GET /api/attachments/search` checked access once for every unindexed file in the deployment. It now checks once per record, for the

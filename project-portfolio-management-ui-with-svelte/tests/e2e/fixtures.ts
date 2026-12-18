@@ -17,7 +17,7 @@ const WORK_ITEM = {
   identifiers: [],
   relationships: [],
   same_as: [],
-  in_language: ["en"],
+  in_language: "en",
 };
 
 /** Stub `/api/plans*` (mirrors `smoke.spec.ts`) so `/plans` and

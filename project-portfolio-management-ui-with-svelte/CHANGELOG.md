@@ -9,12 +9,22 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Fixed — saving a plan no longer undoes what a colleague saved meanwhile (RE-43, 2026-12-18)
+
+- The edit page now tells the service which state of the plan it edited. If a colleague changed or moved the plan since, nothing is
+  saved: the fields nobody edited take the newer values, the edits are kept, the page says so, and saving again saves.
+- One new sentence, machine-written in every language but English, waits for review.
+- Leaving the form while a save is on its way now asks first, as the save may yet be refused.
+- If the newer plan cannot be read, the page says that the save failed and keeps the edits; saving again tries once more.
+- Not done: the newer value of a field both people edited is not shown before it is replaced. If the answer to a save is lost, saving
+  again says that the plan was changed, though the change was the first save. Not tried against a running service: the browser test
+  answers for it.
+
 ### Fixed — a plan saved again after a `409` no longer undoes a colleague's edits (RE-34, 2026-12-18)
 
 - When a plan was moved at the moment it was being saved, the save was refused, and saving again sent the form's old name, kind, code, owner, language and identifiers,
   over whatever a colleague had saved. Now every field nobody edited takes the newer value, and every edit is kept.
-- Not covered, and as before: a change or a move a colleague saves while the form is open. The service takes the later save whole,
-  which undoes it (RE-43).
+- A change or a move a colleague saves while the form is open is RE-43, above.
 
 ### Added — a question before opening a plan makes its roadmap public (RE-42, 2026-12-18)
 

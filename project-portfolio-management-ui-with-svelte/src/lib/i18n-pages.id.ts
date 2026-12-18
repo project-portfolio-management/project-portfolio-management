@@ -10051,6 +10051,8 @@ export const PAGES_ID: Record<PageKey, string> = {
     "Tidak ada yang berubah, jadi tidak ada yang dikirim.",
   "p.plan_access.saved_private": "Rencana sekarang pribadi.",
   "p.plan_access.saved_open": "Rencana sekarang tidak pribadi.",
+  "p.plan_edit.refused_changed":
+    "Rencana ini diubah setelah Anda membukanya, jadi tidak ada yang disimpan. Suntingan Anda dipertahankan, dan isian yang tidak Anda sunting kini menampilkan nilai yang lebih baru. Menyimpan lagi akan menggantikan nilai yang lebih baru pada isian yang Anda sunting.",
   "p.plan_access.opens_roadmap_ask":
     "Peta jalan “{title}” sudah diterbitkan. Begitu rencana ini tidak lagi pribadi, siapa pun dapat membacanya di pembaca publik. Jadikan rencana ini tidak pribadi?",
   "p.plan_access.member_bad":

@@ -13,7 +13,7 @@
     - onsubmit   : (record: Plan) => Promise<void> — parent persists;
                    errors thrown here surface in the inline banner.
     - onconflict : (() => Promise<Plan | null>) — optional refresh hook
-                   invoked on HTTP 409: every field the person did not edit
+                   invoked on HTTP 409 and 412 (RE-43): every field the person did not edit
                    takes the newer value, and every edit is kept (RE-34).
 -->
 <script lang="ts">
@@ -47,7 +47,7 @@
   } = $props();
 
   // Seed once from `initial` (untracked) so parent re-renders don't clobber
-  // in-progress edits; a 409 conflict rebases `backing` and every field nobody edited (`rebaseOn`).
+  // in-progress edits; a 409 or 412 rebases `backing` and every field nobody edited (`rebaseOn`).
   const seed = untrack(() => initial);
   let backing = seed;
 
@@ -89,7 +89,9 @@
   let sessionEnded = $state(false);
 
   beforeNavigate(({ cancel, type }) => {
-    if (submitting || !shouldAskBeforeLeaving(changed, saved)) return;
+    // The page's own move on after a save. Leaving any other way while one is on its way asks: it may yet be refused (RE-43).
+    if (submitting && type === "goto") return;
+    if (!shouldAskBeforeLeaving(changed, saved)) return;
     // Closing or reloading the tab: the browser asks in its own words.
     if (type === "leave") {
       cancel();
@@ -206,27 +208,34 @@
     }
     submitting = true;
     sessionEnded = false;
+    // Taken now: the props follow the page to another plan while this save is on its way.
+    const readAgain = onconflict;
     try {
       await onsubmit(build());
       saved = true;
     } catch (err) {
       sessionEnded = isSessionEnded(err);
-      error = sessionEnded
+      let reason = sessionEnded
         ? t("form.sessionEnded")
         : errorText(err, "form.saveFailed");
       if (
         !sessionEnded &&
         err instanceof ApiError &&
-        err.status === 409 &&
-        onconflict
+        (err.status === 409 || err.status === 412) &&
+        readAgain
       ) {
         try {
-          const latest = await onconflict();
-          if (latest) rebaseOn(latest);
+          const latest = await readAgain();
+          if (latest) {
+            rebaseOn(latest);
+            reason = t("p.plan_edit.refused_changed");
+          }
         } catch {
-          // Keep the 409 conflict message so the operator can retry or reload.
+          // It could not be read again. Saving again tries once more; the usual advice, to reload, would lose the edits.
+          reason = t("form.saveFailed");
         }
       }
+      error = reason;
     } finally {
       submitting = false;
     }

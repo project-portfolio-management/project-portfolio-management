@@ -717,3 +717,76 @@ async fn goals_locking_preserves_concurrent_adds_and_enforces_if_match() {
     })
     .await;
 }
+
+/// A plan read gives a tag; a `PUT` that sends an older one is a `412` and writes nothing, whether a colleague edited the
+/// plan or moved it (RE-43). Without `If-Match` the write goes ahead, as before.
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL"]
+async fn a_plan_changed_since_it_was_read_is_not_overwritten() {
+    super::isolate_search_index();
+    request::<App, _, _>(|request, ctx| async move {
+        let mut pids = Vec::new();
+        for name in ["Tagged plan", "Its new parent", "Its last parent"] {
+            let made: Value = request
+                .post("/api/plans")
+                .json(&json!({ "name": name }))
+                .await
+                .json();
+            pids.push(made["pid"].as_str().expect("pid").to_string());
+        }
+        let path = format!("/api/plans/{}", pids[0]);
+        let read = || async {
+            let got = request.get(&path).await;
+            let tag = got.headers().get("etag").expect("a tag").clone();
+            (tag.to_str().expect("text").to_string(), got.json::<Value>())
+        };
+        let put = |tag: Option<String>, body: Value| {
+            let mut sent = request.put(&path).json(&body);
+            if let Some(tag) = tag {
+                sent = sent.add_header("If-Match", tag.as_str());
+            }
+            async move { sent.await.status_code().as_u16() }
+        };
+
+        let (first, mine) = read().await;
+        assert_eq!(read().await.0, first, "an unchanged plan keeps its tag");
+
+        // A colleague edits it, then moves it; each time the earlier tag is refused and nothing is written.
+        let mut theirs = mine.clone();
+        theirs["code"] = json!("THEIRS");
+        assert_eq!(put(None, theirs.clone()).await, 200);
+        let (second, _) = read().await;
+        assert_eq!(put(Some(first), mine.clone()).await, 412);
+        assert_eq!(read().await.1["code"], "THEIRS");
+
+        let mut moved = theirs.clone();
+        moved["parent_ref"] = json!(pids[1]);
+        assert_eq!(put(Some(second.clone()), moved).await, 200);
+        assert_eq!(put(Some(second), theirs).await, 412);
+        assert_eq!(read().await.1["parent_ref"], json!(pids[1]));
+
+        // Moved away from a parent the caller cannot see: still "changed since", not "no such parent".
+        sqlx::query("INSERT INTO plan_access_settings (pid, plan_pid, private, members, created_at, updated_at) VALUES (gen_random_uuid(), $1::uuid, true, '[]', now(), now())")
+            .bind(&pids[1])
+            .execute(project_portfolio_management::db::pool(&ctx))
+            .await
+            .expect("hide the parent");
+        let (held, under_hidden) = read().await;
+        let mut moved = under_hidden.clone();
+        moved["parent_ref"] = json!(pids[2]);
+        assert_eq!(put(None, moved).await, 200);
+        assert_eq!(put(Some(held), under_hidden).await, 412);
+        assert_eq!(read().await.1["parent_ref"], json!(pids[2]));
+
+        // The tag in hand, and no tag at all, both write.
+        let (third, mut latest) = read().await;
+        latest["code"] = json!("MINE");
+        assert_eq!(put(Some(third), latest).await, 200);
+        let mut plain = mine;
+        plain["code"] = json!("PLAIN");
+        assert_eq!(put(None, plain).await, 200);
+        assert_eq!(read().await.1["code"], "PLAIN");
+    })
+    .await;
+}

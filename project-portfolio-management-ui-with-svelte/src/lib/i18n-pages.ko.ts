@@ -9683,6 +9683,8 @@ export const PAGES_KO: Record<PageKey, string> = {
   "p.plan_access.unchanged": "바뀐 것이 없어 아무것도 보내지 않았습니다.",
   "p.plan_access.saved_private": "이제 계획은 비공개입니다.",
   "p.plan_access.saved_open": "이제 계획은 비공개가 아닙니다.",
+  "p.plan_edit.refused_changed":
+    "열어 본 뒤에 이 계획이 변경되어 아무것도 저장되지 않았습니다. 편집한 내용은 그대로이며, 편집하지 않은 항목에는 이제 최신 값이 표시됩니다. 다시 저장하면 편집한 항목의 최신 값이 대체됩니다.",
   "p.plan_access.opens_roadmap_ask":
     "로드맵 “{title}”이(가) 게시되어 있습니다. 이 계획이 비공개가 아니게 되는 즉시 누구나 공개 보기에서 읽을 수 있습니다. 계획의 비공개를 해제할까요?",
   "p.plan_access.member_bad":

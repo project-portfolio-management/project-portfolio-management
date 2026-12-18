@@ -17,19 +17,31 @@
   const pid = $derived(page.params.pid ?? "");
   const repo = PlanRepository.withFetch();
 
-  let record = $state<Plan | null>(null);
+  // The plan the form is open on, with the tag it was last read with. A save and the reading after a refusal stay with
+  // it, though the person has gone on to another plan meanwhile.
+  type Open = { pid: string; plan: Plan; etag: string | null };
+  let open = $state.raw<{
+    plan: Plan;
+    save: (updated: Plan) => Promise<void>;
+    readAgain: () => Promise<Plan>;
+  } | null>(null);
   let loading = $state(true);
   let error = $state<string | null>(null);
 
   let latest = 0;
   async function load(id: string) {
     const mine = ++latest;
-    record = null;
+    open = null;
     loading = true;
     error = null;
     try {
-      const found = await repo.get(id);
-      if (mine === latest) record = found;
+      const held: Open = { pid: id, ...(await repo.getTagged(id)) };
+      if (mine === latest)
+        open = {
+          plan: held.plan,
+          save: (updated) => save(held, updated),
+          readAgain: () => readAgain(held),
+        };
     } catch (err) {
       if (mine === latest) error = errorText(err, "edit.notFound");
     } finally {
@@ -40,9 +52,17 @@
     void load(pid);
   });
 
-  async function handleSubmit(updated: Plan) {
-    await repo.update(pid, updated);
-    await goto(localeHref(`/plans/${pid}`));
+  /** Save over the plan as it was read: a newer one is refused, not written over (RE-43). */
+  async function save(held: Open, updated: Plan) {
+    await repo.update(held.pid, updated, held.etag);
+    if (pid === held.pid) await goto(localeHref(`/plans/${held.pid}`));
+  }
+
+  /** The plan as it is now, for the form to go on from. */
+  async function readAgain(held: Open): Promise<Plan> {
+    const found = await repo.getTagged(held.pid);
+    held.etag = found.etag;
+    return found.plan;
   }
 </script>
 
@@ -56,13 +76,13 @@
   <p>{t("edit.loading")}</p>
 {:else if error}
   <p class="banner" role="alert">{error}</p>
-{:else if record}
+{:else if open}
   {#key pid}
     <PlanForm
-      initial={record}
+      initial={open.plan}
       submitLabel={t("edit.saveChanges")}
-      onsubmit={handleSubmit}
-      onconflict={() => repo.get(pid)}
+      onsubmit={open.save}
+      onconflict={open.readAgain}
     />
   {/key}
 {/if}

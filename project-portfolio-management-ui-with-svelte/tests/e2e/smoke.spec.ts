@@ -33,7 +33,7 @@ const WORK_ITEM = {
   identifiers: [],
   relationships: [],
   same_as: [],
-  in_language: ["en"],
+  in_language: "en",
 };
 
 /** Stub every `/api/plans*` call so the SPA renders offline. */
@@ -114,6 +114,106 @@ test("detail page renders the fetched plan", async ({ page }) => {
 test("edit page renders the edit form", async ({ page }) => {
   await page.goto(`/plans/${PID}/edit`);
   await expect(page.getByRole("heading", { name: /Edit case/ })).toBeVisible();
+});
+
+// Pins RE-43: the form sends the plan's tag, and a plan a colleague changed meanwhile is not written over.
+test("a plan changed while it was edited is read again, not overwritten", async ({
+  page,
+}) => {
+  const puts: { tag: string | undefined; code: unknown }[] = [];
+  let version = 1;
+  await page.route(`**/api/plans/${PID}`, async (route) => {
+    const req = route.request();
+    if (req.method() === "GET") {
+      return route.fulfill({
+        json: { ...WORK_ITEM, code: `V${version}` },
+        headers: { etag: `W/"v${version}"` },
+      });
+    }
+    const tag = req.headers()["if-match"];
+    puts.push({ tag, code: (req.postDataJSON() as { code: unknown }).code });
+    if (tag !== `W/"v${version}"`) {
+      return route.fulfill({
+        status: 412,
+        json: { error: "precondition_failed", description: "changed" },
+      });
+    }
+    return route.fulfill({ json: { pid: PID, name: WORK_ITEM.name } });
+  });
+  await page.goto(`/plans/${PID}/edit`);
+  const title = page.locator("form input[required]").first();
+  await title.fill("Renamed here");
+  version = 2; // A colleague saves.
+  const save = page.getByRole("button", { name: "Save changes" });
+  await save.click();
+  await expect(page.getByRole("alert")).toContainText("Your edits are kept");
+  await expect(title).toHaveValue("Renamed here");
+  await expect(page).toHaveURL(new RegExp(`/plans/${PID}/edit`));
+  await save.click();
+  await expect(page).toHaveURL(new RegExp(`/plans/${PID}$`));
+  expect(puts).toEqual([
+    { tag: 'W/"v1"', code: "V1" },
+    { tag: 'W/"v2"', code: "V2" },
+  ]);
+});
+
+// Pins RE-43: a save still on its way when the person goes on to another plan leaves that plan's tag alone.
+test("a refused save does not give its plan's tag to the next plan", async ({
+  page,
+}) => {
+  const OTHER = "22222222-2222-4222-8222-222222222222";
+  const puts: string[] = [];
+  let release = () => {};
+  const held = new Promise<void>((done) => (release = done));
+  await page.route(/\/api\/plans\/[0-9a-f-]{36}$/, async (route) => {
+    const req = route.request();
+    const which = req.url().endsWith(OTHER) ? "b" : "a";
+    if (req.method() === "GET")
+      return route.fulfill({
+        json: { ...WORK_ITEM, name: `Plan ${which}` },
+        headers: { etag: `W/"${which}"` },
+      });
+    puts.push(`${which} ${req.headers()["if-match"]}`);
+    if (which === "b")
+      return route.fulfill({ json: { pid: OTHER, name: "Plan b" } });
+    await held;
+    return route.fulfill({
+      status: 412,
+      json: { error: "precondition_failed", description: "changed" },
+    });
+  });
+  await page.goto(`/en-001/plans/${PID}/edit`);
+  const name = page.locator("form input[required]").first();
+  const save = page.getByRole("button", { name: "Save changes" });
+  await expect(name).toHaveValue("Plan a");
+  await name.fill("Edited");
+  await save.click();
+  await expect.poll(() => puts.length).toBe(1);
+  // A link the router handles, as the browser's history would be.
+  await page.evaluate((href) => {
+    const a = document.createElement("a");
+    a.href = href;
+    a.id = "to-other";
+    a.textContent = "other plan";
+    document.querySelector("main")?.append(a);
+  }, `/en-001/plans/${OTHER}/edit`);
+  // The save may yet be refused, so leaving asks: no stays, yes goes.
+  for (const go of [false, true]) {
+    const question = page.waitForEvent("dialog");
+    const leave = page.locator("#to-other").click();
+    const asked = await question;
+    await (go ? asked.accept() : asked.dismiss());
+    await leave;
+    await expect(name).toHaveValue(go ? "Plan b" : "Edited");
+  }
+  const reread = page.waitForResponse(
+    (r) => r.request().method() === "GET" && r.url().endsWith(PID),
+  );
+  release();
+  await reread;
+  await save.click();
+  await expect(page).toHaveURL(new RegExp(`/plans/${OTHER}$`));
+  expect(puts).toEqual(['a W/"a"', 'b W/"b"']);
 });
 
 // Pins: the merge route renders its form (both pid inputs) and reads the

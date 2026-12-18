@@ -10133,6 +10133,8 @@ export const PAGES_ES: Record<PageKey, string> = {
   "p.plan_access.unchanged": "No cambió nada, así que no se envió nada.",
   "p.plan_access.saved_private": "El plan ahora es privado.",
   "p.plan_access.saved_open": "El plan ya no es privado.",
+  "p.plan_edit.refused_changed":
+    "Este plan se cambió después de que usted lo abriera, así que no se guardó nada. Sus cambios se conservan y los campos que no editó muestran ahora los valores más recientes. Si guarda de nuevo, se reemplazarán los valores más recientes de los campos que editó.",
   "p.plan_access.opens_roadmap_ask":
     "La hoja de ruta «{title}» está publicada. En cuanto este plan deje de ser privado, cualquiera podrá leerla en el lector público. ¿Hacer que el plan deje de ser privado?",
   "p.plan_access.member_bad":

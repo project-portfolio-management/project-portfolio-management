@@ -100,7 +100,7 @@ async function stub(
         relationships: [],
         same_as: [],
         alternate_names: [],
-        in_language: ["en"],
+        in_language: "en",
       },
     }),
   );

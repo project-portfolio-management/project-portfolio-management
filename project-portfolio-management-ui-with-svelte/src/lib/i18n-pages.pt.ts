@@ -9855,8 +9855,6 @@ export const PAGES_PT: Record<PageKey, string> = {
   "p.product_roadmap.item_change_line":
     "«{title}», {field}: de {from} para {to}",
   "p.product_roadmap.new_item_line": "Um novo elemento: «{title}»",
-  "p.product_roadmap.conflict_line":
-    "{field}: agora {current}, quando pediu {value}",
   "p.product_roadmap.conflict_gone": "«{title}» já não existe",
   "p.product_roadmap.yes": "sim",
   "p.product_roadmap.no": "não",
@@ -10036,7 +10034,7 @@ export const PAGES_PT: Record<PageKey, string> = {
   "p.product_roadmap.orgs_many": "No máximo 50 organizações.",
   "p.product_roadmap.gather_h": "Juntar alterações",
   "p.product_roadmap.gather_intro":
-    "Com a junção ligada, uma alteração aos campos do próprio roteiro, a um elemento ou um elemento novo fica neste separador em vez de ser guardada, e depois é pré-visualizada e publicada com as outras num só conjunto. Mover, remover, traduzir e rever continuam a ser guardados de imediato. Nada do que se junta fica no armazenamento do navegador: sair ou recarregar pergunta primeiro.",
+    "Com a recolha ligada, cada alteração nesta página, exceto uma revisão, fica neste separador em vez de ser guardada, e depois é pré-visualizada e publicada com as outras como um só conjunto de alterações. Um item removido pode ser reposto até lá. Nada do que é recolhido fica no armazenamento do navegador: sair ou recarregar pergunta primeiro.",
   "p.product_roadmap.gather_on": "Juntar as minhas alterações num conjunto",
   "p.product_roadmap.pending_n": "Pendentes: {n}",
   "p.product_roadmap.pending_added": "Juntado; {n} pendentes.",
@@ -10045,8 +10043,35 @@ export const PAGES_PT: Record<PageKey, string> = {
   "p.product_roadmap.pending_discard_ask":
     "Descartar as {n} alterações pendentes? Nada foi enviado por elas.",
   "p.product_roadmap.pending_discarded": "Alterações pendentes descartadas.",
-  "p.product_roadmap.pending_slug":
-    "O endereço não faz parte de um conjunto de alterações: guarde-o com a junção desligada.",
+  "p.product_roadmap.field.slug": "Endereço",
+  "p.product_roadmap.field.translations": "Traduções",
+  "p.product_roadmap.tr_unfit":
+    "Uma tradução recolhida já não corresponde ao novo texto, por isso foi descartada.",
+  "p.product_roadmap.typed_first":
+    "Escreveu alterações que não estão guardadas nem recolhidas. Guarde-as ou desfaça-as primeiro.",
+  "p.product_roadmap.field_in_lang": "{field} em {lang}",
+  "p.product_roadmap.line_needs_review":
+    "{line}; o texto de origem mudou, por isso terá de ser revisto",
+  "p.product_roadmap.removed_item_line": "Removido: “{title}”",
+  "p.product_roadmap.order_line": "Ordem de {placement}: de {from} para {to}",
+  "p.product_roadmap.put_back": "Repor",
+  "p.product_roadmap.drop_new": "Descartar",
+  "p.product_roadmap.clash_item_field": "Em “{title}”: {field}",
+  "p.product_roadmap.clash_saved": "Guardado agora: {value}",
+  "p.product_roadmap.clash_mine": "O seu: {value}",
+  "p.product_roadmap.clash_order": "Ordem de {placement}",
+  "p.product_roadmap.clash_removed":
+    "“{title}”, que removeu, mudou entretanto: {fields}",
+  "p.product_roadmap.clash_keep_item": "Manter o item",
+  "p.product_roadmap.clash_remove_item": "Remover mesmo assim",
+  "p.product_roadmap.clash_taken":
+    "O endereço {slug} pertence, ou pertenceu, a outro roteiro",
+  "p.product_roadmap.clash_shape":
+    "{field}: o texto de origem tem agora outro número de partes, por isso tem de ser traduzido de novo",
+  "p.product_roadmap.clash_dropped": "A sua alteração será descartada.",
+  "p.product_roadmap.clash_choose":
+    "Escolha primeiro uma opção para cada conflito.",
+  "p.product_roadmap.review_again": "Rever de novo",
   "p.plan_access.link": "Quem o pode ver",
   "p.plan_access.title": "Quem pode ver este plano",
   "p.plan_access.title_ppm": "Quem pode ver este plano — PPM",

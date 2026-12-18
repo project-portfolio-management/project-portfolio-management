@@ -9595,8 +9595,6 @@ export const PAGES_JA: Record<PageKey, string> = {
   "p.product_roadmap.item_change_line":
     "「{title}」、{field}: {from} から {to} へ",
   "p.product_roadmap.new_item_line": "新しい項目: 「{title}」",
-  "p.product_roadmap.conflict_line":
-    "{field}: 現在は {current}、あなたの希望は {value}",
   "p.product_roadmap.conflict_gone": "「{title}」はもうありません",
   "p.product_roadmap.yes": "はい",
   "p.product_roadmap.no": "いいえ",
@@ -9764,7 +9762,7 @@ export const PAGES_JA: Record<PageKey, string> = {
   "p.product_roadmap.orgs_many": "組織は 50 までです。",
   "p.product_roadmap.gather_h": "編集をまとめる",
   "p.product_roadmap.gather_intro":
-    "まとめる設定がオンのとき、ロードマップ自体のフィールドの変更、項目の変更、新しい項目は保存されずにこのタブに保持され、まとめて 1 つの変更セットとしてプレビューし公開します。移動、削除、翻訳、レビューはこれまでどおりすぐに保存されます。まとめた内容はブラウザーのストレージに保存されません。離れるときや再読み込みのときは先に確認します。",
+    "まとめをオンにすると、レビューを除くこのページのすべての変更は、保存されずにこのタブに保持され、その後、1つの変更セットとしてまとめてプレビューし、公開します。削除した項目は、それまでは元に戻せます。まとめた内容はブラウザーの保存領域には残りません。ページを離れるときや再読み込みするときは、先に確認します。",
   "p.product_roadmap.gather_on": "編集を 1 つの変更セットにまとめる",
   "p.product_roadmap.pending_n": "保留中: {n}",
   "p.product_roadmap.pending_added": "まとめました。保留中: {n}。",
@@ -9773,8 +9771,36 @@ export const PAGES_JA: Record<PageKey, string> = {
   "p.product_roadmap.pending_discard_ask":
     "保留中の {n} 件の変更をすべて破棄しますか？まだ何も送信していません。",
   "p.product_roadmap.pending_discarded": "保留中の変更を破棄しました。",
-  "p.product_roadmap.pending_slug":
-    "アドレスは変更セットに含められません。まとめる設定をオフにして保存してください。",
+  "p.product_roadmap.field.slug": "アドレス",
+  "p.product_roadmap.field.translations": "翻訳",
+  "p.product_roadmap.tr_unfit":
+    "まとめた翻訳の1つが新しい文章に合わなくなったため、取り消しました。",
+  "p.product_roadmap.typed_first":
+    "入力した変更が、保存もまとめもされていません。先に保存するか、元に戻してください。",
+  "p.product_roadmap.field_in_lang": "{field}（{lang}）",
+  "p.product_roadmap.line_needs_review":
+    "{line}。翻訳元が変わったため、確認が必要になります",
+  "p.product_roadmap.removed_item_line": "削除:「{title}」",
+  "p.product_roadmap.order_line": "{placement}の順序: {from} から {to} へ",
+  "p.product_roadmap.put_back": "元に戻す",
+  "p.product_roadmap.drop_new": "取りやめる",
+  "p.product_roadmap.clash_item_field": "「{title}」の{field}",
+  "p.product_roadmap.clash_saved": "現在の保存内容: {value}",
+  "p.product_roadmap.clash_mine": "あなたの内容: {value}",
+  "p.product_roadmap.clash_order": "{placement}の順序",
+  "p.product_roadmap.clash_removed":
+    "あなたが削除した「{title}」は、その後変更されました: {fields}",
+  "p.product_roadmap.clash_keep_item": "項目を残す",
+  "p.product_roadmap.clash_remove_item": "それでも削除する",
+  "p.product_roadmap.clash_taken":
+    "アドレス {slug} は、別のロードマップのものか、以前そうだったものです",
+  "p.product_roadmap.clash_shape":
+    "{field}: 翻訳元の要素の数が変わったため、翻訳し直す必要があります",
+  "p.product_roadmap.clash_dropped":
+    "これに対するあなたの変更は取り消されます。",
+  "p.product_roadmap.clash_choose":
+    "先に、すべての競合についてどちらかを選んでください。",
+  "p.product_roadmap.review_again": "もう一度確認する",
   "p.plan_access.link": "閲覧できる人",
   "p.plan_access.title": "この計画を閲覧できる人",
   "p.plan_access.title_ppm": "この計画を閲覧できる人 — PPM",

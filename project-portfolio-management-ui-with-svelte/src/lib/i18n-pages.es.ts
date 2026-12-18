@@ -9865,8 +9865,6 @@ export const PAGES_ES: Record<PageKey, string> = {
   "p.product_roadmap.change_line": "{field}: de {from} a {to}",
   "p.product_roadmap.item_change_line": "«{title}», {field}: de {from} a {to}",
   "p.product_roadmap.new_item_line": "Un elemento nuevo: «{title}»",
-  "p.product_roadmap.conflict_line":
-    "{field}: ahora {current}, cuando usted pidió {value}",
   "p.product_roadmap.conflict_gone": "«{title}» ya no está",
   "p.product_roadmap.yes": "sí",
   "p.product_roadmap.no": "no",
@@ -10048,7 +10046,7 @@ export const PAGES_ES: Record<PageKey, string> = {
   "p.product_roadmap.orgs_many": "Como máximo 50 organizaciones.",
   "p.product_roadmap.gather_h": "Reunir cambios",
   "p.product_roadmap.gather_intro":
-    "Con la opción de reunir, un cambio en los campos propios de la hoja de ruta, en un elemento o un elemento nuevo se guardan en esta pestaña en lugar de enviarse, y luego se previsualizan y publican juntos como un conjunto de cambios. Mover, quitar, traducir y revisar se siguen guardando al momento. Nada de lo reunido se guarda en el almacenamiento del navegador: salir o recargar pregunta antes.",
+    "Con la agrupación activada, todo cambio de esta página, salvo una revisión, se guarda en esta pestaña en lugar de enviarse, y luego se previsualiza y publica junto con los demás como un solo conjunto de cambios. Un elemento quitado se puede devolver hasta entonces. Nada de lo agrupado se guarda en el almacenamiento del navegador: salir o recargar pregunta antes.",
   "p.product_roadmap.gather_on": "Reunir mis cambios en un conjunto",
   "p.product_roadmap.pending_n": "Pendientes: {n}",
   "p.product_roadmap.pending_added": "Reunido; {n} pendientes.",
@@ -10058,8 +10056,35 @@ export const PAGES_ES: Record<PageKey, string> = {
     "¿Descartar los {n} cambios pendientes? No se ha enviado nada de ellos.",
   "p.product_roadmap.pending_discarded":
     "Se descartaron los cambios pendientes.",
-  "p.product_roadmap.pending_slug":
-    "La dirección no forma parte de un conjunto de cambios: guárdela con la opción de reunir desactivada.",
+  "p.product_roadmap.field.slug": "Dirección",
+  "p.product_roadmap.field.translations": "Traducciones",
+  "p.product_roadmap.tr_unfit":
+    "Una traducción agrupada ya no corresponde al nuevo texto, así que se ha descartado.",
+  "p.product_roadmap.typed_first":
+    "Ha escrito cambios que no están guardados ni agrupados. Guárdelos o deshágalos primero.",
+  "p.product_roadmap.field_in_lang": "{field} en {lang}",
+  "p.product_roadmap.line_needs_review":
+    "{line}; su texto de origen ha cambiado, así que habrá que revisarlo",
+  "p.product_roadmap.removed_item_line": "Quitado: «{title}»",
+  "p.product_roadmap.order_line": "Orden de {placement}: de {from} a {to}",
+  "p.product_roadmap.put_back": "Devolverlo",
+  "p.product_roadmap.drop_new": "Descartarlo",
+  "p.product_roadmap.clash_item_field": "En «{title}»: {field}",
+  "p.product_roadmap.clash_saved": "Guardado ahora: {value}",
+  "p.product_roadmap.clash_mine": "Lo suyo: {value}",
+  "p.product_roadmap.clash_order": "Orden de {placement}",
+  "p.product_roadmap.clash_removed":
+    "«{title}», que usted quitó, ha cambiado desde entonces: {fields}",
+  "p.product_roadmap.clash_keep_item": "Conservar el elemento",
+  "p.product_roadmap.clash_remove_item": "Quitarlo de todos modos",
+  "p.product_roadmap.clash_taken":
+    "La dirección {slug} pertenece, o perteneció, a otra hoja de ruta",
+  "p.product_roadmap.clash_shape":
+    "{field}: el texto de origen tiene ahora otro número de partes, así que hay que traducirlo de nuevo",
+  "p.product_roadmap.clash_dropped": "Su cambio se descartará.",
+  "p.product_roadmap.clash_choose":
+    "Elija primero una opción para cada conflicto.",
+  "p.product_roadmap.review_again": "Revisar de nuevo",
   "p.plan_access.link": "Quién puede verlo",
   "p.plan_access.title": "Quién puede ver este plan",
   "p.plan_access.title_ppm": "Quién puede ver este plan — PPM",

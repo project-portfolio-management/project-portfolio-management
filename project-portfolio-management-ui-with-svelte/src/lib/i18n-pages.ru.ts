@@ -9961,8 +9961,6 @@ export const PAGES_RU: Record<PageKey, string> &
   "p.product_roadmap.item_change_line":
     "«{title}», {field}: с «{from}» на «{to}»",
   "p.product_roadmap.new_item_line": "Новый пункт: «{title}»",
-  "p.product_roadmap.conflict_line":
-    "{field}: сейчас {current}, а вы просили {value}",
   "p.product_roadmap.conflict_gone": "«{title}» больше нет",
   "p.product_roadmap.yes": "да",
   "p.product_roadmap.no": "нет",
@@ -10144,7 +10142,7 @@ export const PAGES_RU: Record<PageKey, string> &
   "p.product_roadmap.orgs_many": "Не более 50 организаций.",
   "p.product_roadmap.gather_h": "Сбор правок",
   "p.product_roadmap.gather_intro":
-    "Когда сбор включён, изменение собственных полей дорожной карты, изменение пункта и новый пункт хранятся в этой вкладке, а не сохраняются, а затем вместе просматриваются и публикуются одним набором изменений. Перемещения, удаления, переводы и проверки по-прежнему сохраняются сразу. Ничего собранного не попадает в хранилище браузера: уход или перезагрузка сначала спрашивают.",
+    "Когда сбор включён, каждое изменение на этой странице, кроме проверки, остаётся в этой вкладке, а не сохраняется, затем все они просматриваются и публикуются вместе как один набор изменений. Удалённый пункт до этого можно вернуть. Собранное не хранится в хранилище браузера: при уходе или перезагрузке сначала будет вопрос.",
   "p.product_roadmap.gather_on": "Собирать мои правки в один набор изменений",
   "p.product_roadmap.pending_n": "Ожидают: {n}",
   "p.product_roadmap.pending_added": "Собрано; ожидают: {n}.",
@@ -10153,8 +10151,36 @@ export const PAGES_RU: Record<PageKey, string> &
   "p.product_roadmap.pending_discard_ask":
     "Отбросить все ожидающие изменения ({n})? Для них ничего не отправлено.",
   "p.product_roadmap.pending_discarded": "Ожидающие изменения отброшены.",
-  "p.product_roadmap.pending_slug":
-    "Адрес не входит в набор изменений: сохраните его при выключенном сборе.",
+  "p.product_roadmap.field.slug": "Адрес",
+  "p.product_roadmap.field.translations": "Переводы",
+  "p.product_roadmap.tr_unfit":
+    "Собранный перевод больше не подходит к новому тексту и отброшен.",
+  "p.product_roadmap.typed_first":
+    "Вы ввели изменения, которые не сохранены и не собраны. Сначала сохраните их или верните как было.",
+  "p.product_roadmap.field_in_lang": "{field} ({lang})",
+  "p.product_roadmap.line_needs_review":
+    "{line}; исходный текст изменился, поэтому потребуется проверка",
+  "p.product_roadmap.removed_item_line": "Удалено: «{title}»",
+  "p.product_roadmap.order_line":
+    "Порядок, {placement}: было {from}, стало {to}",
+  "p.product_roadmap.put_back": "Вернуть",
+  "p.product_roadmap.drop_new": "Отбросить",
+  "p.product_roadmap.clash_item_field": "В пункте «{title}»: {field}",
+  "p.product_roadmap.clash_saved": "Сохранено сейчас: {value}",
+  "p.product_roadmap.clash_mine": "Ваш вариант: {value}",
+  "p.product_roadmap.clash_order": "Порядок, {placement}",
+  "p.product_roadmap.clash_removed":
+    "Пункт «{title}», который вы удалили, с тех пор изменился: {fields}",
+  "p.product_roadmap.clash_keep_item": "Оставить пункт",
+  "p.product_roadmap.clash_remove_item": "Всё равно удалить",
+  "p.product_roadmap.clash_taken":
+    "Адрес {slug} принадлежит или принадлежал другой дорожной карте",
+  "p.product_roadmap.clash_shape":
+    "{field}: в исходном тексте теперь другое число частей, поэтому его нужно перевести заново",
+  "p.product_roadmap.clash_dropped": "Ваше изменение будет отброшено.",
+  "p.product_roadmap.clash_choose":
+    "Сначала выберите вариант для каждого конфликта.",
+  "p.product_roadmap.review_again": "Проверить снова",
   "p.plan_access.link": "Кто видит",
   "p.plan_access.title": "Кто видит этот план",
   "p.plan_access.title_ppm": "Кто видит этот план — PPM",

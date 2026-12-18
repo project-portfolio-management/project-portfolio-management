@@ -9394,8 +9394,6 @@ export const PAGES_BN: Record<PageKey, string> = {
   "p.product_roadmap.change_line": "{field}: {from} থেকে {to}",
   "p.product_roadmap.item_change_line": "“{title}”, {field}: {from} থেকে {to}",
   "p.product_roadmap.new_item_line": "একটি নতুন দফা: “{title}”",
-  "p.product_roadmap.conflict_line":
-    "{field}: এখন {current}, অথচ আপনি চেয়েছিলেন {value}",
   "p.product_roadmap.conflict_gone": "“{title}” আর নেই",
   "p.product_roadmap.yes": "হ্যাঁ",
   "p.product_roadmap.no": "না",
@@ -9561,7 +9559,7 @@ export const PAGES_BN: Record<PageKey, string> = {
   "p.product_roadmap.orgs_many": "সর্বোচ্চ ৫০টি সংস্থা।",
   "p.product_roadmap.gather_h": "সম্পাদনা জড়ো করা",
   "p.product_roadmap.gather_intro":
-    "জড়ো করা চালু থাকলে, রোডম্যাপের নিজস্ব ফিল্ডে বদল, কোনো দফায় বদল ও নতুন দফা সংরক্ষণের বদলে এই ট্যাবে রাখা হয়, তারপর একটি বদল-সেট হিসেবে একসঙ্গে প্রাকদর্শন ও প্রকাশ করা হয়। সরানো, মুছে ফেলা, অনুবাদ ও পর্যালোচনা এখনও সঙ্গে সঙ্গে সংরক্ষিত হয়। জড়ো করা কিছুই ব্রাউজারের সঞ্চয়স্থানে রাখা হয় না: ছেড়ে গেলে বা আবার লোড করলে আগে জিজ্ঞেস করা হয়।",
+    "সংগ্রহ চালু থাকলে, পর্যালোচনা ছাড়া এই পৃষ্ঠার প্রতিটি পরিবর্তন সংরক্ষণের বদলে এই ট্যাবে রাখা হয়, তারপর একসঙ্গে একটি পরিবর্তন-সেট হিসেবে পূর্বরূপ দেখা ও প্রকাশ করা হয়। সরানো আইটেম ততক্ষণ পর্যন্ত ফিরিয়ে আনা যায়। সংগৃহীত কিছুই ব্রাউজারের স্টোরেজে রাখা হয় না: ছেড়ে গেলে বা আবার লোড করলে আগে জিজ্ঞাসা করা হয়।",
   "p.product_roadmap.gather_on": "আমার সম্পাদনা একটি বদল-সেটে জড়ো করুন",
   "p.product_roadmap.pending_n": "অপেক্ষমাণ: {n}",
   "p.product_roadmap.pending_added": "জড়ো হয়েছে; {n}টি অপেক্ষমাণ।",
@@ -9570,8 +9568,33 @@ export const PAGES_BN: Record<PageKey, string> = {
   "p.product_roadmap.pending_discard_ask":
     "অপেক্ষমাণ {n}টি বদলই বাতিল করবেন? এগুলোর জন্য কিছুই পাঠানো হয়নি।",
   "p.product_roadmap.pending_discarded": "অপেক্ষমাণ বদলগুলো বাতিল হয়েছে।",
-  "p.product_roadmap.pending_slug":
-    "ঠিকানা বদল-সেটের অংশ নয়: জড়ো করা বন্ধ রেখে এটি সংরক্ষণ করুন।",
+  "p.product_roadmap.field.slug": "ঠিকানা",
+  "p.product_roadmap.field.translations": "অনুবাদ",
+  "p.product_roadmap.tr_unfit":
+    "সংগৃহীত একটি অনুবাদ আর নতুন লেখার সঙ্গে মেলে না, তাই তা বাদ দেওয়া হয়েছে।",
+  "p.product_roadmap.typed_first":
+    "আপনি এমন পরিবর্তন টাইপ করেছেন যা সংরক্ষিত বা সংগৃহীত হয়নি। আগে সেগুলি সংরক্ষণ করুন বা আগের মতো করুন।",
+  "p.product_roadmap.field_in_lang": "{lang} ভাষায় {field}",
+  "p.product_roadmap.line_needs_review":
+    "{line}; এর উৎস বদলেছে, তাই এটি পর্যালোচনা করতে হবে",
+  "p.product_roadmap.removed_item_line": "সরানো হয়েছে: “{title}”",
+  "p.product_roadmap.order_line": "{placement}-এর ক্রম: {from} থেকে {to}",
+  "p.product_roadmap.put_back": "ফিরিয়ে আনুন",
+  "p.product_roadmap.drop_new": "বাদ দিন",
+  "p.product_roadmap.clash_item_field": "“{title}”-এ: {field}",
+  "p.product_roadmap.clash_saved": "এখন সংরক্ষিত: {value}",
+  "p.product_roadmap.clash_mine": "আপনার: {value}",
+  "p.product_roadmap.clash_order": "{placement}-এর ক্রম",
+  "p.product_roadmap.clash_removed":
+    "“{title}”, যা আপনি সরিয়েছেন, তারপর থেকে বদলেছে: {fields}",
+  "p.product_roadmap.clash_keep_item": "আইটেমটি রাখুন",
+  "p.product_roadmap.clash_remove_item": "তবুও সরান",
+  "p.product_roadmap.clash_taken": "ঠিকানা {slug} অন্য একটি রোডম্যাপের, অথবা ছিল",
+  "p.product_roadmap.clash_shape":
+    "{field}: এর উৎসে এখন অংশের সংখ্যা ভিন্ন, তাই আবার অনুবাদ করতে হবে",
+  "p.product_roadmap.clash_dropped": "এতে আপনার পরিবর্তন বাদ যাবে।",
+  "p.product_roadmap.clash_choose": "আগে প্রতিটি দ্বন্দ্বের জন্য একটি বেছে নিন।",
+  "p.product_roadmap.review_again": "আবার পর্যালোচনা করুন",
   "p.plan_access.link": "কে দেখতে পারে",
   "p.plan_access.title": "এই পরিকল্পনা কে দেখতে পারে",
   "p.plan_access.title_ppm": "এই পরিকল্পনা কে দেখতে পারে — PPM",

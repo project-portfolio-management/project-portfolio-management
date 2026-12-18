@@ -9979,8 +9979,6 @@ export const PAGES_DE: Record<PageKey, string> = {
   "p.product_roadmap.item_change_line":
     "„{title}“, {field}: von {from} zu {to}",
   "p.product_roadmap.new_item_line": "Ein neuer Eintrag: „{title}“",
-  "p.product_roadmap.conflict_line":
-    "{field}: jetzt {current}, gewünscht war {value}",
   "p.product_roadmap.conflict_gone": "„{title}“ ist nicht mehr vorhanden",
   "p.product_roadmap.yes": "ja",
   "p.product_roadmap.no": "nein",
@@ -10165,7 +10163,7 @@ export const PAGES_DE: Record<PageKey, string> = {
   "p.product_roadmap.orgs_many": "Höchstens 50 Organisationen.",
   "p.product_roadmap.gather_h": "Änderungen sammeln",
   "p.product_roadmap.gather_intro":
-    "Mit Sammeln wird eine Änderung an den eigenen Feldern der Roadmap, an einem Eintrag oder ein neuer Eintrag in diesem Tab behalten statt gespeichert und dann gemeinsam als ein Änderungssatz in der Vorschau gezeigt und veröffentlicht. Verschieben, Entfernen, Übersetzungen und Überprüfungen werden weiterhin sofort gespeichert. Nichts Gesammeltes landet im Speicher des Browsers: Verlassen oder Neuladen fragt zuerst.",
+    "Ist das Sammeln eingeschaltet, wird jede Änderung auf dieser Seite außer einer Überprüfung in diesem Tab behalten statt gespeichert und dann gemeinsam als ein Änderungssatz in der Vorschau gezeigt und veröffentlicht. Ein entfernter Eintrag lässt sich bis dahin wiederherstellen. Nichts Gesammeltes wird im Speicher des Browsers abgelegt: Verlassen oder Neuladen fragt zuerst.",
   "p.product_roadmap.gather_on":
     "Meine Änderungen in einem Änderungssatz sammeln",
   "p.product_roadmap.pending_n": "Ausstehend: {n}",
@@ -10176,8 +10174,36 @@ export const PAGES_DE: Record<PageKey, string> = {
   "p.product_roadmap.pending_discard_ask":
     "Alle {n} ausstehenden Änderungen verwerfen? Für sie wurde nichts gesendet.",
   "p.product_roadmap.pending_discarded": "Ausstehende Änderungen verworfen.",
-  "p.product_roadmap.pending_slug":
-    "Die Adresse gehört nicht zu einem Änderungssatz: Speichern Sie sie mit ausgeschaltetem Sammeln.",
+  "p.product_roadmap.field.slug": "Adresse",
+  "p.product_roadmap.field.translations": "Übersetzungen",
+  "p.product_roadmap.tr_unfit":
+    "Eine gesammelte Übersetzung passt nicht mehr zum neuen Text und wurde verworfen.",
+  "p.product_roadmap.typed_first":
+    "Sie haben Änderungen eingegeben, die weder gespeichert noch gesammelt sind. Speichern Sie sie zuerst oder nehmen Sie sie zurück.",
+  "p.product_roadmap.field_in_lang": "{field} auf {lang}",
+  "p.product_roadmap.line_needs_review":
+    "{line}; der Ausgangstext hat sich geändert, daher muss dies geprüft werden",
+  "p.product_roadmap.removed_item_line": "Entfernt: „{title}“",
+  "p.product_roadmap.order_line":
+    "Reihenfolge von {placement}: von {from} zu {to}",
+  "p.product_roadmap.put_back": "Wiederherstellen",
+  "p.product_roadmap.drop_new": "Verwerfen",
+  "p.product_roadmap.clash_item_field": "In „{title}“: {field}",
+  "p.product_roadmap.clash_saved": "Jetzt gespeichert: {value}",
+  "p.product_roadmap.clash_mine": "Ihre Angabe: {value}",
+  "p.product_roadmap.clash_order": "Reihenfolge von {placement}",
+  "p.product_roadmap.clash_removed":
+    "„{title}“, von Ihnen entfernt, wurde seitdem geändert: {fields}",
+  "p.product_roadmap.clash_keep_item": "Eintrag behalten",
+  "p.product_roadmap.clash_remove_item": "Trotzdem entfernen",
+  "p.product_roadmap.clash_taken":
+    "Die Adresse {slug} gehört oder gehörte einer anderen Roadmap",
+  "p.product_roadmap.clash_shape":
+    "{field}: Der Ausgangstext hat jetzt eine andere Anzahl von Teilen und muss neu übersetzt werden",
+  "p.product_roadmap.clash_dropped": "Ihre Änderung daran wird verworfen.",
+  "p.product_roadmap.clash_choose":
+    "Wählen Sie zuerst für jeden Konflikt eine Seite.",
+  "p.product_roadmap.review_again": "Erneut prüfen",
   "p.plan_access.link": "Wer es sehen kann",
   "p.plan_access.title": "Wer diesen Plan sehen kann",
   "p.plan_access.title_ppm": "Wer diesen Plan sehen kann — PPM",

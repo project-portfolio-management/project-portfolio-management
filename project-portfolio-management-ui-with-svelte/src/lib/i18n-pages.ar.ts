@@ -9228,8 +9228,6 @@ export const PAGES_AR: Record<PageKey, string> = {
   "p.product_roadmap.item_change_line":
     "«{title}»، {field}: من {from} إلى {to}",
   "p.product_roadmap.new_item_line": "بند جديد: «{title}»",
-  "p.product_roadmap.conflict_line":
-    "{field}: الآن {current}، بينما طلبت {value}",
   "p.product_roadmap.conflict_gone": "لم يعد «{title}» موجودًا",
   "p.product_roadmap.yes": "نعم",
   "p.product_roadmap.no": "لا",
@@ -9394,7 +9392,7 @@ export const PAGES_AR: Record<PageKey, string> = {
   "p.product_roadmap.orgs_many": "50 منظمة على الأكثر.",
   "p.product_roadmap.gather_h": "جمع التعديلات",
   "p.product_roadmap.gather_intro":
-    "عند تشغيل الجمع، يُحتفظ في هذا التبويب بتغيير حقول خارطة الطريق نفسها وتغيير بند وبند جديد بدل حفظها، ثم تُعاين وتُنشر معًا كمجموعة تغييرات واحدة. أما النقل والإزالة والترجمات والمراجعات فتُحفظ فورًا كما كانت. لا يُحفظ شيء مما جُمع في تخزين المتصفح: المغادرة أو إعادة التحميل تسأل أولًا.",
+    "عند تفعيل التجميع، يُحتفظ بكل تغيير في هذه الصفحة، عدا المراجعة، في علامة التبويب هذه بدلًا من حفظه، ثم تُعاين التغييرات وتُنشر معًا كمجموعة تغييرات واحدة. ويمكن إعادة العنصر المُزال حتى ذلك الحين. لا يُحفظ شيء مما جُمع في تخزين المتصفح: تسأل المغادرة أو إعادة التحميل أولًا.",
   "p.product_roadmap.gather_on": "اجمع تعديلاتي في مجموعة تغييرات واحدة",
   "p.product_roadmap.pending_n": "معلّق: {n}",
   "p.product_roadmap.pending_added": "جُمع؛ المعلّق: {n}.",
@@ -9403,8 +9401,34 @@ export const PAGES_AR: Record<PageKey, string> = {
   "p.product_roadmap.pending_discard_ask":
     "تجاهل كل التغييرات المعلّقة ({n})؟ لم يُرسل شيء منها.",
   "p.product_roadmap.pending_discarded": "تم تجاهل التغييرات المعلّقة.",
-  "p.product_roadmap.pending_slug":
-    "العنوان ليس جزءًا من مجموعة تغييرات: احفظه والجمع متوقف.",
+  "p.product_roadmap.field.slug": "العنوان الإلكتروني",
+  "p.product_roadmap.field.translations": "الترجمات",
+  "p.product_roadmap.tr_unfit":
+    "لم تعد ترجمة مُجمَّعة تناسب النص الجديد، لذا جرى التخلي عنها.",
+  "p.product_roadmap.typed_first":
+    "كتبتَ تغييرات لم تُحفظ ولم تُجمَّع. احفظها أو أعدها إلى ما كانت عليه أولًا.",
+  "p.product_roadmap.field_in_lang": "{field} باللغة {lang}",
+  "p.product_roadmap.line_needs_review":
+    "{line}؛ تغيّر النص المصدر، لذا سيحتاج إلى مراجعة",
+  "p.product_roadmap.removed_item_line": "أُزيل: «{title}»",
+  "p.product_roadmap.order_line": "ترتيب {placement}: من {from} إلى {to}",
+  "p.product_roadmap.put_back": "إعادته",
+  "p.product_roadmap.drop_new": "التخلي عنه",
+  "p.product_roadmap.clash_item_field": "في «{title}»: {field}",
+  "p.product_roadmap.clash_saved": "المحفوظ الآن: {value}",
+  "p.product_roadmap.clash_mine": "اختيارك: {value}",
+  "p.product_roadmap.clash_order": "ترتيب {placement}",
+  "p.product_roadmap.clash_removed":
+    "تغيّر «{title}» الذي أزلته منذ ذلك الحين: {fields}",
+  "p.product_roadmap.clash_keep_item": "الإبقاء على العنصر",
+  "p.product_roadmap.clash_remove_item": "إزالته رغم ذلك",
+  "p.product_roadmap.clash_taken":
+    "العنوان {slug} يخص، أو كان يخص، خارطة طريق أخرى",
+  "p.product_roadmap.clash_shape":
+    "{field}: أصبح للنص المصدر عدد مختلف من الأجزاء، لذا يجب ترجمته من جديد",
+  "p.product_roadmap.clash_dropped": "سيُتخلى عن تغييرك عليه.",
+  "p.product_roadmap.clash_choose": "اختر أولًا أحد الخيارين لكل تعارض.",
+  "p.product_roadmap.review_again": "المراجعة مرة أخرى",
   "p.plan_access.link": "من يمكنه رؤيتها",
   "p.plan_access.title": "من يمكنه رؤية هذه الخطة",
   "p.plan_access.title_ppm": "من يمكنه رؤية هذه الخطة — PPM",

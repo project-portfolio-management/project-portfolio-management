@@ -9786,8 +9786,6 @@ export const PAGES_ID: Record<PageKey, string> = {
   "p.product_roadmap.item_change_line":
     "“{title}”, {field}: dari {from} menjadi {to}",
   "p.product_roadmap.new_item_line": "Butir baru: “{title}”",
-  "p.product_roadmap.conflict_line":
-    "{field}: kini {current}, padahal Anda meminta {value}",
   "p.product_roadmap.conflict_gone": "“{title}” sudah tidak ada",
   "p.product_roadmap.yes": "ya",
   "p.product_roadmap.no": "tidak",
@@ -9965,7 +9963,7 @@ export const PAGES_ID: Record<PageKey, string> = {
   "p.product_roadmap.orgs_many": "Paling banyak 50 organisasi.",
   "p.product_roadmap.gather_h": "Mengumpulkan suntingan",
   "p.product_roadmap.gather_intro":
-    "Dengan pengumpulan aktif, perubahan pada bidang peta jalan sendiri, perubahan pada butir, dan butir baru disimpan di tab ini alih-alih dikirim, lalu dipratinjau dan diterbitkan bersama sebagai satu set perubahan. Pemindahan, penghapusan, terjemahan, dan tinjauan tetap langsung disimpan. Tidak ada yang dikumpulkan disimpan di penyimpanan peramban: keluar atau memuat ulang akan bertanya dulu.",
+    "Dengan pengumpulan aktif, setiap perubahan di halaman ini kecuali peninjauan disimpan di tab ini, bukan langsung disimpan, lalu dipratinjau dan diterbitkan bersama sebagai satu set perubahan. Item yang dihapus dapat dikembalikan sampai saat itu. Tidak ada yang dikumpulkan disimpan di penyimpanan peramban: meninggalkan atau memuat ulang akan bertanya dahulu.",
   "p.product_roadmap.gather_on":
     "Kumpulkan suntingan saya menjadi satu set perubahan",
   "p.product_roadmap.pending_n": "Tertunda: {n}",
@@ -9975,8 +9973,35 @@ export const PAGES_ID: Record<PageKey, string> = {
   "p.product_roadmap.pending_discard_ask":
     "Buang semua {n} perubahan tertunda? Belum ada yang dikirim untuknya.",
   "p.product_roadmap.pending_discarded": "Perubahan tertunda dibuang.",
-  "p.product_roadmap.pending_slug":
-    "Alamat bukan bagian dari set perubahan: simpan dengan pengumpulan nonaktif.",
+  "p.product_roadmap.field.slug": "Alamat",
+  "p.product_roadmap.field.translations": "Terjemahan",
+  "p.product_roadmap.tr_unfit":
+    "Sebuah terjemahan yang dikumpulkan tidak lagi sesuai dengan teks baru, jadi dibatalkan.",
+  "p.product_roadmap.typed_first":
+    "Anda telah mengetik perubahan yang belum disimpan atau dikumpulkan. Simpan atau kembalikan dahulu.",
+  "p.product_roadmap.field_in_lang": "{field} dalam {lang}",
+  "p.product_roadmap.line_needs_review":
+    "{line}; teks sumbernya telah berubah, jadi perlu ditinjau",
+  "p.product_roadmap.removed_item_line": "Dihapus: “{title}”",
+  "p.product_roadmap.order_line":
+    "Urutan {placement}: dari {from} menjadi {to}",
+  "p.product_roadmap.put_back": "Kembalikan",
+  "p.product_roadmap.drop_new": "Batalkan",
+  "p.product_roadmap.clash_item_field": "Dalam “{title}”: {field}",
+  "p.product_roadmap.clash_saved": "Tersimpan sekarang: {value}",
+  "p.product_roadmap.clash_mine": "Milik Anda: {value}",
+  "p.product_roadmap.clash_order": "Urutan {placement}",
+  "p.product_roadmap.clash_removed":
+    "“{title}”, yang Anda hapus, telah berubah sejak itu: {fields}",
+  "p.product_roadmap.clash_keep_item": "Pertahankan item",
+  "p.product_roadmap.clash_remove_item": "Tetap hapus",
+  "p.product_roadmap.clash_taken":
+    "Alamat {slug} milik, atau pernah milik, peta jalan lain",
+  "p.product_roadmap.clash_shape":
+    "{field}: teks sumbernya kini memiliki jumlah bagian yang berbeda, jadi harus diterjemahkan lagi",
+  "p.product_roadmap.clash_dropped": "Perubahan Anda padanya akan dibatalkan.",
+  "p.product_roadmap.clash_choose": "Pilih dahulu satu untuk setiap konflik.",
+  "p.product_roadmap.review_again": "Tinjau lagi",
   "p.plan_access.link": "Siapa yang bisa melihatnya",
   "p.plan_access.title": "Siapa yang bisa melihat rencana ini",
   "p.plan_access.title_ppm": "Siapa yang bisa melihat rencana ini — PPM",

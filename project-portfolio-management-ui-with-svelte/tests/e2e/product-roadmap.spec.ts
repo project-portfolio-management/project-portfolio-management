@@ -35,6 +35,8 @@ async function stub(
     made?: boolean;
     putStatus?: number;
     publishConflict?: boolean;
+    /** What a colleague saves, and the conflicts that makes, answered to the first preview only. */
+    meanwhile?: { items: Record<string, unknown>[]; conflicts: unknown[] };
     publish401?: number;
   } = {},
 ) {
@@ -105,9 +107,15 @@ async function stub(
       roadmap?: Record<string, { base: unknown; value: unknown }>;
       items?: {
         pid: string;
-        fields: Record<string, { base: unknown; value: unknown }>;
+        fields?: Record<string, { base: unknown; value: unknown }>;
+        translations?: Record<
+          string,
+          Record<string, { base: unknown; value: unknown }>
+        >;
       }[];
       new?: { title: string; placement?: string }[];
+      removed?: { pid: string; base: { title: string } }[];
+      order?: { placement: string | null; base: string[]; value: string[] }[];
     };
     const linesOf = (b: Set) => [
       ...Object.entries(b.roadmap ?? {}).map(([field, c]) => ({
@@ -117,17 +125,41 @@ async function stub(
         to: c.value,
       })),
       ...(b.items ?? []).flatMap((i) =>
-        Object.entries(i.fields).map(([field, c]) => ({
+        [
+          ...Object.entries(i.fields ?? {}).map(([field, c]) => ({ field, c })),
+          ...Object.entries(i.translations ?? {}).flatMap(([language, t]) =>
+            Object.entries(t).map(([field, c]) => ({ language, field, c })),
+          ),
+        ].map(({ c, ...at }) => ({
           subject: "item",
           item: i.pid,
-          field,
+          ...at,
           from: c.base,
           to: c.value,
         })),
       ),
+      ...(b.removed ?? []).map((r) => ({
+        subject: "removed_item",
+        item: r.pid,
+        title: r.base.title,
+      })),
+      ...(b.order ?? []).map((o) => ({
+        subject: "order",
+        placement: o.placement,
+        from: o.base,
+        to: o.value,
+      })),
       ...(b.new ?? []).map((n) => ({ subject: "new_item", title: n.title })),
     ];
     if (path.endsWith("/publish/preview")) {
+      if (opts.meanwhile) {
+        const { items: saved, conflicts } = opts.meanwhile;
+        delete opts.meanwhile;
+        roadmap = { ...roadmap, items: saved };
+        return route.fulfill({
+          json: { changes: [], conflicts, problems: [], would_publish: false },
+        });
+      }
       return route.fulfill({
         json: {
           changes: linesOf(body as Set),
@@ -167,10 +199,20 @@ async function stub(
         ...roadmap,
         ...value(b.roadmap ?? {}),
         items: [
-          ...items.map((i) => {
-            const c = (b.items ?? []).find((x) => x.pid === i.pid);
-            return c ? { ...i, ...value(c.fields) } : i;
-          }),
+          ...items
+            .filter((i) => !(b.removed ?? []).some((x) => x.pid === i.pid))
+            .map((i) => {
+              const c = (b.items ?? []).find((x) => x.pid === i.pid);
+              const o = (b.order ?? []).find((x) => x.value.includes(i.pid));
+              return {
+                ...i,
+                ...value(c?.fields ?? {}),
+                ...(o && {
+                  placement: o.placement,
+                  position: o.value.indexOf(i.pid),
+                }),
+              };
+            }),
           ...(b.new ?? []).map((n, k) =>
             item(`n${k}`, n.title, n.placement ?? null, 9),
           ),
@@ -509,7 +551,7 @@ test("a change set refused for a conflict names it in the page's words", async (
     /^Someone else changed the roadmap meanwhile/,
   );
   await expect(page.getByTestId("preview-conflicts")).toHaveText(
-    "Title: now Pay, where you asked for Payments",
+    /^Title\s+Saved now: Pay\s+Yours: Payments$/,
   );
   await expect(page.getByText("service text")).toHaveCount(0);
   await expect(
@@ -713,10 +755,13 @@ test("edits gathered into one pending change set are shown, kept through an ende
   const own = page.getByRole("form", { name: "The roadmap", exact: true });
   await own.getByLabel(/^Address/).fill("pay-now");
   await own.getByRole("button", { name: "Save the roadmap" }).click();
-  await expect(page.getByTestId("roadmap-problems")).toHaveText(
-    "The address is not part of a change set: save it with gathering off.",
+  await expect(pending.getByTestId("pending-lines")).toHaveText(
+    "Address: from payments to pay-now",
   );
+  // Back at what was read, it drops out.
   await own.getByLabel(/^Address/).fill("payments");
+  await own.getByRole("button", { name: "Save the roadmap" }).click();
+  await expect(pending.getByTestId("pending-count")).toHaveCount(0);
   await own.getByLabel(/^Title/).fill("Payments now");
   await own.getByRole("button", { name: "Save the roadmap" }).click();
   await expect(page.getByTestId("roadmap-notice")).toHaveText(
@@ -746,7 +791,7 @@ test("edits gathered into one pending change set are shown, kept through an ende
   ).toHaveText([
     "Title: from Payments to Payments now",
     "“Tap to pay”, Phase: from none to Beta",
-    "A new item: “Instalments”",
+    /^A new item: “Instalments”/,
   ]);
   await expect(pending.getByRole("checkbox")).toBeDisabled();
   expect(sent.filter((s) => s.method !== "GET")).toEqual([]);
@@ -815,4 +860,236 @@ test("gathered edits are discarded only after a question", async ({ page }) => {
     "Discarded the pending changes.",
   );
   await expect(own.getByLabel(/^Vision/)).toHaveValue("Pay in a tap");
+});
+
+/** The page with gathering on, and its parts. */
+async function gatheringOn(page: Page) {
+  await page.goto(`/en-001/plans/${PID}/roadmap`);
+  await settle(page);
+  const pending = page.getByTestId("pending");
+  await pending
+    .getByRole("checkbox", { name: "Gather my edits into one change set" })
+    .check();
+  const itemIn = (placement: string, title: string) =>
+    page
+      .getByTestId(`placement-${placement}`)
+      .getByRole("listitem")
+      .filter({ hasText: title })
+      .first();
+  return {
+    pending,
+    lines: pending.getByTestId("pending-lines").getByRole("listitem"),
+    itemIn,
+    preview: page.getByTestId("publish-preview"),
+  };
+}
+
+test("an edited item removed, put back and moved twice keeps its wording, as one order change (RE-37, DHCW journey 4)", async ({
+  page,
+}) => {
+  const sent = await stub(page);
+  const { pending, lines, itemIn, preview } = await gatheringOn(page);
+  const tap = itemIn("now", "Tap to pay");
+  await tap.getByRole("button", { name: "Change" }).click();
+  const form = page.getByRole("form", { name: "Change “Tap to pay”" });
+  await form.getByLabel(/^Phase/).fill("Beta");
+  await form.getByRole("button", { name: "Save the item" }).click();
+
+  // Removing asks nothing, as nothing is sent: the item leaves the page, and its edits wait with it.
+  await tap.getByRole("button", { name: "Remove" }).click();
+  await expect(page.getByTestId("roadmap-notice")).toHaveText(
+    "Removed: “Tap to pay” Gathered; 1 pending.",
+  );
+  await expect(tap).toHaveCount(0);
+  await expect(lines).toHaveText([/^Removed: “Tap to pay”/]);
+  await pending.getByRole("button", { name: "Put it back" }).click();
+  await expect(tap).toContainText("Phase: Beta");
+
+  // To Next, then back to Now, last: two moves, one changed order.
+  await tap.getByRole("combobox", { name: "Move to" }).selectOption("next");
+  await tap.getByRole("button", { name: "Move", exact: true }).click();
+  await expect(lines).toHaveText([
+    "“Tap to pay”, Phase: from none to Beta",
+    "Order of Now: from Tap to pay, Wallets to Wallets",
+    "Order of Next: from none to Tap to pay",
+  ]);
+  const inNext = itemIn("next", "Tap to pay");
+  await inNext.getByRole("combobox", { name: "Move to" }).selectOption("now");
+  await inNext.getByRole("button", { name: "Move", exact: true }).click();
+  await expect(lines).toHaveText([
+    "“Tap to pay”, Phase: from none to Beta",
+    "Order of Now: from Tap to pay, Wallets to Wallets, Tap to pay",
+  ]);
+
+  // A gathered new item is dropped, not removed.
+  const add = page.getByRole("form", { name: "Add an item" });
+  await add.getByLabel(/^Title/).fill("Instalments");
+  await add.getByRole("button", { name: "Add the item" }).click();
+  await expect(lines).toHaveCount(3);
+  await pending.getByRole("button", { name: "Drop it" }).click();
+  await expect(lines).toHaveCount(2);
+  expect(sent).toEqual([]);
+
+  await pending
+    .getByRole("button", { name: "Preview the pending changes" })
+    .click();
+  await expect(
+    preview.getByTestId("preview-changes").getByRole("listitem"),
+  ).toHaveCount(2);
+  await preview.getByRole("button", { name: "Publish the change set" }).click();
+  await expect(page.getByTestId("roadmap-notice")).toHaveText(
+    "Published the change set.",
+  );
+  expect(sent.at(-1)!.body).toEqual({
+    items: [{ pid: "a", fields: { phase: { base: null, value: "Beta" } } }],
+    order: [{ placement: "now", base: ["a", "b"], value: ["b", "a"] }],
+  });
+  await expect(
+    page.getByTestId("placement-now").locator("ol > li strong"),
+  ).toHaveText(["Wallets", "Tap to pay"]);
+});
+
+test("an edit gathered after a preview closes it, so nothing is published unseen (RE-37)", async ({
+  page,
+}) => {
+  await stub(page);
+  const { pending, itemIn, preview } = await gatheringOn(page);
+  await itemIn("now", "Wallets").getByRole("button", { name: "Up" }).click();
+  await pending
+    .getByRole("button", { name: "Preview the pending changes" })
+    .click();
+  await expect(preview).toBeVisible();
+  await itemIn("now", "Tap to pay")
+    .getByRole("button", { name: "Remove" })
+    .click();
+  await expect(preview).toHaveCount(0);
+});
+
+test("typed text that is not saved is not lost to a preview (RE-37)", async ({
+  page,
+}) => {
+  const sent = await stub(page);
+  const { pending, itemIn, preview } = await gatheringOn(page);
+  await itemIn("now", "Wallets").getByRole("button", { name: "Up" }).click();
+  const own = page.getByRole("form", { name: "The roadmap", exact: true });
+  await own.getByLabel(/^Vision/).fill("Pay by phone");
+  const ask = pending.getByRole("button", {
+    name: "Preview the pending changes",
+  });
+  await ask.click();
+  await expect(page.getByTestId("roadmap-problems")).toHaveText(
+    /^You have typed changes that are neither saved nor gathered/,
+  );
+  await expect(own.getByLabel(/^Vision/)).toHaveValue("Pay by phone");
+  expect(sent).toEqual([]);
+  await own.getByRole("button", { name: "Save the roadmap" }).click();
+  await ask.click();
+  await expect(preview).toBeVisible();
+});
+
+test("a translation is gathered with the text it was made from (RE-37)", async ({
+  page,
+}) => {
+  const sent = await stub(page);
+  const { pending, lines, preview } = await gatheringOn(page);
+  const tr = page.getByRole("form", { name: "The roadmap's own fields" });
+  await tr.getByLabel(/^Vision/).fill("Talu â thap");
+  await tr.getByRole("button", { name: "Save the translation" }).click();
+  await expect(lines).toHaveText(["Vision in cy: from none to Talu â thap"]);
+  await pending
+    .getByRole("button", { name: "Preview the pending changes" })
+    .click();
+  await expect(preview).toBeVisible();
+  expect(sent.at(-1)!.body).toEqual({
+    translations: {
+      cy: {
+        vision: { base: null, value: "Talu â thap", source: "Pay in a tap" },
+      },
+    },
+  });
+});
+
+test("each conflict is settled between the saved value and the lead's, then reviewed again (RE-37)", async ({
+  page,
+}) => {
+  const sent = await stub(page, {
+    meanwhile: {
+      items: [
+        item("a", "Tap to pay", "now", 0, { tags: ["cards"], phase: "Live" }),
+        item("b", "Wallets and passes", "now", 1),
+        item("e", "Vouchers", "now", 2),
+      ],
+      conflicts: [
+        {
+          subject: "item",
+          item: "a",
+          field: "phase",
+          base: null,
+          value: "Beta",
+          current: "Live",
+        },
+        {
+          subject: "order",
+          placement: "now",
+          base: ["a", "b"],
+          value: ["b", "a"],
+          current: ["a", "b", "e"],
+        },
+        {
+          subject: "item",
+          item: "c",
+          field: null,
+          gone: true,
+        },
+      ],
+    },
+  });
+  const { pending, itemIn, preview } = await gatheringOn(page);
+  const tap = itemIn("now", "Tap to pay");
+  await tap.getByRole("button", { name: "Change" }).click();
+  const form = page.getByRole("form", { name: "Change “Tap to pay”" });
+  await form.getByLabel(/^Phase/).fill("Beta");
+  await form.getByRole("button", { name: "Save the item" }).click();
+  await tap.getByRole("button", { name: "Down" }).click();
+  await itemIn("none", "Refunds")
+    .getByRole("button", { name: "Remove" })
+    .click();
+  await pending
+    .getByRole("button", { name: "Preview the pending changes" })
+    .click();
+
+  const phase = preview.getByRole("group", { name: "In “Tap to pay”: Phase" });
+  await expect(phase.getByRole("radio")).toHaveCount(2);
+  await expect(phase).toContainText("Saved now: Live");
+  const order = preview.getByRole("group", { name: "Order of Now" });
+  await expect(order).toContainText(
+    "Saved now: Tap to pay, Wallets and passes, Vouchers",
+  );
+  await expect(preview).toContainText(
+    "“Refunds” is no longer there. Your change to it will be dropped.",
+  );
+  const axe = await new AxeBuilder({ page })
+    .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
+    .analyze();
+  expect(
+    axe.violations
+      .filter((v) => v.impact === "serious" || v.impact === "critical")
+      .map((v) => v.id),
+  ).toEqual([]);
+
+  await phase.getByRole("radio", { name: "Yours: Beta" }).check();
+  await preview.getByRole("button", { name: "Review again" }).click();
+  await expect(page.getByTestId("roadmap-problems")).toHaveText(
+    "Choose one for every conflict first.",
+  );
+  await order.getByRole("radio", { name: /^Yours/ }).check();
+  await preview.getByRole("button", { name: "Review again" }).click();
+  await expect(preview.getByTestId("preview-changes")).toBeVisible();
+  // The lead's values over what is saved now; the colleague's new item keeps its place, last.
+  expect(sent.at(-1)!.body).toEqual({
+    items: [{ pid: "a", fields: { phase: { base: "Live", value: "Beta" } } }],
+    order: [
+      { placement: "now", base: ["a", "b", "e"], value: ["b", "a", "e"] },
+    ],
+  });
 });

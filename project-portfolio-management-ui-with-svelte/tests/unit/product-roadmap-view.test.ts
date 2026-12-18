@@ -32,6 +32,20 @@ import {
   pendingLines,
   pendingSet,
   withPending,
+  clashesOf,
+  dropNew,
+  gatherMove,
+  gatherRemoval,
+  gatherTranslation,
+  hasChoice,
+  isDropped,
+  translationCount,
+  restoreItem,
+  settle,
+  fieldsOf,
+  type Choice,
+  type Clash,
+  type Pending,
 } from "../../src/lib/product-roadmap-view";
 
 const r = {
@@ -468,27 +482,21 @@ describe("a pending change set (RE-2, RE-13)", () => {
   };
 
   it("gathers fields against what was read, keeps the first base, and drops a field put back", () => {
-    let p = emptyPending();
-    const r = gatherRoadmap(p, read, { title: "Pay", vision: "Tap" });
-    if (!("pending" in r)) throw new Error("refused");
-    p = r.pending;
-    const again = gatherRoadmap(
-      p,
-      { ...read, title: "Pay" },
-      { title: "Pay now" },
-    );
-    if (!("pending" in again)) throw new Error("refused");
-    p = again.pending;
+    let p = gatherRoadmap(emptyPending(), read, {
+      title: "Pay",
+      vision: "Tap",
+    });
+    p = gatherRoadmap(p, { ...read, title: "Pay" }, { title: "Pay now" });
     expect(p.roadmap).toEqual({
       title: { base: "Payments", value: "Pay now" },
       vision: { base: null, value: "Tap" },
     });
-    const back = gatherRoadmap(p, read, { vision: "" });
-    if (!("pending" in back)) throw new Error("refused");
-    expect(Object.keys(back.pending.roadmap)).toEqual(["title"]);
-    expect(gatherRoadmap(p, read, { slug: "pay" })).toEqual({
-      problems: ["p.product_roadmap.pending_slug"],
-    });
+    expect(Object.keys(gatherRoadmap(p, read, { vision: "" }).roadmap)).toEqual(
+      ["title"],
+    );
+    expect(
+      gatherRoadmap(emptyPending(), read, { slug: "pay" }).roadmap,
+    ).toEqual({ slug: { base: "payments", value: "pay" } });
   });
 
   it("gathers item fields and new items, counts them, and builds the change set and its lines", () => {
@@ -514,11 +522,10 @@ describe("a pending change set (RE-2, RE-13)", () => {
   it("shows the roadmap as it will read, an emptied text as none", () => {
     let p = gatherItem(emptyPending(), read.items[0]!, { phase: "Beta" });
     const r = gatherRoadmap(p, read, { title: "Pay", vision: "" });
-    if (!("pending" in r)) throw new Error("refused");
     p = {
-      ...r.pending,
+      ...r,
       roadmap: {
-        ...r.pending.roadmap,
+        ...r.roadmap,
         service_description: { base: "x", value: "" },
       },
     };
@@ -527,5 +534,366 @@ describe("a pending change set (RE-2, RE-13)", () => {
     expect(shown.service_description).toBeNull();
     expect(shown.items[0]!.phase).toBe("Beta");
     expect(read.items[0]!.phase).toBeNull();
+  });
+});
+
+describe("moves, removals and translations in a change set (RE-37)", () => {
+  const items = [
+    item("a", "now", 0, { title: "A" }),
+    item("b", "now", 1, { title: "B" }),
+    item("c", "now", 2, { title: "C" }),
+    item("d", "next", 0, { title: "D" }),
+  ];
+  const read = { items };
+  const shownAs = (p: Pending) =>
+    Object.fromEntries(
+      groups(withPending(read, p).items).map((g) => [
+        g.placement ?? "none",
+        g.items.map((i) => i.pid).join(""),
+      ]),
+    );
+  const move = (
+    p: Pending,
+    pid: string,
+    placement: RoadmapItem["placement"],
+    index?: number,
+  ) =>
+    gatherMove(
+      p,
+      items,
+      pid,
+      index === undefined ? { placement } : { placement, index },
+    );
+
+  it("counts one order change a placement however many moves made it, and none once it is back", () => {
+    let p = move(emptyPending(), "c", "now", 1);
+    p = move(p, "c", "now", 0);
+    expect(pendingCount(p)).toBe(1);
+    expect(pendingSet(p)).toEqual({
+      order: [
+        { placement: "now", base: ["a", "b", "c"], value: ["c", "a", "b"] },
+      ],
+    });
+    p = move(p, "c", "now", 2);
+    expect(p).toEqual(emptyPending());
+    p = move(p, "a", "next", 0);
+    expect(pendingCount(p)).toBe(2);
+    expect(shownAs(p)).toEqual({ now: "bc", next: "ad" });
+    expect(move(p, "a", "now", 0)).toEqual(emptyPending());
+    expect(shownAs(move(p, "a", null))).toEqual({
+      now: "bc",
+      next: "d",
+      none: "a",
+    });
+  });
+
+  it("keeps a removed item's edits and place for when it is put back, and sends neither meanwhile", () => {
+    let p = gatherItem(emptyPending(), items[0]!, { title: "A again" });
+    p = move(p, "a", "now", 1);
+    const gone = gatherRemoval(p, { ...items[0]!, title: "A elsewhere" });
+    expect(shownAs(gone)).toEqual({ now: "bc", next: "d" });
+    expect(pendingLines(gone)).toEqual([
+      { subject: "removed_item", item: "a", title: "A" },
+    ]);
+    expect(pendingSet(gone)).toEqual({
+      removed: [
+        {
+          pid: "a",
+          base: {
+            title: "A",
+            description: null,
+            expected_outcome: null,
+            phase: null,
+            tags: [],
+            organization_pids: [],
+            details: [],
+            placement: "now",
+            translations: {},
+          },
+        },
+      ],
+    });
+    // A move made while it is out counts the items shown.
+    const moved = move(gone, "c", "now", 0);
+    expect(shownAs(moved)).toEqual({ now: "cb", next: "d" });
+    expect(restoreItem(gone, "a")).toEqual(p);
+    expect(shownAs(restoreItem(moved, "a"))).toEqual({ now: "cba", next: "d" });
+  });
+
+  it("drops a gathered new item", () => {
+    const p = gatherNew(gatherNew(emptyPending(), { title: "x" }), {
+      title: "y",
+    });
+    expect(dropNew(p, 0).new).toEqual([{ title: "y" }]);
+  });
+
+  it("gathers a translation with the text it was made from, and shows what will need review", () => {
+    const cy = { cy: { title: { value: "Hen", needs_review: false } } };
+    const r = { items: [], title: "Old", vision: "V", translations: cy };
+    let p = gatherTranslation(emptyPending(), null, "cy", cy, r, {
+      title: "Newydd",
+      vision: "G",
+    });
+    expect(pendingSet(p).translations).toEqual({
+      cy: {
+        title: { base: "Hen", value: "Newydd", source: "Old" },
+        vision: { base: null, value: "G", source: "V" },
+      },
+    });
+    expect(pendingCount(p)).toBe(2);
+    const edited = {
+      ...p,
+      roadmap: { title: { base: "Old", value: "New" } },
+    };
+    expect(withPending(r, edited).translations).toEqual({
+      cy: {
+        title: { value: "Newydd", needs_review: true },
+        vision: { value: "G", needs_review: false },
+      },
+    });
+    p = gatherTranslation(p, null, "cy", cy, r, { title: "Hen", vision: "" });
+    expect(p).toEqual(emptyPending());
+    const off = gatherTranslation(p, "a", "cy", cy, r, { title: "" });
+    expect(pendingSet(off).items).toEqual([
+      { pid: "a", translations: { cy: { title: { base: "Hen", value: "" } } } },
+    ]);
+  });
+
+  describe("settling conflicts", () => {
+    it("keeps the saved value by dropping the change, or the lead's over what is saved now", () => {
+      const p = gatherItem(emptyPending(), items[0]!, {
+        title: "Mine",
+        phase: "Beta",
+      });
+      const clashes = clashesOf(
+        ["title", "phase"].map((field) => ({
+          subject: "item",
+          item: "a",
+          field,
+          current: "Theirs",
+        })),
+      );
+      expect(clashes.map((c) => c.kind)).toEqual(["field", "field"]);
+      expect(
+        settle(p, items, clashes, {
+          [clashes[0]!.id]: "mine",
+          [clashes[1]!.id]: "saved",
+        }).items,
+      ).toEqual({ a: { title: { base: "Theirs", value: "Mine" } } });
+    });
+
+    it("asks once about a removal, and drops what cannot be made", () => {
+      let p = gatherRemoval(emptyPending(), items[0]!);
+      p = gatherItem(p, items[1]!, { title: "Mine" });
+      p = gatherRoadmap(
+        p,
+        {
+          title: "T",
+          slug: "t",
+          vision: null,
+          service_description: null,
+          category_pid: null,
+        },
+        { slug: "taken" },
+      );
+      const clashes = clashesOf([
+        {
+          subject: "item",
+          item: "a",
+          field: "title",
+          removed: true,
+          current: "A2",
+        },
+        {
+          subject: "item",
+          item: "a",
+          field: "phase",
+          removed: true,
+          current: "Live",
+        },
+        { subject: "item", item: "b", gone: true },
+        { subject: "roadmap", field: "slug", taken: true, current: "t" },
+      ]);
+      expect(clashes.map((c) => [c.kind, hasChoice(c)])).toEqual([
+        ["removal", true],
+        ["gone", false],
+        ["taken", false],
+      ]);
+      const still = settle(p, items, clashes, { [clashes[0]!.id]: "mine" });
+      expect(still.removed.a).toMatchObject({ title: "A2", phase: "Live" });
+      expect([still.items, still.roadmap]).toEqual([{}, {}]);
+      expect(
+        settle(p, items, clashes, { [clashes[0]!.id]: "saved" }).removed,
+      ).toEqual({});
+    });
+
+    it("makes the orders again over what is saved, each item in one of them", () => {
+      // The lead moved "a" to next; a colleague added "e" to now and moved "d" to later.
+      const p = move(emptyPending(), "a", "next", 0);
+      const now = [
+        items[0]!,
+        items[1]!,
+        items[2]!,
+        item("e", "now", 3),
+        item("d", "later", 0),
+      ];
+      const clashes = clashesOf([
+        {
+          subject: "order",
+          placement: "now",
+          current: ["a", "b", "c", "e"],
+        },
+        { subject: "order", placement: "next", current: [] },
+      ]);
+      const [first, second] = clashes.map((c) => c.id) as [string, string];
+      const pick = (x: Choice, y: Choice) =>
+        settle(p, now, clashes, { [first]: x, [second]: y }).order;
+      expect(pick("mine", "mine")).toEqual({
+        now: { base: ["a", "b", "c", "e"], value: ["b", "c", "e"] },
+        next: { base: [], value: ["a", "d"] },
+        later: { base: ["d"], value: [] },
+      });
+      expect(pick("saved", "saved")).toEqual({});
+      // Keeping the saved order of now keeps "a" there.
+      expect(pick("saved", "mine")).toEqual({
+        next: { base: [], value: ["d"] },
+        later: { base: ["d"], value: [] },
+      });
+      // Keeping the saved order of next leaves "a" where it is saved, last.
+      expect(pick("mine", "saved")).toEqual({
+        now: { base: ["a", "b", "c", "e"], value: ["b", "c", "a", "e"] },
+      });
+    });
+
+    it("keeps an item a colleague moved where they put it, or brings its placement into the orders", () => {
+      const p = move(emptyPending(), "a", "next");
+      const now = [items[1]!, items[2]!, items[3]!, item("a", "later", 0)];
+      const clashes = clashesOf([
+        { subject: "item", item: "a", field: "placement", current: "later" },
+      ]);
+      expect(clashes[0]!.kind).toBe("placement");
+      expect(
+        settle(p, now, clashes, { [clashes[0]!.id]: "saved" }).order,
+      ).toEqual({});
+      expect(
+        settle(p, now, clashes, { [clashes[0]!.id]: "mine" }).order,
+      ).toEqual({
+        next: { base: ["d"], value: ["d", "a"] },
+        later: { base: ["a"], value: [] },
+      });
+    });
+
+    it("keeps an item a colleague moved since it was removed where they put it", () => {
+      const p = gatherRemoval(move(emptyPending(), "c", "now", 1), items[0]!);
+      const now = [
+        items[1]!,
+        items[2]!,
+        items[3]!,
+        item("a", "later", 0, { title: "A" }),
+      ];
+      const clashes = clashesOf([
+        {
+          subject: "item",
+          item: "a",
+          field: "placement",
+          removed: true,
+          current: "later",
+        },
+      ]);
+      const kept = settle(p, now, clashes, { [clashes[0]!.id]: "saved" });
+      expect(kept.removed).toEqual({});
+      expect(Object.keys(kept.order)).toEqual(["now"]);
+      expect(kept.order.now!.value).toEqual(["c", "b"]);
+    });
+
+    it("leaves an order that did not clash on its own base, so a change to it since still conflicts", () => {
+      let p = move(emptyPending(), "c", "now", 0);
+      p = gatherItem(p, items[1]!, { title: "Mine" });
+      const reordered = [
+        item("b", "now", 0),
+        item("a", "now", 1),
+        item("c", "now", 2),
+        items[3]!,
+      ];
+      const clashes = clashesOf([
+        { subject: "item", item: "b", field: "title", current: "Theirs" },
+      ]);
+      expect(
+        settle(p, reordered, clashes, { [clashes[0]!.id]: "mine" }).order,
+      ).toEqual(p.order);
+    });
+
+    it("drops a removed colleague's item from the orders it was moved to", () => {
+      const p = move(emptyPending(), "a", "next", 0);
+      const now = [items[1]!, items[2]!, items[3]!];
+      const clashes = clashesOf([
+        { subject: "item", item: "a", field: "placement", gone: true },
+      ]);
+      expect(settle(p, now, clashes, {}).order).toEqual({});
+    });
+
+    it("keeps a translation made from the lead's own text when that text is kept", () => {
+      let p = gatherItem(emptyPending(), items[0]!, { tags: ["x", "y"] });
+      p = gatherTranslation(
+        p,
+        "a",
+        "cy",
+        {},
+        { tags: ["x", "y"] },
+        {
+          tags: ["ecs", "ei"],
+        },
+      );
+      const clashes = clashesOf([
+        { subject: "item", item: "a", field: "tags", current: ["z"] },
+        {
+          subject: "item",
+          item: "a",
+          field: "tags",
+          language: "cy",
+          source: ["x", "y"],
+          current_source: ["z"],
+        },
+      ]);
+      const [field, shape] = clashes as [Clash, Clash];
+      expect([field.kind, shape.kind]).toEqual(["field", "shape"]);
+      const mine = { [field.id]: "mine" } as const;
+      const saved = { [field.id]: "saved" } as const;
+      expect(isDropped(shape, clashes, {})).toBe(false);
+      expect(translationCount(settle(p, items, clashes, mine))).toBe(1);
+      expect(isDropped(shape, clashes, saved)).toBe(true);
+      expect(settle(p, items, clashes, saved)).toEqual(emptyPending());
+    });
+  });
+
+  it("says a removed item's fields as first seen, a base of none among them", () => {
+    const p = gatherItem(emptyPending(), items[0]!, { phase: "Beta" });
+    const reread = { ...items[0]!, phase: "Live" };
+    expect(gatherRemoval(p, reread).removed.a!.phase).toBeNull();
+  });
+
+  it("drops a gathered translation its source can no longer have", () => {
+    const tagged = { ...items[0]!, tags: ["x"], description: "D" };
+    const p = gatherTranslation(
+      emptyPending(),
+      "a",
+      "cy",
+      {},
+      fieldsOf(tagged),
+      {
+        tags: ["ecs"],
+        description: "Dd",
+      },
+    );
+    expect(translationCount(p)).toBe(2);
+    expect(translationCount(gatherItem(p, tagged, { tags: ["x", "y"] }))).toBe(
+      1,
+    );
+    expect(translationCount(gatherItem(p, tagged, { description: "" }))).toBe(
+      1,
+    );
+    expect(translationCount(gatherItem(p, tagged, { description: "E" }))).toBe(
+      2,
+    );
   });
 });

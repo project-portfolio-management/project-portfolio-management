@@ -9760,8 +9760,6 @@ export const PAGES_CY: Record<PageKey, string> = {
   "p.product_roadmap.change_line": "{field}: o {from} i {to}",
   "p.product_roadmap.item_change_line": "“{title}”, {field}: o {from} i {to}",
   "p.product_roadmap.new_item_line": "Eitem newydd: “{title}”",
-  "p.product_roadmap.conflict_line":
-    "{field}: {current} nawr, lle gofynnoch am {value}",
   "p.product_roadmap.conflict_gone": "Nid yw “{title}” yno mwyach",
   "p.product_roadmap.yes": "ydy",
   "p.product_roadmap.no": "nac ydy",
@@ -9936,7 +9934,7 @@ export const PAGES_CY: Record<PageKey, string> = {
   "p.product_roadmap.orgs_many": "50 sefydliad ar y mwyaf.",
   "p.product_roadmap.gather_h": "Casglu golygiadau",
   "p.product_roadmap.gather_intro":
-    "Gyda chasglu ymlaen, caiff newid i feysydd y map ffordd ei hun, newid i eitem ac eitem newydd eu cadw yn y tab hwn yn lle eu cadw, yna eu rhagweld a'u cyhoeddi gyda'i gilydd fel un set newidiadau. Caiff symudiadau, dileadau, cyfieithiadau ac adolygiadau eu cadw ar unwaith o hyd. Ni chedwir dim a gasglwyd yn storfa'r porwr: mae gadael neu ail-lwytho'n gofyn yn gyntaf.",
+    "Gyda chasglu ymlaen, caiff pob newid ar y dudalen hon heblaw adolygiad ei ddal yn y tab hwn yn lle ei gadw, yna eu rhagweld a'u cyhoeddi gyda'i gilydd fel un set newidiadau. Gellir rhoi eitem a dynnwyd yn ôl tan hynny. Ni chedwir dim a gasglwyd yn storfa'r porwr: mae gadael neu ail-lwytho'n gofyn yn gyntaf.",
   "p.product_roadmap.gather_on": "Casglu fy ngolygiadau yn un set newidiadau",
   "p.product_roadmap.pending_n": "Yn aros: {n}",
   "p.product_roadmap.pending_added": "Wedi'i gasglu; {n} yn aros.",
@@ -9945,8 +9943,35 @@ export const PAGES_CY: Record<PageKey, string> = {
   "p.product_roadmap.pending_discard_ask":
     "Taflu pob un o'r {n} newid sy'n aros? Nid oes dim wedi'i anfon ar eu cyfer.",
   "p.product_roadmap.pending_discarded": "Taflwyd y newidiadau sy'n aros.",
-  "p.product_roadmap.pending_slug":
-    "Nid yw'r cyfeiriad yn rhan o set newidiadau: cadwch ef gyda chasglu i ffwrdd.",
+  "p.product_roadmap.field.slug": "Cyfeiriad",
+  "p.product_roadmap.field.translations": "Cyfieithiadau",
+  "p.product_roadmap.tr_unfit":
+    "Nid yw cyfieithiad a gasglwyd yn cyd-fynd â'r testun newydd mwyach, felly fe'i gollyngwyd.",
+  "p.product_roadmap.typed_first":
+    "Rydych wedi teipio newidiadau nad ydynt wedi'u cadw na'u casglu. Cadwch nhw, neu rhowch nhw'n ôl, yn gyntaf.",
+  "p.product_roadmap.field_in_lang": "{field} yn {lang}",
+  "p.product_roadmap.line_needs_review":
+    "{line}; mae ei ffynhonnell wedi newid, felly bydd angen ei adolygu",
+  "p.product_roadmap.removed_item_line": "Tynnwyd: “{title}”",
+  "p.product_roadmap.order_line": "Trefn {placement}: o {from} i {to}",
+  "p.product_roadmap.put_back": "Rhoi'n ôl",
+  "p.product_roadmap.drop_new": "Ei ollwng",
+  "p.product_roadmap.clash_item_field": "Yn “{title}”: {field}",
+  "p.product_roadmap.clash_saved": "Wedi'i gadw nawr: {value}",
+  "p.product_roadmap.clash_mine": "Eich un chi: {value}",
+  "p.product_roadmap.clash_order": "Trefn {placement}",
+  "p.product_roadmap.clash_removed":
+    "Mae “{title}”, a dynnwyd gennych, wedi newid ers hynny: {fields}",
+  "p.product_roadmap.clash_keep_item": "Cadw'r eitem",
+  "p.product_roadmap.clash_remove_item": "Ei thynnu o hyd",
+  "p.product_roadmap.clash_taken":
+    "Mae'r cyfeiriad {slug} yn perthyn, neu wedi perthyn, i fap ffordd arall",
+  "p.product_roadmap.clash_shape":
+    "{field}: mae gan y testun y'i cyfieithwyd ohono nifer gwahanol o rannau nawr, felly rhaid ei gyfieithu eto",
+  "p.product_roadmap.clash_dropped": "Caiff eich newid iddo ei ollwng.",
+  "p.product_roadmap.clash_choose":
+    "Dewiswch un ar gyfer pob gwrthdaro yn gyntaf.",
+  "p.product_roadmap.review_again": "Adolygu eto",
   "p.plan_access.link": "Pwy sy'n gallu ei weld",
   "p.plan_access.title": "Pwy sy'n gallu gweld y cynllun hwn",
   "p.plan_access.title_ppm": "Pwy sy'n gallu gweld y cynllun hwn — PPM",

@@ -9935,8 +9935,6 @@ export const PAGES_FR: Record<PageKey, string> = {
   "p.product_roadmap.item_change_line":
     "« {title} », {field} : de {from} à {to}",
   "p.product_roadmap.new_item_line": "Un nouvel élément : « {title} »",
-  "p.product_roadmap.conflict_line":
-    "{field} : maintenant {current}, alors que vous demandiez {value}",
   "p.product_roadmap.conflict_gone": "« {title} » n'existe plus",
   "p.product_roadmap.yes": "oui",
   "p.product_roadmap.no": "non",
@@ -10120,7 +10118,7 @@ export const PAGES_FR: Record<PageKey, string> = {
   "p.product_roadmap.orgs_many": "50 organisations au plus.",
   "p.product_roadmap.gather_h": "Regrouper les modifications",
   "p.product_roadmap.gather_intro":
-    "Le regroupement activé, une modification des champs propres de la feuille de route, d'un élément ou un nouvel élément est gardée dans cet onglet au lieu d'être enregistrée, puis prévisualisée et publiée avec les autres en un seul lot. Les déplacements, retraits, traductions et revues restent enregistrés aussitôt. Rien de regroupé n'est gardé dans le stockage du navigateur : quitter ou recharger demande d'abord.",
+    "Quand le regroupement est activé, toute modification de cette page, sauf une révision, est gardée dans cet onglet au lieu d'être enregistrée, puis prévisualisée et publiée avec les autres en un seul ensemble. Un élément retiré peut être remis jusque-là. Rien de ce qui est regroupé n'est gardé dans le stockage du navigateur : quitter ou recharger la page demande d'abord confirmation.",
   "p.product_roadmap.gather_on": "Regrouper mes modifications en un seul lot",
   "p.product_roadmap.pending_n": "En attente : {n}",
   "p.product_roadmap.pending_added": "Regroupé ; {n} en attente.",
@@ -10132,8 +10130,35 @@ export const PAGES_FR: Record<PageKey, string> = {
     "Abandonner les {n} modifications en attente ? Rien n'a été envoyé pour elles.",
   "p.product_roadmap.pending_discarded":
     "Modifications en attente abandonnées.",
-  "p.product_roadmap.pending_slug":
-    "L'adresse ne fait pas partie d'un lot : enregistrez-la avec le regroupement désactivé.",
+  "p.product_roadmap.field.slug": "Adresse",
+  "p.product_roadmap.field.translations": "Traductions",
+  "p.product_roadmap.tr_unfit":
+    "Une traduction regroupée ne correspond plus au nouveau texte ; elle a été abandonnée.",
+  "p.product_roadmap.typed_first":
+    "Vous avez saisi des modifications qui ne sont ni enregistrées ni regroupées. Enregistrez-les ou annulez-les d'abord.",
+  "p.product_roadmap.field_in_lang": "{field} en {lang}",
+  "p.product_roadmap.line_needs_review":
+    "{line} ; son texte source a changé, il faudra donc la vérifier",
+  "p.product_roadmap.removed_item_line": "Retiré : « {title} »",
+  "p.product_roadmap.order_line": "Ordre de {placement} : de {from} à {to}",
+  "p.product_roadmap.put_back": "Remettre",
+  "p.product_roadmap.drop_new": "Abandonner",
+  "p.product_roadmap.clash_item_field": "Dans « {title} » : {field}",
+  "p.product_roadmap.clash_saved": "Enregistré maintenant : {value}",
+  "p.product_roadmap.clash_mine": "Le vôtre : {value}",
+  "p.product_roadmap.clash_order": "Ordre de {placement}",
+  "p.product_roadmap.clash_removed":
+    "« {title} », que vous avez retiré, a changé depuis : {fields}",
+  "p.product_roadmap.clash_keep_item": "Garder l'élément",
+  "p.product_roadmap.clash_remove_item": "Le retirer quand même",
+  "p.product_roadmap.clash_taken":
+    "L'adresse {slug} appartient, ou a appartenu, à une autre feuille de route",
+  "p.product_roadmap.clash_shape":
+    "{field} : le texte source a maintenant un autre nombre de parties, il faut donc le traduire à nouveau",
+  "p.product_roadmap.clash_dropped": "Votre modification sera abandonnée.",
+  "p.product_roadmap.clash_choose":
+    "Choisissez d'abord une version pour chaque conflit.",
+  "p.product_roadmap.review_again": "Vérifier à nouveau",
   "p.plan_access.link": "Qui peut le voir",
   "p.plan_access.title": "Qui peut voir ce plan",
   "p.plan_access.title_ppm": "Qui peut voir ce plan — PPM",

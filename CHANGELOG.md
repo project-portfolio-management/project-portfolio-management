@@ -31,7 +31,10 @@ It is pre-1.0; the first release cut from the root release workflow is
 - **RE-37, service half: a public roadmap's change set carries removals, orders, translations and the address**
   (FR-16e24; the service's changelog has the details). A colleague's move, removal, edit or translation since is a
   conflict that names it, and nothing is written.
-  - Not done: the UI does not send these yet, and a published roadmap still takes direct writes (RE-36).
+- **RE-37, UI half: the roadmap page gathers them, and a conflict is a choice** between the saved value and the lead's
+  (the UI's changelog has the details, with a fix for an edit that was lost when gathered during an open preview).
+  - Not done: a published roadmap still takes direct writes (RE-36). The page has not been tried against a running
+    service. New strings are machine-written and unreviewed.
 
 ## 17 December (release 0.3.0)
 

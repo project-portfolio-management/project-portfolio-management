@@ -9435,8 +9435,6 @@ export const PAGES_KO: Record<PageKey, string> = {
   "p.product_roadmap.item_change_line":
     "“{title}”, {field}: {from}에서 {to}(으)로",
   "p.product_roadmap.new_item_line": "새 항목: “{title}”",
-  "p.product_roadmap.conflict_line":
-    "{field}: 지금은 {current}, 요청한 값은 {value}",
   "p.product_roadmap.conflict_gone": "“{title}”이(가) 더 이상 없습니다",
   "p.product_roadmap.yes": "예",
   "p.product_roadmap.no": "아니요",
@@ -9602,7 +9600,7 @@ export const PAGES_KO: Record<PageKey, string> = {
   "p.product_roadmap.orgs_many": "조직은 최대 50개입니다.",
   "p.product_roadmap.gather_h": "편집 모으기",
   "p.product_roadmap.gather_intro":
-    "모으기를 켜면 로드맵 자체 필드의 변경, 항목 변경, 새 항목이 저장되지 않고 이 탭에 보관되었다가, 하나의 변경 세트로 함께 미리 보고 게시됩니다. 이동, 삭제, 번역, 검토는 여전히 바로 저장됩니다. 모은 내용은 브라우저 저장소에 보관되지 않으며, 떠나거나 새로 고칠 때 먼저 묻습니다.",
+    "모으기를 켜면 검토를 제외한 이 페이지의 모든 변경이 저장되지 않고 이 탭에 보관된 뒤, 하나의 변경 세트로 함께 미리 보고 게시됩니다. 제거한 항목은 그때까지 되돌릴 수 있습니다. 모은 내용은 브라우저 저장소에 남지 않습니다. 페이지를 떠나거나 새로 고치면 먼저 묻습니다.",
   "p.product_roadmap.gather_on": "내 편집을 하나의 변경 세트로 모으기",
   "p.product_roadmap.pending_n": "대기 중: {n}",
   "p.product_roadmap.pending_added": "모았습니다. 대기 중: {n}.",
@@ -9611,8 +9609,34 @@ export const PAGES_KO: Record<PageKey, string> = {
   "p.product_roadmap.pending_discard_ask":
     "대기 중인 변경 {n}개를 모두 버릴까요? 아직 아무것도 보내지 않았습니다.",
   "p.product_roadmap.pending_discarded": "대기 중인 변경을 버렸습니다.",
-  "p.product_roadmap.pending_slug":
-    "주소는 변경 세트에 포함되지 않습니다. 모으기를 끄고 저장하세요.",
+  "p.product_roadmap.field.slug": "주소",
+  "p.product_roadmap.field.translations": "번역",
+  "p.product_roadmap.tr_unfit":
+    "모은 번역 하나가 새 글과 맞지 않아 취소했습니다.",
+  "p.product_roadmap.typed_first":
+    "저장하거나 모으지 않은 입력 내용이 있습니다. 먼저 저장하거나 되돌리세요.",
+  "p.product_roadmap.field_in_lang": "{field} ({lang})",
+  "p.product_roadmap.line_needs_review":
+    "{line}; 원문이 바뀌어 검토가 필요합니다",
+  "p.product_roadmap.removed_item_line": "제거됨: “{title}”",
+  "p.product_roadmap.order_line": "{placement} 순서: {from}에서 {to}(으)로",
+  "p.product_roadmap.put_back": "되돌리기",
+  "p.product_roadmap.drop_new": "취소",
+  "p.product_roadmap.clash_item_field": "“{title}”의 {field}",
+  "p.product_roadmap.clash_saved": "현재 저장된 값: {value}",
+  "p.product_roadmap.clash_mine": "내 값: {value}",
+  "p.product_roadmap.clash_order": "{placement} 순서",
+  "p.product_roadmap.clash_removed":
+    "제거한 “{title}” 항목이 그 뒤에 바뀌었습니다: {fields}",
+  "p.product_roadmap.clash_keep_item": "항목 유지",
+  "p.product_roadmap.clash_remove_item": "그래도 제거",
+  "p.product_roadmap.clash_taken":
+    "주소 {slug}은(는) 다른 로드맵의 것이거나 이전에 그랬습니다",
+  "p.product_roadmap.clash_shape":
+    "{field}: 원문의 부분 수가 달라져 다시 번역해야 합니다",
+  "p.product_roadmap.clash_dropped": "여기에 대한 내 변경은 취소됩니다.",
+  "p.product_roadmap.clash_choose": "먼저 모든 충돌에 대해 하나를 선택하세요.",
+  "p.product_roadmap.review_again": "다시 검토",
   "p.plan_access.link": "볼 수 있는 사람",
   "p.plan_access.title": "이 계획을 볼 수 있는 사람",
   "p.plan_access.title_ppm": "이 계획을 볼 수 있는 사람 — PPM",

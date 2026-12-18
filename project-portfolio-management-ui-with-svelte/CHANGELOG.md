@@ -9,6 +9,18 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Added — moves, removals, translations and conflict choices in a roadmap's change set (RE-37, 2026-12-18)
+
+- On `/plans/[pid]/roadmap` with gathering on, every change but a review is now gathered. A placement's order counts once
+  however many moves made it. A removed item can be put back with its earlier edits, and a gathered new item dropped.
+- Each conflict shows the saved value beside the lead's. The lead chooses one or the other, then reviews again.
+- Fixed: an edit gathered while a preview was open was lost when that preview was published, because the older set was
+  sent and everything gathered was then cleared. Gathering now closes the preview.
+- Previewing and publishing are refused while typed text is neither saved nor gathered; it used to be lost.
+- The new strings are machine-written in every language and wait for review.
+- **Not done:** a gathered new item cannot be edited, moved or translated. Not tried against a running service (the
+  browser tests stub it) or with a screen reader.
+
 ### Changed — a roadmap item is edited in Lily's RecordEditor (2026-12-18)
 
 - On `/plans/[pid]/roadmap`, "Change" opens `RoadmapItemEditor`, on `@lilydesignsystem/svelte-record-editor`. Each

@@ -15,11 +15,10 @@ DHCW's service. It is not a set of owner answers for this project's [personas](p
   editor's default is to save at once. RE-36.
 - **PV-2. The review a lead sees before publishing is the whole change.** It covers changed fields, additions,
   removals and order. An order change counts once for each placement it touched, however many moves made it, and
-  moving something back clears the difference. Today moves and removals are written at once, outside the change set
-  (FR-16e24). RE-37.
+  moving something back clears the difference. Built (RE-37, FR-16e24).
 - **PV-3. A conflict is a choice, not a failure.** When two leads set one field differently, the lead sees the saved
   value beside their own and chooses for each field, then reviews again. Two leads who set the same value have no
-  conflict (built, RE-2). RE-37.
+  conflict. Built (RE-2, RE-37).
 - **PV-4. A filter never hides that it is filtering.** A reader who chooses an organization sees national work as
   well by default, and is told so. They can leave national work out or see it alone. An item that matches twice
   counts once. Item order is kept. Counts say how many items match and how many there are, for the roadmap and for
@@ -38,8 +37,8 @@ The specification's ten acceptance journeys, matched to this service. *Met* mean
 |---|---|---|---|
 | 1 | A lead creates a roadmap, saves one item and starts another. A member and a public reader look. | Met at the API: a member reads the saved item; an unpublished roadmap is the same `404` as a missing one. The second item is pending only with gathering on. | `tests/public_reader.rs`; RE-13; RE-36 makes gathering the rule on a published roadmap |
 | 2 | The lead publishes, then renames the product. | Partly. The address survives a rename (FR-16e19, FR-16e23), but the new name is public at once, not after a publish. | RE-36 |
-| 3 | Two leads edit different fields, then the same title differently. | Partly. Both independent edits land and the clash is a `409` naming each field (RE-2). The editor shows the conflict but offers no per-field choice. | RE-37 |
-| 4 | A lead removes an edited item, undoes it, moves it twice and reviews. | Gap: moves and removals are written at once, with no undo, and are not in the review. | RE-37 |
+| 3 | Two leads edit different fields, then the same title differently. | Met. Both independent edits land and the clash is a `409` naming each field (RE-2); the editor offers the saved value beside the lead's, and reviews again. | `tests/e2e/product-roadmap.spec.ts`, the service stubbed; RE-37 |
+| 4 | A lead removes an edited item, undoes it, moves it twice and reviews. | Met with gathering on: the wording survives and one order change is reported. | `tests/e2e/product-roadmap.spec.ts`; RE-37; RE-36 makes gathering the rule on a published roadmap |
 | 5 | A person leads in one organization and only reads in another. | Not applicable: one deployment per customer (SA-1). Two deployments are two sign-ins. | — |
 | 6 | A session ends during a review; then another person uses the device. | First half met (RE-13 keeps pending edits in the tab). Second half is OQ-23 (shared browsers), still open. | RE-13; OQ-23 |
 | 7 | An administrator replaces an invitation, hands over a product, and tries to remove the only administrator. | Invitations are the identity provider's (SA-D2). The last administrator cannot be removed (RE-19). A handover is a membership change on the plan, and the plan guard then refuses the old lead's writes. | RE-19 |

@@ -3678,16 +3678,32 @@ first, every problem at once; each refusal is the catalogue's sentence by action
   saves or gathers them. Adding an item keeps its own form, under the same rules (`itemFieldProblems`). The organizations
   it is for are picked from the active ones (a retired one the item has stays offered, marked), each named in the
   reader's language, and shown under it; at most 50. Both go with the item's other fields, only when changed.
-- **A pending change set** (on `/plans/[pid]/roadmap`, RE-2, RE-13, 2026-11-27): with "Gather my edits into one
-  change set" on, a change to the roadmap's own fields (not its address, which is said first), a change to an item and
-  a new item are kept in the tab, in memory only, each field with the value first read as its base (a field put back
-  drops out); the page reads as it will once published. The pending changes are counted and listed in words, then
-  previewed and published as one change set (with publishing or withdrawing, when that is asked too), or discarded
-  after a question. An ended session (401) keeps them and offers sign-in in a new tab; a conflict (409) keeps them;
-  leaving by a link asks first and closing or reloading lets the browser ask. Moves, removals, translations and
-  reviews are still saved at once. Gathering cannot be turned off while changes are pending.
-- **Not built** in part l: translating an item's details; moves and removals in a change set; organization names on
-  pages other than `/organizations` and this one.
+- **A pending change set** (on `/plans/[pid]/roadmap`, RE-2, RE-13, 2026-11-27; RE-37, 2026-12-18): with "Gather my
+  edits into one change set" on, every change but a review is kept in the tab, in memory only: the roadmap's own fields
+  (its address among them), items' fields, new items, translations, moves and removals. Each has the value first read as
+  its base, and one put back drops out; the page reads as it will once published. The pending changes are counted and
+  listed in words, then previewed and published as one change set (with publishing or withdrawing, when that is asked
+  too), or discarded after a question. An ended session (401) keeps them and offers sign-in in a new tab; a conflict
+  (409) keeps them; leaving by a link asks first and closing or reloading lets the browser ask. Gathering cannot be
+  turned off while changes are pending. Gathering another edit closes an open preview, which no longer says what
+  publishing would do.
+  - **Moves** are sent as each touched placement's order, and counted once a placement however many made it. An order
+    back at its base is no change.
+  - **Removals** ask nothing when gathered, as nothing is sent. The item is listed with "Put it back", which restores its
+    earlier gathered edits and its place. A gathered new item is dropped, not removed.
+  - **Translations** go with the text the translator saw (gathered edits in it). One whose source is changed in the same
+    set is marked to be checked.
+  - **Conflicts**, from the preview or the publish, are settled one by one: the value saved now beside the lead's, for a
+    field, a translation, a placement's order, where an item goes, or a removal. Keeping the saved one drops the change;
+    keeping the lead's makes the saved value its base. An item that is gone, an address another roadmap has, and a
+    translation whose source changed shape leave no choice: that change is dropped, and the page says so (the
+    translation stays when the lead's own text is the one kept). "Review again" then previews what is left; it refuses
+    until every conflict has a choice. An order that did not clash keeps its own base, so a later change to it is a
+    conflict in its turn.
+  - A gathered translation that no longer fits a text changed after it is dropped, and the page says so. Previewing,
+    publishing and settling are refused while typed text is neither saved nor gathered, as they read the page again.
+- **Not built** in part l: translating an item's details; editing, moving or translating a gathered new item (drop it and
+  add it again); organization names on pages other than `/organizations` and this one.
 
 ## A plan's access, privacy and records (NC-1 slice 12 part m)
 

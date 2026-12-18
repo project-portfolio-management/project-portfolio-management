@@ -8,7 +8,9 @@
   (`POST …/publish/preview`: what would change, what conflicts), then published (`POST …/publish`), a conflict meanwhile
   (409) said in the page's words. An item's details (indented lines) and the organizations it is for are set with its
   other fields; the roadmap and its items are translated field by field (RE-6), its category chosen (RE-7). With gathering on,
-  several edits are gathered in memory into one pending change set (RE-13), previewed and published together, kept
+  every edit but a review is gathered in memory into one pending change set (RE-13, RE-37): fields, new items, translations, moves
+  (one order change a placement) and removals (put back with their earlier edits), previewed and published together, each
+  conflict settled between the saved value and the lead's, kept
   through an ended session, and leaving with any asks first. An item is changed in Lily's RecordEditor. Translating details is not on this page yet. Rules in
   `src/lib/product-roadmap-view.ts`.
 -->
@@ -41,6 +43,18 @@
     gatherItem,
     gatherNew,
     gatherRoadmap,
+    gatherMove,
+    gatherRemoval,
+    gatherTranslation,
+    dropNew,
+    restoreItem,
+    clashesOf,
+    hasChoice,
+    isDropped,
+    settle,
+    translationCount,
+    type Choice,
+    type Clash,
     pendingCount,
     pendingLines,
     pendingSet as gatheredSet,
@@ -110,14 +124,38 @@
   /** Fill the translation inputs from what is stored for `lang`. */
   function fillTranslations() {
     if (!roadmap) return;
+    const r = withPending(roadmap, gathered);
     const of = (shown: Record<string, { value: unknown }> | undefined, fields: readonly string[]) =>
       Object.fromEntries(fields.map((f) => [f, translationInput(shown?.[f]?.value)]));
     trInputs = {
-      roadmap: of(roadmap.translations?.[lang], ROADMAP_TRANSLATABLE),
-      ...Object.fromEntries(roadmap.items.map((i) => [i.pid, of(i.translations?.[lang], ITEM_TRANSLATABLE)])),
+      roadmap: of(r.translations?.[lang], ROADMAP_TRANSLATABLE),
+      ...Object.fromEntries(r.items.map((i) => [i.pid, of(i.translations?.[lang], ITEM_TRANSLATABLE)])),
     };
   }
+  /** What the preview was asked to do about publishing, so reviewing again asks the same. */
+  let asked: boolean | null = null;
+  let choices = $state<Record<string, Choice>>({});
+  /** Each item's title as first read, for naming one that is gone since. */
+  const titles: Record<string, string> = {};
   let preview = $state<{ changes: ChangeLine[]; conflicts: ConflictLine[]; problems: string[]; would_publish: boolean } | null>(null);
+  const clashes = $derived(clashesOf(preview?.conflicts ?? []));
+
+  /** Whether the roadmap's form or a translation's holds text that is neither saved nor gathered. */
+  function typed(): boolean {
+    if (!shown) return false;
+    const differs = (key: string, record: object, fields: readonly string[], of: Record<string, { value: unknown }> | undefined) =>
+      trInputs[key] !== undefined && translationChange(fields, fieldsOf(record), of, trInputs[key]) !== null;
+    return (
+      roadmapChange(form, shown) !== null ||
+      differs("roadmap", shown, ROADMAP_TRANSLATABLE, shown.translations?.[lang]) ||
+      shown.items.some((i) => differs(i.pid, i, ITEM_TRANSLATABLE, i.translations?.[lang]))
+    );
+  }
+  /** Say that typed text would be lost, as previewing, publishing and settling read the roadmap again. */
+  function typedFirst(): boolean {
+    problems = typed() ? ["p.product_roadmap.typed_first"] : [];
+    return problems.length > 0;
+  }
 
   async function load() {
     try {
@@ -130,6 +168,7 @@
         ppm.organizations().then((r) => r.organizations, () => [] as Organization[]),
       ]);
       roadmap = r;
+      for (const i of r?.items ?? []) titles[i.pid] ??= i.title;
       categories = cats;
       organizations = orgs;
       fillTranslations();
@@ -171,10 +210,13 @@
   }
 
   /** Keep the gathered edits and say how many are pending. */
-  function gather(next: Pending) {
+  function gather(next: Pending, done = "") {
+    const unfit = translationCount(next) < translationCount(gathered) && !done;
     gathered = next;
+    // A preview of the earlier edits no longer says what publishing would do.
+    preview = pendingSet = null;
     error = null;
-    notice = t("p.product_roadmap.pending_added", { n: formatInteger(pendingCount(next)) });
+    notice = [done, unfit && t("p.product_roadmap.tr_unfit"), t("p.product_roadmap.pending_added", { n: formatInteger(pendingCount(next)) })].filter(Boolean).join(" ");
   }
   /** Drop every gathered edit, after a question. */
   async function discard() {
@@ -182,6 +224,7 @@
     gathered = emptyPending();
     preview = pendingSet = null;
     if (roadmap) form = roadmapFormOf(roadmap);
+    fillTranslations();
     notice = t("p.product_roadmap.pending_discarded");
   }
 
@@ -197,10 +240,8 @@
       return;
     }
     if (gathering && roadmap) {
-      const g = gatherRoadmap(gathered, roadmap, r.body);
-      if ("problems" in g) return void (problems = g.problems);
       problems = [];
-      return gather(g.pending);
+      return gather(gatherRoadmap(gathered, roadmap, r.body));
     }
     problems = [];
     await run(
@@ -250,6 +291,7 @@
   }
 
   async function move(i: RoadmapItem, to: { placement: Placement | null; index?: number }) {
+    if (gathering && roadmap) return gather(gatherMove(gathered, roadmap.items, i.pid, to));
     await run(
       () => ppm.moveRoadmapItem(pid, i.pid, to),
       t("p.product_roadmap.item_moved", { title: i.title, placement: placementLabel(to.placement) }),
@@ -263,7 +305,11 @@
     none: t("p.product_roadmap.none"),
     placement: (p: string) => placementLabel(p as Placement),
   });
-  const titleOf = (pid: string | undefined) => roadmap?.items.find((i) => i.pid === pid)?.title ?? pid ?? "";
+  const titleOf = (pid: string | undefined) => shown?.items.find((i) => i.pid === pid)?.title ?? titles[pid ?? ""] ?? pid ?? "";
+  const titlesOf = (pids: unknown) => (Array.isArray(pids) && pids.length > 0 ? pids.map((x) => titleOf(String(x))).join(", ") : words.none);
+  /** A field by name, with its language when it is a translation. */
+  const fieldName = (c: ChangeLine | ConflictLine) =>
+    c.language === undefined ? tDynamic(fieldKey(c.field)) : t("p.product_roadmap.field_in_lang", { field: tDynamic(fieldKey(c.field)), lang: c.language });
 
   /** A category or organizations by name rather than id, for a change line. */
   function named(field: string | null | undefined, v: unknown): unknown {
@@ -277,34 +323,73 @@
   /** A change line in words. */
   function changeText(c: ChangeLine): string {
     if (c.subject === "new_item") return t("p.product_roadmap.new_item_line", { title: c.title ?? "" });
+    if (c.subject === "removed_item") return t("p.product_roadmap.removed_item_line", { title: c.title ?? titleOf(c.item) });
+    if (c.subject === "order")
+      return t("p.product_roadmap.order_line", { placement: placementLabel((c.placement ?? null) as Placement | null), from: titlesOf(c.from), to: titlesOf(c.to) });
     const params = {
-      field: tDynamic(fieldKey(c.field)),
+      field: fieldName(c),
       from: valueWords(c.field, named(c.field, c.from), words),
       to: valueWords(c.field, named(c.field, c.to), words),
     };
-    return c.subject === "item"
-      ? t("p.product_roadmap.item_change_line", { ...params, title: titleOf(c.item) })
-      : t("p.product_roadmap.change_line", params);
+    const line =
+      c.subject === "item" ? t("p.product_roadmap.item_change_line", { ...params, title: titleOf(c.item) }) : t("p.product_roadmap.change_line", params);
+    return c.needs_review ? t("p.product_roadmap.line_needs_review", { line }) : line;
   }
-  /** A conflict in words. */
-  function conflictText(c: ConflictLine): string {
-    if (c.gone) return t("p.product_roadmap.conflict_gone", { title: titleOf(c.item) });
-    return t("p.product_roadmap.conflict_line", {
-      field: tDynamic(fieldKey(c.field)),
-      current: valueWords(c.field, c.current, words),
-      value: valueWords(c.field, c.value, words),
-    });
+  /** The saved value of a removed item's field; of its translations, the languages. */
+  const savedWords = (c: ConflictLine) =>
+    c.field === "translations" ? Object.keys(c.current ?? {}).join(", ") || words.none : valueWords(c.field, named(c.field, c.current), words);
+  /** What a conflict is about, and why nothing can be chosen where nothing can. */
+  function clashText(c: Clash): string {
+    const line = c.lines[0]!;
+    const title = titleOf(line.item);
+    const field = line.subject === "item" ? t("p.product_roadmap.clash_item_field", { title, field: fieldName(line) }) : fieldName(line);
+    switch (c.kind) {
+      case "gone":
+        return t("p.product_roadmap.conflict_gone", { title });
+      case "taken":
+        return t("p.product_roadmap.clash_taken", { slug: String(line.value ?? "") });
+      case "shape":
+        return t("p.product_roadmap.clash_shape", { field });
+      case "order":
+        return t("p.product_roadmap.clash_order", { placement: placementLabel((line.placement ?? null) as Placement | null) });
+      case "removal":
+        return t("p.product_roadmap.clash_removed", { title, fields: c.lines.map((l) => `${fieldName(l)}: ${savedWords(l)}`).join("; ") });
+      default:
+        return field;
+    }
+  }
+  /** The two sides of a conflict: what is saved now, and the lead's. */
+  function sideText(c: Clash, side: Choice): string {
+    if (c.kind === "removal") return side === "saved" ? t("p.product_roadmap.clash_keep_item") : t("p.product_roadmap.clash_remove_item");
+    const line = c.lines[0]!;
+    const v = side === "saved" ? line.current : line.value;
+    const value = c.kind === "order" ? titlesOf(v) : valueWords(line.field, named(line.field, v), words);
+    return side === "saved" ? t("p.product_roadmap.clash_saved", { value }) : t("p.product_roadmap.clash_mine", { value });
+  }
+  /** Settle every conflict as chosen, then preview what is left. */
+  async function reviewAgain() {
+    if (!roadmap || typedFirst()) return;
+    if (clashes.some((c) => hasChoice(c) && !choices[c.id])) return void (problems = ["p.product_roadmap.clash_choose"]);
+    problems = [];
+    gathered = settle(gathered, roadmap.items, clashes, choices);
+    form = roadmapFormOf(withPending(roadmap, gathered));
+    fillTranslations();
+    await previewPublish(asked);
   }
 
   /** Preview the change set that publishes the roadmap or takes it off the public reader. */
   async function previewPublish(publish: boolean | null) {
-    if (!roadmap) return;
+    if (!roadmap || typedFirst()) return;
     error = notice = null;
+    asked = publish;
+    choices = {};
     const set = gatheredSet(gathered, publish === null ? undefined : publishSet(roadmap.published, publish).roadmap?.published);
     busy = true;
     try {
       preview = await ppm.previewRoadmapPublish(pid, set);
       pendingSet = set;
+      // The choices are made over what is saved now, so it is read again.
+      if (preview.conflicts.length > 0) await load();
     } catch (err) {
       error = errorText(err, "p.product_roadmap.could_not_publish");
     } finally {
@@ -314,7 +399,7 @@
 
   /** Publish the change set just previewed; a conflict meanwhile refuses it all and is shown. */
   async function publishNow() {
-    if (!pendingSet) return;
+    if (!pendingSet || typedFirst()) return;
     busy = true;
     error = notice = null;
     try {
@@ -328,6 +413,7 @@
       if (err instanceof ApiError && err.status === 409) {
         const body = err.body as { conflicts?: ConflictLine[] } | undefined;
         error = t("p.product_roadmap.conflict_refused");
+        choices = {};
         preview = { changes: [], conflicts: body?.conflicts ?? [], problems: [], would_publish: false };
         await load();
       } else if (isSessionEnded(err)) {
@@ -352,14 +438,19 @@
       return;
     }
     const code = lang.trim().toLowerCase();
-    const item = roadmap.items.find((i) => i.pid === key);
+    const now = withPending(roadmap, gathered);
+    const item = now.items.find((i) => i.pid === key);
     const r = item
       ? translationChange(ITEM_TRANSLATABLE, fieldsOf(item), item.translations?.[code], trInputs[key] ?? {})
-      : translationChange(ROADMAP_TRANSLATABLE, fieldsOf(roadmap), roadmap.translations?.[code], trInputs.roadmap ?? {});
+      : translationChange(ROADMAP_TRANSLATABLE, fieldsOf(now), now.translations?.[code], trInputs.roadmap ?? {});
     if (r === null) return void (notice = t("p.product_roadmap.unchanged"));
     if ("problems" in r) return void (trProblems = r.problems);
     trProblems = [];
     const body = r.body;
+    if (gathering) {
+      const read = item ? roadmap.items.find((i) => i.pid === key) : roadmap;
+      return gather(gatherTranslation(gathered, item?.pid ?? null, code, read?.translations, fieldsOf(item ?? now), body));
+    }
     await run(
       () => (item ? ppm.translateRoadmapItem(pid, item.pid, code, body) : ppm.translateRoadmap(pid, code, body)),
       t("p.product_roadmap.tr_saved", { lang: code }),
@@ -383,6 +474,9 @@
   };
 
   async function remove(i: RoadmapItem) {
+    const read = roadmap?.items.find((x) => x.pid === i.pid);
+    // Gathered, a removal needs no question: nothing is sent, and it can be put back.
+    if (gathering && read) return gather(gatherRemoval(gathered, read), t("p.product_roadmap.removed_item_line", { title: i.title }));
     if (!(await askConfirm(t("p.product_roadmap.remove_ask", { title: i.title, id: i.public_id })))) return;
     await run(() => ppm.removeRoadmapItem(pid, i.pid), t("p.product_roadmap.item_removed", { title: i.title }), "p.product_roadmap.could_not_change_item");
   }
@@ -455,7 +549,23 @@
           {/if}
           {#if preview.conflicts.length > 0}
             <p>{t("p.product_roadmap.preview_conflicts")}</p>
-            <ul data-testid="preview-conflicts">{#each preview.conflicts as c, n (n)}<li>{conflictText(c)}</li>{/each}</ul>
+            <ul class="clashes" data-testid="preview-conflicts">
+              {#each clashes.filter((x) => hasChoice(x) || isDropped(x, clashes, choices)) as c (c.id)}
+                <li>
+                  {#if hasChoice(c)}
+                    <fieldset>
+                      <legend>{clashText(c)}</legend>
+                      {#each ["saved", "mine"] as const as side (side)}
+                        <label><input type="radio" name={`clash-${c.id}`} value={side} bind:group={choices[c.id]} /> {sideText(c, side)}</label>
+                      {/each}
+                    </fieldset>
+                  {:else}
+                    {clashText(c)}. {t("p.product_roadmap.clash_dropped")}
+                  {/if}
+                </li>
+              {/each}
+            </ul>
+            <div><button class="button" type="button" disabled={busy} onclick={reviewAgain}>{t("p.product_roadmap.review_again")}</button></div>
           {/if}
           {#if preview.problems.length > 0}
             <p>{t("p.product_roadmap.preview_problems")}</p>
@@ -480,7 +590,31 @@
       >
       {#if pendingCount(gathered) > 0}
         <p data-testid="pending-count">{t("p.product_roadmap.pending_n", { n: formatInteger(pendingCount(gathered)) })}</p>
-        <ul data-testid="pending-lines">{#each pendingLines(gathered) as c, n (n)}<li>{changeText(c)}</li>{/each}</ul>
+        <ul data-testid="pending-lines">
+          {#each pendingLines(gathered) as c, n (n)}
+            <li>
+              <span id={`pending-${n}`}>{changeText(c)}</span>
+              {#if c.subject === "removed_item"}
+                <button
+                  class="button small"
+                  type="button"
+                  disabled={busy}
+                  onclick={() => gather(restoreItem(gathered, c.item ?? ""))}
+                  aria-describedby={`pending-${n}`}>{t("p.product_roadmap.put_back")}</button
+                >
+              {:else if c.subject === "new_item"}
+                <!-- The new items are the last lines, in the order they were added. -->
+                <button
+                  class="button small"
+                  type="button"
+                  disabled={busy}
+                  onclick={() => gather(dropNew(gathered, n - (pendingCount(gathered) - gathered.new.length)))}
+                  aria-describedby={`pending-${n}`}>{t("p.product_roadmap.drop_new")}</button
+                >
+              {/if}
+            </li>
+          {/each}
+        </ul>
         <div class="row">
           <button class="button" type="button" disabled={busy} onclick={() => previewPublish(null)}>{t("p.product_roadmap.pending_preview")}</button>
           <button class="button danger" type="button" disabled={busy} onclick={discard}>{t("p.product_roadmap.pending_discard")}</button>
@@ -543,8 +677,8 @@
                 {:else}
                   <div class="row">
                     <button class="button small" type="button" onclick={() => ((editing = i.pid), (problems = []))} aria-describedby={`it-${i.pid}`}>{t("p.product_roadmap.change")}</button>
-                    <button class="button small" type="button" disabled={busy || !step(roadmap.items, i, -1)} onclick={() => move(i, step(roadmap!.items, i, -1)!)} aria-describedby={`it-${i.pid}`}>{t("p.product_roadmap.up")}</button>
-                    <button class="button small" type="button" disabled={busy || !step(roadmap.items, i, 1)} onclick={() => move(i, step(roadmap!.items, i, 1)!)} aria-describedby={`it-${i.pid}`}>{t("p.product_roadmap.down")}</button>
+                    <button class="button small" type="button" disabled={busy || !step(shown?.items ?? [], i, -1)} onclick={() => move(i, step(shown!.items, i, -1)!)} aria-describedby={`it-${i.pid}`}>{t("p.product_roadmap.up")}</button>
+                    <button class="button small" type="button" disabled={busy || !step(shown?.items ?? [], i, 1)} onclick={() => move(i, step(shown!.items, i, 1)!)} aria-describedby={`it-${i.pid}`}>{t("p.product_roadmap.down")}</button>
                     <label class="inline"
                       >{t("p.product_roadmap.move_to")}
                       <select bind:value={moveTo[i.pid]} aria-describedby={`it-${i.pid}`}>
@@ -573,7 +707,7 @@
     <section class="surface stack" aria-labelledby="tr-h" data-testid="translations">
       <h2 id="tr-h">{t("p.product_roadmap.tr_h")}</h2>
       <p class="small muted">{t("p.product_roadmap.tr_intro")}</p>
-      {#each [translationSummary([roadmap.translations, ...roadmap.items.map((i) => i.translations)])] as summary (summary.length)}
+      {#each [translationSummary([shown?.translations, ...(shown?.items ?? []).map((i) => i.translations)])] as summary (summary.length)}
         {#if summary.length > 0}
           <p class="small" data-testid="tr-summary">
             {summary.map((s) => (s.review > 0 ? t("p.product_roadmap.tr_lang_review", { lang: s.lang, n: formatInteger(s.review) }) : s.lang)).join(" · ")}
@@ -605,11 +739,11 @@
       {#if trInputs.roadmap}
         <form class="stack" onsubmit={(e) => saveTranslation(e, "roadmap")} novalidate aria-label={t("p.product_roadmap.tr_roadmap_h")}>
           <h3>{t("p.product_roadmap.tr_roadmap_h")}</h3>
-          {@render trFields(fieldsOf(roadmap), "roadmap", ROADMAP_TRANSLATABLE, roadmap.translations?.[lang])}
+          {@render trFields(fieldsOf(shown ?? roadmap), "roadmap", ROADMAP_TRANSLATABLE, (shown ?? roadmap).translations?.[lang])}
           <div><button class="button" type="submit" disabled={busy}>{t("p.product_roadmap.tr_save")}</button></div>
         </form>
       {/if}
-      {#each roadmap.items as i (i.pid)}
+      {#each shown?.items ?? [] as i (i.pid)}
         {#if trInputs[i.pid]}
           <details>
             <summary>{t("p.product_roadmap.tr_item", { title: i.title })}</summary>
@@ -641,6 +775,12 @@
   .details {
     list-style: disc;
     padding-inline-start: 1.25rem;
+  }
+  .clashes {
+    list-style: none;
+    padding: 0;
+    display: grid;
+    gap: 0.75rem;
   }
   fieldset.orgs {
     display: flex;

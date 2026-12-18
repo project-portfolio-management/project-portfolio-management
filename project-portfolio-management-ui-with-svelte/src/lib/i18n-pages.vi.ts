@@ -9670,8 +9670,6 @@ export const PAGES_VI: Record<PageKey, string> = {
   "p.product_roadmap.item_change_line":
     "“{title}”, {field}: từ {from} thành {to}",
   "p.product_roadmap.new_item_line": "Một mục mới: “{title}”",
-  "p.product_roadmap.conflict_line":
-    "{field}: hiện là {current}, trong khi bạn yêu cầu {value}",
   "p.product_roadmap.conflict_gone": "“{title}” không còn nữa",
   "p.product_roadmap.yes": "có",
   "p.product_roadmap.no": "không",
@@ -9842,7 +9840,7 @@ export const PAGES_VI: Record<PageKey, string> = {
   "p.product_roadmap.orgs_many": "Tối đa 50 tổ chức.",
   "p.product_roadmap.gather_h": "Gom các chỉnh sửa",
   "p.product_roadmap.gather_intro":
-    "Khi bật gom, thay đổi ở các trường của chính lộ trình, thay đổi một mục và mục mới được giữ trong thẻ này thay vì lưu, rồi được xem trước và xuất bản cùng nhau thành một bộ thay đổi. Di chuyển, xóa, bản dịch và đánh giá vẫn được lưu ngay. Không có gì đã gom được lưu vào bộ nhớ của trình duyệt: rời đi hoặc tải lại sẽ hỏi trước.",
+    "Khi bật gom, mọi thay đổi trên trang này trừ việc xem xét được giữ trong thẻ này thay vì lưu, rồi được xem trước và xuất bản cùng nhau thành một bộ thay đổi. Mục đã gỡ có thể đưa lại cho đến lúc đó. Không có gì đã gom được giữ trong bộ nhớ của trình duyệt: rời trang hoặc tải lại sẽ hỏi trước.",
   "p.product_roadmap.gather_on":
     "Gom các chỉnh sửa của tôi thành một bộ thay đổi",
   "p.product_roadmap.pending_n": "Đang chờ: {n}",
@@ -9852,8 +9850,36 @@ export const PAGES_VI: Record<PageKey, string> = {
   "p.product_roadmap.pending_discard_ask":
     "Bỏ cả {n} thay đổi đang chờ? Chưa gửi gì cho chúng.",
   "p.product_roadmap.pending_discarded": "Đã bỏ các thay đổi đang chờ.",
-  "p.product_roadmap.pending_slug":
-    "Địa chỉ không thuộc bộ thay đổi: hãy lưu nó khi tắt gom.",
+  "p.product_roadmap.field.slug": "Địa chỉ",
+  "p.product_roadmap.field.translations": "Bản dịch",
+  "p.product_roadmap.tr_unfit":
+    "Một bản dịch đã gom không còn khớp với văn bản mới nên đã bị bỏ.",
+  "p.product_roadmap.typed_first":
+    "Bạn đã nhập những thay đổi chưa được lưu hay gom. Trước hết hãy lưu hoặc hoàn lại chúng.",
+  "p.product_roadmap.field_in_lang": "{field} bằng {lang}",
+  "p.product_roadmap.line_needs_review":
+    "{line}; văn bản nguồn đã thay đổi nên sẽ cần xem lại",
+  "p.product_roadmap.removed_item_line": "Đã gỡ: “{title}”",
+  "p.product_roadmap.order_line":
+    "Thứ tự của {placement}: từ {from} thành {to}",
+  "p.product_roadmap.put_back": "Đưa lại",
+  "p.product_roadmap.drop_new": "Bỏ mục này",
+  "p.product_roadmap.clash_item_field": "Trong “{title}”: {field}",
+  "p.product_roadmap.clash_saved": "Đang lưu: {value}",
+  "p.product_roadmap.clash_mine": "Của bạn: {value}",
+  "p.product_roadmap.clash_order": "Thứ tự của {placement}",
+  "p.product_roadmap.clash_removed":
+    "“{title}”, mục bạn đã gỡ, đã thay đổi từ đó: {fields}",
+  "p.product_roadmap.clash_keep_item": "Giữ mục này",
+  "p.product_roadmap.clash_remove_item": "Vẫn gỡ",
+  "p.product_roadmap.clash_taken":
+    "Địa chỉ {slug} thuộc, hoặc từng thuộc, một lộ trình khác",
+  "p.product_roadmap.clash_shape":
+    "{field}: văn bản nguồn nay có số phần khác nên phải dịch lại",
+  "p.product_roadmap.clash_dropped": "Thay đổi của bạn sẽ bị bỏ.",
+  "p.product_roadmap.clash_choose":
+    "Trước hết hãy chọn một bên cho mỗi xung đột.",
+  "p.product_roadmap.review_again": "Xem lại",
   "p.plan_access.link": "Ai có thể xem",
   "p.plan_access.title": "Ai có thể xem kế hoạch này",
   "p.plan_access.title_ppm": "Ai có thể xem kế hoạch này — PPM",

@@ -9278,8 +9278,6 @@ export const PAGES_HI: Record<PageKey, string> = {
   "p.product_roadmap.change_line": "{field}: {from} से {to}",
   "p.product_roadmap.item_change_line": "“{title}”, {field}: {from} से {to}",
   "p.product_roadmap.new_item_line": "एक नई मद: “{title}”",
-  "p.product_roadmap.conflict_line":
-    "{field}: अब {current}, जबकि आपने {value} माँगा था",
   "p.product_roadmap.conflict_gone": "“{title}” अब नहीं है",
   "p.product_roadmap.yes": "हाँ",
   "p.product_roadmap.no": "नहीं",
@@ -9443,7 +9441,7 @@ export const PAGES_HI: Record<PageKey, string> = {
   "p.product_roadmap.orgs_many": "अधिकतम 50 संगठन।",
   "p.product_roadmap.gather_h": "संपादन इकट्ठा करना",
   "p.product_roadmap.gather_intro":
-    "इकट्ठा करना चालू होने पर, रोडमैप के अपने फ़ील्ड में बदलाव, किसी मद में बदलाव और नई मद सहेजे जाने के बजाय इसी टैब में रखे जाते हैं, फिर एक बदलाव-समूह के रूप में साथ में पूर्वावलोकन और प्रकाशित होते हैं। ले जाना, हटाना, अनुवाद और समीक्षा अब भी तुरंत सहेजे जाते हैं। इकट्ठा किया कुछ भी ब्राउज़र के भंडारण में नहीं रखा जाता: छोड़ने या दोबारा लोड करने पर पहले पूछा जाता है।",
+    "इकट्ठा करना चालू होने पर, समीक्षा को छोड़कर इस पेज का हर बदलाव सहेजे जाने के बजाय इस टैब में रखा जाता है, फिर सबका पूर्वावलोकन और प्रकाशन एक बदलाव-समूह के रूप में साथ होता है। हटाया गया आइटम तब तक वापस रखा जा सकता है। इकट्ठा किया हुआ कुछ भी ब्राउज़र के संग्रहण में नहीं रखा जाता: छोड़ने या फिर से लोड करने पर पहले पूछा जाता है।",
   "p.product_roadmap.gather_on": "मेरे संपादन एक बदलाव-समूह में इकट्ठा करें",
   "p.product_roadmap.pending_n": "लंबित: {n}",
   "p.product_roadmap.pending_added": "इकट्ठा किया; {n} लंबित।",
@@ -9452,8 +9450,33 @@ export const PAGES_HI: Record<PageKey, string> = {
   "p.product_roadmap.pending_discard_ask":
     "सभी {n} लंबित बदलाव छोड़ें? उनके लिए कुछ नहीं भेजा गया है।",
   "p.product_roadmap.pending_discarded": "लंबित बदलाव छोड़ दिए गए।",
-  "p.product_roadmap.pending_slug":
-    "पता बदलाव-समूह का हिस्सा नहीं है: इकट्ठा करना बंद करके उसे सहेजें।",
+  "p.product_roadmap.field.slug": "पता",
+  "p.product_roadmap.field.translations": "अनुवाद",
+  "p.product_roadmap.tr_unfit":
+    "इकट्ठा किया गया एक अनुवाद अब नए पाठ से मेल नहीं खाता, इसलिए उसे छोड़ दिया गया।",
+  "p.product_roadmap.typed_first":
+    "आपने ऐसे बदलाव टाइप किए हैं जो न सहेजे गए हैं, न इकट्ठा किए गए हैं। पहले उन्हें सहेजें या वापस पहले जैसा करें।",
+  "p.product_roadmap.field_in_lang": "{lang} में {field}",
+  "p.product_roadmap.line_needs_review":
+    "{line}; इसका स्रोत बदल गया है, इसलिए इसकी समीक्षा करनी होगी",
+  "p.product_roadmap.removed_item_line": "हटाया गया: “{title}”",
+  "p.product_roadmap.order_line": "{placement} का क्रम: {from} से {to}",
+  "p.product_roadmap.put_back": "वापस रखें",
+  "p.product_roadmap.drop_new": "इसे छोड़ें",
+  "p.product_roadmap.clash_item_field": "“{title}” में: {field}",
+  "p.product_roadmap.clash_saved": "अभी सहेजा हुआ: {value}",
+  "p.product_roadmap.clash_mine": "आपका: {value}",
+  "p.product_roadmap.clash_order": "{placement} का क्रम",
+  "p.product_roadmap.clash_removed":
+    "“{title}”, जिसे आपने हटाया, तब से बदल गया है: {fields}",
+  "p.product_roadmap.clash_keep_item": "आइटम रखें",
+  "p.product_roadmap.clash_remove_item": "फिर भी हटाएँ",
+  "p.product_roadmap.clash_taken": "पता {slug} किसी दूसरे रोडमैप का है या था",
+  "p.product_roadmap.clash_shape":
+    "{field}: इसके स्रोत में अब भागों की संख्या अलग है, इसलिए इसका फिर से अनुवाद करना होगा",
+  "p.product_roadmap.clash_dropped": "इसमें आपका बदलाव छोड़ दिया जाएगा।",
+  "p.product_roadmap.clash_choose": "पहले हर टकराव के लिए एक चुनें।",
+  "p.product_roadmap.review_again": "फिर से समीक्षा करें",
   "p.plan_access.link": "कौन देख सकता है",
   "p.plan_access.title": "यह योजना कौन देख सकता है",
   "p.plan_access.title_ppm": "यह योजना कौन देख सकता है — PPM",

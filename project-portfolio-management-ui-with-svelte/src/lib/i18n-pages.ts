@@ -9534,8 +9534,6 @@ export const PAGES_EN = {
   "p.product_roadmap.item_change_line":
     "“{title}”, {field}: from {from} to {to}",
   "p.product_roadmap.new_item_line": "A new item: “{title}”",
-  "p.product_roadmap.conflict_line":
-    "{field}: now {current}, where you asked for {value}",
   "p.product_roadmap.conflict_gone": "“{title}” is no longer there",
   "p.product_roadmap.yes": "yes",
   "p.product_roadmap.no": "no",
@@ -9707,7 +9705,7 @@ export const PAGES_EN = {
   "p.product_roadmap.orgs_many": "At most 50 organizations.",
   "p.product_roadmap.gather_h": "Gathering edits",
   "p.product_roadmap.gather_intro":
-    "With gathering on, a change to the roadmap's own fields, a change to an item and a new item are kept in this tab instead of saved, then previewed and published together as one change set. Moves, removals, translations and reviews are still saved at once. Nothing gathered is kept in the browser's storage: leaving or reloading asks first.",
+    "With gathering on, every change on this page except a review is kept in this tab instead of saved, then previewed and published together as one change set. An item you remove can be put back until then. Nothing gathered is kept in the browser's storage: leaving or reloading asks first.",
   "p.product_roadmap.gather_on": "Gather my edits into one change set",
   "p.product_roadmap.pending_n": "Pending: {n}",
   "p.product_roadmap.pending_added": "Gathered; {n} pending.",
@@ -9716,8 +9714,34 @@ export const PAGES_EN = {
   "p.product_roadmap.pending_discard_ask":
     "Discard all {n} pending changes? Nothing has been sent for them.",
   "p.product_roadmap.pending_discarded": "Discarded the pending changes.",
-  "p.product_roadmap.pending_slug":
-    "The address is not part of a change set: save it with gathering off.",
+  "p.product_roadmap.field.slug": "Address",
+  "p.product_roadmap.field.translations": "Translations",
+  "p.product_roadmap.tr_unfit":
+    "A gathered translation no longer fits the new text, so it was dropped.",
+  "p.product_roadmap.typed_first":
+    "You have typed changes that are neither saved nor gathered. Save them, or put them back, first.",
+  "p.product_roadmap.field_in_lang": "{field} in {lang}",
+  "p.product_roadmap.line_needs_review":
+    "{line}; its source has changed, so it will need review",
+  "p.product_roadmap.removed_item_line": "Removed: “{title}”",
+  "p.product_roadmap.order_line": "Order of {placement}: from {from} to {to}",
+  "p.product_roadmap.put_back": "Put it back",
+  "p.product_roadmap.drop_new": "Drop it",
+  "p.product_roadmap.clash_item_field": "In “{title}”: {field}",
+  "p.product_roadmap.clash_saved": "Saved now: {value}",
+  "p.product_roadmap.clash_mine": "Yours: {value}",
+  "p.product_roadmap.clash_order": "Order of {placement}",
+  "p.product_roadmap.clash_removed":
+    "“{title}”, which you removed, has changed since: {fields}",
+  "p.product_roadmap.clash_keep_item": "Keep the item",
+  "p.product_roadmap.clash_remove_item": "Still remove it",
+  "p.product_roadmap.clash_taken":
+    "The address {slug} belongs, or belonged, to another roadmap",
+  "p.product_roadmap.clash_shape":
+    "{field}: the text it was translated from now has another number of parts, so it must be translated again",
+  "p.product_roadmap.clash_dropped": "Your change to it will be dropped.",
+  "p.product_roadmap.clash_choose": "Choose one for every conflict first.",
+  "p.product_roadmap.review_again": "Review again",
   "p.plan_access.link": "Who can see it",
   "p.plan_access.title": "Who can see this plan",
   "p.plan_access.title_ppm": "Who can see this plan — PPM",

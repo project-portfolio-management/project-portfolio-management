@@ -579,10 +579,15 @@ choice against them.
     **One refresh per token generation (PR-5).** With direct OpenID Connect, requests that need a new access token at the same
     time share one refresh, also across replicas that share Redis: a provider that rotates refresh tokens takes each only once.
     One replica holds a lock that lapses after 30 seconds. It spends the refresh token only while 20 of them are left, of which the
-    provider has 10 to answer. The others use the old token after 2 seconds if it still works, and otherwise wait until the lock
+    provider has 10 to answer. It tries for 8 seconds to store the new ones.
+    The others use the old token after 2 seconds if it still works, and otherwise wait until the lock
     must have lapsed. A refresh stores its tokens, or
     ends the session after a failure, only if the session still holds the generation it started from; a session signed out
     meanwhile stays ended.
+
+    **An outage is not a refusal (PR-10).** Only the provider's refusal of a refresh (a `4xx` other than `408` and `429`), or having no
+    refresh token, ends the session. When the provider or the session store cannot answer for now, the old token is used while it
+    works; after that the proxy answers `503 service_unavailable` without calling the service, and the next request tries again.
 
     **Local HTTP is an explicit opt-in (RE-32).** The session and sign-in cookies are always `__Host-`, `Secure` and `HttpOnly`.
     There is one exception, and it is never a default. It applies only when **all three** hold: the environment is

@@ -111,7 +111,7 @@ const KEY = {
 
 /**
  * How much of it must be left when the refresh token is spent. The provider has 10 s of these
- * (`TOKEN_REQUEST_TIMEOUT_MS`); the rest is for storing the answer over a slow or busy connection.
+ * (`PROVIDER_TIMEOUT_MS`); the rest is for storing the answer over a slow or busy connection.
  */
 const SPEND_NEEDS_MS = 20_000;
 

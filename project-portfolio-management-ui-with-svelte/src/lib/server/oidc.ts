@@ -25,6 +25,9 @@ import {
 
 type FetchFn = typeof fetch;
 
+/** How long the provider may take to answer. */
+export const PROVIDER_TIMEOUT_MS = 10_000;
+
 /** Why a step failed. The code is safe to log; messages never carry tokens. */
 export class OidcError extends Error {
   constructor(
@@ -37,6 +40,8 @@ export class OidcError extends Error {
       | "state"
       | "denied",
     message: string,
+    /** The provider answered no, so asking again is no use. Otherwise it could not answer for now. */
+    public readonly refused = false,
   ) {
     super(message);
     this.name = "OidcError";
@@ -152,7 +157,10 @@ export async function discover(
   const url = `${issuer.replace(/\/$/, "")}/.well-known/openid-configuration`;
   let res: Response;
   try {
-    res = await fetchFn(url, { headers: { accept: "application/json" } });
+    res = await fetchFn(url, {
+      headers: { accept: "application/json" },
+      signal: AbortSignal.timeout(PROVIDER_TIMEOUT_MS),
+    });
   } catch {
     throw new OidcError(
       "metadata",
@@ -161,7 +169,10 @@ export async function discover(
   }
   if (!res.ok)
     throw new OidcError("metadata", `metadata answered ${res.status}`);
-  const meta = (await res.json()) as Partial<ProviderMetadata>;
+  const meta = (await res
+    .json()
+    .catch(() => null)) as Partial<ProviderMetadata> | null;
+  if (!meta) throw new OidcError("metadata", "metadata is not readable");
   if (typeof meta.issuer !== "string" || meta.issuer.includes("{")) {
     // Entra's "common" and "organizations" metadata carry a `{tenantid}` template.
     throw new OidcError(
@@ -305,9 +316,6 @@ export function verifyIdToken(
   return claims;
 }
 
-/** How long the provider may take to answer at its token endpoint. */
-export const TOKEN_REQUEST_TIMEOUT_MS = 10_000;
-
 async function tokenRequest(
   fetchFn: FetchFn,
   meta: ProviderMetadata,
@@ -325,7 +333,7 @@ async function tokenRequest(
         accept: "application/json",
       },
       body,
-      signal: AbortSignal.timeout(TOKEN_REQUEST_TIMEOUT_MS),
+      signal: AbortSignal.timeout(PROVIDER_TIMEOUT_MS),
     });
   } catch {
     throw new OidcError(
@@ -337,9 +345,12 @@ async function tokenRequest(
     throw new OidcError(
       "token_endpoint",
       `token endpoint answered ${res.status}`,
+      res.status < 500 && res.status !== 429 && res.status !== 408,
     );
-  const tokens = (await res.json()) as Partial<TokenResponse>;
-  if (typeof tokens.access_token !== "string") {
+  const tokens = (await res
+    .json()
+    .catch(() => null)) as Partial<TokenResponse> | null;
+  if (typeof tokens?.access_token !== "string") {
     throw new OidcError("token_endpoint", "no access token in the response");
   }
   return tokens as TokenResponse;

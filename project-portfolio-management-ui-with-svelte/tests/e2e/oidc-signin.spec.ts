@@ -80,6 +80,24 @@ test.describe("sign in with an Entra-compatible OpenID Connect provider", () => 
     expect((await stats(request)).refreshes).toBeGreaterThan(before);
   });
 
+  test("a provider that cannot answer for now does not sign the person out (PR-10)", async ({
+    page,
+    request,
+  }) => {
+    const plans = async () =>
+      (await page.request.get("/api/proxy/api/plans")).status();
+    await page.goto("/en-001/signin");
+    await page.getByRole("link", { name: ENTRA }).click();
+    await page.locator("#as-away").click();
+    await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
+    // The token works for a second; after that the request is unavailable, not unauthorized.
+    await expect.poll(plans).toBe(503);
+    await page.reload();
+    await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
+    await request.get(`${IDP}/__back`);
+    expect(await plans()).toBe(200);
+  });
+
   test("cancelling at the provider returns to the sign-in page with a sentence, signed out", async ({
     page,
   }) => {

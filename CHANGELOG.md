@@ -18,13 +18,16 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 18 December
 
+- **PR-10: a provider that cannot answer for now no longer signs people out of the web client.** No answer, `408`, `429`, `5xx` or an answer that is no token keeps the session: the
+  old token is used while it works, and after that the proxy answers `503` and the next request tries again. Only a refusal (another `4xx`) ends it. A working token no longer
+  needs the provider's metadata. The provider has 10 seconds for that too, at sign-in as well. Tested with a mock provider in a browser, not with a real one.
 - **AG-29: the iOS app says that a task was not moved when its sheet was closed before the answer came.** The message was drawn only in the sheet, so nobody saw it. The plan
   screen says it now, with the task's name, and brings it into view. A move that ends late no longer closes the sheet of another task. Tested in a simulator with one
   task; going on to another task's sheet is tested only below the screen, and nothing was tried with VoiceOver. If the person has left the plan, iOS still says nothing (AG-31). If the person is pulling the list down at that moment, the message is there but may not be scrolled to.
 - **PR-5: front-end replicas that share Redis refresh a session's tokens once between them.** Before, two replicas could spend the same refresh token, and the one the
   provider refused signed the person out. A late refresh can no longer overwrite or end newer tokens. **Before upgrading with `OIDC_SESSION_STORE=redis`:** the Redis user must
   be allowed `EVAL` and the keys `ppm:*`; without, no token is refreshed, the API answers 401 and the log says why. The provider now has 10 seconds to answer at its token endpoint, at sign-in too. Replicas of the old version do not take the lock, so the old fault can
-  still happen while both versions run. With a Redis so slow that storing the new tokens takes 10 seconds or more, a person can still be signed out. Tested with three copies of the module on one real Redis, not with separate servers or a real provider.
+  still happen while both versions run. A person can still be signed out when Redis is away or slow for more than about 8 seconds just as the provider has answered, or when the replica stops there. Tested with three copies of the module on one real Redis, not with separate servers or a real provider.
 - **AU-107: a person's notification sink may not go to an IPv6 address that carries an IPv4 one to a gateway**: 6to4 (`2002::/16`), Teredo (`2001::/32`),
   IPv4-translated (`::ffff:0:0:0/96`) and the deprecated IPv4-compatible form (`::/96`), as NAT64 already could not. A sink registered before with such an
   address, or a name with one among its addresses, fails at its next delivery. The webhooks an operator configures follow the same rule only with

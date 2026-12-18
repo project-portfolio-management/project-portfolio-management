@@ -141,8 +141,9 @@ against the provider's keys; issuer, audience, expiry, not-before, nonce; and th
 tenant if `OIDC_TENANT_ID` is set). The tokens stay on the server. The browser
 holds one random, `HttpOnly`, `Secure`, host-locked cookie. Requests to the API go
 through the same-origin proxy, which adds the access token as the bearer and
-refreshes it shortly before it expires; if it cannot be refreshed the person is
-signed out.
+refreshes it shortly before it expires; if the provider refuses, the person is
+signed out. If it cannot answer for now, the session is kept and requests are
+answered `503` until it can.
 
 **Limit.** By default sessions are held in the front-end process's memory. A
 restart signs people out (one click to sign back in), and several front-end
@@ -192,4 +193,5 @@ checklist below once with a real tenant.
 | Back at the sign-in page with "Sign-in did not complete" | read the front-end log line `oidc sign-in refused: <reason>` (`state`, `id_token`, `token_endpoint`, `metadata`...); the reason is never shown to the user |
 | Signed in but cannot write | no role mapper matched: check the Entra assignment, the `roles` claim in a token, the mapper's claim value, and `KEYCLOAK_ROLE_MAP` |
 | API answers `401` after a successful sign-in | audience missing (`aud` must contain a value in `KEYCLOAK_AUDIENCES`), issuer host differs from `KEYCLOAK_URL`, or the e-mail is not verified (turn on *Trust email* for a single-tenant app) |
+| Requests answered `503`, and `no access token for a request` in the front-end log | the provider or Redis does not answer; the line says which step failed |
 | Signed out every few minutes | the access token cannot be refreshed: add `offline_access` to the scopes and check the refresh-token lifetime |

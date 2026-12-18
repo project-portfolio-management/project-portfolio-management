@@ -4301,9 +4301,9 @@ until PR-1 is done.
   `pnpm exec vitest run tests/unit/oidc.test.ts tests/unit/session-store.test.ts`, with and without Redis.
   **Checked by reading code, 2026-12-04:** partly built in `fdd8b6e4` (one refresh per process, a revision counter, a separate idle-touch key). **Left:** across replicas there is no lock, `save` is `SET XX` rather than compare-and-set, and a losing replica that fails first deletes the session.
   **Done 2026-12-18:** a lock per session in Redis, and compare-and-set scripts for storing and ending one (UI spec, item 15).
-- [ ] **PR-10 (S, UI) — A provider that cannot answer for now signs people out** (seen in PR-5, older than it). Any failed refresh ends the web
+- [x] **PR-10 (S, UI) — A provider that cannot answer for now signs people out** (seen in PR-5, older than it). Any failed refresh ends the web
   session, also no answer, `429` or `5xx`; the mobile apps keep the session then (AU-26, `spec/mobile-apps.md`). **Acceptance:** only a refusal
-  ends it; otherwise the request is answered as unavailable and the next one tries again, with a test for each kind of answer.
+  ends it; otherwise the request is answered as unavailable and the next one tries again, with a test for each kind of answer. Done 2026-12-18.
 - [ ] **PR-8 (M) — One signed-in workflow against the real API (P2).** A CI browser test signs in with a deterministic issuer,
   opens a seeded plan, changes a risk with a reason, reloads and sees the persisted history; an identity outside a private plan
   cannot. Disposable PostgreSQL, normal authorization. Also: the risk-history endpoint returns bounded pages (older entries

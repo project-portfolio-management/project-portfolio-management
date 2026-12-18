@@ -413,7 +413,7 @@ describe("accessTokenFor", () => {
       await accessTokenFor(new MemorySessionStore(s), sess, {
         fetchFn: f,
         cfg: CFG,
-        meta: META,
+        meta: async () => META,
         now,
       }),
     ).toBe("fresh");
@@ -444,7 +444,7 @@ describe("accessTokenFor", () => {
       await accessTokenFor(new MemorySessionStore(s), sess, {
         fetchFn: f,
         cfg: CFG,
-        meta: META,
+        meta: async () => META,
         now,
       }),
     ).toBe("new");
@@ -466,7 +466,7 @@ describe("accessTokenFor", () => {
       await accessTokenFor(new MemorySessionStore(s), noRefresh, {
         fetchFn: f,
         cfg: CFG,
-        meta: META,
+        meta: async () => META,
         now,
       }),
     ).toBeNull();
@@ -487,11 +487,101 @@ describe("accessTokenFor", () => {
       await accessTokenFor(new MemorySessionStore(s), failing, {
         fetchFn: bad,
         cfg: CFG,
-        meta: META,
+        meta: async () => META,
         now,
       }),
     ).toBeNull();
     expect(s.get(failing.id)).toBeNull();
+  });
+
+  describe("a provider that does not refresh (PR-10)", () => {
+    const answer = (status: number, body = "{}") =>
+      vi.fn(async () => new Response(body, { status }));
+    const signedIn = () => {
+      const at = store();
+      const sess = at.s.createSession({
+        accessToken: "old",
+        refreshToken: "r1",
+        expiresInSeconds: 60,
+        sessionSeconds: 7200,
+        claims,
+      });
+      const ask = (f: unknown, meta = async () => META) =>
+        accessTokenFor(
+          new MemorySessionStore(at.s),
+          { ...sess },
+          { fetchFn: f as typeof fetch, cfg: CFG, meta, now: at.now },
+        );
+      const renewed = answer(
+        200,
+        '{"access_token":"new","refresh_token":"r2","expires_in":3600}',
+      );
+      return { ...at, sess, ask, renewed };
+    };
+    const noAnswer = vi.fn(async () => {
+      throw new TypeError("fetch failed");
+    });
+
+    it.each([
+      ["no answer", noAnswer],
+      ["408", answer(408)],
+      ["429", answer(429)],
+      ["500", answer(500)],
+      ["503", answer(503)],
+      ["a page instead of tokens", answer(200, "<html>")],
+      ["no token", answer(200)],
+      ["null", answer(200, "null")],
+    ])("keeps the session when it cannot answer: %s", async (_name, f) => {
+      const { s, sess, advance, ask, renewed } = signedIn();
+      advance(45_000);
+      expect(await ask(f)).toBe("old"); // it still works for 15 s
+      advance(16_000);
+      await expect(ask(f)).rejects.toThrow(OidcError);
+      expect(s.get(sess.id)?.refreshToken).toBe("r1");
+      expect(await ask(renewed)).toBe("new");
+    });
+
+    it.each([400, 401, 403])(
+      "ends the session when it refuses: %i",
+      async (status) => {
+        const { s, sess, advance, ask } = signedIn();
+        advance(45_000);
+        expect(await ask(answer(status))).toBeNull();
+        expect(s.get(sess.id)).toBeNull();
+      },
+    );
+
+    it("asks for the provider's metadata only to refresh, and keeps the session without it", async () => {
+      const { s, sess, advance, now, ask, renewed } = signedIn();
+      const down = vi.fn(async () => {
+        throw new OidcError("metadata", "down");
+      });
+      expect(await ask(renewed, down)).toBe("old");
+      expect(down).not.toHaveBeenCalled();
+      advance(61_000);
+      await expect(ask(renewed, down)).rejects.toThrow("down");
+      expect(renewed).not.toHaveBeenCalled();
+      expect(s.get(sess.id)).not.toBeNull();
+      // With no refresh token there is nothing to ask it.
+      const bare = s.createSession({
+        accessToken: "x",
+        expiresInSeconds: 10,
+        sessionSeconds: 7200,
+        claims,
+      });
+      advance(20_000);
+      const deps = {
+        fetchFn: renewed as unknown as typeof fetch,
+        cfg: CFG,
+        meta: down,
+        now,
+      };
+      expect(
+        await accessTokenFor(new MemorySessionStore(s), bare, deps),
+      ).toBeNull();
+      expect(down).toHaveBeenCalledTimes(1);
+      expect(s.get(bare.id)).toBeNull();
+    });
   });
 
   it("shares one refresh across simultaneous callers with rotating refresh tokens (PR-5)", async () => {
@@ -524,13 +614,13 @@ describe("accessTokenFor", () => {
     const p1 = accessTokenFor(mem, sess, {
       fetchFn: f,
       cfg: CFG,
-      meta: META,
+      meta: async () => META,
       now,
     });
     const p2 = accessTokenFor(
       mem,
       { ...sess },
-      { fetchFn: f, cfg: CFG, meta: META, now },
+      { fetchFn: f, cfg: CFG, meta: async () => META, now },
     );
     release();
     const [t1, t2] = await Promise.all([p1, p2]);
@@ -565,7 +655,7 @@ describe("accessTokenFor", () => {
       await accessTokenFor(mem, sess, {
         fetchFn: f,
         cfg: CFG,
-        meta: META,
+        meta: async () => META,
         now,
       }),
     ).toBeNull();
@@ -593,7 +683,7 @@ describe("accessTokenFor", () => {
     };
     expect(await mem.save(next, 0)).toBe(true);
     const f = vi.fn() as unknown as typeof fetch;
-    const deps = { fetchFn: f, cfg: CFG, meta: META, now };
+    const deps = { fetchFn: f, cfg: CFG, meta: async () => META, now };
     expect(await accessTokenFor(mem, before, deps)).toBe("theirs");
     expect(f).not.toHaveBeenCalled();
     expect(before.refreshToken).toBe("r2");
@@ -616,7 +706,7 @@ describe("accessTokenFor", () => {
       mem.lockRefresh = (async () => null) as never; // another holds both
       advance(45_000);
       const f = vi.fn() as unknown as typeof fetch;
-      const deps = { fetchFn: f, cfg: CFG, meta: META, now };
+      const deps = { fetchFn: f, cfg: CFG, meta: async () => META, now };
       const first = accessTokenFor(mem, { ...answered }, deps);
       const second = accessTokenFor(mem, { ...left }, deps);
       await vi.advanceTimersByTimeAsync(1_000);
@@ -635,11 +725,14 @@ describe("accessTokenFor", () => {
       expect(await Promise.race([second, "waiting"])).toBe("old");
       // Once it has expired there is nothing to use: wait until the lock must have lapsed.
       advance(16_000);
-      const third = accessTokenFor(mem, { ...left }, deps);
+      const third = accessTokenFor(mem, { ...left }, deps).catch(
+        (e: Error) => e.message,
+      );
       await vi.advanceTimersByTimeAsync(31_000);
       expect(await Promise.race([third, "waiting"])).toBe("waiting");
       await vi.advanceTimersByTimeAsync(1_200);
-      expect(await Promise.race([third, "waiting"])).toBeNull();
+      expect(await Promise.race([third, "waiting"])).toMatch(/in time/);
+      expect(s.get(left.id)).not.toBeNull();
       expect(f).not.toHaveBeenCalled();
     } finally {
       vi.useRealTimers();
@@ -671,7 +764,7 @@ describe("accessTokenFor", () => {
       await accessTokenFor(mem, staleCopy, {
         fetchFn: f,
         cfg: CFG,
-        meta: META,
+        meta: async () => META,
         now,
       }),
     ).toBe("replica-fresh");

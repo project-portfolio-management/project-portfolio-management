@@ -67,16 +67,21 @@ const proxy: RequestHandler = async ({
     const cfg = oidcConfig();
     if (cfg) {
       try {
-        const meta = await providerMetadata(fetch, cfg.issuer);
         const token = await accessTokenFor(sessions(), locals.oidc, {
           fetchFn: fetch,
           cfg,
-          meta,
+          meta: () => providerMetadata(fetch, cfg.issuer),
         });
         if (token) headers.set("authorization", `Bearer ${token}`);
       } catch (e) {
-        // The provider or the session store failed: forward without a token; the API answers 401.
+        // The provider or the session store cannot answer for now. Without a token the API would answer 401,
+        // which says that the person is signed out, and they are not (PR-10).
         console.error(`no access token for a request: ${(e as Error).message}`);
+        return problem(
+          503,
+          "service_unavailable",
+          "your sign-in could not be renewed just now; try again",
+        );
       }
     }
   }

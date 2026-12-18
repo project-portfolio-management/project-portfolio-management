@@ -54,7 +54,17 @@ const USERS = {
     roles: [],
     expiresIn: 1,
   },
+  // Her refreshes are answered 503 until the test calls `/__back`.
+  away: {
+    sub: "away-sub",
+    oid: "oid-away",
+    name: "Awen Example",
+    email: "away@contoso.example",
+    roles: [],
+    expiresIn: 1,
+  },
 };
+let away = true;
 
 const b64 = (o) => Buffer.from(JSON.stringify(o)).toString("base64url");
 function idToken(user, tenant, nonce) {
@@ -126,6 +136,10 @@ const idp = http.createServer(async (req, res) => {
   const path = url.pathname;
   if (path === "/__health") return json(res, 200, { ok: true });
   if (path === "/__stats") return json(res, 200, stats);
+  if (path === "/__back") {
+    away = false;
+    return json(res, 200, { ok: true });
+  }
   const m = path.match(/^\/([^/]+)\/(.*)$/);
   if (!m) return json(res, 404, { error: "not_found" });
   const [, tenant, rest] = m;
@@ -188,6 +202,7 @@ const idp = http.createServer(async (req, res) => {
       `<h1>Sign in</h1>
        <p><a id="as-alice" href="${issue(USERS.alice, TENANT)}">Continue as Alice Example</a></p>
        <p><a id="as-short" href="${issue(USERS.short, TENANT)}">Continue as Shorty Example (token lasts one second)</a></p>
+       <p><a id="as-away" href="${issue(USERS.away, TENANT)}">Continue as Awen Example (the provider goes away)</a></p>
        <p><a id="as-other-tenant" href="${issue(USERS.alice, OTHER_TENANT)}">Continue as someone from another tenant</a></p>
        <p><a id="deny" href="${deny.toString()}">Cancel</a></p>`,
     );
@@ -223,6 +238,8 @@ const idp = http.createServer(async (req, res) => {
     }
     if (f.get("grant_type") === "refresh_token") {
       const entry = refreshTokens.get(f.get("refresh_token") ?? "");
+      if (away && entry?.user.sub === "away-sub")
+        return json(res, 503, { error: "temporarily_unavailable" });
       refreshTokens.delete(f.get("refresh_token") ?? "");
       if (!entry) return json(res, 400, { error: "invalid_grant" });
       stats.refreshes += 1;

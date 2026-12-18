@@ -460,7 +460,7 @@ function acrossReplicas(
             r.accessTokenFor(r.store, (await r.store.get(s.id))!, {
               fetchFn,
               cfg,
-              meta,
+              meta: async () => meta,
             }),
           ),
         ),
@@ -570,12 +570,12 @@ describe("the Redis store, details", () => {
       accessTokenFor(store, s, {
         fetchFn: fetchFn as unknown as typeof fetch,
         cfg: { issuer: "i", clientId: "c", scopes: "openid" },
-        meta: {
+        meta: async () => ({
           issuer: "i",
           authorization_endpoint: "a",
           token_endpoint: "http://idp/token",
           jwks_uri: "j",
-        },
+        }),
         now,
       });
     const kept = async () => (await plain.get(s.id))?.refreshToken;
@@ -583,7 +583,8 @@ describe("the Redis store, details", () => {
       client.close();
       fake.close();
     };
-    return { token, kept, fetchFn, done };
+    const advance = (ms: number) => (fake.clock.now += ms);
+    return { token, kept, fetchFn, advance, done };
   }
 
   it("does not spend the refresh token when too little of the lock is left", async () => {
@@ -592,7 +593,8 @@ describe("the Redis store, details", () => {
       clock.now += 11_000;
       return reply;
     });
-    expect(await t.token()).toBeNull();
+    // The old token has expired meanwhile. The session goes on: the next request tries again.
+    await expect(t.token()).rejects.toThrow("in time");
     expect(t.fetchFn).not.toHaveBeenCalled();
     expect(await t.kept()).toBe("r1");
     t.done();
@@ -603,6 +605,8 @@ describe("the Redis store, details", () => {
       if (args[0] === "EVAL") throw new Error("NOPERM");
       return send();
     });
+    expect(await t.token()).toBe("old"); // while it works
+    t.advance(11_000);
     await expect(t.token()).rejects.toThrow("NOPERM");
     expect(t.fetchFn).not.toHaveBeenCalled();
     expect(await t.kept()).toBe("r1");
@@ -619,6 +623,7 @@ describe("the Redis store, details", () => {
       }
       return reply;
     });
+    t.advance(11_000);
     await expect(t.token()).rejects.toThrow("timed out");
     const started = Date.now();
     expect(await t.token()).toBe("fresh");
@@ -627,18 +632,18 @@ describe("the Redis store, details", () => {
   });
 
   it.each([true, false])(
-    "stores the new tokens though the first try fails (it was stored: %s)",
+    "stores the new tokens though the first tries fail (they were stored: %s)",
     async (stored) => {
       let tries = 0;
       const t = await failing(async (send, args) => {
-        if (args[1] === SCRIPT.save && ++tries === 1) {
+        if (args[1] === SCRIPT.save && ++tries < 4) {
           if (stored) await send();
           throw new Error("Redis command timed out");
         }
         return send();
       });
       expect(await t.token()).toBe("fresh");
-      expect(tries).toBe(2);
+      expect(tries).toBe(4);
       expect(await t.kept()).toBe("r2");
       t.done();
     },
@@ -714,7 +719,7 @@ describe("the Redis store, details", () => {
       await accessTokenFor(store, s, {
         fetchFn,
         cfg,
-        meta,
+        meta: async () => meta,
         now: () => fake.clock.now,
       }),
     ).toBe("fresh");

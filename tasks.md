@@ -5113,8 +5113,9 @@ code as read.
 - [x] **AG-12 (S, CI) — The release installs `cargo-cyclonedx` unpinned.** `release.yml`: `cargo install
   cargo-cyclonedx --locked` with no `--version`. **Acceptance:** an exact version, and `check-actions-pinned.py` (or a
   sibling) refuses an unpinned `cargo install` in a workflow. Done 2026-12-18.
-- [ ] **AG-13 (S, CI) — The OSV scan misses `project-portfolio-management-service-with-rust/fuzz/Cargo.lock`.**
-  **Acceptance:** it is listed, and a check fails when a tracked `Cargo.lock` or `pnpm-lock.yaml` is not.
+- [x] **AG-13 (S, CI) — The OSV scan misses `project-portfolio-management-service-with-rust/fuzz/Cargo.lock`.**
+  **Acceptance:** it is listed, and a check fails when a tracked `Cargo.lock` or `pnpm-lock.yaml` is not. Done 2026-12-18; the
+  lockfile was not tracked before.
 - [x] **AG-14 (S, CI) — `yanked = "warn"` in both `deny.toml` files.** **Acceptance:** `"deny"`, and `cargo deny
   check` passes on both. Done 2026-12-18.
 - [ ] **AG-15 (S, CI) — The UI image's pnpm (12.10.1) differs from CI's (`version: 11`).** **Acceptance:** one version

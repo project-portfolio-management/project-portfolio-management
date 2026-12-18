@@ -18,6 +18,8 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 18 December
 
+- **AG-13: the service's fuzz lockfile is tracked and scanned** by the OSV job, and a check fails when a tracked lockfile is not scanned.
+  It starts from the service's own lockfile, so the crates they share have the same versions. Not tested: the scan itself, which runs in CI.
 - **AG-14: a yanked crate fails `cargo deny`** in the service and the matcher. It was a warning. Both pass today.
 - **AG-12: the release installs an exact version of `cargo-cyclonedx`** (0.5.10), and the pin check refuses a workflow's `cargo install`
   without one crate, an exact version and `--locked`. Not tested: the release job itself, which runs only on a tag.

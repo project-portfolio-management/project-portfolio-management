@@ -1926,6 +1926,13 @@ drops an organization once it signs, so a client that replaced the set from it w
 is the set to show and keep. Tests: `domain/src/milestone_signoff.rs`
 (`the_required_set_is_kept_whole_signed_or_not`), `tests/organizations.rs`.
 
+## How long approvals wait (OF-4, step 1)
+
+`GET /api/approval-waits`: the open approval requests by step, and the usual wait of those decided in the last twelve whole months, over records the caller can read. The
+plan of each record is found as `resolve_subject` finds it. The rules that keep a wait from being one person's, and the shape, are in
+the entity spec, `spec/outcome-follow-through.md` OF-4. Code: `domain/src/approvals.rs` (`usual_wait`, `wait_period`), `src/controllers/approval_waits.rs`; tests:
+`tests/approvals.rs`.
+
 ## Milestones that slip repeatedly (OF-8)
 
 `GET /api/milestone-slips` (`plan`, `from`, `to`) lists the milestones not yet achieved, in plans the caller can read, that were moved later at least

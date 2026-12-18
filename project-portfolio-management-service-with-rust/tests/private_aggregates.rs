@@ -178,6 +178,7 @@ const AGGREGATES: &[&str] = &[
     "/api/ideas",
     "/api/reviews",
     "/api/approvals",
+    "/api/approval-waits",
     "/api/plans/bulk-jobs",
     "/api/plans/review-queue",
     "/api/documents",
@@ -515,6 +516,13 @@ async fn seed(
         json!({ "name": format!("{name} milestone"), "due": "2026-10-20" }),
     )
     .await;
+    // Waiting, for /api/approval-waits.
+    post(
+        "/api/approvals".to_string(),
+        json!({ "subject_kind": "plan", "subject_pid": p, "approver_ref": PERSON }),
+    )
+    .await
+    .assert_status_ok();
     // Moved later twice, for /api/milestone-slips.
     let slipping: Value = post(
         format!("/api/plans/{p}/milestones"),
@@ -813,7 +821,8 @@ async fn a_private_plan_is_in_no_aggregate_for_a_non_member() {
                 let cut = |t: &str| t.get(from..t.len().min(at + 200)).unwrap_or("").to_string();
                 leaks.push(format!("{path}: {} vs {}", cut(&t0), cut(&t1)));
             }
-            if MASKED_FOR_MEMBER.contains(path) { continue; }
+            // The approvals that involve the caller: a member's and an administrator's differ by design.
+            if MASKED_FOR_MEMBER.contains(path) || *path == "/api/approvals" { continue; }
             let (sm, bm) = &member[*path];
             let (sf, bf) = &full[*path];
             if sm != sf || bm != bf { member_gaps.push(format!("{path} [member {sm}, admin {sf}]")); }
@@ -882,6 +891,8 @@ async fn a_private_plan_is_in_no_aggregate_for_a_non_member() {
 
 /// What still differs once a plan has come and been deleted, and why that is not a total of its records.
 const AFTER_DELETION_STILL_SHOWN: &[&str] = &[
+    // AU-116: a request on a deleted plan stays in the lists of the two people it involves, and cannot be decided.
+    "/api/approvals",
     // The series has gained the snapshot the test itself took (its figures are asserted there).
     "/api/board/trends",
     // History: what happened stays on the record.
@@ -942,6 +953,7 @@ async fn a_deleted_plan_is_in_no_total() {
         let with = capture(&request, &admin, &public.plan, &hub).await;
         // Not vacuous: each of these totals does move when the second plan is there.
         for path in [
+            "/api/approval-waits",
             "/api/at-a-glance",
             "/api/capacity/utilization?by=person",
             "/api/controls/coverage",

@@ -18,6 +18,12 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 18 December
 
+- **OF-4, step 1: how long approvals wait, and on which step.** `GET /api/approval-waits` lists the approval requests that are open, oldest first, by process and step, on the records the caller can read, with
+  the number of approval steps in each process and the usual wait in calendar days of those decided in the last twelve whole months. Every step names one person, so a wait is given only where at least
+  `MIN_GROUP_PEOPLE` (default five) different people decided, each counted once; the steps of a process only when all of them qualify; and the period cannot be chosen, as a narrow one would show one decision.
+  Most single steps will therefore show none, and a figure can still be inferred by someone who knows how all the others decided. Titles are shown as they were written, so a title that names a person does.
+  The test covers six of the nine kinds of record. Not built: a web page, the `todo` steps of a process, and steps 2 to 4 of OF-4. Found while testing it and not fixed: a request on a deleted plan stays in
+  the approver's own list (AU-116).
 - **OF-8: milestones that slip repeatedly.** `GET /api/milestone-slips` lists the milestones not yet achieved, in the plans the caller can read, whose due date was moved later at least twice: the first date, the net calendar days,
   every move with its reason, and the re-baselines of each plan. It asks *re-plan, reduce, or stop*, ranks nothing and does not say who moved a date. A later move in the fourteen days from a cutover's delay for safety is
   shown and not counted; a cutover decision names no milestone, so the plan and the days decide, and it can be wrong both ways: another milestone of that plan moved in those days is

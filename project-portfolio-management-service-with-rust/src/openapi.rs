@@ -2318,6 +2318,7 @@ mod tests {
             crate::controllers::custom_fields::routes(),
             crate::controllers::watchers::routes(),
             crate::controllers::approvals::routes(),
+            crate::controllers::approval_waits::routes(),
             crate::controllers::task_relations::routes(),
             crate::controllers::task_tree::routes(),
             crate::controllers::feeds::routes(),

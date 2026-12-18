@@ -4169,7 +4169,7 @@ field is optional or a finding (OF-P5). The ids equal the idea numbers in
 [spec/lessons/20261124/index.md](spec/lessons/20261124/index.md), and the assessment is [plan.md §95](plan.md). Order: OF-8,
 OF-4 step 1 and OF-7 step 1 (small reads over data already held); OF-3 steps 1 and 2 (the history cannot be rebuilt later);
 OF-1 with OF-2 (decide OF-D1 and OF-D2 first); OF-5, OF-6, OF-9; the rest when a deployment asks. Each task says what it does
-not cover. Built so far: OF-8 and OF-3 step 1.
+not cover. Built so far: OF-8, and step 1 of OF-3 and OF-4.
 
 - [x] **OF-8 (S) — Repeated slippage across the portfolio.** A read listing milestones moved later more than once, with the
   original date, net days, reasons, and re-baselines per plan, from `milestone_slips`, `slip_summary` and the baselines. A second
@@ -4178,11 +4178,12 @@ not cover. Built so far: OF-8 and OF-3 step 1.
   covered:** any score or ranking of plans or people. Done 2026-12-18: `GET /api/milestone-slips`. A cutover decision names no
   milestone, so a later move on the same plan in the fourteen days from a delay for safety is shown and not counted, and one outside them is counted; the maintainers
   may prefer a link from the decision to its milestone. No web page yet.
-- [ ] **OF-4a (S) — Time waiting per approval step.** A derived read over the approval log (PL-2, `approval_requests`): time
+- [x] **OF-4a (S) — Time waiting per approval step.** A derived read over the approval log (PL-2, `approval_requests`): time
   waiting at each step, steps per approval, and what is waiting now and on which step. No new table. **Acceptance:** each
   duration says calendar or business days; a step still open counts as waiting, not zero; there is no person-level breakdown at
   any role (OF-P4), including a step only one person can hold. **Not covered:** a target duration, a prediction, the later
-  steps of OF-4.
+  steps of OF-4. Done 2026-12-18: `GET /api/approval-waits`. Every step names one person, so a wait is given only under
+  the four rules in the specification; most single steps show none. No web page yet.
 - [ ] **OF-7a (S) — Objectives that no work serves.** The reverse of `/api/executive/alignment`: objectives with no linked plan,
   from `objective_links`, with the period. **Acceptance:** an objective linked only to a closed plan is shown as such; the list
   states how it was computed. **Not covered:** benefit-to-objective links and the `enables` link (OF-7b).
@@ -5248,6 +5249,10 @@ code as read.
   Done 2026-12-18. A task can still be moved out of a deleted plan, which the recovery in AU-64 needs; its links to tasks left there stay.
 - [ ] **AU-115 (S, service) — A link to a plan itself, or a `precedes` relation, does not stop a delete** (found by AU-111's review; read, not
   reproduced). Only links between tasks are looked for. **Acceptance:** decided in the specification, then built with a test.
+- [ ] **AU-116 (S, service) — An approval request on a deleted plan stays open** (found when the aggregate test was given an approval, OF-4a). It stays in
+  the approver's and the requester's `GET /api/approvals`, and deciding it answers `404`; one on a
+  task or a risk that is itself live can still be decided though its plan is deleted (read, not reproduced). **Acceptance:** such a request is left out or shown as closed, as
+  the specification says, with the test's inventory entry (`AFTER_DELETION_STILL_SHOWN`) taken out.
 
 **Order:** AG-1 first (it lets writers delete shared records; it needs a decision per twin), then AG-20 (a demo on the
 production database), AG-11 before any mobile release, AG-2 to AG-6, then the rest. AG-17, AG-18 and AG-25 are the

@@ -1,6 +1,183 @@
 {
   "components": {
     "schemas": {
+      "ApprovalWaiting": {
+        "properties": {
+          "asked_on": {
+            "format": "date",
+            "type": "string"
+          },
+          "days_so_far": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "pid": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "plan_pid": {
+            "format": "uuid",
+            "nullable": true,
+            "type": "string"
+          },
+          "process_pid": {
+            "format": "uuid",
+            "nullable": true,
+            "type": "string"
+          },
+          "step": {
+            "nullable": true,
+            "type": "string"
+          },
+          "step_index": {
+            "nullable": true,
+            "type": "integer"
+          },
+          "subject_kind": {
+            "type": "string"
+          },
+          "subject_pid": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "pid",
+          "subject_kind",
+          "subject_pid",
+          "asked_on",
+          "days_so_far"
+        ],
+        "type": "object"
+      },
+      "ApprovalWaits": {
+        "properties": {
+          "days": {
+            "enum": [
+              "calendar"
+            ],
+            "type": "string"
+          },
+          "min_people": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "note": {
+            "type": "string"
+          },
+          "one_off": {
+            "items": {
+              "properties": {
+                "subject_kind": {
+                  "type": "string"
+                },
+                "usual_days": {
+                  "format": "int64",
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "subject_kind",
+                "usual_days"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "period": {
+            "properties": {
+              "from": {
+                "format": "date",
+                "type": "string"
+              },
+              "to": {
+                "format": "date",
+                "type": "string"
+              }
+            },
+            "required": [
+              "from",
+              "to"
+            ],
+            "type": "object"
+          },
+          "processes": {
+            "items": {
+              "properties": {
+                "approval_steps": {
+                  "format": "int64",
+                  "type": "integer"
+                },
+                "process": {
+                  "type": "string"
+                },
+                "process_pid": {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                "steps": {
+                  "items": {
+                    "properties": {
+                      "step": {
+                        "type": "string"
+                      },
+                      "usual_days": {
+                        "format": "int64",
+                        "type": "integer"
+                      }
+                    },
+                    "required": [
+                      "step",
+                      "usual_days"
+                    ],
+                    "type": "object"
+                  },
+                  "nullable": true,
+                  "type": "array"
+                },
+                "usual_days": {
+                  "nullable": true,
+                  "type": "integer"
+                },
+                "version": {
+                  "format": "int64",
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "process_pid",
+                "process",
+                "version",
+                "approval_steps",
+                "usual_days",
+                "steps"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "waiting": {
+            "items": {
+              "$ref": "#/components/schemas/ApprovalWaiting"
+            },
+            "type": "array"
+          },
+          "waiting_total": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "period",
+          "days",
+          "min_people",
+          "waiting",
+          "waiting_total",
+          "processes",
+          "one_off"
+        ],
+        "type": "object"
+      },
       "Automation": {
         "properties": {
           "actions": {
@@ -4301,6 +4478,28 @@
         "summary": "Edit an announcement",
         "tags": [
           "announcements"
+        ]
+      }
+    },
+    "/api/approval-waits": {
+      "get": {
+        "description": "Over the records the caller can read (others are left out without a trace). waiting lists the requests still open, oldest first (at most 500; waiting_total counts them all), each with its process and step, the day it was asked and the calendar days so far. processes lists those with a request that is open or was decided in the period, with the number of approval steps in the current version, the usual wait, and the usual wait of each step; one_off gives it for each kind of record asked about outside a process. usual_days is the median, in whole calendar days, of the medians of the people who decided, over the twelve whole months before this one. Every step names one person, so a figure is given only where at least min_people people decided (MIN_GROUP_PEOPLE, default 5), the steps of a process only when all that have decisions qualify, and the period cannot be chosen. A figure that is withheld looks the same as one that does not exist. A request still open is in no figure, and a withdrawn one is not counted. No person is given; a step's title is shown as it was written. There is no target and no ranking.",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApprovalWaits"
+                }
+              }
+            },
+            "description": "The open requests, the processes, the usual waits and the period"
+          }
+        },
+        "summary": "How long approvals wait, and on which step",
+        "tags": [
+          "approvals"
         ]
       }
     },

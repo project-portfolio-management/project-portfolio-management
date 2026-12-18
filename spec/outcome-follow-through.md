@@ -1,6 +1,6 @@
 # Outcome follow-through: from activity to results (proposed 2026-11-24)
 
-> **Status: proposed; OF-8 and step 1 of OF-3 are built.** Sixteen requirements `OF-1` to `OF-16`, in three tiers, and four decisions for the
+> **Status: proposed; OF-8 and step 1 of OF-3 and OF-4 are built.** Sixteen requirements `OF-1` to `OF-16`, in three tiers, and four decisions for the
 > owner, `OF-D1` to `OF-D4`. Tasks are in [`tasks.md`](../tasks.md) (section "Outcome follow-through"), the assessment is in
 > [plan.md §95](../plan.md), and the source reading is [lessons/20261124/index.md](lessons/20261124/index.md). The ids match
 > the idea numbers in that file, so `OF-3` is its idea 3. Where this file and a built behaviour disagree, the built behaviour
@@ -85,6 +85,19 @@ Cheapest first:
 
 **Acceptance.** Each duration states calendar or business days (OF-P1). A step still open counts as waiting, not zero (OF-P2). No person-level breakdown exists at any role (OF-P4).
 **Not covered.** A target duration; ranking steps; any prediction of a decision date.
+
+**Step 1 built** (2026-12-18): `GET /api/approval-waits`.
+
+- `waiting`: the open requests, oldest first, each with its process, its step, the day it was asked and the calendar days so far. At most 500; `waiting_total` counts all. An open request is in no figure.
+- `processes`: those with a request that is open or was decided in the period, with the approval steps in the current version, `usual_days`, and `steps` with the same of each step. `one_off`: `usual_days` for each kind of record asked about outside a process. Withdrawn requests and the `todo` steps are not measured.
+- `usual_days` is the median, in whole calendar days, of the medians of the people who decided, over the twelve whole months before this one.
+
+A step names one person, so its wait is that person's. OF-P4 therefore sets these rules, and a change must keep all of them:
+
+1. A figure needs at least `MIN_GROUP_PEOPLE` different people, and each counts once, so that one who decided most is not the figure.
+2. The period cannot be chosen, as one narrowed to a day would show one decision.
+3. The steps of a process are given only when every one that has decisions qualifies, as the one left out could be had by subtraction.
+4. No number of decisions is given, and a figure that is withheld looks the same as one that does not exist.
 
 ## Second tier: focus and ownership
 

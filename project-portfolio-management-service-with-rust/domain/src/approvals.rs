@@ -5,6 +5,7 @@
 //! **final**: a decided request cannot be decided again, and a decided or
 //! withdrawn one cannot be withdrawn. A rejection must say why.
 
+use crate::datetime::{Date, Days, Months};
 use crate::notification_prefs::recipient_sub;
 
 /// The statuses.
@@ -113,6 +114,47 @@ pub fn is_approver(approver_ref: &str, sub: Option<&str>) -> bool {
     recipient_sub(approver_ref).is_some_and(|id| id.eq_ignore_ascii_case(sub))
 }
 
+/// Twice the median of some days (so that it stays whole); `None` for none.
+fn twice_median(mut days: Vec<i64>) -> Option<i64> {
+    days.sort_unstable();
+    Some(days.get(days.len().checked_sub(1)? / 2)? + days.get(days.len() / 2)?)
+}
+
+/// The wait that is usual in a group of decided requests (OF-4), each given as the days it waited and who decided it,
+/// in whole days; `None` when fewer than `min_people` different people decided them, as it would be about a person
+/// (OF-P4).
+///
+/// Each person counts once, by their own median, so that one who decided most of them is not the figure. There is no
+/// count beside it, and neither a mean nor a longest wait: those can be taken apart again.
+#[must_use]
+pub fn usual_wait(decided: &[(i32, &str)], min_people: usize) -> Option<i64> {
+    let mut people: std::collections::BTreeMap<String, Vec<i64>> =
+        std::collections::BTreeMap::new();
+    for (days, by) in decided {
+        people
+            .entry(by.to_lowercase())
+            .or_default()
+            .push(i64::from(*days));
+    }
+    if people.len() < min_people {
+        return None;
+    }
+    let each: Vec<i64> = people.into_values().filter_map(twice_median).collect();
+    // Four times the median, rounded to whole days, a half up.
+    twice_median(each).map(|m| (m + 2).div_euclid(4))
+}
+
+/// The period the waits are measured over: the twelve whole months before this one, first and last day. It cannot be
+/// chosen, as a period narrowed to a day would show one decision.
+#[must_use]
+pub fn wait_period(today: Date) -> Option<(Date, Date)> {
+    let this_month = today.with_day(1)?;
+    Some((
+        this_month.checked_sub_months(Months::new(12))?,
+        this_month.checked_sub_days(Days::new(1))?,
+    ))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -209,5 +251,37 @@ mod tests {
             decide("pending", Decision::Approved, Some(&over)),
             Err(Refusal::CommentTooLong)
         );
+    }
+
+    #[test]
+    fn a_wait_is_given_only_for_enough_people() {
+        let few = [(1, "a"), (9, "b"), (4, "A"), (2, "b")];
+        assert_eq!(usual_wait(&few, 3), None, "a and A are one person");
+        // a: 2.5, b: 5.5, so 4.
+        assert_eq!(usual_wait(&few, 2), Some(4));
+        assert_eq!(usual_wait(&[(7, "a"), (1, "b"), (30, "c")], 3), Some(7));
+        // A half day is rounded up.
+        assert_eq!(usual_wait(&[(1, "a"), (2, "b")], 2), Some(2));
+        assert_eq!(
+            usual_wait(&[], 0),
+            None,
+            "nothing decided is not a wait of zero"
+        );
+        // One who decided most of them is one of five, not the figure.
+        let mut most: Vec<(i32, &str)> = vec![(90, "a"); 96];
+        most.extend([(1, "b"), (2, "c"), (3, "d"), (4, "e")]);
+        assert_eq!(usual_wait(&most, 5), Some(3));
+    }
+
+    #[test]
+    fn the_period_is_whole_months() {
+        let d = |y, m, day| Date::from_ymd_opt(y, m, day).expect("date");
+        for today in [d(2026, 12, 1), d(2026, 12, 18), d(2026, 12, 31)] {
+            assert_eq!(
+                wait_period(today),
+                Some((d(2025, 12, 1), d(2026, 11, 30))),
+                "the same for a whole month"
+            );
+        }
     }
 }

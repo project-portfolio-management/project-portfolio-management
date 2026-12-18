@@ -24,6 +24,7 @@ GET /api/announcements	no-plan
 POST /api/announcements	no-plan
 DELETE /api/announcements/{pid}	no-plan
 PUT /api/announcements/{pid}	no-plan
+GET /api/approval-waits	filters
 GET /api/approvals	checks
 POST /api/approvals	checks
 POST /api/approvals/{pid}/decide	checks

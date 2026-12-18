@@ -9,6 +9,7 @@ GET /api/announcements
 POST /api/announcements
 DELETE /api/announcements/{pid}
 PUT /api/announcements/{pid}
+GET /api/approval-waits
 GET /api/approvals
 POST /api/approvals
 POST /api/approvals/{pid}/decide

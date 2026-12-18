@@ -460,6 +460,7 @@ impl App {
             .add_route(controllers::custom_fields::routes())
             .add_route(controllers::watchers::routes())
             .add_route(controllers::approvals::routes())
+            .add_route(controllers::approval_waits::routes())
             .add_route(controllers::task_relations::routes())
             .add_route(controllers::task_tree::routes())
             .add_route(controllers::feeds::routes())

@@ -743,6 +743,8 @@ pub mod pagination {
         }
     }
 }
+/// How long approvals wait, and where (OF-4).
+pub mod approval_waits;
 pub mod approvals;
 pub mod attachments;
 pub mod availability;

@@ -433,6 +433,22 @@ pub fn schemas() -> Value {
                 "plan_pid": uuid(), "plan": s(), "milestones": int(), "baselines": int(),
                 "rebaselines": { "type": "integer", "nullable": true } }))),
             "truncated": boolean(), "note": s() })),
+        "ApprovalWaiting": obj(&["pid", "subject_kind", "subject_pid", "asked_on", "days_so_far"], json!({
+            "pid": uuid(), "subject_kind": s(), "subject_pid": uuid(),
+            "plan_pid": { "type": "string", "format": "uuid", "nullable": true },
+            "process_pid": { "type": "string", "format": "uuid", "nullable": true },
+            "step_index": { "type": "integer", "nullable": true }, "step": { "type": "string", "nullable": true },
+            "asked_on": date(), "days_so_far": int() })),
+        "ApprovalWaits": obj(&["period", "days", "min_people", "waiting", "waiting_total", "processes", "one_off"], json!({
+            "period": obj(&["from", "to"], json!({ "from": date(), "to": date() })), "days": en(&["calendar"]),
+            "min_people": int(), "waiting": list(r("ApprovalWaiting")), "waiting_total": int(),
+            "processes": list(obj(&["process_pid", "process", "version", "approval_steps", "usual_days", "steps"], json!({
+                "process_pid": uuid(), "process": s(), "version": int(), "approval_steps": int(),
+                "usual_days": { "type": "integer", "nullable": true },
+                "steps": { "type": "array", "nullable": true,
+                    "items": obj(&["step", "usual_days"], json!({ "step": s(), "usual_days": int() })) } }))),
+            "one_off": list(obj(&["subject_kind", "usual_days"], json!({ "subject_kind": s(), "usual_days": int() }))),
+            "note": s() })),
         "ProjectBufferView": obj(&["plan_pid", "history", "now", "lines"], json!({
             "plan_pid": uuid(), "history": list(any_object()), "now": r("FeverProgramme"),
             "lines": r("FeverLines"), "configured_lines_unusable": boolean() }))
@@ -678,6 +694,12 @@ pub const ATTACH: &[Attach] = &[
         &[("200", "ProjectBufferView")],
     ),
     ("get", "/api/buffer-fever", None, &[("200", "BufferFever")]),
+    (
+        "get",
+        "/api/approval-waits",
+        None,
+        &[("200", "ApprovalWaits")],
+    ),
     (
         "get",
         "/api/milestone-slips",

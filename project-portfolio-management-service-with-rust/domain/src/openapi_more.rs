@@ -275,6 +275,11 @@ fn watcher_paths() -> Value {
 /// Approval requests (PL-1).
 fn approval_paths() -> Value {
     json!({
+        "/api/approval-waits": {
+            "get": op("approvals", "How long approvals wait, and on which step",
+                "Over the records the caller can read (others are left out without a trace). waiting lists the requests still open, oldest first (at most 500; waiting_total counts them all), each with its process and step, the day it was asked and the calendar days so far. processes lists those with a request that is open or was decided in the period, with the number of approval steps in the current version, the usual wait, and the usual wait of each step; one_off gives it for each kind of record asked about outside a process. usual_days is the median, in whole calendar days, of the medians of the people who decided, over the twelve whole months before this one. Every step names one person, so a figure is given only where at least min_people people decided (MIN_GROUP_PEOPLE, default 5), the steps of a process only when all that have decisions qualify, and the period cannot be chosen. A figure that is withheld looks the same as one that does not exist. A request still open is in no figure, and a withdrawn one is not counted. No person is given; a step's title is shown as it was written. There is no target and no ranking.",
+                vec![], &[("200", "The open requests, the processes, the usual waits and the period")])
+        },
         "/api/approvals": {
             "post": op("approvals", "Ask a named person to approve a subject",
                 "Subjects: plan, task, risk, proposal, idea, canvas_item, budget_line, scenario. Names exactly one approver (a person: or worker: reference). The approver is notified; the owning plan's record-level read check applies. Requires a bearer token.",

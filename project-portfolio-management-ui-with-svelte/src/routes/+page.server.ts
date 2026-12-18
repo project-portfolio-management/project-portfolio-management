@@ -21,24 +21,28 @@ export const load: PageServerLoad = ({ url }) => {
 export const actions: Actions = {
   signout: async ({ locals, fetch, cookies, url }) => {
     const home = localizePath("/", locals.locale ?? DEFAULT_LOCALE);
-    if (locals.sessionId) {
-      await signout(fetch, locals.sessionId);
-    }
-    // Whatever the session store says: without its cookie this browser is signed out.
+    // First, whatever the services say: without its cookies this browser is signed out.
     cookies.delete(cookiesFor(url).session, cookieOptions(url));
     cookies.delete(cookiesFor(url).oidc, cookieOptions(url));
+    if (locals.sessionId) {
+      try {
+        await signout(fetch, locals.sessionId);
+      } catch (e) {
+        console.error(`sign-out: the session stays: ${(e as Error).message}`);
+      }
+    }
     if (locals.oidcUnavailable) {
       console.error(
         "sign-out: the session store is away, so the session stays",
       );
     }
-    if (locals.oidc) {
+    if (locals.oidc || locals.oidcUnavailable) {
       // End the BFF session. Ending the provider's session too (RP-initiated logout) is
       // opt-in (OIDC_END_SESSION=true): the provider must have our post-logout address
       // registered, or it shows its own error page.
-      const idToken = locals.oidc.idToken;
+      const idToken = locals.oidc?.idToken;
       try {
-        await sessions().delete(locals.oidc.id);
+        if (locals.oidc) await sessions().delete(locals.oidc.id);
       } catch (e) {
         console.error(`sign-out: the session stays: ${(e as Error).message}`);
       }

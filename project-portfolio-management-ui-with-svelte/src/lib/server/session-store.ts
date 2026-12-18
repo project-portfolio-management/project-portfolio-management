@@ -220,6 +220,9 @@ export class RedisSessionStore implements SessionStore {
     return session;
   }
 
+  /** Last uses that Redis would not store (full, or read-only), so that they do not read as idleness. */
+  private readonly unsaved = new Map<string, number>();
+
   async get(id: string | null | undefined): Promise<OidcSession | null> {
     if (!id || !TOKEN.test(id)) return null;
     const raw = await this.redis.command("GET", KEY.session + id);
@@ -257,6 +260,7 @@ export class RedisSessionStore implements SessionStore {
       const seen = Number(seenRaw);
       if (Number.isFinite(seen) && seen > s.lastSeenAt) s.lastSeenAt = seen;
     }
+    s.lastSeenAt = Math.max(s.lastSeenAt, this.unsaved.get(id) ?? 0);
     if (this.idleMs > 0 && t - s.lastSeenAt >= this.idleMs) {
       try {
         await this.delete(id);
@@ -277,8 +281,12 @@ export class RedisSessionStore implements SessionStore {
           "EX",
           ttlSeconds,
         );
+        this.unsaved.delete(id);
       } catch (e) {
         console.error(`session idle touch failed: ${(e as Error).message}`);
+        for (const [other, seen] of this.unsaved)
+          if (t - seen >= this.idleMs) this.unsaved.delete(other);
+        this.unsaved.set(id, t);
       }
     }
     return s;

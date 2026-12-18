@@ -663,6 +663,35 @@ describe("the Redis store, details", () => {
     fake.close();
   });
 
+  it("does not end a session as idle when Redis will not store its last use", async () => {
+    const fake = await fakeRedis();
+    const client = new RedisClient({ url: `redis://127.0.0.1:${fake.port}` });
+    const store = new RedisSessionStore(
+      {
+        command: async (...args) => {
+          if (args[0] === "SET" && String(args[1]).startsWith("ppm:seen:"))
+            throw new Error("READONLY");
+          return client.command(...args);
+        },
+      },
+      () => fake.clock.now,
+    );
+    store.setIdleSeconds(1800);
+    const s = await store.createSession({
+      accessToken: "at",
+      sessionSeconds: 8 * 3600,
+      claims,
+    });
+    for (let minutes = 0; minutes < 60; minutes += 10) {
+      fake.clock.now += 600_000;
+      expect(await store.get(s.id)).not.toBeNull();
+    }
+    fake.clock.now += 1_800_000;
+    expect(await store.get(s.id)).toBeNull(); // idle in truth
+    client.close();
+    fake.close();
+  });
+
   it("keeps the session when Redis fails at a read", async () => {
     let away = true;
     const t = await failing(async (send, args) => {

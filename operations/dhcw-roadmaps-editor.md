@@ -36,7 +36,7 @@ The background is in [the lessons](../spec/lessons/dhcw-roadmaps/index.md).
 | `listOrganisations` | `GET /api/organizations` (name, code, national, active, `short_name`, and names in other languages under `translations`, such as `translations.cy.name`; FR-16e18, built 2026-11-16) | none; the import does not set them, since it makes no organization |
 | `listFamilies` | `GET /api/roadmap-families` (FR-16e27, built 2026-11-15): every plan that holds a product, with its name, colour, Welsh name and how the colour reads | none |
 | `listCategories` | `GET /api/roadmap-categories` | none |
-| `publishRoadmapChanges(id, changes)` | **RE-2**: `POST /api/plans/{pid}/roadmap/publish` with per-field base values, all or nothing, `409` naming each conflict, and a preview | Their item order is the sheet's row order; ours is `position` within a placement, moved by index |
+| `publishRoadmapChanges(id, changes)` | **RE-2**: `POST /api/plans/{pid}/roadmap/publish` with per-field base values, all or nothing, `409` naming each conflict, and a preview; it also takes removals, the order of each touched placement, translations and the address (RE-37) | Their item order is the sheet's row order; ours is `position` within a placement, moved by index |
 | `addFamily`, `changeFamily` | Creating or renaming a portfolio plan; its colour and Welsh name with `PUT /api/plans/{pid}/roadmap-family` | none |
 | `matchRoadmapToLists` | Not needed: a roadmap links a category by id and keeps no copy, so nothing drifts | none |
 | `setRoadmapPublished` | `PUT /api/plans/{pid}/roadmap` with `published` | none |

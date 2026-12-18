@@ -9,6 +9,19 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Added — removals, orders, translations and the address in a roadmap's change set (RE-37, service half, 2026-12-18)
+
+- `POST …/roadmap/publish` and its preview take `removed`, `order` and `translations`, and `slug` among the roadmap's fields
+  (FR-16e24). Pure rules `order_outcome` and `orders_are_whole` in the domain crate. Unit tests and two request tests,
+  one of them with a colleague's move between base and publish.
+- A translation in the set carries the text it was made from; one made from a text the record no longer has is kept as
+  needing review. A slug another roadmap has or had is a conflict marked `taken`. An item to be moved that a colleague
+  has moved or removed is a conflict naming it. (The last two, and an outdated translation stored as current, were found
+  by a reviewer before the commit.)
+- **Not done:** the UI does not send these yet. Direct writes to a published roadmap are still accepted (RE-36). The
+  direct translation routes take no source text, so a translation saved there counts as made from the present text. A
+  slug taken in the moment between the check and the write is a `409` without the list of conflicts.
+
 ## [0.3.0] - 2026-12-17
 
 ### Changed — jemalloc replaces mimalloc, with its figures in `/metrics.prom` (2026-12-10)

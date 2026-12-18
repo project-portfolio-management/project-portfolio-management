@@ -483,9 +483,19 @@ matcher payload (§5.6); every mutation audits (§6.6).
   conflicts when its stored value is neither its base nor its value; a field already at its value is not a conflict
   and changes nothing; an item that is gone is a conflict. Any conflict is a `409` that lists each one (subject, item,
   field, base, value, current) and writes nothing; a bad value is a `422` that writes nothing. Values compare as
-  stored. Otherwise every change is written in one transaction with one audit row per record. `…/publish/preview`
+  stored. Otherwise every change is written in one transaction with one audit row per record and kind
+  of change (fields, translations, removal, order). `…/publish/preview`
   answers the same changes, conflicts and problems from the same code, and writes nothing. A retry with the same
   `Idempotency-Key` replays the first answer (BR-1).
+  The set also carries (RE-37) the roadmap's `slug`, translations of the roadmap and its items, removals and orders. A
+  slug another roadmap has or had is a conflict marked `taken`. A translation is `{ base, value, source }` per language
+  and field, where `source` is the text it was made from: when the record has another text by the time of the publish,
+  the translation is kept with `needs_review: true` (FR-16e20), or, when it no longer fits that text's shape (another
+  number of tags, say), is a conflict naming the language, the field and both texts. A removal carries every field of the item and its
+  translations as first seen: one changed since is a conflict, and an item already gone is already done. An order names one touched placement, its item ids as
+  first seen and as wanted; a placement that now has another order is a conflict naming the placement, an item to be
+  moved that a colleague has moved elsewhere or removed is a conflict naming the item, and orders that lose, repeat or borrow an item are a `422`. The review has one line, and the audit log one row, per placement
+  whose order changes, however many items moved.
 - **FR-16e25 The editors' list of roadmaps (RE-5).** `GET /api/public-roadmaps` lists every public product roadmap
   of a live plan the caller may read, published or not, ordered by title ignoring case, as a bare array paged as
   every list is (FR-46). Each carries its plan id, which every editor route goes by, its slug, title, category id,

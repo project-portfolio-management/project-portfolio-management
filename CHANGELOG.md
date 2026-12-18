@@ -26,6 +26,11 @@ It is pre-1.0; the first release cut from the root release workflow is
   - Not done: the mobile apps' pinned Lily commit (`scripts/fetch-lily.sh`) is not moved. The label packs are still
     unreviewed machine drafts. The added themes have had no accessibility audit of their own.
 
+- **RE-37, service half: a public roadmap's change set carries removals, orders, translations and the address**
+  (FR-16e24; the service's changelog has the details). A colleague's move, removal, edit or translation since is a
+  conflict that names it, and nothing is written.
+  - Not done: the UI does not send these yet, and a published roadmap still takes direct writes (RE-36).
+
 ## 17 December (release 0.3.0)
 
 - **Release 0.3.0: service, UI and matcher.** Each changelog's `[Unreleased]` section is now `[0.3.0] - 2026-12-17`.

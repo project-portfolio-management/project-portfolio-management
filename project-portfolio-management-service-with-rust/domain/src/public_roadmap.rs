@@ -379,6 +379,48 @@ pub fn shown_translations(stored: &Value, sources: &BTreeMap<&str, Value>) -> Va
     Value::Object(out)
 }
 
+/// What a change set's wanted order does to one placement (RE-37).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum OrderOutcome {
+    /// The placement already reads that way.
+    Unchanged,
+    /// It changes to the wanted order.
+    Changed,
+    /// Someone else changed it meanwhile to something else.
+    Conflict,
+}
+
+/// Compare a placement's order as the editor first saw it (`base`), as wanted (`value`) and as it is (`current`).
+/// The items the same change set removes count in none of them, so a removal alone is no change of order.
+#[must_use]
+pub fn order_outcome<T: Ord>(
+    base: &[T],
+    value: &[T],
+    current: &[T],
+    removed: &BTreeSet<T>,
+) -> OrderOutcome {
+    let kept = |list: &[T], other: &[T]| {
+        list.iter()
+            .filter(|i| !removed.contains(i))
+            .eq(other.iter().filter(|i| !removed.contains(i)))
+    };
+    if kept(current, value) {
+        OrderOutcome::Unchanged
+    } else if kept(current, base) {
+        OrderOutcome::Changed
+    } else {
+        OrderOutcome::Conflict
+    }
+}
+
+/// Whether the wanted orders hold each item of the touched placements exactly once: none lost, none twice, none from a
+/// placement the change set does not name. `current` leaves out the items the change set removes.
+#[must_use]
+pub fn orders_are_whole<T: Ord>(current: &[T], wanted: &[T]) -> bool {
+    let once: BTreeSet<&T> = wanted.iter().collect();
+    once.len() == wanted.len() && once == current.iter().collect()
+}
+
 /// The environment variable naming how many calendar days after its last review a roadmap is stale (RE-3).
 pub const STALE_DAYS_ENV: &str = "PROJECT_PORTFOLIO_MANAGEMENT_ROADMAP_STALE_DAYS";
 /// The default: 42 calendar days, the six weeks DHCW uses.
@@ -428,6 +470,55 @@ pub fn freshness(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_order_changes_conflicts_or_stands_and_removed_items_count_in_none_of_it() {
+        use OrderOutcome::{Changed, Conflict, Unchanged};
+        assert_eq!(
+            order_outcome(&[1, 2, 3], &[2, 1, 3], &[1, 2, 3], &BTreeSet::from([])),
+            Changed
+        );
+        assert_eq!(
+            order_outcome(&[1, 2], &[2, 1], &[2, 1], &BTreeSet::from([])),
+            Unchanged,
+            "already so"
+        );
+        assert_eq!(
+            order_outcome(&[1, 2, 3], &[2, 1, 3], &[3, 1, 2], &BTreeSet::from([])),
+            Conflict
+        );
+        assert_eq!(
+            order_outcome(&[1, 2], &[2, 1], &[1, 2, 3], &BTreeSet::from([])),
+            Conflict,
+            "one was added"
+        );
+        assert_eq!(
+            order_outcome(&[1, 2, 3], &[1, 3], &[1, 2, 3], &BTreeSet::from([2])),
+            Unchanged,
+            "only a removal"
+        );
+        assert_eq!(
+            order_outcome(&[1, 2, 3], &[3, 1], &[1, 3], &BTreeSet::from([2])),
+            Changed,
+            "both removed it"
+        );
+        assert_eq!(
+            order_outcome::<i32>(&[], &[], &[], &BTreeSet::from([])),
+            Unchanged
+        );
+    }
+
+    #[test]
+    fn wanted_orders_hold_every_item_once() {
+        assert!(orders_are_whole(&[1, 2, 3], &[3, 1, 2]));
+        assert!(orders_are_whole::<i32>(&[], &[]));
+        assert!(!orders_are_whole(&[1, 2, 3], &[3, 1]), "one is lost");
+        assert!(!orders_are_whole(&[1, 2], &[1, 2, 2]), "one is there twice");
+        assert!(
+            !orders_are_whole(&[1, 2], &[1, 3]),
+            "one comes from a placement not named"
+        );
+    }
 
     fn d(text: &str, level: u8) -> Detail {
         Detail {

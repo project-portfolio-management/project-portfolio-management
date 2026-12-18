@@ -3931,6 +3931,8 @@ The name is **public product roadmap** throughout, because "roadmap" already mea
   undoing a removal restores the item's earlier pending edits, and removing a gathered new item drops it. The review
   counts an order change once per placement and clears it when the order returns to the base. A `409` shows each
   clashing field's saved value beside the lead's, and the lead keeps one or the other, per field, before reviewing again.
+  **Service half built 2026-12-18:** removals, orders, translations and the slug in the change set, with conflicts naming
+  the item, field, language or placement (FR-16e24); request tests, a colleague's move among them. The UI half is open.
   **Acceptance:** DHCW journey 4 as an e2e test (remove an edited item, undo, move twice, review: the wording survives
   and one order change is reported). A request test in which a colleague's move between base and publish is a conflict
   naming the placement. A Vitest test of the order count. Builds on RE-34's fixture if that is done first.

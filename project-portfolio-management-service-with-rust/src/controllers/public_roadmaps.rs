@@ -205,7 +205,7 @@ where
 }
 
 /// Map a slug clash to a 409.
-fn slug_clash(e: sqlx::Error) -> Error {
+pub(crate) fn slug_clash(e: sqlx::Error) -> Error {
     if e.to_string().contains("public_roadmap_slug_once") {
         return Error::CustomError(
             axum::http::StatusCode::CONFLICT,
@@ -213,6 +213,43 @@ fn slug_clash(e: sqlx::Error) -> Error {
         );
     }
     e.into()
+}
+
+/// Whether `slug` is another roadmap's address, now or earlier (RE-8); `mine` is the roadmap asking, if it is made.
+pub(crate) async fn slug_is_anothers(
+    tx: &mut crate::db::Tx,
+    mine: Option<i64>,
+    slug: &str,
+) -> Result<bool> {
+    let held: bool = sqlx::query_scalar(
+        "SELECT EXISTS (SELECT 1 FROM public_roadmaps WHERE slug = $1 AND id IS DISTINCT FROM $2)
+             OR EXISTS (SELECT 1 FROM public_roadmap_slugs WHERE slug = $1 AND roadmap_id IS DISTINCT FROM $2)",
+    )
+    .bind(slug)
+    .bind(mine)
+    .fetch_one(tx.conn())
+    .await?;
+    Ok(held)
+}
+
+/// Keep a roadmap's present address as an earlier one, before it takes `slug` (which may be one of its own earlier
+/// ones) (RE-8).
+pub(crate) async fn keep_earlier_slug(
+    tx: &mut crate::db::Tx,
+    r: &roadmaps::Model,
+    slug: &str,
+) -> Result<()> {
+    sqlx::query("DELETE FROM public_roadmap_slugs WHERE slug = $1 AND roadmap_id = $2")
+        .bind(slug)
+        .bind(r.id)
+        .execute(tx.conn())
+        .await?;
+    sqlx::query("INSERT INTO public_roadmap_slugs (roadmap_id, slug) VALUES ($1, $2)")
+        .bind(r.id)
+        .bind(&r.slug)
+        .execute(tx.conn())
+        .await?;
+    Ok(())
 }
 
 /// Check a roadmap's own fields against what it has; the title and slug it will have.
@@ -300,28 +337,11 @@ async fn put_roadmap(
         .or(existing.as_ref().map(|r| r.published))
         .unwrap_or(false);
     // RE-8: a slug once held by another roadmap is never given to this one; this roadmap may take back its own.
-    let held_by: Option<i64> =
-        sqlx::query_scalar("SELECT roadmap_id FROM public_roadmap_slugs WHERE slug = $1")
-            .bind(&slug)
-            .fetch_optional(tx.conn())
-            .await?;
-    if held_by.is_some_and(|id| existing.as_ref().is_none_or(|r| r.id != id)) {
-        return Err(Error::CustomError(
-            axum::http::StatusCode::CONFLICT,
-            axa::error::ErrorDetail::new("conflict", "another roadmap had that slug"),
-        ));
+    if slug_is_anothers(&mut tx, existing.as_ref().map(|r| r.id), &slug).await? {
+        return Err(super::conflict("another roadmap has or had that slug"));
     }
     if let Some(r) = existing.as_ref().filter(|r| r.slug != slug) {
-        sqlx::query("DELETE FROM public_roadmap_slugs WHERE slug = $1 AND roadmap_id = $2")
-            .bind(&slug)
-            .bind(r.id)
-            .execute(tx.conn())
-            .await?;
-        sqlx::query("INSERT INTO public_roadmap_slugs (roadmap_id, slug) VALUES ($1, $2)")
-            .bind(r.id)
-            .bind(&r.slug)
-            .execute(tx.conn())
-            .await?;
+        keep_earlier_slug(&mut tx, r, &slug).await?;
     }
     let (row, event): (roadmaps::Model, &str) = if let Some(r) = &existing {
         let row = sqlx::query_as(
@@ -763,6 +783,17 @@ async fn move_item(
     format::json(item_view(&row))
 }
 
+/// Take an item out of every list; its row and public id are kept (RE-8).
+pub(crate) async fn remove_item(tx: &mut crate::db::Tx, i: &items::Model) -> Result<()> {
+    sqlx::query(
+        "UPDATE public_roadmap_items SET deleted_at = now(), updated_at = now() WHERE id = $1",
+    )
+    .bind(i.id)
+    .execute(tx.conn())
+    .await?;
+    Ok(())
+}
+
 /// `POST /api/plans/{pid}/roadmap/items/{ipid}/delete`
 #[debug_handler]
 async fn delete_item(
@@ -774,12 +805,7 @@ async fn delete_item(
     let mut tx = crate::db::begin(&ctx).await?;
     let r = roadmap_for_write(&mut tx, plan.pid).await?;
     let i = find_live_item(&mut tx, r.id, &ipid).await?;
-    sqlx::query(
-        "UPDATE public_roadmap_items SET deleted_at = now(), updated_at = now() WHERE id = $1",
-    )
-    .bind(i.id)
-    .execute(tx.conn())
-    .await?;
+    remove_item(&mut tx, &i).await?;
     AuditModel::record_on(
         tx.conn(),
         plan.pid,
@@ -799,18 +825,33 @@ async fn delete_item(
 pub(crate) struct TranslationPayload(BTreeMap<String, Value>);
 
 /// Merge `body` (field to value; `null` or `""` removes that field's translation) into `stored` for `lang`.
-fn merged_translations(
+pub(crate) fn merged_translations(
     stored: &Value,
     lang: &str,
     fields: &[&str],
     sources: &BTreeMap<&str, Value>,
     body: &BTreeMap<String, Value>,
 ) -> std::result::Result<Value, Vec<String>> {
+    let mut all = stored.as_object().cloned().unwrap_or_default();
+    merge_language(&mut all, lang, fields, sources, sources, body)?;
+    Ok(Value::Object(all))
+}
+
+/// Put one language's changed fields into a record's stored translations, or say what is wrong and change nothing.
+/// `sources` are the texts the translations must fit, `made_from` the texts they were made from: one made from another
+/// text than the record has reads as needing review.
+pub(crate) fn merge_language(
+    all: &mut serde_json::Map<String, Value>,
+    lang: &str,
+    fields: &[&str],
+    sources: &BTreeMap<&str, Value>,
+    made_from: &BTreeMap<&str, Value>,
+    body: &BTreeMap<String, Value>,
+) -> std::result::Result<(), Vec<String>> {
     let mut problems = Vec::new();
     if !crate::issues::is_language_code(lang) {
         problems.push(format!("`{lang}` is not a language code"));
     }
-    let mut all = stored.as_object().cloned().unwrap_or_default();
     let mut mine = all
         .get(lang)
         .and_then(Value::as_object)
@@ -823,11 +864,11 @@ fn merged_translations(
             continue;
         }
         let source = sources.get(field.as_str()).cloned().unwrap_or(Value::Null);
-        match rules::translation_problem(fields, field, &source, value) {
-            Some(p) => problems.push(p),
-            None => {
-                mine.insert(field.clone(), rules::stored_translation(&source, value));
-            }
+        if let Some(p) = rules::translation_problem(fields, field, &source, value) {
+            problems.push(p);
+        } else {
+            let from = made_from.get(field.as_str()).unwrap_or(&source);
+            mine.insert(field.clone(), rules::stored_translation(from, value));
         }
     }
     if !problems.is_empty() {
@@ -838,7 +879,7 @@ fn merged_translations(
     } else {
         all.insert(lang.to_string(), Value::Object(mine));
     }
-    Ok(Value::Object(all))
+    Ok(())
 }
 
 /// `PUT /api/plans/{pid}/roadmap/translations/{lang}` — body: field to text (`title`, `vision`,

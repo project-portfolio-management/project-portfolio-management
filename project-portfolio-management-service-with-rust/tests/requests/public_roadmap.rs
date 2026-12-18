@@ -652,3 +652,250 @@ async fn a_familys_editors_choose_its_colour() {
     })
     .await;
 }
+
+/// The ids of the roadmap's items in a placement, in page order.
+fn placed(roadmap: &Value, placement: &Value) -> Vec<String> {
+    roadmap["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|i| &i["placement"] == placement)
+        .map(|i| i["pid"].as_str().unwrap().to_string())
+        .collect()
+}
+
+/// An item's fields as an editor first saw them, as a removal sends them.
+fn seen(item: &Value) -> Value {
+    let mut base = serde_json::Map::new();
+    for f in [
+        "title",
+        "description",
+        "expected_outcome",
+        "phase",
+        "tags",
+        "organization_pids",
+        "details",
+        "placement",
+        "translations",
+    ] {
+        base.insert(f.to_string(), item[f].clone());
+    }
+    Value::Object(base)
+}
+
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (DB_URL); run with `cargo test -- --ignored`"]
+async fn a_change_set_orders_and_removes_items_and_names_a_colleagues_move() {
+    request::<App, _, _>(|request, _ctx| async move {
+        let tag = uuid::Uuid::new_v4().simple().to_string()[..6].to_string();
+        let product = plan(&request, "Product", &format!("Maternity {tag}")).await;
+        let url = format!("/api/plans/{product}/roadmap");
+        let publish = format!("{url}/publish");
+        request.put(&url).json(&json!({ "title": format!("Maternity {tag}") })).await.assert_status_ok();
+        let mut made = Vec::new();
+        for (title, placement) in [("A", "now"), ("B", "now"), ("C", "now"), ("D", "next")] {
+            let i: Value = request.post(&format!("{url}/items"))
+                .json(&json!({ "title": title, "placement": placement, "tags": ["Carers"] })).await.json();
+            made.push(i);
+        }
+        let id = |n: usize| made[n]["pid"].as_str().unwrap().to_string();
+        let (a, b, c, d) = (id(0), id(1), id(2), id(3));
+
+        // B is removed, C leaves Now for the front of Next, and one line per placement says so.
+        let set = json!({
+            "removed": [{ "pid": b, "base": seen(&made[1]) }],
+            "order": [
+                { "placement": "now", "base": [a, b, c], "value": [a] },
+                { "placement": "next", "base": [d], "value": [c, d] },
+            ],
+        });
+        let preview: Value = request.post(&format!("{publish}/preview")).json(&set).await.json();
+        assert_eq!(preview["would_publish"], true, "{preview}");
+        let subjects: Vec<&str> = preview["changes"].as_array().unwrap().iter().map(|c| c["subject"].as_str().unwrap()).collect();
+        assert_eq!(subjects, ["removed_item", "order", "order"]);
+        let r: Value = request.post(&publish).json(&set).await.json();
+        assert_eq!(r["applied"], preview["changes"]);
+        assert_eq!(placed(&r["roadmap"], &json!("now")), std::slice::from_ref(&a));
+        assert_eq!(placed(&r["roadmap"], &json!("next")), [c.clone(), d.clone()]);
+        assert_eq!(r["roadmap"]["items"].as_array().unwrap().len(), 3);
+        // Sent again, it is already done.
+        let again: Value = request.post(&publish).json(&set).await.json();
+        assert_eq!(again["applied"], json!([]));
+        let audit: Value = request.get(&format!("/api/plans/{product}/audit")).await.json();
+        let count = |action: &str| audit.as_array().unwrap().iter().filter(|e| e["action"] == action).count();
+        assert_eq!(count("public_roadmap_item_removed"), 1);
+        assert_eq!(count("public_roadmap_order_changed"), 2);
+
+        // A colleague moves D to the front meanwhile: the order is a conflict that names the placement.
+        request.post(&format!("{url}/items/{d}/move")).json(&json!({ "placement": "next", "index": 0 })).await.assert_status_ok();
+        let refused = request.post(&publish).json(&json!({
+            "roadmap": { "vision": { "base": null, "value": "Not written" } },
+            "order": [{ "placement": "next", "base": [c, d], "value": [] }, { "placement": "later", "base": [], "value": [c, d] }],
+        })).await;
+        assert_eq!(refused.status_code(), StatusCode::CONFLICT);
+        let body: Value = refused.json();
+        assert_eq!(body["conflicts"].as_array().unwrap().len(), 1);
+        assert_eq!(body["conflicts"][0]["subject"], "order");
+        assert_eq!(body["conflicts"][0]["placement"], "next");
+        assert_eq!(body["conflicts"][0]["current"], json!([d, c]));
+        // And a colleague's edit to an item being removed is a conflict naming the field.
+        request.put(&format!("{url}/items/{d}")).json(&json!({ "title": "D, reworded" })).await.assert_status_ok();
+        let refused = request.post(&publish).json(&json!({ "removed": [{ "pid": d, "base": seen(&made[3]) }] })).await;
+        assert_eq!(refused.status_code(), StatusCode::CONFLICT);
+        let body: Value = refused.json();
+        assert_eq!(body["conflicts"][0]["field"], "title");
+        assert_eq!(body["conflicts"][0]["current"], "D, reworded");
+        // So is a colleague's translation of it.
+        let first: Value = request.get(&url).await.json();
+        let of = |r: &Value, id: &str| r["items"].as_array().unwrap().iter().find(|i| i["pid"] == id).unwrap().clone();
+        request.put(&format!("{url}/items/{d}/translations/cy")).json(&json!({ "title": "D yn Gymraeg" })).await.assert_status_ok();
+        let refused = request.post(&publish).json(&json!({ "removed": [{ "pid": d, "base": seen(&of(&first, &d)) }] })).await;
+        assert_eq!(refused.status_code(), StatusCode::CONFLICT);
+        assert_eq!(refused.json::<Value>()["conflicts"][0]["field"], "translations");
+        // A lead takes A from Now to Next, while a colleague has moved it to Later: the conflict names the item.
+        let take = json!({ "order": [{ "placement": "now", "base": [a], "value": [] },
+                                     { "placement": "next", "base": [d, c], "value": [d, c, a] }] });
+        request.post(&format!("{url}/items/{a}/move")).json(&json!({ "placement": "later", "index": 0 })).await.assert_status_ok();
+        let refused = request.post(&publish).json(&take).await;
+        assert_eq!(refused.status_code(), StatusCode::CONFLICT);
+        let body: Value = refused.json();
+        assert_eq!(body["conflicts"], json!([{ "subject": "item", "item": a, "field": "placement", "gone": false,
+                                              "base": "now", "value": "next", "current": "later" }]));
+        request.post(&format!("{url}/items/{a}/move")).json(&json!({ "placement": "now", "index": 0 })).await.assert_status_ok();
+        let r: Value = request.get(&url).await.json();
+        assert_eq!(r["vision"], Value::Null, "nothing written");
+        assert_eq!(r["items"].as_array().unwrap().len(), 3);
+
+        // The same when the colleague removed the item.
+        let e: Value = request.post(&format!("{url}/items")).json(&json!({ "title": "E", "placement": "later" })).await.json();
+        let e = e["pid"].as_str().unwrap().to_string();
+        request.post(&format!("{url}/items/{e}/delete")).await.assert_status_ok();
+        let refused = request.post(&publish).json(&json!({ "order": [{ "placement": "later", "base": [e], "value": [] },
+            { "placement": "next", "base": [d, c], "value": [d, c, e] }] })).await;
+        assert_eq!(refused.status_code(), StatusCode::CONFLICT);
+        assert_eq!(refused.json::<Value>()["conflicts"][0]["gone"], true);
+
+        // Orders that lose an item, repeat one or bring one from a placement not named, and other bad sets.
+        for bad in [
+            json!({ "order": [{ "placement": "next", "base": [d, c], "value": [d] }] }),
+            json!({ "order": [{ "placement": "next", "base": [d, c], "value": [d, c, c] }] }),
+            json!({ "order": [{ "placement": "next", "base": [d, c], "value": [d, c, a] }] }),
+            json!({ "order": [{ "placement": "soon", "base": [], "value": [] }] }),
+            json!({ "order": [{ "placement": "next", "base": [d, c], "value": [c, d] }, { "placement": "next", "base": [d, c], "value": [c, d] }] }),
+            json!({ "order": [{ "placement": "next", "base": [d, c], "value": [c, d] }],
+                    "items": [{ "pid": a, "fields": { "placement": { "base": "now", "value": "later" } } }] }),
+            json!({ "removed": [{ "pid": a, "base": { "title": "A" } }] }),
+            json!({ "removed": [{ "pid": a, "base": seen(&made[0]) }],
+                    "items": [{ "pid": a, "fields": { "title": { "base": "A", "value": "AA" } } }] }),
+        ] {
+            let r = request.post(&publish).json(&bad).await;
+            assert_eq!(r.status_code(), StatusCode::UNPROCESSABLE_ENTITY, "{bad}");
+        }
+        let r: Value = request.get(&url).await.json();
+        assert_eq!(placed(&r, &json!("next")), [d, c], "nothing moved");
+        assert_eq!(placed(&r, &json!("now")), [a]);
+    })
+    .await;
+}
+
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (DB_URL); run with `cargo test -- --ignored`"]
+async fn a_change_set_translates_and_changes_the_address() {
+    request::<App, _, _>(|request, _ctx| async move {
+        let tag = uuid::Uuid::new_v4().simple().to_string()[..6].to_string();
+        let product = plan(&request, "Product", &format!("Vaccines {tag}")).await;
+        let url = format!("/api/plans/{product}/roadmap");
+        let publish = format!("{url}/publish");
+        request.put(&url).json(&json!({ "title": "Vaccines", "slug": format!("vaccines-{tag}") })).await.assert_status_ok();
+        let item: Value = request.post(&format!("{url}/items"))
+            .json(&json!({ "title": "Book online", "placement": "now", "tags": ["Carers"] })).await.json();
+        let ipid = item["pid"].as_str().unwrap().to_string();
+
+        // A title and its translation in one set: the translation is made from the new title, so it needs no review.
+        let set = json!({
+            "roadmap": { "slug": { "base": format!("vaccines-{tag}"), "value": format!("jabs-{tag}") } },
+            "translations": { "cy": { "title": { "base": null, "value": " Brechlynnau ", "source": "Vaccines" } } },
+            "items": [{ "pid": ipid, "fields": { "title": { "base": "Book online", "value": "Book any vaccine" } },
+                        "translations": { "cy": { "title": { "base": null, "value": "Trefnu brechlyn", "source": "Book any vaccine" },
+                                                  "tags": { "base": null, "value": ["Gofalwyr"], "source": ["Carers"] } } } }],
+        });
+        let r: Value = request.post(&publish).json(&set).await.json();
+        let r = &r["roadmap"];
+        assert_eq!(r["slug"], format!("jabs-{tag}"));
+        assert_eq!(r["translations"]["cy"]["title"], json!({ "value": "Brechlynnau", "needs_review": false }));
+        assert_eq!(r["items"][0]["translations"]["cy"]["title"], json!({ "value": "Trefnu brechlyn", "needs_review": false }));
+        assert_eq!(r["items"][0]["translations"]["cy"]["tags"]["value"], json!(["Gofalwyr"]));
+
+        // The earlier address stays this roadmap's: no other roadmap may take it through a change set.
+        let other = plan(&request, "Product", &format!("Other vaccines {tag}")).await;
+        let other_url = format!("/api/plans/{other}/roadmap");
+        request.put(&other_url).json(&json!({ "title": "Other", "slug": format!("other-{tag}") })).await.assert_status_ok();
+        for taken in ["vaccines", "jabs"] {
+            let refused = request.post(&format!("{other_url}/publish"))
+                .json(&json!({ "roadmap": { "slug": { "base": format!("other-{tag}"), "value": format!("{taken}-{tag}") } } })).await;
+            assert_eq!(refused.status_code(), StatusCode::CONFLICT, "{taken}");
+            assert_eq!(refused.json::<Value>()["conflicts"][0]["taken"], true);
+        }
+        // And this one may take its own back.
+        let back = json!({ "roadmap": { "slug": { "base": format!("jabs-{tag}"), "value": format!("vaccines-{tag}") } } });
+        request.post(&publish).json(&back).await.assert_status_ok();
+
+        // The source changes: the translation needs review, and sending it unchanged says it still holds.
+        let t = |base: Value, value: Value, source: &str| json!({ "items": [{ "pid": ipid, "translations": { "cy": { "title": { "base": base, "value": value, "source": source } } } }] });
+        request.put(&format!("{url}/items/{ipid}")).json(&json!({ "title": "Book every vaccine" })).await.assert_status_ok();
+        let r: Value = request.post(&publish).json(&t(json!("Trefnu brechlyn"), json!("Trefnu brechlyn"), "Book every vaccine")).await.json();
+        assert_eq!(r["applied"].as_array().unwrap().len(), 1);
+        assert_eq!(r["roadmap"]["items"][0]["translations"]["cy"]["title"]["needs_review"], false);
+        // Changed by someone else meanwhile: a conflict naming the language.
+        let refused = request.post(&publish).json(&t(json!("Hen destun"), json!("Testun arall"), "Book every vaccine")).await;
+        assert_eq!(refused.status_code(), StatusCode::CONFLICT);
+        let body: Value = refused.json();
+        assert_eq!(body["conflicts"][0]["language"], "cy");
+        assert_eq!(body["conflicts"][0]["current"], "Trefnu brechlyn");
+        // Made from a text the item no longer has: kept, and said to need review. Saying so again changes nothing.
+        let old = t(json!("Trefnu brechlyn"), json!("Trefnu pob brechlyn"), "Book any vaccine");
+        let r: Value = request.post(&publish).json(&old).await.json();
+        assert_eq!(r["applied"][0]["needs_review"], true);
+        assert_eq!(r["roadmap"]["items"][0]["translations"]["cy"]["title"],
+                   json!({ "value": "Trefnu pob brechlyn", "needs_review": true }));
+        let r: Value = request.post(&publish).json(&old).await.json();
+        assert_eq!(r["applied"], json!([]));
+        // A translation hidden because its source was cleared is no conflict when the field is written anew.
+        request.put(&format!("{url}/items/{ipid}")).json(&json!({ "description": "Old" })).await.assert_status_ok();
+        request.put(&format!("{url}/items/{ipid}/translations/cy")).json(&json!({ "description": "Hen" })).await.assert_status_ok();
+        request.put(&format!("{url}/items/{ipid}")).json(&json!({ "description": "" })).await.assert_status_ok();
+        let r: Value = request.post(&publish).json(&json!({ "items": [{ "pid": ipid,
+            "fields": { "description": { "base": null, "value": "New" } },
+            "translations": { "cy": { "description": { "base": null, "value": "Newydd", "source": "New" } } } }] })).await.json();
+        assert_eq!(r["roadmap"]["items"][0]["translations"]["cy"]["description"],
+                   json!({ "value": "Newydd", "needs_review": false }));
+        // Someone adds a tag meanwhile: the one translated tag no longer fits, and the conflict gives both lists.
+        request.put(&format!("{url}/items/{ipid}")).json(&json!({ "tags": ["Carers", "Patients"] })).await.assert_status_ok();
+        let refused = request.post(&publish).json(&json!({ "items": [{ "pid": ipid, "translations": { "cy": {
+            "tags": { "base": ["Gofalwyr"], "value": ["Cynhalwyr"], "source": ["Carers"] } } } }] })).await;
+        assert_eq!(refused.status_code(), StatusCode::CONFLICT);
+        let body: Value = refused.json();
+        assert_eq!(body["conflicts"][0]["language"], "cy");
+        assert_eq!(body["conflicts"][0]["source"], json!(["Carers"]));
+        assert_eq!(body["conflicts"][0]["current_source"], json!(["Carers", "Patients"]));
+        request.put(&format!("{url}/items/{ipid}")).json(&json!({ "tags": ["Carers"] })).await.assert_status_ok();
+        // An empty value removes it; a bad language, field or shape refuses the set.
+        let r: Value = request.post(&publish).json(&t(json!("Trefnu pob brechlyn"), json!(""), "")).await.json();
+        assert!(r["roadmap"]["items"][0]["translations"]["cy"].get("title").is_none());
+        for bad in [
+            json!({ "translations": { "Welsh": { "title": { "base": null, "value": "Teitl", "source": "Vaccines" } } } }),
+            json!({ "translations": { "fr": { "title": { "base": null, "value": "Vaccins" } } } }),
+            json!({ "translations": { "cy": { "slug": { "base": null, "value": "teitl" } } } }),
+            json!({ "translations": { "cy": { "vision": { "base": null, "value": "Dim ffynhonnell" } } } }),
+            json!({ "items": [{ "pid": ipid, "translations": { "cy": { "tags": { "base": ["Gofalwyr"], "value": ["Un", "Dau"], "source": ["Carers"] } } } }] }),
+            json!({ "roadmap": { "slug": { "base": format!("vaccines-{tag}"), "value": "Not A Slug" } } }),
+            json!({ "roadmap": { "slug": { "base": format!("vaccines-{tag}"), "value": null } } }),
+        ] {
+            let r = request.post(&publish).json(&bad).await;
+            assert_eq!(r.status_code(), StatusCode::UNPROCESSABLE_ENTITY, "{bad}");
+        }
+    })
+    .await;
+}

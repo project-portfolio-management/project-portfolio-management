@@ -5202,12 +5202,15 @@ code as read.
   end the app. Both pass here, so the cause is not known. **Acceptance:** the test waits until the appearance has changed, or says that the
   simulator refused it, and CI's iOS job passes three times running. The contrast it checks is not weakened.
   Changed 2026-12-18: the test names the app's appearance with a Debug launch argument, so the device's setting is not needed. Open until CI has
-  passed three times; that the app follows the device's setting is no longer tested.
+  passed three times; that the app follows the device's setting is no longer tested. Passed once, in run 50390087065.
 - [ ] **AG-30 (S, iOS, CI) — The accessibility audit fails now and then on CI's runner, differently each time** (2026-12-18, beside AG-28).
   Run 50380613658: "Audit failed to complete in time" (the new plan form, scrolled, largest text); the simulator did not end the app (the plan
   screen); a contrast finding on the sign-in text half scrolled under the navigation bar (largest text). Run 50346116378: "Text clipped" with no
   element. All pass here, on the same Xcode and device. A failed run now keeps its result bundle, with screenshots. **Acceptance:** the cause of each is
   known, and the iOS job passes three times running with no finding ignored that the app could cause.
+  Changed 2026-12-18: the recording of run 50390087065 shows that one check changes the text size while another measures contrast, so contrast is
+  measured first, on its own. What iOS blurs under the navigation bar is scrolled clear and measured again, not ignored. The causes of the
+  time-out, of the app that did not end and of "Text clipped" are not known. Open until CI has passed three times.
 - [x] **AG-29 (S, iOS) — A move refused after its sheet is closed is never said** (found by a review of AG-27). Cancel works while the move is
   being sent; the refusal is drawn only in the sheet, and opening the sheet again clears it. Android shows it when the plan is next opened.
   **Acceptance:** the plan screen says it, brought into view, with a test for each app; the stub service refuses one move for that.

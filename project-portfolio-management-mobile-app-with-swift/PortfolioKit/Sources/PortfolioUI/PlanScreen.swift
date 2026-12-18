@@ -38,27 +38,37 @@ struct PlanScreen: View {
         }
         // Cancel works while a move is being sent, so its refusal can come with no sheet to say it in.
         .onChange(of: model.moveRefusals) { scroller.bring("refusal", animated: !reduceMotion) }
-        .onChange(of: moving) { closed, open in
-            guard open == nil, let closed else { return }
-            model.forgetRefusal(of: closed)
-            if model.refused != nil { scroller.bring("refusal", animated: !reduceMotion) }
+        .onChange(of: moving) {
+            if moving == nil, !model.refusals.isEmpty { scroller.bring("refusal", animated: !reduceMotion) }
         }
         }
         .navigationTitle(model.ref.name)
         .inlineTitle()
         .task { await model.load() }
         .refreshable { await model.load() }
-        .sheet(item: $moving) { task in
+        .sheet(item: Binding { moving } set: { if $0 == nil { closeSheet() } else { moving = $0 } }) { task in
             // A move that ends after its sheet was closed must not close the sheet of another task.
-            MoveTaskSheet(task: task, model: model) { if moving?.pid == task.pid { moving = nil } }
+            MoveTaskSheet(task: task, model: model) { if moving?.pid == task.pid { closeSheet() } }
         }
+    }
+
+    /// What the sheet said of its task is forgotten first, or the plan would say it, and VoiceOver read it, once more.
+    private func closeSheet() {
+        if let moving { model.forgetRefusal(of: moving) }
+        moving = nil
     }
 
     /// MA-3: why a task was not moved, when its sheet is no longer there to say it.
     @ViewBuilder private var refusal: some View {
-        if moving == nil, let task = model.refused, let error = model.moveError {
-            LilyAlert(kind: .error, heading: Copy.moveFailed.text, message: "\(task.title): \(error.message)")
-                .id("refusal")
+        if moving == nil, !model.refusals.isEmpty {
+            VStack(alignment: .leading, spacing: 8) {
+                ForEach(model.refusals) { refusal in
+                    LilyAlert(
+                        kind: .error, heading: Copy.moveFailed.text,
+                        message: "\(refusal.task.title): \(refusal.error.message)")
+                }
+            }
+            .id("refusal")
         }
     }
 
@@ -160,7 +170,7 @@ struct MoveTaskSheet: View {
         NavigationStack {
             ScrollViewReader { scroller in
             List {
-                if model.refused?.pid == task.pid, let error = model.moveError {
+                if let error = model.refusal(of: task) {
                     Section { LilyAlert(kind: .error, heading: Copy.moveFailed.text, message: error.message) }
                         .id("failure")
                 }

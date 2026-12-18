@@ -88,7 +88,8 @@ HTTPS is required for the service and the issuer, except for those same developm
 
 A failed move leaves the task in the status it had. Whatever is refused, the message is brought into view: it is above what was
 pressed, so on a long form or list it would otherwise be off the screen. A move refused after its sheet or dialog was closed is
-said on the plan screen, above the tasks; on iOS it names the task.
+said on the plan screen, above the tasks. On iOS it names the task, and several can be said at once; if the person has left the
+plan by then, only Android says it, when the plan is next opened (AG-31).
 
 A plan's `422` today carries its problems joined by `"; "` in `detail`, with no per-field `errors` member, so an app
 splits the text and places a problem beside a field only when the message starts with that field's name. An app uses

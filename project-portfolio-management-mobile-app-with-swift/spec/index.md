@@ -132,7 +132,7 @@ label of a locked field in the Xcode UI tests and the accessibility audit.
 
 In a Debug build the launch argument `-stub` runs the app on `PortfolioStub` (fixture plans and tasks, in memory, at
 `http://127.0.0.1:5150`, without signing in); `-stub-server-screen` with it starts at the server screen and
-`-stub-sign-in-screen` at the sign-in screen; `-stub-light` and `-stub-dark` set the appearance whatever the device's is. A
+`-stub-sign-in-screen` at the sign-in screen; `-stub-light` and `-stub-dark` set the appearance whatever the device's is; `-stub-refuse-moves-late` holds a move until a test says that it is refused. A
 Release build ignores them all. The stub answers `422` for a blank name, `409` for a name already used and `404` for an unknown plan or task,
 and adds an unknown field to every record.
 

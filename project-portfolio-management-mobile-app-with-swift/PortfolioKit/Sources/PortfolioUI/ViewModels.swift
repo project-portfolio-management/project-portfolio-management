@@ -163,14 +163,20 @@ public final class PlanViewModel {
         public var truncated: Bool
     }
 
+    /// A task that was not moved, and why.
+    public struct Refusal: Sendable, Equatable, Identifiable {
+        public var task: PlanTask
+        public var error: ErrorPresentation
+        public var id: String { task.pid }
+    }
+
     public let ref: PlanRef
     public private(set) var state: Loadable<Content> = .loading
     /// The task being moved, while its move runs.
     public private(set) var moving: String?
-    /// Why the last move failed; the task kept its status.
-    public private(set) var moveError: ErrorPresentation?
-    /// The task whose move failed, while `moveError` says why. Its sheet may have been closed by then, or another opened.
-    public private(set) var refused: PlanTask?
+    /// The moves that failed, at most one for each task, until each is forgotten; the task kept its status. A task's sheet
+    /// may have been closed by then, or another's opened.
+    public private(set) var refusals: [Refusal] = []
     /// Counts refused moves, so the same refusal twice is brought into view twice.
     public private(set) var moveRefusals = 0
     @ObservationIgnored private let app: AppModel
@@ -212,8 +218,7 @@ public final class PlanViewModel {
         let session = app.sessionID
         if task.status == status { return true }
         moving = task.pid
-        moveError = nil
-        refused = nil
+        forgetRefusal(of: task)
         defer { moving = nil }
         do {
             let moved = try await client.moveTask(planPID: ref.pid, taskPID: task.pid, to: status)
@@ -226,8 +231,8 @@ public final class PlanViewModel {
             return true
         } catch {
             if session != app.sessionID || app.handle(error) { return false }
-            moveError = ErrorPresentation.of(error, subject: .task) ?? ServerViewModel.unreachable
-            refused = task
+            let why = ErrorPresentation.of(error, subject: .task) ?? ServerViewModel.unreachable
+            refusals.append(Refusal(task: task, error: why))
             moveRefusals += 1
             return false
         }
@@ -235,9 +240,12 @@ public final class PlanViewModel {
 
     /// Forgets why `task` was not moved, once it was said in the task's own sheet, or the person tries again.
     public func forgetRefusal(of task: PlanTask) {
-        guard refused?.pid == task.pid else { return }
-        moveError = nil
-        refused = nil
+        refusals.removeAll { $0.task.pid == task.pid }
+    }
+
+    /// Why `task` was not moved.
+    public func refusal(of task: PlanTask) -> ErrorPresentation? {
+        refusals.first { $0.task.pid == task.pid }?.error
     }
 }
 

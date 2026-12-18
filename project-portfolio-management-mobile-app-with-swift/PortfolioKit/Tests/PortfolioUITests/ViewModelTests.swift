@@ -63,7 +63,7 @@ import Testing
         #expect(await model.move(content.tasks[0], to: .inReview))
         guard case .loaded(let after) = model.state else { Issue.record("not loaded"); return }
         #expect(after.tasks[0].status == .inReview)
-        #expect(model.moveError == nil)
+        #expect(model.refusals.isEmpty)
     }
 
     @Test func aStalePlanLoadDoesNotOverwriteACompletedMove() async throws {
@@ -117,7 +117,7 @@ import Testing
         guard case .loaded(let before) = model.state else { Issue.record("not loaded"); return }
         #expect(await model.move(before.tasks[0], to: .done) == false)
         #expect(model.state == .loaded(before))
-        #expect(model.moveError != nil)
+        #expect(model.refusals.count == 1)
         #expect(model.moving == nil)
     }
 
@@ -128,16 +128,23 @@ import Testing
         await model.load()
         guard case .loaded(let content) = model.state else { Issue.record("not loaded"); return }
         let move = Task { await model.move(content.tasks[0], to: .done) }
-        while await stub.service.received.last?.method != .patch { await Task.yield() }
-        #expect(model.refused == nil)
+        while await stub.service.holdsAMove == false { await Task.yield() }
+        #expect(model.refusals.isEmpty)
         await stub.service.refuseHeldMove()
         #expect(await move.value == false)
-        #expect(model.refused == content.tasks[0])
+        #expect(model.refusals.map(\.task) == [content.tasks[0]])
+        #expect(model.refusal(of: content.tasks[1]) == nil)
+        // The person has gone on to another task, whose move is refused too: neither takes the place of the other.
+        let next = Task { await model.move(content.tasks[1], to: .done) }
+        while model.moving != content.tasks[1].pid { await Task.yield() }
+        while await stub.service.holdsAMove == false { await Task.yield() }
+        await stub.service.refuseHeldMove()
+        #expect(await next.value == false)
+        #expect(model.refusals.map(\.task) == [content.tasks[0], content.tasks[1]])
         model.forgetRefusal(of: content.tasks[1])
-        #expect(model.moveError != nil)
+        #expect(model.refusals.map(\.task) == [content.tasks[0]])
         model.forgetRefusal(of: content.tasks[0])
-        #expect(model.moveError == nil)
-        #expect(model.refused == nil)
+        #expect(model.refusals.isEmpty)
     }
 
     @Test func aMoveWithNoNetworkLeavesTheTaskAsItWas() async {
@@ -151,7 +158,7 @@ import Testing
         guard case .loaded(let before) = model.state else { Issue.record("not loaded"); return }
         #expect(await model.move(before.tasks[1], to: .done) == false)
         #expect(model.state == .loaded(before))
-        #expect(model.moveError?.canRetry == true)
+        #expect(model.refusals.first?.error.canRetry == true)
     }
 
     /// AU-19: a save that finishes after the form was left opens nothing.

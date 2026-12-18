@@ -69,6 +69,8 @@ public actor StubService {
         }
     }
 
+    public var holdsAMove: Bool { held != nil }
+
     public func refuseHeldMove() {
         held?.resume()
         held = nil

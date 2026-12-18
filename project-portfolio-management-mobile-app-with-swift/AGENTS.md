@@ -60,7 +60,7 @@ and the UI tests when this directory changes (`.github/workflows/mobile.yml`, AG
 - A failed move must leave the task's status alone: `PlanViewModel.move` changes the row only from the service's answer.
 - The issuer check is exact string equality; do not normalise a trailing slash away.
 - A development address on iOS is loopback only; `10.0.2.2` is the Android emulator's and is refused here (spec S-4).
-- Launch arguments `-stub`, `-stub-server-screen`, `-stub-sign-in-screen`, `-stub-light` and `-stub-dark` work only in Debug builds.
+- Launch arguments `-stub`, `-stub-server-screen`, `-stub-sign-in-screen`, `-stub-light`, `-stub-dark` and `-stub-refuse-moves-late` work only in Debug builds.
 - Lily's `RecordListItem` and `Tag` join their spoken parts with line breaks; a UI test matches a label with `CONTAINS`.
 - A wrapping `TextField(axis: .vertical)` is a text view to XCUITest; find it by identifier with `app.field(_:)`.
 - An accessibility audit issue may be ignored only in `AccessibilityAuditTests.isIgnored`, with its reason; the list may

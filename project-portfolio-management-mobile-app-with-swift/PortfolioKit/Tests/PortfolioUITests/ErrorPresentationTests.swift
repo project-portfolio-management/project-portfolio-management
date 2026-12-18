@@ -84,7 +84,7 @@ func readyApp(_ transport: any HTTPTransport, url: URL = AppEnvironment.stubURL)
         await model.load()
         guard case .loaded(let content) = model.state else { Issue.record("not loaded"); return }
         #expect(await model.move(content.tasks[0], to: .done) == false)
-        #expect(model.moveError == ErrorPresentation(heading: Copy.moveFailed.text, message: reason, canRetry: false))
+        #expect(model.refusals.first?.error == ErrorPresentation(heading: Copy.moveFailed.text, message: reason, canRetry: false))
     }
 
     @Test func anyOtherAnswerNamesItsStatus() async {

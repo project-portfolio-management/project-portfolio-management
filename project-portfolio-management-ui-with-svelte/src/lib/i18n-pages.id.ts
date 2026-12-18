@@ -9981,6 +9981,21 @@ export const PAGES_ID: Record<PageKey, string> = {
     "Anda telah mengetik perubahan yang belum disimpan atau dikumpulkan. Simpan atau kembalikan dahulu.",
   "p.product_roadmap.lang_held":
     "Yang Anda ketik adalah untuk “{lang}”. Untuk menyimpannya, kembalikan kode bahasa ke {lang}. Untuk mengganti bahasa, kembalikan dahulu teksnya seperti semula.",
+  "p.product_roadmap.placements_say":
+    "Penempatan menunjukkan apa yang datang sekarang, berikutnya, dan nanti. Tidak ada tanggal di dalamnya, dan urutan di setiap penempatan adalah urutan baca, bukan prioritas.",
+  "p.product_roadmap.publish_nothing_placed":
+    "Tidak ada item yang ditempatkan, jadi pembaca tidak akan melihat satu pun.",
+  "p.product_roadmap.publish_pending_too":
+    "Saat ini tidak publik, dan perubahan Anda yang tertunda ikut diterbitkan.",
+  "p.product_roadmap.reviewed_failed":
+    "Diterbitkan, tetapi tidak ditandai sudah ditinjau. Tandai peninjauannya secara terpisah.",
+  "p.product_roadmap.overtaken":
+    "{field}: sementara itu orang lain menyimpan “{value}”. Teks Anda masih ada di kotak; menyimpannya akan menggantikan teks tersebut.",
+  "p.product_roadmap.not_reread":
+    "Perubahan Anda tersimpan, tetapi halaman tidak dapat dibaca ulang. Muat ulang sebelum mengubah hal lain.",
+  "p.product_roadmap.typed_gone":
+    "Terjemahan yang Anda ketik untuk “{title}” dibuang karena item itu sudah atau akan dihapus.",
+  "p.product_roadmap.reload": "Muat ulang peta jalan",
   "p.product_roadmap.gather_always":
     "Peta jalan ini sudah diterbitkan, jadi setiap perubahan kecuali peninjauan dikumpulkan di sini sampai Anda menerbitkannya.",
   "p.product_roadmap.publish_ask":

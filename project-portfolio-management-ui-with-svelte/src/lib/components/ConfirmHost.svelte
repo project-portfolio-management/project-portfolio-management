@@ -26,6 +26,9 @@
   title={t("c.ConfirmHost.title")}
   description={confirmState.pending?.message}
 >
+  {#if confirmState.pending?.tick}
+    <label class="inline"><input type="checkbox" bind:checked={confirmState.pending.ticked} /> {confirmState.pending.tick}</label>
+  {/if}
   <div class="confirm-actions">
     <button class="button" type="button" bind:this={cancel} onclick={() => answerConfirm(false)}>{t("c.ConfirmHost.cancel")}</button>
     <button class="button danger" type="button" onclick={() => answerConfirm(true)}>{t("c.ConfirmHost.ok")}</button>

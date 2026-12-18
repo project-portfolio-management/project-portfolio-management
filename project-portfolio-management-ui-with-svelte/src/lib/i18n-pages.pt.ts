@@ -10051,6 +10051,21 @@ export const PAGES_PT: Record<PageKey, string> = {
     "Escreveu alterações que não estão guardadas nem recolhidas. Guarde-as ou desfaça-as primeiro.",
   "p.product_roadmap.lang_held":
     "O que escreveu é para “{lang}”. Para o guardar, reponha o código de idioma {lang}. Para mudar de idioma, reponha primeiro o texto como estava.",
+  "p.product_roadmap.placements_say":
+    "As posições dizem o que vem agora, a seguir e mais tarde. Não têm datas, e a ordem dentro de cada uma é a ordem de leitura, não uma prioridade.",
+  "p.product_roadmap.publish_nothing_placed":
+    "Nenhum item está posicionado, por isso os leitores não verão nenhum.",
+  "p.product_roadmap.publish_pending_too":
+    "Não está público agora, e as suas alterações pendentes são publicadas com ele.",
+  "p.product_roadmap.reviewed_failed":
+    "Publicado, mas não marcado como revisto. Marque-o como revisto em separado.",
+  "p.product_roadmap.overtaken":
+    "{field}: entretanto, outra pessoa guardou “{value}”. O seu texto continua no campo; guardá-lo substitui o outro.",
+  "p.product_roadmap.not_reread":
+    "A sua alteração foi guardada, mas não foi possível voltar a ler a página. Recarregue-a antes de alterar mais alguma coisa.",
+  "p.product_roadmap.typed_gone":
+    "A tradução que escreveu para “{title}” foi descartada, porque esse item foi ou vai ser removido.",
+  "p.product_roadmap.reload": "Recarregar o roteiro",
   "p.product_roadmap.gather_always":
     "Este roteiro está publicado, por isso cada alteração, exceto uma revisão, é recolhida aqui até a publicar.",
   "p.product_roadmap.publish_ask":

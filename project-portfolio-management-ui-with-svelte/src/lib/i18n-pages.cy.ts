@@ -9951,6 +9951,21 @@ export const PAGES_CY: Record<PageKey, string> = {
     "Rydych wedi teipio newidiadau nad ydynt wedi'u cadw na'u casglu. Cadwch nhw, neu rhowch nhw'n ôl, yn gyntaf.",
   "p.product_roadmap.lang_held":
     "Mae'r hyn a deipioch ar gyfer “{lang}”. I'w gadw, rhowch god yr iaith yn ôl i {lang}. I newid yr iaith, rhowch y testun yn ôl fel yr oedd yn gyntaf.",
+  "p.product_roadmap.placements_say":
+    "Mae'r lleoliadau'n dweud beth sy'n dod nawr, nesaf ac yn ddiweddarach. Nid oes dyddiadau ynddynt, a'r drefn ddarllen yw'r drefn o fewn pob un, nid blaenoriaeth.",
+  "p.product_roadmap.publish_nothing_placed":
+    "Nid oes eitem wedi'i lleoli, felly ni fydd darllenwyr yn gweld yr un.",
+  "p.product_roadmap.publish_pending_too":
+    "Nid yw'n gyhoeddus nawr, ac mae eich newidiadau sy'n aros yn mynd gydag ef.",
+  "p.product_roadmap.reviewed_failed":
+    "Cyhoeddwyd, ond heb ei nodi fel wedi'i adolygu. Nodwch ei fod wedi'i adolygu ar wahân.",
+  "p.product_roadmap.overtaken":
+    "{field}: cadwodd rhywun arall “{value}” yn y cyfamser. Mae eich testun yn y blwch o hyd; bydd ei gadw'n disodli eu testun nhw.",
+  "p.product_roadmap.not_reread":
+    "Cadwyd eich newid, ond nid oedd modd darllen y dudalen eto. Ail-lwythwch hi cyn newid dim byd arall.",
+  "p.product_roadmap.typed_gone":
+    "Collwyd y cyfieithiad a deipiwyd gennych ar gyfer “{title}”, gan fod yr eitem wedi'i thynnu neu ar fin cael ei thynnu.",
+  "p.product_roadmap.reload": "Ail-lwytho'r map ffordd",
   "p.product_roadmap.gather_always":
     "Mae'r map ffordd hwn wedi'i gyhoeddi, felly caiff pob newid heblaw adolygiad ei gasglu yma nes i chi ei gyhoeddi.",
   "p.product_roadmap.publish_ask":

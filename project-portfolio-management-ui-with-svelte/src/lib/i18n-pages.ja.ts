@@ -9779,6 +9779,21 @@ export const PAGES_JA: Record<PageKey, string> = {
     "入力した変更が、保存もまとめもされていません。先に保存するか、元に戻してください。",
   "p.product_roadmap.lang_held":
     "入力した内容は「{lang}」用です。保存するには、言語コードを {lang} に戻してください。言語を変更するには、先に文を元に戻してください。",
+  "p.product_roadmap.placements_say":
+    "配置は、今、次、その後に何が来るかを示します。日付は含まれず、各配置内の順序は読む順序であり、優先順位ではありません。",
+  "p.product_roadmap.publish_nothing_placed":
+    "配置された項目がないため、読者には何も表示されません。",
+  "p.product_roadmap.publish_pending_too":
+    "現在は公開されていません。保留中の変更も一緒に公開されます。",
+  "p.product_roadmap.reviewed_failed":
+    "公開しましたが、レビュー済みにはなっていません。レビュー済みの設定を別に行ってください。",
+  "p.product_roadmap.overtaken":
+    "{field}：その間に別の人が「{value}」を保存しました。入力した文はまだ欄に残っています。保存すると相手の文を置き換えます。",
+  "p.product_roadmap.not_reread":
+    "変更は保存されましたが、ページを読み直せませんでした。ほかの変更をする前に再読み込みしてください。",
+  "p.product_roadmap.typed_gone":
+    "「{title}」は削除済みか削除予定のため、入力した翻訳は破棄されました。",
+  "p.product_roadmap.reload": "ロードマップを再読み込み",
   "p.product_roadmap.gather_always":
     "このロードマップは公開されているため、レビューを除くすべての変更は、公開するまでここにまとめられます。",
   "p.product_roadmap.publish_ask":

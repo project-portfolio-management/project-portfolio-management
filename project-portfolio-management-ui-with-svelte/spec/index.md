@@ -3702,8 +3702,10 @@ first, every problem at once; each refusal is the catalogue's sentence by action
     until every conflict has a choice. An order that did not clash keeps its own base, so a later change to it is a
     conflict in its turn.
   - A gathered translation that no longer fits a text changed after it is dropped, and the page says so. Previewing,
-    publishing, settling and marking a review are refused while typed text is neither saved nor gathered, as they read the
-    page again. Text typed for one language holds back a change to another, and nothing is saved until it is settled which
+    publishing and settling are refused while typed text is neither saved nor gathered. A direct save or a review reads
+    the page again, and keeps what is typed in the other forms, and what was typed since in the form just sent (RE-40). When
+    someone else has meanwhile saved another value for a field whose typed text is kept, the page names the field and shows their value, and it names an item removed meanwhile
+    whose translation was being typed. After a write whose reread fails, the page says that the change was saved and offers to read it again. Leaving with typed text asks first. Text typed for one language holds back a change to another, and nothing is saved until it is settled which
     one it is for.
   - **Publishing to readers** (RE-36): before a set goes to a roadmap that is or becomes public, a question names the product
     and says that anyone can read the changes. Taking a roadmap off the reader asks nothing. A set gathered over an unpublished
@@ -3711,6 +3713,11 @@ first, every problem at once; each refusal is the catalogue's sentence by action
     the question, and the lead's value takes it off the reader again. A direct save refused with `roadmap_published` keeps what
     was typed, and the next try is gathered; where the page had no roadmap yet, it reads the colleague's, with what was typed over it.
     Gathering stays on while anything is pending, though the roadmap has been taken off the reader since.
+  - **Small aids** (RE-40, 2026-12-18): after an item is added the title takes the focus, in the same placement, so several
+    titles go in one after another, each last. The publish question also says when no item is placed, and, for a roadmap that is not
+    public now, that the pending changes go with it. It offers "Mark it reviewed today", never ticked to begin with; when the review then fails,
+    the page says so and the publish stands. The items say that placements carry no dates and that order is not priority.
+    Cancelling the question, by its button or Escape, gives focus back to the button that asked.
 - **Not built** in part l: translating an item's details; editing, moving or translating a gathered new item (drop it and
   add it again); organization names on pages other than `/organizations` and this one.
 

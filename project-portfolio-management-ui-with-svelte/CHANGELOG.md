@@ -9,6 +9,22 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Added — small aids on the roadmap page (RE-40, 2026-12-18)
+
+- Several titles can be added in a row: the title takes the focus after each, in the same placement.
+- The publish question says when no item is placed and when pending changes go with a first or renewed publication, and offers "Mark it
+  reviewed today", unticked (`askConfirmWith` in `src/lib/confirm.svelte.ts`).
+- The items say that placements carry no dates and that the order in one is not a priority.
+- Fixed: a direct save or a review discarded what was typed in the page's other forms, and what was typed in the same form
+  while it was being saved. When someone else has meanwhile saved another value for such a field, the page names the field and shows their value;
+  an item removed while a translation was typed for it is named too. Discarding the pending changes keeps what is typed and not gathered.
+- After a publish the page shows the roadmap from the publish's own answer, and a write whose reread fails says that it was saved and offers to read it again.
+- Leaving the page with typed text asks first, as it did with pending changes.
+- Checked: cancelling the question gives focus back to its button, in English and Welsh (accessibility snapshots).
+- Eight new strings, machine-written in every language, wait for review.
+- **Not done:** not tried against a running service or with a screen reader. Text typed while a save is in flight has unit tests for
+  its rule and no browser test.
+
 ### Changed — a published roadmap's edits are always gathered, and publishing asks first (RE-36, 2026-12-18)
 
 - On `/plans/[pid]/roadmap`, a published roadmap has no direct save: every change but a review waits in the change set. A
@@ -16,14 +32,13 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 - A roadmap published while the page was open keeps what was typed and gathers the next try. Edits gathered over a private
   roadmap that a colleague has published since are a conflict.
 - Four new strings, machine-written in every language, wait for review.
-- **Not done:** not tried against a running service (the browser tests stub it) or with a screen reader. With gathering off,
-  saving one form still discards what is typed in another (RE-40).
+- **Not done:** not tried against a running service (the browser tests stub it) or with a screen reader.
 
 ### Fixed — translations and typed text on the roadmap page (RE-37, 2026-12-18)
 
 - A language code typed in capitals finds its stored translations; saving one field under it used to remove the others.
 - A dropped translation leaves its box, so it no longer blocks the preview, and the "no longer fits" notice is not shown
-  when a translation was only put back. "Mark reviewed", and changing the language, are refused while typed text would be lost. An item put back has its
+  when a translation was only put back. Changing the language is refused while typed text would be lost. An item put back has its
   translation form again.
 
 ### Fixed — conflicts about order on the roadmap page (RE-37, 2026-12-18)

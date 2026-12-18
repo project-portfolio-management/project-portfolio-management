@@ -1,0 +1,64 @@
+- region "Eitemau":
+  - heading "Eitemau" [level=2]
+  - paragraph: Mae'r lleoliadau'n dweud beth sy'n dod nawr, nesaf ac yn ddiweddarach. Nid oes dyddiadau ynddynt, a'r drefn ddarllen yw'r drefn o fewn pob un, nid blaenoriaeth.
+  - region "Nawr":
+    - heading "Nawr" [level=3]
+    - list:
+      - listitem:
+        - paragraph:
+          - strong: Tap to pay
+          - text: RA
+        - paragraph: "Tagiau: cards"
+        - button "Newid"
+        - button "I fyny" [disabled]
+        - button "I lawr"
+        - text: Symud i
+        - combobox "Symud i":
+          - option "Heb ei leoli" [selected]
+          - option "Cyflwynwyd yn ddiweddar"
+          - option "Nawr"
+          - option "Nesaf"
+          - option "Yn nes ymlaen"
+          - option "Cyflwynwyd eleni"
+          - option "Ddim yn ei wneud"
+        - button "Symud"
+        - button "Tynnu"
+      - listitem:
+        - paragraph:
+          - strong: Wallets
+          - text: RB
+        - button "Newid"
+        - button "I fyny"
+        - button "I lawr" [disabled]
+        - text: Symud i
+        - combobox "Symud i":
+          - option "Heb ei leoli" [selected]
+          - option "Cyflwynwyd yn ddiweddar"
+          - option "Nawr"
+          - option "Nesaf"
+          - option "Yn nes ymlaen"
+          - option "Cyflwynwyd eleni"
+          - option "Ddim yn ei wneud"
+        - button "Symud"
+        - button "Tynnu"
+  - region "Heb ei leoli":
+    - heading "Heb ei leoli" [level=3]
+    - list:
+      - listitem:
+        - paragraph:
+          - strong: Refunds
+          - text: RC
+        - button "Newid"
+        - button "I fyny" [disabled]
+        - button "I lawr" [disabled]
+        - text: Symud i
+        - combobox "Symud i":
+          - option "Heb ei leoli" [selected]
+          - option "Cyflwynwyd yn ddiweddar"
+          - option "Nawr"
+          - option "Nesaf"
+          - option "Yn nes ymlaen"
+          - option "Cyflwynwyd eleni"
+          - option "Ddim yn ei wneud"
+        - button "Symud" [disabled]
+        - button "Tynnu"

@@ -9858,6 +9858,21 @@ export const PAGES_VI: Record<PageKey, string> = {
     "Bạn đã nhập những thay đổi chưa được lưu hay gom. Trước hết hãy lưu hoặc hoàn lại chúng.",
   "p.product_roadmap.lang_held":
     "Nội dung bạn đã nhập là cho “{lang}”. Để lưu, hãy đặt lại mã ngôn ngữ thành {lang}. Để đổi ngôn ngữ, trước tiên hãy đưa văn bản về như cũ.",
+  "p.product_roadmap.placements_say":
+    "Các vị trí cho biết điều gì đến bây giờ, tiếp theo và sau này. Chúng không có ngày tháng, và thứ tự trong mỗi vị trí là thứ tự đọc, không phải mức ưu tiên.",
+  "p.product_roadmap.publish_nothing_placed":
+    "Không có mục nào được xếp vị trí, nên người đọc sẽ không thấy mục nào.",
+  "p.product_roadmap.publish_pending_too":
+    "Hiện lộ trình không công khai, và các thay đổi đang chờ của bạn sẽ được xuất bản cùng.",
+  "p.product_roadmap.reviewed_failed":
+    "Đã xuất bản, nhưng chưa được đánh dấu là đã xem xét. Hãy đánh dấu riêng.",
+  "p.product_roadmap.overtaken":
+    "{field}: trong lúc đó người khác đã lưu “{value}”. Văn bản của bạn vẫn còn trong ô; lưu nó sẽ thay thế văn bản kia.",
+  "p.product_roadmap.not_reread":
+    "Thay đổi của bạn đã được lưu, nhưng không thể đọc lại trang. Hãy tải lại trang trước khi thay đổi gì khác.",
+  "p.product_roadmap.typed_gone":
+    "Bản dịch bạn đã nhập cho “{title}” đã bị bỏ vì mục đó đã hoặc sắp bị xóa.",
+  "p.product_roadmap.reload": "Tải lại lộ trình",
   "p.product_roadmap.gather_always":
     "Lộ trình này đã được xuất bản, nên mọi thay đổi trừ việc xem xét được gom ở đây cho đến khi bạn xuất bản.",
   "p.product_roadmap.publish_ask":

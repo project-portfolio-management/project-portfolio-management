@@ -1,0 +1,64 @@
+- region "Items":
+  - heading "Items" [level=2]
+  - paragraph: The placements say what comes now, next and later. They carry no dates, and the order within one is the order to read in, not a priority.
+  - region "Now":
+    - heading "Now" [level=3]
+    - list:
+      - listitem:
+        - paragraph:
+          - strong: Tap to pay
+          - text: RA
+        - paragraph: "Tags: cards"
+        - button "Change"
+        - button "Up" [disabled]
+        - button "Down"
+        - text: Move to
+        - combobox "Move to":
+          - option "Not placed" [selected]
+          - option "Recently delivered"
+          - option "Now"
+          - option "Next"
+          - option "Later"
+          - option "Delivered this year"
+          - option "Not doing"
+        - button "Move"
+        - button "Remove"
+      - listitem:
+        - paragraph:
+          - strong: Wallets
+          - text: RB
+        - button "Change"
+        - button "Up"
+        - button "Down" [disabled]
+        - text: Move to
+        - combobox "Move to":
+          - option "Not placed" [selected]
+          - option "Recently delivered"
+          - option "Now"
+          - option "Next"
+          - option "Later"
+          - option "Delivered this year"
+          - option "Not doing"
+        - button "Move"
+        - button "Remove"
+  - region "Not placed":
+    - heading "Not placed" [level=3]
+    - list:
+      - listitem:
+        - paragraph:
+          - strong: Refunds
+          - text: RC
+        - button "Change"
+        - button "Up" [disabled]
+        - button "Down" [disabled]
+        - text: Move to
+        - combobox "Move to":
+          - option "Not placed" [selected]
+          - option "Recently delivered"
+          - option "Now"
+          - option "Next"
+          - option "Later"
+          - option "Delivered this year"
+          - option "Not doing"
+        - button "Move" [disabled]
+        - button "Remove"

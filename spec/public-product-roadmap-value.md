@@ -29,7 +29,7 @@ DHCW's service. It is not a set of owner answers for this project's [personas](p
 - **PV-6. Absent information is never invented.** No owner, date or commitment appears unless a person supplied it.
   This is already the rule here (unknown is never zero; `reviewed_on` only on purpose, FR-16e21).
 - **PV-7. The horizons carry no promised dates, and order within a placement is reading order, not priority.**
-  A reader is told so where they read the horizons. RE-40 for the editor's words. The reader's own words wait for OQ-26.
+  A reader is told so where they read the horizons. The editor says so (RE-40). The reader's own words wait for OQ-26.
 
 ## Journeys
 
@@ -45,7 +45,7 @@ The specification's ten acceptance journeys, matched to this service. *Met* mean
 | 6 | A session ends during a review; then another person uses the device. | First half met (RE-13 keeps pending edits in the tab). Second half is OQ-23 (shared browsers), still open. | RE-13; OQ-23 |
 | 7 | An administrator replaces an invitation, hands over a product, and tries to remove the only administrator. | Invitations are the identity provider's (SA-D2). The last administrator cannot be removed (RE-19). A handover is a membership change on the plan, and the plan guard then refuses the old lead's writes. | RE-19 |
 | 8 | A planner filters a roadmap with a local item, a national item and another board's item. | Gap: the reader has no organization filter and gives no counts. No page shows it. | RE-38; OQ-26 |
-| 9 | A Welsh reader opens an English-only item on a phone. A Welsh-speaking lead cancels a confirmation with the keyboard. | Partly. The reader serves each translation with `needs_review`, so a page can mark English text as English. There is no page to show it (OQ-26). Focus after a cancelled confirmation was not checked on this page. | OQ-26; RE-40 |
+| 9 | A Welsh reader opens an English-only item on a phone. A Welsh-speaking lead cancels a confirmation with the keyboard. | Partly. The reader serves each translation with `needs_review`, so a page can mark English text as English. There is no page to show it (OQ-26). Cancelling the publish question with the keyboard gives focus back to its button, in English and Welsh. | `tests/e2e/product-roadmap.spec.ts` (RE-40); OQ-26 |
 | 10 | The last published product must come down urgently. | Met for this service: unpublishing is a `404` on the reader's next read, and an earlier address redirects only while the roadmap is served (FR-16e23). A guide says what else may still show it and how to check from outside; it was rehearsed once, locally, with no cache or website in front. | `tests/public_reader.rs`; [operations/roadmap-withdrawal.md](../operations/roadmap-withdrawal.md); RE-39 |
 
 ## How to judge whether it helps

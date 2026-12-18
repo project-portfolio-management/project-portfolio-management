@@ -9023,6 +9023,21 @@ export const PAGES_ZH: Record<PageKey, string> = {
     "您输入的更改既未保存也未汇集。请先保存或还原。",
   "p.product_roadmap.lang_held":
     "您输入的内容属于“{lang}”。要保存，请将语言代码改回 {lang}。要更改语言，请先将文字恢复原样。",
+  "p.product_roadmap.placements_say":
+    "各位置说明现在、接下来和以后有什么。它们不含日期，每个位置内的顺序是阅读顺序，而不是优先级。",
+  "p.product_roadmap.publish_nothing_placed":
+    "没有已放置的条目，因此读者不会看到任何条目。",
+  "p.product_roadmap.publish_pending_too":
+    "它目前未公开，您待处理的更改会随之一起发布。",
+  "p.product_roadmap.reviewed_failed":
+    "已发布，但未标记为已审核。请单独标记审核。",
+  "p.product_roadmap.overtaken":
+    "{field}：其间有人保存了“{value}”。您输入的文字仍在框中；保存后将替换对方的内容。",
+  "p.product_roadmap.not_reread":
+    "您的更改已保存，但无法重新读取页面。请先重新加载，再进行其他更改。",
+  "p.product_roadmap.typed_gone":
+    "“{title}”已被移除或将被移除，您为其输入的翻译已丢弃。",
+  "p.product_roadmap.reload": "重新加载路线图",
   "p.product_roadmap.gather_always":
     "此路线图已发布，因此除审核以外的每项更改都会汇集在此处，直到您将其发布。",
   "p.product_roadmap.publish_ask":

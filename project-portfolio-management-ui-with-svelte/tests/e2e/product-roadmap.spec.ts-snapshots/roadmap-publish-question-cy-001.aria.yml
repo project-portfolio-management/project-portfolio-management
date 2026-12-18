@@ -1,0 +1,8 @@
+- alertdialog "Cadarnhewch":
+  - paragraph:
+    - strong: Cadarnhewch
+  - paragraph: Cyhoeddi'r newidiadau hyn i “Payments”? Gall unrhyw un eu darllen ar y darllenydd cyhoeddus cyn gynted ag y'u cyhoeddir.
+  - checkbox "Nodi ei fod wedi'i adolygu heddiw"
+  - text: Nodi ei fod wedi'i adolygu heddiw
+  - button "Diddymu"
+  - button "Iawn"

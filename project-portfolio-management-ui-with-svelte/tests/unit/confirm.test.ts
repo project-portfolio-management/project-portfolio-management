@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   answerConfirm,
   askConfirm,
+  askConfirmWith,
   confirmState,
 } from "../../src/lib/confirm.svelte";
 
@@ -25,6 +26,22 @@ describe("askConfirm", () => {
     expect(confirmState.pending?.message).toBe("two");
     answerConfirm(true);
     expect(await second).toBe(true);
+  });
+  it("offers a box unticked, and says it is ticked only with a yes", async () => {
+    for (const [tick, yes] of [
+      [false, true],
+      [true, true],
+      [true, false],
+    ] as const) {
+      const p = askConfirmWith("Publish?", "Reviewed too");
+      expect(confirmState.pending).toMatchObject({
+        tick: "Reviewed too",
+        ticked: false,
+      });
+      confirmState.pending!.ticked = tick;
+      answerConfirm(yes);
+      expect(await p).toEqual({ yes, ticked: tick && yes });
+    }
   });
   it("ignores an answer when nothing is open", () => {
     expect(() => answerConfirm(true)).not.toThrow();

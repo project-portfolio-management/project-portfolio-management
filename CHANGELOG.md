@@ -34,6 +34,9 @@ It is pre-1.0; the first release cut from the root release workflow is
 - **RE-37, UI half: the roadmap page gathers them, and a conflict is a choice** between the saved value and the lead's
   (the UI's changelog has the details, with a fix for an edit that was lost when gathered during an open preview).
   - Not done: the page has not been tried against a running service. New strings are machine-written and unreviewed.
+- **RE-40: small aids on the roadmap page** (the UI's changelog has them): titles added in a row, a publish question that says more
+  and offers a review, and typed text kept through a direct save, with a colleague's newer value shown beside it.
+  - Not done: not tried against a running service or with a screen reader; the new strings are machine-written and unreviewed.
 - **RE-39: a guide to taking a public roadmap down urgently** (`operations/roadmap-withdrawal.md`): the steps, what can still
   show it, how to check from outside, and when to escalate. Rehearsed once against a local service.
   - Not rehearsed: the steps on the screen, a CDN or proxy, several replicas, a search engine's removal request.

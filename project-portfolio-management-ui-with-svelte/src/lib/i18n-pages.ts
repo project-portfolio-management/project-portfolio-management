@@ -9722,6 +9722,21 @@ export const PAGES_EN = {
     "You have typed changes that are neither saved nor gathered. Save them, or put them back, first.",
   "p.product_roadmap.lang_held":
     "What you typed is for “{lang}”. To save it, put the language code back to {lang}. To change the language, first put the text back as it was.",
+  "p.product_roadmap.placements_say":
+    "The placements say what comes now, next and later. They carry no dates, and the order within one is the order to read in, not a priority.",
+  "p.product_roadmap.publish_nothing_placed":
+    "No item is placed, so readers will see none.",
+  "p.product_roadmap.publish_pending_too":
+    "It is not public now, and your pending changes go with it.",
+  "p.product_roadmap.reviewed_failed":
+    "Published, but not marked reviewed. Mark it reviewed on its own.",
+  "p.product_roadmap.overtaken":
+    "{field}: someone else saved “{value}” meanwhile. Your text is still in the box; saving it replaces theirs.",
+  "p.product_roadmap.not_reread":
+    "Your change was saved, but the page could not be read again. Reload it before you change anything else.",
+  "p.product_roadmap.typed_gone":
+    "The translation you typed for “{title}” was dropped, as that item is removed or is to be.",
+  "p.product_roadmap.reload": "Reload the roadmap",
   "p.product_roadmap.gather_always":
     "This roadmap is published, so every change but a review is gathered here until you publish it.",
   "p.product_roadmap.publish_ask":

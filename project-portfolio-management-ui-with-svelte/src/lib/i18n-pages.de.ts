@@ -10182,6 +10182,21 @@ export const PAGES_DE: Record<PageKey, string> = {
     "Sie haben Änderungen eingegeben, die weder gespeichert noch gesammelt sind. Speichern Sie sie zuerst oder nehmen Sie sie zurück.",
   "p.product_roadmap.lang_held":
     "Was Sie eingegeben haben, gilt für „{lang}“. Um es zu speichern, setzen Sie den Sprachcode auf {lang} zurück. Um die Sprache zu ändern, stellen Sie zuerst den vorherigen Text wieder her.",
+  "p.product_roadmap.placements_say":
+    "Die Platzierungen sagen, was jetzt, als Nächstes und später kommt. Sie enthalten keine Termine, und die Reihenfolge darin ist die Lesereihenfolge, keine Priorität.",
+  "p.product_roadmap.publish_nothing_placed":
+    "Kein Eintrag ist platziert, daher sehen Leser keinen.",
+  "p.product_roadmap.publish_pending_too":
+    "Sie ist derzeit nicht öffentlich, und Ihre ausstehenden Änderungen werden mitveröffentlicht.",
+  "p.product_roadmap.reviewed_failed":
+    "Veröffentlicht, aber nicht als überprüft markiert. Markieren Sie die Überprüfung einzeln.",
+  "p.product_roadmap.overtaken":
+    "{field}: Inzwischen hat jemand anderes „{value}“ gespeichert. Ihr Text steht noch im Feld; wenn Sie ihn speichern, ersetzt er den anderen.",
+  "p.product_roadmap.not_reread":
+    "Ihre Änderung wurde gespeichert, aber die Seite konnte nicht erneut gelesen werden. Laden Sie sie neu, bevor Sie etwas anderes ändern.",
+  "p.product_roadmap.typed_gone":
+    "Die für „{title}“ eingegebene Übersetzung wurde verworfen, da der Eintrag entfernt ist oder entfernt werden soll.",
+  "p.product_roadmap.reload": "Roadmap neu laden",
   "p.product_roadmap.gather_always":
     "Diese Roadmap ist veröffentlicht, daher wird jede Änderung außer einer Überprüfung hier gesammelt, bis Sie sie veröffentlichen.",
   "p.product_roadmap.publish_ask":

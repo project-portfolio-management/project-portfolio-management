@@ -1,0 +1,8 @@
+- alertdialog "Please confirm":
+  - paragraph:
+    - strong: Please confirm
+  - paragraph: Publish these changes to “Payments”? Anyone can read them on the public reader as soon as they are published.
+  - checkbox "Mark it reviewed today"
+  - text: Mark it reviewed today
+  - button "Cancel"
+  - button "OK"

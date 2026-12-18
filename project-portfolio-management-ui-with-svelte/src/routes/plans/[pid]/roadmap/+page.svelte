@@ -11,7 +11,7 @@
   every edit but a review is gathered in memory into one pending change set (RE-13, RE-37; always on while published, RE-36): fields, new items, translations, moves
   (one order change a placement) and removals (put back with their earlier edits), previewed and published together, each
   conflict settled between the saved value and the lead's, kept
-  through an ended session, and leaving with any asks first. An item is changed in Lily's RecordEditor. Translating details is not on this page yet. Rules in
+  through an ended session, and leaving with any, or with typed text, asks first. An item is changed in Lily's RecordEditor. Translating details is not on this page yet. Rules in
   `src/lib/product-roadmap-view.ts`.
 -->
 <script lang="ts">
@@ -19,7 +19,7 @@
   import { beforeNavigate } from "$app/navigation";
   import { isSessionEnded } from "#lib/unsaved.js";
   import { page } from "$app/state";
-  import { askConfirm } from "#lib/confirm.svelte.js";
+  import { askConfirm, askConfirmWith } from "#lib/confirm.svelte.js";
   import { errorText } from "#lib/error-text.js";
   import { i18n, localeHref, t, tDynamic } from "#lib/i18n.svelte.js";
   import { formatDate, formatInteger } from "#lib/locale-format.js";
@@ -52,6 +52,11 @@
     hasChoice,
     isDropped,
     isPublishedRefusal,
+    publishNotes,
+    typedSince,
+    overtakenFields,
+    stillOvertaken,
+    type Overtaken,
     settle,
     translationCount,
     type Choice,
@@ -101,8 +106,9 @@
   const gathering = $derived(gatherChosen || roadmap?.published === true || pendingCount(gathered) > 0);
   let sessionEnded = $state(false);
   const shown = $derived(roadmap ? withPending(roadmap, gathered) : null);
+  const unsent = <T extends object>(now: T, was: T) => Object.keys(typedSince(now, was)).length > 0;
   beforeNavigate(({ cancel, type }) => {
-    if (pendingCount(gathered) === 0) return;
+    if (pendingCount(gathered) === 0 && !typed() && !unsent(form, sentForm ?? roadmapFormOf(shown)) && !unsent(draft, itemFormOf(null))) return;
     if (type === "leave") {
       cancel();
       return;
@@ -112,12 +118,15 @@
   let isProduct = $state<boolean | null>(null);
   let loaded = $state(false);
   let loadError = $state<string | null>(null);
+  /** Something was written and could not be read back, so the page offers to read it again. */
+  let unread = $state(false);
   let error = $state<string | null>(null);
   let problems = $state<string[]>([]);
   let notice = $state<string | null>(null);
   let busy = $state(false);
   let form = $state<RoadmapForm>(roadmapFormOf(null));
   let draft = $state<ItemForm>(itemFormOf(null));
+  let draftTitle = $state<HTMLInputElement | null>(null);
   let draftPlacement = $state<Placement | "">("now");
   let editing = $state<string | null>(null);
   let moveTo = $state<Record<string, Placement | "">>({});
@@ -144,6 +153,15 @@
   function fillTranslations() {
     if (roadmap) trInputs = translationInputs(withPending(roadmap, gathered));
   }
+  /** Text typed for items whose removal is gathered: it has no box, and waits in case the item is put back. */
+  function waiting(): Record<string, Record<string, string>> {
+    if (!roadmap || !shown) return {};
+    const all = translationInputs(withPending(roadmap, { ...gathered, removed: {} }));
+    const boxes = translationInputs(shown);
+    return Object.fromEntries(
+      Object.entries(trInputs).filter(([key, fields]) => all[key] && !boxes[key] && Object.keys(typedSince(fields, all[key])).length > 0),
+    );
+  }
   /** Another language: its code as the service writes it, so what is stored for it is found. */
   function changeLanguage() {
     const next = langTyped.trim().toLowerCase();
@@ -152,7 +170,10 @@
     if (langHeld) return;
     langTyped = next;
     if (next === lang) return;
+    goneTyped = Object.keys(waiting()).map((key) => titles[key] ?? key);
     lang = next;
+    sentTranslations = {};
+    overtaken = overtaken.filter((o) => o.key === "form");
     fillTranslations();
   }
   // A change of language that typed text held back goes on once that text is saved or cleared.
@@ -185,8 +206,45 @@
     return problems.length > 0;
   }
 
-  /** Read the roadmap again. `keep` lays what is typed in its form over what was read. */
-  async function load(keep = false) {
+  /** What was sent and not read back yet, so text typed since can be told from it. */
+  let sentForm: RoadmapForm | null = null;
+  let sentTranslations: typeof trInputs = {};
+  /** Typed fields whose saved value a colleague has changed meanwhile. */
+  let overtaken = $state<Overtaken[]>([]);
+  const overtakenNow = $derived(
+    shown ? stillOvertaken(overtaken, { ...Object.fromEntries(["roadmap", ...shown.items.map((i) => i.pid)].map((key) => [key, trInputs[key] ?? {}])), form }) : [],
+  );
+  /** Items removed while a translation was typed for them, by title. */
+  let goneTyped = $state<string[]>([]);
+  /** Show the roadmap as the service has it. Text typed in a form and not sent stays over it. */
+  function take(r: ProductRoadmap | null) {
+    const before = roadmap;
+    const formWas = sentForm ?? roadmapFormOf(shown);
+    const translationsWas = { ...(before ? translationInputs(before) : {}), ...(shown ? translationInputs(shown) : {}), ...sentTranslations };
+    const inForm = typedSince(form, formWas);
+    const inTranslations = Object.entries(trInputs).map(([key, fields]) => [key, typedSince(fields, translationsWas[key] ?? {})] as const);
+    roadmap = r;
+    for (const i of r?.items ?? []) titles[i.pid] ??= i.title;
+    fillTranslations();
+    const formRead = roadmapFormOf(shown);
+    const read = r ? translationInputs(r) : {};
+    overtaken = [
+      ...overtakenFields("form", inForm, formWas, formRead, overtaken),
+      ...inTranslations.flatMap(([key, texts]) => overtakenFields(key, texts, translationsWas[key] ?? {}, trInputs[key] ?? read[key] ?? texts, overtaken)),
+    ];
+    goneTyped = [];
+    for (const [key, texts] of inTranslations) {
+      if (Object.keys(texts).length === 0) continue;
+      // An item whose removal is gathered has no box now; its text waits in case it is put back.
+      if (trInputs[key] || read[key]) trInputs[key] = { ...(trInputs[key] ?? read[key]), ...texts } as Record<string, string>;
+      else if (before?.items.some((i) => i.pid === key)) goneTyped.push(titles[key] ?? key);
+    }
+    sentForm = null;
+    sentTranslations = {};
+    form = { ...formRead, ...inForm };
+  }
+  /** Read the roadmap again; `wrote` when a write has just succeeded, so a failed read does not look like a failed write. */
+  async function load(wrote = false) {
     try {
       const [r, plan, cats, orgs] = await Promise.all([
         ppm.productRoadmap(pid),
@@ -196,19 +254,24 @@
         // The organizations only fill the picker and name an item's; without them the roadmap still reads.
         ppm.organizations().then((r) => r.organizations, () => [] as Organization[]),
       ]);
-      roadmap = r;
-      for (const i of r?.items ?? []) titles[i.pid] ??= i.title;
       categories = cats;
       organizations = orgs;
-      fillTranslations();
       isProduct = plan.kind === "Product";
-      const mine = keep ? Object.fromEntries(Object.entries(form).filter(([, text]) => text !== "")) : {};
-      form = { ...roadmapFormOf(r ? withPending(r, gathered) : null), ...mine };
+      // After the wait, so text typed during it stays as well.
+      take(r);
       loaded = true;
       loadError = null;
+      unread = false;
     } catch (err) {
-      loadError = errorText(err, "p.product_roadmap.could_not_load");
+      unread = wrote;
+      loadError = wrote ? t("p.product_roadmap.not_reread") : errorText(err, "p.product_roadmap.could_not_load");
     }
+  }
+  /** Read again after a write that could not be read back; what is typed stays. */
+  async function readAgain() {
+    busy = true;
+    await load(true);
+    busy = false;
   }
   onMount(() => void load());
 
@@ -223,7 +286,7 @@
       if (roadmap) roadmap = { ...roadmap, published: true };
       else {
         // A colleague has made it as well: read theirs, with what was typed here over it.
-        void load(true);
+        void load();
       }
       error = t("p.product_roadmap.published_meanwhile");
     } else if (err instanceof ApiError && err.status === 409) error = t("p.product_roadmap.slug_taken");
@@ -231,13 +294,14 @@
     else error = errorText(err, fallback);
   }
 
-  async function run(work: () => Promise<unknown>, done: string, fallback: "p.product_roadmap.could_not_save" | "p.product_roadmap.could_not_change_item") {
+  async function run(work: () => Promise<unknown>, done: string, fallback: "p.product_roadmap.could_not_save" | "p.product_roadmap.could_not_change_item", sent: () => void = () => {}) {
     busy = true;
     error = notice = null;
     try {
       await work();
+      sent();
+      await load(true);
       notice = done;
-      await load();
       return true;
     } catch (err) {
       refused(err, fallback);
@@ -271,10 +335,15 @@
   /** Drop every gathered edit, after a question. */
   async function discard() {
     if (!(await askConfirm(t("p.product_roadmap.pending_discard_ask", { n: formatInteger(pendingCount(gathered)) })))) return;
+    // What is typed and not gathered stays: the question named only the gathered edits.
+    // An item to be removed has no box, and its gathered translation goes with the rest.
+    const before = roadmap ? withPending(roadmap, { ...gathered, removed: {} }) : null;
+    const inForm = typedSince(form, sentForm ?? roadmapFormOf(shown));
     gathered = emptyPending();
     preview = pendingSet = null;
-    if (roadmap) form = roadmapFormOf(roadmap);
-    fillTranslations();
+    [sentForm, sentTranslations] = [null, {}];
+    form = { ...roadmapFormOf(roadmap), ...inForm };
+    if (before) followTranslations(before);
     notice = t("p.product_roadmap.pending_discarded");
   }
 
@@ -291,14 +360,17 @@
     }
     if (gathering && roadmap) {
       problems = [];
+      overtaken = overtaken.filter((o) => o.key !== "form");
       const next = gatherRoadmap(gathered, roadmap, r.body);
       return gather(next, unfit(next));
     }
     problems = [];
+    const sent = { ...form };
     await run(
       () => ppm.saveProductRoadmap(pid, r.body),
       roadmap ? t("p.product_roadmap.saved") : t("p.product_roadmap.made"),
       "p.product_roadmap.could_not_save",
+      () => (sentForm = sent),
     );
   }
 
@@ -313,11 +385,19 @@
     problems = [];
     if (gathering && roadmap) {
       gather(gatherNew(gathered, r.body));
-      draft = itemFormOf(null);
-      return;
+      return nextItem(draft);
     }
+    const sent = { ...draft };
     if (await run(() => ppm.addRoadmapItem(pid, r.body), t("p.product_roadmap.item_added", { title: r.body.title ?? "" }), "p.product_roadmap.could_not_change_item"))
-      draft = itemFormOf(null);
+      nextItem(sent);
+  }
+  /**
+   * Ready for the next item: in the same placement, with the title in focus, so several can be added in a row. Empty but
+   * for what was typed since `sent`.
+   */
+  function nextItem(sent: ItemForm) {
+    draft = { ...itemFormOf(null), ...typedSince(draft, sent) };
+    draftTitle?.focus();
   }
 
   async function saveItem(patch: Partial<Record<ItemKey, string>>, i: RoadmapItem) {
@@ -371,6 +451,14 @@
     }
     if (field === "organization_pids" && Array.isArray(v)) return v.map((o) => orgName(String(o)));
     return v;
+  }
+  /** That a colleague has saved another value for a field whose typed text was kept. */
+  function overtakenText(o: Overtaken): string {
+    const name = o.key === "form" ? (o.field === "category" ? "category_pid" : o.field) : o.field;
+    const item = o.key !== "form" && o.key !== "roadmap";
+    const line = { subject: "roadmap", field: name, ...(o.key === "form" ? {} : { language: lang }) } as ConflictLine;
+    const field = item ? t("p.product_roadmap.clash_item_field", { title: titleOf(o.key), field: fieldName(line) }) : fieldName(line);
+    return t("p.product_roadmap.overtaken", { field, value: valueWords(name, named(name, o.value === "" ? null : o.value), words) });
   }
   /** A change line in words. */
   function changeText(c: ChangeLine): string {
@@ -426,15 +514,18 @@
     // The lead's side is asked for again: their "not published" takes it off the reader. Whatever leaves it public asks first (PV-1).
     const published = clashes.find((c) => c.kind === "field" && c.lines.some((l) => l.subject === "roadmap" && l.field === "published"));
     if (published) asked = choices[published.id] === "mine" ? published.lines[0]!.value === true : null;
+    [sentForm, sentTranslations] = [null, {}];
+    const wait = waiting();
     gathered = settle(gathered, roadmap.items, clashes, choices);
     form = roadmapFormOf(withPending(roadmap, gathered));
     fillTranslations();
+    // An item that settling put back shows what was typed for it, which previewing then asks to save first.
+    for (const [key, fields] of Object.entries(wait)) trInputs[key] = fields;
     await previewPublish(asked);
   }
 
   /** Mark the roadmap reviewed today; the page then reads it again. */
   async function markReviewed() {
-    if (typedFirst()) return;
     await run(() => ppm.markProductRoadmapReviewed(pid), t("p.product_roadmap.reviewed_done"), "p.product_roadmap.could_not_save");
   }
 
@@ -464,16 +555,33 @@
   async function publishNow() {
     if (!pendingSet || typedFirst()) return;
     // PV-1: what becomes public is said first, with the product's name.
-    if ((asked ?? roadmap?.published) && !(await askConfirm(t("p.product_roadmap.publish_ask", { title: shown?.title ?? "" })))) return;
+    let review = false;
+    if (shown && (asked ?? roadmap?.published)) {
+      const answer = await askConfirmWith(
+        [t("p.product_roadmap.publish_ask", { title: shown.title }), ...publishNotes(shown.items, roadmap?.published === true, pendingCount(gathered)).map((n) => t(`p.product_roadmap.${n}`))].join(" "),
+        t("p.product_roadmap.mark_reviewed"),
+      );
+      if (!answer.yes) return;
+      review = answer.ticked;
+    }
     busy = true;
     error = notice = null;
+    const form0 = { ...form };
+    const translations0 = Object.fromEntries(Object.entries(trInputs).map(([key, fields]) => [key, { ...fields }]));
     try {
-      await ppm.publishRoadmap(pid, pendingSet);
-      notice = t("p.product_roadmap.published_done");
+      const published = await ppm.publishRoadmap(pid, pendingSet);
+      [sentForm, sentTranslations] = [form0, translations0];
       preview = pendingSet = null;
       gathered = emptyPending();
+      // From the answer, so the page is right even when the read below fails.
+      take(published.roadmap);
       sessionEnded = false;
-      await load();
+      if (review)
+        await ppm.markProductRoadmapReviewed(pid).catch(() => {
+          error = t("p.product_roadmap.reviewed_failed");
+        });
+      await load(true);
+      notice = t("p.product_roadmap.published_done");
     } catch (err) {
       if (err instanceof ApiError && err.status === 409) {
         const body = err.body as { conflicts?: ConflictLine[] } | undefined;
@@ -514,13 +622,16 @@
     trProblems = [];
     const body = r.body;
     if (gathering) {
+      overtaken = overtaken.filter((o) => o.key !== key);
       const read = item ? roadmap.items.find((i) => i.pid === key) : roadmap;
       return gather(gatherTranslation(gathered, item?.pid ?? null, code, read?.translations, fieldsOf(item ?? now), body));
     }
+    const sent = { ...trInputs[key] };
     await run(
       () => (item ? ppm.translateRoadmapItem(pid, item.pid, code, body) : ppm.translateRoadmap(pid, code, body)),
       t("p.product_roadmap.tr_saved", { lang: code }),
       "p.product_roadmap.could_not_save",
+      () => (sentTranslations[key] = sent),
     );
   }
 
@@ -549,7 +660,7 @@
 </script>
 
 {#snippet itemFields(f: ItemForm)}
-  <label>{t("p.product_roadmap.f_title")} <input bind:value={f.title} maxlength={TITLE_MAX} /></label>
+  <label>{t("p.product_roadmap.f_title")} <input bind:this={draftTitle} bind:value={f.title} maxlength={TITLE_MAX} /></label>
   <label>{t("p.product_roadmap.f_description")} <textarea rows="2" maxlength={TEXT_MAX} bind:value={f.description}></textarea></label>
   <label>{t("p.product_roadmap.f_outcome")} <textarea rows="2" maxlength={TEXT_MAX} bind:value={f.expected_outcome}></textarea></label>
   <label>{t("p.product_roadmap.f_phase")} <input bind:value={f.phase} maxlength={PHASE_MAX} /></label>
@@ -575,6 +686,7 @@
 <h1>{t("p.product_roadmap.title")}</h1>
 <p class="lede">{t("p.product_roadmap.intro")}</p>
 {#if loadError}<p class="banner" role="alert">{loadError}</p>{/if}
+{#if unread}<div><button class="button" type="button" disabled={busy} onclick={readAgain}>{t("p.product_roadmap.reload")}</button></div>{/if}
 {#if error}
   <p class="banner error" role="alert" data-testid="roadmap-error">
     {error}{#if sessionEnded}
@@ -585,6 +697,12 @@
 {#if problems.length > 0}
   <ul class="banner error" role="alert" data-testid="roadmap-problems">
     {#each problems as p (p)}<li>{tDynamic(p)}</li>{/each}
+  </ul>
+{/if}
+{#if overtakenNow.length > 0 || goneTyped.length > 0}
+  <ul class="banner" role="status" data-testid="overtaken">
+    {#each overtakenNow as o (`${o.key}:${o.field}`)}<li>{overtakenText(o)}</li>{/each}
+    {#each goneTyped as title, n (n)}<li>{t("p.product_roadmap.typed_gone", { title })}</li>{/each}
   </ul>
 {/if}
 
@@ -715,6 +833,7 @@
   {#if roadmap}
     <section class="stack" aria-labelledby="items-h">
       <h2 id="items-h">{t("p.product_roadmap.items_h")}</h2>
+      <p class="small muted" data-testid="placements-say">{t("p.product_roadmap.placements_say")}</p>
       {#if roadmap.items.length === 0}<p class="muted" data-testid="roadmap-no-items">{t("p.product_roadmap.no_items")}</p>{/if}
       {#each groups(shown?.items ?? []) as g (g.placement ?? "none")}
         <section class="surface stack" aria-labelledby={`pl-${g.placement ?? "none"}`} data-testid={`placement-${g.placement ?? "none"}`}>

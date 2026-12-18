@@ -9409,6 +9409,21 @@ export const PAGES_AR: Record<PageKey, string> = {
     "كتبتَ تغييرات لم تُحفظ ولم تُجمَّع. احفظها أو أعدها إلى ما كانت عليه أولًا.",
   "p.product_roadmap.lang_held":
     "ما كتبته مخصص للغة «{lang}». لحفظه، أعد رمز اللغة إلى {lang}. ولتغيير اللغة، أعد النص أولاً كما كان.",
+  "p.product_roadmap.placements_say":
+    "تبيّن المواضع ما يأتي الآن وتاليًا ولاحقًا. ولا تحمل أي تواريخ، والترتيب داخل كل موضع هو ترتيب القراءة وليس أولوية.",
+  "p.product_roadmap.publish_nothing_placed":
+    "لم يوضع أي عنصر، لذا لن يرى القراء أي عنصر.",
+  "p.product_roadmap.publish_pending_too":
+    "ليست عامة الآن، وستُنشر تغييراتك المعلقة معها.",
+  "p.product_roadmap.reviewed_failed":
+    "نُشرت، لكن لم تُوسم بأنها روجعت. سجّل المراجعة على حدة.",
+  "p.product_roadmap.overtaken":
+    "{field}: حفظ شخص آخر «{value}» في هذه الأثناء. لا يزال نصك في المربع، وحفظه يحل محل النص الآخر.",
+  "p.product_roadmap.not_reread":
+    "حُفظ التغيير، لكن تعذرت إعادة قراءة الصفحة. أعد تحميلها قبل تغيير أي شيء آخر.",
+  "p.product_roadmap.typed_gone":
+    "أُسقطت الترجمة التي كتبتها لـ «{title}» لأن هذا العنصر أُزيل أو ستجري إزالته.",
+  "p.product_roadmap.reload": "إعادة تحميل خارطة الطريق",
   "p.product_roadmap.gather_always":
     "خارطة الطريق هذه منشورة، لذا يُجمَّع هنا كل تغيير عدا المراجعة إلى أن تنشره.",
   "p.product_roadmap.publish_ask":

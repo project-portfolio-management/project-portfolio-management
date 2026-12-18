@@ -10138,6 +10138,21 @@ export const PAGES_FR: Record<PageKey, string> = {
     "Vous avez saisi des modifications qui ne sont ni enregistrées ni regroupées. Enregistrez-les ou annulez-les d'abord.",
   "p.product_roadmap.lang_held":
     "Ce que vous avez saisi est pour « {lang} ». Pour l'enregistrer, remettez le code de langue à {lang}. Pour changer de langue, rétablissez d'abord le texte précédent.",
+  "p.product_roadmap.placements_say":
+    "Les emplacements indiquent ce qui vient maintenant, ensuite et plus tard. Ils ne comportent aucune date, et l'ordre dans chacun est un ordre de lecture, pas une priorité.",
+  "p.product_roadmap.publish_nothing_placed":
+    "Aucun élément n'est placé : les lecteurs n'en verront aucun.",
+  "p.product_roadmap.publish_pending_too":
+    "Elle n'est pas publique actuellement, et vos modifications en attente seront publiées avec elle.",
+  "p.product_roadmap.reviewed_failed":
+    "Publiée, mais pas marquée comme révisée. Marquez-la comme révisée séparément.",
+  "p.product_roadmap.overtaken":
+    "{field} : quelqu'un d'autre a enregistré « {value} » entre-temps. Votre texte est toujours dans le champ ; l'enregistrer remplacera le sien.",
+  "p.product_roadmap.not_reread":
+    "Votre modification a été enregistrée, mais la page n'a pas pu être relue. Rechargez-la avant toute autre modification.",
+  "p.product_roadmap.typed_gone":
+    "La traduction que vous aviez saisie pour « {title} » a été abandonnée, car cet élément est supprimé ou doit l'être.",
+  "p.product_roadmap.reload": "Recharger la feuille de route",
   "p.product_roadmap.gather_always":
     "Cette feuille de route est publiée : toute modification, sauf une révision, est regroupée ici jusqu'à ce que vous la publiiez.",
   "p.product_roadmap.publish_ask":

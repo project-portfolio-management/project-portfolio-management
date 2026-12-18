@@ -47,6 +47,16 @@ async function stub(
     publishedMeanwhile?: boolean;
     /** A colleague takes it off the reader, which the page reads after a review. */
     withdrawnMeanwhile?: boolean;
+    /** A colleague saves another vision, which the page reads after a review. */
+    visionMeanwhile?: string;
+    /** Marking it reviewed fails. */
+    reviewFails?: boolean;
+    /** Once something has been written, the roadmap cannot be read. */
+    rereadFails?: boolean;
+    /** A colleague saves this Welsh title for "Wallets", which the page reads after a review. */
+    translatedMeanwhile?: string;
+    /** A colleague removes an item, which the page reads after a review. */
+    removedMeanwhile?: string;
   } = {},
 ) {
   const sent: Array<{ method: string; path: string; body: unknown }> = [];
@@ -98,12 +108,17 @@ async function stub(
     const r = route.request();
     const path = new URL(r.url()).pathname.replace(/^\/api\/proxy/, "");
     const method = r.method();
+    const wrote = sent.some((s) => !s.path.endsWith("/preview"));
+    if (method === "GET" && opts.rereadFails && wrote)
+      return route.fulfill({ status: 503, json: { code: "unavailable" } });
     if (method === "GET")
       return roadmap
         ? route.fulfill({ json: roadmap })
         : route.fulfill({ status: 404, json: { code: "not_found" } });
     const body = r.postDataJSON() ?? null;
     sent.push({ method, path, body });
+    if (opts.reviewFails && path.endsWith("/reviewed"))
+      return route.fulfill({ status: 503, json: { code: "unavailable" } });
     if (opts.publishedMeanwhile && !path.includes("/publish")) {
       roadmap = { ...(roadmap ?? made), published: true };
       return route.fulfill({
@@ -262,6 +277,27 @@ async function stub(
       roadmap = {
         ...roadmap,
         ...(opts.withdrawnMeanwhile && { published: false }),
+        ...(opts.visionMeanwhile && { vision: opts.visionMeanwhile }),
+        ...(opts.translatedMeanwhile && {
+          items: items.map((i) =>
+            i.pid === "b"
+              ? {
+                  ...i,
+                  translations: {
+                    cy: {
+                      title: {
+                        value: opts.translatedMeanwhile,
+                        needs_review: false,
+                      },
+                    },
+                  },
+                }
+              : i,
+          ),
+        }),
+        ...(opts.removedMeanwhile && {
+          items: items.filter((i) => i.pid !== opts.removedMeanwhile),
+        }),
         reviewed_on: "2026-11-27",
         freshness: {
           state: "fresh",
@@ -277,7 +313,7 @@ async function stub(
         items: [
           ...items,
           item(
-            "d",
+            items.length > 3 ? `d${items.length}` : "d",
             b.title,
             b.placement ?? null,
             items.filter((i) => i.placement === (b.placement ?? null)).length,
@@ -881,6 +917,10 @@ test("gathered edits are discarded only after a question", async ({ page }) => {
   await own.getByLabel(/^Vision/).fill("Pay by phone");
   await own.getByRole("button", { name: "Save the roadmap" }).click();
   await expect(pending.getByTestId("pending-count")).toHaveText("Pending: 1");
+  // Typed and not gathered, which the question does not name, so it stays (RE-40).
+  const tr = page.getByRole("form", { name: "The roadmap's own fields" });
+  await own.getByLabel(/^Title/).fill("Pay");
+  await tr.getByLabel(/^Vision/).fill("Talu â ffôn");
   const ask = page.getByRole("alertdialog");
   await pending
     .getByRole("button", { name: "Discard the pending changes" })
@@ -896,6 +936,8 @@ test("gathered edits are discarded only after a question", async ({ page }) => {
     "Discarded the pending changes.",
   );
   await expect(own.getByLabel(/^Vision/)).toHaveValue("Pay in a tap");
+  await expect(own.getByLabel(/^Title/)).toHaveValue("Pay");
+  await expect(tr.getByLabel(/^Vision/)).toHaveValue("Talu â ffôn");
 });
 
 /** The page with gathering on, and its parts. */
@@ -1346,3 +1388,242 @@ test("a roadmap a colleague made and published first is read, with what was type
   );
   expect(sent).toHaveLength(1);
 });
+
+test("several titles are added in a row, each last in the chosen placement (RE-40)", async ({
+  page,
+}) => {
+  const sent = await stub(page);
+  await page.goto(`/en-001/plans/${PID}/roadmap`);
+  await settle(page);
+  const add = page.getByRole("form", { name: "Add an item" });
+  const title = add.getByLabel(/^Title/);
+  await add.getByRole("combobox").selectOption("next");
+  for (const name of ["Instalments", "Receipts"]) {
+    await title.fill(name);
+    await add.getByRole("button", { name: "Add the item" }).click();
+    await expect(page.getByTestId("placement-next")).toContainText(name);
+    await expect(title).toHaveValue("");
+    await expect(title).toBeFocused();
+  }
+  expect(sent.map((s) => s.body)).toEqual([
+    { title: "Instalments", placement: "next" },
+    { title: "Receipts", placement: "next" },
+  ]);
+  // A title typed and not added is not left behind without a question.
+  await title.fill("Refund times");
+  const question = page.waitForEvent("dialog");
+  const leave = page.getByRole("link", { name: /back/i }).first().click();
+  await (await question).dismiss();
+  await leave;
+  await expect(title).toHaveValue("Refund times");
+});
+
+for (const fails of [false, true])
+  test(`the publish question offers a review, unticked, and says that pending changes go too${fails ? "; a review that fails leaves the publish standing" : ""} (RE-40)`, async ({
+    page,
+  }) => {
+    const sent = await stub(page, { reviewFails: fails });
+    const { itemIn, preview } = await gatheringOn(page);
+    await itemIn("now", "Wallets").getByRole("button", { name: "Up" }).click();
+    await page.getByRole("button", { name: "Publish it…" }).click();
+    await preview
+      .getByRole("button", { name: "Publish the change set" })
+      .click();
+    const ask = page.getByRole("alertdialog");
+    await expect(ask).toContainText(
+      "It is not public now, and your pending changes go with it.",
+    );
+    const review = ask.getByRole("checkbox", {
+      name: "Mark it reviewed today",
+    });
+    await expect(review).not.toBeChecked();
+    await review.check();
+    await ask.getByRole("button", { name: "OK" }).click();
+    // Said once the review is answered and the page read again.
+    await expect(page.getByTestId("roadmap-notice")).toHaveText(
+      "Published the change set.",
+    );
+    expect(sent.map((s) => s.path.split("/roadmap/")[1])).toEqual([
+      "publish/preview",
+      "publish",
+      "reviewed",
+    ]);
+    const error = page.getByTestId("roadmap-error");
+    if (fails)
+      await expect(error).toHaveText(
+        "Published, but not marked reviewed. Mark it reviewed on its own.",
+      );
+    else await expect(error).toHaveCount(0);
+  });
+
+test("what was written is not invited again when the page cannot be read after it (RE-40)", async ({
+  page,
+}) => {
+  const opts = { rereadFails: true };
+  await stub(page, opts);
+  const { pending, preview } = await gatheringOn(page);
+  const add = page.getByRole("form", { name: "Add an item" });
+  await add.getByRole("combobox").selectOption("next");
+  await add.getByLabel(/^Title/).fill("Instalments");
+  await add.getByRole("button", { name: "Add the item" }).click();
+  await expect(pending.getByTestId("pending-count")).toHaveText("Pending: 1");
+  await page.getByRole("button", { name: "Publish it…" }).click();
+  await preview.getByRole("button", { name: "Publish the change set" }).click();
+  await page
+    .getByRole("alertdialog")
+    .getByRole("button", { name: "OK" })
+    .click();
+  await expect(page.getByTestId("roadmap-notice")).toHaveText(
+    "Published the change set.",
+  );
+  await expect(
+    page.getByText(
+      "Your change was saved, but the page could not be read again. Reload it before you change anything else.",
+    ),
+  ).toBeVisible();
+  // Shown from the publish's own answer, and nothing is left to send.
+  await expect(page.getByTestId("placement-next")).toContainText("Instalments");
+  await expect(pending.getByTestId("pending-count")).toHaveCount(0);
+  // Leaving with typed text asks; reading again from the page keeps it.
+  const vision = page
+    .getByRole("form", { name: "The roadmap", exact: true })
+    .getByLabel(/^Vision/);
+  await vision.fill("Pay by phone");
+  let asked = 0;
+  page.once("dialog", (d) => {
+    asked += 1;
+    void d.dismiss();
+  });
+  await page.getByRole("link", { name: /back/i }).first().click();
+  await expect.poll(() => asked).toBe(1);
+  opts.rereadFails = false;
+  const reload = page.getByRole("button", { name: "Reload the roadmap" });
+  await reload.click();
+  await expect(reload).toHaveCount(0);
+  await expect(vision).toHaveValue("Pay by phone");
+});
+
+test("a translation of an item to be removed is discarded with the rest, and a colleague's is named after a put back (RE-40)", async ({
+  page,
+}) => {
+  await stub(page, { translatedMeanwhile: "Waled" });
+  const { pending, itemIn } = await gatheringOn(page);
+  const summary = page.getByTestId("translations").getByText("Item: Wallets");
+  const form = page.getByRole("form", { name: "Item: Wallets" });
+  const box = form.getByLabel(/^Title/);
+  const remove = () =>
+    itemIn("now", "Wallets").getByRole("button", { name: "Remove" }).click();
+  await summary.click();
+  await box.fill("Waledi");
+  await form.getByRole("button", { name: "Save the translation" }).click();
+  await remove();
+  await pending
+    .getByRole("button", { name: "Discard the pending changes" })
+    .click();
+  await page
+    .getByRole("alertdialog")
+    .getByRole("button", { name: "OK" })
+    .click();
+  await summary.click();
+  await expect(box).toHaveValue("");
+  // Typed, waiting without a box, while a colleague saves another.
+  await box.fill("Pyrsiau");
+  await remove();
+  await page.getByRole("button", { name: "Mark it reviewed today" }).click();
+  await expect(page.getByTestId("roadmap-notice")).toHaveText(
+    "Marked reviewed today.",
+  );
+  await page.getByRole("button", { name: "Put it back" }).click();
+  await summary.click();
+  await expect(box).toHaveValue("Pyrsiau");
+  await expect(page.getByTestId("overtaken")).toContainText("“Waled”");
+});
+
+test("a translation typed for an item removed meanwhile is said to be dropped (RE-40)", async ({
+  page,
+}) => {
+  await stub(page, { removedMeanwhile: "b" });
+  await page.goto(`/en-001/plans/${PID}/roadmap`);
+  await settle(page);
+  await page.getByTestId("translations").getByText("Item: Wallets").click();
+  await page
+    .getByRole("form", { name: "Item: Wallets" })
+    .getByLabel(/^Title/)
+    .fill("Waledi");
+  await page.getByRole("button", { name: "Mark it reviewed today" }).click();
+  await expect(page.getByTestId("overtaken")).toHaveText(
+    "The translation you typed for “Wallets” was dropped, as that item is removed or is to be.",
+  );
+});
+
+test("typed text that a colleague's save has overtaken is kept, and said (RE-40)", async ({
+  page,
+}) => {
+  await stub(page, { visionMeanwhile: "Pay anywhere" });
+  await page.goto(`/en-001/plans/${PID}/roadmap`);
+  await settle(page);
+  const own = page.getByRole("form", { name: "The roadmap", exact: true });
+  await own.getByLabel(/^Vision/).fill("Pay by phone");
+  await page.getByRole("button", { name: "Mark it reviewed today" }).click();
+  const overtaken = page.getByTestId("overtaken");
+  await expect(overtaken).toHaveText(
+    "Vision: someone else saved “Pay anywhere” meanwhile. Your text is still in the box; saving it replaces theirs.",
+  );
+  await expect(own.getByLabel(/^Vision/)).toHaveValue("Pay by phone");
+  await own.getByRole("button", { name: "Save the roadmap" }).click();
+  await expect(overtaken).toHaveCount(0);
+});
+
+test("a direct save keeps what is typed in the other forms (RE-40)", async ({
+  page,
+}) => {
+  await stub(page);
+  await page.goto(`/en-001/plans/${PID}/roadmap`);
+  await settle(page);
+  const own = page.getByRole("form", { name: "The roadmap", exact: true });
+  const tr = page.getByRole("form", { name: "The roadmap's own fields" });
+  const notice = page.getByTestId("roadmap-notice");
+  await own.getByLabel(/^Vision/).fill("Pay by phone");
+  await tr.getByLabel(/^Vision/).fill("Talu â ffôn");
+  await page.getByRole("button", { name: "Mark it reviewed today" }).click();
+  await expect(notice).toHaveText("Marked reviewed today.");
+  await expect(own.getByLabel(/^Vision/)).toHaveValue("Pay by phone");
+  await expect(tr.getByLabel(/^Vision/)).toHaveValue("Talu â ffôn");
+  await own.getByRole("button", { name: "Save the roadmap" }).click();
+  await expect(notice).toHaveText("Saved the roadmap.");
+  await expect(own.getByLabel(/^Vision/)).toHaveValue("Pay by phone");
+  await expect(tr.getByLabel(/^Vision/)).toHaveValue("Talu â ffôn");
+});
+
+for (const locale of ["en-001", "cy-001"] as const)
+  test(`the items say what order means, and a cancelled question gives focus back, in ${locale} (RE-40)`, async ({
+    page,
+  }) => {
+    const sent = await stub(page);
+    await page.goto(`/${locale}/plans/${PID}/roadmap`);
+    await settle(page);
+    await expect(
+      page.locator("section[aria-labelledby=items-h]"),
+    ).toMatchAriaSnapshot({ name: `roadmap-items-${locale}.aria.yml` });
+    await page
+      .locator("section[aria-labelledby=state-h] > .row button")
+      .nth(1)
+      .click();
+    const publish = page
+      .getByTestId("publish-preview")
+      .getByRole("button")
+      .first();
+    const ask = page.getByRole("alertdialog");
+    for (const cancel of ["button", "Escape"]) {
+      await publish.focus();
+      await publish.press("Enter");
+      await expect(ask).toMatchAriaSnapshot({
+        name: `roadmap-publish-question-${locale}.aria.yml`,
+      });
+      if (cancel === "Escape") await page.keyboard.press("Escape");
+      else await ask.getByRole("button").first().press("Enter");
+      await expect(ask).toHaveCount(0);
+      await expect(publish).toBeFocused();
+    }
+    expect(sent).toHaveLength(1);
+  });

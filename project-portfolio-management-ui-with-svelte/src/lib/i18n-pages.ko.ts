@@ -9617,6 +9617,21 @@ export const PAGES_KO: Record<PageKey, string> = {
     "저장하거나 모으지 않은 입력 내용이 있습니다. 먼저 저장하거나 되돌리세요.",
   "p.product_roadmap.lang_held":
     "입력한 내용은 “{lang}”용입니다. 저장하려면 언어 코드를 {lang}(으)로 되돌리세요. 언어를 바꾸려면 먼저 글을 원래대로 되돌리세요.",
+  "p.product_roadmap.placements_say":
+    "배치는 지금, 다음, 나중에 무엇이 오는지 알려 줍니다. 날짜는 없으며, 각 배치 안의 순서는 읽는 순서이지 우선순위가 아닙니다.",
+  "p.product_roadmap.publish_nothing_placed":
+    "배치된 항목이 없어 독자에게는 아무 항목도 보이지 않습니다.",
+  "p.product_roadmap.publish_pending_too":
+    "지금은 공개 상태가 아니며, 대기 중인 변경도 함께 게시됩니다.",
+  "p.product_roadmap.reviewed_failed":
+    "게시했지만 검토됨으로 표시하지 못했습니다. 검토 표시는 따로 하세요.",
+  "p.product_roadmap.overtaken":
+    "{field}: 그사이 다른 사람이 “{value}”을(를) 저장했습니다. 입력한 글은 아직 칸에 있으며, 저장하면 그 글을 대체합니다.",
+  "p.product_roadmap.not_reread":
+    "변경 사항은 저장되었지만 페이지를 다시 읽지 못했습니다. 다른 것을 변경하기 전에 새로 고치세요.",
+  "p.product_roadmap.typed_gone":
+    "“{title}” 항목이 제거되었거나 제거될 예정이어서, 입력한 번역이 버려졌습니다.",
+  "p.product_roadmap.reload": "로드맵 새로 고침",
   "p.product_roadmap.gather_always":
     "이 로드맵은 게시되어 있으므로 검토를 제외한 모든 변경은 게시할 때까지 여기에 모입니다.",
   "p.product_roadmap.publish_ask":

@@ -3956,7 +3956,7 @@ The name is **public product roadmap** throughout, because "roadmap" already mea
   rehearsed once against a local service with the reader on, are recorded with the time each step took.
   **Done 2026-12-18:** `operations/roadmap-withdrawal.md`, rehearsed once on a debug build with its times. Not rehearsed: the
   screen, a CDN or proxy, several replicas, or a search engine's removal.
-- [ ] **RE-40 (S, UI) — Small editor gaps** from DHCW §5 and §6. (a) Several titles in a row: a title-only add goes to
+- [x] **RE-40 (S, UI) — Small editor gaps** from DHCW §5 and §6. (a) Several titles in a row: a title-only add goes to
   the end of the chosen placement, and the field stays ready for the next one. (b) Before publishing, a warning when
   nothing is placed, and on a first publication, a note that the pending changes go with it. (c) "Mark reviewed today"
   offered in the publish question, unticked. (d) Words, where the placements are edited, saying that the horizons
@@ -3964,6 +3964,8 @@ The name is **public product roadmap** throughout, because "roadmap" already mea
   focus to the button that opened it, in `en-001` and `cy-001`. (f) With gathering off, saving one form reads the page
   again and discards what is typed in another: keep it (found reviewing RE-36). **Acceptance:** Vitest for (a) to (c); an e2e and an
   aria snapshot for (d) and (e); strings machine-written and listed for review.
+  **Built 2026-12-18.** Vitest covers the notes of (b) and the tick of (c); (a), which is the page's focus, is an e2e test, as is (f). For
+  (b) the note says "not public now", since the page does not know whether a roadmap was ever public before.
 - [ ] **RE-41 (S, docs; waits for a deployment with users) — Measures for the public roadmap** (spec page, "How to
   judge whether it helps"). Add the roadmap to [spec/product-evaluation.md](spec/product-evaluation.md)'s practice:
   corrections within a day of a publish, read from the audit log; `409`s on publish; the stale list over time; and the

@@ -40,6 +40,10 @@ import {
   hasChoice,
   isDropped,
   isPublishedRefusal,
+  publishNotes,
+  typedSince,
+  overtakenFields,
+  stillOvertaken,
   translationCount,
   restoreItem,
   settle,
@@ -259,6 +263,57 @@ describe("publishing (RE-2)", () => {
       roadmap: { published: { base: true, value: false } },
     });
   });
+  it("tells what was typed since, a space at either end being no change (RE-40)", () => {
+    expect(
+      typedSince({ title: "Pay ", vision: "X", slug: "" }, { title: "Pay" }),
+    ).toEqual({ vision: "X" });
+    expect(
+      typedSince({ organizations: ["o1"] }, { organizations: [] }),
+    ).toEqual({ organizations: ["o1"] });
+    expect(typedSince({ organizations: [] }, { organizations: [] })).toEqual(
+      {},
+    );
+  });
+
+  it("names a typed field a colleague has saved another value for, until it is typed no more (RE-40)", () => {
+    const was = { title: "Pay", vision: "A" };
+    const typed = { vision: "X" };
+    const named = [{ key: "form", field: "vision", value: "B" }];
+    const at = (read: object, prior: typeof named = [], text: object = typed) =>
+      overtakenFields("form", text, was, read, prior);
+    expect(at({ title: "Pay", vision: "A" })).toEqual([]);
+    expect(at({ title: "Paid", vision: "B" })).toEqual(named);
+    expect(at({ title: "Pay", vision: "X" })).toEqual([]);
+    // Read again with nothing new, it is still named; once saved or put back, it is not.
+    expect(
+      overtakenFields("form", typed, { vision: "B" }, { vision: "B" }, named),
+    ).toEqual(named);
+    expect(
+      overtakenFields("form", {}, { vision: "B" }, { vision: "B" }, named),
+    ).toEqual([]);
+  });
+
+  it("stops naming an overtaken field once its box agrees or is gone (RE-40)", () => {
+    const named = [{ key: "i1", field: "title", value: "B" }];
+    expect(stillOvertaken(named, { i1: { title: "X" } })).toEqual(named);
+    expect(stillOvertaken(named, { i1: { title: "B " } })).toEqual([]);
+    expect(stillOvertaken(named, { form: { title: "X" } })).toEqual([]);
+  });
+
+  it("says in the publish question that nothing is placed, or that pending changes go too (RE-40)", () => {
+    const placed = [{ placement: null }, { placement: "now" as const }];
+    expect(publishNotes(placed, false, 0)).toEqual([]);
+    expect(publishNotes(placed, true, 2)).toEqual([]);
+    expect(publishNotes(placed, false, 2)).toEqual(["publish_pending_too"]);
+    expect(publishNotes([{ placement: null }], true, 1)).toEqual([
+      "publish_nothing_placed",
+    ]);
+    expect(publishNotes([], false, 1)).toEqual([
+      "publish_nothing_placed",
+      "publish_pending_too",
+    ]);
+  });
+
   it("tells a published roadmap's refusal from another conflict (RE-36)", () => {
     expect(isPublishedRefusal({ code: "roadmap_published" })).toBe(true);
     expect(isPublishedRefusal({ code: "conflict" })).toBe(false);

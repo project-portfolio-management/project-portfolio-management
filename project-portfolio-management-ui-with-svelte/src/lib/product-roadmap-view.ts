@@ -436,6 +436,73 @@ export const isPublishedRefusal = (body: unknown): boolean =>
   "code" in body &&
   body.code === "roadmap_published";
 
+const sameText = (a: unknown, b: unknown) =>
+  typeof a === "string" && typeof b === "string"
+    ? a.trim() === b.trim()
+    : JSON.stringify(a) === JSON.stringify(b);
+
+/** The fields of `now` typed since `was`; a space at either end is no change, as the service trims (RE-40). */
+export const typedSince = <T extends object>(
+  now: T,
+  was: Readonly<Record<string, unknown>> | T,
+): Partial<T> =>
+  Object.fromEntries(
+    Object.entries(now).filter(
+      ([f, v]) => !sameText(v, (was as Record<string, unknown>)[f] ?? ""),
+    ),
+  ) as Partial<T>;
+
+/** A field whose saved value changed while other text for it was typed: which form, which field, and what is saved now. */
+export interface Overtaken {
+  key: string;
+  field: string;
+  value: string;
+}
+
+/**
+ * The typed fields of one form that someone else has saved another value for: `was` is what was read before, `read`
+ * what is read now. One already named in `prior` stays named while it is still typed (RE-40).
+ */
+export const overtakenFields = (
+  key: string,
+  typed: object,
+  was: object,
+  read: object,
+  prior: readonly Overtaken[],
+): Overtaken[] =>
+  Object.entries(typed).flatMap(([field, text]) => {
+    const value = (read as Record<string, string>)[field] ?? "";
+    if (sameText(value, text)) return [];
+    return sameText(value, (was as Record<string, string>)[field] ?? "")
+      ? prior.filter((o) => o.key === key && o.field === field)
+      : [{ key, field, value }];
+  });
+
+/** The overtaken fields still to name: the box is on the page, and holds other text than was saved. */
+export const stillOvertaken = (
+  overtaken: readonly Overtaken[],
+  boxes: Readonly<Record<string, object>>,
+): Overtaken[] =>
+  overtaken.filter((o) => {
+    const box = boxes[o.key] as Record<string, unknown> | undefined;
+    return box !== undefined && !sameText(box[o.field] ?? "", o.value);
+  });
+
+/**
+ * What the publish question says besides that the changes become public (RE-40): that nothing is placed, so readers
+ * would see no item; and, for a roadmap that is not public now, that the pending changes go with it.
+ */
+export const publishNotes = (
+  items: readonly { placement: Placement | null }[],
+  publishedNow: boolean,
+  pending: number,
+): ("publish_nothing_placed" | "publish_pending_too")[] => [
+  ...(items.some((i) => i.placement !== null)
+    ? []
+    : (["publish_nothing_placed"] as const)),
+  ...(!publishedNow && pending > 0 ? (["publish_pending_too"] as const) : []),
+];
+
 /** The change set that publishes the roadmap (`true`) or takes it off the public reader, from what was read. */
 export const publishSet = (
   publishedNow: boolean,

@@ -23,7 +23,8 @@ It is pre-1.0; the first release cut from the root release workflow is
 - **AG-27: the mobile apps bring a refused create or move into view.** The message is above the button that was pressed, so on a long form (a
   large text size, or a small screen) a `409` was said off the screen; only a `422` was scrolled to, and on Android only the
   first time. The same refusal twice now shows twice, a failed sign-in and a server address that cannot be stored are covered too, and iOS does
-  it without movement under Reduce Motion. Not tested: those last three, the iOS move sheet, and VoiceOver and TalkBack.
+  it without movement under Reduce Motion. Not tested in a running
+  app: those last three and the iOS move sheet. VoiceOver and TalkBack were not tried.
 - **AG-26: access cannot be recorded with a date after today** (`422`). A grant recorded that way before answered `200` to a confirmation that
   never showed, and outranked a revocation made before its day; it now counts from the day it was written, in the access review, what is
   outstanding and the close-out. Recording access and confirming it now wait for each other. **Not handled:** two

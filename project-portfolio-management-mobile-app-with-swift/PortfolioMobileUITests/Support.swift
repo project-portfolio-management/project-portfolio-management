@@ -39,6 +39,12 @@ extension XCTestCase {
         }
     }
 
+    /// Waits until `element` is on the screen without scrolling to it.
+    @MainActor func waitUntilInReach(_ element: XCUIElement, timeout: TimeInterval = 10) {
+        expectation(for: NSPredicate(format: "exists == true AND hittable == true"), evaluatedWith: element)
+        waitForExpectations(timeout: timeout)
+    }
+
     @MainActor func waitUntilGone(_ element: XCUIElement, timeout: TimeInterval = 10) {
         expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: element)
         waitForExpectations(timeout: timeout)

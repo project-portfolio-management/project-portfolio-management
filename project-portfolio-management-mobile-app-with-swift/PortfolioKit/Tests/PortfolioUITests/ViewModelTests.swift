@@ -573,3 +573,13 @@ private final class RefusingStore: KeyValueStore, @unchecked Sendable {
         #expect(app.settings?.oidc?.clientID == "another-client")
     }
 }
+
+/// MA-3: the same refusal twice is counted twice, or the screen would not bring the second one into view.
+@MainActor @Test func everySignInRefusalIsCounted() async {
+    let app = AppModel(environment: .stub(start: .signIn))
+    for count in 1...2 {
+        await app.signIn { url, _ in url }
+        #expect(app.signInError == Copy.signInNoIssuer.text)
+        #expect(app.signInRefusals == count)
+    }
+}

@@ -39,7 +39,8 @@ class SignInViewModel(private val graph: AppGraph) : ViewModel() {
     sealed interface State {
         data object Idle : State
         data object Waiting : State
-        data class Failed(val failure: AuthFailure?) : State
+        /** [attempt] makes the same failure twice two states, so the second is said and brought into view too. */
+        data class Failed(val failure: AuthFailure?, val attempt: Long) : State
     }
 
     var state by mutableStateOf<State>(State.Idle)
@@ -61,7 +62,7 @@ class SignInViewModel(private val graph: AppGraph) : ViewModel() {
             val begun = withContext(graph.io) { oidc.begin() }
             if (graph.sessionGeneration != gen || attempt != seq) return@launch
             when (begun) {
-                is AuthResult.Failed -> state = State.Failed(begun.failure)
+                is AuthResult.Failed -> state = State.Failed(begun.failure, seq)
                 is AuthResult.Ok -> {
                     graph.pending = begun.value
                     graph.browser.open(begun.value.url)
@@ -73,7 +74,7 @@ class SignInViewModel(private val graph: AppGraph) : ViewModel() {
     /** Completes the sign-in the redirect answers. A redirect with no sign-in under way (the end-session return) is ignored. */
     fun complete(redirect: String) {
         val pending = graph.pending ?: run {
-            if (state == State.Waiting) state = State.Failed(null)
+            if (state == State.Waiting) state = State.Failed(null, ++attempt)
             return
         }
         val oidc = graph.oidc() ?: return
@@ -84,7 +85,7 @@ class SignInViewModel(private val graph: AppGraph) : ViewModel() {
             val done = withContext(graph.io) { oidc.complete(pending, redirect) }
             if (graph.sessionGeneration != gen || attempt != seq) return@launch
             when (done) {
-                is AuthResult.Failed -> state = State.Failed(done.failure)
+                is AuthResult.Failed -> state = State.Failed(done.failure, seq)
                 is AuthResult.Ok -> {
                     state = State.Idle
                     graph.signedIn(done.value)

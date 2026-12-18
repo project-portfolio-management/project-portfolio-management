@@ -5183,6 +5183,10 @@ code as read.
   CI). The message is at the top, above the button that was pressed; both apps brought a `422` summary into view, and nothing else.
   **Acceptance:** a `409` on create and a refused move are brought into view in both apps, with a test that fails without it. Done
   2026-12-18. The iOS move sheet has no test: the stub service refuses no move.
+- [ ] **AG-28 (S, iOS, CI) — The dark half of `ProminentButtonTests` fails on CI's runner** (2026-12-18, run 50371537157): the test sets the
+  simulator to dark and starts the app, and all three screens are still light. An earlier attempt failed sooner, as the simulator did not
+  end the app. Both pass here, so the cause is not known. **Acceptance:** the test waits until the appearance has changed, or says that the
+  simulator refused it, and CI's iOS job passes three times running. The contrast it checks is not weakened.
 - [ ] **AG-25 (S, owner) — AR-2, AR-6 and AR-8 have no dated owner decision** (`governance/accepted-risks.md` says so
   itself). **Acceptance:** each row carries the owner's decision and date.
 

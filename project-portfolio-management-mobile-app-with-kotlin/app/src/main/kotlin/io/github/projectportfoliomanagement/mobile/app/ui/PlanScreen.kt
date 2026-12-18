@@ -79,7 +79,10 @@ class PlanViewModel(private val graph: AppGraph, private val pid: String) : View
         private set
     private var moves = 0
 
-    /** When the screen is left: an old outcome is not news when the plan is opened again. */
+    /**
+     * When the screen is left: an outcome already shown is not news when the plan is opened again. One that arrives after that has
+     * not been seen, so it is kept and shown then.
+     */
     fun forgetMove() {
         moveOutcome = null
     }

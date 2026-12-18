@@ -94,6 +94,7 @@ class RefusalInViewTest {
         rule.waitForIdle()
         rule.onNodeWithText("Alpha").performClick()
         rule.waitForIdle()
+        rule.onNodeWithContentDescription("Move Task 20").assertExists()
         refused.assertDoesNotExist()
     }
 }

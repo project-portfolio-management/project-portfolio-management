@@ -29,9 +29,7 @@ struct SignInScreen: View {
                 }
             }
         }
-        .onChange(of: app.signInError) { _, error in
-            if error != nil { scroller.bring("failure", animated: !reduceMotion) }
-        }
+        .onChange(of: app.signInRefusals) { scroller.bring("failure", animated: !reduceMotion) }
         }
         .navigationTitle(Copy.signInTitle.text)
     }
@@ -46,8 +44,7 @@ struct SignInScreen: View {
                 .font(.footnote)
         }
         if let error = app.signInError {
-            Section { LilyAlert(kind: .error, heading: Copy.signInErrorHeading.text, message: error) }
-                .id("failure")
+            Section { LilyAlert(kind: .error, heading: Copy.signInErrorHeading.text, message: error).id("failure") }
         }
         Section {
             Button(Copy.signInButton.text) {

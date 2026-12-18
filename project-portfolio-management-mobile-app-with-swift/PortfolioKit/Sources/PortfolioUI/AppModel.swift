@@ -89,7 +89,9 @@ public final class AppModel {
     /// Whether a sign-in is running.
     public private(set) var signingIn = false
     /// The last sign-in failure.
-    public var signInError: String?
+    public private(set) var signInError: String?
+    /// Counts sign-in failures, so the same one twice is brought into view twice.
+    public private(set) var signInRefusals = 0
 
     public let environment: AppEnvironment
     @ObservationIgnored private var auth: AuthSession?
@@ -186,10 +188,15 @@ public final class AppModel {
         signingIn = false
     }
 
+    private func refuseSignIn(_ why: String) {
+        signInError = why
+        signInRefusals += 1
+    }
+
     /// Signs in through the system browser; `authenticate` opens the URL and returns the redirect.
     public func signIn(authenticate: @MainActor (URL, String) async throws -> URL) async {
         guard let auth else {
-            signInError = Copy.signInNoIssuer.text
+            refuseSignIn(Copy.signInNoIssuer.text)
             return
         }
         supersedeSession()
@@ -209,7 +216,7 @@ public final class AppModel {
             phase = .ready
         } catch {
             guard sessionID == attempt else { return }
-            signInError = ErrorPresentation.of(error as? AuthError ?? .cancelled)
+            refuseSignIn(ErrorPresentation.of(error as? AuthError ?? .cancelled))
         }
     }
 
@@ -219,7 +226,7 @@ public final class AppModel {
         settings.withoutSignIn = true
         // Not stored, not done: the sign-in screen stays and says so (S-5).
         do { try storedSettings.save(settings) } catch {
-            signInError = Copy.serverSaveFailed.text
+            refuseSignIn(Copy.serverSaveFailed.text)
             return
         }
         supersedeSession()

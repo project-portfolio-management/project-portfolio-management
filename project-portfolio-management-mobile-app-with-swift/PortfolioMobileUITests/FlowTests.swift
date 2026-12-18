@@ -92,11 +92,13 @@ final class FlowTests: XCTestCase {
         // The return key puts the keyboard away.
         name.typeText("Harbour redevelopment\n")
         let save = app.buttons["new-plan-save"]
-        reveal(save, in: app)
-        save.tap()
         let refusal = app.labelled(containing: "A plan like this already exists.").firstMatch
-        XCTAssertTrue(refusal.waitForExistence(timeout: 10))
-        XCTAssertTrue(refusal.isHittable)
+        // The second refusal is the same as the first, and is news all the same.
+        for _ in 1...2 {
+            reveal(save, in: app)
+            save.tap()
+            waitUntilInReach(refusal)
+        }
     }
 
     @MainActor func testSearch() throws {

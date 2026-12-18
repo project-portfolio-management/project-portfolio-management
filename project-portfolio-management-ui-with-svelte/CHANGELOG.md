@@ -9,6 +9,14 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Fixed — conflicts about order on the roadmap page (RE-37, 2026-12-18)
+
+- Settling an order conflict could make a set the service refuses with nothing left to settle, or bring the same conflict
+  back each time, when a removed item had been moved or a colleague moved an item twice. The orders are now made from
+  what is saved now and what the lead was shown. A test runs 20,000 random sequences over a model of the service's order rules
+  (a model in TypeScript, not the service itself). A reviewer found that its first random generator repeated itself; a sound one
+  showed four more rare faults, now fixed.
+
 ### Added — moves, removals, translations and conflict choices in a roadmap's change set (RE-37, 2026-12-18)
 
 - On `/plans/[pid]/roadmap` with gathering on, every change but a review is now gathered. A placement's order counts once

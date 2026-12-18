@@ -866,6 +866,42 @@ describe("moves, removals and translations in a change set (RE-37)", () => {
     });
   });
 
+  it("brings in what a removed item's placement holds now, though that order was never sent", () => {
+    // The lead moved "d" to later and removed it, then moved "a" to next; a colleague moved "a" to later.
+    let p = gatherRemoval(move(emptyPending(), "d", "later"), items[3]!);
+    p = move(p, "a", "next");
+    const now = [items[1]!, items[2]!, items[3]!, item("a", "later", 0)];
+    const clashes = clashesOf([
+      { subject: "item", item: "a", field: "placement", current: "later" },
+    ]);
+    const next = settle(p, now, clashes, { [clashes[0]!.id]: "mine" });
+    expect(pendingSet(next).order).toEqual([
+      { placement: "next", base: ["d"], value: ["a"] },
+      { placement: "later", base: ["a"], value: [] },
+    ]);
+  });
+
+  it("asks at the next review about a colleague's move the lead was not shown", () => {
+    // The lead moved "a" to next; a colleague moved it to later and added "e" to next: only next clashes.
+    const p = move(emptyPending(), "a", "next");
+    const now = [
+      items[1]!,
+      items[2]!,
+      items[3]!,
+      item("e", "next", 1),
+      item("a", "later", 0),
+    ];
+    const clashes = clashesOf([
+      { subject: "order", placement: "next", current: ["d", "e"] },
+    ]);
+    const next = settle(p, now, clashes, { [clashes[0]!.id]: "mine" });
+    // "a" is in the base of now, where it no longer is, so the service names it; later is not touched.
+    expect(next.order).toEqual({
+      now: { base: ["a", "b", "c"], value: ["b", "c"] },
+      next: { base: ["d", "e"], value: ["d", "a", "e"] },
+    });
+  });
+
   it("says a removed item's fields as first seen, a base of none among them", () => {
     const p = gatherItem(emptyPending(), items[0]!, { phase: "Beta" });
     const reread = { ...items[0]!, phase: "Live" };

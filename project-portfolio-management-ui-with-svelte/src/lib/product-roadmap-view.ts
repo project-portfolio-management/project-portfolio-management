@@ -1083,7 +1083,7 @@ export function settle(
     saved: new Set(),
     shown: {},
     stay: new Set(),
-    take: new Set(),
+    take: new Map(),
     gone: new Set(),
   };
   for (const clash of clashes) {
@@ -1096,7 +1096,7 @@ export function settle(
         if (!mine) orders.saved.add(key);
         if (Array.isArray(c.current)) orders.shown[key] = c.current.map(String);
       } else if (clash.kind === "placement") {
-        if (mine) orders.take.add(item);
+        if (mine) orders.take.set(item, placementKey(placementIn(c.current)));
         else orders.stay.add(item);
       } else if (clash.kind === "gone") {
         orders.gone.add(item);
@@ -1123,6 +1123,10 @@ export function settle(
   }
   return { ...out, order: settleOrders(out, items, orders) };
 }
+
+/** A conflict's saved placement, as text or none. */
+const placementIn = (v: unknown): string | null =>
+  typeof v === "string" ? v : null;
 
 /** One field or translation settled. */
 function settleField(p: Pending, c: ConflictLine, mine: boolean): Pending {
@@ -1168,17 +1172,17 @@ interface SettledOrders {
   shown: Record<string, string[]>;
   /** Items that stay where they are saved. */
   stay: Set<string>;
-  /** Items the lead takes from where a colleague has put them. */
-  take: Set<string>;
+  /** Items the lead takes from where a colleague has put them, with the placement that was. */
+  take: Map<string, string>;
   /** Items that are no longer there. */
   gone: Set<string>;
 }
 
 /**
- * The orders made again over what the lead was shown: a placement whose saved order is kept holds what it holds now; an
- * item kept where it is saved leaves the lead's orders; an item in none of them stays in its placement, last; and one a
- * colleague moved out of reach of them brings its placement in. Each item is then in exactly one order. An order that
- * did not clash keeps its own base, so a colleague's change to it since is still a conflict at the next review.
+ * The orders made again over the items as read now, each item in exactly one of them. A placement whose saved order is
+ * kept holds what it holds now; an item kept where it is saved leaves the lead's orders; the lead's moves and orders go
+ * over the rest; and an item none of them names stays in its placement, last. What a colleague has changed that the
+ * lead was not shown keeps its older base, so the next review asks about it instead of overwriting it.
  */
 function settleOrders(
   p: Pending,
@@ -1191,44 +1195,170 @@ function settleOrders(
   if (
     saved.size === 0 &&
     Object.keys(shown).length === 0 &&
-    ![...stay, ...take, ...gone].some(ordered)
+    ![...stay, ...take.keys(), ...gone].some(ordered)
   )
     return p.order;
-  const now = (key: string): string[] => {
-    const read = orderRead(items, key);
-    const o = p.order[key];
-    const held = shown[key] ?? (o && !same(read, o.value) ? o.base : read);
-    return held.filter((x) => !gone.has(x));
-  };
-  const where = new Map(items.map((i) => [i.pid, placementKey(i.placement)]));
-  for (const k of keys)
-    for (const x of now(k)) if (!stay.has(x)) where.set(x, k);
+
+  const live = items.filter((i) => !gone.has(i.pid));
+  const where = new Map(live.map((i) => [i.pid, placementKey(i.placement)]));
+  const read = (k: string) => orderRead(live, k);
+  // An item to be removed is in no order that is sent, so it is put back into these last.
+  const kept = (pids: readonly string[]) =>
+    pids.filter((x) => !(x in p.removed));
+  const firstSeen = (x: string) =>
+    keys.find((k) => p.order[k]!.base.includes(x)) ?? where.get(x)!;
+  /** Where the conflicts showed an item to be, if they did. */
+  const shownIn = (x: string) =>
+    Object.keys(shown).find((k) => shown[k]!.includes(x));
+  /** The last the lead knew of where an item is that their order of `k` holds. */
+  const lastSeen = (x: string, k: string) =>
+    shownIn(x) ?? (p.order[k]?.base.includes(x) ? k : firstSeen(x));
+  // A placement that only an item to be removed changed was never sent, so nothing was said about it.
+  const sent = (k: string) =>
+    k in p.order && !same(kept(p.order[k]!.base), kept(p.order[k]!.value));
+
+  const wanted: Record<string, string[]> = {};
   const claimed = new Set<string>();
-  const value: Record<string, string[]> = {};
-  const claim = (key: string, pids: readonly string[]) => {
-    const free = pids.filter(
-      (x) => where.has(x) && !gone.has(x) && !claimed.has(x),
-    );
-    free.forEach((x) => claimed.add(x));
-    value[key] = [...(value[key] ?? []), ...free];
+  const claim = (k: string, pids: readonly string[]) => {
+    wanted[k] ??= [];
+    for (const x of pids)
+      if (!claimed.has(x)) {
+        claimed.add(x);
+        wanted[k].push(x);
+      }
   };
-  for (const k of keys) if (saved.has(k)) claim(k, now(k));
+  for (const k of keys) if (saved.has(k)) claim(k, kept(read(k)));
   for (const k of keys)
-    if (!saved.has(k))
+    if (sent(k) && !saved.has(k))
       claim(
         k,
-        p.order[k]!.value.filter((x) => !stay.has(x)),
+        kept(p.order[k]!.value).filter(
+          (x) =>
+            where.has(x) &&
+            !stay.has(x) &&
+            // One in no base came with a placement read after it was first seen, and was never the lead's to move.
+            (where.get(x) === k ||
+              shownIn(x) !== undefined ||
+              keys.some((y) => p.order[y]!.base.includes(x))) &&
+            // One the lead only ordered, and a colleague has moved away unseen, stays where they put it.
+            (where.get(x) === k ||
+              lastSeen(x, k) !== k ||
+              (k in shown && shownIn(x) === undefined)),
+        ),
       );
-  // Placements the claimed items are saved in, and whatever those hold.
-  for (const pid of [...claimed]) value[where.get(pid)!] ??= [];
-  for (const k of Object.keys(value))
-    claim(
-      k,
-      now(k).filter((x) => where.get(x) === k),
+
+  // Where the claimed items are saved. A move the lead was not shown is asked about at the next review, which needs the
+  // placement it was first seen in and not the one it is in now.
+  const unseen = new Map<string, string>();
+  const sources = new Set<string>();
+  for (const [k, pids] of Object.entries(wanted))
+    for (const x of pids) {
+      const now = where.get(x)!;
+      if (now === k) continue;
+      const known = take.has(x)
+        ? take.get(x) === now
+        : now === lastSeen(x, k) ||
+          // Its first placement clashed and was shown without it, so the lead knows that it has left.
+          (shownIn(x) === undefined && firstSeen(x) in shown);
+      if (known) sources.add(now);
+      else unseen.set(x, k);
+    }
+  /** Whether the next review would ask about an item a colleague has moved unseen. */
+  const asksAbout = (x: string) => {
+    const now = where.get(x)!;
+    // Its placement is in no order, so the service names the item.
+    if (!(now in wanted) && !sources.has(now)) return true;
+    // Its placement is in the orders as well, so the service asks only if that order still clashes.
+    const told = kept(shown[now] ?? p.order[now]?.base ?? []);
+    const rest = kept(read(now)).filter((y) => !claimed.has(y));
+    return (
+      sent(now) &&
+      !told.includes(x) &&
+      !same(told, [...(wanted[now] ?? []), ...rest])
     );
-  return changedOrders(
-    Object.fromEntries(
-      Object.entries(value).map(([k, to]) => [k, { base: now(k), value: to }]),
-    ),
-  );
+  };
+  const letStand = (x: string, k: string) => {
+    wanted[k] = wanted[k]!.filter((y) => y !== x);
+    claimed.delete(x);
+    unseen.delete(x);
+  };
+  // Letting one colleague's move stand can settle the order that was to ask about another, so this runs until none does.
+  for (let before = -1; unseen.size !== before;) {
+    before = unseen.size;
+    for (const [x, k] of unseen) if (!asksAbout(x)) letStand(x, k);
+  }
+  for (const k of sources) wanted[k] ??= [];
+  for (const k of Object.keys(wanted)) claim(k, kept(read(k)));
+  const asked = new Set([...unseen].map(([x, k]) => lastSeen(x, k)));
+
+  const order: Pending["order"] = {};
+  for (const [k, value] of Object.entries(wanted)) {
+    const now = read(k);
+    const o = p.order[k];
+    if (same(value, kept(now))) {
+      if (asked.has(k) && o) order[k] = { base: shown[k] ?? o.base, value };
+      continue;
+    }
+    // What the lead was shown, if that is still so. Where an item kept where it is saved now is, they were told.
+    const told = (pids: readonly string[]) =>
+      kept(pids).filter((x) => !stay.has(x));
+    const known =
+      !o ||
+      !sent(k) ||
+      (!asked.has(k) &&
+        (shown[k] ? [shown[k]] : [o.base, o.value]).some((x) =>
+          same(told(x), told(now)),
+        ))
+        ? now
+        : (shown[k] ?? o.base);
+    order[k] = { base: same(kept(known), value) ? now : known, value };
+  }
+  return changedOrders(withRemoved(p, order, where, read));
+}
+
+/** The orders with each item to be removed where the lead last had it, so putting it back restores its place. */
+function withRemoved(
+  p: Pending,
+  order: Pending["order"],
+  where: ReadonlyMap<string, string>,
+  read: (key: string) => string[],
+): Pending["order"] {
+  const out = { ...order };
+  const entry = (k: string) =>
+    out[k] ?? {
+      base: read(k),
+      value: read(k).filter((x) => !(x in p.removed)),
+    };
+  /** Put one back, or answer false while its placement has no order. */
+  const placed = (x: string): boolean => {
+    const now = where.get(x);
+    if (now === undefined) return true;
+    let [key, lead] = Object.entries(p.order).find(([, o]) =>
+      o.value.includes(x),
+    ) ?? [now, { base: [], value: read(now) }];
+    // A placement with no order here may hold an item another order has: making one would name that item twice.
+    const free = (k: string) =>
+      k in out ||
+      !entry(k).value.some((y) =>
+        Object.values(out).some((o) => o.value.includes(y)),
+      );
+    if (key !== now && !(free(key) && free(now)))
+      [key, lead] = [now, { base: [], value: read(now) }];
+    if (key === now && !(now in out)) return false;
+    out[now] = entry(now);
+    const to = entry(key);
+    const before = lead.value
+      .slice(0, lead.value.indexOf(x))
+      .findLast((y) => to.value.includes(y));
+    const at = before === undefined ? 0 : to.value.indexOf(before) + 1;
+    out[key] = { ...to, value: to.value.toSpliced(at, 0, x) };
+    return true;
+  };
+  // Putting one back may make the order another was waiting for.
+  let left = Object.keys(p.removed);
+  for (let before = -1; left.length !== before;) {
+    before = left.length;
+    left = left.filter((x) => !placed(x));
+  }
+  return out;
 }

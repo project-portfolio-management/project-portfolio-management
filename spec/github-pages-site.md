@@ -95,8 +95,11 @@ commit `49675dc`: `--mxi-color-link` (primary mixed 70/30 with the text colour) 
 `--mxi-color-primary` (primary mixed 80/20 with the neutral) as a fill. A change to the UI's tokens is made there
 first, then copied here. Links in running text are underlined. A table or code block that scrolls sideways is
 focusable. The target is no serious or critical axe finding (WCAG 2.2 AA tags) under the light and the dark system
-preference. The other 55 themes are offered but are not held to that: an audit of the home page on 2026-11-04 found
-contrast failures under 15 of the 57. Lily's themes give a picker button no hover change, so the layout adds one, and
+preference. The picker offers every theme the installed `@lilydesignsystem/themes` ships (74 at 0.16.0), "NHS Wales DHCW
+Light" and "NHS Wales DHCW Dark" among them: `src/lib/offered-themes.ts` adds the seven that the picker bar's own list
+leaves out, and `tests/e2e/theme-list.spec.ts` compares the home page's list with the package. The themes other than
+`light` and `dark` are not held to the axe target: an audit of the home page on 2026-11-04 found contrast failures under
+15 of the 57 there were then, and it has not been repeated for the later ones. Lily's themes give a picker button no hover change, so the layout adds one, and
 Lily's own class names (such as `.hero`, which a theme paints) are avoided. An open list that scrolls fails axe's
 `scrollable-region-focusable`, which the popup test turns off: the list takes focus itself and moves through its options
 with `aria-activedescendant`, and a test reaches the last theme by keyboard.

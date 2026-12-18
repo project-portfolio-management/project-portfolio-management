@@ -112,11 +112,26 @@ export async function primaryButtons(page: Page): Promise<string[]> {
 }
 
 /**
+ * Wait until the theme's stylesheet applies (its base colour is defined on the root). The picker adds the stylesheet after
+ * the page starts, and it sizes and places the header and the tables' buttons: measured or audited before it, a button is
+ * the browser's bare 21px one.
+ */
+export async function themed(page: Page): Promise<void> {
+  await page.waitForFunction(
+    () =>
+      getComputedStyle(document.documentElement)
+        .getPropertyValue("--color-base-100")
+        .trim() !== "",
+  );
+}
+
+/**
  * Stop CSS transitions and animations so an accessibility audit reads the final colours: a
  * button that has just changed from primary to secondary is otherwise measured halfway
  * through its fade, which axe reports as a (false) colour-contrast failure about 1 run in 20.
  */
 export async function settle(page: Page): Promise<void> {
+  await themed(page);
   // A constructed stylesheet, not an injected <style> tag: the app's CSP (HD-4) forbids
   // inline style elements, and adopted stylesheets are exempt from it.
   await page.evaluate(() => {

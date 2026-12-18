@@ -9,6 +9,21 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Changed — Lily packages updated, and the theme picker offers every shipped theme (2026-12-18)
+
+- calendar 0.7.4, data-grid 0.12.0, gantt-chart 0.8.4, headless 0.23.0, kanban-board 0.8.5, locale-translations 0.10.0,
+  picker-bar 0.12.0, share-picker 0.3.3 and themes 0.16.0, and the pickers inside them. `svelte-record-editor` 0.3.0 is
+  added as a dependency; no page uses it yet.
+- DataGrid 0.12 renamed its `labels` property to `messages`. `DataTable` follows: under the old name every table lost its
+  filter box, export buttons, column chooser and the names of its paging buttons, and type checking did not say so.
+- The header's theme picker has all 74 themes, with "NHS Wales DHCW Light" and "NHS Wales DHCW Dark". The picker bar's own
+  list has 67; `src/lib/offered-themes.ts` adds the other seven. New browser test: `tests/e2e/theme-list.spec.ts`.
+- The accessibility audits (`settle()`) and the picker geometry test wait for the theme's stylesheet, which sizes the
+  buttons and moves the header when it arrives; under load they measured the page before it.
+- **Not done:** the widgets' words come from label packs that no native speaker has reviewed (the review records now name
+  pack 0.10.0). Themes other than `light` and `dark` are not held to the contrast target. Not tried against a running
+  service.
+
 ## [0.3.0] - 2026-12-17
 
 ### Fixed — `PlanForm` rebases backing fields and untouched `parent_ref` on HTTP `409` (2026-12-07)

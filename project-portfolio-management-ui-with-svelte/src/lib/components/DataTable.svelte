@@ -143,7 +143,7 @@
   exportFilename={exportFilename ?? slug(label)}
   data-testid={testid}
   class={`data-table ${caption && captionVisible ? "caption-visible" : "caption-hidden"} ${className}`.trim()}
-  labels={own ? {
+  messages={own ? {
     ...(searchable ? { search: t("p.table.search") } : {}),
     ...(exportable ? exportLabels() : {}),
     pagination: t("p.table.pages"),

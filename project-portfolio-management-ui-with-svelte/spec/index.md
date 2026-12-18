@@ -300,6 +300,14 @@ parity with the rest of the family. Selecting a theme via
 Theme stylesheets are served from `static/assets/themes/` (a symlink
 to the shared design-system themes).
 
+The picker offers **every theme the installed `@lilydesignsystem/themes`
+ships** (74 at 0.16.0), "NHS Wales DHCW Light" and "NHS Wales DHCW Dark" among
+them. The picker bar's own list lags the themes package (67 at 0.12.0), so
+`src/lib/offered-themes.ts` adds the seven it leaves out.
+`tests/e2e/theme-list.spec.ts` compares the home page's list with the package's
+stylesheets and chooses both DHCW themes; it fails when a later themes package
+ships one the picker does not offer.
+
 **The UI uses the browser's light/dark setting** (owner's rule, 2026-11-15):
 with no theme the person picked, the theme is `light` or `dark` as the
 browser's `prefers-color-scheme` says, on every visit, and it changes when the

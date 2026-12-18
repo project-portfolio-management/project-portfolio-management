@@ -24,9 +24,10 @@
   import ConfirmHost from "#lib/components/ConfirmHost.svelte";
   import CommandPalette from "#lib/components/CommandPalette.svelte";
   import PaletteTrigger from "#lib/components/PaletteTrigger.svelte";
-  import PickerBar from "@lilydesignsystem/svelte-picker-bar";
+  import PickerBar, { DEFAULT_THEMES } from "@lilydesignsystem/svelte-picker-bar";
   import type { ShareTarget } from "@lilydesignsystem/svelte-share-picker";
   import { migrateThemeChoice } from "#lib/theme-choice.js";
+  import { ADDED_THEME_LABELS, offeredThemes } from "#lib/offered-themes.js";
 
   // The UI follows the browser's light/dark setting (spec, Theming) through the picker's "Follow this device" option,
   // which also changes the theme when the setting changes. Values an earlier scheme left are moved across first.
@@ -297,7 +298,9 @@
           share: t("nav.share"),
         }}
         themesUrl="/assets/themes/"
+        themes={offeredThemes(DEFAULT_THEMES)}
         themeProps={{
+          themeLabels: ADDED_THEME_LABELS,
           systemLabel: t("chrome.theme_system"),
         }}
         locales={[...LOCALES]}

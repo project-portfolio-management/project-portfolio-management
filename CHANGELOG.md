@@ -16,6 +16,16 @@ It is pre-1.0; the first release cut from the root release workflow is
 [0.2.0](#020---2026-10-21) (tag `v0.2.0`). Dates are 2026.
 
 
+## 18 December
+
+- **Lily packages updated in the UI and the site, and both theme pickers offer every shipped theme.** The home pages'
+  pickers list all 74 themes, with "NHS Wales DHCW Light" and "NHS Wales DHCW Dark" (the picker bar's own list has 67);
+  a browser test in each project compares the list with the installed package and applies both DHCW themes.
+  - DataGrid 0.12 renamed `labels` to `messages`; the UI's `DataTable` follows (the UI's changelog has the details).
+  - The owner approved skipping the npm release age for `@lilydesignsystem/*` only (both `pnpm-workspace.yaml` files).
+  - Not done: the mobile apps' pinned Lily commit (`scripts/fetch-lily.sh`) is not moved. The label packs are still
+    unreviewed machine drafts. The added themes have had no accessibility audit of their own.
+
 ## 17 December (release 0.3.0)
 
 - **Release 0.3.0: service, UI and matcher.** Each changelog's `[Unreleased]` section is now `[0.3.0] - 2026-12-17`.

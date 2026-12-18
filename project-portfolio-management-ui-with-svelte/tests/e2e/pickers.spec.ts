@@ -1,5 +1,6 @@
 // The header's picker bar: link, search, theme, language, text size and share. Each button opens its
 // dropdown under the button, inside the window and not jammed at the far left, without moving the page.
+import { themed } from "./fixtures";
 import { test, expect, type Page } from "./test";
 
 const PICKERS = [
@@ -46,6 +47,7 @@ for (const viewport of [
         page,
       }) => {
         await page.goto("/en-001/plans");
+        await themed(page);
         const main = page.locator("main").first();
         const before = await main.boundingBox();
         const button = page.locator(p.button).first();

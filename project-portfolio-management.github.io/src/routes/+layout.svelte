@@ -5,7 +5,8 @@
   import { onMount } from "svelte";
   import { browser } from "$app/env";
   import { goto } from "$app/navigation";
-  import PickerBar from "@lilydesignsystem/svelte-picker-bar";
+  import PickerBar, { DEFAULT_THEMES } from "@lilydesignsystem/svelte-picker-bar";
+  import { ADDED_THEME_LABELS, offeredThemes } from "#lib/offered-themes.js";
   import type { ShareTarget } from "@lilydesignsystem/svelte-share-picker";
   import { href } from "#lib/href.js";
   import { choose, homeRoute, restoreChoice, shownLocale, siteDir, siteTag, t, topicRoute, type MessageKey } from "#lib/i18n.svelte.js";
@@ -250,7 +251,9 @@
         share: t("picker.share"),
       }}
       {themesUrl}
+      themes={offeredThemes(DEFAULT_THEMES)}
       themeProps={{
+        themeLabels: ADDED_THEME_LABELS,
         // The picker keeps nothing itself (theme-picker 0.4.0 defaults to the `lily-theme` key and cookie, and "" turns
         // each off): this site keeps the reader's choice in #lib/choices, so a guess is never stored as a choice.
         storageKey: "",

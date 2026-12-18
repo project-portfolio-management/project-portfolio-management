@@ -18,6 +18,8 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 18 December
 
+- **RE-45: Vite 8.4.2, Playwright 1.66.0 and `@types/node` 26.6.12 in the UI and the site together**, each out for a week or more. Dependabot
+  now raises the two packages in one pull request. Not tested: Dependabot itself, which runs only on GitHub.
 - **RE-48: leaving a plan's form while its save is on its way asks first**, also by the command palette and the language picker. Tested only
   with the palette, on the new-plan page.
 - **RE-47: the roadmap page keeps text typed in an item's editor** when the item moves or its save is on its way, and discarding returns to

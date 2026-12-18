@@ -3993,10 +3993,10 @@ The name is **public product roadmap** throughout, because "roadmap" already mea
 - [x] **RE-44 (S, UI) — The roadmap page asks about unsaved changes that were saved** (found reviewing RE-40). When a save succeeds
   and the reading after it fails, leaving the page still asks. **Acceptance:** the guard compares with what was sent, with an e2e test
   that fails the second reading. Done 2026-12-18, for the form and for a translation.
-- [ ] **RE-45 (S, UI + site) — One update of Playwright, Vite and `@types/node` for both packages.** Dependabot raises them in one
+- [x] **RE-45 (S, UI + site) — One update of Playwright, Vite and `@types/node` for both packages.** Dependabot raises them in one
   package at a time, and a check requires the two to match, so its pull requests fail. Vite 8.4 also refused to start a second preview
   server for one project in that run, which the browser tests need. **Acceptance:** both packages raised together with CI green, within
-  the minimum release age, and Dependabot told to group them if it can.
+  the minimum release age, and Dependabot told to group them if it can. Done 2026-12-18: Vite 8.4.2, Playwright 1.66.0, `@types/node` 26.6.12.
 - [x] **RE-46 (S, UI) — Text typed in a roadmap item's open editor is lost without a question** (found reviewing RE-44; read, not
   reproduced). `RoadmapItemEditor` keeps its own draft, which the page's leave guard does not see. **Acceptance:** leaving asks while
   an open editor holds changed text, with an e2e test that fails first. Done 2026-12-18. Not done: opening another item's editor drops the

@@ -34,33 +34,22 @@ updates:
       cargo-matcher:
         patterns: ["*"]
   - package-ecosystem: npm
-    directory: /project-portfolio-management-ui-with-svelte
+    # Raised together: CI refuses a package that the two hold at different versions (RE-45).
+    directories:
+      - /project-portfolio-management-ui-with-svelte
+      - /project-portfolio-management.github.io
     # A release is trusted after it has been out a week, not on the day it is published.
     cooldown:
       default-days: 7
     schedule:
       interval: weekly
     groups:
-      npm-ui:
+      npm-ui-and-site:
         patterns: ["*"]
     ignore:
       # TypeScript 7 (the native compiler) breaks svelte-check 4.7.6 ("Cannot read properties of
       # undefined (reading 'readFile')", seen in the Dependabot run on 2026-10-12). Stay on 6.x until
       # svelte-check supports 7; 6.x patch and minor updates still arrive.
-      - dependency-name: typescript
-        update-types: ["version-update:semver-major"]
-  - package-ecosystem: npm
-    directory: /project-portfolio-management.github.io
-    # A release is trusted after it has been out a week, not on the day it is published.
-    cooldown:
-      default-days: 7
-    schedule:
-      interval: weekly
-    groups:
-      npm-site:
-        patterns: ["*"]
-    ignore:
-      # The same TypeScript 7 hold as the UI (svelte-check).
       - dependency-name: typescript
         update-types: ["version-update:semver-major"]
   # The repository-level tooling (syncpack only); see the root package.json.

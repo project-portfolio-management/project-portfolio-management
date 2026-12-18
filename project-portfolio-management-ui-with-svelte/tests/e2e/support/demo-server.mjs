@@ -15,7 +15,15 @@ for (let i = 0; i < 240; i++) {
 }
 const child = spawn(
   "npx",
-  ["vite", "preview", "--port", String(MAIN + 1), "--strictPort"],
+  // Vite 8.4 refuses a second preview server of one project; this one is meant (RE-45).
+  [
+    "vite",
+    "preview",
+    "--port",
+    String(MAIN + 1),
+    "--strictPort",
+    "--bypass-lock",
+  ],
   {
     stdio: "inherit",
     env: {

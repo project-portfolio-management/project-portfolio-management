@@ -599,6 +599,46 @@ describe("accessTokenFor", () => {
     expect(before.refreshToken).toBe("r2");
   });
 
+  it("waits for another replica's tokens, even short-lived ones, and not for ever (PR-5)", async () => {
+    vi.useFakeTimers();
+    try {
+      const { s, advance, now } = store();
+      const make = () =>
+        s.createSession({
+          accessToken: "old",
+          refreshToken: "r1",
+          expiresInSeconds: 60,
+          sessionSeconds: 7200,
+          claims,
+        });
+      const [answered, left] = [make(), make()];
+      const mem = new MemorySessionStore(s);
+      mem.lockRefresh = (async () => null) as never; // another holds both
+      advance(45_000);
+      const f = vi.fn() as unknown as typeof fetch;
+      const deps = { fetchFn: f, cfg: CFG, meta: META, now };
+      const first = accessTokenFor(mem, { ...answered }, deps);
+      const second = accessTokenFor(mem, { ...left }, deps);
+      await vi.advanceTimersByTimeAsync(1_000);
+      // Lives for less than the 30 s before its end at which a token is refreshed.
+      const next = {
+        ...answered,
+        accessToken: "theirs",
+        accessExpiresAt: now() + 20_000,
+        revision: 1,
+      };
+      expect(await mem.save(next, 0)).toBe(true);
+      await vi.advanceTimersByTimeAsync(1_000);
+      expect(await first).toBe("theirs");
+      // Nobody answered for the other: its own token still works for 15 s.
+      await vi.advanceTimersByTimeAsync(30_000);
+      expect(await second).toBe("old");
+      expect(f).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("does not delete a session when another replica already rotated it (PR-5)", async () => {
     const { s, advance, now } = store();
     const sess = s.createSession({
@@ -654,7 +694,7 @@ describe("accessTokenFor", () => {
           return runScript(
             {
               get: (k) => kv.get(k),
-              put: (k, v) => kv.set(k, v),
+              put: (k, v) => void kv.set(k, v),
               del: (k) => kv.delete(k),
             },
             args.slice(1).map(String),

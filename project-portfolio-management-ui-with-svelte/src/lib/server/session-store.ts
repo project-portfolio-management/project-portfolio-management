@@ -20,6 +20,13 @@ import {
 import { randomToken } from "./oidc";
 import { RedisClient } from "./resp";
 
+/** The right to refresh one session's tokens. */
+export interface RefreshLock {
+  /** Whether enough of it is left to ask the provider and store the answer before it lapses. */
+  timeToSpend(): boolean;
+  release(): Promise<void>;
+}
+
 export interface SessionStore {
   startTransaction(
     state: string,
@@ -40,9 +47,9 @@ export interface SessionStore {
   deleteIfUnchanged(id: string, revision: number): Promise<boolean>;
   /**
    * Take the right to refresh this session's tokens, among every replica that shares the store.
-   * Returns what gives it back, or `null` while another holds it. It lapses after `REFRESH_LOCK_MS`.
+   * `null` while another holds it. It lapses after `REFRESH_LOCK_MS`.
    */
-  lockRefresh(id: string): Promise<(() => Promise<void>) | null>;
+  lockRefresh(id: string): Promise<RefreshLock | null>;
   /** Whether this session id ended because it was idle; asking forgets it. */
   endedIdle(id: string | null | undefined): Promise<boolean>;
   /** Idle seconds before sign-out; `0` turns the idle timeout off. */
@@ -78,9 +85,9 @@ export class MemorySessionStore implements SessionStore {
     this.inner.delete(id);
     return true;
   }
-  async lockRefresh(): Promise<() => Promise<void>> {
+  async lockRefresh(): Promise<RefreshLock> {
     // One process holds these sessions, and `accessTokenFor` already shares one refresh inside it.
-    return async () => {};
+    return { timeToSpend: () => true, release: async () => {} };
   }
   async endedIdle(id: string | null | undefined): Promise<boolean> {
     return this.inner.endedIdle(id);
@@ -101,17 +108,26 @@ const KEY = {
   refresh: "ppm:refresh:",
 } as const;
 
+/** How long one replica may hold the right to refresh a session. */
+export const REFRESH_LOCK_MS = 60_000;
+
 /**
- * How long one replica may hold the right to refresh a session. Longer than a refresh can take: the
- * provider has `TOKEN_REQUEST_TIMEOUT_MS` (10 s) and each Redis command 3 s.
+ * How much of it must be left when the refresh token is spent. The provider has 10 s of these
+ * (`TOKEN_REQUEST_TIMEOUT_MS`); the rest is for storing the answer over a slow or busy connection.
  */
-export const REFRESH_LOCK_MS = 20_000;
+const SPEND_NEEDS_MS = 30_000;
 
 /**
  * Scripts, because Redis runs each as one step: between a separate read and write another replica
  * could store newer tokens. Each touches one key. A session without a `revision` is generation 0.
  */
 export const SCRIPT = {
+  /**
+   * KEYS[1] lock; ARGV[1] the holder, ARGV[2] milliseconds. A plain SET would do, but a Redis user who
+   * may not run scripts must fail here, before the refresh token is spent, and not when storing the new one.
+   */
+  lock: `if redis.call('SET', KEYS[1], ARGV[1], 'NX', 'PX', ARGV[2]) then return 1 end
+return 0`,
   /** KEYS[1] session; ARGV[1] the new session, ARGV[2] the generation it replaces. */
   save: `local raw = redis.call('GET', KEYS[1])
 if not raw or (cjson.decode(raw).revision or 0) ~= tonumber(ARGV[2]) then return 0 end
@@ -307,26 +323,33 @@ export class RedisSessionStore implements SessionStore {
     return true;
   }
 
-  async lockRefresh(id: string): Promise<(() => Promise<void>) | null> {
+  async lockRefresh(id: string): Promise<RefreshLock | null> {
     if (!TOKEN.test(id)) throw new Error("not a session id");
     const key = KEY.refresh + id;
     const holder = randomToken(16);
+    // Counted from before the command is sent: Redis starts later, so it never lapses sooner than this says.
+    const spendBy = this.now() + REFRESH_LOCK_MS - SPEND_NEEDS_MS;
     const got = await this.redis.command(
-      "SET",
+      "EVAL",
+      SCRIPT.lock,
+      1,
       key,
       holder,
-      "NX",
-      "PX",
       REFRESH_LOCK_MS,
     );
-    if (got !== "OK") return null;
-    return async () => {
-      try {
-        await this.redis.command("EVAL", SCRIPT.unlock, 1, key, holder);
-      } catch (e) {
-        // It lapses by itself.
-        console.error(`session refresh unlock failed: ${(e as Error).message}`);
-      }
+    if (got !== 1) return null;
+    return {
+      timeToSpend: () => this.now() <= spendBy,
+      release: async () => {
+        try {
+          await this.redis.command("EVAL", SCRIPT.unlock, 1, key, holder);
+        } catch (e) {
+          // It lapses by itself.
+          console.error(
+            `session refresh unlock failed: ${(e as Error).message}`,
+          );
+        }
+      },
     };
   }
 

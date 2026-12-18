@@ -5,8 +5,8 @@ import { SCRIPT } from "../../src/lib/server/session-store";
 
 interface Keys {
   get(key: string): string | undefined;
-  /** Change the value and keep its expiry. */
-  put(key: string, value: string): void;
+  /** Set the value, to expire after `px` milliseconds; without `px` its expiry stays. */
+  put(key: string, value: string, px?: number): void;
   del(key: string): void;
 }
 
@@ -18,6 +18,11 @@ export function runScript(kv: Keys, args: string[]): number {
     ...string[],
   ];
   const raw = kv.get(key);
+  if (script === SCRIPT.lock) {
+    if (raw !== undefined) return 0;
+    kv.put(key, argv[0]!, Number(argv[1]));
+    return 1;
+  }
   if (raw === undefined) return 0;
   const revision = () =>
     (JSON.parse(raw) as { revision?: number }).revision ?? 0;

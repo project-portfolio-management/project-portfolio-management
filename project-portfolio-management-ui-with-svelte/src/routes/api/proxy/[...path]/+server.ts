@@ -74,8 +74,9 @@ const proxy: RequestHandler = async ({
           meta,
         });
         if (token) headers.set("authorization", `Bearer ${token}`);
-      } catch {
-        // Provider unreachable: forward without a token; the API answers 401.
+      } catch (e) {
+        // The provider or the session store failed: forward without a token; the API answers 401.
+        console.error(`no access token for a request: ${(e as Error).message}`);
       }
     }
   }

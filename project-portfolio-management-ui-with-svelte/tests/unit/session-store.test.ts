@@ -13,6 +13,7 @@ import {
   MemorySessionStore,
   REFRESH_LOCK_MS,
   RedisSessionStore,
+  SCRIPT,
   type SessionStore,
 } from "../../src/lib/server/session-store";
 import { OidcStore, accessTokenFor } from "../../src/lib/server/oidc-session";
@@ -91,7 +92,7 @@ describe("RESP", () => {
   });
 });
 
-/** A fake Redis: GET, SET (EX/PX/NX/XX/KEEPTTL), EVAL of the store's own scripts, GETDEL, DEL, AUTH, SELECT, with a clock the test moves. */
+/** A fake Redis: GET, SET (EX/XX/KEEPTTL), EVAL of the store's own scripts, GETDEL, DEL, AUTH, SELECT, with a clock the test moves. */
 async function fakeRedis(requirePassword?: string) {
   const data = new Map<string, { v: string; exp: number | null }>();
   const clock = { now: 1_000_000 };
@@ -185,12 +186,9 @@ async function fakeRedis(requirePassword?: string) {
         const opts = a.slice(3).map((x) => x.toUpperCase());
         const existing = live(a[1]!);
         if (opts.includes("XX") && !existing) return "$-1\r\n";
-        if (opts.includes("NX") && existing) return "$-1\r\n";
         let exp: number | null = null;
         const ex = opts.indexOf("EX");
-        const px = opts.indexOf("PX");
         if (ex >= 0) exp = clock.now + Number(a[3 + ex + 1]) * 1000;
-        else if (px >= 0) exp = clock.now + Number(a[3 + px + 1]);
         else if (opts.includes("KEEPTTL") && existing) exp = existing.exp;
         data.set(a[1]!, { v: a[2]!, exp });
         return "+OK\r\n";
@@ -199,7 +197,11 @@ async function fakeRedis(requirePassword?: string) {
         const n = runScript(
           {
             get: (k) => live(k)?.v,
-            put: (k, v) => data.set(k, { v, exp: live(k)?.exp ?? null }),
+            put: (k, v, px) =>
+              data.set(k, {
+                v,
+                exp: px ? clock.now + px : (live(k)?.exp ?? null),
+              }),
             del: (k) => data.delete(k),
           },
           a.slice(1),
@@ -470,13 +472,13 @@ function acrossReplicas(
       expect(await b.store.lockRefresh(id)).toBeNull();
       const free = await b.store.lockRefresh(other);
       expect(free).not.toBeNull();
-      await first!();
+      await first!.release();
       const second = await b.store.lockRefresh(id);
       expect(second).not.toBeNull();
-      await first!(); // late: the turn is b's now
+      await first!.release(); // late: the turn is b's now
       expect(await a.store.lockRefresh(id)).toBeNull();
-      await second!();
-      await free!();
+      await second!.release();
+      await free!.release();
       a.close();
       b.close();
       end();
@@ -510,6 +512,107 @@ describe("the Redis store, details", () => {
     client.close();
     fake.close();
   });
+
+  /** A session that needs a refresh, over a connection the test can slow or break. */
+  async function failing(
+    over: (
+      send: () => Promise<unknown>,
+      args: (string | number)[],
+      clock: { now: number },
+    ) => Promise<unknown>,
+  ) {
+    const fake = await fakeRedis();
+    const client = new RedisClient({ url: `redis://127.0.0.1:${fake.port}` });
+    const now = () => fake.clock.now;
+    const plain = new RedisSessionStore(client, now);
+    const s = await plain.createSession({
+      accessToken: "old",
+      refreshToken: "r1",
+      expiresInSeconds: 10,
+      sessionSeconds: 3600,
+      claims,
+    });
+    const store = new RedisSessionStore(
+      {
+        command: ((...args: (string | number)[]) =>
+          over(
+            () => client.command(...args),
+            args,
+            fake.clock,
+          )) as RedisClient["command"],
+      },
+      now,
+    );
+    const fetchFn = vi.fn(
+      async () =>
+        new Response(
+          JSON.stringify({
+            access_token: "fresh",
+            refresh_token: "r2",
+            expires_in: 3600,
+          }),
+        ),
+    );
+    const token = () =>
+      accessTokenFor(store, s, {
+        fetchFn: fetchFn as unknown as typeof fetch,
+        cfg: { issuer: "i", clientId: "c", scopes: "openid" },
+        meta: {
+          issuer: "i",
+          authorization_endpoint: "a",
+          token_endpoint: "http://idp/token",
+          jwks_uri: "j",
+        },
+        now,
+      });
+    const kept = async () => (await plain.get(s.id))?.refreshToken;
+    const done = () => {
+      client.close();
+      fake.close();
+    };
+    return { token, kept, fetchFn, done };
+  }
+
+  it("does not spend the refresh token when too little of the lock is left", async () => {
+    const t = await failing(async (send, _args, clock) => {
+      const reply = await send();
+      clock.now += 11_000;
+      return reply;
+    });
+    expect(await t.token()).toBeNull();
+    expect(t.fetchFn).not.toHaveBeenCalled();
+    expect(await t.kept()).toBe("r1");
+    t.done();
+  });
+
+  it("does not spend the refresh token when Redis refuses scripts", async () => {
+    const t = await failing(async (send, args) => {
+      if (args[0] === "EVAL") throw new Error("NOPERM");
+      return send();
+    });
+    await expect(t.token()).rejects.toThrow("NOPERM");
+    expect(t.fetchFn).not.toHaveBeenCalled();
+    expect(await t.kept()).toBe("r1");
+    t.done();
+  });
+
+  it.each([true, false])(
+    "stores the new tokens though the first try fails (it was stored: %s)",
+    async (stored) => {
+      let tries = 0;
+      const t = await failing(async (send, args) => {
+        if (args[1] === SCRIPT.save && ++tries === 1) {
+          if (stored) await send();
+          throw new Error("Redis command timed out");
+        }
+        return send();
+      });
+      expect(await t.token()).toBe("fresh");
+      expect(tries).toBe(2);
+      expect(await t.kept()).toBe("r2");
+      t.done();
+    },
+  );
 
   it("keeps the same expiry when it marks a session used, and does not write on every request", async () => {
     const fake = await fakeRedis();

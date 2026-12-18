@@ -19,7 +19,7 @@ import {
   type ProviderMetadata,
 } from "./oidc";
 
-import type { SessionStore } from "./session-store";
+import type { RefreshLock, SessionStore } from "./session-store";
 
 type FetchFn = typeof fetch;
 
@@ -222,7 +222,7 @@ function syncSession(target: OidcSession, source: OidcSession): void {
   target.revision = source.revision;
 }
 
-/** How often, and how many times, a replica looks again while another one refreshes: past `REFRESH_LOCK_MS`. */
+/** How often, and how many times (25 s in all), a replica looks again while another one refreshes. */
 const REFRESH_POLL_MS = 100;
 const REFRESH_POLLS = 250;
 
@@ -248,6 +248,10 @@ export async function accessTokenFor(
   const fresh = (s: OidcSession) =>
     s.accessExpiresAt - REFRESH_MARGIN_MS > nowFn();
   if (fresh(session)) return session.accessToken;
+  // A token newer than this request's will do until it expires: some live no longer than the margin.
+  const seen = session.revision ?? 0;
+  const usable = (s: OidcSession) =>
+    fresh(s) || ((s.revision ?? 0) > seen && s.accessExpiresAt > nowFn());
 
   const existing = inFlightRefreshes.get(session.id);
   if (existing) {
@@ -259,7 +263,7 @@ export async function accessTokenFor(
     return token;
   }
 
-  /** The token another replica stored meanwhile, if there is one that still works. */
+  /** The token that is stored now, if it still works. */
   const stored = async (): Promise<string | null> => {
     const latest = await store.get(session.id);
     if (!latest || latest.accessExpiresAt <= nowFn()) return null;
@@ -267,12 +271,11 @@ export async function accessTokenFor(
     return latest.accessToken;
   };
 
-  /** Refresh, holding the lock. */
-  const refresh = async (): Promise<string | null> => {
+  const refresh = async (lock: RefreshLock): Promise<string | null> => {
     // Read again: the person may have signed out, or another replica refreshed before the lock was free.
     const current = await store.get(session.id);
     if (!current) return null;
-    if (fresh(current)) {
+    if (usable(current)) {
       syncSession(session, current);
       return current.accessToken;
     }
@@ -281,6 +284,8 @@ export async function accessTokenFor(
       await store.deleteIfUnchanged(session.id, revision);
       return null;
     }
+    // Slow so far: another replica could take the lock before the answer is stored. A later request tries again.
+    if (!lock.timeToSpend()) return stored();
     let t;
     try {
       t = await refreshTokens(
@@ -301,30 +306,33 @@ export async function accessTokenFor(
       accessExpiresAt: nowFn() + Math.max(1, t.expires_in ?? 300) * 1000,
       revision: revision + 1,
     };
-    if (!(await store.save(next, revision))) return stored();
+    // The provider has taken the old refresh token, so a failure here is tried once more. If the first
+    // try was stored after all, the second changes nothing and `stored` finds it.
+    const save = () => store.save(next, revision);
+    if (!(await save().catch(save))) return stored();
     syncSession(session, next);
     return next.accessToken;
   };
 
   const run = (async (): Promise<string | null> => {
     for (let i = 0; i < REFRESH_POLLS; i++) {
-      const unlock = await store.lockRefresh(session.id);
-      if (unlock) {
+      const lock = await store.lockRefresh(session.id);
+      if (lock) {
         try {
-          return await refresh();
+          return await refresh(lock);
         } finally {
-          await unlock();
+          await lock.release();
         }
       }
       await new Promise((r) => setTimeout(r, REFRESH_POLL_MS));
       const latest = await store.get(session.id);
       if (!latest) return null;
-      if (fresh(latest)) {
+      if (usable(latest)) {
         syncSession(session, latest);
         return latest.accessToken;
       }
     }
-    return null;
+    return stored();
   })();
 
   inFlightRefreshes.set(session.id, run);

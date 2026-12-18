@@ -50,6 +50,9 @@ jobs:
       - uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11
         with:
           tool: nextest
+      # AG-16: the fuzz crate's own lockfile; a changed dependency or version of this crate makes it stale.
+      - name: The fuzz lockfile fits its manifests (if not, run `cargo metadata` in fuzz/ and commit its Cargo.lock)
+        run: cargo metadata --locked --format-version 1 --manifest-path fuzz/Cargo.toml > /dev/null
       # `--all` and `--workspace`: the service and its `domain` crate (the pure modules) together.
       - run: cargo fmt --all --check
       - run: cargo clippy --workspace --all-targets --all-features -- -D warnings
@@ -300,6 +303,9 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: ${{ env.MATCHER }}
+      # AG-16: the fuzz crate's own lockfile; a changed dependency or version of this crate makes it stale.
+      - name: The fuzz lockfile fits its manifests (if not, run `cargo metadata` in fuzz/ and commit its Cargo.lock)
+        run: cargo metadata --locked --format-version 1 --manifest-path fuzz/Cargo.toml > /dev/null
       - run: cargo fmt --check
       - run: cargo clippy --all-targets --all-features -- -D warnings
       - run: cargo doc --no-deps

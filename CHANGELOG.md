@@ -18,6 +18,10 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 18 December
 
+- **AG-16: the fuzz lockfiles are used and kept in step with their manifests.** CI, the pre-push gate and the fuzz job refuse a stale one (the
+  matcher's was), and Dependabot raises each crate and its fuzz crate together. `cargo fuzz run` takes no `--locked`, so a check before
+  it stands in. Not covered: a version raised in the service's lockfile alone does not reach the fuzz one; the OSV scan would report it
+  if it mattered. Not tested: the two workflows and Dependabot.
 - **AG-13: the service's fuzz lockfile is tracked and scanned** by the OSV job, and a check fails when a tracked lockfile is not scanned.
   It starts from the service's own lockfile, so the crates they share have the same versions. Not tested: the scan itself, which runs in CI.
 - **AG-14: a yanked crate fails `cargo deny`** in the service and the matcher. It was a warning. Both pass today.

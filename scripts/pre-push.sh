@@ -97,6 +97,7 @@ if has rust; then
   export RUSTC_WRAPPER= CARGO_BUILD_RUSTC_WRAPPER=
   api=project-portfolio-management-service-with-rust
   matcher=project-portfolio-management-matcher-with-rust
+  step "fuzz lockfiles" bash -c "for c in $api $matcher; do cargo metadata --locked --format-version 1 --manifest-path \$c/fuzz/Cargo.toml > /dev/null || exit 1; done"
   step "service fmt" bash -c "cd $api && cargo fmt --all --check"
   step "service clippy" bash -c "cd $api && cargo clippy --workspace --all-targets --all-features -- -D warnings"
   step "service lib tests" bash -c "cd $api && cargo test --workspace --lib"

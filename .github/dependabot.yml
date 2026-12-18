@@ -1,7 +1,10 @@
 version: 2
 updates:
   - package-ecosystem: cargo
-    directory: /project-portfolio-management-service-with-rust
+    # Its fuzz crate has a lockfile of its own, and the two are raised together (AG-16): CI refuses a stale one.
+    directories:
+      - /project-portfolio-management-service-with-rust
+      - /project-portfolio-management-service-with-rust/fuzz
     # A release is trusted after it has been out a week, not on the day it is published.
     cooldown:
       default-days: 7
@@ -18,7 +21,10 @@ updates:
       - dependency-name: jsonwebtoken
         update-types: ["version-update:semver-major"]
   - package-ecosystem: cargo
-    directory: /project-portfolio-management-matcher-with-rust
+    # Its fuzz crate has a lockfile of its own, and the two are raised together (AG-16): CI refuses a stale one.
+    directories:
+      - /project-portfolio-management-matcher-with-rust
+      - /project-portfolio-management-matcher-with-rust/fuzz
     # A release is trusted after it has been out a week, not on the day it is published.
     cooldown:
       default-days: 7

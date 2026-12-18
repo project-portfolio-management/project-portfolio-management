@@ -5120,8 +5120,8 @@ code as read.
   check` passes on both. Done 2026-12-18.
 - [ ] **AG-15 (S, CI) — The UI image's pnpm (12.10.1) differs from CI's (`version: 11`).** **Acceptance:** one version
   from one source (`packageManager`), checked in CI.
-- [ ] **AG-16 (S, CI) — The fuzz lockfiles are neither updated nor used.** `dependabot.yml` has no `fuzz/` entries,
-  and `fuzz.yml` runs `cargo fuzz run` without `--locked`. **Acceptance:** both added.
+- [x] **AG-16 (S, CI) — The fuzz lockfiles are neither updated nor used.** `dependabot.yml` has no `fuzz/` entries,
+  and `fuzz.yml` runs `cargo fuzz run` without `--locked`. **Acceptance:** both added. Done 2026-12-18; `cargo fuzz run` has no `--locked`, so a step before it refuses a stale lockfile.
 - [ ] **AG-17 (S, CI; needs the owner) — Release tags are unsigned** (`security-policy.md` §17.3; `v0.3.0` included).
   **Acceptance:** `git tag -v` verifies the next release's tag, and the release workflow checks it. Pairs with OQ-24.
 - [ ] **AG-18 (S, CI; needs the owner) — Secret scanning and push protection are off** (`security-policy.md` §17.2).

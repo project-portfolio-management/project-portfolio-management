@@ -6431,7 +6431,7 @@ export const PAGES_JA: Record<PageKey, string> = {
   "p.access.problem_review_days": "暦日数は 0 以上の整数で入力してください。",
   "p.access.could_not_load_review": "アクセスレビューを読み込めませんでした。",
   "p.access.review_totals":
-    "{as_of} 時点。有効な付与: {standing} 件。経過 {days} 暦日以上でレビュー対象: {due} 件。",
+    "{as_of} 時点。有効な付与: {standing} 件。最後の確認または付与から {days} 暦日以上でレビュー対象: {due} 件。",
   "p.access.review_note":
     "経過日数は、付与が記録された日から、デプロイ環境の今日までの暦日で数えます。",
   "p.access.download_review":
@@ -6460,7 +6460,7 @@ export const PAGES_JA: Record<PageKey, string> = {
   "p.access.refused_confirm_forbidden":
     "確認されていません。アクセス権を確認できるのは管理者だけで、自分のアクセス権は確認できません。",
   "p.access.refused_confirm_conflict":
-    "確認されていません。そのアクセス権はすでに有効ではありません。一覧を読み込み直しました。",
+    "確認されていません。そのアクセス権はすでに有効ではありません。",
   "p.access.due": "レビュー対象",
   "p.access.not_due": "まだ対象外",
   "p.access.plan_unnamed": "計画 {id}…(名前は非表示)",

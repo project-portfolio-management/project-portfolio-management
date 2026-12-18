@@ -6593,7 +6593,7 @@ export const PAGES_PT: Record<PageKey, string> = {
   "p.access.could_not_load_review":
     "Não foi possível carregar a revisão de acessos.",
   "p.access.review_totals":
-    "Em {as_of}. Concessões vigentes: {standing}. Pendentes de revisão, com {days} dias corridos ou mais: {due}.",
+    "Em {as_of}. Concessões vigentes: {standing}. Pendentes de revisão, com {days} dias corridos ou mais desde a última confirmação ou a concessão: {due}.",
   "p.access.review_note":
     "A idade é contada em dias corridos, do dia em que a concessão foi registrada até o dia de hoje da implantação.",
   "p.access.download_review":
@@ -6623,7 +6623,7 @@ export const PAGES_PT: Record<PageKey, string> = {
   "p.access.refused_confirm_forbidden":
     "Não confirmado: somente administradores podem confirmar acessos, e ninguém pode confirmar o próprio.",
   "p.access.refused_confirm_conflict":
-    "Não confirmado: esse acesso não está mais vigente. A lista foi lida novamente.",
+    "Não confirmado: esse acesso não está mais vigente.",
   "p.access.due": "Pendente de revisão",
   "p.access.not_due": "Ainda não pendente",
   "p.access.plan_unnamed": "Plano {id}… (nome não exibido)",

@@ -6329,7 +6329,7 @@ export const PAGES_KO: Record<PageKey, string> = {
   "p.access.problem_review_days": "달력일 수를 0 이상의 정수로 쓰십시오.",
   "p.access.could_not_load_review": "접근 권한 검토를 불러오지 못했습니다.",
   "p.access.review_totals":
-    "{as_of} 기준. 유효한 권한 부여: {standing}건. 경과 {days}달력일 이상으로 검토 대상: {due}건.",
+    "{as_of} 기준. 유효한 권한 부여: {standing}건. 마지막 확인 또는 부여 후 {days}달력일 이상으로 검토 대상: {due}건.",
   "p.access.review_note":
     "경과 기간은 권한이 기록된 날부터 배포 환경의 오늘까지의 달력일로 셉니다.",
   "p.access.download_review":
@@ -6358,7 +6358,7 @@ export const PAGES_KO: Record<PageKey, string> = {
   "p.access.refused_confirm_forbidden":
     "확인되지 않음: 관리자만 접근 권한을 확인할 수 있으며, 자신의 권한은 확인할 수 없습니다.",
   "p.access.refused_confirm_conflict":
-    "확인되지 않음: 해당 접근 권한은 더 이상 유효하지 않습니다. 목록을 다시 읽었습니다.",
+    "확인되지 않음: 해당 접근 권한은 더 이상 유효하지 않습니다.",
   "p.access.due": "검토 대상",
   "p.access.not_due": "아직 검토 대상 아님",
   "p.access.plan_unnamed": "계획 {id}… (이름 표시 안 됨)",

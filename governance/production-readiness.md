@@ -29,7 +29,7 @@ clinical use would need a clinical safety case that this project has not written
 | User-supplied outbound destinations restricted to public `https` addresses; optional strict mode for operator targets | `sinks.rs`; RG-1 |
 | Audit trail refuses change and deletion in the database | RG-3; request test |
 | Data-subject export and pseudonymisation of a person across the schema (administrators only; preview first) | RG-6; request test; a test keeps the column list in step with the inventory |
-| Access review: the grants that stand, oldest first, as a spreadsheet for recertification (administrators only) | RG-9; request test |
+| Access review: the grants that stand, longest unreviewed first, as a spreadsheet for recertification (administrators only) | RG-9; request test |
 | Attachments: content must match the declared type, programs refused, optional `clamd` scan that fails closed | RG-8; unit and request tests |
 | Break-glass access to private plans: eligible people only, a stated reason, at most four hours, a second person named or no grant, every request audited (the named person is not checked to exist, so a notice can reach no one) | RG-10; end-to-end test with real tokens |
 | Handling marks: a configurable classification scheme, plans above your clearance do not exist for you (administrators too), the mark on every response | RG-7; end-to-end test with real tokens |

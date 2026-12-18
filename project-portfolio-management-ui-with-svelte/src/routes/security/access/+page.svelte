@@ -132,7 +132,7 @@
   const grantText = (g: AccessReviewGrant) => ({ access: g.access, person: g.person_ref, plan: planText(g.plan_pid) });
 
   /** Record that the reader looked at this grant and kept it. The filters of the review shown are kept, not what is typed since. */
-  async function confirmGrant(g: AccessReviewGrant) {
+  async function confirmGrant(g: AccessReviewGrant, button: HTMLElement) {
     if (reviewBusy) return;
     reviewError = null;
     confirmNotice = "";
@@ -148,9 +148,11 @@
     }
     if (reread) await readReview(reviewAsked);
     reviewBusy = false;
-    // The row has moved; the outcome is just above the table, so the next Tab goes on from there.
+    // The row has moved; the outcome is just above the table, so the next Tab goes on from there. Not if the reader has gone
+    // elsewhere meanwhile: a disabled or removed button leaves the focus on itself or on the body.
     await tick();
-    confirmSaid?.focus();
+    const at = document.activeElement;
+    if (at === null || at === document.body || at === button) confirmSaid?.focus();
   }
 
   async function loadGrants() {
@@ -271,7 +273,7 @@
 {#snippet dueCell({ value, formatted }: DataGridCellContext)}<span aria-hidden="true">{value ? "⚑" : "–"}</span> {formatted}{/snippet}
 {#snippet confirmCell({ row }: DataGridCellContext)}
   {@const g = rowOf<ReviewRow>(row)}
-  <button class="button" type="button" disabled={reviewBusy} aria-label={t("p.access.confirm_for", grantText(g))} onclick={() => void confirmGrant(g)}>{t("p.access.confirm")}</button>
+  <button class="button" type="button" disabled={reviewBusy} aria-label={t("p.access.confirm_for", grantText(g))} onclick={(e) => void confirmGrant(g, e.currentTarget)}>{t("p.access.confirm")}</button>
 {/snippet}
 {#snippet stateCell({ value, formatted }: DataGridCellContext)}<span aria-hidden="true">{GRANT_SYMBOL[value as GrantState]}</span> {formatted}{/snippet}
 {#snippet grantPlanCell({ row, formatted }: DataGridCellContext)}

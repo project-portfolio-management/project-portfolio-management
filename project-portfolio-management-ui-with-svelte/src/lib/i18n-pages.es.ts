@@ -6609,7 +6609,7 @@ export const PAGES_ES: Record<PageKey, string> = {
     "Escriba el número de días naturales como un número entero, 0 o más.",
   "p.access.could_not_load_review": "No se pudo cargar la revisión de accesos.",
   "p.access.review_totals":
-    "A fecha de {as_of}. Accesos vigentes: {standing}. Pendientes de revisión, con {days} días naturales o más: {due}.",
+    "A fecha de {as_of}. Accesos vigentes: {standing}. Pendientes de revisión, con {days} días naturales o más desde la última confirmación o la concesión: {due}.",
   "p.access.review_note":
     "La antigüedad se cuenta en días naturales desde el día en que se registró el acceso hasta el día de hoy de la instalación.",
   "p.access.download_review":
@@ -6639,7 +6639,7 @@ export const PAGES_ES: Record<PageKey, string> = {
   "p.access.refused_confirm_forbidden":
     "No confirmado: solo los administradores pueden confirmar accesos, y nadie puede confirmar el suyo.",
   "p.access.refused_confirm_conflict":
-    "No confirmado: ese acceso ya no está vigente. La lista se volvió a leer.",
+    "No confirmado: ese acceso ya no está vigente.",
   "p.access.due": "Pendiente de revisión",
   "p.access.not_due": "Aún no pendiente",
   "p.access.plan_unnamed": "Plan {id}… (nombre no mostrado)",

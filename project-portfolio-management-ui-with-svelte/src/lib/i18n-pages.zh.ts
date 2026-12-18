@@ -5972,7 +5972,7 @@ export const PAGES_ZH: Record<PageKey, string> = {
   "p.access.problem_review_days": "请以整数填写日历天数，0 或以上。",
   "p.access.could_not_load_review": "无法加载访问权限审查。",
   "p.access.review_totals":
-    "截至 {as_of}。现存授权：{standing}。需审查（已满 {days} 个日历日）：{due}。",
+    "截至 {as_of}。现存授权：{standing}。需审查（距上次确认或授予已满 {days} 个日历日）：{due}。",
   "p.access.review_note":
     "时长按日历日计算，从授权被记录之日起到本部署的今天为止。",
   "p.access.download_review":
@@ -5998,8 +5998,7 @@ export const PAGES_ZH: Record<PageKey, string> = {
   "p.access.could_not_confirm": "无法记录确认。",
   "p.access.refused_confirm_forbidden":
     "未确认：只有管理员可以确认访问权限，且任何人都不能确认自己的权限。",
-  "p.access.refused_confirm_conflict":
-    "未确认：该权限已不再有效。列表已重新读取。",
+  "p.access.refused_confirm_conflict": "未确认：该权限已不再有效。",
   "p.access.due": "需审查",
   "p.access.not_due": "尚未到期",
   "p.access.plan_unnamed": "计划 {id}…（名称未显示）",

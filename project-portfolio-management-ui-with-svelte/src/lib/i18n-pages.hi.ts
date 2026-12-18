@@ -6245,7 +6245,7 @@ export const PAGES_HI: Record<PageKey, string> = {
     "कैलेंडर दिनों की संख्या पूर्ण संख्या में लिखें, 0 या अधिक।",
   "p.access.could_not_load_review": "पहुँच समीक्षा लोड नहीं हो सकी।",
   "p.access.review_totals":
-    "{as_of} तक। मौजूद पहुँच: {standing}। समीक्षा देय, {days} या अधिक कैलेंडर दिन पुरानी: {due}।",
+    "{as_of} तक। मौजूद पहुँच: {standing}। समीक्षा देय, पिछली पुष्टि या दिए जाने से {days} या अधिक कैलेंडर दिन बीते: {due}।",
   "p.access.review_note":
     "आयु कैलेंडर दिनों में गिनी जाती है, पहुँच दर्ज होने के दिन से परिनियोजन के आज तक।",
   "p.access.download_review":
@@ -6273,8 +6273,7 @@ export const PAGES_HI: Record<PageKey, string> = {
   "p.access.could_not_confirm": "पुष्टि दर्ज नहीं हो सकी।",
   "p.access.refused_confirm_forbidden":
     "पुष्टि नहीं हुई: केवल व्यवस्थापक पहुँच की पुष्टि कर सकते हैं, और कोई अपनी पहुँच की पुष्टि नहीं कर सकता।",
-  "p.access.refused_confirm_conflict":
-    "पुष्टि नहीं हुई: वह पहुँच अब मौजूद नहीं है। सूची फिर से पढ़ी गई।",
+  "p.access.refused_confirm_conflict": "पुष्टि नहीं हुई: वह पहुँच अब मौजूद नहीं है।",
   "p.access.due": "समीक्षा देय",
   "p.access.not_due": "अभी देय नहीं",
   "p.access.plan_unnamed": "योजना {id}… (नाम नहीं दिखाया गया)",

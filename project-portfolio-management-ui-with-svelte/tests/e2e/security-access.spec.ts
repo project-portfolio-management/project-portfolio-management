@@ -273,7 +273,7 @@ test("the access review is read only when asked, shows what is due, and links to
     .fill("365");
   await review.getByRole("button", { name: "Show the review" }).click();
   await expect(review.getByTestId("review-totals")).toHaveText(
-    "As of 10 Nov 2026. Grants that stand: 2. Due for review, at 365 calendar days old or more: 1.",
+    "As of 10 Nov 2026. Grants that stand: 2. Due for review, 365 calendar days or more since last confirmed or granted: 1.",
   );
   expect(reads.filter((r) => r.startsWith("/api/access-review"))).toEqual([
     `/api/access-review?plan=${PLAN_A}&older_than_days=365`,
@@ -334,7 +334,7 @@ test("confirming a grant records it, reads the review again and shows who and wh
   );
   await expect(row("0a")).toContainText("Not yet due");
   await expect(review.getByTestId("review-totals")).toContainText(
-    "365 calendar days old or more: 0.",
+    "365 calendar days or more since last confirmed or granted: 0.",
   );
   await expect(review.getByRole("status")).toHaveText(
     "Confirmed: person:6f1c2a3b-0000-4000-8000-00000000000a keeps repo write on Website replatform.",
@@ -364,11 +364,7 @@ for (const [status, words, times] of [
     "Not confirmed: only administrators may confirm access, and nobody may confirm their own.",
     1,
   ],
-  [
-    409,
-    "Not confirmed: that access no longer stands. The list was read again.",
-    2,
-  ],
+  [409, "Not confirmed: that access no longer stands.", 2],
 ] as const) {
   test(`a ${status} on confirming says so in the catalogue's words (AG-7)`, async ({
     page,
@@ -391,6 +387,60 @@ for (const [status, words, times] of [
     ).toHaveLength(times);
   });
 }
+
+test("a second press sends nothing, and focus is not taken from a reader who has moved on (AG-7)", async ({
+  page,
+}) => {
+  const { sent } = await stub(page);
+  let answer = () => {};
+  const held = new Promise<void>((done) => (answer = done));
+  await page.route("**/api/access-review/confirmations", async (route) => {
+    await held;
+    await route.fallback();
+  });
+  await open(page);
+  const review = page.getByTestId("review");
+  await review.getByRole("button", { name: "Show the review" }).click();
+  const button = review.getByRole("button", { name: CONFIRM_A });
+  await button.evaluate((b: HTMLButtonElement) => {
+    b.click();
+    b.click();
+  });
+  await expect(button).toBeDisabled();
+  await expect(
+    review.getByRole("button", { name: "Show the review" }),
+  ).toBeDisabled();
+  const reason = page
+    .getByTestId("break-glass")
+    .getByLabel("Why you need access (needed, at least 20 characters)");
+  await reason.focus();
+  answer();
+  await expect(review.getByRole("status")).toContainText("Confirmed: ");
+  await expect(
+    review.getByRole("button", { name: "Show the review" }),
+  ).toBeEnabled();
+  await expect(reason).toBeFocused();
+  expect(sent).toHaveLength(1);
+});
+
+test("a confirmation stands when the review cannot be read again (AG-7)", async ({
+  page,
+}) => {
+  const refuse: Partial<Record<string, number>> = {};
+  await stub(page, refuse);
+  await open(page);
+  const review = page.getByTestId("review");
+  await review.getByRole("button", { name: "Show the review" }).click();
+  const button = review.getByRole("button", { name: CONFIRM_A });
+  await expect(button).toBeVisible();
+  refuse["GET /api/access-review"] = 500;
+  await button.click();
+  await expect(review.getByRole("status")).toContainText("Confirmed: ");
+  await expect(review.getByRole("alert")).toHaveText(
+    "Could not load the access review.",
+  );
+  await expect(review.getByRole("table")).toHaveCount(0);
+});
 
 test("the access review is refused in words to someone who is not an administrator", async ({
   page,

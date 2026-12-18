@@ -6644,7 +6644,7 @@ export const PAGES_DE: Record<PageKey, string> = {
   "p.access.could_not_load_review":
     "Die Zugriffsprüfung konnte nicht geladen werden.",
   "p.access.review_totals":
-    "Stand {as_of}. Bestehende Zugriffe: {standing}. Zur Prüfung fällig, ab {days} Kalendertagen alt: {due}.",
+    "Stand {as_of}. Bestehende Zugriffe: {standing}. Zur Prüfung fällig, ab {days} Kalendertagen seit der letzten Bestätigung oder der Gewährung: {due}.",
   "p.access.review_note":
     "Das Alter wird in Kalendertagen vom Tag der Erfassung bis zum heutigen Tag der Installation gezählt.",
   "p.access.download_review":
@@ -6674,7 +6674,7 @@ export const PAGES_DE: Record<PageKey, string> = {
   "p.access.refused_confirm_forbidden":
     "Nicht bestätigt: Nur Administratoren dürfen Zugriffe bestätigen, und niemand darf den eigenen bestätigen.",
   "p.access.refused_confirm_conflict":
-    "Nicht bestätigt: Dieser Zugriff besteht nicht mehr. Die Liste wurde neu gelesen.",
+    "Nicht bestätigt: Dieser Zugriff besteht nicht mehr.",
   "p.access.due": "Zur Prüfung fällig",
   "p.access.not_due": "Noch nicht fällig",
   "p.access.plan_unnamed": "Plan {id}… (Name nicht angezeigt)",

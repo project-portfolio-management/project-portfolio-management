@@ -6517,7 +6517,7 @@ export const PAGES_ID: Record<PageKey, string> = {
     "Tulis jumlah hari kalender sebagai bilangan bulat, 0 atau lebih.",
   "p.access.could_not_load_review": "Tinjauan akses tidak dapat dimuat.",
   "p.access.review_totals":
-    "Per {as_of}. Pemberian akses yang masih berlaku: {standing}. Jatuh tempo tinjauan, berusia {days} hari kalender atau lebih: {due}.",
+    "Per {as_of}. Pemberian akses yang masih berlaku: {standing}. Jatuh tempo tinjauan, {days} hari kalender atau lebih sejak terakhir dikonfirmasi atau diberikan: {due}.",
   "p.access.review_note":
     "Usia dihitung dalam hari kalender dari hari pemberian akses dicatat sampai hari ini menurut penerapan.",
   "p.access.download_review":
@@ -6547,7 +6547,7 @@ export const PAGES_ID: Record<PageKey, string> = {
   "p.access.refused_confirm_forbidden":
     "Tidak dikonfirmasi: hanya administrator yang boleh mengonfirmasi akses, dan tidak seorang pun boleh mengonfirmasi aksesnya sendiri.",
   "p.access.refused_confirm_conflict":
-    "Tidak dikonfirmasi: akses itu tidak lagi berlaku. Daftar telah dibaca ulang.",
+    "Tidak dikonfirmasi: akses itu tidak lagi berlaku.",
   "p.access.due": "Jatuh tempo tinjauan",
   "p.access.not_due": "Belum jatuh tempo",
   "p.access.plan_unnamed": "Rencana {id}… (nama tidak ditampilkan)",

@@ -6640,7 +6640,7 @@ export const PAGES_FR: Record<PageKey, string> = {
     "Indiquez le nombre de jours calendaires par un nombre entier, 0 ou plus.",
   "p.access.could_not_load_review": "Impossible de charger la revue des accès.",
   "p.access.review_totals":
-    "Au {as_of}. Accès en vigueur : {standing}. À revoir, âgés de {days} jours calendaires ou plus : {due}.",
+    "Au {as_of}. Accès en vigueur : {standing}. À revoir, {days} jours calendaires ou plus depuis la dernière confirmation ou l'octroi : {due}.",
   "p.access.review_note":
     "L'ancienneté est comptée en jours calendaires du jour où l'accès a été enregistré jusqu'à aujourd'hui pour le déploiement.",
   "p.access.download_review":
@@ -6670,7 +6670,7 @@ export const PAGES_FR: Record<PageKey, string> = {
   "p.access.refused_confirm_forbidden":
     "Non confirmé : seuls les administrateurs peuvent confirmer un accès, et personne ne peut confirmer le sien.",
   "p.access.refused_confirm_conflict":
-    "Non confirmé : cet accès n’est plus en vigueur. La liste a été relue.",
+    "Non confirmé : cet accès n’est plus en vigueur.",
   "p.access.due": "À revoir",
   "p.access.not_due": "Pas encore à revoir",
   "p.access.plan_unnamed": "Plan {id}… (nom non affiché)",

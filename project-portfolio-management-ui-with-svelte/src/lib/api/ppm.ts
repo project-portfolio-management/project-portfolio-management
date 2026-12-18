@@ -3846,7 +3846,7 @@ export class PpmClient {
     });
   }
   /**
-   * The access grants that stand today, oldest first (RG-9, NC-1 slice 7): administrators only (403 otherwise), plans
+   * The access grants that stand today, longest unreviewed first (RG-9, NC-1 slice 7): administrators only (403 otherwise), plans
    * the caller cannot read left out, and every read audited. A 422 is a negative age or a format the service does not
    * write.
    */

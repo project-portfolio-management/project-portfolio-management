@@ -6528,7 +6528,7 @@ export const PAGES_CY: Record<PageKey, string> = {
     "Ysgrifennwch nifer y dyddiau calendr fel rhif cyfan, 0 neu fwy.",
   "p.access.could_not_load_review": "Methu llwytho'r adolygiad mynediad.",
   "p.access.review_totals":
-    "Ar {as_of}. Mynediad sy'n sefyll: {standing}. Angen eu hadolygu, yn {days} diwrnod calendr oed neu fwy: {due}.",
+    "Ar {as_of}. Mynediad sy'n sefyll: {standing}. Angen eu hadolygu, {days} diwrnod calendr neu fwy ers eu cadarnhau neu eu rhoi: {due}.",
   "p.access.review_note":
     "Caiff oed ei gyfrif mewn dyddiau calendr o'r diwrnod y cofnodwyd y mynediad hyd at heddiw'r gosodiad.",
   "p.access.download_review":
@@ -6558,7 +6558,7 @@ export const PAGES_CY: Record<PageKey, string> = {
   "p.access.refused_confirm_forbidden":
     "Heb ei gadarnhau: dim ond gweinyddwyr all gadarnhau mynediad, ac ni all neb gadarnhau ei fynediad ei hun.",
   "p.access.refused_confirm_conflict":
-    "Heb ei gadarnhau: nid yw’r mynediad hwnnw’n sefyll mwyach. Darllenwyd y rhestr eto.",
+    "Heb ei gadarnhau: nid yw’r mynediad hwnnw’n sefyll mwyach.",
   "p.access.due": "Angen ei adolygu",
   "p.access.not_due": "Ddim yn ddyledus eto",
   "p.access.plan_unnamed": "Cynllun {id}… (enw heb ei ddangos)",

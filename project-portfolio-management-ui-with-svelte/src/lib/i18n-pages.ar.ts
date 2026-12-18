@@ -6219,7 +6219,7 @@ export const PAGES_AR: Record<PageKey, string> = {
     "اكتب عدد الأيام التقويمية عددًا صحيحًا، 0 أو أكثر.",
   "p.access.could_not_load_review": "تعذّر تحميل مراجعة الوصول.",
   "p.access.review_totals":
-    "حتى {as_of}. الوصول القائم: {standing}. المستحق للمراجعة، بعمر {days} يومًا تقويميًا أو أكثر: {due}.",
+    "حتى {as_of}. الوصول القائم: {standing}. المستحق للمراجعة، بعد {days} يومًا تقويميًا أو أكثر من آخر تأكيد أو من المنح: {due}.",
   "p.access.review_note":
     "يُحسب العمر بالأيام التقويمية من يوم تسجيل الوصول حتى يوم النشر الحالي.",
   "p.access.download_review":
@@ -6247,8 +6247,7 @@ export const PAGES_AR: Record<PageKey, string> = {
   "p.access.could_not_confirm": "تعذّر تسجيل التأكيد.",
   "p.access.refused_confirm_forbidden":
     "لم يُؤكَّد: لا يجوز إلا للمسؤولين تأكيد الوصول، ولا يجوز لأحد تأكيد وصوله هو.",
-  "p.access.refused_confirm_conflict":
-    "لم يُؤكَّد: لم يعد ذلك الوصول قائمًا. أُعيدت قراءة القائمة.",
+  "p.access.refused_confirm_conflict": "لم يُؤكَّد: لم يعد ذلك الوصول قائمًا.",
   "p.access.due": "مستحق للمراجعة",
   "p.access.not_due": "غير مستحق بعد",
   "p.access.plan_unnamed": "الخطة {id}… (الاسم غير معروض)",

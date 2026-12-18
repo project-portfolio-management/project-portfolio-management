@@ -1989,7 +1989,7 @@ sentences; the page only wires them.
   never was, and has a "Confirm" button: `POST /api/access-review/confirmations` with the plan, the person and the access. The
   page says first that a confirmation carries the reader's name, is audited and cannot be undone. Afterwards it reads the same
   review again (one more audited read), because what is due and the order are the service's to say, and moves focus to the
-  outcome above the table. A 403 (not an administrator, or the reader's own access), a 404 and a 409 (the access no longer
+  outcome above the table, unless the reader has gone elsewhere meanwhile. A 403 (not an administrator, or the reader's own access), a 404 and a 409 (the access no longer
   stands; the review is read again) say the catalogue's sentences. Not offered: a note, or confirming several at once.
 - **Emergency access (RG-10).** Before the form, a bordered note (`role="note"`) says that every use is recorded and
   audited (opening, with who, the plan, the reason, the length and the person named; and every request the access

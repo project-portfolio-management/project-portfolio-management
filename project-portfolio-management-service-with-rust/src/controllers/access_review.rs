@@ -1,4 +1,4 @@
-//! The access review (RG-9): the grants that stand today across the plans, oldest first, for
+//! The access review (RG-9): the grants that stand today across the plans, longest unreviewed first, for
 //! periodic recertification. Rules in [`crate::access_review`].
 //!
 //! **Administrators only** (`access=admin`; the `access_review` area is closed to the policy file).

@@ -18,6 +18,9 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 18 December
 
+- **Review of AG-7, fixed:** the review's totals say that what is due is counted from the last confirmation, not the grant's age; a refusal no
+  longer says that the list was read again when it may not have been; focus is not taken from a reader who has moved on. The API's own text
+  now says longest unreviewed first. Not changed: a screen reader may say the outcome twice (not tried with one).
 - **AG-7: an administrator can confirm a person's access on `/security/access`**, which shows who last confirmed each and when. The list's
   wording now says longest unreviewed first, which is the service's order. The new sentences are machine-written in 14 languages and not
   reviewed. Not built: a note, confirming several at once, a reminder. Tested over a stubbed service only.

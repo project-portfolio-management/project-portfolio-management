@@ -1530,7 +1530,7 @@ fn break_glass_paths() -> Value {
 fn access_review_paths() -> Value {
     json!({
         "/api/access-review": {
-            "get": op("access-review", "The access grants that stand today, oldest first",
+            "get": op("access-review", "The access grants that stand today, longest unreviewed first",
                 "Administrators only (403 otherwise). From the access ledger: a grant stands when the latest entry for the person, plan and access is a grant. Each carries who granted it, when, age_calendar_days and review_due (age at or over older_than_days, default 365 calendar days). ?plan filters; ?format=csv returns a spreadsheet with an empty decision column for the reviewer. Plans the caller cannot read are left out. This is what people recorded, not what the identity provider enforces. Audited.",
                 vec![query("plan", false, "A plan pid"), query("older_than_days", false, "Calendar days after which a grant is flagged (default 365)"), query("format", false, "json (default) or csv")],
                 &[("200", "standing, review_due, grants, note (or CSV)"), ("403", "Not an administrator"), ("422", "A bad parameter")])

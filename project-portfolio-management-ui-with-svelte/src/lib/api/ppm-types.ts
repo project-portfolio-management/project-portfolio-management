@@ -3783,7 +3783,7 @@ export interface AccessConfirmation {
   confirmed_by: string;
 }
 
-/** `GET /api/access-review`: administrators only; oldest first; the caller's readable plans only; audited. */
+/** `GET /api/access-review`: administrators only; longest unreviewed first; the caller's readable plans only; audited. */
 export interface AccessReview {
   /** The deployment's today, a civil date. */
   as_of: string;

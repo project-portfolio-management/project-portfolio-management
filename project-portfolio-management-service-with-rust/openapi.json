@@ -3697,7 +3697,7 @@
             "description": "A bad parameter"
           }
         },
-        "summary": "The access grants that stand today, oldest first",
+        "summary": "The access grants that stand today, longest unreviewed first",
         "tags": [
           "access-review"
         ]

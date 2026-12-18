@@ -6382,7 +6382,7 @@ export const PAGES_EN = {
     "Write the number of calendar days as a whole number, 0 or more.",
   "p.access.could_not_load_review": "Could not load the access review.",
   "p.access.review_totals":
-    "As of {as_of}. Grants that stand: {standing}. Due for review, at {days} calendar days old or more: {due}.",
+    "As of {as_of}. Grants that stand: {standing}. Due for review, {days} calendar days or more since last confirmed or granted: {due}.",
   "p.access.review_note":
     "Age is counted in calendar days from the day the grant was recorded to the deployment's today.",
   "p.access.download_review":
@@ -6411,7 +6411,7 @@ export const PAGES_EN = {
   "p.access.refused_confirm_forbidden":
     "Not confirmed: only administrators may confirm access, and nobody may confirm their own.",
   "p.access.refused_confirm_conflict":
-    "Not confirmed: that access no longer stands. The list was read again.",
+    "Not confirmed: that access no longer stands.",
   "p.access.due": "Due for review",
   "p.access.not_due": "Not yet due",
   "p.access.plan_unnamed": "Plan {id}… (name not shown)",

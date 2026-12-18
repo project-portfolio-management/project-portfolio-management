@@ -6481,7 +6481,7 @@ export const PAGES_VI: Record<PageKey, string> = {
     "Hãy nhập số ngày theo lịch là một số nguyên, từ 0 trở lên.",
   "p.access.could_not_load_review": "Không thể tải bản rà soát quyền truy cập.",
   "p.access.review_totals":
-    "Tính đến {as_of}. Các quyền đang có hiệu lực: {standing}. Đến hạn rà soát, tồn tại từ {days} ngày theo lịch trở lên: {due}.",
+    "Tính đến {as_of}. Các quyền đang có hiệu lực: {standing}. Đến hạn rà soát, đã {days} ngày theo lịch trở lên kể từ lần xác nhận gần nhất hoặc khi cấp: {due}.",
   "p.access.review_note":
     "Tuổi được tính bằng ngày theo lịch, từ ngày quyền được ghi nhận đến ngày hôm nay của hệ thống triển khai.",
   "p.access.download_review":
@@ -6511,7 +6511,7 @@ export const PAGES_VI: Record<PageKey, string> = {
   "p.access.refused_confirm_forbidden":
     "Chưa xác nhận: chỉ quản trị viên mới được xác nhận quyền truy cập, và không ai được xác nhận quyền của chính mình.",
   "p.access.refused_confirm_conflict":
-    "Chưa xác nhận: quyền đó không còn hiệu lực. Danh sách đã được đọc lại.",
+    "Chưa xác nhận: quyền đó không còn hiệu lực.",
   "p.access.due": "Đến hạn rà soát",
   "p.access.not_due": "Chưa đến hạn",
   "p.access.plan_unnamed": "Kế hoạch {id}… (không hiển thị tên)",

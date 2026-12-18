@@ -112,18 +112,18 @@ For each row, in file order, independently (one failure never aborts):
       same-owner only. A `code` without an owner is **not** a key, nor is one with
       no letter or digit, such as `--` (AU-44): such a row is keyless.
 4. **Keyed row:** look up the existing plan.
-   - found → compare; identical → `unchanged`; else `update_and_emit`
+   - found → compare; identical → `unchanged`; else `update_in_tx`
      (`updated`, honouring record-level ABAC on the stored `stage`, so a
      gate-locked plan is refused as an error row, not silently skipped);
-   - not found → `create_and_emit` (`created`).
+   - not found → `create_in_tx` (`created`).
 5. **Keyless row:** run the normal duplicate detection
-   (`SearchIndex::candidates` → matcher). No match → `create_and_emit`.
+   (`SearchIndex::candidates` → matcher). No match → `create_in_tx`.
    A match above threshold → **`review_queue`** (§5.1), counted
    `queued_for_review`, never auto-merged. If the search index is
    unavailable the row is an error row (`search_unavailable`) — the same
    "do not guess" stance `check-duplicates` takes.
 6. **Events and audit are not bypassed:** create/update go through
-   `streaming::create_and_emit` / `update_and_emit`, so the outbox event
+   `streaming::create_in_tx` / `update_in_tx`, so the outbox event
    and the audit row are written exactly as for a single request, with
    the job's `requested_by` as actor and the job pid in the audit note.
 

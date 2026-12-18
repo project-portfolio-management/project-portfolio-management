@@ -4416,9 +4416,10 @@ AU-2 and AU-28 concern authorization. The repository is public: handle their det
 - [x] **AU-5 (M, service, high) — Rollups walk the chosen subtree.** Done 2026-12-04 (uncommitted). Follow-up: AU-35.
 - [x] **AU-6 (S, UI, high) — An import runs only the payload that was previewed.** Done 2026-12-04 (uncommitted), on
   both import screens. Not tested: moving between two plans' import pages.
-- [ ] **AU-13 (M, service) — A plan write whose audit row cannot be written is refused** (root NFR-6). The default
+- [x] **AU-13 (M, service) — A plan write whose audit row cannot be written is refused** (root NFR-6). The default
   event transport only warns. Write entity and audit in one transaction in both transports and widen the census beyond
   `controllers/`. The audit advised only counting; NFR-6 asks for more. **Test:** a refusing trigger gives `500` and no change.
+  Done 2026-12-18 for the create and the delete, which were left; an edit and a merge did so already. The census of kept writes reads all of `src/`.
 - [x] **AU-26 (S, Android, high) — A failed token refresh sends no request and does not sign out on an outage.** Done
   2026-12-04 (uncommitted): MA-2 says which is which; iOS already matched. Not verified on a device or a real provider.
 - [x] **AU-35 (S, service) — Two more whole-table plan caps.** `flow_metrics` samples the first 1,000 plans in no stated
@@ -5221,6 +5222,10 @@ code as read.
   dialog covers it. **Acceptance:** each app says every refusal once, on the plan or where the person is, with a test for both cases.
 - [ ] **AG-25 (S, owner) — AR-2, AR-6 and AR-8 have no dated owner decision** (`governance/accepted-risks.md` says so
   itself). **Acceptance:** each row carries the owner's decision and date.
+- [ ] **AU-110 (S, service) — Confirming a held import row makes the plan before it marks the row** (found by AU-13's review; read, not
+  reproduced). If the second write fails, confirming again makes a second plan. **Acceptance:** both are one transaction, with a test.
+- [ ] **AU-111 (S, service) — A plan delete reads the links from other plans before it locks the plan** (found by AU-13's review; read, not
+  reproduced). A link made in between is left pointing at a deleted plan. **Acceptance:** one of the two waits for the other, with a test.
 
 **Order:** AG-1 first (it lets writers delete shared records; it needs a decision per twin), then AG-20 (a demo on the
 production database), AG-11 before any mobile release, AG-2 to AG-6, then the rest. AG-17, AG-18 and AG-25 are the

@@ -43,9 +43,13 @@ async fn outbox_create_update_merge_delete_write_events_and_audit_atomically() {
 
         let mut changed = model.to_plan().expect("stored plan");
         changed.name = "Outbox Audit Portfolio renamed".to_string();
-        let model = streaming::update_and_emit(&ctx, model, &changed, Some(actor))
+        let mut tx = project_portfolio_management::db::begin(&ctx)
             .await
-            .expect("update_and_emit under outbox transport");
+            .expect("begin");
+        let model = streaming::update_in_tx(&mut tx, model, &changed, Some(actor))
+            .await
+            .expect("update_in_tx under outbox transport");
+        tx.commit().await.expect("commit");
 
         let duplicate_plan = Plan::new("Duplicate outbox portfolio");
         let duplicate = streaming::create_and_emit(&ctx, &duplicate_plan, Some(actor))

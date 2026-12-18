@@ -1051,9 +1051,9 @@ across currencies.
 
 ### 6.6 Auditability — service
 
-- **FR-19** Audit log: a best-effort `audit_logs` row per create /
-  update / delete / merge on a plan **and on every sub-resource
-  write** (action + JSON snapshot + actor + timestamp), durable in
+- **FR-19** Audit log: an `audit_logs` row per create / update /
+  delete / merge on a plan **and on every sub-resource write**, without
+  which the write is refused (NFR-6) (action + JSON snapshot + actor + timestamp), durable in
   Postgres; read at `/api/plans/audit/recent` and
   `/api/plans/{pid}/audit`. Per
   `agents/share/auditability.md`.

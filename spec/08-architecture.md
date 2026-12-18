@@ -152,13 +152,13 @@ A helper that runs several statements takes `&mut impl db::Session`, which is a 
 decides whether they share one. A handler's writes and its audit row are one transaction: `AuditModel::record_on` writes
 the row on the transaction it is given, and fails with sqlx's own error, so where a caller passes it on (`?`) an outage
 still answers `503` and a broken constraint its `409` or `422`, and a caller that refuses the write with `audit_failed`
-answers `500` `audit_unavailable`. SQL text comes from literals (a column name may come from a fixed list of literals,
+answers `500` `audit_unavailable`, or the same `503` in an outage. SQL text comes from literals (a column name may come from a fixed list of literals,
 never from input); every value is bound. Rows are read with `sqlx::query_as` into the row structs of
 `src/models/_entities` (one `Model` per table, `sqlx::FromRow`, with the `serde` shape the routes answer with), or into
 small `FromRow` structs of a handler's own; there is no `query!` macro and no offline cache. An insert lists the columns
 it sets, an update names only the columns it changes (and an update that finds no row is an error where it was before),
-and no row hook exists. Under the `outbox` transport a plan, its `axa_outbox` event and its audit row are written in one
-`db::begin` transaction.
+and no row hook exists. A plan and its audit row are written in one `db::begin` transaction, and under the `outbox`
+transport its `axa_outbox` event with them; under `memory` the event is published after the commit.
 
 What changed for an operator when the last of SeaORM went (step (c)): nothing in the schema, the routes or their answers;
 a database failure's text in a log, a task's output or a stored error is sqlx's (no `Query Error:` prefix), only on a

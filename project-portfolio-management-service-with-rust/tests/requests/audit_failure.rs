@@ -90,3 +90,158 @@ async fn a_write_whose_audit_row_cannot_be_written_is_refused() {
     })
     .await;
 }
+
+/// AU-13: the same for the plan itself, under the default event transport: a create, an edit, a delete and a merge whose
+/// audit row is refused answer `500` and change nothing, and no event says that they happened.
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (DB_URL); run with `cargo test -- --ignored`"]
+async fn a_plan_write_whose_audit_row_cannot_be_written_is_refused() {
+    use serde_json::{Value, json};
+    request::<App, _, _>(|request, ctx| async move {
+        let db = project_portfolio_management::db::pool(&ctx);
+        let failed = || Metrics::global().unwrap().audit_write_failed_total.get();
+        let mark = Uuid::new_v4().to_string();
+        let make = async |name: String| {
+            let made: Value = request.post("/api/plans").json(&json!({ "name": name })).await.json();
+            made["pid"].as_str().expect("pid").to_string()
+        };
+        let (kept, other) = (make(format!("AU-13 {mark} A")).await, make(format!("AU-13 {mark} B")).await);
+        let rows = async || {
+            sqlx::query_as::<_, (String, Value, bool)>(
+                "SELECT name, data, deleted_at IS NULL FROM plans WHERE name LIKE '%' || $1 || '%' ORDER BY id",
+            )
+            .bind(&mark)
+            .fetch_all(db)
+            .await
+            .unwrap()
+        };
+        let events = async || {
+            let all: Value = request.get("/api/plans/events/recent").await.json();
+            all.as_array().unwrap().iter().filter(|e| e["name"].as_str().unwrap().contains(&mark)).count()
+        };
+        let (rows_before, events_before, failed_before) = (rows().await, events().await, failed());
+        assert_eq!((rows_before.len(), events_before), (2, 2));
+
+        sqlx::raw_sql("CREATE OR REPLACE FUNCTION au13_refuse_audit() RETURNS trigger AS $$
+                 BEGIN RAISE EXCEPTION 'au13: the audit table is unavailable'; END; $$ LANGUAGE plpgsql;
+                 DROP TRIGGER IF EXISTS au13_refuse ON audit_logs;
+                 CREATE TRIGGER au13_refuse BEFORE INSERT ON audit_logs FOR EACH ROW
+                     WHEN (NEW.action IN ('created', 'updated', 'deleted', 'merged')) EXECUTE FUNCTION au13_refuse_audit();")
+            .execute(db)
+            .await
+            .unwrap();
+        let answers = [
+            ("create", request.post("/api/plans").json(&json!({ "name": format!("AU-13 {mark} C") })).await),
+            ("edit", request.put(&format!("/api/plans/{kept}")).json(&json!({ "name": format!("AU-13 {mark} D") })).await),
+            ("delete", request.delete(&format!("/api/plans/{kept}")).await),
+            ("merge", request.post("/api/plans/merge").json(&json!({ "main_pid": kept, "duplicate_pid": other })).await),
+        ];
+        let (rows_after, events_after, counted) = (rows().await, events().await, failed() - failed_before);
+        // Put the table back before any assertion can stop the test.
+        sqlx::raw_sql("DROP TRIGGER IF EXISTS au13_refuse ON audit_logs; DROP FUNCTION IF EXISTS au13_refuse_audit();")
+            .execute(db)
+            .await
+            .unwrap();
+
+        for (what, answer) in answers {
+            assert_eq!(answer.status_code(), 500, "{what}: {}", answer.text());
+            assert_eq!(answer.json::<Value>()["code"], "audit_unavailable", "{what}");
+        }
+        assert_eq!(rows_after, rows_before, "nothing of any of them remains");
+        assert_eq!(events_after, events_before, "and no event says otherwise");
+        assert!((counted - 4.0).abs() < f64::EPSILON, "each refusal is counted once, got {counted}");
+
+        // With the audit table back, the delete succeeds and is audited.
+        assert_eq!(request.delete(&format!("/api/plans/{kept}")).await.status_code(), 200);
+        let audited: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM audit_logs WHERE entity_pid = $1::uuid AND action = 'deleted'")
+            .bind(&kept)
+            .fetch_one(db)
+            .await
+            .unwrap();
+        assert_eq!(audited, 1);
+    })
+    .await;
+}
+
+/// An outage while the audit row is written is answered as one (`503`, `Retry-After`), and a template create that
+/// cannot be undone says which plans stay.
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (DB_URL); run with `cargo test -- --ignored`"]
+async fn an_outage_and_an_undo_that_fails_are_both_said() {
+    use serde_json::{Value, json};
+    request::<App, _, _>(|request, ctx| async move {
+        let db = project_portfolio_management::db::pool(&ctx);
+        let refuse = async |actions: &str, code: &str| {
+            sqlx::raw_sql(sqlx::AssertSqlSafe(format!(
+                "CREATE OR REPLACE FUNCTION au13_code() RETURNS trigger AS $$
+                 BEGIN RAISE EXCEPTION 'au13' USING ERRCODE = '{code}'; END; $$ LANGUAGE plpgsql;
+                 DROP TRIGGER IF EXISTS au13_code ON audit_logs;
+                 CREATE TRIGGER au13_code BEFORE INSERT ON audit_logs FOR EACH ROW
+                     WHEN (NEW.action IN ({actions})) EXECUTE FUNCTION au13_code();"
+            )))
+            .execute(db)
+            .await
+            .unwrap();
+        };
+        let mark = Uuid::new_v4().to_string();
+        let made: Value = request
+            .post("/api/plans")
+            .json(&json!({ "name": format!("Undo {mark}") }))
+            .await
+            .json();
+        let saved: Value = request
+            .post(&format!(
+                "/api/plans/{}/save-as-template",
+                made["pid"].as_str().unwrap()
+            ))
+            .json(&json!({ "name": format!("Template {mark}") }))
+            .await
+            .json();
+        let from = format!(
+            "/api/plans/from-template/{}",
+            saved["pid"].as_str().unwrap_or_else(|| panic!("{saved}"))
+        );
+        let live = async |name: &str| -> i64 {
+            sqlx::query_scalar("SELECT COUNT(*) FROM plans WHERE name = $1 AND deleted_at IS NULL")
+                .bind(name)
+                .fetch_one(db)
+                .await
+                .unwrap()
+        };
+        let (undone, stays) = (format!("Undone {mark}"), format!("Stays {mark}"));
+
+        refuse("'created'", "57P03").await;
+        let outage = request
+            .post("/api/plans")
+            .json(&json!({ "name": format!("Outage {mark}") }))
+            .await;
+        refuse("'plan_template_instantiated'", "P0001").await;
+        let all_undone = request.post(&from).json(&json!({ "name": undone })).await;
+        refuse("'plan_template_instantiated', 'deleted'", "P0001").await;
+        let not_undone = request.post(&from).json(&json!({ "name": stays })).await;
+        // Put the table back before any assertion can stop the test.
+        sqlx::raw_sql(
+            "DROP TRIGGER IF EXISTS au13_code ON audit_logs; DROP FUNCTION IF EXISTS au13_code();",
+        )
+        .execute(db)
+        .await
+        .unwrap();
+
+        assert_eq!(outage.status_code(), 503, "{}", outage.text());
+        assert!(outage.headers().contains_key("retry-after"));
+        assert_eq!(all_undone.status_code(), 500, "{}", all_undone.text());
+        assert_eq!(all_undone.json::<Value>()["code"], "audit_unavailable");
+        assert_eq!(live(&undone).await, 0);
+        assert_eq!(not_undone.status_code(), 500, "{}", not_undone.text());
+        assert_eq!(not_undone.json::<Value>()["code"], "partly_created");
+        assert!(
+            not_undone.text().contains("1 of the 1 plans"),
+            "{}",
+            not_undone.text()
+        );
+        assert_eq!(live(&stays).await, 1);
+    })
+    .await;
+}

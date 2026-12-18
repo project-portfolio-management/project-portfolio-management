@@ -184,6 +184,23 @@ mod tests {
         assert!(offenders.is_empty(), "audit error discarded: {offenders:?}");
     }
 
+    /// Every Rust file under `dir`.
+    fn rust_files(dir: &std::path::Path) -> Vec<std::path::PathBuf> {
+        let mut files = Vec::new();
+        let mut stack = vec![dir.to_path_buf()];
+        while let Some(dir) = stack.pop() {
+            for entry in std::fs::read_dir(&dir).expect("read src") {
+                let path = entry.expect("entry").path();
+                if path.is_dir() {
+                    stack.push(path);
+                } else if path.extension().is_some_and(|e| e == "rs") {
+                    files.push(path);
+                }
+            }
+        }
+        files
+    }
+
     /// NFR-6 / CQ-3: a write's audit row is written in the write's own transaction and a failure refuses the
     /// write. `record_or_log_on` (log, count, keep) is what remains for audits of something **already done with
     /// no caller to refuse**, or that is not a change: the audit of an automation run or a scheduled action
@@ -193,24 +210,24 @@ mod tests {
     #[test]
     fn the_writes_that_still_keep_a_failed_audit_only_shrink() {
         const KNOWN: &[(&str, usize)] = &[
-            ("attachments.rs", 1),
-            ("automation.rs", 2),
-            ("bulk.rs", 2),
-            ("register.rs", 1),
-            ("report_schedules.rs", 1),
+            ("controllers/attachments.rs", 1),
+            ("controllers/automation.rs", 2),
+            ("controllers/bulk.rs", 2),
+            ("controllers/register.rs", 1),
+            ("controllers/report_schedules.rs", 1),
         ];
-        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/controllers");
+        let src = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
         let mut faults = Vec::new();
-        for entry in std::fs::read_dir(&dir).expect("read controllers") {
-            let path = entry.expect("entry").path();
-            if path.extension().is_none_or(|e| e != "rs") {
-                continue;
-            }
+        for path in rust_files(&src) {
             let name = path
-                .file_name()
-                .expect("name")
+                .strip_prefix(&src)
+                .expect("under src")
                 .to_string_lossy()
                 .to_string();
+            // Where it is defined.
+            if name == "models/audit_logs.rs" {
+                continue;
+            }
             let text = std::fs::read_to_string(&path).expect("read file");
             // The sqlx twin counts too, so moving a call to it cannot slip past this list.
             let found =

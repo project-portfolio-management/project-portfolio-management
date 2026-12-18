@@ -6,14 +6,14 @@
 //! [`agents/share/event-bus.md`](../../../agents/share/event-bus.md) §7):
 //!
 //! - **`memory`** (Phase 1, default) — a process-wide ring buffer via the
-//!   [`EventPublisher`] seam / [`InMemoryPublisher`]. Behaviour is
-//!   identical to the original free-function ring buffer; no DB, no tx.
+//!   [`EventPublisher`] seam / [`InMemoryPublisher`]: the event is published
+//!   after the write and its audit row have committed together.
 //! - **`outbox`** (Phase 2) — the [`OutboxPublisher`] writes one
 //!   `axa_outbox` row (`axa-outbox`) **on the handler's transaction**, so the entity
 //!   write and its event commit or roll back together (no committed
 //!   change without its event, and vice versa). The transaction-aware
 //!   write+emit path is exposed as [`create_and_emit`] /
-//!   [`update_and_emit`] / [`delete_and_emit`] / [`merge_and_emit`], which
+//!   [`update_in_tx`] / [`delete_in_tx`] / [`merge_and_emit`], which
 //!   the plan controller calls so it never has to know the transport.
 //!   Phase 3, the relay, is [`crate::relay`].
 //!
@@ -323,24 +323,19 @@ pub async fn recent_events(ctx: &AppContext, limit: usize) -> axa::Result<Vec<Ev
     }
 }
 
-/// Best-effort audit on the pooled connection — the `memory`-transport
-/// side channel. A failure is logged, never fatal: the request already
-/// succeeded and audit is secondary here. (Under `outbox` the audit row
-/// is written *inside* the transaction instead — `AuditModel::record_on(tx.conn(),
-/// …)?` — so entity + event + audit commit or roll back together, per
-/// `event-bus.md` §3.)
-async fn audit_best_effort(
-    ctx: &AppContext,
+/// Write a plan write's audit row in its transaction. One that cannot be written refuses the write (NFR-6): the caller
+/// returns the error and the transaction rolls back.
+async fn audit(
+    tx: &mut crate::db::Tx,
     entity_pid: Uuid,
     action: &str,
     actor: Option<&str>,
     snapshot: Option<serde_json::Value>,
-) {
-    if let Err(err) =
-        AuditModel::record_on(crate::db::pool(ctx), entity_pid, action, actor, snapshot).await
-    {
-        tracing::warn!(error = %err, action, "failed to write audit log");
-    }
+) -> axa::Result<()> {
+    AuditModel::record_on(tx.conn(), entity_pid, action, actor, snapshot)
+        .await
+        .map(drop)
+        .map_err(crate::controllers::audit_failed)
 }
 
 /// Add (or replace) a record in the full-text index, best-effort.
@@ -386,59 +381,21 @@ async fn deindex_best_effort(pid: Uuid) {
     }
 }
 
-/// Create a plan and emit its `Created` event, atomically under the
-/// active transport. `memory`: insert on `db`, then push to the ring
-/// buffer (today's behaviour). `outbox`: open one transaction, insert the
-/// row, the `axa_outbox` row, **and** the audit row on it, then commit
-/// — so a crash can never persist one without the others.
+/// Create a plan, its `Created` event and its audit row: one transaction, whichever transport is active, so none of
+/// them can persist without the others. Under `memory` the event is pushed to the ring buffer after the commit.
 ///
 /// # Errors
 ///
-/// When the insert (or, for `outbox`, the transaction / outbox / audit
-/// insert) fails; the transaction rolls back all writes on any error.
+/// When the insert, the outbox row, the audit row or the commit fails; nothing is kept.
 pub async fn create_and_emit(
     ctx: &AppContext,
     wi: &Plan,
     actor: Option<&str>,
 ) -> axa::Result<PlanModel> {
-    let model = match transport() {
-        EventTransport::Memory => {
-            let model = PlanModel::create(&mut crate::db::pool(ctx), wi).await?;
-            publish_with_actor(
-                EventKind::Created,
-                &model.pid.to_string(),
-                &model.name,
-                actor,
-            );
-            audit_best_effort(ctx, model.pid, "created", actor, Some(model.data.clone())).await;
-            model
-        }
-        EventTransport::Outbox => {
-            let mut tx = crate::db::begin(ctx).await?;
-            let model = PlanModel::create(&mut tx, wi).await?;
-            let env = envelope(
-                EventKind::Created,
-                &model.pid.to_string(),
-                &model.name,
-                actor,
-            );
-            OutboxPublisher.publish(&mut tx, &env).await?;
-            // Audit joins the same transaction — atomic with entity + event.
-            AuditModel::record_on(
-                tx.conn(),
-                model.pid,
-                "created",
-                actor,
-                Some(model.data.clone()),
-            )
-            .await?;
-            tx.commit().await?;
-            model
-        }
-    };
-    // Index only after the write is durable, so the index never
-    // advertises a record a rolled-back transaction never created.
-    index_best_effort(model.pid, wi).await;
+    let mut tx = crate::db::begin(ctx).await?;
+    let model = create_in_tx(&mut tx, wi, actor).await?;
+    tx.commit().await?;
+    after_create_commit(&model, wi, actor).await;
     Ok(model)
 }
 
@@ -464,14 +421,7 @@ pub async fn create_in_tx(
         );
         OutboxPublisher.publish(tx, &env).await?;
     }
-    AuditModel::record_on(
-        tx.conn(),
-        model.pid,
-        "created",
-        actor,
-        Some(model.data.clone()),
-    )
-    .await?;
+    audit(tx, model.pid, "created", actor, Some(model.data.clone())).await?;
     Ok(model)
 }
 
@@ -511,8 +461,8 @@ pub async fn update_in_tx(
         );
         OutboxPublisher.publish(tx, &env).await?;
     }
-    AuditModel::record_on(
-        tx.conn(),
+    audit(
+        tx,
         updated.pid,
         "updated",
         actor,
@@ -536,99 +486,59 @@ pub async fn after_update_commit(updated: &PlanModel, wi: &Plan, actor: Option<&
     index_best_effort(updated.pid, wi).await;
 }
 
-/// Replace a plan's payload and emit its `Updated` event, atomically
-/// under the active transport (see [`create_and_emit`] for the two paths).
-/// Consumes the fetched `model`.
+/// Soft-delete a plan, its outbox row (under `outbox` transport) and its `deleted` audit row inside a caller-owned
+/// transaction. Call [`after_delete_commit`] once the transaction commits.
 ///
 /// # Errors
 ///
-/// When the update (or, for `outbox`, the transaction / outbox insert)
-/// fails.
-pub async fn update_and_emit(
-    ctx: &AppContext,
-    model: PlanModel,
-    wi: &Plan,
+/// When the delete, outbox write or audit insert fails.
+pub async fn delete_in_tx(
+    tx: &mut crate::db::Tx,
+    model: &PlanModel,
     actor: Option<&str>,
-) -> axa::Result<PlanModel> {
-    let updated = match transport() {
-        EventTransport::Memory => {
-            let updated = model.update_data_on(&mut crate::db::pool(ctx), wi).await?;
-            publish_with_actor(
-                EventKind::Updated,
-                &updated.pid.to_string(),
-                &updated.name,
-                actor,
-            );
-            audit_best_effort(
-                ctx,
-                updated.pid,
-                "updated",
-                actor,
-                Some(updated.data.clone()),
-            )
-            .await;
-            updated
-        }
-        EventTransport::Outbox => {
-            let mut tx = crate::db::begin(ctx).await?;
-            let updated = model.update_data_on(&mut tx, wi).await?;
-            let env = envelope(
-                EventKind::Updated,
-                &updated.pid.to_string(),
-                &updated.name,
-                actor,
-            );
-            OutboxPublisher.publish(&mut tx, &env).await?;
-            AuditModel::record_on(
-                tx.conn(),
-                updated.pid,
-                "updated",
-                actor,
-                Some(updated.data.clone()),
-            )
-            .await?;
-            tx.commit().await?;
-            updated
-        }
-    };
-    // Replaces the prior document, so a superseded name stops matching.
-    index_best_effort(updated.pid, wi).await;
-    Ok(updated)
+) -> axa::Result<()> {
+    model.soft_delete_on(tx).await?;
+    if matches!(transport(), EventTransport::Outbox) {
+        let env = envelope(
+            EventKind::Deleted,
+            &model.pid.to_string(),
+            &model.name,
+            actor,
+        );
+        OutboxPublisher.publish(tx, &env).await?;
+    }
+    audit(tx, model.pid, "deleted", actor, None).await
 }
 
-/// Soft-delete a plan and emit its `Deleted` event, atomically under
-/// the active transport. Returns the record's `(pid, name)` — captured
-/// before the delete — so the caller can audit and respond.
+/// Publish the in-memory `Deleted` event (when running on the memory transport) and take the plan out of the search
+/// index, after a transaction that called [`delete_in_tx`] has committed.
+pub async fn after_delete_commit(model: &PlanModel, actor: Option<&str>) {
+    if matches!(transport(), EventTransport::Memory) {
+        publish_with_actor(
+            EventKind::Deleted,
+            &model.pid.to_string(),
+            &model.name,
+            actor,
+        );
+    }
+    deindex_best_effort(model.pid).await;
+}
+
+/// Soft-delete a plan in a transaction of its own ([`delete_in_tx`], [`after_delete_commit`]).
 ///
 /// # Errors
 ///
-/// When the soft-delete (or, for `outbox`, the transaction / outbox
-/// insert) fails.
+/// When the delete, the outbox row, the audit row or the commit fails; nothing is changed.
 pub async fn delete_and_emit(
     ctx: &AppContext,
     model: PlanModel,
     actor: Option<&str>,
-) -> axa::Result<(Uuid, String)> {
-    let (pid, name) = (model.pid, model.name.clone());
-    match transport() {
-        EventTransport::Memory => {
-            model.soft_delete_on(&mut crate::db::pool(ctx)).await?;
-            publish_with_actor(EventKind::Deleted, &pid.to_string(), &name, actor);
-            audit_best_effort(ctx, pid, "deleted", actor, None).await;
-        }
-        EventTransport::Outbox => {
-            let mut tx = crate::db::begin(ctx).await?;
-            model.soft_delete_on(&mut tx).await?;
-            let env = envelope(EventKind::Deleted, &pid.to_string(), &name, actor);
-            OutboxPublisher.publish(&mut tx, &env).await?;
-            AuditModel::record_on(tx.conn(), pid, "deleted", actor, None).await?;
-            tx.commit().await?;
-        }
-    }
-    // A soft-deleted row is invisible to lookups, so it must stop being
-    // a search hit too.
-    deindex_best_effort(pid).await;
-    Ok((pid, name))
+) -> axa::Result<()> {
+    let mut tx = crate::db::begin(ctx).await?;
+    delete_in_tx(&mut tx, &model, actor).await?;
+    tx.commit().await?;
+    after_delete_commit(&model, actor).await;
+    Ok(())
 }
 
 /// Fold a duplicate into a survivor in the caller's transaction, which is committed here: both writes and both audit
@@ -661,15 +571,15 @@ pub async fn merge_and_emit(
         let deleted_env = envelope(EventKind::Deleted, &dup_pid.to_string(), &dup_name, actor);
         OutboxPublisher.publish(&mut tx, &deleted_env).await?;
     }
-    AuditModel::record_on(
-        tx.conn(),
+    audit(
+        &mut tx,
         merged.pid,
         "merged",
         actor,
         Some(merged.data.clone()),
     )
     .await?;
-    AuditModel::record_on(tx.conn(), dup_pid, "merged_into", actor, None).await?;
+    audit(&mut tx, dup_pid, "merged_into", actor, None).await?;
     tx.commit().await?;
     if matches!(transport(), EventTransport::Memory) {
         publish_with_actor(

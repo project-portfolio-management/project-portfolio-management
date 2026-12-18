@@ -1320,8 +1320,8 @@ HIPAA/NHS/GDPR posture for audit and access controls.
   link, `Merged` event); merge any two plans (no kind scoping);
   `/merges/recent`; pure `src/merge.rs`. Implemented and tested.
 - [x] Event streaming + audit log on CRUD (plan + sub-resources) —
-  `audit_logs` table + best-effort row per write; in-memory event
-  stream; `/audit/recent`, `/{pid}/audit`, `/events/recent`. **Phase 1**
+  `audit_logs` table + a row per write, in the write's own transaction
+  (root NFR-6, AU-13); in-memory event stream; `/audit/recent`, `/{pid}/audit`, `/events/recent`. **Phase 1**
   of the durable event bus (canonical versioned `Envelope` +
   `EventPublisher` seam + `InMemoryPublisher` ring buffer; frozen
   `EventView` projection); Phase 2 (transactional outbox) + Phase 3

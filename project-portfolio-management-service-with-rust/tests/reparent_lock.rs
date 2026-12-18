@@ -1,5 +1,5 @@
 //! Reparenting (AU-75): merge and bulk update check for a containment cycle and write under the lock an edit takes, so
-//! two writes cannot link two plans into a loop.
+//! two writes cannot link two plans into a loop. A delete, too, acts on the plan as it is when it has the row.
 //!
 //! Its **own process** (`own_process!`): it needs a pool of more than one connection.
 //!
@@ -312,6 +312,44 @@ async fn a_rule_shifts_a_dependent_from_the_dates_it_has_under_the_lock() {
             (&json!("2026-04-10"), &json!("2026-04-25")),
             "five days on from the dates the other edit left, not from the ones first read: {read}"
         );
+    })
+    .await;
+}
+
+/// A delete waits for a change to the plan and acts on what that left: a plan deleted meanwhile is not deleted again.
+#[tokio::test]
+#[ignore = "requires PostgreSQL (DB_URL); run with `cargo test --test main reparent_lock:: -- --ignored`"]
+async fn a_delete_acts_on_the_plan_as_it_is_when_it_deletes() {
+    axa_test::own_process!();
+    // SAFETY: `own_process!` runs this test alone in its process; nothing has read this variable yet.
+    unsafe { std::env::set_var("DB_MAX_CONNECTIONS", "8") };
+    request::<App, _, _>(|request, ctx| async move {
+        let made: Value = request
+            .post("/api/plans")
+            .json(&json!({ "name": "Deleted twice" }))
+            .await
+            .json();
+        let pid = made["pid"].as_str().expect("pid").to_string();
+        let mut holder = project_portfolio_management::db::begin(&ctx)
+            .await
+            .expect("begin");
+        sqlx::query("UPDATE plans SET deleted_at = now() WHERE pid = $1::uuid")
+            .bind(&pid)
+            .execute(holder.conn())
+            .await
+            .expect("deleted underneath");
+        let delete = request.delete(&format!("/api/plans/{pid}"));
+        let (deleted, waited) = release(holder, async move { delete.await }).await;
+        assert!(waited, "the delete waits for the plan: {}", deleted.text());
+        assert_eq!(deleted.status_code(), 404, "{}", deleted.text());
+        let audited: i64 = sqlx::query_scalar(
+            "SELECT COUNT(*) FROM audit_logs WHERE entity_pid = $1::uuid AND action = 'deleted'",
+        )
+        .bind(&pid)
+        .fetch_one(project_portfolio_management::db::pool(&ctx))
+        .await
+        .expect("audit rows");
+        assert_eq!(audited, 0, "a delete that did not happen is not on record");
     })
     .await;
 }

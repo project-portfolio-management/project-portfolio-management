@@ -52,7 +52,7 @@ accepts a `?parent=<pid>` roll-up filter.
 Plus axa's three health probes: `/_health/live`, `/_health/ready` (which also checks the cache) and `/_health/startup`.
 
 Every create / update / delete / merge (on a plan **and** every
-sub-resource) writes a best-effort `audit_logs` row and publishes a
+sub-resource) writes an `audit_logs` row, or is refused (NFR-6), and publishes a
 `PlanEvent` to the in-memory stream; merge additionally writes a
 `merge_records` row with a snapshot of the transferred payload. A
 durable broker is roadmap (§15). Bearer-token verification (a PASETO v4

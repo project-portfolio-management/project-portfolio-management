@@ -648,6 +648,15 @@ fn check_edit(caller: &MaybeAuthUser, headers: &HeaderMap, plan: &PlanModel) -> 
     ))
 }
 
+/// Lock a live plan for the rest of the transaction.
+async fn lock_live(tx: &mut crate::db::Tx, pid: uuid::Uuid) -> Result<PlanModel> {
+    sqlx::query_as("SELECT * FROM plans WHERE pid = $1 AND deleted_at IS NULL FOR UPDATE")
+        .bind(pid)
+        .fetch_optional(tx.conn())
+        .await?
+        .ok_or(Error::NotFound)
+}
+
 /// Lock a live plan for an edit, and check the edit against it as it is now (`check_edit`).
 async fn lock_for_edit(
     tx: &mut crate::db::Tx,
@@ -655,12 +664,7 @@ async fn lock_for_edit(
     headers: &HeaderMap,
     caller: &MaybeAuthUser,
 ) -> Result<PlanModel> {
-    let locked: PlanModel =
-        sqlx::query_as("SELECT * FROM plans WHERE pid = $1 AND deleted_at IS NULL FOR UPDATE")
-            .bind(pid)
-            .fetch_optional(tx.conn())
-            .await?
-            .ok_or(Error::NotFound)?;
+    let locked = lock_live(tx, pid).await?;
     check_edit(caller, headers, &locked)?;
     Ok(locked)
 }
@@ -717,7 +721,7 @@ async fn update(
         streaming::after_update_commit(&updated, &wi, caller.actor()).await;
         updated
     };
-    // Audit is written inside `update_and_emit` (see `streaming`).
+    // Audit is written inside `update_in_tx` (see `streaming`).
     Metrics::with(|m| m.plan_updated_total.inc());
 
     // T-28g's deadline-shift trigger (FR-32): narrowed to `target_date`
@@ -798,8 +802,20 @@ async fn remove(
             ),
         ));
     }
-    let (_entity_pid, _name) = streaming::delete_and_emit(&ctx, model, caller.actor()).await?;
-    // Audit is written inside `delete_and_emit` (see `streaming`).
+    // The plan is locked and the caller's right to delete it decided again on its stage as it is now. The links above
+    // are not read again: one made meanwhile is not seen (AU-111).
+    let mut tx = crate::db::begin(&ctx).await?;
+    let locked = lock_live(&mut tx, model.pid).await?;
+    crate::auth::authorize_record(
+        &caller,
+        authentication_verifier::Action::Delete,
+        &crate::auth::plan_resource_attrs(locked.stage.as_deref()),
+    )
+    .map_err(super::record_rejection)?;
+    // Audit is written inside `delete_in_tx` (see `streaming`).
+    streaming::delete_in_tx(&mut tx, &locked, caller.actor()).await?;
+    tx.commit().await?;
+    streaming::after_delete_commit(&locked, caller.actor()).await;
     Metrics::with(|m| m.plan_deleted_total.inc());
     format::empty_json()
 }

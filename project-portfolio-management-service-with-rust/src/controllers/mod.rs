@@ -102,11 +102,15 @@ pub fn model_not_found(err: axa::model::ModelError) -> axa::Error {
 /// A write's audit row could not be written, so the write is refused (NFR-6): the audit row is written in
 /// the same transaction as the change, and the transaction is rolled back when this is returned. Logged at
 /// error level and counted in `audit_write_failed_total`, which an operator should alert on.
-/// Takes any error that displays (`AuditModel::record_on`'s service error).
+/// A database that cannot serve for now is passed on as it is: axa answers it `503` with `Retry-After`, and retires a
+/// connection whose cached statement a migration made stale, which it can do only if it sees the error.
 #[must_use]
-pub(crate) fn audit_failed(e: impl std::fmt::Display) -> axa::Error {
+pub(crate) fn audit_failed(e: axa::Error) -> axa::Error {
     crate::metrics::Metrics::with(|m| m.audit_write_failed_total.inc());
     tracing::error!(error = %e, "audit row not written; the write is refused");
+    if is_outage(&e) {
+        return e;
+    }
     axa::Error::CustomError(
         axum::http::StatusCode::INTERNAL_SERVER_ERROR,
         axa::error::ErrorDetail::new(
@@ -114,6 +118,26 @@ pub(crate) fn audit_failed(e: impl std::fmt::Display) -> axa::Error {
             "the change was not made because it could not be recorded; try again",
         ),
     )
+}
+
+/// Whether axa (0.25) answers this error `503`: no connection, one lost, or PostgreSQL's own codes for a server that is
+/// read-only, full, starting or stopping, or whose cached plan is stale. axa keeps its list private.
+fn is_outage(e: &axa::Error) -> bool {
+    match e {
+        axa::Error::Sqlx(
+            sqlx::Error::PoolTimedOut
+            | sqlx::Error::PoolClosed
+            | sqlx::Error::Io(_)
+            | sqlx::Error::WorkerCrashed,
+        ) => true,
+        axa::Error::Sqlx(sqlx::Error::Database(refused)) => refused.code().is_some_and(|code| {
+            matches!(code.as_ref(), "25006" | "53300")
+                || code.starts_with("08")
+                || code.starts_with("57P")
+                || (code == "0A000" && refused.message().contains("cached plan"))
+        }),
+        _ => false,
+    }
 }
 
 /// `422 Unprocessable Entity` with the error code `unprocessable` and `message`.
@@ -945,8 +969,13 @@ mod within_a_range {
             StatusCode::INTERNAL_SERVER_ERROR
         );
         assert_eq!(
-            audit_failed("disk full").into_response().status(),
+            audit_failed(axa::Error::string("disk full"))
+                .into_response()
+                .status(),
             StatusCode::INTERNAL_SERVER_ERROR
         );
+        let outage = audit_failed(sqlx::Error::PoolTimedOut.into()).into_response();
+        assert_eq!(outage.status(), StatusCode::SERVICE_UNAVAILABLE);
+        assert!(outage.headers().contains_key("retry-after"));
     }
 }

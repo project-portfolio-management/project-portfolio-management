@@ -1,0 +1,74 @@
+# Mobile: builds and tests the two mobile apps when their files change (AG-11, spec/mobile-apps.md MA-7).
+#
+# Its own workflow, not part of ci.yml: it runs only for the mobile directories, on a macOS runner that the rest does not
+# need, so it is not part of `ci-ok`. Not covered: the Android accessibility audit, which needs an emulator
+# (`connectedDebugAndroidTest`), and a tablet size (MD-4).
+name: Mobile
+
+on:
+  push:
+    branches: [main]
+    paths: &mobile
+      - "project-portfolio-management-mobile-app-with-swift/**"
+      - "project-portfolio-management-mobile-app-with-kotlin/**"
+      - scripts/fetch-lily.sh
+      - .github/workflows/mobile.yml
+  pull_request:
+    paths: *mobile
+  workflow_dispatch:
+
+concurrency:
+  group: mobile-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  ios:
+    name: iOS (swift test)
+    runs-on: xcode-27
+    timeout-minutes: 30
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: scripts/fetch-lily.sh
+      - run: swift test
+        working-directory: project-portfolio-management-mobile-app-with-swift/PortfolioKit
+
+  # A job of its own, so a failed screen or accessibility audit does not hide the unit tests' result.
+  ios-ui:
+    name: iOS app (build, UI tests, accessibility audit)
+    runs-on: xcode-27
+    timeout-minutes: 45
+    env:
+      # An Xcode and a simulator that the runner image has together; move both by hand.
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+      DESTINATION: platform=iOS Simulator,name=iPhone 18 Pro,OS=27.2
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: scripts/fetch-lily.sh
+      - run: xcodebuild -project PortfolioMobile.xcodeproj -scheme PortfolioMobile -destination "$DESTINATION" test
+        working-directory: project-portfolio-management-mobile-app-with-swift
+
+  android:
+    name: Android (assemble, test, lint)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "21"
+      - run: scripts/fetch-lily.sh
+      # The Android plugin downloads the SDK platform it needs; the runner image has accepted the licences.
+      - run: ./gradlew assembleDebug test lint
+        working-directory: project-portfolio-management-mobile-app-with-kotlin

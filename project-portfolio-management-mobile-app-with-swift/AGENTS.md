@@ -45,8 +45,8 @@ xcodebuild -project PortfolioMobile.xcodeproj -scheme PortfolioMobile \
   -destination 'platform=iOS Simulator,name=iPhone 18 Pro' -derivedDataPath build/DerivedData test
 ```
 
-The first line must print no warning or error from `PortfolioKit` (Lily's own are not ours). There is no CI job for this
-app yet (MA-7): the gates are run by hand on a Mac.
+The first line must print no warning or error from `PortfolioKit` (Lily's own are not ours). CI runs `swift test`
+and the UI tests when this directory changes (`.github/workflows/mobile.yml`, AG-11).
 
 ## Things that are easy to get wrong
 

@@ -129,7 +129,9 @@ another Lily monorepo checkout to use it instead. When Lily publishes, the apps 
 
 Editing or deleting a plan, goals, issues, comments, the board as columns, sprints, notifications, offline storage (which MA-8.8 forbids for record text),
 push notifications, locales other than English, tablet layouts beyond the system's default adaptation (MA-8.1),
-managed app configuration and managed distribution (MA-8.3), store packaging and signing, and a CI job on a macOS or Android-emulator runner. Each is a later item, not a promise.
+managed app configuration and managed distribution (MA-8.3), store packaging and signing, and a CI job on an Android-emulator runner. Each is a later item, not a promise.
+Built since (AG-11, 2026-12-18): `.github/workflows/mobile.yml` builds and tests both apps when their files change, the iOS UI tests on
+one simulated phone included.
 
 ## MA-8 Devices: managed and personal, phones and tablets
 

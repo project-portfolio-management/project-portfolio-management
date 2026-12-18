@@ -5110,9 +5110,14 @@ code as read.
 - [ ] **AG-10 (S, iOS) — Custom keyboards are not refused (MA-8.8).** No
   `application(_:shouldAllowExtensionPointIdentifier:)`. **Acceptance:** the app delegate returns false for
   `.keyboard`, with a unit test.
-- [ ] **AG-11 (M, CI, mobile) — No CI job builds or tests either mobile app.** `spec/mobile-apps.md` calls it a later
+- [x] **AG-11 (M, CI, mobile) — No CI job builds or tests either mobile app.** `spec/mobile-apps.md` calls it a later
   item; MD-4 lists it as not covered. **Acceptance:** a macOS job runs `swift test` (and `xcodebuild test`) and a Linux
-  job runs `./gradlew assembleDebug test lint` on changes under the mobile directories, before either app is released.
+  job runs `./gradlew assembleDebug test lint` on changes under the mobile directories, before either app is released. Written
+  2026-12-18 (`mobile.yml`). Not covered: the Android audit on an emulator.
+- [ ] **MD-8 (S, iOS) — The accessibility audit fails on the plan screen at the largest text size** (found by AG-11). Scrolled to the tasks,
+  `testThePlanScreenAndTheMoveSheet` reports the contrast of the status "Active", which is then at the very top of the screen, on two
+  simulated phones (iOS 27.2). Not known: whether a person sees it, or it is the system bar's fade. **Acceptance:** the cause found
+  and fixed, with no entry added to the audit's ignore list.
 
 ### CI and supply chain
 

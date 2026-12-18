@@ -5,7 +5,7 @@ on. It is not a second operator UI. Kotlin, Jetpack Compose, and Lily Design Sys
 `lily-compose-themes`). The contract is [`../spec/mobile-apps.md`](../spec/mobile-apps.md); what is particular to Android is
 in [`spec/index.md`](spec/index.md).
 
-Status: **first slice, 0.1.0, unreleased.** Not in a store, not signed, no CI job (MA-7). See [CHANGELOG.md](CHANGELOG.md)
+Status: **first slice, 0.1.0, unreleased.** Not in a store, not signed (MA-7). See [CHANGELOG.md](CHANGELOG.md)
 for what is built, and what is not built or not verified.
 
 ## What it does

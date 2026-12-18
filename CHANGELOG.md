@@ -18,17 +18,18 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 18 December
 
-- **OF-8: milestones that slip repeatedly.** `GET /api/milestone-slips` lists the milestones, in the plans the caller can read, whose due date was moved later at least twice: the first date, the net calendar days,
-  every move with its reason, and the re-baselines of each plan. It asks *re-plan, reduce, or stop*, ranks nothing and names nobody. A later move in the fourteen days from a cutover's delay for safety is
-  shown and not counted; a cutover decision names no milestone, so the plan and the days decide, and another milestone of that plan moved in those days is not counted either. The fourteen days are our
-  choice. Not built: a web page for it. Moves made before October were not recorded.
+- **OF-8: milestones that slip repeatedly.** `GET /api/milestone-slips` lists the milestones not yet achieved, in the plans the caller can read, whose due date was moved later at least twice: the first date, the net calendar days,
+  every move with its reason, and the re-baselines of each plan. It asks *re-plan, reduce, or stop*, ranks nothing and does not say who moved a date. A later move in the fourteen days from a cutover's delay for safety is
+  shown and not counted; a cutover decision names no milestone, so the plan and the days decide, and it can be wrong both ways: another milestone of that plan moved in those days is
+  not counted, and the delayed one is counted when its date was moved before the decision or later than those days. The fourteen days are our choice. Two requests that moved a milestone to one date at
+  the same moment recorded the move twice; they record it once. Not built: a web page for it. Moves made before the service recorded them are unknown.
 - **AU-114: a task is not moved or copied into a plan that is being deleted.** The target plan was checked once, before the write, so a delete at the same moment left the task in a deleted plan, and a
   move could carry a link out of a plan while it was deleted. Both hold the plans they write to now, and a move acts on the task as it is then: one that someone else has moved or deleted is refused, where it was moved again. A task is still moved out of
   a deleted plan, and its links to tasks left there stay. Tested with a delete or a move underneath.
 - **AU-112: a batch MS Project import that fails says which plans it made.** A project that failed after its new plan was made did not name the plan, and the web page said that trying
-  again makes no second plan, which was not so. The answer names it now, and after a failure the page aims each file at the plan it already has, also when the mended file is chosen again (known by its file name and the project's name in it). When the projects are saved and only the end of the job
+  again makes no second plan, which was not so. The answer names it now, and after a failure the page aims each file at the plan it already has, also when the mended file is chosen again (known by its file name and by the project's name, id and creation date in it). When the projects are saved and only the end of the job
   fails, the answer is `200` with the projects and `job_error`, where it was an error alone. An import's tasks and its audit row are one transaction, and so are the links between the files and the job's
-  audit row; the plan's calendar is still a write after the tasks. One new sentence is machine-written in every language but English. Still open: trying again makes the plans twice when the answer itself is lost, the page is left, the mended file has another name, or two files of one name and project were chosen; and a plan deleted
+  audit row; the plan's calendar is still a write after the tasks. One new sentence is machine-written in every language but English. Still open: trying again makes the plans twice when the answer itself is lost, the page is left, the mended file has another name or its project was renamed, the file says nothing of its project but the file's own name, or two files that cannot be told apart were chosen; and a plan deleted
   meanwhile is offered again.
 - **AU-111: a plan is not deleted under a link that is being made to it.** A delete looked for links from other plans before it locked the plan, so a link made in between was left pointing at
   a deleted plan. It looks again once it has the plan, and `POST /api/dependencies` and the links of a batch MS Project import hold both plans first: a link to a plan deleted meanwhile answers

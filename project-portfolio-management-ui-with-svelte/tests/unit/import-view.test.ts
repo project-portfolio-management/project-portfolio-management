@@ -202,17 +202,29 @@ describe("the plans an unfinished batch import made (AU-112)", () => {
     expect(plansMade(answer({ dry_run: true }))).toEqual([]);
     expect(plansMade(answer({ failed_at: null, job_error: null }))).toEqual([]);
   });
-  it("knows a mended file by its name and the project's name in it", () => {
-    const key = (file: string, name: string, rest = "") =>
-      fileKey({ file, xml: `<Project><Name>${name}</Name>${rest}</Project>` });
-    expect(key("project.xml", "One", "<Title>mended</Title>")).toBe(
-      key("project.xml", "One"),
-    );
-    expect(key("project.xml", "Other")).not.toBe(key("project.xml", "One"));
-    expect(key("copy.xml", "One")).not.toBe(key("project.xml", "One"));
-    expect(fileKey({ file: "a.xml", xml: "not a project" })).toBe(
-      fileKey({ file: "a.xml", xml: "" }),
-    );
+  it("knows a mended file by its name and what it says of its project", () => {
+    const ns = 'xmlns="http://schemas.microsoft.com/project"';
+    const key = (file: string, inside: string) =>
+      fileKey({ file, xml: `<Project ${ns}>${inside}</Project>` });
+    const one = key("project.xml", "<Name>One</Name>");
+    expect(one).not.toBeNull();
+    expect(key("project.xml", "<Name>One</Name><Tasks/>")).toBe(one);
+    expect(key("project.xml", "<Title>One</Title>")).toBe(one);
+    expect(key("project.xml", "<Name>Other</Name>")).not.toBe(one);
+    expect(key("copy.xml", "<Name>One</Name>")).not.toBe(one);
+    // The file's own name as the project's says nothing, unless something else does.
+    expect(key("project.xml", "<Name>Project.mpp</Name>")).toBeNull();
+    const dated = (day: string) =>
+      key(
+        "project.xml",
+        `<Name>project.xml</Name><CreationDate>${day}</CreationDate>`,
+      );
+    expect(dated("2026-01-01")).toBe(dated("2026-01-01"));
+    expect(dated("2026-01-01")).not.toBe(dated("2026-01-02"));
+    // A calendar's name is not the project's.
+    const nested = "<Calendars><Calendar><Name>Standard</Name></Calendar>";
+    expect(key("project.xml", `${nested}</Calendars>`)).toBeNull();
+    expect(fileKey({ file: "a.xml", xml: "not a project" })).toBeNull();
   });
   it("remembers the plans of an unfinished job until that file finishes", () => {
     const first = rememberMade(new Map(), ["1", "2", "3", "4"], answer({}));
@@ -227,7 +239,7 @@ describe("the plans an unfinished batch import made (AU-112)", () => {
   });
   it("remembers neither of two files it cannot tell apart", () => {
     expect([
-      ...rememberMade(new Map(), ["1", "2", "1", "4"], answer({})),
+      ...rememberMade(new Map(), ["1", null, "1", null], answer({})),
     ]).toEqual([]);
   });
 });

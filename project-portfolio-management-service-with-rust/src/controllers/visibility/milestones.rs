@@ -127,9 +127,16 @@ pub(super) async fn reschedule_milestone(
     {
         return Err(unprocessable("reason is at most 500 characters"));
     }
-    let old_due = milestone.due;
     let row_pid = milestone.pid;
     let mut tx = crate::db::begin(&ctx).await?;
+    // The date it moves from is the one it has now: of two requests at once, the second must not record the first's move.
+    let old_due: crate::datetime::Date = sqlx::query_scalar(
+        "SELECT due FROM milestones WHERE id = $1 AND deleted_at IS NULL FOR UPDATE",
+    )
+    .bind(milestone.id)
+    .fetch_optional(tx.conn())
+    .await?
+    .ok_or(Error::NotFound)?;
     // The one column the update set before SQ-1, by id; no row back is an error, as before.
     let row: milestones::Model =
         sqlx::query_as("UPDATE milestones SET due = $1 WHERE id = $2 RETURNING *")

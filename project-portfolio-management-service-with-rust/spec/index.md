@@ -1926,6 +1926,13 @@ drops an organization once it signs, so a client that replaced the set from it w
 is the set to show and keep. Tests: `domain/src/milestone_signoff.rs`
 (`the_required_set_is_kept_whole_signed_or_not`), `tests/organizations.rs`.
 
+## Milestones that slip repeatedly (OF-8)
+
+`GET /api/milestone-slips` (`plan`, `from`, `to`) lists the milestones not yet achieved, in plans the caller can read, that were moved later at least
+twice. The rule, its period and its limits are in the entity spec, `spec/outcome-follow-through.md` OF-8, and in the answer. Moving a milestone's date reads
+the date it has under a lock, so each move is recorded once. Code: `domain/src/milestones.rs` (`move_count`), `src/controllers/milestone_slips.rs`;
+tests: `tests/requests/milestone_slips.rs`, `tests/reparent_lock.rs`.
+
 ## Cutover signatures attest to their evidence (EX-6a, from the healthcare audit, finding 1)
 
 A co-signature on a cutover decision (EX-6) attests to the criteria **as marked when it was given**.

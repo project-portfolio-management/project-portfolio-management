@@ -3728,9 +3728,6 @@
       },
       "SlippingMilestone": {
         "properties": {
-          "done": {
-            "type": "boolean"
-          },
           "due": {
             "format": "date",
             "type": "string"
@@ -11812,7 +11809,7 @@
     },
     "/api/milestone-slips": {
       "get": {
-        "description": "The milestones, in the plans the caller can read (others are left out without a trace), whose due date was moved later at least twice, with the date each started with, the net calendar days, and every recorded move with its reason and what it counts as (later, for_safety, not_later, outside_period). from and to limit the moves that are counted by the day they were recorded. A later move recorded from the day a cutover of the same plan was delayed for safety until fourteen days after it is shown and not counted. plans gives the number of listed milestones and of re-baselines per plan; rebaselines is null where the schedule was never baselined. The rule and the period are in the answer. Ordered by due date, at most 500 (truncated says when there were more). It does not say who moved a date, and gives no score.",
+        "description": "The milestones, in the plans the caller can read (others are left out without a trace), not achieved yet, whose due date was moved later at least twice, with the date each started with, the net calendar days, and every recorded move with its reason and what it counts as (later, for_safety, not_later, outside_period). from and to limit the moves that are counted by the day they were recorded. A later move recorded from the day a cutover of the same plan was delayed for safety until fourteen days after it is shown and not counted; one recorded outside those days is counted, as the decision names no milestone. plans gives the number of listed milestones and of re-baselines per plan; rebaselines is null where the schedule was never baselined. The rule and the period are in the answer. Ordered by due date, at most 500 (truncated says when there were more). It does not say who moved a date, and gives no score.",
         "parameters": [
           {
             "description": "a plan pid",

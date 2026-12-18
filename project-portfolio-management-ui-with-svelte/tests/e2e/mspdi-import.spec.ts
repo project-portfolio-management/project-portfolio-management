@@ -8,7 +8,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { PID, settle, stubPlansApi } from "./fixtures";
 
 const XML =
-  '<?xml version="1.0"?><Project xmlns="http://schemas.microsoft.com/project"><Name>Alpha</Name></Project>';
+  '<?xml version="1.0"?><Project xmlns="http://schemas.microsoft.com/project"><Name>Alpha</Name><CreationDate>2026-01-05T09:00:00</CreationDate></Project>';
 const report = (dry: boolean) => ({
   dry_run: dry,
   tasks_in_file: 4,

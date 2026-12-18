@@ -74,7 +74,8 @@
     if (mine !== revision) return;
     const keys = read.map(fileKey);
     read.forEach((row, i) => {
-      if (keys.indexOf(keys[i]!) === keys.lastIndexOf(keys[i]!)) aimAt(row, made.get(keys[i]!));
+      const key = keys[i] ?? null;
+      if (key !== null && keys.indexOf(key) === keys.lastIndexOf(key)) aimAt(row, made.get(key));
     });
     rows = read;
   }

@@ -4169,14 +4169,14 @@ field is optional or a finding (OF-P5). The ids equal the idea numbers in
 [spec/lessons/20261124/index.md](spec/lessons/20261124/index.md), and the assessment is [plan.md §95](plan.md). Order: OF-8,
 OF-4 step 1 and OF-7 step 1 (small reads over data already held); OF-3 steps 1 and 2 (the history cannot be rebuilt later);
 OF-1 with OF-2 (decide OF-D1 and OF-D2 first); OF-5, OF-6, OF-9; the rest when a deployment asks. Each task says what it does
-not cover. Built so far: OF-8.
+not cover. Built so far: OF-8 and OF-3 step 1.
 
 - [x] **OF-8 (S) — Repeated slippage across the portfolio.** A read listing milestones moved later more than once, with the
   original date, net days, reasons, and re-baselines per plan, from `milestone_slips`, `slip_summary` and the baselines. A second
   move later raises the question *re-plan, reduce, or stop*. **Acceptance:** cutovers delayed for safety are excluded (EX-6);
   the rule and the period are shown with the result (OF-P1); a milestone with no recorded move is absent, not zero. **Not
   covered:** any score or ranking of plans or people. Done 2026-12-18: `GET /api/milestone-slips`. A cutover decision names no
-  milestone, so a later move on the same plan in the fourteen days from a delay for safety is shown and not counted; the maintainers
+  milestone, so a later move on the same plan in the fourteen days from a delay for safety is shown and not counted, and one outside them is counted; the maintainers
   may prefer a link from the decision to its milestone. No web page yet.
 - [ ] **OF-4a (S) — Time waiting per approval step.** A derived read over the approval log (PL-2, `approval_requests`): time
   waiting at each step, steps per approval, and what is waiting now and on which step. No new table. **Acceptance:** each

@@ -627,3 +627,47 @@ async fn a_move_does_not_take_a_task_that_has_gone_meanwhile() {
     })
     .await;
 }
+
+/// Two requests that move a milestone to the same date record one move, not two (OF-8 counts them).
+#[tokio::test]
+#[ignore = "requires PostgreSQL (DB_URL); run with `cargo test --test main reparent_lock:: -- --ignored`"]
+async fn a_milestone_moved_twice_at_once_records_each_move_once() {
+    axa_test::own_process!();
+    // SAFETY: `own_process!` runs this test alone in its process; nothing has read this variable yet.
+    unsafe { std::env::set_var("DB_MAX_CONNECTIONS", "8") };
+    request::<App, _, _>(|request, ctx| async move {
+        let plan: Value = request
+            .post("/api/plans")
+            .json(&json!({ "name": "P" }))
+            .await
+            .json();
+        let plan = plan["pid"].as_str().expect("plan");
+        let made: Value = request
+            .post(&format!("/api/plans/{plan}/milestones"))
+            .json(&json!({ "name": "M", "due": "2027-01-01" }))
+            .await
+            .json();
+        let mut holder = project_portfolio_management::db::begin(&ctx)
+            .await
+            .expect("begin");
+        sqlx::query("UPDATE milestones SET due = '2027-02-01' WHERE pid = $1::uuid")
+            .bind(made["pid"].as_str())
+            .execute(holder.conn())
+            .await
+            .expect("moved underneath");
+        let path = format!(
+            "/api/plans/{plan}/milestones/{}",
+            made["pid"].as_str().expect("pid")
+        );
+        let again = request.put(&path).json(&json!({ "due": "2027-02-01" }));
+        let (answer, waited) = release(holder, async move { again.await }).await;
+        assert!(waited, "{}", answer.text());
+        assert_eq!(answer.status_code(), 200, "{}", answer.text());
+        let slips: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM milestone_slips")
+            .fetch_one(project_portfolio_management::db::pool(&ctx))
+            .await
+            .expect("slips");
+        assert_eq!(slips, 0, "the date was that already");
+    })
+    .await;
+}

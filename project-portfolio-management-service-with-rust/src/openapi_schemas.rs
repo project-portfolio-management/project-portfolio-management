@@ -423,7 +423,7 @@ pub fn schemas() -> Value {
             "reason": { "type": "string", "nullable": true },
             "counted_as": en(&["later", "for_safety", "not_later", "outside_period"]) })),
         "SlippingMilestone": obj(&["pid", "plan_pid", "name", "due", "original_due", "net_days", "later_moves", "moves"], json!({
-            "pid": uuid(), "plan_pid": uuid(), "name": s(), "kind": s(), "done": boolean(), "due": date(),
+            "pid": uuid(), "plan_pid": uuid(), "name": s(), "kind": s(), "due": date(),
             "original_due": date(), "net_days": int(), "later_moves": int(), "later_moves_for_safety": int(),
             "moves": list(r("MilestoneMove")) })),
         "MilestoneSlips": obj(&["rule", "period", "milestones", "plans", "truncated"], json!({

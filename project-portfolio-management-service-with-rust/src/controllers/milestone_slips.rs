@@ -116,7 +116,7 @@ async fn list(
     }
     let mut rows: Vec<milestones::Model> = sqlx::query_as(
         "SELECT * FROM milestones m
-         WHERE deleted_at IS NULL AND ($1::uuid IS NULL OR plan_pid = $1)
+         WHERE deleted_at IS NULL AND NOT done AND ($1::uuid IS NULL OR plan_pid = $1)
            AND (SELECT COUNT(*) FROM milestone_slips s WHERE s.milestone_pid = m.pid AND s.to_due > s.from_due) >= $2
          ORDER BY due, id",
     )
@@ -130,6 +130,14 @@ async fn list(
     plans.dedup();
     let readable = super::plan_access::readable_plans(&ctx, &caller, &plans).await;
     rows.retain(|m| readable.contains(&m.plan_pid));
+    // Achieved through its tasks, so there is nothing left to re-plan.
+    let linked: Vec<milestones::Model> = rows
+        .iter()
+        .filter(|m| rules::Mode::parse(&m.completion_mode) == Some(rules::Mode::Linked))
+        .cloned()
+        .collect();
+    let achieved = super::milestones::achieved_by_tasks(&ctx, &linked).await?;
+    rows.retain(|m| !achieved.contains(&m.pid));
     plans.retain(|p| readable.contains(p));
 
     let held = held(&ctx, &rows, &plans).await?;
@@ -167,7 +175,7 @@ async fn list(
         *per_plan.entry(m.plan_pid).or_default() += 1;
         listed.push(json!({
             "pid": m.pid, "plan_pid": m.plan_pid, "name": m.name,
-            "kind": m.kind.as_deref().unwrap_or("milestone"), "done": m.done,
+            "kind": m.kind.as_deref().unwrap_or("milestone"),
             "due": m.due, "original_due": summary.original_due, "net_days": summary.net_days,
             "later_moves": counts.0, "later_moves_for_safety": counts.1, "moves": moves,
         }));
@@ -187,6 +195,6 @@ async fn list(
         "milestones": listed,
         "plans": plans,
         "truncated": truncated,
-        "note": "A milestone is listed when its due date was moved later at least twice, counting the moves recorded in the period. A later move recorded from the day a cutover of the same plan was delayed for safety until fourteen days after it is shown as for_safety and not counted: the decision names no milestone, so another milestone of the plan moved in those days is not counted either. original_due and net_days are over the whole history, in calendar days. A milestone with no recorded move is not here; moves made before October 2026 were not recorded. rebaselines is null for a plan whose schedule was never baselined. The order is by due date, not by how much a date moved.",
+        "note": "A milestone is listed when its due date was moved later at least twice, counting the moves recorded in the period. A later move recorded from the day a cutover of the same plan was delayed for safety until fourteen days after it is shown as for_safety and not counted: the decision names no milestone, so another milestone of the plan moved in those days is not counted either. It works the other way too: a delay for safety whose date was moved before the decision was recorded, or later than those days, is counted as later. original_due, net_days, baselines and rebaselines are over the whole history whatever the period, in calendar days; original_due is the first recorded date. A milestone that is achieved, or has no recorded move, is not here; moves made before this service recorded them are unknown. rebaselines is null for a plan whose schedule was never baselined. The order is by due date, not by how much a date moved.",
     }))
 }

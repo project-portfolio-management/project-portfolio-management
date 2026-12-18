@@ -1,6 +1,6 @@
 # Outcome follow-through: from activity to results (proposed 2026-11-24)
 
-> **Status: proposed, nothing built.** Sixteen requirements `OF-1` to `OF-16`, in three tiers, and four decisions for the
+> **Status: proposed; OF-8 and step 1 of OF-3 are built.** Sixteen requirements `OF-1` to `OF-16`, in three tiers, and four decisions for the
 > owner, `OF-D1` to `OF-D4`. Tasks are in [`tasks.md`](../tasks.md) (section "Outcome follow-through"), the assessment is in
 > [plan.md §95](../plan.md), and the source reading is [lessons/20261124/index.md](lessons/20261124/index.md). The ids match
 > the idea numbers in that file, so `OF-3` is its idea 3. Where this file and a built behaviour disagree, the built behaviour
@@ -108,9 +108,9 @@ A read listing milestones moved later more than once, with the original date, ne
 
 **Built** (2026-12-18): `GET /api/milestone-slips`, with `plan`, `from` and `to` (the days the moves were recorded, in the deployment's time zone).
 
-- A milestone is listed when at least two counted moves took it later. One with no recorded move is absent, not zero.
-- Each move is shown as `later`, `for_safety`, `not_later` or `outside_period`; only `later` counts. `for_safety` is a later move recorded from the day a cutover of the same plan was delayed for safety until fourteen days after it. A cutover decision names no milestone, so this can also leave out another milestone of that plan.
-- `original_due` and `net_days` are over the whole history, in calendar days. `rebaselines` is null for a plan that was never baselined.
+- A milestone that is not achieved is listed when at least two counted moves took it later. One with no recorded move is absent, not zero.
+- Each move is shown as `later`, `for_safety`, `not_later` or `outside_period`; only `later` counts. `for_safety` is a later move recorded from the day a cutover of the same plan was delayed for safety until fourteen days after it. A cutover decision names no milestone, so this is inferred, and can be wrong both ways: another milestone of that plan moved in those days is left out, and the delayed one is counted when its date was moved before the decision or after those days.
+- `original_due` (the first recorded date), `net_days`, `baselines` and `rebaselines` are over the whole history, whatever the period, in calendar days. `rebaselines` is null for a plan that was never baselined.
 - The answer carries the rule, the period and the question. It is ordered by due date, holds at most 500 milestones (`truncated`), and says neither who moved a date nor any score (OF-P4).
 
 ### OF-9 A stop that finishes

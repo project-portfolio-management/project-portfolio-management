@@ -96,6 +96,14 @@ async fn milestones_moved_later_twice_are_listed_with_their_rule() {
         assert_eq!(past["period"], json!({ "from": null, "to": "2020-01-01" }));
         let bad = request.get("/api/milestone-slips?from=2027-02-01&to=2027-01-01").await;
         assert_eq!(bad.status_code(), 422);
+
+        // An achieved milestone has nothing left to re-plan.
+        sqlx::query("UPDATE milestones SET done = TRUE, done_at = now() WHERE plan_pid = $1 AND name = 'Twice'")
+            .bind(late)
+            .execute(db)
+            .await
+            .unwrap();
+        assert_eq!(slips(&format!("?plan={late}")).await["milestones"], json!([]));
     })
     .await;
 }

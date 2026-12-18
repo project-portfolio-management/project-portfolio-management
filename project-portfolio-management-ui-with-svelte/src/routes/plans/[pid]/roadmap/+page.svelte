@@ -29,7 +29,7 @@
   import { isLanguageCode, shownName, type RoadmapCategory } from "#lib/roadmap-category-view.js";
   import { shownOrgName } from "#lib/organization-view.js";
   import type { Organization } from "#lib/api/ppm.js";
-  import RoadmapItemEditor from "#lib/components/RoadmapItemEditor.svelte";
+  import RoadmapItemEditor, { itemDraft } from "#lib/components/RoadmapItemEditor.svelte";
   import {
     PHASE_MAX,
     PLACEMENTS,
@@ -108,7 +108,7 @@
   const shown = $derived(roadmap ? withPending(roadmap, gathered) : null);
   const unsent = <T extends object>(now: T, was: T) => Object.keys(typedSince(now, was)).length > 0;
   beforeNavigate(({ cancel, type }) => {
-    if (pendingCount(gathered) === 0 && !typedAndUnsent() && !itemEditor?.typed() && !unsent(draft, itemFormOf(null))) return;
+    if (pendingCount(gathered) === 0 && !typedAndUnsent() && !typedInItem() && !unsent(draft, itemFormOf(null))) return;
     if (type === "leave") {
       cancel();
       return;
@@ -128,9 +128,10 @@
   let draft = $state<ItemForm>(itemFormOf(null));
   let draftTitle = $state<HTMLInputElement | null>(null);
   let draftPlacement = $state<Placement | "">("now");
-  let editing = $state<string | null>(null);
-  /** The open item's editor, which keeps its own draft. */
-  let itemEditor = $state<ReturnType<typeof RoadmapItemEditor> | null>(null);
+  /** The item whose editor is open, and its draft, kept here so it outlives the editor when the item changes placement. */
+  let editing = $state.raw<{ pid: string; draft: ReturnType<typeof itemDraft> } | null>(null);
+  /** Whether the open editor holds text that leaving would lose. Once its item is gone, so is the text. */
+  const typedInItem = () => editing !== null && editing.draft.changed.length > 0 && (roadmap?.items.some((i) => i.pid === editing?.pid) ?? false);
   let moveTo = $state<Record<string, Placement | "">>({});
   let pendingSet = $state<ChangeSet | null>(null);
   let lang = $state("cy");
@@ -215,8 +216,28 @@
   /** Whether leaving would lose typed text. What a save sent is saved, though it could not be read back (RE-44). */
   const typedAndUnsent = () =>
     (sentForm === null && shown !== null && roadmapChange(form, shown) !== null) ||
-    unsent(form, sentForm ?? roadmapFormOf(shown)) ||
-    typedTranslation(sentTranslations);
+    unsent(form, formBase()) ||
+    typedTranslation(sentTranslationsNow());
+  /** The form with nothing typed in it: each field as gathered, else as sent and not read back, else as read (RE-47). */
+  function formBase(): RoadmapForm {
+    const now = roadmapFormOf(shown);
+    const read = roadmapFormOf(roadmap);
+    const kept = Object.entries(sentForm ?? {}).filter(([f]) => now[f as keyof RoadmapForm] === read[f as keyof RoadmapForm]);
+    return { ...now, ...Object.fromEntries(kept) };
+  }
+  /** The translation inputs with nothing typed in them, for the roadmap `at` some gathered edits; as `formBase`. */
+  function translationBase(at: ProductRoadmap): typeof trInputs {
+    const now = translationInputs(at);
+    const read = roadmap ? translationInputs(roadmap) : {};
+    for (const [key, sent] of Object.entries(sentTranslations))
+      for (const [f, text] of Object.entries(now[key] ?? {})) if (text === (read[key]?.[f] ?? "")) now[key]![f] = sent[f] ?? text;
+    return now;
+  }
+  /** Of the records whose translation was sent and not read back, what their inputs hold with nothing typed. */
+  function sentTranslationsNow(): typeof trInputs {
+    const base = shown ? translationBase(shown) : {};
+    return Object.fromEntries(Object.entries(sentTranslations).map(([key, sent]) => [key, base[key] ?? sent]));
+  }
   /** Typed fields whose saved value a colleague has changed meanwhile. */
   let overtaken = $state<Overtaken[]>([]);
   const overtakenNow = $derived(
@@ -227,8 +248,8 @@
   /** Show the roadmap as the service has it. Text typed in a form and not sent stays over it. */
   function take(r: ProductRoadmap | null) {
     const before = roadmap;
-    const formWas = sentForm ?? roadmapFormOf(shown);
-    const translationsWas = { ...(before ? translationInputs(before) : {}), ...(shown ? translationInputs(shown) : {}), ...sentTranslations };
+    const formWas = formBase();
+    const translationsWas = { ...(before ? translationInputs(before) : {}), ...sentTranslations, ...(shown ? translationBase(shown) : {}) };
     const inForm = typedSince(form, formWas);
     const inTranslations = Object.entries(trInputs).map(([key, fields]) => [key, typedSince(fields, translationsWas[key] ?? {})] as const);
     roadmap = r;
@@ -323,8 +344,8 @@
   const unfit = (next: Pending) => (translationCount(next) < translationCount(gathered) ? t("p.product_roadmap.tr_unfit") : "");
   /** Let each translation input that was not typed in follow what is shown now: one dropped, or an item put back. */
   function followTranslations(before: ProductRoadmap) {
-    const was = translationInputs(before);
-    const now = translationInputs(shown ?? before);
+    const was = translationBase(before);
+    const now = translationBase(shown ?? before);
     for (const [key, fields] of Object.entries(now)) {
       const typedIn = (trInputs[key] ??= { ...fields });
       for (const [f, text] of Object.entries(fields)) if (typedIn[f] === (was[key]?.[f] ?? "")) typedIn[f] = text;
@@ -346,11 +367,11 @@
     // What is typed and not gathered stays: the question named only the gathered edits.
     // An item to be removed has no box, and its gathered translation goes with the rest.
     const before = roadmap ? withPending(roadmap, { ...gathered, removed: {} }) : null;
-    const inForm = typedSince(form, sentForm ?? roadmapFormOf(shown));
+    const inForm = typedSince(form, formBase());
     gathered = emptyPending();
     preview = pendingSet = null;
     // What was saved and not read back is still newer than the roadmap shown (RE-44).
-    form = { ...(sentForm ?? roadmapFormOf(roadmap)), ...inForm };
+    form = { ...formBase(), ...inForm };
     if (before) followTranslations(before);
     notice = t("p.product_roadmap.pending_discarded");
   }
@@ -408,6 +429,12 @@
     draftTitle?.focus();
   }
 
+  function openItem(i: RoadmapItem) {
+    const form = itemFormOf(i);
+    editing = { pid: i.pid, draft: itemDraft(form, orgChoices(form).map((o) => ({ value: o.pid, label: orgName(o.pid) }))) };
+    problems = [];
+  }
+
   async function saveItem(patch: Partial<Record<ItemKey, string>>, i: RoadmapItem) {
     const r = itemChange(itemFormWith(itemFormOf(i), patch), i);
     if (r === null) {
@@ -426,7 +453,19 @@
       editing = null;
       return;
     }
-    if (await run(() => ppm.changeRoadmapItem(pid, i.pid, r.body), t("p.product_roadmap.item_saved", { title: r.body.title ?? i.title }), "p.product_roadmap.could_not_change_item"))
+    const held = editing;
+    const sent = { ...held?.draft.draft };
+    // What was sent is saved from then on; what is typed after it stays, and the editor with it (RE-47).
+    if (
+      (await run(
+        () => ppm.changeRoadmapItem(pid, i.pid, r.body),
+        t("p.product_roadmap.item_saved", { title: r.body.title ?? i.title }),
+        "p.product_roadmap.could_not_change_item",
+        () => held?.draft.accept(sent),
+      )) &&
+      editing === held &&
+      held?.draft.changed.length === 0
+    )
       editing = null;
   }
 
@@ -862,19 +901,17 @@
                 {#if (i.organization_pids ?? []).length > 0}
                   <p class="small">{t("p.product_roadmap.orgs_are", { orgs: (i.organization_pids ?? []).map(orgName).join(", ") })}</p>
                 {/if}
-                {#if editing === i.pid}
+                {#if editing?.pid === i.pid}
                   <RoadmapItemEditor
-                    bind:this={itemEditor}
-                    form={itemFormOf(i)}
+                    draft={editing.draft}
                     label={t("p.product_roadmap.change_item", { title: i.title })}
-                    organizations={orgChoices(itemFormOf(i)).map((o) => ({ value: o.pid, label: orgName(o.pid) }))}
                     {busy}
                     onsave={(patch) => saveItem(patch, i)}
                     oncancel={() => (editing = null)}
                   />
                 {:else}
                   <div class="row">
-                    <button class="button small" type="button" onclick={() => ((editing = i.pid), (problems = []))} aria-describedby={`it-${i.pid}`}>{t("p.product_roadmap.change")}</button>
+                    <button class="button small" type="button" onclick={() => openItem(i)} aria-describedby={`it-${i.pid}`}>{t("p.product_roadmap.change")}</button>
                     <button class="button small" type="button" disabled={busy || !step(shown?.items ?? [], i, -1)} onclick={() => move(i, step(shown!.items, i, -1)!)} aria-describedby={`it-${i.pid}`}>{t("p.product_roadmap.up")}</button>
                     <button class="button small" type="button" disabled={busy || !step(shown?.items ?? [], i, 1)} onclick={() => move(i, step(shown!.items, i, 1)!)} aria-describedby={`it-${i.pid}`}>{t("p.product_roadmap.down")}</button>
                     <label class="inline"

@@ -9,6 +9,12 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Fixed — the roadmap page keeps text typed in an item's editor, and discards to what was saved (RE-47, 2026-12-18)
+
+- Text in an item's open editor was lost when the item changed placement, as when gathered edits were discarded, and when it was typed
+  while the item's save was on its way. Discarding an edit gathered over a save that could not be read back kept the edit in the form.
+- Not done: opening another item's editor still drops the first one's text without a question. Tested with the service's answers stubbed.
+
 ### Fixed — leaving the roadmap page asks about text in an item's open editor (RE-46, 2026-12-18)
 
 - Text changed there was lost without a question. Not done: opening another item's editor still drops it without one.

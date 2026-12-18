@@ -1,41 +1,22 @@
 <!--
-  One roadmap item's fields in Lily's RecordEditor (`@lilydesignsystem/svelte-record-editor`): a local draft, each
-  problem beside its own field with focus on the first, and only what changed handed back. It sends nothing. The rules
-  are `itemFieldProblems` in `src/lib/product-roadmap-view.ts`, the same ones that adding an item uses. The draft is made
-  when the editor opens, so reading the roadmap again never replaces what is being typed.
+  One roadmap item's fields in Lily's RecordEditor (`@lilydesignsystem/svelte-record-editor`): a draft, each problem
+  beside its own field with focus on the first, and only what changed handed back. It sends nothing. The rules are
+  `itemFieldProblems` in `src/lib/product-roadmap-view.ts`, the same ones that adding an item uses. The page makes the
+  draft (`itemDraft`) when the editor opens and keeps it, so neither reading the roadmap again nor the item moving to
+  another placement, which draws this editor anew, loses what is being typed (RE-47).
 -->
-<script lang="ts">
-  import { untrack } from "svelte";
-  import RecordEditor, { createRecordDraft, type RecordField } from "@lilydesignsystem/svelte-record-editor";
+<script lang="ts" module>
+  import RecordEditor, { createRecordDraft, type RecordDraft, type RecordField } from "@lilydesignsystem/svelte-record-editor";
   import { t, tDynamic } from "#lib/i18n.svelte.js";
   import { PHASE_MAX, TEXT_MAX, TITLE_MAX, itemFieldProblems, itemValues, type ItemForm, type ItemKey } from "#lib/product-roadmap-view.js";
-
-  let {
-    form,
-    label,
-    organizations,
-    busy = false,
-    onsave,
-    oncancel,
-  }: {
-    /** The item's fields when the editor opens. */
-    form: ItemForm;
-    /** The form's accessible name. */
-    label: string;
-    /** The organizations offered, by id and shown name. */
-    organizations: { value: string; label: string }[];
-    busy?: boolean;
-    /** The changed fields' new values; none when nothing changed. */
-    onsave: (patch: Partial<Record<ItemKey, string>>) => void;
-    oncancel: () => void;
-  } = $props();
 
   const check = (key: ItemKey) => (value: string) =>
     itemFieldProblems(key, value)
       .map((p) => tDynamic(p))
       .join(" ") || undefined;
 
-  const draft = untrack(() => {
+  /** A draft of an item's fields as they are now; `organizations` are those offered, by id and shown name. */
+  export function itemDraft(form: ItemForm, organizations: { value: string; label: string }[]): RecordDraft<ItemKey> {
     const fields: RecordField<ItemKey>[] = [
       { key: "title", kind: "text", label: t("p.product_roadmap.f_title"), attributes: { maxlength: TITLE_MAX } },
       { key: "description", kind: "paragraph", label: t("p.product_roadmap.f_description"), attributes: { rows: 2, maxlength: TEXT_MAX } },
@@ -50,12 +31,25 @@
       fields.map((f) => ({ ...f, validate: check(f.key) })),
       itemValues(form),
     );
-  });
-
-  /** Whether the draft holds text that leaving would lose (RE-46). */
-  export function typed(): boolean {
-    return draft.changed.length > 0;
   }
+</script>
+
+<script lang="ts">
+  let {
+    draft,
+    label,
+    busy = false,
+    onsave,
+    oncancel,
+  }: {
+    draft: RecordDraft<ItemKey>;
+    /** The form's accessible name. */
+    label: string;
+    busy?: boolean;
+    /** The changed fields' new values; none when nothing changed. */
+    onsave: (patch: Partial<Record<ItemKey, string>>) => void;
+    oncancel: () => void;
+  } = $props();
 </script>
 
 <RecordEditor

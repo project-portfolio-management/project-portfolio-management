@@ -4001,6 +4001,9 @@ The name is **public product roadmap** throughout, because "roadmap" already mea
   reproduced). `RoadmapItemEditor` keeps its own draft, which the page's leave guard does not see. **Acceptance:** leaving asks while
   an open editor holds changed text, with an e2e test that fails first. Done 2026-12-18. Not done: opening another item's editor drops the
   text of the first without a question.
+- [x] **RE-47 (S, UI) — The roadmap page loses text typed in an item's editor, and discards to the wrong text** (found re-reading RE-44 and
+  RE-46). **Acceptance:** the text stays when the item changes placement and while its save is on its way; discarding returns to what was
+  saved, read back or not; e2e tests that fail first. Done 2026-12-18.
 
 ## Locales to the pasted standard (LOC-n), started 2026-12-03
 

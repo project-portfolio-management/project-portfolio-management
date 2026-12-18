@@ -1617,6 +1617,114 @@ test("discarding gathered edits does not forget what was saved and not read back
   expect(asked).toBe(0);
 });
 
+/** Discard the gathered edits, saying yes to the question. */
+async function discardGathered(page: Page) {
+  const pending = page.getByTestId("pending");
+  await pending
+    .getByRole("button", { name: "Discard the pending changes" })
+    .click();
+  await page
+    .getByRole("alertdialog")
+    .getByRole("button", { name: "OK" })
+    .click();
+  await expect(pending.getByTestId("pending-count")).toHaveCount(0);
+}
+
+test("text in an item's open editor stays when discarding moves the item back (RE-47)", async ({
+  page,
+}) => {
+  await stub(page);
+  const { itemIn } = await gatheringOn(page);
+  const wallets = itemIn("now", "Wallets");
+  await wallets.getByRole("combobox", { name: "Move to" }).selectOption("next");
+  await wallets.getByRole("button", { name: "Move", exact: true }).click();
+  await itemIn("next", "Wallets")
+    .getByRole("button", { name: "Change" })
+    .click();
+  const about = page
+    .getByRole("form", { name: "Change “Wallets”" })
+    .getByLabel(/^What the work is/);
+  await about.fill("Pay by phone");
+  await discardGathered(page);
+  await expect(
+    page.getByTestId("placement-now").getByLabel(/^What the work is/),
+  ).toHaveValue("Pay by phone");
+});
+
+test("text typed in an item's editor while its save is on its way stays (RE-47)", async ({
+  page,
+}) => {
+  await stub(page);
+  let answer = () => {};
+  const held = new Promise<void>((done) => (answer = done));
+  await page.route(/\/roadmap\/items\/b$/, async (route) => {
+    await held;
+    await route.fallback();
+  });
+  await page.goto(`/en-001/plans/${PID}/roadmap`);
+  await settle(page);
+  await page
+    .getByTestId("placement-now")
+    .getByRole("listitem")
+    .filter({ hasText: "Wallets" })
+    .first()
+    .getByRole("button", { name: "Change" })
+    .click();
+  const form = page.getByRole("form", { name: /^Change “Wallets/ });
+  await form.getByLabel(/^Title/).fill("Wallets and cards");
+  const asked = page.waitForRequest(/\/roadmap\/items\/b$/);
+  await form.getByRole("button", { name: "Save the item" }).click();
+  await asked;
+  await form.getByLabel(/^What the work is/).fill("Pay by phone");
+  answer();
+  await expect(page.getByText("Saved “Wallets and cards”.")).toBeVisible();
+  await expect(form.getByLabel(/^What the work is/)).toHaveValue(
+    "Pay by phone",
+  );
+  await expect(form.getByLabel(/^Title/)).toHaveValue("Wallets and cards");
+});
+
+test("discarding an edit gathered over a save that was not read back returns to what was saved (RE-47)", async ({
+  page,
+}) => {
+  await stub(page, { rereadFails: true });
+  await page.goto(`/en-001/plans/${PID}/roadmap`);
+  await settle(page);
+  const pending = page.getByTestId("pending");
+  const reload = page.getByRole("button", { name: "Reload the roadmap" });
+  const vision = page.getByLabel(/^Vision/).first();
+  const saveForm = page.locator("form").filter({ has: vision }).first();
+  await vision.fill("Pay in one tap");
+  await saveForm.locator("button[type=submit]").click();
+  await expect(reload).toBeVisible();
+  await page.getByTestId("translations").getByText("Item: Wallets").click();
+  const form = page.getByRole("form", { name: "Item: Wallets" });
+  const box = form.getByLabel(/^Title/);
+  await box.fill("Waledi");
+  await form.getByRole("button", { name: "Save the translation" }).click();
+  await expect(form.getByRole("button")).toBeEnabled();
+  await pending
+    .getByRole("checkbox", { name: "Gather my edits into one change set" })
+    .check();
+  await vision.fill("Pay without a card");
+  await saveForm.locator("button[type=submit]").click();
+  await expect(pending.getByTestId("pending-count")).toHaveText("Pending: 1");
+  await box.fill("Pyrsiau");
+  await form.locator("button[type=submit]").click();
+  await expect(pending.getByTestId("pending-count")).toHaveText("Pending: 2");
+  await discardGathered(page);
+  await expect(vision).toHaveValue("Pay in one tap");
+  await expect(box).toHaveValue("Waledi");
+  let asked = 0;
+  page.on("dialog", (d) => {
+    asked += 1;
+    void d.dismiss();
+  });
+  await page.getByRole("link", { name: /back/i }).first().click();
+  await expect(page).toHaveURL(new RegExp(`/plans/${PID}$`));
+  expect(asked).toBe(0);
+});
+
 test("a translation of an item to be removed is discarded with the rest, and a colleague's is named after a put back (RE-40)", async ({
   page,
 }) => {

@@ -18,6 +18,8 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 18 December
 
+- **RE-47: the roadmap page keeps text typed in an item's editor** when the item moves or its save is on its way, and discarding returns to
+  what was saved. Not tested against a running service.
 - **AG-15: one pnpm version, 12.10.1, for CI, the release, the site and the UI's image**, read from `packageManager` and checked. CI used 11.
   Not tested: the release job and the site's own deploy workflow, which do not run on a push here.
 - **The pre-push gate runs the API job's rustdoc, arithmetic rule and DB-free integration tests** (`1e667bf9`), so it takes a few minutes.

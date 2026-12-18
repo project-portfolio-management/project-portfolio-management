@@ -75,6 +75,7 @@ if has docs; then
     step "release gate tests" bash -c "cd '$wt' && python3 scripts/test-check-release-ci.py"
     step "agent guides" bash -c "cd '$wt' && python3 scripts/check-agent-guides.py"
     step "job timeouts" bash -c "cd '$wt' && python3 scripts/check-job-timeouts.py"
+    step "pnpm version" bash -c "cd '$wt' && python3 scripts/check-pnpm-version.py"
     step "lockfiles scanned" bash -c "cd '$wt' && python3 scripts/check-lockfiles-scanned.py"
     step "mobile minimums" bash -c "cd '$wt' && python3 scripts/check-mobile-minimums.py"
     step "locale peers" bash -c "cd '$wt' && python3 scripts/check-locale-peers.py"

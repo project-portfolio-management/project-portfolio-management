@@ -5119,8 +5119,8 @@ code as read.
   lockfile was not tracked before.
 - [x] **AG-14 (S, CI) — `yanked = "warn"` in both `deny.toml` files.** **Acceptance:** `"deny"`, and `cargo deny
   check` passes on both. Done 2026-12-18.
-- [ ] **AG-15 (S, CI) — The UI image's pnpm (12.10.1) differs from CI's (`version: 11`).** **Acceptance:** one version
-  from one source (`packageManager`), checked in CI.
+- [x] **AG-15 (S, CI) — The UI image's pnpm (12.10.1) differs from CI's (`version: 11`).** **Acceptance:** one version
+  from one source (`packageManager`), checked in CI. Done 2026-12-18: 12.10.1.
 - [x] **AG-16 (S, CI) — The fuzz lockfiles are neither updated nor used.** `dependabot.yml` has no `fuzz/` entries,
   and `fuzz.yml` runs `cargo fuzz run` without `--locked`. **Acceptance:** both added. Done 2026-12-18; `cargo fuzz run` has no `--locked`, so a step before it refuses a stale lockfile.
 - [ ] **AG-17 (S, CI; needs the owner) — Release tags are unsigned** (`security-policy.md` §17.3; `v0.3.0` included).

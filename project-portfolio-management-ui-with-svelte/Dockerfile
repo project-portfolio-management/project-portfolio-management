@@ -11,9 +11,10 @@
 # The Node version equals `engines.node` in package.json.
 
 FROM docker.io/library/node:26-slim@sha256:e6bedef217677b276c591795e169840edd9096dbf13f29df8ef8d1856b8820bc AS builder
-RUN npm install --global pnpm@12.10.1
 WORKDIR /ui
 COPY project-portfolio-management-ui-with-svelte/package.json project-portfolio-management-ui-with-svelte/pnpm-lock.yaml project-portfolio-management-ui-with-svelte/pnpm-workspace.yaml project-portfolio-management-ui-with-svelte/.npmrc ./
+# The version in `packageManager`, as CI takes it (AG-15).
+RUN npm install --global "$(node -p "require('./package.json').packageManager")"
 RUN pnpm install --frozen-lockfile
 COPY project-portfolio-management-ui-with-svelte/ ./
 RUN pnpm run build \

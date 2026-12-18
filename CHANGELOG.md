@@ -18,6 +18,10 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 18 December
 
+- **AG-15: one pnpm version, 12.10.1, for CI, the release, the site and the UI's image**, read from `packageManager` and checked. CI used 11.
+  Not tested: the release job and the site's own deploy workflow, which do not run on a push here.
+- **The pre-push gate runs the API job's rustdoc, arithmetic rule and DB-free integration tests** (`1e667bf9`), so it takes a few minutes.
+  Not included: the migration crate's own clippy and test steps, as separate steps.
 - **RE-46: leaving the roadmap page asks about text changed in an item's open editor.** Not done: opening another item still drops it.
 - **AG-16: the fuzz lockfiles are used and kept in step with their manifests.** CI, the pre-push gate and the fuzz job refuse a stale one (the
   matcher's was), and Dependabot raises each crate and its fuzz crate together. `cargo fuzz run` takes no `--locked`, so a check before

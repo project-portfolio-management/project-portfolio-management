@@ -37,13 +37,18 @@ export default defineConfig({
     },
     // WW-1.1: every page route in every locale is about 900 page loads. Run alongside the other specs it slowed the
     // preview server enough that axe audits in CI ran on pages not yet drawn (no title, main or h1), so it runs
-    // after the other two projects, on its own.
-    {
-      name: "every-locale",
-      testMatch: /every-locale\.spec\.ts/,
-      use: { ...devices["Desktop Chrome"] },
-      dependencies: ["chromium", "mobile"],
-    },
+    // after the other two projects, on its own. CI runs it on a runner of its own (TA-1): `--project=every-locale
+    // --no-deps` there, and the rest with PW_SKIP_EVERY_LOCALE set, so a project added here is still run.
+    ...(process.env.PW_SKIP_EVERY_LOCALE
+      ? []
+      : [
+          {
+            name: "every-locale",
+            testMatch: /every-locale\.spec\.ts/,
+            use: { ...devices["Desktop Chrome"] },
+            dependencies: ["chromium", "mobile"],
+          },
+        ]),
   ],
   // Test the production build via `vite preview`: it serves static,
   // correctly-typed ES modules, avoiding the `vite dev` cold-start

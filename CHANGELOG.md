@@ -18,6 +18,8 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 18 December
 
+- **TA-1: CI runs the every-locale browser tests on a runner of their own** (`ui-locales`, required by `ci-ok`), beside the rest instead of after them.
+  The same 1,623 tests run. The UI job was CI's longest, at 50 minutes; the time saved is not measured yet.
 - **AG-27: the mobile apps bring a refused create or move into view.** The message is above the button that was pressed, so on a long form (a
   large text size, or a small screen) a `409` was said off the screen; only a `422` was scrolled to, and on Android only the
   first time. The same refusal twice now shows twice, a failed sign-in and a server address that cannot be stored are covered too, and iOS does

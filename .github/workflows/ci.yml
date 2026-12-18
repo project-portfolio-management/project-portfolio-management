@@ -503,10 +503,11 @@ jobs:
       - run: pnpm exec vitest run
       - run: pnpm run build
       - run: pnpm exec playwright install --with-deps chromium
-      - name: Playwright (includes the axe accessibility tests)
+      - name: Playwright (includes the axe accessibility tests; every-locale has its own job)
         run: pnpm exec playwright test
         env:
           CI: "true"
+          PW_SKIP_EVERY_LOCALE: "true"
       - name: The OpenID Connect sign-in again, with sessions in Redis
         run: pnpm exec playwright test tests/e2e/oidc-signin.spec.ts
         env:
@@ -517,6 +518,41 @@ jobs:
         if: failure()
         with:
           name: playwright-report
+          path: |
+            ${{ env.UI }}/playwright-report
+            ${{ env.UI }}/test-results
+          if-no-files-found: ignore
+
+  # Every page in every locale (WW-1.1): about 19 of the Playwright run's 45 minutes, on a runner of its own (TA-1).
+  ui-locales:
+    name: UI (every page in every locale)
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: project-portfolio-management-ui-with-svelte
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          package_json_file: ${{ env.UI }}/package.json
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 26
+          cache: pnpm
+          cache-dependency-path: ${{ env.UI }}/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec playwright install --with-deps chromium
+      - name: Playwright, every-locale only
+        run: pnpm exec playwright test --project=every-locale --no-deps
+        env:
+          CI: "true"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: playwright-report-locales
           path: |
             ${{ env.UI }}/playwright-report
             ${{ env.UI }}/test-results
@@ -877,6 +913,7 @@ jobs:
       - mutants
       - mutants-domain
       - ui
+      - ui-locales
       - site
       - docs
       - markdown-lint

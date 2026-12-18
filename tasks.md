@@ -4918,7 +4918,9 @@ links). Remaining verified items follow:
 
 ## Faster test automation (TA-n, from `docs/audits/codex/testing.md`, removed 2026-12-10; in git history), assessed 2026-12-08
 
-- [ ] **TA-1 (M, CI/UI) — Split the `every-locale` Playwright project (`--project=every-locale --no-deps`, 140 tests) onto its own runner and preview server**, keeping both UI jobs in `ci-ok`.
+- [x] **TA-1 (M, CI/UI) — Split the `every-locale` Playwright project (`--project=every-locale --no-deps`, 140 tests) onto its own runner and preview server**, keeping both UI jobs in `ci-ok`.
+  Done 2026-12-18: the `ui-locales` job. The two jobs list 1,483 and 140 tests, the 1,623 of before. Its share of the time (about 19 of 45 minutes) is
+  extrapolated from 18 tests run here; CI's first run gives the real figure.
 - [ ] **TA-2 (M, UI) — Replace `networkidle` in `every-locale.spec.ts` with `domcontentloaded` and rendered-content assertions**, tested with delayed API and locale-catalogue fixtures.
 - [ ] **TA-3 (S, CI/UI/site) — Build the UI and Pages site once per browser configuration** instead of rebuilding inside Playwright `webServer` startups.
 - [ ] **TA-4 (M, CI/service) — Run the `requests::` and non-`requests::` PostgreSQL suites concurrently on separate runners/databases**, preserving test-manifest parity and `check-plpgsql.sh`.

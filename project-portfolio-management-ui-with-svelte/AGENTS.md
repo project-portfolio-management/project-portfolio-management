@@ -266,6 +266,8 @@ npx vitest run                 # unit suite (same as `pnpm test`)
 pkill -f 'vite preview'        # free port 4173 if a stale preview is running
 npx playwright test            # e2e: builds, then `vite preview` on :4173
 npx playwright test --project=mobile   # just the 390x844 audit
+npx playwright test --project=every-locale --no-deps   # every page in every locale, as CI's `ui-locales` job runs it
+PW_SKIP_EVERY_LOCALE=true npx playwright test          # all the rest, as CI's `ui` job runs it
 ```
 
 The Playwright config (`playwright.config.ts`) builds and serves

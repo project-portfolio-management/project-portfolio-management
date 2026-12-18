@@ -18,6 +18,8 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 18 December
 
+- **CI keeps the iOS tests' result bundle when they fail** (AG-30): the accessibility audit fails there now and then, differently each time, and passes here.
+  The cause is not known.
 - **TA-4: CI runs the database suites on two runners**, the request suites on one and the rest, with the PL/pgSQL check, on the other, each with its own
   database. The same 463 tests run; the 130 others pass on a database the request suites have not used. Not run in CI yet. The split of the UI's tests (TA-1)
   took its longest job from 50 minutes to 22.

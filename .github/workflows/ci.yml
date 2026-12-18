@@ -602,10 +602,19 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      # The built program, kept between runs (TA-6): compiling it took six minutes. The key names the version, so change both together.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: rumdl
+        with:
+          path: ~/.cargo/bin/rumdl
+          key: rumdl-0.3.0-${{ runner.os }}-${{ runner.arch }}
       - name: Install rumdl
+        if: steps.rumdl.outputs.cache-hit != 'true'
         run: cargo install rumdl --version 0.3.0 --locked
       - name: Run rumdl check
-        run: rumdl check .
+        run: |
+          rumdl --version | grep -F 'rumdl 0.3.0'
+          rumdl check .
 
   site:
     name: GitHub Pages site (content copy, check, build, Playwright and axe)

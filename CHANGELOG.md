@@ -18,6 +18,8 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 18 December
 
+- **TA-6: CI keeps the Markdown linter it compiled** instead of compiling it again each run, which took six minutes. The job checks the version it got.
+  Not seen working yet: the first run fills the cache, the second uses it.
 - **TA-7: the coverage script makes its reports once, at the end**, not a summary after each test run as well. The line, function and region counts are the same
   before and after, without a database; the database form runs in CI. The time saved is not measured.
 - **TA-1: CI runs the every-locale browser tests on a runner of their own** (`ui-locales`, required by `ci-ok`), beside the rest instead of after them.

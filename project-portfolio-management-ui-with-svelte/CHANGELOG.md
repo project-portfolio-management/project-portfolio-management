@@ -9,12 +9,15 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Fixed — leaving the roadmap page asks about text in an item's open editor (RE-46, 2026-12-18)
+
+- Text changed there was lost without a question. Not done: opening another item's editor still drops it without one.
+
 ### Fixed — the roadmap page does not ask about text that was saved (RE-44, 2026-12-18)
 
 - When a save succeeded and the page could not be read again after it, leaving still said that changes were not saved. What was sent now
   counts as saved, in the roadmap's form and in a translation's; text typed since still asks. Discarding gathered edits no longer forgets it.
-- Not done: leaving with text typed in an item's open editor still asks nothing (RE-46). Tested in a browser with the service's answers
-  stubbed, not against a running service.
+- Tested in a browser with the service's answers stubbed, not against a running service.
 
 ### Fixed — saving a plan no longer undoes what a colleague saved meanwhile (RE-43, 2026-12-18)
 

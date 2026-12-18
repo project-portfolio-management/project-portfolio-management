@@ -1539,6 +1539,38 @@ for (const part of ["form", "translation"])
     expect(asked).toHaveLength(1);
   });
 
+test("leaving asks about text changed in an item's open editor, and not about an unchanged one (RE-46)", async ({
+  page,
+}) => {
+  await stub(page);
+  await page.goto(`/en-001/plans/${PID}/roadmap`);
+  await settle(page);
+  await page
+    .getByTestId("placement-now")
+    .getByRole("listitem")
+    .filter({ hasText: "Wallets" })
+    .first()
+    .getByRole("button", { name: "Change" })
+    .click();
+  const title = page
+    .getByRole("form", { name: "Change “Wallets”" })
+    .getByLabel(/^Title/);
+  const back = page.getByRole("link", { name: /back/i }).first();
+  let asked = 0;
+  page.on("dialog", (d) => {
+    asked += 1;
+    void d.dismiss();
+  });
+  await title.fill("Wallets and cards");
+  await back.click();
+  await expect.poll(() => asked).toBe(1);
+  await expect(title).toHaveValue("Wallets and cards");
+  await title.fill("Wallets");
+  await back.click();
+  await expect(page).toHaveURL(new RegExp(`/plans/${PID}$`));
+  expect(asked).toBe(1);
+});
+
 test("discarding gathered edits does not forget what was saved and not read back (RE-44)", async ({
   page,
 }) => {

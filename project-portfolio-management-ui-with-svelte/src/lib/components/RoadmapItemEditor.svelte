@@ -51,6 +51,11 @@
       itemValues(form),
     );
   });
+
+  /** Whether the draft holds text that leaving would lose (RE-46). */
+  export function typed(): boolean {
+    return draft.changed.length > 0;
+  }
 </script>
 
 <RecordEditor

@@ -18,6 +18,7 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 18 December
 
+- **RE-46: leaving the roadmap page asks about text changed in an item's open editor.** Not done: opening another item still drops it.
 - **AG-16: the fuzz lockfiles are used and kept in step with their manifests.** CI, the pre-push gate and the fuzz job refuse a stale one (the
   matcher's was), and Dependabot raises each crate and its fuzz crate together. `cargo fuzz run` takes no `--locked`, so a check before
   it stands in. Not covered: a version raised in the service's lockfile alone does not reach the fuzz one; the OSV scan would report it

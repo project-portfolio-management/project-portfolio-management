@@ -11,7 +11,7 @@
   every edit but a review is gathered in memory into one pending change set (RE-13, RE-37; always on while published, RE-36): fields, new items, translations, moves
   (one order change a placement) and removals (put back with their earlier edits), previewed and published together, each
   conflict settled between the saved value and the lead's, kept
-  through an ended session, and leaving with any, or with typed text, asks first (not yet with an item's editor open, RE-46). An item is changed in Lily's RecordEditor. Translating details is not on this page yet. Rules in
+  through an ended session, and leaving with any, or with typed text, asks first. An item is changed in Lily's RecordEditor. Translating details is not on this page yet. Rules in
   `src/lib/product-roadmap-view.ts`.
 -->
 <script lang="ts">
@@ -108,7 +108,7 @@
   const shown = $derived(roadmap ? withPending(roadmap, gathered) : null);
   const unsent = <T extends object>(now: T, was: T) => Object.keys(typedSince(now, was)).length > 0;
   beforeNavigate(({ cancel, type }) => {
-    if (pendingCount(gathered) === 0 && !typedAndUnsent() && !unsent(draft, itemFormOf(null))) return;
+    if (pendingCount(gathered) === 0 && !typedAndUnsent() && !itemEditor?.typed() && !unsent(draft, itemFormOf(null))) return;
     if (type === "leave") {
       cancel();
       return;
@@ -129,6 +129,8 @@
   let draftTitle = $state<HTMLInputElement | null>(null);
   let draftPlacement = $state<Placement | "">("now");
   let editing = $state<string | null>(null);
+  /** The open item's editor, which keeps its own draft. */
+  let itemEditor = $state<ReturnType<typeof RoadmapItemEditor> | null>(null);
   let moveTo = $state<Record<string, Placement | "">>({});
   let pendingSet = $state<ChangeSet | null>(null);
   let lang = $state("cy");
@@ -862,6 +864,7 @@
                 {/if}
                 {#if editing === i.pid}
                   <RoadmapItemEditor
+                    bind:this={itemEditor}
                     form={itemFormOf(i)}
                     label={t("p.product_roadmap.change_item", { title: i.title })}
                     organizations={orgChoices(itemFormOf(i)).map((o) => ({ value: o.pid, label: orgName(o.pid) }))}

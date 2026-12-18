@@ -3997,9 +3997,10 @@ The name is **public product roadmap** throughout, because "roadmap" already mea
   package at a time, and a check requires the two to match, so its pull requests fail. Vite 8.4 also refused to start a second preview
   server for one project in that run, which the browser tests need. **Acceptance:** both packages raised together with CI green, within
   the minimum release age, and Dependabot told to group them if it can.
-- [ ] **RE-46 (S, UI) — Text typed in a roadmap item's open editor is lost without a question** (found reviewing RE-44; read, not
+- [x] **RE-46 (S, UI) — Text typed in a roadmap item's open editor is lost without a question** (found reviewing RE-44; read, not
   reproduced). `RoadmapItemEditor` keeps its own draft, which the page's leave guard does not see. **Acceptance:** leaving asks while
-  an open editor holds changed text, with an e2e test that fails first.
+  an open editor holds changed text, with an e2e test that fails first. Done 2026-12-18. Not done: opening another item's editor drops the
+  text of the first without a question.
 
 ## Locales to the pasted standard (LOC-n), started 2026-12-03
 

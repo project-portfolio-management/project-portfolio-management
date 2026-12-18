@@ -288,4 +288,68 @@ describe("PlanForm assembly", () => {
       goals: [{ title: "Rebased goal" }],
     });
   });
+
+  it("sends none of the old values of fields nobody edited, after HTTP 409 (RE-34)", async () => {
+    const plan = (n: string): Plan => ({
+      name: `Name ${n}`,
+      kind: n === "old" ? "Project" : "Program",
+      code: `C-${n}`,
+      owner_org_id: `org-${n}`,
+      owner_org_name: `Board ${n}`,
+      parent_ref: `parent-${n}`,
+      status: n === "old" ? "Active" : "OnHold",
+      in_language: n === "old" ? "en" : "cy",
+      alternate_names: [`alias ${n}`],
+      keywords: [`keyword ${n}`],
+      tags: [`tag, ${n}`],
+      same_as: [`https://example.com/${n}`],
+      identifiers: [{ scheme: "JiraProjectKey", value: n.toUpperCase() }],
+    });
+    const sent: Plan[] = [];
+    const { container } = render(PlanForm, {
+      initial: plan("old"),
+      onsubmit: async (record: Plan) => {
+        sent.push(record);
+        if (sent.length === 1) throw new ApiError(409, "Conflict", "moved");
+      },
+      onconflict: async () => plan("new"),
+    });
+    await submit(container);
+    await expect
+      .poll(() => container.querySelector('[role="alert"]'))
+      .toBeTruthy();
+    await submit(container);
+    expect(sent).toEqual([plan("old"), plan("new")]);
+  });
+
+  it("does not count a status chosen back, or an identifier row left empty, as an edit (RE-34)", async () => {
+    const sent: Plan[] = [];
+    const { container, getByLabelText, getByRole } = render(PlanForm, {
+      initial: { name: "Apollo", status: "Active" } as Plan,
+      onsubmit: async (record: Plan) => {
+        sent.push(record);
+        if (sent.length === 1) throw new ApiError(409, "Conflict", "moved");
+      },
+      onconflict: async () =>
+        ({
+          name: "Apollo",
+          status: "Completed",
+          identifiers: [{ scheme: "JiraProjectKey", value: "APO" }],
+        }) as Plan,
+    });
+    const status = getByLabelText("Status");
+    await fireEvent.change(status, { target: { value: "OnHold" } });
+    await fireEvent.change(status, { target: { value: "Active" } });
+    await fireEvent.click(getByRole("button", { name: /add identifier/i }));
+    await submit(container);
+    await expect
+      .poll(() => container.querySelector('[role="alert"]'))
+      .toBeTruthy();
+    await submit(container);
+    expect(sent[0]?.status).toBe("Active");
+    expect(sent[1]?.status).toBe("Completed");
+    expect(sent[1]?.identifiers).toEqual([
+      { scheme: "JiraProjectKey", value: "APO" },
+    ]);
+  });
 });

@@ -1010,6 +1010,46 @@ mod tests {
         assert!(conflicts(&a, &b, &c), "changed to something else");
     }
 
+    /// One case of `tests/fixtures/merge-cases.json` (RE-34), which the web interface's forms are tested with too.
+    #[derive(Deserialize)]
+    struct MergeCase {
+        name: String,
+        field: String,
+        base: Value,
+        mine: Value,
+        theirs: Value,
+        /// `mine`, `theirs` (a field I did not edit, which an editor does not send), or `choose` (a conflict).
+        expected: String,
+    }
+
+    #[test]
+    fn a_change_set_settles_the_shared_merge_cases_as_written() {
+        let cases: Vec<MergeCase> =
+            serde_json::from_str(include_str!("../../tests/fixtures/merge-cases.json")).unwrap();
+        assert!(cases.len() >= 14, "the cases are still there");
+        for c in cases {
+            let change = FieldChange {
+                base: c.base.clone(),
+                value: c.mine.clone(),
+            };
+            let outcome = if c.mine == c.base {
+                "theirs"
+            } else {
+                let mut p = Plan::default();
+                let written = plan_field(&json!({}), &c.field, &change, &c.theirs, &mut p);
+                assert!(p.problems.is_empty(), "{}: {:?}", c.name, p.problems);
+                if p.conflicts.is_empty() {
+                    assert_eq!(written.unwrap_or(c.theirs), c.mine, "{}", c.name);
+                    "mine"
+                } else {
+                    assert_eq!(written, None, "{}: a conflict writes nothing", c.name);
+                    "choose"
+                }
+            };
+            assert_eq!(outcome, c.expected, "{}", c.name);
+        }
+    }
+
     #[test]
     fn values_are_compared_as_they_are_stored() {
         assert_eq!(normal("title", &json!("  Now  ")), Ok(json!("Now")));

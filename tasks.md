@@ -3907,9 +3907,13 @@ The name is **public product roadmap** throughout, because "roadmap" already mea
   five minutes ahead and written first stays behind the row written after it. Not done: the two-connection lock test
   the acceptance asked for (it would pass before and after); `id` is the order of insert, which for two open
   transactions is not always the order of commit.
-- [ ] **RE-34 (S, service + UI) — One fixture of merge cases read by both sides** (DHCW lesson 34). A JSON file of
+- [x] **RE-34 (S, service + UI) — One fixture of merge cases read by both sides** (DHCW lesson 34). A JSON file of
   (base, mine, theirs, expected) cases for the PlanForm `409` rebase (AU-75) and RE-2's per-field publish conflicts, read by a
   Rust test and a Vitest test. **Acceptance:** a case changed in the file fails whichever side disagrees.
+  **Done 2026-12-18:** 14 cases in the service's `tests/fixtures/merge-cases.json`, read by the change set's unit test and by
+  `merge-cases.test.ts` (the rebase, what the roadmap page sends, the plan form). They found a fault: after a `409` (a move during the save itself) the plan form saved
+  its old name, kind, code, owner, language and identifiers over a colleague's. Fixed. Not covered by the file: translations, order
+  and removals, and choosing between two values, which keep tests of their own.
 - [ ] **RE-35 (S, owner decision) — A second-vendor review lane for authorisation and tenancy changes** (DHCW lesson 36).
   One extra review on another provider's model for a change touching authorisation or tenancy, recorded in the PR's
   *AI tools* section. Needs the owner's choice of provider; nothing to build until then.
@@ -3979,6 +3983,19 @@ The name is **public product roadmap** throughout, because "roadmap" already mea
   **Done 2026-12-18:** FR-16e24; `409 roadmap_becomes_public` on both routes, and a question on the access page. A renamed category or
   organization is not asked about (the reasons are in FR-16e24). Not built: a page that sets a handling mark, so that question is the
   API's only.
+- [ ] **RE-43 (M, service + UI) — Two people who save the same plan undo each other** (found by RE-34; read, not reproduced).
+  `PUT /api/plans/{pid}` replaces the whole plan and takes no `If-Match`; it is a `409` only when the plan is moved during the save
+  itself. So the later of two saves writes the older values back over the earlier one, and a plan a colleague moved while the form was
+  open is moved back, with nothing said. **Acceptance:** a plan read gives a tag; a `PUT` that sends an
+  older one is refused and writes nothing; the plan form sends it, rebases and asks to save again, as a task's does (AU-40). The
+  header stays optional, so other clients are not broken.
+- [ ] **RE-44 (S, UI) — The roadmap page asks about unsaved changes that were saved** (found reviewing RE-40). When a save succeeds
+  and the reading after it fails, leaving the page still asks. **Acceptance:** the guard compares with what was sent, with an e2e test
+  that fails the second reading.
+- [ ] **RE-45 (S, UI + site) — One update of Playwright, Vite and `@types/node` for both packages.** Dependabot raises them in one
+  package at a time, and a check requires the two to match, so its pull requests fail. Vite 8.4 also refused to start a second preview
+  server for one project in that run, which the browser tests need. **Acceptance:** both packages raised together with CI green, within
+  the minimum release age, and Dependabot told to group them if it can.
 
 ## Locales to the pasted standard (LOC-n), started 2026-12-03
 

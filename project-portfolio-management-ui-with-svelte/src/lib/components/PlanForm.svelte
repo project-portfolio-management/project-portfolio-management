@@ -13,8 +13,8 @@
     - onsubmit   : (record: Plan) => Promise<void> — parent persists;
                    errors thrown here surface in the inline banner.
     - onconflict : (() => Promise<Plan | null>) — optional refresh hook
-                   invoked on HTTP 409 so backing fields and an untouched
-                   parent_ref rebase without discarding in-progress edits.
+                   invoked on HTTP 409: every field the person did not edit
+                   takes the newer value, and every edit is kept (RE-34).
 -->
 <script lang="ts">
   import { ApiError } from "#lib/api/client.js";
@@ -31,6 +31,7 @@
   import { t, localeHref } from "#lib/i18n.svelte.js";
   import { beforeNavigate } from "$app/navigation";
   import { isSessionEnded, shouldAskBeforeLeaving } from "#lib/unsaved.js";
+  import { rebased } from "#lib/rebase.js";
   import { enumLabel } from "#lib/enum-labels.js";
 
   let {
@@ -46,7 +47,7 @@
   } = $props();
 
   // Seed once from `initial` (untracked) so parent re-renders don't clobber
-  // in-progress edits; `backing` can be rebased on a 409 conflict without re-seeding edited fields.
+  // in-progress edits; a 409 conflict rebases `backing` and every field nobody edited (`rebaseOn`).
   const seed = untrack(() => initial);
   let backing = seed;
 
@@ -58,15 +59,16 @@
   let ownerOrgName = $state(seed.owner_org_name ?? "");
   let parentRef = $state(seed.parent_ref ?? "");
   let status = $state<PlanStatus | "">(
-    (typeof seed.status === "string" ? seed.status : "") as PlanStatus | "",
+    statusText(seed),
   );
   // The text each list and the status control start with: unchanged text means an unchanged value (AU-1).
-  const shown = {
-    alternateNames: (seed.alternate_names ?? []).join(", "),
-    keywords: (seed.keywords ?? []).join(", "),
-    tags: (seed.tags ?? []).join(", "),
-    sameAs: (seed.same_as ?? []).join(", "),
-  };
+  const listTexts = (p: Plan) => ({
+    alternateNames: (p.alternate_names ?? []).join(", "),
+    keywords: (p.keywords ?? []).join(", "),
+    tags: (p.tags ?? []).join(", "),
+    sameAs: (p.same_as ?? []).join(", "),
+  });
+  let shown = listTexts(seed);
   let alternateNames = $state(shown.alternateNames);
   let keywords = $state(shown.keywords);
   let tags = $state(shown.tags);
@@ -95,6 +97,37 @@
     }
     if (!confirm(t("form.leaveUnsaved"))) cancel();
   });
+
+  /** What the status control shows: a custom status shows as empty. */
+  function statusText(p: Plan): PlanStatus | "" {
+    return (typeof p.status === "string" ? p.status : "") as PlanStatus | "";
+  }
+
+  /** Go on from `latest`, which someone else saved: what was edited here stays, and the rest takes the newer value. */
+  function rebaseOn(latest: Plan) {
+    const was = backing;
+    name = rebased(was.name ?? "", name, latest.name ?? "");
+    kind = rebased<PlanKind | "">(was.kind ?? "", kind, latest.kind ?? "");
+    code = rebased(was.code ?? "", code, latest.code ?? "");
+    ownerOrgId = rebased(was.owner_org_id ?? "", ownerOrgId, latest.owner_org_id ?? "");
+    ownerOrgName = rebased(was.owner_org_name ?? "", ownerOrgName, latest.owner_org_name ?? "");
+    parentRef = rebased(was.parent_ref ?? "", parentRef, latest.parent_ref ?? "");
+    inLanguage = rebased(was.in_language ?? "", inLanguage, latest.in_language ?? "");
+    // Chosen back to what it was is not an edit; "—" chosen over a custom status is one.
+    const custom = typeof was.status === "object" && was.status !== null;
+    if (!statusChosen || (!custom && status === statusText(was))) {
+      status = statusText(latest);
+      statusChosen = false;
+    }
+    const now = listTexts(latest);
+    alternateNames = rebased(shown.alternateNames, alternateNames, now.alternateNames);
+    keywords = rebased(shown.keywords, keywords, now.keywords);
+    tags = rebased(shown.tags, tags, now.tags);
+    sameAs = rebased(shown.sameAs, sameAs, now.sameAs);
+    shown = now;
+    identifiers = rebased(filledIn(was.identifiers ?? []), filledIn(identifiers), latest.identifiers ?? []).map((i) => ({ ...i }));
+    backing = latest;
+  }
 
   function splitList(s: string): string[] {
     return s
@@ -151,13 +184,17 @@
     record.keywords = editedList(keywords, shown.keywords, record.keywords);
     record.tags = editedList(tags, shown.tags, record.tags);
     record.same_as = editedList(sameAs, shown.sameAs, record.same_as);
-    record.identifiers = $state
-      .snapshot(identifiers)
+    record.identifiers = filledIn(identifiers);
+    return record;
+  }
+
+  /** The identifiers as they are sent: values trimmed, and rows nobody filled in left out. */
+  function filledIn(rows: PlanIdentifier[]): PlanIdentifier[] {
+    return ($state.snapshot(rows) as PlanIdentifier[])
       .map((i) =>
         typeof i.scheme === "string" ? { ...i, value: i.value.trim() } : i,
       )
       .filter((i) => i.value.length > 0);
-    return record;
   }
 
   async function handleSubmit(event: SubmitEvent) {
@@ -185,13 +222,7 @@
       ) {
         try {
           const latest = await onconflict();
-          if (latest) {
-            const previousParent = backing.parent_ref ?? "";
-            backing = latest;
-            if (parentRef === previousParent) {
-              parentRef = latest.parent_ref ?? "";
-            }
-          }
+          if (latest) rebaseOn(latest);
         } catch {
           // Keep the 409 conflict message so the operator can retry or reload.
         }

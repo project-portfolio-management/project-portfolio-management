@@ -20,6 +20,8 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 - **AG-6: webhook deliveries are bounded, and waited for at shutdown.** One too many is counted and recorded, to redeliver, and so is
   one given up when the service stops (the service's changelog has it, and what was not tested).
+- **RE-34: the service and the web interface are tested with one file of merge cases.** It found, and this fixes, a plan form that undid
+  a colleague's edits when it was saved again after a `409` (the UI's changelog has it, and what is not covered).
 - **RE-42: opening a private or marked plan says when that makes its published roadmap public.** The service refuses until the caller
   confirms (a breaking change for API clients in that case), and the access page asks (the two changelogs have it).
 - **AG-4: a control reading cannot be changed or deleted in the database**, and is accepted once (the service's changelog has it). Not done:

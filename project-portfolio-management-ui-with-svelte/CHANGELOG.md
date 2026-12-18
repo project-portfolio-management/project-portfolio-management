@@ -9,6 +9,13 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Fixed — a plan saved again after a `409` no longer undoes a colleague's edits (RE-34, 2026-12-18)
+
+- When a plan was moved at the moment it was being saved, the save was refused, and saving again sent the form's old name, kind, code, owner, language and identifiers,
+  over whatever a colleague had saved. Now every field nobody edited takes the newer value, and every edit is kept.
+- Not covered, and as before: a change or a move a colleague saves while the form is open. The service takes the later save whole,
+  which undoes it (RE-43).
+
 ### Added — a question before opening a plan makes its roadmap public (RE-42, 2026-12-18)
 
 - The access page names the published roadmap and asks before the plan stops being private. A no changes nothing. The new sentence is

@@ -1,0 +1,16 @@
+[
+  {"name": "nobody else changed it", "field": "title", "base": "Now", "mine": "Next", "theirs": "Now", "expected": "mine"},
+  {"name": "only someone else changed it", "field": "title", "base": "Now", "mine": "Now", "theirs": "Later", "expected": "theirs"},
+  {"name": "nobody changed it", "field": "title", "base": "Now", "mine": "Now", "theirs": "Now", "expected": "theirs"},
+  {"name": "both changed it to the same", "field": "title", "base": "Now", "mine": "Next", "theirs": "Next", "expected": "mine"},
+  {"name": "both changed it, differently", "field": "title", "base": "Now", "mine": "Next", "theirs": "Later", "expected": "choose"},
+  {"name": "I filled in an empty field", "field": "description", "base": null, "mine": "Filled", "theirs": null, "expected": "mine"},
+  {"name": "someone else filled in an empty field", "field": "description", "base": null, "mine": null, "theirs": "Filled", "expected": "theirs"},
+  {"name": "both filled in an empty field, differently", "field": "description", "base": null, "mine": "Filled", "theirs": "Otherwise", "expected": "choose"},
+  {"name": "I emptied it", "field": "description", "base": "Old", "mine": null, "theirs": "Old", "expected": "mine"},
+  {"name": "I emptied it and someone else changed it", "field": "description", "base": "Old", "mine": null, "theirs": "New", "expected": "choose"},
+  {"name": "someone else emptied it and I changed it", "field": "description", "base": "Old", "mine": "New", "theirs": null, "expected": "choose"},
+  {"name": "a list both changed, differently", "field": "tags", "base": ["a"], "mine": ["a", "b"], "theirs": ["a", "c"], "expected": "choose"},
+  {"name": "a list only I changed", "field": "tags", "base": ["a"], "mine": ["a", "b"], "theirs": ["a"], "expected": "mine"},
+  {"name": "a list only someone else changed", "field": "tags", "base": ["a"], "mine": ["a"], "theirs": ["c"], "expected": "theirs"}
+]

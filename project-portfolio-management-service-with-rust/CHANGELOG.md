@@ -25,6 +25,11 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 - Not built: an alert on the new count; sending a refused or given-up delivery again by itself. Not tested: stopping the real process
   with deliveries in hand (the test calls the same drain directly), nor a database too busy to record a refusal.
 
+### Added — one file of merge cases for both sides (RE-34, 2026-12-18)
+
+- `tests/fixtures/merge-cases.json` says who wins when two people change a field. The change set's unit test and the web interface's
+  tests read it, so a rule changed on one side only fails a test. No behaviour of the service changed.
+
 ### Changed — opening a plan says when that publishes its roadmap (RE-42, 2026-12-18)
 
 - **Breaking for API clients, in one case:** `PUT /api/plans/{pid}/access` and `PUT /api/plans/{pid}/handling-mark` answer

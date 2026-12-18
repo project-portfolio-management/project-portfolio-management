@@ -12,6 +12,7 @@ import type {
   TaskRelationKind,
   UpdateTaskBody,
 } from "./api/ppm-types.js";
+import { rebased } from "./rebase.js";
 
 /** The service's cap on a task title, in bytes (`crate::validation::MAX_TEXT_LEN`). */
 export const MAX_TITLE_BYTES = 1024;
@@ -69,7 +70,7 @@ export function rebaseForm(
 ): TaskForm {
   const out = { ...now };
   for (const key of Object.keys(out) as Array<keyof TaskForm>) {
-    if (form[key] !== was[key]) out[key] = form[key];
+    out[key] = rebased(was[key], form[key], now[key]);
   }
   return out;
 }

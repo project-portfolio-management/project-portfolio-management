@@ -394,7 +394,13 @@ test("items are added, changed, moved up, moved to another placement, and remove
   const form = page.getByRole("form", { name: "Change “Tap to pay”" });
   await form.getByRole("button", { name: "Save the item" }).click();
   await expect(form).toHaveCount(0);
+  // Cancel leaves the item as it was, and opening again starts from it.
   await tap.getByRole("button", { name: "Change" }).click();
+  await form.getByLabel(/^Phase/).fill("Alpha");
+  await form.getByRole("button", { name: "Cancel" }).click();
+  await expect(form).toHaveCount(0);
+  await tap.getByRole("button", { name: "Change" }).click();
+  await expect(form.getByLabel(/^Phase/)).toHaveValue("");
   await form.getByLabel(/^Phase/).fill("Beta");
   await form.getByRole("button", { name: "Save the item" }).click();
   await expect(page.getByTestId("roadmap-notice")).toHaveText(
@@ -652,7 +658,9 @@ test("an item's details are indented lines and its organizations are picked from
   await expect(who.getByText("Old Partner")).toHaveCount(0);
   await form.getByLabel(/^Details/).fill("  Cards");
   await form.getByRole("button", { name: "Save the item" }).click();
-  await expect(page.getByTestId("roadmap-problems")).toHaveText(
+  // The problem is said beside its own field, which takes the focus.
+  await expect(form.getByLabel(/^Details/)).toBeFocused();
+  await expect(form.getByLabel(/^Details/)).toHaveAccessibleDescription(
     /^The first detail line is at the top/,
   );
   await form.getByLabel(/^Details/).fill("Cards\n  Debit\n  Credit");

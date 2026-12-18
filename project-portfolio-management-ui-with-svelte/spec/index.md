@@ -3672,7 +3672,10 @@ first, every problem at once; each refusal is the catalogue's sentence by action
   own sentence. Rules in `src/lib/organization-view.ts`; `tests/e2e/organizations.spec.ts`.
 - **An item's details and organizations** (on `/plans/[pid]/roadmap`, RE-1, RE-7, 2026-11-27): an item's details are
   written a line each, two spaces deeper for each level (the first at the top, each at most one deeper than the one
-  above, at most two in; at most 50 lines of up to 300 characters), and shown as an indented list. The organizations
+  above, at most two in; at most 50 lines of up to 300 characters), and shown as an indented list. An item is changed in
+  Lily's `RecordEditor` (`src/lib/components/RoadmapItemEditor.svelte`, 2026-12-18): a local draft made when it opens,
+  each problem said beside its own field with focus on the first, and only the changed fields handed back; the page then
+  saves or gathers them. Adding an item keeps its own form, under the same rules (`itemFieldProblems`). The organizations
   it is for are picked from the active ones (a retired one the item has stays offered, marked), each named in the
   reader's language, and shown under it; at most 50. Both go with the item's other fields, only when changed.
 - **A pending change set** (on `/plans/[pid]/roadmap`, RE-2, RE-13, 2026-11-27): with "Gather my edits into one

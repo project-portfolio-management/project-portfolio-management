@@ -13,6 +13,9 @@ import {
   publishSet,
   valueWords,
   itemChange,
+  itemFieldProblems,
+  itemFormWith,
+  itemValues,
   itemFormOf,
   roadmapChange,
   roadmapFormOf,
@@ -153,6 +156,53 @@ describe("itemChange", () => {
     ).toEqual({
       problems: ["p.product_roadmap.tag_long"],
     });
+  });
+});
+
+describe("an item's editor (RecordEditor)", () => {
+  const form = itemFormOf({
+    pid: "a",
+    public_id: "RA",
+    title: "Tap to pay",
+    description: null,
+    expected_outcome: null,
+    phase: "Beta",
+    tags: ["cards"],
+    organization_pids: ["o1", "o2"],
+    placement: "now",
+    position: 0,
+  });
+
+  it("keeps organizations one to a line and puts back only what changed", () => {
+    expect(itemValues(form).organizations).toBe("o1\no2");
+    expect(itemFormWith(form, {})).toEqual(form);
+    expect(itemFormWith(form, { phase: "", organizations: "" })).toEqual({
+      ...form,
+      phase: "",
+      organizations: [],
+    });
+  });
+
+  it("says each field's own problems", () => {
+    expect(itemFieldProblems("title", " ")).toEqual([
+      "p.product_roadmap.title_bad",
+    ]);
+    expect(itemFieldProblems("description", "x".repeat(2001))).toEqual([
+      "p.product_roadmap.text_long",
+    ]);
+    expect(itemFieldProblems("tags", "a, A")).toEqual([
+      "p.product_roadmap.tag_twice",
+    ]);
+    expect(itemFieldProblems("details", "  deep")).toEqual([
+      "p.product_roadmap.detail_deep",
+    ]);
+    expect(
+      itemFieldProblems(
+        "organizations",
+        Array.from({ length: 51 }, (_, n) => `o${n}`).join("\n"),
+      ),
+    ).toEqual(["p.product_roadmap.orgs_many"]);
+    expect(itemFieldProblems("phase", "Beta")).toEqual([]);
   });
 });
 

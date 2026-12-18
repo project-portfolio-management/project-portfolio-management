@@ -9,6 +9,14 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Changed — a roadmap item is edited in Lily's RecordEditor (2026-12-18)
+
+- On `/plans/[pid]/roadmap`, "Change" opens `RoadmapItemEditor`, on `@lilydesignsystem/svelte-record-editor`. Each
+  problem is said beside its field, which takes the focus, instead of in the list at the top of the page. What is sent is
+  unchanged. The per-field rules (`itemFieldProblems`) are shared with adding an item. Unit and browser tests.
+- **Not done:** adding an item, the roadmap's own fields and translations keep their forms. Not tried with a screen
+  reader or against a running service.
+
 ### Changed — Lily packages updated, and the theme picker offers every shipped theme (2026-12-18)
 
 - calendar 0.7.4, data-grid 0.12.0, gantt-chart 0.8.4, headless 0.23.0, kanban-board 0.8.5, locale-translations 0.10.0,

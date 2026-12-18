@@ -26,6 +26,8 @@ It is pre-1.0; the first release cut from the root release workflow is
   - Not done: the mobile apps' pinned Lily commit (`scripts/fetch-lily.sh`) is not moved. The label packs are still
     unreviewed machine drafts. The added themes have had no accessibility audit of their own.
 
+- **A roadmap item is edited in Lily's `RecordEditor`** on the product roadmap page (the UI's changelog has the details).
+  - Not done: the page's other forms are unchanged.
 - **RE-37, service half: a public roadmap's change set carries removals, orders, translations and the address**
   (FR-16e24; the service's changelog has the details). A colleague's move, removal, edit or translation since is a
   conflict that names it, and nothing is written.

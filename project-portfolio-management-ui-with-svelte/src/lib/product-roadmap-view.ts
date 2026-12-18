@@ -210,6 +210,70 @@ export const itemFormOf = (i: RoadmapItem | null): ItemForm => ({
   organizations: [...(i?.organization_pids ?? [])],
 });
 
+/** An item's fields in its editor (Lily's RecordEditor), in order; each value is a text, the organizations one id a line. */
+export const ITEM_KEYS = [
+  "title",
+  "description",
+  "expected_outcome",
+  "phase",
+  "tags",
+  "details",
+  "organizations",
+] as const;
+export type ItemKey = (typeof ITEM_KEYS)[number];
+
+const lines = (v: string): string[] => v.split("\n").filter((x) => x !== "");
+
+/** An item's form as its editor's values. */
+export const itemValues = (f: ItemForm): Record<ItemKey, string> => ({
+  ...f,
+  organizations: (f.organizations ?? []).join("\n"),
+  details: f.details ?? "",
+});
+
+/** An item's form with what its editor changed put in. */
+export const itemFormWith = (
+  f: ItemForm,
+  patch: Partial<Record<ItemKey, string>>,
+): ItemForm => {
+  const { organizations, ...texts } = patch;
+  return {
+    ...f,
+    ...texts,
+    organizations:
+      organizations === undefined ? f.organizations : lines(organizations),
+  };
+};
+
+/** Every problem with one of an item's fields, as catalogue keys. */
+export function itemFieldProblems(key: ItemKey, value: string): string[] {
+  const out: string[] = [];
+  switch (key) {
+    case "title":
+      if (value.trim() === "" || chars(value) > TITLE_MAX)
+        out.push("p.product_roadmap.title_bad");
+      break;
+    case "description":
+    case "expected_outcome":
+      if (chars(value) > TEXT_MAX) out.push("p.product_roadmap.text_long");
+      break;
+    case "phase":
+      if (chars(value) > PHASE_MAX) out.push("p.product_roadmap.phase_long");
+      break;
+    case "tags":
+      tagProblems(tagsOf(value), out);
+      break;
+    case "details":
+      out.push(...parseDetails(value).problems);
+      break;
+    case "organizations":
+      if (new Set(lines(value)).size > ORGANIZATIONS_MAX)
+        out.push("p.product_roadmap.orgs_many");
+      break;
+  }
+  return [...new Set(out)];
+}
+
 export interface ItemBody {
   title?: string;
   description?: string;
@@ -231,21 +295,13 @@ export function itemChange(
   i: RoadmapItem | null,
   placement?: Placement | null,
 ): { body: ItemBody } | { problems: string[] } | null {
-  const problems: string[] = [];
-  const title = f.title.trim();
-  if (title === "" || chars(title) > TITLE_MAX)
-    problems.push("p.product_roadmap.title_bad");
-  if (chars(f.description) > TEXT_MAX || chars(f.expected_outcome) > TEXT_MAX)
-    problems.push("p.product_roadmap.text_long");
-  if (chars(f.phase) > PHASE_MAX) problems.push("p.product_roadmap.phase_long");
-  const tags = tagsOf(f.tags);
-  tagProblems(tags, problems);
-  const d = parseDetails(f.details ?? "");
-  problems.push(...d.problems);
-  const orgs = [...new Set(f.organizations ?? [])];
-  if (orgs.length > ORGANIZATIONS_MAX)
-    problems.push("p.product_roadmap.orgs_many");
+  const values = itemValues(f);
+  const problems = ITEM_KEYS.flatMap((k) => itemFieldProblems(k, values[k]));
   if (problems.length > 0) return { problems: [...new Set(problems)] };
+  const title = f.title.trim();
+  const tags = tagsOf(f.tags);
+  const d = parseDetails(f.details ?? "");
+  const orgs = [...new Set(f.organizations ?? [])];
   const body: ItemBody = {};
   const texts = ["description", "expected_outcome", "phase"] as const;
   if (!i) {

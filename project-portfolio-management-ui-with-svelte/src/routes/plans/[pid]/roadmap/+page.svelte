@@ -9,7 +9,7 @@
   (409) said in the page's words. An item's details (indented lines) and the organizations it is for are set with its
   other fields; the roadmap and its items are translated field by field (RE-6), its category chosen (RE-7). With gathering on,
   several edits are gathered in memory into one pending change set (RE-13), previewed and published together, kept
-  through an ended session, and leaving with any asks first. Translating details is not on this page yet. Rules in
+  through an ended session, and leaving with any asks first. An item is changed in Lily's RecordEditor. Translating details is not on this page yet. Rules in
   `src/lib/product-roadmap-view.ts`.
 -->
 <script lang="ts">
@@ -27,6 +27,7 @@
   import { isLanguageCode, shownName, type RoadmapCategory } from "#lib/roadmap-category-view.js";
   import { shownOrgName } from "#lib/organization-view.js";
   import type { Organization } from "#lib/api/ppm.js";
+  import RoadmapItemEditor from "#lib/components/RoadmapItemEditor.svelte";
   import {
     PHASE_MAX,
     PLACEMENTS,
@@ -57,10 +58,12 @@
     type ChangeSet,
     type ConflictLine,
     itemFormOf,
+    itemFormWith,
     roadmapChange,
     roadmapFormOf,
     step,
     type ItemForm,
+    type ItemKey,
     type Placement,
     type RoadmapForm,
     type RoadmapItem,
@@ -97,7 +100,6 @@
   let draft = $state<ItemForm>(itemFormOf(null));
   let draftPlacement = $state<Placement | "">("now");
   let editing = $state<string | null>(null);
-  let edit = $state<ItemForm>(itemFormOf(null));
   let moveTo = $state<Record<string, Placement | "">>({});
   let pendingSet = $state<ChangeSet | null>(null);
   let lang = $state("cy");
@@ -226,9 +228,8 @@
       draft = itemFormOf(null);
   }
 
-  async function saveItem(e: SubmitEvent, i: RoadmapItem) {
-    e.preventDefault();
-    const r = itemChange(edit, i);
+  async function saveItem(patch: Partial<Record<ItemKey, string>>, i: RoadmapItem) {
+    const r = itemChange(itemFormWith(itemFormOf(i), patch), i);
     if (r === null) {
       editing = null;
       return;
@@ -531,16 +532,17 @@
                   <p class="small">{t("p.product_roadmap.orgs_are", { orgs: (i.organization_pids ?? []).map(orgName).join(", ") })}</p>
                 {/if}
                 {#if editing === i.pid}
-                  <form class="stack" onsubmit={(e) => saveItem(e, i)} novalidate aria-label={t("p.product_roadmap.change_item", { title: i.title })}>
-                    {@render itemFields(edit)}
-                    <div class="row">
-                      <button class="button" type="submit" disabled={busy}>{t("p.product_roadmap.save_item")}</button>
-                      <button class="button" type="button" onclick={() => (editing = null)}>{t("p.product_roadmap.cancel")}</button>
-                    </div>
-                  </form>
+                  <RoadmapItemEditor
+                    form={itemFormOf(i)}
+                    label={t("p.product_roadmap.change_item", { title: i.title })}
+                    organizations={orgChoices(itemFormOf(i)).map((o) => ({ value: o.pid, label: orgName(o.pid) }))}
+                    {busy}
+                    onsave={(patch) => saveItem(patch, i)}
+                    oncancel={() => (editing = null)}
+                  />
                 {:else}
                   <div class="row">
-                    <button class="button small" type="button" onclick={() => ((editing = i.pid), (edit = itemFormOf(i)), (problems = []))} aria-describedby={`it-${i.pid}`}>{t("p.product_roadmap.change")}</button>
+                    <button class="button small" type="button" onclick={() => ((editing = i.pid), (problems = []))} aria-describedby={`it-${i.pid}`}>{t("p.product_roadmap.change")}</button>
                     <button class="button small" type="button" disabled={busy || !step(roadmap.items, i, -1)} onclick={() => move(i, step(roadmap!.items, i, -1)!)} aria-describedby={`it-${i.pid}`}>{t("p.product_roadmap.up")}</button>
                     <button class="button small" type="button" disabled={busy || !step(roadmap.items, i, 1)} onclick={() => move(i, step(roadmap!.items, i, 1)!)} aria-describedby={`it-${i.pid}`}>{t("p.product_roadmap.down")}</button>
                     <label class="inline"

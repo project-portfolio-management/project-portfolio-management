@@ -5230,11 +5230,20 @@ code as read.
 - [x] **AU-111 (S, service) — A plan delete reads the links from other plans before it locks the plan** (found by AU-13's review; read, not
   reproduced). A link made in between is left pointing at a deleted plan. **Acceptance:** one of the two waits for the other, with a test.
   Done 2026-12-18 for the two writers that link tasks of different plans; the other three link tasks within one plan.
-- [ ] **AU-112 (S, service) — A batch MS Project import writes its audit row after its work is saved** (found by AU-13's second review; read, not
+- [x] **AU-112 (S, service) — A batch MS Project import writes its audit row after its work is saved** (found by AU-13's second review; read, not
   reproduced). If that row fails the answer asks for another try, and a project sent without `plan_pid` is then made twice.
   The same within the job: a project whose import, field values or costs fail after its plan was made is listed as failed without the plan's pid, and
   "ask again once it is fixed" makes another.
   **Acceptance:** the failure says what was saved, or a second try makes nothing twice, with a test.
+  Done 2026-12-18: the answer names the plans, and the web page sends the next try into them. Another client that ignores the answer can still make them twice.
+- [ ] **AU-113 (S, service) — A merge removes a plan that other plans are linked to** (found by AU-111's review; read, not reproduced). A
+  delete of the same plan answers `409`; the merge leaves the link pointing into a deleted plan. **Acceptance:** refused, or the links move, with a
+  test. What moves belongs to AU-64, which waits for the owner.
+- [ ] **AU-114 (S, service) — Moving or copying a task to another plan holds neither plan** (found by AU-111's review; read, not reproduced). The
+  target may be deleted after it was checked, and a move may carry a link out of a plan that is being deleted. **Acceptance:** the write waits
+  for a delete, and is refused when the plan is gone, with a test.
+- [ ] **AU-115 (S, service) — A link to a plan itself, or a `precedes` relation, does not stop a delete** (found by AU-111's review; read, not
+  reproduced). Only links between tasks are looked for. **Acceptance:** decided in the specification, then built with a test.
 
 **Order:** AG-1 first (it lets writers delete shared records; it needs a decision per twin), then AG-20 (a demo on the
 production database), AG-11 before any mobile release, AG-2 to AG-6, then the rest. AG-17, AG-18 and AG-25 are the

@@ -451,7 +451,8 @@ pub(crate) async fn readable_endpoints(
 }
 
 /// Hold the live plans among `pids`, or whose live tasks `pids` name, until the transaction ends, and return those of
-/// `pids` that are live. A delete of one of the plans waits for the transaction and then sees the link it made; one
+/// `pids` that are live. A delete of one of the plans waits for the transaction and then sees the link it made between tasks (one whose end is
+/// the plan itself does not stop a delete: AU-115); one
 /// already under way is waited for, and its plan is not returned (AU-111).
 pub(crate) async fn hold_endpoints(tx: &mut crate::db::Tx, pids: &[Uuid]) -> Result<HashSet<Uuid>> {
     // In one order, so that two links between the same plans do not wait for each other.

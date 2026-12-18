@@ -33,7 +33,13 @@ const answer = (dry: boolean, fail = false) => ({
   dry_run: dry,
   projects: fail
     ? [
-        { project: "alpha.xml", outcome: "failed", error: "service text" },
+        {
+          project: "alpha.xml",
+          outcome: "failed",
+          error: "service text",
+          plan_pid: "99999999-9999-4999-8999-999999999999",
+          plan_created: true,
+        },
         { project: "beta.xml", outcome: "not_attempted" },
       ]
     : [
@@ -228,7 +234,7 @@ test("nothing can be changed while a preview is pending", async ({ page }) => {
 test("a failed project is said in the page's words, and the rest are not attempted", async ({
   page,
 }) => {
-  await stub(page, { fail: true });
+  const sent = await stub(page, { fail: true });
   await page.goto("/en-001/mspdi-import");
   await settle(page);
   await page
@@ -250,6 +256,17 @@ test("a failed project is said in the page's words, and the rest are not attempt
     "No links between the files were made, because a project failed.",
   );
   await expect(page.getByText("service text")).toHaveCount(0);
+  // The plan the failed project had made is named, and the next try goes into it (AU-112).
+  await expect(result.getByRole("link", { name: "alpha.xml" })).toHaveAttribute(
+    "href",
+    "/en-001/plans/99999999-9999-4999-8999-999999999999",
+  );
+  await page.getByRole("button", { name: "Preview the import" }).click();
+  await expect.poll(() => sent.length).toBe(3);
+  expect(sent[2]?.body.projects.map((p) => p.plan_pid)).toEqual([
+    "99999999-9999-4999-8999-999999999999",
+    undefined,
+  ]);
 });
 
 test("more than ten files are refused before anything is read; /jobs links here", async ({

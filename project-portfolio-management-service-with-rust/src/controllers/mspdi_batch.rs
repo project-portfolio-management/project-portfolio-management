@@ -288,15 +288,14 @@ async fn declare_fields(
 }
 
 /// Create the links between files that the job could place (a dependency from a task of one plan to a task of
-/// another), skipping a pair that is already linked and refusing one that would close a cycle. One transaction: all or none.
+/// another), skipping a pair that is already linked and refusing one that would close a cycle. On the caller's transaction: all or none.
 async fn link_projects(
-    ctx: &AppContext,
+    tx: &mut crate::db::Tx,
     plan_pids: &[Option<Uuid>],
     resolved: &[Resolved],
 ) -> Result<(usize, usize, Vec<Value>)> {
-    let mut tx = crate::db::begin(ctx).await?;
     let wanted: Vec<Uuid> = plan_pids.iter().flatten().copied().collect();
-    let held = super::cpm::hold_endpoints(&mut tx, &wanted).await?;
+    let held = super::cpm::hold_endpoints(tx, &wanted).await?;
     let mut pids: HashMap<(usize, i64), Uuid> = HashMap::new();
     for (idx, plan) in plan_pids.iter().enumerate() {
         // A plan deleted since its import has no tasks to link.
@@ -355,9 +354,10 @@ async fn link_projects(
             );
             continue;
         }
-        sqlx::query(
+        // The same pair may have been linked since the links were read: that is not a failure of the rest.
+        let made = sqlx::query(
             "INSERT INTO plan_dependencies (pid, predecessor_pid, successor_pid, lag_days, kind)
-             VALUES ($1, $2, $3, $4, $5)",
+             VALUES ($1, $2, $3, $4, $5) ON CONFLICT (predecessor_pid, successor_pid) DO NOTHING",
         )
         .bind(Uuid::new_v4())
         .bind(pred)
@@ -372,10 +372,33 @@ async fn link_projects(
         .execute(tx.conn())
         .await?;
         edges.push((pred, succ));
-        created += 1;
+        if made.rows_affected() == 0 {
+            present += 1;
+        } else {
+            created += 1;
+        }
+    }
+    Ok((created, present, skipped))
+}
+
+/// Make the links between the files' plans and write the job's audit row, on the first plan, in one transaction.
+async fn finish(
+    ctx: &AppContext,
+    actor: Option<&str>,
+    first_plan: Option<Uuid>,
+    plan_pids: &[Option<Uuid>],
+    links: &[Resolved],
+    detail: Value,
+) -> Result<(usize, usize, Vec<Value>)> {
+    let mut tx = crate::db::begin(ctx).await?;
+    let made = link_projects(&mut tx, plan_pids, links).await?;
+    if let Some(pid) = first_plan {
+        AuditModel::record_on(tx.conn(), pid, "mspdi_batch_import", actor, Some(detail))
+            .await
+            .map_err(super::audit_failed)?;
     }
     tx.commit().await?;
-    Ok((created, present, skipped))
+    Ok(made)
 }
 
 /// What storing one part of a resource's terms came to.
@@ -636,9 +659,10 @@ async fn batch(
             .iter()
             .map(|l| json!({ "field": l.field, "values": l.values, "reason": l.reason }))
             .collect();
+        // Outside the step: a plan made by one that then fails is kept, and the answer names it.
+        let mut plan_pid = p.plan_pid;
+        let mut created = false;
         let step: Result<Value> = async {
-            let mut plan_pid = p.plan_pid;
-            let mut created = false;
             if let Some(pid) = plan_pid {
                 super::governance::find_item(&ctx, &pid.to_string()).await?;
                 super::plan_access::require_readable(&ctx, &caller, pid).await?;
@@ -674,58 +698,73 @@ async fn batch(
             }))
         }
         .await;
+        created_plans += usize::from(created);
         match step {
             Ok(v) => {
-                if v["plan_created"] == true {
-                    created_plans += 1;
-                }
-                plan_pids[i] = v["plan_pid"].as_str().and_then(|s| Uuid::parse_str(s).ok());
-                if first_plan.is_none() {
-                    first_plan = v["plan_pid"].as_str().and_then(|s| Uuid::parse_str(s).ok());
-                }
+                plan_pids[i] = plan_pid;
+                first_plan = first_plan.or(plan_pid);
                 results.push(v);
             }
             Err(e) => {
                 failed = Some(i);
+                if created {
+                    first_plan = first_plan.or(plan_pid);
+                }
                 results.push(
-                    json!({ "project": label, "outcome": "failed", "error": message_of(&e) }),
+                    json!({ "project": label, "outcome": "failed", "error": message_of(&e),
+                    "plan_pid": if created { plan_pid } else { None }, "plan_created": created }),
                 );
             }
         }
     }
+    // The projects are saved by now, so what fails from here on is said beside them, not instead of them: an error
+    // alone would have the caller send the same files again, and make every new plan twice.
+    let mut job_error: Option<String> = None;
     let links_report = if dry_run {
         json!({ "would_create": resolved_links.len(), "unresolved": unresolved_json(&unresolved_links) })
-    } else if failed.is_some() {
-        json!({ "created": 0, "reason": "a project failed, so links between the files were not made; ask again once it is fixed",
-            "unresolved": unresolved_json(&unresolved_links) })
     } else {
-        let (created, present, skipped) = link_projects(&ctx, &plan_pids, &resolved_links).await?;
-        json!({ "created": created, "already_present": present, "skipped": skipped,
-            "unresolved": unresolved_json(&unresolved_links) })
+        let links = if failed.is_some() {
+            &[][..]
+        } else {
+            &resolved_links[..]
+        };
+        let detail = json!({
+            "projects": b.projects.len(), "plans_created": created_plans,
+            "failed_at": failed, "resources_in_pool": pool.len(),
+        });
+        match finish(&ctx, caller.actor(), first_plan, &plan_pids, links, detail).await {
+            Ok(_) if failed.is_some() => {
+                json!({ "created": 0, "reason": "a project failed, so links between the files were not made; ask again once it is fixed",
+                    "unresolved": unresolved_json(&unresolved_links) })
+            }
+            Ok((created, present, skipped)) => {
+                json!({ "created": created, "already_present": present, "skipped": skipped,
+                    "unresolved": unresolved_json(&unresolved_links) })
+            }
+            Err(e) => {
+                job_error = Some(message_of(&e));
+                json!({ "created": 0, "reason": "the job could not be finished (see job_error)",
+                    "unresolved": unresolved_json(&unresolved_links) })
+            }
+        }
     };
-    let terms_report = if failed.is_some() && !dry_run {
-        json!([])
+    let terms_report = if !dry_run && (failed.is_some() || job_error.is_some()) {
+        Vec::new()
     } else {
-        json!(store_terms(&ctx, &caller, &b, &terms, dry_run).await?)
+        match store_terms(&ctx, &caller, &b, &terms, dry_run).await {
+            Ok(report) => report,
+            Err(e) if dry_run => return Err(e),
+            Err(e) => {
+                job_error = Some(message_of(&e));
+                Vec::new()
+            }
+        }
     };
-    if !dry_run && let Some(pid) = first_plan {
-        AuditModel::record_on(
-            crate::db::pool(&ctx),
-            pid,
-            "mspdi_batch_import",
-            caller.actor(),
-            Some(json!({
-                "projects": b.projects.len(), "plans_created": created_plans,
-                "failed_at": failed, "resources_in_pool": pool.len(),
-            })),
-        )
-        .await
-        .map_err(super::audit_failed)?;
-    }
     format::json(json!({
         "dry_run": dry_run,
         "projects": results,
         "failed_at": failed,
+        "job_error": job_error,
         "resource_pool": pool.iter().map(|r| json!({
             "name": r.name, "projects": r.projects, "assignments": r.assignments,
             "note": "not matched to a person (names are not identities)",

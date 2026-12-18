@@ -348,7 +348,9 @@ matcher payload (§5.6); every mutation audits (§6.6).
   declared custom fields, enterprise ones included, are stored on the matching tasks according to the caller's
   `field_map` (the field's alias, name or id to the key of an existing task custom field, validated by that field's type);
   a field with no mapping, and a value the type refuses, are listed with the reason. Not one transaction: the job stops
-  at the first project that fails and lists the rest as not attempted; a plan created by a failed run is kept.
+  at the first project that fails and lists the rest as not attempted; a plan created by a failed run is kept, and the failed project's entry names it (`plan_pid`,
+  `plan_created`), so that the next try can go into it. When the projects are saved but the job cannot be finished (the links between the
+  files with the job's audit row, or the pay), the answer is still `200` with the projects, and `job_error` says why (AU-112).
   **Links between files:** a predecessor link written with `CrossProject` and `CrossProjectName` is placed when that
   name (last path segment, extension ignored) is another file of the job, matched to its label or project name, and the
   predecessor's `UID` is a task of that file; it becomes a dependency between the two plans' tasks (already-linked pairs

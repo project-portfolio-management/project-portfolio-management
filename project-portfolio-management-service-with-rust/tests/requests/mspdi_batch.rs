@@ -389,3 +389,91 @@ async fn files_link_to_each_other_and_carry_rates_costs_and_new_fields() {
     })
     .await;
 }
+
+/// A job whose audit row is refused says which plans it made (AU-112), so that the next try goes into them.
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (DB_URL); run with `cargo test -- --ignored`"]
+async fn a_job_that_fails_after_a_plan_is_made_names_the_plan() {
+    super::isolate_search_index();
+    request::<App, _, _>(|request, ctx| async move {
+        let db = project_portfolio_management::db::pool(&ctx);
+        let refuse = async |action: &str| {
+            sqlx::raw_sql(sqlx::AssertSqlSafe(format!(
+                "CREATE OR REPLACE FUNCTION au112() RETURNS trigger AS $$
+                 BEGIN RAISE EXCEPTION 'au112'; END; $$ LANGUAGE plpgsql;
+                 DROP TRIGGER IF EXISTS au112 ON audit_logs;
+                 CREATE TRIGGER au112 BEFORE INSERT ON audit_logs FOR EACH ROW
+                     WHEN (NEW.action = '{action}') EXECUTE FUNCTION au112();"
+            )))
+            .execute(db)
+            .await
+            .unwrap();
+        };
+        let mark = uuid::Uuid::new_v4().to_string();
+        let (one, two) = (format!("One {mark}"), format!("Two {mark}"));
+        let xml = [
+            pay_project(&one, "10/h", "20/h", None),
+            pay_project(&two, "10/h", "20/h", Some((&one, 1))),
+        ];
+        let send = async |plans: [Option<String>; 2]| -> Value {
+            let projects: Vec<Value> = plans
+                .iter()
+                .zip(&xml)
+                .map(|(pid, xml)| json!({ "plan_pid": pid, "xml": xml }))
+                .collect();
+            let answer = request
+                .post("/api/import/mspdi-batch?dry_run=false")
+                .json(&json!({ "projects": projects }))
+                .await;
+            assert_eq!(answer.status_code(), 200, "{}", answer.text());
+            answer.json()
+        };
+        let pid =
+            |answer: &Value, i: usize| answer["projects"][i]["plan_pid"].as_str().map(String::from);
+
+        refuse("mspdi_import").await;
+        let first = send([None, None]).await;
+        refuse("mspdi_batch_import").await;
+        let made = pid(&first, 0);
+        let second = send([made.clone(), None]).await;
+        let plans = [pid(&second, 0), pid(&second, 1)];
+        // Put the table back before any assertion can stop the test.
+        sqlx::raw_sql(
+            "DROP TRIGGER IF EXISTS au112 ON audit_logs; DROP FUNCTION IF EXISTS au112();",
+        )
+        .execute(db)
+        .await
+        .unwrap();
+
+        assert_eq!(first["projects"][0]["outcome"], "failed", "{first}");
+        assert_eq!(first["projects"][0]["plan_created"], true, "{first}");
+        assert!(made.is_some(), "the plan that was made is named: {first}");
+        assert_eq!(first["projects"][1]["outcome"], "not_attempted");
+        assert_eq!(first["job_error"], Value::Null, "{first}");
+        // Its tasks were not saved without their audit row: the second try creates them.
+        assert_eq!(
+            second["projects"][0]["report"]["tasks_created"], 2,
+            "{second}"
+        );
+        assert!(second["job_error"].is_string(), "{second}");
+        assert_eq!(
+            second["cross_project_links"]["created"], 0,
+            "no link without the job's audit row"
+        );
+        assert_eq!(plans[0], made);
+
+        let third = send(plans.clone()).await;
+        assert_eq!(third["job_error"], Value::Null, "{third}");
+        assert_eq!(third["cross_project_links"]["created"], 1, "{third}");
+        for name in [&one, &two] {
+            let count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM plans WHERE name = $1")
+                .bind(name)
+                .fetch_one(db)
+                .await
+                .unwrap();
+            assert_eq!(count, 1, "{name}");
+        }
+    })
+    .await;
+}

@@ -478,6 +478,19 @@ pub(super) async fn run(
             edges.push((pred, succ));
             links_created += 1;
         }
+        // The calendar below is a write of its own, with its own audit row.
+        AuditModel::record_on(
+            tx.conn(),
+            plan.pid,
+            "mspdi_import",
+            caller.actor(),
+            Some(
+                serde_json::json!({ "tasks_created": created, "tasks_updated": updated,
+                "links_created": links_created, "unmapped": report.unmapped.len() }),
+            ),
+        )
+        .await
+        .map_err(super::audit_failed)?;
         tx.commit().await?;
         if let Some(cal) = &parsed.calendar
             && !super::calendars::plan_has_calendar(ctx, plan.pid).await?
@@ -508,20 +521,6 @@ pub(super) async fn run(
                 report.note("calendar", None, "the project calendar could not be imported (no business day, or dates out of range)");
             }
         }
-        // Not atomic with the import (it is many writes through helpers): a failed audit row fails the
-        // request, and the import is idempotent, so asking again converges and records it.
-        AuditModel::record_on(
-            crate::db::pool(ctx),
-            plan.pid,
-            "mspdi_import",
-            caller.actor(),
-            Some(
-                serde_json::json!({ "tasks_created": created, "tasks_updated": updated,
-                "links_created": links_created, "unmapped": report.unmapped.len() }),
-            ),
-        )
-        .await
-        .map_err(super::audit_failed)?;
     } else if let Some(cal) = &parsed.calendar {
         if super::calendars::plan_has_calendar(ctx, plan.pid).await? {
             report.note(

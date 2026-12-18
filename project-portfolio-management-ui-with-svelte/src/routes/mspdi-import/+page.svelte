@@ -87,6 +87,17 @@
     return parent ? { projects, parent_pid: parent } : { projects };
   }
 
+  /** After a job that failed, a file that already has a new plan goes into it next time, not into another new one (AU-112). */
+  function aimAtMadePlans(a: MspdiBatchAnswer) {
+    a.projects.forEach((p, i) => {
+      const row = rows[i];
+      if (!row || !p.plan_created || !p.plan_pid) return;
+      keepPlan(plans, { pid: p.plan_pid, name: p.project });
+      row.target = "existing";
+      row.plan = p.plan_pid;
+    });
+  }
+
   async function go(e: SubmitEvent) {
     e.preventDefault();
     const b = body();
@@ -104,7 +115,11 @@
     answer = null;
     try {
       const got = await ppm.importMspdiBatch(b, !real);
-      if (mine === revision) answer = got;
+      if (mine === revision) {
+        answer = got;
+        if (real && (got.failed_at !== null || got.job_error)) aimAtMadePlans(got);
+        if (got.job_error) error = t("p.mspdi_batch.could_not");
+      }
     } catch (err) {
       if (mine !== revision) return;
       error =
@@ -200,6 +215,8 @@
     <h3>{t("p.mspdi_batch.links_h")}</h3>
     {#if answer.dry_run}
       <p>{t("p.mspdi_batch.links_would", { n: formatInteger(answer.cross_project_links.would_create ?? 0) })}</p>
+    {:else if answer.job_error}
+      <p>{t("p.mspdi_batch.links_made", { n: formatInteger(0), m: formatInteger(0) })}</p>
     {:else if answer.failed_at !== null}
       <p>{t("p.mspdi_batch.links_after_failure")}</p>
     {:else}

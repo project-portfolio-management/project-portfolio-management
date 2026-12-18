@@ -5856,6 +5856,8 @@ export interface MspdiBatchAnswer {
   dry_run: boolean;
   projects: MspdiBatchResult[];
   failed_at: number | null;
+  /** Why the job could not be finished though its projects were saved; English, not shown. */
+  job_error?: string | null;
   resource_pool: { name: string; projects: string[]; assignments: number }[];
   cross_project_links: {
     would_create?: number;

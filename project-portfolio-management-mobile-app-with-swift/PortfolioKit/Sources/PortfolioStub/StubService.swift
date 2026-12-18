@@ -5,6 +5,7 @@
 
 import Foundation
 import PortfolioAPI
+import notify
 
 public actor StubService {
     struct StoredPlan {
@@ -20,13 +21,26 @@ public actor StubService {
     /// Every request the stub was sent, in order.
     public private(set) var received: [HTTPRequest] = []
 
-    public init() {
+    private let refusesMovesLate: Bool
+    /// A move waiting to be refused.
+    private var held: CheckedContinuation<Void, Never>?
+
+    /// The Darwin notification with which a UI test, which is another process, calls `refuseHeldMove`.
+    public static let refuseNow = "io.github.projectportfoliomanagement.stub.refuse-now"
+
+    /// With `refusesMovesLate`, a move is refused, and not before `refuseHeldMove`: a test decides when, with no clock.
+    public init(refusesMovesLate: Bool = false) {
+        self.refusesMovesLate = refusesMovesLate
         plans = StubFixtures.plans
         tasks = StubFixtures.tasks
     }
 
-    public func handle(_ request: HTTPRequest) -> HTTPResponse {
+    public func handle(_ request: HTTPRequest) async -> HTTPResponse {
         received.append(request)
+        if refusesMovesLate, request.method == .patch {
+            await withCheckedContinuation { held = $0 }
+            return problem(422, "WIP limit reached: this status is full")
+        }
         let parts = request.path.split(separator: "/").map { $0.removingPercentEncoding ?? String($0) }
         switch (request.method, parts.count) {
         case (.get, 2) where parts == ["_health", "ready"]:
@@ -53,6 +67,17 @@ public actor StubService {
         default:
             return notFound()
         }
+    }
+
+    public func refuseHeldMove() {
+        held?.resume()
+        held = nil
+    }
+
+    /// Calls `refuseHeldMove` each time `refuseNow` is posted, for as long as the app runs.
+    public nonisolated func refusesHeldMoveWhenTold() {
+        var token: Int32 = 0
+        notify_register_dispatch(Self.refuseNow, &token, .main) { _ in Task { await self.refuseHeldMove() } }
     }
 
     private func move(plan: String, task: String, body: Data?) -> HTTPResponse {

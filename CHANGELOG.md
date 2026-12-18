@@ -18,6 +18,9 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 18 December
 
+- **AG-29: the iOS app says that a task was not moved when its sheet was closed before the answer came.** The message was drawn only in the sheet, so nobody saw it. The plan
+  screen says it now, with the task's name, and brings it into view. A move that ends late no longer closes the sheet of another task. Tested in a simulator; not with
+  VoiceOver on a device. If the person is pulling the list down at that moment, the message is there but may not be scrolled to.
 - **PR-5: front-end replicas that share Redis refresh a session's tokens once between them.** Before, two replicas could spend the same refresh token, and the one the
   provider refused signed the person out. A late refresh can no longer overwrite or end newer tokens. **Before upgrading with `OIDC_SESSION_STORE=redis`:** the Redis user must
   be allowed `EVAL` and the keys `ppm:*`; without, no token is refreshed, the API answers 401 and the log says why. The provider now has 10 seconds to answer at its token endpoint, at sign-in too. Replicas of the old version do not take the lock, so the old fault can

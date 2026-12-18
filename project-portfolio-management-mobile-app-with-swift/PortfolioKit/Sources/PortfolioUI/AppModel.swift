@@ -59,7 +59,7 @@ public struct AppEnvironment: Sendable {
     }
 
     /// The stub service at a loopback address, in memory, starting at `start`.
-    public static func stub(start: StubStart) -> AppEnvironment {
+    public static func stub(start: StubStart, refusesMovesLate: Bool = false) -> AppEnvironment {
         let store = InMemoryStore()
         let settings: ServerSettings? =
             switch start {
@@ -68,7 +68,9 @@ public struct AppEnvironment: Sendable {
             case .server: nil
             }
         if let settings { try? StoredValue<ServerSettings>(store: store, key: AppModel.settingsKey).save(settings) }
-        return AppEnvironment(transport: StubTransport(), store: store, isStub: true)
+        let service = StubService(refusesMovesLate: refusesMovesLate)
+        if refusesMovesLate { service.refusesHeldMoveWhenTold() }
+        return AppEnvironment(transport: StubTransport(service: service), store: store, isStub: true)
     }
 
     public static let stubURL = URL(string: "http://127.0.0.1:5150")!

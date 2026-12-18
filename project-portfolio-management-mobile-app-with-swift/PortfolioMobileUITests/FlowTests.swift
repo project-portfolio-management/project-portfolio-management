@@ -2,6 +2,7 @@
 // server and sign-in screens as far as a development address goes (the browser sign-in needs a real provider).
 
 import XCTest
+import notify
 
 final class FlowTests: XCTestCase {
     override func setUp() {
@@ -99,6 +100,34 @@ final class FlowTests: XCTestCase {
             save.tap()
             waitUntilInReach(refusal)
         }
+    }
+
+    /// MA-3: a move refused after its sheet was closed is said on the plan, which is longer than the screen here.
+    @MainActor func testAMoveRefusedAfterItsSheetIsClosedIsBroughtIntoView() throws {
+        let app = launchStub(
+            start: "-stub-refuse-moves-late", textSize: "UICTContentSizeCategoryAccessibilityXXXL")
+        let harbour = app.buttons["plan-row-\(Fixture.harbour)"]
+        XCTAssertTrue(harbour.waitForExistence(timeout: 10))
+        harbour.tap()
+        let task = app.buttons["task-row-\(Fixture.surveyTask)"]
+        XCTAssertTrue(task.waitForExistence(timeout: 10))
+        reveal(task, in: app)
+        task.tap()
+        let inReview = app.buttons["move-in_review"]
+        XCTAssertTrue(inReview.waitForExistence(timeout: 10))
+        reveal(inReview, in: app)
+        inReview.tap()
+        app.buttons["move-cancel"].tap()
+        waitUntilGone(inReview)
+
+        let refusal = app.labelled(containing: "Commission the diver survey: WIP limit reached").firstMatch
+        // To the end of the tasks, so that the message, above them, is off the screen unless it is brought into view.
+        let last = app.buttons["task-row-\(Fixture.leadTask)"]
+        for _ in 1...2 { reveal(last, in: app); app.swipeUp(velocity: .slow) }
+        XCTAssertFalse(refusal.exists, "the stub answers a move only when told")
+        notify_post("io.github.projectportfoliomanagement.stub.refuse-now")
+        waitUntilInReach(refusal)
+        XCTAssertTrue(task.label.contains("Status: To do"), task.label)
     }
 
     @MainActor func testSearch() throws {

@@ -121,6 +121,25 @@ import Testing
         #expect(model.moving == nil)
     }
 
+    /// AG-29: the refusal names its task, so that the sheet of another does not say it, or forget it.
+    @Test func aRefusalBelongsToItsTask() async throws {
+        let stub = StubTransport(service: StubService(refusesMovesLate: true))
+        let model = PlanViewModel(ref: PlanRef(pid: StubFixtures.harbourPID, name: "Harbour"), app: readyApp(stub))
+        await model.load()
+        guard case .loaded(let content) = model.state else { Issue.record("not loaded"); return }
+        let move = Task { await model.move(content.tasks[0], to: .done) }
+        while await stub.service.received.last?.method != .patch { await Task.yield() }
+        #expect(model.refused == nil)
+        await stub.service.refuseHeldMove()
+        #expect(await move.value == false)
+        #expect(model.refused == content.tasks[0])
+        model.forgetRefusal(of: content.tasks[1])
+        #expect(model.moveError != nil)
+        model.forgetRefusal(of: content.tasks[0])
+        #expect(model.moveError == nil)
+        #expect(model.refused == nil)
+    }
+
     @Test func aMoveWithNoNetworkLeavesTheTaskAsItWas() async {
         let stub = StubTransport()
         let transport = ScriptedTransport { request in

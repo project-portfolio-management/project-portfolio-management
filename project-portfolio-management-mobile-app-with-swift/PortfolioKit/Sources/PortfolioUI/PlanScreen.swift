@@ -8,7 +8,9 @@ import SwiftUI
 struct PlanScreen: View {
     let app: AppModel
     @State private var model: PlanViewModel
+    /// The task whose sheet is open.
     @State private var moving: PlanTask?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     init(ref: PlanRef, app: AppModel) {
         self.app = app
@@ -16,6 +18,7 @@ struct PlanScreen: View {
     }
 
     var body: some View {
+        ScrollViewReader { scroller in
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {
                 switch model.state {
@@ -26,18 +29,36 @@ struct PlanScreen: View {
                 case .loaded(let content):
                     details(content.plan)
                     children(content.children)
+                    refusal
                     tasks(content.tasks, truncated: content.truncated)
                 }
             }
             .padding()
             .frame(maxWidth: .infinity, alignment: .leading)
         }
+        // Cancel works while a move is being sent, so its refusal can come with no sheet to say it in.
+        .onChange(of: model.moveRefusals) { scroller.bring("refusal", animated: !reduceMotion) }
+        .onChange(of: moving) { closed, open in
+            guard open == nil, let closed else { return }
+            model.forgetRefusal(of: closed)
+            if model.refused != nil { scroller.bring("refusal", animated: !reduceMotion) }
+        }
+        }
         .navigationTitle(model.ref.name)
         .inlineTitle()
         .task { await model.load() }
         .refreshable { await model.load() }
         .sheet(item: $moving) { task in
-            MoveTaskSheet(task: task, model: model) { moving = nil }
+            // A move that ends after its sheet was closed must not close the sheet of another task.
+            MoveTaskSheet(task: task, model: model) { if moving?.pid == task.pid { moving = nil } }
+        }
+    }
+
+    /// MA-3: why a task was not moved, when its sheet is no longer there to say it.
+    @ViewBuilder private var refusal: some View {
+        if moving == nil, let task = model.refused, let error = model.moveError {
+            LilyAlert(kind: .error, heading: Copy.moveFailed.text, message: "\(task.title): \(error.message)")
+                .id("refusal")
         }
     }
 
@@ -139,7 +160,7 @@ struct MoveTaskSheet: View {
         NavigationStack {
             ScrollViewReader { scroller in
             List {
-                if let error = model.moveError {
+                if model.refused?.pid == task.pid, let error = model.moveError {
                     Section { LilyAlert(kind: .error, heading: Copy.moveFailed.text, message: error.message) }
                         .id("failure")
                 }
@@ -182,6 +203,6 @@ struct MoveTaskSheet: View {
                 }
             }
         }
-        .onAppear { model.moveError = nil }
+        .onAppear { model.forgetRefusal(of: task) }
     }
 }

@@ -7,6 +7,7 @@ enum Fixture {
     static let quay = "00000000-0000-4000-8000-000000000002"
     static let surveyTask = "10000000-0000-4000-8000-000000000001"
     static let tenderTask = "10000000-0000-4000-8000-000000000002"
+    static let leadTask = "10000000-0000-4000-8000-000000000005"
 }
 
 extension XCTestCase {

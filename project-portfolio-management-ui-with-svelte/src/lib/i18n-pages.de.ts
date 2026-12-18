@@ -9509,6 +9509,8 @@ export const PAGES_DE: Record<PageKey, string> = {
     "Angelegte Verknüpfungen: {n}; schon vorhanden: {m}.",
   "p.mspdi_batch.links_unresolved":
     "Verknüpfungen nach außerhalb der Dateien oder zu einer fehlenden Aufgabe, nicht angelegt: {n}.",
+  "p.mspdi_batch.not_finished":
+    "Die Projekte wurden gespeichert, aber die Verknüpfungen zwischen den Dateien wurden nicht angelegt. Importieren Sie erneut, um abzuschließen: Vorhandene Pläne werden aktualisiert, nicht verdoppelt.",
   "p.mspdi_batch.links_after_failure":
     "Es wurden keine Verknüpfungen zwischen den Dateien angelegt, weil ein Projekt fehlgeschlagen ist.",
   "p.mspdi_batch.not_offered":

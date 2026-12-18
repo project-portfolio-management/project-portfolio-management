@@ -5235,7 +5235,8 @@ code as read.
   The same within the job: a project whose import, field values or costs fail after its plan was made is listed as failed without the plan's pid, and
   "ask again once it is fixed" makes another.
   **Acceptance:** the failure says what was saved, or a second try makes nothing twice, with a test.
-  Done 2026-12-18: the answer names the plans, and the web page sends the next try into them. Another client that ignores the answer can still make them twice.
+  Done 2026-12-18: the answer names the plans, and the web page sends the next try into them, a mended file too. They can still be made twice
+  when the answer is lost, the page is left, or a client ignores it.
 - [ ] **AU-113 (S, service) — A merge removes a plan that other plans are linked to** (found by AU-111's review; read, not reproduced). A
   delete of the same plan answers `409`; the merge leaves the link pointing into a deleted plan. **Acceptance:** refused, or the links move, with a
   test. What moves belongs to AU-64, which waits for the owner.

@@ -17,7 +17,7 @@
   import { PpmClient, mspdiReport, type MspdiBatchAnswer, type MspdiBatchProject } from "#lib/api/ppm.js";
   import { keepPlan, PlanRepository, type PlanList } from "#lib/api/plans.js";
   import PlanListNote from "#lib/components/PlanListNote.svelte";
-  import { batchSummaryText, unmappedGroups } from "#lib/import-view.js";
+  import { batchSummaryText, plansMade, plansMadeByFile, unmappedGroups, type MadePlan } from "#lib/import-view.js";
 
   const ppm = PpmClient.withFetch();
   const plansRepo = PlanRepository.withFetch();
@@ -33,6 +33,8 @@
   let busy = $state(false);
   // AU-6: counts every change to what would be sent, so an answer for earlier choices is never shown or acted on.
   let revision = 0;
+  // The plans an unfinished import made, by file name: a mended file has to be chosen again (AU-112).
+  let made: Map<string, MadePlan> = new Map();
   function changed() {
     revision += 1;
     if (answer?.dry_run) answer = null;
@@ -69,7 +71,9 @@
         return;
       }
     }
-    if (mine === revision) rows = read;
+    if (mine !== revision) return;
+    for (const row of read) if (files.filter((f) => f.name === row.file).length === 1) aimAt(row, made.get(row.file));
+    rows = read;
   }
 
   /** The body, or the first problem to say; nothing is sent while a problem stands. */
@@ -79,7 +83,8 @@
     for (const r of rows) {
       if (r.target === "existing") {
         if (!r.plan) return { problem: t("p.mspdi_batch.choose_plan_first", { file: r.file }) };
-        projects.push({ plan_pid: r.plan, xml: r.xml });
+        // The name is what the other files' links may know it by.
+        projects.push({ plan_pid: r.plan, ...(r.name.trim() ? { name: r.name.trim() } : {}), xml: r.xml });
       } else {
         projects.push(r.name.trim() ? { name: r.name.trim(), xml: r.xml } : { xml: r.xml });
       }
@@ -87,15 +92,12 @@
     return parent ? { projects, parent_pid: parent } : { projects };
   }
 
-  /** After a job that failed, a file that already has a new plan goes into it next time, not into another new one (AU-112). */
-  function aimAtMadePlans(a: MspdiBatchAnswer) {
-    a.projects.forEach((p, i) => {
-      const row = rows[i];
-      if (!row || !p.plan_created || !p.plan_pid) return;
-      keepPlan(plans, { pid: p.plan_pid, name: p.project });
-      row.target = "existing";
-      row.plan = p.plan_pid;
-    });
+  /** Send a file into the plan an unfinished import made for it. The choice is shown, and can be changed. */
+  function aimAt(row: Row, plan: MadePlan | undefined) {
+    if (!plan || row.target !== "new") return;
+    keepPlan(plans, plan);
+    row.target = "existing";
+    row.plan = plan.pid;
   }
 
   async function go(e: SubmitEvent) {
@@ -117,8 +119,15 @@
       const got = await ppm.importMspdiBatch(b, !real);
       if (mine === revision) {
         answer = got;
-        if (real && (got.failed_at !== null || got.job_error)) aimAtMadePlans(got);
-        if (got.job_error) error = t("p.mspdi_batch.could_not");
+        if (real) {
+          const now = plansMade(got);
+          const files = rows.map((r) => r.file);
+          const byFile = plansMadeByFile(files, now);
+          // Finished: nothing is remembered. Not finished: a plan of an earlier try stays remembered beside the new ones.
+          made = got.failed_at === null && !got.job_error ? new Map() : new Map([...made, ...byFile]);
+          rows.forEach((row, i) => aimAt(row, now[i]));
+        }
+        if (got.job_error) error = t("p.mspdi_batch.not_finished");
       }
     } catch (err) {
       if (mine !== revision) return;
@@ -216,7 +225,7 @@
     {#if answer.dry_run}
       <p>{t("p.mspdi_batch.links_would", { n: formatInteger(answer.cross_project_links.would_create ?? 0) })}</p>
     {:else if answer.job_error}
-      <p>{t("p.mspdi_batch.links_made", { n: formatInteger(0), m: formatInteger(0) })}</p>
+      <p>{t("p.mspdi_batch.not_finished")}</p>
     {:else if answer.failed_at !== null}
       <p>{t("p.mspdi_batch.links_after_failure")}</p>
     {:else}

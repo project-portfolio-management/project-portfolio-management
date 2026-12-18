@@ -9014,6 +9014,8 @@ export const PAGES_KO: Record<PageKey, string> = {
   "p.mspdi_batch.links_made": "만든 연결: {n}; 이미 있음: {m}.",
   "p.mspdi_batch.links_unresolved":
     "파일 밖이나 없는 작업을 가리켜 만들지 않은 연결: {n}.",
+  "p.mspdi_batch.not_finished":
+    "프로젝트는 저장되었지만 파일 간 연결은 만들지 못했습니다. 마치려면 다시 가져오세요: 기존 계획은 갱신되며 중복되지 않습니다.",
   "p.mspdi_batch.links_after_failure":
     "프로젝트가 실패해 파일 간 연결을 만들지 않았습니다.",
   "p.mspdi_batch.not_offered":

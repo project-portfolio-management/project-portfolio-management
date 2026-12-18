@@ -1,6 +1,10 @@
 // Tracker import (T-28n): the words for a preview and its report. Pure and tested.
 
-import type { ImportUnmapped, TrackerImportReport } from "#lib/api/ppm.js";
+import type {
+  ImportUnmapped,
+  MspdiBatchAnswer,
+  TrackerImportReport,
+} from "#lib/api/ppm.js";
 import { t, tn } from "./i18n.svelte.js";
 
 export const SOURCE_LABEL = {
@@ -130,4 +134,37 @@ export function actionLabel(report: TrackerImportReport | null): string {
   if (!report) return t("l.import_view.preview_the_import");
   const n = report.tasks_created + report.tasks_updated;
   return t("l.import_view.import", { plural: taskCount(n) });
+}
+
+/** A plan that a batch import made for a file. */
+export type MadePlan = { pid: string; name: string };
+
+/**
+ * The plan each file already has after a batch import that did not finish, by position: the next try goes into it,
+ * not into another new one (AU-112). Empty when everything finished.
+ */
+export function plansMade(a: MspdiBatchAnswer): (MadePlan | undefined)[] {
+  if (a.dry_run || (a.failed_at === null && !a.job_error)) return [];
+  return a.projects.map((p) =>
+    p.plan_created && p.plan_pid
+      ? { pid: p.plan_pid, name: p.project }
+      : undefined,
+  );
+}
+
+/**
+ * The same by file name, for a file that is mended and chosen again. A name chosen twice says nothing about which
+ * file it is, so it is left out.
+ */
+export function plansMadeByFile(
+  files: string[],
+  made: (MadePlan | undefined)[],
+): Map<string, MadePlan> {
+  const out = new Map<string, MadePlan>();
+  files.forEach((file, i) => {
+    const plan = made[i];
+    if (plan && files.indexOf(file) === files.lastIndexOf(file))
+      out.set(file, plan);
+  });
+  return out;
 }

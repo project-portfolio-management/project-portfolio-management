@@ -9234,6 +9234,8 @@ export const PAGES_VI: Record<PageKey, string> = {
   "p.mspdi_batch.links_made": "Liên kết đã tạo: {n}; đã có sẵn: {m}.",
   "p.mspdi_batch.links_unresolved":
     "Liên kết trỏ ra ngoài các tệp hoặc đến công việc không có, không được tạo: {n}.",
+  "p.mspdi_batch.not_finished":
+    "Các dự án đã được lưu, nhưng liên kết giữa các tệp chưa được tạo. Hãy nhập lại để hoàn tất: các kế hoạch đã có được cập nhật, không bị nhân đôi.",
   "p.mspdi_batch.links_after_failure":
     "Không tạo liên kết nào giữa các tệp, vì một dự án thất bại.",
   "p.mspdi_batch.not_offered":

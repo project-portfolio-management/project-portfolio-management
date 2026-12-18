@@ -9341,6 +9341,8 @@ export const PAGES_ID: Record<PageKey, string> = {
   "p.mspdi_batch.links_made": "Tautan dibuat: {n}; sudah ada: {m}.",
   "p.mspdi_batch.links_unresolved":
     "Tautan yang menunjuk ke luar berkas atau ke tugas yang tidak ada, tidak dibuat: {n}.",
+  "p.mspdi_batch.not_finished":
+    "Proyek tersimpan, tetapi tautan antarberkas tidak dibuat. Impor lagi untuk menyelesaikan: rencana yang ada diperbarui, tidak diduplikasi.",
   "p.mspdi_batch.links_after_failure":
     "Tidak ada tautan antarberkas yang dibuat, karena sebuah proyek gagal.",
   "p.mspdi_batch.not_offered":

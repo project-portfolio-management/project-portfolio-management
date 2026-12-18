@@ -415,7 +415,7 @@ async fn store_terms(
     b: &BatchBody,
     terms: &[Terms],
     dry_run: bool,
-) -> Result<Vec<Value>> {
+) -> Vec<Value> {
     let effective = b
         .rates_effective_from
         .unwrap_or_else(crate::tz::deployment_today);
@@ -519,7 +519,7 @@ async fn store_terms(
         }
         out.push(json!({ "resource": t.name, "parts": parts }));
     }
-    Ok(out)
+    out
 }
 
 /// Store each task's fixed cost from one imported file. Costs that follow from rates and work (a resource's or an
@@ -751,14 +751,7 @@ async fn batch(
     let terms_report = if !dry_run && (failed.is_some() || job_error.is_some()) {
         Vec::new()
     } else {
-        match store_terms(&ctx, &caller, &b, &terms, dry_run).await {
-            Ok(report) => report,
-            Err(e) if dry_run => return Err(e),
-            Err(e) => {
-                job_error = Some(message_of(&e));
-                Vec::new()
-            }
-        }
+        store_terms(&ctx, &caller, &b, &terms, dry_run).await
     };
     format::json(json!({
         "dry_run": dry_run,

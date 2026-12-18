@@ -9320,6 +9320,8 @@ export const PAGES_CY: Record<PageKey, string> = {
   "p.mspdi_batch.links_made": "Cysylltiadau a wnaed: {n}; eisoes yno: {m}.",
   "p.mspdi_batch.links_unresolved":
     "Cysylltiadau sy'n pwyntio y tu allan i'r ffeiliau neu at dasg goll, heb eu gwneud: {n}.",
+  "p.mspdi_batch.not_finished":
+    "Cadwyd y prosiectau, ond ni wnaed y cysylltiadau rhwng y ffeiliau. Mewnforiwch eto i orffen: mae cynlluniau sy'n bodoli yn cael eu diweddaru, nid eu dyblygu.",
   "p.mspdi_batch.links_after_failure":
     "Ni wnaed cysylltiadau rhwng y ffeiliau, oherwydd methodd prosiect.",
   "p.mspdi_batch.not_offered":

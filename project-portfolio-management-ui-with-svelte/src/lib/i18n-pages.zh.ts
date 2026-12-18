@@ -8447,6 +8447,8 @@ export const PAGES_ZH: Record<PageKey, string> = {
   "p.mspdi_batch.links_made": "已创建链接：{n}；已存在：{m}。",
   "p.mspdi_batch.links_unresolved":
     "指向文件之外或缺失任务的链接，未创建：{n}。",
+  "p.mspdi_batch.not_finished":
+    "项目已保存，但未创建文件之间的链接。请再次导入以完成：已有计划会被更新，不会重复。",
   "p.mspdi_batch.links_after_failure":
     "由于某个项目失败，未创建文件之间的链接。",
   "p.mspdi_batch.not_offered":

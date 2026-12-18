@@ -1,7 +1,12 @@
 import { describe, expect, it } from "vitest";
-import type { TrackerImportReport } from "../../src/lib/api/ppm";
+import type {
+  MspdiBatchAnswer,
+  TrackerImportReport,
+} from "../../src/lib/api/ppm";
 import {
   actionLabel,
+  plansMade,
+  plansMadeByFile,
   summaryText,
   unmappedGroups,
 } from "../../src/lib/import-view";
@@ -150,5 +155,62 @@ describe("batchSummaryText", () => {
     expect(batchSummaryText(raw, mspdiReport(raw))).toBe(
       "Would create 0 tasks and update 2.",
     );
+  });
+});
+
+describe("the plans an unfinished batch import made (AU-112)", () => {
+  const answer = (over: Partial<MspdiBatchAnswer>): MspdiBatchAnswer => ({
+    dry_run: false,
+    projects: [
+      {
+        project: "One",
+        outcome: "imported",
+        plan_pid: "a",
+        plan_created: true,
+      },
+      {
+        project: "Two",
+        outcome: "imported",
+        plan_pid: "b",
+        plan_created: false,
+      },
+      {
+        project: "Three",
+        outcome: "failed",
+        plan_pid: "c",
+        plan_created: true,
+      },
+      { project: "Four", outcome: "not_attempted" },
+    ],
+    failed_at: 2,
+    resource_pool: [],
+    cross_project_links: {},
+    ...over,
+  });
+  const one = { pid: "a", name: "One" };
+  const three = { pid: "c", name: "Three" };
+
+  it("names the new plans by position, of a failed project too", () => {
+    const made = [one, undefined, three, undefined];
+    expect(plansMade(answer({}))).toEqual(made);
+    expect(
+      plansMade(answer({ failed_at: null, job_error: "not finished" })),
+    ).toEqual(made);
+  });
+  it("names none after a preview or a finished import", () => {
+    expect(plansMade(answer({ dry_run: true }))).toEqual([]);
+    expect(plansMade(answer({ failed_at: null, job_error: null }))).toEqual([]);
+  });
+  it("goes by file name, but not for a name chosen twice", () => {
+    const made = plansMade(answer({}));
+    expect([
+      ...plansMadeByFile(["1.xml", "2.xml", "3.xml", "4.xml"], made),
+    ]).toEqual([
+      ["1.xml", one],
+      ["3.xml", three],
+    ]);
+    expect([
+      ...plansMadeByFile(["1.xml", "2.xml", "1.xml", "4.xml"], made),
+    ]).toEqual([]);
   });
 });

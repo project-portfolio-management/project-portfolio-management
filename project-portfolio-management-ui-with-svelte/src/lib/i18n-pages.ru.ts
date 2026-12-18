@@ -9519,6 +9519,8 @@ export const PAGES_RU: Record<PageKey, string> &
   "p.mspdi_batch.links_made": "Создано связей: {n}; уже были: {m}.",
   "p.mspdi_batch.links_unresolved":
     "Связи, ведущие за пределы файлов или к отсутствующей задаче, не созданы: {n}.",
+  "p.mspdi_batch.not_finished":
+    "Проекты сохранены, но связи между файлами не созданы. Импортируйте снова, чтобы завершить: существующие планы обновляются, а не дублируются.",
   "p.mspdi_batch.links_after_failure":
     "Связи между файлами не созданы, потому что проект не удался.",
   "p.mspdi_batch.not_offered":

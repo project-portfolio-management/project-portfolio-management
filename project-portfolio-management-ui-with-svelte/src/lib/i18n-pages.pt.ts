@@ -9410,6 +9410,8 @@ export const PAGES_PT: Record<PageKey, string> = {
   "p.mspdi_batch.links_made": "Ligações criadas: {n}; já existentes: {m}.",
   "p.mspdi_batch.links_unresolved":
     "Ligações para fora dos ficheiros ou para uma tarefa em falta, não criadas: {n}.",
+  "p.mspdi_batch.not_finished":
+    "Os projetos foram guardados, mas as ligações entre os ficheiros não foram criadas. Importe de novo para concluir: os planos que existem são atualizados, não duplicados.",
   "p.mspdi_batch.links_after_failure":
     "Não foi criada nenhuma ligação entre os ficheiros, porque um projeto falhou.",
   "p.mspdi_batch.not_offered":

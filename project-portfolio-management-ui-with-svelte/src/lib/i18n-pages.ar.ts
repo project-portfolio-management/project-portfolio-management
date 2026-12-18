@@ -8811,6 +8811,8 @@ export const PAGES_AR: Record<PageKey, string> = {
   "p.mspdi_batch.links_made": "روابط أُنشئت: {n}؛ موجودة من قبل: {m}.",
   "p.mspdi_batch.links_unresolved":
     "روابط تشير إلى خارج الملفات أو إلى مهمة مفقودة، لم تُنشأ: {n}.",
+  "p.mspdi_batch.not_finished":
+    "حُفظت المشاريع، لكن لم تُنشأ الروابط بين الملفات. استورد مرة أخرى لإكمال العملية: تُحدَّث الخطط الموجودة ولا تُكرَّر.",
   "p.mspdi_batch.links_after_failure":
     "لم تُنشأ روابط بين الملفات لأن مشروعًا فشل.",
   "p.mspdi_batch.not_offered":

@@ -76,7 +76,10 @@ const answer = (dry: boolean, fail = false) => ({
       : { created: 1, already_present: 0, unresolved: [] },
 });
 
-async function stub(page: Page, opts: { fail?: boolean } = {}) {
+async function stub(
+  page: Page,
+  opts: { fail?: boolean; unfinished?: boolean } = {},
+) {
   const sent: Array<{
     dry: string | null;
     body: { projects: Array<Record<string, string>>; parent_pid?: string };
@@ -87,7 +90,10 @@ async function stub(page: Page, opts: { fail?: boolean } = {}) {
     const dry = url.searchParams.get("dry_run");
     sent.push({ dry, body: route.request().postDataJSON() });
     return route.fulfill({
-      json: answer(dry === "true", opts.fail && dry === "false"),
+      json: {
+        ...answer(dry === "true", opts.fail && dry === "false"),
+        job_error: opts.unfinished && dry === "false" ? "service text" : null,
+      },
     });
   });
   return sent;
@@ -267,6 +273,45 @@ test("a failed project is said in the page's words, and the rest are not attempt
     "99999999-9999-4999-8999-999999999999",
     undefined,
   ]);
+  // The mended file is chosen again, and still goes into that plan.
+  await page
+    .getByLabel("Files (MS Project XML, at most ten)")
+    .setInputFiles(files);
+  await expect(
+    page.getByRole("group", { name: "alpha.xml" }).getByLabel("Into"),
+  ).toHaveValue("existing");
+  await page.getByRole("button", { name: "Preview the import" }).click();
+  await expect.poll(() => sent.length).toBe(4);
+  expect(sent[3]?.body.projects.map((p) => p.plan_pid)).toEqual([
+    "99999999-9999-4999-8999-999999999999",
+    undefined,
+  ]);
+});
+
+test("projects saved by a job that could not finish are said to be saved", async ({
+  page,
+}) => {
+  const sent = await stub(page, { unfinished: true });
+  await page.goto("/en-001/mspdi-import");
+  await settle(page);
+  await page
+    .getByLabel("Files (MS Project XML, at most ten)")
+    .setInputFiles(files);
+  await page.getByRole("button", { name: "Preview the import" }).click();
+  await page.getByRole("button", { name: "Import", exact: true }).click();
+  await page
+    .getByRole("alertdialog")
+    .getByRole("button", { name: "OK" })
+    .click();
+  await expect(page.getByRole("alert")).toHaveText(
+    "The projects were saved, but the links between the files were not made. Import again to finish: plans that exist are updated, not duplicated.",
+  );
+  await expect(page.getByText("service text")).toHaveCount(0);
+  await page.getByRole("button", { name: "Preview the import" }).click();
+  await expect.poll(() => sent.length).toBe(3);
+  expect(sent[2]?.body.projects[0]?.plan_pid).toBe(
+    "99999999-9999-4999-8999-999999999999",
+  );
 });
 
 test("more than ten files are refused before anything is read; /jobs links here", async ({

@@ -8862,6 +8862,8 @@ export const PAGES_HI: Record<PageKey, string> = {
   "p.mspdi_batch.links_made": "बने लिंक: {n}; पहले से मौजूद: {m}।",
   "p.mspdi_batch.links_unresolved":
     "फ़ाइलों के बाहर या लापता कार्य की ओर इशारा करते लिंक, नहीं बने: {n}।",
+  "p.mspdi_batch.not_finished":
+    "परियोजनाएँ सहेजी गईं, लेकिन फ़ाइलों के बीच लिंक नहीं बने। पूरा करने के लिए फिर आयात करें: मौजूदा योजनाएँ अद्यतन होती हैं, दोहराई नहीं जातीं।",
   "p.mspdi_batch.links_after_failure":
     "एक परियोजना विफल होने के कारण फ़ाइलों के बीच कोई लिंक नहीं बना।",
   "p.mspdi_batch.not_offered":

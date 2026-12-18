@@ -9159,6 +9159,8 @@ export const PAGES_JA: Record<PageKey, string> = {
   "p.mspdi_batch.links_made": "作成したリンク：{n}、既存：{m}。",
   "p.mspdi_batch.links_unresolved":
     "ファイルの外や存在しないタスクを指すため作成されないリンク：{n}。",
+  "p.mspdi_batch.not_finished":
+    "プロジェクトは保存されましたが、ファイル間のリンクは作成されませんでした。完了するには再度インポートしてください：既存の計画は更新され、重複しません。",
   "p.mspdi_batch.links_after_failure":
     "プロジェクトが失敗したため、ファイル間のリンクは作成されませんでした。",
   "p.mspdi_batch.not_offered":

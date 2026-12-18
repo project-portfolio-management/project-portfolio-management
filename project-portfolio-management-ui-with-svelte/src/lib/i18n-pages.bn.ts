@@ -8971,6 +8971,8 @@ export const PAGES_BN: Record<PageKey, string> = {
   "p.mspdi_batch.links_made": "তৈরি হওয়া সংযোগ: {n}; আগে থেকেই আছে: {m}।",
   "p.mspdi_batch.links_unresolved":
     "ফাইলের বাইরে বা অনুপস্থিত কাজের দিকে নির্দেশ করা সংযোগ, তৈরি হয়নি: {n}।",
+  "p.mspdi_batch.not_finished":
+    "প্রকল্পগুলো সংরক্ষিত হয়েছে, কিন্তু ফাইলগুলোর মধ্যে সংযোগ তৈরি হয়নি। শেষ করতে আবার আমদানি করুন: বিদ্যমান পরিকল্পনা হালনাগাদ হয়, সদৃশ হয় না।",
   "p.mspdi_batch.links_after_failure":
     "একটি প্রকল্প ব্যর্থ হওয়ায় ফাইলগুলোর মধ্যে কোনো সংযোগ তৈরি হয়নি।",
   "p.mspdi_batch.not_offered":

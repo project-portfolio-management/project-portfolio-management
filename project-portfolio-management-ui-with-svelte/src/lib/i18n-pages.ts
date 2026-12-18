@@ -9100,6 +9100,8 @@ export const PAGES_EN = {
   "p.mspdi_batch.links_made": "Links made: {n}; already there: {m}.",
   "p.mspdi_batch.links_unresolved":
     "Links that point outside the files or to a missing task, not made: {n}.",
+  "p.mspdi_batch.not_finished":
+    "The projects were saved, but the links between the files were not made. Import again to finish: plans that exist are updated, not duplicated.",
   "p.mspdi_batch.links_after_failure":
     "No links between the files were made, because a project failed.",
   "p.mspdi_batch.not_offered":

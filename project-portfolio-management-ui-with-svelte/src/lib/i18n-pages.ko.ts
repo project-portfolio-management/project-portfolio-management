@@ -6319,7 +6319,7 @@ export const PAGES_KO: Record<PageKey, string> = {
     "접근 권한 검토는 재인증을 위해 사람들이 부여된 것으로 기록한 접근 권한을 나열합니다. 비상 접근은 다른 방법이 없을 때 제한된 시간 동안 비공개 계획을 열어 줍니다. 모든 사용은 기록되고 감사됩니다.",
   "p.access.review_heading": "접근 권한 검토",
   "p.access.review_intro":
-    "접근 원장에 부여된 것으로 기록되어 있고 이후 취소되지 않은 접근 권한을 오래된 순으로 보여 주며, 부여한 사람과 시점을 함께 표시합니다. 로그인 서비스가 실제로 적용하는 내용이 아니라 사람들이 기록한 내용을 보여 주므로 둘을 비교하십시오. 관리자 전용이며, 조회할 때마다 감사 추적에 기록되므로 요청할 때만 검토 결과를 읽어 옵니다.",
+    "접근 원장에 부여된 것으로 기록되어 있고 이후 취소되지 않은 접근 권한을 검토된 지 오래된 순으로 보여 주며, 부여한 사람과 시점을 함께 표시합니다. 로그인 서비스가 실제로 적용하는 내용이 아니라 사람들이 기록한 내용을 보여 주므로 둘을 비교하십시오. 관리자 전용이며, 조회할 때마다 감사 추적에 기록되므로 요청할 때만 검토 결과를 읽어 옵니다.",
   "p.access.f_review_plan":
     "계획 ID(읽을 수 있는 모든 계획을 보려면 비워 두십시오)",
   "p.access.f_review_days": "경과 달력일이 이 값 이상이면 검토 대상",
@@ -6334,7 +6334,7 @@ export const PAGES_KO: Record<PageKey, string> = {
     "경과 기간은 권한이 기록된 날부터 배포 환경의 오늘까지의 달력일로 셉니다.",
   "p.access.download_review":
     "검토 결과를 스프레드시트로 내려받기(유지 또는 취소 결정을 적을 열 포함)",
-  "p.access.review_caption": "현재 유효한 접근 권한(오래된 순)",
+  "p.access.review_caption": "현재 유효한 접근 권한(검토된 지 오래된 순)",
   "p.access.review_empty":
     "읽을 수 있는 계획에는 부여된 것으로 기록된 유효한 접근 권한이 없습니다.",
   "p.access.col_person": "사람",
@@ -6345,6 +6345,20 @@ export const PAGES_KO: Record<PageKey, string> = {
   "p.access.col_age": "경과 달력일",
   "p.access.col_review": "검토",
   "p.access.col_note": "메모",
+  "p.access.col_confirmed": "마지막 확인",
+  "p.access.confirmed_by": "{date}, {who} (경과 일수: {days})",
+  "p.access.never_confirmed": "확인된 적 없음",
+  "p.access.confirm": "확인",
+  "p.access.confirm_for": "확인: {plan}에서 {person}의 {access}",
+  "p.access.confirm_note":
+    "확인하면 접근 권한을 검토하고 유지했다는 사실이 사용자 이름과 오늘 날짜로 기록됩니다. 이 작업은 감사되며 취소할 수 없습니다. 검토 대상 여부와 목록 순서는 마지막 확인 이후, 확인된 적이 없으면 부여 이후 지난 일수로 정해집니다.",
+  "p.access.confirmed_notice":
+    "확인됨: {person}의 {plan} {access} 권한이 유지됩니다.",
+  "p.access.could_not_confirm": "확인을 기록하지 못했습니다.",
+  "p.access.refused_confirm_forbidden":
+    "확인되지 않음: 관리자만 접근 권한을 확인할 수 있으며, 자신의 권한은 확인할 수 없습니다.",
+  "p.access.refused_confirm_conflict":
+    "확인되지 않음: 해당 접근 권한은 더 이상 유효하지 않습니다. 목록을 다시 읽었습니다.",
   "p.access.due": "검토 대상",
   "p.access.not_due": "아직 검토 대상 아님",
   "p.access.plan_unnamed": "계획 {id}… (이름 표시 안 됨)",

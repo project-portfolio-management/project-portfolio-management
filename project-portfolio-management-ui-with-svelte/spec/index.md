@@ -1980,11 +1980,17 @@ sentences; the page only wires them.
   opening the page, because the service audits every read. The page says it is for administrators only, that each
   reading is recorded in the audit trail, and that it lists what people recorded in the access ledger, not what the
   sign-in service enforces. It shows the date (the deployment's today), how many grants stand and how many are due,
-  then a table oldest first (person, access, plan named by `GET /api/plans/{pid}` or the start of its id, granted on,
-  granted by, age in calendar days, due for review in words and a shape ⚑, note). The table offers no export of its
+  then a table longest unreviewed first (person, access, plan named by `GET /api/plans/{pid}` or the start of its id, granted on,
+  granted by, age in calendar days, last confirmed, due for review in words and a shape ⚑, note, Confirm). The table offers no export of its
   own: the recertification artefact is the service's spreadsheet (`?format=csv`, a link through the proxy, formulas
   defused, with an empty keep or revoke decision column), whose read is audited like the page's. The service's
   English `note` is not shown; the page says the same in the catalogue's words.
+- **Confirming access (RE-22, AG-7).** Each grant shows when and by whom it was last confirmed and the days since, or that it
+  never was, and has a "Confirm" button: `POST /api/access-review/confirmations` with the plan, the person and the access. The
+  page says first that a confirmation carries the reader's name, is audited and cannot be undone. Afterwards it reads the same
+  review again (one more audited read), because what is due and the order are the service's to say, and moves focus to the
+  outcome above the table. A 403 (not an administrator, or the reader's own access), a 404 and a 409 (the access no longer
+  stands; the review is read again) say the catalogue's sentences. Not offered: a note, or confirming several at once.
 - **Emergency access (RG-10).** Before the form, a bordered note (`role="note"`) says that every use is recorded and
   audited (opening, with who, the plan, the reason, the length and the person named; and every request the access
   alone lets through), that the person named is told at once and that the plan is not opened if they cannot be, that

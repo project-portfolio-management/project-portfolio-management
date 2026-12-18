@@ -6516,7 +6516,7 @@ export const PAGES_CY: Record<PageKey, string> = {
     "Mae'r adolygiad mynediad yn rhestru'r mynediad a gofnododd pobl fel un a roddwyd, i'w ailardystio. Mae mynediad brys yn agor cynllun preifat i chi am gyfnod cyfyngedig pan nad oes ffordd arall; caiff pob defnydd ei gofnodi a'i archwilio.",
   "p.access.review_heading": "Adolygiad mynediad",
   "p.access.review_intro":
-    "Y mynediad a gofnodwyd fel un a roddwyd yn y cofrestr mynediad ac nas tynnwyd yn ôl ers hynny, yr hynaf yn gyntaf, gyda phwy a'i rhoddodd a phryd. Mae'n dangos beth a gofnododd pobl, nid yr hyn y mae'r gwasanaeth mewngofnodi yn ei orfodi: cymharwch y ddau. I weinyddwyr yn unig; caiff pob darlleniad ei gofnodi yn y trywydd archwilio, felly dim ond pan fyddwch yn gofyn y caiff yr adolygiad ei ddarllen.",
+    "Y mynediad a gofnodwyd fel un a roddwyd yn y cofrestr mynediad ac nas tynnwyd yn ôl ers hynny, yr hiraf heb ei adolygu yn gyntaf, gyda phwy a'i rhoddodd a phryd. Mae'n dangos beth a gofnododd pobl, nid yr hyn y mae'r gwasanaeth mewngofnodi yn ei orfodi: cymharwch y ddau. I weinyddwyr yn unig; caiff pob darlleniad ei gofnodi yn y trywydd archwilio, felly dim ond pan fyddwch yn gofyn y caiff yr adolygiad ei ddarllen.",
   "p.access.f_review_plan":
     "Dynodydd y cynllun (gadewch yn wag ar gyfer pob cynllun y gallwch ei ddarllen)",
   "p.access.f_review_days":
@@ -6533,7 +6533,8 @@ export const PAGES_CY: Record<PageKey, string> = {
     "Caiff oed ei gyfrif mewn dyddiau calendr o'r diwrnod y cofnodwyd y mynediad hyd at heddiw'r gosodiad.",
   "p.access.download_review":
     "Lawrlwytho'r adolygiad fel taenlen, gyda cholofn ar gyfer eich penderfyniadau cadw neu dynnu'n ôl",
-  "p.access.review_caption": "Mynediad sy'n sefyll heddiw, yr hynaf yn gyntaf",
+  "p.access.review_caption":
+    "Mynediad sy'n sefyll heddiw, yr hiraf heb ei adolygu yn gyntaf",
   "p.access.review_empty":
     "Nid oes mynediad a gofnodwyd fel un a roddwyd yn sefyll yn y cynlluniau y gallwch eu darllen.",
   "p.access.col_person": "Person",
@@ -6544,6 +6545,20 @@ export const PAGES_CY: Record<PageKey, string> = {
   "p.access.col_age": "Oed mewn dyddiau calendr",
   "p.access.col_review": "Adolygiad",
   "p.access.col_note": "Nodyn",
+  "p.access.col_confirmed": "Cadarnhawyd ddiwethaf",
+  "p.access.confirmed_by": "{date}, gan {who} (dyddiau ers hynny: {days})",
+  "p.access.never_confirmed": "Heb ei gadarnhau erioed",
+  "p.access.confirm": "Cadarnhau",
+  "p.access.confirm_for": "Cadarnhau: {access} i {person} ar {plan}",
+  "p.access.confirm_note":
+    "Mae Cadarnhau yn cofnodi, gyda’ch enw a dyddiad heddiw, eich bod wedi edrych ar fynediad a’i gadw. Caiff ei archwilio ac ni ellir ei ddadwneud. Mae mynediad yn ddyledus, a’r rhestr yn ei threfn, yn ôl y dyddiau ers ei gadarnhau ddiwethaf, neu ers ei roi os na chafodd ei gadarnhau erioed.",
+  "p.access.confirmed_notice":
+    "Cadarnhawyd: mae {person} yn cadw {access} ar {plan}.",
+  "p.access.could_not_confirm": "Methwyd cofnodi’r cadarnhad.",
+  "p.access.refused_confirm_forbidden":
+    "Heb ei gadarnhau: dim ond gweinyddwyr all gadarnhau mynediad, ac ni all neb gadarnhau ei fynediad ei hun.",
+  "p.access.refused_confirm_conflict":
+    "Heb ei gadarnhau: nid yw’r mynediad hwnnw’n sefyll mwyach. Darllenwyd y rhestr eto.",
   "p.access.due": "Angen ei adolygu",
   "p.access.not_due": "Ddim yn ddyledus eto",
   "p.access.plan_unnamed": "Cynllun {id}… (enw heb ei ddangos)",

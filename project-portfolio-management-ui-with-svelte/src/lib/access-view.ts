@@ -132,7 +132,7 @@ export const GRANT_SYMBOL: Record<GrantState, string> = {
 };
 
 /** A step a person takes from this screen. */
-export type AccessStep = "review" | "list" | "open" | "revoke";
+export type AccessStep = "review" | "confirm" | "list" | "open" | "revoke";
 
 /**
  * The catalogue sentence for a refusal of `step`, by HTTP status, or `null` for the general rule. The page checks
@@ -146,6 +146,8 @@ export function accessRefusalKey(
   | "p.access.refused_sign_in"
   | "p.access.refused_review_forbidden"
   | "p.access.refused_review_invalid"
+  | "p.access.refused_confirm_forbidden"
+  | "p.access.refused_confirm_conflict"
   | "p.access.refused_open_forbidden"
   | "p.access.refused_open_not_found"
   | "p.access.refused_open_conflict"
@@ -158,6 +160,12 @@ export function accessRefusalKey(
     if (status === 403) return "p.access.refused_review_forbidden";
     if (status === 400 || status === 422)
       return "p.access.refused_review_invalid";
+    return null;
+  }
+  if (step === "confirm") {
+    if (status === 403) return "p.access.refused_confirm_forbidden";
+    if (status === 404) return "p.access.refused_open_not_found";
+    if (status === 409) return "p.access.refused_confirm_conflict";
     return null;
   }
   if (step === "open") {

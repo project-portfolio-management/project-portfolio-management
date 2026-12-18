@@ -9,6 +9,11 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Added — confirming access on the access review (AG-7, RE-22, 2026-12-18)
+
+- `/security/access` shows when and by whom each grant was last confirmed, and confirms one; the review is then read again. The
+  translations are machine-written and not reviewed. Tested over a stubbed service only.
+
 ### Fixed — a risk's score history that cannot be read says so (AG-8, 2026-12-18)
 
 - It said that the risk could not be saved. The translations are machine-written and not reviewed.

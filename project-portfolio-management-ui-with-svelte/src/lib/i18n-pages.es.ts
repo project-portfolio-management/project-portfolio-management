@@ -6597,7 +6597,7 @@ export const PAGES_ES: Record<PageKey, string> = {
     "La revisión de accesos enumera los accesos que se registraron como concedidos, para la recertificación. El acceso de emergencia le abre un plan privado durante un tiempo limitado cuando no hay otra forma; cada uso se registra y se audita.",
   "p.access.review_heading": "Revisión de accesos",
   "p.access.review_intro":
-    "Los accesos registrados como concedidos en el registro de accesos y no revocados desde entonces, los más antiguos primero, con quién los concedió y cuándo. Muestra lo que se registró, no lo que aplica el servicio de inicio de sesión: compare ambos. Solo para administradores; cada lectura se registra en el registro de auditoría, por eso la revisión solo se lee cuando usted lo pide.",
+    "Los accesos registrados como concedidos en el registro de accesos y no revocados desde entonces, los que llevan más tiempo sin revisar primero, con quién los concedió y cuándo. Muestra lo que se registró, no lo que aplica el servicio de inicio de sesión: compare ambos. Solo para administradores; cada lectura se registra en el registro de auditoría, por eso la revisión solo se lee cuando usted lo pide.",
   "p.access.f_review_plan":
     "Identificador del plan (déjelo en blanco para todos los planes que puede leer)",
   "p.access.f_review_days":
@@ -6614,7 +6614,8 @@ export const PAGES_ES: Record<PageKey, string> = {
     "La antigüedad se cuenta en días naturales desde el día en que se registró el acceso hasta el día de hoy de la instalación.",
   "p.access.download_review":
     "Descargar la revisión como hoja de cálculo, con una columna para sus decisiones de mantener o revocar",
-  "p.access.review_caption": "Accesos vigentes hoy, los más antiguos primero",
+  "p.access.review_caption":
+    "Accesos vigentes hoy, los que llevan más tiempo sin revisar primero",
   "p.access.review_empty":
     "No hay accesos registrados como concedidos vigentes en los planes que puede leer.",
   "p.access.col_person": "Persona",
@@ -6625,6 +6626,20 @@ export const PAGES_ES: Record<PageKey, string> = {
   "p.access.col_age": "Antigüedad en días naturales",
   "p.access.col_review": "Revisión",
   "p.access.col_note": "Nota",
+  "p.access.col_confirmed": "Última confirmación",
+  "p.access.confirmed_by": "{date}, por {who} (días desde entonces: {days})",
+  "p.access.never_confirmed": "Nunca confirmado",
+  "p.access.confirm": "Confirmar",
+  "p.access.confirm_for": "Confirmar: {access} de {person} en {plan}",
+  "p.access.confirm_note":
+    "Confirmar registra, con su nombre y la fecha de hoy, que usted revisó un acceso y lo mantuvo. Queda en el registro de auditoría y no se puede deshacer. Un acceso queda pendiente, y la lista se ordena, según los días desde su última confirmación, o desde que se concedió si nunca se confirmó.",
+  "p.access.confirmed_notice":
+    "Confirmado: {person} mantiene {access} en {plan}.",
+  "p.access.could_not_confirm": "No se pudo registrar la confirmación.",
+  "p.access.refused_confirm_forbidden":
+    "No confirmado: solo los administradores pueden confirmar accesos, y nadie puede confirmar el suyo.",
+  "p.access.refused_confirm_conflict":
+    "No confirmado: ese acceso ya no está vigente. La lista se volvió a leer.",
   "p.access.due": "Pendiente de revisión",
   "p.access.not_due": "Aún no pendiente",
   "p.access.plan_unnamed": "Plan {id}… (nombre no mostrado)",

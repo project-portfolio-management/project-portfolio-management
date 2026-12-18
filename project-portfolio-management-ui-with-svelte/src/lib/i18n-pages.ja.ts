@@ -6422,7 +6422,7 @@ export const PAGES_JA: Record<PageKey, string> = {
     "アクセスレビューは、付与されたと記録されているアクセス権を再認定のために一覧表示します。緊急アクセスは、ほかに方法がない場合に、非公開の計画を一定時間あなたに開放します。使用のたびに記録・監査されます。",
   "p.access.review_heading": "アクセスレビュー",
   "p.access.review_intro":
-    "アクセス台帳に付与済みと記録され、その後取り消されていないアクセス権を、古い順に、付与した人と日時とともに表示します。表示されるのは人が記録した内容であり、サインインサービスが実際に適用している内容ではありません。両者を照合してください。管理者専用です。閲覧のたびに監査証跡へ記録されるため、レビューは要求したときにだけ読み込まれます。",
+    "アクセス台帳に付与済みと記録され、その後取り消されていないアクセス権を、最後のレビューから長い順に、付与した人と日時とともに表示します。表示されるのは人が記録した内容であり、サインインサービスが実際に適用している内容ではありません。両者を照合してください。管理者専用です。閲覧のたびに監査証跡へ記録されるため、レビューは要求したときにだけ読み込まれます。",
   "p.access.f_review_plan": "計画 ID(空欄にすると、閲覧できるすべての計画)",
   "p.access.f_review_days": "この暦日数が経過したらレビュー対象にする",
   "p.access.show_review": "レビューを表示",
@@ -6436,7 +6436,7 @@ export const PAGES_JA: Record<PageKey, string> = {
     "経過日数は、付与が記録された日から、デプロイ環境の今日までの暦日で数えます。",
   "p.access.download_review":
     "レビューをスプレッドシートとしてダウンロード(維持または取り消しの判断を記入する列付き)",
-  "p.access.review_caption": "現在有効なアクセス権(古い順)",
+  "p.access.review_caption": "現在有効なアクセス権(最後のレビューから長い順)",
   "p.access.review_empty":
     "閲覧できる計画に、付与済みと記録された有効なアクセス権はありません。",
   "p.access.col_person": "担当者",
@@ -6447,6 +6447,20 @@ export const PAGES_JA: Record<PageKey, string> = {
   "p.access.col_age": "経過暦日数",
   "p.access.col_review": "レビュー",
   "p.access.col_note": "メモ",
+  "p.access.col_confirmed": "最終確認",
+  "p.access.confirmed_by": "{date}、{who}(経過日数: {days})",
+  "p.access.never_confirmed": "未確認",
+  "p.access.confirm": "確認する",
+  "p.access.confirm_for": "確認する: {plan} での {person} の {access}",
+  "p.access.confirm_note":
+    "「確認する」を押すと、アクセス権を確認して維持したことが、あなたの名前と今日の日付とともに記録されます。この操作は監査され、取り消せません。レビューの期限と一覧の並び順は、最後の確認からの日数、未確認の場合は付与からの日数で決まります。",
+  "p.access.confirmed_notice":
+    "確認しました: {plan} での {person} の {access} を維持します。",
+  "p.access.could_not_confirm": "確認を記録できませんでした。",
+  "p.access.refused_confirm_forbidden":
+    "確認されていません。アクセス権を確認できるのは管理者だけで、自分のアクセス権は確認できません。",
+  "p.access.refused_confirm_conflict":
+    "確認されていません。そのアクセス権はすでに有効ではありません。一覧を読み込み直しました。",
   "p.access.due": "レビュー対象",
   "p.access.not_due": "まだ対象外",
   "p.access.plan_unnamed": "計画 {id}…(名前は非表示)",

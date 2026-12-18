@@ -6506,7 +6506,7 @@ export const PAGES_ID: Record<PageKey, string> = {
     "Tinjauan akses mencantumkan akses yang dicatat orang sebagai telah diberikan, untuk sertifikasi ulang. Akses darurat membuka rencana pribadi bagi Anda untuk waktu terbatas ketika tidak ada cara lain; setiap penggunaan dicatat dan diaudit.",
   "p.access.review_heading": "Tinjauan akses",
   "p.access.review_intro":
-    "Akses yang dicatat sebagai diberikan dalam buku besar akses dan belum dicabut, yang tertua lebih dahulu, beserta siapa yang memberikannya dan kapan. Ini menunjukkan apa yang dicatat orang, bukan apa yang diberlakukan layanan login: bandingkan keduanya. Hanya untuk administrator; setiap pembacaan dicatat dalam jejak audit, sehingga tinjauan hanya dibaca ketika Anda memintanya.",
+    "Akses yang dicatat sebagai diberikan dalam buku besar akses dan belum dicabut, yang paling lama belum ditinjau lebih dahulu, beserta siapa yang memberikannya dan kapan. Ini menunjukkan apa yang dicatat orang, bukan apa yang diberlakukan layanan login: bandingkan keduanya. Hanya untuk administrator; setiap pembacaan dicatat dalam jejak audit, sehingga tinjauan hanya dibaca ketika Anda memintanya.",
   "p.access.f_review_plan":
     "Id rencana (kosongkan untuk setiap rencana yang dapat Anda baca)",
   "p.access.f_review_days": "Jatuh tempo tinjauan setelah sekian hari kalender",
@@ -6523,7 +6523,7 @@ export const PAGES_ID: Record<PageKey, string> = {
   "p.access.download_review":
     "Unduh tinjauan sebagai spreadsheet, dengan kolom untuk keputusan Anda mempertahankan atau mencabut",
   "p.access.review_caption":
-    "Akses yang berlaku hari ini, yang tertua lebih dahulu",
+    "Akses yang berlaku hari ini, yang paling lama belum ditinjau lebih dahulu",
   "p.access.review_empty":
     "Tidak ada akses yang dicatat sebagai diberikan yang masih berlaku di rencana yang dapat Anda baca.",
   "p.access.col_person": "Orang",
@@ -6534,6 +6534,20 @@ export const PAGES_ID: Record<PageKey, string> = {
   "p.access.col_age": "Usia dalam hari kalender",
   "p.access.col_review": "Tinjauan",
   "p.access.col_note": "Catatan",
+  "p.access.col_confirmed": "Terakhir dikonfirmasi",
+  "p.access.confirmed_by": "{date}, oleh {who} (hari sejak itu: {days})",
+  "p.access.never_confirmed": "Belum pernah dikonfirmasi",
+  "p.access.confirm": "Konfirmasi",
+  "p.access.confirm_for": "Konfirmasi: {access} untuk {person} pada {plan}",
+  "p.access.confirm_note":
+    "Konfirmasi mencatat, dengan nama Anda dan tanggal hari ini, bahwa Anda telah memeriksa sebuah akses dan mempertahankannya. Tindakan ini diaudit dan tidak dapat dibatalkan. Jatuh tempo akses dan urutan daftar mengikuti jumlah hari sejak terakhir dikonfirmasi, atau sejak diberikan jika belum pernah dikonfirmasi.",
+  "p.access.confirmed_notice":
+    "Dikonfirmasi: {person} tetap memiliki {access} pada {plan}.",
+  "p.access.could_not_confirm": "Tidak dapat mencatat konfirmasi.",
+  "p.access.refused_confirm_forbidden":
+    "Tidak dikonfirmasi: hanya administrator yang boleh mengonfirmasi akses, dan tidak seorang pun boleh mengonfirmasi aksesnya sendiri.",
+  "p.access.refused_confirm_conflict":
+    "Tidak dikonfirmasi: akses itu tidak lagi berlaku. Daftar telah dibaca ulang.",
   "p.access.due": "Jatuh tempo tinjauan",
   "p.access.not_due": "Belum jatuh tempo",
   "p.access.plan_unnamed": "Rencana {id}… (nama tidak ditampilkan)",

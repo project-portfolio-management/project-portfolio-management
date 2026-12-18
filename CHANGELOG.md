@@ -18,6 +18,9 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 18 December
 
+- **AG-7: an administrator can confirm a person's access on `/security/access`**, which shows who last confirmed each and when. The list's
+  wording now says longest unreviewed first, which is the service's order. The new sentences are machine-written in 14 languages and not
+  reviewed. Not built: a note, confirming several at once, a reminder. Tested over a stubbed service only.
 - **Review of AG-9, AG-10, AG-11 and AG-24, fixed:** the Android date picker no longer offers its own typed mode, whose field made none of the
   keyboard requests; `llms.txt` lists the two mobile apps among the projects; a failed package test no longer hides CI's iOS UI tests. The
   AG-22 commit also folded MD-8 into AU-51 without saying so; AU-51 now holds MD-8's acceptance.

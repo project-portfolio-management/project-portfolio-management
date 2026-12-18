@@ -6632,7 +6632,7 @@ export const PAGES_DE: Record<PageKey, string> = {
     "Die Zugriffsprüfung listet die Zugriffe auf, die als gewährt erfasst wurden, zur Rezertifizierung. Der Notfallzugriff öffnet Ihnen einen privaten Plan für begrenzte Zeit, wenn es keinen anderen Weg gibt; jede Nutzung wird aufgezeichnet und geprüft.",
   "p.access.review_heading": "Zugriffsprüfung",
   "p.access.review_intro":
-    "Die im Zugriffsbuch als gewährt erfassten und seitdem nicht widerrufenen Zugriffe, die ältesten zuerst, mit wer sie wann gewährt hat. Sie zeigt, was erfasst wurde, nicht was der Anmeldedienst durchsetzt: Vergleichen Sie beides. Nur für Administratoren; jedes Lesen wird im Prüfprotokoll aufgezeichnet, daher wird die Prüfung nur gelesen, wenn Sie es verlangen.",
+    "Die im Zugriffsbuch als gewährt erfassten und seitdem nicht widerrufenen Zugriffe, die am längsten ungeprüften zuerst, mit wer sie wann gewährt hat. Sie zeigt, was erfasst wurde, nicht was der Anmeldedienst durchsetzt: Vergleichen Sie beides. Nur für Administratoren; jedes Lesen wird im Prüfprotokoll aufgezeichnet, daher wird die Prüfung nur gelesen, wenn Sie es verlangen.",
   "p.access.f_review_plan":
     "Plan-Kennung (leer lassen für jeden Plan, den Sie lesen können)",
   "p.access.f_review_days": "Zur Prüfung fällig nach so vielen Kalendertagen",
@@ -6649,7 +6649,8 @@ export const PAGES_DE: Record<PageKey, string> = {
     "Das Alter wird in Kalendertagen vom Tag der Erfassung bis zum heutigen Tag der Installation gezählt.",
   "p.access.download_review":
     "Prüfung als Tabelle herunterladen, mit einer Spalte für Ihre Entscheidungen „behalten“ oder „widerrufen“",
-  "p.access.review_caption": "Heute bestehende Zugriffe, die ältesten zuerst",
+  "p.access.review_caption":
+    "Heute bestehende Zugriffe, die am längsten ungeprüften zuerst",
   "p.access.review_empty":
     "In den Plänen, die Sie lesen können, besteht kein als gewährt erfasster Zugriff.",
   "p.access.col_person": "Person",
@@ -6660,6 +6661,20 @@ export const PAGES_DE: Record<PageKey, string> = {
   "p.access.col_age": "Alter in Kalendertagen",
   "p.access.col_review": "Prüfung",
   "p.access.col_note": "Notiz",
+  "p.access.col_confirmed": "Zuletzt bestätigt",
+  "p.access.confirmed_by": "{date}, von {who} (Tage seitdem: {days})",
+  "p.access.never_confirmed": "Nie bestätigt",
+  "p.access.confirm": "Bestätigen",
+  "p.access.confirm_for": "Bestätigen: {access} für {person} bei {plan}",
+  "p.access.confirm_note":
+    "Bestätigen hält mit Ihrem Namen und dem heutigen Datum fest, dass Sie einen Zugriff geprüft und beibehalten haben. Es wird im Prüfprotokoll aufgezeichnet und kann nicht rückgängig gemacht werden. Fälligkeit und Reihenfolge richten sich nach den Tagen seit der letzten Bestätigung oder, falls nie bestätigt, seit der Gewährung.",
+  "p.access.confirmed_notice":
+    "Bestätigt: {person} behält {access} bei {plan}.",
+  "p.access.could_not_confirm": "Die Bestätigung konnte nicht erfasst werden.",
+  "p.access.refused_confirm_forbidden":
+    "Nicht bestätigt: Nur Administratoren dürfen Zugriffe bestätigen, und niemand darf den eigenen bestätigen.",
+  "p.access.refused_confirm_conflict":
+    "Nicht bestätigt: Dieser Zugriff besteht nicht mehr. Die Liste wurde neu gelesen.",
   "p.access.due": "Zur Prüfung fällig",
   "p.access.not_due": "Noch nicht fällig",
   "p.access.plan_unnamed": "Plan {id}… (Name nicht angezeigt)",

@@ -1,9 +1,10 @@
 <!--
   Access review and emergency access (`/security/access`, NC-1 slice 7, RG-9, RG-10), linked from `/security`.
 
-  The access review lists the grants that stand today in the access ledger, oldest first, for recertification
+  The access review lists the grants that stand today in the access ledger, longest unreviewed first, for recertification
   (administrators only; each read is audited, so it is read when asked, never on opening the page), with the service's
-  own spreadsheet, which has a column for the reviewer's decision.
+  own spreadsheet, which has a column for the reviewer's decision. Each grant can be confirmed (RE-22): looked at and kept,
+  under the reader's name. The review is then read again, as what is due and the order are the service's to say.
 
   Emergency access ("break-glass") opens a private plan to the caller for a limited time. It is a security control,
   so the page says before the form that every use is recorded and audited and that the person named is told, asks for
@@ -17,7 +18,7 @@
   import { errorText } from "#lib/error-text.js";
   import { t, localeHref, type StringKey } from "#lib/i18n.svelte.js";
   import { formatDate, formatDateTime, formatInteger } from "#lib/locale-format.js";
-  import { onMount } from "svelte";
+  import { onMount, tick } from "svelte";
   import { ApiError } from "#lib/api/client.js";
   import {
     PpmClient,
@@ -60,6 +61,9 @@
   let reviewAsked = $state<AccessReviewQuery>({});
   let reviewError = $state<string | null>(null);
   let reviewBusy = $state(false);
+  let confirmNotice = $state("");
+  let confirmError = $state<string | null>(null);
+  let confirmSaid = $state<HTMLElement | null>(null);
 
   // Emergency access.
   let plan = $state("");
@@ -103,13 +107,18 @@
   async function showReview(e: SubmitEvent) {
     e.preventDefault();
     reviewError = null;
+    confirmNotice = "";
+    confirmError = null;
     const problem = reviewProblem(reviewPlan, reviewDays);
     if (problem) {
       reviewError = t(problem === "plan_id" ? "p.access.problem_review_plan" : "p.access.problem_review_days");
       return;
     }
-    const q = reviewQuery(reviewPlan, reviewDays);
     reviewBusy = true;
+    await readReview(reviewQuery(reviewPlan, reviewDays));
+    reviewBusy = false;
+  }
+  async function readReview(q: AccessReviewQuery) {
     try {
       review = await ppm.accessReview(q);
       reviewAsked = q;
@@ -117,9 +126,31 @@
     } catch (err) {
       review = null;
       reviewError = why(err, "review", "p.access.could_not_load_review");
-    } finally {
-      reviewBusy = false;
     }
+  }
+
+  const grantText = (g: AccessReviewGrant) => ({ access: g.access, person: g.person_ref, plan: planText(g.plan_pid) });
+
+  /** Record that the reader looked at this grant and kept it. The filters of the review shown are kept, not what is typed since. */
+  async function confirmGrant(g: AccessReviewGrant) {
+    if (reviewBusy) return;
+    reviewError = null;
+    confirmNotice = "";
+    confirmError = null;
+    reviewBusy = true;
+    let reread = true;
+    try {
+      await ppm.confirmAccess({ plan_pid: g.plan_pid, person_ref: g.person_ref, access: g.access });
+      confirmNotice = t("p.access.confirmed_notice", grantText(g));
+    } catch (err) {
+      confirmError = why(err, "confirm", "p.access.could_not_confirm");
+      reread = err instanceof ApiError && err.status === 409;
+    }
+    if (reread) await readReview(reviewAsked);
+    reviewBusy = false;
+    // The row has moved; the outcome is just above the table, so the next Tab goes on from there.
+    await tick();
+    confirmSaid?.focus();
   }
 
   async function loadGrants() {
@@ -203,9 +234,19 @@
     { id: "granted_on", header: t("p.access.col_granted_on") },
     { id: "granted_by", header: t("p.access.col_granted_by"), format: (v) => (v ? String(v) : "—") },
     { id: "age_calendar_days", header: t("p.access.col_age"), align: "end", format: (v) => formatInteger(Number(v)) },
+    { id: "last_confirmed_on", header: t("p.access.col_confirmed"), accessor: (r) => rowOf<ReviewRow>(r).last_confirmed_on ?? "", format: (_, r) => confirmedText(rowOf<ReviewRow>(r)) },
     { id: "review_due", header: t("p.access.col_review"), format: (v) => (v ? t("p.access.due") : t("p.access.not_due")), cell: dueCell },
     { id: "note", header: t("p.access.col_note"), format: (v) => (v ? String(v) : "") },
+    { id: "confirm", header: t("p.access.col_act"), sortable: false, cell: confirmCell },
   ]);
+  function confirmedText(g: ReviewRow): string {
+    if (!g.last_confirmed_on) return t("p.access.never_confirmed");
+    return t("p.access.confirmed_by", {
+      date: formatDate(g.last_confirmed_on),
+      who: g.last_confirmed_by ?? "—",
+      days: formatInteger(g.review_age_calendar_days),
+    });
+  }
 
   type GrantRow = BreakGlassGrant;
   const grantColumns: DataGridColumn[] = $derived([
@@ -228,6 +269,10 @@
   <a href={localeHref(`/plans/${rowOf<ReviewRow>(row).plan_pid}`)}>{formatted}</a>
 {/snippet}
 {#snippet dueCell({ value, formatted }: DataGridCellContext)}<span aria-hidden="true">{value ? "⚑" : "–"}</span> {formatted}{/snippet}
+{#snippet confirmCell({ row }: DataGridCellContext)}
+  {@const g = rowOf<ReviewRow>(row)}
+  <button class="button" type="button" disabled={reviewBusy} aria-label={t("p.access.confirm_for", grantText(g))} onclick={() => void confirmGrant(g)}>{t("p.access.confirm")}</button>
+{/snippet}
 {#snippet stateCell({ value, formatted }: DataGridCellContext)}<span aria-hidden="true">{GRANT_SYMBOL[value as GrantState]}</span> {formatted}{/snippet}
 {#snippet grantPlanCell({ row, formatted }: DataGridCellContext)}
   {@const g = rowOf<GrantRow>(row)}
@@ -270,6 +315,13 @@
     </p>
     <p class="small muted">{t("p.access.review_note")}</p>
     <p><a href={ppm.accessReviewCsvUrl(reviewAsked)} download>{t("p.access.download_review")}</a></p>
+    <p class="small muted">{t("p.access.confirm_note")}</p>
+  {/if}
+  <div bind:this={confirmSaid} tabindex="-1" data-testid="confirm-said">
+    {#if confirmError}<p class="banner" role="alert">{confirmError}</p>{/if}
+    <p class="small" role="status">{confirmNotice}</p>
+  </div>
+  {#if review}
     <DataTable
       label={t("p.access.review_caption")}
       columns={reviewColumns}

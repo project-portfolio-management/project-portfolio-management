@@ -165,6 +165,15 @@ describe("refusals", () => {
     expect(accessRefusalKey("review", 400)).toBe(
       "p.access.refused_review_invalid",
     );
+    expect(accessRefusalKey("confirm", 403)).toBe(
+      "p.access.refused_confirm_forbidden",
+    );
+    expect(accessRefusalKey("confirm", 404)).toBe(
+      "p.access.refused_open_not_found",
+    );
+    expect(accessRefusalKey("confirm", 409)).toBe(
+      "p.access.refused_confirm_conflict",
+    );
     expect(accessRefusalKey("list", 401)).toBe("p.access.refused_sign_in");
     expect(accessRefusalKey("open", 401)).toBe("p.access.refused_sign_in");
     expect(accessRefusalKey("open", 403)).toBe(
@@ -185,6 +194,7 @@ describe("refusals", () => {
 
   it("leave anything else to the general rule", () => {
     expect(accessRefusalKey("open", 500)).toBeNull();
+    expect(accessRefusalKey("confirm", 422)).toBeNull();
     expect(accessRefusalKey("list", 403)).toBeNull();
     expect(accessRefusalKey("revoke", 403)).toBeNull();
   });

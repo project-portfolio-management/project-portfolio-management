@@ -5097,9 +5097,10 @@ code as read.
 
 ### Web UI
 
-- [ ] **AG-7 (S, UI) — No screen confirms access (RE-22's UI).** `confirmAccess` and the `last_confirmed_on` types in
+- [x] **AG-7 (S, UI) — No screen confirms access (RE-22's UI).** `confirmAccess` and the `last_confirmed_on` types in
   `src/lib/api/ppm.ts` are not used by any route. **Acceptance:** `/security/access` shows the last confirmation (who,
-  when, age) and offers "Confirm" per grant; an e2e test confirms one and sees the date.
+  when, age) and offers "Confirm" per grant; an e2e test confirms one and sees the date. Done 2026-12-18. Not
+  built: a note with a confirmation, confirming several at once, a reminder.
 - [x] **AG-8 (S, UI) — A failed risk-history read says "could not save".** `RiskEditForm.svelte` uses
   `p.risk_edit.could_not_save` for it. **Acceptance:** its own key ("could not load the history"), in every catalogue,
   machine-written and listed for review, with a unit or e2e test. Done 2026-12-18.

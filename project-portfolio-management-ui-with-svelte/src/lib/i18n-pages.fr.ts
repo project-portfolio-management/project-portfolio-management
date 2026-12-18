@@ -6629,7 +6629,7 @@ export const PAGES_FR: Record<PageKey, string> = {
     "La revue des accès liste les accès enregistrés comme accordés, pour la recertification. L'accès d'urgence vous ouvre un plan privé pour une durée limitée quand il n'y a pas d'autre moyen ; chaque utilisation est enregistrée et auditée.",
   "p.access.review_heading": "Revue des accès",
   "p.access.review_intro":
-    "Les accès enregistrés comme accordés dans le registre des accès et non révoqués depuis, les plus anciens d'abord, avec qui les a accordés et quand. Elle montre ce qui a été enregistré, pas ce que le service de connexion applique : comparez les deux. Réservé aux administrateurs ; chaque lecture est enregistrée dans la piste d'audit, la revue n'est donc lue que lorsque vous la demandez.",
+    "Les accès enregistrés comme accordés dans le registre des accès et non révoqués depuis, ceux non revus depuis le plus longtemps d'abord, avec qui les a accordés et quand. Elle montre ce qui a été enregistré, pas ce que le service de connexion applique : comparez les deux. Réservé aux administrateurs ; chaque lecture est enregistrée dans la piste d'audit, la revue n'est donc lue que lorsque vous la demandez.",
   "p.access.f_review_plan":
     "Identifiant du plan (laissez vide pour tous les plans que vous pouvez lire)",
   "p.access.f_review_days": "À revoir après ce nombre de jours calendaires",
@@ -6646,7 +6646,7 @@ export const PAGES_FR: Record<PageKey, string> = {
   "p.access.download_review":
     "Télécharger la revue sous forme de tableur, avec une colonne pour vos décisions de conserver ou révoquer",
   "p.access.review_caption":
-    "Accès en vigueur aujourd'hui, les plus anciens d'abord",
+    "Accès en vigueur aujourd'hui, ceux non revus depuis le plus longtemps d'abord",
   "p.access.review_empty":
     "Aucun accès enregistré comme accordé n'est en vigueur dans les plans que vous pouvez lire.",
   "p.access.col_person": "Personne",
@@ -6657,6 +6657,20 @@ export const PAGES_FR: Record<PageKey, string> = {
   "p.access.col_age": "Ancienneté en jours calendaires",
   "p.access.col_review": "Revue",
   "p.access.col_note": "Remarque",
+  "p.access.col_confirmed": "Dernière confirmation",
+  "p.access.confirmed_by": "{date}, par {who} (jours écoulés : {days})",
+  "p.access.never_confirmed": "Jamais confirmé",
+  "p.access.confirm": "Confirmer",
+  "p.access.confirm_for": "Confirmer : {access} pour {person} sur {plan}",
+  "p.access.confirm_note":
+    "Confirmer enregistre, avec votre nom et la date du jour, que vous avez examiné un accès et l’avez conservé. C’est inscrit dans la piste d’audit et ne peut pas être annulé. Un accès est à revoir, et la liste est triée, selon les jours écoulés depuis sa dernière confirmation, ou depuis son octroi s’il n’a jamais été confirmé.",
+  "p.access.confirmed_notice":
+    "Confirmé : {person} conserve {access} sur {plan}.",
+  "p.access.could_not_confirm": "Impossible d’enregistrer la confirmation.",
+  "p.access.refused_confirm_forbidden":
+    "Non confirmé : seuls les administrateurs peuvent confirmer un accès, et personne ne peut confirmer le sien.",
+  "p.access.refused_confirm_conflict":
+    "Non confirmé : cet accès n’est plus en vigueur. La liste a été relue.",
   "p.access.due": "À revoir",
   "p.access.not_due": "Pas encore à revoir",
   "p.access.plan_unnamed": "Plan {id}… (nom non affiché)",

@@ -5963,7 +5963,7 @@ export const PAGES_ZH: Record<PageKey, string> = {
     "访问权限审查列出被记录为已授予的访问权限，用于重新认证。紧急访问在别无他法时，限时向您开放一个私有计划；每次使用都会被记录和审计。",
   "p.access.review_heading": "访问权限审查",
   "p.access.review_intro":
-    "访问台账中记录为已授予且此后未被撤销的访问权限，最早的在前，并注明由谁、何时授予。它显示的是人们记录的内容，而非登录服务实际执行的内容：请对比两者。仅限管理员；每次读取都会记入审计日志，因此只在您要求时才读取审查。",
+    "访问台账中记录为已授予且此后未被撤销的访问权限，最久未审查的在前，并注明由谁、何时授予。它显示的是人们记录的内容，而非登录服务实际执行的内容：请对比两者。仅限管理员；每次读取都会记入审计日志，因此只在您要求时才读取审查。",
   "p.access.f_review_plan": "计划标识（留空则包括您能读取的所有计划）",
   "p.access.f_review_days": "超过此日历天数即需审查",
   "p.access.show_review": "显示审查",
@@ -5977,7 +5977,7 @@ export const PAGES_ZH: Record<PageKey, string> = {
     "时长按日历日计算，从授权被记录之日起到本部署的今天为止。",
   "p.access.download_review":
     "将审查下载为电子表格，其中有一列供您填写保留或撤销的决定",
-  "p.access.review_caption": "当前现存的访问权限，最早的在前",
+  "p.access.review_caption": "当前现存的访问权限，最久未审查的在前",
   "p.access.review_empty": "在您能读取的计划中，没有现存的已记录授权。",
   "p.access.col_person": "人员",
   "p.access.col_access": "访问权限",
@@ -5987,6 +5987,19 @@ export const PAGES_ZH: Record<PageKey, string> = {
   "p.access.col_age": "时长（日历日）",
   "p.access.col_review": "审查",
   "p.access.col_note": "备注",
+  "p.access.col_confirmed": "上次确认",
+  "p.access.confirmed_by": "{date}，由 {who} 确认（已过天数：{days}）",
+  "p.access.never_confirmed": "从未确认",
+  "p.access.confirm": "确认",
+  "p.access.confirm_for": "确认：{person} 在 {plan} 的 {access}",
+  "p.access.confirm_note":
+    "确认会以您的姓名和今天的日期记录您已查看某项访问权限并予以保留。此操作会被审计且无法撤销。是否需审查以及列表顺序，按距上次确认的天数计算；从未确认的，按距授予的天数计算。",
+  "p.access.confirmed_notice": "已确认：{person} 保留在 {plan} 的 {access}。",
+  "p.access.could_not_confirm": "无法记录确认。",
+  "p.access.refused_confirm_forbidden":
+    "未确认：只有管理员可以确认访问权限，且任何人都不能确认自己的权限。",
+  "p.access.refused_confirm_conflict":
+    "未确认：该权限已不再有效。列表已重新读取。",
   "p.access.due": "需审查",
   "p.access.not_due": "尚未到期",
   "p.access.plan_unnamed": "计划 {id}…（名称未显示）",

@@ -6372,7 +6372,7 @@ export const PAGES_EN = {
     "The access review lists the access people recorded as granted, for recertification. Emergency access opens a private plan to you for a limited time when there is no other way; every use is recorded and audited.",
   "p.access.review_heading": "Access review",
   "p.access.review_intro":
-    "The access recorded as granted in the access ledger and not since revoked, oldest first, with who granted it and when. It shows what people recorded, not what the sign-in service enforces: compare the two. For administrators only; each reading is recorded in the audit trail, so the review is read only when you ask.",
+    "The access recorded as granted in the access ledger and not since revoked, longest unreviewed first, with who granted it and when. It shows what people recorded, not what the sign-in service enforces: compare the two. For administrators only; each reading is recorded in the audit trail, so the review is read only when you ask.",
   "p.access.f_review_plan": "Plan id (leave blank for every plan you can read)",
   "p.access.f_review_days": "Due for review after this many calendar days",
   "p.access.show_review": "Show the review",
@@ -6387,7 +6387,8 @@ export const PAGES_EN = {
     "Age is counted in calendar days from the day the grant was recorded to the deployment's today.",
   "p.access.download_review":
     "Download the review as a spreadsheet, with a column for your keep or revoke decisions",
-  "p.access.review_caption": "Access that stands today, oldest first",
+  "p.access.review_caption":
+    "Access that stands today, longest unreviewed first",
   "p.access.review_empty":
     "No access recorded as granted stands in the plans you can read.",
   "p.access.col_person": "Person",
@@ -6398,6 +6399,19 @@ export const PAGES_EN = {
   "p.access.col_age": "Age in calendar days",
   "p.access.col_review": "Review",
   "p.access.col_note": "Note",
+  "p.access.col_confirmed": "Last confirmed",
+  "p.access.confirmed_by": "{date}, by {who} (days since: {days})",
+  "p.access.never_confirmed": "Never confirmed",
+  "p.access.confirm": "Confirm",
+  "p.access.confirm_for": "Confirm: {access} for {person} on {plan}",
+  "p.access.confirm_note":
+    "Confirm records, with your name and today’s date, that you looked at an access and kept it. It is audited and cannot be undone. An access is due, and the list is ordered, by the days since it was last confirmed, or since it was granted if it never was.",
+  "p.access.confirmed_notice": "Confirmed: {person} keeps {access} on {plan}.",
+  "p.access.could_not_confirm": "Could not record the confirmation.",
+  "p.access.refused_confirm_forbidden":
+    "Not confirmed: only administrators may confirm access, and nobody may confirm their own.",
+  "p.access.refused_confirm_conflict":
+    "Not confirmed: that access no longer stands. The list was read again.",
   "p.access.due": "Due for review",
   "p.access.not_due": "Not yet due",
   "p.access.plan_unnamed": "Plan {id}… (name not shown)",

@@ -6470,7 +6470,7 @@ export const PAGES_VI: Record<PageKey, string> = {
     "Phần rà soát quyền truy cập liệt kê các quyền truy cập mà mọi người đã ghi nhận là được cấp, để chứng nhận lại. Truy cập khẩn cấp mở một kế hoạch riêng tư cho bạn trong thời gian giới hạn khi không còn cách nào khác; mọi lần sử dụng đều được ghi lại và kiểm toán.",
   "p.access.review_heading": "Rà soát quyền truy cập",
   "p.access.review_intro":
-    "Các quyền truy cập được ghi nhận là đã cấp trong sổ cái truy cập và chưa bị thu hồi, cũ nhất trước, kèm người cấp và thời điểm cấp. Danh sách cho thấy những gì mọi người đã ghi nhận, không phải những gì dịch vụ đăng nhập thực thi: hãy đối chiếu hai bên. Chỉ dành cho quản trị viên; mỗi lần đọc đều được ghi vào nhật ký kiểm toán, nên phần rà soát chỉ được đọc khi bạn yêu cầu.",
+    "Các quyền truy cập được ghi nhận là đã cấp trong sổ cái truy cập và chưa bị thu hồi, lâu chưa được rà soát nhất trước, kèm người cấp và thời điểm cấp. Danh sách cho thấy những gì mọi người đã ghi nhận, không phải những gì dịch vụ đăng nhập thực thi: hãy đối chiếu hai bên. Chỉ dành cho quản trị viên; mỗi lần đọc đều được ghi vào nhật ký kiểm toán, nên phần rà soát chỉ được đọc khi bạn yêu cầu.",
   "p.access.f_review_plan":
     "Mã kế hoạch (để trống để lấy mọi kế hoạch bạn có thể đọc)",
   "p.access.f_review_days": "Đến hạn rà soát sau chừng này ngày theo lịch",
@@ -6487,7 +6487,7 @@ export const PAGES_VI: Record<PageKey, string> = {
   "p.access.download_review":
     "Tải bản rà soát dưới dạng bảng tính, có thêm cột cho quyết định giữ hay thu hồi của bạn",
   "p.access.review_caption":
-    "Quyền truy cập đang có hiệu lực hôm nay, cũ nhất trước",
+    "Quyền truy cập đang có hiệu lực hôm nay, lâu chưa được rà soát nhất trước",
   "p.access.review_empty":
     "Không có quyền truy cập nào được ghi nhận là đã cấp còn hiệu lực trong các kế hoạch bạn có thể đọc.",
   "p.access.col_person": "Người",
@@ -6498,6 +6498,20 @@ export const PAGES_VI: Record<PageKey, string> = {
   "p.access.col_age": "Tuổi theo ngày lịch",
   "p.access.col_review": "Rà soát",
   "p.access.col_note": "Ghi chú",
+  "p.access.col_confirmed": "Xác nhận gần nhất",
+  "p.access.confirmed_by": "{date}, bởi {who} (số ngày đã qua: {days})",
+  "p.access.never_confirmed": "Chưa từng được xác nhận",
+  "p.access.confirm": "Xác nhận",
+  "p.access.confirm_for": "Xác nhận: {access} của {person} trên {plan}",
+  "p.access.confirm_note":
+    "Xác nhận sẽ ghi lại, kèm tên bạn và ngày hôm nay, rằng bạn đã xem một quyền truy cập và giữ lại. Việc này được kiểm toán và không thể hoàn tác. Quyền đến hạn rà soát và thứ tự danh sách dựa vào số ngày từ lần xác nhận gần nhất, hoặc từ khi cấp nếu chưa từng được xác nhận.",
+  "p.access.confirmed_notice":
+    "Đã xác nhận: {person} giữ {access} trên {plan}.",
+  "p.access.could_not_confirm": "Không ghi nhận được xác nhận.",
+  "p.access.refused_confirm_forbidden":
+    "Chưa xác nhận: chỉ quản trị viên mới được xác nhận quyền truy cập, và không ai được xác nhận quyền của chính mình.",
+  "p.access.refused_confirm_conflict":
+    "Chưa xác nhận: quyền đó không còn hiệu lực. Danh sách đã được đọc lại.",
   "p.access.due": "Đến hạn rà soát",
   "p.access.not_due": "Chưa đến hạn",
   "p.access.plan_unnamed": "Kế hoạch {id}… (không hiển thị tên)",

@@ -68,6 +68,9 @@ const REVIEW = {
       granted_by: "person:admin",
       note: "=SUM(1)",
       age_calendar_days: 669,
+      last_confirmed_on: null as string | null,
+      last_confirmed_by: null as string | null,
+      review_age_calendar_days: 669,
       review_due: true,
     },
     {
@@ -78,6 +81,9 @@ const REVIEW = {
       granted_by: null,
       note: null,
       age_calendar_days: 40,
+      last_confirmed_on: "2026-10-31",
+      last_confirmed_by: "person:admin",
+      review_age_calendar_days: 10,
       review_due: false,
     },
   ],
@@ -93,6 +99,7 @@ async function stub(
   const sent: Sent[] = [];
   const reads: string[] = [];
   const grants = initial.map((g) => ({ ...g }));
+  let review = REVIEW;
   const refusal = (key: string) => {
     const status = refuse[key];
     if (!status) return null;
@@ -127,7 +134,26 @@ async function stub(
           json: { pid: PLAN_SECRET, kind: "Project", name: "Payroll cutover" },
         });
       if (path === "/api/access-review" && method === "GET")
-        return route.fulfill({ json: REVIEW });
+        return route.fulfill({ json: review });
+      if (path === "/api/access-review/confirmations" && method === "POST") {
+        // As the service: the confirmed grant is no longer due, and goes last.
+        const [a, b] = REVIEW.grants;
+        const kept = {
+          ...a!,
+          last_confirmed_on: "2026-11-10",
+          last_confirmed_by: "person:me",
+          review_age_calendar_days: 0,
+          review_due: false,
+        };
+        review = { ...REVIEW, review_due: 0, grants: [b!, kept] };
+        return route.fulfill({
+          json: {
+            pid: "c1",
+            confirmed_on: "2026-11-10",
+            confirmed_by: "person:me",
+          },
+        });
+      }
       if (path === "/api/break-glass" && method === "GET")
         return route.fulfill({
           json: { grants, live: grants.filter((g) => g.live).length },
@@ -263,7 +289,7 @@ test("the access review is read only when asked, shows what is due, and links to
     ),
   );
   const table = review.getByRole("table", {
-    name: "Access that stands today, oldest first",
+    name: "Access that stands today, longest unreviewed first",
   });
   const old = table.getByRole("row", { name: /00000000000a/ });
   await expect(old).toContainText("repo write");
@@ -278,6 +304,93 @@ test("the access review is read only when asked, shows what is due, and links to
     page.getByText("service text that must not be shown"),
   ).toHaveCount(0);
 });
+
+const CONFIRM_A =
+  "Confirm: repo write for person:6f1c2a3b-0000-4000-8000-00000000000a on Website replatform";
+
+test("confirming a grant records it, reads the review again and shows who and when (AG-7)", async ({
+  page,
+}) => {
+  const { sent, reads } = await stub(page);
+  await open(page);
+  const review = page.getByTestId("review");
+  await review
+    .getByLabel("Plan id (leave blank for every plan you can read)")
+    .fill(PLAN_A);
+  await review.getByRole("button", { name: "Show the review" }).click();
+  const row = (end: string) =>
+    review.getByRole("row", { name: new RegExp(`0000000000${end}`) });
+  await expect(row("0a")).toContainText("Never confirmed");
+  await expect(row("0b")).toContainText(
+    "31 Oct 2026, by person:admin (days since: 10)",
+  );
+  // What is typed since is not what the review shown was asked for.
+  await review
+    .getByLabel("Plan id (leave blank for every plan you can read)")
+    .fill("");
+  await review.getByRole("button", { name: CONFIRM_A }).click();
+  await expect(row("0a")).toContainText(
+    "10 Nov 2026, by person:me (days since: 0)",
+  );
+  await expect(row("0a")).toContainText("Not yet due");
+  await expect(review.getByTestId("review-totals")).toContainText(
+    "365 calendar days old or more: 0.",
+  );
+  await expect(review.getByRole("status")).toHaveText(
+    "Confirmed: person:6f1c2a3b-0000-4000-8000-00000000000a keeps repo write on Website replatform.",
+  );
+  await expect(page.getByTestId("confirm-said")).toBeFocused();
+  expect(sent).toEqual([
+    {
+      method: "POST",
+      path: "/api/access-review/confirmations",
+      body: {
+        plan_pid: PLAN_A,
+        person_ref: "person:6f1c2a3b-0000-4000-8000-00000000000a",
+        access: "repo write",
+      },
+    },
+  ]);
+  const asked = `/api/access-review?plan=${PLAN_A}&older_than_days=365`;
+  expect(reads.filter((r) => r.startsWith("/api/access-review"))).toEqual([
+    asked,
+    asked,
+  ]);
+});
+
+for (const [status, words, times] of [
+  [
+    403,
+    "Not confirmed: only administrators may confirm access, and nobody may confirm their own.",
+    1,
+  ],
+  [
+    409,
+    "Not confirmed: that access no longer stands. The list was read again.",
+    2,
+  ],
+] as const) {
+  test(`a ${status} on confirming says so in the catalogue's words (AG-7)`, async ({
+    page,
+  }) => {
+    const { reads } = await stub(page, {
+      "POST /api/access-review/confirmations": status,
+    });
+    await open(page);
+    const review = page.getByTestId("review");
+    await review.getByRole("button", { name: "Show the review" }).click();
+    await review.getByRole("button", { name: CONFIRM_A }).click();
+    await expect(review.getByRole("alert")).toHaveText(words);
+    await expect(review.getByRole("status")).toHaveText("");
+    await expect(page.getByTestId("confirm-said")).toBeFocused();
+    await expect(
+      page.getByText("service text that must not be shown"),
+    ).toHaveCount(0);
+    expect(
+      reads.filter((r) => r.startsWith("/api/access-review")),
+    ).toHaveLength(times);
+  });
+}
 
 test("the access review is refused in words to someone who is not an administrator", async ({
   page,

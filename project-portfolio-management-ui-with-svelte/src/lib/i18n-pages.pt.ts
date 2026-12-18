@@ -6580,7 +6580,7 @@ export const PAGES_PT: Record<PageKey, string> = {
     "A revisão de acessos lista os acessos que as pessoas registraram como concedidos, para recertificação. O acesso de emergência abre um plano privado para você por um tempo limitado quando não há outro modo; cada uso é registrado e auditado.",
   "p.access.review_heading": "Revisão de acessos",
   "p.access.review_intro":
-    "Os acessos registrados como concedidos no livro de acessos e não revogados desde então, do mais antigo ao mais recente, com quem os concedeu e quando. Mostra o que as pessoas registraram, não o que o serviço de login aplica: compare os dois. Somente para administradores; cada leitura é registrada na trilha de auditoria, portanto a revisão só é lida quando você solicita.",
+    "Os acessos registrados como concedidos no livro de acessos e não revogados desde então, do que está há mais tempo sem revisão ao mais recente, com quem os concedeu e quando. Mostra o que as pessoas registraram, não o que o serviço de login aplica: compare os dois. Somente para administradores; cada leitura é registrada na trilha de auditoria, portanto a revisão só é lida quando você solicita.",
   "p.access.f_review_plan":
     "Id do plano (deixe em branco para todos os planos que você pode ler)",
   "p.access.f_review_days":
@@ -6599,7 +6599,7 @@ export const PAGES_PT: Record<PageKey, string> = {
   "p.access.download_review":
     "Baixar a revisão como planilha, com uma coluna para suas decisões de manter ou revogar",
   "p.access.review_caption":
-    "Acessos vigentes hoje, do mais antigo ao mais recente",
+    "Acessos vigentes hoje, do que está há mais tempo sem revisão ao mais recente",
   "p.access.review_empty":
     "Nenhum acesso registrado como concedido está vigente nos planos que você pode ler.",
   "p.access.col_person": "Pessoa",
@@ -6610,6 +6610,20 @@ export const PAGES_PT: Record<PageKey, string> = {
   "p.access.col_age": "Idade em dias corridos",
   "p.access.col_review": "Revisão",
   "p.access.col_note": "Observação",
+  "p.access.col_confirmed": "Última confirmação",
+  "p.access.confirmed_by": "{date}, por {who} (dias desde então: {days})",
+  "p.access.never_confirmed": "Nunca confirmado",
+  "p.access.confirm": "Confirmar",
+  "p.access.confirm_for": "Confirmar: {access} de {person} em {plan}",
+  "p.access.confirm_note":
+    "Confirmar registra, com seu nome e a data de hoje, que você examinou um acesso e o manteve. Isso é auditado e não pode ser desfeito. Um acesso fica pendente, e a lista é ordenada, pelos dias desde a última confirmação, ou desde a concessão se nunca foi confirmado.",
+  "p.access.confirmed_notice":
+    "Confirmado: {person} mantém {access} em {plan}.",
+  "p.access.could_not_confirm": "Não foi possível registrar a confirmação.",
+  "p.access.refused_confirm_forbidden":
+    "Não confirmado: somente administradores podem confirmar acessos, e ninguém pode confirmar o próprio.",
+  "p.access.refused_confirm_conflict":
+    "Não confirmado: esse acesso não está mais vigente. A lista foi lida novamente.",
   "p.access.due": "Pendente de revisão",
   "p.access.not_due": "Ainda não pendente",
   "p.access.plan_unnamed": "Plano {id}… (nome não exibido)",

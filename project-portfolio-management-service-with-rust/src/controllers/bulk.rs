@@ -896,8 +896,25 @@ async fn find_item(ctx: &AppContext, pid: &str) -> Result<review_queue_items::Mo
         .ok_or(Error::NotFound)
 }
 
+/// Locks a review-queue item for the rest of the transaction; `409` once it is decided.
+async fn lock_pending(tx: &mut crate::db::Tx, id: i64) -> Result<review_queue_items::Model> {
+    let item: review_queue_items::Model =
+        sqlx::query_as("SELECT * FROM review_queue_items WHERE id = $1 FOR UPDATE")
+            .bind(id)
+            .fetch_optional(tx.conn())
+            .await?
+            .ok_or(Error::NotFound)?;
+    if item.status != "pending" {
+        return Err(super::conflict(&format!(
+            "the item is already {}",
+            item.status
+        )));
+    }
+    Ok(item)
+}
+
 /// `POST /api/plans/review-queue/{pid}/confirm` — it is a new plan after all:
-/// create it. (Merging into a match is not implemented; reject and use
+/// create it, in the transaction that marks the row (AU-110). (Merging into a match is not implemented; reject and use
 /// `POST /api/plans/merge`.)
 #[debug_handler]
 async fn confirm_item(
@@ -917,8 +934,11 @@ async fn confirm_item(
             .map_err(|_| unprocessable("the held candidate is no longer a valid plan"))?;
     super::plans::validate(&plan)?;
     super::plans::require_visible_parent(&ctx, &caller, &plan, None).await?;
-    let model = streaming::create_and_emit(&ctx, &plan, caller.actor()).await?;
-    // By id, as the update of the row read above was before SQ-1; no row back is an error, as it was.
+    let scope = super::plan_access::HiddenScope::of(&ctx, &caller).await?;
+    // A second confirmation waits here, and finds the row decided.
+    let mut tx = crate::db::begin(&ctx).await?;
+    let item = lock_pending(&mut tx, item.id).await?;
+    let model = streaming::create_in_tx(&mut tx, &plan, caller.actor()).await?;
     let row: review_queue_items::Model = sqlx::query_as(
         "UPDATE review_queue_items
          SET status = 'confirmed', resolved_by = $1, resolved_at = $2, resolution_pid = $3
@@ -929,9 +949,10 @@ async fn confirm_item(
     .bind(stamp())
     .bind(model.pid)
     .bind(item.id)
-    .fetch_one(crate::db::pool(&ctx))
+    .fetch_one(tx.conn())
     .await?;
-    let scope = super::plan_access::HiddenScope::of(&ctx, &caller).await?;
+    tx.commit().await?;
+    streaming::after_create_commit(&model, &plan, caller.actor()).await;
     format::json(without_hidden(row, &scope))
 }
 
@@ -944,13 +965,9 @@ async fn reject_item(
     Path(pid): Path<String>,
 ) -> Result<Response> {
     let item = find_item(&ctx, &pid).await?;
-    if item.status != "pending" {
-        return Err(Error::CustomError(
-            StatusCode::CONFLICT,
-            ErrorDetail::new("conflict", format!("the item is already {}", item.status)),
-        ));
-    }
-    // By id, as the update of the row read above was before SQ-1; no row back is an error, as it was.
+    let scope = super::plan_access::HiddenScope::of(&ctx, &caller).await?;
+    let mut tx = crate::db::begin(&ctx).await?;
+    let item = lock_pending(&mut tx, item.id).await?;
     let row: review_queue_items::Model = sqlx::query_as(
         "UPDATE review_queue_items SET status = 'rejected', resolved_by = $1, resolved_at = $2 WHERE id = $3
          RETURNING *",
@@ -958,9 +975,9 @@ async fn reject_item(
     .bind(caller.actor())
     .bind(stamp())
     .bind(item.id)
-    .fetch_one(crate::db::pool(&ctx))
+    .fetch_one(tx.conn())
     .await?;
-    let scope = super::plan_access::HiddenScope::of(&ctx, &caller).await?;
+    tx.commit().await?;
     format::json(without_hidden(row, &scope))
 }
 

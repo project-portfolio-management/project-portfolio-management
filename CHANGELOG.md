@@ -18,6 +18,9 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 18 December
 
+- **AU-110: confirming a held import row makes its plan once.** The plan and the mark on the row were two transactions, so when the second failed, or when two people confirmed at the
+  same moment, a second plan was made. They are one now, and a row is locked before it is decided: the second decision, confirm or reject, answers `409`. Tested with a row decided
+  underneath and with a mark that cannot be written; not tested with the outbox transport.
 - **AU-81: limits on text count characters everywhere, as their messages say.** Titles, names, notes, reasons and labels in objectives, key results, proposals, scenarios, benefits,
   milestones, sprints and their notes, tasks, KPIs, controls, workflows, lessons, reports, rules and saved views were counted in bytes, so accented text was refused at about half the
   stated length, and Chinese or Arabic at a third or a half. No limit is lower than before, so nothing accepted is now refused. One limit is tested through the API, the others by their
@@ -26,7 +29,7 @@ It is pre-1.0; the first release cut from the root release workflow is
   `audit_unavailable`, nothing is changed and no event is published. With the default event transport the write was kept before and only a warning was logged. While the audit table
   cannot be written, no plan can be created or deleted: alert on `audit_write_failed_total`, which counts these refusals too. A delete now acts on the plan as it is at that moment, so
   a plan that someone else has just deleted answers `404`. A failed create from a template undoes the plans it made one by one; where it cannot,
-  the answer is `500` `partly_created` and names the plans that stay; a plan is not deleted while one below it stays. An outage of the database while an audit row is written now answers `503` with `Retry-After` (a bulk edit or a batch import reports it in its own list), where most
+  the answer is `500` `partly_created` and names the plans that stay; a plan is not deleted while one below it stays. An outage of the database while an audit row is written now answers `503` with `Retry-After` (a bulk edit, or one project of a batch import, reports it in its own list), where most
   answered `500`. The web client names the malware scanner only when the scanner is what did not answer. Not tested: a stale cached statement, a real failover, and how the apps show these answers.
 - **PR-10: a provider that cannot answer for now no longer signs people out of the web client.** No answer, `408`, `429`, `5xx` or an answer that is no token keeps the session: the
   old token is used while it works, and after that the proxy answers `503` and the next request tries again. Only a refusal (another `4xx`) ends it. When Redis cannot be reached the proxy

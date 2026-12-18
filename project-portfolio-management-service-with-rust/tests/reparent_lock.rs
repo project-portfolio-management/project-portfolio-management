@@ -1,5 +1,6 @@
 //! Reparenting (AU-75): merge and bulk update check for a containment cycle and write under the lock an edit takes, so
-//! two writes cannot link two plans into a loop. A delete, too, acts on the plan as it is when it has the row.
+//! two writes cannot link two plans into a loop. A delete, too, acts on the plan as it is when it has the row, and the
+//! decision on a held import row on the row as it is then (AU-110).
 //!
 //! Its **own process** (`own_process!`): it needs a pool of more than one connection.
 //!
@@ -350,6 +351,75 @@ async fn a_delete_acts_on_the_plan_as_it_is_when_it_deletes() {
         .await
         .expect("audit rows");
         assert_eq!(audited, 0, "a delete that did not happen is not on record");
+    })
+    .await;
+}
+
+/// Confirming a held import row makes the plan and marks the row together, and a row decided meanwhile makes none.
+#[tokio::test]
+#[ignore = "requires PostgreSQL (DB_URL); run with `cargo test --test main reparent_lock:: -- --ignored`"]
+async fn a_held_import_row_is_decided_once_and_its_plan_made_with_it() {
+    axa_test::own_process!();
+    // SAFETY: `own_process!` runs this test alone in its process; nothing has read this variable yet.
+    unsafe { std::env::set_var("DB_MAX_CONNECTIONS", "8") };
+    request::<App, _, _>(|request, ctx| async move {
+        let db = project_portfolio_management::db::pool(&ctx);
+        let name = format!("Held {}", Uuid::new_v4());
+        let held = async || -> Uuid {
+            sqlx::query_scalar(
+                "INSERT INTO review_queue_items (pid, provenance, candidate, matches, status, source_line)
+                 VALUES ($1, 'import', $2, '[]', 'pending', 1) RETURNING pid",
+            )
+            .bind(Uuid::new_v4())
+            .bind(json!({ "name": name }))
+            .fetch_one(db)
+            .await
+            .expect("held row")
+        };
+        let made = async || -> i64 {
+            sqlx::query_scalar("SELECT COUNT(*) FROM plans WHERE name = $1")
+                .bind(&name)
+                .fetch_one(db)
+                .await
+                .expect("plans")
+        };
+        for decision in ["confirm", "reject"] {
+            let item = held().await;
+            let mut holder = project_portfolio_management::db::begin(&ctx)
+                .await
+                .expect("begin");
+            sqlx::query("UPDATE review_queue_items SET status = 'rejected' WHERE pid = $1")
+                .bind(item)
+                .execute(holder.conn())
+                .await
+                .expect("decided underneath");
+            let decide = request.post(&format!("/api/plans/review-queue/{item}/{decision}"));
+            let (answer, waited) = release(holder, async move { decide.await }).await;
+            assert!(waited, "{decision} waits for the row: {}", answer.text());
+            assert_eq!(answer.status_code(), 409, "{decision}: {}", answer.text());
+            assert_eq!(made().await, 0, "{decision}");
+        }
+
+        // The row cannot be marked: there is no plan either, and confirming again makes one.
+        let item = held().await;
+        sqlx::raw_sql(
+            "CREATE OR REPLACE FUNCTION au110() RETURNS trigger AS $$
+             BEGIN RAISE EXCEPTION 'au110'; END; $$ LANGUAGE plpgsql;
+             CREATE TRIGGER au110 BEFORE UPDATE ON review_queue_items FOR EACH ROW EXECUTE FUNCTION au110();",
+        )
+        .execute(db)
+        .await
+        .expect("trigger");
+        let path = format!("/api/plans/review-queue/{item}/confirm");
+        let refused = request.post(&path).await;
+        sqlx::raw_sql("DROP TRIGGER au110 ON review_queue_items; DROP FUNCTION au110();")
+            .execute(db)
+            .await
+            .expect("drop");
+        assert_eq!(refused.status_code(), 500, "{}", refused.text());
+        assert_eq!(made().await, 0, "no plan without the decision");
+        request.post(&path).await.assert_status_ok();
+        assert_eq!(made().await, 1);
     })
     .await;
 }

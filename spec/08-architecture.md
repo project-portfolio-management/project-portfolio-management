@@ -152,7 +152,7 @@ A helper that runs several statements takes `&mut impl db::Session`, which is a 
 decides whether they share one. A handler's writes and its audit row are one transaction: `AuditModel::record_on` writes
 the row on the transaction it is given, and fails with sqlx's own error, so where a caller passes it on (`?`) an outage
 still answers `503` and a broken constraint its `409` or `422`, and a caller that refuses the write with `audit_failed`
-answers `500` `audit_unavailable`, or the same `503` in an outage (a create from a template that cannot be undone answers `500` `partly_created`, and a bulk edit or a batch import reports the refused item in its own list). SQL text comes from literals (a column name may come from a fixed list of literals,
+answers `500` `audit_unavailable`, or the same `503` in an outage (a create from a template that cannot be undone answers `500` `partly_created`, and a bulk edit or one project of a batch import reports the refusal in its own list; the writers that log a lost audit row and go on, `record_or_log_on`, refuse nothing). SQL text comes from literals (a column name may come from a fixed list of literals,
 never from input); every value is bound. Rows are read with `sqlx::query_as` into the row structs of
 `src/models/_entities` (one `Model` per table, `sqlx::FromRow`, with the `serde` shape the routes answer with), or into
 small `FromRow` structs of a handler's own; there is no `query!` macro and no offline cache. An insert lists the columns

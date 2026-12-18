@@ -5206,7 +5206,7 @@ code as read.
   end the app. Both pass here, so the cause is not known. **Acceptance:** the test waits until the appearance has changed, or says that the
   simulator refused it, and CI's iOS job passes three times running. The contrast it checks is not weakened.
   Changed 2026-12-18: the test names the app's appearance with a Debug launch argument, so the device's setting is not needed. Open until CI has
-  passed three times; that the app follows the device's setting is no longer tested. Passed once, in run 50390087065.
+  passed three times; that the app follows the device's setting is no longer tested. Passed twice, in runs 50390087065 and 50400350761.
 - [ ] **AG-30 (S, iOS, CI) — The accessibility audit fails now and then on CI's runner, differently each time** (2026-12-18, beside AG-28).
   Run 50380613658: "Audit failed to complete in time" (the new plan form, scrolled, largest text); the simulator did not end the app (the plan
   screen); a contrast finding on the sign-in text half scrolled under the navigation bar (largest text). Run 50346116378: "Text clipped" with no
@@ -5214,7 +5214,7 @@ code as read.
   known, and the iOS job passes three times running with no finding ignored that the app could cause.
   Changed 2026-12-18: the recording of run 50390087065 shows that one check changes the text size while another measures contrast, so contrast is
   measured first, on its own. What iOS blurs under the navigation bar is scrolled clear and measured again, not ignored. The causes of the
-  time-out, of the app that did not end and of "Text clipped" are not known. Open until CI has passed three times.
+  time-out, of the app that did not end and of "Text clipped" are not known. Open until CI has passed three times. Passed once, in run 50400350761.
 - [x] **AG-29 (S, iOS) — A move refused after its sheet is closed is never said** (found by a review of AG-27). Cancel works while the move is
   being sent; the refusal is drawn only in the sheet, and opening the sheet again clears it. Android shows it when the plan is next opened.
   **Acceptance:** the plan screen says it, brought into view, with a test for each app; the stub service refuses one move for that.
@@ -5224,12 +5224,15 @@ code as read.
   dialog covers it. **Acceptance:** each app says every refusal once, on the plan or where the person is, with a test for both cases.
 - [ ] **AG-25 (S, owner) — AR-2, AR-6 and AR-8 have no dated owner decision** (`governance/accepted-risks.md` says so
   itself). **Acceptance:** each row carries the owner's decision and date.
-- [ ] **AU-110 (S, service) — Confirming a held import row makes the plan before it marks the row** (found by AU-13's review; read, not
+- [x] **AU-110 (S, service) — Confirming a held import row makes the plan before it marks the row** (found by AU-13's review; read, not
   reproduced). If the second write fails, confirming again makes a second plan. **Acceptance:** both are one transaction, with a test.
+  Done 2026-12-18; two decisions at the same moment had the same fault, and the row is locked now.
 - [ ] **AU-111 (S, service) — A plan delete reads the links from other plans before it locks the plan** (found by AU-13's review; read, not
   reproduced). A link made in between is left pointing at a deleted plan. **Acceptance:** one of the two waits for the other, with a test.
 - [ ] **AU-112 (S, service) — A batch MS Project import writes its audit row after its work is saved** (found by AU-13's second review; read, not
   reproduced). If that row fails the answer asks for another try, and a project sent without `plan_pid` is then made twice.
+  The same within the job: a project whose import, field values or costs fail after its plan was made is listed as failed without the plan's pid, and
+  "ask again once it is fixed" makes another.
   **Acceptance:** the failure says what was saved, or a second try makes nothing twice, with a test.
 
 **Order:** AG-1 first (it lets writers delete shared records; it needs a decision per twin), then AG-20 (a demo on the

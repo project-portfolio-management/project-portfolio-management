@@ -80,6 +80,25 @@ final class FlowTests: XCTestCase {
         app.buttons["new-plan-cancel"].tap()
     }
 
+    /// MA-3: the form is longer than the screen here, and a refusal is above the button that was pressed.
+    @MainActor func testARefusedCreateIsBroughtIntoView() throws {
+        let app = launchStub(textSize: "UICTContentSizeCategoryAccessibilityXXXL")
+        let new = app.buttons["new-plan"]
+        XCTAssertTrue(new.waitForExistence(timeout: 10))
+        new.tap()
+        let name = app.field("new-plan-name")
+        XCTAssertTrue(name.waitForExistence(timeout: 10))
+        name.tap()
+        // The return key puts the keyboard away.
+        name.typeText("Harbour redevelopment\n")
+        let save = app.buttons["new-plan-save"]
+        reveal(save, in: app)
+        save.tap()
+        let refusal = app.labelled(containing: "A plan like this already exists.").firstMatch
+        XCTAssertTrue(refusal.waitForExistence(timeout: 10))
+        XCTAssertTrue(refusal.isHittable)
+    }
+
     @MainActor func testSearch() throws {
         let app = launchStub()
         XCTAssertTrue(app.buttons["plan-row-\(Fixture.harbour)"].waitForExistence(timeout: 10))

@@ -136,9 +136,11 @@ struct MoveTaskSheet: View {
 
     var body: some View {
         NavigationStack {
+            ScrollViewReader { scroller in
             List {
                 if let error = model.moveError {
                     Section { LilyAlert(kind: .error, heading: Copy.moveFailed.text, message: error.message) }
+                        .id("failure")
                 }
                 Section {
                     Text(verbatim: task.title).font(.headline)
@@ -164,6 +166,11 @@ struct MoveTaskSheet: View {
                         .accessibilityIdentifier("move-\(status.wireName)")
                     }
                 }
+            }
+            // Above the status that was pressed, which at a large text size is off the screen.
+            .onChange(of: model.moveError) { _, error in
+                if error != nil { Task { @MainActor in withAnimation { scroller.scrollTo("failure", anchor: .top) } } }
+            }
             }
             .navigationTitle(Copy.moveTitle.text)
             .inlineTitle()

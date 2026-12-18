@@ -20,6 +20,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -122,9 +123,13 @@ fun NewPlanScreen(graph: AppGraph, onBack: () -> Unit, onCreated: (String) -> Un
     fun errorFor(field: String): String? = vm.problems.filter { it.field == field }.map { it.words() }
         .takeIf { it.isNotEmpty() }?.joinToString("\n")
 
+    val scroll = rememberScrollState()
+    // A refusal is said at the top, above the button that was pressed. The summary of problems takes focus, which scrolls to it;
+    // an alert does not.
+    LaunchedEffect(vm.error) { if (vm.error != null) scroll.animateScrollTo(0) }
     Scaffold(topBar = { AppBar(stringResource(R.string.new_plan_title), onBack) }) { padding ->
         Column(
-            Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(16.dp),
+            Modifier.fillMaxSize().padding(padding).verticalScroll(scroll).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             if (vm.problems.isNotEmpty()) {

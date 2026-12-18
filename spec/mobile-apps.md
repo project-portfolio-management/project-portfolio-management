@@ -86,7 +86,8 @@ HTTPS is required for the service and the issuer, except for those same developm
 | any other answer (`400`, another `4xx`, a success the app cannot read) | Says it got an answer it did not expect, with the status code |
 | no network, timeout, `5xx` | Says the service could not be reached, with a way to try again; never shows a stack trace |
 
-A failed move leaves the task in the status it had.
+A failed move leaves the task in the status it had. Whatever is refused, the message is brought into view: it is above what was
+pressed, so on a long form or list it would otherwise be off the screen.
 
 A plan's `422` today carries its problems joined by `"; "` in `detail`, with no per-field `errors` member, so an app
 splits the text and places a problem beside a field only when the message starts with that field's name. An app uses

@@ -8,6 +8,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ListItem
@@ -172,7 +174,14 @@ fun PlanScreen(graph: AppGraph, pid: String, onBack: () -> Unit, onOpen: (String
                         politeness = Politeness.Polite,
                     )
                 } else {
-                    ErrorAlert(outcome.error, extra = stringResource(R.string.move_failed, taskStatusText(outcome.task.status)))
+                    // Above the tasks, so a refused move of a task far down the list is said off the screen.
+                    val inView = remember { BringIntoViewRequester() }
+                    LaunchedEffect(outcome) { inView.bringIntoView() }
+                    ErrorAlert(
+                        outcome.error,
+                        Modifier.bringIntoViewRequester(inView),
+                        extra = stringResource(R.string.move_failed, taskStatusText(outcome.task.status)),
+                    )
                 }
             }
             vm.tasksError?.let { ErrorAlert(it, onRetry = vm::load) }

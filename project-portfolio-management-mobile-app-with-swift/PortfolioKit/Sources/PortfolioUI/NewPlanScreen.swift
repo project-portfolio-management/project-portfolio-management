@@ -32,6 +32,7 @@ struct NewPlanScreen: View {
                 }
                 if let failure = model.failure {
                     Section { LilyAlert(kind: .error, heading: failure.heading, message: failure.message) }
+                        .id("failure")
                 }
                 Section {
                     Field(
@@ -102,9 +103,12 @@ struct NewPlanScreen: View {
                     if model.saving { LoadingView(label: Copy.newPlanSaving.text) }
                 }
             }
-            // The summary appears at the top after a refused create; bring it into view, as the web scrolls to it.
+            // What was refused is said at the top, above the button that was pressed; bring it into view, as the web scrolls to it.
             .onChange(of: model.problems) { _, problems in
                 if !problems.isEmpty { Task { @MainActor in withAnimation { scroller.scrollTo("summary", anchor: .top) } } }
+            }
+            .onChange(of: model.failure) { _, failure in
+                if failure != nil { Task { @MainActor in withAnimation { scroller.scrollTo("failure", anchor: .top) } } }
             }
             }
             .navigationTitle(Copy.newPlanTitle.text)

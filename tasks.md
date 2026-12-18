@@ -5177,6 +5177,10 @@ code as read.
   `record_access` does not take that lock. **Acceptance:** a future `recorded_on` is refused (or the confirmation is), both paths take
   the one lock, and a request test shows each. Done 2026-12-18: such a date is refused, and an
   older row counts from the day it was written.
+- [x] **AG-27 (S, mobile) — A refused create or move could be said off the screen** (found by the first full run of the iOS UI tests in
+  CI). The message is at the top, above the button that was pressed; both apps brought a `422` summary into view, and nothing else.
+  **Acceptance:** a `409` on create and a refused move are brought into view in both apps, with a test that fails without it. Done
+  2026-12-18. The iOS move sheet has no test: the stub service refuses no move.
 - [ ] **AG-25 (S, owner) — AR-2, AR-6 and AR-8 have no dated owner decision** (`governance/accepted-risks.md` says so
   itself). **Acceptance:** each row carries the owner's decision and date.
 

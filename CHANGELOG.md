@@ -19,7 +19,7 @@ It is pre-1.0; the first release cut from the root release workflow is
 ## 18 December
 
 - **AG-21 (breaking for a Compose deployment): the cursor key and the cache's password are secrets of their own**, no longer made from the
-  database's. Set `PPM_REDIS_PASSWORD` and `PPM_CURSOR_KEY` before the next `podman compose up`
+  database's. Set `PPM_REDIS_PASSWORD` and `PPM_CURSOR_KEY` before any `podman compose` command of this version
   ([how](operations/upgrade-and-migration.md#upgrading-the-compose-stack-two-secrets-of-their-own-ag-21)). The cache's password is no longer on its
   command line, and `postgres`, `api` and `ui` have CPU and memory limits, which are not measured needs. Redis and PostgreSQL were run this way;
   the API and the UI under their limits were not, before CI. Redis still speaks plain text on the private network.

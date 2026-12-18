@@ -138,7 +138,7 @@ services:
   redis:
     image: docker.io/library/redis:8-alpine@sha256:7958cfbb9d152f87dadfbc89f1b0b15938f0b81ff8982feb327476f4911935c3
     user: redis
-    # The password goes in by a file only this user can read, not on the command line, which every process on the host can see.
+    # The password goes in by a file only this user can read, not on the command line. (It is still in the container's environment.)
     command:
       - sh
       - -c
@@ -195,7 +195,7 @@ services:
       timeout: 3s
       retries: 20
       start_period: 10s
-    # Above the 1.5 GB that the load tests reached (BENCHMARKS.md).
+    # The load tests reached 1.7 GB, with a plan of 12,667 tasks (BENCHMARKS.md): raise it for plans of that size.
     deploy:
       resources:
         limits:

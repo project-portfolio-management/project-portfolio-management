@@ -145,8 +145,8 @@ down file.
 
 ## Upgrading the Compose stack: two secrets of their own (AG-21)
 
-`compose.yaml` no longer makes the cursor key and the cache's password from `POSTGRES_PASSWORD`. Before the next
-`podman compose up`, add both to your `.env`:
+`compose.yaml` no longer makes the cursor key and the cache's password from `POSTGRES_PASSWORD`. Add both to your `.env`
+**before any `podman compose` command of this version**, `run --rm migrate` included, which starts the cache first:
 
 1. **`PPM_REDIS_PASSWORD`**: letters, digits and `_ . ~ -` only. The cache holds nothing that must be kept, so a new value is safe.
 2. **`PPM_CURSOR_KEY`**: 32 characters or more. If you never set it, the key was `local-stack-cursor-key-` and your database

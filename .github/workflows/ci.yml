@@ -666,15 +666,15 @@ jobs:
         run: docker compose exec -T postgres sh -s -- localhost:5432 postgres < scripts/check-tls-group.sh
       - name: The cache keeps its password off the command line, and the containers have limits (AG-21)
         run: |
-          docker compose exec -T redis sh -c 'tr "\0" " " < /proc/1/cmdline' | tee /tmp/redis-cmdline
-          grep -q redis-server /tmp/redis-cmdline
-          if grep -q "$PPM_REDIS_PASSWORD" /tmp/redis-cmdline; then exit 1; fi
+          # As configured: Redis rewrites its own process title, so /proc never shows what it was started with.
+          docker inspect --format '{{json .Config.Cmd}}' "$(docker compose ps -q redis)" > /tmp/redis-command
+          grep -q redis-server /tmp/redis-command
+          if grep -qF "$PPM_REDIS_PASSWORD" /tmp/redis-command; then echo "the cache's password is on its command line"; exit 1; fi
           if docker compose exec -T redis env -u REDISCLI_AUTH redis-cli ping | grep PONG; then echo "the cache asks for no password"; exit 1; fi
-          if PPM_REDIS_PASSWORD= docker compose run --rm --no-deps -T redis; then echo "the cache started without a password"; exit 1; fi
-          for c in $(docker compose --profile ui ps -q postgres api ui); do
-            docker inspect --format '{{.Name}} {{.HostConfig.NanoCpus}} {{.HostConfig.Memory}}' "$c" | tee /tmp/limits
-            awk '{ exit !($2 > 0 && $3 > 0) }' /tmp/limits
-          done
+          PPM_REDIS_PASSWORD= timeout 60 docker compose run --rm --no-deps -T redis > /tmp/redis-refusal 2>&1 || true
+          grep -F 'set PPM_REDIS_PASSWORD' /tmp/redis-refusal
+          docker inspect --format '{{.Name}} {{.HostConfig.NanoCpus}} {{.HostConfig.Memory}}' $(docker compose --profile ui ps -q postgres api ui) | tee /tmp/limits
+          awk '$2 > 0 && $3 > 0 { n++ } END { exit n != 3 }' /tmp/limits
       - name: The UI serves its sign-in page, with its security headers, and its proxy refuses an anonymous call
         run: |
           curl --fail --silent --show-error --location --retry 5 --retry-delay 2 -o /dev/null http://localhost:3000/

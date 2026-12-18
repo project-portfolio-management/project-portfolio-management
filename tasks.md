@@ -4577,7 +4577,8 @@ AU-2 and AU-28 concern authorization. The repository is public: handle their det
   the screen. The 'Status', 'Active' and 'Sign in' reports first seen did not recur. Why they began is not known. **Owner
   decision:** let `isIgnored` skip a contrast report for an element wholly off the screen or wholly above the navigation
   bar's bottom edge (the app's rule is that the list may only shrink). Trialled and reverted: 6 of 6 runs passed, and it
-  skipped three reports, all the under-bar kind; the off-screen kind did not recur in the trial.
+  skipped three reports, all the under-bar kind; the off-screen kind did not recur in the trial. Seen again 2026-12-18 (AG-11), the under-bar
+  kind ("Active") on an iPhone 17 and an iPhone 18 Pro, so CI's iOS UI job can fail for it until this is decided.
 - [x] **AU-61 (S, iOS) — A prominent button cannot be read in dark mode**: white text on the pale blue tint, 1.37:1
   (measured on "Save and continue", 2026-12-05). The audit does not report it. Check all four
   `.borderedProminent` uses, and the Android app. Done 2026-12-05 (uncommitted) for iOS; Android's three filled
@@ -5097,9 +5098,9 @@ code as read.
 - [ ] **AG-7 (S, UI) — No screen confirms access (RE-22's UI).** `confirmAccess` and the `last_confirmed_on` types in
   `src/lib/api/ppm.ts` are not used by any route. **Acceptance:** `/security/access` shows the last confirmation (who,
   when, age) and offers "Confirm" per grant; an e2e test confirms one and sees the date.
-- [ ] **AG-8 (S, UI) — A failed risk-history read says "could not save".** `RiskEditForm.svelte` uses
+- [x] **AG-8 (S, UI) — A failed risk-history read says "could not save".** `RiskEditForm.svelte` uses
   `p.risk_edit.could_not_save` for it. **Acceptance:** its own key ("could not load the history"), in every catalogue,
-  machine-written and listed for review, with a unit or e2e test.
+  machine-written and listed for review, with a unit or e2e test. Done 2026-12-18.
 
 ### Mobile apps
 
@@ -5114,10 +5115,6 @@ code as read.
   item; MD-4 lists it as not covered. **Acceptance:** a macOS job runs `swift test` (and `xcodebuild test`) and a Linux
   job runs `./gradlew assembleDebug test lint` on changes under the mobile directories, before either app is released. Written
   2026-12-18 (`mobile.yml`). Not covered: the Android audit on an emulator.
-- [ ] **MD-8 (S, iOS) — The accessibility audit fails on the plan screen at the largest text size** (found by AG-11). Scrolled to the tasks,
-  `testThePlanScreenAndTheMoveSheet` reports the contrast of the status "Active", which is then at the very top of the screen, on two
-  simulated phones (iOS 27.2). Not known: whether a person sees it, or it is the system bar's fade. **Acceptance:** the cause found
-  and fixed, with no entry added to the audit's ignore list.
 
 ### CI and supply chain
 
@@ -5155,12 +5152,13 @@ code as read.
   `POSTGRES_PASSWORD`; Redis is plaintext, reuses that password and takes it on the command line; no CPU or memory
   limits except Redis's. **Acceptance:** a required cursor key (or production refuses the derived prefix); Redis's own
   required password, not in argv; limits on `api`, `ui` and `postgres`.
-- [ ] **AG-22 (S, ops) — `backup.sh` hides a failed table listing in its manifest.** A `psql` failure leaves the
+- [x] **AG-22 (S, ops) — `backup.sh` hides a failed table listing in its manifest.** A `psql` failure leaves the
   per-table section blank, and the archive's file count is line-based. **Acceptance:** a failing `PSQL` (faked in
-  `test-backup-publication.sh`) fails the backup; the count survives a filename with a newline.
-- [ ] **AG-23 (S, docs) — The deployment guide calls the pseudonym salt optional.** `operations/deployment.md`; since
+  `test-backup-publication.sh`) fails the backup; the count survives a filename with a newline. Done 2026-12-18;
+  the count already survived it, and now has a test.
+- [x] **AG-23 (S, docs) — The deployment guide calls the pseudonym salt optional.** `operations/deployment.md`; since
   `781c93c3` production answers `503` to pseudonymising without a salt of 16 or more characters. **Acceptance:** the guide
-  says required in production and what happens without it.
+  says required in production and what happens without it. Done 2026-12-18.
 
 ### Documents
 

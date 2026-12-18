@@ -40,7 +40,10 @@ case "$*" in
   *to_regclass*) echo f ;;
   *count\(\*\)\ from\ seaql_migrations*) echo 0 ;;
   *version\ from\ seaql_migrations*) : ;;
-  *select\ format*) : ;;
+  *select\ relname*) case "$*" in *no-listing*) exit 3 ;; esac; printf 'plans\ntasks\n' ;;
+  # Reads its stdin, as a psql run in a container does.
+  *count\(\*\)\ from\ \"plans\"*) cat > /dev/null; echo 4 ;;
+  *count\(\*\)\ from\ \"tasks\"*) case "$*" in *no-count*) exit 3 ;; esac; echo 9 ;;
   *) echo "unexpected psql call: $*" >&2; exit 9 ;;
 esac
 SH
@@ -101,6 +104,18 @@ done
   fail "a private partial directory was left behind"
 PATH="$WORK/bin:$PATH" "$HERE/check-backup-age.sh" "$WORK/backups" 1 >/dev/null ||
   fail "backup-age monitoring did not accept the newest published backup"
+
+# AG-22: every table is counted, and a listing or a count that fails fails the backup and publishes nothing.
+for backup in "$first" "$second"; do
+  [ "$(sed -n '/^--- rows per table/,$p' "$backup/MANIFEST" | tail -n +2 | tr '\n' ' ')" = 'plans=4 tasks=9 ' ] ||
+    fail "$backup does not count every table"
+done
+for bad_db in mock-no-listing mock-no-count; do
+  if run_backup "$bad_db" > "$WORK/rows.log" 2>&1; then fail "$bad_db: a manifest without its rows was published"; fi
+  grep -F 'for the manifest' "$WORK/rows.log" >/dev/null || fail "$bad_db: the reason was not reported"
+done
+[ "$(find "$WORK/backups" -mindepth 1 -maxdepth 1 | wc -l | tr -d ' ')" = 3 ] ||
+  fail "a backup without its row counts left a directory"
 
 # The monitor reads this published manifest with the same fixed clock as backup.sh.
 age_root="$WORK/age"
@@ -170,5 +185,14 @@ normal=$(tail -1 "$WORK/normal.log")
 grep -Fx 'artifacts=1 files via ARTIFACT_TAR_CMD' "$normal/MANIFEST" >/dev/null ||
   fail "normal archive did not publish with the expected file count"
 cmp "$STREAM_FIXTURE" "$normal/artifacts.tar.gz" || fail "published archive differs from the stream"
+
+# A name with a newline is one file.
+mkdir "$WORK/newline"
+printf 'x\n' > "$WORK/newline/one
+two"
+tar -czf "$STREAM_FIXTURE" -C "$WORK/newline" .
+run_backup mock > "$WORK/newline.log"
+grep -Fx 'artifacts=1 files via ARTIFACT_TAR_CMD' "$(tail -1 "$WORK/newline.log")/MANIFEST" >/dev/null ||
+  fail "a file name with a newline was counted more than once"
 
 echo "BACKUP PUBLICATION TEST PASSED"

@@ -18,8 +18,11 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 18 December
 
+- **AG-22: a backup whose table listing or row count fails now fails**, where it was published with that part of its manifest blank. The row
+  counts also stopped after the first table when `PSQL` ran in a container, as the guide shows. Tested with stand-ins for `pg_dump` and
+  `psql`, not against a container.
 - **AG-11: CI builds and tests the two mobile apps when their files change** (`mobile.yml`). The iOS UI tests are a job of their own, which
-  may fail at first: one accessibility audit fails locally (MD-8). Three more UI tests failed once on a simulated iPhone 17 and passed on
+  may fail at times: one accessibility audit fails now and then (AU-51). Three more UI tests failed once on a simulated iPhone 17 and passed on
   an iPhone 18 Pro, on an overloaded machine; the cause was not found. Not covered: an Android emulator.
 - **RE-45: Vite 8.4.2, Playwright 1.66.0 and `@types/node` 26.6.12 in the UI and the site together**, each out for a week or more. Dependabot
   now raises the two packages in one pull request. Not tested: Dependabot itself, which runs only on GitHub.

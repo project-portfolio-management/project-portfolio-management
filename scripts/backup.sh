@@ -154,13 +154,17 @@ encrypt "$WORK/db.dump"
   echo "artifacts=$ARTIFACT_NOTE"
   echo "search_index=not backed up (rebuild with: <service> task search_reindex)"
   echo "--- rows per table"
-  if $PSQL "$DB_URL" -Atc "select relname from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='public' and c.relkind='r' order by 1" > "$WORK/tables" 2>/dev/null; then
-    while IFS= read -r t; do
-      [ -n "$t" ] || continue
-      qt=$(printf '%s' "$t" | sed 's/"/""/g')
-      printf '%s=%s\n' "$t" "$($PSQL "$DB_URL" -Atc "select count(*) from \"$qt\"")"
-    done < "$WORK/tables"
-  fi
+  # A listing or a count that fails fails the backup: a manifest with no rows would read as an empty database (AG-22).
+  $PSQL "$DB_URL" -Atc "select relname from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='public' and c.relkind='r' order by 1" > "$WORK/tables" ||
+    { echo "backup: cannot list the tables for the manifest" >&2; exit 1; }
+  while IFS= read -r t; do
+    [ -n "$t" ] || continue
+    qt=$(printf '%s' "$t" | sed 's/"/""/g')
+    # Its own stdin: a PSQL run in a container reads the rest of the list otherwise.
+    n=$($PSQL "$DB_URL" -Atc "select count(*) from \"$qt\"" < /dev/null) ||
+      { echo "backup: cannot count the rows of $t for the manifest" >&2; exit 1; }
+    printf '%s=%s\n' "$t" "$n"
+  done < "$WORK/tables"
   rm -f "$WORK/tables"
 } > "$WORK/MANIFEST"
 

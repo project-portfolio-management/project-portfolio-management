@@ -22,7 +22,8 @@ It is pre-1.0; the first release cut from the root release workflow is
   old token is used while it works, and after that the proxy answers `503` and the next request tries again. Only a refusal (another `4xx`) ends it. When Redis cannot be reached the proxy
   answers `503` too, where it sent the request on as signed out. A request waits 2 seconds at most for a refresh while the old token works. A working token no longer
   needs the provider's metadata. The provider has 10 seconds for that too, at sign-in as well. A Redis that fails a read, or stores nothing, can no longer end a session in use as idle, unless the replica that served it has restarted or another one takes over,
-  and signing out clears the browser's cookies also when Redis or the authentication service is away. The page still shows a general message for the `503`. The provider's outage is tested in a browser with a
+  and signing out clears the browser's cookies also when Redis or the authentication service is away. With `OIDC_END_SESSION=true` and
+  no ID token to show, signing out sends the `client_id`, and the provider may ask the person to confirm. The authentication service has 5 seconds to answer a sign-out. The page still shows a general message for the `503`. The provider's outage is tested in a browser with a
   mock provider, the rest in unit tests; nothing with a real provider.
 - **AG-29: the iOS app says that a task was not moved when its sheet was closed before the answer came.** The message was drawn only in the sheet, so nobody saw it. The plan
   screen says it now, with the task's name, and brings it into view. A move that ends late no longer closes the sheet of another task. Tested in a simulator with one
@@ -37,11 +38,12 @@ It is pre-1.0; the first release cut from the root release workflow is
   `PROJECT_PORTFOLIO_MANAGEMENT_OUTBOUND_STRICT` on. Whether any could have reached an internal host depends on the network; none was tried.
 - **TA-5: the restore drill compares the schema and every sequence's position**, not only the rows: a lost index, trigger, constraint or default was not
   noticed before. In CI the service then reads the restored plans and files (`scripts/restored-probe.sh`) instead of running the request suites, which
-  emptied the tables first. Not read through the service: private plans, and files attached to anything but a plan. Not run in CI yet.
+  emptied the tables first. Not read through the service: private plans, and files attached to anything but a plan. It has passed in CI once.
 - **CI keeps the iOS tests' result bundle when they fail** (AG-30): the accessibility audit fails there now and then, differently each time, and passes here.
-  The cause is not known.
+  The audit measures contrast on its own now, as another check changed the text size meanwhile, and measures again what iOS blurs under the navigation bar.
+  Not explained: a time-out, an app that did not end and "Text clipped". The new form has not run in CI yet.
 - **TA-4: CI runs the database suites on two runners**, the request suites on one and the rest, with the PL/pgSQL check, on the other, each with its own
-  database. The same 463 tests run; the 130 others pass on a database the request suites have not used. Not run in CI yet. The split of the UI's tests (TA-1)
+  database. The same 463 tests run; the 130 others pass on a database the request suites have not used. They took 22 and 16 minutes in CI's first run. The split of the UI's tests (TA-1)
   took its longest job from 50 minutes to 22.
 - **TA-2: the check of every page in every locale waits until a page is whole, not for half a second of silence.** Whole: no request is out and the page
   has at least as many elements as in English. English itself still waits for silence. 15 pages took 65 s instead of 117 s here; all 140 pass. CI's time is not

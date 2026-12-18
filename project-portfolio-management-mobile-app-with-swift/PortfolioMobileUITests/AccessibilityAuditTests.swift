@@ -33,7 +33,8 @@ final class AccessibilityAuditTests: XCTestCase {
             do {
                 try app.performAccessibilityAudit(for: checks) { issue in
                     if Self.isIgnored(issue, in: app) { return true }
-                    if issue.auditType == .contrast, let element = issue.element, element.frame.minY < bar {
+                    if issue.auditType == .contrast, let element = issue.element, element.frame.minY < bar,
+                        element.frame.height <= self.screenBottom(app) - bar {
                         underTheBar.append((element.elementType, element.label))
                         return true
                     }
@@ -57,22 +58,25 @@ final class AccessibilityAuditTests: XCTestCase {
         app.navigationBars.allElementsBoundByIndex.map(\.frame.maxY).max() ?? 0
     }
 
+    /// Above the home indicator.
+    @MainActor private func screenBottom(_ app: XCUIApplication) -> CGFloat { app.frame.maxY - 34 }
+
     /// iOS blurs what is scrolled under the navigation bar, so a contrast measured there says nothing of the app's colours. It is
     /// not ignored: the element is scrolled clear of the bar and measured again, and it fails if it cannot be.
     @MainActor private func contrast(of label: String, _ type: XCUIElement.ElementType, clearOfTheBarIn app: XCUIApplication) -> [String] {
         let element = app.descendants(matching: type).matching(NSPredicate(format: "label == %@", label)).firstMatch
         let bar = barBottom(app)
-        let bottom = app.frame.maxY - 34
-        // Wholly on the screen, or from its top if it is taller than that: what is off the screen is not measured.
+        let bottom = screenBottom(app)
+        // Wholly on the screen: what is off it is not measured.
         func isClear() -> Bool {
             guard element.exists else { return false }
             let frame = element.frame
-            return frame.minY >= bar && (frame.maxY <= bottom || frame.minY <= bar + 60)
+            return frame.minY >= bar && frame.maxY <= bottom
         }
         // A list makes its rows as they come into view, and the audit's change of text size leaves it at its top: one that is
         // not there yet is further down.
         for _ in 0..<12 where !isClear() {
-            let down = element.exists ? bar + 30 - element.frame.minY : -250
+            let down = element.exists ? bar + 5 - element.frame.minY : -250
             let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.97, dy: down > 0 ? 0.4 : 0.7))
             let end = start.withOffset(CGVector(dx: 0, dy: max(-300, min(down, 300))))
             start.press(forDuration: 0.05, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.3)

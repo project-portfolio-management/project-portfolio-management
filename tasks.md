@@ -4934,6 +4934,7 @@ links). Remaining verified items follow:
   Done 2026-12-18: `PW_PREBUILT`. The every-locale and real-service jobs build once already.
 - [x] **TA-4 (M, CI/service) — Run the `requests::` and non-`requests::` PostgreSQL suites concurrently on separate runners/databases**, preserving test-manifest parity and `check-plpgsql.sh`.
   Done 2026-12-18: 333 and 130 tests, none in both; with `load_test`, which CI never ran, they are all 464. The 130 pass on a fresh database here.
+  In CI run 50390086990 they took 22 and 16 minutes, and the whole run 26, where it was 43 to 52.
 - [x] **TA-5 (M, CI/ops) — Replace the clean-schema request suite inside `restore-test.sh` with a non-resetting restored-data & artifact verification probe** (keeping the full request suite in `api-db`).
   Done 2026-12-18: `scripts/restored-probe.sh`, and the drill compares the schema and the sequences. Private plans, and files attached to anything
   but a plan, are compared as rows and bytes but not read through the service.

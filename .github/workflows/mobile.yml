@@ -56,7 +56,9 @@ jobs:
       # The same tests as `swift test`, and those that need UIKit, which macOS does not have (AG-10).
       - run: xcodebuild -scheme PortfolioKit-Package -destination "$DESTINATION" test
         working-directory: project-portfolio-management-mobile-app-with-swift/PortfolioKit
-      - run: xcodebuild -project PortfolioMobile.xcodeproj -scheme PortfolioMobile -destination "$DESTINATION" test
+      # Also when the step above failed: one result does not hide the other.
+      - if: ${{ !cancelled() }}
+        run: xcodebuild -project PortfolioMobile.xcodeproj -scheme PortfolioMobile -destination "$DESTINATION" test
         working-directory: project-portfolio-management-mobile-app-with-swift
 
   android:

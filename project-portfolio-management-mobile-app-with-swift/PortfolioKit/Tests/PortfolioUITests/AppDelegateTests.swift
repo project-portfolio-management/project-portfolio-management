@@ -1,4 +1,4 @@
-// MA-8.8. UIKit only, so `swift test` on macOS skips it; the app's scheme runs it on a simulator.
+// MA-8.8. UIKit only, so `swift test` on macOS skips it; the PortfolioKit-Package scheme runs it on a simulator.
 
 #if canImport(UIKit)
 @testable import PortfolioUI

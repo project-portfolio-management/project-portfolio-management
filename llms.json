@@ -1698,7 +1698,9 @@
     "layout": {
       "service": "project-portfolio-management-service-with-rust",
       "matcher": "project-portfolio-management-matcher-with-rust",
-      "ui": "project-portfolio-management-ui-with-svelte"
+      "ui": "project-portfolio-management-ui-with-svelte",
+      "ios": "project-portfolio-management-mobile-app-with-swift",
+      "android": "project-portfolio-management-mobile-app-with-kotlin"
     },
     "stack": [
       "Rust 1.100.1 (minimum 1.98), axa 0.25, sqlx 0.9, axum 0.8, PostgreSQL 19",

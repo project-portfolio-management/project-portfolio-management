@@ -4579,6 +4579,8 @@ AU-2 and AU-28 concern authorization. The repository is public: handle their det
   bar's bottom edge (the app's rule is that the list may only shrink). Trialled and reverted: 6 of 6 runs passed, and it
   skipped three reports, all the under-bar kind; the off-screen kind did not recur in the trial. Seen again 2026-12-18 (AG-11), the under-bar
   kind ("Active") on an iPhone 17 and an iPhone 18 Pro, so CI's iOS UI job can fail for it until this is decided.
+  That report was briefly its own item, MD-8, which asked for the cause to be found and fixed with no entry added to the ignore list; the
+  owner chooses between that and the skip above.
 - [x] **AU-61 (S, iOS) — A prominent button cannot be read in dark mode**: white text on the pale blue tint, 1.37:1
   (measured on "Save and continue", 2026-12-05). The audit does not report it. Check all four
   `.borderedProminent` uses, and the Android app. Done 2026-12-05 (uncommitted) for iOS; Android's three filled

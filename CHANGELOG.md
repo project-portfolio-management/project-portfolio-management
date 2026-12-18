@@ -18,6 +18,9 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 18 December
 
+- **Review of AG-9, AG-10, AG-11 and AG-24, fixed:** the Android date picker no longer offers its own typed mode, whose field made none of the
+  keyboard requests; `llms.txt` lists the two mobile apps among the projects; a failed package test no longer hides CI's iOS UI tests. The
+  AG-22 commit also folded MD-8 into AU-51 without saying so; AU-51 now holds MD-8's acceptance.
 - **AG-10: the iOS app refuses custom keyboards** (MA-8.8), so none can read what is typed. CI's iOS job now also runs the package's tests on a
   simulator. No custom keyboard was installed to see it refused.
 - **AG-9: the Android app asks keyboards not to learn from or suggest for any text field, and closes the fields to autofill** (MA-8.8). Tested

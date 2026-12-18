@@ -2,7 +2,10 @@
 
 ## 0.1.0 (unreleased)
 
-Added (AG-9, MA-8.8, 2026-12-18): every text field asks the keyboard not to learn from what is typed and not to suggest from it, and is
+Changed (review of AG-9, 2026-12-18): the date picker no longer offers its own typed mode, whose field made none of the requests below; a
+date is still typed in the form's field or chosen in the calendar.
+
+Added (AG-9, MA-8.8, 2026-12-18): every text field of the app's own asks the keyboard not to learn from what is typed and not to suggest from it, and is
 closed to autofill; before, only auto-correct was off. `KeyboardPrivacyTest` reads the search and plan name fields' `EditorInfo` and
 semantics under Robolectric. Not tried with a real keyboard, autofill service or device; a keyboard may ignore the request.
 

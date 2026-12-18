@@ -243,6 +243,7 @@ private fun DateField(label: String, value: String, onValueChange: (String) -> U
                 }, modifier = TapTarget) { Text(stringResource(R.string.ok)) }
             },
             dismissButton = { TextButton(onClick = { picking = false }, modifier = TapTarget) { Text(stringResource(R.string.cancel)) } },
-        ) { DatePicker(state = state) }
+            // No typed mode (MA-8.8): that field is Material 3's own, outside TextFieldRow's keyboard requests.
+        ) { DatePicker(state = state, showModeToggle = false) }
     }
 }

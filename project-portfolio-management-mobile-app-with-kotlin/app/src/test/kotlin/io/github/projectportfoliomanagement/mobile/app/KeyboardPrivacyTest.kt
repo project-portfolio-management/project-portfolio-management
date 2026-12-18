@@ -11,8 +11,11 @@ import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import io.github.projectportfoliomanagement.mobile.app.ui.PpmApp
 import io.github.projectportfoliomanagement.mobile.app.ui.PpmTheme
 import io.github.projectportfoliomanagement.mobile.auth.InMemoryTokenStore
@@ -82,5 +85,15 @@ class KeyboardPrivacyTest {
         rule.onNodeWithText("New plan").performClick()
         rule.waitForIdle()
         checkField("Name")
+    }
+
+    // The picker's typed mode is a field of Material 3's own, which these requests do not reach; the date's own field takes typing.
+    @Test fun theDatePickerOffersNoTypedField() {
+        rule.onNodeWithText("New plan").performClick()
+        rule.waitForIdle()
+        rule.onAllNodesWithText("Choose date")[0].performScrollTo().performClick()
+        rule.waitForIdle()
+        rule.onNodeWithContentDescription("Change to next month").assertExists()
+        rule.onNodeWithContentDescription("Switch to text input mode").assertDoesNotExist()
     }
 }

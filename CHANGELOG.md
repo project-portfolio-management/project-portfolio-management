@@ -18,6 +18,8 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 18 December
 
+- **AG-9: the Android app asks keyboards not to learn from or suggest for any text field, and closes the fields to autofill** (MA-8.8). Tested
+  under Robolectric only: no real keyboard, autofill service or device.
 - **AG-24: `llms.txt`, `llms.json` and the DTAC 2.0 page say what is true today**: axa 0.25, five projects, entries for the accepted risks and
   `osv-scanner.toml`, and superseded marks on the DTAC claims about releases, pinned actions, secret scanning and erasure. The DTAC page's
   other answers were not re-checked.

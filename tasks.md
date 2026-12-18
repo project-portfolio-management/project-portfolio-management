@@ -5104,10 +5104,10 @@ code as read.
 
 ### Mobile apps
 
-- [ ] **AG-9 (S, Android) — Fields do not stop keyboard learning, suggestions or autofill (MA-8.8).** `ui/Forms.kt`
+- [x] **AG-9 (S, Android) — Fields do not stop keyboard learning, suggestions or autofill (MA-8.8).** `ui/Forms.kt`
   sets only `autoCorrectEnabled = false`. **Acceptance:** a Robolectric test reads the plan name and search fields'
   `EditorInfo` and finds `IME_FLAG_NO_PERSONALIZED_LEARNING` and `TYPE_TEXT_FLAG_NO_SUGGESTIONS`, and the fields are
-  excluded from autofill.
+  excluded from autofill. Done 2026-12-18, for every text field; not tried with a real keyboard or autofill service.
 - [ ] **AG-10 (S, iOS) — Custom keyboards are not refused (MA-8.8).** No
   `application(_:shouldAllowExtensionPointIdentifier:)`. **Acceptance:** the app delegate returns false for
   `.keyboard`, with a unit test.

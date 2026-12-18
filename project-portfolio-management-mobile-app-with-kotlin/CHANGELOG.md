@@ -2,6 +2,10 @@
 
 ## 0.1.0 (unreleased)
 
+Added (AG-9, MA-8.8, 2026-12-18): every text field asks the keyboard not to learn from what is typed and not to suggest from it, and is
+closed to autofill; before, only auto-correct was off. `KeyboardPrivacyTest` reads the search and plan name fields' `EditorInfo` and
+semantics under Robolectric. Not tried with a real keyboard, autofill service or device; a keyboard may ignore the request.
+
 Fixed (review of MD-2, MD-3 and AU-87, 2026-12-11): a refused refresh now marks the session signed out and ended in
 one snapshot (`Session`'s new `together`; before, two, with a moment in which the sign-in screen had no notice);
 `Session.signOut` runs its callback under the lock, so a sign-out cannot land after a sign-in made meanwhile (a flake

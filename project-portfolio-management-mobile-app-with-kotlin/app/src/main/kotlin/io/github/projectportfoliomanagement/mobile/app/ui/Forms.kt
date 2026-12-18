@@ -2,17 +2,47 @@
 // control (MA-4).
 package io.github.projectportfoliomanagement.mobile.app.ui
 
+import android.text.InputType
+import android.view.inputmethod.EditorInfo
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.autofill.ContentDataType
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.InterceptPlatformTextInput
+import androidx.compose.ui.platform.PlatformTextInputMethodRequest
+import androidx.compose.ui.semantics.contentDataType
+import androidx.compose.ui.semantics.semantics
 import io.github.lilydesignsystem.compose.Field
 import io.github.projectportfoliomanagement.mobile.app.R
 import androidx.compose.ui.res.stringResource
+
+/**
+ * MA-8.8: asks the keyboard, for every field in [content], not to learn from what is typed and not to suggest from it. Compose
+ * has no option for either, so the request is changed on its way to the platform. A keyboard may ignore it.
+ */
+@OptIn(ExperimentalComposeUiApi::class)
+@Composable
+private fun WithoutKeyboardLearning(content: @Composable () -> Unit) {
+    InterceptPlatformTextInput(
+        interceptor = { request, next ->
+            next.startInputMethod(
+                PlatformTextInputMethodRequest { info ->
+                    request.createInputConnection(info).also {
+                        info.imeOptions = info.imeOptions or EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING
+                        info.inputType = info.inputType or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+                    }
+                },
+            )
+        },
+        content = content,
+    )
+}
 
 @Composable
 fun TextFieldRow(
@@ -37,17 +67,20 @@ fun TextFieldRow(
         requiredLabel = if (required) stringResource(R.string.required) else null,
         modifier = modifier.fillMaxWidth(),
     ) { fieldModifier ->
-        OutlinedTextField(
-            value = value,
-            onValueChange = onValueChange,
-            readOnly = locked,
-            isError = error != null,
-            // MA-8.8: disable keyboard auto-correct / learning on record and server fields.
-            keyboardOptions = keyboardOptions.copy(autoCorrectEnabled = false),
-            keyboardActions = keyboardActions,
-            modifier = fieldModifier
-                .fillMaxWidth()
-                .let { if (focusRequester != null) it.focusRequester(focusRequester) else it },
-        )
+        WithoutKeyboardLearning {
+            OutlinedTextField(
+                value = value,
+                onValueChange = onValueChange,
+                readOnly = locked,
+                isError = error != null,
+                // MA-8.8: no auto-correct, and nothing for an autofill service to save or fill, on record and server fields.
+                keyboardOptions = keyboardOptions.copy(autoCorrectEnabled = false),
+                keyboardActions = keyboardActions,
+                modifier = fieldModifier
+                    .fillMaxWidth()
+                    .semantics { contentDataType = ContentDataType.None }
+                    .let { if (focusRequester != null) it.focusRequester(focusRequester) else it },
+            )
+        }
     }
 }

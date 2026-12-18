@@ -114,10 +114,10 @@
 //!
 //! ## The backlog, and stopping (AG-6)
 //!
-//! At most `MAX_BACKLOG` deliveries are waiting or being sent at once ([`Backlog`]). One more is refused: it is not
+//! At most `MAX_BACKLOG` deliveries are waiting or being sent at once ([`Backlog`](crate::webhooks::Backlog)). One more is refused: it is not
 //! sent, `webhook_deliveries_refused_total` counts it, and the delivery log keeps it as `failed` with `0` attempts, so
 //! an administrator can redeliver it. On shutdown the service waits `DRAIN_WAIT` for what is in hand
-//! ([`drain`]), then gives the rest up, logs how many, and tries for `RECORD_WAIT` to record each as `failed`. One
+//! ([`drain`](crate::webhooks::Backlog::drain)), then gives the rest up, logs how many, and tries for `RECORD_WAIT` to record each as `failed`. One
 //! given up during an attempt may have reached the receiver, which is what the event id is for. A row that cannot be
 //! written in time (a database that is down or busy) is lost, and that is logged.
 

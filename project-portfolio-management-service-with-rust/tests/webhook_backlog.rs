@@ -30,13 +30,21 @@ async fn the_backlog_is_bounded_and_drained_at_shutdown() {
             "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
         );
     }
+    let arrived = Arc::new(tokio::sync::Notify::new());
+    let at_receiver = arrived.clone();
     let app = Router::new()
         .route("/ok", post(|| async { "ok" }))
         .route(
             "/busy",
             post(|| async { axum::http::StatusCode::SERVICE_UNAVAILABLE }),
         )
-        .route("/never", post(std::future::pending::<&'static str>));
+        .route(
+            "/never",
+            post(move || {
+                at_receiver.notify_one();
+                std::future::pending::<&'static str>()
+            }),
+        );
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let port = listener.local_addr().unwrap().port();
     tokio::spawn(async move { axum::serve(listener, app).await.ok() });
@@ -101,7 +109,9 @@ async fn the_backlog_is_bounded_and_drained_at_shutdown() {
         let to_stuck = sink("never", &stuck);
         let before = refused();
         let sending = send(&to_stuck).await;
-        tokio::time::sleep(Duration::from_millis(200)).await;
+        tokio::time::timeout(Duration::from_secs(10), arrived.notified())
+            .await
+            .expect("the first delivery reaches the receiver");
         let waiting = send(&to_stuck).await;
         assert!(
             (refused() - before).abs() < f64::EPSILON,

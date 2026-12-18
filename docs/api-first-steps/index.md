@@ -22,7 +22,8 @@ timestamps in your answers will differ.
 ```sh
 git clone https://github.com/project-portfolio-management/project-portfolio-management.git
 cd project-portfolio-management
-POSTGRES_PASSWORD=x podman compose --profile dev-insecure up -d --build --wait \
+POSTGRES_PASSWORD=x PPM_REDIS_PASSWORD=x PPM_CURSOR_KEY="$(openssl rand -hex 32)" \
+  podman compose --profile dev-insecure up -d --build --wait \
   postgres migrate api-dev-insecure
 curl -s http://localhost:1241/_health/ready
 ```

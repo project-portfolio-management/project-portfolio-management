@@ -143,6 +143,17 @@ No migration comes with the axa change, so going back is redeploying the previou
 migrations `20261114000110` to `20261114000112` (RE-7, RE-1, RE-8), which add tables and columns only, each with a
 down file.
 
+## Upgrading the Compose stack: two secrets of their own (AG-21)
+
+`compose.yaml` no longer makes the cursor key and the cache's password from `POSTGRES_PASSWORD`. Before the next
+`podman compose up`, add both to your `.env`:
+
+1. **`PPM_REDIS_PASSWORD`**: letters, digits and `_ . ~ -` only. The cache holds nothing that must be kept, so a new value is safe.
+2. **`PPM_CURSOR_KEY`**: 32 characters or more. If you never set it, the key was `local-stack-cursor-key-` and your database
+   password; a new one makes cursors already handed out answer `422`, so a client in the middle of a list starts again.
+3. **`postgres`, `api` and `ui` now have CPU and memory limits** ([the deployment guide](deployment.md#first-start)). Set your own first
+   if yours use more: look with `podman stats`.
+
 ## Upgrading to axa 0.25
 
 The release that moves the service from axa 0.24.1 to 0.25.0 renames no setting and changes no route or answer.

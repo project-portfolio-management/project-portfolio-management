@@ -23,15 +23,19 @@ git clone https://github.com/project-portfolio-management/project-portfolio-mana
 cd project-portfolio-management
 
 POSTGRES_PASSWORD='<a long random password>' \
+PPM_REDIS_PASSWORD="$(openssl rand -hex 32)" PPM_CURSOR_KEY="$(openssl rand -hex 32)" \
 PPM_PASETO_KEYS_URL='https://auth.example.com/.well-known/paseto-keys' \
   podman compose up -d --build --wait
 curl -fsS http://localhost:1241/_health/ready
 ```
 
+Keep the three secrets (a `.env` file beside `compose.yaml`, readable by you alone): every later `podman compose` command needs them.
+
 To look around on your own machine **with login off** (never expose this):
 
 ```sh
-POSTGRES_PASSWORD=x podman compose --profile dev-insecure up -d --build --wait \
+POSTGRES_PASSWORD=x PPM_REDIS_PASSWORD=x PPM_CURSOR_KEY="$(openssl rand -hex 32)" \
+  podman compose --profile dev-insecure up -d --build --wait \
   postgres migrate api-dev-insecure
 curl -s http://localhost:1241/api/plans
 ```

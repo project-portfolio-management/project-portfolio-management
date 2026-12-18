@@ -622,6 +622,8 @@ jobs:
     timeout-minutes: 30
     env:
       POSTGRES_PASSWORD: ci-only-password
+      PPM_REDIS_PASSWORD: ci-only-cache-password
+      PPM_CURSOR_KEY: ci-only-cursor-key-of-32-characters
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -662,6 +664,17 @@ jobs:
       - name: The database agrees the post-quantum hybrid key exchange
         # Service spec PQC-4 and PQC-5. Run inside the database image, whose openssl is 3.5 (the runner's is older).
         run: docker compose exec -T postgres sh -s -- localhost:5432 postgres < scripts/check-tls-group.sh
+      - name: The cache keeps its password off the command line, and the containers have limits (AG-21)
+        run: |
+          docker compose exec -T redis sh -c 'tr "\0" " " < /proc/1/cmdline' | tee /tmp/redis-cmdline
+          grep -q redis-server /tmp/redis-cmdline
+          if grep -q "$PPM_REDIS_PASSWORD" /tmp/redis-cmdline; then exit 1; fi
+          if docker compose exec -T redis env -u REDISCLI_AUTH redis-cli ping | grep PONG; then echo "the cache asks for no password"; exit 1; fi
+          if PPM_REDIS_PASSWORD= docker compose run --rm --no-deps -T redis; then echo "the cache started without a password"; exit 1; fi
+          for c in $(docker compose --profile ui ps -q postgres api ui); do
+            docker inspect --format '{{.Name}} {{.HostConfig.NanoCpus}} {{.HostConfig.Memory}}' "$c" | tee /tmp/limits
+            awk '{ exit !($2 > 0 && $3 > 0) }' /tmp/limits
+          done
       - name: The UI serves its sign-in page, with its security headers, and its proxy refuses an anonymous call
         run: |
           curl --fail --silent --show-error --location --retry 5 --retry-delay 2 -o /dev/null http://localhost:3000/
@@ -736,6 +749,8 @@ jobs:
     timeout-minutes: 40
     env:
       POSTGRES_PASSWORD: ci-only-password
+      PPM_REDIS_PASSWORD: ci-only-cache-password
+      PPM_CURSOR_KEY: ci-only-cursor-key-of-32-characters
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

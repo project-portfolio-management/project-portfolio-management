@@ -5151,10 +5151,11 @@ code as read.
   own; a unit test fails if the demo takes a secret, a volume or a service of the normal stack. The tutorials and the guide no
   longer delete the demonstration with `down -v`, which took the normal stack's data too. **Not started locally**; CI's job
   "UI against the real service" starts this stack on every push.
-- [ ] **AG-21 (S, ops) — Compose defaults that suit a laptop, not production.** The cursor key is derived from
+- [x] **AG-21 (S, ops) — Compose defaults that suit a laptop, not production.** The cursor key is derived from
   `POSTGRES_PASSWORD`; Redis is plaintext, reuses that password and takes it on the command line; no CPU or memory
   limits except Redis's. **Acceptance:** a required cursor key (or production refuses the derived prefix); Redis's own
-  required password, not in argv; limits on `api`, `ui` and `postgres`.
+  required password, not in argv; limits on `api`, `ui` and `postgres`. Done
+  2026-12-18. Redis stays plaintext on the stack's private network, and the demonstration keeps its published password.
 - [x] **AG-22 (S, ops) — `backup.sh` hides a failed table listing in its manifest.** A `psql` failure leaves the
   per-table section blank, and the archive's file count is line-based. **Acceptance:** a failing `PSQL` (faked in
   `test-backup-publication.sh`) fails the backup; the count survives a filename with a newline. Done 2026-12-18;

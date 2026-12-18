@@ -26,6 +26,8 @@ cd project-portfolio-management
 
 cat > .env <<'ENV'
 POSTGRES_PASSWORD=<a long random password>
+PPM_REDIS_PASSWORD=<another: letters, digits and _ . ~ - only, for example from: openssl rand -hex 32>
+PPM_CURSOR_KEY=<a third, 32 characters or more, for example from: openssl rand -hex 32>
 PPM_PASETO_KEYS_URL=https://auth.example.com/.well-known/paseto-keys
 ENV
 
@@ -35,7 +37,14 @@ curl -fsS http://localhost:1241/_health/ready   # {"ok":true}
 
 What starts: `postgres`; a one-shot `migrate` job that applies the migrations
 compiled into the binary and exits; then `api` on port 1241, healthy when
-`/_health/ready` answers (it pings the database, the queue and the cache).
+`/_health/ready` answers (it pings the database, the queue and the cache). Without
+`PPM_REDIS_PASSWORD` the `redis` container stops and says so in its log
+(`podman compose logs redis`); without `PPM_CURSOR_KEY` the `migrate` job does.
+
+`postgres` and `api` may each use 2 CPUs and 2 GB of memory, and `ui` 1 CPU and 512 MB. These are limits to start
+from, not measured needs: set `PPM_POSTGRES_CPUS`, `PPM_POSTGRES_MEMORY`, `PPM_API_CPUS`, `PPM_API_MEMORY`,
+`PPM_UI_CPUS` and `PPM_UI_MEMORY` to your own. A container that goes over its memory is stopped and started again, and a
+number of CPUs above the machine's is refused.
 
 **To try it without an identity provider** (your own machine only; login is OFF):
 
@@ -166,7 +175,7 @@ repository does it for you (supplier assurance SA-R9, SA-9).
 | --- | --- | --- |
 | Browser, app or API client to the service | **Your proxy** (TLS 1.2 or 1.3; see above) | The service speaks plain HTTP and sends `Strict-Transport-Security` once the proxy says the request came over `https` |
 | Service to PostgreSQL | **The database's TLS** | In the Compose stack: on, `sslmode=require`, a self-signed certificate that is not checked. Outside it: use `sslmode=verify-full` |
-| Service to Redis | **Your Redis and network** | The Compose stack uses `redis://` (no TLS) on the stack's private network, with a password |
+| Service to Redis | **Your Redis and network** | The Compose stack uses `redis://` (no TLS) on the stack's private network, with a password of its own |
 | Service to the identity provider, mail relay and webhook receivers | **TLS, per peer** | Offered by the service. A notification destination a user gives must be `https`; with `OUTBOUND_STRICT` on, so must the webhook and worker addresses you configure |
 | Service to the telemetry collector | **Nobody** | Plain; keep the collector on the same machine or a private network |
 | The database's files, uploaded files (`ppm-artifacts`) and the search index (`ppm-search`) | **Your host or storage** (disk or volume encryption) | Not encrypted by the stack. The search index holds plan text; uploaded files are stored as received |

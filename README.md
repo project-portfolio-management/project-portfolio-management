@@ -26,12 +26,15 @@ repository root as the build context.
 ```sh
 # Secure by default: login enforcement is ON, so the API needs the public keys
 # of whatever issues your tokens (see the header of compose.yaml).
-POSTGRES_PASSWORD=change-me PPM_PASETO_KEYS_URL=https://auth.example.com/.well-known/paseto-keys \
+# Keep the three secrets (a .env file beside compose.yaml): every later command needs them.
+POSTGRES_PASSWORD=change-me PPM_REDIS_PASSWORD="$(openssl rand -hex 32)" PPM_CURSOR_KEY="$(openssl rand -hex 32)" \
+PPM_PASETO_KEYS_URL=https://auth.example.com/.well-known/paseto-keys \
   podman compose up -d --build --wait
 curl -fsS http://localhost:1241/_health/ready
 
 # Throwaway, UNSAFE (login off), for poking with curl on your own machine:
-POSTGRES_PASSWORD=x podman compose --profile dev-insecure up -d --build --wait postgres migrate api-dev-insecure
+POSTGRES_PASSWORD=x PPM_REDIS_PASSWORD=x PPM_CURSOR_KEY="$(openssl rand -hex 32)" \
+  podman compose --profile dev-insecure up -d --build --wait postgres migrate api-dev-insecure
 ```
 
 Without a key set the service refuses to start, and it refuses to start in

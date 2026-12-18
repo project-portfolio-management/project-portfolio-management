@@ -14377,7 +14377,7 @@
         ]
       },
       "post": {
-        "description": "Append-only: person_ref, access (in words), action granted | revoked, optional recorded_on (default today), note, case_pid. This service cannot change an identity provider's accounts: the record says someone did it. About a person, so it needs the permission to manage people (403 otherwise). Audited.",
+        "description": "Append-only: person_ref, access (in words), action granted | revoked, optional recorded_on (default today, and not after it), note, case_pid. This service cannot change an identity provider's accounts: the record says someone did it. About a person, so it needs the permission to manage people (403 otherwise). Audited.",
         "parameters": [
           {
             "in": "path",
@@ -14422,7 +14422,7 @@
                   },
                   "recorded_on": {
                     "default": null,
-                    "description": "Date the change took effect; `None` lets the server default it.",
+                    "description": "Date the change took effect, not after today; `None` lets the server default it.",
                     "format": "date",
                     "nullable": true,
                     "type": "string"

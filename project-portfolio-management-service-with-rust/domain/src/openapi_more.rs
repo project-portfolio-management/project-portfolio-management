@@ -2531,7 +2531,7 @@ fn onboarding_paths() -> Value {
         },
         "/api/plans/{pid}/access-records": {
             "post": op("onboarding", "Record access granted or revoked",
-                &format!("Append-only: person_ref, access (in words), action granted | revoked, optional recorded_on (default today), note, case_pid. This service cannot change an identity provider's accounts: the record says someone did it. {people} Audited."),
+                &format!("Append-only: person_ref, access (in words), action granted | revoked, optional recorded_on (default today, and not after it), note, case_pid. This service cannot change an identity provider's accounts: the record says someone did it. {people} Audited."),
                 vec![uuid_param("pid")], &[("200", "pid"), ("403", "Not permitted"), ("404", "Unknown plan"), ("422", "Invalid")]),
             "get": op("onboarding", "The access record and what is still outstanding",
                 &format!("outstanding is each (person, access) whose latest record is a grant. {people}"),

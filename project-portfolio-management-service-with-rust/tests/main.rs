@@ -69,6 +69,7 @@ mod requests;
 mod settings_env;
 mod task_write_races;
 
+mod access_record_lock;
 mod approvals;
 mod auth_coverage;
 mod availability_acl;

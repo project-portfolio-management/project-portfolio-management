@@ -690,7 +690,7 @@ pub(crate) struct AccessBody {
     access: String,
     /// `granted` or `revoked`.
     action: String,
-    /// Date the change took effect; `None` lets the server default it.
+    /// Date the change took effect, not after today; `None` lets the server default it.
     #[serde(default)]
     recorded_on: Option<Date>,
     /// Optional free-text note.
@@ -724,6 +724,11 @@ async fn record_access(
     if b.note.as_deref().is_some_and(|n| n.chars().count() > 500) {
         problems.push("note is at most 500 characters");
     }
+    let today = crate::tz::deployment_today();
+    let recorded_on = b.recorded_on.unwrap_or(today);
+    if recorded_on > today {
+        problems.push("recorded_on cannot be after today");
+    }
     if !problems.is_empty() {
         return Err(unprocessable(&problems.join("; ")));
     }
@@ -740,6 +745,8 @@ async fn record_access(
         }
     }
     let mut tx = crate::db::begin(&ctx).await?;
+    // The lock a confirmation takes (`access_review::confirm`): a grant revoked at that moment is not confirmed.
+    super::advisory_lock_on(&mut tx, "access_review", plan.pid).await?;
     let row: access_records::Model = sqlx::query_as(
         "INSERT INTO access_records
              (pid, plan_pid, case_pid, person_ref, access, action, recorded_on, recorded_by, note)
@@ -752,7 +759,7 @@ async fn record_access(
     .bind(&b.person_ref)
     .bind(b.access.trim())
     .bind(&b.action)
-    .bind(b.recorded_on.unwrap_or_else(crate::tz::deployment_today))
+    .bind(recorded_on)
     .bind(caller.actor())
     .bind(b.note.clone().filter(|n| !n.trim().is_empty()))
     .fetch_one(tx.conn())

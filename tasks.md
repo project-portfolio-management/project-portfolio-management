@@ -5171,11 +5171,11 @@ code as read.
   (no release cut; actions pinned by tag; no secret scanning). **Acceptance:** corrected, `generate-llms.py --check`
   passes, and the DTAC page marks each superseded claim with today's state. Done 2026-12-18 for the claims
   named here and erasure; the DTAC page's other answers were not re-checked.
-- [ ] **AG-26 (S, service) — A confirmation can be recorded and never show** (found by the review of AG-7). An access record's
+- [x] **AG-26 (S, service) — A confirmation can be recorded and never show** (found by the review of AG-7). An access record's
   `recorded_on` may lie in the future; confirming that grant answers 200, but the review still says it was never confirmed, as a
   confirmation counts only from the grant's day. And `confirm` locks the plan against a revocation made at the same moment, while
   `record_access` does not take that lock. **Acceptance:** a future `recorded_on` is refused (or the confirmation is), both paths take
-  the one lock, and a request test shows each.
+  the one lock, and a request test shows each. Done 2026-12-18: both refuse, the second for rows recorded before.
 - [ ] **AG-25 (S, owner) — AR-2, AR-6 and AR-8 have no dated owner decision** (`governance/accepted-risks.md` says so
   itself). **Acceptance:** each row carries the owner's decision and date.
 

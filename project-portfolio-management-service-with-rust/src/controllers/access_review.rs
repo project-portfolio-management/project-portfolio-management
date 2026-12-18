@@ -271,14 +271,23 @@ async fn confirm(
     .fetch_all(tx.conn())
     .await?;
     let entries: Vec<Entry> = rows.into_iter().map(entry_of).collect();
-    if !rules::standing(&entries, &[], today, DEFAULT_STALE_DAYS)
+    let standing = rules::standing(&entries, &[], today, DEFAULT_STALE_DAYS);
+    let Some(grant) = standing
         .iter()
-        .any(|s| s.entry.access.trim().to_lowercase() == wanted)
-    {
+        .find(|s| s.entry.access.trim().to_lowercase() == wanted)
+    else {
         return Err(refuse(
             StatusCode::CONFLICT,
             "no_standing_grant",
             "that grant does not stand: it was never recorded, or it has been revoked",
+        ));
+    };
+    // Recorded before AG-26 refused such a date: a confirmation counts only from the grant's day, so it would never show.
+    if grant.entry.recorded_on > today {
+        return Err(refuse(
+            StatusCode::CONFLICT,
+            "grant_after_today",
+            "that grant is dated after today: it can be confirmed from that day",
         ));
     }
     let row: access_confirmations::Model = sqlx::query_as(

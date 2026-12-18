@@ -1,10 +1,11 @@
-//! The access review (RG-9): standing grants only, oldest first, flagged by age in calendar days,
+//! The access review (RG-9): standing grants only, longest unreviewed first, flagged by age in calendar days,
 //! filtered by plan, and available as a spreadsheet.
 //!
 //! `#[ignore]`d: needs PostgreSQL; run with `cargo test -- --ignored`.
 
 use axa_test::prelude::*;
 use project_portfolio_management::app::App;
+use project_portfolio_management::db;
 use serde_json::{Value, json};
 use serial_test::serial;
 
@@ -150,6 +151,51 @@ async fn a_confirmation_resets_the_review_clock_and_only_a_standing_grant_can_be
         // Every confirmation is audited.
         let audit: Value = request.get("/api/auditor/trail").await.json();
         assert!(audit.to_string().contains("access_confirmed"), "{audit}");
+    })
+    .await;
+}
+
+/// AG-26: a record says what happened, so it is never dated after today; an older row that is cannot be confirmed, as the
+/// confirmation would count from before the grant and never show.
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (DB_URL); run with `cargo test -- --ignored`"]
+async fn access_dated_after_today_is_neither_recorded_nor_confirmed() {
+    super::isolate_search_index();
+    request::<App, _, _>(|request, ctx| async move {
+        let plan: Value = request
+            .post("/api/plans")
+            .json(&json!({ "kind": "Project", "name": "Voskhod" }))
+            .await
+            .json();
+        let p = plan["pid"].as_str().unwrap().to_string();
+        let today = project_portfolio_management::tz::deployment_today();
+        let tomorrow = today.succ_opt().unwrap();
+        for action in ["granted", "revoked"] {
+            for (on, status) in [(tomorrow, 422), (today, 200)] {
+                let answer = request
+                    .post(&format!("/api/plans/{p}/access-records"))
+                    .json(&json!({ "person_ref": ADA, "access": "repo write", "action": action, "recorded_on": on.to_string() }))
+                    .await;
+                assert_eq!(answer.status_code(), status, "{action} on {on}: {}", answer.text());
+            }
+        }
+
+        sqlx::query(
+            "INSERT INTO access_records (pid, plan_pid, person_ref, access, action, recorded_on)
+             VALUES (gen_random_uuid(), $1::uuid, $2, 'wiki editor', 'granted', $3)",
+        )
+        .bind(&p)
+        .bind(BOB)
+        .bind(tomorrow)
+        .execute(db::pool(&ctx))
+        .await
+        .unwrap();
+        let confirmed = request
+            .post("/api/access-review/confirmations")
+            .json(&json!({ "plan_pid": p, "person_ref": BOB, "access": "wiki editor" }))
+            .await;
+        assert_eq!(confirmed.status_code(), 409, "{}", confirmed.text());
     })
     .await;
 }

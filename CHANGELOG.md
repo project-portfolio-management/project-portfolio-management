@@ -18,6 +18,9 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 18 December
 
+- **AG-26: access cannot be recorded with a date after today** (`422`), and a grant recorded that way before is not confirmed until its day
+  (`409 grant_after_today`): the confirmation was answered `200` and never showed. Recording access now waits for a confirmation of the same plan's
+  access, and the reverse. The access review page has no sentence of its own for the new `409`.
 - **AG-21 (breaking for a Compose deployment): the cursor key and the cache's password are secrets of their own**, no longer made from the
   database's. Set `PPM_REDIS_PASSWORD` and `PPM_CURSOR_KEY` before any `podman compose` command of this version
   ([how](operations/upgrade-and-migration.md#upgrading-the-compose-stack-two-secrets-of-their-own-ag-21)). The cache's password is no longer on its

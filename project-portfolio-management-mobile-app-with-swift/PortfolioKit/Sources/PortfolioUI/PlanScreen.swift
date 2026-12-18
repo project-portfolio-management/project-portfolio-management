@@ -52,6 +52,13 @@ struct PlanScreen: View {
         }
     }
 
+    /// The plan has said the refusals so far. Kept, they would be said again each time a sheet closes; one that comes while
+    /// the sheet is open is new.
+    private func openSheet(of task: PlanTask) {
+        model.forgetRefusals()
+        moving = task
+    }
+
     /// What the sheet said of its task is forgotten first, or the plan would say it, and VoiceOver read it, once more.
     private func closeSheet() {
         if let moving { model.forgetRefusal(of: moving) }
@@ -130,7 +137,7 @@ struct PlanScreen: View {
                 coverageLabel: truncated ? Copy.planTasksTruncated(tasks.count) : nil
             ) {
                 ForEach(tasks) { task in
-                    Button { moving = task } label: {
+                    Button { openSheet(of: task) } label: {
                         RecordListItem(
                             status: task.status.wireName, statusLabel: Copy.taskStatusLabel(task.status.label),
                             updatedLabel: secondLine(task)

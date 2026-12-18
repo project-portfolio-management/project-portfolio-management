@@ -201,6 +201,7 @@ public final class PlanViewModel {
             let content = Content(plan: try await plan, children: try await children, tasks: list.tasks, truncated: list.truncated)
             guard session == app.sessionID, seq == loadSeq else { return }
             state = .loaded(content)
+            refusals.removeAll { refusal in !content.tasks.contains { $0.pid == refusal.task.pid } }
         } catch let error as APIError {
             if session != app.sessionID || seq != loadSeq || app.handle(error) { return }
             state = .failed(ErrorPresentation.of(error, subject: .plan) ?? ServerViewModel.unreachable)
@@ -242,6 +243,9 @@ public final class PlanViewModel {
     public func forgetRefusal(of task: PlanTask) {
         refusals.removeAll { $0.task.pid == task.pid }
     }
+
+    /// Forgets every refusal, once the plan has said them and the person goes on.
+    public func forgetRefusals() { refusals = [] }
 
     /// Why `task` was not moved.
     public func refusal(of task: PlanTask) -> ErrorPresentation? {

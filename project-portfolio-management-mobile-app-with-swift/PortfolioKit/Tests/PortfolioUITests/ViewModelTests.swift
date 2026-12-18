@@ -143,7 +143,9 @@ import Testing
         #expect(model.refusals.map(\.task) == [content.tasks[0], content.tasks[1]])
         model.forgetRefusal(of: content.tasks[1])
         #expect(model.refusals.map(\.task) == [content.tasks[0]])
-        model.forgetRefusal(of: content.tasks[0])
+        await model.load()
+        #expect(model.refusals.map(\.task) == [content.tasks[0]], "a reload keeps what is still there")
+        model.forgetRefusals()
         #expect(model.refusals.isEmpty)
     }
 

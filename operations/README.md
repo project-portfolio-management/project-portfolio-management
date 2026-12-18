@@ -18,6 +18,7 @@ back. Each guide says what was **tested** and what was not.
 | [The demonstration](demo.md) | a compose profile (`--profile demo`) that fills the app with fictitious data and signs you in as `example@example.com`; never for real data |
 | [Email with Stalwart](email-with-stalwart.md) | an optional Podman/compose mail server (`--profile mail`) for notifications; setup is by hand and delivery is not verified |
 | [What stays out of a public repository](public-repository.md) | know what may be written in this repository's guides, and run the scan that keeps private identifiers out (RE-30) |
+| [Taking a public roadmap down urgently](roadmap-withdrawal.md) | unpublish a roadmap now, know what can still show it, and check from outside (RE-39) |
 | [The DHCW Roadmap Editor](dhcw-roadmaps-editor.md) | a paper mapping of the DHCW Roadmap Editor's repository port onto this service's routes, with each gap; nothing built or offered (RE-5) |
 
 The scripts live in [`../scripts`](../scripts): `backup.sh`, `restore.sh`,

@@ -3948,12 +3948,14 @@ The name is **public product roadmap** throughout, because "roadmap" already mea
   **Acceptance:** DHCW journey 8 as a request test (a local, a national and another board's item: the local filter
   gives two of three, excluding national gives one, clearing gives three). An unknown code is an empty match, not a
   `422`, so the reader reveals nothing about which codes exist. The census test still passes.
-- [ ] **RE-39 (S, docs) — Urgent withdrawal of a public roadmap** (PV-5). A section in `operations/` saying what can
+- [x] **RE-39 (S, docs) — Urgent withdrawal of a public roadmap** (PV-5). A section in `operations/` saying what can
   still show a withdrawn roadmap: the reader's `max-age=60`, an `ETag` a cache keeps, a deployer's CDN or a site
   that copies the reader, earlier addresses (which stop redirecting, FR-16e23), and search engines. It says how to
   check from outside with no token, in English and Welsh, and when to escalate to the service owner. It is no proof of
   removal that the editor says "unpublished". Kept free of private identifiers (RE-30). **Acceptance:** the steps,
   rehearsed once against a local service with the reader on, are recorded with the time each step took.
+  **Done 2026-12-18:** `operations/roadmap-withdrawal.md`, rehearsed once on a debug build with its times. Not rehearsed: the
+  screen, a CDN or proxy, several replicas, or a search engine's removal.
 - [ ] **RE-40 (S, UI) — Small editor gaps** from DHCW §5 and §6. (a) Several titles in a row: a title-only add goes to
   the end of the chosen placement, and the field stays ready for the next one. (b) Before publishing, a warning when
   nothing is placed, and on a first publication, a note that the pending changes go with it. (c) "Mark reviewed today"

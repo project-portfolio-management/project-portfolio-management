@@ -121,6 +121,8 @@ cannot open the service), and logs why.
 
 **Upgrade or roll back.** [Upgrade and migration](upgrade-and-migration.md).
 
+**Take a public roadmap down now.** [Taking a public roadmap down urgently](roadmap-withdrawal.md).
+
 **Investigate an incident.** Preserve first: take a backup, copy the logs. Then
 use the audit log (per plan and estate-wide for auditors) to see who changed
 what; the compliance extract and evidence pack are in the app. To cut access

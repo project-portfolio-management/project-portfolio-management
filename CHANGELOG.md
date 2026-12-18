@@ -34,6 +34,9 @@ It is pre-1.0; the first release cut from the root release workflow is
 - **RE-37, UI half: the roadmap page gathers them, and a conflict is a choice** between the saved value and the lead's
   (the UI's changelog has the details, with a fix for an edit that was lost when gathered during an open preview).
   - Not done: the page has not been tried against a running service. New strings are machine-written and unreviewed.
+- **RE-39: a guide to taking a public roadmap down urgently** (`operations/roadmap-withdrawal.md`): the steps, what can still
+  show it, how to check from outside, and when to escalate. Rehearsed once against a local service.
+  - Not rehearsed: the steps on the screen, a CDN or proxy, several replicas, a search engine's removal request.
 - **RE-36: a published public roadmap's own text, items, order and translations change only by publishing.** A direct write to one is now
   `409 roadmap_published` (a breaking change for API clients; FR-16e24), the roadmap page gathers every edit to one, and a
   question naming the product comes before anything becomes public. Before, a direct save reached readers at once.

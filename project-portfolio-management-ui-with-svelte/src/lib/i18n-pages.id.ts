@@ -9979,6 +9979,14 @@ export const PAGES_ID: Record<PageKey, string> = {
     "Sebuah terjemahan yang dikumpulkan tidak lagi sesuai dengan teks baru, jadi dibatalkan.",
   "p.product_roadmap.typed_first":
     "Anda telah mengetik perubahan yang belum disimpan atau dikumpulkan. Simpan atau kembalikan dahulu.",
+  "p.product_roadmap.lang_held":
+    "Yang Anda ketik adalah untuk “{lang}”. Untuk menyimpannya, kembalikan kode bahasa ke {lang}. Untuk mengganti bahasa, kembalikan dahulu teksnya seperti semula.",
+  "p.product_roadmap.gather_always":
+    "Peta jalan ini sudah diterbitkan, jadi setiap perubahan kecuali peninjauan dikumpulkan di sini sampai Anda menerbitkannya.",
+  "p.product_roadmap.publish_ask":
+    "Terbitkan perubahan ini pada “{title}”? Siapa pun dapat membacanya di pembaca publik begitu diterbitkan.",
+  "p.product_roadmap.published_meanwhile":
+    "Peta jalan ini telah diterbitkan sejak halaman ini membacanya, jadi tidak ada yang disimpan. Perubahan kini dikumpulkan: lakukan lagi yang ini.",
   "p.product_roadmap.field_in_lang": "{field} dalam {lang}",
   "p.product_roadmap.line_needs_review":
     "{line}; teks sumbernya telah berubah, jadi perlu ditinjau",

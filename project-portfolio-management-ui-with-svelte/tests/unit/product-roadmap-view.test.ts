@@ -39,6 +39,7 @@ import {
   gatherTranslation,
   hasChoice,
   isDropped,
+  isPublishedRefusal,
   translationCount,
   restoreItem,
   settle,
@@ -258,6 +259,12 @@ describe("publishing (RE-2)", () => {
       roadmap: { published: { base: true, value: false } },
     });
   });
+  it("tells a published roadmap's refusal from another conflict (RE-36)", () => {
+    expect(isPublishedRefusal({ code: "roadmap_published" })).toBe(true);
+    expect(isPublishedRefusal({ code: "conflict" })).toBe(false);
+    expect(isPublishedRefusal(null)).toBe(false);
+  });
+
   it("says a value in words", () => {
     expect(valueWords("published", true, words)).toBe("Yes");
     expect(valueWords("placement", "now", words)).toBe("NOW");

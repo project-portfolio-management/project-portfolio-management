@@ -10180,6 +10180,14 @@ export const PAGES_DE: Record<PageKey, string> = {
     "Eine gesammelte Übersetzung passt nicht mehr zum neuen Text und wurde verworfen.",
   "p.product_roadmap.typed_first":
     "Sie haben Änderungen eingegeben, die weder gespeichert noch gesammelt sind. Speichern Sie sie zuerst oder nehmen Sie sie zurück.",
+  "p.product_roadmap.lang_held":
+    "Was Sie eingegeben haben, gilt für „{lang}“. Um es zu speichern, setzen Sie den Sprachcode auf {lang} zurück. Um die Sprache zu ändern, stellen Sie zuerst den vorherigen Text wieder her.",
+  "p.product_roadmap.gather_always":
+    "Diese Roadmap ist veröffentlicht, daher wird jede Änderung außer einer Überprüfung hier gesammelt, bis Sie sie veröffentlichen.",
+  "p.product_roadmap.publish_ask":
+    "Diese Änderungen an „{title}“ veröffentlichen? Sobald sie veröffentlicht sind, kann sie jeder in der öffentlichen Ansicht lesen.",
+  "p.product_roadmap.published_meanwhile":
+    "Diese Roadmap wurde veröffentlicht, seit diese Seite sie gelesen hat; es wurde nichts gespeichert. Änderungen werden jetzt gesammelt: Nehmen Sie diese noch einmal vor.",
   "p.product_roadmap.field_in_lang": "{field} auf {lang}",
   "p.product_roadmap.line_needs_review":
     "{line}; der Ausgangstext hat sich geändert, daher muss dies geprüft werden",

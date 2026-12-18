@@ -33,8 +33,12 @@ It is pre-1.0; the first release cut from the root release workflow is
   conflict that names it, and nothing is written.
 - **RE-37, UI half: the roadmap page gathers them, and a conflict is a choice** between the saved value and the lead's
   (the UI's changelog has the details, with a fix for an edit that was lost when gathered during an open preview).
-  - Not done: a published roadmap still takes direct writes (RE-36). The page has not been tried against a running
-    service. New strings are machine-written and unreviewed.
+  - Not done: the page has not been tried against a running service. New strings are machine-written and unreviewed.
+- **RE-36: a published public roadmap's own text, items, order and translations change only by publishing.** A direct write to one is now
+  `409 roadmap_published` (a breaking change for API clients; FR-16e24), the roadmap page gathers every edit to one, and a
+  question naming the product comes before anything becomes public. Before, a direct save reached readers at once.
+  - Taking a roadmap off the reader stays direct. Not done: opening a private plan whose roadmap is already published asks
+    nothing (RE-42). Not tried against a running service or with a screen reader.
 
 ## 17 December (release 0.3.0)
 

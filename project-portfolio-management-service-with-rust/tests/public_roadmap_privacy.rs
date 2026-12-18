@@ -284,6 +284,14 @@ async fn a_private_plans_roadmap_is_not_found_for_a_non_member() {
         assert_eq!(mine["published"], false, "Bob's write did not land");
         assert_eq!(mine["items"].as_array().unwrap().len(), 1);
         assert_eq!(mine["items"][0]["placement"], "now");
+        // Published too, a private plan's roadmap is still a 404 to Bob: the 409 of RE-36 would tell him it exists.
+        request
+            .put(&url)
+            .add_header(alice.0.clone(), alice.1.clone())
+            .json(&json!({ "published": true }))
+            .await
+            .assert_status_ok();
+        assert_writes_not_found(&request, &bob, &url, &item).await;
         // RE-3: the list of stale roadmaps leaves the private plan out for Bob, and keeps it for Alice.
         assert!(!stale_lists(&request, &bob, &plan).await, "Bob");
         assert!(

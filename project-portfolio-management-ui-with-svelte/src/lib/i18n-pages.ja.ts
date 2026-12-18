@@ -9777,6 +9777,14 @@ export const PAGES_JA: Record<PageKey, string> = {
     "まとめた翻訳の1つが新しい文章に合わなくなったため、取り消しました。",
   "p.product_roadmap.typed_first":
     "入力した変更が、保存もまとめもされていません。先に保存するか、元に戻してください。",
+  "p.product_roadmap.lang_held":
+    "入力した内容は「{lang}」用です。保存するには、言語コードを {lang} に戻してください。言語を変更するには、先に文を元に戻してください。",
+  "p.product_roadmap.gather_always":
+    "このロードマップは公開されているため、レビューを除くすべての変更は、公開するまでここにまとめられます。",
+  "p.product_roadmap.publish_ask":
+    "「{title}」へのこれらの変更を公開しますか。公開するとすぐに、公開ページで誰でも読めるようになります。",
+  "p.product_roadmap.published_meanwhile":
+    "このページが読み込んだ後にこのロードマップが公開されたため、何も保存されていません。変更は今後まとめられます。この変更をもう一度行ってください。",
   "p.product_roadmap.field_in_lang": "{field}（{lang}）",
   "p.product_roadmap.line_needs_review":
     "{line}。翻訳元が変わったため、確認が必要になります",

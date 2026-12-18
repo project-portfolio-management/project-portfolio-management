@@ -157,6 +157,44 @@ async fn the_public_reader_serves_only_what_was_published_from_an_open_plan() {
         let listed: Value = request.get("/api/public/roadmaps").await.json();
         assert!(listed["roadmaps"].as_array().unwrap().iter().any(|r| r["slug"] == slug.as_str()));
 
+        // RE-36: no direct write changes a published roadmap, so none reaches the reader without a publish.
+        let before = request.get(&public).await.text();
+        let stored: Value = as_lead(request.get(&url)).await.json();
+        let at = format!("{url}/items/{}", shown["pid"].as_str().unwrap());
+        let mut answers = Vec::new();
+        for (path, body) in [
+            (url.clone(), json!({ "title": "Not published" })),
+            (url.clone(), json!({ "published": true, "vision": "Not published" })),
+            (format!("{url}/translations/cy"), json!({ "title": "Heb ei gyhoeddi" })),
+            (format!("{at}/translations/cy"), json!({ "title": "Heb ei gyhoeddi" })),
+            (at.clone(), json!({ "title": "Not published" })),
+        ] {
+            let r = as_lead(request.put(&path)).json(&body).await;
+            answers.push((path, r.status_code(), r.json::<Value>()));
+        }
+        for (path, body) in [
+            (format!("{url}/items"), json!({ "title": "Not published", "placement": "now" })),
+            (format!("{at}/move"), json!({ "placement": "later" })),
+            (format!("{at}/delete"), json!({})),
+        ] {
+            let r = as_lead(request.post(&path)).json(&body).await;
+            answers.push((path, r.status_code(), r.json::<Value>()));
+        }
+        assert_eq!(request.get(&public).await.text(), before, "a direct write reached the reader");
+        for (path, status, body) in answers {
+            assert_eq!(status, 409, "{path}");
+            assert_eq!(body["code"], "roadmap_published", "{path}: {body}");
+        }
+        let now: Value = as_lead(request.get(&url)).await.json();
+        assert_eq!(now, stored, "nothing was written");
+        // A review changes no text, so it stays direct; and the same change through a publish is served.
+        as_lead(request.put(&format!("{url}/reviewed"))).json(&json!({ "today": true })).await.assert_status_ok();
+        as_lead(request.post(&format!("{url}/publish")))
+            .json(&json!({ "roadmap": { "vision": { "base": "Shown", "value": "Published on purpose" } } }))
+            .await
+            .assert_status_ok();
+        assert_eq!(request.get(&public).await.json::<Value>()["vision"], "Published on purpose");
+
         // A private plan's roadmap and a marked plan's roadmap are not served, though published.
         let private = product(format!("Private product {tag}")).await;
         as_lead(request.put(&format!("/api/plans/{private}/roadmap")))
@@ -178,7 +216,9 @@ async fn the_public_reader_serves_only_what_was_published_from_an_open_plan() {
         assert!(!slugs.iter().any(|s| s.contains(&format!("private-roadmap-{tag}")) || s.contains(&format!("marked-roadmap-{tag}"))));
 
         // RE-8: a new slug keeps the old one as a redirect, and no other roadmap may take the old one.
-        as_lead(request.put(&url)).json(&json!({ "slug": format!("open-{tag}") })).await.assert_status_ok();
+        let publish = format!("{url}/publish");
+        as_lead(request.post(&publish))
+            .json(&json!({ "roadmap": { "slug": { "base": slug, "value": format!("open-{tag}") } } })).await.assert_status_ok();
         let old = request.get(&public).await;
         assert_eq!(old.status_code(), 301);
         assert_eq!(old.header("location"), format!("/api/public/roadmaps/open-{tag}").as_str());
@@ -188,11 +228,14 @@ async fn the_public_reader_serves_only_what_was_published_from_an_open_plan() {
             .json(&json!({ "title": "Another", "slug": slug })).await;
         assert_eq!(taken.status_code(), 409, "an old slug is never given to another roadmap");
         // The roadmap may take its own old slug back.
-        as_lead(request.put(&url)).json(&json!({ "slug": slug })).await.assert_status_ok();
+        as_lead(request.post(&publish))
+            .json(&json!({ "roadmap": { "slug": { "base": format!("open-{tag}"), "value": slug } } })).await.assert_status_ok();
         request.get(&public).await.assert_status_ok();
         assert_eq!(request.get(&format!("/api/public/roadmaps/open-{tag}")).await.status_code(), 301);
         // A redirect never points at a roadmap that is not served.
-        as_lead(request.put(&format!("/api/plans/{private}/roadmap"))).json(&json!({ "slug": format!("private-new-{tag}") })).await.assert_status_ok();
+        as_lead(request.post(&format!("/api/plans/{private}/roadmap/publish")))
+            .json(&json!({ "roadmap": { "slug": { "base": format!("private-roadmap-{tag}"), "value": format!("private-new-{tag}") } } }))
+            .await.assert_status_ok();
         assert_eq!(request.get(&format!("/api/public/roadmaps/private-roadmap-{tag}")).await.status_code(), 404);
 
         // Unpublished again: gone on the next read. And the reader can be turned off.
@@ -201,12 +244,9 @@ async fn the_public_reader_serves_only_what_was_published_from_an_open_plan() {
             .json(&json!({ "name": format!("Core {tag}") }))
             .await
             .json();
-        as_lead(request.put(&url))
-            .json(&json!({ "category_pid": cat["pid"] }))
-            .await
-            .assert_status_ok();
-        as_lead(request.post(&format!("{url}/items")))
-            .json(&json!({ "title": "Later item", "placement": "later" }))
+        as_lead(request.post(&publish))
+            .json(&json!({ "roadmap": { "category_pid": { "base": null, "value": cat["pid"] } },
+                           "new": [{ "title": "Later item", "placement": "later" }] }))
             .await
             .assert_status_ok();
         // SAFETY: own_process!() test; no other thread mutates this env var.
@@ -220,8 +260,9 @@ async fn the_public_reader_serves_only_what_was_published_from_an_open_plan() {
         // SAFETY: as above.
         unsafe { std::env::remove_var("PROJECT_PORTFOLIO_MANAGEMENT_PUBLIC_ROADMAPS_NOINDEX") };
 
-        as_lead(request.put(&url)).json(&json!({ "published": false })).await.assert_status_ok();
+        as_lead(request.put(&url)).json(&json!({ "published": false, "vision": "Private again" })).await.assert_status_ok();
         assert_eq!(request.get(&public).await.status_code(), 404);
+        assert_eq!(as_lead(request.get(&url)).await.json::<Value>()["vision"], "Private again");
         as_lead(request.put(&url)).json(&json!({ "published": true })).await.assert_status_ok();
         // SAFETY: as above.
         unsafe { std::env::set_var("PROJECT_PORTFOLIO_MANAGEMENT_PUBLIC_ROADMAPS", "off") };

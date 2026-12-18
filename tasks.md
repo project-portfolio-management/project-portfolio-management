@@ -3913,7 +3913,7 @@ The name is **public product roadmap** throughout, because "roadmap" already mea
 - [ ] **RE-35 (S, owner decision) — A second-vendor review lane for authorisation and tenancy changes** (DHCW lesson 36).
   One extra review on another provider's model for a change touching authorisation or tenancy, recorded in the PR's
   *AI tools* section. Needs the owner's choice of provider; nothing to build until then.
-- [ ] **RE-36 (M, service + UI) — On a published roadmap, every change goes through the change set**
+- [x] **RE-36 (M, service + UI) — On a published roadmap, every change goes through the change set**
   ([spec/public-product-roadmap-value.md](spec/public-product-roadmap-value.md) PV-1; plan.md §99). Today the editor saves
   each edit at once unless "gather my edits" is ticked, and the reader serves the stored rows, so an edit to a published
   roadmap is public within the reader's 60-second cache. (a) Service: while a roadmap is published, `PUT …/roadmap`, the
@@ -3925,6 +3925,9 @@ The name is **public product roadmap** throughout, because "roadmap" already mea
   still takes direct writes. An e2e test shows that a published roadmap's page offers no direct save. **First,** a
   request test that shows the present behaviour (a direct `PUT` on a published roadmap changes what the reader
   serves), so the change is seen to fix something.
+  **Built 2026-12-18.** The new test failed first against the old service: the direct writes reached the reader. The code is
+  `roadmap_published`. One exception to (a): `PUT …/roadmap` with `published: false` stays direct, so a roadmap can come
+  down at once. A roadmap published while a lead gathers edits over the private one is a conflict, not a silent publish.
 - [x] **RE-37 (M, service + UI) — Moves, removals and conflict choices in the change set** (PV-2, PV-3). The change set
   gains removals (each with the item's base fields, so a colleague's edit since is a conflict) and each touched
   placement's order (its base order and its new order). In the UI, a move or a removal is gathered and can be undone,
@@ -3956,13 +3959,19 @@ The name is **public product roadmap** throughout, because "roadmap" already mea
   nothing is placed, and on a first publication, a note that the pending changes go with it. (c) "Mark reviewed today"
   offered in the publish question, unticked. (d) Words, where the placements are edited, saying that the horizons
   carry no dates and that order is reading order, not priority. (e) Check that cancelling a confirmation returns
-  focus to the button that opened it, in `en-001` and `cy-001`. **Acceptance:** Vitest for (a) to (c); an e2e and an
+  focus to the button that opened it, in `en-001` and `cy-001`. (f) With gathering off, saving one form reads the page
+  again and discards what is typed in another: keep it (found reviewing RE-36). **Acceptance:** Vitest for (a) to (c); an e2e and an
   aria snapshot for (d) and (e); strings machine-written and listed for review.
 - [ ] **RE-41 (S, docs; waits for a deployment with users) — Measures for the public roadmap** (spec page, "How to
   judge whether it helps"). Add the roadmap to [spec/product-evaluation.md](spec/product-evaluation.md)'s practice:
   corrections within a day of a publish, read from the audit log; `409`s on publish; the stale list over time; and the
   three observed sessions. No person-level metric. **Acceptance:** the measures and how to read each are written down.
   The audit-log read is a query in the guide, not a route.
+- [ ] **RE-42 (S, service + UI) — Opening a plan says when that publishes its roadmap** (PV-1; found reviewing RE-36). A
+  private or marked plan may hold a roadmap with `published: true`, which the reader does not serve. `PUT …/access` with
+  `private: false`, or a lower handling mark, then makes the whole roadmap public with no step that says so. **Acceptance:** a
+  request test shows it; the write is refused with its own code until the caller confirms or the roadmap is unpublished;
+  the access page asks, naming the product. The same question for a renamed category or organization is weighed and recorded.
 
 ## Locales to the pasted standard (LOC-n), started 2026-12-03
 

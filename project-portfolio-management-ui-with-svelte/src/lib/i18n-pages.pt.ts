@@ -10049,6 +10049,14 @@ export const PAGES_PT: Record<PageKey, string> = {
     "Uma tradução recolhida já não corresponde ao novo texto, por isso foi descartada.",
   "p.product_roadmap.typed_first":
     "Escreveu alterações que não estão guardadas nem recolhidas. Guarde-as ou desfaça-as primeiro.",
+  "p.product_roadmap.lang_held":
+    "O que escreveu é para “{lang}”. Para o guardar, reponha o código de idioma {lang}. Para mudar de idioma, reponha primeiro o texto como estava.",
+  "p.product_roadmap.gather_always":
+    "Este roteiro está publicado, por isso cada alteração, exceto uma revisão, é recolhida aqui até a publicar.",
+  "p.product_roadmap.publish_ask":
+    "Publicar estas alterações em “{title}”? Qualquer pessoa as poderá ler no leitor público assim que forem publicadas.",
+  "p.product_roadmap.published_meanwhile":
+    "Este roteiro foi publicado desde que esta página o leu, por isso nada foi guardado. As alterações são agora recolhidas: faça esta de novo.",
   "p.product_roadmap.field_in_lang": "{field} em {lang}",
   "p.product_roadmap.line_needs_review":
     "{line}; o texto de origem mudou, por isso terá de ser revisto",

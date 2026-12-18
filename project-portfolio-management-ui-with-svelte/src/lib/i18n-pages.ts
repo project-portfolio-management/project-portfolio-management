@@ -9720,6 +9720,14 @@ export const PAGES_EN = {
     "A gathered translation no longer fits the new text, so it was dropped.",
   "p.product_roadmap.typed_first":
     "You have typed changes that are neither saved nor gathered. Save them, or put them back, first.",
+  "p.product_roadmap.lang_held":
+    "What you typed is for “{lang}”. To save it, put the language code back to {lang}. To change the language, first put the text back as it was.",
+  "p.product_roadmap.gather_always":
+    "This roadmap is published, so every change but a review is gathered here until you publish it.",
+  "p.product_roadmap.publish_ask":
+    "Publish these changes to “{title}”? Anyone can read them on the public reader as soon as they are published.",
+  "p.product_roadmap.published_meanwhile":
+    "This roadmap has been published since this page read it, so nothing was saved. Changes are now gathered: make this one again.",
   "p.product_roadmap.field_in_lang": "{field} in {lang}",
   "p.product_roadmap.line_needs_review":
     "{line}; its source has changed, so it will need review",

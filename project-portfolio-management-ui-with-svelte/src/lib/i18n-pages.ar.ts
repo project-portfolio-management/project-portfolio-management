@@ -9407,6 +9407,14 @@ export const PAGES_AR: Record<PageKey, string> = {
     "لم تعد ترجمة مُجمَّعة تناسب النص الجديد، لذا جرى التخلي عنها.",
   "p.product_roadmap.typed_first":
     "كتبتَ تغييرات لم تُحفظ ولم تُجمَّع. احفظها أو أعدها إلى ما كانت عليه أولًا.",
+  "p.product_roadmap.lang_held":
+    "ما كتبته مخصص للغة «{lang}». لحفظه، أعد رمز اللغة إلى {lang}. ولتغيير اللغة، أعد النص أولاً كما كان.",
+  "p.product_roadmap.gather_always":
+    "خارطة الطريق هذه منشورة، لذا يُجمَّع هنا كل تغيير عدا المراجعة إلى أن تنشره.",
+  "p.product_roadmap.publish_ask":
+    "هل تريد نشر هذه التغييرات على «{title}»؟ يمكن لأي شخص قراءتها في القارئ العام بمجرد نشرها.",
+  "p.product_roadmap.published_meanwhile":
+    "نُشرت خارطة الطريق هذه منذ أن قرأتها هذه الصفحة، لذا لم يُحفظ شيء. تُجمَّع التغييرات الآن: أجرِ هذا التغيير مرة أخرى.",
   "p.product_roadmap.field_in_lang": "{field} باللغة {lang}",
   "p.product_roadmap.line_needs_review":
     "{line}؛ تغيّر النص المصدر، لذا سيحتاج إلى مراجعة",

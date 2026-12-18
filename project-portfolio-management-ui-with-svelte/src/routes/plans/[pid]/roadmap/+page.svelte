@@ -8,7 +8,7 @@
   (`POST …/publish/preview`: what would change, what conflicts), then published (`POST …/publish`), a conflict meanwhile
   (409) said in the page's words. An item's details (indented lines) and the organizations it is for are set with its
   other fields; the roadmap and its items are translated field by field (RE-6), its category chosen (RE-7). With gathering on,
-  every edit but a review is gathered in memory into one pending change set (RE-13, RE-37): fields, new items, translations, moves
+  every edit but a review is gathered in memory into one pending change set (RE-13, RE-37; always on while published, RE-36): fields, new items, translations, moves
   (one order change a placement) and removals (put back with their earlier edits), previewed and published together, each
   conflict settled between the saved value and the lead's, kept
   through an ended session, and leaving with any asks first. An item is changed in Lily's RecordEditor. Translating details is not on this page yet. Rules in
@@ -51,6 +51,7 @@
     clashesOf,
     hasChoice,
     isDropped,
+    isPublishedRefusal,
     settle,
     translationCount,
     type Choice,
@@ -91,8 +92,13 @@
   let categories = $state<RoadmapCategory[]>([]);
   let organizations = $state<Organization[]>([]);
   // RE-2, RE-13: edits gathered in this tab (in memory only), published as one change set; leaving with any asks first.
-  let gathering = $state(false);
+  let gatherChosen = $state(false);
   let gathered = $state<Pending>(emptyPending());
+  /**
+   * RE-36: a published roadmap is changed only through the change set, so gathering is on whatever was chosen; and it
+   * stays on while anything is pending, though a colleague has taken the roadmap off the reader since.
+   */
+  const gathering = $derived(gatherChosen || roadmap?.published === true || pendingCount(gathered) > 0);
   let sessionEnded = $state(false);
   const shown = $derived(roadmap ? withPending(roadmap, gathered) : null);
   beforeNavigate(({ cancel, type }) => {
@@ -117,21 +123,42 @@
   let moveTo = $state<Record<string, Placement | "">>({});
   let pendingSet = $state<ChangeSet | null>(null);
   let lang = $state("cy");
+  /** The language code as typed, taken as `lang` once the input is left. */
+  let langTyped = $state("cy");
+  /** Whether typed text holds back a change of language; nothing is saved then, as it could be for either one. */
+  let langHeld = $state(false);
   /** Each record's translation inputs for `lang`: "roadmap", or an item's id, then field to text. */
   let trInputs = $state<Record<string, Record<string, string>>>({});
   let trProblems = $state<{ key: string; field: string }[]>([]);
 
-  /** Fill the translation inputs from what is stored for `lang`. */
-  function fillTranslations() {
-    if (!roadmap) return;
-    const r = withPending(roadmap, gathered);
-    const of = (shown: Record<string, { value: unknown }> | undefined, fields: readonly string[]) =>
-      Object.fromEntries(fields.map((f) => [f, translationInput(shown?.[f]?.value)]));
-    trInputs = {
+  /** The translation inputs of a roadmap as shown, for `lang`. */
+  function translationInputs(r: ProductRoadmap): Record<string, Record<string, string>> {
+    const of = (stored: Record<string, { value: unknown }> | undefined, fields: readonly string[]) =>
+      Object.fromEntries(fields.map((f) => [f, translationInput(stored?.[f]?.value)]));
+    return {
       roadmap: of(r.translations?.[lang], ROADMAP_TRANSLATABLE),
       ...Object.fromEntries(r.items.map((i) => [i.pid, of(i.translations?.[lang], ITEM_TRANSLATABLE)])),
     };
   }
+  /** Fill the translation inputs from what is shown for `lang`. */
+  function fillTranslations() {
+    if (roadmap) trInputs = translationInputs(withPending(roadmap, gathered));
+  }
+  /** Another language: its code as the service writes it, so what is stored for it is found. */
+  function changeLanguage() {
+    const next = langTyped.trim().toLowerCase();
+    // The boxes are filled again for the new language, so text typed for the last one would be lost.
+    langHeld = next !== lang && typedTranslation();
+    if (langHeld) return;
+    langTyped = next;
+    if (next === lang) return;
+    lang = next;
+    fillTranslations();
+  }
+  // A change of language that typed text held back goes on once that text is saved or cleared.
+  $effect(() => {
+    if (langHeld && !typedTranslation()) changeLanguage();
+  });
   /** What the preview was asked to do about publishing, so reviewing again asks the same. */
   let asked: boolean | null = null;
   let choices = $state<Record<string, Choice>>({});
@@ -140,24 +167,26 @@
   let preview = $state<{ changes: ChangeLine[]; conflicts: ConflictLine[]; problems: string[]; would_publish: boolean } | null>(null);
   const clashes = $derived(clashesOf(preview?.conflicts ?? []));
 
-  /** Whether the roadmap's form or a translation's holds text that is neither saved nor gathered. */
-  function typed(): boolean {
+  /** Whether a translation's input holds text that is neither saved nor gathered. */
+  function typedTranslation(): boolean {
     if (!shown) return false;
     const differs = (key: string, record: object, fields: readonly string[], of: Record<string, { value: unknown }> | undefined) =>
       trInputs[key] !== undefined && translationChange(fields, fieldsOf(record), of, trInputs[key]) !== null;
     return (
-      roadmapChange(form, shown) !== null ||
       differs("roadmap", shown, ROADMAP_TRANSLATABLE, shown.translations?.[lang]) ||
       shown.items.some((i) => differs(i.pid, i, ITEM_TRANSLATABLE, i.translations?.[lang]))
     );
   }
+  /** Whether the roadmap's form or a translation's does. */
+  const typed = () => shown !== null && (roadmapChange(form, shown) !== null || typedTranslation());
   /** Say that typed text would be lost, as previewing, publishing and settling read the roadmap again. */
   function typedFirst(): boolean {
     problems = typed() ? ["p.product_roadmap.typed_first"] : [];
     return problems.length > 0;
   }
 
-  async function load() {
+  /** Read the roadmap again. `keep` lays what is typed in its form over what was read. */
+  async function load(keep = false) {
     try {
       const [r, plan, cats, orgs] = await Promise.all([
         ppm.productRoadmap(pid),
@@ -173,14 +202,15 @@
       organizations = orgs;
       fillTranslations();
       isProduct = plan.kind === "Product";
-      form = roadmapFormOf(r ? withPending(r, gathered) : null);
+      const mine = keep ? Object.fromEntries(Object.entries(form).filter(([, text]) => text !== "")) : {};
+      form = { ...roadmapFormOf(r ? withPending(r, gathered) : null), ...mine };
       loaded = true;
       loadError = null;
     } catch (err) {
       loadError = errorText(err, "p.product_roadmap.could_not_load");
     }
   }
-  onMount(load);
+  onMount(() => void load());
 
   const placementLabel = (p: Placement | null) => tDynamic(`p.product_roadmap.placement.${p ?? "none"}`);
 
@@ -188,7 +218,15 @@
   function refused(err: unknown, fallback: "p.product_roadmap.could_not_save" | "p.product_roadmap.could_not_change_item") {
     sessionEnded = isSessionEnded(err);
     if (sessionEnded) error = t("form.sessionEnded");
-    else if (err instanceof ApiError && err.status === 409) error = t("p.product_roadmap.slug_taken");
+    else if (err instanceof ApiError && err.status === 409 && isPublishedRefusal(err.body)) {
+      // Published since this page read it: what was typed stays, and the next try is gathered.
+      if (roadmap) roadmap = { ...roadmap, published: true };
+      else {
+        // A colleague has made it as well: read theirs, with what was typed here over it.
+        void load(true);
+      }
+      error = t("p.product_roadmap.published_meanwhile");
+    } else if (err instanceof ApiError && err.status === 409) error = t("p.product_roadmap.slug_taken");
     else if (err instanceof ApiError && err.status === 404) error = t("p.product_roadmap.gone");
     else error = errorText(err, fallback);
   }
@@ -209,14 +247,26 @@
     }
   }
 
+  /** What to say when a changed text dropped a translation gathered for it. */
+  const unfit = (next: Pending) => (translationCount(next) < translationCount(gathered) ? t("p.product_roadmap.tr_unfit") : "");
+  /** Let each translation input that was not typed in follow what is shown now: one dropped, or an item put back. */
+  function followTranslations(before: ProductRoadmap) {
+    const was = translationInputs(before);
+    const now = translationInputs(shown ?? before);
+    for (const [key, fields] of Object.entries(now)) {
+      const typedIn = (trInputs[key] ??= { ...fields });
+      for (const [f, text] of Object.entries(fields)) if (typedIn[f] === (was[key]?.[f] ?? "")) typedIn[f] = text;
+    }
+  }
   /** Keep the gathered edits and say how many are pending. */
   function gather(next: Pending, done = "") {
-    const unfit = translationCount(next) < translationCount(gathered) && !done;
+    const before = shown;
     gathered = next;
+    if (before) followTranslations(before);
     // A preview of the earlier edits no longer says what publishing would do.
     preview = pendingSet = null;
     error = null;
-    notice = [done, unfit && t("p.product_roadmap.tr_unfit"), t("p.product_roadmap.pending_added", { n: formatInteger(pendingCount(next)) })].filter(Boolean).join(" ");
+    notice = [done, t("p.product_roadmap.pending_added", { n: formatInteger(pendingCount(next)) })].filter(Boolean).join(" ");
   }
   /** Drop every gathered edit, after a question. */
   async function discard() {
@@ -241,7 +291,8 @@
     }
     if (gathering && roadmap) {
       problems = [];
-      return gather(gatherRoadmap(gathered, roadmap, r.body));
+      const next = gatherRoadmap(gathered, roadmap, r.body);
+      return gather(next, unfit(next));
     }
     problems = [];
     await run(
@@ -282,7 +333,8 @@
     problems = [];
     const read = roadmap?.items.find((x) => x.pid === i.pid);
     if (gathering && read) {
-      gather(gatherItem(gathered, read, r.body));
+      const next = gatherItem(gathered, read, r.body);
+      gather(next, unfit(next));
       editing = null;
       return;
     }
@@ -371,10 +423,19 @@
     if (!roadmap || typedFirst()) return;
     if (clashes.some((c) => hasChoice(c) && !choices[c.id])) return void (problems = ["p.product_roadmap.clash_choose"]);
     problems = [];
+    // The lead's side is asked for again: their "not published" takes it off the reader. Whatever leaves it public asks first (PV-1).
+    const published = clashes.find((c) => c.kind === "field" && c.lines.some((l) => l.subject === "roadmap" && l.field === "published"));
+    if (published) asked = choices[published.id] === "mine" ? published.lines[0]!.value === true : null;
     gathered = settle(gathered, roadmap.items, clashes, choices);
     form = roadmapFormOf(withPending(roadmap, gathered));
     fillTranslations();
     await previewPublish(asked);
+  }
+
+  /** Mark the roadmap reviewed today; the page then reads it again. */
+  async function markReviewed() {
+    if (typedFirst()) return;
+    await run(() => ppm.markProductRoadmapReviewed(pid), t("p.product_roadmap.reviewed_done"), "p.product_roadmap.could_not_save");
   }
 
   /** Preview the change set that publishes the roadmap or takes it off the public reader. */
@@ -383,7 +444,9 @@
     error = notice = null;
     asked = publish;
     choices = {};
-    const set = gatheredSet(gathered, publish === null ? undefined : publishSet(roadmap.published, publish).roadmap?.published);
+    // Gathered over a private roadmap, the set says so: one published meanwhile is a conflict, not a surprise (PV-1, RE-36).
+    const published = publish ?? (roadmap.published ? null : false);
+    const set = gatheredSet(gathered, published === null ? undefined : publishSet(roadmap.published, published).roadmap?.published);
     busy = true;
     try {
       preview = await ppm.previewRoadmapPublish(pid, set);
@@ -400,6 +463,8 @@
   /** Publish the change set just previewed; a conflict meanwhile refuses it all and is shown. */
   async function publishNow() {
     if (!pendingSet || typedFirst()) return;
+    // PV-1: what becomes public is said first, with the product's name.
+    if ((asked ?? roadmap?.published) && !(await askConfirm(t("p.product_roadmap.publish_ask", { title: shown?.title ?? "" })))) return;
     busy = true;
     error = notice = null;
     try {
@@ -430,6 +495,7 @@
   /** Save one record's translation into `lang`: only what changed; an emptied field removes its translation. */
   async function saveTranslation(e: SubmitEvent, key: string) {
     e.preventDefault();
+    if (langHeld) return;
     if (!roadmap) return;
     error = notice = null;
     if (!isLanguageCode(lang.trim().toLowerCase())) {
@@ -536,7 +602,7 @@
       </p>
       <p class="small muted">{t("p.product_roadmap.stale_rule", { days: formatInteger(roadmap.freshness.stale_after_days) })}</p>
       <div class="row">
-        <button class="button" type="button" disabled={busy} onclick={() => run(() => ppm.markProductRoadmapReviewed(pid), t("p.product_roadmap.reviewed_done"), "p.product_roadmap.could_not_save")}>{t("p.product_roadmap.mark_reviewed")}</button>
+        <button class="button" type="button" disabled={busy} onclick={markReviewed}>{t("p.product_roadmap.mark_reviewed")}</button>
         <button class="button" type="button" disabled={busy} onclick={() => previewPublish(!roadmap!.published)}>{roadmap.published ? t("p.product_roadmap.unpublish") : t("p.product_roadmap.publish")}</button>
       </div>
       {#if preview}
@@ -584,10 +650,14 @@
     <section class="surface stack" aria-labelledby="gather-h" data-testid="pending">
       <h2 id="gather-h">{t("p.product_roadmap.gather_h")}</h2>
       <p class="small muted">{t("p.product_roadmap.gather_intro")}</p>
-      <label class="inline"
-        ><input type="checkbox" bind:checked={gathering} disabled={pendingCount(gathered) > 0} />
-        {t("p.product_roadmap.gather_on")}</label
-      >
+      {#if roadmap.published}
+        <p data-testid="gather-always">{t("p.product_roadmap.gather_always")}</p>
+      {:else}
+        <label class="inline"
+          ><input type="checkbox" checked={gathering} onchange={(e) => (gatherChosen = e.currentTarget.checked)} disabled={pendingCount(gathered) > 0} />
+          {t("p.product_roadmap.gather_on")}</label
+        >
+      {/if}
       {#if pendingCount(gathered) > 0}
         <p data-testid="pending-count">{t("p.product_roadmap.pending_n", { n: formatInteger(pendingCount(gathered)) })}</p>
         <ul data-testid="pending-lines">
@@ -714,7 +784,10 @@
           </p>
         {/if}
       {/each}
-      <label>{t("p.product_roadmap.tr_lang")} <input bind:value={lang} onchange={fillTranslations} maxlength="35" autocomplete="off" /></label>
+      <label>{t("p.product_roadmap.tr_lang")} <input bind:value={langTyped} onchange={changeLanguage} maxlength="35" autocomplete="off" /></label>
+      {#if langHeld}
+        <p class="banner error" role="alert" data-testid="lang-held">{t("p.product_roadmap.lang_held", { lang })}</p>
+      {/if}
       {#if trProblems.length > 0}
         <ul class="banner error" role="alert" data-testid="tr-problems">
           {#each trProblems as p, n (n)}<li>{tDynamic(p.key, { field: tDynamic(fieldKey(p.field)) })}</li>{/each}

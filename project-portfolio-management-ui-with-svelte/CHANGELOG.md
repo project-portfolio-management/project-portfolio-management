@@ -9,6 +9,23 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Changed — a published roadmap's edits are always gathered, and publishing asks first (RE-36, 2026-12-18)
+
+- On `/plans/[pid]/roadmap`, a published roadmap has no direct save: every change but a review waits in the change set. A
+  question naming the product, and saying that anyone can read the changes, comes before they are published.
+- A roadmap published while the page was open keeps what was typed and gathers the next try. Edits gathered over a private
+  roadmap that a colleague has published since are a conflict.
+- Four new strings, machine-written in every language, wait for review.
+- **Not done:** not tried against a running service (the browser tests stub it) or with a screen reader. With gathering off,
+  saving one form still discards what is typed in another (RE-40).
+
+### Fixed — translations and typed text on the roadmap page (RE-37, 2026-12-18)
+
+- A language code typed in capitals finds its stored translations; saving one field under it used to remove the others.
+- A dropped translation leaves its box, so it no longer blocks the preview, and the "no longer fits" notice is not shown
+  when a translation was only put back. "Mark reviewed", and changing the language, are refused while typed text would be lost. An item put back has its
+  translation form again.
+
 ### Fixed — conflicts about order on the roadmap page (RE-37, 2026-12-18)
 
 - Settling an order conflict could make a set the service refuses with nothing left to settle, or bring the same conflict

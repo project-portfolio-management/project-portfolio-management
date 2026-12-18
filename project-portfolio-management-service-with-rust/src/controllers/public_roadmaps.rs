@@ -13,6 +13,9 @@
 //! * `PUT /api/plans/{pid}/roadmap/translations/{lang}` and `…/items/{ipid}/translations/{lang}`: a translation
 //!   of some fields, recorded against the source text it was made from (RE-6).
 //!
+//! Once the roadmap is published these writes are a `409`, and it changes through `…/roadmap/publish` (RE-36); taking it off
+//! the reader stays direct.
+//!
 //! Every write is audited in its own transaction.
 
 use std::collections::BTreeMap;
@@ -317,6 +320,10 @@ async fn put_roadmap(
             "a public product roadmap belongs to a plan of kind Product",
         ));
     }
+    // RE-36: what a published roadmap says changes by a change set only. Taking it off the reader stays direct.
+    if existing.as_ref().is_some_and(|r| r.published) && b.published != Some(false) {
+        return Err(published_refusal());
+    }
     let (title, slug) = roadmap_checked(&mut tx, existing.as_ref(), &b).await?;
     let vision = match &b.vision {
         Some(v) => rules::stored_text(Some(v)),
@@ -505,6 +512,30 @@ pub(crate) async fn roadmap_for_write(
         .ok_or(Error::NotFound)
 }
 
+/// The plan's roadmap for a direct write, locked: `404` for none, and `409 roadmap_published` for a published one, whose
+/// text readers see. Its changes go through a change set, whose review says what will be public (RE-36).
+async fn roadmap_for_direct_write(
+    tx: &mut crate::db::Tx,
+    plan_pid: Uuid,
+) -> Result<roadmaps::Model> {
+    let r = roadmap_for_write(tx, plan_pid).await?;
+    if r.published {
+        return Err(published_refusal());
+    }
+    Ok(r)
+}
+
+/// The `409` a direct write to a published roadmap gets.
+fn published_refusal() -> Error {
+    Error::CustomError(
+        axum::http::StatusCode::CONFLICT,
+        axa::error::ErrorDetail::new(
+            "roadmap_published",
+            "this roadmap is published: change it through …/roadmap/publish, or take it off the public reader first",
+        ),
+    )
+}
+
 /// A live item of a roadmap, or `404`.
 async fn find_live_item(
     tx: &mut crate::db::Tx,
@@ -532,7 +563,7 @@ async fn add_item(
 ) -> Result<Response> {
     let plan = super::governance::find_item(&ctx, &pid).await?;
     let mut tx = crate::db::begin(&ctx).await?;
-    let r = roadmap_for_write(&mut tx, plan.pid).await?;
+    let r = roadmap_for_direct_write(&mut tx, plan.pid).await?;
     let problems = item_problems(&mut tx, b.title.as_deref(), &b).await?;
     if !problems.is_empty() {
         return Err(unprocessable(&problems.join("; ")));
@@ -672,7 +703,7 @@ async fn change_item(
 ) -> Result<Response> {
     let plan = super::governance::find_item(&ctx, &pid).await?;
     let mut tx = crate::db::begin(&ctx).await?;
-    let r = roadmap_for_write(&mut tx, plan.pid).await?;
+    let r = roadmap_for_direct_write(&mut tx, plan.pid).await?;
     let i = find_live_item(&mut tx, r.id, &ipid).await?;
     if b.placement.is_some() {
         return Err(unprocessable(
@@ -764,7 +795,7 @@ async fn move_item(
         )));
     }
     let mut tx = crate::db::begin(&ctx).await?;
-    let r = roadmap_for_write(&mut tx, plan.pid).await?;
+    let r = roadmap_for_direct_write(&mut tx, plan.pid).await?;
     let i = find_live_item(&mut tx, r.id, &ipid).await?;
     let from = i.placement.clone();
     let row = place_item(&mut tx, &i, b.placement.as_deref(), b.index).await?;
@@ -803,7 +834,7 @@ async fn delete_item(
 ) -> Result<Response> {
     let plan = super::governance::find_item(&ctx, &pid).await?;
     let mut tx = crate::db::begin(&ctx).await?;
-    let r = roadmap_for_write(&mut tx, plan.pid).await?;
+    let r = roadmap_for_direct_write(&mut tx, plan.pid).await?;
     let i = find_live_item(&mut tx, r.id, &ipid).await?;
     remove_item(&mut tx, &i).await?;
     AuditModel::record_on(
@@ -894,7 +925,7 @@ async fn translate_roadmap(
     let TranslationPayload(body) = payload;
     let plan = super::governance::find_item(&ctx, &pid).await?;
     let mut tx = crate::db::begin(&ctx).await?;
-    let r = roadmap_for_write(&mut tx, plan.pid).await?;
+    let r = roadmap_for_direct_write(&mut tx, plan.pid).await?;
     let t = merged_translations(
         &r.translations,
         &lang,
@@ -937,7 +968,7 @@ async fn translate_item(
     let TranslationPayload(body) = payload;
     let plan = super::governance::find_item(&ctx, &pid).await?;
     let mut tx = crate::db::begin(&ctx).await?;
-    let r = roadmap_for_write(&mut tx, plan.pid).await?;
+    let r = roadmap_for_direct_write(&mut tx, plan.pid).await?;
     let i = find_live_item(&mut tx, r.id, &ipid).await?;
     let t = merged_translations(
         &i.translations,

@@ -36,39 +36,47 @@ async function stub(
     putStatus?: number;
     publishConflict?: boolean;
     /** What a colleague saves, and the conflicts that makes, answered to the first preview only. */
-    meanwhile?: { items: Record<string, unknown>[]; conflicts: unknown[] };
+    meanwhile?: {
+      items?: Record<string, unknown>[];
+      published?: boolean;
+      conflicts: unknown[];
+    };
     publish401?: number;
+    published?: boolean;
+    /** A colleague publishes after the page has read it: direct writes are refused (RE-36). */
+    publishedMeanwhile?: boolean;
+    /** A colleague takes it off the reader, which the page reads after a review. */
+    withdrawnMeanwhile?: boolean;
   } = {},
 ) {
   const sent: Array<{ method: string; path: string; body: unknown }> = [];
+  const made = {
+    pid: "rm1",
+    plan_pid: PID,
+    slug: "payments",
+    title: "Payments",
+    vision: "Pay in a tap",
+    service_description: null,
+    category_pid: null,
+    published: opts.published ?? false,
+    reviewed_on: "2026-09-01",
+    freshness: {
+      state: "stale",
+      stale_after_days: 42,
+      stale_from: "2026-10-14",
+      today: "2026-11-27",
+    },
+    translations: {
+      cy: { title: { value: "Taliadau", needs_review: true } },
+    },
+    items: [
+      item("a", "Tap to pay", "now", 0, { tags: ["cards"] }),
+      item("b", "Wallets", "now", 1),
+      item("c", "Refunds", null, 0),
+    ],
+  };
   let roadmap: Record<string, unknown> | null =
-    opts.made === false
-      ? null
-      : {
-          pid: "rm1",
-          plan_pid: PID,
-          slug: "payments",
-          title: "Payments",
-          vision: "Pay in a tap",
-          service_description: null,
-          category_pid: null,
-          published: false,
-          reviewed_on: "2026-09-01",
-          freshness: {
-            state: "stale",
-            stale_after_days: 42,
-            stale_from: "2026-10-14",
-            today: "2026-11-27",
-          },
-          translations: {
-            cy: { title: { value: "Taliadau", needs_review: true } },
-          },
-          items: [
-            item("a", "Tap to pay", "now", 0, { tags: ["cards"] }),
-            item("b", "Wallets", "now", 1),
-            item("c", "Refunds", null, 0),
-          ],
-        };
+    opts.made === false ? null : made;
   await stubPlansApi(page);
   await page.route(`**/api/plans/${PID}`, (r) =>
     r.fulfill({
@@ -96,6 +104,13 @@ async function stub(
         : route.fulfill({ status: 404, json: { code: "not_found" } });
     const body = r.postDataJSON() ?? null;
     sent.push({ method, path, body });
+    if (opts.publishedMeanwhile && !path.includes("/publish")) {
+      roadmap = { ...(roadmap ?? made), published: true };
+      return route.fulfill({
+        status: 409,
+        json: { code: "roadmap_published", detail: "service text" },
+      });
+    }
     if (opts.putStatus && method === "PUT" && path.endsWith("/roadmap"))
       return route.fulfill({
         status: opts.putStatus,
@@ -118,12 +133,15 @@ async function stub(
       order?: { placement: string | null; base: string[]; value: string[] }[];
     };
     const linesOf = (b: Set) => [
-      ...Object.entries(b.roadmap ?? {}).map(([field, c]) => ({
-        subject: "roadmap",
-        field,
-        from: c.base,
-        to: c.value,
-      })),
+      // As the service does, a field already at its value is no change.
+      ...Object.entries(b.roadmap ?? {})
+        .filter(([, c]) => c.base !== c.value)
+        .map(([field, c]) => ({
+          subject: "roadmap",
+          field,
+          from: c.base,
+          to: c.value,
+        })),
       ...(b.items ?? []).flatMap((i) =>
         [
           ...Object.entries(i.fields ?? {}).map(([field, c]) => ({ field, c })),
@@ -153,9 +171,9 @@ async function stub(
     ];
     if (path.endsWith("/publish/preview")) {
       if (opts.meanwhile) {
-        const { items: saved, conflicts } = opts.meanwhile;
+        const { conflicts, ...saved } = opts.meanwhile;
         delete opts.meanwhile;
-        roadmap = { ...roadmap, items: saved };
+        roadmap = { ...roadmap, ...saved };
         return route.fulfill({
           json: { changes: [], conflicts, problems: [], would_publish: false },
         });
@@ -243,6 +261,7 @@ async function stub(
     } else if (path.endsWith("/reviewed")) {
       roadmap = {
         ...roadmap,
+        ...(opts.withdrawnMeanwhile && { published: false }),
         reviewed_on: "2026-11-27",
         freshness: {
           state: "fresh",
@@ -521,7 +540,16 @@ test("publishing goes as one change set: previewed, then published; a conflict m
     path: `/api/plans/${PID}/roadmap/publish/preview`,
     body: { roadmap: { published: { base: false, value: true } } },
   });
+  // The question names the product and says what becomes public; Cancel publishes nothing.
+  const ask = page.getByRole("alertdialog");
   await preview.getByRole("button", { name: "Publish the change set" }).click();
+  await expect(ask).toContainText(
+    "Publish these changes to “Payments”? Anyone can read them",
+  );
+  await ask.getByRole("button", { name: "Cancel" }).click();
+  expect(sent).toHaveLength(1);
+  await preview.getByRole("button", { name: "Publish the change set" }).click();
+  await ask.getByRole("button", { name: "OK" }).click();
   await expect(page.getByTestId("roadmap-notice")).toHaveText(
     "Published the change set.",
   );
@@ -546,6 +574,10 @@ test("a change set refused for a conflict names it in the page's words", async (
   await page
     .getByTestId("publish-preview")
     .getByRole("button", { name: "Publish the change set" })
+    .click();
+  await page
+    .getByRole("alertdialog")
+    .getByRole("button", { name: "OK" })
     .click();
   await expect(page.getByTestId("roadmap-error")).toHaveText(
     /^Someone else changed the roadmap meanwhile/,
@@ -823,7 +855,11 @@ test("edits gathered into one pending change set are shown, kept through an ende
     method: "POST",
     path: `/api/plans/${PID}/roadmap/publish`,
     body: {
-      roadmap: { title: { base: "Payments", value: "Payments now" } },
+      roadmap: {
+        title: { base: "Payments", value: "Payments now" },
+        // What the lead saw: a roadmap published meanwhile is a conflict (RE-36).
+        published: { base: false, value: false },
+      },
       items: [{ pid: "a", fields: { phase: { base: null, value: "Beta" } } }],
       new: [{ title: "Instalments", placement: "now" }],
     },
@@ -941,6 +977,7 @@ test("an edited item removed, put back and moved twice keeps its wording, as one
     "Published the change set.",
   );
   expect(sent.at(-1)!.body).toEqual({
+    roadmap: { published: { base: false, value: false } },
     items: [{ pid: "a", fields: { phase: { base: null, value: "Beta" } } }],
     order: [{ placement: "now", base: ["a", "b"], value: ["b", "a"] }],
   });
@@ -993,6 +1030,28 @@ test("a translation is gathered with the text it was made from (RE-37)", async (
   const sent = await stub(page);
   const { pending, lines, preview } = await gatheringOn(page);
   const tr = page.getByRole("form", { name: "The roadmap's own fields" });
+  // A code in capitals finds the Welsh that is stored, and what is gathered for it is not taken for typed text.
+  const code = page.getByTestId("translations").getByLabel(/^Language/);
+  await code.fill(" CY ");
+  await code.blur();
+  await expect(code).toHaveValue("cy");
+  await expect(tr.getByLabel(/^Title/)).toHaveValue("Taliadau");
+  await tr.getByLabel(/^Vision/).fill("Talu â thap");
+  // Another language would replace what was typed for this one, so it waits.
+  await code.fill("fr");
+  await code.blur();
+  const held = page.getByTestId("lang-held");
+  await expect(held).toContainText("What you typed is for “cy”.");
+  // Nothing is saved while it could be for either language.
+  await tr.getByRole("button", { name: "Save the translation" }).click();
+  await expect(lines).toHaveCount(0);
+  await expect(tr.getByLabel(/^Vision/)).toHaveValue("Talu â thap");
+  // Cleared, the change of language goes on; French has no title yet.
+  await tr.getByLabel(/^Vision/).fill("");
+  await expect(held).toHaveCount(0);
+  await expect(tr.getByLabel(/^Title/)).toHaveValue("");
+  await code.fill("cy");
+  await code.blur();
   await tr.getByLabel(/^Vision/).fill("Talu â thap");
   await tr.getByRole("button", { name: "Save the translation" }).click();
   await expect(lines).toHaveText(["Vision in cy: from none to Talu â thap"]);
@@ -1001,12 +1060,42 @@ test("a translation is gathered with the text it was made from (RE-37)", async (
     .click();
   await expect(preview).toBeVisible();
   expect(sent.at(-1)!.body).toEqual({
+    roadmap: { published: { base: false, value: false } },
     translations: {
       cy: {
         vision: { base: null, value: "Talu â thap", source: "Pay in a tap" },
       },
     },
   });
+});
+
+test("a translation its text no longer fits is dropped, said, and gone from its box (RE-37)", async ({
+  page,
+}) => {
+  await stub(page);
+  const { pending, lines, itemIn, preview } = await gatheringOn(page);
+  await page.getByTestId("translations").getByText("Item: Tap to pay").click();
+  const tr = page.getByRole("form", { name: "Item: Tap to pay" });
+  await tr.getByLabel(/^Tags/).fill("cardiau");
+  await tr.getByRole("button", { name: "Save the translation" }).click();
+  await expect(lines).toHaveCount(1);
+  await itemIn("now", "Tap to pay")
+    .getByRole("button", { name: "Change" })
+    .click();
+  const form = page.getByRole("form", { name: "Change “Tap to pay”" });
+  await form.getByLabel(/^Tags/).fill("cards, phones");
+  await form.getByRole("button", { name: "Save the item" }).click();
+  await expect(page.getByTestId("roadmap-notice")).toContainText(
+    "A gathered translation no longer fits the new text, so it was dropped.",
+  );
+  await expect(lines).toHaveText([
+    "“Tap to pay”, Tags: from cards to cards, phones",
+  ]);
+  await expect(tr.getByLabel(/^Tags/)).toHaveValue("");
+  await pending
+    .getByRole("button", { name: "Preview the pending changes" })
+    .click();
+  await expect(preview).toBeVisible();
 });
 
 test("each conflict is settled between the saved value and the lead's, then reviewed again (RE-37)", async ({
@@ -1087,9 +1176,173 @@ test("each conflict is settled between the saved value and the lead's, then revi
   await expect(preview.getByTestId("preview-changes")).toBeVisible();
   // The lead's values over what is saved now; the colleague's new item keeps its place, last.
   expect(sent.at(-1)!.body).toEqual({
+    roadmap: { published: { base: false, value: false } },
     items: [{ pid: "a", fields: { phase: { base: "Live", value: "Beta" } } }],
     order: [
       { placement: "now", base: ["a", "b", "e"], value: ["b", "a", "e"] },
     ],
   });
+});
+
+test("a published roadmap's page offers no direct save: every edit waits for a publish that says it is public (RE-36)", async ({
+  page,
+}) => {
+  const sent = await stub(page, { published: true });
+  await page.goto(`/en-001/plans/${PID}/roadmap`);
+  await settle(page);
+  const pending = page.getByTestId("pending");
+  await expect(pending.getByTestId("gather-always")).toContainText(
+    "This roadmap is published",
+  );
+  await expect(pending.getByRole("checkbox")).toHaveCount(0);
+
+  const own = page.getByRole("form", { name: "The roadmap", exact: true });
+  await own.getByLabel(/^Vision/).fill("Pay by phone");
+  await own.getByRole("button", { name: "Save the roadmap" }).click();
+  const now = page.getByTestId("placement-now").getByRole("listitem");
+  const tap = now.filter({ hasText: "Tap to pay" }).first();
+  await tap.getByRole("button", { name: "Change" }).click();
+  const form = page.getByRole("form", { name: "Change “Tap to pay”" });
+  await form.getByLabel(/^Phase/).fill("Beta");
+  await form.getByRole("button", { name: "Save the item" }).click();
+  await tap.getByRole("button", { name: "Down" }).click();
+  const add = page.getByRole("form", { name: "Add an item" });
+  await add.getByLabel(/^Title/).fill("Instalments");
+  await add.getByRole("button", { name: "Add the item" }).click();
+  const tr = page.getByRole("form", { name: "The roadmap's own fields" });
+  await tr.getByLabel(/^Vision/).fill("Talu â ffôn");
+  await tr.getByRole("button", { name: "Save the translation" }).click();
+  await now
+    .filter({ hasText: "Wallets" })
+    .first()
+    .getByRole("button", { name: "Remove" })
+    .click();
+  await expect(pending.getByTestId("pending-count")).toHaveText("Pending: 5");
+  expect(sent).toEqual([]);
+
+  await pending
+    .getByRole("button", { name: "Preview the pending changes" })
+    .click();
+  const preview = page.getByTestId("publish-preview");
+  await preview.getByRole("button", { name: "Publish the change set" }).click();
+  const ask = page.getByRole("alertdialog");
+  await expect(ask).toContainText("Publish these changes to “Payments”?");
+  await ask.getByRole("button", { name: "OK" }).click();
+  await expect(page.getByTestId("roadmap-notice")).toHaveText(
+    "Published the change set.",
+  );
+  expect(sent.map((s) => s.path.split("/roadmap/")[1])).toEqual([
+    "publish/preview",
+    "publish",
+  ]);
+});
+
+test("a roadmap published since the page read it saves nothing, keeps what was typed, and gathers the next try (RE-36)", async ({
+  page,
+}) => {
+  const sent = await stub(page, { publishedMeanwhile: true });
+  await page.goto(`/en-001/plans/${PID}/roadmap`);
+  await settle(page);
+  const own = page.getByRole("form", { name: "The roadmap", exact: true });
+  await own.getByLabel(/^Vision/).fill("Pay by phone");
+  const save = own.getByRole("button", { name: "Save the roadmap" });
+  await save.click();
+  await expect(page.getByTestId("roadmap-error")).toContainText(
+    "This roadmap has been published since this page read it",
+  );
+  await expect(page.getByText("service text")).toHaveCount(0);
+  await expect(own.getByLabel(/^Vision/)).toHaveValue("Pay by phone");
+  await save.click();
+  await expect(page.getByTestId("pending-count")).toHaveText("Pending: 1");
+  expect(sent).toHaveLength(1);
+});
+
+for (const side of ["Saved now: yes", "Yours: no"] as const)
+  test(`edits gathered over a roadmap published meanwhile are a conflict, not a silent publish: ${side} (RE-36)`, async ({
+    page,
+  }) => {
+    const sent = await stub(page, {
+      meanwhile: {
+        published: true,
+        conflicts: [
+          {
+            subject: "roadmap",
+            field: "published",
+            base: false,
+            value: false,
+            current: true,
+          },
+        ],
+      },
+    });
+    const { pending, itemIn, preview } = await gatheringOn(page);
+    await itemIn("now", "Wallets").getByRole("button", { name: "Up" }).click();
+    await pending
+      .getByRole("button", { name: "Preview the pending changes" })
+      .click();
+    await preview.getByRole("radio", { name: side }).check();
+    await preview.getByRole("button", { name: "Review again" }).click();
+    const publish = preview.getByRole("button", {
+      name: "Publish the change set",
+    });
+    await publish.click();
+    const ask = page.getByRole("alertdialog");
+    const order = [{ placement: "now", base: ["a", "b"], value: ["b", "a"] }];
+    if (side === "Yours: no") {
+      // It comes off the reader again, so nothing becomes public and nothing is asked.
+      await expect(page.getByTestId("roadmap-notice")).toBeVisible();
+      expect(sent.at(-1)!.body).toEqual({
+        roadmap: { published: { base: true, value: false } },
+        order,
+      });
+      return;
+    }
+    await expect(ask).toContainText("Anyone can read them");
+    await ask.getByRole("button", { name: "OK" }).click();
+    await expect(page.getByTestId("roadmap-notice")).toBeVisible();
+    expect(sent.at(-1)!.body).toEqual({ order });
+  });
+
+test("edits pending on a roadmap withdrawn since stay gathered, and so do the next ones (RE-36)", async ({
+  page,
+}) => {
+  const sent = await stub(page, { published: true, withdrawnMeanwhile: true });
+  await page.goto(`/en-001/plans/${PID}/roadmap`);
+  await settle(page);
+  const own = page.getByRole("form", { name: "The roadmap", exact: true });
+  const save = own.getByRole("button", { name: "Save the roadmap" });
+  const pending = page.getByTestId("pending");
+  await own.getByLabel(/^Vision/).fill("Pay by phone");
+  await save.click();
+  await page.getByRole("button", { name: "Mark it reviewed today" }).click();
+  await expect(pending.getByRole("checkbox")).toBeChecked();
+  await expect(pending.getByRole("checkbox")).toBeDisabled();
+  await own.getByLabel(/^Vision/).fill("Pay anywhere");
+  await save.click();
+  await expect(pending.getByTestId("pending-lines")).toHaveText(
+    "Vision: from Pay in a tap to Pay anywhere",
+  );
+  expect(sent.map((s) => s.path.split("/roadmap")[1])).toEqual(["/reviewed"]);
+});
+
+test("a roadmap a colleague made and published first is read, with what was typed kept over it (RE-36)", async ({
+  page,
+}) => {
+  const sent = await stub(page, { made: false, publishedMeanwhile: true });
+  await page.goto(`/en-001/plans/${PID}/roadmap`);
+  await settle(page);
+  const make = page.getByRole("form", { name: "Make the roadmap" });
+  await make.getByLabel(/^Title/).fill("Payments for all");
+  await make.getByRole("button", { name: "Make the roadmap now" }).click();
+  await expect(page.getByTestId("roadmap-error")).toContainText(
+    "This roadmap has been published since this page read it",
+  );
+  const own = page.getByRole("form", { name: "The roadmap", exact: true });
+  await expect(own.getByLabel(/^Title/)).toHaveValue("Payments for all");
+  await expect(own.getByLabel(/^Vision/)).toHaveValue("Pay in a tap");
+  await own.getByRole("button", { name: "Save the roadmap" }).click();
+  await expect(page.getByTestId("pending-lines")).toHaveText(
+    "Title: from Payments to Payments for all",
+  );
+  expect(sent).toHaveLength(1);
 });

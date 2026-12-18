@@ -496,6 +496,13 @@ matcher payload (§5.6); every mutation audits (§6.6).
   first seen and as wanted; a placement that now has another order is a conflict naming the placement, an item to be
   moved that a colleague has moved elsewhere or removed is a conflict naming the item, and orders that lose, repeat or borrow an item are a `422`. The review has one line, and the audit log one row, per placement
   whose order changes, however many items moved.
+  **A published roadmap changes only this way (RE-36).** While `published` is true, `PUT …/roadmap`, adding, changing,
+  moving and removing an item, and both translation routes answer `409` with the code `roadmap_published` and write
+  nothing. Two writes stay direct: `PUT …/roadmap` with `published: false`, which takes the roadmap off the reader (and may
+  carry other fields, as no reader sees them), and `…/reviewed`, which changes no public text. On an unpublished
+  roadmap every direct write is taken, `published: true` among them. The rule covers the roadmap's own text, address, items,
+  order and translations. What the reader takes from elsewhere still changes at its next read: a category's or an
+  organization's name, code or retirement, and the plan's own visibility (RE-42).
 - **FR-16e25 The editors' list of roadmaps (RE-5).** `GET /api/public-roadmaps` lists every public product roadmap
   of a live plan the caller may read, published or not, ordered by title ignoring case, as a bare array paged as
   every list is (FR-46). Each carries its plan id, which every editor route goes by, its slug, title, category id,

@@ -9615,6 +9615,14 @@ export const PAGES_KO: Record<PageKey, string> = {
     "모은 번역 하나가 새 글과 맞지 않아 취소했습니다.",
   "p.product_roadmap.typed_first":
     "저장하거나 모으지 않은 입력 내용이 있습니다. 먼저 저장하거나 되돌리세요.",
+  "p.product_roadmap.lang_held":
+    "입력한 내용은 “{lang}”용입니다. 저장하려면 언어 코드를 {lang}(으)로 되돌리세요. 언어를 바꾸려면 먼저 글을 원래대로 되돌리세요.",
+  "p.product_roadmap.gather_always":
+    "이 로드맵은 게시되어 있으므로 검토를 제외한 모든 변경은 게시할 때까지 여기에 모입니다.",
+  "p.product_roadmap.publish_ask":
+    "“{title}”에 대한 이 변경을 게시할까요? 게시하는 즉시 누구나 공개 보기에서 읽을 수 있습니다.",
+  "p.product_roadmap.published_meanwhile":
+    "이 페이지가 읽은 뒤에 로드맵이 게시되어 아무것도 저장되지 않았습니다. 이제 변경은 모아집니다. 이 변경을 다시 하세요.",
   "p.product_roadmap.field_in_lang": "{field} ({lang})",
   "p.product_roadmap.line_needs_review":
     "{line}; 원문이 바뀌어 검토가 필요합니다",

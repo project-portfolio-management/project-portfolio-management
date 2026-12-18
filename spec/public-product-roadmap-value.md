@@ -10,9 +10,10 @@ DHCW's service. It is not a set of owner answers for this project's [personas](p
 ## Rules taken from it
 
 - **PV-1. A person who means to save privately never publishes by surprise.** On a published roadmap, every change
-  reaches readers only through a step that names the product and says it will be public. Today a direct save on a
-  published roadmap is public at the reader's next read, within the 60 seconds of `Cache-Control` (FR-16e22), and the
-  editor's default is to save at once. RE-36.
+  reaches readers only through a step that names the product and says it will be public. Built (RE-36, FR-16e24): the
+  service refuses a direct write to a published roadmap, and the editor gathers every edit to one and asks before
+  publishing. Not covered yet: opening a private plan, or lowering its handling mark, when its roadmap is already
+  published (RE-42). The service cannot know that a person was asked: another client that calls the publish route must ask.
 - **PV-2. The review a lead sees before publishing is the whole change.** It covers changed fields, additions,
   removals and order. An order change counts once for each placement it touched, however many moves made it, and
   moving something back clears the difference. Built (RE-37, FR-16e24).
@@ -35,10 +36,10 @@ The specification's ten acceptance journeys, matched to this service. *Met* mean
 
 | # | Journey (specification §11) | Here | Evidence or task |
 |---|---|---|---|
-| 1 | A lead creates a roadmap, saves one item and starts another. A member and a public reader look. | Met at the API: a member reads the saved item; an unpublished roadmap is the same `404` as a missing one. The second item is pending only with gathering on. | `tests/public_reader.rs`; RE-13; RE-36 makes gathering the rule on a published roadmap |
-| 2 | The lead publishes, then renames the product. | Partly. The address survives a rename (FR-16e19, FR-16e23), but the new name is public at once, not after a publish. | RE-36 |
+| 1 | A lead creates a roadmap, saves one item and starts another. A member and a public reader look. | Met at the API: a member reads the saved item; an unpublished roadmap is the same `404` as a missing one. On a published roadmap the second item is pending until it is published. | `tests/public_reader.rs`; `tests/e2e/product-roadmap.spec.ts`; RE-13, RE-36 |
+| 2 | The lead publishes, then renames the product. | Met: the new name reaches readers only with a publish, and the address survives it (FR-16e19, FR-16e23, FR-16e24). | `tests/public_reader.rs`; RE-36 |
 | 3 | Two leads edit different fields, then the same title differently. | Met. Both independent edits land and the clash is a `409` naming each field (RE-2); the editor offers the saved value beside the lead's, and reviews again. | `tests/e2e/product-roadmap.spec.ts`, the service stubbed; RE-37 |
-| 4 | A lead removes an edited item, undoes it, moves it twice and reviews. | Met with gathering on: the wording survives and one order change is reported. | `tests/e2e/product-roadmap.spec.ts`; RE-37; RE-36 makes gathering the rule on a published roadmap |
+| 4 | A lead removes an edited item, undoes it, moves it twice and reviews. | Met where edits are gathered, as they always are on a published roadmap: the wording survives and one order change is reported. | `tests/e2e/product-roadmap.spec.ts`; RE-36, RE-37 |
 | 5 | A person leads in one organization and only reads in another. | Not applicable: one deployment per customer (SA-1). Two deployments are two sign-ins. | — |
 | 6 | A session ends during a review; then another person uses the device. | First half met (RE-13 keeps pending edits in the tab). Second half is OQ-23 (shared browsers), still open. | RE-13; OQ-23 |
 | 7 | An administrator replaces an invitation, hands over a product, and tries to remove the only administrator. | Invitations are the identity provider's (SA-D2). The last administrator cannot be removed (RE-19). A handover is a membership change on the plan, and the plan guard then refuses the old lead's writes. | RE-19 |

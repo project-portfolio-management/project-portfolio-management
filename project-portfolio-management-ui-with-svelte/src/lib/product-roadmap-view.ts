@@ -429,6 +429,13 @@ export interface ConflictLine {
   gone?: boolean;
 }
 
+/** Whether a refusal says that the roadmap is published, so it takes no direct write (RE-36). */
+export const isPublishedRefusal = (body: unknown): boolean =>
+  typeof body === "object" &&
+  body !== null &&
+  "code" in body &&
+  body.code === "roadmap_published";
+
 /** The change set that publishes the roadmap (`true`) or takes it off the public reader, from what was read. */
 export const publishSet = (
   publishedNow: boolean,

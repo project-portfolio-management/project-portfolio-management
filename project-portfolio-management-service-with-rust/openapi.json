@@ -24426,7 +24426,7 @@
         ]
       },
       "put": {
-        "description": "Body: any of title (required when made, 1 to 200 characters), slug (made from the title when absent), vision, service_description (an empty string clears either), category_pid (an active roadmap category; null clears it) and published. Only a plan of kind Product can have one. Audited.",
+        "description": "Body: any of title (required when made, 1 to 200 characters), slug (made from the title when absent), vision, service_description (an empty string clears either), category_pid (an active roadmap category; null clears it) and published. Only a plan of kind Product can have one. While the roadmap is published this answers 409 roadmap_published and writes nothing, unless published is false: use …/roadmap/publish. Audited.",
         "parameters": [
           {
             "in": "path",
@@ -24496,7 +24496,7 @@
             "description": "Unknown plan"
           },
           "409": {
-            "description": "Another roadmap has that slug"
+            "description": "Another roadmap has that slug, or the roadmap is published (roadmap_published)"
           },
           "422": {
             "description": "A bad field, or not a Product plan"
@@ -24594,7 +24594,7 @@
     },
     "/api/plans/{pid}/roadmap/items": {
       "post": {
-        "description": "Body: title (required), description, expected_outcome, phase, tags (each 1 to 50 characters, no comma, no repeats), organization_pids (active organizations), details (lines of text and level, nested at most three levels, each at most one deeper than the line above) and placement (absent for unplaced). Goes last in its placement and gets a public id of eight characters that is never reused. Audited.",
+        "description": "Body: title (required), description, expected_outcome, phase, tags (each 1 to 50 characters, no comma, no repeats), organization_pids (active organizations), details (lines of text and level, nested at most three levels, each at most one deeper than the line above) and placement (absent for unplaced). Goes last in its placement and gets a public id of eight characters that is never reused. While the roadmap is published this answers 409 roadmap_published and writes nothing: use …/roadmap/publish. Audited.",
         "parameters": [
           {
             "in": "path",
@@ -24702,6 +24702,9 @@
           "404": {
             "description": "No roadmap"
           },
+          "409": {
+            "description": "The roadmap is published (roadmap_published)"
+          },
           "422": {
             "description": "A bad field"
           }
@@ -24714,7 +24717,7 @@
     },
     "/api/plans/{pid}/roadmap/items/{ipid}": {
       "put": {
-        "description": "Body: any of the fields of an added item except placement (use move). A list given replaces the whole list; an empty string clears a text field. Translations are kept, and those whose source changed read as needing review. Audited.",
+        "description": "Body: any of the fields of an added item except placement (use move). A list given replaces the whole list; an empty string clears a text field. Translations are kept, and those whose source changed read as needing review. While the roadmap is published this answers 409 roadmap_published and writes nothing: use …/roadmap/publish. Audited.",
         "parameters": [
           {
             "in": "path",
@@ -24831,6 +24834,9 @@
           "404": {
             "description": "No such item"
           },
+          "409": {
+            "description": "The roadmap is published (roadmap_published)"
+          },
           "422": {
             "description": "A bad field"
           }
@@ -24843,7 +24849,7 @@
     },
     "/api/plans/{pid}/roadmap/items/{ipid}/delete": {
       "post": {
-        "description": "No body. The item leaves every list; its row and public id are kept, so the id is never given to another item. Audited.",
+        "description": "No body. The item leaves every list; its row and public id are kept, so the id is never given to another item. While the roadmap is published this answers 409 roadmap_published and writes nothing: use …/roadmap/publish. Audited.",
         "parameters": [
           {
             "in": "path",
@@ -24870,6 +24876,9 @@
           },
           "404": {
             "description": "No such item"
+          },
+          "409": {
+            "description": "The roadmap is published (roadmap_published)"
           }
         },
         "summary": "Remove an item from a public product roadmap",
@@ -24880,7 +24889,7 @@
     },
     "/api/plans/{pid}/roadmap/items/{ipid}/move": {
       "post": {
-        "description": "Body: placement (one of the six, or null for unplaced) and index (its place counted from 0; absent or past the end puts it last). The items of that placement are numbered again in order. Audited with where it came from.",
+        "description": "Body: placement (one of the six, or null for unplaced) and index (its place counted from 0; absent or past the end puts it last). The items of that placement are numbered again in order. While the roadmap is published this answers 409 roadmap_published and writes nothing: use …/roadmap/publish. Audited with where it came from.",
         "parameters": [
           {
             "in": "path",
@@ -24934,6 +24943,9 @@
           "404": {
             "description": "No such item"
           },
+          "409": {
+            "description": "The roadmap is published (roadmap_published)"
+          },
           "422": {
             "description": "A bad placement"
           }
@@ -24946,7 +24958,7 @@
     },
     "/api/plans/{pid}/roadmap/items/{ipid}/translations/{lang}": {
       "put": {
-        "description": "Body: field to value: title, description, expected_outcome and phase as text; tags as a list as long as the source's; details as the source's lines at the same levels. Null or an empty string removes that translation. Audited.",
+        "description": "Body: field to value: title, description, expected_outcome and phase as text; tags as a list as long as the source's; details as the source's lines at the same levels. Null or an empty string removes that translation. While the roadmap is published this answers 409 roadmap_published and writes nothing: use …/roadmap/publish. Audited.",
         "parameters": [
           {
             "in": "path",
@@ -24993,6 +25005,9 @@
           },
           "404": {
             "description": "No such item"
+          },
+          "409": {
+            "description": "The roadmap is published (roadmap_published)"
           },
           "422": {
             "description": "A bad language code, field or shape"
@@ -25664,7 +25679,7 @@
     },
     "/api/plans/{pid}/roadmap/translations/{lang}": {
       "put": {
-        "description": "Body: field to text, for title, vision and service_description; null or an empty string removes that translation. Each translation records the source text it was made from, so a later change to the source marks it as needing review instead of losing it. The service never writes one language from another. Audited.",
+        "description": "Body: field to text, for title, vision and service_description; null or an empty string removes that translation. Each translation records the source text it was made from, so a later change to the source marks it as needing review instead of losing it. The service never writes one language from another. While the roadmap is published this answers 409 roadmap_published and writes nothing: use …/roadmap/publish. Audited.",
         "parameters": [
           {
             "in": "path",
@@ -25702,6 +25717,9 @@
           },
           "404": {
             "description": "No roadmap"
+          },
+          "409": {
+            "description": "The roadmap is published (roadmap_published)"
           },
           "422": {
             "description": "A bad language code, field or shape"

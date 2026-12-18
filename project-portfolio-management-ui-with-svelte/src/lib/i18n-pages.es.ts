@@ -10062,6 +10062,14 @@ export const PAGES_ES: Record<PageKey, string> = {
     "Una traducción agrupada ya no corresponde al nuevo texto, así que se ha descartado.",
   "p.product_roadmap.typed_first":
     "Ha escrito cambios que no están guardados ni agrupados. Guárdelos o deshágalos primero.",
+  "p.product_roadmap.lang_held":
+    "Lo que ha escrito es para «{lang}». Para guardarlo, vuelva a poner el código de idioma {lang}. Para cambiar de idioma, deje primero el texto como estaba.",
+  "p.product_roadmap.gather_always":
+    "Esta hoja de ruta está publicada, así que todo cambio, salvo una revisión, se agrupa aquí hasta que usted lo publique.",
+  "p.product_roadmap.publish_ask":
+    "¿Publicar estos cambios en «{title}»? Cualquiera podrá leerlos en el lector público en cuanto se publiquen.",
+  "p.product_roadmap.published_meanwhile":
+    "Esta hoja de ruta se ha publicado desde que esta página la leyó, así que no se ha guardado nada. Los cambios ahora se agrupan: vuelva a hacer este.",
   "p.product_roadmap.field_in_lang": "{field} en {lang}",
   "p.product_roadmap.line_needs_review":
     "{line}; su texto de origen ha cambiado, así que habrá que revisarlo",

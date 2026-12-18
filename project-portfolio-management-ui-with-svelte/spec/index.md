@@ -3685,7 +3685,8 @@ first, every problem at once; each refusal is the catalogue's sentence by action
   listed in words, then previewed and published as one change set (with publishing or withdrawing, when that is asked
   too), or discarded after a question. An ended session (401) keeps them and offers sign-in in a new tab; a conflict
   (409) keeps them; leaving by a link asks first and closing or reloading lets the browser ask. Gathering cannot be
-  turned off while changes are pending. Gathering another edit closes an open preview, which no longer says what
+  turned off while changes are pending, and is always on, with a sentence in place of the choice, while the roadmap is
+  published (RE-36). Gathering another edit closes an open preview, which no longer says what
   publishing would do.
   - **Moves** are sent as each touched placement's order, and counted once a placement however many made it. An order
     back at its base is no change.
@@ -3701,7 +3702,15 @@ first, every problem at once; each refusal is the catalogue's sentence by action
     until every conflict has a choice. An order that did not clash keeps its own base, so a later change to it is a
     conflict in its turn.
   - A gathered translation that no longer fits a text changed after it is dropped, and the page says so. Previewing,
-    publishing and settling are refused while typed text is neither saved nor gathered, as they read the page again.
+    publishing, settling and marking a review are refused while typed text is neither saved nor gathered, as they read the
+    page again. Text typed for one language holds back a change to another, and nothing is saved until it is settled which
+    one it is for.
+  - **Publishing to readers** (RE-36): before a set goes to a roadmap that is or becomes public, a question names the product
+    and says that anyone can read the changes. Taking a roadmap off the reader asks nothing. A set gathered over an unpublished
+    roadmap says so (`published` false to false), so one published meanwhile is a conflict: keeping it published asks
+    the question, and the lead's value takes it off the reader again. A direct save refused with `roadmap_published` keeps what
+    was typed, and the next try is gathered; where the page had no roadmap yet, it reads the colleague's, with what was typed over it.
+    Gathering stays on while anything is pending, though the roadmap has been taken off the reader since.
 - **Not built** in part l: translating an item's details; editing, moving or translating a gathered new item (drop it and
   add it again); organization names on pages other than `/organizations` and this one.
 

@@ -9,6 +9,16 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Changed — a published roadmap takes no direct write (RE-36, 2026-12-18)
+
+- **Breaking for API clients:** while a public product roadmap is published, `PUT …/roadmap`, the item routes and the
+  translation routes answer `409 roadmap_published` and write nothing (FR-16e24). Change it through `…/roadmap/publish`.
+  `published: false` and `…/reviewed` stay direct. Before, such a write reached the public reader at its next read. The
+  database test failed on the old code first.
+- **Not done:** the service cannot tell whether the person was asked before a client publishes; that is the client's part.
+  A category's or an organization's change, and opening a private plan whose roadmap is already published, still reach the
+  reader with no publish (RE-42).
+
 ### Added — removals, orders, translations and the address in a roadmap's change set (RE-37, service half, 2026-12-18)
 
 - `POST …/roadmap/publish` and its preview take `removed`, `order` and `translations`, and `slug` among the roadmap's fields
@@ -18,8 +28,7 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
   needing review. A slug another roadmap has or had is a conflict marked `taken`. An item to be moved that a colleague
   has moved or removed is a conflict naming it. (The last two, and an outdated translation stored as current, were found
   by a reviewer before the commit.)
-- **Not done:** the UI does not send these yet. Direct writes to a published roadmap are still accepted (RE-36). The
-  direct translation routes take no source text, so a translation saved there counts as made from the present text. A
+- **Not done:** the direct translation routes take no source text, so a translation saved there counts as made from the present text. A
   slug taken in the moment between the check and the write is a `409` without the list of conflicts.
 
 ## [0.3.0] - 2026-12-17

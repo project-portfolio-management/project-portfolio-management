@@ -101,7 +101,7 @@ async function seed() {
     // Every Product plan gets a public product roadmap of eight items, every other one published, so the roadmap
     // scenarios read real rows.
     if (kind === "Product") {
-      await api("PUT", `/api/plans/${plan.pid}/roadmap`, { title: `Load roadmap ${i}`, published: i % 8 === 3 }).catch(() => {});
+      await api("PUT", `/api/plans/${plan.pid}/roadmap`, { title: `Load roadmap ${i}` }).catch(() => {});
       for (let r = 0; r < 8; r++) {
         await api("POST", `/api/plans/${plan.pid}/roadmap/items`, {
           title: `Item ${r} of roadmap ${i}`,
@@ -111,6 +111,8 @@ async function seed() {
         }).catch(() => {});
       }
       state.roadmaps = (state.roadmaps ?? 0) + 1;
+      // Published once its items are in: a published roadmap takes no direct write (RE-36).
+      if (i % 8 === 3) await api("PUT", `/api/plans/${plan.pid}/roadmap`, { published: true }).catch(() => {});
       if (i % 8 === 3) state.public_slug ??= `load-roadmap-${i}`;
     }
   });

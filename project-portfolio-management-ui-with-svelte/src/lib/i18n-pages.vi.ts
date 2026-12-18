@@ -9856,6 +9856,14 @@ export const PAGES_VI: Record<PageKey, string> = {
     "Một bản dịch đã gom không còn khớp với văn bản mới nên đã bị bỏ.",
   "p.product_roadmap.typed_first":
     "Bạn đã nhập những thay đổi chưa được lưu hay gom. Trước hết hãy lưu hoặc hoàn lại chúng.",
+  "p.product_roadmap.lang_held":
+    "Nội dung bạn đã nhập là cho “{lang}”. Để lưu, hãy đặt lại mã ngôn ngữ thành {lang}. Để đổi ngôn ngữ, trước tiên hãy đưa văn bản về như cũ.",
+  "p.product_roadmap.gather_always":
+    "Lộ trình này đã được xuất bản, nên mọi thay đổi trừ việc xem xét được gom ở đây cho đến khi bạn xuất bản.",
+  "p.product_roadmap.publish_ask":
+    "Xuất bản những thay đổi này cho “{title}”? Bất kỳ ai cũng có thể đọc chúng trên trang công khai ngay khi được xuất bản.",
+  "p.product_roadmap.published_meanwhile":
+    "Lộ trình này đã được xuất bản kể từ khi trang này đọc nó, nên không có gì được lưu. Các thay đổi nay được gom: hãy làm lại thay đổi này.",
   "p.product_roadmap.field_in_lang": "{field} bằng {lang}",
   "p.product_roadmap.line_needs_review":
     "{line}; văn bản nguồn đã thay đổi nên sẽ cần xem lại",

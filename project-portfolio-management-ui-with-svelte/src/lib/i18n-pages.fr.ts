@@ -10136,6 +10136,14 @@ export const PAGES_FR: Record<PageKey, string> = {
     "Une traduction regroupée ne correspond plus au nouveau texte ; elle a été abandonnée.",
   "p.product_roadmap.typed_first":
     "Vous avez saisi des modifications qui ne sont ni enregistrées ni regroupées. Enregistrez-les ou annulez-les d'abord.",
+  "p.product_roadmap.lang_held":
+    "Ce que vous avez saisi est pour « {lang} ». Pour l'enregistrer, remettez le code de langue à {lang}. Pour changer de langue, rétablissez d'abord le texte précédent.",
+  "p.product_roadmap.gather_always":
+    "Cette feuille de route est publiée : toute modification, sauf une révision, est regroupée ici jusqu'à ce que vous la publiiez.",
+  "p.product_roadmap.publish_ask":
+    "Publier ces modifications de « {title} » ? Tout le monde pourra les lire dans la vue publique dès leur publication.",
+  "p.product_roadmap.published_meanwhile":
+    "Cette feuille de route a été publiée depuis que cette page l'a lue ; rien n'a été enregistré. Les modifications sont maintenant regroupées : refaites celle-ci.",
   "p.product_roadmap.field_in_lang": "{field} en {lang}",
   "p.product_roadmap.line_needs_review":
     "{line} ; son texte source a changé, il faudra donc la vérifier",

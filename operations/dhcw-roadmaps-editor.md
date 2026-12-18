@@ -39,7 +39,7 @@ The background is in [the lessons](../spec/lessons/dhcw-roadmaps/index.md).
 | `publishRoadmapChanges(id, changes)` | **RE-2**: `POST /api/plans/{pid}/roadmap/publish` with per-field base values, all or nothing, `409` naming each conflict, and a preview; it also takes removals, the order of each touched placement, translations and the address (RE-37) | Their item order is the sheet's row order; ours is `position` within a placement, moved by index |
 | `addFamily`, `changeFamily` | Creating or renaming a portfolio plan; its colour and Welsh name with `PUT /api/plans/{pid}/roadmap-family` | none |
 | `matchRoadmapToLists` | Not needed: a roadmap links a category by id and keeps no copy, so nothing drifts | none |
-| `setRoadmapPublished` | `PUT /api/plans/{pid}/roadmap` with `published` | none |
+| `setRoadmapPublished` | `PUT /api/plans/{pid}/roadmap` with `published`; once published, only `published: false` is taken there, and every other change goes through `…/publish` (`409 roadmap_published`, RE-36) | none |
 
 ## Errors
 

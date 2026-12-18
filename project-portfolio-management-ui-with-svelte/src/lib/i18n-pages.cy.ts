@@ -9949,6 +9949,14 @@ export const PAGES_CY: Record<PageKey, string> = {
     "Nid yw cyfieithiad a gasglwyd yn cyd-fynd â'r testun newydd mwyach, felly fe'i gollyngwyd.",
   "p.product_roadmap.typed_first":
     "Rydych wedi teipio newidiadau nad ydynt wedi'u cadw na'u casglu. Cadwch nhw, neu rhowch nhw'n ôl, yn gyntaf.",
+  "p.product_roadmap.lang_held":
+    "Mae'r hyn a deipioch ar gyfer “{lang}”. I'w gadw, rhowch god yr iaith yn ôl i {lang}. I newid yr iaith, rhowch y testun yn ôl fel yr oedd yn gyntaf.",
+  "p.product_roadmap.gather_always":
+    "Mae'r map ffordd hwn wedi'i gyhoeddi, felly caiff pob newid heblaw adolygiad ei gasglu yma nes i chi ei gyhoeddi.",
+  "p.product_roadmap.publish_ask":
+    "Cyhoeddi'r newidiadau hyn i “{title}”? Gall unrhyw un eu darllen ar y darllenydd cyhoeddus cyn gynted ag y'u cyhoeddir.",
+  "p.product_roadmap.published_meanwhile":
+    "Cyhoeddwyd y map ffordd hwn ers i'r dudalen hon ei ddarllen, felly ni chadwyd dim. Caiff newidiadau eu casglu nawr: gwnewch yr un hwn eto.",
   "p.product_roadmap.field_in_lang": "{field} yn {lang}",
   "p.product_roadmap.line_needs_review":
     "{line}; mae ei ffynhonnell wedi newid, felly bydd angen ei adolygu",

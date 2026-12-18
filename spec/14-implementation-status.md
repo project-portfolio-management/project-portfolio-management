@@ -33,8 +33,8 @@ no network, database or compilation; counts are source lines, not test runs):
 | Documented API paths | 561 | path keys in the service's `openapi.json` |
 | Service tests | 2232, plus 461 `#[ignore]`d (database or container gated) | `#[test]` and `#[tokio::test]` lines; `#[ignore]` lines, in `src`, `tests`, `migration/src`, `domain/src`, `datetime/src` |
 | Matcher tests | 98, plus 0 `#[ignore]`d | the same patterns in the matcher `src` and `tests` |
-| Front-end unit tests (vitest) | 1394 | `it(` / `test(` lines in `tests/unit` |
-| Front-end end-to-end tests (Playwright) | 709 | `test(` lines in `tests/e2e` |
+| Front-end unit tests (vitest) | 1395 | `it(` / `test(` lines in `tests/unit` |
+| Front-end end-to-end tests (Playwright) | 715 | `test(` lines in `tests/e2e` |
 | Locales | 17 | entries of `LOCALES` in `src/lib/locales.ts` |
 
 **Task boxes in [`tasks.md`](../tasks.md)** (ticked / open, by prefix):
@@ -70,7 +70,7 @@ no network, database or compilation; counts are source lines, not test runs):
 | UE | 1 | 7 |
 | PE | 1 | 15 |
 | SM | 2 | 15 |
-| RE | 33 | 8 |
+| RE | 34 | 8 |
 | LOC | 2 | 5 |
 | SA | 12 | 9 |
 | MD | 4 | 3 |
@@ -82,7 +82,7 @@ no network, database or compilation; counts are source lines, not test runs):
 | OA | 9 | 2 |
 | TA | 0 | 7 |
 | AG | 0 | 25 |
-| **Total** | **398** | **170** |
+| **Total** | **399** | **170** |
 
 <!-- generated:end -->
 

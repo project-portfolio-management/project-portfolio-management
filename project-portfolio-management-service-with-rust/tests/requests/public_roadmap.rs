@@ -329,8 +329,8 @@ async fn a_roadmap_is_reviewed_only_on_purpose_and_stale_after_the_period() {
             .await
             .assert_status_ok();
         request
-            .post(&format!("{url}/items"))
-            .json(&json!({ "title": "Fix a typo", "placement": "now" }))
+            .post(&format!("{url}/publish"))
+            .json(&json!({ "new": [{ "title": "Fix a typo", "placement": "now" }] }))
             .await
             .assert_status_ok();
         let r: Value = request.get(&url).await.json();
@@ -496,7 +496,7 @@ async fn editors_list_every_roadmap_they_may_read_with_its_plan_id() {
         let none = plan(&request, "Product", &format!("No roadmap {tag}")).await;
         request
             .put(&format!("/api/plans/{first}/roadmap"))
-            .json(&json!({ "title": format!("b repeat prescriptions {tag}"), "published": true }))
+            .json(&json!({ "title": format!("b repeat prescriptions {tag}") }))
             .await
             .assert_status_ok();
         request
@@ -525,6 +525,12 @@ async fn editors_list_every_roadmap_they_may_read_with_its_plan_id() {
                 "/api/plans/{first}/roadmap/items/{}/delete",
                 gone["pid"].as_str().unwrap()
             ))
+            .await
+            .assert_status_ok();
+        // Published last: a published roadmap takes no direct write (RE-36).
+        request
+            .put(&format!("/api/plans/{first}/roadmap"))
+            .json(&json!({ "published": true }))
             .await
             .assert_status_ok();
 

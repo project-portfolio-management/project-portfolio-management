@@ -9021,6 +9021,14 @@ export const PAGES_ZH: Record<PageKey, string> = {
   "p.product_roadmap.tr_unfit": "一条已汇集的翻译不再适合新文本，因此已放弃。",
   "p.product_roadmap.typed_first":
     "您输入的更改既未保存也未汇集。请先保存或还原。",
+  "p.product_roadmap.lang_held":
+    "您输入的内容属于“{lang}”。要保存，请将语言代码改回 {lang}。要更改语言，请先将文字恢复原样。",
+  "p.product_roadmap.gather_always":
+    "此路线图已发布，因此除审核以外的每项更改都会汇集在此处，直到您将其发布。",
+  "p.product_roadmap.publish_ask":
+    "要发布对“{title}”的这些更改吗？一经发布，任何人都可以在公开阅读页面上看到。",
+  "p.product_roadmap.published_meanwhile":
+    "自此页面读取以来，该路线图已被发布，因此未保存任何内容。更改现在会被汇集：请重新进行此更改。",
   "p.product_roadmap.field_in_lang": "{field}（{lang}）",
   "p.product_roadmap.line_needs_review": "{line}；其原文已更改，因此需要审核",
   "p.product_roadmap.removed_item_line": "已移除：“{title}”",

@@ -6,8 +6,11 @@ repository as it stood on **2026-10-10**, for the **service 0.3.0**, the **match
 client 0.1.0**.
 
 *Correction, 2026-12-11 (OA-6):* those were the versions on 2026-10-10. The service was renumbered afterwards, so the
-"0.3.0" named here is an older service than today's 0.2.2, not a newer one; the current versions are in the root
-`AGENTS.md`. The answers have not been re-checked against the current code.
+"0.3.0" named here is an older service than the 0.2.2 released in November; the current versions are in the root
+`AGENTS.md`.
+
+*Update, 2026-12-18 (AG-24):* claims about releases, pinned actions, secret scanning and erasure that no longer hold are marked
+**Superseded** where they stand, with today's state. The other answers have not been re-checked against the current code.
 
 > ⚠️ **This is a self-assessment, written by the maintainer's AI coding assistant, and nobody independent has
 > reviewed it.** It is **not** a submitted DTAC form and does not say the product passes. Every answer cites the
@@ -65,7 +68,7 @@ a reviewer should read ([`.zap/rules.tsv`](../../../../../.zap/rules.tsv)).
 | --- | --- | --- | --- |
 | A1 | None. PPM is maintained by an individual, Joel Parker Henderson, as sole maintainer | Manufacturer to complete | [MAINTAINERS.md](../../../../../MAINTAINERS.md). No company is named anywhere in the repository |
 | A2 | Project Portfolio Management (PPM): the service and its web client, with the matcher library | Met | [README.md](../../../../../README.md) |
-| A3 | Service 0.3.0, matcher 0.2.0, web client 0.1.0. Pre-1.0: no release has been cut from the root release workflow | Met | `Cargo.toml`, `package.json`, [CHANGELOG.md](../../../../../CHANGELOG.md) |
+| A3 | Service 0.3.0, matcher 0.2.0, web client 0.1.0. Pre-1.0: no release has been cut from the root release workflow. **Superseded (2026-12-18):** the latest published release is v0.2.2 (2026-11-24); the source now declares 0.3.0 for all three | Met | `Cargo.toml`, `package.json`, [CHANGELOG.md](../../../../../CHANGELOG.md) |
 | A4 | **Other:** open-source software that the buyer deploys and operates (service, web client, PostgreSQL). The maintainer does not offer it as software as a service | Met | [INSTALL.md](../../../../../INSTALL.md), [operations/deployment.md](../../../../../operations/deployment.md) |
 | A5 | Joel Parker Henderson, sole maintainer | Met | [MAINTAINERS.md](../../../../../MAINTAINERS.md) |
 | A6 | joel@joelparkerhenderson.com | Met | [SECURITY.md](../../../../../SECURITY.md) |
@@ -123,7 +126,7 @@ a reviewer should read ([`.zap/rules.tsv`](../../../../../.zap/rules.tsv)).
 | Retention and disposal | Partly: a schedule per class; a purge task covers read notifications, delivery logs and trend snapshots; **plans, tasks, time records and documents are not purged** (the buyer decides) | [retention-schedule.md](../../../../../governance/retention-schedule.md) |
 | Processors and sub-processors, with binding agreements | The deployer's | |
 | Confidentiality, availability and integrity risks and mitigations | Yes | [dpia.md](../../../../../governance/dpia.md) risk table |
-| How the product supports data subject rights | Partly: an administrator-only export of everything held about a person reference, and pseudonymisation of it (not deletion) everywhere, audit trail included. **Names typed into free text, uploaded files and backups are not found automatically** | [dpia.md](../../../../../governance/dpia.md) risk 7; `GET /api/admin/subjects/{ref}` |
+| How the product supports data subject rights | Partly: an administrator-only export of everything held about a person reference, and pseudonymisation of it (not deletion) everywhere, audit trail included (**superseded, 2026-12-18:** the deployer can choose deletion of the person's own rows instead; audit rows are kept, with an unlinkable reference). **Names typed into free text, uploaded files and backups are not found automatically** | [dpia.md](../../../../../governance/dpia.md) risk 7; `GET /api/admin/subjects/{ref}` |
 
 ## C3. Technical security (assessed)
 
@@ -132,7 +135,7 @@ a reviewer should read ([`.zap/rules.tsv`](../../../../../.zap/rules.tsv)).
 | C3.1 | **No Cyber Essentials certificate.** The maintainer is an individual and has none | **Not met** | |
 | C3.2 | **No**, the Cyber Security Charter for Suppliers to the NHS is not signed | Not met | So C3.3 to C3.6 are answered below |
 | C3.3 | **Not provided. No independent penetration test has been done.** A passive OWASP ZAP baseline scan runs in CI and passes, **but it is unauthenticated (login is enforced, so the scanner sees only the sign-in wall), passive, and two findings are ignored with reasons**. It is not a penetration test and the project's own documents are not a substitute | **Not met** | [governance/assurance-checklist.md](../../../../../governance/assurance-checklist.md) item 1; `.github/workflows/ci.yml` job `zap` |
-| C3.4 | **Unable to confirm.** Practices that map to the Code's four themes exist, and the gaps are named. *Secure design and development:* login enforced by default, attribute-based access, a security-headers and CSP test, `#![forbid(unsafe_code)]`, clippy with warnings denied. *Build environment:* continuous integration on GitHub; actions are pinned by tag, not commit; no secret scanning is configured. *Deployment and maintenance:* the service refuses to start without verification keys and refuses `production` with login off; a tested restore drill; encrypted backups; Dependabot; `cargo deny`; a software bill of materials and build provenance on release. *Communication with customers:* a security policy with a private reporting route, a changelog, a governance and a readiness document. **Gaps:** no release has been cut yet from the release workflow, the CI gates passed only after a same-day round of fixes (see above), and the practice has **not been independently assessed against the Code** | Partly met | [SECURITY.md](../../../../../SECURITY.md), [.github/workflows/ci.yml](../../../../../.github/workflows/ci.yml), [.github/workflows/release.yml](../../../../../.github/workflows/release.yml), [governance/production-readiness.md](../../../../../governance/production-readiness.md) |
+| C3.4 | **Unable to confirm.** Practices that map to the Code's four themes exist, and the gaps are named. *Secure design and development:* login enforced by default, attribute-based access, a security-headers and CSP test, `#![forbid(unsafe_code)]`, clippy with warnings denied. *Build environment:* continuous integration on GitHub; actions are pinned by tag, not commit; no secret scanning is configured (**superseded, 2026-12-18:** every third-party action is pinned by commit, and gitleaks scans the whole history in CI; GitHub's own secret scanning and push protection are off). *Deployment and maintenance:* the service refuses to start without verification keys and refuses `production` with login off; a tested restore drill; encrypted backups; Dependabot; `cargo deny`; a software bill of materials and build provenance on release. *Communication with customers:* a security policy with a private reporting route, a changelog, a governance and a readiness document. **Gaps:** no release has been cut yet from the release workflow (**superseded, 2026-12-18:** v0.2.2 was released on 2026-11-24 with a software bill of materials per project), the CI gates passed only after a same-day round of fixes (see above), and the practice has **not been independently assessed against the Code** | Partly met | [SECURITY.md](../../../../../SECURITY.md), [.github/workflows/ci.yml](../../../../../.github/workflows/ci.yml), [.github/workflows/release.yml](../../../../../.github/workflows/release.yml), [governance/production-readiness.md](../../../../../governance/production-readiness.md) |
 | C3.5 | **Yes, by identity federation.** PPM implements no passwords or accounts of its own: it verifies tokens issued by the deployer's identity provider (Microsoft Entra ID, directly or through Keycloak, or a PASETO issuer), so multi-factor authentication is enforced there for every account type. The plan is documented | Partly met | [operations/sign-in-with-entra.md](../../../../../operations/sign-in-with-entra.md). MFA itself is the identity provider's and was **not exercised** by this repository's tests; sign-in is tested against a mock provider and a real Keycloak |
 | C3.5.1 | Not applicable: the supplier has no access to any deployment | Not applicable | See C2.1 |
 | C3.6 | **Yes.** Every mutation writes an audit entry naming the actor; each entry carries digests and, when a key is set, a keyed MAC, and the database refuses to change or delete an audit row outside the retention task. **Limits:** it is not a hash chain, so a deleted row would not show in verification, and a database administrator can drop the protection. Reads are audited only for sensitive operations (data-subject export, access review), not every read | Partly met | [governance/dpia.md](../../../../../governance/dpia.md) risk 9; `tests/requests/audit_protection.rs`; `GET /api/compliance/audit/verify` |
@@ -188,7 +191,9 @@ close in code**, and C2 and C1 each depend on a decision for someone else.
    above CVSS 7.0 ([assurance checklist](../../../../../governance/assurance-checklist.md) item 1). Alternatively
    **C3.2:** sign the Cyber Security Charter for Suppliers to the NHS, which removes C3.3 to C3.6.
 3. **Keep the project's own CI green and cut a release.** The gates now pass; C3.4 also needs a first release with
-   its software bill of materials and build provenance, and an independent look at the practice.
+   its software bill of materials and build provenance, and an independent look at the practice. **Superseded in part
+   (2026-12-18):** releases exist, the latest v0.2.2 with its bills of materials; the image's provenance was not checked for this
+   page, and the independent look is still needed.
 4. **C2.2.1 and C2.2.3.** ICO registration evidence if the manufacturer is a controller or processor of any
    deployment (not if only the deployer is), and a transparency notice the deployer completes from the record of
    processing.

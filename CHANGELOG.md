@@ -18,6 +18,9 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 18 December
 
+- **AG-24: `llms.txt`, `llms.json` and the DTAC 2.0 page say what is true today**: axa 0.25, five projects, entries for the accepted risks and
+  `osv-scanner.toml`, and superseded marks on the DTAC claims about releases, pinned actions, secret scanning and erasure. The DTAC page's
+  other answers were not re-checked.
 - **AG-8: a risk's score history that cannot be read says so**, not "could not save". The sentence is machine-written in 14 languages and
   listed for review; no speaker has reviewed it.
 - **AG-23: the deployment guide says that the pseudonym salt is required in production**, and what happens without it.

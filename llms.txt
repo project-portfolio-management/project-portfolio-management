@@ -6,7 +6,7 @@
 
 - Version: service 0.3.0, matcher 0.3.0, UI 0.3.0 (tag v0.3.0)
 - Projects: `project-portfolio-management-service-with-rust` (service), `project-portfolio-management-matcher-with-rust` (matcher), `project-portfolio-management-ui-with-svelte` (ui)
-- Stack: Rust 1.100.1 (minimum 1.98), axa 0.24, sqlx 0.9, axum 0.8, PostgreSQL 19
+- Stack: Rust 1.100.1 (minimum 1.98), axa 0.25, sqlx 0.9, axum 0.8, PostgreSQL 19
 - Stack: SvelteKit 3, Svelte 5 (runes), Node 26, pnpm
 - Stack: Lily Design System widgets (@lilydesignsystem/*)
 - Stack: Podman with Compose to run it
@@ -73,7 +73,7 @@
 
 ## Agent guides
 
-- [Root agent guide](AGENTS.md): Where to start: the three projects, how work is done here, the gates, easy mistakes
+- [Root agent guide](AGENTS.md): Where to start: the five projects, how work is done here, the gates, easy mistakes
 - [API service guide](project-portfolio-management-service-with-rust/AGENTS.md): Route map, middleware order, private-plan guard, paging, gotchas, test layout and commands
 - [Matcher guide](project-portfolio-management-matcher-with-rust/AGENTS.md): Matching rules, golden rules and file layout for the library
 - [UI guide](project-portfolio-management-ui-with-svelte/AGENTS.md): Working guide for the SvelteKit UI
@@ -147,6 +147,8 @@
 - [AI statement](AI_STATEMENT.md): How AI was used to build this repository
 - [Assurance checklist](governance/assurance-checklist.md): Assurance checklist
 - [Information security policy](governance/security-policy.md): The project's security rules with the evidence for each, vulnerability classes and targets, incident response, exceptions and known gaps
+- [Accepted risks](governance/accepted-risks.md): What the project owner has knowingly accepted, with what bounds each risk and the decision it rests on
+- [OSV-Scanner configuration](osv-scanner.toml): Each ignored dependency advisory, with its reason and the date it stops being ignored
 - [Assurance mapping](governance/assurance-mapping.md): The assurance checklist against ISO/IEC 27001, SOC 2 and national schemes; the docs/<country-or-body>/ convention
 - [Data-flow diagram](governance/data-flow.md): Where personal and operational data goes, including the WPM bridge
 - [Data protection impact assessment (template)](governance/dpia.md): Data protection impact assessment

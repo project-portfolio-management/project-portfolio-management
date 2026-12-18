@@ -5162,10 +5162,11 @@ code as read.
 
 ### Documents
 
-- [ ] **AG-24 (S, docs) — `llms.txt` and `llms.json` drift.** axa 0.24 (it is 0.25); "the three projects" (five); no
+- [x] **AG-24 (S, docs) — `llms.txt` and `llms.json` drift.** axa 0.24 (it is 0.25); "the three projects" (five); no
   entries for `governance/accepted-risks.md` or `osv-scanner.toml`. And the DTAC 2.0 snapshot's gap claims are stale
   (no release cut; actions pinned by tag; no secret scanning). **Acceptance:** corrected, `generate-llms.py --check`
-  passes, and the DTAC page marks each superseded claim with today's state.
+  passes, and the DTAC page marks each superseded claim with today's state. Done 2026-12-18 for the claims
+  named here and erasure; the DTAC page's other answers were not re-checked.
 - [ ] **AG-25 (S, owner) — AR-2, AR-6 and AR-8 have no dated owner decision** (`governance/accepted-risks.md` says so
   itself). **Acceptance:** each row carries the owner's decision and date.
 

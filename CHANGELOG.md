@@ -18,6 +18,8 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 18 December
 
+- **TA-3: CI builds the UI and the site once each**, instead of three times and twice: Playwright serves the build that is there when `PW_PREBUILT` is set.
+  Without it, it builds first, as before. Run here that way: the site's whole suite and 33 of the UI's browser tests, the sign-in ones among them.
 - **TA-6: CI keeps the Markdown linter it compiled** instead of compiling it again each run, which took six minutes. The job checks the version it got.
   Not seen working yet: the first run fills the cache, the second uses it.
 - **CQ-coverage-95 closed:** CI's own run measures 98.06% of the service workspace's lines; `COVERAGE.md` said that CI had not run it yet.

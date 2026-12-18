@@ -508,10 +508,12 @@ jobs:
         env:
           CI: "true"
           PW_SKIP_EVERY_LOCALE: "true"
+          PW_PREBUILT: "true"
       - name: The OpenID Connect sign-in again, with sessions in Redis
         run: pnpm exec playwright test tests/e2e/oidc-signin.spec.ts
         env:
           CI: "true"
+          PW_PREBUILT: "true"
           OIDC_SESSION_STORE: redis
           REDIS_URL: redis://127.0.0.1:6379/0
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -661,6 +663,7 @@ jobs:
         run: pnpm exec playwright test
         env:
           CI: "true"
+          PW_PREBUILT: "true"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()
         with:

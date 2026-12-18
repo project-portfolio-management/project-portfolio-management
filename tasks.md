@@ -4923,7 +4923,8 @@ links). Remaining verified items follow:
   Done 2026-12-18: the `ui-locales` job. The two jobs list 1,483 and 140 tests, the 1,623 of before. Its share of the time (about 19 of 45 minutes) is
   extrapolated from 18 tests run here; CI's first run gives the real figure.
 - [ ] **TA-2 (M, UI) — Replace `networkidle` in `every-locale.spec.ts` with `domcontentloaded` and rendered-content assertions**, tested with delayed API and locale-catalogue fixtures.
-- [ ] **TA-3 (S, CI/UI/site) — Build the UI and Pages site once per browser configuration** instead of rebuilding inside Playwright `webServer` startups.
+- [x] **TA-3 (S, CI/UI/site) — Build the UI and Pages site once per browser configuration** instead of rebuilding inside Playwright `webServer` startups.
+  Done 2026-12-18: `PW_PREBUILT`. The every-locale and real-service jobs build once already.
 - [ ] **TA-4 (M, CI/service) — Run the `requests::` and non-`requests::` PostgreSQL suites concurrently on separate runners/databases**, preserving test-manifest parity and `check-plpgsql.sh`.
 - [ ] **TA-5 (M, CI/ops) — Replace the clean-schema request suite inside `restore-test.sh` with a non-resetting restored-data & artifact verification probe** (keeping the full request suite in `api-db`).
 - [x] **TA-6 (S, CI) — Cache or use a verified pinned binary for `rumdl` in `markdown-lint`** (currently ~6.7 min source compile on cold runners).

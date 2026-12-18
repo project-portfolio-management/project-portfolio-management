@@ -6757,6 +6757,7 @@ export const PAGES_AR: Record<PageKey, string> = {
   "p.risk_edit.problem_review_date": "تاريخ المراجعة ليس تاريخًا.",
   "p.risk_edit.unchanged": "لم يتغيّر شيء، فلم يُرسل شيء.",
   "p.risk_edit.saved": "حُفظ الخطر “{title}”.",
+  "p.risk_edit.could_not_load_history": "تعذّر تحميل سجل الدرجات.",
   "p.risk_edit.could_not_save": "تعذّر حفظ الخطر",
   "p.risk_edit.refused_gone":
     "لم يعد ذلك الخطر ضمن هذه الخطة؛ أُعيدت قراءة القائمة.",

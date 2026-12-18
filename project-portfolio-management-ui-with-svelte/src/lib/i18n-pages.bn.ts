@@ -6853,6 +6853,7 @@ export const PAGES_BN: Record<PageKey, string> = {
   "p.risk_edit.problem_review_date": "পর্যালোচনার তারিখটি তারিখ নয়।",
   "p.risk_edit.unchanged": "কিছু বদলায়নি, তাই কিছু পাঠানো হয়নি।",
   "p.risk_edit.saved": "“{title}” ঝুঁকি সংরক্ষিত হয়েছে।",
+  "p.risk_edit.could_not_load_history": "স্কোরের ইতিহাস লোড করা যায়নি।",
   "p.risk_edit.could_not_save": "ঝুঁকি সংরক্ষণ করা যায়নি",
   "p.risk_edit.refused_gone":
     "ওই ঝুঁকি আর এই পরিকল্পনায় নেই; তালিকা আবার পড়া হয়েছে।",

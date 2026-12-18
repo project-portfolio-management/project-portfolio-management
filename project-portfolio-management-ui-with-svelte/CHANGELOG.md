@@ -9,6 +9,10 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Fixed — a risk's score history that cannot be read says so (AG-8, 2026-12-18)
+
+- It said that the risk could not be saved. The translations are machine-written and not reviewed.
+
 ### Fixed — leaving a plan's form during a save always asks (RE-48, 2026-12-18)
 
 - The command palette and the language picker left without a question while a save was on its way, and the edits were lost if it was then

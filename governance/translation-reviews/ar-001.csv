@@ -6001,6 +6001,7 @@ p.risk_edit.problem_review_cleared,A review date cannot be removed once set; cho
 p.risk_edit.problem_review_date,The review date is not a date.,تاريخ المراجعة ليس تاريخًا.,,,
 p.risk_edit.unchanged,"Nothing changed, so nothing was sent.",لم يتغيّر شيء، فلم يُرسل شيء.,,,
 p.risk_edit.saved,The risk “{title}” was saved.,حُفظ الخطر “{title}”.,,,
+p.risk_edit.could_not_load_history,Could not load the score history.,تعذّر تحميل سجل الدرجات.,,,
 p.risk_edit.could_not_save,Could not save the risk,تعذّر حفظ الخطر,,,
 p.risk_edit.refused_gone,That risk is no longer on this plan; the list was read again.,لم يعد ذلك الخطر ضمن هذه الخطة؛ أُعيدت قراءة القائمة.,,,
 p.risk_edit.refused_invalid,"Refused: the service did not accept the status, scores or mitigation. Nothing was changed.",مرفوض: لم تقبل الخدمة الحالة أو الدرجات أو التخفيف. لم يتغيّر شيء.,,,

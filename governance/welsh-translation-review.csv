@@ -6000,6 +6000,7 @@ p.risk_edit.problem_review_cleared,A review date cannot be removed once set; cho
 p.risk_edit.problem_review_date,The review date is not a date.,Nid yw'r dyddiad adolygu yn ddyddiad.,,,
 p.risk_edit.unchanged,"Nothing changed, so nothing was sent.","Dim byd wedi newid, felly ni anfonwyd dim.",,,
 p.risk_edit.saved,The risk “{title}” was saved.,Cadwyd y risg “{title}”.,,,
+p.risk_edit.could_not_load_history,Could not load the score history.,Methwyd llwytho hanes y sgoriau.,,,
 p.risk_edit.could_not_save,Could not save the risk,Methu cadw'r risg,,,
 p.risk_edit.refused_gone,That risk is no longer on this plan; the list was read again.,Nid yw'r risg honno ar y cynllun hwn mwyach; darllenwyd y rhestr eto.,,,
 p.risk_edit.refused_invalid,"Refused: the service did not accept the status, scores or mitigation. Nothing was changed.","Gwrthodwyd: ni dderbyniodd y gwasanaeth y statws, y sgorau na'r lliniaru. Ni newidiwyd dim.",,,

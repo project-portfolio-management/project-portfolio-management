@@ -6001,6 +6001,7 @@ p.risk_edit.problem_review_cleared,A review date cannot be removed once set; cho
 p.risk_edit.problem_review_date,The review date is not a date.,পর্যালোচনার তারিখটি তারিখ নয়।,,,
 p.risk_edit.unchanged,"Nothing changed, so nothing was sent.","কিছু বদলায়নি, তাই কিছু পাঠানো হয়নি।",,,
 p.risk_edit.saved,The risk “{title}” was saved.,“{title}” ঝুঁকি সংরক্ষিত হয়েছে।,,,
+p.risk_edit.could_not_load_history,Could not load the score history.,স্কোরের ইতিহাস লোড করা যায়নি।,,,
 p.risk_edit.could_not_save,Could not save the risk,ঝুঁকি সংরক্ষণ করা যায়নি,,,
 p.risk_edit.refused_gone,That risk is no longer on this plan; the list was read again.,ওই ঝুঁকি আর এই পরিকল্পনায় নেই; তালিকা আবার পড়া হয়েছে।,,,
 p.risk_edit.refused_invalid,"Refused: the service did not accept the status, scores or mitigation. Nothing was changed.","প্রত্যাখ্যাত: সেবা অবস্থা, স্কোর বা প্রশমন গ্রহণ করেনি। কিছু বদলানো হয়নি।",,,

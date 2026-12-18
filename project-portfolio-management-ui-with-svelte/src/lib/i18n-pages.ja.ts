@@ -6997,6 +6997,7 @@ export const PAGES_JA: Record<PageKey, string> = {
   "p.risk_edit.problem_review_date": "レビュー日が日付ではありません。",
   "p.risk_edit.unchanged": "変更がないため、何も送信されませんでした。",
   "p.risk_edit.saved": "リスク「{title}」を保存しました。",
+  "p.risk_edit.could_not_load_history": "スコアの履歴を読み込めませんでした。",
   "p.risk_edit.could_not_save": "リスクを保存できませんでした",
   "p.risk_edit.refused_gone":
     "そのリスクはこの計画にもうありません。一覧を再読み込みしました。",

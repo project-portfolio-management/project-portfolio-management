@@ -6087,6 +6087,7 @@ p.risk_edit.problem_review_cleared,A review date cannot be removed once set; cho
 p.risk_edit.problem_review_date,The review date is not a date.,Дата пересмотра не является датой.,,,
 p.risk_edit.unchanged,"Nothing changed, so nothing was sent.","Ничего не изменилось, поэтому ничего не отправлено.",,,
 p.risk_edit.saved,The risk “{title}” was saved.,Риск «{title}» сохранён.,,,
+p.risk_edit.could_not_load_history,Could not load the score history.,Не удалось загрузить историю оценок.,,,
 p.risk_edit.could_not_save,Could not save the risk,Не удалось сохранить риск,,,
 p.risk_edit.refused_gone,That risk is no longer on this plan; the list was read again.,Этого риска больше нет в плане; список перечитан.,,,
 p.risk_edit.refused_invalid,"Refused: the service did not accept the status, scores or mitigation. Nothing was changed.","Отказано: сервис не принял статус, оценки или меру снижения. Ничего не изменено.",,,

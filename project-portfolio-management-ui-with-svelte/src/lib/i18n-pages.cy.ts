@@ -7102,6 +7102,7 @@ export const PAGES_CY: Record<PageKey, string> = {
   "p.risk_edit.problem_review_date": "Nid yw'r dyddiad adolygu yn ddyddiad.",
   "p.risk_edit.unchanged": "Dim byd wedi newid, felly ni anfonwyd dim.",
   "p.risk_edit.saved": "Cadwyd y risg “{title}”.",
+  "p.risk_edit.could_not_load_history": "Methwyd llwytho hanes y sgoriau.",
   "p.risk_edit.could_not_save": "Methu cadw'r risg",
   "p.risk_edit.refused_gone":
     "Nid yw'r risg honno ar y cynllun hwn mwyach; darllenwyd y rhestr eto.",

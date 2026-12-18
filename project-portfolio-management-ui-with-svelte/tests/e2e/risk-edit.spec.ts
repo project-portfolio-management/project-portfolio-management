@@ -293,7 +293,10 @@ test("a failed read of the score history says so, and the form still saves", asy
   const form = page.getByRole("region", {
     name: "Change the risk “Supplier fails”",
   });
-  await expect(form.getByRole("alert")).toBeVisible();
+  // Nothing was being saved, so it does not say "could not save" (AG-8).
+  await expect(form.getByRole("alert")).toHaveText(
+    "Could not load the score history.",
+  );
   await expect(page.getByText("service text")).toHaveCount(0);
   await expect(
     form.getByRole("button", { name: "Save the risk" }),

@@ -6001,6 +6001,7 @@ p.risk_edit.problem_review_cleared,A review date cannot be removed once set; cho
 p.risk_edit.problem_review_date,The review date is not a date.,La fecha de revisión no es una fecha.,,,
 p.risk_edit.unchanged,"Nothing changed, so nothing was sent.","No cambió nada, así que no se envió nada.",,,
 p.risk_edit.saved,The risk “{title}” was saved.,Se guardó el riesgo «{title}».,,,
+p.risk_edit.could_not_load_history,Could not load the score history.,No se pudo cargar el historial de puntuaciones.,,,
 p.risk_edit.could_not_save,Could not save the risk,No se pudo guardar el riesgo,,,
 p.risk_edit.refused_gone,That risk is no longer on this plan; the list was read again.,Ese riesgo ya no está en este plan; se volvió a leer la lista.,,,
 p.risk_edit.refused_invalid,"Refused: the service did not accept the status, scores or mitigation. Nothing was changed.","Rechazado: el servicio no aceptó el estado, las puntuaciones ni la mitigación. No se cambió nada.",,,

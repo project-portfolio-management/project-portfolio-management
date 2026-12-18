@@ -6487,6 +6487,7 @@ export const PAGES_ZH: Record<PageKey, string> = {
   "p.risk_edit.problem_review_date": "复核日期不是有效日期。",
   "p.risk_edit.unchanged": "没有任何更改，因此未发送任何内容。",
   "p.risk_edit.saved": "风险“{title}”已保存。",
+  "p.risk_edit.could_not_load_history": "无法加载评分历史。",
   "p.risk_edit.could_not_save": "无法保存风险",
   "p.risk_edit.refused_gone": "该风险已不在此计划中；已重新读取列表。",
   "p.risk_edit.refused_invalid":

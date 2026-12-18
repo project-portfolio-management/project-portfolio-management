@@ -7042,6 +7042,7 @@ export const PAGES_VI: Record<PageKey, string> = {
   "p.risk_edit.problem_review_date": "Ngày rà soát không phải là một ngày.",
   "p.risk_edit.unchanged": "Không có gì thay đổi nên không gửi gì.",
   "p.risk_edit.saved": "Đã lưu rủi ro “{title}”.",
+  "p.risk_edit.could_not_load_history": "Không tải được lịch sử điểm.",
   "p.risk_edit.could_not_save": "Không thể lưu rủi ro",
   "p.risk_edit.refused_gone":
     "Rủi ro đó không còn trên kế hoạch này; danh sách đã được đọc lại.",

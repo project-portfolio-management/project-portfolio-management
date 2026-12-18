@@ -50,7 +50,7 @@
     } catch (err) {
       if (seq === historySeq) {
         history = [];
-        historyError = errorText(err, "p.risk_edit.could_not_save");
+        historyError = errorText(err, "p.risk_edit.could_not_load_history");
       }
     }
   }

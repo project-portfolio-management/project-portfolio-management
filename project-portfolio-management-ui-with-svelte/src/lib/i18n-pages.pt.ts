@@ -7179,6 +7179,8 @@ export const PAGES_PT: Record<PageKey, string> = {
   "p.risk_edit.problem_review_date": "A data de revisão não é uma data.",
   "p.risk_edit.unchanged": "Nada mudou, portanto nada foi enviado.",
   "p.risk_edit.saved": "O risco “{title}” foi salvo.",
+  "p.risk_edit.could_not_load_history":
+    "Não foi possível carregar o histórico de pontuações.",
   "p.risk_edit.could_not_save": "Não foi possível salvar o risco",
   "p.risk_edit.refused_gone":
     "Esse risco não está mais neste plano; a lista foi lida novamente.",

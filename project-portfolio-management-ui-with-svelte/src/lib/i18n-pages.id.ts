@@ -7097,6 +7097,7 @@ export const PAGES_ID: Record<PageKey, string> = {
   "p.risk_edit.unchanged":
     "Tidak ada yang berubah, jadi tidak ada yang dikirim.",
   "p.risk_edit.saved": "Risiko “{title}” disimpan.",
+  "p.risk_edit.could_not_load_history": "Tidak dapat memuat riwayat skor.",
   "p.risk_edit.could_not_save": "Risiko tidak dapat disimpan",
   "p.risk_edit.refused_gone":
     "Risiko itu sudah tidak ada di rencana ini; daftar telah dibaca ulang.",

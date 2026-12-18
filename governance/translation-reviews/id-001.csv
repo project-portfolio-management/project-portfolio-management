@@ -6001,6 +6001,7 @@ p.risk_edit.problem_review_cleared,A review date cannot be removed once set; cho
 p.risk_edit.problem_review_date,The review date is not a date.,Tanggal tinjauan bukan tanggal.,,,
 p.risk_edit.unchanged,"Nothing changed, so nothing was sent.","Tidak ada yang berubah, jadi tidak ada yang dikirim.",,,
 p.risk_edit.saved,The risk “{title}” was saved.,Risiko “{title}” disimpan.,,,
+p.risk_edit.could_not_load_history,Could not load the score history.,Tidak dapat memuat riwayat skor.,,,
 p.risk_edit.could_not_save,Could not save the risk,Risiko tidak dapat disimpan,,,
 p.risk_edit.refused_gone,That risk is no longer on this plan; the list was read again.,Risiko itu sudah tidak ada di rencana ini; daftar telah dibaca ulang.,,,
 p.risk_edit.refused_invalid,"Refused: the service did not accept the status, scores or mitigation. Nothing was changed.","Ditolak: layanan tidak menerima status, skor, atau mitigasi. Tidak ada yang diubah.",,,

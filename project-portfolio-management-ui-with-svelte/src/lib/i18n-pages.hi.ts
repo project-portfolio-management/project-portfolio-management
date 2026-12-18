@@ -6784,6 +6784,7 @@ export const PAGES_HI: Record<PageKey, string> = {
   "p.risk_edit.problem_review_date": "समीक्षा तिथि कोई तिथि नहीं है।",
   "p.risk_edit.unchanged": "कुछ नहीं बदला, इसलिए कुछ नहीं भेजा गया।",
   "p.risk_edit.saved": "जोखिम “{title}” सहेजा गया।",
+  "p.risk_edit.could_not_load_history": "स्कोर का इतिहास लोड नहीं हो सका।",
   "p.risk_edit.could_not_save": "जोखिम सहेजा नहीं जा सका",
   "p.risk_edit.refused_gone": "वह जोखिम अब इस योजना में नहीं है; सूची फिर से पढ़ी गई।",
   "p.risk_edit.refused_invalid":

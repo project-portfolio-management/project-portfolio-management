@@ -6001,6 +6001,7 @@ p.risk_edit.problem_review_cleared,A review date cannot be removed once set; cho
 p.risk_edit.problem_review_date,The review date is not a date.,レビュー日が日付ではありません。,,,
 p.risk_edit.unchanged,"Nothing changed, so nothing was sent.",変更がないため、何も送信されませんでした。,,,
 p.risk_edit.saved,The risk “{title}” was saved.,リスク「{title}」を保存しました。,,,
+p.risk_edit.could_not_load_history,Could not load the score history.,スコアの履歴を読み込めませんでした。,,,
 p.risk_edit.could_not_save,Could not save the risk,リスクを保存できませんでした,,,
 p.risk_edit.refused_gone,That risk is no longer on this plan; the list was read again.,そのリスクはこの計画にもうありません。一覧を再読み込みしました。,,,
 p.risk_edit.refused_invalid,"Refused: the service did not accept the status, scores or mitigation. Nothing was changed.",拒否されました。サービスがステータス、スコア、または軽減策を受け付けませんでした。何も変更されていません。,,,

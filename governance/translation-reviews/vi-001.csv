@@ -6001,6 +6001,7 @@ p.risk_edit.problem_review_cleared,A review date cannot be removed once set; cho
 p.risk_edit.problem_review_date,The review date is not a date.,Ngày rà soát không phải là một ngày.,,,
 p.risk_edit.unchanged,"Nothing changed, so nothing was sent.",Không có gì thay đổi nên không gửi gì.,,,
 p.risk_edit.saved,The risk “{title}” was saved.,Đã lưu rủi ro “{title}”.,,,
+p.risk_edit.could_not_load_history,Could not load the score history.,Không tải được lịch sử điểm.,,,
 p.risk_edit.could_not_save,Could not save the risk,Không thể lưu rủi ro,,,
 p.risk_edit.refused_gone,That risk is no longer on this plan; the list was read again.,Rủi ro đó không còn trên kế hoạch này; danh sách đã được đọc lại.,,,
 p.risk_edit.refused_invalid,"Refused: the service did not accept the status, scores or mitigation. Nothing was changed.","Bị từ chối: dịch vụ không chấp nhận trạng thái, điểm số hoặc biện pháp giảm thiểu. Không có gì bị thay đổi.",,,

@@ -6943,6 +6943,7 @@ export const PAGES_EN = {
   "p.risk_edit.problem_review_date": "The review date is not a date.",
   "p.risk_edit.unchanged": "Nothing changed, so nothing was sent.",
   "p.risk_edit.saved": "The risk “{title}” was saved.",
+  "p.risk_edit.could_not_load_history": "Could not load the score history.",
   "p.risk_edit.could_not_save": "Could not save the risk",
   "p.risk_edit.refused_gone":
     "That risk is no longer on this plan; the list was read again.",

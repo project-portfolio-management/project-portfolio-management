@@ -7240,6 +7240,7 @@ export const PAGES_RU: Record<PageKey, string> &
   "p.risk_edit.unchanged":
     "Ничего не изменилось, поэтому ничего не отправлено.",
   "p.risk_edit.saved": "Риск «{title}» сохранён.",
+  "p.risk_edit.could_not_load_history": "Не удалось загрузить историю оценок.",
   "p.risk_edit.could_not_save": "Не удалось сохранить риск",
   "p.risk_edit.refused_gone":
     "Этого риска больше нет в плане; список перечитан.",

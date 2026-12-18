@@ -6888,6 +6888,7 @@ export const PAGES_KO: Record<PageKey, string> = {
   "p.risk_edit.problem_review_date": "검토일이 날짜가 아닙니다.",
   "p.risk_edit.unchanged": "변경된 것이 없으므로 아무것도 보내지 않았습니다.",
   "p.risk_edit.saved": "위험 “{title}”을(를) 저장했습니다.",
+  "p.risk_edit.could_not_load_history": "점수 기록을 불러오지 못했습니다.",
   "p.risk_edit.could_not_save": "위험을 저장하지 못했습니다",
   "p.risk_edit.refused_gone":
     "해당 위험이 더 이상 이 계획에 없어 목록을 다시 불러왔습니다.",

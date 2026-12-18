@@ -39,7 +39,7 @@
 ///   different policies;
 /// - the handling-mark scheme (`handling_marks::scheme`), which `handling_marks` and `public_reader` set to
 ///   different schemes;
-/// - the integrity-MAC key set (`compliance::mac`), set by `webhook_redelivery`;
+/// - the integrity-MAC key set (`compliance::mac`), set by `webhook_redelivery` and `webhook_backlog`;
 /// - the event transport (`streaming::transport`), set to `outbox` by `outbox_audit` and `fluvio_relay`;
 /// - the `OpenID Connect` and Keycloak verifiers (`auth::oidc`, `auth::verifier::KEYCLOAK`);
 /// - the full-text index directory (`search::ENGINE`), which `masking` and `list_search_check_duplicates_authz` set;
@@ -150,6 +150,7 @@ mod timesheets;
 mod today_time_zone;
 mod trace_span_concurrency;
 mod watchers;
+mod webhook_backlog;
 mod webhook_redelivery;
 mod workflow_roles;
 mod wpm_bridge;

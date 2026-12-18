@@ -109,7 +109,8 @@ routes. Do these first, in every environment, then deploy. Each item names the o
    in the same change that deploys the new image (and back again if you roll back).
 3. **Set `SHUTDOWN_DRAIN_SECONDS` on Kubernetes** (0 by default, which keeps the old behaviour): a little above the
    time the cluster takes to remove a pod from the Service. Readiness answers `503` `shutting_down` from the moment
-   shutdown begins, and `terminationGracePeriodSeconds` must exceed the drain plus `SHUTDOWN_TIMEOUT_SECONDS`.
+   shutdown begins, and `terminationGracePeriodSeconds` must exceed the drain plus `SHUTDOWN_TIMEOUT_SECONDS`,
+   and 22 seconds more with the event relay on.
 4. **Count `5xx`, not `500`, in alerts.** A database that cannot serve for now (no free connection, a lost connection,
    a read-only, shutting-down or full server) answers `503` `unavailable` with `Retry-After: 5`. The shipped alert
    (`operations/prometheus/alerts.yml`) already counts `5..`.

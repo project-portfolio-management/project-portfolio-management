@@ -18,6 +18,8 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 18 December
 
+- **AG-6: webhook deliveries are bounded, and waited for at shutdown.** One too many is counted and recorded, to redeliver, and so is
+  one given up when the service stops (the service's changelog has it, and what was not tested).
 - **AG-4: a control reading cannot be changed or deleted in the database**, and is accepted once (the service's changelog has it). Not done:
   the reasons of acceptances replaced before this are not recoverable, and no screen accepts a reading, so none shows the new `409`.
 - **AG-2: the attachment search checks a bounded number of records** for its count of files with no text, and says when it stopped (the

@@ -142,6 +142,7 @@ async fn redeliver(
         &signature,
         &request,
         1,
+        webhooks::stopping(),
     )
     .await;
     let after: Option<rows::Model> = match new_log {

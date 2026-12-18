@@ -353,6 +353,8 @@ impl App {
         let queue = works.then(|| ctx.queue_provider.clone()).flatten();
         let ended = server::run(router, queue, &ctx.config.server).await;
         crate::relay::stop_and_wait().await;
+        // After the relay, which hands deliveries out; before the last telemetry goes.
+        crate::webhooks::drain().await;
         Self::on_shutdown();
         ended
     }

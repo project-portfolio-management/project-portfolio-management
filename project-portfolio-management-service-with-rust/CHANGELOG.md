@@ -15,6 +15,16 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
   200 records with the newest such files. The new `unindexed_truncated` is true when there were more; `unindexed_attachments` is then
   "at least". Files the caller may not read can fill the 200, so a cut count can miss readable ones.
 
+### Changed — webhook deliveries are bounded, and waited for at shutdown (AG-6, 2026-12-18)
+
+- Every event made one waiting task per webhook target, without limit, and stopping the service dropped them all unrecorded. At most
+  1,024 deliveries now wait or are sent at once (64 sending, as before). One more is not sent: it is counted in the new
+  `webhook_deliveries_refused_total` and kept in the delivery log as `failed` with `0` attempts, so it can be redelivered.
+- Shutdown waits up to 10 seconds for the deliveries in hand, then gives up the rest, logs how many and tries to record each as `failed`.
+  **Stopping can take up to 12 seconds longer:** allow for it in `terminationGracePeriodSeconds` or `stop_grace_period`.
+- Not built: an alert on the new count; sending a refused or given-up delivery again by itself. Not tested: stopping the real process
+  with deliveries in hand (the test calls the same drain directly), nor a database too busy to record a refusal.
+
 ### Fixed — a checklist's items do not change once it is closed (AG-3, 2026-12-18)
 
 - `PUT /api/onboarding/cases/{pid}/items/{item}` read the checklist as open before its transaction, so an edit could land after the

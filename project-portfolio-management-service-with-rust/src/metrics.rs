@@ -24,6 +24,7 @@
 //! | `client_address_lockouts_total` | counter | — |
 //! | `audit_write_failed_total` | counter | — |
 //! | `visibility_lookup_failed_total` | counter | — |
+//! | `webhook_deliveries_refused_total` | counter | — |
 //! | `scheduled_job_runs_total` | counter vec | `job`, `outcome` |
 //! | `ppm_flow_efficiency` | gauge vec | `plan` |
 //! | `ppm_flow_cycle_time_p85_days` | gauge vec | `plan` |
@@ -110,6 +111,8 @@ pub struct Metrics {
     /// Client addresses locked out for failed authentications, once per lockout and not per refused request
     /// (NFR-14). A rise is someone guessing, or a script with a bad token.
     pub client_address_lockouts_total: Counter,
+    /// Webhook deliveries not sent because too many were waiting (AG-6). Each is in the delivery log, to redeliver.
+    pub webhook_deliveries_refused_total: Counter,
 
     /// HTTP requests handled, labeled by `method`, `path`, and `status`.
     pub http_requests_total: IntCounterVec,
@@ -343,6 +346,10 @@ impl Metrics {
             "client_address_lockouts_total",
             "Client addresses locked out for failed authentications, once per lockout.",
         ))?;
+        let webhook_deliveries_refused_total = Counter::with_opts(Opts::new(
+            "webhook_deliveries_refused_total",
+            "Webhook deliveries not sent because too many were waiting.",
+        ))?;
         let visibility_lookup_failed_total = Counter::with_opts(Opts::new(
             "visibility_lookup_failed_total",
             "Visibility lookups that failed and were answered by hiding (fail closed).",
@@ -372,6 +379,7 @@ impl Metrics {
             Box::new(audit_write_failed_total.clone()),
             Box::new(visibility_lookup_failed_total.clone()),
             Box::new(client_address_lockouts_total.clone()),
+            Box::new(webhook_deliveries_refused_total.clone()),
         ] {
             registry.register(collector)?;
         }
@@ -399,6 +407,7 @@ impl Metrics {
             audit_write_failed_total,
             visibility_lookup_failed_total,
             client_address_lockouts_total,
+            webhook_deliveries_refused_total,
             http_requests_total,
             scheduled_job_runs_total,
             flow_efficiency: flow.efficiency,

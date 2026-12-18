@@ -106,6 +106,11 @@ Check the sink's delivery log in the app, the SMTP settings (`SMTP_*`), and that
 `SINKS_TICK_SECS` is not `0`. Webhook targets on loopback addresses are refused
 unless `SINKS_ALLOW_LOOPBACK` is set (for testing only).
 
+For the operator's webhook targets, an administrator reads `GET /api/webhook-deliveries?status=failed`. A row with `0` attempts was
+never sent: too many deliveries were waiting (`webhook_deliveries_refused_total` in `/metrics.prom` counts these; a slow or dead
+receiver is the usual cause), or the service stopped first. Mend the receiver, then send each again with
+`POST /api/webhook-deliveries/{id}/redeliver`.
+
 ## Routine tasks
 
 **Rotate the token keys.** Publish the new key set at the issuer (keep the old

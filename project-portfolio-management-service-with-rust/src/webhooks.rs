@@ -111,11 +111,23 @@
 //! rejecting this exact request, and resending it unchanged would just
 //! repeat the rejection. `MAX_ATTEMPTS` attempts, exponential backoff
 //! starting at `INITIAL_BACKOFF` and doubling.
+//!
+//! ## The backlog, and stopping (AG-6)
+//!
+//! At most `MAX_BACKLOG` deliveries are waiting or being sent at once ([`Backlog`]). One more is refused: it is not
+//! sent, `webhook_deliveries_refused_total` counts it, and the delivery log keeps it as `failed` with `0` attempts, so
+//! an administrator can redeliver it. On shutdown the service waits `DRAIN_WAIT` for what is in hand
+//! ([`drain`]), then gives the rest up, logs how many, and tries for `RECORD_WAIT` to record each as `failed`. One
+//! given up during an attempt may have reached the receiver, which is what the event id is for. A row that cannot be
+//! written in time (a database that is down or busy) is lost, and that is logged.
 
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 use axa::AppContext;
 use serde::Deserialize;
+use tokio::sync::{Semaphore, watch};
 
 use crate::compliance::mac::{self, Domain};
 use crate::models::webhook_deliveries::{DeliveryOutcome, Model as DeliveryLog};
@@ -163,6 +175,20 @@ pub fn timestamp_is_fresh(timestamp: i64, now: i64) -> bool {
 pub const MAX_ATTEMPTS: u32 = 4;
 /// The first retry's backoff; each subsequent retry doubles it.
 pub const INITIAL_BACKOFF: Duration = Duration::from_millis(500);
+/// Deliveries that may be waiting or being sent at once; one more is refused.
+pub const MAX_BACKLOG: u32 = 1024;
+/// Deliveries that may be sending, or waiting between retries, at once.
+pub const MAX_SENDING: usize = 64;
+/// How long shutdown waits for the deliveries in hand.
+pub const DRAIN_WAIT: Duration = Duration::from_secs(10);
+/// How long shutdown then waits for the ones given up to be recorded.
+const RECORD_WAIT: Duration = Duration::from_secs(2);
+/// How long the relay waits for a refused delivery to be recorded: it must not stall on a busy database.
+const REFUSAL_WAIT: Duration = Duration::from_secs(1);
+/// The delivery log's reason for a delivery refused because the backlog was full.
+pub const REFUSED: &str = "not sent: too many deliveries were waiting";
+/// The delivery log's reason for a delivery given up at shutdown.
+pub const STOPPED: &str = "given up: the service stopped before the delivery was confirmed";
 
 /// One configured webhook delivery target.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
@@ -607,20 +633,22 @@ pub(crate) async fn deliver_with_retry(
     signature: &str,
     request: &Rendered,
     max_attempts: u32,
+    mut stop: watch::Receiver<bool>,
 ) -> Option<i32> {
     let mut backoff = INITIAL_BACKOFF;
     let mut attempts = 0u32;
+    let mut last_status = None;
     let (delivered, status_code, error) = loop {
+        if *stop.borrow() {
+            break (false, last_status, Some(STOPPED.to_string()));
+        }
         attempts += 1;
-        match attempt_once(
-            &target.url,
-            &event_id.to_string(),
-            &delivery_id.to_string(),
-            signature,
-            request,
-        )
-        .await
-        {
+        let (event, delivery) = (event_id.to_string(), delivery_id.to_string());
+        let result = tokio::select! {
+            result = attempt_once(&target.url, &event, &delivery, signature, request) => result,
+            () = stopped(&mut stop) => break (false, last_status, Some(STOPPED.to_string())),
+        };
+        match result {
             AttemptResult::Delivered => break (true, None, None),
             AttemptResult::Rejected { status, error } => break (false, Some(status), Some(error)),
             AttemptResult::Retryable { status, error } => {
@@ -633,7 +661,11 @@ pub(crate) async fn deliver_with_retry(
                     error = %error,
                     "webhook delivery attempt failed; retrying"
                 );
-                tokio::time::sleep(backoff).await;
+                tokio::select! {
+                    () = tokio::time::sleep(backoff) => {}
+                    () = stopped(&mut stop) => break (false, status, Some(STOPPED.to_string())),
+                }
+                last_status = status.or(last_status);
                 backoff *= 2;
             }
         }
@@ -643,20 +675,28 @@ pub(crate) async fn deliver_with_retry(
             url = %target.url,
             attempts,
             error = ?error,
-            "webhook delivery exhausted retries; recorded as failed"
+            "webhook delivery given up; recorded as failed"
         );
     }
-    let outcome = DeliveryOutcome {
-        event_id,
-        entity: entity.to_string(),
-        kind: kind.to_string(),
-        url: target.url.clone(),
-        attempts,
-        delivered,
-        status_code,
-        error,
-    };
-    match DeliveryLog::record(ctx, &outcome).await {
+    record(
+        ctx,
+        &DeliveryOutcome {
+            event_id,
+            entity: entity.to_string(),
+            kind: kind.to_string(),
+            url: target.url.clone(),
+            attempts,
+            delivered,
+            status_code,
+            error,
+        },
+    )
+    .await
+}
+
+/// Write one delivery-log row, and answer its id. A failed write is logged and never stops a delivery.
+async fn record(ctx: &AppContext, outcome: &DeliveryOutcome) -> Option<i32> {
+    match DeliveryLog::record(ctx, outcome).await {
         Ok(id) => Some(id),
         Err(err) => {
             tracing::warn!(error = %err, "failed to write webhook delivery-log row");
@@ -678,13 +718,29 @@ pub struct WebhookSink {
     /// The context, used only to write one delivery-log row per delivery, so a failed write is logged and never blocks
     /// delivery.
     ctx: AppContext,
+    /// Where its deliveries wait and are counted.
+    backlog: Arc<Backlog>,
 }
 
 impl WebhookSink {
-    /// Build a sink over the given targets.
+    /// Build a sink over the given targets, with the process's own backlog.
     #[must_use]
     pub fn new(targets: Vec<WebhookTarget>, ctx: AppContext) -> Self {
-        Self { targets, ctx }
+        Self::with_backlog(targets, ctx, backlog().clone())
+    }
+
+    /// Build a sink over the given targets and `backlog`.
+    #[must_use]
+    pub fn with_backlog(
+        targets: Vec<WebhookTarget>,
+        ctx: AppContext,
+        backlog: Arc<Backlog>,
+    ) -> Self {
+        Self {
+            targets,
+            ctx,
+            backlog,
+        }
     }
 }
 
@@ -692,7 +748,8 @@ impl WebhookSink {
 impl EventSink for WebhookSink {
     /// Fan out `payload` to every matching target on its own spawned
     /// task and return immediately — see the module docs for why this
-    /// never blocks or fails the caller. Always returns `Ok`.
+    /// never blocks on a receiver or fails the caller. A delivery the
+    /// backlog refuses is recorded before this returns. Always returns `Ok`.
     async fn send(
         &self,
         entity: &str,
@@ -722,39 +779,184 @@ impl EventSink for WebhookSink {
                 );
                 return Ok(());
             };
-            let target = target.clone();
-            let entity = entity.to_string();
-            let kind = kind.to_string();
-            let ctx = self.ctx.clone();
-            let sem = webhook_concurrency();
-            tokio::spawn(async move {
-                let Ok(_permit) = sem.acquire_owned().await else {
-                    return;
-                };
-                deliver_with_retry(
-                    &ctx,
-                    &target,
-                    &entity,
-                    &kind,
-                    event_id,
-                    uuid::Uuid::new_v4(),
-                    &signature,
-                    &request,
-                    MAX_ATTEMPTS,
-                )
-                .await;
-            });
+            let delivery = Delivery {
+                target: target.clone(),
+                entity: entity.to_string(),
+                kind: kind.to_string(),
+                event_id,
+                signature,
+                request,
+            };
+            self.backlog.take(&self.ctx, delivery).await;
         }
         Ok(())
     }
 }
 
-/// Caps concurrent background webhook delivery tasks so bulk operations cannot exhaust sockets or memory.
-fn webhook_concurrency() -> std::sync::Arc<tokio::sync::Semaphore> {
-    static SEM: std::sync::OnceLock<std::sync::Arc<tokio::sync::Semaphore>> =
-        std::sync::OnceLock::new();
-    SEM.get_or_init(|| std::sync::Arc::new(tokio::sync::Semaphore::new(64)))
-        .clone()
+/// One signed delivery, ready to send to one target.
+struct Delivery {
+    /// Where it goes.
+    target: WebhookTarget,
+    /// The event's topic, for the delivery log.
+    entity: String,
+    /// The event's kind, for the delivery log.
+    kind: String,
+    /// The event's id.
+    event_id: uuid::Uuid,
+    /// The signature over the body alone.
+    signature: String,
+    /// What is sent.
+    request: Rendered,
+}
+
+impl Delivery {
+    /// Record that it was never attempted, and why.
+    async fn not_sent(self, ctx: &AppContext, reason: &str) {
+        let outcome = DeliveryOutcome {
+            event_id: self.event_id,
+            entity: self.entity,
+            kind: self.kind,
+            url: self.target.url,
+            attempts: 0,
+            delivered: false,
+            status_code: None,
+            error: Some(reason.to_string()),
+        };
+        record(ctx, &outcome).await;
+    }
+}
+
+/// The deliveries in hand: bounded, so that a slow receiver under a bulk change cannot use up memory or sockets, and
+/// waited for at shutdown.
+pub struct Backlog {
+    /// How many places there are.
+    capacity: u32,
+    /// One permit for each delivery waiting or being sent, held until its outcome is recorded.
+    places: Arc<Semaphore>,
+    /// One permit for each delivery being sent, retries and the waits between them included.
+    sending: Arc<Semaphore>,
+    /// Turned `true` when the deliveries still in hand are to be given up.
+    stop: watch::Sender<bool>,
+    /// `true` from the moment a drain starts: nothing more is taken.
+    closing: AtomicBool,
+}
+
+impl Backlog {
+    /// A backlog of `capacity` deliveries, `sending` of them at a time.
+    #[must_use]
+    pub fn new(capacity: u32, sending: usize) -> Self {
+        Self {
+            capacity,
+            places: Arc::new(Semaphore::new(
+                usize::try_from(capacity).unwrap_or(usize::MAX),
+            )),
+            sending: Arc::new(Semaphore::new(sending)),
+            stop: watch::Sender::new(false),
+            closing: AtomicBool::new(false),
+        }
+    }
+
+    /// Send `delivery` on a task of its own, or, with no place left, count and record it as refused.
+    async fn take(&self, ctx: &AppContext, delivery: Delivery) {
+        if self.closing.load(Ordering::Relaxed) {
+            refuse(ctx, delivery, STOPPED).await;
+            return;
+        }
+        let Ok(place) = self.places.clone().try_acquire_owned() else {
+            crate::metrics::Metrics::with(|m| m.webhook_deliveries_refused_total.inc());
+            refuse(ctx, delivery, REFUSED).await;
+            return;
+        };
+        let (ctx, sending, mut stop) = (ctx.clone(), self.sending.clone(), self.stop.subscribe());
+        tokio::spawn(async move {
+            let _place = place;
+            let turn = tokio::select! {
+                biased;
+                () = stopped(&mut stop) => None,
+                turn = sending.acquire_owned() => turn.ok(),
+            };
+            if turn.is_none() {
+                delivery.not_sent(&ctx, STOPPED).await;
+                return;
+            }
+            deliver_with_retry(
+                &ctx,
+                &delivery.target,
+                &delivery.entity,
+                &delivery.kind,
+                delivery.event_id,
+                uuid::Uuid::new_v4(),
+                &delivery.signature,
+                &delivery.request,
+                MAX_ATTEMPTS,
+                stop,
+            )
+            .await;
+        });
+    }
+
+    /// Wait up to `wait` for the deliveries in hand, then give up the rest. Answers how many were given up.
+    /// Nothing is taken from here on.
+    pub async fn drain(&self, wait: Duration) -> usize {
+        self.closing.store(true, Ordering::Relaxed);
+        let finished = tokio::time::timeout(wait, self.places.acquire_many(self.capacity))
+            .await
+            .is_ok();
+        if finished {
+            return 0;
+        }
+        let capacity = usize::try_from(self.capacity).unwrap_or(usize::MAX);
+        let left = capacity.saturating_sub(self.places.available_permits());
+        self.stop.send_replace(true);
+        let recorded = tokio::time::timeout(RECORD_WAIT, self.places.acquire_many(self.capacity))
+            .await
+            .is_ok();
+        if left > 0 {
+            tracing::warn!(
+                abandoned = left,
+                finished_recording = recorded,
+                "webhook deliveries given up at shutdown"
+            );
+        }
+        left
+    }
+}
+
+/// Log that `delivery` is not taken, and why, and record it if the database answers soon. The relay waits for this.
+async fn refuse(ctx: &AppContext, delivery: Delivery, reason: &str) {
+    let event_id = delivery.event_id;
+    tracing::warn!(%event_id, reason, "webhook delivery refused");
+    if tokio::time::timeout(REFUSAL_WAIT, delivery.not_sent(ctx, reason))
+        .await
+        .is_err()
+    {
+        tracing::warn!(%event_id, "the refused webhook delivery could not be recorded in time");
+    }
+}
+
+/// The process's own backlog.
+fn backlog() -> &'static Arc<Backlog> {
+    static BACKLOG: std::sync::OnceLock<Arc<Backlog>> = std::sync::OnceLock::new();
+    BACKLOG.get_or_init(|| Arc::new(Backlog::new(MAX_BACKLOG, MAX_SENDING)))
+}
+
+/// Told when the process gives up its deliveries. A redelivery passes this too, though a request is over by then: the
+/// server has ended, or cut it off, before the drain starts.
+pub(crate) fn stopping() -> watch::Receiver<bool> {
+    backlog().stop.subscribe()
+}
+
+/// Wait up to [`DRAIN_WAIT`] for the process's deliveries, then give up the rest. Called at shutdown, after the relay
+/// has stopped or run out of time.
+pub async fn drain() {
+    backlog().drain(DRAIN_WAIT).await;
+}
+
+/// Ready once `stop` is `true`; never, if its sender is gone.
+async fn stopped(stop: &mut watch::Receiver<bool>) {
+    if stop.wait_for(|stop| *stop).await.is_err() {
+        std::future::pending::<()>().await;
+    }
 }
 
 #[cfg(test)]
@@ -1287,7 +1489,8 @@ mod tests {
                     uuid::Uuid::new_v4(),
                     "sig",
                     &req,
-                    1
+                    1,
+                    super::stopping()
                 )
                 .await,
                 None
@@ -1309,7 +1512,8 @@ mod tests {
                     uuid::Uuid::new_v4(),
                     "sig",
                     &req,
-                    2
+                    2,
+                    super::stopping()
                 )
                 .await,
                 None
@@ -1331,7 +1535,8 @@ mod tests {
                     uuid::Uuid::new_v4(),
                     "sig",
                     &req,
-                    2
+                    2,
+                    super::stopping()
                 )
                 .await,
                 None

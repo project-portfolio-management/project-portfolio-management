@@ -369,7 +369,11 @@ matcher payload (§5.6); every mutation audits (§6.6).
   `POST /api/webhook-deliveries/{id}/redeliver` sends a logged delivery again: one attempt, to the same target if it
   is still configured, from the event the outbox still holds (about a week); the event id is the same, the delivery id
   is new, a new log row records the outcome, and the audit row is written first. Both are administrators only (`404`
-  for anyone else). Not built: redelivery of a notification-sink delivery (those have their own retry); redelivery
+  for anyone else). **The backlog is bounded (AG-6):** at most 1,024 deliveries wait or are sent at once, 64 of them sending. One
+  more is not sent: `webhook_deliveries_refused_total` counts it and the log keeps it as `failed` with `0` attempts, to redeliver.
+  Shutdown waits up to 10 seconds for those in hand, then gives the rest up, logs how many, and tries for 2 seconds to record each as `failed`;
+  one given up during an attempt may have arrived. A process that is killed, or whose database does not answer, records nothing.
+  Not built: redelivery of a notification-sink delivery (those have their own retry); redelivery
   after the outbox has dropped the event; an automatic replay-window check on our side (it is the receiver's rule).
 - **FR-16e13 Action items from minutes to tasks (BR-3).** The service runs no model. For a **held** meeting (any other
   is `409`), `POST /api/plans/{pid}/meetings/{mid}/task-proposals/preview` judges up to 20 proposed tasks and writes

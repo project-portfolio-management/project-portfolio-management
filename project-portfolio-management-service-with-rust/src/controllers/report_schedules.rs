@@ -95,11 +95,14 @@ async fn create(
         Some(s) => Date::parse_from_str(s, "%Y-%m-%d")
             .map_err(|_| unprocessable("start must be a date, YYYY-MM-DD"))?,
     };
+    // One create at a time for a person, so two at once cannot both find room under the cap (AG-5).
+    let mut tx = crate::db::begin(&ctx).await?;
+    super::advisory_lock_on(&mut tx, "report_schedules", &claims.sub).await?;
     let held: i64 = sqlx::query_scalar(
         "SELECT COUNT(*) FROM report_schedules WHERE owner = $1 AND deleted_at IS NULL",
     )
     .bind(claims.sub.as_str())
-    .fetch_one(crate::db::pool(&ctx))
+    .fetch_one(tx.conn())
     .await?;
     if u64::try_from(held).unwrap_or(0) >= rules::MAX_PER_PERSON {
         return Err(unprocessable(&format!(
@@ -107,7 +110,6 @@ async fn create(
             rules::MAX_PER_PERSON
         )));
     }
-    let mut tx = crate::db::begin(&ctx).await?;
     let row: report_schedules::Model = sqlx::query_as(
         "INSERT INTO report_schedules
              (pid, report_pid, owner, cadence, format, anchor_date, next_run_date, enabled, last_run_at, last_status,

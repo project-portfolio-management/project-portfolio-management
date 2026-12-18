@@ -62,6 +62,7 @@ macro_rules! own_process {
 
 mod onboarding_races;
 mod otlp_collector;
+mod person_caps;
 mod reparent_lock;
 mod report_limits;
 mod requests;

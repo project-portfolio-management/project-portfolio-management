@@ -5046,10 +5046,12 @@ code as read.
   wrong.** `controls.rs` updates `accepted_at` and `accepted_reason`; `20260825000002_controls.up.sql` says there is no
   update path; `20261130000120` left the table out. **Acceptance:** a new migration's trigger allows only the
   `accepted_*` columns to change, once; updating `value` or deleting raises; the accept route still works.
-- [ ] **AG-5 (S, service) — Two creates at once can pass a person's sink or report-schedule cap.** `add_sink`
+- [x] **AG-5 (S, service) — Two creates at once can pass a person's sink or report-schedule cap.** `add_sink`
   (`controllers/sinks.rs`) and the report-schedule create count on the pool, then insert in a transaction.
   **Acceptance:** at cap minus one, two concurrent creates give one `200` and one `422` (count inside the transaction
   under an advisory lock on the person).
+  **Done 2026-12-18:** both creates lock the person, count and insert in one transaction. `tests/person_caps.rs` holds two
+  creates at the lock and lets them go together.
 - [ ] **AG-6 (S, service) — Webhook delivery tasks are unbounded and not drained at shutdown.** `webhooks.rs` spawns
   one task per target per event; the 64-permit semaphore caps only sends. **Acceptance:** a bounded backlog, with
   refusals counted in a metric, and shutdown waits up to a timeout and logs how many retries were abandoned.

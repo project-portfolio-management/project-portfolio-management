@@ -397,11 +397,14 @@ async fn add_sink(
     if !problems.is_empty() {
         return Err(unprocessable(&problems.join("; ")));
     }
+    // One create at a time for a person, so two at once cannot both find room under the cap (AG-5).
+    let mut tx = crate::db::begin(&ctx).await?;
+    super::advisory_lock_on(&mut tx, "notification_sinks", &sub).await?;
     let held: i64 = sqlx::query_scalar(
         "SELECT COUNT(*) FROM notification_sinks WHERE sub = $1 AND deleted_at IS NULL",
     )
     .bind(sub.as_str())
-    .fetch_one(crate::db::pool(&ctx))
+    .fetch_one(tx.conn())
     .await?;
     if held >= i64::try_from(rules::MAX_PER_PERSON).unwrap_or(i64::MAX) {
         return Err(unprocessable(&format!(
@@ -409,7 +412,6 @@ async fn add_sink(
             rules::MAX_PER_PERSON
         )));
     }
-    let mut tx = crate::db::begin(&ctx).await?;
     let row: notification_sinks::Model = sqlx::query_as(
         "INSERT INTO notification_sinks (pid, sub, kind, destination, settings, enabled, deleted_at)
          VALUES ($1, $2, $3, $4, $5, true, NULL)

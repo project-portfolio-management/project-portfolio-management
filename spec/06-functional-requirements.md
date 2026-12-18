@@ -229,8 +229,10 @@ matcher payload (§5.6); every mutation audits (§6.6).
   once**: the sweep claims each row with a conditional update, so the
   optional in-process ticker and a manual sweep cannot double-fire.
   Its notification goes to the in-app inbox and, by each person's own
-  choices, to their webhook, chat or email destinations (LT-6, RM-11);
-  there is no push.
+  choices, to their webhook, chat or email destinations (LT-6, RM-11), at most
+  ten for a person; there is no push. A person has at most twenty report
+  schedules. One more of either is a `422`, and creates for a person take
+  turns, so two at once cannot both find the last place (AG-5).
 - **FR-16e Smart Score (data-driven prioritization).** A derived,
   renormalized weighted average over ROI, strategic alignment, expert
   review, risk (inverted), demand, MoSCoW priority, and momentum, with a

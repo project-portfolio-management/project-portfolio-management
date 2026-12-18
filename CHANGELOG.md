@@ -25,6 +25,8 @@ It is pre-1.0; the first release cut from the root release workflow is
   - Not done: the new stack was not started locally, only its resolved configuration read and a unit test run; CI starts it.
 - **AG-3: an onboarding item can no longer be edited after its checklist closes** (the service's changelog has it). Not done: the race was
   shown with held transactions in a test, not under load.
+- **AG-5: two creates at once no longer pass a person's cap** on notification sinks or report schedules (the service's changelog has
+  it). Not done: rows already over a cap are not looked for.
 - **Lily packages updated in the UI and the site, and both theme pickers offer every shipped theme.** The home pages'
   pickers list all 74 themes, with "NHS Wales DHCW Light" and "NHS Wales DHCW Dark" (the picker bar's own list has 67);
   a browser test in each project compares the list with the installed package and applies both DHCW themes.

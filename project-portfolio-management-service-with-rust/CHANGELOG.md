@@ -17,6 +17,13 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
   checklists, as it should. The race test failed on the old code at its first case (the audit row); its second case, completing
   while an item is reopened, covers the close, which was right already.
 
+### Fixed — two creates at once do not pass a person's cap (AG-5, 2026-12-18)
+
+- `POST /api/me/notification-sinks` (at most 10 for a person) and `POST /api/reports/{pid}/schedule` (at most 20) counted before their
+  transaction, so two at once could both find the last place. They now count and insert under a lock on the person; the
+  second gets the `422` it always did. A person already over a cap keeps what they have.
+  The race test failed on the old code for sinks, where it stops; for schedules it was run on the new code only.
+
 ### Changed — a published roadmap takes no direct write (RE-36, 2026-12-18)
 
 - **Breaking for API clients:** while a public product roadmap is published, `PUT …/roadmap`, the item routes and the

@@ -38,7 +38,7 @@
 #
 # THE DEMONSTRATION (profile `demo`, fictitious data, sign in as example@example.com): operations/demo.md.
 #
-#   podman compose --profile demo up -d --build --wait && open http://localhost:3000
+#   POSTGRES_PASSWORD=demo podman compose --profile demo up -d --build --wait ui-demo && open http://localhost:3000
 #
 # EMAIL (optional): the compose profile `mail` adds a Stalwart mail server (SMTP, IMAP and JMAP in one
 # container) so notifications can be sent and read without an outside mail host:
@@ -198,16 +198,72 @@ services:
     restart: unless-stopped
 
   # ---- The demonstration (profile `demo`): see operations/demo.md ---------------------------------
-  # An API that trusts one published test key and a database that holds only FICTITIOUS data, a UI whose sign-in accepts only
+  # An API that trusts one published test key, with a database, cache and volumes of its own that hold only FICTITIOUS data
+  # (AG-20: it shares none of them, and no password, with the normal stack), a UI whose sign-in accepts only
   # example@example.com, and a one-shot job that fills the API with the made-up Northgate portfolio.
   # NEVER point this at real data or put it on a shared network.
+  postgres-demo:
+    profiles: ["demo"]
+    build:
+      context: ci/postgres-tls
+    image: project-portfolio-management-postgres:local
+    environment:
+      POSTGRES_USER: ppm_demo
+      # Not a secret: the database is reachable only inside this stack and holds only made-up data.
+      POSTGRES_PASSWORD: demo
+      POSTGRES_DB: project_portfolio_management_demo
+    volumes:
+      - postgres-demo-data:/var/lib/postgresql
+      - ./ci/postgres-init:/docker-entrypoint-initdb.d:ro,z
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ppm_demo -d project_portfolio_management_demo"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+      start_period: 5s
+
+  redis-demo:
+    profiles: ["demo"]
+    image: docker.io/library/redis:8-alpine@sha256:7958cfbb9d152f87dadfbc89f1b0b15938f0b81ff8982feb327476f4911935c3
+    command: ["redis-server", "--requirepass", "demo", "--save", "", "--appendonly", "no", "--maxmemory", "128mb", "--maxmemory-policy", "allkeys-lru"]
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli -a demo --no-auth-warning ping | grep -q PONG"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  migrate-demo:
+    profiles: ["demo"]
+    build: *api-build
+    image: project-portfolio-management-service:local
+    command: ["/app/project-portfolio-management", "db", "migrate"]
+    environment: &demo-environment
+      <<: *api-environment
+      APP_ENV: container-dev
+      PROJECT_PORTFOLIO_MANAGEMENT_DEPLOYMENT_ID: demo-stack
+      DB_URL: postgres://ppm_demo:demo@postgres-demo:5432/project_portfolio_management_demo?sslmode=require
+      PROJECT_PORTFOLIO_MANAGEMENT_REDIS_URL: redis://:demo@redis-demo:6379/0
+      PROJECT_PORTFOLIO_MANAGEMENT_CURSOR_KEY: demonstration-cursor-key-not-a-secret
+      # One key only (below), whatever the normal stack trusts; and no mail leaves the demonstration.
+      PROJECT_PORTFOLIO_MANAGEMENT_PASETO_KEYS_URL: ""
+      PROJECT_PORTFOLIO_MANAGEMENT_TOKEN_ISSUER: authentication-service
+      PROJECT_PORTFOLIO_MANAGEMENT_TOKEN_AUDIENCE: main-x-service
+      SMTP_HOST: localhost
+      SMTP_USER: ""
+      SMTP_PASSWORD: ""
+    depends_on:
+      postgres-demo:
+        condition: service_healthy
+      redis-demo:
+        condition: service_healthy
+    restart: "no"
+
   api-demo:
     profiles: ["demo"]
     build: *api-build
     image: project-portfolio-management-service:local
     environment:
-      <<: *api-environment
-      APP_ENV: container-dev
+      <<: *demo-environment
       # Login is ON. The API trusts one PUBLISHED test key (its private half is in the UI's demonstration code and
       # in scripts/demo/token.mjs), so the signed-in demonstration person has a real identity: "My work", saved
       # views and the kanban board work. Safe only because the data is fictitious.
@@ -221,7 +277,7 @@ services:
       - ppm-demo-artifacts:/app/data/artifacts
       - ppm-demo-search:/app/data/search-index
     depends_on:
-      migrate:
+      migrate-demo:
         condition: service_completed_successfully
     healthcheck:
       test: ["CMD", "curl", "--silent", "--fail", "http://localhost:1241/_health/ready"]
@@ -323,6 +379,7 @@ volumes:
   mail-config:
   mail-data:
   postgres-data:
+  postgres-demo-data:
   ppm-artifacts:
   ppm-search:
   ppm-demo-artifacts:

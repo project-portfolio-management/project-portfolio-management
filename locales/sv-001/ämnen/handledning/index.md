@@ -55,7 +55,8 @@ Från rundan öppnar du **Plans** för att se portföljen, dess program och dess
 Det här kommandot stoppar alla tjänster och raderar demonstrationsdata:
 
 ```sh
-podman compose --profile demo down -v
+podman compose --profile demo down
+podman volume rm project-portfolio-management_postgres-demo-data project-portfolio-management_ppm-demo-artifacts project-portfolio-management_ppm-demo-search
 ```
 
 ## Nästa steg

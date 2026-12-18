@@ -53,7 +53,8 @@ Ouvrez **Capacity heatmap** pour voir les ressources surchargées. Ouvrez **Star
 Cette commande arrête tous les services et supprime les données de la démonstration :
 
 ```sh
-podman compose --profile demo down -v
+podman compose --profile demo down
+podman volume rm project-portfolio-management_postgres-demo-data project-portfolio-management_ppm-demo-artifacts project-portfolio-management_ppm-demo-search
 ```
 
 ## Pour aller plus loin

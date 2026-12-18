@@ -53,7 +53,8 @@ Open **Capacity heatmap** to view over-booked resources. Open **Start queue**, w
 This command stops all services and deletes the demonstration data:
 
 ```sh
-podman compose --profile demo down -v
+podman compose --profile demo down
+podman volume rm project-portfolio-management_postgres-demo-data project-portfolio-management_ppm-demo-artifacts project-portfolio-management_ppm-demo-search
 ```
 
 ## Next steps

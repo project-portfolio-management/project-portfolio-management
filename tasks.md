@@ -5097,10 +5097,14 @@ code as read.
 
 ### Operations
 
-- [ ] **AG-20 (S, ops) — The demo profile shares the production database while trusting a published key.**
+- [x] **AG-20 (S, ops) — The demo profile shares the production database while trusting a published key.**
   `compose.yaml`: `api-demo` inherits `*api-environment` (the same `project_portfolio_management` database) and
   trusts the demo signing key; only `operations/demo.md` warns. **Acceptance:** the demo and `seed-demo` have their own
   database and volume, shown by `podman compose config`.
+  **Done 2026-12-18:** `postgres-demo`, `redis-demo` and `migrate-demo`, with volumes, passwords and a cursor key of their
+  own; a unit test fails if the demo takes a secret, a volume or a service of the normal stack. The tutorials and the guide no
+  longer delete the demonstration with `down -v`, which took the normal stack's data too. **Not started locally**; CI's job
+  "UI against the real service" starts this stack on every push.
 - [ ] **AG-21 (S, ops) — Compose defaults that suit a laptop, not production.** The cursor key is derived from
   `POSTGRES_PASSWORD`; Redis is plaintext, reuses that password and takes it on the command line; no CPU or memory
   limits except Redis's. **Acceptance:** a required cursor key (or production refuses the derived prefix); Redis's own

@@ -53,7 +53,8 @@ POSTGRES_PASSWORD=demo podman compose --profile demo up -d --build --wait ui-dem
 यह कमांड सभी सेवाएँ बंद करता है और प्रदर्शन का डेटा हटा देता है:
 
 ```sh
-podman compose --profile demo down -v
+podman compose --profile demo down
+podman volume rm project-portfolio-management_postgres-demo-data project-portfolio-management_ppm-demo-artifacts project-portfolio-management_ppm-demo-search
 ```
 
 ## अगले कदम

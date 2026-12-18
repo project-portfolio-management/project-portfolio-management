@@ -55,7 +55,8 @@ Die erste Seite ist die **Demonstrationstour**, die jede Funktion nach Gruppen m
 Dieser Befehl stoppt alle Dienste und löscht die Demonstrationsdaten:
 
 ```sh
-podman compose --profile demo down -v
+podman compose --profile demo down
+podman volume rm project-portfolio-management_postgres-demo-data project-portfolio-management_ppm-demo-artifacts project-portfolio-management_ppm-demo-search
 ```
 
 ## Nächste Schritte

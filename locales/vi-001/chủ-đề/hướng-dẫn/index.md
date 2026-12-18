@@ -55,7 +55,8 @@ Mở **Capacity heatmap** để xem các nguồn lực bị đặt quá tải. M
 Lệnh này dừng mọi dịch vụ và xóa dữ liệu của bản trình diễn:
 
 ```sh
-podman compose --profile demo down -v
+podman compose --profile demo down
+podman volume rm project-portfolio-management_postgres-demo-data project-portfolio-management_ppm-demo-artifacts project-portfolio-management_ppm-demo-search
 ```
 
 ## Các bước tiếp theo

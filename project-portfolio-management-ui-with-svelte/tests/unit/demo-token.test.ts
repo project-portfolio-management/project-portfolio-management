@@ -80,6 +80,47 @@ describe("the demonstration token", () => {
     expect(compose).toContain(x);
   });
 
+  it("is trusted by no service that holds a secret or the data of the normal stack (AG-20)", () => {
+    const compose = readFileSync(
+      resolve(process.cwd(), "../compose.yaml"),
+      "utf8",
+    );
+    const between = (from: string, to: string) => {
+      const start = compose.indexOf(from);
+      const end = compose.indexOf(to, start);
+      expect(start, from).toBeGreaterThan(-1);
+      expect(end, to).toBeGreaterThan(start);
+      return compose.slice(start, end);
+    };
+    const keysOf = (block: string, value: RegExp) =>
+      [...block.matchAll(/^ +([A-Z_]+): (.*)$/gm)]
+        .filter((m) => value.test(m[2]!))
+        .map((m) => m[1]!);
+    const shared = between("x-api-environment:", "x-api-build:");
+    const demo = between("&demo-environment", "depends_on:");
+    const secrets = keysOf(shared, /PASSWORD|CURSOR_KEY/);
+    expect(secrets).toContain("DB_URL");
+    expect(keysOf(demo, /./)).toEqual(expect.arrayContaining(secrets));
+    expect(demo).toContain('PROJECT_PORTFOLIO_MANAGEMENT_PASETO_KEYS_URL: ""');
+    const services = between("  postgres-demo:", "  # UNSAFE development");
+    expect(services).not.toMatch(/\$\{/);
+    expect(services).not.toMatch(/@(postgres|redis):|- postgres-data:/);
+    // The normal environment is taken once, under the demonstration's own values, and the API takes it from there.
+    expect(services.match(/<<: \*api-environment/g)).toHaveLength(1);
+    expect(between("  api-demo:", "  ui-demo:")).toContain(
+      "<<: *demo-environment",
+    );
+    // Its volumes and the services it starts are its own.
+    const names = [
+      ...[...services.matchAll(/^ +- ([a-z-]+):\//gm)].map((m) => m[1]!),
+      ...[...services.matchAll(/^ +([a-z-]+):\n +condition:/gm)].map(
+        (m) => m[1]!,
+      ),
+    ];
+    expect(names.length).toBeGreaterThan(6);
+    for (const name of names) expect(name).toContain("demo");
+  });
+
   it("is the very token the seed job signs with (the two copies of the signer must not drift)", () => {
     expect(mintForSeed(1_000_000, 3600)).toBe(mintDemoToken(1_000_000, 3600));
     expect(SEED_SUB).toBe(DEMO_SUB);

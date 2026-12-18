@@ -53,7 +53,8 @@ Fungua **Capacity heatmap** ili kuona rasilimali zilizopangiwa kupita kiasi. Fun
 Amri hii husimamisha huduma zote na kufuta data ya onyesho:
 
 ```sh
-podman compose --profile demo down -v
+podman compose --profile demo down
+podman volume rm project-portfolio-management_postgres-demo-data project-portfolio-management_ppm-demo-artifacts project-portfolio-management_ppm-demo-search
 ```
 
 ## Hatua zinazofuata

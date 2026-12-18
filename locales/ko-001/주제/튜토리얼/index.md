@@ -53,7 +53,8 @@ POSTGRES_PASSWORD=demo podman compose --profile demo up -d --build --wait ui-dem
 이 명령은 모든 서비스를 중지하고 시연 데이터를 삭제합니다.
 
 ```sh
-podman compose --profile demo down -v
+podman compose --profile demo down
+podman volume rm project-portfolio-management_postgres-demo-data project-portfolio-management_ppm-demo-artifacts project-portfolio-management_ppm-demo-search
 ```
 
 ## 다음 단계

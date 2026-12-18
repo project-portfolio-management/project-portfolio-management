@@ -63,7 +63,7 @@ footer.draft,,Diese Übersetzung ist ein maschinell geschriebener Entwurf und wu
 compare.title,Compare,Vergleichen,,,
 compare.lede,"Comparison with other products, one page per product. The other products were not installed or run for these pages, and nothing is scored.","Vergleich mit anderen Produkten, eine Seite je Produkt. Die anderen Produkte wurden für diese Seiten weder installiert noch ausgeführt, und nichts wird bewertet.",,,
 page:home,locales/en-001/index.md (c207fff8e376),locales/de-de/index.md (a0befbe7c355),,,
-page:tutorial,locales/en-001/topics/tutorial/index.md (89e8420172e5),locales/de-de/themen/anleitung/index.md (0dcf84af9cbc),,,
+page:tutorial,locales/en-001/topics/tutorial/index.md (9fb696738528),locales/de-de/themen/anleitung/index.md (3ab6a252ef86),,,
 page:features,locales/en-001/topics/features/index.md (58dd3f84a7eb),locales/de-de/themen/funktionen/index.md (a5678f52017c),,,
 page:comparisons,locales/en-001/topics/comparisons/index.md (b93306c0c7be),locales/de-de/themen/vergleiche/index.md (77d94b5b6dc6),,,
 page:benefits,locales/en-001/topics/benefits/index.md (4e09087b88fd),locales/de-de/themen/vorteile/index.md (532d290c2c7a),,,

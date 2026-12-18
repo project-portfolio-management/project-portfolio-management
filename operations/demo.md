@@ -20,7 +20,14 @@ fills it with the fictitious portfolio (the one-shot `seed-demo` job), and start
 demonstration**. You land on the **demonstration tour**: every feature, grouped, each with what to look for and a
 link. A yellow banner on every page says the data is fictitious.
 
-Stop it and delete the data with `podman compose --profile demo down -v`.
+Stop it and delete its data with:
+
+```sh
+podman compose --profile demo down
+podman volume rm project-portfolio-management_postgres-demo-data project-portfolio-management_ppm-demo-artifacts project-portfolio-management_ppm-demo-search
+```
+
+Do not use `down -v` beside a normal stack: it deletes that stack's database and files too.
 
 ### What starts
 
@@ -29,7 +36,17 @@ Stop it and delete the data with `podman compose --profile demo down -v`.
 | `api-demo` | The API with login **on**, trusting one published test key; a work-in-progress limit of two programmes; a deployment approver. |
 | `seed-demo` | One-shot: runs `scripts/seed-demo.mjs` against `api-demo`, then exits. |
 | `ui-demo` | The UI with `PPM_DEMO_MODE=true`, on port 3000. |
-| `postgres`, `redis`, `migrate` | As in the normal stack. |
+| `postgres-demo`, `redis-demo`, `migrate-demo` | The demonstration's own database, cache and migration job. |
+
+The demonstration shares no database, cache, volume or password with the normal stack (AG-20): the API that trusts the
+published key has nothing else to open. Compose still asks for `POSTGRES_PASSWORD`, as it reads the whole file; any value does, and
+the demonstration does not use it.
+
+**If you ran the demonstration before 18 December 2026,** its data went into the normal stack's database
+(`project_portfolio_management`, volume `postgres-data`) and is still there, unless you ran `down -v`, which deleted that
+volume with whatever else it held. If that database was used for anything real,
+look for the fictitious records in it, and treat whatever it held while the demonstration ran as open to anyone who could
+reach the demonstration.
 
 Use the service names above (`ui-demo` pulls in the rest). Starting the whole profile also starts the normal `api`,
 which refuses to start without token keys.

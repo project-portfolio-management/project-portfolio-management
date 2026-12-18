@@ -53,7 +53,8 @@ Open **Capacity heatmap** om overboekte middelen te zien. Open **Start queue**, 
 Dit commando stopt alle diensten en verwijdert de demonstratiegegevens:
 
 ```sh
-podman compose --profile demo down -v
+podman compose --profile demo down
+podman volume rm project-portfolio-management_postgres-demo-data project-portfolio-management_ppm-demo-artifacts project-portfolio-management_ppm-demo-search
 ```
 
 ## Vervolgstappen

@@ -11,10 +11,8 @@
 #   bin/test-demo check        # check a running stack
 #   bin/test-demo stop         # stop (keeps the data)
 #
-# The demonstration shares the `postgres` service and its volume with the normal local stack (operations/demo.md).
-# This script never deletes a volume; to delete the demonstration data run
-#   podman compose --profile demo down -v
-# yourself, knowing it also deletes the local database.
+# The demonstration has a database, cache and volumes of its own (AG-20). This script never deletes a volume; to delete the
+# demonstration's data, use the commands in operations/demo.md, not `down -v`, which deletes the normal stack's as well.
 #
 # Requirements: Podman with Compose, curl.
 
@@ -41,7 +39,7 @@ api_status() {
 start_demo() {
   command -v podman > /dev/null || { echo "Podman is required" >&2; return 1; }
   # `--wait` returns when every started service is healthy (api-demo and ui-demo have health checks) and the
-  # one-shot seed job has completed. POSTGRES_PASSWORD must match the one the local volume was created with.
+  # one-shot seed job has completed. Compose asks for POSTGRES_PASSWORD, as it reads the whole file; the demonstration does not use it.
   POSTGRES_PASSWORD="${POSTGRES_PASSWORD:-demo}" "${COMPOSE[@]}" up -d --build --wait ui-demo
 }
 

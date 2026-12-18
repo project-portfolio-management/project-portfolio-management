@@ -53,7 +53,8 @@ Den første side er **demonstrationsrundturen**, som viser alle funktioner i gru
 Kommandoen stopper alle tjenester og sletter demonstrationens data:
 
 ```sh
-podman compose --profile demo down -v
+podman compose --profile demo down
+podman volume rm project-portfolio-management_postgres-demo-data project-portfolio-management_ppm-demo-artifacts project-portfolio-management_ppm-demo-search
 ```
 
 ## Næste skridt

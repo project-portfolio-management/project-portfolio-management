@@ -53,7 +53,8 @@ Buka **Capacity heatmap** untuk melihat sumber daya yang dipesan berlebih. Buka 
 Perintah ini menghentikan semua layanan dan menghapus data demonstrasi:
 
 ```sh
-podman compose --profile demo down -v
+podman compose --profile demo down
+podman volume rm project-portfolio-management_postgres-demo-data project-portfolio-management_ppm-demo-artifacts project-portfolio-management_ppm-demo-search
 ```
 
 ## Langkah berikutnya

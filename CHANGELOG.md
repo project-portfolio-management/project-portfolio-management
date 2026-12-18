@@ -18,6 +18,11 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 18 December
 
+- **AG-20: the demonstration has its own database, cache, volumes and passwords** (`compose.yaml`, profile `demo`). It
+  shared the normal stack's database while trusting a published signing key. `operations/demo.md` says what to do if it was run before.
+  - Deleting the demonstration no longer means `down -v`, which deleted the normal stack's data as well: the guide and all 54
+    tutorials name the demonstration's own volumes.
+  - Not done: the new stack was not started locally, only its resolved configuration read and a unit test run; CI starts it.
 - **Lily packages updated in the UI and the site, and both theme pickers offer every shipped theme.** The home pages'
   pickers list all 74 themes, with "NHS Wales DHCW Light" and "NHS Wales DHCW Dark" (the picker bar's own list has 67);
   a browser test in each project compares the list with the installed package and applies both DHCW themes.

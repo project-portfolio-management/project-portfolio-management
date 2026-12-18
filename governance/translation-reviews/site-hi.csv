@@ -63,7 +63,7 @@ footer.draft,,यह अनुवाद एक मशीनी मसौदा �
 compare.title,Compare,तुलना,,,
 compare.lede,"Comparison with other products, one page per product. The other products were not installed or run for these pages, and nothing is scored.","अन्य उत्पादों से तुलना, प्रति उत्पाद एक पृष्ठ। इन पृष्ठों के लिए अन्य उत्पादों को स्थापित या चलाया नहीं गया, और कोई अंक नहीं दिए गए हैं। ये पृष्ठ अंग्रेज़ी में हैं।",,,
 page:home,locales/en-001/index.md (c207fff8e376),locales/hi-in/index.md (615be8ce4077),,,
-page:tutorial,locales/en-001/topics/tutorial/index.md (89e8420172e5),locales/hi-in/विषय/ट्यूटोरियल/index.md (7bb8f4198c64),,,
+page:tutorial,locales/en-001/topics/tutorial/index.md (9fb696738528),locales/hi-in/विषय/ट्यूटोरियल/index.md (30f08214113c),,,
 page:comparisons,locales/en-001/topics/comparisons/index.md (b93306c0c7be),locales/hi-in/विषय/तुलना/index.md (7e901ed0a4fe),,,
 page:benefits,locales/en-001/topics/benefits/index.md (4e09087b88fd),locales/hi-in/विषय/लाभ/index.md (661e6727afef),,,
 page:features,locales/en-001/topics/features/index.md (58dd3f84a7eb),locales/hi-in/विषय/सुविधाएँ/index.md (d5060a778f0d),,,

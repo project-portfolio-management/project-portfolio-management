@@ -206,6 +206,7 @@ For MA-8.8, found in the apps' sources on 2026-11-23: the iOS transport is an ep
 cookies off; the Android client is an `OkHttpClient` built with no cache; no logging, clipboard, share or indexing call was
 found in either app's sources (a search for the common names, not an audit). Built 2026-12-18 (AG-9): every Android text field makes
 the keyboard requests above and is closed to autofill (`KeyboardPrivacyTest`, under Robolectric; no real keyboard or autofill service
-was tried). **Not built, or not found on 2026-11-23:** hiding from the app
+was tried). Built the same day (AG-10): the iOS app refuses custom keyboards (`AppDelegateTests`; no custom keyboard was installed to see
+it). **Not built, or not found on 2026-11-23:** hiding from the app
 switcher and `FLAG_SECURE`, the screen-capture check on iOS, the exclusion of record text from saved and
 restored state (not checked), the clearing at sign-out (not checked), and the tests above.

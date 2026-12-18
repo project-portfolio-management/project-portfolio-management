@@ -9,6 +9,11 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [0.1.0] — Unreleased
 
+### Added — custom keyboards are refused (AG-10, MA-8.8, 2026-12-18)
+
+The app delegate refuses the keyboard extension point, so only the system's keyboards can be used in the app. A unit test asks the
+delegate, on a simulator; no custom keyboard was installed to see it refused.
+
 ### Fixed — from the review of MD-2 and MD-3 (2026-12-11)
 
 A refused managed value says why as the server screen opens; a managed redirect URI alone no longer forgets the

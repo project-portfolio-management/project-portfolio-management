@@ -8,6 +8,7 @@ import SwiftUI
 
 @main
 struct PortfolioMobileApp: App {
+    @UIApplicationDelegateAdaptor(AppDelegate.self) private var delegate
     private let environment: AppEnvironment = {
         #if DEBUG
             let arguments = ProcessInfo.processInfo.arguments

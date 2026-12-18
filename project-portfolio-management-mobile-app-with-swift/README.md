@@ -33,6 +33,8 @@ From this directory:
 ```sh
 # The package: API, sign-in, stub and view-model tests, on macOS (no simulator)
 cd PortfolioKit && swift test && cd ..
+# The same tests on a simulator, with those that need UIKit:
+cd PortfolioKit && xcodebuild -scheme PortfolioKit-Package -destination 'platform=iOS Simulator,name=<device>' test && cd ..
 
 # The Keychain test too (writes to and cleans up the login keychain of whoever runs it)
 cd PortfolioKit && PORTFOLIO_KEYCHAIN_TESTS=1 swift test && cd ..

@@ -5108,9 +5108,9 @@ code as read.
   sets only `autoCorrectEnabled = false`. **Acceptance:** a Robolectric test reads the plan name and search fields'
   `EditorInfo` and finds `IME_FLAG_NO_PERSONALIZED_LEARNING` and `TYPE_TEXT_FLAG_NO_SUGGESTIONS`, and the fields are
   excluded from autofill. Done 2026-12-18, for every text field; not tried with a real keyboard or autofill service.
-- [ ] **AG-10 (S, iOS) — Custom keyboards are not refused (MA-8.8).** No
+- [x] **AG-10 (S, iOS) — Custom keyboards are not refused (MA-8.8).** No
   `application(_:shouldAllowExtensionPointIdentifier:)`. **Acceptance:** the app delegate returns false for
-  `.keyboard`, with a unit test.
+  `.keyboard`, with a unit test. Done 2026-12-18.
 - [x] **AG-11 (M, CI, mobile) — No CI job builds or tests either mobile app.** `spec/mobile-apps.md` calls it a later
   item; MD-4 lists it as not covered. **Acceptance:** a macOS job runs `swift test` (and `xcodebuild test`) and a Linux
   job runs `./gradlew assembleDebug test lint` on changes under the mobile directories, before either app is released. Written

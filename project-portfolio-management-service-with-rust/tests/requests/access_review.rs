@@ -155,12 +155,12 @@ async fn a_confirmation_resets_the_review_clock_and_only_a_standing_grant_can_be
     .await;
 }
 
-/// AG-26: a record says what happened, so it is never dated after today; an older row that is cannot be confirmed, as the
-/// confirmation would count from before the grant and never show.
+/// AG-26: a record says what happened, so it is never dated after today. An older row that is counts from the day it was
+/// written, so it can be confirmed and revoked like any other.
 #[tokio::test]
 #[serial]
 #[ignore = "requires PostgreSQL (DB_URL); run with `cargo test -- --ignored`"]
-async fn access_dated_after_today_is_neither_recorded_nor_confirmed() {
+async fn access_dated_after_today_is_refused_and_an_older_row_counts_from_the_day_it_was_written() {
     super::isolate_search_index();
     request::<App, _, _>(|request, ctx| async move {
         let plan: Value = request
@@ -195,7 +195,28 @@ async fn access_dated_after_today_is_neither_recorded_nor_confirmed() {
             .post("/api/access-review/confirmations")
             .json(&json!({ "plan_pid": p, "person_ref": BOB, "access": "wiki editor" }))
             .await;
-        assert_eq!(confirmed.status_code(), 409, "{}", confirmed.text());
+        confirmed.assert_status_ok();
+        let review = || async {
+            request
+                .get(&format!("/api/access-review?plan={p}"))
+                .await
+                .json::<Value>()
+        };
+        let kept = review().await;
+        assert_eq!(kept["standing"], 1, "{kept}");
+        assert_eq!(kept["grants"][0]["last_confirmed_on"], today.to_string(), "{kept}");
+        request
+            .post(&format!("/api/plans/{p}/access-records"))
+            .json(&json!({ "person_ref": BOB, "access": "wiki editor", "action": "revoked" }))
+            .await
+            .assert_status_ok();
+        let gone = review().await;
+        assert_eq!(gone["standing"], 0, "{gone}");
+        let ledger: Value = request
+            .get(&format!("/api/plans/{p}/access-records"))
+            .await
+            .json();
+        assert_eq!(ledger["outstanding"], json!([]), "{ledger}");
     })
     .await;
 }

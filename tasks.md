@@ -5175,7 +5175,8 @@ code as read.
   `recorded_on` may lie in the future; confirming that grant answers 200, but the review still says it was never confirmed, as a
   confirmation counts only from the grant's day. And `confirm` locks the plan against a revocation made at the same moment, while
   `record_access` does not take that lock. **Acceptance:** a future `recorded_on` is refused (or the confirmation is), both paths take
-  the one lock, and a request test shows each. Done 2026-12-18: both refuse, the second for rows recorded before.
+  the one lock, and a request test shows each. Done 2026-12-18: such a date is refused, and an
+  older row counts from the day it was written.
 - [ ] **AG-25 (S, owner) — AR-2, AR-6 and AR-8 have no dated owner decision** (`governance/accepted-risks.md` says so
   itself). **Acceptance:** each row carries the owner's decision and date.
 

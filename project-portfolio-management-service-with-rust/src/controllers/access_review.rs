@@ -18,15 +18,23 @@ use crate::auth::MaybeAuthUser;
 use crate::models::_entities::{access_confirmations, access_records};
 use crate::models::audit_logs::Model as AuditModel;
 
+/// The day a ledger row counts from: its `recorded_on`, but never later than the day it was written. The service refuses a
+/// later date (AG-26); a row from before that would otherwise outrank every revocation and confirmation until its day came.
+pub(super) fn counts_from(r: &access_records::Model) -> crate::datetime::Date {
+    let written = crate::tz::deployment_today_at(r.created_at.to_utc(), crate::tz::today_zone());
+    r.recorded_on.min(written)
+}
+
 /// A ledger row as the rules read it.
 fn entry_of(r: access_records::Model) -> Entry {
+    let recorded_on = counts_from(&r);
     Entry {
         id: r.id,
         plan_pid: r.plan_pid,
         person_ref: r.person_ref,
         access: r.access,
         action: r.action,
-        recorded_on: r.recorded_on,
+        recorded_on,
         recorded_at: Some(r.created_at.to_utc()),
         recorded_by: r.recorded_by,
         note: r.note,
@@ -271,23 +279,14 @@ async fn confirm(
     .fetch_all(tx.conn())
     .await?;
     let entries: Vec<Entry> = rows.into_iter().map(entry_of).collect();
-    let standing = rules::standing(&entries, &[], today, DEFAULT_STALE_DAYS);
-    let Some(grant) = standing
+    if !rules::standing(&entries, &[], today, DEFAULT_STALE_DAYS)
         .iter()
-        .find(|s| s.entry.access.trim().to_lowercase() == wanted)
-    else {
+        .any(|s| s.entry.access.trim().to_lowercase() == wanted)
+    {
         return Err(refuse(
             StatusCode::CONFLICT,
             "no_standing_grant",
             "that grant does not stand: it was never recorded, or it has been revoked",
-        ));
-    };
-    // Recorded before AG-26 refused such a date: a confirmation counts only from the grant's day, so it would never show.
-    if grant.entry.recorded_on > today {
-        return Err(refuse(
-            StatusCode::CONFLICT,
-            "grant_after_today",
-            "that grant is dated after today: it can be confirmed from that day",
         ));
     }
     let row: access_confirmations::Model = sqlx::query_as(

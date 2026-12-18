@@ -799,7 +799,7 @@ fn outstanding_of(rows: &[access_records::Model]) -> Vec<(String, String, Date)>
             person: r.person_ref.clone(),
             access: r.access.clone(),
             granted: r.action == "granted",
-            on: r.recorded_on,
+            on: super::access_review::counts_from(r),
         })
         .collect();
     rules::outstanding(&recs)

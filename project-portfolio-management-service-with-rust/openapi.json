@@ -4539,7 +4539,7 @@
     },
     "/api/attachments/search": {
       "get": {
-        "description": "Full-text search over text extracted at upload: plain text, CSV, Markdown and JSON as UTF-8, and .docx, .xlsx and .pptx from their XML. PDFs and images are NOT indexed (no extractor, no OCR) and are recorded unindexed with the reason; unindexed_attachments says how many, so no result is not mistaken for not there. Access follows the subject: a hit the caller may not read is dropped entirely (not a title, not a count). Soft-deleted attachments never match. Up to 50 hits with a snippet.",
+        "description": "Full-text search over text extracted at upload: plain text, CSV, Markdown and JSON as UTF-8, and .docx, .xlsx and .pptx from their XML. PDFs and images are NOT indexed (no extractor, no OCR) and are recorded unindexed with the reason; unindexed_attachments says how many, so no result is not mistaken for not there. It counts the files of the 200 records with the newest such files; unindexed_truncated is true when there were more records, those the caller may not read included, and the count is then at least. Access follows the subject: a hit the caller may not read is dropped entirely (not a title, not a count). Soft-deleted attachments never match. Up to 50 hits with a snippet.",
         "parameters": [
           {
             "description": "Search text, 2 to 200 characters",
@@ -4553,7 +4553,7 @@
         ],
         "responses": {
           "200": {
-            "description": "results and unindexed_attachments"
+            "description": "results, unindexed_attachments and unindexed_truncated"
           },
           "401": {
             "description": "Missing or invalid bearer token"

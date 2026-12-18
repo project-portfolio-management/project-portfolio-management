@@ -5032,10 +5032,12 @@ code as read.
   tolerances and roadmap items follow the plan's write access, which may be intended). **Acceptance:** each twin is
   classed `Delete` or recorded in the spec as self-service, with a test per twin; a writer gets `403` deleting a
   template they did not make, as from `DELETE`.
-- [ ] **AG-2 (S, service) — Attachment search checks access once per unindexed attachment in the deployment.**
+- [x] **AG-2 (S, service) — Attachment search checks access once per unindexed attachment in the deployment.**
   `controllers/attachments.rs` (the `unindexed` count, F-5.1's fix) calls `resolve_subject` per row, unbounded.
   **Acceptance:** a bounded number of queries (one filtered count, or a cap reported as `truncated`), tested with more
   rows than the cap.
+  **Done 2026-12-18:** one check per record, for the 200 records with the newest such files; `unindexed_truncated` says there were
+  more, and the count is then "at least". Files the caller may not read can fill the 200, so a cut count can miss readable ones.
 - [x] **AG-3 (S, service) — An onboarding item can be edited after its case closes.** `put_item`
   (`controllers/onboarding.rs`) checks `status == "open"` before its transaction, without locking the case.
   **Acceptance:** concurrent `put_item` and `complete` give either the edit before the close or a `409`; no item

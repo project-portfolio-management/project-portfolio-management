@@ -698,6 +698,10 @@ code. Landed 2026-07-18 (T-PPM-A, §13).
 Landed 2026-07-18 (T-PPM-B, §13). Scheduled report runs are built
 (`src/controllers/report_schedules.rs`, `tests/report_schedules.rs`).
 
+**Attachment search** (`GET /api/attachments/search?q=`, PL-8) gives up to 50 hits the caller may read, from the best 1,000.
+`unindexed_attachments` counts the files with no text that the caller may read, among the 200 records with the newest such files;
+`unindexed_truncated` is true when there were more records, readable or not (AG-2).
+
 ### 9.10a The workforce-service bridge (FB-1 to FB-6)
 
 | Method | Path | Purpose |

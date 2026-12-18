@@ -81,8 +81,8 @@ no network, database or compilation; counts are source lines, not test runs):
 | AU | 86 | 22 |
 | OA | 9 | 2 |
 | TA | 0 | 7 |
-| AG | 4 | 21 |
-| **Total** | **405** | **164** |
+| AG | 5 | 20 |
+| **Total** | **406** | **163** |
 
 <!-- generated:end -->
 

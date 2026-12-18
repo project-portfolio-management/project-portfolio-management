@@ -216,7 +216,9 @@ struct Hit {
 /// same record-level check as reading the attachment itself, and one the caller
 /// may not read is dropped — not shown as a count, not as a title. Soft-deleted
 /// attachments never match. The response also says how many attachments have no
-/// extractable text (so "no result" is not mistaken for "not there").
+/// extractable text (so "no result" is not mistaken for "not there"). That count
+/// looks at the 200 records with the newest such files; `unindexed_truncated`
+/// says there were more, so the count is then "at least".
 #[debug_handler]
 async fn search(
     State(ctx): State<AppContext>,
@@ -225,6 +227,8 @@ async fn search(
 ) -> Result<Response> {
     const PAGE_SIZE: i64 = 200;
     const MAX_PAGES: i64 = 5;
+    /// Records with an unindexed file whose access is checked for the count, newest file first.
+    const MAX_UNINDEXED_SUBJECTS: usize = 200;
     let q = p.q.trim();
     if q.chars().count() < 2 || q.chars().count() > 200 {
         return Err(unprocessable("q must be 2 to 200 characters"));
@@ -270,24 +274,35 @@ async fn search(
             break;
         }
     }
-    let unindexed_rows: Vec<(String, Uuid)> = sqlx::query_as(
-        "SELECT a.subject_kind, a.subject_pid \
+    // One check per record, not per file, and no more than the cap (AG-2); one row past it says there were more.
+    let mut unindexed_rows: Vec<(String, Uuid, i64)> = sqlx::query_as(
+        "SELECT a.subject_kind, a.subject_pid, COUNT(*) \
          FROM attachment_texts t \
          JOIN attachments a ON a.pid = t.attachment_pid AND a.deleted_at IS NULL \
-         WHERE t.status = 'unindexed'",
+         WHERE t.status = 'unindexed' \
+         GROUP BY a.subject_kind, a.subject_pid \
+         ORDER BY MAX(a.id) DESC \
+         LIMIT $1",
     )
+    .bind(i64::try_from(MAX_UNINDEXED_SUBJECTS + 1).unwrap_or(i64::MAX))
     .fetch_all(crate::db::pool(&ctx))
     .await?;
+    let truncated = unindexed_rows.len() > MAX_UNINDEXED_SUBJECTS;
+    unindexed_rows.truncate(MAX_UNINDEXED_SUBJECTS);
     let mut unindexed: i64 = 0;
-    for (subject_kind, subject_pid) in unindexed_rows {
+    for (subject_kind, subject_pid, files) in unindexed_rows {
         if resolve_subject(&ctx, &caller, &subject_kind, &subject_pid.to_string())
             .await
             .is_ok()
         {
-            unindexed += 1;
+            unindexed += files;
         }
     }
-    format::json(serde_json::json!({ "results": out, "unindexed_attachments": unindexed }))
+    format::json(serde_json::json!({
+        "results": out,
+        "unindexed_attachments": unindexed,
+        "unindexed_truncated": truncated,
+    }))
 }
 
 /// `GET /api/attachments` query.

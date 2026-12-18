@@ -970,9 +970,9 @@ fn attachment_search_paths() -> Value {
     json!({
         "/api/attachments/search": {
             "get": op("attachments", "Find attachments by their text",
-                "Full-text search over text extracted at upload: plain text, CSV, Markdown and JSON as UTF-8, and .docx, .xlsx and .pptx from their XML. PDFs and images are NOT indexed (no extractor, no OCR) and are recorded unindexed with the reason; unindexed_attachments says how many, so no result is not mistaken for not there. Access follows the subject: a hit the caller may not read is dropped entirely (not a title, not a count). Soft-deleted attachments never match. Up to 50 hits with a snippet.",
+                "Full-text search over text extracted at upload: plain text, CSV, Markdown and JSON as UTF-8, and .docx, .xlsx and .pptx from their XML. PDFs and images are NOT indexed (no extractor, no OCR) and are recorded unindexed with the reason; unindexed_attachments says how many, so no result is not mistaken for not there. It counts the files of the 200 records with the newest such files; unindexed_truncated is true when there were more records, those the caller may not read included, and the count is then at least. Access follows the subject: a hit the caller may not read is dropped entirely (not a title, not a count). Soft-deleted attachments never match. Up to 50 hits with a snippet.",
                 vec![query("q", true, "Search text, 2 to 200 characters")],
-                &[("200", "results and unindexed_attachments"), ("401", "Missing or invalid bearer token"), ("422", "q is too short or too long")])
+                &[("200", "results, unindexed_attachments and unindexed_truncated"), ("401", "Missing or invalid bearer token"), ("422", "q is too short or too long")])
         }
     })
 }

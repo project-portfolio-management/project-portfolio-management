@@ -130,6 +130,15 @@ async fn attachments_are_refused_before_storing_verified_and_served_safely() {
     }
 }
 
+/// `$1` unreadable files, each of a record that does not exist, older than every file there is.
+const ELSEWHERE: &str = "WITH a AS (
+     INSERT INTO attachments (id, pid, subject_kind, subject_pid, artifact_pid) OVERRIDING SYSTEM VALUE
+     SELECT (SELECT MIN(id) FROM attachments) - n, gen_random_uuid(), 'idea', gen_random_uuid(),
+            (SELECT artifact_pid FROM attachments ORDER BY id LIMIT 1)
+     FROM generate_series(1, $1::int) n RETURNING pid)
+ INSERT INTO attachment_texts (pid, attachment_pid, status, reason, body)
+ SELECT gen_random_uuid(), pid, 'unindexed', 'unsupported', '' FROM a";
+
 /// The one stored file under `dir`.
 fn walk(dir: &std::path::Path) -> std::path::PathBuf {
     let mut stack = vec![dir.to_path_buf()];
@@ -157,7 +166,7 @@ async fn attachment_text_is_searchable_and_honest_about_what_it_cannot_read() {
         std::env::set_var("PROJECT_PORTFOLIO_MANAGEMENT_ARTIFACT_DIR", dir.path());
         std::env::remove_var("PROJECT_PORTFOLIO_MANAGEMENT_ATTACHMENT_MAX_BYTES");
     }
-    request::<App, _, _>(move |request, _ctx| async move {
+    request::<App, _, _>(move |request, ctx| async move {
         let plan: Value = request
             .post("/api/plans")
             .json(&json!({ "kind": "Project", "name": "Apollo" }))
@@ -201,6 +210,35 @@ async fn attachment_text_is_searchable_and_honest_about_what_it_cannot_read() {
             hit["unindexed_attachments"], 1,
             "the PDF is reported, not silently skipped"
         );
+        assert_eq!(hit["unindexed_truncated"], false);
+
+        // Two files of one record are one check and two in the count; past the cap of records it says so (AG-2).
+        assert_eq!(
+            upload("again.pdf", "application/pdf", b"%PDF-1.7")
+                .await
+                .status_code(),
+            200
+        );
+        let two: Value = search("penalty").await.json();
+        assert_eq!(
+            (&two["unindexed_attachments"], &two["unindexed_truncated"]),
+            (&json!(2), &json!(false))
+        );
+        let db = project_portfolio_management::db::pool(&ctx);
+        for (more, truncated) in [(199, false), (1, true)] {
+            // Older than the plan's files, so that those stay among the newest.
+            sqlx::query(ELSEWHERE)
+                .bind(more)
+                .execute(db)
+                .await
+                .expect("files of other records");
+            let many: Value = search("penalty").await.json();
+            assert_eq!(
+                many["unindexed_attachments"], 2,
+                "what the caller can read: {many}"
+            );
+            assert_eq!(many["unindexed_truncated"], truncated);
+        }
 
         // A miss, a too-short query, and a removed attachment.
         let miss: Value = search("zebra").await.json();

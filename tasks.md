@@ -5036,10 +5036,12 @@ code as read.
   `controllers/attachments.rs` (the `unindexed` count, F-5.1's fix) calls `resolve_subject` per row, unbounded.
   **Acceptance:** a bounded number of queries (one filtered count, or a cap reported as `truncated`), tested with more
   rows than the cap.
-- [ ] **AG-3 (S, service) — An onboarding item can be edited after its case closes.** `put_item`
+- [x] **AG-3 (S, service) — An onboarding item can be edited after its case closes.** `put_item`
   (`controllers/onboarding.rs`) checks `status == "open"` before its transaction, without locking the case.
   **Acceptance:** concurrent `put_item` and `complete` give either the edit before the close or a `409`; no item
   changes after the case's closing audit row.
+  **Done 2026-12-18:** `put_item` locks the case (shared) and then the item in its transaction, so its audit row's `from` is
+  also what the edit replaced. `tests/onboarding_races.rs` holds each side uncommitted while the other waits.
 - [ ] **AG-4 (S, service, database) — `control_readings` has no append-only trigger, and its migration comment is
   wrong.** `controls.rs` updates `accepted_at` and `accepted_reason`; `20260825000002_controls.up.sql` says there is no
   update path; `20261130000120` left the table out. **Acceptance:** a new migration's trigger allows only the

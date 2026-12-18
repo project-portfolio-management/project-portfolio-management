@@ -9,6 +9,14 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Fixed — a checklist's items do not change once it is closed (AG-3, 2026-12-18)
+
+- `PUT /api/onboarding/cases/{pid}/items/{item}` read the checklist as open before its transaction, so an edit could land after the
+  checklist closed. It now locks the checklist and then the item: the edit is whole before the close, or a `409`. Two edits
+  of one item take turns, and each audit row's `from` is what the edit replaced. Erasing a person still clears them from closed
+  checklists, as it should. The race test failed on the old code at its first case (the audit row); its second case, completing
+  while an item is reopened, covers the close, which was right already.
+
 ### Changed — a published roadmap takes no direct write (RE-36, 2026-12-18)
 
 - **Breaking for API clients:** while a public product roadmap is published, `PUT …/roadmap`, the item routes and the

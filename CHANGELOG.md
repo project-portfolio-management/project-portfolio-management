@@ -23,6 +23,8 @@ It is pre-1.0; the first release cut from the root release workflow is
   - Deleting the demonstration no longer means `down -v`, which deleted the normal stack's data as well: the guide and all 54
     tutorials name the demonstration's own volumes.
   - Not done: the new stack was not started locally, only its resolved configuration read and a unit test run; CI starts it.
+- **AG-3: an onboarding item can no longer be edited after its checklist closes** (the service's changelog has it). Not done: the race was
+  shown with held transactions in a test, not under load.
 - **Lily packages updated in the UI and the site, and both theme pickers offer every shipped theme.** The home pages'
   pickers list all 74 themes, with "NHS Wales DHCW Light" and "NHS Wales DHCW Dark" (the picker bar's own list has 67);
   a browser test in each project compares the list with the installed package and applies both DHCW themes.

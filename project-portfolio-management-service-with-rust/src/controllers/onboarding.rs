@@ -443,6 +443,31 @@ pub(crate) struct ItemBody {
     note: Option<String>,
 }
 
+/// Lock an open case's item for an edit. The case row is locked first, as `close` does, so an edit is whole before the
+/// close or refused after it; then the item, so two edits take turns and each audit row says what the edit replaced.
+async fn lock_item(
+    tx: &mut crate::db::Tx,
+    case: &onboarding_cases::Model,
+    item_pid: Uuid,
+) -> Result<onboarding_items::Model> {
+    let status: String =
+        sqlx::query_scalar("SELECT status FROM onboarding_cases WHERE id = $1 FOR SHARE")
+            .bind(case.id)
+            .fetch_one(tx.conn())
+            .await?;
+    if status != "open" {
+        return Err(conflict("this checklist is closed"));
+    }
+    sqlx::query_as(
+        "SELECT * FROM onboarding_items WHERE pid = $1 AND case_pid = $2 LIMIT 1 FOR UPDATE",
+    )
+    .bind(item_pid)
+    .bind(case.pid)
+    .fetch_optional(tx.conn())
+    .await?
+    .ok_or(Error::NotFound)
+}
+
 /// `PUT /api/onboarding/cases/{pid}/items/{item}` — assign, date, resolve or reopen an item.
 #[debug_handler]
 async fn put_item(
@@ -456,13 +481,8 @@ async fn put_item(
         return Err(conflict("this checklist is closed"));
     }
     let item_pid = super::parse_pid(&item)?;
-    let row: onboarding_items::Model =
-        sqlx::query_as("SELECT * FROM onboarding_items WHERE pid = $1 AND case_pid = $2 LIMIT 1")
-            .bind(item_pid)
-            .bind(case.pid)
-            .fetch_optional(crate::db::pool(&ctx))
-            .await?
-            .ok_or(Error::NotFound)?;
+    let mut tx = crate::db::begin(&ctx).await?;
+    let row = lock_item(&mut tx, &case, item_pid).await?;
     if b.owner_ref
         .as_deref()
         .is_some_and(|o| !o.is_empty() && !valid_person(o))
@@ -524,7 +544,6 @@ async fn put_item(
     q.push(" WHERE id = ")
         .push_bind(row.id)
         .push(" RETURNING *");
-    let mut tx = crate::db::begin(&ctx).await?;
     let updated: onboarding_items::Model = if changed {
         q.build_query_as().fetch_one(tx.conn()).await?
     } else {

@@ -250,7 +250,7 @@ other response.
 | GET | `/onboarding/templates` | Built-in and custom checklists by kind |
 | PUT / DELETE | `/onboarding/templates/{kind}` | Custom template; `kind` is `person_join`, `person_leave`, `plan_intake` or `plan_closeout`, else `422` |
 | POST / GET | `/plans/{pid}/onboarding/cases` | Open / list cases; a person kind needs a `person:`/`worker:` `subject_ref`, a plan kind must not have one (`422`); one **open** case per plan + kind + subject (partial unique index, migration 48) |
-| GET | `/onboarding/cases/{pid}` · PUT `…/items/{item}` · POST `…/complete` · `…/cancel` | Read; resolve an item (`done` / `skipped`); close the case |
+| GET | `/onboarding/cases/{pid}` · PUT `…/items/{item}` · POST `…/complete` · `…/cancel` | Read; resolve an item (`done` / `skipped`); close the case. An item edit is whole before the close or a `409`, so this route changes none after the closing audit row; erasing a person still clears them from closed cases (AG-3) |
 | POST / GET | `/plans/{pid}/access-records` | Append-only `granted` / `revoked` record; records access, does not change an identity provider |
 | GET / POST | `/access-review` · `/access-review/confirmations` | The grants that stand, longest unreviewed first, `?format=csv` for a spreadsheet (admin only); and the record that a named reviewer looked at one and kept it (RE-22): a grant is due when `older_than_days` have passed since it was granted **or last confirmed**. Never the reviewer's own grant (`403 own_grant`); a grant that does not stand is `409 no_standing_grant`. Removing access stays an `access-records` revoke |
 | GET | `/plans/{pid}/closeout` | What stands between the plan and being closed |

@@ -155,9 +155,10 @@ describe("refusal sentences", () => {
     expect(discussionRefusalKey("upload", 413)).toBe(
       "p.discussion.refused_too_large",
     );
-    expect(discussionRefusalKey("upload", 503)).toBe(
+    expect(discussionRefusalKey("upload", 503, "scan_unavailable")).toBe(
       "p.discussion.refused_scan_unavailable",
     );
+    expect(discussionRefusalKey("upload", 503)).toBeNull();
     expect(
       discussionRefusalKey("upload", 503, "sign_in_unavailable"),
     ).toBeNull();

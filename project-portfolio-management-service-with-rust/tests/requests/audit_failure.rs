@@ -176,7 +176,13 @@ async fn an_outage_and_an_undo_that_fails_are_both_said() {
         let refuse = async |actions: &str, code: &str| {
             sqlx::raw_sql(sqlx::AssertSqlSafe(format!(
                 "CREATE OR REPLACE FUNCTION au13_code() RETURNS trigger AS $$
-                 BEGIN RAISE EXCEPTION 'au13' USING ERRCODE = '{code}'; END; $$ LANGUAGE plpgsql;
+                 BEGIN
+                     -- Of the deletes, only that of a plan below another is refused.
+                     IF NEW.action <> 'deleted' OR EXISTS (
+                         SELECT 1 FROM plans WHERE pid = NEW.entity_pid AND parent_pid IS NOT NULL
+                     ) THEN RAISE EXCEPTION 'au13' USING ERRCODE = '{code}'; END IF;
+                     RETURN NEW;
+                 END; $$ LANGUAGE plpgsql;
                  DROP TRIGGER IF EXISTS au13_code ON audit_logs;
                  CREATE TRIGGER au13_code BEFORE INSERT ON audit_logs FOR EACH ROW
                      WHEN (NEW.action IN ({actions})) EXECUTE FUNCTION au13_code();"
@@ -191,6 +197,11 @@ async fn an_outage_and_an_undo_that_fails_are_both_said() {
             .json(&json!({ "name": format!("Undo {mark}") }))
             .await
             .json();
+        request
+            .post("/api/plans")
+            .json(&json!({ "name": format!("Below {mark}"), "parent_ref": made["pid"] }))
+            .await
+            .assert_status_ok();
         let saved: Value = request
             .post(&format!(
                 "/api/plans/{}/save-as-template",
@@ -236,12 +247,22 @@ async fn an_outage_and_an_undo_that_fails_are_both_said() {
         assert_eq!(live(&undone).await, 0);
         assert_eq!(not_undone.status_code(), 500, "{}", not_undone.text());
         assert_eq!(not_undone.json::<Value>()["code"], "partly_created");
+        // The plan below could not be deleted, so the one above it stays too, and both are named.
+        let said = not_undone.text();
+        assert!(said.contains("2 of the 2 plans"), "{said}");
+        let left: Vec<String> = sqlx::query_scalar(
+            "SELECT pid::text FROM plans WHERE deleted_at IS NULL
+             AND (name = $1 OR parent_pid IN (SELECT pid FROM plans WHERE name = $1))",
+        )
+        .bind(&stays)
+        .fetch_all(db)
+        .await
+        .unwrap();
+        assert_eq!(left.len(), 2);
         assert!(
-            not_undone.text().contains("1 of the 1 plans"),
-            "{}",
-            not_undone.text()
+            left.iter().all(|pid| said.contains(pid)),
+            "{left:?}: {said}"
         );
-        assert_eq!(live(&stays).await, 1);
     })
     .await;
 }

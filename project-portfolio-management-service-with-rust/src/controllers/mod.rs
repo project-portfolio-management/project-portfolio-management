@@ -121,7 +121,8 @@ pub(crate) fn audit_failed(e: axa::Error) -> axa::Error {
 }
 
 /// Whether axa (0.25) answers this error `503`: no connection, one lost, or PostgreSQL's own codes for a server that is
-/// read-only, full, starting or stopping, or whose cached plan is stale. axa keeps its list private.
+/// read-only, full, starting or stopping, or whose cached plan is stale (known by its English message). axa keeps its list
+/// private.
 fn is_outage(e: &axa::Error) -> bool {
     match e {
         axa::Error::Sqlx(

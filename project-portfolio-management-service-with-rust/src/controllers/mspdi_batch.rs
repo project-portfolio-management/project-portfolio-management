@@ -89,6 +89,11 @@ fn message_of(e: &Error) -> String {
             .clone()
             .or_else(|| d.code.clone())
             .unwrap_or_default(),
+        // Its text is the driver's, for the log.
+        Error::Sqlx(error) => {
+            tracing::error!(%error, "an import step failed");
+            "a database error stopped this step".to_string()
+        }
         other => other.to_string(),
     }
 }

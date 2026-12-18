@@ -5226,6 +5226,9 @@ code as read.
   reproduced). If the second write fails, confirming again makes a second plan. **Acceptance:** both are one transaction, with a test.
 - [ ] **AU-111 (S, service) — A plan delete reads the links from other plans before it locks the plan** (found by AU-13's review; read, not
   reproduced). A link made in between is left pointing at a deleted plan. **Acceptance:** one of the two waits for the other, with a test.
+- [ ] **AU-112 (S, service) — A batch MS Project import writes its audit row after its work is saved** (found by AU-13's second review; read, not
+  reproduced). If that row fails the answer asks for another try, and a project sent without `plan_pid` is then made twice.
+  **Acceptance:** the failure says what was saved, or a second try makes nothing twice, with a test.
 
 **Order:** AG-1 first (it lets writers delete shared records; it needs a decision per twin), then AG-20 (a demo on the
 production database), AG-11 before any mobile release, AG-2 to AG-6, then the rest. AG-17, AG-18 and AG-25 are the

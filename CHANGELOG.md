@@ -22,8 +22,8 @@ It is pre-1.0; the first release cut from the root release workflow is
   `audit_unavailable`, nothing is changed and no event is published. With the default event transport the write was kept before and only a warning was logged. While the audit table
   cannot be written, no plan can be created or deleted: alert on `audit_write_failed_total`, which counts these refusals too. A delete now acts on the plan as it is at that moment, so
   a plan that someone else has just deleted answers `404`. A failed create from a template undoes the plans it made one by one; where it cannot,
-  the answer is `500` `partly_created` and says how many plans stay. An outage of the database while an audit row is written now answers `503` with `Retry-After` on every route, where most
-  answered `500`. Not tested: a stale cached statement, a real failover, and how the web client and the apps show these answers.
+  the answer is `500` `partly_created` and names the plans that stay; a plan is not deleted while one below it stays. An outage of the database while an audit row is written now answers `503` with `Retry-After` (a bulk edit or a batch import reports it in its own list), where most
+  answered `500`. The web client names the malware scanner only when the scanner is what did not answer. Not tested: a stale cached statement, a real failover, and how the apps show these answers.
 - **PR-10: a provider that cannot answer for now no longer signs people out of the web client.** No answer, `408`, `429`, `5xx` or an answer that is no token keeps the session: the
   old token is used while it works, and after that the proxy answers `503` and the next request tries again. Only a refusal (another `4xx`) ends it. When Redis cannot be reached the proxy
   answers `503` too, where it sent the request on as signed out. A request waits 2 seconds at most for a refresh while the old token works. A working token no longer

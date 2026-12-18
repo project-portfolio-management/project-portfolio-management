@@ -13,7 +13,7 @@
 //! Instantiation is **not one transaction** (each plan's outbox write is its
 //! own); if it fails part-way, the plans already created are soft-deleted and
 //! the failure is reported. A plan that cannot be deleted then (its audit row
-//! is refused, say) stays, and the answer says how many did.
+//! is refused, say) stays with the plans above it, and the answer names them.
 
 use super::conflict;
 use super::unprocessable;
@@ -491,44 +491,67 @@ async fn from_template(
     };
     match result {
         Ok(summary) => format::json(summary),
-        Err(e) => {
-            // Roll back: soft-delete what was created, then report the failure.
-            let mut undone: Vec<Uuid> = Vec::new();
-            for pid in created.iter().rev() {
-                let deleted = match PlanModel::find_by_pid(&ctx, &pid.to_string()).await {
-                    Ok(m) => streaming::delete_and_emit(&ctx, m, caller.actor()).await,
-                    Err(Error::NotFound) => Ok(()),
-                    Err(error) => Err(error),
-                };
-                match deleted {
-                    Ok(()) => undone.push(*pid),
-                    Err(error) => {
-                        tracing::error!(%pid, %error, "a plan of a failed template create stays");
-                    }
-                }
+        Err(e) => Err(undo(&ctx, caller.actor(), &created, e).await),
+    }
+}
+
+/// Delete the plans of a create that failed with `e`, the last made first, and return what to answer: `e`, or
+/// `partly_created` with the plans that stay.
+async fn undo(ctx: &AppContext, actor: Option<&str>, created: &[Uuid], e: Error) -> Error {
+    let mut undone: Vec<Uuid> = Vec::new();
+    let mut stay: Vec<Uuid> = Vec::new();
+    for pid in created.iter().rev() {
+        // A plan is not deleted while one below it stays.
+        let below: Option<Uuid> = sqlx::query_scalar(
+            "SELECT pid FROM plans WHERE parent_pid = $1 AND pid = ANY($2) AND deleted_at IS NULL LIMIT 1",
+        )
+        .bind(pid)
+        .bind(&stay)
+        .fetch_optional(crate::db::pool(ctx))
+        .await
+        .unwrap_or(Some(*pid)); // not known: kept
+        if below.is_some() {
+            stay.push(*pid);
+            continue;
+        }
+        let deleted = match PlanModel::find_by_pid(ctx, &pid.to_string()).await {
+            Ok(m) => streaming::delete_and_emit(ctx, m, actor).await,
+            Err(Error::NotFound) => Ok(()),
+            Err(error) => Err(error),
+        };
+        match deleted {
+            Ok(()) => undone.push(*pid),
+            Err(error) => {
+                tracing::error!(%pid, %error, "a plan of a failed template create stays");
+                stay.push(*pid);
             }
-            sqlx::query("DELETE FROM plan_template_links WHERE plan_pid = ANY($1)")
-                .bind(&undone)
-                .execute(crate::db::pool(&ctx))
-                .await
-                .ok();
-            let stay = created.len() - undone.len();
-            if stay == 0 {
-                return Err(e);
-            }
-            tracing::error!(error = %e, stay, "a template create failed and is not all undone");
-            Err(Error::CustomError(
-                axum::http::StatusCode::INTERNAL_SERVER_ERROR,
-                axa::error::ErrorDetail::new(
-                    "partly_created",
-                    format!(
-                        "the create failed, and {stay} of the {} plans it had made could not be removed; delete them",
-                        created.len()
-                    ),
-                ),
-            ))
         }
     }
+    sqlx::query("DELETE FROM plan_template_links WHERE plan_pid = ANY($1)")
+        .bind(&undone)
+        .execute(crate::db::pool(ctx))
+        .await
+        .ok();
+    if stay.is_empty() {
+        return e;
+    }
+    tracing::error!(error = %e, stay = stay.len(), "a template create failed and is not all undone");
+    // Not the `503` of an outage, which asks for another try: that would make a second tree.
+    Error::CustomError(
+        axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+        axa::error::ErrorDetail::new(
+            "partly_created",
+            format!(
+                "the create failed, and {} of the {} plans it had made could not be removed; delete them before you try again: {}",
+                stay.len(),
+                created.len(),
+                stay.iter()
+                    .map(Uuid::to_string)
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            ),
+        ),
+    )
 }
 
 /// Create the plan tree described by a snapshot, shifting dates by the instantiate request. Every plan created is pushed onto `created` as it goes so the caller can undo a partial build. Returns the summary JSON.

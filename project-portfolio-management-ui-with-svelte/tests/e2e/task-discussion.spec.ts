@@ -159,6 +159,7 @@ async function stub(page: Page, opts: Options = {}) {
           status,
           json: {
             error: "refused",
+            ...(status === 503 ? { code: "scan_unavailable" } : {}),
             description: "service text that must not be shown",
           },
         });

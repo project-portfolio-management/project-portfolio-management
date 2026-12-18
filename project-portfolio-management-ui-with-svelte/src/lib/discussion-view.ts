@@ -195,8 +195,8 @@ export function discussionRefusalKey(
     if (step === "comment" || step === "edit_comment")
       return "p.discussion.refused_comment_invalid";
   }
-  // The proxy answers 503 too, when it cannot check who is signed in.
-  if (status === 503 && step === "upload" && code !== "sign_in_unavailable")
+  // The service and the proxy answer 503 for other outages too.
+  if (status === 503 && step === "upload" && code === "scan_unavailable")
     return "p.discussion.refused_scan_unavailable";
   return null;
 }

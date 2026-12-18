@@ -11,11 +11,12 @@ enum Fixture {
 
 extension XCTestCase {
     /// The app on the stub service: at the plans, or at the screen `start` names (`-stub-server-screen`,
-    /// `-stub-sign-in-screen`), at `textSize` when given.
-    @MainActor func launchStub(start: String? = nil, textSize: String? = nil) -> XCUIApplication {
+    /// `-stub-sign-in-screen`), at `textSize` and in the colour `scheme` (`-stub-light`, `-stub-dark`) when given.
+    @MainActor func launchStub(start: String? = nil, textSize: String? = nil, scheme: String? = nil) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = ["-stub"]
         if let start { app.launchArguments.append(start) }
+        if let scheme { app.launchArguments.append(scheme) }
         if let textSize { app.launchArguments += ["-UIPreferredContentSizeCategoryName", textSize] }
         app.launch()
         return app

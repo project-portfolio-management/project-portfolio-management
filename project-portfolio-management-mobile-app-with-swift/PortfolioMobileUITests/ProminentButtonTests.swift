@@ -9,34 +9,31 @@ final class ProminentButtonTests: XCTestCase {
         continueAfterFailure = true
     }
 
-    override func tearDown() {
-        MainActor.assumeIsolated { XCUIDevice.shared.appearance = .light }
-    }
-
     @MainActor func testProminentButtonLabelsCanBeReadInLightAndDark() {
-        for (name, appearance) in [("light", XCUIDevice.Appearance.light), ("dark", .dark)] {
-            XCUIDevice.shared.appearance = appearance
+        // The app is told its appearance: CI's simulator stayed light when the device was set to dark (AG-28).
+        for name in ["light", "dark"] {
+            let scheme = "-stub-\(name)", dark = name == "dark"
 
-            let server = launchStub(start: "-stub-server-screen", textSize: nil)
+            let server = launchStub(start: "-stub-server-screen", scheme: scheme)
             let save = server.buttons["server-save"]
             reveal(save, in: server)
-            check(save, "server save, \(name)", dark: appearance == .dark)
+            check(save, "server save, \(name)", dark: dark)
             server.terminate()
 
-            let signIn = launchStub(start: "-stub-sign-in-screen", textSize: nil)
+            let signIn = launchStub(start: "-stub-sign-in-screen", scheme: scheme)
             let go = signIn.buttons["sign-in"]
             XCTAssertTrue(go.waitForExistence(timeout: 10))
             reveal(go, in: signIn)
-            check(go, "sign in, \(name)", dark: appearance == .dark)
+            check(go, "sign in, \(name)", dark: dark)
             signIn.terminate()
 
-            let app = launchStub(textSize: nil)
+            let app = launchStub(scheme: scheme)
             let new = app.buttons["new-plan"]
             XCTAssertTrue(new.waitForExistence(timeout: 10))
             new.tap()
             let create = app.buttons["new-plan-save"]
             reveal(create, in: app)
-            check(create, "new plan save, \(name)", dark: appearance == .dark)
+            check(create, "new plan save, \(name)", dark: dark)
             app.terminate()
         }
     }

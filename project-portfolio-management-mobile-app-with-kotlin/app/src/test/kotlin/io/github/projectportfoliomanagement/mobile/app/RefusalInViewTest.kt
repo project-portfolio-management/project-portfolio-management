@@ -53,23 +53,47 @@ class RefusalInViewTest {
         rule.waitForIdle()
     }
 
-    @Test fun aRefusedCreateIsBroughtIntoView() {
+    private fun press(text: String) {
+        rule.onNodeWithText(text).performScrollTo().performClick()
+        rule.waitForIdle()
+    }
+
+    // Each is refused twice: the second refusal is the same as the first, and is news all the same.
+    @Test fun aRefusedCreateIsBroughtIntoViewEachTime() {
         rule.onNodeWithText("New plan").performClick()
         rule.waitForIdle()
         rule.onNode(hasSetTextAction() and hasContentDescription("Name", substring = true)).performTextInput("Alpha")
-        rule.onNodeWithText("Create plan").performScrollTo().performClick()
-        rule.waitForIdle()
-        rule.onNode(hasContentDescription("A plan like this already exists.", substring = true), useUnmergedTree = true)
-            .assertIsDisplayed()
+        repeat(2) {
+            press("Create plan")
+            rule.onNode(hasContentDescription("A plan like this already exists.", substring = true), useUnmergedTree = true)
+                .assertIsDisplayed()
+        }
     }
 
-    @Test fun aRefusedMoveIsBroughtIntoView() {
+    @Test fun theSummaryOfProblemsIsBroughtIntoViewEachTime() {
+        rule.onNodeWithText("New plan").performClick()
+        rule.waitForIdle()
+        repeat(2) {
+            press("Create plan")
+            rule.onNodeWithText("There is a problem").assertIsDisplayed()
+        }
+    }
+
+    @Test fun aRefusedMoveIsBroughtIntoViewEachTimeAndForgottenWhenThePlanIsLeft() {
+        val refused = rule.onNode(hasContentDescription("The task was not moved.", substring = true), useUnmergedTree = true)
         rule.onNodeWithText("Alpha").performClick()
         rule.waitForIdle()
-        rule.onNodeWithContentDescription("Move Task 20").performScrollTo().performClick()
-        rule.onNodeWithText("Done").performClick()
-        rule.onNode(hasText("Move") and hasClickAction() and hasAnyAncestor(isDialog())).performClick()
+        repeat(2) {
+            rule.onNodeWithContentDescription("Move Task 20").performScrollTo().performClick()
+            rule.onNodeWithText("Done").performClick()
+            rule.onNode(hasText("Move") and hasClickAction() and hasAnyAncestor(isDialog())).performClick()
+            rule.waitForIdle()
+            refused.assertIsDisplayed()
+        }
+        rule.onNodeWithContentDescription("Back").performClick()
         rule.waitForIdle()
-        rule.onNode(hasContentDescription("The task was not moved.", substring = true), useUnmergedTree = true).assertIsDisplayed()
+        rule.onNodeWithText("Alpha").performClick()
+        rule.waitForIdle()
+        refused.assertDoesNotExist()
     }
 }

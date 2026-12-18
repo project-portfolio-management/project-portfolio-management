@@ -14,6 +14,8 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -67,6 +69,10 @@ class ServerViewModel(private val graph: AppGraph) : ViewModel() {
     /** Field key ("url", "issuer", "client", "redirect") to the string resource of its problem. */
     var problems by mutableStateOf<List<Pair<String, Int>>>(emptyList())
         private set
+
+    /** Counts refusals, so the same one twice is said and brought into view twice. */
+    var refusals by mutableIntStateOf(0)
+        private set
     var check by mutableStateOf<CheckState>(CheckState.None)
         private set
 
@@ -90,6 +96,7 @@ class ServerViewModel(private val graph: AppGraph) : ViewModel() {
         val url = serviceUrl
         if (!Addresses.isAllowed(url)) {
             problems = listOf("url" to R.string.server_error_url)
+            refusals++
             return
         }
         if (check == CheckState.Checking) return
@@ -108,7 +115,10 @@ class ServerViewModel(private val graph: AppGraph) : ViewModel() {
     fun save(): Boolean {
         val entered = entered()
         problems = entered.problems()
-        if (problems.isNotEmpty()) return false
+        if (problems.isNotEmpty()) {
+            refusals++
+            return false
+        }
         graph.saveSettings(
             ServerSettings(
                 Addresses.normalise(entered.serviceUrl), entered.issuer.trim(), entered.clientId.trim(), entered.redirectUri.trim(),
@@ -132,10 +142,13 @@ fun ServerScreen(graph: AppGraph, onBack: (() -> Unit)?, onSaved: () -> Unit) {
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             if (vm.problems.isNotEmpty()) {
-                ErrorSummary(
-                    title = stringResource(R.string.there_is_a_problem),
-                    problems = vm.problems.map { (key, res) -> Problem(stringResource(res)) { focus[key]?.requestFocus() } },
-                )
+                // Takes focus when it appears, so each refusal is a new one.
+                key(vm.refusals) {
+                    ErrorSummary(
+                        title = stringResource(R.string.there_is_a_problem),
+                        problems = vm.problems.map { (key, res) -> Problem(stringResource(res)) { focus[key]?.requestFocus() } },
+                    )
+                }
             }
             InsetText { Text(stringResource(R.string.server_intro)) }
             TextFieldRow(

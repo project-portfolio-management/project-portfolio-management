@@ -85,3 +85,10 @@ extension View {
         #endif
     }
 }
+
+extension ScrollViewProxy {
+    /// Brings what was just said into view (MA-3), once it has been drawn; without movement when the person asks for less.
+    @MainActor func bring(_ id: String, anchor: UnitPoint = .top, animated: Bool) {
+        Task { @MainActor in withAnimation(animated ? .default : nil) { scrollTo(id, anchor: anchor) } }
+    }
+}

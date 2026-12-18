@@ -9,6 +9,7 @@ struct NewPlanScreen: View {
     @State private var model: NewPlanViewModel
     @FocusState private var focused: String?
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let created: (PlanRef) -> Void
 
     init(app: AppModel, created: @escaping (PlanRef) -> Void) {
@@ -104,11 +105,8 @@ struct NewPlanScreen: View {
                 }
             }
             // What was refused is said at the top, above the button that was pressed; bring it into view, as the web scrolls to it.
-            .onChange(of: model.problems) { _, problems in
-                if !problems.isEmpty { Task { @MainActor in withAnimation { scroller.scrollTo("summary", anchor: .top) } } }
-            }
-            .onChange(of: model.failure) { _, failure in
-                if failure != nil { Task { @MainActor in withAnimation { scroller.scrollTo("failure", anchor: .top) } } }
+            .onChange(of: model.refusals) {
+                scroller.bring(model.failure == nil ? "summary" : "failure", animated: !reduceMotion)
             }
             }
             .navigationTitle(Copy.newPlanTitle.text)

@@ -169,6 +169,8 @@ public final class PlanViewModel {
     public private(set) var moving: String?
     /// Why the last move failed; the task kept its status.
     public var moveError: ErrorPresentation?
+    /// Counts refused moves, so the same refusal twice is brought into view twice.
+    public private(set) var moveRefusals = 0
     @ObservationIgnored private let app: AppModel
     @ObservationIgnored private var loadSeq = 0
 
@@ -222,6 +224,7 @@ public final class PlanViewModel {
         } catch {
             if session != app.sessionID || app.handle(error) { return false }
             moveError = ErrorPresentation.of(error, subject: .task) ?? ServerViewModel.unreachable
+            moveRefusals += 1
             return false
         }
     }
@@ -243,6 +246,8 @@ public final class NewPlanViewModel {
     public private(set) var problems: [Problem] = []
     /// Any other failure (`409`, `403`, unreachable).
     public var failure: ErrorPresentation?
+    /// Counts refusals, so the same one twice is brought into view twice.
+    public private(set) var refusals = 0
     public private(set) var saving = false
     /// Set while the form is off screen: a save that finishes then opens nothing.
     @ObservationIgnored public var left = false
@@ -286,6 +291,7 @@ public final class NewPlanViewModel {
             } else {
                 failure = ErrorPresentation.of(error, subject: .create) ?? ServerViewModel.unreachable
             }
+            refusals += 1
             return nil
         }
     }

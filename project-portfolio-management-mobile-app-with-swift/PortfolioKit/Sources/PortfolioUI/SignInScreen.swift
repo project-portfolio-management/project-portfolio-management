@@ -9,10 +9,12 @@ import SwiftUI
 struct SignInScreen: View {
     let app: AppModel
     @Environment(\.webAuthenticationSession) private var webAuthenticationSession
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         // Two whole forms rather than an `if` inside one: the accessibility audit (iOS 27.2) reports the Dynamic Type of a
         // Form row inside a taken `if` branch, or a ForEach of one, as unsupported, but not a row of a form chosen whole.
+        ScrollViewReader { scroller in
         Group {
             if app.offersWithoutSignIn {
                 Form {
@@ -26,6 +28,10 @@ struct SignInScreen: View {
                     changeServer
                 }
             }
+        }
+        .onChange(of: app.signInError) { _, error in
+            if error != nil { scroller.bring("failure", animated: !reduceMotion) }
+        }
         }
         .navigationTitle(Copy.signInTitle.text)
     }
@@ -41,6 +47,7 @@ struct SignInScreen: View {
         }
         if let error = app.signInError {
             Section { LilyAlert(kind: .error, heading: Copy.signInErrorHeading.text, message: error) }
+                .id("failure")
         }
         Section {
             Button(Copy.signInButton.text) {

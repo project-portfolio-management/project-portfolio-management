@@ -9,6 +9,7 @@ struct ServerScreen: View {
     @State private var model: ServerViewModel
     @State private var showSummary: Bool
     @FocusState private var focused: String?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     init(app: AppModel) {
         self.app = app
@@ -93,14 +94,18 @@ struct ServerScreen: View {
             Section {
                 Button(Copy.serverSave.text) {
                     showSummary = !model.save()
-                    // After the summary has been drawn, bring it into view.
-                    if showSummary { Task { @MainActor in withAnimation { scroller.scrollTo("summary", anchor: .top) } } }
+                    if showSummary {
+                        scroller.bring(
+                            model.saveFailed ? "save-failed" : "summary", anchor: model.saveFailed ? .bottom : .top,
+                            animated: !reduceMotion)
+                    }
                 }
                 .prominentButton()
                 .frame(minHeight: 44)
                 .accessibilityIdentifier("server-save")
                 if model.saveFailed {
                     LilyAlert(kind: .error, message: Copy.serverSaveFailed.text)
+                        .id("save-failed")
                 }
             }
         }

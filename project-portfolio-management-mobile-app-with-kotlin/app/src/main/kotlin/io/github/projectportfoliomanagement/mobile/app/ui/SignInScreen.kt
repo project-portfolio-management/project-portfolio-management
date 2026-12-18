@@ -118,9 +118,12 @@ fun SignInScreen(graph: AppGraph, onChangeServer: () -> Unit) {
             vm.complete(redirect)
         }
     }
+    val scroll = rememberScrollState()
+    // A failure is said at the top, above the button that was pressed.
+    LaunchedEffect(vm.state) { if (vm.state is SignInViewModel.State.Failed) scroll.animateScrollTo(0) }
     Scaffold(topBar = { AppBar(stringResource(R.string.sign_in_title)) }) { padding ->
         Column(
-            Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(16.dp),
+            Modifier.fillMaxSize().padding(padding).verticalScroll(scroll).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             if (graph.sessionEnded) {

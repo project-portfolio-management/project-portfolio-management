@@ -22,6 +22,8 @@ import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -68,6 +70,10 @@ class NewPlanViewModel(private val graph: AppGraph) : ViewModel() {
     var busy by mutableStateOf(false)
         private set
 
+    /** Counts refusals, so the same one twice is said and brought into view twice. */
+    var refusals by mutableIntStateOf(0)
+        private set
+
     private fun validate(): List<FormProblem> = buildList {
         if (name.isBlank()) add(FormProblem("name", R.string.new_plan_name_required))
         if (startDate.isNotBlank() && isoDate(startDate) == null) add(FormProblem("start_date", R.string.new_plan_date_format))
@@ -78,7 +84,10 @@ class NewPlanViewModel(private val graph: AppGraph) : ViewModel() {
         if (busy) return
         error = null
         problems = validate()
-        if (problems.isNotEmpty()) return
+        if (problems.isNotEmpty()) {
+            refusals++
+            return
+        }
         val plan = NewPlan(
             name = name.trim(),
             kind = kind,
@@ -95,11 +104,14 @@ class NewPlanViewModel(private val graph: AppGraph) : ViewModel() {
             busy = false
             when (result) {
                 is ApiResult.Ok -> onCreated(result.value.pid)
-                is ApiResult.Failed -> when (val e = result.error) {
-                    ApiError.Unauthorized -> graph.sessionExpired(since)
-                    is ApiError.Invalid -> problems = e.problems.map { FormProblem(it.field.takeIf { f -> f in FIELDS }, text = it.message) }
-                        .ifEmpty { listOf(FormProblem(null, text = "")) }
-                    else -> error = e
+                is ApiResult.Failed -> {
+                    when (val e = result.error) {
+                        ApiError.Unauthorized -> graph.sessionExpired(since)
+                        is ApiError.Invalid -> problems = e.problems.map { FormProblem(it.field.takeIf { f -> f in FIELDS }, text = it.message) }
+                            .ifEmpty { listOf(FormProblem(null, text = "")) }
+                        else -> error = e
+                    }
+                    refusals++
                 }
             }
         }
@@ -126,17 +138,20 @@ fun NewPlanScreen(graph: AppGraph, onBack: () -> Unit, onCreated: (String) -> Un
     val scroll = rememberScrollState()
     // A refusal is said at the top, above the button that was pressed. The summary of problems takes focus, which scrolls to it;
     // an alert does not.
-    LaunchedEffect(vm.error) { if (vm.error != null) scroll.animateScrollTo(0) }
+    LaunchedEffect(vm.refusals) { if (vm.error != null) scroll.animateScrollTo(0) }
     Scaffold(topBar = { AppBar(stringResource(R.string.new_plan_title), onBack) }) { padding ->
         Column(
             Modifier.fillMaxSize().padding(padding).verticalScroll(scroll).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             if (vm.problems.isNotEmpty()) {
-                ErrorSummary(
-                    title = stringResource(R.string.there_is_a_problem),
-                    problems = vm.problems.map { p -> Problem(p.words()) { p.field?.let { focus[it] }?.requestFocus() } },
-                )
+                // Takes focus when it appears, so each refusal is a new one.
+                key(vm.refusals) {
+                    ErrorSummary(
+                        title = stringResource(R.string.there_is_a_problem),
+                        problems = vm.problems.map { p -> Problem(p.words()) { p.field?.let { focus[it] }?.requestFocus() } },
+                    )
+                }
             }
             vm.error?.let { ErrorAlert(it, onRetry = if (it is ApiError.Unreachable) ({ vm.submit(onCreated) }) else null) }
             TextFieldRow(

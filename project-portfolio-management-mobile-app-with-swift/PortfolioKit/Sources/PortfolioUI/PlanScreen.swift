@@ -133,6 +133,7 @@ struct MoveTaskSheet: View {
     let task: PlanTask
     let model: PlanViewModel
     let close: () -> Void
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         NavigationStack {
@@ -168,9 +169,7 @@ struct MoveTaskSheet: View {
                 }
             }
             // Above the status that was pressed, which at a large text size is off the screen.
-            .onChange(of: model.moveError) { _, error in
-                if error != nil { Task { @MainActor in withAnimation { scroller.scrollTo("failure", anchor: .top) } } }
-            }
+            .onChange(of: model.moveRefusals) { scroller.bring("failure", animated: !reduceMotion) }
             }
             .navigationTitle(Copy.moveTitle.text)
             .inlineTitle()

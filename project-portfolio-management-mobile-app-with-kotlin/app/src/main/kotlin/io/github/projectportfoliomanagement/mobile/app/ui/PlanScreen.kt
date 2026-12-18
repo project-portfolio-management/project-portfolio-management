@@ -18,6 +18,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -68,11 +69,20 @@ class PlanViewModel(private val graph: AppGraph, private val pid: String) : View
     var tasksError by mutableStateOf<ApiError?>(null)
         private set
 
-    /** The last move's outcome: the task as it was and the status asked for, and the error when it failed. */
-    data class MoveOutcome(val task: Task, val to: String, val error: ApiError?)
+    /**
+     * The last move's outcome: the task as it was and the status asked for, and the error when it failed. [attempt] makes the same
+     * refusal twice two outcomes, so the second is said and brought into view too.
+     */
+    data class MoveOutcome(val task: Task, val to: String, val error: ApiError?, val attempt: Int)
 
     var moveOutcome by mutableStateOf<MoveOutcome?>(null)
         private set
+    private var moves = 0
+
+    /** When the screen is left: an old outcome is not news when the plan is opened again. */
+    fun forgetMove() {
+        moveOutcome = null
+    }
 
     private var loadJob: Job? = null
     private var loadSeq = 0L
@@ -108,6 +118,8 @@ class PlanViewModel(private val graph: AppGraph, private val pid: String) : View
     }
 
     fun move(task: Task, to: String) {
+        moveOutcome = null
+        val attempt = ++moves
         viewModelScope.launch {
             val since = graph.sessionGeneration
             val api = graph.api()
@@ -119,10 +131,10 @@ class PlanViewModel(private val graph: AppGraph, private val pid: String) : View
                     loadSeq++
                     loadJob?.cancel()
                     tasks = tasks?.map { if (it.pid == task.pid) result.value else it }
-                    MoveOutcome(task, result.value.status, null)
+                    MoveOutcome(task, result.value.status, null, attempt)
                 }
                 // The task keeps the status it had: the list is not touched.
-                is ApiResult.Failed -> MoveOutcome(task, to, result.error)
+                is ApiResult.Failed -> MoveOutcome(task, to, result.error, attempt)
             }
         }
     }
@@ -132,6 +144,7 @@ class PlanViewModel(private val graph: AppGraph, private val pid: String) : View
 fun PlanScreen(graph: AppGraph, pid: String, onBack: () -> Unit, onOpen: (String) -> Unit) {
     val vm = viewModel(key = "plan-$pid") { PlanViewModel(graph, pid) }
     LaunchedEffect(pid) { vm.load() }
+    DisposableEffect(vm) { onDispose { vm.forgetMove() } }
     var moving by remember { mutableStateOf<Task?>(null) }
     Scaffold(topBar = { AppBar(stringResource(R.string.plan_title), onBack) }) { padding ->
         Column(

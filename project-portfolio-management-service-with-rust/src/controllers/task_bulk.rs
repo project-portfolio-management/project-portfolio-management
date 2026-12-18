@@ -331,6 +331,24 @@ async fn target_plan(ctx: &AppContext, caller: &MaybeAuthUser, pid: Uuid) -> Res
     Ok(pid)
 }
 
+/// Hold the target plan, and `others`, until the transaction ends, so that a delete of one waits for the task and its
+/// links (AU-114). Refused when the target is gone; a task is still moved out of a plan that is.
+async fn hold_target(
+    tx: &mut crate::db::Tx,
+    target: Uuid,
+    others: &[Uuid],
+) -> std::result::Result<(), ItemErr> {
+    let plans: Vec<Uuid> = others.iter().copied().chain([target]).collect();
+    if super::cpm::hold_endpoints(tx, &plans)
+        .await?
+        .contains(&target)
+    {
+        Ok(())
+    } else {
+        Err("the plan to put it in has been deleted".to_string().into())
+    }
+}
+
 /// `POST /api/tasks/copy` — copy tasks into a plan.
 #[debug_handler]
 async fn bulk_copy(
@@ -383,6 +401,7 @@ async fn copy_one(
     .collect();
     let at = crate::datetime::OffsetDateTime::from(now);
     let mut tx = crate::db::begin(ctx).await?;
+    hold_target(&mut tx, target, &[]).await?;
     let row_pid: Uuid = sqlx::query_scalar(
         "INSERT INTO tasks
              (pid, plan_pid, sprint_pid, title, description, status, assignee_ref, points, due_date,
@@ -501,6 +520,7 @@ async fn move_one(
     let now = crate::datetime::Timestamp::now();
     let at = crate::datetime::OffsetDateTime::from(now);
     let mut tx = crate::db::begin(ctx).await?;
+    hold_target(&mut tx, target, &[old_plan]).await?;
     // Plan-specific links do not survive the move; a status the target lacks is mapped and stamped.
     let moved = if mapped {
         sqlx::query_scalar::<_, i32>(

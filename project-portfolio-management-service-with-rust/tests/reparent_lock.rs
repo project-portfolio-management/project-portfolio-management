@@ -510,3 +510,60 @@ async fn a_link_and_a_delete_of_its_plan_wait_for_each_other() {
     })
     .await;
 }
+
+/// A task is not put into a plan that is being deleted, and a move waits for a delete of the plan it leaves (AU-114).
+#[tokio::test]
+#[ignore = "requires PostgreSQL (DB_URL); run with `cargo test --test main reparent_lock:: -- --ignored`"]
+async fn a_moved_or_copied_task_waits_for_a_delete_of_either_plan() {
+    axa_test::own_process!();
+    // SAFETY: `own_process!` runs this test alone in its process; nothing has read this variable yet.
+    unsafe { std::env::set_var("DB_MAX_CONNECTIONS", "8") };
+    request::<App, _, _>(|request, ctx| async move {
+        let db = project_portfolio_management::db::pool(&ctx);
+        let plan = async |name: &str| -> String {
+            let made: Value = request
+                .post("/api/plans")
+                .json(&json!({ "name": name }))
+                .await
+                .json();
+            made["pid"].as_str().expect("plan").to_string()
+        };
+        // What is done, which plan is being deleted, whether the task goes through, and where it is afterwards.
+        for (action, deleting, goes) in [
+            ("copy", "to", false),
+            ("move", "to", false),
+            ("move", "from", true),
+        ] {
+            let (from, to) = (plan("Task leaves").await, plan("Task arrives").await);
+            let task: Value = request
+                .post(&format!("/api/plans/{from}/tasks"))
+                .json(&json!({ "title": "Carried" }))
+                .await
+                .json();
+            let gone = if deleting == "to" { &to } else { &from };
+            let mut holder = project_portfolio_management::db::begin(&ctx)
+                .await
+                .expect("begin");
+            sqlx::query("UPDATE plans SET deleted_at = now() WHERE pid = $1::uuid")
+                .bind(gone)
+                .execute(holder.conn())
+                .await
+                .expect("deleted underneath");
+            let carry = request
+                .post(&format!("/api/tasks/{action}"))
+                .json(&json!({ "ids": [task["pid"]], "to_plan_pid": to }));
+            let (answer, waited) = release(holder, async move { carry.await }).await;
+            let case = format!("{action}, deleting {deleting}: {}", answer.text());
+            assert!(waited, "{case}");
+            assert_eq!(answer.text().contains("has been deleted"), !goes, "{case}");
+            let arrived: i64 =
+                sqlx::query_scalar("SELECT COUNT(*) FROM tasks WHERE plan_pid = $1::uuid")
+                    .bind(&to)
+                    .fetch_one(db)
+                    .await
+                    .expect("tasks");
+            assert_eq!(arrived, i64::from(goes), "{case}");
+        }
+    })
+    .await;
+}

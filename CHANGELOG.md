@@ -18,13 +18,15 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 18 December
 
+- **AU-114: a task is not moved or copied into a plan that is being deleted.** The target plan was checked once, before the write, so a delete at the same moment left the task in a deleted plan, and a
+  move could carry a link out of a plan while it was deleted. Both hold the plans they write to now. A task is still moved out of a deleted plan. Tested with a delete underneath each.
 - **AU-112: a batch MS Project import that fails says which plans it made.** A project that failed after its new plan was made did not name the plan, and the web page said that trying
   again makes no second plan, which was not so. The answer names it now, and after a failure the page aims each file at the plan it already has, also when the mended file is chosen again under the same name. When the projects are saved and only the end of the job
   fails, the answer is `200` with the projects and `job_error`, where it was an error alone. An import's tasks and its audit row are one transaction, and so are the links between the files and the job's
   audit row; the plan's calendar is still a write after the tasks. One new sentence is machine-written in every language but English. Still open: when the answer itself is lost, or the page is left, trying again makes the plans twice.
 - **AU-111: a plan is not deleted under a link that is being made to it.** A delete looked for links from other plans before it locked the plan, so a link made in between was left pointing at
   a deleted plan. It looks again once it has the plan, and `POST /api/dependencies` and the links of a batch MS Project import hold both plans first: a link to a plan deleted meanwhile answers
-  `404`. The links between the files of one batch import are all made or none. Not tested: the batch import against a delete. Still open: a merge (AU-113), moving a task to another plan (AU-114), and a link to a plan itself, which never stopped a delete (AU-115).
+  `404`. The links between the files of one batch import are all made or none. Not tested: the batch import against a delete. Still open: a merge (AU-113) and a link to a plan itself, which never stopped a delete (AU-115).
 - **AU-110: confirming a held import row makes its plan once.** The plan and the mark on the row were two transactions, so when the second failed, or when two people confirmed at the
   same moment, a second plan was made. They are one now, and a row is locked before it is decided: the second decision, confirm or reject, answers `409`. Tested with a row decided
   underneath and with a mark that cannot be written; not tested with the outbox transport.

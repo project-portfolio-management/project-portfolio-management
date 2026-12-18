@@ -22,7 +22,7 @@
   type Open = { pid: string; plan: Plan; etag: string | null };
   let open = $state.raw<{
     plan: Plan;
-    save: (updated: Plan) => Promise<void>;
+    save: (updated: Plan, done: () => void) => Promise<void>;
     readAgain: () => Promise<Plan>;
   } | null>(null);
   let loading = $state(true);
@@ -39,7 +39,7 @@
       if (mine === latest)
         open = {
           plan: held.plan,
-          save: (updated) => save(held, updated),
+          save: (updated, done) => save(held, updated, done),
           readAgain: () => readAgain(held),
         };
     } catch (err) {
@@ -53,8 +53,9 @@
   });
 
   /** Save over the plan as it was read: a newer one is refused, not written over (RE-43). */
-  async function save(held: Open, updated: Plan) {
+  async function save(held: Open, updated: Plan, done: () => void) {
     await repo.update(held.pid, updated, held.etag);
+    done();
     if (pid === held.pid) await goto(localeHref(`/plans/${held.pid}`));
   }
 

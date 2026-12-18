@@ -18,6 +18,8 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 18 December
 
+- **RE-48: leaving a plan's form while its save is on its way asks first**, also by the command palette and the language picker. Tested only
+  with the palette, on the new-plan page.
 - **RE-47: the roadmap page keeps text typed in an item's editor** when the item moves or its save is on its way, and discarding returns to
   what was saved. Not tested against a running service.
 - **AG-15: one pnpm version, 12.10.1, for CI, the release, the site and the UI's image**, read from `packageManager` and checked. CI used 11.

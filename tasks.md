@@ -4004,6 +4004,8 @@ The name is **public product roadmap** throughout, because "roadmap" already mea
 - [x] **RE-47 (S, UI) — The roadmap page loses text typed in an item's editor, and discards to the wrong text** (found re-reading RE-44 and
   RE-46). **Acceptance:** the text stays when the item changes placement and while its save is on its way; discarding returns to what was
   saved, read back or not; e2e tests that fail first. Done 2026-12-18.
+- [x] **RE-48 (S, UI) — Leaving a plan's form during a save by the command palette asks nothing** (found re-reading RE-43). **Acceptance:** it
+  asks, and the form's own move after the save does not, with an e2e test that fails first. Done 2026-12-18.
 
 ## Locales to the pasted standard (LOC-n), started 2026-12-03
 

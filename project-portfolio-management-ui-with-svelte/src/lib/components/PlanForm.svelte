@@ -42,7 +42,8 @@
   }: {
     initial: Plan;
     submitLabel?: string;
-    onsubmit: (record: Plan) => Promise<void>;
+    /** Saves the plan. It calls `done` once the plan is saved and before it moves on, so that move asks nothing. */
+    onsubmit: (record: Plan, done: () => void) => Promise<void>;
     onconflict?: () => Promise<Plan | null>;
   } = $props();
 
@@ -89,8 +90,7 @@
   let sessionEnded = $state(false);
 
   beforeNavigate(({ cancel, type }) => {
-    // The page's own move on after a save. Leaving any other way while one is on its way asks: it may yet be refused (RE-43).
-    if (submitting && type === "goto") return;
+    // Leaving while a save is on its way asks, by a link, the command palette or the language picker: it may yet be refused (RE-48).
     if (!shouldAskBeforeLeaving(changed, saved)) return;
     // Closing or reloading the tab: the browser asks in its own words.
     if (type === "leave") {
@@ -211,8 +211,9 @@
     // Taken now: the props follow the page to another plan while this save is on its way.
     const readAgain = onconflict;
     try {
-      await onsubmit(build());
-      saved = true;
+      const done = () => (saved = true);
+      await onsubmit(build(), done);
+      done();
     } catch (err) {
       sessionEnded = isSessionEnded(err);
       let reason = sessionEnded

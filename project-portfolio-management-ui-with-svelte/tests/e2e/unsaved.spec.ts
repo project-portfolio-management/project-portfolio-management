@@ -58,3 +58,39 @@ test("leaving the form with changes not saved asks first, and staying keeps them
   await expect(page).toHaveURL(/\/plans\/new$/);
   await expect(name).toHaveValue("Half-written plan");
 });
+
+test("leaving by the command palette while a save is on its way asks, and the save's own move does not (RE-48)", async ({
+  page,
+}) => {
+  await stubPlansApi(page);
+  let answer = () => {};
+  const held = new Promise<void>((done) => (answer = done));
+  await page.route("**/api/proxy/api/plans", async (route) => {
+    if (route.request().method() !== "POST") return route.fallback();
+    await held;
+    return route.fulfill({ json: { pid: PID, name: "Clinic move" } });
+  });
+  let asked = 0;
+  page.on("dialog", (d) => {
+    asked += 1;
+    void d.dismiss();
+  });
+  await page.goto("/en-001/plans/new", { waitUntil: "networkidle" });
+  const name = page.locator("main form input[type=text]").first();
+  await name.fill("Clinic move");
+  const sent = page.waitForRequest(
+    (r) => r.method() === "POST" && r.url().endsWith("/api/plans"),
+  );
+  await page.locator("main form button[type=submit]").click();
+  await sent;
+  await page.keyboard.press("Control+k");
+  const palette = page.getByRole("dialog", { name: "Search and commands" });
+  await palette.getByRole("combobox").pressSequentially("my wo");
+  await expect(palette.getByRole("option")).toHaveCount(1);
+  await page.keyboard.press("Enter");
+  await expect.poll(() => asked).toBe(1);
+  await expect(name).toHaveValue("Clinic move");
+  answer();
+  await expect(page).toHaveURL(new RegExp(`/plans/${PID}$`));
+  expect(asked).toBe(1);
+});

@@ -14,8 +14,9 @@
   const repo = PlanRepository.withFetch();
   const initial: Plan = { name: "" };
 
-  async function handleSubmit(record: Plan) {
+  async function handleSubmit(record: Plan, done: () => void) {
     const created = await repo.create(record);
+    done();
     await goto(localeHref(`/plans/${created.pid}`));
   }
 </script>

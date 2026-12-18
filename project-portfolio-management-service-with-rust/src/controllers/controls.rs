@@ -740,14 +740,17 @@ async fn add_action(
     .await?;
 
     if payload.kind == "accept" {
+        // Once: a second acceptance would replace when the failure was accepted, and why (AG-4; a trigger refuses it too).
         sqlx::query(
-            "UPDATE control_readings SET accepted_at = $1, accepted_reason = $2 WHERE id = $3 RETURNING id",
+            "UPDATE control_readings SET accepted_at = $1, accepted_reason = $2
+             WHERE id = $3 AND accepted_at IS NULL RETURNING id",
         )
         .bind(crate::datetime::Timestamp::now().fixed_offset())
         .bind(&payload.reason)
         .bind(reading.id)
-        .fetch_one(tx.conn())
-        .await?;
+        .fetch_optional(tx.conn())
+        .await?
+        .ok_or_else(|| super::conflict("this reading is already accepted"))?;
     }
 
     AuditModel::record_on(

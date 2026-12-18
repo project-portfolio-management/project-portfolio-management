@@ -274,7 +274,7 @@ reaches the matcher** (§5.6).
 | `non_working_periods` | `person_ref`, `starts_on`, `ends_on`, `kind`, `note?` — **subtracts from the denominator**, never counted as idle | FR-35 |
 | `total_project_control` | `plan_pid`, `currency`, `observed_at`, `dipp`, `dipp_progress_index_numerator`, `dipp_progress_index_denominator`, `dipp_progress_index_ratio` (**`GENERATED ALWAYS`**), `expected_monetary_value`, `cost_estimate_to_complete` | FR-37 |
 | `controls` | `plan_pid`, `name`, `timing`, `metric`, `target_value`, `unit?`, `currency?`, `comparator`, `tolerance?`, `source_kind`, `source_ref?`, `cadence?`, `owner_ref?`, `enabled` | FR-38 |
-| `control_readings` | `control_pid`, `observed_at`, `value?`, `verdict`, `gap?`, `method` — **append-only** | FR-38 |
+| `control_readings` | `control_pid`, `observed_at`, `value?`, `verdict`, `gap?`, `method`, `accepted_at?`, `accepted_reason?` — **append-only**, but for its acceptance, written once; a trigger keeps both (AG-4) | FR-38 |
 | `control_actions` | `reading_pid`, `kind`, `description`, `owner_ref?`, `due_date?`, `converted_task_pid?`, `converted_issue_pid?`, `closed_at?`, `outcome?` | FR-38 |
 
 Schema-level constraints that enforce spec rules rather than trusting

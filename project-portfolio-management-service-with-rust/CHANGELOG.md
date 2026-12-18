@@ -24,6 +24,13 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
   second gets the `422` it always did. A person already over a cap keeps what they have.
   The race test failed on the old code for sinks, where it stops; for schedules it was run on the new code only.
 
+### Fixed — a control reading is kept as recorded by the database (AG-4, 2026-12-18)
+
+- Migration `20261218000129_control_readings_guard`: `control_readings` takes no delete, and no update but its acceptance, once. Only the code
+  kept this before.
+- **Changed for API clients:** accepting a reading that is already accepted (`POST /api/readings/{pid}/actions`, kind `accept`) is a
+  `409`. It replaced the first acceptance's time and reason; only the action and its audit row remained of the first.
+
 ### Changed — a published roadmap takes no direct write (RE-36, 2026-12-18)
 
 - **Breaking for API clients:** while a public product roadmap is published, `PUT …/roadmap`, the item routes and the

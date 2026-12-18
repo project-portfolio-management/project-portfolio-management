@@ -972,6 +972,7 @@ fn control_action_paths() -> Value {
                 "responses": {
                     "200": { "description": "Action recorded" },
                     "404": { "description": "Unknown reading" },
+                    "409": { "description": "Kind accept, and the reading is already accepted: the first acceptance stands" },
                     "422": { "description": "Bad kind, or a missing description" }
                 }
             }

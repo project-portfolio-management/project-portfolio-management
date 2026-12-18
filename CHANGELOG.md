@@ -18,6 +18,8 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 18 December
 
+- **AG-4: a control reading cannot be changed or deleted in the database**, and is accepted once (the service's changelog has it). Not done:
+  the reasons of acceptances replaced before this are not recoverable, and no screen accepts a reading, so none shows the new `409`.
 - **AG-20: the demonstration has its own database, cache, volumes and passwords** (`compose.yaml`, profile `demo`). It
   shared the normal stack's database while trusting a published signing key. `operations/demo.md` says what to do if it was run before.
   - Deleting the demonstration no longer means `down -v`, which deleted the normal stack's data as well: the guide and all 54

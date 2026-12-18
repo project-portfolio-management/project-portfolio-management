@@ -5042,10 +5042,12 @@ code as read.
   changes after the case's closing audit row.
   **Done 2026-12-18:** `put_item` locks the case (shared) and then the item in its transaction, so its audit row's `from` is
   also what the edit replaced. `tests/onboarding_races.rs` holds each side uncommitted while the other waits.
-- [ ] **AG-4 (S, service, database) — `control_readings` has no append-only trigger, and its migration comment is
+- [x] **AG-4 (S, service, database) — `control_readings` has no append-only trigger, and its migration comment is
   wrong.** `controls.rs` updates `accepted_at` and `accepted_reason`; `20260825000002_controls.up.sql` says there is no
   update path; `20261130000120` left the table out. **Acceptance:** a new migration's trigger allows only the
   `accepted_*` columns to change, once; updating `value` or deleting raises; the accept route still works.
+  **Done 2026-12-18:** migration `20261218000129_control_readings_guard`. A second acceptance, which used to replace the first one's time and
+  reason, is now a `409`. The old migration's comment is frozen with its checksum, so the new one corrects it.
 - [x] **AG-5 (S, service) — Two creates at once can pass a person's sink or report-schedule cap.** `add_sink`
   (`controllers/sinks.rs`) and the report-schedule create count on the pool, then insert in a transaction.
   **Acceptance:** at cap minus one, two concurrent creates give one `200` and one `422` (count inside the transaction

@@ -463,7 +463,7 @@ async fn a_control_must_be_evaluable_and_declares_its_response() {
 // measures is half-built.
 async fn unmeasured_is_not_a_pass_and_a_failure_stays_unanswered() {
     super::isolate_search_index();
-    request::<App, _, _>(|request, _ctx| async move {
+    request::<App, _, _>(|request, ctx| async move {
         let plan = create_plan!(request, "Coverage plan");
         let control: Value = request
             .post(&format!("/api/plans/{plan}/controls"))
@@ -526,6 +526,38 @@ async fn unmeasured_is_not_a_pass_and_a_failure_stays_unanswered() {
             .await
             .json();
         assert_eq!(after["coverage"]["unanswered_failures"], 0);
+
+        // Once: a second acceptance is refused, with nothing written (AG-4).
+        let again = request
+            .post(&format!("/api/readings/{reading}/actions"))
+            .json(&json!({ "kind": "accept", "description": "Again", "reason": "another" }))
+            .await;
+        assert_eq!(again.status_code(), 409);
+        let db = project_portfolio_management::db::pool(&ctx);
+        let stored: (Option<String>, i64) = sqlx::query_as(
+            "SELECT r.accepted_reason, (SELECT COUNT(*) FROM control_actions a WHERE a.reading_pid = r.pid)
+             FROM control_readings r WHERE r.pid = $1::uuid",
+        )
+        .bind(&reading)
+        .fetch_one(db)
+        .await
+        .expect("reading");
+        assert_eq!(stored, (Some("scheduled".to_string()), 1));
+
+        // The database itself keeps a reading as it was recorded, accepted or not.
+        let other = unmeasured["pid"].as_str().expect("reading pid");
+        for (sql, pid) in [
+            ("UPDATE control_readings SET value = 9000 WHERE pid = $1::uuid", other),
+            ("UPDATE control_readings SET verdict = 'pass', accepted_at = now() WHERE pid = $1::uuid", other),
+            ("UPDATE control_readings SET accepted_reason = 'x' WHERE pid = $1::uuid", other),
+            ("UPDATE control_readings SET accepted_at = NULL WHERE pid = $1::uuid", reading.as_str()),
+            ("UPDATE control_readings SET accepted_reason = 'x' WHERE pid = $1::uuid", reading.as_str()),
+            ("DELETE FROM control_readings WHERE pid = $1::uuid", reading.as_str()),
+            ("DELETE FROM control_readings WHERE pid = $1::uuid", other),
+        ] {
+            let refused = sqlx::query(sql).bind(pid).execute(db).await;
+            assert!(refused.is_err(), "{sql}");
+        }
     })
     .await;
 }

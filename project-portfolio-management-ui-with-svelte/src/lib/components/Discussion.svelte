@@ -128,7 +128,7 @@
 
   /** Say why a step was refused, in the catalogue's words; read again what it was about. */
   async function refused(err: unknown, step: DiscussionStep) {
-    const key = err instanceof ApiError ? discussionRefusalKey(step, err.status) : null;
+    const key = err instanceof ApiError ? discussionRefusalKey(step, err.status, (err.body as { code?: unknown } | null)?.code) : null;
     actionError = key ? t(key) : errorText(err, "ppm.common.actionFailed");
     if (err instanceof ApiError && err.status === 404) {
       if (step === "remove_file" || step === "upload") await files.reload();

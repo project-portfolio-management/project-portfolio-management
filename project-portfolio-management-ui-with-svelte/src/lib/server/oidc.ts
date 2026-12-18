@@ -345,7 +345,10 @@ async function tokenRequest(
     throw new OidcError(
       "token_endpoint",
       `token endpoint answered ${res.status}`,
-      res.status < 500 && res.status !== 429 && res.status !== 408,
+      res.status >= 400 &&
+        res.status < 500 &&
+        res.status !== 429 &&
+        res.status !== 408,
     );
   const tokens = (await res
     .json()

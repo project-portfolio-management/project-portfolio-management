@@ -231,9 +231,9 @@ export const REFRESH_LOCK_MS = 30_000;
 const REFRESH_STORE_MS = 8_000;
 /** How often a replica looks again while another one refreshes. */
 const REFRESH_POLL_MS = 100;
-/** How long it waits before it uses the old token, while that still works. */
+/** How long a request waits for a refresh before it uses the old token, while that still works. */
 const REFRESH_PATIENCE_MS = 2_000;
-/** How long it waits when the old token has expired: past the end of a lock that nobody gives back. */
+/** How long a replica looks: past the end of a lock that nobody gives back. */
 const REFRESH_WAIT_MS = REFRESH_LOCK_MS + 2_000;
 
 /**
@@ -266,15 +266,22 @@ export async function accessTokenFor(
   const usable = (s: OidcSession) =>
     fresh(s) || ((s.revision ?? 0) > seen && s.accessExpiresAt > nowFn());
 
+  /** What `run` gives, or the old token if that still works when patience ends; `run` then goes on for the next request. */
+  const soon = async (run: Promise<string | null>): Promise<string | null> => {
+    const old = session.accessToken;
+    const expires = session.accessExpiresAt;
+    let timer;
+    const patience = new Promise<"late">((r) => {
+      timer = setTimeout(() => r("late"), REFRESH_PATIENCE_MS);
+    });
+    const first = await Promise.race([run, patience]);
+    clearTimeout(timer);
+    if (first !== "late") return first;
+    return expires > nowFn() ? old : run;
+  };
+
   const existing = inFlightRefreshes.get(session.id);
-  if (existing) {
-    const token = await existing;
-    if (token) {
-      const latest = await store.get(session.id);
-      if (latest) syncSession(session, latest);
-    }
-    return token;
-  }
+  if (existing) return soon(existing);
 
   /** The token that is stored now. */
   const stored = async (): Promise<string | null> => {
@@ -363,9 +370,7 @@ export async function accessTokenFor(
         syncSession(session, latest);
         return latest.accessToken;
       }
-      const works = latest.accessExpiresAt > nowFn();
-      const patience = works ? REFRESH_PATIENCE_MS : REFRESH_WAIT_MS;
-      if (Date.now() - started >= patience) return stored();
+      if (Date.now() - started >= REFRESH_WAIT_MS) return stored();
     }
   };
 
@@ -375,13 +380,13 @@ export async function accessTokenFor(
   });
 
   inFlightRefreshes.set(session.id, run);
-  try {
-    return await run;
-  } finally {
-    if (inFlightRefreshes.get(session.id) === run) {
+  const done = () => {
+    if (inFlightRefreshes.get(session.id) === run)
       inFlightRefreshes.delete(session.id);
-    }
-  }
+  };
+  // Also when nobody waits for it any more.
+  run.then(done, done);
+  return soon(run);
 }
 
 /** Provider metadata and keys, cached for ten minutes (keys re-read on demand). */

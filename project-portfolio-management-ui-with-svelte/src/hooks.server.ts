@@ -69,7 +69,14 @@ const localeHandle: Handle = async ({ event, resolve }) => {
   const names = cookiesFor(event.url);
   event.locals.sessionId = event.cookies.get(names.session) ?? null;
   const oidcCookie = event.cookies.get(names.oidc);
-  event.locals.oidc = await sessions().get(oidcCookie);
+  try {
+    event.locals.oidc = await sessions().get(oidcCookie);
+  } catch (e) {
+    // A page is shown as if signed out rather than not at all; the API proxy says that it cannot tell (PR-10).
+    console.error(`session store unavailable: ${(e as Error).message}`);
+    event.locals.oidc = null;
+    event.locals.oidcUnavailable = true;
+  }
   if (!event.locals.oidc && (await sessions().endedIdle(oidcCookie))) {
     // The session sat idle too long (RG-2): clear the cookie and, for a page the person
     // asked for, say why they are back at the sign-in page. API calls just see "signed out".

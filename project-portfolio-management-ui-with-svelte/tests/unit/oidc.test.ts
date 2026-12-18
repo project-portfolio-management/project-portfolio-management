@@ -524,6 +524,7 @@ describe("accessTokenFor", () => {
 
     it.each([
       ["no answer", noAnswer],
+      ["304", vi.fn(async () => new Response(null, { status: 304 }))],
       ["408", answer(408)],
       ["429", answer(429)],
       ["500", answer(500)],
@@ -550,6 +551,30 @@ describe("accessTokenFor", () => {
         expect(s.get(sess.id)).toBeNull();
       },
     );
+
+    it("does not hold up a request for a slow provider while the old token works", async () => {
+      vi.useFakeTimers();
+      try {
+        const { s, sess, advance, ask } = signedIn();
+        advance(45_000);
+        let reply!: (r: Response) => void;
+        const slow = vi.fn(
+          () => new Promise<Response>((resolve) => (reply = resolve)),
+        );
+        const first = ask(slow);
+        await vi.advanceTimersByTimeAsync(2_100);
+        expect(await Promise.race([first, "waiting"])).toBe("old");
+        // The refresh goes on, and the next request shares it.
+        const second = ask(slow);
+        await vi.advanceTimersByTimeAsync(100);
+        reply(new Response('{"access_token":"new","refresh_token":"r2"}'));
+        expect(await second).toBe("new");
+        expect(slow).toHaveBeenCalledTimes(1);
+        expect(s.get(sess.id)?.refreshToken).toBe("r2");
+      } finally {
+        vi.useRealTimers();
+      }
+    });
 
     it("asks for the provider's metadata only to refresh, and keeps the session without it", async () => {
       const { s, sess, advance, now, ask, renewed } = signedIn();
@@ -728,9 +753,10 @@ describe("accessTokenFor", () => {
       const third = accessTokenFor(mem, { ...left }, deps).catch(
         (e: Error) => e.message,
       );
-      await vi.advanceTimersByTimeAsync(31_000);
+      // It shares what `second` began 2 s before.
+      await vi.advanceTimersByTimeAsync(29_000);
       expect(await Promise.race([third, "waiting"])).toBe("waiting");
-      await vi.advanceTimersByTimeAsync(1_200);
+      await vi.advanceTimersByTimeAsync(2_000);
       expect(await Promise.race([third, "waiting"])).toMatch(/in time/);
       expect(s.get(left.id)).not.toBeNull();
       expect(f).not.toHaveBeenCalled();

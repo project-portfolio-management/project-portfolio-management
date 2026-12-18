@@ -613,6 +613,21 @@ describe("the Redis store, details", () => {
     t.done();
   });
 
+  it("keeps the session when Redis fails at a read", async () => {
+    let away = true;
+    const t = await failing(async (send, args) => {
+      if (args[0] === "GET" && away) throw new Error("Redis is away");
+      return send();
+    });
+    expect(await t.token()).toBe("old"); // while it works
+    t.advance(11_000);
+    await expect(t.token()).rejects.toThrow("Redis is away");
+    expect(t.fetchFn).not.toHaveBeenCalled();
+    away = false;
+    expect(await t.token()).toBe("fresh");
+    t.done();
+  });
+
   it("gives back a lock whose reply was lost, so that the next request can refresh", async () => {
     let lost = false;
     const t = await failing(async (send, args) => {
@@ -672,7 +687,7 @@ describe("the Redis store, details", () => {
     fake.close();
   });
 
-  it("treats an unreachable Redis as signed out, not as a crash", async () => {
+  it("says that it cannot tell when Redis is unreachable, not that the person is signed out", async () => {
     const l = net.createServer();
     await new Promise<void>((r) => l.listen(0, "127.0.0.1", r));
     const port = (l.address() as net.AddressInfo).port;
@@ -680,7 +695,7 @@ describe("the Redis store, details", () => {
     const store = new RedisSessionStore(
       new RedisClient({ url: `redis://127.0.0.1:${port}`, timeoutMs: 500 }),
     );
-    expect(await store.get("a".repeat(43))).toBeNull();
+    await expect(store.get("a".repeat(43))).rejects.toThrow();
     await expect(
       store.createSession({ accessToken: "at", sessionSeconds: 60, claims }),
     ).rejects.toThrow();

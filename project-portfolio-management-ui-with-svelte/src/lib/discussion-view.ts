@@ -157,6 +157,7 @@ export type DiscussionStep =
 export function discussionRefusalKey(
   step: DiscussionStep,
   status: number,
+  code?: unknown,
 ):
   | "p.discussion.refused_sign_in"
   | "p.discussion.refused_not_author"
@@ -194,7 +195,8 @@ export function discussionRefusalKey(
     if (step === "comment" || step === "edit_comment")
       return "p.discussion.refused_comment_invalid";
   }
-  if (status === 503 && step === "upload")
+  // The proxy answers 503 too, when it cannot check who is signed in.
+  if (status === 503 && step === "upload" && code !== "sign_in_unavailable")
     return "p.discussion.refused_scan_unavailable";
   return null;
 }

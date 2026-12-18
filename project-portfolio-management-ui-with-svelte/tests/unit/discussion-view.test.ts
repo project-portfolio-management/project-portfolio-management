@@ -158,6 +158,9 @@ describe("refusal sentences", () => {
     expect(discussionRefusalKey("upload", 503)).toBe(
       "p.discussion.refused_scan_unavailable",
     );
+    expect(
+      discussionRefusalKey("upload", 503, "sign_in_unavailable"),
+    ).toBeNull();
   });
 
   it("falls back to the generic text for anything else", () => {

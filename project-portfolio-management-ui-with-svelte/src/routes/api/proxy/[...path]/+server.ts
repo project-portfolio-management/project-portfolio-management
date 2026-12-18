@@ -22,13 +22,25 @@ import {
   readBoundedBody,
 } from "#lib/server/proxy-guard.js";
 
-/** A JSON error in the service's own shape (`error`, `description`). */
+/** A JSON error with the members of the service's own (`detail`, `code`), which the browser reads; the others are older. */
 function problem(status: number, error: string, description: string): Response {
-  return new Response(JSON.stringify({ error, description }), {
+  const body = { status, detail: description, code: error, error, description };
+  return new Response(JSON.stringify(body), {
     status,
     headers: { "content-type": "application/json" },
   });
 }
+
+/**
+ * The provider or the session store cannot answer for now. Without a token the API would answer 401, which
+ * says that the person is signed out, and they are not (PR-10).
+ */
+const signInUnavailable = () =>
+  problem(
+    503,
+    "sign_in_unavailable",
+    "your sign-in could not be checked just now; try again",
+  );
 
 const proxy: RequestHandler = async ({
   request,
@@ -58,6 +70,8 @@ const proxy: RequestHandler = async ({
   if (locals.sessionId) {
     const token = await exchangeToken(fetch, locals.sessionId);
     if (token) headers.set("authorization", `Bearer ${token}`);
+  } else if (locals.oidcUnavailable) {
+    return signInUnavailable();
   } else if (locals.oidc && demoEnabled()) {
     // A demonstration session: its access token was signed with the published demonstration key at sign-in.
     headers.set("authorization", `Bearer ${locals.oidc.accessToken}`);
@@ -74,14 +88,8 @@ const proxy: RequestHandler = async ({
         });
         if (token) headers.set("authorization", `Bearer ${token}`);
       } catch (e) {
-        // The provider or the session store cannot answer for now. Without a token the API would answer 401,
-        // which says that the person is signed out, and they are not (PR-10).
         console.error(`no access token for a request: ${(e as Error).message}`);
-        return problem(
-          503,
-          "service_unavailable",
-          "your sign-in could not be renewed just now; try again",
-        );
+        return signInUnavailable();
       }
     }
   }

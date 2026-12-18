@@ -36,7 +36,7 @@ export interface SessionStore {
   /** Take (and spend) the login transaction for `state`; `null` if unknown, spent or expired. */
   takeTransaction(state: string): Promise<LoginTransaction | null>;
   createSession(p: NewSession): Promise<OidcSession>;
-  /** The live session for a cookie value (and mark it used), or `null`. */
+  /** The live session for a cookie value (and mark it used), or `null`. Throws when the store cannot say. */
   get(id: string | null | undefined): Promise<OidcSession | null>;
   /**
    * Write refreshed tokens back, only over the token generation they were made from (`revision`; none
@@ -222,14 +222,7 @@ export class RedisSessionStore implements SessionStore {
 
   async get(id: string | null | undefined): Promise<OidcSession | null> {
     if (!id || !TOKEN.test(id)) return null;
-    let raw;
-    try {
-      raw = await this.redis.command("GET", KEY.session + id);
-    } catch (e) {
-      // Redis unreachable: treat the person as signed out rather than failing the page.
-      console.error(`session store unavailable: ${(e as Error).message}`);
-      return null;
-    }
+    const raw = await this.redis.command("GET", KEY.session + id);
     if (typeof raw !== "string") return null;
     const s = parse<OidcSession>(raw);
     if (

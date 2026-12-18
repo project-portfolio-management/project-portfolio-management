@@ -586,8 +586,9 @@ choice against them.
     meanwhile stays ended.
 
     **An outage is not a refusal (PR-10).** Only the provider's refusal of a refresh (a `4xx` other than `408` and `429`), or having no
-    refresh token, ends the session. When the provider or the session store cannot answer for now, the old token is used while it
-    works; after that the proxy answers `503 service_unavailable` without calling the service, and the next request tries again.
+    refresh token, ends the session. When the provider or the session store cannot answer for now, or takes more than 2 seconds, the old
+    token is used while it works. After that, or when the store cannot say whose session it is, the proxy answers `503` with the code
+    `sign_in_unavailable` without calling the service, and the next request tries again. A page is then shown as if signed out.
 
     **Local HTTP is an explicit opt-in (RE-32).** The session and sign-in cookies are always `__Host-`, `Secure` and `HttpOnly`.
     There is one exception, and it is never a default. It applies only when **all three** hold: the environment is

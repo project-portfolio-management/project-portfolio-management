@@ -1,4 +1,5 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
+import { sessions } from "../../src/lib/server/session-store-instance";
 import { handle, negotiateLocale } from "../../src/hooks.server";
 import { reroute } from "../../src/hooks";
 
@@ -126,6 +127,22 @@ describe("handle", () => {
   it("does not redirect a bare non-GET (a form post keeps working)", async () => {
     const out = await run("/signin", { method: "POST" });
     expect("status" in out).toBe(false);
+  });
+
+  it("does not take an unreachable session store for signed out (PR-10)", async () => {
+    const get = vi
+      .spyOn(sessions(), "get")
+      .mockRejectedValue(new Error("Redis is away"));
+    try {
+      const r = await run("/en-001/plans");
+      if (!("locals" in r)) throw new Error("expected a page");
+      expect(r.locals).toMatchObject({ oidc: null, oidcUnavailable: true });
+    } finally {
+      get.mockRestore();
+    }
+    const r = await run("/en-001/plans");
+    if (!("locals" in r)) throw new Error("expected a page");
+    expect(r.locals.oidcUnavailable).toBeUndefined();
   });
 
   it("never localizes the API, framework or static paths", async () => {

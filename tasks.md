@@ -5189,6 +5189,9 @@ code as read.
   simulator to dark and starts the app, and all three screens are still light. An earlier attempt failed sooner, as the simulator did not
   end the app. Both pass here, so the cause is not known. **Acceptance:** the test waits until the appearance has changed, or says that the
   simulator refused it, and CI's iOS job passes three times running. The contrast it checks is not weakened.
+- [ ] **AG-29 (S, iOS) — A move refused after its sheet is closed is never said** (found by a review of AG-27). Cancel works while the move is
+  being sent; the refusal is drawn only in the sheet, and opening the sheet again clears it. Android shows it when the plan is next opened.
+  **Acceptance:** the plan screen says it, brought into view, with a test for each app; the stub service refuses one move for that.
 - [ ] **AG-25 (S, owner) — AR-2, AR-6 and AR-8 have no dated owner decision** (`governance/accepted-risks.md` says so
   itself). **Acceptance:** each row carries the owner's decision and date.
 

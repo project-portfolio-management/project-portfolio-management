@@ -415,6 +415,42 @@ class AppUiTest {
         assertEquals("Bearer fresh", service.sent("GET", "$base/api/plans")!!.headers["Authorization"])
     }
 
+    // Another redirect (a second press, the end-session return) while the tokens are fetched says that a sign-in was interrupted; it
+    // does not cancel the one under way.
+    @Test fun aSecondRedirectDoesNotCancelTheSignInUnderWay() {
+        val id = "https://id.example.org"
+        service.on(
+            "GET", "$id/.well-known/openid-configuration", 200,
+            """{"issuer":"$id","authorization_endpoint":"$id/auth","token_endpoint":"$id/token"}""",
+        )
+        service.on("POST", "$id/token", 200, """{"access_token":"fresh","expires_in":300}""")
+        start(signedIn = false, io = calls)
+        rule.onNode(hasText("Sign in") and hasClickAction()).performClick()
+        rule.waitForIdle()
+        val redirect = "${ServerSettings.REDIRECT_SCHEME}:/oauth2redirect?code=abc&state=${graph.pending!!.state}"
+        val arrived = CountDownLatch(1)
+        val answer = CountDownLatch(1)
+        service.beforeAnswer = {
+            if (it.method == "POST") {
+                arrived.countDown()
+                check(answer.await(10, TimeUnit.SECONDS))
+            }
+        }
+        calls.slow = true
+        graph.redirect = redirect
+        rule.waitForIdle()
+        assertTrue(arrived.await(10, TimeUnit.SECONDS))
+        calls.slow = false
+        graph.redirect = redirect
+        rule.waitForIdle()
+        assertTrue(!graph.signedIn)
+        answer.countDown()
+        calls.threads.forEach { it.join(10_000) }
+        rule.waitForIdle()
+        assertTrue(graph.signedIn)
+        rule.onNodeWithText("Alpha").assertExists()
+    }
+
     @Test fun aRedirectWithTheWrongStateIsRefused() {
         val id = "https://id.example.org"
         service.on(

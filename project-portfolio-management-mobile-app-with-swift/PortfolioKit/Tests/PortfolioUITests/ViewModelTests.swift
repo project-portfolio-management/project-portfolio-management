@@ -280,6 +280,7 @@ import Testing
         #expect(app.phase == .signIn)
         #expect(app.settings?.withoutSignIn == false)
         #expect(app.signInError == Copy.serverSaveFailed.text)
+        #expect(app.signInRefusals == 1)
     }
 
     @Test func signingInThroughTheBrowser() async throws {
@@ -328,6 +329,7 @@ import Testing
         await app.signIn { _, _ in throw Closed() }
         #expect(app.phase == .signIn)
         #expect(app.signInError == Copy.signInErrorCancelled.text)
+        #expect(app.signInRefusals == 1)
     }
 
     enum RefreshInterruption: CaseIterable {

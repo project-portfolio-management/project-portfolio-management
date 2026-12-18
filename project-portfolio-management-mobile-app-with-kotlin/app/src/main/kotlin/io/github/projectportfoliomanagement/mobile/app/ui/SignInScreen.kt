@@ -39,14 +39,19 @@ class SignInViewModel(private val graph: AppGraph) : ViewModel() {
     sealed interface State {
         data object Idle : State
         data object Waiting : State
-        /** [attempt] makes the same failure twice two states, so the second is said and brought into view too. */
-        data class Failed(val failure: AuthFailure?, val attempt: Long) : State
+        /** [count] makes the same failure twice two states, so the second is said and brought into view too. */
+        data class Failed(val failure: AuthFailure?, val count: Int) : State
     }
 
     var state by mutableStateOf<State>(State.Idle)
         private set
 
     private var attempt = 0L
+
+    /** Not [attempt]: a failure that is only shown must not cancel a sign-in still under way. */
+    private var failures = 0
+
+    private fun failed(failure: AuthFailure?) = State.Failed(failure, ++failures)
 
     fun onSessionChanged() {
         attempt++
@@ -62,7 +67,7 @@ class SignInViewModel(private val graph: AppGraph) : ViewModel() {
             val begun = withContext(graph.io) { oidc.begin() }
             if (graph.sessionGeneration != gen || attempt != seq) return@launch
             when (begun) {
-                is AuthResult.Failed -> state = State.Failed(begun.failure, seq)
+                is AuthResult.Failed -> state = failed(begun.failure)
                 is AuthResult.Ok -> {
                     graph.pending = begun.value
                     graph.browser.open(begun.value.url)
@@ -74,7 +79,7 @@ class SignInViewModel(private val graph: AppGraph) : ViewModel() {
     /** Completes the sign-in the redirect answers. A redirect with no sign-in under way (the end-session return) is ignored. */
     fun complete(redirect: String) {
         val pending = graph.pending ?: run {
-            if (state == State.Waiting) state = State.Failed(null, ++attempt)
+            if (state == State.Waiting) state = failed(null)
             return
         }
         val oidc = graph.oidc() ?: return
@@ -85,7 +90,7 @@ class SignInViewModel(private val graph: AppGraph) : ViewModel() {
             val done = withContext(graph.io) { oidc.complete(pending, redirect) }
             if (graph.sessionGeneration != gen || attempt != seq) return@launch
             when (done) {
-                is AuthResult.Failed -> state = State.Failed(done.failure, seq)
+                is AuthResult.Failed -> state = failed(done.failure)
                 is AuthResult.Ok -> {
                     state = State.Idle
                     graph.signedIn(done.value)

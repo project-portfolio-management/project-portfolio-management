@@ -494,8 +494,7 @@ them true)
 1. The `osv` job (RE-16) scans Cargo and pnpm lockfiles across the repository, but is not yet part of `ci-ok` or branch protection.
 2. No static analysis beyond clippy and ESLint (no CodeQL or similar).
 3. No publish-age cooldown for Cargo outside Dependabot: a manual `cargo update` takes a release published today.
-4. `deny.toml` treats unknown registries and git sources, yanked crates, wildcards and duplicate versions as warnings,
-   not failures.
+4. `deny.toml` treats duplicate versions of a crate as warnings, not failures.
 5. The existing exceptions (`deny.toml` advisory ignores, `.gitleaksignore`, `.zap/rules.tsv`, Dependabot ignores,
    about 28 `minimumReleaseAgeExclude` entries) have reasons but no expiry dates.
 

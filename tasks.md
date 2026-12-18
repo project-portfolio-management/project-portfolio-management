@@ -5115,8 +5115,8 @@ code as read.
   sibling) refuses an unpinned `cargo install` in a workflow. Done 2026-12-18.
 - [ ] **AG-13 (S, CI) — The OSV scan misses `project-portfolio-management-service-with-rust/fuzz/Cargo.lock`.**
   **Acceptance:** it is listed, and a check fails when a tracked `Cargo.lock` or `pnpm-lock.yaml` is not.
-- [ ] **AG-14 (S, CI) — `yanked = "warn"` in both `deny.toml` files.** **Acceptance:** `"deny"`, and `cargo deny
-  check` passes on both.
+- [x] **AG-14 (S, CI) — `yanked = "warn"` in both `deny.toml` files.** **Acceptance:** `"deny"`, and `cargo deny
+  check` passes on both. Done 2026-12-18.
 - [ ] **AG-15 (S, CI) — The UI image's pnpm (12.10.1) differs from CI's (`version: 11`).** **Acceptance:** one version
   from one source (`packageManager`), checked in CI.
 - [ ] **AG-16 (S, CI) — The fuzz lockfiles are neither updated nor used.** `dependabot.yml` has no `fuzz/` entries,

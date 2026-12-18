@@ -5,7 +5,8 @@
 
 [advisories]
 version = 2
-yanked = "warn"
+# A yanked version was withdrawn by its author: raise it (`cargo update -p <crate>`), AG-14.
+yanked = "deny"
 # Transitive advisories that cannot be fixed at this level, accepted here WITH their reasons and revisited on each
 # upgrade. Real, actionable advisories NOT on it still fail the build.
 ignore = [

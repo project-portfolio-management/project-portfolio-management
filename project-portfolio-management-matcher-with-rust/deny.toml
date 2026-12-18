@@ -5,7 +5,8 @@
 
 [advisories]
 version = 2
-yanked = "warn"
+# A yanked version was withdrawn by its author: raise it (`cargo update -p <crate>`), AG-14.
+yanked = "deny"
 # No advisory is ignored: the matcher's small tree pulls none of the service's. The 11 ignores carried over from the
 # service's former Loco tree were not encountered (cargo deny --all-features, 2026-11-17) and were removed; an unused
 # ignore would hide the advisory if the crate came back. Add an ignore only as an exception under

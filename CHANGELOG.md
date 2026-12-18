@@ -18,6 +18,7 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 18 December
 
+- **AG-23: the deployment guide says that the pseudonym salt is required in production**, and what happens without it.
 - **AG-22: a backup whose table listing or row count fails now fails**, where it was published with that part of its manifest blank. The row
   counts also stopped after the first table when `PSQL` ran in a container, as the guide shows. Tested with stand-ins for `pg_dump` and
   `psql`, not against a container.

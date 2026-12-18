@@ -752,27 +752,10 @@ async fn update(
     format::json(PlanRef::of(&updated))
 }
 
-/// Soft-delete a plan. `DELETE /api/plans/{pid}`.
-///
-/// # Errors
-///
-/// `404` unknown pid.
-#[debug_handler]
-async fn remove(
-    Path(pid): Path<String>,
-    State(ctx): State<AppContext>,
-    caller: MaybeAuthUser,
-) -> Result<Response> {
-    let model = PlanModel::find_by_pid(&ctx, &pid).await?;
-    crate::auth::authorize_record(
-        &caller,
-        authentication_verifier::Action::Delete,
-        &crate::auth::plan_resource_attrs(model.stage.as_deref()),
-    )
-    .map_err(super::record_rejection)?;
-    // A plan with live dependencies to or from tasks of other plans is not deleted from
-    // under them: the dependants are named (those the caller may read) and counted.
-    let (named, restricted) = super::cpm::external_dependants(&ctx, model.pid, &caller).await?;
+/// A plan with live dependencies to or from tasks of other plans is not deleted from
+/// under them: the dependants are named (those the caller may read) and counted.
+async fn refuse_if_linked(ctx: &AppContext, pid: uuid::Uuid, caller: &MaybeAuthUser) -> Result<()> {
+    let (named, restricted) = super::cpm::external_dependants(ctx, pid, caller).await?;
     if !named.is_empty() || restricted > 0 {
         return Err(Error::CustomError(
             axum::http::StatusCode::CONFLICT,
@@ -802,8 +785,30 @@ async fn remove(
             ),
         ));
     }
-    // The plan is locked and the caller's right to delete it decided again on its stage as it is now. The links above
-    // are not read again: one made meanwhile is not seen (AU-111).
+    Ok(())
+}
+
+/// Soft-delete a plan. `DELETE /api/plans/{pid}`.
+///
+/// # Errors
+///
+/// `404` unknown pid.
+#[debug_handler]
+async fn remove(
+    Path(pid): Path<String>,
+    State(ctx): State<AppContext>,
+    caller: MaybeAuthUser,
+) -> Result<Response> {
+    let model = PlanModel::find_by_pid(&ctx, &pid).await?;
+    crate::auth::authorize_record(
+        &caller,
+        authentication_verifier::Action::Delete,
+        &crate::auth::plan_resource_attrs(model.stage.as_deref()),
+    )
+    .map_err(super::record_rejection)?;
+    refuse_if_linked(&ctx, model.pid, &caller).await?;
+    // The plan is locked and the caller's right to delete it decided again on its stage as it is now, and the
+    // links are looked for again: a link being made holds its plans, so it is here now or will find the plan gone.
     let mut tx = crate::db::begin(&ctx).await?;
     let locked = lock_live(&mut tx, model.pid).await?;
     crate::auth::authorize_record(
@@ -812,6 +817,13 @@ async fn remove(
         &crate::auth::plan_resource_attrs(locked.stage.as_deref()),
     )
     .map_err(super::record_rejection)?;
+    if super::cpm::linked_elsewhere(&mut tx, locked.pid).await? {
+        tx.rollback().await?;
+        refuse_if_linked(&ctx, locked.pid, &caller).await?;
+        return Err(super::conflict(
+            "the links to this plan are changing; read it again, then retry",
+        ));
+    }
     // Audit is written inside `delete_in_tx` (see `streaming`).
     streaming::delete_in_tx(&mut tx, &locked, caller.actor()).await?;
     tx.commit().await?;

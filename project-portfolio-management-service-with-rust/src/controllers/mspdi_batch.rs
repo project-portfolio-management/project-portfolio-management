@@ -288,21 +288,27 @@ async fn declare_fields(
 }
 
 /// Create the links between files that the job could place (a dependency from a task of one plan to a task of
-/// another), skipping a pair that is already linked and refusing one that would close a cycle.
+/// another), skipping a pair that is already linked and refusing one that would close a cycle. One transaction: all or none.
 async fn link_projects(
     ctx: &AppContext,
     plan_pids: &[Option<Uuid>],
     resolved: &[Resolved],
 ) -> Result<(usize, usize, Vec<Value>)> {
+    let mut tx = crate::db::begin(ctx).await?;
+    let wanted: Vec<Uuid> = plan_pids.iter().flatten().copied().collect();
+    let held = super::cpm::hold_endpoints(&mut tx, &wanted).await?;
     let mut pids: HashMap<(usize, i64), Uuid> = HashMap::new();
     for (idx, plan) in plan_pids.iter().enumerate() {
-        let Some(plan) = plan else { continue };
+        // A plan deleted since its import has no tasks to link.
+        let Some(plan) = plan.as_ref().filter(|plan| held.contains(plan)) else {
+            continue;
+        };
         // Only the pid and the reference are read.
         let rows: Vec<(Uuid, Option<String>)> = sqlx::query_as(
             "SELECT pid, external_ref FROM tasks WHERE plan_pid = $1 AND deleted_at IS NULL",
         )
         .bind(*plan)
-        .fetch_all(crate::db::pool(ctx))
+        .fetch_all(tx.conn())
         .await?;
         for (task_pid, external_ref) in rows {
             if let Some(uid) = external_ref
@@ -317,13 +323,13 @@ async fn link_projects(
     // Every dependency and live `precedes` relation (as before, not only these plans'); only the two ends are read.
     let mut edges: Vec<(Uuid, Uuid)> =
         sqlx::query_as("SELECT predecessor_pid, successor_pid FROM plan_dependencies")
-            .fetch_all(crate::db::pool(ctx))
+            .fetch_all(tx.conn())
             .await?;
     edges.extend(
         sqlx::query_as::<_, (Uuid, Uuid)>(
             "SELECT from_task_pid, to_task_pid FROM task_relations WHERE deleted_at IS NULL AND kind = 'precedes'",
         )
-        .fetch_all(crate::db::pool(ctx))
+        .fetch_all(tx.conn())
         .await?,
     );
     let (mut created, mut present, mut skipped) = (0, 0, Vec::new());
@@ -363,11 +369,12 @@ async fn link_projects(
             crate::cpm::Kind::Ff => "ff",
             crate::cpm::Kind::Sf => "sf",
         })
-        .execute(crate::db::pool(ctx))
+        .execute(tx.conn())
         .await?;
         edges.push((pred, succ));
         created += 1;
     }
+    tx.commit().await?;
     Ok((created, present, skipped))
 }
 

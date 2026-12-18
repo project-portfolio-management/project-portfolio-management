@@ -117,6 +117,14 @@ pub(super) async fn create_dependency(
         return Err(unprocessable("this dependency would create a cycle"));
     }
     let mut tx = crate::db::begin(&ctx).await?;
+    let ends = [payload.predecessor_pid, payload.successor_pid];
+    if super::super::cpm::hold_endpoints(&mut tx, &ends)
+        .await?
+        .len()
+        != ends.len()
+    {
+        return Err(Error::NotFound);
+    }
     let row_pid: Uuid = sqlx::query_scalar(
         "INSERT INTO plan_dependencies (pid, predecessor_pid, successor_pid, lag_days, kind)
          VALUES ($1, $2, $3, $4, $5)

@@ -450,6 +450,55 @@ pub(crate) async fn readable_endpoints(
         .collect())
 }
 
+/// Hold the live plans among `pids`, or whose live tasks `pids` name, until the transaction ends, and return those of
+/// `pids` that are live. A delete of one of the plans waits for the transaction and then sees the link it made; one
+/// already under way is waited for, and its plan is not returned (AU-111).
+pub(crate) async fn hold_endpoints(tx: &mut crate::db::Tx, pids: &[Uuid]) -> Result<HashSet<Uuid>> {
+    // In one order, so that two links between the same plans do not wait for each other.
+    let plans: Vec<Uuid> = sqlx::query_scalar(
+        "SELECT pid FROM plans
+         WHERE deleted_at IS NULL
+           AND (pid = ANY($1) OR pid IN (SELECT plan_pid FROM tasks WHERE pid = ANY($1) AND deleted_at IS NULL))
+         ORDER BY id FOR SHARE",
+    )
+    .bind(pids)
+    .fetch_all(tx.conn())
+    .await?;
+    let tasks: Vec<Uuid> = sqlx::query_scalar(
+        "SELECT pid FROM tasks WHERE pid = ANY($1) AND plan_pid = ANY($2) AND deleted_at IS NULL",
+    )
+    .bind(pids)
+    .bind(&plans)
+    .fetch_all(tx.conn())
+    .await?;
+    Ok(plans
+        .into_iter()
+        .chain(tasks)
+        .filter(|pid| pids.contains(pid))
+        .collect())
+}
+
+/// Whether a live task of another live plan is linked to a task of this plan: what [`external_dependants`] lists, read
+/// on the transaction that holds the plan.
+pub(crate) async fn linked_elsewhere(tx: &mut crate::db::Tx, plan_pid: Uuid) -> Result<bool> {
+    Ok(sqlx::query_scalar(
+        "WITH ends AS (
+             SELECT d.successor_pid AS pid FROM tasks t JOIN plan_dependencies d ON d.predecessor_pid = t.pid
+             WHERE t.plan_pid = $1 AND t.deleted_at IS NULL
+             UNION ALL
+             SELECT d.predecessor_pid FROM tasks t JOIN plan_dependencies d ON d.successor_pid = t.pid
+             WHERE t.plan_pid = $1 AND t.deleted_at IS NULL
+         )
+         SELECT EXISTS (
+             SELECT 1 FROM ends JOIN tasks o ON o.pid = ends.pid JOIN plans p ON p.pid = o.plan_pid
+             WHERE o.plan_pid <> $1 AND o.deleted_at IS NULL AND p.deleted_at IS NULL
+         )",
+    )
+    .bind(plan_pid)
+    .fetch_one(tx.conn())
+    .await?)
+}
+
 /// The other plans whose tasks are linked to this plan's, for deciding whether it
 /// can be deleted: `(readable plans with their names, how many the caller may not read)`.
 pub(crate) async fn external_dependants(

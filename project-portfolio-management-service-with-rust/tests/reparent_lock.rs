@@ -423,3 +423,90 @@ async fn a_held_import_row_is_decided_once_and_its_plan_made_with_it() {
     })
     .await;
 }
+
+/// A plan is not deleted under a link that is being made, and no link is made to a plan that is being deleted (AU-111).
+#[tokio::test]
+#[ignore = "requires PostgreSQL (DB_URL); run with `cargo test --test main reparent_lock:: -- --ignored`"]
+async fn a_link_and_a_delete_of_its_plan_wait_for_each_other() {
+    axa_test::own_process!();
+    // SAFETY: `own_process!` runs this test alone in its process; nothing has read this variable yet.
+    unsafe { std::env::set_var("DB_MAX_CONNECTIONS", "8") };
+    request::<App, _, _>(|request, ctx| async move {
+        let db = project_portfolio_management::db::pool(&ctx);
+        let plan_with_task = async |name: &str| -> (String, Uuid) {
+            let plan: Value = request
+                .post("/api/plans")
+                .json(&json!({ "name": name }))
+                .await
+                .json();
+            let plan = plan["pid"].as_str().expect("plan").to_string();
+            let task: Value = request
+                .post(&format!("/api/plans/{plan}/tasks"))
+                .json(&json!({ "title": "Linked" }))
+                .await
+                .json();
+            let task = task["pid"].as_str().unwrap_or_else(|| panic!("{task}"));
+            (plan, Uuid::parse_str(task).expect("task"))
+        };
+        let (ours, here) = plan_with_task("Deleted under a link").await;
+        let (_, there) = plan_with_task("Waits for the other").await;
+
+        // A link is being made: the delete waits, then names the other plan.
+        let mut holder = project_portfolio_management::db::begin(&ctx)
+            .await
+            .expect("begin");
+        sqlx::query("SELECT 1 FROM plans WHERE pid = $1::uuid FOR SHARE")
+            .bind(&ours)
+            .execute(holder.conn())
+            .await
+            .expect("hold");
+        sqlx::query(
+            "INSERT INTO plan_dependencies (pid, predecessor_pid, successor_pid, lag_days, kind)
+             VALUES ($1, $2, $3, 0, 'fs')",
+        )
+        .bind(Uuid::new_v4())
+        .bind(here)
+        .bind(there)
+        .execute(holder.conn())
+        .await
+        .expect("link");
+        let delete = request.delete(&format!("/api/plans/{ours}"));
+        let (refused, waited) = release(holder, async move { delete.await }).await;
+        assert!(waited, "the delete waits for the link: {}", refused.text());
+        assert_eq!(refused.status_code(), 409, "{}", refused.text());
+        assert!(
+            refused.text().contains("Waits for the other"),
+            "{}",
+            refused.text()
+        );
+
+        // The plan is being deleted: the link waits, then finds no plan.
+        sqlx::query("DELETE FROM plan_dependencies WHERE predecessor_pid = $1")
+            .bind(here)
+            .execute(db)
+            .await
+            .expect("unlink");
+        let mut holder = project_portfolio_management::db::begin(&ctx)
+            .await
+            .expect("begin");
+        sqlx::query("UPDATE plans SET deleted_at = now() WHERE pid = $1::uuid")
+            .bind(&ours)
+            .execute(holder.conn())
+            .await
+            .expect("deleted underneath");
+        let link = request
+            .post("/api/dependencies")
+            .json(&json!({ "predecessor_pid": here, "successor_pid": there }));
+        let (refused, waited) = release(holder, async move { link.await }).await;
+        assert!(waited, "the link waits for the delete: {}", refused.text());
+        assert_eq!(refused.status_code(), 404, "{}", refused.text());
+        let links: i64 =
+            sqlx::query_scalar("SELECT COUNT(*) FROM plan_dependencies WHERE predecessor_pid = $1")
+                .bind(here)
+                .fetch_one(db)
+                .await
+                .expect("links");
+        assert_eq!(links, 0);
+    })
+    .await;
+}

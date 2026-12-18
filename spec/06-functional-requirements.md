@@ -871,6 +871,8 @@ across currencies.
   `cross_plan`. The walk is bounded (8 other plans, 3000 tasks). A link
   to a plan the caller cannot read is omitted from the calculation and
   shown only as a restricted edge, with nothing about the far side.
+  A plan whose tasks are linked to another live plan's is not deleted (`409`, naming the plans the caller may read). A link holds
+  both plans while it is made, so a delete and a link at the same moment wait for each other (AU-111).
 - **FR-45 Private plans and the aggregate guard (RM-8, RM-8b).** A
   private plan answers `404` (existence not disclosed) to any request
   under `/api/plans/{pid}` from a non-member; lists, search and

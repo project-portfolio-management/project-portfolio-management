@@ -40,6 +40,7 @@ opt-level = 3
 lto = true
 codegen-units = 1
 strip = true
+overflow-checks = true
 
 # The one integration-test binary: `tests/main.rs` declares each suite as a module.
 [[test]]
@@ -63,3 +64,8 @@ split-debuginfo = "unpacked"
 
 [profile.dev.package."*"]
 debug = false
+opt-level = 2
+
+[profile.test]
+opt-level = 1
+overflow-checks = true

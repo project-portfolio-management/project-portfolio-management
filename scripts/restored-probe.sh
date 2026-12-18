@@ -47,6 +47,9 @@ trap cleanup EXIT
 trap 'exit 1' HUP INT TERM
 
 sql() { $PSQL "$url" -XAtq -v ON_ERROR_STOP=1 -c "$1"; }
+# psql would take a missing host from PGHOST, which the service is not given, so the two could reach different servers.
+host="${url#*://}"; host="${host%%[/?]*}"; host="${host##*@}"
+[ -n "$host" ] || die "the database URL must name its host"
 # The name is the server's answer, not read from the URL: a query parameter can name another database than the path does.
 name="$(sql 'select current_database()')" || die "cannot reach the database"
 if [ "$mode" = seed ]; then
@@ -93,7 +96,8 @@ fi
 
 live="p.deleted_at is null and not exists (select 1 from plan_access_settings s where s.plan_pid = p.pid and s.private)"
 before="$(sql "select count(*) from plans")"
-deliveries() { sql "select md5(coalesce(string_agg(d::text, ',' order by id), '')) from $1 d"; }
+# In constant memory, as restore-test.sh does it.
+deliveries() { sql "select count(*) || ':' || coalesce(sum(hashtextextended(d::text, 0)::numeric), 0) from $1 d"; }
 sinks_before="$(deliveries sink_deliveries)"; mail_before="$(deliveries email_deliveries)"
 # Lists go through a file: the exit status of a process substitution is lost, and a list cut short would pass.
 sql "select p.pid from plans p where $live order by p.id" > "$work/plans" || die "cannot list the plans"

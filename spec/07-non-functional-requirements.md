@@ -169,8 +169,8 @@ roadmap is tracked in §13, §14, [`BENCHMARKS.md`](../BENCHMARKS.md) and
   objective (RPO) and recovery time objective (RTO), stated per backup mode,
   with the scripts' own guarantee distinguished from what point-in-time
   recovery adds. A restore is **tested automatically**: a CI job restores a
-  `pg_dump` into a fresh database, checks it against the source and runs the
-  test suite against it. A restore that will be refused for the artifacts
+  `pg_dump` into a fresh database, checks its schema, sequences and rows against
+  the source and reads its plans and their files through the service. A restore that will be refused for the artifacts
   does not touch the database: the destination is checked and the archive unpacked into a staging directory inside
   it first, and the old files are replaced only after the database restore succeeds (AU-20, 2026-12-04). For
   `ARTIFACT_UNTAR_CMD` only the archive is checked beforehand. The drill may drop or report a retained scratch database only after its

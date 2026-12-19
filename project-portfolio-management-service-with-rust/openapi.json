@@ -29231,7 +29231,7 @@
     },
     "/api/plans/{pid}/tasks/{t_pid}/relations": {
       "get": {
-        "description": "Each carries its direction (outgoing or incoming) and a summary of the other task. A relation whose other task sits in a plan the caller cannot read is omitted, counted in hidden, and listed in hidden_relations by its pid, kind and direction only, so that it can be removed; a relation to a deleted task is not shown.",
+        "description": "Each carries its direction (outgoing or incoming) and a summary of the other task. A relation whose other task sits in a plan the caller cannot read is omitted and counted in hidden. One that stops a delete of the plan (precedes or blocks) is also listed in hidden_relations, by its pid, kind and direction only and only for a caller who may edit the plan, so that it can be removed; a relation to a deleted task is not shown.",
         "parameters": [
           {
             "in": "path",

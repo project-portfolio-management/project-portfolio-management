@@ -703,7 +703,6 @@ async fn update(
     // plan moved since. Checked again under the lock.
     check_edit(&caller, &headers, &model)?;
     let held = model.to_plan()?;
-    validate_dates(&wi, Some(&held))?;
     let current = held.parent_ref;
     require_visible_parent(&ctx, &caller, &wi, current.as_deref()).await?;
     let reparenting = current != wi.parent_ref;
@@ -715,6 +714,7 @@ async fn update(
         super::advisory_lock_on(&mut tx, "plan_reparent", uuid::Uuid::nil()).await?;
         let locked = lock_for_edit(&mut tx, plan_pid, &headers, &caller).await?;
         check_no_cycle_on(&mut tx, locked.pid, &wi).await?;
+        validate_dates(&wi, Some(&locked.to_plan()?))?;
         keep_what_was_masked(&caller, &locked, &mut wi)?;
         let updated = streaming::update_in_tx(&mut tx, locked, &wi, caller.actor()).await?;
         tx.commit().await?;
@@ -726,11 +726,13 @@ async fn update(
         // over with the old one (AU-80). The caller reads the plan again and decides.
         let mut tx = crate::db::begin(&ctx).await?;
         let locked = lock_for_edit(&mut tx, plan_pid, &headers, &caller).await?;
-        if locked.to_plan()?.parent_ref != current {
+        let held = locked.to_plan()?;
+        if held.parent_ref != current {
             return Err(super::conflict(
                 "the plan was moved while you edited it; read it again",
             ));
         }
+        validate_dates(&wi, Some(&held))?;
         keep_what_was_masked(&caller, &locked, &mut wi)?;
         let updated = streaming::update_in_tx(&mut tx, locked, &wi, caller.actor()).await?;
         tx.commit().await?;

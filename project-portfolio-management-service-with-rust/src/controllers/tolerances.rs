@@ -71,16 +71,23 @@ async fn forecast_finish(ctx: &AppContext, plan: Uuid) -> Result<Result<Date, Me
         .ok_or_else(|| Measure::none("no task could be scheduled, so there is no forecast finish")))
 }
 
+/// The last day a plan's target allows: a month or a year is meant to its end, and one stored with a time (before AU-29)
+/// is read by its day.
+fn target_day(text: &str) -> Option<Date> {
+    let read = |text| crate::visibility::parse_flex_date(text, true);
+    read(text).or_else(|| read(text.get(..10)?))
+}
+
 /// Time dimension: days the forecast finish is late against the plan's `target_date`, or no measure when there is no target or no forecast.
 async fn measure_time(ctx: &AppContext, plan: &plans::Model) -> Result<Measure> {
     let target = plan
         .to_plan()
         .ok()
         .and_then(|p| p.target_date)
-        .and_then(|d| Date::parse_from_str(d.get(..10).unwrap_or(&d), "%Y-%m-%d").ok());
+        .and_then(|d| target_day(&d));
     let Some(target) = target else {
         return Ok(Measure::none(
-            "the plan has no target_date to hold the forecast against",
+            "the plan has no target_date that can be read, to hold the forecast against",
         ));
     };
     Ok(match forecast_finish(ctx, plan.pid).await? {
@@ -716,4 +723,21 @@ pub fn routes() -> Routes {
             "/plans/{pid}/tolerances/{dimension}/delete",
             post(remove_one),
         )
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn a_target_is_read_in_every_form_a_plan_takes() {
+        let day = |text| super::target_day(text).map(|d| d.to_string());
+        for (text, last) in [
+            ("2026-09-15", "2026-09-15"),
+            ("2026-09", "2026-09-30"),
+            ("2026", "2026-12-31"),
+            ("2026-09-15T17:00:00Z", "2026-09-15"),
+        ] {
+            assert_eq!(day(text).as_deref(), Some(last), "{text}");
+        }
+        assert_eq!(day("2026-Q3"), None);
+    }
 }

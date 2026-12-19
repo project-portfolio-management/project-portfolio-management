@@ -115,6 +115,7 @@
     try {
       risks = await ppm.listRisks(pid);
       risksError = null;
+      risksOff = false;
     } catch (err) {
       risksOff = err instanceof ApiError && (err.body as { code?: unknown } | undefined)?.code === "module_disabled";
       risksError = errorText(err, "p.escalations.could_not_load_risks");

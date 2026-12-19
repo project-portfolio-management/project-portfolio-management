@@ -900,11 +900,24 @@ async fn a_reference_is_no_way_into_a_private_plan() {
         assert!(!stuck.text().contains("Secret task"), "{}", stuck.text());
         assert!(!stuck.text().contains(&secret), "{}", stuck.text());
         // It is listed without that task, and whoever may edit this one can remove it.
+        // Another kind holds nothing here, so only its number is told.
+        with!(
+            request.post(&format!("/api/plans/{hidden}/tasks/{secret}/relations")),
+            who.member
+        )
+        .json(&json!({ "kind": "related", "to_task_pid": mine }))
+        .await
+        .assert_status_ok();
         let listed: Value = with!(request.get(&relations), who.outsider).await.json();
+        assert_eq!(
+            listed["hidden_relations"].as_array().map(Vec::len),
+            Some(1),
+            "{listed}"
+        );
         let held = &listed["hidden_relations"][0];
         assert_eq!(
             (&listed["hidden"], &held["kind"], &held["direction"]),
-            (&json!(1), &json!("blocks"), &json!("incoming"))
+            (&json!(2), &json!("blocks"), &json!("incoming"))
         );
         assert!(!listed.to_string().contains(&secret), "{listed}");
         let link = held["pid"].as_str().expect("pid");
@@ -912,7 +925,10 @@ async fn a_reference_is_no_way_into_a_private_plan() {
             .await
             .assert_status_ok();
         let listed: Value = with!(request.get(&relations), who.outsider).await.json();
-        assert_eq!(listed["hidden"], 0);
+        assert_eq!(
+            (&listed["hidden"], &listed["hidden_relations"]),
+            (&json!(1), &json!([]))
+        );
 
         // Time on a public plan cannot land on a private task.
         let entry = with!(

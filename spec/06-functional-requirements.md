@@ -882,8 +882,8 @@ across currencies.
   A plan that holds the work of another live plan is not deleted (`409`, naming the plans the caller may read): through a
   dependency between the plans themselves or any of their live tasks, or through a `precedes` or `blocks` relation between live
   tasks, whichever end is here. Either would change the other plan's dates, or leave its task blocked by one nobody can finish.
-  `related`, `duplicates` and `copied_from` constrain nothing and do not stop a delete (AU-115). A relation to a task the caller
-  cannot see is listed with nothing of that task, and may be removed by whoever may edit the task on this side. A link or relation holds
+  `related`, `duplicates` and `copied_from` constrain nothing and do not stop a delete (AU-115). A `precedes` or `blocks` relation to a
+  task the caller cannot see is listed, with nothing of that task, to a caller who may edit the plan, and they may remove it. A link or relation holds
   both plans while it is made, so a delete and a link at the same moment wait for each other (AU-111).
   A task is moved or copied only into a live plan, and a move acts on the task as it is when it has the plans: one moved or deleted
   meanwhile is refused (AU-114). A task can be moved out of a deleted plan; its links to tasks left there stay.

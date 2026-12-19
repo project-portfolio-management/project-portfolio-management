@@ -1572,7 +1572,6 @@ async fn process_row_inner(
                 Err(RowErr::Lost)
             };
         }
-        refuse_bad_date(plan, Some(&current))?;
         return update_row(ctx, d, &model, &current, plan, run).await;
     }
     refuse_bad_date(plan, None)?;
@@ -1642,6 +1641,7 @@ async fn update_row(
         let mut prepared = raw_plan.clone();
         crate::privacy::restore_masked(&latest, &mut prepared, run.shown_masked(locked));
         prepared.phase = locked.phase_to_keep();
+        refuse_bad_date(&prepared, Some(&latest))?;
         Ok(prepared)
     };
     if current.parent_ref == raw_plan.parent_ref {

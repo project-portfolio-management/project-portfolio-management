@@ -4653,7 +4653,7 @@ AU-2 and AU-28 concern authorization. The repository is public: handle their det
 - [ ] **AU-28 (S, service) — Review record authorization on the phase-change route.** Detail: private.
 - [x] **AU-29 (S, service) — Say what rejecting a badly formed plan date on write would break**, then decide: the
   service checks only the length of `start_date` and `target_date`. Done 2026-12-19 (FR-1a): it would break a client or import that
-  sends a quarter, a date with a time, or one with single digits or slashes, none of which any schedule or report could be relied on to read; and every edit of a plan
+  sends a quarter, a date with a time, or one with single digits or slashes, which most schedules and reports pass over (the time tolerance reads the day of a date with a time); and every edit of a plan
   that has such a date already. So new ones are refused and a stored one stays until it is changed. Stored ones are not listed anywhere.
 - [ ] **AU-104 (S, service; needs the maintainers) — Decide whether a guest may read its own identity.**
   `guests::classify` has an arm that lets a guest `GET /api/whoami` or `/api/plans/whoami`, but no `/api/whoami`

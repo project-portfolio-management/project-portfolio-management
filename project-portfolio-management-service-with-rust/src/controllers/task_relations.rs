@@ -328,8 +328,8 @@ async fn create_relation(
 
 /// `GET /api/plans/{pid}/tasks/{t_pid}/relations` — relations in both
 /// directions. Those whose other task sits in a plan the caller cannot read
-/// are omitted, counted in `hidden`, and listed in `hidden_relations` with nothing of that task: they hold this plan too
-/// (AU-115), so whoever may edit it must be able to remove them.
+/// are omitted and counted in `hidden`. Those that stop a delete of this plan (AU-115) are also listed, with nothing of
+/// that task, in `hidden_relations` for a caller who may edit the plan, so that they can be removed.
 #[debug_handler]
 async fn list_relations(
     State(ctx): State<AppContext>,
@@ -350,7 +350,15 @@ async fn list_relations(
     .fetch_all(crate::db::pool(&ctx))
     .await?;
     let mut shown = Vec::new();
-    let mut hidden = Vec::new();
+    let may_edit = !super::guests::caller_is_guest(&caller)
+        && crate::auth::authorize_record(
+            &caller,
+            authentication_verifier::Action::Write,
+            &crate::auth::plan_resource_attrs(plan.stage.as_deref()),
+        )
+        .is_ok();
+    let mut hidden = 0usize;
+    let mut removable = Vec::new();
     for r in rels {
         let other_pid = if r.from_task_pid == task.pid {
             r.to_task_pid
@@ -383,8 +391,12 @@ async fn list_relations(
             )
             .is_ok();
         if !readable {
-            hidden
-                .push(serde_json::json!({ "pid": r.pid, "kind": r.kind, "direction": direction }));
+            hidden += 1;
+            if may_edit && ["precedes", "blocks"].contains(&r.kind.as_str()) {
+                removable.push(
+                    serde_json::json!({ "pid": r.pid, "kind": r.kind, "direction": direction }),
+                );
+            }
             continue;
         }
         shown.push(serde_json::json!({
@@ -396,7 +408,7 @@ async fn list_relations(
         }));
     }
     format::json(serde_json::json!({
-        "relations": shown, "hidden": hidden.len(), "hidden_relations": hidden,
+        "relations": shown, "hidden": hidden, "hidden_relations": removable,
     }))
 }
 
@@ -438,7 +450,9 @@ async fn delete_relation(
         r_pid,
         "task_relation_removed",
         caller.actor(),
-        None,
+        Some(serde_json::json!({
+            "kind": row.kind, "from_task_pid": row.from_task_pid, "to_task_pid": row.to_task_pid,
+        })),
     )
     .await
     .map_err(super::audit_failed)?;

@@ -119,7 +119,7 @@ pub fn problems(wi: &Plan) -> Vec<String> {
 }
 
 /// The plan dates of `wi` that are not `YYYY`, `YYYY-MM` or `YYYY-MM-DD`, each as its field and what is wrong (AU-29).
-/// Nothing can read any other form: no schedule, report or match uses it, and nobody is told.
+/// Any other form is passed over by most of what reads a date (schedules, reports, matching), and nobody is told.
 ///
 /// A date that `held`, the plan as stored, has already is left alone: the service took any text once, and an edit of
 /// something else must not be refused for it. A blank one is no date.

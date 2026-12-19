@@ -21,7 +21,8 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ### Added — a hidden relation can be removed (AU-115, 2026-12-19)
 
-- `GET /api/plans/{pid}/tasks/{t_pid}/relations` lists `hidden_relations` (`pid`, `kind`, `direction`) beside their number, `hidden`.
+- `GET /api/plans/{pid}/tasks/{t_pid}/relations` gives the number of hidden relations, `hidden`, and lists those that stop a delete of the plan in
+  `hidden_relations` (`pid`, `kind`, `direction`), for a caller who may edit the plan. The audit row of a removed relation has its kind and both tasks.
 
 ### Fixed — an erasure reaches every append-only record (AU-117, 2026-12-19)
 

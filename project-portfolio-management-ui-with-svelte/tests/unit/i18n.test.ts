@@ -203,12 +203,12 @@ describe("i18n catalog", () => {
   });
 
   it("spot-checks a non-Latin locale (Chinese)", () => {
-    expect(translate("nav.cases", "zh-cn")).toBe("案件");
+    expect(translate("nav.cases", "zh-cn")).toBe("计划");
     expect(translate("form.save", "zh-cn")).toBe("保存");
   });
 
   it("spot-checks a right-to-left locale (Arabic)", () => {
-    expect(translate("nav.cases", "ar-001")).toBe("القضايا");
+    expect(translate("nav.cases", "ar-001")).toBe("الخطط");
   });
 
   it("falls back to English then to the key", () => {

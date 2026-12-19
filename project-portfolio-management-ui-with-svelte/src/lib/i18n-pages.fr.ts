@@ -326,6 +326,9 @@ export const PAGES_FR: Record<PageKey, string> = {
   "c.PlanForm.date_bad":
     "{field} : indiquez une année (2026), un mois (2026-09) ou un jour (2026-09-15).",
   "c.PlanForm.lead": "Responsable (person:… ou worker:…)",
+  "c.PlanForm.lead_bad":
+    "{field} : indiquez person: ou worker: et un id, sans espaces.",
+  "c.PlanForm.relation_n": "Relation {n}",
   "c.PlanForm.relationships": "Relations avec d'autres plans",
   "c.PlanForm.relation": "Relation",
   "c.PlanForm.relation_plan": "Id de l'autre plan",
@@ -3391,7 +3394,7 @@ export const PAGES_FR: Record<PageKey, string> = {
     "Impossible de charger la valeur acquise",
   "p.plans.pid.earned_value.could_not_save": "Impossible d'enregistrer",
   "p.plans.pid.earned_value.could_not_record": "Impossible d'enregistrer",
-  "p.plans.pid.edit.edit_case_main_x": "Modifier l'affaire — Main X",
+  "p.plans.pid.edit.edit_case_main_x": "Modifier le plan — Main X",
   "p.plans.pid.flow.could_not_load_flow_data":
     "Impossible de charger les données de flux.",
   "p.plans.pid.handover.handover_is_about_people_so":
@@ -3457,7 +3460,7 @@ export const PAGES_FR: Record<PageKey, string> = {
   "p.plans.pid.work.could_not_save": "Impossible d'enregistrer",
   "p.plans.pid.work.contour_saved": "Profil enregistré.",
   "p.plans.merge.merge_plans_ppm": "Fusionner des plans — PPM",
-  "p.plans.new.new_case_main_x": "Nouvelle affaire — Main X",
+  "p.plans.new.new_case_main_x": "Nouveau plan — Main X",
   "p.prioritization.could_not_load_the_queue": "Impossible de charger la file",
   "p.prioritization.could_not_load_the_score": "Impossible de charger le score",
   "p.proposals.duplicate_check_failed": "échec de la vérification des doublons",

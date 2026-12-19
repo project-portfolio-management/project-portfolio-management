@@ -324,6 +324,9 @@ export const PAGES_ID: Record<PageKey, string> = {
   "c.PlanForm.date_bad":
     "{field}: isi tahun (2026), bulan (2026-09), atau hari (2026-09-15).",
   "c.PlanForm.lead": "Pemimpin (person:… atau worker:…)",
+  "c.PlanForm.lead_bad":
+    "{field}: isi person: atau worker: dan sebuah id, tanpa spasi.",
+  "c.PlanForm.relation_n": "Hubungan {n}",
   "c.PlanForm.relationships": "Hubungan dengan rencana lain",
   "c.PlanForm.relation": "Hubungan",
   "c.PlanForm.relation_plan": "Id rencana lain",
@@ -3341,7 +3344,7 @@ export const PAGES_ID: Record<PageKey, string> = {
     "Nilai yang diperoleh tidak dapat dimuat",
   "p.plans.pid.earned_value.could_not_save": "Tidak dapat menyimpan",
   "p.plans.pid.earned_value.could_not_record": "Tidak dapat mencatat",
-  "p.plans.pid.edit.edit_case_main_x": "Ubah kasus — Main X",
+  "p.plans.pid.edit.edit_case_main_x": "Ubah rencana — Main X",
   "p.plans.pid.flow.could_not_load_flow_data": "Data alur tidak dapat dimuat.",
   "p.plans.pid.handover.handover_is_about_people_so":
     "Serah terima menyangkut orang, sehingga memerlukan izin untuk mengelola orang.",
@@ -3403,7 +3406,7 @@ export const PAGES_ID: Record<PageKey, string> = {
   "p.plans.pid.work.could_not_save": "Tidak dapat menyimpan",
   "p.plans.pid.work.contour_saved": "Kontur disimpan.",
   "p.plans.merge.merge_plans_ppm": "Gabungkan rencana — PPM",
-  "p.plans.new.new_case_main_x": "Kasus baru — Main X",
+  "p.plans.new.new_case_main_x": "Rencana baru — Main X",
   "p.prioritization.could_not_load_the_queue": "Antrean tidak dapat dimuat",
   "p.prioritization.could_not_load_the_score": "Skor tidak dapat dimuat",
   "p.proposals.duplicate_check_failed": "pemeriksaan duplikat gagal",

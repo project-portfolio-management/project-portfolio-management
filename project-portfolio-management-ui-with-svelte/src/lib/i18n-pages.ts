@@ -327,6 +327,9 @@ export const PAGES_EN = {
   "c.PlanForm.date_bad":
     "{field}: give a year (2026), a month (2026-09) or a day (2026-09-15).",
   "c.PlanForm.lead": "Lead (person:… or worker:…)",
+  "c.PlanForm.lead_bad":
+    "{field}: give person: or worker: and an id, with no spaces.",
+  "c.PlanForm.relation_n": "Relationship {n}",
   "c.PlanForm.relationships": "Relationships to other plans",
   "c.PlanForm.relation": "Relationship",
   "c.PlanForm.relation_plan": "Id of the other plan",
@@ -3266,7 +3269,7 @@ export const PAGES_EN = {
     "Could not load earned value",
   "p.plans.pid.earned_value.could_not_save": "Could not save",
   "p.plans.pid.earned_value.could_not_record": "Could not record",
-  "p.plans.pid.edit.edit_case_main_x": "Edit case — Main X",
+  "p.plans.pid.edit.edit_case_main_x": "Edit plan — Main X",
   "p.plans.pid.flow.could_not_load_flow_data": "Could not load flow data.",
   "p.plans.pid.handover.handover_is_about_people_so":
     "Handover is about people, so it needs the permission to manage people.",
@@ -3325,7 +3328,7 @@ export const PAGES_EN = {
   "p.plans.pid.work.could_not_save": "Could not save",
   "p.plans.pid.work.contour_saved": "Contour saved.",
   "p.plans.merge.merge_plans_ppm": "Merge plans — PPM",
-  "p.plans.new.new_case_main_x": "New case — Main X",
+  "p.plans.new.new_case_main_x": "New plan — Main X",
   "p.prioritization.could_not_load_the_queue": "Could not load the queue",
   "p.prioritization.could_not_load_the_score": "Could not load the score",
   "p.proposals.duplicate_check_failed": "duplicate check failed",

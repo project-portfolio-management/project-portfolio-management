@@ -451,4 +451,25 @@ describe("PlanForm dates, lead and relationships (AU-32)", () => {
       target_date: "2026-Q3",
     });
   });
+
+  it("refuses a name as the lead, marks the field, and keeps the focus when a row goes", async () => {
+    const { getByLabelText, getByRole, container, onsubmit } = renderForm({
+      name: "Apollo",
+      relationships: [{ relation: "DependsOn", plan_id: "p1" }],
+    });
+    const lead = getByLabelText("Lead (person:… or worker:…)");
+    await fireEvent.input(lead, { target: { value: "Ada Smith" } });
+    await submit(container);
+    expect(onsubmit).not.toHaveBeenCalled();
+    expect(lead.getAttribute("aria-invalid")).toBe("true");
+    expect(document.activeElement).toBe(lead);
+    const row = getByRole("group", { name: "Relationship 1" });
+    await fireEvent.click(row.querySelector("button")!);
+    expect(document.activeElement).toBe(
+      getByRole("button", { name: "Add a relationship" }),
+    );
+    await fireEvent.input(lead, { target: { value: "worker:7" } });
+    await submit(container);
+    expect(onsubmit).toHaveBeenCalledOnce();
+  });
 });

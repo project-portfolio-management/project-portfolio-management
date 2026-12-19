@@ -1,5 +1,5 @@
 - main:
-  - heading "New case" [level=1]
+  - heading "New plan" [level=1]
   - text: Name
   - textbox "Name" [required]
   - text: Kind
@@ -47,8 +47,8 @@
   - textbox "Tags (comma-separated)"
   - text: Same-as URLs (comma-separated)
   - textbox "Same-as URLs (comma-separated)"
-  - text: /Languages \(comma-separated ISO \d+-1\)/
-  - textbox /Languages \(comma-separated ISO \d+-1\)/
+  - text: Language (one language tag, such as en or cy)
+  - textbox "Language (one language tag, such as en or cy)"
   - group "Identifiers":
     - text: ""
     - button "+ Add identifier"

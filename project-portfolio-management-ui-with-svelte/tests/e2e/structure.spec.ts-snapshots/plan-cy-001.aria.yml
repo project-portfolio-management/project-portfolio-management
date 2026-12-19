@@ -3,6 +3,22 @@
   - paragraph:
     - link "Llywodraethu":
       - /url: /cy-001/plans/11111111-1111-4111-8111-111111111111/governance
+    - link "Nodau":
+      - /url: /cy-001/plans/11111111-1111-4111-8111-111111111111/goals
+    - link "Meysydd personol":
+      - /url: /cy-001/plans/11111111-1111-4111-8111-111111111111/fields
+    - link "Pwy sy'n gallu ei weld":
+      - /url: /cy-001/plans/11111111-1111-4111-8111-111111111111/access
+    - link "Hyder cyflawni":
+      - /url: /cy-001/plans/11111111-1111-4111-8111-111111111111/confidence
+    - link "Pyrth a statws rhaglen":
+      - /url: /cy-001/plans/11111111-1111-4111-8111-111111111111/programme
+    - link "Diweddariadau statws a'u tystiolaeth":
+      - /url: /cy-001/plans/11111111-1111-4111-8111-111111111111/status
+    - link "Cyfarfodydd, cofnodion a gweithredoedd":
+      - /url: /cy-001/plans/11111111-1111-4111-8111-111111111111/meetings
+    - link "Gwersi a ddysgwyd":
+      - /url: /cy-001/plans/11111111-1111-4111-8111-111111111111/lessons
     - link "Goddefgarwch":
       - /url: /cy-001/plans/11111111-1111-4111-8111-111111111111/tolerances
     - link "Uwchgyfeirio":
@@ -19,6 +35,8 @@
       - /url: /cy-001/plans/11111111-1111-4111-8111-111111111111/links
     - link "Bwrdd":
       - /url: /cy-001/plans/11111111-1111-4111-8111-111111111111/board
+    - link "Cydrannau":
+      - /url: /cy-001/plans/11111111-1111-4111-8111-111111111111/components
     - link "Amserlen":
       - /url: /cy-001/plans/11111111-1111-4111-8111-111111111111/schedule
     - link "Llif":
@@ -61,13 +79,23 @@
       - /url: /cy-001/plans/11111111-1111-4111-8111-111111111111/wbs
     - link "Mewnforio":
       - /url: /cy-001/plans/11111111-1111-4111-8111-111111111111/import
+    - link "Newidiadau'r templed":
+      - /url: /cy-001/plans/11111111-1111-4111-8111-111111111111/template
+    - link "Allforio i Microsoft Project":
+      - /url: /cy-001/plans/11111111-1111-4111-8111-111111111111/export
+    - link "Map ffordd y cynnyrch":
+      - /url: /cy-001/plans/11111111-1111-4111-8111-111111111111/roadmap
+    - link "Teulu cynhyrchion":
+      - /url: /cy-001/plans/11111111-1111-4111-8111-111111111111/family
     - link "Costau":
       - /url: /cy-001/plans/11111111-1111-4111-8111-111111111111/costs
-  - strong: "Math o achos:"
-  - text: Project
+    - 'link "Buddion: dosbarthiad a dilysu"':
+      - /url: /cy-001/plans/11111111-1111-4111-8111-111111111111/benefits
+  - strong: "Math:"
+  - text: Prosiect
   - strong: "Statws:"
-  - text: Active
-  - strong: "Rhif achos:"
+  - text: Gweithredol
+  - strong: "Cod:"
   - code: /WEB-\d+/
   - strong: "Allweddeiriau:"
   - text: platform
@@ -75,5 +103,11 @@
   - code: /[0-9a-fA-F-]+/
   - link "Golygu":
     - /url: /cy-001/plans/11111111-1111-4111-8111-111111111111/edit
+  - link "Offer ar y cynllun hwn":
+    - /url: /cy-001/plans/11111111-1111-4111-8111-111111111111/modules
+  - link "Cynfasau ar y cynllun hwn":
+    - /url: /cy-001/plans/11111111-1111-4111-8111-111111111111/canvases
+  - link "Cadw fel templed":
+    - /url: /cy-001/plans/11111111-1111-4111-8111-111111111111/save-as-template
   - button "Gwirio dyblygiadau"
   - button "Dileu"

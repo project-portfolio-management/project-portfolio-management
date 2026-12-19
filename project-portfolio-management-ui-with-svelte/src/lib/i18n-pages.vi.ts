@@ -323,6 +323,9 @@ export const PAGES_VI: Record<PageKey, string> = {
   "c.PlanForm.date_bad":
     "{field}: hãy nhập một năm (2026), một tháng (2026-09) hoặc một ngày (2026-09-15).",
   "c.PlanForm.lead": "Người phụ trách (person:… hoặc worker:…)",
+  "c.PlanForm.lead_bad":
+    "{field}: hãy nhập person: hoặc worker: và một id, không có dấu cách.",
+  "c.PlanForm.relation_n": "Quan hệ {n}",
   "c.PlanForm.relationships": "Quan hệ với các kế hoạch khác",
   "c.PlanForm.relation": "Quan hệ",
   "c.PlanForm.relation_plan": "Id của kế hoạch kia",
@@ -3340,7 +3343,7 @@ export const PAGES_VI: Record<PageKey, string> = {
     "Không thể tải giá trị thu được",
   "p.plans.pid.earned_value.could_not_save": "Không thể lưu",
   "p.plans.pid.earned_value.could_not_record": "Không thể ghi nhận",
-  "p.plans.pid.edit.edit_case_main_x": "Sửa hồ sơ — Main X",
+  "p.plans.pid.edit.edit_case_main_x": "Sửa kế hoạch — Main X",
   "p.plans.pid.flow.could_not_load_flow_data": "Không thể tải dữ liệu luồng.",
   "p.plans.pid.handover.handover_is_about_people_so":
     "Bàn giao liên quan đến con người nên cần quyền quản lý nhân sự.",
@@ -3401,7 +3404,7 @@ export const PAGES_VI: Record<PageKey, string> = {
   "p.plans.pid.work.could_not_save": "Không thể lưu",
   "p.plans.pid.work.contour_saved": "Đã lưu đường phân bổ.",
   "p.plans.merge.merge_plans_ppm": "Gộp kế hoạch — PPM",
-  "p.plans.new.new_case_main_x": "Hồ sơ mới — Main X",
+  "p.plans.new.new_case_main_x": "Kế hoạch mới — Main X",
   "p.prioritization.could_not_load_the_queue": "Không thể tải hàng đợi",
   "p.prioritization.could_not_load_the_score": "Không thể tải điểm số",
   "p.proposals.duplicate_check_failed": "kiểm tra trùng lặp không thành công",

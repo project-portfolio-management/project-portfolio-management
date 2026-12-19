@@ -322,6 +322,9 @@ export const PAGES_JA: Record<PageKey, string> = {
   "c.PlanForm.date_bad":
     "{field}：年（2026）、月（2026-09）、日（2026-09-15）のいずれかを入力してください。",
   "c.PlanForm.lead": "責任者（person:… または worker:…）",
+  "c.PlanForm.lead_bad":
+    "{field}：person: または worker: と id を、空白なしで入力してください。",
+  "c.PlanForm.relation_n": "関係 {n}",
   "c.PlanForm.relationships": "他の計画との関係",
   "c.PlanForm.relation": "関係",
   "c.PlanForm.relation_plan": "相手の計画のid",
@@ -3310,7 +3313,7 @@ export const PAGES_JA: Record<PageKey, string> = {
     "アーンドバリューを読み込めませんでした",
   "p.plans.pid.earned_value.could_not_save": "保存できませんでした",
   "p.plans.pid.earned_value.could_not_record": "記録できませんでした",
-  "p.plans.pid.edit.edit_case_main_x": "Main X のケースを編集",
+  "p.plans.pid.edit.edit_case_main_x": "計画の編集 — Main X",
   "p.plans.pid.flow.could_not_load_flow_data":
     "フローデータを読み込めませんでした。",
   "p.plans.pid.handover.handover_is_about_people_so":
@@ -3376,7 +3379,7 @@ export const PAGES_JA: Record<PageKey, string> = {
   "p.plans.pid.work.could_not_save": "保存できませんでした",
   "p.plans.pid.work.contour_saved": "輪郭を保存しました。",
   "p.plans.merge.merge_plans_ppm": "計画の統合 — PPM",
-  "p.plans.new.new_case_main_x": "Main X の新しいケース",
+  "p.plans.new.new_case_main_x": "新しい計画 — Main X",
   "p.prioritization.could_not_load_the_queue": "キューを読み込めませんでした",
   "p.prioritization.could_not_load_the_score": "スコアを読み込めませんでした",
   "p.proposals.duplicate_check_failed": "重複チェックに失敗しました",

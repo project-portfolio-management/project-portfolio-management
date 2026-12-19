@@ -316,6 +316,9 @@ export const PAGES_KO: Record<PageKey, string> = {
   "c.PlanForm.date_bad":
     "{field}: 연도(2026), 월(2026-09) 또는 일(2026-09-15)을 입력하세요.",
   "c.PlanForm.lead": "책임자 (person:… 또는 worker:…)",
+  "c.PlanForm.lead_bad":
+    "{field}: person: 또는 worker: 와 id를 공백 없이 입력하세요.",
+  "c.PlanForm.relation_n": "관계 {n}",
   "c.PlanForm.relationships": "다른 계획과의 관계",
   "c.PlanForm.relation": "관계",
   "c.PlanForm.relation_plan": "다른 계획의 id",
@@ -3260,7 +3263,7 @@ export const PAGES_KO: Record<PageKey, string> = {
     "획득가치를 불러오지 못했습니다",
   "p.plans.pid.earned_value.could_not_save": "저장하지 못했습니다",
   "p.plans.pid.earned_value.could_not_record": "기록하지 못했습니다",
-  "p.plans.pid.edit.edit_case_main_x": "사례 편집 — 메인 X",
+  "p.plans.pid.edit.edit_case_main_x": "계획 편집 — Main X",
   "p.plans.pid.flow.could_not_load_flow_data":
     "흐름 데이터를 불러오지 못했습니다.",
   "p.plans.pid.handover.handover_is_about_people_so":
@@ -3323,7 +3326,7 @@ export const PAGES_KO: Record<PageKey, string> = {
   "p.plans.pid.work.could_not_save": "저장하지 못했습니다",
   "p.plans.pid.work.contour_saved": "윤곽을 저장했습니다.",
   "p.plans.merge.merge_plans_ppm": "계획 병합 — PPM",
-  "p.plans.new.new_case_main_x": "새 사례 — 메인 X",
+  "p.plans.new.new_case_main_x": "새 계획 — Main X",
   "p.prioritization.could_not_load_the_queue": "대기열을 불러오지 못했습니다",
   "p.prioritization.could_not_load_the_score": "점수를 불러오지 못했습니다",
   "p.proposals.duplicate_check_failed": "중복 확인에 실패했습니다",

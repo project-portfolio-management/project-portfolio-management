@@ -75,10 +75,7 @@ test.beforeEach(async ({ page }) => {
 });
 
 // Pins: the list route fetches and shows the seeded plan. Heading text is
-// "Plans" (`list.title`) — the i18n catalogue still carries a handful of
-// unrelated "case"/"work item" leftovers from the copy-adapt source
-// (`nav.cases`, `list.loadFailed: "Failed to load cases"`, …), but none of
-// those keys are rendered by these routes.
+// "Plans" (`list.title`).
 //
 // The plan name is the row header of the DataGrid table (it links to the plan).
 test("list page renders the seeded plan", async ({ page }) => {
@@ -89,12 +86,11 @@ test("list page renders the seeded plan", async ({ page }) => {
   ).toBeVisible();
 });
 
-// Pins: the create route renders the empty form. Heading text is "New
-// case" (`new.title`) — a real, if oddly-worded, i18n value; not a typo
-// in this test.
+// Pins: the create route renders the empty form. Heading text is
+// `new.title`.
 test("new page shows the create form", async ({ page }) => {
   await page.goto("/plans/new");
-  await expect(page.getByRole("heading", { name: /New case/ })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /New plan/ })).toBeVisible();
 });
 
 // Pins: the detail route fetches the plan and shows its name.
@@ -110,10 +106,10 @@ test("detail page renders the fetched plan", async ({ page }) => {
 });
 
 // Pins: the edit route loads the plan and renders the edit form. Heading
-// text is "Edit case" (`edit.title`) — see the `new.title` note above.
+// text is `edit.title`.
 test("edit page renders the edit form", async ({ page }) => {
   await page.goto(`/plans/${PID}/edit`);
-  await expect(page.getByRole("heading", { name: /Edit case/ })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /Edit plan/ })).toBeVisible();
 });
 
 // Pins RE-43: the form sends the plan's tag, and a plan a colleague changed meanwhile is not written over.

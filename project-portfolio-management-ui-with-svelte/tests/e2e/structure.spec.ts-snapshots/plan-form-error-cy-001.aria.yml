@@ -1,9 +1,9 @@
 - main:
-  - heading "Achos newydd" [level=1]
+  - heading "Cynllun newydd" [level=1]
   - text: Enw
   - textbox "Enw" [required]
-  - text: Math o achos
-  - combobox "Math o achos":
+  - text: Math
+  - combobox "Math":
     - option "—" [selected]
     - option "Portffolio"
     - option "Prosiect"
@@ -22,8 +22,8 @@
     - option "Wedi'i ohirio"
     - option "Wedi'i gwblhau"
     - option "Wedi'i ganslo"
-  - text: Rhif achos
-  - textbox "Rhif achos":
+  - text: Cod
+  - textbox "Cod":
     - /placeholder: PROJ-2026
   - text: Cynllun rhiant (pid)
   - textbox "Cynllun rhiant (pid)":
@@ -34,21 +34,21 @@
   - textbox "Dyddiad targed"
   - text: /Gall dyddiad fod yn flwyddyn \(\d+\), yn fis \(\d+-\d+\) neu yn ddiwrnod \(\d+-\d+-\d+\)\. Arweinydd \(person:… neu worker:…\)/
   - textbox "Arweinydd (person:… neu worker:…)"
-  - text: ID asiantaeth
-  - textbox "ID asiantaeth":
+  - text: ID y sefydliad perchennog
+  - textbox "ID y sefydliad perchennog":
     - /placeholder: sefydliad:…
-  - text: Enw asiantaeth
-  - textbox "Enw asiantaeth"
+  - text: Enw'r sefydliad perchennog
+  - textbox "Enw'r sefydliad perchennog"
   - text: Teitlau eraill (wedi'u gwahanu gan goma)
   - textbox "Teitlau eraill (wedi'u gwahanu gan goma)"
   - text: Allweddeiriau (wedi'u gwahanu gan goma)
   - textbox "Allweddeiriau (wedi'u gwahanu gan goma)"
-  - text: Pynciau (wedi'u gwahanu gan goma)
-  - textbox "Pynciau (wedi'u gwahanu gan goma)"
+  - text: Tagiau (wedi'u gwahanu gan goma)
+  - textbox "Tagiau (wedi'u gwahanu gan goma)"
   - text: URLau yr un â (wedi'u gwahanu gan goma)
   - textbox "URLau yr un â (wedi'u gwahanu gan goma)"
-  - text: /Ieithoedd \(ISO \d+-1 wedi'u gwahanu gan goma\)/
-  - textbox /Ieithoedd \(ISO \d+-1 wedi'u gwahanu gan goma\)/
+  - text: Iaith (un tag iaith, megis en neu cy)
+  - textbox "Iaith (un tag iaith, megis en neu cy)"
   - group "Dynodyddion":
     - text: ""
     - button "+ Ychwanegu dynodydd"

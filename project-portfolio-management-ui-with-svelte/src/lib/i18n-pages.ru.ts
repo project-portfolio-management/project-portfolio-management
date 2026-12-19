@@ -326,6 +326,9 @@ export const PAGES_RU: Record<PageKey, string> &
   "c.PlanForm.date_bad":
     "{field}: укажите год (2026), месяц (2026-09) или день (2026-09-15).",
   "c.PlanForm.lead": "Руководитель (person:… или worker:…)",
+  "c.PlanForm.lead_bad":
+    "{field}: укажите person: или worker: и id без пробелов.",
+  "c.PlanForm.relation_n": "Связь {n}",
   "c.PlanForm.relationships": "Связи с другими планами",
   "c.PlanForm.relation": "Связь",
   "c.PlanForm.relation_plan": "Id другого плана",
@@ -3415,7 +3418,7 @@ export const PAGES_RU: Record<PageKey, string> &
     "Не удалось загрузить освоенный объём",
   "p.plans.pid.earned_value.could_not_save": "Не удалось сохранить",
   "p.plans.pid.earned_value.could_not_record": "Не удалось записать",
-  "p.plans.pid.edit.edit_case_main_x": "Изменение обоснования — Main X",
+  "p.plans.pid.edit.edit_case_main_x": "Изменить план — Main X",
   "p.plans.pid.flow.could_not_load_flow_data":
     "Не удалось загрузить данные потока.",
   "p.plans.pid.handover.handover_is_about_people_so":
@@ -3478,7 +3481,7 @@ export const PAGES_RU: Record<PageKey, string> &
   "p.plans.pid.work.could_not_save": "Не удалось сохранить",
   "p.plans.pid.work.contour_saved": "Профиль сохранён.",
   "p.plans.merge.merge_plans_ppm": "Объединение планов — PPM",
-  "p.plans.new.new_case_main_x": "Новое обоснование — Main X",
+  "p.plans.new.new_case_main_x": "Новый план — Main X",
   "p.prioritization.could_not_load_the_queue": "Не удалось загрузить очередь",
   "p.prioritization.could_not_load_the_score": "Не удалось загрузить оценку",
   "p.proposals.duplicate_check_failed": "не удалось проверить на дубликаты",

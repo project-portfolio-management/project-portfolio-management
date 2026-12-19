@@ -325,6 +325,9 @@ export const PAGES_CY: Record<PageKey, string> = {
   "c.PlanForm.date_bad":
     "{field}: rhowch flwyddyn (2026), mis (2026-09) neu ddiwrnod (2026-09-15).",
   "c.PlanForm.lead": "Arweinydd (person:… neu worker:…)",
+  "c.PlanForm.lead_bad":
+    "{field}: rhowch person: neu worker: ac id, heb fylchau.",
+  "c.PlanForm.relation_n": "Perthynas {n}",
   "c.PlanForm.relationships": "Perthnasoedd â chynlluniau eraill",
   "c.PlanForm.relation": "Perthynas",
   "c.PlanForm.relation_plan": "Id y cynllun arall",
@@ -3352,7 +3355,7 @@ export const PAGES_CY: Record<PageKey, string> = {
     "Methu llwytho gwerth enilledig",
   "p.plans.pid.earned_value.could_not_save": "Methu cadw",
   "p.plans.pid.earned_value.could_not_record": "Methu cofnodi",
-  "p.plans.pid.edit.edit_case_main_x": "Golygu achos — Main X",
+  "p.plans.pid.edit.edit_case_main_x": "Golygu'r cynllun — Main X",
   "p.plans.pid.flow.could_not_load_flow_data": "Methu llwytho data llif.",
   "p.plans.pid.handover.handover_is_about_people_so":
     "Mae trosglwyddo'n ymwneud â phobl, felly mae angen y caniatâd i reoli pobl.",
@@ -3412,7 +3415,7 @@ export const PAGES_CY: Record<PageKey, string> = {
   "p.plans.pid.work.could_not_save": "Methu cadw",
   "p.plans.pid.work.contour_saved": "Cadwyd y cyfuchlin.",
   "p.plans.merge.merge_plans_ppm": "Uno cynlluniau — PPM",
-  "p.plans.new.new_case_main_x": "Achos newydd — Main X",
+  "p.plans.new.new_case_main_x": "Cynllun newydd — Main X",
   "p.prioritization.could_not_load_the_queue": "Methu llwytho'r ciw",
   "p.prioritization.could_not_load_the_score": "Methu llwytho'r sgôr",
   "p.proposals.duplicate_check_failed": "methodd y gwiriad dyblygu",

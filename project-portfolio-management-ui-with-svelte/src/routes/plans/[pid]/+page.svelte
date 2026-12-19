@@ -16,6 +16,7 @@
   import { PlanRepository } from "#lib/api/plans.js";
   import type { ScoredRef, Plan } from "#lib/api/types.js";
   import { t, localeHref } from "#lib/i18n.svelte.js";
+  import { enumLabel } from "#lib/enum-labels.js";
   import { formatDecimal } from "#lib/locale-format.js";
   import { PpmClient } from "#lib/api/ppm.js";
   import { visiblePlanLinks } from "#lib/modules.js";
@@ -178,11 +179,13 @@
     {/if}
   </p>
   <div class="surface stack">
-    {#if record.kind}<div><strong>{t("detail.caseType")}</strong> {record.kind}</div>{/if}
+    {#if record.kind}<div><strong>{t("detail.caseType")}</strong> {enumLabel("kind", record.kind)}</div>{/if}
     {#if record.status}
       <div>
         <strong>{t("detail.status")}</strong>
-        {typeof record.status === "string" ? record.status : record.status.Custom}
+        {typeof record.status === "string"
+          ? enumLabel("plan_status", record.status)
+          : record.status.Custom}
       </div>
     {/if}
     {#if record.code}<div><strong>{t("detail.caseNumber")}</strong> <code>{record.code}</code></div>{/if}

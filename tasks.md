@@ -4411,7 +4411,7 @@ AU-2 and AU-28 concern authorization. The repository is public: handle their det
   contain `*`); and whether a full reader must say they mean to remove a lead.
 - [x] **AU-32 (M, UI) — The plan form's missing editors** (dates, lead, relationships; UI spec item 9). Done 2026-12-19, with the parent field's
   label, which read "opened date" in seven of the catalogues and "parent portfolio" in the others. Goals keep their own page. Not built: pickers
-  for the lead, the parent and the plans a relationship names, which take an id.
+  for the lead, the parent and the plans a relationship names, which take an id; a word to a masked reader that a lead is withheld.
 - [x] **AU-33 (S, service) — An edit cannot make the phase payload and column disagree.** Done 2026-12-05
   (uncommitted). An edit racing a phase move is left to AU-2.
 - [ ] **AU-53 (S, owner decision) — A create can name a phase**: it lands in the payload only, with no column value or
@@ -5277,6 +5277,13 @@ code as read.
   read, not run). The pseudonym is stable, so a table that allows one row for each person (a watch, a timesheet week, a responsibility)
   can refuse the second replacement: `409`, nothing changed, and the preview does not say so. **Acceptance:** a test erases a person twice;
   the preview names what would collide; decided which of the two rows stays.
+- [ ] **AU-123 (S, service) — A plan's lead can be any text** (found by the review of AU-32). `lead_ref` has only a length limit, so a name or an
+  e-mail address can be stored there, where an erasure by id does not find it; a component's lead is checked. The form refuses it now; an API
+  client and an import do not. **Acceptance:** a changed lead must be a `person:` or `worker:` reference, as in AU-29 for dates; a stored one
+  that is not stays; the field reference, the import's messages and a test say so.
+- [x] **AU-122 (S, UI) — The plan pages said "case"** (found with AU-32). "New case" and "Edit case" headed them, six languages had "case type",
+  "case number" and "agency", and the form asked for several languages where the service takes one tag. Done 2026-12-19, in all 17 catalogues; the
+  kind and status on a plan's page are translated too. The catalogue's keys keep their old names.
 - [x] **AU-118 (S, service) — How the new derived reads behave with much data** (found by the reviews of OF-4 and OF-8; read, not
   measured). `GET /api/approval-waits` filters `approval_requests` by `status` and `decided_at`, which have no index, and
   `GET /api/milestone-slips` checks linked milestones one at a time. A delete of a plan looks for links by `plan_dependencies.successor_pid`, which has no

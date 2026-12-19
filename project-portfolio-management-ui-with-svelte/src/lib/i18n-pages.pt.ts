@@ -323,6 +323,9 @@ export const PAGES_PT: Record<PageKey, string> = {
   "c.PlanForm.date_bad":
     "{field}: indique um ano (2026), um mês (2026-09) ou um dia (2026-09-15).",
   "c.PlanForm.lead": "Responsável (person:… ou worker:…)",
+  "c.PlanForm.lead_bad":
+    "{field}: indique person: ou worker: e um id, sem espaços.",
+  "c.PlanForm.relation_n": "Relação {n}",
   "c.PlanForm.relationships": "Relações com outros planos",
   "c.PlanForm.relation": "Relação",
   "c.PlanForm.relation_plan": "Id do outro plano",
@@ -3376,7 +3379,7 @@ export const PAGES_PT: Record<PageKey, string> = {
     "Não foi possível carregar o valor agregado",
   "p.plans.pid.earned_value.could_not_save": "Não foi possível salvar",
   "p.plans.pid.earned_value.could_not_record": "Não foi possível registrar",
-  "p.plans.pid.edit.edit_case_main_x": "Editar caso — Main X",
+  "p.plans.pid.edit.edit_case_main_x": "Editar plano — Main X",
   "p.plans.pid.flow.could_not_load_flow_data":
     "Não foi possível carregar os dados de fluxo.",
   "p.plans.pid.handover.handover_is_about_people_so":
@@ -3444,7 +3447,7 @@ export const PAGES_PT: Record<PageKey, string> = {
   "p.plans.pid.work.could_not_save": "Não foi possível salvar",
   "p.plans.pid.work.contour_saved": "Perfil salvo.",
   "p.plans.merge.merge_plans_ppm": "Unificar planos — PPM",
-  "p.plans.new.new_case_main_x": "Novo caso — Main X",
+  "p.plans.new.new_case_main_x": "Novo plano — Main X",
   "p.prioritization.could_not_load_the_queue":
     "Não foi possível carregar a fila",
   "p.prioritization.could_not_load_the_score":

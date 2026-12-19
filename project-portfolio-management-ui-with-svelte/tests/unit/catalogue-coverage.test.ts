@@ -73,8 +73,8 @@ const SAME_IN_WELSH = new Set([
   "{name} — Main X",
   "{t} — Main X",
   "{v} — Main X",
-  "Edit case — Main X",
-  "New case — Main X",
+  "Edit plan — Main X",
+  "New plan — Main X",
   "Tour · Main X Plans",
 ]);
 const SAME_PREFIX = /^(?:[A-Za-z ]+ — PPM|\{\w+\} — PPM|ROI|SPI|Main X)/;

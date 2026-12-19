@@ -1,5 +1,5 @@
 - main:
-  - heading "Achosion" [level=1]
+  - heading "Cynlluniau" [level=1]
   - paragraph:
     - link "Achos newydd":
       - /url: /cy-001/plans/new
@@ -14,9 +14,9 @@
     - button "CSV"
     - button "TSV"
     - button "Excel"
-  - region "Achosion":
-    - table "Achosion":
-      - caption: Achosion
+  - region "Cynlluniau":
+    - table "Cynlluniau":
+      - caption: Cynlluniau
       - rowgroup:
         - row "Enw ⇅ pid ⇅":
           - columnheader "Enw ⇅":

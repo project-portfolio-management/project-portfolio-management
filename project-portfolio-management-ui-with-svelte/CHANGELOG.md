@@ -9,11 +9,18 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Fixed — a plan is called a plan (AU-122, 2026-12-19)
+
+- The pages to make and to edit a plan were headed "New case" and "Edit case" in every language, and six languages had "case type", "case number" and
+  "agency" for the kind, the code and the owning organisation. The form asked for a comma-separated list of languages, which the service refuses: a
+  plan holds one language tag. The page of a plan showed its kind and status as the service sends them, in English. The translations are
+  machine-written and not reviewed.
+
 ### Added — the plan form's dates, lead and relationships (AU-32, 2026-12-19)
 
 - Start and target date (a year, a month or a day, checked before it is sent), the lead, and rows for the relationships to other plans. A custom
-  relationship keeps its words. The parent field was labelled as an opening date in seven of the catalogues. Goals keep their own page. There is no
-  picker: the lead and the other plans are typed as ids. The translations are machine-written and not reviewed. Not tested with a screen reader.
+  relationship keeps its words. The parent field was labelled as an opening date in seven of the catalogues. Goals keep their own page. A new
+  lead must be a `person:` or `worker:` reference. A refused field is marked and takes the focus. There is no picker: the lead and the other plans are typed as ids. The translations are machine-written and not reviewed. Not tested with a screen reader.
 
 ### Added — confirming access on the access review (AG-7, RE-22, 2026-12-18)
 

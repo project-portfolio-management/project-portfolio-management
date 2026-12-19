@@ -181,9 +181,12 @@
   function addRelationship() {
     relationships = [...relationships, { relation: "RelatedTo", plan_id: "" }];
   }
+  let addLink = $state<HTMLButtonElement>();
   function removeRelationship(i: number) {
     relationships = relationships.filter((_, idx) => idx !== i);
     edited();
+    // The button that had the focus is gone.
+    addLink?.focus();
   }
 
   // A list the operator did not touch is sent as it was: joining and splitting would break a value with a comma.
@@ -238,14 +241,23 @@
       .filter((r) => r.plan_id.length > 0);
   }
 
-  /** The label of a date that was changed to something the service refuses, or null. */
-  function badDate(): string | null {
+  /** The first field that was changed to something the service refuses, or that no erasure could find. */
+  function wrongField(): "start" | "target" | "lead" | null {
     if (startDate !== (backing.start_date ?? "") && !planDate(startDate))
-      return t("c.PlanForm.start");
+      return "start";
     if (targetDate !== (backing.target_date ?? "") && !planDate(targetDate))
-      return t("c.PlanForm.target");
+      return "target";
+    const lead = leadRef.trim();
+    if (
+      leadRef !== (backing.lead_ref ?? "") &&
+      lead !== "" &&
+      !/^(person|worker):\S+$/.test(lead)
+    )
+      return "lead";
     return null;
   }
+  /** The field the last save was refused for, marked until the next one. */
+  let wrong = $state<"start" | "target" | "lead" | null>(null);
 
   /** The identifiers as they are sent: values trimmed, and rows nobody filled in left out. */
   function filledIn(rows: PlanIdentifier[]): PlanIdentifier[] {
@@ -263,9 +275,13 @@
       error = t("form.titleRequired");
       return;
     }
-    const wrong = badDate();
+    wrong = wrongField();
     if (wrong !== null) {
-      error = t("c.PlanForm.date_bad", { field: wrong });
+      error =
+        wrong === "lead"
+          ? t("c.PlanForm.lead_bad", { field: t("c.PlanForm.lead") })
+          : t("c.PlanForm.date_bad", { field: t(`c.PlanForm.${wrong}`) });
+      document.getElementById(`plan-form-${wrong}`)?.focus();
       return;
     }
     submitting = true;
@@ -374,6 +390,8 @@
     <label>
       {t("c.PlanForm.start")}<input
         type="text"
+        id="plan-form-start"
+        aria-invalid={wrong === "start"}
         bind:value={startDate}
         aria-describedby="plan-form-dates"
       />
@@ -381,6 +399,8 @@
     <label>
       {t("c.PlanForm.target")}<input
         type="text"
+        id="plan-form-target"
+        aria-invalid={wrong === "target"}
         bind:value={targetDate}
         aria-describedby="plan-form-dates"
       />
@@ -388,7 +408,9 @@
   </div>
   <small id="plan-form-dates">{t("c.PlanForm.date_hint")}</small>
   <label>
-    {t("c.PlanForm.lead")}<input type="text" bind:value={leadRef} />
+    {t("c.PlanForm.lead")}<input type="text" id="plan-form-lead"
+      aria-invalid={wrong === "lead"}
+      bind:value={leadRef} />
   </label>
   <div class="row">
     <label>
@@ -462,7 +484,11 @@
   <fieldset class="stack">
     <legend>{t("c.PlanForm.relationships")}</legend>
     {#each relationships as link, i (i)}
-      <div class="row">
+      <div
+        class="row"
+        role="group"
+        aria-label={t("c.PlanForm.relation_n", { n: i + 1 })}
+      >
         {#if typeof link.relation === "string"}
           <select bind:value={link.relation} aria-label={t("c.PlanForm.relation")}>
             {#each ALL_RELATION_KINDS as relation (String(relation))}
@@ -470,12 +496,13 @@
             {/each}
           </select>
         {:else}
-          <span>{link.relation.Custom}</span>
+          <span id={`plan-form-link-${i}`}>{link.relation.Custom}</span>
         {/if}
         <input
           type="text"
           bind:value={link.plan_id}
           aria-label={t("c.PlanForm.relation_plan")}
+          aria-describedby={typeof link.relation === "string" ? undefined : `plan-form-link-${i}`}
           placeholder={t("c.PlanForm.relation_plan")}
         />
         <button type="button" onclick={() => removeRelationship(i)}>
@@ -483,7 +510,7 @@
         </button>
       </div>
     {/each}
-    <button type="button" onclick={addRelationship}>
+    <button type="button" bind:this={addLink} onclick={addRelationship}>
       {t("c.PlanForm.add_relation")}
     </button>
   </fieldset>

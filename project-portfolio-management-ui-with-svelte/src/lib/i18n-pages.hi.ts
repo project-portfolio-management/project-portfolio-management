@@ -315,6 +315,9 @@ export const PAGES_HI: Record<PageKey, string> = {
   "c.PlanForm.date_bad":
     "{field}: एक वर्ष (2026), एक महीना (2026-09) या एक दिन (2026-09-15) दें।",
   "c.PlanForm.lead": "प्रमुख (person:… या worker:…)",
+  "c.PlanForm.lead_bad":
+    "{field}: person: या worker: और एक id दें, बिना खाली जगह के।",
+  "c.PlanForm.relation_n": "संबंध {n}",
   "c.PlanForm.relationships": "अन्य योजनाओं से संबंध",
   "c.PlanForm.relation": "संबंध",
   "c.PlanForm.relation_plan": "दूसरी योजना की id",
@@ -3219,7 +3222,7 @@ export const PAGES_HI: Record<PageKey, string> = {
     "अर्जित मूल्य लोड नहीं हो सका",
   "p.plans.pid.earned_value.could_not_save": "सहेजा नहीं जा सका",
   "p.plans.pid.earned_value.could_not_record": "दर्ज नहीं किया जा सका",
-  "p.plans.pid.edit.edit_case_main_x": "मामला संपादित करें — Main X",
+  "p.plans.pid.edit.edit_case_main_x": "योजना संपादित करें — Main X",
   "p.plans.pid.flow.could_not_load_flow_data": "प्रवाह डेटा लोड नहीं हो सका।",
   "p.plans.pid.handover.handover_is_about_people_so":
     "हस्तांतरण लोगों से संबंधित है, इसलिए इसके लिए लोगों को प्रबंधित करने की अनुमति आवश्यक है।",
@@ -3279,7 +3282,7 @@ export const PAGES_HI: Record<PageKey, string> = {
   "p.plans.pid.work.could_not_save": "सहेजा नहीं जा सका",
   "p.plans.pid.work.contour_saved": "कंटूर सहेजा गया।",
   "p.plans.merge.merge_plans_ppm": "योजनाओं का विलय — PPM",
-  "p.plans.new.new_case_main_x": "नया मामला — Main X",
+  "p.plans.new.new_case_main_x": "नई योजना — Main X",
   "p.prioritization.could_not_load_the_queue": "कतार लोड नहीं हो सकी",
   "p.prioritization.could_not_load_the_score": "अंक लोड नहीं हो सके",
   "p.proposals.duplicate_check_failed": "डुप्लिकेट जाँच विफल",

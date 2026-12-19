@@ -318,11 +318,14 @@ export const PAGES_BN: Record<PageKey, string> = {
   "c.PlanForm.date_bad":
     "{field}: একটি বছর (2026), একটি মাস (2026-09) বা একটি দিন (2026-09-15) দিন।",
   "c.PlanForm.lead": "প্রধান (person:… বা worker:…)",
+  "c.PlanForm.lead_bad":
+    "{field}: person: বা worker: এবং একটি id দিন, ফাঁকা জায়গা ছাড়া।",
+  "c.PlanForm.relation_n": "সম্পর্ক {n}",
   "c.PlanForm.relationships": "অন্য পরিকল্পনার সঙ্গে সম্পর্ক",
   "c.PlanForm.relation": "সম্পর্ক",
   "c.PlanForm.relation_plan": "অন্য পরিকল্পনার id",
   "c.PlanForm.add_relation": "একটি সম্পর্ক যোগ করুন",
-  "l.enum.relation.ParentOf": "এর মূল",
+  "l.enum.relation.ParentOf": "এর ঊর্ধ্বতন পরিকল্পনা",
   "l.enum.relation.ChildOf": "এর উপ-পরিকল্পনা",
   "l.enum.relation.DependsOn": "এর উপর নির্ভরশীল",
   "l.enum.relation.BlockedBy": "এর দ্বারা বাধাপ্রাপ্ত",
@@ -3256,7 +3259,7 @@ export const PAGES_BN: Record<PageKey, string> = {
     "অর্জিত মূল্য লোড করা যায়নি",
   "p.plans.pid.earned_value.could_not_save": "সংরক্ষণ করা যায়নি",
   "p.plans.pid.earned_value.could_not_record": "লিপিবদ্ধ করা যায়নি",
-  "p.plans.pid.edit.edit_case_main_x": "কেস সম্পাদনা — Main X",
+  "p.plans.pid.edit.edit_case_main_x": "পরিকল্পনা সম্পাদনা — Main X",
   "p.plans.pid.flow.could_not_load_flow_data": "প্রবাহের তথ্য লোড করা যায়নি।",
   "p.plans.pid.handover.handover_is_about_people_so":
     "হস্তান্তর ব্যক্তিদের বিষয়, তাই এর জন্য ব্যক্তিদের পরিচালনার অনুমতি দরকার।",
@@ -3313,7 +3316,7 @@ export const PAGES_BN: Record<PageKey, string> = {
   "p.plans.pid.work.could_not_save": "সংরক্ষণ করা যায়নি",
   "p.plans.pid.work.contour_saved": "কনটুর সংরক্ষিত হয়েছে।",
   "p.plans.merge.merge_plans_ppm": "পরিকল্পনা একীভূত করুন — PPM",
-  "p.plans.new.new_case_main_x": "নতুন কেস — Main X",
+  "p.plans.new.new_case_main_x": "নতুন পরিকল্পনা — Main X",
   "p.prioritization.could_not_load_the_queue": "সারি লোড করা যায়নি",
   "p.prioritization.could_not_load_the_score": "স্কোর লোড করা যায়নি",
   "p.proposals.duplicate_check_failed": "সদৃশ যাচাই ব্যর্থ হয়েছে",

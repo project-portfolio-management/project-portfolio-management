@@ -327,6 +327,9 @@ export const PAGES_DE: Record<PageKey, string> = {
   "c.PlanForm.date_bad":
     "{field}: Geben Sie ein Jahr (2026), einen Monat (2026-09) oder einen Tag (2026-09-15) an.",
   "c.PlanForm.lead": "Leitung (person:… oder worker:…)",
+  "c.PlanForm.lead_bad":
+    "{field}: Geben Sie person: oder worker: und eine Id ohne Leerzeichen an.",
+  "c.PlanForm.relation_n": "Beziehung {n}",
   "c.PlanForm.relationships": "Beziehungen zu anderen Plänen",
   "c.PlanForm.relation": "Beziehung",
   "c.PlanForm.relation_plan": "Id des anderen Plans",
@@ -3395,7 +3398,7 @@ export const PAGES_DE: Record<PageKey, string> = {
     "Earned Value konnte nicht geladen werden",
   "p.plans.pid.earned_value.could_not_save": "Speichern nicht möglich",
   "p.plans.pid.earned_value.could_not_record": "Erfassen nicht möglich",
-  "p.plans.pid.edit.edit_case_main_x": "Fall bearbeiten — Main X",
+  "p.plans.pid.edit.edit_case_main_x": "Plan bearbeiten — Main X",
   "p.plans.pid.flow.could_not_load_flow_data":
     "Flussdaten konnten nicht geladen werden.",
   "p.plans.pid.handover.handover_is_about_people_so":
@@ -3462,7 +3465,7 @@ export const PAGES_DE: Record<PageKey, string> = {
   "p.plans.pid.work.could_not_save": "Speichern nicht möglich",
   "p.plans.pid.work.contour_saved": "Verlaufsprofil gespeichert.",
   "p.plans.merge.merge_plans_ppm": "Pläne zusammenführen — PPM",
-  "p.plans.new.new_case_main_x": "Neuer Fall — Main X",
+  "p.plans.new.new_case_main_x": "Neuer Plan — Main X",
   "p.prioritization.could_not_load_the_queue":
     "Warteschlange konnte nicht geladen werden",
   "p.prioritization.could_not_load_the_score":

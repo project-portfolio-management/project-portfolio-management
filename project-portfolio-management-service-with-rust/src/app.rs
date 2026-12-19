@@ -322,7 +322,8 @@ impl App {
             axa::logger::init(env!("CARGO_CRATE_NAME"), &ctx.config.logger);
         }
         // SA-R13 rule 3: verify deployment identity before the queue makes its tables, migrations, jobs, relay or routes.
-        // Skip only for `task deployment_rename`, which checks the stored name against `old:` itself.
+        // Skip only for `task deployment_rename`, which checks the stored name against `old:` itself. It uses neither the queue
+        // nor a migration, so neither touches a database whose name it has not seen yet.
         let is_rename = matches!(
             &cli.command,
             Command::Task { name: Some(n), .. } if n == "deployment_rename"
@@ -332,17 +333,20 @@ impl App {
                 .await
                 .map_err(Error::Message)?;
         }
-        Self::connect_queue(&mut ctx).await?;
-        if ctx.config.database.auto_migrate && !matches!(cli.command, Command::Db { .. }) {
+        if !is_rename {
+            Self::connect_queue(&mut ctx).await?;
+        }
+        if ctx.config.database.auto_migrate
+            && !is_rename
+            && !matches!(cli.command, Command::Db { .. })
+        {
             migrations::up(crate::db::for_migrations(&ctx))
                 .await
                 .map_err(migration_error)?;
             // If `auto_migrate` just created the `deployment` table on a fresh database, bind it now.
-            if !is_rename {
-                crate::deployment_id::verify_or_bind(&ctx, deployment_name.as_deref())
-                    .await
-                    .map_err(Error::Message)?;
-            }
+            crate::deployment_id::verify_or_bind(&ctx, deployment_name.as_deref())
+                .await
+                .map_err(Error::Message)?;
         }
         match cli.command {
             // Both are answered above, before anything is connected.

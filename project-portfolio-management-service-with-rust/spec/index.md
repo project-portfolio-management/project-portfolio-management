@@ -737,8 +737,9 @@ Code: `src/wpm_bridge.rs` (rules and the three calls), `src/controllers/capacity
 | POST | `/api/scenarios/{pid}/commit` | Commit; the evaluation snapshot is audited |
 | GET | `/api/scenarios/compare?a=&b=` | Two live evaluations side by side (per-currency deltas) |
 | POST / GET | `/api/objectives` | The OKR registry |
-| GET | `/api/objectives/{pid}/alignment` | Per-objective alignment rollup |
+| GET | `/api/objectives/{pid}/alignment` | Per-objective alignment rollup; a plan that is deleted, or that the caller cannot read, is in neither the items nor `total_weight` |
 | POST / GET | `/api/plans/{pid}/objectives` | Weighted plan↔objective links |
+| PUT | `/api/plans/{pid}/primary-aim` | The plan's one primary aim, `{objective_pid}`: a live objective marked as a strategic aim, else `422` |
 | POST / GET | `/api/plans/{pid}/benefits` | Financial (minor-unit) or non-financial benefit targets |
 | POST | `/api/plans/{pid}/benefits/{b_pid}/realize` | Accumulate realized value; per-currency ROI vs budget actuals |
 

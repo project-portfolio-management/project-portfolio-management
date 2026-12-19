@@ -271,13 +271,16 @@ test("older scores are read when asked for, and a page that fails keeps the rows
     backfilled: false,
   });
   let fail = true;
-  await page.route(`**${scores}*`, (r) => {
+  let release = () => {};
+  let hold: Promise<void> | null = null;
+  await page.route(`**${scores}*`, async (r) => {
     const cursor = new URL(r.request().url()).searchParams.get("cursor");
     if (cursor === null)
       return r.fulfill({
         headers: { link: `<${scores}?cursor=older>; rel="next"` },
         json: { scores: [row(4, "20")], truncated: true },
       });
+    await hold;
     if (fail) return r.fulfill({ status: 500, json: { code: "internal" } });
     return r.fulfill({ json: { scores: [row(2, "01")], truncated: false } });
   });
@@ -292,6 +295,22 @@ test("older scores are read when asked for, and a page that fails keeps the rows
   );
   await expect(form.getByRole("listitem")).toHaveText([/= 4\./]);
   fail = false;
+  // Older rows that arrive after a save belong to the history before it, and are left out.
+  hold = new Promise((done) => {
+    release = done;
+  });
+  const late = page.waitForResponse((r) => r.url().includes("cursor=older"));
+  await more.click();
+  await form.getByLabel("Review date").fill("2026-12-15");
+  await form.getByRole("button", { name: "Save the risk" }).click();
+  await expect(form.getByRole("status")).toHaveText(
+    "The risk “Supplier fails” was saved.",
+  );
+  release();
+  await (await late).finished();
+  hold = null;
+  await expect(more).toBeVisible();
+  await expect(form.getByRole("listitem")).toHaveText([/= 4\./]);
   await more.click();
   await expect(form.getByRole("listitem")).toHaveText([/= 2\./, /= 4\./]);
   await expect(more).toHaveCount(0);

@@ -271,10 +271,6 @@ async fn one_customers_service_refuses_the_others_database() {
             "{args:?}: {said}"
         );
     }
-    assert_eq!(state().await, before);
-    assert_eq!(stored_name(&south).await.as_deref(), Some("south"));
-    runs_as("south", &south, &["db", "migrate"]);
-
     // The rename names the old customer itself, so a slip in the setting cannot take a database over.
     let rename = |old: &str| {
         run_as(
@@ -289,7 +285,10 @@ async fn one_customers_service_refuses_the_others_database() {
         )
     };
     assert!(!rename("north").0);
+    assert_eq!(state().await, before);
     assert_eq!(stored_name(&south).await.as_deref(), Some("south"));
+    runs_as("south", &south, &["db", "migrate"]);
+
     let (ok, said) = rename("south");
     assert!(ok, "{said}");
     runs_as("south-east", &south, HARMLESS_TASK);

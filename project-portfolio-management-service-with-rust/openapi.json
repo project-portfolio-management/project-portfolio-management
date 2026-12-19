@@ -12631,7 +12631,7 @@
     },
     "/api/objectives/{pid}/alignment": {
       "get": {
-        "description": "`GET /api/objectives/{pid}/alignment` — which items serve the objective, with weights and per-kind totals. A plan the caller cannot read is left out of the items and of every total.",
+        "description": "`GET /api/objectives/{pid}/alignment` — which items serve the objective, with weights and per-kind totals. A plan the caller cannot read, or that was deleted, is left out of the items and of every total.",
         "parameters": [
           {
             "in": "path",

@@ -18,6 +18,10 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 19 December
 
+- **Rates and costs are shown to finance access only (SA-5).** The labour cost of a deployment move was answered to everyone who could read the plan, and the audit feeds gave the rates and the task costs in their rows to any signed-in
+  reader who could name the record or look at the newest entries. Both are closed: a move says that its cost is withheld, the feeds leave those rows out, and an auditor without finance access sees the rows without what they hold. **If your rates were
+  confidential, assume that people with plan access could have read them.** A new test asks every read of the API for amounts it stored. It asks each once, mostly without parameters, and not the live stream. Not decided: whether an administrator without finance access may see rates;
+  one still does.
 - **OF-3, step 1 is finished: no path changes a risk's score without a row in its history.** A trigger has written the row since November. A test now finds every statement in the service's source that writes a
   risk, walks each one, and compares the newest row with the score held; a new statement fails the test until it is walked too. It reads statements written out in the source, so it does not see the two whose table name is put
   together while running, a handover and the erasure of a person. They change a risk's owner and never its score, and are not walked; the trigger covers them.

@@ -5420,6 +5420,7 @@ export const PAGES_BN: Record<PageKey, string> = {
   "p.moves.status_approved": "অনুমোদিত",
   "p.moves.status_refused": "প্রত্যাখ্যাত",
   "p.moves.knock": "আরও {n}টি কাজ সরে; শ্রম ব্যয় {cost}",
+  "p.moves.knock_only": "আরও {n}টি কাজ সরে",
   "p.moves.no_cost": "শ্রম ব্যয়ে কোনো পরিবর্তন নেই",
   "p.moves.decision_reason": "সিদ্ধান্তের কারণ",
   "p.moves.approve": "অনুমোদন করুন",

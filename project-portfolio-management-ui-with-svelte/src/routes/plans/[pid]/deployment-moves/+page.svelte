@@ -1,6 +1,6 @@
 <!--
   Deployment moves (`/plans/[pid]/deployment-moves`, EX-5): requests to move a task's start, the knock-on on
-  other tasks and its labour cost, and the approver's decision. Nothing moves until it is approved.
+  other tasks and, for a reader with finance access, its labour cost, and the approver's decision. Nothing moves until it is approved.
 -->
 <script lang="ts">
   import { rowOf } from "#lib/row-of.js";
@@ -54,6 +54,11 @@
   const decide = (mp: string, d: "approve" | "refuse") => run(() => ppm.decideDeploymentMove(pid, mp, d, (why[mp] ?? "").trim()));
   const cost = (c: { currency: string; delta_minor: number }[] | undefined) =>
     c && c.length ? c.map((x) => signedMoney(x.delta_minor, x.currency)).join(", ") : t("p.moves.no_cost");
+  /** What else moves, and what that costs for a reader who may see costs (SA-5). */
+  const knockOn = (m: DeploymentMove) =>
+    data?.cost_available === false
+      ? t("p.moves.knock_only", { n: m.knock_on.length })
+      : t("p.moves.knock", { n: m.knock_on.length, cost: cost(m.knock_on_cost.labour) });
   const title = (taskPid: string) => tasks.find((x) => x.pid === taskPid)?.title ?? taskPid;
   const columns: DataGridColumn[] = $derived([
     { id: "task_pid", header: t("p.moves.col_task"), rowHeader: true, format: (v) => title(String(v)) },
@@ -62,7 +67,7 @@
     { id: "requested_by", header: t("p.moves.col_by"), format: (v) => (v ? String(v) : "") },
     { id: "approver_ref", header: t("p.moves.col_approver") },
     { id: "status", header: t("p.moves.col_status"), format: (v) => tDynamic(`p.moves.status_${v}`), cell: statusCell, cellClass: (c) => ({ approved: "cell-green", refused: "cell-red", requested: "cell-amber" })[String(c.value)] ?? "" },
-    { id: "knock_on", header: t("p.moves.col_knock"), sortable: false, format: (_v, r) => t("p.moves.knock", { n: rowOf<DeploymentMove>(r).knock_on.length, cost: cost(rowOf<DeploymentMove>(r).knock_on_cost.labour) }) },
+    { id: "knock_on", header: t("p.moves.col_knock"), sortable: false, format: (_v, r) => knockOn(rowOf<DeploymentMove>(r)) },
     { id: "pid", header: t("p.moves.col_act"), sortable: false, cell: decideCell },
   ]);
 </script>
@@ -107,7 +112,9 @@
     <p>{t("p.moves.none")}</p>
   {:else}
     <DataTable label={t("p.moves.h1")} {columns} rows={data.moves} rowId={(r) => String(r.pid)} />
-    {#if data.cost_by_requester.length > 0}
+    {#if data.cost_available === false}
+      <p class="muted">{t("l.whatif_view.cost_impact_is_finance_data")}</p>
+    {:else if data.cost_by_requester.length > 0}
       <h2>{t("p.moves.by_requester_h2")}</h2>
       <ul>
         {#each data.cost_by_requester as r (r.requested_by)}

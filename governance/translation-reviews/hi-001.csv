@@ -4832,6 +4832,7 @@ p.moves.status_requested,waiting for the approver,अनुमोदक की �
 p.moves.status_approved,approved,स्वीकृत,,,
 p.moves.status_refused,refused,अस्वीकृत,,,
 p.moves.knock,{n} other tasks move; labour cost {cost},{n} अन्य कार्य खिसकते हैं; श्रम लागत {cost},,,
+p.moves.knock_only,{n} other tasks move,{n} अन्य कार्य खिसकते हैं,,,
 p.moves.no_cost,no labour cost change,श्रम लागत में कोई बदलाव नहीं,,,
 p.moves.decision_reason,Reason for the decision,निर्णय का कारण,,,
 p.moves.approve,Approve,स्वीकृत करें,,,

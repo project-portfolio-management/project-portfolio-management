@@ -5695,6 +5695,7 @@ export const PAGES_DE: Record<PageKey, string> = {
   "p.moves.status_refused": "abgelehnt",
   "p.moves.knock":
     "{n} andere Aufgaben verschieben sich; Personalkosten {cost}",
+  "p.moves.knock_only": "{n} andere Aufgaben verschieben sich",
   "p.moves.no_cost": "keine Änderung der Personalkosten",
   "p.moves.decision_reason": "Grund für die Entscheidung",
   "p.moves.approve": "Genehmigen",

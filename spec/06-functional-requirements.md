@@ -853,7 +853,11 @@ across currencies.
   later rate change never rewrites an actual. **Finance gate:** every
   route is admitted only for `access=admin` or `finance=cost_rates`
   (or authentication off); anyone else gets `404`, and no rate or cost
-  appears in any other response. Earned value can take actual cost from
+  appears in any other response: the knock-on cost of a deployment move and
+  the what-if preview's say `no_finance_access`, the audit feeds leave out
+  the rows about rates and costs, and an auditor's trail and evidence pack
+  keep those rows with what they hold withheld. A test stores amounts of its
+  own and asks every `GET` for them (SA-5). Earned value can take actual cost from
   recorded labour (PJ-2 follow-up).
 - **FR-42 Hammock activities (PJ-7).** `POST …/tasks/{t_pid}/hammock`
   turns a task into a hammock (or back); `POST …/hammocks/{h_pid}/links`

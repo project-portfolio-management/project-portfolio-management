@@ -5131,6 +5131,7 @@ export const PAGES_ZH: Record<PageKey, string> = {
   "p.moves.status_approved": "已批准",
   "p.moves.status_refused": "已拒绝",
   "p.moves.knock": "另有 {n} 项任务随之调整；人工成本 {cost}",
+  "p.moves.knock_only": "另有 {n} 项任务随之调整",
   "p.moves.no_cost": "人工成本无变化",
   "p.moves.decision_reason": "决定理由",
   "p.moves.approve": "批准",

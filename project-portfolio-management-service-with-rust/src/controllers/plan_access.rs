@@ -561,12 +561,17 @@ impl HiddenScope {
                 .any(|word| Uuid::parse_str(word).is_ok_and(|pid| self.tasks.contains(&pid)))
     }
 
-    /// The audit rows the caller may see: none about, or naming, anything in a hidden plan.
+    /// The audit rows the caller may see: none about, or naming, anything in a hidden plan, and none about rates and
+    /// costs without finance access (SA-5).
     pub(crate) async fn visible_audit(
         &self,
         ctx: &AppContext,
-        rows: Vec<crate::models::_entities::audit_logs::Model>,
+        caller: &MaybeAuthUser,
+        mut rows: Vec<crate::models::_entities::audit_logs::Model>,
     ) -> Result<Vec<crate::models::_entities::audit_logs::Model>> {
+        if !super::cost_rates::may_see_rates(caller) {
+            rows.retain(|row| !super::cost_rates::is_cost_audit(row));
+        }
         if self.is_empty() {
             return Ok(rows);
         }

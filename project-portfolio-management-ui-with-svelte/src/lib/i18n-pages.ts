@@ -5472,6 +5472,7 @@ export const PAGES_EN = {
   "p.moves.status_approved": "approved",
   "p.moves.status_refused": "refused",
   "p.moves.knock": "{n} other tasks move; labour cost {cost}",
+  "p.moves.knock_only": "{n} other tasks move",
   "p.moves.no_cost": "no labour cost change",
   "p.moves.decision_reason": "Reason for the decision",
   "p.moves.approve": "Approve",

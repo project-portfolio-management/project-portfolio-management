@@ -5354,6 +5354,7 @@ export const PAGES_HI: Record<PageKey, string> = {
   "p.moves.status_approved": "स्वीकृत",
   "p.moves.status_refused": "अस्वीकृत",
   "p.moves.knock": "{n} अन्य कार्य खिसकते हैं; श्रम लागत {cost}",
+  "p.moves.knock_only": "{n} अन्य कार्य खिसकते हैं",
   "p.moves.no_cost": "श्रम लागत में कोई बदलाव नहीं",
   "p.moves.decision_reason": "निर्णय का कारण",
   "p.moves.approve": "स्वीकृत करें",

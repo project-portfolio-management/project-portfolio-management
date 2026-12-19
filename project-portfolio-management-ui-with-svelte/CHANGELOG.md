@@ -9,6 +9,11 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Fixed — the deployment moves page says when costs are withheld (SA-5, 2026-12-19)
+
+- The service no longer sends the knock-on cost to a reader without finance access. The page shows how many tasks move and says that the
+  cost is finance data, where it would have said "no labour cost change". The new sentence is machine-written in the other languages.
+
 ### Fixed — a plan is called a plan (AU-122, 2026-12-19)
 
 - The pages to make and to edit a plan were headed "New case" and "Edit case" in every language, and six languages had "case type", "case number" and

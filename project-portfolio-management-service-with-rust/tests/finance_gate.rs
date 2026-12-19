@@ -236,3 +236,147 @@ async fn rates_labour_cost_and_publishing_follow_the_policy() {
     })
     .await;
 }
+
+/// Sends one request as `who` and gives back the JSON of a success.
+async fn call(
+    rb: axum_test::TestRequest,
+    who: &(axum::http::HeaderName, axum::http::HeaderValue),
+) -> Value {
+    let r = rb.add_header(who.0.clone(), who.1.clone()).await;
+    r.assert_status_ok();
+    serde_json::from_str(&r.text()).unwrap_or(Value::Null)
+}
+
+/// Whether `text` holds one of `amounts` as a whole number or a quoted cell, so that a piece of an id or of a time is
+/// not taken for one.
+fn holds(text: &str, amounts: &[i64]) -> bool {
+    text.split(|c: char| c.is_whitespace() || "[]{}()<>:;,=\"'\\".contains(c))
+        .any(|word| word.parse::<i64>().is_ok_and(|n| amounts.contains(&n)))
+}
+
+/// SA-5: the census of the reads that give out a rate, or a cost worked out from one. Amounts no other figure has are stored, and every
+/// mounted `GET` is asked twice: the finance area sees them on exactly the routes named here, and a caller with
+/// every other right on the plan sees them on none.
+#[tokio::test]
+#[ignore = "requires PostgreSQL (DB_URL); run with `cargo test --test main finance_gate:: -- --ignored`"]
+async fn rates_and_costs_are_read_with_finance_access_only() {
+    const WHO: &str = "person:00000000-0000-4000-8000-0000000000d1";
+    const RATE: i64 = 987_653;
+    const LATER: i64 = 1_357_913;
+    const FIXED: i64 = 876_541;
+    const GIVES_COSTS: &[&str] = &[
+        "/api/auditor/evidence-pack",
+        "/api/auditor/trail",
+        "/api/cost-rate-tables",
+        "/api/cost-rates/lookup",
+        "/api/plans/audit/recent",
+        "/api/plans/{pid}/audit",
+        "/api/plans/{pid}/cost-plan",
+        "/api/plans/{pid}/deployment-moves",
+        "/api/plans/{pid}/labour-costs",
+        "/api/plans/{pid}/tasks/{t_pid}/costs",
+    ];
+    axa_test::own_process!();
+    let (keys, kid) = keys_and_kid();
+    // SAFETY: `own_process!` runs this test alone in its process, so nothing races the process-wide verifier.
+    unsafe {
+        std::env::set_var("PROJECT_PORTFOLIO_MANAGEMENT_PASETO_KEYS", keys.to_string());
+        std::env::set_var("PROJECT_PORTFOLIO_MANAGEMENT_REQUIRE_AUTH", "1");
+        // Every writer may do everything the policy decides, the auditor's reads too: only the service's own rule is left.
+        std::env::set_var(
+            "PROJECT_PORTFOLIO_MANAGEMENT_ABAC_POLICY",
+            json!({ "rules": [{ "effect": "allow", "actions": ["*"], "when": { "access": ["write"] } }] }).to_string(),
+        );
+    }
+    let writer = bearer(&kid, "writer", &[("access", "write")]);
+    let fin = bearer(
+        &kid,
+        "fin",
+        &[("access", "write"), ("finance", "cost_rates")],
+    );
+    request::<App, _, _>(|request, _ctx| async move {
+        let pid = |v: &Value| v["pid"].as_str().expect("pid").to_string();
+        let hub = pid(&call(request.post("/api/plans").json(&json!({ "kind": "Program", "name": "Platform" })), &writer).await);
+        call(request.put(&format!("/api/plans/{hub}/delivery-model")).json(&json!({ "delivery_model": "central_platform_local_deployment" })), &writer).await;
+        let plan = pid(&call(request.post("/api/plans").json(&json!({ "kind": "Project", "name": "Site", "parent_ref": hub })), &writer).await);
+        let own = format!("/api/plans/{plan}");
+        let task = pid(&call(request.post(&format!("{own}/tasks")).json(&json!({ "title": "Go-live", "start_date": "2026-10-05", "duration_days": 1, "assignee_ref": WHO })), &writer).await);
+        call(request.put(&format!("{own}/tasks/{task}/assignment")).json(&json!({ "units_percent": 100 })), &writer).await;
+        call(request.post(&format!("{own}/time-entries")).json(&json!({ "task_pid": task, "actor_ref": WHO, "spent_on": "2026-10-05", "minutes": 60, "category": "work" })), &writer).await;
+        let table = pid(&call(request.post("/api/cost-rate-tables").json(&json!({ "name": "standard", "person_ref": WHO, "currency": "GBP" })), &fin).await);
+        for (from, rate) in [("2026-01-01", RATE), ("2026-10-12", LATER)] {
+            call(request.post(&format!("/api/cost-rate-tables/{table}/rates")).json(&json!({ "effective_from": from, "per_hour_minor": rate })), &fin).await;
+        }
+        call(request.post(&format!("{own}/tasks/{task}/costs")).json(&json!({ "kind": "fixed", "description": "Crane", "amount_minor": FIXED, "currency": "GBP", "accrual": "start" })), &fin).await;
+        call(request.post(&format!("{own}/labour-costs/record")), &fin).await;
+        // A move past the new rate changes what the day costs. Neither the one who asks nor the approver is told.
+        let ask = json!({ "task_pid": task, "new_start": "2026-10-12", "reason": "The supplier needs another week", "approver_ref": "role:board" });
+        let moved = call(request.post(&format!("{own}/deployment-moves")).json(&ask), &writer).await;
+        let withheld = json!({ "available": false, "reason": "no_finance_access" });
+        assert_eq!(moved["knock_on_cost"], withheld);
+        let board = bearer(&kid, "board", &[("access", "write"), ("role", "board")]);
+        let decision = json!({ "decision": "refuse", "reason": "The audit needs the first date" });
+        let decided = call(request.post(&format!("{own}/deployment-moves/{}/decision", pid(&moved))).json(&decision), &board).await;
+        assert_eq!(decided["knock_on_cost"], withheld);
+        let moves = call(request.get(&format!("{own}/deployment-moves")), &writer).await;
+        assert_eq!((&moves["cost_available"], &moves["cost_by_requester"][0]["knock_on_labour"]), (&json!(false), &json!([])));
+        let moves = call(request.get(&format!("{own}/deployment-moves")), &fin).await;
+        assert_eq!(moves["cost_by_requester"][0]["knock_on_labour"][0]["delta_minor"], 8 * (LATER - RATE));
+
+        // What the figures above come to: a rate, a day of it, the difference the move makes, and the totals with the expense.
+        let amounts = [RATE, LATER, FIXED, 8 * RATE, 8 * LATER, 8 * (LATER - RATE), 8 * RATE + FIXED, 8 * LATER + FIXED];
+        let mut given = std::collections::BTreeSet::new();
+        let mut leaked = Vec::new();
+        let mut unanswered = std::collections::BTreeMap::new();
+        for path in include_str!("../api-routes.txt").lines().filter_map(|l| l.strip_prefix("GET ")) {
+            // An open stream has no end to read to; it sends events, which the feed below lists.
+            if path.ends_with("/live") {
+                continue;
+            }
+            let url = path.replace("{t_pid}", &task);
+            // The audit route takes the id of any record: here the rate table's.
+            let id = if path == "/api/plans/{pid}/audit" { &table } else { &plan };
+            let url = url.replace("{pid}", id).replace(['{', '}'], "");
+            let url = match path {
+                "/api/cost-rates/lookup" => format!("{url}?person_ref={WHO}&date=2026-10-05"),
+                "/api/auditor/evidence-pack" => format!("{url}?from=2020-01-01"),
+                _ => url,
+            };
+            for (who, finance) in [(&fin, true), (&writer, false)] {
+                let r = request.get(&url).add_header(who.0.clone(), who.1.clone()).await;
+                let status = r.status_code().as_u16();
+                if status >= 500 || [401, 429].contains(&status) {
+                    unanswered.insert(path, status);
+                }
+                if !holds(&String::from_utf8_lossy(r.as_bytes()), &amounts) {
+                    continue;
+                }
+                if finance {
+                    given.insert(path);
+                } else {
+                    leaked.push(path);
+                }
+            }
+        }
+        assert_eq!(unanswered, std::collections::BTreeMap::new(), "routes that did not answer, so they show nothing");
+        assert!(leaked.is_empty(), "a rate or a cost without finance access: {leaked:?}");
+        assert_eq!(given.into_iter().collect::<Vec<_>>(), GIVES_COSTS, "a route that gives out rates or costs is named here");
+
+        // The auditor's trail keeps the rows and says that what they hold is withheld; a feed leaves them out.
+        let trail = call(request.get("/api/auditor/trail?action=cost_rate_added"), &writer).await;
+        assert_eq!(trail["returned"], 2, "{trail}");
+        assert_eq!(trail["rows"][0]["snapshot"], json!({ "withheld": "no_finance_access" }));
+        assert_eq!(call(request.get(&format!("/api/plans/{table}/audit")), &writer).await, json!([]));
+        // The rest of the finance routes do not exist for the writer.
+        for (what, rb) in [
+            ("a table", request.post("/api/cost-rate-tables").json(&json!({ "name": "x", "person_ref": WHO, "currency": "GBP" }))),
+            ("a rate", request.post(&format!("/api/cost-rate-tables/{table}/rates")).json(&json!({ "effective_from": "2026-11-01", "per_hour_minor": 1 }))),
+            ("a cost", request.post(&format!("{own}/tasks/{task}/costs")).json(&json!({ "kind": "fixed", "description": "x", "amount_minor": 1, "currency": "GBP", "accrual": "start" }))),
+            ("its removal", request.delete(&format!("{own}/tasks/{task}/costs/{table}"))),
+            ("the record", request.post(&format!("{own}/labour-costs/record"))),
+        ] {
+            assert_eq!(rb.add_header(writer.0.clone(), writer.1.clone()).await.status_code(), 404, "{what}");
+        }
+    })
+    .await;
+}

@@ -42,6 +42,32 @@ pub(crate) fn may_see_rates(caller: &MaybeAuthUser) -> bool {
     crate::auth::area_allows(caller, "finance", authentication_verifier::Action::Read)
 }
 
+/// The audit rows that hold a rate or a cost, or say that a table of them exists.
+const COST_AUDITS: &[&str] = &[
+    "cost_rate_table_created",
+    "cost_rate_added",
+    "task_cost_added",
+    "task_cost_removed",
+];
+
+/// Whether an audit row is about rates or costs, which only the finance area may read (SA-5).
+pub(crate) fn is_cost_audit(row: &crate::models::_entities::audit_logs::Model) -> bool {
+    COST_AUDITS.contains(&row.action.as_str())
+}
+
+/// For an auditor, who reads the trail whole: without finance access the rows stay and what they hold is withheld.
+pub(crate) fn withhold_costs(
+    caller: &MaybeAuthUser,
+    rows: &mut [crate::models::_entities::audit_logs::Model],
+) {
+    if may_see_rates(caller) {
+        return;
+    }
+    for row in rows.iter_mut().filter(|row| is_cost_audit(row)) {
+        row.snapshot = Some(serde_json::json!({ "withheld": "no_finance_access" }));
+    }
+}
+
 /// A route a caller without the finance attribute must not know exists.
 fn finance_only(caller: &MaybeAuthUser) -> Result<()> {
     if may_see_rates(caller) {

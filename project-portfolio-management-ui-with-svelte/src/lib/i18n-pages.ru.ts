@@ -5720,6 +5720,7 @@ export const PAGES_RU: Record<PageKey, string> &
   "p.moves.status_approved": "утверждён",
   "p.moves.status_refused": "отклонён",
   "p.moves.knock": "Других задач сдвигается: {n}; затраты на труд {cost}",
+  "p.moves.knock_only": "Других задач сдвигается: {n}",
   "p.moves.no_cost": "затраты на труд не меняются",
   "p.moves.decision_reason": "Причина решения",
   "p.moves.approve": "Утвердить",

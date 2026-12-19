@@ -1204,7 +1204,8 @@ async fn recent_merges(State(ctx): State<AppContext>, caller: MaybeAuthUser) -> 
     format::json(rows)
 }
 
-/// Recent audit entries (cap 100). `GET /api/plans/audit/recent`.
+/// Recent audit entries (cap 100), without those about rates and costs unless the caller has finance access.
+/// `GET /api/plans/audit/recent`.
 ///
 /// # Errors
 ///
@@ -1214,12 +1215,12 @@ async fn recent_audit(State(ctx): State<AppContext>, caller: MaybeAuthUser) -> R
     let scope = super::plan_access::HiddenScope::of(&ctx, &caller).await?;
     // Entries about anything in a plan the caller may not see are not in their feed.
     let rows = scope
-        .visible_audit(&ctx, AuditModel::recent(&ctx, 100).await?)
+        .visible_audit(&ctx, &caller, AuditModel::recent(&ctx, 100).await?)
         .await?;
     format::json(rows)
 }
 
-/// Audit trail for a single plan. `GET /api/plans/{pid}/audit`.
+/// Audit trail for a single plan, or another record, filtered as the recent entries are. `GET /api/plans/{pid}/audit`.
 ///
 /// # Errors
 ///
@@ -1236,7 +1237,7 @@ async fn entity_audit(
     // The route takes any entity's pid, and the guard only knows plans, so the rows pass the same filter as the feed.
     let scope = super::plan_access::HiddenScope::of(&ctx, &caller).await?;
     let rows = scope
-        .visible_audit(&ctx, AuditModel::for_entity(&ctx, uuid).await?)
+        .visible_audit(&ctx, &caller, AuditModel::for_entity(&ctx, uuid).await?)
         .await?;
     format::json(rows)
 }

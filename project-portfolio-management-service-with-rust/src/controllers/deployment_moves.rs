@@ -84,8 +84,14 @@ fn roles_of(caller: &MaybeAuthUser) -> Vec<String> {
         .unwrap_or_default()
 }
 
-/// Render a move request with its knock-on effects and cost (stored as JSON text; an unreadable value shows as null).
-fn view(m: &moves::Model) -> Value {
+/// Render a move request with its knock-on effects and cost (stored as JSON text; an unreadable value shows as null). The
+/// cost is finance data (SA-5), so it is withheld unless `finance`, as in the what-if preview.
+fn view(m: &moves::Model, finance: bool) -> Value {
+    let cost = if finance {
+        serde_json::from_str::<Value>(&m.knock_on_cost).unwrap_or_default()
+    } else {
+        json!({ "available": false, "reason": "no_finance_access" })
+    };
     json!({
         "pid": m.pid, "plan_pid": m.plan_pid, "programme_pid": m.programme_pid, "task_pid": m.task_pid,
         "from_start": m.from_start, "to_start": m.to_start, "reason": m.reason,
@@ -93,7 +99,7 @@ fn view(m: &moves::Model) -> Value {
         "approver_ref": m.approver_ref, "status": m.status, "decided_by": m.decided_by,
         "decided_on": m.decided_on, "decision_reason": m.decision_reason,
         "knock_on": serde_json::from_str::<Value>(&m.knock_on).unwrap_or_default(),
-        "knock_on_cost": serde_json::from_str::<Value>(&m.knock_on_cost).unwrap_or_default(),
+        "knock_on_cost": cost,
     })
 }
 
@@ -252,7 +258,7 @@ async fn request_move(
     AuditModel::record_on(tx.conn(), row.pid, "deployment_move_requested", caller.actor(), Some(json!({ "task": task.pid, "from": from, "to": b.new_start, "knock_on": knock_on.len() }))).await
     .map_err(super::audit_failed)?;
     tx.commit().await?;
-    format::json(view(&row))
+    format::json(view(&row, super::cost_rates::may_see_rates(&caller)))
 }
 
 /// Body of `POST /api/plans/{pid}/deployment-moves/{mpid}/decision`.
@@ -352,7 +358,7 @@ async fn decide(
     .await
     .map_err(super::audit_failed)?;
     tx.commit().await?;
-    format::json(view(&row))
+    format::json(view(&row, super::cost_rates::may_see_rates(&caller)))
 }
 
 /// Applies an approved go-live move to its locked task row and records the audit entry.
@@ -396,7 +402,12 @@ async fn apply_approved_move(
 
 /// `GET /api/plans/{pid}/deployment-moves`
 #[debug_handler]
-async fn list(State(ctx): State<AppContext>, Path(pid): Path<String>) -> Result<Response> {
+async fn list(
+    State(ctx): State<AppContext>,
+    caller: MaybeAuthUser,
+    Path(pid): Path<String>,
+) -> Result<Response> {
+    let finance = super::cost_rates::may_see_rates(&caller);
     let plan = super::governance::find_item(&ctx, &pid).await?;
     let rows: Vec<moves::Model> =
         sqlx::query_as("SELECT * FROM deployment_moves WHERE plan_pid = $1 ORDER BY id DESC")
@@ -410,14 +421,15 @@ async fn list(State(ctx): State<AppContext>, Path(pid): Path<String>) -> Result<
             .entry(r.requested_by.clone().unwrap_or_default())
             .or_default();
         e.0 += 1;
-        let cost: Value = serde_json::from_str(&r.knock_on_cost).unwrap_or_default();
+        let cost = view(r, finance)["knock_on_cost"].take();
         for l in cost["labour"].as_array().into_iter().flatten() {
             *e.1.entry(l["currency"].as_str().unwrap_or("").to_string())
                 .or_default() += l["delta_minor"].as_i64().unwrap_or(0);
         }
     }
     format::json(json!({
-        "moves": rows.iter().map(view).collect::<Vec<_>>(),
+        "moves": rows.iter().map(|m| view(m, finance)).collect::<Vec<_>>(),
+        "cost_available": finance,
         "cost_by_requester": by.into_iter().map(|(who, (n, c))| json!({ "requested_by": who, "requests": n,
             "knock_on_labour": c.into_iter().map(|(cur, d)| json!({ "currency": cur, "delta_minor": d })).collect::<Vec<_>>() })).collect::<Vec<_>>(),
         "note": "A move changes nothing until its approver approves it. The knock-on was worked out when it was asked, by running the schedule network (across linked plans you may read) with the moved date.",

@@ -4904,6 +4904,7 @@ p.moves.status_requested,waiting for the approver,ожидает утвержд�
 p.moves.status_approved,approved,утверждён,,,
 p.moves.status_refused,refused,отклонён,,,
 p.moves.knock,{n} other tasks move; labour cost {cost},Других задач сдвигается: {n}; затраты на труд {cost},,,
+p.moves.knock_only,{n} other tasks move,Других задач сдвигается: {n},,,
 p.moves.no_cost,no labour cost change,затраты на труд не меняются,,,
 p.moves.decision_reason,Reason for the decision,Причина решения,,,
 p.moves.approve,Approve,Утвердить,,,

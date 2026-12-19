@@ -4832,6 +4832,7 @@ p.moves.status_requested,waiting for the approver,অনুমোদনকার
 p.moves.status_approved,approved,অনুমোদিত,,,
 p.moves.status_refused,refused,প্রত্যাখ্যাত,,,
 p.moves.knock,{n} other tasks move; labour cost {cost},আরও {n}টি কাজ সরে; শ্রম ব্যয় {cost},,,
+p.moves.knock_only,{n} other tasks move,আরও {n}টি কাজ সরে,,,
 p.moves.no_cost,no labour cost change,শ্রম ব্যয়ে কোনো পরিবর্তন নেই,,,
 p.moves.decision_reason,Reason for the decision,সিদ্ধান্তের কারণ,,,
 p.moves.approve,Approve,অনুমোদন করুন,,,

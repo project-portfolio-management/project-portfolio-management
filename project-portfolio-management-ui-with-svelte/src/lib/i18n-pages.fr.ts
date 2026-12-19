@@ -5689,6 +5689,7 @@ export const PAGES_FR: Record<PageKey, string> = {
   "p.moves.status_refused": "refusé",
   "p.moves.knock":
     "{n} autres tâches sont décalées ; coût de main-d'œuvre {cost}",
+  "p.moves.knock_only": "{n} autres tâches sont décalées",
   "p.moves.no_cost": "aucune variation du coût de main-d'œuvre",
   "p.moves.decision_reason": "Motif de la décision",
   "p.moves.approve": "Approuver",

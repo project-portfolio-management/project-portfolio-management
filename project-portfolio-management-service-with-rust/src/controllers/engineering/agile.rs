@@ -181,7 +181,10 @@ pub(super) async fn standup(
     // Risk audits name the risk, not its plan, so they are counted for every plan the caller may see.
     let scope = super::super::plan_access::HiddenScope::of(&ctx, &caller).await?;
     let raised = recent.into_iter().filter(|row| row.action == "risk_raised");
-    let risks_raised = scope.visible_audit(&ctx, raised.collect()).await?.len();
+    let risks_raised = scope
+        .visible_audit(&ctx, &caller, raised.collect())
+        .await?
+        .len();
     let blocked: Vec<serde_json::Value> = item_tasks
         .iter()
         .filter(|task| task.status == "blocked")

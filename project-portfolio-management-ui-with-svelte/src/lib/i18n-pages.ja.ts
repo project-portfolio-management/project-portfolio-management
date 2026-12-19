@@ -5526,6 +5526,7 @@ export const PAGES_JA: Record<PageKey, string> = {
   "p.moves.status_approved": "承認済み",
   "p.moves.status_refused": "却下",
   "p.moves.knock": "他の {n} 件のタスクが移動、人件費 {cost}",
+  "p.moves.knock_only": "他の {n} 件のタスクが移動",
   "p.moves.no_cost": "人件費の変化なし",
   "p.moves.decision_reason": "決定の理由",
   "p.moves.approve": "承認",

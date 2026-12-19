@@ -111,9 +111,10 @@ Each requirement states what is already true, checked against the code on 2026-1
   console) cannot be controlled by this software. SA-O5 covers it.
 - **SA-R5 — Per-person rates and costs separated from plan access.** A token that can read a plan does not, for that
   reason alone, read per-person cost rates or the per-person cost of time. Only the finance area grants those, and a token
-  that holds `access=admin` without the finance area does not either. *Missing:* a request test for each route that returns
-  `per_hour_minor`, `cost_minor` or a per-person cost total, and a census of those routes like CF-8's (SA-5). Per-person
-  utilization keeps its five obligations.
+  that holds `access=admin` without the finance area does not either. *Today:* plan access alone reads none of them. A census
+  asks every `GET` for stored amounts, as the finance area and as a writer (`tests/finance_gate.rs`, SA-5). *Missing:* an
+  administrator still reads them without the finance area, as FR-41 and the glossary say; which of the two holds is the
+  maintainers' decision. Per-person utilization keeps its five obligations.
 - **SA-R6 — No special-category HR fields.** No migration adds a column for absence or sickness reasons, occupational
   health, disciplinary matters, grievances or pay grades. The personal-data inventory census (NFR-17) refuses such column
   names, and the inventory states the rule. Built 2026-12-11 (SA-6): the name list and the refusal are in

@@ -5339,6 +5339,7 @@ export const PAGES_AR: Record<PageKey, string> = {
   "p.moves.status_approved": "معتمد",
   "p.moves.status_refused": "مرفوض",
   "p.moves.knock": "تنتقل {n} مهام أخرى؛ تكلفة العمالة {cost}",
+  "p.moves.knock_only": "تنتقل {n} مهام أخرى",
   "p.moves.no_cost": "لا تغيير في تكلفة العمالة",
   "p.moves.decision_reason": "سبب القرار",
   "p.moves.approve": "اعتماد",

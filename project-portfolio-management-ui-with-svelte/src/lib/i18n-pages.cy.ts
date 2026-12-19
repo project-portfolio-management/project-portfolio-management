@@ -5593,6 +5593,7 @@ export const PAGES_CY: Record<PageKey, string> = {
   "p.moves.status_approved": "cymeradwywyd",
   "p.moves.status_refused": "gwrthodwyd",
   "p.moves.knock": "Mae {n} tasg arall yn symud; cost llafur {cost}",
+  "p.moves.knock_only": "Mae {n} tasg arall yn symud",
   "p.moves.no_cost": "dim newid yn y gost lafur",
   "p.moves.decision_reason": "Rheswm dros y penderfyniad",
   "p.moves.approve": "Cymeradwyo",

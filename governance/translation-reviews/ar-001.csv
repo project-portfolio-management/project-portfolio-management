@@ -4832,6 +4832,7 @@ p.moves.status_requested,waiting for the approver,بانتظار المعتمِ�
 p.moves.status_approved,approved,معتمد,,,
 p.moves.status_refused,refused,مرفوض,,,
 p.moves.knock,{n} other tasks move; labour cost {cost},تنتقل {n} مهام أخرى؛ تكلفة العمالة {cost},,,
+p.moves.knock_only,{n} other tasks move,تنتقل {n} مهام أخرى,,,
 p.moves.no_cost,no labour cost change,لا تغيير في تكلفة العمالة,,,
 p.moves.decision_reason,Reason for the decision,سبب القرار,,,
 p.moves.approve,Approve,اعتماد,,,

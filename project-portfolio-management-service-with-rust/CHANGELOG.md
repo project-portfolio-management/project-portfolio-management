@@ -9,6 +9,14 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Fixed — rates and costs are answered to finance access only (SA-5, 2026-12-19)
+
+- `POST /api/plans/{pid}/deployment-moves`, `…/{mpid}/decision` and the `GET` gave the knock-on labour cost to any reader of the plan. Without
+  `access=admin` or `finance=cost_rates`, `knock_on_cost` is now `{"available": false, "reason": "no_finance_access"}`, `knock_on_labour` is
+  empty and the new `cost_available` is false.
+- `GET /api/plans/audit/recent` and `…/{pid}/audit` leave out the rows of rate tables, rates and task costs for such a caller; `GET
+  /api/auditor/trail` and `…/evidence-pack` keep them with the `snapshot` withheld.
+
 ### Changed — a lead is a reference, and an erasure can be repeated (AU-121, AU-123, 2026-12-19)
 
 - `lead_ref` of a plan must be `person:<id>` or `worker:<id>`, the id a UUID, as for a component: anything else is `422` on create and on an edit that changes it, and the error of an

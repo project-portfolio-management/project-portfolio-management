@@ -4832,6 +4832,7 @@ p.moves.status_requested,waiting for the approver,đang chờ người phê duy�
 p.moves.status_approved,approved,đã phê duyệt,,,
 p.moves.status_refused,refused,bị từ chối,,,
 p.moves.knock,{n} other tasks move; labour cost {cost},{n} nhiệm vụ khác bị dời; chi phí nhân công {cost},,,
+p.moves.knock_only,{n} other tasks move,{n} nhiệm vụ khác bị dời,,,
 p.moves.no_cost,no labour cost change,chi phí nhân công không đổi,,,
 p.moves.decision_reason,Reason for the decision,Lý do của quyết định,,,
 p.moves.approve,Approve,Phê duyệt,,,

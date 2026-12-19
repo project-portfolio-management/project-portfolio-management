@@ -462,7 +462,8 @@ pub(crate) struct TrailQuery {
 /// `GET /api/auditor/trail` — the estate-wide audit explorer: filter
 /// by actor / action / entity pid / window; rows newest first plus
 /// integrity stats over the filtered set (per-day counts, actorless
-/// count, distinct actors).
+/// count, distinct actors). A row about a rate or a cost stays, with what it holds withheld, unless the caller has
+/// finance access (SA-5).
 ///
 /// Itself a bulk read of governance/audit content, so the act of
 /// reading it is audited (SEC-PPM-2) — the same posture
@@ -521,10 +522,11 @@ async fn auditor_trail(
     // (RE-33).
     find.push(" ORDER BY id DESC LIMIT ")
         .push_bind(i64::try_from(limit).unwrap_or(i64::MAX));
-    let rows: Vec<audit_logs::Model> = find
+    let mut rows: Vec<audit_logs::Model> = find
         .build_query_as()
         .fetch_all(crate::db::pool(&ctx))
         .await?;
+    super::cost_rates::withhold_costs(&caller, &mut rows);
 
     let mut per_day: std::collections::BTreeMap<String, usize> = std::collections::BTreeMap::new();
     let mut actors: std::collections::BTreeSet<&str> = std::collections::BTreeSet::new();
@@ -570,6 +572,7 @@ async fn auditor_findings(
     let audit_rows = scope
         .visible_audit(
             &ctx,
+            &caller,
             sqlx::query_as::<_, audit_logs::Model>("SELECT * FROM audit_logs")
                 .fetch_all(crate::db::pool(&ctx))
                 .await?,
@@ -704,13 +707,14 @@ async fn evidence_pack(
         Some(serde_json::json!({ "from": from, "to": to, "format": format })),
     )
     .await?;
-    let audit_rows: Vec<audit_logs::Model> = sqlx::query_as(
+    let mut audit_rows: Vec<audit_logs::Model> = sqlx::query_as(
         "SELECT * FROM audit_logs WHERE created_at >= $1 AND created_at <= $2 ORDER BY id LIMIT 2000",
     )
     .bind(from)
     .bind(to)
     .fetch_all(crate::db::pool(&ctx))
     .await?;
+    super::cost_rates::withhold_costs(&caller, &mut audit_rows);
     if query.format.as_deref() == Some("csv") {
         let mut csv = String::from("created_at,actor,action,entity_pid\n");
         for row in &audit_rows {

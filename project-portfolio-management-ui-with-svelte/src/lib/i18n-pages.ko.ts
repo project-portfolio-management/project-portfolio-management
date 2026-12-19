@@ -5436,6 +5436,7 @@ export const PAGES_KO: Record<PageKey, string> = {
   "p.moves.status_approved": "승인됨",
   "p.moves.status_refused": "거부됨",
   "p.moves.knock": "다른 작업 {n}개 이동, 인건비 {cost}",
+  "p.moves.knock_only": "다른 작업 {n}개 이동",
   "p.moves.no_cost": "인건비 변동 없음",
   "p.moves.decision_reason": "결정 이유",
   "p.moves.approve": "승인",

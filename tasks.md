@@ -4051,7 +4051,13 @@ give a supplier evidence for the obligations SA-O1 to SA-O9, which no commit can
   request it serves, with a view of what it served. A threat review before it ships.
 - [ ] **SA-5 (M) — Rates and costs need the finance area.** A census of every route returning `per_hour_minor`,
   `cost_minor` or a per-person cost total, and a request test for each showing that plan access alone, and `access=admin`
-  without finance, is refused or masked.
+  without finance, is refused or masked. **Built 2026-12-19, but for the administrator:** the census
+  (`tests/finance_gate.rs`) stores amounts of its own and asks every mounted `GET` for them, as finance and as a writer whom
+  the policy allows everything else. It found two places that gave costs to any reader of the plan, the knock-on cost of a
+  deployment move and the audit feeds, and the auditor's trail and evidence pack gave them to a policy's auditor without the
+  finance area; all are closed. It asks each `GET` once, mostly without query parameters, and does not cover the answers to
+  writes beyond the finance routes and the moves, or the live stream. **Open, owner:** SA-R5 says an administrator without the finance area
+  does not see rates; FR-41, the glossary and `src/auth/areas.rs` say one does. Nothing was changed there.
 - [x] **SA-6 (S) — No special-category HR columns.** Done 2026-12-11 (`tests/personal_data_inventory.rs`; names only, in entity files and migrations). The personal-data inventory census refuses column names for absence or
   sickness reasons, occupational health, disciplinary matters, grievances and pay grades. The inventory states the rule.
 - [ ] **SA-7 (L) — Audit hash chain.** `prev_hash` and `hash` on `audit_logs` in a new migration, outside-witness

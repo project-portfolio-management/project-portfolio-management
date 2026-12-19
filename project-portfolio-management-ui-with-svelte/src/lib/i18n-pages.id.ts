@@ -5582,6 +5582,7 @@ export const PAGES_ID: Record<PageKey, string> = {
   "p.moves.status_approved": "disetujui",
   "p.moves.status_refused": "ditolak",
   "p.moves.knock": "{n} tugas lain berpindah; biaya tenaga kerja {cost}",
+  "p.moves.knock_only": "{n} tugas lain berpindah",
   "p.moves.no_cost": "tidak ada perubahan biaya tenaga kerja",
   "p.moves.decision_reason": "Alasan keputusan",
   "p.moves.approve": "Setujui",

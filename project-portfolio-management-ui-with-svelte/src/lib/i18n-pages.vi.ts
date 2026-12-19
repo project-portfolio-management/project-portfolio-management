@@ -5569,6 +5569,7 @@ export const PAGES_VI: Record<PageKey, string> = {
   "p.moves.status_approved": "đã phê duyệt",
   "p.moves.status_refused": "bị từ chối",
   "p.moves.knock": "{n} nhiệm vụ khác bị dời; chi phí nhân công {cost}",
+  "p.moves.knock_only": "{n} nhiệm vụ khác bị dời",
   "p.moves.no_cost": "chi phí nhân công không đổi",
   "p.moves.decision_reason": "Lý do của quyết định",
   "p.moves.approve": "Phê duyệt",

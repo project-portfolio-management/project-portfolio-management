@@ -4354,11 +4354,17 @@ export interface DeploymentMove {
     start_days: number;
     finish_days: number;
   }[];
-  knock_on_cost: { labour?: { currency: string; delta_minor: number }[] };
+  /** Without finance access `available` is false and there is no `labour` (SA-5). */
+  knock_on_cost: {
+    available?: boolean;
+    labour?: { currency: string; delta_minor: number }[];
+  };
 }
 
 export interface DeploymentMoves {
   moves: DeploymentMove[];
+  /** False when the costs are withheld from this reader (SA-5). */
+  cost_available?: boolean;
   cost_by_requester: {
     requested_by: string;
     requests: number;

@@ -121,6 +121,34 @@ test.describe("deployment moves", () => {
       .toBe('{"decision":"approve","reason":"Agreed"}');
   });
 
+  test("says that the cost is finance data to a reader without finance access", async ({
+    page,
+  }) => {
+    const withheld = { available: false, reason: "no_finance_access" };
+    await page.route(`**/api/plans/${PID}/deployment-moves`, (r) =>
+      r.fulfill({
+        json: {
+          ...MOVES,
+          cost_available: false,
+          moves: MOVES.moves.map((m) => ({ ...m, knock_on_cost: withheld })),
+          cost_by_requester: [
+            { requested_by: "ana", requests: 2, knock_on_labour: [] },
+          ],
+        },
+      }),
+    );
+    await page.goto(`/en-001/plans/${PID}/deployment-moves`);
+    await expect(
+      page.getByRole("row", { name: /waiting for the approver/ }),
+    ).toContainText("1 other tasks move");
+    await expect(
+      page.getByText("Cost impact is finance data, so it is not shown to you."),
+    ).toBeVisible();
+    await expect(
+      page.getByText(/move; labour cost|no labour cost/),
+    ).toHaveCount(0);
+  });
+
   test("reads in Welsh", async ({ page }) => {
     await page.goto(`/cy-001/plans/${PID}/deployment-moves`);
     await expect(

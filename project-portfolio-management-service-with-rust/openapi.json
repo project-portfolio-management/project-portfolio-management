@@ -18935,7 +18935,7 @@
     },
     "/api/plans/{pid}/deployment-moves": {
       "get": {
-        "description": "Inputs: the deployment moves of the plan, newest first, each with the knock-on and its cost as recorded when it was asked, and the knock-on labour cost summed per requester and currency.",
+        "description": "Inputs: the deployment moves of the plan, newest first, each with the knock-on and its cost as recorded when it was asked, and the knock-on labour cost summed per requester and currency. The costs are finance data: without access=admin or finance=cost_rates, cost_available is false, each knock_on_cost says no_finance_access and knock_on_labour is empty.",
         "parameters": [
           {
             "in": "path",
@@ -18949,7 +18949,7 @@
         ],
         "responses": {
           "200": {
-            "description": "moves, cost_by_requester"
+            "description": "moves, cost_available, cost_by_requester"
           },
           "404": {
             "description": "Unknown plan"
@@ -18961,7 +18961,7 @@
         ]
       },
       "post": {
-        "description": "Only for a plan in a programme delivered as a central platform with local deployment. Body: task_pid (the go-live task, with a start date), new_start, a reason of at least 10 characters and approver_ref (person:<id>, or role:<name> such as role:escalation_board; defaults to PROJECT_PORTFOLIO_MANAGEMENT_DEPLOYMENT_APPROVER). The approver cannot be the requester. The knock-on is computed now by running the schedule network across linked plans the caller may read with the moved date and comparing it with the network as it stands; the labour cost of the knock-on is recorded per currency against the requester. Nothing is written to the schedule. One open move per go-live (409).",
+        "description": "Only for a plan in a programme delivered as a central platform with local deployment. Body: task_pid (the go-live task, with a start date), new_start, a reason of at least 10 characters and approver_ref (person:<id>, or role:<name> such as role:escalation_board; defaults to PROJECT_PORTFOLIO_MANAGEMENT_DEPLOYMENT_APPROVER). The approver cannot be the requester. The knock-on is computed now by running the schedule network across linked plans the caller may read with the moved date and comparing it with the network as it stands; the labour cost of the knock-on is recorded per currency against the requester, and answered to finance access only. Nothing is written to the schedule. One open move per go-live (409).",
         "parameters": [
           {
             "in": "path",
@@ -19013,7 +19013,7 @@
         },
         "responses": {
           "200": {
-            "description": "The move with its knock_on and knock_on_cost"
+            "description": "The move with its knock_on, and its knock_on_cost for finance access (else available false and the reason no_finance_access)"
           },
           "404": {
             "description": "Unknown plan"

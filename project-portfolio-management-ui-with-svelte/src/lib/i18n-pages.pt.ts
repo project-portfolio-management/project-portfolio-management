@@ -5652,6 +5652,7 @@ export const PAGES_PT: Record<PageKey, string> = {
   "p.moves.status_approved": "aprovada",
   "p.moves.status_refused": "recusada",
   "p.moves.knock": "{n} outras tarefas se movem; custo de mão de obra {cost}",
+  "p.moves.knock_only": "{n} outras tarefas se movem",
   "p.moves.no_cost": "sem alteração no custo de mão de obra",
   "p.moves.decision_reason": "Motivo da decisão",
   "p.moves.approve": "Aprovar",

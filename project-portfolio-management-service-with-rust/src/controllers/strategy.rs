@@ -542,11 +542,13 @@ async fn plan_member_fact(
             updated_at: risk.updated_at.to_utc(),
         });
     }
-    let link_rows: Vec<objective_links::Model> =
-        sqlx::query_as("SELECT * FROM objective_links WHERE plan_pid = $1")
-            .bind(pid)
-            .fetch_all(crate::db::pool(ctx))
-            .await?;
+    let link_rows: Vec<objective_links::Model> = sqlx::query_as(
+        "SELECT l.* FROM objective_links l JOIN objectives o ON o.pid = l.objective_pid
+          WHERE l.plan_pid = $1 AND o.deleted_at IS NULL",
+    )
+    .bind(pid)
+    .fetch_all(crate::db::pool(ctx))
+    .await?;
     let alignment_weight: i32 = link_rows.iter().map(|l| l.weight).sum();
     for link in &link_rows {
         inputs_read.push(rules::InputRead {

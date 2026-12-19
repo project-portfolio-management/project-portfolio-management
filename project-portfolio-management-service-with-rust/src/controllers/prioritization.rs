@@ -133,9 +133,12 @@ impl Estate {
             benefits: live!(benefits, ctx, fence),
             budget_lines: live!(budget_lines, ctx, fence),
             objective_links: fence.keep(
-                sqlx::query_as::<_, objective_links::Model>("SELECT * FROM objective_links")
-                    .fetch_all(crate::db::pool(ctx))
-                    .await?,
+                sqlx::query_as::<_, objective_links::Model>(
+                    "SELECT l.* FROM objective_links l JOIN objectives o ON o.pid = l.objective_pid
+                      WHERE o.deleted_at IS NULL",
+                )
+                .fetch_all(crate::db::pool(ctx))
+                .await?,
             ),
             risks: live!(risks, ctx, fence),
             reviews: live!(reviews, ctx, fence),

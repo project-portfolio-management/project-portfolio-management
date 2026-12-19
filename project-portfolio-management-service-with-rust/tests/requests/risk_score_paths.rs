@@ -1,7 +1,9 @@
 //! OF-3: no path changes a risk's score without a row in its history.
 //!
-//! A trigger writes the row, so a path cannot forget it. The census finds every statement in the source that writes
-//! `risks`, and the walk goes through each; a new one fails the census until it is added to both.
+//! A trigger writes the row, so a path cannot forget it. The census finds every statement that names `risks` in the
+//! source, and the walk goes through each; a new one fails the census until it is added to both. Two statements take the
+//! table's name while running, so the census cannot see them: a handover (`controllers/handover.rs`) and the erasure of a
+//! person (`controllers/subjects.rs`). Both change only who owns the risk, never its score.
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -40,7 +42,7 @@ fn writes_of_risks(source: &str) -> usize {
     let follows = |phrase: &[&str]| words.windows(phrase.len()).filter(|w| *w == phrase).count();
     follows(&["insert", "into", "risks"])
         + follows(&["merge", "into", "risks"])
-        + follows(&["update", "risks", "set"])
+        + follows(&["update", "risks"])
         + follows(&["update", "only", "risks"])
 }
 

@@ -154,3 +154,105 @@ async fn objectives_without_live_work_are_listed_with_their_reason() {
     })
     .await;
 }
+
+/// Work that goes on after a closeout serves its objective again, and a deleted objective gives a plan no weight.
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (DB_URL); run with `cargo test -- --ignored`"]
+async fn a_plan_that_resumes_serves_its_objective_again() {
+    super::isolate_search_index();
+    request::<App, _, _>(|request, _ctx| async move {
+        let post = async |path: &str, body: Value| -> Value {
+            let answer = request.post(path).json(&body).await;
+            assert_eq!(answer.status_code(), 200, "{path}: {}", answer.text());
+            answer.json()
+        };
+        let closed = async || -> u64 {
+            let view: Value = request
+                .get("/api/executive/unserved-objectives")
+                .await
+                .json();
+            view["counts"]["only_closed_plans"].as_u64().unwrap()
+        };
+        let plan = post("/api/plans", json!({ "name": "Resumed" })).await["pid"]
+            .as_str()
+            .unwrap()
+            .to_string();
+        let objective = post("/api/objectives", json!({ "title": "Aim" })).await["pid"].clone();
+        post(
+            &format!("/api/plans/{plan}/objectives"),
+            json!({ "objective_pid": objective, "weight": 3 }),
+        )
+        .await;
+        let open_closeout = async || -> String {
+            let case = post(
+                &format!("/api/plans/{plan}/onboarding/cases"),
+                json!({ "kind": "plan_closeout", "effective_date": "2026-10-12" }),
+            )
+            .await;
+            format!("/api/onboarding/cases/{}", case["pid"].as_str().unwrap())
+        };
+        let case = open_closeout().await;
+        let opened: Value = request.get(&case).await.json();
+        for item in opened["items"].as_array().unwrap() {
+            request
+                .put(&format!("{case}/items/{}", item["pid"].as_str().unwrap()))
+                .json(&json!({ "resolution": "done" }))
+                .await
+                .assert_status_ok();
+        }
+        assert_eq!(closed().await, 0);
+        request
+            .post(&format!("{case}/complete"))
+            .await
+            .assert_status_ok();
+        assert_eq!(closed().await, 1);
+
+        // Another closeout is open, so the work is under way; when that is abandoned, the first one stands.
+        let second = open_closeout().await;
+        assert_eq!(closed().await, 0);
+        post(
+            &format!("{second}/cancel"),
+            json!({ "reason": "Opened by mistake" }),
+        )
+        .await;
+        assert_eq!(closed().await, 1);
+        request
+            .put(&format!("/api/plans/{plan}/phase"))
+            .json(&json!({ "phase": "initiating" }))
+            .await
+            .assert_status_ok();
+        assert_eq!(closed().await, 0);
+
+        let scenario = post(
+            "/api/scenarios",
+            json!({ "name": "S", "plan_pids": [plan] }),
+        )
+        .await;
+        let weights = async || -> (Value, bool) {
+            let evaluated: Value = request
+                .get(&format!(
+                    "/api/scenarios/{}/evaluate",
+                    scenario["pid"].as_str().unwrap()
+                ))
+                .await
+                .json();
+            let scored: Value = request
+                .get(&format!("/api/plans/{plan}/smart-score"))
+                .await
+                .json();
+            let parts = scored["smart_score"]["components"].as_array().unwrap();
+            (
+                evaluated["evaluation"]["total_alignment"].clone(),
+                parts.iter().any(|c| c["name"] == "strategic_alignment"),
+            )
+        };
+        assert_eq!(weights().await, (json!(3), true));
+        request
+            .delete(&format!("/api/objectives/{}", objective.as_str().unwrap()))
+            .await
+            .assert_status_ok();
+        assert_eq!(weights().await, (json!(0), false));
+    })
+    .await;
+}

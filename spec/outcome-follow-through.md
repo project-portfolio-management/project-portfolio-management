@@ -97,7 +97,7 @@ A step names one person, so its wait is that person's. OF-P4 therefore sets thes
 1. A figure needs at least `MIN_GROUP_PEOPLE` different people, and each counts once, so that one who decided most is not the figure.
 2. The period cannot be chosen, as one narrowed to a day would show one decision.
 3. The steps of a process are given only when every one that has decisions qualifies, as the one left out could be had by subtraction.
-4. No number of decisions is given, and a figure that is withheld looks the same as one that does not exist. A process with nothing open and no figure is therefore left out.
+4. No number of decisions is given, and a `usual_days` that is withheld looks the same as one that does not exist. When a process has a `usual_days` and its `steps` are null, at least one step had too few people; which one, and how many, is not said. A process with nothing open and no figure is therefore left out.
 
 The rules protect the figures. The records themselves (`GET /api/approvals` for one subject, and a process execution) show who decided and when to anyone who may read the subject, as before; whether they should is for the maintainers. The figures are worked out on each read, over what the caller can read then, so readings taken before and after a change of access or at a month's end can be compared.
 
@@ -120,9 +120,10 @@ The reverse list first (objectives that no work serves, a query over `objective_
 **The reverse list built** (2026-12-18): `GET /api/executive/unserved-objectives`, with `period` (the objective's own, as it was written).
 
 - An objective is served when a plan that the caller can read, and that is not closed, is linked to it. The others are listed as `no_plan` or `only_closed_plans`, the latter with those plans and what closed each (`closed_by`).
-- A plan is closed when a recorded decision stopped it (DP-5, `stopped`) or its closeout checklist was completed (`closeout_completed`). One in the phase `closing`, with an open checklist, or paused is still under way.
+- A plan is closed when a recorded decision stopped it (DP-5, `stopped`) or its closeout checklist was completed (`closeout_completed`). One in the phase `closing`, with an open checklist, or paused is still under way. So is one that resumed: a closeout no longer counts once the plan moves to a phase other than `closing`, or another closeout is opened.
+- Stopping a programme closes the programme only. A plan beneath it is judged by itself, so its objectives still read as served until it is closed too.
 - `counts` gives the objectives looked at, served, and in each state, and `derivation` the rule (OF-P1). At most 500 are listed (`truncated`). A plan the caller cannot read is left out without a trace.
-- Both this view and the alignment view leave out deleted objectives. They differ in one way: this one also applies the record-level read policy to each plan, as a list of records does.
+- Both this view and the alignment view leave out deleted objectives. They differ in two ways: the alignment view counts a closed plan as aligned; and this one also applies the record-level read policy to each plan, as a list of records does. The strategic alignment in the scores and the scenarios leaves deleted objectives out too.
 
 ### OF-8 Repeated slippage across the portfolio
 

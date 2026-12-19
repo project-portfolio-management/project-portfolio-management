@@ -6,7 +6,7 @@
 //! Every step names one person, so a wait must not be traceable to them (OF-P4). A figure needs `MIN_GROUP_PEOPLE`
 //! different people, each counted once; the period is whole months and not the caller's to choose, as a narrow one
 //! would show one decision; the steps of a process are shown only when every one of them qualifies, as the one left
-//! out could be had by subtraction; and a figure that is withheld looks the same as one that does not exist. The
+//! out could be had by subtraction; and a `usual_days` that is withheld looks the same as one that does not exist. The
 //! title of a step is shown as it was written.
 
 use std::collections::BTreeMap;

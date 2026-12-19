@@ -19,16 +19,17 @@ It is pre-1.0; the first release cut from the root release workflow is
 ## 19 December
 
 - **OF-3, step 1 is finished: no path changes a risk's score without a row in its history.** A trigger has written the row since November. A test now finds every statement in the service's source that writes a
-  risk, walks each one, and compares the newest row with the score held; a new statement fails the test until it is walked too. It reads statements written out in the source, so one whose table name is put
-  together while running would not be seen, though the trigger covers it.
+  risk, walks each one, and compares the newest row with the score held; a new statement fails the test until it is walked too. It reads statements written out in the source, so it does not see the two whose table name is put
+  together while running, a handover and the erasure of a person. They change a risk's owner and never its score, and are not walked; the trigger covers them.
 - **An approval request goes with its plan (AU-116).** An open request on a deleted record, or in a deleted plan, stayed in the lists of the approver and the requester, and answered `404` when decided; one on a live task or
   risk of a deleted plan could still be decided. It is now in neither list and cannot be decided, and no new one can be made there. A request already decided stays in the lists. Not done: a process that was waiting on such a
   request still reads `running`, until the person who started it, or an administrator, cancels it.
+- **A deleted objective gives a plan no strategic weight.** The score of a plan (`smart-score`, `prioritization`) and the alignment of a scenario still counted links to deleted objectives, so some scores and totals go down.
 
 ## 18 December
 
 - **OF-7, step 1: objectives that no work serves.** `GET /api/executive/unserved-objectives` lists the objectives with no plan linked, and those linked only to closed plans, with the plans and the rule. A plan
-  is closed when a recorded decision stopped it or its closeout checklist was completed; one in the phase `closing` is still under way. It is the reverse of `GET /api/executive/alignment`, which no longer
+  is closed when a recorded decision stopped it or its closeout checklist was completed; one in the phase `closing`, or that resumed after its closeout, is still under way. It is the reverse of `GET /api/executive/alignment`, which no longer
   counts a plan as aligned when its only objective is deleted. A plan the caller cannot read is not counted, and nothing says that there is one, so two people can see different lists. Not built: a web page, links from
   benefits to objectives, and the `enables` link (OF-7b).
 - **OF-4, step 1: how long approvals wait, and on which step.** `GET /api/approval-waits` lists the approval requests that are open, oldest first, by process and step, on the records the caller can read, with

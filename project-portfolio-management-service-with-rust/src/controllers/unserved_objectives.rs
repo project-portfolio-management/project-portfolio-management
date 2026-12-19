@@ -53,7 +53,12 @@ async fn list(
                 CASE WHEN EXISTS (SELECT 1 FROM programme_status_decisions d WHERE d.plan_pid = p.pid AND d.status = 'stopped')
                           THEN 'stopped'
                      WHEN EXISTS (SELECT 1 FROM onboarding_cases c
-                                   WHERE c.plan_pid = p.pid AND c.kind = 'plan_closeout' AND c.status = 'completed')
+                                   WHERE c.plan_pid = p.pid AND c.kind = 'plan_closeout' AND c.status = 'completed'
+                                     AND NOT EXISTS (SELECT 1 FROM phase_transitions t
+                                                      WHERE t.plan_pid = p.pid AND t.to_phase <> 'closing'
+                                                        AND t.occurred_at > c.closed_at))
+                          AND NOT EXISTS (SELECT 1 FROM onboarding_cases c
+                                           WHERE c.plan_pid = p.pid AND c.kind = 'plan_closeout' AND c.status = 'open')
                           THEN 'closeout_completed'
                 END
          FROM objective_links l JOIN plans p ON p.pid = l.plan_pid
@@ -104,6 +109,6 @@ async fn list(
         "counts": { "objectives": objectives.len(), "served": objectives.len() - no_plan - only_closed,
             "no_plan": no_plan, "only_closed_plans": only_closed },
         "truncated": no_plan + only_closed > listed.len(),
-        "derivation": "An objective is served when at least one plan that you can read, and that is not closed, is linked to it. The rest are listed: no_plan when no plan that you can read is linked, only_closed_plans when every one that is linked is closed. A plan is closed when a recorded decision stopped it (closed_by stopped) or its closeout checklist was completed (closeout_completed); a plan in the phase closing is still under way. A plan that you cannot read is not counted, and nothing says that there is one. period is the objective's own, as it was written; a deleted objective or plan is not counted. A link says that a plan was mapped to the objective, not that its work moves it.",
+        "derivation": "An objective is served when at least one plan that you can read, and that is not closed, is linked to it. The rest are listed: no_plan when no plan that you can read is linked, only_closed_plans when every one that is linked is closed. A plan is closed when a recorded decision stopped it (closed_by stopped) or its closeout checklist was completed (closeout_completed); a plan in the phase closing, or one that moved to another phase or opened a new closeout after that, is still under way. Stopping a programme does not close the plans beneath it. A plan that you cannot read is not counted, and nothing says that there is one. period is the objective's own, as it was written; a deleted objective or plan is not counted. A link says that a plan was mapped to the objective, not that its work moves it.",
     }))
 }

@@ -216,7 +216,8 @@ is expressed by `parent_ref`, never by a collection boundary.
 11. Cross-service links — `POST`/`GET`/`DELETE /api/plans/{pid}/links`
    (§9.7), emitting `linked` / `unlinked`.
 12. `GET /api/plans/audit/recent` + `/{pid}/audit` — audit-log query;
-   `GET /api/plans/events/recent` — in-memory event stream. Each
+   `GET /api/plans/events/recent` — in-memory event stream. Both leave out
+   what is about, or names, a plan the caller may not see or a task of one. Each
    create/update/delete/merge (plan and sub-resource) writes an
    `audit_logs` row and publishes a `created`/`updated`/
    `deleted`/`merged` (and `linked`/`unlinked`) event. An audit write either

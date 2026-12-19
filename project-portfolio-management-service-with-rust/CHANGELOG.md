@@ -9,6 +9,11 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Fixed — the audit trail and the stand-up keep to visible plans (2026-12-19)
+
+- `GET /api/plans/audit/recent` and `…/{pid}/audit` leave out a row whose snapshot names a task of a plan the caller may not see, and
+  `risks_raised_estate_wide` of `GET /api/plans/{pid}/standup` does not count risks of such plans.
+
 ### Changed — fewer statements for linked milestones, and an index (AU-118, 2026-12-19)
 
 - Migration `20261219000132_dependency_successor_index` adds `plan_dependencies_successor`. It holds writes to `plan_dependencies` while it is built.

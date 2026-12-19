@@ -939,6 +939,19 @@ async fn a_reference_is_no_way_into_a_private_plan() {
                 assert_eq!(rows.contains(&secret), seen, "{url}: {rows}");
             }
         }
+        // A risk raised in a hidden plan is not in the number either.
+        with!(
+            request.post(&format!("/api/plans/{hidden}/risks")),
+            who.member
+        )
+        .json(&json!({ "title": "Quiet", "probability": 3, "impact": 3 }))
+        .await
+        .assert_status_ok();
+        for (reader, raised) in [(&who.member, 1), (&who.outsider, 0)] {
+            let url = format!("/api/plans/{open}/standup");
+            let digest: Value = with!(request.get(&url), reader).await.json();
+            assert_eq!(digest["risks_raised_estate_wide"], raised, "{digest}");
+        }
 
         // Time on a public plan cannot land on a private task.
         let entry = with!(

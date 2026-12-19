@@ -96,7 +96,7 @@ async fn naming<'c>(
         .push(") > 0");
     if let Some((_, owner)) = OWN_ROWS.iter().find(|(t, _)| own_go && *t == table) {
         query
-            .push(format!(" AND LOWER(TRIM(\"{owner}\")) <> ALL("))
+            .push(format!(" AND LOWER(\"{owner}\") <> ALL("))
             .push_bind(forms.to_vec())
             .push(")");
     }

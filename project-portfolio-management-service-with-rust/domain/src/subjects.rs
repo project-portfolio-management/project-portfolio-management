@@ -348,7 +348,7 @@ pub const DOCUMENTS_EXCLUDED: &[(&str, &str, &str)] = &[
     (
         "bulk_job_rows",
         "row_errors",
-        "messages about a row; one can quote a wrong identifier or parent",
+        "messages about a row; one can quote a wrong identifier, parent or language",
     ),
     (
         "escalation_events",

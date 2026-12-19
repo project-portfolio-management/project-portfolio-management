@@ -134,6 +134,7 @@ pub(super) async fn burndown(
 #[debug_handler]
 pub(super) async fn standup(
     State(ctx): State<AppContext>,
+    caller: MaybeAuthUser,
     Path(pid): Path<String>,
     headers: HeaderMap,
 ) -> Result<Response> {
@@ -157,7 +158,6 @@ pub(super) async fn standup(
     .await?;
     let mut moves = Vec::new();
     let mut created = Vec::new();
-    let mut risks_raised = 0usize;
     for row in &recent {
         match row.action.as_str() {
             "task_moved" if task_pids.contains(&row.entity_pid) => {
@@ -175,14 +175,13 @@ pub(super) async fn standup(
                     "actor": row.actor,
                 }));
             }
-            "risk_raised" => {
-                // Risk audits key the risk pid, not the item pid; a
-                // per-item filter needs the risk rows — count only.
-                risks_raised += 1;
-            }
             _ => {}
         }
     }
+    // Risk audits name the risk, not its plan, so they are counted for every plan the caller may see.
+    let scope = super::super::plan_access::HiddenScope::of(&ctx, &caller).await?;
+    let raised = recent.into_iter().filter(|row| row.action == "risk_raised");
+    let risks_raised = scope.visible_audit(&ctx, raised.collect()).await?.len();
     let blocked: Vec<serde_json::Value> = item_tasks
         .iter()
         .filter(|task| task.status == "blocked")

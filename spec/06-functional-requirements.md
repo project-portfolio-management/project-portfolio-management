@@ -15,7 +15,7 @@ gates nor scores.
 - **FR-1** Create a plan: `POST /api/plans` with a `Plan` body (optional
   `kind` label); reject a blank `name` with `422`; return `{pid, name}`.
 - **FR-1a** Validate the body (service): reject with `422` a blank
-  `name`, a `lead_ref` that is not `person:<id>` or `worker:<id>`, a
+  `name`, a `lead_ref` that is not `person:<uuid>` or `worker:<uuid>`, a
   malformed `parent_ref` (must be a
   valid plan `pid`) or a `parent_ref` that would form a **containment
   cycle** (points a plan at itself or at one of its descendants), a

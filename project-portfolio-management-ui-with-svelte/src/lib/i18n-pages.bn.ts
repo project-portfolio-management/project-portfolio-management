@@ -319,7 +319,7 @@ export const PAGES_BN: Record<PageKey, string> = {
     "{field}: একটি বছর (2026), একটি মাস (2026-09) বা একটি দিন (2026-09-15) দিন।",
   "c.PlanForm.lead": "প্রধান (person:… বা worker:…)",
   "c.PlanForm.lead_bad":
-    "{field}: person: বা worker: এবং একটি id দিন, ফাঁকা জায়গা ছাড়া।",
+    "{field}: person: বা worker: এবং তার পরে একটি UUID দিন।",
   "c.PlanForm.relation_n": "সম্পর্ক {n}",
   "c.PlanForm.relationships": "অন্য পরিকল্পনার সঙ্গে সম্পর্ক",
   "c.PlanForm.relation": "সম্পর্ক",

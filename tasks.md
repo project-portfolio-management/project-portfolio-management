@@ -5274,10 +5274,10 @@ code as read.
   2026-12-19: all are, from one list (`subjects::DOCUMENTS`), and a test fails for a JSON column nobody has decided on. Not searched: audit
   snapshots and outgoing events, sent or waiting. Not built: the erasure does not name the running processes that now wait for nobody.
 - [x] **AU-121 (S, service) — A person recorded again after an erasure could not always be erased a second time** (found by the review of
-  AU-117). Done 2026-12-19: where a table allows one row for each person, a row whose pseudonym is taken gets a random reference of its own, so both
+  AU-117). Done 2026-12-19: where a table allows one row for each person, or no overlapping ranges, a row whose pseudonym is taken gets a random reference of its own, so both
   rows stay and nothing is refused; the preview has nothing to warn of. A test erases one person three times.
 - [x] **AU-123 (S, service) — A plan's lead could be any text** (found by the review of AU-32), so a name or an e-mail address could stand where an
-  erasure by id does not find it. Done 2026-12-19: a changed lead must be `person:<id>` or `worker:<id>`, in the API and in an import; a stored one
+  erasure by id does not find it. Done 2026-12-19: a changed lead must be `person:` or `worker:` and a UUID, in the API and in an import; a stored one
   that is not stays, and nothing lists those yet. `owner_org_id` is still only limited in length.
 - [x] **AU-122 (S, UI) — The plan pages said "case"** (found with AU-32). "New case" and "Edit case" headed them, six languages had "case type",
   "case number" and "agency", and the form asked for several languages where the service takes one tag. Done 2026-12-19, in all 17 catalogues; the

@@ -317,7 +317,7 @@ export const PAGES_KO: Record<PageKey, string> = {
     "{field}: 연도(2026), 월(2026-09) 또는 일(2026-09-15)을 입력하세요.",
   "c.PlanForm.lead": "책임자 (person:… 또는 worker:…)",
   "c.PlanForm.lead_bad":
-    "{field}: person: 또는 worker: 와 id를 공백 없이 입력하세요.",
+    "{field}: person: 또는 worker: 뒤에 UUID를 입력하세요.",
   "c.PlanForm.relation_n": "관계 {n}",
   "c.PlanForm.relationships": "다른 계획과의 관계",
   "c.PlanForm.relation": "관계",

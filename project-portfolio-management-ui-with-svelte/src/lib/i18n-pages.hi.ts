@@ -315,8 +315,7 @@ export const PAGES_HI: Record<PageKey, string> = {
   "c.PlanForm.date_bad":
     "{field}: एक वर्ष (2026), एक महीना (2026-09) या एक दिन (2026-09-15) दें।",
   "c.PlanForm.lead": "प्रमुख (person:… या worker:…)",
-  "c.PlanForm.lead_bad":
-    "{field}: person: या worker: और एक id दें, बिना खाली जगह के।",
+  "c.PlanForm.lead_bad": "{field}: person: या worker: और उसके बाद एक UUID दें।",
   "c.PlanForm.relation_n": "संबंध {n}",
   "c.PlanForm.relationships": "अन्य योजनाओं से संबंध",
   "c.PlanForm.relation": "संबंध",

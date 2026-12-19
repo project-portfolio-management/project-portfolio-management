@@ -323,7 +323,7 @@ export const PAGES_JA: Record<PageKey, string> = {
     "{field}：年（2026）、月（2026-09）、日（2026-09-15）のいずれかを入力してください。",
   "c.PlanForm.lead": "責任者（person:… または worker:…）",
   "c.PlanForm.lead_bad":
-    "{field}：person: または worker: と id を、空白なしで入力してください。",
+    "{field}：person: または worker: の後に UUID を入力してください。",
   "c.PlanForm.relation_n": "関係 {n}",
   "c.PlanForm.relationships": "他の計画との関係",
   "c.PlanForm.relation": "関係",

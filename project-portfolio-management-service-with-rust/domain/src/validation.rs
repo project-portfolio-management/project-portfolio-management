@@ -150,8 +150,8 @@ pub fn date_problems(wi: &Plan, held: Option<&Plan>) -> Vec<(&'static str, Strin
     .collect()
 }
 
-/// What is wrong with the lead of `wi`, if it is not a `person:<id>` or `worker:<id>` reference (AU-123): an erasure, which
-/// looks for an id, does not find a name or an e-mail address. One that `held`, the plan as stored, has already is left
+/// What is wrong with the lead of `wi`, if it is not a `person:<id>` or `worker:<id>` reference with a UUID as its id, as a
+/// component's lead is (AU-123): an erasure, which looks for the id, does not find a name or an e-mail address. One that `held`, the plan as stored, has already is left
 /// alone, as in [`date_problems`]. A blank one is no lead.
 #[must_use]
 pub fn lead_problem(wi: &Plan, held: Option<&Plan>) -> Option<(&'static str, String)> {
@@ -163,11 +163,11 @@ pub fn lead_problem(wi: &Plan, held: Option<&Plan>) -> Option<(&'static str, Str
     let named = ["person:", "worker:"]
         .iter()
         .find_map(|kind| text.strip_prefix(kind))
-        .is_some_and(|id| !id.is_empty() && !id.contains(char::is_whitespace));
+        .is_some_and(|id| id.len() == 36 && uuid::Uuid::parse_str(id).is_ok());
     (!text.is_empty() && !named).then(|| {
         (
             "lead_ref",
-            "lead_ref: must be person:<id> or worker:<id>".to_string(),
+            "lead_ref: must be person:<id> or worker:<id>, where the id is a UUID".to_string(),
         )
     })
 }
@@ -675,7 +675,7 @@ mod tests {
         for good in [
             "",
             " ",
-            "person:1",
+            "person:3F2C6B7E-0000-4000-8000-00000000000A",
             " worker:3f2c6b7e-0000-4000-8000-00000000000a ",
         ] {
             assert_eq!(lead_problem(&with(good), None), None, "{good:?}");
@@ -685,15 +685,15 @@ mod tests {
             "ada@example.com",
             "person:",
             "person: 1",
+            "person:1",
+            "person:ada@example.com",
+            "person:3f2c6b7e00004000800000000000000a",
             "person:Ada Smith",
             "organization:1",
         ] {
             assert!(lead_problem(&with(bad), None).is_some(), "{bad:?}");
             assert_eq!(lead_problem(&with(bad), Some(&with(bad))), None, "{bad:?}");
-            assert_eq!(
-                new_value_problems(&with(bad), Some(&with("person:1"))).len(),
-                1
-            );
+            assert_eq!(new_value_problems(&with(bad), Some(&with(""))).len(), 1);
         }
     }
 

@@ -20,6 +20,7 @@
   import { ApiError } from "#lib/api/client.js";
   import { errorText } from "#lib/error-text.js";
   import { untrack } from "svelte";
+  import { leadOk } from "#lib/component-view.js";
   import { planDate } from "#lib/plan-date.js";
   import {
     ALL_KINDS,
@@ -251,7 +252,7 @@
     if (
       leadRef !== (backing.lead_ref ?? "") &&
       lead !== "" &&
-      !/^(person|worker):\S+$/.test(lead)
+      !leadOk(lead)
     )
       return "lead";
     return null;

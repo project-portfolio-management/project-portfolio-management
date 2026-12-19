@@ -151,7 +151,9 @@ test("adding and changing check every limit first; nothing is sent for no change
     "The lead must be a person: or worker: reference.",
   );
   expect(sent).toEqual([]);
-  await add.getByLabel(/Lead \(optional/).fill("worker:7");
+  await add
+    .getByLabel(/Lead \(optional/)
+    .fill("worker:3f2c6b7e-0000-4000-8000-000000000007");
   await add.getByRole("button", { name: "Add the component" }).click();
   await expect(page.getByTestId("components-notice")).toHaveText(
     "Added “Data”.",
@@ -159,7 +161,10 @@ test("adding and changing check every limit first; nothing is sent for no change
   expect(sent.at(-1)).toEqual({
     method: "POST",
     path: `/api/plans/${PID}/components`,
-    body: { name: "Data", lead_ref: "worker:7" },
+    body: {
+      name: "Data",
+      lead_ref: "worker:3f2c6b7e-0000-4000-8000-000000000007",
+    },
   });
 
   const first = page.getByTestId("components").getByRole("listitem").nth(0);

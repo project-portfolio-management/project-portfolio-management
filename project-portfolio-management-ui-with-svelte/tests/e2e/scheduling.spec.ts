@@ -331,21 +331,32 @@ test("resources: people's primary roles are listed and set, and the plan is read
   );
   expect(put).toEqual([]);
   const before = reads;
-  await form.getByLabel(/^Person/).fill(" worker:7 ");
+  await form
+    .getByLabel(/^Person/)
+    .fill(" worker:3f2c6b7e-0000-4000-8000-000000000007 ");
   await form.getByLabel(/^Role/).fill(" qa ");
   await form.getByRole("button", { name: "Set the role" }).click();
   await expect(section.getByRole("status")).toHaveText(
-    "worker:7 now has the primary role “qa”.",
+    "worker:3f2c6b7e-0000-4000-8000-000000000007 now has the primary role “qa”.",
   );
-  expect(put).toEqual([{ person_ref: "worker:7", role: "qa" }]);
-  await expect(section).toContainText("worker:7: qa");
+  expect(put).toEqual([
+    { person_ref: "worker:3f2c6b7e-0000-4000-8000-000000000007", role: "qa" },
+  ]);
+  await expect(section).toContainText(
+    "worker:3f2c6b7e-0000-4000-8000-000000000007: qa",
+  );
   await expect.poll(() => reads).toBeGreaterThan(before);
-  await form.getByLabel(/^Person/).fill("worker:7");
+  await form
+    .getByLabel(/^Person/)
+    .fill("worker:3f2c6b7e-0000-4000-8000-000000000007");
   await form.getByRole("button", { name: "Set the role" }).click();
   await expect(section.getByRole("status")).toHaveText(
-    "worker:7 no longer has a primary role.",
+    "worker:3f2c6b7e-0000-4000-8000-000000000007 no longer has a primary role.",
   );
-  expect(put.at(-1)).toEqual({ person_ref: "worker:7", role: null });
+  expect(put.at(-1)).toEqual({
+    person_ref: "worker:3f2c6b7e-0000-4000-8000-000000000007",
+    role: null,
+  });
   await audit(page);
 });
 
@@ -368,7 +379,9 @@ test("resources: setting a role without the right says so in the catalogue's wor
   await page.goto("/en-001/resources");
   const section = page.getByTestId("resource-roles");
   await expect(section).toContainText("No one has a primary role yet.");
-  await section.getByLabel(/^Person/).fill("person:1");
+  await section
+    .getByLabel(/^Person/)
+    .fill("person:3f2c6b7e-0000-4000-8000-000000000007");
   await section.getByRole("button", { name: "Set the role" }).click();
   await expect(section.getByRole("alert")).toHaveText(
     "Setting a role needs the resource manager role or an administrator.",

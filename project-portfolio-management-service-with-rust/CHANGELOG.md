@@ -11,9 +11,9 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ### Changed — a lead is a reference, and an erasure can be repeated (AU-121, AU-123, 2026-12-19)
 
-- `lead_ref` of a plan must be `person:<id>` or `worker:<id>`: anything else is `422` on create and on an edit that changes it, and the error of an
+- `lead_ref` of a plan must be `person:<id>` or `worker:<id>`, the id a UUID, as for a component: anything else is `422` on create and on an edit that changes it, and the error of an
   import's row. One stored before stays until it is changed.
-- `…/pseudonymise` and `…/erase` no longer answer `409` when an earlier erasure left the pseudonym in a table that allows one row for each person.
+- `…/pseudonymise` and `…/erase` no longer answer `409` when an earlier erasure left the pseudonym in a table that allows one row for each person, or no overlapping ranges for one (availability).
   Such a row gets a random reference of its own.
 
 ### Fixed — the audit trail and the stand-up keep to visible plans (2026-12-19)

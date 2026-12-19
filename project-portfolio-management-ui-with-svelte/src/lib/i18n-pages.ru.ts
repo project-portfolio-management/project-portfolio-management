@@ -326,8 +326,7 @@ export const PAGES_RU: Record<PageKey, string> &
   "c.PlanForm.date_bad":
     "{field}: укажите год (2026), месяц (2026-09) или день (2026-09-15).",
   "c.PlanForm.lead": "Руководитель (person:… или worker:…)",
-  "c.PlanForm.lead_bad":
-    "{field}: укажите person: или worker: и id без пробелов.",
+  "c.PlanForm.lead_bad": "{field}: укажите person: или worker: и затем UUID.",
   "c.PlanForm.relation_n": "Связь {n}",
   "c.PlanForm.relationships": "Связи с другими планами",
   "c.PlanForm.relation": "Связь",

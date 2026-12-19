@@ -404,7 +404,10 @@ describe("PlanForm dates, lead and relationships (AU-32)", () => {
     for (const [label, value] of [
       ["Start date", "2026"],
       ["Target date", " 2026-09 "],
-      ["Lead (person:… or worker:…)", "person:ada"],
+      [
+        "Lead (person:… or worker:…)",
+        "person:3f2c6b7e-0000-4000-8000-000000000007",
+      ],
     ] as const)
       await fireEvent.input(getByLabelText(label), { target: { value } });
     const add = getByRole("button", { name: "Add a relationship" });
@@ -425,7 +428,7 @@ describe("PlanForm dates, lead and relationships (AU-32)", () => {
     expect(submitted[0]).toMatchObject({
       start_date: "2026",
       target_date: "2026-09",
-      lead_ref: "person:ada",
+      lead_ref: "person:3f2c6b7e-0000-4000-8000-000000000007",
       relationships: [
         { relation: { Custom: "Funds" }, plan_id: "p1" },
         { relation: "DependsOn", plan_id: "p2" },
@@ -459,7 +462,9 @@ describe("PlanForm dates, lead and relationships (AU-32)", () => {
       relationships: [{ relation: "DependsOn", plan_id: "p1" }],
     });
     const lead = getByLabelText("Lead (person:… or worker:…)");
-    await fireEvent.input(lead, { target: { value: "Ada Smith" } });
+    await fireEvent.input(lead, {
+      target: { value: "person:ada@example.com" },
+    });
     await submit(container);
     expect(onsubmit).not.toHaveBeenCalled();
     expect(lead.getAttribute("aria-invalid")).toBe("true");
@@ -469,7 +474,9 @@ describe("PlanForm dates, lead and relationships (AU-32)", () => {
     expect(document.activeElement).toBe(
       getByRole("button", { name: "Add a relationship" }),
     );
-    await fireEvent.input(lead, { target: { value: "worker:7" } });
+    await fireEvent.input(lead, {
+      target: { value: "worker:3f2c6b7e-0000-4000-8000-000000000007" },
+    });
     await submit(container);
     expect(onsubmit).toHaveBeenCalledOnce();
   });

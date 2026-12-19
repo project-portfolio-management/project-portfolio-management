@@ -195,11 +195,16 @@ pub(super) fn update_refused(table: &str, column: &str, error: &dyn std::fmt::Di
     ))
 }
 
-/// Whether the database refused a row because another holds the same value where only one may.
+/// Whether the database refused a row because of another one: the same value where only one may hold it, or a range that
+/// overlaps the other's (a person's availability).
 fn is_taken(error: &sqlx::Error) -> bool {
-    error
-        .as_database_error()
-        .is_some_and(sqlx::error::DatabaseError::is_unique_violation)
+    use sqlx::error::ErrorKind;
+    error.as_database_error().is_some_and(|e| {
+        matches!(
+            e.kind(),
+            ErrorKind::UniqueViolation | ErrorKind::ExclusionViolation
+        )
+    })
 }
 
 /// Run one update of `column` to `to` in the rows where `rows` holds for `key`, all of them or none: a refusal leaves the
@@ -228,8 +233,8 @@ async fn replace_where(
     done.map(|done| done.rows_affected())
 }
 
-/// Replace one form of the subject in one column. A table may allow one row for each person, and after an earlier
-/// erasure the replacement may stand there already (AU-121): such a row gets a random reference of its own. So no row
+/// Replace one form of the subject in one column. A table may allow one row for each person, or no two ranges of
+/// theirs that overlap, and after an earlier erasure the replacement may stand there already (AU-121): such a row gets a random reference of its own. So no row
 /// is lost and the erasure is not refused, and nobody can tell any more that the two were one person's.
 async fn replace_form(
     tx: &mut crate::db::Tx,

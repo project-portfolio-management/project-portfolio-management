@@ -804,7 +804,7 @@ async fn a_lead_that_is_no_reference_is_refused() {
         assert_eq!(refused.status_code(), 422);
         assert!(refused.text().contains("lead_ref: must be person:<id>"), "{}", refused.text());
         assert!(!refused.text().contains("Ada"), "the name is not repeated: {}", refused.text());
-        let made = request.post("/api/plans").json(&body("Led", "worker:7")).await;
+        let made = request.post("/api/plans").json(&body("Led", "worker:3f2c6b7e-0000-4000-8000-000000000007")).await;
         made.assert_status_ok();
         let pid = made.json::<Value>()["pid"].as_str().expect("pid").to_string();
         let url = format!("/api/plans/{pid}");
@@ -818,13 +818,14 @@ async fn a_lead_that_is_no_reference_is_refused() {
         };
         assert_eq!(put("Renamed", "Ada Smith").await, 200, "an edit of something else");
         assert_eq!(put("Renamed", "Ada Jones").await, 422);
+        assert_eq!(put("Renamed", "person:ada@example.com").await, 422, "an address is no id");
         let row = json!({ "kind": "Project", "name": "Imported", "lead_ref": "ada@example.com" });
         let sent = request.post("/api/plans/import?format=jsonl&on_keyless=create").text(row.to_string()).await;
         assert!(sent.status_code().is_success(), "{}", sent.text());
         let job = sent.json::<Value>()["job_id"].as_str().expect("job").to_string();
         let errors = request.get(&format!("/api/plans/bulk-jobs/{job}/errors")).await.text();
         assert!(errors.contains("lead_ref: must be person:<id>"), "{errors}");
-        assert_eq!(put("Mended", "person:1").await, 200);
+        assert_eq!(put("Mended", "person:3f2c6b7e-0000-4000-8000-000000000007").await, 200);
         assert_eq!(put("Mended", "Ada Smith").await, 422);
     })
     .await;

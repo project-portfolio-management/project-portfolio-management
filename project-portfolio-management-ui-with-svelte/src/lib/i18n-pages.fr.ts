@@ -327,7 +327,7 @@ export const PAGES_FR: Record<PageKey, string> = {
     "{field} : indiquez une année (2026), un mois (2026-09) ou un jour (2026-09-15).",
   "c.PlanForm.lead": "Responsable (person:… ou worker:…)",
   "c.PlanForm.lead_bad":
-    "{field} : indiquez person: ou worker: et un id, sans espaces.",
+    "{field} : indiquez person: ou worker: suivi d'un UUID.",
   "c.PlanForm.relation_n": "Relation {n}",
   "c.PlanForm.relationships": "Relations avec d'autres plans",
   "c.PlanForm.relation": "Relation",

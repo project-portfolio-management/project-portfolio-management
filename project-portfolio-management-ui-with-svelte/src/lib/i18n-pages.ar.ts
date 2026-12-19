@@ -315,7 +315,7 @@ export const PAGES_AR: Record<PageKey, string> = {
   "c.PlanForm.date_bad":
     "{field}: أدخل سنة (2026) أو شهرًا (2026-09) أو يومًا (2026-09-15).",
   "c.PlanForm.lead": "القائد (person:… أو worker:…)",
-  "c.PlanForm.lead_bad": "{field}: أدخل person: أو worker: ومعرّفًا، بلا مسافات.",
+  "c.PlanForm.lead_bad": "{field}: أدخل person: أو worker: متبوعًا بـ UUID.",
   "c.PlanForm.relation_n": "العلاقة {n}",
   "c.PlanForm.relationships": "العلاقات مع خطط أخرى",
   "c.PlanForm.relation": "العلاقة",

@@ -325,8 +325,7 @@ export const PAGES_CY: Record<PageKey, string> = {
   "c.PlanForm.date_bad":
     "{field}: rhowch flwyddyn (2026), mis (2026-09) neu ddiwrnod (2026-09-15).",
   "c.PlanForm.lead": "Arweinydd (person:… neu worker:…)",
-  "c.PlanForm.lead_bad":
-    "{field}: rhowch person: neu worker: ac id, heb fylchau.",
+  "c.PlanForm.lead_bad": "{field}: rhowch person: neu worker: ac yna UUID.",
   "c.PlanForm.relation_n": "Perthynas {n}",
   "c.PlanForm.relationships": "Perthnasoedd â chynlluniau eraill",
   "c.PlanForm.relation": "Perthynas",

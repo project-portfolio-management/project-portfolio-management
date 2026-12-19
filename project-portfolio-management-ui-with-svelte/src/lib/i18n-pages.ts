@@ -327,8 +327,7 @@ export const PAGES_EN = {
   "c.PlanForm.date_bad":
     "{field}: give a year (2026), a month (2026-09) or a day (2026-09-15).",
   "c.PlanForm.lead": "Lead (person:… or worker:…)",
-  "c.PlanForm.lead_bad":
-    "{field}: give person: or worker: and an id, with no spaces.",
+  "c.PlanForm.lead_bad": "{field}: give person: or worker: followed by a UUID.",
   "c.PlanForm.relation_n": "Relationship {n}",
   "c.PlanForm.relationships": "Relationships to other plans",
   "c.PlanForm.relation": "Relationship",

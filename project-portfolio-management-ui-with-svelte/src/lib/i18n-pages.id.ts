@@ -324,8 +324,7 @@ export const PAGES_ID: Record<PageKey, string> = {
   "c.PlanForm.date_bad":
     "{field}: isi tahun (2026), bulan (2026-09), atau hari (2026-09-15).",
   "c.PlanForm.lead": "Pemimpin (person:… atau worker:…)",
-  "c.PlanForm.lead_bad":
-    "{field}: isi person: atau worker: dan sebuah id, tanpa spasi.",
+  "c.PlanForm.lead_bad": "{field}: isi person: atau worker: diikuti UUID.",
   "c.PlanForm.relation_n": "Hubungan {n}",
   "c.PlanForm.relationships": "Hubungan dengan rencana lain",
   "c.PlanForm.relation": "Hubungan",

@@ -8,17 +8,23 @@ import {
 
 describe("component-view (PL-11)", () => {
   it("takes a person: or worker: reference as a lead, nothing else", () => {
-    expect(leadOk("person:3f2c")).toBe(true);
-    expect(leadOk(" worker:x ")).toBe(true);
+    expect(leadOk("person:3f2c6b7e-0000-4000-8000-000000000007")).toBe(true);
+    expect(leadOk(" worker:3F2C6B7E-0000-4000-8000-000000000007 ")).toBe(true);
     expect(leadOk("Ana")).toBe(false);
-    expect(leadOk("person:")).toBe(false);
+    for (const bad of ["person:", "person:1", "person:ana@example.com"])
+      expect(leadOk(bad)).toBe(false);
   });
   it("trims, checks every limit before sending, and clears a blank lead", () => {
     expect(componentBody(" API ", "")).toEqual({
       body: { name: "API", lead_ref: null },
     });
-    expect(componentBody("API", " person:1 ")).toEqual({
-      body: { name: "API", lead_ref: "person:1" },
+    expect(
+      componentBody("API", " person:3f2c6b7e-0000-4000-8000-000000000007 "),
+    ).toEqual({
+      body: {
+        name: "API",
+        lead_ref: "person:3f2c6b7e-0000-4000-8000-000000000007",
+      },
     });
     expect(componentBody("  ", "")).toEqual({
       problem: "p.components.name_required",

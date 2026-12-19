@@ -324,7 +324,7 @@ export const PAGES_VI: Record<PageKey, string> = {
     "{field}: hãy nhập một năm (2026), một tháng (2026-09) hoặc một ngày (2026-09-15).",
   "c.PlanForm.lead": "Người phụ trách (person:… hoặc worker:…)",
   "c.PlanForm.lead_bad":
-    "{field}: hãy nhập person: hoặc worker: và một id, không có dấu cách.",
+    "{field}: hãy nhập person: hoặc worker: theo sau là một UUID.",
   "c.PlanForm.relation_n": "Quan hệ {n}",
   "c.PlanForm.relationships": "Quan hệ với các kế hoạch khác",
   "c.PlanForm.relation": "Quan hệ",

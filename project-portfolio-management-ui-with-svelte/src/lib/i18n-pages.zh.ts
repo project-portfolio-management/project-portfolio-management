@@ -306,8 +306,7 @@ export const PAGES_ZH: Record<PageKey, string> = {
   "c.PlanForm.date_bad":
     "{field}：请填写年（2026）、月（2026-09）或日（2026-09-15）。",
   "c.PlanForm.lead": "负责人（person:… 或 worker:…）",
-  "c.PlanForm.lead_bad":
-    "{field}：请填写 person: 或 worker: 加上 id，不含空格。",
+  "c.PlanForm.lead_bad": "{field}：请填写 person: 或 worker: 后接 UUID。",
   "c.PlanForm.relation_n": "关系 {n}",
   "c.PlanForm.relationships": "与其他计划的关系",
   "c.PlanForm.relation": "关系",

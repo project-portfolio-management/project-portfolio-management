@@ -1887,7 +1887,7 @@ columns of `subjects::DOCUMENTS`; an export lists each place. A `person:` or `wo
 under a key that holds a reference. `DOCUMENTS_EXCLUDED` gives the reason for every other JSON column. The process runs the person
 started are locked first and then the plans led, as a decision on an approval takes them. A process or an automation that named the person then asks nobody; a running process keeps its version,
 so it is cancelled and started again. Where a table allows one row for
-each person and an earlier erasure left the pseudonym there, the row gets a random reference of its own (AU-121): no row is lost, the
+each person, or no two ranges of theirs that overlap (availability), and an earlier erasure left the pseudonym there, the row gets a random reference of its own (AU-121): no row is lost, the
 erasure is not refused, and the two are no longer known to be one person's. The export routes are
 named for no one law (§12.2a of the root spec maps each law's right to them).
 

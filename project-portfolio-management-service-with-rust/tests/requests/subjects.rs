@@ -217,7 +217,9 @@ async fn a_person_can_be_erased_twice() {
             sqlx::raw_sql(sqlx::AssertSqlSafe(format!(
                 "INSERT INTO watchers (pid, subject_kind, subject_pid, sub) VALUES
                      (gen_random_uuid(), 'plan', '{subject}', '{ADA}'), (gen_random_uuid(), 'plan', gen_random_uuid(), '{ADA}');
-                 INSERT INTO timesheet_weeks (pid, person_ref, week_start, status) VALUES (gen_random_uuid(), 'person:{ADA}', '2026-12-14', 'submitted');"
+                 INSERT INTO timesheet_weeks (pid, person_ref, week_start, status) VALUES (gen_random_uuid(), 'person:{ADA}', '2026-12-14', 'submitted');
+                 INSERT INTO person_availabilities (pid, person_ref, from_date, to_date, max_percent) VALUES
+                     (gen_random_uuid(), 'person:{ADA}', '2026-12-14', '2026-12-18', 50);"
             )))
             .execute(db)
             .await
@@ -238,6 +240,15 @@ async fn a_person_can_be_erased_twice() {
             );
             assert_eq!(
                 count(db, "SELECT COUNT(*) AS n FROM timesheet_weeks WHERE person_ref ~ '^person:[0-9a-f-]{36}$'").await,
+                round
+            );
+            // Ranges of one person may not overlap, so these too are nobody's together any more.
+            assert_eq!(
+                count(db, &format!("SELECT COUNT(*) AS n FROM person_availabilities WHERE person_ref = 'person:{pseudonym}'")).await,
+                1
+            );
+            assert_eq!(
+                count(db, "SELECT COUNT(*) AS n FROM person_availabilities WHERE person_ref ~ '^person:[0-9a-f-]{36}$'").await,
                 round
             );
         }

@@ -8,9 +8,11 @@ import type { ComponentBody } from "./api/ppm";
 /** The longest name the service takes. */
 export const NAME_MAX = 120;
 
-/** A lead is a `person:` or `worker:` reference, held as such and never as a name. */
+/** A lead is a `person:` or `worker:` reference with a UUID, as the service asks, and never a name or an address. */
 export function leadOk(s: string): boolean {
-  return /^(person|worker):\S+$/.test(s.trim());
+  return /^(person|worker):[\da-f]{8}(-[\da-f]{4}){3}-[\da-f]{12}$/i.test(
+    s.trim(),
+  );
 }
 
 /** The body to send, or the catalogue key of the first problem. A blank lead clears it. */

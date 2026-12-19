@@ -507,6 +507,9 @@ async fn submit(
     if v.body.trim().is_empty() {
         return Err(unprocessable("a version with no text cannot be reviewed"));
     }
+    if !super::approvals::can_still_be_approved(&mut tx, "document_version", v.pid).await? {
+        return Err(Error::NotFound);
+    }
     let approval: approval_requests::Model = sqlx::query_as(
         "INSERT INTO approval_requests
              (pid, subject_kind, subject_pid, requested_by, approver_ref, message, status,

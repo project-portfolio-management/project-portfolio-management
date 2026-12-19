@@ -22,9 +22,13 @@ It is pre-1.0; the first release cut from the root release workflow is
   risk, walks each one, and compares the newest row with the score held; a new statement fails the test until it is walked too. It reads statements written out in the source, so it does not see the two whose table name is put
   together while running, a handover and the erasure of a person. They change a risk's owner and never its score, and are not walked; the trigger covers them.
 - **An approval request goes with its plan (AU-116).** An open request on a deleted record, or in a deleted plan, stayed in the lists of the approver and the requester, and answered `404` when decided; one on a live task or
-  risk of a deleted plan could still be decided. It is now in neither list and cannot be decided, and no new one can be made there. A request already decided stays in the lists. Not done: a process that was waiting on such a
-  request still reads `running`, until the person who started it, or an administrator, cancels it.
+  risk of a deleted plan could still be decided. It is now in neither list and cannot be decided, and no new one can be made there, by itself, by submitting a document version or by starting a process; a process that reaches a step for a
+  person there ends `failed` and says why. Deciding and deleting the plan at the same moment can no longer both happen. A request already decided stays in the lists. Not done: a process that was already waiting on such a request still reads `running`, until
+  the person who started it, or an administrator, cancels it, and a document version stays `in_review`; a task deleted at the moment its request is decided is not held. Tested for plans, tasks, ideas and documents, not for the other kinds of record.
 - **A deleted objective gives a plan no strategic weight.** The score of a plan (`smart-score`, `prioritization`) and the alignment of a scenario still counted links to deleted objectives, so some scores and totals go down.
+  How many plans that moves in a real portfolio was not looked at.
+- **A closeout stops counting when the work resumes (OF-7).** A plan closed out, and then moved back to an earlier phase or given another closeout, serves its objectives again. Stopping a programme does not close the
+  plans beneath it. The moment of a closeout is now the database's clock, as that of a phase move is.
 
 ## 18 December
 

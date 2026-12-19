@@ -5252,8 +5252,8 @@ code as read.
   reproduced). Only links between tasks are looked for. **Acceptance:** decided in the specification, then built with a test.
 - [x] **AU-116 (S, service) — An approval request on a deleted plan stays open.** Done 2026-12-19: an open request whose
   record or plan was deleted is left out of `GET /api/approvals` and cannot be decided, also when its task or risk is
-  itself live, and none can be asked for there. Decided ones stay. Not done: a process that was waiting on such a
-  request still reads `running`.
+  itself live, and none can be asked for there, also by a process or a document. Decided ones stay. Not done: a
+  process already waiting on such a request still reads `running`, and a document version `in_review`.
 
 **Order:** AG-1 first (it lets writers delete shared records; it needs a decision per twin), then AG-20 (a demo on the
 production database), AG-11 before any mobile release, AG-2 to AG-6, then the rest. AG-17, AG-18 and AG-25 are the

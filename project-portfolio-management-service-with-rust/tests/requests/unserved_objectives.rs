@@ -217,11 +217,25 @@ async fn a_plan_that_resumes_serves_its_objective_again() {
         )
         .await;
         assert_eq!(closed().await, 1);
-        request
-            .put(&format!("/api/plans/{plan}/phase"))
-            .json(&json!({ "phase": "initiating" }))
-            .await
-            .assert_status_ok();
+        // Bringing the phase up to date is not new work; moving it back is.
+        let phase = async |body: Value| {
+            let moved = request
+                .put(&format!("/api/plans/{plan}/phase"))
+                .json(&body)
+                .await;
+            assert_eq!(moved.status_code(), 200, "{}", moved.text());
+        };
+        for to in [
+            "initiating",
+            "planning",
+            "executing",
+            "controlling",
+            "closing",
+        ] {
+            phase(json!({ "phase": to })).await;
+            assert_eq!(closed().await, 1, "{to}");
+        }
+        phase(json!({ "phase": "controlling", "reason": "A defect was found" })).await;
         assert_eq!(closed().await, 0);
 
         let scenario = post(

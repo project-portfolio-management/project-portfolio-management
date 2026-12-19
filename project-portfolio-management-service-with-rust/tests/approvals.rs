@@ -422,3 +422,106 @@ async fn an_open_request_goes_with_its_plan() {
     })
     .await;
 }
+
+/// AU-116: no path asks somebody to approve what is gone, and a process that gets there fails and says why.
+#[tokio::test]
+#[ignore = "requires PostgreSQL (DB_URL); run with `cargo test --test main approvals:: -- --ignored`"]
+async fn nobody_is_asked_about_what_was_deleted() {
+    axa_test::own_process!();
+    let (keys, kid) = keys_and_kid();
+    // SAFETY: `own_process!` runs this test alone in its process, so no other test races the
+    // process-wide verifier `OnceLock` it sets.
+    unsafe {
+        std::env::set_var("PROJECT_PORTFOLIO_MANAGEMENT_PASETO_KEYS", keys.to_string());
+    }
+    let (ak, av) = auth_header(&mint(&kid, ALICE));
+    let (bk, bv) = auth_header(&mint(&kid, BOB));
+    request::<App, _, _>(|request, ctx| async move {
+        let alice = async |path: &str, body: Value| {
+            request
+                .post(path)
+                .add_header(ak.clone(), av.clone())
+                .json(&body)
+                .await
+        };
+        let made = async |path: &str, body: Value| -> Value {
+            let answer = alice(path, body).await;
+            assert_eq!(answer.status_code(), 200, "{path}: {}", answer.text());
+            answer.json()
+        };
+        let text = |v: &Value| v.as_str().unwrap().to_string();
+        let approver = format!("person:{BOB}");
+        let gone = text(&made("/api/plans", json!({ "name": "Gone" })).await["pid"]);
+        let kept = text(&made("/api/plans", json!({ "name": "Kept" })).await["pid"]);
+        let task =
+            made(&format!("/api/plans/{gone}/tasks"), json!({ "title": "T" })).await["pid"].clone();
+        let dropped =
+            text(&made(&format!("/api/plans/{kept}/tasks"), json!({ "title": "D" })).await["pid"]);
+        let document = |title: &str| json!({ "title": title, "plan_pid": gone, "body": "Text" });
+        let late = text(&made("/api/documents", document("Late")).await["pid"]);
+        let early = text(&made("/api/documents", document("Early")).await["pid"]);
+        let submit = async |doc: &str| {
+            alice(
+                &format!("/api/documents/{doc}/versions/1/submit"),
+                json!({ "approver_ref": approver }),
+            )
+            .await
+        };
+        submit(&early).await.assert_status_ok();
+        let todo =
+            json!({ "kind": "todo", "person_ref": format!("person:{ALICE}"), "title": "Prepare" });
+        let approve = json!({ "kind": "approve", "person_ref": approver, "title": "Sign" });
+        let process = made(
+            "/api/processes",
+            json!({ "name": "P", "steps": [todo, approve] }),
+        )
+        .await;
+        let start = format!("/api/processes/{}/start", text(&process["pid"]));
+        let on_task = json!({ "subject_kind": "task", "subject_pid": task });
+        let running = text(&made(&start, on_task.clone()).await["pid"]);
+        made(
+            "/api/approvals",
+            json!({ "subject_kind": "task", "subject_pid": dropped, "approver_ref": approver }),
+        )
+        .await;
+
+        for path in [
+            format!("/api/plans/{gone}"),
+            format!("/api/plans/{kept}/tasks/{dropped}"),
+        ] {
+            let deleted = request
+                .delete(&path)
+                .add_header(ak.clone(), av.clone())
+                .await;
+            assert_eq!(deleted.status_code(), 200, "{path}: {}", deleted.text());
+        }
+        // The request about the early document and the one about the deleted task of a live plan are both gone.
+        let asked: Value = request
+            .get("/api/approvals?mine=approver")
+            .add_header(bk.clone(), bv.clone())
+            .await
+            .json();
+        assert_eq!(asked, json!([]));
+        assert_eq!(alice(&start, on_task).await.status_code(), 404);
+        assert_eq!(submit(&late).await.status_code(), 404);
+
+        let done = made(
+            &format!("/api/process-executions/{running}/steps/0/complete"),
+            json!({}),
+        )
+        .await;
+        assert_eq!(
+            (&done["status"], &done["note"]),
+            (
+                &json!("failed"),
+                &json!("the record, or its plan, was deleted")
+            )
+        );
+        let asked: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM approval_requests")
+            .fetch_one(project_portfolio_management::db::pool(&ctx))
+            .await
+            .unwrap();
+        assert_eq!(asked, 2, "only the two made while the records were there");
+    })
+    .await;
+}

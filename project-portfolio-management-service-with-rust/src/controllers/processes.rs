@@ -373,7 +373,8 @@ async fn end_early(
 }
 
 /// Run from step `from`: notices go out at once, the first step that needs a person
-/// starts and the execution waits on it, and with none left it completes.
+/// starts and the execution waits on it, and with none left it completes. Nobody is asked to do anything for a record
+/// that is gone, or whose plan is: the execution fails instead, and says why.
 async fn run_from(
     tx: &mut Tx,
     ex: process_executions::Model,
@@ -382,6 +383,19 @@ async fn run_from(
     actor: Option<&str>,
 ) -> Result<process_executions::Model> {
     let adv = rules::advance(steps, from);
+    if adv.waiting.is_some()
+        && !super::approvals::can_still_be_approved(tx, &ex.subject_kind, ex.subject_pid).await?
+    {
+        let ending = Ending {
+            from,
+            include_from: true,
+            status: Status::Failed,
+            event: "execution_failed",
+            actor,
+            note: Some("the record, or its plan, was deleted"),
+        };
+        return end_early(tx, ex, steps, ending).await;
+    }
     for &i in &adv.completed {
         log(
             tx,
@@ -510,6 +524,9 @@ async fn start(
     )
     .await?;
     let mut tx = crate::db::begin(&ctx).await?;
+    if !super::approvals::can_still_be_approved(&mut tx, &b.subject_kind, subject.pid).await? {
+        return Err(Error::NotFound);
+    }
     let ex: process_executions::Model = sqlx::query_as(
         "INSERT INTO process_executions
              (pid, process_pid, version, subject_kind, subject_pid, status, current_step, started_by,

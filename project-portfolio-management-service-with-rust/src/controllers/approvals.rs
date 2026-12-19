@@ -50,16 +50,36 @@ macro_rules! subject_plan {
 }
 pub(crate) use subject_plan;
 
-/// `404` when a record is in a deleted plan: there is nothing left to approve. `resolve_subject` lets it through, as a task
-/// may still be moved out of such a plan.
-async fn plan_still_there(ctx: &AppContext, plan: Option<Uuid>) -> Result<()> {
-    let Some(plan) = plan else { return Ok(()) };
-    sqlx::query("SELECT 1 FROM plans WHERE pid = $1 AND deleted_at IS NULL")
-        .bind(plan)
-        .fetch_optional(crate::db::pool(ctx))
-        .await?
-        .map(|_| ())
-        .ok_or(Error::NotFound)
+/// Whether a record is there and not in a deleted plan, so that it can still be approved. Its plan then stays until the
+/// transaction ends: deleting one waits for the lock. `resolve_subject` lets a live task of a deleted plan through, as it
+/// may still be moved out. Take the lock of a process execution first, where there is one.
+///
+/// # Errors
+///
+/// A database failure.
+pub(crate) async fn can_still_be_approved(
+    tx: &mut crate::db::Tx,
+    subject_kind: &str,
+    subject_pid: Uuid,
+) -> Result<bool> {
+    let plan: Option<Option<Uuid>> = sqlx::query_scalar(concat!(
+        "SELECT s.plan_pid FROM (SELECT $1::text AS subject_kind, $2::uuid AS subject_pid) a JOIN LATERAL (",
+        subject_plan!(),
+        ") s ON TRUE"
+    ))
+    .bind(subject_kind)
+    .bind(subject_pid)
+    .fetch_optional(tx.conn())
+    .await?;
+    let Some(plan) = plan else { return Ok(false) };
+    let Some(plan) = plan else { return Ok(true) };
+    Ok(
+        sqlx::query("SELECT 1 FROM plans WHERE pid = $1 AND deleted_at IS NULL FOR SHARE")
+            .bind(plan)
+            .fetch_optional(tx.conn())
+            .await?
+            .is_some(),
+    )
 }
 
 /// Loads an approval request by public id, `NotFound` when unknown.
@@ -110,8 +130,10 @@ async fn request_approval(
     }
     let caller = MaybeAuthUser(Some(claims.clone()));
     let subject = resolve_subject(&ctx, &caller, &p.subject_kind, &p.subject_pid).await?;
-    plan_still_there(&ctx, subject.plan_pid).await?;
     let mut tx = crate::db::begin(&ctx).await?;
+    if !can_still_be_approved(&mut tx, &p.subject_kind, subject.pid).await? {
+        return Err(Error::NotFound);
+    }
     let row: approval_requests::Model = sqlx::query_as(
         "INSERT INTO approval_requests
              (pid, subject_kind, subject_pid, requested_by, approver_ref, message, status,
@@ -249,14 +271,13 @@ async fn decide(
     let row = find(&ctx, &pid).await?;
     // Check subject readability first so an unreadable/private plan answers 404, never 403.
     let caller = MaybeAuthUser(Some(claims.clone()));
-    let subject = resolve_subject(
+    resolve_subject(
         &ctx,
         &caller,
         &row.subject_kind,
         &row.subject_pid.to_string(),
     )
     .await?;
-    plan_still_there(&ctx, subject.plan_pid).await?;
     if !rules::is_approver(&row.approver_ref, Some(&claims.sub)) {
         return Err(forbidden("only the named approver may decide this request"));
     }
@@ -275,6 +296,9 @@ async fn decide(
     );
     let mut tx = crate::db::begin(&ctx).await?;
     lock_execution(&mut tx, row.process_execution_pid).await?;
+    if !can_still_be_approved(&mut tx, &subject_kind, subject_pid).await? {
+        return Err(Error::NotFound);
+    }
     let updated = settle(
         &mut tx,
         request_pid,

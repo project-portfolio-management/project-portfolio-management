@@ -110,6 +110,20 @@ run-demo-ui:
 	cd $(UI) && $(MAKE) demo
 
 ##
+# make smoke: Run the local smoke gate across all targets (scripts/ci-local.sh --smoke).
+##
+.PHONY: smoke
+smoke:
+	sh scripts/ci-local.sh --smoke
+
+##
+# make test-changed: Run the local smoke gate on targets affected by current changes (scripts/ci-local.sh --changed).
+##
+.PHONY: test-changed
+test-changed:
+	sh scripts/ci-local.sh --changed
+
+##
 # make test: Test everything.
 ##
 .PHONY: test

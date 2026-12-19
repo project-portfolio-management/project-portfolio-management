@@ -113,7 +113,12 @@
         {
           "title": "Local-first CI/CD",
           "path": "spec/local-ci-cd.md",
-          "description": "Proposed (LC-1 to LC-10): run CI locally first and record the result; the options assessed, the risks and the order"
+          "description": "Proposed (LC-1 to LC-11): run CI locally first and record the result; smoke-first runner, change classifier and pre-push deduplication"
+        },
+        {
+          "title": "Test and local CI optimization",
+          "path": "spec/tests/optimizations/index.md",
+          "description": "Active spec (TO, LC-4 and LC-11): non-weakening invariants, --smoke/--changed/--fast tiers, change-classifier census, kache/nextest/matcher profiles, Vitest jsdom vs node evaluation, and 4-mirror pre-push deduplication"
         },
         {
           "title": "Bulk import/export",

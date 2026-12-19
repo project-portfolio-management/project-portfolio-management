@@ -32,9 +32,6 @@ count_ts() {
   pat=$1; shift
   find "$@" -name '*.ts' -not -path '*/node_modules/*' -not -path '*/.svelte-kit/*' -print0 | xargs -0 cat | grep -cE "$pat" || true
 }
-task_count() { # <prefix> <x| >
-  grep -cE "^- \\[$2\\] \\*\\*$1-[0-9]" "$TASKS" || true
-}
 cargo_version() { sed -n 's/^version *= *"\([^"]*\)".*/\1/p' "$1" | sed -n 1p; }
 
 generate() {
@@ -76,15 +73,32 @@ generate() {
   echo
   echo "| Prefix | Ticked | Open |"
   echo "|---|---|---|"
-  tt=0; to=0
-  # Every prefix that heads a task box (`- [x] **XX-n`), in the order of first appearance.
-  prefixes=$(grep -oE '^- \[[x ]\] \*\*[A-Z]+-[0-9]' "$TASKS" | sed -E 's/.*\*\*//; s/-[0-9]$//' | awk '!seen[$0]++')
-  for p in $prefixes; do
-    t=$(task_count "$p" x); o=$(task_count "$p" ' ')
-    tt=$((tt + t)); to=$((to + o))
-    echo "| $p | $t | $o |"
-  done
-  echo "| **Total** | **$tt** | **$to** |"
+  # Every prefix that heads a task box (`- [x] **XX-n`), counted in one pass in order of first appearance.
+  awk '
+    /^- \[[x ]\] \*\*[A-Z]+-[0-9]/ {
+      state = substr($0, 4, 1)
+      rest = substr($0, 9)
+      p = substr(rest, 1, index(rest, "-") - 1)
+      if (!(p in seen)) {
+        seen[p] = 1
+        order[++n] = p
+      }
+      if (state == "x") {
+        ticked[p]++
+        tt++
+      } else {
+        open[p]++
+        to++
+      }
+    }
+    END {
+      for (i = 1; i <= n; i++) {
+        p = order[i]
+        printf "| %s | %d | %d |\n", p, ticked[p] + 0, open[p] + 0
+      }
+      printf "| **Total** | **%d** | **%d** |\n", tt + 0, to + 0
+    }
+  ' "$TASKS"
   echo
   echo "$END"
 }

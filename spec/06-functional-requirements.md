@@ -919,7 +919,10 @@ across currencies.
   (others get the `404` of an unknown job).
 - **FR-48 Approval processes (PL-1, PL-2).** Approval requests
   (`POST /api/approvals`, `…/{pid}/decide`, `…/{pid}/withdraw`) apply to
-  any subject. A **process** is a named list of up to 20 steps
+  any subject. An open request whose record or plan was deleted is in
+  nobody's list and cannot be decided (`404`), nor can a new one be made
+  there; a decided one stays in the lists as history (AU-116). A
+  **process** is a named list of up to 20 steps
   (`approve`, `todo`, `notify`); each edit adds an immutable version and
   an execution is pinned to the version it started on. Steps run one at
   a time; a rejection ends the execution `rejected` and skips and logs

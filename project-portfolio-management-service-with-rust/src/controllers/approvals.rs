@@ -23,6 +23,45 @@ use crate::models::_entities::approval_requests;
 use crate::models::audit_logs::Model as AuditModel;
 use crate::models::capabilities as cap_models;
 
+/// SQL: the plan (`plan_pid`, null for a record of no plan) of the record that the request `a` asks about, or no row when
+/// that record is gone. The plan of each kind is found as `discussion::resolve_subject` finds it.
+macro_rules! subject_plan {
+    () => {
+        "             SELECT p.pid AS plan_pid FROM plans p
+              WHERE a.subject_kind = 'plan' AND p.pid = a.subject_pid AND p.deleted_at IS NULL
+             UNION ALL SELECT t.plan_pid FROM tasks t
+              WHERE a.subject_kind = 'task' AND t.pid = a.subject_pid AND t.deleted_at IS NULL
+             UNION ALL SELECT r.plan_pid FROM risks r
+              WHERE a.subject_kind = 'risk' AND r.pid = a.subject_pid AND r.deleted_at IS NULL
+             UNION ALL SELECT o.promoted_plan_pid FROM proposals o
+              WHERE a.subject_kind = 'proposal' AND o.pid = a.subject_pid AND o.deleted_at IS NULL
+             UNION ALL SELECT NULL::uuid FROM ideas i
+              WHERE a.subject_kind = 'idea' AND i.pid = a.subject_pid AND i.deleted_at IS NULL
+             UNION ALL SELECT c.plan_pid FROM canvas_items ci JOIN canvases c ON c.pid = ci.canvas_pid
+              WHERE a.subject_kind = 'canvas_item' AND ci.pid = a.subject_pid AND ci.deleted_at IS NULL
+             UNION ALL SELECT b.plan_pid FROM budget_lines b
+              WHERE a.subject_kind = 'budget_line' AND b.pid = a.subject_pid AND b.deleted_at IS NULL
+             UNION ALL SELECT NULL::uuid FROM scenarios z
+              WHERE a.subject_kind = 'scenario' AND z.pid = a.subject_pid AND z.deleted_at IS NULL
+             UNION ALL SELECT d.plan_pid FROM document_versions v JOIN controlled_documents d ON d.pid = v.document_pid
+              WHERE a.subject_kind = 'document_version' AND v.pid = a.subject_pid AND d.deleted_at IS NULL
+"
+    };
+}
+pub(crate) use subject_plan;
+
+/// `404` when a record is in a deleted plan: there is nothing left to approve. `resolve_subject` lets it through, as a task
+/// may still be moved out of such a plan.
+async fn plan_still_there(ctx: &AppContext, plan: Option<Uuid>) -> Result<()> {
+    let Some(plan) = plan else { return Ok(()) };
+    sqlx::query("SELECT 1 FROM plans WHERE pid = $1 AND deleted_at IS NULL")
+        .bind(plan)
+        .fetch_optional(crate::db::pool(ctx))
+        .await?
+        .map(|_| ())
+        .ok_or(Error::NotFound)
+}
+
 /// Loads an approval request by public id, `NotFound` when unknown.
 async fn find(ctx: &AppContext, pid: &str) -> Result<approval_requests::Model> {
     let pid = super::parse_pid(pid)?;
@@ -71,6 +110,7 @@ async fn request_approval(
     }
     let caller = MaybeAuthUser(Some(claims.clone()));
     let subject = resolve_subject(&ctx, &caller, &p.subject_kind, &p.subject_pid).await?;
+    plan_still_there(&ctx, subject.plan_pid).await?;
     let mut tx = crate::db::begin(&ctx).await?;
     let row: approval_requests::Model = sqlx::query_as(
         "INSERT INTO approval_requests
@@ -129,14 +169,15 @@ pub(crate) struct ListParams {
 
 /// `GET /api/approvals` — requests involving the caller (as approver or
 /// requester) or, narrowed by `subject_*`, attached to one subject the
-/// caller can read.
+/// caller can read. An open one whose record or plan was deleted is left out.
 #[debug_handler]
 async fn list(
     State(ctx): State<AppContext>,
     AuthUser(claims): AuthUser,
     Query(p): Query<ListParams>,
 ) -> Result<Response> {
-    let mut q = sqlx::QueryBuilder::<sqlx::Postgres>::new("SELECT * FROM approval_requests WHERE ");
+    let mut q =
+        sqlx::QueryBuilder::<sqlx::Postgres>::new("SELECT * FROM approval_requests a WHERE ");
     if let (Some(kind), Some(pid)) = (p.subject_kind.as_deref(), p.subject_pid.as_deref()) {
         let caller = MaybeAuthUser(Some(claims.clone()));
         let subject = resolve_subject(&ctx, &caller, kind, pid).await?;
@@ -174,6 +215,13 @@ async fn list(
         }
         q.push(" AND status = ").push_bind(status);
     }
+    // An open request whose record or plan is gone cannot be decided, so nobody is asked for it. A decided one is history.
+    q.push(concat!(
+        " AND (status <> 'pending' OR EXISTS (SELECT 1 FROM (",
+        subject_plan!(),
+        ") s LEFT JOIN plans held ON held.pid = s.plan_pid
+              WHERE s.plan_pid IS NULL OR held.deleted_at IS NULL))"
+    ));
     q.push(" ORDER BY id DESC LIMIT 500");
     let rows: Vec<approval_requests::Model> =
         q.build_query_as().fetch_all(crate::db::pool(&ctx)).await?;
@@ -201,13 +249,14 @@ async fn decide(
     let row = find(&ctx, &pid).await?;
     // Check subject readability first so an unreadable/private plan answers 404, never 403.
     let caller = MaybeAuthUser(Some(claims.clone()));
-    resolve_subject(
+    let subject = resolve_subject(
         &ctx,
         &caller,
         &row.subject_kind,
         &row.subject_pid.to_string(),
     )
     .await?;
+    plan_still_there(&ctx, subject.plan_pid).await?;
     if !rules::is_approver(&row.approver_ref, Some(&claims.sub)) {
         return Err(forbidden("only the named approver may decide this request"));
     }

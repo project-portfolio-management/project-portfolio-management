@@ -892,8 +892,6 @@ async fn a_private_plan_is_in_no_aggregate_for_a_non_member() {
 
 /// What still differs once a plan has come and been deleted, and why that is not a total of its records.
 const AFTER_DELETION_STILL_SHOWN: &[&str] = &[
-    // AU-116: a request on a deleted plan stays in the lists of the two people it involves, and cannot be decided.
-    "/api/approvals",
     // The series has gained the snapshot the test itself took (its figures are asserted there).
     "/api/board/trends",
     // History: what happened stays on the record.

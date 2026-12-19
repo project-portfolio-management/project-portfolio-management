@@ -357,3 +357,68 @@ async fn waits_are_shown_by_step_and_never_by_person() {
     })
     .await;
 }
+
+/// AU-116: nobody is asked to approve what is in a deleted plan, and what was decided stays on the record.
+#[tokio::test]
+#[ignore = "requires PostgreSQL (DB_URL); run with `cargo test --test main approvals:: -- --ignored`"]
+async fn an_open_request_goes_with_its_plan() {
+    axa_test::own_process!();
+    let (keys, kid) = keys_and_kid();
+    // SAFETY: `own_process!` runs this test alone in its process, so no other test races the
+    // process-wide verifier `OnceLock` it sets.
+    unsafe {
+        std::env::set_var("PROJECT_PORTFOLIO_MANAGEMENT_PASETO_KEYS", keys.to_string());
+    }
+    let (ak, av) = auth_header(&mint(&kid, ALICE));
+    let (bk, bv) = auth_header(&mint(&kid, BOB));
+    request::<App, _, _>(|request, _ctx| async move {
+        let alice = async |path: &str, body: Value| {
+            request.post(path).add_header(ak.clone(), av.clone()).json(&body).await
+        };
+        let decide = async |pid: &Value| {
+            request
+                .post(&format!("/api/approvals/{}/decide", pid.as_str().unwrap()))
+                .add_header(bk.clone(), bv.clone())
+                .json(&json!({ "decision": "approved" }))
+                .await
+                .status_code()
+                .as_u16()
+        };
+        let ask = |kind: &str, pid: &Value| {
+            json!({ "subject_kind": kind, "subject_pid": pid, "approver_ref": format!("person:{BOB}") })
+        };
+        let plan: Value = alice("/api/plans", json!({ "name": "Apollo" })).await.json();
+        let idea: Value = alice("/api/ideas", json!({ "title": "Of no plan" })).await.json();
+        let path = format!("/api/plans/{}", plan["pid"].as_str().unwrap());
+        let task: Value = alice(&format!("{path}/tasks"), json!({ "title": "T" })).await.json();
+        let mut asked = Vec::new();
+        for (kind, record) in [("plan", &plan), ("plan", &plan), ("task", &task), ("idea", &idea)] {
+            let made: Value = alice("/api/approvals", ask(kind, &record["pid"])).await.json();
+            asked.push(made["pid"].clone());
+        }
+        assert_eq!(decide(&asked[0]).await, 200);
+        request
+            .delete(&path)
+            .add_header(ak.clone(), av.clone())
+            .await
+            .assert_status_ok();
+
+        for (who, key, value) in [("approver", &bk, &bv), ("requester", &ak, &av)] {
+            let listed: Value = request
+                .get(&format!("/api/approvals?mine={who}"))
+                .add_header(key.clone(), value.clone())
+                .await
+                .json();
+            let mut left: Vec<&Value> = listed.as_array().unwrap().iter().map(|r| &r["pid"]).collect();
+            left.reverse();
+            assert_eq!(left, [&asked[0], &asked[3]], "{who}: the decided one, and the one of no plan");
+        }
+        // The task itself is live, though its plan is not.
+        for pid in &asked[1..3] {
+            assert_eq!(decide(pid).await, 404);
+        }
+        assert_eq!(alice("/api/approvals", ask("task", &task["pid"])).await.status_code(), 404);
+        assert_eq!(decide(&asked[3]).await, 200);
+    })
+    .await;
+}

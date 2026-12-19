@@ -110,7 +110,7 @@ pub const ROUTE_DOCS: &[(&str, &str, &str, &str)] = &[
     ("delete", "/api/announcements/{pid}", "announcements", "`DELETE /api/announcements/{pid}` — retract (soft delete, audited)."),
     ("put", "/api/announcements/{pid}", "announcements", "`PUT /api/announcements/{pid}` — replace the fields of an announcement."),
     ("get", "/api/approval-waits", "approval_waits", "`GET /api/approval-waits` — how long approvals wait and where, over the records you can read."),
-    ("get", "/api/approvals", "approvals", "`GET /api/approvals` — requests involving the caller (as approver or requester) or, narrowed by `subject_*`, attached to one subject the caller can read."),
+    ("get", "/api/approvals", "approvals", "`GET /api/approvals` — requests involving the caller (as approver or requester) or, narrowed by `subject_*`, attached to one subject the caller can read. An open one whose record or plan was deleted is left out."),
     ("post", "/api/approvals", "approvals", "`POST /api/approvals` — ask someone to approve a subject."),
     ("post", "/api/approvals/{pid}/decide", "approvals", "`POST /api/approvals/{pid}/decide` — the named approver decides."),
     ("post", "/api/approvals/{pid}/withdraw", "approvals", "`POST /api/approvals/{pid}/withdraw` — the requester withdraws a pending request. A decision is not touched."),

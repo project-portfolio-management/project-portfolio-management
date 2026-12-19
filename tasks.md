@@ -5250,10 +5250,10 @@ code as read.
   Done 2026-12-18. A task can still be moved out of a deleted plan, which the recovery in AU-64 needs; its links to tasks left there stay.
 - [ ] **AU-115 (S, service) — A link to a plan itself, or a `precedes` relation, does not stop a delete** (found by AU-111's review; read, not
   reproduced). Only links between tasks are looked for. **Acceptance:** decided in the specification, then built with a test.
-- [ ] **AU-116 (S, service) — An approval request on a deleted plan stays open** (found when the aggregate test was given an approval, OF-4a). It stays in
-  the approver's and the requester's `GET /api/approvals`, and deciding it answers `404`; one on a
-  task or a risk that is itself live can still be decided though its plan is deleted (read, not reproduced). **Acceptance:** such a request is left out or shown as closed, as
-  the specification says, with the test's inventory entry (`AFTER_DELETION_STILL_SHOWN`) taken out.
+- [x] **AU-116 (S, service) — An approval request on a deleted plan stays open.** Done 2026-12-19: an open request whose
+  record or plan was deleted is left out of `GET /api/approvals` and cannot be decided, also when its task or risk is
+  itself live, and none can be asked for there. Decided ones stay. Not done: a process that was waiting on such a
+  request still reads `running`.
 
 **Order:** AG-1 first (it lets writers delete shared records; it needs a decision per twin), then AG-20 (a demo on the
 production database), AG-11 before any mobile release, AG-2 to AG-6, then the rest. AG-17, AG-18 and AG-25 are the

@@ -59,34 +59,20 @@ struct Request {
 /// as `discussion::resolve_subject` finds it.
 async fn requests(ctx: &AppContext, from: Date, to: Date) -> Result<Vec<Request>> {
     Ok(sqlx::query_as(
+        concat!(
         "SELECT a.pid, a.subject_kind, a.subject_pid, s.plan_pid, a.created_at, a.decided_at, a.decided_by,
                 e.process_pid, a.process_step, CASE WHEN e.pid IS NOT NULL THEN a.message END AS step
          FROM approval_requests a
          JOIN LATERAL (
-             SELECT p.pid AS plan_pid FROM plans p
-              WHERE a.subject_kind = 'plan' AND p.pid = a.subject_pid AND p.deleted_at IS NULL
-             UNION ALL SELECT t.plan_pid FROM tasks t
-              WHERE a.subject_kind = 'task' AND t.pid = a.subject_pid AND t.deleted_at IS NULL
-             UNION ALL SELECT r.plan_pid FROM risks r
-              WHERE a.subject_kind = 'risk' AND r.pid = a.subject_pid AND r.deleted_at IS NULL
-             UNION ALL SELECT o.promoted_plan_pid FROM proposals o
-              WHERE a.subject_kind = 'proposal' AND o.pid = a.subject_pid AND o.deleted_at IS NULL
-             UNION ALL SELECT NULL::uuid FROM ideas i
-              WHERE a.subject_kind = 'idea' AND i.pid = a.subject_pid AND i.deleted_at IS NULL
-             UNION ALL SELECT c.plan_pid FROM canvas_items ci JOIN canvases c ON c.pid = ci.canvas_pid
-              WHERE a.subject_kind = 'canvas_item' AND ci.pid = a.subject_pid AND ci.deleted_at IS NULL
-             UNION ALL SELECT b.plan_pid FROM budget_lines b
-              WHERE a.subject_kind = 'budget_line' AND b.pid = a.subject_pid AND b.deleted_at IS NULL
-             UNION ALL SELECT NULL::uuid FROM scenarios z
-              WHERE a.subject_kind = 'scenario' AND z.pid = a.subject_pid AND z.deleted_at IS NULL
-             UNION ALL SELECT d.plan_pid FROM document_versions v JOIN controlled_documents d ON d.pid = v.document_pid
-              WHERE a.subject_kind = 'document_version' AND v.pid = a.subject_pid AND d.deleted_at IS NULL
-         ) s ON TRUE
+",
+        super::approvals::subject_plan!(),
+        "         ) s ON TRUE
          LEFT JOIN process_executions e ON e.pid = a.process_execution_pid
          WHERE a.status = 'pending'
             OR (a.status IN ('approved', 'rejected') AND a.decided_by IS NOT NULL
                 AND a.decided_at >= $1::date - 1 AND a.decided_at < $2::date + 2)
          ORDER BY a.created_at, a.id",
+    ),
     )
     .bind(from)
     .bind(to)

@@ -31,7 +31,7 @@ no network, database or compilation; counts are source lines, not test runs):
 | Migrations | 163 | files in `migration/migrations` (a `.sql` or `.up.sql` each) |
 | Mounted routes | 710 | `METHOD /path` lines in the service's `api-routes.txt` (one per method, so this exceeds the path count) |
 | Documented API paths | 564 | path keys in the service's `openapi.json` |
-| Service tests | 2258, plus 481 `#[ignore]`d (database or container gated) | `#[test]` and `#[tokio::test]` lines; `#[ignore]` lines, in `src`, `tests`, `migration/src`, `domain/src`, `datetime/src` |
+| Service tests | 2260, plus 482 `#[ignore]`d (database or container gated) | `#[test]` and `#[tokio::test]` lines; `#[ignore]` lines, in `src`, `tests`, `migration/src`, `domain/src`, `datetime/src` |
 | Matcher tests | 98, plus 0 `#[ignore]`d | the same patterns in the matcher `src` and `tests` |
 | Front-end unit tests (vitest) | 1442 | `it(` / `test(` lines in `tests/unit` |
 | Front-end end-to-end tests (Playwright) | 747 | `test(` lines in `tests/e2e` |
@@ -74,7 +74,7 @@ no network, database or compilation; counts are source lines, not test runs):
 | LOC | 2 | 5 |
 | SA | 12 | 9 |
 | MD | 4 | 3 |
-| OF | 3 | 17 |
+| OF | 4 | 16 |
 | PR | 2 | 4 |
 | TZ | 0 | 1 |
 | PQC | 3 | 5 |
@@ -82,7 +82,7 @@ no network, database or compilation; counts are source lines, not test runs):
 | OA | 9 | 2 |
 | TA | 7 | 0 |
 | AG | 23 | 8 |
-| **Total** | **451** | **138** |
+| **Total** | **452** | **137** |
 
 <!-- generated:end -->
 

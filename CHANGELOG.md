@@ -16,6 +16,12 @@ It is pre-1.0; the first release cut from the root release workflow is
 [0.2.0](#020---2026-10-21) (tag `v0.2.0`). Dates are 2026.
 
 
+## 19 December
+
+- **OF-3, step 1 is finished: no path changes a risk's score without a row in its history.** A trigger has written the row since November. A test now finds every statement in the service's source that writes a
+  risk, walks each one, and compares the newest row with the score held; a new statement fails the test until it is walked too. It reads statements written out in the source, so one whose table name is put
+  together while running would not be seen, though the trigger covers it.
+
 ## 18 December
 
 - **OF-7, step 1: objectives that no work serves.** `GET /api/executive/unserved-objectives` lists the objectives with no plan linked, and those linked only to closed plans, with the plans and the rule. It is

@@ -64,6 +64,7 @@ mod public_roadmap;
 mod references;
 mod resource_audit;
 mod retention;
+mod risk_score_paths;
 mod roadmap_lists;
 mod role_tasks;
 mod scale;

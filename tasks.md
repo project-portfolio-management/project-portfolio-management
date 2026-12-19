@@ -4188,12 +4188,12 @@ not cover. Built so far: OF-8, and step 1 of OF-3, OF-4 and OF-7.
   from `objective_links`, with the period. **Acceptance:** an objective linked only to a closed plan is shown as such; the list
   states how it was computed. **Not covered:** benefit-to-objective links and the `enables` link (OF-7b). Done 2026-12-18:
   `GET /api/executive/unserved-objectives`. No web page yet.
-- [ ] **OF-3a (S) — Risk score history.** An append-only `risk_scores` table (score, date, actor, reason) written by every
+- [x] **OF-3a (S) — Risk score history.** An append-only `risk_scores` table (score, date, actor, reason) written by every
   create and update of a risk, in the same transaction (today `update_risk` overwrites and audits `risk_updated` with no
   values). **Acceptance:** no code path changes a score without a history row (a test walks the write paths); a risk with no
   history before the migration says so; the history is readable through the API and appears in the OpenAPI document. **Not
   covered:** back-filling old scores, the screen, mitigations, inherent and residual scores.
-  **Partially built 2026-11-25 (step 1 of OF-3):** `risk_scores` table + DB trigger + `GET /api/plans/{pid}/risks/{risk_pid}/scores` + UI `RiskEditForm` history list (`spec/outcome-follow-through.md`); remaining acceptance check (automated write-path walk) and steps 2–4 are still open.
+  **Partially built 2026-11-25 (step 1 of OF-3):** `risk_scores` table + DB trigger + `GET /api/plans/{pid}/risks/{risk_pid}/scores` + UI `RiskEditForm` history list (`spec/outcome-follow-through.md`). **Finished 2026-12-19:** the write-path walk is `tests/requests/risk_score_paths.rs`. Steps 2 to 4 are OF-3b and OF-3c.
 - [ ] **OF-3b (S) — A risk on an escalation, and its wording at each level.** An optional `risk_pid` on an escalation (FR-54)
   and the risk's wording as it stood at each level. **Acceptance:** an escalation that names a risk keeps the wording it was
   given, so softening on the way up can be seen; an escalation with no risk is unchanged. **Not covered:** a verdict on
@@ -4298,7 +4298,7 @@ until PR-1 is done.
   backup and restore; a mismatched start or operator task refuses before tenant data or migrations are touched; concurrent first
   starts cannot set two identities; the Compose default `local-stack` no longer gives two installations one name. Cover an upgrade
   from an unmarked database and the rename path, and two disposable customer fixtures.
-  **Checked by reading code, 2026-12-04:** partly built in `781c93c3`. **Left:** a concurrent first-start test, an upgrade from an unmarked database, two customer fixtures, `compose.yaml` still defaults to `local-stack`, and `operations/` does not describe `deployment_rename`.
+  **Checked by reading code, 2026-12-04:** partly built in `781c93c3`. **Left:** an upgrade from an unmarked database, two customer fixtures (the concurrent first start is tested: `tests/deployment_identity.rs`), `compose.yaml` still defaults to `local-stack`, and `operations/` does not describe `deployment_rename`.
 - [x] **PR-5 (M) — One session refresh per token generation (P1 for direct OIDC).** In `src/lib/server/oidc-session.ts` and
   `session-store.ts`: simultaneous callers (also across two replicas on Redis) share one refresh; idle touches change activity
   metadata only; a stale completion cannot overwrite or delete a newer session. **Check:**

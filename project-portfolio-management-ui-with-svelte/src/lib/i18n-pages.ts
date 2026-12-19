@@ -2013,6 +2013,10 @@ export const PAGES_EN = {
   "p.task.other_state_due": "(now {status}, due {date})",
   "p.task.remove_link": "Remove",
   "p.task.remove_link_named": "Remove the link: {link} {title}",
+  "p.task.hidden_task": "a task in a plan you cannot see",
+  "p.task.delete_plan_linked":
+    "The plan was not deleted: other plans are linked to it or to its tasks. Remove those links first, then delete it.",
+  "p.task.delete_plan_failed": "The plan could not be deleted. Try again.",
   "p.task.hidden_links_one":
     "{n} more link goes to a task in a plan you cannot see.",
   "p.task.hidden_links_other":
@@ -2312,6 +2316,8 @@ export const PAGES_EN = {
     "The risk then: {title}. Status: {status}. Likelihood {probability}, impact {impact}.",
   "p.escalations.risk_mitigation": "Mitigation then: {mitigation}",
   "p.escalations.risk_no_mitigation": "No mitigation was written then.",
+  "p.escalations.risks_off":
+    "Risks are switched off for this plan, so none can be chosen.",
   "p.escalations.risk_gone":
     "The risk was not recorded at this level; it may have been deleted.",
   "p.escalations.risk_kept":

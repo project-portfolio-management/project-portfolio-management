@@ -532,8 +532,11 @@ test("an escalation names a risk, and shows it as it stood at each level", async
   );
   const choice = page.getByLabel("Which risk (optional)");
   await expect(choice).toBeDisabled();
+  const again = page.getByRole("button", { name: "Try again" });
+  await again.click();
+  await expect(again).toBeFocused();
   refuseRisks = false;
-  await page.getByRole("button", { name: "Try again" }).click();
+  await again.click();
   await expect(choice).toBeFocused();
   await expect(choice).toHaveAccessibleDescription(/kept in the history/);
   await choice.selectOption("The supplier may fail (Open, 5 × 4)");
@@ -558,11 +561,16 @@ test("an escalation names a risk, and shows it as it stood at each level", async
   await audit(page);
 });
 
-test("a link that gives the reason offers the risks; a risk that is switched off is said to be hidden", async ({
+test("with risks switched off none is offered, and a kept one is said to be hidden", async ({
   page,
 }) => {
   const named = esc({ title: "Supplier", risk_pid: "r1" });
-  await page.route(`**/api/plans/${PID}/risks`, (r) => r.fulfill({ json: [] }));
+  await page.route(`**/api/plans/${PID}/risks`, (r) =>
+    r.fulfill({
+      status: 404,
+      json: { code: "module_disabled", title: "Not Found" },
+    }),
+  );
   await page.route(`**/api/plans/${PID}/escalations`, (r) =>
     r.fulfill({ json: { plan_pid: PID, escalations: [named] } }),
   );
@@ -585,7 +593,13 @@ test("a link that gives the reason offers the risks; a risk that is switched off
     }),
   );
   await page.goto(`/en-001/plans/${PID}/escalations?reason=risk`);
-  await expect(page.getByLabel("Which risk (optional)")).toBeEnabled();
+  await expect(
+    page.getByText(
+      "Risks are switched off for this plan, so none can be chosen.",
+    ),
+  ).toBeVisible();
+  await expect(page.getByLabel("Which risk (optional)")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Try again" })).toHaveCount(0);
   await page.getByRole("button", { name: "Show Supplier" }).click();
   const region = page.getByRole("region", { name: "Show Supplier" });
   await expect(region).toContainText(

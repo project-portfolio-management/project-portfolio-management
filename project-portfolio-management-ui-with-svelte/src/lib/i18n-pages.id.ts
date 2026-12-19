@@ -2046,6 +2046,10 @@ export const PAGES_ID: Record<PageKey, string> = {
   "p.task.other_state_due": "(kini {status}, tenggat {date})",
   "p.task.remove_link": "Hapus",
   "p.task.remove_link_named": "Hapus tautan: {link} {title}",
+  "p.task.hidden_task": "tugas dalam rencana yang tidak dapat Anda lihat",
+  "p.task.delete_plan_linked":
+    "Rencana tidak dihapus: rencana lain tertaut ke rencana ini atau ke tugasnya. Hapus dulu tautan tersebut, lalu hapus rencana ini.",
+  "p.task.delete_plan_failed": "Rencana tidak dapat dihapus. Coba lagi.",
   "p.task.hidden_links_one":
     "{n} tautan lagi menuju tugas di rencana yang tidak dapat Anda lihat.",
   "p.task.hidden_links_other":
@@ -2352,6 +2356,8 @@ export const PAGES_ID: Record<PageKey, string> = {
   "p.escalations.risk_mitigation": "Mitigasi saat itu: {mitigation}",
   "p.escalations.risk_no_mitigation":
     "Belum ada mitigasi yang ditulis saat itu.",
+  "p.escalations.risks_off":
+    "Risiko dimatikan untuk rencana ini, jadi tidak ada yang dapat dipilih.",
   "p.escalations.risk_gone":
     "Risiko tidak dicatat pada tingkat ini; mungkin sudah dihapus.",
   "p.escalations.risk_kept":

@@ -296,6 +296,21 @@
       {/if}
       {#if relations.data.hidden > 0}
         <p class="small muted">{tn("p.task.hidden_links", relations.data.hidden, { n: relations.data.hidden })}</p>
+        <ul data-testid="hidden-relations">
+          {#each relations.data.hidden_relations ?? [] as r (r.pid)}
+            {@const words = t(relationWordsKey(r))}
+            <li>
+              <strong>{words}</strong> {t("p.task.hidden_task")}
+              <button
+                class="button small"
+                type="button"
+                disabled={saving}
+                aria-label={t("p.task.remove_link_named", { link: words, title: t("p.task.hidden_task") })}
+                onclick={() => void removeLink(r.pid)}
+              >{t("p.task.remove_link")}</button>
+            </li>
+          {/each}
+        </ul>
       {/if}
     {:else if !relations.error}
       <p class="muted">{t("p.task.loading")}</p>

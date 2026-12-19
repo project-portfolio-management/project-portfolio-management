@@ -2062,6 +2062,11 @@ export const PAGES_ES: Record<PageKey, string> = {
   "p.task.other_state_due": "(ahora {status}, vence {date})",
   "p.task.remove_link": "Quitar",
   "p.task.remove_link_named": "Quitar el vínculo: {link} {title}",
+  "p.task.hidden_task": "una tarea de un plan que no puede ver",
+  "p.task.delete_plan_linked":
+    "El plan no se eliminó: hay otros planes vinculados a él o a sus tareas. Quite primero esos vínculos y después elimínelo.",
+  "p.task.delete_plan_failed":
+    "No se pudo eliminar el plan. Inténtelo de nuevo.",
   "p.task.hidden_links_one":
     "{n} vínculo más lleva a una tarea de un plan que usted no puede ver.",
   "p.task.hidden_links_other":
@@ -2379,6 +2384,8 @@ export const PAGES_ES: Record<PageKey, string> = {
   "p.escalations.risk_mitigation": "Mitigación en ese momento: {mitigation}",
   "p.escalations.risk_no_mitigation":
     "No había ninguna mitigación escrita en ese momento.",
+  "p.escalations.risks_off":
+    "Los riesgos están desactivados en este plan, por lo que no se puede elegir ninguno.",
   "p.escalations.risk_gone":
     "El riesgo no se registró en este nivel; es posible que se haya eliminado.",
   "p.escalations.risk_kept":

@@ -9,6 +9,10 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Added — a hidden relation can be removed (AU-115, 2026-12-19)
+
+- `GET /api/plans/{pid}/tasks/{t_pid}/relations` lists `hidden_relations` (`pid`, `kind`, `direction`) beside their number, `hidden`.
+
 ### Fixed — an erasure reaches every append-only record (AU-117, 2026-12-19)
 
 - Migration `20261219000131_erasure_reaches_history`: the guards of `escalation_events`, `framework_versions`, `process_versions` and

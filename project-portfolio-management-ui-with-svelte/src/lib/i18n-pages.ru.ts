@@ -2061,6 +2061,10 @@ export const PAGES_RU: Record<PageKey, string> &
   "p.task.other_state_due": "(сейчас: {status}, срок {date})",
   "p.task.remove_link": "Удалить",
   "p.task.remove_link_named": "Удалить связь: {link} {title}",
+  "p.task.hidden_task": "задача в плане, который вам не виден",
+  "p.task.delete_plan_linked":
+    "План не удалён: с ним или с его задачами связаны другие планы. Сначала удалите эти связи, затем удалите план.",
+  "p.task.delete_plan_failed": "Не удалось удалить план. Повторите попытку.",
   "p.task.hidden_links_one":
     "Ещё {n} связь ведёт к задаче в плане, который вы не видите.",
   "p.task.hidden_links_few":
@@ -2376,6 +2380,8 @@ export const PAGES_RU: Record<PageKey, string> &
   "p.escalations.risk_mitigation": "Меры снижения на тот момент: {mitigation}",
   "p.escalations.risk_no_mitigation":
     "На тот момент меры снижения не были записаны.",
+  "p.escalations.risks_off":
+    "Риски отключены для этого плана, поэтому выбрать риск нельзя.",
   "p.escalations.risk_gone":
     "На этом уровне риск не был записан; возможно, он был удалён.",
   "p.escalations.risk_kept":

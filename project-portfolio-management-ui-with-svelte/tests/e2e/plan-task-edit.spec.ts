@@ -71,6 +71,7 @@ async function stub(page: Page, refuse: Partial<Record<string, number>> = {}) {
       },
     },
   ];
+  let hidden = [{ pid: "r9", kind: "blocks", direction: "incoming" }];
   const sent: Sent[] = [];
   const refusal = (method: string) => {
     const status = refuse[method];
@@ -127,7 +128,9 @@ async function stub(page: Page, refuse: Partial<Record<string, number>> = {}) {
       return route.fulfill({ json: me });
     }
     if (path === `${base}/tasks/${T1}/relations` && method === "GET")
-      return route.fulfill({ json: { relations, hidden: 1 } });
+      return route.fulfill({
+        json: { relations, hidden: hidden.length, hidden_relations: hidden },
+      });
     if (path === `${base}/tasks/${T1}/relations` && method === "POST") {
       const b = body as { kind: string; to_task_pid: string };
       const other = others.find((o) => o.pid === b.to_task_pid)!;
@@ -158,6 +161,7 @@ async function stub(page: Page, refuse: Partial<Record<string, number>> = {}) {
     const del = /\/relations\/(r\d)$/.exec(path);
     if (del && method === "DELETE") {
       relations = relations.filter((r) => r.pid !== del[1]);
+      hidden = hidden.filter((r) => r.pid !== del[1]);
       return route.fulfill({ json: {} });
     }
     if (path === `${base}/tasks/${T1}/links` && method === "GET")
@@ -391,6 +395,18 @@ test("shows the links from this task's side, adds one and removes one", async ({
   expect(sent.at(-1)).toMatchObject({
     method: "DELETE",
     path: `/api/plans/${PID}/tasks/${T1}/relations/r1`,
+  });
+
+  // A link to a task that cannot be seen would stop the plan being deleted, so it can be removed unseen.
+  await page
+    .getByRole("button", {
+      name: "Remove the link: Blocked by a task in a plan you cannot see",
+    })
+    .click();
+  await expect(page.getByTestId("hidden-relations")).toHaveCount(0);
+  expect(sent.at(-1)).toMatchObject({
+    method: "DELETE",
+    path: `/api/plans/${PID}/tasks/${T1}/relations/r9`,
   });
 });
 

@@ -14719,6 +14719,12 @@
         "responses": {
           "200": {
             "description": "Deleted"
+          },
+          "404": {
+            "description": "Not found"
+          },
+          "409": {
+            "description": "Other plans are linked to this one or to its tasks, by a dependency or a precedes or blocks relation; those the caller may read are named"
           }
         },
         "summary": "Soft-delete a plan",
@@ -29225,7 +29231,7 @@
     },
     "/api/plans/{pid}/tasks/{t_pid}/relations": {
       "get": {
-        "description": "Each carries its direction (outgoing or incoming) and a summary of the other task. A relation whose other task sits in a plan the caller cannot read is omitted and counted in hidden; a relation to a deleted task is not shown.",
+        "description": "Each carries its direction (outgoing or incoming) and a summary of the other task. A relation whose other task sits in a plan the caller cannot read is omitted, counted in hidden, and listed in hidden_relations by its pid, kind and direction only, so that it can be removed; a relation to a deleted task is not shown.",
         "parameters": [
           {
             "in": "path",
@@ -29248,7 +29254,7 @@
         ],
         "responses": {
           "200": {
-            "description": "relations, hidden"
+            "description": "relations, hidden, hidden_relations"
           },
           "404": {
             "description": "Unknown plan or task"

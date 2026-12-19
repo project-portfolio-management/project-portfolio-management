@@ -6,6 +6,7 @@
   people impact from the workforce service, asked on request (FB-4).
 -->
 <script lang="ts">
+  import { ApiError } from "#lib/api/client.js";
   import { errorText } from "#lib/error-text.js";
   import { isAbsent } from "#lib/absent.js";
   import { display } from "#lib/preferences.svelte.js";
@@ -122,8 +123,19 @@
     void load(pid);
   });
 
+  let deleteError = $state<string | null>(null);
   async function handleDelete() {
-    await repo.remove(pid);
+    deleteError = null;
+    try {
+      await repo.remove(pid);
+    } catch (err) {
+      // The service refuses a plan that holds the work of others (AU-115); its own text names them in English only.
+      deleteError =
+        err instanceof ApiError && err.status === 409
+          ? t("p.task.delete_plan_linked")
+          : errorText(err, "p.task.delete_plan_failed");
+      return;
+    }
     await goto(localeHref(`/plans`));
   }
 
@@ -210,6 +222,7 @@
     </button>
     <button onclick={handleDelete}>{t("detail.delete")}</button>
   </div>
+  {#if deleteError}<p class="banner" role="alert">{deleteError}</p>{/if}
 
   {#if record.kind === "Program"}
     <p><a href={localeHref(`/capacity-commitments?plan=${encodeURIComponent(pid)}`)}>{t("p.commitments.from_plan")}</a></p>

@@ -2058,6 +2058,11 @@ export const PAGES_CY: Record<PageKey, string> = {
   "p.task.other_state_due": "(nawr {status}, dyledus {date})",
   "p.task.remove_link": "Tynnu",
   "p.task.remove_link_named": "Tynnu'r cysylltiad: {link} {title}",
+  "p.task.hidden_task": "tasg mewn cynllun na allwch ei weld",
+  "p.task.delete_plan_linked":
+    "Ni chafodd y cynllun ei ddileu: mae cynlluniau eraill wedi'u cysylltu ag ef neu â'i dasgau. Tynnwch y cysylltiadau hynny yn gyntaf, yna dilëwch ef.",
+  "p.task.delete_plan_failed":
+    "Nid oedd modd dileu'r cynllun. Rhowch gynnig arall arni.",
   "p.task.hidden_links_one":
     "Mae {n} cysylltiad arall yn mynd i dasg mewn cynllun na allwch ei weld.",
   "p.task.hidden_links_other":
@@ -2366,6 +2371,8 @@ export const PAGES_CY: Record<PageKey, string> = {
   "p.escalations.risk_mitigation": "Lliniaru bryd hynny: {mitigation}",
   "p.escalations.risk_no_mitigation":
     "Nid oedd lliniaru wedi'i ysgrifennu bryd hynny.",
+  "p.escalations.risks_off":
+    "Mae risgiau wedi'u diffodd ar gyfer y cynllun hwn, felly ni ellir dewis un.",
   "p.escalations.risk_gone":
     "Ni chofnodwyd y risg ar y lefel hon; efallai ei bod wedi'i dileu.",
   "p.escalations.risk_kept":

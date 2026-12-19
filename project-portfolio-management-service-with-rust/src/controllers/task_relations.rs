@@ -328,7 +328,8 @@ async fn create_relation(
 
 /// `GET /api/plans/{pid}/tasks/{t_pid}/relations` — relations in both
 /// directions. Those whose other task sits in a plan the caller cannot read
-/// are omitted and counted in `hidden`.
+/// are omitted, counted in `hidden`, and listed in `hidden_relations` with nothing of that task: they hold this plan too
+/// (AU-115), so whoever may edit it must be able to remove them.
 #[debug_handler]
 async fn list_relations(
     State(ctx): State<AppContext>,
@@ -349,12 +350,17 @@ async fn list_relations(
     .fetch_all(crate::db::pool(&ctx))
     .await?;
     let mut shown = Vec::new();
-    let mut hidden = 0usize;
+    let mut hidden = Vec::new();
     for r in rels {
         let other_pid = if r.from_task_pid == task.pid {
             r.to_task_pid
         } else {
             r.from_task_pid
+        };
+        let direction = if r.from_task_pid == task.pid {
+            "outgoing"
+        } else {
+            "incoming"
         };
         let Some(other) = live_task_or_none(&ctx, other_pid).await? else {
             continue; // the other task is gone: so is the relation's meaning
@@ -377,18 +383,21 @@ async fn list_relations(
             )
             .is_ok();
         if !readable {
-            hidden += 1;
+            hidden
+                .push(serde_json::json!({ "pid": r.pid, "kind": r.kind, "direction": direction }));
             continue;
         }
         shown.push(serde_json::json!({
             "pid": r.pid,
             "kind": r.kind,
-            "direction": if r.from_task_pid == task.pid { "outgoing" } else { "incoming" },
+            "direction": direction,
             "other_task": { "pid": other.pid, "title": other.title, "plan_pid": other.plan_pid,
                             "status": other.status, "due_date": other.due_date },
         }));
     }
-    format::json(serde_json::json!({ "relations": shown, "hidden": hidden }))
+    format::json(serde_json::json!({
+        "relations": shown, "hidden": hidden.len(), "hidden_relations": hidden,
+    }))
 }
 
 /// `DELETE /api/plans/{pid}/tasks/{t_pid}/relations/{r_pid}`.

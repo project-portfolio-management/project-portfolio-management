@@ -2901,10 +2901,12 @@ export interface TaskRelation {
   };
 }
 
-/** `GET /api/plans/{pid}/tasks/{t_pid}/relations`: links to tasks in plans the caller cannot read are only counted. */
+/** `GET /api/plans/{pid}/tasks/{t_pid}/relations`: a link to a task in a plan the caller cannot read says nothing of that task. */
 export interface TaskRelationList {
   relations: TaskRelation[];
   hidden: number;
+  /** The hidden ones, so that they can be removed; absent from an older service. */
+  hidden_relations?: Pick<TaskRelation, "pid" | "kind" | "direction">[];
 }
 
 /**

@@ -1998,6 +1998,10 @@ export const PAGES_BN: Record<PageKey, string> = {
   "p.task.other_state_due": "(এখন {status}, নির্ধারিত {date})",
   "p.task.remove_link": "সরান",
   "p.task.remove_link_named": "সংযোগ সরান: {link} {title}",
+  "p.task.hidden_task": "এমন একটি পরিকল্পনার কাজ যা আপনি দেখতে পারেন না",
+  "p.task.delete_plan_linked":
+    "পরিকল্পনাটি মুছে ফেলা হয়নি: অন্য পরিকল্পনা এটির বা এর কাজগুলির সঙ্গে যুক্ত। আগে সেই সংযোগগুলি সরান, তারপর এটি মুছুন।",
+  "p.task.delete_plan_failed": "পরিকল্পনাটি মুছে ফেলা যায়নি। আবার চেষ্টা করুন।",
   "p.task.hidden_links_one":
     "আরও {n}টি সংযোগ এমন পরিকল্পনার কাজে যায় যা আপনি দেখতে পান না।",
   "p.task.hidden_links_other":
@@ -2298,6 +2302,8 @@ export const PAGES_BN: Record<PageKey, string> = {
     "তখনকার ঝুঁকি: {title}। অবস্থা: {status}। সম্ভাবনা {probability}, প্রভাব {impact}।",
   "p.escalations.risk_mitigation": "তখনকার প্রশমন: {mitigation}",
   "p.escalations.risk_no_mitigation": "তখন কোনো প্রশমন লেখা ছিল না।",
+  "p.escalations.risks_off":
+    "এই পরিকল্পনার জন্য ঝুঁকি বন্ধ আছে, তাই কোনোটি বেছে নেওয়া যাবে না।",
   "p.escalations.risk_gone":
     "এই স্তরে ঝুঁকিটি নথিভুক্ত হয়নি; সম্ভবত এটি মুছে ফেলা হয়েছে।",
   "p.escalations.risk_kept":

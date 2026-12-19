@@ -34,7 +34,7 @@ no network, database or compilation; counts are source lines, not test runs):
 | Service tests | 2271, plus 492 `#[ignore]`d (database or container gated) | `#[test]` and `#[tokio::test]` lines; `#[ignore]` lines, in `src`, `tests`, `migration/src`, `domain/src`, `datetime/src` |
 | Matcher tests | 98, plus 0 `#[ignore]`d | the same patterns in the matcher `src` and `tests` |
 | Front-end unit tests (vitest) | 1442 | `it(` / `test(` lines in `tests/unit` |
-| Front-end end-to-end tests (Playwright) | 750 | `test(` lines in `tests/e2e` |
+| Front-end end-to-end tests (Playwright) | 751 | `test(` lines in `tests/e2e` |
 | Locales | 17 | entries of `LOCALES` in `src/lib/locales.ts` |
 
 **Task boxes in [`tasks.md`](../tasks.md)** (ticked / open, by prefix):
@@ -147,7 +147,7 @@ migrations (`m20260825_000001` … `m20260826_000003`) and a matcher
 | service | Cost rates, assignments, work contours (PJ-2 / PJ-5 / PJ-6) | `src/cost_rates.rs`, `controllers/cost_rates.rs`, `controllers/assignments.rs`, `src/work_profile.rs`, `src/scheduling_rules.rs`; migrations `…_000040_assignment_fields`, `…_000041_cost_rates` (effective-dated, append-only rates; no rate is `null`, never zero); finance access decided by the policy (`auth::service_rules`) |
 | service | Hammock activities (PJ-7) | `src/hammock.rs`, `controllers/hammock.rs`; migration `…_000044_hammocks` (`tasks.is_hammock`, `hammock_links`); a derived span outside the dependency network; `hammocks` on the CPM response; link edits serialized |
 | service | What-if sandbox (PJ-9) | `src/sandbox.rs`, `controllers/sandbox.rs`: `POST /api/plans/{pid}/sandbox/preview` (writes nothing) and `…/sandbox/commit` (`If-Match` plan ETag, `428` without, `409 stale_preview`); the leveling apply goes through the commit |
-| service | Cross-plan task links (PJ-13) | `controllers/cpm.rs` (`load_network_cross`, `external` nodes, `restricted_edges`, `external_truncated`); a link whose both ends the caller cannot read is opaque; deleting a plan with task links is `409` |
+| service | Cross-plan task links (PJ-13) | `controllers/cpm.rs` (`load_network_cross`, `external` nodes, `restricted_edges`, `external_truncated`); a link whose both ends the caller cannot read is opaque; deleting a plan that others are linked to, by a dependency or a `precedes` or `blocks` relation, is `409` |
 | service | Cancellable jobs with progress (PJ-11) | Migration `…_000045_job_progress_cancel` (monotone progress trigger, `cancelled` status); `POST /api/plans/bulk-jobs/{id}/cancel` |
 | service | Onboarding, offboarding, handover | `src/onboarding.rs`, `controllers/onboarding.rs`, `controllers/handover.rs`; migrations `…_000043_onboarding`, `…_000048_onboarding_one_open` (one open case per person, enforced in the database); front-end `/plans/[pid]/onboarding`, `/plans/[pid]/handover`. Not a numbered task in `tasks.md` (landed in commit `e1214d4`) |
 | service | Announcements | `src/announcements.rs`, `controllers/announcements.rs`; migration `…_000042_announcements`; policy-decided access; front-end `/announcements` |

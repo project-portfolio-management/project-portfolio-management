@@ -1985,6 +1985,10 @@ export const PAGES_AR: Record<PageKey, string> = {
   "p.task.other_state_due": "(الآن {status}، تستحق {date})",
   "p.task.remove_link": "إزالة",
   "p.task.remove_link_named": "إزالة الرابط: {link} {title}",
+  "p.task.hidden_task": "مهمة في خطة لا يمكنك رؤيتها",
+  "p.task.delete_plan_linked":
+    "لم تُحذف الخطة: هناك خطط أخرى مرتبطة بها أو بمهامها. أزل تلك الروابط أولاً ثم احذفها.",
+  "p.task.delete_plan_failed": "تعذّر حذف الخطة. حاول مرة أخرى.",
   "p.task.hidden_links_one":
     "رابط آخر ({n}) يؤدي إلى مهمة في خطة لا يمكنك رؤيتها.",
   "p.task.hidden_links_other":
@@ -2282,6 +2286,8 @@ export const PAGES_AR: Record<PageKey, string> = {
     "الخطر في ذلك الوقت: {title}. الحالة: {status}. الاحتمال {probability}، الأثر {impact}.",
   "p.escalations.risk_mitigation": "التخفيف في ذلك الوقت: {mitigation}",
   "p.escalations.risk_no_mitigation": "لم يكن هناك تخفيف مكتوب في ذلك الوقت.",
+  "p.escalations.risks_off":
+    "المخاطر متوقفة لهذه الخطة، لذلك لا يمكن اختيار أي منها.",
   "p.escalations.risk_gone": "لم يُسجَّل الخطر عند هذا المستوى؛ ربما حُذف.",
   "p.escalations.risk_kept":
     "يُحفظ ما يقوله الخطر الآن في سجل هذا التصعيد، ولا يمكن تغييره بعد ذلك.",

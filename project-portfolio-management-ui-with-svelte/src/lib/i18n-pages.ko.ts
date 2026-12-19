@@ -1998,6 +1998,10 @@ export const PAGES_KO: Record<PageKey, string> = {
   "p.task.other_state_due": "(현재 {status}, 기한 {date})",
   "p.task.remove_link": "제거",
   "p.task.remove_link_named": "링크 제거: {link} {title}",
+  "p.task.hidden_task": "볼 수 없는 계획의 작업",
+  "p.task.delete_plan_linked":
+    "계획이 삭제되지 않았습니다. 다른 계획이 이 계획 또는 그 작업에 연결되어 있습니다. 먼저 해당 연결을 제거한 다음 삭제하세요.",
+  "p.task.delete_plan_failed": "계획을 삭제할 수 없습니다. 다시 시도하세요.",
   "p.task.hidden_links_one":
     "링크 {n}개가 볼 수 없는 계획의 작업으로 연결됩니다.",
   "p.task.hidden_links_other":
@@ -2297,6 +2301,8 @@ export const PAGES_KO: Record<PageKey, string> = {
     "당시의 위험: {title}. 상태: {status}. 가능성 {probability}, 영향 {impact}.",
   "p.escalations.risk_mitigation": "당시의 완화 조치: {mitigation}",
   "p.escalations.risk_no_mitigation": "당시에는 작성된 완화 조치가 없었습니다.",
+  "p.escalations.risks_off":
+    "이 계획에서는 위험이 꺼져 있어 선택할 수 없습니다.",
   "p.escalations.risk_gone":
     "이 단계에서는 위험이 기록되지 않았습니다. 삭제되었을 수 있습니다.",
   "p.escalations.risk_kept":

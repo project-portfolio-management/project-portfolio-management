@@ -1930,6 +1930,10 @@ export const PAGES_ZH: Record<PageKey, string> = {
   "p.task.other_state_due": "（当前{status}，截止 {date}）",
   "p.task.remove_link": "移除",
   "p.task.remove_link_named": "移除链接：{link} {title}",
+  "p.task.hidden_task": "您无法查看的计划中的任务",
+  "p.task.delete_plan_linked":
+    "计划未删除:其他计划与它或它的任务有关联。请先移除这些关联,然后再删除。",
+  "p.task.delete_plan_failed": "无法删除计划。请重试。",
   "p.task.hidden_links_one": "另有 {n} 个链接指向您无法查看的计划中的任务。",
   "p.task.hidden_links_other": "另有 {n} 个链接指向您无法查看的计划中的任务。",
   "p.task.add_link_heading": "链接到另一任务",
@@ -2213,6 +2217,7 @@ export const PAGES_ZH: Record<PageKey, string> = {
     "当时的风险:{title}。状态:{status}。可能性 {probability},影响 {impact}。",
   "p.escalations.risk_mitigation": "当时的缓解措施:{mitigation}",
   "p.escalations.risk_no_mitigation": "当时没有填写缓解措施。",
+  "p.escalations.risks_off": "此计划已关闭风险功能,因此无法选择风险。",
   "p.escalations.risk_gone": "该级别未记录此风险;它可能已被删除。",
   "p.escalations.risk_kept":
     "风险当前的内容会保存在此次上报的历史中,之后无法更改。",

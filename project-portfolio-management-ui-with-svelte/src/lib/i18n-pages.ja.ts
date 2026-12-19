@@ -2027,6 +2027,11 @@ export const PAGES_JA: Record<PageKey, string> = {
   "p.task.other_state_due": "（現在 {status}、期限 {date}）",
   "p.task.remove_link": "削除",
   "p.task.remove_link_named": "リンクを削除：{link} {title}",
+  "p.task.hidden_task": "表示できない計画のタスク",
+  "p.task.delete_plan_linked":
+    "計画は削除されませんでした。他の計画がこの計画またはそのタスクにリンクしています。先にそれらのリンクを削除してから、計画を削除してください。",
+  "p.task.delete_plan_failed":
+    "計画を削除できませんでした。もう一度お試しください。",
   "p.task.hidden_links_one":
     "あと {n} 件のリンクは、表示できない計画のタスクにつながっています。",
   "p.task.hidden_links_other":
@@ -2327,6 +2332,8 @@ export const PAGES_JA: Record<PageKey, string> = {
   "p.escalations.risk_mitigation": "その時点の軽減策: {mitigation}",
   "p.escalations.risk_no_mitigation":
     "その時点では軽減策は書かれていませんでした。",
+  "p.escalations.risks_off":
+    "この計画ではリスクがオフになっているため、選択できません。",
   "p.escalations.risk_gone":
     "このレベルではリスクが記録されていません。削除された可能性があります。",
   "p.escalations.risk_kept":

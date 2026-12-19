@@ -1982,6 +1982,10 @@ export const PAGES_HI: Record<PageKey, string> = {
   "p.task.other_state_due": "(अब {status}, नियत {date})",
   "p.task.remove_link": "हटाएँ",
   "p.task.remove_link_named": "लिंक हटाएँ: {link} {title}",
+  "p.task.hidden_task": "ऐसी योजना का कार्य जिसे आप नहीं देख सकते",
+  "p.task.delete_plan_linked":
+    "योजना हटाई नहीं गई: अन्य योजनाएँ इससे या इसके कार्यों से जुड़ी हैं। पहले वे लिंक हटाएँ, फिर इसे हटाएँ।",
+  "p.task.delete_plan_failed": "योजना हटाई नहीं जा सकी। फिर से कोशिश करें।",
   "p.task.hidden_links_one":
     "{n} और लिंक ऐसी योजना के कार्य तक जाता है जिसे आप नहीं देख सकते।",
   "p.task.hidden_links_other":
@@ -2275,6 +2279,8 @@ export const PAGES_HI: Record<PageKey, string> = {
     "उस समय का जोखिम: {title}। स्थिति: {status}। संभावना {probability}, प्रभाव {impact}।",
   "p.escalations.risk_mitigation": "उस समय का शमन: {mitigation}",
   "p.escalations.risk_no_mitigation": "उस समय कोई शमन नहीं लिखा था।",
+  "p.escalations.risks_off":
+    "इस योजना के लिए जोखिम बंद हैं, इसलिए कोई चुना नहीं जा सकता।",
   "p.escalations.risk_gone":
     "इस स्तर पर जोखिम दर्ज नहीं हुआ; हो सकता है कि उसे हटा दिया गया हो।",
   "p.escalations.risk_kept":

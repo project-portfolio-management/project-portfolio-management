@@ -313,8 +313,8 @@ fn relation_paths() -> Value {
                 "From is this task, to is to_task_pid; cross-plan relations are allowed. blocks: from blocks to, and to cannot be finished while from is open. precedes: from precedes to, and to must be due after from when both are dated; this is enforced again when either due date is edited. duplicates: from is a duplicate of to, and finishing to closes from. related and copied_from are informational. blocks and precedes must stay acyclic. Every refusal names the relation that caused it.",
                 p.clone(), &[("200", "The relation"), ("404", "Unknown plan or task"), ("409", "The relation already exists (related is symmetric)"), ("422", "Unknown kind, a self-relation, a target that is not a live task, a cycle, or a precedes that the due dates already violate")]),
             "get": op("task-relations", "A task's relations in both directions",
-                "Each carries its direction (outgoing or incoming) and a summary of the other task. A relation whose other task sits in a plan the caller cannot read is omitted and counted in hidden; a relation to a deleted task is not shown.",
-                p, &[("200", "relations, hidden"), ("404", "Unknown plan or task")])
+                "Each carries its direction (outgoing or incoming) and a summary of the other task. A relation whose other task sits in a plan the caller cannot read is omitted, counted in hidden, and listed in hidden_relations by its pid, kind and direction only, so that it can be removed; a relation to a deleted task is not shown.",
+                p, &[("200", "relations, hidden, hidden_relations"), ("404", "Unknown plan or task")])
         },
         "/api/plans/{pid}/tasks/{t_pid}/relations/{r_pid}": {
             "delete": op("task-relations", "Remove a relation",

@@ -10,6 +10,7 @@
   resolution is asked about before it is recorded; each refusal is the catalogue's sentence, never the service's text.
 -->
 <script lang="ts">
+  import { ApiError } from "#lib/api/client.js";
   import { errorReason, errorText } from "#lib/error-text.js";
   import { t, localeHref } from "#lib/i18n.svelte.js";
   import { onMount, tick } from "svelte";
@@ -82,6 +83,7 @@
   /** The plan's risks, read when the reason is a risk: `null` until then, and when they could not be read. */
   let risks = $state<Risk[] | null>(null);
   let risksError = $state<string | null>(null);
+  let risksOff = $state(false);
   let risksBusy = false;
   let riskSelect = $state<HTMLSelectElement | null>(null);
   let problems = $state<string[]>([]);
@@ -110,10 +112,11 @@
   async function loadRisks() {
     if (reason !== "risk" || risks !== null || risksBusy) return;
     risksBusy = true;
-    risksError = null;
     try {
       risks = await ppm.listRisks(pid);
+      risksError = null;
     } catch (err) {
+      risksOff = err instanceof ApiError && (err.body as { code?: unknown } | undefined)?.code === "module_disabled";
       risksError = errorText(err, "p.escalations.could_not_load_risks");
     } finally {
       risksBusy = false;
@@ -297,7 +300,9 @@
         </select>
       </label>
     {/if}
-    {#if reason === "risk"}
+    {#if reason === "risk" && risksOff}
+      <p class="small">{t("p.escalations.risks_off")}</p>
+    {:else if reason === "risk"}
       <label>{t("p.escalations.f_risk")}
         <select bind:value={riskPid} bind:this={riskSelect} disabled={risks === null} aria-describedby="risk-kept">
           <option value="">{risks === null && !risksError ? t("p.escalations.loading") : t("p.escalations.f_risk_none")}</option>

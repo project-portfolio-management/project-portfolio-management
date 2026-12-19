@@ -245,3 +245,31 @@ test("the page reads in Welsh, and the plan workspace links to it", async ({
     page.getByRole("link", { name: "Who can see it" }),
   ).toHaveAttribute("href", new RegExp(`/plans/${PID}/access$`));
 });
+
+test("a plan that others are linked to is not deleted, and the page says why", async ({
+  page,
+}) => {
+  await stub(page);
+  let status = 409;
+  await page.route(/\/api\/plans\/[^/]+$/, (route) =>
+    route.request().method() === "DELETE"
+      ? route.fulfill({
+          status,
+          json: { code: "conflict", detail: "service text not shown" },
+        })
+      : route.fallback(),
+  );
+  await page.goto(`/en-001/plans/${PID}`);
+  await settle(page);
+  const remove = page.getByRole("button", { name: "Delete", exact: true });
+  await remove.click();
+  await expect(page.getByRole("alert")).toContainText(
+    "other plans are linked to it or to its tasks",
+  );
+  status = 500;
+  await remove.click();
+  await expect(page.getByRole("alert")).toHaveText(
+    "The plan could not be deleted. Try again.",
+  );
+  await expect(page).toHaveURL(new RegExp(`/plans/${PID}$`));
+});

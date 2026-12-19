@@ -2052,6 +2052,10 @@ export const PAGES_VI: Record<PageKey, string> = {
   "p.task.other_state_due": "(hiện {status}, hạn {date})",
   "p.task.remove_link": "Gỡ bỏ",
   "p.task.remove_link_named": "Gỡ liên kết: {link} {title}",
+  "p.task.hidden_task": "một công việc trong kế hoạch mà bạn không thể xem",
+  "p.task.delete_plan_linked":
+    "Kế hoạch chưa bị xóa: có kế hoạch khác liên kết với kế hoạch này hoặc với công việc của nó. Hãy gỡ các liên kết đó trước, rồi xóa kế hoạch.",
+  "p.task.delete_plan_failed": "Không thể xóa kế hoạch. Hãy thử lại.",
   "p.task.hidden_links_one":
     "{n} liên kết nữa dẫn tới một nhiệm vụ trong kế hoạch bạn không thấy được.",
   "p.task.hidden_links_other":
@@ -2363,6 +2367,8 @@ export const PAGES_VI: Record<PageKey, string> = {
   "p.escalations.risk_mitigation": "Biện pháp giảm thiểu lúc đó: {mitigation}",
   "p.escalations.risk_no_mitigation":
     "Lúc đó chưa có biện pháp giảm thiểu nào được ghi.",
+  "p.escalations.risks_off":
+    "Rủi ro đã bị tắt cho kế hoạch này nên không thể chọn rủi ro nào.",
   "p.escalations.risk_gone":
     "Rủi ro không được ghi lại ở cấp này; có thể nó đã bị xóa.",
   "p.escalations.risk_kept":

@@ -808,7 +808,7 @@ async fn refuse_if_linked(ctx: &AppContext, pid: uuid::Uuid, caller: &MaybeAuthU
 ///
 /// # Errors
 ///
-/// `404` unknown pid.
+/// `404` unknown pid; `409` while other plans are linked to it or to its tasks.
 #[debug_handler]
 async fn remove(
     Path(pid): Path<String>,

@@ -494,7 +494,7 @@ fn aux_paths() -> Value {
                     "description": "Replaces the whole plan. Send If-Match with the ETag of GET /api/plans/{pid} and a plan changed or moved since is refused with 412 and not written; without it the write goes ahead, over whatever was saved meanwhile.",
                     "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Plan" } } } },
                     "responses": { "200": { "description": "Updated", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/PlanRef" } } } }, "404": { "description": "Not found" }, "409": { "description": "Conflict: plan moved concurrently" }, "412": { "description": "If-Match names an older state of the plan" }, "422": { "description": "Validation failure" } } },
-                "delete": { "tags": ["plans"], "summary": "Soft-delete a plan", "responses": { "200": { "description": "Deleted" } } }
+                "delete": { "tags": ["plans"], "summary": "Soft-delete a plan", "responses": { "200": { "description": "Deleted" }, "404": { "description": "Not found" }, "409": { "description": "Other plans are linked to this one or to its tasks, by a dependency or a precedes or blocks relation; those the caller may read are named" } } }
             },
             "/api/plans/{pid}/audit": {
                 "parameters": [{ "name": "pid", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }],

@@ -2052,6 +2052,12 @@ export const PAGES_DE: Record<PageKey, string> = {
   "p.task.other_state_due": "(jetzt {status}, fällig {date})",
   "p.task.remove_link": "Entfernen",
   "p.task.remove_link_named": "Verknüpfung entfernen: {link} {title}",
+  "p.task.hidden_task":
+    "eine Aufgabe in einem Plan, den Sie nicht sehen können",
+  "p.task.delete_plan_linked":
+    "Der Plan wurde nicht gelöscht: Andere Pläne sind mit ihm oder seinen Aufgaben verknüpft. Entfernen Sie zuerst diese Verknüpfungen und löschen Sie ihn dann.",
+  "p.task.delete_plan_failed":
+    "Der Plan konnte nicht gelöscht werden. Versuchen Sie es erneut.",
   "p.task.hidden_links_one":
     "{n} weitere Verknüpfung führt zu einer Aufgabe in einem Plan, den Sie nicht sehen können.",
   "p.task.hidden_links_other":
@@ -2377,6 +2383,8 @@ export const PAGES_DE: Record<PageKey, string> = {
     "Gegenmaßnahme zu diesem Zeitpunkt: {mitigation}",
   "p.escalations.risk_no_mitigation":
     "Zu diesem Zeitpunkt war keine Gegenmaßnahme eingetragen.",
+  "p.escalations.risks_off":
+    "Risiken sind für diesen Plan ausgeschaltet, daher kann keines gewählt werden.",
   "p.escalations.risk_gone":
     "Das Risiko wurde auf dieser Stufe nicht festgehalten; möglicherweise wurde es gelöscht.",
   "p.escalations.risk_kept":

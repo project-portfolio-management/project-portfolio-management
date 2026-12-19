@@ -76,6 +76,8 @@
     const seq = historySeq;
     olderBusy = true;
     olderError = null;
+    // Said again for every page, so that a screen reader hears each.
+    notice = "";
     try {
       const res = await ppm.riskScores(pid, riskPid, older);
       // A save has read the history again meanwhile: these rows belong to the one before it.
@@ -110,6 +112,9 @@
     busy = true;
     try {
       await ppm.updateRisk(pid, risk.pid, r.body);
+      // Older rows still on their way belong to the history before this.
+      historySeq += 1;
+      older = null;
       notice = t("p.risk_edit.saved", { title: risk.title });
       form.reason = "";
       await onsaved();

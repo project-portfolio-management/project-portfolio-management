@@ -204,7 +204,7 @@ hosting several customers runs one deployment for each, and never points two at 
 ([supplier assurance](../spec/supplier-assurance.md), SA-R1).
 
 Each deployment has a name of its own, `DEPLOYMENT_ID` (`PPM_DEPLOYMENT_ID` in Compose). The first start writes it into
-the database, and from then on a service with another name refuses that database before it migrates, reads or writes
+the database, and from then on a service with another name refuses that database before it migrates or writes
 anything in it: the message begins `refusing to start:` and gives both names. Nothing can tell apart two deployments
 that were given the same name, so keep a list of the names in use. A restored copy keeps the name of the original.
 
@@ -214,10 +214,11 @@ The rename is for a customer who is called something else now, or a first start 
 make a refusal go away: first make sure that `DB_URL` is the database you mean.
 
 1. Stop `api` (every replica, and any scheduled task).
-2. Set the new name in `.env`, then rename, giving the old name as the refusal shows it:
+2. Leave `postgres` and `redis` running. Set the new name in `.env`, then rename, giving the old name as the refusal shows it.
+   `--no-deps` is needed: without it Compose runs `migrate` first, which is refused under the new name.
 
    ```sh
-   podman compose run --rm api /app/project-portfolio-management \
+   podman compose run --rm --no-deps api /app/project-portfolio-management \
      task deployment_rename old:acme-example new:acme-group
    ```
 

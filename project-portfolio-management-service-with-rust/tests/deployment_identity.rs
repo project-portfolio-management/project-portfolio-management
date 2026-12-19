@@ -164,6 +164,8 @@ fn run_as(name: &str, db: &Scratch, args: &[&str]) -> (bool, String) {
         .env("APP_ENV", "test")
         .env("AXA_DESTROY_DATA", "true")
         .env("OTLP_ENDPOINT", "")
+        // As in production: the queue makes its own tables when it connects.
+        .env("WORKER_MODE", "BackgroundQueue")
         .env("DB_URL", with_database(&server_url(), &db.name))
         .env(deployment_id::DEPLOYMENT_ID_ENV, name)
         .env(
@@ -246,11 +248,15 @@ async fn one_customers_service_refuses_the_others_database() {
         assert_eq!(stored_name(db).await.as_deref(), Some(name));
     }
 
-    // A migration is waiting, so a run that went on would leave a trace.
+    // A migration is waiting, and the queue has no tables, so a run that went on would leave a trace.
     runs_as("south", &south, &["db", "down", "1"]);
-    let state = async || -> (i64, i64) {
+    sqlx::raw_sql("DROP TABLE axa_job_acts, axa_schedule, axa_queue CASCADE")
+        .execute(&south.pool)
+        .await
+        .unwrap();
+    let state = async || -> (i64, i64, bool) {
         sqlx::query_as(
-            "SELECT (SELECT COUNT(*) FROM _sqlx_migrations), (SELECT COUNT(*) FROM audit_logs)",
+            "SELECT (SELECT COUNT(*) FROM _sqlx_migrations), (SELECT COUNT(*) FROM audit_logs), to_regclass('axa_queue') IS NULL",
         )
         .fetch_one(&south.pool)
         .await

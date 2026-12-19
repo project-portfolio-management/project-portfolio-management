@@ -77,7 +77,7 @@ Each requirement states what is already true, checked against the code on 2026-1
   `deployment_rename` CLI task (`src/tasks/deployment_rename.rs`, rule 5). Tested on
   PostgreSQL 19 (`tests/deployment_identity.rs`): first start, match, mismatch, two first starts at once, an upgrade of a
   database from before names, and two customers' databases, where the program of one is refused by the other's for
-  `db migrate`, a task and `start`, with nothing migrated or written. `compose.yaml` has no default name (PR-4,
+  `db migrate`, a task and `start`, with nothing migrated or written (the job queue makes its tables only after the check). `compose.yaml` has no default name (PR-4,
   2026-12-19). Limits: a
   database that existed before this check is named by the first start after the upgrade, so that start trusts its
   configuration. The operator should check that start by hand. The check also cannot catch two deployments given the

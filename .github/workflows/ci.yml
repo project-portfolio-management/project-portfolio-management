@@ -768,6 +768,12 @@ jobs:
           test "$(docker compose exec -T postgres psql -U ppm -d project_portfolio_management -Atc 'SELECT deployment_id FROM deployment')" = ci-container
           PPM_DEPLOYMENT_ID= timeout 60 docker compose run --rm --no-deps -T api /app/project-portfolio-management check > /tmp/name-refusal 2>&1 || true
           grep -F 'PROJECT_PORTFOLIO_MANAGEMENT_DEPLOYMENT_ID is required' /tmp/name-refusal
+          # The rename as operations/deployment.md gives it, there and back.
+          service=/app/project-portfolio-management
+          PPM_DEPLOYMENT_ID=ci-renamed docker compose run --rm --no-deps -T api "$service" task deployment_rename old:ci-container new:ci-renamed
+          if docker compose run --rm --no-deps -T api "$service" task reconcile_approvals > /tmp/old-name 2>&1; then echo "the old name still opens the database"; exit 1; fi
+          grep -F 'belongs to deployment' /tmp/old-name
+          docker compose run --rm --no-deps -T api "$service" task deployment_rename old:ci-renamed new:ci-container
       - name: The UI serves its sign-in page, with its security headers, and its proxy refuses an anonymous call
         run: |
           curl --fail --silent --show-error --location --retry 5 --retry-delay 2 -o /dev/null http://localhost:3000/

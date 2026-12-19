@@ -206,6 +206,17 @@ impl App {
     ///
     /// When any of those cannot be set up.
     pub async fn context(environment: Environment, config: ServiceConfig) -> Result<AppContext> {
+        let mut ctx = Self::context_without_queue(environment, config).await?;
+        Self::connect_queue(&mut ctx).await?;
+        Ok(ctx)
+    }
+
+    /// [`App::context`] up to what writes to the database: connecting the queue makes its tables, so [`App::run`] checks
+    /// first whose database this is.
+    async fn context_without_queue(
+        environment: Environment,
+        config: ServiceConfig,
+    ) -> Result<AppContext> {
         // reqwest is built with `rustls-no-provider`, and `db::connect` would install ring if none were installed:
         // this comes first (spec PQC-1).
         crate::tls::install_provider();
@@ -224,13 +235,18 @@ impl App {
             let cache = cache.clone();
             async move { cache.ping().await }
         });
+        Ok(ctx)
+    }
+
+    /// Connects the queue where jobs are queued, which makes or upgrades its tables.
+    async fn connect_queue(ctx: &mut AppContext) -> Result<()> {
         if ctx.config.workers == WorkerMode::BackgroundQueue {
             let mut queue =
                 Queue::connect(&ctx.config.database.uri, QueueOptions::default()).await?;
-            Self::connect_workers(&ctx, &mut queue);
+            Self::connect_workers(ctx, &mut queue);
             ctx.queue_provider = Some(std::sync::Arc::new(queue));
         }
-        Ok(ctx)
+        Ok(())
     }
 
     /// The whole router: the routes under the standard middleware, then this service's own layers.
@@ -301,11 +317,11 @@ impl App {
         let config = service_config_from(&environment, |environment, defaults| {
             cli.config(environment, defaults)
         })?;
-        let ctx = Self::context(environment, config).await?;
+        let mut ctx = Self::context_without_queue(environment, config).await?;
         if !Self::init_logger(&ctx)? {
             axa::logger::init(env!("CARGO_CRATE_NAME"), &ctx.config.logger);
         }
-        // SA-R13 rule 3: verify deployment identity before running migrations, jobs, relay or routes.
+        // SA-R13 rule 3: verify deployment identity before the queue makes its tables, migrations, jobs, relay or routes.
         // Skip only for `task deployment_rename`, which checks the stored name against `old:` itself.
         let is_rename = matches!(
             &cli.command,
@@ -316,6 +332,7 @@ impl App {
                 .await
                 .map_err(Error::Message)?;
         }
+        Self::connect_queue(&mut ctx).await?;
         if ctx.config.database.auto_migrate && !matches!(cli.command, Command::Db { .. }) {
             migrations::up(crate::db::for_migrations(&ctx))
                 .await

@@ -151,8 +151,8 @@ down file.
 1. **See whether your database has a name.** `podman compose exec postgres psql -U ppm -d project_portfolio_management -c
    'SELECT deployment_id FROM deployment'` shows it. An error that there is no such table, or no row, means that it has none yet:
    it takes the name you set at the first start after the migrations, so check that setting by hand.
-2. **If it is `local-stack`**, set `PPM_DEPLOYMENT_ID=local-stack` to go on as before. With more than one installation,
-   [give each a name of its own](deployment.md#give-a-deployment-another-name).
+2. **If it is `local-stack`**, set `PPM_DEPLOYMENT_ID=local-stack` to go on as before, and finish the upgrade. With more than one installation,
+   then [give each a name of its own](deployment.md#give-a-deployment-another-name).
 
 ## Upgrading the Compose stack: two secrets of their own (AG-21)
 

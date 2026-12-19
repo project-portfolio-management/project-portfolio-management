@@ -219,6 +219,11 @@ async fn confidence_exceptions_and_the_map_keep_their_promises() {
             with!(request.put(&format!("/api/objectives/{o}/strategic-aim")), writer).json(&json!({ "strategic": true })).await.assert_status_ok();
         }
         assert_eq!(with!(request.put(&format!("/api/plans/{alpha}/primary-aim")), writer).json(&json!({ "objective_pid": plain })).await.status_code(), 422, "not a strategic aim");
+        // A deleted aim keeps its mark, and is no aim any more.
+        let retired = obj("Retired aim").await;
+        with!(request.put(&format!("/api/objectives/{retired}/strategic-aim")), writer).json(&json!({ "strategic": true })).await.assert_status_ok();
+        with!(request.delete(&format!("/api/objectives/{retired}")), writer).await.assert_status_ok();
+        assert_eq!(with!(request.put(&format!("/api/plans/{alpha}/primary-aim")), writer).json(&json!({ "objective_pid": retired })).await.status_code(), 422, "a deleted aim");
         // Alpha serves both aims, primary Growth; Beta only Safety (primary); Gamma none.
         with!(request.post(&format!("/api/plans/{alpha}/objectives")), writer).json(&json!({ "objective_pid": safety, "weight": 2 })).await.assert_status_ok();
         with!(request.put(&format!("/api/plans/{alpha}/primary-aim")), writer).json(&json!({ "objective_pid": growth })).await.assert_status_ok();

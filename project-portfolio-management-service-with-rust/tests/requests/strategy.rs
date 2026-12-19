@@ -635,6 +635,18 @@ async fn okr_alignment_rolls_up() {
             .json();
         assert_eq!(item_view[0]["weight"], 5);
         assert_eq!(item_view[0]["title"], "Reduce cost to serve");
+
+        // A deleted plan counts in neither the items nor the total.
+        request
+            .delete(&format!("/api/plans/{program_pid}"))
+            .await
+            .assert_status_ok();
+        let alignment: Value = request
+            .get(&format!("/api/objectives/{objective_pid}/alignment"))
+            .await
+            .json();
+        assert_eq!(alignment["total_weight"], 5);
+        assert_eq!(alignment["items"].as_array().map(Vec::len), Some(1));
     })
     .await;
 }

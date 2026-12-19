@@ -1176,7 +1176,7 @@ async fn list_objectives(State(ctx): State<AppContext>) -> Result<Response> {
 
 /// `GET /api/objectives/{pid}/alignment` — which items serve the
 /// objective, with weights and per-kind totals. A plan the caller cannot
-/// read is left out of the items and of every total.
+/// read, or that was deleted, is left out of the items and of every total.
 #[debug_handler]
 async fn objective_alignment(
     State(ctx): State<AppContext>,
@@ -1196,6 +1196,7 @@ async fn objective_alignment(
     let mut items = Vec::new();
     let mut per_collection: std::collections::BTreeMap<String, i32> =
         std::collections::BTreeMap::new();
+    let mut total_weight = 0;
     for link in &links {
         let Some(item): Option<plans::Model> =
             sqlx::query_as("SELECT * FROM plans WHERE pid = $1 AND deleted_at IS NULL LIMIT 1")
@@ -1210,6 +1211,7 @@ async fn objective_alignment(
             .clone()
             .unwrap_or_else(|| "unspecified".to_string());
         *per_collection.entry(kind_label.clone()).or_default() += link.weight;
+        total_weight += link.weight;
         items.push(serde_json::json!({
             "pid": item.pid.to_string(), "kind": kind_label, "name": item.name,
             "weight": link.weight,
@@ -1221,7 +1223,7 @@ async fn objective_alignment(
         "period": objective.period,
         "items": items,
         "weight_by_collection": per_collection,
-        "total_weight": links.iter().map(|l| l.weight).sum::<i32>(),
+        "total_weight": total_weight,
     }))
 }
 

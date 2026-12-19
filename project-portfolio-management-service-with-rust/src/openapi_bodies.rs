@@ -309,7 +309,7 @@ pub const ROUTE_DOCS: &[(&str, &str, &str, &str)] = &[
     ("post", "/api/objectives", "strategy", "`POST /api/objectives` — register an OKR-level objective."),
     ("delete", "/api/objectives/{pid}", "okr", "`DELETE /api/objectives/{pid}` — soft-delete an objective. Its key results go with it (they are read through it), and plans stop counting it."),
     ("put", "/api/objectives/{pid}", "okr", "`PUT /api/objectives/{pid}` — edit an objective's title, description, period."),
-    ("get", "/api/objectives/{pid}/alignment", "strategy", "`GET /api/objectives/{pid}/alignment` — which items serve the objective, with weights and per-kind totals. A plan the caller cannot read is left out of the items and of every total."),
+    ("get", "/api/objectives/{pid}/alignment", "strategy", "`GET /api/objectives/{pid}/alignment` — which items serve the objective, with weights and per-kind totals. A plan the caller cannot read, or that was deleted, is left out of the items and of every total."),
     ("get", "/api/objectives/{pid}/key-results", "okr", "`GET /api/objectives/{pid}/key-results` — with each one's derived progress and, where absent, the reason."),
     ("post", "/api/objectives/{pid}/key-results", "okr", "`POST /api/objectives/{pid}/key-results` — declare a key result.  `current_value` starts **at the baseline**, not at zero: a key result running from 100 defects down to 0 is 0% done at 100, and seeding it at zero would report it complete on the day it was created."),
     ("put", "/api/objectives/{pid}/strategic-aim", "confidence", "`PUT /api/objectives/{pid}/strategic-aim` — mark or unmark an objective as a strategic aim."),

@@ -603,11 +603,15 @@ async fn set_primary(
     Json(b): Json<PrimaryBody>,
 ) -> Result<Response> {
     let plan = super::governance::find_item(&ctx, &pid).await?;
-    let is_aim = sqlx::query("SELECT 1 FROM strategic_aims WHERE objective_pid = $1 LIMIT 1")
-        .bind(b.objective_pid)
-        .fetch_optional(crate::db::pool(&ctx))
-        .await?
-        .is_some();
+    // The mark stays on a deleted objective, which is no aim any more.
+    let is_aim = sqlx::query(
+        "SELECT 1 FROM strategic_aims a JOIN objectives o ON o.pid = a.objective_pid
+         WHERE a.objective_pid = $1 AND o.deleted_at IS NULL LIMIT 1",
+    )
+    .bind(b.objective_pid)
+    .fetch_optional(crate::db::pool(&ctx))
+    .await?
+    .is_some();
     if !is_aim {
         return Err(unprocessable(
             "that objective is not marked as a strategic aim",

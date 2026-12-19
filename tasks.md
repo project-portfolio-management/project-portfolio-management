@@ -5266,6 +5266,13 @@ code as read.
   escalations, the versions and log of processes and the versions of frameworks refused every update, so `…/pseudonymise?apply=true` and
   `…/erase?apply=true` answered `409` and changed nothing; the preview did not say so. Done 2026-12-19: migration `20261219000131`
   lets an erasure replace the reference and nothing else, and a test fails for the next guard that does not know of it.
+- [ ] **AU-118 (S, service) — How the new derived reads behave with much data** (found by the reviews of OF-4 and OF-8; read, not
+  measured). `GET /api/approval-waits` filters `approval_requests` by `status` and `decided_at`, which have no index, and
+  `GET /api/milestone-slips` checks linked milestones one at a time. No test sets a time zone other than UTC at the edge of a month.
+  **Acceptance:** `EXPLAIN` on a realistic number of rows decides the index; the statement count does not grow with the milestones; a
+  month's edge is tested in another zone.
+- [ ] **AU-119 (S, service) — Take axa 0.26**, with the `axa-test` and `authentication-verifier` that go with it, as they cannot be bumped alone
+  (`AGENTS.md`). **Acceptance:** each is past the minimum release age; the upgrade text says what a deployment must do.
 
 **Order:** AG-1 first (it lets writers delete shared records; it needs a decision per twin), then AG-20 (a demo on the
 production database), AG-11 before any mobile release, AG-2 to AG-6, then the rest. AG-17, AG-18 and AG-25 are the

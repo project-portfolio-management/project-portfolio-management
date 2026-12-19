@@ -15,7 +15,8 @@ Give the collector a token of its own with two attributes, minted by your identi
 - `scope=readonly` refuses the token every write, whatever else it holds.
 
 Like every signed-in caller, the token can also read what your access policy opens to all: under the built-in one, plans that are not
-private and the reports over them. To confine it to the feed, deny it the rest in your policy file.
+private and the reports over them. Your policy file cannot confine it to the feed, because it is not told
+the path: let your reverse proxy pass this token to `/api/auditor/feed` alone if you need that.
 
 A row about a rate or a cost is sent with its `snapshot` replaced by `{"withheld": "no_finance_access"}` and without its
 digests. If your SIEM must hold those amounts, add `finance=cost_rates` to the token, which opens the finance routes to it too.

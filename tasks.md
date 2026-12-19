@@ -5268,9 +5268,10 @@ code as read.
   escalations, the versions and log of processes and the versions of frameworks refused every update, so `…/pseudonymise?apply=true` and
   `…/erase?apply=true` answered `409` and changed nothing; the preview did not say so. Done 2026-12-19: migration `20261219000131`
   lets an erasure replace the reference and nothing else, and a test fails for the next guard that does not know of it.
-- [x] **AU-120 (S, service) — An erasure did not reach a person named inside a document** (found by the review of AU-117). The lead of a
-  plan and the person of each step of a process are in JSON, which neither the export nor the erasure searched. Done 2026-12-19: both do, and
-  the guard on a process's versions lets only that reference change. Copies of a plan kept elsewhere are still not searched; the export says so.
+- [x] **AU-120 (S, service) — An erasure did not reach a person named inside a document** (found by the reviews of AU-117). The lead of a
+  plan, the steps of a process, the actions of an automation and what else is kept as JSON were neither exported nor erased. Done
+  2026-12-19: all are, from one list (`subjects::DOCUMENTS`), and a test fails for a JSON column nobody has decided on. Not searched: audit
+  snapshots and events already sent out. Not built: the erasure does not name the running processes that now wait for nobody.
 - [ ] **AU-121 (S, service) — A person recorded again after an erasure may not be erasable a second time** (found by the review of AU-117;
   read, not run). The pseudonym is stable, so a table that allows one row for each person (a watch, a timesheet week, a responsibility)
   can refuse the second replacement: `409`, nothing changed, and the preview does not say so. **Acceptance:** a test erases a person twice;

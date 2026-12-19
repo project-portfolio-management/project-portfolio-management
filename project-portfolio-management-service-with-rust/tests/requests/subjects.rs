@@ -440,6 +440,21 @@ async fn a_person_named_inside_a_document_is_exported_and_erased() {
             .execute(db)
             .await
             .expect("a process");
+        sqlx::raw_sql(sqlx::AssertSqlSafe(format!(
+            "INSERT INTO automations (pid, name, trigger_kind, actions) VALUES (gen_random_uuid(), 'Assign', 'task_moved',
+                 '[{{\"action_kind\":\"assign\",\"action_value\":{{\"assignee_ref\":\"person:{ADA}\"}}}}]');
+             INSERT INTO automation_runs (pid, automation_pid, subject_kind, subject_pid, outcome, detail)
+                 VALUES (gen_random_uuid(), gen_random_uuid(), 'task', gen_random_uuid(), 'applied',
+                 '{{\"from\":\"person:{BOB}\",\"to\":\"person:{ADA}\"}}');
+             INSERT INTO scheduled_actions (pid, subject_kind, subject_pid, action_kind, payload, due_at)
+                 VALUES (gen_random_uuid(), 'task', gen_random_uuid(), 'notify',
+                 '{{\"recipient_ref\":\"person:{ADA}\",\"message\":\"Look\"}}', now() + interval '9 days');
+             INSERT INTO merge_records (main_pid, duplicate_pid, transferred)
+                 VALUES (gen_random_uuid(), gen_random_uuid(), '{{\"name\":\"Old\",\"lead_ref\":\"person:{ADA}\"}}');"
+        )))
+        .execute(db)
+        .await
+        .expect("documents");
 
         let export: Value = request.get(&format!("/api/admin/subjects/{ADA}")).await.json();
         let rows = |table: &str, column: &str| {
@@ -448,7 +463,12 @@ async fn a_person_named_inside_a_document_is_exported_and_erased() {
         };
         assert_eq!(rows("plans", "data"), Some(json!([{ "pid": plan, "name": "Led", "lead_ref": format!("person:{ADA}") }])));
         let step = rows("process_versions", "steps").expect("the step");
-        assert_eq!((step.as_array().unwrap().len(), &step[0]["step"], &step[0]["title"]), (1, &json!(1), &json!("Sign")));
+        assert_eq!(step.as_array().unwrap().len(), 1);
+        assert_eq!((&step[0]["at"], &step[0]["in"]), (&json!("0.person_ref"), &steps[0]), "Bob's step is not there");
+        // What an automation does, did and will do, and the copy a merge kept.
+        for (table, column) in [("automations", "actions"), ("automation_runs", "detail"), ("scheduled_actions", "payload"), ("merge_records", "transferred")] {
+            assert_eq!(rows(table, column).map(|r| r.as_array().unwrap().len()), Some(1), "{table}.{column}");
+        }
 
         let url = format!("/api/admin/subjects/{ADA}/pseudonymise");
         let preview: Value = request.post(&url).await.json();
@@ -461,11 +481,40 @@ async fn a_person_named_inside_a_document_is_exported_and_erased() {
         let mut expected = steps;
         expected[0]["person_ref"] = json!(format!("worker:{pseudonym}"));
         assert_eq!(stored, expected, "only the one reference changed");
+        let sent: String = sqlx::query_scalar("SELECT payload ->> 'recipient_ref' FROM scheduled_actions").fetch_one(db).await.unwrap();
+        assert_eq!(sent, format!("person:{pseudonym}"), "the reminder goes to nobody");
+        let detail: Value = sqlx::query_scalar("SELECT detail FROM automation_runs").fetch_one(db).await.unwrap();
+        assert_eq!(detail, json!({ "from": format!("person:{BOB}"), "to": format!("person:{pseudonym}") }));
         // The plan's digests cover the new text, so the integrity check does not report the erasure.
         let report: Value = request.get("/api/compliance/records/verify?limit=1000").await.json();
         assert_eq!((&report["intact"], &report["sha3_intact"]), (&report["records"], &report["records"]), "{report}");
         let again: Value = request.get(&format!("/api/admin/subjects/{ADA}")).await.json();
         assert_eq!(again["total_rows"], 0, "{again}");
+    })
+    .await;
+}
+
+/// Every JSON column was looked at, and is either searched for a person or left out for a reason (AU-120).
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (DB_URL); run with `cargo test -- --ignored`"]
+async fn every_json_column_is_searched_or_left_out_for_a_reason() {
+    use project_portfolio_management::subjects::{DOCUMENTS, DOCUMENTS_EXCLUDED};
+    request::<App, _, _>(|_request, ctx| async move {
+        let held: Vec<(String, String)> = sqlx::query_as(
+            "SELECT table_name::text, column_name::text FROM information_schema.columns
+             WHERE table_schema = 'public' AND data_type IN ('json', 'jsonb')",
+        )
+        .fetch_all(project_portfolio_management::db::pool(&ctx))
+        .await
+        .unwrap();
+        let mut held: Vec<(&str, &str)> =
+            held.iter().map(|(t, c)| (t.as_str(), c.as_str())).collect();
+        let mut known: Vec<(&str, &str)> = DOCUMENTS.to_vec();
+        known.extend(DOCUMENTS_EXCLUDED.iter().map(|(t, c, _)| (*t, *c)));
+        held.sort_unstable();
+        known.sort_unstable();
+        assert_eq!(held, known);
     })
     .await;
 }

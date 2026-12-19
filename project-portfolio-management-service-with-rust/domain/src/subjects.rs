@@ -13,7 +13,7 @@
 //! data-protection officer, and this code takes no position on it.
 //!
 //! **What this does not find:** a name or an e-mail address typed into free text (a title, a comment,
-//! a document), the content of uploaded files, the `snapshot` JSON of an audit row, the `actor` inside an
+//! a document), the content of uploaded files, a reference in JSON that is not in [`DOCUMENTS`] (the `snapshot` of an audit row), the `actor` inside an
 //! outbox event's `payload` (`axa_outbox_payloads`, kept with no end date as the record of what was disclosed; owner
 //! decision, 9 November 2026), the operator in an outbox attempt's `by`, and backups.
 //! Those need a human search and the retention schedule.
@@ -285,6 +285,207 @@ pub const EXCLUDED: &[(&str, &str, &str)] = &[
     ),
 ];
 
+/// Every `(table, column)` whose JSON can name a person somewhere inside (AU-120): searched by an export, and the
+/// reference replaced by an erasure ([`mentions`], [`replace_mentions`]). A test compares this and
+/// [`DOCUMENTS_EXCLUDED`] with the database, so a new JSON column is a decision.
+pub const DOCUMENTS: &[(&str, &str)] = &[
+    ("automation_runs", "detail"),
+    ("automations", "actions"),
+    ("bulk_jobs", "params"),
+    ("change_requests", "edits"),
+    ("custom_field_values", "value"),
+    ("insight_snapshots", "body"),
+    ("merge_records", "transferred"),
+    ("onboarding_templates", "items"),
+    ("plan_template_links", "baseline"),
+    ("plan_templates", "snapshot"),
+    ("process_versions", "steps"),
+    ("report_definitions", "filters"),
+    ("review_queue_items", "candidate"),
+    ("review_queue_items", "matches"),
+    ("saved_views", "filter"),
+    ("scheduled_actions", "payload"),
+    ("status_updates", "claims"),
+];
+
+/// The JSON columns not in [`DOCUMENTS`], and why.
+pub const DOCUMENTS_EXCLUDED: &[(&str, &str, &str)] = &[
+    (
+        "plans",
+        "data",
+        "covered apart: the lead, with new integrity digests",
+    ),
+    (
+        "plan_access_settings",
+        "members",
+        "covered apart: a list of people",
+    ),
+    (
+        "audit_logs",
+        "snapshot",
+        "the record as it was; not searched (a known gap)",
+    ),
+    (
+        "axa_idempotency",
+        "headers",
+        "headers of an answer, kept for a day",
+    ),
+    (
+        "axa_outbox",
+        "payload",
+        "what was sent out; not searched (a known gap)",
+    ),
+    (
+        "axa_outbox_payloads",
+        "payload",
+        "what was sent out; not searched (a known gap)",
+    ),
+    (
+        "event_outbox",
+        "payload",
+        "what was sent out; not searched (a known gap)",
+    ),
+    (
+        "bulk_job_rows",
+        "row_errors",
+        "field names and codes, no value of the row",
+    ),
+    (
+        "escalation_events",
+        "risk",
+        "a risk's title, texts and scores",
+    ),
+    (
+        "framework_versions",
+        "body",
+        "names roles and forums, not people",
+    ),
+    ("frameworks", "body", "names roles and forums, not people"),
+    (
+        "notification_sinks",
+        "settings",
+        "how to send; the rows are listed in the export",
+    ),
+    ("allocations", "skills_required", "skills"),
+    ("custom_field_defs", "kinds", "kinds of plan"),
+    ("custom_field_defs", "options", "the choices of a field"),
+    ("ideas", "tags", "tags"),
+    ("issue_types", "labels", "words in each language"),
+    ("organization_roles", "labels", "words in each language"),
+    ("organization_roles", "permissions", "permissions of a role"),
+    ("organizations", "translations", "words in each language"),
+    ("plan_modules", "modules", "names of modules"),
+    ("plan_template_links", "task_map", "ids of tasks"),
+    ("public_roadmap_items", "details", "published text"),
+    ("public_roadmap_items", "tags", "tags"),
+    (
+        "public_roadmap_items",
+        "translations",
+        "words in each language",
+    ),
+    ("public_roadmaps", "translations", "words in each language"),
+    ("report_definitions", "fields", "names of fields"),
+    (
+        "roadmap_categories",
+        "translations",
+        "words in each language",
+    ),
+    ("roadmap_families", "translations", "words in each language"),
+    ("saved_views", "columns", "names of columns"),
+    ("saved_views", "sort", "names of columns"),
+    ("scenarios", "members", "ids of plans"),
+    ("scenarios", "must_include", "ids of plans"),
+    ("tasks", "contour_custom", "numbers"),
+    ("work_calendars", "holidays", "dates and their names"),
+    ("workflow_states", "field_rules", "names of fields"),
+    ("workflow_states", "labels", "words in each language"),
+    ("workflow_transitions", "roles", "names of roles"),
+];
+
+/// Whether `text`, under `key`, is one of `forms` (from [`forms`], in lower case). The bare id is one only under a key
+/// that holds a reference: elsewhere it could be a word that happens to be the same.
+fn is_mention(key: &str, text: &str, forms: &[String]) -> bool {
+    let text = text.trim().to_lowercase();
+    let reference = ["_ref", "_by", "_sub"].iter().any(|end| key.ends_with(end))
+        || ["actor", "sub"].contains(&key);
+    forms
+        .iter()
+        .position(|f| *f == text)
+        .is_some_and(|at| at > 0 || reference)
+}
+
+/// Where a document names the person: the path of each place, and the object or list around it.
+#[must_use]
+pub fn mentions(
+    document: &serde_json::Value,
+    forms: &[String],
+) -> Vec<(String, serde_json::Value)> {
+    fn walk(
+        (path, key): (&str, &str),
+        (value, around): (&serde_json::Value, &serde_json::Value),
+        forms: &[String],
+        out: &mut Vec<(String, serde_json::Value)>,
+    ) {
+        let under = |name: &str| {
+            if path.is_empty() {
+                name.to_string()
+            } else {
+                format!("{path}.{name}")
+            }
+        };
+        match value {
+            serde_json::Value::String(text) if is_mention(key, text, forms) => {
+                out.push((path.to_string(), around.clone()));
+            }
+            serde_json::Value::Array(items) => {
+                for (i, item) in items.iter().enumerate() {
+                    walk((&under(&i.to_string()), key), (item, value), forms, out);
+                }
+            }
+            serde_json::Value::Object(fields) => {
+                for (name, field) in fields {
+                    walk((&under(name), name), (field, value), forms, out);
+                }
+            }
+            _ => {}
+        }
+    }
+    let mut out = Vec::new();
+    walk(("", ""), (document, document), forms, &mut out);
+    out
+}
+
+/// Replace every place [`mentions`] finds with what `with` makes of the form found there; whether there was one.
+pub fn replace_mentions(
+    document: &mut serde_json::Value,
+    forms: &[String],
+    with: &dyn Fn(&str) -> String,
+) -> bool {
+    fn walk(
+        key: &str,
+        value: &mut serde_json::Value,
+        forms: &[String],
+        with: &dyn Fn(&str) -> String,
+    ) -> bool {
+        match value {
+            serde_json::Value::String(text) if is_mention(key, text, forms) => {
+                *text = with(&text.trim().to_lowercase());
+                true
+            }
+            serde_json::Value::Array(items) => items
+                .iter_mut()
+                .fold(false, |any, item| walk(key, item, forms, with) | any),
+            serde_json::Value::Object(fields) => {
+                fields.iter_mut().fold(false, |any, (name, field)| {
+                    walk(name, field, forms, with) | any
+                })
+            }
+            _ => false,
+        }
+    }
+    walk("", document, forms, with)
+}
+
 /// The values a stored reference to this person can take: the bare identifier (a token subject, as
 /// the audit trail and many `*_by` columns store it), and `person:<id>` / `worker:<id>`. Input may be
 /// any of those forms. Empty for a blank input.
@@ -423,6 +624,40 @@ mod tests {
                 "{a:?} is both included and excluded"
             );
         }
+    }
+
+    #[test]
+    fn a_document_names_a_person_where_it_holds_a_reference() {
+        use serde_json::json;
+        let person: Vec<String> = forms("person:Ada")
+            .iter()
+            .map(|f| f.to_lowercase())
+            .collect();
+        let mut document = json!([
+            { "action_kind": "assign", "action_value": { "assignee_ref": "person:ADA" } },
+            { "title": "ada", "requested_by": "ada", "with": ["worker:ada", "person:adam"], "n": 1 },
+        ]);
+        let found = mentions(&document, &person);
+        let places: Vec<&str> = found.iter().map(|(at, _)| at.as_str()).collect();
+        assert_eq!(places.len(), 3, "{places:?}");
+        for place in ["0.action_value.assignee_ref", "1.requested_by", "1.with.0"] {
+            assert!(places.contains(&place), "{place}: {places:?}");
+        }
+        assert_eq!(found[0].1, json!({ "assignee_ref": "person:ADA" }));
+
+        let with = |form: &str| form.replace("ada", "x");
+        assert!(replace_mentions(&mut document, &person, &with));
+        assert_eq!(
+            document,
+            json!([
+                { "action_kind": "assign", "action_value": { "assignee_ref": "person:x" } },
+                { "title": "ada", "requested_by": "x", "with": ["worker:x", "person:adam"], "n": 1 },
+            ])
+        );
+        assert!(!replace_mentions(&mut document, &person, &with));
+        // A value that is a reference by itself, as a custom field holds one.
+        assert_eq!(mentions(&json!("person:ada"), &person).len(), 1);
+        assert!(mentions(&json!("ada"), &person).is_empty());
     }
 
     /// A pseudonym is stored in place of the person's id, so its value for a given subject and salt must never

@@ -15,8 +15,9 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ### Fixed — an erasure and an export reach a person named inside a document (AU-120, 2026-12-19)
 
-- `GET /api/admin/subjects/{subject}`, `…/pseudonymise` and `…/erase` cover the `lead_ref` of a plan and the `person_ref` of each step of a
-  process's versions, deleted plans included. A preview counts them. Repeat earlier erasures: the same request finds what is left.
+- `GET /api/admin/subjects/{subject}`, `…/pseudonymise` and `…/erase` cover the `lead_ref` of a plan, deleted plans included, and the JSON columns
+  of `subjects::DOCUMENTS`. An export gives each place as `{id, at, in}`: the row, the path and what is around it. A preview counts the same
+  rows. A test fails for a JSON column that is neither searched nor left out for a reason. Repeat earlier erasures after the upgrade.
 
 ### Added — a hidden relation can be removed (AU-115, 2026-12-19)
 

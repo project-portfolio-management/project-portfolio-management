@@ -137,10 +137,10 @@ async fn export(
             "table": "plan_access_settings", "column": "members", "rows": rows, "truncated": truncated,
         }));
     }
+    let most = usize::try_from(EXPORT_ROWS_PER_TABLE).unwrap_or(1000);
     for (table, column, mut rows) in
-        super::subject_documents::export(&ctx, &lower_forms, EXPORT_ROWS_PER_TABLE + 1).await?
+        super::subject_documents::export(&ctx, &lower_forms, most + 1).await?
     {
-        let most = usize::try_from(EXPORT_ROWS_PER_TABLE).unwrap_or(1000);
         let truncated = rows.len() > most;
         rows.truncate(most);
         total += i64::try_from(rows.len()).unwrap_or(0);
@@ -166,7 +166,7 @@ async fn export(
 }
 
 /// Plain-language statement of what a subject search and export do not cover, returned with every result so absence is not read as proof of no data.
-const NOT_COVERED: &str = "Names or e-mail addresses typed into free text (titles, comments, documents), the content of uploaded files, the snapshot JSON of audit rows, copies of a plan kept elsewhere (by a merge, a held import row or a change request), notification destinations (listed above under notification_sinks), request logs (which record the path of every call, this one included) and backups are not searched. Credential and digest fields are left out of the export.";
+const NOT_COVERED: &str = "Names or e-mail addresses typed into free text (titles, comments, documents), the content of uploaded files, the snapshot JSON of audit rows, events already sent out, notification destinations (listed above under notification_sinks), request logs (which record the path of every call, this one included) and backups are not searched. Credential and digest fields are left out of the export.";
 
 /// Query parameters for the erasure endpoint.
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
@@ -185,6 +185,14 @@ pub(super) fn replacement_for(form: &str, pseudo: Uuid) -> String {
         }
     }
     pseudo.to_string()
+}
+
+/// `409` for a change the database refused. Its own text stays in the log: it can name constraints and values (CQ-12).
+pub(super) fn update_refused(table: &str, column: &str, error: &dyn std::fmt::Display) -> Error {
+    tracing::error!(table, column, %error, "pseudonymisation update refused");
+    super::conflict(&format!(
+        "{table}.{column} could not be changed; nothing was changed"
+    ))
 }
 
 /// Count (preview) or change (apply) the rows of one column that hold any form of the subject.
@@ -214,18 +222,7 @@ async fn touch(
                 .build()
                 .execute(tx.conn())
                 .await
-                .map_err(|error| {
-                    // The database's own text stays in the log: it can name constraints and
-                    // values (CQ-12).
-                    tracing::error!(table, column, %error, "pseudonymisation update refused");
-                    Error::CustomError(
-                        StatusCode::CONFLICT,
-                        ErrorDetail::new(
-                            "conflict",
-                            format!("{table}.{column} could not be changed; nothing was changed"),
-                        ),
-                    )
-                })?
+                .map_err(|error| update_refused(table, column, &error))?
                 .rows_affected();
         } else {
             let mut count = sqlx::QueryBuilder::<sqlx::Postgres>::new(format!(
@@ -382,6 +379,10 @@ async fn erase_under(
     sqlx::query("SELECT set_config('ppm.audit_pseudonymise', 'on', true)")
         .execute(tx.conn())
         .await?;
+    let lower: Vec<String> = forms.iter().map(|f| f.to_lowercase()).collect();
+    if apply {
+        super::subject_documents::hold_led(&mut tx, &lower).await?;
+    }
     let mut changed = Vec::new();
     let mut deleted = Vec::new();
     let mut total: u64 = 0;
@@ -407,20 +408,11 @@ async fn erase_under(
             "table": "plan_access_settings", "column": "members", "rows": member_hits,
         }));
     }
-    let lower: Vec<String> = forms.iter().map(|f| f.to_ascii_lowercase()).collect();
-    let (led, stepped) = if apply {
-        super::subject_documents::replace(&mut tx, &lower, replacement).await?
-    } else {
-        super::subject_documents::count(&mut tx, &lower).await?
-    };
-    for (table, column, rows) in [
-        ("plans", "data", led),
-        ("process_versions", "steps", stepped),
-    ] {
-        if rows > 0 {
-            total += rows;
-            changed.push(serde_json::json!({ "table": table, "column": column, "rows": rows }));
-        }
+    for (table, column, rows) in
+        super::subject_documents::touch(&mut tx, &lower, replacement, apply).await?
+    {
+        total += rows;
+        changed.push(serde_json::json!({ "table": table, "column": column, "rows": rows }));
     }
     if apply {
         // Under delete the random reference is written nowhere outside the records it replaced, not even here.
@@ -454,9 +446,9 @@ async fn erase_under(
         "note": if !apply {
             "Preview only: nothing was changed. Repeat with ?apply=true to apply."
         } else if deleting {
-            "Done. The person's own rows are deleted and every other reference is replaced by a random one nothing can recompute. Free text, uploaded files, audit snapshots and backups are not covered."
+            "Done. The person's own rows are deleted and every other reference is replaced by a random one nothing can recompute. Free text, uploaded files, audit snapshots, events already sent out and backups are not covered."
         } else {
-            "Done. The reference is replaced everywhere listed. Free text, uploaded files, audit snapshots, notification destinations and backups are not covered."
+            "Done. The reference is replaced everywhere listed. Free text, uploaded files, audit snapshots, events already sent out, notification destinations and backups are not covered."
         },
     });
     if deleting {

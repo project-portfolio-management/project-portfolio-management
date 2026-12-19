@@ -5298,8 +5298,12 @@ code as read.
   `plan_dependencies.successor_pid` took the search for the links of a plan from 2,785 to 93, so migration `20261219000132` adds it; two indexes
   on `approval_requests` took its read from 53,600 to 52,600, as a year of requests is read whatever the index, so there is none. The slipped
   milestones and the due-date sweep read their tasks at once; the workflow is still read once for each plan. A month's end is tested in Auckland.
-- [ ] **AU-119 (S, service) — Take axa 0.26**, with the `axa-test` and `authentication-verifier` that go with it, as they cannot be bumped alone
+- [x] **AU-119 (S, service) — Take axa 0.26**, with the `axa-test` and `authentication-verifier` that go with it, as they cannot be bumped alone
   (`AGENTS.md`). **Acceptance:** each is past the minimum release age; the upgrade text says what a deployment must do.
+  Done 2026-12-19: axa 0.26.1, `axa-test` 0.17.1 and `authentication-verifier` 0.10.0, all of 8 to 10 December (0.27 was five days old, so it
+  waits). Migration `20261219000133` takes the outbox's two changed functions, which only their owner may now attach to a table, and a new test fails when the
+  migrations' outbox lacks anything that the crate's own statements make on an empty database. Any `mask:<group>` obligation of a policy gives the masked view. Not done: a relay of the
+  old version running against the new functions was read in the code, not run; the Keycloak and Fluvio features were built, not run.
 
 **Order:** AG-1 first (it lets writers delete shared records; it needs a decision per twin), then AG-20 (a demo on the
 production database), AG-11 before any mobile release, AG-2 to AG-6, then the rest. AG-17, AG-18 and AG-25 are the

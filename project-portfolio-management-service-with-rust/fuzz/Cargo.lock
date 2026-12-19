@@ -194,9 +194,9 @@ checksum = "1505bd5d3d116872e7271a6d4e16d81d0c8570876c8de68093a09ac269d8aac0"
 
 [[package]]
 name = "authentication-verifier"
-version = "0.9.4"
+version = "0.10.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c40381cdc7a7e858f38b132921fc5bd0cece722d0ff83d84cf9c577148932463"
+checksum = "92e78dd1c00fe79bf7bfd72beb6dd4634db1d4ead7e10068513139f91cc2d954"
 dependencies = [
  "base64 0.23.1",
  "reqwest",
@@ -238,9 +238,9 @@ dependencies = [
 
 [[package]]
 name = "axa"
-version = "0.25.0"
+version = "0.26.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e91d87a26b604037289774ec2360d4aaa36574e262a78eea524f1a94da4b553f"
+checksum = "465d628b3364c1574131ab51d5e28b946fefa7d5516b1b8667fe80cd9289f629"
 dependencies = [
  "async-trait",
  "axa-cursor-pagination",
@@ -275,9 +275,9 @@ dependencies = [
 
 [[package]]
 name = "axa-cursor-pagination"
-version = "0.1.5"
+version = "0.1.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "850f2f1a54d9c765a2bca525c6f23f970d5d3d9df0760f490069c03e81204538"
+checksum = "0f14614f34880a2b928aed28a718c299bebf4099cf9b868743450317b525c3cc"
 dependencies = [
  "axum",
  "base64 0.23.1",
@@ -288,15 +288,15 @@ dependencies = [
 
 [[package]]
 name = "axa-environment"
-version = "0.2.0"
+version = "0.2.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b9bdc35432012724d2a1a528ae83fc1117640f64ef910bbb46df8ad0261ebb15"
+checksum = "c9cd9698461a22ce55b7a007064af3e039230d247896c4c1448cc391ac83be2f"
 
 [[package]]
 name = "axa-idempotency-key"
-version = "0.3.1"
+version = "0.3.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "fc4c9f01ddda1324212538cbc618b13e97686bd09b582bc223248fdac2026c35"
+checksum = "b8076f831f6cda3e1e919cc19dff70868f2e791b7361c9ab7481506f8098903e"
 dependencies = [
  "axa-problem",
  "axum",
@@ -310,9 +310,9 @@ dependencies = [
 
 [[package]]
 name = "axa-openapi-docs"
-version = "0.1.2"
+version = "0.1.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "657348761a839a6e3ba2ca58b65da39b88671c64ae664cd68f31434607a0e2b5"
+checksum = "239e7cbd9c258c2d7bfd562e71eff869287515c88cb286b04fcd29f4206f1c25"
 dependencies = [
  "axum",
  "serde_json",
@@ -321,9 +321,9 @@ dependencies = [
 
 [[package]]
 name = "axa-postgres-job-queue"
-version = "0.7.1"
+version = "0.7.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b393d7cfbfed41efd783eefbdc15b1d9292f7edc4a437d9b3fc3fd4dd08e93de"
+checksum = "c0299358cc8c3608925084588fcca7eb3f441c5f46ec385929ba886d9c24462e"
 dependencies = [
  "croner",
  "jiff",
@@ -337,18 +337,18 @@ dependencies = [
 
 [[package]]
 name = "axa-postgres-sqlx"
-version = "0.2.2"
+version = "0.2.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ce665f48067168fe95e241382eb418d8b31e8afe54ef40fc4a6b09bce9e8270c"
+checksum = "50cc3b220130d2c9dc2b458d986c48aaa2f58955dc07d3d433f52ae26a25d3aa"
 dependencies = [
  "sqlx",
 ]
 
 [[package]]
 name = "axa-problem"
-version = "0.2.0"
+version = "0.2.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "86d84bba954b07bd001fa9e91524ac6e594eabb062aa9a1f075d6614337f9e3a"
+checksum = "1459c1f4898856537b45fabf9b6d49a3e9ccf775c7cc2983d8ed68fd841aa76c"
 dependencies = [
  "axum",
  "serde",
@@ -357,9 +357,9 @@ dependencies = [
 
 [[package]]
 name = "axa-request-rate-limit"
-version = "0.3.5"
+version = "0.3.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "398e7edf5d166f27603d210a1db6813c69dc0d2a781ed06019ee46f835187683"
+checksum = "3dd5e8ffd3ac96a9b44084f244d704435b0527f0828715d2758acac363a00ccc"
 dependencies = [
  "axa-problem",
  "axum",
@@ -369,9 +369,9 @@ dependencies = [
 
 [[package]]
 name = "axa-transactional-outbox"
-version = "0.5.0"
+version = "0.5.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "94996dec98b777696e3d278c9a81cdea3211dc84931696e41dfee622e20003f3"
+checksum = "02eccbbc89259ac4f46cfd9cefd41b8a92463786b4441880c5627efc10737ad4"
 dependencies = [
  "serde_json",
  "sqlx",
@@ -523,7 +523,7 @@ version = "3.10.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "93833e97ac7c46ba97045afcf247238c27057538fcf2f06344662ddd5f567be6"
 dependencies = [
- "darling 0.24.1",
+ "darling",
  "ident_case",
  "prettyplease",
  "proc-macro2",
@@ -815,13 +815,9 @@ dependencies = [
 
 [[package]]
 name = "croner"
-version = "4.0.3"
+version = "5.0.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "0097e28936e948e8f759478e1b5ec2e5ca70ab62cf38aaa9bd3aa660023e3fca"
-dependencies = [
- "derive_builder",
- "strum",
-]
+checksum = "6b31650150973fc52943712f572527a0f2ae876d33730e2971d3b78ba4dec181"
 
 [[package]]
 name = "crossbeam-channel"
@@ -929,36 +925,12 @@ dependencies = [
 
 [[package]]
 name = "darling"
-version = "0.20.11"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "fc7f46116c46ff9ab3eb1597a45688b6715c6e628b5c133e288e709a29bcb4ee"
-dependencies = [
- "darling_core 0.20.11",
- "darling_macro 0.20.11",
-]
-
-[[package]]
-name = "darling"
 version = "0.24.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "ed17f5901b6630b993ca003def43f2f8ef4014fc13b047b57aad617ff32bc2ec"
 dependencies = [
- "darling_core 0.24.1",
- "darling_macro 0.24.1",
-]
-
-[[package]]
-name = "darling_core"
-version = "0.20.11"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "0d00b9596d185e565c2207a0b01f8bd1a135483d02d9b7b0a54b11da8d53412e"
-dependencies = [
- "fnv",
- "ident_case",
- "proc-macro2",
- "quote",
- "strsim",
- "syn 2.0.119",
+ "darling_core",
+ "darling_macro",
 ]
 
 [[package]]
@@ -976,22 +948,11 @@ dependencies = [
 
 [[package]]
 name = "darling_macro"
-version = "0.20.11"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "fc34b93ccb385b40dc71c6fceac4b2ad23662c7eeb248cf10d529b7e055b6ead"
-dependencies = [
- "darling_core 0.20.11",
- "quote",
- "syn 2.0.119",
-]
-
-[[package]]
-name = "darling_macro"
 version = "0.24.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "2ac7135c3ef02b2f7833bbeb1be5ba7f966dcde8a87c6b87f65a778d71a02785"
 dependencies = [
- "darling_core 0.24.1",
+ "darling_core",
  "quote",
  "syn 3.0.10",
 ]
@@ -1019,37 +980,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "9e9de72ce2ad1f90dc62fa25f0f430ef85eb4b0d8fa0be4f30373bc40a21d28e"
 dependencies = [
  "serde_core",
-]
-
-[[package]]
-name = "derive_builder"
-version = "0.20.2"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "507dfb09ea8b7fa618fcf76e953f4f5e192547945816d5358edffe39f6f94947"
-dependencies = [
- "derive_builder_macro",
-]
-
-[[package]]
-name = "derive_builder_core"
-version = "0.20.2"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "2d5bcf7b024d6835cfb3d473887cd966994907effbe9227e8c8219824d06c4e8"
-dependencies = [
- "darling 0.20.11",
- "proc-macro2",
- "quote",
- "syn 2.0.119",
-]
-
-[[package]]
-name = "derive_builder_macro"
-version = "0.20.2"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ab63b0e2bf4d5928aff72e83a7dace85d7bba5fe12dcc3c5a572d78caffd3f3c"
-dependencies = [
- "derive_builder_core",
- "syn 2.0.119",
 ]
 
 [[package]]
@@ -3120,7 +3050,6 @@ dependencies = [
  "aws-lc-rs",
  "log",
  "once_cell",
- "ring",
  "rustls-pki-types",
  "rustls-webpki",
  "subtle",
@@ -3755,27 +3684,6 @@ name = "strsim"
 version = "0.11.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "7da8b5736845d9f2fcb837ea5d9e2628564b3b043a70948a3f0b778838c5fb4f"
-
-[[package]]
-name = "strum"
-version = "0.27.2"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "af23d6f6c1a224baef9d3f61e287d2761385a5b88fdab4eb4c6f11aeb54c4bcf"
-dependencies = [
- "strum_macros",
-]
-
-[[package]]
-name = "strum_macros"
-version = "0.27.2"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "7695ce3845ea4b33927c055a39dc438a45b059f7c1b3d91d38d10355fb8cbca7"
-dependencies = [
- "heck",
- "proc-macro2",
- "quote",
- "syn 2.0.119",
-]
 
 [[package]]
 name = "subtle"

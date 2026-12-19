@@ -122,6 +122,17 @@ pub fn authorize_record(
     }
 }
 
+/// Whether a decision's obligations ask for the masked view of a record. A policy may name a group of fields
+/// (`mask:<group>`, authentication-verifier 0.10); this service has one masked view and no groups, so any of them gives it
+/// rather than nothing.
+#[must_use]
+pub fn masks(obligations: &[String]) -> bool {
+    obligations.iter().any(|o| {
+        let kind = o.split_once(':').map_or(o.as_str(), |(kind, _)| kind);
+        kind.trim().eq_ignore_ascii_case("mask")
+    })
+}
+
 /// Extracting a [`MaybeAuthUser`] never rejects: a valid token yields
 /// `Some(claims)`, anything else `None`. Handlers use it to opportunistically
 /// stamp the caller identity without requiring authentication.

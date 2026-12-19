@@ -334,13 +334,14 @@ checksum = "1505bd5d3d116872e7271a6d4e16d81d0c8570876c8de68093a09ac269d8aac0"
 
 [[package]]
 name = "authentication-verifier"
-version = "0.9.4"
+version = "0.10.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c40381cdc7a7e858f38b132921fc5bd0cece722d0ff83d84cf9c577148932463"
+checksum = "92e78dd1c00fe79bf7bfd72beb6dd4634db1d4ead7e10068513139f91cc2d954"
 dependencies = [
  "axum-keycloak-auth",
  "base64 0.23.1",
  "jsonwebtoken",
+ "reqwest 0.12.28",
  "reqwest 0.13.5",
  "rustls",
  "rusty_paseto",
@@ -381,9 +382,9 @@ dependencies = [
 
 [[package]]
 name = "axa"
-version = "0.25.0"
+version = "0.26.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e91d87a26b604037289774ec2360d4aaa36574e262a78eea524f1a94da4b553f"
+checksum = "465d628b3364c1574131ab51d5e28b946fefa7d5516b1b8667fe80cd9289f629"
 dependencies = [
  "async-trait",
  "axa-cursor-pagination",
@@ -418,9 +419,9 @@ dependencies = [
 
 [[package]]
 name = "axa-cursor-pagination"
-version = "0.1.5"
+version = "0.1.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "850f2f1a54d9c765a2bca525c6f23f970d5d3d9df0760f490069c03e81204538"
+checksum = "0f14614f34880a2b928aed28a718c299bebf4099cf9b868743450317b525c3cc"
 dependencies = [
  "axum",
  "base64 0.23.1",
@@ -431,15 +432,15 @@ dependencies = [
 
 [[package]]
 name = "axa-environment"
-version = "0.2.0"
+version = "0.2.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b9bdc35432012724d2a1a528ae83fc1117640f64ef910bbb46df8ad0261ebb15"
+checksum = "c9cd9698461a22ce55b7a007064af3e039230d247896c4c1448cc391ac83be2f"
 
 [[package]]
 name = "axa-idempotency-key"
-version = "0.3.1"
+version = "0.3.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "fc4c9f01ddda1324212538cbc618b13e97686bd09b582bc223248fdac2026c35"
+checksum = "b8076f831f6cda3e1e919cc19dff70868f2e791b7361c9ab7481506f8098903e"
 dependencies = [
  "axa-problem",
  "axum",
@@ -453,9 +454,9 @@ dependencies = [
 
 [[package]]
 name = "axa-openapi-docs"
-version = "0.1.2"
+version = "0.1.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "657348761a839a6e3ba2ca58b65da39b88671c64ae664cd68f31434607a0e2b5"
+checksum = "239e7cbd9c258c2d7bfd562e71eff869287515c88cb286b04fcd29f4206f1c25"
 dependencies = [
  "axum",
  "serde_json",
@@ -464,9 +465,9 @@ dependencies = [
 
 [[package]]
 name = "axa-postgres-job-queue"
-version = "0.7.1"
+version = "0.7.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b393d7cfbfed41efd783eefbdc15b1d9292f7edc4a437d9b3fc3fd4dd08e93de"
+checksum = "c0299358cc8c3608925084588fcca7eb3f441c5f46ec385929ba886d9c24462e"
 dependencies = [
  "croner",
  "jiff 1.1.0",
@@ -480,18 +481,18 @@ dependencies = [
 
 [[package]]
 name = "axa-postgres-sqlx"
-version = "0.2.2"
+version = "0.2.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ce665f48067168fe95e241382eb418d8b31e8afe54ef40fc4a6b09bce9e8270c"
+checksum = "50cc3b220130d2c9dc2b458d986c48aaa2f58955dc07d3d433f52ae26a25d3aa"
 dependencies = [
  "sqlx",
 ]
 
 [[package]]
 name = "axa-problem"
-version = "0.2.0"
+version = "0.2.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "86d84bba954b07bd001fa9e91524ac6e594eabb062aa9a1f075d6614337f9e3a"
+checksum = "1459c1f4898856537b45fabf9b6d49a3e9ccf775c7cc2983d8ed68fd841aa76c"
 dependencies = [
  "axum",
  "serde",
@@ -500,9 +501,9 @@ dependencies = [
 
 [[package]]
 name = "axa-request-rate-limit"
-version = "0.3.5"
+version = "0.3.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "398e7edf5d166f27603d210a1db6813c69dc0d2a781ed06019ee46f835187683"
+checksum = "3dd5e8ffd3ac96a9b44084f244d704435b0527f0828715d2758acac363a00ccc"
 dependencies = [
  "axa-problem",
  "axum",
@@ -512,9 +513,9 @@ dependencies = [
 
 [[package]]
 name = "axa-test"
-version = "0.16.0"
+version = "0.17.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "42c3adbf11f464ca2d4e87972488488df18ea48d033f56d29e220b190db417db"
+checksum = "aba88103e0d72f5bf8345252f51c81e3fab6bec3d661f6c507cf9024ad00e0c9"
 dependencies = [
  "axa",
  "axum-test",
@@ -525,9 +526,9 @@ dependencies = [
 
 [[package]]
 name = "axa-transactional-outbox"
-version = "0.5.0"
+version = "0.5.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "94996dec98b777696e3d278c9a81cdea3211dc84931696e41dfee622e20003f3"
+checksum = "02eccbbc89259ac4f46cfd9cefd41b8a92463786b4441880c5627efc10737ad4"
 dependencies = [
  "serde_json",
  "sqlx",
@@ -1279,13 +1280,9 @@ dependencies = [
 
 [[package]]
 name = "croner"
-version = "4.0.3"
+version = "5.0.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "0097e28936e948e8f759478e1b5ec2e5ca70ab62cf38aaa9bd3aa660023e3fca"
-dependencies = [
- "derive_builder",
- "strum",
-]
+checksum = "6b31650150973fc52943712f572527a0f2ae876d33730e2971d3b78ba4dec181"
 
 [[package]]
 name = "crossbeam-channel"
@@ -3444,12 +3441,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "lru-slab"
-version = "0.1.3"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "4050469837a6ff301cd14c1f8f24f88549e6d548f24f64e2148eb0f72cebc51f"
-
-[[package]]
 name = "lz4_flex"
 version = "0.11.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4419,62 +4410,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "quinn"
-version = "0.11.12"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "4051e23e9185c255a7e33ef59cdbca87a22d359052eecd22fc6b901fb37d9d11"
-dependencies = [
- "bytes",
- "cfg_aliases",
- "pin-project-lite",
- "quinn-proto",
- "quinn-udp",
- "rustc-hash",
- "rustls",
- "socket2 0.5.10",
- "thiserror 2.0.21",
- "tokio",
- "tracing",
- "web-time",
-]
-
-[[package]]
-name = "quinn-proto"
-version = "0.11.19"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "0e750cca55fe4f0439a15d0bb529da9651e79993e8e72c61a899a36d462befbe"
-dependencies = [
- "bytes",
- "getrandom 0.4.4",
- "lru-slab",
- "rand 0.10.4",
- "rand_pcg",
- "ring",
- "rustc-hash",
- "rustls",
- "rustls-pki-types",
- "slab",
- "thiserror 2.0.21",
- "tinyvec",
- "tracing",
- "web-time",
-]
-
-[[package]]
-name = "quinn-udp"
-version = "0.5.16"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "af66907df18639dcf4db56ca65490cabc4b27a97dbadd96f2926cca73298f016"
-dependencies = [
- "cfg_aliases",
- "libc",
- "once_cell",
- "socket2 0.5.10",
- "tracing",
- "windows-sys 0.61.2",
-]
-
-[[package]]
 name = "quote"
 version = "1.0.47"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4738,7 +4673,6 @@ dependencies = [
  "log",
  "percent-encoding",
  "pin-project-lite",
- "quinn",
  "rustls",
  "rustls-pki-types",
  "serde",
@@ -4923,7 +4857,6 @@ dependencies = [
  "aws-lc-rs",
  "log",
  "once_cell",
- "ring",
  "rustls-pki-types",
  "rustls-webpki",
  "subtle",
@@ -4957,7 +4890,6 @@ version = "1.16.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "102f35f7de7b06d8c61f1cff6592f5253e0dea431c74867aad5dfd70f44663fb"
 dependencies = [
- "web-time",
  "zeroize",
 ]
 
@@ -5800,27 +5732,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "strum"
-version = "0.27.2"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "af23d6f6c1a224baef9d3f61e287d2761385a5b88fdab4eb4c6f11aeb54c4bcf"
-dependencies = [
- "strum_macros",
-]
-
-[[package]]
-name = "strum_macros"
-version = "0.27.2"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "7695ce3845ea4b33927c055a39dc438a45b059f7c1b3d91d38d10355fb8cbca7"
-dependencies = [
- "heck",
- "proc-macro2",
- "quote",
- "syn 2.0.119",
-]
-
-[[package]]
 name = "subtle"
 version = "2.6.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -6037,7 +5948,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "32497e9a4c7b38532efcdebeef879707aa9f794296a4f0244f6f69e9bc8574bd"
 dependencies = [
  "fastrand",
- "getrandom 0.3.4",
+ "getrandom 0.4.4",
  "once_cell",
  "rustix",
  "windows-sys 0.61.2",

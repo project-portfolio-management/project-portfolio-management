@@ -496,7 +496,7 @@ async fn get_one(
     )
     .map_err(super::record_rejection)?;
     // A guest never sees people references: their view is always the masked one.
-    let masked = obligations.iter().any(|o| o == "mask") || super::guests::caller_is_guest(&caller);
+    let masked = crate::auth::masks(&obligations) || super::guests::caller_is_guest(&caller);
     let body = if masked {
         serde_json::json!(crate::privacy::mask_plan(&plan))
     } else {
@@ -585,7 +585,7 @@ async fn get_export(
         &crate::auth::plan_resource_attrs(model.stage.as_deref()),
     )
     .map_err(super::record_rejection)?;
-    let masked = obligations.iter().any(|o| o == "mask");
+    let masked = crate::auth::masks(&obligations);
     AuditModel::record_on(
         crate::db::pool(&ctx),
         model.pid,
@@ -615,7 +615,7 @@ pub(super) fn shown_masked(caller: &MaybeAuthUser, stage: Option<&str>) -> bool 
         authentication_verifier::Action::Read,
         &crate::auth::plan_resource_attrs(stage),
     )
-    .map_or(true, |obligations| obligations.iter().any(|o| o == "mask"))
+    .map_or(true, |obligations| crate::auth::masks(&obligations))
 }
 
 /// The entity tag of a plan as a caller is shown it (RE-43): a masked reader's tag does not change with what the mask hides,

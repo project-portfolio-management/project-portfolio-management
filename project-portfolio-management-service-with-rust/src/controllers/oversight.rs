@@ -1103,7 +1103,7 @@ async fn regulator_extract(
         .map_err(|(status, reason)| {
         Error::CustomError(status, axa::error::ErrorDetail::new("forbidden", reason))
     })?;
-    let masked = obligations.iter().any(|o| o == "mask");
+    let masked = crate::auth::masks(&obligations);
 
     let items = live!(plans, &ctx, &scope);
     let budget_rows = live!(budget_lines, &ctx, &scope);

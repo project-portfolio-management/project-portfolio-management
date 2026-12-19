@@ -9,6 +9,16 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Changed — axa 0.26.1, with axa-test 0.17.1 and authentication-verifier 0.10.0 (AU-119, 2026-12-19)
+
+- Migration `20261219000133` replaces the outbox's functions `axa_outbox_owe` and `axa_outbox_follow` with those of
+  `axa-transactional-outbox` 0.5.2; it rewrites no table. They run with their owner's rights, and `PUBLIC` may no longer execute them, after
+  `scripts/restore.sh` too. The job
+  queue adds `axa_schedule.ended_at` itself.
+- An access policy's `mask:<group>` obligation gives the masked view of a plan and of the regulator's extract, as `mask` does. It was ignored.
+- A relay opens one database connection more. The `413` for a compressed body that is too large has the problem document as its body.
+- `ring`'s TLS provider is no longer linked (connections already used `aws-lc-rs`); `ring` is still linked for token signatures.
+
 ### Fixed — rates and costs are answered to finance access only (SA-5, 2026-12-19)
 
 - `POST /api/plans/{pid}/deployment-moves`, `…/{mpid}/decision` and the `GET` gave the knock-on labour cost to any reader of the plan. Without

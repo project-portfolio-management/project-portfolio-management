@@ -19,6 +19,19 @@ fn claims(attrs: &[(&str, &str)]) -> Claims {
             .collect(),
     }
 }
+/// A mask for one group of fields gives the masked view too, as this service has no groups; a near word does not.
+#[test]
+fn any_mask_obligation_masks() {
+    let of = |said: &[&str]| masks(&said.iter().map(|o| (*o).to_string()).collect::<Vec<_>>());
+    for said in ["mask", " Mask ", "mask:", "mask:identifiers", "MASK:notes"] {
+        assert!(of(&["audit", said]), "{said}");
+    }
+    for said in ["audit", "unmask", "masked", "audit:mask", ""] {
+        assert!(!of(&[said]), "{said}");
+    }
+    assert!(!of(&[]));
+}
+
 /// CQ-2: no claims is a pass only with enforcement off; with it on, a token that expired
 /// between the guard and the handler is refused, never treated as an administrator.
 #[test]

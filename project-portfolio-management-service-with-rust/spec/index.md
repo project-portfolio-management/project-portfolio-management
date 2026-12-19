@@ -594,7 +594,8 @@ authenticated subject reads; `access=write` writes; `access=admin` adds
 DELETE/merge/deduplicate/import; `svc=true` does everything). `401` =
 missing/bad credential; `403` = valid credential, policy denied (the body
 names the deciding rule). This supersedes the earlier per-crate roles/RBAC
-sketch.
+sketch. An allow whose `obligations` hold `mask`, or `mask:<group>` for any group, gives the masked view: there is one such
+view and no groups of fields (`auth::masks`).
 
 ### 9.7 Cross-service entity links (write side)
 

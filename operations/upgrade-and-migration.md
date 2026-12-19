@@ -47,6 +47,8 @@
      **stop every relay** (`EVENT_RELAY`) before it runs, and read [Upgrading to axa 0.14](#upgrading-to-axa-014);
    - axa 0.25 adds a column to the outbox in migration `20261206000123`: **stop every relay**, run `db migrate` before
      the new image's relay starts, and read [Upgrading to axa 0.25](#upgrading-to-axa-025);
+   - axa 0.26 replaces two functions of the outbox in migration `20261219000133`: read
+     [Upgrading to axa 0.26](#upgrading-to-axa-026);
    - migrations move from `sea-orm-migration` to sqlx: the first `db migrate` copies the history, and from then
      on an older image must not run against the database: read
      [Upgrading to sqlx migrations](#upgrading-to-sqlx-migrations).
@@ -164,6 +166,24 @@ down file.
    password; a new one makes cursors already handed out answer `422`, so a client in the middle of a list starts again.
 3. **`postgres`, `api` and `ui` now have CPU and memory limits** ([the deployment guide](deployment.md#first-start)). Set your own first
    if yours use more: look with `podman stats`.
+
+## Upgrading to axa 0.26
+
+The release that moves the service from axa 0.25.0 to 0.26.1 renames no setting and changes no route.
+
+1. **Migration `20261219000133`** replaces the two trigger functions that keep `axa_outbox_owed`. It rewrites no table, and either
+   version of the relay works with either version of the functions, so a relay need not stop for it. If you come from before axa 0.25,
+   its own step to stop every relay still holds. Going back to the version before needs the backup, as for any migration
+   ([Roll back](#roll-back)). If a database role other than the owner of these tables makes triggers with the two functions, grant it
+   `EXECUTE` on them: the migration takes it from `PUBLIC`.
+2. **The job queue adds `axa_schedule.ended_at` itself** when the service connects, so the database user needs the right to alter that
+   table, as it needed to create it.
+3. **A relay opens one database connection more**, for its heartbeat. Count it if the server's connections are nearly all taken.
+4. **The `413` for a compressed request body** that is too large has the problem document as its body, with the code `payload_too_large`, as any
+   other. The status is as before.
+5. **An access policy may say `mask:<group>`** (authentication-verifier 0.10). This service has one masked view of a plan and no groups of
+   fields, so any such obligation gives that view, and so does `Mask` in any case. The version before ignored both and showed the whole record.
+6. **`ring`'s TLS provider is no longer linked.** Connections already used `aws-lc-rs`.
 
 ## Upgrading to axa 0.25
 

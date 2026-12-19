@@ -105,6 +105,9 @@ schema "$DB_URL" > "$WORK/schema.source" || fail "cannot read the source's schem
 schema "$SCRATCH_URL" > "$WORK/schema.restored" || fail "cannot read the restored schema"
 [ -s "$WORK/schema.source" ] || fail "the source's schema is empty"
 diff "$WORK/schema.source" "$WORK/schema.restored" > "$WORK/schema.diff" || { head -20 "$WORK/schema.diff" >&2; fail "the schema differs"; }
+# The dumps above leave privileges out, so this one is asked for: PUBLIC may run no function that has its owner's rights.
+open="$($PSQL "$SCRATCH_URL" -Atc "select count(*) from pg_proc p, aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) a where p.prosecdef and p.pronamespace = 'public'::regnamespace and a.grantee = 0")" || fail "cannot read the restored functions"
+[ "$open" = 0 ] || fail "PUBLIC may run $open restored functions that have their owner's rights"
 positions() { $PSQL "$1" -Atc "select schemaname, sequencename, last_value from pg_sequences order by 1, 2"; }
 positions "$DB_URL" > "$WORK/sequences.source" || fail "cannot read the source's sequences"
 positions "$SCRATCH_URL" > "$WORK/sequences.restored" || fail "cannot read the restored sequences"

@@ -11,7 +11,10 @@ version 18 tools), or you run them inside the database container (below).
 - a `MANIFEST` (when, server version, migration count and latest migration, read from `_sqlx_migrations`, or
   from `seaql_migrations` on a database not yet migrated by sqlx; row count per table) and `SHA256SUMS` over all of it.
 
-The search index is not backed up; it is rebuilt (`task search_reindex`).
+The search index is not backed up; it is rebuilt (`task search_reindex`). Nor are privileges, so that a restore works under
+another role: `restore.sh` takes the right to run the outbox's two trigger functions from `PUBLIC` again, and any grant of your own is yours
+to repeat. If you restore with `pg_restore` alone, run
+`REVOKE ALL ON FUNCTION axa_outbox_owe(), axa_outbox_follow() FROM PUBLIC;` after it.
 
 ## Take a backup
 

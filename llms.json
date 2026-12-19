@@ -1703,7 +1703,7 @@
       "android": "project-portfolio-management-mobile-app-with-kotlin"
     },
     "stack": [
-      "Rust 1.100.1 (minimum 1.98), axa 0.25, sqlx 0.9, axum 0.8, PostgreSQL 19",
+      "Rust 1.100.1 (minimum 1.98), axa 0.26, sqlx 0.9, axum 0.8, PostgreSQL 19",
       "SvelteKit 3, Svelte 5 (runes), Node 26, pnpm",
       "Lily Design System widgets (@lilydesignsystem/*)",
       "Podman with Compose to run it"

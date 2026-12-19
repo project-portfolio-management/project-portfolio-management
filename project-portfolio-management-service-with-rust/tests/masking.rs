@@ -115,6 +115,9 @@ async fn mask_obligation_redacts_reads_and_exports() {
         "rules": [
             { "effect": "allow", "actions": ["read"],
               "when": { "dept": ["partner"] }, "obligations": ["mask"] },
+            // A group of fields, which this service does not tell apart: the whole masked view.
+            { "effect": "allow", "actions": ["read"],
+              "when": { "dept": ["auditor"] }, "obligations": ["mask:identifiers"] },
             { "effect": "allow", "actions": ["write", "destructive"], "when": { "access": ["write"] } }
         ]
     });
@@ -193,6 +196,17 @@ async fn mask_obligation_redacts_reads_and_exports() {
         // it bought.
         assert_eq!(masked["name"], "Apollo platform migration");
         assert_eq!(masked["code"], "PROJ-2026");
+
+        let (g_k, g_v) = auth_header(&mint(&kid, &[("dept", &["auditor"])]));
+        let grouped = request
+            .get(&format!("/api/plans/{pid}"))
+            .add_header(g_k, g_v)
+            .await;
+        assert_eq!(
+            grouped.json::<Value>(),
+            masked,
+            "a mask for a group masks too"
+        );
 
         // The export follows the same decision, and says which it is.
         let partial: Value = serde_json::from_str(

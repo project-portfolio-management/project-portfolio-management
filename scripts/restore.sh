@@ -108,6 +108,13 @@ if [ "${RESTORE_FROM_STDIN:-0}" = 1 ]; then
 else
   $PG_RESTORE --no-owner --no-privileges --clean --if-exists --single-transaction --dbname="$TARGET" "$DIR_DATA/db.dump"
 fi
+# A dump without privileges gives PUBLIC the right to run every function again. The outbox's trigger functions run with their
+# owner's rights and are for their owner alone, as migration 20261219000133 leaves them. Nobody else's function is touched.
+$PSQL "$TARGET" -v ON_ERROR_STOP=1 -qc 'do $do$ declare f regprocedure; begin
+  for f in select p.oid::regprocedure from pg_proc p where p.proname in ($q$axa_outbox_owe$q$, $q$axa_outbox_follow$q$)
+    and p.pronamespace = $q$public$q$::regnamespace and p.proowner = current_user::regrole loop
+    execute format($q$revoke all on function %s from public$q$, f);
+  end loop; end $do$' || { echo "restore: the database is restored, but PUBLIC may still run the outbox's functions, and no artifact file was restored; mend the cause and run it again with -f" >&2; exit 1; }
 
 if [ -n "$ARCHIVE" ]; then
   if [ -n "${ARTIFACT_UNTAR_CMD:-}" ]; then

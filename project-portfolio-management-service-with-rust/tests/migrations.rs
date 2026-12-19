@@ -446,6 +446,54 @@ async fn the_relay_accepts_the_outbox_the_migrations_made() {
     assert_eq!(connected, Ok(()));
 }
 
+/// The migrations make the outbox as the crate's own statements do, so an upgrade of the crate that changes a column, a
+/// check, an index, a trigger or a function fails here until a migration brings it. The crate's are run on a database of
+/// their own: on the migrated one `IF NOT EXISTS` would pass over an object that has the name and not the definition.
+#[tokio::test]
+#[ignore = "needs PostgreSQL via DB_URL"]
+async fn the_migrations_make_the_outbox_that_the_crate_would() {
+    let (db, alone) = (Scratch::new().await, Scratch::new().await);
+    migrations::up(&db.pool).await.unwrap();
+    for statement in axa::outbox::SETUP_STATEMENTS {
+        sqlx::raw_sql(statement).execute(&alone.pool).await.unwrap();
+    }
+    let (made, wanted) = (schema(&db.pool).await, schema(&alone.pool).await);
+    for kind in ["col", "con", "idx", "trg", "fn"] {
+        assert!(
+            wanted
+                .iter()
+                .any(|line| line.starts_with(kind) && line.contains("axa_outbox_")),
+            "the crate makes a {kind}"
+        );
+    }
+    let missing: Vec<&String> = wanted.iter().filter(|line| !made.contains(line)).collect();
+    assert_eq!(missing, Vec::<&String>::new());
+    // These two run with their owner's rights, so nobody else may attach them to a table.
+    let open: Vec<String> = sqlx::query_scalar(
+        "SELECT p.proname::text FROM pg_proc p, aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) a
+         WHERE p.pronamespace = current_schema()::regnamespace AND p.prosecdef AND a.grantee = 0",
+    )
+    .fetch_all(&db.pool)
+    .await
+    .unwrap();
+    assert_eq!(open, Vec::<String>::new());
+    db.drop_it().await;
+    alone.drop_it().await;
+}
+
+#[tokio::test]
+#[ignore = "needs PostgreSQL via DB_URL"]
+async fn rolling_back_the_outbox_functions_restores_those_before_them() {
+    let db = Scratch::new().await;
+    MIGRATOR.run_to(20_261_219_000_132, &db.pool).await.unwrap();
+    let before = schema(&db.pool).await;
+    MIGRATOR.run_to(20_261_219_000_133, &db.pool).await.unwrap();
+    assert_ne!(schema(&db.pool).await, before);
+    migrations::down(&db.pool, 1).await.unwrap();
+    assert_eq!(schema(&db.pool).await, before);
+    db.drop_it().await;
+}
+
 #[tokio::test]
 #[ignore = "needs PostgreSQL via DB_URL"]
 async fn rolling_back_the_publishing_mark_restores_the_schema_before_it() {

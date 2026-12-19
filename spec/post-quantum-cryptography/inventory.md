@@ -49,7 +49,7 @@ look for. The versions are the lock files'. A dependency of the UI or the apps i
 |---|---|
 | `rustls`, `tokio-rustls`, `hyper-rustls`, `futures-rustls`, `rustls-pki-types`, `rustls-webpki`, `rustls-platform-verifier`, `rustls-platform-verifier-android`, `rustls-native-certs`, `rustls-pemfile`, `webpki-roots`, `webpki-root-certs`, `openssl-probe` | TLS and certificate roots (`openssl-probe` only finds the system's certificate files; no OpenSSL is linked) |
 | `aws-lc-rs`, `aws-lc-sys` | The installed TLS provider (PQC-1) |
-| `ring` | Chosen by libraries only (PQC-13): `authentication-verifier` turns on `rustls`'s; signatures in `jsonwebtoken` (OIDC and Keycloak tokens); linked by `rusty_paseto`, whose v4.public signatures are `ed25519-dalek`'s; with the `keycloak` feature, `axum-keycloak-auth`'s `reqwest` 0.12 |
+| `ring` | Chosen by libraries only (PQC-13), and for no TLS since `authentication-verifier` 0.10: signatures in `jsonwebtoken` (OIDC and Keycloak tokens); linked by `rusty_paseto`, whose v4.public signatures are `ed25519-dalek`'s |
 | `authentication-verifier`, `axum-keycloak-auth`, `rusty_paseto`, `jsonwebtoken`, `signature`, `ed25519`, `ed25519-dalek`, `curve25519-dalek`, `curve25519-dalek-derive`, `fiat-crypto` | Token verification (and, in tests, minting) |
 | `integrity-mac`, `hmac`, `hkdf`, `sha1`, `sha2`, `sha3`, `keccak`, `md-5`, `stringprep`, `digest`, `crypto-common`, `subtle` | Hashes, MACs and their traits; the database driver's password exchange (`md-5`, `stringprep`) |
 | `chacha20`, `rand_chacha` | Random numbers |

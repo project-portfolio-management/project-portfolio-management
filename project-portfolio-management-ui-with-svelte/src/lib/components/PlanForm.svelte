@@ -257,7 +257,7 @@
     return null;
   }
   /** The field the last save was refused for, marked until the next one. */
-  let wrong = $state<"start" | "target" | "lead" | null>(null);
+  let wrong = $state<"name" | "start" | "target" | "lead" | null>(null);
 
   /** The identifiers as they are sent: values trimmed, and rows nobody filled in left out. */
   function filledIn(rows: PlanIdentifier[]): PlanIdentifier[] {
@@ -271,14 +271,12 @@
   async function handleSubmit(event: SubmitEvent) {
     event.preventDefault();
     error = null;
-    if (name.trim().length === 0) {
-      error = t("form.titleRequired");
-      return;
-    }
-    wrong = wrongField();
+    wrong = name.trim().length === 0 ? "name" : wrongField();
     if (wrong !== null) {
       error =
-        wrong === "lead"
+        wrong === "name"
+          ? t("form.titleRequired")
+          : wrong === "lead"
           ? t("c.PlanForm.lead_bad", { field: t("c.PlanForm.lead") })
           : t("c.PlanForm.date_bad", { field: t(`c.PlanForm.${wrong}`) });
       document.getElementById(`plan-form-${wrong}`)?.focus();
@@ -348,7 +346,7 @@
   oninput={edited}
 >
   <label>
-    {t("form.title")}<input type="text" bind:value={name} required />
+    {t("form.title")}<input id="plan-form-name" type="text" bind:value={name} aria-invalid={wrong === "name"} required />
   </label>
   <div class="row">
     <label>

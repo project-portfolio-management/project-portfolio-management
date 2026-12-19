@@ -60,7 +60,7 @@ session.pastePlaceholder,Paste access token,एक्सेस टोकन च�
 session.useToken,Use token,टोकन उपयोग करें,,,
 session.hint,From the authentication-service (magic-link sign-in).,authentication-service से (मैजिक-लिंक साइन-इन)।,,,
 list.title,Plans,योजनाएँ,,,
-list.new,New,नया मामला,,,
+list.new,New,नई योजना,,,
 list.loading,Loading…,लोड हो रहा है…,,,
 list.empty,No plans yet.,अभी कोई योजना नहीं है।,,,
 list.createOne,Create one,एक बनाएँ,,,

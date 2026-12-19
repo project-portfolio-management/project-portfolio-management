@@ -1,7 +1,7 @@
 - main:
   - heading "Cynlluniau" [level=1]
   - paragraph:
-    - link "Achos newydd":
+    - link "Cynllun newydd":
       - /url: /cy-001/plans/new
   - paragraph: "1"
   - combobox "Chwilio yn":

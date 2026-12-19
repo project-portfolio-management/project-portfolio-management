@@ -32,6 +32,7 @@ describe("PlanForm assembly", () => {
     await submit(container);
     expect(onsubmit).not.toHaveBeenCalled();
     expect(container.querySelector(".banner")).toBeTruthy();
+    expect(document.activeElement).toBe(container.querySelector("input"));
   });
 
   it("trims the name before building the record", async () => {

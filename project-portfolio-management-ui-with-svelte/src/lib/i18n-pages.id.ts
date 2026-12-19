@@ -2344,6 +2344,15 @@ export const PAGES_ID: Record<PageKey, string> = {
   "p.escalations.f_title": "Judul",
   "p.escalations.f_reason": "Mengapa",
   "p.escalations.f_dimension": "Toleransi mana",
+  "p.escalations.f_risk": "Risiko yang mana (opsional)",
+  "p.escalations.f_risk_none": "Tidak ada risiko tertentu",
+  "p.escalations.could_not_load_risks": "Tidak dapat memuat risiko rencana.",
+  "p.escalations.risk_stood":
+    "Risiko saat itu: {title}. Status: {status}. Kemungkinan {probability}, dampak {impact}.",
+  "p.escalations.risk_mitigation": "Mitigasi saat itu: {mitigation}",
+  "p.escalations.risk_no_mitigation":
+    "Belum ada mitigasi yang ditulis saat itu.",
+  "p.escalations.risk_gone": "Risiko sudah dihapus saat itu.",
   "p.escalations.f_level": "Tingkat (kosong untuk tingkat pertama jalur)",
   "p.escalations.f_to": "Eskalasikan kepada (kosong untuk memakai jalur)",
   "p.escalations.f_owner": "Orang yang dituju (person:… atau worker:…)",

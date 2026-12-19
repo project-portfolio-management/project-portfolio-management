@@ -2358,6 +2358,15 @@ export const PAGES_CY: Record<PageKey, string> = {
   "p.escalations.f_title": "Teitl",
   "p.escalations.f_reason": "Pam",
   "p.escalations.f_dimension": "Pa oddefgarwch",
+  "p.escalations.f_risk": "Pa risg (dewisol)",
+  "p.escalations.f_risk_none": "Dim risg penodol",
+  "p.escalations.could_not_load_risks": "Methwyd llwytho risgiau'r cynllun.",
+  "p.escalations.risk_stood":
+    "Y risg bryd hynny: {title}. Statws: {status}. Tebygolrwydd {probability}, effaith {impact}.",
+  "p.escalations.risk_mitigation": "Lliniaru bryd hynny: {mitigation}",
+  "p.escalations.risk_no_mitigation":
+    "Nid oedd lliniaru wedi'i ysgrifennu bryd hynny.",
+  "p.escalations.risk_gone": "Roedd y risg wedi'i dileu erbyn hynny.",
   "p.escalations.f_level": "Lefel (gwag ar gyfer lefel gyntaf y llwybr)",
   "p.escalations.f_to": "Uwchgyfeirio i (gwag i ddefnyddio'r llwybr)",
   "p.escalations.f_owner":

@@ -603,6 +603,7 @@ async fn escalate(
                 escalated_to: None,
                 owner_ref: None,
                 respond_by: None,
+                risk_pid: None,
             },
         )
         .await?;
@@ -691,6 +692,7 @@ pub async fn raise_all_needed(ctx: &AppContext, quiet_days: i64) -> Result<usize
                     escalated_to: None,
                     owner_ref: None,
                     respond_by: None,
+                    risk_pid: None,
                 },
             )
             .await?;

@@ -20,7 +20,9 @@
     type Escalation,
     type EscalationAcknowledgement,
     type EscalationResolution,
+    type Risk,
   } from "#lib/api/ppm.js";
+  import { enumLabel } from "#lib/enum-labels.js";
   import type { RaiseEscalationBody } from "#lib/api/ppm-types.js";
   import {
     DIMENSIONS,
@@ -76,6 +78,10 @@
   let to = $state("");
   let owner = $state("");
   let respondBy = $state("");
+  let riskPid = $state("");
+  /** The plan's risks, read when the reason is a risk: `null` until then, and when they could not be read. */
+  let risks = $state<Risk[] | null>(null);
+  let risksError = $state<string | null>(null);
   let problems = $state<string[]>([]);
 
   /** What is typed against each escalation's actions, by escalation. */
@@ -93,7 +99,21 @@
       error = errorText(err, "p.escalations.could_not_load");
     }
   }
-  onMount(load);
+  onMount(() => {
+    void load();
+    void loadRisks();
+  });
+
+  /** The risks one can be chosen from, read once, when the reason is first a risk. */
+  async function loadRisks() {
+    if (reason !== "risk" || risks !== null) return;
+    risksError = null;
+    try {
+      risks = await ppm.listRisks(pid);
+    } catch (err) {
+      risksError = errorText(err, "p.escalations.could_not_load_risks");
+    }
+  }
 
   const message = (err: unknown) => t("p.escalations.could_not", { reason: errorReason(err) });
 
@@ -104,6 +124,7 @@
     const body: RaiseEscalationBody = { title: title.trim(), reason_kind: reason };
     if (description.trim()) body.description = description.trim();
     if (reason === "tolerance") body.tolerance_dimension = dimension;
+    if (reason === "risk" && riskPid) body.risk_pid = riskPid;
     if (level.trim()) body.level = Number(level);
     if (to.trim()) body.escalated_to = to.trim();
     if (owner.trim()) body.owner_ref = owner.trim();
@@ -111,7 +132,7 @@
     try {
       await ppm.raiseEscalation(pid, body);
       notice = t("p.escalations.raised", { title: title.trim() });
-      title = description = level = to = owner = respondBy = "";
+      title = description = level = to = owner = respondBy = riskPid = "";
       await load();
     } catch (err) {
       notice = message(err);
@@ -250,7 +271,7 @@
   <form onsubmit={raise} aria-labelledby="raise-h" novalidate>
     <label>{t("p.escalations.f_title")} <input bind:value={title} maxlength="200" /></label>
     <label>{t("p.escalations.f_reason")}
-      <select bind:value={reason}>{#each REASONS as r (r)}<option value={r}>{reasonLabel(r)}</option>{/each}</select>
+      <select bind:value={reason} onchange={loadRisks}>{#each REASONS as r (r)}<option value={r}>{reasonLabel(r)}</option>{/each}</select>
     </label>
     {#if reason === "tolerance"}
       <label>{t("p.escalations.f_dimension")}
@@ -259,6 +280,15 @@
           {#each DIMENSIONS as d (d)}<option value={d}>{dimensionLabel(d)}</option>{/each}
         </select>
       </label>
+    {/if}
+    {#if reason === "risk"}
+      <label>{t("p.escalations.f_risk")}
+        <select bind:value={riskPid}>
+          <option value="">{t("p.escalations.f_risk_none")}</option>
+          {#each risks ?? [] as r (r.pid)}<option value={r.pid}>{r.title}</option>{/each}
+        </select>
+      </label>
+      {#if risksError}<p class="small" role="alert">{risksError}</p>{/if}
     {/if}
     <label>{t("p.escalations.f_level")} <input type="number" min="1" max="9" bind:value={level} /></label>
     <label>{t("p.escalations.f_to")} <input bind:value={to} maxlength="120" /></label>
@@ -314,7 +344,17 @@
               <h3>{t("p.escalations.history")}</h3>
               <ol>
                 {#each open.events ?? [] as ev, i (i)}
-                  <li class="small">{ev.at} — {eventLabel(ev.event)}, {t("l.escalation.level", { level: ev.level })}{ev.actor ? ` (${ev.actor})` : ""}{ev.note ? `: ${ev.note}` : ""}</li>
+                  <li class="small">{ev.at} — {eventLabel(ev.event)}, {t("l.escalation.level", { level: ev.level })}{ev.actor ? ` (${ev.actor})` : ""}{ev.note ? `: ${ev.note}` : ""}
+                    {#if ev.risk}
+                      <div class="stood" data-testid="esc-risk">
+                        <p>{t("p.escalations.risk_stood", { title: ev.risk.title, status: enumLabel("risk_status", ev.risk.status), probability: formatInteger(ev.risk.probability), impact: formatInteger(ev.risk.impact) })}</p>
+                        {#if ev.risk.description}<p>{ev.risk.description}</p>{/if}
+                        <p>{ev.risk.mitigation ? t("p.escalations.risk_mitigation", { mitigation: ev.risk.mitigation }) : t("p.escalations.risk_no_mitigation")}</p>
+                      </div>
+                    {:else if open.risk_pid && (ev.event === "raised" || ev.event === "level_raised")}
+                      <p data-testid="esc-risk">{t("p.escalations.risk_gone")}</p>
+                    {/if}
+                  </li>
                 {/each}
               </ol>
               {#if isLive(open)}
@@ -360,6 +400,8 @@
   .esc-acknowledged { border-inline-start-color: #c77700; }
   .esc-resolved { border-inline-start-color: #1b7a3a; }
   .esc-withdrawn { border-inline-start-style: dashed; }
+  .stood { padding-inline-start: 0.75rem; border-inline-start: 0.2rem solid currentColor; }
+  .stood p { margin-block: 0.2rem; }
   .actions { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-block: 0.5rem; }
   blockquote { margin: 0; padding-inline-start: 0.75rem; border-inline-start: 0.2rem solid currentColor; }
   [role="region"] { display: grid; gap: 0.5rem; max-inline-size: 36rem; }

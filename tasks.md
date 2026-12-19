@@ -4194,10 +4194,12 @@ not cover. Built so far: OF-8, and step 1 of OF-3, OF-4 and OF-7.
   history before the migration says so; the history is readable through the API and appears in the OpenAPI document. **Not
   covered:** back-filling old scores, the screen, mitigations, inherent and residual scores.
   **Partially built 2026-11-25 (step 1 of OF-3):** `risk_scores` table + DB trigger + `GET /api/plans/{pid}/risks/{risk_pid}/scores` + UI `RiskEditForm` history list (`spec/outcome-follow-through.md`). **Finished 2026-12-19:** the write-path walk is `tests/requests/risk_score_paths.rs`. Steps 2 to 4 are OF-3b and OF-3c.
-- [ ] **OF-3b (S) — A risk on an escalation, and its wording at each level.** An optional `risk_pid` on an escalation (FR-54)
+- [x] **OF-3b (S) — A risk on an escalation, and its wording at each level.** An optional `risk_pid` on an escalation (FR-54)
   and the risk's wording as it stood at each level. **Acceptance:** an escalation that names a risk keeps the wording it was
   given, so softening on the way up can be seen; an escalation with no risk is unchanged. **Not covered:** a verdict on
   softening; rewriting any text.
+  **Done 2026-12-19:** `risk_pid` on an escalation, the risk as it stood on each `raised` and `level_raised` event (migration `20261219000130_escalation_risk`),
+  the risk chosen and shown on the plan's escalations page. Not in the two phone apps, and not on the register page.
 - [ ] **OF-3c (M) — Mitigations as rows, and the flat-risk finding.** Mitigations with an owner, due date, state and target
   score, and a finding for several mitigations done with no change in score over a stated period (OF-3a gives the history).
   **Acceptance:** the finding shows its rule and period and asks a question; it never refuses a write. **Not covered:** a risk

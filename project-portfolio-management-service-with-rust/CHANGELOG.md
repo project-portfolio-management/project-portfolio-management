@@ -9,6 +9,12 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Added — an escalation can name a risk (OF-3b, 2026-12-19)
+
+- `POST /api/plans/{pid}/escalations` takes `risk_pid`, a risk of the same plan (else `422`). `GET …/escalations/{epid}` gives
+  `risk` on each `raised` and `level_raised` event: the risk as it stood then. Migration `20261219000130_escalation_risk` adds two columns;
+  escalations raised before name no risk.
+
 ### Added — a plan edit can be refused when the plan changed since it was read (RE-43, 2026-12-18)
 
 - `GET /api/plans/{pid}` answers an `ETag`, and `PUT /api/plans/{pid}` takes it as `If-Match`: a plan edited or moved since is a

@@ -219,6 +219,7 @@ export interface RaiseEscalationBody {
   escalated_to?: string | null;
   owner_ref?: string | null;
   respond_by?: string | null;
+  risk_pid?: string | null;
 }
 
 /** `POST /api/plans/{pid}/benefits/{b_pid}/realize`. */
@@ -622,6 +623,8 @@ export interface Escalation {
   resolved_on: string | null;
   age_days: number;
   overdue: boolean;
+  /** The risk of the same plan it is about (OF-3b); absent or null for none. */
+  risk_pid?: string | null;
   /** Only on the single-escalation read. */
   events?: {
     event: string;
@@ -629,7 +632,19 @@ export interface Escalation {
     actor: string | null;
     note: string | null;
     at: string;
+    /** The risk as it stood, when raised and at each level; null for none, or when it was deleted by then. */
+    risk?: EscalatedRisk | null;
   }[];
+}
+
+/** A risk as it stood when an escalation naming it was raised or went up a level (OF-3b). */
+export interface EscalatedRisk {
+  title: string;
+  description: string | null;
+  mitigation: string | null;
+  status: string;
+  probability: number;
+  impact: number;
 }
 
 /** `GET /api/escalations`. */

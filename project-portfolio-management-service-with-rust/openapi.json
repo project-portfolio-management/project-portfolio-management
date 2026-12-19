@@ -19382,7 +19382,7 @@
         ]
       },
       "post": {
-        "description": "Body `{title, description?, reason_kind?, tolerance_dimension?, level?, escalated_to?, owner_ref?, respond_by?}`. `reason_kind`: tolerance, risk, issue, dependency, decision, resource, other (default other); `tolerance_dimension` (time, schedule, cost, risk, resources) only with `tolerance`. `level` is a level of the escalation path of the governance framework in force for the plan (its own, else the nearest ancestor's); it defaults to the first level, and a level not on the path is 422. With no declared path any level 1 to 9 is allowed. `escalated_to` defaults to the body the path names at that level. The escalation starts `open`. Nothing is notified.",
+        "description": "Body `{title, description?, reason_kind?, tolerance_dimension?, level?, escalated_to?, owner_ref?, respond_by?, risk_pid?}`. `reason_kind`: tolerance, risk, issue, dependency, decision, resource, other (default other); `tolerance_dimension` (time, schedule, cost, risk, resources) only with `tolerance`. `level` is a level of the escalation path of the governance framework in force for the plan (its own, else the nearest ancestor's); it defaults to the first level, and a level not on the path is 422. With no declared path any level 1 to 9 is allowed. `escalated_to` defaults to the body the path names at that level. `risk_pid` names a risk of this plan, else 422; its title, description, mitigation, status, probability and impact are kept as they stand now and again each time the escalation goes up a level. The escalation starts `open`.",
         "parameters": [
           {
             "in": "path",
@@ -19437,6 +19437,13 @@
                     "nullable": true,
                     "type": "string"
                   },
+                  "risk_pid": {
+                    "default": null,
+                    "description": "A risk of this plan that the escalation is about; its wording is kept at each level. Absent means none.",
+                    "format": "uuid",
+                    "nullable": true,
+                    "type": "string"
+                  },
                   "title": {
                     "description": "Short title of the escalation; validated by the rules module.",
                     "type": "string"
@@ -19476,7 +19483,7 @@
     },
     "/api/plans/{pid}/escalations/{epid}": {
       "get": {
-        "description": "`events` is the append-only history: raised, acknowledged, level_raised, resolved, withdrawn, each with the level, who, and the note. A database trigger refuses any change to it.",
+        "description": "`events` is the append-only history: raised, acknowledged, level_raised, resolved, withdrawn, each with the level, who, and the note. On `raised` and `level_raised` of an escalation that names a risk, `risk` is the risk as it stood then; it is null when the risk was deleted by then, and on every other event. A database trigger refuses any change to it.",
         "parameters": [
           {
             "in": "path",

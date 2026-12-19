@@ -461,6 +461,100 @@ test("the records read in Welsh", async ({ page }) => {
   ).toBeVisible();
 });
 
+test("an escalation names a risk, and shows it as it stood at each level", async ({
+  page,
+}) => {
+  const stood = {
+    title: "The supplier may fail",
+    description: "Two late accounts",
+    mitigation: "None yet",
+    status: "open",
+    probability: 5,
+    impact: 4,
+  };
+  const named = esc({
+    title: "Supplier",
+    description: null,
+    reason_kind: "risk",
+    tolerance_dimension: null,
+    risk_pid: "r1",
+    level: 3,
+    status: "open",
+  });
+  const event = (name: string, level: number, risk: unknown) => ({
+    event: name,
+    level,
+    actor: "u",
+    note: null,
+    at: "2026-10-10T09:00:00Z",
+    risk,
+  });
+  let sent: unknown;
+  let refuseRisks = true;
+  await page.route(`**/api/plans/${PID}/risks`, (r) =>
+    refuseRisks
+      ? r.fulfill({ status: 500, json: {} })
+      : r.fulfill({
+          json: [{ ...stood, pid: "r1", exposure: 20, owner_ref: null }],
+        }),
+  );
+  await page.route(`**/api/plans/${PID}/escalations`, (r) => {
+    if (r.request().method() === "POST") {
+      sent = r.request().postDataJSON();
+      return r.fulfill({ json: named });
+    }
+    return r.fulfill({ json: { plan_pid: PID, escalations: [named] } });
+  });
+  await page.route(`**/api/plans/${PID}/escalations/e1`, (r) =>
+    r.fulfill({
+      json: {
+        ...named,
+        events: [
+          event("raised", 1, stood),
+          event("acknowledged", 1, null),
+          event("level_raised", 2, {
+            ...stood,
+            mitigation: null,
+            probability: 2,
+          }),
+          event("level_raised", 3, null),
+        ],
+      },
+    }),
+  );
+
+  await page.goto(`/en-001/plans/${PID}/escalations`);
+  // The risks are read when the reason is a risk; a failed read is said, and is tried again.
+  await expect(page.getByLabel("Which risk (optional)")).toHaveCount(0);
+  await page.getByRole("combobox", { name: "Why" }).selectOption("risk");
+  await expect(page.getByRole("alert")).toHaveText(
+    "Could not load the plan's risks.",
+  );
+  refuseRisks = false;
+  await page.getByRole("combobox", { name: "Why" }).selectOption("other");
+  await page.getByRole("combobox", { name: "Why" }).selectOption("risk");
+  await page
+    .getByLabel("Which risk (optional)")
+    .selectOption("The supplier may fail");
+  await page.getByLabel("Title").fill("Supplier");
+  await page.getByRole("button", { name: "Raise it" }).click();
+  await expect
+    .poll(() => sent)
+    .toEqual({ title: "Supplier", reason_kind: "risk", risk_pid: "r1" });
+
+  await page.getByRole("button", { name: "Show Supplier" }).click();
+  const risk = page
+    .getByRole("region", { name: "Show Supplier" })
+    .getByTestId("esc-risk");
+  await expect(risk).toHaveCount(3);
+  await expect(risk.nth(0)).toContainText("Likelihood 5, impact 4.");
+  await expect(risk.nth(0)).toContainText("Mitigation then: None yet");
+  await expect(risk.nth(1)).toContainText("Likelihood 2, impact 4.");
+  await expect(risk.nth(1)).toContainText("No mitigation was written then.");
+  await expect(risk.nth(2)).toHaveText("The risk had been deleted by then.");
+  await audit(page);
+});
+
 test("the register shows state as words and shapes and flags the overdue", async ({
   page,
 }) => {

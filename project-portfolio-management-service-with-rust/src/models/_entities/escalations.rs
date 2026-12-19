@@ -29,4 +29,6 @@ pub struct Model {
     pub response: Option<String>,
     pub resolved_on: Option<Date>,
     pub deleted_at: Option<DateTimeWithTimeZone>,
+    /// The risk of the same plan it is about, when it names one (OF-3b).
+    pub risk_pid: Option<Uuid>,
 }

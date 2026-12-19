@@ -2354,6 +2354,16 @@ export const PAGES_VI: Record<PageKey, string> = {
   "p.escalations.f_title": "Tiêu đề",
   "p.escalations.f_reason": "Vì sao",
   "p.escalations.f_dimension": "Dung sai nào",
+  "p.escalations.f_risk": "Rủi ro nào (không bắt buộc)",
+  "p.escalations.f_risk_none": "Không có rủi ro cụ thể",
+  "p.escalations.could_not_load_risks":
+    "Không thể tải các rủi ro của kế hoạch.",
+  "p.escalations.risk_stood":
+    "Rủi ro lúc đó: {title}. Trạng thái: {status}. Khả năng {probability}, tác động {impact}.",
+  "p.escalations.risk_mitigation": "Biện pháp giảm thiểu lúc đó: {mitigation}",
+  "p.escalations.risk_no_mitigation":
+    "Lúc đó chưa có biện pháp giảm thiểu nào được ghi.",
+  "p.escalations.risk_gone": "Lúc đó rủi ro đã bị xóa.",
   "p.escalations.f_level":
     "Cấp (để trống cho cấp đầu tiên của đường leo thang)",
   "p.escalations.f_to": "Leo thang tới (để trống để dùng đường leo thang)",

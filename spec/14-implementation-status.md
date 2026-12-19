@@ -28,13 +28,13 @@ no network, database or compilation; counts are source lines, not test runs):
 | Service version | 0.3.0 | `version` in the service `Cargo.toml` |
 | Matcher version | 0.3.0 | `version` in the matcher `Cargo.toml` |
 | Front-end version | 0.3.0 | `version` in the front-end `package.json` |
-| Migrations | 163 | files in `migration/migrations` (a `.sql` or `.up.sql` each) |
+| Migrations | 164 | files in `migration/migrations` (a `.sql` or `.up.sql` each) |
 | Mounted routes | 710 | `METHOD /path` lines in the service's `api-routes.txt` (one per method, so this exceeds the path count) |
 | Documented API paths | 564 | path keys in the service's `openapi.json` |
-| Service tests | 2265, plus 487 `#[ignore]`d (database or container gated) | `#[test]` and `#[tokio::test]` lines; `#[ignore]` lines, in `src`, `tests`, `migration/src`, `domain/src`, `datetime/src` |
+| Service tests | 2266, plus 488 `#[ignore]`d (database or container gated) | `#[test]` and `#[tokio::test]` lines; `#[ignore]` lines, in `src`, `tests`, `migration/src`, `domain/src`, `datetime/src` |
 | Matcher tests | 98, plus 0 `#[ignore]`d | the same patterns in the matcher `src` and `tests` |
 | Front-end unit tests (vitest) | 1442 | `it(` / `test(` lines in `tests/unit` |
-| Front-end end-to-end tests (Playwright) | 748 | `test(` lines in `tests/e2e` |
+| Front-end end-to-end tests (Playwright) | 749 | `test(` lines in `tests/e2e` |
 | Locales | 17 | entries of `LOCALES` in `src/lib/locales.ts` |
 
 **Task boxes in [`tasks.md`](../tasks.md)** (ticked / open, by prefix):
@@ -74,7 +74,7 @@ no network, database or compilation; counts are source lines, not test runs):
 | LOC | 2 | 5 |
 | SA | 12 | 9 |
 | MD | 4 | 3 |
-| OF | 4 | 16 |
+| OF | 5 | 15 |
 | PR | 3 | 3 |
 | TZ | 0 | 1 |
 | PQC | 3 | 5 |
@@ -82,7 +82,7 @@ no network, database or compilation; counts are source lines, not test runs):
 | OA | 9 | 2 |
 | TA | 7 | 0 |
 | AG | 23 | 8 |
-| **Total** | **454** | **135** |
+| **Total** | **455** | **134** |
 
 <!-- generated:end -->
 

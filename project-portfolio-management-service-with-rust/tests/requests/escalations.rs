@@ -321,3 +321,74 @@ async fn the_person_an_escalation_names_is_told_in_their_inbox() {
     })
     .await;
 }
+
+/// OF-3b: an escalation that names a risk keeps the risk as it stood at each level, so that what was softened on the way
+/// up can be seen.
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (DB_URL); run with `cargo test -- --ignored`"]
+async fn an_escalation_keeps_its_risk_as_it_stood_at_each_level() {
+    super::isolate_search_index();
+    request::<App, _, _>(|request, ctx| async move {
+        let made = async |url: String, body: Value| -> Value {
+            let answer = request.post(&url).json(&body).await;
+            answer.assert_status_ok();
+            answer.json()
+        };
+        let plan = async |name: &str| made("/api/plans".into(), json!({ "kind": "Project", "name": name })).await["pid"].as_str().unwrap().to_string();
+        let (here, elsewhere) = (plan("Names a risk").await, plan("Another plan").await);
+        let risk = async |plan: &str| {
+            made(
+                format!("/api/plans/{plan}/risks"),
+                json!({ "title": "The supplier may fail", "description": "Two late accounts", "mitigation": "None yet", "probability": 5, "impact": 5 }),
+            )
+            .await["pid"]
+                .clone()
+        };
+        let (mine, theirs) = (risk(&here).await, risk(&elsewhere).await);
+        let url = format!("/api/plans/{here}/escalations");
+        let refused = request.post(&url).json(&json!({ "title": "x", "risk_pid": theirs })).await;
+        assert_eq!(refused.status_code(), 422, "a risk of another plan");
+
+        let raised = made(url.clone(), json!({ "title": "Supplier", "reason_kind": "risk", "risk_pid": mine })).await;
+        assert_eq!(raised["risk_pid"], mine);
+        let one = format!("{url}/{}", raised["pid"].as_str().unwrap());
+        let risk_url = format!("/api/plans/{here}/risks/{}", mine.as_str().unwrap());
+        request
+            .put(&risk_url)
+            .json(&json!({ "mitigation": "Under control", "probability": 2, "impact": 2 }))
+            .await
+            .assert_status_ok();
+        made(format!("{one}/acknowledge"), json!({})).await;
+        made(format!("{one}/raise-level"), json!({ "note": "No answer in a week" })).await;
+        // No route deletes a risk today.
+        sqlx::query("UPDATE risks SET deleted_at = now() WHERE pid = $1::uuid")
+            .bind(mine.as_str())
+            .execute(project_portfolio_management::db::pool(&ctx))
+            .await
+            .unwrap();
+        made(format!("{one}/raise-level"), json!({ "note": "Still no answer at all" })).await;
+
+        let events = request.get(&one).await.json::<Value>()["events"].clone();
+        let at = |i: usize| (events[i]["event"].clone(), events[i]["risk"].clone());
+        let as_first = json!({
+            "title": "The supplier may fail", "description": "Two late accounts", "mitigation": "None yet",
+            "status": "open", "probability": 5, "impact": 5
+        });
+        let mut softened = as_first.clone();
+        softened["mitigation"] = json!("Under control");
+        softened["probability"] = json!(2);
+        softened["impact"] = json!(2);
+        assert_eq!(at(0), (json!("raised"), as_first));
+        assert_eq!(at(1), (json!("acknowledged"), Value::Null));
+        assert_eq!(at(2), (json!("level_raised"), softened));
+        assert_eq!(at(3), (json!("level_raised"), Value::Null), "the risk was deleted by then");
+
+        // One that names no risk is as before.
+        let plain = made(url.clone(), json!({ "title": "No risk", "reason_kind": "risk" })).await;
+        assert_eq!(plain["risk_pid"], Value::Null);
+        let read: Value = request.get(&format!("{url}/{}", plain["pid"].as_str().unwrap())).await.json();
+        assert_eq!(read["events"][0]["risk"], Value::Null);
+    })
+    .await;
+}

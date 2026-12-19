@@ -18,4 +18,6 @@ pub struct Model {
     pub level: i32,
     pub actor: Option<String>,
     pub note: Option<String>,
+    /// The risk as it stood, on `raised` and `level_raised` (OF-3b).
+    pub risk: Option<serde_json::Value>,
 }

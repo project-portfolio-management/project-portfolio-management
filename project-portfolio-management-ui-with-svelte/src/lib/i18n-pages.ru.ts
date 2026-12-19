@@ -2368,6 +2368,15 @@ export const PAGES_RU: Record<PageKey, string> &
   "p.escalations.f_title": "Название",
   "p.escalations.f_reason": "Почему",
   "p.escalations.f_dimension": "Какой допуск",
+  "p.escalations.f_risk": "Какой риск (необязательно)",
+  "p.escalations.f_risk_none": "Без конкретного риска",
+  "p.escalations.could_not_load_risks": "Не удалось загрузить риски плана.",
+  "p.escalations.risk_stood":
+    "Риск на тот момент: {title}. Статус: {status}. Вероятность {probability}, влияние {impact}.",
+  "p.escalations.risk_mitigation": "Меры снижения на тот момент: {mitigation}",
+  "p.escalations.risk_no_mitigation":
+    "На тот момент меры снижения не были записаны.",
+  "p.escalations.risk_gone": "К тому моменту риск был удалён.",
   "p.escalations.f_level": "Уровень (пусто — первый уровень пути)",
   "p.escalations.f_to": "Кому эскалировать (пусто — по пути)",
   "p.escalations.f_owner":

@@ -1,6 +1,6 @@
 # Outcome follow-through: from activity to results (proposed 2026-11-24)
 
-> **Status: proposed; OF-8 and step 1 of OF-3, OF-4 and OF-7 are built.** Sixteen requirements `OF-1` to `OF-16`, in three tiers, and four decisions for the
+> **Status: proposed; OF-8, steps 1 and 2 of OF-3, and step 1 of OF-4 and OF-7 are built.** Sixteen requirements `OF-1` to `OF-16`, in three tiers, and four decisions for the
 > owner, `OF-D1` to `OF-D4`. Tasks are in [`tasks.md`](../tasks.md) (section "Outcome follow-through"), the assessment is in
 > [plan.md §95](../plan.md), and the source reading is [lessons/20261124/index.md](lessons/20261124/index.md). The ids match
 > the idea numbers in that file, so `OF-3` is its idea 3. Where this file and a built behaviour disagree, the built behaviour
@@ -73,6 +73,8 @@ Inherent and residual scores are not advised at first; history and target answer
 **Not covered.** Rescoring old risks; a risk-appetite threshold; any aggregate of scores.
 
 **Built (25 November 2026), OF-3 step 1 only.** Table `risk_scores` (probability, impact, score, `recorded_at`, `actor`, `reason`, `backfilled`), append-only, written by a database trigger on `risks`, so the two create paths (risk and canvas) and every update that changes probability or impact each leave a row; an edit that leaves the score alone leaves none. `PUT /api/plans/{pid}/risks/{risk_pid}` takes an optional `reason` (at most 500 characters). Risks that existed at the migration got one row marked `backfilled`: their first *known* score, not their history. `GET /api/plans/{pid}/risks/{risk_pid}/scores` reads it: the newest page first (500 entries unless `limit` says fewer), each page oldest first, with the older ones behind the `Link` header and `truncated` (PR-8). A score recorded while the pages are read can show the entry at a page's edge twice; none is missed. Like every list, it is read at most 10,000 entries deep. `POST …/risks` and the canvas promotion to a risk (`POST /api/canvases/{pid}/items/{item_pid}/promote`) take the same optional `reason`. The risk form on a plan's governance page has a reason field (sent only with a changed score) and lists the history, with a button for the older entries. Not built: steps 2 to 4, and any chart of the history. Test: `tests/requests/governance.rs`.
+
+**Step 2 built (19 December 2026), OF-3b.** `POST /api/plans/{pid}/escalations` takes `risk_pid`, and `GET …/escalations/{epid}` gives `risk` on each `raised` and `level_raised` event: title, description, mitigation, status, probability and impact as they stood. A risk's title and description cannot be changed today, so what can soften is the rest. Escalations raised before name no risk.
 
 ### OF-4 How long decisions wait, and where
 

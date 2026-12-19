@@ -2367,6 +2367,18 @@ export const PAGES_DE: Record<PageKey, string> = {
   "p.escalations.f_title": "Titel",
   "p.escalations.f_reason": "Warum",
   "p.escalations.f_dimension": "Welche Toleranz",
+  "p.escalations.f_risk": "Welches Risiko (optional)",
+  "p.escalations.f_risk_none": "Kein bestimmtes Risiko",
+  "p.escalations.could_not_load_risks":
+    "Die Risiken des Plans konnten nicht geladen werden.",
+  "p.escalations.risk_stood":
+    "Das Risiko zu diesem Zeitpunkt: {title}. Status: {status}. Wahrscheinlichkeit {probability}, Auswirkung {impact}.",
+  "p.escalations.risk_mitigation":
+    "Gegenmaßnahme zu diesem Zeitpunkt: {mitigation}",
+  "p.escalations.risk_no_mitigation":
+    "Zu diesem Zeitpunkt war keine Gegenmaßnahme eingetragen.",
+  "p.escalations.risk_gone":
+    "Das Risiko war zu diesem Zeitpunkt bereits gelöscht.",
   "p.escalations.f_level": "Ebene (leer für die erste Ebene des Pfads)",
   "p.escalations.f_to": "Eskalieren an (leer, um den Pfad zu verwenden)",
   "p.escalations.f_owner": "Zuständige Person (person:… oder worker:…)",

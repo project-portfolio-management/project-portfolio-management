@@ -2373,6 +2373,17 @@ export const PAGES_FR: Record<PageKey, string> = {
   "p.escalations.f_title": "Titre",
   "p.escalations.f_reason": "Pourquoi",
   "p.escalations.f_dimension": "Quelle tolérance",
+  "p.escalations.f_risk": "Quel risque (facultatif)",
+  "p.escalations.f_risk_none": "Aucun risque en particulier",
+  "p.escalations.could_not_load_risks":
+    "Impossible de charger les risques du plan.",
+  "p.escalations.risk_stood":
+    "Le risque à ce moment-là : {title}. Statut : {status}. Probabilité {probability}, impact {impact}.",
+  "p.escalations.risk_mitigation": "Atténuation à ce moment-là : {mitigation}",
+  "p.escalations.risk_no_mitigation":
+    "Aucune atténuation n'était écrite à ce moment-là.",
+  "p.escalations.risk_gone":
+    "Le risque avait déjà été supprimé à ce moment-là.",
   "p.escalations.f_level": "Niveau (vide pour le premier niveau du circuit)",
   "p.escalations.f_to": "Escalader vers (vide pour suivre le circuit)",
   "p.escalations.f_owner": "Personne destinataire (person:… ou worker:…)",

@@ -2370,6 +2370,16 @@ export const PAGES_ES: Record<PageKey, string> = {
   "p.escalations.f_title": "Título",
   "p.escalations.f_reason": "Por qué",
   "p.escalations.f_dimension": "Qué tolerancia",
+  "p.escalations.f_risk": "Qué riesgo (opcional)",
+  "p.escalations.f_risk_none": "Ningún riesgo en particular",
+  "p.escalations.could_not_load_risks":
+    "No se pudieron cargar los riesgos del plan.",
+  "p.escalations.risk_stood":
+    "El riesgo en ese momento: {title}. Estado: {status}. Probabilidad {probability}, impacto {impact}.",
+  "p.escalations.risk_mitigation": "Mitigación en ese momento: {mitigation}",
+  "p.escalations.risk_no_mitigation":
+    "No había ninguna mitigación escrita en ese momento.",
+  "p.escalations.risk_gone": "El riesgo ya se había eliminado en ese momento.",
   "p.escalations.f_level": "Nivel (en blanco para el primer nivel de la ruta)",
   "p.escalations.f_to": "Escalar a (en blanco para usar la ruta)",
   "p.escalations.f_owner": "Persona destinataria (person:… o worker:…)",

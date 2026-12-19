@@ -1023,7 +1023,10 @@ across currencies.
   response of at least 10 characters) or `withdrawn`. A finished escalation accepts nothing more (`409`). Every step is
   kept in an append-only history that a database trigger protects. `GET /api/plans/{pid}/escalations` (`?status=` incl.
   `live`), `GET …/{epid}` with the history, and `GET /api/escalations` across the plans the caller can read, with
-  `counts` and `overdue` (a live escalation past its `respond_by`). **Tolerances (FR-53) point here:** each dimension
+  `counts` and `overdue` (a live escalation past its `respond_by`). **A risk may be named** (OF-3b): `risk_pid`, a
+  risk of the same plan, else `422`. Its title, description, mitigation, status, probability and impact are kept in the history
+  as they stand when it is raised and each time it goes up a level, so that a softer wording on the way up can be seen; a
+  risk deleted by then leaves `null`. No verdict is given and no text is changed. **Tolerances (FR-53) point here:** each dimension
   reports its `open_escalations`, and a red one with none is `escalation_needed`. `POST /api/plans/{pid}/tolerances/escalate`
   raises one `tolerance` escalation at the path's first level for every such dimension (asking again raises nothing new).
   A person asking is one way; the other is the task `cargo run -- task tolerance_escalations` (schedule it daily), which

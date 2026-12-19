@@ -2319,6 +2319,15 @@ export const PAGES_JA: Record<PageKey, string> = {
   "p.escalations.f_title": "タイトル",
   "p.escalations.f_reason": "理由",
   "p.escalations.f_dimension": "対象の許容範囲",
+  "p.escalations.f_risk": "どのリスクか(任意)",
+  "p.escalations.f_risk_none": "特定のリスクなし",
+  "p.escalations.could_not_load_risks": "計画のリスクを読み込めませんでした。",
+  "p.escalations.risk_stood":
+    "その時点のリスク: {title}。状態: {status}。発生可能性 {probability}、影響 {impact}。",
+  "p.escalations.risk_mitigation": "その時点の軽減策: {mitigation}",
+  "p.escalations.risk_no_mitigation":
+    "その時点では軽減策は書かれていませんでした。",
+  "p.escalations.risk_gone": "その時点でリスクはすでに削除されていました。",
   "p.escalations.f_level": "レベル（空欄は経路の最初のレベル）",
   "p.escalations.f_to": "エスカレーション先（空欄は経路に従う）",
   "p.escalations.f_owner": "宛先の担当者（person:… または worker:…）",

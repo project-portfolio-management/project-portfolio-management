@@ -32,6 +32,7 @@ teach (DPIA risk 3, `governance/dpia.md`).
 | Notifications already created, and any sent by mail or to a chat webhook | **No.** A message can quote a title; one sent out cannot be recalled |
 | A schedule baseline taken since | **No.** A baseline copies task titles and is append-only |
 | The reason given when a failing control reading was accepted | **No.** It is written once and frozen by the database (AG-4); a correction is a database operation, as for the audit trail |
+| The history of an escalation that names a risk | **No.** Each level keeps the risk's title, description and mitigation as they stood (OF-3b), and the history is append-only |
 | An issued director pack | **No.** It is frozen by the database; a reissue leaves the old version readable (DPIA risk 13) |
 | Exports, bulk-job files and a person's data export already downloaded | **No.** They are outside the service once downloaded; bulk files on the server expire after their time limit (24 hours by default) |
 | Backups | **No**, until they expire under the backup retention (`operations/backup-and-restore.md`) |

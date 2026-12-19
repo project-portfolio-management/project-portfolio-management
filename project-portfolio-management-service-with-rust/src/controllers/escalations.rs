@@ -35,7 +35,7 @@ fn today() -> Date {
 /// JSON view of one escalation, with derived `age_days` (to the resolution date, else `now`) and `overdue` (open or acknowledged and past `respond_by`).
 pub(crate) fn view(e: &escalations::Model, now: Date) -> Value {
     json!({
-        "pid": e.pid, "plan_pid": e.plan_pid, "title": e.title, "description": e.description,
+        "pid": e.pid, "plan_pid": e.plan_pid, "title": e.title, "description": e.description, "risk_pid": e.risk_pid,
         "reason_kind": e.reason_kind, "tolerance_dimension": e.tolerance_dimension,
         "level": e.level, "escalated_to": e.escalated_to, "owner_ref": e.owner_ref,
         "status": e.status, "raised_by": e.raised_by, "raised_on": e.raised_on,
@@ -72,7 +72,8 @@ async fn find_escalation(ctx: &AppContext, plan: Uuid, epid: &str) -> Result<esc
 }
 
 /// Append one row to the append-only `escalation_events` history, in the caller's transaction so it is written with
-/// the change it records.
+/// the change it records. Where the escalation names a risk, `raised` and `level_raised` keep the risk as it stands
+/// (OF-3b), so that a wording softened on the way up can be seen.
 async fn event(
     tx: &mut crate::db::Tx,
     esc: Uuid,
@@ -82,8 +83,12 @@ async fn event(
     note: Option<String>,
 ) -> Result<()> {
     sqlx::query(
-        "INSERT INTO escalation_events (pid, escalation_pid, event, level, actor, note)
-         VALUES ($1, $2, $3, $4, $5, $6)
+        "INSERT INTO escalation_events (pid, escalation_pid, event, level, actor, note, risk)
+         VALUES ($1, $2, $3, $4, $5, $6,
+                 (SELECT jsonb_build_object('title', r.title, 'description', r.description, 'mitigation', r.mitigation,
+                             'status', r.status, 'probability', r.probability, 'impact', r.impact)
+                  FROM escalations e JOIN risks r ON r.pid = e.risk_pid AND r.deleted_at IS NULL
+                  WHERE e.pid = $2 AND $3 IN ('raised', 'level_raised')))
          RETURNING id",
     )
     .bind(Uuid::new_v4())
@@ -123,6 +128,9 @@ pub(crate) struct Input {
     /// Date by which a response is expected; absent means no deadline, so it is never overdue.
     #[serde(default)]
     respond_by: Option<Date>,
+    /// A risk of this plan that the escalation is about; its wording is kept at each level. Absent means none.
+    #[serde(default)]
+    risk_pid: Option<Uuid>,
 }
 
 /// Serde default for `reason_kind`.
@@ -191,6 +199,8 @@ pub(crate) struct New {
     pub owner_ref: Option<String>,
     /// Response deadline; absent means none.
     pub respond_by: Option<Date>,
+    /// The risk it is about, already checked to be a live one of the plan.
+    pub risk_pid: Option<Uuid>,
 }
 
 /// Insert an escalation at a level of the plan's governance path, with its first history entry and an audit record.
@@ -212,8 +222,8 @@ pub(crate) async fn insert(
     let row: escalations::Model = sqlx::query_as(
         "INSERT INTO escalations
              (pid, plan_pid, title, description, reason_kind, tolerance_dimension, level, escalated_to,
-              owner_ref, status, raised_by, raised_on, respond_by, deleted_at)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 'open', $10, $11, $12, NULL)
+              owner_ref, status, raised_by, raised_on, respond_by, deleted_at, risk_pid)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 'open', $10, $11, $12, NULL, $13)
          RETURNING *",
     )
     .bind(Uuid::new_v4())
@@ -228,6 +238,7 @@ pub(crate) async fn insert(
     .bind(caller.actor())
     .bind(today())
     .bind(n.respond_by)
+    .bind(n.risk_pid)
     .fetch_one(tx.conn())
     .await?;
     event(&mut tx, row.pid, "raised", level, caller.actor(), None).await?;
@@ -268,6 +279,18 @@ async fn raise(
     if !problems.is_empty() {
         return Err(unprocessable(&problems.join("; ")));
     }
+    if let Some(risk) = b.risk_pid {
+        let here = sqlx::query(
+            "SELECT 1 FROM risks WHERE pid = $1 AND plan_pid = $2 AND deleted_at IS NULL",
+        )
+        .bind(risk)
+        .bind(plan.pid)
+        .fetch_optional(crate::db::pool(&ctx))
+        .await?;
+        if here.is_none() {
+            return Err(unprocessable("risk_pid must be a risk of this plan"));
+        }
+    }
     let row = insert(
         &ctx,
         &caller,
@@ -281,6 +304,7 @@ async fn raise(
             escalated_to: trimmed(b.escalated_to.as_ref()),
             owner_ref: trimmed(b.owner_ref.as_ref()),
             respond_by: b.respond_by,
+            risk_pid: b.risk_pid,
         },
     )
     .await?;
@@ -352,7 +376,7 @@ async fn get_one(
     let mut out = view(&e, today());
     out["events"] = json!(events
         .iter()
-        .map(|x| json!({ "event": x.event, "level": x.level, "actor": x.actor, "note": x.note, "at": x.created_at }))
+        .map(|x| json!({ "event": x.event, "level": x.level, "actor": x.actor, "note": x.note, "risk": x.risk, "at": x.created_at }))
         .collect::<Vec<_>>());
     format::json(out)
 }

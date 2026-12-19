@@ -18,6 +18,14 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 18 December
 
+- **Test and local CI optimization specification (`LC-4`, `LC-11`)** (`spec/tests/optimizations/index.md`, linked from
+  `spec/index.md`, `spec/local-ci-cd.md`, `llms.json`, `llms.txt`, and synced into `project-portfolio-management.github.io/`):
+  - Normative specification (`TO-SAFE-*`, `TO-TIER-*`, `TO-CHG-*`, `TO-RUST-*`, `TO-DB-*`, `TO-UI-*`, `TO-MOB-*`,
+    `TO-HOOK-*`, `TO-VER-*`, `TO-OPEN-*`) documenting `scripts/ci-local.sh`, `scripts/ci-changes.sh`, `scripts/pre-push.sh`,
+    `Makefile` `smoke` / `test-changed`, `kache` wrapper stripping, folded `tests/main.rs`, `nextest --profile db`,
+    matcher test profile optimization, single-pass `awk` status generation, the Vitest `jsdom` vs `node` evaluation,
+    and measured slice timings.
+  - Not done / not verified: docs-only commit; no code or timing re-measurement run in this commit beyond the `docs` smoke gate.
 - **LC-11: smoke-first local CI runner, change classifier, CPU speed-ups and four-mirror pre-push deduplication**
   (`scripts/ci-changes.sh`, `scripts/ci-local.sh`, `scripts/pre-push.sh`, `Makefile` `smoke` and `test-changed`,
   `scripts/generate-status.sh`, `project-portfolio-management-matcher-with-rust/Cargo.toml`):

@@ -87,6 +87,19 @@ pub fn validate(wi: &Plan) -> Result<()> {
     ))
 }
 
+/// `422` for a plan date nothing could read, unless `held`, the plan as stored, has it already (AU-29).
+fn validate_dates(wi: &Plan, held: Option<&Plan>) -> Result<()> {
+    let problems = crate::validation::date_problems(wi, held);
+    if problems.is_empty() {
+        return Ok(());
+    }
+    let said: Vec<String> = problems.into_iter().map(|(_, said)| said).collect();
+    Err(Error::CustomError(
+        StatusCode::UNPROCESSABLE_ENTITY,
+        ErrorDetail::new("validation", said.join("; ")),
+    ))
+}
+
 /// Most candidates one `POST /api/plans/match` ranks.
 const MAX_MATCH_CANDIDATES: usize = 1000;
 
@@ -426,6 +439,7 @@ async fn create(
     Json(wi): Json<Plan>,
 ) -> Result<Response> {
     validate(&wi)?;
+    validate_dates(&wi, None)?;
     require_visible_parent(&ctx, &caller, &wi, None).await?;
     check_no_cycle(&ctx, None, &wi).await?;
     // Resolve the preset before writing anything, so a bad one creates no plan.
@@ -688,11 +702,13 @@ async fn update(
     // Before the parent is looked at: an old parent the caller cannot see would otherwise read as a `404`, not as a
     // plan moved since. Checked again under the lock.
     check_edit(&caller, &headers, &model)?;
-    let current = model.to_plan()?.parent_ref;
+    let held = model.to_plan()?;
+    validate_dates(&wi, Some(&held))?;
+    let current = held.parent_ref;
     require_visible_parent(&ctx, &caller, &wi, current.as_deref()).await?;
     let reparenting = current != wi.parent_ref;
     let plan_pid = model.pid;
-    let old_target_date = model.to_plan().ok().and_then(|p| p.target_date);
+    let old_target_date = held.target_date;
     let updated = if reparenting {
         // Serialize concurrent reparentings so two plans cannot link to each other into a cycle.
         let mut tx = crate::db::begin(&ctx).await?;

@@ -24,7 +24,12 @@ gates nor scores.
   because a shared value short-circuits the match to 1.0, R-0), a
   relationship that self-references or names an unknown plan, or a
   malformed `in_language` (BCP-47). All problems are reported in one
-  response.
+  response. A `start_date` or `target_date` is a year, a month or a day
+  that exists (`YYYY`, `YYYY-MM`, `YYYY-MM-DD`) or blank; any other text
+  is `422` on create, on a full edit that changes it and as an import
+  row's error, after the checks above. One stored before this rule stays
+  until someone changes it, so an edit of something else, a goal, a merge
+  or the confirmation of a held import row is not refused for it (AU-29).
 - **FR-2** List active plans: `GET /api/plans` returns
   `{pid, name}` refs, most-recent first, capped at 100. A
   `?parent=<pid>` filter rolls up one plan's children.

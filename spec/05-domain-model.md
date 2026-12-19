@@ -40,8 +40,8 @@ reference: matcher
 | `parent_ref` | Option\<String\> | Parent plan `pid` (the containment link); an exact supporting match signal (§5.5); absent for a root plan |
 | `status` | Option\<PlanStatus\> | See enum below — **informational-only**, not a match signal |
 | `goals` | Vec\<Goal\> | Plan objectives — **part of the payload**; goal *titles* feed matching (§5.4) |
-| `start_date` | Option\<Date\> | Planned / actual start |
-| `target_date` | Option\<Date\> | Planned completion / due date |
+| `start_date` | Option\<Date\> | Planned / actual start: `YYYY`, `YYYY-MM` or `YYYY-MM-DD` (FR-1a) |
+| `target_date` | Option\<Date\> | Planned completion / due date, in the same forms |
 | `keywords` | Vec\<String\> | Descriptive / discovery terms (what the plan *is*) |
 | `tags` | Vec\<String\> | Operator-applied labels for grouping / workflow — see below |
 | `identifiers` | Vec\<PlanIdentifier\> | `{ scheme: IdentifierScheme, value: String }` |

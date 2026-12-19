@@ -790,3 +790,60 @@ async fn a_plan_changed_since_it_was_read_is_not_overwritten() {
     })
     .await;
 }
+
+/// A plan date that nothing can read is refused, and one stored before that stays until it is changed (AU-29).
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (DB_URL); run with `cargo test -- --ignored`"]
+async fn a_plan_date_nothing_can_read_is_refused() {
+    super::isolate_search_index();
+    request::<App, _, _>(|request, ctx| async move {
+        let body = |name: &str, date: &str| json!({ "kind": "Project", "name": name, "target_date": date });
+        let refused = request.post("/api/plans").json(&body("Dated", "2026-Q3")).await;
+        assert_eq!(refused.status_code(), 422);
+        assert!(refused.text().contains("target_date: must be a date"), "{}", refused.text());
+        let made = request.post("/api/plans").json(&body("Dated", "2026-09")).await;
+        made.assert_status_ok();
+        let pid = made.json::<Value>()["pid"].as_str().expect("pid").to_string();
+        let url = format!("/api/plans/{pid}");
+
+        // As the service stored it once.
+        sqlx::query("UPDATE plans SET data = jsonb_set(data::jsonb, '{target_date}', '\"2026-Q3\"') WHERE pid = $1::uuid")
+            .bind(&pid)
+            .execute(project_portfolio_management::db::pool(&ctx))
+            .await
+            .expect("an old date");
+        let put = async |name: &str, date: &str| {
+            request.put(&url).json(&body(name, date)).await.status_code().as_u16()
+        };
+        assert_eq!(put("Renamed", "2026-Q3").await, 200, "an edit of something else");
+        assert_eq!(put("Renamed", "2026-Q4").await, 422);
+        let goal = request.post(&format!("{url}/goals")).json(&json!({ "title": "Open" })).await;
+        goal.assert_status_ok();
+
+        // An import follows the same rule, row by row, and names the column.
+        let rows = [
+            json!({ "pid": pid, "kind": "Project", "name": "Imported", "target_date": "2026-Q3" }),
+            json!({ "pid": pid, "kind": "Project", "name": "Imported", "target_date": "autumn" }),
+            json!({ "kind": "Project", "name": "New one", "target_date": "autumn" }),
+        ];
+        let file = rows.map(|r| r.to_string()).join("\n");
+        let sent = request.post("/api/plans/import?format=jsonl&on_keyless=create").text(file).await;
+        assert!(sent.status_code().is_success(), "{}", sent.text());
+        let job = sent.json::<Value>()["job_id"].as_str().expect("job").to_string();
+        let done: Value = request.get(&format!("/api/plans/import/{job}")).await.json();
+        let counts = &done["counts"];
+        assert_eq!(
+            (&counts["updated"], &counts["created"], &counts["failed"]),
+            (&json!(1), &json!(0), &json!(2)),
+            "{done}"
+        );
+        let errors = request.get(&format!("/api/plans/bulk-jobs/{job}/errors")).await.text();
+        assert_eq!(errors.matches("target_date: must be a date").count(), 2, "{errors}");
+
+        // Once mended it is held to the rule.
+        assert_eq!(put("Mended", "2026-09-30").await, 200);
+        assert_eq!(put("Mended", "2026-Q3").await, 422);
+    })
+    .await;
+}

@@ -577,7 +577,7 @@ async fn wave11_critical_chain_export_digest_categories_oversight_insights_and_b
             .json(&json!({
                 "kind": "Project",
                 "name": "Wave11 Late Stage Plan",
-                "target_date": "2026-Q3"
+                "target_date": "2026-09"
             }))
             .await
             .json();

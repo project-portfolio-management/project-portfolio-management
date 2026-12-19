@@ -118,6 +118,50 @@ pub fn problems(wi: &Plan) -> Vec<String> {
     out
 }
 
+/// The plan dates of `wi` that are not `YYYY`, `YYYY-MM` or `YYYY-MM-DD`, each as its field and what is wrong (AU-29).
+/// Nothing can read any other form: no schedule, report or match uses it, and nobody is told.
+///
+/// A date that `held`, the plan as stored, has already is left alone: the service took any text once, and an edit of
+/// something else must not be refused for it. A blank one is no date.
+#[must_use]
+pub fn date_problems(wi: &Plan, held: Option<&Plan>) -> Vec<(&'static str, String)> {
+    [
+        (
+            "start_date",
+            &wi.start_date,
+            held.and_then(|h| h.start_date.as_ref()),
+        ),
+        (
+            "target_date",
+            &wi.target_date,
+            held.and_then(|h| h.target_date.as_ref()),
+        ),
+    ]
+    .into_iter()
+    .filter_map(|(field, date, before)| {
+        let date = date.as_ref().filter(|d| Some(*d) != before)?;
+        (!is_plan_date(date.trim())).then(|| {
+            (
+                field,
+                format!("{field}: must be a date as YYYY, YYYY-MM or YYYY-MM-DD"),
+            )
+        })
+    })
+    .collect()
+}
+
+/// Blank, or a year, month or day that exists, with every digit written.
+fn is_plan_date(text: &str) -> bool {
+    let shaped = text.bytes().enumerate().all(|(i, b)| match i {
+        4 | 7 => b == b'-',
+        _ => b.is_ascii_digit(),
+    });
+    text.is_empty()
+        || (shaped
+            && matches!(text.len(), 4 | 7 | 10)
+            && crate::visibility::parse_flex_date(text, false).is_some())
+}
+
 /// The entries a per-entry check actually inspects: at most
 /// [`MAX_ARRAY_LEN`] of them, paired with their index.
 ///
@@ -333,6 +377,49 @@ mod tests {
             value: "67e55044-10b1-426f-9247-bb680e5fe0c8".into(),
         }];
         assert!(problems(&wi).is_empty(), "{:?}", problems(&wi));
+    }
+
+    #[test]
+    fn a_plan_date_is_a_year_a_month_or_a_day() {
+        let with = |date: &str| {
+            let mut wi = project("Apollo");
+            wi.start_date = Some(date.into());
+            wi
+        };
+        for good in [
+            "",
+            " ",
+            "2026",
+            "2026-02",
+            "2026-02-28",
+            " 2026-02 ",
+            "2028-02-29",
+        ] {
+            assert!(date_problems(&with(good), None).is_empty(), "{good:?}");
+        }
+        for bad in [
+            "soon",
+            "2026-Q3",
+            "2026-13",
+            "2026-00",
+            "2026/02",
+            "2026-2-3",
+            "2026-02-29",
+            "2026-02-",
+            "202",
+            "+026",
+            "28/02/2026",
+            "2026-02-28T00:00:00Z",
+        ] {
+            let found = date_problems(&with(bad), None);
+            assert_eq!(found.len(), 1, "{bad:?}");
+            assert_eq!(found[0].0, "start_date");
+            // What is stored already may stay, on its own field only.
+            assert!(date_problems(&with(bad), Some(&with(bad))).is_empty());
+            let mut moved = with(bad);
+            moved.target_date = moved.start_date.clone();
+            assert_eq!(date_problems(&moved, Some(&with(bad)))[0].0, "target_date");
+        }
     }
 
     #[test]

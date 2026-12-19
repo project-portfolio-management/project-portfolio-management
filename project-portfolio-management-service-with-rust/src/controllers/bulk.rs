@@ -1507,6 +1507,24 @@ async fn duplicate_hits(
     Ok(hits)
 }
 
+/// The row's error for a plan date nothing could read, unless the stored plan has it already (AU-29).
+fn refuse_bad_date(
+    plan: &project_portfolio_management_matcher::Plan,
+    held: Option<&project_portfolio_management_matcher::Plan>,
+) -> std::result::Result<(), RowErr> {
+    match crate::validation::date_problems(plan, held)
+        .into_iter()
+        .next()
+    {
+        Some((field, message)) => Err(RowErr::Row {
+            field,
+            code: "validation",
+            message,
+        }),
+        None => Ok(()),
+    }
+}
+
 /// Fallible core of [`process_row`]. A row that succeeds is recorded here, in the transaction of its own writes.
 async fn process_row_inner(
     ctx: &AppContext,
@@ -1554,8 +1572,10 @@ async fn process_row_inner(
                 Err(RowErr::Lost)
             };
         }
+        refuse_bad_date(plan, Some(&current))?;
         return update_row(ctx, d, &model, &current, plan, run).await;
     }
+    refuse_bad_date(plan, None)?;
     if let Err(e) = super::plans::check_no_cycle(ctx, None, plan).await {
         return Err(RowErr::Row {
             field: "parent_ref",

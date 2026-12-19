@@ -529,7 +529,7 @@ resolved are counted separately rather than absorbed.
 
 | Method | Path | Purpose |
 |---|---|---|
-| GET | `/api/plans/audit/recent` · `/{pid}/audit` | Audit-log query |
+| GET | `/api/plans/audit/recent` · `/{pid}/audit` | Audit-log query; rows about rates and costs for finance access only (SA-5) |
 | GET | `/api/plans/events/recent` | In-memory event stream |
 | GET | `/api/plans/whoami` | Verified bearer-token claims (`401` without one) |
 | GET | `/api-docs/openapi.json` · `/swagger-ui` | OpenAPI 3 doc + Swagger UI |
@@ -776,9 +776,9 @@ Landed 2026-07-19 (§13). Currencies are never summed across lines.
 | GET | `/api/board/investments` | Investment rollup |
 | POST | `/api/board/snapshots` | Capture an estate snapshot (also `src/snapshots.rs::spawn`, an optional ticker, `PROJECT_PORTFOLIO_MANAGEMENT_SNAPSHOT_HOURS`, default off) |
 | GET | `/api/board/trends` | Stored snapshot series (no interpolated history) |
-| GET | `/api/auditor/trail` | Filterable audit explorer + integrity stats |
+| GET | `/api/auditor/trail` | Filterable audit explorer + integrity stats; without finance access a row about a rate or a cost has its snapshot and digests withheld |
 | GET | `/api/auditor/findings` | Segregation-of-duties over recorded audit actors only |
-| GET | `/api/auditor/evidence-pack` | JSON/CSV, capped 2000 rows |
+| GET | `/api/auditor/evidence-pack` | JSON/CSV, capped 2000 rows; withheld as in the trail |
 | GET | `/api/compliance/register` · `/findings` | Category register + rule-disclosed conformance checks |
 | GET | `/api/risk/heatmap` | Probability×impact cells, posture, declared appetite (`PROJECT_PORTFOLIO_MANAGEMENT_RISK_APPETITE`) |
 | GET | `/api/security/register` | + disclosed no-security-risk-at-late-stage heuristic |

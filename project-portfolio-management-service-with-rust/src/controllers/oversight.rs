@@ -658,7 +658,8 @@ async fn auditor_findings(
     let body = serde_json::json!({
         "as_of": crate::datetime::Timestamp::now(),
         "note": "rules compare recorded audit actors (bearer subjects) only — \
-                 never identities from other spaces (e.g. approver_ref URNs)",
+                 never identities from other spaces (e.g. approver_ref URNs); rows about \
+                 rates and costs are not counted without finance access",
         "findings": findings,
         "actorless_actions": actorless,
     });

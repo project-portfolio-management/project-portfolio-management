@@ -13,7 +13,6 @@
 
 use crate::prelude::*;
 use axum::http::HeaderMap;
-use uuid::Uuid;
 
 /// Load all live rows of one table (soft-deleted excluded), unordered, that the scope lets the caller see. The table
 /// is the entity module's name, a literal in the code.
@@ -55,11 +54,9 @@ fn refuse(reason: &str) -> Error {
     )
 }
 
-/// A `worker:`/`person:` URN check (mirrors governance's rule).
+/// A `worker:`/`person:` URN check (governance's rule).
 fn valid_person_ref(value: &str) -> bool {
-    value.split_once(':').is_some_and(|(scheme, id)| {
-        matches!(scheme, "worker" | "person") && Uuid::parse_str(id).is_ok()
-    })
+    super::governance::valid_ref(value, &["worker", "person"])
 }
 
 /// Find one live task of one plan, or 404 (the shared definition, CQ-7).

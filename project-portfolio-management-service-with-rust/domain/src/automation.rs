@@ -166,11 +166,13 @@ pub fn is_token(set: &[&str], value: &str) -> bool {
 /// Whether a reference names a person-like entity we can assign work
 /// to or notify: an `EntityRef` URN over one of the family's
 /// person-bearing services, with a real UUID — the same shape the task
-/// and governance controllers already enforce.
+/// and governance controllers already enforce, written with its hyphens.
 #[must_use]
 pub fn person_like_ref(value: &str) -> bool {
     value.trim().split_once(':').is_some_and(|(scheme, id)| {
-        matches!(scheme, "person" | "worker" | "organization") && Uuid::parse_str(id).is_ok()
+        matches!(scheme, "person" | "worker" | "organization")
+            && id.len() == 36
+            && Uuid::parse_str(id).is_ok()
     })
 }
 
@@ -621,14 +623,13 @@ mod tests {
         assert!(validate_action("assign", &json!({ "assignee_ref": who }), STATUSES).is_ok());
         assert!(validate_action("assign", &json!({"assignee_ref": "nurse-jo"}), STATUSES).is_err());
         // A person-like prefix with a non-UUID tail is still not a ref.
-        assert!(
-            validate_action(
-                "assign",
-                &json!({"assignee_ref": "person:abc-123"}),
-                STATUSES
-            )
-            .is_err()
-        );
+        // Nor is a UUID without its hyphens, which an erasure would not find.
+        for bad in ["person:abc-123", "person:3f2c6b7e00004000800000000000000a"] {
+            assert!(
+                validate_action("assign", &json!({ "assignee_ref": bad }), STATUSES).is_err(),
+                "{bad}"
+            );
+        }
         assert!(validate_action("assign", &json!({}), STATUSES).is_err());
     }
 

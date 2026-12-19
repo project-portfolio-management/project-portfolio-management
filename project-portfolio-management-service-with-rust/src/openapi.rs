@@ -324,9 +324,9 @@ fn insight_paths() -> Value {
         "/api/board/pack": get("oversight", "Board pack (?from=&to=): window decisions, benefits realized, milestones completed, tranches released + as-of-now health"),
         "/api/board/investments": get("oversight", "Money-moving decisions: scenario commits, tranche releases, approved proposals (newest first, cap 100)"),
         "/api/board/trends": get("oversight", "Stored estate-snapshot series (oldest first; no interpolated history)"),
-        "/api/auditor/trail": get("oversight", "Audit explorer (?actor=&action=&entity=&from=&to=&limit=): filtered rows + integrity stats"),
+        "/api/auditor/trail": get("oversight", "Audit explorer (?actor=&action=&entity=&from=&to=&limit=): filtered rows + integrity stats. Without finance access a row about a rate or a cost says so in its snapshot (withheld) and has no digests"),
         "/api/auditor/findings": get("oversight", "Segregation-of-duties + hygiene findings over recorded audit actors"),
-        "/api/auditor/evidence-pack": get("oversight", "Period evidence bundle (?from=&to=&format=json|csv): audit rows + decisions"),
+        "/api/auditor/evidence-pack": get("oversight", "Period evidence bundle (?from=&to=&format=json|csv): audit rows + decisions. Rows about rates and costs are withheld as in the trail"),
         "/api/compliance/register": get("oversight", "Compliance risk register (category=compliance, exposure-sorted)"),
         "/api/compliance/findings": get("oversight", "Conformance findings (?review_days=): overdue-unreviewed items, ownerless escalations, overdue reviews, approver-less approvals"),
         "/api/risk/heatmap": get("oversight", "CRO heatmap: probability x impact cells, top risks, posture, concentration, hygiene, declared appetite + breaches"),
@@ -479,7 +479,7 @@ fn aux_paths() -> Value {
                 }
             },
             "/api/plans/audit/recent": {
-                "get": { "tags": ["audit"], "summary": "Recent audit-log entries", "responses": { "200": { "description": "Audit entries" } } }
+                "get": { "tags": ["audit"], "summary": "Recent audit-log entries", "description": "Newest first, at most 100. Rows about rates and costs are left out for a caller without finance access.", "responses": { "200": { "description": "Audit entries" } } }
             },
             "/api/plans/events/recent": {
                 "get": { "tags": ["audit"], "summary": "Recent events from the in-memory stream", "responses": { "200": { "description": "Events" } } }
@@ -498,7 +498,7 @@ fn aux_paths() -> Value {
             },
             "/api/plans/{pid}/audit": {
                 "parameters": [{ "name": "pid", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }],
-                "get": { "tags": ["audit"], "summary": "Audit trail for one plan", "responses": { "200": { "description": "Audit entries" } } }
+                "get": { "tags": ["audit"], "summary": "Audit trail for one plan", "description": "Rows about rates and costs are left out for a caller without finance access.", "responses": { "200": { "description": "Audit entries" } } }
             },
             "/metrics.prom": {
                 "get": {

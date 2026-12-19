@@ -43,8 +43,8 @@ accepts a `?parent=<pid>` roll-up filter.
 | POST | `/api/plans/merge` | Merge a duplicate into a survivor (any two plans; `{main_pid, duplicate_pid, reason?}`; re-homing of sub-resources is **not built**, AU-64); equal pids, or a combined plan that create would refuse (AU-59), → `422`, unknown → `404` | `{main_pid, duplicate_pid, main: Plan}` |
 | GET | `/api/plans/merges/recent` | Recent merge-history records, newest first | `[MergeRecord]` |
 | GET | `/api/plans/whoami` | Echo verified bearer-token claims; `401` without a valid token | `Claims` |
-| GET | `/api/plans/audit/recent` | Recent audit-log entries (plans + sub-resources), newest first, cap 100 | `[AuditLog]` |
-| GET | `/api/plans/{pid}/audit` | Audit trail for one plan (incl. its sub-resources), newest first | `[AuditLog]` |
+| GET | `/api/plans/audit/recent` | Recent audit-log entries (plans + sub-resources), newest first, cap 100; those about rates and costs for finance access only | `[AuditLog]` |
+| GET | `/api/plans/{pid}/audit` | Audit trail for one plan (incl. its sub-resources), newest first; filtered likewise | `[AuditLog]` |
 | GET | `/api/plans/events/recent` | Recent events from the in-memory stream | `[PlanEvent]` |
 | GET | `/api-docs/openapi.json` | OpenAPI 3 document | `OpenAPI` JSON |
 | GET | `/swagger-ui` | Swagger UI (CDN assets) | HTML |

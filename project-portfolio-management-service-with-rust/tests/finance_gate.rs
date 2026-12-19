@@ -271,10 +271,94 @@ async fn rates_and_costs_are_read_with_finance_access_only() {
         "/api/cost-rates/lookup",
         "/api/plans/audit/recent",
         "/api/plans/{pid}/audit",
+        "/api/plans/{pid}/change-requests/{cr}/preview",
         "/api/plans/{pid}/cost-plan",
         "/api/plans/{pid}/deployment-moves",
+        "/api/plans/{pid}/earned-value",
         "/api/plans/{pid}/labour-costs",
         "/api/plans/{pid}/tasks/{t_pid}/costs",
+    ];
+    // Routes the finance caller below gets no answer from, so this test says nothing about them: most want the id of a
+    // record it does not make, some a parameter, and some are an administrator's. Only a new reason may add one.
+    const UNREAD: &[&str] = &[
+        "/api/access-review",
+        "/api/admin/subjects/{subject}",
+        "/api/attachments/{pid}/download",
+        "/api/canvases/{pid}",
+        "/api/comments/{pid}/history",
+        "/api/compliance/audit/verify",
+        "/api/compliance/records/verify",
+        "/api/controls/{pid}/readings",
+        "/api/cost-risk",
+        "/api/custom-fields/search",
+        "/api/director-pack-schedules",
+        "/api/director-packs/{pid}",
+        "/api/director-packs/{pid}/pdf",
+        "/api/documents/{pid}",
+        "/api/documents/{pid}/in-force",
+        "/api/documents/{pid}/versions/{version}",
+        "/api/email-deliveries",
+        "/api/feeds/calendar.ics",
+        "/api/feeds/me.atom",
+        "/api/funding-allocations/{pid}/trace",
+        "/api/governance-frameworks/{pid}",
+        "/api/governance-frameworks/{pid}/versions",
+        "/api/key-persons",
+        "/api/key-results/{pid}/check-ins",
+        "/api/kpis/{pid}",
+        "/api/kpis/{pid}/readings",
+        "/api/me/notification-sinks/{pid}/deliveries",
+        "/api/milestones/{pid}",
+        "/api/notifications",
+        "/api/objectives/{pid}/alignment",
+        "/api/objectives/{pid}/key-results",
+        "/api/onboarding/cases/{pid}",
+        "/api/plan-templates/{pid}",
+        "/api/plan-templates/{pid}/plans",
+        "/api/plans/bulk-jobs/{id}/errors",
+        "/api/plans/export/{id}",
+        "/api/plans/export/{id}/download",
+        "/api/plans/import/{id}",
+        "/api/plans/{pid}/access-records",
+        "/api/plans/{pid}/benefits/{benefit}/validations",
+        "/api/plans/{pid}/burndown",
+        "/api/plans/{pid}/cost-risk",
+        "/api/plans/{pid}/escalations/{epid}",
+        "/api/plans/{pid}/escalations/{epid}/acknowledgement",
+        "/api/plans/{pid}/escalations/{epid}/resolution",
+        "/api/plans/{pid}/issues/{issue_pid}",
+        "/api/plans/{pid}/joint-risk",
+        "/api/plans/{pid}/meetings/{mid}",
+        "/api/plans/{pid}/meetings/{mid}/pdf",
+        "/api/plans/{pid}/references",
+        "/api/plans/{pid}/risks/{risk_pid}/scores",
+        "/api/plans/{pid}/roadmap",
+        "/api/plans/{pid}/score",
+        "/api/plans/{pid}/sprints/{s_pid}/notes",
+        "/api/plans/{pid}/status-cadence",
+        "/api/plans/{pid}/template-diff",
+        "/api/plans/{pid}/thresholds",
+        "/api/plans/{pid}/triage",
+        "/api/process-executions/{pid}",
+        "/api/processes/{pid}",
+        "/api/proposals/{pid}",
+        "/api/proposals/{pid}/duplicates",
+        "/api/proposals/{pid}/lessons",
+        "/api/public/roadmaps",
+        "/api/public/roadmaps/{slug}",
+        "/api/report-schedules/{pid}/latest",
+        "/api/reports/{pid}/run",
+        "/api/resource-plan/role-tasks",
+        "/api/scenarios/compare",
+        "/api/scenarios/{pid}/evaluate",
+        "/api/scorecards/{pid}",
+        "/api/sprints/{pid}/ceremonies",
+        "/api/sprints/{pid}/commitment",
+        "/api/timesheets",
+        "/api/ways-of-working/{pid}",
+        "/api/ways-of-working/{pid}/versions",
+        "/api/webhook-deliveries",
+        "/api/workflows/{pid}",
     ];
     axa_test::own_process!();
     let (keys, kid) = keys_and_kid();
@@ -288,12 +372,10 @@ async fn rates_and_costs_are_read_with_finance_access_only() {
             json!({ "rules": [{ "effect": "allow", "actions": ["*"], "when": { "access": ["write"] } }] }).to_string(),
         );
     }
-    let writer = bearer(&kid, "writer", &[("access", "write")]);
-    let fin = bearer(
-        &kid,
-        "fin",
-        &[("access", "write"), ("finance", "cost_rates")],
-    );
+    // Both are the person whose time is priced, so each route about "me" is about them.
+    let me = WHO.trim_start_matches("person:");
+    let writer = bearer(&kid, me, &[("access", "write")]);
+    let fin = bearer(&kid, me, &[("access", "write"), ("finance", "cost_rates")]);
     request::<App, _, _>(|request, _ctx| async move {
         let pid = |v: &Value| v["pid"].as_str().expect("pid").to_string();
         let hub = pid(&call(request.post("/api/plans").json(&json!({ "kind": "Program", "name": "Platform" })), &writer).await);
@@ -325,26 +407,47 @@ async fn rates_and_costs_are_read_with_finance_access_only() {
 
         // What the figures above come to: a rate, a day of it, the difference the move makes, and the totals with the expense.
         let amounts = [RATE, LATER, FIXED, 8 * RATE, 8 * LATER, 8 * (LATER - RATE), 8 * RATE + FIXED, 8 * LATER + FIXED];
+        let today = project_portfolio_management::datetime::Timestamp::now().date_naive().to_string();
+        let period = json!({ "period_start": today, "period_end": "2099-12-31", "planned_minor": 10 });
+        call(request.post(&format!("{own}/budget-baselines")).json(&json!({ "currency": "GBP", "periods": [period] })), &writer).await;
+        // What most routes that need a parameter ask for; the others ignore it.
+        let query = format!(
+            "subject_kind=plan&subject_pid={plan}&plan={plan}&pid={plan}&kind=plan&applies_to=plan&person={WHO}&person_ref={WHO}&role=dev\
+             &q=Site&currency=GBP&group_by=person&day=2026-10-05&week=2026-10-05&tz=UTC&from=2026-10-01&to=2026-10-31"
+        );
+        // A change that makes the task a day longer, whose forecast prices that day.
+        let change = json!({ "title": "Longer", "description": "A second day", "reason": "The crane is slow", "kind": "schedule",
+            "edits": [{ "op": "duration", "task_pid": task, "duration_days": 2 }] });
+        let change = pid(&call(request.post(&format!("{own}/change-requests")).json(&change), &writer).await);
         let mut given = std::collections::BTreeSet::new();
         let mut leaked = Vec::new();
         let mut unanswered = std::collections::BTreeMap::new();
+        let mut not_read = std::collections::BTreeMap::new();
+        let mut read = std::collections::BTreeSet::new();
         for path in include_str!("../api-routes.txt").lines().filter_map(|l| l.strip_prefix("GET ")) {
             // An open stream has no end to read to; it sends events, which the feed below lists.
             if path.ends_with("/live") {
                 continue;
             }
-            let url = path.replace("{t_pid}", &task);
+            let url = path.replace("{t_pid}", &task).replace("{tpid}", &task).replace("{cr}", &change);
             // The audit route takes the id of any record: here the rate table's.
             let id = if path == "/api/plans/{pid}/audit" { &table } else { &plan };
             let url = url.replace("{pid}", id).replace(['{', '}'], "");
             let url = match path {
                 "/api/cost-rates/lookup" => format!("{url}?person_ref={WHO}&date=2026-10-05"),
                 "/api/auditor/evidence-pack" => format!("{url}?from=2020-01-01"),
+                "/api/plans/{pid}/earned-value" => format!("{url}?ac=labour"),
                 _ => url,
             };
-            for (who, finance) in [(&fin, true), (&writer, false)] {
-                let r = request.get(&url).add_header(who.0.clone(), who.1.clone()).await;
+            let asked = if url.contains('?') { url.clone() } else { format!("{url}?{query}") };
+            for (url, who, finance) in [(&url, &fin, true), (&asked, &fin, true), (&url, &writer, false), (&asked, &writer, false)] {
+                let r = request.get(url).add_header(who.0.clone(), who.1.clone()).await;
                 let status = r.status_code().as_u16();
+                if finance && status == 200 {
+                    read.insert(path);
+                } else if finance {
+                    not_read.insert(path, status);
+                }
                 if status >= 500 || [401, 429].contains(&status) {
                     unanswered.insert(path, status);
                 }
@@ -358,6 +461,8 @@ async fn rates_and_costs_are_read_with_finance_access_only() {
                 }
             }
         }
+        not_read.retain(|path, _| !read.contains(path));
+        assert_eq!(not_read.keys().copied().collect::<Vec<_>>(), UNREAD, "{not_read:?}");
         assert_eq!(unanswered, std::collections::BTreeMap::new(), "routes that did not answer, so they show nothing");
         assert!(leaked.is_empty(), "a rate or a cost without finance access: {leaked:?}");
         assert_eq!(given.into_iter().collect::<Vec<_>>(), GIVES_COSTS, "a route that gives out rates or costs is named here");
@@ -366,6 +471,23 @@ async fn rates_and_costs_are_read_with_finance_access_only() {
         let trail = call(request.get("/api/auditor/trail?action=cost_rate_added"), &writer).await;
         assert_eq!(trail["returned"], 2, "{trail}");
         assert_eq!(trail["rows"][0]["snapshot"], json!({ "withheld": "no_finance_access" }));
+        let pack = call(request.get("/api/auditor/evidence-pack?from=2020-01-01"), &writer).await;
+        let held: Vec<&Value> = trail["rows"].as_array().into_iter().chain(pack["audit_rows"].as_array()).flatten()
+            .filter(|row| row["snapshot"]["withheld"].is_string()).collect();
+        assert_eq!(held.len(), 2 + 4, "two rates in the trail; a table, two rates and a cost in the pack");
+        for row in held {
+            // A digest is made over the amount too, so it would let a guess be checked.
+            for digest in ["hash", "hash_sha3", "mac"] {
+                assert!(row[digest].is_null(), "{digest} of a withheld row");
+            }
+        }
+        // The export of one person's data holds whole rows, rates among them. It is the administrator's alone.
+        let export = format!("/api/admin/subjects/{WHO}");
+        let admin = bearer(&kid, "ops", &[("access", "admin")]);
+        assert!(holds(&call(request.get(&export), &admin).await.to_string(), &amounts));
+        for who in [&writer, &fin] {
+            assert_eq!(request.get(&export).add_header(who.0.clone(), who.1.clone()).await.status_code(), 403);
+        }
         assert_eq!(call(request.get(&format!("/api/plans/{table}/audit")), &writer).await, json!([]));
         // The rest of the finance routes do not exist for the writer.
         for (what, rb) in [

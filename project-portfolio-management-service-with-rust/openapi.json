@@ -5151,7 +5151,7 @@
             "description": "Not modified"
           }
         },
-        "summary": "Period evidence bundle (?from=&to=&format=json|csv): audit rows + decisions",
+        "summary": "Period evidence bundle (?from=&to=&format=json|csv): audit rows + decisions. Rows about rates and costs are withheld as in the trail",
         "tags": [
           "oversight"
         ]
@@ -5183,7 +5183,7 @@
             "description": "Not modified"
           }
         },
-        "summary": "Audit explorer (?actor=&action=&entity=&from=&to=&limit=): filtered rows + integrity stats",
+        "summary": "Audit explorer (?actor=&action=&entity=&from=&to=&limit=): filtered rows + integrity stats. Without finance access a row about a rate or a cost says so in its snapshot (withheld) and has no digests",
         "tags": [
           "oversight"
         ]
@@ -13885,6 +13885,7 @@
     },
     "/api/plans/audit/recent": {
       "get": {
+        "description": "Newest first, at most 100. Rows about rates and costs are left out for a caller without finance access.",
         "parameters": [
           {
             "description": "Page size, 1 to 500 (500 when absent); outside that a 422",
@@ -15439,6 +15440,7 @@
     },
     "/api/plans/{pid}/audit": {
       "get": {
+        "description": "Rows about rates and costs are left out for a caller without finance access.",
         "parameters": [
           {
             "description": "Page size, 1 to 500 (500 when absent); outside that a 422",

@@ -856,8 +856,9 @@ across currencies.
   appears in any other response: the knock-on cost of a deployment move and
   the what-if preview's say `no_finance_access`, the audit feeds leave out
   the rows about rates and costs, and an auditor's trail and evidence pack
-  keep those rows with what they hold withheld. A test stores amounts of its
-  own and asks every `GET` for them (SA-5). Earned value can take actual cost from
+  keep those rows with what they hold, and the digests made over it, withheld.
+  A test stores amounts of its own and looks for them in the answers of the
+  `GET` routes; it names those it cannot read (SA-5). Earned value can take actual cost from
   recorded labour (PJ-2 follow-up).
 - **FR-42 Hammock activities (PJ-7).** `POST …/tasks/{t_pid}/hammock`
   turns a task into a hammock (or back); `POST …/hammocks/{h_pid}/links`

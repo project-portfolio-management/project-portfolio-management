@@ -55,7 +55,8 @@ pub(crate) fn is_cost_audit(row: &crate::models::_entities::audit_logs::Model) -
     COST_AUDITS.contains(&row.action.as_str())
 }
 
-/// For an auditor, who reads the trail whole: without finance access the rows stay and what they hold is withheld.
+/// For an auditor, who reads the trail whole: without finance access the rows stay and what they hold is withheld. Their
+/// digests go too: they are made over the snapshot, so a small amount could be found again by trying.
 pub(crate) fn withhold_costs(
     caller: &MaybeAuthUser,
     rows: &mut [crate::models::_entities::audit_logs::Model],
@@ -65,6 +66,7 @@ pub(crate) fn withhold_costs(
     }
     for row in rows.iter_mut().filter(|row| is_cost_audit(row)) {
         row.snapshot = Some(serde_json::json!({ "withheld": "no_finance_access" }));
+        (row.hash, row.hash_sha3, row.mac) = (None, None, None);
     }
 }
 

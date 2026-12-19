@@ -44,13 +44,14 @@ fn refuse_as(code: &str, message: &str) -> Error {
 
 /// A permitted sponsor/approver/owner reference: an EntityRef-shaped
 /// URN (`person:` / `worker:` / `organization:` + UUID). Format check
-/// only — resolution is the reader's concern.
+/// only — resolution is the reader's concern. The UUID is written with its hyphens, as an
+/// erasure looks for it (AU-123).
 pub(crate) fn valid_ref(value: &str, schemes: &[&str]) -> bool {
     schemes.iter().any(|scheme| {
         value
             .strip_prefix(scheme)
             .and_then(|rest| rest.strip_prefix(':'))
-            .is_some_and(|id| Uuid::parse_str(id).is_ok())
+            .is_some_and(|id| id.len() == 36 && Uuid::parse_str(id).is_ok())
     })
 }
 

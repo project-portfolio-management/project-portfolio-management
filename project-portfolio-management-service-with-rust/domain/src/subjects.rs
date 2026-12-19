@@ -655,6 +655,14 @@ mod tests {
             ])
         );
         assert!(!replace_mentions(&mut document, &person, &with));
+        // Named an even number of times, in a list and in fields: still a change.
+        for mut twice in [
+            serde_json::json!([person[1], person[1]]),
+            serde_json::json!({ "owner_ref": person[1], "lead_ref": person[1] }),
+        ] {
+            assert!(replace_mentions(&mut twice, &person, &with), "{twice}");
+            assert!(mentions(&twice, &person).is_empty(), "{twice}");
+        }
         // A value that is a reference by itself, as a custom field holds one.
         assert_eq!(mentions(&json!("person:ada"), &person).len(), 1);
         assert!(mentions(&json!("ada"), &person).is_empty());

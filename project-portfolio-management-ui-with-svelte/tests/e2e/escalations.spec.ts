@@ -530,12 +530,13 @@ test("an escalation names a risk, and shows it as it stood at each level", async
   await expect(page.getByRole("alert")).toHaveText(
     "Could not load the plan's risks.",
   );
+  const choice = page.getByLabel("Which risk (optional)");
+  await expect(choice).toBeDisabled();
   refuseRisks = false;
-  await page.getByRole("combobox", { name: "Why" }).selectOption("other");
-  await page.getByRole("combobox", { name: "Why" }).selectOption("risk");
-  await page
-    .getByLabel("Which risk (optional)")
-    .selectOption("The supplier may fail");
+  await page.getByRole("button", { name: "Try again" }).click();
+  await expect(choice).toBeFocused();
+  await expect(choice).toHaveAccessibleDescription(/kept in the history/);
+  await choice.selectOption("The supplier may fail (Open, 5 × 4)");
   await page.getByLabel("Title").fill("Supplier");
   await page.getByRole("button", { name: "Raise it" }).click();
   await expect
@@ -551,8 +552,46 @@ test("an escalation names a risk, and shows it as it stood at each level", async
   await expect(risk.nth(0)).toContainText("Mitigation then: None yet");
   await expect(risk.nth(1)).toContainText("Likelihood 2, impact 4.");
   await expect(risk.nth(1)).toContainText("No mitigation was written then.");
-  await expect(risk.nth(2)).toHaveText("The risk had been deleted by then.");
+  await expect(risk.nth(2)).toHaveText(
+    "The risk was not recorded at this level; it may have been deleted.",
+  );
   await audit(page);
+});
+
+test("a link that gives the reason offers the risks; a risk that is switched off is said to be hidden", async ({
+  page,
+}) => {
+  const named = esc({ title: "Supplier", risk_pid: "r1" });
+  await page.route(`**/api/plans/${PID}/risks`, (r) => r.fulfill({ json: [] }));
+  await page.route(`**/api/plans/${PID}/escalations`, (r) =>
+    r.fulfill({ json: { plan_pid: PID, escalations: [named] } }),
+  );
+  await page.route(`**/api/plans/${PID}/escalations/e1`, (r) =>
+    r.fulfill({
+      json: {
+        ...named,
+        omitted: [{ name: "risk", reason: "module_disabled" }],
+        events: [
+          {
+            event: "raised",
+            level: 1,
+            actor: "u",
+            note: null,
+            at: "2026-10-10T09:00:00Z",
+            risk: null,
+          },
+        ],
+      },
+    }),
+  );
+  await page.goto(`/en-001/plans/${PID}/escalations?reason=risk`);
+  await expect(page.getByLabel("Which risk (optional)")).toBeEnabled();
+  await page.getByRole("button", { name: "Show Supplier" }).click();
+  const region = page.getByRole("region", { name: "Show Supplier" });
+  await expect(region).toContainText(
+    "Risks are switched off for this plan, so the risk is not shown.",
+  );
+  await expect(region.getByTestId("esc-risk")).toHaveCount(0);
 });
 
 test("the register shows state as words and shapes and flags the overdue", async ({

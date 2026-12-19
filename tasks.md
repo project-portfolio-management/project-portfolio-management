@@ -4169,7 +4169,7 @@ field is optional or a finding (OF-P5). The ids equal the idea numbers in
 [spec/lessons/20261124/index.md](spec/lessons/20261124/index.md), and the assessment is [plan.md §95](plan.md). Order: OF-8,
 OF-4 step 1 and OF-7 step 1 (small reads over data already held); OF-3 steps 1 and 2 (the history cannot be rebuilt later);
 OF-1 with OF-2 (decide OF-D1 and OF-D2 first); OF-5, OF-6, OF-9; the rest when a deployment asks. Each task says what it does
-not cover. Built so far: OF-8, and step 1 of OF-3, OF-4 and OF-7.
+not cover. Built so far: OF-8, steps 1 and 2 of OF-3, and step 1 of OF-4 and OF-7.
 
 - [x] **OF-8 (S) — Repeated slippage across the portfolio.** A read listing milestones moved later more than once, with the
   original date, net days, reasons, and re-baselines per plan, from `milestone_slips`, `slip_summary` and the baselines. A second

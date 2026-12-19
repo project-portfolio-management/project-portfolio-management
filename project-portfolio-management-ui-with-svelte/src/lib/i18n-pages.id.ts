@@ -2352,7 +2352,13 @@ export const PAGES_ID: Record<PageKey, string> = {
   "p.escalations.risk_mitigation": "Mitigasi saat itu: {mitigation}",
   "p.escalations.risk_no_mitigation":
     "Belum ada mitigasi yang ditulis saat itu.",
-  "p.escalations.risk_gone": "Risiko sudah dihapus saat itu.",
+  "p.escalations.risk_gone":
+    "Risiko tidak dicatat pada tingkat ini; mungkin sudah dihapus.",
+  "p.escalations.risk_kept":
+    "Isi risiko saat ini disimpan dalam riwayat eskalasi ini, yang tidak dapat diubah setelahnya.",
+  "p.escalations.risk_hidden":
+    "Risiko dimatikan untuk rencana ini, jadi risikonya tidak ditampilkan.",
+  "p.escalations.risks_again": "Coba lagi",
   "p.escalations.f_level": "Tingkat (kosong untuk tingkat pertama jalur)",
   "p.escalations.f_to": "Eskalasikan kepada (kosong untuk memakai jalur)",
   "p.escalations.f_owner": "Orang yang dituju (person:… atau worker:…)",

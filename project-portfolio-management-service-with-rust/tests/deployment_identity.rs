@@ -284,7 +284,8 @@ async fn one_customers_service_refuses_the_others_database() {
             ],
         )
     };
-    assert!(!rename("north").0);
+    let (ok, said) = rename("north");
+    assert!(!ok && said.contains("refusing to rename"), "{said}");
     assert_eq!(state().await, before);
     assert_eq!(stored_name(&south).await.as_deref(), Some("south"));
     runs_as("south", &south, &["db", "migrate"]);

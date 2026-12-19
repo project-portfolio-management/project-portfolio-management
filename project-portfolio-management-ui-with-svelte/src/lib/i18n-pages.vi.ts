@@ -2363,7 +2363,13 @@ export const PAGES_VI: Record<PageKey, string> = {
   "p.escalations.risk_mitigation": "Biện pháp giảm thiểu lúc đó: {mitigation}",
   "p.escalations.risk_no_mitigation":
     "Lúc đó chưa có biện pháp giảm thiểu nào được ghi.",
-  "p.escalations.risk_gone": "Lúc đó rủi ro đã bị xóa.",
+  "p.escalations.risk_gone":
+    "Rủi ro không được ghi lại ở cấp này; có thể nó đã bị xóa.",
+  "p.escalations.risk_kept":
+    "Nội dung hiện tại của rủi ro được giữ trong lịch sử của lần chuyển cấp này và sau đó không thể thay đổi.",
+  "p.escalations.risk_hidden":
+    "Rủi ro đã bị tắt cho kế hoạch này nên rủi ro không được hiển thị.",
+  "p.escalations.risks_again": "Thử lại",
   "p.escalations.f_level":
     "Cấp (để trống cho cấp đầu tiên của đường leo thang)",
   "p.escalations.f_to": "Leo thang tới (để trống để dùng đường leo thang)",

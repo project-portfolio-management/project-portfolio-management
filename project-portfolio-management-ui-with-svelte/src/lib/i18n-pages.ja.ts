@@ -2327,7 +2327,13 @@ export const PAGES_JA: Record<PageKey, string> = {
   "p.escalations.risk_mitigation": "その時点の軽減策: {mitigation}",
   "p.escalations.risk_no_mitigation":
     "その時点では軽減策は書かれていませんでした。",
-  "p.escalations.risk_gone": "その時点でリスクはすでに削除されていました。",
+  "p.escalations.risk_gone":
+    "このレベルではリスクが記録されていません。削除された可能性があります。",
+  "p.escalations.risk_kept":
+    "リスクの現在の内容はこのエスカレーションの履歴に残り、後から変更できません。",
+  "p.escalations.risk_hidden":
+    "この計画ではリスクがオフになっているため、リスクは表示されません。",
+  "p.escalations.risks_again": "もう一度試す",
   "p.escalations.f_level": "レベル（空欄は経路の最初のレベル）",
   "p.escalations.f_to": "エスカレーション先（空欄は経路に従う）",
   "p.escalations.f_owner": "宛先の担当者（person:… または worker:…）",

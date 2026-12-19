@@ -2297,7 +2297,13 @@ export const PAGES_KO: Record<PageKey, string> = {
     "당시의 위험: {title}. 상태: {status}. 가능성 {probability}, 영향 {impact}.",
   "p.escalations.risk_mitigation": "당시의 완화 조치: {mitigation}",
   "p.escalations.risk_no_mitigation": "당시에는 작성된 완화 조치가 없었습니다.",
-  "p.escalations.risk_gone": "당시에는 위험이 이미 삭제된 상태였습니다.",
+  "p.escalations.risk_gone":
+    "이 단계에서는 위험이 기록되지 않았습니다. 삭제되었을 수 있습니다.",
+  "p.escalations.risk_kept":
+    "위험의 현재 내용은 이 에스컬레이션의 이력에 보관되며 이후에는 변경할 수 없습니다.",
+  "p.escalations.risk_hidden":
+    "이 계획에서는 위험이 꺼져 있어 위험이 표시되지 않습니다.",
+  "p.escalations.risks_again": "다시 시도",
   "p.escalations.f_level": "단계 (비워 두면 경로의 첫 단계)",
   "p.escalations.f_to": "이관 대상 (비워 두면 경로 사용)",
   "p.escalations.f_owner": "담당자 (person:… 또는 worker:…)",

@@ -2379,7 +2379,13 @@ export const PAGES_ES: Record<PageKey, string> = {
   "p.escalations.risk_mitigation": "Mitigación en ese momento: {mitigation}",
   "p.escalations.risk_no_mitigation":
     "No había ninguna mitigación escrita en ese momento.",
-  "p.escalations.risk_gone": "El riesgo ya se había eliminado en ese momento.",
+  "p.escalations.risk_gone":
+    "El riesgo no se registró en este nivel; es posible que se haya eliminado.",
+  "p.escalations.risk_kept":
+    "Lo que dice ahora el riesgo se conserva en el historial de este escalado, que no se puede cambiar después.",
+  "p.escalations.risk_hidden":
+    "Los riesgos están desactivados en este plan, por lo que el riesgo no se muestra.",
+  "p.escalations.risks_again": "Intentar de nuevo",
   "p.escalations.f_level": "Nivel (en blanco para el primer nivel de la ruta)",
   "p.escalations.f_to": "Escalar a (en blanco para usar la ruta)",
   "p.escalations.f_owner": "Persona destinataria (person:… o worker:…)",

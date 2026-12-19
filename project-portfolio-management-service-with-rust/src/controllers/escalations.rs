@@ -10,7 +10,12 @@
 //!   same audit entry) and repeating it answers the existing one; a resolution is never overwritten;
 //! * `GET /api/escalations`: the register across the plans the caller can read.
 //!
-//! The history (`escalation_events`) is append-only, enforced by a database trigger. Nothing here notifies anyone.
+//! The history (`escalation_events`) is append-only, enforced by a database trigger. Each step is told to the person who
+//! raised it and the person it names, in their inbox only.
+//!
+//! An escalation may name a risk of its plan, and keeps the risk as it stood at each level (OF-3b). Where the plan's
+//! `risks` module is off, a risk cannot be named and what was kept is not shown; it is still kept, as it cannot be
+//! made up later.
 
 use crate::datetime::Date;
 use crate::prelude::*;
@@ -69,6 +74,12 @@ async fn find_escalation(ctx: &AppContext, plan: Uuid, epid: &str) -> Result<esc
     .fetch_optional(crate::db::pool(ctx))
     .await?
     .ok_or(Error::NotFound)
+}
+
+/// Whether the plan's `risks` module is on.
+async fn risks_on(ctx: &AppContext, plan: Uuid) -> Result<bool> {
+    let (modules, _) = super::modules::modules_in_force(ctx, plan).await?;
+    Ok(modules.contains("risks"))
 }
 
 /// Append one row to the append-only `escalation_events` history, in the caller's transaction so it is written with
@@ -280,6 +291,11 @@ async fn raise(
         return Err(unprocessable(&problems.join("; ")));
     }
     if let Some(risk) = b.risk_pid {
+        if !risks_on(&ctx, plan.pid).await? {
+            return Err(unprocessable(
+                "risk_pid cannot be given: risks are switched off for this plan",
+            ));
+        }
         let here = sqlx::query(
             "SELECT 1 FROM risks WHERE pid = $1 AND plan_pid = $2 AND deleted_at IS NULL",
         )
@@ -373,11 +389,18 @@ async fn get_one(
     let plan = find_item(&ctx, &pid).await?;
     let e = find_escalation(&ctx, plan.pid, &epid).await?;
     let events = events_of(&ctx, e.pid).await?;
+    let shown = risks_on(&ctx, plan.pid).await?;
     let mut out = view(&e, today());
     out["events"] = json!(events
         .iter()
-        .map(|x| json!({ "event": x.event, "level": x.level, "actor": x.actor, "note": x.note, "risk": x.risk, "at": x.created_at }))
+        .map(|x| {
+            let risk = x.risk.as_ref().filter(|_| shown);
+            json!({ "event": x.event, "level": x.level, "actor": x.actor, "note": x.note, "risk": risk, "at": x.created_at })
+        })
         .collect::<Vec<_>>());
+    if e.risk_pid.is_some() && !shown {
+        out["omitted"] = json!([{ "name": "risk", "reason": "module_disabled" }]);
+    }
     format::json(out)
 }
 

@@ -97,6 +97,15 @@ async fn export(
             .flatten()
             .filter_map(|j| serde_json::from_str(&j).ok())
             .map(clean)
+            .map(|mut row| {
+                // What the risk said is the plan's, not the person's who raised the escalation (OF-3b).
+                if *table == "escalation_events"
+                    && let Some(map) = row.as_object_mut()
+                {
+                    map.remove("risk");
+                }
+                row
+            })
             .collect();
         total += i64::try_from(rows.len()).unwrap_or(0);
         tables.push(serde_json::json!({

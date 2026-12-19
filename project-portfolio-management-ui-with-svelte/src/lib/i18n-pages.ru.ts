@@ -2376,7 +2376,13 @@ export const PAGES_RU: Record<PageKey, string> &
   "p.escalations.risk_mitigation": "Меры снижения на тот момент: {mitigation}",
   "p.escalations.risk_no_mitigation":
     "На тот момент меры снижения не были записаны.",
-  "p.escalations.risk_gone": "К тому моменту риск был удалён.",
+  "p.escalations.risk_gone":
+    "На этом уровне риск не был записан; возможно, он был удалён.",
+  "p.escalations.risk_kept":
+    "То, что сейчас сказано в риске, сохраняется в истории этой эскалации, которую потом нельзя изменить.",
+  "p.escalations.risk_hidden":
+    "Риски отключены для этого плана, поэтому риск не показан.",
+  "p.escalations.risks_again": "Повторить попытку",
   "p.escalations.f_level": "Уровень (пусто — первый уровень пути)",
   "p.escalations.f_to": "Кому эскалировать (пусто — по пути)",
   "p.escalations.f_owner":

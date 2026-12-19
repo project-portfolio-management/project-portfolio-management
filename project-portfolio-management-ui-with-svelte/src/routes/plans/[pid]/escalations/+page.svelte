@@ -12,7 +12,7 @@
 <script lang="ts">
   import { errorReason, errorText } from "#lib/error-text.js";
   import { t, localeHref } from "#lib/i18n.svelte.js";
-  import { onMount } from "svelte";
+  import { onMount, tick } from "svelte";
   import { page } from "$app/state";
   import { askConfirm } from "#lib/confirm.svelte.js";
   import {
@@ -82,6 +82,8 @@
   /** The plan's risks, read when the reason is a risk: `null` until then, and when they could not be read. */
   let risks = $state<Risk[] | null>(null);
   let risksError = $state<string | null>(null);
+  let risksBusy = false;
+  let riskSelect = $state<HTMLSelectElement | null>(null);
   let problems = $state<string[]>([]);
 
   /** What is typed against each escalation's actions, by escalation. */
@@ -106,14 +108,28 @@
 
   /** The risks one can be chosen from, read once, when the reason is first a risk. */
   async function loadRisks() {
-    if (reason !== "risk" || risks !== null) return;
+    if (reason !== "risk" || risks !== null || risksBusy) return;
+    risksBusy = true;
     risksError = null;
     try {
       risks = await ppm.listRisks(pid);
     } catch (err) {
       risksError = errorText(err, "p.escalations.could_not_load_risks");
+    } finally {
+      risksBusy = false;
     }
   }
+
+  /** Try the risks again; the button goes when they are here, so the focus moves to the choice. */
+  async function retryRisks() {
+    await loadRisks();
+    await tick();
+    if (risks !== null) riskSelect?.focus();
+  }
+
+  /** A risk in the choice: two may have the same title. */
+  const riskOption = (r: Risk): string =>
+    `${r.title} (${enumLabel("risk_status", r.status)}, ${formatInteger(r.probability)} × ${formatInteger(r.impact)})`;
 
   const message = (err: unknown) => t("p.escalations.could_not", { reason: errorReason(err) });
 
@@ -283,12 +299,16 @@
     {/if}
     {#if reason === "risk"}
       <label>{t("p.escalations.f_risk")}
-        <select bind:value={riskPid}>
-          <option value="">{t("p.escalations.f_risk_none")}</option>
-          {#each risks ?? [] as r (r.pid)}<option value={r.pid}>{r.title}</option>{/each}
+        <select bind:value={riskPid} bind:this={riskSelect} disabled={risks === null} aria-describedby="risk-kept">
+          <option value="">{risks === null && !risksError ? t("p.escalations.loading") : t("p.escalations.f_risk_none")}</option>
+          {#each risks ?? [] as r (r.pid)}<option value={r.pid}>{riskOption(r)}</option>{/each}
         </select>
       </label>
-      {#if risksError}<p class="small" role="alert">{risksError}</p>{/if}
+      <p id="risk-kept" class="small muted">{t("p.escalations.risk_kept")}</p>
+      {#if risksError}
+        <p class="small" role="alert">{risksError}</p>
+        <button type="button" onclick={retryRisks}>{t("p.escalations.risks_again")}</button>
+      {/if}
     {/if}
     <label>{t("p.escalations.f_level")} <input type="number" min="1" max="9" bind:value={level} /></label>
     <label>{t("p.escalations.f_to")} <input bind:value={to} maxlength="120" /></label>
@@ -342,6 +362,7 @@
               {/if}
 
               <h3>{t("p.escalations.history")}</h3>
+              {#if open.omitted?.some((o) => o.name === "risk")}<p class="small">{t("p.escalations.risk_hidden")}</p>{/if}
               <ol>
                 {#each open.events ?? [] as ev, i (i)}
                   <li class="small">{ev.at} — {eventLabel(ev.event)}, {t("l.escalation.level", { level: ev.level })}{ev.actor ? ` (${ev.actor})` : ""}{ev.note ? `: ${ev.note}` : ""}
@@ -351,7 +372,7 @@
                         {#if ev.risk.description}<p>{ev.risk.description}</p>{/if}
                         <p>{ev.risk.mitigation ? t("p.escalations.risk_mitigation", { mitigation: ev.risk.mitigation }) : t("p.escalations.risk_no_mitigation")}</p>
                       </div>
-                    {:else if open.risk_pid && (ev.event === "raised" || ev.event === "level_raised")}
+                    {:else if open.risk_pid && !open.omitted && (ev.event === "raised" || ev.event === "level_raised")}
                       <p data-testid="esc-risk">{t("p.escalations.risk_gone")}</p>
                     {/if}
                   </li>

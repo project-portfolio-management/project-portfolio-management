@@ -384,6 +384,20 @@ async fn an_escalation_keeps_its_risk_as_it_stood_at_each_level() {
         assert_eq!(at(2), (json!("level_raised"), softened));
         assert_eq!(at(3), (json!("level_raised"), Value::Null), "the risk was deleted by then");
 
+        // With the module off the risk is neither shown nor named; what was kept comes back with it.
+        let modules = async |body: Value| {
+            request.put(&format!("/api/plans/{here}/modules")).json(&body).await.assert_status_ok();
+        };
+        modules(json!({ "modules": ["tasks"] })).await;
+        let hidden: Value = request.get(&one).await.json();
+        assert!(hidden["events"].as_array().unwrap().iter().all(|e| e["risk"].is_null()), "{hidden}");
+        assert_eq!(hidden["omitted"], json!([{ "name": "risk", "reason": "module_disabled" }]));
+        let refused = request.post(&url).json(&json!({ "title": "x", "risk_pid": mine })).await;
+        assert_eq!(refused.status_code(), 422);
+        modules(json!({ "reset": true })).await;
+        let back: Value = request.get(&one).await.json();
+        assert_eq!((&back["events"], &back["omitted"]), (&events, &Value::Null));
+
         // One that names no risk is as before.
         let plain = made(url.clone(), json!({ "title": "No risk", "reason_kind": "risk" })).await;
         assert_eq!(plain["risk_pid"], Value::Null);

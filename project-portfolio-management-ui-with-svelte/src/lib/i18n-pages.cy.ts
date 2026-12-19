@@ -2366,7 +2366,13 @@ export const PAGES_CY: Record<PageKey, string> = {
   "p.escalations.risk_mitigation": "Lliniaru bryd hynny: {mitigation}",
   "p.escalations.risk_no_mitigation":
     "Nid oedd lliniaru wedi'i ysgrifennu bryd hynny.",
-  "p.escalations.risk_gone": "Roedd y risg wedi'i dileu erbyn hynny.",
+  "p.escalations.risk_gone":
+    "Ni chofnodwyd y risg ar y lefel hon; efallai ei bod wedi'i dileu.",
+  "p.escalations.risk_kept":
+    "Cedwir yr hyn y mae'r risg yn ei ddweud nawr yn hanes yr uwchgyfeiriad hwn, na ellir ei newid wedyn.",
+  "p.escalations.risk_hidden":
+    "Mae risgiau wedi'u diffodd ar gyfer y cynllun hwn, felly ni ddangosir y risg.",
+  "p.escalations.risks_again": "Rhowch gynnig arall arni",
   "p.escalations.f_level": "Lefel (gwag ar gyfer lefel gyntaf y llwybr)",
   "p.escalations.f_to": "Uwchgyfeirio i (gwag i ddefnyddio'r llwybr)",
   "p.escalations.f_owner":

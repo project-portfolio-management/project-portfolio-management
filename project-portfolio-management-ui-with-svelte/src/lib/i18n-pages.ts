@@ -2312,7 +2312,13 @@ export const PAGES_EN = {
     "The risk then: {title}. Status: {status}. Likelihood {probability}, impact {impact}.",
   "p.escalations.risk_mitigation": "Mitigation then: {mitigation}",
   "p.escalations.risk_no_mitigation": "No mitigation was written then.",
-  "p.escalations.risk_gone": "The risk had been deleted by then.",
+  "p.escalations.risk_gone":
+    "The risk was not recorded at this level; it may have been deleted.",
+  "p.escalations.risk_kept":
+    "What the risk says now is kept in the history of this escalation, which cannot be changed afterwards.",
+  "p.escalations.risk_hidden":
+    "Risks are switched off for this plan, so the risk is not shown.",
+  "p.escalations.risks_again": "Try again",
   "p.escalations.f_level": "Level (blank for the first level of the path)",
   "p.escalations.f_to": "Escalate to (blank to use the path)",
   "p.escalations.f_owner": "Person it is for (person:… or worker:…)",

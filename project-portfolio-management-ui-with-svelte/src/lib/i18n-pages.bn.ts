@@ -2298,7 +2298,13 @@ export const PAGES_BN: Record<PageKey, string> = {
     "তখনকার ঝুঁকি: {title}। অবস্থা: {status}। সম্ভাবনা {probability}, প্রভাব {impact}।",
   "p.escalations.risk_mitigation": "তখনকার প্রশমন: {mitigation}",
   "p.escalations.risk_no_mitigation": "তখন কোনো প্রশমন লেখা ছিল না।",
-  "p.escalations.risk_gone": "ততদিনে ঝুঁকিটি মুছে ফেলা হয়েছিল।",
+  "p.escalations.risk_gone":
+    "এই স্তরে ঝুঁকিটি নথিভুক্ত হয়নি; সম্ভবত এটি মুছে ফেলা হয়েছে।",
+  "p.escalations.risk_kept":
+    "ঝুঁকিটি এখন যা বলে তা এই এসকেলেশনের ইতিহাসে রাখা হয়, যা পরে বদলানো যায় না।",
+  "p.escalations.risk_hidden":
+    "এই পরিকল্পনার জন্য ঝুঁকি বন্ধ আছে, তাই ঝুঁকিটি দেখানো হচ্ছে না।",
+  "p.escalations.risks_again": "আবার চেষ্টা করুন",
   "p.escalations.f_level": "স্তর (পথের প্রথম স্তরের জন্য ফাঁকা)",
   "p.escalations.f_to": "যাঁকে জানাতে হবে (পথ ব্যবহার করতে ফাঁকা)",
   "p.escalations.f_owner": "যাঁর জন্য (person:… বা worker:…)",

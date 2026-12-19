@@ -2383,7 +2383,12 @@ export const PAGES_FR: Record<PageKey, string> = {
   "p.escalations.risk_no_mitigation":
     "Aucune atténuation n'était écrite à ce moment-là.",
   "p.escalations.risk_gone":
-    "Le risque avait déjà été supprimé à ce moment-là.",
+    "Le risque n'a pas été enregistré à ce niveau ; il a peut-être été supprimé.",
+  "p.escalations.risk_kept":
+    "Ce que dit le risque maintenant est conservé dans l'historique de cette escalade, qui ne peut pas être modifié ensuite.",
+  "p.escalations.risk_hidden":
+    "Les risques sont désactivés pour ce plan ; le risque n'est donc pas affiché.",
+  "p.escalations.risks_again": "Réessayer",
   "p.escalations.f_level": "Niveau (vide pour le premier niveau du circuit)",
   "p.escalations.f_to": "Escalader vers (vide pour suivre le circuit)",
   "p.escalations.f_owner": "Personne destinataire (person:… ou worker:…)",

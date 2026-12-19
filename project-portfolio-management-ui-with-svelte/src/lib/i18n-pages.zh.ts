@@ -2213,7 +2213,11 @@ export const PAGES_ZH: Record<PageKey, string> = {
     "当时的风险:{title}。状态:{status}。可能性 {probability},影响 {impact}。",
   "p.escalations.risk_mitigation": "当时的缓解措施:{mitigation}",
   "p.escalations.risk_no_mitigation": "当时没有填写缓解措施。",
-  "p.escalations.risk_gone": "当时该风险已被删除。",
+  "p.escalations.risk_gone": "该级别未记录此风险;它可能已被删除。",
+  "p.escalations.risk_kept":
+    "风险当前的内容会保存在此次上报的历史中,之后无法更改。",
+  "p.escalations.risk_hidden": "此计划已关闭风险功能,因此不显示该风险。",
+  "p.escalations.risks_again": "重试",
   "p.escalations.f_level": "级别（留空则为路径的第一级）",
   "p.escalations.f_to": "升级至（留空则按路径）",
   "p.escalations.f_owner": "负责人员（person:… 或 worker:…）",

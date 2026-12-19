@@ -2275,7 +2275,13 @@ export const PAGES_HI: Record<PageKey, string> = {
     "उस समय का जोखिम: {title}। स्थिति: {status}। संभावना {probability}, प्रभाव {impact}।",
   "p.escalations.risk_mitigation": "उस समय का शमन: {mitigation}",
   "p.escalations.risk_no_mitigation": "उस समय कोई शमन नहीं लिखा था।",
-  "p.escalations.risk_gone": "तब तक जोखिम हटा दिया गया था।",
+  "p.escalations.risk_gone":
+    "इस स्तर पर जोखिम दर्ज नहीं हुआ; हो सकता है कि उसे हटा दिया गया हो।",
+  "p.escalations.risk_kept":
+    "जोखिम अभी जो कहता है वह इस एस्केलेशन के इतिहास में रखा जाता है, जिसे बाद में बदला नहीं जा सकता।",
+  "p.escalations.risk_hidden":
+    "इस योजना के लिए जोखिम बंद हैं, इसलिए जोखिम नहीं दिखाया गया है।",
+  "p.escalations.risks_again": "फिर से कोशिश करें",
   "p.escalations.f_level": "स्तर (पथ के पहले स्तर के लिए खाली छोड़ें)",
   "p.escalations.f_to": "किसे एस्केलेट करें (पथ उपयोग करने के लिए खाली छोड़ें)",
   "p.escalations.f_owner": "किसके लिए (person:… या worker:…)",

@@ -45,7 +45,7 @@ teach (DPIA risk 3, `governance/dpia.md`).
 2. **Tell the controller's information governance lead** what was typed, where, and when: it may be a personal data
    breach, and whether to report it is theirs to decide, not the service's.
 3. **Find the other copies** from the table: the audit trail of that record (`GET /api/plans/{pid}/audit` as an
-   administrator), the published events and webhook targets, notifications that quote it, director packs and schedule
+   administrator), the published events and webhook targets, notifications that quote it, the history of escalations that name the risk, director packs and schedule
    baselines made since, exports taken since. Erase the text from the record's outbox events with
    `task outbox_erase key:<pid> text:<words>`: read the dry run, then add `apply:true by:<who> reason:<code>`.
 4. **The audit snapshot.** The service has no way to edit it. Removing the text from an audit row is a database operation

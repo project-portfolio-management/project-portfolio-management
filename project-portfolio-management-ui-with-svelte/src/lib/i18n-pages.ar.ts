@@ -2282,7 +2282,11 @@ export const PAGES_AR: Record<PageKey, string> = {
     "الخطر في ذلك الوقت: {title}. الحالة: {status}. الاحتمال {probability}، الأثر {impact}.",
   "p.escalations.risk_mitigation": "التخفيف في ذلك الوقت: {mitigation}",
   "p.escalations.risk_no_mitigation": "لم يكن هناك تخفيف مكتوب في ذلك الوقت.",
-  "p.escalations.risk_gone": "كان الخطر قد حُذف بحلول ذلك الوقت.",
+  "p.escalations.risk_gone": "لم يُسجَّل الخطر عند هذا المستوى؛ ربما حُذف.",
+  "p.escalations.risk_kept":
+    "يُحفظ ما يقوله الخطر الآن في سجل هذا التصعيد، ولا يمكن تغييره بعد ذلك.",
+  "p.escalations.risk_hidden": "المخاطر متوقفة لهذه الخطة، لذلك لا يظهر الخطر.",
+  "p.escalations.risks_again": "حاول مرة أخرى",
   "p.escalations.f_level": "المستوى (اتركه فارغًا لأول مستوى في المسار)",
   "p.escalations.f_to": "التصعيد إلى (اتركه فارغًا لاستخدام المسار)",
   "p.escalations.f_owner": "الشخص المعني (person:… أو worker:…)",

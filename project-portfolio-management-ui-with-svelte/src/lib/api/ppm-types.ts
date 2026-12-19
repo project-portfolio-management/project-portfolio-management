@@ -286,6 +286,7 @@ export interface GateJourney {
 export interface Risk {
   pid: string;
   title: string;
+  description?: string | null;
   status: string;
   probability: number;
   impact: number;
@@ -625,6 +626,8 @@ export interface Escalation {
   overdue: boolean;
   /** The risk of the same plan it is about (OF-3b); absent or null for none. */
   risk_pid?: string | null;
+  /** What was left out of the single read, such as the risk where the plan's risks are switched off. */
+  omitted?: { name: string; reason: string }[];
   /** Only on the single-escalation read. */
   events?: {
     event: string;

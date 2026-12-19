@@ -1020,7 +1020,7 @@ async fn list_risks(State(ctx): State<AppContext>, Path(pid): Path<String>) -> R
         .map(|r| {
             let exposure = r.probability * r.impact;
             serde_json::json!({
-                "pid": r.pid.to_string(), "title": r.title, "status": r.status,
+                "pid": r.pid.to_string(), "title": r.title, "description": r.description, "status": r.status,
                 "probability": r.probability, "impact": r.impact, "exposure": exposure,
                 "owner_ref": r.owner_ref, "mitigation": r.mitigation,
                 "review_date": r.review_date, "escalated_at": r.escalated_at,

@@ -2378,7 +2378,12 @@ export const PAGES_DE: Record<PageKey, string> = {
   "p.escalations.risk_no_mitigation":
     "Zu diesem Zeitpunkt war keine Gegenmaßnahme eingetragen.",
   "p.escalations.risk_gone":
-    "Das Risiko war zu diesem Zeitpunkt bereits gelöscht.",
+    "Das Risiko wurde auf dieser Stufe nicht festgehalten; möglicherweise wurde es gelöscht.",
+  "p.escalations.risk_kept":
+    "Der jetzige Wortlaut des Risikos bleibt im Verlauf dieser Eskalation, der später nicht geändert werden kann.",
+  "p.escalations.risk_hidden":
+    "Risiken sind für diesen Plan ausgeschaltet, daher wird das Risiko nicht angezeigt.",
+  "p.escalations.risks_again": "Erneut versuchen",
   "p.escalations.f_level": "Ebene (leer für die erste Ebene des Pfads)",
   "p.escalations.f_to": "Eskalieren an (leer, um den Pfad zu verwenden)",
   "p.escalations.f_owner": "Zuständige Person (person:… oder worker:…)",

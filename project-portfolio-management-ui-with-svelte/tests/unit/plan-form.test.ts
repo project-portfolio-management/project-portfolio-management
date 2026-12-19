@@ -285,6 +285,10 @@ describe("PlanForm assembly", () => {
       tags: [],
       same_as: [],
       identifiers: [],
+      lead_ref: null,
+      start_date: null,
+      target_date: null,
+      relationships: [],
       goals: [{ title: "Rebased goal" }],
     });
   });
@@ -304,6 +308,10 @@ describe("PlanForm assembly", () => {
       tags: [`tag, ${n}`],
       same_as: [`https://example.com/${n}`],
       identifiers: [{ scheme: "JiraProjectKey", value: n.toUpperCase() }],
+      lead_ref: `person:${n}`,
+      start_date: n === "old" ? "2026" : "2027",
+      target_date: n === "old" ? "2026-09" : "2027-09",
+      relationships: [{ relation: "DependsOn", plan_id: `plan-${n}` }],
     });
     const sent: Plan[] = [];
     const { container } = render(PlanForm, {
@@ -383,5 +391,64 @@ describe("PlanForm assembly", () => {
       ["Apollo edited", "OLD"],
       ["Apollo edited", "NEW"],
     ]);
+  });
+});
+
+describe("PlanForm dates, lead and relationships (AU-32)", () => {
+  it("sends what was typed, trimmed, and leaves out a link to no plan", async () => {
+    const { container, getByLabelText, getByRole, submitted } = renderForm({
+      name: "Apollo",
+      relationships: [{ relation: { Custom: "Funds" }, plan_id: "p1" }],
+    });
+    for (const [label, value] of [
+      ["Start date", "2026"],
+      ["Target date", " 2026-09 "],
+      ["Lead (person:… or worker:…)", "person:ada"],
+    ] as const)
+      await fireEvent.input(getByLabelText(label), { target: { value } });
+    const add = getByRole("button", { name: "Add a relationship" });
+    await fireEvent.click(add);
+    await fireEvent.click(add);
+    const plans = container.querySelectorAll<HTMLInputElement>(
+      'input[aria-label="Id of the other plan"]',
+    );
+    expect(plans).toHaveLength(3);
+    await fireEvent.change(
+      container.querySelector('select[aria-label="Relationship"]')!,
+      {
+        target: { value: "DependsOn" },
+      },
+    );
+    await fireEvent.input(plans[1]!, { target: { value: "p2" } });
+    await submit(container);
+    expect(submitted[0]).toMatchObject({
+      start_date: "2026",
+      target_date: "2026-09",
+      lead_ref: "person:ada",
+      relationships: [
+        { relation: { Custom: "Funds" }, plan_id: "p1" },
+        { relation: "DependsOn", plan_id: "p2" },
+      ],
+    });
+  });
+
+  it("refuses a new date the service refuses, and sends a stored one as it was", async () => {
+    const { container, getByLabelText, onsubmit, submitted } = renderForm({
+      name: "Apollo",
+      target_date: "2026-Q3",
+    });
+    const start = getByLabelText("Start date");
+    await fireEvent.input(start, { target: { value: "2026-02-30" } });
+    await submit(container);
+    expect(onsubmit).not.toHaveBeenCalled();
+    expect(container.querySelector(".banner")?.textContent).toContain(
+      "Start date:",
+    );
+    await fireEvent.input(start, { target: { value: "2026-02-28" } });
+    await submit(container);
+    expect(submitted[0]).toMatchObject({
+      start_date: "2026-02-28",
+      target_date: "2026-Q3",
+    });
   });
 });

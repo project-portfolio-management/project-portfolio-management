@@ -1,7 +1,7 @@
 - main:
   - heading "Achos newydd" [level=1]
   - text: Enw
-  - textbox "Enw"
+  - textbox "Enw" [required]
   - text: Math o achos
   - combobox "Math o achos":
     - option "—" [selected]
@@ -25,9 +25,15 @@
   - text: Rhif achos
   - textbox "Rhif achos":
     - /placeholder: PROJ-2026
-  - text: Dyddiad agor
-  - textbox "Dyddiad agor":
+  - text: Cynllun rhiant (pid)
+  - textbox "Cynllun rhiant (pid)":
     - /placeholder: pid y cynllun rhiant (UUID)
+  - text: Dyddiad dechrau
+  - textbox "Dyddiad dechrau"
+  - text: Dyddiad targed
+  - textbox "Dyddiad targed"
+  - text: /Gall dyddiad fod yn flwyddyn \(\d+\), yn fis \(\d+-\d+\) neu yn ddiwrnod \(\d+-\d+-\d+\)\. Arweinydd \(person:… neu worker:…\)/
+  - textbox "Arweinydd (person:… neu worker:…)"
   - text: ID asiantaeth
   - textbox "ID asiantaeth":
     - /placeholder: sefydliad:…
@@ -46,5 +52,8 @@
   - group "Dynodyddion":
     - text: ""
     - button "+ Ychwanegu dynodydd"
+  - group "Perthnasoedd â chynlluniau eraill":
+    - text: ""
+    - button "Ychwanegu perthynas"
   - button "Creu"
   - alert: Mae angen enw.

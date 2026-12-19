@@ -9,6 +9,12 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Added — the plan form's dates, lead and relationships (AU-32, 2026-12-19)
+
+- Start and target date (a year, a month or a day, checked before it is sent), the lead, and rows for the relationships to other plans. A custom
+  relationship keeps its words. The parent field was labelled as an opening date in seven of the catalogues. Goals keep their own page. There is no
+  picker: the lead and the other plans are typed as ids. The translations are machine-written and not reviewed. Not tested with a screen reader.
+
 ### Added — confirming access on the access review (AG-7, RE-22, 2026-12-18)
 
 - `/security/access` shows when and by whom each grant was last confirmed, and confirms one; the review is then read again. The

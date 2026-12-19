@@ -4409,8 +4409,9 @@ AU-2 and AU-28 concern authorization. The repository is public: handle their det
   (they mattered for `PUT` and JSONL; CSV cells were already trimmed, so that part of this entry was wrong).
   **Left, owner decision:** refuse redacted-looking values on a create or an owner-and-code row (a real value could
   contain `*`); and whether a full reader must say they mean to remove a lead.
-- [ ] **AU-32 (M, UI) — The plan form's missing editors** (goals, dates, lead, relationships; UI spec item 9). Also the
-  parent field is labelled "opened date".
+- [x] **AU-32 (M, UI) — The plan form's missing editors** (dates, lead, relationships; UI spec item 9). Done 2026-12-19, with the parent field's
+  label, which read "opened date" in seven of the catalogues and "parent portfolio" in the others. Goals keep their own page. Not built: pickers
+  for the lead, the parent and the plans a relationship names, which take an id.
 - [x] **AU-33 (S, service) — An edit cannot make the phase payload and column disagree.** Done 2026-12-05
   (uncommitted). An edit racing a phase move is left to AU-2.
 - [ ] **AU-53 (S, owner decision) — A create can name a phase**: it lands in the payload only, with no column value or

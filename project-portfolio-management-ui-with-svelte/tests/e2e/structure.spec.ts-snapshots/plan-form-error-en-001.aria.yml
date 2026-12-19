@@ -1,7 +1,7 @@
 - main:
   - heading "New case" [level=1]
   - text: Name
-  - textbox "Name"
+  - textbox "Name" [required]
   - text: Kind
   - combobox "Kind":
     - option "—" [selected]
@@ -25,9 +25,15 @@
   - text: Code
   - textbox "Code":
     - /placeholder: PROJ-2026
-  - text: Parent portfolio (pid)
-  - textbox "Parent portfolio (pid)":
+  - text: Parent plan (pid)
+  - textbox "Parent plan (pid)":
     - /placeholder: parent plan pid (UUID)
+  - text: Start date
+  - textbox "Start date"
+  - text: Target date
+  - textbox "Target date"
+  - text: /A date can be a year \(\d+\), a month \(\d+-\d+\) or a day \(\d+-\d+-\d+\)\. Lead \(person:… or worker:…\)/
+  - textbox "Lead (person:… or worker:…)"
   - text: Owner org id
   - textbox "Owner org id":
     - /placeholder: organization:…
@@ -46,5 +52,8 @@
   - group "Identifiers":
     - text: ""
     - button "+ Add identifier"
+  - group "Relationships to other plans":
+    - text: ""
+    - button "Add a relationship"
   - button "Create"
   - alert: Name is required.

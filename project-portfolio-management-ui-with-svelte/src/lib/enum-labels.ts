@@ -10,6 +10,7 @@ export type EnumGroup =
   | "task_status"
   | "kind"
   | "plan_status"
+  | "relation"
   | "collection"
   | "proposal_status"
   | "band"

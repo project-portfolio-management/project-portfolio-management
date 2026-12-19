@@ -20,13 +20,21 @@
   import { ApiError } from "#lib/api/client.js";
   import { errorText } from "#lib/error-text.js";
   import { untrack } from "svelte";
-  import { ALL_KINDS, ALL_SCHEMES, ALL_STATUSES } from "#lib/api/types.js";
+  import { planDate } from "#lib/plan-date.js";
+  import {
+    ALL_KINDS,
+    ALL_RELATION_KINDS,
+    ALL_SCHEMES,
+    ALL_STATUSES,
+  } from "#lib/api/types.js";
   import type {
     IdentifierScheme,
     Plan,
     PlanIdentifier,
     PlanKind,
+    PlanRelationship,
     PlanStatus,
+    RelationKind,
   } from "#lib/api/types.js";
   import { t, localeHref } from "#lib/i18n.svelte.js";
   import { beforeNavigate } from "$app/navigation";
@@ -59,6 +67,9 @@
   let ownerOrgId = $state(seed.owner_org_id ?? "");
   let ownerOrgName = $state(seed.owner_org_name ?? "");
   let parentRef = $state(seed.parent_ref ?? "");
+  let leadRef = $state(seed.lead_ref ?? "");
+  let startDate = $state(seed.start_date ?? "");
+  let targetDate = $state(seed.target_date ?? "");
   let status = $state<PlanStatus | "">(
     statusText(seed),
   );
@@ -80,6 +91,10 @@
   let statusChosen = $state(false);
   let identifiers = $state<PlanIdentifier[]>(
     (seed.identifiers ?? []).map((i) => ({ ...i })),
+  );
+  // A custom relationship keeps its own words, shown in place of the select.
+  let relationships = $state<PlanRelationship[]>(
+    (seed.relationships ?? []).map((r) => ({ ...r })),
   );
 
   let submitting = $state(false);
@@ -123,6 +138,9 @@
     ownerOrgId = rebased(was.owner_org_id ?? "", ownerOrgId, latest.owner_org_id ?? "");
     ownerOrgName = rebased(was.owner_org_name ?? "", ownerOrgName, latest.owner_org_name ?? "");
     parentRef = rebased(was.parent_ref ?? "", parentRef, latest.parent_ref ?? "");
+    leadRef = rebased(was.lead_ref ?? "", leadRef, latest.lead_ref ?? "");
+    startDate = rebased(was.start_date ?? "", startDate, latest.start_date ?? "");
+    targetDate = rebased(was.target_date ?? "", targetDate, latest.target_date ?? "");
     inLanguage = rebased(was.in_language ?? "", inLanguage, latest.in_language ?? "");
     // Chosen back to what it was is not an edit; "—" chosen over a custom status is one.
     const custom = typeof was.status === "object" && was.status !== null;
@@ -137,6 +155,7 @@
     sameAs = rebased(shown.sameAs, sameAs, now.sameAs);
     shown = now;
     identifiers = rebased(filledIn(was.identifiers ?? []), filledIn(identifiers), latest.identifiers ?? []).map((i) => ({ ...i }));
+    relationships = rebased(linked(was.relationships ?? []), linked(relationships), latest.relationships ?? []).map((r) => ({ ...r }));
     backing = latest;
   }
 
@@ -159,6 +178,14 @@
     edited();
   }
 
+  function addRelationship() {
+    relationships = [...relationships, { relation: "RelatedTo", plan_id: "" }];
+  }
+  function removeRelationship(i: number) {
+    relationships = relationships.filter((_, idx) => idx !== i);
+    edited();
+  }
+
   // A list the operator did not touch is sent as it was: joining and splitting would break a value with a comma.
   function editedList(text: string, was: string, value: string[] | undefined) {
     return text === was ? (value ?? []) : splitList(text);
@@ -170,7 +197,7 @@
   }
 
   // Assemble the wire `Plan`. The service replaces the stored plan with it, so it starts from the loaded plan and
-  // only the fields this form edits are overwritten (goals, dates, phase, lead and relationships among the rest).
+  // only the fields this form edits are overwritten (goals, which have their own page, and phase among the rest).
   function build(): Plan {
     const record: Plan = {
       ...($state.snapshot(backing) as Plan),
@@ -181,6 +208,9 @@
     record.owner_org_id = editedText(ownerOrgId, record.owner_org_id);
     record.owner_org_name = editedText(ownerOrgName, record.owner_org_name);
     record.parent_ref = editedText(parentRef, record.parent_ref);
+    record.lead_ref = editedText(leadRef, record.lead_ref);
+    record.start_date = editedText(startDate, record.start_date);
+    record.target_date = editedText(targetDate, record.target_date);
     // A custom status shows as empty, so a control nobody used keeps it.
     record.status = !statusChosen
       ? (record.status ?? null)
@@ -197,7 +227,24 @@
     record.tags = editedList(tags, shown.tags, record.tags);
     record.same_as = editedList(sameAs, shown.sameAs, record.same_as);
     record.identifiers = filledIn(identifiers);
+    record.relationships = linked(relationships);
     return record;
+  }
+
+  /** The relationships as they are sent: rows that name no plan are left out. */
+  function linked(rows: PlanRelationship[]): PlanRelationship[] {
+    return ($state.snapshot(rows) as PlanRelationship[])
+      .map((r) => ({ ...r, plan_id: r.plan_id.trim() }))
+      .filter((r) => r.plan_id.length > 0);
+  }
+
+  /** The label of a date that was changed to something the service refuses, or null. */
+  function badDate(): string | null {
+    if (startDate !== (backing.start_date ?? "") && !planDate(startDate))
+      return t("c.PlanForm.start");
+    if (targetDate !== (backing.target_date ?? "") && !planDate(targetDate))
+      return t("c.PlanForm.target");
+    return null;
   }
 
   /** The identifiers as they are sent: values trimmed, and rows nobody filled in left out. */
@@ -214,6 +261,11 @@
     error = null;
     if (name.trim().length === 0) {
       error = t("form.titleRequired");
+      return;
+    }
+    const wrong = badDate();
+    if (wrong !== null) {
+      error = t("c.PlanForm.date_bad", { field: wrong });
       return;
     }
     submitting = true;
@@ -320,6 +372,26 @@
   </div>
   <div class="row">
     <label>
+      {t("c.PlanForm.start")}<input
+        type="text"
+        bind:value={startDate}
+        aria-describedby="plan-form-dates"
+      />
+    </label>
+    <label>
+      {t("c.PlanForm.target")}<input
+        type="text"
+        bind:value={targetDate}
+        aria-describedby="plan-form-dates"
+      />
+    </label>
+  </div>
+  <small id="plan-form-dates">{t("c.PlanForm.date_hint")}</small>
+  <label>
+    {t("c.PlanForm.lead")}<input type="text" bind:value={leadRef} />
+  </label>
+  <div class="row">
+    <label>
       {t("form.agencyId")}<input
         type="text"
         bind:value={ownerOrgId}
@@ -384,6 +456,35 @@
     {/each}
     <button type="button" onclick={addIdentifier}>
       {t("form.addIdentifier")}
+    </button>
+  </fieldset>
+
+  <fieldset class="stack">
+    <legend>{t("c.PlanForm.relationships")}</legend>
+    {#each relationships as link, i (i)}
+      <div class="row">
+        {#if typeof link.relation === "string"}
+          <select bind:value={link.relation} aria-label={t("c.PlanForm.relation")}>
+            {#each ALL_RELATION_KINDS as relation (String(relation))}
+              <option value={relation as RelationKind}>{enumLabel("relation", relation)}</option>
+            {/each}
+          </select>
+        {:else}
+          <span>{link.relation.Custom}</span>
+        {/if}
+        <input
+          type="text"
+          bind:value={link.plan_id}
+          aria-label={t("c.PlanForm.relation_plan")}
+          placeholder={t("c.PlanForm.relation_plan")}
+        />
+        <button type="button" onclick={() => removeRelationship(i)}>
+          {t("form.remove")}
+        </button>
+      </div>
+    {/each}
+    <button type="button" onclick={addRelationship}>
+      {t("c.PlanForm.add_relation")}
     </button>
   </fieldset>
 

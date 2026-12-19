@@ -524,7 +524,7 @@ choice against them.
    is the loaded plan with only the edited fields replaced; a list or optional field whose text was not changed is sent as it was (a
    value may hold a comma or spaces; the name and identifier values are still trimmed); custom statuses and identifier schemes are kept. **Built today:** `name`, `kind`, `status`,
    `code`, `parent_ref`, `owner_org_id`, `owner_org_name`, `alternate_names`, `keywords`, `tags`, `same_as`,
-   `in_language` and identifiers; there is no editor yet for goals, dates, `lead_ref` or relationships (AU-32). The edit page sends the plan's `ETag` as `If-Match` (RE-43; a service that sends none is written to as before). On an HTTP `409` or `412` from `/plans/[pid]/edit`, the form reads the latest plan, gives every field the operator did not edit its newer value (`rebased`, `src/lib/rebase.ts`, RE-34), keeps every edit, and says so, so the operator can save again without reloading. If the plan cannot be read again, the form keeps its edits and its old tag. Leaving while a save is on its way asks first, by a link, the command palette or the language picker; the form's own move after the save does not, unless something was typed before its answer came: staying then goes on from the saved plan, and saving again changes that plan. A save that ends after the operator left does not move them (RE-48).
+   `in_language`, `lead_ref`, `start_date`, `target_date`, identifiers and relationships (AU-32). A date that was changed must be a year, a month or a day (`src/lib/plan-date.ts`, as the service checks it); a custom relationship keeps its own words. Goals are edited on their own page (`/plans/[pid]/goals`). The edit page sends the plan's `ETag` as `If-Match` (RE-43; a service that sends none is written to as before). On an HTTP `409` or `412` from `/plans/[pid]/edit`, the form reads the latest plan, gives every field the operator did not edit its newer value (`rebased`, `src/lib/rebase.ts`, RE-34), keeps every edit, and says so, so the operator can save again without reloading. If the plan cannot be read again, the form keeps its edits and its old tag. Leaving while a save is on its way asks first, by a link, the command palette or the language picker; the form's own move after the save does not, unless something was typed before its answer came: staying then goes on from the saved plan, and saving again changes that plan. A save that ends after the operator left does not move them (RE-48).
    The full design edits: `name` (required),
    `alternate_names`, `code` (owner-scoped), `owner_org_id` (**org
    picker** into the organization entity), `owner_org_name`, `lead_ref`
@@ -653,8 +653,8 @@ On any page under `/plans/[pid]` the layout shows the plan's **handling mark**
 the plan is not there for the reader (404, 403: a plan above the reader's
 clearance is 404). Any other failed lookup shows "Handling mark: could not be
 checked", never no banner, because no banner reads as unmarked (CQ-19). `PlanForm` builds a `Plan` from the
-inputs (comma lists split, blanks nulled, goals / identifiers /
-relationships as editable rows (not built, AU-32); empty rows dropped on submit; a seeded
+inputs (comma lists split, blanks nulled, identifiers and
+relationships as editable rows; empty rows dropped on submit; a seeded
 `Custom` enum shows as "—" and is kept unless another value is chosen; `kind` is an optional select,
 `owner_org_id` / `lead_ref` / `parent_ref` are raw pid text inputs, not
 typeahead pickers — §16 open question). The project-management views
@@ -1078,7 +1078,7 @@ links are **never** a match signal (entity spec §1).
   `/plans/merge` (FE-1, above). **Not built** on any of these: a
   server-round-trip search box, recent activity, a MatchBreakdown
   visual, a per-plan audit timeline, and the child-plan roll-up — see §9.
-- [x] `PlanForm` component (goals / identifiers / relationships editors;
+- [x] `PlanForm` component (identifiers and relationships editors; goals have their own page;
   `kind` optional select). `owner_org_id` / `lead_ref` / `parent_ref`
   are plain pid text inputs, not typeahead pickers (§16 open question,
   still open).

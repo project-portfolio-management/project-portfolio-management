@@ -5268,9 +5268,17 @@ code as read.
   escalations, the versions and log of processes and the versions of frameworks refused every update, so `…/pseudonymise?apply=true` and
   `…/erase?apply=true` answered `409` and changed nothing; the preview did not say so. Done 2026-12-19: migration `20261219000131`
   lets an erasure replace the reference and nothing else, and a test fails for the next guard that does not know of it.
+- [x] **AU-120 (S, service) — An erasure did not reach a person named inside a document** (found by the review of AU-117). The lead of a
+  plan and the person of each step of a process are in JSON, which neither the export nor the erasure searched. Done 2026-12-19: both do, and
+  the guard on a process's versions lets only that reference change. Copies of a plan kept elsewhere are still not searched; the export says so.
+- [ ] **AU-121 (S, service) — A person recorded again after an erasure may not be erasable a second time** (found by the review of AU-117;
+  read, not run). The pseudonym is stable, so a table that allows one row for each person (a watch, a timesheet week, a responsibility)
+  can refuse the second replacement: `409`, nothing changed, and the preview does not say so. **Acceptance:** a test erases a person twice;
+  the preview names what would collide; decided which of the two rows stays.
 - [ ] **AU-118 (S, service) — How the new derived reads behave with much data** (found by the reviews of OF-4 and OF-8; read, not
   measured). `GET /api/approval-waits` filters `approval_requests` by `status` and `decided_at`, which have no index, and
-  `GET /api/milestone-slips` checks linked milestones one at a time. No test sets a time zone other than UTC at the edge of a month.
+  `GET /api/milestone-slips` checks linked milestones one at a time. A delete of a plan looks for links by `plan_dependencies.successor_pid`, which has no
+  index of its own, the second time under the plan's lock. No test sets a time zone other than UTC at the edge of a month.
   **Acceptance:** `EXPLAIN` on a realistic number of rows decides the index; the statement count does not grow with the milestones; a
   month's edge is tested in another zone.
 - [ ] **AU-119 (S, service) — Take axa 0.26**, with the `axa-test` and `authentication-verifier` that go with it, as they cannot be bumped alone

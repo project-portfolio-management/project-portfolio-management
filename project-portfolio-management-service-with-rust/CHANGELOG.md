@@ -9,6 +9,11 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Fixed — an erasure and an export reach a person named inside a document (AU-120, 2026-12-19)
+
+- `GET /api/admin/subjects/{subject}`, `…/pseudonymise` and `…/erase` cover the `lead_ref` of a plan and the `person_ref` of each step of a
+  process's versions, deleted plans included. A preview counts them. Repeat earlier erasures: the same request finds what is left.
+
 ### Added — a hidden relation can be removed (AU-115, 2026-12-19)
 
 - `GET /api/plans/{pid}/tasks/{t_pid}/relations` lists `hidden_relations` (`pid`, `kind`, `direction`) beside their number, `hidden`.

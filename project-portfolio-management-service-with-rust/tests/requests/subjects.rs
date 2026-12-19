@@ -349,6 +349,12 @@ async fn a_person_is_erased_from_every_append_only_record() {
             ("framework_versions", "created_by", "name = 'changed'"),
             ("process_execution_logs", "actor", "event = 'step_failed'"),
             ("process_versions", "created_by", "version = 9"),
+            ("process_versions", "created_by", "steps = '[]'"),
+            (
+                "process_versions",
+                "created_by",
+                "steps = REPLACE(steps::text, 'Sign', 'Pay')::json",
+            ),
         ];
         sqlx::raw_sql(sqlx::AssertSqlSafe(format!(
             "INSERT INTO escalation_events (pid, escalation_pid, event, level, actor)
@@ -358,7 +364,9 @@ async fn a_person_is_erased_from_every_append_only_record() {
              INSERT INTO process_execution_logs (pid, execution_pid, event, actor)
                  VALUES (gen_random_uuid(), gen_random_uuid(), 'execution_started', '{ADA}');
              INSERT INTO process_versions (pid, process_pid, version, steps, created_by)
-                 VALUES (gen_random_uuid(), gen_random_uuid(), 1, '[]', '{ADA}');"
+                 VALUES (gen_random_uuid(), gen_random_uuid(), 1,
+                         '[{{\"kind\":\"approve\",\"person_ref\":\"person:{ADA}\",\"title\":\"Sign\"}},
+                           {{\"kind\":\"notify\",\"person_ref\":\"person:{BOB}\",\"title\":\"Tell\"}}]', '{ADA}');"
         )))
         .execute(db)
         .await
@@ -405,6 +413,59 @@ async fn a_person_is_erased_from_every_append_only_record() {
                 "document_versions_guard".to_string()
             )]
         );
+    })
+    .await;
+}
+
+/// A person named inside a document, as a plan's lead or in a step of a process, is exported and erased too (AU-120).
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (DB_URL); run with `cargo test -- --ignored`"]
+async fn a_person_named_inside_a_document_is_exported_and_erased() {
+    super::isolate_search_index();
+    request::<App, _, _>(|request, ctx| async move {
+        let db = project_portfolio_management::db::pool(&ctx);
+        let made = request
+            .post("/api/plans")
+            .json(&json!({ "kind": "Project", "name": "Led", "lead_ref": format!("person:{ADA}") }))
+            .await;
+        made.assert_status_ok();
+        let plan = made.json::<Value>()["pid"].as_str().unwrap().to_string();
+        let steps = json!([
+            { "kind": "approve", "person_ref": format!("worker:{ADA}"), "title": "Sign" },
+            { "kind": "notify", "person_ref": format!("person:{BOB}"), "title": "Tell" },
+        ]);
+        sqlx::query("INSERT INTO process_versions (pid, process_pid, version, steps) VALUES (gen_random_uuid(), gen_random_uuid(), 1, $1)")
+            .bind(&steps)
+            .execute(db)
+            .await
+            .expect("a process");
+
+        let export: Value = request.get(&format!("/api/admin/subjects/{ADA}")).await.json();
+        let rows = |table: &str, column: &str| {
+            let found = export["tables"].as_array().unwrap().iter();
+            found.clone().find(|t| t["table"] == table && t["column"] == column).map(|t| t["rows"].clone())
+        };
+        assert_eq!(rows("plans", "data"), Some(json!([{ "pid": plan, "name": "Led", "lead_ref": format!("person:{ADA}") }])));
+        let step = rows("process_versions", "steps").expect("the step");
+        assert_eq!((step.as_array().unwrap().len(), &step[0]["step"], &step[0]["title"]), (1, &json!(1), &json!("Sign")));
+
+        let url = format!("/api/admin/subjects/{ADA}/pseudonymise");
+        let preview: Value = request.post(&url).await.json();
+        let done: Value = request.post(&format!("{url}?apply=true")).await.json();
+        assert_eq!(done["changed"], preview["changed"], "the preview counted the same");
+        let pseudonym = done["pseudonym"].as_str().unwrap();
+        let read: Value = request.get(&format!("/api/plans/{plan}")).await.json();
+        assert_eq!(read["lead_ref"], json!(format!("person:{pseudonym}")));
+        let stored: Value = sqlx::query_scalar("SELECT steps FROM process_versions").fetch_one(db).await.unwrap();
+        let mut expected = steps;
+        expected[0]["person_ref"] = json!(format!("worker:{pseudonym}"));
+        assert_eq!(stored, expected, "only the one reference changed");
+        // The plan's digests cover the new text, so the integrity check does not report the erasure.
+        let report: Value = request.get("/api/compliance/records/verify?limit=1000").await.json();
+        assert_eq!((&report["intact"], &report["sha3_intact"]), (&report["records"], &report["records"]), "{report}");
+        let again: Value = request.get(&format!("/api/admin/subjects/{ADA}")).await.json();
+        assert_eq!(again["total_rows"], 0, "{again}");
     })
     .await;
 }

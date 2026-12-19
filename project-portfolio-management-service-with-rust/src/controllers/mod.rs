@@ -810,6 +810,7 @@ pub mod schedule_health;
 pub mod schedule_risk;
 pub mod sinks;
 pub mod start_control;
+mod subject_documents;
 pub mod subjects;
 pub mod task_bulk;
 pub mod task_get;

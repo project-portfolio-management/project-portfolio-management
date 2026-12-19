@@ -137,6 +137,17 @@ async fn export(
             "table": "plan_access_settings", "column": "members", "rows": rows, "truncated": truncated,
         }));
     }
+    for (table, column, mut rows) in
+        super::subject_documents::export(&ctx, &lower_forms, EXPORT_ROWS_PER_TABLE + 1).await?
+    {
+        let most = usize::try_from(EXPORT_ROWS_PER_TABLE).unwrap_or(1000);
+        let truncated = rows.len() > most;
+        rows.truncate(most);
+        total += i64::try_from(rows.len()).unwrap_or(0);
+        tables.push(serde_json::json!({
+            "table": table, "column": column, "rows": rows, "truncated": truncated,
+        }));
+    }
     AuditModel::record_on(
         crate::db::pool(&ctx),
         Uuid::nil(),
@@ -155,7 +166,7 @@ async fn export(
 }
 
 /// Plain-language statement of what a subject search and export do not cover, returned with every result so absence is not read as proof of no data.
-const NOT_COVERED: &str = "Names or e-mail addresses typed into free text (titles, comments, documents), the content of uploaded files, the snapshot JSON of audit rows, notification destinations (listed above under notification_sinks), request logs (which record the path of every call, this one included) and backups are not searched. Credential and digest fields are left out of the export.";
+const NOT_COVERED: &str = "Names or e-mail addresses typed into free text (titles, comments, documents), the content of uploaded files, the snapshot JSON of audit rows, copies of a plan kept elsewhere (by a merge, a held import row or a change request), notification destinations (listed above under notification_sinks), request logs (which record the path of every call, this one included) and backups are not searched. Credential and digest fields are left out of the export.";
 
 /// Query parameters for the erasure endpoint.
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
@@ -167,7 +178,7 @@ pub(crate) struct ApplyParams {
 
 /// What a stored form of the reference becomes, keeping its shape: `person:<id>` becomes
 /// `person:<pseudonym>`, a bare subject becomes the bare pseudonym.
-fn replacement_for(form: &str, pseudo: Uuid) -> String {
+pub(super) fn replacement_for(form: &str, pseudo: Uuid) -> String {
     for prefix in ["person:", "worker:"] {
         if form.starts_with(prefix) {
             return format!("{prefix}{pseudo}");
@@ -395,6 +406,21 @@ async fn erase_under(
         changed.push(serde_json::json!({
             "table": "plan_access_settings", "column": "members", "rows": member_hits,
         }));
+    }
+    let lower: Vec<String> = forms.iter().map(|f| f.to_ascii_lowercase()).collect();
+    let (led, stepped) = if apply {
+        super::subject_documents::replace(&mut tx, &lower, replacement).await?
+    } else {
+        super::subject_documents::count(&mut tx, &lower).await?
+    };
+    for (table, column, rows) in [
+        ("plans", "data", led),
+        ("process_versions", "steps", stepped),
+    ] {
+        if rows > 0 {
+            total += rows;
+            changed.push(serde_json::json!({ "table": table, "column": column, "rows": rows }));
+        }
     }
     if apply {
         // Under delete the random reference is written nowhere outside the records it replaced, not even here.

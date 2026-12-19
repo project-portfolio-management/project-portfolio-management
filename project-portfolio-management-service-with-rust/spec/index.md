@@ -1880,7 +1880,10 @@ applies the deployment's `PROJECT_PORTFOLIO_MANAGEMENT_ERASURE_POLICY`: `pseudon
 pseudonym of `.../pseudonymise`) or `delete`: the rows that exist only for the person (`subjects::OWN_ROWS`) are deleted
 and every other reference, the audit trail's actor included, becomes a random version-8 UUID that is neither returned
 nor recorded, so the records are no longer known to be one person's. Shared records and audit rows are never deleted.
-Any other value answers `503` and changes nothing. `.../pseudonymise` keeps its fixed policy. The export routes are
+Any other value answers `503` and changes nothing. `.../pseudonymise` keeps its fixed policy. Both also replace the
+person inside two stored documents, the lead in a plan's `data` (with new integrity digests) and the `person_ref` of each step in
+`process_versions.steps` (AU-120), and an export lists them; a process that names an erased person then asks nobody, so it needs a
+new version. Copies of a plan kept by a merge, a held import row or a change request are not searched, and the export says so. The export routes are
 named for no one law (§12.2a of the root spec maps each law's right to them).
 
 ## Printed documents and scripts (WW-1.9, a stated limit)

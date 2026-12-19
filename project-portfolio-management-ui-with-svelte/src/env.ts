@@ -20,6 +20,7 @@ export const variables = defineEnvVars({
   OIDC_IDLE_MINUTES: { schema: (input) => input ?? "" },
   OIDC_SESSION_STORE: { schema: (input) => input ?? "" },
   REDIS_URL: { schema: (input) => input ?? "" },
+  PPM_DEPLOYMENT_ID: { schema: (input) => input ?? "" },
   OIDC_END_SESSION: { schema: (input) => input ?? "" },
   // Cross-app bridges (see src/lib/bridge.ts): where the sibling apps live. Blank means no link.
   CONTACTS_APP_URL: { schema: (input) => input ?? "" },

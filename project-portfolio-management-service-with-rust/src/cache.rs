@@ -1,7 +1,9 @@
 //! The response cache's store: Redis where a deployment names one, shared by every replica, and memory otherwise.
 //!
 //! Production requires Redis ([`Cache::from_env`]). A value is stored as JSON. Every entry has an expiry, so a failed
-//! write only costs a recomputed answer. [`crate::response_cache`] says what is cached and when it stops being valid.
+//! write only costs a recomputed answer. In Redis every key begins with `ppm:` and the deployment's name (SA-21), so two
+//! deployments that are given one Redis by mistake never read each other's answers.
+//! [`crate::response_cache`] says what is cached and when it stops being valid.
 
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, OnceLock, PoisonError};
@@ -19,15 +21,27 @@ const MEMORY_ENTRIES: usize = 4096;
 pub enum Cache {
     /// In this process only.
     Memory(Mutex<HashMap<String, (Instant, String)>>),
-    /// In Redis.
-    Redis(redis::aio::ConnectionManager),
+    /// In Redis, each key behind the deployment's prefix ([`prefix`]).
+    Redis {
+        /// The connection, made again when it is lost.
+        manager: redis::aio::ConnectionManager,
+        /// What every key begins with.
+        prefix: String,
+    },
+}
+
+/// What every key in Redis begins with: `ppm:<deployment>:`, and `ppm::` where the deployment has no name, which only
+/// development allows and no name can equal.
+#[must_use]
+pub fn prefix(deployment: Option<&str>) -> String {
+    format!("ppm:{}:", deployment.unwrap_or_default())
 }
 
 impl std::fmt::Debug for Cache {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.write_str(match self {
             Self::Memory(_) => "Cache::Memory",
-            Self::Redis(_) => "Cache::Redis",
+            Self::Redis { .. } => "Cache::Redis",
         })
     }
 }
@@ -45,23 +59,32 @@ impl Cache {
     ///
     /// # Errors
     ///
-    /// When such an environment has no URL, or the URL is malformed. An unreachable Redis is not an error here:
+    /// When such an environment has no URL, the URL is malformed, or the deployment's name is missing or malformed
+    /// ([`crate::deployment_id::resolve`]). An unreachable Redis is not an error here:
     /// the connection is retried, and `/_health/ready` reports it.
     pub fn from_env(environment: &Environment) -> Result<Self> {
+        let name = std::env::var(crate::deployment_id::DEPLOYMENT_ID_ENV).ok();
+        let name = crate::deployment_id::resolve(environment, name.as_deref())
+            .map_err(|refusal| Error::string(&refusal))?;
         Self::from_url(
             environment,
             std::env::var("PROJECT_PORTFOLIO_MANAGEMENT_REDIS_URL")
                 .ok()
                 .as_deref(),
+            name.as_deref(),
         )
     }
 
-    /// [`Cache::from_env`] with the setting's value given, so a test need not change the process's environment.
+    /// [`Cache::from_env`] with the settings' values given, so a test need not change the process's environment.
     ///
     /// # Errors
     ///
     /// As [`Cache::from_env`].
-    pub fn from_url(environment: &Environment, url: Option<&str>) -> Result<Self> {
+    pub fn from_url(
+        environment: &Environment,
+        url: Option<&str>,
+        deployment: Option<&str>,
+    ) -> Result<Self> {
         let url = url.filter(|u| !u.trim().is_empty());
         match url {
             Some(url) => {
@@ -76,7 +99,10 @@ impl Cache {
                         .set_response_timeout(Some(Duration::from_secs(1))),
                 )
                 .map_err(Error::wrap)?;
-                Ok(Self::Redis(manager))
+                Ok(Self::Redis {
+                    manager,
+                    prefix: prefix(deployment),
+                })
             }
             None if crate::app::opts_out_of_guards(environment) => Ok(Self::memory()),
             None => Err(Error::string(
@@ -112,7 +138,11 @@ impl Cache {
                     None => None,
                 }
             }
-            Self::Redis(manager) => manager.clone().get(key).await.map_err(Error::wrap)?,
+            Self::Redis { manager, prefix } => manager
+                .clone()
+                .get(format!("{prefix}{key}"))
+                .await
+                .map_err(Error::wrap)?,
         };
         text.map(|t| serde_json::from_str(&t).map_err(Error::from))
             .transpose()
@@ -143,9 +173,9 @@ impl Cache {
                 entries.insert(key.to_string(), (now + expiry, text));
                 Ok(())
             }
-            Self::Redis(manager) => manager
+            Self::Redis { manager, prefix } => manager
                 .clone()
-                .set_ex(key, text, expiry.as_secs().max(1))
+                .set_ex(format!("{prefix}{key}"), text, expiry.as_secs().max(1))
                 .await
                 .map_err(Error::wrap),
         }
@@ -159,7 +189,7 @@ impl Cache {
     pub async fn ping(&self) -> Result<()> {
         match self {
             Self::Memory(_) => Ok(()),
-            Self::Redis(manager) => redis::cmd("PING")
+            Self::Redis { manager, .. } => redis::cmd("PING")
                 .query_async::<String>(&mut manager.clone())
                 .await
                 .map(|_| ())
@@ -176,15 +206,16 @@ mod tests {
     async fn the_setting_chooses_redis_and_an_unreachable_one_fails_each_call_cleanly() {
         let production = Environment::Production;
         // No URL: refused in production, a memory cache where the guards are off.
-        assert!(Cache::from_url(&production, None).is_err());
-        assert!(Cache::from_url(&production, Some("  ")).is_err());
-        let test = Cache::from_url(&Environment::Test, None).unwrap();
+        assert!(Cache::from_url(&production, None, None).is_err());
+        assert!(Cache::from_url(&production, Some("  "), None).is_err());
+        let test = Cache::from_url(&Environment::Test, None, None).unwrap();
         assert_eq!(format!("{test:?}"), "Cache::Memory");
         // A malformed URL is refused at boot.
-        assert!(Cache::from_url(&production, Some("not a url")).is_err());
+        assert!(Cache::from_url(&production, Some("not a url"), None).is_err());
 
         // A well-formed URL that nothing answers: built lazily, and each call is an error, not a hang or a panic.
-        let redis = Cache::from_url(&production, Some("redis://127.0.0.1:1/0")).unwrap();
+        let redis =
+            Cache::from_url(&production, Some("redis://127.0.0.1:1/0"), Some("acme")).unwrap();
         assert_eq!(format!("{redis:?}"), "Cache::Redis");
         assert!(redis.get::<String>("k").await.is_err());
         assert!(
@@ -194,6 +225,35 @@ mod tests {
                 .is_err()
         );
         assert!(redis.ping().await.is_err());
+    }
+
+    #[test]
+    fn every_deployment_has_a_prefix_of_its_own() {
+        assert_eq!(prefix(Some("acme-example")), "ppm:acme-example:");
+        // A development service without a name shares no prefix with any name, as a name is never empty.
+        assert_eq!(prefix(None), "ppm::");
+        assert!(!crate::deployment_id::is_valid(""));
+        // No prefix begins another, so no deployment's key can be one of another's.
+        assert!(!prefix(Some("acme-example")).starts_with(&prefix(Some("acme"))));
+    }
+
+    /// Against a real Redis: `PPM_TEST_REDIS=redis://127.0.0.1:6379/0 cargo test --lib cache:: -- --ignored`.
+    #[tokio::test]
+    #[ignore = "requires Redis (PPM_TEST_REDIS)"]
+    async fn two_deployments_on_one_redis_do_not_read_each_other() {
+        let url = std::env::var("PPM_TEST_REDIS").expect("PPM_TEST_REDIS");
+        let named =
+            |name| Cache::from_url(&Environment::Production, Some(&url), Some(name)).unwrap();
+        let (a, b) = (named("acme"), named("acme-example"));
+        let key = uuid::Uuid::new_v4().to_string();
+        a.insert_with_expiry(&key, &"of a".to_string(), Duration::from_secs(30))
+            .await
+            .unwrap();
+        assert_eq!(
+            a.get::<String>(&key).await.unwrap().as_deref(),
+            Some("of a")
+        );
+        assert_eq!(b.get::<String>(&key).await.unwrap(), None);
     }
 
     #[tokio::test]
@@ -250,7 +310,10 @@ mod tests {
                 .set_connection_timeout(Some(Duration::from_millis(100))),
         )
         .unwrap();
-        let cache = Cache::Redis(manager);
+        let cache = Cache::Redis {
+            manager,
+            prefix: prefix(None),
+        };
         assert!(cache.ping().await.is_err());
         assert!(cache.get::<String>("a").await.is_err());
     }

@@ -215,6 +215,8 @@ services:
     environment:
       PROJECT_PORTFOLIO_MANAGEMENT_API_URL: http://api:1241
       AUTH_API_URL: ${AUTH_API_URL:-http://api:1241}
+      # Part of every key, where sessions are in Redis (SA-21).
+      PPM_DEPLOYMENT_ID: ${PPM_DEPLOYMENT_ID:-}
     ports:
       - "${PPM_BIND_ADDR:-127.0.0.1}:3000:3000"
     healthcheck:

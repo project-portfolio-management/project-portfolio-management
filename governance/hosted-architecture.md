@@ -47,7 +47,7 @@ flowchart LR
 
 | Claim | What the software does | What the supplier must state |
 |---|---|---|
-| One customer per deployment | No table has a tenant column (`no_table_has_a_tenant_column`, SA-R1); a production start needs `PROJECT_PORTFOLIO_MANAGEMENT_DEPLOYMENT_ID` (SA-R13, in part) | That no database, file store, Redis, search index or backup is shared between customers (neither the service's cache keys nor the interface's session keys are separated by deployment): ‹supplier› |
+| One customer per deployment | No table has a tenant column (`no_table_has_a_tenant_column`, SA-R1); a production start needs `PROJECT_PORTFOLIO_MANAGEMENT_DEPLOYMENT_ID` (SA-R13) | That no database, file store, Redis, search index or backup is shared between customers (keys in Redis begin with the deployment's name, the interface's session keys only when its `PPM_DEPLOYMENT_ID` is set; that keeps mistakes apart, not a holder of the Redis password): ‹supplier› |
 | Every copy in the UK | Nothing: the software does not know where it runs. Every outbound host is a setting ([Outbound hosts](../operations/deployment.md), SA-R2) | The region of each box above, including backups and the disaster-recovery copy: ‹supplier› |
 | Encrypted in transit and at rest | TLS at the edge, HSTS; backups can be encrypted. Some internal links are plain text by default (telemetry, and Redis in the Compose stack): [who encrypts what](../operations/deployment.md) lists them (SA-R9) | Which layer encrypts storage and backups, and who holds the keys: ‹supplier› |
 | Support access is approved | Break-glass for private plans, audited (a customer-approved support grant is not built, SA-R4) | The [support-access procedure](support-access-procedure.md), filled in |

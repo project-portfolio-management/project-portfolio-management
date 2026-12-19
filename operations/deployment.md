@@ -208,6 +208,10 @@ the database, and from then on a service with another name refuses that database
 anything in it: the message begins `refusing to start:` and gives both names. Nothing can tell apart two deployments
 that were given the same name, so keep a list of the names in use. A restored copy keeps the name of the original.
 
+The name is also part of every key the service writes to Redis (`ppm:<name>:…`), and of every key of the operator interface's session store when
+its own `PPM_DEPLOYMENT_ID` is set. Two deployments given one Redis by mistake then read nothing of each other, but a Redis user of one
+can still read the keys of the other: give each deployment a Redis of its own, or a user that may touch only `ppm:<name>:*`.
+
 ### Give a deployment another name
 
 The rename is for a customer who is called something else now, or a first start under a wrong name. Do not use it to
@@ -223,7 +227,8 @@ make a refusal go away: first make sure that `DB_URL` is the database you mean.
    ```
 
    It prints `deployment renamed: acme-example -> acme-group` and leaves an audit row. A wrong `old:` changes nothing.
-3. Start `api`. One that still has the old name is refused.
+3. Start `api`. One that still has the old name is refused. Start the operator interface again too: if its sessions are in Redis, everyone signs in
+   again, and the sessions under the old name are yours to delete ([upgrade notes](upgrade-and-migration.md#keys-in-redis-carry-the-deployments-name-sa-21)).
 
 ## Outbound hosts
 

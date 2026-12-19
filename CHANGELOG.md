@@ -18,6 +18,9 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 19 December
 
+- **Two deployments on one Redis no longer share anything (SA-21).** Each should have its own, and nothing stopped two from being given the same: both wrote the same keys, so one could answer from the other's cache. Every key of the service now begins with
+  the deployment's name, and so does every session of the operator interface once its `PPM_DEPLOYMENT_ID` is set, which signs everyone out once ([upgrade notes](operations/upgrade-and-migration.md#keys-in-redis-carry-the-deployments-name-sa-21)). Not done: the interface only
+  warns when it is unset, and the service's test against a real Redis was run by hand, not in CI.
 - **A SIEM can collect the audit trail (SA-8).** `GET /api/auditor/feed` gives every audit row after the last one the collector holds, to a read-only token with the new attribute `audit=feed`; [the guide](operations/audit-feed.md) has the JSON schema and an example
   collector. No row is passed over: ids are given out before transactions commit, so a page stops before an id that may still be filled. Rates and costs are withheld as in the trail. The audit row of a redelivered webhook now holds the target's host, not its whole
   address, which some chat services treat as a secret; older rows keep it. Not done: it was not tried with a real SIEM, there is no push, syslog or CEF, and the example collector was run by hand, not in CI.

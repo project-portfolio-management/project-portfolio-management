@@ -167,6 +167,19 @@ down file.
 3. **`postgres`, `api` and `ui` now have CPU and memory limits** ([the deployment guide](deployment.md#first-start)). Set your own first
    if yours use more: look with `podman stats`.
 
+## Keys in Redis carry the deployment's name (SA-21)
+
+The service puts its `DEPLOYMENT_ID` into every key it writes to Redis. Nothing has to be moved: cached answers live 30 seconds and the old keys
+expire by themselves. While replicas of the old and the new version run side by side, a change made through one can be missing from an
+answer cached by the other for up to those 30 seconds.
+
+Where the operator interface keeps its sessions in Redis (`OIDC_SESSION_STORE=redis`), give it `PPM_DEPLOYMENT_ID` too, in the same form. Everyone
+signs in again once, so choose the moment, and change every replica together. In Compose the interface takes the name from the same
+`.env` as the service, so with sessions in Redis this happens at the next `up`. The old sessions stay in Redis, tokens included, until
+they end (`OIDC_SESSION_HOURS`), and signing out no longer removes them: delete the keys `ppm:sess:*` once the change is made. The keys of a name
+you leave are `ppm:<name>:sess:*`. Without the setting its keys stay as they were. If your Redis user is limited
+to some keys, `ppm:*` still covers all of them.
+
 ## Upgrading to axa 0.26
 
 The release that moves the service from axa 0.25.0 to 0.26.1 renames no setting and changes no route.

@@ -16,7 +16,7 @@ use axum::{extract::Request, extract::State, http::Method, middleware::Next, res
 use uuid::Uuid;
 
 /// Cache key of the current epoch; changing it orphans every entry written under the old one.
-const EPOCH_KEY: &str = "ppm:epoch";
+const EPOCH_KEY: &str = "epoch";
 /// How long an entry lives even if nothing is written.
 pub const TTL: Duration = Duration::from_secs(30);
 
@@ -43,10 +43,10 @@ pub async fn bump(ctx: &AppContext) {
         .await;
 }
 
-/// The key for `what` asked by `caller` (their token subject, or `anonymous`).
+/// The key, behind the deployment's prefix ([`crate::cache::prefix`]), for `what` asked by `caller` (their token subject, or `anonymous`).
 #[must_use]
 pub fn key(epoch: &str, caller: Option<&str>, what: &str) -> String {
-    format!("ppm:r:{epoch}:{}:{what}", caller.unwrap_or("anonymous"))
+    format!("r:{epoch}:{}:{what}", caller.unwrap_or("anonymous"))
 }
 
 /// Caller scope string for response-cache keys: binds the subject AND visibility-affecting

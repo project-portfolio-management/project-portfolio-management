@@ -9,6 +9,12 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Changed — sessions in Redis carry the deployment's name (SA-21, 2026-12-19)
+
+- With `PPM_DEPLOYMENT_ID` set, every key of the session store is `ppm:<name>:…`, so a session of one deployment is none in another that was given the
+  same Redis. Setting it signs everyone out once. Without it the keys are as before and the server warns; a name of another form stops the store.
+- Not done: the name is not required, and it is not compared with the service's.
+
 ### Fixed — the deployment moves page says when costs are withheld (SA-5, 2026-12-19)
 
 - The service no longer sends the knock-on cost to a reader without finance access. The page shows how many tasks move and says that the

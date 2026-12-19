@@ -1,7 +1,6 @@
 # Supplier assurance for a managed, hosted deployment (proposed 2026-11-20)
 
-> **Status: proposed. SA-1 is built, and SA-21 in part (the name is required in production); the rest of SA-2 to
-> SA-21 is not built.** Tasks are in [`tasks.md`](../tasks.md). The decisions
+> **Status: proposed. What is built says so under its rule; the rest is not.** Tasks are in [`tasks.md`](../tasks.md). The decisions
 > SA-D1, SA-D3 and SA-D4 belong to the owner; SA-D2 is decided (OIDC only). The first buyer in view is NHS Wales, so the names here are NHS Wales names, but
 > every software requirement applies to any deployment.
 
@@ -81,7 +80,10 @@ Each requirement states what is already true, checked against the code on 2026-1
   2026-12-19). Limits: a
   database that existed before this check is named by the first start after the upgrade, so that start trusts its
   configuration. The operator should check that start by hand. The check also cannot catch two deployments given the
-  same name. The deployment guide should state that names are unique per supplier.
+  same name. The deployment guide states that names are unique per supplier.
+  6. **In Redis (built 2026-12-19, SA-21).** Every key the service writes is `ppm:<name>:…`, and every key of the operator interface's session
+     store too when its `PPM_DEPLOYMENT_ID` is set, so two deployments given one Redis by mistake read nothing of each other. The interface
+     only warns when the name is unset. This keeps mistakes apart, not an attacker: whoever holds one Redis password can read every key in it.
 - **SA-R2 — Data stays where it is put.** The service makes no outbound transfer of its own (§12.3). Every outbound target
   is set by the operator: webhooks, the WPM bridge, the email relay, the event relay, the virus-scan hook and the OIDC
   issuer. Strict mode (NFR-21, `sinks.rs`) holds operator targets to public `https` addresses. It does not hold them to a

@@ -529,6 +529,39 @@ acrossReplicas("replicas over a fake Redis", async () => {
   };
 });
 
+describe("two deployments on one Redis (SA-21)", () => {
+  it("know nothing of each other's sessions, sign-ins or refreshes", async () => {
+    const fake = await fakeRedis();
+    const client = new RedisClient({ url: `redis://127.0.0.1:${fake.port}` });
+    const now = () => fake.clock.now;
+    const [a, b, unnamed] = ["acme", "acme-example", ""].map(
+      (name) => new RedisSessionStore(client, now, name),
+    );
+    const s = await a.createSession({
+      accessToken: "at",
+      sessionSeconds: 3600,
+      claims,
+    });
+    expect(await a.get(s.id)).not.toBeNull();
+    expect(await b.get(s.id)).toBeNull();
+    expect(await unnamed.get(s.id)).toBeNull();
+    expect(await b.save({ ...s, revision: 1 }, 0)).toBe(false);
+    expect(await b.deleteIfUnchanged(s.id, 0)).toBe(false);
+    // Each has a turn of its own to refresh.
+    const turn = await a.lockRefresh(s.id);
+    expect(turn).not.toBeNull();
+    expect(await a.lockRefresh(s.id)).toBeNull();
+    expect(await b.lockRefresh(s.id)).not.toBeNull();
+    await b.delete(s.id);
+    expect(await a.get(s.id)).not.toBeNull();
+    expect(await client.command("GET", `ppm:acme:sess:${s.id}`)).toContain(
+      "at",
+    );
+    client.close();
+    fake.close();
+  });
+});
+
 describe("the Redis store, details", () => {
   it("lets another replica refresh once the lock of one that died lapses", async () => {
     const fake = await fakeRedis();

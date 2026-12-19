@@ -585,6 +585,10 @@ choice against them.
     ends the session after a failure, only if the session still holds the generation it started from; a session signed out
     meanwhile stays ended.
 
+    **A name in every key (SA-21).** With `PPM_DEPLOYMENT_ID` set, every key of the Redis store begins with `ppm:<name>:`, so a session, a sign-in
+    under way or a refresh lock of one deployment is none in another on the same Redis. Unset, the keys are as before and the server warns;
+    a name that the service would refuse stops the store.
+
     **An outage is not a refusal (PR-10).** Only the provider's refusal of a refresh (a `4xx` other than `408` and `429`), or having no
     refresh token, ends the session. When the provider or the session store cannot answer for now, or takes more than 2 seconds, the old
     token is used while it works. After that, or when the store cannot say whose session it is, the proxy answers `503` with the code

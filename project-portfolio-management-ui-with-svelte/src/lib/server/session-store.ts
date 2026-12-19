@@ -100,14 +100,21 @@ export class MemorySessionStore implements SessionStore {
 
 /** Writes to Redis for "used" at most this often per session (the idle timeout is not that fine). */
 const TOUCH_EVERY_MS = 10_000;
-const KEY = {
-  session: "ppm:sess:",
-  seen: "ppm:seen:",
-  tx: "ppm:tx:",
-  idle: "ppm:idle:",
-  rate: "ppm:txrate:",
-  refresh: "ppm:refresh:",
-} as const;
+/**
+ * The store's keys. With the deployment's name every one begins with it (SA-21), so a session of one deployment is
+ * none in another that was given the same Redis. Without a name they are as they were before there was one.
+ */
+const keys = (deployment: string) => {
+  const prefix = deployment ? `ppm:${deployment}:` : "ppm:";
+  return {
+    session: `${prefix}sess:`,
+    seen: `${prefix}seen:`,
+    tx: `${prefix}tx:`,
+    idle: `${prefix}idle:`,
+    rate: `${prefix}txrate:`,
+    refresh: `${prefix}refresh:`,
+  } as const;
+};
 
 /**
  * How much of it must be left when the refresh token is spent. The provider has 10 s of these
@@ -161,12 +168,16 @@ function parse<T>(raw: string): T | null {
 
 /** Sessions in Redis. */
 export class RedisSessionStore implements SessionStore {
+  private readonly key: ReturnType<typeof keys>;
   private idleMs = 0;
 
   constructor(
     private readonly redis: Pick<RedisClient, "command">,
     private readonly now: () => number = Date.now,
-  ) {}
+    deployment = "",
+  ) {
+    this.key = keys(deployment);
+  }
 
   setIdleSeconds(seconds: number): void {
     this.idleMs = Math.max(0, seconds) * 1000;
@@ -178,7 +189,7 @@ export class RedisSessionStore implements SessionStore {
   ): Promise<void> {
     if (!TOKEN.test(state)) throw new Error("not a login state");
     const minute = Math.floor(this.now() / 60_000);
-    const rateKey = KEY.rate + minute;
+    const rateKey = this.key.rate + minute;
     const n = await this.redis.command("INCR", rateKey);
     if (n === 1) {
       await this.redis.command("EXPIRE", rateKey, 120);
@@ -192,7 +203,7 @@ export class RedisSessionStore implements SessionStore {
     const full: LoginTransaction = { ...tx, expiresAt: this.now() + TX_TTL_MS };
     await this.redis.command(
       "SET",
-      KEY.tx + state,
+      this.key.tx + state,
       JSON.stringify(full),
       "EX",
       Math.ceil(TX_TTL_MS / 1000),
@@ -202,7 +213,7 @@ export class RedisSessionStore implements SessionStore {
   async takeTransaction(state: string): Promise<LoginTransaction | null> {
     if (!TOKEN.test(state)) return null;
     // GETDEL is atomic: two callbacks racing on one state cannot both win.
-    const raw = await this.redis.command("GETDEL", KEY.tx + state);
+    const raw = await this.redis.command("GETDEL", this.key.tx + state);
     if (typeof raw !== "string") return null;
     const tx = parse<LoginTransaction>(raw);
     return tx && tx.expiresAt > this.now() ? tx : null;
@@ -212,7 +223,7 @@ export class RedisSessionStore implements SessionStore {
     const session = buildSession(p, this.now());
     await this.redis.command(
       "SET",
-      KEY.session + session.id,
+      this.key.session + session.id,
       JSON.stringify(session),
       "EX",
       p.sessionSeconds,
@@ -225,7 +236,7 @@ export class RedisSessionStore implements SessionStore {
 
   async get(id: string | null | undefined): Promise<OidcSession | null> {
     if (!id || !TOKEN.test(id)) return null;
-    const raw = await this.redis.command("GET", KEY.session + id);
+    const raw = await this.redis.command("GET", this.key.session + id);
     if (typeof raw !== "string") return null;
     const s = parse<OidcSession>(raw);
     if (
@@ -252,10 +263,10 @@ export class RedisSessionStore implements SessionStore {
       }
       return null;
     }
-    // Activity metadata lives in its own key (`ppm:seen:<id>`) so an idle touch never
-    // overwrites refreshed tokens in `ppm:sess:<id>` (PR-5).
+    // Activity metadata lives in its own key (`seen`) so an idle touch never
+    // overwrites refreshed tokens in the session's (PR-5).
     // Without it nobody can say whether the session sat idle, and an idle one is ended: so a failure is not swallowed.
-    const seenRaw = await this.redis.command("GET", KEY.seen + id);
+    const seenRaw = await this.redis.command("GET", this.key.seen + id);
     if (typeof seenRaw === "string") {
       const seen = Number(seenRaw);
       if (Number.isFinite(seen) && seen > s.lastSeenAt) s.lastSeenAt = seen;
@@ -264,7 +275,7 @@ export class RedisSessionStore implements SessionStore {
     if (this.idleMs > 0 && t - s.lastSeenAt >= this.idleMs) {
       try {
         await this.delete(id);
-        await this.redis.command("SET", KEY.idle + id, "1", "EX", 3600);
+        await this.redis.command("SET", this.key.idle + id, "1", "EX", 3600);
       } catch (e) {
         console.error(`session idle eviction failed: ${(e as Error).message}`);
       }
@@ -276,7 +287,7 @@ export class RedisSessionStore implements SessionStore {
       try {
         await this.redis.command(
           "SET",
-          KEY.seen + id,
+          this.key.seen + id,
           String(t),
           "EX",
           ttlSeconds,
@@ -298,7 +309,7 @@ export class RedisSessionStore implements SessionStore {
       "EVAL",
       SCRIPT.save,
       1,
-      KEY.session + session.id,
+      this.key.session + session.id,
       JSON.stringify(session),
       overRevision,
     );
@@ -311,17 +322,17 @@ export class RedisSessionStore implements SessionStore {
       "EVAL",
       SCRIPT.deleteIfUnchanged,
       1,
-      KEY.session + id,
+      this.key.session + id,
       revision,
     );
     if (done !== 1) return false;
-    await this.redis.command("DEL", KEY.seen + id);
+    await this.redis.command("DEL", this.key.seen + id);
     return true;
   }
 
   async lockRefresh(id: string): Promise<RefreshLock | null> {
     if (!TOKEN.test(id)) throw new Error("not a session id");
-    const key = KEY.refresh + id;
+    const key = this.key.refresh + id;
     const holder = randomToken(16);
     // Counted from before the command is sent: Redis starts later, so it never lapses sooner than this says.
     const spendBy = this.now() + REFRESH_LOCK_MS - SPEND_NEEDS_MS;
@@ -355,15 +366,16 @@ export class RedisSessionStore implements SessionStore {
 
   async delete(id: string | null | undefined): Promise<void> {
     if (!id || !TOKEN.test(id)) return;
-    await this.redis.command("DEL", KEY.session + id);
-    await this.redis.command("DEL", KEY.seen + id);
+    await this.redis.command("DEL", this.key.session + id);
+    await this.redis.command("DEL", this.key.seen + id);
   }
 
   async endedIdle(id: string | null | undefined): Promise<boolean> {
     if (!id || !TOKEN.test(id)) return false;
     try {
       return (
-        typeof (await this.redis.command("GETDEL", KEY.idle + id)) === "string"
+        typeof (await this.redis.command("GETDEL", this.key.idle + id)) ===
+        "string"
       );
     } catch {
       return false;

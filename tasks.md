@@ -4102,7 +4102,7 @@ give a supplier evidence for the obligations SA-O1 to SA-O9, which no commit can
   in the breach notice; Cyber Essentials Plus is the Moderate level and ISO/IEC 27001 the High; WIGTK timing is the
   buyer's; the 2018 terms refuse any third-party processor unless the contract consents). Not read: version 4 (2023) of
   the NHS Wales services terms.
-- [ ] **SA-21 (M) — One customer, one database (SA-R13).** `PROJECT_PORTFOLIO_MANAGEMENT_DEPLOYMENT_ID`, a new
+- [x] **SA-21 (M) — One customer, one database (SA-R13).** Done 2026-12-19 with the keys in Redis. `PROJECT_PORTFOLIO_MANAGEMENT_DEPLOYMENT_ID`, a new
   migration adding the one-row `deployment` table, and a check at start before migrations, jobs and routes: write the name on
   first start, refuse to start on a mismatch (naming both values, never the password), refuse in production when the
   setting is unset. A `deployment_rename` operator task with an audit row. Database tests for first start, match,
@@ -4112,9 +4112,9 @@ give a supplier evidence for the obligations SA-O1 to SA-O9, which no commit can
   `task deployment_rename` (`src/tasks/deployment_rename.rs`, registered in `App::register_tasks`). **Verified 2026-12-12**
   on PostgreSQL 19: `tests/deployment_identity.rs` covers first start, match, mismatch, rename (with audit rows) and,
   new, concurrent first starts (two names race: exactly one binds and the other is refused naming both; the same name
-  twice: both start, one row). Unset in production is the unit test in `src/deployment_id.rs`. Still open
-  (`compose.yaml` lost its default name in PR-4): the cache and session keys in Redis are not prefixed with
-  the deployment id, so the documents require one Redis per customer (SA-13) rather than the software enforcing it.
+  twice: both start, one row). Unset in production is the unit test in `src/deployment_id.rs`. `compose.yaml` lost its default name
+  in PR-4. **2026-12-19:** every key in Redis begins with the name: the service's in `src/cache.rs`, the operator interface's sessions with its own
+  `PPM_DEPLOYMENT_ID`. Not done: the interface only warns when the name is unset, and CI does not run the service's test against a real Redis, so the documents require one Redis per customer (SA-13) rather than the software enforcing it.
 
 ## Mobile devices (MD-n, [spec/mobile-apps.md](spec/mobile-apps.md) MA-8), proposed 2026-11-23
 

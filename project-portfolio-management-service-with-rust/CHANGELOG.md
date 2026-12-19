@@ -9,6 +9,12 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Changed — keys in Redis carry the deployment's name (SA-21, 2026-12-19)
+
+- Every key is `ppm:<DEPLOYMENT_ID>:…` (`ppm::…` in development without a name), so two deployments given one Redis read nothing of each other.
+  Before, both wrote one `ppm:epoch` and shared cached answers for a plan whose id and reader were the same. Old keys expire by themselves.
+- Not done: CI does not run the test that uses a real Redis (`cache::tests::two_deployments_on_one_redis_do_not_read_each_other`); it was run by hand.
+
 ### Added — an audit feed for a SIEM (SA-8, 2026-12-19)
 
 - `GET /api/auditor/feed?after=&limit=`: every audit row after an id, oldest first, at most 1,000 a page, with `next_after` to keep. It needs

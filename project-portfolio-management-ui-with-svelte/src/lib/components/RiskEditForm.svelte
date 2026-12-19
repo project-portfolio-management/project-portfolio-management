@@ -5,6 +5,7 @@
   catalogue's sentences, never the service's text.
 -->
 <script lang="ts">
+  import { tick } from "svelte";
   import { errorText } from "#lib/error-text.js";
   import { t } from "#lib/i18n.svelte.js";
   import { enumLabel } from "#lib/enum-labels.js";
@@ -45,12 +46,16 @@
   let olderError = $state<string | null>(null);
   let olderBusy = $state(false);
   let historySeq = 0;
+  let historyHeading = $state<HTMLElement | null>(null);
+  // Only another risk reads the history again: a refresh of the page gives this one as a new object.
+  const riskPid = $derived(risk.pid);
   async function loadHistory() {
     const seq = ++historySeq;
     historyError = null;
+    older = null;
     olderError = null;
     try {
-      const res = await ppm.riskScores(pid, risk.pid);
+      const res = await ppm.riskScores(pid, riskPid);
       if (seq === historySeq) {
         history = res.scores;
         older = res.older;
@@ -72,13 +77,17 @@
     olderBusy = true;
     olderError = null;
     try {
-      const res = await ppm.riskScores(pid, risk.pid, older);
+      const res = await ppm.riskScores(pid, riskPid, older);
       // A save has read the history again meanwhile: these rows belong to the one before it.
       if (seq !== historySeq) return;
       history = [...res.scores, ...history];
       older = res.older;
+      notice = t("p.risk_edit.history_older_shown");
+      // The last page takes the button away, and the focus with it.
+      await tick();
+      if (older === null && document.activeElement === document.body) historyHeading?.focus();
     } catch (err) {
-      if (seq === historySeq) olderError = errorText(err, "p.risk_edit.could_not_load_history");
+      if (seq === historySeq) olderError = errorText(err, "p.risk_edit.could_not_load_older");
     } finally {
       olderBusy = false;
     }
@@ -156,7 +165,7 @@
     <h4>{t("p.risk_edit.history_h")}</h4>
     <p class="banner error small" role="alert">{historyError}</p>
   {:else if history.length > 0}
-    <h4>{t("p.risk_edit.history_h")}</h4>
+    <h4 bind:this={historyHeading} tabindex="-1">{t("p.risk_edit.history_h")}</h4>
     {#if olderError}<p class="banner error small" role="alert">{olderError}</p>{/if}
     {#if older !== null}
       <button class="button small" type="button" aria-disabled={olderBusy} onclick={loadOlder}>{t("p.risk_edit.history_older")}</button>

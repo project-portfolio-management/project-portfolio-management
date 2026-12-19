@@ -7259,6 +7259,10 @@ export const PAGES_DE: Record<PageKey, string> = {
   "p.risk_edit.close": "Formular schließen",
   "p.risk_edit.f_reason": "Warum sich die Bewertung geändert hat (optional)",
   "p.risk_edit.history_older": "Ältere Bewertungen anzeigen",
+  "p.risk_edit.history_older_shown":
+    "Ältere Bewertungen wurden am Anfang der Liste hinzugefügt.",
+  "p.risk_edit.could_not_load_older":
+    "Die älteren Bewertungen konnten nicht geladen werden.",
   "p.risk_edit.history_h": "Bewertungsverlauf",
   "p.risk_edit.history_row":
     "{date}: Wahrscheinlichkeit {probability} × Auswirkung {impact} = {score}.",

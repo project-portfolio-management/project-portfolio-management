@@ -7269,6 +7269,10 @@ export const PAGES_RU: Record<PageKey, string> &
   "p.risk_edit.close": "Закрыть форму",
   "p.risk_edit.f_reason": "Почему изменилась оценка (необязательно)",
   "p.risk_edit.history_older": "Показать более ранние оценки",
+  "p.risk_edit.history_older_shown":
+    "Более ранние оценки добавлены в начало списка.",
+  "p.risk_edit.could_not_load_older":
+    "Не удалось загрузить более ранние оценки.",
   "p.risk_edit.history_h": "История оценок",
   "p.risk_edit.history_row":
     "{date}: вероятность {probability} × влияние {impact} = {score}.",

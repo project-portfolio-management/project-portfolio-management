@@ -7026,6 +7026,8 @@ export const PAGES_JA: Record<PageKey, string> = {
   "p.risk_edit.close": "フォームを閉じる",
   "p.risk_edit.f_reason": "スコアを変えた理由（任意）",
   "p.risk_edit.history_older": "以前のスコアを表示",
+  "p.risk_edit.history_older_shown": "以前のスコアを一覧の先頭に追加しました。",
+  "p.risk_edit.could_not_load_older": "以前のスコアを読み込めませんでした。",
   "p.risk_edit.history_h": "スコアの履歴",
   "p.risk_edit.history_row":
     "{date}：可能性 {probability} × 影響 {impact} = {score}。",

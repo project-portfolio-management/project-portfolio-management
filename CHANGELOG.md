@@ -31,7 +31,8 @@ It is pre-1.0; the first release cut from the root release workflow is
   plans beneath it. The moment of a closeout is now taken from the database's clock, after the wait for its lock, as that of a phase move is; closeouts completed before keep the service's clock.
 - **The whole history of a risk's score can be read (PR-8).** `GET /api/plans/{pid}/risks/{risk_pid}/scores` gave the 500 most recent entries and no sign of the rest. It pages like every list: `limit`, a signed `cursor`, the older
   entries behind the `Link` header, and `truncated`. The risk form has a button for them, and one page that cannot be read leaves the rows already shown. The test that calls every list now calls this one too. The new button's
-  words in the other languages are machine-written. Not tested with more than two entries against a real database, nor with a screen reader.
+  words in the other languages are machine-written. The entries are in the order they were written, also when two edits waited for each other. When the last older page is shown the focus goes to the heading, and a message says that rows were
+  added; a refresh of the page no longer folds the list up. Like every list it is read at most 10,000 entries deep. Not tested with more than two entries against a real database, nor with a screen reader.
 - **The browser test against the real service covers a risk and a private plan (PR-8).** CI's `ui-real` job also changes a risk's score with a reason and reads both back after a reload, and checks that a person outside a private
   plan is refused the plan, its risks and their history, and does not find it by searching. That person asks the service itself and not through the pages, as the demonstration has one person to sign in as. Run on this computer against the
   service, its seed data and the built UI, without the containers; the job has not run them yet, and it does not block a merge.

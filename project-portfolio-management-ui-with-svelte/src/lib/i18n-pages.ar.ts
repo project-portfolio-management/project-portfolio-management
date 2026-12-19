@@ -6785,6 +6785,8 @@ export const PAGES_AR: Record<PageKey, string> = {
   "p.risk_edit.close": "إغلاق النموذج",
   "p.risk_edit.f_reason": "سبب تغيّر الدرجة (اختياري)",
   "p.risk_edit.history_older": "عرض الدرجات الأقدم",
+  "p.risk_edit.history_older_shown": "أُضيفت درجات أقدم في بداية القائمة.",
+  "p.risk_edit.could_not_load_older": "تعذر تحميل الدرجات الأقدم.",
   "p.risk_edit.history_h": "سجل الدرجات",
   "p.risk_edit.history_row":
     "{date}: الاحتمال {probability} × الأثر {impact} = {score}.",

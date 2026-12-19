@@ -7132,6 +7132,9 @@ export const PAGES_CY: Record<PageKey, string> = {
   "p.risk_edit.close": "Cau'r ffurflen",
   "p.risk_edit.f_reason": "Pam y newidiodd y sgôr (dewisol)",
   "p.risk_edit.history_older": "Dangos sgoriau hŷn",
+  "p.risk_edit.history_older_shown":
+    "Ychwanegwyd sgoriau hŷn ar ddechrau'r rhestr.",
+  "p.risk_edit.could_not_load_older": "Methwyd llwytho'r sgoriau hŷn.",
   "p.risk_edit.history_h": "Hanes y sgôr",
   "p.risk_edit.history_row":
     "{date}: tebygolrwydd {probability} × effaith {impact} = {score}.",

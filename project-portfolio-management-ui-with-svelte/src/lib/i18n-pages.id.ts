@@ -7126,6 +7126,10 @@ export const PAGES_ID: Record<PageKey, string> = {
   "p.risk_edit.close": "Tutup formulir",
   "p.risk_edit.f_reason": "Mengapa skor berubah (opsional)",
   "p.risk_edit.history_older": "Tampilkan skor yang lebih lama",
+  "p.risk_edit.history_older_shown":
+    "Skor yang lebih lama ditambahkan di awal daftar.",
+  "p.risk_edit.could_not_load_older":
+    "Tidak dapat memuat skor yang lebih lama.",
   "p.risk_edit.history_h": "Riwayat skor",
   "p.risk_edit.history_row":
     "{date}: kemungkinan {probability} × dampak {impact} = {score}.",

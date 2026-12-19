@@ -170,6 +170,16 @@ test("a person outside a private plan cannot read it (PR-8)", async ({
   // First that the person is let in at all: without this, a token the service refuses would pass for a hidden plan.
   for (const path of paths)
     expect((await request.get(path, { headers })).status(), path).toBe(200);
+  const found = async () => {
+    const listed = await request.get(
+      `${api}/api/plans/search?q=${encodeURIComponent(name)}`,
+      { headers },
+    );
+    expect(listed.status()).toBe(200);
+    return listed.text();
+  };
+  // The search index follows the write a moment later.
+  await expect.poll(found).toContain(plan);
   const closed = await page.request.put(`/api/proxy/api/plans/${plan}/access`, {
     headers: { "accepts-version": "1.0", origin: new URL(page.url()).origin },
     data: { private: true, members: [] },
@@ -177,12 +187,7 @@ test("a person outside a private plan cannot read it (PR-8)", async ({
   expect(closed.status(), await closed.text()).toBe(200);
   for (const path of paths)
     expect((await request.get(path, { headers })).status(), path).toBe(404);
-  const listed = await request.get(
-    `${api}/api/plans/search?q=${encodeURIComponent(name)}`,
-    { headers },
-  );
-  expect(listed.status()).toBe(200);
-  expect(await listed.text()).not.toContain(plan);
+  expect(await found()).not.toContain(plan);
   // The person who closed it still reads it, and its risk, on the page.
   await page.goto(`/en-001/plans/${plan}/governance`);
   await expect(page.getByText("Hidden").first()).toBeVisible();

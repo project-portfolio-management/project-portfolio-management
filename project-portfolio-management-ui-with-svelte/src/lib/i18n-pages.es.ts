@@ -7226,6 +7226,10 @@ export const PAGES_ES: Record<PageKey, string> = {
   "p.risk_edit.close": "Cerrar el formulario",
   "p.risk_edit.f_reason": "Por qué cambió la puntuación (opcional)",
   "p.risk_edit.history_older": "Mostrar puntuaciones anteriores",
+  "p.risk_edit.history_older_shown":
+    "Se añadieron puntuaciones anteriores al principio de la lista.",
+  "p.risk_edit.could_not_load_older":
+    "No se pudieron cargar las puntuaciones anteriores.",
   "p.risk_edit.history_h": "Historial de la puntuación",
   "p.risk_edit.history_row":
     "{date}: probabilidad {probability} × impacto {impact} = {score}.",

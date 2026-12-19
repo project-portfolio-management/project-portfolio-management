@@ -6972,6 +6972,9 @@ export const PAGES_EN = {
   "p.risk_edit.close": "Close the form",
   "p.risk_edit.f_reason": "Why the score changed (optional)",
   "p.risk_edit.history_older": "Show older scores",
+  "p.risk_edit.history_older_shown":
+    "Older scores were added at the start of the list.",
+  "p.risk_edit.could_not_load_older": "Could not load the older scores.",
   "p.risk_edit.history_h": "Score history",
   "p.risk_edit.history_row":
     "{date}: likelihood {probability} × impact {impact} = {score}.",

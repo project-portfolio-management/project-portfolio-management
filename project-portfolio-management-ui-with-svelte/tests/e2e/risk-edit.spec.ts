@@ -288,13 +288,20 @@ test("older scores are read when asked for, and a page that fails keeps the rows
   const more = form.getByRole("button", { name: "Show older scores" });
   await more.click();
   await expect(form.getByRole("alert")).toHaveText(
-    "Could not load the score history.",
+    "Could not load the older scores.",
   );
   await expect(form.getByRole("listitem")).toHaveText([/= 4\./]);
   fail = false;
   await more.click();
   await expect(form.getByRole("listitem")).toHaveText([/= 2\./, /= 4\./]);
   await expect(more).toHaveCount(0);
+  await expect(form.getByRole("status")).toHaveText(
+    "Older scores were added at the start of the list.",
+  );
+  // The button that had the focus is gone: the focus is not lost with it.
+  await expect(
+    form.getByRole("heading", { name: "Score history" }),
+  ).toBeFocused();
   await expect(form.getByRole("alert")).toHaveCount(0);
 });
 

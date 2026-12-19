@@ -6883,6 +6883,8 @@ export const PAGES_BN: Record<PageKey, string> = {
   "p.risk_edit.close": "ফর্ম বন্ধ করুন",
   "p.risk_edit.f_reason": "স্কোর কেন বদলেছে (ঐচ্ছিক)",
   "p.risk_edit.history_older": "পুরোনো স্কোর দেখান",
+  "p.risk_edit.history_older_shown": "তালিকার শুরুতে পুরোনো স্কোর যোগ করা হয়েছে।",
+  "p.risk_edit.could_not_load_older": "পুরোনো স্কোর লোড করা যায়নি।",
   "p.risk_edit.history_h": "স্কোরের ইতিহাস",
   "p.risk_edit.history_row":
     "{date}: সম্ভাবনা {probability} × প্রভাব {impact} = {score}।",

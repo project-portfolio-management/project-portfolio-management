@@ -6917,6 +6917,9 @@ export const PAGES_KO: Record<PageKey, string> = {
   "p.risk_edit.close": "양식 닫기",
   "p.risk_edit.f_reason": "점수가 바뀐 이유(선택)",
   "p.risk_edit.history_older": "이전 점수 보기",
+  "p.risk_edit.history_older_shown":
+    "이전 점수가 목록의 맨 앞에 추가되었습니다.",
+  "p.risk_edit.could_not_load_older": "이전 점수를 불러올 수 없습니다.",
   "p.risk_edit.history_h": "점수 이력",
   "p.risk_edit.history_row":
     "{date}: 가능성 {probability} × 영향 {impact} = {score}.",

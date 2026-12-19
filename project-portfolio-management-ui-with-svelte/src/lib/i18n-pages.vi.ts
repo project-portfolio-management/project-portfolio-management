@@ -7071,6 +7071,9 @@ export const PAGES_VI: Record<PageKey, string> = {
   "p.risk_edit.close": "Đóng biểu mẫu",
   "p.risk_edit.f_reason": "Vì sao điểm thay đổi (không bắt buộc)",
   "p.risk_edit.history_older": "Hiển thị các điểm cũ hơn",
+  "p.risk_edit.history_older_shown":
+    "Các điểm cũ hơn đã được thêm vào đầu danh sách.",
+  "p.risk_edit.could_not_load_older": "Không thể tải các điểm cũ hơn.",
   "p.risk_edit.history_h": "Lịch sử điểm",
   "p.risk_edit.history_row":
     "{date}: khả năng {probability} × tác động {impact} = {score}.",

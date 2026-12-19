@@ -1065,14 +1065,15 @@ async fn risk_scores(
     }
     let rows: Vec<ScoreRow> = sqlx::query_as(
         "SELECT probability, impact, score, recorded_at, actor, reason, backfilled
-         FROM risk_scores WHERE risk_pid = $1 ORDER BY recorded_at DESC, id DESC LIMIT $2 OFFSET $3",
+         FROM risk_scores WHERE risk_pid = $1 ORDER BY id DESC LIMIT $2 OFFSET $3",
     )
     .bind(risk.pid)
     .bind(i64::try_from(page.fetch()).unwrap_or(i64::MAX))
     .bind(i64::try_from(page.offset()).unwrap_or(i64::MAX))
     .fetch_all(crate::db::pool(&ctx))
     .await?;
-    // Read newest first, so that the pages go back in time; each page is shown oldest first.
+    // Read newest first, so that the pages go back in time; each page is shown oldest first. By `id`, as it is given while the
+    // risk is locked; `recorded_at` is when the edit began, before its wait for that lock.
     let (rows, truncated) = page.split(rows);
     let mut response = format::json(serde_json::json!({
         "risk_pid": risk.pid.to_string(),

@@ -527,6 +527,27 @@ async fn nobody_is_asked_about_what_was_deleted() {
             .unwrap();
         assert_eq!(asked, 2, "only the two made while the records were there");
 
+        // A decision made while its task is moved out of a plan that is being deleted: the plan the task is in now decides.
+        for (target, expected) in [(&kept, 200), (&gone, 404)] {
+            let from = text(&made("/api/plans", json!({ "name": "From" })).await["pid"]);
+            let moved = made(&format!("/api/plans/{from}/tasks"), json!({ "title": target })).await["pid"].clone();
+            let asked = made("/api/approvals", json!({ "subject_kind": "task", "subject_pid": moved, "approver_ref": approver })).await;
+            let decide = format!("/api/approvals/{}/decide", text(&asked["pid"]));
+            let decided = crate::onboarding_races::after_change(
+                &ctx,
+                "WITH task AS (UPDATE tasks SET plan_pid = title::uuid WHERE pid = $1::uuid)
+                 UPDATE plans SET deleted_at = now() WHERE pid = (SELECT plan_pid FROM tasks WHERE pid = $1::uuid)",
+                moved.as_str().unwrap(),
+                async {
+                    let answer = request.post(&decide).add_header(bk.clone(), bv.clone())
+                        .json(&json!({ "decision": "approved" })).await;
+                    answer.status_code().as_u16()
+                },
+            )
+            .await;
+            assert_eq!(decided, expected);
+        }
+
         // A decision made while the plan is being deleted waits for that, and then finds nothing to decide.
         let last = made(&format!("/api/plans/{kept}/tasks"), json!({ "title": "Last" })).await["pid"].clone();
         let asked = made("/api/approvals", json!({ "subject_kind": "task", "subject_pid": last, "approver_ref": approver })).await;

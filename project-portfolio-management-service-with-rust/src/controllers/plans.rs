@@ -752,7 +752,7 @@ async fn update(
     format::json(PlanRef::of(&updated))
 }
 
-/// A plan with live dependencies to or from tasks of other plans is not deleted from
+/// A plan that holds the work of other plans ([`super::cpm::linked_plans`]) is not deleted from
 /// under them: the dependants are named (those the caller may read) and counted.
 async fn refuse_if_linked(ctx: &AppContext, pid: uuid::Uuid, caller: &MaybeAuthUser) -> Result<()> {
     let (named, restricted) = super::cpm::external_dependants(ctx, pid, caller).await?;
@@ -762,7 +762,7 @@ async fn refuse_if_linked(ctx: &AppContext, pid: uuid::Uuid, caller: &MaybeAuthU
             axa::error::ErrorDetail::new(
                 "conflict",
                 format!(
-                    "other plans depend on this one through task links: {} plan(s) you can read{}{}; remove those links first",
+                    "other plans are linked to this one, or to its tasks: {} plan(s) you can read{}{}; remove those links first",
                     named.len(),
                     if named.is_empty() {
                         String::new()
@@ -817,7 +817,10 @@ async fn remove(
         &crate::auth::plan_resource_attrs(locked.stage.as_deref()),
     )
     .map_err(super::record_rejection)?;
-    if super::cpm::linked_elsewhere(&mut tx, locked.pid).await? {
+    if !super::cpm::linked_plans(tx.conn(), locked.pid)
+        .await?
+        .is_empty()
+    {
         tx.rollback().await?;
         refuse_if_linked(&ctx, locked.pid, &caller).await?;
         return Err(super::conflict(

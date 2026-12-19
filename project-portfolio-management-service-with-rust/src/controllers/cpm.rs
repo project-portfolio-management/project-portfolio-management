@@ -451,8 +451,7 @@ pub(crate) async fn readable_endpoints(
 }
 
 /// Hold the live plans among `pids`, or whose live tasks `pids` name, until the transaction ends, and return those of
-/// `pids` that are live. A delete of one of the plans waits for the transaction and then sees the link it made between tasks (one whose end is
-/// the plan itself does not stop a delete: AU-115); one
+/// `pids` that are live. A delete of one of the plans waits for the transaction and then sees the link it made; one
 /// already under way is waited for, and its plan is not returned (AU-111).
 pub(crate) async fn hold_endpoints(tx: &mut crate::db::Tx, pids: &[Uuid]) -> Result<HashSet<Uuid>> {
     // In one order, so that two links between the same plans do not wait for each other.
@@ -479,80 +478,53 @@ pub(crate) async fn hold_endpoints(tx: &mut crate::db::Tx, pids: &[Uuid]) -> Res
         .collect())
 }
 
-/// Whether a live task of another live plan is linked to a task of this plan: what [`external_dependants`] lists, read
-/// on the transaction that holds the plan.
-pub(crate) async fn linked_elsewhere(tx: &mut crate::db::Tx, plan_pid: Uuid) -> Result<bool> {
-    Ok(sqlx::query_scalar(
-        "WITH ends AS (
-             SELECT d.successor_pid AS pid FROM tasks t JOIN plan_dependencies d ON d.predecessor_pid = t.pid
-             WHERE t.plan_pid = $1 AND t.deleted_at IS NULL
-             UNION ALL
-             SELECT d.predecessor_pid FROM tasks t JOIN plan_dependencies d ON d.successor_pid = t.pid
-             WHERE t.plan_pid = $1 AND t.deleted_at IS NULL
+/// The other live plans whose work this plan holds: a dependency between the plans, or between any of their live tasks,
+/// and a `precedes` or `blocks` relation between live tasks (AU-115). The other kinds of relation constrain nothing.
+/// Run on the transaction that holds the plan, it is the last word on whether the plan may be deleted.
+pub(crate) async fn linked_plans<'c>(
+    db: impl sqlx::PgExecutor<'c>,
+    plan_pid: Uuid,
+) -> Result<Vec<(Uuid, String)>> {
+    Ok(sqlx::query_as(
+        "WITH own AS (
+             SELECT $1::uuid AS pid
+             UNION ALL SELECT pid FROM tasks WHERE plan_pid = $1 AND deleted_at IS NULL
+         ), ends AS (
+             SELECT d.successor_pid AS pid FROM own JOIN plan_dependencies d ON d.predecessor_pid = own.pid
+             UNION SELECT d.predecessor_pid FROM own JOIN plan_dependencies d ON d.successor_pid = own.pid
+             UNION SELECT r.to_task_pid FROM own JOIN task_relations r ON r.from_task_pid = own.pid
+                   WHERE r.deleted_at IS NULL AND r.kind IN ('precedes', 'blocks')
+             UNION SELECT r.from_task_pid FROM own JOIN task_relations r ON r.to_task_pid = own.pid
+                   WHERE r.deleted_at IS NULL AND r.kind IN ('precedes', 'blocks')
+         ), others AS (
+             SELECT pid FROM ends
+             UNION SELECT t.plan_pid FROM ends JOIN tasks t ON t.pid = ends.pid WHERE t.deleted_at IS NULL
          )
-         SELECT EXISTS (
-             SELECT 1 FROM ends JOIN tasks o ON o.pid = ends.pid JOIN plans p ON p.pid = o.plan_pid
-             WHERE o.plan_pid <> $1 AND o.deleted_at IS NULL AND p.deleted_at IS NULL
-         )",
+         SELECT p.pid, p.name FROM others JOIN plans p ON p.pid = others.pid
+         WHERE p.pid <> $1 AND p.deleted_at IS NULL
+         ORDER BY p.name, p.pid",
     )
     .bind(plan_pid)
-    .fetch_one(tx.conn())
+    .fetch_all(db)
     .await?)
 }
 
-/// The other plans whose tasks are linked to this plan's, for deciding whether it
-/// can be deleted: `(readable plans with their names, how many the caller may not read)`.
+/// [`linked_plans`] as the caller may know them: `(readable plans with their names, how many the caller may not read)`.
 pub(crate) async fn external_dependants(
     ctx: &AppContext,
     plan_pid: Uuid,
     caller: &MaybeAuthUser,
 ) -> Result<(Vec<(Uuid, String)>, usize)> {
-    let own: HashSet<Uuid> =
-        sqlx::query_scalar("SELECT pid FROM tasks WHERE plan_pid = $1 AND deleted_at IS NULL")
-            .bind(plan_pid)
-            .fetch_all(crate::db::pool(ctx))
-            .await?
-            .into_iter()
-            .collect();
-    if own.is_empty() {
-        return Ok((Vec::new(), 0));
-    }
-    let others: Vec<Uuid> = deps_touching(ctx, own.iter().copied().collect())
-        .await?
-        .into_iter()
-        .filter_map(|d| {
-            match (
-                own.contains(&d.predecessor_pid),
-                own.contains(&d.successor_pid),
-            ) {
-                (true, false) => Some(d.successor_pid),
-                (false, true) => Some(d.predecessor_pid),
-                _ => None,
-            }
-        })
-        .collect();
-    let other_plans: HashSet<Uuid> = sqlx::query_scalar(
-        "SELECT plan_pid FROM tasks WHERE pid = ANY($1) AND deleted_at IS NULL AND plan_pid <> $2",
-    )
-    .bind(others)
-    .bind(plan_pid)
-    .fetch_all(crate::db::pool(ctx))
-    .await?
-    .into_iter()
-    .collect();
-    let live: Vec<(Uuid, String)> =
-        sqlx::query_as("SELECT pid, name FROM plans WHERE pid = ANY($1) AND deleted_at IS NULL")
-            .bind(other_plans.into_iter().collect::<Vec<_>>())
-            .fetch_all(crate::db::pool(ctx))
-            .await?;
+    let live = linked_plans(crate::db::pool(ctx), plan_pid).await?;
     let pids: Vec<Uuid> = live.iter().map(|(p, _)| *p).collect();
     let readable = linkable_plans(ctx, caller, &pids).await;
+    let all = live.len();
     let named: Vec<(Uuid, String)> = live
-        .iter()
+        .into_iter()
         .filter(|(p, _)| readable.contains(p))
-        .cloned()
         .collect();
-    Ok((named, live.len() - readable.len().min(live.len())))
+    let restricted = all - named.len();
+    Ok((named, restricted))
 }
 
 /// Builds the 422 returned when the dependency graph is cyclic, naming the pids on or behind the cycle so the user can find and break it.

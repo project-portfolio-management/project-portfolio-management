@@ -5254,8 +5254,10 @@ code as read.
   target may be deleted after it was checked, and a move may carry a link out of a plan that is being deleted. **Acceptance:** the write waits
   for a delete, and is refused when the plan is gone, with a test.
   Done 2026-12-18. A task can still be moved out of a deleted plan, which the recovery in AU-64 needs; its links to tasks left there stay.
-- [ ] **AU-115 (S, service) — A link to a plan itself, or a `precedes` relation, does not stop a delete** (found by AU-111's review; read, not
+- [x] **AU-115 (S, service) — A link to a plan itself, or a `precedes` relation, does not stop a delete** (found by AU-111's review; read, not
   reproduced). Only links between tasks are looked for. **Acceptance:** decided in the specification, then built with a test.
+  Done 2026-12-19 (FR-44): a dependency on the plan itself, and a `precedes` or `blocks` relation, refuse the delete as a link between tasks
+  does; `related`, `duplicates` and `copied_from` do not. A task blocked by one in a plan deleted or merged before stays blocked until the relation is removed.
 - [x] **AU-116 (S, service) — An approval request on a deleted plan stays open.** Done 2026-12-19: an open request whose
   record or plan was deleted is left out of `GET /api/approvals` and cannot be decided, also when its task or risk is
   itself live, and none can be asked for there, also by a process or a document. Decided ones stay. Not done: a

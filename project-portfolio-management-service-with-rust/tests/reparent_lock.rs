@@ -671,3 +671,141 @@ async fn a_milestone_moved_twice_at_once_records_each_move_once() {
     })
     .await;
 }
+
+/// The `pid` of what a request makes.
+async fn made(request: &axa_test::TestServer, url: &str, body: Value) -> String {
+    let answer = request.post(url).json(&body).await;
+    answer.assert_status_ok();
+    answer.json::<Value>()["pid"].as_str().unwrap().to_string()
+}
+
+async fn new_plan(request: &axa_test::TestServer, name: &str) -> String {
+    made(
+        request,
+        "/api/plans",
+        json!({ "kind": "Project", "name": name }),
+    )
+    .await
+}
+
+async fn new_task(request: &axa_test::TestServer, plan: &str, due: &str) -> String {
+    let url = format!("/api/plans/{plan}/tasks");
+    made(request, &url, json!({ "title": "Work", "due_date": due })).await
+}
+
+/// A plan is not deleted while it holds another plan's work: through the plan itself, or a `precedes` or `blocks` relation
+/// between tasks, whichever end it is. A relation that constrains nothing does not stop it (AU-115).
+#[tokio::test]
+#[ignore = "requires PostgreSQL (DB_URL); run with `cargo test --test main reparent_lock:: -- --ignored`"]
+async fn a_plan_that_holds_anothers_work_is_not_deleted() {
+    axa_test::own_process!();
+    // SAFETY: `own_process!` runs this test alone in its process; nothing has read this variable yet.
+    unsafe { std::env::set_var("DB_MAX_CONNECTIONS", "8") };
+    request::<App, _, _>(|request, _ctx| async move {
+        let plan = async |name: &str| new_plan(&request, name).await;
+        let task = async |plan: &str, day: &str| new_task(&request, plan, day).await;
+        let made = async |url: String, body: Value| made(&request, &url, body).await;
+        let delete = async |plan: &str| request.delete(&format!("/api/plans/{plan}")).await;
+
+        let other = plan("Held by another").await;
+        let other_task = task(&other, "2026-11-20").await;
+        // The whole plan, and a task of it, as either end of a dependency.
+        for (mine_first, whole) in [(true, true), (false, true), (true, false), (false, false)] {
+            let mine = plan("Has a link").await;
+            let my_task = task(&mine, "2026-11-10").await;
+            let theirs = if whole { &other } else { &other_task };
+            let (first, second) = if mine_first {
+                (&mine, theirs)
+            } else {
+                (theirs, &mine)
+            };
+            let link = made(
+                "/api/dependencies".into(),
+                json!({ "predecessor_pid": first, "successor_pid": second }),
+            )
+            .await;
+            let refused = delete(&mine).await;
+            assert_eq!(
+                refused.status_code(),
+                409,
+                "mine first {mine_first}, whole {whole}"
+            );
+            assert!(
+                refused.text().contains("Held by another"),
+                "{}",
+                refused.text()
+            );
+            request
+                .delete(&format!("/api/dependencies/{link}"))
+                .await
+                .assert_status_ok();
+
+            // A relation between tasks, the same way round.
+            for (kind, holds) in [
+                ("precedes", mine_first),
+                ("blocks", true),
+                ("related", false),
+            ] {
+                if kind == "precedes" && !mine_first {
+                    continue; // the other task is due later, so it cannot come first
+                }
+                let (plan_of, from, to) = if mine_first {
+                    (&mine, &my_task, &other_task)
+                } else {
+                    (&other, &other_task, &my_task)
+                };
+                let url = format!("/api/plans/{plan_of}/tasks/{from}/relations");
+                let relation = made(url.clone(), json!({ "kind": kind, "to_task_pid": to })).await;
+                if holds {
+                    assert_eq!(
+                        delete(&mine).await.status_code(),
+                        409,
+                        "{kind}, mine first {mine_first}"
+                    );
+                    request
+                        .delete(&format!("{url}/{relation}"))
+                        .await
+                        .assert_status_ok();
+                }
+            }
+            // Only `related` is left.
+            delete(&mine).await.assert_status_ok();
+        }
+    })
+    .await;
+}
+
+/// A relation that is being made while the other plan is deleted finds it gone (AU-115).
+#[tokio::test]
+#[ignore = "requires PostgreSQL (DB_URL); run with `cargo test --test main reparent_lock:: -- --ignored`"]
+async fn a_relation_is_not_made_to_a_plan_being_deleted() {
+    axa_test::own_process!();
+    // SAFETY: `own_process!` runs this test alone in its process; nothing has read this variable yet.
+    unsafe { std::env::set_var("DB_MAX_CONNECTIONS", "8") };
+    request::<App, _, _>(|request, ctx| async move {
+        let mine = new_plan(&request, "Stays").await;
+        let gone = new_plan(&request, "Goes").await;
+        let from = new_task(&request, &mine, "2026-11-10").await;
+        let to = new_task(&request, &gone, "2026-11-20").await;
+        let status = crate::onboarding_races::after_change(
+            &ctx,
+            "UPDATE plans SET deleted_at = now() WHERE pid = $1::uuid",
+            &gone,
+            async {
+                request
+                    .post(&format!("/api/plans/{mine}/tasks/{from}/relations"))
+                    .json(&json!({ "kind": "blocks", "to_task_pid": to }))
+                    .await
+                    .status_code()
+                    .as_u16()
+            },
+        )
+        .await;
+        assert_eq!(status, 422);
+        request
+            .delete(&format!("/api/plans/{mine}"))
+            .await
+            .assert_status_ok();
+    })
+    .await;
+}

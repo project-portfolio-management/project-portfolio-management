@@ -294,6 +294,13 @@ async fn create_relation(
         ));
     }
     let mut tx = crate::db::begin(&ctx).await?;
+    // A delete of either plan waits for this, and then sees the relation; a plan deleted meanwhile takes none (AU-115).
+    let ends = [from, p.to_task_pid];
+    if super::cpm::hold_endpoints(&mut tx, &ends).await?.len() != ends.len() {
+        return Err(unprocessable(
+            "one of the two tasks was just deleted, or its plan was",
+        ));
+    }
     let row: task_relations::Model = sqlx::query_as(
         "INSERT INTO task_relations (pid, from_task_pid, to_task_pid, kind, deleted_at)
          VALUES ($1, $2, $3, $4, $5)

@@ -874,7 +874,10 @@ across currencies.
   `cross_plan`. The walk is bounded (8 other plans, 3000 tasks). A link
   to a plan the caller cannot read is omitted from the calculation and
   shown only as a restricted edge, with nothing about the far side.
-  A plan whose tasks are linked to another live plan's is not deleted (`409`, naming the plans the caller may read). A link holds
+  A plan that holds the work of another live plan is not deleted (`409`, naming the plans the caller may read): through a
+  dependency between the plans themselves or any of their live tasks, or through a `precedes` or `blocks` relation between live
+  tasks, whichever end is here. Either would change the other plan's dates, or leave its task blocked by one nobody can finish.
+  `related`, `duplicates` and `copied_from` constrain nothing and do not stop a delete (AU-115). A link or relation holds
   both plans while it is made, so a delete and a link at the same moment wait for each other (AU-111).
   A task is moved or copied only into a live plan, and a move acts on the task as it is when it has the plans: one moved or deleted
   meanwhile is refused (AU-114). A task can be moved out of a deleted plan; its links to tasks left there stay.

@@ -36,6 +36,8 @@ It is pre-1.0; the first release cut from the root release workflow is
 - **The browser test against the real service covers a risk and a private plan (PR-8).** CI's `ui-real` job also changes a risk's score with a reason and reads both back after a reload, and checks that a person outside a private
   plan is refused the plan, its risks and their history, and does not find it by searching. That person asks the service itself and not through the pages, as the demonstration has one person to sign in as. Run on this computer against the
   service, its seed data and the built UI, without the containers, before its search was also made to find the plan while it is still public; the job has not run them yet, and it does not block a merge.
+- **A plan that holds another plan's work is not deleted (AU-115).** Only links between tasks were looked for. A dependency on the plan itself, and a `precedes` or `blocks` relation between tasks of two plans, now refuse the delete too (`409`, naming the plans the
+  caller may read), so some deletes that went through are refused: remove the links first. The other kinds of relation do not stop a delete. A relation is no longer made to a task whose plan is being deleted. A merge still removes a plan that others are linked to (AU-113).
 - **A person can be erased who raised or moved an escalation, or wrote or ran a process or a framework (AU-117).** Four append-only records refused every change, so such an erasure answered `409` and changed nothing, though its preview
   succeeded. If an erasure was refused, ask again after the upgrade. An erasure replaces the reference in those records now and can change nothing else of them, and a test looks at every guard on a table that names people. Found by reading; nobody has reported it.
 - **An escalation can name a risk, and keeps how the risk read at each level (OF-3b).** `POST /api/plans/{pid}/escalations` takes an optional `risk_pid`, a risk of the same plan. The escalation's history then holds the risk's title,
@@ -77,7 +79,7 @@ It is pre-1.0; the first release cut from the root release workflow is
   meanwhile is offered again.
 - **AU-111: a plan is not deleted under a link that is being made to it.** A delete looked for links from other plans before it locked the plan, so a link made in between was left pointing at
   a deleted plan. It looks again once it has the plan, and `POST /api/dependencies` and the links of a batch MS Project import hold both plans first: a link to a plan deleted meanwhile answers
-  `404`. The links between the files of one batch import are all made or none. Not tested: the batch import against a delete. Still open: a merge (AU-113) and a link to a plan itself, which never stopped a delete (AU-115).
+  `404`. The links between the files of one batch import are all made or none. Not tested: the batch import against a delete. Still open: a merge (AU-113).
 - **AU-110: confirming a held import row makes its plan once.** The plan and the mark on the row were two transactions, so when the second failed, or when two people confirmed at the
   same moment, a second plan was made. They are one now, and a row is locked before it is decided: the second decision, confirm or reject, answers `409`. Tested with a row decided
   underneath and with a mark that cannot be written; not tested with the outbox transport.

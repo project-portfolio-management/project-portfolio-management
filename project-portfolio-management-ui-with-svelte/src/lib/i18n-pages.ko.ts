@@ -6916,6 +6916,7 @@ export const PAGES_KO: Record<PageKey, string> = {
   "p.risk_edit.save": "위험 저장",
   "p.risk_edit.close": "양식 닫기",
   "p.risk_edit.f_reason": "점수가 바뀐 이유(선택)",
+  "p.risk_edit.history_older": "이전 점수 보기",
   "p.risk_edit.history_h": "점수 이력",
   "p.risk_edit.history_row":
     "{date}: 가능성 {probability} × 영향 {impact} = {score}.",

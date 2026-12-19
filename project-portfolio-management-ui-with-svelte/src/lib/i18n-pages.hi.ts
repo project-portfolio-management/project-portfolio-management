@@ -6810,6 +6810,7 @@ export const PAGES_HI: Record<PageKey, string> = {
   "p.risk_edit.save": "जोखिम सहेजें",
   "p.risk_edit.close": "फ़ॉर्म बंद करें",
   "p.risk_edit.f_reason": "स्कोर क्यों बदला (वैकल्पिक)",
+  "p.risk_edit.history_older": "पुराने स्कोर दिखाएँ",
   "p.risk_edit.history_h": "स्कोर का इतिहास",
   "p.risk_edit.history_row":
     "{date}: संभावना {probability} × प्रभाव {impact} = {score}।",

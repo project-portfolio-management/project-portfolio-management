@@ -7070,6 +7070,7 @@ export const PAGES_VI: Record<PageKey, string> = {
   "p.risk_edit.save": "Lưu rủi ro",
   "p.risk_edit.close": "Đóng biểu mẫu",
   "p.risk_edit.f_reason": "Vì sao điểm thay đổi (không bắt buộc)",
+  "p.risk_edit.history_older": "Hiển thị các điểm cũ hơn",
   "p.risk_edit.history_h": "Lịch sử điểm",
   "p.risk_edit.history_row":
     "{date}: khả năng {probability} × tác động {impact} = {score}.",

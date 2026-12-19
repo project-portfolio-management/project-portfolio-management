@@ -222,6 +222,22 @@ export class ApiClient {
   }
 
   /**
+   * An object that pages what it holds (a record's history, say), and the path of its next page, from the same `Link`
+   * header as a list's; null on the last.
+   */
+  async getWithNext<T>(
+    path: string,
+    opts: RequestOptions = {},
+  ): Promise<{ data: T; next: string | null }> {
+    const { data, response } = await this.requestWithResponse<T>(
+      "GET",
+      path,
+      opts,
+    );
+    return { data, next: nextLink(response.headers.get("link")) };
+  }
+
+  /**
    * Every row of a list, from a first page already read: its `next` links (the service's own, signed) are followed
    * until the last page, or until `maxPages` pages in all, so a service that always says "more" cannot hold a page.
    */

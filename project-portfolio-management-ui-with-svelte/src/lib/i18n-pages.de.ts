@@ -7258,6 +7258,7 @@ export const PAGES_DE: Record<PageKey, string> = {
   "p.risk_edit.save": "Risiko speichern",
   "p.risk_edit.close": "Formular schließen",
   "p.risk_edit.f_reason": "Warum sich die Bewertung geändert hat (optional)",
+  "p.risk_edit.history_older": "Ältere Bewertungen anzeigen",
   "p.risk_edit.history_h": "Bewertungsverlauf",
   "p.risk_edit.history_row":
     "{date}: Wahrscheinlichkeit {probability} × Auswirkung {impact} = {score}.",

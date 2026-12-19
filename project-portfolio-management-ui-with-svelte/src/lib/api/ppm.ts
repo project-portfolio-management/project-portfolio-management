@@ -538,12 +538,19 @@ export class PpmClient {
   ): Promise<Risk> {
     return this.http.put(`/api/plans/${pid}/risks/${riskPid}`, { body });
   }
-  /** A risk's score history, oldest first (OF-3). */
-  riskScores(
+  /**
+   * A risk's score history (OF-3): the most recent page, or the older one that `older` (a previous answer's) names.
+   * Each page is oldest first; `older` is null when there is nothing before it.
+   */
+  async riskScores(
     pid: string,
     riskPid: string,
-  ): Promise<{ risk_pid: string; scores: RiskScoreRow[]; note: string }> {
-    return this.http.get(`/api/plans/${pid}/risks/${riskPid}/scores`);
+    older?: string,
+  ): Promise<{ scores: RiskScoreRow[]; older: string | null }> {
+    const { data, next } = await this.http.getWithNext<{
+      scores: RiskScoreRow[];
+    }>(older ?? `/api/plans/${pid}/risks/${riskPid}/scores`);
+    return { scores: data.scores, older: next };
   }
   escalateRisk(pid: string, riskPid: string): Promise<Risk> {
     return this.http.post(`/api/plans/${pid}/risks/${riskPid}/escalate`, {

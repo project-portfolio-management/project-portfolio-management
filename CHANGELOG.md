@@ -29,6 +29,9 @@ It is pre-1.0; the first release cut from the root release workflow is
   How many plans that moves in a real portfolio was not looked at.
 - **A closeout stops counting when the work resumes (OF-7).** A plan closed out, and then moved back to an earlier phase or given another closeout, serves its objectives again. Stopping a programme does not close the
   plans beneath it. The moment of a closeout is now the database's clock, as that of a phase move is.
+- **The whole history of a risk's score can be read (PR-8).** `GET /api/plans/{pid}/risks/{risk_pid}/scores` gave the 500 most recent entries and no sign of the rest. It pages like every list: `limit`, a signed `cursor`, the older
+  entries behind the `Link` header, and `truncated`. The risk form has a button for them, and one page that cannot be read leaves the rows already shown. The test that calls every list now calls this one too. The new button's
+  words in the other languages are machine-written. Not tested with more than two entries against a real database, nor with a screen reader.
 
 ## 18 December
 

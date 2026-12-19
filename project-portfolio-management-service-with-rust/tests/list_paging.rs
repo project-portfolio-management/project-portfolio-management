@@ -109,10 +109,6 @@ const UNREACHED: &[(&str, &str)] = &[
         "a task's links, capped at 100 like a plan's; needs a task this census does not create",
     ),
     (
-        "/api/plans/{pid}/risks/{risk_pid}/scores",
-        "one risk's score history (an object, not a list; OF-3); needs a risk this census does not create. tests/requests/governance.rs covers it",
-    ),
-    (
         "/api/plans/{pid}/escalations/{epid}",
         "one escalation with its history (an object, not a list); needs an escalation this census does not create",
     ),
@@ -292,6 +288,10 @@ async fn every_list_pages_the_same_way() {
                 candidates.push(p);
             }
         }
+        // A risk whose score has changed once, so that its history has two rows.
+        let risk = pid_of(&post(format!("/api/plans/{plan}/risks"), json!({ "title": "Rescored", "probability": 2, "impact": 2 })).await).unwrap();
+        request.put(&format!("/api/plans/{plan}/risks/{risk}")).add_header(who.0.clone(), who.1.clone())
+            .json(&json!({ "impact": 4 })).await.assert_status_ok();
         let line = post(format!("/api/plans/{plan}/budget-lines"), json!({ "category": "capex", "description": "spend", "currency": "GBP", "planned_minor": 100_000 })).await;
         let _ = line;
         // A controlled document.
@@ -324,6 +324,7 @@ async fn every_list_pages_the_same_way() {
             ("pid", candidates.clone()),
             ("t_pid", vec![task.clone()]),
             ("s_pid", vec![sprint.clone()]),
+            ("risk_pid", vec![risk]),
             ("version", vec!["1".to_string()]),
             ("id", vec![job_id, export_id]),
         ]);
@@ -389,11 +390,14 @@ async fn every_list_pages_the_same_way() {
                 continue;
             };
             let Ok(body) = serde_json::from_str::<Value>(&r.text()) else { continue };
-            let Some(rows) = body.as_array() else { continue };
+            // A bare array, or the list that an object of the registry pages.
+            let inside = project_portfolio_management::openapi::PAGED_OBJECTS.iter().find(|(p, _)| p == path).map(|(_, name)| *name);
+            let list_in = |v: &Value| inside.map_or(v, |name| &v[name]).as_array().cloned();
+            let Some(rows) = list_in(&body) else { continue };
             lists.push(path.clone());
             let sep = if url.contains('?') { '&' } else { '?' };
             let header = |r: &axum_test::TestResponse, name: &str| r.maybe_header(name).and_then(|v| v.to_str().ok().map(str::to_string));
-            let rows_of = |r: &axum_test::TestResponse| serde_json::from_str::<Value>(&r.text()).ok().and_then(|v| v.as_array().cloned());
+            let rows_of = |r: &axum_test::TestResponse| serde_json::from_str::<Value>(&r.text()).ok().and_then(|v| list_in(&v));
             // The next page's URL from `Link: <url>; rel="next"`.
             let next = |r: &axum_test::TestResponse| header(r, "link").and_then(|l| l.strip_prefix('<').and_then(|l| l.split_once(">; rel=\"next\"")).map(|(u, _)| u.to_string()));
             if header(&r, "x-total-count").is_some() || header(&r, "x-offset").is_some() {
@@ -431,7 +435,8 @@ async fn every_list_pages_the_same_way() {
             let _ = get;
         }
         // The registry the spec uses is exactly what the census finds (plus the lists it cannot reach).
-        let registry: std::collections::BTreeSet<&str> = project_portfolio_management::openapi::PAGED_LISTS.iter().copied().collect();
+        let registry: std::collections::BTreeSet<&str> = project_portfolio_management::openapi::PAGED_LISTS.iter().copied()
+            .chain(project_portfolio_management::openapi::PAGED_OBJECTS.iter().map(|(path, _)| *path)).collect();
         let not_registered: Vec<&String> = lists.iter().filter(|l| !registry.contains(l.as_str())).collect();
         let unreached_ok: Vec<&str> = UNREACHED.iter().map(|(p, _)| *p).collect();
         let stale: Vec<&&str> = registry.iter().filter(|r| !lists.iter().any(|l| l == **r) && !unreached_ok.contains(*r)).collect();

@@ -6023,6 +6023,7 @@ p.risk_edit.f_review_date,Review date,পর্যালোচনার তা�
 p.risk_edit.save,Save the risk,ঝুঁকি সংরক্ষণ করুন,,,
 p.risk_edit.close,Close the form,ফর্ম বন্ধ করুন,,,
 p.risk_edit.f_reason,Why the score changed (optional),স্কোর কেন বদলেছে (ঐচ্ছিক),,,
+p.risk_edit.history_older,Show older scores,পুরোনো স্কোর দেখান,,,
 p.risk_edit.history_h,Score history,স্কোরের ইতিহাস,,,
 p.risk_edit.history_row,{date}: likelihood {probability} × impact {impact} = {score}.,{date}: সম্ভাবনা {probability} × প্রভাব {impact} = {score}।,,,
 p.risk_edit.history_reason,Reason: {reason},কারণ: {reason},,,

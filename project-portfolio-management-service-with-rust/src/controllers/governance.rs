@@ -1049,13 +1049,15 @@ struct ScoreRow {
 
 /// `GET /api/plans/{pid}/risks/{risk_pid}/scores` — the risk's score history, oldest first: probability, impact,
 /// score, when, by whom and why. A risk scored before the history began shows one row marked `backfilled`: its first
-/// known score, not its past. Capped to the 500 most recent entries.
+/// known score, not its past. A page is the most recent entries (500 unless `limit` says fewer), and the `Link` header
+/// leads to the older ones, a page at a time; `truncated` says that there are some.
 #[debug_handler]
 async fn risk_scores(
     State(ctx): State<AppContext>,
+    cursor: super::pagination::Cursor,
     Path((pid, risk_pid)): Path<(String, String)>,
 ) -> Result<Response> {
-    const MAX_RISK_SCORES: i64 = 500;
+    let page = cursor.page(super::pagination::MAX_LIMIT)?;
     let item = find_item(&ctx, &pid).await?;
     let risk = find_risk(&ctx, gov::parse_pid(&risk_pid)?).await?;
     if risk.plan_pid != item.pid {
@@ -1063,24 +1065,26 @@ async fn risk_scores(
     }
     let rows: Vec<ScoreRow> = sqlx::query_as(
         "SELECT probability, impact, score, recorded_at, actor, reason, backfilled
-         FROM (
-             SELECT id, probability, impact, score, recorded_at, actor, reason, backfilled
-             FROM risk_scores WHERE risk_pid = $1 ORDER BY recorded_at DESC, id DESC LIMIT $2
-         ) recent
-         ORDER BY recorded_at ASC, id ASC",
+         FROM risk_scores WHERE risk_pid = $1 ORDER BY recorded_at DESC, id DESC LIMIT $2 OFFSET $3",
     )
     .bind(risk.pid)
-    .bind(MAX_RISK_SCORES)
+    .bind(i64::try_from(page.fetch()).unwrap_or(i64::MAX))
+    .bind(i64::try_from(page.offset()).unwrap_or(i64::MAX))
     .fetch_all(crate::db::pool(&ctx))
     .await?;
-    format::json(serde_json::json!({
+    // Read newest first, so that the pages go back in time; each page is shown oldest first.
+    let (rows, truncated) = page.split(rows);
+    let mut response = format::json(serde_json::json!({
         "risk_pid": risk.pid.to_string(),
-        "scores": rows.iter().map(|r| serde_json::json!({
+        "scores": rows.iter().rev().map(|r| serde_json::json!({
             "probability": r.probability, "impact": r.impact, "score": r.score, "recorded_at": r.recorded_at,
             "actor": r.actor, "reason": r.reason, "backfilled": r.backfilled,
         })).collect::<Vec<_>>(),
+        "truncated": truncated,
         "note": "A row marked backfilled is the first score known when the history began, not the risk's past.",
-    }))
+    }))?;
+    page.stamp(&mut response, truncated);
+    Ok(response)
 }
 
 /// `PUT /api/plans/{pid}/risks/{risk_pid}` — update scoring /

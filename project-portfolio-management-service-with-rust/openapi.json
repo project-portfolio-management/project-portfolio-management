@@ -24953,7 +24953,7 @@
     },
     "/api/plans/{pid}/risks/{risk_pid}/scores": {
       "get": {
-        "description": "`GET /api/plans/{pid}/risks/{risk_pid}/scores` — the risk's score history, oldest first: probability, impact, score, when, by whom and why. A risk scored before the history began shows one row marked `backfilled`: its first known score, not its past. Capped to the 500 most recent entries.",
+        "description": "`GET /api/plans/{pid}/risks/{risk_pid}/scores` — the risk's score history, oldest first: probability, impact, score, when, by whom and why. A risk scored before the history began shows one row marked `backfilled`: its first known score, not its past. A page is the most recent entries (500 unless `limit` says fewer), and the `Link` header leads to the older ones, a page at a time; `truncated` says that there are some.",
         "parameters": [
           {
             "in": "path",
@@ -24970,11 +24970,37 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "description": "Page size, 1 to 500 (500 when absent); outside that a 422",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Opaque: copy it from the previous page's Link header; a made-up, edited or moved one is a 422",
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
           "200": {
-            "description": "OK; the response shape is not documented yet."
+            "description": "OK; the response shape is not documented yet.",
+            "headers": {
+              "Link": {
+                "description": "<next page>; rel=\"next\" while more rows follow, absent on the last page. There is no total: it would count rows the caller may not see",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
           }
         },
         "summary": "`GET /api/plans/{pid}/risks/{risk_pid}/scores` — the risk's score history, oldest first: probability, impact, score, when, by whom and why",

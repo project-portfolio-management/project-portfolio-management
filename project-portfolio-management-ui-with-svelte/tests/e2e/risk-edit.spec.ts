@@ -256,6 +256,48 @@ test("shows the score history, and sends the reason only with a changed score (O
   expect(sent[1].body).toEqual({ impact: 5, reason: "Vendor slipped" });
 });
 
+test("older scores are read when asked for, and a page that fails keeps the rows shown (PR-8)", async ({
+  page,
+}) => {
+  await stub(page);
+  const scores = `/api/plans/${PID}/risks/${R1}/scores`;
+  const row = (score: number, day: string) => ({
+    probability: 1,
+    impact: score,
+    score,
+    recorded_at: `2026-11-${day}T09:00:00Z`,
+    actor: null,
+    reason: null,
+    backfilled: false,
+  });
+  let fail = true;
+  await page.route(`**${scores}*`, (r) => {
+    const cursor = new URL(r.request().url()).searchParams.get("cursor");
+    if (cursor === null)
+      return r.fulfill({
+        headers: { link: `<${scores}?cursor=older>; rel="next"` },
+        json: { scores: [row(4, "20")], truncated: true },
+      });
+    if (fail) return r.fulfill({ status: 500, json: { code: "internal" } });
+    return r.fulfill({ json: { scores: [row(2, "01")], truncated: false } });
+  });
+  await openForm(page);
+  const form = page.getByRole("region", {
+    name: "Change the risk “Supplier fails”",
+  });
+  const more = form.getByRole("button", { name: "Show older scores" });
+  await more.click();
+  await expect(form.getByRole("alert")).toHaveText(
+    "Could not load the score history.",
+  );
+  await expect(form.getByRole("listitem")).toHaveText([/= 4\./]);
+  fail = false;
+  await more.click();
+  await expect(form.getByRole("listitem")).toHaveText([/= 2\./, /= 4\./]);
+  await expect(more).toHaveCount(0);
+  await expect(form.getByRole("alert")).toHaveCount(0);
+});
+
 test("reads in Welsh, and passes axe with the form open", async ({ page }) => {
   await stub(page);
   await openForm(page, "cy-001", "Newid: Supplier fails");

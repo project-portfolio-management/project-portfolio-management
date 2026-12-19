@@ -6512,6 +6512,7 @@ export const PAGES_ZH: Record<PageKey, string> = {
   "p.risk_edit.save": "保存风险",
   "p.risk_edit.close": "关闭表单",
   "p.risk_edit.f_reason": "分数变化的原因（可选）",
+  "p.risk_edit.history_older": "显示更早的评分",
   "p.risk_edit.history_h": "分数历史",
   "p.risk_edit.history_row":
     "{date}：可能性 {probability} × 影响 {impact} = {score}。",

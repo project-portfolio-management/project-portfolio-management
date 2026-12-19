@@ -7208,6 +7208,7 @@ export const PAGES_PT: Record<PageKey, string> = {
   "p.risk_edit.save": "Salvar o risco",
   "p.risk_edit.close": "Fechar o formulário",
   "p.risk_edit.f_reason": "Por que a pontuação mudou (opcional)",
+  "p.risk_edit.history_older": "Mostrar pontuações anteriores",
   "p.risk_edit.history_h": "Histórico da pontuação",
   "p.risk_edit.history_row":
     "{date}: probabilidade {probability} × impacto {impact} = {score}.",

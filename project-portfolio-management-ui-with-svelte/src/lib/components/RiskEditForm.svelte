@@ -40,16 +40,25 @@
   // The score history (OF-3); distinguish a failed read from an empty history while leaving editing available.
   let history = $state<RiskScoreRow[]>([]);
   let historyError = $state<string | null>(null);
+  // Where the older entries are, when there are some; they are read only when asked for.
+  let older = $state<string | null>(null);
+  let olderError = $state<string | null>(null);
+  let olderBusy = $state(false);
   let historySeq = 0;
   async function loadHistory() {
     const seq = ++historySeq;
     historyError = null;
+    olderError = null;
     try {
       const res = await ppm.riskScores(pid, risk.pid);
-      if (seq === historySeq) history = res.scores;
+      if (seq === historySeq) {
+        history = res.scores;
+        older = res.older;
+      }
     } catch (err) {
       if (seq === historySeq) {
         history = [];
+        older = null;
         historyError = errorText(err, "p.risk_edit.could_not_load_history");
       }
     }
@@ -57,6 +66,23 @@
   $effect(() => {
     void loadHistory();
   });
+  async function loadOlder() {
+    if (older === null || olderBusy) return;
+    const seq = historySeq;
+    olderBusy = true;
+    olderError = null;
+    try {
+      const res = await ppm.riskScores(pid, risk.pid, older);
+      // A save has read the history again meanwhile: these rows belong to the one before it.
+      if (seq !== historySeq) return;
+      history = [...res.scores, ...history];
+      older = res.older;
+    } catch (err) {
+      if (seq === historySeq) olderError = errorText(err, "p.risk_edit.could_not_load_history");
+    } finally {
+      olderBusy = false;
+    }
+  }
 
   async function save(e: SubmitEvent) {
     e.preventDefault();
@@ -131,6 +157,10 @@
     <p class="banner error small" role="alert">{historyError}</p>
   {:else if history.length > 0}
     <h4>{t("p.risk_edit.history_h")}</h4>
+    {#if olderError}<p class="banner error small" role="alert">{olderError}</p>{/if}
+    {#if older !== null}
+      <button class="button small" type="button" aria-disabled={olderBusy} onclick={loadOlder}>{t("p.risk_edit.history_older")}</button>
+    {/if}
     <ul class="small">
       {#each history as h, i (i)}
         <li>

@@ -6882,6 +6882,7 @@ export const PAGES_BN: Record<PageKey, string> = {
   "p.risk_edit.save": "ঝুঁকি সংরক্ষণ করুন",
   "p.risk_edit.close": "ফর্ম বন্ধ করুন",
   "p.risk_edit.f_reason": "স্কোর কেন বদলেছে (ঐচ্ছিক)",
+  "p.risk_edit.history_older": "পুরোনো স্কোর দেখান",
   "p.risk_edit.history_h": "স্কোরের ইতিহাস",
   "p.risk_edit.history_row":
     "{date}: সম্ভাবনা {probability} × প্রভাব {impact} = {score}।",

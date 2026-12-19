@@ -6971,6 +6971,7 @@ export const PAGES_EN = {
   "p.risk_edit.save": "Save the risk",
   "p.risk_edit.close": "Close the form",
   "p.risk_edit.f_reason": "Why the score changed (optional)",
+  "p.risk_edit.history_older": "Show older scores",
   "p.risk_edit.history_h": "Score history",
   "p.risk_edit.history_row":
     "{date}: likelihood {probability} × impact {impact} = {score}.",

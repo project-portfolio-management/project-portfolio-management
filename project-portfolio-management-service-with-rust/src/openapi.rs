@@ -147,12 +147,20 @@ pub const PAGED_LISTS: &[&str] = &[
     "/api/roadmap-families",
 ];
 
-/// Add `limit`, `cursor` and the `Link` header to every list in [`PAGED_LISTS`].
+/// The `GET`s that answer with an object and page a list inside it by the same rule as [`PAGED_LISTS`], each with the name
+/// of that list. (A few other objects page with limits of their own and document them where they are.)
+pub const PAGED_OBJECTS: &[(&str, &str)] =
+    &[("/api/plans/{pid}/risks/{risk_pid}/scores", "scores")];
+
+/// Add `limit`, `cursor` and the `Link` header to every list in [`PAGED_LISTS`] and [`PAGED_OBJECTS`].
 fn document_paging(paths: &mut Value) {
     let Some(map) = paths.as_object_mut() else {
         return;
     };
-    for path in PAGED_LISTS {
+    for path in PAGED_LISTS
+        .iter()
+        .chain(PAGED_OBJECTS.iter().map(|(path, _)| path))
+    {
         let Some(get) = map
             .get_mut(*path)
             .and_then(|p| p.get_mut("get"))

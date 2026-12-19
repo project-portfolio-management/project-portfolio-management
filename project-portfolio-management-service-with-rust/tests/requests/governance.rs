@@ -455,6 +455,19 @@ async fn risks_score_and_escalate() {
             .json();
         let rows = hist["scores"].as_array().unwrap();
         assert_eq!((rows.len(), rows[1]["score"].as_i64(), rows[1]["reason"].as_str()), (2, Some(25), Some("Vendor slipped twice")));
+        assert_eq!(hist["truncated"], false);
+        // The newest page first, and the link leads to the older ones.
+        let newest = request.get(&format!("/api/plans/{pid}/risks/{low_pid}/scores?limit=1")).await;
+        let link = newest.headers().get("link").expect("a next page").to_str().unwrap().to_string();
+        let newest: Value = newest.json();
+        assert_eq!((&newest["scores"], &newest["truncated"]), (&json!([rows[1]]), &json!(true)));
+        let older = request.get(link.split(['<', '>']).nth(1).unwrap()).await;
+        assert!(older.headers().get("link").is_none(), "the last page");
+        assert_eq!(older.json::<Value>()["scores"], json!([rows[0]]));
+        for bad in ["limit=0", "limit=501", "cursor=made-up"] {
+            let refused = request.get(&format!("/api/plans/{pid}/risks/{low_pid}/scores?{bad}")).await;
+            assert_eq!(refused.status_code(), 422, "{bad}");
+        }
         assert_eq!(
             request.get(&format!("/api/plans/{pid}/risks/{}/scores", uuid::Uuid::new_v4())).await.status_code(),
             404

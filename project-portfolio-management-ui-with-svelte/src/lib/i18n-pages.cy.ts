@@ -7131,6 +7131,7 @@ export const PAGES_CY: Record<PageKey, string> = {
   "p.risk_edit.save": "Cadw'r risg",
   "p.risk_edit.close": "Cau'r ffurflen",
   "p.risk_edit.f_reason": "Pam y newidiodd y sgôr (dewisol)",
+  "p.risk_edit.history_older": "Dangos sgoriau hŷn",
   "p.risk_edit.history_h": "Hanes y sgôr",
   "p.risk_edit.history_row":
     "{date}: tebygolrwydd {probability} × effaith {impact} = {score}.",

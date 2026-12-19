@@ -7248,6 +7248,7 @@ export const PAGES_FR: Record<PageKey, string> = {
   "p.risk_edit.save": "Enregistrer le risque",
   "p.risk_edit.close": "Fermer le formulaire",
   "p.risk_edit.f_reason": "Pourquoi la note a changé (facultatif)",
+  "p.risk_edit.history_older": "Afficher les scores plus anciens",
   "p.risk_edit.history_h": "Historique de la note",
   "p.risk_edit.history_row":
     "{date} : probabilité {probability} × impact {impact} = {score}.",

@@ -133,6 +133,7 @@ async fn list(
     plans.retain(|p| readable.contains(p));
 
     let held = held(&ctx, &rows, &plans).await?;
+    let achieved = super::milestones::achieved_by_tasks(&ctx, &rows).await?;
     let zone = crate::tz::today_zone();
     let mut listed = Vec::new();
     let mut per_plan: BTreeMap<Uuid, usize> = BTreeMap::new();
@@ -159,12 +160,8 @@ async fn list(
         if counts.0 < rules::REPEATED_MOVES {
             continue;
         }
-        // Achieved through its tasks, so there is nothing left to re-plan. Asked only of those that would be listed.
-        if rules::Mode::parse(&m.completion_mode) == Some(rules::Mode::Linked)
-            && !super::milestones::achieved_by_tasks(&ctx, std::slice::from_ref(m))
-                .await?
-                .is_empty()
-        {
+        // Achieved through its tasks, so there is nothing left to re-plan.
+        if achieved.contains(&m.pid) {
             continue;
         }
         if listed.len() == MAX_LISTED {

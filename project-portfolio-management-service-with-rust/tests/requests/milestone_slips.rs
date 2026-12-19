@@ -122,6 +122,31 @@ async fn milestones_moved_later_twice_are_listed_with_their_rule() {
             let linked = slips(&format!("?plan={late}")).await;
             assert_eq!(linked["milestones"].as_array().unwrap().len(), shown, "{status}");
         }
+        // More milestones waiting for tasks are more rows, not more statements (AU-118).
+        let url = format!("/api/milestone-slips?plan={late}");
+        let one = super::scale::statements_of(&request.get(&url).await);
+        for name in ["A", "B", "C"] {
+            milestone(late, name, &["2027-01-10", "2027-02-10", "2027-03-10"]).await;
+        }
+        sqlx::query(
+            "WITH m AS (UPDATE milestones SET completion_mode = 'linked' WHERE plan_pid = $1 AND name IN ('A', 'B', 'C') RETURNING pid, name)
+             INSERT INTO milestone_tasks (pid, milestone_pid, task_pid)
+             SELECT gen_random_uuid(), pid, CASE WHEN name = 'A' THEN gen_random_uuid() ELSE $2::uuid END FROM m",
+        )
+        .bind(late)
+        .bind(task["pid"].as_str())
+        .execute(db)
+        .await
+        .unwrap();
+        let more = request.get(&url).await;
+        assert_eq!(super::scale::statements_of(&more), one);
+        let names: Vec<Value> = more.json::<Value>()["milestones"].as_array().unwrap().iter().map(|m| m["name"].clone()).collect();
+        assert_eq!(names, ["A"], "its task is gone, so it is not achieved");
+        sqlx::query("DELETE FROM milestones WHERE plan_pid = $1 AND name IN ('A', 'B', 'C')")
+            .bind(late)
+            .execute(db)
+            .await
+            .unwrap();
         sqlx::query("UPDATE milestones SET completion_mode = 'manual' WHERE plan_pid = $1")
             .bind(late)
             .execute(db)

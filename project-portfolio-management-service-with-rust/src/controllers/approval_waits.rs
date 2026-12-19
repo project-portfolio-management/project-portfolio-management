@@ -80,11 +80,6 @@ async fn requests(ctx: &AppContext, from: Date, to: Date) -> Result<Vec<Request>
     .await?)
 }
 
-/// The day of an instant, in the deployment's time zone.
-fn day(at: DateTimeWithTimeZone) -> Date {
-    crate::tz::local_today(at.into(), crate::tz::today_zone())
-}
-
 /// The days each decided request waited, and who decided it.
 type Facts<'a> = Vec<(i32, &'a str)>;
 
@@ -99,19 +94,24 @@ struct Sorted<'a> {
     waiting: Vec<&'a Request>,
 }
 
-/// Sorts the requests; one decided outside the period is dropped.
-fn sort(rows: &[Request], (from, to): (Date, Date)) -> Sorted<'_> {
+/// The day of an instant in a time zone.
+fn day(at: DateTimeWithTimeZone, zone: crate::tz::Tz) -> Date {
+    crate::tz::local_today(at.into(), zone)
+}
+
+/// Sorts the requests; one decided outside the period is dropped. A day is a day in `zone`.
+fn sort(rows: &[Request], (from, to): (Date, Date), zone: crate::tz::Tz) -> Sorted<'_> {
     let mut out = Sorted::default();
     for r in rows {
         let (Some(decided_at), Some(by)) = (r.decided_at, r.decided_by.as_deref()) else {
             out.waiting.push(r);
             continue;
         };
-        let decided_on = day(decided_at);
+        let decided_on = day(decided_at, zone);
         if decided_on < from || decided_on > to {
             continue;
         }
-        let waited = (decided_on - day(r.created_at)).num_days().max(0);
+        let waited = (decided_on - day(r.created_at, zone)).num_days().max(0);
         let fact = (i32::try_from(waited).unwrap_or(i32::MAX), by);
         match r.process_pid {
             Some(process) => out
@@ -161,7 +161,7 @@ async fn waits(State(ctx): State<AppContext>, AuthUser(claims): AuthUser) -> Res
     let readable = super::plan_access::readable_plans(&ctx, &caller, &plans).await;
     rows.retain(|r| r.plan_pid.is_none_or(|p| readable.contains(&p)));
 
-    let sorted = sort(&rows, period);
+    let sorted = sort(&rows, period, crate::tz::today_zone());
     let mut pids: Vec<Uuid> = sorted
         .waiting
         .iter()
@@ -201,7 +201,7 @@ async fn waits(State(ctx): State<AppContext>, AuthUser(claims): AuthUser) -> Res
         .iter()
         .take(MAX_LISTED)
         .map(|r| {
-            let asked_on = day(r.created_at);
+            let asked_on = day(r.created_at, crate::tz::today_zone());
             json!({ "pid": r.pid, "subject_kind": r.subject_kind, "subject_pid": r.subject_pid, "plan_pid": r.plan_pid,
                 "process_pid": r.process_pid, "step_index": r.process_step, "step": r.step,
                 "asked_on": asked_on, "days_so_far": (today - asked_on).num_days().max(0) })
@@ -217,4 +217,46 @@ async fn waits(State(ctx): State<AppContext>, AuthUser(claims): AuthUser) -> Res
         "one_off": one_off,
         "note": "waiting is as of now, oldest first; a request still open has no wait yet, not one of zero, and is in no figure. usual_days is over the requests decided in the period, the twelve whole months before this one, which cannot be changed. It is the median of the medians of the people who decided, in whole days, and is given only where at least min_people of them did. Where there is none, too few people decided or nothing was decided, and which of the two is not said. The steps of a process, by their titles, are given only when all that have decisions qualify. processes has those with a request that is open or with a usual_days; approval_steps counts the current version's. A withdrawn request is not counted. There is no target and no ranking.",
     }))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::datetime::{OffsetDateTime, Timestamp};
+
+    // A month ends at midnight where the deployment is, not at midnight UTC: here eleven hours before it.
+    #[test]
+    fn a_period_ends_at_midnight_in_the_zone() {
+        let auckland: crate::tz::Tz = "Pacific/Auckland".parse().expect("a zone");
+        let period = (
+            Date::from_ymd_opt(2026, 11, 1).expect("a date"),
+            Date::from_ymd_opt(2026, 11, 30).expect("a date"),
+        );
+        let decided = |d, h, min| {
+            let at = |d| {
+                let at = Timestamp::with_ymd_and_hms(2026, 11, d, h, min, 0).unwrap();
+                OffsetDateTime::from(at)
+            };
+            Request {
+                pid: Uuid::nil(),
+                subject_kind: "idea".into(),
+                subject_pid: Uuid::nil(),
+                plan_pid: None,
+                created_at: at(d - 1),
+                decided_at: Some(at(d)),
+                decided_by: Some("a".into()),
+                process_pid: None,
+                process_step: None,
+                step: None,
+            }
+        };
+        let waited = |row: Request, zone| -> Vec<i32> {
+            let rows = [row];
+            let sorted = sort(&rows, period, zone);
+            sorted.one_off.values().flatten().map(|f| f.0).collect()
+        };
+        assert_eq!(waited(decided(30, 10, 59), auckland), [1]);
+        assert!(waited(decided(30, 11, 0), auckland).is_empty());
+        assert_eq!(waited(decided(30, 11, 0), crate::tz::Tz::UTC), [1]);
+    }
 }

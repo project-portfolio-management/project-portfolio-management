@@ -9,6 +9,10 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Changed — fewer statements for linked milestones, and an index (AU-118, 2026-12-19)
+
+- Migration `20261219000132_dependency_successor_index` adds `plan_dependencies_successor`. It holds writes to `plan_dependencies` while it is built.
+
 ### Fixed — an erasure and an export reach a person named inside a document (AU-120, 2026-12-19)
 
 - `GET /api/admin/subjects/{subject}`, `…/pseudonymise` and `…/erase` cover the `lead_ref` of a plan and the `person_ref` of each step of a

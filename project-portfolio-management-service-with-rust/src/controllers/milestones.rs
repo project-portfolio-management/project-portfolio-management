@@ -75,15 +75,49 @@ pub(crate) async fn linked_progress(ctx: &AppContext, m: &milestones::Model) -> 
         .collect())
 }
 
-/// The subset of `rows` (linked milestones) whose every linked task is done:
-/// used by the due-date sweep so it does not chase an achieved milestone.
+/// The subset of `rows` (linked milestones) whose every linked task is done: used by the due-date sweep and the list of
+/// repeated slips, so that neither chases an achieved milestone. Read at once, and the workflow once for each plan (AU-118).
 pub(crate) async fn achieved_by_tasks(
     ctx: &AppContext,
     rows: &[milestones::Model],
 ) -> Result<HashSet<Uuid>> {
+    let linked: Vec<&milestones::Model> = rows
+        .iter()
+        .filter(|m| m.completion_mode == "linked")
+        .collect();
+    let pids: Vec<Uuid> = linked.iter().map(|m| m.pid).collect();
+    let links = links_of(ctx, &pids).await?;
+    if links.is_empty() {
+        return Ok(HashSet::new());
+    }
+    let tasks: Vec<Uuid> = links.values().flatten().copied().collect();
+    let statuses: HashMap<Uuid, String> = sqlx::query_as::<_, (Uuid, String)>(
+        "SELECT pid, status FROM tasks WHERE pid = ANY($1) AND deleted_at IS NULL",
+    )
+    .bind(tasks)
+    .fetch_all(crate::db::pool(ctx))
+    .await?
+    .into_iter()
+    .collect();
+    let mut workflows: HashMap<Uuid, crate::workflow::WorkflowDef> = HashMap::new();
     let mut out = HashSet::new();
-    for m in rows.iter().filter(|m| m.completion_mode == "linked") {
-        let progress = linked_progress(ctx, m).await?;
+    for m in linked {
+        let Some(waits_for) = links.get(&m.pid) else {
+            continue;
+        };
+        if let std::collections::hash_map::Entry::Vacant(slot) = workflows.entry(m.plan_pid) {
+            slot.insert(super::workflow::in_force(ctx, m.plan_pid, "task").await?);
+        }
+        let progress: Vec<bool> = waits_for
+            .iter()
+            .filter_map(|t| statuses.get(t))
+            .map(|s| {
+                matches!(
+                    category_of(&workflows[&m.plan_pid], s),
+                    Some(Category::Done)
+                )
+            })
+            .collect();
         if rules::achieved(Mode::Linked, false, &progress) == Achieved::Tasks {
             out.insert(m.pid);
         }

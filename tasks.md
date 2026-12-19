@@ -5275,12 +5275,16 @@ code as read.
   read, not run). The pseudonym is stable, so a table that allows one row for each person (a watch, a timesheet week, a responsibility)
   can refuse the second replacement: `409`, nothing changed, and the preview does not say so. **Acceptance:** a test erases a person twice;
   the preview names what would collide; decided which of the two rows stays.
-- [ ] **AU-118 (S, service) — How the new derived reads behave with much data** (found by the reviews of OF-4 and OF-8; read, not
+- [x] **AU-118 (S, service) — How the new derived reads behave with much data** (found by the reviews of OF-4 and OF-8; read, not
   measured). `GET /api/approval-waits` filters `approval_requests` by `status` and `decided_at`, which have no index, and
   `GET /api/milestone-slips` checks linked milestones one at a time. A delete of a plan looks for links by `plan_dependencies.successor_pid`, which has no
   index of its own, the second time under the plan's lock. No test sets a time zone other than UTC at the edge of a month.
   **Acceptance:** `EXPLAIN` on a realistic number of rows decides the index; the statement count does not grow with the milestones; a
   month's edge is tested in another zone.
+  Done 2026-12-19. `EXPLAIN` (estimates, not times) with 200,000 approval requests over ten years and 100,000 dependencies: an index on
+  `plan_dependencies.successor_pid` took the search for the links of a plan from 2,785 to 93, so migration `20261219000132` adds it; two indexes
+  on `approval_requests` took its read from 53,600 to 52,600, as a year of requests is read whatever the index, so there is none. The slipped
+  milestones and the due-date sweep read their tasks at once; the workflow is still read once for each plan. A month's end is tested in Auckland.
 - [ ] **AU-119 (S, service) — Take axa 0.26**, with the `axa-test` and `authentication-verifier` that go with it, as they cannot be bumped alone
   (`AGENTS.md`). **Acceptance:** each is past the minimum release age; the upgrade text says what a deployment must do.
 

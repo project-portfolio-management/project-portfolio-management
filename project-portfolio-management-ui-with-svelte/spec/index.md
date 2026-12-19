@@ -736,8 +736,11 @@ guard matters for navigations, popups, images and anything the policy allows.
 
 **The browser against the real service (RE-26).** `tests/real/real-service.spec.ts`, run by `playwright.real.config.ts`
 (no stubs, no web server of its own), signs in to the compose `demo` stack, creates a plan through the UI's proxy, reads it
-and a seeded plan on the plans page, and signs out. CI's `ui-real` job runs it; it is not in `ci-ok` until stable for a
-week. It cannot show any other screen, the Entra sign-in, load, or a real identity provider. The default `playwright test`
+and a seeded plan on the plans page, and signs out. It also changes a risk's score with a reason and reads both back after
+a reload, and checks that a person outside a private plan is refused it, its risks and their history, and does not find it
+(PR-8). The demonstration has one person, an administrator, so that other person asks the service itself, at
+`PPM_REAL_API_URL` (`compose.real-test.yaml` opens it on this computer). CI's `ui-real` job runs it; it is not in `ci-ok`
+until stable for a week, counted again from 19 December for the two new tests. It cannot show any other screen, the Entra sign-in, load, or a real identity provider. The default `playwright test`
 does not run it (its `testDir` is `tests/e2e`).
 
 

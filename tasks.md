@@ -4312,7 +4312,9 @@ until PR-1 is done.
   opens a seeded plan, changes a risk with a reason, reloads and sees the persisted history; an identity outside a private plan
   cannot. Disposable PostgreSQL, normal authorization. Also: the risk-history endpoint returns bounded pages (older entries
   reachable; the paging census no longer exempts it), and an unavailable history is told apart from an empty one.
-  **Checked by reading code, 2026-12-04:** partly built (RE-26: `ui-real` signs in, creates and reads a plan; the UI tells unavailable history from empty). **Left:** a risk change with a reason read back after reload, the private-plan refusal, paging of risk score history (capped at 500), and `ui-real` is not in `ci-ok`.
+  **Built 2026-12-19:** the history pages, the risk form has a button for older entries, and the paging census calls the route; `ui-real` changes a
+  risk with a reason and reads both back after a reload, on a plan it makes itself, and asks for a private plan as somebody outside it. **Left:** `ui-real` in
+  `ci-ok`: the job has not failed since 2 December, and the two new tests need a week of their own (from 26 December, if they pass).
 - [ ] **PR-9 (M) — A measured operating envelope (P2).** State topology, dataset, hardware, auth, latency percentiles, error rate and
   resource peak; add a duplicate-check p99 check to `scripts/load-test.mjs`; measure candidate retrieval as volume grows; reconcile
   the horizontal-scaling claims in `operations/commitments.md` with the single-node `operations/deployment.md`; correct the

@@ -1,0 +1,8 @@
+# For the browser test against the real service only (CI's `ui-real` job): the demonstration's API on this computer, so
+# that the test can also ask it as somebody who is not signed in to the demonstration (PR-8).
+#
+#   podman compose -f compose.yaml -f compose.real-test.yaml --profile demo up -d --build --wait ui-demo
+services:
+  api-demo:
+    ports:
+      - "127.0.0.1:1242:1241"

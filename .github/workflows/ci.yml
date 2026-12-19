@@ -790,8 +790,8 @@ jobs:
         run: docker compose --profile ui down -v
 
   ui-real:
-    # RE-26. The browser against the real service: sign in to the demonstration stack, read a plan the service stored,
-    # sign out (project-portfolio-management-ui-with-svelte/tests/real). Not in `ci-ok` until it has been stable for a week
+    # RE-26, PR-8. The browser against the real service: sign in to the demonstration stack, read a plan the service stored,
+    # sign out; change a risk and read its history after a reload; a private plan refused to somebody else (project-portfolio-management-ui-with-svelte/tests/real). Not in `ci-ok` until it has been stable for a week
     # (then add it to `needs` below). It cannot show: any other screen, the Entra sign-in, load, or a real identity provider.
     name: UI against the real service
     runs-on: ubuntu-latest
@@ -804,7 +804,7 @@ jobs:
           persist-credentials: false
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
       - name: Build and start the demonstration stack (the service with login on, Postgres, the UI, the seed job)
-        run: docker compose --profile demo up -d --build --wait --wait-timeout 900 ui-demo
+        run: docker compose -f compose.yaml -f compose.real-test.yaml --profile demo up -d --build --wait --wait-timeout 900 ui-demo
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
           package_json_file: ${{ env.UI }}/package.json
@@ -823,6 +823,7 @@ jobs:
         env:
           CI: "true"
           PPM_REAL_URL: http://localhost:3000
+          PPM_REAL_API_URL: http://127.0.0.1:1242
       - name: Logs on failure
         if: failure()
         run: docker compose --profile demo logs --no-color

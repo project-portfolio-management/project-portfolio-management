@@ -9,6 +9,12 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Fixed — an erasure reaches every append-only record (AU-117, 2026-12-19)
+
+- Migration `20261219000131_erasure_reaches_history`: the guards of `escalation_events`, `framework_versions`, `process_versions` and
+  `process_execution_logs` let an erasure replace the reference to the person, and nothing else. They refused it, so
+  `POST /api/admin/subjects/{subject}/pseudonymise` and `…/erase` answered `409` for anyone named there.
+
 ### Added — an escalation can name a risk (OF-3b, 2026-12-19)
 
 - `POST /api/plans/{pid}/escalations` takes `risk_pid`, a risk of the same plan (else `422`). `GET …/escalations/{epid}` gives

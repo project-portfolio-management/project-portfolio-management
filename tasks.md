@@ -5260,6 +5260,10 @@ code as read.
   record or plan was deleted is left out of `GET /api/approvals` and cannot be decided, also when its task or risk is
   itself live, and none can be asked for there, also by a process or a document. Decided ones stay. Not done: a
   process already waiting on such a request still reads `running`, and a document version `in_review`.
+- [x] **AU-117 (S, service) — Erasing a person failed when an append-only record named them** (found by OF-3b's review). The history of
+  escalations, the versions and log of processes and the versions of frameworks refused every update, so `…/pseudonymise?apply=true` and
+  `…/erase?apply=true` answered `409` and changed nothing; the preview did not say so. Done 2026-12-19: migration `20261219000131`
+  lets an erasure replace the reference and nothing else, and a test fails for the next guard that does not know of it.
 
 **Order:** AG-1 first (it lets writers delete shared records; it needs a decision per twin), then AG-20 (a demo on the
 production database), AG-11 before any mobile release, AG-2 to AG-6, then the rest. AG-17, AG-18 and AG-25 are the

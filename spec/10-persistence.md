@@ -141,7 +141,7 @@ mutation (§10.2).
   `escalated_to?`, `owner_ref?`, `status` (CHECK open/acknowledged/resolved/withdrawn), `raised_by?`, `raised_on`,
   `respond_by?`, `outcome?`, `response?`, `resolved_on?` (CHECK: resolved needs all three), `deleted_at`.
   `escalation_events`: `escalation_pid`, `event`, `level`, `actor?`, `note?`, **append-only** by trigger
-  (migration `m20261020_000083`). `escalations.risk_pid?` and `escalation_events.risk?` (JSON: the risk as it
+  (migration `m20261020_000083`; since `20261219000131` an erasure may replace `actor`, and nothing else). `escalations.risk_pid?` and `escalation_events.risk?` (JSON: the risk as it
   stood on `raised` and `level_raised`) came with `20261219000130_escalation_risk` (OF-3b).
 - **`entity_links`** — **not built (T-7).** No migration, entity or
   route exists. The cross-service write-side table in

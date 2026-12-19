@@ -334,3 +334,77 @@ async fn a_deployment_can_choose_to_delete_instead_of_pseudonymise() {
     })
     .await;
 }
+
+/// A person is erased from the records that take no other change, and those take no other change even then (AU-117).
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (DB_URL); run with `cargo test -- --ignored`"]
+async fn a_person_is_erased_from_every_append_only_record() {
+    super::isolate_search_index();
+    request::<App, _, _>(|request, ctx| async move {
+        let db = project_portfolio_management::db::pool(&ctx);
+        // Each table with a reference to a person, and something of it that must never change.
+        let records = [
+            ("escalation_events", "actor", "level = 9"),
+            ("framework_versions", "created_by", "name = 'changed'"),
+            ("process_execution_logs", "actor", "event = 'step_failed'"),
+            ("process_versions", "created_by", "version = 9"),
+        ];
+        sqlx::raw_sql(sqlx::AssertSqlSafe(format!(
+            "INSERT INTO escalation_events (pid, escalation_pid, event, level, actor)
+                 VALUES (gen_random_uuid(), gen_random_uuid(), 'raised', 1, '{ADA}');
+             INSERT INTO framework_versions (framework_pid, version, name, created_by)
+                 VALUES (gen_random_uuid(), 1, 'First', '{ADA}');
+             INSERT INTO process_execution_logs (pid, execution_pid, event, actor)
+                 VALUES (gen_random_uuid(), gen_random_uuid(), 'execution_started', '{ADA}');
+             INSERT INTO process_versions (pid, process_pid, version, steps, created_by)
+                 VALUES (gen_random_uuid(), gen_random_uuid(), 1, '[]', '{ADA}');"
+        )))
+        .execute(db)
+        .await
+        .expect("seed");
+
+        let done = request.post(&format!("/api/admin/subjects/{ADA}/pseudonymise?apply=true")).await;
+        done.assert_status_ok();
+        let pseudonym = done.json::<Value>()["pseudonym"].as_str().unwrap().to_string();
+        for (table, column, change) in records {
+            let here = format!("SELECT COUNT(*) AS n FROM {table} WHERE {column} = '{pseudonym}'");
+            assert_eq!(count(db, &here).await, 1, "{table}");
+            // Neither the person outside an erasure, nor anything else within one.
+            for (erasing, set) in [("off", format!("{column} = 'x'")), ("on", change.to_string())] {
+                let mut tx = project_portfolio_management::db::begin(&ctx).await.unwrap();
+                sqlx::raw_sql(sqlx::AssertSqlSafe(format!("SELECT set_config('ppm.audit_pseudonymise', '{erasing}', true)")))
+                    .execute(tx.conn())
+                    .await
+                    .unwrap();
+                let refused = sqlx::raw_sql(sqlx::AssertSqlSafe(format!("UPDATE {table} SET {set} WHERE {column} = '{pseudonym}'")))
+                    .execute(tx.conn())
+                    .await;
+                assert!(refused.is_err(), "{table}: {set} with the setting {erasing}");
+            }
+        }
+
+        // The next such record: a guard on a table that names people must know of the erasure.
+        let tables: Vec<&str> = project_portfolio_management::subjects::COLUMNS.iter().map(|(t, _)| *t).collect();
+        let deaf: Vec<(String, String)> = sqlx::query_as(
+            "SELECT DISTINCT c.relname::text, p.proname::text
+             FROM pg_trigger t JOIN pg_class c ON c.oid = t.tgrelid JOIN pg_proc p ON p.oid = t.tgfoid
+             WHERE NOT t.tgisinternal AND t.tgtype & 16 <> 0 AND c.relname = ANY($1)
+               AND p.prosrc LIKE '%RAISE EXCEPTION%' AND p.prosrc NOT LIKE '%ppm.audit_pseudonymise%'
+             ORDER BY 1",
+        )
+        .bind(&tables)
+        .fetch_all(db)
+        .await
+        .unwrap();
+        // This one refuses only a change of the text, its summary, version or document.
+        assert_eq!(
+            deaf,
+            [(
+                "document_versions".to_string(),
+                "document_versions_guard".to_string()
+            )]
+        );
+    })
+    .await;
+}

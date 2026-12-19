@@ -143,6 +143,17 @@ No migration comes with the axa change, so going back is redeploying the previou
 migrations `20261114000110` to `20261114000112` (RE-7, RE-1, RE-8), which add tables and columns only, each with a
 down file.
 
+## Upgrading the Compose stack: a name of its own (PR-4)
+
+`compose.yaml` no longer calls every installation `local-stack`. Add `PPM_DEPLOYMENT_ID` to your `.env` **before any
+`podman compose` command of this version**, or `migrate` and `api` refuse to start.
+
+1. **See whether your database has a name.** `podman compose exec postgres psql -U ppm -d project_portfolio_management -c
+   'SELECT deployment_id FROM deployment'` shows it. An error that there is no such table, or no row, means that it has none yet:
+   it takes the name you set at the first start after the migrations, so check that setting by hand.
+2. **If it is `local-stack`**, set `PPM_DEPLOYMENT_ID=local-stack` to go on as before. With more than one installation,
+   [give each a name of its own](deployment.md#give-a-deployment-another-name).
+
 ## Upgrading the Compose stack: two secrets of their own (AG-21)
 
 `compose.yaml` no longer makes the cursor key and the cache's password from `POSTGRES_PASSWORD`. Add both to your `.env`

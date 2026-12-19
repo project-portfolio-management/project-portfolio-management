@@ -228,7 +228,8 @@ MUST read them from the environment or from a `…_FILE` path (spec NFR-5). Test
 when they protect nothing, and each such finding MUST be listed with its reason in `.gitleaksignore`.
 *Evidence:* the CI `secrets` job runs gitleaks 8.30.1 (its release checksum verified) over the whole history; the
 `container` and `zap` jobs boot with a public-only test key set (`scripts/smoke-keys.sh`); `compose.yaml` refuses to
-start without `POSTGRES_PASSWORD`, its cache without `PPM_REDIS_PASSWORD` and the service without `PPM_CURSOR_KEY`.
+start without `POSTGRES_PASSWORD`, its cache without `PPM_REDIS_PASSWORD` and the service without `PPM_CURSOR_KEY` or
+`PPM_DEPLOYMENT_ID`, the name that ties it to its own database.
 
 7.4. Key rotation and custody are the deployer's. The integrity MAC supports retired keys
 (`PORTFOLIO_INTEGRITY_MAC_KEYS_RETIRED`) so a key can be rotated without losing verification of older rows.

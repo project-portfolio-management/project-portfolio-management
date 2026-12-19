@@ -14,14 +14,14 @@ use sqlx::{AssertSqlSafe, PgPool};
 use std::str::FromStr;
 
 /// The server's own database, from which the throwaway ones are made.
-fn server_url() -> String {
+pub(crate) fn server_url() -> String {
     std::env::var("DB_URL").unwrap_or_else(|_| {
         "postgres://postgres:postgres@localhost:5432/project_portfolio_management_test".to_string()
     })
 }
 
 /// `url` with its database replaced by `name`.
-fn with_database(url: &str, name: &str) -> String {
+pub(crate) fn with_database(url: &str, name: &str) -> String {
     let (base, query) = url
         .split_once('?')
         .map_or((url, None), |(b, q)| (b, Some(q)));
@@ -33,13 +33,13 @@ fn with_database(url: &str, name: &str) -> String {
 }
 
 /// A throwaway database, dropped by [`Scratch::drop_it`].
-struct Scratch {
-    name: String,
-    pool: PgPool,
+pub(crate) struct Scratch {
+    pub(crate) name: String,
+    pub(crate) pool: PgPool,
 }
 
 impl Scratch {
-    async fn new() -> Self {
+    pub(crate) async fn new() -> Self {
         let name = format!("ppm_migrations_{}", uuid::Uuid::new_v4().simple());
         let admin = PgPool::connect(&server_url())
             .await
@@ -55,7 +55,7 @@ impl Scratch {
         Self { name, pool }
     }
 
-    async fn drop_it(self) {
+    pub(crate) async fn drop_it(self) {
         self.pool.close().await;
         let admin = PgPool::connect(&server_url())
             .await

@@ -28,6 +28,7 @@ cat > .env <<'ENV'
 POSTGRES_PASSWORD=<a long random password>
 PPM_REDIS_PASSWORD=<another: letters, digits and _ . ~ - only, for example from: openssl rand -hex 32>
 PPM_CURSOR_KEY=<a third, 32 characters or more, for example from: openssl rand -hex 32>
+PPM_DEPLOYMENT_ID=<your own name for this deployment, for example: acme-example>
 PPM_PASETO_KEYS_URL=https://auth.example.com/.well-known/paseto-keys
 ENV
 
@@ -40,7 +41,7 @@ compiled into the binary and exits; then `api` on port 1241, healthy when
 `/_health/ready` answers (it pings the database, the queue and the cache). Without
 `PPM_REDIS_PASSWORD` the `redis` container stops, is started again and stops again,
 and says why in its log (`podman compose logs redis`); without `PPM_CURSOR_KEY` the
-`migrate` job stops, once the cache is running.
+`migrate` job stops, once the cache is running; without `PPM_DEPLOYMENT_ID` it stops too, and names the setting.
 
 `postgres` and `api` may each use 2 CPUs and 2 GB of memory, and `ui` 1 CPU and 512 MB. These are limits to start
 from, not measured needs: set `PPM_POSTGRES_CPUS`, `PPM_POSTGRES_MEMORY`, `PPM_API_CPUS`, `PPM_API_MEMORY`,
@@ -75,7 +76,7 @@ unless shown). `compose.yaml` sets the essentials; the rest have defaults.
 | OpenID Connect tokens | `OIDC_ISSUER`, `OIDC_AUDIENCES`, `OIDC_ROLES_CLAIM` (`roles`; a dotted path such as `realm_access.roles` allowed), `OIDC_ROLE_MAP`, `OIDC_REQUIRE_VERIFIED_EMAIL` (`true`) | any provider with standard discovery (`{issuer}/.well-known/openid-configuration`) and a JWKS, no build feature (WW-1.12). Unset: off. HTTPS only (loopback excepted); the discovery `issuer` and each token's `iss` must equal `OIDC_ISSUER` exactly; one of `OIDC_AUDIENCES` (required) must be in `aud`; RS, PS, ES or EdDSA signatures only; keys refetched when a token names an unknown key id, at most once a minute. A role reaches ABAC only through the map. One issuer per deployment |
 | Keycloak tokens | `KEYCLOAK_URL`, `…_REALM`, `…_AUDIENCES`, `…_ROLE_MAP` | needs a build with the `keycloak` feature; see the Entra guide |
 | Access policy | `ABAC_POLICY` or `ABAC_POLICY_FILE` | built-in default (read for any signed-in caller, `access=write` to write); a file is re-read without a restart |
-| Deployment name | `DEPLOYMENT_ID` | **required in production**, or the service refuses to start: 1 to 63 lowercase letters, digits and hyphens, starting with a letter, for example `acme-example`. One name per customer ([One customer per deployment](#one-customer-per-deployment)). A malformed name is refused in every environment. The local `compose.yaml` stack defaults to `local-stack` |
+| Deployment name | `DEPLOYMENT_ID` | **required in production**, or the service refuses to start: 1 to 63 lowercase letters, digits and hyphens, starting with a letter, for example `acme-example`. One name per customer ([One customer per deployment](#one-customer-per-deployment)). A malformed name is refused in every environment. The local `compose. `compose.yaml` takes it from `PPM_DEPLOYMENT_ID` and has no default.|
 | List cursors | `CURSOR_KEY` | **required in production**, or the service refuses to start: at least 32 bytes of secret text, the same on every replica, for example `openssl rand -hex 32`. It signs the `?cursor=` in every list's `Link: rel="next"`, so a caller cannot make one up or move one to another list. Changing it makes cursors already handed out answer `422`, so a client in the middle of a list starts again. Development and test make a random one per process. In the Compose stack it is `PPM_CURSOR_KEY` |
 | Public roadmaps | `PUBLIC_ROADMAPS` (off), `PUBLIC_ROADMAPS_REVIEWED_ONLY` (off), `PUBLIC_ROADMAPS_NOINDEX` (off), `ROADMAP_STALE_DAYS` (42 calendar days) | **The one thing served with no token**, and supported as an opt-in (OQ-14). `on` opens `GET /api/public/roadmaps` and `/api/public/roadmaps/{slug}`: only roadmaps a person published, of live plans that are neither private nor marked above the lowest level, with a fixed list of fields that holds no person, plan id or internal id (spec FR-16e22). Off, both are `404`. Before turning it on, tell the people who write roadmaps that **roadmap text names a role or a team, never a person**, and holds nothing that may not be public: it is free text, and nothing checks it (DPIA risk 17). Responses may be cached for a minute, so unpublishing takes up to a minute to show in a cache that follows that ([Taking a public roadmap down urgently](roadmap-withdrawal.md) says what else can still show it). `REVIEWED_ONLY=on` leaves out translations whose source changed since they were made; `NOINDEX=on` asks search engines not to index the reader. The rate limiter applies as to every request |
 | Browser access | `CORS_ORIGINS` | none (same-origin only); exact origins, comma-separated, no wildcard |
@@ -201,6 +202,27 @@ backups. No table has a tenant or customer column, and a test (`no_table_has_a_t
 migration adds one. The only tenant column is axa's outbox column, which this service always leaves empty. A supplier
 hosting several customers runs one deployment for each, and never points two at the same database
 ([supplier assurance](../spec/supplier-assurance.md), SA-R1).
+
+Each deployment has a name of its own, `DEPLOYMENT_ID` (`PPM_DEPLOYMENT_ID` in Compose). The first start writes it into
+the database, and from then on a service with another name refuses that database before it migrates, reads or writes
+anything in it: the message begins `refusing to start:` and gives both names. Nothing can tell apart two deployments
+that were given the same name, so keep a list of the names in use. A restored copy keeps the name of the original.
+
+### Give a deployment another name
+
+The rename is for a customer who is called something else now, or a first start under a wrong name. Do not use it to
+make a refusal go away: first make sure that `DB_URL` is the database you mean.
+
+1. Stop `api` (every replica, and any scheduled task).
+2. Set the new name in `.env`, then rename, giving the old name as the refusal shows it:
+
+   ```sh
+   podman compose run --rm api /app/project-portfolio-management \
+     task deployment_rename old:acme-example new:acme-group
+   ```
+
+   It prints `deployment renamed: acme-example -> acme-group` and leaves an audit row. A wrong `old:` changes nothing.
+3. Start `api`. One that still has the old name is refused.
 
 ## Outbound hosts
 

@@ -4106,8 +4106,8 @@ give a supplier evidence for the obligations SA-O1 to SA-O9, which no commit can
   `task deployment_rename` (`src/tasks/deployment_rename.rs`, registered in `App::register_tasks`). **Verified 2026-12-12**
   on PostgreSQL 19: `tests/deployment_identity.rs` covers first start, match, mismatch, rename (with audit rows) and,
   new, concurrent first starts (two names race: exactly one binds and the other is refused naming both; the same name
-  twice: both start, one row). Unset in production is the unit test in `src/deployment_id.rs`. Still open:
-  `compose.yaml` keeps `local-stack` for local convenience; the cache and session keys in Redis are not prefixed with
+  twice: both start, one row). Unset in production is the unit test in `src/deployment_id.rs`. Still open
+  (`compose.yaml` lost its default name in PR-4): the cache and session keys in Redis are not prefixed with
   the deployment id, so the documents require one Redis per customer (SA-13) rather than the software enforcing it.
 
 ## Mobile devices (MD-n, [spec/mobile-apps.md](spec/mobile-apps.md) MA-8), proposed 2026-11-23
@@ -4294,11 +4294,13 @@ until PR-1 is done.
   different-commit results; release evidence records the run URL, tested SHA and image digest. The owner separately requires
   `ci-ok` on `main` (branch protection; not a commit). **Check:** `python3 scripts/check-actions-pinned.py`.
   **Checked by reading code, 2026-12-04:** built in `81385cfb` (`scripts/check-release-ci.py`, the `verify` job, the run URL, SHA and digest in the summary). **Wired in 2026-12-11:** CI's `pins` job, the pre-push gate's docs stage and `make test-release-gate` run `scripts/test-check-release-ci.py`. **Left, and the owner's:** requiring `ci-ok` on `main` (branch protection). The box stays open for that.
-- [ ] **PR-4 (M) — Deployment identity binding (P1 for hosted customers; SA-21, SA-R13).** The stored customer identifier survives
+- [x] **PR-4 (M) — Deployment identity binding (P1 for hosted customers; SA-21, SA-R13).** The stored customer identifier survives
   backup and restore; a mismatched start or operator task refuses before tenant data or migrations are touched; concurrent first
   starts cannot set two identities; the Compose default `local-stack` no longer gives two installations one name. Cover an upgrade
   from an unmarked database and the rename path, and two disposable customer fixtures.
-  **Checked by reading code, 2026-12-04:** partly built in `781c93c3`. **Left:** an upgrade from an unmarked database, two customer fixtures (the concurrent first start is tested: `tests/deployment_identity.rs`), `compose.yaml` still defaults to `local-stack`, and `operations/` does not describe `deployment_rename`.
+  **Done 2026-12-19:** `compose.yaml` has no default name; an upgrade of an unmarked database and two customers' databases are tested through
+  the service's own program; `operations/deployment.md` describes the rename. A restored copy keeps its name by construction (the name is a
+  row), which no test shows. What stays open of SA-21: Redis keys do not carry the name.
 - [x] **PR-5 (M) — One session refresh per token generation (P1 for direct OIDC).** In `src/lib/server/oidc-session.ts` and
   `session-store.ts`: simultaneous callers (also across two replicas on Redis) share one refresh; idle touches change activity
   metadata only; a stale completion cannot overwrite or delete a newer session. **Check:**
@@ -5074,7 +5076,7 @@ reading today's code (`18441873`), not by trusting the audit. **Fixed since:** n
 (service: F-1, F-2, F-3, F-4, F-5.1 to F-5.3, F-6, F-7, F-11, most of F-12 and F-13, F-14), `92755e03` (backup, restore,
 compose binding), `81385cfb` (release CI gate), `fdd8b6e4` (UI: F-8, F-9 within one process, F-10), `b3d2901e` and
 AU-87 (Android: F-17 to F-19), and `72edc6a4` and MD-3 (iOS: F-21, F-22). **Already tracked, not repeated here:** PR-1
-(branch protection), PR-4 and SA-21 (the compose `local-stack` default), PR-5 (session refresh across replicas), PR-8
+(branch protection), SA-21 (Redis keys without the deployment's name), PR-5 (session refresh across replicas), PR-8
 (mocked browser tests), PR-9 (operating envelope, NFR-3), and AU-107 (IPv4-compatible, 6to4 and Teredo addresses).
 **Not defects:** a lesson's soft delete (not append-only), the approvals notice after commit, `delete_comment`'s
 idempotent delete, writes with only `Referer`, the single 422 message on the risk form, an ephemeral iOS sign-out

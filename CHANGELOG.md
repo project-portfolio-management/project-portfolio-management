@@ -35,6 +35,10 @@ It is pre-1.0; the first release cut from the root release workflow is
 - **The browser test against the real service covers a risk and a private plan (PR-8).** CI's `ui-real` job also changes a risk's score with a reason and reads both back after a reload, and checks that a person outside a private
   plan is refused the plan, its risks and their history, and does not find it by searching. That person asks the service itself and not through the pages, as the demonstration has one person to sign in as. Run on this computer against the
   service, its seed data and the built UI, without the containers; the job has not run them yet, and it does not block a merge.
+- **Each Compose installation has a name of its own (PR-4). Set `PPM_DEPLOYMENT_ID` before any `podman compose` command of this version**, or `migrate` and `api` refuse to start. Every installation was called `local-stack`, so the check that
+  keeps one customer's service away from another's database could not tell two of them apart. An installation that has that name goes on with `PPM_DEPLOYMENT_ID=local-stack` ([how](operations/upgrade-and-migration.md#upgrading-the-compose-stack-a-name-of-its-own-pr-4)).
+  New tests run the service's program on two customers' databases, and on one from before names were kept. [The deployment guide](operations/deployment.md#give-a-deployment-another-name) says how to rename. The demonstration keeps its own name. Not
+  tested here: the containers themselves (CI's `container` job checks the name and the refusal), nor that a restored copy keeps its name.
 
 ## 18 December
 

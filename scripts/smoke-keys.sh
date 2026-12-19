@@ -7,7 +7,7 @@
 # matching private key, which is public test material, so NEVER use this
 # anywhere that matters. Real deployments publish their auth service's keys.
 #
-#   PPM_PASETO_KEYS="$(scripts/smoke-keys.sh)" POSTGRES_PASSWORD=x PPM_REDIS_PASSWORD=x PPM_CURSOR_KEY="$(openssl rand -hex 32)" podman compose up -d --build --wait
+#   PPM_PASETO_KEYS="$(scripts/smoke-keys.sh)" POSTGRES_PASSWORD=x PPM_REDIS_PASSWORD=x PPM_CURSOR_KEY="$(openssl rand -hex 32)" PPM_DEPLOYMENT_ID=try-out podman compose up -d --build --wait
 set -eu
 python3 - <<'PY'
 import base64, hashlib, json

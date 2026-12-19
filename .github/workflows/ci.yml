@@ -711,6 +711,7 @@ jobs:
       POSTGRES_PASSWORD: ci-only-password
       PPM_REDIS_PASSWORD: ci-only-cache-password
       PPM_CURSOR_KEY: ci-only-cursor-key-of-32-characters
+      PPM_DEPLOYMENT_ID: ci-container
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -762,6 +763,11 @@ jobs:
           grep -F 'set PPM_REDIS_PASSWORD' /tmp/redis-refusal
           docker inspect --format '{{.Name}} {{.HostConfig.NanoCpus}} {{.HostConfig.Memory}}' $(docker compose --profile ui ps -q postgres api ui) | tee /tmp/limits
           awk '$2 > 0 && $3 > 0 { n++ } END { exit n != 3 }' /tmp/limits
+      - name: The database keeps this stack's name, and the stack has no name of its own to fall back on (PR-4)
+        run: |
+          test "$(docker compose exec -T postgres psql -U ppm -d project_portfolio_management -Atc 'SELECT deployment_id FROM deployment')" = ci-container
+          PPM_DEPLOYMENT_ID= timeout 60 docker compose run --rm --no-deps -T api /app/project-portfolio-management check > /tmp/name-refusal 2>&1 || true
+          grep -F 'PROJECT_PORTFOLIO_MANAGEMENT_DEPLOYMENT_ID is required' /tmp/name-refusal
       - name: The UI serves its sign-in page, with its security headers, and its proxy refuses an anonymous call
         run: |
           curl --fail --silent --show-error --location --retry 5 --retry-delay 2 -o /dev/null http://localhost:3000/
@@ -839,6 +845,7 @@ jobs:
       POSTGRES_PASSWORD: ci-only-password
       PPM_REDIS_PASSWORD: ci-only-cache-password
       PPM_CURSOR_KEY: ci-only-cursor-key-of-32-characters
+      PPM_DEPLOYMENT_ID: ci-zap
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

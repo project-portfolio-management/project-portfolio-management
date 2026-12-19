@@ -18,6 +18,8 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 19 December
 
+- **The pre-push gate scans for secrets.** CI's secret scan failed on `main` for a made-up key in a test, sixteen characters repeated, which protects nothing; it is listed in `.gitleaksignore` with the reason. No check on the machine
+  had looked, so `scripts/pre-push.sh` now runs the same scan over the history of the pushed commit. Where gitleaks is not installed it is left out without a word, as the Markdown lint is, and its version is not compared with CI's.
 - **The service takes axa 0.26 (AU-119).** Read [Upgrading to axa 0.26](operations/upgrade-and-migration.md#upgrading-to-axa-026): one migration, which replaces two functions of the event outbox; one database connection more for each
   relay; and the database user must still be allowed to alter the job queue's tables. A rule of an access policy that asks to mask one group of fields now gives the whole masked view of a plan, where it was ignored. A new test builds the outbox with the library's own
   statements on an empty database and fails if the migrations' one lacks any part of it. Not verified: an old relay beside the new functions, which was read in the code only; the Keycloak and Fluvio features, which were built and not run. axa 0.27 is five days old and waits.

@@ -44,7 +44,8 @@ record (who approves, who holds a break-glass account). This repository names th
 - **What the scan skips:** itself and the allow-list, which have to quote the identifiers they look for (and its self-test plants
   one of each). Nothing else is exempt.
 - **What the scan cannot see:** a commit message or a pull request body. The search above, before the commit, is the person's.
-- **What it does not replace:** gitleaks (CI's `secrets` job) finds credentials; this finds identifiers.
+- **What it does not replace:** gitleaks (CI's `secrets` job, and `scripts/pre-push.sh` where it is installed) finds credentials; this finds
+  identifiers.
 
 ## Tested and not tested
 

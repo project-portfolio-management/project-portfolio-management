@@ -10,8 +10,8 @@
 # Stages:
 #   docs  in a detached worktree of the commit being pushed (so uncommitted and untracked files cannot hide or cause a
 #         failure): the generated status block, OpenAPI bodies, llms files, both translation review exports, the
-#         site's content copy, the release gate's tests, the offline link check, the locale README.md links and, when rumdl is installed, the
-#         Markdown lint.
+#         site's content copy, the release gate's tests, the offline link check, the locale README.md links and, when they are installed, the
+#         secret scan of the commit's history (gitleaks) and the Markdown lint (rumdl).
 #   rust  in the working tree: service and matcher fmt and clippy (-D warnings), the steps of CI's API job (its
 #         arithmetic rule, rustdoc, the lib tests and the DB-free integration tests), the fuzz lockfiles, and, when
 #         cargo-deny is installed, its advisory check.
@@ -86,6 +86,10 @@ if has docs; then
     step "locale README.md links" bash -c "cd '$wt' && ! find locales -name README.md -type f -exec sh -c 'test -e \"\$(dirname \"\$1\")/index.md\" && echo \"\$1 is a copy, not a link to index.md\"' _ {} \\; | grep ."
     if [ -d "$wt/project-portfolio-management.github.io" ]; then
       step "site content copy" bash -c "cd '$wt/project-portfolio-management.github.io' && node scripts/sync-content.mjs --check"
+    fi
+    if command -v gitleaks >/dev/null 2>&1; then
+      # The history of the commit, as CI's secrets job reads it: a finding stays in the history, so it is found before it is pushed.
+      step "secret scan (gitleaks)" bash -c "cd '$wt' && gitleaks detect --source . --redact --no-banner --verbose --log-opts='$c'"
     fi
     if command -v rumdl >/dev/null 2>&1; then
       step "Markdown lint (rumdl)" bash -c "cd '$wt' && rumdl check ."

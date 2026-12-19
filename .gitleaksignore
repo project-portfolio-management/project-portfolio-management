@@ -11,3 +11,5 @@ e22b067ec1218d257f970e720188d513f305eaaf:project-portfolio-management-api-with-r
 2852064dda3de67d9c41b8824f5b97ca4c62b786:project-portfolio-management-service-with-loco/config/test.yaml:generic-api-key:93
 # the scaffold's generated development-profile JWT secret from the since-removed loco template; production reads its secret from the environment
 2852064dda3de67d9c41b8824f5b97ca4c62b786:project-portfolio-management-service-with-loco/config/development.yaml:generic-api-key:96
+# a made-up integrity key, sixteen characters repeated, which the finance test sets for its own process
+80c24e135f97a3a0a5eb32345bbc9a8554c0a12f:project-portfolio-management-service-with-rust/tests/finance_gate.rs:generic-api-key:367

@@ -178,7 +178,7 @@ fn validate(caller: &MaybeAuthUser, b: &Body) -> Result<()> {
         || b.to_person.as_deref().is_some_and(|t| !valid(t))
     {
         return Err(unprocessable(
-            "from_person and to_person must be person:/worker: URNs",
+            "from_person must be a person: or worker: reference, and to_person one whose id is a UUID with hyphens",
         ));
     }
     if b.to_person.as_deref() == Some(b.from_person.as_str()) {

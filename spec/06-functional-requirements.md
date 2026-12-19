@@ -861,7 +861,8 @@ across currencies.
   `GET` routes; it names those it cannot read (SA-5). Earned value can take actual cost from
   recorded labour (PJ-2 follow-up), for one plan and for the portfolio; asking for it without the finance area is
   `403`. **A director pack is the exception:** with `EVM_AC_SOURCE` set to `labour` or `both` it holds the labour cost of each
-  programme, summed, for everyone in its audience.
+  programme, summed, for everyone who may read the pack: its audience, and whoever may draft or issue packs. A pack drafted so
+  keeps it after the setting is changed.
 - **FR-42 Hammock activities (PJ-7).** `POST …/tasks/{t_pid}/hammock`
   turns a task into a hammock (or back); `POST …/hammocks/{h_pid}/links`
   and `DELETE …/links/{member}` link it to the tasks or hammocks whose
@@ -981,7 +982,8 @@ across currencies.
   seen (`409`) or waits. A bulk edit, a task assignment and an assignment's
   units, duration and work, and a schedule change, likewise read the task under
   its row lock before writing (AU-27, 2026-12-05). Anything naming a person needs the
-  permission to manage people.
+  permission to manage people. `from_person` is any `person:` or `worker:` reference, so that work stored under an
+  older form can be moved; `to_person` needs a UUID with hyphens.
 - **FR-51 Announcements.** `GET /api/announcements` is the live feed for
   anyone; publish / edit / retract need `access=admin` or
   `comms=publish` (otherwise `403`); severity `info`, `important`,

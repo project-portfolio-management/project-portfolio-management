@@ -42,12 +42,13 @@ pub(crate) fn may_see_rates(caller: &MaybeAuthUser) -> bool {
     crate::auth::area_allows(caller, "finance", authentication_verifier::Action::Read)
 }
 
-/// The audit rows that hold a rate or a cost, or say that a table of them exists.
+/// The audit rows that hold a rate or a cost, or name a table of them or count what was priced from it.
 const COST_AUDITS: &[&str] = &[
     "cost_rate_table_created",
     "cost_rate_added",
     "task_cost_added",
     "task_cost_removed",
+    "labour_costs_recorded",
 ];
 
 /// Whether an audit row is about rates or costs, which only the finance area may read (SA-5).

@@ -361,7 +361,7 @@ async fn earned_value(
             "unbaselined_currencies": unbaselined_currencies,
             "unreadable_currencies": unreadable_currencies,
             "ac_source": source.token(),
-            "note": "Measured as of today: actuals carry no date and intermediate task progress is not stored by date, so the past is not reconstructed. Planned value is linear within each baseline period. Percent complete is physical (work finished), not elapsed time. Cost per currency is never added across currencies. Actual cost defaults to the recorded budget-line actuals; ac=labour uses recorded labour cost (time entries x the rate in force, rate stored) and ac=both adds the two, which is only right when the budget lines do not already include labour. A currency with no recorded labour has no actual cost (null), never zero. The forecast, S-curve, snapshots and portfolio figures still use budget-line actuals.",
+            "note": "Measured as of today: actuals carry no date and intermediate task progress is not stored by date, so the past is not reconstructed. Planned value is linear within each baseline period. Percent complete is physical (work finished), not elapsed time. Cost per currency is never added across currencies. Actual cost defaults to the recorded budget-line actuals; ac=labour uses recorded labour cost (time entries x the rate in force, rate stored) and ac=both adds the two, which is only right when the budget lines do not already include labour. A currency with no recorded labour has no actual cost (null), never zero. The forecast, S-curve, snapshots and roll-up use budget-line actuals.",
         }),
     };
     format::json(body)

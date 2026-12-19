@@ -3530,12 +3530,6 @@ async fn onboarding_checklists_access_closeout_and_handover_work_end_to_end() {
             async move { request.post(&url).json(&body).await }
         };
         hv(Some(ana)).await.assert_status(S::UNPROCESSABLE_ENTITY);
-        // Work stored under a reference of an older form can be handed over, but not to one.
-        let old = ana.replace('-', "");
-        for (from, to, status) in [(old.as_str(), ben, S::OK), (ana, old.as_str(), S::UNPROCESSABLE_ENTITY), ("ana", ben, S::UNPROCESSABLE_ENTITY)] {
-            let body = json!({ "from_person": from, "to_person": to });
-            request.post(&format!("/api/plans/{p}/handover/preview")).json(&body).await.assert_status(status);
-        }
         let before_audits = audits("task_handed_over").await;
         let pv1 = hv(Some(ben)).await;
         let etag = pv1.header("etag").to_str().unwrap().to_string();
@@ -3593,6 +3587,44 @@ async fn onboarding_checklists_access_closeout_and_handover_work_end_to_end() {
         assert_eq!(closeout["counts"]["active_allocations"], 0);
         assert_eq!(closeout["counts"]["open_risks"], 1, "the risk is unowned, still open");
         assert_eq!(audits("allocation_released").await, 1);
+    })
+    .await;
+}
+
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (DB_URL); run with `cargo test -- --ignored`"]
+async fn work_held_under_a_reference_of_an_older_form_is_handed_over() {
+    super::isolate_search_index();
+    request::<App, _, _>(|request, ctx| async move {
+        use axum::http::StatusCode as S;
+        let hyphened = "person:0c4f1e2a-0000-4000-8000-00000000000a";
+        let bare = hyphened.replace('-', "");
+        let named = "person:ana@example.com";
+        let ben = "person:0c4f1e2a-0000-4000-8000-00000000000b";
+        let plan: Value = request.post("/api/plans").json(&json!({ "kind": "Project", "name": "Older" })).await.json();
+        let p = plan["pid"].as_str().unwrap().to_string();
+        let url = |what: &str| format!("/api/plans/{p}/handover/{what}");
+        for held in [bare.as_str(), named] {
+            let task: Value = request.post(&format!("/api/plans/{p}/tasks")).json(&json!({ "title": "Old work" })).await.json();
+            let task = task["pid"].as_str().unwrap().to_string();
+            sqlx::query("UPDATE tasks SET assignee_ref = $1 WHERE pid = $2::uuid")
+                .bind(held).bind(&task).execute(project_portfolio_management::db::pool(&ctx)).await.unwrap();
+            let body = json!({ "from_person": held, "to_person": ben });
+            let shown = request.post(&url("preview")).json(&body).await;
+            let etag = shown.header("etag");
+            assert_eq!(shown.json::<Value>()["counts"]["task"], 1, "{held}");
+            let done = request.post(&url("commit")).json(&body).add_header(axum::http::header::IF_MATCH, etag).await;
+            assert_eq!(done.json::<Value>()["audit_entries"], 1);
+            let now: Value = request.get(&format!("/api/plans/{p}/tasks/{task}")).await.json();
+            assert_eq!(now["assignee_ref"], ben);
+            let from: Value = sqlx::query_scalar("SELECT snapshot::jsonb FROM audit_logs WHERE entity_pid = $1::uuid AND action = 'task_handed_over'")
+                .bind(&task).fetch_one(project_portfolio_management::db::pool(&ctx)).await.unwrap();
+            assert_eq!(from["from_person"], held, "the trail says who it came from");
+        }
+        for (from, to) in [(hyphened, bare.as_str()), ("ana", ben), ("person:", ben)] {
+            request.post(&url("preview")).json(&json!({ "from_person": from, "to_person": to })).await.assert_status(S::UNPROCESSABLE_ENTITY);
+        }
     })
     .await;
 }

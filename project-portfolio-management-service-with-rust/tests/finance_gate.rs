@@ -406,6 +406,7 @@ async fn rates_and_costs_are_read_with_finance_access_only() {
         let moves = call(request.get(&format!("{own}/deployment-moves")), &fin).await;
         assert_eq!(moves["cost_by_requester"][0]["knock_on_labour"][0]["delta_minor"], 8 * (LATER - RATE));
 
+        // Amounts are looked for, not what is worked out from them, such as a cost performance index.
         // What the figures above come to: a rate, a day of it, the difference the move makes, and the totals with the expense.
         let amounts = [RATE, LATER, FIXED, 8 * RATE, 8 * LATER, 8 * (LATER - RATE), 8 * RATE + FIXED, 8 * LATER + FIXED];
         let today = project_portfolio_management::datetime::Timestamp::now().date_naive().to_string();
@@ -476,7 +477,7 @@ async fn rates_and_costs_are_read_with_finance_access_only() {
         let pack = call(request.get("/api/auditor/evidence-pack?from=2020-01-01"), &writer).await;
         let held: Vec<&Value> = trail["rows"].as_array().into_iter().chain(pack["audit_rows"].as_array()).flatten()
             .filter(|row| row["snapshot"]["withheld"].is_string()).collect();
-        assert_eq!(held.len(), 2 + 4, "two rates in the trail; a table, two rates and a cost in the pack");
+        assert_eq!(held.len(), 2 + 5, "two rates in the trail; a table, two rates, a cost and the record of labour in the pack");
         for row in held {
             // A digest is made over the amount too, so it would let a guess be checked.
             for digest in ["hash", "hash_sha3", "mac"] {
@@ -501,6 +502,13 @@ async fn rates_and_costs_are_read_with_finance_access_only() {
             assert_eq!(request.get(&export).add_header(who.0.clone(), who.1.clone()).await.status_code(), 403);
         }
         assert_eq!(call(request.get(&format!("/api/plans/{table}/audit")), &writer).await, json!([]));
+        // The plan's own feed says nothing of the labour priced, which names the rate table.
+        for (who, shown) in [(&fin, true), (&writer, false)] {
+            let feed = call(request.get(&format!("{own}/audit")), who).await;
+            let rows = feed.as_array().expect("rows");
+            assert!(rows.iter().any(|row| row["action"] == "created"), "{feed}");
+            assert_eq!(rows.iter().any(|row| row["action"] == "labour_costs_recorded"), shown);
+        }
         // The rest of the finance routes do not exist for the writer.
         for (what, rb) in [
             ("a table", request.post("/api/cost-rate-tables").json(&json!({ "name": "x", "person_ref": WHO, "currency": "GBP" }))),

@@ -802,9 +802,11 @@ async fn executive_alignment(
     let items = live!(plans, "plans", &ctx, &scope);
     let budget_rows = live!(budget_lines, "budget_lines", &ctx, &scope);
     let link_rows = scope.keep(
-        sqlx::query_as::<_, objective_links::Model>("SELECT * FROM objective_links")
-            .fetch_all(crate::db::pool(&ctx))
-            .await?,
+        sqlx::query_as::<_, objective_links::Model>(
+            "SELECT l.* FROM objective_links l JOIN objectives o ON o.pid = l.objective_pid WHERE o.deleted_at IS NULL",
+        )
+        .fetch_all(crate::db::pool(&ctx))
+        .await?,
     );
     let aligned: std::collections::HashSet<Uuid> = link_rows.iter().map(|l| l.plan_pid).collect();
 

@@ -89,7 +89,7 @@ Cheapest first:
 **Step 1 built** (2026-12-18): `GET /api/approval-waits`.
 
 - `waiting`: the open requests, oldest first, each with its process, its step, the day it was asked and the calendar days so far. At most 500; `waiting_total` counts all. An open request is in no figure.
-- `processes`: those with a request that is open or was decided in the period, with the approval steps in the current version, `usual_days`, and `steps` with the same of each step. `one_off`: `usual_days` for each kind of record asked about outside a process. Withdrawn requests and the `todo` steps are not measured.
+- `processes`: those with a request that is open or with a usual wait, with the approval steps in the current version, `usual_days`, and `steps` with the same of each step, by its title (two steps of one title are one, and a step that is renamed starts again). `one_off`: `usual_days` for each kind of record asked about outside a process. Withdrawn requests and the `todo` steps are not measured.
 - `usual_days` is the median, in whole calendar days, of the medians of the people who decided, over the twelve whole months before this one.
 
 A step names one person, so its wait is that person's. OF-P4 therefore sets these rules, and a change must keep all of them:
@@ -97,7 +97,9 @@ A step names one person, so its wait is that person's. OF-P4 therefore sets thes
 1. A figure needs at least `MIN_GROUP_PEOPLE` different people, and each counts once, so that one who decided most is not the figure.
 2. The period cannot be chosen, as one narrowed to a day would show one decision.
 3. The steps of a process are given only when every one that has decisions qualifies, as the one left out could be had by subtraction.
-4. No number of decisions is given, and a figure that is withheld looks the same as one that does not exist.
+4. No number of decisions is given, and a figure that is withheld looks the same as one that does not exist. A process with nothing open and no figure is therefore left out.
+
+The rules protect the figures. The records themselves (`GET /api/approvals` for one subject, and a process execution) show who decided and when to anyone who may read the subject, as before; whether they should is for the maintainers. The figures are worked out on each read, over what the caller can read then, so readings taken before and after a change of access or at a month's end can be compared.
 
 ## Second tier: focus and ownership
 
@@ -117,8 +119,10 @@ The reverse list first (objectives that no work serves, a query over `objective_
 
 **The reverse list built** (2026-12-18): `GET /api/executive/unserved-objectives`, with `period` (the objective's own, as it was written).
 
-- An objective is served when a plan that the caller can read, and that is not closed (`active`), is linked to it. The others are listed as `no_plan` or `only_closed_plans`, the latter with those plans.
-- `counts` gives the objectives looked at, served, and in each state, and `derivation` the rule (OF-P1). A plan the caller cannot read is left out without a trace.
+- An objective is served when a plan that the caller can read, and that is not closed, is linked to it. The others are listed as `no_plan` or `only_closed_plans`, the latter with those plans and what closed each (`closed_by`).
+- A plan is closed when a recorded decision stopped it (DP-5, `stopped`) or its closeout checklist was completed (`closeout_completed`). One in the phase `closing`, with an open checklist, or paused is still under way.
+- `counts` gives the objectives looked at, served, and in each state, and `derivation` the rule (OF-P1). At most 500 are listed (`truncated`). A plan the caller cannot read is left out without a trace.
+- Both this view and the alignment view leave out deleted objectives. They differ in one way: this one also applies the record-level read policy to each plan, as a list of records does.
 
 ### OF-8 Repeated slippage across the portfolio
 

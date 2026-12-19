@@ -350,6 +350,10 @@ async fn waits_are_shown_by_step_and_never_by_person() {
             assert!(!many.to_string().contains(named), "{named} is in {many}");
         }
         assert_eq!(request.get("/api/approval-waits").await.status_code(), 401);
+
+        // A process that one person decided in, with nothing open, is not there at all.
+        sqlx::query("DELETE FROM approval_requests WHERE message = 'Finance' OR status = 'pending'").execute(db).await.unwrap();
+        assert_eq!(read().await["processes"], json!([]));
     })
     .await;
 }

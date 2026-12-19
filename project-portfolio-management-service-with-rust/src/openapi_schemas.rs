@@ -436,12 +436,13 @@ pub fn schemas() -> Value {
         "UnservedObjective": obj(&["pid", "title", "state", "closed_plans"], json!({
             "pid": uuid(), "title": s(), "period": { "type": "string", "nullable": true },
             "state": en(&["no_plan", "only_closed_plans"]),
-            "closed_plans": list(obj(&["plan_pid", "plan"], json!({ "plan_pid": uuid(), "plan": s() }))) })),
-        "UnservedObjectives": obj(&["objectives", "counts", "derivation"], json!({
+            "closed_plans": list(obj(&["plan_pid", "plan", "closed_by"], json!({ "plan_pid": uuid(), "plan": s(),
+                "closed_by": en(&["stopped", "closeout_completed"]) }))) })),
+        "UnservedObjectives": obj(&["objectives", "counts", "truncated", "derivation"], json!({
             "period": { "type": "string", "nullable": true }, "objectives": list(r("UnservedObjective")),
             "counts": obj(&["objectives", "served", "no_plan", "only_closed_plans"], json!({
                 "objectives": int(), "served": int(), "no_plan": int(), "only_closed_plans": int() })),
-            "derivation": s() })),
+            "truncated": boolean(), "derivation": s() })),
         "ApprovalWaiting": obj(&["pid", "subject_kind", "subject_pid", "asked_on", "days_so_far"], json!({
             "pid": uuid(), "subject_kind": s(), "subject_pid": uuid(),
             "plan_pid": { "type": "string", "format": "uuid", "nullable": true },

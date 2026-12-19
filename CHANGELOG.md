@@ -24,12 +24,14 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 18 December
 
-- **OF-7, step 1: objectives that no work serves.** `GET /api/executive/unserved-objectives` lists the objectives with no plan linked, and those linked only to closed plans, with the plans and the rule. It is
-  the reverse of `GET /api/executive/alignment`. A plan the caller cannot read is not counted, and nothing says that there is one, so two people can see different lists. Not built: a web page, links from
+- **OF-7, step 1: objectives that no work serves.** `GET /api/executive/unserved-objectives` lists the objectives with no plan linked, and those linked only to closed plans, with the plans and the rule. A plan
+  is closed when a recorded decision stopped it or its closeout checklist was completed; one in the phase `closing` is still under way. It is the reverse of `GET /api/executive/alignment`, which no longer
+  counts a plan as aligned when its only objective is deleted. A plan the caller cannot read is not counted, and nothing says that there is one, so two people can see different lists. Not built: a web page, links from
   benefits to objectives, and the `enables` link (OF-7b).
 - **OF-4, step 1: how long approvals wait, and on which step.** `GET /api/approval-waits` lists the approval requests that are open, oldest first, by process and step, on the records the caller can read, with
   the number of approval steps in each process and the usual wait in calendar days of those decided in the last twelve whole months. Every step names one person, so a wait is given only where at least
-  `MIN_GROUP_PEOPLE` (default five) different people decided, each counted once; the steps of a process only when all of them qualify; and the period cannot be chosen, as a narrow one would show one decision.
+  `MIN_GROUP_PEOPLE` (default five) different people decided, each counted once; the steps of a process only when all of them qualify; a process with nothing open and no figure is left out; and the period cannot be chosen, as a narrow one would show one decision.
+  This protects the figures only: who decided one request, and when, is still shown on the record asked about to those who may read it.
   Most single steps will therefore show none, and a figure can still be inferred by someone who knows how all the others decided. Titles are shown as they were written, so a title that names a person does.
   The test covers six of the nine kinds of record. Not built: a web page, the `todo` steps of a process, and steps 2 to 4 of OF-4. Found while testing it and not fixed: a request on a deleted plan stays in
   the approver's own list (AU-116).

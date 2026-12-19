@@ -195,10 +195,11 @@ async fn waits(State(ctx): State<AppContext>, AuthUser(claims): AuthUser) -> Res
     let min_people = crate::effort::min_group_people();
     let processes: Vec<Value> = processes
         .iter()
-        .map(|(pid, name, version, approval_steps)| {
+        .filter_map(|(pid, name, version, approval_steps)| {
             let (usual, steps) = process_waits(sorted.steps.get(pid), min_people);
-            json!({ "process_pid": pid, "process": name, "version": version, "approval_steps": approval_steps,
-                "usual_days": usual, "steps": steps })
+            // One with nothing open and no figure is left out: to list it would say that too few people decided.
+            (usual.is_some() || sorted.waiting.iter().any(|r| r.process_pid == Some(*pid))).then(|| json!({ "process_pid": pid, "process": name, "version": version, "approval_steps": approval_steps,
+                "usual_days": usual, "steps": steps }))
         })
         .collect();
     let one_off: Vec<Value> = sorted
@@ -228,6 +229,6 @@ async fn waits(State(ctx): State<AppContext>, AuthUser(claims): AuthUser) -> Res
         "waiting_total": sorted.waiting.len(),
         "processes": processes,
         "one_off": one_off,
-        "note": "waiting is as of now, oldest first; a request still open has no wait yet, not one of zero, and is in no figure. usual_days is over the requests decided in the period, the twelve whole months before this one, which cannot be changed. It is the median of the medians of the people who decided, in whole days, and is given only where at least min_people of them did. Where there is none, too few people decided or nothing was decided, and which of the two is not said. The steps of a process are given only when all that have decisions qualify. processes has those with a request that is open or was decided in the period; approval_steps counts the current version's. A withdrawn request is not counted. There is no target and no ranking.",
+        "note": "waiting is as of now, oldest first; a request still open has no wait yet, not one of zero, and is in no figure. usual_days is over the requests decided in the period, the twelve whole months before this one, which cannot be changed. It is the median of the medians of the people who decided, in whole days, and is given only where at least min_people of them did. Where there is none, too few people decided or nothing was decided, and which of the two is not said. The steps of a process, by their titles, are given only when all that have decisions qualify. processes has those with a request that is open or with a usual_days; approval_steps counts the current version's. A withdrawn request is not counted. There is no target and no ranking.",
     }))
 }

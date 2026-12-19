@@ -922,7 +922,8 @@ across currencies.
   any subject. An open request whose record or plan was deleted is in
   nobody's list and cannot be decided (`404`), nor can a new one be made
   there, by itself, by submitting a document version or by starting a
-  process; a process that reaches a step for a person there ends `failed`.
+  process; a process that reaches a step for a person there ends `failed`
+  for good, also when the record is moved to a live plan later.
   A decided one stays in the lists as history (AU-116). A
   **process** is a named list of up to 20 steps
   (`approve`, `todo`, `notify`); each edit adds an immutable version and

@@ -62,7 +62,31 @@ pub(crate) async fn can_still_be_approved(
     subject_kind: &str,
     subject_pid: Uuid,
 ) -> Result<bool> {
-    let plan: Option<Option<Uuid>> = sqlx::query_scalar(concat!(
+    // The wait for the lock may let the record be moved or deleted: then look again, at the plan it is in now.
+    for _ in 0..3 {
+        let found = plan_of_subject(tx, subject_kind, subject_pid).await?;
+        let Some(plan) = found else { return Ok(false) };
+        let Some(plan) = plan else { return Ok(true) };
+        let there =
+            sqlx::query("SELECT 1 FROM plans WHERE pid = $1 AND deleted_at IS NULL FOR SHARE")
+                .bind(plan)
+                .fetch_optional(tx.conn())
+                .await?
+                .is_some();
+        if plan_of_subject(tx, subject_kind, subject_pid).await? == found {
+            return Ok(there);
+        }
+    }
+    Err(conflict("the record is being moved: try again"))
+}
+
+/// The plan of a record, as [`subject_plan`] finds it: `None` when the record is gone, `Some(None)` when it has no plan.
+async fn plan_of_subject(
+    tx: &mut crate::db::Tx,
+    subject_kind: &str,
+    subject_pid: Uuid,
+) -> Result<Option<Option<Uuid>>> {
+    Ok(sqlx::query_scalar(concat!(
         "SELECT s.plan_pid FROM (SELECT $1::text AS subject_kind, $2::uuid AS subject_pid) a JOIN LATERAL (",
         subject_plan!(),
         ") s ON TRUE"
@@ -70,16 +94,7 @@ pub(crate) async fn can_still_be_approved(
     .bind(subject_kind)
     .bind(subject_pid)
     .fetch_optional(tx.conn())
-    .await?;
-    let Some(plan) = plan else { return Ok(false) };
-    let Some(plan) = plan else { return Ok(true) };
-    Ok(
-        sqlx::query("SELECT 1 FROM plans WHERE pid = $1 AND deleted_at IS NULL FOR SHARE")
-            .bind(plan)
-            .fetch_optional(tx.conn())
-            .await?
-            .is_some(),
-    )
+    .await?)
 }
 
 /// Loads an approval request by public id, `NotFound` when unknown.

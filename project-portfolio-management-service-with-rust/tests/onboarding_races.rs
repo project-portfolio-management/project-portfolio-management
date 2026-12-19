@@ -10,7 +10,7 @@ use project_portfolio_management::app::App;
 use serde_json::{Value, json};
 
 /// Run `request` while `sql`, with `pid` bound, is done but not committed; commit once something waits for the lock.
-async fn after_change<T>(
+pub(crate) async fn after_change<T>(
     ctx: &axa::AppContext,
     sql: &'static str,
     pid: &str,

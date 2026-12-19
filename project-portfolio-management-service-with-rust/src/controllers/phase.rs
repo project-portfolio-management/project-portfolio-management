@@ -108,8 +108,8 @@ async fn set_phase(
     let from = plan.phase.as_deref().and_then(PlanPhase::parse);
     rules::check_move(from, to, payload.reason.as_deref()).map_err(|e| refuse(&e))?;
     sqlx::query(
-        "INSERT INTO phase_transitions (pid, plan_pid, from_phase, to_phase, actor, reason)
-         VALUES ($1, $2, $3, $4, $5, $6)",
+        "INSERT INTO phase_transitions (pid, plan_pid, from_phase, to_phase, actor, reason, occurred_at)
+         VALUES ($1, $2, $3, $4, $5, $6, clock_timestamp())",
     )
     .bind(Uuid::new_v4())
     .bind(plan.pid)

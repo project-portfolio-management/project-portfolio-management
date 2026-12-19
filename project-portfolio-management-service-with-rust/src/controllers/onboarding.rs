@@ -657,7 +657,7 @@ async fn close(
         }
     }
     let row: onboarding_cases::Model = sqlx::query_as(
-        "UPDATE onboarding_cases SET status = $1, closed_at = now(), closed_reason = $2
+        "UPDATE onboarding_cases SET status = $1, closed_at = clock_timestamp(), closed_reason = $2
          WHERE id = $3 RETURNING *",
     )
     .bind(status)

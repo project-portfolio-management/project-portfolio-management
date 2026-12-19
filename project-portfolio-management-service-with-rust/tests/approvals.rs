@@ -433,6 +433,7 @@ async fn nobody_is_asked_about_what_was_deleted() {
     // process-wide verifier `OnceLock` it sets.
     unsafe {
         std::env::set_var("PROJECT_PORTFOLIO_MANAGEMENT_PASETO_KEYS", keys.to_string());
+        std::env::set_var("DB_MAX_CONNECTIONS", "8");
     }
     let (ak, av) = auth_header(&mint(&kid, ALICE));
     let (bk, bv) = auth_header(&mint(&kid, BOB));
@@ -517,11 +518,37 @@ async fn nobody_is_asked_about_what_was_deleted() {
                 &json!("the record, or its plan, was deleted")
             )
         );
+        let states: Vec<&str> = done["steps"].as_array().unwrap().iter().map(|s| s["state"].as_str().unwrap()).collect();
+        assert_eq!(states, ["completed", "skipped"]);
+        assert!(done["log"].as_array().unwrap().iter().any(|l| l["event"] == "execution_failed"));
         let asked: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM approval_requests")
             .fetch_one(project_portfolio_management::db::pool(&ctx))
             .await
             .unwrap();
         assert_eq!(asked, 2, "only the two made while the records were there");
+
+        // A decision made while the plan is being deleted waits for that, and then finds nothing to decide.
+        let last = made(&format!("/api/plans/{kept}/tasks"), json!({ "title": "Last" })).await["pid"].clone();
+        let asked = made("/api/approvals", json!({ "subject_kind": "task", "subject_pid": last, "approver_ref": approver })).await;
+        let decide = format!("/api/approvals/{}/decide", text(&asked["pid"]));
+        let decided = crate::onboarding_races::after_change(
+            &ctx,
+            "UPDATE plans SET deleted_at = now() WHERE pid = $1::uuid",
+            &kept,
+            async {
+                let answer = request.post(&decide).add_header(bk.clone(), bv.clone())
+                    .json(&json!({ "decision": "approved" })).await;
+                answer.status_code().as_u16()
+            },
+        )
+        .await;
+        assert_eq!(decided, 404);
+        let open: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM approval_requests WHERE status = 'pending' AND subject_pid = $1::text::uuid")
+            .bind(last.as_str())
+            .fetch_one(project_portfolio_management::db::pool(&ctx))
+            .await
+            .unwrap();
+        assert_eq!(open, 1);
     })
     .await;
 }

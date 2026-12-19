@@ -110,6 +110,11 @@ async fn earned_value_over_the_threshold_keeps_its_promises() {
         &[("access", "write"), ("directorpack", "issuer")],
     );
     let outsider = bearer(&kid, OUTSIDER, &[("access", "write")]);
+    let finance = bearer(
+        &kid,
+        WRITER,
+        &[("access", "write"), ("finance", "cost_rates")],
+    );
     request::<App, _, _>(|request, ctx| async move {
         macro_rules! with { ($rb:expr, $who:expr) => { $rb.add_header($who.0.clone(), $who.1.clone()) }; }
         let mk = |kind: &'static str, name: &'static str, parent: Option<String>| {
@@ -203,8 +208,11 @@ async fn earned_value_over_the_threshold_keeps_its_promises() {
         unsafe { std::env::set_var("PROJECT_PORTFOLIO_MANAGEMENT_EVM_BAC_THRESHOLDS", r#"{"GBP":1000}"#) };
 
         // The actual-cost source is stated; labour with none recorded is no cost, not zero.
-        let (code, lab) = live("?ac=labour").await;
-        assert_eq!(code, 200);
+        // It is finance data, so a writer without finance access is refused it.
+        assert_eq!(live("?ac=labour").await.0, 403);
+        let r = with!(request.get("/api/portfolio-earned-value?ac=labour"), finance).await;
+        assert_eq!(r.status_code(), 200);
+        let lab: Value = r.json();
         let lg = &programme(&lab, "Big")["currencies"][0];
         assert_eq!(lg["ac_source"], "labour_costs");
         assert!(lg["cpi"]["bp"].is_null(), "no labour recorded gives no CPI, not a flattering one: {lg}");

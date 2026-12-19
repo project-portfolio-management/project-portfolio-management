@@ -277,9 +277,11 @@ async fn rates_and_costs_are_read_with_finance_access_only() {
         "/api/plans/{pid}/earned-value",
         "/api/plans/{pid}/labour-costs",
         "/api/plans/{pid}/tasks/{t_pid}/costs",
+        "/api/portfolio-earned-value",
     ];
     // Routes the finance caller below gets no answer from, so this test says nothing about them: most want the id of a
-    // record it does not make, some a parameter, and some are an administrator's. Only a new reason may add one.
+    // record it does not make, some a record of the plan or a parameter, and some are an administrator's. Only a new reason
+    // may add one.
     const UNREAD: &[&str] = &[
         "/api/access-review",
         "/api/admin/subjects/{subject}",
@@ -309,7 +311,6 @@ async fn rates_and_costs_are_read_with_finance_access_only() {
         "/api/kpis/{pid}/readings",
         "/api/me/notification-sinks/{pid}/deliveries",
         "/api/milestones/{pid}",
-        "/api/notifications",
         "/api/objectives/{pid}/alignment",
         "/api/objectives/{pid}/key-results",
         "/api/onboarding/cases/{pid}",
@@ -333,7 +334,6 @@ async fn rates_and_costs_are_read_with_finance_access_only() {
         "/api/plans/{pid}/references",
         "/api/plans/{pid}/risks/{risk_pid}/scores",
         "/api/plans/{pid}/roadmap",
-        "/api/plans/{pid}/score",
         "/api/plans/{pid}/sprints/{s_pid}/notes",
         "/api/plans/{pid}/status-cadence",
         "/api/plans/{pid}/template-diff",
@@ -354,7 +354,6 @@ async fn rates_and_costs_are_read_with_finance_access_only() {
         "/api/scorecards/{pid}",
         "/api/sprints/{pid}/ceremonies",
         "/api/sprints/{pid}/commitment",
-        "/api/timesheets",
         "/api/ways-of-working/{pid}",
         "/api/ways-of-working/{pid}/versions",
         "/api/webhook-deliveries",
@@ -364,6 +363,8 @@ async fn rates_and_costs_are_read_with_finance_access_only() {
     let (keys, kid) = keys_and_kid();
     // SAFETY: `own_process!` runs this test alone in its process, so nothing races the process-wide verifier.
     unsafe {
+        // A keyed digest too, so that the test sees one withheld.
+        std::env::set_var("PORTFOLIO_INTEGRITY_MAC_KEY", "0123456789abcdef".repeat(4));
         std::env::set_var("PROJECT_PORTFOLIO_MANAGEMENT_PASETO_KEYS", keys.to_string());
         std::env::set_var("PROJECT_PORTFOLIO_MANAGEMENT_REQUIRE_AUTH", "1");
         // Every writer may do everything the policy decides, the auditor's reads too: only the service's own rule is left.
@@ -413,7 +414,8 @@ async fn rates_and_costs_are_read_with_finance_access_only() {
         // What most routes that need a parameter ask for; the others ignore it.
         let query = format!(
             "subject_kind=plan&subject_pid={plan}&plan={plan}&pid={plan}&kind=plan&applies_to=plan&person={WHO}&person_ref={WHO}&role=dev\
-             &q=Site&currency=GBP&group_by=person&day=2026-10-05&week=2026-10-05&tz=UTC&from=2026-10-01&to=2026-10-31"
+             &q=Site&currency=GBP&group_by=person&day=2026-10-05&week=2026-10-05&tz=UTC&from=2026-10-01&to=2026-10-31\
+             &ac=labour&model=wsjf&recipient={WHO}"
         );
         // A change that makes the task a day longer, whose forecast prices that day.
         let change = json!({ "title": "Longer", "description": "A second day", "reason": "The crane is slow", "kind": "schedule",
@@ -436,7 +438,7 @@ async fn rates_and_costs_are_read_with_finance_access_only() {
             let url = match path {
                 "/api/cost-rates/lookup" => format!("{url}?person_ref={WHO}&date=2026-10-05"),
                 "/api/auditor/evidence-pack" => format!("{url}?from=2020-01-01"),
-                "/api/plans/{pid}/earned-value" => format!("{url}?ac=labour"),
+                "/api/timesheets" => format!("{url}?person={WHO}&week=2026-W41"),
                 _ => url,
             };
             let asked = if url.contains('?') { url.clone() } else { format!("{url}?{query}") };
@@ -480,6 +482,16 @@ async fn rates_and_costs_are_read_with_finance_access_only() {
             for digest in ["hash", "hash_sha3", "mac"] {
                 assert!(row[digest].is_null(), "{digest} of a withheld row");
             }
+        }
+        // To finance the same rows have all three, so it is the withholding that the lines above see.
+        let whole = call(request.get("/api/auditor/trail?action=cost_rate_added"), &fin).await;
+        for digest in ["hash", "hash_sha3", "mac"] {
+            assert!(whole["rows"][0][digest].is_string(), "{digest} for finance");
+        }
+        // Labour cost summed over a programme is a person's cost when one person worked: it is refused, not left out.
+        for ac in ["labour", "both"] {
+            let url = format!("/api/portfolio-earned-value?ac={ac}");
+            assert_eq!(request.get(&url).add_header(writer.0.clone(), writer.1.clone()).await.status_code(), 403);
         }
         // The export of one person's data holds whole rows, rates among them. It is the administrator's alone.
         let export = format!("/api/admin/subjects/{WHO}");

@@ -859,7 +859,9 @@ across currencies.
   keep those rows with what they hold, and the digests made over it, withheld.
   A test stores amounts of its own and looks for them in the answers of the
   `GET` routes; it names those it cannot read (SA-5). Earned value can take actual cost from
-  recorded labour (PJ-2 follow-up).
+  recorded labour (PJ-2 follow-up), for one plan and for the portfolio; asking for it without the finance area is
+  `403`. **A director pack is the exception:** with `EVM_AC_SOURCE` set to `labour` or `both` it holds the labour cost of each
+  programme, summed, for everyone in its audience.
 - **FR-42 Hammock activities (PJ-7).** `POST …/tasks/{t_pid}/hammock`
   turns a task into a hammock (or back); `POST …/hammocks/{h_pid}/links`
   and `DELETE …/links/{member}` link it to the tasks or hammocks whose

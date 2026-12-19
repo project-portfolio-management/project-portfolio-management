@@ -150,8 +150,8 @@ pub fn date_problems(wi: &Plan, held: Option<&Plan>) -> Vec<(&'static str, Strin
     .collect()
 }
 
-/// What is wrong with the lead of `wi`, if it is not a `person:<id>` or `worker:<id>` reference with a UUID as its id, as any
-/// other reference (AU-123): an erasure, which looks for the id, does not find a name or an e-mail address. One that `held`, the plan as stored, has already is left
+/// What is wrong with the lead of `wi`, if it is not a `person:<id>` or `worker:<id>` reference with a UUID as its id, as the
+/// shared check of references asks (AU-123): an erasure, which looks for the id, does not find a name or an e-mail address. One that `held`, the plan as stored, has already is left
 /// alone, as in [`date_problems`]. A blank one is no lead.
 #[must_use]
 pub fn lead_problem(wi: &Plan, held: Option<&Plan>) -> Option<(&'static str, String)> {

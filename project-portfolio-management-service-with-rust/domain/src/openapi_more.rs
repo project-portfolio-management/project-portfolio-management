@@ -1273,9 +1273,9 @@ fn portfolio_evm_paths() -> Value {
     json!({
         "/api/portfolio-earned-value": {
             "get": op("earned-value", "Earned value per programme, over the budget threshold",
-                "For each programme you can read: the roll-up of the plans beneath it per currency, exactly as GET /api/plans/{pid}/earned-value/rollup computes it for the same date (BAC, PV, EV, AC, SPI, CPI, the EAC and the variants used, VAC). A currency whose summed BAC is under its threshold (PROJECT_PORTFOLIO_MANAGEMENT_EVM_BAC_THRESHOLDS, JSON by currency in minor units; equal to the threshold is in) is shown as below EVM threshold with no ratios; a programme with no phased budget baseline is no_baseline. ?ac= is budget_lines (default), labour or both and is stated in each row. Currencies are never summed. Inputs: budget baselines, task percent complete, budget-line actuals or recorded labour, the thresholds.",
+                "For each programme you can read: the roll-up of the plans beneath it per currency, exactly as GET /api/plans/{pid}/earned-value/rollup computes it for the same date (BAC, PV, EV, AC, SPI, CPI, the EAC and the variants used, VAC). A currency whose summed BAC is under its threshold (PROJECT_PORTFOLIO_MANAGEMENT_EVM_BAC_THRESHOLDS, JSON by currency in minor units; equal to the threshold is in) is shown as below EVM threshold with no ratios; a programme with no phased budget baseline is no_baseline. ?ac= is budget_lines (default), labour or both and is stated in each row; labour and both need finance access. Currencies are never summed. Inputs: budget baselines, task percent complete, budget-line actuals or recorded labour, the thresholds.",
                 vec![query("ac", false, "budget_lines, labour or both")],
-                &[("200", "as_of, ac_source, bac_inclusion_threshold, ratio_thresholds, programmes, note"), ("422", "Unknown ac")])
+                &[("200", "as_of, ac_source, bac_inclusion_threshold, ratio_thresholds, programmes, note"), ("403", "labour or both without finance access"), ("422", "Unknown ac")])
         }
     })
 }

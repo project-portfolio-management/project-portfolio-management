@@ -3530,6 +3530,12 @@ async fn onboarding_checklists_access_closeout_and_handover_work_end_to_end() {
             async move { request.post(&url).json(&body).await }
         };
         hv(Some(ana)).await.assert_status(S::UNPROCESSABLE_ENTITY);
+        // Work stored under a reference of an older form can be handed over, but not to one.
+        let old = ana.replace('-', "");
+        for (from, to, status) in [(old.as_str(), ben, S::OK), (ana, old.as_str(), S::UNPROCESSABLE_ENTITY), ("ana", ben, S::UNPROCESSABLE_ENTITY)] {
+            let body = json!({ "from_person": from, "to_person": to });
+            request.post(&format!("/api/plans/{p}/handover/preview")).json(&body).await.assert_status(status);
+        }
         let before_audits = audits("task_handed_over").await;
         let pv1 = hv(Some(ben)).await;
         let etag = pv1.header("etag").to_str().unwrap().to_string();

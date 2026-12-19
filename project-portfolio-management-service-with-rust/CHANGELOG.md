@@ -14,10 +14,12 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 - `POST /api/plans/{pid}/deployment-moves`, `…/{mpid}/decision` and the `GET` gave the knock-on labour cost to any reader of the plan. Without
   `access=admin` or `finance=cost_rates`, `knock_on_cost` is now `{"available": false, "reason": "no_finance_access"}`, `knock_on_labour` is
   empty and the new `cost_available` is false.
+- `GET /api/portfolio-earned-value` with `ac=labour` or `ac=both` is `403` for such a caller, as `GET /api/plans/{pid}/earned-value` was.
 - `GET /api/plans/audit/recent` and `…/{pid}/audit` leave out the rows of rate tables, rates and task costs for such a caller; `GET
   /api/auditor/trail` and `…/evidence-pack` keep them with the `snapshot` withheld and no `hash`, `hash_sha3` or `mac`.
-- A `person:`, `worker:` or `organization:` reference is refused (`422`) unless its UUID has its hyphens, everywhere one is checked. One stored
-  otherwise stays, and an erasure does not find it.
+- A `person:`, `worker:` or `organization:` reference is refused (`422`) unless its UUID has its hyphens, in every field that asks for a UUID. One stored
+  otherwise stays, an erasure does not find it, and an update that sends it back is `422` (KPIs, draft proposals, RACI, tasks, components); a
+  handover still takes it as `from_person`. Other fields, such as a time entry's `actor_ref`, take other forms as before.
 
 ### Changed — a lead is a reference, and an erasure can be repeated (AU-121, AU-123, 2026-12-19)
 

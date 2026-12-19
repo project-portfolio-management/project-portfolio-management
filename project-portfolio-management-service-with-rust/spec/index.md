@@ -2093,7 +2093,7 @@ default; any other value that is not one of its words stops start-up and names t
 | `REGISTER_REQUIRED` | `on`, `1`, `true`, `yes` (on) or `off`, `0`, `false`, `no` (off), any case | off |
 | `WIP_LIMITS` | a JSON object of task status to a whole-number cap of at least 1, for example `{"in_progress": 3}`; an unknown status is refused | no caps |
 | `EVENT_RELAY`, `HEATMAP_SHOW_PARTNERS`, `PUBLIC_ROADMAPS`, `PUBLIC_ROADMAPS_REVIEWED_ONLY`, `PUBLIC_ROADMAPS_NOINDEX` | the on/off words of `REGISTER_REQUIRED` | off |
-| `EVM_AC_SOURCE` | `budget_lines`, `labour` or `both` | `budget_lines` |
+| `EVM_AC_SOURCE` | `budget_lines`, `labour` or `both`; with the last two a director pack shows its audience the summed labour cost of each programme | `budget_lines` |
 | `SCHEDULE_HEALTH_THRESHOLDS` | a JSON object whose fields, if present, are whole numbers inside their ranges | the preset |
 | `DEFAULT_MODULES` | `all`, or a comma-separated list of known module names | every module |
 | `ERASURE_POLICY` | `pseudonymise` or `delete`, any case | `pseudonymise` |

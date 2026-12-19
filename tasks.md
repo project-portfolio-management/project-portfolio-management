@@ -4053,9 +4053,9 @@ give a supplier evidence for the obligations SA-O1 to SA-O9, which no commit can
   `cost_minor` or a per-person cost total, and a request test for each showing that plan access alone, and `access=admin`
   without finance, is refused or masked. **Built 2026-12-19, but for the administrator:** the census
   (`tests/finance_gate.rs`) stores amounts of its own and looks for them in what the mounted `GET` routes answer, to finance and to a writer
-  whom the policy allows everything else. It found two places that gave costs to any reader of the plan, the knock-on cost of
-  a deployment move and the audit feeds, and the auditor's trail and evidence pack gave them to a policy's auditor without
-  the finance area; all are closed. Not covered: the 78 routes it names as not read (most want the id of a record it does not
+  whom the policy allows everything else. It and its review found three places that gave costs to a reader without finance access, the knock-on
+  cost of a deployment move, the portfolio's earned value and the audit feeds, and the auditor's trail and evidence pack gave them to a policy's auditor without
+  the finance area; all are closed. Not covered: the 75 routes it names as not read (most want the id of a record it does not
   make), the live stream, what a PDF says, and the answers to writes beyond the finance routes and the moves. **Open, owner:** SA-R5 says an administrator without the finance area
   does not see rates; FR-41, the glossary and `src/auth/areas.rs` say one does. Nothing was changed there. The export of one person's data (`GET /api/admin/subjects/{subject}`) holds rates too, so it needs the same answer.
 - [x] **SA-6 (S) — No special-category HR columns.** Done 2026-12-11 (`tests/personal_data_inventory.rs`; names only, in entity files and migrations). The personal-data inventory census refuses column names for absence or

@@ -305,6 +305,23 @@ pub(crate) struct EarnedValueParams {
     ac: Option<String>,
 }
 
+/// The actual cost `?ac=` asks for. Labour cost is finance data, so asking for it needs the same admission as the rates
+/// (SA-5), for one plan and for the portfolio.
+fn asked_source(q: &EarnedValueParams, caller: &MaybeAuthUser) -> Result<AcSource> {
+    let source = match q.ac.as_deref() {
+        None => AcSource::BudgetLines,
+        Some(a) => AcSource::parse(a)
+            .ok_or_else(|| unprocessable("ac must be budget_lines, labour or both"))?,
+    };
+    if source != AcSource::BudgetLines && !super::cost_rates::may_see_rates(caller) {
+        return Err(Error::CustomError(
+            StatusCode::FORBIDDEN,
+            ErrorDetail::new("forbidden", "actual cost from labour needs finance access"),
+        ));
+    }
+    Ok(source)
+}
+
 /// `GET /api/plans/{pid}/earned-value` — the plan's earned-value figures today.
 #[debug_handler]
 async fn earned_value(
@@ -314,22 +331,7 @@ async fn earned_value(
     Query(q): Query<EarnedValueParams>,
 ) -> Result<Response> {
     let plan = super::governance::find_item(&ctx, &pid).await?;
-    let source = match q.ac.as_deref() {
-        None => AcSource::BudgetLines,
-        Some(a) => AcSource::parse(a).ok_or_else(|| {
-            Error::CustomError(
-                StatusCode::UNPROCESSABLE_ENTITY,
-                ErrorDetail::new("unprocessable", "ac must be budget_lines, labour or both"),
-            )
-        })?,
-    };
-    // Labour cost is finance data: asking for it needs the same admission as the rates.
-    if source != AcSource::BudgetLines && !super::cost_rates::may_see_rates(&caller) {
-        return Err(Error::CustomError(
-            StatusCode::FORBIDDEN,
-            ErrorDetail::new("forbidden", "actual cost from labour needs finance access"),
-        ));
-    }
+    let source = asked_source(&q, &caller)?;
     let as_of = crate::tz::deployment_today();
     let body = match compute_with(&ctx, plan.pid, as_of, source).await? {
         Outcome::NoBaseline => serde_json::json!({
@@ -1163,11 +1165,7 @@ async fn portfolio(
     caller: MaybeAuthUser,
     Query(q): Query<EarnedValueParams>,
 ) -> Result<Response> {
-    let source = match q.ac.as_deref() {
-        None => AcSource::BudgetLines,
-        Some(a) => AcSource::parse(a)
-            .ok_or_else(|| unprocessable("ac must be budget_lines, labour or both"))?,
-    };
+    let source = asked_source(&q, &caller)?;
     let all: Vec<Uuid> = sqlx::query_scalar("SELECT pid FROM plans WHERE deleted_at IS NULL")
         .fetch_all(crate::db::pool(&ctx))
         .await?;

@@ -111,7 +111,8 @@ Each requirement states what is already true, checked against the code on 2026-1
   console) cannot be controlled by this software. SA-O5 covers it.
 - **SA-R5 — Per-person rates and costs separated from plan access.** A token that can read a plan does not, for that
   reason alone, read per-person cost rates or the per-person cost of time. Only the finance area grants those, and a token
-  that holds `access=admin` without the finance area does not either. *Today:* plan access alone reads none of them. A census
+  that holds `access=admin` without the finance area does not either. *Today:* plan access alone reads none of them, but for a director pack whose deployment takes actual cost from labour
+  (`EVM_AC_SOURCE`), which shows its audience each programme's sum. A census
   looks for stored amounts in what the `GET` routes answer, to the finance area and to a writer, and names the routes it
   cannot read (`tests/finance_gate.rs`, SA-5). *Missing:* an
   administrator still reads them without the finance area, in the export of one person's data too, as FR-41 and the glossary say; which of the two holds is the

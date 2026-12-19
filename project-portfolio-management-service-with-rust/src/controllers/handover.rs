@@ -173,7 +173,10 @@ fn validate(caller: &MaybeAuthUser, b: &Body) -> Result<()> {
         ));
     }
     let valid = |r: &str| super::governance::valid_ref(r, &["person", "worker"]);
-    if !valid(&b.from_person) || b.to_person.as_deref().is_some_and(|t| !valid(t)) {
+    // Work held under a reference of an older form, such as a UUID without hyphens, can still be handed over.
+    if !crate::issues::is_person_ref(&b.from_person)
+        || b.to_person.as_deref().is_some_and(|t| !valid(t))
+    {
         return Err(unprocessable(
             "from_person and to_person must be person:/worker: URNs",
         ));

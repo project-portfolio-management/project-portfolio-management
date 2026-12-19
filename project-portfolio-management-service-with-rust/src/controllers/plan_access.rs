@@ -552,9 +552,13 @@ impl HiddenScope {
         Ok(out)
     }
 
-    /// Whether `text` (a serialized snapshot or event) names a hidden plan.
+    /// Whether `text` (a serialized snapshot or event) names a hidden plan, or a task of one.
     pub(crate) fn mentions(&self, text: &str) -> bool {
         self.plans.iter().any(|p| text.contains(&p.to_string()))
+            || text
+                .split(|c: char| !c.is_ascii_hexdigit() && c != '-')
+                .filter(|word| word.len() == 36)
+                .any(|word| Uuid::parse_str(word).is_ok_and(|pid| self.tasks.contains(&pid)))
     }
 
     /// The audit rows the caller may see: none about, or naming, anything in a hidden plan.

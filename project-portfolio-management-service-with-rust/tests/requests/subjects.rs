@@ -257,6 +257,14 @@ async fn a_deployment_can_choose_to_delete_instead_of_pseudonymise() {
         .await
         .expect("audit seed");
 
+        // Ada's own view names them too: it is deleted, so it is not counted a second time as changed.
+        sqlx::query("INSERT INTO saved_views (pid, sub, name, route, filter, sort, columns) VALUES (gen_random_uuid(), $1, 'Mine', '/tasks', $2, '[]', '[]')")
+            .bind(ADA)
+            .bind(json!({ "assignee_ref": format!("person:{ADA}") }))
+            .execute(db)
+            .await
+            .expect("a view");
+
         // Unset, /erase is the default policy.
         let preview: Value = request
             .post(&format!("/api/admin/subjects/{ADA}/erase"))
@@ -292,6 +300,9 @@ async fn a_deployment_can_choose_to_delete_instead_of_pseudonymise() {
             .await
             .json();
         assert_eq!(done["applied"], true, "{done}");
+        for part in ["changed", "deleted", "total_rows"] {
+            assert_eq!(done[part], preview[part], "the preview counted the same {part}");
+        }
         let deleted: Vec<&str> = done["deleted"]
             .as_array()
             .unwrap()
@@ -433,6 +444,7 @@ async fn a_person_named_inside_a_document_is_exported_and_erased() {
         let plan = made.json::<Value>()["pid"].as_str().unwrap().to_string();
         let steps = json!([
             { "kind": "approve", "person_ref": format!("worker:{ADA}"), "title": "Sign" },
+            { "kind": "approve", "person_ref": format!("person:{BOB}"), "title": format!("person:{ADA}") },
             { "kind": "notify", "person_ref": format!("person:{BOB}"), "title": "Tell" },
         ]);
         sqlx::query("INSERT INTO process_versions (pid, process_pid, version, steps) VALUES (gen_random_uuid(), gen_random_uuid(), 1, $1)")
@@ -463,7 +475,7 @@ async fn a_person_named_inside_a_document_is_exported_and_erased() {
         };
         assert_eq!(rows("plans", "data"), Some(json!([{ "pid": plan, "name": "Led", "lead_ref": format!("person:{ADA}") }])));
         let step = rows("process_versions", "steps").expect("the step");
-        assert_eq!(step.as_array().unwrap().len(), 1);
+        assert_eq!(step.as_array().unwrap().len(), 2, "the step, and a title that reads like a reference");
         assert_eq!((&step[0]["at"], &step[0]["in"]), (&json!("0.person_ref"), &steps[0]), "Bob's step is not there");
         // What an automation does, did and will do, and the copy a merge kept.
         for (table, column) in [("automations", "actions"), ("automation_runs", "detail"), ("scheduled_actions", "payload"), ("merge_records", "transferred")] {
@@ -489,7 +501,7 @@ async fn a_person_named_inside_a_document_is_exported_and_erased() {
         let report: Value = request.get("/api/compliance/records/verify?limit=1000").await.json();
         assert_eq!((&report["intact"], &report["sha3_intact"]), (&report["records"], &report["records"]), "{report}");
         let again: Value = request.get(&format!("/api/admin/subjects/{ADA}")).await.json();
-        assert_eq!(again["total_rows"], 0, "{again}");
+        assert_eq!(again["total_rows"], 1, "the title is free text and stays: {again}");
     })
     .await;
 }

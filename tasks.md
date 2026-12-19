@@ -5271,7 +5271,7 @@ code as read.
 - [x] **AU-120 (S, service) — An erasure did not reach a person named inside a document** (found by the reviews of AU-117). The lead of a
   plan, the steps of a process, the actions of an automation and what else is kept as JSON were neither exported nor erased. Done
   2026-12-19: all are, from one list (`subjects::DOCUMENTS`), and a test fails for a JSON column nobody has decided on. Not searched: audit
-  snapshots and events already sent out. Not built: the erasure does not name the running processes that now wait for nobody.
+  snapshots and outgoing events, sent or waiting. Not built: the erasure does not name the running processes that now wait for nobody.
 - [ ] **AU-121 (S, service) — A person recorded again after an erasure may not be erasable a second time** (found by the review of AU-117;
   read, not run). The pseudonym is stable, so a table that allows one row for each person (a watch, a timesheet week, a responsibility)
   can refuse the second replacement: `409`, nothing changed, and the preview does not say so. **Acceptance:** a test erases a person twice;

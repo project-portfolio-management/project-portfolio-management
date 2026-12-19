@@ -166,7 +166,7 @@ async fn export(
 }
 
 /// Plain-language statement of what a subject search and export do not cover, returned with every result so absence is not read as proof of no data.
-const NOT_COVERED: &str = "Names or e-mail addresses typed into free text (titles, comments, documents), the content of uploaded files, the snapshot JSON of audit rows, events already sent out, notification destinations (listed above under notification_sinks), request logs (which record the path of every call, this one included) and backups are not searched. Credential and digest fields are left out of the export.";
+const NOT_COVERED: &str = "Names or e-mail addresses typed into free text (titles, comments, documents), the content of uploaded files, the snapshot JSON of audit rows, outgoing events (sent or waiting), notification destinations (listed above under notification_sinks), request logs (which record the path of every call, this one included) and backups are not searched. Credential and digest fields are left out of the export.";
 
 /// Query parameters for the erasure endpoint.
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
@@ -381,7 +381,7 @@ async fn erase_under(
         .await?;
     let lower: Vec<String> = forms.iter().map(|f| f.to_lowercase()).collect();
     if apply {
-        super::subject_documents::hold_led(&mut tx, &lower).await?;
+        super::subject_documents::hold_first(&mut tx, &lower).await?;
     }
     let mut changed = Vec::new();
     let mut deleted = Vec::new();
@@ -409,7 +409,7 @@ async fn erase_under(
         }));
     }
     for (table, column, rows) in
-        super::subject_documents::touch(&mut tx, &lower, replacement, apply).await?
+        super::subject_documents::touch(&mut tx, &lower, replacement, (apply, deleting)).await?
     {
         total += rows;
         changed.push(serde_json::json!({ "table": table, "column": column, "rows": rows }));
@@ -446,9 +446,9 @@ async fn erase_under(
         "note": if !apply {
             "Preview only: nothing was changed. Repeat with ?apply=true to apply."
         } else if deleting {
-            "Done. The person's own rows are deleted and every other reference is replaced by a random one nothing can recompute. Free text, uploaded files, audit snapshots, events already sent out and backups are not covered."
+            "Done. The person's own rows are deleted and every other reference is replaced by a random one nothing can recompute. Free text, uploaded files, audit snapshots, outgoing events (sent or waiting) and backups are not covered."
         } else {
-            "Done. The reference is replaced everywhere listed. Free text, uploaded files, audit snapshots, events already sent out, notification destinations and backups are not covered."
+            "Done. The reference is replaced everywhere listed. Free text, uploaded files, audit snapshots, outgoing events (sent or waiting), notification destinations and backups are not covered."
         },
     });
     if deleting {

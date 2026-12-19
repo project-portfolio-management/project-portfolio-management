@@ -929,6 +929,16 @@ async fn a_reference_is_no_way_into_a_private_plan() {
             (&listed["hidden"], &listed["hidden_relations"]),
             (&json!(1), &json!([]))
         );
+        // The audit row names both tasks, so only a reader of both plans sees it.
+        for (reader, seen) in [(&who.member, true), (&who.outsider, false)] {
+            for url in [
+                "/api/plans/audit/recent?limit=200".to_string(),
+                format!("/api/plans/{link}/audit"),
+            ] {
+                let rows = with!(request.get(&url), reader).await.text();
+                assert_eq!(rows.contains(&secret), seen, "{url}: {rows}");
+            }
+        }
 
         // Time on a public plan cannot land on a private task.
         let entry = with!(

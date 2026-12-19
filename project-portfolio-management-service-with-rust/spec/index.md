@@ -1883,8 +1883,8 @@ nor recorded, so the records are no longer known to be one person's. Shared reco
 Any other value answers `503` and changes nothing. `.../pseudonymise` keeps its fixed policy. Both also replace the
 person inside stored documents (AU-120): the lead in a plan's `data`, with new integrity digests, and any reference in the JSON
 columns of `subjects::DOCUMENTS`; an export lists each place. A `person:` or `worker:` reference counts anywhere in one, a bare id only
-under a key that holds a reference. `DOCUMENTS_EXCLUDED` gives the reason for every other JSON column. The plans led are locked first, as
-a decision on an approval does. A process or an automation that named the person then asks nobody; a running process keeps its version,
+under a key that holds a reference. `DOCUMENTS_EXCLUDED` gives the reason for every other JSON column. The process runs the person
+started are locked first and then the plans led, as a decision on an approval takes them. A process or an automation that named the person then asks nobody; a running process keeps its version,
 so it is cancelled and started again. The export routes are
 named for no one law (§12.2a of the root spec maps each law's right to them).
 

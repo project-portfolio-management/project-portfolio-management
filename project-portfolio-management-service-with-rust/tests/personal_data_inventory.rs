@@ -424,6 +424,22 @@ fn every_identifier_column_is_covered_by_the_data_subject_tools() {
     }
 }
 
+/// Every JSON column an erasure searches for a person is in the inventory as one that can hold a reference (AU-120).
+#[test]
+fn every_document_an_erasure_searches_is_in_the_inventory() {
+    let inv = inventory();
+    for (t, c) in project_portfolio_management::subjects::DOCUMENTS {
+        let class = inv
+            .rows
+            .get(&((*t).to_string(), (*c).to_string()))
+            .map(|(class, _)| class.as_str());
+        assert!(
+            matches!(class, Some("structured" | "free_text")),
+            "{t}.{c} is in subjects::DOCUMENTS but the inventory has it as {class:?}"
+        );
+    }
+}
+
 /// SA-6: no column is named for a special-category HR matter. Entity files give the columns the service reads;
 /// the migrations give every identifier the database was told, so a table with no entity file is covered too.
 #[test]

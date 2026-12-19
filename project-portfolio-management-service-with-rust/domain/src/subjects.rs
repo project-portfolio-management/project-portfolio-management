@@ -333,22 +333,22 @@ pub const DOCUMENTS_EXCLUDED: &[(&str, &str, &str)] = &[
     (
         "axa_outbox",
         "payload",
-        "what was sent out; not searched (a known gap)",
+        "outgoing events, sent or waiting; not searched (a known gap)",
     ),
     (
         "axa_outbox_payloads",
         "payload",
-        "what was sent out; not searched (a known gap)",
+        "outgoing events, sent or waiting; not searched (a known gap)",
     ),
     (
         "event_outbox",
         "payload",
-        "what was sent out; not searched (a known gap)",
+        "outgoing events, sent or waiting; not searched (a known gap)",
     ),
     (
         "bulk_job_rows",
         "row_errors",
-        "field names and codes, no value of the row",
+        "messages about a row; one can quote a wrong identifier or parent",
     ),
     (
         "escalation_events",

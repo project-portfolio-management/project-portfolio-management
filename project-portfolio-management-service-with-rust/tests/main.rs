@@ -71,6 +71,7 @@ mod task_write_races;
 
 mod access_record_lock;
 mod approvals;
+mod audit_feed;
 mod auth_coverage;
 mod availability_acl;
 mod benefit_validation;

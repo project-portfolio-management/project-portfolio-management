@@ -38,6 +38,7 @@ DELETE /api/attachments/{pid}	checks
 POST /api/attachments/{pid}/delete	checks
 GET /api/attachments/{pid}/download	checks
 GET /api/auditor/evidence-pack	admin
+GET /api/auditor/feed	admin
 GET /api/auditor/findings	admin
 GET /api/auditor/trail	admin
 GET /api/automations	checks

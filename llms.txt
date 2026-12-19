@@ -109,6 +109,7 @@
 - [Free text, and withdrawing a mistaken entry](operations/free-text.md): What free text may hold, where saved text is copied, and how a mistaken entry is withdrawn
 - [Release evidence](operations/release-evidence.md): Per release: commit, image digest, CI and Release runs, intended use, open risks, next review
 - [Runbook](operations/runbook.md): Logs, health, common faults
+- [The audit feed for security monitoring](operations/audit-feed.md): How a SIEM collects every audit row: token, JSON schema, guarantees, example collector
 - [Alert rules](operations/prometheus/alerts.yml): Prometheus alert rules for the service, with promtool unit tests beside them
 - [Demo](operations/demo.md): A seeded demonstration stack
 - [Sign in with Entra](operations/sign-in-with-entra.md): Single sign-on through Keycloak and Microsoft Entra

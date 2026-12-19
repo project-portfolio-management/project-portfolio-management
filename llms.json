@@ -426,6 +426,11 @@
           "description": "Logs, health, common faults"
         },
         {
+          "title": "The audit feed for security monitoring",
+          "path": "operations/audit-feed.md",
+          "description": "How a SIEM collects every audit row: token, JSON schema, guarantees, example collector"
+        },
+        {
           "title": "Alert rules",
           "path": "operations/prometheus/alerts.yml",
           "description": "Prometheus alert rules for the service, with promtool unit tests beside them"

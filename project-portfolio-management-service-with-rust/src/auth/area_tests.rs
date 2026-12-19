@@ -265,6 +265,41 @@ fn a_deployments_own_policy_cannot_open_these_areas_and_other_areas_are_untouche
     assert!(!allowed(&d, &nobody, Action::Write, "plan"));
 }
 
+/// SA-8: the audit feed is for an administrator or `audit=feed`, also on a read-only token, whatever the policy file says.
+#[test]
+fn the_audit_feed_needs_an_administrator_or_its_attribute() {
+    let permissive = with_service_rules(Policy {
+        rules: vec![Rule {
+            effect: Effect::Allow,
+            actions: vec![ActionPattern::Any],
+            when: std::collections::BTreeMap::new(),
+            obligations: Vec::new(),
+        }],
+    });
+    for holds in [
+        &[("access", "admin")][..],
+        &[("audit", "feed")][..],
+        &[("audit", "feed"), ("scope", "readonly")][..],
+    ] {
+        assert!(
+            allowed(&permissive, &claims(holds), Action::Read, AUDIT_FEED),
+            "{holds:?}"
+        );
+    }
+    for holds in [
+        &[][..],
+        &[("access", "write")][..],
+        &[("svc", "true")][..],
+        &[("scope", "readonly")][..],
+        &[("audit", "other")][..],
+    ] {
+        assert!(
+            !allowed(&permissive, &claims(holds), Action::Read, AUDIT_FEED),
+            "{holds:?}"
+        );
+    }
+}
+
 /// NC-15: a token carrying `scope=readonly` reads and changes nothing, however much else it holds; one without it is
 /// judged as before. Nothing in the policy file can lift it.
 #[test]

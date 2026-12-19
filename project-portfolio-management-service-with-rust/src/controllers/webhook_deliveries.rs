@@ -122,13 +122,17 @@ async fn redeliver(
         )
     })?;
     let delivery_id = Uuid::new_v4();
-    // Audit first: a redelivery that cannot be recorded does not go out.
+    // Audit first: a redelivery that cannot be recorded does not go out. The host only: the rest of a chat service's address can
+    // be its secret, and audit rows leave the service (SA-8). The delivery's own log row has it whole.
+    let host = reqwest::Url::parse(&logged.url)
+        .ok()
+        .and_then(|url| url.host_str().map(str::to_string));
     AuditModel::record_on(
         crate::db::pool(&ctx),
         logged.event_id,
         "webhook_redelivered",
         caller.actor(),
-        Some(json!({ "log_id": id, "delivery_id": delivery_id, "url": logged.url })),
+        Some(json!({ "log_id": id, "delivery_id": delivery_id, "host": host })),
     )
     .await
     .map_err(super::audit_failed)?;

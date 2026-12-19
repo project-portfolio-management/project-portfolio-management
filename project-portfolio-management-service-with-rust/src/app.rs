@@ -450,6 +450,7 @@ impl App {
             .add_route(controllers::visibility::routes())
             .add_route(controllers::insights::routes())
             .add_route(controllers::oversight::routes())
+            .add_route(controllers::audit_feed::routes())
             .add_route(controllers::tba::routes())
             .add_route(controllers::tpc::routes())
             .add_route(controllers::financials::routes())

@@ -18,6 +18,9 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 19 December
 
+- **A SIEM can collect the audit trail (SA-8).** `GET /api/auditor/feed` gives every audit row after the last one the collector holds, to a read-only token with the new attribute `audit=feed`; [the guide](operations/audit-feed.md) has the JSON schema and an example
+  collector. No row is passed over: ids are given out before transactions commit, so a page stops before an id that may still be filled. Rates and costs are withheld as in the trail. The audit row of a redelivered webhook now holds the target's host, not its whole
+  address, which some chat services treat as a secret; older rows keep it. Not done: it was not tried with a real SIEM, there is no push, syslog or CEF, and the example collector was run by hand, not in CI.
 - **The pre-push gate scans for secrets.** CI's secret scan failed on `main` for a made-up key in a test, sixteen characters repeated, which protects nothing; it is listed in `.gitleaksignore` with the reason. No check on the machine
   had looked, so `scripts/pre-push.sh` now runs the same scan over the history of the pushed commit. Where gitleaks is not installed it is left out without a word, as the Markdown lint is, and its version is not compared with CI's.
 - **The service takes axa 0.26 (AU-119).** Read [Upgrading to axa 0.26](operations/upgrade-and-migration.md#upgrading-to-axa-026): one migration, which replaces two functions of the event outbox; one database connection more for each

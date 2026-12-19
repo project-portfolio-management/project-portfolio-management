@@ -747,6 +747,7 @@ pub mod pagination {
 pub mod approval_waits;
 pub mod approvals;
 pub mod attachments;
+pub mod audit_feed;
 pub mod availability;
 pub mod blueprint_sync;
 pub mod buffer_management;

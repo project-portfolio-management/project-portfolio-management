@@ -778,6 +778,7 @@ Landed 2026-07-19 (§13). Currencies are never summed across lines.
 | POST | `/api/board/snapshots` | Capture an estate snapshot (also `src/snapshots.rs::spawn`, an optional ticker, `PROJECT_PORTFOLIO_MANAGEMENT_SNAPSHOT_HOURS`, default off) |
 | GET | `/api/board/trends` | Stored snapshot series (no interpolated history) |
 | GET | `/api/auditor/trail` | Filterable audit explorer + integrity stats; without finance access a row about a rate or a cost has its snapshot and digests withheld |
+| GET | `/api/auditor/feed` | Every audit row after an id, oldest first, for a collector (SA-8): `access=admin` or `audit=feed`, a read-only token included; `409` for an id no row has yet; withheld as in the trail. A page ends before an id that an open transaction may still fill (`waiting`); the read is audited unless the page holds only such records |
 | GET | `/api/auditor/findings` | Segregation-of-duties over recorded audit actors only |
 | GET | `/api/auditor/evidence-pack` | JSON/CSV, capped 2000 rows; withheld as in the trail |
 | GET | `/api/compliance/register` · `/findings` | Category register + rule-disclosed conformance checks |

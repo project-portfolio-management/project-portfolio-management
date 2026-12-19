@@ -193,6 +193,7 @@ const PRIVILEGED: &[&str] = &[
     "/api/board/pack.pdf",
     "/api/board/trends",
     "/api/auditor/trail",
+    "/api/auditor/feed",
     "/api/auditor/evidence-pack",
     // The access review is administrators only (the `access_review` area), and still leaves out
     // plans the caller cannot read.
@@ -649,6 +650,7 @@ async fn promoted_proposal(request: &axum_test::TestServer, who: &Who, title: &s
 /// Record-keeping views that are right to show a product plan from the moment it exists.
 const PRODUCT_RECORD_VIEWS: &[&str] = &[
     "/api/auditor/evidence-pack",
+    "/api/auditor/feed",
     "/api/auditor/trail",
     "/api/compliance/audit/verify",
     "/api/compliance/records/verify",
@@ -896,6 +898,7 @@ const AFTER_DELETION_STILL_SHOWN: &[&str] = &[
     "/api/board/trends",
     // History: what happened stays on the record.
     "/api/auditor/evidence-pack",
+    "/api/auditor/feed",
     "/api/auditor/trail",
     "/api/compliance/audit/verify",
     "/api/compliance/records/verify",

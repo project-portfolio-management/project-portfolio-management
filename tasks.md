@@ -4062,7 +4062,7 @@ give a supplier evidence for the obligations SA-O1 to SA-O9, which no commit can
   sickness reasons, occupational health, disciplinary matters, grievances and pay grades. The inventory states the rule.
 - [ ] **SA-7 (L) — Audit hash chain.** `prev_hash` and `hash` on `audit_logs` in a new migration, outside-witness
   checkpoints, and `GET /api/compliance/audit/verify` reporting the first broken link.
-- [ ] **SA-8 (M) — Audit feed for a SIEM.** A cursor-paged audit feed for a read-only machine token, with a documented JSON
+- [x] **SA-8 (M) — Audit feed for a SIEM.** Done 2026-12-19 (`GET /api/auditor/feed`, `src/controllers/audit_feed.rs`, `operations/audit-feed.md`). Not done: tried with a real SIEM; a relay through the outbox; what a SIEM shows of a chain (SA-7). Was: a cursor-paged audit feed for a read-only machine token, with a documented JSON
   schema and a collector example, or relay through the outbox.
 - [x] **SA-9 (S) — Who encrypts what.** Done 2026-12-11 (`operations/deployment.md`, "Who encrypts what"); column-level encryption stays with SA-D3. The deployment guide states TLS at the edge, storage encryption at the host,
   backup encryption by the scripts, and that handling marks do not encrypt. Blocked on SA-D3 for column-level encryption.

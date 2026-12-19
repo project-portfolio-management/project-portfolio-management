@@ -44,6 +44,9 @@ pub(super) fn area_rule(
 ///   `access=admin` or `escalation=acknowledge` / `escalation=resolve` respectively. Holding
 ///   one does not give the other, and neither replaces the right to write to the plan.
 ///
+/// * `resource.area = audit_feed` (SA-8: the audit trail for a collector): every action needs `access=admin` or
+///   `audit=feed`. A read-only token may hold the attribute: the area is asked for as a read.
+///
 /// * `resource.area = shared_framework` (CF-4): creating, editing or deleting an **organisation-wide**
 ///   ways-of-working or governance framework needs `access=admin` or `framework=edit`. A framework a plan
 ///   owns follows that plan's write access, as before.
@@ -85,65 +88,26 @@ pub fn service_rules() -> Vec<Rule> {
         rules.push(area_rule(Effect::Allow, &actions, area, Some(key)));
         rules.push(area_rule(Effect::Deny, &actions, area, None));
     }
-    // Break-glass access (RG-10): an administrator, or a person the identity provider has marked
-    // `breakglass=eligible`; nobody else, whatever the policy file says.
-    rules.push(area_rule(
-        Effect::Allow,
-        &[ActionPattern::Any],
-        "break_glass",
-        Some(("access", "admin")),
-    ));
-    rules.push(area_rule(
-        Effect::Allow,
-        &[ActionPattern::Any],
-        "break_glass",
-        Some(("breakglass", "eligible")),
-    ));
-    rules.push(area_rule(
-        Effect::Deny,
-        &[ActionPattern::Any],
-        "break_glass",
-        None,
-    ));
-    // Escalations (CF-4): acknowledging and resolving are separate rights, each held by an
-    // administrator or by the attribute `escalation=<verb>` the identity service assigns.
-    for (area, verb) in [
-        (ESCALATION_ACKNOWLEDGEMENT, "acknowledge"),
-        (ESCALATION_RESOLUTION, "resolve"),
+    // Rights an administrator holds, and whoever the identity service gives the attribute; nobody else, whatever the
+    // policy file says. Break-glass access (RG-10); acknowledging and resolving an escalation, which are separate
+    // rights (CF-4); organisation-wide frameworks (CF-4); the audit feed, for a collector's read-only token (SA-8).
+    for (area, attribute) in [
+        ("break_glass", ("breakglass", "eligible")),
+        (ESCALATION_ACKNOWLEDGEMENT, ("escalation", "acknowledge")),
+        (ESCALATION_RESOLUTION, ("escalation", "resolve")),
+        (SHARED_FRAMEWORK, ("framework", "edit")),
+        (AUDIT_FEED, ("audit", "feed")),
     ] {
-        rules.push(area_rule(
-            Effect::Allow,
-            &[ActionPattern::Any],
-            area,
-            Some(("access", "admin")),
-        ));
-        rules.push(area_rule(
-            Effect::Allow,
-            &[ActionPattern::Any],
-            area,
-            Some(("escalation", verb)),
-        ));
+        for holder in [("access", "admin"), attribute] {
+            rules.push(area_rule(
+                Effect::Allow,
+                &[ActionPattern::Any],
+                area,
+                Some(holder),
+            ));
+        }
         rules.push(area_rule(Effect::Deny, &[ActionPattern::Any], area, None));
     }
-    // Organisation-wide frameworks (CF-4): an administrator, or `framework=edit`.
-    rules.push(area_rule(
-        Effect::Allow,
-        &[ActionPattern::Any],
-        SHARED_FRAMEWORK,
-        Some(("access", "admin")),
-    ));
-    rules.push(area_rule(
-        Effect::Allow,
-        &[ActionPattern::Any],
-        SHARED_FRAMEWORK,
-        Some(("framework", "edit")),
-    ));
-    rules.push(area_rule(
-        Effect::Deny,
-        &[ActionPattern::Any],
-        SHARED_FRAMEWORK,
-        None,
-    ));
     // Data-subject requests (RG-6) and the access review (RG-9): administrators only, whatever the
     // policy file says.
     for area in ["subjects", "access_review"] {
@@ -191,6 +155,9 @@ pub const ESCALATION_ACKNOWLEDGEMENT: &str = "escalation_acknowledgement";
 
 /// The area of the right to resolve an escalation (CF-4).
 pub const ESCALATION_RESOLUTION: &str = "escalation_resolution";
+
+/// The area of the right to read the audit feed (SA-8).
+pub const AUDIT_FEED: &str = "audit_feed";
 
 /// The area of the right to change an organisation-wide framework (CF-4).
 pub const SHARED_FRAMEWORK: &str = "shared_framework";

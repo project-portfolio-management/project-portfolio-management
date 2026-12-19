@@ -266,6 +266,7 @@ async fn rates_and_costs_are_read_with_finance_access_only() {
     const FIXED: i64 = 876_541;
     const GIVES_COSTS: &[&str] = &[
         "/api/auditor/evidence-pack",
+        "/api/auditor/feed",
         "/api/auditor/trail",
         "/api/cost-rate-tables",
         "/api/cost-rates/lookup",
@@ -373,10 +374,19 @@ async fn rates_and_costs_are_read_with_finance_access_only() {
             json!({ "rules": [{ "effect": "allow", "actions": ["*"], "when": { "access": ["write"] } }] }).to_string(),
         );
     }
+    // Both may read the audit feed, so that it is the rows' own rule that is seen there.
     // Both are the person whose time is priced, so each route about "me" is about them.
     let me = WHO.trim_start_matches("person:");
-    let writer = bearer(&kid, me, &[("access", "write")]);
-    let fin = bearer(&kid, me, &[("access", "write"), ("finance", "cost_rates")]);
+    let writer = bearer(&kid, me, &[("access", "write"), ("audit", "feed")]);
+    let fin = bearer(
+        &kid,
+        me,
+        &[
+            ("access", "write"),
+            ("audit", "feed"),
+            ("finance", "cost_rates"),
+        ],
+    );
     request::<App, _, _>(|request, _ctx| async move {
         let pid = |v: &Value| v["pid"].as_str().expect("pid").to_string();
         let hub = pid(&call(request.post("/api/plans").json(&json!({ "kind": "Program", "name": "Platform" })), &writer).await);
@@ -475,9 +485,10 @@ async fn rates_and_costs_are_read_with_finance_access_only() {
         assert_eq!(trail["returned"], 2, "{trail}");
         assert_eq!(trail["rows"][0]["snapshot"], json!({ "withheld": "no_finance_access" }));
         let pack = call(request.get("/api/auditor/evidence-pack?from=2020-01-01"), &writer).await;
-        let held: Vec<&Value> = trail["rows"].as_array().into_iter().chain(pack["audit_rows"].as_array()).flatten()
+        let feed = call(request.get("/api/auditor/feed"), &writer).await;
+        let held: Vec<&Value> = trail["rows"].as_array().into_iter().chain(pack["audit_rows"].as_array()).chain(feed["rows"].as_array()).flatten()
             .filter(|row| row["snapshot"]["withheld"].is_string()).collect();
-        assert_eq!(held.len(), 2 + 5, "two rates in the trail; a table, two rates, a cost and the record of labour in the pack");
+        assert_eq!(held.len(), 2 + 5 + 5, "two rates in the trail; a table, two rates, a cost and the record of labour in the pack, and in the feed");
         for row in held {
             // A digest is made over the amount too, so it would let a guess be checked.
             for digest in ["hash", "hash_sha3", "mac"] {

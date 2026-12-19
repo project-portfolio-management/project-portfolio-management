@@ -9,6 +9,18 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Added — an audit feed for a SIEM (SA-8, 2026-12-19)
+
+- `GET /api/auditor/feed?after=&limit=`: every audit row after an id, oldest first, at most 1,000 a page, with `next_after` to keep. It needs
+  `access=admin` or the new attribute `audit=feed` (area `audit_feed`), which a `scope=readonly` token may hold; `svc=true` alone does not open it.
+- A page ends before an id that an open transaction may still fill, and says `waiting`, so a row that commits late is not passed over. `409`
+  `feed_position_unknown` for an id that no row has yet, as after a restore.
+- Rows about rates and costs are withheld as in the trail. A read is audited as `oversight_audit_feed_read`, unless its page holds only such rows.
+- The audit row of a redelivered webhook holds the target's `host`, no longer its whole `url`, which some chat services treat as a secret. Rows
+  written before keep it.
+- Not done: tried with a real SIEM; push, syslog or CEF; the example collector in `operations/audit-feed.md` was run by hand against the service,
+  not in CI. A database that makes prepared transactions of its own on `audit_logs` is outside the ordering promise.
+
 ### Changed — axa 0.26.1, with axa-test 0.17.1 and authentication-verifier 0.10.0 (AU-119, 2026-12-19)
 
 - Migration `20261219000133` replaces the outbox's functions `axa_outbox_owe` and `axa_outbox_follow` with those of

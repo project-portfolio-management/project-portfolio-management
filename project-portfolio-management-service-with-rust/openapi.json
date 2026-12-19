@@ -5157,6 +5157,29 @@
         ]
       }
     },
+    "/api/auditor/feed": {
+      "get": {
+        "description": "Read from audit_logs in the order of id. A page ends before an id that an open transaction may still fill (waiting: true), so that a row committed late is not passed over; a rolled-back id is skipped once no writer open at the time is left. Without finance access a row about a rate or a cost has its snapshot and digests withheld. The read is itself audited, unless its page holds only such records.",
+        "responses": {
+          "200": {
+            "description": "A page: schema, rows, next_after, more, waiting (operations/audit-feed.md)"
+          },
+          "403": {
+            "description": "Neither access=admin nor audit=feed"
+          },
+          "409": {
+            "description": "feed_position_unknown: no audit row has this id yet, as after a restore"
+          },
+          "422": {
+            "description": "after is negative, or limit is not 1 to 1,000"
+          }
+        },
+        "summary": "Audit feed for a collector (?after=&limit=): every audit row after an id, oldest first, none passed over; next_after is the place to keep. access=admin or audit=feed, a read-only token included",
+        "tags": [
+          "oversight"
+        ]
+      }
+    },
     "/api/auditor/findings": {
       "get": {
         "responses": {

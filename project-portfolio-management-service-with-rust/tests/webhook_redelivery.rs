@@ -194,6 +194,17 @@ async fn a_logged_delivery_is_redelivered_once_with_a_fresh_signed_timestamp() {
                 .status_code(),
             422
         );
+
+        // Each redelivery is on the record, with the host of the target and not its address.
+        let snapshots: Vec<Value> = sqlx::query_scalar("SELECT snapshot FROM audit_logs WHERE action = 'webhook_redelivered'")
+            .fetch_all(project_portfolio_management::db::pool(&ctx))
+            .await
+            .expect("audit rows");
+        assert!(!snapshots.is_empty());
+        for snapshot in snapshots {
+            assert_eq!(snapshot["host"], "127.0.0.1", "{snapshot}");
+            assert!(!snapshot.to_string().contains("http"), "{snapshot}");
+        }
     })
     .await;
 }

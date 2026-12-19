@@ -23,6 +23,7 @@ DELETE /api/attachments/{pid}
 POST /api/attachments/{pid}/delete
 GET /api/attachments/{pid}/download
 GET /api/auditor/evidence-pack
+GET /api/auditor/feed
 GET /api/auditor/findings
 GET /api/auditor/trail
 GET /api/automations

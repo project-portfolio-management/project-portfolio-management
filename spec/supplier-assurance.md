@@ -128,11 +128,12 @@ Each requirement states what is already true, checked against the code on 2026-1
   sibling person and case services already have. The `src/compliance` module records that this is absent. A verify route
   must report the first broken link (SA-7). Reads of per-person rates and costs and of break-glass or support-grant data
   are audited (SA-R4, SA-R5).
-- **SA-R8 — Audit export to the customer's SIEM.** The customer's security information and event management system (SIEM)
+- **SA-R8 — Audit export to the customer's SIEM (built 2026-12-19, SA-8; not tried with a real SIEM).** The customer's security information and event management system (SIEM)
   can collect every audit row continuously, without a person running a report. *Today:* `GET /api/auditor/trail` and
-  `GET /api/auditor/evidence-pack` are pulled by a person, and their own use is audited. *Missing:* a cursor-paged audit
-  feed for a machine reader holding a read-only token (NC-15), with rows in a documented JSON schema that a SIEM collector
-  can poll, or a relay of audit rows through the outbox (SA-8). Retention follows the retention schedule, and the customer's
+  `GET /api/auditor/evidence-pack` are pulled by a person, and their own use is audited.
+  `GET /api/auditor/feed?after=&limit=` is for a collector: a read-only token (NC-15) with `audit=feed` reads every row after the id
+  it holds, oldest first, in a documented JSON schema ([`operations/audit-feed.md`](../operations/audit-feed.md)). No row may be passed
+  over: a page ends before an id that an open transaction may still fill. Retention follows the retention schedule, and the customer's
   SIEM keeps its own copy for as long as its own rules require.
 - **SA-R9 — Encryption.** TLS 1.2 or 1.3 at the edge (NFR-5). The service sends `Strict-Transport-Security` (NFR-13).
   Storage encryption (AES-256) belongs to the hosting layer, and backups can be encrypted (NFR-21). The deployment

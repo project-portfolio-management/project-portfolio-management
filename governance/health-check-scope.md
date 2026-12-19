@@ -34,6 +34,7 @@ verification, the policy and the service-owned areas in `areas.rs`) and in the g
 | Communications | `comms=publish` | publish, edit and retract announcements | other areas |
 | Escalations | `escalation=acknowledge`, `escalation=resolve` | acknowledge, or resolve, an escalation | the other of the two, by holding one |
 | Shared frameworks | `framework=edit` | create, edit or delete an organisation-wide framework | other areas |
+| Audit collector | `audit=feed`, with `scope=readonly` | read the audit feed (`GET /api/auditor/feed`), private plans included, and what the policy opens to every signed-in caller | the auditor trail, the evidence pack or the board pack; any write; see rates or costs in a row without `finance=cost_rates` |
 | Resource manager | `role=resource_manager` | per-person resource detail; the people-bearing parts of onboarding, handover, role tasks and key persons | per-person money (the finance area's) |
 | Director-pack reader | `role=pack_reader` | `GET` the director packs | anything else (`404`) |
 | Private-plan member | named on the plan (`PUT /api/plans/{pid}/access`) | that plan, in every list and total | other private plans |
@@ -55,7 +56,7 @@ break-glass as it is, and record the missing support grant as a finding against 
    `/api/financials/…`, `/api/capacity`) leave it out entirely, not only its name.
 2. **The areas cannot be opened by the policy file.** With a policy file that allows everything, a token without the
    area's attribute still gets `403` from finance, communications writes, break-glass, escalation acknowledgement and
-   resolution, organisation-wide frameworks, data-subject export and access review.
+   resolution, organisation-wide frameworks, the audit feed, data-subject export and access review.
    scope does not list, including a `POST` that only reads unless the route is classed as a read.
 4. **A guest is confined to live grants.** After expiry or revocation the guest gets `404`, at once. A guest cannot
    reach tasks, risks or allocations (they name people), search, or a report.

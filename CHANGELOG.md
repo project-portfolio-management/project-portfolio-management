@@ -18,6 +18,8 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 19 December
 
+- **A customer who leaves can be given everything (SA-10).** `task deployment_export dir:<new directory>` writes every table as JSON Lines and CSV, every stored file, a manifest with counts and SHA-256 digests, and `SHA256SUMS`
+  ([guide](operations/exit.md)). A stored file that was lost is named and fails the command. Five columns that hold credentials, or may, are left out, and the manifest names them. The export is in clear and holds private plans and rates: encrypting it is the operator's step. Not done: nothing loads an export into another deployment.
 - **Two deployments on one Redis no longer share anything (SA-21).** Each should have its own, and nothing stopped two from being given the same: both wrote the same keys, so one could answer from the other's cache. Every key of the service now begins with
   the deployment's name, and so does every session of the operator interface once its `PPM_DEPLOYMENT_ID` is set, which signs everyone out once ([upgrade notes](operations/upgrade-and-migration.md#keys-in-redis-carry-the-deployments-name-sa-21)). Not done: the interface only
   warns when it is unset, and the service's test against a real Redis was run by hand, not in CI.

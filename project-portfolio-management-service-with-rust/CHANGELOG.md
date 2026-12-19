@@ -9,6 +9,13 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Added — an export of the whole deployment (SA-10, 2026-12-19)
+
+- `task deployment_export dir:<new directory>`: every table as JSON Lines (exact) and CSV (formulas defused), every stored file, `manifest.json`, and `SHA256SUMS` written last.
+  `notification_sinks.destination`, `webhook_deliveries.url` and `.error`, `sink_deliveries.last_error` and `axa_idempotency.body` are withheld, as they hold credentials or may. Every file is its owner's alone.
+  One read-only transaction gives one moment. The act is audited first (`deployment_exported`). A missing or damaged stored file is named and the task fails after writing the rest.
+- Not done: no import of it, no encryption, no limit on its size.
+
 ### Changed — keys in Redis carry the deployment's name (SA-21, 2026-12-19)
 
 - Every key is `ppm:<DEPLOYMENT_ID>:…` (`ppm::…` in development without a name), so two deployments given one Redis read nothing of each other.

@@ -136,9 +136,9 @@ customer administrator approves is not built** (SA-R4, SA-4). Access to the host
 outside the software's control and must be stated by the processor.
 
 **Exit.** What the controller receives at the end of the contract, and how every copy is destroyed: ‹processor›. Today
-the software provides a database backup with its file archive and manifest, a per-plan export and a bulk plan export.
-**Not built:** a whole-deployment export of every table with counts and digests (SA-R10, SA-10), and an erasure
-procedure that destroys backup keys and writes an erasure record (SA-R11, SA-11).
+the software provides a database backup with its file archive and manifest, a per-plan export, a bulk plan export, and an
+export of the whole deployment: every table and stored file with counts and digests ([when a customer leaves](../operations/exit.md), SA-10). That export holds all
+personal data in clear; the processor encrypts it. **Not built:** an erasure procedure that destroys backup keys and writes an erasure record (SA-R11, SA-11).
 
 **Breach notice.** The period the processor commits to notify the controller within: ‹processor› (SA-O1; the period the
 project's documents assume is an open decision, SA-D4).

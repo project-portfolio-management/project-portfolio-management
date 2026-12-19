@@ -426,6 +426,11 @@
           "description": "Logs, health, common faults"
         },
         {
+          "title": "When a customer leaves",
+          "path": "operations/exit.md",
+          "description": "Export the whole deployment: every table, every stored file, manifest and digests"
+        },
+        {
           "title": "The audit feed for security monitoring",
           "path": "operations/audit-feed.md",
           "description": "How a SIEM collects every audit row: token, JSON schema, guarantees, example collector"

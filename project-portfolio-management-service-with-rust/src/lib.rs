@@ -120,6 +120,7 @@ pub mod cursor;
 pub mod data;
 pub mod datetime;
 pub mod db;
+pub mod deployment_export;
 pub mod deployment_id;
 pub mod dhcw_apply;
 pub mod email;

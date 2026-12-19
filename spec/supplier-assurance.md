@@ -144,10 +144,11 @@ Each requirement states what is already true, checked against the code on 2026-1
   rates and costs (SA-D3). Handling marks hide data but do not encrypt it (`src/handling_marks.rs`). Column-level encryption
   is **not built**, and it adds key management that the deployer would run.
 - **SA-R10 — Exit: a complete structured export.** When the contract ends, the customer receives everything the deployment
-  holds, in documented formats. *Today:* a `pg_dump` backup with its artifact archive and manifest (NFR-16), a per-plan
-  export and a bulk plan export (§9.6). *Missing:* a whole-deployment export (an `operator export` task) that writes every
-  table as CSV and JSON, with a manifest of counts and SHA-256 digests and the artifact files. A test reconciles its counts
-  with the database (SA-10).
+  holds, in documented formats. *Done (SA-10, 2026-12-19):* `task deployment_export` writes every table of the database as
+  JSON Lines (the exact copy) and as CSV, every stored file, a manifest of counts and SHA-256 digests, and `SHA256SUMS`
+  ([`operations/exit.md`](../operations/exit.md)). Five columns that hold credentials, or may, are withheld, and the manifest names them. The tables are read as they were at one moment. A stored file that is missing or damaged
+  is named and fails the command, after everything else is written. No route gives the export, and it is audited before it begins. A test reconciles its tables
+  and counts with the database. *Not built:* a way to load the export into another deployment, and encryption of it.
 - **SA-R11 — Exit: erasure with a record.** After the customer confirms that the export arrived, the supplier destroys every
   copy: database, artifact store, backups and their keys. *Missing:* a runbook procedure that destroys the backup encryption
   keys (cryptographic erasure) and the hosted volumes, and writes a signed erasure record listing what was destroyed and when

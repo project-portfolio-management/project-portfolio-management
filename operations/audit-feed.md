@@ -23,7 +23,7 @@ digests. If your SIEM must hold those amounts, add `finance=cost_rates` to the t
 
 **The feed spans every plan, private ones included.** It names people by reference in `actor` and in snapshots, and a snapshot
 holds what was typed into the record. Decide who may read it in the SIEM before you turn the collector on.
-Rows of redelivered webhooks (`webhook_redelivered`) written before 19 December 2026 hold the whole address of the target, which some chat
+Rows of redelivered webhooks (`webhook_redelivered`) written by a version before 19 December 2026 hold the whole address of the target, which some chat
 services treat as a secret; later ones hold its host.
 
 ## The answer

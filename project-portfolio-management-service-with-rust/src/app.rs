@@ -751,6 +751,7 @@ impl App {
         tasks.register(crate::tasks::dhcw_roadmaps_dry_run::DhcwRoadmapsDryRun);
         tasks.register(crate::tasks::dhcw_roadmaps_apply::DhcwRoadmapsApply);
         tasks.register(crate::tasks::deployment_rename::DeploymentRename);
+        tasks.register(crate::tasks::deployment_export::DeploymentExport);
         tasks.register(crate::tasks::reconcile_approvals::ReconcileApprovals);
         // tasks-inject (do not remove)
     }
@@ -857,7 +858,11 @@ mod tests {
     #[test]
     fn every_task_has_been_decided_on_for_production() {
         use axa::task::Task;
-        let decided: [(&str, &dyn Task); 12] = [
+        let decided: [(&str, &dyn Task); 13] = [
+            (
+                "deployment_export",
+                &crate::tasks::deployment_export::DeploymentExport,
+            ),
             (
                 "deployment_rename",
                 &crate::tasks::deployment_rename::DeploymentRename,

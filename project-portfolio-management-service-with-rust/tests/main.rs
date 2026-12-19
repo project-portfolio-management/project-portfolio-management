@@ -88,6 +88,7 @@ mod coverage_config;
 mod cross_plan;
 mod crypto_inventory;
 mod delivery_confidence;
+mod deployment_export;
 mod deployment_identity;
 mod director_packs;
 mod domain_coverage;

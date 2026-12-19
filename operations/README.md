@@ -13,6 +13,7 @@ back. Each guide says what was **tested** and what was not.
 | [Release evidence](release-evidence.md) | see, for each release, the commit, the image digest, the CI and Release runs, the intended use and the open risks (OA-5) |
 | [Upgrade and migration](upgrade-and-migration.md) | move to a new version safely, and roll back |
 | [Runbook](runbook.md) | diagnose a symptom and act: refusals at start-up, `401`, `429`, `500`, slow, disk, search, keys |
+| [When a customer leaves](exit.md) | export the whole deployment: every table as JSON Lines and CSV, every stored file, a manifest and digests (SA-10) |
 | [The audit feed for security monitoring](audit-feed.md) | let a SIEM collect every audit row, with a read-only token, the schema and an example collector (SA-8); not tried with a real SIEM |
 | [Sign in with Microsoft Entra ID](sign-in-with-entra.md) | let people sign in through Entra (OpenID Connect), directly or through Keycloak |
 | [Mobile apps on managed and personal devices](mobile-devices.md) | supply the apps' server settings from device management, distribute them, end a person's access, and know what the service does not do; not tried on a real managed device |

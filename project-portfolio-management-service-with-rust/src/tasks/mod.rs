@@ -1,5 +1,8 @@
 //! CLI tasks (extension point).
 
+/// `deployment_export` — the whole deployment in documented formats, for a customer who leaves (SA-10).
+pub mod deployment_export;
+
 /// `deployment_rename` — rename this database's stored deployment identity (SA-21, SA-R13 rule 5).
 pub mod deployment_rename;
 

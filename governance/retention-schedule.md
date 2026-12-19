@@ -39,7 +39,7 @@ the Code states about this service):
 - **Major projects** (`OPS`): the Code's major-committee row, "including major projects", is kept "up to 20 years" and
   then transferred to the Place of Deposit (the local archive). Whether a project's plan records fall under it is a
   reading; if they do, the transfer matters more than the period. The software has no transfer step; the
-  whole-deployment export (SA-10, not built) or a per-plan export is how records would leave.
+  whole-deployment export ([`task deployment_export`](../operations/exit.md), SA-10) or a per-plan export is how records would leave.
 
 None of these three classes is purged by the software today (Known gaps, 1), so nothing is deleted early; the periods
 matter once a purge rule is written. The purge task deletes only read notifications, delivery logs and trend snapshots,

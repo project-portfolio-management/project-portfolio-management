@@ -4066,8 +4066,10 @@ give a supplier evidence for the obligations SA-O1 to SA-O9, which no commit can
   schema and a collector example, or relay through the outbox.
 - [x] **SA-9 (S) — Who encrypts what.** Done 2026-12-11 (`operations/deployment.md`, "Who encrypts what"); column-level encryption stays with SA-D3. The deployment guide states TLS at the edge, storage encryption at the host,
   backup encryption by the scripts, and that handling marks do not encrypt. Blocked on SA-D3 for column-level encryption.
-- [ ] **SA-10 (M) — Whole-deployment export.** An operator task writes every table as CSV and JSON with a manifest of counts
-  and SHA-256 digests, plus the artifact files. A test reconciles its counts with the database.
+- [x] **SA-10 (M) — Whole-deployment export.** An operator task writes every table as CSV and JSON with a manifest of counts
+  and SHA-256 digests, plus the artifact files. A test reconciles its counts with the database. Done 2026-12-19:
+  `task deployment_export dir:<new directory>` and `operations/exit.md`. Not done: nothing loads the export into another
+  deployment, and the command does not encrypt it (the guide says to).
 - [ ] **SA-11 (S) — Erasure at exit.** A runbook procedure destroys hosted volumes, backups and their keys, and writes an
   erasure record of what was destroyed and when.
 - [x] **SA-12 (S) — Retention against the NHS Wales code.** A column in the retention schedule for the matching Records

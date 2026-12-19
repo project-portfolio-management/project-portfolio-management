@@ -195,6 +195,76 @@ pub(super) fn update_refused(table: &str, column: &str, error: &dyn std::fmt::Di
     ))
 }
 
+/// Whether the database refused a row because another holds the same value where only one may.
+fn is_taken(error: &sqlx::Error) -> bool {
+    error
+        .as_database_error()
+        .is_some_and(sqlx::error::DatabaseError::is_unique_violation)
+}
+
+/// Run one update of `column` to `to` in the rows where `rows` holds for `key`, all of them or none: a refusal leaves the
+/// transaction as it was before.
+async fn replace_where(
+    tx: &mut crate::db::Tx,
+    (table, column): (&str, &str),
+    (rows, key): (&str, &str),
+    to: &str,
+) -> sqlx::Result<u64> {
+    sqlx::query("SAVEPOINT replacing")
+        .execute(tx.conn())
+        .await?;
+    let update = format!("UPDATE \"{table}\" SET \"{column}\" = $1 WHERE {rows}");
+    let done = sqlx::query(sqlx::AssertSqlSafe(update))
+        .bind(to)
+        .bind(key)
+        .execute(tx.conn())
+        .await;
+    let end = if done.is_ok() {
+        "RELEASE SAVEPOINT replacing"
+    } else {
+        "ROLLBACK TO SAVEPOINT replacing"
+    };
+    sqlx::query(end).execute(tx.conn()).await?;
+    done.map(|done| done.rows_affected())
+}
+
+/// Replace one form of the subject in one column. A table may allow one row for each person, and after an earlier
+/// erasure the replacement may stand there already (AU-121): such a row gets a random reference of its own. So no row
+/// is lost and the erasure is not refused, and nobody can tell any more that the two were one person's.
+async fn replace_form(
+    tx: &mut crate::db::Tx,
+    table: &str,
+    column: &str,
+    form: &str,
+    pseudo: Uuid,
+) -> sqlx::Result<u64> {
+    let (from, to) = (form.to_ascii_lowercase(), replacement_for(form, pseudo));
+    let holds = format!("LOWER(\"{column}\") = $2");
+    match replace_where(tx, (table, column), (&holds, &from), &to).await {
+        Err(error) if is_taken(&error) => {}
+        done => return done,
+    }
+    let held = format!(
+        "SELECT ctid::text FROM \"{table}\" WHERE LOWER(\"{column}\") = $1 ORDER BY ctid FOR UPDATE"
+    );
+    let held: Vec<String> = sqlx::query_scalar(sqlx::AssertSqlSafe(held))
+        .bind(&from)
+        .fetch_all(tx.conn())
+        .await?;
+    let mut n = 0;
+    for row in held {
+        let this = ("ctid = $2::tid", row.as_str());
+        n += match replace_where(tx, (table, column), this, &to).await {
+            Err(error) if is_taken(&error) => {
+                let own = replacement_for(form, rules::erasure_marker());
+                replace_where(tx, (table, column), this, &own).await
+            }
+            done => done,
+        }?;
+    }
+    Ok(n)
+}
+
 /// Count (preview) or change (apply) the rows of one column that hold any form of the subject.
 async fn touch(
     tx: &mut crate::db::Tx,
@@ -210,25 +280,15 @@ async fn touch(
     }
     let mut n: u64 = 0;
     for form in forms {
-        let lower = form.to_ascii_lowercase();
         if apply {
-            let mut update = sqlx::QueryBuilder::<sqlx::Postgres>::new(format!(
-                "UPDATE \"{table}\" SET \"{column}\" = "
-            ));
-            update.push_bind(replacement_for(form, pseudo));
-            update.push(format!(" WHERE LOWER(\"{column}\") = "));
-            update.push_bind(lower);
-            n += update
-                .build()
-                .execute(tx.conn())
+            n += replace_form(tx, table, column, form, pseudo)
                 .await
-                .map_err(|error| update_refused(table, column, &error))?
-                .rows_affected();
+                .map_err(|error| update_refused(table, column, &error))?;
         } else {
             let mut count = sqlx::QueryBuilder::<sqlx::Postgres>::new(format!(
                 "SELECT COUNT(*) AS n FROM \"{table}\" WHERE LOWER(\"{column}\") = "
             ));
-            count.push_bind(lower);
+            count.push_bind(form.to_ascii_lowercase());
             let found: i64 = count.build_query_scalar().fetch_one(tx.conn()).await?;
             n += u64::try_from(found).unwrap_or(0);
         }

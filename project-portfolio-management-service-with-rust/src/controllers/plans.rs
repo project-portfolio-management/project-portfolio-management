@@ -87,9 +87,9 @@ pub fn validate(wi: &Plan) -> Result<()> {
     ))
 }
 
-/// `422` for a plan date nothing could read, unless `held`, the plan as stored, has it already (AU-29).
-fn validate_dates(wi: &Plan, held: Option<&Plan>) -> Result<()> {
-    let problems = crate::validation::date_problems(wi, held);
+/// `422` for a plan date nothing could read (AU-29) or a lead that is no reference (AU-123), unless `held`, the plan as stored, has it already.
+fn validate_new(wi: &Plan, held: Option<&Plan>) -> Result<()> {
+    let problems = crate::validation::new_value_problems(wi, held);
     if problems.is_empty() {
         return Ok(());
     }
@@ -439,7 +439,7 @@ async fn create(
     Json(wi): Json<Plan>,
 ) -> Result<Response> {
     validate(&wi)?;
-    validate_dates(&wi, None)?;
+    validate_new(&wi, None)?;
     require_visible_parent(&ctx, &caller, &wi, None).await?;
     check_no_cycle(&ctx, None, &wi).await?;
     // Resolve the preset before writing anything, so a bad one creates no plan.
@@ -714,7 +714,7 @@ async fn update(
         super::advisory_lock_on(&mut tx, "plan_reparent", uuid::Uuid::nil()).await?;
         let locked = lock_for_edit(&mut tx, plan_pid, &headers, &caller).await?;
         check_no_cycle_on(&mut tx, locked.pid, &wi).await?;
-        validate_dates(&wi, Some(&locked.to_plan()?))?;
+        validate_new(&wi, Some(&locked.to_plan()?))?;
         keep_what_was_masked(&caller, &locked, &mut wi)?;
         let updated = streaming::update_in_tx(&mut tx, locked, &wi, caller.actor()).await?;
         tx.commit().await?;
@@ -732,7 +732,7 @@ async fn update(
                 "the plan was moved while you edited it; read it again",
             ));
         }
-        validate_dates(&wi, Some(&held))?;
+        validate_new(&wi, Some(&held))?;
         keep_what_was_masked(&caller, &locked, &mut wi)?;
         let updated = streaming::update_in_tx(&mut tx, locked, &wi, caller.actor()).await?;
         tx.commit().await?;

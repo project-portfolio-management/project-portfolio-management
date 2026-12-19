@@ -5273,14 +5273,12 @@ code as read.
   plan, the steps of a process, the actions of an automation and what else is kept as JSON were neither exported nor erased. Done
   2026-12-19: all are, from one list (`subjects::DOCUMENTS`), and a test fails for a JSON column nobody has decided on. Not searched: audit
   snapshots and outgoing events, sent or waiting. Not built: the erasure does not name the running processes that now wait for nobody.
-- [ ] **AU-121 (S, service) — A person recorded again after an erasure may not be erasable a second time** (found by the review of AU-117;
-  read, not run). The pseudonym is stable, so a table that allows one row for each person (a watch, a timesheet week, a responsibility)
-  can refuse the second replacement: `409`, nothing changed, and the preview does not say so. **Acceptance:** a test erases a person twice;
-  the preview names what would collide; decided which of the two rows stays.
-- [ ] **AU-123 (S, service) — A plan's lead can be any text** (found by the review of AU-32). `lead_ref` has only a length limit, so a name or an
-  e-mail address can be stored there, where an erasure by id does not find it; a component's lead is checked. The form refuses it now; an API
-  client and an import do not. **Acceptance:** a changed lead must be a `person:` or `worker:` reference, as in AU-29 for dates; a stored one
-  that is not stays; the field reference, the import's messages and a test say so.
+- [x] **AU-121 (S, service) — A person recorded again after an erasure could not always be erased a second time** (found by the review of
+  AU-117). Done 2026-12-19: where a table allows one row for each person, a row whose pseudonym is taken gets a random reference of its own, so both
+  rows stay and nothing is refused; the preview has nothing to warn of. A test erases one person three times.
+- [x] **AU-123 (S, service) — A plan's lead could be any text** (found by the review of AU-32), so a name or an e-mail address could stand where an
+  erasure by id does not find it. Done 2026-12-19: a changed lead must be `person:<id>` or `worker:<id>`, in the API and in an import; a stored one
+  that is not stays, and nothing lists those yet. `owner_org_id` is still only limited in length.
 - [x] **AU-122 (S, UI) — The plan pages said "case"** (found with AU-32). "New case" and "Edit case" headed them, six languages had "case type",
   "case number" and "agency", and the form asked for several languages where the service takes one tag. Done 2026-12-19, in all 17 catalogues; the
   kind and status on a plan's page are translated too. The catalogue's keys keep their old names.

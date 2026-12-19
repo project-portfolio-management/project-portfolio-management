@@ -163,25 +163,25 @@ async fn a_blocked_change_rolls_back_everything_and_says_so() {
             .await
             .json();
         let shared = shared["pid"].as_str().unwrap().to_string();
-        // Someone already holds the pseudonym Ada would become, with the same letter on the same task:
-        // the change would break the one-row-per-person-and-letter rule.
-        let preview: Value = request
-            .post(&format!("/api/admin/subjects/{ADA}/pseudonymise"))
-            .await
-            .json();
-        let pseudonym = preview["pseudonym"].as_str().unwrap().to_string();
         request
             .put(&format!("/api/plans/{p}/tasks/{shared}/raci"))
-            .json(&json!({ "assignments": [
-                { "person_ref": format!("person:{ADA}"), "roles": "R" },
-                { "person_ref": format!("person:{pseudonym}"), "roles": "R" },
-            ] }))
+            .json(&json!({ "assignments": [{ "person_ref": format!("person:{ADA}"), "roles": "R" }] }))
             .await
             .assert_status_ok();
-
+        sqlx::raw_sql(
+            "CREATE FUNCTION test_refuse() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'no'; END $$;
+             CREATE TRIGGER test_refuse BEFORE UPDATE ON raci_assignments FOR EACH ROW EXECUTE FUNCTION test_refuse();",
+        )
+        .execute(db)
+        .await
+        .expect("a rule that refuses the change");
         let refused = request
             .post(&format!("/api/admin/subjects/{ADA}/pseudonymise?apply=true"))
             .await;
+        sqlx::raw_sql("DROP TRIGGER test_refuse ON raci_assignments; DROP FUNCTION test_refuse();")
+            .execute(db)
+            .await
+            .expect("the rule goes");
         assert_eq!(refused.status_code(), 409, "{}", refused.text());
 
         // All or nothing: Ada's other rows were not changed either, and no audit row says it happened.
@@ -197,6 +197,50 @@ async fn a_blocked_change_rolls_back_everything_and_says_so() {
             count(db, "SELECT COUNT(*) AS n FROM audit_logs WHERE action = 'subject_pseudonymised'").await,
             0
         );
+    })
+    .await;
+}
+
+/// A person recorded again after an erasure can be erased again, where a table allows one row for each person (AU-121).
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (DB_URL); run with `cargo test -- --ignored`"]
+async fn a_person_can_be_erased_twice() {
+    super::isolate_search_index();
+    request::<App, _, _>(|request, ctx| async move {
+        let db = project_portfolio_management::db::pool(&ctx);
+        let subject = uuid::Uuid::new_v4();
+        let url = format!("/api/admin/subjects/{ADA}/pseudonymise");
+        let preview: Value = request.post(&url).await.json();
+        let pseudonym = preview["pseudonym"].as_str().unwrap().to_string();
+        for round in 1..=3 {
+            sqlx::raw_sql(sqlx::AssertSqlSafe(format!(
+                "INSERT INTO watchers (pid, subject_kind, subject_pid, sub) VALUES
+                     (gen_random_uuid(), 'plan', '{subject}', '{ADA}'), (gen_random_uuid(), 'plan', gen_random_uuid(), '{ADA}');
+                 INSERT INTO timesheet_weeks (pid, person_ref, week_start, status) VALUES (gen_random_uuid(), 'person:{ADA}', '2026-12-14', 'submitted');"
+            )))
+            .execute(db)
+            .await
+            .expect("recorded again");
+            let preview: Value = request.post(&url).await.json();
+            let done: Value = request.post(&format!("{url}?apply=true")).await.json();
+            assert_eq!((&done["applied"], &done["changed"]), (&json!(true), &preview["changed"]), "{done}");
+            assert_eq!(count(db, &format!("SELECT COUNT(*) AS n FROM watchers WHERE sub = '{ADA}'")).await, 0);
+            assert_eq!(count(db, "SELECT COUNT(*) AS n FROM watchers").await, 2 * round, "no row is lost");
+            // The row that has no rival keeps the stable pseudonym; the one that has gets a reference of its own.
+            assert_eq!(
+                count(db, &format!("SELECT COUNT(*) AS n FROM watchers WHERE sub = '{pseudonym}'")).await,
+                round + 1
+            );
+            assert_eq!(
+                count(db, &format!("SELECT COUNT(*) AS n FROM timesheet_weeks WHERE person_ref = 'person:{pseudonym}'")).await,
+                1
+            );
+            assert_eq!(
+                count(db, "SELECT COUNT(*) AS n FROM timesheet_weeks WHERE person_ref ~ '^person:[0-9a-f-]{36}$'").await,
+                round
+            );
+        }
     })
     .await;
 }

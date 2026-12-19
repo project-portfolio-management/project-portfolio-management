@@ -150,6 +150,36 @@ pub fn date_problems(wi: &Plan, held: Option<&Plan>) -> Vec<(&'static str, Strin
     .collect()
 }
 
+/// What is wrong with the lead of `wi`, if it is not a `person:<id>` or `worker:<id>` reference (AU-123): an erasure, which
+/// looks for an id, does not find a name or an e-mail address. One that `held`, the plan as stored, has already is left
+/// alone, as in [`date_problems`]. A blank one is no lead.
+#[must_use]
+pub fn lead_problem(wi: &Plan, held: Option<&Plan>) -> Option<(&'static str, String)> {
+    let lead = wi.lead_ref.as_ref()?;
+    if held.is_some_and(|h| h.lead_ref.as_ref() == Some(lead)) {
+        return None;
+    }
+    let text = lead.trim();
+    let named = ["person:", "worker:"]
+        .iter()
+        .find_map(|kind| text.strip_prefix(kind))
+        .is_some_and(|id| !id.is_empty() && !id.contains(char::is_whitespace));
+    (!text.is_empty() && !named).then(|| {
+        (
+            "lead_ref",
+            "lead_ref: must be person:<id> or worker:<id>".to_string(),
+        )
+    })
+}
+
+/// [`date_problems`] and [`lead_problem`]: what a new value is refused for, and a stored one is not.
+#[must_use]
+pub fn new_value_problems(wi: &Plan, held: Option<&Plan>) -> Vec<(&'static str, String)> {
+    let mut out = date_problems(wi, held);
+    out.extend(lead_problem(wi, held));
+    out
+}
+
 /// Blank, or a year, month or day that exists, with every digit written.
 fn is_plan_date(text: &str) -> bool {
     let shaped = text.bytes().enumerate().all(|(i, b)| match i {
@@ -635,6 +665,38 @@ mod tests {
     /// sending ten thousand blank entries used to get ten thousand
     /// problem strings back — a small request buying a large response.
     /// The cardinality problem alone is enough to reject the payload.
+    #[test]
+    fn a_new_lead_must_be_a_reference_and_a_stored_one_may_stay() {
+        let with = |lead: &str| {
+            let mut wi = project("Apollo");
+            wi.lead_ref = Some(lead.into());
+            wi
+        };
+        for good in [
+            "",
+            " ",
+            "person:1",
+            " worker:3f2c6b7e-0000-4000-8000-00000000000a ",
+        ] {
+            assert_eq!(lead_problem(&with(good), None), None, "{good:?}");
+        }
+        for bad in [
+            "Ada Smith",
+            "ada@example.com",
+            "person:",
+            "person: 1",
+            "person:Ada Smith",
+            "organization:1",
+        ] {
+            assert!(lead_problem(&with(bad), None).is_some(), "{bad:?}");
+            assert_eq!(lead_problem(&with(bad), Some(&with(bad))), None, "{bad:?}");
+            assert_eq!(
+                new_value_problems(&with(bad), Some(&with("person:1"))).len(),
+                1
+            );
+        }
+    }
+
     #[test]
     fn an_oversized_array_of_blanks_does_not_produce_a_problem_per_entry() {
         let mut wi = project("Apollo platform migration");

@@ -791,6 +791,45 @@ async fn a_plan_changed_since_it_was_read_is_not_overwritten() {
     .await;
 }
 
+/// A lead that is no reference is refused, where an erasure could not find the person, and one stored before that stays
+/// until it is changed (AU-123).
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (DB_URL); run with `cargo test -- --ignored`"]
+async fn a_lead_that_is_no_reference_is_refused() {
+    super::isolate_search_index();
+    request::<App, _, _>(|request, ctx| async move {
+        let body = |name: &str, lead: &str| json!({ "kind": "Project", "name": name, "lead_ref": lead });
+        let refused = request.post("/api/plans").json(&body("Led", "Ada Smith")).await;
+        assert_eq!(refused.status_code(), 422);
+        assert!(refused.text().contains("lead_ref: must be person:<id>"), "{}", refused.text());
+        assert!(!refused.text().contains("Ada"), "the name is not repeated: {}", refused.text());
+        let made = request.post("/api/plans").json(&body("Led", "worker:7")).await;
+        made.assert_status_ok();
+        let pid = made.json::<Value>()["pid"].as_str().expect("pid").to_string();
+        let url = format!("/api/plans/{pid}");
+        sqlx::query("UPDATE plans SET data = jsonb_set(data::jsonb, '{lead_ref}', '\"Ada Smith\"') WHERE pid = $1::uuid")
+            .bind(&pid)
+            .execute(project_portfolio_management::db::pool(&ctx))
+            .await
+            .expect("an old lead");
+        let put = async |name: &str, lead: &str| {
+            request.put(&url).json(&body(name, lead)).await.status_code().as_u16()
+        };
+        assert_eq!(put("Renamed", "Ada Smith").await, 200, "an edit of something else");
+        assert_eq!(put("Renamed", "Ada Jones").await, 422);
+        let row = json!({ "kind": "Project", "name": "Imported", "lead_ref": "ada@example.com" });
+        let sent = request.post("/api/plans/import?format=jsonl&on_keyless=create").text(row.to_string()).await;
+        assert!(sent.status_code().is_success(), "{}", sent.text());
+        let job = sent.json::<Value>()["job_id"].as_str().expect("job").to_string();
+        let errors = request.get(&format!("/api/plans/bulk-jobs/{job}/errors")).await.text();
+        assert!(errors.contains("lead_ref: must be person:<id>"), "{errors}");
+        assert_eq!(put("Mended", "person:1").await, 200);
+        assert_eq!(put("Mended", "Ada Smith").await, 422);
+    })
+    .await;
+}
+
 /// A plan date that nothing can read is refused, and one stored before that stays until it is changed (AU-29).
 #[tokio::test]
 #[serial]

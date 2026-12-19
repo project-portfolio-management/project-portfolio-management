@@ -804,7 +804,7 @@ for unrelated reasons.
 | GET | `/api/plans/{pid}/burndown?sprint=` | Remaining-per-day from real `done_at` stamps only — no ideal line |
 | GET | `/api/plans/{pid}/velocity` | Per-sprint done counts + point sums (never compare across teams/plans) |
 | POST / GET | `/api/plans/{pid}/sprints/{s_pid}/notes` | Retro (`went_well`/`improve`/`action`) + feedback; `action`/`feedback` convertible once into a task |
-| GET | `/api/plans/{pid}/standup` | Audit-derived last-24h digest |
+| GET | `/api/plans/{pid}/standup` | Audit-derived last-24h digest; `risks_raised_estate_wide` counts every plan the caller may see |
 | POST | `/api/devops/events` | Ingest deploy / incident / recovery |
 | GET | `/api/devops/metrics` | DORA-style, derived only from ingested events |
 | GET | `/api/devops/releases` | Deploy-event release register |
@@ -1886,7 +1886,9 @@ person inside stored documents (AU-120): the lead in a plan's `data`, with new i
 columns of `subjects::DOCUMENTS`; an export lists each place. A `person:` or `worker:` reference counts anywhere in one, a bare id only
 under a key that holds a reference. `DOCUMENTS_EXCLUDED` gives the reason for every other JSON column. The process runs the person
 started are locked first and then the plans led, as a decision on an approval takes them. A process or an automation that named the person then asks nobody; a running process keeps its version,
-so it is cancelled and started again. The export routes are
+so it is cancelled and started again. Where a table allows one row for
+each person and an earlier erasure left the pseudonym there, the row gets a random reference of its own (AU-121): no row is lost, the
+erasure is not refused, and the two are no longer known to be one person's. The export routes are
 named for no one law (§12.2a of the root spec maps each law's right to them).
 
 ## Printed documents and scripts (WW-1.9, a stated limit)

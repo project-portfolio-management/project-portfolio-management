@@ -1507,12 +1507,13 @@ async fn duplicate_hits(
     Ok(hits)
 }
 
-/// The row's error for a plan date nothing could read, unless the stored plan has it already (AU-29).
-fn refuse_bad_date(
+/// The row's error for a plan date nothing could read (AU-29) or a lead that is no reference (AU-123), unless the stored
+/// plan has it already.
+fn refuse_bad_value(
     plan: &project_portfolio_management_matcher::Plan,
     held: Option<&project_portfolio_management_matcher::Plan>,
 ) -> std::result::Result<(), RowErr> {
-    match crate::validation::date_problems(plan, held)
+    match crate::validation::new_value_problems(plan, held)
         .into_iter()
         .next()
     {
@@ -1574,7 +1575,7 @@ async fn process_row_inner(
         }
         return update_row(ctx, d, &model, &current, plan, run).await;
     }
-    refuse_bad_date(plan, None)?;
+    refuse_bad_value(plan, None)?;
     if let Err(e) = super::plans::check_no_cycle(ctx, None, plan).await {
         return Err(RowErr::Row {
             field: "parent_ref",
@@ -1641,7 +1642,7 @@ async fn update_row(
         let mut prepared = raw_plan.clone();
         crate::privacy::restore_masked(&latest, &mut prepared, run.shown_masked(locked));
         prepared.phase = locked.phase_to_keep();
-        refuse_bad_date(&prepared, Some(&latest))?;
+        refuse_bad_value(&prepared, Some(&latest))?;
         Ok(prepared)
     };
     if current.parent_ref == raw_plan.parent_ref {

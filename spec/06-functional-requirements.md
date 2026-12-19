@@ -15,8 +15,8 @@ gates nor scores.
 - **FR-1** Create a plan: `POST /api/plans` with a `Plan` body (optional
   `kind` label); reject a blank `name` with `422`; return `{pid, name}`.
 - **FR-1a** Validate the body (service): reject with `422` a blank
-  `name`, a malformed `EntityRef` (`owner_org_id`, `lead_ref` — must
-  parse as `<entity_type>:<id>`), a malformed `parent_ref` (must be a
+  `name`, a `lead_ref` that is not `person:<id>` or `worker:<id>`, a
+  malformed `parent_ref` (must be a
   valid plan `pid`) or a `parent_ref` that would form a **containment
   cycle** (points a plan at itself or at one of its descendants), a
   malformed deterministic `identifiers` entry (UUID / URI / external-PM-id
@@ -25,11 +25,12 @@ gates nor scores.
   relationship that self-references or names an unknown plan, or a
   malformed `in_language` (BCP-47). All problems are reported in one
   response. A `start_date` or `target_date` is a year, a month or a day
-  that exists (`YYYY`, `YYYY-MM`, `YYYY-MM-DD`) or blank; any other text
-  is `422` on create, on a full edit that changes it and as an import
-  row's error, after the checks above. One stored before this rule stays
+  that exists (`YYYY`, `YYYY-MM`, `YYYY-MM-DD`) or blank; any other text,
+  like another form of lead, is `422` on create, on a full edit that
+  changes it and as an import row's error, after the checks above. One stored before this rule stays
   until someone changes it, so an edit of something else, a goal, a merge
-  or the confirmation of a held import row is not refused for it (AU-29).
+  or the confirmation of a held import row is not refused for it (AU-29, AU-123).
+  `owner_org_id` is only limited in length.
 - **FR-2** List active plans: `GET /api/plans` returns
   `{pid, name}` refs, most-recent first, capped at 100. A
   `?parent=<pid>` filter rolls up one plan's children.

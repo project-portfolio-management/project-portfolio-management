@@ -135,6 +135,7 @@ GET /api/executive/alignment
 GET /api/executive/benefits
 GET /api/executive/decisions
 GET /api/executive/health
+GET /api/executive/unserved-objectives
 GET /api/feeds/calendar.ics
 GET /api/feeds/me.atom
 GET /api/financials/exposure

@@ -4169,7 +4169,7 @@ field is optional or a finding (OF-P5). The ids equal the idea numbers in
 [spec/lessons/20261124/index.md](spec/lessons/20261124/index.md), and the assessment is [plan.md §95](plan.md). Order: OF-8,
 OF-4 step 1 and OF-7 step 1 (small reads over data already held); OF-3 steps 1 and 2 (the history cannot be rebuilt later);
 OF-1 with OF-2 (decide OF-D1 and OF-D2 first); OF-5, OF-6, OF-9; the rest when a deployment asks. Each task says what it does
-not cover. Built so far: OF-8, and step 1 of OF-3 and OF-4.
+not cover. Built so far: OF-8, and step 1 of OF-3, OF-4 and OF-7.
 
 - [x] **OF-8 (S) — Repeated slippage across the portfolio.** A read listing milestones moved later more than once, with the
   original date, net days, reasons, and re-baselines per plan, from `milestone_slips`, `slip_summary` and the baselines. A second
@@ -4184,9 +4184,10 @@ not cover. Built so far: OF-8, and step 1 of OF-3 and OF-4.
   any role (OF-P4), including a step only one person can hold. **Not covered:** a target duration, a prediction, the later
   steps of OF-4. Done 2026-12-18: `GET /api/approval-waits`. Every step names one person, so a wait is given only under
   the four rules in the specification; most single steps show none. No web page yet.
-- [ ] **OF-7a (S) — Objectives that no work serves.** The reverse of `/api/executive/alignment`: objectives with no linked plan,
+- [x] **OF-7a (S) — Objectives that no work serves.** The reverse of `/api/executive/alignment`: objectives with no linked plan,
   from `objective_links`, with the period. **Acceptance:** an objective linked only to a closed plan is shown as such; the list
-  states how it was computed. **Not covered:** benefit-to-objective links and the `enables` link (OF-7b).
+  states how it was computed. **Not covered:** benefit-to-objective links and the `enables` link (OF-7b). Done 2026-12-18:
+  `GET /api/executive/unserved-objectives`. No web page yet.
 - [ ] **OF-3a (S) — Risk score history.** An append-only `risk_scores` table (score, date, actor, reason) written by every
   create and update of a risk, in the same transaction (today `update_risk` overwrites and audits `risk_updated` with no
   values). **Acceptance:** no code path changes a score without a history row (a test walks the write paths); a risk with no

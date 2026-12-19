@@ -100,6 +100,7 @@ const AGGREGATES: &[&str] = &[
     "/api/executive/benefits",
     "/api/executive/decisions",
     "/api/executive/health",
+    "/api/executive/unserved-objectives",
     "/api/financials/exposure",
     "/api/financials/variance",
     "/api/issues",

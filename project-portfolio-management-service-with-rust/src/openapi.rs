@@ -2399,6 +2399,7 @@ mod tests {
             crate::controllers::people_impact::routes(),
             crate::controllers::milestone_signoffs::routes(),
             crate::controllers::milestone_slips::routes(),
+            crate::controllers::unserved_objectives::routes(),
             crate::controllers::leveling::routes(),
             crate::controllers::milestones::routes(),
             crate::controllers::portfolio_resources::routes(),

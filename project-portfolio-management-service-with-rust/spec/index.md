@@ -756,6 +756,7 @@ Seven ETag-conditional views (`as_of` watermark, mirroring
 | GET | `/api/executive/decisions` | Gate reviews + scenario commits + decided proposals + merges, newest first |
 | GET | `/api/executive/benefits` | Per-portfolio per-currency target vs realized |
 | GET | `/api/executive/alignment` | Per-kind aligned/unaligned spend via `objective_links` |
+| GET | `/api/executive/unserved-objectives` | Objectives with no plan linked, or only closed ones, over the plans the caller can read (`period`; OF-7) |
 | GET | `/api/financials/variance` | Minor-unit variance by kind/category/portfolio, one row per currency (no FX) |
 | GET | `/api/financials/exposure` | Per-currency estate totals + held (gated) amounts |
 | GET | `/api/technology/dependency-risk` | Top fan-out, cross-portfolio edges, RAG-red-predecessor edges |

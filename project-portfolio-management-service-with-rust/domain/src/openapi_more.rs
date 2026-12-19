@@ -2278,6 +2278,12 @@ fn kpi_okr_paths() -> Value {
             "get": op("kpis", "Readings of a KPI", "Every reading, newest first; an earlier entry for a day that has a later one is marked superseded.",
                 vec![uuid_param("pid")], &[("200", "readings"), ("404", "Unknown KPI")])
         },
+        "/api/executive/unserved-objectives": {
+            "get": op("executive", "Objectives that no work serves",
+                "The reverse of /api/executive/alignment. An objective is served when at least one plan that the caller can read, and that is not closed, is linked to it. The others are listed with state no_plan (no plan that the caller can read is linked) or only_closed_plans (with those plans). Plans the caller cannot read are left out without a trace. counts gives the objectives looked at, served, and in each state; derivation states the rule. period filters on the objective's own period.",
+                vec![query("period", false, "only objectives of this period (an exact match)")],
+                &[("200", "The objectives, the counts and the rule")])
+        },
         "/api/okrs": {
             "get": op("okrs", "Objectives with key results and derived scores",
                 "Every objective (optionally one period) with each key result's derived progress or the reason it has none, its latest check-in with confidence, and the objective's score. Ordered least progressed first; an objective with no measurable key result is unmeasured and sorts last, never as zero. Confidence is shown beside each key result and never blended into a score.",

@@ -18,6 +18,9 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 18 December
 
+- **OF-7, step 1: objectives that no work serves.** `GET /api/executive/unserved-objectives` lists the objectives with no plan linked, and those linked only to closed plans, with the plans and the rule. It is
+  the reverse of `GET /api/executive/alignment`. A plan the caller cannot read is not counted, and nothing says that there is one, so two people can see different lists. Not built: a web page, links from
+  benefits to objectives, and the `enables` link (OF-7b).
 - **OF-4, step 1: how long approvals wait, and on which step.** `GET /api/approval-waits` lists the approval requests that are open, oldest first, by process and step, on the records the caller can read, with
   the number of approval steps in each process and the usual wait in calendar days of those decided in the last twelve whole months. Every step names one person, so a wait is given only where at least
   `MIN_GROUP_PEOPLE` (default five) different people decided, each counted once; the steps of a process only when all of them qualify; and the period cannot be chosen, as a narrow one would show one decision.

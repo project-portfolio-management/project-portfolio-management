@@ -1,6 +1,6 @@
 # Outcome follow-through: from activity to results (proposed 2026-11-24)
 
-> **Status: proposed; OF-8 and step 1 of OF-3 and OF-4 are built.** Sixteen requirements `OF-1` to `OF-16`, in three tiers, and four decisions for the
+> **Status: proposed; OF-8 and step 1 of OF-3, OF-4 and OF-7 are built.** Sixteen requirements `OF-1` to `OF-16`, in three tiers, and four decisions for the
 > owner, `OF-D1` to `OF-D4`. Tasks are in [`tasks.md`](../tasks.md) (section "Outcome follow-through"), the assessment is in
 > [plan.md §95](../plan.md), and the source reading is [lessons/20261124/index.md](lessons/20261124/index.md). The ids match
 > the idea numbers in that file, so `OF-3` is its idea 3. Where this file and a built behaviour disagree, the built behaviour
@@ -114,6 +114,11 @@ One accountable owner on a milestone; a count of open milestones and recommendat
 ### OF-7 Line of sight, both ways
 
 The reverse list first (objectives that no work serves, a query over `objective_links`). Then a benefit-to-objective link, and an `enables` link from one plan to another recording the version of the parent it was written against. When the parent changes, or was never approved, the enabling plan shows `parent not approved` or `parent changed since`. One read traces objective, plan, milestone, benefit and effect check, with every gap shown as a gap.
+
+**The reverse list built** (2026-12-18): `GET /api/executive/unserved-objectives`, with `period` (the objective's own, as it was written).
+
+- An objective is served when a plan that the caller can read, and that is not closed (`active`), is linked to it. The others are listed as `no_plan` or `only_closed_plans`, the latter with those plans.
+- `counts` gives the objectives looked at, served, and in each state, and `derivation` the rule (OF-P1). A plan the caller cannot read is left out without a trace.
 
 ### OF-8 Repeated slippage across the portfolio
 

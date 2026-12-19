@@ -3984,6 +3984,104 @@
           "strategic"
         ],
         "type": "object"
+      },
+      "UnservedObjective": {
+        "properties": {
+          "closed_plans": {
+            "items": {
+              "properties": {
+                "plan": {
+                  "type": "string"
+                },
+                "plan_pid": {
+                  "format": "uuid",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "plan_pid",
+                "plan"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "period": {
+            "nullable": true,
+            "type": "string"
+          },
+          "pid": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "no_plan",
+              "only_closed_plans"
+            ],
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "pid",
+          "title",
+          "state",
+          "closed_plans"
+        ],
+        "type": "object"
+      },
+      "UnservedObjectives": {
+        "properties": {
+          "counts": {
+            "properties": {
+              "no_plan": {
+                "format": "int64",
+                "type": "integer"
+              },
+              "objectives": {
+                "format": "int64",
+                "type": "integer"
+              },
+              "only_closed_plans": {
+                "format": "int64",
+                "type": "integer"
+              },
+              "served": {
+                "format": "int64",
+                "type": "integer"
+              }
+            },
+            "required": [
+              "objectives",
+              "served",
+              "no_plan",
+              "only_closed_plans"
+            ],
+            "type": "object"
+          },
+          "derivation": {
+            "type": "string"
+          },
+          "objectives": {
+            "items": {
+              "$ref": "#/components/schemas/UnservedObjective"
+            },
+            "type": "array"
+          },
+          "period": {
+            "nullable": true,
+            "type": "string"
+          }
+        },
+        "required": [
+          "objectives",
+          "counts",
+          "derivation"
+        ],
+        "type": "object"
       }
     },
     "securitySchemes": {
@@ -9257,6 +9355,38 @@
           }
         },
         "summary": "CEO portfolio-health briefing: per-portfolio RAG rollup, overdue milestones, escalated risks, exposure, overrun currencies, staleness",
+        "tags": [
+          "executive"
+        ]
+      }
+    },
+    "/api/executive/unserved-objectives": {
+      "get": {
+        "description": "The reverse of /api/executive/alignment. An objective is served when at least one plan that the caller can read, and that is not closed, is linked to it. The others are listed with state no_plan (no plan that the caller can read is linked) or only_closed_plans (with those plans). Plans the caller cannot read are left out without a trace. counts gives the objectives looked at, served, and in each state; derivation states the rule. period filters on the objective's own period.",
+        "parameters": [
+          {
+            "description": "only objectives of this period (an exact match)",
+            "in": "query",
+            "name": "period",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnservedObjectives"
+                }
+              }
+            },
+            "description": "The objectives, the counts and the rule"
+          }
+        },
+        "summary": "Objectives that no work serves",
         "tags": [
           "executive"
         ]

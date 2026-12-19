@@ -150,6 +150,7 @@ GET /api/executive/alignment	filters
 GET /api/executive/benefits	filters
 GET /api/executive/decisions	filters
 GET /api/executive/health	filters
+GET /api/executive/unserved-objectives	filters
 GET /api/feeds/calendar.ics	own
 GET /api/feeds/me.atom	own
 GET /api/financials/exposure	filters

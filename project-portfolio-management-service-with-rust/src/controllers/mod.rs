@@ -819,6 +819,8 @@ pub mod thresholds;
 pub mod timesheets;
 pub mod tolerances;
 pub mod tracker_import;
+/// Objectives that no work serves (OF-7).
+pub mod unserved_objectives;
 pub mod watchers;
 pub mod webhook_deliveries;
 

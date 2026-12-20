@@ -235,7 +235,7 @@ while IFS= read -r path; do
     spec/post-quantum-cryptography/inventory.md)
       need_service=1
       ;;
-    spec/index.md|project-portfolio-management-skill/SKILL.md|locales/*|index.md|PRIVACY.md)
+    spec/index.md|skills/project-portfolio-management-skill/SKILL.md|docs/faq/index.md|locales/*|index.md|PRIVACY.md)
       need_site=1
       ;;
     governance/personal-data-inventory.csv|governance/retention-schedule.md)

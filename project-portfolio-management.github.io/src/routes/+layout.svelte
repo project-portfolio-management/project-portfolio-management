@@ -17,6 +17,7 @@
     DOC_PAGES,
     LOCALE_LABELS,
     REPO_URL,
+    SITE_URL,
     isBriefLocale,
     isHomeLocale,
     briefsRoute,
@@ -31,6 +32,7 @@
     type TopicKey,
   } from "#lib/site.js";
   import { browserChoices } from "#lib/browser-choices.js";
+  import { serializeJsonLd, siteJsonLd, type FaqItem } from "#lib/jsonld.js";
   import {
     TEXT_SIZE_KEY,
     TIME_ZONE_KEY,
@@ -210,9 +212,24 @@
   );
 
   const themesUrl = $derived(`${href("/")}assets/themes/`.replace(/\/{2,}assets/, "/assets"));
+  const canonicalUrl = $derived(`${SITE_URL}${encodeURI(page.url.pathname)}`);
+  const jsonLdScript = $derived(
+    `<script type="application/ld+json">${serializeJsonLd(
+      siteJsonLd({
+        siteUrl: SITE_URL,
+        repoUrl: REPO_URL,
+        pathname: page.url.pathname,
+        title: page.data.title ? `${page.data.title} · ${t("brand")}` : t("brand"),
+        lang: locale ? langTag(locale) : "en",
+        faq: page.data.faq as readonly FaqItem[] | undefined,
+      }),
+    )}<` + `/script>`,
+  );
 </script>
 
 <svelte:head>
+  <link rel="canonical" href={canonicalUrl} />
+  {@html jsonLdScript}
   {#if role || isHome || topic || pathToProduction}
     {#each pathToProduction ? PATH_LOCALES : BRIEF_LOCALES as code (code)}
       {@const target = peerRoute(code)}

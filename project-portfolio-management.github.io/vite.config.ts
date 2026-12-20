@@ -15,7 +15,7 @@ export default defineConfig({
       // Nothing links to the search page (only the search picker goes there), the index it fetches or the sitemaps, so
       // a crawl of the links alone would leave them out.
       prerender: {
-        entries: ["*", "/search/", "/search-index.json", "/sitemap.xml"],
+        entries: ["*", "/search/", "/search-index.json", "/search-index-site.json", "/sitemap.xml"],
         handleHttpError: "fail",
         handleMissingId: "fail",
       },

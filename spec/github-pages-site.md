@@ -14,14 +14,18 @@ repository's reference documents. It follows the family pattern written down in 
 - **Svelte 5 runes** and Lily's whole `PickerBar` on every page: link, search, theme (all 57, following the system
   preference until one is chosen), locale, time zone, text size and share (the UI's five destinations and copy link).
   The time zone picker records the choice in `data-time-zone`; nothing on the site shows a time yet.
-- **Search.** `/search/` runs in the reader's browser over `/search-index.json`, prerendered from the same documents
-  (`src/lib/search.ts`): a page must hold every word, ignoring case, and title matches come first. The index is fetched
-  on the first search. Lily's search picker writes `/search/?foo%20bar`, the whole query string with no key.
+- **Search.** `/search/` runs in the reader's browser over per-locale search index shards (`/search-index-site.json` for
+  unlocalized reference documents plus `/<locale>/search-index.json` for the reader's active locale, reloading the locale
+  shard when the reader switches language; `/search-index.json` is the lightweight JSON manifest listing `site` and
+  `locales`), prerendered from the same documents (`src/lib/search.ts`): a page must hold every word, ignoring case,
+  and title matches come first. The shards are fetched on the first search. Lily's search picker writes
+  `/search/?foo%20bar`, the whole query string with no key.
 - **Pages.** `/` and `/<locale>/`: the home page, from `locales/<locale>/index.md`, whose heading, italic line and
   first paragraph are the hero. `/<locale>/<topic>/`: benefits, features, comparisons and tutorial, from
   `locales/<locale>/topics/<slug>/index.md`. `/<locale>/compare/` and `/<locale>/compare/<product>/`, from
   `locales/<locale>/compare/<product>/index.md` (`/compare/…` is kept as a redirect to `/en-001/compare/…`). `/docs/` (`index.md`), `README.md`, `INSTALL.md`,
-  `operations/wpm-bridge.md`, `spec/index.md` and the agent skill's `SKILL.md` (front matter dropped). Every role brief
+  `operations/wpm-bridge.md`, `spec/index.md`, `/faq/` (`docs/faq/index.md`) and the user agent skill's `SKILL.md`
+  (`skills/project-portfolio-management-skill/SKILL.md`, front matter dropped). Every role brief
   `locales/<locale>/for/<role>/index.md` at `/<locale>/for/<role>/`, with a list per locale at `/<locale>/for/`.
   **A folder's name differs by locale (LOC-2).** Every one of those folders (`topics`, `for`, each role, `compare`, each product,
   `path-to-production`) holds a `.locale-peer-id`, and a folder's name in a locale is in that locale's language and script, so the
@@ -54,6 +58,11 @@ repository's reference documents. It follows the family pattern written down in 
 - **Links.** A relative link to a document the site shows goes to its page (with its `#fragment`; headings get
   GitHub's anchors); a relative link to any other repository path goes to that path on GitHub (`blob`, or `tree` for a
   directory). External links are kept. The prerender fails on a link to a missing page or a missing anchor.
+- **Structured data (Schema.org JSON-LD).** Every prerendered page emits `<link rel="canonical">` and a
+  `<script type="application/ld+json">` graph describing `Organization`, `WebSite` (with `SearchAction`),
+  `SoftwareSourceCode`, `SoftwareApplication` (repository, version, runtime platforms, and the seven SPDX licences,
+  with no promotional, "production-ready" or "quantum-safe" claims), and `WebPage` — or `FAQPage` on `/faq/`, generated
+  from the `###` questions in `docs/faq/index.md`.
 - **Raw HTML** in the Markdown is escaped and shown as text; the HTML on a page comes only from the Markdown renderer.
 
 ## Content copy

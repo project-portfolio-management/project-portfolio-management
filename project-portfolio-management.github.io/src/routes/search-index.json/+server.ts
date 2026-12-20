@@ -1,7 +1,7 @@
 import { json } from "@sveltejs/kit";
 import type { RequestHandler } from "./$types";
-import { searchIndex } from "#lib/server/content.js";
+import { searchIndexManifest } from "#lib/server/content.js";
 
-// A static file in the build: what the search page reads in the browser.
+// Manifest listing the site-wide shard and one shard per locale.
 export const prerender = true;
-export const GET: RequestHandler = () => json(searchIndex());
+export const GET: RequestHandler = () => json(searchIndexManifest());

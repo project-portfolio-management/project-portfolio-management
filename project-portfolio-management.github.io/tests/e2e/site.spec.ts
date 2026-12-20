@@ -203,12 +203,57 @@ test("the search picker finds a document and a brief, by their words", async ({ 
   await page.locator('.search-hits a[href$="/spec/"]').first().click();
   await expect(page.locator("h1").first()).toContainText("Living Specification");
 
+  // English search finds the English Chief Risk Officer brief in the active locale shard.
+  await page.goto("/search/?Chief%20Risk%20Officer");
+  await expect(page.locator('.search-hits li[lang^="en-"]').first()).toBeVisible();
+
+  // Switching to Welsh loads the Welsh shard and finds Welsh briefs.
+  await chooseLocale(page, "Language", /Cymraeg|Welsh/);
   await page.goto("/search/?Risg");
   await expect(page.locator('.search-hits li[lang^="cy-"]').first()).toBeVisible();
   await page.goto("/search/?zzzz-no-such-word");
-  await expect(page.getByRole("status").filter({ hasText: "No page matches" })).toBeVisible();
+  await expect(page.getByRole("status").filter({ hasText: /No page matches|Does dim tudalen/ })).toBeVisible();
   await page.goto("/search/?");
-  await expect(page.getByRole("status").filter({ hasText: "Enter one or more words" })).toBeVisible();
+  await expect(page.getByRole("status").filter({ hasText: /Enter one or more words|Rhowch un neu ragor/ })).toBeVisible();
+});
+
+test("the search index is split per locale with every shard under 512 KB", async ({ request }) => {
+  const manifestRes = await request.get("/search-index.json");
+  expect(manifestRes.status()).toBe(200);
+  const manifest = (await manifestRes.json()) as { site: string; locales: Record<string, string> };
+  expect(manifest.site).toBe("/search-index-site.json");
+  const siteRes = await request.get(manifest.site);
+  expect(siteRes.status()).toBe(200);
+  const siteBody = await siteRes.text();
+  expect(Buffer.byteLength(siteBody)).toBeLessThan(512 * 1024);
+  expect((JSON.parse(siteBody) as unknown[]).length).toBe(DOC_PAGES.length);
+  for (const locale of BRIEF_LOCALES) {
+    const path = manifest.locales[locale];
+    expect(path, locale).toBe(`/${locale}/search-index.json`);
+    const res = await request.get(path!);
+    expect(res.status(), locale).toBe(200);
+    const body = await res.text();
+    expect(Buffer.byteLength(body), locale).toBeLessThan(512 * 1024);
+    expect((JSON.parse(body) as unknown[]).length, locale).toBeGreaterThan(0);
+  }
+});
+
+test("pages emit canonical links and valid Schema.org JSON-LD including FAQPage on /faq/", async ({ page }) => {
+  for (const route of ["/", "/en-001/", "/install/", "/faq/"]) {
+    await page.goto(route);
+    const canonical = await page.locator('link[rel="canonical"]').getAttribute("href");
+    expect(canonical, route).toBe(`https://project-portfolio-management.github.io${route}`);
+    const raw = await page.locator('script[type="application/ld+json"]').textContent();
+    expect(raw, route).toBeTruthy();
+    const parsed = JSON.parse(raw!) as { "@context": string; "@graph": Record<string, unknown>[] };
+    expect(parsed["@context"]).toBe("https://schema.org");
+    const pageNode = parsed["@graph"].find((n) => n["@type"] === "WebPage" || n["@type"] === "FAQPage");
+    expect(pageNode, route).toBeTruthy();
+    if (route === "/faq/") {
+      expect(pageNode!["@type"]).toBe("FAQPage");
+      expect((pageNode!.mainEntity as unknown[]).length).toBeGreaterThanOrEqual(20);
+    }
+  }
 });
 
 test("the search page's own field searches again", async ({ page }) => {

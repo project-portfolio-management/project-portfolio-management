@@ -3,37 +3,59 @@
   import { goto } from "$app/navigation";
   import { page } from "$app/state";
   import { href } from "#lib/href.js";
-  import { siteDir, siteTag, t } from "#lib/i18n.svelte.js";
+  import { shownLocale, siteDir, siteTag, t } from "#lib/i18n.svelte.js";
   import { queryOf, search, searchUrl, type SearchDoc } from "#lib/search.js";
 
   // The page is prerendered with no query: the address is read only in the browser.
   const query = $derived(browser ? queryOf(page.url.search) : "");
 
-  let docs = $state<SearchDoc[] | null>(null);
+  let siteDocs = $state<SearchDoc[] | null>(null);
+  let localeDocs = $state<SearchDoc[] | null>(null);
+  let loadedLocale = $state<string | null>(null);
   let failed = $state(false);
   let field = $state("");
 
+  const docs = $derived(siteDocs && localeDocs ? [...localeDocs, ...siteDocs] : null);
   const hits = $derived(docs ? search(docs, query) : []);
 
   $effect(() => {
     field = query;
   });
 
-  // The index is large next to a page, so it is fetched on the first search, not with the page.
+  // Fetch the unlocalized site shard once plus the active locale shard, reloading if the reader changes locale.
   $effect(() => {
-    if (!query || docs) return;
-    fetch(href("/search-index.json"))
-      .then((res) => {
-        if (!res.ok) throw new Error(String(res.status));
-        return res.json() as Promise<SearchDoc[]>;
-      })
-      .then((loaded) => {
-        docs = loaded;
+    if (!query) return;
+    const targetLocale = shownLocale();
+    if (siteDocs && loadedLocale === targetLocale) return;
+    let cancelled = false;
+    const sitePromise = siteDocs
+      ? Promise.resolve(siteDocs)
+      : fetch(href("/search-index-site.json")).then((res) => {
+          if (!res.ok) throw new Error(String(res.status));
+          return res.json() as Promise<SearchDoc[]>;
+        });
+    const localePromise =
+      loadedLocale === targetLocale && localeDocs
+        ? Promise.resolve(localeDocs)
+        : fetch(href(`/${targetLocale}/search-index.json`)).then((res) => {
+            if (!res.ok) throw new Error(String(res.status));
+            return res.json() as Promise<SearchDoc[]>;
+          });
+    Promise.all([sitePromise, localePromise])
+      .then(([siteLoaded, localeLoaded]) => {
+        if (cancelled) return;
+        siteDocs = siteLoaded;
+        localeDocs = localeLoaded;
+        loadedLocale = targetLocale;
         failed = false;
       })
       .catch(() => {
+        if (cancelled) return;
         failed = true;
       });
+    return () => {
+      cancelled = true;
+    };
   });
 
   function submit(event: SubmitEvent) {

@@ -178,17 +178,70 @@ export function plainText(html: string): string {
     .trim();
 }
 
+/** One searchable document entry for a single index shard. */
+function indexPath(path: string): SearchDoc | null {
+  const route = routeOfRepoPath(path);
+  if (!route) return null;
+  const { title, html } = render(path, (r) => r);
+  const locale = /^locales\/([^/]+)\//.exec(path)?.[1];
+  return { route, title, lang: locale ? langTag(locale) : "en", text: plainText(html) };
+}
+
+/** Unlocalized reference documents for `/search-index-site.json`. */
+export function siteSearchIndex(): SearchDoc[] {
+  return DOC_PAGES.map((d) => indexPath(d.path)).filter((d): d is SearchDoc => d !== null);
+}
+
+/** Localized pages for one locale (`/ <locale> /search-index.json`). */
+export function localeSearchIndex(locale: string): SearchDoc[] {
+  const prefix = `locales/${locale}/`;
+  return Object.keys(FILES)
+    .filter((p) => p.startsWith(prefix) && !p.endsWith("/README.md"))
+    .map((p) => indexPath(p))
+    .filter((d): d is SearchDoc => d !== null);
+}
+
+/** Manifest returned by `/search-index.json`: points to the site shard and every locale shard. */
+export function searchIndexManifest(): { site: string; locales: Record<string, string> } {
+  return {
+    site: "/search-index-site.json",
+    locales: Object.fromEntries(BRIEF_LOCALES.map((l) => [l, `/${l}/search-index.json`])),
+  };
+}
+
 /** Every page made from a document: the documents and the role briefs (not the lists, which only link to the briefs). */
 export function searchIndex(): SearchDoc[] {
   const documents = DOC_PAGES.map((d) => d.path);
   const briefs = Object.keys(FILES).filter((p) => p.startsWith("locales/") && !p.endsWith("/README.md"));
-  return [...documents, ...briefs].flatMap((path) => {
-    const route = routeOfRepoPath(path);
-    if (!route) return [];
-    const { title, html } = render(path, (r) => r);
-    const locale = /^locales\/([^/]+)\//.exec(path)?.[1];
-    return [{ route, title, lang: locale ? langTag(locale) : "en", text: plainText(html) }];
-  });
+  return [...documents, ...briefs].map((p) => indexPath(p)).filter((d): d is SearchDoc => d !== null);
+}
+
+/** Extract `###` question headings and plain-text answers from `docs/faq/index.md` for Schema.org `FAQPage`. */
+export function extractFaq(path: string): { question: string; answer: string }[] {
+  const lines = source(path).split("\n");
+  const items: { question: string; answer: string }[] = [];
+  let question: string | null = null;
+  let body: string[] = [];
+  const flush = () => {
+    if (!question) return;
+    const html = render(path, (r) => `${SITE_URL}${r}`, body.join("\n")).html;
+    const answer = plainText(html);
+    if (answer) items.push({ question, answer });
+    question = null;
+    body = [];
+  };
+  for (const line of lines) {
+    if (line.startsWith("### ")) {
+      flush();
+      question = line.slice(4).trim();
+    } else if (line.startsWith("## ")) {
+      flush();
+    } else if (question !== null) {
+      body.push(line);
+    }
+  }
+  flush();
+  return items;
 }
 
 /** Every page of the site, for the sitemaps. */

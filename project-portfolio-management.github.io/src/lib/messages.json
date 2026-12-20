@@ -62,7 +62,8 @@
     "hero.translations": "Translations:",
     "footer.draft": "",
     "compare.title": "Compare",
-    "compare.lede": "Comparison with other products, one page per product. The other products were not installed or run for these pages, and nothing is scored."
+    "compare.lede": "Comparison with other products, one page per product. The other products were not installed or run for these pages, and nothing is scored.",
+    "nav.faq": "FAQ"
   },
   "cy": {
     "skip": "Neidio i'r cynnwys",
@@ -127,7 +128,8 @@
     "hero.translations": "Cyfieithiadau:",
     "footer.draft": "Cyfieithiad drafft gan beiriant yw hwn. Nid yw siaradwr wedi'i adolygu eto.",
     "compare.title": "Cymharu",
-    "compare.lede": "Cymhariaeth â chynhyrchion eraill, un dudalen fesul cynnyrch. Ni osodwyd na rhedwyd y cynhyrchion eraill ar gyfer y tudalennau hyn, ac nid oes sgorio. Mae'r tudalennau yn Saesneg."
+    "compare.lede": "Cymhariaeth â chynhyrchion eraill, un dudalen fesul cynnyrch. Ni osodwyd na rhedwyd y cynhyrchion eraill ar gyfer y tudalennau hyn, ac nid oes sgorio. Mae'r tudalennau yn Saesneg.",
+    "nav.faq": "Cwestiynau cyffredin"
   },
   "zh": {
     "skip": "跳到内容",
@@ -192,7 +194,8 @@
     "hero.translations": "翻译：",
     "footer.draft": "本译文为机器草稿，尚未经母语人士审阅。",
     "compare.title": "比较",
-    "compare.lede": "与其他产品的比较，每个产品一页。这些页面未安装或运行其他产品，也不评分。这些页面为英文。"
+    "compare.lede": "与其他产品的比较，每个产品一页。这些页面未安装或运行其他产品，也不评分。这些页面为英文。",
+    "nav.faq": "常见问题"
   },
   "ar": {
     "skip": "تخطَّ إلى المحتوى",
@@ -257,7 +260,8 @@
     "hero.translations": "الترجمات:",
     "footer.draft": "هذه الترجمة مسودة آلية. ولم يراجعها متحدث بعد.",
     "compare.title": "المقارنة",
-    "compare.lede": "مقارنة مع منتجات أخرى، صفحة واحدة لكل منتج. لم تُثبَّت المنتجات الأخرى ولم تُشغَّل لأجل هذه الصفحات، ولا تُمنح أي درجات. هذه الصفحات بالإنجليزية."
+    "compare.lede": "مقارنة مع منتجات أخرى، صفحة واحدة لكل منتج. لم تُثبَّت المنتجات الأخرى ولم تُشغَّل لأجل هذه الصفحات، ولا تُمنح أي درجات. هذه الصفحات بالإنجليزية.",
+    "nav.faq": "الأسئلة الشائعة"
   },
   "hi": {
     "skip": "सामग्री पर जाएँ",
@@ -322,7 +326,8 @@
     "hero.translations": "अनुवाद:",
     "footer.draft": "यह अनुवाद एक मशीनी मसौदा है। किसी हिंदी भाषी ने अभी इसकी समीक्षा नहीं की है।",
     "compare.title": "तुलना",
-    "compare.lede": "अन्य उत्पादों से तुलना, प्रति उत्पाद एक पृष्ठ। इन पृष्ठों के लिए अन्य उत्पादों को स्थापित या चलाया नहीं गया, और कोई अंक नहीं दिए गए हैं। ये पृष्ठ अंग्रेज़ी में हैं।"
+    "compare.lede": "अन्य उत्पादों से तुलना, प्रति उत्पाद एक पृष्ठ। इन पृष्ठों के लिए अन्य उत्पादों को स्थापित या चलाया नहीं गया, और कोई अंक नहीं दिए गए हैं। ये पृष्ठ अंग्रेज़ी में हैं।",
+    "nav.faq": "सामान्य प्रश्न"
   },
   "ru": {
     "skip": "Перейти к содержимому",
@@ -387,7 +392,8 @@
     "hero.translations": "Переводы:",
     "footer.draft": "Этот перевод — машинный черновик, который не проверял носитель языка.",
     "compare.title": "Сравнение",
-    "compare.lede": "Сравнение с другими продуктами, по одной странице на продукт. Другие продукты для этих страниц не устанавливались и не запускались, и баллы не выставляются. Эти страницы на английском языке."
+    "compare.lede": "Сравнение с другими продуктами, по одной странице на продукт. Другие продукты для этих страниц не устанавливались и не запускались, и баллы не выставляются. Эти страницы на английском языке.",
+    "nav.faq": "Частые вопросы"
   },
   "id": {
     "skip": "Langsung ke konten",
@@ -452,7 +458,8 @@
     "hero.translations": "Terjemahan:",
     "footer.draft": "Terjemahan ini adalah draf tulisan mesin yang belum ditinjau oleh penutur bahasa Indonesia.",
     "compare.title": "Perbandingan",
-    "compare.lede": "Perbandingan dengan produk lain, satu halaman per produk. Produk lain tidak dipasang atau dijalankan untuk halaman ini, dan tidak ada skor yang diberikan. Halaman-halaman ini dalam bahasa Inggris."
+    "compare.lede": "Perbandingan dengan produk lain, satu halaman per produk. Produk lain tidak dipasang atau dijalankan untuk halaman ini, dan tidak ada skor yang diberikan. Halaman-halaman ini dalam bahasa Inggris.",
+    "nav.faq": "Tanya jawab"
   },
   "ja": {
     "skip": "本文へスキップ",
@@ -517,7 +524,8 @@
     "hero.translations": "翻訳:",
     "footer.draft": "この翻訳は機械が書いた草稿であり、日本語の話者によるレビューを受けていません。",
     "compare.title": "比較",
-    "compare.lede": "他の製品との比較を、製品ごとに一ページで示します。これらのページのために他の製品をインストールも実行もしておらず、採点もしていません。ページは英語です。"
+    "compare.lede": "他の製品との比較を、製品ごとに一ページで示します。これらのページのために他の製品をインストールも実行もしておらず、採点もしていません。ページは英語です。",
+    "nav.faq": "よくある質問"
   },
   "ko": {
     "skip": "본문으로 건너뛰기",
@@ -582,7 +590,8 @@
     "hero.translations": "번역:",
     "footer.draft": "이 번역은 기계가 작성한 초안이며 한국어 사용자의 검토를 받지 않았습니다.",
     "compare.title": "비교",
-    "compare.lede": "다른 제품과의 비교를 제품마다 한 페이지로 보여 줍니다. 이 페이지들을 위해 다른 제품을 설치하거나 실행하지 않았으며 점수도 매기지 않았습니다. 페이지는 영어로 되어 있습니다."
+    "compare.lede": "다른 제품과의 비교를 제품마다 한 페이지로 보여 줍니다. 이 페이지들을 위해 다른 제품을 설치하거나 실행하지 않았으며 점수도 매기지 않았습니다. 페이지는 영어로 되어 있습니다.",
+    "nav.faq": "자주 묻는 질문"
   },
   "sw": {
     "skip": "Ruka hadi maudhui makuu",
@@ -647,7 +656,8 @@
     "hero.translations": "Tafsiri:",
     "footer.draft": "Tafsiri hii ni rasimu iliyoandikwa na mashine na haijapitiwa na mzungumzaji wa Kiswahili.",
     "compare.title": "Ulinganisho",
-    "compare.lede": "Ukurasa mmoja kwa kila bidhaa, ukilinganisha na bidhaa nyingine. Hakuna bidhaa nyingine iliyosakinishwa wala kuendeshwa kwa ajili ya kurasa hizi, na hakuna alama zinazotolewa. Kurasa ziko kwa Kiingereza."
+    "compare.lede": "Ukurasa mmoja kwa kila bidhaa, ukilinganisha na bidhaa nyingine. Hakuna bidhaa nyingine iliyosakinishwa wala kuendeshwa kwa ajili ya kurasa hizi, na hakuna alama zinazotolewa. Kurasa ziko kwa Kiingereza.",
+    "nav.faq": "Maswali ya mara kwa mara"
   },
   "sv": {
     "skip": "Hoppa till huvudinnehållet",
@@ -712,7 +722,8 @@
     "hero.translations": "Översättningar:",
     "footer.draft": "Den här översättningen är ett maskinskrivet utkast och har inte granskats av någon som talar svenska.",
     "compare.title": "Jämförelser",
-    "compare.lede": "En sida för varje produkt, som jämför den med denna. Ingen annan produkt har installerats eller körts för de här sidorna, och inga poäng ges. Sidorna är på engelska."
+    "compare.lede": "En sida för varje produkt, som jämför den med denna. Ingen annan produkt har installerats eller körts för de här sidorna, och inga poäng ges. Sidorna är på engelska.",
+    "nav.faq": "Vanliga frågor"
   },
   "nl": {
     "skip": "Naar de inhoud",
@@ -777,7 +788,8 @@
     "hero.translations": "Vertalingen:",
     "footer.draft": "Deze vertaling is een machinaal geschreven concept en is niet beoordeeld door een Nederlandstalige.",
     "compare.title": "Vergelijken",
-    "compare.lede": "Vergelijking met andere producten, één pagina per product. Voor deze pagina's is geen enkel ander product geïnstalleerd of uitgevoerd, en er wordt niets gescoord. De pagina's zijn in het Engels."
+    "compare.lede": "Vergelijking met andere producten, één pagina per product. Voor deze pagina's is geen enkel ander product geïnstalleerd of uitgevoerd, en er wordt niets gescoord. De pagina's zijn in het Engels.",
+    "nav.faq": "Veelgestelde vragen"
   },
   "bn": {
     "skip": "মূল বিষয়বস্তুতে যান",
@@ -842,7 +854,8 @@
     "hero.translations": "অনুবাদ:",
     "footer.draft": "এই অনুবাদ একটি যান্ত্রিক খসড়া। কোনো বাংলাভাষী এখনো এটি পর্যালোচনা করেননি।",
     "compare.title": "তুলনা",
-    "compare.lede": "অন্যান্য পণ্যের সঙ্গে তুলনা, প্রতিটি পণ্যের জন্য একটি পাতা। এই পাতাগুলোর জন্য অন্য পণ্যগুলো ইনস্টল বা চালানো হয়নি, এবং কোনো নম্বর দেওয়া হয়নি। এই পাতাগুলো ইংরেজিতে।"
+    "compare.lede": "অন্যান্য পণ্যের সঙ্গে তুলনা, প্রতিটি পণ্যের জন্য একটি পাতা। এই পাতাগুলোর জন্য অন্য পণ্যগুলো ইনস্টল বা চালানো হয়নি, এবং কোনো নম্বর দেওয়া হয়নি। এই পাতাগুলো ইংরেজিতে।",
+    "nav.faq": "সাধারণ প্রশ্নাবলি"
   },
   "vi": {
     "skip": "Chuyển đến nội dung",
@@ -907,7 +920,8 @@
     "hero.translations": "Bản dịch:",
     "footer.draft": "Bản dịch này là bản nháp do máy viết và chưa được người nói tiếng Việt rà soát.",
     "compare.title": "So sánh",
-    "compare.lede": "So sánh với các sản phẩm khác, mỗi sản phẩm một trang. Không có sản phẩm nào khác được cài đặt hay chạy thử cho các trang này, và không có gì được chấm điểm. Các trang này bằng tiếng Anh."
+    "compare.lede": "So sánh với các sản phẩm khác, mỗi sản phẩm một trang. Không có sản phẩm nào khác được cài đặt hay chạy thử cho các trang này, và không có gì được chấm điểm. Các trang này bằng tiếng Anh.",
+    "nav.faq": "Câu hỏi thường gặp"
   },
   "pt": {
     "skip": "Ir para o conteúdo",
@@ -972,7 +986,8 @@
     "hero.translations": "Traduções:",
     "footer.draft": "Esta tradução é um rascunho escrito por máquina e ainda não foi revisada por falantes de português.",
     "compare.title": "Comparar",
-    "compare.lede": "Comparação com outros produtos, uma página por produto. Os outros produtos não foram instalados nem executados para estas páginas, e nada recebe pontuação. Estas páginas estão em inglês."
+    "compare.lede": "Comparação com outros produtos, uma página por produto. Os outros produtos não foram instalados nem executados para estas páginas, e nada recebe pontuação. Estas páginas estão em inglês.",
+    "nav.faq": "Perguntas frequentes"
   },
   "it": {
     "skip": "Vai al contenuto",
@@ -1037,7 +1052,8 @@
     "hero.translations": "Traduzioni:",
     "footer.draft": "Questa traduzione è una bozza scritta da una macchina e non è ancora stata rivista da parlanti di italiano.",
     "compare.title": "Confronta",
-    "compare.lede": "Confronto con altri prodotti, una pagina per prodotto. Gli altri prodotti non sono stati installati né eseguiti per queste pagine e non viene assegnato alcun punteggio."
+    "compare.lede": "Confronto con altri prodotti, una pagina per prodotto. Gli altri prodotti non sono stati installati né eseguiti per queste pagine e non viene assegnato alcun punteggio.",
+    "nav.faq": "Domande frequenti"
   },
   "es": {
     "skip": "Saltar al contenido",
@@ -1102,7 +1118,8 @@
     "hero.translations": "Traducciones:",
     "footer.draft": "Esta traducción es un borrador escrito por una máquina y todavía no la ha revisado ninguna persona hispanohablante.",
     "compare.title": "Comparar",
-    "compare.lede": "Comparación con otros productos, una página por producto. Los otros productos no se instalaron ni se ejecutaron para estas páginas, y nada se califica."
+    "compare.lede": "Comparación con otros productos, una página por producto. Los otros productos no se instalaron ni se ejecutaron para estas páginas, y nada se califica.",
+    "nav.faq": "Preguntas frecuentes"
   },
   "fr": {
     "skip": "Aller au contenu",
@@ -1167,7 +1184,8 @@
     "hero.translations": "Traductions :",
     "footer.draft": "Cette traduction est un brouillon écrit par une machine et aucun locuteur du français ne l'a encore relue.",
     "compare.title": "Comparer",
-    "compare.lede": "Comparaison avec d'autres produits, une page par produit. Les autres produits n'ont été ni installés ni exécutés pour ces pages, et rien n'est noté."
+    "compare.lede": "Comparaison avec d'autres produits, une page par produit. Les autres produits n'ont été ni installés ni exécutés pour ces pages, et rien n'est noté.",
+    "nav.faq": "Questions fréquentes"
   },
   "de": {
     "skip": "Zum Inhalt springen",
@@ -1232,7 +1250,8 @@
     "hero.translations": "Übersetzungen:",
     "footer.draft": "Diese Übersetzung ist ein maschinell geschriebener Entwurf und wurde noch nicht von Deutschsprachigen geprüft.",
     "compare.title": "Vergleichen",
-    "compare.lede": "Vergleich mit anderen Produkten, eine Seite je Produkt. Die anderen Produkte wurden für diese Seiten weder installiert noch ausgeführt, und nichts wird bewertet."
+    "compare.lede": "Vergleich mit anderen Produkten, eine Seite je Produkt. Die anderen Produkte wurden für diese Seiten weder installiert noch ausgeführt, und nichts wird bewertet.",
+    "nav.faq": "Häufige Fragen"
   },
   "da": {
     "skip": "Gå til indholdet",
@@ -1297,7 +1316,8 @@
     "hero.translations": "Oversættelser:",
     "footer.draft": "Denne oversættelse er et maskinskrevet udkast og er endnu ikke gennemgået af personer, der taler dansk.",
     "compare.title": "Sammenlign",
-    "compare.lede": "Sammenligning med andre produkter, én side pr. produkt. De andre produkter er ikke installeret eller kørt til disse sider, og intet er givet point."
+    "compare.lede": "Sammenligning med andre produkter, én side pr. produkt. De andre produkter er ikke installeret eller kørt til disse sider, og intet er givet point.",
+    "nav.faq": "Ofte stillede spørgsmål"
   },
   "ur": {
     "skip": "مواد پر جائیں",
@@ -1362,7 +1382,8 @@
     "hero.translations": "تراجم:",
     "footer.draft": "یہ ترجمہ مشین کا لکھا ہوا مسودہ ہے اور اردو بولنے والوں نے ابھی اس کا جائزہ نہیں لیا۔",
     "compare.title": "موازنہ",
-    "compare.lede": "دوسری مصنوعات سے موازنہ، ہر مصنوعہ کے لیے ایک صفحہ۔ ان صفحات کے لیے دوسری مصنوعات انسٹال یا چلائی نہیں گئیں، اور کسی کو نمبر نہیں دیے گئے۔ یہ صفحات انگریزی میں ہیں۔"
+    "compare.lede": "دوسری مصنوعات سے موازنہ، ہر مصنوعہ کے لیے ایک صفحہ۔ ان صفحات کے لیے دوسری مصنوعات انسٹال یا چلائی نہیں گئیں، اور کسی کو نمبر نہیں دیے گئے۔ یہ صفحات انگریزی میں ہیں۔",
+    "nav.faq": "اکثر پوچھے گئے سوالات"
   },
   "zh-tw": {
     "skip": "跳到內容",
@@ -1427,6 +1448,7 @@
     "hero.translations": "翻譯：",
     "footer.draft": "本譯文為機器草稿，尚未經母語人士審閱。",
     "compare.title": "比較",
-    "compare.lede": "與其他產品的比較，每個產品一頁。這些頁面未安裝或執行其他產品，也不評分。這些頁面為英文。"
+    "compare.lede": "與其他產品的比較，每個產品一頁。這些頁面未安裝或執行其他產品，也不評分。這些頁面為英文。",
+    "nav.faq": "常見問題"
   }
 }

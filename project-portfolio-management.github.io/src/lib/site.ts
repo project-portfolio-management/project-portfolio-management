@@ -15,9 +15,10 @@ export const DOC_PAGES: readonly DocPage[] = [
   { slug: "readme", path: "README.md" },
   { slug: "install", path: "INSTALL.md" },
   { slug: "privacy", path: "PRIVACY.md" },
+  { slug: "faq", path: "docs/faq/index.md" },
   { slug: "wpm-bridge", path: "operations/wpm-bridge.md" },
   { slug: "spec", path: "spec/index.md" },
-  { slug: "skill", path: "project-portfolio-management-skill/SKILL.md" },
+  { slug: "skill", path: "skills/project-portfolio-management-skill/SKILL.md" },
 ];
 
 /** The locales that have role briefs (`locales/<locale>/for/`), in the repository's spelling. */

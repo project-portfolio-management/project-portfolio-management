@@ -33,9 +33,10 @@ const DOCS = [
   "README.md",
   "INSTALL.md",
   "PRIVACY.md",
+  "docs/faq/index.md",
   "operations/wpm-bridge.md",
   "spec/index.md",
-  "project-portfolio-management-skill/SKILL.md",
+  "skills/project-portfolio-management-skill/SKILL.md",
 ];
 
 function briefs() {

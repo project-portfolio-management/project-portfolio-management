@@ -41,6 +41,10 @@ It is pre-1.0; the first release cut from the root release workflow is
   (removing residual `mimalloc` `0.1.52` from both service lockfiles), updates Cargo/npm/Compose/Actions pins, covers all
   workspace members in `bin/make-ci-minimum-supported-rust-version`, and adds `calculation_bench` and `datetime_bench`
   to `bin/test-benchmarks`. Not verified: Stalwart `v1.2` mail profile was not booted in this session.
+- **Pre-push hook reads pushed refs when git passes `<remote> <url>`.** `scripts/pre-push.sh` previously treated
+  `$1` as a commit revision even when git invoked it with two arguments (`origin` and URL), checking the old
+  `origin/main` instead of stdin `local_sha`. It now parses stdin refs for zero- or two-argument hook invocations, peels
+  annotated tags to their target commit, and has regression tests in `scripts/test-pre-push.sh`.
 
 ## 19 December
 

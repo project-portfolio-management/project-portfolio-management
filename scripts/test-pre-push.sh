@@ -140,4 +140,16 @@ printf 'refs/heads/main %s refs/heads/main %s\n' "$c2" "$c1" | scripts/pre-push.
 grep -q '^smoke	docs	' "$PPM_TEST_RUN_LOG" || fail "dirty working tree did not invalidate stamp"
 rm -f project-portfolio-management-ui-with-svelte/src/dirty.ts
 
+# Real git hook invocation passes <remote> <url> as $1/$2; stdin refs must be used instead of resolving origin.
+git update-ref refs/remotes/origin/main "$c0"
+hook_out="$(printf 'refs/heads/main %s refs/heads/main %s\n' "$c2" "$c1" | PPM_PRE_PUSH_DRY_RUN=1 scripts/pre-push.sh origin git@github.com:example/repo.git)"
+echo "$hook_out" | grep -q "commits=\[$c2\]" || fail "two-arg hook did not read stdin local sha: $hook_out"
+echo "$hook_out" | grep -q "needed=\[docs\]" || fail "two-arg hook did not scope to c1..c2: $hook_out"
+
+# Annotated tag push via hook args peels the tag object to its commit.
+git tag -a v0.0.1 -m "tag" "$c2"
+tag_sha="$(git rev-parse refs/tags/v0.0.1)"
+tag_out="$(printf 'refs/tags/v0.0.1 %s refs/tags/v0.0.1 %s\n' "$tag_sha" "$zero" | PPM_PRE_PUSH_DRY_RUN=1 scripts/pre-push.sh origin git@github.com:example/repo.git)"
+echo "$tag_out" | grep -q "commits=\[$c2\]" || fail "annotated tag was not peeled to commit: $tag_out"
+
 echo "pre-push gate: all tests passed"

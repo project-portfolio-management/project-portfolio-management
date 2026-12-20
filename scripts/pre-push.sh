@@ -22,31 +22,47 @@ case "$mode" in
   *) echo "pre-push: invalid PPM_PRE_PUSH_MODE=$mode (expected smoke or fast)" >&2; exit 2 ;;
 esac
 
-# Collect pushed refs from stdin (when invoked as a git hook without positional arg), else positional commit or HEAD.
+# Collect pushed refs from stdin when invoked as a git hook (`pre-push <remote> <url>`, or piped with no args),
+# else use the single positional commit argument (default: HEAD).
 commits=()
 ranges=()
 from_hook=0
-if [ ! -t 0 ] && [ -z "${1:-}" ]; then
+explicit_commit=""
+if [ "$#" -eq 1 ]; then
+  explicit_commit="$1"
+elif [ ! -t 0 ] && { [ "$#" -eq 0 ] || [ "$#" -eq 2 ]; }; then
   from_hook=1
   while read -r _local_ref local_sha _remote_ref remote_sha; do
     [ -n "${local_sha:-}" ] || continue
     case "$local_sha" in
       *[!0]*)
-        commits+=("$local_sha")
+        peeled_local="$(git rev-parse "${local_sha}^{commit}" 2>/dev/null || printf '%s' "$local_sha")"
+        commits+=("$peeled_local")
         if [ -n "${remote_sha:-}" ]; then
-          ranges+=("${remote_sha}..${local_sha}")
+          case "$remote_sha" in
+            *[!0]*)
+              peeled_remote="$(git rev-parse "${remote_sha}^{commit}" 2>/dev/null || printf '%s' "$remote_sha")"
+              ranges+=("${peeled_remote}..${peeled_local}")
+              ;;
+            *)
+              ranges+=("${remote_sha}..${peeled_local}")
+              ;;
+          esac
         fi
         ;;
     esac
   done
+elif [ "$#" -gt 2 ]; then
+  echo "usage: $0 [commit]" >&2
+  exit 2
 fi
 if [ "${#commits[@]}" -eq 0 ]; then
   if [ "$from_hook" -eq 1 ]; then
-    # Deletion-only push (every ref had an all-zero local sha).
+    # Deletion-only push (every ref had an all-zero local sha) or empty stdin.
     commits=("$(git rev-parse HEAD)")
     deletion_only=1
   else
-    commits=("$(git rev-parse "${1:-HEAD}")")
+    commits=("$(git rev-parse "${explicit_commit:-HEAD}")")
     deletion_only=0
   fi
 else
@@ -105,10 +121,10 @@ elif [ -x "$root/scripts/ci-changes.sh" ]; then
         needs_script_tests=1
       fi
     done
-  elif [ -n "${1:-}" ]; then
-    classified="$(sh "$root/scripts/ci-changes.sh" --local-projects --mode "$mode" --range "$1")"
+  elif [ -n "$explicit_commit" ]; then
+    classified="$(sh "$root/scripts/ci-changes.sh" --local-projects --mode "$mode" --range "$explicit_commit")"
     for t in $classified; do add_target "$t"; done
-    if [ "$needs_script_tests" != "1" ] && [ "$(sh "$root/scripts/ci-changes.sh" --needs-script-tests --mode "$mode" --range "$1")" = "true" ]; then
+    if [ "$needs_script_tests" != "1" ] && [ "$(sh "$root/scripts/ci-changes.sh" --needs-script-tests --mode "$mode" --range "$explicit_commit")" = "true" ]; then
       needs_script_tests=1
     fi
   else

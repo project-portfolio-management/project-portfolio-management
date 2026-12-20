@@ -4,6 +4,7 @@
 #
 # An entry here is an equivalent mutant: the mutated code behaves identically for every input, so no test can tell it
 # apart. Each says why, as the matcher's do. All 16 shards have been read once (one viability survivor waits on AU-108).
+profile = "mutants"
 exclude_re = [
     # An upper bound on the date search: a larger bound finds the same date, only later. Not quite equivalent: the larger
     # bound overflows from an index past i64::MAX / (7 x days worked a week), where the real one overflows only near

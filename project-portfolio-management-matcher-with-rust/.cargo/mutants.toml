@@ -4,6 +4,7 @@
 # Each entry below is an equivalent mutant: the mutated code behaves identically for every input, so no test can
 # tell them apart. Excluding them keeps "missed" meaning "a test is missing". Re-check an entry whenever its function
 # changes.
+profile = "mutants"
 exclude_re = [
     # The binary only forwards to the library's CLI; it is exercised by hand, not by unit tests.
     'src/main\.rs:.*replace main with \(\)',

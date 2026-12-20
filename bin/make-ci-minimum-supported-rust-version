@@ -41,8 +41,9 @@ for toolchain in "$msrv" "$next"; do
     (
       cd "$workspace"
       export RUSTUP_TOOLCHAIN="$toolchain"
-      cargo check --all-targets
-      cargo test
+      cargo check --workspace --all-targets
+      cargo test --workspace --lib
+      cargo test --test main
     )
   done
 done

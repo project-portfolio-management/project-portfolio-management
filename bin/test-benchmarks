@@ -11,6 +11,8 @@ cd "$(dirname "$0")/.."
 # bare `cargo bench -- --quick` would hand `--quick` to the library's own test harness, which refuses it.
 benchmarks=(
   "project-portfolio-management-service-with-rust service_bench"
+  "project-portfolio-management-service-with-rust/domain calculation_bench"
+  "project-portfolio-management-service-with-rust/datetime datetime_bench"
   "project-portfolio-management-matcher-with-rust match_pair"
 )
 

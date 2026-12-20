@@ -9,6 +9,12 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Security — the Keycloak container tests run 26.8.3 (2026-12-20)
+
+- `keycloak_container` and `keycloak_entra_broker` start Keycloak 26.8.3, from 26.0. 26.8.3 fixes CVE-2026-127227, CVE-2026-114461, CVE-2026-133434, CVE-2026-112206 and CVE-2026-18967; CVE-2026-18963 was fixed in 26.7.2.
+- The broker test mounts its realm as `mxi-entra-realm.json`: Keycloak now refuses a `*-realm.json` import file not named after its realm.
+- Verified: both tests pass under Podman. Not done: upgrading an existing Keycloak database was not tried.
+
 ## [0.3.1] - 2026-12-20
 
 ### Added — signature and MAC agility verified (PQC-10, 2026-12-20)

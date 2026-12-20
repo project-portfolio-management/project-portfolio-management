@@ -75,7 +75,7 @@ async fn a_real_keycloak_token_is_authenticated_and_authorized_through_the_real_
     let realm_file = dir.path().join("mxi-realm.json");
     std::fs::write(&realm_file, REALM_JSON).expect("write realm");
 
-    let container = GenericImage::new("quay.io/keycloak/keycloak", "26.0")
+    let container = GenericImage::new("quay.io/keycloak/keycloak", "26.8.3")
         .with_exposed_port(8080.tcp())
         .with_wait_for(WaitFor::message_on_stdout("Listening on:"))
         .with_cmd(["start-dev", "--import-realm"])

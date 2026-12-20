@@ -376,7 +376,7 @@ async fn an_entra_sign_in_brokered_by_a_real_keycloak_passes_the_real_guard() {
     let realm_file = dir.path().join("entra-broker-realm.json");
     std::fs::write(&realm_file, realm).expect("write realm");
 
-    let container = GenericImage::new("quay.io/keycloak/keycloak", "26.0")
+    let container = GenericImage::new("quay.io/keycloak/keycloak", "26.8.3")
         .with_exposed_port(8080.tcp())
         .with_wait_for(WaitFor::message_on_stdout("Listening on:"))
         .with_cmd(["start-dev", "--import-realm"])
@@ -384,7 +384,7 @@ async fn an_entra_sign_in_brokered_by_a_real_keycloak_passes_the_real_guard() {
         .with_env_var("KC_BOOTSTRAP_ADMIN_PASSWORD", "admin")
         .with_mount(testcontainers::core::Mount::bind_mount(
             realm_file.to_string_lossy().to_string(),
-            "/opt/keycloak/data/import/entra-broker-realm.json",
+            "/opt/keycloak/data/import/mxi-entra-realm.json",
         ))
         .with_startup_timeout(Duration::from_secs(240))
         .start()

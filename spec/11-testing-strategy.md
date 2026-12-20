@@ -28,7 +28,7 @@ The following suites exercise distinct parts of the contract. CI records which p
 ### 11.2a Real Keycloak via Testcontainers (Podman)
 
 `project-portfolio-management-service-with-rust/tests/keycloak_container.rs`
-starts a real Keycloak (`quay.io/keycloak/keycloak:26.0`, fully qualified
+starts a real Keycloak (`quay.io/keycloak/keycloak:26.8.3`, fully qualified
 because Podman refuses short names), imports
 `tests/fixtures/keycloak/mxi-realm.json`, mints tokens with the password
 grant, and drives them through the real auth guard. It complements the

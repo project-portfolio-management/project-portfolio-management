@@ -63,7 +63,7 @@ axum = { version = "0.8" }
 # The process's TLS provider (src/tls.rs, spec "Post-quantum key exchange"): aws-lc-rs offers the hybrid group
 # X25519MLKEM768, which ring has not. This crate selects `ring` nowhere (PQC-13); libraries still link it (the
 # inventory says which), so the provider is installed by name.
-rustls = { version = "0.23.48", default-features = false, features = ["aws_lc_rs", "prefer-post-quantum", "std", "tls12"] }
+rustls = { version = "0.23.49", default-features = false, features = ["aws_lc_rs", "prefer-post-quantum", "std", "tls12"] }
 tracing = { version = "0.1" }
 tracing-subscriber = { version = "0.3", features = ["env-filter", "json"] }
 # Embedded full-text search index (see src/search/). Same version as the
@@ -83,7 +83,7 @@ uuid = { version = "1.29", features = ["v4", "serde"] }
 prometheus = { version = "0.14" }
 
 # Canonical matching algorithm (published crate) — embedded and used directly as the API DTO.
-project-portfolio-management-matcher = "0.2.2"
+project-portfolio-management-matcher = "0.3.0"
 
 # Offline PASETO v4.public verification against the authentication-service Ed25519 keys (the published `authentication-verifier` crate).
 # The `fetch` feature adds `Verifier::from_paseto_keys_url` for the boot-time key-set fetch (`PROJECT_PORTFOLIO_MANAGEMENT_PASETO_KEYS_URL`).

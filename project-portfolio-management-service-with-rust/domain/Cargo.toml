@@ -42,7 +42,7 @@ url = "2.5"
 rand_core = "0.10"
 rand_pcg = "0.10"
 # The canonical `Plan` model.
-project-portfolio-management-matcher = "0.2.2"
+project-portfolio-management-matcher = "0.3.0"
 
 [dev-dependencies]
 # Temp directories for the artifact-store tests.

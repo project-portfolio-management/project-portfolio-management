@@ -14,6 +14,7 @@ trap 'rm -rf "$tmp"' EXIT
 
 # 1. --list plans in the real repo (safe, executes nothing)
 export PPM_CI_LOCAL_IN_SELF_TEST=1
+unset PPM_CI_ONLY PPM_CI_KEEP_CACHE PPM_CI_ALLOW_SKIP PPM_SMOKE_SCRIPT_TESTS
 
 out_smoke="$(sh "$root/scripts/ci-local.sh" --smoke --list)"
 echo "$out_smoke" | grep -q "mode=smoke targets=\[docs site matcher ui swift kotlin service\]" || fail "smoke target order: $out_smoke"

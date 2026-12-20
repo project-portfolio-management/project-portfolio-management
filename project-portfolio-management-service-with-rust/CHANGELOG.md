@@ -9,6 +9,8 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-12-20
+
 ### Added — signature and MAC agility verified (PQC-10, 2026-12-20)
 
 - Documented and pinned with tests that integrity MACs / webhook signatures (`d1.<key_id>:<hex>` + retired key rotation),

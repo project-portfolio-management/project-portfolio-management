@@ -10,6 +10,14 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-12-20
+
+### Changed
+
+- Updated `serde` / `serde_core` / `serde_derive` to `1.0.230` in both `Cargo.lock` and `fuzz/Cargo.lock`.
+- Moved `profile = "mutants"` into `.cargo/mutants.toml` and removed the unused `[profile.mutants]` table from `fuzz/Cargo.toml`.
+- Not done: no library code or API change since `0.3.0`; no MUSL build was run in this release check.
+
 ## [0.3.0] - 2026-12-17
 
 - Release check (2026-12-17): `normalize::url` splits the userinfo with `rsplit_once`, not an index sum that a

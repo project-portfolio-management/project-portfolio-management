@@ -9,6 +9,14 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-12-20
+
+### Changed — release metadata and dependency pins (2026-12-20)
+
+- Added `<meta name="description" content="Project Portfolio Management" />` to `src/app.html`.
+- Updated `eslint` (`10.17.0`), `jsdom` (`31.3.0`), and `svelte-check` (`4.8.1`) in lockstep with the GitHub Pages site.
+- Verified: `prettier`, `eslint --max-warnings 0`, `svelte-check`, `vitest`, `vite build`, and Playwright (1,492/1,493 passed on the first run; `organizations.spec.ts:160` hit one `target-size` timing flake and passed immediately on rerun in 9.2s). Not done: no real-browser screen-reader audit in this release.
+
 ### Changed — sessions in Redis carry the deployment's name (SA-21, 2026-12-19)
 
 - With `PPM_DEPLOYMENT_ID` set, every key of the session store is `ppm:<name>:…`, so a session of one deployment is none in another that was given the

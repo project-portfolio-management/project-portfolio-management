@@ -16,8 +16,18 @@ It is pre-1.0; the first release cut from the root release workflow is
 [0.2.0](#020---2026-10-21) (tag `v0.2.0`). Dates are 2026.
 
 
-## 20 December
+## 20 December (release 0.3.1)
 
+- **Release 0.3.1 (service, matcher, UI).** Version bumped to `0.3.1` across the service, matcher, UI, guides, `llms.json`,
+  and site Schema.org JSON-LD (`SOFTWARE_VERSION`). Service manifests keep `project-portfolio-management-matcher = "0.3.0"`
+  so Cargo's 2-day minimum publish age rule holds. Mobile apps remain `0.1.0`, unreleased, outside the tag.
+  Verified: service `fmt`/`clippy`/`rustdoc -D warnings`, unit + migration (1,735), DB-free integration (59),
+  Postgres 19 DB suites (`requests::` 348/348, remaining ignored 150/150), `cargo-llvm-cov` (50.25% line coverage),
+  matcher full gate (80 unit, 18 integration, 7 doctests), MSRV `1.98`/`1.99`/`1.100.1`, all 4 Criterion benchmarks,
+  Swift `PortfolioKit` (52/52), Android `assembleDebug test lint`, UI build/unit/E2E (1,492/1,493 first run;
+  `organizations.spec.ts:160` timing flake passed on immediate rerun in 9.2s), and GitHub Pages (`591/591` Playwright + axe).
+  Not done / not verified: Stalwart `v1.2` mail profile was not booted in this session; no ML-DSA token signatures (`PQC-14`);
+  new `nav.faq` strings across 22 languages remain machine-written drafts awaiting speaker review.
 - **Signature and MAC agility documented and pinned (PQC-10).** Every signed or MACed value (integrity MACs, webhooks,
   PASETO, OIDC/Keycloak JWTs, pagination cursors) carries an explicit version/algorithm identifier and refuses unknown
   ones (`spec/post-quantum-cryptography/inventory.md`, service spec `PQC-10`). Pagination cursors keep a single active

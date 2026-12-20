@@ -46,7 +46,7 @@ is **never** fed to the matcher; only goal **titles** bridge in via
 | DB tests | `#[ignore]`d; need `DB_URL` (`compose.test.yaml` provides Postgres: `postgres`/`postgres` on 5432) — see Testing |
 | Features | `paseto` (default), `keycloak` (also accept Keycloak access tokens), `fluvio` (real-broker sink); all off except `paseto` |
 | Domain crate | `domain/` (crate `project-portfolio-management-domain`): the pure rule modules (`cpm`, `evm`, `tz`, `validation`, … 121 of them), re-exported from `src/lib.rs` under their old names. It may not depend on the service, `axum`, `axa`, `sqlx` or `tokio` (root spec §8.3c) |
-| Dates and times | `datetime/` (crate `project-portfolio-management-datetime`, over `jiff` 1.0; there is no `chrono`): `crate::datetime::{Timestamp, OffsetDateTime, Date, Duration, Tz, …}` on both sides. They write and read exactly as chrono did (`src/datetime/golden.rs` pins it; service spec §8 "Dates and times"); zones come only from the bundled database |
+| Dates and times | `datetime/` (crate `project-portfolio-management-datetime`, over `jiff` 1.1; there is no `chrono`): `crate::datetime::{Timestamp, OffsetDateTime, Date, Duration, Tz, …}` on both sides. They write and read exactly as chrono did (`src/datetime/golden.rs` pins it; service spec §8 "Dates and times"); zones come only from the bundled database |
 | Migrations | `migration/migrations/` (crate `project-portfolio-management-migration`, run by sqlx) — one frozen SQL file per migration, `<version>_<name>.up.sql` with its `.down.sql`, or a plain `.sql` that refuses to roll back; the count is in the entity spec's [§14 generated block](../spec/14-implementation-status.md) |
 
 ## API surface
@@ -115,9 +115,7 @@ Walk-through: [`../operations/wpm-bridge.md`](../operations/wpm-bridge.md).
 - **Middleware order** (`src/app.rs::after_routes`, innermost first):
   `paging_mw` → `modules_mw` → `privacy_mw` → `guest_mw` →
   `require_auth_mw` (**on by default**; opt out with
-  `PROJECT_PORTFOLIO_MANAGEMENT_REQUIRE_AUTH=false` or `settings.require_auth:
-  false` in a non-production config, which `development.yaml`/`test.yaml` do;
-  production refuses to start with it off) → `require_version_mw` →
+  `PROJECT_PORTFOLIO_MANAGEMENT_REQUIRE_AUTH=false` (production refuses to start with it off) → `require_version_mw` →
   `rate_limit_mw` → `cors_mw` → `security_headers_mw` →
   `observability::trace_mw` (outermost; its span wraps auth failures and
   `429`s). See spec NFR-12 to NFR-14.
@@ -202,7 +200,7 @@ Walk-through: [`../operations/wpm-bridge.md`](../operations/wpm-bridge.md).
 
 ## Gotchas (hard-won)
 
-- **Pool size 1 deadlocks.** `config/{development,test}.yaml` default
+- **Pool size 1 deadlocks.** Development and test default
   `DB_MAX_CONNECTIONS` to `1` (production 20). Holding a transaction while
   also querying `db::pool(&ctx)` waits forever for a second connection. Inside a
   transaction use that transaction handle for every query; do reads first

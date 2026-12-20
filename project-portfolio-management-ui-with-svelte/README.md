@@ -7,7 +7,7 @@ plan **identity CRUD + matching + merge** over **one recursive
 executive views.
 
 SvelteKit 3 · Svelte 5 (runes) · TypeScript strict · SPA · Lily Design
-System (DataGrid, KanbanBoard, GanttChart, CalendarView, pickers) · Lily Svelte Headless · 10-locale i18n · full
+System (DataGrid, KanbanBoard, GanttChart, CalendarView, pickers) · Lily Svelte Headless · 17-locale i18n · full
 theme catalogue.
 
 > **Status: implemented (v0.3.0), verified 2026-10-30.** `pnpm run check`
@@ -111,8 +111,7 @@ switcher). The chrome area carries:
 
 - Node 26 (`engines.node` is `=26`) and pnpm
 - A running [Portfolio Service](../project-portfolio-management-service-with-rust)
-- The sibling Lily helper repo (theme / locale selectors are `file:`
-  dependencies)
+- Published `@lilydesignsystem/*` packages (installed from npm via `pnpm`)
 
 ## Quick start
 
@@ -152,9 +151,8 @@ breakdown visual, and a child-plan roll-up on the detail page
 (`GET /api/plans?parent={pid}`). The roll-up has a repository method
 (`listPage()`'s `parent` scope) that no page calls; the others have no
 repository method, type or UI element yet. The one partial exception is name search:
-`PlanRepository.search()` wraps `GET /api/plans/search?q=` and is unit-
-tested, but no route calls it — the list page's search box filters
-client-side over the already-loaded rows instead.
+`PlanRepository.search()` wraps `GET /api/plans/search?q=` and is called by
+`/search` and the command palette.
 
 A plan is also a **project-management workspace**: its operational
 sub-resources (goals, tasks, issues) live in the service under
@@ -187,5 +185,7 @@ Licence is any of these, or contact us for custom licence options.
 * [GNU General Public License v2.0](https://www.gnu.org/licenses/old-licenses/gpl-2.0-standalone.html) ([SPDX: GPL-2.0-only](https://spdx.org/licenses/GPL-2.0-only.html)), text in [`../LICENSES/gpl-2.0-only/index.md`](../LICENSES/gpl-2.0-only/index.md)
 * [GNU General Public License v3.0](https://www.gnu.org/licenses/gpl-3.0-standalone.html) ([SPDX: GPL-3.0-only](https://spdx.org/licenses/GPL-3.0-only.html)), text in [`../LICENSES/gpl-3.0-only/index.md`](../LICENSES/gpl-3.0-only/index.md)
 * [BSD 3-Clause License](https://opensource.org/license/bsd-3-clause) ([SPDX: BSD-3-Clause](https://spdx.org/licenses/BSD-3-Clause.html)), text in [`../LICENSES/bsd-3-clause/index.md`](../LICENSES/bsd-3-clause/index.md)
+* [UK Open Government Licence v3.0](https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/) ([SPDX: OGL-UK-3.0](https://spdx.org/licenses/OGL-UK-3.0.html)), text in [`../LICENSES/ogl-uk-3.0/index.md`](../LICENSES/ogl-uk-3.0/index.md)
+* [Creative Commons Attribution Share Alike 4.0 International](https://creativecommons.org/licenses/by-sa/4.0/) ([SPDX: CC-BY-SA-4.0](https://spdx.org/licenses/CC-BY-SA-4.0.html)), text in [`../LICENSES/cc-by-sa-4.0/index.md`](../LICENSES/cc-by-sa-4.0/index.md)
 
 SPDX expression: `MIT OR Apache-2.0 OR BSD-3-Clause OR GPL-2.0-only OR GPL-3.0-only OR OGL-UK-3.0 OR CC-BY-SA-4.0`.

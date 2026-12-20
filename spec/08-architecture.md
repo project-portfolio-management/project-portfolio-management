@@ -39,8 +39,7 @@
 
 Dependency direction is strictly downward: front-end → service →
 matcher. The matcher depends on nothing in the workspace (serde,
-strsim, unicode-normalization, chrono/time for date proximity,
-thiserror only). The service declares
+strsim, unicode-normalization, thiserror only). The service declares
 `project-portfolio-management-matcher = { path = "../project-portfolio-management-matcher-with-rust" }` and
 uses the matcher's `Plan` directly as its API DTO for the thin
 record — there is no adapter layer (the care-pathway posture).

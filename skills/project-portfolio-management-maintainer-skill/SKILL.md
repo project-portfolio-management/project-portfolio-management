@@ -13,7 +13,7 @@ through them; if it disagrees with a file, the file wins and this skill needs fi
 
 | Where | What |
 |---|---|
-| `project-portfolio-management-service-with-rust/` | workspace: service, `domain/` (pure rules; may not depend on axum, axa, sqlx or tokio), `migration/` (frozen SQL) |
+| `project-portfolio-management-service-with-rust/` | workspace: service, `datetime/` (jiff 1.1 types), `domain/` (pure rules; may not depend on axum, axa, sqlx or tokio), `migration/` (frozen SQL) |
 | `project-portfolio-management-matcher-with-rust/` | the `Plan` type and matching engine (pure library) |
 | `project-portfolio-management-ui-with-svelte/` | SvelteKit 3, Svelte 5 runes, Lily widgets, one `DataTable` |
 | `…-mobile-app-with-swift/`, `…-with-kotlin/` | apps at 0.1.0, outside the release tag (`spec/mobile-apps.md`) |
@@ -84,8 +84,8 @@ you decline is written down with the reason.
 
 1. A release is a tag `vX.Y.Z` that equals the service crate and UI versions (the matcher versions on its own); the
    workflow (`.github/workflows/release.yml`) verifies that and pushes an image to GHCR (private until the owner makes it public).
-2. The workflow does not re-run tests; it relies on CI having passed on the tagged commit, which nothing enforces. Check
-   `gh run list` on that commit yourself first.
+2. The workflow does not re-run tests; it enforces a completed passing `ci.yml` run for `$GITHUB_SHA` via
+   `scripts/check-release-ci.py` (PR-1), so wait for `ci.yml` on `main` to finish green before pushing the `vX.Y.Z` tag.
 3. Put the notes in the service `CHANGELOG.md` (`scripts/release-notes.sh` reads it): Breaking and Changed first, and
    what was not verified. Bump the version in `AGENTS.md`'s version line and each crate and `package.json`.
 4. Tag, push the tag by name, and watch the run. Do not move or reuse a tag. Check memory/notes for a release already in flight.

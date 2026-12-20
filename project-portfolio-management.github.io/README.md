@@ -2,7 +2,7 @@
 
 The Project Portfolio Management public site for GitHub Pages: a static SvelteKit build (`adapter-static`, Svelte 5
 runes, Lily's whole PickerBar) for newcomers (home, benefits, features, comparisons, a tutorial) over the
-repository's own reference documents, in English, Arabic, Hindi, Welsh and Mandarin.
+repository's own reference documents, across 54 locale directories.
 
 This directory lives inside the monorepo, `project-portfolio-management/project-portfolio-management`, and is
 **exported** to its own repository, `project-portfolio-management/project-portfolio-management.github.io`, with
@@ -16,13 +16,13 @@ exported repository's own `git subtree` history is what GitHub Pages builds; the
 
 | Route | Source |
 | --- | --- |
-| `/`, `/<locale>/` | [`locales/<locale>/index.md`](../locales/) (eleven locales; `/` is `en-001`) |
+| `/`, `/<locale>/` | [`locales/<locale>/index.md`](../locales/) (54 locale directories; `/` is `en-001`) |
 | `/<locale>/<topic>/` | `locales/<locale>/topics/<slug>/index.md`: benefits, features, comparisons, tutorial, with a slug in the language |
 | `/compare/`, `/compare/<product>/` | `locales/en-001/compare/<product>/index.md` (English) |
 | `/docs/` | [`index.md`](../index.md) |
-| `/readme/`, `/install/`, `/wpm-bridge/`, `/spec/`, `/skill/` | [`README.md`](../README.md), [`INSTALL.md`](../INSTALL.md), [`operations/wpm-bridge.md`](../operations/wpm-bridge.md), [`spec/index.md`](../spec/index.md), [`SKILL.md`](../project-portfolio-management-skill/SKILL.md) |
-| `/<locale>/for/`, `/<locale>/for/<role>/` | the role briefs, [`locales/<locale>/for/<role>/index.md`](../locales/) (11 locales, 11 roles) |
-| `/search/`, `/search-index.json` | search, in the browser |
+| `/readme/`, `/install/`, `/faq/`, `/wpm-bridge/`, `/spec/`, `/skill/` | [`README.md`](../README.md), [`INSTALL.md`](../INSTALL.md), [`docs/faq/index.md`](../docs/faq/index.md), [`operations/wpm-bridge.md`](../operations/wpm-bridge.md), [`spec/index.md`](../spec/index.md), [`skills/project-portfolio-management-skill/SKILL.md`](../skills/project-portfolio-management-skill/SKILL.md) |
+| `/<locale>/for/`, `/<locale>/for/<role>/` | the role briefs, [`locales/<locale>/for/<role>/index.md`](../locales/) (54 locale directories, 11 roles) |
+| `/search/`, `/search-index.json`, `/search-index-site.json`, `/<locale>/search-index.json` | per-locale browser search (manifest, unlocalized docs shard, and one shard per locale) |
 | `/sitemap.xml`, `/<locale>/sitemap.xml`, `/sitemap-site.xml` | the sitemap index, one sitemap for each locale, and one for the pages that belong to no locale |
 
 A link between two of these stays on the site; a link to any other file in the repository goes to that file on GitHub.

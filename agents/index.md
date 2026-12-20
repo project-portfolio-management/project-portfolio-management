@@ -1,14 +1,15 @@
 # AGENTS directory — Portfolio Entity
 
-Entity-level reference documentation for the portfolio trio:
-service crate + matcher crate + front-end.
+Entity-level reference documentation for the portfolio projects:
+service crate, matcher crate, web operator UI, two mobile apps (iOS/Android),
+and the GitHub Pages documentation site.
 
 ## Documents in this directory
 
 | Document | Description |
 |---|---|
 | [spec-driven-development.md](spec-driven-development.md) | SDD discipline at entity level — authority model, three-part PRs, section mapping |
-| [subprojects.md](subprojects.md) | The trio — responsibilities, dependency direction, how to run each |
+| [subprojects.md](subprojects.md) | The five projects + documentation site — responsibilities, dependency direction, how to run each |
 | [models.md](models.md) | Domain model reference — the `Plan` DTO, its optional `kind` label, recursive containment, sub-resources and derived views |
 | [matching.md](matching.md) | Matching algorithm reference — kind-agnostic scoring, weights, components, deterministic rules |
 | [restful.md](restful.md) | REST API (one `/api/plans` collection) + front-end consumption + matcher library API |
@@ -22,6 +23,10 @@ service crate + matcher crate + front-end.
 | [project-portfolio-management-service-with-rust](../project-portfolio-management-service-with-rust/) | [spec/index.md](../project-portfolio-management-service-with-rust/spec/index.md) | [AGENTS.md](../project-portfolio-management-service-with-rust/AGENTS.md) | — (see the crate's AGENTS.md) |
 | [project-portfolio-management-matcher-with-rust](../project-portfolio-management-matcher-with-rust/) | [spec/index.md](../project-portfolio-management-matcher-with-rust/spec/index.md) | [AGENTS.md](../project-portfolio-management-matcher-with-rust/AGENTS.md) | [agents/](../project-portfolio-management-matcher-with-rust/agents/index.md) (algorithm, normalization, SDD, testing) |
 | [project-portfolio-management-ui-with-svelte](../project-portfolio-management-ui-with-svelte/) | [spec/index.md](../project-portfolio-management-ui-with-svelte/spec/index.md) | [AGENTS.md](../project-portfolio-management-ui-with-svelte/AGENTS.md) | — (thin) |
+| [project-portfolio-management-mobile-app-with-swift](../project-portfolio-management-mobile-app-with-swift/) | [spec/mobile-apps.md](../spec/mobile-apps.md) | [AGENTS.md](../project-portfolio-management-mobile-app-with-swift/AGENTS.md) | iOS/iPadOS (Swift 6, SwiftUI) |
+| [project-portfolio-management-mobile-app-with-kotlin](../project-portfolio-management-mobile-app-with-kotlin/) | [spec/mobile-apps.md](../spec/mobile-apps.md) | [AGENTS.md](../project-portfolio-management-mobile-app-with-kotlin/AGENTS.md) | Android (Kotlin, Jetpack Compose) |
+| [project-portfolio-management.github.io](../project-portfolio-management.github.io/) | [spec/github-pages-site.md](../spec/github-pages-site.md) | — | Static SvelteKit docs site |
+| [skills/](../skills/) | — | [user](../skills/project-portfolio-management-skill/SKILL.md) · [maintainer](../skills/project-portfolio-management-maintainer-skill/SKILL.md) | Agent skills |
 
 ## Related documents in this repository
 

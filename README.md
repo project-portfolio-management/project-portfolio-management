@@ -1,6 +1,6 @@
 # Project Portfolio Management
 
-One entity, three subprojects: a registry of **plans** (one recursive
+One entity, five projects plus a GitHub Pages docs site: a registry of **plans** (one recursive
 `/api/plans` collection; an optional `kind` label such as Portfolio, Project
 or Program; any plan may contain any other) with explainable duplicate
 matching, plus a project-management workspace (tasks, schedule, cost,
@@ -11,6 +11,9 @@ resources, governance).
 | [`project-portfolio-management-matcher-with-rust`](project-portfolio-management-matcher-with-rust) | Rust library: the `Plan` type and the matching engine, embedded by the API | `cargo run` (demo) | `cargo test`, `cargo clippy --all-targets --all-features -- -D warnings`, `cargo fmt --check` |
 | [`project-portfolio-management-service-with-rust`](project-portfolio-management-service-with-rust) | Axum and axa REST service; the API DTO is the matcher's `Plan` | `cargo run -- start` (needs Postgres) | `cargo test` (database-free); `DB_URL=… cargo test --test main -- --ignored --test-threads=1 --skip load_test::` (the database suites; need Postgres; see [AGENTS.md](AGENTS.md)) |
 | [`project-portfolio-management-ui-with-svelte`](project-portfolio-management-ui-with-svelte) | SvelteKit 3 / Svelte 5 SPA with a BFF; calls the API | `pnpm install && pnpm dev` (http://localhost:5173) | `pnpm run check`, `npx vitest run`, `npx playwright test` |
+| [`project-portfolio-management-mobile-app-with-swift`](project-portfolio-management-mobile-app-with-swift) | iOS and iPadOS app (Swift 6, SwiftUI, 0.1.0 unreleased) | Xcode 27 (after `scripts/fetch-lily.sh`) | `cd PortfolioKit && swift test` |
+| [`project-portfolio-management-mobile-app-with-kotlin`](project-portfolio-management-mobile-app-with-kotlin) | Android app (Kotlin, Jetpack Compose, 0.1.0 unreleased) | Android Studio / Gradle (after `scripts/fetch-lily.sh`) | `./gradlew assembleDebug test lint` |
+| [`project-portfolio-management.github.io`](project-portfolio-management.github.io) | Public docs site (static SvelteKit, GitHub Pages) | `pnpm install && pnpm dev` | `pnpm run check`, `pnpm run test:unit`, `pnpm run build`, `npx playwright test` |
 
 The Rust toolchain is pinned in [`rust-toolchain.toml`](rust-toolchain.toml)
 (1.100.1). The UI needs Node 26 and pnpm; its e2e tests stub the backend, so
@@ -64,8 +67,9 @@ token. Walk-through: [operations/wpm-bridge.md](operations/wpm-bridge.md).
 - [`plan.md`](plan.md) is the research and decision history behind those
   items (ten passes, §1 to §56).
 - [`LICENSES/`](LICENSES) holds the licence texts (see [Licence](#licence)).
-- [`project-portfolio-management-skill/`](project-portfolio-management-skill)
-  is an agent skill describing how to work in this repo.
+- [`skills/`](skills) holds the [user skill](skills/project-portfolio-management-skill/SKILL.md)
+  and [maintainer skill](skills/project-portfolio-management-maintainer-skill/SKILL.md)
+  (older repo-contributor notes: [`project-portfolio-management-skill/`](project-portfolio-management-skill)).
 
 See [`index.md`](index.md) for a link map.
 

@@ -30,10 +30,10 @@ holds no token).
 > schedule and cost risk, what-if sandbox), work and cost-rate pages, WBS and
 > RBS views, KPIs / OKRs / milestones, onboarding and handover, the CEO
 > dashboard and announcements, cookie-session / SSO auth (BFF), and
-> locale-prefixed URLs in **10 locales** (see **Layout shell**).
+> locale-prefixed URLs in **17 locales** (see **Layout shell**).
+> **Built:** `/plans/[pid]/{issues,goals}` sub-routes and `/search` exist.
 > **Not built:** the per-plan audit timeline, the recent-activity feed, a
-> match-score breakdown visual, the detail page's child-plan roll-up, and the
-> issues / timeline / goals sub-routes (the service defers those too). The
+> match-score breakdown visual, and the detail page's child-plan roll-up. The
 > backlog of record is the repo-root [`tasks.md`](../tasks.md) (every item
 > ticked as of 2026-10-06; each entry lists what is "Not built"); research
 > history is [`../plan.md`](../plan.md).
@@ -105,7 +105,7 @@ of the matching surface (except goal titles).
   (`lily-design-system-svelte-theme-picker` — full shared catalogue;
   selecting a theme restyles the whole site; persists to
   `localStorage["lily-theme"]`), the **locale selector**
-  (`lily-design-system-svelte-locale-picker` — 10 locales, `LOCALES` in
+  (`lily-design-system-svelte-locale-picker` — 17 locales, `LOCALES` in
   `src/lib/locales.ts`; selecting one switches the language; only `ar-001` is
   RTL; persists to `localStorage["mxi.case.locale"]`), and the session affordance (Sign
   in / Sign out; the browser holds no token — see **Auth** below).
@@ -125,7 +125,7 @@ src/
 ├── hooks.server.ts                BFF session handling (reads the httpOnly session cookie)
 ├── lib/
 │   ├── config.ts                  API_BASE_URL → same-origin BFF proxy (/api/proxy); no browser-held bearer
-│   ├── i18n.svelte.ts             string catalogues for the 10 locales in `locales.ts` (en-001 default, en fallback), formatted by `@sveltia/i18n`; exports `t()` and `localeHref()`; one file, not a directory
+│   ├── i18n.svelte.ts             string catalogues loader for the 17 locales in `locales.ts` (en-001 default, en fallback; page catalogues live in `i18n-pages*.ts`), formatted by `@sveltia/i18n`; exports `t()` and `localeHref()`
 │   ├── locales.ts                 pure locale set (no two-letter aliases), RTL flag, `splitPath`; shared by hooks, store and tests
 │   ├── *-view.ts, wbs.ts, rbs.ts  pure view modules (no runes, no `$app/*`): ceo-view, ev-view, cpm-view, whatif-view, work-view, onboarding-view, … — tested in `tests/unit/`
 │   ├── glossary.ts                plain-language glosses for acronyms; rendered by `components/Term.svelte`
@@ -194,9 +194,8 @@ timesheets, canvases, plan templates, director packs, roadmaps and the rest) are
 endpoint, an assignee-workload query, and a notifications inbox
 (`GET /api/notifications`); none is called by a route yet. The caller's own
 inbox is read through `GET /api/me/inbox` on `/me/notifications` instead, which
-marks a line read with `CapabilityClient.markRead`. There
-is no `/plans/[pid]/{issues,timeline,goals}` route or endpoint at all
-(service spec §9.4 sub-resources not yet built on either side).
+marks a line read with `CapabilityClient.markRead`. `/plans/[pid]/issues` and
+`/plans/[pid]/goals` exist on both sides; `/plans/[pid]/timeline` is not built.
 
 ## Three-part change rule
 
@@ -367,4 +366,4 @@ Call `settle(page)` (`tests/e2e/fixtures.ts`) before any axe audit. A button tha
 
 ## Root route and the browser's language
 
-`/` goes to the locale the browser reads best: server `handle` (cookie, then `Accept-Language`) and client `+layout.ts` (remembered choice, then `navigator.languages`, then `navigator.language`, then `en-001`). A region the app has no locale for resolves to the language's own (`cy_GB`/`cy-GB` → `/cy-001`; `de-DE` → `/de-de`, which exists; `ja-JP` → `/en-001`). A remembered choice wins over the browser. Covered by `tests/e2e/root-locale.spec.ts`.
+`/` goes to the locale the browser reads best: server `handle` (cookie, then `Accept-Language`) and client `+layout.ts` (remembered choice, then `navigator.languages`, then `navigator.language`, then `en-001`). A region the app has no locale for resolves to the language's own (`cy_GB`/`cy-GB` → `/cy-001`; `de-DE` → `/de-de`, which exists; `ja-JP` → `/ja-001`). A remembered choice wins over the browser. Covered by `tests/e2e/root-locale.spec.ts`.

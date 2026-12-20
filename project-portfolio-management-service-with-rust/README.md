@@ -169,22 +169,22 @@ posture and the ABAC policy are read once per process. Details in
 
 ## Status
 
-v0.2.0. Beyond the registry core (CRUD, Tantivy search, kind-agnostic
+v0.3.0. Beyond the registry core (CRUD, Tantivy search, kind-agnostic
 matching, merge, validation, audit, events, OpenAPI, Prometheus, offline
-PASETO auth, field masking and GDPR export), the service ships the areas
-listed above; migrations run `m20220101…` through
-`m20261030_000099_peer_pool_link` (133 files). Event delivery is in-memory by
+PASETO and OIDC auth, field masking and GDPR export), the service ships the areas
+listed above. Current migration, route, OpenAPI and test counts are generated into
+[`../spec/14-implementation-status.md`](../spec/14-implementation-status.md). Event delivery is in-memory by
 default, a durable outbox relay when
 `PROJECT_PORTFOLIO_MANAGEMENT_EVENT_TRANSPORT=outbox`, a Fluvio sink behind
 the `fluvio` feature, and optional signed webhooks. Blanket `/api/*` auth
 enforcement is **on by default** (turned off only explicitly with
-`PROJECT_PORTFOLIO_MANAGEMENT_REQUIRE_AUTH=false` or `settings.require_auth:
-false`; production refuses to start that way, and so does enforcement on with
-no token verifier). Security headers, an explicit CORS allow-list
-(`PROJECT_PORTFOLIO_MANAGEMENT_CORS_ORIGINS`) and per-caller rate limiting
-(`PROJECT_PORTFOLIO_MANAGEMENT_RATE_LIMIT*`) are built in. Deferred ([spec §13](./spec/index.md)): `/plans/deduplicate`,
-`/timeline`, gRPC. Credentials are issued by the
-central authentication-service (offline PASETO v4.public verification).
+`PROJECT_PORTFOLIO_MANAGEMENT_REQUIRE_AUTH=false`; production refuses to start
+that way, and so does enforcement on with no token verifier). Security headers,
+an explicit CORS allow-list (`PROJECT_PORTFOLIO_MANAGEMENT_CORS_ORIGINS`) and
+per-caller rate limiting (`PROJECT_PORTFOLIO_MANAGEMENT_RATE_LIMIT*`) are built
+in. Deferred ([spec §13](./spec/index.md)): `/plans/deduplicate`, `/timeline`,
+gRPC. Credentials are issued by the central authentication-service (offline
+PASETO v4.public verification) or a configured OIDC provider.
 
 ## Licence
 

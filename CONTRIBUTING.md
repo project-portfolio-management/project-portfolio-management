@@ -62,7 +62,7 @@ while. A small, focused change with its test is merged faster than a large one.
 
 ## Conduct
 
-See the code of conduct in [GOVERNANCE.md](GOVERNANCE.md#code-of-conduct).
+See the code of conduct in [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md).
 
 ## Security
 

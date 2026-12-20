@@ -1,6 +1,6 @@
-# Subprojects — the Portfolio Trio
+# Subprojects
 
-One entity, three subprojects, one capability: a plan registry (an
+One entity, five application projects plus the GitHub Pages site, one capability: a plan registry (an
 optional Portfolio / Project / Product / Program / Practice / Process /
 Purpose / Pathway / Proposal `kind` label, recursive containment) with
 explainable duplicate matching **and** a project-management tool with
@@ -11,6 +11,9 @@ operational sub-resources and derived views.
 | [project-portfolio-management-matcher-with-rust](../project-portfolio-management-matcher-with-rust/) | Rust library (edition 2024, dependency-light) | Pairwise `Plan` comparison: kind-agnostic deterministic short-circuits + weighted probabilistic scoring with per-component breakdown. Owns the canonical `Plan` domain type. |
 | [project-portfolio-management-service-with-rust](../project-portfolio-management-service-with-rust/) | axa 0.26 service (Axum 0.8, sqlx 0.9, PostgreSQL) | Registry + PM tool over **one** recursive `plans` collection: CRUD with soft delete + `/match` + `/check-duplicates` + `/merge`; the project-management areas (tasks and sprints, governance, scheduling and critical path, cost, onboarding, approval processes, controlled documents, announcements, …); typed plan links; bulk import/export. `/deduplicate`, goals/issues and `/timeline` are not wired. Stores the matcher type verbatim as JSONB. |
 | [project-portfolio-management-ui-with-svelte](../project-portfolio-management-ui-with-svelte/) | SvelteKit 3 SPA (Svelte 5 runes, TS strict) | Operator UI: plan list / create / detail / edit / delete / check-duplicates + sub-resource management + timeline / burndown views over the service REST API; a plan detail rolls up its child plans. |
+| [project-portfolio-management-mobile-app-with-swift](../project-portfolio-management-mobile-app-with-swift/) | Swift 6 / SwiftUI (iOS & iPadOS, 0.1.0 unreleased) | Native client: find/create plans, read tasks, move task status (`spec/mobile-apps.md`). Outside the release tag. |
+| [project-portfolio-management-mobile-app-with-kotlin](../project-portfolio-management-mobile-app-with-kotlin/) | Kotlin / Jetpack Compose (Android, 0.1.0 unreleased) | Native client: find/create plans, read tasks, move task status (`spec/mobile-apps.md`). Outside the release tag. |
+| [project-portfolio-management.github.io](../project-portfolio-management.github.io/) | SvelteKit 3 static site (GitHub Pages) | Public docs, role briefs, product comparisons, `/faq/`, per-locale search index and Schema.org JSON-LD (`spec/github-pages-site.md`). |
 
 ## Dependency direction
 

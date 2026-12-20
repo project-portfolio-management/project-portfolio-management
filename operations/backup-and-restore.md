@@ -1,8 +1,8 @@
 # Backup and restore
 
 The scripts are in [`../scripts`](../scripts). They need `pg_dump`, `pg_restore`
-and `psql` **at least as new as the server** (a PostgreSQL 18 server needs
-version 18 tools), or you run them inside the database container (below).
+and `psql` **at least as new as the server** (a PostgreSQL 19 server needs
+version 19 tools), or you run them inside the database container (below).
 
 ## What is backed up
 

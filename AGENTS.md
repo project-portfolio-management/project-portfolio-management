@@ -11,7 +11,7 @@ Entry point for AI coding agents at the repository root. Five projects live here
 | iOS and iPadOS app (Swift 6, SwiftUI, Lily for Swift) | `project-portfolio-management-mobile-app-with-swift` | [AGENTS.md](project-portfolio-management-mobile-app-with-swift/AGENTS.md) |
 | Android app (Kotlin, Jetpack Compose, Lily for Kotlin) | `project-portfolio-management-mobile-app-with-kotlin` | [AGENTS.md](project-portfolio-management-mobile-app-with-kotlin/AGENTS.md) |
 
-Versions: service 0.3.0, matcher 0.3.0, UI 0.3.0 (tag `v0.3.0`; the service still uses the published matcher 0.2.2 until it takes 0.3.0). The two mobile apps are 0.1.0, unreleased, and outside the release tag (`spec/mobile-apps.md`). Rust 1.100.1 (pinned in `rust-toolchain.toml`; the minimum supported version is 1.98 for every crate; axa 0.25 needs it for the service), Node 26, pnpm, Podman.
+Versions: service 0.3.0, matcher 0.3.0, UI 0.3.0 (tag `v0.3.0`; service uses matcher 0.3.0). Mobile apps: 0.1.0, unreleased, outside the tag (`spec/mobile-apps.md`). Rust 1.100.1 (`rust-toolchain.toml`; MSRV 1.98; axa 0.26 needs it), Node 26, pnpm, Podman.
 
 ## How work is done here
 
@@ -52,8 +52,7 @@ maintainers' decision.
 ## Gates
 
 ```bash
-# service (a workspace: the service, `domain` and `migration`; run from its directory). The runner is cargo-nextest (once: `cargo install cargo-nextest --locked`;
-# its settings are service/.config/nextest.toml); `cargo test` still runs every test, but not in CI's way
+# service (workspace: service, `datetime`, `domain`, `migration`; run from its dir). Runner: cargo-nextest (`service/.config/nextest.toml`)
 cargo fmt --all --check && cargo clippy --workspace --all-targets --all-features -- -D warnings && cargo nextest run --workspace --lib
 RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --document-private-items
 # matcher
@@ -114,7 +113,7 @@ cd project-portfolio-management-mobile-app-with-kotlin && ./gradlew assembleDebu
   sqlx (`_sqlx_migrations`); never edit a released one (its checksum is checked), add a new file. A database the old
   `sea-orm-migration` runner built is bridged once from `seaql_migrations`, which stays
   ([`operations/upgrade-and-migration.md`](operations/upgrade-and-migration.md)).
-- Dates, instants and zones in the service are `crate::datetime` types (the `datetime/` crate, over `jiff` 1.0), which
+- Dates, instants and zones in the service are `crate::datetime` types (the `datetime/` crate, over `jiff` 1.1), which
   keep chrono's wire forms and readers on purpose; do not add `chrono` back, and use `Tz` (the bundled database),
   never jiff's system zone or global database (`clippy.toml` refuses them).
 - The service binary is started with `cargo run -- start` (and `cargo run -- task <name>`); there is no

@@ -22,7 +22,7 @@ gate (differing kinds still match), R-0 for every deterministic scheme,
 owner-scoped/`Custom` NOT short-circuiting, R-1 code, R-2 `same_as`,
 goals / owner / parent / timeframe corroboration, relationships + tags supporting signals,
 renormalization, threshold presets, the one-to-many surface, and
-`MatchResult` JSON serialization. Run `cargo test --test public_api`.
+`MatchResult` JSON serialization. Run `cargo test --test main public_api::`.
 
 ## Property-based tests (SEC-M6)
 
@@ -34,7 +34,7 @@ hand-picked, input: `score_is_finite_and_bounded` (never `NaN`, always
 `kind_gate_blocked` stays `false`); `identical_clone_matches_itself`;
 `pure_helpers_never_panic` and `iso_date_never_overflows` (guards the
 SEC-M4 fix in `normalize::iso_date_to_days`). Run
-`cargo test --test property_tests`.
+`cargo test --test main property_tests::`.
 
 ## Fuzzing (SEC-I2)
 

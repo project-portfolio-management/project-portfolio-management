@@ -8,13 +8,13 @@ collection with an **optional** Portfolio / Project / Product / Program
 governance / visibility / strategy PPM phases, executive insight and
 oversight views, a task board with sprints/burndown/velocity, field
 masking + GDPR export, and row-level integrity verification (spec
-§9.9–§9.15). Only the `goals` / `issues` operational sub-resources and
-the derived `/timeline` view remain deferred (§13) — `tasks` and
-`/burndown` are wired.
+§9.9–§9.15). `goals`, `issues`, `tasks`, `/links` and `/burndown` are wired;
+only `/timeline` remains deferred (§13).
 
-> **Implemented (v0.3.0).** The crate exists and
-> builds (`src/`, 133 migrations); the remaining deferrals live in the
-> work queue at [spec §13](./spec/index.md).
+> **Implemented (v0.3.0).** The crate exists and builds (`src/`; migration,
+> route and test counts live in
+> [spec/14-implementation-status.md](../spec/14-implementation-status.md));
+> the remaining deferrals live in the work queue at [spec §13](./spec/index.md).
 
 ## Start here
 
@@ -46,14 +46,14 @@ merges   ──>  GET    /api/plans/merges/recent                            -> 
 masked   ──>  GET    /api/plans/{pid}/masked                              -> Plan (always redacted)
 export   ──>  GET    /api/plans/{pid}/export                              -> audited GDPR envelope
 
-goals    ──>  POST   /api/plans/{pid}/goals    {Goal}                     -> {pid, ...}  (deferred, §13)
+goals    ──>  POST   /api/plans/{pid}/goals    {Goal}                     -> {pid, ...}
 tasks    ──>  POST   /api/plans/{pid}/tasks    {Task}                     -> {pid, ...}
 move     ──>  PATCH  /api/plans/{pid}/tasks/{t_pid}                       -> board-column move (WIP-limit checked)
-issues   ──>  POST   /api/plans/{pid}/issues   {Issue}                    -> {pid, ...}  (deferred, §13)
+issues   ──>  POST   /api/plans/{pid}/issues   {Issue}                    -> {pid, ...}
 timeline ──>  GET    /api/plans/{pid}/timeline                            -> Gantt projection  (deferred, §13)
 burndown ──>  GET    /api/plans/{pid}/burndown?sprint=                    -> remaining-per-day (real done_at only)
 
-links    ──>  POST·GET·DELETE /api/plans/{pid}/links                      -> cross-service edges  (deferred, §13)
+links    ──>  POST·GET·DELETE /api/plans/{pid}/links                      -> typed plan links
 audit    ──>  GET    /api/plans/audit/recent  ·  /{pid}/audit             -> [audit row]
 events   ──>  GET    /api/plans/events/recent                            -> [{kind, pid, name, seq}]
 whoami   ──>  GET    /api/plans/whoami          (Bearer PASETO)           -> verified claims (401 without)

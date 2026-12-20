@@ -18,6 +18,19 @@ registry; a field nobody has checked says so.
 | Open risks | Where the known open risks are recorded, and the ones that matter most for this release |
 | Next review | When this entry, the accepted risks and the assurance documents are next read again, and by whom |
 
+## v0.3.0
+
+| Field | Value |
+| --- | --- |
+| Version and commit | `v0.3.0`, commit `1faed3d10823abee381f70e5ccc4c878bb5b7a50`; tagged 2026-12-17 |
+| Components | service 0.3.0 (still using matcher 0.2.2 in that tag), matcher 0.3.0 (published to crates.io), web client 0.3.0; mobile apps remain 0.1.0 outside the tag |
+| Image | **None published for `v0.3.0`.** Release run 50156792036 passed tag verification, `cargo deny`, SBOMs and image scan, then was cancelled by the owner during the QEMU `linux/arm64` image build (no GHCR image pushed, no GitHub Release created). Superseded by `v0.3.1` |
+| Provenance | Not produced (run cancelled before the image push and attestation steps) |
+| CI | CI passed on `1faed3d1` (and matcher mutation check closed all 3 missed mutants) |
+| Intended use | As `v0.2.2` below |
+| Open risks | As `v0.2.2` below |
+| Next review | ‹owner›: no date has been set |
+
 ## v0.2.2
 
 | Field | Value |

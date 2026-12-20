@@ -287,12 +287,12 @@ mod tests {
     /// PQC-10: MAC tags carry scheme and key id, retired keys still verify, and unknown schemes or key ids are refused.
     #[test]
     fn tags_name_scheme_and_key_id_rotate_and_refuse_unknown_scheme_or_key() {
-        let old_key = "0123456789abcdef1032547698badcfe0f1e2d3c4b5a69788796a5b4c3d2e1f0";
-        let active_key = "fedcba9876543210f0e1d2c3b4a5968778695a4b3c2d1e0f123456789abcdef0";
+        let old_key = generate_key().unwrap();
+        let active_key = generate_key().unwrap();
         let preimage = b"pqc-10 agility check";
         let old_keys = KeySet::load_with_domains(
             &super::CONFIG,
-            Some(old_key),
+            Some(&old_key),
             None,
             Some("k1"),
             &Domain::ALL,
@@ -303,7 +303,7 @@ mod tests {
         let retired = format!("k1:{old_key}");
         let rotated = KeySet::load_with_domains(
             &super::CONFIG,
-            Some(active_key),
+            Some(&active_key),
             Some(&retired),
             Some("k2"),
             &Domain::ALL,

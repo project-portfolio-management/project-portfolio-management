@@ -13,3 +13,6 @@ e22b067ec1218d257f970e720188d513f305eaaf:project-portfolio-management-api-with-r
 2852064dda3de67d9c41b8824f5b97ca4c62b786:project-portfolio-management-service-with-loco/config/development.yaml:generic-api-key:96
 # a made-up integrity key, sixteen characters repeated, which the finance test sets for its own process
 80c24e135f97a3a0a5eb32345bbc9a8554c0a12f:project-portfolio-management-service-with-rust/tests/finance_gate.rs:generic-api-key:367
+# two synthetic hex test keys in the PQC-10 MAC rotation unit test, since replaced by generate_key(); they protect nothing
+8428c377068157117f2f1617589a2ac4bce5fcc9:project-portfolio-management-service-with-rust/src/compliance/mac.rs:generic-api-key:290
+8428c377068157117f2f1617589a2ac4bce5fcc9:project-portfolio-management-service-with-rust/src/compliance/mac.rs:generic-api-key:291

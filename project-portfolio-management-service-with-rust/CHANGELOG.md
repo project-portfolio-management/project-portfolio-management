@@ -9,6 +9,17 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Added — signature and MAC agility verified (PQC-10, 2026-12-20)
+
+- Documented and pinned with tests that integrity MACs / webhook signatures (`d1.<key_id>:<hex>` + retired key rotation),
+  PASETO tokens (`v4.public.`), OIDC/Keycloak JWTs (`alg` allowlist + `kid`), and pagination cursors (versioned HMAC)
+  refuse unknown versions, schemes, algorithms (`alg: "none"`), or keys rather than falling back (`spec/post-quantum-cryptography/inventory.md`,
+  service spec `PQC-10`). Pagination cursors hold a single active key by design (ephemeral pagination tokens).
+- Adopted published `project-portfolio-management-matcher` `0.3.0`, removing residual transitive `mimalloc` `0.1.52` from
+  both service lockfiles, and updated Cargo dependencies (`rustls 0.23.49`, `serde* 1.0.230`, `tokio 1.54.2`,
+  `axum-test 21.1.0`, `tonic 0.14.11`, `tracing-core 0.1.37`, `jiff* 1.1.1`, `roxmltree 0.21.3`).
+- Not done / not verified: no post-quantum signature algorithm (ML-DSA) exists yet in PASETO or upstream token crates (`PQC-14`).
+
 ### Added — an export of the whole deployment (SA-10, 2026-12-19)
 
 - `task deployment_export dir:<new directory>`: every table as JSON Lines (exact) and CSV (formulas defused), every stored file, `manifest.json`, and `SHA256SUMS` written last.

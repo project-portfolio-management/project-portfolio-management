@@ -424,7 +424,7 @@ Platforms:
 - [CF] Cloudflare, post-quantum support, as read; some of its library rows are behind the libraries' own pages: https://developers.cloudflare.com/ssl/post-quantum-cryptography/pqc-support/
 - [LIBOQS] https://github.com/open-quantum-safe/liboqs
 - [OPENSSH] https://www.openssh.com/pq.html
-- [PG] https://www.postgresql.org/docs/18/runtime-config-connection.html
+- [PG] https://www.postgresql.org/docs/19/runtime-config-connection.html
 
 Rust:
 

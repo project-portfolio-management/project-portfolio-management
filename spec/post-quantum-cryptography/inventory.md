@@ -54,6 +54,17 @@ look for. The versions are the lock files'. A dependency of the UI or the apps i
 | `integrity-mac`, `hmac`, `hkdf`, `sha1`, `sha2`, `sha3`, `keccak`, `md-5`, `stringprep`, `digest`, `crypto-common`, `subtle` | Hashes, MACs and their traits; the database driver's password exchange (`md-5`, `stringprep`) |
 | `chacha20`, `rand_chacha` | Random numbers |
 
+## Signature and MAC agility (PQC-10)
+
+Every signed or MACed value verified or emitted by the service names its version or algorithm and refuses unknown ones rather than falling back (guidance rules 6 and 8).
+
+| Value | Format / identifier | Rotation | Unknown refused |
+| --- | --- | --- | --- |
+| Integrity MACs and outbound webhook signatures (`X-Mxi-Signature`, `X-Mxi-Signature-V2`, `audit_logs.mac`, record MACs) | `<scheme>.<key_id>:<hex>` (`d1.<key_id>:`, `integrity-mac`) | Active key + `PORTFOLIO_INTEGRITY_MAC_KEYS_RETIRED` | Unknown scheme or unknown `key_id` returns non-`Valid` |
+| PASETO tokens (`authentication-verifier`) | Explicit `v4.public.` prefix + footer `kid` | Published Ed25519 key set | `v3.*`, `v4.local.*` and unknown `kid` refused (`401`) |
+| OIDC / Keycloak JWTs (`src/auth/oidc.rs`) | JOSE header `alg` (allowlist of RS/PS/ES/`EdDSA`) + `kid` | JWKS fetch + refetch on unseen `kid` | `alg: "none"`, HS family, `oct` keys, unknown `kid` refused (`401`) |
+| Pagination cursors (`src/cursor.rs`, `axa::cursor_pagination::CursorKey`) | Versioned HMAC token bound to query | Single active key by design (ephemeral pagination tokens; no `kid` rotation) | Foreign key or altered cursor prefix refused (`400`) |
+
 ## What is left
 
 The work is in [`tasks.md`](../../tasks.md) (PQC-n). The open questions of the guidance, and the answers taken until

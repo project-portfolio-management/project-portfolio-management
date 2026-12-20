@@ -107,4 +107,34 @@ mod tests {
             Cursors::from_setting(Some("k".repeat(MIN_KEY_LEN)), &Environment::Production).is_ok()
         );
     }
+
+    /// PQC-10: a cursor signed by one key verifies under that key and is refused under another or with a changed prefix.
+    #[test]
+    fn cursor_refuses_tampered_version_or_another_key() {
+        use axa::cursor_pagination::{CursorLimits, CursorPage};
+
+        let limits = CursorLimits {
+            default_limit: 10,
+            max_limit: 100,
+        };
+        let key_a = CursorKey::new(&[1; MIN_KEY_LEN]).unwrap();
+        let key_b = CursorKey::new(&[2; MIN_KEY_LEN]).unwrap();
+        let first =
+            CursorPage::new(&key_a, limits, &"/api/plans?limit=10".parse().unwrap()).unwrap();
+        let link = first.next_link().unwrap();
+        let next_uri = link
+            .to_str()
+            .unwrap()
+            .trim_start_matches('<')
+            .split_once('>')
+            .unwrap()
+            .0;
+        let uri: axum::http::Uri = next_uri.parse().unwrap();
+
+        assert!(CursorPage::new(&key_a, limits, &uri).is_ok());
+        assert!(CursorPage::new(&key_b, limits, &uri).is_err());
+
+        let tampered: axum::http::Uri = next_uri.replace("cursor=", "cursor=X").parse().unwrap();
+        assert!(CursorPage::new(&key_a, limits, &tampered).is_err());
+    }
 }

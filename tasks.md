@@ -4383,8 +4383,13 @@ outbound TLS on `aws-lc-rs`, `ssl_groups` on the Compose database, a check scrip
   else a documented periodic check. Includes SMTP, which was not observed on the wire.
 - [ ] **PQC-9 (S, needs devices) — The apps.** Capture the groups `URLSession` and OkHttp offer on the supported
   iOS and Android versions, and state them in the inventory.
-- [ ] **PQC-10 (S) — Signatures replaceable.** Check that every signed or MACed value names its algorithm and key and
+- [x] **PQC-10 (S) — Signatures replaceable.** Check that every signed or MACed value names its algorithm and key and
   that an unknown one is refused (guidance rules 6 and 8): tokens, webhook signatures, cursors, integrity MACs.
+  **Done 2026-12-20:** documented in `spec/post-quantum-cryptography/inventory.md` and `service/spec/index.md` (`PQC-10`),
+  and pinned by unit/integration tests (`compliance::mac::tests::tags_name_scheme_and_key_id_rotate_and_refuse_unknown_scheme_or_key`,
+  `cursor::tests::cursor_refuses_tampered_version_or_another_key`, and
+  `crypto_inventory::signed_tokens_refuse_unknown_versions_and_none_algorithm`). **Stated design:** pagination cursors
+  use a single active key (no `kid` rotation) because they are ephemeral pagination tokens.
 - [x] **PQC-12 (S) — The Fluvio relay uses TLS** (the `fluvio` feature): `FluvioConfig::new` leaves it disabled.
   Add a setting, and refuse a plaintext broker outside development unless told to. **Done 2026-12-10:**
   `PROJECT_PORTFOLIO_MANAGEMENT_FLUVIO_TLS` (`verified` with four file settings, `anonymous`, `off`) and

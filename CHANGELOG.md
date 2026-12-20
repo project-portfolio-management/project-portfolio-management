@@ -16,6 +16,22 @@ It is pre-1.0; the first release cut from the root release workflow is
 [0.2.0](#020---2026-10-21) (tag `v0.2.0`). Dates are 2026.
 
 
+## 20 December
+
+- **Signature and MAC agility documented and pinned (PQC-10).** Every signed or MACed value (integrity MACs, webhooks,
+  PASETO, OIDC/Keycloak JWTs, pagination cursors) carries an explicit version/algorithm identifier and refuses unknown
+  ones (`spec/post-quantum-cryptography/inventory.md`, service spec `PQC-10`). Pagination cursors keep a single active
+  key by design. Not done: no ML-DSA token signatures yet (upstream `PQC-14`).
+- **GitHub Pages per-locale search, `/faq/`, and Schema.org JSON-LD.** The public site splits its 4.98 MB search index
+  into a 1.9 KB manifest, a 48 KB unlocalized shard, and per-locale shards (e.g. 65 KB `en-001`, 70 KB `cy-gb`), adds
+  `/faq/` (`docs/faq/index.md`), moves `/skill/` to `skills/project-portfolio-management-skill/SKILL.md`, and emits
+  canonical links and Schema.org JSON-LD (`FAQPage` on `/faq/`). New `nav.faq` strings across 22 languages are
+  machine-written drafts awaiting speaker review.
+- **Dependencies and build scripts.** Service workspace adopts published `project-portfolio-management-matcher` `0.3.0`
+  (removing residual `mimalloc` `0.1.52` from both service lockfiles), updates Cargo/npm/Compose/Actions pins, covers all
+  workspace members in `bin/make-ci-minimum-supported-rust-version`, and adds `calculation_bench` and `datetime_bench`
+  to `bin/test-benchmarks`. Not verified: Stalwart `v1.2` mail profile was not booted in this session.
+
 ## 19 December
 
 - **A customer who leaves can be given everything (SA-10).** `task deployment_export dir:<new directory>` writes every table as JSON Lines and CSV, every stored file, a manifest with counts and SHA-256 digests, and `SHA256SUMS`

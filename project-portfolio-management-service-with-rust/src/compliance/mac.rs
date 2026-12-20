@@ -283,4 +283,46 @@ mod tests {
             integrity_mac::MacVerdict::Invalid
         ));
     }
+
+    /// PQC-10: MAC tags carry scheme and key id, retired keys still verify, and unknown schemes or key ids are refused.
+    #[test]
+    fn tags_name_scheme_and_key_id_rotate_and_refuse_unknown_scheme_or_key() {
+        let old_key = "0123456789abcdef1032547698badcfe0f1e2d3c4b5a69788796a5b4c3d2e1f0";
+        let active_key = "fedcba9876543210f0e1d2c3b4a5968778695a4b3c2d1e0f123456789abcdef0";
+        let preimage = b"pqc-10 agility check";
+        let old_keys = KeySet::load_with_domains(
+            &super::CONFIG,
+            Some(old_key),
+            None,
+            Some("k1"),
+            &Domain::ALL,
+        );
+        let old_tag = old_keys.tag(Domain::Record.as_str(), preimage).unwrap();
+        assert!(old_tag.starts_with("d1.k1:"), "got {old_tag}");
+
+        let retired = format!("k1:{old_key}");
+        let rotated = KeySet::load_with_domains(
+            &super::CONFIG,
+            Some(active_key),
+            Some(&retired),
+            Some("k2"),
+            &Domain::ALL,
+        );
+        let new_tag = rotated.tag(Domain::Record.as_str(), preimage).unwrap();
+        assert!(new_tag.starts_with("d1.k2:"), "got {new_tag}");
+        assert!(matches!(
+            rotated.verify(Domain::Record.as_str(), Some(&old_tag), preimage),
+            MacVerdict::Valid
+        ));
+        let (_, hex) = new_tag.split_once(':').unwrap();
+        for bad in [format!("d2.k2:{hex}"), format!("d1.unknown:{hex}")] {
+            assert!(
+                !matches!(
+                    rotated.verify(Domain::Record.as_str(), Some(&bad), preimage),
+                    MacVerdict::Valid
+                ),
+                "unexpectedly accepted {bad}"
+            );
+        }
+    }
 }

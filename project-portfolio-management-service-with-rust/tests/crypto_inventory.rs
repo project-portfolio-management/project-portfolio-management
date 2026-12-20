@@ -207,3 +207,39 @@ async fn the_database_client_offers_a_hybrid_key_share() {
         "no hybrid key share"
     );
 }
+
+/// PQC-10: PASETO refuses non-v4.public versions and OIDC refuses `alg: "none"` JWTs.
+#[tokio::test]
+async fn signed_tokens_refuse_unknown_versions_and_none_algorithm() {
+    use authentication_verifier::Verifier;
+    use project_portfolio_management::auth::oidc::{OidcSettings, OidcVerifier};
+    use std::collections::BTreeMap;
+
+    let paseto = Verifier::from_paseto_keys_value(
+        &serde_json::json!({ "keys": [] }),
+        "authentication-service",
+        "main-x-service",
+    )
+    .expect("empty key set");
+    for bad in ["v3.public.ZmFrZQ", "v4.local.ZmFrZQ", "v9.public.ZmFrZQ"] {
+        assert!(paseto.verify(bad).is_err(), "accepted {bad}");
+    }
+
+    let settings = OidcSettings {
+        issuer: "https://idp.example.com".to_string(),
+        audiences: vec!["ppm".to_string()],
+        roles_claim: "roles".to_string(),
+        role_map: BTreeMap::new(),
+        require_verified_email: true,
+    };
+    let oidc = OidcVerifier::with_keys(settings, jsonwebtoken::jwk::JwkSet { keys: Vec::new() });
+    // {"alg":"none","typ":"JWT"}.{"sub":"1"}.
+    let err = oidc
+        .verify("eyJhbGciOiJub25lIiwidHlwIjoiSldUIn0.eyJzdWIiOiIxIn0.")
+        .await
+        .expect_err("alg=none must be refused");
+    assert!(
+        err.contains("unknown variant `none`") || err.contains("not accepted"),
+        "unexpected error: {err}"
+    );
+}

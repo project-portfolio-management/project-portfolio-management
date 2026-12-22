@@ -252,6 +252,10 @@ jobs:
           # ("server version mismatch"); put the 19 binaries first and say which one runs.
           echo "/usr/lib/postgresql/19/bin" >> "$GITHUB_PATH"
           /usr/lib/postgresql/19/bin/pg_dump --version
+      # The drill below restores into an empty database only (AU-185).
+      - name: A backup replaces a database that a newer release has changed
+        working-directory: .
+        run: sh scripts/test-restore-replace.sh
       # The Rust version is this action's ref (the `# 1.100.1` below), not an input; the fresh-clone job checks it.
       - uses: dtolnay/rust-toolchain@be52e43a62bf64eb2a436df752ae83cd2f34e88b # 1.100.1
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3

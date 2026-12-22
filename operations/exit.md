@@ -7,7 +7,21 @@ project (SA-R10). One command writes it:
 project-portfolio-management task deployment_export dir:/exports/acme-2026-12-19
 ```
 
-Run it with the settings the service runs with: the same `DB_URL`, and the same `ARTIFACT_DIR`, or the stored files are not
+**With the Compose stack,** give the container a folder of this machine to write to. Without one the export is written inside the container, and
+`--rm` deletes it with the container:
+
+```sh
+mkdir -m 700 /srv/ppm-exports                              # on an encrypted disk, with room (below), outside the checkout
+podman compose stop api ui                                 # for the final export
+podman compose up -d --wait postgres redis
+podman compose run --rm --no-deps --user 0:0 -v /srv/ppm-exports:/exports:z api \
+    /app/project-portfolio-management task deployment_export dir:/exports/acme-2026-12-19
+```
+
+The export is then in `/srv/ppm-exports/acme-2026-12-19`. `--user 0:0` makes the files yours: with rootless Podman, the container's root is the person
+who runs it (with Docker they belong to root).
+
+Otherwise run it with the settings the service runs with: the same `DB_URL`, and the same `ARTIFACT_DIR`, or the stored files are not
 found. `dir` must not exist yet, and the directory it is in must: the command makes the last one only. A run that failed leaves what it wrote, so give the next one a new name. Use a disk with room for the database several times over: each row is written
 twice, as text.
 
@@ -55,7 +69,7 @@ audit rows `webhook_redelivered` written by a version before 19 December 2026, a
 ## Check it
 
 ```sh
-cd /exports/acme-2026-12-19 && sha256sum --check --quiet SHA256SUMS   # macOS: shasum -a 256 -c SHA256SUMS
+cd /srv/ppm-exports/acme-2026-12-19 && sha256sum --check --quiet SHA256SUMS   # macOS: shasum -a 256 -c SHA256SUMS
 ```
 
 The command prints the number of tables, rows and stored files. It fails, after writing everything else, when a stored file is missing from the

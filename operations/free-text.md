@@ -54,7 +54,8 @@ teach (DPIA risk 3, `governance/dpia.md`).
    Not built: a sanctioned redaction that keeps the trail verifiable (for example, a redaction row that the check
    accepts).
 5. **Mail and chat already sent** are recalled, if at all, in those systems, by their owners.
-6. **Record what was done** in the controller's own incident or breach log.
+6. **Record what was done** in the controller's own incident or breach log, and add the record's `pid`, without the text, to the
+   [list of erasures](backup-and-restore.md#repeat-the-erasures-made-since-the-backup): a restore of an earlier backup brings the text back.
 
 ## Rehearsal
 

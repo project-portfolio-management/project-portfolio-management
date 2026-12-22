@@ -6,9 +6,11 @@
 # Verifies SHA256SUMS first and refuses to continue on any mismatch. Both destinations are checked, and the
 # artifact archive is unpacked into a staging directory inside ARTIFACT_DIR, before the database is touched; the
 # files replace what is there only after the database has been restored. Refuses to
-# restore into a database that already has tables unless -f is given (-f drops
-# the existing objects it replaces: pg_restore --clean --if-exists). The target
-# database must exist (createdb), and the restoring role needs to create tables.
+# restore into a database that already has tables unless -f is given. -f REPLACES the
+# database's `public` schema: every table, view, sequence, function and type in it is dropped, those the backup
+# does not have included (a newer release's tables, which may refer to the ones replaced, or a table of your own; the
+# tables are named first), and the backup restored, all in one transaction. What belongs to an extension stays. The target
+# database must exist (createdb), and the restoring role needs to create tables and to own what -f drops.
 #
 # Environment: PG_RESTORE, PSQL override the commands (see scripts/backup.sh).
 # ARTIFACT_UNTAR_CMD reads the gzip tar on stdin and unpacks it where the service
@@ -35,11 +37,12 @@ done
 PG_RESTORE="${PG_RESTORE:-pg_restore}"
 PSQL="${PSQL:-psql}"
 
-PLAIN=""; STAGE=""
+PLAIN=""; STAGE=""; MARK=""
 cleanup() {
   status=$?
   trap - EXIT HUP INT TERM
   [ -z "$PLAIN" ] || rm -rf "$PLAIN"
+  [ -z "$MARK" ] || rm -rf "$MARK"
   [ -z "$STAGE" ] || rm -rf "$STAGE"
   exit "$status"
 }
@@ -101,12 +104,57 @@ elif [ -n "$ARCHIVE" ] && [ -n "$ARTIFACTS_OUT" ]; then
   tar -xzf "$ARCHIVE" -C "$STAGE" || { echo "restore: cannot unpack the artifact archive; nothing was restored" >&2; exit 1; }
 fi
 
+# pg_restore with the dump as its input, and the given options.
+dump_to() {
+  if [ "${RESTORE_FROM_STDIN:-0}" = 1 ]; then
+    $PG_RESTORE --no-owner --no-privileges --clean --if-exists "$@" < "$DIR_DATA/db.dump"
+  else
+    $PG_RESTORE --no-owner --no-privileges --clean --if-exists "$@" "$DIR_DATA/db.dump"
+  fi
+}
+# Everything in `public` that is not an extension's. pg_restore --clean drops only what the backup has, so it stops at a newer
+# release's table that refers to an older one, and leaves the others behind for the next migration to trip over (AU-185).
+# The statements are all written before the first one runs; a table takes its own sequences and row type with it.
+clear_public() {
+  cat <<'SQL'
+set local client_min_messages = warning;
+do $do$ declare statements text[]; s text; begin
+  select array_agg(statement order by place) into statements from (
+    select case when c.relkind in ('r', 'p') then 1 else 2 end as place, format('drop %s if exists public.%I cascade',
+        case c.relkind when 'v' then 'view' when 'm' then 'materialized view' when 'f' then 'foreign table'
+          when 'S' then 'sequence' else 'table' end, c.relname) as statement
+      from pg_class c where c.relnamespace = 'public'::regnamespace and c.relkind in ('r', 'p', 'v', 'm', 'f', 'S')
+        and not exists (select from pg_depend d where d.classid = 'pg_class'::regclass and d.objid = c.oid and d.deptype = 'e')
+    union all
+    select 3, format('drop routine if exists public.%I(%s) cascade', p.proname, pg_get_function_identity_arguments(p.oid))
+      from pg_proc p where p.pronamespace = 'public'::regnamespace
+        and not exists (select from pg_depend d where d.classid = 'pg_proc'::regclass and d.objid = p.oid and d.deptype = 'e')
+    union all
+    select 4, format('drop type if exists public.%I cascade', t.typname)
+      from pg_type t left join pg_class c on c.oid = t.typrelid where t.typnamespace = 'public'::regnamespace
+        and (t.typtype in ('d', 'e', 'r') or (t.typtype = 'c' and c.relkind = 'c'))
+        and not exists (select from pg_depend d where d.classid = 'pg_type'::regclass and d.objid = t.oid and d.deptype = 'e')
+  ) as everything;
+  foreach s in array coalesce(statements, '{}') loop execute s; end loop;
+end $do$;
+SQL
+}
+
 echo "restoring the database ..."
-# Single transaction so a failure leaves the target as it was.
-if [ "${RESTORE_FROM_STDIN:-0}" = 1 ]; then
-  $PG_RESTORE --no-owner --no-privileges --clean --if-exists --single-transaction --dbname="$TARGET" < "$DIR_DATA/db.dump"
+# One transaction either way, so a failure leaves the target as it was.
+if [ "$existing" = 0 ]; then
+  dump_to --single-transaction --dbname="$TARGET"
 else
-  $PG_RESTORE --no-owner --no-privileges --clean --if-exists --single-transaction --dbname="$TARGET" "$DIR_DATA/db.dump"
+  MARK="$(mktemp -d)"
+  if [ -f "$DIR/MANIFEST" ]; then
+    sed -n '/^--- rows per table/,$s/=[0-9]*$//p' "$DIR/MANIFEST" > "$MARK/tables"
+    more="$($PSQL "$TARGET" -Atc "select tablename from pg_tables where schemaname='public' order by 1" | grep -vxF -f "$MARK/tables" | tr '\n' ' ')"
+    [ -z "$more" ] || echo "restore: -f also drops these tables, which the backup does not have: $more" >&2
+  fi
+  # The commit is sent only after the whole dump: psql rolls back when its input ends without one.
+  { echo 'begin;'; clear_public; dump_to --file=- && echo 'commit;' && : > "$MARK/whole"; } |
+    $PSQL "$TARGET" -X -q -v ON_ERROR_STOP=1 -o /dev/null && [ -f "$MARK/whole" ] ||
+    { echo "restore: the restore failed and was rolled back; the database is as it was, and no artifact file was restored" >&2; exit 1; }
 fi
 # A dump without privileges gives PUBLIC the right to run every function again. The outbox's trigger functions run with their
 # owner's rights and are for their owner alone, as migration 20261219000133 leaves them. Nobody else's function is touched.

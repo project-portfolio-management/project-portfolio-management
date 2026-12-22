@@ -52,7 +52,8 @@ contains personal data (see the [retention schedule](../governance/retention-sch
 
 ### With the Compose deployment
 
-The database and the artifact volume live in containers, so run the tools there:
+The database and the artifact volume live in containers, so run the tools there, from the directory of `compose.yaml`, with the
+password that is in your `.env`:
 
 ```sh
 export DB_URL=postgresql://ppm:$POSTGRES_PASSWORD@localhost:5432/project_portfolio_management
@@ -67,11 +68,29 @@ is the service you run.)
 
 ### Schedule it, and watch it
 
+Cron gives a job almost no environment, so put the settings in a file that only the user running the job can read
+(`chmod 600 /etc/ppm/backup.env`). For the Compose stack:
+
+```sh
+# /etc/ppm/backup.env
+export PATH=/usr/local/bin:/usr/bin:/bin
+export DB_URL='postgresql://ppm:<the password>@localhost:5432/project_portfolio_management'
+export PG_DUMP="podman compose exec -T postgres pg_dump"
+export PSQL="podman compose exec -T postgres psql"
+export ARTIFACT_TAR_CMD="podman compose exec -T api tar -C /app/data/artifacts -cz ."
+export BACKUP_PASSPHRASE_FILE=/etc/ppm/backup.pass     # leave out for a backup that is not encrypted
+export XDG_RUNTIME_DIR=/run/user/$(id -u)              # rootless Podman finds its socket here; cron does not set it
+export PODMAN_COMPOSE_WARNING_LOGS=false               # or cron mails one notice for each table
+```
+
+Without Compose, give `DB_URL` and `ARTIFACT_DIR` (the store's directory) in place of the last four but the passphrase. Without either setting for
+the files, a backup holds the database alone, and its `MANIFEST` says `artifacts=skipped`.
+
 ```cron
 # nightly at 02:00; the RPO in recovery-objectives.md assumes this interval
-0 2 * * *  cd /srv/ppm && scripts/backup.sh -o /backups
-# alert if the newest backup is older than the RPO (24 h here), checked hourly
-0 * * * *  cd /srv/ppm && scripts/check-backup-age.sh /backups 24 || alert "ppm backup is stale"
+0 2 * * *  . /etc/ppm/backup.env && cd /srv/ppm && scripts/backup.sh -o /backups
+# complain if the newest backup is older than the RPO (24 h here), checked hourly; cron mails what is printed, or put your own alert after ||
+0 * * * *  cd /srv/ppm && scripts/check-backup-age.sh /backups 24 || echo "ppm backup is stale"
 ```
 
 Also prune old backups by your retention policy (keep at least the most recent
@@ -79,14 +98,18 @@ verified one).
 
 ## Restore
 
-1. **Stop the service** that writes to the target database.
-2. Create an empty database (`createdb`), or use `-f` to replace what is there.
-3. Restore, then start the service; migrations are already applied (they are in
+1. **Stop the service** that writes to the target database, and close the way in for everyone else (your proxy) until step 6 is done.
+2. If the old database can still be read, count the erasures made since the backup ([below](#repeat-the-erasures-made-since-the-backup)).
+3. Create an empty database (`createdb`), or use `-f` to replace what is there.
+4. **Clear the search index**: delete everything in `SEARCH_INDEX_PATH`. It is not in the backup, and an old one still finds what was written
+   after it. The service builds an empty one again when it starts (run `task search_reindex` if you turned `SEARCH_BOOT_REINDEX` off).
+5. Restore, then start the service; migrations are already applied (they are in
    the dump), and the one-shot `migrate` job is a no-op. Restore a backup taken
    before the move to sqlx migrations only to run the version it came from: the
    newer binary would bridge it again on its first `db migrate`
    ([Upgrade and migration](upgrade-and-migration.md#upgrading-to-sqlx-migrations)), which is safe but
    is an upgrade, not a restore.
+6. **Repeat the erasures** made since the backup, before anybody else uses the service.
 
 ```sh
 scripts/restore.sh /backups/ppm-backup-20261010T020000Z-a1B2c3 \
@@ -96,7 +119,9 @@ scripts/restore.sh /backups/ppm-backup-20261010T020000Z-a1B2c3 \
 
 `restore.sh` verifies `SHA256SUMS` first and **refuses** on any mismatch, and it
 refuses to restore over a database that already has tables unless you pass `-f`.
-The database restore runs in a single transaction, so a failure leaves the
+**`-f` replaces the whole `public` schema:** every table, view, sequence, function and type in it is dropped, those that a newer release
+added and any table of your own included, and what the backup holds is put there. It names the tables that the backup does not have before
+it drops them. What belongs to an extension stays. The database restore runs in a single transaction, so a failure leaves the
 target as it was.
 
 With `-a`, the artifact directory is checked and the archive unpacked into a
@@ -107,23 +132,63 @@ transaction: if the script stops after "restoring the artifact store", run it
 again with `-f`. With `ARTIFACT_UNTAR_CMD` only the archive is checked first,
 not what the command writes to.
 
-With Compose (this exact sequence was exercised after deleting every volume):
+With Compose, over a database that is there or on new volumes:
 
 ```sh
-podman compose up -d --wait postgres                       # an empty database
+podman compose stop api ui
+podman compose up -d --wait postgres redis
 export DB_URL=postgresql://ppm:$POSTGRES_PASSWORD@localhost:5432/project_portfolio_management
 export PSQL="podman compose exec -T postgres psql"
 export PG_RESTORE="podman compose exec -T postgres pg_restore" RESTORE_FROM_STDIN=1
-scripts/restore.sh /backups/ppm-backup-20261010T020000Z-a1B2c3 "$DB_URL"   # the database
-podman compose up -d --wait migrate api                    # start the service (migrate is a no-op)
-podman compose exec -T api tar -C /app/data/artifacts -xz \
-    < /backups/ppm-backup-20261010T020000Z-a1B2c3/artifacts.tar.gz               # the artifact store
+# the files: replaces what is in the volume; restore.sh runs it once the database is restored
+export ARTIFACT_UNTAR_CMD="podman compose run --rm --no-deps -T api sh -c 'find /app/data/artifacts -mindepth 1 -delete && tar -C /app/data/artifacts -xz'"
+export BACKUP_PASSPHRASE_FILE=/etc/ppm/backup.pass         # for a backup made with it
+scripts/restore.sh /backups/ppm-backup-20261010T020000Z-a1B2c3 "$DB_URL" -f    # without -f on a new, empty database
+podman compose run --rm --no-deps -T api find /app/data/search-index -mindepth 1 -delete    # the search index
+podman compose up -d --wait api                            # start the service (migrate has nothing to do)
 ```
 
-(`podman compose` works the same; use `api-dev-insecure` instead of `api` if that
-is the service you run. `restore.sh` can also unpack the artifacts itself when
-the API container is already up: set `ARTIFACT_UNTAR_CMD` to the `tar -xz`
-command above.)
+(Use `api-dev-insecure` instead of `api` if that is the service you run.) Do not unpack `artifacts.tar.gz` by hand: in an encrypted backup it is
+`artifacts.tar.gz.gpg`, which only `restore.sh` decrypts. For a [roll back](upgrade-and-migration.md#roll-back), leave the last line to that guide.
+
+### Repeat the erasures made since the backup
+
+A restore brings back everyone who was erased after the backup was made, and it loses the audit rows which say that somebody was. Those rows
+(`subject_erased`, `subject_pseudonymised`) do not say who, on purpose, so nothing in the database can tell you. **Keep a list outside it**, and add a line each time
+an erasure is applied:
+
+```csv
+applied_utc,route,reference
+2026-12-03T10:15Z,erase,person:<the reference given in the route>
+2026-12-09T14:02Z,outbox_erase,<the pid of the record, not the text>
+```
+
+- **The reference** is what `POST /api/admin/subjects/{subject}/erase` (or `/pseudonymise`) was given. The service finds people by nothing else, so
+  the list needs it. One form is enough: `<id>`, `person:<id>` and `worker:<id>` find the same rows. A person who has had two identifiers needs two lines.
+- **Nothing more**: no name, no e-mail address, no reason. For text that was withdrawn ([free text](free-text.md)) write the record's `pid`, never the text: after the
+  restore it is in the record again, or in its audit trail.
+- The list is personal data. Keep it apart from the database, its files and the backups, encrypted, readable by those who handle these
+  requests. **Delete a line once every backup made before its date has been deleted**: from then on no restore can bring that person back.
+
+Before you replace a database that can still be read, check that the list is whole. The number of rows must be the number of lines
+since the backup, whose time is `created_utc` in its `MANIFEST`:
+
+```sh
+$PSQL "$DB_URL" -c "select created_at, action from audit_logs where created_at > '2026-10-10T02:00:00Z'
+  and action in ('subject_erased', 'subject_pseudonymised', 'outbox_erased') order by created_at"
+```
+
+After the restore, with an administrator's token (`access=admin`), for each line later than the backup, by the route it names:
+
+```sh
+REFERENCE=person:...                                       # from the list
+subject="http://localhost:1241/api/admin/subjects/$REFERENCE/erase"
+curl -fsS -X POST -H "Authorization: Bearer $TOKEN" "$subject"              # a preview: how many rows hold the reference
+curl -fsS -X POST -H "Authorization: Bearer $TOKEN" "$subject?apply=true"   # erase them
+```
+
+Keep `PSEUDONYM_SALT` and `ERASURE_POLICY` as they were: with the same salt a person gets the same pseudonym again. For an `outbox_erase` line, withdraw the text again
+([steps 1 to 3](free-text.md#withdrawing-a-mistaken-entry)). If you run `task retention_purge` by hand, run it again too.
 
 ## The restore drill
 
@@ -168,6 +233,8 @@ and the elapsed time.
   reported (exit status checked);
 - a full Compose disaster exercise: upload a file, back up through the
   containers, **delete every volume**, restore, and the plan and the
-  byte-identical attachment came back.
+  byte-identical attachment came back;
+- on 22 December 2026, on a small Compose stack: the cron example with an empty environment (on macOS, so not the `XDG_RUNTIME_DIR` line), an
+  encrypted backup, and the Compose restore above over a database that had one table more and files that had changed.
 
 Not verified: very large databases (time them yourself), and Mode B point-in-time recovery (it is your database platform's feature).

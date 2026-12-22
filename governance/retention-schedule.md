@@ -53,6 +53,9 @@ has removed from view**. Personal data therefore lives on in backups until the
 backup is deleted. State a backup retention (for example 35 calendar days of
 daily backups plus 12 monthly) and delete on that schedule; an erasure request
 is honoured in the live system immediately and in backups when they age out.
+A restore brings an erased person back, so the erasures made since the backup are repeated after it, from a
+[list kept outside the database](../operations/backup-and-restore.md#repeat-the-erasures-made-since-the-backup). That list is personal data too:
+a line of it is deleted with the last backup made before the erasure.
 See [Recovery objectives](../operations/recovery-objectives.md).
 
 ## Known gaps

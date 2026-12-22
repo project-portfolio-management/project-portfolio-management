@@ -10,7 +10,7 @@ unset ARTIFACT_UNTAR_CMD RESTORE_FROM_STDIN BACKUP_PASSPHRASE_FILE
 
 cat > "$PSQL" <<'SH'
 #!/bin/sh
-echo "${TABLES:-0}"
+case "$*" in *' -o '*) cat > /dev/null ;; *) echo "${TABLES:-0}" ;; esac
 SH
 cat > "$PG_RESTORE" <<'SH'
 #!/bin/sh
@@ -61,7 +61,13 @@ unset ARTIFACT_UNTAR_CMD
 case_name="the database restore fails"; occupied
 export RESTORE_EXIT=1
 restore refused 1 good -a "$work/out" -f; untouched
+export TABLES=3
+restore refused 1 good -a "$work/out" -f; untouched
 unset RESTORE_EXIT
+case_name="replace a database with tables, and the files"; occupied
+restore ok 1 good -a "$work/out" -f
+[ "$(cat "$work/out/ab/file")" = new ] || fail "files missing"
+unset TABLES
 
 check_restored() {
   [ "$(cat "$work/out/ab/file")" = new ] && [ "$(cat "$work/out/.hidden")" = hidden ] || fail "files missing"

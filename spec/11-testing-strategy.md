@@ -50,3 +50,29 @@ Token fetch and verifier configuration must use the same origin
 The [root agent guide](../AGENTS.md) lists the workspace and matcher formatting, lint and test
 commands, the PostgreSQL suites, the restore drill and the UI gates. Each behavioural change
 includes its specification, implementation and regression test in one commit.
+
+### 11.4 Coverage, and what it does not show
+
+Line coverage at `v0.3.1` (22 December 2026; [the audit](../docs/audits/2026-12-22.md) has the method):
+
+| Code | Lines covered | Measured in CI |
+|---|---|---|
+| Service workspace | 98.09% (service crate 97.44%, domain 99.41%, datetime 99.21%, migration 99.71%) | yes, with no threshold |
+| Matcher library | 99.18% | no |
+| Web interface, unit tests only | 28.49% (its pages are tested in a browser, which is not counted) | no |
+| iOS package, unit tests only | 39.7% (its screens are tested in a simulator, which is not counted) | no |
+| Android app | not measured | no |
+
+**Proposed, not decided (AU-156, OQ-28):** 99% of lines is the aim for the Rust crates; no crate may fall below its last
+measured figure; and coverage from the browser tests is collected before an aim is set for the web interface.
+
+**A covered line is not a tested rule.** The audit found defects in domain files at 95% to 99.5%. So a change
+that matches a row below includes that test, whatever the coverage figure says:
+
+| The change | The test it needs |
+|---|---|
+| Computes a new value from a stored one, or checks before it writes | Two writers at once |
+| Reads with a limit | More rows than the limit, with the wanted row last |
+| Adds or changes a form | Submitted in a language other than English |
+| Calculates over tasks | A task with no duration, and one on an assignee's own calendar |
+| Uses a mobile platform call | The oldest version the app supports |

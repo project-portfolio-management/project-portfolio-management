@@ -162,3 +162,12 @@ spec §16 once that crate is scaffolded.
   `public_contact` of at most 200 characters, edited and published like the vision, classified public in the reader's
   census, with the editor recommending a role, a team or a shared mailbox. Never a person reference, never derived from
   the plan's lead. Not built until answered.) Asked 2026-12-17.
+- **OQ-28 — Is 99% test coverage a gate, a floor or an aim?** [`COVERAGE.md`](../COVERAGE.md) sets no threshold and leaves it to the
+  maintainers. The service crate is at 97.44% of lines and needs about 1,200 more to reach 99%; the web interface's unit tests are at
+  28.49%, without its browser tests. Options: (a) a gate at 99%, which blocks every merge until it is reached; (b) a floor for each crate at its
+  last measured figure, which can only rise, with 99% as the aim; (c) no threshold, as now. (Lean: (b). A gate at 99% rewards tests that run a line
+  and check nothing.) Decides AU-156. Asked 2026-12-22.
+- **OQ-29 — What happens to the `v0.4.0` tag and release?** They date from 18 October 2026, before the project was renumbered to 0.1.0, and are
+  older than every later release, so anything that picks the highest version picks the oldest. Options: (a) mark the release as withdrawn and
+  keep the tag; (b) delete both, which breaks anyone who pinned them; (c) leave them, and skip 0.4.0 when the version gets there. (Lean: (a)
+  with (c)'s skip.) Decides AU-158. Asked 2026-12-22.

@@ -80,7 +80,7 @@ HTTPS is required for the service and the issuer, except for those same developm
 | `401` | Signs out and asks the person to sign in again |
 | `403` | Says the person is not allowed to do this, and shows the rule the service names in the body |
 | `404` | Says the plan or task is not there (it may have been deleted or merged) |
-| `409` on create | Says a plan like this already exists |
+| `409` on create | Says a plan like this already exists (the service's create gives no such answer today) |
 | `422` on a form | Shows every problem the service lists, beside the field it names where it names one, with Lily's `ErrorSummary` |
 | `422` on a move (a WIP limit or a workflow refusal) | Shows the service's reason in a `LilyAlert` |
 | any other answer (`400`, another `4xx`, a success the app cannot read) | Says it got an answer it did not expect, with the status code |
@@ -127,6 +127,12 @@ another Lily monorepo checkout to use it instead. When Lily publishes, the apps 
 - The PKCE pieces (verifier, `S256` challenge, `state` check) are unit-tested with the RFC 7636 appendix B vector.
 - UI tests drive the plans list, the plan screen, a move, and a create against the stub, and run the accessibility
   audit (MA-4).
+
+**Known defects (audit of 22 December 2026, read and not run on a device).** Sign-in fails on Android before API 33, though the
+app's minimum is API 24 (AU-128). Trying a create again after a time-out can make a second plan, as neither app sends an `Idempotency-Key`
+(AU-146). A bad port or a faulty Keystore can crash the Android app (AU-147). On iOS a cancelled search shows "could not be reached", and
+sign-out waits on the network (AU-148). Rotating an Android phone loses the typed plan (AU-149). Lists are cut at the first page
+without saying so (AU-150). AU-128 and AU-146 to AU-148 are to be fixed before either app is released.
 
 ## MA-7 Not built in the first slice
 

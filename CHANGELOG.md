@@ -16,6 +16,15 @@ It is pre-1.0; the first release cut from the root release workflow is
 [0.2.0](#020---2026-10-21) (tag `v0.2.0`). Dates are 2026.
 
 
+## 22 December
+
+- **Repository audit, and its work added to the plan.** [The audit](docs/audits/2026-12-22.md) covers all five projects at `v0.3.1`. Its
+  findings are AU-124 to AU-160 in `tasks.md`, in the order given in `plan.md` §100. The specification now lists the rules the code does not
+  keep (§14.2), says which test a kind of change needs beside coverage (§11.4), and asks the owner OQ-28 (a coverage threshold) and
+  OQ-29 (the `v0.4.0` tag). Three ticked items carry a correction (SC-8, PJ-10, CC-5), and stale counts in `spec/10` and `spec/14` are right.
+  Not done: **no defect is fixed**; thirteen security and privacy weaknesses are counted, not described; much was read by one reviewer only, and
+  no person has reviewed it; the other stale statements are left in AU-157.
+
 ## 20 December (release 0.3.1)
 
 - **Release 0.3.1 (service, matcher, UI).** Version bumped to `0.3.1` across the service, matcher, UI, guides, `llms.json`,

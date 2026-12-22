@@ -210,6 +210,7 @@ rewritten.
 
 ### Planned, not built
 
+- **Next: the fixes from the audit of 22 December 2026** (AU-124 to AU-160 in [`tasks.md`](../tasks.md)), before new capabilities. Eight are high: wrong governance decisions, drum, simulation, critical path, benefit totals and board trends, Android sign-in, and the upgrade guide. Order in [`plan.md`](../plan.md) §100; the rules not kept today are in [§14.2](14-implementation-status.md#142-open-gaps).
 - **Proposed 2026-11-05, not yet confirmed:** [product evaluation](product-evaluation.md) (PE-n) and [service management](service-management.md) (SM-n). Order in [`plan.md`](../plan.md) §87.
 - **Proposed 2026-11-14, not yet confirmed:** the public product roadmap and its interop with the DHCW Roadmap Editor (RE-n, [lessons](lessons/dhcw-roadmaps/index.md)). This is not the roadmap on this page, which is the project's own plan. Order in [`plan.md`](../plan.md) §92. A second reading on 2026-11-23 adds RE-16 to RE-20 (§94). The owner's business value specification for DHCW's Roadmaps, read on 2026-12-17, adds RE-36 to RE-41 and OQ-26 and OQ-27 ([public-product-roadmap-value.md](public-product-roadmap-value.md), §99).
 

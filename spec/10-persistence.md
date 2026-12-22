@@ -159,7 +159,8 @@ mutation (§10.2).
 migration mentioning issues is the `tasks.flow_type` one. The
 `task_snapshots` table above is likewise not created by any migration
 (unverified whether burndown derives from `task_transitions` instead).
-The migrations are the authoritative table list; §10.8 indexes all 133 migrations.
+The migrations are the authoritative table list; §10.8 indexes those
+up to 4 November 2026, and the current count is in [§14.0](14-implementation-status.md#140-generated-facts).
 
 ### 10.2 JSONB rationale and the goals bridge
 
@@ -195,7 +196,9 @@ severity, etc. is relational), which is why they are *not* in the JSONB
 - Open question OQ-3: index the high-traffic sub-resource columns
   (`tasks.status`, `tasks.assignee_ref`, `issues.severity`,
   `parent_pid`) and add JSONB GIN on the `plans` `data` column
-  once search / candidate blocking lands.
+  once search / candidate blocking lands. The audit of 22 December 2026 adds two cases: `audit_logs` has only its
+  key, though it is read by record, by action and by time (AU-135), and a keyed import looks plans up by owner, code and
+  identifiers with no index (AU-136).
 
 ### 10.4 Bulk import / export — `bulk_jobs`
 
@@ -319,7 +322,7 @@ Migration files were `migration/src/m20261006_0000NN_*.rs`; they are now frozen 
 | 47 | `controlled_documents` | `controlled_documents` (`title`, `plan_pid?`, `created_by?`, `deleted_at`), `document_versions` (`document_pid`, `version`, `body`, `change_summary?`, `status`, `approval_pid?`, `effective_from?`, `superseded_on?`, `superseded_by?`, `created_by?`). Status in (`draft`,`in_review`,`approved`,`effective`,`superseded`). Unique `(document_pid, version)`; partial unique **one `effective`** per document and **one in-flight** (`draft`/`in_review`/`approved`) per document. CHECKs: past review needs `approval_pid`; effective/superseded needs `effective_from`; `(status = 'superseded') = (superseded_by AND superseded_on set)`. Trigger `document_versions_guard`: a version past `draft` is never deleted and its `body`, `change_summary`, `version`, `document_pid` never change (the database refuses, not only the handler) |
 | 48 | `onboarding_one_open` | Unique index `onboarding_cases_one_open` on `(plan_pid, kind, COALESCE(subject_ref, ''))` where `status = 'open'`; trigger `plan_dependencies_not_hammock` (BEFORE INSERT on `plan_dependencies`) refuses a dependency naming a hammock |
 
-### 10.8 Migration index (all 133 migrations, by created tables)
+### 10.8 Migration index (to 4 November 2026, by created tables)
 
 Verified by listing `migration/src`; `+table` marks columns added to an
 existing table. Migrations 1-7 are dated `20220101`.

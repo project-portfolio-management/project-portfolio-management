@@ -78,11 +78,11 @@ no network, database or compilation; counts are source lines, not test runs):
 | PR | 3 | 3 |
 | TZ | 0 | 1 |
 | PQC | 4 | 4 |
-| AU | 104 | 18 |
+| AU | 104 | 55 |
 | OA | 9 | 2 |
 | TA | 7 | 0 |
 | AG | 23 | 8 |
-| **Total** | **470** | **127** |
+| **Total** | **470** | **164** |
 
 <!-- generated:end -->
 
@@ -161,7 +161,7 @@ migrations (`m20260825_000001` … `m20260826_000003`) and a matcher
 | front-end | Workforce-service bridge on screen (FB-6) — **built** | `/skill-pools` (set and clear the link), `/capacity-heatmap` (a linked pool's reading), `/capacity-commitments` (the send outcome and recent sends), the people-impact box on `/plans/[pid]` for a Program; `tests/e2e/wpm-bridge.spec.ts`, `tests/e2e/capacity-commitments.spec.ts` |
 | front-end | Balance, roadmap, plan issues (NC-9, NC-10, NC-1 slice 1) | `/balance` (cost, value and risk by portfolio), `/roadmap` (impact/effort matrix, Now / Next / Later), `/plans/[pid]/issues` |
 | front-end | 2026-10 pages | `/cost-rates`, `/plans/[pid]/costs`, `/work`, `/what-if`, `/onboarding`, `/handover`, `/wbs`, `/resources/rbs`, `/critical-path`, `/leveling`, `/earned-value`, `/schedule-risk`, `/joint-risk`, `/schedule-health`, `/raci`, `/okrs`, `/kpis`, `/milestones`, `/ceo`, `/announcements`, plus the LT-12 plain-language and one-primary-action rules as tested checks. Route list read from `src/routes`; test counts unverified |
-| front-end | Operator SPA | 100 page routes (counted as `+page.svelte` files, 2026-10-30), including plans list / new / detail / edit / merge, per-plan board / schedule / governance, plus dashboard, executive, financials, technology, board, auditor, compliance, regulator, risk, security, scenarios, proposals, ideas, objectives, prioritization, capacity, calendar, gantt, engineering, lifecycle, reports, reviews, automations, signin, verify |
+| front-end | Operator SPA | 140 page routes (counted as `+page.svelte` files, 2026-12-22), including plans list / new / detail / edit / merge, per-plan board / schedule / governance, plus dashboard, executive, financials, technology, board, auditor, compliance, regulator, risk, security, scenarios, proposals, ideas, objectives, prioritization, capacity, calendar, gantt, engineering, lifecycle, reports, reviews, automations, signin, verify |
 | front-end | Stack + chrome | SvelteKit 3 + Svelte 5 runes, Lily Design System widgets (`@lilydesignsystem` data grid behind one `DataTable` component, Kanban, Gantt, calendar, headless), 17-locale i18n, BFF server routes (`src/lib/server/`) so no token reaches the browser |
 | service | Cross-plan rollup | `GET /api/plans/{pid}/rollup` — flow across a plan and everything it contains: the union of the subtree's tasks (never an average of the children's ratios) plus the per-plan comparison, over a bounded, cycle-safe containment walk that reports its own caps |
 | service | Delivery forecasting | `GET /api/plans/{pid}/forecast` — Monte-Carlo over the plan's **throughput** history (both "how long for N items" and "how many in N periods"), deterministic by seed, refusing below a minimum history rather than computing from noise. Correcting a claim this spec itself had wrong: a batch forecast needs throughput, not cycle time |
@@ -209,6 +209,27 @@ schedules (T-28e), role-tailored navigation (T-28f), saved views
 and the go-live runbook (T-28o). Three older rows (a workflow edit
 route, the PM-suite front-end routes, the prettier failures) were not
 re-checked and are dropped here rather than carried forward unverified.
+
+#### Known departures from this specification (audit of 22 December 2026)
+
+Each row is a rule the code does not keep today. The specification stands; the code is to be fixed, by the item named in
+[`tasks.md`](../tasks.md). Remove a row in the commit that fixes it. Evidence and places:
+[the audit](../docs/audits/2026-12-22.md). Security and privacy departures are not listed here (AU-160).
+
+| Rule | What happens today | Item |
+|---|---|---|
+| A gate decision is the one the person chose | The governance page sends translated words; an untouched, blank choice records `approved` | AU-124 |
+| Projects needing the drum at once are staggered | None is placed after a project that exceeds the drum | AU-125 |
+| With no uncertainty, a simulated finish equals the critical path's | Not when a task has no duration | AU-126 |
+| Work on an assignee's own calendar is placed on their days | Several bounds count plan days, giving false negative float | AU-127 |
+| Recorded benefit amounts add up | Two at the same moment lose one | AU-129 |
+| Board trends are the stored snapshots | Only the oldest, up to the limit | AU-130 |
+| A list says when it is cut | Several views apply a limit before their filter, in silence | AU-132 |
+| A notification is delivered once | Slow targets can outlast the lease, and it is sent again | AU-133 |
+| A dependency that makes a cycle is refused | Two requests at once can store one (reported, not reproduced) | AU-134 |
+| Nothing in an import is dropped in silence | Elapsed durations and long exceptions are | AU-151 |
+| Input that cannot be used answers `422` | Very large numbers in two imports answer `500` | AU-152 |
+| Every write is audited | Two are not (reported) | AU-159 |
 
 ### 14.3 Keeping this section honest
 

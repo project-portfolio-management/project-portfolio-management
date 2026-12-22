@@ -578,7 +578,7 @@ compliance is made anywhere.
   not see people sees roles and totals only; absent timesheets give `null` +
   `no_actuals`, not zero hours.
 
-- [x] **SC-8 (L) — Schedule-risk Monte Carlo.** **Landed 2026-10-04 (API).** Migration `…_000036_schedule_risk_inputs` (`tasks.duration_optimistic_days`/`duration_pessimistic_days`; `risks.task_pid`/`schedule_impact_days`/`schedule_probability_percent`); `src/schedule_risk.rs` (10 unit tests) + `GET /api/plans/{pid}/schedule-risk[?iterations&seed&distribution=triangular|pert&fallback_band_percent]`, `PUT …/tasks/{pid}/estimate`, `PUT …/risks/{pid}/schedule-impact` + a DB test. Each iteration draws whole business-day durations (triangular, or Beta-PERT weight 4), lets each register event strike with its probability, and **re-runs the full CPM analysis** (calendars, constraints and relationship types included). Output: **P10/P50/P80/P90 finish** (nearest rank), `cpm_finish_confidence_bp` (share finishing by the deterministic date), a **criticality index** per task (share of iterations with no float), a **sensitivity** correlation per task (null when either did not vary), a finish histogram. **Seeded** (default 1, echoed; SplitMix-scrambled xorshift64*): same seed ⇒ identical result (tested at unit and request level); with zero uncertainty **every percentile equals the CPM finish exactly** (tested, both distributions); percentiles are ordered; **iterations capped** (20 000; iterations × tasks ≤ 5 000 000) and refused, not truncated. **Assumptions echoed**, including `correlation: none` and the independence statement. A task with a likely duration but **no estimate uses the stated fallback** (± `fallback_band_percent`, default 20) and is marked `source=fallback` and listed — never treated as certain; an estimate not around the likely value is widened and flagged. A **risk event** needs a task, an impact and a probability and be open/mitigating; one missing a probability (or task, or impact, or closed, or on an unscheduled task) is **skipped and named with a reason**; risks with no schedule fields are only counted. **Deviations, stated plainly:** the register's 1–5 ordinal probability is **not** converted to a percent (that would be invented precision), so a schedule event needs its own `schedule_probability_percent`; a task's likely duration is its `duration_days`; durations are whole business days, so a sub-day spread rounds; correlation between tasks is not modelled (the response says the spread is therefore narrower than a correlated one); the simulation covers one plan's tasks (not the portfolio); events add business days to a task, they do not move a start. **Not built:** the risk histogram front-end (SC-11). Original spec: Optimistic / likely / pessimistic
+- [x] **SC-8 (L) — Schedule-risk Monte Carlo.** **Corrected 2026-12-22:** the claim below that no uncertainty gives the CPM finish is false when a task has no duration (AU-126). **Landed 2026-10-04 (API).** Migration `…_000036_schedule_risk_inputs` (`tasks.duration_optimistic_days`/`duration_pessimistic_days`; `risks.task_pid`/`schedule_impact_days`/`schedule_probability_percent`); `src/schedule_risk.rs` (10 unit tests) + `GET /api/plans/{pid}/schedule-risk[?iterations&seed&distribution=triangular|pert&fallback_band_percent]`, `PUT …/tasks/{pid}/estimate`, `PUT …/risks/{pid}/schedule-impact` + a DB test. Each iteration draws whole business-day durations (triangular, or Beta-PERT weight 4), lets each register event strike with its probability, and **re-runs the full CPM analysis** (calendars, constraints and relationship types included). Output: **P10/P50/P80/P90 finish** (nearest rank), `cpm_finish_confidence_bp` (share finishing by the deterministic date), a **criticality index** per task (share of iterations with no float), a **sensitivity** correlation per task (null when either did not vary), a finish histogram. **Seeded** (default 1, echoed; SplitMix-scrambled xorshift64*): same seed ⇒ identical result (tested at unit and request level); with zero uncertainty **every percentile equals the CPM finish exactly** (tested, both distributions); percentiles are ordered; **iterations capped** (20 000; iterations × tasks ≤ 5 000 000) and refused, not truncated. **Assumptions echoed**, including `correlation: none` and the independence statement. A task with a likely duration but **no estimate uses the stated fallback** (± `fallback_band_percent`, default 20) and is marked `source=fallback` and listed — never treated as certain; an estimate not around the likely value is widened and flagged. A **risk event** needs a task, an impact and a probability and be open/mitigating; one missing a probability (or task, or impact, or closed, or on an unscheduled task) is **skipped and named with a reason**; risks with no schedule fields are only counted. **Deviations, stated plainly:** the register's 1–5 ordinal probability is **not** converted to a percent (that would be invented precision), so a schedule event needs its own `schedule_probability_percent`; a task's likely duration is its `duration_days`; durations are whole business days, so a sub-day spread rounds; correlation between tasks is not modelled (the response says the spread is therefore narrower than a correlated one); the simulation covers one plan's tasks (not the portfolio); events add business days to a task, they do not move a start. **Not built:** the risk histogram front-end (SC-11). Original spec: Optimistic / likely / pessimistic
   duration per task (triangular or PERT; or a single estimate plus a per-plan
   uncertainty band, **labelled as such**), the existing **risk register** as
   discrete events (probability × schedule impact on a named task), a seeded
@@ -788,7 +788,7 @@ is `null` with a reason, never zero.
   commit made against a plan that changed since the preview is refused 409
   (ETag), not merged; masked fields stay masked in the preview.
 
-- [x] **PJ-10 (M) — MS Project interchange (MSPDI XML) — the T-28n codec.** **Landed 2026-10-03.** Migration `…_000027_task_external_ref` (`tasks.external_ref`, unique per plan). `src/mspdi.rs` (6 unit tests; parsed with `roxmltree`: **DTDs refused**, node cap, 5 MiB / 5000-task caps) and `POST /api/plans/{pid}/import/mspdi?dry_run=` (default **true**). **Id tables pinned (F-11):** dependency FF 0, FS 1, SF 2, SS 3; constraint ASAP 0 … FNLT 7 (an end-to-end test fails if FS and FF are swapped). Imports tasks, outline parents (subtasks), start, business-day duration (part business days **round up and say so**), milestones, constraints, deadlines, % complete → workflow state, dependencies with lag **or lead** (LinkLag is tenths of a minute), and the base calendar (only if the plan has none). **Idempotent:** UID → `external_ref=mspdi:<UID>`; a re-import updates in place, creates nothing, adds no duplicate dependencies, never changes status. **Nothing silently dropped:** the `unmapped` list names every inactive task, cross-project link, baseline, `alap`, resource, cost rate and unusable date with its reason. **A hard constraint (mso, mfo) obeys the same permission as setting one by hand** — without it the task imports *without* the constraint and the report says so (tested with real tokens). Summary tasks import without schedule fields so they cannot double-count in the critical path. **XML only; `.mpp` is refused with a message to export XML (owner, 2026-10-03).** **Deviations:** imports into an **existing plan** rather than creating one; **synchronous**, not a T-8 bulk job (no matching/review queue is needed for a new set of tasks — that stays a follow-up if matching to existing tasks is wanted); **resources are not matched to people** (names kept in the description, listed); baselines and cost rates not imported until SC-3 / PJ-2 exist; **no export** (the task text said import and export). **Not built:** MSPDI export, hammock tasks. **Follow-up 2026-10-20:** the export half is built: `GET /api/plans/{pid}/export/mspdi` (`src/controllers/mspdi_export.rs`, writer `mspdi::write`). Not carried: assignees and resources, status other than done, baselines, other relations, elapsed-time lags. Not verified against MS Project itself: the file is tested only by our own reader (a round trip), not opened in Microsoft Project or another tool. **Screen 2026-11-17 (NC-1 slice 10):** `/plans/[pid]/export` says what the file carries and links to the download.
+- [x] **PJ-10 (M) — MS Project interchange (MSPDI XML) — the T-28n codec.** **Corrected 2026-12-22:** "nothing silently dropped" is false for elapsed durations and long exceptions (AU-151). **Landed 2026-10-03.** Migration `…_000027_task_external_ref` (`tasks.external_ref`, unique per plan). `src/mspdi.rs` (6 unit tests; parsed with `roxmltree`: **DTDs refused**, node cap, 5 MiB / 5000-task caps) and `POST /api/plans/{pid}/import/mspdi?dry_run=` (default **true**). **Id tables pinned (F-11):** dependency FF 0, FS 1, SF 2, SS 3; constraint ASAP 0 … FNLT 7 (an end-to-end test fails if FS and FF are swapped). Imports tasks, outline parents (subtasks), start, business-day duration (part business days **round up and say so**), milestones, constraints, deadlines, % complete → workflow state, dependencies with lag **or lead** (LinkLag is tenths of a minute), and the base calendar (only if the plan has none). **Idempotent:** UID → `external_ref=mspdi:<UID>`; a re-import updates in place, creates nothing, adds no duplicate dependencies, never changes status. **Nothing silently dropped:** the `unmapped` list names every inactive task, cross-project link, baseline, `alap`, resource, cost rate and unusable date with its reason. **A hard constraint (mso, mfo) obeys the same permission as setting one by hand** — without it the task imports *without* the constraint and the report says so (tested with real tokens). Summary tasks import without schedule fields so they cannot double-count in the critical path. **XML only; `.mpp` is refused with a message to export XML (owner, 2026-10-03).** **Deviations:** imports into an **existing plan** rather than creating one; **synchronous**, not a T-8 bulk job (no matching/review queue is needed for a new set of tasks — that stays a follow-up if matching to existing tasks is wanted); **resources are not matched to people** (names kept in the description, listed); baselines and cost rates not imported until SC-3 / PJ-2 exist; **no export** (the task text said import and export). **Not built:** MSPDI export, hammock tasks. **Follow-up 2026-10-20:** the export half is built: `GET /api/plans/{pid}/export/mspdi` (`src/controllers/mspdi_export.rs`, writer `mspdi::write`). Not carried: assignees and resources, status other than done, baselines, other relations, elapsed-time lags. Not verified against MS Project itself: the file is tested only by our own reader (a round trip), not opened in Microsoft Project or another tool. **Screen 2026-11-17 (NC-1 slice 10):** `/plans/[pid]/export` says what the file carries and links to the download.
   Import (and export) tasks, WBS, outline levels, dependencies, constraints,
   calendars, resources, assignments, baselines and percent complete through the
   existing bulk machinery (T-8; review queue for ambiguous matches). **Id tables
@@ -1408,7 +1408,8 @@ printed with every result; durations in **business days**; missing inputs give
 
   **Built 2026-10-11.** `src/buffer_management.rs` (4 unit tests), `controllers/buffer_management.rs`, migration 64 (`buffer_plans`, `buffer_snapshots` append-only; `buffer_recovery_actions` closed once, never deleted; a pseudonymisation may blank `owner_ref`), inventory and subject rows, and a request test that also tries the database triggers. `POST`/`GET /api/plans/{pid}/buffer-plan` freezes the CC-3 chain and buffers as planned (no person stored); `GET …/buffer-management` reads every buffer against the live schedule (every task at its aggressive figure, levelled): chain completed (planned days of done tasks over the chain's planned days), forecast slip (forecast finish of the chain's last task less its planned finish, business days of the plan's calendar), consumption = slip over the buffer (below 0 recovery, above 100 overrun, true figure kept) and the zone from the fever chart's configurable lines, a point on a line taking the kinder zone (pinned in the unit tests); a red buffer raises an alert naming its chain and what it joins and sits in `red_without_open_recovery_action` until an open action is recorded; `POST …/buffer-management/snapshots` records the readings (history per snapshot, with a `buffer_red` audit entry per red buffer); `POST …/buffer-recovery-actions` and `PUT …/{aid}/status` (closes once, 409 after). **DP-7 is superseded:** a plan with a frozen buffer plan is read by the fever chart from it (`source: critical_chain`), others keep the declared-buffer stand-in. **Not done, stated:** an overrun shows only when someone records it (a duration, a start date or an aggressive figure), because progress is not measured; the alert is in the answer and the audit trail, not a notification; snapshots are taken by a person or caller, not on a schedule; a feeding buffer is matched to its chain by key (join task and first task), so a re-planned chain needs a new buffer plan; only feeding chains that could be sized are read; no screen (CC-6) (**screen 2026-10-11, CC-6:** `/plans/[pid]/buffers` shows each buffer's fever chart and alerts, records and closes recovery actions and takes snapshots).
 
-- [x] **CC-5 (L) — Drum, pipelining and capacity buffers.** A portfolio
+- [x] **CC-5 (L) — Drum, pipelining and capacity buffers.** **Corrected 2026-12-22:** projects after one that
+  exceeds the drum are not staggered (AU-125). A portfolio
   **drum** (named, or the most overloaded skill pool from DP-10, §55); a
   proposed **staggered start** for each project against the drum's capacity,
   with a **capacity buffer** between drum tasks of successive projects; EX-8
@@ -5316,3 +5317,112 @@ code as read.
 **Order:** AG-1 first (it lets writers delete shared records; it needs a decision per twin), then AG-20 (a demo on the
 production database), AG-11 before any mobile release, AG-2 to AG-6, then the rest. AG-17, AG-18 and AG-25 are the
 owner's.
+
+## Repository audit of 22 December 2026 (AU-124 to AU-160), assessed 2026-12-22
+
+Source: [`docs/audits/2026-12-22.md`](docs/audits/2026-12-22.md), written against `009e2128` (`v0.3.1`). It has the file, the line, the
+evidence and what was not checked for each item; this list has only what makes each one done. **Nothing is fixed.** Items marked
+*reported* were read once by one reviewer: write the failing test first, and close the item with the reason if it does not fail.
+Order and reasons: [`plan.md`](plan.md) §100. A fix is one commit with its spec edit, code and test.
+
+### First
+
+- [ ] **AU-160 (M, high; detail private) — Thirteen security, privacy and availability weaknesses.** Found by the audit and not
+  described in this public repository. They go through private reporting ([`SECURITY.md`](SECURITY.md)). **Acceptance:** the owner decides how they are
+  disclosed, and each has a private record, a failing test and a fix.
+- [ ] **AU-124 (S, UI, high) — The governance page sends translated words.** Twelve `<option>`s have no `value`. **Acceptance:** the
+  gate decision, budget category and benefit category are sent as the service's own codes in every language; an end-to-end test submits all
+  three in a language other than English; a test refuses an `<option>` with a translated label and no value; the upgrade notes say how to look
+  for gate reviews recorded as `approved` by mistake.
+- [ ] **AU-125 (S, service, high) — One over-asking project blocks the drum for all later ones.** **Acceptance:** a project is compared only
+  with the load on its own days; a test has a project over the drum in March and a small one in June, which keeps its dates.
+- [ ] **AU-126 (S, service, high) — Simulation schedules tasks that the critical path leaves out.** **Acceptance:** a task with no duration
+  stays unscheduled in every trial, in the schedule and joint simulations; with no uncertainty every percentile equals the critical path's
+  finish on a network that holds such a task.
+- [ ] **AU-127 (M, service, high) — Critical path mixes plan days with the assignee's days.** **Acceptance:** must-start-on,
+  finish-no-earlier-than, start-no-later-than and the start-to-start, finish-to-finish and start-to-finish links are placed on the assignee's
+  calendar, forward and backward; the audit's three cases are tests; the changelog says that floats change.
+- [ ] **AU-128 (S, Android, high) — Nobody can sign in below Android 13.** **Acceptance:** the redirect is read with a call that exists at
+  API 24; only a malformed redirect is treated as empty; Android lint covers the `api` and `auth` modules; one sign-in is run on an
+  emulator at API 32 or lower.
+- [ ] **AU-129 (S, service, high) — Two benefit amounts at once lose one.** **Acceptance:** the row is locked in the transaction; a test with
+  two writers ends at the sum.
+- [ ] **AU-130 (S, service, high) — Board trends show the oldest snapshots.** **Acceptance:** the newest are returned, in date order; a test
+  has more snapshots than the limit.
+- [ ] **AU-131 (S, operations, high) — The upgrade and rollback guides do not do what they say.** **Acceptance:** both build or name the
+  image they start; no old version is written as the example; the rollback is run once from the text, and the guide says so.
+
+### Service and database
+
+- [ ] **AU-132 (M) — A limit applied before the filter.** The standup digest, the milestone sweep and the exceptions list; the evidence
+  pack's CSV and the issue summary's note (reported). **Acceptance:** the filter is in the SQL, or the answer says it was cut; the sweep
+  reaches a new milestone behind 500 old ones; a census lists every query with a fixed limit and what it says when it stops.
+- [ ] **AU-133 (S) — A notification can be sent twice.** **Acceptance:** each delivery is claimed just before it is sent, in the sinks and in
+  e-mail; a test with slow targets and two senders delivers each once.
+- [ ] **AU-134 (M, reported in part) — Checks made before the transaction.** Dependencies and task relations (a cycle), note and control
+  action conversion, idea vote, conversion and dismissal, scenario commit and rollback, start control, cancelling a scheduled action, raising an
+  issue from a risk or task. **Acceptance:** each locks its row or puts the condition in the write; a test with two writers for the
+  dependency cycle, a conversion and the start limit; the about 50 candidates the audit did not read are read.
+- [ ] **AU-135 (S) — The audit table has no index but its key.** **Acceptance:** a migration adds indexes by record and by action and time,
+  chosen with `EXPLAIN` on a realistic table; the upgrade notes give the lock it takes; the auditor findings count in SQL and read no snapshot.
+- [ ] **AU-136 (M, reported) — Work that grows too fast.** Control coverage runs a query for each reading; a keyed import searches plans by
+  JSON fields for each row. **Acceptance:** the statement count of coverage does not grow with readings; the import's lookup uses an index.
+- [ ] **AU-137 (M) — The search index can stay partial.** **Acceptance:** an interrupted rebuild is finished at the next start; the runbook says
+  that the repair command needs the service stopped, or an administrator can rebuild it while it runs.
+- [ ] **AU-138 (M, reported) — Work marked done before it is done.** Status reminders, scheduled packs, the weekly digest, scheduled actions.
+  **Acceptance:** a failure at each step leaves the work to be tried again, a bounded number of times; a scheduled pack can never be issued
+  without its review.
+- [ ] **AU-139 (S) — Scenarios count deleted plans.** **Acceptance:** a deleted member is reported as missing and adds nothing.
+- [ ] **AU-151 (S) — Microsoft Project elapsed durations are read as working time.** **Acceptance:** the duration's format is read, checked against
+  Microsoft's schema, and converted or listed in the report; a cut exception is listed too.
+- [ ] **AU-152 (S, low) — Very large numbers panic.** Microsoft Project durations, minutes in a day, ledger totals. **Acceptance:** each answers `422`.
+- [ ] **AU-159 (S, low, reported) — Two writes leave no audit row**: deleting an onboarding template, rejecting a held import row.
+  **Acceptance:** both are audited in their transaction.
+
+### Web interface
+
+- [ ] **AU-140 (M) — A late answer replaces a newer choice.** Sprint notes, `/gantt`; funding and ledger (reported). **Acceptance:** each uses
+  `resource()` or drops late answers; a test answers out of order.
+- [ ] **AU-141 (S) — Faults on the governance, board and work pages.** **Acceptance:** recording an amount leaves the benefit's status alone;
+  "back" opens the plan; no currency shows a dash; typed text stays after a refused save; the work form shows what was saved.
+- [ ] **AU-142 (S) — "1 task would finish on a different day" when none would.** **Acceptance:** a test refuses a singular form without its number
+  where that language's singular covers more than 1. Beside AU-60.
+- [ ] **AU-143 (S) — Inputs with no name for a screen reader.** **Acceptance:** every input has a label; the accessibility audit runs with an
+  identifier row added.
+- [ ] **AU-144 (M) — Every visitor downloads the Welsh catalogue.** **Acceptance:** Welsh loads on demand like the others (the interface's spec changes
+  with it); page text is not registered twice; the size before and after is recorded.
+- [ ] **AU-145 (S, low, reported) — UTC "today", and English or raw codes on translated pages.** **Acceptance:** four pages use the deployment's day;
+  no page prints a stored code.
+
+### Mobile apps
+
+- [ ] **AU-146 (S, both) — Trying again after a time-out makes a second plan.** **Acceptance:** one `Idempotency-Key` for each form and body, kept
+  for the retry; a test in each app.
+- [ ] **AU-147 (S, Android) — A bad port or a faulty Keystore crashes the app.** **Acceptance:** the address check uses the parser that sends the
+  request; both failures show an error.
+- [ ] **AU-148 (S, iOS) — A cancelled request is shown as "could not be reached", and sign-out waits on the network.** **Acceptance:** a
+  cancelled load changes nothing on the screen; signing out hides the plans at once.
+- [ ] **AU-149 (M, Android, reported) — Rotating the phone loses the typed plan.** **Acceptance:** the form and the place in the app survive a
+  rotation in memory only (MA-8.8), with a test. MD-1 has the tablet part.
+- [ ] **AU-150 (S, low, reported) — Lists cut at 100 in silence, and small differences between the apps.** **Acceptance:** each list says when it is
+  cut; each difference is removed or its reason is in [`spec/mobile-apps.md`](spec/mobile-apps.md).
+
+### Continuous integration, coverage and documents
+
+- [ ] **AU-153 (S) — The public-identifier scan skips file names that are not ASCII** (2,500 of 6,936 files). **Acceptance:** every tracked file is read or
+  named as skipped; the self-test plants a file with such a name and runs in CI. RE-30 is not fully done until then.
+- [ ] **AU-154 (S, part owner) — Pull requests always show red.** **Acceptance:** the owner turns on the dependency graph, or the job goes; Svelte is
+  raised in both packages together; every cargo test job refuses a lock file that does not fit.
+- [ ] **AU-155 (M) — Gates with gaps.** **Acceptance:** the mutation check compares with the last commit that passed; a release needs a push run on
+  `main` and waits for the bill of materials; the unused-dependency and link checks read what they say; the tests of the local CI scripts run in CI.
+- [ ] **AU-156 (L, in slices; the gate waits for OQ-28) — Test coverage.** Service crate 97.44% of lines, web unit tests 28.49%, iOS package 39.7%, Android
+  not measured. **Acceptance, by slice:** (a) coverage is collected from Playwright and shown with the unit figure; (b) the iOS and Android
+  figures are measured in CI; (c) the service crate reaches 99%, starting with `bulk.rs`, `automation.rs`, `webhooks.rs`, `relay.rs`,
+  `scheduler.rs` and `reconcile_approvals.rs`; (d) the web modules under 99% get tests, starting with the session, sign-in and proxy code. A line
+  that runs without a check of its result does not count as done.
+- [ ] **AU-157 (S, documents) — Statements that are no longer true.** Done 2026-12-22 for `spec/10`, `spec/14`, `spec/mobile-apps.md` and the notes on SC-8,
+  PJ-10 and CC-5. **Left:** the web `AGENTS.md` (101 page routes; there are 140), `COVERAGE.md` on mutation testing, the 50.25% in `CHANGELOG.md` for 0.3.1
+  (CI measured 98.09% on the same commit; the cause is not known), `operations/release-evidence.md` for 0.3.1, `NEWS.md`, and
+  `spec/local-ci-cd.md`.
+- [ ] **AU-158 (S, owner decision, OQ-29) — The `v0.4.0` tag and release are older than `v0.1.0`.** **Acceptance:** the owner decides whether to mark or withdraw
+  them, and the guide follows.

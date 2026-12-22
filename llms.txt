@@ -164,6 +164,7 @@
 
 - [Tasks](tasks.md): LT-n work items derived from the research plan, with acceptance state
 - [Plan](plan.md): Research on Leantime and the ideas worth adopting
+- [Repository audit, 22 December 2026](docs/audits/2026-12-22.md): Defects, risks and test coverage of all five projects at v0.3.1, with advice; the work is AU-124 to AU-160 in tasks.md
 
 ## READMEs and changelogs
 

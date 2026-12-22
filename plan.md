@@ -2157,3 +2157,39 @@ rather than a settled recommendation. Nothing else is withdrawn.
 licence notice. Nothing was run. The gaps come from reading `roadmap_publish.rs`, `public_reader.rs`, the editor page
 `/plans/[pid]/roadmap` and its English strings. "Public at once" follows from the reader reading the stored rows
 (FR-16e22) and the editor's default; no test demonstrates it yet. RE-36's first test does.
+
+## 100. The repository audit of 22 December 2026
+
+**What it is.** An audit of all five projects at `v0.3.1`, in [`docs/audits/2026-12-22.md`](docs/audits/2026-12-22.md). Its findings are AU-124 to AU-160 in
+[`tasks.md`](tasks.md). This section says only what order to take them in, and why.
+
+**What it shows.** The checks that exist are green, and the service's tests run 98% of its lines. The defects are in what no check asks:
+
+1. **Two writers at once** (AU-129, AU-134). Earlier audits fixed single cases, and the same mistake is found again each time.
+2. **More rows than a limit** (AU-130, AU-132). Tests use few rows, so a list that drops the newest or the oldest passes.
+3. **A language other than English** (AU-124, AU-142). Every catalogue is complete, but no test submits a form in one.
+4. **Two calendars, or a missing value, in one calculation** (AU-126, AU-127).
+5. **The platform's lower bound** (AU-128). Tests run on the newest Android only.
+
+**Advice, in order.**
+
+| Step | Items | Why here |
+| --- | --- | --- |
+| 1 | AU-160, AU-124 | Withheld weaknesses, and a form that may have recorded decisions nobody made |
+| 2 | AU-129, AU-130, AU-131, AU-125, AU-126 | Small, wrong today, and each can go in a patch release |
+| 3 | AU-127 | The same release if it is ready; it changes published floats, so it needs its own note |
+| 4 | AU-128, AU-146, AU-147, AU-148 | Before any mobile release; none is urgent until then |
+| 5 | AU-153, AU-154, AU-155 | Small, and they make the other checks trustworthy |
+| 6 | AU-134 and AU-132, each as one class | List every case, fix them together, and add a census so the class cannot return |
+| 7 | AU-133, AU-135 to AU-141, AU-143, AU-151 | One at a time, in any order |
+| 8 | AU-156 in slices, then the rest | A floor for each crate first, so that coverage cannot fall |
+
+**Coverage.** 99% of lines is a fair aim for the service crate, which needs about 1,200 more covered lines. It is not a fair aim for the
+web interface's unit tests, whose pages are tested in a browser: collect that coverage before judging it. The number must not become the goal: the simulation
+defect is in a file at 99.5%.
+
+**Owner questions.** OQ-28 (is 99% a gate, a floor or an aim?) and OQ-29 (the `v0.4.0` tag), both in
+[spec/16](spec/16-open-questions.md); how the withheld items are disclosed (AU-160); and the dependency graph setting (AU-154).
+
+**Evidence limits.** Three schedule defects and two overflows were reproduced with tests in a scratch copy. The rest was read. No service, browser,
+device or restore was run. No person has reviewed the findings.

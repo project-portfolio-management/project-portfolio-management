@@ -74,8 +74,8 @@ migration that holds locks lengthens it. Plan a window.
 Check the result:
 
 ```sh
-podman compose run --rm api /app/project-portfolio-management db status   # all migrations applied
-podman compose logs --tail=50 api                                                # no errors and no `refusing to start`
+podman compose run --rm --no-deps api /app/project-portfolio-management db status   # all migrations applied
+podman compose logs --tail=50 api                                                  # no errors and no `refusing to start`
 ```
 
 Then smoke-test as a real user: sign in, open the portfolio, open a plan, open a
@@ -373,7 +373,7 @@ The copy happens once: when `_sqlx_migrations` already exists it is the history,
 Check the result:
 
 ```sh
-podman compose run --rm api /app/project-portfolio-management db status       # every migration Applied
+podman compose run --rm --no-deps api /app/project-portfolio-management db status       # every migration Applied
 psql "$DB_URL" -Atc "select count(*), count(*) filter (where execution_time = 0) from _sqlx_migrations"
 ```
 
@@ -414,9 +414,11 @@ Anything written after the backup is lost on a restore; export it first if it ma
 ## Running a migration by hand
 
 ```sh
-podman compose run --rm api /app/project-portfolio-management db status    # what is applied
-podman compose run --rm migrate                                                    # apply all pending
+podman compose run --rm --no-deps api /app/project-portfolio-management db status    # what is applied; changes nothing
+podman compose run --rm migrate                                                       # apply all pending
 ```
+
+`--no-deps` matters: `api` depends on the `migrate` job, so without it the first command would apply them too.
 
 If a migration fails, its transaction rolls back, so the
 database is left at the last good version (each migration is its own transaction); read the error, fix the cause (for

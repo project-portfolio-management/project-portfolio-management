@@ -75,7 +75,8 @@ Send `Authorization: Bearer <token>` unless the service is in the sign-in-off de
 
 Start at `operations/runbook.md` (symptom list) and these probes: `GET /_health/ready` (`503` means the database, queue or
 cache failed), `<service> doctor --config` (configuration as resolved), `<service> db status` (migrations).
-`<service>` is `podman compose run --rm api /app/project-portfolio-management`.
+`<service>` is `podman compose run --rm --no-deps api /app/project-portfolio-management`; without `--no-deps` Compose applies the
+pending migrations first, even for a command that only looks.
 
 - Will not start: no verification keys, or `production` with sign-in off. Say which, and show the log line.
 - `401` everywhere: the token issuer or keys do not match the service's configuration.

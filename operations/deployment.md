@@ -107,11 +107,15 @@ unless shown). `compose.yaml` sets the essentials; the rest have defaults.
 | Scheduled jobs | `SCHEDULED_JOBS` (with `SCHEDULER_MINUTES`) | off unless set. A comma-separated list of `tolerance_escalations`, `exception_breaches`, `retention_purge`, `threshold_sweep`, `exceptions_digest`: the service runs them itself instead of a cron, once across replicas (an advisory lock and a `scheduled_job_runs` row), each audited and counted in `scheduled_job_runs_total`. `retention_purge` is a dry run unless `SCHEDULED_RETENTION_APPLY=true`. Do not also schedule the same job externally unless you want it twice. The digest's recipients are `DIGEST_RECIPIENTS` |
 | Background loops | `SCHEDULER_MINUTES`, `SNAPSHOT_HOURS`, `FLOW_METRICS_SECS`, `SINKS_TICK_SECS` | each is off unless set (sinks tick on by default; `0` turns it off) |
 
-A `task` row is a command of the service binary: in the image, `podman compose run --rm api
+A `task` row is a command of the service binary: in the image, `podman compose run --rm --no-deps api
 /app/project-portfolio-management task retention_purge`; from source, `cargo run -- task retention_purge`.
 
-`podman compose run --rm api /app/project-portfolio-management doctor --config`
+`podman compose run --rm --no-deps api /app/project-portfolio-management doctor --config`
 prints the configuration the service resolved, and `… doctor -e production` checks it.
+
+**Always give `--no-deps` here.** Without it Compose runs the `migrate` job first, so a command that only looks changes the
+database. It also means that Compose starts nothing else: a command that reads the database needs the stack running
+(`podman compose up -d --wait postgres redis` starts only these two). To apply the migrations, name the job: `podman compose run --rm migrate`.
 
 **The UI's two local-development settings are never set in a deployment.** `PPM_ENV=local` with `PPM_LOCAL_HTTP_COOKIES=true`
 lets a Safari developer sign in over `http://localhost` by dropping `Secure` and the `__Host-` prefix from the UI's cookies

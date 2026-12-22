@@ -18,7 +18,8 @@ For the person on call. Start with the quick reference, then find the symptom.
 | Configuration as resolved | `<service> doctor --config` |
 | Migration state | `<service> db status` |
 
-`<service>` is `podman compose run --rm api /app/project-portfolio-management`.
+`<service>` is `podman compose run --rm --no-deps api /app/project-portfolio-management`. Keep `--no-deps`: without it Compose
+applies every pending migration before the command runs, even one that only looks. It starts nothing else either, so the database must be up.
 
 ## Symptoms
 

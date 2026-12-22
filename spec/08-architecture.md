@@ -128,6 +128,8 @@ publish and webhook deliveries up to 12 (AG-6). In production, a `DB_URL` that l
 `verify-ca` or `verify-full`, or the service refuses to start. `compose.yaml` runs in production, so its PostgreSQL
 offers TLS (`ci/postgres-tls`: a self-signed certificate made on first start, TLS 1.3 only) and the API connects with
 `sslmode=require`, encrypted but with the certificate unchecked. A database outside the stack should use `verify-full`.
+`compose.yaml` builds the service's image from the checkout under one local name, unless `PPM_SERVICE_IMAGE` names a published one, so
+an upgrade or a rollback must build or name the version it starts (`scripts/check-runbook-commands.py` holds the guides to that).
 
 ### 8.3b The database: plain sqlx
 

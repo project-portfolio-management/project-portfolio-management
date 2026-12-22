@@ -6,6 +6,12 @@
   with that tag in the registry; the release notes come from
   [`CHANGELOG.md`](../project-portfolio-management-service-with-rust/CHANGELOG.md).
   Deploy a **tag**, never `latest`, so a rollback is "deploy the previous tag".
+  Take the tag from the changelog, not the highest number: `v0.4.0` (18 October 2026) is older than `v0.1.0`, as the numbering started again.
+- In the Compose stack the image comes from one of two places. **By default it is built from the checkout**, and it always has the same
+  local name, so `git checkout` alone changes nothing: `podman compose build` must follow it. **Or it is a published one:** set
+  `PPM_SERVICE_IMAGE=ghcr.io/project-portfolio-management/project-portfolio-management:X.Y.Z` in `.env` (no `v` in the image's tag) and
+  run `podman compose pull api` where the steps below build. The database's and the interface's images are always built. Versions up to
+  0.3.1 do not read `PPM_SERVICE_IMAGE`: build those.
 - The database schema is changed only by **migrations compiled into the binary**: SQL files, run by sqlx, which
   records each one in `_sqlx_migrations` with a checksum of its file (before the release that moved to sqlx,
   `sea-orm-migration` recorded them in `seaql_migrations`; see
@@ -61,11 +67,12 @@
 ## Upgrade (Compose)
 
 ```sh
-git fetch --tags && git checkout v0.4.0          # or pull the image tag you deploy
-podman compose pull                              # or: podman compose build
+git fetch --tags && git checkout vX.Y.Z          # the version you chose
+podman compose build                             # build it; with the interface: podman compose --profile ui build
 podman compose run --rm migrate                  # apply the new migrations, then it exits
-podman compose up -d --wait api                  # start the new version
+podman compose up -d --wait api                  # start the new version; with the interface: --profile ui up -d --wait
 curl -fsS http://localhost:1241/_health/ready
+podman compose exec api /app/project-portfolio-management version   # the version you chose
 ```
 
 There is a short outage while the old container stops and the new one starts; a
@@ -393,16 +400,21 @@ reason), and rolls back the others with their frozen down files; it still runs o
 
 ## Roll back
 
-Go back to the previous **image tag** and, if the new version applied
+Go back to the previous version and, if the new version applied
 migrations, **restore the backup you took before the upgrade**:
 
 ```sh
 podman compose stop api
-# restore the pre-upgrade backup into the database (see backup-and-restore.md),
-# including the artifact store if files were uploaded since
-git checkout v0.3.0                              # the previous tag
+# Restore the pre-upgrade backup now (backup-and-restore.md, "Restore"), all but the step that starts the service.
+# Do it before the checkout: it needs this version's scripts/restore.sh.
+git checkout vX.Y.Z                              # the version you ran before
+podman compose build                             # build it again: the local image is still the new version
 podman compose up -d --wait api
+podman compose exec api /app/project-portfolio-management version   # the version you ran before
 ```
+
+Without the build (or, with `PPM_SERVICE_IMAGE`, the earlier version's name in it), the new version starts again and migrates the restored
+database again.
 
 If the upgrade applied **no** migration (the changelog says so, and
 `db status` showed nothing new), you can redeploy the previous tag without a restore. The release that moved to

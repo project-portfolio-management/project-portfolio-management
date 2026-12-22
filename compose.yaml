@@ -103,6 +103,10 @@ x-api-environment: &api-environment
   SMTP_PASSWORD: ${SMTP_PASSWORD:-}
   PROJECT_PORTFOLIO_MANAGEMENT_EMAIL_FROM: ${EMAIL_FROM:-}
 
+# The service's image: built from this checkout, unless PPM_SERVICE_IMAGE names a published one (then `podman compose pull api`
+# and no `--build`: operations/upgrade-and-migration.md). A local build always has the same name, so check out AND build to change version.
+x-api-image: &api-image ${PPM_SERVICE_IMAGE:-project-portfolio-management-service:local}
+
 x-api-build: &api-build
   context: .
   dockerfile: project-portfolio-management-service-with-rust/Dockerfile
@@ -167,7 +171,7 @@ services:
   # (Production never migrates on start, on purpose.)
   migrate:
     build: *api-build
-    image: project-portfolio-management-service:local
+    image: *api-image
     command: ["/app/project-portfolio-management", "db", "migrate"]
     environment: *api-environment
     depends_on:
@@ -179,7 +183,7 @@ services:
 
   api:
     build: *api-build
-    image: project-portfolio-management-service:local
+    image: *api-image
     environment:
       <<: *api-environment
       PROJECT_PORTFOLIO_MANAGEMENT_REQUIRE_AUTH: "true"
@@ -273,7 +277,7 @@ services:
   migrate-demo:
     profiles: ["demo"]
     build: *api-build
-    image: project-portfolio-management-service:local
+    image: *api-image
     command: ["/app/project-portfolio-management", "db", "migrate"]
     environment: &demo-environment
       <<: *api-environment
@@ -299,7 +303,7 @@ services:
   api-demo:
     profiles: ["demo"]
     build: *api-build
-    image: project-portfolio-management-service:local
+    image: *api-image
     environment:
       <<: *demo-environment
       # Login is ON. The API trusts one PUBLISHED test key (its private half is in the UI's demonstration code and
@@ -366,7 +370,7 @@ services:
   api-dev-insecure:
     profiles: ["dev-insecure"]
     build: *api-build
-    image: project-portfolio-management-service:local
+    image: *api-image
     environment:
       <<: *api-environment
       APP_ENV: container-dev

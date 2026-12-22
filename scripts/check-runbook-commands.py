@@ -1,9 +1,15 @@
 #!/usr/bin/env python3
-"""Fail if a document runs a command in the `api` container of the Compose stack without `--no-deps` (AU-184).
+"""Fail if a guide's Compose commands do something else than they say.
+
+1. A command in the `api` container of the Compose stack without `--no-deps` (AU-184).
 
 `api` depends on the one-shot `migrate` job, so `podman compose run --rm api ...` applies every pending migration before the
 command itself starts, even when the command only looks (`db status`, `doctor`, a dry run). With `--no-deps` it does not. Where the
 migrations are wanted, a document says so by name: `podman compose run --rm migrate`.
+
+2. A code block that checks out a version and starts the stack without building or pulling in between (AU-131). A local image has the
+same name for every version, so the one that starts would be the one that was there. The version is written `vX.Y.Z`: a real number goes
+out of date, and is then copied over a newer database.
 
     python3 scripts/check-runbook-commands.py              # check every document in the repository
     python3 scripts/check-runbook-commands.py --self-test  # plant such a command and see it found
@@ -26,6 +32,26 @@ def problems(text: str) -> list[int]:
     return [text.count("\n", 0, m.start()) + 1 for m in RUN.finditer(text) if "--no-deps" not in m.group(1).split()]
 
 
+BLOCK = re.compile(r"^```sh\n(.*?)^```", re.M | re.S)
+CHECKOUT = re.compile(r"\bgit checkout v(\S+)")
+
+
+def checkout_problems(text: str) -> list[tuple[int, str]]:
+    """The line numbers of the version checkouts that lead to the wrong version, each with what is wrong."""
+    found = []
+    for block in BLOCK.finditer(text):
+        for m in CHECKOUT.finditer(block.group(1)):
+            line = text.count("\n", 0, block.start(1) + m.start()) + 1
+            if m.group(1) != "X.Y.Z":
+                found.append((line, f"names v{m.group(1)}: write vX.Y.Z"))
+            after = "\n".join(l.split("#")[0] for l in block.group(1)[m.end():].split("\n"))
+            start = re.search(r"\bcompose\s[^\n]*\b(?:up|run)\b", after)
+            fresh = re.search(r"\bcompose\s[^\n]*(?:\b(?:build|pull)\b|--build\b)", after)
+            if start and (not fresh or fresh.start() > start.start()):
+                found.append((line, "starts the stack without building or pulling the version checked out"))
+    return found
+
+
 def self_test() -> int:
     for bad in (
         "podman compose run --rm api /app/x db status",
@@ -42,7 +68,14 @@ def self_test() -> int:
     ):
         assert problems(good) == [], f"wrongly found: {good!r}"
     assert problems("one\ntwo\npodman compose run --rm api x") == [3], "the line number is wrong"
-    print("self-test: ok (planted commands without --no-deps and they were found)")
+    plant = "```sh\ngit checkout {}\n{}podman compose up -d --wait api\n```\n"
+    assert checkout_problems(plant.format("vX.Y.Z", "podman compose build\n")) == [], "a build was not seen"
+    assert checkout_problems(plant.format("vX.Y.Z", "")) == [
+        (2, "starts the stack without building or pulling the version checked out")
+    ], "a start without a build was not found"
+    assert len(checkout_problems(plant.format("vX.Y.Z", "# podman compose build\n"))) == 1, "a comment was taken for a build"
+    assert checkout_problems(plant.format("v1.2.3", "podman compose build\n")) == [(2, "names v1.2.3: write vX.Y.Z")]
+    print("self-test: ok (planted commands without --no-deps, and checkouts without a build, and they were found)")
     return 0
 
 
@@ -54,12 +87,16 @@ def main() -> int:
     for name in filter(None, listed.split("\0")):
         if HISTORY.search(name) or not (ROOT / name).is_file():
             continue
-        for line in problems((ROOT / name).read_text(encoding="utf-8")):
+        text = (ROOT / name).read_text(encoding="utf-8")
+        for line in problems(text):
             print(f"{name}:{line}: `compose run` of the api service without --no-deps applies the migrations first")
+            bad += 1
+        for line, what in checkout_problems(text):
+            print(f"{name}:{line}: {what}")
             bad += 1
     if bad:
         return 1
-    print("no document runs the migrations by looking")
+    print("no document runs the migrations by looking, or starts another version than it checks out")
     return 0
 
 

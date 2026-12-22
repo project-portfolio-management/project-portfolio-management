@@ -7,8 +7,8 @@ is what the root [`compose.yaml`](../compose.yaml) runs. Read
 
 ## Prerequisites
 
-- Podman with the Compose plugin, a registry the host can pull from
-  (or build the image yourself: `podman compose build`).
+- Podman with the Compose plugin. The image is built from the checkout (`podman compose build`), or, with `PPM_SERVICE_IMAGE` set to a
+  published image, pulled from a registry ([how versions work](upgrade-and-migration.md#how-versions-and-migrations-work)).
 - A **token issuer**: login is enforced, so the API must be able to verify the
   bearer tokens your identity provider issues (PASETO keys from your
   authentication service, any OpenID Connect provider through `OIDC_ISSUER`, or a Keycloak realm; see

@@ -54,6 +54,7 @@
   } from "#lib/escalation-view.js";
   import { dimensionLabel } from "#lib/tolerance-view.js";
   import { formatInteger } from "#lib/locale-format.js";
+  import { numberIn, type NumberBox } from "#lib/number-box.js";
 
   /** The records read for an opened escalation: `null` is "none yet"; `failed` when a read did not work. */
   interface Records {
@@ -75,7 +76,7 @@
   let description = $state("");
   let reason = $state(page.url.searchParams.get("reason") ?? "other");
   let dimension = $state(page.url.searchParams.get("dimension") ?? "");
-  let level = $state("");
+  let level = $state<NumberBox>(null);
   let to = $state("");
   let owner = $state("");
   let respondBy = $state("");
@@ -145,14 +146,16 @@
     if (description.trim()) body.description = description.trim();
     if (reason === "tolerance") body.tolerance_dimension = dimension;
     if (reason === "risk" && riskPid) body.risk_pid = riskPid;
-    if (level.trim()) body.level = Number(level);
+    const wanted = numberIn(level);
+    if (wanted !== null) body.level = wanted;
     if (to.trim()) body.escalated_to = to.trim();
     if (owner.trim()) body.owner_ref = owner.trim();
     if (respondBy) body.respond_by = respondBy;
     try {
       await ppm.raiseEscalation(pid, body);
       notice = t("p.escalations.raised", { title: title.trim() });
-      title = description = level = to = owner = respondBy = riskPid = "";
+      title = description = to = owner = respondBy = riskPid = "";
+      level = null;
       await load();
     } catch (err) {
       notice = message(err);

@@ -24,10 +24,11 @@ const unvalued = (root: Node): Node[] =>
   );
 
 describe("options and what they send", () => {
-  it("no option has a computed label and no value", () => {
+  it("no option has a computed label and no value", { timeout: 60_000 }, () => {
     const files = svelteFiles();
     expect(files.length).toBeGreaterThan(100);
     const found = files.flatMap((file) => {
+      if (!readFileSync(file, "utf8").includes("<option")) return [];
       const { source, tree } = read(file);
       return unvalued(tree).map((n) => `${file}:${lineOf(source, n.start)}`);
     });

@@ -12,6 +12,7 @@
   import DataTable from "#lib/components/DataTable.svelte";
   import type { DataGridCellContext, DataGridColumn } from "@lilydesignsystem/svelte-data-grid";
   import { t, localeHref, tn } from "#lib/i18n.svelte.js";
+  import { numberOrLeftOut, type NumberBox } from "#lib/number-box.js";
   import { formatDate, formatPercentValue } from "#lib/locale-format.js";
   import { onMount } from "svelte";
   import { page } from "$app/state";
@@ -30,12 +31,12 @@
   const ppm = PpmClient.withFetch();
   const pid = $derived(page.params.pid ?? "");
   let ranOn = $state("");
-  let iterations = $state(2000);
-  let seed = $state(1);
+  let iterations = $state<NumberBox>(2000);
+  let seed = $state<NumberBox>(1);
   let distribution = $state<"triangular" | "pert">("triangular");
-  let band = $state(20);
+  let band = $state<NumberBox>(20);
   const loaded = resource<ScheduleRisk>(async () => {
-    const answer = await ppm.scheduleRisk(pid, { iterations, seed, distribution, fallbackBandPercent: band });
+    const answer = await ppm.scheduleRisk(pid, { iterations: numberOrLeftOut(iterations), seed: numberOrLeftOut(seed), distribution, fallbackBandPercent: numberOrLeftOut(band) });
     ranOn = new Date().toISOString().slice(0, 10);
     return answer;
   }, "p.plans.pid.schedule_risk.could_not_run_the_simulation");

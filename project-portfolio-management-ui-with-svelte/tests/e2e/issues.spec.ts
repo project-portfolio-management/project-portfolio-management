@@ -97,6 +97,24 @@ test.describe("issues register (IR-2)", () => {
     expect((await request).url()).toContain("severity=critical");
   });
 
+  test("an emptied age filter is left out of the request (AU-163)", async ({
+    page,
+  }) => {
+    await page.goto("/en-001/issues");
+    await expect(page.locator("tbody tr")).toHaveCount(2);
+    const age = page.locator('.filter input[type="number"]');
+    const next = () =>
+      page.waitForRequest((r) => r.url().includes("/api/issues"));
+    let request = next();
+    await age.fill("7");
+    await age.blur();
+    expect((await request).url()).toContain("min_age_days=7");
+    request = next();
+    await age.fill("");
+    await age.blur();
+    expect((await request).url()).not.toContain("min_age_days");
+  });
+
   test("passes the accessibility audit", async ({ page }) => {
     const { default: AxeBuilder } = await import("@axe-core/playwright");
     await page.goto("/en-001/issues", { waitUntil: "networkidle" });

@@ -17,6 +17,14 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 - Not done: gate reviews already recorded this way are not found or changed. In English the labels are still the bare codes, such as
   `approved_with_conditions`.
 
+### Fixed — an emptied number box is sent as nothing, and a 0 as 0 (AU-163, 2026-12-22)
+
+- On the critical path page an emptied duration or estimate was saved as 0 days, which made the task a milestone. A plan's escalation could not be
+  raised once a level had been typed. The emptied age filter on the issues page, the emptied near-critical days, and an emptied seed or band on
+  the four risk simulations sent the word `null`. An OKR check-in at 0% confidence was saved as not given. All read their boxes through one
+  helper now. The days before a scheduled action, on the automations page, can no longer be left empty, which sent 0.
+- Not done: durations already saved as 0 this way are not found or changed.
+
 ## [0.3.1] - 2026-12-20
 
 ### Changed — release metadata and dependency pins (2026-12-20)

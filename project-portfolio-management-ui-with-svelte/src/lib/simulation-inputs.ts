@@ -228,8 +228,8 @@ export function rangeMinor(
 
 /** Problems with a task's optimistic / pessimistic business days against its likely duration. */
 export function taskEstimateProblems(
-  optimistic: string,
-  pessimistic: string,
+  optimistic: FieldValue,
+  pessimistic: FieldValue,
   likely: number | null,
 ): string[] {
   const out: string[] = [];

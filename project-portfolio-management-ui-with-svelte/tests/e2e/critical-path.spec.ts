@@ -152,6 +152,35 @@ test.describe("critical path", () => {
     await expect(page.getByTestId("moved")).toContainText("Build");
   });
 
+  // AU-163: an emptied number box holds nothing, not 0 days, which would make the task a milestone.
+  test("a duration that is emptied is cleared, and a 0 is kept", async ({
+    page,
+  }) => {
+    const puts = await stub(page);
+    await page.goto(`/en-001/plans/${PID}/critical-path`);
+    await page
+      .getByRole("button", { name: /Design/ })
+      .first()
+      .click();
+    const duration = page.getByLabel(/^Duration/);
+    await expect(duration).toHaveValue("5");
+    await duration.fill("");
+    await page.getByRole("button", { name: "Save schedule" }).click();
+    const path = `/api/plans/${PID}/tasks/c1/schedule`;
+    await expect
+      .poll(() => puts[path])
+      .toMatchObject({ start_date: "2026-10-05", duration_days: null });
+    await duration.fill("0");
+    await page.getByRole("button", { name: "Save schedule" }).click();
+    await expect.poll(() => puts[path]).toMatchObject({ duration_days: 0 });
+    await page.getByLabel(/^Optimistic/).fill("4");
+    await page.getByLabel(/^Optimistic/).fill("");
+    await page.getByRole("button", { name: "Save range" }).click();
+    await expect
+      .poll(() => puts[`/api/plans/${PID}/tasks/c1/estimate`])
+      .toEqual({ optimistic_days: null, pessimistic_days: null });
+  });
+
   test("a hard constraint will not save without its date and a reason", async ({
     page,
   }) => {

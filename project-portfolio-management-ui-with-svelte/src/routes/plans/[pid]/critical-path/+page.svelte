@@ -11,6 +11,7 @@
 -->
 <script lang="ts">
   import { errorText } from "#lib/error-text.js";
+  import { numberIn, numberOrLeftOut, type NumberBox } from "#lib/number-box.js";
   import { taskEstimateProblems, taskRangeText } from "#lib/simulation-inputs.js";
   import { t, localeHref } from "#lib/i18n.svelte.js";
   import { formatDate } from "#lib/locale-format.js";
@@ -43,7 +44,7 @@
   let onlyCritical = $state(false);
   let error = $state<string | null>(null);
   let view = $state<"gantt" | "network" | "table">("gantt");
-  let near = $state(5);
+  let near = $state<NumberBox>(5);
   let selected = $state<string | null>(null);
   let result = $state<ScheduleMoved | null>(null);
   let saving = $state(false);
@@ -57,9 +58,9 @@
 
   // The editor's fields (an absent field clears it, so the form is always complete).
   let start = $state("");
-  let duration = $state("");
-  let optimistic = $state("");
-  let pessimistic = $state("");
+  let duration = $state<NumberBox>(null);
+  let optimistic = $state<NumberBox>(null);
+  let pessimistic = $state<NumberBox>(null);
   let estimateProblem = $state<string[]>([]);
   let estimateSaved = $state(false);
   let ckind = $state("");
@@ -92,7 +93,7 @@
 
   async function load() {
     try {
-      cpm = await ppm.planCpm(pid, near, onlyCritical ? "critical" : undefined);
+      cpm = await ppm.planCpm(pid, numberOrLeftOut(near), onlyCritical ? "critical" : undefined);
       error = null;
       tooLarge = false;
       await loadBaselines();
@@ -130,9 +131,9 @@
     result = null;
     const n = cpm?.nodes.find((x) => x.pid === p);
     start = n?.planned_start ?? "";
-    duration = n?.duration_days === null || n?.duration_days === undefined ? "" : String(n.duration_days);
-    optimistic = n?.duration_optimistic_days === null || n?.duration_optimistic_days === undefined ? "" : String(n.duration_optimistic_days);
-    pessimistic = n?.duration_pessimistic_days === null || n?.duration_pessimistic_days === undefined ? "" : String(n.duration_pessimistic_days);
+    duration = n?.duration_days;
+    optimistic = n?.duration_optimistic_days;
+    pessimistic = n?.duration_pessimistic_days;
     estimateProblem = [];
     estimateSaved = false;
     ckind = n?.constraint ?? "";
@@ -151,8 +152,8 @@
     if (estimateProblem.length > 0) return;
     try {
       await ppm.setTaskEstimate(pid, selected, {
-        optimistic_days: optimistic === "" ? null : Number(optimistic),
-        pessimistic_days: pessimistic === "" ? null : Number(pessimistic),
+        optimistic_days: numberIn(optimistic),
+        pessimistic_days: numberIn(pessimistic),
       });
       estimateSaved = true;
       await load();
@@ -169,7 +170,7 @@
     try {
       result = await ppm.setTaskSchedule(pid, selected, {
         start_date: start || null,
-        duration_days: duration === "" ? null : Number(duration),
+        duration_days: numberIn(duration),
         constraint_kind: ckind || null,
         constraint_date: ckind ? cdate || null : null,
         deadline: deadline || null,

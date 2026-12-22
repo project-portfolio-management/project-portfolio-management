@@ -39,6 +39,37 @@ const esc = (over: Record<string, unknown>) => ({
   ...over,
 });
 
+// AU-163: the level box holds a number once typed in, and nothing once emptied; the form took it for text and stopped.
+test("an escalation is raised at the level typed, and at none once it is emptied", async ({
+  page,
+}) => {
+  const sent: unknown[] = [];
+  await page.route(`**/api/plans/${PID}/escalations`, async (r) => {
+    if (r.request().method() === "POST") {
+      sent.push(r.request().postDataJSON());
+      return r.fulfill({ json: esc({}) });
+    }
+    return r.fulfill({ json: { plan_pid: PID, escalations: [] } });
+  });
+  await page.goto(`/en-001/plans/${PID}/escalations`);
+  const raise = page.getByRole("button", { name: "Raise it" });
+  await page.getByLabel("Title").fill("Needs the sponsor");
+  await page.getByLabel(/^Level/).fill("2");
+  await raise.click();
+  await expect.poll(() => sent.length).toBe(1);
+  await expect(page.getByLabel("Title")).toHaveValue("");
+  await expect(page.getByLabel(/^Level/)).toHaveValue("");
+  await page.getByLabel("Title").fill("Needs an answer");
+  await page.getByLabel(/^Level/).fill("3");
+  await page.getByLabel(/^Level/).fill("");
+  await raise.click();
+  await expect.poll(() => sent.length).toBe(2);
+  expect(sent).toEqual([
+    { title: "Needs the sponsor", reason_kind: "other", level: 2 },
+    { title: "Needs an answer", reason_kind: "other" },
+  ]);
+});
+
 test("an escalation is raised, taken up a level and resolved", async ({
   page,
 }) => {

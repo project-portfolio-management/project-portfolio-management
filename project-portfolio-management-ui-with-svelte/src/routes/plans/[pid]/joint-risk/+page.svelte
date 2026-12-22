@@ -12,6 +12,7 @@
   import DataTable from "#lib/components/DataTable.svelte";
   import type { DataGridCellContext, DataGridColumn } from "@lilydesignsystem/svelte-data-grid";
   import { t, localeHref, tn } from "#lib/i18n.svelte.js";
+  import { numberOrLeftOut, type NumberBox } from "#lib/number-box.js";
   import { formatDate } from "#lib/locale-format.js";
   import { currencyCode } from "#lib/money.js";
   import { minorFromMajor } from "#lib/work-view.js";
@@ -33,10 +34,10 @@
 
   const ppm = PpmClient.withFetch();
   const pid = $derived(page.params.pid ?? "");
-  let iterations = $state(2000);
-  let seed = $state(1);
+  let iterations = $state<NumberBox>(2000);
+  let seed = $state<NumberBox>(1);
   let distribution = $state<"triangular" | "pert">("triangular");
-  let band = $state(20);
+  let band = $state<NumberBox>(20);
   let currency = $state("");
   let delayCost = $state("");
   /** The cost of a delay day in minor units; the currency is needed to know the minor unit. */
@@ -50,10 +51,10 @@
   const loaded = resource<JointRisk>(
     () =>
       ppm.jointRisk(pid, {
-        iterations,
-        seed,
+        iterations: numberOrLeftOut(iterations),
+        seed: numberOrLeftOut(seed),
         distribution,
-        fallbackBandPercent: band,
+        fallbackBandPercent: numberOrLeftOut(band),
         currency: currency.trim().toUpperCase() || undefined,
         delayCostPerDayMinor: delayMinor(),
       }),

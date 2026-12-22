@@ -6,6 +6,7 @@
 <script lang="ts">
   import { resource } from "#lib/resource.svelte.js";
   import { t, localeHref } from "#lib/i18n.svelte.js";
+  import { numberOrLeftOut, type NumberBox } from "#lib/number-box.js";
   import { onMount } from "svelte";
   import { page } from "$app/state";
   import { PpmClient, type CostRisk } from "#lib/api/ppm.js";
@@ -13,12 +14,12 @@
 
   const ppm = PpmClient.withFetch();
   const pid = $derived(page.params.pid ?? "");
-  let iterations = $state(5000);
-  let seed = $state(1);
+  let iterations = $state<NumberBox>(5000);
+  let seed = $state<NumberBox>(1);
   let distribution = $state<"triangular" | "pert">("triangular");
-  let band = $state(20);
+  let band = $state<NumberBox>(20);
   const loaded = resource<CostRisk>(
-    () => ppm.costRisk(pid, { iterations, seed, distribution, fallbackBandPercent: band }),
+    () => ppm.costRisk(pid, { iterations: numberOrLeftOut(iterations), seed: numberOrLeftOut(seed), distribution, fallbackBandPercent: numberOrLeftOut(band) }),
     "p.plans.pid.cost_risk.could_not_run_the_simulation",
   );
   const result = $derived(loaded.data);

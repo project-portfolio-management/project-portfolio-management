@@ -12,13 +12,14 @@
   import { enumLabel } from "#lib/enum-labels.js";
   import { onMount } from "svelte";
   import { PpmClient, type IssueRegister, type IssueType } from "#lib/api/ppm.js";
+  import { numberIn, numberOrLeftOut, type NumberBox } from "#lib/number-box.js";
   import { issueStatusLabel, statusWords, typeLabel } from "#lib/issue-view.js";
 
   const ppm = PpmClient.withFetch();
   let status = $state("");
   let severity = $state("");
   let openOnly = $state(false);
-  let minAge = $state<number | undefined>(undefined);
+  let minAge = $state<NumberBox>(null);
 
   const loaded = resource<IssueRegister>(
     () =>
@@ -26,7 +27,7 @@
         status: status || undefined,
         severity: severity || undefined,
         open: openOnly,
-        min_age_days: minAge === undefined || Number.isNaN(minAge) ? undefined : minAge,
+        min_age_days: numberOrLeftOut(minAge),
       }),
     "p.issues.could_not_load",
   );
@@ -116,7 +117,7 @@
 
 {#if register}
   {#if register.issues.length === 0}
-    <p>{register.matching === 0 && register.summary.oldest_open === null && !status && !severity && !openOnly && minAge === undefined ? t("p.issues.none") : t("p.issues.none_match")}</p>
+    <p>{register.matching === 0 && register.summary.oldest_open === null && !status && !severity && !openOnly && numberIn(minAge) === null ? t("p.issues.none") : t("p.issues.none_match")}</p>
   {:else}
     <p class="small muted" aria-live="polite">
       {tn("p.issues.count", register.matching, { n: register.matching })}

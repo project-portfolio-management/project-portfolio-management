@@ -30,7 +30,7 @@ const draft = {
   title: "Cost is over",
   reason_kind: "tolerance",
   tolerance_dimension: "cost",
-  level: "",
+  level: null,
   owner_ref: "",
 };
 
@@ -94,9 +94,10 @@ describe("escalation drafts", () => {
     expect(
       raiseProblems({ ...draft, reason_kind: "risk", tolerance_dimension: "" }),
     ).toEqual([]);
-    for (const level of ["0", "10", "1.5", "x"])
+    for (const level of [0, 10, 1.5])
       expect(raiseProblems({ ...draft, level })).toHaveLength(1);
-    for (const level of ["", "1", "9"])
+    // What the box really holds: a number, and nothing once it is emptied.
+    for (const level of [null, undefined, 1, 9])
       expect(raiseProblems({ ...draft, level })).toEqual([]);
     expect(raiseProblems({ ...draft, owner_ref: "nobody" })).toHaveLength(1);
     expect(raiseProblems({ ...draft, owner_ref: "person:abc" })).toEqual([]);

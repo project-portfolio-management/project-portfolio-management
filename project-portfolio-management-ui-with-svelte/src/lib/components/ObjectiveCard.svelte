@@ -11,6 +11,7 @@
   import { askConfirm } from "#lib/confirm.svelte.js";
   import type { OkrObjective, PpmClient, KeyResultMetric, KeyResultDirection, KeyResultCheckIn } from "#lib/api/ppm.js";
   import { formatInteger } from "#lib/locale-format.js";
+  import { numberIn, type NumberBox } from "#lib/number-box.js";
   import { okrReadRefusalKey } from "#lib/okr-reads-view.js";
   import { percentText, progressValue, keyResultProgress, valueText, confidenceText } from "#lib/okr-view.js";
 
@@ -57,9 +58,9 @@
   let krTitle = $state("");
   let metric = $state<KeyResultMetric>("number");
   let direction = $state<KeyResultDirection>("increase");
-  let start = $state("0");
-  let target = $state("");
-  let tolerance = $state("");
+  let start = $state<NumberBox>(0);
+  let target = $state<NumberBox>(null);
+  let tolerance = $state<NumberBox>(null);
   let unit = $state("");
   let currency = $state("");
   const addKeyResult = (e: SubmitEvent) => {
@@ -71,30 +72,30 @@
         direction,
         start_value: Number(start),
         target_value: Number(target),
-        tolerance: tolerance === "" ? null : Number(tolerance),
+        tolerance: numberIn(tolerance),
         unit: unit.trim() || null,
         currency: metric === "currency" ? currency.trim() || null : null,
       });
       krTitle = "";
-      target = "";
-      tolerance = "";
+      target = null;
+      tolerance = null;
     });
   };
 
   // Check in and edit, per key result (kept in small keyed records).
-  let checkValue = $state<Record<string, string>>({});
-  let checkConfidence = $state<Record<string, string>>({});
+  let checkValue = $state<Record<string, NumberBox>>({});
+  let checkConfidence = $state<Record<string, NumberBox>>({});
   let checkNote = $state<Record<string, string>>({});
   const checkIn = (pid: string) => (e: SubmitEvent) => {
     e.preventDefault();
     void run(async () => {
       await ppm.checkIn(pid, {
         value: Number(checkValue[pid]),
-        confidence: checkConfidence[pid] ? Number(checkConfidence[pid]) : null,
+        confidence: numberIn(checkConfidence[pid]),
         note: checkNote[pid]?.trim() || null,
       });
-      checkValue[pid] = "";
-      checkConfidence[pid] = "";
+      checkValue[pid] = null;
+      checkConfidence[pid] = null;
       checkNote[pid] = "";
     });
   };

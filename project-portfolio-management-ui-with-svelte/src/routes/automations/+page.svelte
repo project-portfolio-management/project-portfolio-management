@@ -249,7 +249,7 @@
       </select>
     </label>
     <label class="small">
-      {t("p.automations.in_calendar_days")} <input type="number" min="1" max="365" bind:value={inDays} />
+      {t("p.automations.in_calendar_days")} <input type="number" min="1" max="365" required bind:value={inDays} />
     </label>
     <label class="small">
       {t("p.automations.recipient")}

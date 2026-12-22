@@ -14,6 +14,7 @@ import type {
 import { ApiError } from "./api/client.js";
 import { t, type StringKey } from "./i18n.svelte.js";
 import { formatDateTime, formatInteger } from "./locale-format.js";
+import { numberIn, type NumberBox } from "./number-box.js";
 
 export const REASONS = [
   "tolerance",
@@ -108,7 +109,7 @@ export function raiseProblems(d: {
   title: string;
   reason_kind: string;
   tolerance_dimension: string;
-  level: string;
+  level: NumberBox;
   owner_ref: string;
 }): string[] {
   const out: string[] = [];
@@ -116,14 +117,8 @@ export function raiseProblems(d: {
     out.push(t("l.escalation.title_problem"));
   if (d.reason_kind === "tolerance" && d.tolerance_dimension === "")
     out.push(t("l.escalation.dimension_problem"));
-  if (
-    d.level.trim() !== "" &&
-    !(
-      Number.isInteger(Number(d.level)) &&
-      Number(d.level) >= 1 &&
-      Number(d.level) <= 9
-    )
-  )
+  const level = numberIn(d.level);
+  if (level !== null && !(Number.isInteger(level) && level >= 1 && level <= 9))
     out.push(t("l.escalation.level_problem"));
   const o = d.owner_ref.trim();
   if (o !== "" && !/^(person|worker):\S+/.test(o))

@@ -3786,7 +3786,7 @@ buttons; pressing one chooses that plan, adding it to the list if it was not the
 them (names, alternate names, owner organisation, identifiers, keywords, tags, goal titles), not parts of a word. Only the
 first page is shown; when the service says more follow, the reader is told to try other words. The box never submits the form around it, and typing in it is not a change to that form.
 
-## What a form sends (AU-124)
+## What a form sends (AU-124, AU-163)
 
 - **A choice sends its code, never its label.** An `<option>` whose label is computed carries a `value`, and that value is the
   service's own code. The gate decision, the budget category and the benefit category on `/plans/[pid]/governance` start on a
@@ -3795,3 +3795,10 @@ first page is shown; when the service says more follow, the reader is told to tr
   no value; it also compares the governance page's values with the lists in the service's domain crate.
   `tests/e2e/governance-forms.spec.ts` submits the three forms in German.
 - **Not built:** an audit or a repair of gate reviews that were recorded before this rule by people who do not use English.
+- **A number box holds a number, or nothing (AU-163).** Svelte binds a `type="number"` box to a number, and to `null` once it is
+  emptied; never to text. A page reads it through `src/lib/number-box.ts` (`numberIn`, `numberOrLeftOut`), so an emptied box is
+  sent as nothing and a typed 0 as 0. It is never compared with `""`, trimmed, or taken for true or false.
+- Tests: `tests/unit/number-box.test.ts`; `tests/unit/number-inputs.test.ts` reads every component's syntax tree and refuses those
+  readings; `tests/unit/objective-card.test.ts` (a check-in at 0% confidence); `tests/e2e/critical-path.spec.ts`,
+  `tests/e2e/escalations.spec.ts` and `tests/e2e/issues.spec.ts`.
+- **Not covered:** the tree shows how a component reads its own boxes, not what a helper in `src/lib` does with a value it is given.

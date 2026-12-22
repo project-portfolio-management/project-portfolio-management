@@ -9,6 +9,14 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Fixed — the governance page sends codes, not translated words (AU-124, 2026-12-22)
+
+- In every language but English, the gate decision, the budget category and the benefit category were sent as translated words. The service
+  refused them, or recorded the default: a gate decision left as it stood was recorded as approved while the box was blank. Each choice now
+  sends the service's code, and each form starts on a real one.
+- Not done: gate reviews already recorded this way are not found or changed. In English the labels are still the bare codes, such as
+  `approved_with_conditions`.
+
 ## [0.3.1] - 2026-12-20
 
 ### Changed — release metadata and dependency pins (2026-12-20)

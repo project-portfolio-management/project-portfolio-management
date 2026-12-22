@@ -3785,3 +3785,13 @@ it asks `GET /api/plans/search?q=` when Enter or Search is pressed, says how man
 buttons; pressing one chooses that plan, adding it to the list if it was not there. The service matches whole words, any of
 them (names, alternate names, owner organisation, identifiers, keywords, tags, goal titles), not parts of a word. Only the
 first page is shown; when the service says more follow, the reader is told to try other words. The box never submits the form around it, and typing in it is not a change to that form.
+
+## What a form sends (AU-124)
+
+- **A choice sends its code, never its label.** An `<option>` whose label is computed carries a `value`, and that value is the
+  service's own code. The gate decision, the budget category and the benefit category on `/plans/[pid]/governance` start on a
+  real code, so a form left as it stands sends what it shows.
+- Tests: `tests/unit/option-values.test.ts` reads every component's syntax tree and refuses an option with a computed label and
+  no value; it also compares the governance page's values with the lists in the service's domain crate.
+  `tests/e2e/governance-forms.spec.ts` submits the three forms in German.
+- **Not built:** an audit or a repair of gate reviews that were recorded before this rule by people who do not use English.

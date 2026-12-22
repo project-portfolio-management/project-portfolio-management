@@ -267,10 +267,10 @@
       >
         <span class="small">{t("p.plans.pid.governance.review")} <strong>{journey.next_gate}</strong>:</span>
         <select bind:value={gateDecision} aria-label={t("p.plans.pid.governance.decision")}>
-          <option>{t("p.plans.pid.governance.approved")}</option>
-          <option>{t("p.plans.pid.governance.approved_with_conditions")}</option>
-          <option>{t("p.plans.pid.governance.hold")}</option>
-          <option>{t("p.plans.pid.governance.rejected")}</option>
+          <option value="approved">{t("p.plans.pid.governance.approved")}</option>
+          <option value="approved_with_conditions">{t("p.plans.pid.governance.approved_with_conditions")}</option>
+          <option value="hold">{t("p.plans.pid.governance.hold")}</option>
+          <option value="rejected">{t("p.plans.pid.governance.rejected")}</option>
         </select>
         <button class="button primary small" type="submit">{t("ppm.gov.recordDecision")}</button>
       </form>
@@ -342,7 +342,7 @@
     }}
   >
     <input placeholder={t("p.plans.pid.governance.new_budget_line")} bind:value={lineDescription} required />
-    <select bind:value={lineCategory} aria-label={t("p.plans.pid.governance.category")}><option>{t("p.plans.pid.governance.capex")}</option><option>{t("p.plans.pid.governance.opex")}</option></select>
+    <select bind:value={lineCategory} aria-label={t("p.plans.pid.governance.category")}><option value="capex">{t("p.plans.pid.governance.capex")}</option><option value="opex">{t("p.plans.pid.governance.opex")}</option></select>
     <input bind:value={lineCurrency} required maxlength="3" size="4" aria-label={t("p.plans.pid.governance.currency")} placeholder={t("p.money.currency_hint")} />
     <input placeholder={t("p.plans.pid.governance.planned_major")} bind:value={linePlanned} inputmode="decimal" size="10" required />
     <button class="button small" type="submit">{t("ppm.gov.addLine")}</button>
@@ -392,8 +392,8 @@
   >
     <input placeholder={t("p.plans.pid.governance.new_benefit")} bind:value={benefitTitle} required />
     <select bind:value={benefitCategory} aria-label={t("p.plans.pid.governance.benefit_category")}>
-      <option>{t("p.plans.pid.governance.cost_saving")}</option><option>{t("p.plans.pid.governance.revenue")}</option><option>{t("p.plans.pid.governance.risk_reduction")}</option>
-      <option>{t("p.plans.pid.governance.quality")}</option><option>{t("p.plans.pid.governance.compliance")}</option><option>{t("p.plans.pid.governance.other")}</option>
+      <option value="cost_saving">{t("p.plans.pid.governance.cost_saving")}</option><option value="revenue">{t("p.plans.pid.governance.revenue")}</option><option value="risk_reduction">{t("p.plans.pid.governance.risk_reduction")}</option>
+      <option value="quality">{t("p.plans.pid.governance.quality")}</option><option value="compliance">{t("p.plans.pid.governance.compliance")}</option><option value="other">{t("p.plans.pid.governance.other")}</option>
     </select>
     <input placeholder={t("p.plans.pid.governance.target_major")} bind:value={benefitTarget} inputmode="decimal" size="10" />
     <input bind:value={benefitCurrency} maxlength="3" size="4" aria-label={t("p.plans.pid.governance.currency")} placeholder={t("p.money.currency_hint")} />

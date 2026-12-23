@@ -183,6 +183,94 @@ test("saving one risk or budget line keeps what is typed for another", async ({
   await expect(amounts.nth(1)).toHaveValue("7");
 });
 
+// An amount typed in pounds is not an amount in the currency that a colleague has just stored.
+test("a typed cost keeps its currency, and a typed delay its task, when someone else changed them", async ({
+  page,
+}) => {
+  const stored = {
+    ...risk("r2", "Late delivery"),
+    task_pid: "t1",
+    schedule_impact_days: 5,
+    probability_percent: 20,
+    cost_impact_minor: 10000,
+    cost_currency: "GBP",
+  };
+  const task = (pid: string, title: string) => ({ pid, title, status: "todo" });
+  const reads: Record<string, unknown> = {
+    ...GOVERNANCE,
+    risks: [risk("r1", "Supplier fails"), stored],
+    tasks: { tasks: [task("t1", "Build"), task("t2", "Test")], counts: {} },
+  };
+  await stub(page, reads);
+  await openGovernance(page);
+  const inputs = (n: number) => page.locator("details.risk-inputs").nth(n);
+  const cost = inputs(1).locator('input[inputmode="decimal"]');
+  const currency = inputs(1).locator('input[maxlength="3"]');
+  await expect(currency).toHaveValue("GBP");
+  await cost.fill("250");
+  await inputs(1).locator('input[max="365"]').fill("9");
+  reads.risks = [
+    risk("r1", "Supplier fails"),
+    {
+      ...stored,
+      task_pid: "t2",
+      probability_percent: 60,
+      cost_impact_minor: 9000,
+      cost_currency: "EUR",
+    },
+  ];
+  await inputs(0).locator('input[max="100"]').fill("10");
+  await inputs(0).locator('input[inputmode="decimal"]').fill("5");
+  await inputs(0).locator('input[maxlength="3"]').fill("GBP");
+  await inputs(0).locator('button[type="submit"]').click();
+  // What nobody typed in here is the colleague's; the line above the form says what is stored.
+  await expect(inputs(1).locator('input[max="100"]')).toHaveValue("60");
+  await expect(inputs(1).locator("summary")).toContainText("EUR");
+  await expect(cost).toHaveValue("250");
+  await expect(currency).toHaveValue("GBP");
+  await expect(inputs(1).locator("select")).toHaveValue("t1");
+});
+
+test("a typed cap keeps its currency when someone else changed it", async ({
+  page,
+}) => {
+  const cap = (cap_minor: number, currency: string) => ({
+    kind: "p80_cap",
+    count: null,
+    date: null,
+    cap_minor,
+    currency,
+  });
+  const reads: Record<string, unknown> = {
+    [`plans/${PID}`]: { pid: PID, name: "Apollo", kind: "Program" },
+    "planned-gates": { planned_gates: [] },
+    "programme-status": { status: "active", history: [] },
+    "delivery-model": {
+      delivery_model: null,
+      delivery_owner: null,
+      delivered_by_organization: null,
+      reporting_method: "evm",
+    },
+    organizations: { organizations: [] },
+    triage: { triage: null, history: [] },
+    thresholds: { thresholds: [cap(10000, "GBP")] },
+  };
+  await stub(page, reads);
+  await page.goto(`/en-001/plans/${PID}/programme`);
+  const form = page.locator("form.threshold").nth(2);
+  const amount = form.locator('input[inputmode="decimal"]');
+  const currency = form.locator('input[maxlength="3"]');
+  await expect(currency).toHaveValue("GBP");
+  await amount.fill("250");
+  reads.thresholds = { thresholds: [cap(9000, "EUR")] };
+  const packs = page.locator("form.threshold").nth(0);
+  await packs.getByRole("spinbutton").fill("4");
+  await packs.locator('button[type="submit"]').click();
+  await expect(form.locator("p").first()).toContainText("90");
+  await expect(amount).toHaveValue("250");
+  await expect(currency).toHaveValue("GBP");
+});
+
 test("classifying one benefit keeps what is chosen for another", async ({
   page,
 }) => {

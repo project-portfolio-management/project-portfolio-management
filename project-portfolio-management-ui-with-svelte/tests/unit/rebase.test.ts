@@ -35,6 +35,36 @@ describe("rebasedForm", () => {
   });
 });
 
+describe("fields that mean something only together", () => {
+  const pair = [["amount", "currency"]] as const;
+  const was = { amount: "100", currency: "GBP", note: "" };
+  it("stay as they were on the screen when one of them was typed in", () => {
+    expect(
+      rebasedForm(
+        was,
+        { ...was, amount: "250" },
+        { amount: "90", currency: "EUR", note: "new" },
+        pair,
+      ),
+    ).toEqual({ amount: "250", currency: "GBP", note: "new" });
+    expect(
+      rebasedForm(
+        was,
+        { ...was, currency: "USD" },
+        { ...was, amount: "90" },
+        pair,
+      ),
+    ).toEqual({ ...was, currency: "USD" });
+  });
+  it("both take what is stored when neither was", () => {
+    const now = { amount: "90", currency: "EUR", note: "" };
+    expect(rebasedForm(was, { ...was, note: "typed" }, now, pair)).toEqual({
+      ...now,
+      note: "typed",
+    });
+  });
+});
+
 describe("rebasedForms", () => {
   it("keeps each record's typed fields, takes a new record and drops one that is gone", () => {
     expect(

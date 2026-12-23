@@ -49,7 +49,7 @@
   let filled: RiskInputsForm = { probability: "", taskPid: "", impactDays: "", cost: "", currency: "" };
   $effect(() => {
     const stored = formFrom(current);
-    form = rebasedForm(filled, untrack(() => $state.snapshot(form)), stored);
+    form = rebasedForm(filled, untrack(() => $state.snapshot(form)), stored, [["cost", "currency"], ["taskPid", "impactDays"]]);
     filled = stored;
   });
 

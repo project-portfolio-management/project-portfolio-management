@@ -13,11 +13,22 @@ export const rebased = <T>(base: T, mine: T, theirs: T): T =>
  * A whole form, field by field (AU-180): saving one part of a page reads the page again, and what is typed in the other
  * parts stays. `was` is what the form was last filled with. After a save, put what was sent there first: the form then
  * takes what the service stored, unless more was typed meanwhile.
+ *
+ * `together` names the fields that mean something only with each other, such as an amount and its currency: when one was typed in,
+ * all of them stay as they were on the screen, so that a typed amount never gets a currency that someone else has just stored.
  */
-export function rebasedForm<T extends object>(was: T, mine: T, now: T): T {
+export function rebasedForm<T extends object>(
+  was: T,
+  mine: T,
+  now: T,
+  together: ReadonlyArray<readonly (keyof T)[]> = [],
+): T {
   const out = { ...now };
   for (const k of Object.keys(now) as (keyof T)[])
     out[k] = rebased(was[k], mine[k], now[k]);
+  for (const fields of together)
+    if (fields.some((k) => !same(mine[k], was[k])))
+      for (const k of fields) out[k] = mine[k];
   return out;
 }
 

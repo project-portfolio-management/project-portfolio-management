@@ -78,7 +78,7 @@
               currency: x.currency ?? "",
             }
           : empty();
-        forms[kind] = rebasedForm(filled[kind], $state.snapshot(forms[kind]), stored);
+        forms[kind] = rebasedForm(filled[kind], $state.snapshot(forms[kind]), stored, [["amount", "currency"]]);
         filled[kind] = stored;
       }
       loadError = null;

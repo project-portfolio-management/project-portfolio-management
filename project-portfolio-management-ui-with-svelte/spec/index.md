@@ -3890,7 +3890,8 @@ stays, so that the reader can correct it and send it again. This holds on `/idea
 
 Saving one part of a page reads the page again. The other parts then keep what is typed in them, field by field
 (`src/lib/rebase.ts`, `rebasedForm`): a field that still holds what it was filled with takes what is stored now, and a field someone typed in
-keeps that. The part that was sent takes what the service stored, unless more was typed while it was on its way. This holds for:
+keeps that. Two fields that mean something only together count as one: a cost or a cap and its currency, and a delay and the task it is for (on a risk's inputs and
+a programme's thresholds). When one of them was typed in, both stay as they were on the screen, and saving sends both; the line above the form says what is stored. The part that was sent takes what the service stored, unless more was typed while it was on its way. This holds for:
 
 - a plan's risk inputs and budget ranges, benefit classifications, tolerances, privacy setting, triage and thresholds, delivery model,
   reporting method, gate dates, and issue types;

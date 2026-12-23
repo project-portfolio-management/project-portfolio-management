@@ -238,6 +238,12 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 - "Delete the plan …?" stayed open after the browser's Back button, over another plan, and OK then deleted the plan it named. Every such question in the interface closes now when another page
   is opened, and nothing is done.
 
+### Fixed — a typed amount keeps its currency (AU-180, follow-up, 2026-12-23)
+
+- When someone else had changed the currency of a risk's cost or of a programme's cost cap, the next reading of the page put their currency beside the amount typed here. The two count as one
+  field now, and so do a risk's delay and its task: if one was typed in, both stay, and the line above the form says what is stored.
+- Not done: a KPI's target and its unit are still separate fields. Not run against the real service.
+
 ## [0.3.1] - 2026-12-20
 
 ### Changed — release metadata and dependency pins (2026-12-20)

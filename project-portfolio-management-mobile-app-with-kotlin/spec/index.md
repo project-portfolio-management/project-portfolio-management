@@ -18,7 +18,9 @@ Status: first slice, 0.1.0, unreleased (2026-11-23).
 neither screen size nor orientation. The layouts are the same at every width: a tablet gets the phone layout in a
 wider window, not one of its own (MA-8.1). `scripts/check-mobile-minimums.py` fails when `minSdk` differs from this
 line (MD-7). Not covered: running on each version from API 24 up; the Robolectric tests run at one SDK level and the
-device checks on one emulator image.
+device checks on one emulator image. A call that an older version lacks is found by lint's `NewApi` check, which fails the
+build. `api` and `auth` are Android libraries for that reason alone: lint does not make this check in a plain JVM module
+(AU-128).
 
 ## MA-1 Screens
 
@@ -38,6 +40,8 @@ back pops. The plan list and the task list read the first page the service answe
   `io.github.projectportfoliomanagement.mobile`. The redirect URI setting may change only what follows the scheme.
 - The sign-in under way (verifier, state) is kept in memory only. A process killed while the browser is open loses it; the
   person is told the sign-in was interrupted and tries again.
+- The redirect's parameters are read with calls that API 24 has. A redirect that is not a URI, or has a broken escape, carries
+  nothing and is refused as one that does not match; no other failure is taken for that (AU-128).
 - Tokens: `KeystoreTokenStore` encrypts them with an AES-256-GCM key generated in the Android Keystore, and keeps the
   ciphertext in a private SharedPreferences file. A value that does not decrypt is forgotten. Backup and device transfer
   exclude everything (`allowBackup="false"`, `backup_rules.xml`, `data_extraction_rules.xml`).

@@ -2,6 +2,12 @@
 
 ## 0.1.0 (unreleased)
 
+Fixed (AU-128, 2026-12-23): nobody could sign in on Android 12L or earlier. The redirect was read with a call that exists from API 33;
+the error was swallowed and the redirect read as empty, so every sign-in "did not match". The call is now one that API 24 has, and only
+a malformed redirect reads as empty. `api` and `auth` are now Android libraries, because lint does not look for such calls in a plain JVM
+module; lint failed on the old call and passes now. The tests of both modules are the same ones, and one was added for malformed redirects;
+it passed before too, as the JVM has the call. **Not done:** no sign-in was run on an emulator at API 32 or lower, as none is installed.
+
 Changed (review of AG-9, 2026-12-18): the date picker no longer offers its own typed mode, whose field made none of the requests below; a
 date is still typed in the form's field or chosen in the calendar.
 

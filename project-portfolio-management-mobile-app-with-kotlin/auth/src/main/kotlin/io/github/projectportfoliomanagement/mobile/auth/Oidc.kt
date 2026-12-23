@@ -11,6 +11,8 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import java.io.IOException
 import java.net.URI
+import java.net.URISyntaxException
+import java.net.URLDecoder
 
 /** The sign-in settings (MA-2). */
 public data class OidcSettings(val issuer: String, val clientId: String, val redirectUri: String) {
@@ -199,16 +201,23 @@ public class OidcClient(
         }
 
         fun queryOf(uri: String): Map<String, String> {
-            val raw = runCatching { URI(uri).rawQuery }.getOrNull() ?: return emptyMap()
-            return runCatching {
+            // Only a malformed redirect reads as empty. Anything else is a fault of the app's and must not pass for one: a
+            // call missing from Android 12L and earlier once did, and refused every sign-in (AU-128).
+            return try {
+                val raw = URI(uri).rawQuery ?: return emptyMap()
                 raw.split('&').filter { it.isNotEmpty() }.associate { part ->
                     val key = part.substringBefore('=')
                     val value = part.substringAfter('=', "")
                     decode(key) to decode(value)
                 }
-            }.getOrElse { emptyMap() }
+            } catch (_: URISyntaxException) {
+                emptyMap()
+            } catch (_: IllegalArgumentException) {
+                emptyMap()
+            }
         }
 
-        private fun decode(s: String): String = java.net.URLDecoder.decode(s, Charsets.UTF_8)
+        // By name: the overload that takes a Charset is API 33 and later.
+        private fun decode(s: String): String = URLDecoder.decode(s, "UTF-8")
     }
 }

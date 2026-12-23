@@ -90,6 +90,21 @@ class OidcClientTest {
         assertEquals(1, stub.requests.size)
     }
 
+    // AU-128: what is not a URI, or has a broken escape, carries nothing; text beyond ASCII is read as UTF-8.
+    @Test fun aMalformedRedirectIsRefusedAndAnEscapedOneIsRead() {
+        val stub = Stub(discovery())
+        val client = OidcClient(settings, stub)
+        val pending = begun(stub, client)
+        for (redirect in listOf("x:/cb?code=%zz&state=st4te", "x:/cb?code=c&state=st4te&x=%", "not a uri?state=st4te", "x:/cb")) {
+            assertEquals(redirect, AuthResult.Failed(AuthFailure.StateMismatch), client.complete(pending, redirect))
+        }
+        assertEquals(
+            AuthResult.Failed(AuthFailure.Provider("denied", "Non autorisé")),
+            client.complete(pending, "x:/cb?error=denied&error_description=Non+autoris%C3%A9&state=st4te"),
+        )
+        assertEquals(1, stub.requests.size)
+    }
+
     @Test fun aProviderErrorIsReported() {
         val stub = Stub(discovery())
         val client = OidcClient(settings, stub)

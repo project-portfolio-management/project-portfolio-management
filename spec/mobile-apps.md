@@ -128,11 +128,11 @@ another Lily monorepo checkout to use it instead. When Lily publishes, the apps 
 - UI tests drive the plans list, the plan screen, a move, and a create against the stub, and run the accessibility
   audit (MA-4).
 
-**Known defects (audit of 22 December 2026, read and not run on a device).** Sign-in fails on Android before API 33, though the
-app's minimum is API 24 (AU-128). Trying a create again after a time-out can make a second plan, as neither app sends an `Idempotency-Key`
-(AU-146). A bad port or a faulty Keystore can crash the Android app (AU-147). On iOS a cancelled search shows "could not be reached", and
-sign-out waits on the network (AU-148). Rotating an Android phone loses the typed plan (AU-149). Lists are cut at the first page
-without saying so (AU-150). AU-128 and AU-146 to AU-148 are to be fixed before either app is released.
+**Known defects (audit of 22 December 2026, read and not run on a device).** Trying a create again after a time-out can make a second plan,
+as neither app sends an `Idempotency-Key` (AU-146). A bad port or a faulty Keystore can crash the Android app (AU-147). On iOS a cancelled
+search shows "could not be reached", and sign-out waits on the network (AU-148). Rotating an Android phone loses the typed plan (AU-149). Lists are cut at the first page
+without saying so (AU-150). AU-146 to AU-148 are to be fixed before either app is released. Sign-in on Android 12L and earlier was mended on
+23 December 2026 (AU-128), and still has to be run once on an emulator at API 32 or lower before a release.
 
 ## MA-7 Not built in the first slice
 

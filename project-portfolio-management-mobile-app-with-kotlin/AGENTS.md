@@ -20,8 +20,8 @@ change the document on purpose in the same commit.
 ## Layout
 
 ```text
-api/    Kotlin/JVM: Models.kt (wire shapes), ApiClient.kt (the calls), ApiError.kt (MA-3), Http.kt, OkHttpTransport.kt, Addresses.kt
-auth/   Kotlin/JVM: Pkce.kt, Oidc.kt (discovery, authorize, exchange, refresh, end session), Session.kt (TokenStore, refresh)
+api/    Android library, no Android class used: Models.kt (wire shapes), ApiClient.kt (the calls), ApiError.kt (MA-3), Http.kt, OkHttpTransport.kt, Addresses.kt
+auth/   The same: Pkce.kt, Oidc.kt (discovery, authorize, exchange, refresh, end session), Session.kt (TokenStore, refresh)
 app/    Android: AppGraph.kt, MainActivity.kt (redirect target), KeystoreTokenStore.kt, ServerSettings.kt, Browser.kt,
         ui/ (one file per screen with its view model; Common.kt, Forms.kt, Labels.kt, Theme.kt, PpmApp.kt navigation)
 app/src/test/        Robolectric UI tests (AppUiTest, LargeTextTest, ScreenChecksTest)
@@ -61,4 +61,6 @@ export ANDROID_HOME="$HOME/Library/Android/sdk"
   Debounces belong in a `LaunchedEffect`, whose clock the Compose test drives, not in `viewModelScope`.
 - **Dates are ISO calendar dates** (`YYYY-MM-DD`) shown with `localDate()`; never convert one through a time zone.
   Material's date picker works in UTC days, so `atZone(ZoneOffset.UTC)` is the conversion, not the device zone.
+- **The JVM and Robolectric tests use the build machine's `java.*`**, so a call missing from an old Android passes them. Lint's
+  `NewApi` check finds it, but only in an Android module: keep `api` and `auth` Android libraries (AU-128).
 - **`HttpURLConnection` cannot send `PATCH`**, which is why the transport is OkHttp.

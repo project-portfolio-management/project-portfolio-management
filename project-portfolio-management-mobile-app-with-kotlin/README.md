@@ -23,8 +23,8 @@ for what is built, and what is not built or not verified.
 
 | Module | What it is |
 | --- | --- |
-| `api` | Kotlin/JVM, no Android: the wire shapes (kotlinx-serialization, unknown fields ignored, `PlanStatus` as a string or `{"Custom": …}`), the calls over a small `HttpTransport` interface, the MA-3 error mapping, and `OkHttpTransport`. |
-| `auth` | Kotlin/JVM, no Android: OIDC discovery, PKCE `S256`, the `state` check, the code exchange, refresh, the end-session URL, and `Session` over a `TokenStore` interface. |
+| `api` | An Android library so that lint checks it, with no Android class: the wire shapes (kotlinx-serialization, unknown fields ignored, `PlanStatus` as a string or `{"Custom": …}`), the calls over a small `HttpTransport` interface, the MA-3 error mapping, and `OkHttpTransport`. |
+| `auth` | The same: OIDC discovery, PKCE `S256`, the `state` check, the code exchange, refresh, the end-session URL, and `Session` over a `TokenStore` interface. |
 | `app` | The Android app: Compose screens on Lily, Material 3 for native controls Lily does not ship, Custom Tabs, `KeystoreTokenStore`, `strings.xml` (English only). |
 
 ## Requirements

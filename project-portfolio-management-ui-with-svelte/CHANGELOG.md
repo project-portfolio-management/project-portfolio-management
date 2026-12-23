@@ -25,6 +25,13 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
   helper now. The days before a scheduled action, on the automations page, can no longer be left empty, which sent 0.
 - Not done: durations already saved as 0 this way are not found or changed.
 
+### Fixed — editing a task that is not scheduled keeps what is stored (AU-162, 2026-12-22)
+
+- On the critical path page the form was blank for a task listed as not scheduled, so giving it a duration erased its stored start, constraint
+  and deadline. The form now shows what is stored and sends it back. The range for schedule risk can be saved for such a task when it has a duration.
+- It needs a service that sends those fields for unscheduled tasks. With an older one both forms are off and a sentence says why, as a save would
+  erase what the page cannot see. The sentence is machine-written in the other languages and not reviewed.
+
 ## [0.3.1] - 2026-12-20
 
 ### Changed — release metadata and dependency pins (2026-12-20)

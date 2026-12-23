@@ -25,6 +25,25 @@ const node = (pid: string, title: string, over: Record<string, unknown>) => ({
   calendar: "plan",
   ...over,
 });
+/** A task left unscheduled, with what is stored for it (AU-162). */
+const unscheduled = (
+  pid: string,
+  title: string,
+  reason: string,
+  over: Record<string, unknown>,
+) => ({
+  pid,
+  title,
+  reason,
+  planned_start: null,
+  duration_days: null,
+  duration_optimistic_days: null,
+  duration_pessimistic_days: null,
+  constraint: null,
+  constraint_date: null,
+  deadline: null,
+  ...over,
+});
 const CPM = {
   plan_pid: PID,
   calendar: "default",
@@ -57,7 +76,7 @@ const CPM = {
       lag_days: 0,
     },
   ],
-  unscheduled: [{ pid: "c4", title: "Train staff", reason: "no_duration" }],
+  unscheduled: [unscheduled("c4", "Train staff", "no_duration", {})],
   ignored_edges: [],
   critical_chains: [["c1", "c2"]],
   chains_truncated: false,
@@ -150,6 +169,84 @@ test.describe("critical path", () => {
       });
     await expect(page.getByTestId("moved")).toContainText("Saved. Moved:");
     await expect(page.getByTestId("moved")).toContainText("Build");
+  });
+
+  // AU-162: the form was blank for an unscheduled task, so giving it a duration erased the rest.
+  test("a task that is not scheduled shows what is stored, and a save keeps it", async ({
+    page,
+  }) => {
+    const puts = await stub(page, {
+      ...CPM,
+      unscheduled: [
+        unscheduled("c5", "Sign the lease", "no_duration", {
+          planned_start: "2026-11-02",
+          constraint: "snet",
+          constraint_date: "2026-11-03",
+          deadline: "2026-11-30",
+        }),
+        unscheduled("c6", "Fit out", "no_anchor", {
+          duration_days: 10,
+          duration_optimistic_days: 8,
+        }),
+      ],
+    });
+    await page.goto(`/en-001/plans/${PID}/critical-path`);
+    await page.getByRole("button", { name: "Sign the lease" }).click();
+    await expect(page.getByLabel(/^Planned start/)).toHaveValue("2026-11-02");
+    await expect(page.getByLabel(/^Constraint(?! date)/)).toHaveValue("snet");
+    await expect(page.getByLabel(/^Constraint date/)).toHaveValue("2026-11-03");
+    await expect(page.getByLabel(/^Deadline/)).toHaveValue("2026-11-30");
+    await page.getByLabel(/^Duration/).fill("5");
+    await page.getByRole("button", { name: "Save schedule" }).click();
+    await expect
+      .poll(() => puts[`/api/plans/${PID}/tasks/c5/schedule`])
+      .toEqual({
+        start_date: "2026-11-02",
+        duration_days: 5,
+        constraint_kind: "snet",
+        constraint_date: "2026-11-03",
+        deadline: "2026-11-30",
+        reason: null,
+      });
+
+    // The range needs a duration, which this one has though it is not scheduled.
+    await page.getByRole("button", { name: "Fit out" }).click();
+    await expect(page.getByLabel(/^Duration/)).toHaveValue("10");
+    await expect(page.getByLabel(/^Optimistic/)).toHaveValue("8");
+    await page.getByLabel(/^Pessimistic/).fill("15");
+    await page.getByRole("button", { name: "Save range" }).click();
+    await expect
+      .poll(() => puts[`/api/plans/${PID}/tasks/c6/estimate`])
+      .toEqual({ optimistic_days: 8, pessimistic_days: 15 });
+  });
+
+  test("a service that does not say what is stored gets no save that would erase it", async ({
+    page,
+  }) => {
+    const puts = await stub(page, {
+      ...CPM,
+      unscheduled: [{ pid: "c4", title: "Train staff", reason: "no_duration" }],
+    });
+    await page.goto(`/en-001/plans/${PID}/critical-path`);
+    await page.getByRole("button", { name: "Train staff" }).click();
+    await expect(page.getByTestId("fields-unknown")).toContainText(
+      "The service did not say what is stored for this task.",
+    );
+    await expect(page.getByLabel(/^Duration/)).toBeDisabled();
+    await expect(
+      page.getByRole("button", { name: "Save schedule" }),
+    ).toBeDisabled();
+    await expect(
+      page.getByRole("button", { name: "Save range" }),
+    ).toBeDisabled();
+    // A scheduled task is still edited.
+    await page
+      .getByRole("button", { name: /Design/ })
+      .first()
+      .click();
+    await expect(page.getByTestId("fields-unknown")).toHaveCount(0);
+    await expect(page.getByLabel(/^Duration/)).toBeEnabled();
+    expect(Object.keys(puts)).toHaveLength(0);
   });
 
   // AU-163: an emptied number box holds nothing, not 0 days, which would make the task a milestone.

@@ -998,6 +998,8 @@ export const PAGES_VI: Record<PageKey, string> = {
     "Hạn chót (một mục tiêu: nó hiện là thời gian dự trữ âm, không bao giờ dời nhiệm vụ)",
   "p.plans.pid.critical_path.duration_business_days_0_is":
     "Thời lượng (ngày làm việc; 0 là một cột mốc)",
+  "p.plans.pid.critical_path.fields_unknown":
+    "Dịch vụ không cho biết dữ liệu nào đang được lưu cho nhiệm vụ này. Lưu tại đây có thể xóa ngày bắt đầu, thời lượng, ràng buộc hoặc hạn chót, nên biểu mẫu này đã bị tắt. Hãy nhờ quản trị viên cập nhật dịch vụ.",
   "p.plans.pid.critical_path.finish_no_earlier_than": "Kết thúc không sớm hơn",
   "p.plans.pid.critical_path.finish_no_later_than": "Kết thúc không muộn hơn",
   "p.plans.pid.critical_path.gantt": "Gantt",

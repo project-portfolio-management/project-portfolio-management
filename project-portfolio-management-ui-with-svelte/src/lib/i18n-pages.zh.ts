@@ -946,6 +946,8 @@ export const PAGES_ZH: Record<PageKey, string> = {
     "截止日期（目标：显示为负浮动时间，不会移动任务）",
   "p.plans.pid.critical_path.duration_business_days_0_is":
     "工期（工作日；0 表示里程碑）",
+  "p.plans.pid.critical_path.fields_unknown":
+    "服务未说明此任务已保存的内容。在此保存可能会清除其开始日期、工期、约束或截止日期，因此此表单已停用。请让管理员更新服务。",
   "p.plans.pid.critical_path.finish_no_earlier_than": "不早于…完成",
   "p.plans.pid.critical_path.finish_no_later_than": "不晚于…完成",
   "p.plans.pid.critical_path.gantt": "甘特图",

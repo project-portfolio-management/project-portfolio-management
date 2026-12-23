@@ -992,6 +992,8 @@ export const PAGES_PT: Record<PageKey, string> = {
     "Prazo final (uma meta: aparece como folga negativa e nunca move a tarefa)",
   "p.plans.pid.critical_path.duration_business_days_0_is":
     "Duração (dias úteis; 0 é um marco)",
+  "p.plans.pid.critical_path.fields_unknown":
+    "O serviço não informou o que está salvo para esta tarefa. Salvar aqui poderia apagar o início, a duração, a restrição ou o prazo, por isso este formulário está desativado. Peça a um administrador que atualize o serviço.",
   "p.plans.pid.critical_path.finish_no_earlier_than": "Terminar não antes de",
   "p.plans.pid.critical_path.finish_no_later_than": "Terminar não depois de",
   "p.plans.pid.critical_path.gantt": "Gantt",

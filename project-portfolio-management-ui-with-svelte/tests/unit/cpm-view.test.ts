@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   cpmBars,
+  cpmTask,
   floatLabel,
   floatState,
   layoutNetwork,
@@ -8,11 +9,13 @@ import {
   monthGrid,
   shiftMonth,
   standingText,
+  storedFieldsKnown,
   toggleHoliday,
   unscheduledReason,
   weekdaysToMask,
   weekdaysValid,
 } from "../../src/lib/cpm-view";
+import type { Cpm, CpmUnscheduled } from "../../src/lib/api/ppm";
 
 describe("weekday masks", () => {
   it("round-trips and treats junk as all-working", () => {
@@ -345,5 +348,55 @@ describe("baseline ghosts and variance wording (SC-3)", () => {
       "unmeasurable",
     ].map((s) => standingText({ standing: s, finish_variance_days: 0 }).marker);
     expect(new Set(markers).size).toBe(6);
+  });
+});
+
+describe("what is stored for a task (AU-162)", () => {
+  const unset: CpmUnscheduled = {
+    pid: "u",
+    title: "Train staff",
+    reason: "no_duration",
+    planned_start: null,
+    duration_days: null,
+    duration_optimistic_days: null,
+    duration_pessimistic_days: null,
+    constraint: null,
+    constraint_date: null,
+    deadline: null,
+  };
+  const node = { pid: "n", title: "Build", planned_start: null };
+  const cpm = { nodes: [node], unscheduled: [unset] } as unknown as Cpm;
+
+  it("finds a task whether it is scheduled or not", () => {
+    expect(cpmTask(cpm, "n")?.title).toBe("Build");
+    expect(cpmTask(cpm, "u")?.title).toBe("Train staff");
+    expect(cpmTask(cpm, "x")).toBeNull();
+    expect(cpmTask(null, "n")).toBeNull();
+    expect(cpmTask(cpm, null)).toBeNull();
+  });
+
+  it("is known when every field was sent, unset ones as null", () => {
+    expect(storedFieldsKnown(unset)).toBe(true);
+    expect(storedFieldsKnown({ ...unset, planned_start: "2026-10-05" })).toBe(
+      true,
+    );
+    expect(storedFieldsKnown(cpmTask(cpm, "n"))).toBe(true);
+  });
+
+  it("is not known when an older service left even one out, so nothing may be saved over it", () => {
+    expect(
+      storedFieldsKnown({ pid: "u", title: null, reason: "no_anchor" }),
+    ).toBe(false);
+    for (const field of [
+      "planned_start",
+      "duration_days",
+      "duration_optimistic_days",
+      "duration_pessimistic_days",
+      "constraint",
+      "constraint_date",
+      "deadline",
+    ] as const)
+      expect(storedFieldsKnown({ ...unset, [field]: undefined })).toBe(false);
+    expect(storedFieldsKnown(null)).toBe(false);
   });
 });

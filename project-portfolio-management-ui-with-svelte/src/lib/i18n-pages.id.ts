@@ -989,6 +989,8 @@ export const PAGES_ID: Record<PageKey, string> = {
     "Tenggat (sebuah sasaran: tampil sebagai kelonggaran negatif, tidak pernah menggeser tugas)",
   "p.plans.pid.critical_path.duration_business_days_0_is":
     "Durasi (hari kerja; 0 berarti tonggak)",
+  "p.plans.pid.critical_path.fields_unknown":
+    "Layanan tidak memberi tahu apa yang tersimpan untuk tugas ini. Menyimpan di sini bisa menghapus mulai, durasi, batasan, atau tenggatnya, jadi formulir ini dinonaktifkan. Minta administrator memperbarui layanan.",
   "p.plans.pid.critical_path.finish_no_earlier_than":
     "Selesai tidak lebih awal dari",
   "p.plans.pid.critical_path.finish_no_later_than":

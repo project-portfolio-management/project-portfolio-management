@@ -978,6 +978,8 @@ export const PAGES_EN = {
     "Deadline (a goal: it shows as negative float, it never moves the task)",
   "p.plans.pid.critical_path.duration_business_days_0_is":
     "Duration (business days; 0 is a milestone)",
+  "p.plans.pid.critical_path.fields_unknown":
+    "The service did not say what is stored for this task. Saving here could erase its start, duration, constraint or deadline, so this form is off. Ask an administrator to update the service.",
   "p.plans.pid.critical_path.finish_no_earlier_than": "Finish no earlier than",
   "p.plans.pid.critical_path.finish_no_later_than": "Finish no later than",
   "p.plans.pid.critical_path.gantt": "Gantt",

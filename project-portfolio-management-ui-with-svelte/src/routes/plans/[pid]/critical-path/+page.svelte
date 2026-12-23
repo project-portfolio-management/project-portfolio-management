@@ -33,7 +33,7 @@
   import ExternalTasks from "#lib/components/ExternalTasks.svelte";
   import Hammocks from "#lib/components/Hammocks.svelte";
   import PlanReadings from "#lib/components/PlanReadings.svelte";
-  import { diagramFits, floatLabel, restrictedText, unscheduledReason } from "#lib/cpm-view.js";
+  import { cpmTask, diagramFits, floatLabel, restrictedText, storedFieldsKnown, unscheduledReason } from "#lib/cpm-view.js";
 
   const ppm = PpmClient.withFetch();
   const pid = $derived(page.params.pid ?? "");
@@ -124,12 +124,16 @@
 
   const titleOf = $derived(new Map((cpm?.nodes ?? []).map((n) => [n.pid, n.title ?? "(untitled)"])));
   const node = $derived<CpmNode | null>(cpm?.nodes.find((n) => n.pid === selected) ?? null);
-  const unscheduledSelected = $derived(cpm?.unscheduled.find((u) => u.pid === selected) ?? null);
+  // The selected task as stored, scheduled or not (AU-162).
+  const stored = $derived(cpmTask(cpm, selected));
+  /** Whether the form was filled from what is stored. If not, a save would erase it, so both forms are off. */
+  let known = $state(true);
 
   function select(p: string) {
     selected = p;
     result = null;
-    const n = cpm?.nodes.find((x) => x.pid === p);
+    const n = cpmTask(cpm, p);
+    known = storedFieldsKnown(n);
     start = n?.planned_start ?? "";
     duration = n?.duration_days;
     optimistic = n?.duration_optimistic_days;
@@ -146,9 +150,9 @@
 
   async function saveEstimate(event: SubmitEvent) {
     event.preventDefault();
-    if (!selected) return;
+    if (!selected || !known) return;
     estimateSaved = false;
-    estimateProblem = taskEstimateProblems(optimistic, pessimistic, node?.duration_days ?? null);
+    estimateProblem = taskEstimateProblems(optimistic, pessimistic, stored?.duration_days ?? null);
     if (estimateProblem.length > 0) return;
     try {
       await ppm.setTaskEstimate(pid, selected, {
@@ -164,7 +168,7 @@
 
   async function save(event: SubmitEvent) {
     event.preventDefault();
-    if (!selected) return;
+    if (!selected || !known) return;
     saving = true;
     error = null;
     try {
@@ -295,9 +299,11 @@
 
   {#if selected}
     <section class="surface stack" aria-labelledby="edit-h">
-      <h2 id="edit-h">{node?.title ?? unscheduledSelected?.title ?? t("p.plans.pid.critical_path.task")}</h2>
+      <h2 id="edit-h">{stored?.title ?? t("p.plans.pid.critical_path.task")}</h2>
       {#if node}<p>{floatLabel(node)}.{node.pushed_days > 0 ? " " + t("p.plans.pid.critical_path.pushed_later", { days: node.pushed_days }) : ""}</p>{/if}
+      {#if !known}<p class="banner" role="note" data-testid="fields-unknown">{t("p.plans.pid.critical_path.fields_unknown")}</p>{/if}
       <form onsubmit={save} class="stack">
+        <fieldset class="stack plain" disabled={!known} aria-labelledby="edit-h">
         <label>{t("p.plans.pid.critical_path.planned_start")} <input type="date" bind:value={start} /></label>
         <label>{t("p.plans.pid.critical_path.duration_business_days_0_is")} <input type="number" min="0" max="3650" bind:value={duration} /></label>
         <label>
@@ -321,13 +327,16 @@
         {/if}
         <label>{t("p.plans.pid.critical_path.deadline_a_goal_it_shows")} <input type="date" bind:value={deadline} /></label>
         <button class="button primary" type="submit" disabled={saving}>{saving ? t("p.plans.pid.critical_path.saving") : t("p.plans.pid.critical_path.save_schedule")}</button>
+        </fieldset>
       </form>
       <form onsubmit={saveEstimate} class="stack" aria-labelledby="est-h">
         <h3 id="est-h">{t("p.plans.pid.critical_path.range_for_schedule_risk")}</h3>
-        <p class="small muted">{t("p.plans.pid.critical_path.the_duration_above_is_the", { taskRangeText: taskRangeText(node?.duration_optimistic_days, node?.duration_days ?? null, node?.duration_pessimistic_days) })}</p>
+        <p class="small muted">{t("p.plans.pid.critical_path.the_duration_above_is_the", { taskRangeText: taskRangeText(stored?.duration_optimistic_days, stored?.duration_days ?? null, stored?.duration_pessimistic_days) })}</p>
+        <fieldset class="stack plain" disabled={!known} aria-labelledby="est-h">
         <label>{t("p.plans.pid.critical_path.optimistic_business_days")} <input type="number" min="0" max="3650" step="1" bind:value={optimistic} /></label>
         <label>{t("p.plans.pid.critical_path.pessimistic_business_days")} <input type="number" min="0" max="3650" step="1" bind:value={pessimistic} /></label>
         <button type="submit">{t("p.plans.pid.critical_path.save_range")}</button>
+        </fieldset>
         {#each estimateProblem as p (p)}<p class="banner" role="alert">{p}</p>{/each}
         {#if estimateSaved}<p role="status" class="small">{t("p.plans.pid.critical_path.range_saved")}</p>{/if}
       </form>
@@ -389,6 +398,12 @@
     text-decoration: underline;
     cursor: pointer;
     color: inherit;
+  }
+  .plain {
+    border: 0;
+    margin: 0;
+    padding: 0;
+    min-inline-size: 0;
   }
   form label {
     display: flex;

@@ -1188,6 +1188,7 @@ p.plans.pid.critical_path.critical_path,Critical path,क्रांतिक �
 p.plans.pid.critical_path.critical_path_ppm,Critical path — PPM,क्रांतिक पथ — PPM,,,
 p.plans.pid.critical_path.deadline_a_goal_it_shows,"Deadline (a goal: it shows as negative float, it never moves the task)","समय-सीमा (एक लक्ष्य: यह ऋणात्मक फ़्लोट के रूप में दिखती है, कार्य को कभी नहीं खिसकाती)",,,
 p.plans.pid.critical_path.duration_business_days_0_is,Duration (business days; 0 is a milestone),अवधि (कार्य दिवस; 0 का अर्थ मील का पत्थर),,,
+p.plans.pid.critical_path.fields_unknown,"The service did not say what is stored for this task. Saving here could erase its start, duration, constraint or deadline, so this form is off. Ask an administrator to update the service.","सेवा ने नहीं बताया कि इस कार्य के लिए क्या सहेजा गया है। यहाँ सहेजने से इसका आरंभ, अवधि, बाध्यता या समय-सीमा मिट सकती है, इसलिए यह फ़ॉर्म बंद है। किसी व्यवस्थापक से सेवा को अपडेट करने को कहें।",,,
 p.plans.pid.critical_path.finish_no_earlier_than,Finish no earlier than,इससे पहले समाप्त नहीं,,,
 p.plans.pid.critical_path.finish_no_later_than,Finish no later than,इसके बाद समाप्त नहीं,,,
 p.plans.pid.critical_path.gantt,Gantt,Gantt,,,

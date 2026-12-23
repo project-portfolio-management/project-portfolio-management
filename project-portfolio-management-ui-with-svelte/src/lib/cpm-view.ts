@@ -13,6 +13,7 @@ import { formatDayMonth, formatMonth } from "./locale-format.js";
 import { businessDays } from "./units.js";
 import { t, tn } from "./i18n.svelte.js";
 import { lazyArray } from "./lazy.js";
+import type { Cpm, CpmNode, CpmUnscheduled } from "./api/ppm.js";
 
 /** Monday first; looked up when read, so it follows the language. */
 export const WEEKDAY_NAMES: readonly string[] = lazyArray([
@@ -490,4 +491,37 @@ export function diagramFits(nodeCount: number): boolean {
 export function restrictedText(n: number): string {
   if (n === 0) return "";
   return tn("l.cpm_view.restricted", n, { n });
+}
+
+/** The fields a task's schedule form shows and sends back whole, as stored. */
+const STORED = [
+  "planned_start",
+  "duration_days",
+  "duration_optimistic_days",
+  "duration_pessimistic_days",
+  "constraint",
+  "constraint_date",
+  "deadline",
+] as const;
+
+/**
+ * Whether the answer says what is stored for a task (AU-162). A save replaces every field, so a form filled from a task
+ * whose fields were left out would erase them. Every scheduled task carries them; an unscheduled one does only from a
+ * service that sends them.
+ */
+export function storedFieldsKnown(
+  task: CpmNode | CpmUnscheduled | null,
+): boolean {
+  if (task === null) return false;
+  if (!("reason" in task)) return true;
+  return STORED.every((field) => task[field] !== undefined);
+}
+
+/** The task of that id, scheduled or not. */
+export function cpmTask(
+  cpm: Cpm | null,
+  pid: string | null,
+): CpmNode | CpmUnscheduled | null {
+  const same = (x: { pid: string }) => x.pid === pid;
+  return cpm?.nodes.find(same) ?? cpm?.unscheduled.find(same) ?? null;
 }

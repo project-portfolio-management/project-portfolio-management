@@ -974,6 +974,8 @@ export const PAGES_BN: Record<PageKey, string> = {
     "শেষ-তারিখ (একটি লক্ষ্য: এটি ঋণাত্মক ফ্লোট হিসেবে দেখায়, কাজকে কখনো সরায় না)",
   "p.plans.pid.critical_path.duration_business_days_0_is":
     "মেয়াদ (কর্মদিবস; ০ মানে মাইলফলক)",
+  "p.plans.pid.critical_path.fields_unknown":
+    "এই কাজের জন্য কী সংরক্ষিত আছে তা পরিষেবা জানায়নি। এখানে সংরক্ষণ করলে এর শুরু, মেয়াদ, সীমাবদ্ধতা বা শেষ-তারিখ মুছে যেতে পারে, তাই এই ফর্মটি বন্ধ আছে। একজন প্রশাসককে পরিষেবাটি হালনাগাদ করতে বলুন।",
   "p.plans.pid.critical_path.finish_no_earlier_than": "এর আগে শেষ নয়",
   "p.plans.pid.critical_path.finish_no_later_than": "এর পরে শেষ নয়",
   "p.plans.pid.critical_path.gantt": "গ্যান্ট",

@@ -963,6 +963,8 @@ export const PAGES_AR: Record<PageKey, string> = {
     "الموعد النهائي (هدف: يظهر كفائض سالب، ولا يحرّك المهمة أبدًا)",
   "p.plans.pid.critical_path.duration_business_days_0_is":
     "المدة (أيام عمل؛ 0 تعني مَعلمًا)",
+  "p.plans.pid.critical_path.fields_unknown":
+    "لم تُبيّن الخدمة ما هو محفوظ لهذه المهمة. قد يمحو الحفظ هنا بدايتها أو مدتها أو قيدها أو موعدها النهائي، لذلك هذا النموذج معطّل. اطلب من أحد المسؤولين تحديث الخدمة.",
   "p.plans.pid.critical_path.finish_no_earlier_than": "الانتهاء ليس قبل",
   "p.plans.pid.critical_path.finish_no_later_than": "الانتهاء ليس بعد",
   "p.plans.pid.critical_path.gantt": "Gantt",

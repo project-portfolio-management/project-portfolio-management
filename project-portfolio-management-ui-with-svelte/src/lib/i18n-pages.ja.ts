@@ -988,6 +988,8 @@ export const PAGES_JA: Record<PageKey, string> = {
     "期限（目標値です。マイナスのフロートとして表示され、タスクを動かすことはありません）",
   "p.plans.pid.critical_path.duration_business_days_0_is":
     "期間（営業日。0はマイルストーン）",
+  "p.plans.pid.critical_path.fields_unknown":
+    "このタスクに保存されている内容をサービスが返しませんでした。ここで保存すると開始日、期間、制約、期限が消えるおそれがあるため、このフォームは無効になっています。管理者にサービスの更新を依頼してください。",
   "p.plans.pid.critical_path.finish_no_earlier_than": "この日以降に終了",
   "p.plans.pid.critical_path.finish_no_later_than": "この日までに終了",
   "p.plans.pid.critical_path.gantt": "ガント",

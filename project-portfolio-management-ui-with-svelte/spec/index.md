@@ -1459,6 +1459,13 @@ come from `GET /api/plans/{pid}/cpm`; the pure helpers are `src/lib/cpm-view.ts`
   (`mso`, `mfo`) asks for a reason; the service refuses it without the
   `scheduling=hard_constraints` (or admin) permission and the page shows that
   message. `alap` is not offered (the service does not support it).
+- **A save never erases what the page did not show (AU-162).** A save replaces a
+  task's start, duration, constraint and deadline, so the form is filled from what
+  is stored, for a task under *Not scheduled* as for any other
+  (`CpmUnscheduled` in `src/lib/api/ppm-types.ts`, `cpmTask`). A service that leaves
+  one of those fields out has not said what is stored: both forms are then off,
+  with a sentence that says why (`storedFieldsKnown`). The range for schedule risk
+  can be saved for any task with a duration, scheduled or not.
 - **Calendars:** `CalendarMonth` shows business days, off days (–), holidays (✕)
   and recorded absences (A) with a symbol each; editable, a business day is a
   button that toggles a holiday. A plan with no calendar says "every day works".

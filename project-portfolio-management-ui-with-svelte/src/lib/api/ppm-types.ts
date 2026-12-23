@@ -3059,6 +3059,23 @@ export interface CpmEdge {
   cross_plan?: boolean;
 }
 
+/**
+ * A task `GET /api/plans/{pid}/cpm` could not schedule, and why. The stored fields are named as on {@link CpmNode} and are
+ * `null` when unset; a service from before AU-162 leaves them out, so absent means "not said", never "unset".
+ */
+export interface CpmUnscheduled {
+  pid: string;
+  title: string | null;
+  reason: "no_duration" | "no_anchor" | "date_out_of_range";
+  planned_start?: string | null;
+  duration_days?: number | null;
+  duration_optimistic_days?: number | null;
+  duration_pessimistic_days?: number | null;
+  constraint?: CpmNode["constraint"];
+  constraint_date?: string | null;
+  deadline?: string | null;
+}
+
 /** `GET /api/plans/{pid}/cpm`. */
 export interface Cpm {
   plan_pid: string;
@@ -3069,11 +3086,7 @@ export interface Cpm {
   nodes: CpmNode[];
   /** The dependencies used, so a diagram can draw them. */
   edges: CpmEdge[];
-  unscheduled: {
-    pid: string;
-    title: string | null;
-    reason: "no_duration" | "no_anchor" | "date_out_of_range";
-  }[];
+  unscheduled: CpmUnscheduled[];
   ignored_edges: string[];
   critical_chains: string[][];
   chains_truncated: boolean;

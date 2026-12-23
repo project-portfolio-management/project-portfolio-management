@@ -974,6 +974,8 @@ export const PAGES_KO: Record<PageKey, string> = {
     "마감일(목표이며 음수 여유로 표시되고 작업을 옮기지는 않음)",
   "p.plans.pid.critical_path.duration_business_days_0_is":
     "기간(영업일, 0이면 마일스톤)",
+  "p.plans.pid.critical_path.fields_unknown":
+    "서비스가 이 작업에 저장된 내용을 알려 주지 않았습니다. 여기서 저장하면 시작일, 기간, 제약 조건 또는 마감일이 지워질 수 있어 이 양식을 사용할 수 없습니다. 관리자에게 서비스 업데이트를 요청하세요.",
   "p.plans.pid.critical_path.finish_no_earlier_than": "이 날짜 이후에 종료",
   "p.plans.pid.critical_path.finish_no_later_than": "이 날짜까지 종료",
   "p.plans.pid.critical_path.gantt": "간트",

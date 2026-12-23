@@ -967,6 +967,8 @@ export const PAGES_HI: Record<PageKey, string> = {
     "समय-सीमा (एक लक्ष्य: यह ऋणात्मक फ़्लोट के रूप में दिखती है, कार्य को कभी नहीं खिसकाती)",
   "p.plans.pid.critical_path.duration_business_days_0_is":
     "अवधि (कार्य दिवस; 0 का अर्थ मील का पत्थर)",
+  "p.plans.pid.critical_path.fields_unknown":
+    "सेवा ने नहीं बताया कि इस कार्य के लिए क्या सहेजा गया है। यहाँ सहेजने से इसका आरंभ, अवधि, बाध्यता या समय-सीमा मिट सकती है, इसलिए यह फ़ॉर्म बंद है। किसी व्यवस्थापक से सेवा को अपडेट करने को कहें।",
   "p.plans.pid.critical_path.finish_no_earlier_than": "इससे पहले समाप्त नहीं",
   "p.plans.pid.critical_path.finish_no_later_than": "इसके बाद समाप्त नहीं",
   "p.plans.pid.critical_path.gantt": "Gantt",

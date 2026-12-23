@@ -1000,6 +1000,8 @@ export const PAGES_RU: Record<PageKey, string> &
     "Крайний срок (цель: отображается как отрицательный резерв, задачу не сдвигает)",
   "p.plans.pid.critical_path.duration_business_days_0_is":
     "Длительность (рабочих дней; 0 — веха)",
+  "p.plans.pid.critical_path.fields_unknown":
+    "Служба не сообщила, что сохранено для этой задачи. Сохранение здесь может стереть её начало, длительность, ограничение или крайний срок, поэтому форма отключена. Попросите администратора обновить службу.",
   "p.plans.pid.critical_path.finish_no_earlier_than": "Окончание не раньше",
   "p.plans.pid.critical_path.finish_no_later_than": "Окончание не позже",
   "p.plans.pid.critical_path.gantt": "Диаграмма Ганта",

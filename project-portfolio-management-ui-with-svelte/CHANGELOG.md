@@ -29,7 +29,7 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 - For a person who signed in with an emailed link, a fault in the authentication service read as "not signed in", and no connection to it gave an
   error page. Now the page opens with a notice that sign-in is unavailable, its requests answer `503` with the code `sign_in_unavailable`, and they
   say the same sentence. The notice goes at the next page once the service is back. It is also shown when the session store is away.
-- The service has 5 seconds to answer, and 15 to send a sign-in link. There was no limit before, except on signing out.
+- The service has 5 seconds to answer, and 15 to send a sign-in link. Most calls had no limit before.
 - The sign-in form and the page an emailed link opens tell an outage from a wrong address or link.
 - The end-to-end tests name an address for the authentication service where nothing listens, so they never ask one that runs on the same machine.
 - The new sentence is machine-written in every language but English, and not reviewed.

@@ -28,13 +28,13 @@ no network, database or compilation; counts are source lines, not test runs):
 | Service version | 0.3.1 | `version` in the service `Cargo.toml` |
 | Matcher version | 0.3.1 | `version` in the matcher `Cargo.toml` |
 | Front-end version | 0.3.1 | `version` in the front-end `package.json` |
-| Migrations | 167 | files in `migration/migrations` (a `.sql` or `.up.sql` each) |
+| Migrations | 169 | files in `migration/migrations` (a `.sql` or `.up.sql` each) |
 | Mounted routes | 711 | `METHOD /path` lines in the service's `api-routes.txt` (one per method, so this exceeds the path count) |
 | Documented API paths | 565 | path keys in the service's `openapi.json` |
-| Service tests | 2391, plus 559 `#[ignore]`d (database or container gated) | `#[test]` and `#[tokio::test]` lines; `#[ignore]` lines, in `src`, `tests`, `migration/src`, `domain/src`, `datetime/src` |
+| Service tests | 2434, plus 579 `#[ignore]`d (database or container gated) | `#[test]` and `#[tokio::test]` lines; `#[ignore]` lines, in `src`, `tests`, `migration/src`, `domain/src`, `datetime/src` |
 | Matcher tests | 98, plus 0 `#[ignore]`d | the same patterns in the matcher `src` and `tests` |
-| Front-end unit tests (vitest) | 1556 | `it(` / `test(` lines in `tests/unit` |
-| Front-end end-to-end tests (Playwright) | 898 | `test(` lines in `tests/e2e` |
+| Front-end unit tests (vitest) | 1570 | `it(` / `test(` lines in `tests/unit` |
+| Front-end end-to-end tests (Playwright) | 902 | `test(` lines in `tests/e2e` |
 | Locales | 17 | entries of `LOCALES` in `src/lib/locales.ts` |
 
 **Task boxes in [`tasks.md`](../tasks.md)** (ticked / open, by prefix):

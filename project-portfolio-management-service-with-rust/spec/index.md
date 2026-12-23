@@ -2148,7 +2148,8 @@ and its English `detail`; each fact a screen must show is a field, not only Engl
 - **The search index says when it is complete.** The file `complete` in the index directory is written at the end of a rebuild and
   removed at its beginning. A start fills the index when the file is missing or the index is empty while plans exist, without
   clearing it first, so an interrupted rebuild is finished and an index from before the file is filled once; a deleted plan is
-  taken out. While it is filled, a plan changed meanwhile is read again. Plans are read by id, a page after the last id of the
+  taken out. While it is filled, a plan changed meanwhile is read again, and one created after the fill began is left to its own
+  write, so a fill ends however many plans are being created. Plans are read by id, a page after the last id of the
   page before, and each page is one commit on the blocking pool, so the service answers and ordinary writes go on. A write to
   the index that fails removes the file, and a rebuild under way then does not write it. When the file cannot be removed, as when the
   directory cannot be written, that is tried again at every later write and at a clean stop; if it fails until the process ends, the

@@ -223,6 +223,12 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 - Free float is now a slip of the start, as total float is. A chain of critical tasks runs across the assignee's days off.
 - A baseline taken before shows the new dates as a change. Not verified: the time a simulation takes on a large plan with many own calendars.
 
+### Fixed — filling the search index ends while plans are being created (AU-137) (2026-12-23)
+
+- A fill read page after page until one was empty, so it did not end while plans kept being created. It now ends at the last plan that was there when it began. A plan created
+  later is indexed as it is saved; if that fails, the index is not marked complete, as before.
+- Not verified: a fill under a real import. The test creates a plan after each page.
+
 ### Fixed — a search index in a directory that cannot be written is filled later (AU-137) (2026-12-23)
 
 - When a write to the index failed because its directory could not be written, the file `complete` could not be removed either. It stayed, no later write tried again, and the

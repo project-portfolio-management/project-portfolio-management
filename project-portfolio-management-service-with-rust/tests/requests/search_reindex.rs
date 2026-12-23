@@ -163,7 +163,7 @@ async fn a_change_made_while_the_index_is_filled_is_not_lost() {
             let read: bool = sqlx::query_scalar(
                 "SELECT EXISTS (SELECT 1 FROM pg_stat_activity
                  WHERE datname = current_database() AND state = 'idle'
-                   AND query LIKE 'SELECT * FROM plans WHERE id > $1 ORDER BY id ASC LIMIT%')",
+                   AND query LIKE 'SELECT * FROM plans WHERE id > $1 AND id <= $2 ORDER BY id ASC LIMIT%')",
             )
             .fetch_one(&mut other)
             .await
@@ -395,6 +395,57 @@ async fn an_index_that_could_not_be_marked_is_marked_at_a_clean_stop() {
         writable(true);
         App::on_shutdown();
         assert!(!marked_complete(), "it has not got every plan");
+    })
+    .await;
+}
+
+/// AU-137: a rebuild ends although a plan is created after each page of it; such a plan reaches the index by itself.
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (DB_URL); run with: cargo test -- --ignored"]
+async fn a_rebuild_ends_while_plans_are_created() {
+    super::isolate_search_index();
+    request::<App, _, _>(|_request, ctx| async move {
+        use sqlx::Connection;
+        let mut txn = project_portfolio_management::db::begin(&ctx).await.unwrap();
+        for n in 0..3 {
+            PlanModel::create(&mut txn, &Plan::new(format!("Before {n}")))
+                .await
+                .unwrap();
+        }
+        txn.commit().await.unwrap();
+        let mut other = sqlx::PgConnection::connect(&std::env::var("DB_URL").expect("DB_URL"))
+            .await
+            .unwrap();
+        let engine = project_portfolio_management::search::engine().unwrap();
+        engine.clear().unwrap();
+        let mut rebuild = std::pin::pin!(reindex(&ctx, 1));
+        let (mut seen, mut created) = (0, 0);
+        let report = loop {
+            let turn =
+                std::future::poll_fn(|cx| std::task::Poll::Ready(rebuild.as_mut().poll(cx))).await;
+            if let std::task::Poll::Ready(report) = turn {
+                break report.unwrap();
+            }
+            // A page is in the index: another plan, before the next page is asked for.
+            let docs = engine.stats().unwrap().num_docs;
+            if docs > seen {
+                seen = docs;
+                created += 1;
+                assert!(created <= 20, "it does not end");
+                sqlx::query(
+                    "INSERT INTO plans (pid, name, data, active)
+                     SELECT gen_random_uuid(), name, data, true FROM plans ORDER BY id LIMIT 1",
+                )
+                .execute(&mut other)
+                .await
+                .unwrap();
+            }
+            tokio::task::yield_now().await;
+        };
+        assert_eq!(report.indexed, 3);
+        assert!(created >= 2, "{created}");
+        assert!(engine.is_complete());
     })
     .await;
 }

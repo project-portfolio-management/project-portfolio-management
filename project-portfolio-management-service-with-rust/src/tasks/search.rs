@@ -74,7 +74,8 @@ async fn blocking<T: Send + 'static>(
 }
 
 /// Write every active row into the index, oldest first, without clearing it first, take out every deleted one, and mark the index complete, unless
-/// another write to it failed meanwhile.
+/// another write to it failed meanwhile. The plans are those there at the start: one created later is indexed as it is
+/// saved, so that the fill ends however many are.
 async fn fill(
     ctx: &AppContext,
     engine: &'static SearchEngine,
@@ -86,13 +87,18 @@ async fn fill(
     // after the last id of the one before, so that a plan deleted meanwhile moves no other past the reader.
     let size = i64::try_from(batch.max(1)).unwrap_or(i64::MAX);
     let mut after = 0_i64;
-    loop {
-        let rows: Vec<plans::Model> =
-            sqlx::query_as("SELECT * FROM plans WHERE id > $1 ORDER BY id ASC LIMIT $2")
-                .bind(after)
-                .bind(size)
-                .fetch_all(crate::db::pool(ctx))
-                .await?;
+    let last_at_start: i64 = sqlx::query_scalar("SELECT coalesce(max(id), 0) FROM plans")
+        .fetch_one(crate::db::pool(ctx))
+        .await?;
+    while after < last_at_start {
+        let rows: Vec<plans::Model> = sqlx::query_as(
+            "SELECT * FROM plans WHERE id > $1 AND id <= $2 ORDER BY id ASC LIMIT $3",
+        )
+        .bind(after)
+        .bind(last_at_start)
+        .bind(size)
+        .fetch_all(crate::db::pool(ctx))
+        .await?;
         let Some(last) = rows.last() else {
             break;
         };

@@ -141,7 +141,7 @@ pub const ROUTE_DOCS: &[(&str, &str, &str, &str)] = &[
     ("get", "/api/board/pack", "oversight", "`GET /api/board/pack?from=&to=` — the period board pack: decisions taken, benefits realized, milestones completed, and tranches released **in the window**, plus the current portfolio health summary (as-of-now; trends come from the stored snapshots)."),
     ("get", "/api/board/pack.pdf", "pdf", "`GET /api/board/pack.pdf?from=&to=&as_of=` — the board pack as a document."),
     ("post", "/api/board/snapshots", "oversight", "`POST /api/board/snapshots` — capture one estate snapshot now (portfolio counts, open exposure, per-currency money). The trend series only ever contains what was actually captured. The answer says only that it was taken: the figures cover private plans, so they are read through the administrators' `GET /api/board/trends`."),
-    ("get", "/api/board/trends", "oversight", "`GET /api/board/trends` — the stored estate-snapshot series, oldest first. No interpolation, no re-derived history."),
+    ("get", "/api/board/trends", "oversight", "`GET /api/board/trends` — the latest stored estate snapshots, oldest first. No interpolation, no re-derived history. `truncated` says older ones are left out."),
     ("get", "/api/break-glass", "break_glass", "`GET /api/break-glass` — your grants (all of them for an administrator), newest first."),
     ("post", "/api/break-glass", "break_glass", "`POST /api/break-glass` — open a private plan for a limited time."),
     ("post", "/api/break-glass/{pid}/revoke", "break_glass", "`POST /api/break-glass/{pid}/revoke` — end a grant now (its holder, or an administrator)."),

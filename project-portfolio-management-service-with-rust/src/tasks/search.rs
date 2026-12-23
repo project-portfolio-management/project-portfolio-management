@@ -7,6 +7,9 @@
 //! an ephemeral disk, a write whose best-effort indexing failed, or a
 //! schema change to the indexed field set.
 //!
+//! The service holds the index for as long as it runs, so **stop it before the task**. Without that, remove the file
+//! `complete` from the index directory and restart the service: it then fills the index while it serves.
+//!
 //! ```text
 //! cargo run -- task search_reindex            # rebuild everything
 //! cargo run -- task search_reindex batch:1000 # tune the page size
@@ -15,6 +18,8 @@
 use crate::prelude::*;
 
 use crate::models::_entities::plans;
+use crate::search::SearchEngine;
+use std::collections::HashMap;
 
 /// Rows fetched per page when replaying the table. Bounds peak memory:
 /// a reindex must not need the whole table resident.
@@ -41,17 +46,28 @@ pub struct ReindexReport {
 /// not fatal: one corrupt row must not stop the other 99 999 from being
 /// searchable.
 ///
+/// The index is marked complete only at the end, so a rebuild that is
+/// interrupted is finished at the next start ([`reindex_if_incomplete`]).
+///
 /// # Errors
 ///
 /// When the index is unavailable or a database page cannot be read.
 pub async fn reindex(ctx: &AppContext, batch: u64) -> Result<ReindexReport> {
     let engine = crate::search::engine().ok_or_else(|| {
         Error::string(
-            "search index unavailable; check PROJECT_PORTFOLIO_MANAGEMENT_SEARCH_INDEX_PATH",
+            "search index unavailable: stop the service first (it holds the index while it runs), or check \
+             PROJECT_PORTFOLIO_MANAGEMENT_SEARCH_INDEX_PATH",
         )
     })?;
+    engine.set_complete(false)?;
     engine.clear()?;
+    let report = fill(ctx, engine, batch).await?;
+    engine.set_complete(true)?;
+    Ok(report)
+}
 
+/// Write every active row into the index, oldest first, without clearing it first.
+async fn fill(ctx: &AppContext, engine: &SearchEngine, batch: u64) -> Result<ReindexReport> {
     let mut report = ReindexReport::default();
     // Page by page rather than all at once: the table can be far larger than the process's memory budget. A page is
     // `LIMIT`/`OFFSET` in id order, as the paginator read it before SQ-1, until a page comes back empty.
@@ -70,19 +86,15 @@ pub async fn reindex(ctx: &AppContext, batch: u64) -> Result<ReindexReport> {
             break;
         }
         page += 1;
-        for row in rows {
+        for row in &rows {
             report.scanned += 1;
-            match row.to_plan() {
-                Ok(plan) => {
-                    engine.index_plan(row.pid, &plan)?;
-                    report.indexed += 1;
-                }
-                Err(err) => {
-                    report.skipped += 1;
-                    tracing::error!(pid = %row.pid, error = %err, "reindex: unreadable payload; skipped");
-                }
+            if index_row(engine, row)? {
+                report.indexed += 1;
+            } else {
+                report.skipped += 1;
             }
         }
+        again_if_changed(ctx, engine, rows).await?;
     }
     tracing::info!(
         scanned = report.scanned,
@@ -91,6 +103,45 @@ pub async fn reindex(ctx: &AppContext, batch: u64) -> Result<ReindexReport> {
         "search reindex complete"
     );
     Ok(report)
+}
+
+/// Index one row; `false` when its payload is unreadable.
+fn index_row(engine: &SearchEngine, row: &plans::Model) -> Result<bool> {
+    match row.to_plan() {
+        Ok(plan) => engine.index_plan(row.pid, &plan).map(|()| true),
+        Err(err) => {
+            tracing::error!(pid = %row.pid, error = %err, "reindex: unreadable payload; skipped");
+            Ok(false)
+        }
+    }
+}
+
+/// The service writes while its start rebuilds, and a row read before a change and indexed after it would leave the old
+/// text in the index. So the rows are read again after they are indexed, until they are what was indexed: a change
+/// committed later than that reaches the index by itself, after this.
+async fn again_if_changed(
+    ctx: &AppContext,
+    engine: &SearchEngine,
+    mut indexed: Vec<plans::Model>,
+) -> Result<()> {
+    while !indexed.is_empty() {
+        let ids: Vec<_> = indexed.iter().map(|row| row.id).collect();
+        let now: Vec<plans::Model> =
+            sqlx::query_as("SELECT * FROM plans WHERE id = ANY($1) AND deleted_at IS NULL")
+                .bind(ids)
+                .fetch_all(crate::db::pool(ctx))
+                .await?;
+        let before: HashMap<_, _> = indexed.iter().map(|row| (row.id, &row.data)).collect();
+        let changed: Vec<plans::Model> = now
+            .into_iter()
+            .filter(|row| before.get(&row.id) != Some(&&row.data))
+            .collect();
+        for row in &changed {
+            index_row(engine, row)?;
+        }
+        indexed = changed;
+    }
+    Ok(())
 }
 
 /// Environment switch for the boot-time rebuild ([`boot_reindex_enabled`]).
@@ -118,9 +169,11 @@ fn boot_reindex_enabled_for(value: Option<&str>) -> bool {
     })
 }
 
-/// Rebuild the index **only if it is empty** while the table is not —
-/// the upgrade path for a service whose records predate the index (or
-/// whose index directory did not survive a restart).
+/// Fill the index at the start of the service, **only if it is not known to be complete** or is empty while the table
+/// is not: the upgrade path for a service whose records predate the index, for an index directory that did not survive a
+/// restart, and for a rebuild that a restart interrupted (AU-137). An index built before completeness was recorded is
+/// filled once. What the index holds already stays, so search finds no less meanwhile; a document of a deleted plan
+/// that stays with it resolves to nothing.
 ///
 /// Returns `None` when no rebuild was needed (or possible), so a caller
 /// — and a test — can tell "skipped" from "rebuilt nothing".
@@ -128,39 +181,49 @@ fn boot_reindex_enabled_for(value: Option<&str>) -> bool {
 /// # Errors
 ///
 /// When the row count fails, or the rebuild itself does.
-pub async fn reindex_if_empty(ctx: &AppContext) -> Result<Option<ReindexReport>> {
+pub async fn reindex_if_incomplete(ctx: &AppContext) -> Result<Option<ReindexReport>> {
     let Some(engine) = crate::search::engine() else {
         // The error was already logged at engine init; nothing to rebuild
         // into.
         return Ok(None);
     };
-    if engine.stats()?.num_docs > 0 {
+    let complete = engine.is_complete();
+    if complete && engine.stats()?.num_docs > 0 {
         return Ok(None);
     }
     let rows: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM plans WHERE deleted_at IS NULL")
         .fetch_one(crate::db::pool(ctx))
         .await?;
     // An empty index over an empty table is the normal fresh-install
-    // case, not a rebuild.
+    // case, not a rebuild. Every plan from here on is indexed as it is written.
     if rows == 0 {
+        if !complete {
+            engine.set_complete(true)?;
+        }
         return Ok(None);
     }
-    tracing::info!(rows, "search index is empty but records exist; reindexing");
-    reindex(ctx, DEFAULT_BATCH).await.map(Some)
+    tracing::info!(
+        rows,
+        "the search index is empty or was not completed; reindexing"
+    );
+    engine.set_complete(false)?;
+    let report = fill(ctx, engine, DEFAULT_BATCH).await?;
+    engine.set_complete(true)?;
+    Ok(Some(report))
 }
 
-/// Run [`reindex_if_empty`] in the background, so boot is not blocked by
+/// Run [`reindex_if_incomplete`] in the background, so boot is not blocked by
 /// a rebuild proportional to table size. Failures are logged, never
 /// fatal — a service that cannot rebuild its index should still serve
 /// everything else.
-pub fn spawn_reindex_if_empty(ctx: AppContext) {
+pub fn spawn_reindex_if_incomplete(ctx: AppContext) {
     if !boot_reindex_enabled() {
         tracing::debug!("boot reindex disabled by {BOOT_REINDEX_ENV}");
         return;
     }
     tokio::spawn(async move {
-        if let Err(err) = reindex_if_empty(&ctx).await {
-            tracing::error!(error = %err, "boot reindex failed; run `cargo run -- task search_reindex`");
+        if let Err(err) = reindex_if_incomplete(&ctx).await {
+            tracing::error!(error = %err, "boot reindex failed; the next start tries again");
         }
     });
 }

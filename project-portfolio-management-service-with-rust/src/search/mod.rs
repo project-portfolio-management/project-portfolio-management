@@ -70,6 +70,10 @@ pub const DEFAULT_INDEX_PATH: &str = "data/search-index";
 /// still matches while unrelated short names do not.
 const FUZZY_DISTANCE: u8 = 2;
 
+/// The file in the index directory that says the index holds every plan. It is absent while a rebuild runs, after one that
+/// was interrupted, and in an index built before it was written; the next start then fills the index (AU-137).
+pub const COMPLETE_FILE: &str = "complete";
+
 /// Writer heap budget, in megabytes. Writes here are single-record, so
 /// the buffer only has to hold one document plus Tantivy's overhead.
 const WRITER_HEAP_MB: usize = 50;
@@ -289,6 +293,30 @@ impl SearchEngine {
         let mine = pending.added;
         drop(pending);
         self.commit_through(mine)
+    }
+
+    /// Whether the index is known to hold every plan ([`COMPLETE_FILE`]).
+    #[must_use]
+    pub fn is_complete(&self) -> bool {
+        Path::new(&self.index_path).join(COMPLETE_FILE).exists()
+    }
+
+    /// Record that the index holds every plan, or that it may not.
+    ///
+    /// # Errors
+    ///
+    /// When the file cannot be written or removed.
+    pub fn set_complete(&self, complete: bool) -> Result<()> {
+        let path = Path::new(&self.index_path).join(COMPLETE_FILE);
+        let done = if complete {
+            std::fs::File::create(&path).and_then(|file| file.sync_all())
+        } else {
+            match std::fs::remove_file(&path) {
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
+                other => other,
+            }
+        };
+        done.map_err(|e| err(&format!("record completeness: {e}")))
     }
 
     /// **Blocking query** for duplicate detection: the candidate set an

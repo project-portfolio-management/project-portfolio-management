@@ -620,11 +620,11 @@ impl App {
         crate::scheduler::spawn(ctx.clone());
         // Notification sinks: send due deliveries (env-gated; 0 turns it off).
         controllers::sinks::spawn(ctx);
-        // Rebuild the full-text index if it is empty while records exist
+        // Fill the full-text index if it is empty while records exist or was not completed
         // — the upgrade path for a deployment whose data predates the
         // index, and the recovery path for an index directory that did
-        // not survive a restart. A no-op on a normal boot.
-        crate::tasks::search::spawn_reindex_if_empty(ctx.clone());
+        // not survive a restart and for an interrupted rebuild. A no-op on a normal boot.
+        crate::tasks::search::spawn_reindex_if_incomplete(ctx.clone());
         // Blanket JWT enforcement layer. Added unconditionally; enforcement is on
         // unless explicitly turned off (`PROJECT_PORTFOLIO_MANAGEMENT_REQUIRE_AUTH=false`
         // or a development profile), and the layer is a near-noop then.

@@ -27,7 +27,7 @@ design (a warm standby) rather than the number.
 
 | Item | Why |
 |---|---|
-| Full-text search index | Derived from the database; rebuilt with `task search_reindex` (and automatically when it is empty and records exist) |
+| Full-text search index | Derived from the database; rebuilt with `task search_reindex` (and automatically at start when it is empty or not complete) |
 | Rate-limit state, caches, in-flight requests | Held in memory; lost on restart by design |
 | Container images | Pinned by version tag in the registry; redeploy the same tag |
 | Secrets and signing keys | Kept in your secret store, not in the backup; the token keys are re-fetched from the issuer |

@@ -1231,7 +1231,7 @@ HIPAA/NHS/GDPR posture for audit and access controls.
   (now blocked on up to 200 fuzzy-name/phonetic/exact-identifier
   candidates). Indexing is wired into `streaming.rs`'s `*_and_emit` seam
   (best-effort, after commit); `tasks/search.rs` adds the
-  `search_reindex` CLI task plus boot-time rebuild-if-empty. Both
+  `search_reindex` CLI task plus a boot-time rebuild when the index is empty or not complete (AU-137). Both
   endpoints answer `503` (never silent-empty) when the index is down.
   **`kind` is indexed and filterable on search (`?kind=`) but is
   deliberately never applied to `candidates`** — the embedded matcher's
@@ -2123,6 +2123,11 @@ and its English `detail`; each fact a screen must show is a field, not only Engl
   `tests/requests/unfinished_work.rs`, `scheduled_jobs::tests`.
 - **A scheduled pack is never issued without its review.** Its origin is stored with it, and the database refuses the issue as
   the route does (`director_packs_reviewed_first`, migration `20261223000134`; AU-138). Test: as above.
+- **The search index says when it is complete.** The file `complete` in the index directory is written at the end of a rebuild and
+  removed at its beginning. A start fills the index when the file is missing or the index is empty while plans exist, without
+  clearing it first, so an interrupted rebuild is finished and an index from before the file is filled once. While it is
+  filled, a plan changed meanwhile is read again. The `search_reindex` task clears it first and needs the service stopped, as
+  the service holds the index (AU-137). Tests: `tests/requests/search_reindex.rs`.
 - **What an attachment must look like.** An Office file is a ZIP file with `[Content_Types].xml` anywhere in it; text may
   start with the letters `MZ`, but is refused with a NUL in it, as every program is (AU-176). Tests: `content_check`.
 

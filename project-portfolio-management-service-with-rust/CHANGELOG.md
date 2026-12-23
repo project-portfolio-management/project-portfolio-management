@@ -223,6 +223,13 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 - Free float is now a slip of the start, as total float is. A chain of critical tasks runs across the assignee's days off.
 - A baseline taken before shows the new dates as a change. Not verified: the time a simulation takes on a large plan with many own calendars.
 
+### Fixed — an interrupted rebuild of the search index is finished (AU-137) (2026-12-23)
+
+- The index directory holds a file `complete` once every plan is in the index; a start without it fills the index, while it serves. A plan changed during a
+  rebuild keeps its new text. **Changed:** the first start of this version fills an existing index once.
+- The runbook says that `task search_reindex` needs the service stopped, and how to rebuild without it.
+- Not done: a rebuild by an administrator over the API. Not verified: the time with many thousands of plans; each plan is committed by itself.
+
 ### Fixed — scheduled work is tried again when it fails (AU-138) (2026-12-23)
 
 - Status reminders, scheduled director packs, the weekly digest and scheduled actions are marked done in the transaction that does them. One that fails is

@@ -87,9 +87,18 @@ large plan makes them slower. Look at the trace for the slow route.
 
 ### Search finds nothing or is stale
 
-The index is derived. Rebuild it: `<service> task search_reindex`. It also
-rebuilds at start when empty and records exist. If the index directory is on a
-volume that was lost, this is all that is needed.
+The index is derived. At start the service fills it, while it serves, when it is
+empty and records exist or when it is not marked complete (the file `complete` in
+`SEARCH_INDEX_PATH`): after a lost volume, or a rebuild that a restart
+interrupted, a start is all that is needed. The first start of a version that
+writes this file fills an older index once.
+
+To rebuild by hand, either way for each replica, as each has its own index:
+
+- **stop the service**, run `<service> task search_reindex`, and start it. The
+  command cannot open the index while the service runs;
+- or, with little interruption, remove the file `complete` and restart. This
+  replaces every plan's entry but does not clear the index first.
 
 ### Uploads or downloads fail
 

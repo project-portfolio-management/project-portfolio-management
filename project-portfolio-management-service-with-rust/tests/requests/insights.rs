@@ -531,6 +531,12 @@ async fn oversight_areas_round_trip() {
         let trends: Value = request.get("/api/board/trends").await.json();
         let series = trends["series"].as_array().expect("series");
         assert_eq!(series.len(), 2);
+        assert_eq!(trends["truncated"], false);
+        // AU-130: a limit keeps the latest, and says that older ones are left out.
+        let latest: Value = request.get("/api/board/trends?limit=1").await.json();
+        assert_eq!(latest["series"].as_array().expect("series").len(), 1);
+        assert_eq!(latest["series"][0]["taken_at"], series[1]["taken_at"]);
+        assert_eq!(latest["truncated"], true);
         assert_eq!(series[0]["body"]["portfolios"], 1);
         assert!(
             series[0]["body"]["open_exposure"]

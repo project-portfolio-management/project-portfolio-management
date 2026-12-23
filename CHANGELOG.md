@@ -18,6 +18,7 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 22 December
 
+- **Board trends show the latest snapshots (AU-130).** Past the limit they stayed at the oldest for ever. `truncated` says that older ones are left out.
 - **Two benefit amounts recorded at the same moment both count (AU-129).** The second used to replace the first. The benefit is now read under its row lock.
 - **Leveling no longer moves work for a milestone (AU-166).** A milestone was counted as a day of its assignee's time.
 - **A simulated finish equals the critical path's when a task has no duration (AU-126).** The simulation gave such a task zero days, which tied its neighbours together;

@@ -323,7 +323,7 @@ fn insight_paths() -> Value {
         "/api/scenarios/compare": get("executive", "Side-by-side scenario comparison (?a=&b=): live evaluations + per-currency planned deltas, exposure/alignment deltas"),
         "/api/board/pack": get("oversight", "Board pack (?from=&to=): window decisions, benefits realized, milestones completed, tranches released + as-of-now health"),
         "/api/board/investments": get("oversight", "Money-moving decisions: scenario commits, tranche releases, approved proposals (newest first, cap 100)"),
-        "/api/board/trends": get("oversight", "Stored estate-snapshot series (oldest first; no interpolated history)"),
+        "/api/board/trends": get("oversight", "The latest stored estate snapshots (?limit=, default 100, at most 500), oldest first; truncated says older ones are left out; no interpolated history"),
         "/api/auditor/feed": { "get": { "tags": ["oversight"],
             "summary": "Audit feed for a collector (?after=&limit=): every audit row after an id, oldest first, none passed over; next_after is the place to keep. access=admin or audit=feed, a read-only token included",
             "description": "Read from audit_logs in the order of id. A page ends before an id that an open transaction may still fill (waiting: true), so that a row committed late is not passed over; a rolled-back id is skipped once no writer open at the time is left. Without finance access a row about a rate or a cost has its snapshot and digests withheld. The read is itself audited, unless its page holds only such records.",

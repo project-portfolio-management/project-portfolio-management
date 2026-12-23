@@ -400,12 +400,12 @@ async fn take_snapshot(State(ctx): State<AppContext>, caller: MaybeAuthUser) -> 
 /// Query for the trend series: optional result cap.
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
 pub(crate) struct TrendsQuery {
-    /// Maximum snapshots returned (default 100, cap 500), oldest first.
+    /// How many of the latest snapshots are returned (default 100, cap 500), oldest first.
     limit: Option<u64>,
 }
 
-/// `GET /api/board/trends` — the stored estate-snapshot series, oldest
-/// first. No interpolation, no re-derived history.
+/// `GET /api/board/trends` — the latest stored estate snapshots, oldest
+/// first. No interpolation, no re-derived history. `truncated` says older ones are left out.
 #[debug_handler]
 async fn board_trends(
     axa::extract::Query(query): axa::extract::Query<TrendsQuery>,
@@ -417,12 +417,17 @@ async fn board_trends(
     // they cannot be filtered for someone who may not see them: a privileged read.
     authorize_oversight_read(&caller)?;
     let limit = query.limit.unwrap_or(100).min(500);
-    let rows: Vec<insight_snapshots::Model> = sqlx::query_as(
-        "SELECT * FROM insight_snapshots WHERE kind = 'estate' ORDER BY taken_at LIMIT $1",
+    // The newest ones (AU-130), and one more to know whether older ones are left out.
+    let mut rows: Vec<insight_snapshots::Model> = sqlx::query_as(
+        "SELECT * FROM insight_snapshots WHERE kind = 'estate' ORDER BY taken_at DESC, id DESC LIMIT $1",
     )
-    .bind(i64::try_from(limit).unwrap_or(i64::MAX))
+    .bind(i64::try_from(limit).unwrap_or(i64::MAX).saturating_add(1))
     .fetch_all(crate::db::pool(&ctx))
     .await?;
+    let kept = usize::try_from(limit).unwrap_or(usize::MAX);
+    let truncated = rows.len() > kept;
+    rows.truncate(kept);
+    rows.reverse();
     let series: Vec<serde_json::Value> = rows
         .iter()
         .map(|row| {
@@ -435,6 +440,7 @@ async fn board_trends(
     let body = serde_json::json!({
         "as_of": crate::datetime::Timestamp::now(),
         "note": "stored snapshots only (POST /api/board/snapshots or the env-gated ticker); no interpolated history",
+        "truncated": truncated,
         "series": series,
     });
     conditional(&headers, &body)

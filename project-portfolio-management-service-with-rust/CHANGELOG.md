@@ -9,6 +9,10 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Fixed — board trends are the latest snapshots (AU-130) (2026-12-22)
+
+- `GET /api/board/trends` keeps the latest `limit` snapshots, oldest first, and answers `truncated`. Not done: the page does not show `truncated`.
+
 ### Fixed — benefit amounts recorded at the same moment add up (AU-129) (2026-12-22)
 
 - `POST …/benefits/{b_pid}/realize` reads the benefit `FOR UPDATE` in the transaction that writes it.

@@ -174,8 +174,17 @@ test.describe("reviews", () => {
       page.getByText("2 submitted · 1 outstanding · 0 declined · 1 external"),
     ).toBeVisible();
     await expect(
-      page.getByText("mean score: 72.5 · majority: advance"),
+      page.getByText("mean score: 72.5 · majority: Advance"),
     ).toBeVisible();
+  });
+
+  test("says the majority in the language of the page", async ({ page }) => {
+    await stub(page, []);
+    await page.goto("/cy-001/reviews");
+    await page.locator("form.grid input").first().fill(SUBJECT);
+    await page.locator("div.row button").click();
+    await expect(page.locator(".panel")).toContainText("Symud ymlaen");
+    await expect(page.locator(".panel")).not.toContainText("advance");
   });
 
   test("says so when the list cannot be loaded", async ({ page }) => {

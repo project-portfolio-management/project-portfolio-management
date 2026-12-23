@@ -200,6 +200,11 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 - These forms empty only the boxes that still hold what was sent.
 - Not done: many other forms still empty their boxes when a save has worked, also when more was typed while it was on its way. Not run against the real service.
 
+### Fixed — a review's majority is said in words (AU-145, follow-up, 2026-12-23)
+
+- The consensus line on the reviews page showed the code ("majority: advance") in every language. It says the word for it now, the same as the button.
+- The test that refuses stored codes knows this name too. It still sees only the names in its list.
+
 ## [0.3.1] - 2026-12-20
 
 ### Changed — release metadata and dependency pins (2026-12-20)

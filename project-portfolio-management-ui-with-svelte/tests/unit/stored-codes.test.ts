@@ -11,7 +11,7 @@ const CODES = new Set(
   (
     "status kind category decision gate stage next_gate contour booking recommendation reviewer_scope action_kind " +
     "trigger_kind subject_kind from_status to_status direction cadence preset calendar group_by confidence outcome event " +
-    "rule ring scheme band severity collection grain"
+    "rule ring scheme band severity collection grain majority"
   ).split(" "),
 );
 
@@ -143,6 +143,7 @@ describe("stored codes", () => {
     ["<b aria-label={r.kind}></b>", ["kind"]],
     ["<b class={r.kind} data-kind={r.kind}></b>", []],
     ["<b>{t('a', { s: r.status })}</b>", ["status"]],
+    ["<b>{t('a', { s: r.majority ?? t('b') })}</b>", ["majority"]],
     ["<b>{enumLabel('risk_status', r.status)}</b>", []],
     ["<b>{r.status === 'open' ? t('a') : t('b')}</b>", []],
     ["<script>const c = [{ id: 'status', header: 'S' }];</script>", ["status"]],

@@ -232,7 +232,7 @@
       {t("p.reviews.submitted_outstanding_declined_exter", { submitted: consensus.submitted, outstanding: consensus.outstanding, declined: consensus.declined, external_submitted: consensus.external_submitted })}
     </p>
     <p class="small">
-      {t("p.reviews.consensus_line", { mean: consensus.mean_score ?? "—", majority: consensus.majority ?? t("p.reviews.no_majority"), state: consensus.complete ? t("p.reviews.everyone_answered") : t("p.reviews.still_waiting") })}
+      {t("p.reviews.consensus_line", { mean: consensus.mean_score ?? "—", majority: consensus.majority ? enumLabel("recommendation", consensus.majority) : t("p.reviews.no_majority"), state: consensus.complete ? t("p.reviews.everyone_answered") : t("p.reviews.still_waiting") })}
     </p>
   </div>
 {/if}

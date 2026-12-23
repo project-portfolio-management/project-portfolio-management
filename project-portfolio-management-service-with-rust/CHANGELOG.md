@@ -9,6 +9,11 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Fixed — a threshold run beside an override that is just recorded (AU-174, continued) (2026-12-23)
+
+- A threshold run looks for an override under the lock that opens the plan's exception, and a decision takes that lock too. Before, a run could open an exception while an override was being recorded.
+- Not done: a run still judges the figures (confidence, forecast, P80 cost) before it takes the lock.
+
 ### Fixed — a `precedes` relation made while a due date changes (AU-174, continued) (2026-12-23)
 
 - A new `precedes` relation is checked against the due dates of its two tasks as they are when it is written. Before, a date changed at that moment could leave a pair that the relation does not allow.

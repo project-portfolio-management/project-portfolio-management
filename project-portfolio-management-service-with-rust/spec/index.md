@@ -2058,7 +2058,8 @@ and its English `detail`; each fact a screen must show is a field, not only Engl
     override, its audit row and the end of the wait are written with the move, or not at all.
   - A change writes only the fields it was sent: a canvas item, an issue type and an organisation role keep what another
     request gave the other fields. A plan has one open exception, one live escalation of a tolerance raised by
-    `…/tolerances/escalate`, each standard control once; a person has one live feed token; a step of a process begins once.
+    `…/tolerances/escalate`, each standard control once; a threshold run opens no exception while an override is in force,
+    also one recorded during the run; a person has one live feed token; a step of a process begins once.
   - The parent of a task, its due date against a `precedes` relation, and the order of the tasks under a parent are checked
     on the tasks as they are at the write. A new `precedes` relation is checked on the due dates of both tasks with their
     rows held. A due date takes the lock on the schedule's links only when it changes and the task has such a relation. A framework edited twice has two new versions, and one that a plan has begun to

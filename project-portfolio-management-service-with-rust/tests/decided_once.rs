@@ -606,3 +606,57 @@ async fn a_precedes_relation_and_the_due_dates_agree_whichever_comes_last() {
     })
     .await;
 }
+
+/// AU-174: a crossed threshold opens no exception while an override of it is in force, also one that was recorded while
+/// the thresholds were being assessed.
+#[tokio::test]
+#[ignore = "requires PostgreSQL (DB_URL); run with `cargo test --test main decided_once:: -- --ignored`"]
+async fn a_threshold_run_sees_the_override_that_was_just_recorded() {
+    axa_test::own_process!();
+    // SAFETY: `own_process!` runs this test alone in its process; nothing has read this variable yet.
+    unsafe { std::env::set_var("DB_MAX_CONNECTIONS", "8") };
+    request::<App, _, _>(|request, ctx| async move {
+        let plan = made(&request, "/api/plans", json!({ "kind": "Program", "name": "Capped" })).await;
+        let line = json!({ "category": "capex", "description": "Build", "currency": "GBP", "planned_minor": 100_000 });
+        made(&request, &format!("/api/plans/{plan}/budget-lines"), line).await;
+        let cap = json!({ "kind": "p80_cap", "cap_minor": 1, "currency": "GBP" });
+        request.put(&format!("/api/plans/{plan}/thresholds")).json(&cap).await.assert_status_success();
+        let sweep = async || request.post("/api/threshold-sweep").await.json::<Value>()["results"][0].clone();
+        let opened = async || {
+            let row = sweep().await;
+            assert_eq!(row["outcome"], "opened", "{row}");
+            row["exception_pid"].as_str().expect("exception").to_string()
+        };
+        let lock: (&'static str, &[&str]) = (
+            "SELECT pg_advisory_xact_lock(hashtext('delivery-exception:' || $1))",
+            &[&plan],
+        );
+        // A decision takes the lock of the run, so one of the two is first.
+        let url = format!("/api/exceptions/{}/threshold-decision", opened().await);
+        let stop = json!({ "action": "stop", "reason": "The money is better spent elsewhere" });
+        let holder = uncommitted(&ctx, &[lock]).await;
+        let (decided, waited) = release(holder, async { request.post(&url).json(&stop).await }).await;
+        decided.assert_status_ok();
+        assert!(waited, "a decision waits for the run");
+
+        let exception = opened().await;
+        let holder = uncommitted(
+            &ctx,
+            &[
+                lock,
+                ("UPDATE delivery_exceptions SET status = 'closed', closed_at = now(), decided_by = 'someone',
+                  decision = 'override: the sponsor accepts it' WHERE pid = $1::uuid", &[&exception]),
+                ("INSERT INTO threshold_decisions
+                      (pid, exception_pid, plan_pid, threshold_kind, action, expiry, reason, decided_by, decided_on)
+                  VALUES (gen_random_uuid(), $1::uuid, $2::uuid, 'p80_cap', 'override', CURRENT_DATE + 60,
+                          'The sponsor accepts it', 'someone', CURRENT_DATE)", &[&exception, &plan]),
+            ],
+        )
+        .await;
+        let (overtaken, waited) = release(holder, sweep()).await;
+        assert_eq!((&overtaken["outcome"], waited), (&json!("suppressed_by_override"), true), "{overtaken}");
+        let open = "SELECT COUNT(*) FROM delivery_exceptions WHERE plan_pid = $1::uuid AND status = 'open'";
+        assert_eq!(count(&ctx, open, &plan).await, 0);
+    })
+    .await;
+}

@@ -402,6 +402,10 @@ pub(crate) async fn run_sweep(
             results.push(row);
             continue;
         }
+        let mut tx = crate::db::begin(ctx).await?;
+        // The lock an assessment and a decision take: one of them at a time finds or opens the plan's exception, or closes
+        // it with an override (AU-174).
+        super::advisory_lock_on(&mut tx, "delivery-exception", plan.pid).await?;
         let active_override: Option<i64> = sqlx::query_scalar(
             "SELECT id FROM threshold_decisions
              WHERE plan_pid = $1 AND threshold_kind = $2 AND action = 'override' AND expiry > $3
@@ -410,16 +414,14 @@ pub(crate) async fn run_sweep(
         .bind(plan.pid)
         .bind(&t.kind)
         .bind(today)
-        .fetch_optional(crate::db::pool(ctx))
+        .fetch_optional(tx.conn())
         .await?;
         if active_override.is_some() {
+            tx.rollback().await?;
             row["outcome"] = json!("suppressed_by_override");
             results.push(row);
             continue;
         }
-        let mut tx = crate::db::begin(ctx).await?;
-        // The lock an assessment takes: one of them at a time finds or opens the plan's exception (AU-174).
-        super::advisory_lock_on(&mut tx, "delivery-exception", plan.pid).await?;
         let open: Option<exceptions::Model> = sqlx::query_as(
             "SELECT * FROM delivery_exceptions WHERE plan_pid = $1 AND status = 'open' FOR UPDATE",
         )
@@ -535,6 +537,8 @@ async fn decide(
     }
     let actor = caller.actor().unwrap_or("system").to_string();
     let mut tx = crate::db::begin(&ctx).await?;
+    // A threshold run sees the exception open, or closed with the override if this is one (AU-174).
+    super::advisory_lock_on(&mut tx, "delivery-exception", row.plan_pid).await?;
     let text = format!("{}: {}", b.action, b.reason.trim());
     if row.status != "open" {
         return Err(Error::CustomError(

@@ -68,6 +68,8 @@
      [Scheduled work that is tried again](#scheduled-work-that-is-tried-again-au-138);
    - migration `20261223000135` builds two indexes on the audit trail, and writes wait while it does: read
      [Two indexes on the audit trail](#two-indexes-on-the-audit-trail-au-135) if yours has millions of rows;
+   - migration `20261223000145` builds three indexes on `plans`. Reads go on; every write to a plan waits until they are
+     built (a `SHARE` lock). It took 0.13 seconds for 50,000 plans of 1.4 kB on a laptop;
    - migrations move from `sea-orm-migration` to sqlx: the first `db migrate` copies the history, and from then
      on an older image must not run against the database: read
      [Upgrading to sqlx migrations](#upgrading-to-sqlx-migrations).

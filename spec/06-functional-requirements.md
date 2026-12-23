@@ -818,7 +818,8 @@ sentiment.
   reading is older than their cadence, phases with **no controls at
   all**, and failing readings still unanswered. Every phase and timing
   appears even at zero, the same honesty rule as the lifecycle funnel
-  (FR-16f): an empty cell is a finding, not a row to omit.
+  (FR-16f): an empty cell is a finding, not a row to omit. The number of
+  statements does not grow with the controls or their readings (AU-136).
 
 - **FR-37 Total Project Control (§5.9.7).** Record TPC observations per
   plan (`/api/plans/{pid}/tpc`) and report the derived view:

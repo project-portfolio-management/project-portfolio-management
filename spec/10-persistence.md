@@ -383,3 +383,10 @@ It needs the `btree_gist` extension, which the migration creates (trusted from P
 still checks first, under a per-person advisory lock, and answers `409`; if a writer reaches the database
 past that check, the constraint refuses the second range and the service also answers `409`. The migration
 fails, naming the constraint, if overlapping ranges already exist.
+
+**Finding a plan for an imported row (AU-136, migration `20261223000145`).** Three partial indexes on live `plans`:
+`plans_identifiers` (GIN, `jsonb_path_ops`, on `data->'identifiers'`), `plans_code` (hash, on `data->>'code'`; the owner is
+compared on the rows found) and `plans_name` (hash). They are hash indexes and not B-trees because a B-tree refuses a row whose
+value is over about 2,700 bytes, and a name, a code and an owner may be 1,024 characters each. The statement for an
+identifier finds first and sorts after (`MATERIALIZED`): with the limit in one step PostgreSQL walks the primary key instead
+and reads every plan. `tests/requests/scale.rs` asserts each statement's plan on 20,000 plans.

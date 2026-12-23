@@ -1003,46 +1003,58 @@ async fn convert_action(
     }))
 }
 
-/// Build the coverage facts for a set of controls.
+/// A reading, reduced to what coverage needs.
+#[derive(sqlx::FromRow)]
+struct CoverageRow {
+    /// The control it is of.
+    control_pid: Uuid,
+    /// When it was taken.
+    observed_at: crate::datetime::OffsetDateTime,
+    /// Its stored verdict.
+    verdict: String,
+    /// Whether someone accepted it or there is an action for it.
+    answered: bool,
+}
+
+/// Build the coverage facts for a set of controls, in one statement for all their readings (AU-136).
 async fn coverage_of(
     ctx: &AppContext,
     control_rows: Vec<controls::Model>,
 ) -> Result<rules::Coverage> {
     let now = crate::datetime::Timestamp::now();
-    let mut facts = Vec::with_capacity(control_rows.len());
-
-    for control in control_rows {
-        let readings: Vec<control_readings::Model> = sqlx::query_as(
-            "SELECT * FROM control_readings WHERE control_pid = $1 ORDER BY observed_at DESC",
-        )
-        .bind(control.pid)
-        .fetch_all(crate::db::pool(ctx))
-        .await?;
-
-        let mut reading_facts = Vec::with_capacity(readings.len());
-        for reading in readings {
-            let answered = reading.accepted_at.is_some()
-                || sqlx::query(
-                    "SELECT 1 FROM control_actions WHERE reading_pid = $1 AND deleted_at IS NULL LIMIT 1",
-                )
-                .bind(reading.pid)
-                .fetch_optional(crate::db::pool(ctx))
-                .await?
-                .is_some();
-            reading_facts.push(rules::ReadingFact {
-                age_days: (now - reading.observed_at.to_utc()).num_days().max(0),
-                verdict: parse_verdict(&reading.verdict),
-                answered,
+    let pids: Vec<Uuid> = control_rows.iter().map(|control| control.pid).collect();
+    let rows: Vec<CoverageRow> = sqlx::query_as(
+        "SELECT r.control_pid, r.observed_at, r.verdict,
+                r.accepted_at IS NOT NULL OR EXISTS (
+                    SELECT 1 FROM control_actions a WHERE a.reading_pid = r.pid AND a.deleted_at IS NULL
+                ) AS answered
+         FROM control_readings r WHERE r.control_pid = ANY($1)
+         ORDER BY r.observed_at DESC",
+    )
+    .bind(&pids)
+    .fetch_all(crate::db::pool(ctx))
+    .await?;
+    let mut readings: std::collections::HashMap<Uuid, Vec<rules::ReadingFact>> =
+        std::collections::HashMap::new();
+    for row in rows {
+        readings
+            .entry(row.control_pid)
+            .or_default()
+            .push(rules::ReadingFact {
+                age_days: (now - row.observed_at.to_utc()).num_days().max(0),
+                verdict: parse_verdict(&row.verdict),
+                answered: row.answered,
             });
-        }
-
-        facts.push(rules::ControlFact {
+    }
+    let facts: Vec<rules::ControlFact> = control_rows
+        .into_iter()
+        .map(|control| rules::ControlFact {
             timing: parse_timing(&control.timing).unwrap_or(rules::Timing::Feedback),
             cadence_days: control.cadence_days,
-            readings: reading_facts,
+            readings: readings.remove(&control.pid).unwrap_or_default(),
             enabled: control.enabled,
-        });
-    }
+        })
+        .collect();
 
     Ok(rules::coverage(&facts))
 }

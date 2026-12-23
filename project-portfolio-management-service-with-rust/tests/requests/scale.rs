@@ -218,3 +218,104 @@ async fn portfolio_money_does_not_fan_out_with_programmes() {
     })
     .await;
 }
+
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (DB_URL); run with `cargo test -- --ignored`"]
+// AU-136: control coverage ran one statement for each control and one for each reading nobody had accepted.
+async fn control_coverage_does_not_grow_with_controls_or_readings() {
+    super::isolate_search_index();
+    request::<App, _, _>(|request, ctx| async move {
+        let created: Value = request
+            .post("/api/plans")
+            .json(&json!({ "kind": "Project", "name": "Controlled" }))
+            .await
+            .json();
+        let plan = created["pid"].as_str().expect("pid").to_string();
+        let more = async |controls: i32| {
+            // Of each control's four readings the newest failed and has an action, one failed and has none (its action
+            // was deleted), one failed and is accepted, and the oldest passed.
+            sqlx::query(
+                "WITH made AS (
+                     INSERT INTO controls (pid, plan_pid, name, timing, metric, target_value, comparator, source_kind, cadence_days)
+                     SELECT gen_random_uuid(), $1::uuid, 'C' || n, 'feedback', 'schedule_slip', 0, 'at_most', 'manual', 7
+                     FROM generate_series(1, $2) n RETURNING pid
+                 ), read AS (
+                     INSERT INTO control_readings (pid, control_pid, observed_at, value, verdict, method, accepted_at)
+                     SELECT gen_random_uuid(), made.pid, now() - make_interval(days => 10 * k),
+                            k, CASE k WHEN 4 THEN 'pass' ELSE 'fail' END, 'test', CASE k WHEN 3 THEN now() END
+                     FROM made, generate_series(1, 4) k RETURNING pid, value
+                 )
+                 INSERT INTO control_actions (pid, reading_pid, kind, description, deleted_at)
+                 SELECT gen_random_uuid(), pid, 'correct', 'Do', CASE value WHEN 2 THEN now() END
+                 FROM read WHERE value IN (1, 2)",
+            )
+            .bind(&plan)
+            .bind(controls)
+            .execute(project_portfolio_management::db::pool(&ctx))
+            .await
+            .unwrap();
+        };
+        let paths = [
+            format!("/api/plans/{plan}/controls/coverage"),
+            "/api/controls/coverage".to_string(),
+        ];
+        let mut counts = Vec::new();
+        for (added, controls) in [(1, 1), (19, 20)] {
+            more(added).await;
+            for path in &paths {
+                let (response, count) = count_queries(|| async { request.get(path).await }).await;
+                let body: Value = response.json();
+                let found = &body["coverage"];
+                assert_eq!(found["unanswered_failures"], controls, "{path}: {body}");
+                assert_eq!(found["overdue"], controls, "the newest is ten days old: {body}");
+                assert_eq!(found["pass_rate_basis_points"], 2_500, "{body}");
+                counts.push(count);
+            }
+        }
+        assert_eq!(counts[..2], counts[2..], "one control, then twenty");
+    })
+    .await;
+}
+
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (DB_URL); run with `cargo test -- --ignored`"]
+// AU-136: an import read every plan for each row. The plans are made and dropped in one transaction.
+async fn an_import_finds_the_plan_of_a_row_by_an_index() {
+    use project_portfolio_management::controllers::bulk;
+    use sqlx::Row;
+    super::isolate_search_index();
+    request::<App, _, _>(|_request, ctx| async move {
+        let mut tx = project_portfolio_management::db::begin(&ctx).await.unwrap();
+        sqlx::raw_sql(
+            "INSERT INTO plans (pid, name, data)
+             SELECT gen_random_uuid(), 'Programme ' || n, jsonb_build_object(
+                 'name', 'Programme ' || n, 'code', 'P-' || n % 2000, 'owner_org_id', 'organization:' || n / 2000,
+                 'description', repeat(md5(n::text), 20),
+                 'identifiers', jsonb_build_array(jsonb_build_object('scheme', 'Isin', 'value', n::text)))
+             FROM generate_series(1, 20000) n;
+             ANALYZE plans;",
+        )
+        .execute(tx.conn())
+        .await
+        .unwrap();
+        for (sql, index) in [
+            (bulk::BY_IDENTIFIER, "plans_identifiers"),
+            (bulk::BY_OWNER_AND_CODE, "plans_code"),
+            (bulk::BY_NAME, "plans_name"),
+        ] {
+            // The plan that is kept for a statement sent many times, which does not know the value.
+            let explain = sqlx::AssertSqlSafe(format!("EXPLAIN (GENERIC_PLAN) {sql}"));
+            let lines: Vec<String> = sqlx::raw_sql(explain)
+                .fetch_all(tx.conn())
+                .await
+                .unwrap()
+                .iter()
+                .map(|line| line.get(0))
+                .collect();
+            assert!(lines.join("\n").contains(index), "{index}: {lines:#?}");
+        }
+    })
+    .await;
+}

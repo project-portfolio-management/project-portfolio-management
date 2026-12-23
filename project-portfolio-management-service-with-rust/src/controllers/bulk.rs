@@ -1175,6 +1175,21 @@ fn text_of(e: &Error) -> String {
     }
 }
 
+/// The live plan with an identifier (`$1`, a JSON array of one), the oldest of several. All are found first and then
+/// sorted: with the limit in the same step PostgreSQL expects many, and reads the plans in order of `id` until one fits
+/// rather than use `plans_identifiers` (AU-136).
+pub const BY_IDENTIFIER: &str = "WITH found AS MATERIALIZED (\
+     SELECT * FROM plans WHERE deleted_at IS NULL AND (data->'identifiers') @> $1::jsonb) \
+     SELECT * FROM found ORDER BY id LIMIT 1";
+
+/// The live plan of an owner (`$1`) with a code (`$2`), the oldest of several.
+pub const BY_OWNER_AND_CODE: &str = "SELECT * FROM plans WHERE deleted_at IS NULL \
+     AND data->>'owner_org_id' = $1 AND data->>'code' = $2 ORDER BY id LIMIT 1";
+
+/// The live plans of the very same name (`$1`) but some (`$2`), the newest first, at most `$3`.
+pub const BY_NAME: &str = "SELECT * FROM plans WHERE deleted_at IS NULL \
+     AND name = $1 AND pid <> ALL($2) ORDER BY id DESC LIMIT $3";
+
 /// Finds the live (not soft-deleted) plan matching one import key: by pid, by an identifier scheme/value pair, or by owner organisation and code. The raw SQL binds every imported value as a parameter and orders by id so a duplicate key resolves deterministically.
 async fn find_by_key(db: &mut impl crate::db::Session, key: &Key) -> Result<Option<PlanModel>> {
     // Bound parameters in a plain statement: no SQL is built from the imported values.
@@ -1187,24 +1202,17 @@ async fn find_by_key(db: &mut impl crate::db::Session, key: &Key) -> Result<Opti
         }
         Key::Identifier { scheme, value } => {
             let probe = serde_json::json!([{ "scheme": scheme, "value": value }]).to_string();
-            sqlx::query_as(
-                "SELECT * FROM plans WHERE deleted_at IS NULL \
-                     AND (data->'identifiers') @> $1::jsonb ORDER BY id LIMIT 1",
-            )
-            .bind(probe)
-            .fetch_optional(db.ex())
-            .await?
+            sqlx::query_as(BY_IDENTIFIER)
+                .bind(probe)
+                .fetch_optional(db.ex())
+                .await?
         }
         Key::OwnerCode { owner, code } => {
-            sqlx::query_as(
-                "SELECT * FROM plans WHERE deleted_at IS NULL \
-                     AND data->>'owner_org_id' = $1 AND data->>'code' = $2 \
-                     ORDER BY id LIMIT 1",
-            )
-            .bind(owner)
-            .bind(code)
-            .fetch_optional(db.ex())
-            .await?
+            sqlx::query_as(BY_OWNER_AND_CODE)
+                .bind(owner)
+                .bind(code)
+                .fetch_optional(db.ex())
+                .await?
         }
     };
     Ok(row)
@@ -1521,14 +1529,12 @@ async fn same_name_hits(
     run: &ImportRun<'_>,
 ) -> std::result::Result<Vec<serde_json::Value>, RowErr> {
     let hidden: Vec<Uuid> = run.hidden.iter().copied().collect();
-    let rows: Vec<PlanModel> = sqlx::query_as(
-        "SELECT * FROM plans WHERE deleted_at IS NULL AND name = $1 AND pid <> ALL($2) ORDER BY id DESC LIMIT $3",
-    )
-    .bind(&plan.name)
-    .bind(hidden)
-    .bind(i64::try_from(IMPORT_CANDIDATE_LIMIT).unwrap_or(i64::MAX))
-    .fetch_all(tx.conn())
-    .await?;
+    let rows: Vec<PlanModel> = sqlx::query_as(BY_NAME)
+        .bind(&plan.name)
+        .bind(hidden)
+        .bind(i64::try_from(IMPORT_CANDIDATE_LIMIT).unwrap_or(i64::MAX))
+        .fetch_all(tx.conn())
+        .await?;
     Ok(matches_among(plan, &rows))
 }
 

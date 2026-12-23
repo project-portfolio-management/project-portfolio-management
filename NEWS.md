@@ -3,6 +3,18 @@
 Updates for people who follow the project, and a contact for the press. For the
 detailed history, see [CHANGELOG.md](CHANGELOG.md).
 
+## 20 December 2026: release 0.3.1
+
+Release 0.3.1 of the service, the matcher and the web client is out, with a
+container image whose origin is signed, and bills of materials. Since October the project has
+gained, among other things, iOS and Android apps (not yet released), pages in
+many more languages (machine-written drafts until a speaker reviews them), and
+a weekly test that breaks things on purpose.
+
+An audit of this version on 22 December found faults, some of them in figures
+and decisions people rely on. [CHANGELOG.md](CHANGELOG.md) says which are fixed;
+the fixes are not in a release yet.
+
 ## 10 October 2026: a secure, operable, multilingual release candidate
 
 The project reached a point where it can be run by someone else:

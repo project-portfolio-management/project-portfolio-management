@@ -18,6 +18,19 @@ registry; a field nobody has checked says so.
 | Open risks | Where the known open risks are recorded, and the ones that matter most for this release |
 | Next review | When this entry, the accepted risks and the assurance documents are next read again, and by whom |
 
+## v0.3.1
+
+| Field | Value |
+| --- | --- |
+| Version and commit | `v0.3.1`, commit `009e21280b6907cc60a5e1ce6b35f1ee84976964`; published 2026-12-20 |
+| Components | service 0.3.1 (using matcher 0.3.0), matcher 0.3.1, web client 0.3.1; mobile apps remain 0.1.0 outside the tag |
+| Image | `ghcr.io/project-portfolio-management/project-portfolio-management`, digest `sha256:d6c0dedb1cc1ecf6fbb1d8321e7c1a75afc9a42ea676d555b367b195885a94d9` |
+| Provenance | The attestation was made and signed in the Release run below. **Not verified for this entry:** nobody has run `gh attestation verify` against the digest |
+| CI | CI run 50645264147, a push to `main`, on the tagged commit: success. Release run 50664457269: success, the bills of materials and the image scan included |
+| Intended use | As `v0.2.2` below |
+| Open risks | As `v0.2.2` below, and the findings of [`docs/audits/2026-12-22.md`](../docs/audits/2026-12-22.md), which read this version. Many are fixed on `main`; no release carries the fixes yet |
+| Next review | ‹owner›: no date has been set |
+
 ## v0.3.0
 
 | Field | Value |

@@ -18,6 +18,9 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 23 December
 
+- **Documents that were no longer true are corrected (AU-157).** The web guide's page count, `COVERAGE.md` on mutation testing, the coverage figure given for 0.3.1,
+  `spec/local-ci-cd.md` and `NEWS.md`; `operations/release-evidence.md` has an entry for 0.3.1. Not done: nobody has verified the attestation of 0.3.1's image, and why
+  the two coverage figures differ was not looked for.
 - **CI's cargo jobs refuse a lock file that does not fit (AU-154, part).** Eleven commands ran without `--locked` and would pass on a lock file nobody
   committed. Not done: the dependency graph, which is the owner's setting, and Svelte raised in both packages together.
 - **CI's gates read what they say (AU-155).** The mutation checks compare with the last commit that passed CI, not with the push before, so the next push no longer
@@ -130,7 +133,8 @@ It is pre-1.0; the first release cut from the root release workflow is
   and site Schema.org JSON-LD (`SOFTWARE_VERSION`). Service manifests keep `project-portfolio-management-matcher = "0.3.0"`
   so Cargo's 2-day minimum publish age rule holds. Mobile apps remain `0.1.0`, unreleased, outside the tag.
   Verified: service `fmt`/`clippy`/`rustdoc -D warnings`, unit + migration (1,735), DB-free integration (59),
-  Postgres 19 DB suites (`requests::` 348/348, remaining ignored 150/150), `cargo-llvm-cov` (50.25% line coverage),
+  Postgres 19 DB suites (`requests::` 348/348, remaining ignored 150/150), `cargo-llvm-cov` (50.25% line coverage, as written then; CI measured
+  98.09% on the same commit with the database suites, and why the two differ was not looked for),
   matcher full gate (80 unit, 18 integration, 7 doctests), MSRV `1.98`/`1.99`/`1.100.1`, all 4 Criterion benchmarks,
   Swift `PortfolioKit` (52/52), Android `assembleDebug test lint`, UI build/unit/E2E (1,492/1,493 first run;
   `organizations.spec.ts:160` timing flake passed on immediate rerun in 9.2s), and GitHub Pages (`591/591` Playwright + axe).

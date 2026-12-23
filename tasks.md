@@ -5420,8 +5420,8 @@ Order and reasons: [`plan.md`](plan.md) §100. A fix is one commit with its spec
   figures are measured in CI; (c) the service crate reaches 99%, starting with `bulk.rs`, `automation.rs`, `webhooks.rs`, `relay.rs`,
   `scheduler.rs` and `reconcile_approvals.rs`; (d) the web modules under 99% get tests, starting with the session, sign-in and proxy code. A line
   that runs without a check of its result does not count as done.
-- [ ] **AU-157 (S, documents) — Statements that are no longer true.** Done 2026-12-22 for `spec/10`, `spec/14`, `spec/mobile-apps.md` and the notes on SC-8,
-  PJ-10 and CC-5. **Left:** the web `AGENTS.md` (101 page routes; there are 140), `COVERAGE.md` on mutation testing, the 50.25% in `CHANGELOG.md` for 0.3.1
+- [x] **AU-157 (S, documents) — Statements that are no longer true.** **Done 2026-12-23;** why 50.25% and 98.09% differ was not looked for. Done 2026-12-22 for `spec/10`, `spec/14`, `spec/mobile-apps.md` and the notes on SC-8,
+  PJ-10 and CC-5. **Then left:** the web `AGENTS.md` (101 page routes; there are 140), `COVERAGE.md` on mutation testing, the 50.25% in `CHANGELOG.md` for 0.3.1
   (CI measured 98.09% on the same commit; the cause is not known), `operations/release-evidence.md` for 0.3.1, `NEWS.md`, and
   `spec/local-ci-cd.md`.
 - [ ] **AU-158 (S, owner decision, OQ-29) — The `v0.4.0` tag and release are older than `v0.1.0`.** **Acceptance:** the owner decides whether to mark or withdraw

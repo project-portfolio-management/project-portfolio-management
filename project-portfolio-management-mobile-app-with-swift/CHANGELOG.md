@@ -9,6 +9,16 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [0.1.0] — Unreleased
 
+### Fixed — a create still running sent the person to a new form (AU-146, 2026-12-23)
+
+While the first try at a create still runs, the service answers a second with `409 idempotency_in_progress`, and the app told the person to look
+in the list and use a new form, which could make a second plan. It now says to wait and press **Create plan** again in the same form,
+and to look in the list only if the message stays (the service keeps this answer for a day when the first try was lost). The words for
+`idempotency_answer_not_kept` are as before. A view-model test (failed before).
+
+- **Not done:** not tried against a running service. The new English words are machine-written (by an AI model) and no person has
+  reviewed them.
+
 ### Fixed — two spellings of one name shared a key (AU-146, 2026-12-23)
 
 Swift finds a name with a composed letter equal to the same name with a combining accent, and the bytes sent differ, so both went out

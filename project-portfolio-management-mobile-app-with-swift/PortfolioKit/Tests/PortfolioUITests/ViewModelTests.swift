@@ -346,14 +346,18 @@ import Testing
         #expect(sent[0].headers["Idempotency-Key"] == sent[2].headers["Idempotency-Key"])
     }
 
-    /// AU-146: the service answers 409 to a key whose first request still runs, or was lost: not a duplicate plan.
-    @Test(arguments: ["idempotency_in_progress", "idempotency_answer_not_kept"])
-    func aCreateWhoseFirstTryIsNotKnownToHaveEndedSaysSo(code: String) async {
+    /// AU-146: the service answers 409 to a key whose first request still runs, or whose answer was not kept: not a duplicate
+    /// plan. While it runs, the safe thing is the same form again: another form would make a second plan.
+    @Test(arguments: [
+        ("idempotency_in_progress", "press Create plan again in this form"),
+        ("idempotency_answer_not_kept", "may have created it"),
+    ])
+    func aCreateWhoseFirstTryIsNotKnownToHaveEndedSaysSo(code: String, words: String) async {
         let transport = ScriptedTransport(status: 409, json: #"{"status":409,"code":"\#(code)","detail":"x"}"#)
         let model = NewPlanViewModel(app: readyApp(transport))
         model.name = "Ferry"
         #expect(await model.submit() == nil)
-        #expect(model.failure?.message.contains("may have created it") == true)
+        #expect(model.failure?.message.contains(words) == true)
     }
 
     @Test func aCreateSendsTheFormAndAnswersTheRef() async throws {

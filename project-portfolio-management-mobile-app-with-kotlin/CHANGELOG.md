@@ -2,6 +2,12 @@
 
 ## 0.1.0 (unreleased)
 
+Fixed (AU-146, 2026-12-23): while the first try at a create still runs, the service answers a second with `409 idempotency_in_progress`, and the app told the person to look
+in the list and use a new form, which could make a second plan. It now says to wait and press **Create plan** again in the same form,
+and to look in the list only if the message stays (the service keeps this answer for a day when the first try was lost). The words for
+`idempotency_answer_not_kept` are as before. Tests of the mapping and the form (failed before). The new English words are
+machine-written (by an AI model) and no person has reviewed them. **Not done:** not tried against a running service.
+
 Fixed (AU-150, 2026-12-23): the plans, a search, the child plans and the tasks were cut at the service's first page without a word. Each now says
 "Only the first N … are shown" when there is more. A search that finds nothing names the text that was searched, not what has been
 typed since, and the words for empty lists and for the owner are the iOS app's. Tests of each (the ones of the screens failed before).

@@ -425,9 +425,9 @@ class AppUiTest {
         assertEquals("a key for each form and body", 3, keys().toSet().size)
     }
 
-    // AU-146: the service answers 409 to a key whose first request still runs, or was lost: not a duplicate plan.
-    @Test fun aCreateWhoseFirstTryIsNotKnownToHaveEndedSaysSo() {
-        service.on("POST", "$base/api/plans", 409, """{"status":409,"code":"idempotency_in_progress","detail":"still running"}""")
+    // AU-146: the service answers 409 to a key whose first answer was not kept: not a duplicate plan.
+    @Test fun aCreateWhoseAnswerWasNotKeptSaysToLookForThePlan() {
+        service.on("POST", "$base/api/plans", 409, """{"status":409,"code":"idempotency_answer_not_kept","detail":"x"}""")
         start()
         openNewPlan()
         field("Name").performTextInput("Gamma")
@@ -435,6 +435,22 @@ class AppUiTest {
         rule.onNode(hasContentDescription("may have created it", substring = true), useUnmergedTree = true).assertExists()
         rule.onNode(hasContentDescription("already exists", substring = true), useUnmergedTree = true).assertDoesNotExist()
         checkScreen()
+    }
+
+    // AU-146: while the first request runs, the safe thing is the same form again: another form would make a second plan.
+    @Test fun aCreateWhoseFirstTryStillRunsSaysToWaitAndPressAgain() {
+        serveGamma()
+        service.on("POST", "$base/api/plans", 409, """{"status":409,"code":"idempotency_in_progress","detail":"still running"}""")
+        start()
+        openNewPlan()
+        field("Name").performTextInput("Gamma")
+        create()
+        rule.onNode(hasContentDescription("press Create plan again in this form", substring = true), useUnmergedTree = true).assertExists()
+        checkScreen()
+        serveGamma()
+        create()
+        rule.onNodeWithText("This plan has no tasks.").assertExists()
+        assertEquals(1, service.requests.filter { it.method == "POST" }.map { it.headers["Idempotency-Key"] }.toSet().size)
     }
 
     @Test fun aCreatePostsThePlanAndOpensIt() {

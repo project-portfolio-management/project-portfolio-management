@@ -27,10 +27,16 @@ public sealed interface ApiError {
     public data object Duplicate : ApiError
 
     /**
-     * `409` on create, about its `Idempotency-Key`: an earlier try at the same plan still runs, or ended with its answer lost.
-     * It may have made the plan (service NFR-7).
+     * `409` on create, about its `Idempotency-Key`: an earlier try at the same plan ended, and its answer was not kept. It may
+     * have made the plan (service NFR-7).
      */
     public data object EarlierTry : ApiError
+
+    /**
+     * `409` on create, about its `Idempotency-Key`: an earlier try at the same plan still runs, or was lost. The same key sent
+     * again is safe; a new one may make a second plan (service NFR-7).
+     */
+    public data object StillRunning : ApiError
 
     /** `422`: every problem the service lists, each with the field it names where it names one. */
     public data class Invalid(val problems: List<FieldProblem>) : ApiError
@@ -54,9 +60,6 @@ public sealed interface ApiResult<out T> {
 }
 
 public object ErrorMapping {
-    /** The service's codes for a key whose first request runs, or ran and left no answer to repeat. */
-    private val EARLIER_TRY = setOf("idempotency_in_progress", "idempotency_answer_not_kept")
-
     /** Maps a non-2xx answer. [isCreate] is true for `POST /api/plans`, the one call whose `409` means a duplicate. */
     public fun fromResponse(status: Int, body: String, isCreate: Boolean = false): ApiError {
         val problem = parseObject(body)
@@ -65,8 +68,11 @@ public object ErrorMapping {
             status == 401 -> ApiError.Unauthorized
             status == 403 -> ApiError.Forbidden(detail ?: problem?.string("code"))
             status == 404 -> ApiError.NotFound
-            status == 409 && isCreate && problem?.string("code") in EARLIER_TRY -> ApiError.EarlierTry
-            status == 409 && isCreate -> ApiError.Duplicate
+            status == 409 && isCreate -> when (problem?.string("code")) {
+                "idempotency_in_progress" -> ApiError.StillRunning
+                "idempotency_answer_not_kept" -> ApiError.EarlierTry
+                else -> ApiError.Duplicate
+            }
             status == 422 -> ApiError.Invalid(problems(problem, body))
             status >= 500 -> ApiError.Unreachable(ApiError.Unreachable.Reason.Server)
             else -> ApiError.Unexpected(status, detail ?: problem?.string("title"))

@@ -85,6 +85,18 @@
         }
       }
     },
+    "error.stillRunning": {
+      "comment": "409 on create: the first request with this Idempotency-Key still runs, or was lost",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The first try at this plan may still be running. Wait a little, then press Create plan again in this form: that cannot make a second plan. If this message stays, look for the plan in the list before you open a new form."
+          }
+        }
+      }
+    },
     "error.unexpected": {
       "comment": "Any answer the app does not expect, or a success it cannot read, with its status code",
       "extractionState": "manual",

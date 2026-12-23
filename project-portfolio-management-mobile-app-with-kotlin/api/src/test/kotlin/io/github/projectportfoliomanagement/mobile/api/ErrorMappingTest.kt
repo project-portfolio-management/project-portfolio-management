@@ -38,9 +38,9 @@ class ErrorMappingTest {
 
     // AU-146: a 409 about the request's key says nothing about another plan.
     @Test fun row409AboutAnEarlierTryIsNotADuplicate() {
-        for (code in listOf("idempotency_in_progress", "idempotency_answer_not_kept")) {
-            assertEquals(ApiError.EarlierTry, failed(api(problem(409, "x", code)).createPlan(NewPlan("A"), "k")))
-        }
+        fun create(code: String) = failed(api(problem(409, "x", code)).createPlan(NewPlan("A"), "k"))
+        assertEquals(ApiError.StillRunning, create("idempotency_in_progress"))
+        assertEquals(ApiError.EarlierTry, create("idempotency_answer_not_kept"))
     }
 
     @Test fun row422ListsEveryProblemWithItsField() {

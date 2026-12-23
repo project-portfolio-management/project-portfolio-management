@@ -54,7 +54,7 @@ public class ApiClient(
     ) { WireJson.decodeFromString(Task.serializer(), it.body) }
 
     /**
-     * `POST /api/plans`; answers `{pid, name}`. A `409` is [ApiError.Duplicate] or [ApiError.EarlierTry].
+     * `POST /api/plans`; answers `{pid, name}`. A `409` is [ApiError.Duplicate], [ApiError.EarlierTry] or [ApiError.StillRunning].
      * [idempotencyKey] stays the same when the same plan is sent again, so that a try whose answer was lost does not make
      * a second plan (AU-146), and is another for another plan.
      */

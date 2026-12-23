@@ -87,7 +87,8 @@ HTTPS is required for the service and the issuer, except for those same developm
 | `403` | Says the person is not allowed to do this, and shows the rule the service names in the body |
 | `404` | Says the plan or task is not there (it may have been deleted or merged) |
 | `409` on create | Says a plan like this already exists (the service's create gives no such answer today) |
-| `409` on create, with the code `idempotency_in_progress` or `idempotency_answer_not_kept` | Says an earlier try may have created the plan, and to look for it in the list before trying again in a new form (AU-146) |
+| `409` on create, with the code `idempotency_in_progress` | Says the first try may still be running, and to wait and press **Create plan** again in the same form, which sends the same key and cannot make a second plan. The service gives this code for a whole day when the first try was lost, so the words also say what to do if the message stays: look in the list before opening a new form (AU-146) |
+| `409` on create, with the code `idempotency_answer_not_kept` | Says an earlier try may have created the plan, and to look for it in the list before trying again in a new form (AU-146) |
 | `422` on a form | Shows every problem the service lists, beside the field it names where it names one, with Lily's `ErrorSummary` |
 | `422` on a move (a WIP limit or a workflow refusal) | Shows the service's reason in a `LilyAlert` |
 | any other answer (`400`, another `4xx`, a success the app cannot read) | Says it got an answer it did not expect, with the status code |

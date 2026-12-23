@@ -8,7 +8,7 @@ add what the scan would not see), and the names themselves; it says how many fil
 other that it cannot read. It cannot read a commit message or a pull request body: the search before each commit stays a person's.
 
 Allowed without a word: an address at a reserved name (`example.com`, `example.org`, `example.net`, any `*.example`, `*.test`,
-`*.invalid`, `*.localhost`), a `noreply@` address, and `git@` as the SSH user of github.com, gitlab.com, codeberg.org and
+`*.invalid`, `*.localhost`), a `noreply@` address, and `git@` as the SSH user of github.com, gitlab.com and
 codefloe.com. Anything else is a finding unless `governance/public-identifiers-allow.txt` lists it, one entry a line:
 
     path | text | reason          (a reason is required; `*` for a path means any file; an entry that matches nothing is an error,
@@ -45,7 +45,7 @@ PATTERNS = {
 }
 EMAIL = re.compile(r"\b([A-Za-z0-9._%+-]+)@([A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,})\b")
 RESERVED = re.compile(r"(?:^|\.)(?:example\.(?:com|org|net)|example|test|invalid|localhost)$", re.IGNORECASE)
-SSH_HOSTS = {"github.com", "gitlab.com", "codeberg.org", "codefloe.com"}
+SSH_HOSTS = {"github.com", "gitlab.com", "codefloe.com"}
 
 
 def email_is_allowed(local: str, domain: str) -> bool:

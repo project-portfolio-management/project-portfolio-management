@@ -1022,7 +1022,7 @@ legal advice on the licence or the DPIA.
    crate and one for the UI, on the pinned toolchain; fix the `repository`
    URLs; untrack `target/` and ignore it. A fresh clone must build and test
    with only the documented prerequisites, and a job proves it on every push.
-   Mirrors on Codeberg and GitLab get a matching pipeline or are documented as
+   Mirrors on Codefloe and GitLab get a matching pipeline or are documented as
    mirrors only.
 3. **Secure by default.** Enforcement **on unless explicitly turned off**:
    `PROJECT_PORTFOLIO_MANAGEMENT_REQUIRE_AUTH=false` becomes the only way to
@@ -1113,7 +1113,7 @@ resolved (metrics need a token). F-23 resolved (HD-9). HD-6 (backups) and HD-7
   GPL-2.0-only, GPL-3.0-only or BSD-3-Clause, or a custom licence by
   arrangement; texts in `LICENSES/` (HD-1, landed). **Extended later:** the UK
   Open Government Licence v3.0 (`OGL-UK-3.0`) and CC-BY-NC-SA-4.0 are also offered.
-- **Canonical forge:** GitHub, Codeberg or GitLab — which runs the required
+- **Canonical forge:** GitHub, Codefloe or GitLab — which runs the required
   checks?
 - **Enforcement off in production:** forbidden outright, or allowed with a
   loud warning?

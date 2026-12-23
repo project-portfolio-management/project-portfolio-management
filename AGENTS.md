@@ -24,7 +24,7 @@ Versions: service 0.3.1, matcher 0.3.1, UI 0.3.1 (tag `v0.3.1`; service uses mat
 3. **Say plainly what is not built or not tested.** Every change to `CHANGELOG.md` states what was not done or not
    verified. Do not weaken a guard or census test to get green; fix the cause or record why.
 4. **Run the gates before pushing** (`sh scripts/ci-local.sh --changed` or `--smoke`, or `make smoke` / `make test-changed`;
-   `scripts/pre-push.sh` runs change-scoped smoke checks via `scripts/ci-local.sh`, deduplicates across `origin`'s four mirrors,
+   `scripts/pre-push.sh` runs change-scoped smoke checks via `scripts/ci-local.sh`, deduplicates across `origin`'s three mirrors,
    and is installed by `scripts/install-pre-push.sh`), and `bash scripts/generate-status.sh` after adding tests, and
    `python3 scripts/generate-openapi-bodies.py` after adding or changing a request body, or the docs job fails.
    `python3 scripts/generate-llms.py` after editing `llms.json`. Check all three with `--check`.

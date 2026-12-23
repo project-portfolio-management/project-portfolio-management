@@ -5088,7 +5088,7 @@ and vitest after AU-71. Swift: `swift test` after MD-2. Android: `./gradlew asse
 AU-97 and AU-98; MD-5 (a managed and a personal device per platform), then MD-1 and MD-4; OA-8 (count authentication
 failures and refusals, with an alert in `operations/prometheus/alerts.yml` and a promtool test); OA-1 and OA-9 (test
 flakes); SA-17 (a scope for health-check testers); the open owner decisions (SA-19, AU-30, AU-53, AU-66, RE-35, OA-3).
-Codeberg: the owner to say whether the repository moved or was removed.
+Codeberg: **decided 2026-12-23,** Codefloe takes its place; nothing is pushed to Codeberg any more.
 
 ## Antigravity audit of 30 November (AG-n), assessed 2026-12-17
 

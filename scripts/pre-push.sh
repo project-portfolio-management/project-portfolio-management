@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # The pre-push gate (LC-4, LC-11, spec/local-ci-cd.md): change-scoped smoke (or fast) checks via scripts/ci-local.sh,
-# deduplicated across origin's 4 pushurl mirrors using <git-common-dir>/pre-push.stamp.
+# deduplicated across origin's pushurl mirrors using <git-common-dir>/pre-push.stamp.
 #
 # Usage: scripts/pre-push.sh [commit]           (default: HEAD; as a hook, pushed refs are read from stdin)
 #   PPM_PRE_PUSH_MODE=smoke|fast                (default: smoke)

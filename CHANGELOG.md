@@ -18,6 +18,8 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 23 December
 
+- **Codefloe.com takes the place of Codeberg.org,** as the mirror and in the public site's "Code escrow in EU". Its servers are in Germany by published descriptions; not confirmed with Codefloe. What the plans say of
+  Codeberg's own CI service, and dated records of refused pushes, stay as they were.
 - **The test of a stopped restore waits until its session has gone.** The restore drill failed once in CI, as the test compared the database while the server was still ending that session. The
   restore itself is not changed.
 - **The weekly mutation run was read (OA-7).** Six mutants were missed, in five of its eight shards; five are closed by two tests, two simplified lines and one listed exclusion that another

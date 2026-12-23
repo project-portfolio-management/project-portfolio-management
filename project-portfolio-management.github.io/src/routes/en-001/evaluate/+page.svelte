@@ -37,7 +37,7 @@
 <tr><th scope="row">AI security audit by EU</th><td>Yes Mistral Large 4</td></tr>
 <tr><th scope="row">AI security audit by BYOM</th><td>Yes bring your own model</td></tr>
 <tr><th scope="row">Code escrow in US</th><td>Yes GitLab.com</td></tr>
-<tr><th scope="row">Code escrow in EU</th><td>Yes Codeberg.org</td></tr>
+<tr><th scope="row">Code escrow in EU</th><td>Yes Codefloe.com</td></tr>
 <tr><th scope="row">Languages</th><td>17 ar cy en zh etc.</td></tr>
 <tr><th scope="row">Global accessibility WCAG 2.2 AAA target</th><td>Yes Lily Design System</td></tr>
 <tr><th scope="row">Modern front-end stack</th><td>Yes TypeScript Svelte</td></tr>

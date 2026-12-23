@@ -122,6 +122,10 @@ For each row, in file order, independently (one failure never aborts):
    `queued_for_review`, never auto-merged. If the search index is
    unavailable the row is an error row (`search_unavailable`) — the same
    "do not guess" stance `check-duplicates` takes.
+   **Two imports at once (AU-174):** imports make plans one at a time. A row about to make one looks again inside
+   its transaction, under that lock: for its keys (found → the row is handled as in step 4), or, keyless, for a
+   plan of the same name (a match → `review_queue`), as the index learns of a plan only after its commit. A plan made
+   at the same moment by a single `POST /api/plans`, or a keyless one under another name, is not seen.
 6. **Events and audit are not bypassed:** create/update go through
    `streaming::create_in_tx` / `update_in_tx`, so the outbox event
    and the audit row are written exactly as for a single request, with

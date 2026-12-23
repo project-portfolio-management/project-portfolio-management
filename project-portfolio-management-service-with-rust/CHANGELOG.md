@@ -9,6 +9,16 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Fixed — two imports, or two bookings, at the same moment (AU-174, second part) (2026-12-23)
+
+- Two imports of one file made every plan twice. Now they make plans one at a time, and look for the plan again before they make it. A row with a key then changes the plan the other import made; a row
+  without one is held for review.
+- Two bookings of one person made firm at the same moment both passed the capacity check. The check now reads the bookings and the availability in the transaction that writes, one person at a time. A
+  placeholder given to a person is checked the same way.
+- A booking removed or resolved meanwhile is no longer made firm, and is removed once.
+- Not done: a keyless row beside another import's plan of a nearly equal name, and a plan made at the same moment by a single `POST /api/plans`. Making a firm booking directly still does not check
+  capacity, as before.
+
 ### Fixed — a limit no longer hides what a filter would keep (AU-132, and the rest of AU-172) (2026-12-23)
 
 - The stand-up reads its own plan's events; before, 500 events elsewhere hid them. The milestone sweep passes over milestones that fired, so a new one is reached behind 500 old ones.

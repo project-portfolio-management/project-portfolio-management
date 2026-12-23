@@ -190,6 +190,59 @@ pub(super) async fn list_allocations(
     format::json(vis_models::allocations_for(&ctx, item.pid).await?)
 }
 
+/// A plan's live booking, held until the transaction ends.
+pub(crate) async fn lock_allocation(
+    tx: &mut crate::db::Tx,
+    plan: Uuid,
+    pid: Uuid,
+) -> Result<allocations::Model> {
+    sqlx::query_as(
+        "SELECT * FROM allocations WHERE pid = $1 AND plan_pid = $2 AND deleted_at IS NULL FOR UPDATE",
+    )
+    .bind(pid)
+    .bind(plan)
+    .fetch_optional(tx.conn())
+    .await?
+    .ok_or(Error::NotFound)
+}
+
+/// What `person` would carry over the span of `booking` if it were theirs and firm. It takes the lock that a change of
+/// the person's availability takes, so of two bookings made firm at the same moment the second counts the first (AU-174).
+pub(crate) async fn load_with(
+    tx: &mut crate::db::Tx,
+    person: &str,
+    booking: &allocations::Model,
+) -> Result<crate::availability::Load> {
+    super::super::advisory_lock_on(tx, "availability", person).await?;
+    let from = booking
+        .start_date
+        .unwrap_or_else(crate::tz::deployment_today);
+    let to = booking.end_date.unwrap_or_else(|| {
+        // A year on, or the last date a `Date` holds when a year on is past it.
+        from.checked_add_days(crate::datetime::Days::new(365))
+            .unwrap_or(crate::datetime::Date::MAX)
+    });
+    let firm: Vec<allocations::Model> = sqlx::query_as(
+        "SELECT * FROM allocations
+         WHERE person_ref = $1 AND deleted_at IS NULL AND booking = 'committed' AND id <> $2",
+    )
+    .bind(person)
+    .bind(booking.id)
+    .fetch_all(tx.conn())
+    .await?;
+    let allocs: Vec<crate::availability::Alloc> = firm
+        .iter()
+        .chain(std::iter::once(booking))
+        .map(|a| crate::availability::Alloc {
+            percent: a.percent,
+            start: a.start_date,
+            end: a.end_date,
+        })
+        .collect();
+    let ranges = super::super::availability::ranges_on(tx, person).await?;
+    Ok(crate::availability::load(from, to, &allocs, &ranges))
+}
+
 /// `POST …/allocations/{a_pid}/commit` query.
 #[derive(Debug, Deserialize, Default, schemars::JsonSchema)]
 pub(crate) struct CommitBody {
@@ -214,10 +267,10 @@ pub(super) async fn commit_allocation(
     let confirm = body.confirm;
     let item = super::super::governance::find_item(&ctx, &pid).await?;
     let a_pid = super::super::parse_pid(&a_pid)?;
-    let allocation = vis_models::find_allocation(&ctx, a_pid).await?;
-    if allocation.plan_pid != item.pid
-        || !super::super::availability::may_manage_person(&caller, &allocation.person_ref)
-    {
+    let mut tx = crate::db::begin(&ctx).await?;
+    // Read once the row is this request's own, so a booking resolved, committed or removed meanwhile is seen (AU-174).
+    let allocation = lock_allocation(&mut tx, item.pid, a_pid).await?;
+    if !super::super::availability::may_manage_person(&caller, &allocation.person_ref) {
         return Err(Error::NotFound);
     }
     if allocation.booking == "committed" {
@@ -226,31 +279,7 @@ pub(super) async fn commit_allocation(
             axa::error::ErrorDetail::new("conflict", "this booking is already committed"),
         ));
     }
-    // The person's committed load with this booking made firm, over its own span.
-    let today = crate::tz::deployment_today();
-    let from = allocation.start_date.unwrap_or(today);
-    let to = allocation.end_date.unwrap_or_else(|| {
-        // A year on, or the last date a `Date` holds when a year on is past it.
-        from.checked_add_days(crate::datetime::Days::new(365))
-            .unwrap_or(crate::datetime::Date::MAX)
-    });
-    let mut allocs: Vec<crate::availability::Alloc> = vis_models::all_allocations(&ctx)
-        .await?
-        .iter()
-        .filter(|a| a.person_ref == allocation.person_ref)
-        .map(|a| crate::availability::Alloc {
-            percent: a.percent,
-            start: a.start_date,
-            end: a.end_date,
-        })
-        .collect();
-    allocs.push(crate::availability::Alloc {
-        percent: allocation.percent,
-        start: allocation.start_date,
-        end: allocation.end_date,
-    });
-    let ranges = super::super::availability::ranges_for(&ctx, &allocation.person_ref).await?;
-    let load = crate::availability::load(from, to, &allocs, &ranges);
+    let load = load_with(&mut tx, &allocation.person_ref, &allocation).await?;
     let over = load.days_over > 0;
     if over && !confirm {
         return Err(Error::CustomError(
@@ -268,7 +297,6 @@ pub(super) async fn commit_allocation(
         ));
     }
     let row_pid = allocation.pid;
-    let mut tx = crate::db::begin(&ctx).await?;
     // `fetch_one`: an update that finds no row is an error, as before SQ-1.
     sqlx::query_scalar::<_, i64>("UPDATE allocations SET booking = $1 WHERE id = $2 RETURNING id")
         .bind("committed")
@@ -304,13 +332,10 @@ pub(super) async fn delete_allocation(
 ) -> Result<Response> {
     let item = super::super::governance::find_item(&ctx, &pid).await?;
     let a_pid = super::super::parse_pid(&a_pid)?;
-    let allocation = vis_models::find_allocation(&ctx, a_pid).await?;
-    if allocation.plan_pid != item.pid {
-        return Err(Error::NotFound);
-    }
-    let row_pid = allocation.pid;
     let deleted_at = crate::datetime::OffsetDateTime::from(crate::datetime::Timestamp::now());
     let mut tx = crate::db::begin(&ctx).await?;
+    let allocation = lock_allocation(&mut tx, item.pid, a_pid).await?;
+    let row_pid = allocation.pid;
     // `fetch_one`: an update that finds no row is an error, as before SQ-1.
     sqlx::query_scalar::<_, i64>(
         "UPDATE allocations SET deleted_at = $1 WHERE id = $2 RETURNING id",

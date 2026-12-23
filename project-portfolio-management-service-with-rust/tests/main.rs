@@ -87,6 +87,7 @@ mod controlled_documents;
 mod coverage_config;
 mod cross_plan;
 mod crypto_inventory;
+mod decided_once;
 mod delivery_confidence;
 mod deployment_export;
 mod deployment_identity;

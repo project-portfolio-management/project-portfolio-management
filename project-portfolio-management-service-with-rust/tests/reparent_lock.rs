@@ -43,7 +43,7 @@ async fn hold_and_reparent(
 }
 
 /// Wait for a session to want the lock, or for the write to have finished without it; then commit the holder.
-async fn release<T>(
+pub(crate) async fn release<T>(
     mut holder: project_portfolio_management::db::Tx,
     write: impl Future<Output = T>,
 ) -> (T, bool) {

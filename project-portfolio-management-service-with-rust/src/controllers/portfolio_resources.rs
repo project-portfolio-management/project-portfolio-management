@@ -563,10 +563,9 @@ async fn resolve_placeholder(
     }
     let item = super::governance::find_item(&ctx, &pid).await?;
     let a_pid = super::parse_pid(&a_pid)?;
-    let allocation = vis_models::find_allocation(&ctx, a_pid).await?;
-    if allocation.plan_pid != item.pid {
-        return Err(Error::NotFound);
-    }
+    let mut tx = crate::db::begin(&ctx).await?;
+    // The row is this request's own from here (CF-6): a second resolver waits, and is told that it names a person.
+    let allocation = super::visibility::lock_allocation(&mut tx, item.pid, a_pid).await?;
     if !is_placeholder(&allocation.person_ref) {
         return Err(Error::CustomError(
             StatusCode::CONFLICT,
@@ -575,29 +574,7 @@ async fn resolve_placeholder(
     }
     let mut over = false;
     if allocation.booking == "committed" {
-        let today = crate::tz::deployment_today();
-        let from = allocation.start_date.unwrap_or(today);
-        let to = allocation.end_date.unwrap_or_else(|| {
-            from.checked_add_days(crate::datetime::Days::new(365))
-                .unwrap_or(crate::datetime::Date::MAX)
-        });
-        let mut allocs: Vec<crate::availability::Alloc> = vis_models::all_allocations(&ctx)
-            .await?
-            .iter()
-            .filter(|a| a.person_ref == b.person_ref)
-            .map(|a| crate::availability::Alloc {
-                percent: a.percent,
-                start: a.start_date,
-                end: a.end_date,
-            })
-            .collect();
-        allocs.push(crate::availability::Alloc {
-            percent: allocation.percent,
-            start: allocation.start_date,
-            end: allocation.end_date,
-        });
-        let ranges = super::availability::ranges_for(&ctx, &b.person_ref).await?;
-        let load = crate::availability::load(from, to, &allocs, &ranges);
+        let load = super::visibility::load_with(&mut tx, &b.person_ref, &allocation).await?;
         over = load.days_over > 0;
         if over && !b.confirm {
             return Err(Error::CustomError(
@@ -616,23 +593,14 @@ async fn resolve_placeholder(
     }
     let was = allocation.person_ref.clone();
     let row_pid = allocation.pid;
-    let mut tx = crate::db::begin(&ctx).await?;
-    // Compare and set (CF-6): the write names the placeholder it saw, so a second resolver that read the same row
-    // changes nothing and is told so, rather than replacing the first person.
-    let changed =
-        sqlx::query("UPDATE allocations SET person_ref = $1 WHERE pid = $2 AND person_ref = $3")
-            .bind(&b.person_ref)
-            .bind(row_pid)
-            .bind(&was)
-            .execute(tx.conn())
-            .await?
-            .rows_affected();
-    if changed == 0 {
-        return Err(Error::CustomError(
-            StatusCode::CONFLICT,
-            ErrorDetail::new("conflict", "this allocation already names a person"),
-        ));
-    }
+    // `fetch_one`: an update that finds no row is an error.
+    sqlx::query_scalar::<_, i64>(
+        "UPDATE allocations SET person_ref = $1 WHERE id = $2 RETURNING id",
+    )
+    .bind(&b.person_ref)
+    .bind(allocation.id)
+    .fetch_one(tx.conn())
+    .await?;
     AuditModel::record_on(
         tx.conn(),
         row_pid,

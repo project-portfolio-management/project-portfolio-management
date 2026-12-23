@@ -437,9 +437,11 @@ matcher payload (§5.6); every mutation audits (§6.6).
   built: a starter per locale (the names and task titles are English); a task workflow of its own for any starter; a
   screen that marks them; hiding them for a deployment that does not want them.
 - **FR-16e17 Resolving a placeholder (CF-6).** `POST /api/plans/{pid}/allocations/{a_pid}/resolve` names a person for a
-  placeholder allocation (an administrator or `role=resource_manager`). The write is a compare and set on the placeholder
-  the request saw: of several concurrent resolvers exactly one succeeds, and the rest get `409` "this allocation already
-  names a person". Over capacity is also `409` unless `confirm` is true. An allocation that already names a person is
+  placeholder allocation (an administrator or `role=resource_manager`). The booking is locked before it is
+  read: of several concurrent resolvers exactly one succeeds, and the rest get `409` "this allocation already
+  names a person". Over capacity is also `409` unless `confirm` is true. This check, and the one of
+  `POST …/allocations/{a_pid}/commit`, reads the person's firm bookings and availability under one lock for each person, so
+  of two bookings made firm at the same moment the second counts the first (AU-174). An allocation that already names a person is
   `409`. Not built: changing a named person's allocation in place (there is no edit); an `If-Match` header.
 - **FR-16e18 Lists defined once (RE-7).** An organization has an optional short `code` (a letter or digit, then up to
   19 letters, digits or hyphens; unique ignoring case, `409` on a clash; an empty string clears it) and a `national`

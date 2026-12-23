@@ -2046,6 +2046,10 @@ and its English `detail`; each fact a screen must show is a field, not only Engl
   Tests: `untraced_money_says_why_as_a_code` (domain), `tests/organizations.rs`.
 - **A ledger row is matched by budget line.** Cost codes mapped to one line are taken together, since the register holds
   one figure for the line; the answer names them all (AU-170). Test: `two_codes_on_one_line_reconcile_together` (domain).
+- **What a request decides holds when it writes** (AU-134, AU-174). A check that decides a write is made in the write's
+  transaction, on a locked row or as a condition of the write; the second of two requests at the same moment gets the
+  answer it would get a moment later. Imports of plans: `spec/bulk-import-export.md` §5; bookings: FR-16e17. Tests:
+  `tests/decided_once.rs`.
 - **A limit cuts the answer, after the filters, and the answer says so** (AU-132, AU-172):
   - the stand-up reads the plan's own task events of the last 24 hours, at most the 500 latest (`truncated`);
   - the milestone sweep takes the 500 longest due among those a rule has yet to fire on; one that fired, that no rule matches

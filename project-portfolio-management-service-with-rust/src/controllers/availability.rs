@@ -92,7 +92,10 @@ async fn rows_on(
 }
 
 /// [`ranges_for`] on the pool or a transaction.
-async fn ranges_on(db: &mut impl crate::db::Session, person_ref: &str) -> Result<Vec<Range>> {
+pub(crate) async fn ranges_on(
+    db: &mut impl crate::db::Session,
+    person_ref: &str,
+) -> Result<Vec<Range>> {
     Ok(rows_on(db, person_ref)
         .await?
         .into_iter()

@@ -1166,13 +1166,13 @@ fn text_of(e: &Error) -> String {
 }
 
 /// Finds the live (not soft-deleted) plan matching one import key: by pid, by an identifier scheme/value pair, or by owner organisation and code. The raw SQL binds every imported value as a parameter and orders by id so a duplicate key resolves deterministically.
-async fn find_by_key(ctx: &AppContext, key: &Key) -> Result<Option<PlanModel>> {
+async fn find_by_key(db: &mut impl crate::db::Session, key: &Key) -> Result<Option<PlanModel>> {
     // Bound parameters in a plain statement: no SQL is built from the imported values.
     let row = match key {
         Key::Pid(p) => {
             sqlx::query_as("SELECT * FROM plans WHERE deleted_at IS NULL AND pid = $1 LIMIT 1")
                 .bind(*p)
-                .fetch_optional(crate::db::pool(ctx))
+                .fetch_optional(db.ex())
                 .await?
         }
         Key::Identifier { scheme, value } => {
@@ -1182,7 +1182,7 @@ async fn find_by_key(ctx: &AppContext, key: &Key) -> Result<Option<PlanModel>> {
                      AND (data->'identifiers') @> $1::jsonb ORDER BY id LIMIT 1",
             )
             .bind(probe)
-            .fetch_optional(crate::db::pool(ctx))
+            .fetch_optional(db.ex())
             .await?
         }
         Key::OwnerCode { owner, code } => {
@@ -1193,7 +1193,7 @@ async fn find_by_key(ctx: &AppContext, key: &Key) -> Result<Option<PlanModel>> {
             )
             .bind(owner)
             .bind(code)
-            .fetch_optional(crate::db::pool(ctx))
+            .fetch_optional(db.ex())
             .await?
         }
     };
@@ -1386,6 +1386,8 @@ enum RowErr {
     Lost,
     /// The row already has a record: it was written before, and is not written again.
     Recorded,
+    /// The row found no plan, and one with its key was there once it could write: another import made it.
+    Meanwhile,
 }
 
 impl RowErr {
@@ -1400,6 +1402,11 @@ impl RowErr {
             Self::SearchUnavailable(message) => ("", "search_unavailable", message),
             Self::Internal(message) => ("", "internal", message),
             Self::Lost | Self::Recorded => ("", "internal", LEASE_LOST.into()),
+            Self::Meanwhile => (
+                "",
+                "conflict",
+                "another import made this plan at the same moment; import the row again".into(),
+            ),
         };
         vec![row_error(d, field, code, message)]
     }
@@ -1490,10 +1497,39 @@ async fn duplicate_hits(
         .filter(|pid| !run.hidden.contains(pid))
         .take(IMPORT_CANDIDATE_LIMIT)
         .collect();
-    let rows = PlanModel::find_by_pids(ctx, &pids).await?;
+    Ok(matches_among(
+        plan,
+        &PlanModel::find_by_pids(ctx, &pids).await?,
+    ))
+}
+
+/// The visible plans of the very same name that a keyless row matches, read under the import lock. The index learns of
+/// a plan only after its commit, so another import of the same file may have made one it did not show.
+async fn same_name_hits(
+    tx: &mut crate::db::Tx,
+    plan: &project_portfolio_management_matcher::Plan,
+    run: &ImportRun<'_>,
+) -> std::result::Result<Vec<serde_json::Value>, RowErr> {
+    let hidden: Vec<Uuid> = run.hidden.iter().copied().collect();
+    let rows: Vec<PlanModel> = sqlx::query_as(
+        "SELECT * FROM plans WHERE deleted_at IS NULL AND name = $1 AND pid <> ALL($2) ORDER BY id DESC LIMIT $3",
+    )
+    .bind(&plan.name)
+    .bind(hidden)
+    .bind(i64::try_from(IMPORT_CANDIDATE_LIMIT).unwrap_or(i64::MAX))
+    .fetch_all(tx.conn())
+    .await?;
+    Ok(matches_among(plan, &rows))
+}
+
+/// Those of `rows` that the matcher takes for `plan`, as the review queue shows them.
+fn matches_among(
+    plan: &project_portfolio_management_matcher::Plan,
+    rows: &[PlanModel],
+) -> Vec<serde_json::Value> {
     let engine = MatchingEngine::new(MatchConfig::default());
     let mut hits = Vec::new();
-    for r in &rows {
+    for r in rows {
         if let Ok(c) = r.to_plan() {
             let m = engine.match_plans(plan, &c);
             if m.is_match {
@@ -1504,7 +1540,7 @@ async fn duplicate_hits(
             }
         }
     }
-    Ok(hits)
+    hits
 }
 
 /// The row's error for a plan date nothing could read (AU-29) or a lead that is no reference (AU-123), unless the stored
@@ -1545,7 +1581,7 @@ async fn process_row_inner(
     // A pid that names nothing is an error, never a silent create.
     let mut existing: Option<PlanModel> = None;
     for key in &keys {
-        if let Some(m) = find_by_key(ctx, key).await? {
+        if let Some(m) = find_by_key(&mut crate::db::pool(ctx), key).await? {
             existing = Some(m);
             break;
         }
@@ -1584,10 +1620,26 @@ async fn process_row_inner(
         });
     }
     // Keyless ⇒ the normal duplicate detection decides.
-    if keys.is_empty() && run.on_keyless == "review" {
-        let hits = duplicate_hits(ctx, plan, run).await?;
+    let review = keys.is_empty() && run.on_keyless == "review";
+    let mut hits = if review {
+        duplicate_hits(ctx, plan, run).await?
+    } else {
+        Vec::new()
+    };
+    // Imports make plans one at a time, and each looks again once it has the lock: two imports of one file, both of
+    // which found nothing, would make every plan twice (AU-174).
+    let mut tx = crate::db::begin(ctx).await?;
+    super::advisory_lock_on(&mut tx, "plan-import", "all").await?;
+    for key in &keys {
+        if find_by_key(&mut tx, key).await?.is_some() {
+            return Err(RowErr::Meanwhile);
+        }
+    }
+    if review {
+        if hits.is_empty() {
+            hits = same_name_hits(&mut tx, plan, run).await?;
+        }
         if !hits.is_empty() {
-            let mut tx = crate::db::begin(ctx).await?;
             // The columns the insert set before SQ-1, no more.
             sqlx::query(
                 "INSERT INTO review_queue_items
@@ -1609,7 +1661,6 @@ async fn process_row_inner(
     }
     // The plan, its event, its audit row and the row's record commit together, so a job that starts again after
     // this point does not create the plan a second time (AU-88).
-    let mut tx = crate::db::begin(ctx).await?;
     let model = streaming::create_in_tx(&mut tx, plan, run.actor).await?;
     record_written(&mut tx, run, d, &RowOutcome::Created, Some(model.pid)).await?;
     tx.commit().await?;
@@ -1708,7 +1759,12 @@ async fn process_row(
     plan: &project_portfolio_management_matcher::Plan,
     run: &ImportRun<'_>,
 ) -> std::result::Result<(), JobErr> {
-    let errors = match process_row_inner(ctx, d, pid, plan, run).await {
+    let mut tried = process_row_inner(ctx, d, pid, plan, run).await;
+    if matches!(tried, Err(RowErr::Meanwhile)) {
+        // The plan is there now, so the row changes it, as when the two imports run one after the other.
+        tried = process_row_inner(ctx, d, pid, plan, run).await;
+    }
+    let errors = match tried {
         Ok(()) | Err(RowErr::Recorded) => return Ok(()),
         Err(RowErr::Lost) => return Err(JobErr(LEASE_LOST.into())),
         Err(e) => e.into_errors(d),

@@ -285,6 +285,8 @@
     tradeoffNotice = "";
   }
 
+  // The next save waits until the board was read again: until then a trade-off opened again is the one stored before (AU-180).
+  let savingTradeoff = $state(false);
   async function saveTradeoff(event: SubmitEvent) {
     event.preventDefault();
     if (!editing) return;
@@ -307,6 +309,7 @@
       if (editing && opening.here) editing = { ...editing, tradeoff };
       tradeoffText = opening.refill({ text: tradeoffText }, { text: tradeoff ?? "" }).text;
     };
+    savingTradeoff = true;
     try {
       await ppm.setProposalTradeoff(pid, tradeoff);
       follow();
@@ -316,6 +319,8 @@
     } catch (err) {
       const k = proposalRefusalKey("tradeoff", err);
       tradeoffError = k ? t(k, { min: TRADEOFF_MIN, max: TRADEOFF_MAX }) : errorText(err, "ppm.common.actionFailed");
+    } finally {
+      savingTradeoff = false;
     }
   }
 
@@ -448,7 +453,7 @@
     <form class="stack" novalidate onsubmit={saveTradeoff}>
       <label class="wide">{t("p.proposals.f_tradeoff", { min: TRADEOFF_MIN, max: TRADEOFF_MAX })}<textarea bind:value={tradeoffText} rows="3"></textarea></label>
       <div class="row">
-        <button class="button" type="submit">{t("p.proposals.tradeoff_save")}</button>
+        <button class="button" type="submit" disabled={savingTradeoff}>{t("p.proposals.tradeoff_save")}</button>
         <button class="button" type="button" onclick={() => (editing = null)}>{t("p.proposals.tradeoff_close")}</button>
       </div>
     </form>

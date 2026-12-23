@@ -1,7 +1,7 @@
 // The critical path (CQ-24): the schedule as a table with its float in words, the chains, a task
 // left unscheduled and why, the editor and what it says moved, and the baselines note.
 import { test, expect, type Page } from "./test";
-import { whileSaving } from "./fixtures";
+import { whileReadingAgain, whileSaving } from "./fixtures";
 
 const PID = "66666666-6666-4666-8666-666666666666";
 const node = (pid: string, title: string, over: Record<string, unknown>) => ({
@@ -438,4 +438,30 @@ test("a task left and chosen again before its save is answered shows what was sa
   await expect
     .poll(() => puts[`/api/plans/${PID}/tasks/c4/schedule`])
     .toMatchObject({ duration_days: 3, start_date: "2026-10-19" });
+});
+
+test("a task chosen again while the schedule is read again waits with both saves, then shows the range that was saved", async ({
+  page,
+}) => {
+  await stub(page);
+  await page.goto(`/en-001/plans/${PID}/critical-path`);
+  const task = page.getByRole("button", { name: /Design/ }).first();
+  await task.click();
+  const shortest = page.getByLabel(/^Optimistic/);
+  const longest = page.getByLabel(/^Pessimistic/);
+  await shortest.fill("3");
+  await longest.fill("8");
+  const save = page.getByRole("button", { name: "Save range" });
+  await whileReadingAgain(page, /\/cpm(\?.*)?$/, save, async () => {
+    await page.getByRole("button", { name: "Train staff" }).click();
+    await task.click();
+    await expect(shortest).toHaveValue("");
+    await expect(save).toBeDisabled();
+    await expect(
+      page.getByRole("button", { name: "Save schedule" }),
+    ).toBeDisabled();
+  });
+  await expect(shortest).toHaveValue("3");
+  await expect(longest).toHaveValue("8");
+  await expect(save).toBeEnabled();
 });

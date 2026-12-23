@@ -178,6 +178,8 @@
     editing = true;
   }
 
+  // The next save waits until the page was read again: until then a form opened again holds what was stored before (AU-180).
+  let saving = $state(false);
   async function save(e: SubmitEvent) {
     e.preventDefault();
     problems = frameworkProblems(family, form);
@@ -185,6 +187,7 @@
     if (problems.length > 0) return;
     const was = about;
     const opening = openings.sent(form);
+    saving = true;
     try {
       const stored = was
         ? await ppm.updateFramework(family, was.pid, frameworkBody(family, form, was, null))
@@ -202,6 +205,8 @@
       follow(); // the form may have been opened from the old text while the page was read again
     } catch (err) {
       notice = message(err);
+    } finally {
+      saving = false;
     }
   }
   const others = $derived(all.filter((f) => f.pid !== record?.pid));
@@ -396,7 +401,7 @@
         {/if}
         {#if problems.length > 0}<ul class="banner" role="alert">{#each problems as m (m)}<li>{m}</li>{/each}</ul>{/if}
         <span class="actions">
-          <button type="submit">{t("p.frameworks.save")}</button>
+          <button type="submit" disabled={saving}>{t("p.frameworks.save")}</button>
           <button type="button" onclick={() => (editing = false)}>{t("p.frameworks.cancel")}</button>
         </span>
       </form>

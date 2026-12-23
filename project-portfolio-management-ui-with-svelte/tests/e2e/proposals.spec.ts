@@ -6,7 +6,13 @@
 
 import { test, expect, type Page } from "./test";
 import AxeBuilder from "@axe-core/playwright";
-import { settle, holdFirst, typeWhileSaving, whileSaving } from "./fixtures";
+import {
+  settle,
+  holdFirst,
+  typeWhileSaving,
+  whileReadingAgain,
+  whileSaving,
+} from "./fixtures";
 
 const row = (over: Record<string, unknown>) => ({
   title: "Untitled",
@@ -733,4 +739,30 @@ test("a draft opened again before its save is answered shows what was saved, and
       title: "Kiosks",
       summary: "Lobby and wards",
     });
+});
+
+test("a trade-off opened again while the board is read again waits with its save, then shows what was saved", async ({
+  page,
+}) => {
+  await stub(page);
+  await page.goto("/en-001/proposals");
+  await settle(page);
+  const open = page.getByRole("button", {
+    name: "Name the trade-off of Sponsor dashboard",
+  });
+  await open.click();
+  const form = page.getByRole("region", {
+    name: "The trade-off of Sponsor dashboard",
+  });
+  const text = form.getByLabel("What it displaces (10 to 2000 characters)");
+  await text.fill("Moves the data platform work");
+  const save = form.getByRole("button", { name: "Save the trade-off" });
+  await whileReadingAgain(page, /\/api\/proposals(\?.*)?$/, save, async () => {
+    await form.getByRole("button", { name: "Close" }).click();
+    await open.click();
+    await expect(text).toHaveValue("");
+    await expect(save).toBeDisabled();
+  });
+  await expect(text).toHaveValue("Moves the data platform work");
+  await expect(save).toBeEnabled();
 });

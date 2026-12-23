@@ -4,7 +4,7 @@
 
 import { test, expect, type Page } from "./test";
 import AxeBuilder from "@axe-core/playwright";
-import { PID, settle, stubPlansApi } from "./fixtures";
+import { PID, settle, stubPlansApi, whileSaving } from "./fixtures";
 
 const item = (
   pid: string,
@@ -1921,3 +1921,38 @@ for (const locale of ["en-001", "cy-001"] as const)
     }
     expect(sent).toHaveLength(1);
   });
+
+test("an item opened again and typed in before its save is answered shows the rest as saved (AU-180)", async ({
+  page,
+}) => {
+  await stub(page);
+  await page.goto(`/en-001/plans/${PID}/roadmap`);
+  await settle(page);
+  const open = page
+    .getByTestId("placement-now")
+    .getByRole("listitem")
+    .filter({ hasText: "Wallets" })
+    .first()
+    .getByRole("button", { name: "Change" });
+  await open.click();
+  const form = page.getByRole("form", { name: /^Change “Wallets/ });
+  const phase = form.getByLabel(/^Phase/);
+  const was = await phase.inputValue();
+  await phase.fill("Pilot");
+  const save = form.getByRole("button", { name: "Save the item" });
+  await whileSaving(page, /\/roadmap\/items\/b$/, save, async () => {
+    // Cancel waits for the answer, so the editor goes by opening another item.
+    await page
+      .getByRole("button", { name: "Change", exact: true })
+      .first()
+      .click();
+    await open.click();
+    await expect(phase).toHaveValue(was);
+    await form.getByLabel(/^What the work is/).fill("Pay by phone");
+  });
+  await expect(form.getByLabel(/^What the work is/)).toBeFocused();
+  await expect(phase).toHaveValue("Pilot");
+  await expect(form.getByLabel(/^What the work is/)).toHaveValue(
+    "Pay by phone",
+  );
+});

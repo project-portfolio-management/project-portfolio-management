@@ -433,9 +433,11 @@
     draftTitle?.focus();
   }
 
-  function openItem(i: RoadmapItem) {
+  function openItem(i: RoadmapItem, typed: [ItemKey, string][] = []) {
     const form = itemFormOf(i);
-    editing = { pid: i.pid, draft: itemDraft(form, orgChoices(form).map((o) => ({ value: o.pid, label: orgName(o.pid) }))) };
+    const draft = itemDraft(form, orgChoices(form).map((o) => ({ value: o.pid, label: orgName(o.pid) })));
+    for (const [key, text] of typed) draft.change(key, text);
+    editing = { pid: i.pid, draft };
     problems = [];
   }
 
@@ -475,10 +477,11 @@
     ) {
       if (editing === held) {
         if (held.draft.changed.length === 0) editing = null;
-      } else if (editing.draft.changed.length === 0) {
-        // Closed and opened again before the answer (AU-180): it shows what is stored now. With more typed it stays, as only that is sent.
+      } else {
+        // Closed and opened again before the answer (AU-180): it shows what is stored now, but for what was typed since.
         const now = roadmap?.items.find((x) => x.pid === i.pid);
-        if (now) openItem(now);
+        const { draft, changed } = editing.draft;
+        if (now) openItem(now, changed.map((key) => [key, draft[key]]));
       }
     }
   }

@@ -103,6 +103,44 @@ describe("another form on the screen", () => {
   });
 });
 
+describe("a later save of the same record", () => {
+  it("is not undone by the slow reload after the one before", () => {
+    const openings = new Openings<Form>();
+    openings.open("r1", form("Old"));
+    const first = openings.sent(form("New"));
+    first.refill(form("New"), form("New"));
+    const second = openings.sent(form("Newer"));
+    // Before the answer to the second save, and after it.
+    expect(first.refill(form("Newer"), form("New"))).toEqual(form("Newer"));
+    expect(second.refill(form("Newer"), form("Newer"))).toEqual(form("Newer"));
+    expect(first.refill(form("Newer"), form("New"))).toEqual(form("Newer"));
+    // Also when the form was opened again between the two, or after both.
+    openings.open("r1", form("Newer"));
+    expect(first.refill(form("Newer"), form("New"))).toEqual(form("Newer"));
+    expect(second.refill(form("Newer"), form("Newer"))).toEqual(form("Newer"));
+  });
+
+  it("counts for a record that the first save made", () => {
+    const openings = new Openings<Form>();
+    openings.open(null, form(""));
+    const making = openings.sent(form("New"));
+    making.became("made");
+    making.refill(form("New"), form("New"));
+    openings.sent(form("Newer"));
+    expect(making.refill(form("Newer"), form("New"))).toEqual(form("Newer"));
+  });
+
+  it("is not a save of another record", () => {
+    const openings = new Openings<Form>();
+    openings.open("r1", form("Old"));
+    const first = openings.sent(form("New"));
+    openings.open("r2", form("Other"));
+    openings.sent(form("Others"));
+    openings.open("r1", form("Old"));
+    expect(first.refill(form("Old"), form("New"))).toEqual(form("New"));
+  });
+});
+
 it("a number box that was empty at the save keeps what is typed in it", () => {
   const openings = new Openings<{ days: number | undefined }>();
   openings.open("r1", { days: 3 });

@@ -60,6 +60,8 @@
   let method = $state("");
   let percent = $state(50);
   let note = $state("");
+  // The next save waits until the figures were read again: until then a task opened again holds what was stored before (AU-180).
+  let saving = $state(false);
 
   // Only the latest of overlapping reads may show (AU-181).
   let loadTurn = 0;
@@ -130,6 +132,7 @@
     // The note is about one change: a form that stays open has room for the next one's.
     const saved = { method, percent, note: "" };
     const opening = openings.sent({ method, percent, note });
+    saving = true;
     try {
       await ppm.setTaskPercent(
         pid,
@@ -147,6 +150,8 @@
       ({ method, percent, note } = opening.refill({ method, percent, note }, saved));
     } catch (err) {
       error = errorText(err, "p.plans.pid.earned_value.could_not_save");
+    } finally {
+      saving = false;
     }
   }
 
@@ -320,7 +325,7 @@
           <label>{t("p.plans.pid.earned_value.percent_complete")} <input type="number" min="0" max="100" bind:value={percent} required /></label>
           <label>{t("p.plans.pid.earned_value.why_required")} <input type="text" bind:value={note} required /></label>
         {/if}
-        <button class="button primary" type="submit">{t("p.plans.pid.earned_value.save")}</button>
+        <button class="button primary" type="submit" disabled={saving}>{t("p.plans.pid.earned_value.save")}</button>
         <button class="button" type="button" onclick={() => (editing = null)}>{t("p.plans.pid.earned_value.cancel")}</button>
       </form>
     {/if}

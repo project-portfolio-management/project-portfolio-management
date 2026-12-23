@@ -88,6 +88,8 @@
   let form = $state<AnnouncementForm | null>(null);
   let problems = $state<string[]>([]);
   let notice = $state<string | null>(null);
+  // The next save waits until the list was read again: until then a row opened again holds what was stored before (AU-180).
+  let saving = $state(false);
 
   const openings = new Openings<AnnouncementForm>();
   function startEdit(a: Announcement) {
@@ -112,6 +114,7 @@
     }
     problems = [];
     const opening = openings.sent(form);
+    saving = true;
     try {
       await ppm.updateAnnouncement(a.pid, r.body);
       notice = t("p.announcements.saved", { title: r.body.title });
@@ -122,6 +125,8 @@
       form = opening.refill(form); // it may have been opened from the old row while the list was read again
     } catch (err) {
       error = errorText(err, "p.announcements.could_not_save");
+    } finally {
+      saving = false;
     }
   }
 
@@ -178,7 +183,7 @@
             <label>{t("p.announcements.publish_at")} <input type="datetime-local" bind:value={form.publish} /></label>
             <label>{t("p.announcements.expires_optional")} <input type="datetime-local" bind:value={form.expires} /></label>
             <div class="row">
-              <button class="button" type="submit">{t("p.announcements.save")}</button>
+              <button class="button" type="submit" disabled={saving}>{t("p.announcements.save")}</button>
               <button class="button" type="button" onclick={() => (editing = null)}>{t("p.announcements.cancel")}</button>
             </div>
           </form>

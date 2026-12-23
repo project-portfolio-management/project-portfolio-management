@@ -427,8 +427,19 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 - An approval process and an onboarding checklist cannot be opened while a save is on its way, as their one list cannot hold both.
 - The source test now also sees a box with its own handler, a box of a snippet's parameter, `fill(await save())`, `delete editing[id]` and
   `Object.assign`. It asks that every form filled from a record says when it is opened.
-- Not done: a form opened again whose own read began before the save was stored and came back after its answer keeps the old text, except on
-  proposals. Thirteen forms have a browser test for this change; the others have the source test only.
+- Not done: a document's draft opened again can show the old text when its own read began before the save was stored and came back after the answer.
+  Thirteen forms have a browser test for this change; the others have the source test only.
+
+### Fixed — two saves close together, and a record opened from its old row (AU-180, 2026-12-23)
+
+- The slow reload after a first save could put the older text back over a second save of the same record. It leaves the form alone now.
+- An announcement, a framework, a task's percent complete, a proposal's trade-off or a task on the critical path page, opened again between the
+  answer and the reload, held the old values, and the next save undid the first. *Save* is off until the page was read again, and the form then shows
+  what was saved. On the critical path page this holds for both forms at once.
+- An approval process still being read when a change was saved no longer fills the form.
+- A roadmap item opened again with something typed in it shows its other fields as saved, not as before.
+- Not done: when the page cannot be read again after a save, or another action reads it at the same moment, a record opened from its row can still
+  hold the old values.
 
 ## [0.3.1] - 2026-12-20
 

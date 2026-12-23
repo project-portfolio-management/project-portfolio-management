@@ -3,7 +3,7 @@
 
 import { test, expect } from "./test";
 import AxeBuilder from "@axe-core/playwright";
-import { PID, settle } from "./fixtures";
+import { PID, holdFirst, settle, whileSaving } from "./fixtures";
 
 test("a process is defined, started, followed and its to-do step completed", async ({
   page,
@@ -330,4 +330,38 @@ test("a change refused for want of the right is said in the page's words", async
   await expect(page.getByRole("status")).toHaveText(
     "Only the person who defined this process, or an administrator, may change or retire it.",
   );
+});
+
+// AU-180: a read asked for before the save was pressed does not fill the form while the save is on its way.
+test("a process still being opened when a change is saved does not replace what was typed", async ({
+  page,
+}) => {
+  const url = /\/api\/processes\/p1$/;
+  const detail = {
+    pid: "p1",
+    name: "Release sign-off",
+    current_version: 1,
+    created_by: "u",
+    steps: [{ kind: "approve", person_ref: "person:a", title: "Sign off" }],
+    versions: [],
+  };
+  await page.route("**/api/processes", (r) => r.fulfill({ json: [detail] }));
+  await page.route("**/api/process-executions", (r) => r.fulfill({ json: [] }));
+  await page.route(url, (r) => r.fulfill({ json: detail }));
+  await page.goto("/en-001/approval-processes");
+  await settle(page);
+  const open = page.getByRole("button", { name: "Change “Release sign-off”" });
+  await open.click();
+  const form = page.getByRole("form", { name: /^Change “Release sign-off”/ });
+  const name = form.getByLabel("Name");
+  await expect(name).toHaveValue("Release sign-off");
+  const slow = await holdFirst(page, url);
+  await open.click();
+  await name.fill("Release");
+  const save = form.getByRole("button", { name: "Save as a new version" });
+  await whileSaving(page, url, save, async () => {
+    await slow.release();
+    await expect(name).toHaveValue("Release");
+  });
+  await expect(form).toHaveCount(0);
 });

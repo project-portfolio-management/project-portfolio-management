@@ -3,7 +3,13 @@
 
 import { test, expect, type Page } from "./test";
 import AxeBuilder from "@axe-core/playwright";
-import { PID, settle, typeWhileSaving, whileSaving } from "./fixtures";
+import {
+  PID,
+  settle,
+  typeWhileSaving,
+  whileReadingAgain,
+  whileSaving,
+} from "./fixtures";
 
 async function audit(page: Page) {
   await settle(page);
@@ -591,4 +597,50 @@ test("a second new framework typed while the first is made is another one, not a
   await save.click();
   await expect(name).toHaveCount(0);
   expect(sent).toEqual(["POST Board", "POST Safety board"]);
+});
+
+test("a framework opened again while the page is read again waits with its save, then shows what was saved", async ({
+  page,
+}) => {
+  let stored: Record<string, unknown> = {
+    pid: "g1",
+    name: "Board",
+    description: null,
+    scope: "plan",
+    owner_plan_pid: PID,
+    plans_using: 1,
+    path: [],
+    decision_rights: [],
+    forums: [],
+  };
+  await page.route(/\/api\/governance-frameworks(\/g1)?$/, (r) => {
+    if (r.request().method() === "GET") return r.fulfill({ json: [stored] });
+    stored = { ...stored, ...r.request().postDataJSON() };
+    return r.fulfill({ json: stored });
+  });
+  await page.route(`**/api/plans/${PID}/governance-framework`, (r) =>
+    r.fulfill({
+      json: {
+        plan_pid: PID,
+        source: "own",
+        from_plan_pid: null,
+        governance_framework: stored,
+        reason: null,
+      },
+    }),
+  );
+  await page.goto(`/en-001/plans/${PID}/governance-framework`);
+  const open = page.getByRole("button", { name: "Edit", exact: true });
+  await open.click();
+  const name = page.getByLabel("Name");
+  await name.fill("Safety board");
+  const save = page.getByRole("button", { name: "Save" });
+  await whileReadingAgain(page, /\/governance-framework$/, save, async () => {
+    await expect(name).toHaveCount(0);
+    await open.click();
+    await expect(name).toHaveValue("Board");
+    await expect(save).toBeDisabled();
+  });
+  await expect(name).toHaveValue("Safety board");
+  await expect(save).toBeEnabled();
 });

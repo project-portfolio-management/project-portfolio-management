@@ -25,7 +25,8 @@ export interface Sent<F> {
   done(mine: F): boolean;
   /**
    * What the form holds from now on. `now` is the record as stored; without it, what was sent. A field typed in since the save, or since
-   * the later opening of the same record, keeps its text; the others take what is stored. Another record's form is left as it is.
+   * the later opening of the same record, keeps its text; the others take what is stored. Another record's form is left as it is, and
+   * so is the form once a later save of the same record was sent: a slow reload after the first save must not undo the second.
    */
   refill(mine: F, now?: F, how?: Refill<F>): F;
   /** The new record that was sent is stored as `id`: a form still open on it changes that one from now on. */
@@ -45,6 +46,7 @@ export class Openings<F extends object> {
   #turn = 0;
   #id: Id = null;
   #filled: F | null = null;
+  #saves: { turn: number; id: Id }[] = [];
 
   /** The form was filled for a record: call it at every opening, also when a new record is begun and when the form is emptied. */
   open(id: Id, filled: F): void {
@@ -62,6 +64,11 @@ export class Openings<F extends object> {
   sent(form: F): Sent<F> {
     const [turn, id, sent] = [this.#turn, this.#id, copy(form)];
     let first = true;
+    const place = this.#saves.push({ turn, id });
+    const overtaken = () =>
+      this.#saves
+        .slice(place)
+        .some((s) => s.turn === turn || (id !== null && s.id === id));
     const still = () => this.#turn === turn;
     const here = () => still() || (id !== null && this.#id === id);
     return {
@@ -73,7 +80,7 @@ export class Openings<F extends object> {
       },
       done: (mine) => still() && same(sent, mine),
       refill: (mine, now = copy(sent), { together, choices = [] } = {}) => {
-        if (!here()) return mine;
+        if (!here() || overtaken()) return mine;
         const was = still() && first ? sent : (this.#filled ?? sent);
         first = false;
         this.#filled = copy(now);

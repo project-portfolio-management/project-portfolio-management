@@ -50,7 +50,8 @@
   let near = $state<NumberBox>(5);
   let selected = $state<string | null>(null);
   let result = $state<ScheduleMoved | null>(null);
-  let saving = $state(false);
+  // One save at a time, of either form, until the schedule was read again: until then a task chosen again shows what was stored before (AU-180).
+  let saving = $state<"schedule" | "range" | null>(null);
 
   // Baselines (SC-3): append-only; variance is against a chosen version.
   let baselines = $state<ScheduleBaseline[]>([]);
@@ -180,6 +181,7 @@
     estimateProblem = taskEstimateProblems(optimistic, pessimistic, stored?.duration_days ?? null);
     if (estimateProblem.length > 0) return;
     const opening = estimates.sent(estimate());
+    saving = "range";
     try {
       await ppm.setTaskEstimate(pid, selected, {
         optimistic_days: numberIn(optimistic),
@@ -192,13 +194,15 @@
       ({ optimistic, pessimistic } = opening.refill(estimate()));
     } catch (err) {
       error = errorText(err, "p.plans.pid.critical_path.could_not_save_the_estimate");
+    } finally {
+      saving = null;
     }
   }
 
   async function save(event: SubmitEvent) {
     event.preventDefault();
     if (!selected || locked) return;
-    saving = true;
+    saving = "schedule";
     error = null;
     const opening = schedules.sent(schedule());
     try {
@@ -217,7 +221,7 @@
     } catch (err) {
       error = errorText(err, "p.plans.pid.critical_path.could_not_save");
     } finally {
-      saving = false;
+      saving = null;
     }
   }
 </script>
@@ -363,7 +367,7 @@
           </label>
         {/if}
         <label>{t("p.plans.pid.critical_path.deadline_a_goal_it_shows")} <input type="date" bind:value={deadline} /></label>
-        <button class="button primary" type="submit" disabled={saving}>{saving ? t("p.plans.pid.critical_path.saving") : t("p.plans.pid.critical_path.save_schedule")}</button>
+        <button class="button primary" type="submit" disabled={saving !== null}>{saving === "schedule" ? t("p.plans.pid.critical_path.saving") : t("p.plans.pid.critical_path.save_schedule")}</button>
         </fieldset>
       </form>
       <form onsubmit={saveEstimate} class="stack" aria-labelledby="est-h">
@@ -372,7 +376,7 @@
         <fieldset class="stack plain" disabled={locked !== null} aria-labelledby="est-h">
         <label>{t("p.plans.pid.critical_path.optimistic_business_days")} <input type="number" min="0" max="3650" step="1" bind:value={optimistic} /></label>
         <label>{t("p.plans.pid.critical_path.pessimistic_business_days")} <input type="number" min="0" max="3650" step="1" bind:value={pessimistic} /></label>
-        <button type="submit">{t("p.plans.pid.critical_path.save_range")}</button>
+        <button type="submit" disabled={saving !== null}>{t("p.plans.pid.critical_path.save_range")}</button>
         </fieldset>
         {#each estimateProblem as p (p)}<p class="banner" role="alert">{p}</p>{/each}
         {#if estimateSaved}<p role="status" class="small">{t("p.plans.pid.critical_path.range_saved")}</p>{/if}

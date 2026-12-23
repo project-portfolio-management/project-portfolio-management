@@ -216,3 +216,18 @@ export async function whileSaving(
   await meanwhile();
   await held.release();
 }
+
+/** Press `save`, let its write be answered, and do `meanwhile` while the page is still reading `url` again after it (AU-180). */
+export async function whileReadingAgain(
+  page: Page,
+  url: RegExp,
+  save: Locator,
+  meanwhile: () => Promise<unknown>,
+) {
+  const held = await holdFirst(page, url);
+  const reading = page.waitForRequest(url);
+  await save.click();
+  await reading;
+  await meanwhile();
+  await held.release();
+}

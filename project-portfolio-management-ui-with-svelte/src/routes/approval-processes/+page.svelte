@@ -106,6 +106,7 @@
       return;
     }
     const opening = edits.sent({ editName, editSteps });
+    startEditTurn += 1; // a process still being read does not fill the form that is being saved
     savingEdit = true;
     try {
       const stored = await ppm.updateProcess(was.pid, body);

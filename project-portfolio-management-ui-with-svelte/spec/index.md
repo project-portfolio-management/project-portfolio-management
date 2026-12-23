@@ -3897,16 +3897,20 @@ A page shows, and acts on, what the reader is looking at.
     - The same record was opened again: the form stays. A field not touched since that opening shows what is stored now, and a typed one stays
       (`refill`). Without this the old text counted as typed, and the next save undid the one before.
     - Another record, or a second new one, is on the form: the answer leaves it alone.
+    - A later save of the same record was sent: the answer and the slow reload of the one before leave the form alone too.
   - This holds for an issue, a change request, an issue workflow, an organization's
     names, and the editors inside a list: goals, components, announcements, roadmap categories, comments, canvas items, exceptions and their
     decisions, approval processes, onboarding checklists, required sign-offs, a pool's link, a task's percent complete, a framework, a cutover
     decision's criteria, the trade-off of a proposal and a draft proposal. It also holds for forms that stay open and are filled by choosing a
     record: a pool's roles and skills, a task on the critical path page, a critical chain estimate, a scorecard's KPIs, a milestone's tasks, a
     change request's links and a document's draft.
+  - **The next save waits until the page was read again.** Between the answer and that read a record can be opened from its old row. *Save* is off
+    until then, and the form is then filled with what was saved. This holds for announcements, a framework, a task's percent complete, the
+    trade-off of a proposal and both forms of the critical path page, as it did for components.
   - A risk's form and a plan's estimates for the scoring models go away when they are closed. They follow what the page reads after a save, and
     keep what was typed since they were last filled.
   - A checklist and an approval process are one list each, so what was typed in one cannot be put together with what was saved. They cannot be
-    opened while a save is on its way.
+    opened while a save is on its way, and a process still being read when a save is sent is not opened.
   - A workflow or a framework that was being made when more was typed is the one the form changes next, so it is not made twice.
   - An external ask keeps its tick on `/proposals` when another trade-off was typed meanwhile, as the box for it shows only with the tick.
   - What the page says of a save, and what it sends, are what was in the form when it was sent.
@@ -3927,8 +3931,9 @@ asking `done`, and a sentence that reads a box for what was saved. A third refus
 was opened (`openings.open`). A box counts with a `bind:`, with its own handler, as a line of a list and as a snippet's parameter.
 `tests/unit/openings.test.ts` tests the numbers by themselves. **What none sees:** a form in a `.svelte.ts` module, a component that its parent closes
 and shows again, a box whose handler hands the text to another component, and whether `open` was given the right record. Browser tests look at
-some forms (`typeWhileSaving` and `whileSaving` in `fixtures.ts`). **Not handled:** a form opened again whose own read began before the save was
-stored and came back after its answer. On `/proposals` such a draft is read again.
+some forms (`typeWhileSaving`, `whileSaving` and `whileReadingAgain` in `fixtures.ts`). **Not handled:** a document's draft opened again
+can show the old text when its own read began before the save was stored and came back after the answer. When the page cannot be read again after a
+save, or another action reads it at the same moment, a record opened from its row can still hold the old values.
 
 ## Every load drops a late answer (AU-140, AU-181)
 

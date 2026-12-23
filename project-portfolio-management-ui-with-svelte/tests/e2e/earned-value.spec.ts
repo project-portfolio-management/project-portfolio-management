@@ -1,6 +1,7 @@
 // Earned value (CQ-24): the figures and their sentences, how percent complete is counted and
 // changed, the snapshot button, and the states where there is nothing to show.
 import { test, expect, type Page } from "./test";
+import { whileReadingAgain } from "./fixtures";
 
 const PID = "77777777-7777-4777-8777-777777777777";
 const BLOCK = {
@@ -285,4 +286,32 @@ test.describe("earned value", () => {
         ),
     ).toEqual([]);
   });
+});
+
+// AU-180: every field is sent, so a form filled from the old figures would undo the save before.
+test("a task's percent opened again while the figures are read again waits with its save, then shows what was saved", async ({
+  page,
+}) => {
+  await stub(page);
+  await page.goto(`/en-001/plans/${PID}/earned-value`);
+  const open = page
+    .getByRole("listitem")
+    .filter({ hasText: "Design: 0%" })
+    .getByRole("button", { name: "Change" });
+  await open.click();
+  const method = page.getByLabel(/^Method/);
+  const percent = page.getByLabel(/^Percent complete/);
+  await method.selectOption("manual");
+  await percent.fill("40");
+  await page.getByLabel(/^Why/).fill("Half the screens are done");
+  const save = page.getByRole("button", { name: "Save", exact: true });
+  await whileReadingAgain(page, /\/earned-value$/, save, async () => {
+    await expect(method).toHaveCount(0);
+    await open.click();
+    await expect(method).toHaveValue("");
+    await expect(save).toBeDisabled();
+  });
+  await expect(method).toHaveValue("manual");
+  await expect(percent).toHaveValue("40");
+  await expect(save).toBeEnabled();
 });

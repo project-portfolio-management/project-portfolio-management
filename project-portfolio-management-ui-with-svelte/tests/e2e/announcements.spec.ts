@@ -1,7 +1,7 @@
 // The announcements feed (CQ-24): its content, publishing and retracting, and the reader without
 // the publishing permission, over stubbed API answers.
 import { test, expect } from "./test";
-import { typeWhileSaving } from "./fixtures";
+import { typeWhileSaving, whileReadingAgain } from "./fixtures";
 
 const NOW = Date.now();
 const iso = (msAgo: number) => new Date(NOW - msAgo).toISOString();
@@ -233,4 +233,47 @@ test("an announcement's form stays open when more was typed", async ({
   );
   await expect(page.getByTestId("announcement-notice")).toBeVisible();
   await expect(message).toHaveValue("It is live, with charts.");
+});
+
+test("an announcement opened again while the list is read again waits with its save, then shows what was saved", async ({
+  page,
+}) => {
+  const sent: Record<string, unknown>[] = [];
+  let feed: object[] = FEED;
+  await page.route("**/api/announcements**", (r) => {
+    if (r.request().method() !== "PUT")
+      return r.fulfill({ json: { announcements: feed, total: 2 } });
+    sent.push(r.request().postDataJSON());
+    feed = [FEED[0]!, { ...FEED[1], ...sent.at(-1) }];
+    return r.fulfill({ json: feed[1] });
+  });
+  await page.goto("/en-001/announcements");
+  const open = page.getByRole("button", { name: "Change “New report pack”" });
+  await open.click();
+  const form = page.getByRole("form", { name: /^Change “New report pack/ });
+  await form.getByLabel("Title").fill("New report pack, with charts");
+  const save = form.getByRole("button", { name: "Save the changes" });
+  await whileReadingAgain(
+    page,
+    /\/announcements\?include=all$/,
+    save,
+    async () => {
+      await expect(form).toHaveCount(0);
+      await open.click();
+      await form.getByLabel("Message").fill("It is live, with charts.");
+      await expect(save).toBeDisabled();
+    },
+  );
+  await expect(form.getByLabel("Title")).toHaveValue(
+    "New report pack, with charts",
+  );
+  await save.click();
+  await expect(form).toHaveCount(0);
+  expect(sent).toMatchObject([
+    { title: "New report pack, with charts" },
+    {
+      title: "New report pack, with charts",
+      body: "It is live, with charts.",
+    },
+  ]);
 });

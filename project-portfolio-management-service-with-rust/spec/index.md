@@ -2134,7 +2134,10 @@ and its English `detail`; each fact a screen must show is a field, not only Engl
   that took over. A pack that was given up on because its last attempt outlasted its claim is kept when it is finished after
   all, unless the month has a pack by then. A pack that fails is logged. A scheduled job that
   fails (the weekly digest among them) runs again within its interval after the same waits, five runs in all; one still
-  `running` after 6 hours counts as failed. The digest is written for each recipient by itself (AU-138). Tests:
+  `running` after 6 hours counts as failed. The digest is written for each recipient by itself, under a lock
+  for that recipient from the look for this week's to the write, and a run that is tried again keeps the week of its first run
+  (`scheduled_job_runs.first_started_at`; AU-138). The `exceptions_digest` task goes by the day it runs. Tests:
+  `tests/weekly_digest.rs`,
   `tests/requests/unfinished_work.rs`, `tests/pack_rhythm.rs`, `scheduled_jobs::tests`.
 - **A scheduled pack is never issued without its review.** Its origin is stored with it, and the database refuses the issue as
   the route does (`director_packs_reviewed_first`, migration `20261223000134`; AU-138). Test: as above.

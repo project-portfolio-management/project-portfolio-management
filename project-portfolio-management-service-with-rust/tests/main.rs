@@ -157,5 +157,6 @@ mod trace_span_concurrency;
 mod watchers;
 mod webhook_backlog;
 mod webhook_redelivery;
+mod weekly_digest;
 mod workflow_roles;
 mod wpm_bridge;

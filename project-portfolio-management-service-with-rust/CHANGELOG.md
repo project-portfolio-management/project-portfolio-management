@@ -223,6 +223,15 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 - Free float is now a slip of the start, as total float is. A chain of critical tasks runs across the assignee's days off.
 - A baseline taken before shows the new dates as a change. Not verified: the time a simulation takes on a large plan with many own calendars.
 
+### Fixed — nobody gets the weekly digest twice (AU-138) (2026-12-23)
+
+- A digest that failed on a Sunday and was tried again after midnight counted as the new week's, so people who had it got a second one. A run that is tried again keeps
+  the week of its first run; `scheduled_job_runs` has a column for it, `first_started_at` (migration `20261223000134`).
+- The scheduler and a cron task at one moment could both send it. Whether a person has it is now decided, and the digest written, under one lock for that person.
+- The week begins at midnight of the deployment's time zone; it was midnight UTC.
+- **Changed:** when all runs of an interval have failed, the next interval counts from the first of them and has its own five runs.
+- Not done: the `exceptions_digest` task run again by hand or by cron on Monday sends the new week's digest, as it does not know the run it repeats.
+
 ### Fixed — a director pack finished after its claim ran out is kept (AU-138) (2026-12-23)
 
 - The last attempt at a scheduled pack, still at work when its claim of 5 minutes ran out, was given up on by the next sweep, and the finished pack was thrown away: the

@@ -342,6 +342,23 @@ async fn a_weekly_digest_that_fails_is_tried_again_within_the_week_a_bounded_num
             .unwrap();
         assert_eq!(run_job(&ctx, Job::ExceptionsDigest, at(60)).await.unwrap(), Ran::Skipped);
         assert!(matches!(run_job(&ctx, Job::ExceptionsDigest, at(6 * 60 + 1)).await.unwrap(), Ran::Ok(_)));
+
+        // The first run is on a Sunday, five minutes before midnight, and one person's fails. The run that tries it again on
+        // Monday is still for the week that ended: the other person, who has it, gets no second one.
+        sql(&ctx, "DELETE FROM scheduled_job_runs; DELETE FROM notifications").await;
+        let today = project_portfolio_management::tz::deployment_today();
+        let monday = today.minus_days(i64::from(today.weekday().num_days_from_monday())).unwrap();
+        let sunday = monday.and_hms_opt(0, 0, 0).unwrap().and_utc();
+        let sunday = sunday.checked_sub_signed(Duration::minutes(5)).unwrap();
+        refuse(&ctx, "INSERT", "notifications", &format!("NEW.recipient_ref = '{one}'")).await;
+        assert!(matches!(run_job(&ctx, Job::ExceptionsDigest, sunday).await.unwrap(), Ran::Failed(_)));
+        allow(&ctx, "notifications").await;
+        sqlx::query("UPDATE notifications SET created_at = $1").bind(sunday).execute(db::pool(&ctx)).await.unwrap();
+        let again = sunday.checked_add_signed(Duration::minutes(10)).unwrap();
+        assert_eq!(
+            run_job(&ctx, Job::ExceptionsDigest, again).await.unwrap(),
+            Ran::Ok("1 sent, 1 already had it".to_string())
+        );
         // SAFETY: serial test.
         unsafe { std::env::remove_var("PROJECT_PORTFOLIO_MANAGEMENT_DIGEST_RECIPIENTS") };
     })

@@ -17,4 +17,5 @@ pub struct Model {
     pub finished_at: Option<DateTimeWithTimeZone>,
     pub outcome: String,
     pub detail: Option<String>,
+    pub first_started_at: Option<DateTimeWithTimeZone>,
 }

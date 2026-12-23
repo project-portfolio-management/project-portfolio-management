@@ -5,7 +5,8 @@
 //!   private plan or a plan under a handling mark is never in it, and sends it as an `exceptions_digest` notification to each
 //!   person in `PROJECT_PORTFOLIO_MANAGEMENT_DIGEST_RECIPIENTS` (comma-separated `person:` references). The
 //!   notification goes through the recipient's own sinks and preferences like any other. A recipient who already has
-//!   one from this week (Monday to Sunday of the deployment's "today") is skipped, so running the task twice sends once.
+//!   one from this week (Monday to Sunday of the deployment's "today") is skipped, so running the task twice, or beside the
+//!   scheduler, sends once.
 
 use std::collections::HashMap;
 
@@ -167,48 +168,30 @@ pub struct Sent {
     pub failed: usize,
 }
 
-/// Send this week's digest to each configured recipient who has not had it. One recipient's failure does not keep the
-/// others from theirs; it is counted, and that recipient still has not had it.
+/// Send the digest of the week `on` is in to each configured recipient who has not had one since that week began. A run
+/// that is tried again names the day of its first run, so one that failed on a Sunday is not a new week's on Monday. One
+/// recipient's failure does not keep the others from theirs; it is counted, and that recipient still has not had it.
 ///
 /// # Errors
 ///
 /// When a database statement fails.
-pub async fn send_weekly(ctx: &AppContext, recipients: &[String]) -> Result<Sent> {
+pub async fn send_weekly(ctx: &AppContext, recipients: &[String], on: Date) -> Result<Sent> {
     let mut out = Sent::default();
     if recipients.is_empty() {
         return Ok(out);
     }
     let digest = gather(ctx, &super::tolerances::system_caller()).await?;
     let message = rules::message(&digest);
-    let since = week_start(digest.as_of)
-        .and_then(|monday| monday.and_hms_opt(0, 0, 0))
-        .map(|d| d.and_utc());
+    let monday = week_start(on).ok_or_else(|| Error::string("no such week"))?;
     for who in recipients {
         if crate::notification_prefs::recipient_sub(who).is_none() {
             out.unaddressable += 1;
             continue;
         }
-        let mut q = sqlx::QueryBuilder::<sqlx::Postgres>::new(
-            "SELECT 1 FROM notifications WHERE recipient_ref = ",
-        );
-        q.push_bind(who.as_str())
-            .push(" AND kind = ")
-            .push_bind(KIND);
-        if let Some(since) = since {
-            q.push(" AND created_at >= ").push_bind(since);
-        }
-        q.push(" LIMIT 1");
-        if q.build()
-            .fetch_optional(crate::db::pool(ctx))
-            .await?
-            .is_some()
-        {
-            out.already += 1;
-            continue;
-        }
-        match tell(ctx, who, &message).await {
-            Ok(true) => out.sent += 1,
-            Ok(false) => {}
+        match tell(ctx, who, monday, &message).await {
+            Ok(Told::Now) => out.sent += 1,
+            Ok(Told::Before) => out.already += 1,
+            Ok(Told::OptedOut) => {}
             Err(error) => {
                 out.failed += 1;
                 tracing::warn!(%error, "a recipient's exceptions digest could not be written");
@@ -218,9 +201,32 @@ pub async fn send_weekly(ctx: &AppContext, recipients: &[String]) -> Result<Sent
     Ok(out)
 }
 
-/// Write one recipient's digest and its deliveries, together or not at all. `false`: they opted out.
-async fn tell(ctx: &AppContext, who: &str, message: &str) -> Result<bool> {
+/// What [`tell`] found or did.
+enum Told {
+    /// The digest was written.
+    Now,
+    /// The recipient has had one since the week began.
+    Before,
+    /// The recipient does not want it.
+    OptedOut,
+}
+
+/// Write one recipient's digest and its deliveries, together or not at all, unless they have had one since `monday`. One
+/// sender at a time for a recipient, from the look to the write, so the scheduler and a cron task at one moment send one.
+async fn tell(ctx: &AppContext, who: &str, monday: Date, message: &str) -> Result<Told> {
     let mut tx = crate::db::begin(ctx).await?;
+    super::advisory_lock_on(&mut tx, KIND, who).await?;
+    let last: Option<crate::datetime::Timestamp> = sqlx::query_scalar(
+        "SELECT max(created_at) FROM notifications WHERE recipient_ref = $1 AND kind = $2",
+    )
+    .bind(who)
+    .bind(KIND)
+    .fetch_one(tx.conn())
+    .await?;
+    let zone = crate::tz::today_zone();
+    if last.is_some_and(|at| crate::tz::deployment_today_at(at, zone) >= monday) {
+        return Ok(Told::Before);
+    }
     let written = crate::models::capabilities::notify_whole(
         &mut tx,
         who,
@@ -231,7 +237,11 @@ async fn tell(ctx: &AppContext, who: &str, message: &str) -> Result<bool> {
     )
     .await?;
     tx.commit().await?;
-    Ok(written.is_some())
+    Ok(if written.is_some() {
+        Told::Now
+    } else {
+        Told::OptedOut
+    })
 }
 
 /// The recipients named in [`RECIPIENTS_ENV`].

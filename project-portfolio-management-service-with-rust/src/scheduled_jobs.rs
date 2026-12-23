@@ -84,27 +84,45 @@ impl Job {
 /// have stopped.
 pub const ABANDONED_AFTER_MINUTES: i32 = 6 * 60;
 
-/// Whether a job may start at `now`, given its runs started within its interval, newest first, each with its start and
-/// outcome. A run that ended well is the interval's run; failed ones are tried again after a growing wait, up to
+/// One recorded run of a job, as the claim reads it.
+#[derive(Debug, Clone, PartialEq, Eq, sqlx::FromRow)]
+pub struct Run {
+    /// When it started.
+    pub started_at: Timestamp,
+    /// When the first of the runs it belongs to started; `None` for a first run and for one recorded before AU-138.
+    pub first_started_at: Option<Timestamp>,
+    /// How it ended, or `running`.
+    pub outcome: String,
+}
+
+/// Whether a job may start at `now`, given its runs started within its interval, newest first. `None`: not now.
+/// Otherwise when the first run it belongs to started: `now` for a first run, and the failed run's for one that tries it
+/// again. A run that ended well is the interval's run; failed ones are tried again after a growing wait, up to
 /// [`crate::sinks::MAX_ATTEMPTS`] in the interval. Pure.
 #[must_use]
-pub fn may_start(runs: &[(Timestamp, String)], now: Timestamp) -> bool {
-    let Some((started, outcome)) = runs.first() else {
-        return true;
+pub fn may_start(runs: &[Run], now: Timestamp, interval_minutes: i32) -> Option<Timestamp> {
+    let Some(last) = runs.first() else {
+        return Some(now);
     };
-    if runs.iter().any(|(_, outcome)| outcome == "ok") {
-        return false;
+    if runs.iter().any(|run| run.outcome == "ok") {
+        return None;
     }
-    let wait_over = |until: Option<Timestamp>| until.is_some_and(|until| until <= now);
-    if outcome == "running"
-        && !wait_over(
-            started.checked_add_signed(crate::datetime::Duration::minutes(ABANDONED_AFTER_MINUTES)),
-        )
-    {
-        return false;
+    let over = |since: Timestamp, minutes: i32| {
+        since
+            .checked_add_signed(crate::datetime::Duration::minutes(minutes))
+            .is_some_and(|until| until <= now)
+    };
+    if last.outcome == "running" && !over(last.started_at, ABANDONED_AFTER_MINUTES) {
+        return None;
+    }
+    let first = last.first_started_at.unwrap_or(last.started_at);
+    if over(first, interval_minutes) {
+        return Some(now);
     }
     let tried = i32::try_from(runs.len()).unwrap_or(i32::MAX);
-    wait_over(crate::sinks::next_attempt(*started, tried))
+    crate::sinks::next_attempt(last.started_at, tried)
+        .is_some_and(|next| next <= now)
+        .then_some(first)
 }
 
 /// The jobs named in `raw`, and the names that are not jobs. Pure.
@@ -146,8 +164,8 @@ pub enum Ran {
 }
 
 /// Claim `job` for this replica: take the advisory lock, and if its runs within its interval allow one ([`may_start`]),
-/// record it. Returns the run's pid when this replica should run it.
-async fn claim(ctx: &AppContext, job: Job, now: Timestamp) -> Result<Option<Uuid>> {
+/// record it. Returns the run's pid, and when the first run it belongs to started, when this replica should run it.
+async fn claim(ctx: &AppContext, job: Job, now: Timestamp) -> Result<Option<(Uuid, Timestamp)>> {
     let mut txn = crate::db::begin(ctx).await?;
     // The same key as ever: `hashtext('scheduled_job:<name>')`, bound. Taken without waiting; a replica that does not
     // get it skips.
@@ -165,26 +183,26 @@ async fn claim(ctx: &AppContext, job: Job, now: Timestamp) -> Result<Option<Uuid
         return Ok(None);
     };
     // At most `MAX_ATTEMPTS` runs start within an interval, so the limit cuts nothing that matters.
-    let recent: Vec<(Timestamp, String)> = sqlx::query_as(
-        "SELECT started_at, outcome FROM scheduled_job_runs WHERE job = $1 AND started_at > $2
+    let recent: Vec<Run> = sqlx::query_as(
+        "SELECT started_at, first_started_at, outcome FROM scheduled_job_runs WHERE job = $1 AND started_at > $2
          ORDER BY started_at DESC, id DESC LIMIT 10",
     )
     .bind(job.name())
     .bind(since)
     .fetch_all(txn.conn())
     .await?;
-    if !may_start(&recent, now) {
+    let Some(first) = may_start(&recent, now, job.interval_minutes()) else {
         return Ok(None);
-    }
+    };
     let pid = Uuid::new_v4();
-    // The columns the insert set before SQ-1, no more (`created_at`, `updated_at` and `id` are the table's defaults).
     sqlx::query(
-        "INSERT INTO scheduled_job_runs (pid, job, started_at, outcome) VALUES ($1, $2, $3, $4)",
+        "INSERT INTO scheduled_job_runs (pid, job, started_at, outcome, first_started_at) VALUES ($1, $2, $3, $4, $5)",
     )
     .bind(pid)
     .bind(job.name())
     .bind(now)
     .bind("running")
+    .bind((first != now).then_some(first))
     .execute(txn.conn())
     .await?;
     AuditModel::record_on(
@@ -197,11 +215,11 @@ async fn claim(ctx: &AppContext, job: Job, now: Timestamp) -> Result<Option<Uuid
     .await
     .map_err(crate::controllers::audit_failed)?;
     txn.commit().await?;
-    Ok(Some(pid))
+    Ok(Some((pid, first)))
 }
 
-/// Run one job and return a one-line outcome for the run record. Retention purge only deletes when the apply setting is on, otherwise it is a dry run; a bad retention setting fails the run rather than purging by default periods.
-async fn execute(ctx: &AppContext, job: Job, now: Timestamp) -> Result<String> {
+/// Run one job and return a one-line outcome for the run record. Retention purge only deletes when the apply setting is on, otherwise it is a dry run; a bad retention setting fails the run rather than purging by default periods. `first` is when the first run of this interval started: a digest tried again is still the one of that day's week.
+async fn execute(ctx: &AppContext, job: Job, now: Timestamp, first: Timestamp) -> Result<String> {
     match job {
         Job::ToleranceEscalations => {
             let n = crate::controllers::tolerances::raise_all_needed(
@@ -248,7 +266,9 @@ async fn execute(ctx: &AppContext, job: Job, now: Timestamp) -> Result<String> {
         }
         Job::ExceptionsDigest => {
             let recipients = crate::controllers::exceptions_digest::recipients();
-            let s = crate::controllers::exceptions_digest::send_weekly(ctx, &recipients).await?;
+            let week_of = crate::tz::deployment_today_at(first, crate::tz::today_zone());
+            let s = crate::controllers::exceptions_digest::send_weekly(ctx, &recipients, week_of)
+                .await?;
             if s.failed > 0 {
                 return Err(Error::string(&format!(
                     "{} sent, {} already had it, {} could not be sent",
@@ -267,10 +287,10 @@ async fn execute(ctx: &AppContext, job: Job, now: Timestamp) -> Result<String> {
 /// When the claim or the closing record cannot be written. A failure of the job itself is not an error: it is
 /// [`Ran::Failed`], recorded and counted.
 pub async fn run_job(ctx: &AppContext, job: Job, now: Timestamp) -> Result<Ran> {
-    let Some(pid) = claim(ctx, job, now).await? else {
+    let Some((pid, first)) = claim(ctx, job, now).await? else {
         return Ok(Ran::Skipped);
     };
-    let result = execute(ctx, job, now).await;
+    let result = execute(ctx, job, now, first).await;
     let (outcome, detail) = match &result {
         Ok(text) => ("ok", text.clone()),
         Err(e) => ("failed", e.to_string()),
@@ -348,33 +368,52 @@ mod tests {
 
     #[test]
     fn a_failed_run_is_tried_again_after_a_growing_wait_and_a_good_one_is_not() {
+        const WEEK: i32 = 10_080;
         let start = Timestamp::now();
         let at = |minutes: i32| {
             start
                 .checked_add_signed(crate::datetime::Duration::minutes(minutes))
                 .unwrap()
         };
-        // Newest first, as the claim reads them.
-        let runs = |of: &[(i32, &str)]| -> Vec<(Timestamp, String)> {
+        // Newest first, as the claim reads them: one first run and what tried it again.
+        let runs = |of: &[(i32, &str)]| -> Vec<Run> {
             of.iter()
+                .enumerate()
                 .rev()
-                .map(|(m, o)| (at(*m), (*o).to_string()))
+                .map(|(n, (m, o))| Run {
+                    started_at: at(*m),
+                    first_started_at: (n > 0).then(|| at(of[0].0)),
+                    outcome: (*o).to_string(),
+                })
                 .collect()
         };
-        assert!(may_start(&[], start), "never run");
-        assert!(!may_start(&runs(&[(0, "ok")]), at(10_000)));
-        assert!(!may_start(&runs(&[(0, "failed"), (1, "ok")]), at(10_000)));
+        assert_eq!(may_start(&[], start, WEEK), Some(start), "never run");
+        assert_eq!(may_start(&runs(&[(0, "ok")]), at(10_000), WEEK), None);
+        let then_well = runs(&[(0, "failed"), (1, "ok")]);
+        assert_eq!(may_start(&then_well, at(10_000), WEEK), None);
         let mut failed = Vec::new();
         for (run, wait) in [(0, 1), (1, 5), (6, 25), (31, 125)] {
             failed.push((run, "failed"));
-            assert!(!may_start(&runs(&failed), at(run)), "{failed:?}");
-            assert!(may_start(&runs(&failed), at(run + wait)), "{failed:?}");
+            assert_eq!(may_start(&runs(&failed), at(run), WEEK), None, "{failed:?}");
+            let again = may_start(&runs(&failed), at(run + wait), WEEK);
+            assert_eq!(again, Some(start), "{failed:?}: it belongs to the first");
         }
         failed.push((156, "failed"));
-        assert!(!may_start(&runs(&failed), at(10_000)), "five runs");
+        assert_eq!(may_start(&runs(&failed), at(10_000), WEEK), None, "five");
+        // The interval after the first run: a new first run, whatever is left of the old ones.
+        let left = runs(&failed)[..4].to_vec();
+        assert_eq!(may_start(&left, at(WEEK), WEEK), Some(at(WEEK)));
         let running = runs(&[(0, "running")]);
-        assert!(!may_start(&running, at(ABANDONED_AFTER_MINUTES - 1)));
-        assert!(may_start(&running, at(ABANDONED_AFTER_MINUTES)));
+        assert_eq!(
+            may_start(&running, at(ABANDONED_AFTER_MINUTES - 1), WEEK),
+            None
+        );
+        assert_eq!(
+            may_start(&running, at(ABANDONED_AFTER_MINUTES), WEEK),
+            Some(start)
+        );
+        // A short interval does not start one beside a run still at work.
+        assert_eq!(may_start(&running, at(5), 5), None);
     }
 
     #[test]

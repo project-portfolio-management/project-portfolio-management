@@ -30,7 +30,9 @@ impl Task for ExceptionsDigest {
     /// When a database statement fails.
     async fn run(&self, ctx: &AppContext, _vars: &task::Vars) -> Result<()> {
         let recipients = crate::controllers::exceptions_digest::recipients();
-        let sent = crate::controllers::exceptions_digest::send_weekly(ctx, &recipients).await?;
+        let today = crate::tz::deployment_today();
+        let sent =
+            crate::controllers::exceptions_digest::send_weekly(ctx, &recipients, today).await?;
         println!(
             "exceptions digest: {} sent, {} already sent this week, {} not addressable",
             sent.sent, sent.already, sent.unaddressable

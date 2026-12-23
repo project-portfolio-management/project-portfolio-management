@@ -300,7 +300,8 @@ matcher payload (§5.6); every mutation audits (§6.6).
   notification, through each recipient's own sinks and preferences, to the `person:` references in
   `PROJECT_PORTFOLIO_MANAGEMENT_DIGEST_RECIPIENTS`; a recipient who already has this week's (Monday to Sunday of the
   deployment's "today") is skipped. A recipient whose notification fails does not keep the others from theirs, and
-  has it from the next run. Not built: recipients as an administrator setting or a per-person subscription;
+  has it from the next run; a run that is tried again keeps the week of its first run, so one that failed on a Sunday does
+  not send a second one on Monday, and two senders at one moment send one. Not built: recipients as an administrator setting or a per-person subscription;
   per-recipient content (every recipient gets the same digest); a screen.
 - **FR-16e7 Status updates on a cadence (NC-4).** A plan sets how often it expects a status update
   (`PUT /api/plans/{pid}/status-cadence`, 1 to 92 days; setting it restarts the clock). A person posts an
@@ -325,7 +326,7 @@ matcher payload (§5.6); every mutation audits (§6.6).
   `PROJECT_PORTFOLIO_MANAGEMENT_SCHEDULED_RETENTION_APPLY` is true. Not built: a notice to the plan lead on an automatic
   escalation (who the plan lead is is owner question §70.6); an endpoint to read the runs.
   **Trying again (AU-138).** A job that failed runs again within its interval after 1, 5, 25 and 125 minutes, five runs
-  in all; a run that never ended counts as failed after 6 hours. A status reminder, a scheduled director pack and a
+  in all; a run that never ended counts as failed after 6 hours, and the interval counts from the first of them. A status reminder, a scheduled director pack and a
   scheduled action follow the same waits and the same limit, one by one, and are marked done in the transaction that
   does them; the last failure closes them and is recorded.
 - **FR-16e9 Blueprint sync (NC-12).** A plan made from a template remembers it: the template, its place in the

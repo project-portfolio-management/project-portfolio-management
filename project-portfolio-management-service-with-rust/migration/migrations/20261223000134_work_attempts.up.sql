@@ -1,4 +1,4 @@
--- Scheduled work is tried again when it fails (AU-138, root spec FR-16d1).
+-- Scheduled work is tried again when it fails (AU-138, root spec FR-16e8).
 --
 -- `work_attempts`: one row while a piece of scheduled work (a status reminder, a scheduled director pack, a scheduled
 -- action) is being done or waits for its next attempt; the row goes when the work is done or given up on. It names
@@ -19,6 +19,10 @@ CREATE TABLE IF NOT EXISTS work_attempts (
     CONSTRAINT work_attempts_attempts CHECK (attempts >= 1),
     CONSTRAINT work_attempts_once UNIQUE (work, subject_pid, due)
 );
+
+-- When the first of the runs of a job that try one another again started: a digest tried again after midnight on a Sunday is
+-- still the one of the week that ended. NULL for a first run, and for the runs already there.
+ALTER TABLE scheduled_job_runs ADD COLUMN IF NOT EXISTS first_started_at TIMESTAMPTZ NULL;
 
 UPDATE director_packs SET origin = 'scheduled'
 WHERE status = 'draft' AND origin = 'manual' AND drafted_by = 'schedule' AND version = 1;

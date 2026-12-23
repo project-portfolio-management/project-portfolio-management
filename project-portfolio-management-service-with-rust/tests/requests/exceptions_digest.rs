@@ -92,9 +92,10 @@ async fn a_digest_with_one_item_of_each_kind_is_built_and_sent_once_a_week() {
         // Sent once per recipient per week; a reference that is not a person is not sent to.
         let who = format!("person:{}", uuid::Uuid::new_v4());
         let recipients = vec![who.clone(), "organization:acme".to_string()];
-        let first = send_weekly(&ctx, &recipients).await.expect("send");
+        let today = project_portfolio_management::tz::deployment_today();
+        let first = send_weekly(&ctx, &recipients, today).await.expect("send");
         assert_eq!((first.sent, first.already, first.unaddressable), (1, 0, 1));
-        let again = send_weekly(&ctx, &recipients).await.expect("send");
+        let again = send_weekly(&ctx, &recipients, today).await.expect("send");
         assert_eq!((again.sent, again.already, again.unaddressable), (0, 1, 1));
         let stored = sqlx::query_as::<_, notifications::Model>("SELECT * FROM notifications WHERE recipient_ref = $1 AND kind = $2").bind(who.as_str()).bind("exceptions_digest").fetch_all(project_portfolio_management::db::pool(&ctx))
             .await

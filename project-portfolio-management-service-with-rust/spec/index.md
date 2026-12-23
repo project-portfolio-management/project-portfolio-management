@@ -632,8 +632,14 @@ cleared as before (a tracker's start date excepted, which is kept). A task's par
 (AU-78). **Elapsed time in an MS Project file is not working time (AU-151).** The `DurationFormat` codes 4, 6, 8, 10, 12, 20
 and, for estimates, 36, 38, 40, 42, 44 and 52 are elapsed, by Microsoft's schema. Such a duration, in days of 24 hours rounded up, becomes the
 working days from the task's start in the file's calendar (at least one; with no start, the same share of a week rounded up),
-and an elapsed lag becomes the same share of a week. Each is listed in `unmapped`, and so is a calendar exception
-longer than 367 days, of which only the first 367 are read. Tests: `domain/src/mspdi.rs`.
+and an elapsed lag becomes the same share of a week. Each is listed in `unmapped`. A lag in percent (`LagFormat` 19, 20, 51 and 52) is not supported, as the schema does not say how
+its number is written: the link has no lag and is listed. **A calendar exception takes off the days it falls on.** Its `Type`,
+`Period`, `DaysOfWeek`, `Month`, `MonthDay`, `MonthItem` and `MonthPosition` are read by Microsoft's schema, and it ends after its
+`Occurrences` when `EnteredByOccurrences` is 1. One whose days the file does not settle (an unknown type; a day that not every month
+has; every second week, month or year when its period does not begin on such a day) takes no day off. Listed in `unmapped` are that
+one, one of more than 367 days, of which the first 367 are read, one whose `Occurrences` is not the number of days found, and
+a day off that is worked (`DayWorking` 1), which is not supported and stays off. Tests: `domain/src/mspdi.rs`,
+`domain/src/mspdi_exceptions.rs`.
 
 The five uniform endpoints on the plans collection
 ([`agents/share/bulk-import-export.md`](../../spec/bulk-import-export.md) §4):

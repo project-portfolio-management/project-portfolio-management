@@ -118,6 +118,7 @@ pub mod milestones;
 pub mod modules;
 pub mod mspdi;
 pub mod mspdi_batch;
+mod mspdi_exceptions;
 pub mod my_work;
 pub mod notification_prefs;
 /// The OKR engine: key-result progress, objective scores, and the

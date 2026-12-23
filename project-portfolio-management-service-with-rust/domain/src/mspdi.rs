@@ -12,9 +12,11 @@
 //! cap, so a hostile file is a bounded error rather than a resource attack.
 //! Dates are zone-free (the time part is dropped, never converted).
 
-use crate::datetime::Date;
+use std::collections::{HashMap, HashSet};
 
 use crate::cpm::Kind;
+use crate::datetime::Date;
+use crate::mspdi_exceptions::Exception;
 
 /// Largest document accepted.
 pub const MAX_BYTES: usize = 5 * 1024 * 1024;
@@ -469,6 +471,12 @@ fn is_elapsed(format: Option<i64>) -> bool {
     )
 }
 
+/// Whether a `LagFormat` code is for a percentage of the predecessor's duration: `%`, `e%` and the same marked as estimates.
+/// Microsoft's page for `LinkLag` says tenths of a minute, which a percentage is not.
+fn is_percentage(format: Option<i64>) -> bool {
+    matches!(format, Some(19 | 20 | 51 | 52))
+}
+
 /// The business days that `minutes` of elapsed time cover, and the whole days they were counted as (24 hours each, rounded
 /// up): the working days of `calendar` from `start` on, or, with no start, the same share of a week, rounded up. At least one
 /// when there is any time at all, since zero means a milestone.
@@ -505,22 +513,64 @@ fn calendar_of(root: roxmltree::Node<'_, '_>, unmapped: &mut Vec<Unmapped>) -> O
     calendar_with(root, int(root, "CalendarUID"), true, unmapped)
 }
 
-/// Add the days of a non-working period; one that is cut ([`MAX_EXCEPTION_DAYS`]) is reported, once however many read it.
-fn add_exception(holidays: &mut Vec<Date>, from: Date, to: Date, unmapped: &mut Vec<Unmapped>) {
-    let days = span(from, to);
-    if days.last().is_some_and(|last| *last < to) {
-        let cut = Unmapped {
-            what: "calendar",
-            uid: None,
-            reason: format!(
-                "the calendar exception from {from} to {to} is longer than {MAX_EXCEPTION_DAYS} days; only its first {MAX_EXCEPTION_DAYS} are non-working"
-            ),
-        };
-        if !unmapped.contains(&cut) {
-            unmapped.push(cut);
+/// A calendar exception, or an exception among the days of the week; `None` when its period cannot be read.
+fn exception_of(e: roxmltree::Node<'_, '_>) -> Option<Exception> {
+    let period = child(e, "TimePeriod")?;
+    Some(Exception {
+        from: date(period, "FromDate")?,
+        to: date(period, "ToDate")?,
+        kind: int(e, "Type"),
+        by_occurrences: text(e, "EnteredByOccurrences") == Some("1"),
+        occurrences: int(e, "Occurrences"),
+        period: int(e, "Period"),
+        days_of_week: int(e, "DaysOfWeek"),
+        month: int(e, "Month"),
+        month_day: int(e, "MonthDay"),
+        month_item: int(e, "MonthItem"),
+        month_position: int(e, "MonthPosition"),
+    })
+}
+
+/// Read the exceptions of a calendar whose week is `mask` (each with whether it is worked): the days they take off, and, in
+/// `notes`, what of them is not read. A day off that is worked is not supported and stays off.
+fn days_off(
+    exceptions: &[(Exception, bool)],
+    mask: [char; 7],
+    notes: &mut Vec<String>,
+) -> Vec<Date> {
+    let mut holidays = Vec::new();
+    for (exception, worked) in exceptions {
+        let which = format!(
+            "the calendar exception from {} to {}",
+            exception.from, exception.to
+        );
+        match exception.days() {
+            Ok(covered) if *worked => {
+                let off = covered
+                    .days
+                    .iter()
+                    .filter_map(|day| usize::try_from(day.weekday().num_days_from_monday()).ok())
+                    .filter(|day| mask.get(*day) == Some(&'0'))
+                    .count();
+                if off > 0 {
+                    notes.push(format!(
+                        "{which} has {off} day(s) worked that the week has off; that is not supported, and they stay off"
+                    ));
+                }
+            }
+            Ok(covered) => {
+                holidays.extend(covered.days);
+                notes.extend(covered.note);
+            }
+            Err(why) if *worked => {
+                notes.push(format!("{which}, of worked days, is not read: {why}"));
+            }
+            Err(why) => notes.push(format!("{which} is not read, and takes no day off: {why}")),
         }
     }
-    holidays.extend(days);
+    holidays.sort_unstable();
+    holidays.dedup();
+    holidays
 }
 
 /// The calendar with `uid`; when `fall_back_to_base`, the base calendar if that uid names none.
@@ -546,44 +596,61 @@ fn calendar_with(
             })
         })?;
     let mut mask = ['1', '1', '1', '1', '1', '0', '0'];
-    let mut holidays = Vec::new();
-    if let Some(days) = child(cal, "WeekDays") {
-        for d in days
-            .children()
-            .filter(|c| c.is_element() && c.tag_name().name() == "WeekDay")
-        {
-            let (Some(ty), working) = (int(d, "DayType"), text(d, "DayWorking") != Some("0"))
-            else {
-                continue;
-            };
-            // DayType 1 = Sunday … 7 = Saturday; 0 is an exception entry.
-            if (1..=7).contains(&ty) {
-                let monday_first = usize::try_from((ty + 5) % 7).unwrap_or(0);
-                mask[monday_first] = if working { '1' } else { '0' };
-            } else if ty == 0
-                && !working
-                && let Some(tp) = child(d, "TimePeriod")
-                && let (Some(from), Some(to)) = (date(tp, "FromDate"), date(tp, "ToDate"))
-            {
-                add_exception(&mut holidays, from, to, unmapped);
+    let mut notes = Vec::new();
+    let mut exceptions: Vec<(Exception, bool)> = Vec::new();
+    let mut read = |e: roxmltree::Node<'_, '_>, exceptions: &mut Vec<(Exception, bool)>| {
+        let Some(worked) = text(e, "DayWorking").map(|w| w != "0") else {
+            return;
+        };
+        match exception_of(e) {
+            Some(exception) => exceptions.push((exception, worked)),
+            None => {
+                notes.push("a calendar exception without readable dates is not read".to_string());
             }
         }
-    }
+    };
     if let Some(ex) = child(cal, "Exceptions") {
         for e in ex
             .children()
             .filter(|c| c.is_element() && c.tag_name().name() == "Exception")
         {
-            if text(e, "DayWorking") == Some("0")
-                && let Some(tp) = child(e, "TimePeriod")
-                && let (Some(from), Some(to)) = (date(tp, "FromDate"), date(tp, "ToDate"))
-            {
-                add_exception(&mut holidays, from, to, unmapped);
+            read(e, &mut exceptions);
+        }
+    }
+    // An exception may be there twice, the second time in the older form, which has no type.
+    let written: HashSet<(Date, Date)> = exceptions.iter().map(|(e, _)| (e.from, e.to)).collect();
+    let mut older = Vec::new();
+    if let Some(days) = child(cal, "WeekDays") {
+        for d in days
+            .children()
+            .filter(|c| c.is_element() && c.tag_name().name() == "WeekDay")
+        {
+            // DayType 1 = Sunday … 7 = Saturday; 0 is an exception entry.
+            match int(d, "DayType") {
+                Some(ty @ 1..=7) => {
+                    let monday_first = usize::try_from((ty + 5) % 7).unwrap_or(0);
+                    let working = text(d, "DayWorking") != Some("0");
+                    mask[monday_first] = if working { '1' } else { '0' };
+                }
+                Some(0) => read(d, &mut older),
+                _ => {}
             }
         }
     }
-    holidays.sort_unstable();
-    holidays.dedup();
+    older.retain(|(e, _)| !written.contains(&(e.from, e.to)));
+    exceptions.append(&mut older);
+    let holidays = days_off(&exceptions, mask, &mut notes);
+    // Another calendar, or this one for another reader, may have said the same.
+    for reason in notes {
+        let note = Unmapped {
+            what: "calendar",
+            uid: None,
+            reason,
+        };
+        if !unmapped.contains(&note) {
+            unmapped.push(note);
+        }
+    }
     Some(MsCalendar {
         weekdays: mask.iter().collect(),
         holidays,
@@ -614,6 +681,8 @@ fn resource_terms_of(
     let Some(rs) = child(root, "Resources") else {
         return Vec::new();
     };
+    // Each calendar is read once, however many resources work to it.
+    let mut calendars: HashMap<i64, Option<MsCalendar>> = HashMap::new();
     rs.children()
         .filter(|c| c.is_element() && c.tag_name().name() == "Resource")
         .filter_map(|r| {
@@ -643,24 +712,16 @@ fn resource_terms_of(
                 overtime_per_hour_minor: overtime,
                 #[expect(clippy::cast_possible_truncation)]
                 cost_per_use_minor: cost_per_use.map(|c| c as i64),
-                calendar: int(r, "CalendarUID")
-                    .and_then(|u| calendar_with(root, Some(u), false, unmapped)),
+                calendar: int(r, "CalendarUID").and_then(|u| {
+                    calendars
+                        .entry(u)
+                        .or_insert_with(|| calendar_with(root, Some(u), false, unmapped))
+                        .clone()
+                }),
                 rate_notes,
             })
         })
         .collect()
-}
-
-/// The most days read of one calendar exception.
-const MAX_EXCEPTION_DAYS: i64 = 367;
-
-/// Inclusive list of days from `from` to `to`; empty when `to` precedes `from`, and capped at [`MAX_EXCEPTION_DAYS`] so one malformed range cannot allocate without bound.
-fn span(from: Date, to: Date) -> Vec<Date> {
-    if to < from {
-        return Vec::new();
-    }
-    let n = (to - from).num_days().min(MAX_EXCEPTION_DAYS - 1);
-    (0..=n).map_while(|i| from.plus_days(i)).collect()
 }
 
 /// Parse an MSPDI document.
@@ -831,8 +892,18 @@ pub fn parse(xml: &str) -> Result<Parsed, ParseError> {
                     continue;
                 };
                 // LinkLag is tenths of a minute.
-                let lag_minutes = bounded(l, "LinkLag", Some(uid))?.unwrap_or(0) / 10;
-                let elapsed = is_elapsed(int(l, "LagFormat"));
+                let format = int(l, "LagFormat");
+                let mut lag = bounded(l, "LinkLag", Some(uid))?.unwrap_or(0);
+                if is_percentage(format) && lag != 0 {
+                    lag = 0;
+                    unmapped.push(Unmapped {
+                        what: "link",
+                        uid: Some(uid),
+                        reason: "a lag given as a percentage of the predecessor's duration is not supported, as the file's schema does not say how the number is written; the link has no lag".to_string(),
+                    });
+                }
+                let lag_minutes = lag / 10;
+                let elapsed = is_elapsed(format);
                 let (lag_days, rounded) = if elapsed {
                     let (days, _) = elapsed_days(lag_minutes.abs(), &counted_in, None);
                     (days * lag_minutes.signum(), false)
@@ -1813,6 +1884,225 @@ mod tests {
         }
         assert_eq!(lag(3 * 4800, 7), (3, vec![]));
         assert_eq!(lag(0, 8), (0, vec![]));
+    }
+
+    /// AU-151. A calendar with one exception, and a task of 14 elapsed days from Friday 1 January 2027.
+    fn with_exception(inside: &str) -> Parsed {
+        parse(&format!(
+            "<Project><CalendarUID>1</CalendarUID><Calendars><Calendar><UID>1</UID><Exceptions><Exception>{inside}
+               </Exception></Exceptions></Calendar></Calendars><Tasks><Task><UID>1</UID><Name>T</Name>
+               <Start>2027-01-01T08:00:00</Start><Duration>PT336H0M0S</Duration><DurationFormat>8</DurationFormat></Task>
+               </Tasks></Project>"
+        ))
+        .unwrap()
+    }
+
+    /// The days of an exception that is only a period.
+    fn span(from: Date, to: Date) -> Vec<Date> {
+        let xml = format!("<E>{}</E>", period(&from.to_string(), &to.to_string()));
+        let doc = roxmltree::Document::parse(&xml).unwrap();
+        exception_of(doc.root_element())
+            .unwrap()
+            .days()
+            .unwrap()
+            .days
+    }
+
+    /// The period of an exception.
+    fn period(from: &str, to: &str) -> String {
+        format!(
+            "<TimePeriod><FromDate>{from}T00:00:00</FromDate><ToDate>{to}T23:59:00</ToDate></TimePeriod>"
+        )
+    }
+
+    #[test]
+    fn a_yearly_holiday_is_one_day_a_year_and_not_the_years_between() {
+        // Written as in the example of Microsoft's schema.
+        let p = with_exception(&format!(
+            "<EnteredByOccurrences>0</EnteredByOccurrences>{}<Occurrences>10</Occurrences><Name>New Year's Day</Name>
+             <Type>2</Type><Month>0</Month><MonthDay>1</MonthDay><DayWorking>0</DayWorking>",
+            period("2027-01-01", "2036-01-01")
+        ));
+        let years: Vec<Date> = (2027..=2036).map(|y| d(y, 1, 1)).collect();
+        assert_eq!(p.calendar.as_ref().unwrap().holidays, years);
+        // Ten weekdays but for New Year's Day itself: the 1st to the 14th of January.
+        assert_eq!(p.tasks[0].duration_days, Some(9));
+        assert!(said(&p, "calendar").is_empty(), "{:?}", p.unmapped);
+    }
+
+    #[test]
+    fn an_exception_of_a_kind_that_is_not_read_is_reported_and_takes_no_days() {
+        let p = with_exception(&format!(
+            "{}<Type>77</Type><DayWorking>0</DayWorking>",
+            period("2027-01-01", "2036-01-01")
+        ));
+        assert!(p.calendar.as_ref().unwrap().holidays.is_empty());
+        assert_eq!(p.tasks[0].duration_days, Some(10));
+        let said = said(&p, "calendar");
+        assert_eq!(said.len(), 1, "{said:?}");
+        assert!(
+            said[0].contains("2027-01-01") && said[0].contains("not read"),
+            "{said:?}"
+        );
+    }
+
+    #[test]
+    fn a_worked_day_off_is_reported() {
+        let worked = |from: &str, to: &str| {
+            with_exception(&format!(
+                "{}<Type>1</Type><DayWorking>1</DayWorking>",
+                period(from, to)
+            ))
+        };
+        // Saturday 9 January 2027.
+        let p = worked("2027-01-09", "2027-01-09");
+        let said_of = said(&p, "calendar");
+        assert_eq!(said_of.len(), 1, "{said_of:?}");
+        assert!(
+            said_of[0].contains("2027-01-09") && said_of[0].contains("1 day(s)"),
+            "{said_of:?}"
+        );
+        assert_eq!(p.tasks[0].duration_days, Some(10), "it is not counted");
+        // Other hours on a day that is worked anyway take nothing away.
+        assert!(said(&worked("2027-01-11", "2027-01-12"), "calendar").is_empty());
+        // The older form, among the days of the week, before the week is read.
+        let old = parse(
+            "<Project><CalendarUID>1</CalendarUID><Calendars><Calendar><UID>1</UID><WeekDays>
+               <WeekDay><DayType>0</DayType><DayWorking>1</DayWorking><TimePeriod><FromDate>2027-01-08T00:00:00</FromDate>
+                 <ToDate>2027-01-08T23:59:00</ToDate></TimePeriod></WeekDay>
+               <WeekDay><DayType>6</DayType><DayWorking>0</DayWorking></WeekDay></WeekDays></Calendar></Calendars></Project>",
+        )
+        .unwrap();
+        assert_eq!(
+            said(&old, "calendar").len(),
+            1,
+            "a Friday that this week has off"
+        );
+    }
+
+    #[test]
+    fn an_exception_entered_by_its_occurrences_ends_after_them() {
+        let read = |by: i64| {
+            with_exception(&format!(
+                "<EnteredByOccurrences>{by}</EnteredByOccurrences>{}<Occurrences>3</Occurrences><Type>7</Type>
+                 <DayWorking>0</DayWorking>",
+                period("2027-01-01", "2027-01-10")
+            ))
+        };
+        let ended = read(1);
+        assert_eq!(ended.calendar.as_ref().unwrap().holidays.len(), 3);
+        assert!(said(&ended, "calendar").is_empty());
+        let to_its_date = read(0);
+        assert_eq!(to_its_date.calendar.as_ref().unwrap().holidays.len(), 10);
+        assert_eq!(said(&to_its_date, "calendar").len(), 1);
+    }
+
+    #[test]
+    fn an_unread_exception_says_whether_its_days_were_off_or_worked() {
+        for (working, words) in [(0, "takes no day off"), (1, "of worked days")] {
+            let p = with_exception(&format!(
+                "{}<Type>77</Type><DayWorking>{working}</DayWorking>",
+                period("2027-01-01", "2027-01-10")
+            ));
+            let said = said(&p, "calendar");
+            assert_eq!(said.len(), 1);
+            assert!(said[0].contains(words), "{said:?}");
+        }
+    }
+
+    #[test]
+    fn an_elapsed_duration_that_becomes_nothing_or_is_not_used_is_not_reported() {
+        let with = |inside: &str| {
+            parse(&format!(
+                "<Project><Tasks><Task><UID>1</UID><Name>T</Name><DurationFormat>8</DurationFormat>{inside}</Task></Tasks></Project>"
+            ))
+            .unwrap()
+        };
+        let three_days = "<Duration>PT72H0M0S</Duration>";
+        assert_eq!(said(&with(three_days), "duration").len(), 1);
+        for silent in [
+            "<Duration>PT0H0M0S</Duration>".to_string(),
+            format!("{three_days}<Milestone>1</Milestone>"),
+            format!("{three_days}<Summary>1</Summary>"),
+        ] {
+            assert!(said(&with(&silent), "duration").is_empty(), "{silent}");
+        }
+    }
+
+    #[test]
+    fn a_number_that_is_none_is_not_one_that_does_not_fit() {
+        assert!(matches!(whole("12"), Ok(Some(12))));
+        for none in ["", "abc", "1.5"] {
+            assert!(matches!(whole(none), Ok(None)), "{none}");
+        }
+        assert!(matches!(whole("99999999999999999999"), Err(OutOfRange)));
+        assert_eq!(duration_minutes("P1D"), Some(24 * 60), "with no time part");
+        assert_eq!(duration_minutes("P2"), None, "a number with no unit");
+    }
+
+    /// Project writes an exception twice: among the exceptions, with its type, and in the older form, with its period alone.
+    #[test]
+    fn an_exception_written_twice_is_read_once_by_its_type() {
+        let p = parse(&format!(
+            "<Project><CalendarUID>1</CalendarUID><Calendars><Calendar><UID>1</UID><WeekDays><WeekDay><DayType>0</DayType>
+               <DayWorking>0</DayWorking>{0}</WeekDay></WeekDays><Exceptions><Exception><DayWorking>0</DayWorking>{0}
+               <Type>2</Type><Month>11</Month><MonthDay>25</MonthDay></Exception><Exception><DayWorking>0</DayWorking>
+               </Exception></Exceptions></Calendar></Calendars></Project>",
+            period("2027-12-25", "2029-12-25")
+        ))
+        .unwrap();
+        let christmas = [d(2027, 12, 25), d(2028, 12, 25), d(2029, 12, 25)];
+        assert_eq!(p.calendar.as_ref().unwrap().holidays, christmas);
+        assert_eq!(
+            said(&p, "calendar"),
+            ["a calendar exception without readable dates is not read"]
+        );
+    }
+
+    /// AU-151. Microsoft's page does not say how a lag in percent is written, so it is not read as tenths of a minute.
+    #[test]
+    fn a_lag_in_percent_is_not_read_and_the_report_says_why() {
+        for format in [19, 20, 51, 52] {
+            for cross in [
+                "",
+                "<CrossProject>1</CrossProject><CrossProjectName>Other</CrossProjectName>",
+            ] {
+                let with = |lag: i64| {
+                    parse(&format!(
+                        "<Project><Tasks><Task><UID>1</UID><Name>T</Name><PredecessorLink><PredecessorUID>2</PredecessorUID>
+                         {cross}<LinkLag>{lag}</LinkLag><LagFormat>{format}</LagFormat></PredecessorLink></Task></Tasks></Project>"
+                    ))
+                    .unwrap()
+                };
+                let p = with(48_000);
+                assert_eq!(
+                    said(&with(5), "link")
+                        .iter()
+                        .filter(|r| r.contains("lag"))
+                        .count(),
+                    1
+                );
+                let days = p
+                    .links
+                    .iter()
+                    .map(|l| l.lag_days)
+                    .chain(p.cross_links.iter().map(|l| l.lag_days));
+                assert_eq!(days.collect::<Vec<_>>(), [0], "{format}");
+                let about: Vec<String> = said(&p, "link")
+                    .into_iter()
+                    .filter(|r| r.contains("lag"))
+                    .collect();
+                assert_eq!(about.len(), 1, "{about:?}");
+                assert!(
+                    about[0].contains("percentage") && about[0].contains("not supported"),
+                    "{about:?}"
+                );
+                assert!(
+                    said(&with(0), "link").iter().all(|r| !r.contains("lag")),
+                    "no lag, nothing to say"
+                );
+            }
+        }
     }
 
     #[test]

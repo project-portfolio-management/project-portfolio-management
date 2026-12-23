@@ -223,6 +223,15 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 - Free float is now a slip of the start, as total float is. A chain of critical tasks runs across the assignee's days off.
 - A baseline taken before shows the new dates as a change. Not verified: the time a simulation takes on a large plan with many own calendars.
 
+### Fixed — a recurring holiday, a lag in percent and a worked day off in an MS Project file (AU-151) (2026-12-23)
+
+- A calendar exception that recurs was read as every day of its period, so New Year's Day from 2027 to 2036 took off a whole year and more. Its days are read by Microsoft's schema:
+  daily, weekly, monthly, yearly, and by a count of days or weekdays. One whose days the file does not settle takes no day off and is listed in the report.
+- A lag in percent was read as tenths of a minute, and the report gave a wrong reason. Microsoft's page does not say how it is written: the link has no lag, and the report says why.
+- A day off that is worked (a Saturday, for example) is listed in the report. It was left out without a word.
+- An exception that the file holds twice, in the newer and the older form, is read once, by its type.
+- Not done: a worked day off is not supported, nor are other working hours. Not verified: a file saved by MS Project itself; the tests follow the examples of Microsoft's schema.
+
 ### Documentation — what the search index of a replica holds (AU-137) (2026-12-23)
 
 - The deployment guide, the runbook and the spec said, or let one think, that each replica's index holds every plan. A replica indexes only what is saved through itself, until

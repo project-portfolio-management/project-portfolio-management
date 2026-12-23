@@ -18,6 +18,17 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 23 December
 
+- **Android 12L and earlier can sign in (AU-128).** The redirect was read with a call that exists only from Android 13. Not verified: no sign-in was run on an
+  emulator at API 32 or lower, so the item stays open.
+- **A create tried again after a time-out does not make a second plan (AU-146).** Both mobile apps send one `Idempotency-Key` for the same body from one form. While
+  the first try still runs they say to wait and press again in the same form. Not verified: a running service. The new words are machine-written.
+- **A bad port or a faulty Keystore no longer ends the Android app (AU-147).** The tokens are read once at the start, so the app cannot look signed in and send a call
+  without a token. Not verified: a faulty Keystore on a device.
+- **On iOS a cancelled search is not "could not be reached", and signing out hides the plans at once (AU-148).** A refresh that is given up leaves no endless
+  spinner. Not verified: the provider's sign-out page with a real provider.
+- **Rotating an Android phone keeps the typed plan and the place (AU-149).** In memory only; an open dialog closes. Not run on a device.
+- **Both mobile apps say when a list is cut at the first page (AU-150).** On Android a failed load no longer leaves old rows under the error, and signing out says so.
+  The differences that remain are in a table in `spec/mobile-apps.md`. Not done: further pages are not fetched.
 - **A stray commit reached `main`, and is undone.** `0a07ad92` ("init") deleted 57 files under `scripts/`. A push from a linked worktree led the pre-push self-tests
   to the real repository: they committed there, changed its git settings and removed its pre-push hook, and the push was tried again without a look. The files are
   back as they were, and the self-tests and gates no longer take a repository from their surroundings; a test holds that. The mirrors had the commit for some

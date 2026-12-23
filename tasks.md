@@ -5342,7 +5342,7 @@ Order and reasons: [`plan.md`](plan.md) §100. A fix is one commit with its spec
 - [ ] **AU-127 (M, service, high) — Critical path mixes plan days with the assignee's days.** **Acceptance:** must-start-on,
   finish-no-earlier-than, start-no-later-than and the start-to-start, finish-to-finish and start-to-finish links are placed on the assignee's
   calendar, forward and backward; the audit's three cases are tests; the changelog says that floats change.
-- [ ] **AU-128 (S, Android, high) — Nobody can sign in below Android 13.** **Acceptance:** the redirect is read with a call that exists at
+- [ ] **AU-128 (S, Android, high) — Nobody can sign in below Android 13.** **Code fixed 2026-12-23 (`e6f086c0`); open until one sign-in has been run at API 32 or lower.** **Acceptance:** the redirect is read with a call that exists at
   API 24; only a malformed redirect is treated as empty; Android lint covers the `api` and `auth` modules; one sign-in is run on an
   emulator at API 32 or lower.
 - [x] **AU-129 (S, service, high) — Two benefit amounts at once lose one.** **Fixed 2026-12-22 (`15ea7b4a`).** **Acceptance:** the row is locked in the transaction; a test with
@@ -5396,15 +5396,15 @@ Order and reasons: [`plan.md`](plan.md) §100. A fix is one commit with its spec
 
 ### Mobile apps
 
-- [ ] **AU-146 (S, both) — Trying again after a time-out makes a second plan.** **Acceptance:** one `Idempotency-Key` for each form and body, kept
+- [x] **AU-146 (S, both) — Trying again after a time-out makes a second plan.** **Fixed 2026-12-23 (`25207708`, `b7838999`, `b5fc4edc`).** **Acceptance:** one `Idempotency-Key` for each form and body, kept
   for the retry; a test in each app.
-- [ ] **AU-147 (S, Android) — A bad port or a faulty Keystore crashes the app.** **Acceptance:** the address check uses the parser that sends the
+- [x] **AU-147 (S, Android) — A bad port or a faulty Keystore crashes the app.** **Fixed 2026-12-23 (`68147826`, `e3c709f5`).** **Acceptance:** the address check uses the parser that sends the
   request; both failures show an error.
-- [ ] **AU-148 (S, iOS) — A cancelled request is shown as "could not be reached", and sign-out waits on the network.** **Acceptance:** a
+- [x] **AU-148 (S, iOS) — A cancelled request is shown as "could not be reached", and sign-out waits on the network.** **Fixed 2026-12-23 (`a8701f40`, `52c31b26`).** **Acceptance:** a
   cancelled load changes nothing on the screen; signing out hides the plans at once.
-- [ ] **AU-149 (M, Android, reported) — Rotating the phone loses the typed plan.** **Acceptance:** the form and the place in the app survive a
+- [x] **AU-149 (M, Android, reported) — Rotating the phone loses the typed plan.** **Fixed 2026-12-23 (`82f10b27`).** **Acceptance:** the form and the place in the app survive a
   rotation in memory only (MA-8.8), with a test. MD-1 has the tablet part.
-- [ ] **AU-150 (S, low, reported) — Lists cut at 100 in silence, and small differences between the apps.** **Acceptance:** each list says when it is
+- [x] **AU-150 (S, low, reported) — Lists cut at 100 in silence, and small differences between the apps.** **Fixed 2026-12-23 (`72bde620`, `b8558710`).** **Acceptance:** each list says when it is
   cut; each difference is removed or its reason is in [`spec/mobile-apps.md`](spec/mobile-apps.md).
 
 ### Continuous integration, coverage and documents

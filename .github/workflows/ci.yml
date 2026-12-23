@@ -385,7 +385,7 @@ jobs:
       - name: Mutate the changed lines
         run: |
           if [ ! -s "$RUNNER_TEMP/changes.diff" ]; then echo "No matcher change; nothing to mutate."; exit 0; fi
-          cargo mutants --in-diff "$RUNNER_TEMP/changes.diff" --no-shuffle
+          ../scripts/run-mutants.sh --in-diff "$RUNNER_TEMP/changes.diff" --no-shuffle
 
   mutants-domain:
     name: Domain crate mutation test of the changed lines (cargo-mutants, ${{ matrix.shard }} of 0-5)
@@ -430,7 +430,7 @@ jobs:
           SHARD: ${{ matrix.shard }}
         run: |
           if [ ! -s "$RUNNER_TEMP/changes.diff" ]; then echo "No domain change; nothing to mutate."; exit 0; fi
-          cargo mutants --package project-portfolio-management-domain --in-diff "$RUNNER_TEMP/changes.diff" \
+          ../scripts/run-mutants.sh --package project-portfolio-management-domain --in-diff "$RUNNER_TEMP/changes.diff" \
             --shard "$SHARD/6" --sharding round-robin --no-shuffle
 
   deny:
@@ -635,6 +635,7 @@ jobs:
           bash scripts/test-ci-changes.sh
           bash scripts/test-ci-local.sh
           python3 scripts/mutation-base.py --self-test
+          bash scripts/test-run-mutants.sh
       - name: Every scripts/test-* runs in a workflow (AU-155)
         run: |
           grep -hvE '^[[:space:]]*#' .github/workflows/*.yml > "$RUNNER_TEMP/steps"

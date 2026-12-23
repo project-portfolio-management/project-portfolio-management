@@ -32,7 +32,7 @@ jobs:
       - name: Install cargo-mutants
         run: cargo install cargo-mutants --version 27.1.0 --locked
       - name: Every mutant
-        run: cargo mutants --jobs 2 --no-shuffle
+        run: ../scripts/run-mutants.sh --jobs 2 --no-shuffle
       - name: Upload the report
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -66,7 +66,7 @@ jobs:
       - name: Every mutant of this shard
         env:
           SHARD: ${{ matrix.shard }}
-        run: cargo mutants --package project-portfolio-management-domain --shard "$SHARD/8" --sharding round-robin --jobs 2 --no-shuffle
+        run: ../scripts/run-mutants.sh --package project-portfolio-management-domain --shard "$SHARD/8" --sharding round-robin --jobs 2 --no-shuffle
       - name: Upload the report
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

@@ -124,6 +124,23 @@ pub enum SearchMode {
     Phonetic,
 }
 
+/// The writes an index is known to have missed.
+#[derive(Debug, Default)]
+struct Missed {
+    /// How many.
+    count: u64,
+    /// The file that says the index is complete is still to be removed, because that failed.
+    unrecorded: bool,
+}
+
+/// Before the process ends: try once more to record that the index missed a write, if that failed until now. An index
+/// that was never opened is left alone.
+pub fn before_stop() {
+    if let Some(Some(engine)) = ENGINE.get() {
+        engine.record_missed();
+    }
+}
+
 /// High-level search facade over a [`PlanIndex`].
 pub struct SearchEngine {
     /// The underlying Tantivy index wrapper.
@@ -143,9 +160,9 @@ pub struct SearchEngine {
     /// reader. Held while committing, so writers that arrive during a commit wait here and find
     /// their write already covered by it (group commit, CQ-10).
     committed: Mutex<u64>,
-    /// How many writes the index is known to have missed since it was opened. Held while the index is marked complete or
+    /// The writes the index is known to have missed since it was opened. Held while the index is marked complete or
     /// not, so that a rebuild does not mark one that missed a write meanwhile.
-    missed: Mutex<u64>,
+    missed: Mutex<Missed>,
     /// Filesystem path the index lives at (diagnostics / reopen).
     pub index_path: String,
 }
@@ -191,7 +208,7 @@ impl SearchEngine {
             index,
             writer,
             committed: Mutex::new(0),
-            missed: Mutex::new(0),
+            missed: Mutex::default(),
             index_path: p.to_string_lossy().into_owned(),
         })
     }
@@ -308,10 +325,11 @@ impl SearchEngine {
         self.commit_through(mine)
     }
 
-    /// Whether the index is known to hold every plan ([`COMPLETE_FILE`]).
+    /// Whether the index is known to hold every plan ([`COMPLETE_FILE`]). A file that could not be removed after a missed
+    /// write does not count.
     #[must_use]
     pub fn is_complete(&self) -> bool {
-        Path::new(&self.index_path).join(COMPLETE_FILE).exists()
+        !self.missed_guard().unrecorded && Path::new(&self.index_path).join(COMPLETE_FILE).exists()
     }
 
     /// Record that the index holds every plan, or that it may not.
@@ -335,18 +353,51 @@ impl SearchEngine {
     /// The writes the index is known to have missed so far; a rebuild reads it first, for [`Self::complete_unless_missed`].
     #[must_use]
     pub fn missed(&self) -> u64 {
-        *self.missed_guard()
+        self.missed_guard().count
     }
 
-    /// Record that a write did not reach the index: it is not complete, so the next start fills it.
-    ///
-    /// # Errors
-    ///
-    /// When the file that says it is complete cannot be removed.
-    pub fn miss(&self) -> Result<()> {
+    /// Record that a write did not reach the index: it is not complete, so the next start fills it. When the file that says
+    /// it is complete cannot be removed, that is tried again by [`Self::record_missed`]. Logs which it is.
+    pub fn miss(&self) {
         let mut missed = self.missed_guard();
-        *missed += 1;
-        self.set_complete(false)
+        missed.count += 1;
+        match self.set_complete(false) {
+            Ok(()) => {
+                missed.unrecorded = false;
+                tracing::error!(
+                    "the search index missed a change to a plan; the next start fills it"
+                );
+            }
+            Err(error) => {
+                missed.unrecorded = true;
+                tracing::error!(
+                    %error,
+                    "the search index missed a change to a plan, and the file `complete` in its directory could not be \
+                     removed, so the next start would not fill it; this is tried again at the next write and at a clean stop"
+                );
+            }
+        }
+    }
+
+    /// Remove the file that says the index is complete, if [`Self::miss`] could not; otherwise nothing is done.
+    pub fn record_missed(&self) {
+        let mut missed = self.missed_guard();
+        if !missed.unrecorded {
+            return;
+        }
+        match self.set_complete(false) {
+            Ok(()) => {
+                missed.unrecorded = false;
+                tracing::warn!(
+                    "the search index is now marked as not complete; the next start fills it"
+                );
+            }
+            Err(error) => tracing::error!(
+                %error,
+                "the file `complete` in the directory of the search index still cannot be removed; remove it before the \
+                 next start, or run search_reindex"
+            ),
+        }
     }
 
     /// Record that the index holds every plan, unless it has missed a write since [`Self::missed`] said `before`; whether
@@ -356,16 +407,17 @@ impl SearchEngine {
     ///
     /// When the file cannot be written.
     pub fn complete_unless_missed(&self, before: u64) -> Result<bool> {
-        let missed = self.missed_guard();
-        if *missed != before {
+        let mut missed = self.missed_guard();
+        if missed.count != before {
             return Ok(false);
         }
         self.set_complete(true)?;
+        missed.unrecorded = false;
         Ok(true)
     }
 
-    /// The count of missed writes; one poisoned by a panic is still a count.
-    fn missed_guard(&self) -> std::sync::MutexGuard<'_, u64> {
+    /// The missed writes; a count poisoned by a panic is still a count.
+    fn missed_guard(&self) -> std::sync::MutexGuard<'_, Missed> {
         self.missed
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)

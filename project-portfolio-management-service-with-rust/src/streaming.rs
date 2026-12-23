@@ -357,7 +357,8 @@ pub(crate) async fn index_best_effort(pid: Uuid, plan: &Plan) {
 }
 
 /// Run one write to the index on the blocking pool. When it fails the index has not got every change, so it is no longer
-/// marked complete and the next start fills it (AU-137). That is recorded with the write, as the caller may go away.
+/// marked complete and the next start fills it (AU-137). That is recorded with the write, as the caller may go away; when
+/// it cannot be, the next write tries again.
 async fn write_index(
     pid: Uuid,
     write: impl FnOnce(&crate::search::SearchEngine) -> axa::Result<()> + Send + 'static,
@@ -365,20 +366,17 @@ async fn write_index(
     let Some(engine) = crate::search::engine() else {
         return;
     };
-    let missed = move || {
-        if let Err(error) = engine.miss() {
-            tracing::error!(%pid, %error, "the index could not be marked as not complete; run search_reindex");
-        }
-    };
     let done = tokio::task::spawn_blocking(move || {
         if let Err(error) = write(engine) {
-            tracing::error!(%pid, %error, "the search index missed a change to a plan; the next start fills it");
-            missed();
+            tracing::error!(%pid, %error, "a write to the search index failed");
+            engine.miss();
+        } else {
+            engine.record_missed();
         }
     });
     if let Err(error) = done.await {
-        tracing::error!(%pid, %error, "a write to the search index did not finish; the next start fills it");
-        missed();
+        tracing::error!(%pid, %error, "a write to the search index did not finish");
+        engine.miss();
     }
 }
 

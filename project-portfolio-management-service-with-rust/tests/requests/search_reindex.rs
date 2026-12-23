@@ -332,3 +332,69 @@ async fn an_index_that_missed_a_write_is_filled_at_the_next_start() {
     })
     .await;
 }
+
+/// Whether the file that says the index is complete is there, as the next start finds it.
+fn marked_complete() -> bool {
+    let engine = project_portfolio_management::search::engine().unwrap();
+    std::path::Path::new(&engine.index_path)
+        .join("complete")
+        .exists()
+}
+
+/// Let the index directory be written, or not.
+fn writable(yes: bool) {
+    use std::os::unix::fs::PermissionsExt;
+    let engine = project_portfolio_management::search::engine().unwrap();
+    let mode = std::fs::Permissions::from_mode(if yes { 0o755 } else { 0o555 });
+    std::fs::set_permissions(&engine.index_path, mode).unwrap();
+}
+
+/// AU-137: when the index directory cannot be written, a write to the index fails and the file `complete` cannot be removed.
+/// The next write that finds the directory writable removes it, though it works itself.
+#[tokio::test]
+#[ignore = "requires PostgreSQL (DB_URL); run with: cargo test -- --ignored"]
+async fn an_index_that_could_not_be_marked_is_marked_at_a_later_write() {
+    axa_test::own_process!();
+    super::isolate_search_index();
+    request::<App, _, _>(|_request, ctx| async move {
+        create_and_emit(&ctx, &Plan::new("Wisteria"), None)
+            .await
+            .unwrap();
+        reindex(&ctx, 500).await.unwrap();
+        writable(false);
+        create_and_emit(&ctx, &Plan::new("Hydrangea"), None)
+            .await
+            .unwrap();
+        assert!(marked_complete(), "it cannot be removed");
+        writable(true);
+        create_and_emit(&ctx, &Plan::new("Camellia"), None)
+            .await
+            .unwrap();
+        assert!(!marked_complete(), "it has not got every plan");
+    })
+    .await;
+}
+
+/// AU-137: nor does a clean stop leave the file, when the directory can be written by then.
+#[tokio::test]
+#[ignore = "requires PostgreSQL (DB_URL); run with: cargo test -- --ignored"]
+async fn an_index_that_could_not_be_marked_is_marked_at_a_clean_stop() {
+    axa_test::own_process!();
+    super::isolate_search_index();
+    request::<App, _, _>(|_request, ctx| async move {
+        create_and_emit(&ctx, &Plan::new("Wisteria"), None)
+            .await
+            .unwrap();
+        reindex(&ctx, 500).await.unwrap();
+        App::on_shutdown();
+        assert!(marked_complete(), "it has every plan");
+        writable(false);
+        create_and_emit(&ctx, &Plan::new("Hydrangea"), None)
+            .await
+            .unwrap();
+        writable(true);
+        App::on_shutdown();
+        assert!(!marked_complete(), "it has not got every plan");
+    })
+    .await;
+}

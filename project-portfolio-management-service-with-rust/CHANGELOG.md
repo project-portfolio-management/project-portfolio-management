@@ -223,6 +223,13 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 - Free float is now a slip of the start, as total float is. A chain of critical tasks runs across the assignee's days off.
 - A baseline taken before shows the new dates as a change. Not verified: the time a simulation takes on a large plan with many own calendars.
 
+### Fixed — a search index in a directory that cannot be written is filled later (AU-137) (2026-12-23)
+
+- When a write to the index failed because its directory could not be written, the file `complete` could not be removed either. It stayed, no later write tried again, and the
+  plan was not found after a restart. The removal is now tried again at every later write and at a clean stop. The log says one thing: that the next start fills the index, or
+  that the file could not be removed.
+- Not done: when the directory cannot be written until the process ends, or the process is killed before the next write, a person must remove the file. The runbook says so.
+
 ### Fixed — a recurring holiday, a lag in percent and a worked day off in an MS Project file (AU-151) (2026-12-23)
 
 - A calendar exception that recurs was read as every day of its period, so New Year's Day from 2027 to 2036 took off a whole year and more. Its days are read by Microsoft's schema:

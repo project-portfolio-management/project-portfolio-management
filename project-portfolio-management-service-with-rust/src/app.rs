@@ -431,9 +431,10 @@ impl App {
         Ok(true)
     }
 
-    /// Flush and tear down the OTLP providers on graceful shutdown, so the
+    /// Record what the search index missed, then flush and tear down the OTLP providers on graceful shutdown, so the
     /// last batch of spans is not lost with the process.
     pub fn on_shutdown() {
+        crate::search::before_stop();
         if let Some(telemetry) = TELEMETRY.get() {
             telemetry.shutdown();
         }

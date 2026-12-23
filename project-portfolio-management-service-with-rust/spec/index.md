@@ -2150,7 +2150,9 @@ and its English `detail`; each fact a screen must show is a field, not only Engl
   clearing it first, so an interrupted rebuild is finished and an index from before the file is filled once; a deleted plan is
   taken out. While it is filled, a plan changed meanwhile is read again. Plans are read by id, a page after the last id of the
   page before, and each page is one commit on the blocking pool, so the service answers and ordinary writes go on. A write to
-  the index that fails removes the file, and a rebuild under way then does not write it. A process that stops between a plan's
+  the index that fails removes the file, and a rebuild under way then does not write it. When the file cannot be removed, as when the
+  directory cannot be written, that is tried again at every later write and at a clean stop; if it fails until the process ends, the
+  file stays, the log says so, and a person removes it. A process that stops between a plan's
   commit in the database and its write to the index leaves the file, so that one change stays missing: the runbook says what to
   do after a crash. The file speaks for one instance: a plan saved through another replica reaches this index only when it is
   filled again, so several replicas do not find the same plans (`operations/deployment.md`). The `search_reindex` task clears it first and needs the service stopped, as

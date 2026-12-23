@@ -90,7 +90,9 @@ large plan makes them slower. Look at the trace for the slow route.
 The index is derived. At start the service fills it, while it serves, when it is
 empty and records exist or when it is not marked complete (the file `complete` in
 `SEARCH_INDEX_PATH`): after a lost volume, or a rebuild that a restart
-interrupted, or a write to the index that failed (it is logged), a start is all that is needed. The first start of a version that
+interrupted, or a write to the index that failed (it is logged), a start is all that is needed. When the log says that
+the file `complete` cannot be removed (the directory cannot be written), the service tries again at each write and at a clean stop;
+if the last such line says that it still cannot, remove the file before the start. The first start of a version that
 writes this file fills an older index once.
 
 After a crash, or a container that was killed, the index can miss the changes that were being saved at that moment, and it

@@ -136,6 +136,33 @@ test("an assessment is added after every problem is said; amber/red warns and th
   );
 });
 
+// AU-145: the service counts "today" in the deployment's time zone, so the page asks for that day.
+test("an assessment dated today where the deployment is, is sent, whatever the reader's day", async ({
+  page,
+}) => {
+  const sent = await stubConfidence(page);
+  let day = "2031-05-01";
+  await page.route("**/api/settings/today-time-zone", (r) =>
+    r.fulfill({ json: { today: day } }),
+  );
+  await page.goto(`/en-001/plans/${PID}/confidence`);
+  await settle(page);
+  const form = page.getByRole("region", { name: "Add an assessment" });
+  await form.getByLabel("Delivery confidence").selectOption("green");
+  await form
+    .getByLabel("Why (at least 10 characters)")
+    .fill("The supplier has delivered.");
+  await form.getByLabel(/^Assessed on/).fill("2031-05-02");
+  await form.getByRole("button", { name: "Add the assessment" }).click();
+  await expect(form.getByRole("alert")).toBeVisible();
+  expect(sent).toEqual([]);
+  day = "2031-05-02";
+  await form.getByRole("button", { name: "Add the assessment" }).click();
+  await expect
+    .poll(() => sent.at(-1))
+    .toMatchObject({ assessed_on: "2031-05-02" });
+});
+
 test("an independent assessment without the right is refused in the catalogue's words", async ({
   page,
 }) => {

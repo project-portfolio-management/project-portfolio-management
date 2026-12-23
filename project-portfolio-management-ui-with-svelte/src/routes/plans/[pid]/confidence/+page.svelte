@@ -11,7 +11,8 @@
   import { enumLabel } from "#lib/enum-labels.js";
   import { localeHref, t, tn } from "#lib/i18n.svelte.js";
   import { formatDate } from "#lib/locale-format.js";
-  import { todayIn } from "#lib/timesheet-view.js";
+  import { deploymentToday } from "#lib/deployment-day.js";
+  import { rebased } from "#lib/rebase.js";
   import { CONFIDENCE_SCALE, PpmClient, type ConfidenceView } from "#lib/api/ppm.js";
   import {
     CONFIDENCE_MARK,
@@ -24,7 +25,6 @@
 
   const ppm = PpmClient.withFetch();
   const pid = $derived(page.params.pid ?? "");
-  const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
 
   let view = $state<ConfidenceView | null>(null);
   let loadError = $state<string | null>(null);
@@ -62,24 +62,24 @@
     e.preventDefault();
     error = null;
     notice = "";
-    problems = assessmentProblems({ value, kind, rationale, assessedOn }, todayIn(tz)).map((k) =>
-      t(k, { min: RATIONALE_MIN }),
-    );
-    if (problems.length > 0) return;
+    // What the form holds now: it stays usable while the service is asked for its day.
+    const sent = { value, kind, rationale, assessedOn };
     busy = true;
     try {
+      problems = assessmentProblems(sent, await deploymentToday(ppm)).map((k) => t(k, { min: RATIONALE_MIN }));
+      if (problems.length > 0) return;
       const r = await ppm.assessDeliveryConfidence(pid, {
-        value: value as (typeof CONFIDENCE_SCALE)[number],
-        kind: kind as "self" | "independent",
-        rationale: rationale.trim(),
-        ...(assessedOn ? { assessed_on: assessedOn } : {}),
+        value: sent.value as (typeof CONFIDENCE_SCALE)[number],
+        kind: sent.kind as "self" | "independent",
+        rationale: sent.rationale.trim(),
+        ...(sent.assessedOn ? { assessed_on: sent.assessedOn } : {}),
       });
       notice = r.exception
         ? tn("p.confidence.saved_exception", r.exception.window_hours, { hours: r.exception.window_hours })
         : t("p.confidence.saved");
-      value = "";
-      rationale = "";
-      assessedOn = "";
+      value = rebased(sent.value, value, "");
+      rationale = rebased(sent.rationale, rationale, "");
+      assessedOn = rebased(sent.assessedOn, assessedOn, "");
       await load();
     } catch (err) {
       const k = assessRefusalKey(err);

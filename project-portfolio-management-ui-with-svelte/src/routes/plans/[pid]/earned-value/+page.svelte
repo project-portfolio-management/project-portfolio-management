@@ -36,6 +36,7 @@
     costSentence,
     earnedScheduleSentence,
     health,
+    lightsText,
     marker,
     methodSentence,
     ratioOrReason,
@@ -237,8 +238,9 @@
           {/if}
         </section>
       {/each}
-      {#if forecast.thresholds}
-        <p class="small muted">{t("p.plans.pid.earned_value.lights_use", { which: forecast.thresholds.source === "default" ? t("p.plans.pid.earned_value.thresholds_default") : t("p.plans.pid.earned_value.thresholds_deployment"), values: JSON.stringify(forecast.thresholds.values) })}</p>
+      {@const lights = forecast.thresholds && lightsText(forecast.thresholds.values)}
+      {#if forecast.thresholds && lights}
+        <p class="small muted">{t("p.plans.pid.earned_value.lights_use", { which: forecast.thresholds.source === "default" ? t("p.plans.pid.earned_value.thresholds_default") : t("p.plans.pid.earned_value.thresholds_deployment"), values: lights })}</p>
       {/if}
     {/if}
 

@@ -95,6 +95,41 @@ test.describe("automations", () => {
     await expect(run).toContainText("no such person");
   });
 
+  // AU-145: what a run did is said in words, not as the stored record.
+  test("a run says what it did in the reader's language", async ({ page }) => {
+    const run = (pid: string, outcome: string, detail: object) => ({
+      ...RUN,
+      pid,
+      outcome,
+      detail,
+    });
+    await stub(page, {
+      rules: [],
+      scheduled: [],
+      runs: [
+        run("n1", "applied", { from: "in_progress", to: "in_review" }),
+        run("n2", "skipped", {
+          recipient_ref: "person:x",
+          reason: "recipient_opted_out",
+        }),
+        run("n3", "failed", { reason: "database is away" }),
+      ],
+    });
+    await page.goto("/de-001/automations");
+    const table = page.getByRole("table").last();
+    await expect(table).toContainText("in Arbeit → in Prüfung", {
+      ignoreCase: true,
+    });
+    await expect(table).toContainText(
+      "person:x: die Person hat diese Art von Benachrichtigung ausgeschaltet",
+    );
+    await expect(table.getByText("database is away")).toHaveAttribute(
+      "lang",
+      "en",
+    );
+    await expect(table).not.toContainText(/[{}]|in_review|opted_out/);
+  });
+
   test("says so when there is nothing yet", async ({ page }) => {
     await stub(page, { rules: [], scheduled: [], runs: [] });
     await page.goto("/en-001/automations");

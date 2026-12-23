@@ -7,10 +7,11 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { errorText } from "#lib/error-text.js";
+  import { rebased } from "#lib/rebase.js";
   import { localeHref, t, tn } from "#lib/i18n.svelte.js";
   import { formatDate } from "#lib/locale-format.js";
   import { money } from "#lib/money.js";
-  import { todayIn } from "#lib/timesheet-view.js";
+  import { deploymentToday } from "#lib/deployment-day.js";
   import { keepPlan, PlanRepository, type PlanList } from "#lib/api/plans.js";
   import PlanListNote from "#lib/components/PlanListNote.svelte";
   import {
@@ -34,7 +35,6 @@
 
   const ppm = PpmClient.withFetch();
   const plansRepo = PlanRepository.withFetch();
-  const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
 
   let sources = $state<FundingSource[]>([]);
   let plans = $state<PlanList>([]);
@@ -96,18 +96,20 @@
     e.preventDefault();
     allocError = null;
     allocNotice = "";
-    const r = allocationBody({ source, amount, currency, allocatedOn, reference }, todayIn(tz));
-    if ("problems" in r) {
-      allocProblems = r.problems.map((k) => t(k));
-      return;
-    }
-    allocProblems = [];
+    // What the form holds now: it stays usable while the service is asked for its day.
+    const sent = { source, amount, currency, allocatedOn, reference };
     busy = true;
     try {
+      const r = allocationBody(sent, await deploymentToday(ppm));
+      if ("problems" in r) {
+        allocProblems = r.problems.map((k) => t(k));
+        return;
+      }
+      allocProblems = [];
       await ppm.recordAllocation(r.body);
       allocNotice = t("p.ledger.recorded");
-      amount = "";
-      reference = "";
+      amount = rebased(sent.amount, amount, "");
+      reference = rebased(sent.reference, reference, "");
       await onChanged();
     } catch (err) {
       allocError = errorText(err, "p.ledger.could_not_record");

@@ -10,6 +10,7 @@ import {
   earnedScheduleSentence,
   evBars,
   health,
+  lightsText,
   marker,
   methodSentence,
   ON_TRACK_BAND_BP,
@@ -233,6 +234,18 @@ describe("traffic lights and TCPI wording", () => {
     const all = (["green", "amber", "red", "unknown"] as const).map(ragText);
     expect(new Set(all.map((a) => a.marker)).size).toBe(4);
     expect(ragText("red").word).toBe("off plan");
+  });
+  it("says where the lights change colour in words, not as the stored record (AU-145)", () => {
+    const values = {
+      spi_cpi_amber_bp: 9_500,
+      spi_cpi_red_bp: 9_000,
+      tcpi_amber_bp: 10_500,
+      tcpi_red_bp: 12_500,
+    };
+    expect(lightsText(values)).toBe(
+      "schedule and cost efficiency (SPI and CPI) green from 0.95, red below 0.90; cost efficiency still needed (TCPI) green up to 1.05, red above 1.25",
+    );
+    expect(lightsText({})).toBeNull();
   });
   it("says what the remaining work needs, and when it cannot be met", () => {
     expect(

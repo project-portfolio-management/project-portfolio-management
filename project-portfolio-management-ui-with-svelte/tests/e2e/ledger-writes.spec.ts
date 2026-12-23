@@ -191,6 +191,33 @@ test("an allocation is recorded after every problem is said, in minor units", as
   ]);
 });
 
+// AU-145: the service counts "today" in the deployment's time zone, so the page asks for that day.
+test("an allocation dated today where the deployment is, is sent, whatever the reader's day", async ({
+  page,
+}) => {
+  const sent = await stubLedger(page);
+  let day = "2031-05-02";
+  await page.route("**/api/settings/today-time-zone", (r) =>
+    r.fulfill({ json: { today: day } }),
+  );
+  await page.goto("/en-001/ledger");
+  await settle(page);
+  const form = page.getByRole("region", { name: "Record an allocation" });
+  await form.getByLabel("Funding source").selectOption("s1");
+  await form.getByLabel("Amount").fill("10");
+  await form.getByLabel("Currency").fill("GBP");
+  await form.getByLabel("Allocated on").fill("2031-05-02");
+  day = "2031-05-01";
+  await form.getByRole("button", { name: "Record the allocation" }).click();
+  await expect(form.getByRole("alert")).toBeVisible();
+  expect(sent).toEqual([]);
+  day = "2031-05-02";
+  await form.getByRole("button", { name: "Record the allocation" }).click();
+  await expect
+    .poll(() => sent.at(-1)?.body)
+    .toMatchObject({ allocated_on: "2031-05-02" });
+});
+
 test("a line draws on allocations of its own source and currency only; one without a source is told", async ({
   page,
 }) => {

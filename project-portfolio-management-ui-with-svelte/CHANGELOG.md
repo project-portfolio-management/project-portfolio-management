@@ -267,6 +267,18 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 - Not done: the rest of a cut list still cannot be read in these places, and other plain lists in the interface have not been gone through. The new text is machine-written in the other
   languages, not reviewed. Not run against the real service.
 
+### Fixed — the audit trail and the runs of an automation are in words, and two dates (AU-145, the rest, 2026-12-23)
+
+- The auditor page showed each action as its code (`budget_line_released`). It says "Budget line: released" now, in the reader's language, and the
+  filter is a list of the actions by their words. It used to be a box that only took the exact code.
+- The automations page showed what a run did as the stored record, with its field names. It is a short text now. The limits of the lights on the earned value page
+  were shown the same way, and are said in words too.
+- The date of an allocation on the ledger, and of a confidence assessment, was checked against the reader's own day. The deployment's day is used, as
+  the service does.
+- About 290 new texts are machine-written in the other languages and not reviewed.
+- Not done: a test reads the action names from the service's source, but not a name the service holds in a variable. The CSV of the evidence pack
+  that the service writes still holds codes. Not run against a real service.
+
 ## [0.3.1] - 2026-12-20
 
 ### Fixed — the boards have the states of the plan's workflow as their columns (AU-189, 2026-12-23)

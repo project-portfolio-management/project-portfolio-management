@@ -1,11 +1,12 @@
 <!--
   Auditor area (`/auditor`): the estate-wide audit-trail explorer
-  (actor/action filters + integrity stats), segregation-of-duties
+  (filters by actor and by an action chosen by its word + integrity stats), segregation-of-duties
   findings (rules disclosed by the server), and the evidence-pack CSV
   download. English-first, like the other PPM views.
 -->
 <script lang="ts">
   import ServiceText from "#lib/components/ServiceText.svelte";
+  import { actionChoices, actionWords } from "#lib/audit-view.js";
   import { enumLabel } from "#lib/enum-labels.js";
   import { findingAbout } from "#lib/finding-view.js";
   import { errorText } from "#lib/error-text.js";
@@ -33,7 +34,7 @@
     try {
       const answer = await ppm.auditorTrail({
         actor: actorFilter.trim() || undefined,
-        action: actionFilter.trim() || undefined,
+        action: actionFilter || undefined,
       });
       if (mine !== loadTrailTurn) return;
       trail = answer;
@@ -51,6 +52,7 @@
     }
   });
 
+  const actions = $derived(actionChoices(trail?.rows.map((r) => String(r.action)) ?? []));
   const findingColumns: DataGridColumn[] = $derived([
     { id: "rule", header: t("p.auditor.rule"), rowHeader: true, format: (v) => enumLabel("finding", v) },
     { id: "detail", header: t("p.auditor.detail"), accessor: findingAbout },
@@ -58,12 +60,15 @@
   const trailColumns: DataGridColumn[] = $derived([
     { id: "created_at", header: t("p.auditor.when") },
     { id: "actor", header: t("p.auditor.actor"), format: (v) => (v ? String(v) : "—") },
-    { id: "action", header: t("p.auditor.action"), cell: codeCell },
+    { id: "action", header: t("p.auditor.action"), accessor: (r) => actionWords(String(r.action)) ?? String(r.action), cell: actionCell },
     { id: "entity_pid", header: t("p.auditor.entity"), format: (v) => String(v).slice(0, 8) },
   ]);
 </script>
 
-{#snippet codeCell({ formatted }: DataGridCellContext)}<code>{formatted}</code>{/snippet}
+<!-- An action from a later version of the service has no words here: it is shown as the code it is. -->
+{#snippet actionCell({ formatted, row }: DataGridCellContext)}
+  {#if actionWords(String(row.action))}{formatted}{:else}<code>{formatted}</code>{/if}
+{/snippet}
 
 
 <svelte:head><title>{t("p.auditor.ppm", { t: t("ppm.nav.auditor") })}</title></svelte:head>
@@ -90,7 +95,12 @@
   }}
 >
   <label>{t("p.auditor.actor")} <input bind:value={actorFilter} placeholder={t("p.auditor.bearer_sub")} /></label>
-  <label>{t("p.auditor.action")} <input bind:value={actionFilter} placeholder={t("p.auditor.e_g_merged")} /></label>
+  <label>{t("p.auditor.action")}
+    <select bind:value={actionFilter}>
+      <option value="">{t("p.auditor.any_action")}</option>
+      {#each actions as a (a.code)}<option value={a.code}>{a.words}</option>{/each}
+    </select>
+  </label>
   <button type="submit">{t("p.auditor.filter")}</button>
   <a href={ppm.evidencePackUrl()} download>{t("p.auditor.evidence_pack_csv")}</a>
 </form>

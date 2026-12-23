@@ -25,6 +25,29 @@ export function ratioText(bp: number | null): string {
   return bp < 0 ? `-${text}` : text;
 }
 
+/** Where the lights change colour, in words; `null` when the service does not say all four limits (AU-145). */
+export function lightsText(values: Record<string, number>): string | null {
+  const [green, red, needGreen, needRed] = [
+    values.spi_cpi_amber_bp,
+    values.spi_cpi_red_bp,
+    values.tcpi_amber_bp,
+    values.tcpi_red_bp,
+  ];
+  if (
+    green === undefined ||
+    red === undefined ||
+    needGreen === undefined ||
+    needRed === undefined
+  )
+    return null;
+  return t("p.plans.pid.earned_value.lights_values", {
+    green: ratioText(green),
+    red: ratioText(red),
+    needGreen: ratioText(needGreen),
+    needRed: ratioText(needRed),
+  });
+}
+
 /** Why a ratio is missing, in words. */
 export function absentText(r: EvRatio): string {
   switch (r.absent) {

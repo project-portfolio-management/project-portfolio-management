@@ -11,12 +11,15 @@ const CODES = new Set(
   (
     "status kind category decision gate stage next_gate contour booking recommendation reviewer_scope action_kind " +
     "trigger_kind subject_kind from_status to_status direction cadence preset calendar group_by confidence outcome event " +
-    "rule ring scheme band severity collection grain majority"
+    "rule ring scheme band severity collection grain majority action"
   ).split(" "),
 );
 
 /** Where one of those names holds something else, and why it may be shown as it is. */
 const OWN_WORDS: Record<string, string> = {
+  "src/routes/auditor/+page.svelte action":
+    "an action this version has no words for",
+  "src/routes/plans/[pid]/buffers/+page.svelte action": "what a person wrote",
   "src/lib/components/MeetingTasks.svelte outcome": "the number of a line",
   "src/lib/components/PasteTasks.svelte status": "built by the page",
   "src/routes/calendar/+page.svelte kind": "built by the page",
@@ -66,6 +69,8 @@ function bare(n: Node | undefined): string[] {
         return callee.name === "String" ? bare((n.arguments as Node[])[0]) : [];
       if (callee.type !== "MemberExpression") return [];
       const method = name(callee.property as Node);
+      // A stored record as it is, every field name in it a code.
+      if (method === "stringify") return ["a whole record"];
       if (method === "map") return bare((n.arguments as Node[])[0]);
       return /^(replace|replaceAll|join|toUpperCase|toLowerCase|trim)$/.test(
         method,
@@ -145,6 +150,8 @@ describe("stored codes", () => {
     ["<b>{t('a', { s: r.status })}</b>", ["status"]],
     ["<b>{t('a', { s: r.majority ?? t('b') })}</b>", ["majority"]],
     ["<b>{enumLabel('risk_status', r.status)}</b>", []],
+    ["<b>{r.action}</b>", ["action"]],
+    ["<b>{JSON.stringify(r.detail)}</b>", ["a whole record"]],
     ["<b>{r.status === 'open' ? t('a') : t('b')}</b>", []],
     ["<script>const c = [{ id: 'status', header: 'S' }];</script>", ["status"]],
     [

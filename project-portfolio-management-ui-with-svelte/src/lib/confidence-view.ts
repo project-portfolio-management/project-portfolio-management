@@ -27,7 +27,7 @@ export function opensException(value: string): boolean {
   return value === "amber_red" || value === "red";
 }
 
-/** Every problem with an assessment, as the service checks them. `today` is `YYYY-MM-DD` in the browser's zone. */
+/** Every problem with an assessment, as the service checks them. `today` is the deployment's day, `YYYY-MM-DD`. */
 export function assessmentProblems(
   form: { value: string; kind: string; rationale: string; assessedOn: string },
   today: string,

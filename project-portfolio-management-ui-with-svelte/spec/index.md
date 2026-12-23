@@ -3939,11 +3939,13 @@ by the reading test.
 
 The service counts days in the deployment's time zone, which an administrator sets, not in UTC. A page that checks or fills in a date by the service's
 day asks for it (`GET /api/settings/today-time-zone`, `src/lib/deployment-day.ts`): the finished quarter of a piece of evidence (`/deescalation`), an
-override's expiry (`/exceptions`), the first month of the capacity commitment form, and the date of a schedule-risk run. The answer is asked for when it
+override's expiry (`/exceptions`), the first month of the capacity commitment form, the date of a schedule-risk run, and the latest date of an
+allocation (`/ledger`) and of a confidence assessment. The answer is asked for when it
 is needed, not once per visit, so a page left open over midnight is right. When it cannot be read, the day in UTC is used (the service's own default),
 and the service still decides. No component works out the UTC day itself (`tests/unit/deployment-day.test.ts`). A person's own day, week and calendar
-stay in the reader's zone, and so do the limit on an allocation's date and on an assessment's.
-Tests: `tests/e2e/{deescalation,threshold-exceptions,capacity-commitments,scheduling}.spec.ts`, with the clock half an hour before midnight in UTC.
+stay in the reader's zone.
+Tests: `tests/e2e/{deescalation,threshold-exceptions,capacity-commitments,scheduling}.spec.ts`, with the clock half an hour before midnight in UTC;
+`tests/e2e/{ledger-writes,plan-confidence}.spec.ts`, with a deployment's day the reader's clock does not have.
 
 ## A stored code is shown as a word (AU-145)
 
@@ -3955,8 +3957,14 @@ everything the service sends with it (`src/lib/finding-view.ts`): the plan, risk
 proposal, a review date and the person. An id is shown by its first eight characters. The service's English sentence is not shown; the decision
 is read from it, as it is sent nowhere else, and left out when the sentence is not the known one. A gate approved with no approver comes without its plan. The log of an approval process says the step and what became
 of it. `tests/unit/stored-codes.test.ts` reads every component and refuses a code shown as it is; where a field of that name holds something else, the
-test lists it with the reason. **Kept as codes:** the action names in the audit trail (they are what the filter takes) and the detail of an
-automation's run.
+test lists it with the reason.
+
+**The audit trail** says an action as what it is about and what happened to it, "Budget line: released" (`src/lib/audit-view.ts`), and is filtered by
+choosing the action by those words; the service is still asked for the code. `tests/unit/audit-view.test.ts` reads the action names out of the service's
+source and refuses one without words; it does not see a name held in a variable there. An action from a later service is shown as its code and can
+still be chosen when it is in the rows. The words are used on the auditor page only.
+**An automation's run** says what it did, or why it did nothing (`src/lib/automation-run-view.ts`). A reason that is not one the service writes out, such
+as a database error, stays the service's sentence and is marked as English. **The limits of the lights** on the earned value page are said in words too.
 
 ### The service's sentences are marked as English (AU-145)
 

@@ -1065,7 +1065,7 @@ test("auditor area renders findings and the filtered trail", async ({
     "proposal cccccccc… · decision: rejected · person:sam",
   );
   await expect(
-    page.getByTestId("auditor-trail").getByText("budget_line_released"),
+    page.getByTestId("auditor-trail").getByText("Budget line: released"),
   ).toBeVisible();
   await expect(
     page.getByRole("link", { name: "Evidence pack (CSV)" }),
@@ -1280,6 +1280,25 @@ test("the board says when older snapshots are left out, and only then", async ({
   await page.reload();
   await expect(cut).toHaveText(
     "Only the latest snapshots are shown. Older ones are left out.",
+  );
+});
+
+// AU-145: the trail is filtered by the action's word; the service is asked for its code.
+test("the audit trail is filtered by an action chosen by its word", async ({
+  page,
+}) => {
+  await stubPpm(page);
+  await page.goto("/de-001/auditor");
+  const trail = page.getByTestId("auditor-trail");
+  await expect(trail).toContainText("Budgetposten: freigegeben");
+  await expect(trail).not.toContainText("budget_line_released");
+  const asked = page.waitForRequest(/auditor\/trail\?.*action=/);
+  await page
+    .getByRole("combobox", { name: "Aktion" })
+    .selectOption({ label: "Vorhaben: erstellt" });
+  await page.getByRole("button", { name: "Filtern" }).click();
+  expect(new URL((await asked).url()).searchParams.get("action")).toBe(
+    "created",
   );
 });
 

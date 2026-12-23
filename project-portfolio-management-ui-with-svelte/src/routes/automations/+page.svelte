@@ -9,6 +9,8 @@
   per-run cap.
 -->
 <script lang="ts">
+  import ServiceText from "#lib/components/ServiceText.svelte";
+  import { runDetail } from "#lib/automation-run-view.js";
   import { rowOf } from "#lib/row-of.js";
   import { errorText } from "#lib/error-text.js";
   import DataTable from "#lib/components/DataTable.svelte";
@@ -168,9 +170,14 @@
     { id: "created_at", header: t("p.automations.when"), rowHeader: true },
     { id: "subject", header: t("p.automations.subject"), accessor: (r) => `${enumLabel("subject", rowOf<AutomationRun>(r).subject_kind)} ${rowOf<AutomationRun>(r).subject_pid.slice(0, 8)}…` },
     { id: "outcome", header: t("p.automations.outcome"), format: (v) => enumLabel("run_outcome", v), cellClass: (c) => (c.value === "failed" ? "cell-red" : "") },
-    { id: "detail", header: t("p.automations.detail"), sortable: false, accessor: (r) => JSON.stringify(rowOf<AutomationRun>(r).detail) },
+    { id: "detail", header: t("p.automations.detail"), sortable: false, accessor: (r) => runDetail(rowOf<AutomationRun>(r).detail).text, cell: runDetailCell },
   ]);
 </script>
+
+{#snippet runDetailCell({ row }: DataGridCellContext)}
+  {@const said = runDetail(rowOf<AutomationRun>(row).detail)}
+  {#if said.fromService}<ServiceText text={said.text} />{:else}{said.text}{/if}
+{/snippet}
 
 {#snippet ruleActions({ row }: DataGridCellContext)}
   {@const rule = rowOf<Rule>(row)}

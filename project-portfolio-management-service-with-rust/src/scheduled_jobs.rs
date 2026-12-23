@@ -119,7 +119,12 @@ pub fn may_start(runs: &[Run], now: Timestamp, interval_minutes: i32) -> Option<
     if over(first, interval_minutes) {
         return Some(now);
     }
-    let tried = i32::try_from(runs.len()).unwrap_or(i32::MAX);
+    // The runs of an interval before it, whose last ones may still be here, do not count.
+    let tried = runs
+        .iter()
+        .filter(|run| run.first_started_at.unwrap_or(run.started_at) == first)
+        .count();
+    let tried = i32::try_from(tried).unwrap_or(i32::MAX);
     crate::sinks::next_attempt(last.started_at, tried)
         .is_some_and(|next| next <= now)
         .then_some(first)
@@ -182,7 +187,7 @@ async fn claim(ctx: &AppContext, job: Job, now: Timestamp) -> Result<Option<(Uui
     else {
         return Ok(None);
     };
-    // At most `MAX_ATTEMPTS` runs start within an interval, so the limit cuts nothing that matters.
+    // At most `MAX_ATTEMPTS` runs start in one interval, and those of the one before may still be here: ten at most.
     let recent: Vec<Run> = sqlx::query_as(
         "SELECT started_at, first_started_at, outcome FROM scheduled_job_runs WHERE job = $1 AND started_at > $2
          ORDER BY started_at DESC, id DESC LIMIT 10",
@@ -403,6 +408,11 @@ mod tests {
         // The interval after the first run: a new first run, whatever is left of the old ones.
         let left = runs(&failed)[..4].to_vec();
         assert_eq!(may_start(&left, at(WEEK), WEEK), Some(at(WEEK)));
+        // Those that are left do not use up what the new one has.
+        let mut fresh = runs(&[(WEEK, "failed")]);
+        fresh.extend(runs(&failed)[..4].to_vec());
+        let again = may_start(&fresh, at(WEEK + 1), WEEK);
+        assert_eq!(again, Some(at(WEEK)), "it has its own five");
         let running = runs(&[(0, "running")]);
         assert_eq!(
             may_start(&running, at(ABANDONED_AFTER_MINUTES - 1), WEEK),

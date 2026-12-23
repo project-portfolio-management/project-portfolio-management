@@ -9,6 +9,12 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Fixed — benefit amounts recorded at the same moment add up (AU-129) (2026-12-22)
+
+- `POST …/benefits/{b_pid}/realize` reads the benefit `FOR UPDATE` in the transaction that writes it.
+- Verified on PostgreSQL 19 with a test that holds the row while the request runs; it lost 100 of 105 before. Not done: totals already wrong are not repaired;
+  the audit trail holds each amount.
+
 ### Fixed — a milestone asks for nobody's time in leveling (AU-166) (2026-12-22)
 
 - A task of zero days adds no load, so it causes no over-allocation and no move. Not verified: the page was not opened.

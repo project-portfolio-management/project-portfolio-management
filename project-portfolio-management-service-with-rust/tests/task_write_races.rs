@@ -20,17 +20,26 @@ async fn after_change<T>(
     task: &str,
     request: impl Future<Output = T>,
 ) -> T {
+    let sql = format!("UPDATE tasks SET {change} WHERE pid = $1::uuid");
+    after_sql(ctx, sql, task, request).await
+}
+
+/// As [`after_change`], for any one statement about the row whose pid is `$1`.
+async fn after_sql<T>(
+    ctx: &axa::AppContext,
+    sql: String,
+    pid: &str,
+    request: impl Future<Output = T>,
+) -> T {
     let db = project_portfolio_management::db::pool(ctx);
     let mut holder = project_portfolio_management::db::begin(ctx)
         .await
         .expect("begin");
-    sqlx::query(sqlx::AssertSqlSafe(format!(
-        "UPDATE tasks SET {change} WHERE pid = $1::uuid"
-    )))
-    .bind(task)
-    .execute(holder.conn())
-    .await
-    .expect("change");
+    sqlx::query(sqlx::AssertSqlSafe(sql))
+        .bind(pid)
+        .execute(holder.conn())
+        .await
+        .expect("change");
     let release = async move {
         let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
         let mut waiting = 0_i64;
@@ -214,6 +223,40 @@ async fn a_task_writer_acts_on_the_task_as_it_is_when_it_writes() {
         let status = after_change(&ctx, "title = 'Theirs'", &t, late).await;
         assert_eq!(status, axum::http::StatusCode::PRECONDITION_FAILED);
         assert_eq!(read().await["title"], "Theirs");
+    })
+    .await;
+}
+
+/// AU-129: an amount recorded while another is being recorded adds to it, and neither is lost.
+#[tokio::test]
+#[ignore = "requires PostgreSQL (DB_URL); run with `cargo test --test main task_write_races:: -- --ignored`"]
+async fn two_benefit_amounts_at_the_same_moment_both_count() {
+    axa_test::own_process!();
+    // SAFETY: `own_process!` runs this test alone in its process; nothing has read this variable yet.
+    unsafe { std::env::set_var("DB_MAX_CONNECTIONS", "8") };
+    request::<App, _, _>(|request, ctx| async move {
+        let plan: Value = request
+            .post("/api/plans")
+            .json(&json!({ "kind": "Project", "name": "Benefits" }))
+            .await
+            .json();
+        let p = plan["pid"].as_str().expect("pid");
+        let benefit: Value = request
+            .post(&format!("/api/plans/{p}/benefits"))
+            .json(&json!({ "title": "Saving", "category": "cost_saving", "currency": "GBP", "target_minor": 1000 }))
+            .await
+            .json();
+        let b = benefit["pid"].as_str().expect("benefit");
+        let realize = async {
+            request
+                .post(&format!("/api/plans/{p}/benefits/{b}/realize"))
+                .json(&json!({ "amount_minor": 5 }))
+                .await
+                .json::<Value>()
+        };
+        let other = "UPDATE benefits SET realized_minor = realized_minor + 100 WHERE pid = $1::uuid";
+        let row = after_sql(&ctx, other.to_string(), b, realize).await;
+        assert_eq!(row["realized_minor"], 105);
     })
     .await;
 }

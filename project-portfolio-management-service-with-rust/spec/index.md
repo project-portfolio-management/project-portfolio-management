@@ -743,7 +743,7 @@ Code: `src/wpm_bridge.rs` (rules and the three calls), `src/controllers/capacity
 | POST / GET | `/api/plans/{pid}/objectives` | Weighted plan↔objective links |
 | PUT | `/api/plans/{pid}/primary-aim` | The plan's one primary aim, `{objective_pid}`: a live objective marked as a strategic aim, else `422` |
 | POST / GET | `/api/plans/{pid}/benefits` | Financial (minor-unit) or non-financial benefit targets |
-| POST | `/api/plans/{pid}/benefits/{b_pid}/realize` | Accumulate realized value; per-currency ROI vs budget actuals |
+| POST | `/api/plans/{pid}/benefits/{b_pid}/realize` | Accumulate realized value, under the benefit's row lock so that amounts recorded at the same moment all count; per-currency ROI vs budget actuals |
 
 Landed 2026-07-18 (T-PPM-C, §13). With Phases A/B/C landed, the full PPM
 catalogue is delivered service-side.

@@ -220,8 +220,6 @@ Each row is a rule the code does not keep today. The specification stands; the c
 |---|---|---|
 | A gate decision is the one the person chose | The governance page sends translated words; an untouched, blank choice records `approved` | AU-124 |
 | Work on an assignee's own calendar is placed on their days | Several bounds count plan days, giving false negative float | AU-127 |
-| Recorded benefit amounts add up | Two at the same moment lose one | AU-129 |
-| Board trends are the stored snapshots | Only the oldest, up to the limit | AU-130 |
 | A list says when it is cut | Several views apply a limit before their filter, in silence | AU-132 |
 | A notification is delivered once | Slow targets can outlast the lease, and it is sent again | AU-133 |
 | A dependency that makes a cycle is refused | Two requests at once can store one (reported, not reproduced) | AU-134 |

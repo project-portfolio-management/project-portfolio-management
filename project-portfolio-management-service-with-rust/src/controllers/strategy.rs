@@ -43,7 +43,6 @@ macro_rules! find_active {
 find_active!(find_idea, ideas);
 find_active!(find_scenario, scenarios);
 find_active!(find_objective, objectives);
-find_active!(find_benefit, benefits);
 
 /// `POST /api/ideas` body.
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
@@ -1485,10 +1484,17 @@ async fn realize_benefit(
     }
     // Look the benefit up only after the plan so the plan-ownership check below cannot leak other plans' benefits.
     let item = super::governance::find_item(&ctx, &pid).await?;
-    let benefit = find_benefit(&ctx, &b_pid).await?;
-    if benefit.plan_pid != item.pid {
-        return Err(Error::NotFound);
-    }
+    let b_pid = super::parse_pid(&b_pid)?;
+    let mut tx = crate::db::begin(&ctx).await?;
+    // Locked while the total is raised, so two amounts at the same moment both count (AU-129).
+    let benefit: benefits::Model = sqlx::query_as(
+        "SELECT * FROM benefits WHERE pid = $1 AND plan_pid = $2 AND deleted_at IS NULL FOR UPDATE",
+    )
+    .bind(b_pid)
+    .bind(item.pid)
+    .fetch_optional(tx.conn())
+    .await?
+    .ok_or(Error::NotFound)?;
     let next = match payload.amount_minor {
         Some(amount) => gov_rules::accumulate_actual(benefit.realized_minor, amount)
             .map_err(|e| unprocessable(&e))?,
@@ -1510,7 +1516,6 @@ async fn realize_benefit(
         .push(" WHERE id = ")
         .push_bind(benefit.id)
         .push(" RETURNING *");
-    let mut tx = crate::db::begin(&ctx).await?;
     let row: benefits::Model = update.build_query_as().fetch_one(tx.conn()).await?;
     let snapshot = serde_json::json!({
         "amount_minor": payload.amount_minor,

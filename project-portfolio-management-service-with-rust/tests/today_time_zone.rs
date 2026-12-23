@@ -360,10 +360,11 @@ async fn a_change_of_zone_gives_a_failed_action_no_more_tries() {
         let db = project_portfolio_management::db::pool(&ctx);
         let pid = uuid::Uuid::new_v4();
         sqlx::raw_sql(
-            "DELETE FROM deployment_settings WHERE key = 'today_time_zone';
+            "DROP TRIGGER IF EXISTS zone_refuse ON notifications;
              CREATE OR REPLACE FUNCTION zone_refuse() RETURNS trigger LANGUAGE plpgsql AS
                $$ BEGIN RAISE EXCEPTION 'refused by the test'; END $$;
-             CREATE TRIGGER zone_refuse BEFORE INSERT ON notifications FOR EACH ROW EXECUTE FUNCTION zone_refuse()",
+             CREATE TRIGGER zone_refuse BEFORE INSERT ON notifications FOR EACH ROW
+               WHEN (NEW.recipient_ref = 'person:zone-refused') EXECUTE FUNCTION zone_refuse()",
         )
         .execute(db)
         .await
@@ -371,7 +372,7 @@ async fn a_change_of_zone_gives_a_failed_action_no_more_tries() {
         // Five in the morning in UTC; the evening before in Honolulu.
         sqlx::query(
             "INSERT INTO scheduled_actions (pid, subject_kind, subject_pid, action_kind, payload, due_at)
-             VALUES ($1, 'plan', $1, 'notify', '{\"recipient_ref\": \"person:a\"}', '2026-01-05T05:00:00Z')",
+             VALUES ($1, 'plan', $1, 'notify', '{\"recipient_ref\": \"person:zone-refused\"}', '2026-01-05T05:00:00Z')",
         )
         .bind(pid)
         .execute(db)
@@ -379,7 +380,18 @@ async fn a_change_of_zone_gives_a_failed_action_no_more_tries() {
         .unwrap();
         let mut tries = Vec::new();
         for zone in ["UTC", "Pacific/Honolulu"] {
-            project_portfolio_management::tz::set_today_zone(zone.parse().unwrap());
+            // Stored, not only set: the refresher that starts with the service reads the table.
+            sqlx::query(
+                "INSERT INTO deployment_settings (key, value, updated_at) VALUES ('today_time_zone', $1, now())
+                 ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value",
+            )
+            .bind(zone)
+            .execute(db)
+            .await
+            .unwrap();
+            project_portfolio_management::controllers::settings::refresh(&ctx)
+                .await
+                .unwrap();
             sweep_due(&ctx).await.unwrap();
             sqlx::query("UPDATE work_attempts SET next_attempt_at = now() - interval '1 second' WHERE subject_pid = $1")
                 .bind(pid)
@@ -394,7 +406,8 @@ async fn a_change_of_zone_gives_a_failed_action_no_more_tries() {
                     .unwrap(),
             );
         }
-        sqlx::raw_sql("DROP TRIGGER zone_refuse ON notifications; DROP FUNCTION zone_refuse()")
+        sqlx::raw_sql("DROP TRIGGER zone_refuse ON notifications; DROP FUNCTION zone_refuse();
+             DELETE FROM deployment_settings WHERE key = 'today_time_zone'")
             .execute(db)
             .await
             .unwrap();

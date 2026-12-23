@@ -65,11 +65,17 @@
   const words = (ps: LineProblem[], line: (n: number) => string): string[] =>
     ps.map((p) => (p.line === 0 ? t(p.key, limits) : t("p.meetings.problem_on_line", { line: line(p.line), problem: t(p.key, limits) })));
 
+  // Only the latest of overlapping reads may show (AU-181).
+  let loadTurn = 0;
   async function load() {
+    const mine = ++loadTurn;
     try {
-      meetings = await ppm.meetings(pid);
+      const answer = await ppm.meetings(pid);
+      if (mine !== loadTurn) return;
+      meetings = answer;
       loadError = null;
     } catch (err) {
+      if (mine !== loadTurn) return;
       loadError = errorText(err, "p.meetings.could_not_load");
     }
   }
@@ -89,10 +95,16 @@
     if (open) await reopen(open.pid);
   }
 
+  // Opening a meeting and reading the open one again both fill `open`: one count for both.
+  let openTurn = 0;
   async function reopen(mid: string) {
+    const mine = ++openTurn;
     try {
-      open = await ppm.meeting(pid, mid);
+      const answer = await ppm.meeting(pid, mid);
+      if (mine !== openTurn) return;
+      open = answer;
     } catch {
+      if (mine !== openTurn) return;
       open = null;
     }
   }
@@ -123,18 +135,22 @@
   }
 
   async function toggle(m: MeetingSummary) {
+    const mine = ++openTurn;
     if (open?.pid === m.pid) {
       open = null;
       return;
     }
     refusal = "";
     try {
-      open = await ppm.meeting(pid, m.pid);
+      const answer = await ppm.meeting(pid, m.pid);
+      if (mine !== openTurn) return;
+      open = answer;
       minutes = "";
       heldOn = "";
       outcomes = [];
       heldProblems = [];
     } catch (err) {
+      if (mine !== openTurn) return;
       await refused("held", err, "p.meetings.could_not_load");
     }
   }

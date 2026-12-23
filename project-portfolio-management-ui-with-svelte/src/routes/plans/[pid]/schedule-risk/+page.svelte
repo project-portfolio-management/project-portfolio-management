@@ -30,17 +30,16 @@
 
   const ppm = PpmClient.withFetch();
   const pid = $derived(page.params.pid ?? "");
-  let ranOn = $state("");
   let iterations = $state<NumberBox>(2000);
   let seed = $state<NumberBox>(1);
   let distribution = $state<"triangular" | "pert">("triangular");
   let band = $state<NumberBox>(20);
-  const loaded = resource<ScheduleRisk>(async () => {
-    const answer = await ppm.scheduleRisk(pid, { iterations: numberOrLeftOut(iterations), seed: numberOrLeftOut(seed), distribution, fallbackBandPercent: numberOrLeftOut(band) });
-    ranOn = new Date().toISOString().slice(0, 10);
-    return answer;
+  const loaded = resource<{ run: ScheduleRisk; ranOn: string }>(async () => {
+    const run = await ppm.scheduleRisk(pid, { iterations: numberOrLeftOut(iterations), seed: numberOrLeftOut(seed), distribution, fallbackBandPercent: numberOrLeftOut(band) });
+    return { run, ranOn: new Date().toISOString().slice(0, 10) };
   }, "p.plans.pid.schedule_risk.could_not_run_the_simulation");
-  const run = $derived(loaded.data);
+  const run = $derived(loaded.data?.run ?? null);
+  const ranOn = $derived(loaded.data?.ranOn ?? "");
   const error = $derived(loaded.error);
   const busy = $derived(loaded.loading);
   const simulate = () => loaded.reload();

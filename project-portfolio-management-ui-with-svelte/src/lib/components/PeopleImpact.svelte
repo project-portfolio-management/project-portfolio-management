@@ -17,16 +17,22 @@
   let asking = $state(false);
   let failed = $state<string | null>(null);
 
+  // Only the latest of overlapping reads may show (AU-181).
+  let askTurn = 0;
   async function ask() {
     asking = true;
     failed = null;
+    const mine = ++askTurn;
     try {
-      impact = await PpmClient.withFetch().planPeopleImpact(pid);
+      const answer = await PpmClient.withFetch().planPeopleImpact(pid);
+      if (mine !== askTurn) return;
+      impact = answer;
     } catch (err) {
+      if (mine !== askTurn) return;
       impact = null;
       failed = errorText(err, "p.people_impact.failed");
     } finally {
-      asking = false;
+      if (mine === askTurn) asking = false;
     }
   }
 

@@ -68,12 +68,20 @@
   let deadline = $state("");
   let reason = $state("");
 
+  // Only the latest of overlapping reads may show (AU-181).
+  let loadBaselinesTurn = 0;
   async function loadBaselines() {
+    const mine = ++loadBaselinesTurn;
     try {
-      baselines = await ppm.scheduleBaselines(pid);
-      variance = await ppm.scheduleVariance(pid, chosen ?? undefined);
+      const answer = await ppm.scheduleBaselines(pid);
+      if (mine !== loadBaselinesTurn) return;
+      baselines = answer;
+      const answer2 = await ppm.scheduleVariance(pid, chosen ?? undefined);
+      if (mine !== loadBaselinesTurn) return;
+      variance = answer2;
       chosen = variance.baseline?.version ?? null;
     } catch (err) {
+      if (mine !== loadBaselinesTurn) return;
       error = errorText(err, "p.plans.pid.critical_path.could_not_load_the_baselines");
     }
   }
@@ -91,13 +99,18 @@
     }
   }
 
+  let loadTurn = 0;
   async function load() {
+    const mine = ++loadTurn;
     try {
-      cpm = await ppm.planCpm(pid, numberOrLeftOut(near), onlyCritical ? "critical" : undefined);
+      const answer = await ppm.planCpm(pid, numberOrLeftOut(near), onlyCritical ? "critical" : undefined);
+      if (mine !== loadTurn) return;
+      cpm = answer;
       error = null;
       tooLarge = false;
       await loadBaselines();
     } catch (err) {
+      if (mine !== loadTurn) return;
       if (err instanceof ApiError && err.status === 413 && !onlyCritical) {
         tooLarge = true;
         error = null;

@@ -26,11 +26,17 @@
 
   onMount(() => void loaded.reload());
 
+  // Only the latest of overlapping reads may show (AU-181).
+  let openTurn = 0;
   async function open(a: FundingAllocation) {
+    const mine = ++openTurn;
     try {
-      trace = await ppm.traceAllocation(a.pid);
+      const answer = await ppm.traceAllocation(a.pid);
+      if (mine !== openTurn) return;
+      trace = answer;
       traceError = null;
     } catch (err) {
+      if (mine !== openTurn) return;
       traceError = errorText(err, "p.ledger.could_not_trace");
     }
   }

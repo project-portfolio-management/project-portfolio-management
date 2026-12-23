@@ -19,11 +19,17 @@
   let error = $state<string | null>(null);
   let status = $state<KpiStatus | "">("");
 
+  // Only the latest of overlapping reads may show (AU-181).
+  let refreshTurn = 0;
   async function refresh() {
+    const mine = ++refreshTurn;
     try {
-      list = await ppm.kpis(status ? { status } : {});
+      const answer = await ppm.kpis(status ? { status } : {});
+      if (mine !== refreshTurn) return;
+      list = answer;
       error = null;
     } catch (err) {
+      if (mine !== refreshTurn) return;
       error = errorText(err, "p.kpis.could_not_load_the_kpis");
     }
   }

@@ -28,20 +28,29 @@
   let manage = $state(false);
   const now = new Date();
 
+  // Only the latest of overlapping reads may show (AU-181).
+  let refreshTurn = 0;
   async function refresh() {
+    const mine = ++refreshTurn;
     try {
       // A publisher also sees scheduled and expired ones; anyone else gets the live feed.
       try {
-        items = (await ppm.announcements({ include: "all" })).announcements;
+        const answer = await ppm.announcements({ include: "all" });
+        if (mine !== refreshTurn) return;
+        items = answer.announcements;
         manage = true;
       } catch (err) {
         // Only "you may not see those" falls back to the live feed; a fault is shown (CQ-19).
+        if (mine !== refreshTurn) return;
         if (!isAbsent(err)) throw err;
-        items = (await ppm.announcements()).announcements;
+        const live = await ppm.announcements();
+        if (mine !== refreshTurn) return;
+        items = live.announcements;
         manage = false;
       }
       error = null;
     } catch (err) {
+      if (mine !== refreshTurn) return;
       error = errorText(err, "p.announcements.could_not_load_the_announcements");
     }
   }

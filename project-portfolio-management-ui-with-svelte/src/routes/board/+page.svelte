@@ -27,14 +27,28 @@
   let trends = $state<TrendSeries | null>(null);
   let error = $state<string | null>(null);
 
+  // Only the latest of overlapping reads may show (AU-181).
+  let loadTurn = 0;
   async function load() {
+    const mine = ++loadTurn;
     try {
-      pack = await ppm.boardPack();
-      investments = (await ppm.boardInvestments()).investments;
-      trends = await ppm.boardTrends();
+      const answer = await ppm.boardPack();
+      if (mine !== loadTurn) return;
+      pack = answer;
+      const answer2 = await ppm.boardInvestments();
+      if (mine !== loadTurn) return;
+      investments = answer2.investments;
+      await loadTrends();
     } catch (err) {
+      if (mine !== loadTurn) return;
       error = errorText(err, "ppm.common.loadFailed");
     }
+  }
+  let loadTrendsTurn = 0;
+  async function loadTrends() {
+    const mine = ++loadTrendsTurn;
+    const answer = await ppm.boardTrends();
+    if (mine === loadTrendsTurn) trends = answer;
   }
   onMount(load);
 
@@ -42,7 +56,7 @@
     error = null;
     try {
       await ppm.takeSnapshot();
-      trends = await ppm.boardTrends();
+      await loadTrends();
     } catch (err) {
       error = errorText(err, "ppm.common.actionFailed");
     }

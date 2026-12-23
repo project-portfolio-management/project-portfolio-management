@@ -140,16 +140,21 @@
     await goto(localeHref(`/plans`));
   }
 
+  // Only the latest of overlapping reads may show (AU-181).
+  let handleCheckDuplicatesTurn = 0;
   async function handleCheckDuplicates() {
     if (!record) return;
     checking = true;
+    const mine = ++handleCheckDuplicatesTurn;
     try {
       const hits = await repo.checkDuplicates(record);
+      if (mine !== handleCheckDuplicatesTurn) return;
       duplicates = hits.filter((h: ScoredRef) => h.pid !== pid);
     } catch (err) {
+      if (mine !== handleCheckDuplicatesTurn) return;
       error = errorText(err, "detail.checkFailed");
     } finally {
-      checking = false;
+      if (mine === handleCheckDuplicatesTurn) checking = false;
     }
   }
 </script>

@@ -28,14 +28,20 @@
   let form = $state({ subject_kind: "plan", subject_pid: "", approver_ref: "", message: "" });
   let problems = $state<string[]>([]);
 
+  // Only the latest of overlapping reads may show (AU-181).
+  let loadTurn = 0;
   async function load() {
+    const turn = ++loadTurn;
     try {
-      [waiting, asked] = await Promise.all([
+      const answer = await Promise.all([
         ppm.approvalRequests("approver", "pending"),
         ppm.approvalRequests("requester"),
       ]);
+      if (turn !== loadTurn) return;
+      [waiting, asked] = answer;
       loadError = null;
     } catch (err) {
+      if (turn !== loadTurn) return;
       loadError = errorText(err, "p.approvals.could_not_load");
     }
   }

@@ -16,11 +16,17 @@
   let error = $state<string | null>(null);
   let status = $state("");
 
+  // Only the latest of overlapping reads may show (AU-181).
+  let loadTurn = 0;
   async function load() {
+    const mine = ++loadTurn;
     try {
-      data = await ppm.emailDeliveries(status || undefined);
+      const answer = await ppm.emailDeliveries(status || undefined);
+      if (mine !== loadTurn) return;
+      data = answer;
       error = null;
     } catch (err) {
+      if (mine !== loadTurn) return;
       error = err instanceof ApiError && err.status === 404
         ? t("p.email_deliveries.not_allowed")
         : errorText(err, "p.email_deliveries.could_not_load");

@@ -20,12 +20,20 @@
   let error = $state<string | null>(null);
   let busy = $state(false);
 
+  // Only the latest of overlapping reads may show (AU-181).
+  let loadTurn = 0;
   async function load() {
+    const mine = ++loadTurn;
     try {
-      data = await ppm.milestoneSignoffs();
-      orgs = (await ppm.organizations()).organizations.filter((o) => o.active);
+      const answer = await ppm.milestoneSignoffs();
+      if (mine !== loadTurn) return;
+      data = answer;
+      const answer2 = await ppm.organizations();
+      if (mine !== loadTurn) return;
+      orgs = answer2.organizations.filter((o) => o.active);
       error = null;
     } catch (err) {
+      if (mine !== loadTurn) return;
       error = errorText(err, "p.signoffs.could_not_load");
     }
   }

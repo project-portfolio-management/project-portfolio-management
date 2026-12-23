@@ -126,14 +126,19 @@
     chosenRisks = [...(cr.risk_pids ?? [])];
   }
 
+  // Only the latest of overlapping reads may show (AU-181).
+  let loadLinkablesTurn = 0;
   /** The plan's issues and risks, for the links. A failure leaves the links' form disabled. */
   async function loadLinkables() {
+    const mine = ++loadLinkablesTurn;
     try {
       const [issues, risks] = await Promise.all([ppm.planIssues(pid), ppm.listRisks(pid)]);
+      if (mine !== loadLinkablesTurn) return;
       planIssueRows = issues.issues;
       planRisks = risks;
       linkablesLoaded = true;
     } catch {
+      if (mine !== loadLinkablesTurn) return;
       linkablesLoaded = false;
     }
   }
@@ -238,21 +243,25 @@
     }, "p.plan_change_requests.links_saved");
   }
 
+  let showForecastTurn = 0;
   async function showForecast() {
     if (!chosen) return;
     actionError = null;
     notice = "";
     saving = true;
     const about = chosen.pid;
+    const mine = ++showForecastTurn;
     try {
       const answer = await ppm.changeRequestPreview(pid, about);
+      if (mine !== showForecastTurn) return;
       if (chosenPid === about) forecast = forecastView(answer);
     } catch (err) {
+      if (mine !== showForecastTurn) return;
       if (chosenPid !== about) return;
       forecast = null;
       await refused(err, "preview", about);
     } finally {
-      saving = false;
+      if (mine === showForecastTurn) saving = false;
     }
   }
 

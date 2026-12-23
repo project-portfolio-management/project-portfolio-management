@@ -59,31 +59,46 @@
   const latest = $derived(baselines?.[0] ?? null);
   const gated = $derived((lines ?? []).filter((l) => l.gate));
 
+  // Only the latest of overlapping reads may show (AU-181).
+  let loadForecastTurn = 0;
   async function loadForecast() {
+    const mine = ++loadForecastTurn;
     try {
-      forecast = await ppm.planForecast(pid);
+      const answer = await ppm.planForecast(pid);
+      if (mine !== loadForecastTurn) return;
+      forecast = answer;
       forecastError = null;
     } catch (err) {
+      if (mine !== loadForecastTurn) return;
       forecastError = errorText(err, "p.forecast.could_not_read");
     }
   }
+  let loadBaselinesTurn = 0;
   /** Read the versions; `fresh` starts the form again from the latest (not after a refusal, which keeps what was typed). */
   async function loadBaselines(fresh = true) {
+    const mine = ++loadBaselinesTurn;
     try {
-      baselines = await ppm.budgetBaselines(pid);
+      const answer = await ppm.budgetBaselines(pid);
+      if (mine !== loadBaselinesTurn) return;
+      baselines = answer;
       baselineError = null;
       if (fresh) baseForm = baselineFormOf(baselines[0] ?? null, (m, c) => minorToInput(m, c));
     } catch (err) {
+      if (mine !== loadBaselinesTurn) return;
       baselineError = errorText(err, "p.forecast.could_not_read_baselines");
     }
   }
+  let loadLinesTurn = 0;
   async function loadLines() {
+    const mine = ++loadLinesTurn;
     try {
       const [board, gov] = await Promise.all([ppm.budget(pid), ppm.governance(pid)]);
+      if (mine !== loadLinesTurn) return;
       lines = board.lines;
       stage = gov.stage;
       linesError = null;
     } catch (err) {
+      if (mine !== loadLinesTurn) return;
       linesError = errorText(err, "p.forecast.could_not_read_lines");
     }
   }
@@ -173,13 +188,22 @@
   let error = $state<string | null>(null);
   let status = $state("");
 
+  let loadTurn = 0;
   async function load() {
+    const mine = ++loadTurn;
     try {
-      nodes = (await ppm.planCpm(pid)).nodes;
-      plan = await ppm.costPlan(pid);
-      actuals = await ppm.labourCosts(pid);
+      const answer = await ppm.planCpm(pid);
+      if (mine !== loadTurn) return;
+      nodes = answer.nodes;
+      const answer2 = await ppm.costPlan(pid);
+      if (mine !== loadTurn) return;
+      plan = answer2;
+      const answer3 = await ppm.labourCosts(pid);
+      if (mine !== loadTurn) return;
+      actuals = answer3;
       error = null;
     } catch (err) {
+      if (mine !== loadTurn) return;
       const m = errorReason(err);
       // A 404 is how finance data hides from someone without access.
       if (err instanceof ApiError && err.status === 404) denied = true;

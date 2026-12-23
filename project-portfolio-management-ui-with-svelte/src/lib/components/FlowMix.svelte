@@ -23,6 +23,8 @@
   let problem = $state<string | null>(null);
   let busy = $state(false);
 
+  // Only the latest of overlapping reads may show (AU-181).
+  let readTurn = 0;
   async function read(e: SubmitEvent) {
     e.preventDefault();
     const r = distributionQuery(form);
@@ -32,13 +34,17 @@
     }
     problem = null;
     busy = true;
+    const mine = ++readTurn;
     try {
-      data = await ppm.flowDistribution(pid, r.query);
+      const answer = await ppm.flowDistribution(pid, r.query);
+      if (mine !== readTurn) return;
+      data = answer;
     } catch (err) {
+      if (mine !== readTurn) return;
       const key = readingRefusalKey("distribution", err);
       problem = key ? t(key) : errorText(err, "p.readings.could_not_read");
     } finally {
-      busy = false;
+      if (mine === readTurn) busy = false;
     }
   }
 

@@ -65,9 +65,13 @@
   let evError = $state<string | null>(null);
   let evNotice = $state("");
 
+  // Only the latest of overlapping reads may show (AU-181).
+  let reloadTurn = 0;
   export async function reload() {
+    const mine = ++reloadTurn;
     try {
       const tr = await ppm.deescalation();
+      if (mine !== reloadTurn) return;
       tracker = tr;
       if (!loaded) {
         evCriterion = tr.criteria[0]?.pid ?? "";
@@ -78,6 +82,7 @@
       loadError = null;
       loaded = true;
     } catch (err) {
+      if (mine !== reloadTurn) return;
       loadError = errorText(err, "p.deescalation.could_not_load");
     }
   }

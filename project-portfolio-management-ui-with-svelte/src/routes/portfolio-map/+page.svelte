@@ -106,6 +106,8 @@
       ...(i === 0 ? {} : { cell: packCell }),
     }));
 
+  // Only the latest of overlapping reads may show (AU-181).
+  let loadMapTurn = 0;
   async function loadMap() {
     loadError = null;
     const problem = mapPeriodProblem(period);
@@ -113,9 +115,13 @@
       loadError = t(problem);
       return;
     }
+    const mine = ++loadMapTurn;
     try {
-      map = await ppm.portfolioMap(period || undefined);
+      const answer = await ppm.portfolioMap(period || undefined);
+      if (mine !== loadMapTurn) return;
+      map = answer;
     } catch (err) {
+      if (mine !== loadMapTurn) return;
       loadError = errorText(err, "p.aims.could_not_load");
     }
   }

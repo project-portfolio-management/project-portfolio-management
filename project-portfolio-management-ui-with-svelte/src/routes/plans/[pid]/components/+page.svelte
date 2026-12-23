@@ -31,11 +31,17 @@
   let name = $state("");
   let lead = $state("");
 
+  // Only the latest of overlapping reads may show (AU-181).
+  let loadTurn = 0;
   async function load() {
+    const mine = ++loadTurn;
     try {
-      [list, summary] = await Promise.all([ppm.components(pid), ppm.componentSummary(pid)]);
+      const answer = await Promise.all([ppm.components(pid), ppm.componentSummary(pid)]);
+      if (mine !== loadTurn) return;
+      [list, summary] = answer;
       loadError = null;
     } catch (err) {
+      if (mine !== loadTurn) return;
       loadError = errorText(err, "p.components.could_not_load");
     }
   }

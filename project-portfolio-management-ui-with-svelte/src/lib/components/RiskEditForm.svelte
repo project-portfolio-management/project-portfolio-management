@@ -71,6 +71,8 @@
   $effect(() => {
     void loadHistory();
   });
+  // Only the latest of overlapping reads may show (AU-181).
+  let loadOlderTurn = 0;
   async function loadOlder() {
     if (older === null || olderBusy) return;
     const seq = historySeq;
@@ -78,8 +80,10 @@
     olderError = null;
     // Said again for every page, so that a screen reader hears each.
     notice = "";
+    const mine = ++loadOlderTurn;
     try {
       const res = await ppm.riskScores(pid, riskPid, older);
+      if (mine !== loadOlderTurn) return;
       // A save has read the history again meanwhile: these rows belong to the one before it.
       if (seq !== historySeq) return;
       history = [...res.scores, ...history];
@@ -89,9 +93,10 @@
       await tick();
       if (older === null && document.activeElement === document.body) historyHeading?.focus();
     } catch (err) {
+      if (mine !== loadOlderTurn) return;
       if (seq === historySeq) olderError = errorText(err, "p.risk_edit.could_not_load_older");
     } finally {
-      olderBusy = false;
+      if (mine === loadOlderTurn) olderBusy = false;
     }
   }
 

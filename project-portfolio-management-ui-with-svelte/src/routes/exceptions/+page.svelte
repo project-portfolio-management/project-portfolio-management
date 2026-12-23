@@ -92,16 +92,21 @@
   const mark = (v: string) => CONFIDENCE_MARK[v as keyof typeof CONFIDENCE_MARK] ?? CONFIDENCE_MARK.not_assessed;
   const planName = (pid: string) => names[pid] ?? t("p.exceptions.a_plan");
 
+  // Only the latest of overlapping reads may show (AU-181).
+  let loadTurn = 0;
   async function load() {
     loadError = null;
+    const mine = ++loadTurn;
     try {
       const r = await ppm.deliveryExceptions({
         ...(status ? { status } : {}),
         ...(breachedOnly ? { breached: true } : {}),
       });
+      if (mine !== loadTurn) return;
       list = r.exceptions;
       windowHours = r.window_hours;
     } catch (err) {
+      if (mine !== loadTurn) return;
       loadError = errorText(err, "p.exceptions.could_not_load");
     }
   }

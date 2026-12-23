@@ -40,11 +40,17 @@
   let edit = $state<GoalForm>({ ...EMPTY_FORM });
   let draft = $state<GoalForm>({ ...EMPTY_FORM });
 
+  // Only the latest of overlapping reads may show (AU-181).
+  let loadTurn = 0;
   async function load() {
+    const mine = ++loadTurn;
     try {
-      list = await ppm.goals(pid);
+      const answer = await ppm.goals(pid);
+      if (mine !== loadTurn) return;
+      list = answer;
       loadError = null;
     } catch (err) {
+      if (mine !== loadTurn) return;
       loadError = errorText(err, "p.goals.could_not_load");
     }
   }

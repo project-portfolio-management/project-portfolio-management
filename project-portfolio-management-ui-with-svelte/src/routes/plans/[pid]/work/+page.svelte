@@ -44,9 +44,14 @@
   let said = $state<Record<string, string>>({});
   let form = $state<Record<string, { rule: SchedulingRule; changing: "duration" | "units" | "work"; duration: string; units: string; hours: string; contour: Contour; custom: string }>>({});
 
+  // Only the latest of overlapping reads may show (AU-181).
+  let loadTurn = 0;
   async function load() {
+    const mine = ++loadTurn;
     try {
-      nodes = (await ppm.planCpm(pid)).nodes;
+      const answer = await ppm.planCpm(pid);
+      if (mine !== loadTurn) return;
+      nodes = answer.nodes;
       for (const n of nodes)
         form[n.pid] ??= {
           rule: n.scheduling_rule ?? "fixed_units",
@@ -60,13 +65,19 @@
       await loadProfile();
       error = null;
     } catch (err) {
+      if (mine !== loadTurn) return;
       error = errorText(err, "p.plans.pid.work.could_not_load_the_plan");
     }
   }
+  let loadProfileTurn = 0;
   async function loadProfile() {
+    const mine = ++loadProfileTurn;
     try {
-      profile = await ppm.workProfile(pid, { period: grain });
+      const answer = await ppm.workProfile(pid, { period: grain });
+      if (mine !== loadProfileTurn) return;
+      profile = answer;
     } catch (err) {
+      if (mine !== loadProfileTurn) return;
       profile = null;
       error = errorText(err, "p.plans.pid.work.could_not_load_the_work");
     }

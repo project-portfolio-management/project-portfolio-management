@@ -48,8 +48,13 @@
 
   const callWord = (c: StatusUpdate["status"]) => t(CALL_MARK[c].key);
 
+  // Only the latest of overlapping reads may show (AU-181).
+  let loadStatusTurn = 0;
   async function loadStatus() {
-    status = await ppm.planStatus(pid);
+    const mine = ++loadStatusTurn;
+    const answer = await ppm.planStatus(pid);
+    if (mine !== loadStatusTurn) return;
+    status = answer;
   }
   async function loadCadence() {
     try {
@@ -62,8 +67,12 @@
     cadenceValue = cadence?.cadence_days ?? "";
     cadenceLoaded = true;
   }
+  let loadUpdatesTurn = 0;
   async function loadUpdates() {
-    updates = await ppm.statusUpdates(pid);
+    const mine = ++loadUpdatesTurn;
+    const answer = await ppm.statusUpdates(pid);
+    if (mine !== loadUpdatesTurn) return;
+    updates = answer;
   }
   /** The plan's records a claim may cite; a kind that cannot be read is simply not offered. */
   async function loadRecords() {

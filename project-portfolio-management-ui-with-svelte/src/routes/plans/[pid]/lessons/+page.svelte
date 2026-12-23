@@ -56,11 +56,17 @@
   const categoryWord = (c: LessonCategory) => (CATEGORY_MARK[c] ? t(CATEGORY_MARK[c].key) : t("p.lessons.category_other"));
   const fill = { max: SUMMARY_MAX, bytes: DETAIL_MAX_BYTES };
 
+  // Only the latest of overlapping reads may show (AU-181).
+  let loadTurn = 0;
   async function load() {
+    const mine = ++loadTurn;
     try {
-      lessons = await ppm.lessons(pid);
+      const answer = await ppm.lessons(pid);
+      if (mine !== loadTurn) return;
+      lessons = answer;
       loadError = null;
     } catch (err) {
+      if (mine !== loadTurn) return;
       loadError = errorText(err, "p.lessons.could_not_load");
     }
   }
@@ -120,8 +126,10 @@
     }
   }
 
+  let lookUpTurn = 0;
   async function lookUp(e: SubmitEvent) {
     e.preventDefault();
+    const mine = ++lookUpTurn;
     refsError = "";
     const chosen = linkOf(target);
     if (!chosen) {
@@ -130,8 +138,11 @@
       return;
     }
     try {
-      refs = await ppm.references(pid, chosen.kind, chosen.pid);
+      const answer = await ppm.references(pid, chosen.kind, chosen.pid);
+      if (mine !== lookUpTurn) return;
+      refs = answer;
     } catch (err) {
+      if (mine !== lookUpTurn) return;
       refs = null;
       const k = lessonRefusalKey("references", err);
       refsError = k ? t(k) : errorText(err, "p.lessons.could_not_read_refs");

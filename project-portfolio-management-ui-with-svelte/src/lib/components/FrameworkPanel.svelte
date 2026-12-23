@@ -55,11 +55,17 @@
   const sharedWith = $derived(record ? Math.max(0, record.plans_using - (inForce?.source === "own" ? 1 : 0)) : 0);
   let confirmShared = $state(false);
 
+  // Only the latest of overlapping reads may show (AU-181).
+  let loadTurn = 0;
   async function load() {
+    const mine = ++loadTurn;
     try {
-      [inForce, all] = await Promise.all([ppm.frameworkInForce(family, pid), ppm.frameworks(family)]);
+      const answer = await Promise.all([ppm.frameworkInForce(family, pid), ppm.frameworks(family)]);
+      if (mine !== loadTurn) return;
+      [inForce, all] = answer;
       error = null;
     } catch (err) {
+      if (mine !== loadTurn) return;
       error = errorText(err, "p.frameworks.could_not_load");
     }
   }
@@ -94,13 +100,18 @@
     }
   }
 
+  let showVersionsTurn = 0;
   /** Every version of the record in force, newest first. */
   async function showVersions() {
     if (!record) return;
+    const mine = ++showVersionsTurn;
     try {
-      versions = await ppm.frameworkVersions(family, record.pid);
+      const answer = await ppm.frameworkVersions(family, record.pid);
+      if (mine !== showVersionsTurn) return;
+      versions = answer;
       versionsError = null;
     } catch (err) {
+      if (mine !== showVersionsTurn) return;
       versionsError = errorText(err, "p.frameworks.could_not_load_versions");
     }
   }
@@ -118,13 +129,18 @@
     }
   }
 
+  let loadPreviewTurn = 0;
   /** The text of the record chosen to follow, read before following it. */
   async function loadPreview() {
+    const mine = ++loadPreviewTurn;
     preview = null;
     if (!chosen) return;
     try {
-      preview = await ppm.framework(family, chosen);
+      const answer = await ppm.framework(family, chosen);
+      if (mine !== loadPreviewTurn) return;
+      preview = answer;
     } catch {
+      if (mine !== loadPreviewTurn) return;
       preview = null; // the list already names it; its text is a help, not a need
     }
   }

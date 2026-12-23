@@ -47,17 +47,23 @@
     workflows.filter((w) => w.applies_to === "issue" && w.plan_pid === null),
   );
 
+  // Only the latest of overlapping reads may show (AU-181).
+  let loadTurn = 0;
   async function load() {
+    const mine = ++loadTurn;
     try {
-      [types, roles, workflows] = await Promise.all([
+      const answer = await Promise.all([
         ppm.issueTypes(true),
         ppm.organizationRoles(true),
         ppm.workflows(),
       ]);
+      if (mine !== loadTurn) return;
+      [types, roles, workflows] = answer;
       typeWords = Object.fromEntries(types.map((x) => [x.key, labelsText(x.labels)]));
       roleWords = Object.fromEntries(roles.map((r) => [r.key, labelsText(r.labels)]));
       held = Object.fromEntries(roles.map((r) => [r.key, r.permissions ?? []]));
     } catch (err) {
+      if (mine !== loadTurn) return;
       error = errorText(err, "p.issue_settings.could_not_load");
     }
   }

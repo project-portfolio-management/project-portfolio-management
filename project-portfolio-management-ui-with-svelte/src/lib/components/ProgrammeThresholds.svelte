@@ -54,9 +54,13 @@
 
   const current = (kind: ThresholdKind) => thresholds.find((x) => x.kind === kind);
 
+  // Only the latest of overlapping reads may show (AU-181).
+  let loadTurn = 0;
   async function load() {
+    const mine = ++loadTurn;
     try {
       const [tr, th] = await Promise.all([ppm.triage(pid), ppm.thresholds(pid)]);
+      if (mine !== loadTurn) return;
       triage = tr.triage;
       history = tr.history;
       thresholds = th.thresholds;
@@ -74,6 +78,7 @@
       loadError = null;
       loaded = true;
     } catch (err) {
+      if (mine !== loadTurn) return;
       loadError = errorText(err, "p.thresholds.could_not_load");
     }
   }

@@ -58,19 +58,28 @@
   let percent = $state(50);
   let note = $state("");
 
+  // Only the latest of overlapping reads may show (AU-181).
+  let loadTurn = 0;
   async function load() {
+    const mine = ++loadTurn;
     try {
-      ev = await ppm.earnedValue(pid);
+      const answer = await ppm.earnedValue(pid);
+      if (mine !== loadTurn) return;
+      ev = answer;
       const list = await ppm.listTasks(pid);
+      if (mine !== loadTurn) return;
       tasks = list.tasks;
       namesTruncated = list.truncated === true;
-      [forecast, series, rollup] = await Promise.all([
+      const answer2 = await Promise.all([
         ppm.earnedValueForecast(pid),
         ppm.earnedValueSeries(pid),
         ppm.earnedValueRollup(pid),
       ]);
+      if (mine !== loadTurn) return;
+      [forecast, series, rollup] = answer2;
       error = null;
     } catch (err) {
+      if (mine !== loadTurn) return;
       error = errorText(err, "p.plans.pid.earned_value.could_not_load_earned_value");
     }
   }

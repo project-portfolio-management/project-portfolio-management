@@ -57,14 +57,20 @@
       ? t("p.processes.not_yours")
       : t("p.processes.could_not", { reason: errorReason(err) });
 
+  // Only the latest of overlapping reads may show (AU-181).
+  let startEditTurn = 0;
   async function startEdit(p: ProcessDefinition) {
+    const mine = ++startEditTurn;
     try {
-      editing = await ppm.processDetail(p.pid);
+      const answer = await ppm.processDetail(p.pid);
+      if (mine !== startEditTurn) return;
+      editing = answer;
       editName = editing.name;
       editSteps = draftsOf(editing.steps);
       editProblems = [];
       startFor = null;
     } catch (err) {
+      if (mine !== startEditTurn) return;
       notice = t("p.processes.could_not", { reason: errorReason(err) });
     }
   }
@@ -104,11 +110,16 @@
     await load();
   }
 
+  let loadTurn = 0;
   async function load() {
+    const mine = ++loadTurn;
     try {
-      [processes, runs] = await Promise.all([ppm.listProcesses(), ppm.listProcessRuns()]);
+      const answer = await Promise.all([ppm.listProcesses(), ppm.listProcessRuns()]);
+      if (mine !== loadTurn) return;
+      [processes, runs] = answer;
       error = null;
     } catch (err) {
+      if (mine !== loadTurn) return;
       error = errorText(err, "p.processes.could_not_load");
     }
   }
@@ -155,7 +166,8 @@
       return;
     }
     try {
-      shown = { ...shown, [run.pid]: await ppm.processRun(run.pid) };
+      const answer = await ppm.processRun(run.pid);
+      shown = { ...shown, [run.pid]: answer };
     } catch (err) {
       notice = t("p.processes.could_not", { reason: errorReason(err) });
     }
@@ -164,7 +176,9 @@
   /** Do something to a run, then show its fresh detail. */
   async function act(run: ProcessRun, work: () => Promise<unknown>) {
     await attempt(work, t("p.processes.done"));
-    if (shown[run.pid]) shown = { ...shown, [run.pid]: await ppm.processRun(run.pid).catch(() => shown[run.pid]!) };
+    if (!shown[run.pid]) return;
+    const answer = await ppm.processRun(run.pid).catch(() => null);
+    if (answer) shown = { ...shown, [run.pid]: answer };
   }
 </script>
 

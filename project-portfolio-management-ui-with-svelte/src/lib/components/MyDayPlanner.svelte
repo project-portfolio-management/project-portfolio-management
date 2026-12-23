@@ -44,11 +44,17 @@
     return key ? t(key, { max: formatInteger(SLOTS_MAX) }) : errorText(err, fallback);
   }
 
+  // Only the latest of overlapping reads may show (AU-181).
+  let loadTurn = 0;
   async function load() {
+    const mine = ++loadTurn;
     try {
-      plan = await ppm.myDayPlan(day, tz);
+      const answer = await ppm.myDayPlan(day, tz);
+      if (mine !== loadTurn) return;
+      plan = answer;
       loadError = null;
     } catch (err) {
+      if (mine !== loadTurn) return;
       plan = null;
       loadError = why("read", err, "p.planner.could_not_load");
     }

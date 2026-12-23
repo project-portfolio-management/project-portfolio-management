@@ -3827,8 +3827,7 @@ A page shows, and acts on, what the reader is looking at.
 
 - **A late answer is dropped.** A page that reads something for an input (a week, a version, a person, a request, an id)
   uses the answer only if that input is still the one asked for. Changing the input clears what was shown for the
-  old one at once, so no button can act on it. Pages: `/me/timesheet`, `/documents/[pid]`, `/plans/[pid]/handover`,
-  `/plans/[pid]/change-requests` and `/plans/merge`. Each counts its reads or compares the input; there is no shared helper.
+  old one at once, so no button can act on it. This holds on every page and in every component (AU-181, below).
 - **Changing week** on `/me/timesheet` also resets the approver's decision and note, which were about the week left.
   Sending and deciding name the week of the grid shown.
 - **Cancel is not an answer.** Cancelling the score question on `/reviews` sends nothing; a blank score is a verdict without
@@ -3849,6 +3848,25 @@ A page shows, and acts on, what the reader is looking at.
 
 Tests: `tests/e2e/{reviews,me-timesheet,documents,onboarding,plan-change-requests,smoke}.spec.ts` (`holdFirst` in
 `fixtures.ts` holds an answer back), `tests/unit/document-view.test.ts`.
+
+## Every load drops a late answer (AU-140, AU-181)
+
+A component that reads from the service either uses `resource()` (`src/lib/resource.svelte.ts`) or counts its reads: it takes a number
+before the wait and leaves if a newer read has begun since. The failure and the "loading" word belong to the answer, so
+they are asked about too. Two functions that fill the same thing share one count, or one of them calls the other.
+
+- **A load that runs once,** as the page opens, and shares nothing with another load needs no guard: nothing newer can exist. The
+  layout makes a new page when the plan or the task in the address changes.
+- **An answer filed under its own id** (`{ ...all, [id]: answer }`) needs none either, as it cannot show under another. The wait comes before the
+  spread: written inside it, an answer for one row removed what another row had received meanwhile.
+- **`/plans/[pid]/board`:** choosing a sprint reads its burndown and its notes together, and clears both at once. The notes used to stay those
+  of the sprint left.
+- **The time entry form:** a list that cannot be read again after a recording says so. It used to say that the time was not recorded.
+
+`tests/unit/late-answers.test.ts` reads every component's syntax tree and refuses a load by hand without the guard.
+`tests/e2e/late-answers.spec.ts` answers out of order on the board, `/gantt`, `/prioritization` and `/funding`. **What the first does not see:** the
+answer to a write, a read inside a function handed to a helper, a value passed to another function to be shown, and whether the two
+things compared are the right ones.
 
 ## A plan's address (AU-182)
 

@@ -119,22 +119,27 @@
         : t("p.plan_issues.problem_due_before_raised");
   }
 
+  // Only the latest of overlapping reads may show (AU-181).
+  let startEditTurn = 0;
   /** Edit an issue from what is stored now, not the row the list showed: the save replaces every field. */
   async function startEdit(row: Issue) {
     notice = "";
     actionError = null;
     saving = true;
+    const mine = ++startEditTurn;
     try {
       const issue = await ppm.issue(pid, row.pid);
+      if (mine !== startEditTurn) return;
       editing = issue.pid;
       editingIssue = issue;
       startedAt = issue.status;
       startedKind = issue.kind;
       form = formFromIssue(issue);
     } catch (err) {
+      if (mine !== startEditTurn) return;
       await refused(err, "read");
     } finally {
-      saving = false;
+      if (mine === startEditTurn) saving = false;
     }
   }
   function reset() {

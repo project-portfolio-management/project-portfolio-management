@@ -44,15 +44,20 @@
   let guestAccess = $state<string>("read");
   let expires = $state("");
 
+  // Only the latest of overlapping reads may show (AU-181).
+  let loadTurn = 0;
   async function load() {
+    const mine = ++loadTurn;
     try {
       const [a, g] = await Promise.all([ppm.planAccess(pid), ppm.planGuests(pid)]);
+      if (mine !== loadTurn) return;
       access = a;
       isPrivate = a.private;
       members = membersText(a.members);
       grants = g;
       loadError = null;
     } catch (err) {
+      if (mine !== loadTurn) return;
       loadError = errorText(err, "p.plan_access.could_not_load");
     }
   }

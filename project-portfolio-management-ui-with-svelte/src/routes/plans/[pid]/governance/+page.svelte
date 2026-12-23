@@ -73,10 +73,12 @@
   let allocPercent = $state(50);
   let allocProposed = $state(false);
 
+  // Only the latest of overlapping reads may show (AU-181).
+  let refreshTurn = 0;
   async function refresh() {
+    const mine = ++refreshTurn;
     try {
-      [summary, journey, risks, budget, benefits, mappings, milestones, allocations, objectives] =
-        await Promise.all([
+      const answer = await Promise.all([
           ppm.governance(pid),
           ppm.gateJourney(pid),
           ppm.listRisks(pid),
@@ -87,8 +89,12 @@
           ppm.allocations(pid),
           ppm.listObjectives(),
         ]);
+      if (mine !== refreshTurn) return;
+      [summary, journey, risks, budget, benefits, mappings, milestones, allocations, objectives] =
+        answer;
       error = null;
     } catch (err) {
+      if (mine !== refreshTurn) return;
       error = errorText(err, "ppm.common.loadFailed");
     }
   }

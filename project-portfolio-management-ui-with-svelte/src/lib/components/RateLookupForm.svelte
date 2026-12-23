@@ -21,6 +21,8 @@
   let problem = $state<string | null>(null);
   let busy = $state(false);
 
+  // Only the latest of overlapping reads may show (AU-181).
+  let readTurn = 0;
   async function read(e: SubmitEvent) {
     e.preventDefault();
     const r = rateQuery(person, date, table);
@@ -30,14 +32,18 @@
     }
     problem = null;
     busy = true;
+    const mine = ++readTurn;
     try {
-      data = await ppm.rateLookup(r.query);
+      const answer = await ppm.rateLookup(r.query);
+      if (mine !== readTurn) return;
+      data = answer;
     } catch (err) {
+      if (mine !== readTurn) return;
       data = null;
       const key = rateRefusalKey(err);
       problem = key ? t(key) : errorText(err, "p.rate.could_not");
     } finally {
-      busy = false;
+      if (mine === readTurn) busy = false;
     }
   }
 </script>

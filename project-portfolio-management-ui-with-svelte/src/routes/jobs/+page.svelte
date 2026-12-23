@@ -32,11 +32,17 @@
       ? tDynamic(refusalKey(action, statusOf(err)))
       : errorText(err, `p.jobs.could_not_${action}` as Parameters<typeof errorText>[1]);
 
+  // Only the latest of overlapping reads may show (AU-181).
+  let loadTurn = 0;
   async function load() {
+    const mine = ++loadTurn;
     try {
-      jobs = orderJobs(await ppm.bulkJobs({ kind: kind || undefined, status: status || undefined }));
+      const answer = await ppm.bulkJobs({ kind: kind || undefined, status: status || undefined });
+      if (mine !== loadTurn) return;
+      jobs = orderJobs(answer);
       error = null;
     } catch (err) {
+      if (mine !== loadTurn) return;
       error = say("load", err);
     }
   }
@@ -49,11 +55,16 @@
   let held = $state<ReviewQueueItem[] | null>(null);
   let heldError = $state<string | null>(null);
   let heldJob = $state<string | null>(null);
+  let loadHeldTurn = 0;
   async function loadHeld() {
+    const mine = ++loadHeldTurn;
     try {
-      held = await ppm.reviewQueue(heldJob ?? undefined);
+      const answer = await ppm.reviewQueue(heldJob ?? undefined);
+      if (mine !== loadHeldTurn) return;
+      held = answer;
       heldError = null;
     } catch (err) {
+      if (mine !== loadHeldTurn) return;
       heldError = errorText(err, "p.jobs.could_not_load_review");
     }
   }

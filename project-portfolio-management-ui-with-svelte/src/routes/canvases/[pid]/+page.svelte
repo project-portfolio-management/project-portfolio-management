@@ -59,11 +59,17 @@
     return localeHref(`/plans/${canvas?.plan_pid ?? ""}/governance`);
   }
 
+  // Only the latest of overlapping reads may show (AU-181).
+  let loadTurn = 0;
   async function load() {
     loadError = null;
+    const mine = ++loadTurn;
     try {
-      view = await ppm.canvas(pid);
+      const answer = await ppm.canvas(pid);
+      if (mine !== loadTurn) return;
+      view = answer;
     } catch (err) {
+      if (mine !== loadTurn) return;
       loadError = errorText(err, "p.canvas.could_not_load");
     }
   }

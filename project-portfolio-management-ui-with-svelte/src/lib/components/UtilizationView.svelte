@@ -36,15 +36,22 @@
   let problem = $state<string | null>(null);
   let busy = $state(false);
 
+  // Only the latest of overlapping reads may show (AU-181).
+  let openedTurn = 0;
   async function opened(e: Event) {
     if (!(e.currentTarget as HTMLDetailsElement).open || plans !== null) return;
+    const mine = ++openedTurn;
     try {
-      plans = await planRepo.list();
+      const answer = await planRepo.list();
+      if (mine !== openedTurn) return;
+      plans = answer;
     } catch {
+      if (mine !== openedTurn) return;
       plans = [];
     }
   }
 
+  let readTurn = 0;
   async function read(e: SubmitEvent) {
     e.preventDefault();
     const r = utilizationQuery(by, windowDays, plan);
@@ -54,14 +61,18 @@
     }
     problem = null;
     busy = true;
+    const mine = ++readTurn;
     try {
-      data = await ppm.utilization(r.query);
+      const answer = await ppm.utilization(r.query);
+      if (mine !== readTurn) return;
+      data = answer;
     } catch (err) {
+      if (mine !== readTurn) return;
       data = null;
       const key = utilizationRefusalKey(err);
       problem = key ? t(key) : errorText(err, "p.util.could_not");
     } finally {
-      busy = false;
+      if (mine === readTurn) busy = false;
     }
   }
 

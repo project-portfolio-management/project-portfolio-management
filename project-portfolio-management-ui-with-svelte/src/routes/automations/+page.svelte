@@ -78,13 +78,17 @@
     }
   }
 
+  // Only the latest of overlapping reads may show (AU-181).
+  let refreshTurn = 0;
   async function refresh() {
+    const mine = ++refreshTurn;
     try {
       const [automationsPage, runsPage, scheduledPage] = await Promise.all([
         api.listAutomationsPage(),
         api.runsPage(),
         api.listScheduledPage({ status: "pending" }),
       ]);
+      if (mine !== refreshTurn) return;
       automations = automationsPage.items;
       automationsMore = automationsPage.more;
       runs = runsPage.items;
@@ -93,6 +97,7 @@
       scheduledMore = scheduledPage.more;
       error = null;
     } catch (err) {
+      if (mine !== refreshTurn) return;
       error = errorText(err, "p.automations.could_not_load_automations");
     }
   }

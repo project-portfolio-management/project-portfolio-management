@@ -78,13 +78,19 @@
   let method = $state<"evm" | "product">("evm");
   let profileError = $state<string | null>(null);
   let profileNotice = $state("");
+  // Only the latest of overlapping reads may show (AU-181).
+  let loadProfileTurn = 0;
   async function loadProfile() {
+    const mine = ++loadProfileTurn;
     try {
-      profile = await ppm.deliveryProfile(pid);
+      const answer = await ppm.deliveryProfile(pid);
+      if (mine !== loadProfileTurn) return;
+      profile = answer;
       model = profile.delivery_model ?? "";
       owner = profile.delivery_owner?.organization_pid ?? "";
       method = profile.reporting_method;
     } catch {
+      if (mine !== loadProfileTurn) return;
       profile = null;
       profileError = t("p.programme.could_not_load_profile");
     }
@@ -148,10 +154,15 @@
   const packColumns = (names: string[]): DataGridColumn[] =>
     names.map((n, i) => ({ id: `c${i}`, header: n, rowHeader: i === 0, accessor: (row) => cellOf(row, i).text, ...(i === 0 ? {} : { cell: packCell }) }));
 
+  let loadBufferTurn = 0;
   async function loadBuffer() {
+    const mine = ++loadBufferTurn;
     try {
-      buffer = await ppm.projectBuffer(pid);
+      const answer = await ppm.projectBuffer(pid);
+      if (mine !== loadBufferTurn) return;
+      buffer = answer;
     } catch {
+      if (mine !== loadBufferTurn) return;
       buffer = null; // the rest of the page still works; the buffer section then says it could not be read
       bufferError = t("p.programme.could_not_load_buffer");
     }
@@ -180,12 +191,20 @@
     }
   }
 
+  let loadGatesTurn = 0;
   async function loadGates() {
-    gates = await ppm.plannedGates(pid);
+    const mine = ++loadGatesTurn;
+    const answer = await ppm.plannedGates(pid);
+    if (mine !== loadGatesTurn) return;
+    gates = answer;
     dates = Object.fromEntries(PLAN_GATES.map((g) => [g, gates?.planned_gates.find((x) => x.gate === g)?.planned_on ?? ""]));
   }
+  let loadStatusTurn = 0;
   async function loadStatus() {
-    status = await ppm.programmeStatus(pid);
+    const mine = ++loadStatusTurn;
+    const answer = await ppm.programmeStatus(pid);
+    if (mine !== loadStatusTurn) return;
+    status = answer;
   }
   async function load() {
     loadError = null;

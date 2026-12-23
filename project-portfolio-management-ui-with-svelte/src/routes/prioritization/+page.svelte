@@ -44,25 +44,36 @@
   let detail = $state<PlanSmartScore | null>(null);
   let estimating = $state<{ pid: string; name: string } | null>(null);
 
+  // Only the latest of overlapping reads may show (AU-181).
+  let refreshTurn = 0;
   async function refresh() {
+    const mine = ++refreshTurn;
     try {
       if (model === "smart") {
-        view = await api.prioritization({ band: band || undefined });
+        const answer = await api.prioritization({ band: band || undefined });
+        if (mine !== refreshTurn) return;
+        view = answer;
         ranking = null;
       } else {
-        ranking = await ppm.rankByModel(model);
+        const answer2 = await ppm.rankByModel(model);
+        if (mine !== refreshTurn) return;
+        ranking = answer2;
         view = null;
+        toggleTurn += 1;
         expanded = null;
         detail = null;
       }
       shown = model;
       error = null;
     } catch (err) {
+      if (mine !== refreshTurn) return;
       error = errorText(err, "p.prioritization.could_not_load_the_queue");
     }
   }
 
+  let toggleTurn = 0;
   async function toggle(pid: string) {
+    const mine = ++toggleTurn;
     if (expanded === pid) {
       expanded = null;
       detail = null;
@@ -71,8 +82,11 @@
     expanded = pid;
     detail = null;
     try {
-      detail = await api.smartScore(pid);
+      const answer = await api.smartScore(pid);
+      if (mine !== toggleTurn) return;
+      detail = answer;
     } catch (err) {
+      if (mine !== toggleTurn) return;
       error = errorText(err, "p.prioritization.could_not_load_the_score");
     }
   }

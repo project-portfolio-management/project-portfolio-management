@@ -82,27 +82,43 @@
     return key ? t(key) : errorText(err, fallback);
   }
 
+  // Only the latest of overlapping reads may show (AU-181).
+  let loadInboxTurn = 0;
   async function loadInbox() {
+    const mine = ++loadInboxTurn;
     try {
-      inbox = await ppm.myInbox(tz, unreadOnly);
+      const answer = await ppm.myInbox(tz, unreadOnly);
+      if (mine !== loadInboxTurn) return;
+      inbox = answer;
       inboxError = null;
     } catch (err) {
+      if (mine !== loadInboxTurn) return;
       inboxError = why(err, "inbox", "p.notifications.could_not_load_inbox");
     }
   }
+  let loadPrefsTurn = 0;
   async function loadPrefs() {
+    const mine = ++loadPrefsTurn;
     try {
-      prefs = await ppm.myNotificationPrefs();
+      const answer = await ppm.myNotificationPrefs();
+      if (mine !== loadPrefsTurn) return;
+      prefs = answer;
       prefsError = null;
     } catch (err) {
+      if (mine !== loadPrefsTurn) return;
       prefsError = why(err, "prefs", "p.notifications.could_not_load_prefs");
     }
   }
+  let loadSinksTurn = 0;
   async function loadSinks() {
+    const mine = ++loadSinksTurn;
     try {
-      sinks = await ppm.myNotificationSinks();
+      const answer = await ppm.myNotificationSinks();
+      if (mine !== loadSinksTurn) return;
+      sinks = answer;
       sinksError = null;
     } catch (err) {
+      if (mine !== loadSinksTurn) return;
       sinksError = why(err, "sinks", "p.notifications.could_not_load_sinks");
     }
   }
@@ -231,6 +247,7 @@
       t("p.notifications.sink_removed"),
       async () => {
         if (logFor?.pid === sink.pid) {
+          openLogTurn += 1;
           logFor = null;
           deliveries = null;
         }
@@ -240,13 +257,18 @@
     );
   }
 
+  let openLogTurn = 0;
   async function openLog(sink: NotificationSink) {
     actionError = null;
     logFor = sink;
     deliveries = null;
+    const mine = ++openLogTurn;
     try {
-      deliveries = await ppm.sinkDeliveries(sink.pid);
+      const answer = await ppm.sinkDeliveries(sink.pid);
+      if (mine !== openLogTurn) return;
+      deliveries = answer;
     } catch (err) {
+      if (mine !== openLogTurn) return;
       actionError = why(err, "deliveries", "p.notifications.could_not_load_deliveries");
       logFor = null;
       if (err instanceof ApiError && err.status === 404) await loadSinks();

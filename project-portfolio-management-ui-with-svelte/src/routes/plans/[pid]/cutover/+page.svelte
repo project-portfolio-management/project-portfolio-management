@@ -64,11 +64,17 @@
     }
   }
 
+  // Only the latest of overlapping reads may show (AU-181).
+  let loadTurn = 0;
   async function load() {
+    const mine = ++loadTurn;
     try {
-      decisions = (await ppm.cutoverDecisions(pid)).decisions;
+      const answer = await ppm.cutoverDecisions(pid);
+      if (mine !== loadTurn) return;
+      decisions = answer.decisions;
       error = null;
     } catch (err) {
+      if (mine !== loadTurn) return;
       error = errorText(err, "p.cutover.could_not_load");
     }
   }

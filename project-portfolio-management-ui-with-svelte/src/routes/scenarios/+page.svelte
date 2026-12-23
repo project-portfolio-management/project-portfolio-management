@@ -78,12 +78,18 @@
   let choice = $state<{ title: string; rows: ScenarioChoice[]; currency: string | null } | null>(null);
   let busy = $state(false);
 
+  // Only the latest of overlapping reads may show (AU-181).
+  let runCompareTurn = 0;
   async function runCompare() {
     error = null;
     comparison = null;
+    const mine = ++runCompareTurn;
     try {
-      comparison = await ppm.compareScenarios(compareA, compareB);
+      const answer = await ppm.compareScenarios(compareA, compareB);
+      if (mine !== runCompareTurn) return;
+      comparison = answer;
     } catch (err) {
+      if (mine !== runCompareTurn) return;
       error = errorText(err, "ppm.common.actionFailed");
     }
   }
@@ -93,11 +99,16 @@
   let cap = $state("");
   let currency = $state("");
 
+  let refreshTurn = 0;
   async function refresh() {
+    const mine = ++refreshTurn;
     try {
-      scenarios = await ppm.listScenarios();
+      const answer = await ppm.listScenarios();
+      if (mine !== refreshTurn) return;
+      scenarios = answer;
       error = null;
     } catch (err) {
+      if (mine !== refreshTurn) return;
       error = errorText(err, "ppm.common.loadFailed");
     }
   }
@@ -155,7 +166,8 @@
 
   async function evaluate(pid: string) {
     try {
-      evaluations = { ...evaluations, [pid]: await ppm.evaluateScenario(pid) };
+      const answer = await ppm.evaluateScenario(pid);
+      evaluations = { ...evaluations, [pid]: answer };
     } catch (err) {
       error = errorText(err, "p.scenarios.evaluate_failed");
     }
@@ -184,6 +196,7 @@
   const listProblems = (keys: string[]) =>
     keys.map((k) => t(k as Parameters<typeof t>[0], { min: STEPS_MIN, max: STEPS_MAX, list: LIST_MAX, bytes: NAME_MAX_BYTES })).join(" ");
 
+  let runFrontierTurn = 0;
   async function runFrontier(e: SubmitEvent) {
     e.preventDefault();
     fNotice = "";
@@ -194,15 +207,19 @@
     }
     fProblem = null;
     busy = true;
+    const mine = ++runFrontierTurn;
     try {
-      frontier = await ppm.scenarioFrontier(r.query);
+      const answer = await ppm.scenarioFrontier(r.query);
+      if (mine !== runFrontierTurn) return;
+      frontier = answer;
       frontierAsked = { currency: r.query.currency, mustInclude: r.query.mustInclude ?? [] };
       choice = null;
     } catch (err) {
+      if (mine !== runFrontierTurn) return;
       const k = frontierRefusalKey("frontier", err);
       fProblem = k ? t(k) : errorText(err, "p.frontier.could_not_read");
     } finally {
-      busy = false;
+      if (mine === runFrontierTurn) busy = false;
     }
   }
 

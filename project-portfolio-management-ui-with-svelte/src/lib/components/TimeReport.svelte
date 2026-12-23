@@ -46,6 +46,8 @@
 
   const planNames = $derived(Object.fromEntries((plans ?? []).map((p) => [p.pid, p.name])));
 
+  // Only the latest of overlapping reads may show (AU-181).
+  let showTurn = 0;
   async function show(e: SubmitEvent) {
     e.preventDefault();
     const r = timeReportQuery(form);
@@ -55,16 +57,20 @@
     }
     problem = null;
     busy = true;
+    const mine = ++showTurn;
     try {
-      report = await ppm.timeReport(r.query);
+      const answer = await ppm.timeReport(r.query);
+      if (mine !== showTurn) return;
+      report = answer;
       asked = r.query;
     } catch (err) {
+      if (mine !== showTurn) return;
       report = null;
       asked = null;
       const key = timeRefusalKey("report", err);
       problem = key ? t(key) : errorText(err, "p.timereport.could_not_load");
     } finally {
-      busy = false;
+      if (mine === showTurn) busy = false;
     }
   }
 

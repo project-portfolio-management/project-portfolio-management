@@ -15,11 +15,17 @@
   let title = $state("");
   let period = $state("");
 
+  // Only the latest of overlapping reads may show (AU-181).
+  let refreshTurn = 0;
   async function refresh() {
+    const mine = ++refreshTurn;
     try {
-      objectives = await ppm.listObjectives();
+      const answer = await ppm.listObjectives();
+      if (mine !== refreshTurn) return;
+      objectives = answer;
       error = null;
     } catch (err) {
+      if (mine !== refreshTurn) return;
       error = errorText(err, "ppm.common.loadFailed");
     }
   }
@@ -39,7 +45,8 @@
 
   async function showAlignment(pid: string) {
     try {
-      alignments = { ...alignments, [pid]: await ppm.alignment(pid) };
+      const answer = await ppm.alignment(pid);
+      alignments = { ...alignments, [pid]: answer };
     } catch (err) {
       error = errorText(err, "p.objectives.alignment_failed");
     }

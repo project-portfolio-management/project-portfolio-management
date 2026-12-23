@@ -29,12 +29,20 @@
   let year = $state(today.getFullYear());
   let month = $state(today.getMonth() + 1);
 
+  // Only the latest of overlapping reads may show (AU-181).
+  let loadRangesTurn = 0;
+  async function loadRanges() {
+    const mine = ++loadRangesTurn;
+    const answer = await ppm.availability();
+    if (mine === loadRangesTurn) ranges = answer;
+  }
+
   onMount(async () => {
     try {
       loaded = await ppm.meCalendar();
       days = maskToWeekdays(loaded.weekdays);
       holidays = loaded.holidays;
-      ranges = await ppm.availability();
+      await loadRanges();
     } catch (err) {
       error = errorText(err, "p.me.calendar.could_not_load_your_calendar");
     }
@@ -60,7 +68,7 @@
     try {
       // No person_ref: the service sets your own.
       await ppm.setAvailability({ from: rFrom, to: rTo, max_percent: rPercent, note: rNote || undefined });
-      ranges = await ppm.availability();
+      await loadRanges();
       rFrom = rTo = rNote = "";
     } catch (err) {
       rError = errorText(err, "p.me.calendar.could_not_save");
@@ -71,7 +79,7 @@
     rError = null;
     try {
       await ppm.removeAvailability(pid);
-      ranges = await ppm.availability();
+      await loadRanges();
     } catch (err) {
       rError = errorText(err, "p.me.calendar.could_not_remove");
     }

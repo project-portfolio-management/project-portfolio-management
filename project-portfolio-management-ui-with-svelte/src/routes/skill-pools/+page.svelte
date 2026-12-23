@@ -30,11 +30,17 @@
   let failure = $state<string | null>(null);
   let done = $state<string | null>(null);
 
+  // Only the latest of overlapping reads may show (AU-181).
+  let loadTurn = 0;
   async function load() {
+    const mine = ++loadTurn;
     try {
-      pools = (await ppm.skillPools()).skill_pools;
+      const answer = await ppm.skillPools();
+      if (mine !== loadTurn) return;
+      pools = answer.skill_pools;
       loadError = null;
     } catch (err) {
+      if (mine !== loadTurn) return;
       loadError = errorText(err, "p.skill_pools.could_not_load");
     }
   }

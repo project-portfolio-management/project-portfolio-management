@@ -77,13 +77,19 @@
   let planTasks = $state<Task[] | null>(null);
   let chosen = $state<Record<string, boolean>>({});
   let mode = $state<MilestoneMode>("linked");
+  // Only the latest of overlapping reads may show (AU-181).
+  let openLinksTurn = 0;
   async function openLinks(e: Event) {
     if (!(e.currentTarget as HTMLDetailsElement).open) return;
+    const mine = ++openLinksTurn;
     try {
-      planTasks = (await ppm.listTasks(item.plan_pid)).tasks;
+      const answer = await ppm.listTasks(item.plan_pid);
+      if (mine !== openLinksTurn) return;
+      planTasks = answer.tasks;
       chosen = Object.fromEntries(item.links.map((l) => [l.task_pid, true]));
       mode = item.completion_mode;
     } catch (err) {
+      if (mine !== openLinksTurn) return;
       onerror(errorText(err, "c.MilestoneCard.could_not_load_the_plan"));
     }
   }
@@ -94,11 +100,16 @@
   };
 
   let history = $state<NonNullable<MilestoneView["history"]> | null>(null);
+  let openHistoryTurn = 0;
   async function openHistory(e: Event) {
     if (!(e.currentTarget as HTMLDetailsElement).open) return;
+    const mine = ++openHistoryTurn;
     try {
-      history = (await ppm.milestone(item.pid)).history ?? [];
+      const answer = await ppm.milestone(item.pid);
+      if (mine !== openHistoryTurn) return;
+      history = answer.history ?? [];
     } catch (err) {
+      if (mine !== openHistoryTurn) return;
       onerror(errorText(err, "c.MilestoneCard.could_not_load_the_history"));
     }
   }

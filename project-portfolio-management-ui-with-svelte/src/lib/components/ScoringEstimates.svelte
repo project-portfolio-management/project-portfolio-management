@@ -44,8 +44,12 @@
   let notice = $state("");
   let busy = $state(false);
 
+  // Only the latest of overlapping reads may show (AU-181).
+  let loadScoresTurn = 0;
   async function loadScores() {
+    const mine = ++loadScoresTurn;
     const [wsjf, rice] = await Promise.all(MODELS.map((m) => ppm.modelScore(pid, m)));
+    if (mine !== loadScoresTurn) return;
     scores = { wsjf, rice };
   }
   async function load() {

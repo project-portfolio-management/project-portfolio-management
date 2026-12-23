@@ -25,14 +25,19 @@
   let notice = $state("");
   let busy = $state(false);
 
+  // Only the latest of overlapping reads may show (AU-181).
+  let loadTurn = 0;
   async function load() {
+    const mine = ++loadTurn;
     try {
       const [m, o] = await Promise.all([ppm.portfolioMilestones({ plan: pid }), ppm.organizations()]);
+      if (mine !== loadTurn) return;
       milestones = m.milestones;
       orgs = o.organizations;
       loaded = true;
       loadError = null;
     } catch (err) {
+      if (mine !== loadTurn) return;
       loadError = errorText(err, "p.signoffs.could_not_load");
     }
   }

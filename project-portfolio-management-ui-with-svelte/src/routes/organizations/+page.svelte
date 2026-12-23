@@ -26,11 +26,17 @@
   let problems = $state<string[]>([]);
   let notice = $state<string | null>(null);
 
+  // Only the latest of overlapping reads may show (AU-181).
+  let loadTurn = 0;
   async function load() {
+    const mine = ++loadTurn;
     try {
-      orgs = (await ppm.organizations()).organizations;
+      const answer = await ppm.organizations();
+      if (mine !== loadTurn) return;
+      orgs = answer.organizations;
       error = null;
     } catch (err) {
+      if (mine !== loadTurn) return;
       error = errorText(err, "p.organizations.could_not_load");
     }
   }

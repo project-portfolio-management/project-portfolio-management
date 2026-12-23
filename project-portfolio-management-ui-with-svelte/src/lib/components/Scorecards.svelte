@@ -64,11 +64,17 @@
   const unitWord = (unit: string) =>
     unit === "percent" ? t("p.deescalation.unit_percent") : unit === "count" ? t("p.deescalation.unit_count") : unit;
 
+  // Only the latest of overlapping reads may show (AU-181).
+  let loadTurn = 0;
   async function load() {
+    const mine = ++loadTurn;
     try {
-      scorecards = (await ppm.scorecards()).scorecards;
+      const answer = await ppm.scorecards();
+      if (mine !== loadTurn) return;
+      scorecards = answer.scorecards;
       loadError = null;
     } catch (err) {
+      if (mine !== loadTurn) return;
       loadError = errorText(err, "p.deescalation.could_not_load_scorecards");
     }
   }
@@ -78,31 +84,44 @@
   // each stays disabled until its answer has come, so a late answer cannot overwrite the reader's choice.
   const membersReady = $derived(view !== null && allKpis !== null && view.scorecard.pid === chosen);
 
+  let loadViewTurn = 0;
   async function loadView(pid: string, fill: boolean) {
+    const mine = ++loadViewTurn;
     try {
       const v = await ppm.scorecard(pid);
+      if (mine !== loadViewTurn) return;
       if (pid !== chosen) return;
       view = v;
       if (fill) members = v.kpis.map((k) => k.kpi_pid);
       viewError = null;
     } catch (err) {
+      if (mine !== loadViewTurn) return;
       viewError = errorText(err, "p.deescalation.could_not_load_scorecard");
     }
   }
+  let loadKpisTurn = 0;
   async function loadKpis() {
+    const mine = ++loadKpisTurn;
     try {
-      allKpis = (await ppm.kpis()).kpis.map((k) => ({ pid: k.kpi.pid, name: nameOf(k.kpi) }));
+      const answer = await ppm.kpis();
+      if (mine !== loadKpisTurn) return;
+      allKpis = answer.kpis.map((k) => ({ pid: k.kpi.pid, name: nameOf(k.kpi) }));
     } catch (err) {
+      if (mine !== loadKpisTurn) return;
       viewError = errorText(err, "p.deescalation.could_not_load_scorecard");
     }
   }
+  let loadTemplateTurn = 0;
   async function loadTemplate() {
     if (measures) return;
+    const mine = ++loadTemplateTurn;
     try {
       const m = (await ppm.scorecardTemplate()).measures;
+      if (mine !== loadTemplateTurn) return;
       picks = Object.fromEntries(m.map((x) => [x.key, { key: x.key, chosen: false, target: "", red: "" }]));
       measures = m;
     } catch (err) {
+      if (mine !== loadTemplateTurn) return;
       templateError = errorText(err, "p.deescalation.could_not_load_template");
     }
   }

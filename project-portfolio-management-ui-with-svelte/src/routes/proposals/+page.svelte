@@ -100,23 +100,29 @@
   let draftProblem = $state<string | null>(null);
   let draftNotice = $state("");
 
+  // Only the latest of overlapping reads may show (AU-181).
+  let openDraftTurn = 0;
   async function openDraft(p: Proposal) {
     draftPid = p.pid;
     draft = null;
     draftProblem = null;
     draftNotice = "";
+    const mine = ++openDraftTurn;
     try {
       const read = await ppm.getProposal(p.pid);
+      if (mine !== openDraftTurn) return;
       if (draftPid !== p.pid) return;
       draft = read;
       draftForm = proposalEditFormOf(read, (m, c) => minorToInput(m, c));
     } catch (err) {
+      if (mine !== openDraftTurn) return;
       const k = proposalEditRefusalKey(err);
       draftProblem = k ? t(k) : errorText(err, "p.intake.could_not_read_draft");
     }
   }
 
   function closeDraft() {
+    openDraftTurn += 1;
     draftPid = null;
     draft = null;
   }
@@ -157,6 +163,7 @@
   let forecast = $state<IntakeForecast | null>(null);
   let fcProblem = $state<string | null>(null);
 
+  let runForecastTurn = 0;
   async function runForecast(event: SubmitEvent) {
     event.preventDefault();
     const r = forecastQuery(fcForm);
@@ -165,20 +172,29 @@
       return;
     }
     fcProblem = null;
+    const mine = ++runForecastTurn;
     try {
-      forecast = await ppm.intakeForecast(r.query);
+      const answer = await ppm.intakeForecast(r.query);
+      if (mine !== runForecastTurn) return;
+      forecast = answer;
     } catch (err) {
+      if (mine !== runForecastTurn) return;
       const k = forecastRefusalKey(err);
       fcProblem = k ? t(k) : errorText(err, "p.intake.could_not_forecast");
     }
   }
 
+  let refreshTurn = 0;
   async function refresh() {
+    const mine = ++refreshTurn;
     try {
-      proposals = await ppm.listProposals(statusFilter || undefined);
+      const answer = await ppm.listProposals(statusFilter || undefined);
+      if (mine !== refreshTurn) return;
+      proposals = answer;
       error = null;
       if (editing) editing = proposals.find((p) => p.pid === editing?.pid) ?? null;
     } catch (err) {
+      if (mine !== refreshTurn) return;
       error = errorText(err, "ppm.common.loadFailed");
     }
   }
@@ -280,7 +296,8 @@
 
   async function showDuplicates(pid: string) {
     try {
-      duplicates = { ...duplicates, [pid]: await ppm.proposalDuplicates(pid) };
+      const answer = await ppm.proposalDuplicates(pid);
+      duplicates = { ...duplicates, [pid]: answer };
     } catch (err) {
       error = errorText(err, "p.proposals.duplicate_check_failed");
     }
@@ -289,7 +306,8 @@
   async function showLessons(pid: string) {
     error = null;
     try {
-      lessonsOf = { ...lessonsOf, [pid]: await ppm.proposalLessons(pid) };
+      const answer = await ppm.proposalLessons(pid);
+      lessonsOf = { ...lessonsOf, [pid]: answer };
     } catch (err) {
       const k = lessonRefusalKey("proposal", err);
       error = k ? t(k) : errorText(err, "p.lessons.could_not_read_similar");

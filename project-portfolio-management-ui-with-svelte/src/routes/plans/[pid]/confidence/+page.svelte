@@ -42,11 +42,17 @@
   const mark = (v: string) => CONFIDENCE_MARK[v as keyof typeof CONFIDENCE_MARK] ?? CONFIDENCE_MARK.not_assessed;
   const history = $derived(view ? newestFirst(view.history) : []);
 
+  // Only the latest of overlapping reads may show (AU-181).
+  let loadTurn = 0;
   async function load() {
     loadError = null;
+    const mine = ++loadTurn;
     try {
-      view = await ppm.deliveryConfidence(pid);
+      const answer = await ppm.deliveryConfidence(pid);
+      if (mine !== loadTurn) return;
+      view = answer;
     } catch (err) {
+      if (mine !== loadTurn) return;
       loadError = errorText(err, "p.confidence.could_not_load");
     }
   }

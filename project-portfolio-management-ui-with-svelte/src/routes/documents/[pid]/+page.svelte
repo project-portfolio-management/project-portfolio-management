@@ -32,24 +32,31 @@
   /** Whether a version the reader asked for is on its way. */
   let opening = false;
 
+  // Only the latest of overlapping reads may show (AU-181).
+  let loadTurn = 0;
   /**
    * Read the document again, and the version that matters now. `from` is the version that was on the screen when this was
    * asked for: if the reader has opened another since, theirs stays.
    */
   async function load(from: string | undefined = undefined) {
     let mine = read;
+    const turn = ++loadTurn;
     try {
-      doc = await ppm.document(pid);
+      const now = await ppm.document(pid);
+      if (turn !== loadTurn) return;
+      doc = now;
       // A version on its way sees to this itself, once it is here or given up.
       if (opening) return;
       if (selected?.pid !== from) return void (await refresh());
       const v = inFlight(doc) ?? doc.versions.find((x) => x.status === "effective") ?? doc.versions.at(-1) ?? null;
       mine = ++read;
       const answer = v ? await ppm.documentVersion(pid, v.version) : null;
+      if (turn !== loadTurn) return;
       if (mine !== read) return;
       if (answer) show(answer);
       error = null;
     } catch (err) {
+      if (turn !== loadTurn) return;
       if (mine === read) error = errorText(err, "p.documents.pid.could_not_load_the_document");
     }
   }
@@ -172,11 +179,16 @@
     flight?.approval_pid && run(() => ppm.decideApproval(flight!.approval_pid!, { decision, comment: decision === "rejected" ? t("p.documents.pid.needs_changes") : undefined }), decision === "approved" ? t("p.documents.pid.approved") : t("p.documents.pid.sent_back_to_draft"));
   const effective = () => flight && run(() => ppm.makeDocumentVersionEffective(pid, flight!.version), t("p.documents.pid.in_force_from_today"));
   const nextDraft = () => run(() => ppm.newDocumentVersion(pid), t("p.documents.pid.next_draft_started"));
+  let lookupTurn = 0;
   async function lookup(e: SubmitEvent) {
     e.preventDefault();
+    const turn = ++lookupTurn;
     try {
-      inForce = await ppm.documentInForce(pid, asOf || undefined);
+      const answer = await ppm.documentInForce(pid, asOf || undefined);
+      if (turn !== lookupTurn) return;
+      inForce = answer;
     } catch (err) {
+      if (turn !== lookupTurn) return;
       error = errorText(err, "p.documents.pid.could_not_look_that_up");
     }
   }

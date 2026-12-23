@@ -42,31 +42,52 @@
   let error = $state<string | null>(null);
   let status = $state("");
 
+  // Only the latest of overlapping reads may show (AU-181).
+  let loadTurn = 0;
   async function load() {
+    const mine = ++loadTurn;
     try {
       const r = await ppm.onboardingCases(pid);
+      if (mine !== loadTurn) return;
       cases = r.cases;
       hidden = r.hidden_people_cases;
-      closeout = await ppm.closeout(pid);
+      const answer = await ppm.closeout(pid);
+      if (mine !== loadTurn) return;
+      closeout = answer;
       try {
-        access = await ppm.accessRecords(pid);
+        const answer2 = await ppm.accessRecords(pid);
+        if (mine !== loadTurn) return;
+        access = answer2;
         accessDenied = false;
       } catch (e) {
+        if (mine !== loadTurn) return;
         if (e instanceof ApiError && e.status === 403) accessDenied = true;
         else throw e;
       }
-      if (open) open = await ppm.onboardingCase(open.pid);
+      const at = open?.pid;
+      if (at) {
+        const answer3 = await ppm.onboardingCase(at);
+        if (mine !== loadTurn) return;
+        // Another checklist may have been opened meanwhile.
+        if (open?.pid === at) open = answer3;
+      }
       error = null;
     } catch (err) {
+      if (mine !== loadTurn) return;
       error = errorText(err, "p.plans.pid.onboarding.could_not_load");
     }
   }
   onMount(load);
 
+  let showTurn = 0;
   async function show(c: OnboardingCaseSummary) {
+    const mine = ++showTurn;
     try {
-      open = await ppm.onboardingCase(c.pid);
+      const answer = await ppm.onboardingCase(c.pid);
+      if (mine !== showTurn) return;
+      open = answer;
     } catch (err) {
+      if (mine !== showTurn) return;
       status = errorText(err, "p.plans.pid.onboarding.could_not_open_the_checklist");
     }
   }

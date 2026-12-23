@@ -64,16 +64,22 @@
     return key ? t(key) : errorText(err, fallback);
   }
 
+  // Only the latest of overlapping reads may show (AU-181).
+  let openFormTurn = 0;
   async function openForm() {
     open = true;
     form = emptyEntryForm(today);
     problem = null;
     notice = "";
     if (plans) return;
+    const mine = ++openFormTurn;
     try {
-      plans = await planRepo.list();
+      const answer = await planRepo.list();
+      if (mine !== openFormTurn) return;
+      plans = answer;
       loadError = null;
     } catch (err) {
+      if (mine !== openFormTurn) return;
       loadError = errorText(err, "p.timeentry.could_not_load_plans");
     }
   }
@@ -81,7 +87,9 @@
   const planName = (pid: string) => plans?.find((p) => p.pid === pid)?.name ?? "";
   const taskName = (pid: string | null) => (pid ? tasks?.find((x) => x.pid === pid)?.title ?? t("p.timeentry.task_unnamed") : t("p.timeentry.no_task"));
 
+  let loadPlanTurn = 0;
   async function loadPlan(pid: string) {
+    const mine = ++loadPlanTurn;
     tasks = null;
     entries = null;
     entriesFor = pid;
@@ -89,11 +97,25 @@
     if (!pid) return;
     try {
       const [ts, es] = await Promise.all([ppm.listTasks(pid), ppm.timeEntries(pid)]);
+      if (mine !== loadPlanTurn) return;
       if (entriesFor !== pid) return;
       tasks = ts.tasks;
       entries = me ? ownEntries(es, me) : [];
       loadError = null;
     } catch (err) {
+      if (mine !== loadPlanTurn) return;
+      loadError = why("entries", err, "p.timeentry.could_not_load_plan");
+    }
+  }
+
+  /** Read what is recorded again; a read that fails says so, and is not taken for a failed recording. */
+  async function readEntries(pid: string) {
+    try {
+      const fresh = await ppm.timeEntries(pid);
+      if (entriesFor !== pid) return;
+      entries = me ? ownEntries(fresh, me) : [];
+    } catch (err) {
+      if (entriesFor !== pid) return;
       loadError = why("entries", err, "p.timeentry.could_not_load_plan");
     }
   }
@@ -121,7 +143,7 @@
       const day = r.body.spent_on;
       form = { ...emptyEntryForm(day), planPid: form.planPid, taskPid: form.taskPid, category: form.category, billable: form.billable };
       onrecorded(day);
-      entries = me ? ownEntries(await ppm.timeEntries(r.planPid), me) : [];
+      await readEntries(r.planPid);
     } catch (err) {
       problem = why("record", err, "p.timeentry.could_not_record");
     } finally {

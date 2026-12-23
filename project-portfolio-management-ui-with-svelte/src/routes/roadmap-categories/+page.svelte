@@ -35,11 +35,17 @@
   let editName = $state("");
   let editTranslations = $state("");
 
+  // Only the latest of overlapping reads may show (AU-181).
+  let loadTurn = 0;
   async function load() {
+    const mine = ++loadTurn;
     try {
-      list = await ppm.roadmapCategories();
+      const answer = await ppm.roadmapCategories();
+      if (mine !== loadTurn) return;
+      list = answer;
       loadError = null;
     } catch (err) {
+      if (mine !== loadTurn) return;
       loadError = errorText(err, "p.roadmap_categories.could_not_load");
     }
   }

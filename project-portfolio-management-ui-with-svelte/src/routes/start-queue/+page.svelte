@@ -16,11 +16,17 @@
   let error = $state<string | null>(null);
   let busy = $state(false);
 
+  // Only the latest of overlapping reads may show (AU-181).
+  let loadTurn = 0;
   async function load() {
+    const mine = ++loadTurn;
     try {
-      queue = await ppm.startQueue();
+      const answer = await ppm.startQueue();
+      if (mine !== loadTurn) return;
+      queue = answer;
       error = null;
     } catch (err) {
+      if (mine !== loadTurn) return;
       error = errorText(err, "p.start_queue.could_not_load");
     }
   }

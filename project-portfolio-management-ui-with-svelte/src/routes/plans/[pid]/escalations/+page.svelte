@@ -96,11 +96,17 @@
   let response = $state<Record<string, string>>({});
   let resolveProblemsOf = $state<Record<string, string[]>>({});
 
+  // Only the latest of overlapping reads may show (AU-181).
+  let loadTurn = 0;
   async function load() {
+    const mine = ++loadTurn;
     try {
-      list = (await ppm.planEscalations(pid)).escalations;
+      const answer = await ppm.planEscalations(pid);
+      if (mine !== loadTurn) return;
+      list = answer.escalations;
       error = null;
     } catch (err) {
+      if (mine !== loadTurn) return;
       error = errorText(err, "p.escalations.could_not_load");
     }
   }
@@ -109,19 +115,24 @@
     void loadRisks();
   });
 
+  let loadRisksTurn = 0;
   /** The risks one can be chosen from, read once, when the reason is first a risk. */
   async function loadRisks() {
     if (reason !== "risk" || risks !== null || risksBusy) return;
     risksBusy = true;
+    const mine = ++loadRisksTurn;
     try {
-      risks = await ppm.listRisks(pid);
+      const answer = await ppm.listRisks(pid);
+      if (mine !== loadRisksTurn) return;
+      risks = answer;
       risksError = null;
       risksOff = false;
     } catch (err) {
+      if (mine !== loadRisksTurn) return;
       risksOff = err instanceof ApiError && (err.body as { code?: unknown } | undefined)?.code === "module_disabled";
       risksError = errorText(err, "p.escalations.could_not_load_risks");
     } finally {
-      risksBusy = false;
+      if (mine === loadRisksTurn) risksBusy = false;
     }
   }
 

@@ -20,11 +20,17 @@
   let error = $state<string | null>(null);
   let period = $state("");
 
+  // Only the latest of overlapping reads may show (AU-181).
+  let refreshTurn = 0;
   async function refresh() {
+    const mine = ++refreshTurn;
     try {
-      list = await ppm.okrs(period.trim() || undefined);
+      const answer = await ppm.okrs(period.trim() || undefined);
+      if (mine !== refreshTurn) return;
+      list = answer;
       error = null;
     } catch (err) {
+      if (mine !== refreshTurn) return;
       error = errorText(err, "p.okrs.could_not_load_the_okrs");
     }
   }

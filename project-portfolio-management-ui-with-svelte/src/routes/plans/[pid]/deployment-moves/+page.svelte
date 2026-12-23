@@ -23,13 +23,21 @@
   let form = $state({ task_pid: "", new_start: "", reason: "", approver_ref: "" });
   let why = $state<Record<string, string>>({});
 
+  // Only the latest of overlapping reads may show (AU-181).
+  let loadTurn = 0;
   async function load() {
+    const mine = ++loadTurn;
     try {
-      data = await ppm.deploymentMoves(pid);
-      tasks = (await ppm.listTasks(pid)).tasks.filter((x) => x.status !== "done");
+      const answer = await ppm.deploymentMoves(pid);
+      if (mine !== loadTurn) return;
+      data = answer;
+      const answer2 = await ppm.listTasks(pid);
+      if (mine !== loadTurn) return;
+      tasks = answer2.tasks.filter((x) => x.status !== "done");
       if (!form.task_pid && tasks[0]) form.task_pid = tasks[0].pid;
       error = null;
     } catch (err) {
+      if (mine !== loadTurn) return;
       error = errorText(err, "p.moves.could_not_load");
     }
   }

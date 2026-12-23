@@ -28,13 +28,18 @@
   let linkHammock = $state("");
   let linkMember = $state("");
 
+  // Only the latest of overlapping reads may show (AU-181).
+  let loadTurn = 0;
   async function load() {
+    const mine = ++loadTurn;
     try {
       const [h, ts] = await Promise.all([ppm.hammocks(pid), ppm.listTasks(pid)]);
+      if (mine !== loadTurn) return;
       hammocks = h.hammocks;
       tasks = ts.tasks;
       loadError = null;
     } catch (err) {
+      if (mine !== loadTurn) return;
       loadError = errorText(err, "p.hammock.could_not_load");
     }
   }

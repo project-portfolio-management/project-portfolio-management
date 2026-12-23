@@ -36,6 +36,8 @@
     }
   });
 
+  // Only the latest of overlapping reads may show (AU-181).
+  let readTurn = 0;
   async function read(e: SubmitEvent) {
     e.preventDefault();
     if (!plan) {
@@ -45,21 +47,26 @@
     problem = null;
     busy = true;
     keyResults = {};
+    const mine = ++readTurn;
     try {
-      data = await ppm.planOkr(plan);
+      const answer = await ppm.planOkr(plan);
+      if (mine !== readTurn) return;
+      data = answer;
     } catch (err) {
+      if (mine !== readTurn) return;
       data = null;
       const key = okrReadRefusalKey(err);
       problem = key ? t(key) : errorText(err, "p.planokr.could_not");
     } finally {
-      busy = false;
+      if (mine === readTurn) busy = false;
     }
   }
 
   async function readKeyResults(e: Event, objectivePid: string) {
     if (!(e.currentTarget as HTMLDetailsElement).open || keyResults[objectivePid]) return;
     try {
-      keyResults[objectivePid] = await ppm.objectiveKeyResults(objectivePid);
+      const answer = await ppm.objectiveKeyResults(objectivePid);
+      keyResults[objectivePid] = answer;
     } catch (err) {
       const key = okrReadRefusalKey(err);
       problem = key ? t(key) : errorText(err, "p.planokr.could_not");

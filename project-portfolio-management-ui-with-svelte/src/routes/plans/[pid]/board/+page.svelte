@@ -61,7 +61,10 @@
   /** Set when the plan has more tasks than one answer carries (a very large plan). */
   let shownOf = $state<{ shown: number; total: number } | null>(null);
 
+  // Only the latest of overlapping reads may show (AU-181).
+  let loadTurn = 0;
   async function load() {
+    const mine = ++loadTurn;
     try {
       // Independent reads in parallel, not one after another (CQ-17).
       const [listed, sprintList, standupNow, velocityNow] = await Promise.all([
@@ -70,6 +73,7 @@
         ppm.standup(pid),
         ppm.velocity(pid),
       ]);
+      if (mine !== loadTurn) return;
       tasks = listed.tasks;
       shownOf = listed.truncated ? { shown: listed.tasks.length, total: listed.total ?? listed.tasks.length } : null;
       sprints = sprintList;
@@ -79,13 +83,22 @@
       if (!selectedSprint && sprints.length > 0) {
         selectedSprint = sprints[0]?.pid ?? "";
       }
-      if (selectedSprint) {
-        [burndown, notes] = await Promise.all([
-          ppm.burndown(pid, selectedSprint),
-          ppm.listNotes(pid, selectedSprint),
-        ]);
-      }
+      if (selectedSprint) await loadSprint(selectedSprint);
     } catch (err) {
+      if (mine !== loadTurn) return;
+      error = errorText(err, "ppm.common.loadFailed");
+    }
+  }
+  let loadSprintTurn = 0;
+  /** The burndown and the notes of one sprint: both change with the choice (AU-140). */
+  async function loadSprint(sprint: string) {
+    const mine = ++loadSprintTurn;
+    try {
+      const answer = await Promise.all([ppm.burndown(pid, sprint), ppm.listNotes(pid, sprint)]);
+      if (mine !== loadSprintTurn) return;
+      [burndown, notes] = answer;
+    } catch (err) {
+      if (mine !== loadSprintTurn) return;
       error = errorText(err, "ppm.common.loadFailed");
     }
   }
@@ -198,13 +211,9 @@
   async function selectSprint(value: string) {
     selectedSprint = value;
     burndown = null;
-    if (value) {
-      try {
-        burndown = await ppm.burndown(pid, value);
-      } catch (err) {
-        error = errorText(err, "ppm.common.loadFailed");
-      }
-    }
+    notes = [];
+    if (value) await loadSprint(value);
+    else loadSprintTurn += 1;
   }
 
   const burndownColumns = (total: number): DataGridColumn[] => [

@@ -28,17 +28,21 @@
   let loaded = $state(false);
 
   onMount(async () => {
-    const [c, b] = await Promise.allSettled([ppm.criticalChain(pid), ppm.chainBuffers(pid)]);
+    const [c] = await Promise.allSettled([ppm.criticalChain(pid), loadBuffers()]);
     if (c.status === "fulfilled") chain = c.value;
     else error = errorText(c.reason, "p.critical_chain.could_not_load_chain");
-    if (b.status === "fulfilled") buffers = b.value;
     loaded = true;
   });
 
+  // Only the latest of overlapping reads may show (AU-181).
+  let loadBuffersTurn = 0;
   /** The buffers are sized from the estimates, so a saved estimate reads them again. */
-  async function reloadBuffers() {
+  async function loadBuffers() {
+    const mine = ++loadBuffersTurn;
     try {
-      buffers = await ppm.chainBuffers(pid);
+      const answer = await ppm.chainBuffers(pid);
+      if (mine !== loadBuffersTurn) return;
+      buffers = answer;
     } catch {
       // The buffers already shown stay; the next load reads them.
     }
@@ -210,7 +214,7 @@
   </section>
 {/if}
 
-<CcpmEstimates {pid} onsaved={() => void reloadBuffers()} />
+<CcpmEstimates {pid} onsaved={() => void loadBuffers()} />
 <FrozenBufferPlan {pid} />
 
 <style>

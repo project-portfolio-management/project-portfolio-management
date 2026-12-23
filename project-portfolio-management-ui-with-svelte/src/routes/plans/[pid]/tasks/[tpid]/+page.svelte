@@ -56,10 +56,16 @@
   // button is offered and the service decides.
   let planIssues = $state<Issue[] | null>(null);
   let issuesLoaded = $state(false);
+  // Only the latest of overlapping reads may show (AU-181).
+  let loadIssuesTurn = 0;
   async function loadIssues() {
+    const mine = ++loadIssuesTurn;
     try {
-      planIssues = (await ppm.planIssues(pid)).issues;
+      const answer = await ppm.planIssues(pid);
+      if (mine !== loadIssuesTurn) return;
+      planIssues = answer.issues;
     } catch {
+      if (mine !== loadIssuesTurn) return;
       planIssues = null;
     }
     issuesLoaded = true;

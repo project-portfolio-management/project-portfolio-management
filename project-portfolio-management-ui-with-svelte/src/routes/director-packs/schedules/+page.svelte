@@ -32,12 +32,18 @@
   };
   const scheduled = $derived(new Set((schedules ?? []).map((s) => s.audience)));
 
+  // Only the latest of overlapping reads may show (AU-181).
+  let loadTurn = 0;
   async function load() {
     loadError = null;
+    const mine = ++loadTurn;
     try {
-      schedules = (await ppm.packSchedules()).schedules;
+      const answer = await ppm.packSchedules();
+      if (mine !== loadTurn) return;
+      schedules = answer.schedules;
       days = Object.fromEntries(schedules.map((s) => [s.pid, s.day_of_month]));
     } catch (err) {
+      if (mine !== loadTurn) return;
       loadError = rhythmRefusalKey("schedule", err) ? t("p.director_pack.refused_edit") : errorText(err, "p.director_pack.could_not_load_schedules");
     }
   }

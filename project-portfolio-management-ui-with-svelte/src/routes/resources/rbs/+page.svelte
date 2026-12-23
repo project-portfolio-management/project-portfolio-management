@@ -26,7 +26,8 @@
     }
     open = { ...open, [role]: "loading" };
     try {
-      open = { ...open, [role]: await ppm.roleTasks(role) };
+      const answer = await ppm.roleTasks(role);
+      open = { ...open, [role]: answer };
     } catch (err) {
       open = { ...open, [role]: { error: errorReason(err) } };
     }

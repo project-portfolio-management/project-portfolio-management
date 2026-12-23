@@ -77,10 +77,16 @@
     }
   }
 
+  // Only the latest of overlapping reads may show (AU-181).
+  let loadRecentTurn = 0;
   async function loadRecent() {
+    const turn = ++loadRecentTurn;
     try {
-      recent = await repo.recentMerges();
+      const answer = await repo.recentMerges();
+      if (turn !== loadRecentTurn) return;
+      recent = answer;
     } catch (err) {
+      if (turn !== loadRecentTurn) return;
       error = describe(err, "ppm.common.loadFailed");
     }
   }

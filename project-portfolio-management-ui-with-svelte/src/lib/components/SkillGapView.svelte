@@ -25,6 +25,8 @@
   let problem = $state<string | null>(null);
   let busy = $state(false);
 
+  // Only the latest of overlapping reads may show (AU-181).
+  let readTurn = 0;
   async function read(e: SubmitEvent) {
     e.preventDefault();
     if (!plan) {
@@ -33,13 +35,17 @@
     }
     problem = null;
     busy = true;
+    const mine = ++readTurn;
     try {
-      data = await ppm.skillGap(plan);
+      const answer = await ppm.skillGap(plan);
+      if (mine !== readTurn) return;
+      data = answer;
     } catch (err) {
+      if (mine !== readTurn) return;
       data = null;
       problem = errorText(err, "p.skillgap.could_not");
     } finally {
-      busy = false;
+      if (mine === readTurn) busy = false;
     }
   }
 

@@ -24,10 +24,16 @@
   let role = $state("");
   let busy = $state(false);
 
+  // Only the latest of overlapping reads may show (AU-181).
+  let loadTurn = 0;
   async function load() {
+    const mine = ++loadTurn;
     try {
-      roles = await ppm.resourceRoles();
+      const answer = await ppm.resourceRoles();
+      if (mine !== loadTurn) return;
+      roles = answer;
     } catch (err) {
+      if (mine !== loadTurn) return;
       error = errorText(err, "p.resource_roles.could_not_load");
     }
   }

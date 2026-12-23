@@ -20,13 +20,21 @@
   let error = $state<string | null>(null);
   let busy = $state(false);
 
+  // Only the latest of overlapping reads may show (AU-181).
+  let loadTurn = 0;
   async function load() {
+    const mine = ++loadTurn;
     try {
-      pipe = await ppm.portfolioPipeline();
-      pools = (await ppm.skillPools()).skill_pools.filter((p) => p.active);
+      const answer = await ppm.portfolioPipeline();
+      if (mine !== loadTurn) return;
+      pipe = answer;
+      const answer2 = await ppm.skillPools();
+      if (mine !== loadTurn) return;
+      pools = answer2.skill_pools.filter((p) => p.active);
       if (!pick && pools[0]) pick = pools[0].pid;
       error = null;
     } catch (err) {
+      if (mine !== loadTurn) return;
       error = errorText(err, "p.critical_chain.could_not_load_pipeline");
     }
   }

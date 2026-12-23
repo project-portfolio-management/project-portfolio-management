@@ -44,11 +44,17 @@
   let sError = $state<string | null>(null);
   let found = $state<{ applies: string; result: CustomFieldSearch } | null>(null);
 
+  // Only the latest of overlapping reads may show (AU-181).
+  let loadTurn = 0;
   async function load() {
+    const mine = ++loadTurn;
     try {
-      defs = await ppm.customFields();
+      const answer = await ppm.customFields();
+      if (mine !== loadTurn) return;
+      defs = answer;
       loadError = null;
     } catch (err) {
+      if (mine !== loadTurn) return;
       loadError = errorText(err, "p.custom_fields.could_not_load");
     }
   }
@@ -100,6 +106,7 @@
     }
   }
 
+  let searchTurn = 0;
   async function search(e: SubmitEvent) {
     e.preventDefault();
     found = null;
@@ -113,9 +120,13 @@
       return;
     }
     sError = null;
+    const mine = ++searchTurn;
     try {
-      found = { applies: sApplies, result: await ppm.searchCustomFields(sApplies, sDef.key, v.value) };
+      const answer = await ppm.searchCustomFields(sApplies, sDef.key, v.value);
+      if (mine !== searchTurn) return;
+      found = { applies: sApplies, result: answer };
     } catch (err) {
+      if (mine !== searchTurn) return;
       sError = errorText(err, "p.custom_fields.could_not_search");
     }
   }

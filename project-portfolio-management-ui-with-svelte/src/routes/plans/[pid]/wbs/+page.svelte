@@ -26,11 +26,19 @@
   let linkCounts = $state<Record<string, number>>({});
   let linkCountsFailed = $state(false);
 
+  // Only the latest of overlapping reads may show (AU-181).
+  let loadTasksTurn = 0;
+  async function loadTasks() {
+    const mine = ++loadTasksTurn;
+    const r = await ppm.listTasks(pid);
+    if (mine !== loadTasksTurn) return;
+    tasks = r.tasks;
+    shown = r.truncated ? { total: r.total ?? r.tasks.length } : null;
+  }
+
   onMount(async () => {
     try {
-      const r = await ppm.listTasks(pid);
-      tasks = r.tasks;
-      shown = r.truncated ? { total: r.total ?? r.tasks.length } : null;
+      await loadTasks();
     } catch (err) {
       error = errorText(err, "p.plans.pid.wbs.could_not_load_the_tasks");
     }
@@ -50,9 +58,7 @@
     if (!change) return;
     try {
       await ppm.setTaskOrder(pid, change.parent_task_pid, change.order);
-      const r = await ppm.listTasks(pid);
-      tasks = r.tasks;
-      shown = r.truncated ? { total: r.total ?? r.tasks.length } : null;
+      await loadTasks();
       notice = t("p.plans.pid.wbs.moved", { title });
     } catch (err) {
       notice = t("p.plans.pid.wbs.could_not_move", { reason: errorReason(err) });

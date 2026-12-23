@@ -38,7 +38,10 @@
     workflows.filter((w) => w.applies_to === "issue" && w.plan_pid === pid),
   );
 
+  // Only the latest of overlapping reads may show (AU-181).
+  let loadTurn = 0;
   async function load() {
+    const mine = ++loadTurn;
     try {
       const [members, allRoles, allTypes, chosen, allWorkflows] = await Promise.all([
         ppm.planRoleMembers(pid),
@@ -47,12 +50,14 @@
         ppm.planIssueTypes(pid),
         ppm.workflows(),
       ]);
+      if (mine !== loadTurn) return;
       roster = members;
       roles = allRoles;
       types = allTypes;
       offered = chosen.types;
       workflows = allWorkflows;
     } catch (err) {
+      if (mine !== loadTurn) return;
       error = errorText(err, "p.issue_settings.could_not_load");
     }
   }

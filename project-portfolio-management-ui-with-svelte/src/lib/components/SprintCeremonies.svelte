@@ -36,14 +36,19 @@
   let notice = $state("");
   let busy = $state(false);
 
+  // Only the latest of overlapping reads may show (AU-181).
+  let loadTurn = 0;
   async function load(sprint: string) {
+    const mine = ++loadTurn;
     try {
       const [c, m] = await Promise.all([ppm.sprintCeremonies(sprint), ppm.sprintCommitment(sprint)]);
+      if (mine !== loadTurn) return;
       if (sprint !== sprintPid) return;
       ceremonies = c;
       commitment = m;
       loadError = null;
     } catch (err) {
+      if (mine !== loadTurn) return;
       loadError = errorText(err, "p.ceremony.could_not_load");
     }
   }

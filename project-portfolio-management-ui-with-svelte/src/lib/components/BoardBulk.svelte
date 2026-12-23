@@ -53,11 +53,17 @@
   const titleOf = (p: string) => tasks.find((x) => x.pid === p)?.title;
   const planName = (p: string) => plans?.find((x) => x.pid === p)?.name ?? p.slice(0, 8);
 
+  // Only the latest of overlapping reads may show (AU-181).
+  let openedTurn = 0;
   async function opened(e: Event) {
     if (!(e.currentTarget as HTMLDetailsElement).open || plans !== null) return;
+    const mine = ++openedTurn;
     try {
-      plans = await planRepo.list();
+      const answer = await planRepo.list();
+      if (mine !== openedTurn) return;
+      plans = answer;
     } catch (err) {
+      if (mine !== openedTurn) return;
       problem = errorText(err, "p.bulk.could_not_load_plans");
     }
   }

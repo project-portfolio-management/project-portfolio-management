@@ -23,13 +23,19 @@
   let actorFilter = $state("");
   let actionFilter = $state("");
 
+  // Only the latest of overlapping reads may show (AU-181).
+  let loadTrailTurn = 0;
   async function loadTrail() {
+    const mine = ++loadTrailTurn;
     try {
-      trail = await ppm.auditorTrail({
+      const answer = await ppm.auditorTrail({
         actor: actorFilter.trim() || undefined,
         action: actionFilter.trim() || undefined,
       });
+      if (mine !== loadTrailTurn) return;
+      trail = answer;
     } catch (err) {
+      if (mine !== loadTrailTurn) return;
       error = errorText(err, "ppm.common.loadFailed");
     }
   }

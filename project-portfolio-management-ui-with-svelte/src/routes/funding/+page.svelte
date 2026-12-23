@@ -53,9 +53,15 @@
   const packColumns = (names: string[]): DataGridColumn[] =>
     names.map((n, i) => ({ id: `c${i}`, header: n, rowHeader: i === 0, accessor: (row) => cellOf(row, i).text, ...(i === 0 ? {} : { cell: packCell }) }));
 
+  // Only the latest of overlapping reads may show (AU-181).
+  let loadSourcesTurn = 0;
   async function loadSources() {
-    sources = (await ppm.fundingSources()).funding_sources;
+    const mine = ++loadSourcesTurn;
+    const answer = await ppm.fundingSources();
+    if (mine !== loadSourcesTurn) return;
+    sources = answer.funding_sources;
   }
+  let loadMoneyTurn = 0;
   async function loadMoney() {
     moneyError = null;
     const problem = fyProblem(fy);
@@ -63,9 +69,13 @@
       moneyError = t(problem);
       return;
     }
+    const mine = ++loadMoneyTurn;
     try {
-      moneyBody = await ppm.portfolioMoney(fy.trim() ? Number(fy) : undefined, combine);
+      const answer = await ppm.portfolioMoney(fy.trim() ? Number(fy) : undefined, combine);
+      if (mine !== loadMoneyTurn) return;
+      moneyBody = answer;
     } catch (err) {
+      if (mine !== loadMoneyTurn) return;
       moneyError = errorText(err, "p.funding.could_not_load_money");
     }
   }
@@ -116,8 +126,10 @@
     }
   }
 
+  let loadLinesTurn = 0;
   /** Choosing another plan starts afresh; reloading after a change keeps what was said about it. */
   async function loadLines(fresh = true) {
+    const mine = ++loadLinesTurn;
     if (fresh) {
       linesError = null;
       lineNotice = "";
@@ -125,8 +137,11 @@
     }
     if (!planPid) return;
     try {
-      lines = (await ppm.budget(planPid)).lines;
+      const answer = await ppm.budget(planPid);
+      if (mine !== loadLinesTurn) return;
+      lines = answer.lines;
     } catch (err) {
+      if (mine !== loadLinesTurn) return;
       linesError = errorText(err, "p.funding.could_not_load_lines");
     }
   }

@@ -30,28 +30,36 @@
   /** The calendar read failed for a reason other than "none", so the chart is not shaded. */
   let calendarFailed = $state(false);
 
+  // Only the latest of overlapping reads may show (AU-181).
+  let loadScheduleTurn = 0;
   async function loadSchedule(pid: string) {
     if (!pid) return;
     loading = true;
     error = null;
     calendarFailed = false;
+    const mine = ++loadScheduleTurn;
     try {
-      schedule = await client.schedule(pid);
+      const answer = await client.schedule(pid);
+      if (mine !== loadScheduleTurn) return;
+      schedule = answer;
       // The plan's own working days shade the chart; without a calendar nothing is shaded.
       try {
         const cal = await client.planCalendar(pid);
+        if (mine !== loadScheduleTurn) return;
         mask = cal.weekdays;
         holidays = cal.holidays;
       } catch (err) {
+        if (mine !== loadScheduleTurn) return;
         mask = "";
         holidays = [];
         calendarFailed = !isAbsent(err);
       }
     } catch (err) {
+      if (mine !== loadScheduleTurn) return;
       error = errorReason(err);
       schedule = null;
     } finally {
-      loading = false;
+      if (mine === loadScheduleTurn) loading = false;
     }
   }
 

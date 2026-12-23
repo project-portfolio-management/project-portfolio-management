@@ -47,15 +47,20 @@
   let consensusFor = $state<string | null>(null);
   let consensus = $state<Consensus | null>(null);
 
+  // Only the latest of overlapping reads may show (AU-181).
+  let refreshTurn = 0;
   async function refresh() {
+    const mine = ++refreshTurn;
     try {
       const page = await api.listReviewsPage({
         status: statusFilter || undefined,
       });
+      if (mine !== refreshTurn) return;
       reviews = page.items;
       reviewsMore = page.more;
       error = null;
     } catch (err) {
+      if (mine !== refreshTurn) return;
       error = errorText(err, "p.reviews.could_not_load_reviews");
     }
   }
@@ -113,11 +118,16 @@
     }
   }
 
+  let showConsensusTurn = 0;
   async function showConsensus(pid: string) {
     consensusFor = pid;
+    const mine = ++showConsensusTurn;
     try {
-      consensus = await api.consensus(subjectKind, pid);
+      const answer = await api.consensus(subjectKind, pid);
+      if (mine !== showConsensusTurn) return;
+      consensus = answer;
     } catch (err) {
+      if (mine !== showConsensusTurn) return;
       error = errorText(err, "p.reviews.could_not_load_consensus");
     }
   }

@@ -97,8 +97,6 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 - On a plan's critical path it read "{count} critical chains{more}." and now reads "Critical chains". The heading is machine-written in the other languages.
 
-||||||| parent of ae52edea (fix: the governance and sign-in guides say what the service does (AU-187))
-
 ### Fixed — what `.env.example` says about `OIDC_ISSUER` (AU-187, 2026-12-23)
 
 - It said that the API verifies a Keycloak realm's tokens only. The API takes any OpenID Connect provider's
@@ -106,6 +104,16 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 - It says that in the Compose stack `AUTH_API_URL` goes in `.env`, as `compose.yaml` overrides `.env.ui`.
 - In the Compose stack the interface now reads its settings from `.env.ui`, which needs Compose 2.24 (AU-186). Not verified: `.env.ui` with a running interface.
 - Text only in this project. Not done: a sign-in with Microsoft Entra ID without Keycloak was not tried.
+
+### Fixed — a late answer no longer replaces a newer one, on any page (AU-140, AU-181, 2026-12-23)
+
+- On about 100 pages and components an answer that came late could be shown under a newer choice: another sprint's notes on the board, another
+  plan's chart on `/gantt`, another plan's score on `/prioritization`, another plan's lines on `/funding` and in the ledger forms. A late failure
+  could also hide a newer success. All of them drop it now.
+- Asking for the detail of two rows quickly could lose the first row's answer (reports, scenarios, proposals, objectives, approval runs, roles, benefits). Both stay.
+- After a time entry was recorded, a list that could not be read again said that the time was not recorded. It says now that the list could not be read.
+- A new test reads every component and refuses a load without the guard. Not done: answers to writes are not checked, and loads that run
+  once as the page opens are left as they are, as nothing newer can exist. Four pages have a browser test; the others are covered by the reading test only.
 
 ## [0.3.1] - 2026-12-20
 

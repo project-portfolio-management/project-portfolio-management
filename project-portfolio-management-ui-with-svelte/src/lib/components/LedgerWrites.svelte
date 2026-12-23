@@ -73,10 +73,16 @@
     `${a.funding_source} · ${money(a.amount_minor, a.currency)} · ${formatDate(a.allocated_on)}${a.reference ? ` · ${a.reference}` : ""}`;
   const lineName = (pid: string) => lines?.find((l) => l.pid === pid)?.description ?? t("p.ledger.a_line");
 
+  // Only the latest of overlapping reads may show (AU-181).
+  let loadCodesTurn = 0;
   async function loadCodes() {
+    const mine = ++loadCodesTurn;
     try {
-      codes = (await ppm.costCodes()).cost_codes;
+      const answer = await ppm.costCodes();
+      if (mine !== loadCodesTurn) return;
+      codes = answer.cost_codes;
     } catch {
+      if (mine !== loadCodesTurn) return;
       codes = [];
     }
   }
@@ -110,7 +116,9 @@
     }
   }
 
+  let loadLinesTurn = 0;
   async function loadLines(fresh = true) {
+    const mine = ++loadLinesTurn;
     if (fresh) {
       lineError = null;
       lineNotice = "";
@@ -119,8 +127,11 @@
     }
     if (!planPid) return;
     try {
-      lines = (await ppm.budget(planPid)).lines;
+      const answer = await ppm.budget(planPid);
+      if (mine !== loadLinesTurn) return;
+      lines = answer.lines;
     } catch (err) {
+      if (mine !== loadLinesTurn) return;
       lineError = errorText(err, "p.ledger.could_not_load_lines");
     }
   }

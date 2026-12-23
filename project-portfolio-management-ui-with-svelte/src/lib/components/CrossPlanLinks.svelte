@@ -47,13 +47,18 @@
   // Names of tasks chosen here, kept so a link just made is named.
   let chosenNames = $state<Record<string, { title: string; plan: string }>>({});
 
+  // Only the latest of overlapping reads may show (AU-181).
+  let loadLinksTurn = 0;
   async function loadLinks() {
+    const mine = ++loadLinksTurn;
     try {
       const r = splitRows(await ppm.dependencies(taskPid));
+      if (mine !== loadLinksTurn) return;
       links = r.links;
       restricted = r.restricted;
       loadError = null;
     } catch (err) {
+      if (mine !== loadLinksTurn) return;
       loadError = errorText(err, "p.crossplan.could_not_load");
     }
   }
@@ -78,15 +83,19 @@
     void loadPlans();
   });
 
+  let choosePlanTurn = 0;
   async function choosePlan(planPid: string) {
+    const mine = ++choosePlanTurn;
     otherTasks = null;
     otherFor = planPid;
     form.otherPid = "";
     if (!planPid) return;
     try {
       const ts = (await ppm.listTasks(planPid)).tasks.filter((x) => !x.is_hammock);
+      if (mine !== choosePlanTurn) return;
       if (otherFor === planPid) otherTasks = ts;
     } catch (err) {
+      if (mine !== choosePlanTurn) return;
       loadError = errorText(err, "p.crossplan.could_not_load_tasks");
     }
   }

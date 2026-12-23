@@ -108,12 +108,18 @@
   }
   const who = (sub: string | null): string => sub ?? t("p.discussion.no_author");
 
+  // Only the latest of overlapping reads may show (AU-181).
+  let loadWatchTurn = 0;
   async function loadWatch() {
     watchError = null;
+    const turn = ++loadWatchTurn;
     try {
-      watch = await ppm.watchStatus(subjectKind, subjectPid);
+      const answer = await ppm.watchStatus(subjectKind, subjectPid);
+      if (turn !== loadWatchTurn) return;
+      watch = answer;
       watchSignedOut = false;
     } catch (err) {
+      if (turn !== loadWatchTurn) return;
       if (err instanceof ApiError && err.status === 401) watchSignedOut = true;
       else watchError = errorText(err, "p.discussion.could_not_load_watch");
     }

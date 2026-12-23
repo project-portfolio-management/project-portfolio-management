@@ -18,11 +18,17 @@
   let problems = $state<string[]>([]);
   let form = $state<LinkForm>({ kind: "docs", url: "", label: "", system: "", external_id: "" });
 
+  // Only the latest of overlapping reads may show (AU-181).
+  let loadTurn = 0;
   async function load() {
+    const mine = ++loadTurn;
     try {
-      links = await ppm.planLinks(pid, taskPid);
+      const answer = await ppm.planLinks(pid, taskPid);
+      if (mine !== loadTurn) return;
+      links = answer;
       error = null;
     } catch (err) {
+      if (mine !== loadTurn) return;
       error = errorText(err, "p.links.could_not_load");
     }
   }

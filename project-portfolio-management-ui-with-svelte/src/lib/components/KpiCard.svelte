@@ -56,11 +56,17 @@
   };
 
   let history = $state<KpiReadingRow[] | null>(null);
+  // Only the latest of overlapping reads may show (AU-181).
+  let loadHistoryTurn = 0;
   async function loadHistory(e: Event) {
     if (!(e.currentTarget as HTMLDetailsElement).open) return;
+    const mine = ++loadHistoryTurn;
     try {
-      history = (await ppm.kpiReadings(k.pid)).readings;
+      const answer = await ppm.kpiReadings(k.pid);
+      if (mine !== loadHistoryTurn) return;
+      history = answer.readings;
     } catch (err) {
+      if (mine !== loadHistoryTurn) return;
       onerror(errorText(err, "c.KpiCard.could_not_load_the_history"));
     }
   }

@@ -26,12 +26,18 @@
   let confirmFreeze = $state(false);
   let form = $state({ buffer_key: "", action: "", owner_ref: "", due_date: "" });
 
+  // Only the latest of overlapping reads may show (AU-181).
+  let loadTurn = 0;
   async function load() {
+    const mine = ++loadTurn;
     try {
-      data = await ppm.bufferManagement(pid);
+      const answer = await ppm.bufferManagement(pid);
+      if (mine !== loadTurn) return;
+      data = answer;
       error = null;
       if (!form.buffer_key && data.readings?.[0]) form.buffer_key = data.readings[0].key;
     } catch (err) {
+      if (mine !== loadTurn) return;
       error = errorText(err, "p.critical_chain.could_not_load_buffers");
     }
   }

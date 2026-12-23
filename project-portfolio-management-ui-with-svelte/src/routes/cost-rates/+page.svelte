@@ -21,11 +21,17 @@
   let error = $state<string | null>(null);
   let status = $state("");
 
+  // Only the latest of overlapping reads may show (AU-181).
+  let loadTurn = 0;
   async function load() {
+    const mine = ++loadTurn;
     try {
-      tables = (await ppm.costRateTables()).tables;
+      const answer = await ppm.costRateTables();
+      if (mine !== loadTurn) return;
+      tables = answer.tables;
       error = null;
     } catch (err) {
+      if (mine !== loadTurn) return;
       const m = errorReason(err);
       if (err instanceof ApiError && err.status === 404) denied = true;
       else error = m || t("p.cost_rates.could_not_load_the_rate");

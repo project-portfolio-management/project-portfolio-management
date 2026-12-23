@@ -118,12 +118,18 @@
     await readReview(reviewQuery(reviewPlan, reviewDays));
     reviewBusy = false;
   }
+  // Only the latest of overlapping reads may show (AU-181).
+  let readReviewTurn = 0;
   async function readReview(q: AccessReviewQuery) {
+    const mine = ++readReviewTurn;
     try {
-      review = await ppm.accessReview(q);
+      const answer = await ppm.accessReview(q);
+      if (mine !== readReviewTurn) return;
+      review = answer;
       reviewAsked = q;
       void namePlans(review.grants.map((g) => g.plan_pid));
     } catch (err) {
+      if (mine !== readReviewTurn) return;
       review = null;
       reviewError = why(err, "review", "p.access.could_not_load_review");
     }
@@ -155,13 +161,17 @@
     if (at === null || at === document.body || at === button) confirmSaid?.focus();
   }
 
+  let loadGrantsTurn = 0;
   async function loadGrants() {
+    const mine = ++loadGrantsTurn;
     try {
       const list = await ppm.breakGlassGrants();
+      if (mine !== loadGrantsTurn) return;
       grants = list.grants;
       listError = null;
       void namePlans(list.grants.map((g) => g.plan_pid));
     } catch (err) {
+      if (mine !== loadGrantsTurn) return;
       grants = null;
       listError = why(err, "list", "p.access.could_not_load_grants");
     }

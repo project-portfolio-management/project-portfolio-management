@@ -43,11 +43,17 @@
   const starter = $derived(tpl?.created_by === "system:starter");
   const rootName = $derived(rows[0]?.name ?? "");
 
+  // Only the latest of overlapping reads may show (AU-181).
+  let loadTurn = 0;
   async function load() {
     loadError = null;
+    const mine = ++loadTurn;
     try {
-      tpl = await ppm.planTemplate(pid);
+      const answer = await ppm.planTemplate(pid);
+      if (mine !== loadTurn) return;
+      tpl = answer;
     } catch (err) {
+      if (mine !== loadTurn) return;
       loadError = errorText(err, "p.plan_templates.could_not_load");
     }
   }
@@ -61,11 +67,16 @@
   // The plans made from it, and revising it from a plan tree (NC-12).
   let madeFrom = $state<TemplatePlan[] | null>(null);
   let madeError = $state<string | null>(null);
+  let loadMadeTurn = 0;
   async function loadMade() {
+    const mine = ++loadMadeTurn;
     try {
-      madeFrom = await ppm.templatePlans(pid);
+      const answer = await ppm.templatePlans(pid);
+      if (mine !== loadMadeTurn) return;
+      madeFrom = answer;
       madeError = null;
     } catch (err) {
+      if (mine !== loadMadeTurn) return;
       madeError = errorText(err, "p.template_sync.could_not_load_plans");
     }
   }

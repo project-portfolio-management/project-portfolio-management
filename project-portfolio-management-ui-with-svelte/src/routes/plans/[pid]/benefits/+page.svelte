@@ -47,11 +47,17 @@
   let pointForm = $state<ValuePointForm>({ value: "", currency: "", method: "measured", first: false, evidence: "" });
   let pointProblem = $state<string | null>(null);
   let pointNotice = $state("");
+  // Only the latest of overlapping reads may show (AU-181).
+  let loadValueTurn = 0;
   async function loadValue() {
+    const mine = ++loadValueTurn;
     try {
-      value = await ppm.valueRealization(pid);
+      const answer = await ppm.valueRealization(pid);
+      if (mine !== loadValueTurn) return;
+      value = answer;
       valueError = null;
     } catch (err) {
+      if (mine !== loadValueTurn) return;
       valueError = errorText(err, "p.value.could_not_read");
     }
   }
@@ -90,14 +96,19 @@
   let notices = $state<Record<string, string>>({});
   let busy = $state(false);
 
+  let loadBenefitsTurn = 0;
   async function loadBenefits() {
-    benefits = (await ppm.benefits(pid)).benefits;
+    const mine = ++loadBenefitsTurn;
+    const answer = await ppm.benefits(pid);
+    if (mine !== loadBenefitsTurn) return;
+    benefits = answer.benefits;
     forms = Object.fromEntries(benefits.map((b) => [b.pid, formOf(b)]));
   }
   async function loadValidations(b: Benefit) {
     if (!b.currency) return;
     try {
-      validations = { ...validations, [b.pid]: await ppm.benefitValidations(pid, b.pid) };
+      const answer = await ppm.benefitValidations(pid, b.pid);
+      validations = { ...validations, [b.pid]: answer };
     } catch {
       // the validation history is then not shown for this benefit; the classification still works
     }

@@ -55,13 +55,18 @@
 
   const name = (p: string) => nodes.find((n) => n.pid === p)?.title ?? p.slice(0, 8);
 
+  // Only the latest of overlapping reads may show (AU-181).
+  let loadTurn = 0;
   async function load() {
+    const mine = ++loadTurn;
     try {
       const c = await ppm.planCpm(pid);
+      if (mine !== loadTurn) return;
       nodes = c.nodes;
       edges = c.edges;
       error = null;
     } catch (err) {
+      if (mine !== loadTurn) return;
       error = errorText(err, "p.plans.pid.what_if.could_not_load_the_plan");
     }
   }

@@ -28,13 +28,19 @@
   let error = $state<string | null>(null);
   let notice = $state<string | null>(null);
 
+  // Only the latest of overlapping reads may show (AU-181).
+  let loadTurn = 0;
   async function load() {
+    const mine = ++loadTurn;
     try {
-      matrix = await ppm.planRaci(pid);
+      const answer = await ppm.planRaci(pid);
+      if (mine !== loadTurn) return;
+      matrix = answer;
       // A person added as an empty column stays until they hold a letter or the page reloads.
       extra = extra.filter((p) => !matrix?.people.includes(p));
       error = null;
     } catch (err) {
+      if (mine !== loadTurn) return;
       error = errorText(err, "p.plans.pid.raci.could_not_load_who_does");
     }
   }

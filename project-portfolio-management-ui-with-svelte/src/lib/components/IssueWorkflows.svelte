@@ -47,14 +47,20 @@
   const usableTypes = $derived(types.filter((x) => !x.retired));
   const stateKeys = $derived(draft.states.map((s) => s.key.trim()).filter((k) => k !== ""));
 
+  // Only the latest workflow asked for may fill the form (AU-181).
+  let editTurn = 0;
   function reset() {
+    editTurn += 1;
     editing = null;
     draft = emptyWorkflowDraft();
   }
 
   async function startEdit(w: WorkflowSummary) {
     await act(async () => {
-      draft = draftFromWorkflow(await ppm.workflowDetail(w.pid));
+      const mine = ++editTurn;
+      const detail = await ppm.workflowDetail(w.pid);
+      if (mine !== editTurn) return;
+      draft = draftFromWorkflow(detail);
       editing = w;
     });
   }

@@ -23,11 +23,17 @@
   let note = $state("");
   let contingentRef = $state("");
 
+  // Only the latest of overlapping reads may show (AU-181).
+  let loadTurn = 0;
   async function load() {
+    const mine = ++loadTurn;
     try {
-      data = await ppm.keyPersons();
+      const answer = await ppm.keyPersons();
+      if (mine !== loadTurn) return;
+      data = answer;
       error = null;
     } catch (err) {
+      if (mine !== loadTurn) return;
       error = err instanceof ApiError && err.status === 404
         ? t("p.key_persons.not_allowed")
         : errorText(err, "p.key_persons.could_not_load");

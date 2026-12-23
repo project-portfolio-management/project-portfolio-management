@@ -37,11 +37,17 @@
   let rows = $state<SeedRow[]>([]);
   let problems = $state<TemplateProblem[]>([]);
 
+  // Only the latest of overlapping reads may show (AU-181).
+  let loadTurn = 0;
   async function load() {
+    const mine = ++loadTurn;
     try {
-      list = await ppm.onboardingTemplates();
+      const answer = await ppm.onboardingTemplates();
+      if (mine !== loadTurn) return;
+      list = answer;
       loadError = null;
     } catch (err) {
+      if (mine !== loadTurn) return;
       loadError = errorText(err, "p.onboarding_templates.could_not_load");
     }
   }

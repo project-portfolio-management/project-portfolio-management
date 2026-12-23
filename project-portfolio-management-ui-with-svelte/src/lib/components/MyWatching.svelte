@@ -38,12 +38,18 @@
     if (named.length > 0) planNames = { ...planNames, ...Object.fromEntries(named) };
   }
 
+  // Only the latest of overlapping reads may show (AU-181).
+  let loadTurn = 0;
   async function load() {
+    const mine = ++loadTurn;
     try {
-      watching = await ppm.myWatching();
+      const answer = await ppm.myWatching();
+      if (mine !== loadTurn) return;
+      watching = answer;
       loadError = null;
       void namePlans(watching);
     } catch (err) {
+      if (mine !== loadTurn) return;
       watching = null;
       loadError = errorText(err, "p.watching.could_not_load");
     }

@@ -55,10 +55,16 @@
   const poolName = (pid: string) => pools.find((p) => p.pid === pid)?.name ?? pid;
   const planName = (pid: string) => plans.find((p) => p.pid === pid)?.name ?? pid;
 
+  // Only the latest of overlapping reads may show (AU-181).
+  let loadSendsTurn = 0;
   async function loadSends() {
+    const mine = ++loadSendsTurn;
     try {
-      commitments = (await ppm.capacityCommitments()).commitments;
+      const answer = await ppm.capacityCommitments();
+      if (mine !== loadSendsTurn) return;
+      commitments = answer.commitments;
     } catch (err) {
+      if (mine !== loadSendsTurn) return;
       loadError = errorText(err, "p.commitments.could_not_load");
     }
   }

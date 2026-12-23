@@ -37,6 +37,8 @@
   let rollup = $state<ForecastRollup | null>(null);
   let rollError = $state<string | null>(null);
   let rolling = $state(false);
+  // Only the latest of overlapping reads may show (AU-181).
+  let showRollupTurn = 0;
   async function showRollup(e: SubmitEvent) {
     e.preventDefault();
     rollError = null;
@@ -44,14 +46,18 @@
     const problem = depthProblem(depth);
     if (problem) return void (rollError = t(problem, { max: DEPTH_MAX }));
     rolling = true;
+    const mine = ++showRollupTurn;
     try {
-      rollup = await ppm.forecastRollup(rollPlan, depth ?? undefined);
+      const answer = await ppm.forecastRollup(rollPlan, depth ?? undefined);
+      if (mine !== showRollupTurn) return;
+      rollup = answer;
     } catch (err) {
+      if (mine !== showRollupTurn) return;
       rollup = null;
       const k = rollupRefusalKey(err);
       rollError = k ? t(k) : errorText(err, "p.forecast.could_not_read_rollup");
     } finally {
-      rolling = false;
+      if (mine === showRollupTurn) rolling = false;
     }
   }
   const rollColumns: DataGridColumn[] = $derived([

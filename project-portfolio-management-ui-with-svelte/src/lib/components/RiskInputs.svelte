@@ -45,11 +45,17 @@
     problem = null;
   });
 
+  // Only the latest of overlapping reads may show (AU-181).
+  let openTurn = 0;
   async function open(e: Event) {
     if (!(e.currentTarget as HTMLDetailsElement).open || tasks !== null) return;
+    const mine = ++openTurn;
     try {
-      tasks = (await ppm.listTasks(pid)).tasks;
+      const answer = await ppm.listTasks(pid);
+      if (mine !== openTurn) return;
+      tasks = answer.tasks;
     } catch (err) {
+      if (mine !== openTurn) return;
       onerror(errorText(err, "c.RiskInputs.could_not_load_the_plan"));
     }
   }

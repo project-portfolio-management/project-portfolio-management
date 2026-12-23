@@ -21,6 +21,8 @@
   let problem = $state<string | null>(null);
   let busy = $state(false);
 
+  // Only the latest of overlapping reads may show (AU-181).
+  let showTurn = 0;
   async function show(e: SubmitEvent) {
     e.preventDefault();
     const r = workProfileQuery(form);
@@ -30,14 +32,18 @@
     }
     problem = null;
     busy = true;
+    const mine = ++showTurn;
     try {
-      profile = await ppm.portfolioWorkProfile(r.query);
+      const answer = await ppm.portfolioWorkProfile(r.query);
+      if (mine !== showTurn) return;
+      profile = answer;
     } catch (err) {
+      if (mine !== showTurn) return;
       profile = null;
       const key = meRefusalKey("work_profile", err);
       problem = key ? t(key) : errorText(err, "p.workprofile.could_not_load");
     } finally {
-      busy = false;
+      if (mine === showTurn) busy = false;
     }
   }
 

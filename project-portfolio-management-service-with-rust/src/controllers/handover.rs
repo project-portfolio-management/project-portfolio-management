@@ -10,6 +10,8 @@
 //!
 //! About people, so it needs the permission to manage people. It moves ownership;
 //! it does not check the new person's capacity (the leveling view does that).
+//! A RACI role the new person already holds on the same task cannot be held twice:
+//! the old row is removed instead, and the preview says so (`already_held`).
 
 use super::unprocessable;
 use crate::datetime::{Date, Timestamp};
@@ -36,14 +38,18 @@ struct Holding {
     pid: Uuid,
     /// What it is, in words.
     label: String,
+    /// The new person already holds this RACI role on the same task, so the row is removed, not moved.
+    already_held: bool,
 }
 
 /// What a person holds on a plan, ordered by kind then pid (so it is repeatable). With `lock`, in a transaction, each
 /// row is locked until it ends: another writer waits, and a row changed first is read as it now is (AU-27).
+/// `to` is who would take them, to see which RACI roles that person already holds.
 async fn holdings(
     db: &mut impl Session,
     plan: Uuid,
     person: &str,
+    to: Option<&str>,
     def: &WorkflowDef,
     today: Date,
     lock: bool,
@@ -66,6 +72,7 @@ async fn holdings(
                 kind: "task",
                 pid: t.pid,
                 label: t.title,
+                already_held: false,
             });
         }
     }
@@ -90,9 +97,24 @@ async fn holdings(
                         .as_ref()
                         .map_or(String::new(), |r| format!(" as {r}"))
                 ),
+                already_held: false,
             });
         }
     }
+    let theirs: std::collections::HashSet<(Uuid, String)> = match to {
+        Some(t) => sqlx::query_as::<_, (Uuid, String)>(sqlx::AssertSqlSafe(format!(
+            "SELECT task_pid, role FROM raci_assignments
+             WHERE plan_pid = $1 AND deleted_at IS NULL AND person_ref = $2
+             ORDER BY pid{tail}",
+        )))
+        .bind(plan)
+        .bind(t)
+        .fetch_all(db.ex())
+        .await?
+        .into_iter()
+        .collect(),
+        None => std::collections::HashSet::new(),
+    };
     for r in sqlx::query_as::<_, raci_assignments::Model>(sqlx::AssertSqlSafe(format!(
         "SELECT * FROM raci_assignments
          WHERE plan_pid = $1 AND deleted_at IS NULL AND person_ref = $2
@@ -106,6 +128,7 @@ async fn holdings(
         out.push(Holding {
             kind: "raci",
             pid: r.pid,
+            already_held: theirs.contains(&(r.task_pid, r.role.clone())),
             label: format!("RACI role {}", r.role),
         });
     }
@@ -124,6 +147,7 @@ async fn holdings(
             kind: "risk",
             pid: r.pid,
             label: r.title,
+            already_held: false,
         });
     }
     Ok(out)
@@ -143,7 +167,7 @@ fn etag(person: &str, to: Option<&str>, h: &[Holding]) -> String {
     let mut parts = vec![person.to_string(), to.unwrap_or("-").to_string()];
     parts.extend(
         h.iter()
-            .map(|x| format!("{}|{}|{}", x.kind, x.pid, x.label)),
+            .map(|x| format!("{}|{}|{}|{}", x.kind, x.pid, x.label, x.already_held)),
     );
     crate::sandbox::fingerprint(&parts)
 }
@@ -205,6 +229,7 @@ async fn preview(
         &mut crate::db::pool(&ctx),
         plan.pid,
         &b.from_person,
+        b.to_person.as_deref(),
         &def,
         crate::tz::deployment_today(),
         false,
@@ -221,7 +246,7 @@ async fn preview(
         "action": if b.to_person.is_some() { "reassign" } else { "release" },
         "holdings": h,
         "counts": counts,
-        "note": "Nothing has been changed. Unfinished tasks, live bookings, RACI roles and open risks held by this person move to the new person; with no new person, tasks and risks are unassigned, bookings and roles are removed. The new person's capacity is not checked here. Commit with If-Match set to handover_etag.",
+        "note": "Nothing has been changed. Unfinished tasks, live bookings, RACI roles and open risks held by this person move to the new person; with no new person, tasks and risks are unassigned, bookings and roles are removed. A RACI role the new person already holds on the same task is removed, not moved (already_held). The new person's capacity is not checked here. Commit with If-Match set to handover_etag.",
     }))?;
     if let Ok(v) = header::HeaderValue::from_str(&tag) {
         res.headers_mut().insert(header::ETAG, v);
@@ -270,7 +295,7 @@ async fn commit(
     // each holding's row stays locked, so no other writer changes it before the commit.
     let mut tx = crate::db::begin(&ctx).await?;
     super::advisory_lock_on(&mut tx, "handover", plan.pid).await?;
-    let h = holdings(&mut tx, plan.pid, &b.from_person, &def, today, true).await?;
+    let h = holdings(&mut tx, plan.pid, &b.from_person, to, &def, today, true).await?;
     if etag(&b.from_person, to, &h) != expected {
         return Err(stale());
     }
@@ -297,6 +322,12 @@ async fn commit(
                 "deleted_at",
                 Moved::Deleted(now),
                 "allocation_released",
+            ),
+            ("raci", Some(_)) if x.already_held => (
+                "raci_assignments",
+                "deleted_at",
+                Moved::Deleted(now),
+                "raci_already_held",
             ),
             ("raci", Some(t)) => (
                 "raci_assignments",
@@ -326,7 +357,16 @@ async fn commit(
             Moved::Person(p) => update.bind(p.map(str::to_string)),
             Moved::Deleted(at) => update.bind(Some(at)),
         };
-        update.bind(id).fetch_one(tx.conn()).await?;
+        update.bind(id).fetch_one(tx.conn()).await.map_err(|e| {
+            // The new person was given the same role on the task after it was read here.
+            if e.as_database_error()
+                .is_some_and(sqlx::error::DatabaseError::is_unique_violation)
+            {
+                stale()
+            } else {
+                e.into()
+            }
+        })?;
         AuditModel::record_on(
             tx.conn(),
             x.pid,

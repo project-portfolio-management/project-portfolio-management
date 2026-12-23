@@ -18,6 +18,8 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 22 December
 
+- **A handover works when both people hold the same RACI role (AU-164).** The whole handover failed with `500`. The old row is now removed, with its own audit entry,
+  and the preview says so. Not done: the page does not show it yet.
 - **The critical-path answer carries what is stored for a task it cannot place (AU-162, service part).** The page showed empty boxes and saving erased the rest.
   The page's part is a separate commit.
 - **Board trends show the latest snapshots (AU-130).** Past the limit they stayed at the oldest for ever. `truncated` says that older ones are left out.

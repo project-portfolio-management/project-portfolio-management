@@ -2561,7 +2561,7 @@ fn onboarding_paths() -> Value {
         },
         "/api/plans/{pid}/handover/preview": {
             "post": op("onboarding", "What would move if a person's work were handed over",
-                &format!("from_person, and to_person (null releases the work). Lists, in a repeatable order, the unfinished tasks, live bookings, RACI roles and open risks the person holds on the plan. Writes nothing. The new person's capacity is not checked. handover_etag (also the ETag header) identifies what the person holds now. {people}"),
+                &format!("from_person, and to_person (null releases the work). Lists, in a repeatable order, the unfinished tasks, live bookings, RACI roles and open risks the person holds on the plan. A RACI role the new person already holds on the same task carries already_held: it is removed, not moved. Writes nothing. The new person's capacity is not checked. handover_etag (also the ETag header) identifies what the person holds now. {people}"),
                 vec![uuid_param("pid")], &[("200", "holdings, counts, handover_etag"), ("403", "Not permitted"), ("404", "Unknown plan"), ("422", "Invalid people")])
         },
         "/api/plans/{pid}/handover/commit": {

@@ -977,7 +977,9 @@ across currencies.
   person's live holdings (unfinished tasks, bookings, RACI roles, open
   risks) and what each becomes; `…/handover/commit` applies it in one
   transaction and needs `If-Match` with the preview's handover ETag
-  (`409` if holdings changed). The commit reads each holding **under its row
+  (`409` if holdings changed). A RACI role the new person already holds on the
+  same task is removed instead of moved, with its own audit entry
+  (`raci_already_held`), and the preview says so. The commit reads each holding **under its row
   lock** and keeps it until it commits, so a change made meanwhile is either
   seen (`409`) or waits. A bulk edit, a task assignment and an assignment's
   units, duration and work, and a schedule change, likewise read the task under

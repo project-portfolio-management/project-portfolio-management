@@ -9,6 +9,11 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Fixed — a RACI role both people hold no longer stops a handover (AU-164) (2026-12-22)
+
+- The row is removed instead of moved (`raci_already_held` in the audit trail); the preview marks it `already_held`, and the `handover_etag` covers it.
+- The new person being given the role between the check and the write is `409 stale_preview`, not `500` (by reading; no test). Not done: the page does not show `already_held`.
+
 ### Fixed — an unscheduled task comes with its stored schedule (AU-162) (2026-12-22)
 
 - Each entry of `unscheduled` in `GET /api/plans/{pid}/cpm` has `external`, `planned_start`, the three durations, `constraint`, `constraint_date` and `deadline`.

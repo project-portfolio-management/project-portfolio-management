@@ -3619,6 +3619,62 @@ async fn onboarding_checklists_access_closeout_and_handover_work_end_to_end() {
     .await;
 }
 
+/// AU-164: handing over a RACI role the new person already holds on the task removes the old row and says so.
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (DB_URL); run with `cargo test -- --ignored`"]
+async fn a_raci_role_both_people_hold_is_handed_over_once() {
+    super::isolate_search_index();
+    request::<App, _, _>(|request, ctx| async move {
+        let ana = "person:0c4f1e2a-0000-4000-8000-00000000000a";
+        let ben = "person:0c4f1e2a-0000-4000-8000-00000000000b";
+        let plan: Value = request.post("/api/plans").json(&json!({ "kind": "Project", "name": "Shared" })).await.json();
+        let p = plan["pid"].as_str().unwrap().to_string();
+        let t = task(&request, &p, "Shared work", None, None).await;
+        request
+            .put(&format!("/api/plans/{p}/tasks/{t}/raci"))
+            .json(&json!({ "assignments": [{ "person_ref": ana, "roles": "RC" }, { "person_ref": ben, "roles": "R" }] }))
+            .await
+            .assert_status_ok();
+        let body = json!({ "from_person": ana, "to_person": ben });
+        let shown = request.post(&format!("/api/plans/{p}/handover/preview")).json(&body).await;
+        let etag = shown.header("etag");
+        let shown: Value = shown.json();
+        let mut held: Vec<(&str, bool)> = shown["holdings"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|h| (h["label"].as_str().unwrap(), h["already_held"].as_bool().unwrap()))
+            .collect();
+        held.sort_unstable();
+        assert_eq!(held, [("RACI role C", false), ("RACI role R", true)]);
+        let done = request
+            .post(&format!("/api/plans/{p}/handover/commit"))
+            .json(&body)
+            .add_header(axum::http::header::IF_MATCH, etag)
+            .await;
+        done.assert_status_ok();
+        assert_eq!(done.json::<Value>()["audit_entries"], 2);
+        let live: Vec<(String, String)> = sqlx::query_as(
+            "SELECT person_ref, role FROM raci_assignments WHERE plan_pid = $1::uuid AND deleted_at IS NULL ORDER BY role",
+        )
+        .bind(&p)
+        .fetch_all(project_portfolio_management::db::pool(&ctx))
+        .await
+        .unwrap();
+        assert_eq!(live, [(ben.to_string(), "C".to_string()), (ben.to_string(), "R".to_string())]);
+        let actions: Vec<String> = sqlx::query_scalar(
+            "SELECT action FROM audit_logs WHERE action LIKE 'raci_%' AND snapshot->>'from_person' = $1 ORDER BY action",
+        )
+        .bind(ana)
+        .fetch_all(project_portfolio_management::db::pool(&ctx))
+        .await
+        .unwrap();
+        assert_eq!(actions, ["raci_already_held", "raci_handed_over"]);
+    })
+    .await;
+}
+
 #[tokio::test]
 #[serial]
 #[ignore = "requires PostgreSQL (DB_URL); run with `cargo test -- --ignored`"]

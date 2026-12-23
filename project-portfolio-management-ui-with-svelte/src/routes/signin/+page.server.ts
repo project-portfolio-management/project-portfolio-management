@@ -5,7 +5,7 @@
 
 import type { Actions, PageServerLoad } from "./$types";
 import { redirect } from "@sveltejs/kit";
-import { requestMagicLink } from "#lib/server/auth.js";
+import { AuthUnavailable, requestMagicLink } from "#lib/server/auth.js";
 import { pageTitle } from "#lib/i18n.svelte.js";
 import { DEFAULT_LOCALE, localizePath } from "#lib/locales.js";
 import {
@@ -58,7 +58,13 @@ export const actions: Actions = {
         : { sent: false, error: "failed" };
     } catch (e) {
       console.error(`no sign-in link sent: ${(e as Error).message}`);
-      return { sent: false, error: "unavailable" };
+      return {
+        sent: false,
+        error:
+          e instanceof AuthUnavailable && e.status === 429
+            ? "too-many"
+            : "unavailable",
+      };
     }
   },
 };

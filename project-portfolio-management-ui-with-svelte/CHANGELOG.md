@@ -15,6 +15,15 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
   the two, so nothing changes on the screen.
 - Not done: the browser tests were not run for this.
 
+### Fixed — calls to the authentication service always end in time (AU-177, 2026-12-23)
+
+- The time limit on a call to the authentication service, or to the provider of the direct sign-in, was lost when Node collected garbage, so a service that did not answer kept a
+  page waiting. The server holds the limit itself. A test runs all the calls against a server that never answers, with the garbage collector running.
+- Using a sign-in link has 15 seconds, as asking for one has: a link works only once, and a slow answer used it up.
+- Too many requests for a link say so; the page said that the sign-in service could not be reached.
+- Not done: a request that has been given up on may stay open on the server until the other side closes it, or Node's own limit ends it. Not verified: a real authentication
+  service that is slow.
+
 ### Fixed — an outage of the authentication service no longer looks like being signed out (AU-177, 2026-12-23)
 
 - For a person who signed in with an emailed link, a fault in the authentication service read as "not signed in", and no connection to it gave an

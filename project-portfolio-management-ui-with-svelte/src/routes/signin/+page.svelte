@@ -45,6 +45,8 @@
         <button class="button primary" type="submit">{data.demo ? t("p.demo.signin_button") : t("p.signin.send_magic_link")}</button>
         {#if form?.error === "demo-email"}
             <p class="banner" role="alert">{t("p.demo.signin_wrong")}</p>
+        {:else if form?.error === "too-many"}
+            <p class="banner" role="alert">{t("p.error.status_429")}</p>
         {:else if form?.error === "unavailable"}
             <p class="banner" role="alert">{t("signin.oidcUnavailable")}</p>
         {:else if form?.error}

@@ -3,13 +3,14 @@
 // token handling here; the browser never sees an access token.
 
 import { AUTH_API_URL } from "./config";
+import { within } from "./patience";
 import { SESSION_COOKIE } from "./session";
 
 type FetchFn = typeof fetch;
 
 /** How long one call from a page may take, all its requests to the authentication service together. */
 const PATIENCE_MS = 5_000;
-/** How long asking for a link may take: the service sends an email before it answers. */
+/** How long a link may take, asked for or used: the service sends an email before it answers, and a link works only once. */
 const LINK_PATIENCE_MS = 15_000;
 
 /**
@@ -18,13 +19,22 @@ const LINK_PATIENCE_MS = 15_000;
  */
 export class AuthUnavailable extends Error {
   override name = "AuthUnavailable";
+  /** The status it answered with, if it answered. */
+  status?: number;
+
+  constructor(why: unknown, status?: number) {
+    super(
+      `the authentication service cannot answer: ${why instanceof Error ? why.message : String(why)}`,
+    );
+    this.status = status;
+  }
 }
 
 /** Whether an answer is the service's own trouble (a fault, or too many requests) and not its decision. */
 const noDecision = (status: number) =>
   status >= 500 || status === 408 || status === 429;
 
-/** Ask the authentication service, and read the answer with `read`. No answer, or none in time, is {@link AuthUnavailable}. */
+/** Ask the authentication service, and read the answer with `read`. No answer is {@link AuthUnavailable}. */
 async function ask<T>(
   fetchFn: FetchFn,
   path: string,
@@ -33,12 +43,23 @@ async function ask<T>(
 ): Promise<T> {
   try {
     const res = await fetchFn(`${AUTH_API_URL}${path}`, init);
-    if (noDecision(res.status)) throw new Error(`it answered ${res.status}`);
+    if (noDecision(res.status))
+      throw new AuthUnavailable(`it answered ${res.status}`, res.status);
     return await read(res);
   } catch (e) {
-    throw new AuthUnavailable(
-      `the authentication service cannot answer: ${(e as Error).message}`,
-    );
+    throw e instanceof AuthUnavailable ? e : new AuthUnavailable(e);
+  }
+}
+
+/** One or more calls that have `ms` milliseconds together; none in time is {@link AuthUnavailable}. */
+async function inTime<T>(
+  ms: number,
+  calls: (signal: AbortSignal) => Promise<T>,
+): Promise<T> {
+  try {
+    return await within(ms, calls);
+  } catch (e) {
+    throw e instanceof AuthUnavailable ? e : new AuthUnavailable(e);
   }
 }
 
@@ -49,11 +70,13 @@ export function verifyMagicLink(
   fetchFn: FetchFn,
   token: string,
 ): Promise<Response> {
-  return ask(
-    fetchFn,
-    `/api/auth/magic-link/${encodeURIComponent(token)}`,
-    { signal: AbortSignal.timeout(PATIENCE_MS) },
-    (res) => res,
+  return inTime(LINK_PATIENCE_MS, (signal) =>
+    ask(
+      fetchFn,
+      `/api/auth/magic-link/${encodeURIComponent(token)}`,
+      { signal },
+      (res) => res,
+    ),
   );
 }
 
@@ -66,16 +89,18 @@ export async function requestMagicLink(
   returnUrl: string,
   locale?: string,
 ): Promise<boolean> {
-  return ask(
-    fetchFn,
-    "/api/auth/magic-link",
-    {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ email, locale, return_url: returnUrl }),
-      signal: AbortSignal.timeout(LINK_PATIENCE_MS),
-    },
-    (res) => res.ok,
+  return inTime(LINK_PATIENCE_MS, (signal) =>
+    ask(
+      fetchFn,
+      "/api/auth/magic-link",
+      {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ email, locale, return_url: returnUrl }),
+        signal,
+      },
+      (res) => res.ok,
+    ),
   );
 }
 
@@ -86,7 +111,15 @@ export async function requestMagicLink(
 export async function exchangeToken(
   fetchFn: FetchFn,
   sid: string,
-  signal: AbortSignal = AbortSignal.timeout(PATIENCE_MS),
+): Promise<string | null> {
+  return inTime(PATIENCE_MS, (signal) => exchange(fetchFn, sid, signal));
+}
+
+/** {@link exchangeToken}, for a caller that keeps the time. */
+async function exchange(
+  fetchFn: FetchFn,
+  sid: string,
+  signal: AbortSignal,
 ): Promise<string | null> {
   return ask(
     fetchFn,
@@ -107,13 +140,14 @@ export async function exchangeToken(
 
 /** Revoke the session server-side. The person waits for it, so a service that does not answer has 5 seconds for both calls. */
 export async function signout(fetchFn: FetchFn, sid: string): Promise<void> {
-  const signal = AbortSignal.timeout(PATIENCE_MS);
-  const token = await exchangeToken(fetchFn, sid, signal);
-  if (!token) return;
-  await fetchFn(`${AUTH_API_URL}/api/auth/signout`, {
-    method: "POST",
-    headers: { authorization: `Bearer ${token}` },
-    signal,
+  await inTime(PATIENCE_MS, async (signal) => {
+    const token = await exchange(fetchFn, sid, signal);
+    if (!token) return;
+    await fetchFn(`${AUTH_API_URL}/api/auth/signout`, {
+      method: "POST",
+      headers: { authorization: `Bearer ${token}` },
+      signal,
+    });
   });
 }
 
@@ -137,15 +171,16 @@ export async function currentUser(
   fetchFn: FetchFn,
   sid: string,
 ): Promise<CurrentUser | null> {
-  const signal = AbortSignal.timeout(PATIENCE_MS);
-  const token = await exchangeToken(fetchFn, sid, signal);
-  if (!token) return null;
-  return ask(
-    fetchFn,
-    "/api/auth/me",
-    { headers: { authorization: `Bearer ${token}` }, signal },
-    async (res) => (res.ok ? ((await res.json()) as CurrentUser) : null),
-  );
+  return inTime(PATIENCE_MS, async (signal) => {
+    const token = await exchange(fetchFn, sid, signal);
+    if (!token) return null;
+    return ask(
+      fetchFn,
+      "/api/auth/me",
+      { headers: { authorization: `Bearer ${token}` }, signal },
+      async (res) => (res.ok ? ((await res.json()) as CurrentUser) : null),
+    );
+  });
 }
 
 /**

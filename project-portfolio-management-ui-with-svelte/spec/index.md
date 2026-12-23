@@ -603,7 +603,10 @@ choice against them.
     **Nor is an outage of the authentication service (AU-177).** For a magic-link session only its own answer, a `4xx` other than
     `408` and `429`, means that the session is not valid. No connection, no answer in time, any other fault, or an answer without a
     token is an outage: the proxy answers the same `503`. One time limit of 5 seconds covers all that a page or a request asks of it;
-    asking for a link may take 15 seconds, as the service sends an email first. In both kinds of outage a page still opens, with a
+    asking for a link may take 15 seconds, as the service sends an email first, and so may using one, as a link works only once.
+    The server keeps these limits, and that of the direct sign-in's provider (10 seconds), with a timer of its own
+    (`src/lib/server/patience.ts`), as the signal of a request can be lost to Node's garbage collector. Too many requests for a link
+    (`429`) are answered as that, not as an outage. In both kinds of outage a page still opens, with a
     notice that sign-in is unavailable. A person with a magic-link session keeps *Sign out*; when the session store is away the app
     cannot tell whether there is a session and offers *Sign in*. While the notice is shown, each step to another page asks again.
     A failed request on a page gives the same sentence. The sign-in form and the page an emailed link opens say that the service cannot be reached,

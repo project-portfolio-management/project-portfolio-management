@@ -74,6 +74,10 @@ describe("the sign-in form", () => {
     expect(
       await send(vi.fn().mockRejectedValue(new TypeError("fetch failed"))),
     ).toEqual({ sent: false, error: "unavailable" });
+    expect(await send(answers(429))).toEqual({
+      sent: false,
+      error: "too-many",
+    });
     expect(await send(answers(422))).toEqual({ sent: false, error: "failed" });
     expect(await send(answers(200))).toEqual({ sent: true, error: null });
   });

@@ -23,6 +23,8 @@ import {
   timingSafeEqual,
 } from "node:crypto";
 
+import { within } from "./patience";
+
 type FetchFn = typeof fetch;
 
 /** How long the provider may take to answer. */
@@ -149,6 +151,19 @@ export function authorizationUrl(
   return `${meta.authorization_endpoint}${sep}${q.toString()}`;
 }
 
+/** The provider's answer and its JSON (`null` when it is not JSON), both within the time limit. */
+function answerOf<T>(
+  fetchFn: FetchFn,
+  url: string,
+  init: RequestInit,
+): Promise<[Response, Partial<T> | null]> {
+  return within(PROVIDER_TIMEOUT_MS, async (signal) => {
+    const res = await fetchFn(url, { ...init, signal });
+    const read = res.ok ? await res.json().catch(() => null) : null;
+    return [res, read as Partial<T> | null];
+  });
+}
+
 /** Fetch and check the provider's discovery document. */
 export async function discover(
   fetchFn: FetchFn,
@@ -156,10 +171,10 @@ export async function discover(
 ): Promise<ProviderMetadata> {
   const url = `${issuer.replace(/\/$/, "")}/.well-known/openid-configuration`;
   let res: Response;
+  let meta: Partial<ProviderMetadata> | null;
   try {
-    res = await fetchFn(url, {
+    [res, meta] = await answerOf<ProviderMetadata>(fetchFn, url, {
       headers: { accept: "application/json" },
-      signal: AbortSignal.timeout(PROVIDER_TIMEOUT_MS),
     });
   } catch {
     throw new OidcError(
@@ -169,9 +184,6 @@ export async function discover(
   }
   if (!res.ok)
     throw new OidcError("metadata", `metadata answered ${res.status}`);
-  const meta = (await res
-    .json()
-    .catch(() => null)) as Partial<ProviderMetadata> | null;
   if (!meta) throw new OidcError("metadata", "metadata is not readable");
   if (typeof meta.issuer !== "string" || meta.issuer.includes("{")) {
     // Entra's "common" and "organizations" metadata carry a `{tenantid}` template.
@@ -325,16 +337,20 @@ async function tokenRequest(
   const body = new URLSearchParams({ ...form, client_id: cfg.clientId });
   if (cfg.clientSecret) body.set("client_secret", cfg.clientSecret);
   let res: Response;
+  let tokens: Partial<TokenResponse> | null;
   try {
-    res = await fetchFn(meta.token_endpoint, {
-      method: "POST",
-      headers: {
-        "content-type": "application/x-www-form-urlencoded",
-        accept: "application/json",
+    [res, tokens] = await answerOf<TokenResponse>(
+      fetchFn,
+      meta.token_endpoint,
+      {
+        method: "POST",
+        headers: {
+          "content-type": "application/x-www-form-urlencoded",
+          accept: "application/json",
+        },
+        body,
       },
-      body,
-      signal: AbortSignal.timeout(PROVIDER_TIMEOUT_MS),
-    });
+    );
   } catch {
     throw new OidcError(
       "token_endpoint",
@@ -350,9 +366,6 @@ async function tokenRequest(
         res.status !== 429 &&
         res.status !== 408,
     );
-  const tokens = (await res
-    .json()
-    .catch(() => null)) as Partial<TokenResponse> | null;
   if (typeof tokens?.access_token !== "string") {
     throw new OidcError("token_endpoint", "no access token in the response");
   }

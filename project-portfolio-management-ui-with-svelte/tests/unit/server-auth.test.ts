@@ -94,30 +94,27 @@ describe("an authentication service that cannot answer", () => {
       });
     });
 
-    it(`${name}: a service that never answers has a time limit`, async () => {
-      const limits: number[] = [];
-      const timeout = vi
-        .spyOn(AbortSignal, "timeout")
-        .mockImplementation((ms) => {
-          limits.push(ms);
-          return AbortSignal.abort(new DOMException("late", "TimeoutError"));
-        });
+    it(`${name}: a service that never answers has a time limit, whatever the request does with its signal`, async () => {
+      vi.useFakeTimers();
       try {
-        const silent = vi.fn(
-          (_url: unknown, init?: RequestInit) =>
-            new Promise<Response>((_, reject) => {
-              if (init?.signal?.aborted) reject(init.signal.reason as Error);
-              else reject(new Error("no time limit"));
-            }),
-        );
-        await expect(call(silent as typeof fetch)).rejects.toMatchObject({
-          name: "AuthUnavailable",
-          message: expect.stringContaining("late"),
+        const silent = vi.fn(() => new Promise<Response>(() => {}));
+        const limit = name.endsWith("MagicLink") ? 15_000 : 5_000;
+        let gaveUp: unknown;
+        void call(silent as typeof fetch).catch((e: unknown) => {
+          gaveUp = e;
         });
-        expect(limits).toHaveLength(1);
-        expect(limits[0]).toBeLessThanOrEqual(15_000);
+        await vi.advanceTimersByTimeAsync(limit - 1);
+        expect(gaveUp).toBeUndefined();
+        await vi.advanceTimersByTimeAsync(1);
+        expect(gaveUp).toMatchObject({
+          name: "AuthUnavailable",
+          message: expect.stringContaining(`within ${limit / 1000} seconds`),
+        });
+        const answered = call(vi.fn().mockResolvedValue(new Response("{}")));
+        await answered.catch(() => {});
+        expect(vi.getTimerCount(), "the timer is cleared").toBe(0);
       } finally {
-        timeout.mockRestore();
+        vi.useRealTimers();
       }
     });
   }

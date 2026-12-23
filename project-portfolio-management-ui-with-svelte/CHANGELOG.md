@@ -221,6 +221,12 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 - Not done: the service does not say which plan such a gate approval belongs to, so the page cannot either. 6 texts are machine-written in the other languages, not
   reviewed. Not run against the real service.
 
+### Fixed — a renamed state keeps its own name in the flow chart (AU-168 in the interface, follow-up, 2026-12-23)
+
+- A deployment's default workflow may rename a built-in state. The cumulative flow chart and the task workflow on the critical path page showed the built-in word all the same, as only a plan's own
+  workflow was believed. They compare the label now. A state left as it was is said in the reader's language, also in a plan's own workflow.
+- Not done: the critical path page says "the built-in task workflow" for the deployment's default too, as the service does not say which of the two is in force. Not run against the real service.
+
 ## [0.3.1] - 2026-12-20
 
 ### Changed — release metadata and dependency pins (2026-12-20)

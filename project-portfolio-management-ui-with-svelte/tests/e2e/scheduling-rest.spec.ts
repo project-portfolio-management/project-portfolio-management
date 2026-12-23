@@ -489,7 +489,7 @@ async function stub(
               states: [
                 {
                   key: "todo",
-                  label: "service text",
+                  label: "To do",
                   labels: {},
                   category: "todo",
                   wip_limit: null,
@@ -499,7 +499,7 @@ async function stub(
                 },
                 {
                   key: "done",
-                  label: "service text",
+                  label: "Done",
                   labels: {},
                   category: "done",
                   wip_limit: 5,

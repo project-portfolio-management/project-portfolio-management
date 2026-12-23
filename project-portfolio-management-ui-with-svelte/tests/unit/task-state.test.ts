@@ -1,9 +1,15 @@
 // "Finished" is read from what a state means, never from the word `done`, and the flow chart draws every state.
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import type { PlanWorkflow } from "#lib/api/ppm.js";
 import type { FlowSample } from "#lib/api/tba.js";
 import { bandsOf, inBand, stackedStates } from "#lib/cumulative-flow-view.js";
-import { categoryOf, isFinished, type StateCategory } from "#lib/task-state.js";
+import {
+  categoryOf,
+  isFinished,
+  isSeeded,
+  type StateCategory,
+} from "#lib/task-state.js";
 import { read, svelteFiles } from "./svelte-ast";
 
 const flow = (...states: Array<[string, StateCategory]>): PlanWorkflow => ({
@@ -42,6 +48,24 @@ describe("a task's state", () => {
     expect(isFinished(null, "done")).toBe(true);
     expect(isFinished(null, "live")).toBe(false);
     expect(categoryOf(null, "live")).toBeUndefined();
+  });
+
+  it("is the service's own when its label is the one the service gives it", () => {
+    const source = readFileSync(
+      "../project-portfolio-management-service-with-rust/src/workflow.rs",
+      "utf8",
+    );
+    const from = source.indexOf("pub fn built_in_task()");
+    const states = [
+      ...source
+        .slice(from, source.indexOf("pub fn built_in_issue()", from))
+        .matchAll(/state\("(\w+)", "([^"]+)"/g),
+    ];
+    expect(states).toHaveLength(5);
+    for (const [, key, label] of states)
+      expect(isSeeded({ key: key!, label: label! })).toBe(true);
+    expect(isSeeded({ key: "todo", label: "Queue" })).toBe(false);
+    expect(isSeeded({ key: "ready", label: "Ready" })).toBe(false);
   });
 
   it("no component compares a task's state with the word done", () => {

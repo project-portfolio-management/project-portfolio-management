@@ -28,6 +28,7 @@
   import { i18n, t, type StringKey } from "#lib/i18n.svelte.js";
   import { translated } from "#lib/issue-view.js";
   import { CATEGORY_KEY } from "#lib/plan-readings-view.js";
+  import { isSeeded } from "#lib/task-state.js";
   import type { PlanWorkflow } from "#lib/api/ppm.js";
   import { formatDayMonth } from "#lib/locale-format.js";
   import type { FlowSample } from "#lib/api/tba.js";
@@ -53,8 +54,8 @@
   function nameOf(key: string): string {
     const own = workflow?.workflow.states.find((s) => s.key === key);
     const word = BUILT_IN[key];
-    if (word && (!own || workflow?.source !== "plan")) return t(word);
-    return own ? translated(own.labels, i18n.locale) ?? own.label : key;
+    if (!own) return word ? t(word) : key;
+    return translated(own.labels, i18n.locale) ?? (word && isSeeded(own) ? t(word) : own.label);
   }
   const states = $derived(stackedStates(workflow, samples));
   const bands = $derived(

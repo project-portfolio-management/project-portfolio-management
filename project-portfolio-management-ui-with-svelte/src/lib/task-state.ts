@@ -15,6 +15,24 @@ const BUILT_IN: ReadonlyArray<{ key: string; category: StateCategory }> = [
   { key: "done", category: "done" },
 ];
 
+/** The labels the service gives the built-in states. */
+const SEEDED_LABEL: Record<string, string> = {
+  todo: "To do",
+  in_progress: "In progress",
+  in_review: "In review",
+  done: "Done",
+  blocked: "Blocked",
+};
+
+/**
+ * Whether a state is a built-in one with the service's own label, so that the catalogue has the word for it. A state that
+ * someone renamed is theirs, in a plan's workflow and in the deployment's default alike: the service does not say which of
+ * the two is in force when the plan has none of its own.
+ */
+export function isSeeded(state: { key: string; label: string }): boolean {
+  return SEEDED_LABEL[state.key] === state.label;
+}
+
 /** A state's category: as the plan's workflow says, else as the built-in states have it, else undefined. */
 export function categoryOf(
   workflow: PlanWorkflow | null | undefined,

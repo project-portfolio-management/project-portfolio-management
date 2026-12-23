@@ -361,3 +361,51 @@ test("the cumulative flow draws the states of the plan's own workflow", async ({
   await page.goto(`/cy-001/plans/${PLAN}/flow`);
   await expect(chart.locator(".legend li").first()).toHaveText("Yn fyw");
 });
+
+test("a deployment's default workflow that renames a built-in state is shown by its own name", async ({
+  page,
+}) => {
+  await stubFlow(page);
+  await page.route(`**/api/plans/${PLAN}/workflow`, (r) =>
+    r.fulfill({
+      json: {
+        plan_pid: "p",
+        applies_to: "task",
+        source: "built_in_or_default",
+        constrained: false,
+        workflow: {
+          states: [
+            ["todo", "Queue", "todo"],
+            ["in_progress", "In progress", "active"],
+            ["in_review", "Checking", "active"],
+            ["blocked", "Blocked", "waiting"],
+            ["done", "Done", "done"],
+          ].map(([key, label, category]) => ({
+            key,
+            label,
+            category,
+            labels: key === "in_review" ? { cy: "Yn cael ei wirio" } : {},
+            wip_limit: null,
+            is_initial: key === "todo",
+            is_terminal: key === "done",
+          })),
+          transitions: [],
+        },
+      },
+    }),
+  );
+  await page.goto(`/en-001/plans/${PLAN}/flow`);
+  const legend = page.locator("figure.cfd .legend li");
+  await expect(legend).toHaveText([
+    "Done",
+    "Checking",
+    "In progress",
+    "Blocked",
+    "Queue",
+  ]);
+  // A state left as it was is still said in the reader's language.
+  await page.goto(`/cy-001/plans/${PLAN}/flow`);
+  await expect(legend.filter({ hasText: "Yn cael ei wirio" })).toHaveCount(1);
+  await expect(legend.filter({ hasText: "Queue" })).toHaveCount(1);
+  await expect(legend.filter({ hasText: /^(Done|Blocked)$/ })).toHaveCount(0);
+});

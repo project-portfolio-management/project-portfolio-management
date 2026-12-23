@@ -120,25 +120,26 @@ describe("words", () => {
     );
     expect(absentKey(null)).toBe("p.readings.absent_other");
   });
-  it("names a built-in state in the catalogue and a plan's own in its words", () => {
+  it("names a state in the catalogue when it has the service's own label, else in the words someone gave it", () => {
     const tt = (k: string) => `[${k}]`;
     expect(
-      stateName(
-        { key: "in_review", label: "In review" },
-        "built_in_or_default",
-        "cy",
-        tt,
-      ),
+      stateName({ key: "in_review", label: "In review" }, "cy-001", tt),
     ).toBe("[p.task.s_in_review]");
+    // The deployment's default workflow and a plan's own say the same thing here: the label tells a renamed state.
+    expect(stateName({ key: "todo", label: "Queue" }, "de-de", tt)).toBe(
+      "Queue",
+    );
+    expect(stateName({ key: "shaping", label: "Shaping" }, "de-de", tt)).toBe(
+      "Shaping",
+    );
     expect(
       stateName(
         { key: "todo", label: "Backlog", labels: { cy: "Ôl-groniad" } },
-        "plan",
-        "cy",
+        "cy-001",
         tt,
       ),
     ).toBe("Ôl-groniad");
-    expect(stateName({ key: "todo", label: "Backlog" }, "plan", "de", tt)).toBe(
+    expect(stateName({ key: "todo", label: "Backlog" }, "de-de", tt)).toBe(
       "Backlog",
     );
   });

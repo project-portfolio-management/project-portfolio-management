@@ -14,6 +14,8 @@ import type {
   PerformanceAbsent,
 } from "./api/ppm-types.js";
 import type { StringKey } from "./i18n.svelte.js";
+import { translated } from "./issue-view.js";
+import { isSeeded } from "./task-state.js";
 
 /** A number input's value: `null` or `undefined` when empty. */
 type Typed = number | null | undefined;
@@ -162,17 +164,18 @@ const BUILT_IN_STATE: Record<string, StringKey> = {
   blocked: "p.task.s_blocked",
 };
 
-/** A state's name: the catalogue's for a built-in one, else the plan's own label in the reader's language when it
- * has one, else its label. */
+/** A state's name: in the reader's language when someone gave it one, the catalogue's for a built-in state left as it was,
+ * else its label. */
 export function stateName(
   state: { key: string; label: string; labels?: Record<string, string> },
-  source: string,
-  lang: string,
+  locale: string,
   t: (k: StringKey) => string,
 ): string {
   const builtIn = BUILT_IN_STATE[state.key];
-  if (source !== "plan" && builtIn) return t(builtIn);
-  return state.labels?.[lang] ?? state.label;
+  return (
+    translated(state.labels, locale) ??
+    (builtIn && isSeeded(state) ? t(builtIn) : state.label)
+  );
 }
 
 /** Why a rolled-up figure is absent. */

@@ -109,7 +109,7 @@
   ]);
   const stateOf = (key: string) => {
     const s = workflow?.workflow.states.find((x) => x.key === key);
-    return s && workflow ? stateName(s, workflow.source, i18n.locale.split("-")[0] ?? "en", t) : key;
+    return s ? stateName(s, i18n.locale, t) : key;
   };
 </script>
 

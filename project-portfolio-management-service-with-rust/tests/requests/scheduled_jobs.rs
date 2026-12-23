@@ -7,6 +7,7 @@ use axa_test::prelude::*;
 use project_portfolio_management::app::App;
 use project_portfolio_management::models::_entities::scheduled_job_runs;
 use project_portfolio_management::scheduled_jobs::{Job, Ran, run_enabled, run_job};
+use serde_json::{Value, json};
 use serial_test::serial;
 
 #[tokio::test]
@@ -221,6 +222,72 @@ async fn flow_metrics_read_plans_with_tasks_and_count_a_column_over_its_limit() 
         tokio::time::sleep(std::time::Duration::from_millis(100)).await;
         assert!(!ticking.is_finished(), "the loop keeps running");
         ticking.abort();
+    })
+    .await;
+}
+
+/// AU-171: a programme with more budget lines beneath it than one cost simulation takes is not computed, and says so; the
+/// thresholds after it are still checked, by the endpoint and by the scheduled job.
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (DB_URL); run with `cargo test -- --ignored`"]
+async fn a_threshold_too_large_to_simulate_does_not_stop_the_sweep() {
+    super::isolate_search_index();
+    request::<App, _, _>(|request, ctx| async move {
+        let programme = |name: &'static str| {
+            let request = &request;
+            async move {
+                let plan: Value = request
+                    .post("/api/plans")
+                    .json(&json!({ "kind": "Program", "name": name }))
+                    .await
+                    .json();
+                let p = plan["pid"].as_str().unwrap().to_string();
+                request
+                    .post(&format!("/api/plans/{p}/budget-lines"))
+                    .json(&json!({
+                        "category": "capex", "description": "Build", "currency": "GBP", "planned_minor": 100_000
+                    }))
+                    .await
+                    .assert_status_success();
+                request
+                    .put(&format!("/api/plans/{p}/thresholds"))
+                    .json(&json!({ "kind": "p80_cap", "cap_minor": 1, "currency": "GBP" }))
+                    .await
+                    .assert_status_ok();
+                p
+            }
+        };
+        let vast = programme("Vast").await;
+        let small = programme("Small").await;
+        // A thousand lines more: one past what 5,000 iterations may read.
+        sqlx::query(
+            "INSERT INTO budget_lines (pid, plan_pid, category, description, currency, planned_minor, actual_minor)
+             SELECT gen_random_uuid(), plan_pid, category, description, currency, planned_minor, actual_minor
+             FROM budget_lines, generate_series(1, 1000) WHERE plan_pid = $1::uuid",
+        )
+        .bind(&vast)
+        .execute(project_portfolio_management::db::pool(&ctx))
+        .await
+        .unwrap();
+
+        let Ran::Ok(said) = run_job(&ctx, Job::ThresholdSweep, project_portfolio_management::datetime::Timestamp::now()).await.unwrap() else {
+            panic!("the scheduled sweep failed");
+        };
+        assert_eq!(said, "1 exception(s) opened, 1 threshold(s) not computed");
+
+        let swept = request.post("/api/threshold-sweep").await;
+        assert_eq!(swept.status_code(), 200, "{}", swept.text());
+        let swept: Value = swept.json();
+        let of = |p: &str| {
+            let rows = swept["results"].as_array().unwrap();
+            rows.iter().find(|r| r["plan_pid"] == p).unwrap().clone()
+        };
+        let row = of(&vast);
+        assert_eq!(row["outcome"], "not_computed", "{row}");
+        assert!(row["crossed"].is_null(), "neither crossed nor not: {row}");
+        assert!(row["reason"].as_str().unwrap().contains("at most 1000"), "{row}");
+        assert_eq!(of(&small)["outcome"], "already_open", "{swept}");
     })
     .await;
 }

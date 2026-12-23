@@ -199,13 +199,19 @@ async fn execute(ctx: &AppContext, job: Job, now: Timestamp) -> Result<String> {
         }
         Job::ThresholdSweep => {
             let v = crate::controllers::thresholds::run_sweep(ctx, Some(ACTOR), None).await?;
-            let opened = v["results"]
-                .as_array()
-                .into_iter()
-                .flatten()
-                .filter(|r| r["outcome"] == "opened")
-                .count();
-            Ok(format!("{opened} exception(s) opened"))
+            let count = |outcome: &str| {
+                v["results"]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .filter(|r| r["outcome"] == outcome)
+                    .count()
+            };
+            let opened = format!("{} exception(s) opened", count("opened"));
+            Ok(match count("not_computed") {
+                0 => opened,
+                n => format!("{opened}, {n} threshold(s) not computed"),
+            })
         }
         Job::ExceptionsDigest => {
             let recipients = crate::controllers::exceptions_digest::recipients();

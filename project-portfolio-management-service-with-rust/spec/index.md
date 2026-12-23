@@ -2217,7 +2217,10 @@ do not change. This is the earned-schedule rule that at completion the actual ti
 **A roll-up says what it leaves out** (AU-171). `GET …/earned-value/rollup`, `GET /api/portfolio-earned-value` and the
 director pack count a plan's tree at any depth, up to 500 plans that the reader may see. Past that, `truncated` is true and
 `plans_not_counted` is how many more there are; the pack's text says it too. The plans counted are the plan itself and the
-earliest created. The cost threshold sweep (P80) reads the whole tree.
+earliest created. The cost threshold sweep (P80) reads the whole tree. Where that is more
+budget lines and cost risks than one simulation reads (5,000,000 ÷ 5,000 iterations = 1,000), that threshold alone is `not_computed`, with the
+reason and `crossed` null; the others are still checked, and the scheduled job says how many were not computed (2026-12-23;
+`requests::scheduled_jobs::a_threshold_too_large_to_simulate_does_not_stop_the_sweep`).
 
 ## Schedule dates: the project finish (AU-7, 2026-12-05)
 

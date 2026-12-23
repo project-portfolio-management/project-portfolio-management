@@ -377,9 +377,17 @@ pub(crate) async fn run_sweep(
             _ => {
                 let cur = t.currency.clone().unwrap_or_default();
                 let tree = super::earned_value::subtree_ids(ctx, plan.pid).await?;
-                let p80 = super::cost_risk::p80_by_currency(ctx, &tree)
-                    .await?
-                    .and_then(|m| m.get(&cur).copied());
+                let p80 = match super::cost_risk::p80_by_currency(ctx, &tree).await? {
+                    Ok(by_currency) => by_currency.and_then(|m| m.get(&cur).copied()),
+                    // Neither crossed nor not: said, and the other thresholds are still checked (AU-171).
+                    Err(reason) => {
+                        results.push(json!({
+                            "plan_pid": plan.pid, "programme": plan.name, "kind": t.kind,
+                            "crossed": null, "outcome": "not_computed", "reason": reason,
+                        }));
+                        continue;
+                    }
+                };
                 (
                     rules::p80_crossed(p80, t.amount_minor.unwrap_or(i64::MAX)),
                     format!(
@@ -486,7 +494,7 @@ pub(crate) async fn run_sweep(
     }
     Ok(json!({
         "results": results,
-        "note": "A crossing opens a delivery exception (or is attached to the one already open); a person then records pause, reset, stop or an override with an expiry. Nothing is paused, reset or stopped by this call.",
+        "note": "A crossing opens a delivery exception (or is attached to the one already open); a person then records pause, reset, stop or an override with an expiry. Nothing is paused, reset or stopped by this call. A threshold that could not be computed is not_computed, with the reason, and crossed is null.",
     }))
 }
 

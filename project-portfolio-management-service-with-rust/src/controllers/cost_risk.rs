@@ -420,13 +420,16 @@ fn run_error(e: sim::RunError) -> Error {
 /// The P80 cost per currency over the given plans, with the default seed, distribution and band; `None` when
 /// they have no budget line to simulate. Used by the threshold sweep (EX-7).
 ///
+/// The inner `Err` says why the plans cannot be simulated: they hold more than one run may read
+/// ([`sim::MAX_WORK`]). It is not an error of the call, so one such programme does not stop a sweep (AU-171).
+///
 /// # Errors
 ///
 /// When a database read fails.
 pub(crate) async fn p80_by_currency(
     ctx: &AppContext,
     plan_pids: &[Uuid],
-) -> Result<Option<HashMap<String, i64>>> {
+) -> Result<std::result::Result<Option<HashMap<String, i64>>, String>> {
     let c = common(&RunParams {
         iterations: None,
         seed: None,
@@ -444,17 +447,22 @@ pub(crate) async fn p80_by_currency(
     let rows = load_lines(ctx, Some(plan_pids)).await?;
     let lines: Vec<Line> = rows.iter().map(line_of).collect();
     if lines.is_empty() {
-        return Ok(None);
+        return Ok(Ok(None));
     }
     let register = load_register(ctx, plan_pids).await?;
     let currencies: HashSet<String> = lines.iter().map(|l| l.currency.clone()).collect();
     let (events, _, _, _) = classify_cost_events(&register, &currencies);
     let outcome = match sim::simulate(&lines, &events, params) {
         Ok(o) => o,
-        Err(sim::RunError::NoLines) => return Ok(None),
-        Err(e) => return Err(run_error(e)),
+        Err(sim::RunError::NoLines) => return Ok(Ok(None)),
+        Err(sim::RunError::TooMuchWork(_)) => {
+            return Ok(Err(format!(
+                "the plans beneath it have more budget lines and cost risks than one simulation reads (at most {})",
+                sim::MAX_WORK / sim::DEFAULT_ITERATIONS
+            )));
+        }
     };
-    Ok(Some(
+    Ok(Ok(Some(
         outcome
             .currencies
             .iter()
@@ -465,7 +473,7 @@ pub(crate) async fn p80_by_currency(
                     .map(|(_, v)| (cu.currency.clone(), *v))
             })
             .collect(),
-    ))
+    )))
 }
 
 /// Runs the cost simulation over the budget lines and cost-risk events of the given plans and shapes the response, naming risks left out and lines that fell back to the default band.

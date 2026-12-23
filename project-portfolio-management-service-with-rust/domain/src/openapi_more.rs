@@ -1911,8 +1911,8 @@ fn threshold_paths() -> Value {
         },
         "/api/threshold-sweep": {
             "post": op("governance", "Open an exception for each threshold now crossed",
-                "Looks at every programme's thresholds against the issued packs (confidence), the schedule forecast and the P80 cost (default simulation settings). Each crossing opens a delivery exception that names the threshold (or is attached to the programme's open exception); a crossing already open is reported, and one under an unexpired override is suppressed. It pauses, resets and stops nothing: a person records the decision. It is not scheduled; call it, or run it from a scheduler.",
-                vec![], &[("200", "results per threshold: crossed, and the outcome")])
+                "Looks at every programme's thresholds against the issued packs (confidence), the schedule forecast and the P80 cost (default simulation settings). Each crossing opens a delivery exception that names the threshold (or is attached to the programme's open exception); a crossing already open is reported, and one under an unexpired override is suppressed. A P80 threshold whose programme has more budget lines and cost risks beneath it than one simulation reads (1000) has outcome not_computed, a reason and crossed null; the others are still checked. It pauses, resets and stops nothing: a person records the decision. It is not scheduled; call it, or run it from a scheduler.",
+                vec![], &[("200", "results per threshold: crossed (null when not computed), the outcome, and the reason when not computed")])
         },
         "/api/exceptions/{pid}/threshold-decision": {
             "post": op("governance", "Record pause, reset, stop or an override for a threshold exception",

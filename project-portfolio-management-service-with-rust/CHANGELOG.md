@@ -9,6 +9,13 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Fixed — one programme too large to simulate does not stop the threshold sweep (AU-171) (2026-12-23)
+
+- `POST /api/threshold-sweep` and the scheduled sweep answered `422`, or failed, for every programme when one had more than 1,000 budget lines and cost risks
+  beneath it. AU-171 (below) made that easier to reach, as it reads every level. That threshold is now `not_computed`, with a `reason` and `crossed` null, and
+  the others are checked. The job's record says how many were not computed.
+- Not done: the P80 of such a programme is not worked out in another way. The interface does not show `not_computed`.
+
 ### Fixed — someone away is listed with no working time declared (AU-169) (2026-12-23)
 
 - In `GET /api/capacity/utilization`, a person away on a working day of the window is listed as `no_declared_capacity` when no working time is declared.

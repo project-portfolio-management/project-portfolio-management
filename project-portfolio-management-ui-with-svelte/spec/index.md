@@ -3825,6 +3825,11 @@ A page shows, and acts on, what the reader is looking at.
 - **Unsaved text on a document.** *Send for review* saves changed text first, and sends nothing if saving fails. Opening
   another version asks before the text is lost (`unsaved` in `src/lib/document-view.ts`). A version that cannot be read says so and
   leaves the one on the screen. Leaving the page with unsaved text is not guarded.
+  - The question is asked again when text was typed while the version was on its way. Choosing the version on the screen
+    drops the one still on its way. A late answer changes neither the text nor the error line.
+  - A save fills in again only the boxes that still hold what was sent; text typed meanwhile stays, unsaved. While a draft is
+    being sent for review its boxes are read-only, as text typed then could not go with it.
+  - A save or another action that fails is said even if another version has been opened since, as its text would be lost unseen.
 - **A refusal about one change request** never closes the steps of another.
 - **A dropped connection has a sentence** on `/plans/merge`, like any other failure.
 

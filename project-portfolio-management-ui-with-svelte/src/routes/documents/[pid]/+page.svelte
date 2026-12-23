@@ -27,49 +27,80 @@
   let asOf = $state("");
   let inForce = $state<DocumentInForce | null>(null);
 
-  async function load() {
+  // Only the latest version asked for may show, or say that it failed: an answer for one since left is dropped (AU-179).
+  let read = 0;
+  /** Whether a version the reader asked for is on its way. */
+  let opening = false;
+
+  /**
+   * Read the document again, and the version that matters now. `from` is the version that was on the screen when this was
+   * asked for: if the reader has opened another since, theirs stays.
+   */
+  async function load(from: string | undefined = undefined) {
+    let mine = read;
     try {
       doc = await ppm.document(pid);
+      if (opening || selected?.pid !== from) return;
       const v = inFlight(doc) ?? doc.versions.find((x) => x.status === "effective") ?? doc.versions.at(-1) ?? null;
-      if (v) await select(v);
+      mine = ++read;
+      const answer = v ? await ppm.documentVersion(pid, v.version) : null;
+      if (mine !== read) return;
+      if (answer) show(answer);
       error = null;
     } catch (err) {
-      error = errorText(err, "p.documents.pid.could_not_load_the_document");
+      if (mine === read) error = errorText(err, "p.documents.pid.could_not_load_the_document");
     }
   }
-  // Only the latest version asked for may show: an answer for one since left is dropped (AU-179).
-  let read = 0;
-  async function select(v: DocumentVersion) {
-    const mine = ++read;
-    const answer = await ppm.documentVersion(pid, v.version);
-    if (mine !== read) return;
+
+  /** Put a version on the screen. A box of the draft already there is filled only if nothing was typed in it since. */
+  function show(answer: DocumentVersion) {
+    const same = selected?.pid === answer.pid && isEditable(answer);
+    if (!same || text === (selected?.body ?? "")) text = answer.body ?? "";
+    if (!same || summary === (selected?.change_summary ?? "")) summary = answer.change_summary ?? "";
     selected = answer;
-    text = answer.body ?? "";
-    summary = answer.change_summary ?? "";
   }
   /** Whether the draft on the screen differs from what is stored. */
   const dirty = $derived(unsaved(selected, text, summary));
 
-  /** Open another version. Typed text is lost only when the reader says so, and a failed read leaves it. */
+  /**
+   * Open another version. Typed text is lost only when the reader says so, also when it was typed while the version was on
+   * its way; a failed read leaves it. Choosing the version on the screen drops one still on its way.
+   */
   async function open(v: DocumentVersion) {
-    if (v.pid === selected?.pid) return;
+    if (v.pid === selected?.pid) {
+      if (opening) read += 1;
+      opening = false;
+      return;
+    }
+    const agreed = { text, summary };
     if (dirty && !(await askConfirm(t("p.documents.pid.switch_unsaved")))) return;
     notice = null;
+    opening = true;
+    const mine = ++read;
     try {
-      await select(v);
+      const answer = await ppm.documentVersion(pid, v.version);
+      if (mine !== read) return;
+      const typedSince = dirty && (text !== agreed.text || summary !== agreed.summary);
+      if (typedSince && !(await askConfirm(t("p.documents.pid.switch_unsaved")))) return;
+      if (mine !== read) return;
+      show(answer);
       error = null;
     } catch (err) {
-      error = errorText(err, "p.documents.pid.could_not_load_the_document");
+      if (mine === read) error = errorText(err, "p.documents.pid.could_not_load_the_document");
+    } finally {
+      if (mine === read) opening = false;
     }
   }
-  onMount(load);
+  onMount(() => void load());
 
   async function run(work: () => Promise<unknown>, done: string) {
+    const from = selected?.pid;
+    // Cleared before, not after: by then the line may hold the error of a version opened meanwhile.
+    error = null;
     try {
       await work();
       notice = done;
-      error = null;
-      await load();
+      await load(from);
     } catch (err) {
       notice = null;
       error = errorText(err, "p.documents.pid.that_did_not_work");
@@ -87,13 +118,16 @@
     if (next === "start_next_draft") return nextDraft();
   }
 
+  /** Text being sent for review: the boxes are read-only, as what is typed then could not go with it. */
+  let sending = $state(false);
+
   async function store(v: DocumentVersion) {
     const sent = { body: text, change_summary: summary };
     await ppm.editDocumentVersion(pid, v.version, sent);
     if (selected?.pid === v.pid) selected = { ...selected, ...sent };
   }
   const save = () => selected && run(() => store(selected!), t("p.plans.pid.calendar.saved"));
-  function send() {
+  async function send() {
     const ref = approverRef(approver);
     if (!ref || !flight) {
       error = t("p.documents.pid.enter_the_approver_s_id");
@@ -102,10 +136,12 @@
     // What is reviewed is what is on the screen: changed text is saved first, and nothing is sent if that fails.
     const version = flight.version;
     const draft = dirty ? selected : null;
-    return run(async () => {
+    sending = true;
+    await run(async () => {
       if (draft) await store(draft);
       await ppm.submitDocumentVersion(pid, version, { approver_ref: ref });
     }, t("p.documents.pid.sent_for_review"));
+    sending = false;
   }
   const decide = (decision: "approved" | "rejected") =>
     flight?.approval_pid && run(() => ppm.decideApproval(flight!.approval_pid!, { decision, comment: decision === "rejected" ? t("p.documents.pid.needs_changes") : undefined }), decision === "approved" ? t("p.documents.pid.approved") : t("p.documents.pid.sent_back_to_draft"));
@@ -149,8 +185,8 @@
     <section class="surface stack" aria-labelledby="ver-h">
       <h2 id="ver-h">{t("p.documents.pid.version", { version: selected.version })}</h2>
       {#if isEditable(selected)}
-        <label>{t("p.documents.pid.what_changed")} <input bind:value={summary} maxlength="500" /></label>
-        <label>{t("p.documents.pid.text")} <textarea bind:value={text} rows="10" maxlength="200000"></textarea></label>
+        <label>{t("p.documents.pid.what_changed")} <input bind:value={summary} maxlength="500" readonly={sending} /></label>
+        <label>{t("p.documents.pid.text")} <textarea bind:value={text} rows="10" maxlength="200000" readonly={sending}></textarea></label>
         <button type="button" class="button" onclick={save}>{t("p.documents.pid.save_draft")}</button>
       {:else}
         <p class="small muted">{t("p.documents.pid.this_version_s_text_is")}</p>

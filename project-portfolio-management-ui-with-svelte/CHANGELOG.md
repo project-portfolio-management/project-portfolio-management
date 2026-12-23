@@ -54,6 +54,12 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 - Ideas and scenarios emptied the form even when the service refused it. The text stays now, and the form is emptied only once it is saved.
 - Not done: the risk, allocation and other small forms on a plan's governance page have the same fault.
 
+### Fixed — a document's text while something is on its way (AU-179, follow-up, 2026-12-23)
+
+- Text typed while another version was loading was replaced when it arrived; the page asks first now. Choosing the version on the screen gives up the one on its way.
+- Text typed while *Save draft* was running was replaced by the stored text; it stays now. The boxes are read-only while a draft is sent for review.
+- A late failure is no longer shown over another version, and a late answer no longer hides a newer failure.
+
 ## [0.3.1] - 2026-12-20
 
 ### Changed — release metadata and dependency pins (2026-12-20)

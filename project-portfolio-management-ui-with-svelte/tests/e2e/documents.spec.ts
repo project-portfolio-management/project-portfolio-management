@@ -4,7 +4,7 @@
 
 import { test, expect, type Page } from "./test";
 import AxeBuilder from "@axe-core/playwright";
-import { primaryButtons, settle } from "./fixtures";
+import { holdFirst, primaryButtons, settle } from "./fixtures";
 
 async function audit(page: Page) {
   await settle(page);
@@ -280,4 +280,106 @@ test("opening another version asks before typed text is lost, and a failed read 
   await ask.getByRole("button", { name: "OK" }).click();
   await expect(page.locator("pre.body")).toHaveText("v1 text");
   await expect(page.getByRole("alert")).toHaveCount(0);
+});
+
+/** Version 1 in force, 2 a draft (what is stored changes when it is saved), 3 refused by the service when `fail`. */
+async function stubVersions(page: Page, fail: number[] = []) {
+  let stored = "v2 text";
+  const versions = [ver(1, "effective"), ver(2, "draft"), ver(3, "superseded")];
+  await page.route("**/api/documents/d1", (r) =>
+    r.fulfill({
+      json: {
+        pid: "d1",
+        title: "Safety policy",
+        plan_pid: null,
+        created_by: "me",
+        in_force_today: 1,
+        versions,
+      },
+    }),
+  );
+  await page.route("**/api/documents/d1/versions/*", (r) => {
+    const n = Number(r.request().url().split("/").at(-1));
+    if (fail.includes(n))
+      return r.fulfill({ status: 500, json: { error: "boom" } });
+    if (r.request().method() === "PUT")
+      stored = (r.request().postDataJSON() as { body: string }).body;
+    return r.fulfill({
+      json: { ...versions[n - 1], body: n === 2 ? stored : `v${n} text` },
+    });
+  });
+  await page.goto("/en-001/documents/d1");
+  const text = page.getByLabel("Text", { exact: true });
+  await expect(text).toHaveValue("v2 text");
+  return {
+    text,
+    version: (n: number) =>
+      page.getByRole("button", { name: new RegExp(`Version ${n} — `) }),
+  };
+}
+
+test("a version that arrives late does not replace text typed since, nor the version gone back to", async ({
+  page,
+}) => {
+  const { text, version } = await stubVersions(page);
+  const slow = await holdFirst(page, /versions\/1$/);
+  await version(1).click();
+  await text.fill("typed");
+  await slow.release();
+  const ask = page.getByRole("alertdialog");
+  await expect(ask).toContainText(
+    "Your changes to this version are not saved.",
+  );
+  await ask.getByRole("button", { name: "Cancel" }).click();
+  await expect(text).toHaveValue("typed");
+
+  // Going back to the version on the screen gives up the one on its way, without a question.
+  const again = await holdFirst(page, /versions\/1$/);
+  await version(1).click();
+  await ask.getByRole("button", { name: "OK" }).click();
+  await version(2).click();
+  await again.release();
+  await expect(ask).toHaveCount(0);
+  await expect(text).toHaveValue("typed");
+  await expect(page.locator("pre.body")).toHaveCount(0);
+});
+
+test("text typed while the draft is being saved stays", async ({ page }) => {
+  const { text } = await stubVersions(page);
+  const slow = await holdFirst(page, /versions\/2$/);
+  await text.fill("one");
+  await page.getByRole("button", { name: "Save draft" }).click();
+  await text.fill("one two");
+  await slow.release();
+  await expect(page.getByRole("status")).toContainText("Saved.");
+  await expect(text).toHaveValue("one two");
+  // It is still unsaved, and the next save sends it.
+  const saved = page.waitForResponse(
+    (r) => r.request().method() === "PUT" && r.url().endsWith("/versions/2"),
+  );
+  await page.getByRole("button", { name: "Save draft" }).click();
+  await saved;
+  await page.reload();
+  await expect(text).toHaveValue("one two");
+});
+
+test("a late failure is not said of the version now open, and a late answer does not hide a newer failure", async ({
+  page,
+}) => {
+  const { text, version } = await stubVersions(page, [1]);
+  const failing = await holdFirst(page, /versions\/1$/);
+  await version(1).click();
+  await version(3).click();
+  await expect(page.locator("pre.body")).toHaveText("v3 text");
+  await failing.release();
+  await expect(page.getByRole("alert")).toHaveCount(0);
+
+  await version(2).click();
+  await expect(text).toHaveValue("v2 text");
+  const late = await holdFirst(page, /versions\/3$/);
+  await version(3).click();
+  await version(1).click();
+  await expect(page.getByRole("alert")).toBeVisible();
+  await late.release();
+  await expect(page.getByRole("alert")).toBeVisible();
 });

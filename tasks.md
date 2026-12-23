@@ -5381,18 +5381,20 @@ Order and reasons: [`plan.md`](plan.md) §100. A fix is one commit with its spec
 
 ### Web interface
 
-- [ ] **AU-140 (M) — A late answer replaces a newer choice.** Sprint notes, `/gantt`; funding and ledger (reported). **Acceptance:** each uses
+- [x] **AU-140 (M) — A late answer replaces a newer choice.** **Fixed 2026-12-23.** Sprint notes, `/gantt`; funding and ledger (reported). **Acceptance:** each uses
   `resource()` or drops late answers; a test answers out of order.
-- [ ] **AU-141 (S) — Faults on the governance, board and work pages.** **Acceptance:** recording an amount leaves the benefit's status alone;
+- [x] **AU-141 (S) — Faults on the governance, board and work pages.** **Fixed 2026-12-23.** **Acceptance:** recording an amount leaves the benefit's status alone;
   "back" opens the plan; no currency shows a dash; typed text stays after a refused save; the work form shows what was saved.
-- [ ] **AU-142 (S) — "1 task would finish on a different day" when none would.** **Acceptance:** a test refuses a singular form without its number
+- [x] **AU-142 (S) — "1 task would finish on a different day" when none would.** **Fixed 2026-12-23.** **Acceptance:** a test refuses a singular form without its number
   where that language's singular covers more than 1. Beside AU-60.
-- [ ] **AU-143 (S) — Inputs with no name for a screen reader.** **Acceptance:** every input has a label; the accessibility audit runs with an
+- [x] **AU-143 (S) — Inputs with no name for a screen reader.** **Fixed 2026-12-23;** not tried with a screen reader. **Acceptance:** every input has a label; the accessibility audit runs with an
   identifier row added.
 - [ ] **AU-144 (M) — Every visitor downloads the Welsh catalogue.** **Acceptance:** Welsh loads on demand like the others (the interface's spec changes
   with it); page text is not registered twice; the size before and after is recorded.
-- [ ] **AU-145 (S, low, reported) — UTC "today", and English or raw codes on translated pages.** **Acceptance:** four pages use the deployment's day;
+- [x] **AU-145 (S, low, reported) — UTC "today", and English or raw codes on translated pages.** **Fixed 2026-12-23;** the audit trail's action names and an automation run's detail are still codes. **Acceptance:** four pages use the deployment's day;
   no page prints a stored code.
+- [ ] **AU-189 (M) — The board and `/kanban` show five fixed columns.** Found while fixing AU-168: in a plan with states of its own, a task in any other
+  state stands under "To do". **Acceptance:** the columns are the states of the plan's workflow (`GET /api/plans/{pid}/workflow`), with a test on a plan with its own.
 
 ### Mobile apps
 

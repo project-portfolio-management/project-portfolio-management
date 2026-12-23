@@ -18,6 +18,18 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 23 December
 
+- **A late answer no longer replaces a newer one, on any page of the web interface (AU-140, AU-181).** About 100 pages and components could show an earlier
+  choice's answer under the later one; review figures and held import rows no longer stand under another subject. Not done: answers to writes are not checked, and a
+  filtered list keeps its old rows when the new read fails.
+- **Saving one part of a page keeps what is typed in the rest (AU-180, AU-141).** On eleven pages and settings; refused text comes back; a typed amount keeps its
+  currency. Recording an amount leaves a benefit's status alone. Not done: many other forms still empty their boxes after a save, with text typed meanwhile.
+- **Pages show words, days and names (AU-142, AU-143, AU-145).** About seventy places showed the service's stored code in every language; four pages took the UTC day for
+  the deployment's; twenty boxes had no name for a screen reader; "1 task" was said when there was none; the service's English notes are marked as English. Not
+  done: the audit trail's action names are still codes. New texts are machine-written and not reviewed; nothing was tried with a screen reader.
+- **Lists that were cut say so, and deleting a plan asks first (AU-183 in the interface).** A question closes when its page is left. Not done: the rows after the cut
+  still cannot be read there.
+- **A finished task is known by what its state means (AU-168 in the interface).** The flow chart draws a plan's own states. Not done: the board and `/kanban` (AU-189).
+  None of the interface changes was run against the real service.
 - **The critical path keeps to the days the assignee works (AU-127).** Every constraint, deadline and link, in both passes, is placed on the calendar the work runs
   on. **Changed:** floats, dates and critical flags of tasks whose assignee has a calendar of their own, and of tasks linked to them; a baseline taken before shows
   the new dates as a change. With one calendar nothing changes. It is also faster (0.94 ms for 1,000 tasks with own calendars). Not measured: a whole risk simulation.
@@ -39,7 +51,8 @@ It is pre-1.0; the first release cut from the root release workflow is
 - **CI's gates read what they say (AU-155).** The mutation checks compare with the last commit that passed CI, not with the push before, so the next push no longer
   forgets a surviving mutant. A release needs a passing push run on `main`, and no image is published before the bills of materials are made. The
   unused-dependency jobs each read their own project, and the link check reads `.github`, `.claude` and the site's folder. The tests of the local CI scripts run in
-  CI, and a step refuses a `scripts/test-*` that no workflow runs. The domain crate's mutation check runs in six parts, as a base may lie many pushes back. Not verified: the release workflow has not run since.
+  CI, and a step refuses a `scripts/test-*` that no workflow runs. The domain crate's mutation check runs in six parts, as a base may lie many pushes back; a mutant that makes the tests
+  hang is listed, not refused, as `BENCHMARKS.md` counts it. Not verified: the release workflow has not run since.
 - **The scan for private identifiers reads every file (AU-153).** It passed over 2,500 files whose names are not ASCII, all translations, without a word. It now
   reads them (nothing was found), counts by kind what it does not read, and names any other file. Its self-test plants such a name and runs in CI. Five more
   scripts read git's list in the same way; one of them ran no site check for a change to such a file. It also reads the names, and

@@ -9,6 +9,13 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Fixed — a scenario no longer counts deleted members (AU-139) (2026-12-23)
+
+- A plan deleted after it was put in a scenario still added its budget, risks and alignment, and the scenario could be committed. Now a deleted plan or proposal adds nothing, is named in
+  `evaluation.missing_members`, and is a violation, so the scenario is not feasible and is not committed. The comparison of two scenarios reads the same evaluation. **Figures of such scenarios change.**
+- Not done: a scenario's members cannot be edited, so one with a deleted member has to be made again without it. A scenario committed before keeps its status. The web interface shows how many violations
+  there are, not their text.
+
 ### Fixed — the smaller places where two requests met (AU-174, the rest) (2026-12-23)
 
 - Two requests at once no longer put two tasks under each other, break a `precedes` relation with a due date, or order the tasks under a parent by an old list.

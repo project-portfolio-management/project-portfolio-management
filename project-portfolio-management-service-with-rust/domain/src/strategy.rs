@@ -53,6 +53,8 @@ pub struct Constraints {
     pub currency: Option<String>,
     /// Pids that must appear in the membership.
     pub must_include: Vec<Uuid>,
+    /// Members that were deleted since they were chosen: they are not among the member facts, and each is a violation.
+    pub deleted: Vec<Uuid>,
 }
 
 /// One live row an evaluation read, with its own `updated_at` — so two
@@ -79,6 +81,8 @@ pub struct Evaluation {
     pub total_exposure: i32,
     /// Summed OKR alignment weight across members.
     pub total_alignment: i32,
+    /// Members that were deleted: they are in no total, and each is a violation (AU-139).
+    pub missing_members: Vec<Uuid>,
     /// Human-readable constraint violations (empty ⇒ feasible).
     pub violations: Vec<String>,
 }
@@ -115,8 +119,12 @@ pub fn evaluate_scenario(members: &[MemberFact], constraints: &Constraints) -> O
         }
     }
     let member_pids: std::collections::HashSet<Uuid> = members.iter().map(|m| m.pid).collect();
+    for gone in &constraints.deleted {
+        violations.push(format!("member {gone} is missing: it was deleted"));
+    }
     for required in &constraints.must_include {
-        if !member_pids.contains(required) {
+        // A deleted one is named above.
+        if !member_pids.contains(required) && !constraints.deleted.contains(required) {
             violations.push(format!("must-include member {required} is missing"));
         }
     }
@@ -128,6 +136,7 @@ pub fn evaluate_scenario(members: &[MemberFact], constraints: &Constraints) -> O
         total_alignment: members
             .iter()
             .try_fold(0_i32, |t, m| t.checked_add(m.alignment_weight))?,
+        missing_members: constraints.deleted.clone(),
         violations,
     })
 }
@@ -422,6 +431,7 @@ mod tests {
             budget_cap_minor: None,
             currency: None,
             must_include: vec![],
+            deleted: vec![],
         };
         assert!(
             super::evaluate_scenario(
@@ -465,6 +475,7 @@ mod tests {
                 budget_cap_minor: Some(1_000_000),
                 currency: Some("GBP".to_string()),
                 must_include: vec![pid(1)],
+                deleted: vec![],
             },
         );
         assert_eq!(
@@ -481,8 +492,22 @@ mod tests {
                 budget_cap_minor: Some(700_000),
                 currency: Some("GBP".to_string()),
                 must_include: vec![pid(9)],
+                deleted: vec![],
             },
         );
+        // A deleted member is named once, also when it must be included.
+        let gone = evaluate_scenario(
+            &members,
+            &Constraints {
+                must_include: vec![pid(3), pid(9)],
+                deleted: vec![pid(3)],
+                ..Constraints::default()
+            },
+        );
+        assert_eq!(gone.missing_members, [pid(3)]);
+        assert_eq!(gone.planned_by_currency, feasible.planned_by_currency);
+        assert_eq!(gone.violations.len(), 2, "{:?}", gone.violations);
+        assert!(gone.violations[0].contains("it was deleted"));
         assert_eq!(violated.violations.len(), 2);
         assert!(violated.violations[0].contains("budget cap exceeded"));
         assert!(violated.violations[1].contains("missing"));
@@ -493,6 +518,7 @@ mod tests {
                 budget_cap_minor: Some(1),
                 currency: Some("USD".to_string()),
                 must_include: vec![],
+                deleted: vec![],
             },
         );
         assert!(other.violations.is_empty());
@@ -502,6 +528,7 @@ mod tests {
                 budget_cap_minor: Some(800_000),
                 currency: Some("GBP".to_string()),
                 must_include: vec![],
+                deleted: vec![],
             },
         );
         assert!(

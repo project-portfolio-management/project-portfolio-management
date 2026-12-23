@@ -737,7 +737,7 @@ Code: `src/wpm_bridge.rs` (rules and the three calls), `src/controllers/capacity
 | POST / GET | `/api/ideas` | Capture ideas |
 | POST | `/api/ideas/{pid}/vote` · `/dismiss` · `/convert` | Vote; dismiss; convert to a draft proposal (`provenance=idea`) |
 | POST / GET | `/api/scenarios` | What-if scenarios over live budgets/risks/alignment |
-| GET | `/api/scenarios/{pid}/evaluate` | Evaluate (infeasible commits refused) |
+| GET | `/api/scenarios/{pid}/evaluate` | Evaluate (infeasible commits refused). A member that was deleted adds nothing, is named in `missing_members` and is a violation (AU-139) |
 | POST | `/api/scenarios/{pid}/commit` | Commit; the evaluation snapshot is audited |
 | GET | `/api/scenarios/compare?a=&b=` | Two live evaluations side by side (per-currency deltas) |
 | POST / GET | `/api/objectives` | The OKR registry |

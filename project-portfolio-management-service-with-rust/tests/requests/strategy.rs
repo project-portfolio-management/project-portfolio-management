@@ -864,3 +864,55 @@ async fn creating_a_scenario_runs_the_same_number_of_queries_for_one_plan_or_fou
     })
     .await;
 }
+
+/// AU-139: a member deleted since the scenario was made is reported as missing, adds nothing, and stops the commit.
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (DB_URL); run with `cargo test --test main requests:: -- --ignored`"]
+async fn a_deleted_member_adds_nothing_and_stops_the_commit() {
+    request::<App, _, _>(|request, ctx| async move {
+        let made = async |url: &str, body: Value| {
+            let answer = request.post(url).json(&body).await;
+            answer.assert_status_success();
+            answer.json::<Value>()["pid"].as_str().expect("pid").to_string()
+        };
+        let mut plans = Vec::new();
+        for (name, amount) in [("Stays", 300), ("Goes", 500)] {
+            let plan = made("/api/plans", json!({ "kind": "Project", "name": name })).await;
+            let line = json!({ "category": "capex", "description": "Hall", "currency": "GBP", "planned_minor": amount });
+            made(&format!("/api/plans/{plan}/budget-lines"), line).await;
+            made(&format!("/api/plans/{plan}/risks"), json!({ "title": "Late", "probability": 2, "impact": 3 })).await;
+            plans.push(plan);
+        }
+        let idea = json!({ "title": "Asked", "kind_target": "projects", "currency": "GBP", "requested_minor": 40 });
+        let proposal = made("/api/proposals", idea).await;
+        let scenario = made(
+            "/api/scenarios",
+            json!({ "name": "Next year", "plan_pids": plans, "proposal_pids": [proposal], "must_include": [plans[1]] }),
+        )
+        .await;
+        let url = format!("/api/scenarios/{scenario}");
+        let before: Value = request.get(&format!("{url}/evaluate")).await.json();
+        assert_eq!(before["feasible"], json!(true), "{before}");
+        assert_eq!(before["evaluation"]["planned_by_currency"], json!([["GBP", 840]]), "{before}");
+
+        request.delete(&format!("/api/plans/{}", plans[1])).await.assert_status_success();
+        sqlx::query("UPDATE proposals SET deleted_at = now() WHERE pid = $1::uuid")
+            .bind(&proposal)
+            .execute(project_portfolio_management::db::pool(&ctx))
+            .await
+            .expect("deleted");
+
+        let after: Value = request.get(&format!("{url}/evaluate")).await.json();
+        let evaluation = &after["evaluation"];
+        assert_eq!(evaluation["planned_by_currency"], json!([["GBP", 300]]), "{after}");
+        assert_eq!(evaluation["total_exposure"], 6, "{after}");
+        assert_eq!(evaluation["missing_members"], json!([plans[1], proposal]), "{after}");
+        assert_eq!(evaluation["violations"].as_array().map(Vec::len), Some(2), "{after}");
+        assert_eq!(after["feasible"], json!(false), "{after}");
+        let refused = request.post(&format!("{url}/commit")).await;
+        refused.assert_status(axum::http::StatusCode::UNPROCESSABLE_ENTITY);
+        assert!(refused.text().contains(&plans[1]), "{}", refused.text());
+    })
+    .await;
+}

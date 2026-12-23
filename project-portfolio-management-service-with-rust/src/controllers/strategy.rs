@@ -580,36 +580,37 @@ async fn plan_member_fact(
     ))
 }
 
-/// A proposal member's facts plus the live row that fed them.
+/// A proposal member's facts plus the live row that fed them; `None` when it was deleted.
 async fn proposal_member_fact(
     ctx: &AppContext,
     pid: Uuid,
-) -> Result<(rules::MemberFact, Vec<rules::InputRead>)> {
+) -> Result<Option<(rules::MemberFact, rules::InputRead)>> {
     let proposal: Option<proposals::Model> =
         sqlx::query_as("SELECT * FROM proposals WHERE pid = $1 AND deleted_at IS NULL LIMIT 1")
             .bind(pid)
             .fetch_optional(crate::db::pool(ctx))
             .await?;
-    let mut inputs_read = Vec::new();
-    if let Some(proposal) = &proposal {
-        inputs_read.push(rules::InputRead {
-            kind: "proposal",
-            pid: proposal.pid,
-            updated_at: proposal.updated_at.to_utc(),
-        });
-    }
+    let Some(proposal) = proposal else {
+        return Ok(None);
+    };
+    let read = rules::InputRead {
+        kind: "proposal",
+        pid: proposal.pid,
+        updated_at: proposal.updated_at.to_utc(),
+    };
     let planned = proposal
-        .and_then(|p| Some((p.currency?, p.requested_minor?)))
-        .map_or_default(|(currency, amount)| vec![(currency, amount)]);
-    Ok((
+        .currency
+        .zip(proposal.requested_minor)
+        .map_or_default(|asked| vec![asked]);
+    Ok(Some((
         rules::MemberFact {
             pid,
             planned_by_currency: planned,
             open_exposure: 0,
             alignment_weight: 0,
         },
-        inputs_read,
-    ))
+        read,
+    )))
 }
 
 /// Prepare a scenario's member facts, run the pure evaluation, and
@@ -640,17 +641,33 @@ pub(crate) async fn evaluate(
         .into_iter()
         .filter(|p| !hidden.contains(p))
         .collect();
+    let live: std::collections::HashSet<Uuid> =
+        sqlx::query_scalar("SELECT pid FROM plans WHERE pid = ANY($1) AND deleted_at IS NULL")
+            .bind(&plan_pids)
+            .fetch_all(crate::db::pool(ctx))
+            .await?
+            .into_iter()
+            .collect();
     let mut members = Vec::new();
+    let mut deleted = Vec::new();
     let mut inputs_read = Vec::new();
     for pid in &plan_pids {
+        // The rows of a deleted plan are still there; they count for nothing (AU-139).
+        if !live.contains(pid) {
+            deleted.push(*pid);
+            continue;
+        }
         let (fact, mut read) = plan_member_fact(ctx, *pid).await?;
         members.push(fact);
         inputs_read.append(&mut read);
     }
     for pid in &proposal_pids {
-        let (fact, mut read) = proposal_member_fact(ctx, *pid).await?;
+        let Some((fact, read)) = proposal_member_fact(ctx, *pid).await? else {
+            deleted.push(*pid);
+            continue;
+        };
         members.push(fact);
-        inputs_read.append(&mut read);
+        inputs_read.push(read);
     }
     let must_include: Vec<Uuid> =
         serde_json::from_value::<Vec<Uuid>>(scenario.must_include.clone())
@@ -665,6 +682,7 @@ pub(crate) async fn evaluate(
                 budget_cap_minor: scenario.budget_cap_minor,
                 currency: scenario.currency.clone(),
                 must_include,
+                deleted,
             },
         ),
         "scenario planned amounts",

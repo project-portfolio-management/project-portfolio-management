@@ -13,6 +13,8 @@
 //! A RACI role the new person already holds on the same task cannot be held twice:
 //! the old row is removed instead, and the preview says so (`already_held`).
 
+use std::collections::HashSet;
+
 use super::unprocessable;
 use crate::datetime::{Date, Timestamp};
 use crate::db::Session;
@@ -40,6 +42,28 @@ struct Holding {
     label: String,
     /// The new person already holds this RACI role on the same task, so the row is removed, not moved.
     already_held: bool,
+    /// The task of a RACI row, for the audit trail: the row's own pid does not say which task it was.
+    #[serde(skip)]
+    task_pid: Option<Uuid>,
+}
+
+/// The RACI roles a person holds on a plan, as task and letter. `tail` is `holdings`' own.
+async fn raci_roles_of(
+    db: &mut impl Session,
+    plan: Uuid,
+    person: &str,
+    tail: &'static str,
+) -> Result<HashSet<(Uuid, String)>> {
+    let rows: Vec<(Uuid, String)> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
+        "SELECT task_pid, role FROM raci_assignments
+         WHERE plan_pid = $1 AND deleted_at IS NULL AND person_ref = $2
+         ORDER BY pid{tail}",
+    )))
+    .bind(plan)
+    .bind(person)
+    .fetch_all(db.ex())
+    .await?;
+    Ok(rows.into_iter().collect())
 }
 
 /// What a person holds on a plan, ordered by kind then pid (so it is repeatable). With `lock`, in a transaction, each
@@ -73,6 +97,7 @@ async fn holdings(
                 pid: t.pid,
                 label: t.title,
                 already_held: false,
+                task_pid: None,
             });
         }
     }
@@ -98,22 +123,13 @@ async fn holdings(
                         .map_or(String::new(), |r| format!(" as {r}"))
                 ),
                 already_held: false,
+                task_pid: None,
             });
         }
     }
-    let theirs: std::collections::HashSet<(Uuid, String)> = match to {
-        Some(t) => sqlx::query_as::<_, (Uuid, String)>(sqlx::AssertSqlSafe(format!(
-            "SELECT task_pid, role FROM raci_assignments
-             WHERE plan_pid = $1 AND deleted_at IS NULL AND person_ref = $2
-             ORDER BY pid{tail}",
-        )))
-        .bind(plan)
-        .bind(t)
-        .fetch_all(db.ex())
-        .await?
-        .into_iter()
-        .collect(),
-        None => std::collections::HashSet::new(),
+    let theirs = match to {
+        Some(t) => raci_roles_of(db, plan, t, tail).await?,
+        None => HashSet::new(),
     };
     for r in sqlx::query_as::<_, raci_assignments::Model>(sqlx::AssertSqlSafe(format!(
         "SELECT * FROM raci_assignments
@@ -130,6 +146,7 @@ async fn holdings(
             pid: r.pid,
             already_held: theirs.contains(&(r.task_pid, r.role.clone())),
             label: format!("RACI role {}", r.role),
+            task_pid: Some(r.task_pid),
         });
     }
     for r in sqlx::query_as::<_, risks::Model>(sqlx::AssertSqlSafe(format!(
@@ -148,6 +165,7 @@ async fn holdings(
             pid: r.pid,
             label: r.title,
             already_held: false,
+            task_pid: None,
         });
     }
     Ok(out)
@@ -360,7 +378,7 @@ async fn commit(
         update.bind(id).fetch_one(tx.conn()).await.map_err(|e| {
             // The new person was given the same role on the task after it was read here.
             if e.as_database_error()
-                .is_some_and(sqlx::error::DatabaseError::is_unique_violation)
+                .is_some_and(|d| d.constraint() == Some("raci_assignments_once"))
             {
                 stale()
             } else {
@@ -374,7 +392,7 @@ async fn commit(
             caller.actor(),
             Some(
                 serde_json::json!({ "plan_pid": plan.pid, "from_person": b.from_person,
-                "to_person": b.to_person, "what": x.label, "reason": b.reason }),
+                "to_person": b.to_person, "what": x.label, "reason": b.reason, "task_pid": x.task_pid }),
             ),
         )
         .await?;

@@ -141,3 +141,36 @@ async fn an_item_changes_before_its_checklist_closes_or_not_at_all() {
     })
     .await;
 }
+
+/// AU-164: a change of a task's RACI waits for a handover of the same plan, which moves the same rows.
+#[tokio::test]
+#[ignore = "requires PostgreSQL (DB_URL); run with `cargo test --test main onboarding_races:: -- --ignored`"]
+async fn a_raci_change_waits_for_a_handover() {
+    axa_test::own_process!();
+    // SAFETY: `own_process!` runs this test alone in its process; nothing has read this variable yet.
+    unsafe { std::env::set_var("DB_MAX_CONNECTIONS", "8") };
+    request::<App, _, _>(|request, ctx| async move {
+        let plan: Value = request
+            .post("/api/plans")
+            .json(&json!({ "kind": "Project", "name": "Roles" }))
+            .await
+            .json();
+        let p = plan["pid"].as_str().expect("plan pid").to_string();
+        let task: Value = request
+            .post(&format!("/api/plans/{p}/tasks"))
+            .json(&json!({ "title": "Work" }))
+            .await
+            .json();
+        let url = format!("/api/plans/{p}/tasks/{}/raci", task["pid"].as_str().expect("task pid"));
+        let set = async {
+            request
+                .put(&url)
+                .json(&json!({ "assignments": [{ "person_ref": "person:0c4f1e2a-0000-4000-8000-00000000000a", "roles": "R" }] }))
+                .await
+        };
+        // What a handover holds until it commits.
+        let held = "SELECT pg_advisory_xact_lock(hashtext('handover:' || $1))";
+        after_change(&ctx, held, &p, set).await.assert_status_ok();
+    })
+    .await;
+}

@@ -158,13 +158,16 @@ async fn set_row(
     if !problems.is_empty() {
         return Err(unprocessable(&problems.join("; ")));
     }
+    let mut tx = crate::db::begin(&ctx).await?;
+    // A handover moves these rows too: one after the other, or each could wait for a row the other holds (AU-164).
+    super::advisory_lock_on(&mut tx, "handover", plan.pid).await?;
     let before: BTreeMap<String, String> = {
         let mut m: BTreeMap<String, String> = BTreeMap::new();
         let rows: Vec<raci_assignments::Model> = sqlx::query_as(
             "SELECT * FROM raci_assignments WHERE task_pid = $1 AND deleted_at IS NULL",
         )
         .bind(task.pid)
-        .fetch_all(crate::db::pool(&ctx))
+        .fetch_all(tx.conn())
         .await?;
         for a in rows {
             m.entry(a.person_ref).or_default().push_str(&a.role);
@@ -172,7 +175,6 @@ async fn set_row(
         m
     };
     let now = crate::datetime::Timestamp::now();
-    let mut tx = crate::db::begin(&ctx).await?;
     sqlx::query(
         "UPDATE raci_assignments SET deleted_at = $1 WHERE task_pid = $2 AND deleted_at IS NULL",
     )

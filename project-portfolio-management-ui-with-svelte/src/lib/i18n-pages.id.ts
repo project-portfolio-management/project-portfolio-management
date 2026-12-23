@@ -410,6 +410,12 @@ export const PAGES_ID: Record<PageKey, string> = {
   "p.auditor.findings": "Temuan",
   "p.auditor.no_audit_rows_match": "Tidak ada baris audit yang cocok.",
   "p.auditor.no_findings": "Tidak ada temuan.",
+  "p.findings.proposal": "usulan {id}",
+  "p.findings.decision": "keputusan: {decision}",
+  "p.findings.merged": "{duplicate} digabung ke {main}",
+  "p.findings.gate": "gerbang: {gate}",
+  "p.findings.review": "tinjauan gerbang {id}",
+  "p.findings.review_date": "tanggal tinjauan: {date}",
   "p.auditor.ppm": "{t} — PPM",
   "p.auditor.rows_distinct_actors_actor_less":
     "{returned} baris · {distinct_actors} pelaku berbeda · {actorless} tanpa pelaku",

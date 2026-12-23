@@ -3936,8 +3936,10 @@ Tests: `tests/e2e/{deescalation,threshold-exceptions,capacity-commitments,schedu
 The service sends states, kinds, gates, decisions and the like as codes (`approved_with_conditions`, `g2_definition`). A page shows the word for it
 in the reader's language, with `enumLabel(group, value)` (`src/lib/enum-labels.ts`): the texts are `l.enum.<group>.<value>`, and `SAME_AS` there
 names the texts another part of the interface already has. A value nobody has a word for, such as a state a workflow named, is shown as it is.
-A finding on the auditor, compliance, risk and flow pages is a sentence of ours for its rule; the auditor and compliance pages say beside it which
-plan, record or person it is about, and no longer show the service's English sentence. The log of an approval process says the step and what became
+A finding on the auditor, compliance, risk and flow pages is a sentence of ours for its rule; the auditor and compliance pages say beside it
+everything the service sends with it (`src/lib/finding-view.ts`): the plan, risk, proposal, gate, review or the two merged records, the decision on a
+proposal, a review date and the person. An id is shown by its first eight characters. The service's English sentence is not shown; the decision
+is read from it, as it is sent nowhere else, and left out when the sentence is not the known one. A gate approved with no approver comes without its plan. The log of an approval process says the step and what became
 of it. `tests/unit/stored-codes.test.ts` reads every component and refuses a code shown as it is; where a field of that name holds something else, the
 test lists it with the reason. **Kept as codes:** the action names in the audit trail (they are what the filter takes) and the detail of an
 automation's run.

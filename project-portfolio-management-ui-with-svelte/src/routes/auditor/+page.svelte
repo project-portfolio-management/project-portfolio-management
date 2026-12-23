@@ -7,6 +7,7 @@
 <script lang="ts">
   import ServiceText from "#lib/components/ServiceText.svelte";
   import { enumLabel } from "#lib/enum-labels.js";
+  import { findingAbout } from "#lib/finding-view.js";
   import { errorText } from "#lib/error-text.js";
   import DataTable from "#lib/components/DataTable.svelte";
   import type { DataGridCellContext, DataGridColumn } from "@lilydesignsystem/svelte-data-grid";
@@ -50,14 +51,9 @@
     }
   });
 
-  /** What a finding is about, by name: the service's own sentence for the rule is English and is not shown. */
-  const about = (r: Record<string, unknown>) => {
-    const item = r.item as { name?: string } | null | undefined;
-    return [item?.name ?? r.title, r.actor].filter((x) => typeof x === "string" && x !== "").join(" · ") || "—";
-  };
   const findingColumns: DataGridColumn[] = $derived([
     { id: "rule", header: t("p.auditor.rule"), rowHeader: true, format: (v) => enumLabel("finding", v) },
-    { id: "detail", header: t("p.auditor.detail"), accessor: about },
+    { id: "detail", header: t("p.auditor.detail"), accessor: findingAbout },
   ]);
   const trailColumns: DataGridColumn[] = $derived([
     { id: "created_at", header: t("p.auditor.when") },

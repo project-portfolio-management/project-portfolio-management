@@ -414,6 +414,12 @@ export const PAGES_FR: Record<PageKey, string> = {
   "p.auditor.findings": "Constats",
   "p.auditor.no_audit_rows_match": "Aucune ligne d'audit ne correspond.",
   "p.auditor.no_findings": "Aucun constat.",
+  "p.findings.proposal": "proposition {id}",
+  "p.findings.decision": "décision : {decision}",
+  "p.findings.merged": "{duplicate} fusionné dans {main}",
+  "p.findings.gate": "jalon : {gate}",
+  "p.findings.review": "revue de jalon {id}",
+  "p.findings.review_date": "date de revue : {date}",
   "p.auditor.ppm": "{t} — PPM",
   "p.auditor.rows_distinct_actors_actor_less":
     "{returned} lignes · {distinct_actors} auteurs distincts · {actorless} sans auteur",

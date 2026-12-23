@@ -411,6 +411,12 @@ export const PAGES_ES: Record<PageKey, string> = {
   "p.auditor.findings": "Hallazgos",
   "p.auditor.no_audit_rows_match": "Ninguna fila de auditoría coincide.",
   "p.auditor.no_findings": "Sin hallazgos.",
+  "p.findings.proposal": "propuesta {id}",
+  "p.findings.decision": "decisión: {decision}",
+  "p.findings.merged": "{duplicate} fusionado en {main}",
+  "p.findings.gate": "puerta: {gate}",
+  "p.findings.review": "revisión de puerta {id}",
+  "p.findings.review_date": "fecha de revisión: {date}",
   "p.auditor.ppm": "{t} — PPM",
   "p.auditor.rows_distinct_actors_actor_less":
     "{returned} filas · {distinct_actors} actores distintos · {actorless} sin actor",

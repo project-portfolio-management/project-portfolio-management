@@ -413,6 +413,12 @@ export const PAGES_RU: Record<PageKey, string> &
   "p.auditor.findings": "Выводы",
   "p.auditor.no_audit_rows_match": "Подходящих записей аудита нет.",
   "p.auditor.no_findings": "Выводов нет.",
+  "p.findings.proposal": "предложение {id}",
+  "p.findings.decision": "решение: {decision}",
+  "p.findings.merged": "{duplicate} объединено с {main}",
+  "p.findings.gate": "контрольная точка: {gate}",
+  "p.findings.review": "проверка на контрольной точке {id}",
+  "p.findings.review_date": "дата проверки: {date}",
   "p.auditor.ppm": "{t} — PPM",
   "p.auditor.rows_distinct_actors_actor_less":
     "строк: {returned} · различных исполнителей: {distinct_actors} · без исполнителя: {actorless}",

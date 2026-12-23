@@ -404,6 +404,12 @@ export const PAGES_KO: Record<PageKey, string> = {
   "p.auditor.findings": "발견 사항",
   "p.auditor.no_audit_rows_match": "일치하는 감사 행이 없습니다.",
   "p.auditor.no_findings": "발견 사항이 없습니다.",
+  "p.findings.proposal": "제안 {id}",
+  "p.findings.decision": "결정: {decision}",
+  "p.findings.merged": "{duplicate}을(를) {main}에 병합",
+  "p.findings.gate": "게이트: {gate}",
+  "p.findings.review": "게이트 검토 {id}",
+  "p.findings.review_date": "검토일: {date}",
   "p.auditor.ppm": "{t} — PPM",
   "p.auditor.rows_distinct_actors_actor_less":
     "{returned}개 행 · 서로 다른 실행자 {distinct_actors}명 · 실행자 없음 {actorless}건",

@@ -401,6 +401,12 @@ export const PAGES_AR: Record<PageKey, string> = {
   "p.auditor.findings": "النتائج",
   "p.auditor.no_audit_rows_match": "لا صفوف تدقيق مطابقة.",
   "p.auditor.no_findings": "لا نتائج.",
+  "p.findings.proposal": "المقترح {id}",
+  "p.findings.decision": "القرار: {decision}",
+  "p.findings.merged": "دُمج {duplicate} في {main}",
+  "p.findings.gate": "البوابة: {gate}",
+  "p.findings.review": "مراجعة البوابة {id}",
+  "p.findings.review_date": "تاريخ المراجعة: {date}",
   "p.auditor.ppm": "{t} — PPM",
   "p.auditor.rows_distinct_actors_actor_less":
     "{returned} صف · {distinct_actors} منفِّذ مميَّز · {actorless} بلا منفِّذ",

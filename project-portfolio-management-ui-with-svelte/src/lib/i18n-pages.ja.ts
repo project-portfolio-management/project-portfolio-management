@@ -408,6 +408,12 @@ export const PAGES_JA: Record<PageKey, string> = {
   "p.auditor.findings": "指摘事項",
   "p.auditor.no_audit_rows_match": "一致する監査行はありません。",
   "p.auditor.no_findings": "指摘事項はありません。",
+  "p.findings.proposal": "提案 {id}",
+  "p.findings.decision": "決定: {decision}",
+  "p.findings.merged": "{duplicate} を {main} に統合",
+  "p.findings.gate": "ゲート: {gate}",
+  "p.findings.review": "ゲートレビュー {id}",
+  "p.findings.review_date": "レビュー日: {date}",
   "p.auditor.ppm": "{t} — PPM",
   "p.auditor.rows_distinct_actors_actor_less":
     "{returned}行 · 実行者 {distinct_actors}人 · 実行者なし {actorless}件",

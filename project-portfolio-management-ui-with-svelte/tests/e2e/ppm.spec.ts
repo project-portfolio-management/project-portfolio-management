@@ -456,6 +456,16 @@ async function stubPpm(page: Page) {
             {
               rule: "merge_without_reason",
               detail: "a record merge was performed with no recorded reason",
+              main_pid: "aaaaaaaa-1111-4111-8111-111111111111",
+              duplicate_pid: "bbbbbbbb-2222-4222-8222-222222222222",
+              actor: "person:lee",
+            },
+            {
+              rule: "propose_and_decide_same_actor",
+              detail:
+                "the proposal's creator also recorded `proposal_rejected`",
+              actor: "person:sam",
+              proposal_pid: "cccccccc-3333-4333-8333-333333333333",
             },
           ],
           actorless_actions: 3,
@@ -490,6 +500,12 @@ async function stubPpm(page: Page) {
             {
               rule: "risk_past_review_date",
               detail: "an open risk is past its scheduled review date",
+            },
+            {
+              rule: "gate_approval_without_approver",
+              detail: "an approving gate decision carries no approver_ref",
+              review_pid: "dddddddd-4444-4444-8444-444444444444",
+              gate: "g2_definition",
             },
           ],
         },
@@ -1042,6 +1058,12 @@ test("auditor area renders findings and the filtered trail", async ({
       .getByTestId("auditor-findings")
       .getByText("Records were merged with no reason given"),
   ).toBeVisible();
+  await expect(page.getByTestId("auditor-findings")).toContainText(
+    "bbbbbbbb… merged into aaaaaaaa… · person:lee",
+  );
+  await expect(page.getByTestId("auditor-findings")).toContainText(
+    "proposal cccccccc… · decision: rejected · person:sam",
+  );
   await expect(
     page.getByTestId("auditor-trail").getByText("budget_line_released"),
   ).toBeVisible();
@@ -1058,6 +1080,9 @@ test("compliance area renders findings and the register", async ({ page }) => {
       .getByTestId("compliance-findings")
       .getByText("An open risk is past its review date"),
   ).toBeVisible();
+  await expect(page.getByTestId("compliance-findings")).toContainText(
+    "gate: G2 definition · gate review dddddddd…",
+  );
   await expect(
     page.getByTestId("compliance-register").getByText("GDPR basis unclear"),
   ).toBeVisible();

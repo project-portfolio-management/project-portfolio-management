@@ -401,6 +401,12 @@ export const PAGES_HI: Record<PageKey, string> = {
   "p.auditor.findings": "निष्कर्ष",
   "p.auditor.no_audit_rows_match": "कोई ऑडिट पंक्ति मेल नहीं खाती।",
   "p.auditor.no_findings": "कोई निष्कर्ष नहीं।",
+  "p.findings.proposal": "प्रस्ताव {id}",
+  "p.findings.decision": "निर्णय: {decision}",
+  "p.findings.merged": "{duplicate} का {main} में विलय",
+  "p.findings.gate": "गेट: {gate}",
+  "p.findings.review": "गेट समीक्षा {id}",
+  "p.findings.review_date": "समीक्षा की तारीख: {date}",
   "p.auditor.ppm": "{t} — PPM",
   "p.auditor.rows_distinct_actors_actor_less":
     "{returned} पंक्तियाँ · {distinct_actors} अलग-अलग कर्ता · {actorless} बिना कर्ता",

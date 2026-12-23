@@ -412,6 +412,12 @@ export const PAGES_VI: Record<PageKey, string> = {
   "p.auditor.findings": "Phát hiện",
   "p.auditor.no_audit_rows_match": "Không có hàng kiểm toán nào khớp.",
   "p.auditor.no_findings": "Không có phát hiện nào.",
+  "p.findings.proposal": "đề xuất {id}",
+  "p.findings.decision": "quyết định: {decision}",
+  "p.findings.merged": "{duplicate} được gộp vào {main}",
+  "p.findings.gate": "cổng: {gate}",
+  "p.findings.review": "đánh giá cổng {id}",
+  "p.findings.review_date": "ngày đánh giá: {date}",
   "p.auditor.ppm": "{t} — PPM",
   "p.auditor.rows_distinct_actors_actor_less":
     "{returned} hàng · {distinct_actors} người thực hiện khác nhau · {actorless} không có người thực hiện",

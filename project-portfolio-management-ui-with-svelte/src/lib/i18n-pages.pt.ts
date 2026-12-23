@@ -410,6 +410,12 @@ export const PAGES_PT: Record<PageKey, string> = {
   "p.auditor.findings": "Constatações",
   "p.auditor.no_audit_rows_match": "Nenhuma linha de auditoria corresponde.",
   "p.auditor.no_findings": "Nenhuma constatação.",
+  "p.findings.proposal": "proposta {id}",
+  "p.findings.decision": "decisão: {decision}",
+  "p.findings.merged": "{duplicate} mesclado em {main}",
+  "p.findings.gate": "portão: {gate}",
+  "p.findings.review": "revisão de portão {id}",
+  "p.findings.review_date": "data de revisão: {date}",
   "p.auditor.ppm": "{t} — PPM",
   "p.auditor.rows_distinct_actors_actor_less":
     "{returned} linhas · {distinct_actors} autores distintos · {actorless} sem autor",

@@ -390,6 +390,12 @@ export const PAGES_ZH: Record<PageKey, string> = {
   "p.auditor.findings": "发现",
   "p.auditor.no_audit_rows_match": "没有匹配的审计记录。",
   "p.auditor.no_findings": "无发现。",
+  "p.findings.proposal": "提案 {id}",
+  "p.findings.decision": "决定：{decision}",
+  "p.findings.merged": "{duplicate} 已合并到 {main}",
+  "p.findings.gate": "关口：{gate}",
+  "p.findings.review": "关口评审 {id}",
+  "p.findings.review_date": "评审日期：{date}",
   "p.auditor.ppm": "{t} — PPM",
   "p.auditor.rows_distinct_actors_actor_less":
     "{returned} 行 · {distinct_actors} 位不同操作者 · {actorless} 条无操作者",

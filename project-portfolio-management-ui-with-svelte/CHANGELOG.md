@@ -213,6 +213,14 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 - The specification said that every page clears what it showed for the old choice at once. It says now where that holds.
 - Not done: a list narrowed by a filter still keeps its old rows, with the error above them, when the new ones cannot be read.
 
+### Fixed — a finding shows everything the service sends with it (AU-145, follow-up, 2026-12-23)
+
+- On the compliance page a gate approved with no approver showed only a dash. It names the gate and the review now, and an old risk its review date.
+- On the auditor page a merge with no reason showed only the person, and a proposal decided by its own author no longer said the decision. They name the two records, and the
+  proposal and the decision.
+- Not done: the service does not say which plan such a gate approval belongs to, so the page cannot either. 6 texts are machine-written in the other languages, not
+  reviewed. Not run against the real service.
+
 ## [0.3.1] - 2026-12-20
 
 ### Changed — release metadata and dependency pins (2026-12-20)

@@ -412,6 +412,12 @@ export const PAGES_CY: Record<PageKey, string> = {
   "p.auditor.findings": "Canfyddiadau",
   "p.auditor.no_audit_rows_match": "Nid oes unrhyw resi archwilio'n cyfateb.",
   "p.auditor.no_findings": "Dim canfyddiadau.",
+  "p.findings.proposal": "cynnig {id}",
+  "p.findings.decision": "penderfyniad: {decision}",
+  "p.findings.merged": "cyfunwyd {duplicate} i mewn i {main}",
+  "p.findings.gate": "giât: {gate}",
+  "p.findings.review": "adolygiad giât {id}",
+  "p.findings.review_date": "dyddiad adolygu: {date}",
   "p.auditor.ppm": "{t} — PPM",
   "p.auditor.rows_distinct_actors_actor_less":
     "{returned} rhes · {distinct_actors} gweithredwr gwahanol · {actorless} heb weithredwr",

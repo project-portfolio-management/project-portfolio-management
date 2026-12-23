@@ -413,6 +413,12 @@ export const PAGES_EN = {
   "p.auditor.findings": "Findings",
   "p.auditor.no_audit_rows_match": "No audit rows match.",
   "p.auditor.no_findings": "No findings.",
+  "p.findings.proposal": "proposal {id}",
+  "p.findings.decision": "decision: {decision}",
+  "p.findings.merged": "{duplicate} merged into {main}",
+  "p.findings.gate": "gate: {gate}",
+  "p.findings.review": "gate review {id}",
+  "p.findings.review_date": "review date: {date}",
   "p.auditor.ppm": "{t} — PPM",
   "p.auditor.rows_distinct_actors_actor_less":
     "{returned} rows · {distinct_actors} distinct actors · {actorless} actor-less",

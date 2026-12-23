@@ -405,6 +405,12 @@ export const PAGES_BN: Record<PageKey, string> = {
   "p.auditor.findings": "পর্যবেক্ষণ",
   "p.auditor.no_audit_rows_match": "কোনো নিরীক্ষা-সারি মেলেনি।",
   "p.auditor.no_findings": "কোনো পর্যবেক্ষণ নেই।",
+  "p.findings.proposal": "প্রস্তাব {id}",
+  "p.findings.decision": "সিদ্ধান্ত: {decision}",
+  "p.findings.merged": "{duplicate} একীভূত হয়েছে {main}-এ",
+  "p.findings.gate": "গেট: {gate}",
+  "p.findings.review": "গেট পর্যালোচনা {id}",
+  "p.findings.review_date": "পর্যালোচনার তারিখ: {date}",
   "p.auditor.ppm": "{t} — PPM",
   "p.auditor.rows_distinct_actors_actor_less":
     "{returned}টি সারি · {distinct_actors}জন স্বতন্ত্র সম্পাদনকারী · {actorless}টি সম্পাদনকারীহীন",

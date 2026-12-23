@@ -783,6 +783,8 @@ Landed 2026-07-19 (§13). Currencies are never summed across lines.
 | GET | `/api/auditor/feed` | Every audit row after an id, oldest first, for a collector (SA-8): `access=admin` or `audit=feed`, a read-only token included; `409` for an id no row has yet; withheld as in the trail. A page ends before an id that an open transaction may still fill (`waiting`); the read is audited unless the page holds only such records |
 | GET | `/api/auditor/findings` | Segregation-of-duties over recorded audit actors only |
 | GET | `/api/auditor/evidence-pack` | JSON/CSV, capped 2000 rows, and says when it was cut; withheld as in the trail |
+| GET | `/api/auditor/findings` | Segregation-of-duties over recorded audit actors only; counted in the database, no snapshot read (AU-135) |
+| GET | `/api/auditor/evidence-pack` | JSON/CSV, capped 2000 rows; withheld as in the trail |
 | GET | `/api/compliance/register` · `/findings` | Category register + rule-disclosed conformance checks |
 | GET | `/api/risk/heatmap` | Probability×impact cells, posture, declared appetite (`PROJECT_PORTFOLIO_MANAGEMENT_RISK_APPETITE`) |
 | GET | `/api/security/register` | + disclosed no-security-risk-at-late-stage heuristic |
@@ -2128,6 +2130,10 @@ and its English `detail`; each fact a screen must show is a field, not only Engl
   clearing it first, so an interrupted rebuild is finished and an index from before the file is filled once. While it is
   filled, a plan changed meanwhile is read again. The `search_reindex` task clears it first and needs the service stopped, as
   the service holds the index (AU-137). Tests: `tests/requests/search_reindex.rs`.
+- **The audit trail is read through an index, and counted where it is.** `audit_logs` has an index by record and one by action and
+  time. `GET /api/auditor/findings` counts the rows with no actor in the database and reads only the decisions its rules compare,
+  without their snapshots; what a caller may not see is left out by the same rule as elsewhere (`HiddenScope::audit_visible`,
+  AU-135). Tests: `tests/migrations.rs`, `tests/private_aggregates.rs`.
 - **What an attachment must look like.** An Office file is a ZIP file with `[Content_Types].xml` anywhere in it; text may
   start with the letters `MZ`, but is refused with a NUL in it, as every program is (AU-176). Tests: `content_check`.
 

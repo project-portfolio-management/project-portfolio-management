@@ -64,6 +64,8 @@
      the new image's relay starts, and read [Upgrading to axa 0.25](#upgrading-to-axa-025);
    - axa 0.26 replaces two functions of the outbox in migration `20261219000133`: read
      [Upgrading to axa 0.26](#upgrading-to-axa-026);
+   - migration `20261223000135` builds two indexes on the audit trail, and writes wait while it does: read
+     [Two indexes on the audit trail](#two-indexes-on-the-audit-trail-au-135) if yours has millions of rows;
    - migrations move from `sea-orm-migration` to sqlx: the first `db migrate` copies the history, and from then
      on an older image must not run against the database: read
      [Upgrading to sqlx migrations](#upgrading-to-sqlx-migrations).
@@ -128,6 +130,24 @@ WHERE g.decision = 'approved' AND g.conditions IS NULL AND g.approver_ref IS NUL
 ORDER BY g.decided_at DESC;
 COMMIT;
 ```
+
+## Two indexes on the audit trail (AU-135)
+
+Migration `20261223000135` builds two indexes on `audit_logs`. It holds a `SHARE` lock on the table until both are built: reads go on,
+and **every write that is audited, so nearly every write, waits**. On a laptop 1.5 million rows (1 GB) took 1 to 5 seconds, and the
+indexes took 114 MB. With `DB_STATEMENT_TIMEOUT_MS` set, a write that waits longer than it is refused and changes nothing.
+
+If your table is large and the service must keep writing, build them before the upgrade, in `psql`, one statement at a time and outside
+a transaction:
+
+```sql
+CREATE INDEX CONCURRENTLY audit_logs_by_entity ON audit_logs (entity_pid, id DESC);
+CREATE INDEX CONCURRENTLY audit_logs_by_action ON audit_logs (action, created_at);
+SELECT indexrelid::regclass FROM pg_index WHERE NOT indisvalid;   -- must show neither
+```
+
+An index in the last answer was interrupted: `DROP INDEX` it and build it again, as the migration goes by the name alone. When both are
+there it builds nothing.
 
 ## Upgrading to axa 0.11
 

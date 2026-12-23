@@ -892,6 +892,95 @@ async fn a_private_plan_is_in_no_aggregate_for_a_non_member() {
     .await;
 }
 
+/// AU-135: the auditor findings are counted in the database, by the same rule as before: a row about something in a
+/// hidden plan, or whose snapshot names the plan or a task of it, is not there for a non-member, and a row about costs is
+/// not there without finance access.
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (DB_URL); run with `cargo test --test main private_aggregates:: -- --ignored`"]
+async fn the_auditor_findings_count_what_each_caller_may_see() {
+    axa_test::own_process!();
+    let (keys, kid) = keys_and_kid();
+    // SAFETY: the tests here are `#[serial]`, and each writes the same values.
+    unsafe {
+        std::env::set_var("PROJECT_PORTFOLIO_MANAGEMENT_PASETO_KEYS", keys.to_string());
+        std::env::set_var("PROJECT_PORTFOLIO_MANAGEMENT_REQUIRE_AUTH", "1");
+    }
+    let (alice, bob, admin) = (
+        hdr(&kid, ALICE, &["write"]),
+        hdr(&kid, BOB, &["write"]),
+        hdr(&kid, ADMIN, &["admin"]),
+    );
+    request::<App, _, _>(|request, ctx| async move {
+        let pool = project_portfolio_management::db::pool(&ctx);
+        let created = |who: &Who, path: String, body: Value| {
+            let (request, who) = (&request, who.clone());
+            async move {
+                let made: Value = request.post(&path).add_header(who.0, who.1).json(&body).await.json();
+                made["pid"].as_str().unwrap_or_else(|| panic!("{path}: {made}")).to_string()
+            }
+        };
+        let open = created(&bob, "/api/plans".into(), json!({ "name": "Open plan" })).await;
+        let line = created(&bob, format!("/api/plans/{open}/budget-lines"),
+            json!({ "category": "capex", "description": "spend", "currency": "GBP", "planned_minor": 100 })).await;
+        let hidden = created(&alice, "/api/plans".into(), json!({ "name": "Hidden plan" })).await;
+        let task = created(&alice, format!("/api/plans/{hidden}/tasks"), json!({ "title": "Hidden task" })).await;
+        request.put(&format!("/api/plans/{hidden}/access")).add_header(alice.0.clone(), alice.1.clone())
+            .json(&json!({ "private": true, "members": [] })).await.assert_status_ok();
+
+        let other = uuid::Uuid::new_v4().to_string();
+        let new = || uuid::Uuid::new_v4().to_string();
+        let rows: Vec<(String, &str, Option<&str>, Value)> = vec![
+            // Seen by everyone: nothing of the hidden plan is in them.
+            (new(), "seen", None, json!({ "plan_pid": other })),
+            (new(), "seen", None, Value::Null),
+            // The task's pid is only part of a longer word.
+            (new(), "seen", None, json!({ "text": format!("a{task}") })),
+            // About the hidden plan's task, and naming the plan or the task, whatever its case.
+            (task.clone(), "unseen", None, json!({})),
+            (new(), "unseen", None, json!({ "text": format!("moved from {hidden}.") })),
+            (new(), "unseen", None, json!({ "text": format!("x{hidden}") })),
+            (new(), "unseen", None, json!({ "task": task.to_uppercase() })),
+            // About costs.
+            (new(), "task_cost_added", None, json!({})),
+            // Not actorless.
+            (new(), "seen", Some("someone"), json!({})),
+            // Two gate reviews of the open plan and one release each: the second names the hidden plan.
+            (open.clone(), "gate_reviewed", Some("both"), json!({})),
+            (line.clone(), "budget_line_released", Some("both"), json!({})),
+            (open.clone(), "gate_reviewed", Some("quiet"), json!({ "see": hidden })),
+            (line.clone(), "budget_line_released", Some("quiet"), json!({})),
+            // One proposal, created and decided by the same person.
+            (other.clone(), "proposal_created", Some("both"), json!({})),
+            (other.clone(), "proposal_approved", Some("both"), json!({})),
+        ];
+        for (entity, action, actor, snapshot) in rows {
+            sqlx::query("INSERT INTO audit_logs (entity_pid, action, actor, snapshot) VALUES ($1::uuid, $2, $3, NULLIF($4, 'null'::jsonb))")
+                .bind(entity).bind(action).bind(actor).bind(snapshot)
+                .execute(pool).await.unwrap();
+        }
+        let seen = |who: Who| {
+            let request = &request;
+            async move {
+                let body: Value = request.get("/api/auditor/findings").add_header(who.0, who.1).await.json();
+                let mut rules: Vec<String> = body["findings"].as_array().unwrap().iter()
+                    .map(|f| format!("{} {}", f["rule"].as_str().unwrap(), f["actor"].as_str().unwrap())).collect();
+                rules.sort();
+                (body["actorless_actions"].as_i64().unwrap(), rules)
+            }
+        };
+        let (gate, gate_quiet, propose) = (
+            "gate_and_release_same_actor both".to_string(),
+            "gate_and_release_same_actor quiet".to_string(),
+            "propose_and_decide_same_actor both".to_string(),
+        );
+        assert_eq!(seen(bob).await, (3, vec![gate.clone(), propose.clone()]), "a non-member");
+        assert_eq!(seen(alice).await, (7, vec![gate.clone(), gate_quiet.clone(), propose.clone()]), "a member");
+        assert_eq!(seen(admin).await, (8, vec![gate, gate_quiet, propose]), "an administrator");
+    })
+    .await;
+}
+
 /// What still differs once a plan has come and been deleted, and why that is not a total of its records.
 const AFTER_DELETION_STILL_SHOWN: &[&str] = &[
     // The series has gained the snapshot the test itself took (its figures are asserted there).

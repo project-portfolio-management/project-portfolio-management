@@ -588,6 +588,42 @@ impl HiddenScope {
             .collect())
     }
 
+    /// [`Self::visible_audit`] as conditions on a query over `audit_logs` that already has a `WHERE`, for a count that must
+    /// not read the rows into the service. `owned` is [`Self::owned_pids`]. A snapshot is searched in the database, and
+    /// only when something is hidden.
+    pub(crate) fn audit_visible(
+        &self,
+        caller: &MaybeAuthUser,
+        owned: &HashSet<Uuid>,
+        q: &mut sqlx::QueryBuilder<sqlx::Postgres>,
+    ) {
+        if !super::cost_rates::may_see_rates(caller) {
+            q.push(" AND action <> ALL(")
+                .push_bind(super::cost_rates::COST_AUDITS.to_vec())
+                .push(")");
+        }
+        if self.is_empty() {
+            return;
+        }
+        q.push(" AND ");
+        push_none_of(q, "entity_pid", owned.iter().copied());
+        // As [`Self::mentions`]: a hidden plan's pid anywhere in the text, or a hidden task's as a word of its own.
+        let plans: Vec<String> = self.plans.iter().map(|p| format!("%{p}%")).collect();
+        q.push(" AND (snapshot IS NULL OR NOT (snapshot::text LIKE ANY(")
+            .push_bind(plans)
+            .push(")");
+        if !self.tasks.is_empty() {
+            let tasks: Vec<String> = self.tasks.iter().map(Uuid::to_string).collect();
+            q.push(
+                " OR EXISTS (SELECT 1 FROM regexp_split_to_table(snapshot::text, '[^0-9A-Fa-f-]+') AS word
+                  WHERE length(word) = 36 AND lower(word) = ANY(",
+            )
+            .push_bind(tasks)
+            .push("))");
+        }
+        q.push("))");
+    }
+
     /// The edges the caller may see: those with **neither** end hidden.
     pub(crate) fn keep_edges<T>(&self, rows: Vec<T>, ends: impl Fn(&T) -> (Uuid, Uuid)) -> Vec<T> {
         if self.is_empty() {

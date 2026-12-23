@@ -223,6 +223,14 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 - Free float is now a slip of the start, as total float is. A chain of critical tasks runs across the assignee's days off.
 - A baseline taken before shows the new dates as a change. Not verified: the time a simulation takes on a large plan with many own calendars.
 
+### Changed — the audit trail has indexes, and the auditor findings are counted in the database (AU-135) (2026-12-23)
+
+- Migration `20261223000135` adds `audit_logs_by_entity` and `audit_logs_by_action`. Writes wait while it builds them; `operations/upgrade-and-migration.md` says for how
+  long and how to build them first. On 1.5 million rows one record's history took 0.2 ms, not 52 ms.
+- `GET /api/auditor/findings` no longer reads every audit row with its snapshot into memory. Its answer is the same.
+- Not done: the evidence pack still walks the older rows to reach its window (0.4 s on that table), and the count of rows with no actor still reads the table. Not
+  verified: a real estate's table.
+
 ### Fixed — an interrupted rebuild of the search index is finished (AU-137) (2026-12-23)
 
 - The index directory holds a file `complete` once every plan is in the index; a start without it fills the index, while it serves. A plan changed during a

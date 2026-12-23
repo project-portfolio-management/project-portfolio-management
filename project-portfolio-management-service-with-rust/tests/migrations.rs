@@ -520,6 +520,47 @@ async fn the_attempts_table_rolls_back_and_a_draft_without_its_origin_gets_it() 
     db.drop_it().await;
 }
 
+/// AU-135: the reads of the audit trail by record, and by action and time, do not walk the whole table.
+#[tokio::test]
+#[ignore = "needs PostgreSQL via DB_URL"]
+async fn the_audit_trail_is_read_through_an_index() {
+    let db = Scratch::new().await;
+    migrations::up(&db.pool).await.unwrap();
+    sqlx::raw_sql(
+        "INSERT INTO audit_logs (created_at, updated_at, entity_pid, action, actor, snapshot)
+         SELECT now() - n * interval '1 minute', now(), md5((n % 2000)::text)::uuid, 'action_' || n % 50, 'someone',
+                jsonb_build_object('text', repeat(md5(n::text), 5))
+         FROM generate_series(1, 20000) n;
+         ANALYZE audit_logs",
+    )
+    .execute(&db.pool)
+    .await
+    .unwrap();
+    for (query, index) in [
+        (
+            "EXPLAIN SELECT * FROM audit_logs WHERE entity_pid = md5('7')::uuid ORDER BY id DESC",
+            "audit_logs_by_entity",
+        ),
+        (
+            "EXPLAIN SELECT * FROM audit_logs WHERE action = 'action_7' AND created_at >= now() - interval '1 day'
+             AND created_at <= now()",
+            "audit_logs_by_action",
+        ),
+        (
+            "EXPLAIN SELECT entity_pid, created_at FROM audit_logs WHERE action = 'action_7'",
+            "audit_logs_by_action",
+        ),
+    ] {
+        let plan = sqlx::query_scalar::<_, String>(query)
+            .fetch_all(&db.pool)
+            .await
+            .unwrap()
+            .join("\n");
+        assert!(plan.contains(index), "{query}\n{plan}");
+    }
+    db.drop_it().await;
+}
+
 #[tokio::test]
 #[ignore = "needs PostgreSQL via DB_URL"]
 async fn rolling_back_the_publishing_mark_restores_the_schema_before_it() {

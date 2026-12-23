@@ -560,6 +560,24 @@ async fn auditor_trail(
     conditional(&headers, &body)
 }
 
+/// The audited decisions that [`auditor_findings`] compares by who took them.
+const COMPARED_ACTIONS: &[&str] = &[
+    "gate_reviewed",
+    "budget_line_released",
+    "proposal_created",
+    "proposal_approved",
+    "proposal_rejected",
+    "proposal_promoted",
+];
+
+/// What [`auditor_findings`] reads of an audit row: not its snapshot.
+#[derive(sqlx::FromRow)]
+struct ComparedRow {
+    entity_pid: Uuid,
+    action: String,
+    actor: String,
+}
+
 /// `GET /api/auditor/findings` — segregation-of-duties and hygiene
 /// findings, each carrying its rule. All derived from recorded audit
 /// actors (one identifier space — bearer subjects), never from
@@ -574,14 +592,20 @@ async fn auditor_findings(
     let items = live!(plans, &ctx, &scope);
     let by_pid: std::collections::BTreeMap<Uuid, &plans::Model> =
         items.iter().map(|i| (i.pid, i)).collect();
-    let audit_rows = scope
-        .visible_audit(
-            &ctx,
-            &caller,
-            sqlx::query_as::<_, audit_logs::Model>("SELECT * FROM audit_logs")
-                .fetch_all(crate::db::pool(&ctx))
-                .await?,
-        )
+    // The trail only grows, so what is counted is counted in the database, and only the decisions the rules compare are
+    // read, without their snapshots (AU-135).
+    let owned = scope.owned_pids(&ctx).await?;
+    let mut compared = sqlx::QueryBuilder::new(
+        "SELECT entity_pid, action, actor FROM audit_logs WHERE action = ANY(",
+    );
+    compared
+        .push_bind(COMPARED_ACTIONS.to_vec())
+        .push(") AND actor IS NOT NULL");
+    scope.audit_visible(&caller, &owned, &mut compared);
+    compared.push(" ORDER BY id");
+    let audit_rows: Vec<ComparedRow> = compared
+        .build_query_as()
+        .fetch_all(crate::db::pool(&ctx))
         .await?;
     let line_item: std::collections::BTreeMap<Uuid, Uuid> = live!(budget_lines, &ctx, &scope)
         .iter()
@@ -594,14 +618,14 @@ async fn auditor_findings(
     let gate_actors: std::collections::BTreeSet<(Uuid, &str)> = audit_rows
         .iter()
         .filter(|row| row.action == "gate_reviewed")
-        .filter_map(|row| row.actor.as_deref().map(|actor| (row.entity_pid, actor)))
+        .map(|row| (row.entity_pid, row.actor.as_str()))
         .collect();
     for row in audit_rows
         .iter()
         .filter(|row| row.action == "budget_line_released")
     {
-        let (Some(actor), Some(item_pid)) = (row.actor.as_deref(), line_item.get(&row.entity_pid))
-        else {
+        let actor = row.actor.as_str();
+        let Some(item_pid) = line_item.get(&row.entity_pid) else {
             continue;
         };
         if gate_actors.contains(&(*item_pid, actor)) {
@@ -618,7 +642,7 @@ async fn auditor_findings(
     let created_by: std::collections::BTreeMap<Uuid, &str> = audit_rows
         .iter()
         .filter(|row| row.action == "proposal_created")
-        .filter_map(|row| row.actor.as_deref().map(|actor| (row.entity_pid, actor)))
+        .map(|row| (row.entity_pid, row.actor.as_str()))
         .collect();
     for row in audit_rows.iter().filter(|row| {
         matches!(
@@ -626,10 +650,8 @@ async fn auditor_findings(
             "proposal_approved" | "proposal_rejected" | "proposal_promoted"
         )
     }) {
-        if let (Some(actor), Some(creator)) =
-            (row.actor.as_deref(), created_by.get(&row.entity_pid))
-            && actor == *creator
-        {
+        let actor = row.actor.as_str();
+        if created_by.get(&row.entity_pid) == Some(&actor) {
             findings.push(serde_json::json!({
                 "rule": "propose_and_decide_same_actor",
                 "detail": format!("the proposal's creator also recorded `{}`", row.action),
@@ -658,7 +680,13 @@ async fn auditor_findings(
     }
 
     // Rule 4: actor-less mutations (submitted without a verified token).
-    let actorless = audit_rows.iter().filter(|row| row.actor.is_none()).count();
+    let mut no_actor =
+        sqlx::QueryBuilder::new("SELECT COUNT(*) FROM audit_logs WHERE actor IS NULL");
+    scope.audit_visible(&caller, &owned, &mut no_actor);
+    let actorless: i64 = no_actor
+        .build_query_scalar()
+        .fetch_one(crate::db::pool(&ctx))
+        .await?;
 
     let body = serde_json::json!({
         "as_of": crate::datetime::Timestamp::now(),

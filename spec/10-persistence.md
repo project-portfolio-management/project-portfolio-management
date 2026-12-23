@@ -63,7 +63,12 @@ mutation (§10.2).
   sub-resource**: `entity_pid` (the plan), `sub_kind?` (which
   sub-resource, NULL for the plan itself), `action`
   (`created`/`updated`/`deleted`/`merged`), `actor` (token `sub`, NULL
-  until auth enforced), `snapshot` (JSONB at the time).
+  until auth enforced), `snapshot` (JSONB at the time). Indexes (migration
+  `20261223000135`, AU-135): `audit_logs_by_entity (entity_pid, id DESC)` for
+  one record's history and `audit_logs_by_action (action, created_at)` for the
+  rows of an action, all or in a window. They were chosen with `EXPLAIN` on 1.5
+  million rows. A window of time without an action still walks the key, up to its
+  limit of rows.
 - **`merge_records`** — one row per record-merge: `main_pid`,
   `duplicate_pid`, `reason?`, `actor?`, `transferred` (snapshot of the
   duplicate's payload, plus a tally of re-homed sub-resources; no tally until AU-64).
@@ -200,9 +205,8 @@ severity, etc. is relational), which is why they are *not* in the JSONB
 - Open question OQ-3: index the high-traffic sub-resource columns
   (`tasks.status`, `tasks.assignee_ref`, `issues.severity`,
   `parent_pid`) and add JSONB GIN on the `plans` `data` column
-  once search / candidate blocking lands. The audit of 22 December 2026 adds two cases: `audit_logs` has only its
-  key, though it is read by record, by action and by time (AU-135), and a keyed import looks plans up by owner, code and
-  identifiers with no index (AU-136).
+  once search / candidate blocking lands. The audit of 22 December 2026 adds a case: a keyed import looks plans up by
+  owner, code and identifiers with no index (AU-136).
 
 ### 10.4 Bulk import / export — `bulk_jobs`
 

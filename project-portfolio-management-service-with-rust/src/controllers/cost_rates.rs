@@ -43,7 +43,7 @@ pub(crate) fn may_see_rates(caller: &MaybeAuthUser) -> bool {
 }
 
 /// The audit rows that hold a rate or a cost, or name a table of them or count what was priced from it.
-const COST_AUDITS: &[&str] = &[
+pub(crate) const COST_AUDITS: &[&str] = &[
     "cost_rate_table_created",
     "cost_rate_added",
     "task_cost_added",

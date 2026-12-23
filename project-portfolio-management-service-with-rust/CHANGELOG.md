@@ -9,6 +9,14 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Fixed — the critical chain in four cases (AU-167) (2026-12-23)
+
+- **Chains and buffers change.** A part-time person's days off no longer break a chain in two. A milestone on the chain no longer refuses every buffer.
+- `room_before_join_days`, `would_push_chain` and `push_days` count the joining link's lag and kind.
+- The declared buffer's rule and its fever chart count baselined work with negative float; the point of a programme that has such work moves at once.
+- A frozen buffer plan keeps the chain it was frozen with: freeze a new one to use these rules. Not done: links other than finish-to-start are still not
+  followed as chain links.
+
 ### Fixed — the critical path keeps to the days the assignee works (AU-127) (2026-12-23)
 
 - **Floats, dates and critical flags change** for tasks whose assignee has a calendar of their own (part-time, holidays, absences) and for the tasks linked to

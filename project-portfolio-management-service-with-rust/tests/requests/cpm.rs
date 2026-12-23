@@ -1808,6 +1808,135 @@ async fn buffers_are_sized_from_removed_safety_and_a_feeder_that_would_push_the_
     .await;
 }
 
+/// AU-167: a milestone on the chain needs no estimate, and the room before a join is read over its link.
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (DB_URL); run with `cargo test -- --ignored`"]
+async fn a_milestone_on_the_chain_does_not_refuse_the_buffers_and_a_lag_takes_room() {
+    super::isolate_search_index();
+    request::<App, _, _>(|request, _ctx| async move {
+        let plan: Value = request
+            .post("/api/plans")
+            .json(&json!({ "kind": "Project", "name": "Apollo" }))
+            .await
+            .json();
+        let p = plan["pid"].as_str().unwrap().to_string();
+        let who = format!("person:{}", uuid::Uuid::new_v4());
+        let mut ids = std::collections::HashMap::new();
+        for (title, start, days, figures) in [
+            ("A", Some("2026-10-05"), 10, Some((6, 12))),
+            ("Gate", None, 0, None),
+            ("B", None, 10, Some((6, 10))),
+            ("F", Some("2026-10-05"), 3, Some((2, 5))),
+        ] {
+            let mut body = json!({ "title": title, "duration_days": days });
+            if let Some(s) = start {
+                body["start_date"] = json!(s);
+            }
+            if title == "A" {
+                body["assignee_ref"] = json!(who);
+            }
+            let t: Value = request
+                .post(&format!("/api/plans/{p}/tasks"))
+                .json(&body)
+                .await
+                .json();
+            let pid = t["pid"].as_str().unwrap().to_string();
+            if let Some((aggressive, safe)) = figures {
+                request
+                    .put(&format!("/api/plans/{p}/tasks/{pid}/ccpm-estimate"))
+                    .json(&json!({ "aggressive_days": aggressive, "safe_days": safe }))
+                    .await
+                    .assert_status_success();
+            }
+            ids.insert(title, pid);
+        }
+        for (f, t, lag) in [("A", "Gate", 0), ("Gate", "B", 0), ("F", "B", 3)] {
+            request
+                .post("/api/dependencies")
+                .json(
+                    &json!({ "predecessor_pid": ids[f], "successor_pid": ids[t], "lag_days": lag }),
+                )
+                .await
+                .assert_status_ok();
+        }
+        let r: Value = request
+            .get(&format!("/api/plans/{p}/critical-chain-buffers"))
+            .await
+            .json();
+        assert_eq!(r["state"], "buffers", "{r}");
+        let titles: Vec<&str> = r["chain"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|t| t["title"].as_str().unwrap())
+            .collect();
+        assert_eq!(titles, ["A", "Gate", "B"]);
+        assert_eq!(r["project_buffer"]["days"], 5, "half of 6 and 4: {r}");
+        // F ends on day 2 and B starts on day 6, three days of which are the lag.
+        let f = &r["feeding_buffers"][0];
+        assert_eq!(f["room_before_join_days"], 1, "{f}");
+        assert_eq!((&f["buffer_days"], &f["push_days"]), (&json!(2), &json!(1)));
+        // The buffers can be frozen and read back, the milestone among the chain's tasks.
+        request
+            .post(&format!("/api/plans/{p}/buffer-plan"))
+            .await
+            .assert_status_success();
+        let m: Value = request
+            .get(&format!("/api/plans/{p}/buffer-management"))
+            .await
+            .json();
+        let project = &m["readings"][0];
+        assert_eq!(project["chain_total_days"], 12, "{m}");
+        assert_eq!(project["slip_days"], 0, "{m}");
+    })
+    .await;
+}
+
+/// AU-167: work with less than no float is the most critical, so the declared buffer's rule counts it.
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (DB_URL); run with `cargo test -- --ignored`"]
+async fn work_with_negative_float_counts_in_the_declared_buffer() {
+    super::isolate_search_index();
+    request::<App, _, _>(|request, _ctx| async move {
+        let plan: Value = request
+            .post("/api/plans")
+            .json(&json!({ "kind": "Program", "name": "Apollo" }))
+            .await
+            .json();
+        let p = plan["pid"].as_str().unwrap().to_string();
+        let t: Value = request
+            .post(&format!("/api/plans/{p}/tasks"))
+            .json(&json!({ "title": "Late", "start_date": "2026-10-05", "duration_days": 6 }))
+            .await
+            .json();
+        let task = t["pid"].as_str().unwrap();
+        request
+            .put(&format!("/api/plans/{p}/tasks/{task}/schedule"))
+            .json(&json!({ "start_date": "2026-10-05", "duration_days": 6, "deadline": "2026-10-07" }))
+            .await
+            .assert_status_ok();
+        request
+            .post(&format!("/api/plans/{p}/schedule-baselines"))
+            .json(&json!({ "reason": "Approved plan" }))
+            .await
+            .assert_status_ok();
+        let r = request
+            .put(&format!("/api/plans/{p}/project-buffer"))
+            .json(&json!({ "rule": "half_of_critical_duration" }))
+            .await;
+        assert_eq!(r.status_code(), 200, "{}", r.text());
+        assert_eq!(r.json::<Value>()["buffer_days"], 3);
+        let now: Value = request
+            .get(&format!("/api/plans/{p}/project-buffer"))
+            .await
+            .json();
+        assert_eq!(now["now"]["chain"]["total_days"], 6, "{now}");
+    })
+    .await;
+}
+
 #[tokio::test]
 #[serial]
 #[ignore = "requires PostgreSQL (DB_URL); run with `cargo test -- --ignored`"]

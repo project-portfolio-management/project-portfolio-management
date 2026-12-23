@@ -21,7 +21,7 @@ use std::collections::{HashMap, HashSet};
 use serde::Serialize;
 use uuid::Uuid;
 
-use crate::cpm::{Edge, WorkCalendar};
+use crate::cpm::{Edge, Kind, NodeResult, WorkCalendar, link_slack};
 use crate::datetime::Date;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -97,6 +97,19 @@ pub struct Feeding {
     pub tasks: Vec<Uuid>,
     /// Summed aggressive duration of those tasks.
     pub duration_days: i64,
+    /// The link from the last of them into the chain.
+    pub kind: Kind,
+    /// That link's lag in business days; negative is a lead.
+    pub lag: i64,
+}
+
+impl Feeding {
+    /// Business days the feeding chain's end can slip before it pushes the task it joins, over the link that joins
+    /// them. `last` is its last task and `join` the chain's, as scheduled. Below zero when the link is broken already.
+    #[must_use]
+    pub fn room(&self, last: &NodeResult, join: &NodeResult) -> i64 {
+        link_slack(self.kind, self.lag, last, join)
+    }
 }
 
 /// Find the feeding chains: for each dependency from outside the chain into it, the longest path (by
@@ -172,24 +185,24 @@ pub fn feeding_chains(
         via.insert(*n, best.map(|b| b.1));
     }
     let position: HashMap<Uuid, usize> = chain.iter().enumerate().map(|(i, c)| (*c, i)).collect();
-    let mut joins: Vec<(usize, usize, Uuid, Uuid)> = Vec::new();
+    let mut joins: Vec<(usize, usize, &Edge)> = Vec::new();
     for (i, e) in edges.iter().enumerate() {
         if let Some(pos) = position.get(&e.succ)
             && !on_chain.contains(&e.pred)
             && longest.contains_key(&e.pred)
         {
-            joins.push((*pos, i, e.pred, e.succ));
+            joins.push((*pos, i, e));
         }
     }
     joins.sort_by_key(|j| (j.0, j.1));
     let mut taken: HashSet<Uuid> = HashSet::new();
     let mut out = Vec::new();
-    for (_, _, pred, join) in joins {
-        if taken.contains(&pred) {
+    for (_, _, link) in joins {
+        if taken.contains(&link.pred) {
             continue;
         }
         let mut tasks = Vec::new();
-        let mut cur = Some(pred);
+        let mut cur = Some(link.pred);
         while let Some(t) = cur {
             if taken.contains(&t) {
                 break;
@@ -206,9 +219,11 @@ pub fn feeding_chains(
             .map(|t| duration.get(t).copied().unwrap_or(0))
             .sum();
         out.push(Feeding {
-            joins: join,
+            joins: link.succ,
             tasks,
             duration_days,
+            kind: link.kind,
+            lag: link.lag,
         });
     }
     out
@@ -228,7 +243,6 @@ pub fn finish_with_buffer(calendar: &WorkCalendar, chain_finish: Date, days: i64
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::cpm::Kind;
 
     fn id(n: u128) -> Uuid {
         Uuid::from_u128(n)
@@ -433,5 +447,43 @@ mod tests {
         assert_eq!(run(6, 2, 2), vec![id(1), id(5)]);
         // 5 against 2 + 3 = 5: a tie keeps the first.
         assert_eq!(run(5, 2, 3), vec![id(1), id(5)]);
+    }
+
+    /// AU-167: the room before a join is read over the link that joins, its kind and its lag.
+    #[test]
+    fn the_room_before_a_join_counts_the_links_lag_and_kind() {
+        use crate::cpm::{Node, Options, analyze};
+        // Chain 10 (ten days) -> 11 (four days). Task 1 (three days, from the first day) feeds 11.
+        let start = Date::from_ymd_opt(2026, 10, 5);
+        let node = |n: u128, days: i64, planned_start: Option<Date>| Node {
+            pid: id(n),
+            duration: Some(days),
+            planned_start,
+            ..Node::default()
+        };
+        let nodes = [node(10, 10, start), node(11, 4, None), node(1, 3, start)];
+        let room = |kind: Kind, lag: i64| {
+            let join = Edge {
+                kind,
+                lag,
+                ..edge(2, 1, 11)
+            };
+            let edges = [edge(1, 10, 11), join];
+            let every_day = WorkCalendar::seven_day();
+            let r = analyze(&nodes, &edges, &every_day, Options::default()).unwrap();
+            let of = |n: u128| r.nodes.iter().find(|x| x.pid == id(n)).unwrap();
+            let pids = [id(10), id(11), id(1)];
+            let f = feeding_chains(&pids[..2], &pids, &edges, &dur(&[(1, 3)])).remove(0);
+            f.room(of(1), of(11))
+        };
+        // It ends on day 3 and the chain task starts on day 10.
+        assert_eq!(room(Kind::Fs, 0), 7);
+        assert_eq!(room(Kind::Fs, 5), 2);
+        assert_eq!(room(Kind::Fs, -2), 9);
+        // Start to start: from day 0 to day 10.
+        assert_eq!(room(Kind::Ss, 4), 6);
+        // The chain task ends on day 14.
+        assert_eq!(room(Kind::Ff, 1), 10);
+        assert_eq!(room(Kind::Sf, 12), 2);
     }
 }

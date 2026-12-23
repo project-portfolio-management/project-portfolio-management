@@ -2,7 +2,7 @@
 //!
 //! **Two sources.** A plan with a frozen critical-chain buffer plan (CC-4) is read from that: its project
 //! buffer, its chain and the forecast slip. A plan without one falls back to the stand-in: a declared buffer
-//! and the baselined *critical path* (the baseline's tasks with no total float). Each entry says which
+//! and the baselined *critical path* (the baseline's tasks with no total float, or less). Each entry says which
 //! (`source`), and the pack says so.
 
 use std::collections::{HashMap, HashSet};
@@ -52,7 +52,8 @@ async fn baselined_chain(
             .await?;
     let chain = tasks
         .into_iter()
-        .filter(|t| t.total_float == Some(0))
+        // Less than no float is work that already misses a date: the most critical of all (AU-167).
+        .filter(|t| t.total_float.is_some_and(|float| float <= 0))
         .filter_map(|t| {
             t.duration_days
                 .filter(|d| *d > 0)
@@ -343,7 +344,7 @@ pub(crate) async fn fever_section(
         "configured_lines_unusable_default_used": bad,
         "programmes": entries,
         "table": table,
-        "note": "x is the share of the baselined critical work that is done; y is the share of the project buffer used by the forecast slip against the baselined finish, in business days of the plan's calendar. A programme with a frozen critical-chain buffer plan (source critical_chain) is read from it; any other uses the declared buffer and the baselined critical path (tasks with no total float) as a stand-in. Below the lower line is green; a point on a line takes the kinder zone. Recovery (below 0 %) and overrun (above 100 %) are drawn at the edge with their true figure. A programme with no buffer, no baseline, no critical work or no forecast has no point, with the reason. The table lists every point; previous is the point in the last issued pack.",
+        "note": "x is the share of the baselined critical work that is done; y is the share of the project buffer used by the forecast slip against the baselined finish, in business days of the plan's calendar. A programme with a frozen critical-chain buffer plan (source critical_chain) is read from it; any other uses the declared buffer and the baselined critical path (tasks with no total float, or less) as a stand-in. Below the lower line is green; a point on a line takes the kinder zone. Recovery (below 0 %) and overrun (above 100 %) are drawn at the edge with their true figure. A programme with no buffer, no baseline, no critical work or no forecast has no point, with the reason. The table lists every point; previous is the point in the last issued pack.",
     }))
 }
 

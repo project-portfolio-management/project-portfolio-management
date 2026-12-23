@@ -198,7 +198,7 @@ fn domain_cpm_critical_chain_drum_and_sandbox_edges() {
     // critical_chain with no scheduled tasks.
     let empty_res = cpm::analyze_with(&[], &[], &cal, &[], cpm::Options::default()).unwrap();
     assert!(matches!(
-        critical_chain::find(&[], &[], &empty_res, &HashMap::new()),
+        critical_chain::find(&[], &[], &empty_res, &HashMap::new(), &cal, &[]),
         critical_chain::Outcome::NoCriticalChain { .. }
     ));
 
@@ -602,7 +602,7 @@ fn domain_wave7_remaining_edge_cases() {
     let empty_cpm = cpm::analyze(&[], &[], &cal, cpm::Options::default()).unwrap();
     let people = HashMap::from([(Uuid::from_u128(1), "person:a".to_string())]);
     assert!(matches!(
-        critical_chain::find(&[], &[], &empty_cpm, &people),
+        critical_chain::find(&[], &[], &empty_cpm, &people, &cal, &[]),
         critical_chain::Outcome::NoCriticalChain { .. }
     ));
 
@@ -738,7 +738,7 @@ fn domain_wave8_leveling_cpm_mspdi_extract_and_more() {
     let unsched_cpm = cpm::analyze(&unsched_nodes, &[], &cal, cpm::Options::default()).unwrap();
     let people = HashMap::from([(t1, "person:a".to_string())]);
     assert!(matches!(
-        critical_chain::find(&unsched_nodes, &[], &unsched_cpm, &people),
+        critical_chain::find(&unsched_nodes, &[], &unsched_cpm, &people, &cal, &[]),
         critical_chain::Outcome::NoCriticalChain {
             reason: "no_scheduled_tasks"
         }

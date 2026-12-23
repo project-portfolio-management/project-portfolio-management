@@ -590,6 +590,35 @@ impl Placement<'_> {
     }
 }
 
+/// The plan position `node`'s work starts at when it may start at `position` or later: the first day from there that
+/// the calendar it runs on works (see [`analyze_with`]).
+#[must_use]
+pub fn earliest_start(
+    node: &Node,
+    calendar: &WorkCalendar,
+    own_calendars: &[WorkCalendar],
+    position: i64,
+) -> i64 {
+    let place = Placement {
+        plan: calendar,
+        own: node.own_calendar.and_then(|k| own_calendars.get(k)),
+        days: node.duration.unwrap_or(0),
+    };
+    place.starting(position).0
+}
+
+/// How many business days `pred` can slip before a link of this `kind` and `lag` pushes `succ`; negative when the link
+/// is broken already.
+#[must_use]
+pub fn link_slack(kind: Kind, lag: i64, pred: &NodeResult, succ: &NodeResult) -> i64 {
+    match kind {
+        Kind::Fs => succ.es_index - (pred.ef_index + lag),
+        Kind::Ss => succ.es_index - (pred.es_index + lag),
+        Kind::Ff => succ.ef_index - (pred.ef_index + lag),
+        Kind::Sf => succ.ef_index - (pred.es_index + lag),
+    }
+}
+
 /// Run the analysis with no per-node calendars.
 ///
 /// # Errors

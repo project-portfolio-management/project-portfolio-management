@@ -2155,6 +2155,21 @@ chain rather than tying with it. A tight dependency that a lead makes run backwa
 links stay acyclic; equal chains are compared by walking their paths only on a tie, so memory stays linear in the tasks. Checked by `critical_chain::tests::same_day_milestones_keep_their_link_whichever_is_listed_first`
 and `…::equally_long_chains_break_the_tie_by_input_order_whatever_the_edge_order` (both failed before).
 
+**Days off, milestones, room and negative float (AU-167, 2026-12-23).**
+
+- A task is held by an earlier one when it starts on **its own person's** first day at work from the moment the earlier one
+  lets it go. A part-time person's days off between two of their tasks are therefore no gap, for a dependency and for a
+  resource link; a day they did work and did not use is one ("Schedule dates", below).
+- A **milestone** holds no work, so its removed safety is 0 and it never counts as a task lacking an estimate, on the chain or
+  on a feeding chain (CC-2 refuses an estimate for one).
+- The **room** before a feeding chain joins is the days its last task can slip before the link that joins them pushes the
+  chain: the link's kind and its lag count, so a finish-to-start link with five days of lag leaves five days less.
+- The stand-in chain of a declared buffer (DP-7) is the baselined work with **no float or less**: work already short of a date
+  is the most critical. This is read from the stored baseline, so an existing baseline gives the new figure too.
+
+Checked by `critical_chain::tests::a_part_time_persons_days_off_do_not_break_a_resource_link`,
+`buffers::tests::the_room_before_a_join_counts_the_links_lag_and_kind` and two database tests in `tests/requests/cpm.rs`.
+
 ## Earned-value snapshots (SC-5, AU-25, 2026-12-05)
 
 `POST …/earned-value/snapshot` and the scheduler's pass (live plans only) record a plan's figures for the day, one row per

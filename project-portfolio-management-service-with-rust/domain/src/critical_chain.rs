@@ -10,7 +10,8 @@
 //! On the levelled schedule, a **dependency link** joins a finish-to-start dependency whose successor starts
 //! exactly when the predecessor finishes plus its lag (the dependency is what held it back). A **resource
 //! link** joins a task to each task of the same person that finishes exactly when it starts (it started when
-//! the person came free). The chain is the path of such links with the greatest summed duration that ends at
+//! the person came free). "Exactly when" is the first day from there on which the task's own person works, so
+//! a part-time person's days off do not break a link (AU-167). The chain is the path of such links with the greatest summed duration that ends at
 //! a task finishing on the project's last day. Links are followed in their own topological order, so two
 //! milestones on the same day stay linked whatever their input order; of equally long chains the one whose
 //! tasks' input positions sort first wins, and a zero-day milestone that follows another end extends the chain
@@ -27,7 +28,7 @@ use std::collections::{HashMap, HashSet};
 use serde::Serialize;
 use uuid::Uuid;
 
-use crate::cpm::{CpmResult, Edge, Kind, Node};
+use crate::cpm::{CpmResult, Edge, Kind, Node, WorkCalendar, earliest_start};
 
 /// What held each task back: (earlier task, link kind, the person for a resource link), by task.
 type Into = HashMap<Uuid, Vec<(Uuid, LinkKind, Option<String>)>>;
@@ -80,7 +81,7 @@ pub enum Outcome {
 }
 
 /// Find the critical chain on a levelled schedule. `people` maps a task to the person doing it (only
-/// assigned, unfinished tasks).
+/// assigned, unfinished tasks); the calendars are those the schedule was made with ([`crate::cpm::analyze_with`]).
 #[must_use]
 #[expect(clippy::too_many_lines, clippy::implicit_hasher)]
 pub fn find(
@@ -88,6 +89,8 @@ pub fn find(
     edges: &[Edge],
     levelled: &CpmResult,
     people: &HashMap<Uuid, String>,
+    calendar: &WorkCalendar,
+    own_calendars: &[WorkCalendar],
 ) -> Outcome {
     if people.is_empty() {
         return Outcome::NoCriticalChain {
@@ -110,6 +113,20 @@ pub fn find(
     let rank: HashMap<Uuid, usize> = order.iter().enumerate().map(|(i, n)| (n.pid, i)).collect();
     let at: HashMap<Uuid, &crate::cpm::NodeResult> = order.iter().map(|n| (n.pid, *n)).collect();
 
+    let node: HashMap<Uuid, &Node> = nodes.iter().map(|n| (n.pid, n)).collect();
+    // Where a task starts when it may start at a position or later: its person's next day at work, so their days off
+    // between two tasks are no gap (AU-167).
+    let starts_from = |pid: Uuid, position: i64| {
+        node.get(&pid).map_or(position, |n| {
+            earliest_start(n, calendar, own_calendars, position)
+        })
+    };
+    // When each task leaves its person free: their next day at work (one person's tasks share a calendar).
+    let free: HashMap<Uuid, i64> = order
+        .iter()
+        .map(|n| (n.pid, starts_from(n.pid, n.ef_index)))
+        .collect();
+
     // What held each task back, as (earlier task, link).
     let mut into: Into = HashMap::new();
     let mut seen: HashSet<(Uuid, Uuid)> = HashSet::new();
@@ -121,7 +138,7 @@ pub fn find(
         // whichever is listed first (AU-91). A lead can make a tight dependency run backwards; it is no link, since
         // with a resource link it could close a loop. Resource links always run strictly forward (both tasks take a
         // day or more), and dependency links alone are acyclic (cpm refuses a cycle), so the links are acyclic.
-        if s.es_index == p.ef_index + e.lag
+        if s.es_index == starts_from(e.succ, p.ef_index + e.lag)
             && e.pred != e.succ
             && (p.es_index, p.ef_index) <= (s.es_index, s.ef_index)
             && seen.insert((e.pred, e.succ))
@@ -142,7 +159,7 @@ pub fn find(
             if a.pid != b.pid
                 && people.get(&a.pid) == Some(person)
                 && dur.get(&a.pid).copied().unwrap_or(0) > 0
-                && a.ef_index == b.es_index
+                && free.get(&a.pid) == Some(&b.es_index)
                 && seen.insert((a.pid, b.pid))
             {
                 into.entry(b.pid).or_default().push((
@@ -316,7 +333,18 @@ mod tests {
     use crate::datetime::Date;
 
     use super::*;
-    use crate::cpm::{Options, WorkCalendar, analyze};
+    use crate::cpm::{Options, analyze, analyze_with};
+
+    /// [`super::find`] on a plan with one calendar, every day working.
+    fn find(
+        nodes: &[Node],
+        edges: &[Edge],
+        levelled: &CpmResult,
+        people: &HashMap<Uuid, String>,
+    ) -> Outcome {
+        let every_day = WorkCalendar::seven_day();
+        super::find(nodes, edges, levelled, people, &every_day, &[])
+    }
 
     fn id(n: u128) -> Uuid {
         Uuid::from_u128(n)
@@ -641,5 +669,55 @@ mod tests {
             .filter(|p| *p != id(3))
             .collect();
         assert_eq!(sorted, [free, stuck].concat());
+    }
+
+    /// Works Monday to Wednesday, on a Monday to Friday plan: the chain over `nodes` and `edges`.
+    fn part_time_chain(nodes: &[Node], edges: &[Edge], people: &[(u128, &str)]) -> Chain {
+        let week = WorkCalendar::mon_fri();
+        let own = [WorkCalendar::new([true, true, true, false, false, false, false], []).unwrap()];
+        let r = analyze_with(nodes, edges, &week, &own, Options::default()).unwrap();
+        let Outcome::Chain(c) = super::find(nodes, edges, &r, &who(people), &week, &own) else {
+            panic!("a chain")
+        };
+        c
+    }
+
+    fn part_time(n: u128, days: i64, start: Option<Date>) -> Node {
+        Node {
+            own_calendar: Some(0),
+            ..node(n, days, start)
+        }
+    }
+
+    /// AU-167: Thursday and Friday, which they do not work, are not a gap: the second task starts on their next day.
+    #[test]
+    fn a_part_time_persons_days_off_do_not_break_a_dependency_link() {
+        let c = part_time_chain(
+            &[part_time(1, 3, Some(day())), part_time(2, 3, None)],
+            &[fs(1, 1, 2)],
+            &[(1, "x"), (2, "x")],
+        );
+        assert_eq!(pids(&c), [id(1), id(2)]);
+        assert_eq!((c.chain_days, c.links[0].kind), (6, LinkKind::Dependency));
+    }
+
+    #[test]
+    fn a_part_time_persons_days_off_do_not_break_a_resource_link() {
+        // Not linked; levelling started the second on the Monday after, when the person was next at work.
+        let after = |days: i64| {
+            part_time_chain(
+                &[
+                    part_time(1, 3, Some(day())),
+                    part_time(2, 3, day().plus_days(days)),
+                ],
+                &[],
+                &[(1, "x"), (2, "x")],
+            )
+        };
+        let c = after(7);
+        assert_eq!(pids(&c), [id(1), id(2)]);
+        assert_eq!((c.chain_days, c.links[0].kind), (6, LinkKind::Resource));
+        // A Monday later still is a gap: they were free for a week.
+        assert_eq!(pids(&after(14)), [id(2)]);
     }
 }

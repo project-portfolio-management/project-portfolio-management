@@ -95,6 +95,18 @@ pub struct Resolved {
     pub state: State,
 }
 
+impl Resolved {
+    /// The days of safety taken out of the task (safe less aggressive), for sizing a buffer; `None` when a figure is
+    /// missing. A milestone holds no work, so it has none to take out and nothing is missing (AU-167).
+    #[must_use]
+    pub fn safety_days(&self) -> Option<i64> {
+        if self.state == State::Milestone {
+            return Some(0);
+        }
+        Some(self.safe?.days - self.aggressive?.days)
+    }
+}
+
 /// What a task's figures are.
 #[must_use]
 pub fn resolve(
@@ -358,5 +370,18 @@ mod tests {
         assert_eq!(problems(Some(10), Some(7), Some(6)).len(), 1);
         // No duration and no figures: nothing to refuse.
         assert!(problems(None, None, None).is_empty());
+    }
+
+    /// AU-167: a milestone holds no work, so it has no safety to take out; it is not a task lacking an estimate.
+    #[test]
+    fn a_milestone_has_no_safety_and_lacks_no_estimate() {
+        let safety = |duration: Option<i64>, recorded: (Option<i64>, Option<i64>)| {
+            resolve(duration, recorded, (None, None), Rule::ExplicitOnly).safety_days()
+        };
+        assert_eq!(safety(Some(0), (None, None)), Some(0));
+        assert_eq!(safety(Some(6), (Some(4), Some(9))), Some(5));
+        assert_eq!(safety(Some(6), (Some(4), None)), None);
+        assert_eq!(safety(Some(6), (None, None)), None);
+        assert_eq!(safety(None, (None, None)), None);
     }
 }

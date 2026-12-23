@@ -96,7 +96,14 @@ async fn show(
         "over_allocated_after": c.proposal.unresolved.len(),
         "note": NOTE,
     });
-    match critical_chain::find(&nodes, &net.edges, &levelled, &c.people) {
+    match critical_chain::find(
+        &nodes,
+        &net.edges,
+        &levelled,
+        &c.people,
+        &net.plan_cal,
+        &net.own,
+    ) {
         Outcome::NoCriticalChain { reason } => {
             out["state"] = json!("no_critical_chain");
             out["reason"] = json!(reason);

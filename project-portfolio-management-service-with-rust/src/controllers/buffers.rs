@@ -16,7 +16,7 @@ use crate::buffers;
 use crate::critical_chain::{self, Outcome};
 
 /// Explanation returned with every buffer answer: it is advice only and states how buffers are sized and which links are followed.
-const NOTE: &str = "This is advice; nothing has been changed. Tasks are scheduled at their aggressive estimates where they have one (the others keep their likely duration and are listed), levelled for people's time as for the critical chain. Each buffer is sized from the safety removed from its tasks (safe minus aggressive) by the rule printed, in business days of the plan's calendar. A feeding buffer that would push the critical chain is flagged with the days, not absorbed. Resource buffers are alerts that a person must be ready, not time. Only finish-to-start dependencies are followed as chain links.";
+const NOTE: &str = "This is advice; nothing has been changed. Tasks are scheduled at their aggressive estimates where they have one (the others keep their likely duration and are listed; a milestone needs none), levelled for people's time as for the critical chain. Each buffer is sized from the safety removed from its tasks (safe minus aggressive) by the rule printed, in business days of the plan's calendar. The room before a feeding buffer's join is what the link that joins them leaves, its kind and its lag counted. A feeding buffer that would push the critical chain is flagged with the days, not absorbed. Resource buffers are alerts that a person must be ready, not time. Only finish-to-start dependencies are followed as chain links.";
 
 /// Days of warning for resource buffers from `PROJECT_PORTFOLIO_MANAGEMENT_RESOURCE_BUFFER_DAYS` (0 to 30, default 2). The flag is true when the setting was present but unusable, so the default was used.
 fn resource_lead_days() -> (i64, bool) {
@@ -62,7 +62,14 @@ pub(crate) async fn build(
         "resource_buffer_lead_days": lead, "resource_buffer_setting_unusable": lead_unusable,
         "note": NOTE,
     });
-    let chain = match critical_chain::find(&nodes, &net.edges, &levelled, &c.people) {
+    let chain = match critical_chain::find(
+        &nodes,
+        &net.edges,
+        &levelled,
+        &c.people,
+        &net.plan_cal,
+        &net.own,
+    ) {
         Outcome::NoCriticalChain { reason } => {
             out["state"] = json!("no_buffers");
             out["reason"] = json!(reason);
@@ -71,10 +78,7 @@ pub(crate) async fn build(
         Outcome::Chain(ch) => ch,
     };
     let own: Vec<Uuid> = net.rows.iter().map(|t| t.pid).collect();
-    let safety = |pid: &Uuid| -> Option<i64> {
-        let r = c.estimates.get(pid)?;
-        Some(r.safe?.days - r.aggressive?.days)
-    };
+    let safety = |pid: &Uuid| c.estimates.get(pid)?.safety_days();
     let titled = |p: &Uuid| json!({ "pid": p, "title": c.titles.get(p) });
     let using_likely: Vec<Value> = own
         .iter()
@@ -155,12 +159,12 @@ pub(crate) async fn build(
                 rule,
                 &f.tasks.iter().filter_map(&safety).collect::<Vec<_>>(),
             );
-            let ends = f
+            let room = f
                 .tasks
                 .last()
                 .and_then(|t| when.get(t))
-                .map_or(0, |r| r.ef_index);
-            let room = when.get(&f.joins).map_or(0, |r| r.es_index) - ends;
+                .zip(when.get(&f.joins))
+                .map_or(0, |(last, join)| f.room(last, join));
             v["buffer_days"] = json!(days);
             v["room_before_join_days"] = json!(room.max(0));
             v["would_push_chain"] = json!(days > room);

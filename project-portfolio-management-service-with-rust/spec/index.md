@@ -2204,6 +2204,18 @@ estimate; the forecast roll-up and a director pack's whole-life forecast leave t
 (`unreadable_baseline`, `plans_with_an_unreadable_baseline`). The cost tolerance of such a plan is `unknown` with that
 reason, with or without a cost-to-complete.
 
+**SPI(t) stops when the work is finished** (AU-171, 2026-12-23). `spi_t` is earned schedule ÷ actual time. While work is
+left the actual time runs to the day asked for. Once every weighted task is complete it runs to the day the last of them
+was finished, in the deployment's zone, so the index keeps the value it had on that day. A task's day is the later of
+`done_at` (its first finish, which a reopened task keeps) and its last logged move into a finished state. Where a task is
+complete only by a person's percent no day is known: `spi_t` is null, `finish_date_unknown`. Planned value, SPI and CPI
+do not change. This is the earned-schedule rule that at completion the actual time is the actual duration.
+
+**A roll-up says what it leaves out** (AU-171). `GET …/earned-value/rollup`, `GET /api/portfolio-earned-value` and the
+director pack count a plan's tree at any depth, up to 500 plans that the reader may see. Past that, `truncated` is true and
+`plans_not_counted` is how many more there are; the pack's text says it too. The plans counted are the plan itself and the
+earliest created. The cost threshold sweep (P80) reads the whole tree.
+
 ## Schedule dates: the project finish (AU-7, 2026-12-05)
 
 A task's published finish is its last working day; a milestone's is the day it falls on, which for one following other

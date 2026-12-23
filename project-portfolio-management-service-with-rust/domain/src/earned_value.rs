@@ -149,6 +149,14 @@ pub struct PercentComplete {
     pub manual: Vec<Uuid>,
 }
 
+impl PercentComplete {
+    /// Whether all the weighted work is complete, exactly (99.999% rounds to 10 000 basis points, and is not).
+    #[must_use]
+    pub fn is_complete(&self) -> bool {
+        self.numerator >= self.denominator
+    }
+}
+
 /// The plan's percent complete, or `None` when nothing carries weight (no tasks,
 /// or points weighting with no points) — there is then nothing to be a percent of.
 #[must_use]
@@ -280,6 +288,31 @@ pub enum Absent {
     NoActualsRecorded,
     /// The baseline is empty or plans nothing.
     NoPlannedValue,
+    /// The work is complete and no record says when it was finished, so there is no actual time to divide by.
+    FinishDateUnknown,
+}
+
+/// Whether and when the work was finished (AU-171).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Finish {
+    /// Work is left.
+    Open,
+    /// The last of it was finished on this day.
+    On(Date),
+    /// All of it is complete, but some of it has no day (a percent a person entered on a task not moved to done).
+    Undated,
+}
+
+impl Finish {
+    /// The finish of complete work whose tasks were each finished on these days: the latest, or [`Finish::Undated`]
+    /// when one has none.
+    #[must_use]
+    pub fn of(days: impl IntoIterator<Item = Option<Date>>) -> Self {
+        days.into_iter()
+            .collect::<Option<Vec<Date>>>()
+            .and_then(|days| days.into_iter().max())
+            .map_or(Self::Undated, Self::On)
+    }
 }
 
 /// A basis-point ratio, or why there is none.
@@ -330,8 +363,8 @@ pub struct Block {
     /// Earned schedule: the elapsed calendar days at which the plan *should* have
     /// earned what has actually been earned.
     pub earned_schedule_days: Option<i64>,
-    /// Elapsed calendar days since the baseline started, as of the date (the
-    /// "actual time").
+    /// Elapsed calendar days since the baseline started (the "actual time"), as of the date, or to the day the work was
+    /// finished if that came first.
     pub actual_days: i64,
     /// Earned-schedule SPI: earned schedule ÷ actual time.
     pub spi_t: Ratio,
@@ -341,6 +374,8 @@ pub struct Block {
 ///
 /// `numerator` / `denominator` are the plan's exact percent complete
 /// ([`PercentComplete`]); `ac_minor` is `None` when actual cost cannot be stated.
+/// Planned value follows `as_of` whatever `finish` is; the actual time stops at the finish, so that SPI(t) keeps the value
+/// it had on that day instead of falling each day after it.
 /// Returns `None` for a baseline with no periods, or whose budget does not fit an `i64` (corrupt stored amounts).
 #[must_use]
 pub fn block(
@@ -349,6 +384,7 @@ pub fn block(
     denominator: i128,
     ac_minor: Option<i64>,
     as_of: Date,
+    finish: Finish,
 ) -> Option<Block> {
     let start = baseline_start(periods)?;
     let bac_minor = bac(periods)?;
@@ -359,12 +395,18 @@ pub fn block(
             .unwrap_or(i64::MAX)
             .clamp(0, bac_minor)
     };
-    let actual_days = if as_of < start {
-        0
-    } else {
-        (as_of - start).num_days() + 1
+    let elapsed = |day: Date| {
+        if day < start {
+            0
+        } else {
+            (day - start).num_days() + 1
+        }
     };
-    let pv = pv_after(periods, start, actual_days);
+    let actual_days = match finish {
+        Finish::On(day) => elapsed(day.min(as_of)),
+        Finish::Open | Finish::Undated => elapsed(as_of),
+    };
+    let pv = pv_after(periods, start, elapsed(as_of));
     let last = periods.iter().map(|p| p.end).max().unwrap_or(start);
     let total_days = (last - start).num_days() + 1;
     // Earned schedule: the least elapsed calendar-day count whose planned value reaches EV.
@@ -379,6 +421,10 @@ pub fn block(
         None => Ratio {
             bp: None,
             absent: Some(Absent::NoPlannedValue),
+        },
+        Some(_) if finish == Finish::Undated => Ratio {
+            bp: None,
+            absent: Some(Absent::FinishDateUnknown),
         },
         // With no elapsed day the ratio has a zero denominator: no value, nothing planned yet.
         Some(es) => ratio(es, actual_days, Absent::NoPlannedValueYet),
@@ -539,6 +585,7 @@ mod tests {
                 pc.denominator,
                 None,
                 d(2026, 1, 15),
+                Finish::Open,
             )
             .unwrap()
             .ev_minor
@@ -593,7 +640,15 @@ mod tests {
     #[test]
     fn the_core_figures_are_pv_ev_ac_and_their_differences() {
         // Day 15: PV 2 500. Work is 50% done: EV 2 000. Spent 2 500.
-        let b = block(&periods(), 5_000, 10_000, Some(2_500), d(2026, 1, 15)).unwrap();
+        let b = block(
+            &periods(),
+            5_000,
+            10_000,
+            Some(2_500),
+            d(2026, 1, 15),
+            Finish::Open,
+        )
+        .unwrap();
         assert_eq!(
             (b.bac_minor, b.pv_minor, b.ev_minor, b.ac_minor),
             (4_000, 2_500, 2_000, Some(2_500))
@@ -606,7 +661,15 @@ mod tests {
 
     #[test]
     fn earned_value_never_exceeds_the_budget() {
-        let b = block(&periods(), 99_999, 10_000, None, d(2026, 1, 15)).unwrap();
+        let b = block(
+            &periods(),
+            99_999,
+            10_000,
+            None,
+            d(2026, 1, 15),
+            Finish::Open,
+        )
+        .unwrap();
         assert_eq!(
             b.ev_minor, 4_000,
             "capped at BAC even if the percent is nonsense"
@@ -616,7 +679,7 @@ mod tests {
     #[test]
     fn undefined_ratios_say_why_and_are_never_zero_or_one() {
         // Before the baseline starts there is no planned value to divide by.
-        let early = block(&periods(), 0, 10_000, None, d(2025, 12, 1)).unwrap();
+        let early = block(&periods(), 0, 10_000, None, d(2025, 12, 1), Finish::Open).unwrap();
         assert_eq!(
             early.spi,
             Ratio {
@@ -632,7 +695,15 @@ mod tests {
             }
         );
         // No actual cost recorded: CPI would divide by zero.
-        let none = block(&periods(), 5_000, 10_000, Some(0), d(2026, 1, 15)).unwrap();
+        let none = block(
+            &periods(),
+            5_000,
+            10_000,
+            Some(0),
+            d(2026, 1, 15),
+            Finish::Open,
+        )
+        .unwrap();
         assert_eq!(
             none.cpi,
             Ratio {
@@ -641,18 +712,34 @@ mod tests {
             }
         );
         // Actual cost that cannot be stated at all.
-        let unknown = block(&periods(), 5_000, 10_000, None, d(2026, 1, 15)).unwrap();
+        let unknown = block(
+            &periods(),
+            5_000,
+            10_000,
+            None,
+            d(2026, 1, 15),
+            Finish::Open,
+        )
+        .unwrap();
         assert_eq!((unknown.ac_minor, unknown.cv_minor), (None, None));
         assert_eq!(unknown.cpi.absent, Some(Absent::NoActualsRecorded));
         // An empty baseline is no block at all.
-        assert!(block(&[], 5_000, 10_000, None, d(2026, 1, 15)).is_none());
+        assert!(block(&[], 5_000, 10_000, None, d(2026, 1, 15), Finish::Open).is_none());
     }
 
     #[test]
     fn earned_schedule_stays_meaningful_when_a_late_project_finishes() {
         // The work is 100% done on day 30 of a 20-calendar-day plan. SPI says 1.0 (EV = PV = BAC):
         // it cannot tell the project was ten calendar days late. SPI(t) can.
-        let b = block(&periods(), 10_000, 10_000, Some(4_000), d(2026, 1, 30)).unwrap();
+        let b = block(
+            &periods(),
+            10_000,
+            10_000,
+            Some(4_000),
+            d(2026, 1, 30),
+            Finish::Open,
+        )
+        .unwrap();
         assert_eq!(
             b.spi.bp,
             Some(10_000),
@@ -668,18 +755,73 @@ mod tests {
     }
 
     #[test]
+    fn the_time_based_index_keeps_the_value_it_had_when_the_work_finished() {
+        let done = |as_of: Date, finish: Finish| {
+            block(&periods(), 10_000, 10_000, Some(4_000), as_of, finish).unwrap()
+        };
+        // Finished on the planned day: 1.0 then, and 1.0 twenty days later.
+        let on_time = Finish::On(d(2026, 1, 20));
+        for as_of in [d(2026, 1, 20), d(2026, 2, 9)] {
+            let b = done(as_of, on_time);
+            assert_eq!((b.actual_days, b.spi_t.bp), (20, Some(10_000)), "{as_of}");
+        }
+        let late = done(d(2026, 3, 1), Finish::On(d(2026, 1, 30)));
+        assert_eq!((late.actual_days, late.spi_t.bp), (30, Some(6_667)));
+        // Finished early: the index stops there, and planned value still follows the plan.
+        let early = done(d(2026, 1, 15), Finish::On(d(2026, 1, 10)));
+        assert_eq!((early.actual_days, early.spi_t.bp), (10, Some(20_000)));
+        assert_eq!((early.pv_minor, early.spi.bp), (2_500, Some(16_000)));
+        // A finish after the date asked for is not used, and one before the baseline has no actual time.
+        assert_eq!(done(d(2026, 1, 15), on_time).actual_days, 15);
+        let before = done(d(2026, 1, 15), Finish::On(d(2025, 12, 31)));
+        assert_eq!((before.actual_days, before.spi_t.bp), (0, None));
+        // Complete, and nobody knows since when.
+        let undated = done(d(2026, 1, 30), Finish::Undated);
+        assert_eq!(undated.spi_t.absent, Some(Absent::FinishDateUnknown));
+        assert_eq!((undated.spi_t.bp, undated.actual_days), (None, 30));
+        assert_eq!(undated.spi.bp, Some(10_000), "the others do not need it");
+    }
+
+    #[test]
+    fn the_finish_is_the_last_tasks_day_and_unknown_if_one_has_none() {
+        let (a, b) = (d(2026, 1, 3), d(2026, 1, 5));
+        assert_eq!(Finish::of([Some(b), Some(a)]), Finish::On(b));
+        assert_eq!(Finish::of([Some(b), None]), Finish::Undated);
+        assert_eq!(Finish::of([]), Finish::Undated);
+        let pc = |state| percent_complete(DefaultMethod::ZeroHundred, &[task(1, None, state)]);
+        assert!(pc(TaskState::Done).unwrap().is_complete());
+        assert!(!pc(TaskState::Started).unwrap().is_complete());
+    }
+
+    #[test]
     fn earned_schedule_is_the_day_the_plan_reached_the_earned_amount() {
         // EV 1 000 is reached exactly when the first period finishes: day 10. On day 15, SPI(t) = 10/15.
-        let b = block(&periods(), 2_500, 10_000, None, d(2026, 1, 15)).unwrap();
+        let b = block(
+            &periods(),
+            2_500,
+            10_000,
+            None,
+            d(2026, 1, 15),
+            Finish::Open,
+        )
+        .unwrap();
         assert_eq!(b.ev_minor, 1_000);
         assert_eq!(b.earned_schedule_days, Some(10));
         assert_eq!(b.spi_t.bp, Some(6_667));
         // Ahead: EV 2 500 is what the plan reaches on day 15; at day 12 that is ahead of schedule.
-        let ahead = block(&periods(), 6_250, 10_000, None, d(2026, 1, 12)).unwrap();
+        let ahead = block(
+            &periods(),
+            6_250,
+            10_000,
+            None,
+            d(2026, 1, 12),
+            Finish::Open,
+        )
+        .unwrap();
         assert_eq!(ahead.earned_schedule_days, Some(15));
         assert_eq!(ahead.spi_t.bp, Some(12_500), "15 / 12");
         // Nothing earned yet: schedule earned is zero calendar days.
-        let zero = block(&periods(), 0, 10_000, None, d(2026, 1, 12)).unwrap();
+        let zero = block(&periods(), 0, 10_000, None, d(2026, 1, 12), Finish::Open).unwrap();
         assert_eq!(
             (zero.earned_schedule_days, zero.spi_t.bp),
             (Some(0), Some(0))
@@ -688,7 +830,15 @@ mod tests {
 
     #[test]
     fn on_plan_is_exactly_one() {
-        let b = block(&periods(), 6_250, 10_000, Some(2_500), d(2026, 1, 15)).unwrap();
+        let b = block(
+            &periods(),
+            6_250,
+            10_000,
+            Some(2_500),
+            d(2026, 1, 15),
+            Finish::Open,
+        )
+        .unwrap();
         assert_eq!(
             (b.spi.bp, b.cpi.bp, b.spi_t.bp),
             (Some(10_000), Some(10_000), Some(10_000))
@@ -703,7 +853,7 @@ mod tests {
             end: d(2026, 1, 10),
             planned_minor: 0,
         }];
-        let b = block(&p, 5_000, 10_000, Some(10), d(2026, 1, 5)).unwrap();
+        let b = block(&p, 5_000, 10_000, Some(10), d(2026, 1, 5), Finish::Open).unwrap();
         assert_eq!(b.ev_minor, 0);
         assert_eq!(b.spi.absent, Some(Absent::NoPlannedValue));
         assert_eq!(b.spi_t.absent, Some(Absent::NoPlannedValue));
@@ -761,10 +911,10 @@ mod tests {
 
     #[test]
     fn the_first_day_of_the_baseline_is_day_one() {
-        let first = block(&periods(), 0, 10_000, None, d(2026, 1, 1)).unwrap();
+        let first = block(&periods(), 0, 10_000, None, d(2026, 1, 1), Finish::Open).unwrap();
         assert_eq!(first.actual_days, 1);
         assert_eq!(first.pv_minor, 100, "one tenth of the first period");
-        let before = block(&periods(), 0, 10_000, None, d(2025, 12, 31)).unwrap();
+        let before = block(&periods(), 0, 10_000, None, d(2025, 12, 31), Finish::Open).unwrap();
         assert_eq!((before.actual_days, before.pv_minor), (0, 0));
         assert_eq!(before.spi_t.absent, Some(Absent::NoPlannedValueYet));
         assert_eq!(

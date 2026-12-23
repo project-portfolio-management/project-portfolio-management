@@ -636,6 +636,7 @@ fn bench_earned_value(c: &mut Criterion) {
                     100,
                     Some(1_000_000),
                     black_box(as_of),
+                    earned_value::Finish::Open,
                 )
                 .expect("a baseline with periods")
             });

@@ -311,6 +311,13 @@ pub fn lines(meta: &Value, body: &Value) -> Vec<String> {
                 s(p, "name")
             ));
         }
+        // AU-171: nor does a programme with more plans than a roll-up counts pass for all of it.
+        if let Some(n) = p["plans_not_counted"].as_u64().filter(|n| *n > 0) {
+            o.push(format!(
+                "{}: plans past the limit, not in these totals: {n}",
+                s(p, "name")
+            ));
+        }
         for c in arr(p, "currencies") {
             let cur = s(c, "currency");
             if c["state"] == "included" {
@@ -434,14 +441,19 @@ mod tests {
         let meta = json!({ "period": "2026-10", "audience": "board", "version": 1, "status": "draft", "cut_off": "x" });
         let body = json!({ "earned_value": { "programmes": [
             { "name": "Care", "state": "unreadable_baseline", "plans_with_a_currency_left_out": 2 },
-            { "name": "Whole", "plans_with_a_currency_left_out": 0 },
+            { "name": "Whole", "plans_with_a_currency_left_out": 0, "plans_not_counted": 0 },
+            { "name": "Vast", "plans_not_counted": 3 },
         ] } });
         let t = lines(&meta, &body).join("; ");
+        assert!(
+            t.contains("Vast: plans past the limit, not in these totals: 3"),
+            "{t}"
+        );
         assert!(
             t.contains("Care: plans with a currency left out of these totals: 2"),
             "{t}"
         );
-        assert!(!t.contains("Whole: plans with"), "{t}");
+        assert!(!t.contains("Whole: plans"), "{t}");
     }
 
     #[test]

@@ -4483,3 +4483,137 @@ async fn a_risk_on_a_task_with_no_dates_is_named_as_skipped() {
     })
     .await;
 }
+
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (DB_URL); run with `cargo test -- --ignored`"]
+// AU-171: the time-based index stops on the day the work finished; before, it fell every day afterwards.
+async fn the_time_based_index_stops_when_the_work_is_finished() {
+    super::isolate_search_index();
+    request::<App, _, _>(|request, ctx| async move {
+        let db = project_portfolio_management::db::pool(&ctx);
+        let plan: Value = request.post("/api/plans").json(&json!({ "kind": "Project", "name": "Finished" })).await.json();
+        let p = plan["pid"].as_str().unwrap().to_string();
+        let today = project_portfolio_management::tz::deployment_today();
+        let day = |n: i64| today.plus_days(n).unwrap().to_string();
+        // Twenty days of work, planned to end ten days ago.
+        request
+            .post(&format!("/api/plans/{p}/budget-baselines"))
+            .json(&json!({ "currency": "GBP", "periods": [
+                { "period_start": day(-29), "period_end": day(-10), "planned_minor": 2000 } ] }))
+            .await
+            .assert_status_ok();
+        let mut tasks = Vec::new();
+        for name in ["A", "B"] {
+            tasks.push(task(&request, &p, name, None, None).await);
+        }
+        let set = |t: &str, status: &'static str| {
+            let (request, url) = (&request, format!("/api/plans/{p}/tasks/{t}"));
+            async move {
+                request.patch(&url).json(&json!({ "status": status })).await.assert_status_ok();
+            }
+        };
+        let block = || async {
+            let v: Value = request.get(&format!("/api/plans/{p}/earned-value")).await.json();
+            v["blocks"][0].clone()
+        };
+        // Both finished ten days ago or a day before (the log of moves is append-only, so not through the interface).
+        sqlx::query(
+            "UPDATE tasks SET status = 'done', done_at = now() - CASE WHEN title = 'A' THEN interval '11 days' ELSE interval '10 days' END
+             WHERE plan_pid = $1::uuid",
+        )
+        .bind(&p)
+        .execute(db)
+        .await
+        .unwrap();
+        let b = block().await;
+        assert_eq!((b["earned_schedule_days"].as_i64(), b["actual_days"].as_i64()), (Some(20), Some(20)), "{b}");
+        assert_eq!(b["spi_t"]["bp"], 10_000, "finished on time, and it stays so: {b}");
+
+        // Reopened and finished again today: the first finish is kept on the task, and is not the one that counts.
+        set(&tasks[0], "todo").await;
+        assert_eq!(block().await["actual_days"], 30, "unfinished work is measured to today");
+        set(&tasks[0], "done").await;
+        let b = block().await;
+        assert_eq!((b["actual_days"].as_i64(), b["spi_t"]["bp"].as_i64()), (Some(30), Some(6_667)), "{b}");
+
+        // Complete by a person's percent, with no finish recorded: no index, and the reason.
+        set(&tasks[1], "todo").await;
+        request
+            .put(&format!("/api/plans/{p}/tasks/{}/percent-complete", tasks[1]))
+            .json(&json!({ "method": "manual", "percent": 100, "note": "accepted by the client" }))
+            .await
+            .assert_status_ok();
+        let b = block().await;
+        assert_eq!(b["ev_minor"], 2000, "{b}");
+        assert_eq!(b["spi_t"], json!({ "bp": null, "absent": "finish_date_unknown" }), "{b}");
+    })
+    .await;
+}
+
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (DB_URL); run with `cargo test -- --ignored`"]
+// AU-171: the roll-up counts work at any depth, and says how many plans it left out past its limit.
+async fn the_earned_value_rollup_reads_any_depth_and_says_what_it_left_out() {
+    super::isolate_search_index();
+    request::<App, _, _>(|request, ctx| async move {
+        let db = project_portfolio_management::db::pool(&ctx);
+        let mut chain: Vec<String> = Vec::new();
+        for level in 0..13 {
+            let mut body = json!({ "kind": "Program", "name": format!("Level {level}") });
+            if let Some(parent) = chain.last() {
+                body["parent_ref"] = json!(parent);
+            }
+            let v: Value = request.post("/api/plans").json(&body).await.json();
+            chain.push(v["pid"].as_str().unwrap().to_string());
+        }
+        let (root, leaf) = (&chain[0], &chain[12]);
+        task(&request, leaf, "Work", None, None).await;
+        let today = project_portfolio_management::tz::deployment_today().to_string();
+        request
+            .post(&format!("/api/plans/{leaf}/budget-baselines"))
+            .json(&json!({ "currency": "GBP", "periods": [
+                { "period_start": today, "period_end": today, "planned_minor": 700 } ] }))
+            .await
+            .assert_status_ok();
+        let rollup = || async {
+            request.get(&format!("/api/plans/{root}/earned-value/rollup")).await.json::<Value>()
+        };
+        let v = rollup().await;
+        assert_eq!(v["currencies"][0]["totals"]["bac_minor"], 700, "twelve levels down: {v}");
+        assert_eq!((v["truncated"].as_bool(), v["plans_not_counted"].as_i64()), (Some(false), Some(0)));
+
+        // Thirteen plans and 490 more: three past the limit of 500.
+        sqlx::query(
+            "INSERT INTO plans (created_at, updated_at, pid, kind, name, data, active, parent_pid)
+             SELECT now(), now(), gen_random_uuid(), kind, name, data, active, $1::uuid
+             FROM plans, generate_series(1, 490) WHERE pid = $1::uuid",
+        )
+        .bind(root)
+        .execute(db)
+        .await
+        .unwrap();
+        let v = rollup().await;
+        assert_eq!((v["truncated"].as_bool(), v["plans_not_counted"].as_i64()), (Some(true), Some(3)));
+        assert_eq!(v["plans_without_figures"], 499, "{v}");
+        let all: Value = request.get("/api/portfolio-earned-value").await.json();
+        let top = all["programmes"].as_array().unwrap().iter().find(|x| x["plan_pid"] == root.as_str()).unwrap();
+        assert_eq!((top["truncated"].as_bool(), top["plans_not_counted"].as_i64()), (Some(true), Some(3)));
+
+        // Plans the caller cannot read are neither counted nor told of.
+        sqlx::query(
+            "INSERT INTO plan_access_settings (pid, plan_pid, private, members)
+             SELECT gen_random_uuid(), pid, true, '[]' FROM plans WHERE parent_pid = $1::uuid AND pid <> $2::uuid",
+        )
+        .bind(root)
+        .bind(&chain[1])
+        .execute(db)
+        .await
+        .unwrap();
+        let v = rollup().await;
+        assert_eq!((v["truncated"].as_bool(), v["plans_not_counted"].as_i64()), (Some(false), Some(0)));
+        assert_eq!(v["plans_without_figures"], 12, "{v}");
+    })
+    .await;
+}

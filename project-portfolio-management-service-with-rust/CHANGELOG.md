@@ -9,6 +9,18 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Fixed — earned value after the finish, and in large trees (AU-171) (2026-12-23)
+
+- **SPI(t) changes for finished plans.** `actual_days` and `spi_t` stop on the day the last of the work was finished. Before, a plan finished on time fell
+  from 1.00 every day afterwards and was shown as behind. A task reopened and finished again counts from its last finish.
+- Work complete only by a person's percent has no known finish: `spi_t` is null with the new reason `finish_date_unknown`.
+- **Roll-up totals change for deep trees.** `earned-value/rollup`, `portfolio-earned-value`, the director pack and the P80 threshold sweep now read every
+  level; they stopped ten levels down and did not say so.
+- The limit of 500 plans stays for the roll-ups, but `truncated` and `plans_not_counted` now say what is past it, and the pack's text does. The limit is taken
+  after the plans you cannot read are left out. The P80 sweep has no limit.
+- Not done: issued packs keep their figures. The interface shows the new reason as "not available", and does not show `truncated`. Not verified: the time a
+  roll-up of 500 plans with baselines takes.
+
 ### Fixed — capacity figures (AU-169) (2026-12-23)
 
 - **Utilization changes.** An absence takes off only its working days inside the window, each once. Before, leave booked for next month, weekends and leave

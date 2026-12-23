@@ -130,6 +130,48 @@ async fn task_inputs(ctx: &AppContext, plan: Uuid) -> Result<Vec<TaskInput>> {
     .collect())
 }
 
+/// Whether the plan's weighted work is finished, and the day the last of it was (AU-171), in the deployment's zone.
+///
+/// A task's day is the later of its first finish (`done_at`, which a reopened task keeps) and its last logged move into a
+/// finished state. A task complete only by a person's percent has none.
+async fn finish_of(ctx: &AppContext, plan: Uuid, pc: &ev::PercentComplete) -> Result<ev::Finish> {
+    type At = crate::datetime::OffsetDateTime;
+    if !pc.is_complete() {
+        return Ok(ev::Finish::Open);
+    }
+    let workflow = super::workflow::in_force(ctx, plan, "task").await?;
+    let is_done = |status: &str| crate::workflow::is_done(&workflow, status);
+    let pids: Vec<Uuid> = pc.tasks.iter().map(|t| t.pid).collect();
+    let mut finished: std::collections::HashMap<Uuid, At> = std::collections::HashMap::new();
+    let moves: Vec<(Uuid, String, String, At)> = sqlx::query_as(
+        "SELECT task_pid, from_status, to_status, at FROM task_transitions
+         WHERE task_pid = ANY($1) AND from_status IS NOT NULL
+         ORDER BY at, id",
+    )
+    .bind(&pids)
+    .fetch_all(crate::db::pool(ctx))
+    .await?;
+    for (task, from, to, at) in moves {
+        if is_done(&to) && !is_done(&from) {
+            finished.insert(task, at);
+        }
+    }
+    let tasks: Vec<(Uuid, String, Option<At>)> =
+        sqlx::query_as("SELECT pid, status, done_at FROM tasks WHERE pid = ANY($1)")
+            .bind(&pids)
+            .fetch_all(crate::db::pool(ctx))
+            .await?;
+    let zone = crate::tz::today_zone();
+    Ok(ev::Finish::of(tasks.into_iter().map(
+        |(task, status, first)| {
+            first
+                .max(finished.get(&task).copied())
+                .filter(|_| is_done(&status))
+                .map(|at| crate::tz::local_today(at.to_utc(), zone))
+        },
+    )))
+}
+
 /// What the figures came to.
 pub(crate) enum Outcome {
     /// No phased budget baseline exists.
@@ -210,6 +252,7 @@ pub(crate) async fn compute_with(
     let Some(pc) = ev::percent_complete(default, &task_inputs(ctx, plan).await?) else {
         return Ok(Outcome::NoPercent);
     };
+    let finish = finish_of(ctx, plan, &pc).await?;
     // The latest version of each currency's baseline (newest first, so the first seen wins).
     let mut seen: Vec<&budget_baselines::Model> = Vec::new();
     for b in &baselines {
@@ -261,7 +304,7 @@ pub(crate) async fn compute_with(
                 "actual and labour cost",
             )?),
         };
-        match ev::block(&periods, pc.numerator, pc.denominator, ac, as_of) {
+        match ev::block(&periods, pc.numerator, pc.denominator, ac, as_of, finish) {
             Some(block) => blocks.push((b.currency.clone(), b.version, block)),
             None => unreadable.push(b.currency.clone()),
         }
@@ -869,33 +912,31 @@ async fn series(
     }))
 }
 
-/// A plan and every plan under it (bounded), as pids.
+/// The most plans one roll-up works figures out for. Each takes several queries.
+const MAX_ROLLUP_PLANS: usize = 500;
+
+/// `root` and every live plan beneath it, at any depth, `root` first. `UNION` drops a plan already found, so a loop of
+/// parents ends.
 pub(crate) async fn subtree_ids(ctx: &AppContext, root: Uuid) -> Result<Vec<Uuid>> {
-    descendants(ctx, root).await
+    Ok(sqlx::query_scalar(
+        "WITH RECURSIVE tree(pid) AS (
+             SELECT $1::uuid
+             UNION
+             SELECT p.pid FROM plans p JOIN tree t ON p.parent_pid = t.pid WHERE p.deleted_at IS NULL)
+         SELECT tree.pid FROM tree LEFT JOIN plans p ON p.pid = tree.pid
+         ORDER BY tree.pid <> $1::uuid, p.id",
+    )
+    .bind(root)
+    .fetch_all(crate::db::pool(ctx))
+    .await?)
 }
 
-/// Walks the plan tree breadth-first below `root` (at most 10 levels and 500 plans, soft-deleted plans excluded) and returns `root` plus its descendants.
-async fn descendants(ctx: &AppContext, root: Uuid) -> Result<Vec<Uuid>> {
-    let mut all = vec![root];
-    let mut frontier = vec![root];
-    for _ in 0..10 {
-        if frontier.is_empty() || all.len() >= 500 {
-            break;
-        }
-        let kids: Vec<Uuid> = sqlx::query_scalar::<_, Uuid>(
-            "SELECT pid FROM plans WHERE parent_pid = ANY($1) AND deleted_at IS NULL",
-        )
-        .bind(&frontier)
-        .fetch_all(crate::db::pool(ctx))
-        .await?
-        .into_iter()
-        .filter(|p| !all.contains(p))
-        .collect();
-        all.extend(kids.iter().copied());
-        frontier = kids;
-    }
-    all.truncate(500);
-    Ok(all)
+/// The plans of a tree that are in `include`, at most [`MAX_ROLLUP_PLANS`], and how many more there are (AU-171). The
+/// limit is taken after `include`, so a plan the caller cannot read neither uses it up nor shows in the count.
+fn counted(mut tree: Vec<Uuid>, include: &std::collections::HashSet<Uuid>) -> (Vec<Uuid>, usize) {
+    tree.retain(|p| include.contains(p));
+    let past = tree.split_off(tree.len().min(MAX_ROLLUP_PLANS));
+    (tree, past.len())
 }
 
 /// The figures for `plans`, summed **per currency**: one JSON entry per currency, and how many plans had
@@ -1010,21 +1051,19 @@ async fn rollup(
     let root = super::governance::find_item(&ctx, &pid).await?;
     let as_of = crate::tz::deployment_today();
     let (t, defaulted) = thresholds();
-    let all = descendants(&ctx, root.pid).await?;
+    let all = subtree_ids(&ctx, root.pid).await?;
     let readable = super::plan_access::readable_plans(&ctx, &caller, &all).await;
-    let plans: Vec<Uuid> = all
-        .iter()
-        .filter(|p| readable.contains(p))
-        .copied()
-        .collect();
+    let (plans, not_counted) = counted(all, &readable);
     let (currencies, without, left_out) =
         rollup_over(&ctx, &plans, as_of, &t, AcSource::BudgetLines, None).await?;
     format::json(serde_json::json!({
         "root_plan_pid": root.pid, "as_of": as_of, "currencies": currencies,
         "plans_without_figures": without,
         "plans_with_a_currency_left_out": left_out,
+        "truncated": not_counted > 0,
+        "plans_not_counted": not_counted,
         "thresholds": { "values": t, "source": if defaulted { "default" } else { "PROJECT_PORTFOLIO_MANAGEMENT_EV_THRESHOLDS" } },
-        "note": "Summed per currency, never across currencies. A partial cost (some plans with no recorded cost) gives no CPI rather than a flattering one. Plans you cannot read are not included.",
+        "note": "Summed per currency, never across currencies. A partial cost (some plans with no recorded cost) gives no CPI rather than a flattering one. At most 500 plans are counted, at any depth; truncated and plans_not_counted say when there are more. Plans you cannot read are not included.",
     }))
 }
 
@@ -1036,19 +1075,6 @@ pub(crate) fn pack_ac_source() -> AcSource {
         .as_deref()
         .and_then(AcSource::parse)
         .unwrap_or(AcSource::BudgetLines)
-}
-
-/// Every plan beneath `root` (and `root`) that is in `include`.
-async fn subtree_in(
-    ctx: &AppContext,
-    root: Uuid,
-    include: &std::collections::HashSet<Uuid>,
-) -> Result<Vec<Uuid>> {
-    Ok(descendants(ctx, root)
-        .await?
-        .into_iter()
-        .filter(|p| include.contains(p))
-        .collect())
 }
 
 /// The earned-value section over the programmes in `include`: for each, its roll-up per currency,
@@ -1086,8 +1112,9 @@ pub(crate) async fn portfolio_section(
             .collect();
     let mut out = Vec::new();
     for p in &progs {
-        let plans = subtree_in(ctx, p.pid, include).await?;
-        let mut entry = serde_json::json!({ "plan_pid": p.pid, "name": p.name });
+        let (plans, not_counted) = counted(subtree_ids(ctx, p.pid).await?, include);
+        let mut entry = serde_json::json!({ "plan_pid": p.pid, "name": p.name,
+            "truncated": not_counted > 0, "plans_not_counted": not_counted });
         // A product programme reports burn-up and flow, not earned value (EX-14).
         if methods.get(&p.pid).map(String::as_str) == Some("product") {
             entry["method"] = "product".into();

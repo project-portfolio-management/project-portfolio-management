@@ -130,10 +130,27 @@ async fn task_inputs(ctx: &AppContext, plan: Uuid) -> Result<Vec<TaskInput>> {
     .collect())
 }
 
+/// A line of a task's log of moves, as [`finish_of`] reads it.
+#[derive(sqlx::FromRow)]
+struct MoveRow {
+    /// The task.
+    task_pid: Uuid,
+    /// The plan it was in.
+    plan_pid: Uuid,
+    /// The state it left; none for its creation.
+    from_status: Option<String>,
+    /// The state it entered.
+    to_status: String,
+    /// When.
+    at: crate::datetime::OffsetDateTime,
+    /// Whether the line was made up for a task older than the log.
+    backfilled: bool,
+}
+
 /// Whether the plan's weighted work is finished, and the day the last of it was (AU-171), in the deployment's zone.
 ///
-/// A task's day is the later of its first finish (`done_at`, which a reopened task keeps) and its last logged move into a
-/// finished state. A task complete only by a person's percent has none.
+/// A task's day is that of its last move into a finished state ([`ev::finished_at`]). A task complete only by a person's
+/// percent, or put into its finished state by an import, a copy or a move between plans, has none.
 async fn finish_of(ctx: &AppContext, plan: Uuid, pc: &ev::PercentComplete) -> Result<ev::Finish> {
     type At = crate::datetime::OffsetDateTime;
     if !pc.is_complete() {
@@ -142,30 +159,51 @@ async fn finish_of(ctx: &AppContext, plan: Uuid, pc: &ev::PercentComplete) -> Re
     let workflow = super::workflow::in_force(ctx, plan, "task").await?;
     let is_done = |status: &str| crate::workflow::is_done(&workflow, status);
     let pids: Vec<Uuid> = pc.tasks.iter().map(|t| t.pid).collect();
-    let mut finished: std::collections::HashMap<Uuid, At> = std::collections::HashMap::new();
-    let moves: Vec<(Uuid, String, String, At)> = sqlx::query_as(
-        "SELECT task_pid, from_status, to_status, at FROM task_transitions
-         WHERE task_pid = ANY($1) AND from_status IS NOT NULL
+    let moves: Vec<MoveRow> = sqlx::query_as(
+        "SELECT task_pid, plan_pid, from_status, to_status, at, backfilled FROM task_transitions
+         WHERE task_pid = ANY($1)
          ORDER BY at, id",
     )
     .bind(&pids)
     .fetch_all(crate::db::pool(ctx))
     .await?;
-    for (task, from, to, at) in moves {
-        if is_done(&to) && !is_done(&from) {
-            finished.insert(task, at);
-        }
+    let mut logs: std::collections::HashMap<Uuid, Vec<ev::LogLine<At>>> =
+        std::collections::HashMap::new();
+    let mut was_in: std::collections::HashMap<Uuid, Uuid> = std::collections::HashMap::new();
+    for m in moves {
+        let before = was_in.insert(m.task_pid, m.plan_pid);
+        let done = is_done(&m.to_status);
+        let line = match m.from_status.as_deref() {
+            None => ev::LogLine::Made {
+                done,
+                backfilled: m.backfilled,
+            },
+            // A move between plans is logged only when the new plan does not declare the state, which it then replaces.
+            Some(from)
+                if before.is_some_and(|b| b != m.plan_pid)
+                    && crate::workflow::category_of(&workflow, from).is_none() =>
+            {
+                ev::LogLine::Restamped { done }
+            }
+            Some(from) => ev::LogLine::Moved {
+                from_done: is_done(from),
+                to_done: done,
+                at: m.at,
+            },
+        };
+        logs.entry(m.task_pid).or_default().push(line);
     }
-    let tasks: Vec<(Uuid, String, Option<At>)> =
-        sqlx::query_as("SELECT pid, status, done_at FROM tasks WHERE pid = ANY($1)")
-            .bind(&pids)
-            .fetch_all(crate::db::pool(ctx))
-            .await?;
+    let tasks: Vec<(Uuid, String, Option<At>, At)> = sqlx::query_as(
+        "SELECT pid, status, done_at, status_changed_at FROM tasks WHERE pid = ANY($1)",
+    )
+    .bind(&pids)
+    .fetch_all(crate::db::pool(ctx))
+    .await?;
     let zone = crate::tz::today_zone();
     Ok(ev::Finish::of(tasks.into_iter().map(
-        |(task, status, first)| {
-            first
-                .max(finished.get(&task).copied())
+        |(task, status, first, changed)| {
+            let log = logs.remove(&task).unwrap_or_default();
+            ev::finished_at(log, first, changed)
                 .filter(|_| is_done(&status))
                 .map(|at| crate::tz::local_today(at.to_utc(), zone))
         },

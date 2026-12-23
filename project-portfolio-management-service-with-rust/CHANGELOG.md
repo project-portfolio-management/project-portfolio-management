@@ -9,6 +9,17 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Fixed — the day of an import is not the day the work was finished (AU-171) (2026-12-23)
+
+- **`spi_t` can become null.** AU-171 (below) stops SPI(t) on the day the last task was finished, and took the day a finished task was imported, copied or
+  created for that day. No record says when such work was finished, so the answer is now `finish_date_unknown`. The same holds for a task put into a finished
+  first state by a move to another plan. A task reopened and finished again has its real day.
+- Work finished before the baseline starts gave `no_planned_value_yet` beside a planned value. The reason is now `finished_before_baseline`, a new one.
+- A finished task that an automation moved, which leaves no line in the log of moves, is dated by its last change of state.
+- Not done: a task imported finished before the log of moves existed looks the same as one finished then, so the day of the import still counts for it.
+  Telling them apart needs a record that was never kept.
+- Not done: the interface shows the general text for `finished_before_baseline`; only its type knows the new reasons.
+
 ### Fixed — one programme too large to simulate does not stop the threshold sweep (AU-171) (2026-12-23)
 
 - `POST /api/threshold-sweep` and the scheduled sweep answered `422`, or failed, for every programme when one had more than 1,000 budget lines and cost risks

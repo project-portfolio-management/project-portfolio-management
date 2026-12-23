@@ -4540,8 +4540,9 @@ async fn the_time_based_index_stops_when_the_work_is_finished() {
         };
         // Both finished ten days ago or a day before (the log of moves is append-only, so not through the interface).
         sqlx::query(
-            "UPDATE tasks SET status = 'done', done_at = now() - CASE WHEN title = 'A' THEN interval '11 days' ELSE interval '10 days' END
-             WHERE plan_pid = $1::uuid",
+            "UPDATE tasks SET status = 'done', done_at = day, status_changed_at = day
+             FROM (VALUES ('A', now() - interval '11 days'), ('B', now() - interval '10 days')) AS finished (name, day)
+             WHERE plan_pid = $1::uuid AND title = name",
         )
         .bind(&p)
         .execute(db)
@@ -4568,6 +4569,83 @@ async fn the_time_based_index_stops_when_the_work_is_finished() {
         let b = block().await;
         assert_eq!(b["ev_minor"], 2000, "{b}");
         assert_eq!(b["spi_t"], json!({ "bp": null, "absent": "finish_date_unknown" }), "{b}");
+    })
+    .await;
+}
+
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (DB_URL); run with `cargo test -- --ignored`"]
+// AU-171: the day a finished task was imported, or put into another plan's first state, is not the day it was finished.
+async fn the_day_of_an_import_or_a_move_is_not_the_day_the_work_was_finished() {
+    super::isolate_search_index();
+    request::<App, _, _>(|request, ctx| async move {
+        let today = project_portfolio_management::tz::deployment_today();
+        let day = |n: i64| today.plus_days(n).unwrap().to_string();
+        let project = |name: &'static str| {
+            let (request, body) = (&request, json!({ "currency": "GBP", "periods": [
+                { "period_start": day(-29), "period_end": day(-10), "planned_minor": 2000 } ] }));
+            async move {
+                let plan: Value = request.post("/api/plans").json(&json!({ "kind": "Project", "name": name })).await.json();
+                let p = plan["pid"].as_str().unwrap().to_string();
+                request.post(&format!("/api/plans/{p}/budget-baselines")).json(&body).await.assert_status_ok();
+                p
+            }
+        };
+        let spi_t = |p: String| {
+            let request = &request;
+            async move {
+                let v: Value = request.get(&format!("/api/plans/{p}/earned-value")).await.json();
+                assert_eq!(v["blocks"][0]["ev_minor"], 2000, "all the work is complete: {v}");
+                v["blocks"][0]["spi_t"].clone()
+            }
+        };
+        let unknown = json!({ "bp": null, "absent": "finish_date_unknown" });
+
+        // Imported today, finished some day before.
+        let imported = project("Imported").await;
+        let r = request
+            .post(&format!("/api/plans/{imported}/import/jira?dry_run=false"))
+            .add_header("content-type", "text/csv")
+            .text("Summary,Issue key,Status\nPour,A-1,Done\n")
+            .await;
+        assert_eq!(r.status_code(), 200, "{}", r.text());
+        assert_eq!(spi_t(imported.clone()).await, unknown);
+        // Reopened and finished: that day is recorded.
+        let tasks: Value = request.get(&format!("/api/plans/{imported}/tasks")).await.json();
+        let t = tasks["tasks"][0]["pid"].as_str().unwrap();
+        for status in ["todo", "done"] {
+            request
+                .patch(&format!("/api/plans/{imported}/tasks/{t}"))
+                .json(&json!({ "status": status }))
+                .await
+                .assert_status_ok();
+        }
+        assert_eq!(spi_t(imported).await["bp"], 6_667);
+
+        // Moved to a plan that does not declare its state, and whose first state is a finished one.
+        let (source, target) = (project("Source").await, project("Target").await);
+        let t = task(&request, &source, "Survey", None, None).await;
+        // By the database, as only an administrator may declare a workflow and nobody is signed in here.
+        sqlx::query(
+            "WITH w AS (
+                 INSERT INTO workflows (pid, plan_pid, name, applies_to, is_default)
+                 VALUES (gen_random_uuid(), $1::uuid, 'Log', 'task', FALSE) RETURNING pid
+             )
+             INSERT INTO workflow_states (pid, workflow_pid, state_key, label, category, is_initial, is_terminal, position)
+             SELECT gen_random_uuid(), pid, 'logged', 'Logged', 'done', TRUE, TRUE, 0 FROM w",
+        )
+        .bind(&target)
+        .execute(project_portfolio_management::db::pool(&ctx))
+        .await
+        .unwrap();
+        let moved: Value = request
+            .post("/api/tasks/move")
+            .json(&json!({ "ids": [t], "to_plan_pid": target }))
+            .await
+            .json();
+        assert_eq!(moved["ok"], 1, "{moved}");
+        assert_eq!(spi_t(target).await, unknown);
     })
     .await;
 }

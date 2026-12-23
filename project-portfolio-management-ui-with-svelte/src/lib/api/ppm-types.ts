@@ -3204,7 +3204,12 @@ export interface RaciMatrix {
 /** A basis-point ratio (10 000 = 1.0), or why there is none. */
 export interface EvRatio {
   bp: number | null;
-  absent?: "no_planned_value_yet" | "no_actuals_recorded" | "no_planned_value";
+  absent?:
+    | "no_planned_value_yet"
+    | "no_actuals_recorded"
+    | "no_planned_value"
+    | "finish_date_unknown"
+    | "finished_before_baseline";
 }
 
 /** One currency's earned-value figures (SC-4). Money is minor units. */

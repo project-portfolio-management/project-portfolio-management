@@ -290,6 +290,8 @@ pub enum Absent {
     NoPlannedValue,
     /// The work is complete and no record says when it was finished, so there is no actual time to divide by.
     FinishDateUnknown,
+    /// The work was finished before the baseline starts, so no actual time was spent within it to divide by.
+    FinishedBeforeBaseline,
 }
 
 /// Whether and when the work was finished (AU-171).
@@ -299,7 +301,8 @@ pub enum Finish {
     Open,
     /// The last of it was finished on this day.
     On(Date),
-    /// All of it is complete, but some of it has no day (a percent a person entered on a task not moved to done).
+    /// All of it is complete, but some of it has no day (a percent a person entered on a task not moved to done, or a
+    /// task imported finished; see [`finished_at`]).
     Undated,
 }
 
@@ -312,6 +315,86 @@ impl Finish {
             .collect::<Option<Vec<Date>>>()
             .and_then(|days| days.into_iter().max())
             .map_or(Self::Undated, Self::On)
+    }
+}
+
+/// One line of a task's log of moves, by what its states mean.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LogLine<T> {
+    /// The task was made, in a finished state or not: by hand, by an import, as a copy or from a template.
+    Made {
+        /// Whether that state is a finished one.
+        done: bool,
+        /// Written when the log was brought in, for a task older than the log: its state then, not when it was made.
+        backfilled: bool,
+    },
+    /// It was moved from one state to another, at this instant.
+    Moved {
+        /// Whether the state it left is a finished one.
+        from_done: bool,
+        /// Whether the state it entered is a finished one.
+        to_done: bool,
+        /// When.
+        at: T,
+    },
+    /// It was put into its new plan's first state, as the plan it moved to does not declare the one it was in.
+    Restamped {
+        /// Whether that first state is a finished one.
+        done: bool,
+    },
+}
+
+/// When a task in a finished state was finished, or `None` where no record says (AU-171).
+///
+/// It is the task's last move from unfinished to finished. A task made finished, or restamped by a move to another plan,
+/// was finished on some other day, which nobody recorded. Where the log does not say, the task's own stamps do:
+/// `done_at` (its first finish) for a task finished before the log began, and `changed_at` (its last change of state) for
+/// one the log last shows unfinished, as an automation moves a task without a line in the log.
+#[must_use]
+pub fn finished_at<T: Copy>(
+    log: impl IntoIterator<Item = LogLine<T>>,
+    done_at: Option<T>,
+    changed_at: T,
+) -> Option<T> {
+    /// What the lines read so far say.
+    enum Seen<T> {
+        /// Nothing about a finish.
+        Nothing,
+        /// The work is unfinished.
+        Unfinished,
+        /// It is finished, on a day nobody recorded.
+        Undated,
+        /// It was finished then.
+        Finished(T),
+    }
+    let mut seen = Seen::Nothing;
+    for line in log {
+        seen = match line {
+            LogLine::Made {
+                done: true,
+                backfilled: true,
+            } => Seen::Nothing,
+            LogLine::Made { done: true, .. } | LogLine::Restamped { done: true } => Seen::Undated,
+            LogLine::Moved {
+                from_done: false,
+                to_done: true,
+                at,
+            } => Seen::Finished(at),
+            // From one finished state to another: it was finished before.
+            LogLine::Moved { to_done: true, .. } => match seen {
+                Seen::Unfinished => Seen::Undated,
+                before => before,
+            },
+            LogLine::Made { .. } | LogLine::Moved { .. } | LogLine::Restamped { .. } => {
+                Seen::Unfinished
+            }
+        };
+    }
+    match seen {
+        Seen::Nothing => done_at,
+        Seen::Unfinished => Some(changed_at),
+        Seen::Undated => None,
+        Seen::Finished(at) => Some(at),
     }
 }
 
@@ -426,8 +509,16 @@ pub fn block(
             bp: None,
             absent: Some(Absent::FinishDateUnknown),
         },
-        // With no elapsed day the ratio has a zero denominator: no value, nothing planned yet.
-        Some(es) => ratio(es, actual_days, Absent::NoPlannedValueYet),
+        // With no elapsed day the ratio has a zero denominator: no value. Either the baseline has not started, or it has
+        // and the work was finished before it did.
+        Some(es) => {
+            let why = if as_of < start {
+                Absent::NoPlannedValueYet
+            } else {
+                Absent::FinishedBeforeBaseline
+            };
+            ratio(es, actual_days, why)
+        }
     };
     Some(Block {
         bac_minor,
@@ -754,6 +845,60 @@ mod tests {
         );
     }
 
+    /// AU-171: a task's finish is its last move into a finished state; a day that is only an import's or a move's is not one.
+    #[test]
+    fn a_finish_is_a_move_into_a_finished_state_and_not_an_import() {
+        let made = |done| LogLine::Made {
+            done,
+            backfilled: false,
+        };
+        let old = |done| LogLine::Made {
+            done,
+            backfilled: true,
+        };
+        let moved = |from_done, to_done, at| LogLine::Moved {
+            from_done,
+            to_done,
+            at,
+        };
+        // `done_at` 3, last change of state 9.
+        let at = |log: &[LogLine<i32>]| finished_at(log.iter().copied(), Some(3), 9);
+        assert_eq!(at(&[made(false), moved(false, true, 5)]), Some(5));
+        // Reopened and finished again; and on from one finished state to another.
+        let twice = [
+            moved(false, true, 5),
+            moved(true, false, 6),
+            moved(false, true, 7),
+        ];
+        assert_eq!(at(&twice), Some(7));
+        assert_eq!(at(&[moved(false, true, 5), moved(true, true, 7)]), Some(5));
+        // Imported or copied finished: no record of the day, until it is reopened and finished.
+        assert_eq!(at(&[made(true)]), None);
+        assert_eq!(at(&[made(true), moved(true, true, 7)]), None);
+        assert_eq!(
+            at(&[made(true), moved(true, false, 6), moved(false, true, 7)]),
+            Some(7)
+        );
+        // Put into another plan's first state, which is a finished one.
+        assert_eq!(
+            at(&[moved(false, true, 5), LogLine::Restamped { done: true }]),
+            None
+        );
+        assert_eq!(
+            at(&[LogLine::Restamped { done: false }, moved(false, true, 7)]),
+            Some(7)
+        );
+        // Older than the log, or not in it: the task's own stamp.
+        assert_eq!(at(&[old(true)]), Some(3));
+        assert_eq!(at(&[]), Some(3));
+        assert_eq!(finished_at::<i32>([], None, 9), None);
+        assert_eq!(at(&[old(false), moved(false, true, 5)]), Some(5));
+        // The log last shows it unfinished: an automation moved it.
+        assert_eq!(at(&[made(false)]), Some(9));
+        assert_eq!(at(&[moved(false, true, 5), moved(true, false, 6)]), Some(9));
+        assert_eq!(at(&[made(false), moved(true, true, 5)]), None);
+    }
+
     #[test]
     fn the_time_based_index_keeps_the_value_it_had_when_the_work_finished() {
         let done = |as_of: Date, finish: Finish| {
@@ -775,6 +920,11 @@ mod tests {
         assert_eq!(done(d(2026, 1, 15), on_time).actual_days, 15);
         let before = done(d(2026, 1, 15), Finish::On(d(2025, 12, 31)));
         assert_eq!((before.actual_days, before.spi_t.bp), (0, None));
+        // There is a planned value by now, so that is not the reason; before the baseline starts there is none.
+        assert_eq!(before.pv_minor, 2_500);
+        assert_eq!(before.spi_t.absent, Some(Absent::FinishedBeforeBaseline));
+        let early_look = done(d(2025, 12, 31), Finish::On(d(2025, 12, 30)));
+        assert_eq!(early_look.spi_t.absent, Some(Absent::NoPlannedValueYet));
         // Complete, and nobody knows since when.
         let undated = done(d(2026, 1, 30), Finish::Undated);
         assert_eq!(undated.spi_t.absent, Some(Absent::FinishDateUnknown));

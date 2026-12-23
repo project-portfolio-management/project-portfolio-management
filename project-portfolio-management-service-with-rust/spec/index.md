@@ -2209,10 +2209,14 @@ reason, with or without a cost-to-complete.
 
 **SPI(t) stops when the work is finished** (AU-171, 2026-12-23). `spi_t` is earned schedule ÷ actual time. While work is
 left the actual time runs to the day asked for. Once every weighted task is complete it runs to the day the last of them
-was finished, in the deployment's zone, so the index keeps the value it had on that day. A task's day is the later of
-`done_at` (its first finish, which a reopened task keeps) and its last logged move into a finished state. Where a task is
-complete only by a person's percent no day is known: `spi_t` is null, `finish_date_unknown`. Planned value, SPI and CPI
-do not change. This is the earned-schedule rule that at completion the actual time is the actual duration.
+was finished, in the deployment's zone, so the index keeps the value it had on that day. A task's day is that of its last
+logged move from an unfinished state to a finished one. `spi_t` is null, `finish_date_unknown`, where no day is known: a task is complete only
+by a person's percent, or it was made finished (by an import, by hand, as a copy or from a template) or put into a finished first state by a move to a
+plan that does not declare its state. The day of that import or move is not the day the work was finished. Where the work was finished before
+the baseline starts, `spi_t` is null, `finished_before_baseline`. Planned value, SPI and CPI do not change.
+Two cases use the task's own stamps. An automation moves a task without a line in the log: `status_changed_at` is its day. A task that was
+already finished when the log of moves began has `done_at`, and **an import from before then cannot be told from a real finish**: nothing
+recorded which it was, so the day of the import still counts for it (`earned_value::tests::a_finish_is_a_move_into_a_finished_state_and_not_an_import`). This is the earned-schedule rule that at completion the actual time is the actual duration.
 
 **A roll-up says what it leaves out** (AU-171). `GET …/earned-value/rollup`, `GET /api/portfolio-earned-value` and the
 director pack count a plan's tree at any depth, up to 500 plans that the reader may see. Past that, `truncated` is true and

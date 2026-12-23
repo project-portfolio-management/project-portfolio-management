@@ -233,6 +233,11 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 - On the board a note or a task that the service refused came back under the sprint chosen since, where it could be sent for the wrong one. It comes back with its own sprint.
 - Not done: the refused text is not shown until its sprint is chosen again; the page says that the action failed. Not run against the real service.
 
+### Fixed — a question closes when its page is left (AU-183, follow-up, 2026-12-23)
+
+- "Delete the plan …?" stayed open after the browser's Back button, over another plan, and OK then deleted the plan it named. Every such question in the interface closes now when another page
+  is opened, and nothing is done.
+
 ## [0.3.1] - 2026-12-20
 
 ### Changed — release metadata and dependency pins (2026-12-20)

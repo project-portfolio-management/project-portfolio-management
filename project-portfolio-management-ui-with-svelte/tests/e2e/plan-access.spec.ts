@@ -277,6 +277,51 @@ test("a plan that others are linked to is not deleted, and the page says why", a
   await expect(page).toHaveURL(new RegExp(`/plans/${PID}$`));
 });
 
+test("a question about one plan does not stay open over another", async ({
+  page,
+}) => {
+  await stub(page);
+  const OTHER = "22222222-2222-4222-8222-222222222222";
+  const deleted: string[] = [];
+  await page.route(/\/api\/plans\/[^/]+$/, (route) => {
+    const id = route.request().url().split("/").at(-1)!;
+    if (route.request().method() === "DELETE") {
+      deleted.push(id);
+      return route.fulfill({ status: 204 });
+    }
+    return id === OTHER
+      ? route.fulfill({
+          json: { name: "Other plan", status: "Active", kind: "Project" },
+        })
+      : route.fallback();
+  });
+  await page.goto(`/en-001/plans/${OTHER}`);
+  await settle(page);
+  await expect(
+    page.getByRole("heading", { level: 1, name: /Other plan/ }),
+  ).toBeVisible();
+  // A link within the app: the page is replaced, not loaded again.
+  await page.evaluate((href) => {
+    const a = document.createElement("a");
+    a.href = href;
+    document.querySelector("main")!.append(a);
+    a.click();
+  }, `/en-001/plans/${PID}`);
+  await expect(page).toHaveURL(new RegExp(`/plans/${PID}$`));
+  await expect(
+    page.getByRole("heading", { level: 1, name: /Other plan/ }),
+  ).toBeHidden();
+  await page.getByRole("button", { name: "Delete", exact: true }).click();
+  const ask = page.getByRole("alertdialog");
+  await expect(ask).toContainText("Delete the plan");
+  await page.goBack();
+  await expect(
+    page.getByRole("heading", { level: 1, name: /Other plan/ }),
+  ).toBeVisible();
+  await expect(ask).toBeHidden();
+  expect(deleted).toEqual([]);
+});
+
 // AU-183: one click deleted the plan.
 test("a plan is deleted only after a question", async ({ page }) => {
   await stub(page);

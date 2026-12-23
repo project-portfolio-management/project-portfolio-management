@@ -128,9 +128,11 @@
   let deleteError = $state<string | null>(null);
   async function handleDelete() {
     deleteError = null;
+    // The plan the question names, whatever is on the screen when it is answered.
+    const id = pid;
     if (!record || !(await askConfirm(t("p.task.delete_plan_ask", { name: record.name })))) return;
     try {
-      await repo.remove(pid);
+      await repo.remove(id);
     } catch (err) {
       // The service refuses a plan that holds the work of others (AU-115); its own text names them in English only.
       deleteError =

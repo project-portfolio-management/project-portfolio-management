@@ -3965,7 +3965,8 @@ source, and refuses a component that offers a plan's tasks without the note. A l
   not `module_disabled` means that costs are not for this reader.
 - **Issue types of a plan:** a type retired after the plan chose it is named, is not sent, and leaves the plan's list with the next save.
   "Save types" waits until the page has loaded, as an empty list means every type.
-- **Deleting a plan** asks first, by name.
+- **Deleting a plan** asks first, by name. Any question closes, as if answered "Cancel", when another page is opened, also with the browser's Back button
+  (`ConfirmHost.svelte`).
 
 ## What a task's state means (AU-168, in the interface)
 

@@ -484,6 +484,69 @@ pub(crate) async fn hold_endpoints(tx: &mut crate::db::Tx, pids: &[Uuid]) -> Res
         .collect())
 }
 
+/// Every schedule link, dependencies and `precedes` relations together, while the lock on them is held.
+#[derive(Default)]
+pub(crate) struct ScheduleLinks(crate::visibility::LinkGraph);
+
+/// Read every schedule link under the lock on them, held until the transaction ends: two links added at the same moment
+/// cannot close a loop that neither sees (AU-134, AU-173). Every writer of either kind calls this after its other writes and
+/// locks, so that two of them never wait for each other, and before its first new link.
+pub(crate) async fn hold_schedule_links(tx: &mut crate::db::Tx) -> Result<ScheduleLinks> {
+    super::advisory_lock_on(tx, "schedule-links", "all").await?;
+    let links: Vec<(Uuid, Uuid)> = sqlx::query_as(
+        "SELECT predecessor_pid, successor_pid FROM plan_dependencies
+         UNION
+         SELECT from_task_pid, to_task_pid FROM task_relations WHERE deleted_at IS NULL AND kind = 'precedes'",
+    )
+    .fetch_all(tx.conn())
+    .await?;
+    Ok(ScheduleLinks(links.into_iter().collect()))
+}
+
+impl ScheduleLinks {
+    /// Whether the pair is linked already, by a dependency or a relation.
+    pub(crate) fn contains(&self, predecessor: Uuid, successor: Uuid) -> bool {
+        self.0.contains(predecessor, successor)
+    }
+
+    /// Count a link that was just stored.
+    pub(crate) fn insert(&mut self, predecessor: Uuid, successor: Uuid) {
+        self.0.insert(predecessor, successor);
+    }
+
+    /// Whether the link would close a loop. A deleted task or plan orders nothing, so a way through one is no loop; what is
+    /// deleted is looked up only when there is a loop at all.
+    pub(crate) async fn closes_loop(
+        &self,
+        tx: &mut crate::db::Tx,
+        predecessor: Uuid,
+        successor: Uuid,
+    ) -> Result<bool> {
+        let after = self.0.after(successor, &[]);
+        if !after.contains(&predecessor) {
+            return Ok(false);
+        }
+        let gone = not_live(tx.conn(), after.into_iter().collect()).await?;
+        Ok(self.0.after(successor, &gone).contains(&predecessor))
+    }
+}
+
+/// Those of `pids` that are neither a live plan nor a live task of one.
+pub(crate) async fn not_live<'c>(
+    db: impl sqlx::PgExecutor<'c>,
+    pids: Vec<Uuid>,
+) -> Result<Vec<Uuid>> {
+    Ok(sqlx::query_scalar(
+        "SELECT e.pid FROM unnest($1::uuid[]) AS e (pid)
+         WHERE NOT EXISTS (SELECT 1 FROM plans p WHERE p.pid = e.pid AND p.deleted_at IS NULL)
+           AND NOT EXISTS (SELECT 1 FROM tasks t JOIN plans p ON p.pid = t.plan_pid AND p.deleted_at IS NULL
+                           WHERE t.pid = e.pid AND t.deleted_at IS NULL)",
+    )
+    .bind(pids)
+    .fetch_all(db)
+    .await?)
+}
+
 /// The other live plans whose work this plan holds: a dependency between the plans, or between any of their live tasks,
 /// and a `precedes` or `blocks` relation between live tasks (AU-115). The other kinds of relation constrain nothing.
 /// Run on the transaction that holds the plan, it is the last word on whether the plan may be deleted.

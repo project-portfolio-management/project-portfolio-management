@@ -3,7 +3,7 @@
 //! violation checks, the critical path, RAG health, capacity
 //! arithmetic, and CSV escaping — DB-free and unit-tested.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use crate::datetime::Date;
 use uuid::Uuid;
@@ -63,7 +63,7 @@ pub fn would_create_cycle(edges: &[(Uuid, Uuid)], predecessor: Uuid, successor: 
         adjacency.entry(*from).or_default().push(*to);
     }
     let mut stack = vec![successor];
-    let mut seen = std::collections::HashSet::new();
+    let mut seen = HashSet::new();
     while let Some(node) = stack.pop() {
         if node == predecessor {
             return true;
@@ -75,6 +75,53 @@ pub fn would_create_cycle(edges: &[(Uuid, Uuid)], predecessor: Uuid, successor: 
         }
     }
     false
+}
+
+/// Links between plans and tasks as a graph: built once, it takes each new link as it is made.
+#[derive(Debug, Default)]
+pub struct LinkGraph {
+    next: HashMap<Uuid, HashSet<Uuid>>,
+}
+
+impl LinkGraph {
+    /// Add the link `predecessor → successor`.
+    pub fn insert(&mut self, predecessor: Uuid, successor: Uuid) {
+        self.next.entry(predecessor).or_default().insert(successor);
+    }
+
+    /// Whether that very link is there.
+    #[must_use]
+    pub fn contains(&self, predecessor: Uuid, successor: Uuid) -> bool {
+        self.next
+            .get(&predecessor)
+            .is_some_and(|n| n.contains(&successor))
+    }
+
+    /// Everything that comes after `start`, itself included, by ways that touch nothing in `gone`. The link
+    /// `predecessor → successor` closes a loop when `predecessor` comes after `successor`.
+    #[must_use]
+    pub fn after(&self, start: Uuid, gone: &[Uuid]) -> HashSet<Uuid> {
+        let mut seen: HashSet<Uuid> = gone.iter().copied().collect();
+        let mut found = HashSet::new();
+        let mut stack = vec![start];
+        while let Some(node) = stack.pop() {
+            if seen.insert(node) {
+                found.insert(node);
+                stack.extend(self.next.get(&node).into_iter().flatten());
+            }
+        }
+        found
+    }
+}
+
+impl FromIterator<(Uuid, Uuid)> for LinkGraph {
+    fn from_iter<I: IntoIterator<Item = (Uuid, Uuid)>>(links: I) -> Self {
+        let mut graph = Self::default();
+        for (predecessor, successor) in links {
+            graph.insert(predecessor, successor);
+        }
+        graph
+    }
 }
 
 /// One plan's schedule facts.
@@ -370,6 +417,12 @@ mod tests {
     #[test]
     fn cycles_are_detected() {
         let (a, b, c) = (pid(1), pid(2), pid(3));
+        let mut graph: LinkGraph = [(a, b), (b, c)].into_iter().collect();
+        assert!(graph.contains(a, b) && !graph.contains(b, a));
+        assert_eq!(graph.after(a, &[]), HashSet::from([a, b, c]));
+        assert_eq!(graph.after(a, &[b]), HashSet::from([a]), "not through b");
+        graph.insert(c, a);
+        assert_eq!(graph.after(c, &[]), HashSet::from([a, b, c]), "a loop ends");
         assert!(would_create_cycle(&[], a, a), "self-edge");
         let edges = vec![(a, b), (b, c)];
         assert!(would_create_cycle(&edges, c, a), "c→a closes a→b→c");

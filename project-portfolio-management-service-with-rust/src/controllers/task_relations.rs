@@ -266,28 +266,6 @@ async fn create_relation(
     super::plan_access::require_readable(&ctx, &caller, to_task.plan_pid)
         .await
         .map_err(|_| unprocessable("to_task_pid names no live task"))?;
-    let same_kind = live_relations_of(&ctx, Some(&p.kind)).await?;
-    let duplicate = same_kind.iter().any(|r| {
-        (r.from_task_pid == from && r.to_task_pid == p.to_task_pid)
-            || (rules::is_symmetric(&p.kind)
-                && r.from_task_pid == p.to_task_pid
-                && r.to_task_pid == from)
-    });
-    if duplicate {
-        return Err(conflict("this relation already exists"));
-    }
-    if rules::is_directed_acyclic(&p.kind) {
-        let edges: Vec<(Uuid, Uuid)> = same_kind
-            .iter()
-            .map(|r| (r.from_task_pid, r.to_task_pid))
-            .collect();
-        if rules::creates_cycle(&edges, from, p.to_task_pid) {
-            return Err(unprocessable(&format!(
-                "a `{}` relation here would form a cycle",
-                p.kind
-            )));
-        }
-    }
     if p.kind == "precedes" && rules::precedes_violated(from_task.due_date, to_task.due_date) {
         return Err(unprocessable(
             "`precedes` requires the successor to be due after the predecessor",
@@ -300,6 +278,40 @@ async fn create_relation(
         return Err(unprocessable(
             "one of the two tasks was just deleted, or its plan was",
         ));
+    }
+    // Read under a lock, so that two relations at the same moment cannot close a loop: `precedes` takes the schedule's,
+    // another kind its own.
+    let schedule = if p.kind == "precedes" {
+        Some(super::cpm::hold_schedule_links(&mut tx).await?)
+    } else {
+        super::advisory_lock_on(&mut tx, "task-relations", &p.kind).await?;
+        None
+    };
+    let same_kind: Vec<(Uuid, Uuid)> = sqlx::query_as(
+        "SELECT from_task_pid, to_task_pid FROM task_relations WHERE deleted_at IS NULL AND kind = $1",
+    )
+    .bind(&p.kind)
+    .fetch_all(tx.conn())
+    .await?;
+    let duplicate = same_kind.iter().any(|&(a, b)| {
+        (a == from && b == p.to_task_pid)
+            || (rules::is_symmetric(&p.kind) && a == p.to_task_pid && b == from)
+    });
+    if duplicate {
+        return Err(conflict("this relation already exists"));
+    }
+    if rules::is_directed_acyclic(&p.kind) {
+        // `precedes` orders the schedule, as a dependency does: a loop through both is a loop (AU-173).
+        let closes = match &schedule {
+            Some(links) => links.closes_loop(&mut tx, from, p.to_task_pid).await?,
+            None => rules::creates_cycle(&same_kind, from, p.to_task_pid),
+        };
+        if closes {
+            return Err(unprocessable(&format!(
+                "a `{}` relation here would form a cycle",
+                p.kind
+            )));
+        }
     }
     let row: task_relations::Model = sqlx::query_as(
         "INSERT INTO task_relations (pid, from_task_pid, to_task_pid, kind, deleted_at)

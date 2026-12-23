@@ -221,7 +221,6 @@ Each row is a rule the code does not keep today. The specification stands; the c
 | Work on an assignee's own calendar is placed on their days | Several bounds count plan days, giving false negative float | AU-127 |
 | A list says when it is cut | Several views apply a limit before their filter, in silence | AU-132 |
 | A notification is delivered once | Slow targets can outlast the lease, and it is sent again | AU-133 |
-| A dependency that makes a cycle is refused | Two requests at once can store one (reported, not reproduced) | AU-134 |
 | Nothing in an import is dropped in silence | Elapsed durations and long exceptions are | AU-151 |
 | Input that cannot be used answers `422` | Very large numbers in two imports answer `500` | AU-152 |
 | Every write is audited | Two are not (reported) | AU-159 |

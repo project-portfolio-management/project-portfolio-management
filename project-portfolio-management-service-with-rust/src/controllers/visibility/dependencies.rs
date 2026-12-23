@@ -92,28 +92,7 @@ pub(super) async fn create_dependency(
             "a hammock is a derived span, not work: link it with hammock links, not a dependency",
         ));
     }
-    let existing = vis_models::all_dependencies(&ctx).await?;
-    if existing.iter().any(|e| {
-        e.predecessor_pid == payload.predecessor_pid && e.successor_pid == payload.successor_pid
-    }) {
-        return Err(unprocessable("this dependency already exists"));
-    }
-    let mut edges: Vec<(Uuid, Uuid)> = existing
-        .iter()
-        .map(|e| (e.predecessor_pid, e.successor_pid))
-        .collect();
-    // Task `precedes` relations are schedule edges too: a cycle through them
-    // is a cycle.
-    edges.extend(
-        sqlx::query_as::<_, (Uuid, Uuid)>(
-            "SELECT from_task_pid, to_task_pid FROM task_relations
-             WHERE deleted_at IS NULL AND kind = $1",
-        )
-        .bind("precedes")
-        .fetch_all(crate::db::pool(&ctx))
-        .await?,
-    );
-    if rules::would_create_cycle(&edges, payload.predecessor_pid, payload.successor_pid) {
+    if payload.predecessor_pid == payload.successor_pid {
         return Err(unprocessable("this dependency would create a cycle"));
     }
     let mut tx = crate::db::begin(&ctx).await?;
@@ -124,6 +103,24 @@ pub(super) async fn create_dependency(
         != ends.len()
     {
         return Err(Error::NotFound);
+    }
+    // Task `precedes` relations are schedule edges too: a cycle through them is a cycle. Read under the lock on the links.
+    let links = super::super::cpm::hold_schedule_links(&mut tx).await?;
+    let exists: bool = sqlx::query_scalar(
+        "SELECT EXISTS (SELECT 1 FROM plan_dependencies WHERE predecessor_pid = $1 AND successor_pid = $2)",
+    )
+    .bind(payload.predecessor_pid)
+    .bind(payload.successor_pid)
+    .fetch_one(tx.conn())
+    .await?;
+    if exists {
+        return Err(unprocessable("this dependency already exists"));
+    }
+    if links
+        .closes_loop(&mut tx, payload.predecessor_pid, payload.successor_pid)
+        .await?
+    {
+        return Err(unprocessable("this dependency would create a cycle"));
     }
     let row_pid: Uuid = sqlx::query_scalar(
         "INSERT INTO plan_dependencies (pid, predecessor_pid, successor_pid, lag_days, kind)

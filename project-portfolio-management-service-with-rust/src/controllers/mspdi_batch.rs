@@ -319,18 +319,11 @@ async fn link_projects(
             }
         }
     }
-    // Every dependency and live `precedes` relation (as before, not only these plans'); only the two ends are read.
-    let mut edges: Vec<(Uuid, Uuid)> =
-        sqlx::query_as("SELECT predecessor_pid, successor_pid FROM plan_dependencies")
-            .fetch_all(tx.conn())
-            .await?;
-    edges.extend(
-        sqlx::query_as::<_, (Uuid, Uuid)>(
-            "SELECT from_task_pid, to_task_pid FROM task_relations WHERE deleted_at IS NULL AND kind = 'precedes'",
-        )
-        .fetch_all(tx.conn())
-        .await?,
-    );
+    // Every dependency and `precedes` relation, not only of what is imported, under the lock on them (AU-134).
+    if resolved.is_empty() {
+        return Ok((0, 0, Vec::new()));
+    }
+    let mut links = super::cpm::hold_schedule_links(tx).await?;
     let (mut created, mut present, mut skipped) = (0, 0, Vec::new());
     for l in resolved {
         let (Some(&pred), Some(&succ)) = (
@@ -343,11 +336,11 @@ async fn link_projects(
             );
             continue;
         };
-        if edges.contains(&(pred, succ)) {
+        if links.contains(pred, succ) {
             present += 1;
             continue;
         }
-        if crate::visibility::would_create_cycle(&edges, pred, succ) {
+        if links.closes_loop(tx, pred, succ).await? {
             skipped.push(
                 json!({ "successor": l.successor, "predecessor": l.predecessor,
                 "reason": "the link would close a cycle; skipped" }),
@@ -371,7 +364,7 @@ async fn link_projects(
         })
         .execute(tx.conn())
         .await?;
-        edges.push((pred, succ));
+        links.insert(pred, succ);
         if made.rows_affected() == 0 {
             present += 1;
         } else {

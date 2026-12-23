@@ -9,6 +9,13 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Fixed — one check for loops in the schedule (AU-173, AU-134 in part) (2026-12-23)
+
+- `cpm::hold_schedule_links` reads dependencies and `precedes` relations under one lock, taken after a request's other writes; every writer of either uses it.
+  A way through a deleted task or plan is no loop. A what-if that removes a dependency still sees a relation between the same tasks.
+- An import whose link a `precedes` relation already makes counts it as present. A plain request waits while another adds a link.
+- Not verified: the Microsoft Project imports under the lock (by reading). Not done: loops already stored; the other checks of AU-134.
+
 ### Fixed — the ranked queue scores every plan (AU-172, first part) (2026-12-23)
 
 - `limit` (at most 500) cuts the ranked answer, not the plans scored; equal scores keep one order, the oldest plan first.

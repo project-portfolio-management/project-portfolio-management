@@ -215,3 +215,151 @@ async fn relations_have_the_behaviours_redmine_proved() {
     })
     .await;
 }
+
+/// AU-173: `precedes` and dependencies order one schedule, so a loop through both is refused from either side.
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (DB_URL); run with `cargo test -- --ignored`"]
+async fn a_loop_through_a_dependency_and_a_relation_is_refused() {
+    super::isolate_search_index();
+    request::<App, _, _>(|request, _ctx| async move {
+        let p = plan(&request).await;
+        let a = task(&request, &p, "A", None).await;
+        let b = task(&request, &p, "B", None).await;
+        let depend = |from: &str, to: &str| {
+            let body = json!({ "predecessor_pid": from, "successor_pid": to });
+            let request = &request;
+            async move { request.post("/api/dependencies").json(&body).await }
+        };
+        depend(&b, &a).await.assert_status_ok();
+        let refused = relate(&request, &p, &a, "precedes", &b).await;
+        assert_eq!(refused.status_code(), 422, "{}", refused.text());
+        assert!(refused.text().contains("cycle"), "{}", refused.text());
+        // Another kind orders nothing, so it may point either way.
+        relate(&request, &p, &a, "related", &b)
+            .await
+            .assert_status_ok();
+        let c = task(&request, &p, "C", None).await;
+        relate(&request, &p, &a, "precedes", &c)
+            .await
+            .assert_status_ok();
+        assert_eq!(depend(&c, &b).await.status_code(), 422);
+        request
+            .get(&format!("/api/plans/{p}/cpm"))
+            .await
+            .assert_status_ok();
+        // A link to a task that was deleted orders nothing: D, then E, then F, and E goes.
+        let d = task(&request, &p, "D", None).await;
+        let e = task(&request, &p, "E", None).await;
+        let f = task(&request, &p, "F", None).await;
+        depend(&d, &e).await.assert_status_ok();
+        depend(&e, &f).await.assert_status_ok();
+        assert_eq!(
+            relate(&request, &p, &f, "precedes", &d).await.status_code(),
+            422
+        );
+        request
+            .delete(&format!("/api/plans/{p}/tasks/{e}"))
+            .await
+            .assert_status_ok();
+        relate(&request, &p, &f, "precedes", &d)
+            .await
+            .assert_status_ok();
+    })
+    .await;
+}
+
+/// AU-173: an import leaves out a link that would close a loop with a relation the plan already has.
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (DB_URL); run with `cargo test -- --ignored`"]
+async fn an_import_sees_the_relations_already_there() {
+    super::isolate_search_index();
+    request::<App, _, _>(|request, _ctx| async move {
+        let p = plan(&request).await;
+        let import = |csv: &'static str| {
+            let (request, url) = (
+                &request,
+                format!("/api/plans/{p}/import/jira?dry_run=false"),
+            );
+            async move {
+                request
+                    .post(&url)
+                    .content_type("text/csv")
+                    .text(csv)
+                    .await
+                    .json::<Value>()
+            }
+        };
+        import("Issue key,Summary\nP-1,One\nP-2,Two\n").await;
+        let listed: Value = request.get(&format!("/api/plans/{p}/tasks")).await.json();
+        let pid = |title: &str| {
+            let rows = listed["tasks"].as_array().unwrap();
+            rows.iter().find(|t| t["title"] == title).unwrap()["pid"]
+                .as_str()
+                .unwrap()
+                .to_string()
+        };
+        relate(&request, &p, &pid("Two"), "precedes", &pid("One"))
+            .await
+            .assert_status_ok();
+        let report =
+            import("Issue key,Summary,Outward issue link (Blocks)\nP-1,One,P-2\nP-2,Two,\n").await;
+        assert_eq!(report["links_created"], 0, "{report}");
+        assert!(
+            report["unmapped"].to_string().contains("close a cycle"),
+            "{report}"
+        );
+    })
+    .await;
+}
+
+/// AU-134: a what-if that removes a dependency still sees the relation between the same two tasks, and sees no loop through a
+/// task that was deleted.
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (DB_URL); run with `cargo test -- --ignored`"]
+async fn a_what_if_sees_the_relation_under_a_removed_dependency() {
+    super::isolate_search_index();
+    request::<App, _, _>(|request, _ctx| async move {
+        let p = plan(&request).await;
+        let a = task(&request, &p, "A", None).await;
+        let b = task(&request, &p, "B", None).await;
+        let c = task(&request, &p, "C", None).await;
+        let depend = async |from: &str, to: &str| -> Value {
+            let made = request
+                .post("/api/dependencies")
+                .json(&json!({ "predecessor_pid": from, "successor_pid": to }))
+                .await;
+            made.assert_status_ok();
+            made.json()
+        };
+        let try_out = async |edits: Value| {
+            request
+                .post(&format!("/api/plans/{p}/sandbox/preview"))
+                .json(&json!({ "edits": edits }))
+                .await
+        };
+        let link = depend(&a, &b).await;
+        relate(&request, &p, &a, "precedes", &b)
+            .await
+            .assert_status_ok();
+        let turned = json!([
+            { "op": "remove_link", "link_pid": link["pid"] },
+            { "op": "add_link", "predecessor_pid": b, "successor_pid": a }
+        ]);
+        let answer = try_out(turned).await;
+        assert_eq!(answer.status_code(), 422, "{}", answer.text());
+        assert!(answer.text().contains("cycle"), "{}", answer.text());
+
+        depend(&b, &c).await;
+        let back = json!([{ "op": "add_link", "predecessor_pid": c, "successor_pid": a }]);
+        assert_eq!(try_out(back.clone()).await.status_code(), 422);
+        request
+            .delete(&format!("/api/plans/{p}/tasks/{b}"))
+            .await
+            .assert_status_ok();
+        try_out(back).await.assert_status_ok();
+    })
+    .await;
+}

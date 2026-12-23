@@ -809,3 +809,49 @@ async fn a_relation_is_not_made_to_a_plan_being_deleted() {
     })
     .await;
 }
+
+/// AU-134: a link that would close a loop with one being added at the same moment waits, sees it, and is refused.
+#[tokio::test]
+#[ignore = "requires PostgreSQL (DB_URL); run with `cargo test --test main reparent_lock:: -- --ignored`"]
+async fn two_links_at_the_same_moment_do_not_close_a_loop() {
+    axa_test::own_process!();
+    // SAFETY: `own_process!` runs this test alone in its process; nothing has read this variable yet.
+    unsafe { std::env::set_var("DB_MAX_CONNECTIONS", "8") };
+    request::<App, _, _>(|request, ctx| async move {
+        let plan = new_plan(&request, "Loop").await;
+        for through_relation in [false, true] {
+            let a = new_task(&request, &plan, "2026-11-10").await;
+            let b = new_task(&request, &plan, "2026-11-20").await;
+            let mut holder = project_portfolio_management::db::begin(&ctx)
+                .await
+                .expect("begin");
+            sqlx::query("SELECT pg_advisory_xact_lock(hashtext('schedule-links:all'))")
+                .execute(holder.conn())
+                .await
+                .expect("lock");
+            sqlx::query("INSERT INTO plan_dependencies (pid, predecessor_pid, successor_pid, lag_days, kind) VALUES (gen_random_uuid(), $1::uuid, $2::uuid, 0, 'fs')")
+                .bind(&b)
+                .bind(&a)
+                .execute(holder.conn())
+                .await
+                .expect("link");
+            let add = async {
+                if through_relation {
+                    request
+                        .post(&format!("/api/plans/{plan}/tasks/{a}/relations"))
+                        .json(&json!({ "kind": "precedes", "to_task_pid": b }))
+                        .await
+                } else {
+                    request
+                        .post("/api/dependencies")
+                        .json(&json!({ "predecessor_pid": a, "successor_pid": b }))
+                        .await
+                }
+            };
+            let (answer, waited) = release(holder, add).await;
+            assert!(waited, "it waits for the other link");
+            assert_eq!(answer.status_code(), 422, "{}", answer.text());
+        }
+    })
+    .await;
+}

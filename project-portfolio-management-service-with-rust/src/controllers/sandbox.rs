@@ -165,13 +165,30 @@ fn analyse(net: &Network, what: &str) -> Result<CpmResult> {
     })
 }
 
-/// Dependency pairs from outside this network, for the cycle check.
-async fn outside_pairs(ctx: &AppContext, net: &Network) -> Result<Vec<(Uuid, Uuid)>> {
+/// The links that count for the cycle check and that this network may not show: every dependency from outside it, and every
+/// `precedes` relation, since one may join the same two tasks as a dependency that the edits remove. A link to a deleted task or
+/// plan orders nothing. Empty when `edits` add no link.
+async fn outside_pairs(
+    ctx: &AppContext,
+    net: &Network,
+    edits: &[Edit],
+) -> Result<Vec<(Uuid, Uuid)>> {
+    let added: Vec<Uuid> = edits
+        .iter()
+        .filter_map(|e| match e {
+            Edit::AddLink { successor_pid, .. } => Some(*successor_pid),
+            _ => None,
+        })
+        .collect();
+    if added.is_empty() {
+        return Ok(Vec::new());
+    }
     let here: HashSet<(Uuid, Uuid)> = net.edges.iter().map(|e| (e.pred, e.succ)).collect();
     let mut all: Vec<(Uuid, Uuid)> =
         sqlx::query_as("SELECT predecessor_pid, successor_pid FROM plan_dependencies")
             .fetch_all(crate::db::pool(ctx))
             .await?;
+    all.retain(|p| !here.contains(p));
     all.extend(
         sqlx::query_as::<_, (Uuid, Uuid)>(
             "SELECT from_task_pid, to_task_pid FROM task_relations
@@ -181,7 +198,14 @@ async fn outside_pairs(ctx: &AppContext, net: &Network) -> Result<Vec<(Uuid, Uui
         .fetch_all(crate::db::pool(ctx))
         .await?,
     );
-    all.retain(|p| !here.contains(p));
+    let graph: crate::visibility::LinkGraph = all.iter().chain(&here).copied().collect();
+    let after: HashSet<Uuid> = added.iter().flat_map(|s| graph.after(*s, &[])).collect();
+    let gone: HashSet<Uuid> =
+        super::cpm::not_live(crate::db::pool(ctx), after.into_iter().collect())
+            .await?
+            .into_iter()
+            .collect();
+    all.retain(|(a, b)| !gone.contains(a) && !gone.contains(b));
     Ok(all)
 }
 
@@ -206,7 +230,7 @@ async fn evaluate(
     }
     let before_net = load_network(ctx, plan).await?;
     let before = analyse(&before_net, "the plan")?;
-    let outside = outside_pairs(ctx, &before_net).await?;
+    let outside = outside_pairs(ctx, &before_net, edits).await?;
     let edge_pids: Vec<Uuid> = before_net.edges.iter().map(|e| e.pid).collect();
     let removable: HashSet<Uuid> =
         sqlx::query_scalar::<_, Uuid>("SELECT pid FROM plan_dependencies WHERE pid = ANY($1)")
@@ -407,8 +431,15 @@ pub(crate) async fn commit(
     if digest(&rows, &edges, &e.calendars) != e.plan_etag {
         return Err(stale());
     }
+    // New links come last. The preview looked for a loop before this transaction began, and one may now run through another
+    // plan: it is looked for again under the lock on every schedule link, which is taken after the task rows (AU-134).
+    let (added, others): (Vec<&Change>, Vec<&Change>) = e
+        .changes
+        .iter()
+        .partition(|c| matches!(c, Change::LinkAdded { .. }));
+    let mut links = None;
     let mut audit_entries = 0;
-    for c in &e.changes {
+    for c in others.into_iter().chain(added) {
         match c {
             Change::Task { pid, from, to } => {
                 let id: i32 = sqlx::query_scalar("SELECT id FROM tasks WHERE pid = $1 LIMIT 1")
@@ -472,6 +503,17 @@ pub(crate) async fn commit(
                 lag_days,
                 ..
             } => {
+                let links = match &mut links {
+                    Some(links) => links,
+                    None => links.insert(super::cpm::hold_schedule_links(&mut tx).await?),
+                };
+                if links
+                    .closes_loop(&mut tx, *predecessor_pid, *successor_pid)
+                    .await?
+                {
+                    return Err(unprocessable("this dependency would create a cycle"));
+                }
+                links.insert(*predecessor_pid, *successor_pid);
                 let row_pid: Uuid = sqlx::query_scalar(
                     "INSERT INTO plan_dependencies (pid, predecessor_pid, successor_pid, lag_days, kind)
                      VALUES ($1, $2, $3, $4, $5)

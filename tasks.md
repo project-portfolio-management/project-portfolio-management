@@ -5359,7 +5359,7 @@ Order and reasons: [`plan.md`](plan.md) §100. A fix is one commit with its spec
   reaches a new milestone behind 500 old ones; a census lists every query with a fixed limit and what it says when it stops.
 - [ ] **AU-133 (S) — A notification can be sent twice.** **Acceptance:** each delivery is claimed just before it is sent, in the sinks and in
   e-mail; a test with slow targets and two senders delivers each once.
-- [ ] **AU-134 (M, reported in part) — Checks made before the transaction.** Dependencies and task relations (a cycle), note and control
+- [ ] **AU-134 (M, reported in part) — Checks made before the transaction.** **Dependencies, task relations, imports and the what-if commit fixed 2026-12-23; the rest is open.** Dependencies and task relations (a cycle), note and control
   action conversion, idea vote, conversion and dismissal, scenario commit and rollback, start control, cancelling a scheduled action, raising an
   issue from a risk or task. **Acceptance:** each locks its row or puts the condition in the write; a test with two writers for the
   dependency cycle, a conversion and the start limit; the about 50 candidates the audit did not read are read.

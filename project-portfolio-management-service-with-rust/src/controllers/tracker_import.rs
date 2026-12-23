@@ -185,18 +185,6 @@ async fn run(
 
     let (mut created, mut updated, mut links_created, mut links_existing) = (0, 0, 0, 0);
     if !dry_run {
-        // Only the pids are read.
-        let plan_task_pids: Vec<Uuid> =
-            sqlx::query_scalar("SELECT pid FROM tasks WHERE plan_pid = $1 AND deleted_at IS NULL")
-                .bind(plan.pid)
-                .fetch_all(crate::db::pool(&ctx))
-                .await?;
-        let mut edges: Vec<(Uuid, Uuid)> = super::cpm::deps_touching(&ctx, plan_task_pids)
-            .await?
-            .into_iter()
-            .map(|d| (d.predecessor_pid, d.successor_pid))
-            .collect();
-        let have: HashSet<(Uuid, Uuid)> = edges.iter().copied().collect();
         let now = crate::datetime::Timestamp::now();
         let at = crate::datetime::OffsetDateTime::from(now);
         let mut tx = crate::db::begin(&ctx).await?;
@@ -282,19 +270,27 @@ async fn run(
                 .execute(tx.conn())
                 .await?;
         }
+        // Every dependency and `precedes` relation, not only this plan's, under the lock on them (AU-134, AU-173).
+        let mut links = if parsed.items.iter().all(|it| it.blocks.is_empty()) {
+            super::cpm::ScheduleLinks::default()
+        } else {
+            super::cpm::hold_schedule_links(&mut tx).await?
+        };
+        let mut made: HashSet<(Uuid, Uuid)> = HashSet::new();
         for it in &parsed.items {
             for blocked in &it.blocks {
                 let (Some(&pred), Some(&succ)) = (pid_of.get(&it.key), pid_of.get(blocked)) else {
                     continue;
                 };
-                if have.contains(&(pred, succ)) {
+                // Named twice in the file.
+                if made.contains(&(pred, succ)) {
+                    continue;
+                }
+                if links.contains(pred, succ) {
                     links_existing += 1;
                     continue;
                 }
-                if edges.contains(&(pred, succ)) {
-                    continue;
-                }
-                if crate::visibility::would_create_cycle(&edges, pred, succ) {
+                if links.closes_loop(&mut tx, pred, succ).await? {
                     note(
                         "link",
                         Some(&it.key),
@@ -311,7 +307,8 @@ async fn run(
                 .bind(succ)
                 .execute(tx.conn())
                 .await?;
-                edges.push((pred, succ));
+                links.insert(pred, succ);
+                made.insert((pred, succ));
                 links_created += 1;
             }
         }

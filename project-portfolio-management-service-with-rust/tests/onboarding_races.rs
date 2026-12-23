@@ -174,3 +174,90 @@ async fn a_raci_change_waits_for_a_handover() {
     })
     .await;
 }
+
+/// AU-134: a what-if commit and an import that change the same task do not wait for each other for ever: both take the
+/// task first, and the lock on the schedule links after it.
+#[tokio::test]
+#[ignore = "requires PostgreSQL (DB_URL); run with `cargo test --test main onboarding_races:: -- --ignored`"]
+async fn a_what_if_commit_takes_the_link_lock_after_the_tasks() {
+    axa_test::own_process!();
+    // SAFETY: `own_process!` runs this test alone in its process; nothing has read this variable yet.
+    unsafe { std::env::set_var("DB_MAX_CONNECTIONS", "8") };
+    request::<App, _, _>(|request, ctx| async move {
+        let plan: Value = request
+            .post("/api/plans")
+            .json(&json!({ "kind": "Project", "name": "Links" }))
+            .await
+            .json();
+        let base = format!("/api/plans/{}", plan["pid"].as_str().expect("plan pid"));
+        let mut tasks = Vec::new();
+        for title in ["One", "Two"] {
+            let task: Value = request
+                .post(&format!("{base}/tasks"))
+                .json(&json!({ "title": title }))
+                .await
+                .json();
+            let pid = task["pid"].as_str().expect("task pid").to_string();
+            request
+                .put(&format!("{base}/tasks/{pid}/schedule"))
+                .json(&json!({ "start_date": "2026-10-05", "duration_days": 2 }))
+                .await
+                .assert_status_ok();
+            tasks.push(pid);
+        }
+        let edits = json!({ "edits": [
+            { "op": "duration", "task_pid": tasks[0], "duration_days": 4 },
+            { "op": "add_link", "predecessor_pid": tasks[0], "successor_pid": tasks[1] }
+        ] });
+        let shown = request
+            .post(&format!("{base}/sandbox/preview"))
+            .json(&edits)
+            .await;
+        shown.assert_status_ok();
+        let etag = shown.header("etag");
+        let db = project_portfolio_management::db::pool(&ctx);
+        let mut import = project_portfolio_management::db::begin(&ctx)
+            .await
+            .expect("begin");
+        // As an import does: the task first ...
+        sqlx::query("UPDATE tasks SET description = 'imported' WHERE pid = $1::uuid")
+            .bind(&tasks[0])
+            .execute(import.conn())
+            .await
+            .expect("task");
+        let import = async move {
+            let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+            let mut waiting = 0_i64;
+            while waiting == 0 && std::time::Instant::now() < deadline {
+                waiting = sqlx::query_scalar(
+                    "SELECT COUNT(*) FROM pg_stat_activity
+                     WHERE datname = current_database() AND wait_event_type = 'Lock'",
+                )
+                .fetch_one(db)
+                .await
+                .expect("activity");
+            }
+            assert_eq!(waiting, 1, "the commit waits for the task");
+            // ... and then the links. Held by the commit, this would be a deadlock.
+            sqlx::query("SET LOCAL lock_timeout = '500ms'")
+                .execute(import.conn())
+                .await
+                .expect("timeout");
+            sqlx::query("SELECT pg_advisory_xact_lock(hashtext('schedule-links:all'))")
+                .execute(import.conn())
+                .await
+                .expect("the commit does not hold the links while it waits for a task");
+            import.commit().await.expect("commit");
+        };
+        let commit = async {
+            request
+                .post(&format!("{base}/sandbox/commit"))
+                .add_header(axum::http::header::IF_MATCH, etag)
+                .json(&edits)
+                .await
+        };
+        let ((), done) = tokio::join!(import, commit);
+        done.assert_status_ok();
+    })
+    .await;
+}

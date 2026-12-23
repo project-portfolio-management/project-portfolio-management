@@ -18,6 +18,9 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 23 December
 
+- **No loop through a dependency and a `precedes` relation can be stored (AU-173, and the first part of AU-134).** Each kind was checked without the other, and two
+  requests at once could close a loop together. Dependencies, relations, the Jira, Asana and Microsoft Project imports and the what-if commit now share one check
+  under one lock. Not done: loops already stored are not looked for; the rest of AU-134.
 - **The ranked queue scores every plan (AU-172, first part).** Past 500 plans it scored only some, so the best could be missing. `limit` now only cuts the answer.
   Not verified: the time it takes with many thousands of plans. Not done: the item's other lists.
 - **Two cost codes on one budget line are compared with it together (AU-170, ledger part).** Each was compared with the whole line, so both showed a difference.

@@ -1070,6 +1070,7 @@ across currencies.
   `module_disabled`); it is still kept, as it cannot be made up later. **Tolerances (FR-53) point here:** each dimension
   reports its `open_escalations`, and a red one with none is `escalation_needed`. `POST /api/plans/{pid}/tolerances/escalate`
   raises one `tolerance` escalation at the path's first level for every such dimension (asking again raises nothing new).
+  A dimension has one live escalation at a time: raising a second by hand is `409` until the first is resolved or withdrawn (AU-174).
   A person asking is one way; the other is the task `cargo run -- task tolerance_escalations` (schedule it daily), which
   does the same for every live plan as the identity `system:tolerance-escalations`, marks each description "Raised
   automatically", and skips a dimension that has a live escalation or one raised in the last 7 days, so an answered

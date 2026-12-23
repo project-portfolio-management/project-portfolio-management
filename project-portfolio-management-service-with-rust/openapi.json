@@ -19525,6 +19525,9 @@
           "404": {
             "description": "Unknown plan"
           },
+          "409": {
+            "description": "The plan has a live escalation (open or acknowledged) of this tolerance_dimension already"
+          },
           "422": {
             "description": "A field is wrong, or the level is not on the path"
           }

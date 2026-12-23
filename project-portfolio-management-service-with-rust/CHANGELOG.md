@@ -9,6 +9,12 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Changed — a tolerance has one live escalation, also when it is raised by hand (AU-174, continued) (2026-12-23)
+
+- `POST /api/plans/{pid}/escalations` for a tolerance (`reason_kind: tolerance`) now answers `409` when the plan has an open or acknowledged escalation of the same `tolerance_dimension`. Before, one raised by
+  hand could stand beside one that the tolerance check raised at that moment, or beside an earlier one. **A client that raised a second one on purpose now gets `409`**: take the first up a level, or answer it.
+- Not done: a second live escalation that is there already stays. The web interface and the mobile apps show the message of the `409` as they show any other; that was not tried.
+
 ### Fixed — a scenario member deleted while the scenario is committed (AU-139, continued) (2026-12-23)
 
 - A plan or a proposal deleted between the evaluation and the commit was committed with the scenario. Now the commit looks at its members again, holds them until it ends, and answers `422` when one is gone.

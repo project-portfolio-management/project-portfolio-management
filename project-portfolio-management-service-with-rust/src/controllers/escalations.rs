@@ -215,35 +215,13 @@ pub(crate) struct New {
 }
 
 /// Insert an escalation at a level of the plan's governance path, with its first history entry and an audit record.
-async fn insert(
-    ctx: &AppContext,
-    caller: &MaybeAuthUser,
-    plan: Uuid,
-    n: New,
-) -> Result<escalations::Model> {
-    insert_unless(ctx, caller, plan, n, false)
-        .await?
-        .ok_or_else(|| super::conflict("the escalation was not raised"))
-}
-
-/// [`insert`], unless the plan has a live escalation of the same tolerance dimension: `None` then. Looked for under a
-/// lock, so two requests at the same moment raise one.
+/// `None`, with nothing written, for a tolerance of which the plan has a live escalation. That is looked for under a
+/// lock, so two requests at the same moment raise one (AU-174).
 pub(crate) async fn insert_once(
     ctx: &AppContext,
     caller: &MaybeAuthUser,
     plan: Uuid,
     n: New,
-) -> Result<Option<escalations::Model>> {
-    insert_unless(ctx, caller, plan, n, true).await
-}
-
-/// The insert behind both; `once` looks for a live escalation of the dimension first.
-async fn insert_unless(
-    ctx: &AppContext,
-    caller: &MaybeAuthUser,
-    plan: Uuid,
-    n: New,
-    once: bool,
 ) -> Result<Option<escalations::Model>> {
     let path = path_of(ctx, caller, plan).await?;
     let level = n.level.unwrap_or_else(|| {
@@ -254,7 +232,7 @@ async fn insert_unless(
     let default_to = rules::check_level(level, &path).map_err(|m| unprocessable(&m))?;
     // Row, first history event and audit entry commit together or not at all.
     let mut tx = crate::db::begin(ctx).await?;
-    if once {
+    if n.reason_kind == "tolerance" {
         super::advisory_lock_on(&mut tx, "tolerance-escalation", plan).await?;
         let live: bool = sqlx::query_scalar(
             "SELECT EXISTS (SELECT 1 FROM escalations
@@ -347,7 +325,7 @@ async fn raise(
             return Err(unprocessable("risk_pid must be a risk of this plan"));
         }
     }
-    let row = insert(
+    let row = insert_once(
         &ctx,
         &caller,
         plan.pid,
@@ -363,7 +341,12 @@ async fn raise(
             risk_pid: b.risk_pid,
         },
     )
-    .await?;
+    .await?
+    .ok_or_else(|| {
+        super::conflict(
+            "the plan has a live escalation of this tolerance already: take that one up a level, or answer it first",
+        )
+    })?;
     format::json(view(&row, now))
 }
 

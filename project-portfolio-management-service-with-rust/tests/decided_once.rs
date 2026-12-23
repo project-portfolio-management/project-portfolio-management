@@ -889,3 +889,38 @@ async fn a_scenario_is_not_committed_with_a_member_that_was_just_deleted() {
     })
     .await;
 }
+
+/// AU-174: a plan has one live escalation of a tolerance, whether a person raises it or the tolerance check does.
+#[tokio::test]
+#[ignore = "requires PostgreSQL (DB_URL); run with `cargo test --test main decided_once:: -- --ignored`"]
+async fn a_tolerance_has_one_live_escalation_however_it_is_raised() {
+    axa_test::own_process!();
+    // SAFETY: `own_process!` runs this test alone in its process; nothing has read this variable yet.
+    unsafe { std::env::set_var("DB_MAX_CONNECTIONS", "8") };
+    request::<App, _, _>(|request, ctx| async move {
+        let plan = made(&request, "/api/plans", json!({ "kind": "Project", "name": "Escalated" })).await;
+        let url = format!("/api/plans/{plan}/escalations");
+        let by_hand = |dimension: &str| {
+            json!({ "title": "Beyond its limit", "reason_kind": "tolerance", "tolerance_dimension": dimension })
+        };
+        let of = "SELECT COUNT(*) FROM escalations WHERE plan_pid = $1::uuid AND tolerance_dimension = 'risk'";
+        let cases: Vec<Case> = vec![
+            // The tolerance check raises one at the same moment.
+            (vec![("SELECT pg_advisory_xact_lock(hashtext('tolerance-escalation:' || $1))", vec![&plan]),
+                  ("INSERT INTO escalations (pid, plan_pid, title, reason_kind, tolerance_dimension, level, raised_on)
+                    VALUES (gen_random_uuid(), $1::uuid, 'Raised', 'tolerance', 'risk', 1, '2026-10-05')", vec![&plan])],
+             format!("POST {url}"), by_hand("risk"), 409, of, &plan, 1),
+            // Another tolerance, and another reason, are their own.
+            (vec![], format!("POST {url}"), by_hand("cost"), 200, of, &plan, 1),
+            (vec![], format!("POST {url}"), json!({ "title": "Vendor", "reason_kind": "risk" }), 200, of, &plan, 1),
+            // One that was answered does not stop the next.
+            (vec![("SELECT pg_advisory_xact_lock(hashtext('tolerance-escalation:' || $1))", vec![&plan]),
+                  ("UPDATE escalations SET status = 'withdrawn' WHERE plan_pid = $1::uuid
+                    AND tolerance_dimension = 'risk'", vec![&plan])],
+             format!("POST {url}"), by_hand("risk"), 200, of, &plan, 2),
+        ];
+        let wrong = overtake(&request, &ctx, cases).await;
+        assert!(wrong.is_empty(), "{wrong:#?}");
+    })
+    .await;
+}

@@ -175,7 +175,6 @@ class AppUiTest {
         checkScreen()
     }
 
-    // AU-18: an empty stored date reads "Not set", as on iOS; a partial one is shown as stored.
     // AU-150: the service answers a page of each list. One that is not the whole list says so; one that is says nothing.
     @Test fun eachListSaysWhenItIsCut() {
         val more = mapOf("link" to "<$base/api/plans?cursor=c>; rel=\"next\"")
@@ -222,6 +221,7 @@ class AppUiTest {
         rule.onNodeWithText("No plans match “quay”.").assertExists()
     }
 
+    // AU-18: an empty stored date reads "Not set", as on iOS; a partial one is shown as stored.
     @Test fun anEmptyPlanDateReadsNotSetAndAPartialOneIsShownAsStored() {
         service.on("GET", "$base/api/plans/p1", 200, """{"name":"Alpha","start_date":"","target_date":"2027-06"}""")
         start()
@@ -304,7 +304,6 @@ class AppUiTest {
         assertEquals("", typed("Code"))
     }
 
-    // AU-19: a save that finishes after Back opens nothing.
     // AU-149: a rotation makes the activity again. The form and the place are kept, in memory only (MA-8.8).
     @Test fun aRotationKeepsTheTypedPlanAndThePlace() {
         service.on("POST", "$base/api/plans", 200, """{"pid":"p1","name":"Gamma"}""")
@@ -376,6 +375,7 @@ class AppUiTest {
         field("Name").assertExists()
     }
 
+    // AU-19: a save that finishes after Back opens nothing.
     @Test fun aSaveFinishingAfterBackOpensNothing() {
         serveGamma()
         start(io = calls)

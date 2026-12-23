@@ -435,6 +435,8 @@ services:
     env_file: [.env.service]
   api:
     env_file: [.env.service]
+  api-dev-insecure:
+    env_file: [.env.service]
   ui:
     env_file: [.env.ui]
 ```

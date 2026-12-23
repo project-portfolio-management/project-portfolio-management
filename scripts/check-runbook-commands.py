@@ -8,7 +8,8 @@ command itself starts, even when the command only looks (`db status`, `check`, a
 migrations are wanted, a document says so by name: `podman compose run --rm migrate`.
 
 2. A code block that checks out a version and starts the stack without building or pulling, in between, every image that it starts (AU-131). A
-local image has the same name for every version, so the one that starts would be the one that was there. The version is written `vX.Y.Z`: a real number goes
+local image has the same name for every version, so the one that starts would be the one that was there; `start` and `restart` even start the
+containers that were there. A service that the check does not know, or cannot read (`$SERVICE`), counts as all of them. The version is written `vX.Y.Z`: a real number goes
 out of date, and is then copied over a newer database.
 
 3. A command that the service does not have (AU-186): the guides told readers to run `doctor` and `version`, which it refuses.
@@ -29,10 +30,19 @@ ROOT = Path(__file__).resolve().parent.parent
 HISTORY = re.compile(r"(^|/)(CHANGELOG|tasks|plan)\.md$|^docs/audits/")
 # One word of a command: quoted parts may hold spaces. A backtick ends inline code; a backslash at a line's end joins the next line.
 WORD = re.compile(r"""(?:[ \t]|\\\n[ \t]*)*((?:"(?:[^"\\]|\\.)*"|'[^']*'|\\[^\n]|[^\s"'`\\|;&])+)""")
-# The options that take a value, for `compose` itself and for `compose run`. Any may be written `--name=value`.
+REDIRECT = re.compile(r"\d*[<>]")
+# The options that take a value, for `compose` itself and for its subcommands. Any may be written `--name=value`.
 GLOBAL = {"-f", "--file", "-p", "--project-name", "--profile", "--env-file", "--project-directory", "--parallel", "--ansi", "--progress"}
-RUN = {"-e", "--env", "--env-from-file", "-v", "--volume", "-u", "--user", "-w", "--workdir", "-p", "--publish", "--entrypoint", "--name", "-l", "--label", "--pull",
-       "--cap-add", "--cap-drop"}
+TAKES = {
+    "run": {"-e", "--env", "--env-from-file", "-v", "--volume", "-u", "--user", "-w", "--workdir", "-p", "--publish", "--entrypoint", "--name", "-l", "--label",
+            "--pull", "--cap-add", "--cap-drop"},
+    "up": {"--scale", "-t", "--timeout", "--wait-timeout", "--attach", "--no-attach", "--exit-code-from", "--pull"},
+    "create": {"--scale", "--pull"},
+    "build": {"--build-arg", "-m", "--memory", "--ssh", "--builder", "--progress"},
+    "pull": {"--policy"},
+    "start": {"--wait-timeout"},
+    "restart": {"-t", "--timeout"},
+}
 FENCE = re.compile(r"^([ \t]*)(```+|~~~+)[^\n]*\n(.*?)^[ \t]*\2[ \t]*$", re.M | re.S)
 
 
@@ -44,9 +54,9 @@ def compose_commands(text: str) -> list[tuple[int, set[str], str, list[str], lis
         words, at = [], m.end()
         fenced = any(a <= m.start() < b for a, b in fences)
         while w := WORD.match(text, at):
-            if w.group(1).startswith("#"):
+            if w.group(1).startswith("#") or REDIRECT.match(w.group(1)):
                 break
-            words.append(w.group(1))
+            words.append(re.sub(r"""^(["'])(.*)\1$""", r"\2", w.group(1), flags=re.S))
             at = w.end()
             # Inline code may simply wrap; in a block the line's end is the command's.
             if not fenced and re.match(r"[ \t]*\n[ \t]*[^\s]", text[at:]):
@@ -54,7 +64,7 @@ def compose_commands(text: str) -> list[tuple[int, set[str], str, list[str], lis
         profiles, options, plain, command = set(), [], [], ""
         rest = iter(words)
         for w in rest:
-            takes = GLOBAL if not command else RUN if command == "run" else set()
+            takes = TAKES.get(command, set()) if command else GLOBAL
             value = next(rest, "") if w in takes else w.partition("=")[2]
             if w.startswith("-") and not (command == "run" and plain):
                 options.append(w)
@@ -78,41 +88,77 @@ def problems(text: str) -> list[int]:
             if command == "run" and plain and re.fullmatch(r"api(-[a-z-]+)?", plain[0]) and "--no-deps" not in options]
 
 
-CHECKOUT = re.compile(r"\bgit\s+(?:-C\s+\S+\s+)?(?:checkout|switch)\s+(?:-\S+\s+)*(?:refs/)?(?:tags/)?v([0-9X]\S*)")
+CHECKOUT = re.compile(r"\bgit\s+(?:-C\s+\S+\s+)?(?:checkout|switch)\b(?=[ \t\\])")
+VERSION = re.compile(r"(?:refs/)?(?:tags/)?(?:v([0-9X].*)|\$.+)")
 # The images that Compose builds from the checkout (the service's may be pulled), and what a service cannot start without.
 IMAGE = {"postgres": "postgres", "migrate": "api", "api": "api", "api-dev-insecure": "api", "ui": "ui"}
 NEEDS = {"migrate": {"postgres"}, "api": {"postgres", "api"}, "api-dev-insecure": {"postgres", "api"}, "ui": {"postgres", "api", "ui"}}
+# The services whose image is not built here.
+FOREIGN = {"redis", "mail", "seed"}
 
 
-def images(names: list[str], profiles: set[str]) -> set[str]:
-    """The images of the services named, or of all that the profiles start."""
-    return {IMAGE[n] for n in names if n in IMAGE} if names else {"postgres", "api"} | ({"ui"} & profiles)
+def images(names: list[str], profiles: set[str], unknown: set[str]) -> set[str]:
+    """The images of the services named, or of all that the profiles start. A name that is not known counts as `unknown`."""
+    if not names:
+        return {"postgres", "api"} | ({"ui"} if profiles & {"ui", "demo"} else set())
+    return set().union(*({IMAGE[n]} if n in IMAGE else set() if n in FOREIGN else unknown for n in names))
+
+
+def checkouts(body: str) -> list[tuple[int, int, str]]:
+    """The checkouts of a version: where each begins and ends, and the version (without its v; X.Y.Z if a variable holds it)."""
+    found = []
+    for m in CHECKOUT.finditer(body):
+        words, at = [], m.end()
+        while (w := WORD.match(body, at)) and not REDIRECT.match(w.group(1)):
+            words.append(w.group(1).strip("\"'"))
+            at = w.end()
+        if "--" in words[:-1]:  # files out of a version, not the version
+            continue
+        rest = iter(words)
+        for w in rest:
+            if w in ("-b", "-B", "-c", "-C", "--orphan"):
+                next(rest, "")  # the name of a new branch
+            elif v := VERSION.fullmatch(w):
+                found.append((m.start(), at, v.group(1) or "X.Y.Z"))
+                break
+    return found
 
 
 def checkout_problems(text: str) -> list[tuple[int, str]]:
     """The line numbers of the version checkouts that lead to the wrong version, each with what is wrong."""
     found = []
+    everything = {"postgres", "api", "ui"}
     for block in FENCE.finditer(text):
         # A comment keeps its length, so that the places stay right.
         body = re.sub(r"(?:(?<=\s)|^)#[^\n]*", lambda m: " " * len(m.group()), block.group(3), flags=re.M)
-        for m in CHECKOUT.finditer(body):
-            line = line_of(text, block.start(3) + m.start())
-            if m.group(1) != "X.Y.Z":
-                found.append((line, f"names v{m.group(1)}: write vX.Y.Z"))
-            fresh: set[str] = set()
-            for _, profiles, command, options, plain in compose_commands("```\n" + body[m.end():] + "\n```"):
+        for start, end, version in checkouts(body):
+            line = line_of(text, block.start(3) + start)
+            if version != "X.Y.Z":
+                found.append((line, f"names v{version}: write vX.Y.Z"))
+            fresh: set[str] = set()  # the images of this version, and those whose containers are
+            made: set[str] = set()
+            for _, profiles, command, options, plain in compose_commands("```\n" + body[end:] + "\n```"):
+                plain = [n.removesuffix("-demo") for n in plain]
                 if command == "build":
-                    fresh |= images(plain, profiles)
+                    fresh |= images(plain, profiles, set())
                 elif command == "pull":
-                    fresh |= images(plain, profiles) & {"api"}
+                    fresh |= images(plain, profiles, set()) & {"api"}
+                elif command in ("start", "restart"):
+                    if images(plain, profiles, everything) - made:
+                        found.append((line, f"`{command}` starts the containers of the version before: use `up`"))
+                        break
                 elif command in ("up", "run", "create"):
                     names = plain[:1] if command == "run" else plain
-                    started = images(names, profiles)
+                    started = images(names, profiles, everything)
                     if names and "--no-deps" not in options:
                         started |= set().union(*(NEEDS.get(n, set()) for n in names))
-                    if stale := sorted(started - fresh - (started if "--build" in options else set())):
+                    if "--build" in options:
+                        fresh |= started
+                    if stale := sorted(started - fresh):
                         found.append((line, f"starts the stack without building or pulling the version checked out ({', '.join(stale)})"))
                         break
+                    if command != "run":
+                        made |= started
     return found
 
 
@@ -160,6 +206,8 @@ def self_test() -> int:
         "```sh\npodman compose run --rm -v \"$PWD/my exports:/exports\" api /app/x\n```",
         "```bash\npodman compose run --rm -e A='b c' api /app/x --no-deps\n```",
         "1. Step:\n\n   ```sh\n   podman compose run --rm \\\n     api /app/x\n   ```",
+        'podman compose run --rm "api" /app/x',
+        "podman compose run --rm 'api' /app/x > out.txt",
     ):
         assert len(problems(bad)) == 1, f"not found: {bad!r}"
     for good in (
@@ -170,6 +218,7 @@ def self_test() -> int:
         "podman compose --profile=ui run --rm --no-deps -v '/a b:/c' api /app/x",
         "```sh\npodman compose run --rm migrate\napi is up\n```",
         "the compose file; run the api",
+        'podman compose run --rm --no-deps "api" /app/x > api',
     ):
         assert problems(good) == [], f"wrongly found: {good!r}"
     assert problems("one\ntwo\npodman compose run --rm api x") == [3], "the line number is wrong"
@@ -183,19 +232,37 @@ def self_test() -> int:
         "podman compose up -d --build --wait\n",
         "podman compose build postgres\npodman compose up -d --wait postgres\npodman compose build\n",
     ):
-        if good.startswith("podman compose up"):  # after a start that builds, the images are there; only the first start is looked at
-            assert checkout_problems("```sh\ngit checkout vX.Y.Z\n" + good + "```\n") == [], f"wrongly found: {good!r}"
-        else:
-            assert checkout_problems(plant.format("vX.Y.Z", good)) == [], f"a build was not seen: {good!r}"
+        assert checkout_problems(plant.format("vX.Y.Z", good)) == [], f"a build was not seen: {good!r}"
     for bad, stale in (
         ("", "api, postgres"),
         ("# podman compose build\n", "api, postgres"),
         ("podman compose build postgres\n", "api"),
+        ("podman compose build postgres\npodman compose up -d --wait postgres\n", "api"),
         ("podman compose pull\n", "postgres"),
         ("podman compose build\npodman compose --profile ui up -d --wait\n", "ui"),
         ("podman compose build api\npodman compose run --rm --no-deps migrate\n", "postgres"),
+        ("podman compose build --build-arg api ui\n", "api, postgres"),
+        ("podman compose build $SERVICE\n", "api, postgres"),
     ):
         assert checkout_problems(plant.format("vX.Y.Z", bad)) == [(2, f"{what} ({stale})")], f"not found: {bad!r}"
+    built_all = "podman compose build --build-arg X=1\n"
+    for up in ("up -d --wait --wait-timeout 120", "up -d > up.log", "up -d >up.log", "up -d 2>&1 | tee log", "up -d --scale api=2", "up -d -t 5", "up -d --pull never",
+               "up -d $SERVICES", "up -d \"$SERVICES\"", "up -d something-new", "create --scale api=2"):
+        assert checkout_problems(f"```sh\ngit checkout vX.Y.Z\npodman compose {up}\n```\n"), f"a start without a build was not found: {up}"
+        ready = built_all if "$" not in up and "new" not in up else "podman compose --profile ui build\n"
+        assert checkout_problems(f"```sh\ngit checkout vX.Y.Z\n{ready}podman compose {up}\n```\n") == [], f"a build was not seen: {up}"
+    for other in ("up -d redis", "up -d --wait mail", "stop api", "exec api x", "logs api > up.log"):
+        assert checkout_problems(f"```sh\ngit checkout vX.Y.Z\npodman compose {other}\n```\n") == [], f"wrongly found: {other}"
+    assert checkout_problems("```sh\ngit checkout vX.Y.Z\npodman compose --profile demo build\npodman compose --profile demo up -d api-demo ui-demo\n```\n") == []
+    for start in ("start api", "restart", "restart -t 5 ui", 'start "$SERVICE"', "start --wait-timeout 9 api"):
+        assert checkout_problems(plant.format("vX.Y.Z", built_all + f"podman compose {start}\n")), f"the old containers were not seen: {start}"
+        assert checkout_problems(f"```sh\ngit checkout vX.Y.Z\npodman compose --profile ui build\npodman compose --profile ui up -d\npodman compose {start}\n```\n") == [], f"wrongly found: {start}"
+    for how in ('git checkout "vX.Y.Z"', "git checkout -b x vX.Y.Z", "git switch -c 'x' 'vX.Y.Z'", "git checkout refs/tags/vX.Y.Z", 'git checkout "$TAG"', "git checkout $TAG"):
+        assert len(checkout_problems(f"```sh\n{how}\npodman compose up -d\n```\n")) == 1, f"not found: {how}"
+    for how in ('git checkout "v1.2.3"', "git checkout -b x v1.2.3"):
+        assert checkout_problems(f"```sh\n{how}\n```\n") == [(2, "names v1.2.3: write vX.Y.Z")], f"not found: {how}"
+    for how in ("git checkout main", "git checkout -b v1.2.3-mended main", "git checkout vX.Y.Z -- compose.yaml", "git switch -"):
+        assert checkout_problems(f"```sh\n{how}\npodman compose up -d\n```\n") == [], f"wrongly found: {how}"
     for how in ("git switch --detach vX.Y.Z", "git checkout -q tags/vX.Y.Z", "git fetch --tags && git checkout vX.Y.Z"):
         for fence in ("```sh\n{}\n```", "```bash\n{}\n```", "```\n{}\n```", "1. Step:\n\n   ```sh\n   {}\n   ```"):
             assert len(checkout_problems(fence.format(how + "\npodman compose up -d --wait api"))) == 1, f"not found: {how} in {fence!r}"

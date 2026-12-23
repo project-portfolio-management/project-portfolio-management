@@ -9,6 +9,11 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Fixed — a key result stored the wrong way can be edited (AU-178) (2026-12-23)
+
+- `PUT /api/key-results/{pid}` judges the target only when it changes. A key result that was stored with a target on the wrong side of its start, before there was a rule, could not even be given another title (`422`).
+- Not done: such a key result stays unmeasurable (`wrong_way`) until its target is put right.
+
 ### Added — the upgrade guide warns of two changes in this release (AU-175, AU-178) (2026-12-23)
 
 - [`operations/upgrade-and-migration.md`](../operations/upgrade-and-migration.md) says that `SCHEDULED_RETENTION_APPLY=on` now deletes, how to see beforehand what would go, how to keep the dry run, and that an unknown word stops

@@ -35,7 +35,7 @@ async fn read(request: &axum_test::TestServer, path: &str) -> Value {
 #[ignore = "requires PostgreSQL (DB_URL); run with `cargo test -- --ignored`"]
 async fn a_key_result_runs_the_way_it_says() {
     super::isolate_search_index();
-    request::<App, _, _>(|request, _ctx| async move {
+    request::<App, _, _>(|request, ctx| async move {
         let objective = make(
             &request,
             "/api/objectives",
@@ -67,6 +67,21 @@ async fn a_key_result_runs_the_way_it_says() {
                 .status_code()
         };
         assert_eq!(edit(150).await, StatusCode::UNPROCESSABLE_ENTITY);
+        assert_eq!(edit(10).await, StatusCode::OK);
+
+        // One stored the wrong way before the rule: what does not touch the target can be edited, and the target put right.
+        sqlx::query("UPDATE key_results SET target_value = 200 WHERE pid = $1::uuid")
+            .bind(&kr)
+            .execute(project_portfolio_management::db::pool(&ctx))
+            .await
+            .unwrap();
+        let renamed = request
+            .put(&format!("/api/key-results/{kr}"))
+            .json(&json!({ "title": "Fewer defects", "target_value": 200 }))
+            .await;
+        assert_eq!(renamed.status_code(), StatusCode::OK, "{}", renamed.text());
+        assert_eq!(renamed.json::<Value>()["title"], "Fewer defects");
+        assert_eq!(edit(300).await, StatusCode::UNPROCESSABLE_ENTITY);
         assert_eq!(edit(10).await, StatusCode::OK);
     })
     .await;

@@ -634,7 +634,10 @@ async fn update_key_result(
     if maintain && b.tolerance.is_none() {
         return Err(unprocessable("a `maintain` key result needs a `tolerance`"));
     }
-    if let Some(direction) = parse_direction(&kr.direction) {
+    // Only a new target is judged: one stored the wrong way before the rule can still have its title or date changed.
+    if b.target_value != kr.target_value
+        && let Some(direction) = parse_direction(&kr.direction)
+    {
         way_checked(direction, kr.start_value, b.target_value)?;
     }
     let was = serde_json::json!({ "title": kr.title, "target_value": kr.target_value,

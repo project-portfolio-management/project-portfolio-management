@@ -602,7 +602,8 @@ matcher payload (§5.6); every mutation audits and emits its event
   `start_value` is captured once and never recomputed. Check-in
   confidence is recorded and **never blended into the score**. The target
   of an `increase` is above its start and that of a `decrease` below it
-  (`422`); one stored otherwise is unmeasurable, `wrong_way` (AU-178). Alignment
+  (`422`); one stored otherwise is unmeasurable, `wrong_way` (AU-178), and
+  can still be edited: a target is judged only when it changes. Alignment
   rolls up through `parent_ref`; there is no second OKR hierarchy.
   Currency-valued key results compare within one currency only.
 - **FR-28 Time tracking.** CRUD time entries against a plan and

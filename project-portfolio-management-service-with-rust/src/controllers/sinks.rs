@@ -535,6 +535,9 @@ async fn delete_sink(
     format::empty_json()
 }
 
+/// The most deliveries one answer lists.
+const DELIVERIES_LISTED: usize = 50;
+
 /// `GET /api/me/notification-sinks/{pid}/deliveries` — the recent deliveries of
 /// one of the caller's own sinks, with attempts and the last error.
 #[debug_handler]
@@ -545,13 +548,15 @@ async fn sink_log(
 ) -> Result<Response> {
     let sub = user_id(&claims.sub)?;
     let sink = own_sink(&ctx, &sub, &pid).await?;
-    let rows: Vec<sink_deliveries::Model> = sqlx::query_as(
-        "SELECT * FROM sink_deliveries WHERE sink_pid = $1 ORDER BY id DESC LIMIT 50",
+    let mut rows: Vec<sink_deliveries::Model> = sqlx::query_as(
+        "SELECT * FROM sink_deliveries WHERE sink_pid = $1 ORDER BY id DESC LIMIT $2",
     )
     .bind(sink.pid)
+    .bind(super::one_more(DELIVERIES_LISTED))
     .fetch_all(crate::db::pool(&ctx))
     .await?;
-    format::json(
+    let truncated = super::cut(&mut rows, DELIVERIES_LISTED);
+    let listed = format::json(
         rows.iter()
             .map(|d| {
                 serde_json::json!({ "notification_pid": d.notification_pid, "status": d.status,
@@ -559,7 +564,8 @@ async fn sink_log(
                     "next_attempt_at": d.next_attempt_at, "delivered_at": d.delivered_at })
             })
             .collect::<Vec<_>>(),
-    )
+    )?;
+    Ok(super::say_cut(listed, truncated))
 }
 
 /// `POST /api/notification-sinks/dispatch` — send what is due now. Admin only

@@ -14,7 +14,7 @@ use uuid::Uuid;
 use crate::models::_entities::{budget_lines, components, milestones, risks, tasks, time_entries};
 
 /// Rows embedded per sub-resource.
-const CAP: i64 = 200;
+const CAP: usize = 200;
 
 /// Includable names, and the module each belongs to.
 pub const INCLUDABLE: &[(&str, &str)] = &[
@@ -52,20 +52,36 @@ pub fn parse(raw: &str) -> std::result::Result<Vec<&'static str>, String> {
     Ok(out)
 }
 
-/// A plan's live rows of one kind, as JSON. `sql` takes the plan as `$1` and the cap as `$2`.
-async fn live<T>(ctx: &AppContext, sql: &'static str, plan_pid: Uuid) -> Result<serde_json::Value>
+/// A plan's live rows of one kind, as JSON, and whether there are more than are given. `sql` takes the plan as `$1` and the
+/// cap as `$2`.
+async fn live<T>(
+    ctx: &AppContext,
+    sql: &'static str,
+    plan_pid: Uuid,
+) -> Result<(serde_json::Value, bool)>
 where
     T: for<'r> sqlx::FromRow<'r, sqlx::postgres::PgRow> + serde::Serialize + Send + Unpin,
 {
-    let rows: Vec<T> = sqlx::query_as(sql)
+    let mut rows: Vec<T> = sqlx::query_as(sql)
         .bind(plan_pid)
-        .bind(CAP)
+        .bind(super::one_more(CAP))
         .fetch_all(crate::db::pool(ctx))
         .await?;
-    Ok(serde_json::json!(rows))
+    let more = super::cut(&mut rows, CAP);
+    Ok((serde_json::json!(rows), more))
 }
 
-/// Build the `included` map and the `omitted` list for `names`.
+/// What a read with `include` adds to the plan.
+pub struct Included {
+    /// The rows of each name, at most 200 each.
+    pub included: serde_json::Map<String, serde_json::Value>,
+    /// The names left out, each with its reason.
+    pub omitted: Vec<serde_json::Value>,
+    /// The names that have more rows than are given (AU-132).
+    pub truncated: Vec<&'static str>,
+}
+
+/// Build the [`Included`] of `names`.
 ///
 /// # Errors
 ///
@@ -75,12 +91,10 @@ pub async fn build(
     plan_pid: Uuid,
     names: &[&'static str],
     masked: bool,
-) -> Result<(
-    serde_json::Map<String, serde_json::Value>,
-    Vec<serde_json::Value>,
-)> {
+) -> Result<Included> {
     let mut included = serde_json::Map::new();
     let mut omitted = Vec::new();
+    let mut truncated = Vec::new();
     let (modules, _) = super::modules::modules_in_force(ctx, plan_pid).await?;
     for name in names {
         if masked {
@@ -95,7 +109,7 @@ pub async fn build(
             omitted.push(serde_json::json!({ "name": name, "reason": "module_disabled" }));
             continue;
         }
-        let value = match *name {
+        let (value, more) = match *name {
             "milestones" => {
                 live::<milestones::Model>(
                     ctx,
@@ -153,8 +167,15 @@ pub async fn build(
             _ => continue,
         };
         included.insert((*name).to_string(), value);
+        if more {
+            truncated.push(*name);
+        }
     }
-    Ok((included, omitted))
+    Ok(Included {
+        included,
+        omitted,
+        truncated,
+    })
 }
 
 #[cfg(test)]

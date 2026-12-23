@@ -293,7 +293,30 @@ pub(crate) struct ListParams {
     open: Option<bool>,
 }
 
-/// `GET /api/plans/{pid}/change-requests`.
+/// The most change requests of one plan that one answer lists.
+const LISTED: usize = 1000;
+/// The most change requests of all plans that one answer lists.
+const LISTED_ACROSS_PLANS: usize = 500;
+
+/// What `select` reads of a plan's change requests, narrowed as `q` asks.
+fn narrowed(
+    select: &'static str,
+    plan: Uuid,
+    q: &ListParams,
+) -> sqlx::QueryBuilder<sqlx::Postgres> {
+    let mut find = sqlx::QueryBuilder::new(select);
+    find.push(" FROM change_requests WHERE deleted_at IS NULL AND plan_pid = ")
+        .push_bind(plan);
+    if let Some(s) = &q.status {
+        find.push(" AND status = ").push_bind(s.as_str());
+    }
+    if q.open == Some(true) {
+        find.push(" AND status IN ('draft', 'submitted', 'under_review', 'approved')");
+    }
+    find
+}
+
+/// `GET /api/plans/{pid}/change-requests`. `total` counts all that match, listed or not.
 #[debug_handler]
 async fn list(
     State(ctx): State<AppContext>,
@@ -310,25 +333,27 @@ async fn list(
             rules::STATUSES
         )));
     }
-    let mut find = sqlx::QueryBuilder::new(
-        "SELECT * FROM change_requests WHERE deleted_at IS NULL AND plan_pid = ",
-    );
-    find.push_bind(plan.pid);
-    if let Some(s) = &q.status {
-        find.push(" AND status = ").push_bind(s.as_str());
-    }
-    if q.open == Some(true) {
-        find.push(" AND status IN ('draft', 'submitted', 'under_review', 'approved')");
-    }
-    find.push(" ORDER BY id DESC LIMIT 1000");
-    let rows: Vec<change_requests::Model> = find
+    let mut find = narrowed("SELECT *", plan.pid, &q);
+    find.push(" ORDER BY id DESC LIMIT ")
+        .push_bind(super::one_more(LISTED));
+    let mut rows: Vec<change_requests::Model> = find
         .build_query_as()
         .fetch_all(crate::db::pool(&ctx))
         .await?;
+    let truncated = super::cut(&mut rows, LISTED);
+    let total = if truncated {
+        narrowed("SELECT count(*)", plan.pid, &q)
+            .build_query_scalar::<i64>()
+            .fetch_one(crate::db::pool(&ctx))
+            .await?
+    } else {
+        i64::try_from(rows.len()).unwrap_or(i64::MAX)
+    };
     format::json(serde_json::json!({
         "plan_pid": plan.pid,
         "change_requests": rows.iter().map(|c| view(c, None)).collect::<Vec<_>>(),
-        "total": rows.len(),
+        "total": total,
+        "truncated": truncated,
     }))
 }
 
@@ -865,8 +890,9 @@ async fn portfolio(
             && (q.open != Some(true) || rules::is_open(&r.status))
     });
     rows.reverse();
-    rows.truncate(500);
+    let truncated = super::cut(&mut rows, LISTED_ACROSS_PLANS);
     format::json(serde_json::json!({
+        "truncated": truncated,
         "change_requests": rows.iter().map(|c| view(c, None)).collect::<Vec<_>>(),
         "summary": { "by_status": by_status, "awaiting_decision": awaiting, "oldest_open": oldest_open },
         "as_of": today,

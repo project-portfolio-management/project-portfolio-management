@@ -71,7 +71,7 @@ async fn classes_for(
 const MAX_TASKS: i64 = 1000;
 
 /// Per-task transition cap, for the same reason.
-const MAX_TRANSITIONS: u64 = 5000;
+const MAX_TRANSITIONS: usize = 5000;
 
 /// The flow-analysis window default (spec §9).
 const DEFAULT_WINDOW_DAYS: i64 = 90;
@@ -226,18 +226,20 @@ pub(crate) fn analyze_board(
         .collect()
 }
 
-/// One task's transitions, oldest first, capped at [`MAX_TRANSITIONS`].
+/// One task's transitions, oldest first, capped at [`MAX_TRANSITIONS`], and whether there are more.
 async fn task_transitions_of(
     ctx: &AppContext,
     task_pid: Uuid,
-) -> Result<Vec<task_transitions::Model>> {
-    Ok(sqlx::query_as(
-        r#"SELECT * FROM task_transitions WHERE task_pid = $1 ORDER BY "at" LIMIT $2"#,
+) -> Result<(Vec<task_transitions::Model>, bool)> {
+    let mut rows = sqlx::query_as(
+        r#"SELECT * FROM task_transitions WHERE task_pid = $1 ORDER BY "at", id LIMIT $2"#,
     )
     .bind(task_pid)
-    .bind(i64::try_from(MAX_TRANSITIONS).unwrap_or(i64::MAX))
+    .bind(super::one_more(MAX_TRANSITIONS))
     .fetch_all(crate::db::pool(ctx))
-    .await?)
+    .await?;
+    let truncated = super::cut(&mut rows, MAX_TRANSITIONS);
+    Ok((rows, truncated))
 }
 
 /// The classification map, echoed on every response so a figure can
@@ -265,12 +267,13 @@ async fn list_transitions(
 ) -> Result<Response> {
     let item = super::governance::find_item(&ctx, &pid).await?;
     let task = find_task(&ctx, item.pid, &t_pid).await?;
-    let rows = task_transitions_of(&ctx, task.pid).await?;
+    let (rows, truncated) = task_transitions_of(&ctx, task.pid).await?;
     format::json(serde_json::json!({
         "task": task_ref(&task),
         "note": "append-only; there is no edit or delete. `backfilled` marks a \
                  transition synthesized by the migration rather than observed",
         "transitions": rows,
+        "truncated": truncated,
     }))
 }
 
@@ -284,7 +287,7 @@ async fn task_time_analysis(
     let now = crate::datetime::Timestamp::now();
     let item = super::governance::find_item(&ctx, &pid).await?;
     let task = find_task(&ctx, item.pid, &t_pid).await?;
-    let rows = task_transitions_of(&ctx, task.pid).await?;
+    let (rows, truncated) = task_transitions_of(&ctx, task.pid).await?;
     let transitions: Vec<tba::Transition> = rows.iter().map(tba::to_transition).collect();
     let classes = classes_for(&ctx, item.pid).await;
     tba::check_times(&transitions, clock_of(&task), now.timestamp_millis())
@@ -306,6 +309,8 @@ async fn task_time_analysis(
                  work over cycle time; by_status and by_category partition the \
                  lead time, so nothing is lost.",
         "classification": classes_note(&classes),
+        // The figures are of the log as it was read.
+        "truncated": truncated,
         "analysis": analysis,
     }))
 }

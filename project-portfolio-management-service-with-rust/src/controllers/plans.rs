@@ -519,11 +519,12 @@ async fn get_one(
             ErrorDetail::new("validation", m),
         )
     })?;
-    let (included, omitted) = super::includes::build(&ctx, model.pid, &names, masked).await?;
+    let found = super::includes::build(&ctx, model.pid, &names, masked).await?;
     format::json(serde_json::json!({
         "plan": body,
-        "included": included,
-        "omitted": omitted,
+        "included": found.included,
+        "omitted": found.omitted,
+        "truncated": found.truncated,
     }))
 }
 

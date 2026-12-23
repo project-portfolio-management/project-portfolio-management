@@ -29,6 +29,9 @@ use crate::models::_entities::{
 };
 use crate::models::audit_logs::Model as AuditModel;
 
+/// The most snapshots one answer lists, the newest first.
+const SNAPSHOTS_LISTED: usize = 50;
+
 /// Wraps a JSON (de)serialisation failure as an internal error.
 fn json_err(e: &serde_json::Error) -> Error {
     Error::string(&e.to_string())
@@ -268,7 +271,7 @@ async fn manage(
     .await?;
     let history: Vec<Value> = snaps
         .iter()
-        .take(50)
+        .take(SNAPSHOTS_LISTED)
         .map(|s| {
             let d: Value = serde_json::from_str(&s.document).unwrap_or_default();
             let zones: BTreeMap<String, Value> = d["readings"]
@@ -309,7 +312,7 @@ async fn manage(
             "owner": a.owner_ref.as_deref().map(|o| label[o].clone()),
             "owner_ref": a.owner_ref.as_deref().filter(|o| super::availability::may_manage_person(&caller, o)),
         })).collect::<Vec<_>>(),
-        "snapshots": history,
+        "snapshots": history, "snapshots_truncated": snaps.len() > SNAPSHOTS_LISTED,
         "note": "Buffer consumed is the forecast slip of the chain's end over the buffer: the live schedule (every task at its aggressive figure, levelled for people's time) less the planned finish, in business days of the plan's calendar. Chain completed is the share of the chain's planned days whose tasks are done. Overruns only show when someone records them (a duration, a start date or an aggressive figure). Below the lower line is green and a point on a line takes the kinder zone; recovery (below 0) and overrun (above 100) keep their true figure. The service reports; a person decides what to do, and records it as a recovery action.",
     }))
 }

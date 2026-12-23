@@ -117,8 +117,11 @@ pub(crate) async fn check_parent(
         .map_err(|m| unprocessable(&m))
 }
 
-/// Every live descendant of `root` within the plan, bounded.
-fn descendants(all: &[tasks::Model], root: Uuid) -> Vec<&tasks::Model> {
+/// The most descendants one roll-up reads.
+const DESCENDANTS: usize = 1_000;
+
+/// The live descendants of `root` within the plan, at most [`DESCENDANTS`], and whether there are more.
+fn descendants(all: &[tasks::Model], root: Uuid) -> (Vec<&tasks::Model>, bool) {
     let mut out: Vec<&tasks::Model> = Vec::new();
     let mut frontier = vec![root];
     while let Some(n) = frontier.pop() {
@@ -126,14 +129,14 @@ fn descendants(all: &[tasks::Model], root: Uuid) -> Vec<&tasks::Model> {
             if out.iter().any(|o| o.pid == t.pid) {
                 continue;
             }
+            if out.len() == DESCENDANTS {
+                return (out, true);
+            }
             out.push(t);
             frontier.push(t.pid);
-            if out.len() >= 1_000 {
-                return out;
-            }
         }
     }
-    out
+    (out, false)
 }
 
 /// `GET /api/plans/{pid}/tasks/{t_pid}/rollup` — the parent's derived view.
@@ -148,7 +151,7 @@ async fn rollup(
     if !all.iter().any(|t| t.pid == t_pid) {
         return Err(Error::NotFound);
     }
-    let kids = descendants(&all, t_pid);
+    let (kids, truncated) = descendants(&all, t_pid);
     let mut pids: Vec<Uuid> = kids.iter().map(|t| t.pid).collect();
     pids.push(t_pid);
     let spent: Vec<(Option<Uuid>, i64)> = sqlx::query_as(
@@ -177,6 +180,8 @@ async fn rollup(
     format::json(serde_json::json!({
         "task_pid": t_pid,
         "rollup": rules::rollup(&facts, minutes_of(t_pid)),
+        // The figures are of the subtasks that were read.
+        "truncated": truncated,
     }))
 }
 

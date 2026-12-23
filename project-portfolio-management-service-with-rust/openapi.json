@@ -3824,6 +3824,10 @@
             },
             "type": "array"
           },
+          "peer_demand_withdrawals_truncated": {
+            "description": "Beside peer_demand_withdrawals: there were more figures than the 2,400 that one unlink withdraws.",
+            "type": "boolean"
+          },
           "peer_pool_ref": {
             "description": "The workforce service's id for the same pool; null when not linked.",
             "format": "uuid",
@@ -4642,7 +4646,7 @@
     },
     "/api/approvals": {
       "get": {
-        "description": "Without subject_kind and subject_pid it lists requests where the caller is the approver or the requester (narrow with mine=approver|requester); with them it lists that subject's requests, subject to the read check. Capped at 500, newest first. An open request whose record or plan was deleted is left out.",
+        "description": "Without subject_kind and subject_pid it lists requests where the caller is the approver or the requester (narrow with mine=approver|requester); with them it lists that subject's requests, subject to the read check. At most 500, newest first; the header x-list-truncated: true says that there are more. An open request whose record or plan was deleted is left out.",
         "parameters": [
           {
             "description": "approver or requester",
@@ -5588,7 +5592,7 @@
             "description": "Not modified"
           }
         },
-        "summary": "Money-moving decisions: scenario commits, tranche releases, approved proposals (newest first, cap 100)",
+        "summary": "Money-moving decisions: scenario commits, tranche releases, approved proposals (newest first, at most 100; truncated says that there are more)",
         "tags": [
           "oversight"
         ]
@@ -5690,11 +5694,11 @@
     },
     "/api/break-glass": {
       "get": {
-        "description": "Newest first, at most 500, each with live (true while in force). A grant is never deleted.",
+        "description": "Newest first, at most 500, each with live (true while in force); truncated says that there are more. A grant is never deleted.",
         "parameters": [],
         "responses": {
           "200": {
-            "description": "grants, live"
+            "description": "grants, live, truncated"
           },
           "401": {
             "description": "Not signed in"
@@ -6460,7 +6464,7 @@
     },
     "/api/change-requests": {
       "get": {
-        "description": "Newest first, at most 500; ?status and ?open=true filter. summary counts every change request you can see by status, how many await a decision, and the oldest open one. Plans you cannot read are left out. This is what the monthly director pack reads.",
+        "description": "Newest first, at most 500 (truncated says that there are more); ?status and ?open=true filter. summary counts every change request you can see by status, how many await a decision, and the oldest open one. Plans you cannot read are left out. This is what the monthly director pack reads.",
         "parameters": [
           {
             "description": "draft, submitted, under_review, approved, rejected, implemented or withdrawn",
@@ -6490,7 +6494,7 @@
                 }
               }
             },
-            "description": "change_requests, summary, as_of, note"
+            "description": "change_requests, summary, truncated, as_of, note"
           },
           "422": {
             "description": "Unknown status"
@@ -7810,7 +7814,7 @@
     },
     "/api/dependencies": {
       "get": {
-        "description": "An edge is shown in full only when the caller can read BOTH ends (for a plan, a task of it, and for a guest a granted plan); otherwise it is an opaque {pid, restricted: true, label: 'external dependency (restricted)'} with no predecessor, successor, kind or lag. Capped at 500.",
+        "description": "An edge is shown in full only when the caller can read BOTH ends (for a plan, a task of it, and for a guest a granted plan); otherwise it is an opaque {pid, restricted: true, label: 'external dependency (restricted)'} with no predecessor, successor, kind or lag. At most 500; the header x-list-truncated: true says that there are more.",
         "parameters": [
           {
             "description": "a plan or task pid",
@@ -8052,7 +8056,7 @@
             "description": "Not modified"
           }
         },
-        "summary": "Release register: ingested deploy events, newest first (cap 200)",
+        "summary": "Release register: ingested deploy events, newest first (at most 200; truncated says that there are more)",
         "tags": [
           "devops"
         ]
@@ -9456,7 +9460,7 @@
     },
     "/api/feeds/calendar.ics": {
       "get": {
-        "description": "Authenticated by the token alone (this path is exempt from the bearer guard). Scope is the owner's own work: open tasks assigned to them with a due date, plus the open milestones and sprint dates of the plans those tasks sit in. RFC 5545: CRLF line ends, lines folded at 75 octets, all-day events with the exclusive next-day end, and stable UIDs (task-, milestone-, sprint-start- and sprint-end- plus the pid) so a calendar app updates an item instead of duplicating it. A token that is unknown, malformed or revoked is 401.",
+        "description": "Authenticated by the token alone (this path is exempt from the bearer guard). Scope is the owner's own work: open tasks assigned to them with a due date, plus the open milestones and sprint dates of the plans those tasks sit in. RFC 5545: CRLF line ends, lines folded at 75 octets, all-day events with the exclusive next-day end, and stable UIDs (task-, milestone-, sprint-start- and sprint-end- plus the pid) so a calendar app updates an item instead of duplicating it. At most 2,000 tasks and 500 planned slots; the header x-list-truncated: true says that there are more. A token that is unknown, malformed or revoked is 401.",
         "parameters": [
           {
             "description": "A feed token from POST /api/me/feed-token",
@@ -10070,7 +10074,7 @@
     },
     "/api/ideas": {
       "get": {
-        "description": "`GET /api/ideas` — list ideas of one status, most-voted first, capped at 200. Read-only and not audited.",
+        "description": "`GET /api/ideas` — list ideas of one status, most-voted first, at most 200; the header `x-list-truncated: true` says that there are more. Read-only and not audited.",
         "parameters": [
           {
             "description": "Page size, 1 to 500 (500 when absent); outside that a 422",
@@ -10104,7 +10108,7 @@
             }
           }
         },
-        "summary": "`GET /api/ideas` — list ideas of one status, most-voted first, capped at 200",
+        "summary": "`GET /api/ideas` — list ideas of one status, most-voted first, at most 200; the header `x-list-truncated: true` says that there are more",
         "tags": [
           "strategy"
         ]
@@ -11539,7 +11543,7 @@
     },
     "/api/me/inbox": {
       "get": {
-        "description": "A kind set to daily collapses into one line per (subject, local day in tz) that lists every notification it stands for in pids; nothing is dropped or delayed. unread_count counts individual notifications, not lines.",
+        "description": "A kind set to daily collapses into one line per (subject, local day in tz) that lists every notification it stands for in pids; nothing is dropped or delayed. unread_count counts individual notifications, not lines. The newest 500 are read; truncated says that there are older ones.",
         "parameters": [
           {
             "description": "An IANA zone such as Asia/Kolkata, America/Sao_Paulo or Africa/Lagos. Fixed offsets and abbreviations are refused: they cannot follow daylight saving.",
@@ -11560,7 +11564,7 @@
         ],
         "responses": {
           "200": {
-            "description": "tz, items, unread_count"
+            "description": "tz, items, unread_count, truncated"
           },
           "401": {
             "description": "Missing or invalid bearer token"
@@ -11906,7 +11910,7 @@
     },
     "/api/me/notification-sinks/{pid}/deliveries": {
       "get": {
-        "description": "Status (pending, sent, failed, skipped), the number of attempts, the last error, and when the next attempt is due, for the newest fifty.",
+        "description": "Status (pending, sent, failed, skipped), the number of attempts, the last error, and when the next attempt is due, for the newest fifty; the header x-list-truncated: true says that there are more.",
         "parameters": [
           {
             "in": "path",
@@ -11963,7 +11967,7 @@
     },
     "/api/me/plan": {
       "get": {
-        "description": "day is a calendar date and tz an IANA zone (fixed offsets are refused). The window is built from local midnights, so it is 23 or 25 hours across a daylight-saving change. Each slot carries its UTC instants and the same instants rendered in tz. clashes lists groups of overlapping slots (transitively; back-to-back is not a clash). due_on_day lists the caller's open tasks due that day, i.e. what the day still owes. A slot on a task the caller can no longer read is omitted and counted.",
+        "description": "day is a calendar date and tz an IANA zone (fixed offsets are refused). The window is built from local midnights, so it is 23 or 25 hours across a daylight-saving change. Each slot carries its UTC instants and the same instants rendered in tz. clashes lists groups of overlapping slots (transitively; back-to-back is not a clash). due_on_day lists the caller's open tasks due that day, i.e. what the day still owes. A slot on a task the caller can no longer read is omitted and counted. At most 500 slots of the day are read; truncated says that there are more.",
         "parameters": [
           {
             "description": "YYYY-MM-DD",
@@ -11986,7 +11990,7 @@
         ],
         "responses": {
           "200": {
-            "description": "day, tz, window, slots, clashes, due_on_day, omitted_unreadable"
+            "description": "day, tz, window, slots, clashes, due_on_day, omitted_unreadable, truncated"
           },
           "401": {
             "description": "Missing or invalid bearer token"
@@ -12167,11 +12171,11 @@
     },
     "/api/me/watching": {
       "get": {
-        "description": "Private to the caller; capped at 500 entries.",
+        "description": "Private to the caller. At most 500 entries; truncated says that there are more.",
         "parameters": [],
         "responses": {
           "200": {
-            "description": "{ count, items }"
+            "description": "{ count, items, truncated }"
           },
           "401": {
             "description": "Missing or invalid bearer token"
@@ -13977,7 +13981,7 @@
     },
     "/api/plans/bulk-jobs": {
       "get": {
-        "description": "Filter by kind and status. An admin sees every job; anyone else only their own. Capped at 200.",
+        "description": "Filter by kind and status. An admin sees every job; anyone else only their own. At most 200; the header x-list-truncated: true says that there are more.",
         "parameters": [
           {
             "description": "import or export",
@@ -14037,11 +14041,11 @@
     },
     "/api/plans/bulk-jobs/sweep": {
       "post": {
-        "description": "Admin only. Deletes the files of artifacts past their expiry (the rows remain as tombstones) and re-queues running jobs untouched for ten minutes; a job that starts again skips the rows it has recorded, so a re-run writes no row twice. Also deletes the row records of jobs that finished longer ago than the artifact expiry.",
+        "description": "Admin only. Deletes the files of artifacts past their expiry (the rows remain as tombstones) and re-queues running jobs untouched for ten minutes; a job that starts again skips the rows it has recorded, so a re-run writes no row twice. Also deletes the row records of jobs that finished longer ago than the artifact expiry. One sweep takes at most 1,000 files; artifacts_capped says that more are left for the next.",
         "parameters": [],
         "responses": {
           "200": {
-            "description": "artifacts_deleted, artifacts_kept (files that could not be removed, left for the next sweep), jobs_requeued, jobs_redispatched, job_rows_deleted"
+            "description": "artifacts_deleted, artifacts_kept (files that could not be removed, left for the next sweep), artifacts_capped, jobs_requeued, jobs_redispatched, job_rows_deleted"
           },
           "403": {
             "description": "Not an admin"
@@ -14120,6 +14124,7 @@
     },
     "/api/plans/check-duplicates": {
       "post": {
+        "description": "The search index names the plans that are nearest to the query, and the nearest 200 that the caller may read are scored.",
         "requestBody": {
           "content": {
             "application/json": {
@@ -14189,7 +14194,7 @@
             }
           }
         },
-        "summary": "Recent events from the in-memory stream",
+        "summary": "The newest 100 events",
         "tags": [
           "audit"
         ]
@@ -14551,7 +14556,7 @@
             }
           }
         },
-        "summary": "Recent merge-history records",
+        "summary": "The newest 100 merge-history records",
         "tags": [
           "matching"
         ]
@@ -14559,7 +14564,7 @@
     },
     "/api/plans/review-queue": {
       "get": {
-        "description": "Keyless imported rows that the matcher scores as probable duplicates are held here with their candidate matches, never created or merged automatically. Filter by status (pending by default) and by job.",
+        "description": "Keyless imported rows that the matcher scores as probable duplicates are held here with their candidate matches, never created or merged automatically. Filter by status (pending by default) and by job. At most 500, oldest first; the header x-list-truncated: true says that there are more.",
         "parameters": [
           {
             "description": "pending (default), confirmed or rejected",
@@ -14784,7 +14789,7 @@
         ]
       },
       "get": {
-        "description": "Without include the response is the bare plan, unchanged, with an ETag to send back as If-Match when replacing it. With include (a comma list of milestones, risks, tasks, components, time_entries, budget_lines) the response is { plan, included, omitted }: the same live rows each sub-resource's own route returns (at most 200 each), saving a request apiece. A sub-resource whose module is off for the plan is left out and listed in omitted with reason module_disabled; a masked read pulls nothing operational and lists every requested name as masked. An unknown name is 422 listing the allowed ones.",
+        "description": "Without include the response is the bare plan, unchanged, with an ETag to send back as If-Match when replacing it. With include (a comma list of milestones, risks, tasks, components, time_entries, budget_lines) the response is { plan, included, omitted, truncated }: the same live rows each sub-resource's own route returns (at most 200 each; truncated names those that have more), saving a request apiece. A sub-resource whose module is off for the plan is left out and listed in omitted with reason module_disabled; a masked read pulls nothing operational and lists every requested name as masked. An unknown name is 422 listing the allowed ones.",
         "parameters": [
           {
             "description": "Comma-separated sub-resources to embed",
@@ -14805,7 +14810,7 @@
                 }
               }
             },
-            "description": "Plan, or { plan, included, omitted } with include"
+            "description": "Plan, or { plan, included, omitted, truncated } with include"
           },
           "404": {
             "description": "Not found"
@@ -16401,7 +16406,7 @@
         ],
         "responses": {
           "200": {
-            "description": "state, buffer_plan, lines, readings, alerts, red_without_open_recovery_action, recovery_actions, snapshots; or state no_buffer_plan"
+            "description": "state, buffer_plan, lines, readings, alerts, red_without_open_recovery_action, recovery_actions, snapshots (the newest 50; snapshots_truncated says that there are older ones); or state no_buffer_plan"
           },
           "404": {
             "description": "Unknown plan"
@@ -16869,7 +16874,7 @@
     },
     "/api/plans/{pid}/change-requests": {
       "get": {
-        "description": "Newest first, at most 1000.",
+        "description": "Newest first, at most 1,000; truncated says that there are more, and total counts all that match.",
         "parameters": [
           {
             "in": "path",
@@ -16908,7 +16913,7 @@
                 }
               }
             },
-            "description": "change_requests, total"
+            "description": "change_requests, total, truncated"
           },
           "404": {
             "description": "Unknown plan"
@@ -20169,7 +20174,7 @@
     },
     "/api/plans/{pid}/flow-distribution": {
       "get": {
-        "description": "The fifth Flow Framework metric, and the only one not already computed under time-based-analysis vocabulary — Flow Time, Velocity, Efficiency and Load are served by /api/plans/{pid}/time-analysis and /flow, and are deliberately not republished here under Flow-Framework names. Work with no declared type is reported as unclassified and counted separately, never folded into feature, because absorbing it would flatter the share a reader is most likely to act on. An intended mix is reported against only when a deployment declares one: absent that, the mix is reported without judgement, since an unlabelled target is how a measurement becomes a quota.",
+        "description": "The fifth Flow Framework metric, and the only one not already computed under time-based-analysis vocabulary — Flow Time, Velocity, Efficiency and Load are served by /api/plans/{pid}/time-analysis and /flow, and are deliberately not republished here under Flow-Framework names. Work with no declared type is reported as unclassified and counted separately, never folded into feature, because absorbing it would flatter the share a reader is most likely to act on. An intended mix is reported against only when a deployment declares one: absent that, the mix is reported without judgement, since an unlabelled target is how a measurement becomes a quota. The latest 5,000 tasks done in the window and as many closed risks are read of each plan; truncated says that there is more, or that a rollup left plans out.",
         "parameters": [
           {
             "in": "path",
@@ -24099,7 +24104,7 @@
     },
     "/api/plans/{pid}/performance": {
       "get": {
-        "description": "SPI and CPI need a phased budget baseline this service does not yet hold, so they are reported as unmeasured with the reason — rather than omitted (which would look like nothing to say) or defaulted to 1.0 (which would say 'exactly on plan').",
+        "description": "SPI and CPI need a phased budget baseline this service does not yet hold, so they are reported as unmeasured with the reason — rather than omitted (which would look like nothing to say) or defaulted to 1.0 (which would say 'exactly on plan'). The newest 5,000 survey answers are read; stakeholder.truncated says that there are more.",
         "parameters": [
           {
             "in": "path",
@@ -24545,7 +24550,7 @@
     },
     "/api/plans/{pid}/references": {
       "get": {
-        "description": "`GET /api/plans/{pid}/references?kind=&pid=`: the meetings and the lessons that point at one record of the plan. The plan guard runs first (a plan the caller cannot read is a `404`), then the target must be a live record of this plan, else it answers as one that does not exist; only then are references read, and `count` is the length of what is listed (at most 100 meetings and 100 lessons).",
+        "description": "`GET /api/plans/{pid}/references?kind=&pid=`: the meetings and the lessons that point at one record of the plan. The plan guard runs first (a plan the caller cannot read is a `404`), then the target must be a live record of this plan, else it answers as one that does not exist; only then are references read, and `count` is the length of what is listed (at most 100 meetings and 100 lessons; `truncated` says that there are more).",
         "parameters": [
           {
             "in": "path",
@@ -27300,7 +27305,7 @@
     },
     "/api/plans/{pid}/schedule-risk": {
       "get": {
-        "description": "Each iteration draws a whole-business-day duration for every task from its optimistic / likely (duration_days) / pessimistic estimate (triangular, or PERT), lets each register risk with a task, an impact and a probability strike with that probability, and re-runs the critical-path analysis. Reports the finish percentiles (nearest rank), the share of iterations finishing by the deterministic CPM finish (cpm_finish_confidence_bp), a criticality index per task (share of iterations with no float), a sensitivity correlation per task, and a finish histogram. Seeded: the same seed gives the identical result. With no uncertainty every percentile equals the CPM finish. Every assumption is echoed, including that inputs are treated as independent (no correlation). A task with a likely duration but no estimate is simulated at that duration +/- fallback_band_percent (default 20) and marked source=fallback, never treated as certain; a risk missing a probability, task or impact is skipped and named under events.skipped. Iterations are capped (20 000, and iterations x tasks 5 000 000).",
+        "description": "Each iteration draws a whole-business-day duration for every task from its optimistic / likely (duration_days) / pessimistic estimate (triangular, or PERT), lets each register risk with a task, an impact and a probability strike with that probability, and re-runs the critical-path analysis. Reports the finish percentiles (nearest rank), the share of iterations finishing by the deterministic CPM finish (cpm_finish_confidence_bp), a criticality index per task (share of iterations with no float), a sensitivity correlation per task, and a finish histogram (the earliest 400 dates; histogram_truncated says that there are later ones). Seeded: the same seed gives the identical result. With no uncertainty every percentile equals the CPM finish. Every assumption is echoed, including that inputs are treated as independent (no correlation). A task with a likely duration but no estimate is simulated at that duration +/- fallback_band_percent (default 20) and marked source=fallback, never treated as certain; a risk missing a probability, task or impact is skipped and named under events.skipped. Iterations are capped (20 000, and iterations x tasks 5 000 000).",
         "parameters": [
           {
             "in": "path",
@@ -27350,7 +27355,7 @@
         ],
         "responses": {
           "200": {
-            "description": "assumptions, percentiles, histogram, tasks, events, unscheduled"
+            "description": "assumptions, percentiles, histogram, histogram_truncated, tasks, events, unscheduled"
           },
           "404": {
             "description": "Unknown plan"
@@ -28390,7 +28395,7 @@
         ]
       },
       "get": {
-        "description": "Without include the answer is the bare task, as the list shows it. ?include=children,relations,transitions,raci,time_entries answers {task, included, omitted} instead, each set being the live rows its own route would return (capped at 200). A sub-resource whose module is off for the plan is omitted (reason module_disabled); transitions, raci and time_entries name people, so they are omitted for a caller who may not manage people (reason masked); an omitted name is listed, never silently missing. An unknown name is a 422 listing the allowed ones. A task of another plan, or a deleted one, is 404.",
+        "description": "Without include the answer is the bare task, as the list shows it. ?include=children,relations,transitions,raci,time_entries answers {task, included, omitted, truncated} instead, each set being the live rows its own route would return (at most 200; truncated names those that have more). A sub-resource whose module is off for the plan is omitted (reason module_disabled); transitions, raci and time_entries name people, so they are omitted for a caller who may not manage people (reason masked); an omitted name is listed, never silently missing. An unknown name is a 422 listing the allowed ones. A task of another plan, or a deleted one, is 404.",
         "parameters": [
           {
             "description": "comma-separated: children, relations, transitions, raci, time_entries",
@@ -28404,7 +28409,7 @@
         ],
         "responses": {
           "200": {
-            "description": "The task, or {task, included, omitted}"
+            "description": "The task, or {task, included, omitted, truncated}"
           },
           "404": {
             "description": "Unknown plan or task"
@@ -29439,7 +29444,7 @@
     },
     "/api/plans/{pid}/tasks/{t_pid}/rollup": {
       "get": {
-        "description": "Derived on read, never stored, so it cannot drift: due is the latest descendant due date; estimate is the sum of descendants' story points; progress is estimate-weighted (basis points) over the descendants that have an estimate, which are the only ones weighed; those without an estimate are named in excluded_unestimated and never counted as zero; spent is recorded minutes across the parent and its descendants. A figure that cannot be derived is null with a reason (no_children, no_estimates, no_dated_children), never zero. Parents are set with parent_task_pid on task create or update: same plan, no cycle, at most ten deep.",
+        "description": "Derived on read, never stored, so it cannot drift: due is the latest descendant due date; estimate is the sum of descendants' story points; progress is estimate-weighted (basis points) over the descendants that have an estimate, which are the only ones weighed; those without an estimate are named in excluded_unestimated and never counted as zero; spent is recorded minutes across the parent and its descendants. A figure that cannot be derived is null with a reason (no_children, no_estimates, no_dated_children), never zero. At most 1,000 descendants are read; truncated says that there are more. Parents are set with parent_task_pid on task create or update: same plan, no cycle, at most ten deep.",
         "parameters": [
           {
             "in": "path",
@@ -29462,7 +29467,7 @@
         ],
         "responses": {
           "200": {
-            "description": "task_pid, rollup"
+            "description": "task_pid, rollup, truncated"
           },
           "404": {
             "description": "Unknown plan or task"
@@ -29572,7 +29577,7 @@
     },
     "/api/plans/{pid}/tasks/{t_pid}/time-analysis": {
       "get": {
-        "description": "Cycle time is what the team controls (first started → finished); lead time is what the requester waits (created → finished). They are different numbers and the difference is the backlog dwell — quoting the first as delivery time is the commonest misreport in flow measurement, so both are always returned. flow_efficiency is work over cycle time; by_status and by_category partition the lead time, so no time is lost.",
+        "description": "Cycle time is what the team controls (first started → finished); lead time is what the requester waits (created → finished). They are different numbers and the difference is the backlog dwell — quoting the first as delivery time is the commonest misreport in flow measurement, so both are always returned. flow_efficiency is work over cycle time; by_status and by_category partition the lead time, so no time is lost. The oldest 5,000 transitions are read; truncated says that there are more, and then the figures stop short.",
         "parameters": [
           {
             "in": "path",
@@ -29609,7 +29614,7 @@
     },
     "/api/plans/{pid}/tasks/{t_pid}/transitions": {
       "get": {
-        "description": "Read-only: there is no edit or delete route. Correcting history means moving the card, which is itself recorded. `backfilled` marks a transition synthesized by the migration rather than observed.",
+        "description": "Read-only: there is no edit or delete route. Correcting history means moving the card, which is itself recorded. `backfilled` marks a transition synthesized by the migration rather than observed. The oldest 5,000 are given; truncated says that there are more.",
         "parameters": [
           {
             "in": "path",
@@ -30172,7 +30177,7 @@
             "description": "Unknown plan"
           }
         },
-        "summary": "The plan's time entries, newest first (cap 5000)",
+        "summary": "The plan's time entries, newest first (at most 5,000; the header x-list-truncated: true says that there are more)",
         "tags": [
           "effort"
         ]
@@ -30814,7 +30819,7 @@
     },
     "/api/plans/{pid}/value-realization": {
       "get": {
-        "description": "Every figure is derived on read, so recording a value point corrects every number resting on it. Investment is actual cost, not planned — ROI on money not yet spent is a forecast, and this view reports what happened. Only value points with a currency are money; the others are counted in points_not_money and are in no figure. When the value and the cost are not all in one currency, the ROI and both its inputs are null with mixed_currency rather than silently adding pounds to euros. With no value point in money the ROI and realized_minor are null with unrealized; investment_minor is still given. Absent evidence reports null with a reason and sorts last, never 0: a plan with no value points has not failed to deliver — it has not been measured, and those are different findings.",
+        "description": "Every figure is derived on read, so recording a value point corrects every number resting on it. Investment is actual cost, not planned — ROI on money not yet spent is a forecast, and this view reports what happened. Only value points with a currency are money; the others are counted in points_not_money and are in no figure. When the value and the cost are not all in one currency, the ROI and both its inputs are null with mixed_currency rather than silently adding pounds to euros. With no value point in money the ROI and realized_minor are null with unrealized; investment_minor is still given. Absent evidence reports null with a reason and sorts last, never 0: a plan with no value points has not failed to deliver — it has not been measured, and those are different findings. The earliest 5,000 value points are read; truncated says that there are more, and then the figures stop short.",
         "parameters": [
           {
             "in": "path",
@@ -31200,7 +31205,7 @@
     },
     "/api/portfolio-money": {
       "get": {
-        "description": "For the programmes you can read: budget (planned_minor), spend to date (actual_minor) and variance by funding source, class (capex is capital, opex is revenue) and currency, with the existing whole-life forecast per currency; a plan whose latest baseline cannot be totalled is left out of that forecast and counted (plans_with_an_unreadable_baseline). ?fy= is the year the financial year starts in (default: the one containing today); ?combine_classes=true sums capital and revenue, otherwise they are never summed. Currencies are never summed. A line with no funding source is counted and listed under data_quality; a line belongs to the year its period start falls in; a line with no dates is outside every year and counted. The year starts in PROJECT_PORTFOLIO_MANAGEMENT_FINANCIAL_YEAR_START_MONTH (1 to 12; default 1, the calendar year: no country's financial year is assumed).",
+        "description": "For the programmes you can read: budget (planned_minor), spend to date (actual_minor) and variance by funding source, class (capex is capital, opex is revenue) and currency, with the existing whole-life forecast per currency; a plan whose latest baseline cannot be totalled is left out of that forecast and counted (plans_with_an_unreadable_baseline); truncated beside it says that the programme has more plans than are added up (no more are looked for once 2,000 are found). ?fy= is the year the financial year starts in (default: the one containing today); ?combine_classes=true sums capital and revenue, otherwise they are never summed. Currencies are never summed. A line with no funding source is counted and listed under data_quality; a line belongs to the year its period start falls in; a line with no dates is outside every year and counted. The year starts in PROJECT_PORTFOLIO_MANAGEMENT_FINANCIAL_YEAR_START_MONTH (1 to 12; default 1, the calendar year: no country's financial year is assumed).",
         "parameters": [
           {
             "description": "year the financial year starts in",
@@ -31244,7 +31249,7 @@
     },
     "/api/portfolio-pipeline": {
       "get": {
-        "description": "Inputs: the drum (named, or the most overloaded pool; see portfolio-drum), the drum pool's lowest monthly supply in the window as capacity, and the firm allocations of people in the drum pool's roles on plans the caller may read (proposed bookings and plans the caller cannot read are not looked at). Projects are taken in order of first need, then by name; a project is proposed to start later only when those already placed leave no room, to after an earlier project's last drum use plus the capacity buffer (PROJECT_PORTFOLIO_MANAGEMENT_DRUM_BUFFER_DAYS, calendar days, default 7, echoed). Each project says as_planned, staggered, exceeds_drum (it alone asks more than the drum has) or no_slot, with a sentence explaining it. This proposes only; no start date is changed. state no_drum with a reason when there is no drum, and no_capacity when the drum pool has no supply recorded in the window.",
+        "description": "Inputs: the drum (named, or the most overloaded pool; see portfolio-drum), the drum pool's lowest monthly supply in the window as capacity, and the firm allocations of people in the drum pool's roles on plans the caller may read (proposed bookings and plans the caller cannot read are not looked at). Projects are taken in order of first need, then by name; a project is proposed to start later only when those already placed leave no room, to after an earlier project's last drum use plus the capacity buffer (PROJECT_PORTFOLIO_MANAGEMENT_DRUM_BUFFER_DAYS, calendar days, default 7, echoed). Each project says as_planned, staggered, exceeds_drum (it alone asks more than the drum has) or no_slot, with a sentence explaining it (no start within 1,500 days fits, or none of the first 400 possible ones). This proposes only; no start date is changed. state no_drum with a reason when there is no drum, and no_capacity when the drum pool has no supply recorded in the window.",
         "parameters": [
           {
             "description": "YYYY-MM, default this month",
@@ -31888,7 +31893,7 @@
     },
     "/api/proposals": {
       "get": {
-        "description": "`GET /api/proposals` handler: lists non-deleted proposals, newest first, capped at 200 rows. Read-only, so nothing is audited.",
+        "description": "`GET /api/proposals` handler: lists non-deleted proposals, newest first, at most 200; the header `x-list-truncated: true` says that there are more. Read-only, so nothing is audited.",
         "parameters": [
           {
             "description": "Page size, 1 to 500 (500 when absent); outside that a 422",
@@ -31922,7 +31927,7 @@
             }
           }
         },
-        "summary": "`GET /api/proposals` handler: lists non-deleted proposals, newest first, capped at 200 rows",
+        "summary": "`GET /api/proposals` handler: lists non-deleted proposals, newest first, at most 200; the header `x-list-truncated: true` says that there are more",
         "tags": [
           "governance"
         ]
@@ -32169,7 +32174,7 @@
     },
     "/api/proposals/{pid}/duplicates": {
       "get": {
-        "description": "`GET /api/proposals/{pid}/duplicates` — duplicate-demand check (the registry heritage applied at intake): match the proposal's title against the live plans of its target collection **and** the other open proposals. A plan the caller cannot read is not a hit: a title must not be a way of finding one.",
+        "description": "`GET /api/proposals/{pid}/duplicates` — duplicate-demand check (the registry heritage applied at intake): match the proposal's title against the live plans of its target collection **and** the other open proposals. A plan the caller cannot read is not a hit: a title must not be a way of finding one. The newest 1,000 plans are compared, and the header `x-list-truncated: true` says that there are more.",
         "parameters": [
           {
             "in": "path",
@@ -32219,7 +32224,7 @@
     },
     "/api/proposals/{pid}/lessons": {
       "get": {
-        "description": "`GET /api/proposals/{pid}/lessons` — the proposal's title is matched, by the same engine as the duplicate check, against the plans that have lessons; each probable match is returned with its score, confidence and per-component breakdown (the evidence) and that plan's lessons. Plans the caller may not read are not compared. Only plans with lessons are compared, whether or not they are closed.",
+        "description": "`GET /api/proposals/{pid}/lessons` — the proposal's title is matched, by the same engine as the duplicate check, against the plans that have lessons; each probable match is returned with its score, confidence and per-component breakdown (the evidence) and that plan's lessons. Plans the caller may not read are not compared. Only plans with lessons are compared, whether or not they are closed: the 500 with the latest ones, and the header `x-list-truncated: true` says that there are more.",
         "parameters": [
           {
             "in": "path",
@@ -33614,7 +33619,7 @@
             "description": "Not modified"
           }
         },
-        "summary": "CRO heatmap: probability x impact cells, top risks, posture, concentration, hygiene, declared appetite + breaches",
+        "summary": "CRO heatmap: probability x impact cells, the ten top risks, posture, concentration, hygiene (ten reviews that are overdue, and how many there are), declared appetite + breaches",
         "tags": [
           "oversight"
         ]
@@ -34324,7 +34329,7 @@
       "post": {
         "responses": {
           "200": {
-            "description": "Counts: fired, skipped_already_claimed, capped"
+            "description": "Counts: fired, skipped_already_claimed, capped (more are due than one sweep takes)"
           }
         },
         "summary": "Fire every action now due (claim-based, so a deadline fires exactly once; capped per sweep)",
@@ -35247,7 +35252,7 @@
             "description": "Not modified"
           }
         },
-        "summary": "Dependency lens: top fan-out items, cross-portfolio edges, edges with a RAG-red predecessor",
+        "summary": "Dependency lens: the ten items that most others depend on, cross-portfolio edges, edges with a RAG-red predecessor",
         "tags": [
           "technology"
         ]

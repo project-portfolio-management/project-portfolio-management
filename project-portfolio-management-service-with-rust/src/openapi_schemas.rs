@@ -313,7 +313,8 @@ pub fn schemas() -> Value {
         "SkillPool": obj(&["pid", "name", "active", "roles", "skills"], json!({
             "pid": uuid(), "name": s(), "active": boolean(), "roles": list(s()), "skills": list(s()),
             "peer_pool_ref": { "type": "string", "format": "uuid", "nullable": true, "description": "The workforce service's id for the same pool; null when not linked." },
-            "peer_demand_withdrawals": { "type": "array", "items": { "type": "object", "additionalProperties": true }, "description": "Only on a peer-link answer that removed or changed a link: for each programme and month whose figure had been sent to the old WPM pool, the withdrawal started (plan_pid, month, outcome, detail, fte_centi, peer_event_id); FB-5." } })),
+            "peer_demand_withdrawals": { "type": "array", "items": { "type": "object", "additionalProperties": true }, "description": "Only on a peer-link answer that removed or changed a link: for each programme and month whose figure had been sent to the old WPM pool, the withdrawal started (plan_pid, month, outcome, detail, fte_centi, peer_event_id); FB-5." },
+            "peer_demand_withdrawals_truncated": { "type": "boolean", "description": "Beside peer_demand_withdrawals: there were more figures than the 2,400 that one unlink withdraws." } })),
         "SkillPoolPeerLinkInput": obj(&["peer_pool_ref"], json!({
             "peer_pool_ref": { "type": "string", "nullable": true, "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$", "description": "The workforce service's pool id; null removes the link." } })),
         "SkillPoolList": obj(&["skill_pools"], json!({ "skill_pools": list(r("SkillPool")) })),

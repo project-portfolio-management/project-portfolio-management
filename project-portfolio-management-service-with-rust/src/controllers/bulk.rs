@@ -51,6 +51,12 @@ const DEFAULT_IMPORT_MAX: usize = 50 * 1024 * 1024;
 const LEASE_SECS: i32 = 600;
 /// Plans one export may carry.
 const MAX_EXPORT_ROWS: u64 = 100_000;
+/// The most jobs one answer lists.
+const JOBS_LISTED: usize = 200;
+/// The most held rows one answer lists.
+const QUEUE_LISTED: usize = 500;
+/// The most expired files one sweep deletes; the next takes the rest.
+const ARTIFACTS_SWEPT: usize = 1000;
 
 /// Now, as a time stamp with an offset, the type the time columns bind as.
 fn stamp() -> crate::datetime::OffsetDateTime {
@@ -743,14 +749,17 @@ async fn list_jobs(
             None => q.push(" AND requested_by IS NULL"),
         };
     }
-    q.push(" ORDER BY id DESC LIMIT 200");
-    let rows: Vec<bulk_jobs::Model> = q.build_query_as().fetch_all(crate::db::pool(&ctx)).await?;
+    q.push(" ORDER BY id DESC LIMIT ")
+        .push_bind(super::one_more(JOBS_LISTED));
+    let mut rows: Vec<bulk_jobs::Model> =
+        q.build_query_as().fetch_all(crate::db::pool(&ctx)).await?;
+    let truncated = super::cut(&mut rows, JOBS_LISTED);
     let mine: Vec<serde_json::Value> = rows
         .iter()
         .filter(|j| visible(j, &caller).is_ok())
         .map(|j| job_view(j, None))
         .collect();
-    format::json(mine)
+    Ok(super::say_cut(format::json(mine)?, truncated))
 }
 
 /// `GET /api/plans/bulk-jobs/{id}/errors` query.
@@ -854,14 +863,16 @@ async fn list_queue(
     if let Some(job) = p.job {
         q.push(" AND job_pid = ").push_bind(job);
     }
-    q.push(" ORDER BY id LIMIT 500");
-    let rows: Vec<review_queue_items::Model> =
+    q.push(" ORDER BY id LIMIT ")
+        .push_bind(super::one_more(QUEUE_LISTED));
+    let mut rows: Vec<review_queue_items::Model> =
         q.build_query_as().fetch_all(crate::db::pool(&ctx)).await?;
-    format::json(
-        rows.into_iter()
-            .map(|row| without_hidden(row, &scope))
-            .collect::<Vec<_>>(),
-    )
+    let truncated = super::cut(&mut rows, QUEUE_LISTED);
+    let held: Vec<_> = rows
+        .into_iter()
+        .map(|row| without_hidden(row, &scope))
+        .collect();
+    Ok(super::say_cut(format::json(held)?, truncated))
 }
 
 /// A held row with the matches the reader may not see taken out: they name plans.
@@ -1016,12 +1027,14 @@ async fn sweep(State(ctx): State<AppContext>, AuthUser(claims): AuthUser) -> Res
 pub async fn run_sweep(ctx: &AppContext) -> Result<serde_json::Value> {
     let now = crate::datetime::Timestamp::now();
     // Unordered, as before.
-    let expired: Vec<artifact_rows::Model> = sqlx::query_as(
-        "SELECT * FROM artifacts WHERE expires_at < $1 AND storage_key IS NOT NULL LIMIT 1000",
+    let mut expired: Vec<artifact_rows::Model> = sqlx::query_as(
+        "SELECT * FROM artifacts WHERE expires_at < $1 AND storage_key IS NOT NULL LIMIT $2",
     )
     .bind(now)
+    .bind(super::one_more(ARTIFACTS_SWEPT))
     .fetch_all(crate::db::pool(ctx))
     .await?;
+    let capped = super::cut(&mut expired, ARTIFACTS_SWEPT);
     let mut deleted = 0usize;
     let mut kept = 0usize;
     for a in expired {
@@ -1091,6 +1104,7 @@ pub async fn run_sweep(ctx: &AppContext) -> Result<serde_json::Value> {
     Ok(serde_json::json!({
         "artifacts_deleted": deleted,
         "artifacts_kept": kept,
+        "artifacts_capped": capped,
         "jobs_requeued": requeued,
         "jobs_redispatched": redispatched,
         "job_rows_deleted": job_rows_deleted,

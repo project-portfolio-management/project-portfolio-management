@@ -12,6 +12,9 @@ use crate::models::visibility as vis_models;
 use crate::prelude::*;
 use crate::visibility as rules;
 
+/// The most dependencies one answer lists.
+const LISTED: usize = 500;
+
 /// `POST /api/dependencies` body: a dependency between two plans, two tasks,
 /// or one of each (SC-1): a relationship `kind` (`fs` default, `ss`, `ff`,
 /// `sf`) and a lag in business days, **negative for a lead**.
@@ -167,15 +170,15 @@ pub(super) async fn list_dependencies(
         return format::json(Vec::<serde_json::Value>::new());
     }
     let rows = vis_models::all_dependencies(&ctx).await?;
-    let rows: Vec<_> = rows
+    let mut rows: Vec<_> = rows
         .into_iter()
         .filter(|e| {
             params
                 .item
                 .is_none_or(|pid| e.predecessor_pid == pid || e.successor_pid == pid)
         })
-        .take(500)
         .collect();
+    let truncated = super::super::cut(&mut rows, LISTED);
     // An edge is shown only when the caller can read **both** ends; otherwise it is
     // an opaque "external dependency (restricted)" with nothing about the hidden side.
     let ends: Vec<Uuid> = rows
@@ -194,7 +197,7 @@ pub(super) async fn list_dependencies(
             }
         })
         .collect();
-    format::json(out)
+    Ok(super::super::say_cut(format::json(out)?, truncated))
 }
 
 /// `DELETE /api/dependencies/{pid}`.

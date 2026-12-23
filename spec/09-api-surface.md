@@ -296,7 +296,8 @@ contract); export `masking_profile` is `masked` or `full` (else `422`).
   non-number or more is `422`, never clamped) and an opaque, signed
   `?cursor=`. While more rows follow the response carries
   `Link: <…>; rel="next"`, which names the next page with its cursor; the
-  last page carries none. There is no total. A cursor that this service
+  last page carries none. There is no total. A list that stopped at a
+  fixed limit of its own carries `x-list-truncated: true`. A cursor that this service
   did not sign for this path and these filters is `422`, one past
   **10 000** rows is `400` (`offset_too_large`), and any `GET` with
   `?offset=` is `400` (`offset_not_supported`), so a client written for
@@ -319,10 +320,11 @@ contract); export `masking_profile` is `masked` or `full` (else `422`).
   untouched.
 - **`GET /api/plans/{pid}/tasks/{t_pid}?include=`** (`task_get.rs`).
   Without `include` the answer is the bare task; with it, `{task,
-  included, omitted}`. Allowed names: `children`, `relations`,
+  included, omitted, truncated}`. Allowed names: `children`, `relations`,
   `transitions`, `raci`, `time_entries`; an unknown name is `422`
-  listing the allowed ones. Included sets are capped and reported in
-  `omitted`.
+  listing the allowed ones. An included set holds at most 200 rows, and
+  `truncated` names the sets that have more; one that is left out is
+  reported in `omitted`.
 - **Private-plan guard** (`plan_access::privacy_mw`). A request
   addressed to `/api/plans/{pid}` or anything beneath it for a private
   plan the caller is not a member of (and not `access=admin`) is `404`.

@@ -408,7 +408,7 @@ zero, `sent_at`, and the withdrawals on unlink) against a real WPM (WPM supports
    arrived), PPM sends `fte_centi: 0` with a new event id and the time of the unlink as `sent_at`, one after
    another, after the unlink is stored and without holding it up, under the unlinking caller's own token, each
    recorded in `peer_demand_sends` against the old WPM pool. The `PUT …/peer-link` answer lists them
-   (`peer_demand_withdrawals`: `plan_pid`, `month`, `outcome`, `detail`, `fte_centi`, `peer_event_id`). With no
+   (`peer_demand_withdrawals`: `plan_pid`, `month`, `outcome`, `detail`, `fte_centi`, `peer_event_id`; at most 2,400, and `peer_demand_withdrawals_truncated` says that there are more). With no
    base URL or no token, each is recorded as not sent (`not_configured`, `not_sent_no_token`) and the figure stays
    in WPM; there is no retry, and a later unlink does not try again (the latest record carries no figure). At most
    2 400 are sent for one unlink. A WPM that has already removed its side of the link refuses, recorded

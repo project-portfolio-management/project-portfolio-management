@@ -1437,8 +1437,8 @@ async fn cancel_scheduled_action(
 }
 
 /// Fire everything due, at most [`SWEEP_CAP`] rows. Returns
-/// `(fired, skipped, capped)`; an action that failed and will be tried
-/// again is in neither count.
+/// `(fired, skipped, capped)`, where `capped` says that more are due (AU-132);
+/// an action that failed and will be tried again is in neither count.
 ///
 /// Each row is **claimed** ([`crate::work_attempts`]) and then marked fired and
 /// acted on in one transaction, so two concurrent sweeps (or the ticker
@@ -1451,8 +1451,8 @@ async fn cancel_scheduled_action(
 /// Propagates database errors from the due-row query and the claim.
 pub async fn sweep_due(ctx: &AppContext) -> Result<(usize, usize, bool)> {
     let now: crate::datetime::OffsetDateTime = crate::datetime::Timestamp::now().into();
-    let due = cap_models::due_actions(ctx, now, SWEEP_CAP).await?;
-    let capped = due.len() as u64 >= SWEEP_CAP;
+    let mut due = cap_models::due_actions(ctx, now, SWEEP_CAP + 1).await?;
+    let capped = super::cut(&mut due, usize::try_from(SWEEP_CAP).unwrap_or(usize::MAX));
     let (mut fired, mut skipped) = (0, 0);
     for row in due {
         let item = work_attempts::Item {

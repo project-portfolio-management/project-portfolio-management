@@ -304,6 +304,9 @@ async fn board_pack_body(
     Ok(body)
 }
 
+/// The most decisions one answer lists.
+const INVESTMENTS_LISTED: usize = 100;
+
 /// `GET /api/board/investments` — money-moving decisions, newest
 /// first: scenario commits (with their caps), tranche releases (with
 /// the passed gate), and approved / promoted proposals (with the
@@ -366,11 +369,12 @@ async fn board_investments(
         }
     }
     entries.sort_by_key(|entry| std::cmp::Reverse(entry.0));
-    let investments: Vec<serde_json::Value> =
-        entries.into_iter().take(100).map(|(_, v)| v).collect();
+    let truncated = super::cut(&mut entries, INVESTMENTS_LISTED);
+    let investments: Vec<serde_json::Value> = entries.into_iter().map(|(_, v)| v).collect();
     let body = serde_json::json!({
         "as_of": crate::datetime::Timestamp::now(),
         "investments": investments,
+        "truncated": truncated,
     });
     conditional(&headers, &body)
 }
@@ -1065,9 +1069,13 @@ async fn risk_heatmap(
         .collect();
 
     // Hygiene: open risks past their review date.
-    let overdue_reviews: Vec<serde_json::Value> = open
+    let overdue_reviews: Vec<&&risks::Model> = open
         .iter()
         .filter(|r| r.review_date.is_some_and(|d| d < today))
+        .collect();
+    let overdue_reviews_total = overdue_reviews.len();
+    let overdue_reviews: Vec<serde_json::Value> = overdue_reviews
+        .into_iter()
         .take(10)
         .map(|risk| {
             serde_json::json!({
@@ -1116,6 +1124,7 @@ async fn risk_heatmap(
         "posture": posture,
         "concentration": concentration,
         "overdue_reviews": overdue_reviews,
+        "overdue_reviews_total": overdue_reviews_total,
         "appetite": appetite,
         "appetite_note": if appetite.is_some() {
             "declared via PROJECT_PORTFOLIO_MANAGEMENT_RISK_APPETITE"

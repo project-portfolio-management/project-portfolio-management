@@ -425,6 +425,36 @@ pub fn conditional_json<T: serde::Serialize>(
         .into_response())
 }
 
+/// Set to `true` on an answer that has no field to say it (a bare list, a calendar) and that stopped at its fixed limit
+/// (AU-132). The paging layer keeps it, so every page of a list that was cut has it.
+pub const LIST_TRUNCATED_HEADER: &str = "x-list-truncated";
+
+/// One more than `cap`, to bind as a `LIMIT`, so that [`cut`] can tell whether anything was left out.
+fn one_more(cap: usize) -> i64 {
+    i64::try_from(cap)
+        .ok()
+        .and_then(|cap| cap.checked_add(1))
+        .unwrap_or(i64::MAX)
+}
+
+/// Cut `rows` at `cap`, and say whether any was left out: `rows` were read with [`one_more`], or without a limit.
+fn cut<T>(rows: &mut Vec<T>, cap: usize) -> bool {
+    let more = rows.len() > cap;
+    rows.truncate(cap);
+    more
+}
+
+/// `response`, with [`LIST_TRUNCATED_HEADER`] when it was `truncated`.
+fn say_cut(mut response: axum::response::Response, truncated: bool) -> axum::response::Response {
+    if truncated {
+        response.headers_mut().insert(
+            LIST_TRUNCATED_HEADER,
+            axum::http::HeaderValue::from_static("true"),
+        );
+    }
+    response
+}
+
 /// Family-wide collection-read paging (FR-46, `agents/restful.md`): `?limit=` and an opaque, signed `?cursor=` from
 /// `axa-cursor-pagination`, a bare JSON array, and `Link: <…>; rel="next"` while more rows follow. There is no total,
 /// because a total would count rows the caller's record policy hides, and no `?offset=`, because the position is the

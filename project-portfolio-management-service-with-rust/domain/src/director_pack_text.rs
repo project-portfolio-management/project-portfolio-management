@@ -264,6 +264,12 @@ pub fn lines(meta: &Value, body: &Value) -> Vec<String> {
                 "  forecast: plans left out, as their budget baseline cannot be totalled: {left_out}"
             ));
         }
+        if p["whole_life_forecast"]["truncated"].as_bool() == Some(true) {
+            o.push(
+                "  forecast: some plans left out, as the programme has more than are added up"
+                    .to_string(),
+            );
+        }
     }
     let dqf = &f["data_quality"];
     o.push(format!(
@@ -608,5 +614,10 @@ mod tests {
             one.contains("plans left out, as their budget baseline cannot be totalled: 1"),
             "{one}"
         );
+        assert!(!one.contains("some plans left out"), "{one}");
+        let mut cut = body(0);
+        cut["funding"]["programmes"][0]["whole_life_forecast"]["truncated"] = json!(true);
+        let cut = lines(&meta, &cut).join("\n");
+        assert!(cut.contains("forecast: some plans left out"), "{cut}");
     }
 }

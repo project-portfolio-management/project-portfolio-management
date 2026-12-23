@@ -134,14 +134,16 @@ async fn create_entry(
 #[debug_handler]
 async fn list_entries(Path(pid): Path<String>, State(ctx): State<AppContext>) -> Result<Response> {
     let plan = find_plan(&ctx, &pid).await?;
-    let rows: Vec<time_entries::Model> = sqlx::query_as(
-        "SELECT * FROM time_entries WHERE plan_pid = $1 AND deleted_at IS NULL ORDER BY spent_on DESC LIMIT $2",
+    let limit = usize::try_from(MAX_ROWS).unwrap_or(usize::MAX);
+    let mut rows: Vec<time_entries::Model> = sqlx::query_as(
+        "SELECT * FROM time_entries WHERE plan_pid = $1 AND deleted_at IS NULL ORDER BY spent_on DESC, id DESC LIMIT $2",
     )
     .bind(plan.pid)
-    .bind(MAX_ROWS)
+    .bind(super::one_more(limit))
     .fetch_all(crate::db::pool(&ctx))
     .await?;
-    format::json(serde_json::json!(rows))
+    let truncated = super::cut(&mut rows, limit);
+    Ok(super::say_cut(format::json(rows)?, truncated))
 }
 
 /// Reduce time-entry rows to the facts the effort rules roll up (actor, minutes, category, billable).

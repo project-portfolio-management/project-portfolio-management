@@ -9,6 +9,13 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Fixed — the test of where the service cuts a list reads the limits by name (AU-132, 2026-12-23)
+
+- The service now names the limits of ideas, bulk jobs, held rows and approvals (`IDEAS_LISTED` and so on). `tests/unit/list-stops.test.ts` looked for the old
+  text and failed. It reads the names now, and that the rows are cut there. The numbers are the same.
+- Not done: the pages still judge by the length of the list, so a list of exactly that many rows says that it stops there. They do not read the
+  service's new header `x-list-truncated`.
+
 ### Changed — a return's realized value and investment can be `null` (AU-170, 2026-12-23)
 
 - The type of `transformation_roi` says that `realized_minor` and `investment_minor` can be `null`, as the service answers. No page shows

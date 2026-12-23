@@ -111,7 +111,10 @@ pub(crate) struct IdeaParams {
     status: Option<String>,
 }
 
-/// `GET /api/ideas` — list ideas of one status, most-voted first, capped at 200. Read-only and not audited.
+/// The most ideas one answer lists.
+const IDEAS_LISTED: usize = 200;
+
+/// `GET /api/ideas` — list ideas of one status, most-voted first, at most 200; the header `x-list-truncated: true` says that there are more. Read-only and not audited.
 #[debug_handler]
 async fn list_ideas(
     State(ctx): State<AppContext>,
@@ -126,7 +129,8 @@ async fn list_ideas(
             .fetch_all(crate::db::pool(&ctx))
             .await?;
     rows.sort_by_key(|i| -i.votes);
-    format::json(rows.into_iter().take(200).collect::<Vec<_>>())
+    let truncated = super::cut(&mut rows, IDEAS_LISTED);
+    Ok(super::say_cut(format::json(rows)?, truncated))
 }
 
 /// `POST /api/ideas/{pid}/vote` — +1.

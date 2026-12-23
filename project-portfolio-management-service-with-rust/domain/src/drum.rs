@@ -210,6 +210,7 @@ pub fn stagger(projects: &[Project], capacity_milli: i64, buffer_days: i64) -> V
             .collect();
         candidates.sort();
         candidates.dedup_by_key(|c| c.0);
+        let more_starts = candidates.len() > MAX_CANDIDATES;
         candidates.truncate(MAX_CANDIDATES);
         // `fits` moved every segment, so the move below succeeds too; a miss reads as no slot.
         let slot = candidates
@@ -241,11 +242,16 @@ pub fn stagger(projects: &[Project], capacity_milli: i64, buffer_days: i64) -> V
         } else {
             {
                 placed.push((p.plan, p.name.clone(), p.segments.clone()));
+                let found = if more_starts {
+                    format!("none of the first {MAX_CANDIDATES} possible starts fits")
+                } else {
+                    format!("no start within {MAX_DELAY_DAYS} days fits")
+                };
                 out.push(placement(
                     Outcome::NoSlot,
                     0,
                     format!(
-                        "{needs}, while {} use the drum in those days; no start within {MAX_DELAY_DAYS} days fits, so it is left where it is.",
+                        "{needs}, while {} use the drum in those days; {found}, so it is left where it is.",
                         blockers.join(" and ")
                     ),
                 ));
@@ -381,6 +387,60 @@ mod tests {
         assert_eq!(
             one[1].delay_days, 30,
             "with no buffer it starts the day after"
+        );
+    }
+
+    /// Only so many starts are tried, and the sentence says which it was: no start fits, or none of those tried does.
+    #[test]
+    fn a_search_that_stopped_says_that_it_did() {
+        let first = d(1, 1);
+        let on = |n: i64| first.plus_days(n).unwrap();
+        // The drum is taken for `days` days, each by itself, so that each gives one start to try; then in one piece.
+        let waits = |days: i64, then: i64| {
+            let mut segments: Vec<Segment> = (0..days)
+                .map(|n| Segment {
+                    start: on(n),
+                    end: on(n),
+                    milli_fte: 1000,
+                })
+                .collect();
+            if then > 0 {
+                segments.push(Segment {
+                    start: on(days),
+                    end: on(then),
+                    milli_fte: 1000,
+                });
+            }
+            let holds = Project {
+                plan: Uuid::from_u128(1),
+                name: "A".into(),
+                segments,
+            };
+            stagger(&[holds, project(2, "B", first, first, 1000)], 1000, 0).remove(1)
+        };
+        let last_tried = waits(400, 0);
+        assert_eq!(
+            (last_tried.outcome, last_tried.delay_days),
+            (Outcome::Staggered, 400)
+        );
+        let stopped = waits(401, 0);
+        assert_eq!(stopped.outcome, Outcome::NoSlot);
+        assert!(
+            stopped
+                .explanation
+                .contains("none of the first 400 possible starts fits"),
+            "{}",
+            stopped.explanation
+        );
+        // 400 starts, all tried; the next is past the furthest move.
+        let all_tried = waits(400, 1_600);
+        assert_eq!(all_tried.outcome, Outcome::NoSlot);
+        assert!(
+            all_tried
+                .explanation
+                .contains("no start within 1500 days fits"),
+            "{}",
+            all_tried.explanation
         );
     }
 

@@ -405,6 +405,7 @@ async fn schedule_risk(
         "earliest": outcome.earliest,
         "latest": outcome.latest,
         "histogram": outcome.histogram.iter().map(|(d, c)| serde_json::json!({ "date": d, "count": c })).collect::<Vec<_>>(),
+        "histogram_truncated": outcome.histogram_truncated,
         "tasks": outcome.tasks.iter().map(|t| {
             let mut v = serde_json::to_value(t).unwrap_or_default();
             v["title"] = serde_json::json!(by.get(&t.pid).map(|r| r.title.clone()));

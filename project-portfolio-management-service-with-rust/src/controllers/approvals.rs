@@ -23,6 +23,9 @@ use crate::models::_entities::approval_requests;
 use crate::models::audit_logs::Model as AuditModel;
 use crate::models::capabilities as cap_models;
 
+/// The most requests one answer lists.
+const LISTED: usize = 500;
+
 /// SQL: the plan (`plan_pid`, null for a record of no plan) of the record that the request `a` asks about, or no row when
 /// that record is gone. The plan of each kind is found as `discussion::resolve_subject` finds it.
 macro_rules! subject_plan {
@@ -259,10 +262,12 @@ async fn list(
         ") s LEFT JOIN plans held ON held.pid = s.plan_pid
               WHERE s.plan_pid IS NULL OR held.deleted_at IS NULL))"
     ));
-    q.push(" ORDER BY id DESC LIMIT 500");
-    let rows: Vec<approval_requests::Model> =
+    q.push(" ORDER BY id DESC LIMIT ")
+        .push_bind(super::one_more(LISTED));
+    let mut rows: Vec<approval_requests::Model> =
         q.build_query_as().fetch_all(crate::db::pool(&ctx)).await?;
-    format::json(rows)
+    let truncated = super::cut(&mut rows, LISTED);
+    Ok(super::say_cut(format::json(rows)?, truncated))
 }
 
 /// `POST /api/approvals/{pid}/decide` body.

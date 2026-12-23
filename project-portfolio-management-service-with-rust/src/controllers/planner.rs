@@ -22,6 +22,8 @@ use crate::tz;
 
 /// Live slots one person may hold.
 const MAX_SLOTS: u64 = 2_000;
+/// The most slots read for one day.
+const DAY_SLOTS: usize = 500;
 
 /// `POST /api/me/planned-slots` body.
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
@@ -130,17 +132,19 @@ async fn my_plan(
 ) -> Result<Response> {
     let zone = tz::parse_zone(&p.tz).map_err(|e| unprocessable(&e))?;
     let (from, to) = rules::day_window(p.day, zone);
-    let slots: Vec<planned_slots::Model> = sqlx::query_as(
+    let mut slots: Vec<planned_slots::Model> = sqlx::query_as(
         "SELECT * FROM planned_slots
          WHERE sub = $1 AND deleted_at IS NULL AND starts_at < $2 AND ends_at > $3
-         ORDER BY starts_at
-         LIMIT 500",
+         ORDER BY starts_at, id
+         LIMIT $4",
     )
     .bind(claims.sub.as_str())
     .bind(to)
     .bind(from)
+    .bind(super::one_more(DAY_SLOTS))
     .fetch_all(crate::db::pool(&ctx))
     .await?;
+    let truncated = super::cut(&mut slots, DAY_SLOTS);
     let task_pids: Vec<Uuid> = slots.iter().map(|s| s.task_pid).collect();
     let task_rows: Vec<tasks::Model> = if task_pids.is_empty() {
         Vec::new()
@@ -220,6 +224,7 @@ async fn my_plan(
         "clashes": rules::clashes(&spans),
         "due_on_day": due,
         "omitted_unreadable": omitted,
+        "truncated": truncated,
     }))
 }
 

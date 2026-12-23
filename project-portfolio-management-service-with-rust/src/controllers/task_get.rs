@@ -23,18 +23,25 @@ use crate::models::_entities::{
 };
 
 /// Rows embedded per sub-resource.
-const CAP: i64 = 200;
+const CAP: usize = 200;
 
 /// One task's rows of one kind. `sql` takes the task as `$1` and the cap as `$2`.
-async fn of_task<T>(ctx: &AppContext, sql: &'static str, task_pid: uuid::Uuid) -> Result<Vec<T>>
+async fn of_task<T>(
+    ctx: &AppContext,
+    sql: &'static str,
+    task_pid: uuid::Uuid,
+    more: &mut bool,
+) -> Result<Vec<T>>
 where
     T: for<'r> sqlx::FromRow<'r, sqlx::postgres::PgRow> + Send + Unpin,
 {
-    Ok(sqlx::query_as(sql)
+    let mut rows: Vec<T> = sqlx::query_as(sql)
         .bind(task_pid)
-        .bind(CAP)
+        .bind(super::one_more(CAP))
         .fetch_all(crate::db::pool(ctx))
-        .await?)
+        .await?;
+    *more = super::cut(&mut rows, CAP);
+    Ok(rows)
 }
 
 /// Includable names, the module each belongs to, and whether it names people.
@@ -105,7 +112,9 @@ async fn get_task(
     let (modules, _) = super::modules::modules_in_force(&ctx, plan.pid).await?;
     let mut included = serde_json::Map::new();
     let mut omitted = Vec::new();
+    let mut truncated = Vec::new();
     for name in names {
+        let mut more = false;
         let (_, module, names_people) = INCLUDABLE
             .iter()
             .find(|(n, _, _)| *n == name)
@@ -126,6 +135,7 @@ async fn get_task(
                     "SELECT * FROM tasks WHERE parent_task_pid = $1 AND deleted_at IS NULL
                      ORDER BY id LIMIT $2",
                     task.pid,
+                    &mut more,
                 )
                 .await?
                 .iter()
@@ -133,21 +143,23 @@ async fn get_task(
                 .collect::<Vec<_>>(),
             ),
             "relations" => {
-                let found = of_task::<task_relations::Model>(
-                    &ctx,
+                // All of them, as the limit is of those the caller may see.
+                let mut found: Vec<task_relations::Model> = sqlx::query_as(
                     "SELECT * FROM task_relations
                      WHERE deleted_at IS NULL AND (from_task_pid = $1 OR to_task_pid = $1)
-                     ORDER BY id LIMIT $2",
-                    task.pid,
+                     ORDER BY id",
                 )
+                .bind(task.pid)
+                .fetch_all(crate::db::pool(&ctx))
                 .await?;
                 // A relation to a task in a plan the caller cannot read is not shown, not even as a pid.
                 let ends: Vec<Uuid> = found.iter().flat_map(|r| [r.from_task_pid, r.to_task_pid]).collect();
                 let ok = super::cpm::readable_endpoints(&ctx, &caller, &ends).await?;
+                found.retain(|r| ok.contains(&r.from_task_pid) && ok.contains(&r.to_task_pid));
+                more = super::cut(&mut found, CAP);
                 serde_json::to_value(
                     found
                         .iter()
-                        .filter(|r| ok.contains(&r.from_task_pid) && ok.contains(&r.to_task_pid))
                         .map(|r| serde_json::json!({ "pid": r.pid, "from": r.from_task_pid, "to": r.to_task_pid, "kind": r.kind }))
                         .collect::<Vec<_>>(),
                 )
@@ -157,6 +169,7 @@ async fn get_task(
                     &ctx,
                     r#"SELECT * FROM task_transitions WHERE task_pid = $1 ORDER BY "at" LIMIT $2"#,
                     task.pid,
+                    &mut more,
                 )
                 .await?
                 .iter()
@@ -169,6 +182,7 @@ async fn get_task(
                     "SELECT * FROM raci_assignments WHERE task_pid = $1 AND deleted_at IS NULL
                      ORDER BY id LIMIT $2",
                     task.pid,
+                    &mut more,
                 )
                 .await?
                 .iter()
@@ -181,14 +195,20 @@ async fn get_task(
                     "SELECT * FROM time_entries WHERE task_pid = $1 AND deleted_at IS NULL
                      ORDER BY id LIMIT $2",
                     task.pid,
+                    &mut more,
                 )
                 .await?,
             ),
         }
         .unwrap_or_default();
+        if more {
+            truncated.push(name);
+        }
         included.insert(name.to_string(), rows);
     }
-    format::json(serde_json::json!({ "task": view, "included": included, "omitted": omitted }))
+    format::json(
+        serde_json::json!({ "task": view, "included": included, "omitted": omitted, "truncated": truncated }),
+    )
 }
 
 /// The task read route.

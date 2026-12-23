@@ -213,6 +213,9 @@ async fn status(
     format::json(serde_json::json!({ "count": count, "mine": mine }))
 }
 
+/// The most subjects one answer lists.
+const LISTED: usize = 500;
+
 /// `GET /api/me/watching` — what the caller follows, newest first.
 #[debug_handler]
 async fn my_watching(
@@ -226,7 +229,7 @@ async fn my_watching(
     let owned = scope.owned_pids(&ctx).await?;
     // The hidden pids as one bound array, which no number of them can take past the bind-parameter limit.
     let owned: Vec<Uuid> = owned.into_iter().collect();
-    let rows: Vec<watchers::Model> = sqlx::query_as(
+    let mut rows: Vec<watchers::Model> = sqlx::query_as(
         "SELECT * FROM watchers
          WHERE sub = $1 AND subject_pid <> ALL($2)
          ORDER BY id DESC
@@ -234,16 +237,19 @@ async fn my_watching(
     )
     .bind(sub.as_str())
     .bind(&owned)
-    .bind(500_i64)
+    .bind(super::one_more(LISTED))
     .fetch_all(crate::db::pool(&ctx))
     .await?;
+    let truncated = super::cut(&mut rows, LISTED);
     let items: Vec<serde_json::Value> = rows
         .iter()
         .map(
             |w| serde_json::json!({ "subject_kind": w.subject_kind, "subject_pid": w.subject_pid }),
         )
         .collect();
-    format::json(serde_json::json!({ "count": items.len(), "items": items }))
+    format::json(
+        serde_json::json!({ "count": items.len(), "items": items, "truncated": truncated }),
+    )
 }
 
 /// The watcher routes.

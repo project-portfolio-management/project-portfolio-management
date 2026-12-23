@@ -18,6 +18,9 @@ use crate::break_glass as rules;
 use crate::models::_entities::{break_glass_grants as grants, plans};
 use crate::models::audit_logs::Model as AuditModel;
 
+/// The most grants one answer lists.
+const LISTED: usize = 500;
+
 /// The JSON shape for one grant, including whether it is still live (unexpired and not revoked) at `now`.
 fn view(g: &grants::Model, now: crate::datetime::Timestamp) -> serde_json::Value {
     serde_json::json!({
@@ -244,13 +247,16 @@ async fn list(State(ctx): State<AppContext>, caller: MaybeAuthUser) -> Result<Re
     if !super::plan_access::is_admin(caller.claims()) {
         find.push(" WHERE sub = ").push_bind(sub);
     }
-    find.push(" ORDER BY id DESC LIMIT 500");
-    let rows: Vec<grants::Model> = find
+    find.push(" ORDER BY id DESC LIMIT ")
+        .push_bind(super::one_more(LISTED));
+    let mut rows: Vec<grants::Model> = find
         .build_query_as()
         .fetch_all(crate::db::pool(&ctx))
         .await?;
+    let truncated = super::cut(&mut rows, LISTED);
     let now = Timestamp::now();
     format::json(serde_json::json!({
+        "truncated": truncated,
         "grants": rows.iter().map(|g| view(g, now)).collect::<Vec<_>>(),
         "live": rows.iter().filter(|g| rules::is_live(g.expires_at.into(), g.revoked_at.is_some(), now)).count(),
     }))

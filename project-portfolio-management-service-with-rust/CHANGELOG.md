@@ -21,6 +21,17 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 - `PUT /api/key-results/{pid}` judges the target only when it changes. A key result that was stored with a target on the wrong side of its start, before there was a rule, could not even be given another title (`422`).
 - Not done: such a key result stays unmeasurable (`wrong_way`) until its target is put right.
 
+### Fixed — three more answers say that they stopped, and the census of limits reads more (AU-132) (2026-12-23)
+
+- `GET /api/plans/{pid}/schedule-risk` gives the earliest 400 finish dates of its histogram; the new `histogram_truncated` says that there are later ones. The percentiles always counted every run.
+- `GET /api/portfolio-money` and the director pack: `whole_life_forecast.truncated` says that the programme has more plans than were added up (no more are looked for once 2,000 are found). The text of the pack says it too.
+- `GET /api/portfolio-pipeline`: a project with no slot said that no start within 1,500 days fits, also when only the first 400 possible starts were tried. It says now which it was.
+- **The census of limits passed over much.** It stopped at the first test module of a file, and did not see a `limit` in small letters or at the end of a line, two on one line, `FETCH FIRST`, or `.chunks(n).next()`, nor the
+  domain crate. It now reads `src` and `domain/src`, all but the tests in them, function by function, and finds: `LIMIT` and `FETCH FIRST` other than of one row, `row_number() OVER`, `.take`, `.truncate`, `cut`,
+  `.split_off`, the first of `.chunks`, and an `if` or `while` that stops at the length of a list. It found 19 more places. Three were silent, and are put right above.
+- Not done: it does not see a limit written some other way: a slice, a loop that counts by itself or over a range, SQL outside the Rust source, or a limit in another crate. The web interface and the mobile apps do not
+  show the new words.
+
 ### Added — the upgrade guide warns of two changes in this release (AU-175, AU-178) (2026-12-23)
 
 - [`operations/upgrade-and-migration.md`](../operations/upgrade-and-migration.md) says that `SCHEDULED_RETENTION_APPLY=on` now deletes, how to see beforehand what would go, how to keep the dry run, and that an unknown word stops
@@ -31,6 +42,21 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 - `POST …/allocations/{a_pid}/commit` and `POST …/allocations/{a_pid}/resolve` answer `422 register_incomplete` with one general sentence, "the register of the programme is incomplete", the same for every caller.
 - Not verified: how the web interface and the mobile apps show the sentence.
+
+### Fixed — an answer that stopped at a limit says so (AU-132, the census) (2026-12-23)
+
+- **The scheduled-action sweep** said `capped: true` when exactly 500 were due and all had fired. It now says so only when more are due.
+- **Bare lists** send the header `x-list-truncated: true` when they left rows out: ideas, proposals, a proposal's duplicates and its lessons, approvals, bulk jobs, the review queue, dependencies, a plan's time entries
+  and a sink's deliveries. The calendar feed does too. The last page of such a list had no `Link`, which reads as "this was all". A browser on another origin may read this header and `x-report-truncated`.
+- **Objects** have a new field: `truncated` on change requests (a plan's and all), releases, investments, break-glass grants, the inbox, what a person watches, a day's plan, the records that refer to one, value realization, a
+  task's transitions, time analysis and roll-up; `stakeholder.truncated` on performance; `snapshots_truncated` on buffer management; `artifacts_capped` on the bulk sweep;
+  `peer_demand_withdrawals_truncated` on an unlinked pool; `overdue_reviews_total` on the risk heatmap. A plan or a task read with `?include=` names in `truncated` the sets that have more than 200 rows.
+- `total` of a plan's change requests was at most 1,000. It now counts all that match.
+- **The flow distribution** read any 5,000 finished tasks and then dropped those outside the window, so a plan with much old work could show none. The window is now in the query.
+- **The calendar feed** cut at 2,000 tasks before it left out the plans that its owner may not see. It now leaves them out first. So does `relations` in a task read.
+- `tests/fixed_limits.rs` reads the source for places that cut rows, and fails for one that has no line saying what its answer says. What it reads is in the entry about the census above. It checks that the word is there, not that it is true.
+- Not done: no test stores more rows than the limit for the buffer snapshots, the bulk sweep's files and an unlinked pool's figures. The web
+  interface and the mobile apps do not show the new words.
 
 ### Changed — control coverage and keyed imports no longer slow down with what is stored (AU-136) (2026-12-23)
 

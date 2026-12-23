@@ -272,6 +272,9 @@ pub(super) async fn devops_metrics(
     conditional(&headers, &body)
 }
 
+/// The most releases one answer lists.
+const RELEASES_LISTED: usize = 200;
+
 /// `GET /api/devops/releases` — the release register: ingested deploy
 /// events newest first (version / environment / item), cap 200.
 #[debug_handler]
@@ -285,13 +288,15 @@ pub(super) async fn devops_releases(
     let by_pid: std::collections::BTreeMap<Uuid, &plans::Model> =
         items.iter().map(|i| (i.pid, i)).collect();
     // Hidden plans are left out in the query, so that they do not use up the row limit (AU-38).
-    let rows: Vec<devops_events::Model> = sqlx::query_as(
+    let mut rows: Vec<devops_events::Model> = sqlx::query_as(
         "SELECT * FROM devops_events WHERE kind = 'deploy' AND plan_pid <> ALL($1::uuid[])
-         ORDER BY occurred_at DESC LIMIT 200",
+         ORDER BY occurred_at DESC, id DESC LIMIT $2",
     )
     .bind(scope.plan_pids())
+    .bind(super::super::one_more(RELEASES_LISTED))
     .fetch_all(crate::db::pool(&ctx))
     .await?;
+    let truncated = super::super::cut(&mut rows, RELEASES_LISTED);
     let rows = scope.keep(rows);
     let releases: Vec<serde_json::Value> = rows
         .iter()
@@ -309,6 +314,7 @@ pub(super) async fn devops_releases(
     let body = serde_json::json!({
         "as_of": crate::datetime::Timestamp::now(),
         "releases": releases,
+        "truncated": truncated,
     });
     conditional(&headers, &body)
 }

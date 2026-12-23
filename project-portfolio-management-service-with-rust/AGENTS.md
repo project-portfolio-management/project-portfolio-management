@@ -262,7 +262,8 @@ Walk-through: [`../operations/wpm-bridge.md`](../operations/wpm-bridge.md).
 DB tests are `#[ignore]`d so a plain `cargo test` is DB-free. Mint tokens
 in-process (ed25519 + `rusty_paseto`, as `private_aggregates.rs` does); no
 auth-service is needed. A new list belongs in `PAGED_LISTS`; a new
-aggregate GET needs a decision in `private_aggregates`.
+aggregate GET needs a decision in `private_aggregates`; a new `LIMIT` (or `.take`, `.truncate`) of rows needs a line in
+`tests/fixed_limits.rs` that says what the answer says when it stops.
 
 A new suite is a module in `tests/main.rs`, not a new binary. A test that sets an environment variable or other
 process-wide state (the auth posture, the ABAC policy, the mark scheme, the MAC key, the event transport, a global

@@ -313,7 +313,7 @@ pub async fn due_actions(
                SELECT 1 FROM work_attempts w
                WHERE w.work = 'scheduled_action' AND w.subject_pid = scheduled_actions.pid AND w.next_attempt_at > now()
            )
-         ORDER BY due_at
+         ORDER BY due_at, id
          LIMIT $2",
     )
     .bind(now)

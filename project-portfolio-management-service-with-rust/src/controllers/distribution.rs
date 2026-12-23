@@ -26,7 +26,7 @@ const DEFAULT_WINDOW_DAYS: i64 = 90;
 
 /// Rows scanned per read, so an unbounded estate cannot become an
 /// unbounded query.
-const MAX_ROWS: i64 = 5000;
+const MAX_ROWS: usize = 5000;
 
 /// The deployment's declared intended mix, or `None`.
 ///
@@ -47,47 +47,52 @@ fn intent() -> Vec<(rules::FlowType, i64)> {
     }
 }
 
-/// Classified completed work for one plan within the window.
+/// Classified completed work for one plan within the window, the latest [`MAX_ROWS`] tasks and as many risks, and whether
+/// there was more. The window is part of the query, so that old work takes no place in the limit (AU-132).
 async fn items_for(
     ctx: &AppContext,
     plan_pid: Uuid,
     since: crate::datetime::Timestamp,
-) -> Result<Vec<rules::FlowType>> {
-    let task_rows: Vec<tasks::Model> = sqlx::query_as(
+) -> Result<(Vec<rules::FlowType>, bool)> {
+    let mut task_rows: Vec<tasks::Model> = sqlx::query_as(
         "SELECT * FROM tasks
-         WHERE plan_pid = $1 AND deleted_at IS NULL AND done_at IS NOT NULL
-         LIMIT $2",
+         WHERE plan_pid = $1 AND deleted_at IS NULL AND done_at >= $2
+         ORDER BY done_at DESC, id DESC
+         LIMIT $3",
     )
     .bind(plan_pid)
-    .bind(MAX_ROWS)
+    .bind(since)
+    .bind(super::one_more(MAX_ROWS))
     .fetch_all(crate::db::pool(ctx))
     .await?;
+    let more_tasks = super::cut(&mut task_rows, MAX_ROWS);
 
     let mut items: Vec<rules::FlowType> = task_rows
         .iter()
-        .filter(|row| row.done_at.is_some_and(|done| done.to_utc() >= since))
         .map(|row| rules::FlowType::parse(row.flow_type.as_deref()))
         .collect();
 
     // Closed risk-register rows contribute the risk and debt this
     // service already tracks, so those two types are not left empty
     // merely because nobody declared a task for them.
-    let risk_rows: Vec<risks::Model> = sqlx::query_as(
+    let mut risk_rows: Vec<risks::Model> = sqlx::query_as(
         "SELECT * FROM risks
          WHERE plan_pid = $1 AND deleted_at IS NULL AND status = 'closed'
+         ORDER BY id DESC
          LIMIT $2",
     )
     .bind(plan_pid)
-    .bind(MAX_ROWS)
+    .bind(super::one_more(MAX_ROWS))
     .fetch_all(crate::db::pool(ctx))
     .await?;
+    let more_risks = super::cut(&mut risk_rows, MAX_ROWS);
     items.extend(
         risk_rows
             .iter()
             .filter_map(|row| rules::FlowType::from_risk_category(row.category.as_deref())),
     );
 
-    Ok(items)
+    Ok((items, more_tasks || more_risks))
 }
 
 /// `GET /api/plans/{pid}/flow-distribution` query.
@@ -135,12 +140,16 @@ async fn flow_distribution(
             super::tba::load_subtree(&ctx, &scope, plan.pid, tba::MAX_ROLLUP_NODES, depth).await?;
         let walk = tba::walk_descendants(&tree.children, plan.pid, tba::MAX_ROLLUP_NODES, depth);
         let mut all_items = Vec::new();
+        let mut capped = walk.truncated;
         for node in &walk.nodes {
-            all_items.extend(items_for(&ctx, node.pid, since).await?);
+            let (items, more) = items_for(&ctx, node.pid, since).await?;
+            all_items.extend(items);
+            capped |= more;
         }
-        (all_items, walk.nodes.len(), walk.truncated)
+        (all_items, walk.nodes.len(), capped)
     } else {
-        (items_for(&ctx, plan.pid, since).await?, 1, false)
+        let (items, more) = items_for(&ctx, plan.pid, since).await?;
+        (items, 1, more)
     };
 
     let mix = rules::distribution(&items, &declared);
@@ -149,7 +158,7 @@ async fn flow_distribution(
         "window_days": window_days,
         "rollup": params.rollup.unwrap_or(false),
         "plans_counted": scanned_plans,
-        // Reported rather than silent: a truncated walk is a smaller
+        // Reported rather than silent: a truncated walk, or a plan with more work than is read, is a smaller
         // answer than the caller asked for.
         "truncated": capped,
         "distribution": mix,

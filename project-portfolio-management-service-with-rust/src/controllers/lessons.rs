@@ -27,7 +27,7 @@ const CATEGORIES: &[&str] = &["went_well", "went_badly", "recommendation"];
 /// The occasion that is not a gate.
 const CLOSURE: &str = "closure";
 /// The most plans an intake comparison considers (those with lessons, most recently written first).
-const MAX_COMPARED: u64 = 500;
+const MAX_COMPARED: usize = 500;
 
 /// `POST /api/plans/{pid}/lessons` body.
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
@@ -177,7 +177,8 @@ async fn withdraw(
 /// `GET /api/proposals/{pid}/lessons` — the proposal's title is matched, by the same engine as the duplicate
 /// check, against the plans that have lessons; each probable match is returned with its score, confidence and
 /// per-component breakdown (the evidence) and that plan's lessons. Plans the caller may not read are not
-/// compared. Only plans with lessons are compared, whether or not they are closed.
+/// compared. Only plans with lessons are compared, whether or not they are closed: the 500 with the latest ones, and the
+/// header `x-list-truncated: true` says that there are more.
 #[debug_handler]
 async fn for_proposal(
     State(ctx): State<AppContext>,
@@ -200,7 +201,7 @@ async fn for_proposal(
             None => by_plan.push((l.plan_pid, vec![l])),
         }
     }
-    by_plan.truncate(usize::try_from(MAX_COMPARED).unwrap_or(usize::MAX));
+    let truncated = super::cut(&mut by_plan, MAX_COMPARED);
 
     let engine = MatchingEngine::new(MatchConfig::default());
     let query = Plan {
@@ -220,7 +221,7 @@ async fn for_proposal(
         }
     }
     hits.sort_by(|a, b| b.0.total_cmp(&a.0));
-    format::json(
+    let found = format::json(
         hits.into_iter()
             .map(|(score, plan, result, rows)| {
                 json!({
@@ -235,7 +236,8 @@ async fn for_proposal(
                 })
             })
             .collect::<Vec<_>>(),
-    )
+    )?;
+    Ok(super::say_cut(found, truncated))
 }
 
 /// The routes.

@@ -23,15 +23,17 @@ describe("a list the service cuts", () => {
   });
 
   it("is cut where the service cuts it", () => {
-    expect(service("controllers/strategy.rs")).toContain(
-      `.take(${CUT_AT.ideas})`,
-    );
-    const bulk = service("controllers/bulk.rs");
-    expect(bulk).toContain(`ORDER BY id DESC LIMIT ${CUT_AT.jobs}"`);
-    expect(bulk).toContain(`ORDER BY id LIMIT ${CUT_AT.held}"`);
-    expect(service("controllers/approvals.rs")).toContain(
-      `ORDER BY id DESC LIMIT ${CUT_AT.approvals}"`,
-    );
+    // The service names each limit once, reads one row more, and cuts there (AU-132).
+    for (const [file, name, at] of [
+      ["strategy", "IDEAS_LISTED", CUT_AT.ideas],
+      ["bulk", "JOBS_LISTED", CUT_AT.jobs],
+      ["bulk", "QUEUE_LISTED", CUT_AT.held],
+      ["approvals", "LISTED", CUT_AT.approvals],
+    ] as const) {
+      const source = service(`controllers/${file}.rs`);
+      expect(source).toContain(`\nconst ${name}: usize = ${at};`);
+      expect(source).toContain(`super::cut(&mut rows, ${name})`);
+    }
     expect(service("controllers/email_deliveries.rs")).toContain(
       `"limit", (1, ${CUT_AT.emails})`,
     );

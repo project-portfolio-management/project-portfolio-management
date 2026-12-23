@@ -160,6 +160,11 @@ fn feed_owner(sub: &str) -> crate::auth::MaybeAuthUser {
     )
 }
 
+/// The most tasks one calendar holds.
+const CALENDAR_TASKS: usize = 2000;
+/// The most planned slots one calendar holds.
+const CALENDAR_SLOTS: usize = 500;
+
 /// `GET /api/feeds/calendar.ics?token=` — the owner's due tasks, plus the
 /// milestones and sprint dates of the plans those tasks sit in, as all-day
 /// events with stable UIDs.
@@ -171,28 +176,28 @@ async fn calendar(
 ) -> Result<axum::response::Response> {
     let sub = owner_of(&ctx, &p.token).await?;
     let refs = refs_of(&sub);
-    let mine = if refs.is_empty() {
-        Vec::new()
-    } else {
-        sqlx::query_as::<_, tasks::Model>(
-            "SELECT * FROM tasks
-             WHERE assignee_ref = ANY($1) AND deleted_at IS NULL AND done_at IS NULL
-             ORDER BY id
-             LIMIT 2000",
-        )
-        .bind(refs)
-        .fetch_all(crate::db::pool(&ctx))
-        .await?
-    };
-    let mut plan_pids: Vec<Uuid> = mine.iter().map(|t| t.plan_pid).collect();
-    plan_pids.sort();
-    plan_pids.dedup();
+    let mut plan_pids: Vec<Uuid> = sqlx::query_scalar(
+        "SELECT DISTINCT plan_pid FROM tasks
+         WHERE assignee_ref = ANY($1) AND deleted_at IS NULL AND done_at IS NULL",
+    )
+    .bind(&refs)
+    .fetch_all(crate::db::pool(&ctx))
+    .await?;
+    // The plans that the owner may not see are left out first, so that they take no place in the limit (AU-132).
     let hidden = hidden_from_owner(&ctx, &sub, &plan_pids).await;
     plan_pids.retain(|p| !hidden.contains(p));
-    let mine: Vec<_> = mine
-        .into_iter()
-        .filter(|t| !hidden.contains(&t.plan_pid))
-        .collect();
+    let mut mine: Vec<tasks::Model> = sqlx::query_as(
+        "SELECT * FROM tasks
+         WHERE assignee_ref = ANY($1) AND plan_pid = ANY($2) AND deleted_at IS NULL AND done_at IS NULL
+         ORDER BY id
+         LIMIT $3",
+    )
+    .bind(&refs)
+    .bind(&plan_pids)
+    .bind(super::one_more(CALENDAR_TASKS))
+    .fetch_all(crate::db::pool(&ctx))
+    .await?;
+    let more_tasks = super::cut(&mut mine, CALENDAR_TASKS);
     let plan_names: std::collections::HashMap<Uuid, String> = if plan_pids.is_empty() {
         std::collections::HashMap::new()
     } else {
@@ -265,16 +270,18 @@ async fn calendar(
     // PL-4: the owner's own planned slots, as timed events (UTC). Slots on a
     // task that is gone are skipped; recent and future ones only.
     let cutoff = super::timestamp_before(crate::datetime::Timestamp::now(), 7, "the feed window")?;
-    let slots: Vec<planned_slots::Model> = sqlx::query_as(
+    let mut slots: Vec<planned_slots::Model> = sqlx::query_as(
         "SELECT * FROM planned_slots
          WHERE sub = $1 AND deleted_at IS NULL AND ends_at > $2
-         ORDER BY starts_at
-         LIMIT 500",
+         ORDER BY starts_at, id
+         LIMIT $3",
     )
     .bind(sub.as_str())
     .bind(cutoff)
+    .bind(super::one_more(CALENDAR_SLOTS))
     .fetch_all(crate::db::pool(&ctx))
     .await?;
+    let more_slots = super::cut(&mut slots, CALENDAR_SLOTS);
     for s in slots {
         let Some(title) = sqlx::query_scalar::<_, String>(
             "SELECT title FROM tasks WHERE pid = $1 AND deleted_at IS NULL LIMIT 1",
@@ -296,14 +303,16 @@ async fn calendar(
     }
     events.sort_by(|a, b| a.date.cmp(&b.date).then(a.uid.cmp(&b.uid)));
     let body = rules::ical("My work", crate::datetime::Timestamp::now(), &events);
-    Ok((
+    let calendar = (
         [(
             header::CONTENT_TYPE,
             HeaderValue::from_static("text/calendar; charset=utf-8"),
         )],
         body,
     )
-        .into_response())
+        .into_response();
+    // A calendar has no field for it.
+    Ok(super::say_cut(calendar, more_tasks || more_slots))
 }
 
 /// `GET /api/feeds/me.atom?token=` — the owner's notifications (newest 100)

@@ -285,7 +285,7 @@ fn capability_paths() -> Value {
                 "responses": { "200": { "description": "Scheduled actions" } } } },
         "/api/scheduled-actions/sweep": { "post": { "tags": ["automation"],
             "summary": "Fire every action now due (claim-based, so a deadline fires exactly once; capped per sweep)",
-            "responses": { "200": { "description": "Counts: fired, skipped_already_claimed, capped" } } } },
+            "responses": { "200": { "description": "Counts: fired, skipped_already_claimed, capped (more are due than one sweep takes)" } } } },
         "/api/automations/milestones/sweep": { "post": { "tags": ["automation"],
             "summary": "Fire every enabled milestone_due rule matching a milestone whose due date has arrived (FR-32; claim-based, so each rule/milestone pair fires exactly once, ever — not once per sweep)",
             "responses": { "200": { "description": "Counts: fired, already_claimed, capped" } } } },
@@ -315,14 +315,14 @@ fn insight_paths() -> Value {
         "/api/executive/benefits": get("executive", "Benefits realization per portfolio: per-currency target vs realized (ratio only with a positive target) + non-financial status counts"),
         "/api/financials/variance": get("financials", "Budget variance (minor units, per currency, never merged) by collection, portfolio, and category"),
         "/api/financials/exposure": get("financials", "Per-currency estate exposure: planned / actual / remaining totals; deliberately no FX conversion"),
-        "/api/technology/dependency-risk": get("technology", "Dependency lens: top fan-out items, cross-portfolio edges, edges with a RAG-red predecessor"),
+        "/api/technology/dependency-risk": get("technology", "Dependency lens: the ten items that most others depend on, cross-portfolio edges, edges with a RAG-red predecessor"),
         "/api/technology/radar": get("technology", "Technology radar from tech:<name>[:<ring>] tags; majority ring vote, ties break cautious"),
         "/api/executive/alignment": get("executive", "Strategic-alignment coverage: per-collection aligned/unaligned counts, unaligned spend per currency, ranked unaligned items"),
         "/api/technology/debt": get("technology", "Technical-debt register: risks categorized tech_debt, exposure-sorted, with status counts"),
         "/api/technology/flow": get("technology", "Delivery-flow metrics: milestone throughput per month + median lead time in calendar days (?months=, cap 24)"),
         "/api/scenarios/compare": get("executive", "Side-by-side scenario comparison (?a=&b=): live evaluations + per-currency planned deltas, exposure/alignment deltas"),
         "/api/board/pack": get("oversight", "Board pack (?from=&to=): window decisions, benefits realized, milestones completed, tranches released + as-of-now health"),
-        "/api/board/investments": get("oversight", "Money-moving decisions: scenario commits, tranche releases, approved proposals (newest first, cap 100)"),
+        "/api/board/investments": get("oversight", "Money-moving decisions: scenario commits, tranche releases, approved proposals (newest first, at most 100; truncated says that there are more)"),
         "/api/board/trends": get("oversight", "The latest stored estate snapshots (?limit=, default 100, at most 500), oldest first; truncated says older ones are left out; no interpolated history"),
         "/api/auditor/feed": { "get": { "tags": ["oversight"],
             "summary": "Audit feed for a collector (?after=&limit=): every audit row after an id, oldest first, none passed over; next_after is the place to keep. access=admin or audit=feed, a read-only token included",
@@ -336,7 +336,7 @@ fn insight_paths() -> Value {
         "/api/auditor/evidence-pack": get("oversight", "Period evidence bundle (?from=&to=&format=json|csv): audit rows (at most 2000, oldest first) + decisions. truncated says that more rows exist; a CSV says it in its file name and in the x-report-truncated header. Rows about rates and costs are withheld as in the trail"),
         "/api/compliance/register": get("oversight", "Compliance risk register (category=compliance, exposure-sorted)"),
         "/api/compliance/findings": get("oversight", "Conformance findings (?review_days=): overdue-unreviewed items, ownerless escalations, overdue reviews, approver-less approvals"),
-        "/api/risk/heatmap": get("oversight", "CRO heatmap: probability x impact cells, top risks, posture, concentration, hygiene, declared appetite + breaches"),
+        "/api/risk/heatmap": get("oversight", "CRO heatmap: probability x impact cells, the ten top risks, posture, concentration, hygiene (ten reviews that are overdue, and how many there are), declared appetite + breaches"),
         "/api/security/register": get("oversight", "Security risk register + the no-security-risk-at-late-stage heuristic"),
         "/api/regulator/extract": get("oversight", "Deliberately coarse per-portfolio aggregates; ABAC mask obligation withholds names"),
         "/api/plans/{pid}/tasks": {
@@ -356,9 +356,9 @@ fn insight_paths() -> Value {
                 { "name": "pid", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } },
                 { "name": "t_pid", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }],
             "get": { "tags": ["engineering"], "summary": "One task, optionally with its sub-resources embedded",
-                "description": "Without include the answer is the bare task, as the list shows it. ?include=children,relations,transitions,raci,time_entries answers {task, included, omitted} instead, each set being the live rows its own route would return (capped at 200). A sub-resource whose module is off for the plan is omitted (reason module_disabled); transitions, raci and time_entries name people, so they are omitted for a caller who may not manage people (reason masked); an omitted name is listed, never silently missing. An unknown name is a 422 listing the allowed ones. A task of another plan, or a deleted one, is 404.",
+                "description": "Without include the answer is the bare task, as the list shows it. ?include=children,relations,transitions,raci,time_entries answers {task, included, omitted, truncated} instead, each set being the live rows its own route would return (at most 200; truncated names those that have more). A sub-resource whose module is off for the plan is omitted (reason module_disabled); transitions, raci and time_entries name people, so they are omitted for a caller who may not manage people (reason masked); an omitted name is listed, never silently missing. An unknown name is a 422 listing the allowed ones. A task of another plan, or a deleted one, is 404.",
                 "parameters": [{ "name": "include", "in": "query", "required": false, "description": "comma-separated: children, relations, transitions, raci, time_entries", "schema": { "type": "string" } }],
-                "responses": { "200": { "description": "The task, or {task, included, omitted}" }, "404": { "description": "Unknown plan or task" }, "422": { "description": "An unknown include" } } },
+                "responses": { "200": { "description": "The task, or {task, included, omitted, truncated}" }, "404": { "description": "Unknown plan or task" }, "422": { "description": "An unknown include" } } },
             "put": { "tags": ["engineering"], "summary": "Update task fields (status changes go through PATCH)", "description": "Replaces the fields it takes; one left out is cleared (flow_type is kept). The task list, a single task and the answers of create, update and move carry edit_tag, a digest of those fields (a plan read with ?include=tasks does not). Sent back as If-Match, a task whose fields changed since is refused with 412 and nothing is written; without If-Match the write goes ahead.", "responses": { "200": { "description": "The task" }, "412": { "description": "If-Match no longer names the task: read it again, then retry" }, "422": { "description": "Validation failure" } } },
             "patch": { "tags": ["engineering"], "summary": "Board move: {status, blocked_reason?}; stamps status_changed_at, first done stamps done_at. blocked_reason (waiting_on_person, external_dependency, awaiting_decision, awaiting_resource, other) is allowed only on a move into blocked and is recorded on the transition", "responses": { "200": { "description": "The task" }, "422": { "description": "Unknown status, or a blocked_reason outside the list or on a move to another status" } } },
             "delete": { "tags": ["engineering"], "summary": "Soft-delete the task", "responses": { "200": { "description": "Deleted" } } }
@@ -382,7 +382,7 @@ fn insight_paths() -> Value {
             "summary": "Ingest a deploy/incident/recovery event (deploy needs environment; recovery references its incident)",
             "responses": { "200": { "description": "The stored event" }, "422": { "description": "Validation failure" } } } },
         "/api/devops/metrics": get("devops", "DORA-style metrics from ingested events only (?months=): deploys, incidents, MTTR over linked pairs, declared-cause change failure"),
-        "/api/devops/releases": get("devops", "Release register: ingested deploy events, newest first (cap 200)"),
+        "/api/devops/releases": get("devops", "Release register: ingested deploy events, newest first (at most 200; truncated says that there are more)"),
         "/api/engineering/blocked": get("engineering", "Estate blocked-work aging (calendar days since entering blocked)"),
         "/api/engineering/moscow": get("engineering", "MoSCoW scope cut from moscow:<band> tags (untagged counted, never guessed)"),
         "/api/engineering/delivery-links": get("engineering", "External delivery-tracker identifiers per item + the untracked list"),
@@ -447,6 +447,7 @@ fn crud_paths() -> Value {
                 "post": {
                     "tags": ["matching"],
                     "summary": "Match a query against stored plans",
+                    "description": "The search index names the plans that are nearest to the query, and the nearest 200 that the caller may read are scored.",
                     "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Plan" } } } },
                     "responses": { "200": { "description": "Scored matches",
                         "content": { "application/json": { "schema": { "type": "array", "items": { "$ref": "#/components/schemas/ScoredRef" } } } } },
@@ -466,7 +467,7 @@ fn crud_paths() -> Value {
                 }
             },
             "/api/plans/merges/recent": {
-                "get": { "tags": ["matching"], "summary": "Recent merge-history records", "responses": { "200": { "description": "Merge records" } } }
+                "get": { "tags": ["matching"], "summary": "The newest 100 merge-history records", "responses": { "200": { "description": "Merge records" } } }
             }
     })
 }
@@ -489,14 +490,14 @@ fn aux_paths() -> Value {
                 "get": { "tags": ["audit"], "summary": "Recent audit-log entries", "description": "Newest first, at most 100. Rows about rates and costs are left out for a caller without finance access.", "responses": { "200": { "description": "Audit entries" } } }
             },
             "/api/plans/events/recent": {
-                "get": { "tags": ["audit"], "summary": "Recent events from the in-memory stream", "responses": { "200": { "description": "Events" } } }
+                "get": { "tags": ["audit"], "summary": "The newest 100 events", "responses": { "200": { "description": "Events" } } }
             },
             "/api/plans/{pid}": {
                 "parameters": [{ "name": "pid", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }],
                 "get": { "tags": ["plans"], "summary": "Fetch the stored plan",
-                    "description": "Without include the response is the bare plan, unchanged, with an ETag to send back as If-Match when replacing it. With include (a comma list of milestones, risks, tasks, components, time_entries, budget_lines) the response is { plan, included, omitted }: the same live rows each sub-resource's own route returns (at most 200 each), saving a request apiece. A sub-resource whose module is off for the plan is left out and listed in omitted with reason module_disabled; a masked read pulls nothing operational and lists every requested name as masked. An unknown name is 422 listing the allowed ones.",
+                    "description": "Without include the response is the bare plan, unchanged, with an ETag to send back as If-Match when replacing it. With include (a comma list of milestones, risks, tasks, components, time_entries, budget_lines) the response is { plan, included, omitted, truncated }: the same live rows each sub-resource's own route returns (at most 200 each; truncated names those that have more), saving a request apiece. A sub-resource whose module is off for the plan is left out and listed in omitted with reason module_disabled; a masked read pulls nothing operational and lists every requested name as masked. An unknown name is 422 listing the allowed ones.",
                     "parameters": [{ "name": "include", "in": "query", "required": false, "description": "Comma-separated sub-resources to embed", "schema": { "type": "string" } }],
-                    "responses": { "200": { "description": "Plan, or { plan, included, omitted } with include", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Plan" } } } }, "404": { "description": "Not found" }, "422": { "description": "Unknown include name" } } },
+                    "responses": { "200": { "description": "Plan, or { plan, included, omitted, truncated } with include", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Plan" } } } }, "404": { "description": "Not found" }, "422": { "description": "Unknown include name" } } },
                 "put": { "tags": ["plans"], "summary": "Replace a plan's payload",
                     "description": "Replaces the whole plan. Send If-Match with the ETag of GET /api/plans/{pid} and a plan changed or moved since is refused with 412 and not written; without it the write goes ahead, over whatever was saved meanwhile.",
                     "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Plan" } } } },
@@ -613,7 +614,7 @@ fn tba_paths() -> Value {
             "get": {
                 "tags": ["time-based-analysis"],
                 "summary": "The append-only status-transition log for one task",
-                "description": "Read-only: there is no edit or delete route. Correcting history means moving the card, which is itself recorded. `backfilled` marks a transition synthesized by the migration rather than observed.",
+                "description": "Read-only: there is no edit or delete route. Correcting history means moving the card, which is itself recorded. `backfilled` marks a transition synthesized by the migration rather than observed. The oldest 5,000 are given; truncated says that there are more.",
                 "parameters": [plan, task],
                 "responses": { "200": { "description": "Transitions in time order" },
                                "404": { "description": "Unknown plan or task" } }
@@ -623,7 +624,7 @@ fn tba_paths() -> Value {
             "get": {
                 "tags": ["time-based-analysis"],
                 "summary": "Per-task time-based analysis",
-                "description": "Cycle time is what the team controls (first started → finished); lead time is what the requester waits (created → finished). They are different numbers and the difference is the backlog dwell — quoting the first as delivery time is the commonest misreport in flow measurement, so both are always returned. flow_efficiency is work over cycle time; by_status and by_category partition the lead time, so no time is lost.",
+                "description": "Cycle time is what the team controls (first started → finished); lead time is what the requester waits (created → finished). They are different numbers and the difference is the backlog dwell — quoting the first as delivery time is the commonest misreport in flow measurement, so both are always returned. flow_efficiency is work over cycle time; by_status and by_category partition the lead time, so no time is lost. The oldest 5,000 transitions are read; truncated says that there are more, and then the figures stop short.",
                 "parameters": [plan, task],
                 "responses": { "200": { "description": "Analysis" },
                                "404": { "description": "Unknown plan or task" } }
@@ -1064,7 +1065,7 @@ fn distribution_paths() -> Value {
             "get": {
                 "tags": ["flow-distribution"],
                 "summary": "The feature / defect / risk / debt mix of completed work",
-                "description": "The fifth Flow Framework metric, and the only one not already computed under time-based-analysis vocabulary — Flow Time, Velocity, Efficiency and Load are served by /api/plans/{pid}/time-analysis and /flow, and are deliberately not republished here under Flow-Framework names. Work with no declared type is reported as unclassified and counted separately, never folded into feature, because absorbing it would flatter the share a reader is most likely to act on. An intended mix is reported against only when a deployment declares one: absent that, the mix is reported without judgement, since an unlabelled target is how a measurement becomes a quota.",
+                "description": "The fifth Flow Framework metric, and the only one not already computed under time-based-analysis vocabulary — Flow Time, Velocity, Efficiency and Load are served by /api/plans/{pid}/time-analysis and /flow, and are deliberately not republished here under Flow-Framework names. Work with no declared type is reported as unclassified and counted separately, never folded into feature, because absorbing it would flatter the share a reader is most likely to act on. An intended mix is reported against only when a deployment declares one: absent that, the mix is reported without judgement, since an unlabelled target is how a measurement becomes a quota. The latest 5,000 tasks done in the window and as many closed risks are read of each plan; truncated says that there is more, or that a rollup left plans out.",
                 "parameters": [
                     { "name": "pid", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } },
                     { "name": "window_days", "in": "query", "schema": { "type": "integer", "default": 90, "minimum": 1, "maximum": 3650 } },
@@ -1214,7 +1215,7 @@ fn effort_paths() -> Value {
             },
             "get": {
                 "tags": ["effort"],
-                "summary": "The plan's time entries, newest first (cap 5000)",
+                "summary": "The plan's time entries, newest first (at most 5,000; the header x-list-truncated: true says that there are more)",
                 "parameters": [plan],
                 "responses": { "200": { "description": "Entries" }, "404": { "description": "Unknown plan" } }
             }
@@ -1398,7 +1399,7 @@ fn value_paths() -> Value {
             "get": {
                 "tags": ["value"],
                 "summary": "The realized-gains view: transformation ROI, Time-to-Value, adoption, performance to business case",
-                "description": "Every figure is derived on read, so recording a value point corrects every number resting on it. Investment is actual cost, not planned — ROI on money not yet spent is a forecast, and this view reports what happened. Only value points with a currency are money; the others are counted in points_not_money and are in no figure. When the value and the cost are not all in one currency, the ROI and both its inputs are null with mixed_currency rather than silently adding pounds to euros. With no value point in money the ROI and realized_minor are null with unrealized; investment_minor is still given. Absent evidence reports null with a reason and sorts last, never 0: a plan with no value points has not failed to deliver — it has not been measured, and those are different findings.",
+                "description": "Every figure is derived on read, so recording a value point corrects every number resting on it. Investment is actual cost, not planned — ROI on money not yet spent is a forecast, and this view reports what happened. Only value points with a currency are money; the others are counted in points_not_money and are in no figure. When the value and the cost are not all in one currency, the ROI and both its inputs are null with mixed_currency rather than silently adding pounds to euros. With no value point in money the ROI and realized_minor are null with unrealized; investment_minor is still given. Absent evidence reports null with a reason and sorts last, never 0: a plan with no value points has not failed to deliver — it has not been measured, and those are different findings. The earliest 5,000 value points are read; truncated says that there are more, and then the figures stop short.",
                 "parameters": [plan],
                 "responses": {
                     "200": { "description": "Derived view (ETag-conditional; carries as_of)" },
@@ -1411,7 +1412,7 @@ fn value_paths() -> Value {
             "get": {
                 "tags": ["value"],
                 "summary": "The strategic-performance view: stakeholder NPS, schedule and financial indices",
-                "description": "SPI and CPI need a phased budget baseline this service does not yet hold, so they are reported as unmeasured with the reason — rather than omitted (which would look like nothing to say) or defaulted to 1.0 (which would say 'exactly on plan').",
+                "description": "SPI and CPI need a phased budget baseline this service does not yet hold, so they are reported as unmeasured with the reason — rather than omitted (which would look like nothing to say) or defaulted to 1.0 (which would say 'exactly on plan'). The newest 5,000 survey answers are read; stakeholder.truncated says that there are more.",
                 "parameters": [plan],
                 "responses": {
                     "200": { "description": "Derived view (ETag-conditional; carries as_of)" },
@@ -1657,13 +1658,13 @@ fn personal_paths() -> Value {
             "get": {
                 "tags": ["me"],
                 "summary": "The caller's notifications with their digest choices applied",
-                "description": "A kind set to daily collapses into one line per (subject, local day in tz) that lists every notification it stands for in pids; nothing is dropped or delayed. unread_count counts individual notifications, not lines.",
+                "description": "A kind set to daily collapses into one line per (subject, local day in tz) that lists every notification it stands for in pids; nothing is dropped or delayed. unread_count counts individual notifications, not lines. The newest 500 are read; truncated says that there are older ones.",
                 "security": [{ "bearer": [] }],
                 "parameters": [
                     tz,
                     { "name": "unread", "in": "query", "schema": { "type": "boolean" } }
                 ],
-                "responses": { "200": { "description": "tz, items, unread_count" }, "401": { "description": "Missing or invalid bearer token" }, "422": { "description": "Invalid tz, or an identity that cannot be addressed" } }
+                "responses": { "200": { "description": "tz, items, unread_count, truncated" }, "401": { "description": "Missing or invalid bearer token" }, "422": { "description": "Invalid tz, or an identity that cannot be addressed" } }
             }
         }
     })

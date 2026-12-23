@@ -430,6 +430,9 @@ struct Reference {
     text: Option<String>,
 }
 
+/// The most meetings, and the most lessons, that one answer lists.
+const REFERRERS_LISTED: usize = 100;
+
 /// `GET /api/plans/{pid}/references` query.
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
 pub(crate) struct ReferencesQuery {
@@ -442,7 +445,7 @@ pub(crate) struct ReferencesQuery {
 /// `GET /api/plans/{pid}/references?kind=&pid=`: the meetings and the lessons that point at one record of the plan.
 /// The plan guard runs first (a plan the caller cannot read is a `404`), then the target must be a live record of
 /// this plan, else it answers as one that does not exist; only then are references read, and `count` is the length
-/// of what is listed (at most 100 meetings and 100 lessons).
+/// of what is listed (at most 100 meetings and 100 lessons; `truncated` says that there are more).
 #[debug_handler]
 async fn references(
     State(ctx): State<AppContext>,
@@ -457,18 +460,20 @@ async fn references(
     let Some(title) = describe(&ctx, plan.pid, &link).await? else {
         return Err(Error::NotFound);
     };
-    let rows: Vec<Reference> = sqlx::query_as(
+    let mut rows: Vec<Reference> = sqlx::query_as(
         "SELECT m.pid AS meeting_pid, m.title AS meeting_title, m.status AS meeting_status, \
                 m.scheduled_on AS scheduled_on, i.part AS part, i.outcome_kind AS outcome_kind, i.text AS text \
          FROM meeting_items i JOIN meetings m ON m.pid = i.meeting_pid \
          WHERE m.plan_pid = $1 AND m.deleted_at IS NULL AND i.link_kind = $2 AND i.link_pid = $3 \
-         ORDER BY m.scheduled_on DESC, i.id LIMIT 100",
+         ORDER BY m.scheduled_on DESC, i.id LIMIT $4",
     )
     .bind(plan.pid)
     .bind(&q.kind)
     .bind(q.pid)
+    .bind(super::one_more(REFERRERS_LISTED))
     .fetch_all(crate::db::pool(&ctx))
     .await?;
+    let more_meetings = super::cut(&mut rows, REFERRERS_LISTED);
     let meetings: Vec<serde_json::Value> = rows
         .iter()
         .map(|r| {
@@ -483,17 +488,20 @@ async fn references(
             })
         })
         .collect();
-    let lessons: Vec<serde_json::Value> = sqlx::query_as::<_, lessons::Model>(
+    let mut lessons: Vec<lessons::Model> = sqlx::query_as(
         "SELECT * FROM lessons
          WHERE plan_pid = $1 AND deleted_at IS NULL AND link_kind = $2 AND link_pid = $3
-         ORDER BY id LIMIT 100",
+         ORDER BY id LIMIT $4",
     )
     .bind(plan.pid)
     .bind(&q.kind)
     .bind(q.pid)
+    .bind(super::one_more(REFERRERS_LISTED))
     .fetch_all(crate::db::pool(&ctx))
-    .await?
-    .into_iter()
+    .await?;
+    let more_lessons = super::cut(&mut lessons, REFERRERS_LISTED);
+    let lessons: Vec<serde_json::Value> = lessons
+        .into_iter()
         .map(|l| json!({ "lesson_pid": l.pid, "occasion": l.occasion, "category": l.category, "summary": l.summary }))
         .collect();
     format::json(json!({
@@ -501,6 +509,7 @@ async fn references(
         "meetings": meetings,
         "lessons": lessons,
         "count": meetings.len() + lessons.len(),
+        "truncated": more_meetings || more_lessons,
     }))
 }
 

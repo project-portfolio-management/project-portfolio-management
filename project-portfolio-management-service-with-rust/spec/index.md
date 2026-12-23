@@ -2107,9 +2107,28 @@ and its English `detail`; each fact a screen must show is a field, not only Engl
   - the flow, ageing and forecast answers read at most 1,000 unfinished tasks of a plan and its 1,000 last finished, told
     apart by the category of their state (a reopened task is unfinished), and carry `board`: `tasks`, `tasks_read`,
     `truncated`;
-  - the issue register's summary counts within the `plan` and `owner` filters, whatever the others.
+  - the issue register's summary counts within the `plan` and `owner` filters, whatever the others;
+  - a bare list has no field for it, so it sends the header `x-list-truncated: true`, on each of its pages: ideas, proposals,
+    what a proposal is like (its duplicates and its lessons), approvals, bulk jobs, the review queue, dependencies, a plan's
+    time entries and a sink's deliveries. So does the calendar feed. Without the header nothing was left out;
+  - an object says it in `truncated`, or in a field beside the list that was cut (`snapshots_truncated`,
+    `artifacts_capped`, `overdue_reviews_total`); `?include=` names the sets that were cut in
+    `truncated`;
+  - a sweep is `capped` when more are due than it takes, not when it took as many as it may;
+  - the flow distribution counts the work done in its window, whatever was done before it, and the calendar feed the tasks
+    that its owner may see;
+  - a schedule simulation gives the earliest 400 finish dates of its histogram (`histogram_truncated`), the forecast of a programme in the money
+    view and the director pack stops looking beneath once it has found 2,000 plans (`truncated`), and a project that finds no slot at the drum says whether
+    every start was tried or the first 400.
+  - for proposals, what a proposal is like (its duplicates and its lessons), the change requests of all plans, releases, a task's relations and the
+    calendar feed, the limit is of the rows that the caller may see, and so is the word.
 
-  Tests: `tests/requests/limits_after_filters.rs`, `the_commitments_list_filters_first_and_cuts_after`.
+  `tests/fixed_limits.rs` reads the Rust source of the service and of the domain crate, all but the tests in it, and finds in each function: a `LIMIT` or
+  `FETCH FIRST` in a statement other than of one row, `row_number() OVER`, `.take`, `.truncate`, `cut`, `.split_off`, the first of `.chunks`, and an
+  `if` or `while` that stops at the length of a list. Each has a line with what its answer says; a new one fails until it has one. It does not see a
+  limit written some other way: a slice, a loop that counts by itself or over a range, SQL outside the Rust source, another crate.
+  Tests: `tests/requests/limits_after_filters.rs`, `tests/limits_signed_in.rs`,
+  `the_commitments_list_filters_first_and_cuts_after`.
 - **A line draws only on an allocation of its own source.** `PUT …/budget-lines/{line}/funding-source` to another source
   takes the line off its allocation in the same transaction; the answer (`left_allocation_pid`) and the audit row name the
   one it left. A line that an earlier version left on another source's allocation does not count there (AU-170). Test:

@@ -310,12 +310,16 @@ fn row_json(r: &Row, names: &HashMap<Uuid, String>) -> serde_json::Value {
     })
 }
 
-/// Each programme in `ids` with every plan beneath it in `include`, the programme first, at most 2,000 plans a tree.
+/// The plans of one programme after which no more are looked for beneath them.
+const TREE_PLANS: usize = 2000;
+
+/// Each programme in `ids` with every plan beneath it in `include`, the programme first, and whether a plan beneath
+/// was left out: a tree of [`TREE_PLANS`] is not looked into further.
 fn programme_trees(
     all: &[plans::Model],
     include: &HashSet<Uuid>,
     ids: &[&plans::Model],
-) -> Vec<Vec<Uuid>> {
+) -> Vec<(Vec<Uuid>, bool)> {
     let mut children: HashMap<Uuid, Vec<Uuid>> = HashMap::new();
     for c in all.iter().filter(|c| include.contains(&c.pid)) {
         if let Some(par) = c.parent_pid {
@@ -327,7 +331,7 @@ fn programme_trees(
             let mut tree = vec![p.pid];
             let mut seen: HashSet<Uuid> = HashSet::from([p.pid]);
             let mut i = 0;
-            while i < tree.len() && tree.len() < 2000 {
+            while i < tree.len() && tree.len() < TREE_PLANS {
                 if let Some(cs) = children.get(&tree[i]) {
                     for c in cs {
                         if seen.insert(*c) {
@@ -337,7 +341,12 @@ fn programme_trees(
                 }
                 i += 1;
             }
-            tree
+            let more = tree[i..].iter().any(|p| {
+                children
+                    .get(p)
+                    .is_some_and(|cs| cs.iter().any(|c| !seen.contains(c)))
+            });
+            (tree, more)
         })
         .collect()
 }
@@ -414,13 +423,13 @@ pub(crate) async fn money_section(
     let trees = programme_trees(&all, include, &ids);
     let every: Vec<Uuid> = trees
         .iter()
-        .flatten()
+        .flat_map(|(tree, _)| tree)
         .copied()
         .collect::<HashSet<Uuid>>()
         .into_iter()
         .collect();
     let forecasts = super::financials::forecasts_of(ctx, &every).await?;
-    for (p, tree) in ids.into_iter().zip(&trees) {
+    for (p, (tree, more)) in ids.into_iter().zip(&trees) {
         let fs: Vec<crate::financials::Forecast> = tree
             .iter()
             .filter_map(|n| forecasts.get(n).cloned())
@@ -432,6 +441,7 @@ pub(crate) async fn money_section(
             "whole_life_forecast": {
                 "rows": roll.rows, "plans_without_a_currency_signal": roll.no_currency_signal,
                 "plans_with_an_unreadable_baseline": roll.unreadable_baseline,
+                "truncated": more,
                 "note": "The existing forecast (actual to date plus estimate to complete) over the whole life of the programme, not the financial year; one row per currency.",
             },
         }));

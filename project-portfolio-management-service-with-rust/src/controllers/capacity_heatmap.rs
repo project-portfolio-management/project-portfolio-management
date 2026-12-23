@@ -318,13 +318,15 @@ async fn set_peer_link(
     let ms = members_of(&ctx, pid).await?;
     let mut out = pool_json(&row, &ms);
     if let Some(old) = before {
-        out["peer_demand_withdrawals"] = withdraw_on_unlink(&ctx, &headers, pid, old).await?;
+        let (sent, truncated) = withdraw_on_unlink(&ctx, &headers, pid, old).await?;
+        out["peer_demand_withdrawals"] = sent;
+        out["peer_demand_withdrawals_truncated"] = truncated.into();
     }
     format::json(out)
 }
 
 /// The most withdrawals one unlink sends (FB-5); beyond it nothing more is sent and the rows keep their outcome.
-const WITHDRAWALS_MAX: u64 = 2_400;
+const WITHDRAWALS_MAX: usize = 2_400;
 
 /// When a pool's link to the workforce service is removed or changed (FB-5), withdraw from the WPM pool it was linked
 /// to every figure PPM sent there: for each programme and month whose latest send carried a figure above zero, send
@@ -336,9 +338,9 @@ async fn withdraw_on_unlink(
     headers: &axum::http::HeaderMap,
     pool: Uuid,
     old: String,
-) -> Result<serde_json::Value> {
+) -> Result<(serde_json::Value, bool)> {
     use crate::wpm_bridge::{self as bridge, DemandPlan};
-    let rows: Vec<peer_demand_sends::Model> = sqlx::query_as(
+    let mut rows: Vec<peer_demand_sends::Model> = sqlx::query_as(
         "SELECT * FROM peer_demand_sends
          WHERE pool_pid = $1 AND peer_pool_ref = $2 AND fte_centi > $3
          ORDER BY month, plan_pid
@@ -347,9 +349,10 @@ async fn withdraw_on_unlink(
     .bind(pool)
     .bind(&old)
     .bind(0_i64)
-    .bind(i64::try_from(WITHDRAWALS_MAX).unwrap_or(i64::MAX))
+    .bind(super::one_more(WITHDRAWALS_MAX))
     .fetch_all(crate::db::pool(ctx))
     .await?;
+    let truncated = super::cut(&mut rows, WITHDRAWALS_MAX);
     let unlinked_at = crate::datetime::Timestamp::now();
     let base = bridge::base_url();
     let bearer = bridge::bearer_of(headers);
@@ -416,7 +419,7 @@ async fn withdraw_on_unlink(
             }
         });
     }
-    Ok(serde_json::Value::Array(answer))
+    Ok((serde_json::Value::Array(answer), truncated))
 }
 
 // ---- commitments ----------------------------------------------------------------------------

@@ -202,12 +202,13 @@ pub(crate) struct InboxParams {
 }
 
 /// Rows read per request.
-const INBOX_CAP: i64 = 500;
+const INBOX_CAP: usize = 500;
 
 /// `GET /api/me/inbox` — the caller's notifications with their digest
 /// choices applied. A kind set to `daily` collapses into one line per
 /// (subject, local day) that **lists every notification** it stands for;
-/// nothing is dropped. `unread_count` counts individual notifications.
+/// of those read, nothing is dropped. `unread_count` counts individual notifications.
+/// The newest [`INBOX_CAP`] are read, and `truncated` says that there are older ones.
 #[debug_handler]
 async fn inbox(
     State(ctx): State<AppContext>,
@@ -227,11 +228,14 @@ async fn inbox(
     if params.unread.unwrap_or(false) {
         query.push(" AND read_at IS NULL");
     }
-    query.push(" ORDER BY id DESC LIMIT ").push_bind(INBOX_CAP);
-    let rows: Vec<notifications::Model> = query
+    query
+        .push(" ORDER BY id DESC LIMIT ")
+        .push_bind(super::one_more(INBOX_CAP));
+    let mut rows: Vec<notifications::Model> = query
         .build_query_as()
         .fetch_all(crate::db::pool(&ctx))
         .await?;
+    let truncated = super::cut(&mut rows, INBOX_CAP);
     let daily: BTreeSet<String> = sqlx::query_scalar::<_, String>(
         "SELECT kind FROM notification_prefs WHERE sub = $1 AND channel = $2 AND digest = 'daily'",
     )
@@ -259,6 +263,7 @@ async fn inbox(
         "tz": zone.name(),
         "items": items,
         "unread_count": unread_count,
+        "truncated": truncated,
     }))
 }
 

@@ -25,7 +25,7 @@ use crate::models::audit_logs::Model as AuditModel;
 use crate::value as rules;
 
 /// Upper bound on rows read for a rollup query, so a runaway table cannot produce an unbounded response.
-const MAX_ROWS: i64 = 5000;
+const MAX_ROWS: usize = 5000;
 
 /// `POST /api/plans/{pid}/business-case` body.
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
@@ -302,13 +302,16 @@ async fn value_realization(
 ) -> Result<Response> {
     let plan = find_plan(&ctx, &pid).await?;
 
-    let points: Vec<value_points::Model> = sqlx::query_as(
-        "SELECT * FROM value_points WHERE plan_pid = $1 AND deleted_at IS NULL LIMIT $2",
+    // The earliest are kept, as the time to value is that of the first measurable one.
+    let mut points: Vec<value_points::Model> = sqlx::query_as(
+        "SELECT * FROM value_points WHERE plan_pid = $1 AND deleted_at IS NULL
+         ORDER BY observed_at, id LIMIT $2",
     )
     .bind(plan.pid)
-    .bind(MAX_ROWS)
+    .bind(super::one_more(MAX_ROWS))
     .fetch_all(crate::db::pool(&ctx))
     .await?;
+    let truncated = super::cut(&mut points, MAX_ROWS);
     let targets: Vec<business_case_targets::Model> = sqlx::query_as(
         "SELECT * FROM business_case_targets WHERE plan_pid = $1 AND deleted_at IS NULL",
     )
@@ -373,6 +376,7 @@ async fn value_realization(
 
     let body = serde_json::json!({
         "plan_pid": plan.pid.to_string(),
+        "truncated": truncated,
         "transformation_roi": roi,
         "time_to_value": rules::time_to_value(&facts),
         "adoption": adoption_view,
@@ -399,15 +403,16 @@ async fn performance(
     headers: HeaderMap,
 ) -> Result<Response> {
     let plan = find_plan(&ctx, &pid).await?;
-    let responses: Vec<satisfaction_responses::Model> = sqlx::query_as(
+    let mut responses: Vec<satisfaction_responses::Model> = sqlx::query_as(
         "SELECT * FROM satisfaction_responses
          WHERE plan_pid = $1 AND deleted_at IS NULL AND instrument = 'nps'
-         LIMIT $2",
+         ORDER BY surveyed_at DESC, id DESC LIMIT $2",
     )
     .bind(plan.pid)
-    .bind(MAX_ROWS)
+    .bind(super::one_more(MAX_ROWS))
     .fetch_all(crate::db::pool(&ctx))
     .await?;
+    let truncated = super::cut(&mut responses, MAX_ROWS);
     let scores: Vec<u8> = responses
         .iter()
         .filter_map(|r| u8::try_from(r.score).ok())
@@ -455,7 +460,7 @@ async fn performance(
 
     let body = serde_json::json!({
         "plan_pid": plan.pid.to_string(),
-        "stakeholder": { "nps": rules::nps(&scores) },
+        "stakeholder": { "nps": rules::nps(&scores), "truncated": truncated },
         "schedule": {
             "spi": spi,
             "unit": "basis_points",

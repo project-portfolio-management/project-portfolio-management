@@ -448,3 +448,442 @@ async fn unfinished_and_finished_tasks_have_a_limit_each() {
     })
     .await;
 }
+
+/// Get `path`, and whether the answer has the header that says it was cut.
+async fn listed(request: &axum_test::TestServer, path: &str) -> (usize, bool) {
+    let answer = request.get(path).await;
+    answer.assert_status_ok();
+    let said = answer
+        .headers()
+        .get("x-list-truncated")
+        .is_some_and(|v| v == "true");
+    let rows: Value = answer.json();
+    (
+        rows.as_array()
+            .unwrap_or_else(|| panic!("{path}: {rows}"))
+            .len(),
+        said,
+    )
+}
+
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (DB_URL); run with `cargo test -- --ignored`"]
+async fn a_scheduled_action_sweep_that_left_nothing_out_is_not_capped() {
+    super::isolate_search_index();
+    request::<App, _, _>(|request, ctx| async move {
+        for (rows, sweeps) in [(500, &[(500, false)][..]), (501, &[(500, true), (1, false)][..])] {
+            sqlx::query(
+                "INSERT INTO scheduled_actions (pid, subject_kind, subject_pid, action_kind, payload, due_at)
+                 SELECT gen_random_uuid(), 'plan', gen_random_uuid(), 'notify',
+                        '{\"recipient_ref\": \"person:77777777-7777-7777-7777-777777777777\"}', now() - interval '1 day'
+                 FROM generate_series(1, $1)",
+            )
+            .bind(rows)
+            .execute(db::pool(&ctx))
+            .await
+            .expect("scheduled actions");
+            for (fired, capped) in sweeps {
+                let swept: Value = request.post("/api/scheduled-actions/sweep").await.json();
+                assert_eq!(
+                    (&swept["fired"], &swept["capped"]),
+                    (&json!(fired), &json!(capped)),
+                    "{swept}"
+                );
+            }
+        }
+    })
+    .await;
+}
+
+/// Each list with a fixed limit, stored at the limit and then one past it. At the limit nothing was left out.
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (DB_URL); run with `cargo test -- --ignored`"]
+async fn a_bare_list_that_stopped_says_so_in_a_header() {
+    super::isolate_search_index();
+    request::<App, _, _>(|request, ctx| async move {
+        let plan = plan_of(&request, "Project", "Long lists").await;
+        for (path, limit, sql) in [
+            (
+                "/api/ideas".to_string(),
+                200,
+                "INSERT INTO ideas (pid, title, tags, votes, status)
+                 SELECT gen_random_uuid(), 'Idea ' || n, '[]', 0, 'open' FROM generate_series(1, $2) AS n WHERE $1 <> ''",
+            ),
+            (
+                "/api/proposals".to_string(),
+                200,
+                "INSERT INTO proposals (pid, title, kind_target, status)
+                 SELECT gen_random_uuid(), 'Ask ' || n, 'Project', 'draft' FROM generate_series(1, $2) AS n WHERE $1 <> ''",
+            ),
+            (
+                "/api/plans/bulk-jobs".to_string(),
+                200,
+                "INSERT INTO bulk_jobs (pid, entity, kind, status, format, params, rows_total, rows_created, rows_updated,
+                                        rows_unchanged, rows_queued_for_review, rows_failed, rows_omitted)
+                 SELECT gen_random_uuid(), 'plans', 'import', 'completed', 'jsonl', '{}', 0, 0, 0, 0, 0, 0, 0
+                 FROM generate_series(1, $2) WHERE $1 <> ''",
+            ),
+            (
+                "/api/plans/review-queue".to_string(),
+                500,
+                "INSERT INTO review_queue_items (pid, status, provenance, candidate, matches, source_line)
+                 SELECT gen_random_uuid(), 'pending', 'import', '{}', '[]', n FROM generate_series(1, $2) AS n WHERE $1 <> ''",
+            ),
+            (
+                "/api/dependencies".to_string(),
+                500,
+                "INSERT INTO plan_dependencies (pid, predecessor_pid, successor_pid, lag_days, kind)
+                 SELECT gen_random_uuid(), $1::uuid, gen_random_uuid(), 0, 'fs' FROM generate_series(1, $2)",
+            ),
+            (
+                format!("/api/plans/{plan}/time-entries"),
+                5000,
+                "INSERT INTO time_entries (pid, plan_pid, actor_ref, spent_on, minutes)
+                 SELECT gen_random_uuid(), $1::uuid, 'person:77777777-7777-7777-7777-777777777777', '2026-01-05', 1
+                 FROM generate_series(1, $2)",
+            ),
+        ] {
+            for (rows, cut) in [(limit, false), (1, true)] {
+                sqlx::query(sql)
+                    .bind(&plan)
+                    .bind(rows)
+                    .execute(db::pool(&ctx))
+                    .await
+                    .unwrap_or_else(|e| panic!("{path}: {e}"));
+                let page = limit.min(500);
+                assert_eq!(
+                    listed(&request, &path).await,
+                    (usize::try_from(page).unwrap(), cut),
+                    "{path}"
+                );
+            }
+        }
+    })
+    .await;
+}
+
+/// The same for the answers that have a field for it.
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (DB_URL); run with `cargo test -- --ignored`"]
+async fn an_answer_that_stopped_says_so_in_a_field() {
+    super::isolate_search_index();
+    request::<App, _, _>(|request, ctx| async move {
+        let plan = plan_of(&request, "Project", "Long answers").await;
+        let task: Value = request
+            .post(&format!("/api/plans/{plan}/tasks"))
+            .json(&json!({ "title": "Followed" }))
+            .await
+            .json();
+        let task = pid_of(&task);
+        for (path, field, limit, sql) in [
+            (
+                format!("/api/plans/{plan}/change-requests"),
+                "/truncated",
+                1000,
+                "INSERT INTO change_requests (pid, plan_pid, title, description, reason, kind, status, requested_by, requested_on)
+                 SELECT gen_random_uuid(), $1::uuid, 'Change ' || n, 'd', 'r', 'scope', 'draft', 'someone', '2026-01-05'
+                 FROM generate_series(1, $3) AS n WHERE $2 <> ''",
+            ),
+            (
+                "/api/devops/releases".to_string(),
+                "/truncated",
+                200,
+                "INSERT INTO devops_events (pid, plan_pid, kind) SELECT gen_random_uuid(), $1::uuid, 'deploy'
+                 FROM generate_series(1, $3) WHERE $2 <> ''",
+            ),
+            (
+                "/api/board/investments".to_string(),
+                "/truncated",
+                100,
+                "INSERT INTO proposals (pid, title, kind_target, status)
+                 SELECT gen_random_uuid(), 'Ask ' || n, 'Project', 'approved' FROM generate_series(1, $3) AS n
+                 WHERE $1 <> '' AND $2 <> ''",
+            ),
+            (
+                format!("/api/plans/{plan}/value-realization"),
+                "/truncated",
+                5000,
+                "INSERT INTO value_points (pid, plan_pid, value) SELECT gen_random_uuid(), $1::uuid, 1
+                 FROM generate_series(1, $3) WHERE $2 <> ''",
+            ),
+            (
+                format!("/api/plans/{plan}/performance"),
+                "/stakeholder/truncated",
+                5000,
+                "INSERT INTO satisfaction_responses (pid, plan_pid, instrument, score, respondent_role)
+                 SELECT gen_random_uuid(), $1::uuid, 'nps', 9, 'user' FROM generate_series(1, $3) WHERE $2 <> ''",
+            ),
+            (
+                format!("/api/plans/{plan}/tasks/{task}/transitions"),
+                "/truncated",
+                5000,
+                "INSERT INTO task_transitions (pid, task_pid, plan_pid, to_status, at)
+                 SELECT gen_random_uuid(), $2::uuid, $1::uuid, 'todo', now() - interval '1 year' + n * interval '1 second'
+                 FROM generate_series(1, $3) AS n",
+            ),
+        ] {
+            let stored: Value = request.get(&path).await.json();
+            // What the making of the task itself stored.
+            let first = stored["transitions"].as_array().map_or(0, Vec::len);
+            for (rows, cut) in [(limit - i32::try_from(first).unwrap(), false), (1, true)] {
+                sqlx::query(sql)
+                    .bind(&plan)
+                    .bind(&task)
+                    .bind(rows)
+                    .execute(db::pool(&ctx))
+                    .await
+                    .unwrap_or_else(|e| panic!("{path}: {e}"));
+                let answer = request.get(&path).await;
+                answer.assert_status_ok();
+                let v: Value = answer.json();
+                assert_eq!(v.pointer(field), Some(&json!(cut)), "{path}");
+            }
+        }
+        let v: Value = request
+            .get(&format!("/api/plans/{plan}/change-requests"))
+            .await
+            .json();
+        assert_eq!(v["change_requests"].as_array().map(Vec::len), Some(1000));
+        assert_eq!(v["total"], 1001, "the total is of all of them");
+        let v: Value = request
+            .get(&format!("/api/plans/{plan}/tasks/{task}/time-analysis"))
+            .await
+            .json();
+        assert_eq!(v["truncated"], true, "the figures were read from a cut log: {v}");
+    })
+    .await;
+}
+
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (DB_URL); run with `cargo test -- --ignored`"]
+async fn an_embedded_list_that_stopped_is_named() {
+    super::isolate_search_index();
+    request::<App, _, _>(|request, ctx| async move {
+        let plan = plan_of(&request, "Project", "Embedded").await;
+        let parent: Value = request
+            .post(&format!("/api/plans/{plan}/tasks"))
+            .json(&json!({ "title": "Parent" }))
+            .await
+            .json();
+        let parent = pid_of(&parent);
+        for (rows, named) in [(199, json!([])), (2, json!(["tasks"]))] {
+            sqlx::query(
+                "INSERT INTO tasks (pid, plan_pid, parent_task_pid, title)
+                 SELECT gen_random_uuid(), $1::uuid, $2::uuid, 'Child ' || n FROM generate_series(1, $3) AS n",
+            )
+            .bind(&plan)
+            .bind(&parent)
+            .bind(rows)
+            .execute(db::pool(&ctx))
+            .await
+            .expect("tasks");
+            let v: Value = request
+                .get(&format!("/api/plans/{plan}?include=tasks,risks"))
+                .await
+                .json();
+            assert_eq!(v["included"]["tasks"].as_array().map(Vec::len), Some(200));
+            assert_eq!(v["truncated"], named);
+        }
+        let v: Value = request
+            .get(&format!("/api/plans/{plan}/tasks/{parent}?include=children"))
+            .await
+            .json();
+        assert_eq!(v["included"]["children"].as_array().map(Vec::len), Some(200));
+        assert_eq!(v["truncated"], json!(["children"]));
+        // The figures of a parent are of a thousand subtasks at most.
+        for (rows, cut) in [(799, false), (1, true)] {
+            sqlx::query(
+                "INSERT INTO tasks (pid, plan_pid, parent_task_pid, title)
+                 SELECT gen_random_uuid(), $1::uuid, $2::uuid, 'More ' || n FROM generate_series(1, $3) AS n",
+            )
+            .bind(&plan)
+            .bind(&parent)
+            .bind(rows)
+            .execute(db::pool(&ctx))
+            .await
+            .expect("more tasks");
+            let v: Value = request
+                .get(&format!("/api/plans/{plan}/tasks/{parent}/rollup"))
+                .await
+                .json();
+            assert_eq!(v["truncated"], cut, "{v}");
+        }
+    })
+    .await;
+}
+
+/// The limit of the work that is counted falls after the window, and an answer that stopped says so.
+/// The whole-life forecast of a programme adds up at most 2,000 of the plans beneath it.
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (DB_URL); run with `cargo test -- --ignored`"]
+async fn a_programmes_forecast_says_when_it_left_plans_out() {
+    super::isolate_search_index();
+    request::<App, _, _>(|request, ctx| async move {
+        let db = project_portfolio_management::db::pool(&ctx);
+        let programme: uuid::Uuid = sqlx::query_scalar(
+            "INSERT INTO plans (pid, kind, name, data) VALUES (gen_random_uuid(), 'Program', 'Wide', '{\"name\": \"Wide\"}') RETURNING pid",
+        )
+        .fetch_one(db)
+        .await
+        .unwrap();
+        sqlx::query(
+            "INSERT INTO plans (pid, name, data, parent_pid)
+             SELECT gen_random_uuid(), 'Part ' || n, jsonb_build_object('name', 'Part ' || n, 'parent_ref', $1::text), $1
+             FROM generate_series(1, 2000) n",
+        )
+        .bind(programme)
+        .execute(db)
+        .await
+        .unwrap();
+        let truncated = async || {
+            let money: Value = request.get("/api/portfolio-money").await.json();
+            let shown = money["programmes"].as_array().unwrap().iter();
+            shown.clone().find(|p| p["name"] == "Wide").unwrap()["whole_life_forecast"]["truncated"].clone()
+        };
+        assert_eq!(truncated().await, json!(false), "every plan was reached");
+        // One beneath the last of them is not.
+        sqlx::query(
+            "INSERT INTO plans (pid, name, data, parent_pid)
+             SELECT gen_random_uuid(), 'Deeper', '{\"name\": \"Deeper\"}', pid FROM plans WHERE name = 'Part 2000'",
+        )
+        .execute(db)
+        .await
+        .unwrap();
+        assert_eq!(truncated().await, json!(true));
+    })
+    .await;
+}
+
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (DB_URL); run with `cargo test -- --ignored`"]
+async fn the_flow_distribution_counts_the_window_and_says_when_it_stopped() {
+    super::isolate_search_index();
+    request::<App, _, _>(|request, ctx| async move {
+        let plan = plan_of(&request, "Project", "Mixed work").await;
+        let path = format!("/api/plans/{plan}/flow-distribution");
+        // Work of long ago, more of it than is read.
+        run(
+            &ctx,
+            "INSERT INTO tasks (pid, plan_pid, title, flow_type, done_at)
+             SELECT gen_random_uuid(), $1::uuid, 'Old ' || n, 'defect', now() - interval '2 years'
+             FROM generate_series(1, 5001) AS n",
+            &plan,
+        )
+        .await;
+        run(
+            &ctx,
+            "INSERT INTO tasks (pid, plan_pid, title, flow_type, done_at)
+             VALUES (gen_random_uuid(), $1::uuid, 'New', 'feature', now() - interval '1 day')",
+            &plan,
+        )
+        .await;
+        let v: Value = request.get(&path).await.json();
+        assert_eq!(v["distribution"]["total"], 1, "{v}");
+        assert_eq!(v["truncated"], false, "{v}");
+        run(
+            &ctx,
+            "UPDATE tasks SET done_at = now() - interval '2 days' WHERE plan_pid = $1::uuid",
+            &plan,
+        )
+        .await;
+        let v: Value = request.get(&path).await.json();
+        assert_eq!(v["distribution"]["total"], 5000, "{v}");
+        assert_eq!(v["truncated"], true, "{v}");
+    })
+    .await;
+}
+
+/// The records that point at one, and the plans a proposal is compared with.
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (DB_URL); run with `cargo test -- --ignored`"]
+async fn what_is_looked_up_says_when_it_was_cut() {
+    super::isolate_search_index();
+    request::<App, _, _>(|request, ctx| async move {
+        let plan = plan_of(&request, "Project", "Looked up").await;
+        let risk: Value = request
+            .post(&format!("/api/plans/{plan}/risks"))
+            .json(&json!({ "title": "Late", "probability": 3, "impact": 3 }))
+            .await
+            .json();
+        let risk = pid_of(&risk);
+        let asked: Value = request
+            .post("/api/proposals")
+            .json(&json!({ "title": "Look up", "kind_target": "Project" }))
+            .await
+            .json();
+        let asked = pid_of(&asked);
+        // `$1` is the plan, `$2` the record, `$3` how many.
+        let store = |sql: &'static str, record: String, rows: i32| {
+            let (ctx, plan) = (ctx.clone(), plan.clone());
+            async move {
+                sqlx::query(sql)
+                    .bind(plan)
+                    .bind(record)
+                    .bind(rows)
+                    .execute(db::pool(&ctx))
+                    .await
+                    .unwrap_or_else(|e| panic!("{sql}: {e}"));
+            }
+        };
+        for (rows, cut) in [(100, false), (1, true)] {
+            store(
+                "INSERT INTO lessons (pid, plan_pid, occasion, category, summary, link_kind, link_pid)
+                 SELECT gen_random_uuid(), $1::uuid, 'closure', 'went_well', 'Lesson ' || n, 'risk', $2::uuid
+                 FROM generate_series(1, $3) AS n",
+                risk.clone(),
+                rows,
+            )
+            .await;
+            let v: Value = request
+                .get(&format!("/api/plans/{plan}/references?kind=risk&pid={risk}"))
+                .await
+                .json();
+            assert_eq!(v["truncated"], cut, "{v}");
+            assert_eq!(v["count"], 100, "{v}");
+
+            store(
+                "INSERT INTO risks (pid, plan_pid, title, probability, impact, status, review_date)
+                 SELECT gen_random_uuid(), $1::uuid, 'Unseen ' || n, 1, 1, 'open', '2026-01-05'
+                 FROM generate_series(1, $3) AS n WHERE $2 <> ''",
+                risk.clone(),
+                rows,
+            )
+            .await;
+        }
+        let v: Value = request.get("/api/risk/heatmap").await.json();
+        assert_eq!(v["overdue_reviews"].as_array().map(Vec::len), Some(10));
+        assert_eq!(v["overdue_reviews_total"], 101, "{v}");
+
+        // One plan is stored already, and it has lessons.
+        for (rows, compared, scanned) in [(499, false, false), (1, true, false), (500, true, true)] {
+            store(
+                "WITH made AS (
+                     INSERT INTO plans (pid, kind, name, data)
+                     SELECT gen_random_uuid(), 'Project', 'Other ' || n, data
+                     FROM plans, generate_series(1, $3) AS n WHERE pid = $1::uuid AND $2 <> '' RETURNING pid)
+                 INSERT INTO lessons (pid, plan_pid, occasion, category, summary)
+                 SELECT gen_random_uuid(), pid, 'closure', 'went_well', 'Lesson' FROM made",
+                risk.clone(),
+                rows,
+            )
+            .await;
+            for (what, cut) in [("lessons", compared), ("duplicates", scanned)] {
+                let answer = request.get(&format!("/api/proposals/{asked}/{what}")).await;
+                answer.assert_status_ok();
+                assert_eq!(
+                    answer.headers().contains_key("x-list-truncated"),
+                    cut,
+                    "{what} after {rows} more"
+                );
+            }
+        }
+    })
+    .await;
+}

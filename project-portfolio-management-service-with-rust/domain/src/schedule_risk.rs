@@ -175,8 +175,10 @@ pub struct Outcome {
     pub earliest: Option<Date>,
     /// Latest simulated finish.
     pub latest: Option<Date>,
-    /// Finish date counts, in date order.
+    /// Finish date counts, in date order: the earliest [`MAX_HISTOGRAM`] dates.
     pub histogram: Vec<(Date, usize)>,
+    /// Whether later dates were left out of the histogram. The percentiles count every iteration.
+    pub histogram_truncated: bool,
     /// Per-task results, in input order.
     pub tasks: Vec<TaskResult>,
 }
@@ -484,7 +486,7 @@ pub fn simulate_with<S: std::hash::BuildHasher, H: FnMut(usize, Date, i64, &[Uui
             _ => histogram.push((*f, 1)),
         }
     }
-    histogram.truncate(MAX_HISTOGRAM);
+    let histogram_truncated = keep_earliest(&mut histogram);
     let tasks = nodes
         .iter()
         .enumerate()
@@ -515,8 +517,16 @@ pub fn simulate_with<S: std::hash::BuildHasher, H: FnMut(usize, Date, i64, &[Uui
         earliest: sorted.first().copied(),
         latest: sorted.last().copied(),
         histogram,
+        histogram_truncated,
         tasks,
     })
+}
+
+/// Keeps the earliest [`MAX_HISTOGRAM`] dates of a histogram in date order, and says whether there were more.
+fn keep_earliest(histogram: &mut Vec<(Date, usize)>) -> bool {
+    let more = histogram.len() > MAX_HISTOGRAM;
+    histogram.truncate(MAX_HISTOGRAM);
+    more
 }
 
 #[cfg(test)]
@@ -700,6 +710,25 @@ mod tests {
             },
         );
         assert!(o.percentiles.iter().all(|p| Some(p.finish) == o.cpm_finish));
+    }
+
+    #[test]
+    fn a_histogram_that_was_cut_says_so() {
+        let first = Date::from_ymd_opt(2026, 1, 1).unwrap();
+        let dates = |n: i64| -> Vec<(Date, usize)> {
+            (0..n).map(|i| (first.plus_days(i).unwrap(), 1)).collect()
+        };
+        for (n, kept, more) in [(3, 3, false), (400, 400, false), (401, 400, true)] {
+            let mut histogram = dates(n);
+            assert_eq!(keep_earliest(&mut histogram), more, "{n}");
+            assert_eq!(histogram, dates(kept), "{n}");
+        }
+        // A wide estimate ends on more dates than that; the percentiles still count every iteration.
+        let (nodes, edges) = diamond();
+        let wide = estimates(&[(1, 1, 3_000), (2, 1, 3_000), (3, 1, 3_000)]);
+        let o = run(&nodes, &edges, &wide, &[], Params::default());
+        assert!(o.histogram_truncated);
+        assert!(o.latest > o.histogram.last().map(|(d, _)| *d));
     }
 
     #[test]

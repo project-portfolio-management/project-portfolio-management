@@ -253,7 +253,10 @@ pub(crate) struct ListParams {
     status: Option<String>,
 }
 
-/// `GET /api/proposals` handler: lists non-deleted proposals, newest first, capped at 200 rows. Read-only, so nothing is audited.
+/// The most proposals one answer lists.
+const PROPOSALS_LISTED: usize = 200;
+
+/// `GET /api/proposals` handler: lists non-deleted proposals, newest first, at most 200; the header `x-list-truncated: true` says that there are more. Read-only, so nothing is audited.
 #[debug_handler]
 async fn list_proposals(
     State(ctx): State<AppContext>,
@@ -274,10 +277,12 @@ async fn list_proposals(
         .fetch_all(crate::db::pool(&ctx))
         .await?
     };
-    let rows = super::plan_access::HiddenScope::of(&ctx, &caller)
+    // Cut after the hidden ones are left out, so what the header says is of what the caller may see.
+    let mut rows = super::plan_access::HiddenScope::of(&ctx, &caller)
         .await?
         .keep(rows);
-    format::json(rows.into_iter().take(200).collect::<Vec<_>>())
+    let truncated = super::cut(&mut rows, PROPOSALS_LISTED);
+    Ok(super::say_cut(format::json(rows)?, truncated))
 }
 
 /// A proposal the caller may read: one that became a plan is that plan's, so it is `404` to whoever cannot read the plan.
@@ -718,7 +723,8 @@ struct DemandHit {
 /// (the registry heritage applied at intake): match the proposal's
 /// title against the live plans of its target collection **and**
 /// the other open proposals. A plan the caller cannot read is not a
-/// hit: a title must not be a way of finding one.
+/// hit: a title must not be a way of finding one. The newest 1,000 plans are compared, and the header
+/// `x-list-truncated: true` says that there are more.
 #[debug_handler]
 async fn proposal_duplicates(
     State(ctx): State<AppContext>,
@@ -736,13 +742,15 @@ async fn proposal_duplicates(
     // Live plans (one recursive collection).
     // Hidden plans are left out in the query, so that they do not use up the scan limit (AU-38).
     let scope = super::plan_access::HiddenScope::of(&ctx, &caller).await?;
-    let items: Vec<plans::Model> = sqlx::query_as(
+    let scanned = usize::try_from(super::plans::CHECK_DUPLICATES_SCAN_CAP).unwrap_or(usize::MAX);
+    let mut items: Vec<plans::Model> = sqlx::query_as(
         "SELECT * FROM plans WHERE deleted_at IS NULL AND pid <> ALL($1::uuid[]) ORDER BY id DESC LIMIT $2",
     )
     .bind(scope.plan_pids())
-    .bind(i64::try_from(super::plans::CHECK_DUPLICATES_SCAN_CAP).unwrap_or(i64::MAX))
+    .bind(super::one_more(scanned))
     .fetch_all(crate::db::pool(&ctx))
     .await?;
+    let truncated = super::cut(&mut items, scanned);
     for item in &items {
         let candidate = item.to_plan()?;
         let result = engine.match_plans(&query, &candidate);
@@ -785,7 +793,7 @@ async fn proposal_duplicates(
             .partial_cmp(&a.score)
             .unwrap_or(std::cmp::Ordering::Equal)
     });
-    format::json(hits)
+    Ok(super::say_cut(format::json(hits)?, truncated))
 }
 
 /// Resolve `plans/{pid}` to the stored plan (404 when unknown).

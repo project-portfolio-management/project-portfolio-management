@@ -429,7 +429,7 @@ matcher payload (§5.6); every mutation audits (§6.6).
   screen.
 - **FR-16e15 Reverse references (BR-4).** `GET /api/plans/{pid}/references?kind=&pid=` lists the meetings (agenda items
   and outcomes) and the lessons that point at one task, risk, issue, milestone, change request or cutover decision of
-  the plan, and a `count` that is the length of the two lists together (each list is capped at 100). A lesson may now carry an optional `link`
+  the plan, and a `count` that is the length of the two lists together (each list holds at most 100, and `truncated` says that there are more). A lesson may now carry an optional `link`
   (`{kind, pid}`), checked on save like a meeting's (a record of another plan or an unknown kind is `422`); a lesson
   recorded before has none and appears under nothing. The plan guard runs first, so a private plan the caller cannot
   read is `404`; then the target must be a live record of this plan, else `404`, so a wrong plan, an unknown kind and a
@@ -958,11 +958,16 @@ across currencies.
   `PROJECT_PORTFOLIO_MANAGEMENT_CURSOR_KEY` over its position, path and
   filters, so a made-up, edited or moved one is `422`; one past 10 000 rows
   is `400` `offset_too_large`, and `?offset=` is `400`
-  `offset_not_supported`.
+  `offset_not_supported`. A list with a fixed limit of its own (the 200
+  most-voted ideas, say) that left rows out sends
+  `x-list-truncated: true` on every page; the last page's missing `Link`
+  alone would say that this was all (AU-132).
   `GET /api/plans/{pid}/tasks/{t_pid}?include=` embeds sub-resources
   (`children`, `relations`, `transitions`, `raci`, `time_entries`); a name whose module is off is
   omitted with reason `module_disabled`, one naming people with reason
-  `masked`, and an unknown name is `422` listing the allowed ones.
+  `masked`, and an unknown name is `422` listing the allowed ones. Each
+  set holds at most 200 rows, and `truncated` names the sets that have more;
+  `GET /api/plans/{pid}?include=` does the same.
 - **FR-47 Cancellable bulk jobs (PJ-11).** `bulk_jobs` carry `progress`
   (0-100, never decreasing, enforced by trigger) and the status
   `cancelled`. `POST /api/plans/bulk-jobs/{id}/cancel` is cooperative:

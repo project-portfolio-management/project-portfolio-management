@@ -266,8 +266,8 @@ fn watcher_paths() -> Value {
         },
         "/api/me/watching": {
             "get": op("watchers", "What the caller follows, newest first",
-                "Private to the caller; capped at 500 entries.", vec![],
-                &[("200", "{ count, items }"), ("401", "Missing or invalid bearer token")])
+                "Private to the caller. At most 500 entries; truncated says that there are more.", vec![],
+                &[("200", "{ count, items, truncated }"), ("401", "Missing or invalid bearer token")])
         }
     })
 }
@@ -285,7 +285,7 @@ fn approval_paths() -> Value {
                 "Subjects: plan, task, risk, proposal, idea, canvas_item, budget_line, scenario. Names exactly one approver (a person: or worker: reference). The approver is notified; the owning plan's record-level read check applies. Requires a bearer token.",
                 vec![], &[("200", "The pending request"), ("401", "Missing or invalid bearer token"), ("403", "Owning plan not readable"), ("404", "Unknown subject"), ("422", "Unknown subject_kind, or a malformed approver_ref")]),
             "get": op("approvals", "Requests involving the caller, or attached to one subject",
-                "Without subject_kind and subject_pid it lists requests where the caller is the approver or the requester (narrow with mine=approver|requester); with them it lists that subject's requests, subject to the read check. Capped at 500, newest first. An open request whose record or plan was deleted is left out.",
+                "Without subject_kind and subject_pid it lists requests where the caller is the approver or the requester (narrow with mine=approver|requester); with them it lists that subject's requests, subject to the read check. At most 500, newest first; the header x-list-truncated: true says that there are more. An open request whose record or plan was deleted is left out.",
                 vec![query("mine", false, "approver or requester"), query("status", false, "pending, approved, rejected or withdrawn"), query("subject_kind", false, "With subject_pid"), query("subject_pid", false, "With subject_kind")],
                 &[("200", "Requests"), ("401", "Missing or invalid bearer token"), ("422", "Invalid mine or status")])
         },
@@ -335,9 +335,9 @@ fn rollup_paths() -> Value {
         },
         "/api/plans/{pid}/tasks/{t_pid}/rollup": {
             "get": op("task-tree", "A parent task's figures derived from its subtasks",
-                "Derived on read, never stored, so it cannot drift: due is the latest descendant due date; estimate is the sum of descendants' story points; progress is estimate-weighted (basis points) over the descendants that have an estimate, which are the only ones weighed; those without an estimate are named in excluded_unestimated and never counted as zero; spent is recorded minutes across the parent and its descendants. A figure that cannot be derived is null with a reason (no_children, no_estimates, no_dated_children), never zero. Parents are set with parent_task_pid on task create or update: same plan, no cycle, at most ten deep.",
+                "Derived on read, never stored, so it cannot drift: due is the latest descendant due date; estimate is the sum of descendants' story points; progress is estimate-weighted (basis points) over the descendants that have an estimate, which are the only ones weighed; those without an estimate are named in excluded_unestimated and never counted as zero; spent is recorded minutes across the parent and its descendants. A figure that cannot be derived is null with a reason (no_children, no_estimates, no_dated_children), never zero. At most 1,000 descendants are read; truncated says that there are more. Parents are set with parent_task_pid on task create or update: same plan, no cycle, at most ten deep.",
                 vec![uuid_param("pid"), uuid_param("t_pid")],
-                &[("200", "task_pid, rollup"), ("404", "Unknown plan or task")])
+                &[("200", "task_pid, rollup, truncated"), ("404", "Unknown plan or task")])
         }
     })
 }
@@ -360,7 +360,7 @@ fn feed_paths() -> Value {
         },
         "/api/feeds/calendar.ics": {
             "get": op("feeds", "The owner's due tasks, milestones and sprint dates as an iCalendar feed",
-                "Authenticated by the token alone (this path is exempt from the bearer guard). Scope is the owner's own work: open tasks assigned to them with a due date, plus the open milestones and sprint dates of the plans those tasks sit in. RFC 5545: CRLF line ends, lines folded at 75 octets, all-day events with the exclusive next-day end, and stable UIDs (task-, milestone-, sprint-start- and sprint-end- plus the pid) so a calendar app updates an item instead of duplicating it. A token that is unknown, malformed or revoked is 401.",
+                "Authenticated by the token alone (this path is exempt from the bearer guard). Scope is the owner's own work: open tasks assigned to them with a due date, plus the open milestones and sprint dates of the plans those tasks sit in. RFC 5545: CRLF line ends, lines folded at 75 octets, all-day events with the exclusive next-day end, and stable UIDs (task-, milestone-, sprint-start- and sprint-end- plus the pid) so a calendar app updates an item instead of duplicating it. At most 2,000 tasks and 500 planned slots; the header x-list-truncated: true says that there are more. A token that is unknown, malformed or revoked is 401.",
                 token.clone(), &[("200", "text/calendar"), ("401", "Unknown, malformed or revoked token")])
         },
         "/api/feeds/me.atom": {
@@ -528,9 +528,9 @@ fn planner_paths() -> Value {
         },
         "/api/me/plan": {
             "get": op("planner", "The caller's slots for one local calendar day, in their zone",
-                "day is a calendar date and tz an IANA zone (fixed offsets are refused). The window is built from local midnights, so it is 23 or 25 hours across a daylight-saving change. Each slot carries its UTC instants and the same instants rendered in tz. clashes lists groups of overlapping slots (transitively; back-to-back is not a clash). due_on_day lists the caller's open tasks due that day, i.e. what the day still owes. A slot on a task the caller can no longer read is omitted and counted.",
+                "day is a calendar date and tz an IANA zone (fixed offsets are refused). The window is built from local midnights, so it is 23 or 25 hours across a daylight-saving change. Each slot carries its UTC instants and the same instants rendered in tz. clashes lists groups of overlapping slots (transitively; back-to-back is not a clash). due_on_day lists the caller's open tasks due that day, i.e. what the day still owes. A slot on a task the caller can no longer read is omitted and counted. At most 500 slots of the day are read; truncated says that there are more.",
                 vec![query("day", true, "YYYY-MM-DD"), query("tz", true, "An IANA zone")],
-                &[("200", "day, tz, window, slots, clashes, due_on_day, omitted_unreadable"), ("401", "Missing or invalid bearer token"), ("422", "Invalid day or tz")])
+                &[("200", "day, tz, window, slots, clashes, due_on_day, omitted_unreadable, truncated"), ("401", "Missing or invalid bearer token"), ("422", "Invalid day or tz")])
         }
     })
 }
@@ -611,7 +611,7 @@ fn bulk_paths() -> Value {
         },
         "/api/plans/bulk-jobs": {
             "get": op("bulk", "The caller's bulk jobs, newest first",
-                "Filter by kind and status. An admin sees every job; anyone else only their own. Capped at 200.",
+                "Filter by kind and status. An admin sees every job; anyone else only their own. At most 200; the header x-list-truncated: true says that there are more.",
                 vec![query("kind", false, "import or export"), query("status", false, "queued, running, completed, completed_with_errors or failed")],
                 &[("200", "Jobs")])
         },
@@ -623,12 +623,12 @@ fn bulk_paths() -> Value {
         },
         "/api/plans/bulk-jobs/sweep": {
             "post": op("bulk", "Delete expired artifact files and re-queue abandoned jobs",
-                "Admin only. Deletes the files of artifacts past their expiry (the rows remain as tombstones) and re-queues running jobs untouched for ten minutes; a job that starts again skips the rows it has recorded, so a re-run writes no row twice. Also deletes the row records of jobs that finished longer ago than the artifact expiry.",
-                vec![], &[("200", "artifacts_deleted, artifacts_kept (files that could not be removed, left for the next sweep), jobs_requeued, jobs_redispatched, job_rows_deleted"), ("403", "Not an admin")])
+                "Admin only. Deletes the files of artifacts past their expiry (the rows remain as tombstones) and re-queues running jobs untouched for ten minutes; a job that starts again skips the rows it has recorded, so a re-run writes no row twice. Also deletes the row records of jobs that finished longer ago than the artifact expiry. One sweep takes at most 1,000 files; artifacts_capped says that more are left for the next.",
+                vec![], &[("200", "artifacts_deleted, artifacts_kept (files that could not be removed, left for the next sweep), artifacts_capped, jobs_requeued, jobs_redispatched, job_rows_deleted"), ("403", "Not an admin")])
         },
         "/api/plans/review-queue": {
             "get": op("bulk", "Imported rows held for a human decision",
-                "Keyless imported rows that the matcher scores as probable duplicates are held here with their candidate matches, never created or merged automatically. Filter by status (pending by default) and by job.",
+                "Keyless imported rows that the matcher scores as probable duplicates are held here with their candidate matches, never created or merged automatically. Filter by status (pending by default) and by job. At most 500, oldest first; the header x-list-truncated: true says that there are more.",
                 vec![query("status", false, "pending (default), confirmed or rejected"), query("job", false, "A bulk job id")],
                 &[("200", "Items")])
         },
@@ -959,7 +959,7 @@ fn sink_paths() -> Value {
         },
         "/api/me/notification-sinks/{pid}/deliveries": {
             "get": op("sinks", "Recent deliveries to one of your own sinks",
-                "Status (pending, sent, failed, skipped), the number of attempts, the last error, and when the next attempt is due, for the newest fifty.", pid,
+                "Status (pending, sent, failed, skipped), the number of attempts, the last error, and when the next attempt is due, for the newest fifty; the header x-list-truncated: true says that there are more.", pid,
                 &[("200", "Deliveries"), ("401", "Missing or invalid bearer token"), ("404", "Unknown, or not yours")])
         },
         "/api/notification-sinks/dispatch": {
@@ -1242,7 +1242,7 @@ fn funding_paths() -> Value {
         },
         "/api/portfolio-money": {
             "get": op("funding", "Programme money by funding source for a financial year",
-                "For the programmes you can read: budget (planned_minor), spend to date (actual_minor) and variance by funding source, class (capex is capital, opex is revenue) and currency, with the existing whole-life forecast per currency; a plan whose latest baseline cannot be totalled is left out of that forecast and counted (plans_with_an_unreadable_baseline). ?fy= is the year the financial year starts in (default: the one containing today); ?combine_classes=true sums capital and revenue, otherwise they are never summed. Currencies are never summed. A line with no funding source is counted and listed under data_quality; a line belongs to the year its period start falls in; a line with no dates is outside every year and counted. The year starts in PROJECT_PORTFOLIO_MANAGEMENT_FINANCIAL_YEAR_START_MONTH (1 to 12; default 1, the calendar year: no country's financial year is assumed).",
+                "For the programmes you can read: budget (planned_minor), spend to date (actual_minor) and variance by funding source, class (capex is capital, opex is revenue) and currency, with the existing whole-life forecast per currency; a plan whose latest baseline cannot be totalled is left out of that forecast and counted (plans_with_an_unreadable_baseline); truncated beside it says that the programme has more plans than are added up (no more are looked for once 2,000 are found). ?fy= is the year the financial year starts in (default: the one containing today); ?combine_classes=true sums capital and revenue, otherwise they are never summed. Currencies are never summed. A line with no funding source is counted and listed under data_quality; a line belongs to the year its period start falls in; a line with no dates is outside every year and counted. The year starts in PROJECT_PORTFOLIO_MANAGEMENT_FINANCIAL_YEAR_START_MONTH (1 to 12; default 1, the calendar year: no country's financial year is assumed).",
                 vec![query("fy", false, "year the financial year starts in"), query("combine_classes", false, "true or false")],
                 &[("200", "financial_year, programmes, not_under_a_programme, data_quality, note"), ("422", "Bad fy")])
         }
@@ -1434,14 +1434,14 @@ fn change_request_paths() -> Value {
     json!({
         "/api/change-requests": {
             "get": op("change-requests", "Change requests across the plans you can read",
-                "Newest first, at most 500; ?status and ?open=true filter. summary counts every change request you can see by status, how many await a decision, and the oldest open one. Plans you cannot read are left out. This is what the monthly director pack reads.",
+                "Newest first, at most 500 (truncated says that there are more); ?status and ?open=true filter. summary counts every change request you can see by status, how many await a decision, and the oldest open one. Plans you cannot read are left out. This is what the monthly director pack reads.",
                 vec![query("status", false, "draft, submitted, under_review, approved, rejected, implemented or withdrawn"), query("open", false, "true for draft, submitted, under review and approved")],
-                &[("200", "change_requests, summary, as_of, note"), ("422", "Unknown status")])
+                &[("200", "change_requests, summary, truncated, as_of, note"), ("422", "Unknown status")])
         },
         "/api/plans/{pid}/change-requests": {
-            "get": op("change-requests", "A plan's change requests", "Newest first, at most 1000.",
+            "get": op("change-requests", "A plan's change requests", "Newest first, at most 1,000; truncated says that there are more, and total counts all that match.",
                 vec![pid(), query("status", false, "one status"), query("open", false, "true for open ones only")],
-                &[("200", "change_requests, total"), ("404", "Unknown plan"), ("422", "Unknown status")]),
+                &[("200", "change_requests, total, truncated"), ("404", "Unknown plan"), ("422", "Unknown status")]),
             "post": op("change-requests", "Draft a change request",
                 "A controlled proposal to change an approved baseline. Send title, description, reason, kind (scope, schedule, cost, quality, other) and optionally impact_schedule_days (business days, negative pulls the finish in), impact_cost_minor with cost_currency (together), impact_summary and edits (the what-if sandbox's edit list, whose forecast GET …/preview shows). The impact is what the requester states; it is never computed into the figure. Starts as a draft.",
                 vec![pid()], &[("200", "The draft"), ("404", "Unknown plan"), ("422", "Refused, all faults named")])
@@ -1520,8 +1520,8 @@ fn break_glass_paths() -> Value {
                 vec![],
                 &[("200", "pid, plan_pid, expires_at, notified"), ("403", "Not eligible"), ("404", "Unknown plan"), ("409", "A live grant exists"), ("422", "A bad request, a non-private plan, or the person cannot be told"), ("429", "The day's limit")]),
             "get": op("break-glass", "Your break-glass grants (all of them for an administrator)",
-                "Newest first, at most 500, each with live (true while in force). A grant is never deleted.",
-                vec![], &[("200", "grants, live"), ("401", "Not signed in")])
+                "Newest first, at most 500, each with live (true while in force); truncated says that there are more. A grant is never deleted.",
+                vec![], &[("200", "grants, live, truncated"), ("401", "Not signed in")])
         },
         "/api/break-glass/{pid}/revoke": {
             "post": op("break-glass", "End a grant now",
@@ -2069,7 +2069,7 @@ fn drum_paths() -> Value {
         },
         "/api/portfolio-pipeline": {
             "get": op("resources", "A proposed staggered start for each project that needs the drum, with a capacity buffer",
-                "Inputs: the drum (named, or the most overloaded pool; see portfolio-drum), the drum pool's lowest monthly supply in the window as capacity, and the firm allocations of people in the drum pool's roles on plans the caller may read (proposed bookings and plans the caller cannot read are not looked at). Projects are taken in order of first need, then by name; a project is proposed to start later only when those already placed leave no room, to after an earlier project's last drum use plus the capacity buffer (PROJECT_PORTFOLIO_MANAGEMENT_DRUM_BUFFER_DAYS, calendar days, default 7, echoed). Each project says as_planned, staggered, exceeds_drum (it alone asks more than the drum has) or no_slot, with a sentence explaining it. This proposes only; no start date is changed. state no_drum with a reason when there is no drum, and no_capacity when the drum pool has no supply recorded in the window.",
+                "Inputs: the drum (named, or the most overloaded pool; see portfolio-drum), the drum pool's lowest monthly supply in the window as capacity, and the firm allocations of people in the drum pool's roles on plans the caller may read (proposed bookings and plans the caller cannot read are not looked at). Projects are taken in order of first need, then by name; a project is proposed to start later only when those already placed leave no room, to after an earlier project's last drum use plus the capacity buffer (PROJECT_PORTFOLIO_MANAGEMENT_DRUM_BUFFER_DAYS, calendar days, default 7, echoed). Each project says as_planned, staggered, exceeds_drum (it alone asks more than the drum has) or no_slot, with a sentence explaining it (no start within 1,500 days fits, or none of the first 400 possible ones). This proposes only; no start date is changed. state no_drum with a reason when there is no drum, and no_capacity when the drum pool has no supply recorded in the window.",
                 vec![query("from", false, "YYYY-MM, default this month"), query("months", false, "1 to 24, default 6")],
                 &[("200", "state, drum, capacity_fte, capacity_buffer_days, projects with outcome and explanation; or state no_drum / no_capacity with a reason"), ("422", "A bad window")])
         }
@@ -2093,7 +2093,7 @@ fn buffer_management_paths() -> Value {
             "get": op("scheduling", "Every buffer's reading against the live schedule: completed, consumed, zone, alerts",
                 "Inputs: the latest frozen buffer plan, the live schedule (every task at its aggressive estimate, levelled for people's time, as for critical-chain-buffers), which tasks are done, and the recovery actions and snapshots on record. For each buffer: chain_done_days over chain_total_days (planned days of done tasks), slip_days (the forecast finish of the chain's last task less its planned finish, in business days of the plan's calendar) and buffer_consumed_pct (slip over the buffer; below 0 is recovery, above 100 overrun, the true figure kept), and the zone from the same sloped lines as the fever chart (configurable, printed; a point on a line takes the kinder zone). A buffer that is red raises an alert naming its chain (and, for a feeding buffer, the task it joins) and appears under red_without_open_recovery_action until an open recovery action is on record for it. An unsized feeding buffer, or one with no forecast, has no point and says why. state no_buffer_plan with a reason when none was frozen. Overruns show only when someone records them (a duration, a start date or an aggressive figure). Owners of recovery actions are named only to a caller who may manage them.",
                 vec![uuid_param("pid")],
-                &[("200", "state, buffer_plan, lines, readings, alerts, red_without_open_recovery_action, recovery_actions, snapshots; or state no_buffer_plan"), ("404", "Unknown plan"), ("422", "A dependency cycle")])
+                &[("200", "state, buffer_plan, lines, readings, alerts, red_without_open_recovery_action, recovery_actions, snapshots (the newest 50; snapshots_truncated says that there are older ones); or state no_buffer_plan"), ("404", "Unknown plan"), ("422", "A dependency cycle")])
         },
         "/api/plans/{pid}/buffer-management/snapshots": {
             "post": op("scheduling", "Record every buffer's reading now (append-only history)",
@@ -2219,9 +2219,9 @@ fn schedule_risk_paths() -> Value {
     json!({
         "/api/plans/{pid}/schedule-risk": {
             "get": op("scheduling", "Seeded schedule-risk simulation: P50 / P80 / P90 finish, criticality and sensitivity",
-                "Each iteration draws a whole-business-day duration for every task from its optimistic / likely (duration_days) / pessimistic estimate (triangular, or PERT), lets each register risk with a task, an impact and a probability strike with that probability, and re-runs the critical-path analysis. Reports the finish percentiles (nearest rank), the share of iterations finishing by the deterministic CPM finish (cpm_finish_confidence_bp), a criticality index per task (share of iterations with no float), a sensitivity correlation per task, and a finish histogram. Seeded: the same seed gives the identical result. With no uncertainty every percentile equals the CPM finish. Every assumption is echoed, including that inputs are treated as independent (no correlation). A task with a likely duration but no estimate is simulated at that duration +/- fallback_band_percent (default 20) and marked source=fallback, never treated as certain; a risk missing a probability, task or impact is skipped and named under events.skipped. Iterations are capped (20 000, and iterations x tasks 5 000 000).",
+                "Each iteration draws a whole-business-day duration for every task from its optimistic / likely (duration_days) / pessimistic estimate (triangular, or PERT), lets each register risk with a task, an impact and a probability strike with that probability, and re-runs the critical-path analysis. Reports the finish percentiles (nearest rank), the share of iterations finishing by the deterministic CPM finish (cpm_finish_confidence_bp), a criticality index per task (share of iterations with no float), a sensitivity correlation per task, and a finish histogram (the earliest 400 dates; histogram_truncated says that there are later ones). Seeded: the same seed gives the identical result. With no uncertainty every percentile equals the CPM finish. Every assumption is echoed, including that inputs are treated as independent (no correlation). A task with a likely duration but no estimate is simulated at that duration +/- fallback_band_percent (default 20) and marked source=fallback, never treated as certain; a risk missing a probability, task or impact is skipped and named under events.skipped. Iterations are capped (20 000, and iterations x tasks 5 000 000).",
                 vec![uuid_param("pid"), query("iterations", false, "default 2000, max 20000"), query("seed", false, "default 1"), query("distribution", false, "triangular (default) or pert"), query("fallback_band_percent", false, "0-100, default 20")],
-                &[("200", "assumptions, percentiles, histogram, tasks, events, unscheduled"), ("404", "Unknown plan"), ("422", "A cycle, nothing schedulable, or over the caps")])
+                &[("200", "assumptions, percentiles, histogram, histogram_truncated, tasks, events, unscheduled"), ("404", "Unknown plan"), ("422", "A cycle, nothing schedulable, or over the caps")])
         },
         "/api/plans/{pid}/tasks/{t_pid}/estimate": {
             "put": op("scheduling", "Set a task's optimistic and pessimistic duration",
@@ -2613,7 +2613,7 @@ fn dependency_paths() -> Value {
     json!({
         "/api/dependencies": {
             "get": op("dependencies", "Dependencies, optionally those touching one item",
-                "An edge is shown in full only when the caller can read BOTH ends (for a plan, a task of it, and for a guest a granted plan); otherwise it is an opaque {pid, restricted: true, label: 'external dependency (restricted)'} with no predecessor, successor, kind or lag. Capped at 500.",
+                "An edge is shown in full only when the caller can read BOTH ends (for a plan, a task of it, and for a guest a granted plan); otherwise it is an opaque {pid, restricted: true, label: 'external dependency (restricted)'} with no predecessor, successor, kind or lag. At most 500; the header x-list-truncated: true says that there are more.",
                 vec![query("item", false, "a plan or task pid")], &[("200", "dependencies, restricted ones opaque")]),
             "post": op("dependencies", "Add a dependency between two plans or two tasks, of the same plan or of different ones",
                 "Both ends must exist and be readable by the caller (otherwise 404, so ids cannot be probed). Self-edges, duplicates and cycles are refused (422), and cycle checks span plans. A hammock is not linked this way (422). Kinds fs, ss, ff, sf; lag_days -3650..3650. Audited.",

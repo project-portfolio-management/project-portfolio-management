@@ -9,6 +9,12 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Fixed — two writes that left no audit row (AU-159) (2026-12-23)
+
+- Deleting a custom checklist template and rejecting a held import row now write an audit row in the same transaction: when it cannot be written, nothing is changed. The row of a rejection names the import job
+  and the line, not what the line held.
+- Not done: a held row that is confirmed is on record as the plan it creates, as before, not as a decision of its own. Earlier deletions and rejections get no row.
+
 ### Fixed — a scenario no longer counts deleted members (AU-139) (2026-12-23)
 
 - A plan deleted after it was put in a scenario still added its budget, risks and alignment, and the scenario could be committed. Now a deleted plan or proposal adds nothing, is named in

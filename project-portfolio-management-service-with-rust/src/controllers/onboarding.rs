@@ -150,10 +150,25 @@ async fn delete_template(
 ) -> Result<Response> {
     need_people(&caller)?;
     let kind = Kind::parse(&kind).ok_or(Error::NotFound)?;
-    sqlx::query("DELETE FROM onboarding_templates WHERE kind = $1")
-        .bind(kind.token())
-        .execute(crate::db::pool(&ctx))
-        .await?;
+    let mut tx = crate::db::begin(&ctx).await?;
+    let gone: Option<Uuid> =
+        sqlx::query_scalar("DELETE FROM onboarding_templates WHERE kind = $1 RETURNING pid")
+            .bind(kind.token())
+            .fetch_optional(tx.conn())
+            .await?;
+    // With no template of its own the kind is on the built-in checklist already: nothing changed, nothing to record.
+    if let Some(pid) = gone {
+        AuditModel::record_on(
+            tx.conn(),
+            pid,
+            "onboarding_template_deleted",
+            caller.actor(),
+            Some(serde_json::json!({ "kind": kind.token() })),
+        )
+        .await
+        .map_err(super::audit_failed)?;
+    }
+    tx.commit().await?;
     format::empty_json()
 }
 

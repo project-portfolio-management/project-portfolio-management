@@ -8,6 +8,7 @@ use axa_test::prelude::*;
 use project_portfolio_management::app::App;
 use project_portfolio_management::metrics::Metrics;
 use project_portfolio_management::models::audit_logs::Model as AuditModel;
+use serde_json::{Value, json};
 use serial_test::serial;
 use uuid::Uuid;
 
@@ -262,6 +263,80 @@ async fn an_outage_and_an_undo_that_fails_are_both_said() {
         assert!(
             left.iter().all(|pid| said.contains(pid)),
             "{left:?}: {said}"
+        );
+    })
+    .await;
+}
+
+/// AU-159: a held import row that is rejected, and a checklist template that is deleted, are on record, or not done.
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (DB_URL); run with `cargo test --test main requests:: -- --ignored`"]
+async fn a_rejected_import_row_and_a_deleted_template_are_on_record_or_not_done() {
+    request::<App, _, _>(|request, ctx| async move {
+        let db = project_portfolio_management::db::pool(&ctx);
+        let template = "/api/onboarding/templates/plan_closeout";
+        request.delete(template).await.assert_status_success();
+        let items = json!({ "items": [{ "title": "Switch off the lights", "offset_days": 1 }] });
+        request.put(template).json(&items).await.assert_status_success();
+        let held: String = sqlx::query_scalar(
+            "INSERT INTO review_queue_items (pid, provenance, candidate, matches, status, source_line)
+             VALUES (gen_random_uuid(), 'import', '{\"name\": \"Held\"}', '[]', 'pending', 7) RETURNING pid::text",
+        )
+        .fetch_one(db)
+        .await
+        .expect("held row");
+        let reject = format!("/api/plans/review-queue/{held}/reject");
+        let kept = async || -> (i64, i64) {
+            sqlx::query_as(
+                "SELECT (SELECT COUNT(*) FROM onboarding_templates WHERE kind = 'plan_closeout'),
+                        (SELECT COUNT(*) FROM review_queue_items WHERE pid = $1::uuid AND status = 'pending')",
+            )
+            .bind(&held)
+            .fetch_one(db)
+            .await
+            .expect("kept")
+        };
+        let recorded = async || -> Vec<(String, Value)> {
+            sqlx::query_as(
+                "SELECT action, snapshot FROM audit_logs
+                  WHERE action IN ('import_row_rejected', 'onboarding_template_deleted') ORDER BY id",
+            )
+            .fetch_all(db)
+            .await
+            .expect("audit rows")
+        };
+        let before = recorded().await.len();
+
+        sqlx::raw_sql(
+            "CREATE OR REPLACE FUNCTION au159_refuse() RETURNS trigger AS $$
+             BEGIN RAISE EXCEPTION 'au159'; END; $$ LANGUAGE plpgsql;
+             CREATE TRIGGER au159_refuse BEFORE INSERT ON audit_logs FOR EACH ROW EXECUTE FUNCTION au159_refuse();",
+        )
+        .execute(db)
+        .await
+        .expect("trigger");
+        let refused = [
+            request.delete(template).await.status_code(),
+            request.post(&reject).await.status_code(),
+        ];
+        sqlx::raw_sql("DROP TRIGGER au159_refuse ON audit_logs; DROP FUNCTION au159_refuse();")
+            .execute(db)
+            .await
+            .expect("drop");
+        assert_eq!(kept().await, (1, 1), "{refused:?}");
+
+        request.delete(template).await.assert_status_success();
+        // The second delete finds no template, and records nothing.
+        request.delete(template).await.assert_status_success();
+        request.post(&reject).await.assert_status_success();
+        assert_eq!(kept().await, (0, 0));
+        assert_eq!(
+            recorded().await[before..],
+            [
+                ("onboarding_template_deleted".to_string(), json!({ "kind": "plan_closeout" })),
+                ("import_row_rejected".to_string(), json!({ "job_pid": null, "source_line": 7 })),
+            ]
         );
     })
     .await;

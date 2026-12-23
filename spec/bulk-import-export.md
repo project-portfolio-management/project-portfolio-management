@@ -149,7 +149,9 @@ Resolution endpoints (small, follow-on): `GET /api/plans/review-queue`,
 `POST .../{pid}/confirm` (create as new, or merge into a named match via
 the existing `merge_plans`), `POST .../{pid}/reject`. Reviewing is
 `Action::Write`; confirming-as-merge is `Destructive`. The plan and the decision on the row are one transaction, and the
-row is locked first: a row is decided once, and a second decision answers `409` (AU-110).
+row is locked first: a row is decided once, and a second decision answers `409` (AU-110). A rejection writes its audit row
+(`import_row_rejected`: the job and the line, not the candidate) in the same transaction (AU-159); a confirmation is on
+record as the plan it creates.
 
 ### 5.2 `bulk_job_rows`: what became of each row (AU-88)
 

@@ -977,6 +977,16 @@ async fn reject_item(
     .bind(item.id)
     .fetch_one(tx.conn())
     .await?;
+    // Where the row came from; what it held stays in the queue.
+    AuditModel::record_on(
+        tx.conn(),
+        row.pid,
+        "import_row_rejected",
+        caller.actor(),
+        Some(serde_json::json!({ "job_pid": row.job_pid, "source_line": row.source_line })),
+    )
+    .await
+    .map_err(super::audit_failed)?;
     tx.commit().await?;
     format::json(without_hidden(row, &scope))
 }

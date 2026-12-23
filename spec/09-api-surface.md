@@ -248,7 +248,7 @@ other response.
 | Method | Path | Purpose / status codes |
 |---|---|---|
 | GET | `/onboarding/templates` | Built-in and custom checklists by kind |
-| PUT / DELETE | `/onboarding/templates/{kind}` | Custom template; `kind` is `person_join`, `person_leave`, `plan_intake` or `plan_closeout`, else `422` |
+| PUT / DELETE | `/onboarding/templates/{kind}` | Custom template; `kind` is `person_join`, `person_leave`, `plan_intake` or `plan_closeout`, else `422`. Both are audited in their transaction (`onboarding_template_set`, `onboarding_template_deleted`); a `DELETE` that finds no custom template changes and records nothing |
 | POST / GET | `/plans/{pid}/onboarding/cases` | Open / list cases; a person kind needs a `person:`/`worker:` `subject_ref`, a plan kind must not have one (`422`); one **open** case per plan + kind + subject (partial unique index, migration 48) |
 | GET | `/onboarding/cases/{pid}` · PUT `…/items/{item}` · POST `…/complete` · `…/cancel` | Read; resolve an item (`done` / `skipped`); close the case. An item edit is whole before the close or a `409`, so this route changes none after the closing audit row; erasing a person still clears them from closed cases (AG-3) |
 | POST / GET | `/plans/{pid}/access-records` | Append-only `granted` / `revoked` record; records access, does not change an identity provider; a `recorded_on` after today is `422`, and a row from before that rule counts from the day it was written |

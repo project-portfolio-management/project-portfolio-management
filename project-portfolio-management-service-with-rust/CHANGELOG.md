@@ -223,7 +223,6 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 - Free float is now a slip of the start, as total float is. A chain of critical tasks runs across the assignee's days off.
 - A baseline taken before shows the new dates as a change. Not verified: the time a simulation takes on a large plan with many own calendars.
 
-||||||| parent of bd70dbf0 (fix: a return holds one currency, a moved line leaves its allocation, unplaced work is listed (AU-170))
 ### Fixed — the rate limits are checked under their real names (AU-186) (2026-12-23)
 
 - `RATE_LIMIT_…` in place of names nothing reads; a test holds the list to `rate_limit.rs`. **Changed:** a value out of range now stops the start; it was
@@ -313,8 +312,6 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 - Raised from 0.10.1 in `Cargo.lock` and `fuzz/Cargo.lock` for RUSTSEC-2026-0714 (the claim parser, which the service does not use).
 - Verified: `cargo deny check advisories` and the token tests. Not done: `v0.3.1` still holds 0.10.1.
-
-||||||| parent of ae52edea (fix: the governance and sign-in guides say what the service does (AU-187))
 
 ### Fixed — the chaos test leaves your test database alone (AU-187, 2026-12-23)
 

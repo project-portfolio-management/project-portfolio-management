@@ -2222,6 +2222,71 @@ mod tests {
         );
     }
 
+    /// The same for a start: with no day of theirs by Friday the 9th, it may start, and end, on that Friday.
+    #[test]
+    fn a_start_limit_before_the_own_calendars_first_day_falls_back_to_the_plan_calendar() {
+        let by = d(1970, 1, 9);
+        let n = constrained(anchored(1, 1, EPOCH), ConstraintKind::Snlt, by);
+        let r = own(n, &mondays(&[EPOCH]), &[], &[]);
+        assert_eq!((get(&r, 1).late_start, get(&r, 1).late_finish), (by, by));
+    }
+
+    /// A finish link that leaves too few days after the calendar's first one: the work starts on the first day, whole.
+    #[test]
+    fn work_that_a_finish_link_would_start_before_the_calendar_starts_on_its_first_day() {
+        let day = |n: u32| d(1970, 1, n);
+        let early = |plan_off: &[Date], own: bool, days: i64, until: Node| {
+            let plan = WorkCalendar::new(
+                [true, true, true, true, true, false, false],
+                plan_off.iter().copied(),
+            )
+            .unwrap();
+            let nodes = [
+                until,
+                Node {
+                    own_calendar: own.then_some(0),
+                    ..node(2, days)
+                },
+            ];
+            let r = analyze_with(
+                &nodes,
+                &[edge(1, 1, 2, Kind::Ff, 0)],
+                &plan,
+                &[WorkCalendar::mon_fri()],
+                Options::default(),
+            )
+            .unwrap();
+            (get(&r, 2).early_start, get(&r, 2).early_finish)
+        };
+        // Three days that may end with a milestone on the first day.
+        assert_eq!(early(&[], false, 3, anchored(1, 0, EPOCH)), (EPOCH, day(7)));
+        // The plan's first Monday is off, the assignee's is not. Their two days may end on Tuesday with the task that does:
+        // they work that Monday, which the plan's calendar shows as its next day.
+        assert_eq!(
+            early(&[EPOCH], true, 2, anchored(1, 1, day(6))),
+            (day(6), day(6))
+        );
+        // Nothing bounds them but the start of the plan's calendar: two of its days.
+        assert_eq!(
+            early(&[EPOCH], true, 2, anchored(1, 0, day(6))),
+            (day(6), day(7))
+        );
+    }
+
+    /// A link between two critical tasks that does not put the second where it is is no part of a critical chain.
+    #[test]
+    fn a_slack_link_between_critical_tasks_is_not_a_chain() {
+        let nodes = [anchored(1, 2, MON()), node(2, 3), node(3, 1)];
+        let edges = [
+            edge(1, 1, 2, Kind::Fs, 0),
+            edge(2, 2, 3, Kind::Fs, 0),
+            edge(3, 1, 3, Kind::Fs, 0),
+        ];
+        let r = analyze(&nodes, &edges, &WorkCalendar::mon_fri(), Options::default()).unwrap();
+        assert!(r.nodes.iter().all(|n| n.critical));
+        assert_eq!(r.chains, vec![vec![id(1), id(2), id(3)]]);
+    }
+
     #[test]
     fn a_finish_no_earlier_than_on_a_milestone_is_that_day() {
         let n = constrained(anchored(1, 0, MON()), ConstraintKind::Fnet, d(2026, 10, 8));

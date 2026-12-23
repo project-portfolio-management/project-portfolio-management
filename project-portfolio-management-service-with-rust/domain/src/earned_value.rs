@@ -925,6 +925,9 @@ mod tests {
         assert_eq!(before.spi_t.absent, Some(Absent::FinishedBeforeBaseline));
         let early_look = done(d(2025, 12, 31), Finish::On(d(2025, 12, 30)));
         assert_eq!(early_look.spi_t.absent, Some(Absent::NoPlannedValueYet));
+        // On its first day it has started.
+        let first_day = done(d(2026, 1, 1), Finish::On(d(2025, 12, 31)));
+        assert_eq!(first_day.spi_t.absent, Some(Absent::FinishedBeforeBaseline));
         // Complete, and nobody knows since when.
         let undated = done(d(2026, 1, 30), Finish::Undated);
         assert_eq!(undated.spi_t.absent, Some(Absent::FinishDateUnknown));

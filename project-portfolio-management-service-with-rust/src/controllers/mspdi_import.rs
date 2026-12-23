@@ -305,15 +305,15 @@ pub(super) async fn run(
         });
     }
 
-    let existing: HashMap<String, tasks::Model> = sqlx::query_as::<_, tasks::Model>(
-        "SELECT * FROM tasks WHERE plan_pid = $1 AND deleted_at IS NULL AND external_ref IS NOT NULL",
-    )
-    .bind(plan.pid)
-    .fetch_all(crate::db::pool(ctx))
-    .await?
-    .into_iter()
-        .filter_map(|t| t.external_ref.clone().map(|e| (e, t)))
-        .collect();
+    let refs: Vec<String> = planned.iter().map(|p| p.ext.clone()).collect();
+    // What is written is decided on the tasks as they are then, one change of the tree at a time (AU-174).
+    let mut tx = if dry_run {
+        None
+    } else {
+        Some(crate::db::begin(ctx).await?)
+    };
+    let existing: HashMap<String, tasks::Model> =
+        super::task_tree::imported_tasks(ctx, tx.as_mut(), plan.pid, &refs).await?;
     let to_create = planned
         .iter()
         .filter(|p| !existing.contains_key(&p.ext))
@@ -337,10 +337,9 @@ pub(super) async fn run(
     let mut links_created = 0;
     let mut links_existing = 0;
     let mut calendar_imported = false;
-    if !dry_run {
+    if let Some(mut tx) = tx {
         let now = crate::datetime::Timestamp::now();
         let at = crate::datetime::OffsetDateTime::from(now);
-        let mut tx = crate::db::begin(ctx).await?;
         let mut pid_of: HashMap<i64, Uuid> = HashMap::new();
         for p in &planned {
             let parent = p.parent_uid.and_then(|u| pid_of.get(&u).copied());

@@ -430,6 +430,15 @@ pub(crate) async fn commit(
     // One commit at a time per plan: a second waits here, then re-reads the plan
     // through this transaction and is refused as stale if the first changed it.
     super::advisory_lock_on(&mut tx, "sandbox", plan).await?;
+    let changed: Vec<Uuid> = e
+        .changes
+        .iter()
+        .filter_map(|c| match c {
+            Change::Task { pid, .. } => Some(*pid),
+            _ => None,
+        })
+        .collect();
+    super::task_tree::hold_tasks(&mut tx, &changed).await?;
     let rows = read_rows(&mut tx, plan).await?;
     let pids: HashSet<Uuid> = rows.iter().map(|r| r.pid).collect();
     let edges = read_edges(&mut tx, &pids).await?;

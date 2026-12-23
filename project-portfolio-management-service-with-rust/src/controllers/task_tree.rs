@@ -32,6 +32,66 @@ pub(crate) async fn hold_tree(tx: &mut crate::db::Tx, plan: Uuid) -> Result<()> 
     super::advisory_lock_on(tx, "task-tree", plan).await
 }
 
+/// Lock the rows of the live tasks among `pids`, in the one order every writer of several tasks keeps, and read them.
+/// A transaction that changes more than one task calls this before it changes the first.
+pub(crate) async fn hold_tasks(tx: &mut crate::db::Tx, pids: &[Uuid]) -> Result<Vec<tasks::Model>> {
+    Ok(sqlx::query_as(
+        "SELECT * FROM tasks WHERE pid = ANY($1) AND deleted_at IS NULL ORDER BY id FOR UPDATE",
+    )
+    .bind(pids)
+    .fetch_all(tx.conn())
+    .await?)
+}
+
+/// The plan's live tasks that an earlier import made from `refs`, by that reference. An import that writes passes its
+/// transaction, which then holds the tree and these rows until it ends; a dry run holds nothing.
+pub(crate) async fn imported_tasks(
+    ctx: &AppContext,
+    tx: Option<&mut crate::db::Tx>,
+    plan: Uuid,
+    refs: &[String],
+) -> Result<std::collections::HashMap<String, tasks::Model>> {
+    let rows: Vec<tasks::Model> = if let Some(tx) = tx {
+        hold_tree(tx, plan).await?;
+        sqlx::query_as(
+            "SELECT * FROM tasks WHERE plan_pid = $1 AND deleted_at IS NULL AND external_ref = ANY($2)
+             ORDER BY id FOR UPDATE",
+        )
+        .bind(plan)
+        .bind(refs)
+        .fetch_all(tx.conn())
+        .await?
+    } else {
+        sqlx::query_as(
+            "SELECT * FROM tasks WHERE plan_pid = $1 AND deleted_at IS NULL AND external_ref = ANY($2)",
+        )
+        .bind(plan)
+        .bind(refs)
+        .fetch_all(crate::db::pool(ctx))
+        .await?
+    };
+    Ok(rows
+        .into_iter()
+        .filter_map(|t| t.external_ref.clone().map(|e| (e, t)))
+        .collect())
+}
+
+/// The parent of each live task of the plan that has one.
+pub(crate) async fn parent_links(
+    tx: &mut crate::db::Tx,
+    plan: Uuid,
+) -> Result<BTreeMap<Uuid, Uuid>> {
+    Ok(sqlx::query_as::<_, (Uuid, Uuid)>(
+        "SELECT pid, parent_task_pid FROM tasks
+         WHERE plan_pid = $1 AND deleted_at IS NULL AND parent_task_pid IS NOT NULL",
+    )
+    .bind(plan)
+    .fetch_all(tx.conn())
+    .await?
+    .into_iter()
+    .collect())
+}
+
 /// Validate a requested parent for a task: it must be a live task of the
 /// **same plan**, not the task itself, not one of its own descendants, and
 /// within the depth cap. `child` is `None` on create. A change of a parent calls this under [`hold_tree`].
@@ -172,6 +232,7 @@ async fn set_order(
             ),
         ));
     }
+    hold_tasks(&mut tx, &body.order).await?;
     for (index, task_pid) in body.order.iter().enumerate() {
         let position = i32::try_from(index).map_err(|_| unprocessable("too many tasks"))?;
         let row = all

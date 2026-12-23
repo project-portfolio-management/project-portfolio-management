@@ -87,7 +87,12 @@ async fn local_tasks(
             .bind(pids)
             .fetch_all(crate::db::pool(ctx))
             .await?;
-    Ok(rows.into_iter().map(|t| (t.pid, t)).collect())
+    Ok(by_pid(rows))
+}
+
+/// Tasks by their pid.
+fn by_pid(rows: Vec<tasks::Model>) -> std::collections::HashMap<Uuid, tasks::Model> {
+    rows.into_iter().map(|t| (t.pid, t)).collect()
 }
 
 /// The plan's live task for a template task key, reduced to the fields a sync compares; `None` when the task was removed or never mapped, which marks a local removal.
@@ -298,7 +303,6 @@ async fn template_sync(
             "{stray} is in overwrite_local but not in accept"
         )));
     }
-    let rows = local_tasks(&ctx, &l.map).await?;
     let initial = {
         let def = super::workflow::in_force(&ctx, plan_pid, "task").await?;
         workflow_initial(&def)
@@ -311,6 +315,9 @@ async fn template_sync(
     let mut refused: Vec<serde_json::Value> = Vec::new();
     let now = crate::datetime::Timestamp::now();
     let mut tx = crate::db::begin(&ctx).await?;
+    // The tasks as they are at the write: one that is edited meanwhile counts as edited (AU-174).
+    let mapped: Vec<Uuid> = l.map.iter().map(|m| m.task_pid).collect();
+    let rows = by_pid(super::task_tree::hold_tasks(&mut tx, &mapped).await?);
     for c in changes.iter().filter(|c| b.accept.contains(&c.id)) {
         let local = local_of(&l.map, &rows, c.key);
         let edited = rules::locally_edited(c, local.as_ref());

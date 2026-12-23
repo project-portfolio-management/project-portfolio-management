@@ -165,6 +165,46 @@ pub fn parent_allowed(
     Ok(())
 }
 
+/// Of the parents an import sets, `wanted` as `(child, parent)` in the order of the file, the children whose parent must be
+/// left out because it would put a task under itself through the parents that are stored. Such a child keeps the parent it
+/// has in `stored`, a `child -> parent` map, which the others are then judged by.
+#[must_use]
+pub fn refused_parents(
+    stored: &BTreeMap<Uuid, Uuid>,
+    wanted: &[(Uuid, Uuid)],
+) -> std::collections::BTreeSet<Uuid> {
+    let mut links = stored.clone();
+    links.extend(wanted.iter().copied());
+    let under_itself = |links: &BTreeMap<Uuid, Uuid>, child: Uuid| {
+        let mut seen = HashSet::new();
+        let mut cursor = links.get(&child).copied();
+        while let Some(n) = cursor.filter(|n| seen.insert(*n)) {
+            if n == child {
+                return true;
+            }
+            cursor = links.get(&n).copied();
+        }
+        false
+    };
+    let mut refused = std::collections::BTreeSet::new();
+    // A parent put back may close a loop through one that was judged before it: look again until nothing changes.
+    loop {
+        let before = refused.len();
+        for (child, _) in wanted {
+            if !refused.contains(child) && under_itself(&links, *child) {
+                refused.insert(*child);
+                match stored.get(child) {
+                    Some(kept) => links.insert(*child, *kept),
+                    None => links.remove(child),
+                };
+            }
+        }
+        if refused.len() == before {
+            return refused;
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -240,6 +280,39 @@ mod tests {
         assert_eq!(r.estimate_points, Derived::none("no_estimates"));
         assert_eq!(r.progress_bp, Derived::none("no_estimates"));
         assert_eq!(r.due, Derived::none("no_dated_children"));
+    }
+
+    #[test]
+    fn an_import_leaves_out_a_parent_that_closes_a_loop_through_what_is_stored() {
+        let set = |ns: &[u128]| {
+            ns.iter()
+                .map(|n| id(*n))
+                .collect::<std::collections::BTreeSet<_>>()
+        };
+        // Stored: 2 is under 9, and 9 under 1. The file puts 1 under 2, and 3 under 1.
+        let stored = BTreeMap::from([(id(2), id(9)), (id(9), id(1))]);
+        assert_eq!(
+            refused_parents(&stored, &[(id(1), id(2)), (id(3), id(1))]),
+            set(&[1])
+        );
+        // The file moves 2 elsewhere, so there is no loop.
+        assert_eq!(
+            refused_parents(&stored, &[(id(1), id(2)), (id(2), id(4))]),
+            set(&[])
+        );
+        // A parent put back (4 under 3) closes a loop through one judged before it (3 under 4).
+        let stored = BTreeMap::from([(id(4), id(3)), (id(8), id(4)), (id(5), id(8))]);
+        assert_eq!(
+            refused_parents(&stored, &[(id(3), id(4)), (id(4), id(5))]),
+            set(&[3, 4])
+        );
+        // A loop that was stored before is not the import's.
+        let looped = BTreeMap::from([(id(6), id(7)), (id(7), id(6))]);
+        assert_eq!(refused_parents(&looped, &[(id(1), id(6))]), set(&[]));
+        assert_eq!(
+            refused_parents(&BTreeMap::new(), &[(id(1), id(1))]),
+            set(&[1])
+        );
     }
 
     #[test]

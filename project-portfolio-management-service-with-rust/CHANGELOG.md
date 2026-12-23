@@ -9,6 +9,16 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Fixed — imports of tasks beside other changes of the plan's tasks (AU-174, continued) (2026-12-23)
+
+- An import from MS Project, Jira or Asana, a new order of the tasks, a what-if commit and a template sync now take the rows of the tasks they change in one order. Before, two of them at the same moment
+  could wait for each other, and the database ended one with an error.
+- An import reads the tasks it changes, and sets parents, under the lock that a change of a parent takes. A parent in a Jira or Asana file that would put a task under itself, through parents set in the
+  plan, is left out and named in `unmapped`; before, the loop was stored. Two imports of one file at the same moment make each task once: before, the second failed.
+- A template sync looks at the tasks as they are when it writes, so a task edited at that moment counts as edited.
+- The order of all locks is written down once, in `spec/index.md`.
+- Not done: loops that an earlier import stored are not looked for or mended. A dry run does not say which parents would be left out. An import still does not check how deep tasks are nested in the plan.
+
 ### Fixed — a threshold run beside an override that is just recorded (AU-174, continued) (2026-12-23)
 
 - A threshold run looks for an override under the lock that opens the plan's exception, and a decision takes that lock too. Before, a run could open an exception while an override was being recorded.

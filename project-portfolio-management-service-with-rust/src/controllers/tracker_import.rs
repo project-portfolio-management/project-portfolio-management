@@ -166,15 +166,15 @@ async fn run(
 
     let prefix = source.prefix();
     let ext = |key: &str| format!("{prefix}:{key}");
-    let existing: HashMap<String, tasks::Model> = sqlx::query_as::<_, tasks::Model>(
-        "SELECT * FROM tasks WHERE plan_pid = $1 AND deleted_at IS NULL AND external_ref IS NOT NULL",
-    )
-    .bind(plan.pid)
-    .fetch_all(crate::db::pool(&ctx))
-    .await?
-    .into_iter()
-        .filter_map(|t| t.external_ref.clone().map(|e| (e, t)))
-        .collect();
+    let refs: Vec<String> = parsed.items.iter().map(|i| ext(&i.key)).collect();
+    // What is written is decided on the tasks as they are then, one change of the tree at a time (AU-174).
+    let mut tx = if dry_run {
+        None
+    } else {
+        Some(crate::db::begin(&ctx).await?)
+    };
+    let existing: HashMap<String, tasks::Model> =
+        super::task_tree::imported_tasks(&ctx, tx.as_mut(), plan.pid, &refs).await?;
     let to_create = parsed
         .items
         .iter()
@@ -184,10 +184,9 @@ async fn run(
     let links_in_file: usize = parsed.items.iter().map(|i| i.blocks.len()).sum();
 
     let (mut created, mut updated, mut links_created, mut links_existing) = (0, 0, 0, 0);
-    if !dry_run {
+    if let Some(mut tx) = tx {
         let now = crate::datetime::Timestamp::now();
         let at = crate::datetime::OffsetDateTime::from(now);
-        let mut tx = crate::db::begin(&ctx).await?;
         let mut pid_of: HashMap<String, Uuid> = HashMap::new();
         for it in &parsed.items {
             let status = mapping.of(it.bucket);
@@ -257,13 +256,34 @@ async fn run(
             }
         }
         // Parents, now that every task has an id (a parent may come later in the file).
-        for it in &parsed.items {
-            let (Some(&me), Some(&parent)) = (
-                pid_of.get(&it.key),
-                it.parent.as_ref().and_then(|p| pid_of.get(p)),
-            ) else {
+        let parents: Vec<(&str, Uuid, Uuid)> = parsed
+            .items
+            .iter()
+            .filter_map(|it| {
+                let parent = it.parent.as_ref().and_then(|p| pid_of.get(p))?;
+                Some((it.key.as_str(), *pid_of.get(&it.key)?, *parent))
+            })
+            .collect();
+        let refused = if parents.is_empty() {
+            std::collections::BTreeSet::new()
+        } else {
+            crate::task_rollup::refused_parents(
+                &super::task_tree::parent_links(&mut tx, plan.pid).await?,
+                &parents
+                    .iter()
+                    .map(|(_, me, parent)| (*me, *parent))
+                    .collect::<Vec<_>>(),
+            )
+        };
+        for (key, me, parent) in parents {
+            if refused.contains(&me) {
+                note(
+                    "parent",
+                    Some(key),
+                    "with the parents set in the plan it would put the task under itself; its parent was left as it is".into(),
+                );
                 continue;
-            };
+            }
             sqlx::query("UPDATE tasks SET parent_task_pid = $1 WHERE pid = $2")
                 .bind(parent)
                 .bind(me)

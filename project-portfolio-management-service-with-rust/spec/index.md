@@ -2062,8 +2062,23 @@ and its English `detail`; each fact a screen must show is a field, not only Engl
     also one recorded during the run; a person has one live feed token; a step of a process begins once.
   - The parent of a task, its due date against a `precedes` relation, and the order of the tasks under a parent are checked
     on the tasks as they are at the write. A new `precedes` relation is checked on the due dates of both tasks with their
-    rows held. A due date takes the lock on the schedule's links only when it changes and the task has such a relation. A framework edited twice has two new versions, and one that a plan has begun to
-    follow is not deleted.
+    rows held. A due date takes the lock on the schedule's links only when it changes and the task has such a relation.
+  - An import of tasks (MS Project, Jira, Asana) reads the tasks it changes, and sets parents, under the lock that a change
+    of a parent takes. A parent in a Jira or Asana file that would put a task under itself, through parents set in the plan,
+    is left out and named in `unmapped`; the task keeps the parent it has.
+  - A framework edited twice has two new versions, and one that a plan has begun to follow is not deleted.
+- **The order of locks** (AU-134, AU-174). A transaction takes the locks it needs in this order, so that no two wait for
+  each other; it need not take them all. Inside it, only its own handle is used (the pool may have one connection).
+  1. The advisory lock on its subject, `<scope>:<key>`. Of the scopes that lead to tasks or links a transaction takes one:
+     `plan-import`, `plan_reparent`, `sandbox` (the schedule of a plan), `task_board` (its columns) or `task-tree` (which task
+     is under which, and their order).
+  2. The rows of plans, by `id`; then the rows of tasks, by `id`. What changes several tasks locks all of them before it
+     changes the first (`task_tree::hold_tasks`).
+  3. The locks that count or compare across plans, after the rows: `programme-start` (after the plan), `availability` (after
+     the booking), `task-relations`.
+  4. `schedule-links:all`, last: nothing is locked after it but rows the transaction makes.
+
+  Test: `whatever_changes_several_tasks_takes_them_in_one_order` (`tests/decided_once.rs`).
 - **A limit cuts the answer, after the filters, and the answer says so** (AU-132, AU-172):
   - the stand-up reads the plan's own task events of the last 24 hours, at most the 500 latest (`truncated`);
   - the milestone sweep takes the 500 longest due among those a rule has yet to fire on; one that fired, that no rule matches

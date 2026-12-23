@@ -5,7 +5,7 @@
 //!
 //! `#[ignore]`d — needs PostgreSQL via `DB_URL`. Run with `cargo test --test main decided_once:: -- --ignored`.
 
-use crate::reparent_lock::release;
+use crate::reparent_lock::{release, until_it_waits};
 use axa_test::prelude::*;
 use axum::body::Bytes;
 use project_portfolio_management::app::App;
@@ -657,6 +657,167 @@ async fn a_threshold_run_sees_the_override_that_was_just_recorded() {
         assert_eq!((&overtaken["outcome"], waited), (&json!("suppressed_by_override"), true), "{overtaken}");
         let open = "SELECT COUNT(*) FROM delivery_exceptions WHERE plan_pid = $1::uuid AND status = 'open'";
         assert_eq!(count(&ctx, open, &plan).await, 0);
+    })
+    .await;
+}
+
+/// A Jira export of the items `(key, parent)`, and an MS Project file of the tasks `(uid, outline level)`.
+fn jira(items: &[(&str, &str)]) -> String {
+    let rows = items
+        .iter()
+        .map(|(key, parent)| format!("{key},{key},To Do,{parent}\n"));
+    format!(
+        "Issue key,Summary,Status,Parent\n{}",
+        rows.collect::<String>()
+    )
+}
+
+fn mspdi(tasks: &[(u8, u8)]) -> String {
+    let tasks = tasks.iter().map(|(uid, level)| {
+        format!(
+            "<Task><UID>{uid}</UID><Name>M{uid}</Name><OutlineLevel>{level}</OutlineLevel></Task>"
+        )
+    });
+    let tasks = tasks.collect::<String>();
+    format!(
+        "<Project xmlns=\"http://schemas.microsoft.com/project\"><Tasks>{tasks}</Tasks></Project>"
+    )
+}
+
+/// AU-174: whatever changes several tasks of a plan takes their rows in one order, so that no two such requests wait for
+/// each other. While the first row is held, the request waits and holds none of the others.
+#[tokio::test]
+#[ignore = "requires PostgreSQL (DB_URL); run with `cargo test --test main decided_once:: -- --ignored`"]
+async fn whatever_changes_several_tasks_takes_them_in_one_order() {
+    axa_test::own_process!();
+    // SAFETY: `own_process!` runs this test alone in its process; nothing has read this variable yet.
+    unsafe { std::env::set_var("DB_MAX_CONNECTIONS", "8") };
+    request::<App, _, _>(|request, ctx| async move {
+        let source = made(&request, "/api/plans", json!({ "kind": "Project", "name": "Source" })).await;
+        let mut from: Vec<String> = Vec::new();
+        for title in ["One", "Two", "Three"] {
+            from.push(made(&request, &format!("/api/plans/{source}/tasks"), json!({ "title": title })).await);
+        }
+        let template = made(&request, &format!("/api/plans/{source}/save-as-template"), json!({ "name": "Tasks" })).await;
+        let plan: Value = request
+            .post(&format!("/api/plans/from-template/{template}"))
+            .json(&json!({ "name": "Ordered" }))
+            .await
+            .json();
+        let p = format!("/api/plans/{}", plan["root_pid"].as_str().expect("root_pid"));
+        // The template now lacks the first task and has another second one.
+        request.delete(&format!("/api/plans/{source}/tasks/{}", from[0])).await.assert_status_ok();
+        let second = json!({ "title": "Two", "points": 5 });
+        request.put(&format!("/api/plans/{source}/tasks/{}", from[1])).json(&second).await.assert_status_ok();
+        made(&request, &format!("/api/plan-templates/{template}/revise"), json!({ "from_plan": source })).await;
+        let diff: Value = request.get(&format!("{p}/template-diff")).await.json();
+        let accept: Vec<&str> = diff["changes"].as_array().expect("changes").iter()
+            .map(|c| c["id"].as_str().expect("id")).collect();
+
+        let (csv, xml) = (format!("{p}/import/jira?dry_run=false"), format!("{p}/import/mspdi?dry_run=false"));
+        request.post(&csv).text(jira(&[("J-1", ""), ("J-2", ""), ("J-3", "")])).await.assert_status_ok();
+        request.post(&xml).text(mspdi(&[(1, 1), (2, 1), (3, 1)])).await.assert_status_ok();
+        let all: Vec<String> = sqlx::query_scalar(
+            "SELECT t.pid::text FROM tasks t JOIN plans p ON p.pid = t.plan_pid WHERE '/api/plans/' || p.pid = $1 ORDER BY t.id",
+        )
+        .bind(&p)
+        .fetch_all(db::pool(&ctx))
+        .await
+        .expect("tasks");
+        assert_eq!(all.len(), 9);
+        let reversed: Vec<&String> = all.iter().rev().collect();
+        let edits: Vec<Value> = all[3..6].iter().rev()
+            .map(|t| json!({ "op": "duration", "task_pid": t, "duration_days": 4 })).collect();
+        let preview = request.post(&format!("{p}/sandbox/preview")).json(&json!({ "edits": edits })).await;
+        preview.assert_status_ok();
+        let etag = preview.header("etag").to_str().expect("etag").to_string();
+
+        let mut wrong: Vec<&str> = Vec::new();
+        for (what, tasks, write) in [
+            ("sandbox", &all[3..6], request.post(&format!("{p}/sandbox/commit"))
+                .add_header("if-match", etag).json(&json!({ "edits": edits, "reason": "what if" }))),
+            ("order", &all[..], request.put(&format!("{p}/task-order")).json(&json!({ "order": reversed }))),
+            ("jira", &all[3..6], request.post(&csv).text(jira(&[("J-3", ""), ("J-2", ""), ("J-1", "")]))),
+            ("mspdi", &all[6..], request.post(&xml).text(mspdi(&[(3, 1), (2, 1), (1, 1)]))),
+            ("template", &all[..2], request.post(&format!("{p}/template-sync"))
+                .json(&json!({ "accept": accept, "overwrite_local": accept }))),
+        ] {
+            let mut holder = uncommitted(
+                &ctx,
+                &[("SELECT 1 FROM tasks WHERE pid = $1::uuid FOR UPDATE", &[&tasks[0]])],
+            )
+            .await;
+            let mut write = std::pin::pin!(async { write.await });
+            assert!(until_it_waits(&mut holder, write.as_mut()).await.is_none(), "{what} does not wait");
+            for task in &tasks[1..] {
+                let free = sqlx::query("SELECT 1 FROM tasks WHERE pid = $1::uuid FOR UPDATE NOWAIT")
+                    .bind(task)
+                    .execute(holder.conn())
+                    .await;
+                if free.is_err() {
+                    wrong.push(what);
+                    break;
+                }
+            }
+            holder.commit().await.expect("commit");
+            let answer = write.await;
+            assert_eq!(answer.status_code(), 200, "{what}: {}", answer.text());
+        }
+        assert!(wrong.is_empty(), "these hold a later task while they wait for the first: {wrong:?}");
+    })
+    .await;
+}
+
+/// AU-174: an import sets parents under the lock that a change of a parent takes, and puts no task under itself, also
+/// not through a task that is not in the file.
+#[tokio::test]
+#[ignore = "requires PostgreSQL (DB_URL); run with `cargo test --test main decided_once:: -- --ignored`"]
+async fn an_import_puts_no_task_under_itself() {
+    axa_test::own_process!();
+    // SAFETY: `own_process!` runs this test alone in its process; nothing has read this variable yet.
+    unsafe { std::env::set_var("DB_MAX_CONNECTIONS", "8") };
+    request::<App, _, _>(|request, ctx| async move {
+        let plan = made(&request, "/api/plans", json!({ "kind": "Project", "name": "Nested" })).await;
+        let p = format!("/api/plans/{plan}");
+        let (csv, xml) = (format!("{p}/import/jira?dry_run=false"), format!("{p}/import/mspdi?dry_run=false"));
+        request.post(&csv).text(jira(&[("J-1", ""), ("J-2", ""), ("J-3", "")])).await.assert_status_ok();
+        let own = made(&request, &format!("{p}/tasks"), json!({ "title": "Own" })).await;
+        let lock: (&'static str, &[&str]) = ("SELECT pg_advisory_xact_lock(hashtext('task-tree:' || $1))", &[&plan]);
+        let under = "UPDATE tasks SET parent_task_pid = (SELECT pid FROM tasks WHERE title = $1 AND plan_pid = $3::uuid)
+                     WHERE title = $2 AND plan_pid = $3::uuid";
+        // The file puts J-2 under J-1; meanwhile J-1 comes under a task that is under J-2.
+        let holder = uncommitted(
+            &ctx,
+            &[lock, (under, &["J-2", "Own", &plan]), (under, &["Own", "J-1", &plan])],
+        )
+        .await;
+        let file = jira(&[("J-1", ""), ("J-2", "J-1"), ("J-3", "J-1")]);
+        let (answer, waited) = release(holder, async { request.post(&csv).text(file).await }).await;
+        answer.assert_status_ok();
+        let said: Value = answer.json();
+        let parents: Vec<(String, Option<String>)> = sqlx::query_as(
+            "SELECT t.title, p.title FROM tasks t LEFT JOIN tasks p ON p.pid = t.parent_task_pid
+             WHERE t.plan_pid = $1::uuid ORDER BY t.title",
+        )
+        .bind(&plan)
+        .fetch_all(db::pool(&ctx))
+        .await
+        .expect("parents");
+        let expected = [("J-1", Some("Own")), ("J-2", None), ("J-3", Some("J-1")), ("Own", Some("J-2"))];
+        assert_eq!(parents, expected.map(|(t, p)| (t.to_string(), p.map(str::to_string))), "{said}");
+        assert!(waited);
+        let left: Vec<&Value> = said["unmapped"].as_array().expect("unmapped").iter()
+            .filter(|u| u["what"] == "parent").collect();
+        assert_eq!((left.len(), &left[0]["key"]), (1, &json!("J-2")), "{said}");
+
+        // An MS Project file says the parent of each of its tasks, so it needs only the lock.
+        let holder = uncommitted(&ctx, &[lock]).await;
+        let file = mspdi(&[(1, 1), (2, 2)]);
+        let (answer, waited) = release(holder, async { request.post(&xml).text(file).await }).await;
+        answer.assert_status_ok();
+        assert!(waited, "the import takes the lock on the tree");
+        // Unchanged by all this: the task made here.
+        assert_eq!(count(&ctx, "SELECT COUNT(*) FROM tasks WHERE pid = $1::uuid AND title = 'Own'", &own).await, 1);
     })
     .await;
 }

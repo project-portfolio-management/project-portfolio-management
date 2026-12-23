@@ -42,13 +42,12 @@ async fn hold_and_reparent(
     holder
 }
 
-/// Wait for a session to want the lock, or for the write to have finished without it; then commit the holder.
-pub(crate) async fn release<T>(
-    mut holder: project_portfolio_management::db::Tx,
-    write: impl Future<Output = T>,
-) -> (T, bool) {
-    let mut write = std::pin::pin!(write);
-    let waited = loop {
+/// Run `write` until a session waits for a lock (`None`), or until it has finished without one.
+pub(crate) async fn until_it_waits<T>(
+    holder: &mut project_portfolio_management::db::Tx,
+    mut write: std::pin::Pin<&mut impl Future<Output = T>>,
+) -> Option<T> {
+    loop {
         let waiting = sqlx::query_scalar::<_, i64>(
             "SELECT COUNT(*) FROM pg_locks WHERE NOT granted AND (locktype = 'transactionid'
                OR (locktype = 'advisory' AND database = (SELECT oid FROM pg_database WHERE datname = current_database())))",
@@ -56,17 +55,26 @@ pub(crate) async fn release<T>(
         .fetch_one(holder.conn());
         tokio::select! {
             biased;
-            done = &mut write => {
-                holder.commit().await.expect("commit");
-                return (done, false);
-            }
+            done = &mut write => return Some(done),
             count = waiting => if count.expect("pg_locks") > 0 {
-                break true;
+                return None;
             }
         }
-    };
+    }
+}
+
+/// Wait for a session to want the lock, or for the write to have finished without it; then commit the holder.
+pub(crate) async fn release<T>(
+    mut holder: project_portfolio_management::db::Tx,
+    write: impl Future<Output = T>,
+) -> (T, bool) {
+    let mut write = std::pin::pin!(write);
+    let done = until_it_waits(&mut holder, write.as_mut()).await;
     holder.commit().await.expect("commit");
-    (write.await, waited)
+    match done {
+        Some(done) => (done, false),
+        None => (write.await, true),
+    }
 }
 
 #[tokio::test]

@@ -961,6 +961,7 @@ export const PAGES_AR: Record<PageKey, string> = {
   "p.plans.pid.critical_path.constraint": "القيد",
   "p.plans.pid.critical_path.constraint_date": "تاريخ القيد",
   "p.plans.pid.critical_path.critical_chains": "{count} سلاسل حرجة{more}.",
+  "p.plans.pid.critical_path.chains_heading": "السلاسل الحرجة",
   "p.plans.pid.critical_path.critical_path": "المسار الحرج",
   "p.plans.pid.critical_path.critical_path_ppm": "المسار الحرج — PPM",
   "p.plans.pid.critical_path.deadline_a_goal_it_shows":

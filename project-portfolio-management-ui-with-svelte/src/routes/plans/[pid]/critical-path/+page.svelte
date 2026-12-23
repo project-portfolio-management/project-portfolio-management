@@ -273,7 +273,7 @@
   </section>
 
   {#if cpm.critical_chains.length > 0}
-    <h2>{t("p.plans.pid.critical_path.critical_chains")}</h2>
+    <h2>{t("p.plans.pid.critical_path.chains_heading")}</h2>
     <ol class="small">
       {#each cpm.critical_chains as chain, i (i)}
         <li>{chain.map((p) => titleOf.get(p) ?? "?").join(" → ")}</li>

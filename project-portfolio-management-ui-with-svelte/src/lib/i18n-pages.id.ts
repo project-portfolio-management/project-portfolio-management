@@ -987,6 +987,7 @@ export const PAGES_ID: Record<PageKey, string> = {
   "p.plans.pid.critical_path.constraint": "Kendala",
   "p.plans.pid.critical_path.constraint_date": "Tanggal kendala",
   "p.plans.pid.critical_path.critical_chains": "{count} rantai kritis{more}.",
+  "p.plans.pid.critical_path.chains_heading": "Rantai kritis",
   "p.plans.pid.critical_path.critical_path": "Jalur kritis",
   "p.plans.pid.critical_path.critical_path_ppm": "Jalur kritis — PPM",
   "p.plans.pid.critical_path.deadline_a_goal_it_shows":

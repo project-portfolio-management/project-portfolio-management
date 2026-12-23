@@ -990,6 +990,7 @@ export const PAGES_PT: Record<PageKey, string> = {
   "p.plans.pid.critical_path.constraint_date": "Data da restrição",
   "p.plans.pid.critical_path.critical_chains":
     "{count} cadeias críticas{more}.",
+  "p.plans.pid.critical_path.chains_heading": "Cadeias críticas",
   "p.plans.pid.critical_path.critical_path": "Caminho crítico",
   "p.plans.pid.critical_path.critical_path_ppm": "Caminho crítico — PPM",
   "p.plans.pid.critical_path.deadline_a_goal_it_shows":

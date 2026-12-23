@@ -93,6 +93,10 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 - *Save draft*, *Send for review* and the other steps are off while one of them runs, until the page has read the text again.
 
+### Fixed — the heading above the critical chains (2026-12-23)
+
+- On a plan's critical path it read "{count} critical chains{more}." and now reads "Critical chains". The heading is machine-written in the other languages.
+
 ## [0.3.1] - 2026-12-20
 
 ### Changed — release metadata and dependency pins (2026-12-20)

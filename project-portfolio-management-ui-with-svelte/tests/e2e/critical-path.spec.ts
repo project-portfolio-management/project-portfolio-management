@@ -136,7 +136,7 @@ test.describe("critical path", () => {
       }),
     ).toBeVisible();
     await expect(
-      page.getByRole("heading", { name: "Critical chains" }),
+      page.getByRole("heading", { name: "Critical chains", exact: true }),
     ).toBeVisible();
     await expect(page.getByText("Design → Build")).toBeVisible();
     await expect(

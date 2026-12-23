@@ -996,6 +996,7 @@ export const PAGES_VI: Record<PageKey, string> = {
   "p.plans.pid.critical_path.constraint": "Ràng buộc",
   "p.plans.pid.critical_path.constraint_date": "Ngày ràng buộc",
   "p.plans.pid.critical_path.critical_chains": "{count} chuỗi găng{more}.",
+  "p.plans.pid.critical_path.chains_heading": "Các chuỗi găng",
   "p.plans.pid.critical_path.critical_path": "Đường găng",
   "p.plans.pid.critical_path.critical_path_ppm": "Đường găng — PPM",
   "p.plans.pid.critical_path.deadline_a_goal_it_shows":

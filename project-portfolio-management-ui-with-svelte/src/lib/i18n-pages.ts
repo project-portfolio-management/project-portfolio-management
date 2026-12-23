@@ -976,6 +976,7 @@ export const PAGES_EN = {
   "p.plans.pid.critical_path.constraint": "Constraint",
   "p.plans.pid.critical_path.constraint_date": "Constraint date",
   "p.plans.pid.critical_path.critical_chains": "{count} critical chains{more}.",
+  "p.plans.pid.critical_path.chains_heading": "Critical chains",
   "p.plans.pid.critical_path.critical_path": "Critical path",
   "p.plans.pid.critical_path.critical_path_ppm": "Critical path — PPM",
   "p.plans.pid.critical_path.deadline_a_goal_it_shows":

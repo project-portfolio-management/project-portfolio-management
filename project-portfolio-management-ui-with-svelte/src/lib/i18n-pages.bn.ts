@@ -972,6 +972,7 @@ export const PAGES_BN: Record<PageKey, string> = {
   "p.plans.pid.critical_path.constraint_date": "সীমাবদ্ধতার তারিখ",
   "p.plans.pid.critical_path.critical_chains":
     "{count}টি ক্রিটিক্যাল চেইন{more}।",
+  "p.plans.pid.critical_path.chains_heading": "ক্রিটিক্যাল চেইন",
   "p.plans.pid.critical_path.critical_path": "ক্রিটিক্যাল পাথ",
   "p.plans.pid.critical_path.critical_path_ppm": "ক্রিটিক্যাল পাথ — PPM",
   "p.plans.pid.critical_path.deadline_a_goal_it_shows":

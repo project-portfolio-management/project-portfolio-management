@@ -1186,6 +1186,7 @@ p.plans.pid.critical_path.compare_with,Compare with,इससे तुलना
 p.plans.pid.critical_path.constraint,Constraint,बाधा,,,
 p.plans.pid.critical_path.constraint_date,Constraint date,बाधा तिथि,,,
 p.plans.pid.critical_path.critical_chains,{count} critical chains{more}.,{count} क्रांतिक शृंखलाएँ{more}।,,,
+p.plans.pid.critical_path.chains_heading,Critical chains,क्रांतिक शृंखलाएँ,,,
 p.plans.pid.critical_path.critical_path,Critical path,क्रांतिक पथ,,,
 p.plans.pid.critical_path.critical_path_ppm,Critical path — PPM,क्रांतिक पथ — PPM,,,
 p.plans.pid.critical_path.deadline_a_goal_it_shows,"Deadline (a goal: it shows as negative float, it never moves the task)","समय-सीमा (एक लक्ष्य: यह ऋणात्मक फ़्लोट के रूप में दिखती है, कार्य को कभी नहीं खिसकाती)",,,

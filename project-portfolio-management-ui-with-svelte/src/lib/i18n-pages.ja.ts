@@ -986,6 +986,7 @@ export const PAGES_JA: Record<PageKey, string> = {
   "p.plans.pid.critical_path.constraint_date": "制約日",
   "p.plans.pid.critical_path.critical_chains":
     "クリティカルチェーン {count}本{more}。",
+  "p.plans.pid.critical_path.chains_heading": "クリティカルチェーン",
   "p.plans.pid.critical_path.critical_path": "クリティカルパス",
   "p.plans.pid.critical_path.critical_path_ppm": "クリティカルパス — PPM",
   "p.plans.pid.critical_path.deadline_a_goal_it_shows":

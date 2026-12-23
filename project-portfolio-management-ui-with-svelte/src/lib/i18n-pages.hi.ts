@@ -964,6 +964,7 @@ export const PAGES_HI: Record<PageKey, string> = {
   "p.plans.pid.critical_path.constraint": "बाधा",
   "p.plans.pid.critical_path.constraint_date": "बाधा तिथि",
   "p.plans.pid.critical_path.critical_chains": "{count} क्रांतिक शृंखलाएँ{more}।",
+  "p.plans.pid.critical_path.chains_heading": "क्रांतिक शृंखलाएँ",
   "p.plans.pid.critical_path.critical_path": "क्रांतिक पथ",
   "p.plans.pid.critical_path.critical_path_ppm": "क्रांतिक पथ — PPM",
   "p.plans.pid.critical_path.deadline_a_goal_it_shows":

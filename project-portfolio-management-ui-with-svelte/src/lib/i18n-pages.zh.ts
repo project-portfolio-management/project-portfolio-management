@@ -943,6 +943,7 @@ export const PAGES_ZH: Record<PageKey, string> = {
   "p.plans.pid.critical_path.constraint": "约束",
   "p.plans.pid.critical_path.constraint_date": "约束日期",
   "p.plans.pid.critical_path.critical_chains": "{count} 条关键链{more}。",
+  "p.plans.pid.critical_path.chains_heading": "关键链",
   "p.plans.pid.critical_path.critical_path": "关键路径",
   "p.plans.pid.critical_path.critical_path_ppm": "关键路径 — PPM",
   "p.plans.pid.critical_path.deadline_a_goal_it_shows":

@@ -972,6 +972,7 @@ export const PAGES_KO: Record<PageKey, string> = {
   "p.plans.pid.critical_path.constraint": "제약 조건",
   "p.plans.pid.critical_path.constraint_date": "제약 날짜",
   "p.plans.pid.critical_path.critical_chains": "주경로 체인 {count}개{more}.",
+  "p.plans.pid.critical_path.chains_heading": "주경로 체인",
   "p.plans.pid.critical_path.critical_path": "주경로",
   "p.plans.pid.critical_path.critical_path_ppm": "주경로 — PPM",
   "p.plans.pid.critical_path.deadline_a_goal_it_shows":

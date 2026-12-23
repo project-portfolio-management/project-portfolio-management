@@ -991,6 +991,7 @@ export const PAGES_CY: Record<PageKey, string> = {
   "p.plans.pid.critical_path.constraint": "Cyfyngiad",
   "p.plans.pid.critical_path.constraint_date": "Dyddiad y cyfyngiad",
   "p.plans.pid.critical_path.critical_chains": "{count} cadwyn gritigol{more}.",
+  "p.plans.pid.critical_path.chains_heading": "Cadwyni critigol",
   "p.plans.pid.critical_path.critical_path": "Llwybr critigol",
   "p.plans.pid.critical_path.critical_path_ppm": "Llwybr critigol — PPM",
   "p.plans.pid.critical_path.deadline_a_goal_it_shows":

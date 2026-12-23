@@ -1186,6 +1186,7 @@ p.plans.pid.critical_path.compare_with,Compare with,তুলনা করুন
 p.plans.pid.critical_path.constraint,Constraint,সীমাবদ্ধতা,,,
 p.plans.pid.critical_path.constraint_date,Constraint date,সীমাবদ্ধতার তারিখ,,,
 p.plans.pid.critical_path.critical_chains,{count} critical chains{more}.,{count}টি ক্রিটিক্যাল চেইন{more}।,,,
+p.plans.pid.critical_path.chains_heading,Critical chains,ক্রিটিক্যাল চেইন,,,
 p.plans.pid.critical_path.critical_path,Critical path,ক্রিটিক্যাল পাথ,,,
 p.plans.pid.critical_path.critical_path_ppm,Critical path — PPM,ক্রিটিক্যাল পাথ — PPM,,,
 p.plans.pid.critical_path.deadline_a_goal_it_shows,"Deadline (a goal: it shows as negative float, it never moves the task)","শেষ-তারিখ (একটি লক্ষ্য: এটি ঋণাত্মক ফ্লোট হিসেবে দেখায়, কাজকে কখনো সরায় না)",,,

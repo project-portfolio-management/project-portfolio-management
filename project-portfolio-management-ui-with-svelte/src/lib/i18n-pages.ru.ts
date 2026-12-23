@@ -998,6 +998,7 @@ export const PAGES_RU: Record<PageKey, string> &
   "p.plans.pid.critical_path.constraint_date": "Дата ограничения",
   "p.plans.pid.critical_path.critical_chains":
     "Критических цепочек: {count}{more}.",
+  "p.plans.pid.critical_path.chains_heading": "Критические цепочки",
   "p.plans.pid.critical_path.critical_path": "Критический путь",
   "p.plans.pid.critical_path.critical_path_ppm": "Критический путь — PPM",
   "p.plans.pid.critical_path.deadline_a_goal_it_shows":

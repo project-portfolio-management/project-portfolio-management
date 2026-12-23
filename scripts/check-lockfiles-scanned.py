@@ -30,7 +30,7 @@ def main() -> int:
         assert len(problems(set(), listed)) == 1
         print("self-test passed")
         return 0
-    files = subprocess.run(["git", "ls-files"], cwd=ROOT, capture_output=True, text=True, check=True).stdout.splitlines()
+    files = subprocess.run(["git", "ls-files", "-z"], cwd=ROOT, capture_output=True, text=True, check=True).stdout.split("\0")
     tracked = {f for f in files if Path(f).name in NAMES}
     bad = problems(tracked, (ROOT / ".github/workflows/ci.yml").read_text())
     for line in bad:

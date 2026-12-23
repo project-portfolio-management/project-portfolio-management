@@ -18,6 +18,9 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 23 December
 
+- **The scan for private identifiers reads every file (AU-153).** It passed over 2,500 files whose names are not ASCII, all translations, without a word. It now
+  reads them (nothing was found), counts by kind what it does not read, and names any other file. Its self-test plants such a name and runs in CI. Five more
+  scripts read git's list in the same way; one of them ran no site check for a change to such a file. The scan still cannot see a commit message.
 - **Android 12L and earlier can sign in (AU-128).** The redirect was read with a call that exists only from Android 13. Not verified: no sign-in was run on an
   emulator at API 32 or lower, so the item stays open.
 - **A create tried again after a time-out does not make a second plan (AU-146).** Both mobile apps send one `Idempotency-Key` for the same body from one form. While

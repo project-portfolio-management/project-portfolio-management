@@ -26,8 +26,8 @@ PATH = re.compile(r"`([A-Za-z0-9_.-]+(?:/[A-Za-z0-9_.*<>{}-]+)+/?)`")
 
 
 def guides(root: Path) -> list[Path]:
-    out = subprocess.run(["git", "ls-files", "*AGENTS.md"], cwd=root, capture_output=True, text=True, check=True).stdout
-    return [root / f for f in out.split() if not f.startswith("vendor/") and Path(f).name == "AGENTS.md"]
+    out = subprocess.run(["git", "ls-files", "-z", "*AGENTS.md"], cwd=root, capture_output=True, text=True, check=True).stdout
+    return [root / f for f in out.split("\0") if f and not f.startswith("vendor/") and Path(f).name == "AGENTS.md"]
 
 
 def problems(root: Path, files: list[Path]) -> list[str]:

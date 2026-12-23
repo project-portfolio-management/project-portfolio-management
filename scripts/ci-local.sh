@@ -218,7 +218,7 @@ run_docs() {
   run_step "runbook commands" "python3 scripts/check-runbook-commands.py"
   run_step "settings documented" "python3 scripts/check-settings-documented.py"
   run_step "locale sitemaps" "python3 scripts/generate-locale-sitemaps.py --check"
-  run_step "public identifiers" "python3 scripts/check-public-identifiers.py"
+  run_step "public identifiers" "python3 scripts/check-public-identifiers.py --self-test && python3 scripts/check-public-identifiers.py"
   run_step "relative links" "python3 scripts/check-links.py ."
   run_step "locale README.md links" '! find locales -name README.md -type f -exec sh -c '\''test -e "$(dirname "$1")/index.md" && echo "$1 is a copy, not a link to index.md"'\'' _ {} \; | grep .'
   if [ -d "project-portfolio-management.github.io" ]; then

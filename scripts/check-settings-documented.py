@@ -149,7 +149,7 @@ def self_test() -> int:
 def main() -> int:
     if "--self-test" in sys.argv[1:]:
         return self_test()
-    files = subprocess.run(["git", "ls-files"], cwd=ROOT, capture_output=True, text=True, check=True).stdout.split("\n")
+    files = subprocess.run(["git", "ls-files", "-z"], cwd=ROOT, capture_output=True, text=True, check=True).stdout.split("\0")
     text = lambda f: (ROOT / f).read_text(encoding="utf-8", errors="replace")
     read: dict[str, str] = {}
     code: set[str] = set()

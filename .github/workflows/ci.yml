@@ -943,7 +943,7 @@ jobs:
       # Identifiers gitleaks does not look for (RE-30; operations/public-repository.md): a project number, an organisation id, a
       # hosting address, a person's address. It reads the tracked files only, so it needs no history.
       - name: Identifier scan
-        run: python3 scripts/check-public-identifiers.py
+        run: python3 scripts/check-public-identifiers.py --self-test && python3 scripts/check-public-identifiers.py
 
   pins:
     name: workflow lint (pinned actions and images, zizmor)

@@ -3,8 +3,8 @@
 
 This repository is public. gitleaks finds credentials; this finds the identifiers it does not look for: a cloud project number,
 an organisation, folder or billing-account id, a hosting address before launch (`run.app`), an OAuth client id or secret, a
-Workspace customer id, and the email address of a person. It reads every tracked text file (a change cannot add what the scan
-would not see). It cannot read a commit message or a pull request body: the search before each commit stays a person's.
+Workspace customer id, and the email address of a person. It reads every tracked text file, whatever its name (a change cannot
+add what the scan would not see), and says how many files it did not read and why. It cannot read a commit message or a pull request body: the search before each commit stays a person's.
 
 Allowed without a word: an address at a reserved name (`example.com`, `example.org`, `example.net`, any `*.example`, `*.test`,
 `*.invalid`, `*.localhost`), a `noreply@` address, and `git@` as the SSH user of github.com, gitlab.com, codeberg.org and
@@ -16,9 +16,12 @@ codefloe.com. Anything else is a finding unless `governance/public-identifiers-a
     python3 scripts/check-public-identifiers.py              # scan the tracked files
     python3 scripts/check-public-identifiers.py --self-test  # plant one of each identifier and see it found
 """
+import os
 import re
 import subprocess
 import sys
+import tempfile
+from collections import Counter
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -26,8 +29,8 @@ ALLOW_FILE = ROOT / "governance" / "public-identifiers-allow.txt"
 # Not scanned: this script (its self-test plants one of each identifier) and the allow-list (each entry quotes what it allows).
 SELF = {"scripts/check-public-identifiers.py", "governance/public-identifiers-allow.txt"}
 SKIP_SUFFIXES = {
-    ".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg", ".ico", ".woff", ".woff2", ".ttf", ".pdf", ".zip", ".gz", ".lock",
-    ".sqlite", ".db", ".jsonl", ".wasm", ".mp4", ".mov", ".p12", ".der",
+    ".png", ".jpg", ".jpeg", ".gif", ".webp", ".ico", ".woff", ".woff2", ".ttf", ".pdf", ".zip", ".gz", ".jar",
+    ".sqlite", ".db", ".wasm", ".mp4", ".mov", ".p12", ".der",
 }
 
 PATTERNS = {
@@ -84,26 +87,40 @@ def read_allow_list() -> tuple[list[tuple[str, str, str]], list[str]]:
     return entries, errors
 
 
-def tracked_text_files() -> list[Path]:
-    names = subprocess.run(["git", "ls-files"], cwd=ROOT, capture_output=True, text=True, check=True).stdout.split("\n")
-    out = []
-    for name in names:
-        path = ROOT / name
-        if name and name not in SELF and path.is_file() and path.suffix.lower() not in SKIP_SUFFIXES:
-            out.append(path)
-    return out
+def tracked_files(root: Path, env: dict[str, str] | None = None) -> list[str]:
+    """Every tracked name as it is on the disk. Without `-z` git writes a name that is not ASCII in quotes, with escapes, and no
+    file has that name: 2,500 files went unread until 2026-12-23 (AU-153)."""
+    out = subprocess.run(["git", "ls-files", "-z"], cwd=root, env=env, capture_output=True, check=True).stdout
+    return [os.fsdecode(name) for name in out.split(b"\0") if name]
 
 
-def scan() -> list[str]:
+def read_tracked(root: Path, env: dict[str, str] | None = None) -> tuple[list[tuple[str, str]], Counter, list[str]]:
+    """(name, text) of each file read; the files left out on purpose, counted by kind; and the names nobody expected to skip."""
+    texts, by_kind, unread = [], Counter(), []
+    for name in tracked_files(root, env):
+        path = root / name
+        if name in SELF:
+            by_kind["the scan's own"] += 1
+        elif path.is_symlink():
+            texts.append((name, os.readlink(path)))
+        elif path.is_dir():
+            by_kind["submodule"] += 1
+        elif path.suffix.lower() in SKIP_SUFFIXES:
+            by_kind[path.suffix.lower()] += 1
+        else:
+            try:
+                texts.append((name, path.read_text(encoding="utf-8")))
+            except (UnicodeDecodeError, OSError) as error:
+                unread.append(f"{name} ({type(error).__name__})")
+    return texts, by_kind, unread
+
+
+def scan() -> tuple[list[str], str]:
     entries, errors = read_allow_list()
     used = set()
     problems = list(errors)
-    for path in tracked_text_files():
-        rel = str(path.relative_to(ROOT))
-        try:
-            text = path.read_text(encoding="utf-8")
-        except (UnicodeDecodeError, OSError):
-            continue
+    texts, by_kind, unread = read_tracked(ROOT)
+    for rel, text in texts:
         for n, kind, matched in findings_in(text):
             hit = next((i for i, (p, t, _) in enumerate(entries) if p in (rel, "*") and t == matched), None)
             if hit is not None:
@@ -113,7 +130,10 @@ def scan() -> list[str]:
     for i, (p, t, _) in enumerate(entries):
         if i not in used:
             problems.append(f"{ALLOW_FILE.relative_to(ROOT)}: the entry `{p} | {t}` matches nothing; remove it")
-    return problems
+    kinds = ", ".join(f"{count} {kind}" for kind, count in sorted(by_kind.items()))
+    lines = [f"read {len(texts)} files; not read by kind: {kinds or 'none'}"]
+    lines += [f"not read: {name}" for name in unread]
+    return problems, "\n".join(lines)
 
 
 def self_test() -> int:
@@ -135,6 +155,20 @@ def self_test() -> int:
     for line in allowed:
         assert not findings_in(line), f"wrongly found: {line!r} -> {findings_in(line)}"
     assert not findings_in("rust-toolchain@1.120.0 and @types/node@26.0.0"), "a version was taken for an address"
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp)
+        # A hook's GIT_DIR would lead these commands to the real repository (0a07ad92).
+        env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+        name = "cyfieithiad-tŷ-日本.md"
+        (root / name).write_text(planted["email address"], encoding="utf-8")
+        (root / "raw.txt").write_bytes(b"\xff\xfe\x00")
+        (root / "a.png").write_bytes(b"\x89PNG")
+        subprocess.run(["git", "init", "--quiet"], cwd=root, env=env, check=True)
+        subprocess.run(["git", "add", "."], cwd=root, env=env, check=True)
+        texts, by_kind, unread = read_tracked(root, env)
+        read = {os.path.normpath(n): t for n, t in texts}
+        assert len(read) == 1 and findings_in(next(iter(read.values()))), f"a name that is not ASCII was not read: {read}"
+        assert by_kind == {".png": 1} and len(unread) == 1 and unread[0].startswith("raw.txt"), f"{by_kind} {unread}"
     print(f"self-test: ok ({len(planted)} planted identifiers found, {len(allowed)} allowed forms passed)")
     return 0
 
@@ -142,7 +176,8 @@ def self_test() -> int:
 def main() -> int:
     if "--self-test" in sys.argv:
         return self_test()
-    problems = scan()
+    problems, read = scan()
+    print(read)
     if problems:
         print("private identifiers in a public repository (RE-30); move each to the private store, or list it with a reason:")
         for p in problems:

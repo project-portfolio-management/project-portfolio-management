@@ -80,6 +80,11 @@ trap 'rm -rf "$tmp"' EXIT
   new_branch_out="$(sh scripts/ci-changes.sh --local-projects --range "${zero}..${head_sha}")"
   assert_eq "new branch zero sha" "$new_branch_out" "ui docs"
 
+  # A name that is not ASCII counts like another (AU-153).
+  mkdir -p locales/cy-001 && echo "x" > "locales/cy-001/tŷ.md"
+  git add locales && git commit --quiet -m locales
+  assert_eq "a name that is not ASCII" "$(sh scripts/ci-changes.sh --local-projects --range "$head_sha..HEAD")" "site docs"
+
   # Dirty working tree auto-detection
   echo "doc" > notes.md
   auto_out="$(sh scripts/ci-changes.sh --local-projects)"

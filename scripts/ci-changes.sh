@@ -9,6 +9,9 @@
 # --needs-script-tests outputs "true" or "false".
 set -eu
 
+# Names as they are: git writes one that is not ASCII in quotes, and no rule below would know it (AU-153).
+git() { command git -c core.quotePath=false "$@"; }
+
 action="local-projects"
 mode="smoke"
 source_kind="auto"

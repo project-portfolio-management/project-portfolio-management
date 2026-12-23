@@ -88,8 +88,8 @@ DIGEST = "@sha256:"
 def unpinned_images() -> list[str]:
     """Every container image reference in a tracked file that has no digest."""
     files = subprocess.run(
-        ["git", "ls-files"], cwd=ROOT, capture_output=True, text=True, check=True
-    ).stdout.split()
+        ["git", "ls-files", "-z"], cwd=ROOT, capture_output=True, text=True, check=True
+    ).stdout.split("\0")
     bad = []
     for name in files:
         path = ROOT / name

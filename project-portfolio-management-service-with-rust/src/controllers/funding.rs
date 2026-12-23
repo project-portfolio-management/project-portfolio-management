@@ -186,6 +186,15 @@ async fn set_line_source(
     Json(b): Json<LineSourceBody>,
 ) -> Result<Response> {
     let plan = super::governance::find_item(&ctx, &pid).await?;
+    // The line before the source: a line that is not there is `404`, whatever source is asked for.
+    sqlx::query(
+        "SELECT 1 FROM budget_lines WHERE pid = $1 AND plan_pid = $2 AND deleted_at IS NULL",
+    )
+    .bind(line)
+    .bind(plan.pid)
+    .fetch_optional(crate::db::pool(&ctx))
+    .await?
+    .ok_or(Error::NotFound)?;
     if let Some(s) = b.funding_source_pid {
         check_source(&ctx, s).await?;
     }

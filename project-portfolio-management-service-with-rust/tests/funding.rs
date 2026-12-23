@@ -205,6 +205,11 @@ async fn money_by_funding_source_keeps_its_promises() {
         assert_eq!(with!(request.put(&format!("/api/plans/{secret_project}/budget-lines/{a_pid}/funding-source")), outsider).json(&json!({ "funding_source_pid": null })).await.status_code(), 404);
 
         // ── set and clear a line's source ──
+        let bad = json!({ "funding_source_pid": uuid::Uuid::new_v4() });
+        for (line, status) in [(uuid::Uuid::new_v4().to_string(), 404), (e["pid"].as_str().unwrap().to_string(), 422)] {
+            let url = format!("/api/plans/{project}/budget-lines/{line}/funding-source");
+            assert_eq!(with!(request.put(&url), writer).json(&bad).await.status_code(), status, "a line that is not there is 404, whatever the source");
+        }
         with!(request.put(&format!("/api/plans/{project}/budget-lines/{}/funding-source", e["pid"].as_str().unwrap())), writer).json(&json!({ "funding_source_pid": loan_pid })).await.assert_status_ok();
         let after: Value = with!(request.get("/api/portfolio-money?fy=2026"), writer).await.json();
         assert_eq!(after["data_quality"]["lines_with_no_funding_source"], 0);

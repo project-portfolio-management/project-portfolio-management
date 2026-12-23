@@ -9,6 +9,10 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Fixed — the answer for a budget line that is not there (AU-170, continued) (2026-12-23)
+
+- `PUT /api/plans/{pid}/budget-lines/{line}/funding-source` answers `404` for a line that is not there, also when the funding source is wrong, as it did before AU-170.
+
 ### Fixed — a milestone sweep of exactly 500 is not `capped` (AU-172, continued) (2026-12-23)
 
 - `POST /api/automations/milestones/sweep` said `capped: true` when exactly 500 milestones were due and none was left out. Now `capped` means that there are more.

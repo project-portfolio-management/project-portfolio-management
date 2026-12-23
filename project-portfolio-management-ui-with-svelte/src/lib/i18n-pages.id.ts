@@ -2453,6 +2453,8 @@ export const PAGES_ID: Record<PageKey, string> = {
   "p.bridge.open_contacts": "Buka {name} di kontak",
   "p.error.client": "Permintaan ditolak.",
   "p.error.server": "Layanan mengalami masalah: coba lagi.",
+  "p.error.sign_in_unavailable":
+    "Layanan masuk sedang tidak tersedia, sehingga status masuk Anda tidak dapat diperiksa. Silakan coba lagi sebentar lagi.",
   "p.escalations.note_problem": "Tulis setidaknya 10 karakter.",
   "p.escalations.show": "Tampilkan {title}",
   "p.escalations.hide": "Sembunyikan {title}",

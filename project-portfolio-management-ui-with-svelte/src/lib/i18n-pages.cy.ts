@@ -2470,6 +2470,8 @@ export const PAGES_CY: Record<PageKey, string> = {
   "p.bridge.open_contacts": "Agor {name} mewn cysylltiadau",
   "p.error.client": "Gwrthodwyd y cais.",
   "p.error.server": "Cafodd y gwasanaeth broblem: rhowch gynnig arall arni.",
+  "p.error.sign_in_unavailable":
+    "Nid yw mewngofnodi ar gael ar hyn o bryd, felly nid oedd modd gwirio eich mewngofnodiad. Rhowch gynnig arall arni ymhen munud.",
   "p.escalations.note_problem": "Ysgrifennwch o leiaf 10 nod.",
   "p.escalations.show": "Dangos {title}",
   "p.escalations.hide": "Cuddio {title}",

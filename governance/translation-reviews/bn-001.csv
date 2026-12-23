@@ -2384,6 +2384,7 @@ p.bridge.open_workforce,Open {name} in workforce planning,{name}-কে কর�
 p.bridge.open_contacts,Open {name} in contacts,{name}-কে যোগাযোগে খুলুন,,,
 p.error.client,The request was refused.,অনুরোধ প্রত্যাখ্যাত হয়েছে।,,,
 p.error.server,The service had a problem: try again.,সেবায় একটি সমস্যা হয়েছে: আবার চেষ্টা করুন।,,,
+p.error.sign_in_unavailable,"Sign-in is unavailable just now, so your sign-in could not be checked. Please try again in a moment.","সাইন-ইন এই মুহূর্তে উপলব্ধ নয়, তাই আপনার সাইন-ইন যাচাই করা যায়নি। অনুগ্রহ করে একটু পরে আবার চেষ্টা করুন।",,,
 p.escalations.note_problem,Write at least 10 characters.,অন্তত ১০ অক্ষর লিখুন।,,,
 p.escalations.show,Show {title},{title} দেখান,,,
 p.escalations.hide,Hide {title},{title} লুকান,,,

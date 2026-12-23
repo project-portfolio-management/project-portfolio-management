@@ -2409,6 +2409,8 @@ export const PAGES_EN = {
   "p.bridge.open_contacts": "Open {name} in contacts",
   "p.error.client": "The request was refused.",
   "p.error.server": "The service had a problem: try again.",
+  "p.error.sign_in_unavailable":
+    "Sign-in is unavailable just now, so your sign-in could not be checked. Please try again in a moment.",
   "p.escalations.note_problem": "Write at least 10 characters.",
   "p.escalations.show": "Show {title}",
   "p.escalations.hide": "Hide {title}",

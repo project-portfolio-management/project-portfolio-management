@@ -26,10 +26,10 @@ export const load: PageServerLoad = async ({ url, fetch, cookies, locals }) => {
       title: pageTitle(url, "p.verify.sign_in_link"),
     };
   }
-  // A network-level failure (the authentication service unreachable,
-  // timed out, DNS failure, connection reset, …) is a different failure
-  // mode from a token the service actively rejected: `fetch` throws
-  // rather than resolving with a non-ok `Response`. Uncaught, that
+  // An outage (the authentication service unreachable, too slow or with
+  // a fault of its own) is a different failure mode from a token the
+  // service actively rejected: `verifyMagicLink` throws
+  // `AuthUnavailable`. Uncaught, that
   // propagates out of `load` and SvelteKit renders its generic 500
   // error page instead of this route's own friendly UI — the same class
   // of bug place-front-end's T-26 found and fixed, ported here. Caught

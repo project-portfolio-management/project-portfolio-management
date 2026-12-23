@@ -2396,6 +2396,8 @@ export const PAGES_BN: Record<PageKey, string> = {
   "p.bridge.open_contacts": "{name}-কে যোগাযোগে খুলুন",
   "p.error.client": "অনুরোধ প্রত্যাখ্যাত হয়েছে।",
   "p.error.server": "সেবায় একটি সমস্যা হয়েছে: আবার চেষ্টা করুন।",
+  "p.error.sign_in_unavailable":
+    "সাইন-ইন এই মুহূর্তে উপলব্ধ নয়, তাই আপনার সাইন-ইন যাচাই করা যায়নি। অনুগ্রহ করে একটু পরে আবার চেষ্টা করুন।",
   "p.escalations.note_problem": "অন্তত ১০ অক্ষর লিখুন।",
   "p.escalations.show": "{title} দেখান",
   "p.escalations.hide": "{title} লুকান",

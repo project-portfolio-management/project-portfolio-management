@@ -2384,6 +2384,7 @@ p.bridge.open_workforce,Open {name} in workforce planning,Abrir {name} no planej
 p.bridge.open_contacts,Open {name} in contacts,Abrir {name} nos contatos,,,
 p.error.client,The request was refused.,A solicitação foi recusada.,,,
 p.error.server,The service had a problem: try again.,O serviço teve um problema: tente de novo.,,,
+p.error.sign_in_unavailable,"Sign-in is unavailable just now, so your sign-in could not be checked. Please try again in a moment.","O login está indisponível no momento, por isso não foi possível verificar a sua sessão. Tente de novo em instantes.",,,
 p.escalations.note_problem,Write at least 10 characters.,Escreva pelo menos 10 caracteres.,,,
 p.escalations.show,Show {title},Mostrar {title},,,
 p.escalations.hide,Hide {title},Ocultar {title},,,

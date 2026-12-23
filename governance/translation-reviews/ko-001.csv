@@ -2384,6 +2384,7 @@ p.bridge.open_workforce,Open {name} in workforce planning,인력 계획에서 {n
 p.bridge.open_contacts,Open {name} in contacts,연락처에서 {name} 열기,,,
 p.error.client,The request was refused.,요청이 거부되었습니다.,,,
 p.error.server,The service had a problem: try again.,서비스에 문제가 발생했습니다. 다시 시도하십시오.,,,
+p.error.sign_in_unavailable,"Sign-in is unavailable just now, so your sign-in could not be checked. Please try again in a moment.",지금은 로그인 서비스를 사용할 수 없어 로그인 상태를 확인하지 못했습니다. 잠시 후 다시 시도하십시오.,,,
 p.escalations.note_problem,Write at least 10 characters.,10자 이상 입력하십시오.,,,
 p.escalations.show,Show {title},{title} 보기,,,
 p.escalations.hide,Hide {title},{title} 숨기기,,,

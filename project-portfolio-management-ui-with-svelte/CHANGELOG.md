@@ -15,6 +15,18 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
   the two, so nothing changes on the screen.
 - Not done: the browser tests were not run for this.
 
+### Fixed — an outage of the authentication service no longer looks like being signed out (AU-177, 2026-12-23)
+
+- For a person who signed in with an emailed link, a fault in the authentication service read as "not signed in", and no connection to it gave an
+  error page. Now the page opens with a notice that sign-in is unavailable, its requests answer `503` with the code `sign_in_unavailable`, and they
+  say the same sentence. The notice goes at the next page once the service is back. It is also shown when the session store is away.
+- The service has 5 seconds to answer, and 15 to send a sign-in link. There was no limit before, except on signing out.
+- The sign-in form and the page an emailed link opens tell an outage from a wrong address or link.
+- The end-to-end tests name an address for the authentication service where nothing listens, so they never ask one that runs on the same machine.
+- The new sentence is machine-written in every language but English, and not reviewed.
+- Not done: the notice does not go by itself while a person stays on one page. A page that shows a message of its own for a failed load keeps it.
+- Not verified: a real authentication service that fails or is slow. The tests use answers made for them and an address where nothing listens.
+
 ### Fixed — the governance page sends codes, not translated words (AU-124, 2026-12-22)
 
 - In every language but English, the gate decision, the budget category and the benefit category were sent as translated words. The service

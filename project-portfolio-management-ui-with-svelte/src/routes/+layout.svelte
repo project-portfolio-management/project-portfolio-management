@@ -3,7 +3,7 @@
   import { browser } from '$app/env';
   import { page } from "$app/state";
   import { enhance } from "$app/forms";
-  import { goto } from "$app/navigation";
+  import { afterNavigate, goto, invalidate } from "$app/navigation";
   import type { Snippet } from "svelte";
   import type { LayoutData } from "./$types";
   import {
@@ -179,6 +179,11 @@
   // Reactive: tracks the server-resolved session presence.
   const signedIn = $derived(data.signedIn);
 
+  // While sign-in is unavailable each step to another page asks again, so that the notice goes when it is back (AU-177).
+  afterNavigate(({ type }) => {
+    if (type !== "enter" && data.signInUnavailable) void invalidate("app:session");
+  });
+
   // Display preferences (LT-12). Simple mode moves the advanced destinations
   // behind "More" — prominence, not capability: every route still works. It is on
   // by default for the worker persona (`view=me`); an explicit choice wins.
@@ -324,6 +329,9 @@
     </div>
   </header>
   {#if handlingMark}<p class="handling-mark" role="note" data-testid="handling-mark">{t("p._layout_svelte.handling_mark", { mark: handlingMark })}</p>{:else if handlingMarkUnknown}<p class="handling-mark" role="note" data-testid="handling-mark">{t("p._layout_svelte.handling_mark_unknown")}</p>{/if}
+  {#if data.signInUnavailable}
+    <p class="demo-banner" role="status" data-testid="sign-in-unavailable">{t("p.error.sign_in_unavailable")}</p>
+  {/if}
   {#if data.demo}
     <p class="demo-banner" role="note">{t("p.demo.banner")} <a href={localeHref("/demo")}>{t("p.demo.banner_tour")}</a></p>
   {/if}

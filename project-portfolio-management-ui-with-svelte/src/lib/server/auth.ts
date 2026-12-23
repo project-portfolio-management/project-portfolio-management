@@ -7,55 +7,108 @@ import { SESSION_COOKIE } from "./session";
 
 type FetchFn = typeof fetch;
 
+/** How long one call from a page may take, all its requests to the authentication service together. */
+const PATIENCE_MS = 5_000;
+/** How long asking for a link may take: the service sends an email before it answers. */
+const LINK_PATIENCE_MS = 15_000;
+
+/**
+ * The authentication service cannot answer for now: it is down, too slow, or has a fault. It says nothing about who
+ * is signed in, so a caller must not read it as "signed out" (AU-177).
+ */
+export class AuthUnavailable extends Error {
+  override name = "AuthUnavailable";
+}
+
+/** Whether an answer is the service's own trouble (a fault, or too many requests) and not its decision. */
+const noDecision = (status: number) =>
+  status >= 500 || status === 408 || status === 429;
+
+/** Ask the authentication service, and read the answer with `read`. No answer, or none in time, is {@link AuthUnavailable}. */
+async function ask<T>(
+  fetchFn: FetchFn,
+  path: string,
+  init: RequestInit & { signal: AbortSignal },
+  read: (res: Response) => T | Promise<T>,
+): Promise<T> {
+  try {
+    const res = await fetchFn(`${AUTH_API_URL}${path}`, init);
+    if (noDecision(res.status)) throw new Error(`it answered ${res.status}`);
+    return await read(res);
+  } catch (e) {
+    throw new AuthUnavailable(
+      `the authentication service cannot answer: ${(e as Error).message}`,
+    );
+  }
+}
+
 /** Consume a magic-link token; returns the raw upstream response so the
- *  caller can read the `Set-Cookie` that establishes the session. */
+ *  caller can read the `Set-Cookie` that establishes the session. Throws
+ *  {@link AuthUnavailable}. */
 export function verifyMagicLink(
   fetchFn: FetchFn,
   token: string,
 ): Promise<Response> {
-  return fetchFn(
-    `${AUTH_API_URL}/api/auth/magic-link/${encodeURIComponent(token)}`,
+  return ask(
+    fetchFn,
+    `/api/auth/magic-link/${encodeURIComponent(token)}`,
+    { signal: AbortSignal.timeout(PATIENCE_MS) },
+    (res) => res,
   );
 }
 
 /** Request a magic link for an existing account, telling the auth service
- *  to return to THIS app's `/verify` (per-app login). */
+ *  to return to THIS app's `/verify` (per-app login). `false` if it
+ *  refuses; throws {@link AuthUnavailable}. */
 export async function requestMagicLink(
   fetchFn: FetchFn,
   email: string,
   returnUrl: string,
   locale?: string,
 ): Promise<boolean> {
-  const res = await fetchFn(`${AUTH_API_URL}/api/auth/magic-link`, {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ email, locale, return_url: returnUrl }),
-  });
-  return res.ok;
+  return ask(
+    fetchFn,
+    "/api/auth/magic-link",
+    {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ email, locale, return_url: returnUrl }),
+      signal: AbortSignal.timeout(LINK_PATIENCE_MS),
+    },
+    (res) => res.ok,
+  );
 }
 
 /** Exchange the opaque session id for a short-lived PASETO (server-to-
- *  server; sends the session as a `Cookie` header). `null` if invalid. */
+ *  server; sends the session as a `Cookie` header). `null` if the service
+ *  says that the session is not valid; throws {@link AuthUnavailable} when
+ *  it does not say. */
 export async function exchangeToken(
   fetchFn: FetchFn,
   sid: string,
+  signal: AbortSignal = AbortSignal.timeout(PATIENCE_MS),
 ): Promise<string | null> {
-  const res = await fetchFn(`${AUTH_API_URL}/api/auth/token`, {
-    method: "POST",
-    headers: { cookie: `${SESSION_COOKIE}=${sid}` },
-  });
-  if (!res.ok) return null;
-  const body = (await res.json()) as { token?: string };
-  return body.token ?? null;
+  return ask(
+    fetchFn,
+    "/api/auth/token",
+    {
+      method: "POST",
+      headers: { cookie: `${SESSION_COOKIE}=${sid}` },
+      signal,
+    },
+    async (res) => {
+      if (!res.ok) return null;
+      const body = (await res.json()) as { token?: string };
+      if (!body.token) throw new Error("it answered without a token");
+      return body.token;
+    },
+  );
 }
 
 /** Revoke the session server-side. The person waits for it, so a service that does not answer has 5 seconds for both calls. */
 export async function signout(fetchFn: FetchFn, sid: string): Promise<void> {
-  const signal = AbortSignal.timeout(5_000);
-  const token = await exchangeToken(
-    (url, init) => fetchFn(url, { ...init, signal }),
-    sid,
-  );
+  const signal = AbortSignal.timeout(PATIENCE_MS);
+  const token = await exchangeToken(fetchFn, sid, signal);
   if (!token) return;
   await fetchFn(`${AUTH_API_URL}/api/auth/signout`, {
     method: "POST",
@@ -69,8 +122,7 @@ export async function signout(fetchFn: FetchFn, sid: string): Promise<void> {
  *  e.g. `{ view: ["executive"] }`, sourced from `users.attributes`, not
  *  decoded from the PASETO token itself (this BFF never parses PASETO —
  *  that would mean hand-rolling a second verifier in TypeScript, the
- *  exact thing `authentication-verifier` exists to avoid). `null` when
- *  the session/token is invalid. */
+ *  exact thing `authentication-verifier` exists to avoid). */
 export interface CurrentUser {
   pid: string;
   name: string;
@@ -78,17 +130,22 @@ export interface CurrentUser {
   attrs: Record<string, string[]>;
 }
 
+/** Who the session belongs to. `null` when the session or its token is
+ *  invalid; throws {@link AuthUnavailable} when the service does not say.
+ *  Both requests share one time limit, as a page waits for them. */
 export async function currentUser(
   fetchFn: FetchFn,
   sid: string,
 ): Promise<CurrentUser | null> {
-  const token = await exchangeToken(fetchFn, sid);
+  const signal = AbortSignal.timeout(PATIENCE_MS);
+  const token = await exchangeToken(fetchFn, sid, signal);
   if (!token) return null;
-  const res = await fetchFn(`${AUTH_API_URL}/api/auth/me`, {
-    headers: { authorization: `Bearer ${token}` },
-  });
-  if (!res.ok) return null;
-  return (await res.json()) as CurrentUser;
+  return ask(
+    fetchFn,
+    "/api/auth/me",
+    { headers: { authorization: `Bearer ${token}` }, signal },
+    async (res) => (res.ok ? ((await res.json()) as CurrentUser) : null),
+  );
 }
 
 /**

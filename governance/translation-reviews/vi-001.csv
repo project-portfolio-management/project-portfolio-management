@@ -2384,6 +2384,7 @@ p.bridge.open_workforce,Open {name} in workforce planning,Mở {name} trong lậ
 p.bridge.open_contacts,Open {name} in contacts,Mở {name} trong danh bạ,,,
 p.error.client,The request was refused.,Yêu cầu đã bị từ chối.,,,
 p.error.server,The service had a problem: try again.,Dịch vụ gặp sự cố: hãy thử lại.,,,
+p.error.sign_in_unavailable,"Sign-in is unavailable just now, so your sign-in could not be checked. Please try again in a moment.","Hiện không thể đăng nhập, nên chúng tôi không kiểm tra được phiên đăng nhập của bạn. Vui lòng thử lại sau giây lát.",,,
 p.escalations.note_problem,Write at least 10 characters.,Hãy viết ít nhất 10 ký tự.,,,
 p.escalations.show,Show {title},Hiện {title},,,
 p.escalations.hide,Hide {title},Ẩn {title},,,

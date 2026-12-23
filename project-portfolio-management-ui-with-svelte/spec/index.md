@@ -598,7 +598,18 @@ choice against them.
     **An outage is not a refusal (PR-10).** Only the provider's refusal of a refresh (a `4xx` other than `408` and `429`), or having no
     refresh token, ends the session. When the provider or the session store cannot answer for now, or takes more than 2 seconds, the old
     token is used while it works. After that, or when the store cannot say whose session it is, the proxy answers `503` with the code
-    `sign_in_unavailable` without calling the service, and the next request tries again. A page is then shown as if signed out.
+    `sign_in_unavailable` without calling the service, and the next request tries again.
+
+    **Nor is an outage of the authentication service (AU-177).** For a magic-link session only its own answer, a `4xx` other than
+    `408` and `429`, means that the session is not valid. No connection, no answer in time, any other fault, or an answer without a
+    token is an outage: the proxy answers the same `503`. One time limit of 5 seconds covers all that a page or a request asks of it;
+    asking for a link may take 15 seconds, as the service sends an email first. In both kinds of outage a page still opens, with a
+    notice that sign-in is unavailable. A person with a magic-link session keeps *Sign out*; when the session store is away the app
+    cannot tell whether there is a session and offers *Sign in*. While the notice is shown, each step to another page asks again.
+    A failed request on a page gives the same sentence. The sign-in form and the page an emailed link opens say that the service cannot be reached,
+    not that the address or the link is wrong. Built: `AuthUnavailable` in `src/lib/server/auth.ts`; tests:
+    `tests/unit/server-auth.test.ts`, `tests/unit/signin-unavailable.test.ts`, `tests/unit/proxy-route.test.ts`,
+    `tests/e2e/signin-unavailable.spec.ts`.
 
     **Local HTTP is an explicit opt-in (RE-32).** The session and sign-in cookies are always `__Host-`, `Secure` and `HttpOnly`.
     There is one exception, and it is never a default. It applies only when **all three** hold: the environment is

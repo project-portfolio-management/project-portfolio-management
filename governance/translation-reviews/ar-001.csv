@@ -2384,6 +2384,7 @@ p.bridge.open_workforce,Open {name} in workforce planning,فتح {name} في ت�
 p.bridge.open_contacts,Open {name} in contacts,فتح {name} في جهات الاتصال,,,
 p.error.client,The request was refused.,رُفض الطلب.,,,
 p.error.server,The service had a problem: try again.,واجهت الخدمة مشكلة: حاول مجددًا.,,,
+p.error.sign_in_unavailable,"Sign-in is unavailable just now, so your sign-in could not be checked. Please try again in a moment.",تسجيل الدخول غير متاح الآن، لذلك تعذّر التحقق من تسجيل دخولك. يرجى المحاولة مرة أخرى بعد قليل.,,,
 p.escalations.note_problem,Write at least 10 characters.,اكتب 10 أحرف على الأقل.,,,
 p.escalations.show,Show {title},إظهار {title},,,
 p.escalations.hide,Hide {title},إخفاء {title},,,

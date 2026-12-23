@@ -2475,6 +2475,8 @@ export const PAGES_RU: Record<PageKey, string> &
   "p.bridge.open_contacts": "Открыть {name} в контактах",
   "p.error.client": "Запрос отклонён.",
   "p.error.server": "В сервисе возникла проблема: повторите попытку.",
+  "p.error.sign_in_unavailable":
+    "Вход сейчас недоступен, поэтому проверить ваш вход не удалось. Повторите попытку через минуту.",
   "p.escalations.note_problem": "Напишите не менее 10 символов.",
   "p.escalations.show": "Показать: {title}",
   "p.escalations.hide": "Скрыть: {title}",

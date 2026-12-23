@@ -32,8 +32,8 @@ function problem(status: number, error: string, description: string): Response {
 }
 
 /**
- * The provider or the session store cannot answer for now. Without a token the API would answer 401, which
- * says that the person is signed out, and they are not (PR-10).
+ * The authentication service, the provider or the session store cannot answer for now. Without a token the API would answer 401, which
+ * says that the person is signed out, and they are not (PR-10, AU-177).
  */
 const signInUnavailable = () =>
   problem(
@@ -68,8 +68,13 @@ const proxy: RequestHandler = async ({
 
   // Inject the server-exchanged PASETO when a session is present.
   if (locals.sessionId) {
-    const token = await exchangeToken(fetch, locals.sessionId);
-    if (token) headers.set("authorization", `Bearer ${token}`);
+    try {
+      const token = await exchangeToken(fetch, locals.sessionId);
+      if (token) headers.set("authorization", `Bearer ${token}`);
+    } catch (e) {
+      console.error(`no token for a request: ${(e as Error).message}`);
+      return signInUnavailable();
+    }
   } else if (locals.oidcUnavailable) {
     return signInUnavailable();
   } else if (locals.oidc && demoEnabled()) {

@@ -2376,6 +2376,8 @@ export const PAGES_AR: Record<PageKey, string> = {
   "p.bridge.open_contacts": "فتح {name} في جهات الاتصال",
   "p.error.client": "رُفض الطلب.",
   "p.error.server": "واجهت الخدمة مشكلة: حاول مجددًا.",
+  "p.error.sign_in_unavailable":
+    "تسجيل الدخول غير متاح الآن، لذلك تعذّر التحقق من تسجيل دخولك. يرجى المحاولة مرة أخرى بعد قليل.",
   "p.escalations.note_problem": "اكتب 10 أحرف على الأقل.",
   "p.escalations.show": "إظهار {title}",
   "p.escalations.hide": "إخفاء {title}",

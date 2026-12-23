@@ -34,6 +34,16 @@ describe("verify load", () => {
     expect(result).toEqual({ error: "serviceUnavailable" });
   });
 
+  // AU-177: a fault of the service says nothing about the link.
+  it("returns serviceUnavailable when the upstream has a fault", async () => {
+    const result = await load({
+      url: new URL("http://localhost/verify?token=abc"),
+      fetch: vi.fn().mockResolvedValue(new Response(null, { status: 503 })),
+      cookies,
+    } as unknown as Parameters<typeof load>[0]);
+    expect(result).toEqual({ error: "serviceUnavailable" });
+  });
+
   it("returns invalidToken when the upstream responds not-ok", async () => {
     const result = await load({
       url: new URL("http://localhost/verify?token=abc"),

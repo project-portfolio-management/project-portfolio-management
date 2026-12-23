@@ -73,6 +73,9 @@ export default defineConfig({
         OIDC_TENANT_ID: "11111111-2222-3333-4444-555555555555",
         OIDC_END_SESSION: "true",
         PROJECT_PORTFOLIO_MANAGEMENT_API_URL: "http://localhost:4181",
+        // No authentication service: nothing may listen on this port, so a magic-link session meets an outage (AU-177),
+        // and a service that happens to run on this machine is never asked.
+        AUTH_API_URL: "http://localhost:9",
       },
     },
     {

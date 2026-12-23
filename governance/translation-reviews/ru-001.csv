@@ -2396,6 +2396,7 @@ p.bridge.open_workforce,Open {name} in workforce planning,Открыть {name} 
 p.bridge.open_contacts,Open {name} in contacts,Открыть {name} в контактах,,,
 p.error.client,The request was refused.,Запрос отклонён.,,,
 p.error.server,The service had a problem: try again.,В сервисе возникла проблема: повторите попытку.,,,
+p.error.sign_in_unavailable,"Sign-in is unavailable just now, so your sign-in could not be checked. Please try again in a moment.","Вход сейчас недоступен, поэтому проверить ваш вход не удалось. Повторите попытку через минуту.",,,
 p.escalations.note_problem,Write at least 10 characters.,Напишите не менее 10 символов.,,,
 p.escalations.show,Show {title},Показать: {title},,,
 p.escalations.hide,Hide {title},Скрыть: {title},,,

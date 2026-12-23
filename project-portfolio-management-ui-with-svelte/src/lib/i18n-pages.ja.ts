@@ -2425,6 +2425,8 @@ export const PAGES_JA: Record<PageKey, string> = {
   "p.bridge.open_contacts": "連絡先で {name} を開く",
   "p.error.client": "リクエストが拒否されました。",
   "p.error.server": "サービスで問題が発生しました。やり直してください。",
+  "p.error.sign_in_unavailable":
+    "現在サインインを利用できないため、サインインの状態を確認できませんでした。しばらくしてからもう一度お試しください。",
   "p.escalations.note_problem": "10 文字以上で入力してください。",
   "p.escalations.show": "{title} を表示",
   "p.escalations.hide": "{title} を非表示",

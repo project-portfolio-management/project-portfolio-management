@@ -2384,6 +2384,7 @@ p.bridge.open_workforce,Open {name} in workforce planning,{name} in der Personal
 p.bridge.open_contacts,Open {name} in contacts,{name} in den Kontakten öffnen,,,
 p.error.client,The request was refused.,Die Anfrage wurde abgelehnt.,,,
 p.error.server,The service had a problem: try again.,Beim Dienst ist ein Problem aufgetreten: Versuchen Sie es erneut.,,,
+p.error.sign_in_unavailable,"Sign-in is unavailable just now, so your sign-in could not be checked. Please try again in a moment.","Die Anmeldung ist gerade nicht verfügbar, daher konnte Ihre Anmeldung nicht geprüft werden. Bitte versuchen Sie es gleich noch einmal.",,,
 p.escalations.note_problem,Write at least 10 characters.,Schreiben Sie mindestens 10 Zeichen.,,,
 p.escalations.show,Show {title},{title} anzeigen,,,
 p.escalations.hide,Hide {title},{title} ausblenden,,,

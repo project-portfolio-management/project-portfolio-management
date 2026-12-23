@@ -2384,6 +2384,7 @@ p.bridge.open_workforce,Open {name} in workforce planning,Buka {name} di perenca
 p.bridge.open_contacts,Open {name} in contacts,Buka {name} di kontak,,,
 p.error.client,The request was refused.,Permintaan ditolak.,,,
 p.error.server,The service had a problem: try again.,Layanan mengalami masalah: coba lagi.,,,
+p.error.sign_in_unavailable,"Sign-in is unavailable just now, so your sign-in could not be checked. Please try again in a moment.","Layanan masuk sedang tidak tersedia, sehingga status masuk Anda tidak dapat diperiksa. Silakan coba lagi sebentar lagi.",,,
 p.escalations.note_problem,Write at least 10 characters.,Tulis setidaknya 10 karakter.,,,
 p.escalations.show,Show {title},Tampilkan {title},,,
 p.escalations.hide,Hide {title},Sembunyikan {title},,,

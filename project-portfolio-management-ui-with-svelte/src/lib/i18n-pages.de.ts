@@ -2485,6 +2485,8 @@ export const PAGES_DE: Record<PageKey, string> = {
   "p.error.client": "Die Anfrage wurde abgelehnt.",
   "p.error.server":
     "Beim Dienst ist ein Problem aufgetreten: Versuchen Sie es erneut.",
+  "p.error.sign_in_unavailable":
+    "Die Anmeldung ist gerade nicht verfügbar, daher konnte Ihre Anmeldung nicht geprüft werden. Bitte versuchen Sie es gleich noch einmal.",
   "p.escalations.note_problem": "Schreiben Sie mindestens 10 Zeichen.",
   "p.escalations.show": "{title} anzeigen",
   "p.escalations.hide": "{title} ausblenden",

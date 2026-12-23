@@ -2395,6 +2395,8 @@ export const PAGES_KO: Record<PageKey, string> = {
   "p.bridge.open_contacts": "연락처에서 {name} 열기",
   "p.error.client": "요청이 거부되었습니다.",
   "p.error.server": "서비스에 문제가 발생했습니다. 다시 시도하십시오.",
+  "p.error.sign_in_unavailable":
+    "지금은 로그인 서비스를 사용할 수 없어 로그인 상태를 확인하지 못했습니다. 잠시 후 다시 시도하십시오.",
   "p.escalations.note_problem": "10자 이상 입력하십시오.",
   "p.escalations.show": "{title} 보기",
   "p.escalations.hide": "{title} 숨기기",

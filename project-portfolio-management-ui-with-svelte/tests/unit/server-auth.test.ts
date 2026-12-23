@@ -2,7 +2,13 @@
 // `tasks.md` EV-1): exchanges the session for a bearer, then calls
 // `GET /api/auth/me`. Against a mocked fetch — no real auth service.
 import { describe, expect, it, vi } from "vitest";
-import { currentUser, oidcLoginUrl } from "../../src/lib/server/auth";
+import {
+  currentUser,
+  exchangeToken,
+  oidcLoginUrl,
+  requestMagicLink,
+  verifyMagicLink,
+} from "../../src/lib/server/auth";
 
 describe("currentUser", () => {
   it("returns null when the session->bearer exchange fails", async () => {
@@ -59,6 +65,87 @@ describe("currentUser", () => {
         headers: { authorization: "Bearer bearer-1" },
       }),
     );
+  });
+});
+
+// AU-177: a service that cannot answer has not said that the person is signed out.
+describe("an authentication service that cannot answer", () => {
+  const calls = {
+    exchangeToken: (f: typeof fetch) => exchangeToken(f, "sid-1"),
+    currentUser: (f: typeof fetch) => currentUser(f, "sid-1"),
+    verifyMagicLink: (f: typeof fetch) => verifyMagicLink(f, "token-1"),
+    requestMagicLink: (f: typeof fetch) =>
+      requestMagicLink(f, "a@example.test", "https://ppm.example.test"),
+  };
+  for (const [name, call] of Object.entries(calls)) {
+    for (const status of [500, 502, 503, 504, 408, 429]) {
+      it(`${name}: ${status} is an outage`, async () => {
+        const answer = vi.fn().mockResolvedValue(new Response("x", { status }));
+        await expect(call(answer)).rejects.toMatchObject({
+          name: "AuthUnavailable",
+        });
+      });
+    }
+
+    it(`${name}: no connection is an outage`, async () => {
+      const refused = vi.fn().mockRejectedValue(new TypeError("fetch failed"));
+      await expect(call(refused)).rejects.toMatchObject({
+        name: "AuthUnavailable",
+      });
+    });
+
+    it(`${name}: a service that never answers has a time limit`, async () => {
+      const limits: number[] = [];
+      const timeout = vi
+        .spyOn(AbortSignal, "timeout")
+        .mockImplementation((ms) => {
+          limits.push(ms);
+          return AbortSignal.abort(new DOMException("late", "TimeoutError"));
+        });
+      try {
+        const silent = vi.fn(
+          (_url: unknown, init?: RequestInit) =>
+            new Promise<Response>((_, reject) => {
+              if (init?.signal?.aborted) reject(init.signal.reason as Error);
+              else reject(new Error("no time limit"));
+            }),
+        );
+        await expect(call(silent as typeof fetch)).rejects.toMatchObject({
+          name: "AuthUnavailable",
+          message: expect.stringContaining("late"),
+        });
+        expect(limits).toHaveLength(1);
+        expect(limits[0]).toBeLessThanOrEqual(15_000);
+      } finally {
+        timeout.mockRestore();
+      }
+    });
+  }
+
+  it("a fault after the exchange, and an answer that is not JSON or has no token, are outages too", async () => {
+    const token = () => new Response(JSON.stringify({ token: "bearer-1" }));
+    for (const answers of [
+      [token(), new Response(null, { status: 503 })],
+      [token(), new Response("<html>")],
+      [new Response("<html>")],
+      [new Response("{}")],
+    ]) {
+      const fetchFn = vi.fn();
+      for (const a of answers) fetchFn.mockResolvedValueOnce(a);
+      await expect(currentUser(fetchFn, "sid-1")).rejects.toMatchObject({
+        name: "AuthUnavailable",
+      });
+    }
+  });
+
+  it("a refusal is still a refusal", async () => {
+    for (const status of [400, 401, 403, 404, 422]) {
+      const no = () =>
+        vi.fn().mockResolvedValue(new Response(null, { status }));
+      await expect(calls.exchangeToken(no())).resolves.toBeNull();
+      await expect(calls.requestMagicLink(no())).resolves.toBe(false);
+      expect((await calls.verifyMagicLink(no())).status).toBe(status);
+    }
   });
 });
 

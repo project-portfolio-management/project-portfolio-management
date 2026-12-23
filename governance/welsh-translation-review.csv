@@ -2383,6 +2383,7 @@ p.bridge.open_workforce,Open {name} in workforce planning,Agor {name} mewn cynll
 p.bridge.open_contacts,Open {name} in contacts,Agor {name} mewn cysylltiadau,,,
 p.error.client,The request was refused.,Gwrthodwyd y cais.,,,
 p.error.server,The service had a problem: try again.,Cafodd y gwasanaeth broblem: rhowch gynnig arall arni.,,,
+p.error.sign_in_unavailable,"Sign-in is unavailable just now, so your sign-in could not be checked. Please try again in a moment.","Nid yw mewngofnodi ar gael ar hyn o bryd, felly nid oedd modd gwirio eich mewngofnodiad. Rhowch gynnig arall arni ymhen munud.",,,
 p.escalations.note_problem,Write at least 10 characters.,Ysgrifennwch o leiaf 10 nod.,,,
 p.escalations.show,Show {title},Dangos {title},,,
 p.escalations.hide,Hide {title},Cuddio {title},,,

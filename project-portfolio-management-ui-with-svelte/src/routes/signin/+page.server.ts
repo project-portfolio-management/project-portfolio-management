@@ -51,7 +51,14 @@ export const actions: Actions = {
     }
     // Return to this app's own origin so the emailed link lands on our
     // /verify (the auth service honours it only if allow-listed).
-    const ok = await requestMagicLink(fetch, email, url.origin, locale);
-    return ok ? { sent: true, error: null } : { sent: false, error: "failed" };
+    try {
+      const ok = await requestMagicLink(fetch, email, url.origin, locale);
+      return ok
+        ? { sent: true, error: null }
+        : { sent: false, error: "failed" };
+    } catch (e) {
+      console.error(`no sign-in link sent: ${(e as Error).message}`);
+      return { sent: false, error: "unavailable" };
+    }
   },
 };

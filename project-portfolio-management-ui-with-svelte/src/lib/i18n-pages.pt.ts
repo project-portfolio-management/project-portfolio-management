@@ -2470,6 +2470,8 @@ export const PAGES_PT: Record<PageKey, string> = {
   "p.bridge.open_contacts": "Abrir {name} nos contatos",
   "p.error.client": "A solicitação foi recusada.",
   "p.error.server": "O serviço teve um problema: tente de novo.",
+  "p.error.sign_in_unavailable":
+    "O login está indisponível no momento, por isso não foi possível verificar a sua sessão. Tente de novo em instantes.",
   "p.escalations.note_problem": "Escreva pelo menos 10 caracteres.",
   "p.escalations.show": "Mostrar {title}",
   "p.escalations.hide": "Ocultar {title}",

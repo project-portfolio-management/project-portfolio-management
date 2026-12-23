@@ -2462,6 +2462,8 @@ export const PAGES_VI: Record<PageKey, string> = {
   "p.bridge.open_contacts": "Mở {name} trong danh bạ",
   "p.error.client": "Yêu cầu đã bị từ chối.",
   "p.error.server": "Dịch vụ gặp sự cố: hãy thử lại.",
+  "p.error.sign_in_unavailable":
+    "Hiện không thể đăng nhập, nên chúng tôi không kiểm tra được phiên đăng nhập của bạn. Vui lòng thử lại sau giây lát.",
   "p.escalations.note_problem": "Hãy viết ít nhất 10 ký tự.",
   "p.escalations.show": "Hiện {title}",
   "p.escalations.hide": "Ẩn {title}",

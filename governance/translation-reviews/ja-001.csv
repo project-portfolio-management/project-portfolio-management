@@ -2384,6 +2384,7 @@ p.bridge.open_workforce,Open {name} in workforce planning,要員計画で {name}
 p.bridge.open_contacts,Open {name} in contacts,連絡先で {name} を開く,,,
 p.error.client,The request was refused.,リクエストが拒否されました。,,,
 p.error.server,The service had a problem: try again.,サービスで問題が発生しました。やり直してください。,,,
+p.error.sign_in_unavailable,"Sign-in is unavailable just now, so your sign-in could not be checked. Please try again in a moment.",現在サインインを利用できないため、サインインの状態を確認できませんでした。しばらくしてからもう一度お試しください。,,,
 p.escalations.note_problem,Write at least 10 characters.,10 文字以上で入力してください。,,,
 p.escalations.show,Show {title},{title} を表示,,,
 p.escalations.hide,Hide {title},{title} を非表示,,,

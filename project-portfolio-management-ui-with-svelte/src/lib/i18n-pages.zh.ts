@@ -2303,6 +2303,8 @@ export const PAGES_ZH: Record<PageKey, string> = {
   "p.bridge.open_contacts": "在联系人中打开 {name}",
   "p.error.client": "请求被拒绝。",
   "p.error.server": "服务出现问题：请重试。",
+  "p.error.sign_in_unavailable":
+    "登录服务目前不可用，因此无法确认您的登录状态。请稍后再试。",
   "p.escalations.note_problem": "请至少输入 10 个字符。",
   "p.escalations.show": "显示 {title}",
   "p.escalations.hide": "隐藏 {title}",

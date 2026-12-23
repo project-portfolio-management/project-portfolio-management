@@ -2372,6 +2372,8 @@ export const PAGES_HI: Record<PageKey, string> = {
   "p.bridge.open_contacts": "{name} को संपर्कों में खोलें",
   "p.error.client": "अनुरोध अस्वीकार कर दिया गया।",
   "p.error.server": "सेवा में समस्या आई: पुनः प्रयास करें।",
+  "p.error.sign_in_unavailable":
+    "साइन-इन अभी उपलब्ध नहीं है, इसलिए आपके साइन-इन की जाँच नहीं हो सकी। कृपया कुछ देर में फिर से प्रयास करें।",
   "p.escalations.note_problem": "कम से कम 10 अक्षर लिखें।",
   "p.escalations.show": "{title} दिखाएँ",
   "p.escalations.hide": "{title} छिपाएँ",

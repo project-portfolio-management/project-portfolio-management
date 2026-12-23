@@ -103,12 +103,10 @@ test("a budget line and a benefit made in German are sent with the service's cat
     name: "Kategorie",
     exact: true,
   });
-  await expect(category.locator("option:checked")).toHaveText(
-    "Investitionskosten",
-  );
+  await expect(category.locator("option:checked")).toHaveText("Investition");
   const line = page.locator("form").filter({ has: category });
   await line.getByRole("textbox").nth(0).fill("Server");
-  await category.selectOption({ label: "Betriebskosten" });
+  await category.selectOption({ label: "laufende Ausgaben" });
   await line.getByRole("textbox").nth(1).fill("GBP");
   await line.getByRole("textbox").nth(2).fill("100");
   await line.getByRole("button").click();

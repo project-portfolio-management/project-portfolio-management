@@ -15,9 +15,10 @@ fail() { echo "FAIL: $*" >&2; exit 1; }
 # Started from a hook of a linked worktree, as on 2026-12-23: the tests, this part included, leave that repository alone.
 # They run again in the environment of a decoy's worktree, this part (level 1) and the rest (level 2).
 level="${PPM_TEST_LEVEL:-0}"
-# The gate, and every shell script that makes a repository, clears them too.
-for s in "$here/pre-push.sh" "$here/ci-local.sh" $(grep -lE '(^|&& *)git init' "$here"/*.sh); do
-  grep -qF 'unset $(git rev-parse --local-env-vars)' <<< "$(grep -v '^ *#' "$s")" || fail "$s does not clear git's variables"
+# The gate, and every shell script that makes a repository, clears them too, and before it makes one.
+for s in "$here/pre-push.sh" "$here/ci-local.sh" $(grep -lE '^[[:space:]]*git init' "$here"/*.sh); do
+  awk 'index($0, "unset $(git rev-parse --local-env-vars)") == 1 { ok = 1; exit } /^[[:space:]]*git init/ { exit } END { exit !ok }' "$s" \
+    || fail "$s does not clear git's variables first"
 done
 if [ "$level" -lt 2 ]; then
   git init --quiet -b main "$tmp/real"

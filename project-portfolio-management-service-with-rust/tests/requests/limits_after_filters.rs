@@ -153,6 +153,43 @@ async fn the_milestone_sweep_reaches_a_new_one_behind_many_old_ones() {
 #[tokio::test]
 #[serial]
 #[ignore = "requires PostgreSQL (DB_URL); run with `cargo test -- --ignored`"]
+async fn a_milestone_sweep_that_left_nothing_out_is_not_capped() {
+    super::isolate_search_index();
+    request::<App, _, _>(|request, ctx| async move {
+        let plan = plan_of(&request, "Project", "Swept to the limit").await;
+        request
+            .post("/api/automations")
+            .json(&json!({
+                "plan_pid": plan, "name": "Tell", "trigger_kind": "milestone_due",
+                "actions": [{ "kind": "notify",
+                    "value": { "recipient_ref": "person:77777777-7777-7777-7777-777777777777" } }],
+            }))
+            .await
+            .assert_status_ok();
+        for (more, sweeps) in [
+            ("SELECT gen_random_uuid(), $1::uuid, 'Due ' || n, '2026-01-05' FROM generate_series(1, 500) AS n",
+             &[(500, false)][..]),
+            ("SELECT gen_random_uuid(), $1::uuid, 'Late ' || n, '2026-01-06' FROM generate_series(1, 501) AS n",
+             &[(500, true), (1, false)][..]),
+        ] {
+            let sql = format!("INSERT INTO milestones (pid, plan_pid, name, due) {more}");
+            sqlx::query(sqlx::AssertSqlSafe(sql))
+                .bind(&plan)
+                .execute(project_portfolio_management::db::pool(&ctx))
+                .await
+                .expect("milestones");
+            for (fired, capped) in sweeps {
+                let swept: Value = request.post("/api/automations/milestones/sweep").await.json();
+                assert_eq!((&swept["fired"], &swept["capped"]), (&json!(fired), &json!(capped)), "{swept}");
+            }
+        }
+    })
+    .await;
+}
+
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (DB_URL); run with `cargo test -- --ignored`"]
 async fn the_longest_open_exception_is_listed_behind_many_newer_ones() {
     super::isolate_search_index();
     request::<App, _, _>(|request, ctx| async move {

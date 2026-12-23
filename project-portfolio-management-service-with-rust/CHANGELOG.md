@@ -9,6 +9,11 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Fixed — a milestone sweep of exactly 500 is not `capped` (AU-172, continued) (2026-12-23)
+
+- `POST /api/automations/milestones/sweep` said `capped: true` when exactly 500 milestones were due and none was left out. Now `capped` means that there are more.
+- Not done: `POST /api/scheduled-actions/sweep` still says `capped: true` at exactly 500, as before.
+
 ### Fixed — the audit row of a plan that follows another framework (AU-174, continued) (2026-12-23)
 
 - When two requests changed which framework a plan follows at the same moment, the second audit row could name the wrong one as the one before, and two removals wrote two rows. Both changes are now made one

@@ -2084,8 +2084,8 @@ and its English `detail`; each fact a screen must show is a field, not only Engl
   Test: `whatever_changes_several_tasks_takes_them_in_one_order` (`tests/decided_once.rs`).
 - **A limit cuts the answer, after the filters, and the answer says so** (AU-132, AU-172):
   - the stand-up reads the plan's own task events of the last 24 hours, at most the 500 latest (`truncated`);
-  - the milestone sweep takes the 500 longest due among those a rule has yet to fire on; one that fired, that no rule matches
-    or that its tasks achieved takes no place;
+  - the milestone sweep takes the 500 longest due among those a rule has yet to fire on, and `capped` says that there are
+    more; one that fired, that no rule matches or that its tasks achieved takes no place;
   - `GET /api/exceptions` reads every exception that matches and lists 1,000, newest first (`matching`, `truncated`); the
     longest open are the last to be left out;
   - the evidence pack holds the 2,000 oldest audit rows of its window (`truncated`; a CSV says it in the header

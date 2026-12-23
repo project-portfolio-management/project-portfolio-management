@@ -1071,14 +1071,17 @@ async fn apply_rule_actions(
     }
 }
 
-/// The due milestones that a rule has yet to fire on, longest due first, at most [`SWEEP_CAP`]. One that fired, that no rule
+/// The due milestones that a rule has yet to fire on, longest due first, at most [`SWEEP_CAP`], and whether there are more
+/// (AU-172). One that fired, that no rule
 /// matches or that its tasks have achieved is passed over before the limit, so that it takes no place in it (AU-132). A rule
 /// that names a status matches none, since a due date has no status (`rules::rule_matches`).
 async fn due_milestones(
     ctx: &AppContext,
     today: crate::datetime::Date,
-) -> Result<Vec<milestones::Model>> {
+) -> Result<(Vec<milestones::Model>, bool)> {
     let cap = usize::try_from(SWEEP_CAP).unwrap_or(usize::MAX);
+    // One more than the cap, to know whether any is left out.
+    let page_size = i64::try_from(SWEEP_CAP + 1).unwrap_or(i64::MAX);
     let mut due: Vec<milestones::Model> = Vec::new();
     // Where the last page ended.
     let mut after: Option<(crate::datetime::Date, i64)> = None;
@@ -1098,17 +1101,18 @@ async fn due_milestones(
         .bind(today)
         .bind(after.map(|(day, _)| day))
         .bind(after.map(|(_, id)| id))
-        .bind(i64::try_from(SWEEP_CAP).unwrap_or(i64::MAX))
+        .bind(page_size)
         .fetch_all(crate::db::pool(ctx))
         .await?;
-        let last_page = page.len() < cap;
+        let last_page = page.len() <= cap;
         after = page.last().map(|m| (m.due, m.id));
         // A linked milestone whose tasks are all done is achieved, not overdue.
         let achieved = super::milestones::achieved_by_tasks(ctx, &page).await?;
         due.extend(page.into_iter().filter(|m| !achieved.contains(&m.pid)));
-        if last_page || due.len() >= cap {
+        if last_page || due.len() > cap {
+            let more = due.len() > cap;
             due.truncate(cap);
-            return Ok(due);
+            return Ok((due, more));
         }
     }
 }
@@ -1133,8 +1137,7 @@ async fn due_milestones(
 /// Propagates a database error from the due-milestone query.
 pub async fn sweep_milestone_due(ctx: &AppContext) -> Result<(usize, usize, bool)> {
     let today = crate::tz::deployment_today();
-    let due = due_milestones(ctx, today).await?;
-    let capped = due.len() as u64 >= SWEEP_CAP;
+    let (due, capped) = due_milestones(ctx, today).await?;
     let candidates = cap_models::enabled_automations(ctx, "milestone_due").await?;
     // The pairs that fired in an earlier sweep and are still due; one that another sweep claims meanwhile is added below.
     let earlier: i64 = sqlx::query_scalar(

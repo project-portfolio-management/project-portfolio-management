@@ -14,8 +14,8 @@ For the person on call. Start with the quick reference, then find the symptom.
 | Alert rules | [`operations/prometheus/alerts.yml`](prometheus/alerts.yml), for Prometheus `rule_files:`; each alert names its next step |
 | Logs | standard output, JSON in production (`podman compose logs api`) |
 | Traces and metrics export | OTLP to `OTLP_ENDPOINT` |
-| Version | `<service> version`; the image tag |
-| Configuration as resolved | `<service> doctor --config` |
+| Version | `<service> --version`; the image tag |
+| Configuration as resolved | `<service> check` (the web server's and the database's, without secrets; [what it leaves out](deployment.md#commands)) |
 | Migration state | `<service> db status` |
 
 `<service>` is `podman compose run --rm --no-deps api /app/project-portfolio-management`. Keep `--no-deps`: without it Compose
@@ -36,7 +36,7 @@ The start-up gate prints a message beginning `refusing to start:`. Do what it sa
 | `…DEPLOYMENT_ID is "a", but database … belongs to deployment "b"` | the wrong database, or the wrong name | check `DB_URL` first; only for a real change of name, [rename it](deployment.md#give-a-deployment-another-name) |
 | `DB_URL is required in production` | no database URL | set `DB_URL` |
 | `PoolTimedOut` / `Conn` | the database is unreachable or the URL is wrong | check `DB_URL`, the database, the network |
-| YAML or `Tera` errors naming a config file | a malformed config or a missing required variable (`DB_URL`) | read the line; `doctor --config` |
+| `invalid settings:` or the name of a setting and its range | a value that the service cannot use | correct or remove the setting that the line names ([Configuration](deployment.md#configuration)) |
 
 ### Everyone gets `401`
 

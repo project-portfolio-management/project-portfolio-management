@@ -60,14 +60,50 @@ binds to `127.0.0.1`. The service refuses to run like that in `production`.
 ## Configuration
 
 Everything is an environment variable (names start `PROJECT_PORTFOLIO_MANAGEMENT_`
-unless shown). `compose.yaml` sets the essentials; the rest have defaults.
+unless shown). `compose.yaml` sets the essentials; the rest have defaults. This table and the one under
+[Rules and thresholds](#rules-and-thresholds) name every setting that the service reads (`scripts/check-settings-documented.py`).
+
+### Settings in the Compose stack
+
+`.env` holds what `compose.yaml` asks for by name (`POSTGRES_PASSWORD`, `PPM_…`, `SMTP_…`, `EMAIL_FROM`). Put every other setting in a file **`.env.service`** beside
+`compose.yaml`, under its full name, and the containers of the service read it (Compose 2.24 or later):
+
+```sh
+cat > .env.service <<'ENV'
+TRUSTED_PROXIES=10.0.0.5
+OTLP_ENDPOINT=
+PROJECT_PORTFOLIO_MANAGEMENT_PSEUDONYM_SALT=<16 characters or more, for example from: openssl rand -hex 32>
+PROJECT_PORTFOLIO_MANAGEMENT_HANDLING_MARKS='["OFFICIAL","OFFICIAL-SENSITIVE"]'
+ENV
+chmod 600 .env.service
+podman compose up -d --wait api                              # starts api again with the new settings; if it does not start: podman compose logs api
+```
+
+- **A line with no value sets the empty string**, which is not always the same as no line: `OTLP_ENDPOINT=` turns the export off. Leave a setting out to
+  get its default.
+- Put JSON, and any value with a `$`, in single quotes.
+- What `compose.yaml` sets itself wins over the file: the names above, `APP_ENV`, `PORT`, `DB_URL`, `REQUIRE_AUTH`, `ARTIFACT_DIR` and `SEARCH_INDEX_PATH`.
+- A setting that names a **file** (`…_FILE`) needs the file inside the container: mount it in a `compose.override.yaml`, which Compose reads by itself:
+
+  ```yaml
+  services:
+    api:
+      volumes:
+        - ./policy.json:/etc/ppm/policy.json:ro,z            # with PROJECT_PORTFOLIO_MANAGEMENT_ABAC_POLICY_FILE=/etc/ppm/policy.json
+  ```
+
+- The operator interface reads `.env.ui` the same way (its settings are in
+  [`.env.example`](../project-portfolio-management-ui-with-svelte/.env.example)). The demonstration reads neither file.
+- Git ignores `.env`, `.env.service` and `.env.ui`, and the image does not contain them. They hold secrets: keep a copy of them with your other secrets, not with the backups.
+
+### Settings
 
 | Purpose | Variable | Default / notes |
 |---|---|---|
 | Database | `DB_URL` (or `DB_URL_FILE`, a file holding it, since axa 0.13; not both) | `DATABASE_URL` until axa 0.11, which no longer reads it: the service refuses to start while `DATABASE_URL` is set without `DB_URL`. Required, with `sslmode=require`, `verify-ca` or `verify-full` unless the database is on this machine, or production refuses to start; `DB_MIN_CONNECTIONS` (2), `DB_MAX_CONNECTIONS` (20), `DB_CONNECT_TIMEOUT` (5 s), `DB_IDLE_TIMEOUT` (10 min) |
 | Stopping | `SHUTDOWN_TIMEOUT_SECONDS`, `SHUTDOWN_DRAIN_SECONDS` | `25` and `0`. Told to stop, the service keeps accepting for `SHUTDOWN_DRAIN_SECONDS` while `/_health/ready` answers `503` `shutting_down`, so a load balancer or Kubernetes takes it out first; then requests and jobs get `SHUTDOWN_TIMEOUT_SECONDS`, and those still running are cut off. On Kubernetes set the drain a little above the time the cluster takes to remove a pod, and keep `terminationGracePeriodSeconds` above drain plus timeout, and 22 seconds more with the event relay on (10 for its publish, 12 for webhook deliveries). Compose stops a container after 10 seconds unless `stop_grace_period` says otherwise |
 | Slow clients | `HTTP_REQUEST_HEADER_READ_TIMEOUT_SECONDS` | `30`; a client that has not finished its headers by then is dropped. Was `HEADER_READ_TIMEOUT_SECONDS` until axa 0.11; the old name set alone refuses the start |
-| Request size | `HTTP_REQUEST_BODY_LIMIT_BYTE_COUNT` | `2097152` (2 MiB) for every route but the uploads and imports, which raise it to their own caps (`ATTACHMENT_MAX_BYTES` and the import limits). Was `BODY_LIMIT_BYTES` until axa 0.11; the old name set alone refuses the start |
+| Request size | `HTTP_REQUEST_BODY_LIMIT_BYTE_COUNT` | `2000000` (2 MB) for every route but the uploads and imports, which raise it to their own caps (`ATTACHMENT_MAX_BYTES` and the import limits). Was `BODY_LIMIT_BYTES` until axa 0.11; the old name set alone refuses the start |
 | Environment | `APP_ENV` | `production` in the image; `container-dev` is the insecure profile. The Loco-era `LOCO_ENV` is not read and not checked |
 | Response headers | none | the content security policy and permissions policy are this service's own (`http_security`); axa's `HTTP_CONTENT_SECURITY_POLICY` (was `HTTP_CSP`) and `HTTP_PERMISSIONS_POLICY` change nothing here. Every response is `cross-origin-opener-policy` and `cross-origin-resource-policy` `same-origin` |
 | Listen | `PORT`, `BINDING` (no prefix) | `1241`; `BINDING` is the listen address, `0.0.0.0` in production and `localhost` otherwise. `HOST` (no prefix) is the service's own public URL, not the listen address. `start --port` and `--binding` override both. A `PROJECT_PORTFOLIO_MANAGEMENT_PORT` is not read |
@@ -95,6 +131,7 @@ unless shown). `compose.yaml` sets the essentials; the rest have defaults.
 | Outbound targets | `OUTBOUND_STRICT` | off. `on` applies the same rule user-supplied notification destinations already get (`https`, a public address, no credentials, no `.internal` names) to the **operator-configured** webhook and worker URLs. Leave it off if those legitimately point at internal services |
 | Data-subject requests | `PSEUDONYM_SALT`, `ERASURE_POLICY` (`pseudonymise`) | the salt is a secret mixed into pseudonyms, **required in production**: at least 16 characters, or pseudonymising a person is refused (503) and nothing is changed. Outside production it may be left out, and then anyone who knows a person's identifier can recompute the pseudonym. Keep it unchanged: changing it changes later pseudonyms. `ERASURE_POLICY` is what `POST /api/admin/subjects/{ref}/erase` does: `pseudonymise`, or `delete` (the person's own rows deleted, every other reference made unlinkable; audit rows kept). Which one your law requires is your data-protection officer's decision (WW-1.8); any other value refuses the erasure (503) |
 | Attachment scanning | `ATTACHMENT_SCAN_ADDR` | unset: no scan. `host:port` of a `clamd` (TCP): every upload is streamed to it before anything is stored; infected is refused, and an unreachable scanner **refuses uploads** (fail closed). Content checks (signature must match the declared type; programs refused) always run |
+| Integrity key | `PORTFOLIO_INTEGRITY_MAC_KEY` or `PORTFOLIO_INTEGRITY_MAC_KEY_FILE` (no other prefix; the file wins), `PORTFOLIO_INTEGRITY_MAC_KEY_ID`, `PORTFOLIO_INTEGRITY_MAC_KEYS_RETIRED` | unset: no keyed digest is written, and verification counts the rows as `mac_absent`. 32 bytes or more in hexadecimal, for example `openssl rand -hex 32`; a key that cannot be used is logged as an error and the service starts without one. `…_KEY_ID` names the key in what is written. To change the key, give the new one a new id and list the old one in `…_KEYS_RETIRED` as `id:hex` (a comma between two), or the rows it signed can no longer be checked. It signs webhook deliveries too, under a key derived for that. Keep a copy apart from the database |
 | Handling marks | `HANDLING_MARKS` | unset: off. A JSON array, lowest first, e.g. `["OFFICIAL","OFFICIAL-SENSITIVE"]` or `["公开","内部","秘密"]`: each code 1 to 40 letters or digits of any script, spaces, `-`, `_` or `/` (WW-1.11); a clearance must match a code exactly, in the same Unicode form. With it set, a plan above a caller's `clearance` attribute is invisible to them (administrators included), unmarked plans are the lowest level, and every plan response carries `X-Handling-Mark`. A malformed value stops the service at start. Changing the scheme later: a stored mark the new scheme does not list counts as the highest level, so rename codes with care |
 | Retention | `project-portfolio-management task retention_purge` | a dry run unless `apply:true`; schedule it daily after reading the dry run. Covers read notifications, delivery logs, idempotency keys and trend snapshots. Each period is a setting, `RETENTION_<RULE>_DAYS` (`NOTIFICATIONS` 90, `WEBHOOK_LOG` 30, `SINK_LOG` 30, `IDEMPOTENCY_KEYS` 1, `INSIGHT_SNAPSHOTS` 1095, `ADOPTION_SNAPSHOTS` 1095 calendar days; 1 to 36 500), read by the task and the scheduled job; a value outside the range fails the run instead of purging by the default. The defaults are working choices, not periods a law sets (WW-1.7); see the [retention schedule](../governance/retention-schedule.md) |
 | Failed events | `project-portfolio-management task outbox_retry_failed` | a dry run (the failed rows, with their last error) unless `apply:true`, which puts every failed row back to pending with its attempts reset. Run it by hand after fixing the cause, not on a schedule: a row that fails for a reason still there fails again |
@@ -107,11 +144,50 @@ unless shown). `compose.yaml` sets the essentials; the rest have defaults.
 | Scheduled jobs | `SCHEDULED_JOBS` (with `SCHEDULER_MINUTES`) | off unless set. A comma-separated list of `tolerance_escalations`, `exception_breaches`, `retention_purge`, `threshold_sweep`, `exceptions_digest`: the service runs them itself instead of a cron, once across replicas (an advisory lock and a `scheduled_job_runs` row), each audited and counted in `scheduled_job_runs_total`. `retention_purge` is a dry run unless `SCHEDULED_RETENTION_APPLY=true`. Do not also schedule the same job externally unless you want it twice. The digest's recipients are `DIGEST_RECIPIENTS` |
 | Background loops | `SCHEDULER_MINUTES`, `SNAPSHOT_HOURS`, `FLOW_METRICS_SECS`, `SINKS_TICK_SECS` | each is off unless set (sinks tick on by default; `0` turns it off) |
 
+### Rules and thresholds
+
+These change how the service judges and calculates, not how it runs. Each has a default, so a deployment needs none of them. "Checked" means that a value it cannot use stops the service at start
+([ranges](../project-portfolio-management-service-with-rust/spec/index.md)); any other falls back to the default, and most answers then say so.
+
+| Setting | Default | What it does |
+|---|---|---|
+| `DEFAULT_MODULES` | `all` | the modules a new plan shows: a comma-separated list of `tasks`, `time`, `risks`, `financials`, `milestones`, `governance`, `roadmap`. Checked |
+| `REGISTER_REQUIRED` | off | `on` refuses certain actions on a programme whose register entry is not complete. Checked |
+| `WIP_LIMIT` | none | how many programmes may be in delivery at once; the next waits in the start queue (1 to 1000). Checked |
+| `WIP_LIMITS` | none | a cap for each task status, for each plan's board: `{"in_progress": 3}`. Checked |
+| `DEPLOYMENT_APPROVER` | none | who approves a move of a deployment's date: `person:<id>` or `role:<name>` |
+| `CUTOVER_COSIGNERS` | `accountable_professional_lead,delivery_organization` | the roles that must sign a cutover |
+| `EXCEPTION_WINDOW_HOURS` | 48 | how long the owner of a delivery exception has to complete it (1 to 720). Checked |
+| `DEESCALATION_QUARTERS` | 2 | quarters in a row that must be met before oversight steps down (1 to 12) |
+| `STALL_DAYS` | 30 | calendar days without a change after which a plan counts as stalled. Checked |
+| `SMART_SCORE_WEIGHTS` | `{"roi":2500, "strategic_alignment":2000, "expert_review":1500, "risk":1500, "demand":1000, "priority":1000, "momentum":500}` | the weights of the Smart Score in hundredths of a per cent: every component, 10000 in all |
+| `RISK_APPETITE` | none | `{"max_open_exposure": …, "max_item_exposure": …}`: above them the risk heatmap lists a breach |
+| `HEATMAP_SHOW_PARTNERS` | off | `on` shows partner organizations by name on the capacity heatmap; off, it shows their sum. Checked |
+| `CPM_FULL_MAX_TASKS` | 5000 | above this many tasks the full critical-path answer must be asked for (`?full=true`). Checked |
+| `MAX_SCHEDULE_BASELINES` | 11 | the schedule baselines one plan may have; after that a new one is refused (`409`). Checked |
+| `SCHEDULE_HEALTH_THRESHOLDS` | `{"missing_logic_pct":5, "lags_pct":5, "finish_to_start_min_pct":90, "hard_constraints_pct":5, "high_float_days":44, "high_float_pct":5, "high_duration_days":44, "high_duration_pct":5, "missed_tasks_pct":5, "cpli_min_milli":950, "bei_min_milli":950, "critical_path_test_days":600}` | the limits of the schedule health checks; give only those you change. Checked |
+| `CCPM_ESTIMATE_RULE` | `explicit_only` | critical chain: `half_of_safe` takes half of the safe estimate where a task has no aggressive one. Checked |
+| `BUFFER_RULE` | `cut_and_paste` | how a buffer is sized from the safety removed: or `root_sum_squares` |
+| `RESOURCE_BUFFER_DAYS` | 2 | days of warning that a person must be ready (0 to 30) |
+| `DRUM_BUFFER_DAYS` | 7 | calendar days between one project's use of the drum and the next project's (0 to 90) |
+| `FEVER_LINES` | `{"green_amber":{"at_start":30,"at_end":70}, "amber_red":{"at_start":60,"at_end":100}}` | the two lines of the fever chart, in per cent of the buffer used, at the start and the end of the chain |
+| `EV_THRESHOLDS` | `spi_cpi_amber=9500,spi_cpi_red=9000,tcpi_amber=10500,tcpi_red=12500` | where the earned-value lights change, in hundredths of a per cent; give only those you change |
+| `EVM_AC_SOURCE` | `budget_lines` | where the director pack takes actual cost from: or `labour`, or `both`. With these two everyone who may read a pack sees each programme's summed labour cost. Checked |
+| `EVM_BAC_THRESHOLDS` | none | JSON, currency to an amount in minor units (`{"GBP": 100000000}`): in the director pack a programme with a smaller budget is left out of the earned-value section |
+| `FLOW_CLASSES` | from the workflow | JSON, task status to `value_adding`, `necessary_non_value_adding` or `unnecessary_non_value_adding`, for the time-based analysis. A status it does not name counts as unnecessary |
+| `FLOW_INTENT` | none | the mix of work you mean to have, in hundredths of a per cent: `feature=6000,defect=1000,risk=1000,debt=2000` |
+| `FLOW_METRICS_MAX_PLANS`, `FLOW_METRICS_MIN_TASKS` | 50, 5 | with `FLOW_METRICS_SECS`: the most plans that get a figure of their own in `/metrics.prom`, and the fewest tasks a plan's board needs for one |
+| `EVENT_TOPIC` | `mxi.plan.events` | the topic that the event relay writes to on the broker |
+| `SINKS_ALLOW_LOOPBACK` | unset | for the project's own tests: lets notification destinations be on this machine. Leave it out of a deployment |
+
+### Commands
+
 A `task` row is a command of the service binary: in the image, `podman compose run --rm --no-deps api
 /app/project-portfolio-management task retention_purge`; from source, `cargo run -- task retention_purge`.
 
-`podman compose run --rm --no-deps api /app/project-portfolio-management doctor --config`
-prints the configuration the service resolved, and `… doctor -e production` checks it.
+`podman compose run --rm --no-deps api /app/project-portfolio-management check`
+prints the settings of the web server and the database connection as the service resolved them, without secrets, and fails on one it cannot use. It does not
+look at the settings that start `PROJECT_PORTFOLIO_MANAGEMENT_`: the service checks those when it starts, and its log names the one it refuses.
 
 **Always give `--no-deps` here.** Without it Compose runs the `migrate` job first, so a command that only looks changes the
 database. It also means that Compose starts nothing else: a command that reads the database needs the stack running

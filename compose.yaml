@@ -24,6 +24,9 @@
 #   PPM_TOKEN_ISSUER=authentication-service                 # expected `iss` (default shown)
 #   PPM_TOKEN_AUDIENCE=main-x-service                       # expected `aud` (default shown)
 #
+# EVERY OTHER SETTING of the service goes, under its full name, in a file `.env.service` next to this one (`.env.ui` for the UI), which the
+# containers read if it is there: operations/deployment.md, "Settings in the Compose stack". What `environment:` below sets wins over it.
+#
 # With neither keys variable set the service REFUSES TO START (login is on and
 # nothing could verify a token), which is the safe failure. For a throwaway
 # stack that proves the secure defaults boot, `scripts/smoke-keys.sh` prints a
@@ -107,6 +110,12 @@ x-api-environment: &api-environment
 # and no `--build`: operations/upgrade-and-migration.md). A local build always has the same name, so check out AND build to change version.
 x-api-image: &api-image ${PPM_SERVICE_IMAGE:-project-portfolio-management-service:local}
 
+# Settings this file does not name (operations/deployment.md, "Settings in the Compose stack"). A file, and not a `${X:-}` for each: a setting
+# that is not in it stays unset, and to some settings an empty value means something else than none. The demonstration does not read it.
+x-service-settings: &service-settings
+  - path: .env.service
+    required: false
+
 x-api-build: &api-build
   context: .
   dockerfile: project-portfolio-management-service-with-rust/Dockerfile
@@ -173,6 +182,7 @@ services:
     build: *api-build
     image: *api-image
     command: ["/app/project-portfolio-management", "db", "migrate"]
+    env_file: *service-settings
     environment: *api-environment
     depends_on:
       postgres:
@@ -184,6 +194,7 @@ services:
   api:
     build: *api-build
     image: *api-image
+    env_file: *service-settings
     environment:
       <<: *api-environment
       PROJECT_PORTFOLIO_MANAGEMENT_REQUIRE_AUTH: "true"
@@ -216,6 +227,10 @@ services:
       context: .
       dockerfile: project-portfolio-management-ui-with-svelte/Dockerfile
     image: project-portfolio-management-ui:local
+    # Sign-in and session settings (operations/sign-in-with-entra.md, the UI's .env.example).
+    env_file:
+      - path: .env.ui
+        required: false
     environment:
       PROJECT_PORTFOLIO_MANAGEMENT_API_URL: http://api:1241
       AUTH_API_URL: ${AUTH_API_URL:-http://api:1241}
@@ -371,6 +386,7 @@ services:
     profiles: ["dev-insecure"]
     build: *api-build
     image: *api-image
+    env_file: *service-settings
     environment:
       <<: *api-environment
       APP_ENV: container-dev

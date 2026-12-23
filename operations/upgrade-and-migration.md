@@ -72,7 +72,7 @@ podman compose build                             # build it; with the interface:
 podman compose run --rm migrate                  # apply the new migrations, then it exits
 podman compose up -d --wait api                  # start the new version; with the interface: --profile ui up -d --wait
 curl -fsS http://localhost:1241/_health/ready
-podman compose exec api /app/project-portfolio-management version   # the version you chose
+podman compose exec api /app/project-portfolio-management --version # the version you chose
 ```
 
 There is a short outage while the old container stops and the new one starts; a
@@ -410,7 +410,7 @@ podman compose stop api
 git checkout vX.Y.Z                              # the version you ran before
 podman compose build                             # build it again: the local image is still the new version
 podman compose up -d --wait api
-podman compose exec api /app/project-portfolio-management version   # the version you ran before
+podman compose exec api /app/project-portfolio-management --version # the version you ran before
 ```
 
 Without the build (or, with `PPM_SERVICE_IMAGE`, the earlier version's name in it), the new version starts again and migrates the restored
@@ -445,17 +445,58 @@ client tools of the **new** major version for the restore.
 
 ### PostgreSQL 18 to 19 in the Compose stack (December 2026)
 
-The images moved to PostgreSQL 19 on 10 December 2026. Each major keeps its cluster in
-`/var/lib/postgresql/<major>/docker` on the `postgres-data` volume, so a 19 server on a volume that 18 wrote would start a
-second, empty database. The stack's entrypoint (`ci/postgres-tls/tls-entrypoint.sh`) refuses to start in that case and
-names the old cluster. To upgrade:
+The images moved to PostgreSQL 19 on 10 December 2026. A 19 server does not read what 18 wrote, so on the old volume the `postgres` container refuses to
+start and says why. Upgrade with a backup, a **new volume**, and a restore. The old volume is not touched, so it is the way back until you delete it.
+Its name is `project-portfolio-management_postgres-data` (`podman volume ls` shows it; the first part is another if you set `COMPOSE_PROJECT_NAME`).
 
-1. With the old stack still running, take a backup (`scripts/backup.sh`) and check it (`scripts/check-backup-age.sh`).
-2. `podman compose down`, then pull this version and `podman compose build postgres`.
-3. Start the database on a **new** volume (or remove the old one only after step 5), then restore with
-   `scripts/restore.sh` using PostgreSQL 19 client tools.
-4. Start the rest of the stack; the service runs its migrations as usual (none depend on the major version).
-5. Run `scripts/restore-test.sh` and compare row counts before removing the old volume.
+**1. Back up, with the old version still checked out.** Stop the service first, so that nothing is written after the backup:
 
-`PPM_ALLOW_NEW_CLUSTER=1` lets the database start empty on purpose (a throwaway stack). Not rehearsed: an upgrade of a
-populated production volume; the guard was tried once with a stack-made 18 volume (see the changelog).
+```sh
+podman compose stop api ui
+export DB_URL=postgresql://ppm:$POSTGRES_PASSWORD@localhost:5432/project_portfolio_management
+export PG_DUMP="podman compose exec -T postgres pg_dump" PSQL="podman compose exec -T postgres psql"
+export ARTIFACT_TAR_CMD="podman compose run --rm --no-deps -T api tar -C /app/data/artifacts -cz ."
+scripts/backup.sh -o /backups
+BEFORE=/backups/ppm-backup-...                             # the directory it printed
+podman compose down                                        # never with -v, which deletes the volumes
+```
+
+**2. Give PostgreSQL 19 a volume of its own.** Put this in `compose.override.yaml`, which Compose reads by itself, and keep the file: it is how the
+stack finds its database from now on.
+
+```yaml
+volumes:
+  postgres-data:
+    name: project-portfolio-management_postgres-data-19
+```
+
+**3. Start the new version's database and restore into it.** The uploaded files are on another volume and stay as they are, so only the database is restored
+(`restore.sh` prints a note that the backup holds files too):
+
+```sh
+git checkout vX.Y.Z                                        # the new version
+podman compose build postgres migrate api
+podman compose up -d --wait postgres
+export PG_RESTORE="podman compose exec -T postgres pg_restore" RESTORE_FROM_STDIN=1
+unset ARTIFACT_UNTAR_CMD
+scripts/restore.sh "$BEFORE" "$DB_URL"
+```
+
+**4. Compare, before the service starts,** as its migrations change the tables. This is also your first backup of the new database. It prints `same` when
+every table has as many rows as before:
+
+```sh
+scripts/backup.sh -o /backups
+AFTER=/backups/ppm-backup-...                              # the directory it printed
+rows() { sed -n '/^--- rows per table/,$p' "$1/MANIFEST"; }
+rows "$BEFORE" > before.txt; rows "$AFTER" > after.txt; diff before.txt after.txt && echo same
+```
+
+**5. Start the service** (`podman compose up -d --wait api`) and use it for as long as you want a way back.
+
+**6. Only then delete the old volume:** `podman volume rm project-portfolio-management_postgres-data`. Read the name twice: the new one ends in `-19`.
+
+**To go back before step 6:** `podman compose down`, take the lines of step 2 out again, check out and build the old version, and start it. It has the
+database as it was in step 1, without what was written since.
+
+Rehearsed on 22 December 2026 on a small stack with 40 plans, the way back included. Not rehearsed: a large database.

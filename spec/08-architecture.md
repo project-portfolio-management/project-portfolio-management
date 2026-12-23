@@ -88,7 +88,7 @@ service's host); a request with neither header, as the UI's proxy sends, passes,
 other names, which axa 0.11 ignores: `DATABASE_URL` (now `DB_URL`), `BODY_LIMIT_BYTES` and `HEADER_READ_TIMEOUT_SECONDS`.
 The Loco-era `LOCO_ENV` (now `APP_ENV`) is not checked; like any unknown setting, it is ignored. **The service refuses to start, in every environment, when an old name is set and its new name is
 not**, naming both, rather than silently falling back to a default database, environment or limit. The body limit
-(2 MiB unless set) binds every request body, read by an extractor or not; the attachment upload and the plan, MS Project
+(2 MB unless set) binds every request body, read by an extractor or not; the attachment upload and the plan, MS Project
 and tracker imports raise it to their own caps with axa's `middleware::body_limit`, and a census test keeps Axum's
 `DefaultBodyLimit`, which since axa 0.11 raises only the extractors' limit, out of the controllers. There is no request timeout
 unless `REQUEST_TIMEOUT_SECONDS` is set, because a timeout would cut the live event streams. A `GET` whose `ETag` matches
@@ -130,6 +130,9 @@ offers TLS (`ci/postgres-tls`: a self-signed certificate made on first start, TL
 `sslmode=require`, encrypted but with the certificate unchecked. A database outside the stack should use `verify-full`.
 `compose.yaml` builds the service's image from the checkout under one local name, unless `PPM_SERVICE_IMAGE` names a published one, so
 an upgrade or a rollback must build or name the version it starts (`scripts/check-runbook-commands.py` holds the guides to that).
+The settings `compose.yaml` does not name reach the service from an optional file, `.env.service` (`.env.ui` for the UI), so that a setting nobody gives stays
+unset and is not an empty string, which some settings read as a value. The deployment guide names every setting the service reads
+(`scripts/check-settings-documented.py`).
 
 ### 8.3b The database: plain sqlx
 

@@ -205,7 +205,7 @@ Downloadable as CSV or JSONL, one record per failed row:
 ## 7. Artifacts and retention
 
 Uploaded sources, exports and error reports are stored as **artifacts**
-under a configurable directory (`PROJECT_PORTFOLIO_MANAGEMENT_BULK_DIR`),
+under a configurable directory (`PROJECT_PORTFOLIO_MANAGEMENT_ARTIFACT_DIR`),
 addressed by id, with a TTL (`..._BULK_TTL_HOURS`, default 24) after which
 a sweep deletes the file and nulls the column; the job row remains. The column
 is nulled only once the file is gone: a removal that fails keeps it, is counted

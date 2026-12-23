@@ -213,6 +213,7 @@ run_docs() {
   run_step "mobile minimums" "python3 scripts/check-mobile-minimums.py"
   run_step "locale peers" "python3 scripts/check-locale-peers.py"
   run_step "runbook commands" "python3 scripts/check-runbook-commands.py"
+  run_step "settings documented" "python3 scripts/check-settings-documented.py"
   run_step "locale sitemaps" "python3 scripts/generate-locale-sitemaps.py --check"
   run_step "public identifiers" "python3 scripts/check-public-identifiers.py"
   run_step "relative links" "python3 scripts/check-links.py ."

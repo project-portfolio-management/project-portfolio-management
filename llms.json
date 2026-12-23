@@ -398,7 +398,7 @@
         {
           "title": "Deployment",
           "path": "operations/deployment.md",
-          "description": "Compose deployment, configuration and the doctor command"
+          "description": "Compose deployment, every setting and the service's commands"
         },
         {
           "title": "What stays out of a public repository",

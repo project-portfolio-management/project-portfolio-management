@@ -4,7 +4,7 @@
 1. Every setting that the service's code reads is named in operations/deployment.md.
    A setting counts as read where the code names it in full, or where BUILT below says that the code puts the name together. The file that
    checks values at start (src/settings.rs) reads nothing, so it does not count: five rate limits stood there under names nobody read. The web
-   framework's settings (AXA) and the few without a prefix are listed by hand.
+   framework's settings (AXA) and the few without a prefix are listed by hand, for the versions in LISTED_FOR.
 2. No document names a setting that nothing reads, and src/settings.rs checks none.
 3. The Compose stack passes them on: the containers of the service read `.env.service`, and whatever PPM_ setting the database's entrypoint
    reads is in compose.yaml.
@@ -37,7 +37,7 @@ BUILT = [
 ]
 RETENTION = f"{SERVICE}/src/retention.rs"
 # axa's settings (0.26.1, `Config::settings` and what `Config::from_lookup` reads beside them), and the service's own without a prefix.
-# Look at axa's list again when its version changes.
+# LISTED_FOR holds the versions that these lists were made for; the check fails when Cargo.lock has another, until somebody has looked again.
 AXA = """APP_ENV PORT BINDING HOST HTTP_REQUEST_HEADER_READ_TIMEOUT_SECONDS INTERNAL_PORT PROXY_PROTOCOL_FROM KEEP_ALIVE_TIMEOUT_SECONDS
     SEND_STALL_TIMEOUT_SECONDS MAX_CONNECTIONS SHUTDOWN_TIMEOUT_SECONDS SHUTDOWN_DRAIN_SECONDS LOG_ENABLE LOG_LEVEL LOG_FORMAT LOG_FILTER DB_URL
     DB_URL_FILE DB_MIN_CONNECTIONS DB_MAX_CONNECTIONS DB_CONNECT_TIMEOUT DB_IDLE_TIMEOUT DB_LOGGING DB_AUTO_MIGRATE DB_STATEMENT_TIMEOUT_MS
@@ -45,7 +45,8 @@ AXA = """APP_ENV PORT BINDING HOST HTTP_REQUEST_HEADER_READ_TIMEOUT_SECONDS INTE
     CORS_ALLOWED_ORIGINS TRUSTED_PROXIES HTTP_HSTS HSTS_MAX_AGE_SECONDS HTTP_CONTENT_SECURITY_POLICY HTTP_PERMISSIONS_POLICY HTTP_LOG_TENANT
     WORKER_MODE""".split()
 OWN = "OTLP_ENDPOINT OTLP_SERVICE_NAME RUST_LOG SMTP_HOST SMTP_PORT SMTP_USER SMTP_PASSWORD LOCKOUT_CLIENT_ADDRESS_AFTER_COUNT".split()
-# Checked at start under names that nothing reads: being put right in src/settings.rs (AU-186). Delete this set once they are.
+LISTED_FOR = {"axa": "0.26.1", "authentication-verifier": "0.10.0"}
+# Checked at start under names that nothing reads: being put right in src/settings.rs (AU-186). The check asks for each to go from here once it is.
 KNOWN = {PREFIX + n for n in ("GENERAL_PER_MINUTE", "GENERAL_BURST", "EXPENSIVE_PER_MINUTE", "EXPENSIVE_BURST", "FAILURES_PER_MINUTE")}
 # Named in a document to say that it is not read.
 NOT_READ = {PREFIX + "OTLP_ENDPOINT", PREFIX + "PORT"}
@@ -86,6 +87,23 @@ def checked_unread(validator: str, read: dict[str, str]) -> list[str]:
             for name in sorted(set(re.findall(r'\n        name: "([A-Z_]+)"', validator)) - set(read) - KNOWN)]
 
 
+def known_outdated(validator: str, known: set[str]) -> list[str]:
+    """The names that are excused and need no excuse any more."""
+    checked = set(re.findall(r'\n        name: "([A-Z_]+)"', validator))
+    return [f"{VALIDATOR}: no longer checks {name}: delete it from KNOWN in this script" for name in sorted(known - checked)]
+
+
+def other_version(lock: str, listed_for: dict[str, str]) -> list[str]:
+    """The crates whose settings are listed by hand, for a version that is not the one in Cargo.lock."""
+    found = []
+    for crate, version in listed_for.items():
+        now = re.findall(rf'\nname = "{re.escape(crate)}"\nversion = "([^"]+)"', lock)
+        if now != [version]:
+            found.append(f"{SERVICE}/Cargo.lock: has {crate} {', '.join(now) or '(none)'}, and this script lists the settings of {version}: "
+                         "look at its settings again, then mend the list and LISTED_FOR")
+    return found
+
+
 def not_passed(compose: str, entrypoint: str) -> list[str]:
     """What the Compose stack keeps from its containers."""
     found = []
@@ -113,6 +131,12 @@ def self_test() -> int:
     validator = f'    Setting {{\n        name: "{PREFIX}WIP_LIMT",\n        min: 1,\n'
     assert checked_unread(validator, read), "a name that is checked and never read was not found"
     assert not checked_unread(validator.replace("LIMT", "LIMIT"), read)
+    assert known_outdated(validator, {PREFIX + "WIP_LIMT"}) == []
+    assert len(known_outdated(validator, {PREFIX + "WIP_LIMT", PREFIX + "GONE"})) == 1, "a name that is excused and no longer checked was not found"
+    lock = '[[package]]\nname = "axa"\nversion = "1.2.3"\n\n[[package]]\nname = "axa-problem"\nversion = "9.9.9"\n'
+    assert other_version(lock, {"axa": "1.2.3"}) == []
+    assert len(other_version(lock, {"axa": "1.2.4"})) == 1, "another version of a crate was not found"
+    assert len(other_version(lock, {"gone": "1.2.3"})) == 1, "a crate that is gone was not found"
     good = "\nservices:\n  postgres:\n    environment:\n      PPM_X: ${PPM_X:-}\n\n" + "".join(
         f"  {n}:\n    env_file: *service-settings\n\n" for n in ("migrate", "api", "api-dev-insecure"))
     assert not not_passed(good, "${PPM_X:-}"), not_passed(good, "${PPM_X:-}")
@@ -154,7 +178,7 @@ def main() -> int:
         found.append(f"{RETENTION}: only {len(rules)} rules found: mend this script")
     read |= dict.fromkeys(rules, RETENTION)
     code |= set(read)
-    found += checked_unread(text(VALIDATOR), read)
+    found += checked_unread(text(VALIDATOR), read) + known_outdated(text(VALIDATOR), KNOWN) + other_version(text(f"{SERVICE}/Cargo.lock"), LISTED_FOR)
     read |= dict.fromkeys(AXA + OWN, f"{SERVICE} (settings without a prefix)")
     if len(read) < 100:
         print(f"only {len(read)} settings found in the service: has the code moved?")

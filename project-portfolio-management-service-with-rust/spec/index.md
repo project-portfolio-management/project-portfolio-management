@@ -2138,14 +2138,14 @@ and its English `detail`; each fact a screen must show is a field, not only Engl
   process included. Then the reminder is audited as `status_update_reminder_failed`, the pack's schedule moves to its next
   month and says so in `last_result`, and the action is `fired` with an outcome that starts `failed:`. The number of the
   attempt marks the claim, as for a notification: a failure that comes after the claim ran out changes nothing for the one
-  that took over. A pack that was given up on because its last attempt outlasted its claim is kept when it is finished after
-  all, unless the month has a pack by then. A pack that fails is logged. A scheduled job that
+  that took over. A pack that is finished after the month was given up on, whatever the last attempt said, is kept,
+  unless the month has a pack by then. That a sweep closed the month is read from the schedule's `last_run_on`, not from its text. A pack that fails is logged. A scheduled job that
   fails (the weekly digest among them) runs again within its interval after the same waits, five runs in all; one still
   `running` after 6 hours counts as failed. The digest is written for each recipient by itself, under a lock
   for that recipient from the look for this week's to the write, and a run that is tried again keeps the week of its first run
   (`scheduled_job_runs.first_started_at`; AU-138). The `exceptions_digest` task goes by the day it runs. Tests:
   `tests/weekly_digest.rs`,
-  `tests/requests/unfinished_work.rs`, `tests/pack_rhythm.rs`, `scheduled_jobs::tests`.
+  `tests/requests/unfinished_work.rs`, `tests/pack_rhythm.rs` (`a_late_draft_is_kept_whatever_the_last_attempt_said`), `scheduled_jobs::tests`.
 - **A scheduled pack is never issued without its review.** Its origin is stored with it, and the database refuses the issue as
   the route does (`director_packs_reviewed_first`, migration `20261223000134`; AU-138). Test: as above.
 - **The search index says when it is complete.** The file `complete` in the index directory is written at the end of a rebuild and

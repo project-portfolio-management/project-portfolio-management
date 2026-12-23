@@ -223,6 +223,12 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 - Free float is now a slip of the start, as total float is. A chain of critical tasks runs across the assignee's days off.
 - A baseline taken before shows the new dates as a change. Not verified: the time a simulation takes on a large plan with many own calendars.
 
+### Fixed — a late director pack is kept whatever the last attempt said (AU-138) (2026-12-23)
+
+- A scheduled pack finished after its claim ran out was kept only when the last attempt had stopped without a word. When that attempt had failed with an error of its own, the
+  pack was thrown away and the month had none. Whether the month was given up on is now read from the schedule's `last_run_on`, not from the words of `last_result`.
+- A pack whose schedule a person changed while it was drafted is still not kept, as before.
+
 ### Fixed — a message sent late is recorded as sent (AU-133) (2026-12-23)
 
 - A sender of a notification or an email that succeeded after its claim ran out recorded nothing. When the next sender had failed, the message went out again, or stayed `failed`

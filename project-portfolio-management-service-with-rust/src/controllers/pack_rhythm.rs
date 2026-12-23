@@ -339,19 +339,20 @@ async fn move_on(tx: &mut crate::db::Tx, run: &Run<'_>, result: &str) -> Result<
     Ok(moved.rows_affected() == 1)
 }
 
-/// This run's draft is finished, and another sweeper has given the period up meanwhile because its claim ran out: put the
-/// result in the place of that one. `false` when the schedule moved for another reason (another sweeper drafted the
-/// pack, or a person changed the schedule), or when the period has a pack by now.
+/// This run's draft is finished, and another sweeper has given the period up meanwhile, for whatever reason: put the
+/// result in the place of that one. Only a sweep writes `last_run_on`, and the run before this one was before this one's
+/// date, so a day from that date on says that a sweep closed this run. `false` when none did (a person changed the
+/// schedule), or when the period has a pack by now.
 async fn take_back(tx: &mut crate::db::Tx, run: &Run<'_>, result: &str) -> Result<bool> {
     let given_up = sqlx::query(
         "UPDATE director_pack_schedules SET last_result = $1
-         WHERE pid = $2 AND enabled = TRUE AND audience = $3 AND last_result = $4
+         WHERE pid = $2 AND enabled = TRUE AND audience = $3 AND last_run_on >= $4
            AND NOT EXISTS (SELECT 1 FROM director_packs WHERE period = $5 AND audience = $3)",
     )
     .bind(result)
     .bind(run.schedule.pid)
     .bind(&run.schedule.audience)
-    .bind(gave_up(&run.period, &work_attempts::stopped().to_string()))
+    .bind(run.schedule.next_run_date)
     .bind(&run.period)
     .execute(tx.conn())
     .await?;

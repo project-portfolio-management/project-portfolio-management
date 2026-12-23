@@ -1,7 +1,7 @@
 // AU-141: what the governance, board and work pages do with a value: an amount leaves a benefit's status alone, a benefit
 // with no currency has a dash, "back" opens the plan, refused text stays, and a saved assignment shows what it changed.
 import { test, expect, type Page } from "./test";
-import { PID } from "./fixtures";
+import { holdFirst, PID } from "./fixtures";
 
 type Answer = { status?: number; json: unknown };
 
@@ -24,6 +24,31 @@ async function stub(
   });
 }
 
+const GOVERNANCE: Record<string, () => unknown> = {
+  governance: () => ({
+    pid: PID,
+    name: "Apollo",
+    stage: null,
+    next_gate: null,
+    gate_reviews: 0,
+    latest_review: null,
+    risks: {
+      open: 0,
+      materialized: 0,
+      max_exposure: null,
+      total_exposure: 0,
+    },
+    budget: [],
+  }),
+  "gate-reviews": () => ({ stage: null, next_gate: null, reviews: [] }),
+  "budget-lines": () => ({ lines: [], totals: [] }),
+  benefits: () => ({ benefits: [], totals: [] }),
+  risks: () => [],
+  objectives: () => [],
+  milestones: () => [],
+  allocations: () => [],
+};
+
 const REFUSED: Answer = { status: 422, json: { code: "unprocessable" } };
 
 test("an amount leaves a benefit's status alone; no currency is a dash; back opens the plan", async ({
@@ -44,23 +69,7 @@ test("an amount leaves a benefit's status alone; no currency is a dash; back ope
   await stub(
     page,
     {
-      governance: () => ({
-        pid: PID,
-        name: "Apollo",
-        stage: null,
-        next_gate: null,
-        gate_reviews: 0,
-        latest_review: null,
-        risks: {
-          open: 0,
-          materialized: 0,
-          max_exposure: null,
-          total_exposure: 0,
-        },
-        budget: [],
-      }),
-      "gate-reviews": () => ({ stage: null, next_gate: null, reviews: [] }),
-      "budget-lines": () => ({ lines: [], totals: [] }),
+      ...GOVERNANCE,
       benefits: () => ({
         benefits: [
           benefit("b1", "Fewer calls", "GBP"),
@@ -68,10 +77,6 @@ test("an amount leaves a benefit's status alone; no currency is a dash; back ope
         ],
         totals: [],
       }),
-      risks: () => [],
-      objectives: () => [],
-      milestones: () => [],
-      allocations: () => [],
     },
     (_, body) => {
       sent.push(body);
@@ -201,4 +206,103 @@ test("a saved assignment shows what the rule changed, and another task keeps wha
   await change("Build").selectOption("units");
   await expect(task("Build").getByRole("spinbutton")).toHaveValue("50");
   await expect(task("Test").getByRole("spinbutton")).toHaveValue("30");
+});
+
+test("text typed while a governance form is being saved stays; a box left alone is emptied", async ({
+  page,
+}) => {
+  await stub(page, GOVERNANCE, () => ({ status: 201, json: { pid: "new" } }));
+  await page.goto(`/en-001/plans/${PID}/governance`);
+  const forms = [
+    { path: "risks", box: "New risk", also: [] },
+    {
+      path: "budget-lines",
+      box: "New budget line",
+      also: [["Planned (major)", "10"]],
+      currency: 0,
+    },
+    { path: "benefits", box: "New benefit", also: [] },
+    { path: "milestones", box: "New milestone", also: [], due: true },
+    {
+      path: "allocations",
+      box: "Person to allocate (worker:… reference)",
+      also: [],
+    },
+  ];
+  for (const f of forms) {
+    const box = page.getByLabel(f.box, { exact: true });
+    await box.locator("xpath=ancestor::details").evaluate((d) => {
+      (d as HTMLDetailsElement).open = true;
+    });
+    const form = page.locator("form").filter({ has: box });
+    if (f.due) await form.locator('input[type="date"]').fill("2027-03-01");
+    if (f.currency !== undefined) await form.getByLabel("Currency").fill("GBP");
+    for (const [label, value] of f.also)
+      await form.getByLabel(label!).fill(value!);
+    const save = await holdFirst(page, new RegExp(`/${f.path}$`));
+    await box.fill("the first");
+    const posted = page.waitForRequest((r) => r.method() === "POST");
+    await box.press("Enter");
+    await posted;
+    await box.fill("the second");
+    await save.release();
+    await expect(box, f.path).toHaveValue("the second");
+    for (const [label] of f.also)
+      await expect(form.getByLabel(label!), f.path).toHaveValue("");
+    await page.unroute(new RegExp(`/${f.path}$`));
+  }
+});
+
+test("a note or a task refused after another sprint was chosen comes back with its own sprint", async ({
+  page,
+}) => {
+  const sprint = (pid: string, name: string) => ({
+    pid,
+    name,
+    starts_on: "2026-12-07",
+    ends_on: "2026-12-18",
+  });
+  const sent: string[] = [];
+  await stub(
+    page,
+    {
+      tasks: () => ({ tasks: [], counts: {} }),
+      sprints: () => [sprint("s1", "Sprint one"), sprint("s2", "Sprint two")],
+      velocity: () => ({ sprints: [] }),
+      standup: () => ({ tasks_created: [], tasks_moved: [], blocked_now: [] }),
+      burndown: () => ({
+        sprint: sprint("s1", "Sprint one"),
+        total_tasks: 0,
+        points: [],
+      }),
+      "sprints/s1/notes": () => [],
+      "sprints/s2/notes": () => [],
+    },
+    (path) => {
+      sent.push(path);
+      return REFUSED;
+    },
+  );
+  await page.goto(`/en-001/plans/${PID}/board`);
+  const chosen = page.getByRole("combobox", { name: /^Sprint/ }).first();
+  await expect(chosen).toHaveValue("s1");
+  for (const [label, path] of [
+    ["Note body", /sprints\/s1\/notes$/],
+    ["New task title", /\/tasks$/],
+  ] as const) {
+    const box = page.getByLabel(label, { exact: true });
+    const save = await holdFirst(page, path);
+    await box.fill("Meant for sprint one");
+    const posted = page.waitForRequest((r) => r.method() === "POST");
+    await box.press("Enter");
+    await posted;
+    await chosen.selectOption("s2");
+    await save.release();
+    await expect(page.getByRole("alert").first()).toBeVisible();
+    await expect(box).toHaveValue("");
+    await chosen.selectOption("s1");
+    await expect(box).toHaveValue("Meant for sprint one");
+    await box.fill("");
+  }
+  expect(sent).toEqual(["sprints/s1/notes", "tasks"]);
 });

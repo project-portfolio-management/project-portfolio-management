@@ -227,6 +227,12 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
   workflow was believed. They compare the label now. A state left as it was is said in the reader's language, also in a plan's own workflow.
 - Not done: the critical path page says "the built-in task workflow" for the deployment's default too, as the service does not say which of the two is in force. Not run against the real service.
 
+### Fixed — text typed during a save, and a note for another sprint (AU-141, follow-up, 2026-12-23)
+
+- On a plan's governance page a new risk, budget line, benefit, milestone or allocation emptied its boxes when it was saved, also of text typed meanwhile. That text stays now.
+- On the board a note or a task that the service refused came back under the sprint chosen since, where it could be sent for the wrong one. It comes back with its own sprint.
+- Not done: the refused text is not shown until its sprint is chosen again; the page says that the action failed. Not run against the real service.
+
 ## [0.3.1] - 2026-12-20
 
 ### Changed — release metadata and dependency pins (2026-12-20)

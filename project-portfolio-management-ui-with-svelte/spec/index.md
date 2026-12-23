@@ -3908,7 +3908,9 @@ A page that is left, or loaded again in the browser, keeps nothing. Tests: `test
 - A benefit with no currency shows a dash for what was realized, and no box to record an amount. An amount that is not a number is said, and stays.
 - "Back to the work item" on `/plans/[pid]/governance` opens the plan.
 - A new task, sprint or note on `/plans/[pid]/board`, and an amount in a row on the governance page, empties its box when it is sent, so that it is not
-  sent twice. When the service refuses it, the text comes back.
+  sent twice. When the service refuses it, the text comes back. A note or a task goes to the chosen sprint, so when another one has been chosen meanwhile
+  its text comes back with its own sprint, if the box is empty then.
+- A form on the governance page empties the boxes that still hold what was sent; text typed while it was being saved stays.
 - After an assignment is saved on `/plans/[pid]/work`, its form shows all three quantities as they are now. The choice of which one to change stays.
 
 Test: `tests/e2e/kept-values.spec.ts`.

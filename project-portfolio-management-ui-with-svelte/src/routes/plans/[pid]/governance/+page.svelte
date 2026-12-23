@@ -9,6 +9,7 @@
   import MilestoneSignoffRequired from "#lib/components/MilestoneSignoffRequired.svelte";
   import RiskEditForm from "#lib/components/RiskEditForm.svelte";
   import { enumLabel } from "#lib/enum-labels.js";
+  import { rebased } from "#lib/rebase.js";
   import { rowOf } from "#lib/row-of.js";
   import { errorReason, errorText } from "#lib/error-text.js";
   import DataTable from "#lib/components/DataTable.svelte";
@@ -317,6 +318,7 @@
     class="row"
     onsubmit={(e) => {
       e.preventDefault();
+      const sent = riskTitle;
       act(() =>
         ppm.createRisk(pid, {
           title: riskTitle,
@@ -324,7 +326,7 @@
           impact: riskImpact,
         }),
       ).then((saved) => {
-        if (saved) riskTitle = "";
+        if (saved) riskTitle = rebased(sent, riskTitle, "");
       });
     }}
   >
@@ -355,6 +357,7 @@
         error = t("p.money.amount_or_currency");
         return;
       }
+      const sent = { lineDescription, linePlanned };
       act(() =>
         ppm.createBudgetLine(pid, {
           category: lineCategory,
@@ -364,8 +367,8 @@
         }),
       ).then((saved) => {
         if (!saved) return;
-        lineDescription = "";
-        linePlanned = "";
+        lineDescription = rebased(sent.lineDescription, lineDescription, "");
+        linePlanned = rebased(sent.linePlanned, linePlanned, "");
       });
     }}
   >
@@ -404,6 +407,7 @@
         }
         minor = m;
       }
+      const sent = { benefitTitle, benefitTarget };
       act(() =>
         ppm.createBenefit(pid, {
           title: benefitTitle,
@@ -414,8 +418,8 @@
         }),
       ).then((saved) => {
         if (!saved) return;
-        benefitTitle = "";
-        benefitTarget = "";
+        benefitTitle = rebased(sent.benefitTitle, benefitTitle, "");
+        benefitTarget = rebased(sent.benefitTarget, benefitTarget, "");
       });
     }}
   >
@@ -476,8 +480,9 @@
     class="row"
     onsubmit={(e) => {
       e.preventDefault();
+      const sent = milestoneName;
       act(() => ppm.createMilestone(pid, { name: milestoneName, due: milestoneDue })).then((saved) => {
-        if (saved) milestoneName = "";
+        if (saved) milestoneName = rebased(sent, milestoneName, "");
       });
     }}
   >
@@ -512,6 +517,7 @@
     class="row"
     onsubmit={(e) => {
       e.preventDefault();
+      const sent = allocPerson;
       act(() =>
         ppm.createAllocation(pid, {
           person_ref: allocPerson,
@@ -519,7 +525,7 @@
           booking: allocProposed ? "proposed" : "committed",
         }),
       ).then((saved) => {
-        if (saved) allocPerson = "";
+        if (saved) allocPerson = rebased(sent, allocPerson, "");
       });
     }}
   >

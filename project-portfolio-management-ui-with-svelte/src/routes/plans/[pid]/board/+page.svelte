@@ -212,8 +212,17 @@
     exportHeaders: { title: t("p.plans.pid.board.task"), column: t("p.plans.pid.board.status"), flag: t("p.plans.pid.flow.blocked") },
   });
 
+  // A note or a task goes to the chosen sprint. Refused text comes back when that sprint is on the screen, never under another.
+  const place = () => `${pid}/${selectedSprint}`;
+  const refusedAt: Record<string, Array<() => void>> = {};
+  function giveBack(at: string, restore: () => void) {
+    if (at === place()) restore();
+    else (refusedAt[at] ??= []).push(restore);
+  }
   async function selectSprint(value: string) {
     selectedSprint = value;
+    for (const restore of refusedAt[place()] ?? []) restore();
+    delete refusedAt[place()];
     burndown = null;
     notes = [];
     if (value) await loadSprint(value);
@@ -249,13 +258,15 @@
     const parsedPoints = Number.parseInt(points, 10);
     if (!Number.isNaN(parsedPoints)) body.points = parsedPoints;
     const typed = { title, points };
+    const at = place();
     title = "";
     points = "";
     void act(
       () => ppm.createTask(pid, body),
-      () => {
-        if (title === "" && points === "") ({ title, points } = typed);
-      },
+      () =>
+        giveBack(at, () => {
+          if (title === "" && points === "") ({ title, points } = typed);
+        }),
     );
   }}
 >
@@ -371,11 +382,15 @@
       event.preventDefault();
       if (!noteBody.trim()) return;
       const body = { category: noteCategory, body: noteBody.trim() };
-      const typed = noteBody;
+      const typed = { noteBody, noteCategory };
+      const at = place();
       noteBody = "";
       void act(
         () => ppm.createNote(pid, selectedSprint, body),
-        () => (noteBody ||= typed),
+        () =>
+          giveBack(at, () => {
+            if (noteBody === "") ({ noteBody, noteCategory } = typed);
+          }),
       );
     }}
   >

@@ -223,6 +223,14 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 - Free float is now a slip of the start, as total float is. A chain of critical tasks runs across the assignee's days off.
 - A baseline taken before shows the new dates as a change. Not verified: the time a simulation takes on a large plan with many own calendars.
 
+### Fixed — a director pack finished after its claim ran out is kept (AU-138) (2026-12-23)
+
+- The last attempt at a scheduled pack, still at work when its claim of 5 minutes ran out, was given up on by the next sweep, and the finished pack was thrown away: the
+  month had none. The pack is now kept, unless the month has one by then.
+- A status reminder, a scheduled pack or a scheduled action that fails after its claim ran out no longer shortens the claim of the process that took over.
+- A scheduled pack that fails is written to the log, not only to the schedule's last result.
+- Verified on PostgreSQL 19 with drafts held at a lock. Not done: a reminder or a scheduled action that a stopped process takes up again after it was given up on is not sent.
+
 ### Fixed — a sender that lost its claim changes nothing, and a stopped one has used an attempt (AU-133) (2026-12-23)
 
 - A sender of a notification or an email that took longer than its claim of 5 minutes wrote its result over the one of the sender that took over, so a message already sent

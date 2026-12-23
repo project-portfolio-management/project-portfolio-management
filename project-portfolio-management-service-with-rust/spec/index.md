@@ -2129,10 +2129,13 @@ and its English `detail`; each fact a screen must show is a field, not only Engl
   in `work_attempts`, which counts the attempt first, and mark themselves done in the transaction that writes what they make,
   so a failure at any step leaves them to be tried again: after 1, 5, 25 and 125 minutes, five attempts in all, a stopped
   process included. Then the reminder is audited as `status_update_reminder_failed`, the pack's schedule moves to its next
-  month and says so in `last_result`, and the action is `fired` with an outcome that starts `failed:`. A scheduled job that
+  month and says so in `last_result`, and the action is `fired` with an outcome that starts `failed:`. The number of the
+  attempt marks the claim, as for a notification: a failure that comes after the claim ran out changes nothing for the one
+  that took over. A pack that was given up on because its last attempt outlasted its claim is kept when it is finished after
+  all, unless the month has a pack by then. A pack that fails is logged. A scheduled job that
   fails (the weekly digest among them) runs again within its interval after the same waits, five runs in all; one still
   `running` after 6 hours counts as failed. The digest is written for each recipient by itself (AU-138). Tests:
-  `tests/requests/unfinished_work.rs`, `scheduled_jobs::tests`.
+  `tests/requests/unfinished_work.rs`, `tests/pack_rhythm.rs`, `scheduled_jobs::tests`.
 - **A scheduled pack is never issued without its review.** Its origin is stored with it, and the database refuses the issue as
   the route does (`director_packs_reviewed_first`, migration `20261223000134`; AU-138). Test: as above.
 - **The search index says when it is complete.** The file `complete` in the index directory is written at the end of a rebuild and

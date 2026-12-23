@@ -278,16 +278,19 @@ pub async fn run_due(ctx: &AppContext, today: Date) -> Result<Swept> {
             Err(e) => {
                 out.failed += 1;
                 let period = &run.period;
-                if work_attempts::failed(ctx, run.item, attempt).await? {
-                    sqlx::query(
-                        "UPDATE director_pack_schedules SET last_result = $1 WHERE pid = $2",
-                    )
-                    .bind(format!("failed {period}: {e}; it will be tried again"))
-                    .bind(s.pid)
-                    .execute(crate::db::pool(ctx))
-                    .await?;
-                } else {
-                    give_up(ctx, &run, &e.to_string()).await?;
+                tracing::warn!(audience = %s.audience, period, attempt, error = %e, "a scheduled director pack was not drafted");
+                match work_attempts::failed(ctx, run.item, attempt).await? {
+                    work_attempts::After::Again => {
+                        sqlx::query(
+                            "UPDATE director_pack_schedules SET last_result = $1 WHERE pid = $2",
+                        )
+                        .bind(format!("failed {period}: {e}; it will be tried again"))
+                        .bind(s.pid)
+                        .execute(crate::db::pool(ctx))
+                        .await?;
+                    }
+                    work_attempts::After::GiveUp => give_up(ctx, &run, &e.to_string()).await?,
+                    work_attempts::After::Taken => {}
                 }
             }
         }
@@ -336,6 +339,33 @@ async fn move_on(tx: &mut crate::db::Tx, run: &Run<'_>, result: &str) -> Result<
     Ok(moved.rows_affected() == 1)
 }
 
+/// This run's draft is finished, and another sweeper has given the period up meanwhile because its claim ran out: put the
+/// result in the place of that one. `false` when the schedule moved for another reason (another sweeper drafted the
+/// pack, or a person changed the schedule), or when the period has a pack by now.
+async fn take_back(tx: &mut crate::db::Tx, run: &Run<'_>, result: &str) -> Result<bool> {
+    let given_up = sqlx::query(
+        "UPDATE director_pack_schedules SET last_result = $1
+         WHERE pid = $2 AND enabled = TRUE AND audience = $3 AND last_result = $4
+           AND NOT EXISTS (SELECT 1 FROM director_packs WHERE period = $5 AND audience = $3)",
+    )
+    .bind(result)
+    .bind(run.schedule.pid)
+    .bind(&run.schedule.audience)
+    .bind(gave_up(&run.period, &work_attempts::stopped().to_string()))
+    .bind(&run.period)
+    .execute(tx.conn())
+    .await?;
+    Ok(given_up.rows_affected() == 1)
+}
+
+/// What a schedule says of a period it gave up on.
+fn gave_up(period: &str, why: &str) -> String {
+    format!(
+        "failed {period}: {why}; given up after {} attempts",
+        work_attempts::MAX_ATTEMPTS
+    )
+}
+
 /// Draft the pack for the run's period unless one already exists. The cut-off is the last second of the period so the draft covers it all; the origin is `scheduled` so it needs a review before issue. The pack, its origin and the schedule's next date are one transaction.
 async fn draft_scheduled(ctx: &AppContext, run: &Run<'_>) -> Result<Drafted> {
     let (period, audience) = (run.period.as_str(), run.schedule.audience.as_str());
@@ -368,12 +398,13 @@ async fn draft_scheduled(ctx: &AppContext, run: &Run<'_>) -> Result<Drafted> {
     };
     let (pid, body) = body_of(ctx, &new).await?;
     let mut tx = crate::db::begin(ctx).await?;
-    let moved = move_on(&mut tx, run, &format!("drafted {period}")).await?;
-    if moved {
+    let result = format!("drafted {period}");
+    let keep = move_on(&mut tx, run, &result).await? || take_back(&mut tx, run, &result).await?;
+    if keep {
         insert_draft_on(&mut tx, &new, pid, body).await?;
     }
     tx.commit().await?;
-    Ok(if moved {
+    Ok(if keep {
         Drafted::Pack(pid)
     } else {
         Drafted::Moved
@@ -384,11 +415,7 @@ async fn draft_scheduled(ctx: &AppContext, run: &Run<'_>) -> Result<Drafted> {
 async fn give_up(ctx: &AppContext, run: &Run<'_>, why: &str) -> Result<()> {
     let mut tx = crate::db::begin(ctx).await?;
     let period = &run.period;
-    let result = format!(
-        "failed {period}: {why}; given up after {} attempts",
-        work_attempts::MAX_ATTEMPTS
-    );
-    if move_on(&mut tx, run, &result).await? {
+    if move_on(&mut tx, run, &gave_up(period, why)).await? {
         AuditModel::record_on(
             tx.conn(),
             run.schedule.pid,

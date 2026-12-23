@@ -480,7 +480,8 @@ async fn remind_in_view(
             Err(error) => {
                 out.failed += 1;
                 tracing::warn!(plan = %c.plan_pid, attempt, %error, "a status-update reminder failed");
-                if !work_attempts::failed(ctx, item, attempt).await? {
+                if work_attempts::failed(ctx, item, attempt).await? == work_attempts::After::GiveUp
+                {
                     let why = error.to_string();
                     settle_reminder(ctx, c, &s, item, who.as_deref(), Some(&why)).await?;
                 }

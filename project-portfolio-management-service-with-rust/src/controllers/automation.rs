@@ -1473,7 +1473,8 @@ pub async fn sweep_due(ctx: &AppContext) -> Result<(usize, usize, bool)> {
             Ok(done) => done,
             Err(error) => {
                 tracing::warn!(action = %row.pid, attempt, %error, "a scheduled action failed");
-                if work_attempts::failed(ctx, item, attempt).await? {
+                if work_attempts::failed(ctx, item, attempt).await? != work_attempts::After::GiveUp
+                {
                     continue;
                 }
                 fire_scheduled(ctx, &row, item, Some(format!("failed: {error}"))).await?

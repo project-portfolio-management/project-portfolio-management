@@ -236,3 +236,111 @@ async fn a_schedule_drafts_an_office_reviews_a_person_issues_and_subscribers_are
     })
     .await;
 }
+
+/// What a run logs.
+#[derive(Clone, Default)]
+struct Log(std::sync::Arc<std::sync::Mutex<Vec<u8>>>);
+
+impl std::io::Write for Log {
+    fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
+        self.0.lock().unwrap().extend_from_slice(bytes);
+        Ok(bytes.len())
+    }
+
+    fn flush(&mut self) -> std::io::Result<()> {
+        Ok(())
+    }
+}
+
+/// AU-138: a draft that takes longer than its claim. A failure of it leaves the claim of the sweeper that took over
+/// alone; and when it was the last attempt, given up on meanwhile, the finished pack is kept: the month has its pack.
+#[tokio::test]
+#[ignore = "requires PostgreSQL (DB_URL); run with `cargo test --test main pack_rhythm:: -- --ignored`"]
+async fn a_draft_that_outlasts_its_claim_is_kept_and_a_late_failure_changes_nothing() {
+    use project_portfolio_management::controllers::pack_rhythm::run_due;
+    use sqlx::Connection;
+    use tracing::instrument::WithSubscriber;
+    axa_test::own_process!();
+    // SAFETY: `own_process!` runs this test alone in its process; nothing has read this variable yet.
+    unsafe { std::env::set_var("DB_MAX_CONNECTIONS", "8") };
+    request::<App, _, _>(|_request, ctx| async move {
+        let db = project_portfolio_management::db::pool(&ctx);
+        let today = project_portfolio_management::tz::deployment_today();
+        sqlx::query(
+            "INSERT INTO director_pack_schedules (pid, audience, day_of_month, next_run_date, enabled)
+             VALUES ($1, 'board', 5, current_date - 1, true)",
+        )
+        .bind(uuid::Uuid::new_v4())
+        .execute(db)
+        .await
+        .unwrap();
+        let mut other = sqlx::PgConnection::connect(&std::env::var("DB_URL").expect("DB_URL"))
+            .await
+            .unwrap();
+        let log = Log::default();
+        let sweeper = || {
+            let (ctx, log) = (ctx.clone(), log.clone());
+            let subscriber = tracing_subscriber::fmt().with_writer(move || log.clone()).finish();
+            tokio::spawn(async move { run_due(&ctx, today).await.unwrap() }.with_subscriber(subscriber))
+        };
+        // The backends that wait for the table the body is computed from, keeper by `keeper` below, oldest first.
+        let waiting = |at_least: usize| async move {
+            let deadline = std::time::Instant::now() + std::time::Duration::from_secs(30);
+            loop {
+                let pids: Vec<i32> = sqlx::query_scalar(
+                    "SELECT a.pid FROM pg_locks l JOIN pg_stat_activity a USING (pid)
+                     WHERE NOT l.granted AND l.relation = 'plan_status_cadences'::regclass ORDER BY a.query_start",
+                )
+                .fetch_all(db)
+                .await
+                .unwrap();
+                if pids.len() >= at_least {
+                    return pids;
+                }
+                assert!(std::time::Instant::now() < deadline, "{at_least} drafts under way");
+            }
+        };
+        let later = "UPDATE work_attempts SET next_attempt_at = now() - interval '1 second'";
+        let lock = "LOCK TABLE plan_status_cadences IN ACCESS EXCLUSIVE MODE";
+
+        // The first sweeper's claim runs out, the second takes over, and then the first one's draft fails.
+        let mut keeper = other.begin().await.unwrap();
+        sqlx::query(lock).execute(&mut *keeper).await.unwrap();
+        let first = sweeper();
+        let backend = waiting(1).await[0];
+        sqlx::query(later).execute(db).await.unwrap();
+        let second = sweeper();
+        waiting(2).await;
+        let claim = "SELECT attempts, next_attempt_at::text FROM work_attempts";
+        let before: (i32, String) = sqlx::query_as(claim).fetch_one(db).await.unwrap();
+        sqlx::query("SELECT pg_cancel_backend($1)").bind(backend).execute(db).await.unwrap();
+        assert_eq!(first.await.unwrap().failed, 1);
+        let after: (i32, String) = sqlx::query_as(claim).fetch_one(db).await.unwrap();
+        assert_eq!((before.0, &before), (2, &after), "the second sweeper's claim is as it was");
+        let said = "SELECT coalesce(last_result, '') FROM director_pack_schedules";
+        let result: String = sqlx::query_scalar(said).fetch_one(db).await.unwrap();
+        assert_eq!(result, "", "the second is still at it");
+        let logged = String::from_utf8(log.0.lock().unwrap().clone()).unwrap();
+        assert!(logged.contains("WARN") && logged.contains("director pack"), "a failed draft is logged: {logged}");
+
+        // The second becomes the last attempt; a third sweeper gives it up while it is still at work.
+        sqlx::query("UPDATE work_attempts SET attempts = 5, next_attempt_at = now() - interval '1 second'")
+            .execute(db)
+            .await
+            .unwrap();
+        assert_eq!(sweeper().await.unwrap().failed, 1);
+        let result: String = sqlx::query_scalar(said).fetch_one(db).await.unwrap();
+        assert!(result.ends_with("given up after 5 attempts"), "{result}");
+        keeper.rollback().await.unwrap();
+        assert_eq!(second.await.unwrap().drafted.len(), 1, "the finished pack is kept");
+        let packs: i64 = sqlx::query_scalar("SELECT count(*) FROM director_packs WHERE origin = 'scheduled'")
+            .fetch_one(db)
+            .await
+            .unwrap();
+        assert_eq!(packs, 1);
+        let result: String = sqlx::query_scalar(said).fetch_one(db).await.unwrap();
+        assert!(result.starts_with("drafted "), "{result}");
+        assert_eq!(run_due(&ctx, today).await.unwrap().drafted.len(), 0, "the schedule is at its next month");
+    })
+    .await;
+}

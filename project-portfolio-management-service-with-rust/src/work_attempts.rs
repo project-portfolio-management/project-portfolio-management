@@ -6,7 +6,8 @@
 //! * The work marks itself done, writes what it makes and calls [`done`] in **one transaction**, so it is done entirely
 //!   or not at all.
 //! * After a failure, [`failed`] sets the next attempt (after 1, 5, 25 and 125 minutes, as a notification's delivery) or
-//!   says that the attempts are used up; the caller then closes the work and records why.
+//!   says that the attempts are used up; the caller then closes the work and records why. A process whose claim ran out
+//!   changes nothing: the number of the attempt marks the claim.
 
 use crate::datetime::{Date, Timestamp};
 use crate::prelude::*;
@@ -88,29 +89,47 @@ pub async fn done(tx: &mut crate::db::Tx, item: Item) -> Result<()> {
     Ok(())
 }
 
-/// Attempt `attempt` of `item` failed: set when to try again. `false` when there is no attempt left, and the caller
-/// closes the work. Rows of work that nobody came back for (a schedule removed meanwhile) go after 30 days.
+/// What comes after an attempt that failed.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum After {
+    /// It will be tried again.
+    Again,
+    /// There is no attempt left: the caller closes the work and records why.
+    GiveUp,
+    /// The claim ran out and another process has the work, or has finished it: the caller records nothing.
+    Taken,
+}
+
+/// Attempt `attempt` of `item` failed: set when to try again, if there is an attempt left and the claim is still this
+/// process's, which it is while nobody has counted another attempt. Rows of work that nobody came back for (a schedule
+/// removed meanwhile) go after 30 days.
 ///
 /// # Errors
 ///
 /// When a statement fails.
-pub async fn failed(ctx: &AppContext, item: Item, attempt: i32) -> Result<bool> {
+pub async fn failed(ctx: &AppContext, item: Item, attempt: i32) -> Result<After> {
     let Some(next) = crate::sinks::next_attempt(Timestamp::now(), attempt) else {
-        return Ok(false);
+        return Ok(After::GiveUp);
     };
-    sqlx::query(
-        "UPDATE work_attempts SET next_attempt_at = $1 WHERE work = $2 AND subject_pid = $3 AND due = $4",
+    let set = sqlx::query(
+        "UPDATE work_attempts SET next_attempt_at = $1
+         WHERE work = $2 AND subject_pid = $3 AND due = $4 AND attempts = $5",
     )
     .bind(next)
     .bind(item.work.name())
     .bind(item.subject)
     .bind(item.due)
+    .bind(attempt)
     .execute(crate::db::pool(ctx))
     .await?;
     sqlx::query("DELETE FROM work_attempts WHERE next_attempt_at < now() - interval '30 days'")
         .execute(crate::db::pool(ctx))
         .await?;
-    Ok(true)
+    Ok(if set.rows_affected() == 1 {
+        After::Again
+    } else {
+        After::Taken
+    })
 }
 
 /// The error for an attempt past the last: the one before it was claimed and never ended.

@@ -514,7 +514,8 @@ a missing component is dropped, the rest renormalize, every gap is
 named in `missing`, and `coverage` reports how much of the weight had
 data behind it. No evidence at all ⇒ `score: null` and band `unscored`,
 which sorts **last** in the ranked queue rather than as a zero. ROI is
-computed **only** when a plan's benefit and budget lines are all in one
+computed **only** when a plan has a benefit in money, has spent something,
+and its benefit and budget lines are all in one
 currency — the family forbids FX conversion, so mixed-currency money is
 reported as no ROI evidence rather than silently summed.
 

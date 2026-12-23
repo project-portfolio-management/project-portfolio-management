@@ -18,6 +18,7 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 22 December
 
+- **Spending with no benefit in money is no evidence of a return (AU-165).** The Smart Score read it as a return of nothing, and ranked such plans down.
 - **A handover works when both people hold the same RACI role (AU-164).** The whole handover failed with `500`. The old row is now removed, with its own audit entry,
   and the preview says so. Not done: the page does not show it yet.
 - **The critical-path answer carries what is stored for a task it cannot place (AU-162, service part).** The page showed empty boxes and saving erased the rest.

@@ -9,6 +9,10 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Fixed — spending without a benefit in money gives no ROI evidence (AU-165) (2026-12-22)
+
+- The Smart Score's `roi` needs a benefit in money, money spent, and one currency; otherwise it is named in `missing`. Scores and ranks of such plans rise.
+
 ### Fixed — a RACI role both people hold no longer stops a handover (AU-164) (2026-12-22)
 
 - The row is removed instead of moved (`raci_already_held` in the audit trail); the preview marks it `already_held`, and the `handover_etag` covers it.

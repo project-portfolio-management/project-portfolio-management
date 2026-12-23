@@ -163,7 +163,9 @@ impl Estate {
             .filter_map(|b| b.currency.as_deref())
             .chain(plan_budgets.iter().map(|b| b.currency.as_str()))
             .collect();
-        let roi = if currencies.len() == 1 && !plan_budgets.is_empty() {
+        // A plan with no benefit in money gives no evidence of a return: not a return of zero (AU-165).
+        let measured = plan_benefits.iter().any(|b| b.currency.is_some());
+        let roi = if currencies.len() == 1 && measured && !plan_budgets.is_empty() {
             let realized: i64 = plan_benefits.iter().map(|b| b.realized_minor).sum();
             // Spend to date is the honest cost basis; a plan that has
             // not spent anything yet has no ROI evidence.

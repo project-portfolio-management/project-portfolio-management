@@ -82,8 +82,8 @@ pub const MAX_RISK_EXPOSURE: i64 = 25;
 /// `None` drops its component rather than scoring it zero.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct ScoreFacts {
-    /// Return on investment in basis points (`realized / cost`), from
-    /// the plan's benefit lines.
+    /// Return on investment in basis points (`(realized - spent) / spent`), from the plan's benefits and budget lines;
+    /// `None` with no benefit in money, nothing spent, or more than one currency.
     pub roi_basis_points: Option<i64>,
     /// Strongest objective-link weight `0..=100`.
     pub objective_weight: Option<i64>,

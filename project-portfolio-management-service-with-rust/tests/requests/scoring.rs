@@ -100,3 +100,48 @@ async fn plans_are_ranked_by_wsjf_and_rice_from_their_estimated_inputs() {
     })
     .await;
 }
+
+/// AU-165: money spent with no benefit in money recorded is no evidence of a return, not a return of nothing.
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (DB_URL); run with `cargo test -- --ignored`"]
+async fn spending_without_a_benefit_in_money_gives_no_roi_evidence() {
+    super::isolate_search_index();
+    request::<App, _, _>(|request, _ctx| async move {
+        let plan: Value = request
+            .post("/api/plans")
+            .json(&json!({ "kind": "Project", "name": "Spending" }))
+            .await
+            .json();
+        let p = plan["pid"].as_str().unwrap().to_string();
+        let line: Value = request
+            .post(&format!("/api/plans/{p}/budget-lines"))
+            .json(&json!({ "category": "opex", "description": "run", "currency": "GBP", "planned_minor": 1000 }))
+            .await
+            .json();
+        request
+            .post(&format!("/api/plans/{p}/budget-lines/{}/actual", line["pid"].as_str().unwrap()))
+            .json(&json!({ "amount_minor": 500 }))
+            .await
+            .assert_status_ok();
+        let missing_roi = || async {
+            let rank: Value = request.get("/api/prioritization").await.json();
+            let rows = rank["plans"].as_array().unwrap();
+            let row = rows.iter().find(|r| r["pid"] == p.as_str()).unwrap();
+            row["missing_evidence"].as_array().unwrap().iter().any(|m| m == "roi")
+        };
+        assert!(missing_roi().await, "no benefit at all");
+        for (body, missing) in [
+            (json!({ "title": "Happier staff", "category": "quality", "target_note": "fewer complaints" }), true),
+            (json!({ "title": "Saving", "category": "cost_saving", "currency": "GBP", "target_minor": 900 }), false),
+        ] {
+            request
+                .post(&format!("/api/plans/{p}/benefits"))
+                .json(&body)
+                .await
+                .assert_status_ok();
+            assert_eq!(missing_roi().await, missing, "{body}");
+        }
+    })
+    .await;
+}

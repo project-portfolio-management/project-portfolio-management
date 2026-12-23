@@ -2258,7 +2258,8 @@ apart, each is placed from its own end on the calendar the work runs on, and the
 Each constraint keeps the meaning its name has in Microsoft Project and in PMI's scheduling terms: the no-earlier kinds move early dates, the no-later kinds
 only late ones, and the two musts pin the work over its links. So a network without a no-later or must constraint or a
 deadline has no negative float, and no free float above total float. Lag and float are counted in the plan's business
-days; both floats are how far the **start** can slip, to a day the assignee works. A must-start-on pin is a `hard_conflict` with a
-link that holds the finish only when the work, on their days, ends too early for it. A critical chain runs over a link when
+days; both floats are how far the **start** can slip, to a day the assignee works. A pin is a `hard_conflict` with
+another limit only when the work, on their days, lands before it: it starts before a limit on the start, or ends before one on the finish. The day
+the pin names is not what is compared (2026-12-23; `cpm::tests::a_pin_that_lands_after_a_later_start_limit_is_no_conflict`). A critical chain runs over a link when
 the link alone puts the successor where it is, so days off between the two tasks do not break it. Checked against a
 day-by-day search on random networks: `cpm::tests::every_placement_agrees_with_a_day_by_day_search`.

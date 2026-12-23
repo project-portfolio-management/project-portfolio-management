@@ -728,8 +728,8 @@ pub fn analyze_with(
                 lower.raise(Limit::on_successor(e, (pes, pef)));
             }
         }
-        // A pin: the start it asks for, and where the work lands.
-        let mut pinned: Option<(i64, (i64, i64))> = None;
+        // Where a pin puts the work.
+        let mut pinned: Option<(i64, i64)> = None;
         if let Some(c) = nodes[i].constraint {
             match c.kind {
                 ConstraintKind::Snet => lower.raise(Limit::Start(w(c.date).unwrap_or(0))),
@@ -737,7 +737,7 @@ pub fn analyze_with(
                     lower.raise(Limit::Finish(finish_at(c.date, d).unwrap_or(0)));
                 }
                 ConstraintKind::Mso => {
-                    pinned = w(c.date).map(|start| (start, place(i).starting(start)));
+                    pinned = w(c.date).map(|start| place(i).starting(start));
                 }
                 // Scheduled backwards on the calendar the work runs on (AU-8); finishing anywhere but on the
                 // pinned day means the pin cannot hold.
@@ -746,16 +746,16 @@ pub fn analyze_with(
                         let (start, _) = place(i).finishing_by(pin);
                         let at = place(i).starting(start.max(0));
                         conflict[i] = at.1 != pin;
-                        (start, at)
+                        at
                     });
                 }
                 ConstraintKind::Snlt | ConstraintKind::Fnlt => {}
             }
         }
-        let (s, f) = if let Some((start, at)) = pinned {
-            // Judged by where the work ends, on the days it runs, not by a count of the plan's.
+        let (s, f) = if let Some(at) = pinned {
+            // Judged by where the work starts and ends, on the days it runs, not by the day the pin names.
             conflict[i] |=
-                lower.start.is_some_and(|l| start < l) || lower.finish.is_some_and(|l| at.1 < l);
+                lower.start.is_some_and(|l| at.0 < l) || lower.finish.is_some_and(|l| at.1 < l);
             at
         } else {
             let Some(at) = place(i).earliest(lower) else {
@@ -2105,6 +2105,41 @@ mod tests {
             Options::default(),
         )
         .unwrap()
+    }
+
+    /// AU-127: a pin conflicts with a limit on its start when the work lands before the limit, not when the day it names does.
+    #[test]
+    fn a_pin_that_lands_after_a_later_start_limit_is_no_conflict() {
+        // Mondays only, 19 October off: pinned to Thursday the 15th, the work lands on Monday the 26th.
+        let cal = mondays(&[d(2026, 10, 19)]);
+        let pinned = |kind: ConstraintKind, date: Date, start: Date| {
+            let n = Node {
+                constraint: Some(Constraint { kind, date }),
+                ..anchored(1, 1, start)
+            };
+            let r = own(n, &cal, &[], &[]);
+            (r.nodes[0].early_start, r.nodes[0].hard_conflict)
+        };
+        let lands = d(2026, 10, 26);
+        let thursday = d(2026, 10, 15);
+        assert_eq!(
+            pinned(ConstraintKind::Mso, thursday, d(2026, 10, 16)),
+            (lands, false)
+        );
+        assert_eq!(pinned(ConstraintKind::Mso, thursday, lands), (lands, false));
+        assert_eq!(
+            pinned(ConstraintKind::Mso, thursday, d(2026, 10, 27)),
+            (lands, true)
+        );
+        // A must-finish-on pin on a day they work: the same limits, judged the same way.
+        assert_eq!(
+            pinned(ConstraintKind::Mfo, lands, d(2026, 10, 20)),
+            (lands, false)
+        );
+        assert_eq!(
+            pinned(ConstraintKind::Mfo, lands, d(2026, 10, 27)),
+            (lands, true)
+        );
     }
 
     fn mondays(holidays: &[Date]) -> [WorkCalendar; 1] {

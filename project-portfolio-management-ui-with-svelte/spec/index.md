@@ -3914,6 +3914,16 @@ text is the name. The rows for a plan's identifiers are numbered. `tests/unit/in
 name; `tests/e2e/a11y.spec.ts` also audits the plan form with an identifier row added. A box drawn by a component of another library is not seen
 by the reading test.
 
+## "Today" is the deployment's day (AU-145)
+
+The service counts days in the deployment's time zone, which an administrator sets, not in UTC. A page that checks or fills in a date by the service's
+day asks for it (`GET /api/settings/today-time-zone`, `src/lib/deployment-day.ts`): the finished quarter of a piece of evidence (`/deescalation`), an
+override's expiry (`/exceptions`), the first month of the capacity commitment form, and the date of a schedule-risk run. The answer is asked for when it
+is needed, not once per visit, so a page left open over midnight is right. When it cannot be read, the day in UTC is used (the service's own default),
+and the service still decides. No component works out the UTC day itself (`tests/unit/deployment-day.test.ts`). A person's own day, week and calendar
+stay in the reader's zone, and so do the limit on an allocation's date and on an assessment's.
+Tests: `tests/e2e/{deescalation,threshold-exceptions,capacity-commitments,scheduling}.spec.ts`, with the clock half an hour before midnight in UTC.
+
 ## The board's trends past the limit (AU-130)
 
 `/board` shows the stored snapshots `GET /api/board/trends` sends. Past its limit the service sends the latest ones and `truncated: true`;

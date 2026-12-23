@@ -10,6 +10,7 @@
 -->
 <script lang="ts">
   import { onMount } from "svelte";
+  import { deploymentToday } from "#lib/deployment-day.js";
   import { errorText } from "#lib/error-text.js";
   import { enumLabel } from "#lib/enum-labels.js";
   import { localeHref, t, tDynamic, tn } from "#lib/i18n.svelte.js";
@@ -58,7 +59,6 @@
   let action = $state<ThresholdAction>("pause");
   let expiry = $state("");
   let sweep = $state<ThresholdSweepRow[] | null>(null);
-  const today = () => new Date().toISOString().slice(0, 10);
 
   async function runSweep() {
     error = null;
@@ -76,9 +76,13 @@
     }
   }
 
-  function decideThreshold(ev: SubmitEvent, e: DeliveryException) {
+  async function decideThreshold(ev: SubmitEvent, e: DeliveryException) {
     ev.preventDefault();
-    const problems = decisionProblems(action, decision, expiry, today());
+    // The service counts an override's days by the deployment's day (AU-145).
+    busy = true;
+    const today = await deploymentToday(ppm);
+    busy = false;
+    const problems = decisionProblems(action, decision, expiry, today);
     if (problems.length > 0) {
       error = t(problems[0]!, { min: REASON_MIN, days: OVERRIDE_MAX_DAYS });
       notice = "";

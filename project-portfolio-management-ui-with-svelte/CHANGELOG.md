@@ -146,6 +146,14 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 - A test reads every component and refuses a box without a name. The accessibility audit also runs with an identifier row added.
 - Not done: these names are not shown on the page once something is typed. Not tried with a screen reader. Six texts are machine-written in the other languages.
 
+### Fixed — four pages count days where the deployment is, not in UTC (AU-145, first part, 2026-12-23)
+
+- The evidence form of the de-escalation tracker, a threshold override's expiry, the capacity commitment form's first month and the date of a schedule-risk run used the UTC date.
+  They now ask the service for its day. Near midnight the old date refused evidence for a quarter that had finished, and let an override through that the service then refused.
+- A test refuses the UTC date worked out by hand in a component.
+- Not done: the ledger's allocation date and a confidence assessment's date are still checked by the reader's own day before they are sent; the service decides by the deployment's.
+  Not tried against a real service.
+
 ## [0.3.1] - 2026-12-20
 
 ### Changed — release metadata and dependency pins (2026-12-20)

@@ -11,6 +11,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import type { DataGridCellContext, DataGridColumn } from "@lilydesignsystem/svelte-data-grid";
+  import { deploymentToday } from "#lib/deployment-day.js";
   import DataTable from "#lib/components/DataTable.svelte";
   import KpiQuarterTable from "#lib/components/KpiQuarterTable.svelte";
   import { errorText } from "#lib/error-text.js";
@@ -39,7 +40,6 @@
   } from "#lib/deescalation-view.js";
 
   const ppm = PpmClient.withFetch();
-  const today = () => new Date().toISOString().slice(0, 10);
 
   let tracker = $state<DeescalationTracker | null>(null);
   let loadError = $state<string | null>(null);
@@ -187,10 +187,12 @@
       evError = t("p.deescalation.problem_criterion_choose");
       return;
     }
-    const r = evidenceBody(
-      { quarter: evQuarter, met: evMet === "" ? null : evMet === "met", note: evNote, link: evLink },
-      today(),
-    );
+    const typed = { quarter: evQuarter, met: evMet === "" ? null : evMet === "met", note: evNote, link: evLink };
+    // Which quarter has finished is the service's question, by the deployment's day (AU-145).
+    busy = true;
+    const today = await deploymentToday(ppm);
+    busy = false;
+    const r = evidenceBody(typed, today);
     if ("problem" in r) {
       evError = t(r.problem, { min: NOTE_MIN, max: LINK_MAX });
       return;

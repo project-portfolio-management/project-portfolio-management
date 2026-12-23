@@ -1148,3 +1148,16 @@ test("the governance page with its new input forms open passes axe", async ({
   await expect(page.getByLabel("Probability (%)")).toBeVisible();
   await audit(page);
 });
+
+// AU-145: the day of the run is the deployment's, not the one in UTC.
+test("schedule risk: the run is dated by the deployment's day", async ({
+  page,
+}) => {
+  await page.clock.setFixedTime(new Date("2026-12-31T23:30:00Z"));
+  await stub(page, {
+    [`GET /api/plans/${PLAN}/schedule-risk`]: RISK,
+    "GET /api/settings/today-time-zone": { today: "2027-01-01" },
+  });
+  await page.goto(`/en-001/plans/${PLAN}/schedule-risk`);
+  await expect(page.getByText(/Run on 1 Jan 2027/)).toBeVisible();
+});

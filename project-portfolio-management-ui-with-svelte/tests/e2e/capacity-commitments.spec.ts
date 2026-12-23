@@ -343,3 +343,18 @@ for (const colorScheme of ["light", "dark"] as const) {
     await audit(page);
   });
 }
+
+// AU-145: "this month" is the deployment's, not the one in UTC.
+test("the form starts at this month where the deployment is", async ({
+  page,
+}) => {
+  await page.clock.setFixedTime(new Date("2026-12-31T23:30:00Z"));
+  await stub(page, (body) => saved(body), []);
+  await page.route("**/api/settings/today-time-zone", (r) =>
+    r.fulfill({ json: { today: "2027-01-01" } }),
+  );
+  await page.goto("/en-001/capacity-commitments");
+  await expect(page.getByLabel("Month", { exact: true })).toHaveValue(
+    "2027-01",
+  );
+});

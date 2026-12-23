@@ -242,3 +242,31 @@ test("the threshold decision reads in Welsh and passes axe", async ({
     ),
   ).toEqual([]);
 });
+
+// AU-145: an override's days are counted from the deployment's day, not from the day in UTC.
+test("an override until the day it already is where the deployment is, is refused before it is sent", async ({
+  page,
+}) => {
+  await page.clock.setFixedTime(new Date("2026-12-31T23:30:00Z"));
+  const sent = await stub(page);
+  await page.route("**/api/settings/today-time-zone", (r) =>
+    r.fulfill({ json: { today: "2027-01-01" } }),
+  );
+  await page.goto("/en-001/exceptions");
+  await settle(page);
+  await page
+    .getByRole("button", { name: "Record the decision: Website replatform" })
+    .click();
+  await page
+    .getByRole("combobox", { name: /^Decision/ })
+    .selectOption("override");
+  await page
+    .getByLabel("Reason (at least 10 characters)")
+    .fill("Board accepted the overrun for Q1");
+  await page.getByLabel(/Override until/).fill("2027-01-01");
+  await page
+    .getByRole("button", { name: "Record the decision", exact: true })
+    .click();
+  await expect(page.getByRole("alert")).toBeVisible();
+  expect(sent).toEqual([]);
+});

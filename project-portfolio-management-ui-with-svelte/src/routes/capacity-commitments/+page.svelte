@@ -10,6 +10,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { page } from "$app/state";
+  import { deploymentToday } from "#lib/deployment-day.js";
   import { ApiError } from "#lib/api/client.js";
   import { PpmClient, type SkillPool } from "#lib/api/ppm.js";
   import { keepPlan, PlanRepository, type PlanList } from "#lib/api/plans.js";
@@ -35,12 +36,11 @@
   let commitments = $state<CapacityCommitment[] | null>(null);
   let loadError = $state<string | null>(null);
 
-  const thisMonth = new Date().toISOString().slice(0, 7);
   let pool = $state("");
   let plan = $state(page.url.searchParams.get("plan") ?? "");
   let organization = $state("");
   let kind = $state("demand");
-  let month = $state(thisMonth);
+  let month = $state("");
   let committed = $state("");
   let delivered = $state("");
   let note = $state("");
@@ -89,7 +89,15 @@
     }
     await loadSends();
   }
-  onMount(() => void load());
+  /** The form starts at this month by the deployment's day (AU-145), unless a month is already chosen. */
+  async function startMonth() {
+    const today = await deploymentToday(ppm);
+    month ||= today.slice(0, 7);
+  }
+  onMount(() => {
+    void startMonth();
+    void load();
+  });
 
   function refusal(err: unknown): string {
     if (err instanceof ApiError && err.status === 404) return t("p.commitments.not_found");

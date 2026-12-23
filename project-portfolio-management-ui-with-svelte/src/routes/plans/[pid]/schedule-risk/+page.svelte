@@ -7,6 +7,7 @@
   fallback band; a risk that could not be used is named with the reason.
 -->
 <script lang="ts">
+  import { deploymentToday } from "#lib/deployment-day.js";
   import { rowOf } from "#lib/row-of.js";
   import { resource } from "#lib/resource.svelte.js";
   import DataTable from "#lib/components/DataTable.svelte";
@@ -35,8 +36,11 @@
   let distribution = $state<"triangular" | "pert">("triangular");
   let band = $state<NumberBox>(20);
   const loaded = resource<{ run: ScheduleRisk; ranOn: string }>(async () => {
-    const run = await ppm.scheduleRisk(pid, { iterations: numberOrLeftOut(iterations), seed: numberOrLeftOut(seed), distribution, fallbackBandPercent: numberOrLeftOut(band) });
-    return { run, ranOn: new Date().toISOString().slice(0, 10) };
+    const [run, ranOn] = await Promise.all([
+      ppm.scheduleRisk(pid, { iterations: numberOrLeftOut(iterations), seed: numberOrLeftOut(seed), distribution, fallbackBandPercent: numberOrLeftOut(band) }),
+      deploymentToday(ppm),
+    ]);
+    return { run, ranOn };
   }, "p.plans.pid.schedule_risk.could_not_run_the_simulation");
   const run = $derived(loaded.data?.run ?? null);
   const ranOn = $derived(loaded.data?.ranOn ?? "");

@@ -619,3 +619,30 @@ test("the page reads in Welsh and passes axe with its forms open", async ({
     ),
   ).toEqual([]);
 });
+
+// AU-145: which quarter has finished is told by the deployment's day, not by the day in UTC.
+test("evidence for a quarter that has finished where the deployment is, is sent", async ({
+  page,
+}) => {
+  const [year, q] = QB.split("-Q").map(Number) as [number, number];
+  const next = new Date(Date.UTC(year, q * 3, 1));
+  await page.clock.setFixedTime(new Date(next.getTime() - 30 * 60_000));
+  const sent = await stub(page);
+  await page.route("**/api/settings/today-time-zone", (r) =>
+    r.fulfill({ json: { today: next.toISOString().slice(0, 10) } }),
+  );
+  await page.goto("/en-001/deescalation");
+  await settle(page);
+  const region = page.getByRole("region", { name: "Criteria for coming down" });
+  await expect(region.getByLabel("Finished quarter")).toHaveValue(QB);
+  await region.getByRole("radio", { name: "Met", exact: true }).check();
+  await region.getByLabel("Note (at least 5 characters)").fill("Audit signed");
+  await region.getByRole("button", { name: "Record the evidence" }).click();
+  await expect
+    .poll(() => sent.at(-1))
+    .toEqual({
+      method: "PUT",
+      path: "/api/deescalation/criteria/c1/evidence",
+      body: { quarter: QB, met: true, note: "Audit signed" },
+    });
+});

@@ -2068,6 +2068,17 @@ export class PpmClient {
     const qs = q.toString();
     return this.http.get(`/api/resource-plan${qs ? `?${qs}` : ""}`);
   }
+  /** The time zone that defines the deployment's "today", and the date it gives now. Any caller may read it. */
+  todayTimeZone(): Promise<{
+    time_zone: string;
+    source: "admin" | "default";
+    updated_by: string | null;
+    updated_at: string | null;
+    now_utc: string;
+    today: string;
+  }> {
+    return this.http.get("/api/settings/today-time-zone");
+  }
   scheduleRisk(
     pid: string,
     opts: {

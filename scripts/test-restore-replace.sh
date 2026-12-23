@@ -55,6 +55,12 @@ state > "$work/old"
 DB_URL="$url" "$HERE/backup.sh" -o "$work/backups" > "$work/log" 2>&1 || fail "the backup failed"
 backup="$(tail -1 "$work/log")"
 
+# The same dump, cut short within the rows. Made with --file: into standard output, pg_dump on Linux repeats its table of contents at the end,
+# and a cut there loses nothing.
+pg_dump --format=custom --no-owner --no-privileges --dbname="$url" --file="$work/whole.dump"
+head -c $(($(wc -c < "$work/whole.dump") - 200)) "$work/whole.dump" > "$work/short.dump"
+if pg_restore --file=/dev/null "$work/short.dump" 2> /dev/null; then fail "the dump cut short can still be read: this test shows nothing"; fi
+
 # The newer release: tables that refer to old ones and that old ones refer to, a changed function, a new type, a new row.
 upgrade() {
   sql "create type mood as enum ('good');
@@ -81,8 +87,7 @@ state | cmp -s - "$work/new" || fail "a refused restore changed the database"
 
 # A dump that ends half way, with checksums that agree: rolled back.
 cp -R "$backup" "$work/short"
-size=$(wc -c < "$backup/db.dump")
-dd if="$backup/db.dump" of="$work/short/db.dump" bs=1 count=$((size - 200)) 2>/dev/null
+cp "$work/short.dump" "$work/short/db.dump"
 ( cd "$work/short" && if command -v sha256sum >/dev/null 2>&1; then sha256sum db.dump MANIFEST; else shasum -a 256 db.dump MANIFEST; fi > SHA256SUMS )
 if "$HERE/restore.sh" "$work/short" "$url" -f > "$work/log" 2>&1; then fail "a dump cut short was restored"; fi
 grep -q 'the database is as it was' "$work/log" || fail "the failure did not say what became of the database"

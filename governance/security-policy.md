@@ -488,7 +488,7 @@ them true)
 
 **Release**
 
-1. `release.yml` now verifies a completed passing `ci.yml` run for the tagged commit via `scripts/check-release-ci.py` (PR-1; its tests, `scripts/test-check-release-ci.py`, run in CI's `pins` job, the pre-push gate and `make test-release-gate`), though `main` itself still has no branch protection ruleset requiring `ci-ok`.
+1. `release.yml` now verifies a completed passing push run of `ci.yml` on `main` for the tagged commit (a run started by hand does not count: if the push run is lost, run it again) via `scripts/check-release-ci.py` (PR-1; its tests, `scripts/test-check-release-ci.py`, run in CI's `pins` job, the pre-push gate and `make test-release-gate`), though `main` itself still has no branch protection ruleset requiring `ci-ok`.
 2. Only the service image is published; the UI image is not a release artifact, so it has no provenance attestation.
 3. No cosign or maintainer-key signature on the image beyond the GitHub attestation; the SBOMs on the release are not
    themselves attested.

@@ -114,9 +114,9 @@ How to read it:
   appears to be the chrono-compatible API kept for completeness (methods no caller uses yet, such as `Weekday`'s
   `succ` and `pred`), and the crate's own unit tests cover less than the service's tests do.
 - A line counts once it runs; it says nothing about whether a test checks its result. Mutation testing
-  ([`BENCHMARKS.md`](BENCHMARKS.md#mutation-testing-measured-2026-11-17)) is the measure of that. The domain
-  crate has it since 12 December 2026 (changed lines in CI, every mutant weekly); the controllers do not, as their tests need
-  PostgreSQL.
+  ([`BENCHMARKS.md`](BENCHMARKS.md#mutation-testing-measured-2026-11-17)) is the measure of that. The changed
+  lines of the domain crate have it in CI since 12 December 2026, and part of the crate was run then; the weekly run of every
+  mutant is set up and had not run yet on 23 December. The controllers do not have it, as their tests need PostgreSQL.
 
 ## Where tests are most needed
 

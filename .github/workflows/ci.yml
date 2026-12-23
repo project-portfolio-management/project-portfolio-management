@@ -139,7 +139,7 @@ jobs:
           # The image restarts its server once after initialising, so wait for the second "ready".
           until [ "$(docker logs plcheck 2>&1 | grep -c 'ready to accept connections')" -ge 2 ]; do sleep 1; done
           docker exec plcheck psql -U postgres -c 'create database ppm'
-          DB_URL="$CHECK_DB_URL" cargo run --quiet -- db migrate
+          DB_URL="$CHECK_DB_URL" cargo run --locked --quiet -- db migrate
           ../scripts/check-plpgsql.sh "$CHECK_DB_URL" --self-test
           ../scripts/check-plpgsql.sh "$CHECK_DB_URL"
       - name: Stop the check database
@@ -388,12 +388,17 @@ jobs:
           cargo mutants --in-diff "$RUNNER_TEMP/changes.diff" --no-shuffle
 
   mutants-domain:
-    name: Domain crate mutation test of the changed lines (cargo-mutants)
+    name: Domain crate mutation test of the changed lines (cargo-mutants, ${{ matrix.shard }} of 0-5)
     # OA-7. As `mutants`, for the service's pure rules (the `project-portfolio-management-domain` crate, tested by its
     # own library tests, which need no database). The controllers are not mutated: their tests need PostgreSQL. Equivalent
     # mutants go in the service's .cargo/mutants.toml, each with its reason. The full run is weekly, in mutants.yml.
+    # Six shards: a base may lie many pushes back (AU-155), and one mutant takes ten to twenty seconds.
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5]
     permissions:
       contents: read
       actions: read # which commit passed last (scripts/mutation-base.py)
@@ -421,9 +426,12 @@ jobs:
           git diff --relative "$base"...HEAD -- domain > "$RUNNER_TEMP/changes.diff"
           wc -l < "$RUNNER_TEMP/changes.diff"
       - name: Mutate the changed lines
+        env:
+          SHARD: ${{ matrix.shard }}
         run: |
           if [ ! -s "$RUNNER_TEMP/changes.diff" ]; then echo "No domain change; nothing to mutate."; exit 0; fi
-          cargo mutants --package project-portfolio-management-domain --in-diff "$RUNNER_TEMP/changes.diff" --no-shuffle
+          cargo mutants --package project-portfolio-management-domain --in-diff "$RUNNER_TEMP/changes.diff" \
+            --shard "$SHARD/6" --sharding round-robin --no-shuffle
 
   deny:
     name: cargo deny (advisories, licenses, bans, sources)
@@ -629,7 +637,8 @@ jobs:
           python3 scripts/mutation-base.py --self-test
       - name: Every scripts/test-* runs in a workflow (AU-155)
         run: |
-          for t in scripts/test-*; do grep -qF "$t" .github/workflows/*.yml || { echo "$t runs in no workflow"; bad=1; }; done
+          grep -hvE '^[[:space:]]*#' .github/workflows/*.yml > "$RUNNER_TEMP/steps"
+          for t in scripts/test-*; do grep -qF "$t" "$RUNNER_TEMP/steps" || { echo "$t runs in no workflow"; bad=1; }; done
           test -z "${bad:-}"
       - name: The alert rules load and their unit tests pass
         run: |

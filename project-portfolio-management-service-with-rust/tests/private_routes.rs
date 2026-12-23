@@ -707,6 +707,15 @@ async fn sprints_and_calendars_keep_a_private_plan_out() {
             .json(&ceremony)
             .await
             .assert_status_ok();
+        // A sprint with no tasks has nothing to commit (AU-178).
+        let planned: Value = with!(
+            request.post(&format!("/api/plans/{plan}/tasks")),
+            who.member
+        )
+        .json(&json!({ "title": "Planned", "sprint_pid": sprint }))
+        .await
+        .json();
+        assert_eq!(planned["sprint_pid"], json!(sprint), "{planned}");
         with!(request.post(&commit), who.member)
             .json(&json!({}))
             .await

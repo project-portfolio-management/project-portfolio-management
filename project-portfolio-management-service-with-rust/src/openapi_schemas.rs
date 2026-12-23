@@ -337,6 +337,7 @@ pub fn schemas() -> Value {
             "supply_fte": { "type": "number", "nullable": true }, "own_supply_fte": { "type": "number", "nullable": true },
             "partner_supply_committed_fte": { "type": "number", "nullable": true },
             "partner_supply_delivered_fte": { "type": "number", "nullable": true },
+            "partner_supply_unreported_fte": { "type": "number", "nullable": true },
             "gap_fte": { "type": "number", "nullable": true }, "partner_delivery_short": boolean(), "partners": int(),
             "by_organization": list(any_object()) })),
         "CapacityHeatmap": obj(&["months", "pools", "table"], json!({

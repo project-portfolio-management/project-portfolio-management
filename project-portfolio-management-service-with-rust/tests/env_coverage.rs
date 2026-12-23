@@ -777,3 +777,26 @@ async fn cursor_fallback_and_otlp_env_paths() {
         project_portfolio_management::scheduled_jobs::run_enabled(&ctx).await;
     }
 }
+
+/// AU-178: `on` switches the scheduled retention on, as it does every other on/off setting. It stayed a dry run.
+#[tokio::test]
+#[ignore = "requires PostgreSQL (DB_URL); run with `cargo test -- --ignored`"]
+async fn scheduled_retention_is_switched_on_by_the_word_on() {
+    use project_portfolio_management::scheduled_jobs::{Job, RETENTION_APPLY_ENV, run_job};
+    axa_test::own_process!();
+    // SAFETY: `own_process!()` runs this test alone in its process.
+    unsafe {
+        std::env::set_var(RETENTION_APPLY_ENV, "on");
+        std::env::set_var("PROJECT_PORTFOLIO_MANAGEMENT_SEARCH_BOOT_REINDEX", "0");
+    }
+    request::<App, _, _>(|_request, ctx| async move {
+        sqlx::raw_sql("DELETE FROM scheduled_job_runs WHERE job = 'retention_purge'")
+            .execute(project_portfolio_management::db::pool(&ctx))
+            .await
+            .unwrap();
+        let now = project_portfolio_management::datetime::Timestamp::now();
+        let ran = run_job(&ctx, Job::RetentionPurge, now).await.unwrap();
+        assert!(format!("{ran:?}").contains("applied"), "{ran:?}");
+    })
+    .await;
+}

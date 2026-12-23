@@ -2239,7 +2239,7 @@ default; any other value that is not one of its words stops start-up and names t
 | `CCPM_ESTIMATE_RULE` | `explicit_only` or `half_of_safe`, exactly | `explicit_only` |
 | `REGISTER_REQUIRED` | `on`, `1`, `true`, `yes` (on) or `off`, `0`, `false`, `no` (off), any case | off |
 | `WIP_LIMITS` | a JSON object of task status to a whole-number cap of at least 1, for example `{"in_progress": 3}`; an unknown status is refused | no caps |
-| `EVENT_RELAY`, `HEATMAP_SHOW_PARTNERS`, `PUBLIC_ROADMAPS`, `PUBLIC_ROADMAPS_REVIEWED_ONLY`, `PUBLIC_ROADMAPS_NOINDEX` | the on/off words of `REGISTER_REQUIRED` | off |
+| `EVENT_RELAY`, `HEATMAP_SHOW_PARTNERS`, `PUBLIC_ROADMAPS`, `PUBLIC_ROADMAPS_REVIEWED_ONLY`, `PUBLIC_ROADMAPS_NOINDEX`, `SCHEDULED_RETENTION_APPLY` | the on/off words of `REGISTER_REQUIRED` | off |
 | `EVM_AC_SOURCE` | `budget_lines`, `labour` or `both`; with the last two a director pack shows everyone who may read it the summed labour cost of each programme, and keeps it | `budget_lines` |
 | `SCHEDULE_HEALTH_THRESHOLDS` | a JSON object whose fields, if present, are whole numbers inside their ranges | the preset |
 | `DEFAULT_MODULES` | `all`, or a comma-separated list of known module names | every module |
@@ -2247,7 +2247,7 @@ default; any other value that is not one of its words stops start-up and names t
 
 The ranges are the implementer's, chosen wide so no working deployment is refused (RCA-DECL-3: they need the
 maintainers' review). A value that used to be accepted and is now refused: `BULK_TTL_HOURS=0` (was raised to 1),
-`SCHEDULER_MINUTES=hourly` (was "off, with a warning"), and anything above a maximum; likewise `MINUTES_PER_DAY=0` or `1441` (was the default 480), `WIP_LIMIT=0` or `abc` (was "no limit", with a flag), `MIN_GROUP_PEOPLE=1` (was 5) and a `SUPPRESSION_FLOOR_MINUTES` outside its range (was 2 400). A word setting that used to be replaced and is now refused: `REGISTER_REQUIRED=maybe` (was off), `CCPM_ESTIMATE_RULE=Half_Of_Safe` (was `explicit_only`, flagged), a `DEFAULT_WORKING_WEEK` that is not a valid mask (was `1111100`). `WIP_LIMITS=in_progress=3` or a cap of 0 or an unknown status (was "no limits", silently). Also now refused: `EVM_AC_SOURCE=ledger` (was `budget_lines`), a `SCHEDULE_HEALTH_THRESHOLDS` that is not valid (was the whole preset, flagged on the page), an unknown name in `DEFAULT_MODULES` (was every module) and an `ERASURE_POLICY` that is neither word (it already failed on first use; now at start). Five on/off flags that read a typo as off are checked too (`EVENT_RELAY=enabled` was off). `REQUIRE_AUTH` is left as it is: it reads any unrecognised word as on, by design, and is documented so. `RETENTION_*` already refuses a bad period. Not audited: whether any other environment variable the service reads (outside this list) still falls back on an invalid value. Tests:
+`SCHEDULER_MINUTES=hourly` (was "off, with a warning"), and anything above a maximum; likewise `MINUTES_PER_DAY=0` or `1441` (was the default 480), `WIP_LIMIT=0` or `abc` (was "no limit", with a flag), `MIN_GROUP_PEOPLE=1` (was 5) and a `SUPPRESSION_FLOOR_MINUTES` outside its range (was 2 400). A word setting that used to be replaced and is now refused: `REGISTER_REQUIRED=maybe` (was off), `CCPM_ESTIMATE_RULE=Half_Of_Safe` (was `explicit_only`, flagged), a `DEFAULT_WORKING_WEEK` that is not a valid mask (was `1111100`). `WIP_LIMITS=in_progress=3` or a cap of 0 or an unknown status (was "no limits", silently). Also now refused: `EVM_AC_SOURCE=ledger` (was `budget_lines`), a `SCHEDULE_HEALTH_THRESHOLDS` that is not valid (was the whole preset, flagged on the page), an unknown name in `DEFAULT_MODULES` (was every module) and an `ERASURE_POLICY` that is neither word (it already failed on first use; now at start). Six on/off flags that read a typo as off are checked too (`EVENT_RELAY=enabled` was off). `REQUIRE_AUTH` is left as it is: it reads any unrecognised word as on, by design, and is documented so. `RETENTION_*` already refuses a bad period. Not audited: whether any other environment variable the service reads (outside this list) still falls back on an invalid value. Tests:
 `an_invalid_setting_is_refused_by_name_and_an_absent_one_is_not` (`settings`).
 
 **The simulations' generator (RCA-EXC-3).** `schedule_risk::Rng`, shared by the schedule, cost and joint risk simulations, is
@@ -2360,6 +2360,10 @@ reason and `crossed` null; the others are still checked, and the scheduled job s
   deployment, a finished milestone and an external ask, and the cut-off of a director pack. The first month of the capacity heatmap and the
   current month of the confidence history and the portfolio map are that zone's too. A scheduled pack is cut off at the last second of its month
   there. A census in `domain/src/tz.rs` refuses `.date_naive()` in the controllers.
+- **A partner that has not reported is not short.** `partner_delivery_short` in the capacity heatmap compares what was delivered with what was
+  committed where a delivery is recorded. `partner_supply_unreported_fte` is the rest of what partners committed; null with no partner supply.
+- **The weak `ETag` of a view leaves out its own `as_of`** (`controllers::etag_of`), so a page that did not change is answered `304`.
+- **A reaction is a repeat only when it is there already.** Any other failure to store it is an error.
 
 ## Schedule dates: the project finish (AU-7, 2026-12-05)
 

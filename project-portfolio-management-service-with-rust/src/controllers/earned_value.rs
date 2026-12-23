@@ -102,15 +102,16 @@ async fn baselines_of(ctx: &AppContext, plan: Uuid) -> Result<Vec<budget_baselin
     )
 }
 
-/// Builds earned-value inputs for every live task of a plan: points, workflow-derived state (done, started, or todo), and any per-task method and manual percent (converted to basis points).
+/// Builds earned-value inputs for every live task of a plan but its hammocks, which are spans over other tasks and no work of their own (AU-178): points, workflow-derived state (done, started, or todo), and any per-task method and manual percent (converted to basis points).
 async fn task_inputs(ctx: &AppContext, plan: Uuid) -> Result<Vec<TaskInput>> {
     let workflow = super::workflow::in_force(ctx, plan, "task").await?;
     Ok(sqlx::query_as::<_, TaskRow>(
         "SELECT pid, points, status, percent_method, percent_manual FROM tasks
-         WHERE plan_pid = $1 AND deleted_at IS NULL
+         WHERE plan_pid = $1 AND deleted_at IS NULL AND is_hammock = $2
          ORDER BY id",
     )
     .bind(plan)
+    .bind(false)
     .fetch_all(crate::db::pool(ctx))
     .await?
     .into_iter()
@@ -535,6 +536,8 @@ struct Override {
     percent_manual: Option<i32>,
     /// Why, with a manual percent.
     percent_note: Option<String>,
+    /// Whether it is a span over other tasks.
+    is_hammock: bool,
 }
 
 /// `PUT /api/plans/{pid}/tasks/{t_pid}/percent-complete` — count this task another way.
@@ -548,7 +551,7 @@ async fn put_percent(
     let plan = super::governance::find_item(&ctx, &pid).await?;
     let t_pid = super::parse_pid(&t_pid)?;
     let task: Override = sqlx::query_as(
-        "SELECT id, pid, percent_method, percent_manual, percent_note FROM tasks
+        "SELECT id, pid, percent_method, percent_manual, percent_note, is_hammock FROM tasks
          WHERE pid = $1 AND plan_pid = $2 AND deleted_at IS NULL
          LIMIT 1",
     )
@@ -564,6 +567,11 @@ async fn put_percent(
                 unprocessable("method must be zero_hundred, fifty_fifty or manual")
             })?),
         };
+    if task.is_hammock && method.is_some() {
+        return Err(unprocessable(
+            "a hammock is a span over the tasks it links to: it has no percent complete of its own",
+        ));
+    }
     let (manual, note) = if method == Some(Method::Manual) {
         let percent = b
             .percent
@@ -592,7 +600,7 @@ async fn put_percent(
     let row: Override = sqlx::query_as(
         "UPDATE tasks SET percent_method = $1, percent_manual = $2, percent_note = $3
          WHERE id = $4
-         RETURNING id, pid, percent_method, percent_manual, percent_note",
+         RETURNING id, pid, percent_method, percent_manual, percent_note, is_hammock",
     )
     .bind(&b.method)
     .bind(manual)

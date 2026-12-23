@@ -222,6 +222,16 @@ async fn the_heatmap_keeps_its_promises() {
         let e2 = cell(&v2, "Engineering", &month);
         assert_eq!((e2["own_supply_fte"].as_f64(), e2["partner_supply_committed_fte"].as_f64(), e2["supply_fte"].as_f64()), (Some(1.0), Some(1.5), Some(2.5)), "own and partner apart, then combined: {e2}");
         assert_eq!((e2["word"].as_str(), e2["partner_delivery_short"].as_bool(), e2["partners"].as_i64()), (Some("enough"), Some(true), Some(1)), "{e2}");
+        // AU-178: a partner that has not reported is not short, beside one that delivered all of theirs.
+        for (org, committed, delivered) in [("Acme Ltd", 1.5, Some(1.5)), ("Later Ltd", 1.0, None)] {
+            commit(json!({ "pool_pid": eng, "plan_pid": prog, "organization": org, "kind": "supply", "month": month, "committed_fte": committed, "delivered_fte": delivered })).await;
+        }
+        let (_, v3) = get(format!("?from={month}&months=1")).await;
+        let e3 = cell(&v3, "Engineering", &month);
+        assert_eq!((e3["partner_delivery_short"].as_bool(), e3["partner_supply_unreported_fte"].as_f64(), e3["partner_supply_committed_fte"].as_f64()), (Some(false), Some(1.0), Some(2.5)), "{e3}");
+        for (org, committed, delivered) in [("Acme Ltd", 1.5, 1.0), ("Later Ltd", 0.0, 0.0)] {
+            commit(json!({ "pool_pid": eng, "plan_pid": prog, "organization": org, "kind": "supply", "month": month, "committed_fte": committed, "delivered_fte": delivered })).await;
+        }
         assert!(e2["by_organization"].is_null() && !v2.to_string().contains("Acme"), "partner names are hidden by default");
         let d2 = cell(&v2, "Design", &month);
         assert_eq!((d2["partner_demand_fte"].as_f64(), d2["demand_fte"].as_f64(), d2["word"].as_str()), (Some(0.5), Some(1.5), Some("shortfall")));

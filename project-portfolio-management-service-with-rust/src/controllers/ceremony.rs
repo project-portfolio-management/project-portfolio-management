@@ -189,6 +189,12 @@ async fn commit_sprint(
             .bind(sprint.pid)
             .fetch_all(crate::db::pool(&ctx))
             .await?;
+    // The rows are the record: with none the sprint would not be committed, whatever the answer said (AU-178).
+    if current.is_empty() {
+        return Err(unprocessable(
+            "this sprint has no tasks: there is nothing to commit",
+        ));
+    }
     let mut tx = crate::db::begin(&ctx).await?;
     for task_pid in &current {
         sqlx::query(

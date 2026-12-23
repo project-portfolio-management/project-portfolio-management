@@ -973,6 +973,7 @@ pub(crate) async fn heatmap(
             ("supply", Some(org)) => {
                 *c.inputs.partner_committed.get_or_insert(0) += committed;
                 if let Some(d) = delivered {
+                    *c.inputs.partner_reported.get_or_insert(0) += committed;
                     *c.inputs.partner_delivered.get_or_insert(0) += d;
                 }
                 c.partners.insert(org.to_lowercase());
@@ -1023,6 +1024,7 @@ pub(crate) async fn heatmap(
                 "supply_fte": v.supply.map(fte), "own_supply_fte": i.own_supply.map(fte),
                 "partner_supply_committed_fte": i.partner_committed.map(fte),
                 "partner_supply_delivered_fte": i.partner_delivered.map(fte),
+                "partner_supply_unreported_fte": i.partner_committed.map(|c| fte(c - i.partner_reported.unwrap_or(0))),
                 "gap_fte": v.gap.map(fte), "partner_delivery_short": v.partner_delivery_short,
                 "partners": cell.partners.len(),
                 "supply_source": if reading.is_some() { "wpm" } else { "here" },

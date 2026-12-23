@@ -32,6 +32,8 @@ pub struct Inputs {
     pub own_supply: Option<i64>,
     /// What partners have committed; none when nobody has.
     pub partner_committed: Option<i64>,
+    /// The part of it whose delivery is recorded; none when nobody has reported.
+    pub partner_reported: Option<i64>,
     /// What partners have delivered, where recorded.
     pub partner_delivered: Option<i64>,
     /// Some of the pool's own people have days in the cell with no availability declared (CF-7).
@@ -52,7 +54,7 @@ pub struct Verdict {
     /// None when no supply is recorded: that is not zero.
     pub supply: Option<i64>,
     pub gap: Option<i64>,
-    /// Partners delivered less than they committed.
+    /// Partners delivered less than they committed, of what they have reported (AU-178).
     pub partner_delivery_short: bool,
 }
 
@@ -70,7 +72,7 @@ pub fn verdict(i: &Inputs) -> Option<Verdict> {
                 .checked_add(i.partner_committed.unwrap_or(0))?,
         )
     };
-    let short = matches!((i.partner_committed, i.partner_delivered), (Some(c), Some(d)) if d < c);
+    let short = matches!((i.partner_reported, i.partner_delivered), (Some(c), Some(d)) if d < c);
     if i.own_supply_undeclared && demand > 0 {
         return Some(Verdict {
             state: "supply_undeclared",
@@ -118,6 +120,7 @@ pub fn linked_verdict(i: &Inputs, peer_supply: Option<i64>) -> Option<Verdict> {
         partner_demand: i.partner_demand,
         own_supply: peer_supply,
         partner_committed: None,
+        partner_reported: None,
         partner_delivered: None,
         own_supply_undeclared: false,
     };
@@ -179,6 +182,7 @@ mod tests {
             partner_demand: pd,
             own_supply: os,
             partner_committed: pc,
+            partner_reported: pdl.and(pc),
             partner_delivered: pdl,
             own_supply_undeclared: false,
         }
@@ -281,6 +285,12 @@ mod tests {
             !verdict(&i(1000, 0, Some(1000), Some(700), None)).partner_delivery_short,
             "not recorded is not short"
         );
+        // AU-178: 500 of 500 delivered by one partner, and 200 of another that has not reported.
+        let mut some = i(1000, 0, Some(1000), Some(700), Some(500));
+        some.partner_reported = Some(500);
+        assert!(!verdict(&some).partner_delivery_short);
+        some.partner_delivered = Some(499);
+        assert!(verdict(&some).partner_delivery_short);
         // Partner supply alone is supply.
         assert_eq!(verdict(&i(500, 0, None, Some(600), None)).state, "enough");
     }

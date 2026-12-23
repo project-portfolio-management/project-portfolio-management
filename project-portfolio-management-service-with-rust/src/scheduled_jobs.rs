@@ -13,8 +13,8 @@
 //!   does only what is not done yet.
 //! * **Each run is recorded.** The row, an audit entry at the start and another at the end, and a count in
 //!   `scheduled_job_runs_total{job,outcome}`.
-//! * **Retention is a dry run** unless `PROJECT_PORTFOLIO_MANAGEMENT_SCHEDULED_RETENTION_APPLY` is `true`, `yes` or
-//!   `1`: nothing is deleted by switching the scheduler on.
+//! * **Retention is a dry run** unless `PROJECT_PORTFOLIO_MANAGEMENT_SCHEDULED_RETENTION_APPLY` is on (`on`, `1`,
+//!   `true` or `yes`): nothing is deleted by switching the scheduler on.
 
 use crate::datetime::Timestamp;
 use crate::prelude::*;
@@ -239,9 +239,8 @@ async fn execute(ctx: &AppContext, job: Job, now: Timestamp, first: Timestamp) -
             Ok(format!("{n} breach(es) notified"))
         }
         Job::RetentionPurge => {
-            let apply = std::env::var(RETENTION_APPLY_ENV).is_ok_and(|v| {
-                matches!(v.trim().to_ascii_lowercase().as_str(), "true" | "yes" | "1")
-            });
+            let apply =
+                std::env::var(RETENTION_APPLY_ENV).is_ok_and(|v| crate::settings::flag_is_on(&v));
             // WW-1.7: the deployment's periods; a bad setting fails the run rather than purge by the default.
             let overrides =
                 crate::retention::env_overrides().map_err(|m| axa::Error::string(&m))?;

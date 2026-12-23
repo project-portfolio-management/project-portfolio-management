@@ -136,7 +136,7 @@ list after it** is authoritative (verified against the controllers;
 | GET/POST | `/api/plans/{pid}/goals/{gid}/key-results` · PUT/DELETE `…/{kr_pid}` | Key results under an objective | FR-27 |
 | GET/POST | `/api/key-results/{kr_pid}/check-ins` | Dated check-ins (value + optional confidence) | FR-27 |
 | GET | `/api/plans/{pid}/okr` | Derived objective and plan scores with per-key-result breakdown; `unmeasured` where no metric exists | FR-27 |
-| GET/POST | `/api/plans/{pid}/time-entries` · PUT/DELETE `…/{te_pid}` | Recorded effort | FR-28 |
+| GET/POST | `/api/plans/{pid}/time-entries` | Recorded effort | FR-28 |
 | GET | `/api/plans/{pid}/effort` | Roll-ups per task / plan / assignee, labelled **asserted** | FR-28 |
 | GET/POST | `/api/plans/{pid}/sprints` · PUT/DELETE `…/{s_pid}` | Sprints | FR-29 |
 | GET/POST | `/api/sprints/{s_pid}/ceremonies` · PUT/DELETE `…/{c_pid}` | Planning / daily / review / retrospective + notes | FR-29 |

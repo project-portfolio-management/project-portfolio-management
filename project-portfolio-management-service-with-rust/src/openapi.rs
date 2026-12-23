@@ -1310,12 +1310,12 @@ fn ceremony_paths() -> Value {
             "post": {
                 "tags": ["ceremony"],
                 "summary": "Snapshot the committed task set — once",
-                "description": "Refuses a second call: a rewritable commitment is not a commitment, and a sprint that grew by half would otherwise look like one that was always that size.",
+                "description": "Refuses a second call: a rewritable commitment is not a commitment, and a sprint that grew by half would otherwise look like one that was always that size. A sprint with no tasks has nothing to commit.",
                 "parameters": [sprint],
                 "responses": {
                     "200": { "description": "The count committed" },
                     "404": { "description": "Unknown sprint" },
-                    "422": { "description": "Already committed" }
+                    "422": { "description": "Already committed, or no tasks" }
                 }
             }
         },

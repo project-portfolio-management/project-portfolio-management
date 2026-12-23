@@ -493,20 +493,10 @@ async fn add_reaction(
     let subject =
         resolve_subject(&ctx, &caller, &payload.subject_kind, &payload.subject_pid).await?;
     let sub = reactor(&caller);
-    let existing = sqlx::query_scalar::<_, i64>(
-        "SELECT id FROM reactions WHERE subject_kind = $1 AND subject_pid = $2 AND sub = $3 AND kind = $4 LIMIT 1",
-    )
-    .bind(payload.subject_kind.as_str())
-    .bind(subject.pid)
-    .bind(sub.as_str())
-    .bind(payload.kind.as_str())
-    .fetch_optional(crate::db::pool(&ctx))
-    .await?;
-    if existing.is_some() {
-        return format::json(serde_json::json!({ "created": false }));
-    }
+    // One that is there already, also one written at this moment, is no error; any other failure is (AU-178).
     let inserted = sqlx::query(
-        "INSERT INTO reactions (pid, subject_kind, subject_pid, sub, kind) VALUES ($1, $2, $3, $4, $5)",
+        "INSERT INTO reactions (pid, subject_kind, subject_pid, sub, kind) VALUES ($1, $2, $3, $4, $5)
+         ON CONFLICT (subject_kind, subject_pid, sub, kind) DO NOTHING",
     )
     .bind(Uuid::new_v4())
     .bind(payload.subject_kind.as_str())
@@ -514,10 +504,8 @@ async fn add_reaction(
     .bind(sub.as_str())
     .bind(payload.kind.as_str())
     .execute(crate::db::pool(&ctx))
-    .await;
-    // A concurrent identical insert loses to the unique index: that is
-    // the same idempotent outcome, not an error.
-    let created = inserted.is_ok();
+    .await?;
+    let created = inserted.rows_affected() == 1;
     format::json(serde_json::json!({ "created": created }))
 }
 

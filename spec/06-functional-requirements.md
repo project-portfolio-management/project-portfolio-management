@@ -326,7 +326,7 @@ matcher payload (§5.6); every mutation audits (§6.6).
   lock and writes a `scheduled_job_runs` row; one that finds a run started within the interval skips, so several
   replicas run a job once. Each run is audited at its start and its end as `system:scheduler` and counted in
   `scheduled_job_runs_total{job,outcome}`. Retention is a dry run unless
-  `PROJECT_PORTFOLIO_MANAGEMENT_SCHEDULED_RETENTION_APPLY` is true. Not built: a notice to the plan lead on an automatic
+  `PROJECT_PORTFOLIO_MANAGEMENT_SCHEDULED_RETENTION_APPLY` is on. Not built: a notice to the plan lead on an automatic
   escalation (who the plan lead is is owner question §70.6); an endpoint to read the runs.
   **Trying again (AU-138).** A job that failed runs again within its interval after 1, 5, 25 and 125 minutes, five runs
   in all; a run that never ended counts as failed after 6 hours, and the interval counts from the first of them. A status reminder, a scheduled director pack and a
@@ -641,7 +641,7 @@ matcher payload (§5.6); every mutation audits and emits its event
   (planning / daily / review / retrospective) with categorized notes.
   Planning writes a **commitment snapshot** of the task set at sprint
   start, so later scope change reads as change rather than as a moved
-  goalpost. Daily blockers convert into issues (FR-14); `action` and
+  goalpost. A sprint with no tasks has nothing to commit (`422`). Daily blockers convert into issues (FR-14); `action` and
   `feedback` retrospective notes convert into tasks, so an improvement
   gets an owner. Sprint burndown and velocity stay **sprint-scoped and
   count-based**, and are neither derived from nor merged into the
@@ -899,7 +899,8 @@ across currencies.
   `tasks_hammock_is_derived`; a trigger refuses a dependency naming
   one), is never in the dependency network and cannot drive float; a
   link cycle or self-link is refused; no links or all-unscheduled
-  members read as unscheduled, never a made-up span.
+  members read as unscheduled, never a made-up span. Earned value does not
+  count a hammock, and it has no percent complete of its own (`422`).
 - **FR-43 What-if sandbox (PJ-9).** `POST /api/plans/{pid}/sandbox/preview`
   applies edits (move, duration, constraint, add / remove link) to an
   in-memory copy and returns dates, float, critical path and labour-cost

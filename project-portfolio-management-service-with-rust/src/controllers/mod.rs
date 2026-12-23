@@ -381,13 +381,17 @@ pub fn record_rejection((status, reason): (axum::http::StatusCode, String)) -> a
     axa::Error::CustomError(status, axa::error::ErrorDetail::new(code, reason))
 }
 
-/// Weak `ETag` over a serializable view (everything except `as_of`).
+/// Weak `ETag` over a serializable view (everything except its own `as_of`, the moment it was read, which would give each
+/// read another tag; AU-178).
 #[must_use]
 pub fn etag_of<T: serde::Serialize>(value: &T) -> String {
     use std::hash::{Hash, Hasher};
-    let json = serde_json::to_string(value).unwrap_or_default();
+    let mut view = serde_json::to_value(value).unwrap_or_default();
+    if let Some(fields) = view.as_object_mut() {
+        fields.remove("as_of");
+    }
     let mut hasher = std::collections::hash_map::DefaultHasher::new();
-    json.hash(&mut hasher);
+    view.to_string().hash(&mut hasher);
     format!("W/\"{:016x}\"", hasher.finish())
 }
 

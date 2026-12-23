@@ -9,6 +9,21 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Fixed — the other smaller faults (AU-178, third part) (2026-12-23)
+
+- **Capacity heatmap.** `partner_delivery_short` was true when one partner had delivered all of theirs and another had not reported yet. It now looks only at what was reported; the new field
+  `partner_supply_unreported_fte` is the rest.
+- **Earned value no longer counts hammocks.** One was counted as an open task, so percent complete, earned value and the indexes were too low, and change for a plan that has hammocks. A hammock cannot be given a
+  percent complete (`422`).
+- `POST /api/sprints/{pid}/commit` on a sprint with no tasks is `422`. It answered `committed: 0`, stored nothing and could be called again.
+- `POST /api/reactions` answers `created: false` only for a reaction that is there. Any other failure to store it is now an error.
+- Ten pages that carry `as_of` had another `ETag` at every read, so `If-None-Match` never gave `304`: a plan's OKR, effort, phase history, flow distribution, financial forecast, value realization, performance and
+  control coverage, and the forecast and the control coverage of the portfolio.
+- `PROJECT_PORTFOLIO_MANAGEMENT_SCHEDULED_RETENTION_APPLY=on` stayed a dry run. **It now deletes records past their period, as `true`, `yes` and `1` did: a deployment that has `on` there should look at this before
+  the upgrade.** A word that is neither on nor off now stops start-up.
+- The specification no longer lists changing and deleting a time entry; there are no such routes.
+- Not done: earned value snapshots that are stored keep their figures. A sprint that was committed while empty can be committed once it has tasks. The web interface does not show `partner_supply_unreported_fte`.
+
 ### Fixed — a stored instant is dated in the deployment's time zone (AU-178, second part) (2026-12-23)
 
 - With a "today" time zone other than UTC, some answers took the UTC date of an instant and compared it with a date in that zone. What was done in the morning in Auckland counted for the day before, and on the first

@@ -16,7 +16,7 @@ const BOB: &str = "person:3f2c6b7e-0000-4000-8000-0000000000b1";
 #[ignore = "requires PostgreSQL (DB_URL); run with `cargo test -- --ignored`"]
 async fn a_change_request_goes_from_draft_to_baseline_and_every_wrong_step_is_refused() {
     super::isolate_search_index();
-    request::<App, _, _>(|request, _ctx| async move {
+    request::<App, _, _>(|request, ctx| async move {
         let plan: Value = request.post("/api/plans").json(&json!({ "kind": "Project", "name": "Apollo" })).await.json();
         let p = plan["pid"].as_str().unwrap().to_string();
         let mk = |title: &'static str, days: i64, start: Option<&'static str>| {
@@ -140,19 +140,40 @@ async fn a_change_request_goes_from_draft_to_baseline_and_every_wrong_step_is_re
         let rej: Value = request.post(&format!("{r}/decision")).json(&json!({ "decision": "reject", "reason": "No budget this year" })).await.json();
         assert_eq!(rej["status"], "rejected");
         assert_eq!(request.post(&format!("{r}/withdraw")).await.status_code(), 409);
+        // AU-175: a rejected request holds its issues no longer, so another may take them up; an implemented one does.
+        let free: Value = request.post(&format!("/api/plans/{p}/issues")).json(&json!({ "title": "Tried once", "kind": "concern" })).await.json();
+        let first: Value = request.post(&base).json(&json!({ "title": "First", "description": "d", "reason": "r" })).await.json();
+        let first = format!("{base}/{}", first["pid"].as_str().unwrap());
+        request.put(&format!("{first}/links")).json(&json!({ "issue_pids": [free["pid"]] })).await.assert_status_ok();
+        let claim = |issue: Value| {
+            let (request, url) = (&request, format!("{base}/{c2}/links"));
+            async move { request.put(&url).json(&json!({ "issue_pids": [issue] })).await.status_code().as_u16() }
+        };
+        assert_eq!(claim(free["pid"].clone()).await, 409, "the first request is still open");
+        request.post(&format!("{first}/withdraw")).await.assert_status_ok();
+        assert_eq!(claim(free["pid"].clone()).await, 200);
+        let over: Value = sqlx::query_scalar("SELECT snapshot->'taken_over' FROM audit_logs WHERE entity_pid = $1::uuid AND action = 'change_request_relinked' ORDER BY id DESC LIMIT 1")
+            .bind(&c2)
+            .fetch_one(project_portfolio_management::db::pool(&ctx))
+            .await
+            .unwrap();
+        assert_eq!(over[0]["issue_pid"], free["pid"], "{over}");
+        assert!(first.ends_with(over[0]["from"].as_str().unwrap()), "{over}");
+        assert_eq!(claim(free["pid"].clone()).await, 200, "its own already");
+        assert_eq!(claim(json!(issue)).await, 409, "its request was implemented");
         let w: Value = request.post(&format!("{base}/{c2}/withdraw")).await.json();
         assert_eq!(w["status"], "withdrawn");
 
         // The plan's list and the portfolio view.
         let all: Value = request.get(&base).await.json();
-        assert_eq!(all["total"], 3);
+        assert_eq!(all["total"], 4);
         let open: Value = request.get(&format!("{base}?open=true")).await.json();
         assert_eq!(open["total"], 0, "implemented, rejected and withdrawn are not open");
         assert_eq!(request.get(&format!("{base}?status=nonsense")).await.status_code(), 422);
         let folio: Value = request.get("/api/change-requests").await.json();
         assert_eq!(folio["summary"]["by_status"]["implemented"], 1);
         assert_eq!(folio["summary"]["by_status"]["rejected"], 1);
-        assert_eq!(folio["summary"]["by_status"]["withdrawn"], 1);
+        assert_eq!(folio["summary"]["by_status"]["withdrawn"], 2);
         let c3: Value = request.post(&base).json(&json!({ "title": "Still open", "description": "d", "reason": "r" })).await.json();
         let _ = c3;
         let folio2: Value = request.get("/api/change-requests?open=true").await.json();

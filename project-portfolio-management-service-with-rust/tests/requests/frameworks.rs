@@ -108,6 +108,18 @@ async fn a_project_follows_its_own_ways_of_working_or_inherits_its_programmes() 
             "a record plans follow cannot be deleted"
         );
 
+        // AU-175: a plan that was deleted holds nothing.
+        let short: Value = request.post("/api/ways-of-working").json(&json!({ "name": "Short lived" })).await.json();
+        let short = short["pid"].as_str().expect("pid").to_string();
+        let brief = make_plan("Brief plan", None).await;
+        request
+            .put(&format!("/api/plans/{brief}/ways-of-working"))
+            .json(&json!({ "framework_pid": short }))
+            .await
+            .assert_status_ok();
+        request.delete(&format!("/api/plans/{brief}")).await.assert_status_ok();
+        request.post(&format!("/api/ways-of-working/{short}/delete")).await.assert_status_ok();
+
         // Unlink the programme, then the record can go, and the project is back to none.
         request
             .put(&format!("/api/plans/{programme}/ways-of-working"))

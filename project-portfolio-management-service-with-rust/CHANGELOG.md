@@ -9,6 +9,13 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Fixed — what is in use, and what no longer is (AU-175) (2026-12-23)
+
+- `DELETE /api/workflows/{pid}` checks the tasks that follow the deployment's default, for the default in force; two withdrawals are one after the other.
+- `PUT …/change-requests/{cr}/links` takes an issue over from a rejected or withdrawn request, and names it in the audit entry (`taken_over`). The request and
+  its issues are locked while it is checked.
+- Framework counts and `409` go by live plans. Not done: a task moved into the state at the same moment; the guard for registers.
+
 ### Fixed — a decision is made once (AU-174, first part) (2026-12-23)
 
 - A threshold decision closes its exception only while it is open, and a programme's status is read under the lock that writes it; the second is `409`.

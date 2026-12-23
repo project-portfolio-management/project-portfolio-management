@@ -161,3 +161,77 @@ async fn a_role_restricted_transition_admits_only_that_role() {
     })
     .await;
 }
+
+/// AU-175: the deployment's default workflow is not withdrawn while tasks sit in a state that only it explains.
+#[tokio::test]
+#[ignore = "requires PostgreSQL (DB_URL); run with `cargo test --test main workflow_roles:: -- --ignored`"]
+async fn a_default_workflow_in_use_is_not_withdrawn() {
+    axa_test::own_process!();
+    let (keys, kid) = keys_and_kid();
+    // SAFETY: `own_process!` runs this test alone in its process, so no other test races the verifier.
+    unsafe {
+        std::env::set_var("PROJECT_PORTFOLIO_MANAGEMENT_PASETO_KEYS", keys.to_string());
+    }
+    let (ak, av) = auth_header(&mint(&kid, ADMIN, &[]));
+    request::<App, _, _>(|request, _ctx| async move {
+        let workflow: Value = request
+            .post("/api/workflows")
+            .add_header(ak.clone(), av.clone())
+            .json(&json!({
+                "name": "House rules", "applies_to": "task", "is_default": true,
+                "states": [
+                    { "key": "icebox", "label": "Icebox", "category": "todo", "is_initial": true, "is_terminal": false },
+                    { "key": "done", "label": "Done", "category": "done", "is_initial": false, "is_terminal": true },
+                ],
+                "transitions": [{ "from": "icebox", "to": "done" }],
+            }))
+            .await
+            .json();
+        let w = workflow["pid"].as_str().expect("workflow pid").to_string();
+        let plan: Value = request
+            .post("/api/plans")
+            .json(&json!({ "kind": "Project", "name": "Follows the default" }))
+            .await
+            .json();
+        let p = plan["pid"].as_str().expect("plan pid").to_string();
+        let task: Value = request
+            .post(&format!("/api/plans/{p}/tasks"))
+            .json(&json!({ "title": "Waiting" }))
+            .await
+            .json();
+        assert_eq!(task["status"], "icebox", "{task}");
+        let withdraw = || async {
+            request
+                .delete(&format!("/api/workflows/{w}"))
+                .add_header(ak.clone(), av.clone())
+                .await
+        };
+        let refused = withdraw().await;
+        assert_eq!(refused.status_code(), 422, "{}", refused.text());
+        assert!(refused.text().contains("icebox"), "{}", refused.text());
+        request
+            .patch(&format!("/api/plans/{p}/tasks/{}", task["pid"].as_str().expect("task pid")))
+            .json(&json!({ "status": "done" }))
+            .await
+            .assert_status_ok();
+        // Work of a plan that was deleted holds nothing: nobody could move it.
+        let gone: Value = request
+            .post("/api/plans")
+            .json(&json!({ "kind": "Project", "name": "Deleted since" }))
+            .await
+            .json();
+        let g = gone["pid"].as_str().expect("plan pid").to_string();
+        let left: Value = request
+            .post(&format!("/api/plans/{g}/tasks"))
+            .json(&json!({ "title": "Left behind" }))
+            .await
+            .json();
+        assert_eq!(left["status"], "icebox", "{left}");
+        request
+            .delete(&format!("/api/plans/{g}"))
+            .await
+            .assert_status_ok();
+        withdraw().await.assert_status_ok();
+    })
+    .await;
+}

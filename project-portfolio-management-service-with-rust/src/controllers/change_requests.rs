@@ -564,6 +564,61 @@ pub(crate) struct LinksBody {
     risk_pids: Vec<Uuid>,
 }
 
+/// The refusal to relink a request that is not open.
+fn closed() -> Error {
+    refuse(
+        StatusCode::CONFLICT,
+        "conflict",
+        "a closed change request cannot be relinked",
+    )
+}
+
+/// Hold the issues that `request` has or claims, in one order for every caller, and check that each claimed one is of `plan` and that
+/// no other open request holds it. Answers the issues taken over from a rejected or withdrawn request, for the audit trail.
+async fn claim_issues(
+    tx: &mut crate::db::Tx,
+    plan: Uuid,
+    request: Uuid,
+    claimed: &[Uuid],
+) -> Result<Vec<serde_json::Value>> {
+    let held: Vec<(Uuid, Option<Uuid>)> = sqlx::query_as(
+        "SELECT pid, change_request_pid FROM issues
+         WHERE plan_pid = $1 AND deleted_at IS NULL AND (pid = ANY($2) OR change_request_pid = $3)
+         ORDER BY pid FOR UPDATE",
+    )
+    .bind(plan)
+    .bind(claimed)
+    .bind(request)
+    .fetch_all(tx.conn())
+    .await?;
+    let held: std::collections::BTreeMap<Uuid, Option<Uuid>> = held.into_iter().collect();
+    // Read once the issues are held: a request that took one while this waited is seen (AU-175). A rejected or withdrawn request
+    // holds its issues no longer.
+    let open: Vec<Uuid> = sqlx::query_scalar(
+        "SELECT pid FROM change_requests WHERE pid = ANY($1) AND status NOT IN ('rejected', 'withdrawn')",
+    )
+    .bind(held.values().flatten().copied().collect::<Vec<_>>())
+    .fetch_all(tx.conn())
+    .await?;
+    let mut taken_over = Vec::new();
+    for issue in claimed.iter().collect::<std::collections::BTreeSet<_>>() {
+        let before = held
+            .get(issue)
+            .ok_or_else(|| unprocessable(&format!("issue {issue} is not an issue of this plan")))?
+            .filter(|before| *before != request);
+        let Some(before) = before else { continue };
+        if open.contains(&before) {
+            return Err(refuse(
+                StatusCode::CONFLICT,
+                "conflict",
+                &format!("issue {issue} already belongs to another change request"),
+            ));
+        }
+        taken_over.push(serde_json::json!({ "issue_pid": issue, "from": before }));
+    }
+    Ok(taken_over)
+}
+
 /// `PUT …/{cr}/links` — replace the issues and risks this change request answers.
 #[debug_handler]
 async fn put_links(
@@ -575,34 +630,25 @@ async fn put_links(
     let plan = find_item(&ctx, &pid).await?;
     let row = find_cr(&ctx, plan.pid, &cr).await?;
     if !rules::is_open(&row.status) {
-        return Err(refuse(
-            StatusCode::CONFLICT,
-            "conflict",
-            "a closed change request cannot be relinked",
-        ));
+        return Err(closed());
     }
     if b.issue_pids.len() > 200 || b.risk_pids.len() > 200 {
         return Err(unprocessable("at most 200 issues and 200 risks"));
     }
     let mut tx = crate::db::begin(&ctx).await?;
-    // Every issue and risk must belong to this plan and exist. Only the issue's link is read.
-    for i in &b.issue_pids {
-        let found: Option<Uuid> = sqlx::query_scalar::<_, Option<Uuid>>(
-            "SELECT change_request_pid FROM issues WHERE pid = $1 AND plan_pid = $2 AND deleted_at IS NULL LIMIT 1",
-        )
-        .bind(*i)
-        .bind(plan.pid)
-        .fetch_optional(tx.conn())
-        .await?
-        .ok_or_else(|| unprocessable(&format!("issue {i} is not an issue of this plan")))?;
-        if found.is_some_and(|c| c != row.pid) {
-            return Err(refuse(
-                StatusCode::CONFLICT,
-                "conflict",
-                &format!("issue {i} already belongs to another change request"),
-            ));
-        }
+    // One change of a request at a time, and it may have been closed since it was read.
+    let status: String = sqlx::query_scalar(
+        "SELECT status FROM change_requests WHERE id = $1 AND deleted_at IS NULL FOR UPDATE",
+    )
+    .bind(row.id)
+    .fetch_optional(tx.conn())
+    .await?
+    .ok_or(Error::NotFound)?;
+    if !rules::is_open(&status) {
+        return Err(closed());
     }
+    let taken_over = claim_issues(&mut tx, plan.pid, row.pid, &b.issue_pids).await?;
+    // Every risk must belong to this plan and exist.
     let known_risks: i64 = sqlx::query_scalar(
         "SELECT COUNT(*) FROM risks WHERE plan_pid = $1 AND deleted_at IS NULL AND pid = ANY($2)",
     )
@@ -648,7 +694,10 @@ async fn put_links(
         row.pid,
         "change_request_relinked",
         caller.actor(),
-        Some(serde_json::json!({ "issues": b.issue_pids.len(), "risks": b.risk_pids.len() })),
+        Some(
+            serde_json::json!({ "issues": b.issue_pids.len(), "risks": b.risk_pids.len(),
+            "taken_over": taken_over }),
+        ),
     )
     .await
     .map_err(super::audit_failed)?;

@@ -858,6 +858,49 @@ async fn one(
     format::json(out)
 }
 
+/// Refuse to withdraw `workflow` while live work sits in a state that it declares and `next` does not. The default in force holds the tasks of
+/// every live plan with no workflow of its own (AU-175); a second default that is not in force holds none.
+async fn refuse_stranded(
+    tx: &mut crate::db::Tx,
+    workflow: &workflows::Model,
+    def: &rules::WorkflowDef,
+    next: &rules::WorkflowDef,
+) -> Result<()> {
+    if workflow.plan_pid.is_none()
+        && deployment_default(tx.conn(), "task", None).await? != Some(workflow.pid)
+    {
+        return Ok(());
+    }
+    let live: Vec<String> = sqlx::query_scalar(
+        "SELECT DISTINCT t.status FROM tasks t JOIN plans p ON p.pid = t.plan_pid AND p.deleted_at IS NULL
+         WHERE t.deleted_at IS NULL
+           AND CASE WHEN $1::uuid IS NOT NULL THEN t.plan_pid = $1
+               ELSE NOT EXISTS (SELECT 1 FROM workflows w WHERE w.plan_pid = t.plan_pid AND w.applies_to = 'task'
+                                  AND w.issue_type IS NULL AND w.deleted_at IS NULL) END
+         ORDER BY t.status",
+    )
+    .bind(workflow.plan_pid)
+    .fetch_all(tx.conn())
+    .await?;
+    let stranded: Vec<&str> = live
+        .iter()
+        .map(String::as_str)
+        .filter(|status| {
+            rules::category_of(def, status).is_some() && rules::category_of(next, status).is_none()
+        })
+        .collect();
+    if stranded.is_empty() {
+        return Ok(());
+    }
+    Err(unprocessable(&format!(
+        "live work sits in {} state(s) only this workflow declares (e.g. `{}`); \
+         move that work first, or register another default workflow that has these \
+         states, or those items would be left in a state no vocabulary explains",
+        stranded.len(),
+        stranded.first().copied().unwrap_or_default()
+    )))
+}
+
 /// `DELETE /api/workflows/{pid}` — withdraw a workflow.
 ///
 /// Refused while any live task sits in a state only this workflow
@@ -873,42 +916,27 @@ async fn remove(
     let workflow = require_workflow(&ctx, &caller, &pid).await?;
 
     require_workflow_admin(&caller)?;
-    // An issue keeps its status and category when its workflow goes, and can move on from there (`may_move_issue`).
-    if let Some(plan_pid) = workflow.plan_pid.filter(|_| workflow.applies_to == "task") {
-        let def = definition_of(&ctx, workflow.pid).await?;
-        let built_in = if workflow.applies_to == "issue" {
-            rules::built_in_issue()
-        } else {
-            rules::built_in_task()
-        };
-        let live: Vec<String> = sqlx::query_scalar(
-            "SELECT status FROM tasks WHERE plan_pid = $1 AND deleted_at IS NULL",
-        )
-        .bind(plan_pid)
-        .fetch_all(crate::db::pool(&ctx))
-        .await?;
-        let stranded: Vec<&str> = live
-            .iter()
-            .map(String::as_str)
-            .filter(|status| {
-                rules::category_of(&def, status).is_some()
-                    && rules::category_of(&built_in, status).is_none()
-            })
-            .collect();
-        if !stranded.is_empty() {
-            return Err(unprocessable(&format!(
-                "live work sits in {} state(s) only this workflow declares (e.g. `{}`); \
-                 move that work first, or those items would be left in a state no \
-                 vocabulary explains",
-                stranded.len(),
-                stranded.first().copied().unwrap_or_default()
-            )));
-        }
-    }
-
-    let detail = audit_detail(&workflow, &definition_of(&ctx, workflow.pid).await?);
+    // What its tasks follow once it is gone: another deployment default, else the built-in vocabulary.
+    let def = definition_of(&ctx, workflow.pid).await?;
+    let next_pid = deployment_default(crate::db::pool(&ctx), "task", Some(workflow.pid)).await?;
+    let next = match next_pid {
+        Some(other) => definition_of(&ctx, other).await?,
+        None => rules::built_in_task(),
+    };
+    let detail = audit_detail(&workflow, &def);
     let plan_pid = workflow.plan_pid.unwrap_or(workflow.pid);
     let mut tx = crate::db::begin(&ctx).await?;
+    // An issue keeps its status and category when its workflow goes, and can move on from there (`may_move_issue`).
+    if workflow.applies_to == "task" {
+        // One withdrawal at a time, so that two cannot each count on the workflow the other withdraws.
+        super::advisory_lock_on(&mut tx, "workflow-withdrawal", "task").await?;
+        if deployment_default(tx.conn(), "task", Some(workflow.pid)).await? != next_pid {
+            return Err(super::conflict(
+                "another default workflow was changed at the same moment; try again",
+            ));
+        }
+        refuse_stranded(&mut tx, &workflow, &def, &next).await?;
+    }
     // `fetch_one`: an update that finds no row is an error, as before SQ-1.
     sqlx::query_scalar::<_, i32>("UPDATE workflows SET deleted_at = $1 WHERE id = $2 RETURNING id")
         .bind(crate::datetime::OffsetDateTime::from(

@@ -193,7 +193,7 @@ hang off **any** plan.
   take a new **baseline** (never replacing one) only when a person chooses to;
   the decision log keeps who decided, when and why; impacts are stated, not
   guessed (the schedule impact may be shown as a *what-if* preview from the
-  existing scheduler and is labelled a forecast). **Built (IR-4, IR-5):** `/api/plans/{pid}/change-requests` with the actions `submit`, `review`, `decision`, `implement`, `withdraw`, `links`, `preview` and `baseline` (one per request: the baseline, its link and the audit rows commit together under the request's lock, AU-23, 2026-12-05), and `GET /api/change-requests` across plans; the named approver is the only person who reviews or decides, and not even an administrator decides for them. **Screen (NC-1 slice 2):** `/plans/{pid}/change-requests` drafts, edits a draft, submits, reviews, decides and withdraws (UI spec); implement, links, preview and baseline have no screen yet. **Not built:** an approval chain of more than one approver; a notification to the approver.
+  existing scheduler and is labelled a forecast). **Built (IR-4, IR-5):** `/api/plans/{pid}/change-requests` with the actions `submit`, `review`, `decision`, `implement`, `withdraw`, `links`, `preview` and `baseline` (one per request: the baseline, its link and the audit rows commit together under the request's lock, AU-23, 2026-12-05), and `GET /api/change-requests` across plans; the named approver is the only person who reviews or decides, and not even an administrator decides for them. A rejected or withdrawn request holds the issues linked to it no longer; another that takes one up records whom it was taken from (AU-175). **Screen (NC-1 slice 2):** `/plans/{pid}/change-requests` drafts, edits a draft, submits, reviews, decides and withdraws (UI spec); implement, links, preview and baseline have no screen yet. **Not built:** an approval chain of more than one approver; a notification to the approver.
 - **FR-15 Timeline (derived).** `GET /api/plans/{pid}/timeline`
   returns a Gantt-style projection: goals with a `target_date` as
   milestones + tasks with `due_date` / date ranges as bars. Read-only;
@@ -572,7 +572,9 @@ matcher payload (§5.6); every mutation audits and emits its event
   time-based-analysis figure stay computable over a custom vocabulary.
   A workflow must declare exactly one initial state and at least one
   `done` state, every transition must name declared states, and a state
-  holding live work cannot be deleted. Whether work is finished goes by the
+  holding live work cannot be deleted. For the deployment's default workflow that is
+  the work of every live plan with no workflow of its own; of several defaults the
+  oldest is in force (AU-175). Whether work is finished goes by the
   category of its state, never by the name `done`; a state that the workflow
   does not declare keeps its built-in meaning (AU-168). The built-in vocabularies become
   the default workflows, so a plan with nothing configured is unchanged.
@@ -1013,7 +1015,7 @@ across currencies.
   never invented defaults. The inheritance is resolved on read and never stored, so
   changing a programme's link changes every project beneath it that has none of its
   own. An unknown field is `422`, not dropped; a name is unique per family and owner
-  (`409`); a record plans still follow cannot be deleted (`409`). A record owned by a
+  (`409`); a record that live plans still follow cannot be deleted (`409`). A record owned by a
   plan the caller cannot read is `404` and absent from lists, and an inherited record
   from such a plan is withheld with a reason. **Versions and who may change one (CF-4).** An edit
   (`PUT …/{pid}`) is a new **version**: it appends to the record's history (`GET …/{pid}/versions`, newest

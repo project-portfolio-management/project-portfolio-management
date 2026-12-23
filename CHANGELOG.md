@@ -18,6 +18,9 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 23 December
 
+- **The default workflow is not withdrawn from under live work, and a closed change request lets its issues go (AU-175).** Plans that were deleted no longer keep a
+  framework or a workflow in use. Two requests that claim one issue at once do not both get it. Not done: a task moved into a state while its workflow is being
+  withdrawn; the item's guard for registers.
 - **Two decisions at the same moment do not both count (AU-174, first part).** This holds for threshold exceptions and programme status; the second is refused. Not
   done: bulk imports, bookings and the smaller places of the item.
 - **No loop through a dependency and a `precedes` relation can be stored (AU-173, and the first part of AU-134).** Each kind was checked without the other, and two

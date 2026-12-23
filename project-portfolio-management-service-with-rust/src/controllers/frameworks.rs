@@ -98,13 +98,16 @@ fn view(r: &frameworks::Model, plans_using: u64) -> Value {
     Value::Object(out)
 }
 
-/// Count the plans currently linked to a framework record.
+/// Count the live plans linked to a framework record; a deleted plan does not hold it (AU-175).
 async fn using(ctx: &AppContext, pid: Uuid) -> Result<u64> {
     let n: i64 =
-        sqlx::query_scalar("SELECT COUNT(*) FROM plan_frameworks WHERE framework_pid = $1")
-            .bind(pid)
-            .fetch_one(crate::db::pool(ctx))
-            .await?;
+        sqlx::query_scalar(
+            "SELECT COUNT(*) FROM plan_frameworks f JOIN plans p ON p.pid = f.plan_pid AND p.deleted_at IS NULL
+             WHERE f.framework_pid = $1",
+        )
+        .bind(pid)
+        .fetch_one(crate::db::pool(ctx))
+        .await?;
     Ok(u64::try_from(n).unwrap_or(0))
 }
 
@@ -328,7 +331,8 @@ async fn list(
     };
     let mut counts: HashMap<Uuid, u64> = HashMap::new();
     for framework_pid in
-        sqlx::query_scalar::<_, Uuid>("SELECT framework_pid FROM plan_frameworks WHERE family = $1")
+        sqlx::query_scalar::<_, Uuid>("SELECT f.framework_pid FROM plan_frameworks f JOIN plans p ON p.pid = f.plan_pid AND p.deleted_at IS NULL
+                                       WHERE f.family = $1")
             .bind(family.token())
             .fetch_all(crate::db::pool(&ctx))
             .await?
@@ -444,7 +448,8 @@ async fn list_versions(
     .await?;
     let mut following: HashMap<i32, u64> = HashMap::new();
     for version in
-        sqlx::query_scalar::<_, i32>("SELECT version FROM plan_frameworks WHERE framework_pid = $1")
+        sqlx::query_scalar::<_, i32>("SELECT f.version FROM plan_frameworks f JOIN plans p ON p.pid = f.plan_pid AND p.deleted_at IS NULL
+                                      WHERE f.framework_pid = $1")
             .bind(row.pid)
             .fetch_all(crate::db::pool(&ctx))
             .await?

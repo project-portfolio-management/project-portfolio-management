@@ -175,6 +175,64 @@ async fn a_raci_change_waits_for_a_handover() {
     .await;
 }
 
+/// AU-175: two change requests that claim one issue at the same moment do not both get it.
+#[tokio::test]
+#[ignore = "requires PostgreSQL (DB_URL); run with `cargo test --test main onboarding_races:: -- --ignored`"]
+async fn an_issue_claimed_at_the_same_moment_goes_to_one_request() {
+    axa_test::own_process!();
+    // SAFETY: `own_process!` runs this test alone in its process; nothing has read this variable yet.
+    unsafe { std::env::set_var("DB_MAX_CONNECTIONS", "8") };
+    request::<App, _, _>(|request, ctx| async move {
+        let post = |url: String, body: Value| {
+            let request = &request;
+            async move { request.post(&url).json(&body).await.json::<Value>() }
+        };
+        let plan = post(
+            "/api/plans".into(),
+            json!({ "kind": "Project", "name": "Claims" }),
+        )
+        .await;
+        let base = format!("/api/plans/{}", plan["pid"].as_str().expect("plan pid"));
+        let issue = post(
+            format!("{base}/issues"),
+            json!({ "title": "Wanted", "kind": "concern" }),
+        )
+        .await;
+        let draft = json!({ "title": "R", "description": "d", "reason": "r" });
+        let first = post(format!("{base}/change-requests"), draft.clone()).await;
+        let second = post(format!("{base}/change-requests"), draft).await;
+        let url = format!(
+            "{base}/change-requests/{}/links",
+            second["pid"].as_str().expect("request pid")
+        );
+        let claim = async {
+            request
+                .put(&url)
+                .json(&json!({ "issue_pids": [issue["pid"]] }))
+                .await
+        };
+        // What the first request's claim holds until it commits.
+        let held = "UPDATE issues SET change_request_pid = $1::uuid WHERE title = 'Wanted'";
+        let answer = after_change(
+            &ctx,
+            held,
+            first["pid"].as_str().expect("request pid"),
+            claim,
+        )
+        .await;
+        assert_eq!(answer.status_code(), 409, "{}", answer.text());
+        let now: Value = request
+            .get(&format!(
+                "{base}/issues/{}",
+                issue["pid"].as_str().expect("issue pid")
+            ))
+            .await
+            .json();
+        assert_eq!(now["change_request_pid"], first["pid"]);
+    })
+    .await;
+}
+
 /// AU-134: a what-if commit and an import that change the same task do not wait for each other for ever: both take the
 /// task first, and the lock on the schedule links after it.
 #[tokio::test]

@@ -175,6 +175,7 @@ const ACTIONS: Record<string, Record<string, string>> = {
   pack_schedule: {
     director_pack_schedule_created: "created",
     director_pack_schedule_updated: "changed",
+    director_pack_schedule_failed: "failed",
   },
   pack_subscription: { director_pack_subscription_set: "set" },
   document: { document_created: "created" },

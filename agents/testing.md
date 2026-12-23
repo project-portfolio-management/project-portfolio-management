@@ -41,6 +41,11 @@ status is its last command's (`tail`); on 12 December 2026 a clippy error reache
 without the pre-push hook. Run the gate unpiped (or under `set -o pipefail`) and test its status before committing,
 and install the hook once per clone (`scripts/install-pre-push.sh`), which runs the gates with `pipefail`.
 
+A script that makes a repository of its own (`git init`) clears git's variables on its first line:
+`unset $(git rev-parse --local-env-vars)`. Git sets `GIT_DIR` for a hook, and from a linked worktree always; on 23 December 2026
+a self-test so led to the real repository committed there, and a push tried again without reading its log published the commit.
+Push from the main checkout, once, and read the log before a second try.
+
 ## What is missing
 
 The request suites need a Postgres (`compose.test.yaml`); confirm what CI

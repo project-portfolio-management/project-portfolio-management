@@ -4,22 +4,29 @@
 # fail-retry, mode invalidation, dry-run, and no-cache. Runs in a throwaway repository.
 # Usage: bash scripts/test-pre-push.sh
 set -euo pipefail
+# First of all: git tells a hook which repository it serves (GIT_DIR and the like), and from a linked worktree always does. Left
+# set, every `git init` below would work on the real one.
+unset $(git rev-parse --local-env-vars)
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 tmp="$(mktemp -d "${TMPDIR:-/tmp}/ppm-pre-push-test.XXXXXX")"
 trap 'rm -rf "$tmp"' EXIT
 fail() { echo "FAIL: $*" >&2; exit 1; }
 
-# Started from a hook, git names the real repository in the environment: these tests must not touch it.
-if [ -z "${PPM_TEST_AGAIN:-}" ]; then
+# Started from a hook of a linked worktree, as on 2026-12-23: the tests, this part included, leave that repository alone.
+# They run again in the environment of a decoy's worktree, this part (level 1) and the rest (level 2).
+level="${PPM_TEST_LEVEL:-0}"
+if [ "$level" -lt 2 ]; then
   git init --quiet -b main "$tmp/real"
-  before="$(cat "$tmp/real/.git/config"; ls -A "$tmp/real/.git" "$tmp/real/.git/hooks")"
-  PPM_TEST_AGAIN=1 GIT_DIR="$tmp/real/.git" GIT_WORK_TREE="$tmp/real" bash "${BASH_SOURCE[0]}" >/dev/null || fail "the tests fail when git names a repository"
-  [ "$before" = "$(cat "$tmp/real/.git/config"; ls -A "$tmp/real/.git" "$tmp/real/.git/hooks")" ] || fail "the tests changed the repository that git named"
-  [ -z "$(GIT_DIR="$tmp/real/.git" git for-each-ref)" ] || fail "the tests committed to the repository that git named"
+  git -C "$tmp/real" -c user.email=test@example.invalid -c user.name=test commit --quiet --allow-empty -m decoy
+  git -C "$tmp/real" worktree add --quiet --detach "$tmp/linked"
+  echo '#!/bin/sh' > "$tmp/real/.git/hooks/pre-push"
+  state() { cat "$tmp/real/.git/config"; ls -A "$tmp/real/.git" "$tmp/real/.git/hooks"; git -C "$tmp/real" for-each-ref; git -C "$tmp/linked" rev-parse HEAD; }
+  before="$(state)"
+  (cd "$tmp/linked" && PPM_TEST_LEVEL=$((level + 1)) GIT_DIR="$tmp/real/.git/worktrees/linked" bash "$here/test-pre-push.sh" >/dev/null) \
+    || fail "the tests fail when git names a repository"
+  [ "$before" = "$(state)" ] || fail "the tests changed the repository that git named"
+  if [ "$level" -eq 1 ]; then exit 0; fi
 fi
-# Git tells a hook which repository it serves (GIT_DIR and the like), and from a linked worktree always does. Left set, the
-# "throwaway repository" below would be the real one.
-unset $(git rev-parse --local-env-vars)
 
 cd "$tmp"
 git init --quiet -b main repo && cd repo

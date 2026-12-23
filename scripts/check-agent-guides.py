@@ -13,6 +13,7 @@ Three checks over every tracked `AGENTS.md` outside `vendor/`:
 Not covered: a path on a line that says it is "not in this repository"; whether a rule belongs in a guide (a review decides), a path written without backticks, or one that names a file
 in a link target (the link checker has those).
 """
+import os
 import re
 import subprocess
 import sys
@@ -54,6 +55,9 @@ def problems(root: Path, files: list[Path]) -> list[str]:
 
 
 def self_test() -> int:
+    # A hook's GIT_DIR would lead these commands, and guides(), to the real repository.
+    for name in [name for name in os.environ if name.startswith("GIT_")]:
+        del os.environ[name]
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)
         subprocess.run(["git", "init", "-q"], cwd=root, check=True)

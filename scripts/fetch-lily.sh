@@ -8,6 +8,8 @@
 #
 # To build against another checkout instead, set LILY_DESIGN_SYSTEM_DIR to its root; this script is then not needed.
 set -eu
+# Started from a git hook, GIT_DIR would lead the commands below to the repository that is being pushed.
+unset $(git rev-parse --local-env-vars)
 
 LILY_REPO=${LILY_REPO:-https://github.com/LilyDesignSystem/lily-design-system.git}
 LILY_COMMIT=7e1ceca4e1492d638b066c59a4de3d94c639ee64

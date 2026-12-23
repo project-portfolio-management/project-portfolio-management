@@ -17,6 +17,7 @@
   import { errorText } from "#lib/error-text.js";
   import { t, tDynamic, tn } from "#lib/i18n.svelte.js";
   import { formatDate } from "#lib/locale-format.js";
+  import { rebased } from "#lib/rebase.js";
   import { rowOf } from "#lib/row-of.js";
   import { PpmClient, type DeescalationTracker, type QuarterState } from "#lib/api/ppm.js";
   import {
@@ -144,10 +145,12 @@
     }
     busy = true;
     try {
+      const sent = { level, levelNote };
       await ppm.setEscalationLevel(body);
       levelNotice = t("p.deescalation.level_saved", { level: body.level });
-      level = "";
-      levelNote = "";
+      // A box is emptied only when it still holds what was sent.
+      level = rebased(sent.level, level, "");
+      levelNote = rebased(sent.levelNote, levelNote, "");
       await reload();
     } catch (err) {
       levelError = failure("level", err, "p.deescalation.could_not_save");
@@ -167,9 +170,10 @@
     }
     busy = true;
     try {
-      await ppm.addDeescalationCriterion(criterion.trim());
+      const sent = criterion;
+      await ppm.addDeescalationCriterion(sent.trim());
       criterionNotice = t("p.deescalation.criterion_added");
-      criterion = "";
+      criterion = rebased(sent, criterion, "");
       await reload();
     } catch (err) {
       const k = deescalationRefusalKey("criterion", err);
@@ -187,7 +191,9 @@
       evError = t("p.deescalation.problem_criterion_choose");
       return;
     }
-    const typed = { quarter: evQuarter, met: evMet === "" ? null : evMet === "met", note: evNote, link: evLink };
+    // What was in the form when it was sent: it can change during the wait.
+    const [about, met] = [evCriterion, evMet];
+    const typed = { quarter: evQuarter, met: met === "" ? null : met === "met", note: evNote, link: evLink };
     // Which quarter has finished is the service's question, by the deployment's day (AU-145).
     busy = true;
     const today = await deploymentToday(ppm);
@@ -197,18 +203,18 @@
       evError = t(r.problem, { min: NOTE_MIN, max: LINK_MAX });
       return;
     }
-    const c = tracker?.criteria.find((x) => x.pid === evCriterion);
+    const c = tracker?.criteria.find((x) => x.pid === about);
     if (sameEvidence(c, r.body)) {
       evNotice = t("p.deescalation.unchanged");
       return;
     }
     busy = true;
     try {
-      await ppm.setCriterionEvidence(evCriterion, r.body);
+      await ppm.setCriterionEvidence(about, r.body);
       evNotice = t("p.deescalation.evidence_saved", { quarter: qn(r.body.quarter) });
-      evNote = "";
-      evLink = "";
-      evMet = "";
+      evNote = rebased(typed.note, evNote, "");
+      evLink = rebased(typed.link, evLink, "");
+      evMet = rebased(met, evMet, "");
       await reload();
     } catch (err) {
       const k = deescalationRefusalKey("evidence", err);

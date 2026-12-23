@@ -3844,10 +3844,14 @@ A page shows, and acts on, what the reader is looking at.
   - When an action gives the version on the screen another status while another version is being opened, and that one is given up or
     cannot be read, the version on the screen is read again: a draft sent for review is no longer shown as a draft.
   - A save or another action that fails is said even if another version has been opened since, as its text would be lost unseen.
+- **What is sent is what the form held when it was sent.** Where a page asks the service something first (the deployment's day on
+  `/exceptions` and `/deescalation`, whether a person has room on `/resources`), the form stays usable in the wait. The request, the question and the
+  sentence afterwards use what was in the form at the start. Cancelling a decision during the wait sends nothing.
+  - These forms, and the programme status on `/plans/[pid]/programme`, then empty only the boxes that still hold what was sent.
 - **A refusal about one change request** never closes the steps of another.
 - **A dropped connection has a sentence** on `/plans/merge`, like any other failure.
 
-Tests: `tests/e2e/{reviews,me-timesheet,documents,onboarding,plan-change-requests,smoke}.spec.ts` (`holdFirst` in
+Tests: `tests/e2e/{reviews,me-timesheet,documents,onboarding,plan-change-requests,smoke,threshold-exceptions,deescalation,board-resources,plan-programme}.spec.ts` (`holdFirst` in
 `fixtures.ts` holds an answer back), `tests/unit/document-view.test.ts`.
 
 ## Every load drops a late answer (AU-140, AU-181)

@@ -6,7 +6,7 @@
 
 import { test, expect, type Page } from "./test";
 import AxeBuilder from "@axe-core/playwright";
-import { settle, stubPlansApi } from "./fixtures";
+import { holdFirst, settle, stubPlansApi } from "./fixtures";
 
 /** The last `n` finished calendar quarters, oldest first, as the service labels them. */
 function finished(n: number): string[] {
@@ -60,6 +60,7 @@ async function stub(
     levelStatus?: number;
     evidenceStatus?: number;
     createCode?: string;
+    secondCriterion?: boolean;
   } = {},
 ) {
   const byQuarter = [
@@ -127,6 +128,12 @@ async function stub(
       { level: "Level 4", set_on: "2026-07-01", set_by: null },
     ],
   };
+  if (opts.secondCriterion)
+    tracker.criteria.push({
+      ...structuredClone(tracker.criteria[0]!),
+      pid: "c2",
+      criterion: "Suppliers have signed",
+    });
   const scorecards = [
     { pid: "s1", name: "Outcomes", for_deescalation: true, active: true },
   ];
@@ -645,4 +652,72 @@ test("evidence for a quarter that has finished where the deployment is, is sent"
       path: "/api/deescalation/criteria/c1/evidence",
       body: { quarter: QB, met: true, note: "Audit signed" },
     });
+});
+
+// The day is asked for before the evidence is sent, and the form stays usable meanwhile.
+test("evidence goes to the criterion it was given for, and what is typed meanwhile stays", async ({
+  page,
+}) => {
+  const sent = await stub(page, { secondCriterion: true });
+  await page.route("**/api/settings/today-time-zone", (r) =>
+    r.fulfill({ json: { today: new Date().toISOString().slice(0, 10) } }),
+  );
+  const day = await holdFirst(page, /\/api\/settings\/today-time-zone/);
+  await page.goto("/en-001/deescalation");
+  await settle(page);
+  const region = page.getByRole("region", { name: "Criteria for coming down" });
+  const criterion = region.getByRole("combobox", { name: /^Criterion/ });
+  const note = region.getByLabel("Note (at least 5 characters)");
+  const link = region.getByLabel(/^Link/);
+  await criterion.selectOption("c1");
+  await region.getByRole("radio", { name: "Met", exact: true }).check();
+  await note.fill("Audit signed");
+  await region.getByRole("button", { name: "Record the evidence" }).click();
+  await criterion.selectOption("c2");
+  await note.fill("Three of four signed");
+  await link.fill("https://evidence.example/b");
+  await day.release();
+  await expect(region.getByRole("status").last()).not.toHaveText("");
+  expect(sent).toEqual([
+    {
+      method: "PUT",
+      path: "/api/deescalation/criteria/c1/evidence",
+      body: { quarter: QB, met: true, note: "Audit signed" },
+    },
+  ]);
+  await expect(criterion).toHaveValue("c2");
+  await expect(note).toHaveValue("Three of four signed");
+  await expect(link).toHaveValue("https://evidence.example/b");
+  // The answer nobody changed was sent, so it is chosen afresh for the next one.
+  await expect(
+    region.getByRole("radio", { name: "Met", exact: true }),
+  ).not.toBeChecked();
+});
+
+test("a level and a criterion typed while the one before is being saved stay", async ({
+  page,
+}) => {
+  await stub(page);
+  const levelSave = await holdFirst(page, /\/api\/deescalation\/level$/);
+  const criterionSave = await holdFirst(page, /\/api\/deescalation\/criteria$/);
+  await page.goto("/en-001/deescalation");
+  await settle(page);
+  const levels = page.getByRole("region", {
+    name: "Record the escalation level",
+  });
+  const level = levels.getByRole("textbox").first();
+  await level.fill("Level 2");
+  await levels.getByRole("button", { name: "Record the level" }).click();
+  await level.fill("Level 1");
+  await levelSave.release();
+  await expect(levels.getByRole("status")).not.toHaveText("");
+  await expect(level).toHaveValue("Level 1");
+  const region = page.getByRole("region", { name: "Criteria for coming down" });
+  const text = region.getByRole("textbox").first();
+  await text.fill("Suppliers have signed");
+  await region.getByRole("button", { name: "Add the criterion" }).click();
+  await text.fill("Staff have moved");
+  await criterionSave.release();
+  await expect(region.getByRole("status").first()).not.toHaveText("");
+  await expect(text).toHaveValue("Staff have moved");
 });

@@ -9,6 +9,7 @@
   import { t } from "#lib/i18n.svelte.js";
   import { formatDate, formatPercentValue } from "#lib/locale-format.js";
   import { askConfirm } from "#lib/confirm.svelte.js";
+  import { rebased } from "#lib/rebase.js";
   import { PpmClient, type ResourcePlan } from "#lib/api/ppm.js";
   import { isOverCapacity, placeholderRefusalKey, resolveBody } from "#lib/resource-actions-view.js";
 
@@ -43,7 +44,8 @@
       problem = t("p.placeholder.problem_choose");
       return;
     }
-    const r = resolveBody(person, false);
+    const typed = person;
+    const r = resolveBody(typed, false);
     if ("problems" in r) {
       problem = r.problems.map((k) => t(k)).join(" ");
       return;
@@ -60,12 +62,13 @@
           notice = t("p.placeholder.not_given");
           return;
         }
-        const again = resolveBody(person, true);
+        // The person the question named, not one typed since.
+        const again = resolveBody(r.body.person_ref, true);
         if ("body" in again) await ppm.resolvePlaceholder(target.plan_pid, target.allocation_pid, again.body);
       }
       notice = t("p.placeholder.given", { person: r.body.person_ref });
-      chosen = "";
-      person = "";
+      chosen = rebased(target.allocation_pid, chosen, "");
+      person = rebased(typed, person, "");
       onchanged();
     } catch (err) {
       const key = placeholderRefusalKey("resolve", err);

@@ -5,7 +5,7 @@
 
 import { test, expect, type Page } from "./test";
 import AxeBuilder from "@axe-core/playwright";
-import { PID, settle, stubPlansApi } from "./fixtures";
+import { holdFirst, PID, settle, stubPlansApi } from "./fixtures";
 
 const E3 = "66666666-6666-4666-8666-666666666663";
 const row = {
@@ -268,5 +268,61 @@ test("an override until the day it already is where the deployment is, is refuse
     .getByRole("button", { name: "Record the decision", exact: true })
     .click();
   await expect(page.getByRole("alert")).toBeVisible();
+  expect(sent).toEqual([]);
+});
+
+// The day is asked for first, so there is a wait between "Record" and the request. The form stays usable in it.
+const E4 = "66666666-6666-4666-8666-666666666667";
+async function decideAndHold(page: Page) {
+  const sent = await stub(page, [
+    { ...row, pid: E4, threshold_kind: "p80_cap" },
+  ]);
+  await page.route("**/api/settings/today-time-zone", (r) =>
+    r.fulfill({ json: { today: "2026-12-23" } }),
+  );
+  const day = await holdFirst(page, /\/api\/settings\/today-time-zone/);
+  await page.goto("/en-001/exceptions");
+  await settle(page);
+  const open = page.getByRole("button", {
+    name: "Record the decision: Website replatform",
+  });
+  await open.first().click();
+  const action = page.getByRole("combobox", { name: /^Decision/ });
+  const reason = page.getByLabel("Reason (at least 10 characters)");
+  await action.selectOption("pause");
+  await reason.fill("Waiting for the funding decision");
+  await page
+    .getByRole("button", { name: "Record the decision", exact: true })
+    .click();
+  return { sent, day, open, action, reason };
+}
+
+test("a decision sends what the form held when it was sent, whatever is chosen during the wait", async ({
+  page,
+}) => {
+  const { sent, day, action, reason } = await decideAndHold(page);
+  await action.selectOption("stop");
+  await reason.fill("Something else entirely");
+  await day.release();
+  await expect(page.getByRole("status")).toHaveText(
+    "Decision recorded: Pause.",
+  );
+  expect(sent).toEqual([
+    {
+      method: "POST",
+      path: `/api/exceptions/${E3}/threshold-decision`,
+      body: { action: "pause", reason: "Waiting for the funding decision" },
+    },
+  ]);
+});
+
+test("a decision cancelled during the wait is not sent", async ({ page }) => {
+  const { sent, day, open } = await decideAndHold(page);
+  // No other exception can be opened while this one waits.
+  await expect(open.nth(1)).toBeDisabled();
+  await page.getByRole("button", { name: "Cancel" }).click();
+  await day.release();
+  await expect(open.first()).toBeEnabled();
+  await expect(page.getByRole("status")).toHaveText("");
   expect(sent).toEqual([]);
 });

@@ -78,18 +78,21 @@
 
   async function decideThreshold(ev: SubmitEvent, e: DeliveryException) {
     ev.preventDefault();
+    // What the form held when it was sent: it can change, or be cancelled, during the wait.
+    const [chosen, reason, until] = [action, decision, expiry];
     // The service counts an override's days by the deployment's day (AU-145).
     busy = true;
     const today = await deploymentToday(ppm);
     busy = false;
-    const problems = decisionProblems(action, decision, expiry, today);
+    if (deciding !== e.pid) return;
+    const problems = decisionProblems(chosen, reason, until, today);
     if (problems.length > 0) {
       error = t(problems[0]!, { min: REASON_MIN, days: OVERRIDE_MAX_DAYS });
       notice = "";
       return;
     }
-    const body = { action, reason: decision.trim(), ...(action === "override" ? { expiry } : {}) };
-    void act(() => ppm.thresholdDecision(e.pid, body), t("p.thresholds.decided_done", { action: tDynamic(`p.thresholds.action_${action}`) }), "decide");
+    const body = { action: chosen, reason: reason.trim(), ...(chosen === "override" ? { expiry: until } : {}) };
+    void act(() => ppm.thresholdDecision(e.pid, body), t("p.thresholds.decided_done", { action: tDynamic(`p.thresholds.action_${chosen}`) }), "decide");
   }
 
   const word = (v: string) => enumLabel("pk_conf", v);

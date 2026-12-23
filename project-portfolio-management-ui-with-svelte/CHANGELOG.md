@@ -191,6 +191,15 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 - Not done: the board and `/kanban` still have the five built-in columns, and put a task in another state under "To do". Not run against the real service. One text is machine-written in
   the other languages, not reviewed.
 
+### Fixed — a form sends what it held when it was sent (AU-145, follow-up, 2026-12-23)
+
+- A decision on a threshold exception and evidence for coming down ask for the deployment's day first, and read parts of the form after that. A choice changed
+  meanwhile was sent instead, a cancelled decision was sent all the same, and evidence went to the criterion chosen since.
+- A placeholder that would put a person over capacity was given to the person typed since, not to the one the question named.
+- The programme status said the decision chosen since, not the one recorded.
+- These forms empty only the boxes that still hold what was sent.
+- Not done: many other forms still empty their boxes when a save has worked, also when more was typed while it was on its way. Not run against the real service.
+
 ## [0.3.1] - 2026-12-20
 
 ### Changed — release metadata and dependency pins (2026-12-20)

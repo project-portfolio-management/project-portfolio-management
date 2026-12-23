@@ -10,7 +10,7 @@
 
 import { test, expect, type Page } from "./test";
 import AxeBuilder from "@axe-core/playwright";
-import { PID, settle } from "./fixtures";
+import { holdFirst, PID, settle } from "./fixtures";
 
 const P2 = "22222222-2222-4222-8222-222222222222";
 const T1 = "aaaaaaaa-0000-4000-8000-000000000001";
@@ -1207,4 +1207,34 @@ test("passes axe with the new sections open and read", async ({ page }) => {
     .click();
   await expect(page.getByTestId("plan-okr-score")).toBeVisible();
   await audit();
+});
+
+test("a placeholder goes to the person the question named, not to one typed since", async ({
+  page,
+}) => {
+  const path = `/api/plans/${PID}/allocations/${A1}/resolve`;
+  const sent = await stub(
+    page,
+    { [`POST ${path}`]: 409 },
+    { [`POST ${path}`]: "over_capacity" },
+  );
+  const first = await holdFirst(page, /\/allocations\/[^/]+\/resolve$/);
+  await open(page, "/resources");
+  const form = page.getByRole("form", {
+    name: "Give a placeholder to a person",
+  });
+  await form.getByRole("combobox", { name: /^Placeholder/ }).selectOption(A1);
+  await form.getByLabel(/^Person/).fill(PERSON);
+  await form.getByRole("button", { name: "Give it to the person" }).click();
+  await form.getByLabel(/^Person/).fill("person:somebody-else");
+  await first.release();
+  await expect(page.getByRole("alertdialog")).toContainText(PERSON);
+  await answer(page, true);
+  await expect(
+    page.getByTestId("placeholder-actions").getByRole("status"),
+  ).toHaveText(`Given to ${PERSON}.`);
+  expect(writes(sent).map((s) => s.body)).toEqual([
+    { person_ref: PERSON },
+    { person_ref: PERSON, confirm: true },
+  ]);
 });

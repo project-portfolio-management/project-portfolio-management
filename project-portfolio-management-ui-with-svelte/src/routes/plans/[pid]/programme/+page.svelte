@@ -286,6 +286,7 @@
       return;
     }
     busy = true;
+    const sent = { next, reason, reviewPid, exceptionPid };
     try {
       await ppm.decideProgrammeStatus(pid, {
         status: next as "active" | "paused" | "stopped",
@@ -293,11 +294,11 @@
         ...(reviewPid ? { gate_review_pid: reviewPid } : {}),
         ...(exceptionPid ? { exception_pid: exceptionPid } : {}),
       });
-      notice = t("p.programme.decided", { status: enumLabel("pk_status", next) });
-      next = "";
-      reason = "";
-      reviewPid = "";
-      exceptionPid = "";
+      notice = t("p.programme.decided", { status: enumLabel("pk_status", sent.next) });
+      next = rebased(sent.next, next, "");
+      reason = rebased(sent.reason, reason, "");
+      reviewPid = rebased(sent.reviewPid, reviewPid, "");
+      exceptionPid = rebased(sent.exceptionPid, exceptionPid, "");
       await loadStatus();
     } catch (err) {
       const k = programmeRefusalKey(err);

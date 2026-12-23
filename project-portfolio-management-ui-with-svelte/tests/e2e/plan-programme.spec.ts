@@ -7,7 +7,7 @@
 
 import { test, expect, type Page } from "./test";
 import AxeBuilder from "@axe-core/playwright";
-import { PID, settle, stubPlansApi } from "./fixtures";
+import { holdFirst, PID, settle, stubPlansApi } from "./fixtures";
 
 /** How many times the stubbed start check was read since the last `stubProgramme`. */
 let startChecks = 0;
@@ -911,4 +911,29 @@ test("the page reads in Welsh and passes axe", async ({ page }) => {
       (v) => v.impact === "serious" || v.impact === "critical",
     ),
   ).toEqual([]);
+});
+
+test("the sentence names the decision that was sent, and what is chosen meanwhile stays", async ({
+  page,
+}) => {
+  const sent = await stubProgramme(page);
+  await page.goto(`/en-001/plans/${PID}/programme`);
+  await settle(page);
+  const status = page.getByRole("region", { name: "Programme status" });
+  await expect(status.getByText("Status: active")).toBeVisible();
+  const save = await holdFirst(page, /\/programme-status$/);
+  const reason = status.getByLabel("Reason (at least 10 characters)");
+  await status.getByRole("radio", { name: "Pause the programme" }).check();
+  await reason.fill("Waiting for the funding decision.");
+  await status.getByRole("button", { name: "Record the decision" }).click();
+  await status.getByRole("radio", { name: /^Stop the programme/ }).check();
+  await reason.fill("The board wants it stopped.");
+  await save.release();
+  await expect(status.getByRole("status")).toHaveText(
+    "Recorded: the programme is now paused.",
+  );
+  await expect(reason).toHaveValue("The board wants it stopped.");
+  expect(sent.map((s) => (s.body as { status: string }).status)).toEqual([
+    "paused",
+  ]);
 });

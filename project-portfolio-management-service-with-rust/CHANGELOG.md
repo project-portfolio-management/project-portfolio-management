@@ -9,6 +9,11 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Fixed — one project that exceeds the drum does not stop the others (AU-125) (2026-12-22)
+
+- `drum::stagger` compares the load with the drum's capacity on the days of the project being placed, not on every day.
+- Not verified: the drum page was not opened.
+
 ### Security — `rusty_paseto` 0.10.2 (AU-161, 2026-12-22)
 
 - Raised from 0.10.1 in `Cargo.lock` and `fuzz/Cargo.lock` for RUSTSEC-2026-0714 (the claim parser, which the service does not use).

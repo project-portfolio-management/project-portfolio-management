@@ -79,6 +79,20 @@ fn load_at(day: Date, segs: &[Segment]) -> i64 {
         .sum()
 }
 
+/// The highest load on the days `moved` covers, with everything in `placed` counted. Load elsewhere is not its doing:
+/// a project that asks more than the drum has in March says nothing about June (AU-125).
+fn peak_within(moved: &[Segment], placed: &[Segment]) -> i64 {
+    // The load rises only where a segment starts, so these are the days to look at.
+    moved
+        .iter()
+        .chain(placed)
+        .map(|s| s.start)
+        .filter(|day| moved.iter().any(|m| m.start <= *day && *day <= m.end))
+        .map(|day| load_at(day, moved) + load_at(day, placed))
+        .max()
+        .unwrap_or(0)
+}
+
 /// The highest load, taken at every day a segment starts.
 fn peak(segs: &[Segment]) -> i64 {
     segs.iter()
@@ -131,9 +145,7 @@ pub fn stagger(projects: &[Project], capacity_milli: i64, buffer_days: i64) -> V
             else {
                 return false;
             };
-            let mut all = all_placed.clone();
-            all.extend(moved);
-            peak(&all) <= capacity_milli
+            peak_within(&moved, &all_placed) <= capacity_milli
         };
         let placement = |outcome: Outcome, delay: i64, explanation: String| Placement {
             plan: p.plan,
@@ -304,6 +316,53 @@ mod tests {
         assert_eq!(out[0].outcome, Outcome::ExceedsDrum);
         assert_eq!(out[0].delay_days, 0);
         assert!(out[0].explanation.contains("alone"));
+    }
+
+    /// AU-125: load the drum cannot carry counts only on its own days.
+    #[test]
+    fn a_project_that_exceeds_the_drum_does_not_hold_up_one_on_other_days() {
+        let ps = [
+            project(1, "Big", d(3, 2), d(3, 31), 2500),
+            project(2, "Small", d(6, 1), d(6, 30), 200),
+            project(3, "Beside", d(3, 30), d(4, 10), 200),
+        ];
+        let out = stagger(&ps, 1000, 7);
+        let of = |n: &str| out.iter().find(|p| p.name == n).unwrap();
+        assert_eq!(of("Big").outcome, Outcome::ExceedsDrum);
+        assert_eq!(of("Small").outcome, Outcome::AsPlanned);
+        assert_eq!(of("Small").delay_days, 0);
+        // One on the same days still waits: Big's last use is 31 March, so a day and the 7-day buffer later.
+        assert_eq!(of("Beside").outcome, Outcome::Staggered);
+        assert_eq!(of("Beside").proposed_first_use, d(4, 8));
+    }
+
+    /// The load is measured inside the moved work too, not only where it starts.
+    #[test]
+    fn a_collision_in_the_middle_of_the_work_is_seen() {
+        let ps = [
+            project(1, "Early", d(3, 1), d(3, 2), 1000),
+            Project {
+                plan: Uuid::from_u128(2),
+                name: "Two parts".into(),
+                segments: vec![
+                    Segment {
+                        start: d(3, 3),
+                        end: d(3, 4),
+                        milli_fte: 100,
+                    },
+                    Segment {
+                        start: d(3, 20),
+                        end: d(3, 25),
+                        milli_fte: 900,
+                    },
+                ],
+            },
+            project(3, "Long", d(3, 10), d(3, 31), 500),
+        ];
+        let out = stagger(&ps, 1000, 0);
+        let long = out.iter().find(|p| p.name == "Long").unwrap();
+        assert_eq!(long.outcome, Outcome::Staggered);
+        assert_eq!(long.proposed_first_use, d(3, 26));
     }
 
     #[test]

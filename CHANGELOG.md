@@ -18,6 +18,8 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 22 December
 
+- **The drum staggers projects after one that asks too much (AU-125).** A project that asked for more than the drum has made every later project "no slot", on any
+  date. The load is now looked at only on the days of the project being placed. Not done: the page was not looked at in a browser.
 - **`rusty_paseto` 0.10.2 (AU-161).** Raised in both service lock files, for RUSTSEC-2026-0714, which had made CI's advisory checks fail. The flaw is in the
   crate's claim parser; by reading, the service and its login library use only the crate's `core` layer, which does not have it. Verified: `cargo deny
   check advisories` in both, and the token tests. Not done: no release carries it yet; `v0.3.1` holds 0.10.1.

@@ -219,8 +219,6 @@ Each row is a rule the code does not keep today. The specification stands; the c
 | Rule | What happens today | Item |
 |---|---|---|
 | A gate decision is the one the person chose | The governance page sends translated words; an untouched, blank choice records `approved` | AU-124 |
-| Projects needing the drum at once are staggered | None is placed after a project that exceeds the drum | AU-125 |
-| With no uncertainty, a simulated finish equals the critical path's | Not when a task has no duration | AU-126 |
 | Work on an assignee's own calendar is placed on their days | Several bounds count plan days, giving false negative float | AU-127 |
 | Recorded benefit amounts add up | Two at the same moment lose one | AU-129 |
 | Board trends are the stored snapshots | Only the oldest, up to the limit | AU-130 |

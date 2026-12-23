@@ -346,7 +346,10 @@ async fn body(
             .collect();
         currencies.sort();
         currencies.dedup();
-        if currencies.is_empty() && before.unrated_minutes == 0 && after.unrated_minutes == 0 {
+        let none = |t: &super::cost_rates::LabourTotals| {
+            t.by_currency.is_empty() && t.unrated_minutes == 0 && t.unplaced_minutes == 0
+        };
+        if none(&before) && none(&after) {
             serde_json::json!({ "available": false, "reason": "no_costed_work" })
         } else {
             serde_json::json!({
@@ -357,7 +360,9 @@ async fn body(
                 }).collect::<Vec<_>>(),
                 "unrated_minutes_before": before.unrated_minutes,
                 "unrated_minutes_after": after.unrated_minutes,
-                "note": "Planned labour cost: each task's work spread over its business days and priced day by day at the rate in force, per currency. A shift across a rate change, or a duration change on a task with work, changes it. Work with no rate is counted apart (unknown, never zero); expenses are unchanged by edits and not shown.",
+                "unplaced_minutes_before": before.unplaced_minutes,
+                "unplaced_minutes_after": after.unplaced_minutes,
+                "note": "Planned labour cost: each task's work spread over its business days and priced day by day at the rate in force, per currency. A shift across a rate change, or a duration change on a task with work, changes it. Work with no rate, and assigned work with no working day to price it on, are counted apart (unknown, never zero); expenses are unchanged by edits and not shown.",
             })
         }
     } else {

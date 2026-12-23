@@ -252,7 +252,8 @@ async fn request_move(
     .bind(approver)
     .bind("requested")
     .bind(json!(knock_on).to_string())
-    .bind(json!({ "labour": cost, "unrated_minutes_before": b_cost.unrated_minutes, "unrated_minutes_after": a_cost.unrated_minutes }).to_string())
+    .bind(json!({ "labour": cost, "unrated_minutes_before": b_cost.unrated_minutes, "unrated_minutes_after": a_cost.unrated_minutes,
+        "unplaced_minutes_before": b_cost.unplaced_minutes, "unplaced_minutes_after": a_cost.unplaced_minutes }).to_string())
     .fetch_one(tx.conn())
     .await?;
     AuditModel::record_on(tx.conn(), row.pid, "deployment_move_requested", caller.actor(), Some(json!({ "task": task.pid, "from": from, "to": b.new_start, "knock_on": knock_on.len() }))).await

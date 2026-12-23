@@ -7,6 +7,8 @@
 //! sorts last — never `0`**, because zero means *measured and failing*
 //! and using it for *not measured* is how a dashboard lies.
 
+use std::collections::BTreeSet;
+
 use serde::{Deserialize, Serialize};
 
 /// Basis-point scale.
@@ -71,8 +73,10 @@ impl Method {
 /// One observed value point.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ValueFact {
-    /// Minor units.
+    /// Minor units of `currency`, or the metric's own unit when there is none.
     pub value: i64,
+    /// The currency; `None` for a value that is not money (hours saved, say).
+    pub currency: Option<String>,
     /// How it was arrived at.
     pub method: Method,
     /// Whether this is the first measurable value for its plan.
@@ -89,12 +93,16 @@ pub struct Roi {
     pub basis_points: Option<i64>,
     /// Why it is absent.
     pub absent: Option<Absent>,
-    /// Numerator input.
-    pub realized_minor: i64,
-    /// Denominator input.
-    pub investment_minor: i64,
+    /// The one currency of both inputs; `None` when there is no money or more than one.
+    pub currency: Option<String>,
+    /// Numerator input; `None` when the money is in more than one currency.
+    pub realized_minor: Option<i64>,
+    /// Denominator input; `None` when the money is in more than one currency.
+    pub investment_minor: Option<i64>,
     /// The mix of evidence behind `realized_minor`.
     pub measured_share_basis_points: Option<i64>,
+    /// Value points that are not money, so are in no figure here.
+    pub points_not_money: usize,
 }
 
 /// Compute transformation ROI.
@@ -102,38 +110,63 @@ pub struct Roi {
 /// A non-positive investment is undefined rather than infinite: a plan
 /// that cost nothing has no return *ratio*, whatever value it produced.
 ///
-/// `None` when the values do not total within an `i64`: the stored amounts are corrupt (RCA-IN-6), so there is no
-/// realized figure, not a bound.
+/// `spent` is each cost with its currency. Only values that are money count, and all the money, realized and spent,
+/// must be in one currency: none is converted, so otherwise neither total is stated (AU-170).
+///
+/// `None` when the amounts of one currency do not total within an `i64`: the stored amounts are corrupt (RCA-IN-6),
+/// so there is no figure, not a bound.
 #[must_use]
-pub fn roi(values: &[ValueFact], investment_minor: i64) -> Option<Roi> {
-    let realized: i64 = values
+pub fn roi(values: &[ValueFact], spent: &[(&str, i64)]) -> Option<Roi> {
+    let code = |c: &str| Some(c.trim().to_ascii_uppercase()).filter(|c| !c.is_empty());
+    let money: Vec<(String, &ValueFact)> = values
         .iter()
-        .try_fold(0_i64, |a, v| a.checked_add(v.value))?;
-    let measured = values
+        .filter_map(|v| Some((v.currency.as_deref().and_then(code)?, v)))
+        .collect();
+    let mut currencies: BTreeSet<String> = money.iter().map(|(c, _)| c.clone()).collect();
+    currencies.extend(spent.iter().filter_map(|(c, _)| code(c)));
+    let measured = money
         .iter()
-        .filter(|v| v.method == Method::Measured)
+        .filter(|(_, v)| v.method == Method::Measured)
         .count();
 
-    let (basis_points, absent) = if values.is_empty() {
-        (None, Some(Absent::Unrealized))
-    } else if investment_minor <= 0 {
-        (None, Some(Absent::NoDenominator))
+    let mixed = currencies.len() > 1;
+    let (realized, investment) = if mixed {
+        (None, None)
     } else {
-        match realized
-            .checked_sub(investment_minor)
+        (
+            Some(
+                money
+                    .iter()
+                    .try_fold(0_i64, |a, (_, v)| a.checked_add(v.value))?,
+            ),
+            Some(
+                spent
+                    .iter()
+                    .try_fold(0_i64, |a, (_, m)| a.checked_add(*m))?,
+            ),
+        )
+    };
+    let (basis_points, absent) = match (realized, investment) {
+        (Some(_), Some(_)) if money.is_empty() => (None, Some(Absent::Unrealized)),
+        (Some(realized), Some(investment)) if investment > 0 => match realized
+            .checked_sub(investment)
             .and_then(|delta| delta.checked_mul(BASIS_POINTS))
         {
-            Some(scaled) => (Some(scaled / investment_minor), None),
+            Some(scaled) => (Some(scaled / investment), None),
             None => (None, Some(Absent::Overflow)),
-        }
+        },
+        (Some(_), Some(_)) => (None, Some(Absent::NoDenominator)),
+        _ => (None, Some(Absent::MixedCurrency)),
     };
 
     Some(Roi {
         basis_points,
         absent,
+        currency: currencies.pop_first().filter(|_| !mixed),
         realized_minor: realized,
-        investment_minor,
-        measured_share_basis_points: i64::try_from(values.len())
+        investment_minor: investment,
+        points_not_money: values.len() - money.len(),
+        measured_share_basis_points: i64::try_from(money.len())
             .ok()
             .filter(|total| *total > 0)
             .and_then(|total| {
@@ -327,6 +360,7 @@ mod tests {
     fn value(v: i64, method: Method) -> ValueFact {
         ValueFact {
             value: v,
+            currency: Some("GBP".to_string()),
             method,
             is_first_measurable: false,
             days_from_approval: None,
@@ -335,7 +369,7 @@ mod tests {
 
     /// ROI of values that total within an `i64`.
     fn roi_of(values: &[ValueFact], investment_minor: i64) -> Roi {
-        roi(values, investment_minor).expect("small amounts fit")
+        roi(values, &[("GBP", investment_minor)]).expect("small amounts fit")
     }
 
     /// ROI ships its inputs and the evidence mix behind them.
@@ -353,8 +387,9 @@ mod tests {
             Some(10_000),
             "2m realized on 1m invested = 100%"
         );
-        assert_eq!(r.realized_minor, 2_000_000);
-        assert_eq!(r.investment_minor, 1_000_000);
+        assert_eq!(r.realized_minor, Some(2_000_000));
+        assert_eq!(r.investment_minor, Some(1_000_000));
+        assert_eq!(r.currency.as_deref(), Some("GBP"));
         assert_eq!(
             r.measured_share_basis_points,
             Some(5_000),
@@ -377,6 +412,67 @@ mod tests {
     fn a_zero_investment_has_no_ratio() {
         let r = roi_of(&[value(1, Method::Measured)], 0);
         assert_eq!(r.absent, Some(Absent::NoDenominator));
+    }
+
+    /// AU-170: money in two currencies is never added, wherever the second one is.
+    #[test]
+    fn a_return_is_never_worked_out_across_currencies() {
+        let usd = ValueFact {
+            currency: Some("USD".to_string()),
+            ..value(500, Method::Measured)
+        };
+        let gbp = value(100, Method::Measured);
+        for (values, spent) in [
+            (vec![gbp.clone(), usd.clone()], vec![("GBP", 50)]),
+            (vec![usd], vec![("GBP", 50)]),
+            (vec![gbp.clone()], vec![("GBP", 50), ("USD", 50)]),
+        ] {
+            let r = roi(&values, &spent).unwrap();
+            assert_eq!(r.absent, Some(Absent::MixedCurrency), "{r:?}");
+            assert_eq!(
+                (r.basis_points, r.realized_minor, r.investment_minor),
+                (None, None, None)
+            );
+            assert_eq!(r.currency, None);
+        }
+        // The same currency in another case is one currency.
+        let lower = ValueFact {
+            currency: Some(" gbp ".to_string()),
+            ..gbp
+        };
+        assert_eq!(
+            roi(&[lower], &[("GBP", 50)]).unwrap().basis_points,
+            Some(10_000)
+        );
+    }
+
+    /// AU-170: hours saved are not pence. A value with no currency is counted apart.
+    #[test]
+    fn a_value_that_is_not_money_is_in_no_return() {
+        let hours = ValueFact {
+            currency: None,
+            ..value(900, Method::Measured)
+        };
+        let blank = ValueFact {
+            currency: Some(" ".to_string()),
+            ..hours.clone()
+        };
+        let r = roi_of(&[hours.clone(), blank, value(200, Method::Asserted)], 100);
+        assert_eq!(r.basis_points, Some(10_000));
+        assert_eq!(r.realized_minor, Some(200));
+        assert_eq!(r.points_not_money, 2);
+        assert_eq!(r.measured_share_basis_points, Some(0), "of the money only");
+        let none = roi_of(&[hours], 100);
+        assert_eq!(none.absent, Some(Absent::Unrealized));
+        assert_eq!((none.realized_minor, none.points_not_money), (Some(0), 1));
+    }
+
+    /// Amounts of one currency that do not total have no figure.
+    #[test]
+    fn a_total_that_does_not_fit_is_no_figure() {
+        let big = value(i64::MAX, Method::Measured);
+        assert_eq!(roi(&[big.clone(), big], &[("GBP", 1)]), None);
+        assert_eq!(roi(&[], &[("GBP", i64::MAX), ("GBP", 1)]), None);
     }
 
     /// An unrecognized method reads as the **weakest** evidence, not the
@@ -458,6 +554,7 @@ mod tests {
             .iter()
             .map(|d| ValueFact {
                 value: 1,
+                currency: None,
                 method: Method::Measured,
                 is_first_measurable: true,
                 days_from_approval: Some(*d),
@@ -504,7 +601,7 @@ mod tests {
     /// Untrusted values must not panic.
     #[test]
     fn extreme_values_are_total() {
-        let r = roi(&[value(i64::MAX, Method::Measured); 1], 1).expect("one value fits");
+        let r = roi(&[value(i64::MAX, Method::Measured)], &[("GBP", 1)]).expect("one value fits");
         assert!(r.basis_points.is_none() || r.basis_points.is_some());
         assert!(
             roi(
@@ -512,7 +609,7 @@ mod tests {
                     value(i64::MAX, Method::Measured),
                     value(1, Method::Measured)
                 ],
-                1
+                &[("GBP", 1)]
             )
             .is_none(),
             "no realized figure, not a bound"

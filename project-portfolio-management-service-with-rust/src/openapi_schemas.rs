@@ -248,7 +248,8 @@ pub fn schemas() -> Value {
         "FundingSourceList": obj(&["funding_sources"], json!({ "funding_sources": list(r("FundingSource")) })),
         "LineFundingSourceInput": obj(&[], json!({
             "funding_source_pid": { "type": "string", "format": "uuid", "nullable": true, "description": "An active source, or null to clear." } })),
-        "LineFundingSourceSet": obj(&["line"], json!({ "line": uuid(), "funding_source_pid": uuid_null() })),
+        "LineFundingSourceSet": obj(&["line"], json!({ "line": uuid(), "funding_source_pid": uuid_null(),
+            "funding_allocation_pid": uuid_null(), "left_allocation_pid": uuid_null() })),
         "MoneyRow": obj(&["funding_source", "class", "currency", "budget_minor", "spend_minor", "variance_minor"], json!({
             "funding_source_pid": uuid_null(), "funding_source": { "type": "string", "description": "\"no funding source\" when the line has none." },
             "class": en(&["capex", "opex", "all"]), "currency": s(),

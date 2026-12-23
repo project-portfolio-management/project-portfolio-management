@@ -704,7 +704,11 @@ sentiment.
   value points reports `unrealized` with a reason and sorts last, not
   `0%`, which would read as measured failure. ROI is computed **within a
   single currency only** (no FX), the same restriction Smart Score
-  already carries.
+  already carries: when the value points and the budget lines are not all in
+  one currency, the ROI, the realized value and the investment are `null`
+  with `mixed_currency`. A value point with no currency (hours saved, say)
+  is not money: it is in none of the three, and `points_not_money` counts
+  it. With no value point in money the reason is `unrealized` (AU-170).
 
 - **FR-34 Strategic performance metrics.** `GET /api/plans/{pid}/performance`
   and the portfolio-wide `GET /api/performance`, organized in the six
@@ -854,7 +858,9 @@ across currencies.
   append-only; a day before the first rate has no rate (`null`, never
   zero). Material and fixed task costs with an accrual (`start`,
   `prorated`, `end`); `GET …/cost-plan` (planned cost by period, per
-  currency); `POST …/labour-costs/record` snapshots the rate used so a
+  currency; assigned work with no working day to price it on is listed under
+  `unplaced_work` with its minutes and the reason, and the what-if's cost
+  counts it as `unplaced_minutes_before` and `_after`, AU-170); `POST …/labour-costs/record` snapshots the rate used so a
   later rate change never rewrites an actual. **Finance gate:** every
   route is admitted only for `access=admin` or `finance=cost_rates`
   (or authentication off); anyone else gets `404`, and no rate or cost

@@ -333,6 +333,7 @@ async fn value_realization(
         .iter()
         .map(|row| rules::ValueFact {
             value: row.value,
+            currency: row.currency.clone(),
             method: rules::Method::parse(Some(&row.method)),
             is_first_measurable: row.is_first_measurable,
             days_from_approval: approved_at
@@ -343,34 +344,14 @@ async fn value_realization(
     // Investment is **actual** cost, not planned: ROI on money not yet
     // spent is a forecast, and this view reports what happened.
     //
-    // Budget lines carry a currency each, so a mixed-currency plan has
-    // no single investment figure. This service converts nowhere, so
-    // the ROI is withheld with `mixed_currency` rather than silently
-    // adding pounds to euros — the restriction Smart Score already
-    // carries.
-    let currencies: std::collections::BTreeSet<&str> =
-        budgets.iter().map(|line| line.currency.as_str()).collect();
-    let mixed = currencies.len() > 1;
-    let investment: i64 = super::or_overflow(
-        budgets
-            .iter()
-            .try_fold(0_i64, |acc, line| acc.checked_add(line.actual_minor)),
-        "investment",
-    )?;
-    let roi = if mixed {
-        rules::Roi {
-            basis_points: None,
-            absent: Some(rules::Absent::MixedCurrency),
-            realized_minor: super::or_overflow(
-                facts.iter().try_fold(0_i64, |a, f| a.checked_add(f.value)),
-                "realized value",
-            )?,
-            investment_minor: investment,
-            measured_share_basis_points: None,
-        }
-    } else {
-        super::or_overflow(rules::roi(&facts, investment), "realized value")?
-    };
+    // This service converts no currency, so `rules::roi` withholds the ROI
+    // with `mixed_currency` rather than adding pounds to euros — the
+    // restriction Smart Score already carries.
+    let spent: Vec<(&str, i64)> = budgets
+        .iter()
+        .map(|line| (line.currency.as_str(), line.actual_minor))
+        .collect();
+    let roi = super::or_overflow(rules::roi(&facts, &spent), "realized value or investment")?;
 
     let adoption_view = adoption.as_ref().map_or_else(
         || serde_json::json!({ "measured": false, "reason": "no adoption snapshot recorded" }),

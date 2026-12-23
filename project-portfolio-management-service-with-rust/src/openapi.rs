@@ -1398,7 +1398,7 @@ fn value_paths() -> Value {
             "get": {
                 "tags": ["value"],
                 "summary": "The realized-gains view: transformation ROI, Time-to-Value, adoption, performance to business case",
-                "description": "Every figure is derived on read, so recording a value point corrects every number resting on it. Investment is actual cost, not planned — ROI on money not yet spent is a forecast, and this view reports what happened. A mixed-currency plan has no single investment figure, so the ROI is withheld with mixed_currency rather than silently adding pounds to euros. Absent evidence reports null with a reason and sorts last, never 0: a plan with no value points has not failed to deliver — it has not been measured, and those are different findings.",
+                "description": "Every figure is derived on read, so recording a value point corrects every number resting on it. Investment is actual cost, not planned — ROI on money not yet spent is a forecast, and this view reports what happened. Only value points with a currency are money; the others are counted in points_not_money and are in no figure. When the value and the cost are not all in one currency, the ROI and both its inputs are null with mixed_currency rather than silently adding pounds to euros. Absent evidence reports null with a reason and sorts last, never 0: a plan with no value points has not failed to deliver — it has not been measured, and those are different findings.",
                 "parameters": [plan],
                 "responses": {
                     "200": { "description": "Derived view (ETag-conditional; carries as_of)" },

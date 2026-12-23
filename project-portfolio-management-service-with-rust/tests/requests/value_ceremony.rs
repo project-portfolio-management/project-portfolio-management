@@ -234,7 +234,7 @@ async fn the_time_to_value_clock_stops_once() {
 
         let first = request
             .post(&format!("/api/plans/{plan}/value-points"))
-            .json(&json!({ "value": 250_000, "method": "measured", "is_first_measurable": true }))
+            .json(&json!({ "value": 250_000, "currency": "GBP", "method": "measured", "is_first_measurable": true }))
             .await;
         assert_eq!(first.status_code(), 200);
 
@@ -247,7 +247,7 @@ async fn the_time_to_value_clock_stops_once() {
         // A later, ordinary value point is fine.
         let ordinary = request
             .post(&format!("/api/plans/{plan}/value-points"))
-            .json(&json!({ "value": 100_000, "method": "estimated" }))
+            .json(&json!({ "value": 100_000, "currency": "GBP", "method": "estimated" }))
             .await;
         assert_eq!(ordinary.status_code(), 200);
 
@@ -304,6 +304,52 @@ async fn nps_carries_its_count_and_no_baseline_is_never_on_plan() {
         assert_eq!(nps["detractors"], 1);
         // 66% promoters − 33% detractors = 33.
         assert_eq!(nps["score"], 33);
+    })
+    .await;
+}
+
+/// AU-170: hours saved are not pence, and dollars are not pounds: the return holds money of one currency, or no figure.
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (DB_URL); run with `cargo test -- --ignored`"]
+async fn a_return_adds_only_money_of_one_currency() {
+    super::isolate_search_index();
+    request::<App, _, _>(|request, ctx| async move {
+        let plan = create_plan!(request, "Return plan");
+        request
+            .post(&format!("/api/plans/{plan}/budget-lines"))
+            .json(&json!({ "category": "capex", "description": "Build", "currency": "GBP", "planned_minor": 1_000 }))
+            .await
+            .assert_status_ok();
+        sqlx::query("UPDATE budget_lines SET actual_minor = 1000 WHERE plan_pid = $1::uuid")
+            .bind(&plan)
+            .execute(project_portfolio_management::db::pool(&ctx))
+            .await
+            .expect("the cost");
+        let roi = |point: Value| {
+            let (request, plan) = (&request, &plan);
+            async move {
+                request
+                    .post(&format!("/api/plans/{plan}/value-points"))
+                    .json(&point)
+                    .await
+                    .assert_status_ok();
+                let view: Value = request
+                    .get(&format!("/api/plans/{plan}/value-realization"))
+                    .await
+                    .json();
+                view["transformation_roi"].clone()
+            }
+        };
+        let money = roi(json!({ "value": 1_500, "currency": "GBP", "method": "measured" })).await;
+        assert_eq!(money["basis_points"], 5_000, "{money}");
+        let hours = roi(json!({ "value": 40_000, "method": "measured" })).await;
+        assert_eq!(hours["basis_points"], 5_000, "hours are not pence: {hours}");
+        assert_eq!(hours["realized_minor"], 1_500, "{hours}");
+        assert_eq!(hours["points_not_money"], 1, "said, not dropped: {hours}");
+        let mixed = roi(json!({ "value": 700, "currency": "USD", "method": "measured" })).await;
+        assert_eq!(mixed["absent"], "mixed_currency", "{mixed}");
+        assert!(mixed["basis_points"].is_null() && mixed["realized_minor"].is_null(), "{mixed}");
     })
     .await;
 }

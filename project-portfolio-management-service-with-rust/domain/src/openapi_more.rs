@@ -1237,8 +1237,8 @@ fn funding_paths() -> Value {
         },
         "/api/plans/{pid}/budget-lines/{line}/funding-source": {
             "put": op("funding", "Set or clear a budget line's funding source",
-                "Body: funding_source_pid (an active source, or null to clear). Audited.",
-                vec![uuid_param("pid"), uuid_param("line")], &[("200", "line, funding_source_pid"), ("404", "No such line, or not a plan you can read"), ("422", "Not an active funding source")])
+                "Body: funding_source_pid (an active source, or null to clear). A line that draws on an allocation of another source leaves it: left_allocation_pid names it. Audited.",
+                vec![uuid_param("pid"), uuid_param("line")], &[("200", "line, funding_source_pid, funding_allocation_pid (null when it draws on none), left_allocation_pid"), ("404", "No such line, or not a plan you can read"), ("422", "Not an active funding source")])
         },
         "/api/portfolio-money": {
             "get": op("funding", "Programme money by funding source for a financial year",
@@ -2448,9 +2448,9 @@ fn cost_rate_paths() -> Value {
         },
         "/api/plans/{pid}/cost-plan": {
             "get": op("costs", "The planned cost by period, per currency",
-                &format!("Labour = each task's work profile (PJ-5) priced day by day at the rate in force that day; daily costs sum exactly to the rounded total. Expenses accrue by their rule. Work with no rate is listed under unrated and costs nothing here (unknown, never zero); currencies are never added together. Same window and period parameters as work-profile, plus table. {gate}"),
+                &format!("Labour = each task's work profile (PJ-5) priced day by day at the rate in force that day; daily costs sum exactly to the rounded total. Expenses accrue by their rule. Work with no rate is listed under unrated and costs nothing here (unknown, never zero), as is assigned work with no working day to price it on, under unplaced_work; currencies are never added together. Same window and period parameters as work-profile, plus table. {gate}"),
                 vec![uuid_param("pid"), query("from", false, ""), query("to", false, ""), query("period", false, "day, week (default) or month"), query("table", false, "default standard")],
-                &[("200", "currencies, tasks, unrated, unassigned, unplaced"), ("404", "Unknown or not permitted"), ("422", "Bad window")])
+                &[("200", "currencies, tasks, unrated, unassigned, unplaced (expenses), unplaced_work"), ("404", "Unknown or not permitted"), ("422", "Bad window")])
         },
         "/api/plans/{pid}/labour-costs/record": {
             "post": op("costs", "Price recorded time entries and store the rate with each cost",

@@ -159,16 +159,19 @@ async fn create(
     format::json(view(&row, &src.name))
 }
 
-/// The lines drawing on each allocation that the caller may read.
+/// The lines drawing on each allocation that the caller may read. A line that moved to another source before AU-170 was
+/// fixed may still name its old allocation; it does not count there.
 async fn lines_by_allocation(
     ctx: &AppContext,
     visible: &HashSet<Uuid>,
 ) -> Result<HashMap<Uuid, Vec<budget_lines::Model>>> {
     let mut out: HashMap<Uuid, Vec<budget_lines::Model>> = HashMap::new();
     for l in sqlx::query_as::<_, budget_lines::Model>(
-        "SELECT * FROM budget_lines
-         WHERE deleted_at IS NULL AND funding_allocation_pid IS NOT NULL
-         ORDER BY id",
+        "SELECT b.* FROM budget_lines b
+         JOIN funding_allocations a ON a.pid = b.funding_allocation_pid
+              AND a.funding_source_pid = b.funding_source_pid
+         WHERE b.deleted_at IS NULL
+         ORDER BY b.id",
     )
     .fetch_all(crate::db::pool(ctx))
     .await?
@@ -225,19 +228,21 @@ async fn attach(
     Json(b): Json<AttachBody>,
 ) -> Result<Response> {
     let plan = super::governance::find_item(&ctx, &pid).await?;
+    let mut tx = crate::db::begin(&ctx).await?;
+    // Locked, so that the source checked here is still the line's when it is attached (AU-170).
     let row: budget_lines::Model = sqlx::query_as(
-        "SELECT * FROM budget_lines WHERE pid = $1 AND plan_pid = $2 AND deleted_at IS NULL LIMIT 1",
+        "SELECT * FROM budget_lines WHERE pid = $1 AND plan_pid = $2 AND deleted_at IS NULL FOR UPDATE",
     )
     .bind(line)
     .bind(plan.pid)
-    .fetch_optional(crate::db::pool(&ctx))
+    .fetch_optional(tx.conn())
     .await?
     .ok_or(Error::NotFound)?;
     if let Some(a) = b.funding_allocation_pid {
         let alloc: allocations::Model =
             sqlx::query_as("SELECT * FROM funding_allocations WHERE pid = $1 LIMIT 1")
                 .bind(a)
-                .fetch_optional(crate::db::pool(&ctx))
+                .fetch_optional(tx.conn())
                 .await?
                 .ok_or_else(|| unprocessable("funding_allocation_pid is not an allocation"))?;
         if row.funding_source_pid != Some(alloc.funding_source_pid) {
@@ -251,7 +256,6 @@ async fn attach(
             ));
         }
     }
-    let mut tx = crate::db::begin(&ctx).await?;
     sqlx::query("UPDATE budget_lines SET funding_allocation_pid = $1 WHERE id = $2 RETURNING id")
         .bind(b.funding_allocation_pid)
         .bind(row.id)

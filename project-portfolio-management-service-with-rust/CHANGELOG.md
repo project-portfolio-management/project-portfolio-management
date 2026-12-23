@@ -9,6 +9,16 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Fixed — a return, an allocation and a cost plan that add up (AU-170, the rest) (2026-12-23)
+
+- `GET /api/plans/{pid}/value-realization`: the return adds only value points in money, and only when they and the budget lines are in one currency. Before, dollars were added to
+  pounds, and hours saved to pence. **The answer changes:** `realized_minor` and `investment_minor` are `null` with `mixed_currency`; `currency` and `points_not_money` are new. A
+  value point recorded without a currency no longer counts as money, so a return that rested on such points changes.
+- A budget line moved to another funding source leaves the old source's allocation, and the answer names it (`left_allocation_pid`). A line left there by an earlier version no longer counts there.
+- `GET …/cost-plan` lists assigned work it cannot place (`unplaced_work`), and the what-if and the deployment move count it (`unplaced_minutes_before`, `_after`).
+- Not done: the web interface does not show `unplaced_work` or `points_not_money` yet, and its words for `mixed_currency` name only the budget lines. Value points stored without a
+  currency are not repaired: nothing says what they were.
+
 ### Fixed — the day of an import is not the day the work was finished (AU-171) (2026-12-23)
 
 - **`spi_t` can become null.** AU-171 (below) stops SPI(t) on the day the last task was finished, and took the day a finished task was imported, copied or
@@ -90,6 +100,7 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 - Free float is now a slip of the start, as total float is. A chain of critical tasks runs across the assignee's days off.
 - A baseline taken before shows the new dates as a change. Not verified: the time a simulation takes on a large plan with many own calendars.
 
+||||||| parent of bd70dbf0 (fix: a return holds one currency, a moved line leaves its allocation, unplaced work is listed (AU-170))
 ### Fixed — the rate limits are checked under their real names (AU-186) (2026-12-23)
 
 - `RATE_LIMIT_…` in place of names nothing reads; a test holds the list to `rate_limit.rs`. **Changed:** a value out of range now stops the start; it was

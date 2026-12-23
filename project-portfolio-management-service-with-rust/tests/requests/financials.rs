@@ -367,3 +367,118 @@ async fn rollups_reach_a_subtree_created_after_thousands_of_other_plans() {
     })
     .await;
 }
+
+/// AU-170: an allocation is money of one source, so a budget line that moves to another source no longer draws on it.
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (DB_URL); run with `cargo test -- --ignored`"]
+async fn a_line_that_changes_its_source_leaves_the_old_allocation() {
+    super::isolate_search_index();
+    request::<App, _, _>(|request, ctx| async move {
+        let plan = seed_plan(&request, "Moved money").await;
+        let pid_of = |v: Value| v["pid"].as_str().unwrap_or_else(|| panic!("{v}")).to_string();
+        let source = |name: &'static str| {
+            let request = &request;
+            async move {
+                pid_of(request.post("/api/funding-sources").json(&json!({ "name": name })).await.json())
+            }
+        };
+        let (grant, loan) = (source("Moved grant").await, source("Moved loan").await);
+        let allocation = pid_of(
+            request
+                .post("/api/funding-allocations")
+                .json(&json!({ "funding_source_pid": grant, "amount_minor": 900, "currency": "GBP", "allocated_on": "2026-04-01" }))
+                .await
+                .json(),
+        );
+        let line = pid_of(
+            request
+                .post(&format!("/api/plans/{plan}/budget-lines"))
+                .json(&json!({ "category": "capex", "description": "Build", "currency": "GBP", "planned_minor": 600, "funding_source_pid": grant }))
+                .await
+                .json(),
+        );
+        let set = |what: &'static str, body: Value| {
+            let (request, plan, line) = (&request, &plan, &line);
+            async move {
+                let r = request.put(&format!("/api/plans/{plan}/budget-lines/{line}/{what}")).json(&body).await;
+                r.assert_status_ok();
+                r.json::<Value>()
+            }
+        };
+        let untraced = || async {
+            let v: Value = request.get(&format!("/api/funding-allocations/{allocation}/trace")).await.json();
+            v["money"]["untraced_minor"].as_i64()
+        };
+        set("funding-allocation", json!({ "funding_allocation_pid": allocation })).await;
+        assert_eq!(untraced().await, Some(300));
+        let same = set("funding-source", json!({ "funding_source_pid": grant })).await;
+        assert_eq!(untraced().await, Some(300), "the same source changes nothing: {same}");
+        let moved = set("funding-source", json!({ "funding_source_pid": loan })).await;
+        assert_eq!(untraced().await, Some(900), "the loan's line is not the grant's");
+        assert_eq!(moved["left_allocation_pid"], json!(allocation), "said: {moved}");
+        assert!(moved["funding_allocation_pid"].is_null(), "{moved}");
+
+        // A line left on the wrong allocation by an earlier version does not count there either.
+        sqlx::query("UPDATE budget_lines SET funding_allocation_pid = $1::uuid WHERE pid = $2::uuid")
+            .bind(&allocation)
+            .bind(&line)
+            .execute(project_portfolio_management::db::pool(&ctx))
+            .await
+            .expect("the old state");
+        assert_eq!(untraced().await, Some(900));
+    })
+    .await;
+}
+
+/// AU-170: assigned work on a task with no date to price it on is listed, with its minutes and why.
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (DB_URL); run with `cargo test -- --ignored`"]
+async fn the_cost_plan_lists_assigned_work_it_cannot_place() {
+    super::isolate_search_index();
+    request::<App, _, _>(|request, ctx| async move {
+        let plan = seed_plan(&request, "Unplaced work").await;
+        let task = |title: &'static str, who: Option<&'static str>, start: Option<&'static str>| {
+            let (request, plan) = (&request, &plan);
+            async move {
+                let v: Value = request
+                    .post(&format!("/api/plans/{plan}/tasks"))
+                    .json(&json!({ "title": title, "assignee_ref": who, "start_date": start,
+                        "duration_days": start.map(|_| 2) }))
+                    .await
+                    .json();
+                v["pid"].as_str().unwrap_or_else(|| panic!("{v}")).to_string()
+            }
+        };
+        let who = "person:00000000-0000-4000-8000-0000000000c1";
+        let undated = task("Undated", Some(who), None).await;
+        task("Nobody's", None, None).await;
+        let dated = task("Dated", Some(who), Some("2026-11-02")).await;
+        sqlx::query("UPDATE tasks SET work_minutes = 480 WHERE plan_pid = $1::uuid")
+            .bind(&plan)
+            .execute(project_portfolio_management::db::pool(&ctx))
+            .await
+            .expect("the work");
+        let v: Value = request.get(&format!("/api/plans/{plan}/cost-plan")).await.json();
+        assert_eq!(
+            v["unplaced_work"],
+            json!([{ "pid": undated, "title": "Undated", "work_minutes": 480, "reason": "unscheduled" }]),
+            "{v}"
+        );
+        assert_eq!(v["unassigned"].as_array().map(Vec::len), Some(1), "{v}");
+        assert_eq!(v["unrated"][0]["title"], "Dated", "{v}");
+        let preview: Value = request
+            .post(&format!("/api/plans/{plan}/sandbox/preview"))
+            .json(&json!({ "edits": [{ "op": "duration", "task_pid": dated, "duration_days": 3 }] }))
+            .await
+            .json();
+        let cost = &preview["cost_impact"];
+        assert_eq!(
+            (&cost["unplaced_minutes_before"], &cost["unplaced_minutes_after"]),
+            (&json!(480), &json!(480)),
+            "the what-if counts it apart: {preview}"
+        );
+    })
+    .await;
+}

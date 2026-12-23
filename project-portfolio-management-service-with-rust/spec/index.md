@@ -2046,6 +2046,10 @@ and its English `detail`; each fact a screen must show is a field, not only Engl
   Tests: `untraced_money_says_why_as_a_code` (domain), `tests/organizations.rs`.
 - **A ledger row is matched by budget line.** Cost codes mapped to one line are taken together, since the register holds
   one figure for the line; the answer names them all (AU-170). Test: `two_codes_on_one_line_reconcile_together` (domain).
+- **A line draws only on an allocation of its own source.** `PUT …/budget-lines/{line}/funding-source` to another source
+  takes the line off its allocation in the same transaction; the answer (`left_allocation_pid`) and the audit row name the
+  one it left. A line that an earlier version left on another source's allocation does not count there (AU-170). Test:
+  `a_line_that_changes_its_source_leaves_the_old_allocation`.
 - **A decision is made once.** A threshold decision closes its exception only while that is open, and a programme's status
   is read under the lock that writes it, so the second of two at the same moment is `409` (AU-174). Test:
   `tests/programme_gates.rs`.

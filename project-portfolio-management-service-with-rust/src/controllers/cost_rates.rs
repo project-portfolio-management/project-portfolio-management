@@ -886,7 +886,15 @@ async fn cost_plan(
             }
         }
     }
-    // Work with an assignee but none placed, or no assignee at all, is said too.
+    // Work with an assignee but no day to price it on, or no assignee at all, is said too (AU-170).
+    let unplaced_work: Vec<serde_json::Value> = work
+        .iter()
+        .filter(|w| w.assignee.is_some())
+        .filter_map(|w| {
+            let why = w.unplaced.as_ref()?;
+            Some(serde_json::json!({ "pid": w.pid, "title": w.title, "work_minutes": w.work_minutes, "reason": why }))
+        })
+        .collect();
     let unassigned: Vec<serde_json::Value> = work
         .iter()
         .filter(|w| w.assignee.is_none())
@@ -928,6 +936,7 @@ async fn cost_plan(
         return format::json(serde_json::json!({
             "plan_pid": plan.pid, "currencies": [], "tasks": [],
             "unrated": unrated, "unassigned": unassigned, "unplaced": unplaced,
+            "unplaced_work": unplaced_work,
             "reason": "no_costs",
             "note": "Nothing could be costed: no task with work has a rate, and no expense can be placed on a day.",
         }));
@@ -993,7 +1002,8 @@ async fn cost_plan(
         "currencies": currencies,
         "tasks": task_rows.into_values().collect::<Vec<_>>(),
         "unrated": unrated, "unassigned": unassigned, "unplaced": unplaced,
-        "note": "Labour is each task's work (spread by its contour over its business days) priced day by day at the rate in force that day, from the assignee's own rate table or their role's; daily costs sum exactly to the rounded total. Expenses accrue over the task's business days by their rule (start, prorated, end) in whole minor units that sum to the amount. Work with no rate (or on days before the first rate) is listed under unrated and costs nothing here — unknown, never zero. Each currency stands alone and is never added to another. Derived on read.",
+        "unplaced_work": unplaced_work,
+        "note": "Labour is each task's work (spread by its contour over its business days) priced day by day at the rate in force that day, from the assignee's own rate table or their role's; daily costs sum exactly to the rounded total. Expenses accrue over the task's business days by their rule (start, prorated, end) in whole minor units that sum to the amount. Work with no rate (or on days before the first rate) is listed under unrated and costs nothing here — unknown, never zero. Assigned work on a task with no working day to price it on is listed under unplaced_work and costs nothing here. Each currency stands alone and is never added to another. Derived on read.",
     }))
 }
 
@@ -1004,10 +1014,12 @@ pub(crate) struct LabourTotals {
     pub by_currency: BTreeMap<String, i64>,
     /// Minutes of work that no rate covers (unknown, never zero).
     pub unrated_minutes: i64,
+    /// Minutes of assigned work on tasks with no working day to price it on (unknown, never zero).
+    pub unplaced_minutes: i64,
 }
 
 /// Price every placed task's work for `net` with the `standard` tables.
-/// Unplaced work is skipped; work with no assignee or no applicable rate
+/// Assigned work with no day to price it on counts as `unplaced_minutes`; work with no assignee or no applicable rate
 /// counts as `unrated_minutes`, never as zero cost. Rates are looked up
 /// once per person.
 pub(crate) async fn labour_totals(
@@ -1018,16 +1030,18 @@ pub(crate) async fn labour_totals(
     let mut out = LabourTotals {
         by_currency: BTreeMap::new(),
         unrated_minutes: 0,
+        unplaced_minutes: 0,
     };
     let mut cache: HashMap<String, Option<Applicable>> = HashMap::new();
     for w in super::assignments::work_of(net, analysis) {
-        if w.unplaced.is_some() {
-            continue;
-        }
         let Some(person) = &w.assignee else {
             out.unrated_minutes += w.work_minutes;
             continue;
         };
+        if w.unplaced.is_some() {
+            out.unplaced_minutes += w.work_minutes;
+            continue;
+        }
         if !cache.contains_key(person) {
             let a = applicable(ctx, person, "standard").await?;
             cache.insert(person.clone(), a);

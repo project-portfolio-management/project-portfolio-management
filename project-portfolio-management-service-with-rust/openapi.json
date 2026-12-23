@@ -2566,7 +2566,17 @@
       },
       "LineFundingSourceSet": {
         "properties": {
+          "funding_allocation_pid": {
+            "format": "uuid",
+            "nullable": true,
+            "type": "string"
+          },
           "funding_source_pid": {
+            "format": "uuid",
+            "nullable": true,
+            "type": "string"
+          },
+          "left_allocation_pid": {
             "format": "uuid",
             "nullable": true,
             "type": "string"
@@ -16300,7 +16310,7 @@
     },
     "/api/plans/{pid}/budget-lines/{line}/funding-source": {
       "put": {
-        "description": "Body: funding_source_pid (an active source, or null to clear). Audited.",
+        "description": "Body: funding_source_pid (an active source, or null to clear). A line that draws on an allocation of another source leaves it: left_allocation_pid names it. Audited.",
         "parameters": [
           {
             "in": "path",
@@ -16340,7 +16350,7 @@
                 }
               }
             },
-            "description": "line, funding_source_pid"
+            "description": "line, funding_source_pid, funding_allocation_pid (null when it draws on none), left_allocation_pid"
           },
           "404": {
             "description": "No such line, or not a plan you can read"
@@ -18018,7 +18028,7 @@
     },
     "/api/plans/{pid}/cost-plan": {
       "get": {
-        "description": "Labour = each task's work profile (PJ-5) priced day by day at the rate in force that day; daily costs sum exactly to the rounded total. Expenses accrue by their rule. Work with no rate is listed under unrated and costs nothing here (unknown, never zero); currencies are never added together. Same window and period parameters as work-profile, plus table. Finance data: only a caller with access=admin or finance=cost_rates (or with authentication off) may use it; anyone else gets 404. Decided by the policy: the service puts its own finance rules in front of the deployment's (see auth::service_rules), so a policy file cannot open it. A finance holder also needs write access for the write routes.",
+        "description": "Labour = each task's work profile (PJ-5) priced day by day at the rate in force that day; daily costs sum exactly to the rounded total. Expenses accrue by their rule. Work with no rate is listed under unrated and costs nothing here (unknown, never zero), as is assigned work with no working day to price it on, under unplaced_work; currencies are never added together. Same window and period parameters as work-profile, plus table. Finance data: only a caller with access=admin or finance=cost_rates (or with authentication off) may use it; anyone else gets 404. Decided by the policy: the service puts its own finance rules in front of the deployment's (see auth::service_rules), so a policy file cannot open it. A finance holder also needs write access for the write routes.",
         "parameters": [
           {
             "in": "path",
@@ -18068,7 +18078,7 @@
         ],
         "responses": {
           "200": {
-            "description": "currencies, tasks, unrated, unassigned, unplaced"
+            "description": "currencies, tasks, unrated, unassigned, unplaced (expenses), unplaced_work"
           },
           "404": {
             "description": "Unknown or not permitted"
@@ -30781,7 +30791,7 @@
     },
     "/api/plans/{pid}/value-realization": {
       "get": {
-        "description": "Every figure is derived on read, so recording a value point corrects every number resting on it. Investment is actual cost, not planned — ROI on money not yet spent is a forecast, and this view reports what happened. A mixed-currency plan has no single investment figure, so the ROI is withheld with mixed_currency rather than silently adding pounds to euros. Absent evidence reports null with a reason and sorts last, never 0: a plan with no value points has not failed to deliver — it has not been measured, and those are different findings.",
+        "description": "Every figure is derived on read, so recording a value point corrects every number resting on it. Investment is actual cost, not planned — ROI on money not yet spent is a forecast, and this view reports what happened. Only value points with a currency are money; the others are counted in points_not_money and are in no figure. When the value and the cost are not all in one currency, the ROI and both its inputs are null with mixed_currency rather than silently adding pounds to euros. Absent evidence reports null with a reason and sorts last, never 0: a plan with no value points has not failed to deliver — it has not been measured, and those are different findings.",
         "parameters": [
           {
             "in": "path",

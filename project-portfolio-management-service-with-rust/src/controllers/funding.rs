@@ -186,35 +186,49 @@ async fn set_line_source(
     Json(b): Json<LineSourceBody>,
 ) -> Result<Response> {
     let plan = super::governance::find_item(&ctx, &pid).await?;
-    let row: budget_lines::Model = sqlx::query_as(
-        "SELECT * FROM budget_lines WHERE pid = $1 AND plan_pid = $2 AND deleted_at IS NULL LIMIT 1",
-    )
-    .bind(line)
-    .bind(plan.pid)
-    .fetch_optional(crate::db::pool(&ctx))
-    .await?
-    .ok_or(Error::NotFound)?;
     if let Some(s) = b.funding_source_pid {
         check_source(&ctx, s).await?;
     }
     // The update and its audit row in one transaction (before SQ-1 batch 3 they were two statements on the pool).
     let mut tx = crate::db::begin(&ctx).await?;
-    sqlx::query("UPDATE budget_lines SET funding_source_pid = $1 WHERE id = $2 RETURNING id")
-        .bind(b.funding_source_pid)
-        .bind(row.id)
-        .fetch_one(tx.conn())
-        .await?;
+    // Locked, so that an attachment made at the same moment is seen here, or sees the new source.
+    let row: budget_lines::Model = sqlx::query_as(
+        "SELECT * FROM budget_lines WHERE pid = $1 AND plan_pid = $2 AND deleted_at IS NULL FOR UPDATE",
+    )
+    .bind(line)
+    .bind(plan.pid)
+    .fetch_optional(tx.conn())
+    .await?
+    .ok_or(Error::NotFound)?;
+    // An allocation is money of one source, so a line that moves to another source leaves it (AU-170).
+    let kept: Option<Uuid> = sqlx::query_scalar(
+        "UPDATE budget_lines SET funding_source_pid = $1,
+             funding_allocation_pid = (SELECT a.pid FROM funding_allocations a
+                 WHERE a.pid = budget_lines.funding_allocation_pid AND a.funding_source_pid = $1)
+         WHERE id = $2 RETURNING funding_allocation_pid",
+    )
+    .bind(b.funding_source_pid)
+    .bind(row.id)
+    .fetch_one(tx.conn())
+    .await?;
+    let left = row.funding_allocation_pid.filter(|_| kept.is_none());
     AuditModel::record_on(
         tx.conn(),
         plan.pid,
         "budget_line_funding_source_set",
         caller.actor(),
-        Some(serde_json::json!({ "line": line, "funding_source_pid": b.funding_source_pid })),
+        Some(
+            serde_json::json!({ "line": line, "funding_source_pid": b.funding_source_pid,
+            "left_allocation": left }),
+        ),
     )
     .await
     .map_err(super::audit_failed)?;
     tx.commit().await?;
-    format::json(serde_json::json!({ "line": line, "funding_source_pid": b.funding_source_pid }))
+    format::json(
+        serde_json::json!({ "line": line, "funding_source_pid": b.funding_source_pid,
+        "funding_allocation_pid": kept, "left_allocation_pid": left }),
+    )
 }
 
 /// Query parameters for the portfolio money view.

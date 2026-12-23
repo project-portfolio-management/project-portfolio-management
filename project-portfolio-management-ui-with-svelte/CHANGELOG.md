@@ -60,6 +60,11 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 - Text typed while *Save draft* was running was replaced by the stored text; it stays now. The boxes are read-only while a draft is sent for review.
 - A late failure is no longer shown over another version, and a late answer no longer hides a newer failure.
 
+### Fixed — a linked plan's task is not edited from this plan's critical path (AU-162, follow-up, 2026-12-23)
+
+- Both forms are off for a task of another plan, scheduled or not, and a sentence says why. A save answered 404. The sentence is machine-written in the other languages.
+- Not done, and now said in the specification: a change someone else makes after the task was chosen is overwritten without a warning.
+
 ## [0.3.1] - 2026-12-20
 
 ### Changed — release metadata and dependency pins (2026-12-20)

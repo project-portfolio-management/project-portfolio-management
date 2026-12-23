@@ -3067,6 +3067,8 @@ export interface CpmUnscheduled {
   pid: string;
   title: string | null;
   reason: "no_duration" | "no_anchor" | "date_out_of_range";
+  /** A task of another plan, as on {@link CpmNode}. Its stored fields are then `null` for "not given here", not "unset". */
+  external?: boolean;
   planned_start?: string | null;
   duration_days?: number | null;
   duration_optimistic_days?: number | null;

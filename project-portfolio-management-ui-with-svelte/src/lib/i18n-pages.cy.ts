@@ -995,6 +995,8 @@ export const PAGES_CY: Record<PageKey, string> = {
     "Terfyn amser (nod: mae'n ymddangos fel llithriad negyddol, nid yw byth yn symud y dasg)",
   "p.plans.pid.critical_path.duration_business_days_0_is":
     "Hyd (diwrnodau gwaith; mae 0 yn garreg filltir)",
+  "p.plans.pid.critical_path.external_task":
+    "Mae'r dasg hon yn perthyn i gynllun arall, felly ni ellir ei newid yma. Agorwch y cynllun hwnnw i'w newid.",
   "p.plans.pid.critical_path.fields_unknown":
     "Ni ddywedodd y gwasanaeth beth sydd wedi'i gadw ar gyfer y dasg hon. Gallai cadw yma ddileu ei dechrau, ei hyd, ei chyfyngiad neu ei therfyn amser, felly mae'r ffurflen hon wedi'i diffodd. Gofynnwch i weinyddwr ddiweddaru'r gwasanaeth.",
   "p.plans.pid.critical_path.finish_no_earlier_than":

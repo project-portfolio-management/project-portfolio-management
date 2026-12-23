@@ -33,7 +33,7 @@
   import ExternalTasks from "#lib/components/ExternalTasks.svelte";
   import Hammocks from "#lib/components/Hammocks.svelte";
   import PlanReadings from "#lib/components/PlanReadings.svelte";
-  import { cpmTask, diagramFits, floatLabel, restrictedText, storedFieldsKnown, unscheduledReason } from "#lib/cpm-view.js";
+  import { cpmTask, diagramFits, floatLabel, restrictedText, unscheduledReason, whyLocked } from "#lib/cpm-view.js";
 
   const ppm = PpmClient.withFetch();
   const pid = $derived(page.params.pid ?? "");
@@ -126,14 +126,14 @@
   const node = $derived<CpmNode | null>(cpm?.nodes.find((n) => n.pid === selected) ?? null);
   // The selected task as stored, scheduled or not (AU-162).
   const stored = $derived(cpmTask(cpm, selected));
-  /** Whether the form was filled from what is stored. If not, a save would erase it, so both forms are off. */
-  let known = $state(true);
+  /** Why both forms are off, as read when the task was chosen: it is another plan's, or what is stored was not sent. */
+  let locked = $state<ReturnType<typeof whyLocked>>(null);
 
   function select(p: string) {
     selected = p;
     result = null;
     const n = cpmTask(cpm, p);
-    known = storedFieldsKnown(n);
+    locked = whyLocked(n);
     start = n?.planned_start ?? "";
     duration = n?.duration_days;
     optimistic = n?.duration_optimistic_days;
@@ -150,7 +150,7 @@
 
   async function saveEstimate(event: SubmitEvent) {
     event.preventDefault();
-    if (!selected || !known) return;
+    if (!selected || locked) return;
     estimateSaved = false;
     estimateProblem = taskEstimateProblems(optimistic, pessimistic, stored?.duration_days ?? null);
     if (estimateProblem.length > 0) return;
@@ -168,7 +168,7 @@
 
   async function save(event: SubmitEvent) {
     event.preventDefault();
-    if (!selected || !known) return;
+    if (!selected || locked) return;
     saving = true;
     error = null;
     try {
@@ -301,9 +301,13 @@
     <section class="surface stack" aria-labelledby="edit-h">
       <h2 id="edit-h">{stored?.title ?? t("p.plans.pid.critical_path.task")}</h2>
       {#if node}<p>{floatLabel(node)}.{node.pushed_days > 0 ? " " + t("p.plans.pid.critical_path.pushed_later", { days: node.pushed_days }) : ""}</p>{/if}
-      {#if !known}<p class="banner" role="note" data-testid="fields-unknown">{t("p.plans.pid.critical_path.fields_unknown")}</p>{/if}
+      {#if locked}
+        <p class="banner" role="note" data-testid={locked === "external" ? "external-task" : "fields-unknown"}>
+          {locked === "external" ? t("p.plans.pid.critical_path.external_task") : t("p.plans.pid.critical_path.fields_unknown")}
+        </p>
+      {/if}
       <form onsubmit={save} class="stack">
-        <fieldset class="stack plain" disabled={!known} aria-labelledby="edit-h">
+        <fieldset class="stack plain" disabled={locked !== null} aria-labelledby="edit-h">
         <label>{t("p.plans.pid.critical_path.planned_start")} <input type="date" bind:value={start} /></label>
         <label>{t("p.plans.pid.critical_path.duration_business_days_0_is")} <input type="number" min="0" max="3650" bind:value={duration} /></label>
         <label>
@@ -332,7 +336,7 @@
       <form onsubmit={saveEstimate} class="stack" aria-labelledby="est-h">
         <h3 id="est-h">{t("p.plans.pid.critical_path.range_for_schedule_risk")}</h3>
         <p class="small muted">{t("p.plans.pid.critical_path.the_duration_above_is_the", { taskRangeText: taskRangeText(stored?.duration_optimistic_days, stored?.duration_days ?? null, stored?.duration_pessimistic_days) })}</p>
-        <fieldset class="stack plain" disabled={!known} aria-labelledby="est-h">
+        <fieldset class="stack plain" disabled={locked !== null} aria-labelledby="est-h">
         <label>{t("p.plans.pid.critical_path.optimistic_business_days")} <input type="number" min="0" max="3650" step="1" bind:value={optimistic} /></label>
         <label>{t("p.plans.pid.critical_path.pessimistic_business_days")} <input type="number" min="0" max="3650" step="1" bind:value={pessimistic} /></label>
         <button type="submit">{t("p.plans.pid.critical_path.save_range")}</button>

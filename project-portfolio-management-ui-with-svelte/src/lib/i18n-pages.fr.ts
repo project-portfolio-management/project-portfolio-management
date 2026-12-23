@@ -1001,6 +1001,8 @@ export const PAGES_FR: Record<PageKey, string> = {
     "Date limite (un objectif : elle apparaît comme une marge négative, elle ne déplace jamais la tâche)",
   "p.plans.pid.critical_path.duration_business_days_0_is":
     "Durée (jours ouvrés ; 0 correspond à une étape clé)",
+  "p.plans.pid.critical_path.external_task":
+    "Cette tâche appartient à un autre plan : elle ne peut pas être modifiée ici. Ouvrez ce plan pour la modifier.",
   "p.plans.pid.critical_path.fields_unknown":
     "Le service n'a pas indiqué ce qui est enregistré pour cette tâche. Enregistrer ici pourrait effacer son début, sa durée, sa contrainte ou son échéance : ce formulaire est donc désactivé. Demandez à un administrateur de mettre le service à jour.",
   "p.plans.pid.critical_path.finish_no_earlier_than": "Fin au plus tôt le",

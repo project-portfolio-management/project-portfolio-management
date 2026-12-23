@@ -998,6 +998,8 @@ export const PAGES_ES: Record<PageKey, string> = {
     "Fecha límite (una meta: se muestra como holgura negativa y nunca mueve la tarea)",
   "p.plans.pid.critical_path.duration_business_days_0_is":
     "Duración (días hábiles; 0 es un hito)",
+  "p.plans.pid.critical_path.external_task":
+    "Esta tarea pertenece a otro plan, por lo que no se puede cambiar aquí. Abra ese plan para cambiarla.",
   "p.plans.pid.critical_path.fields_unknown":
     "El servicio no indicó qué hay guardado para esta tarea. Guardar aquí podría borrar su inicio, duración, restricción o fecha límite, por lo que este formulario está desactivado. Pida a un administrador que actualice el servicio.",
   "p.plans.pid.critical_path.finish_no_earlier_than": "Terminar no antes de",

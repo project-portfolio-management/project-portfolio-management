@@ -997,6 +997,8 @@ export const PAGES_DE: Record<PageKey, string> = {
     "Frist (ein Ziel: erscheint als negativer Puffer, verschiebt die Aufgabe nie)",
   "p.plans.pid.critical_path.duration_business_days_0_is":
     "Dauer (Arbeitstage; 0 ist ein Meilenstein)",
+  "p.plans.pid.critical_path.external_task":
+    "Diese Aufgabe gehört zu einem anderen Plan und kann hier nicht geändert werden. Öffnen Sie jenen Plan, um sie zu ändern.",
   "p.plans.pid.critical_path.fields_unknown":
     "Der Dienst hat nicht mitgeteilt, was für diese Aufgabe gespeichert ist. Speichern könnte hier Beginn, Dauer, Einschränkung oder Frist löschen, daher ist dieses Formular gesperrt. Bitten Sie die Administration, den Dienst zu aktualisieren.",
   "p.plans.pid.critical_path.finish_no_earlier_than": "Ende nicht früher als",

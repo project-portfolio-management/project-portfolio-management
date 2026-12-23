@@ -517,6 +517,15 @@ export function storedFieldsKnown(
   return STORED.every((field) => task[field] !== undefined);
 }
 
+/** Why a task cannot be changed from this plan's critical path, or `null` when it can. */
+export function whyLocked(
+  task: CpmNode | CpmUnscheduled | null,
+): "external" | "unknown" | null {
+  // Another plan's task is not under this plan, so a save answers 404; what is stored for it is not given either.
+  if (task?.external) return "external";
+  return storedFieldsKnown(task) ? null : "unknown";
+}
+
 /** The task of that id, scheduled or not. */
 export function cpmTask(
   cpm: Cpm | null,

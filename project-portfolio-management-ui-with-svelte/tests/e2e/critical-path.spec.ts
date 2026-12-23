@@ -249,6 +249,47 @@ test.describe("critical path", () => {
     expect(Object.keys(puts)).toHaveLength(0);
   });
 
+  // A linked plan's task is in this network but not under this plan: saving it here answers 404.
+  test("a task of another plan cannot be changed here, scheduled or not, and the page says why", async ({
+    page,
+  }) => {
+    const puts = await stub(page, {
+      ...CPM,
+      nodes: [
+        ...CPM.nodes,
+        node("x1", "Lay the cable", {
+          external: true,
+          plan_pid: "p2",
+          plan_name: "Network",
+        }),
+      ],
+      unscheduled: [
+        unscheduled("x2", "Test the cable", "no_duration", { external: true }),
+      ],
+    });
+    await page.goto(`/en-001/plans/${PID}/critical-path`);
+    for (const title of ["Lay the cable", "Test the cable"]) {
+      await page.getByRole("button", { name: title }).first().click();
+      await expect(
+        page.getByRole("heading", { name: title, level: 2 }),
+      ).toBeVisible();
+      await expect(page.getByTestId("external-task")).toHaveText(
+        "This task belongs to another plan, so it cannot be changed here. Open that plan to change it.",
+      );
+      for (const save of ["Save schedule", "Save range"])
+        await expect(page.getByRole("button", { name: save })).toBeDisabled();
+    }
+    await page
+      .getByRole("button", { name: /Design/ })
+      .first()
+      .click();
+    await expect(page.getByTestId("external-task")).toHaveCount(0);
+    await expect(
+      page.getByRole("button", { name: "Save schedule" }),
+    ).toBeEnabled();
+    expect(Object.keys(puts)).toHaveLength(0);
+  });
+
   // AU-163: an emptied number box holds nothing, not 0 days, which would make the task a milestone.
   test("a duration that is emptied is cleared, and a 0 is kept", async ({
     page,

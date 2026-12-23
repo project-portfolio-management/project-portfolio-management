@@ -14,8 +14,9 @@ import {
   unscheduledReason,
   weekdaysToMask,
   weekdaysValid,
+  whyLocked,
 } from "../../src/lib/cpm-view";
-import type { Cpm, CpmUnscheduled } from "../../src/lib/api/ppm";
+import type { Cpm, CpmNode, CpmUnscheduled } from "../../src/lib/api/ppm";
 
 describe("weekday masks", () => {
   it("round-trips and treats junk as all-working", () => {
@@ -381,6 +382,21 @@ describe("what is stored for a task (AU-162)", () => {
       true,
     );
     expect(storedFieldsKnown(cpmTask(cpm, "n"))).toBe(true);
+  });
+
+  it("another plan's task is locked, scheduled or not, and so is one whose fields were not sent", () => {
+    expect(whyLocked(cpmTask(cpm, "n"))).toBeNull();
+    expect(whyLocked(unset)).toBeNull();
+    expect(whyLocked({ ...unset, external: false })).toBeNull();
+    // Its stored fields are null for "not given here".
+    expect(whyLocked({ ...unset, external: true })).toBe("external");
+    expect(whyLocked({ ...node, external: true } as unknown as CpmNode)).toBe(
+      "external",
+    );
+    expect(whyLocked({ pid: "u", title: null, reason: "no_anchor" })).toBe(
+      "unknown",
+    );
+    expect(whyLocked(null)).toBe("unknown");
   });
 
   it("is not known when an older service left even one out, so nothing may be saved over it", () => {

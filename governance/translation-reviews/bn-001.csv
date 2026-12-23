@@ -1189,6 +1189,7 @@ p.plans.pid.critical_path.critical_path,Critical path,ক্রিটিক্�
 p.plans.pid.critical_path.critical_path_ppm,Critical path — PPM,ক্রিটিক্যাল পাথ — PPM,,,
 p.plans.pid.critical_path.deadline_a_goal_it_shows,"Deadline (a goal: it shows as negative float, it never moves the task)","শেষ-তারিখ (একটি লক্ষ্য: এটি ঋণাত্মক ফ্লোট হিসেবে দেখায়, কাজকে কখনো সরায় না)",,,
 p.plans.pid.critical_path.duration_business_days_0_is,Duration (business days; 0 is a milestone),মেয়াদ (কর্মদিবস; ০ মানে মাইলফলক),,,
+p.plans.pid.critical_path.external_task,"This task belongs to another plan, so it cannot be changed here. Open that plan to change it.","এই কাজটি অন্য একটি পরিকল্পনার, তাই এখানে এটি বদলানো যায় না। বদলাতে সেই পরিকল্পনাটি খুলুন।",,,
 p.plans.pid.critical_path.fields_unknown,"The service did not say what is stored for this task. Saving here could erase its start, duration, constraint or deadline, so this form is off. Ask an administrator to update the service.","এই কাজের জন্য কী সংরক্ষিত আছে তা পরিষেবা জানায়নি। এখানে সংরক্ষণ করলে এর শুরু, মেয়াদ, সীমাবদ্ধতা বা শেষ-তারিখ মুছে যেতে পারে, তাই এই ফর্মটি বন্ধ আছে। একজন প্রশাসককে পরিষেবাটি হালনাগাদ করতে বলুন।",,,
 p.plans.pid.critical_path.finish_no_earlier_than,Finish no earlier than,এর আগে শেষ নয়,,,
 p.plans.pid.critical_path.finish_no_later_than,Finish no later than,এর পরে শেষ নয়,,,

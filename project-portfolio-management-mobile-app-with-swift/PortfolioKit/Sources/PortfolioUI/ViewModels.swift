@@ -347,10 +347,10 @@ public final class NewPlanViewModel {
     public private(set) var saving = false
     /// Set while the form is off screen: a save that finishes then opens nothing.
     @ObservationIgnored public var left = false
-    /// The `Idempotency-Key` of each plan this form has sent (AU-146). The same plan sent again keeps its key, so the service
+    /// The `Idempotency-Key` of each body this form has sent (AU-146). The same plan sent again keeps its key, so the service
     /// makes it once; a changed one has another, as the service refuses a key used for two requests. In memory only (MA-8.8),
     /// and gone with the form.
-    @ObservationIgnored private var keys: [NewPlan: String] = [:]
+    @ObservationIgnored private var keys: [Data?: String] = [:]
     @ObservationIgnored private let app: AppModel
 
     public init(app: AppModel) {
@@ -378,8 +378,9 @@ public final class NewPlanViewModel {
         guard let client = app.client, !saving else { return nil }
         let session = app.sessionID
         let plan = body()
-        let key = keys[plan] ?? UUID().uuidString
-        keys[plan] = key
+        let bytes = Endpoints.createBody(plan)
+        let key = keys[bytes] ?? UUID().uuidString
+        keys[bytes] = key
         saving = true
         problems = []
         failure = nil

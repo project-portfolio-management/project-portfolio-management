@@ -34,7 +34,7 @@ answer that arrives after an edit is dropped, and one check runs at a time (the 
 Each time the new-plan form is opened it is empty. A save that succeeds after the person has left the form (Back or
 Cancel) opens nothing and closes nothing; the service may still have created the plan.
 
-The create sends an `Idempotency-Key` (NFR-7), a new random one for each form and body. The same plan sent again from the same form keeps
+The create sends an `Idempotency-Key` (NFR-7), a new random one for each form and body (the bytes that are sent). The same plan sent again from the same form keeps
 its key, so that a try whose answer was lost does not make a second plan: the service gives its first answer again. A plan changed since has
 another key, as the service refuses a key used for two requests, and going back to an earlier text takes that text's key again. The keys
 are held in memory and go with the form (AU-146).

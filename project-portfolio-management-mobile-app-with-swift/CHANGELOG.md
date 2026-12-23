@@ -9,6 +9,14 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [0.1.0] — Unreleased
 
+### Fixed — two spellings of one name shared a key (AU-146, 2026-12-23)
+
+Swift finds a name with a composed letter equal to the same name with a combining accent, and the bytes sent differ, so both went out
+under one `Idempotency-Key` and the service refused the second (`422`). The key now belongs to the bytes that are sent. A view-model test
+(failed before). Android was not affected: Kotlin compares the characters.
+
+- **Not done:** not tried against a running service.
+
 ### Fixed — a load given up could leave a spinner without end (AU-148, 2026-12-23)
 
 When a second load (a pull to refresh) began before the first had ended and was then cancelled, the first one's answer was dropped as out of

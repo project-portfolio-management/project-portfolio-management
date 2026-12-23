@@ -330,6 +330,22 @@ import Testing
         #expect(Set(keys()).count == 3, "a key for each form and body")
     }
 
+    /// AU-146: Swift finds the two ways to write "é" equal, but their bytes differ, and the service compares bytes: one key for
+    /// both would be refused.
+    @Test func twoSpellingsThatLookAlikeHaveAKeyEach() async throws {
+        let transport = ScriptedTransport { _ in throw URLError(.timedOut) }
+        let model = NewPlanViewModel(app: readyApp(transport))
+        for name in ["Caf\u{e9}", "Cafe\u{301}", "Caf\u{e9}"] {
+            model.name = name
+            _ = await model.submit()
+        }
+        let sent = transport.requests
+        #expect(sent[0].body != sent[1].body)
+        #expect(sent[0].headers["Idempotency-Key"] != sent[1].headers["Idempotency-Key"])
+        #expect(sent[0].body == sent[2].body)
+        #expect(sent[0].headers["Idempotency-Key"] == sent[2].headers["Idempotency-Key"])
+    }
+
     /// AU-146: the service answers 409 to a key whose first request still runs, or was lost: not a duplicate plan.
     @Test(arguments: ["idempotency_in_progress", "idempotency_answer_not_kept"])
     func aCreateWhoseFirstTryIsNotKnownToHaveEndedSaysSo(code: String) async {

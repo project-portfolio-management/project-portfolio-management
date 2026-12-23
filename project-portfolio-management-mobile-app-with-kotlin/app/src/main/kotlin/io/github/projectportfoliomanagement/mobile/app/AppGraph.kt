@@ -55,6 +55,10 @@ class AppGraph(
     var sessionEnded: Boolean by mutableStateOf(false)
         private set
 
+    /** The person signed out: the sign-in screen says so, until the next sign-in or another server. */
+    var signedOut: Boolean by mutableStateOf(false)
+        private set
+
     /** Monotonic counter bumped on sign-out, 401 expiry or server change so cached screens and ViewModels are dropped (MA-8.8). */
     var sessionGeneration: Long by mutableStateOf(0L)
         private set
@@ -122,6 +126,7 @@ class AppGraph(
             session.signOut()
             withoutSignIn = false
             sessionEnded = false
+            signedOut = false
             sessionGeneration++
         }
         settingsStore.save(new)
@@ -131,11 +136,13 @@ class AppGraph(
     fun signedIn(tokens: io.github.projectportfoliomanagement.mobile.auth.Tokens) = change {
         session.signedIn(tokens)
         sessionEnded = false
+        signedOut = false
         signedIn = true
     }
 
     fun continueWithoutSignIn() = change {
         sessionEnded = false
+        signedOut = false
         withoutSignIn = true
     }
 
@@ -156,6 +163,7 @@ class AppGraph(
         lastRedirect = null
         withoutSignIn = false
         sessionEnded = true
+        signedOut = false
         sessionGeneration++
     }
 
@@ -167,6 +175,7 @@ class AppGraph(
             val forgotten = session.signOut()
             withoutSignIn = false
             sessionEnded = false
+            signedOut = true
             sessionGeneration++
             forgotten
         }

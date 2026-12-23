@@ -2,6 +2,11 @@
 
 ## 0.1.0 (unreleased)
 
+Fixed (AU-150, 2026-12-23): two more differences from the iOS app are gone. After a load of the plans that fails, the old rows no longer stay under
+the error, as they may answer an earlier search. After a sign-out the sign-in screen says "You are signed out." Tests of both (failed
+before). The saved-state test also looks for the plan and task text that was loaded. **Not done:** not run on a device. The words are
+the iOS app's.
+
 Fixed (AU-147, 2026-12-23): at the start the tokens were read twice, once for the screens and once for the calls. Had the second read failed, the
 app would have looked signed in and sent a request with no token, against MA-2. They are read once now, and a store that fails after that
 ends the session with no call sent. A test with a store that answers once (failed before). **Not done:** found by reading; not seen on a device.

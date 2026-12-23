@@ -326,15 +326,18 @@ class AppUiTest {
         field("Name").assert(!hasText("Gamma"))
     }
 
-    // MA-8.8: what the system stores for the activity holds nothing typed.
-    @Test fun theTypedPlanIsNotInTheSavedState() {
+    // MA-8.8: what the system stores for the activity holds nothing typed and nothing the service answered.
+    @Test fun noRecordTextIsInTheSavedState() {
         start()
+        rule.onNodeWithText("Alpha").performClick()
+        rule.onNodeWithText("Write it").assertExists()
+        back()
         openNewPlan()
         field("Name").performTextInput("Gamma")
         rule.activityRule.scenario.onActivity {
             val saved = Bundle()
             InstrumentationRegistry.getInstrumentation().callActivityOnSaveInstanceState(it, saved)
-            assertFalse(stored(saved).contains("Gamma"))
+            for (text in listOf("Gamma", "Alpha", "Write it")) assertFalse(text, stored(saved).contains(text))
             assertTrue("the check can find text", stored(saved.apply { putString("k", "Gamma") }).contains("Gamma"))
         }
     }
@@ -525,6 +528,41 @@ class AppUiTest {
             .assertExists()
         assertTrue(!graph.signedIn)
         checkScreen()
+    }
+
+    // AU-150: as on iOS. The notice goes with the next sign-in or another server.
+    @Test fun signingOutSaysSo() {
+        start()
+        val notice = { rule.onNode(hasContentDescription("You are signed out.", substring = true), useUnmergedTree = true) }
+        rule.onNodeWithText("Sign out").performClick()
+        rule.waitForIdle()
+        notice().assertExists()
+        checkScreen()
+        rule.runOnIdle { graph.signedIn(Tokens("tok2")) }
+        rule.onNodeWithText("Alpha").assertExists()
+        rule.runOnIdle { graph.sessionExpired(graph.sessionGeneration) }
+        rule.onNode(hasContentDescription("Your session has ended", substring = true), useUnmergedTree = true).assertExists()
+        notice().assertDoesNotExist()
+        rule.runOnIdle { graph.signedIn(Tokens("tok3")); graph.signOut() }
+        notice().assertExists()
+        rule.runOnIdle { graph.saveSettings(graph.settings!!.copy(serviceUrl = "https://other.example.org")) }
+        notice().assertDoesNotExist()
+    }
+
+    // AU-150: as on iOS. The rows may answer an earlier search, and would be read as this one's.
+    @Test fun aFailedLoadTakesTheOldRowsAway() {
+        service.on("GET", "$base/api/plans/search?q=bet", 503, "{}")
+        start()
+        rule.onNodeWithText("Alpha").assertExists()
+        field("Search plans").performTextInput("bet")
+        rule.mainClock.advanceTimeBy(400)
+        rule.waitForIdle()
+        rule.onNode(hasContentDescription("The service could not be reached", substring = true), useUnmergedTree = true).assertExists()
+        rule.onNodeWithText("Alpha").assertDoesNotExist()
+        service.on("GET", "$base/api/plans/search?q=bet", 200, """[{"pid":"p2","name":"Beta"}]""")
+        rule.onNodeWithText("Try again").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithText("Beta").assertExists()
     }
 
     // AU-54: the notice was about the old server's session.

@@ -155,6 +155,7 @@ The two apps do the same (AU-150), except here. A new difference is added to thi
 | A create with no name is sent, and the service refuses it | A create with no name is stopped in the app | Android checks its typed dates first, and the name with them; on iOS nothing typed has a form to check |
 | Pulling a list down reads it again | A list is read again when its screen is opened | iOS lists have the gesture from the system; it is not built on Android |
 | A plan's fields, children and tasks are read together, and one that fails is an error for the whole screen, in place of what it showed | They are read in turn; what fails is said in its place, and the rest stays | Not decided: each was written alone, and both say what failed and offer **Try again** |
+| A service used without signing in that then asks for it: "This service needs you to sign in" | "Your session has ended. Sign in again" | Not decided: Android has one notice for every `401` |
 | The account menu on the plans leads to the server settings | The server settings are reached from the sign-in screen, after signing out | The Android bar has the one action; saving another server signs out anyway |
 | A task moves by pressing its row, and closes on success | A task has a **Move** button, a dialog and a message on success | Each platform's usual way to choose one of a few |
 | A call is given up after 20 seconds with nothing received | After 15 to connect, 30 with nothing received, or 45 in all | Not decided: the limits each HTTP client offers |
@@ -244,4 +245,6 @@ the keyboard requests above and is closed to autofill (`KeyboardPrivacyTest`, un
 was tried). Built the same day (AG-10): the iOS app refuses custom keyboards (`AppDelegateTests`; no custom keyboard was installed to see
 it). **Not built, or not found on 2026-11-23:** hiding from the app
 switcher and `FLAG_SECURE`, the screen-capture check on iOS, the exclusion of record text from saved and
-restored state (not checked), the clearing at sign-out (not checked), and the tests above.
+restored state, the clearing at sign-out, and the tests above. Tested since on Android, under Robolectric (AU-149, 2026-12-23): the saved state
+holds no plan name, task title or typed plan (`noRecordTextIsInTheSavedState`), and a typed plan is gone after a sign-out, also when the
+phone is rotated (`aRotationKeepsNothingOfAnEndedSession`). Not checked: the same two on iOS.

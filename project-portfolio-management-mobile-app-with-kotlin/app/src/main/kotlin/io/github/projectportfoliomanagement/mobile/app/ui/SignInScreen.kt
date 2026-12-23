@@ -143,6 +143,9 @@ fun SignInScreen(graph: AppGraph, onChangeServer: () -> Unit) {
             if (graph.sessionEnded) {
                 LilyAlert(message = stringResource(R.string.session_ended), kind = AlertKind.Warning)
             }
+            if (graph.signedOut) {
+                LilyAlert(message = stringResource(R.string.signed_out), kind = AlertKind.Info, politeness = Politeness.Polite)
+            }
             when (val state = vm.state) {
                 SignInViewModel.State.Idle -> Unit
                 SignInViewModel.State.Waiting -> LilyAlert(

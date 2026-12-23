@@ -43,6 +43,7 @@
     <string name="sign_in_no_issuer">No sign-in issuer is set for this server. Change the server settings to add one.</string>
     <string name="sign_in_waiting">Finish signing in using the browser.</string>
     <string name="sign_out">Sign out</string>
+    <string name="signed_out">You are signed out.</string>
     <string name="session_ended">Your session has ended. Sign in again.</string>
     <string name="auth_failed_heading">You could not be signed in</string>
     <string name="auth_insecure">The identity provider must use https://.</string>

@@ -62,7 +62,11 @@ class PlansViewModel(private val graph: AppGraph) : ViewModel() {
             val result = withContext(graph.io) { if (q.isEmpty()) api.listPlans() else api.searchPlans(q) }
             when (result) {
                 is ApiResult.Ok -> { plans = result.value; answered = q; error = null }
-                is ApiResult.Failed -> if (result.error == ApiError.Unauthorized) graph.sessionExpired(since) else error = result.error
+                is ApiResult.Failed -> if (result.error == ApiError.Unauthorized) graph.sessionExpired(since) else {
+                    // The rows may answer an earlier search, so they do not stay beside the failure of this one.
+                    plans = null
+                    error = result.error
+                }
             }
         }
     }

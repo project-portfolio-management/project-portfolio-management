@@ -18,6 +18,8 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 23 December
 
+- **The ranked queue scores every plan (AU-172, first part).** Past 500 plans it scored only some, so the best could be missing. `limit` now only cuts the answer.
+  Not verified: the time it takes with many thousands of plans. Not done: the item's other lists.
 - **Two cost codes on one budget line are compared with it together (AU-170, ledger part).** Each was compared with the whole line, so both showed a difference.
   Not done: the same item's value, funding and cost-rate parts.
 - **Work that ends in a state of another name is finished (AU-168).** The workload, readiness, fever, buffer, flow and automation figures looked for the

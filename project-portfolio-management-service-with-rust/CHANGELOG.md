@@ -9,6 +9,11 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Fixed — the ranked queue scores every plan (AU-172, first part) (2026-12-23)
+
+- `limit` (at most 500) cuts the ranked answer, not the plans scored; equal scores keep one order, the oldest plan first.
+- Not verified: the time with many thousands of plans. Not done: the time analysis, tolerance and capacity lists.
+
 ### Fixed — a ledger row is matched by budget line (AU-170, first part) (2026-12-23)
 
 - Codes mapped to one line are summed before the comparison, and the row names them all. Not done: `value.rs`, `funding.rs` and `cost_rates.rs`.

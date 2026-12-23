@@ -39,7 +39,7 @@ use crate::models::_entities::{
 use crate::prioritization as rules;
 use crate::strategy::roi_basis_points;
 
-/// Highest number of plans the ranked list scores in one request.
+/// Most rows the ranked list returns; every plan is scored.
 pub const RANK_CAP: usize = 500;
 
 /// Calendar days in a phase after which an item counts as stalled, unless
@@ -122,13 +122,20 @@ pub(crate) struct Estate {
     reviews: Vec<reviews::Model>,
 }
 
+/// The rows of one plan in `rows`, which are sorted by the plan `key` names.
+fn of_plan<T>(rows: &[T], plan: Uuid, key: impl Fn(&T) -> Uuid) -> &[T] {
+    let from = rows.partition_point(|r| key(r) < plan);
+    let to = rows.partition_point(|r| key(r) <= plan);
+    &rows[from..to]
+}
+
 impl Estate {
     /// Load every table the scores need once; each is filtered by the caller's visibility fence so hidden plans never leak into a score.
     pub(crate) async fn load(
         ctx: &AppContext,
         fence: &super::plan_access::HiddenScope,
     ) -> Result<Self> {
-        Ok(Self {
+        let mut estate = Self {
             plans: live!(plans, ctx, fence),
             benefits: live!(benefits, ctx, fence),
             budget_lines: live!(budget_lines, ctx, fence),
@@ -142,22 +149,23 @@ impl Estate {
             ),
             risks: live!(risks, ctx, fence),
             reviews: live!(reviews, ctx, fence),
-        })
+        };
+        // Sorted once, so that scoring every plan does not read every row for each (AU-172).
+        // The oldest plan first among equal scores, so that a cut list is the same each time.
+        estate.plans.sort_by_key(|p| p.id);
+        estate.benefits.sort_by_key(|r| r.plan_pid);
+        estate.budget_lines.sort_by_key(|r| r.plan_pid);
+        estate.objective_links.sort_by_key(|r| r.plan_pid);
+        estate.risks.sort_by_key(|r| r.plan_pid);
+        estate.reviews.sort_by_key(|r| r.subject_pid);
+        Ok(estate)
     }
 
     /// Assemble one plan's score evidence.
     pub(crate) fn facts(&self, plan: &plans::Model) -> rules::ScoreFacts {
         // --- ROI, single-currency only (no FX conversion, ever) ------
-        let plan_benefits: Vec<&benefits::Model> = self
-            .benefits
-            .iter()
-            .filter(|b| b.plan_pid == plan.pid)
-            .collect();
-        let plan_budgets: Vec<&budget_lines::Model> = self
-            .budget_lines
-            .iter()
-            .filter(|b| b.plan_pid == plan.pid)
-            .collect();
+        let plan_benefits = of_plan(&self.benefits, plan.pid, |b| b.plan_pid);
+        let plan_budgets = of_plan(&self.budget_lines, plan.pid, |b| b.plan_pid);
         let currencies: BTreeSet<&str> = plan_benefits
             .iter()
             .filter_map(|b| b.currency.as_deref())
@@ -180,20 +188,15 @@ impl Estate {
         };
 
         // --- strategic alignment: strongest objective link ----------
-        let objective_weight = self
-            .objective_links
+        let objective_weight = of_plan(&self.objective_links, plan.pid, |l| l.plan_pid)
             .iter()
-            .filter(|l| l.plan_pid == plan.pid)
             .map(|l| i64::from(l.weight))
             .max();
 
         // --- expert review: mean submitted score --------------------
-        let scores: Vec<i64> = self
-            .reviews
+        let scores: Vec<i64> = of_plan(&self.reviews, plan.pid, |r| r.subject_pid)
             .iter()
-            .filter(|r| {
-                r.subject_kind == "plan" && r.subject_pid == plan.pid && r.status == "submitted"
-            })
+            .filter(|r| r.subject_kind == "plan" && r.status == "submitted")
             .filter_map(|r| r.score.map(i64::from))
             .collect();
         let review_score = if scores.is_empty() {
@@ -204,12 +207,9 @@ impl Estate {
         };
 
         // --- risk: the worst open exposure --------------------------
-        let risk_exposure = self
-            .risks
+        let risk_exposure = of_plan(&self.risks, plan.pid, |r| r.plan_pid)
             .iter()
-            .filter(|r| {
-                r.plan_pid == plan.pid && matches!(r.status.as_str(), "open" | "mitigating")
-            })
+            .filter(|r| matches!(r.status.as_str(), "open" | "mitigating"))
             .map(|r| i64::from(r.probability) * i64::from(r.impact))
             .max();
 
@@ -310,7 +310,6 @@ async fn prioritization(
     let mut scored: Vec<(Option<f64>, serde_json::Value)> = estate
         .plans
         .iter()
-        .take(RANK_CAP)
         .map(|plan| {
             let score = rules::smart_score(&estate.facts(plan), &weights);
             (
@@ -362,7 +361,7 @@ async fn rank_by_inputs(
     model: &str,
     limit: usize,
 ) -> Result<Response> {
-    let pids: Vec<Uuid> = estate.plans.iter().take(RANK_CAP).map(|p| p.pid).collect();
+    let pids: Vec<Uuid> = estate.plans.iter().map(|p| p.pid).collect();
     // The pids bound as one array.
     let by_plan: std::collections::HashMap<Uuid, crate::models::_entities::scoring_inputs::Model> =
         sqlx::query_as::<_, crate::models::_entities::scoring_inputs::Model>(
@@ -377,7 +376,6 @@ async fn rank_by_inputs(
     let mut scored: Vec<(Option<f64>, serde_json::Value)> = estate
         .plans
         .iter()
-        .take(RANK_CAP)
         .map(|plan| {
             let inputs = by_plan
                 .get(&plan.pid)
@@ -496,6 +494,7 @@ async fn plan_lifecycle(
     .bind(now)
     .fetch_all(crate::db::pool(&ctx))
     .await?;
+    let workflow = super::workflow::in_force(&ctx, plan.pid, "task").await?;
     let facts = life_rules::ReadinessFacts {
         stage: plan.stage.clone(),
         severe_open_risks: plan_risks
@@ -511,7 +510,10 @@ async fn plan_lifecycle(
             .count(),
         overdue_actions: overdue.len(),
         blocked_tasks: plan_tasks.iter().filter(|t| t.status == "blocked").count(),
-        open_tasks: plan_tasks.iter().filter(|t| t.status != "done").count(),
+        open_tasks: plan_tasks
+            .iter()
+            .filter(|t| !crate::workflow::is_done(&workflow, &t.status))
+            .count(),
     };
     let body = serde_json::json!({
         "pid": plan.pid.to_string(),

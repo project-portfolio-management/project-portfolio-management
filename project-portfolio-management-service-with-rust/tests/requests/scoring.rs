@@ -155,3 +155,41 @@ async fn spending_without_a_benefit_in_money_gives_no_roi_evidence() {
     })
     .await;
 }
+
+/// AU-172: every plan is scored, not the first 500 the database gives. The plan made last is the one it gives last.
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (DB_URL); run with `cargo test -- --ignored`"]
+async fn the_ranked_queue_scores_every_plan() {
+    super::isolate_search_index();
+    request::<App, _, _>(|request, ctx| async move {
+        sqlx::query(
+            "INSERT INTO plans (pid, name, data, active, updated_at)
+             SELECT gen_random_uuid(), 'Filler ' || n, jsonb_build_object('name', 'Filler ' || n), true, now() - interval '1 year'
+             FROM generate_series(1, 520) AS n",
+        )
+        .execute(project_portfolio_management::db::pool(&ctx))
+        .await
+        .unwrap();
+        let last: Value = request
+            .post("/api/plans")
+            .json(&json!({ "kind": "Project", "name": "Made last", "tags": ["moscow:must"] }))
+            .await
+            .json();
+        let p = last["pid"].as_str().unwrap().to_string();
+        request
+            .put(&format!("/api/plans/{p}/scoring-inputs"))
+            .json(&json!({ "business_value": 13, "time_criticality": 13, "risk_reduction": 13, "job_size": 1 }))
+            .await
+            .assert_status_ok();
+        for model in ["smart", "wsjf"] {
+            let rank: Value = request
+                .get(&format!("/api/prioritization?model={model}&limit=1"))
+                .await
+                .json();
+            assert_eq!(rank["scored_of"], 521, "{model}");
+            assert_eq!(rank["plans"][0]["pid"], p.as_str(), "{model}: {rank}");
+        }
+    })
+    .await;
+}

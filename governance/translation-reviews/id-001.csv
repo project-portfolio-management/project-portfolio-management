@@ -900,6 +900,7 @@ p.documents.pid.nothing_was_in_force_on,Nothing was in force on {on}.,Tidak ada 
 p.documents.pid.person_id,person id,ID orang,,,
 p.documents.pid.save_draft,Save draft,Simpan draf,,,
 p.documents.pid.send_back,Send back,Kembalikan,,,
+p.documents.pid.switch_unsaved,Your changes to this version are not saved. Open the other version and lose them?,Perubahan Anda pada versi ini belum disimpan. Buka versi lain dan kehilangan perubahan itu?,,,
 p.documents.pid.text,Text,Teks,,,
 p.documents.pid.this_version_s_text_is,This version's text is final. A change goes in the next draft.,Teks versi ini sudah final. Perubahan masuk ke draf berikutnya.,,,
 p.documents.pid.version,Version {version},Versi {version},,,

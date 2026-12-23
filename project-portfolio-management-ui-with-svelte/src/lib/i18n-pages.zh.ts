@@ -630,6 +630,8 @@ export const PAGES_ZH: Record<PageKey, string> = {
   "p.documents.pid.person_id": "人员 ID",
   "p.documents.pid.save_draft": "保存草稿",
   "p.documents.pid.send_back": "退回",
+  "p.documents.pid.switch_unsaved":
+    "您对此版本的更改尚未保存。要打开另一个版本并放弃这些更改吗？",
   "p.documents.pid.text": "正文",
   "p.documents.pid.this_version_s_text_is":
     "此版本的正文已定稿。如需修改，请在下一版草稿中进行。",

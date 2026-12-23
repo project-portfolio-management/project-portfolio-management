@@ -900,6 +900,7 @@ p.documents.pid.nothing_was_in_force_on,Nothing was in force on {on}.,{on} ত�
 p.documents.pid.person_id,person id,ব্যক্তির আইডি,,,
 p.documents.pid.save_draft,Save draft,খসড়া সংরক্ষণ করুন,,,
 p.documents.pid.send_back,Send back,ফেরত পাঠান,,,
+p.documents.pid.switch_unsaved,Your changes to this version are not saved. Open the other version and lose them?,এই সংস্করণে আপনার পরিবর্তনগুলি সংরক্ষিত হয়নি। অন্য সংস্করণটি খুলে সেগুলি হারাবেন?,,,
 p.documents.pid.text,Text,পাঠ্য,,,
 p.documents.pid.this_version_s_text_is,This version's text is final. A change goes in the next draft.,এই সংস্করণের পাঠ্য চূড়ান্ত। কোনো পরিবর্তন পরের খসড়ায় যায়।,,,
 p.documents.pid.version,Version {version},সংস্করণ {version},,,

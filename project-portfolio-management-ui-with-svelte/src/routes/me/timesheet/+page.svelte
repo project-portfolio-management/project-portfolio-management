@@ -43,6 +43,8 @@
   let week = $state(current);
   let weekInput = $state(current);
   let mine = $state<TimesheetWeek | null>(null);
+  /** The caller's own reference, from any week of theirs: it stays while another week is read. */
+  let me = $state<string | null>(null);
   let mineError = $state<string | null>(null);
   let other = $state<TimesheetWeek | null>(null);
   let otherError = $state<string | null>(null);
@@ -78,23 +80,36 @@
     if (named.length > 0) planNames = { ...planNames, ...Object.fromEntries(named) };
   }
 
+  // Only the latest read of each grid may show: an answer for a week or a person since left is dropped (AU-179).
+  let mineRead = 0;
+  let otherRead = 0;
+
   async function loadMine() {
+    const read = ++mineRead;
     try {
-      mine = await ppm.timesheetWeek(week);
+      const answer = await ppm.timesheetWeek(week);
+      if (read !== mineRead) return;
+      mine = answer;
+      me = answer.person;
       mineError = null;
-      void namePlans(mine);
+      void namePlans(answer);
     } catch (err) {
+      if (read !== mineRead) return;
       mine = null;
       mineError = why(err, "read_own", "p.timesheet.could_not_load");
     }
   }
   async function loadOther() {
     if (!person) return;
+    const read = ++otherRead;
     try {
-      other = await ppm.timesheetWeek(week, person);
+      const answer = await ppm.timesheetWeek(week, person);
+      if (read !== otherRead) return;
+      other = answer;
       otherError = null;
-      void namePlans(other);
+      void namePlans(answer);
     } catch (err) {
+      if (read !== otherRead) return;
       other = null;
       otherError = why(err, "read_other", "p.timesheet.could_not_load_other");
     }
@@ -105,6 +120,15 @@
 
   function goTo(next: string | null) {
     if (!next) return;
+    if (next !== week) {
+      // What is on the screen is of the week left, and so is what was written about it.
+      mine = null;
+      mineError = null;
+      other = null;
+      otherError = null;
+      comment = "";
+      decision = "approved";
+    }
     week = next;
     weekInput = next;
     actionError = null;
@@ -124,12 +148,15 @@
   }
 
   async function submit() {
+    // The week of the grid on the screen, whatever is asked for next.
+    const shown = mine?.week;
+    if (!shown) return;
     actionError = null;
     notice = "";
     saving = true;
     try {
-      await ppm.submitTimesheet(submitBody(week));
-      notice = t("p.timesheet.submitted_notice", { week });
+      await ppm.submitTimesheet(submitBody(shown));
+      notice = t("p.timesheet.submitted_notice", { week: shown });
     } catch (err) {
       actionError = why(err, "submit", "p.timesheet.could_not_submit");
     } finally {
@@ -148,6 +175,7 @@
     }
     person = personInput.trim();
     other = null;
+    otherError = null;
     comment = "";
     decision = "approved";
     void loadOther();
@@ -155,10 +183,12 @@
 
   async function decide(e: SubmitEvent) {
     e.preventDefault();
-    if (!person) return;
+    const shown = other?.week;
+    if (!person || !shown) return;
+    const about = person;
     actionError = null;
     notice = "";
-    const problem = decisionProblem(decision, comment, person, mine?.person ?? null);
+    const problem = decisionProblem(decision, comment, about, me);
     if (problem) {
       actionError = t(
         problem === "own_week" ? "p.timesheet.problem_own_week" : "p.timesheet.problem_comment",
@@ -167,12 +197,12 @@
     }
     saving = true;
     try {
-      await ppm.decideTimesheet(decideBody(person, week, decision, comment));
+      await ppm.decideTimesheet(decideBody(about, shown, decision, comment));
       notice = t(decision === "approved" ? "p.timesheet.approved_notice" : "p.timesheet.rejected_notice", {
-        person,
-        week,
+        person: about,
+        week: shown,
       });
-      comment = "";
+      if (person === about && week === shown) comment = "";
     } catch (err) {
       actionError = why(err, "decide", "p.timesheet.could_not_decide");
     } finally {
@@ -240,7 +270,7 @@
   {/if}
 </section>
 
-<TimeEntryForm me={mine?.person ?? null} today={todayIn(tz)} {lockedWeeks} onrecorded={(day) => goTo(isoWeekOf(day))} />
+<TimeEntryForm {me} today={todayIn(tz)} {lockedWeeks} onrecorded={(day) => goTo(isoWeekOf(day))} />
 
 <section aria-labelledby="ts-other-h" data-testid="other">
   <h2 id="ts-other-h">{t("p.timesheet.other_heading")}</h2>

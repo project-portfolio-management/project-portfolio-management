@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "./test";
+import { holdFirst } from "./fixtures";
 
 // Smoke tests over the collection routes. The backend is stubbed so a
 // broken endpoint contract (wrong path / method / field) surfaces as
@@ -334,4 +335,41 @@ test("merge asks in an alert dialog and posts only after OK", async ({
   await ask.getByRole("button", { name: "OK" }).click();
   await expect(ask).toBeHidden();
   await expect.poll(() => posts.length).toBe(1);
+});
+
+// AU-179: the plans previewed stayed on the screen, under Merge, when the ids no longer were theirs.
+test("changing an id clears the merge preview, and a dropped connection is said", async ({
+  page,
+}) => {
+  const MAIN = "11111111-1111-4111-8111-111111111111";
+  const DUP = "22222222-2222-4222-8222-222222222222";
+  await page.route("**/api/plans/merges/recent", (route) =>
+    route.fulfill({ json: [] }),
+  );
+  await page.route(/\/api\/plans\/[0-9a-f-]{36}$/, (route) =>
+    route.fulfill({
+      json: {
+        name: route.request().url().endsWith(MAIN) ? "Survivor" : "Double",
+      },
+    }),
+  );
+  await page.goto("/en-001/plans/merge");
+  const load = page.getByRole("button", { name: "Load preview" });
+  await page.locator("#merge-main").fill(MAIN);
+  await page.locator("#merge-dup").fill(DUP);
+  await load.click();
+  await expect(page.getByText("Survivor")).toBeVisible();
+  await page.locator("#merge-dup").fill(DUP.replace(/2$/, "3"));
+  await expect(page.getByText("Survivor")).toHaveCount(0);
+
+  const late = await holdFirst(page, new RegExp(`${MAIN}$`));
+  await load.click();
+  await page.locator("#merge-main").fill(DUP);
+  await late.release();
+  await expect(page.getByText("Survivor")).toHaveCount(0);
+
+  await page.unroute(/\/api\/plans\/[0-9a-f-]{36}$/);
+  await page.route(/\/api\/plans\/[0-9a-f-]{36}$/, (route) => route.abort());
+  await load.click();
+  await expect(page.getByRole("alert")).toHaveText("load failed");
 });

@@ -903,6 +903,7 @@ p.documents.pid.nothing_was_in_force_on,Nothing was in force on {on}.,На {on} 
 p.documents.pid.person_id,person id,идентификатор сотрудника,,,
 p.documents.pid.save_draft,Save draft,Сохранить черновик,,,
 p.documents.pid.send_back,Send back,Вернуть,,,
+p.documents.pid.switch_unsaved,Your changes to this version are not saved. Open the other version and lose them?,Ваши изменения в этой версии не сохранены. Открыть другую версию и потерять их?,,,
 p.documents.pid.text,Text,Текст,,,
 p.documents.pid.this_version_s_text_is,This version's text is final. A change goes in the next draft.,Текст этой версии окончателен. Изменение вносится в следующий черновик.,,,
 p.documents.pid.version,Version {version},Версия {version},,,

@@ -662,6 +662,8 @@ export const PAGES_CY: Record<PageKey, string> = {
   "p.documents.pid.person_id": "ID person",
   "p.documents.pid.save_draft": "Cadw'r drafft",
   "p.documents.pid.send_back": "Anfon yn ôl",
+  "p.documents.pid.switch_unsaved":
+    "Nid yw eich newidiadau i'r fersiwn hon wedi'u cadw. Agor y fersiwn arall a'u colli?",
   "p.documents.pid.text": "Testun",
   "p.documents.pid.this_version_s_text_is":
     "Mae testun y fersiwn hon yn derfynol. Mae newid yn mynd i'r drafft nesaf.",

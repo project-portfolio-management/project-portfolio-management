@@ -658,6 +658,8 @@ export const PAGES_JA: Record<PageKey, string> = {
   "p.documents.pid.person_id": "担当者ID",
   "p.documents.pid.save_draft": "草案を保存",
   "p.documents.pid.send_back": "差し戻す",
+  "p.documents.pid.switch_unsaved":
+    "この版への変更は保存されていません。別の版を開いて変更を破棄しますか？",
   "p.documents.pid.text": "本文",
   "p.documents.pid.this_version_s_text_is":
     "このバージョンの本文は確定しています。変更は次の草案で行います。",

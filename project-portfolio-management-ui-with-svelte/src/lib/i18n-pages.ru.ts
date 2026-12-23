@@ -665,6 +665,8 @@ export const PAGES_RU: Record<PageKey, string> &
   "p.documents.pid.person_id": "идентификатор сотрудника",
   "p.documents.pid.save_draft": "Сохранить черновик",
   "p.documents.pid.send_back": "Вернуть",
+  "p.documents.pid.switch_unsaved":
+    "Ваши изменения в этой версии не сохранены. Открыть другую версию и потерять их?",
   "p.documents.pid.text": "Текст",
   "p.documents.pid.this_version_s_text_is":
     "Текст этой версии окончателен. Изменение вносится в следующий черновик.",

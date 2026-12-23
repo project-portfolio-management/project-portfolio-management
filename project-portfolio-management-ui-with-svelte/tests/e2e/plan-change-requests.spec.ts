@@ -9,7 +9,7 @@
 
 import { test, expect, type Page } from "./test";
 import AxeBuilder from "@axe-core/playwright";
-import { PID, settle } from "./fixtures";
+import { PID, holdFirst, settle } from "./fixtures";
 
 const EDITS = [{ op: "shift", task: "t1", days: 2 }];
 
@@ -661,4 +661,57 @@ test("the links, the forecast and the baseline read in Welsh", async ({
   await expect(
     page.getByRole("button", { name: "Marcio wedi'i weithredu" }),
   ).toBeVisible();
+});
+
+// AU-179: the steps of one request could be opened with another's answer in them.
+test("an answer for a request since left is dropped", async ({ page }) => {
+  await stub(page);
+  const late = await holdFirst(page, /change-requests\/c1$/);
+  await page.goto(`/en-001/plans/${PID}/change-requests`);
+  await page.getByRole("button", { name: "Steps: Move go-live" }).click();
+  await page.getByRole("button", { name: "Steps: Drop the report" }).click();
+  const open = page.getByRole("heading", { name: "Steps for Drop the report" });
+  await expect(open).toBeVisible();
+  await late.release();
+  await expect(open).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Steps for Move go-live" }),
+  ).toHaveCount(0);
+
+  // Nor does a forecast of one show under another that has what-if edits too.
+  await page.route(/change-requests\/c2$/, (r) =>
+    r.fulfill({ json: cr({ pid: "c2", title: "Drop the report" }) }),
+  );
+  await page.getByRole("button", { name: "Steps: Move go-live" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Steps for Move go-live" }),
+  ).toBeVisible();
+  const forecast = await holdFirst(page, /change-requests\/c1\/preview$/);
+  await page.getByRole("button", { name: "Show the forecast" }).click();
+  await page.getByRole("button", { name: "Steps: Drop the report" }).click();
+  await expect(open).toBeVisible();
+  await forecast.release();
+  await expect(open).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Show the forecast" }),
+  ).toBeEnabled();
+  await expect(page.getByTestId("cr-forecast")).toHaveCount(0);
+});
+
+test("a request that is gone closes its own steps, not another's", async ({
+  page,
+}) => {
+  await stub(page);
+  await page.route(/change-requests\/c1$/, (r) =>
+    r.fulfill({ status: 404, json: { code: "not_found" } }),
+  );
+  const late = await holdFirst(page, /change-requests\/c1$/);
+  await page.goto(`/en-001/plans/${PID}/change-requests`);
+  await page.getByRole("button", { name: "Steps: Move go-live" }).click();
+  await page.getByRole("button", { name: "Steps: Drop the report" }).click();
+  const open = page.getByRole("heading", { name: "Steps for Drop the report" });
+  await expect(open).toBeVisible();
+  await late.release();
+  await expect(open).toBeVisible();
+  await expect(page.getByRole("alert")).toHaveCount(0);
 });

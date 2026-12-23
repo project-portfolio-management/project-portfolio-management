@@ -900,6 +900,7 @@ p.documents.pid.nothing_was_in_force_on,Nothing was in force on {on}.,Không có
 p.documents.pid.person_id,person id,mã người,,,
 p.documents.pid.save_draft,Save draft,Lưu bản nháp,,,
 p.documents.pid.send_back,Send back,Trả lại,,,
+p.documents.pid.switch_unsaved,Your changes to this version are not saved. Open the other version and lose them?,Các thay đổi của bạn ở phiên bản này chưa được lưu. Mở phiên bản kia và mất các thay đổi đó?,,,
 p.documents.pid.text,Text,Nội dung,,,
 p.documents.pid.this_version_s_text_is,This version's text is final. A change goes in the next draft.,Nội dung của phiên bản này là bản cuối. Mọi thay đổi sẽ nằm trong bản nháp kế tiếp.,,,
 p.documents.pid.version,Version {version},Phiên bản {version},,,

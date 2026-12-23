@@ -665,6 +665,8 @@ export const PAGES_VI: Record<PageKey, string> = {
   "p.documents.pid.person_id": "mã người",
   "p.documents.pid.save_draft": "Lưu bản nháp",
   "p.documents.pid.send_back": "Trả lại",
+  "p.documents.pid.switch_unsaved":
+    "Các thay đổi của bạn ở phiên bản này chưa được lưu. Mở phiên bản kia và mất các thay đổi đó?",
   "p.documents.pid.text": "Nội dung",
   "p.documents.pid.this_version_s_text_is":
     "Nội dung của phiên bản này là bản cuối. Mọi thay đổi sẽ nằm trong bản nháp kế tiếp.",

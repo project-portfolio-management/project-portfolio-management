@@ -900,6 +900,7 @@ p.documents.pid.nothing_was_in_force_on,Nothing was in force on {on}.,Am {on} wa
 p.documents.pid.person_id,person id,Personen-ID,,,
 p.documents.pid.save_draft,Save draft,Entwurf speichern,,,
 p.documents.pid.send_back,Send back,Zurücksenden,,,
+p.documents.pid.switch_unsaved,Your changes to this version are not saved. Open the other version and lose them?,Ihre Änderungen an dieser Version sind nicht gespeichert. Die andere Version öffnen und sie verlieren?,,,
 p.documents.pid.text,Text,Text,,,
 p.documents.pid.this_version_s_text_is,This version's text is final. A change goes in the next draft.,Der Text dieser Version ist endgültig. Eine Änderung gehört in den nächsten Entwurf.,,,
 p.documents.pid.version,Version {version},Version {version},,,

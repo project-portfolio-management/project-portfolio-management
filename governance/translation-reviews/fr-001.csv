@@ -900,6 +900,7 @@ p.documents.pid.nothing_was_in_force_on,Nothing was in force on {on}.,Rien n'ét
 p.documents.pid.person_id,person id,id de la personne,,,
 p.documents.pid.save_draft,Save draft,Enregistrer le brouillon,,,
 p.documents.pid.send_back,Send back,Renvoyer,,,
+p.documents.pid.switch_unsaved,Your changes to this version are not saved. Open the other version and lose them?,Vos modifications de cette version ne sont pas enregistrées. Ouvrir l'autre version et les perdre ?,,,
 p.documents.pid.text,Text,Texte,,,
 p.documents.pid.this_version_s_text_is,This version's text is final. A change goes in the next draft.,Le texte de cette version est définitif. Toute modification va dans le brouillon suivant.,,,
 p.documents.pid.version,Version {version},Version {version},,,

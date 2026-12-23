@@ -648,6 +648,8 @@ export const PAGES_KO: Record<PageKey, string> = {
   "p.documents.pid.person_id": "인력 ID",
   "p.documents.pid.save_draft": "초안 저장",
   "p.documents.pid.send_back": "반려",
+  "p.documents.pid.switch_unsaved":
+    "이 버전의 변경 사항이 저장되지 않았습니다. 다른 버전을 열고 변경 사항을 버리시겠습니까?",
   "p.documents.pid.text": "본문",
   "p.documents.pid.this_version_s_text_is":
     "이 버전의 본문은 확정되었습니다. 변경은 다음 초안에 반영됩니다.",

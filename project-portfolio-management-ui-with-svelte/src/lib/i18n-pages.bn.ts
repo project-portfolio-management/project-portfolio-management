@@ -648,6 +648,8 @@ export const PAGES_BN: Record<PageKey, string> = {
   "p.documents.pid.person_id": "ব্যক্তির আইডি",
   "p.documents.pid.save_draft": "খসড়া সংরক্ষণ করুন",
   "p.documents.pid.send_back": "ফেরত পাঠান",
+  "p.documents.pid.switch_unsaved":
+    "এই সংস্করণে আপনার পরিবর্তনগুলি সংরক্ষিত হয়নি। অন্য সংস্করণটি খুলে সেগুলি হারাবেন?",
   "p.documents.pid.text": "পাঠ্য",
   "p.documents.pid.this_version_s_text_is":
     "এই সংস্করণের পাঠ্য চূড়ান্ত। কোনো পরিবর্তন পরের খসড়ায় যায়।",

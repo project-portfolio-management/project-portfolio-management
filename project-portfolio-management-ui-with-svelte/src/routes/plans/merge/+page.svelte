@@ -30,7 +30,7 @@
   import { ApiError } from "#lib/api/client.js";
   import { mergeRefusalKey, validateMerge } from "#lib/components/merge-validation.js";
   import type { MergeRecordRow, MergeResponse, Plan } from "#lib/api/types.js";
-  import { t, translate, localeHref } from "#lib/i18n.svelte.js";
+  import { t, translate, localeHref, type StringKey } from "#lib/i18n.svelte.js";
   import { formatDateTime } from "#lib/locale-format.js";
   import { askConfirm } from "#lib/confirm.svelte.js";
 
@@ -51,17 +51,29 @@
 
   // Fetch whichever pids are filled, in parallel, for a side-by-side look
   // before the operator commits to a destructive merge.
-  async function loadPreview() {
+  // Counts what was asked for: changing an id makes a preview still on its way stale (AU-179).
+  let asked = 0;
+
+  /** The plans shown are for the ids as they were: changing either clears them. */
+  function dropPreview() {
+    asked += 1;
     preview = { main: null, duplicate: null };
+  }
+
+  async function loadPreview() {
+    dropPreview();
+    const mine = asked;
     error = null;
     try {
       const [main, duplicate] = await Promise.all([
         mainId ? repo.get(mainId) : Promise.resolve(null),
         duplicateId ? repo.get(duplicateId) : Promise.resolve(null),
       ]);
+      if (mine !== asked) return;
       preview = { main, duplicate };
     } catch (err) {
-      error = describe(err);
+      if (mine !== asked) return;
+      error = describe(err, "ppm.common.loadFailed");
     }
   }
 
@@ -69,37 +81,39 @@
     try {
       recent = await repo.recentMerges();
     } catch (err) {
-      error = describe(err);
+      error = describe(err, "ppm.common.loadFailed");
     }
   }
 
   async function doMerge() {
     // Guard first: both pids present and distinct. The check lives in a
     // pure helper so it is unit-testable without mounting this component.
-    const guard = validateMerge(mainId, duplicateId);
+    const main = mainId;
+    const duplicate = duplicateId;
+    const guard = validateMerge(main, duplicate);
     if (guard) {
       error = translate(guard);
       return;
     }
     // Destructive — the duplicate is soft-deleted. Confirm explicitly.
     const question = translate("merge.confirm", undefined, {
-      dup: duplicateId,
-      main: mainId,
+      dup: duplicate,
+      main,
     });
     if (!(await askConfirm(question))) return;
     merging = true;
     error = null;
     try {
       result = await repo.merge({
-        main_pid: mainId,
-        duplicate_pid: duplicateId,
+        main_pid: main,
+        duplicate_pid: duplicate,
         reason: reason.trim() || null,
       });
       // The history now has one more row; keep the table honest.
       await loadRecent();
     } catch (err) {
       const own = err instanceof ApiError ? mergeRefusalKey(err.status) : null;
-      error = own ? translate(own) : describe(err);
+      error = own ? translate(own) : describe(err, "ppm.common.actionFailed");
     } finally {
       merging = false;
     }
@@ -107,9 +121,10 @@
 
   // This client's ApiError carries `status` + `message` (no error code), so
   // the status is what makes a failure legible ("404: not found").
-  function describe(err: unknown): string {
+  // A connection that failed has neither, so it gets the catalogue's sentence for what was being done.
+  function describe(err: unknown, key: StringKey): string {
     if (err instanceof ApiError) return `${err.status}: ${errorReason(err)}`;
-    return errorReason(err);
+    return t(key);
   }
 
   // One-line summary "Name (kind)" for the preview panel.
@@ -142,11 +157,11 @@
   <div class="row">
     <label
       >{t("merge.mainId")} <small class="muted">{t("merge.mainIdHint")}</small>
-      <input id="merge-main" type="text" bind:value={mainId} required />
+      <input id="merge-main" type="text" bind:value={mainId} oninput={dropPreview} required />
     </label>
     <label
       >{t("merge.dupId")} <small class="muted">{t("merge.dupIdHint")}</small>
-      <input id="merge-dup" type="text" bind:value={duplicateId} required />
+      <input id="merge-dup" type="text" bind:value={duplicateId} oninput={dropPreview} required />
     </label>
   </div>
   <label

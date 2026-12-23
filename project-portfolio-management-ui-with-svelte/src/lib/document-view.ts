@@ -35,6 +35,18 @@ export const STATUS_SYMBOL: Record<DocumentStatus, string> = {
   superseded: "○",
 };
 
+/** Whether what was typed for a version differs from what is stored; only a draft can be typed in (AU-179). */
+export function unsaved(
+  stored: DocumentVersion | null,
+  text: string,
+  summary: string,
+): boolean {
+  if (!stored || !isEditable(stored)) return false;
+  return (
+    text !== (stored.body ?? "") || summary !== (stored.change_summary ?? "")
+  );
+}
+
 /** The one thing to do next with a version. */
 export type NextAction =
   "send_for_review" | "decide" | "make_effective" | "start_next_draft" | "none";

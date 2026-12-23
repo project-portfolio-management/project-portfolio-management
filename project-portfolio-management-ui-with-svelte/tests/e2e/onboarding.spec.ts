@@ -4,7 +4,7 @@
 
 import { test, expect, type Page } from "./test";
 import AxeBuilder from "@axe-core/playwright";
-import { PID, primaryButtons, settle } from "./fixtures";
+import { PID, holdFirst, primaryButtons, settle } from "./fixtures";
 
 async function audit(page: Page) {
   await settle(page);
@@ -294,4 +294,23 @@ test("editing the people in the handover form drops the preview", async ({
   await expect(page.getByTestId("preview")).toBeVisible();
   await page.getByRole("textbox", { name: "To" }).fill("person:c");
   await expect(page.getByTestId("preview")).toHaveCount(0);
+});
+
+// AU-179: the answer for the people as they were came back over the form as it is, ready to commit.
+test("a handover preview that arrives after the people changed is dropped", async ({
+  page,
+}) => {
+  await page.route(`**/api/plans/${PID}/handover/preview`, (r) =>
+    r.fulfill({ json: HOLD }),
+  );
+  const late = await holdFirst(page, /\/handover\/preview$/);
+  await page.goto(`/en-001/plans/${PID}/handover`);
+  await page.getByRole("textbox", { name: "From" }).fill("person:a");
+  await page.getByRole("textbox", { name: "To" }).fill("person:b");
+  await page.getByRole("button", { name: "Preview" }).click();
+  await page.getByRole("textbox", { name: "To" }).fill("person:c");
+  await late.release();
+  await expect(page.getByTestId("preview")).toHaveCount(0);
+  await page.getByRole("button", { name: "Preview" }).click();
+  await expect(page.getByTestId("preview")).toBeVisible();
 });

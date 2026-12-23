@@ -657,6 +657,8 @@ export const PAGES_EN = {
   "p.documents.pid.person_id": "person id",
   "p.documents.pid.save_draft": "Save draft",
   "p.documents.pid.send_back": "Send back",
+  "p.documents.pid.switch_unsaved":
+    "Your changes to this version are not saved. Open the other version and lose them?",
   "p.documents.pid.text": "Text",
   "p.documents.pid.this_version_s_text_is":
     "This version's text is final. A change goes in the next draft.",

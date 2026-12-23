@@ -162,3 +162,28 @@ export async function stubNoCustomFields(page: Page) {
       : route.fulfill({ json: [] });
   });
 }
+
+/**
+ * Hold the first request that matches `url` until `release()`, then let it go on to the test's own stub. For a slow
+ * answer that arrives after the reader has moved on (AU-179): `release()` returns once the page has had time to use it.
+ * Call it after the stub, as the route added last is asked first.
+ */
+export async function holdFirst(page: Page, url: RegExp) {
+  let free = () => {};
+  const gate = new Promise<void>((resolve) => (free = resolve));
+  let held = false;
+  await page.route(url, async (route) => {
+    if (held) return route.fallback();
+    held = true;
+    await gate;
+    return route.fallback();
+  });
+  return {
+    async release() {
+      const answered = page.waitForResponse(url);
+      free();
+      await (await answered).finished();
+      await page.evaluate(() => new Promise((done) => setTimeout(done, 100)));
+    },
+  };
+}

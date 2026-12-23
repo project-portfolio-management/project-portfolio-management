@@ -87,7 +87,9 @@
   }
 
   async function submitVerdict(pid: string, recommendation: Recommendation) {
-    const raw = window.prompt(t("p.reviews.score_0_100_leave_blank")) ?? "";
+    const raw = window.prompt(t("p.reviews.score_0_100_leave_blank"));
+    // Cancel answers null, a blank score "": only the second is a verdict, and a verdict is final (AU-179).
+    if (raw === null) return;
     const score = raw.trim() === "" ? undefined : Number(raw);
     if (score !== undefined && (Number.isNaN(score) || score < 0 || score > 100)) {
       error = t("p.reviews.score_must_be_between_0");

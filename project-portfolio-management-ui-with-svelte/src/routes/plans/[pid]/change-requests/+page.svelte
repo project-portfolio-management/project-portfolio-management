@@ -89,28 +89,38 @@
     currency_invalid: "p.plan_change_requests.problem_currency_invalid",
   };
 
-  /** The sentence for a failed action: a refusal in the catalogue's words; what changed is read again. */
-  async function refused(err: unknown, action: ChangeRequestAction) {
+  /**
+   * The sentence for a failed action: a refusal in the catalogue's words; what changed is read again. `about` is the
+   * request it was about: another one opened since stays open and as it is (AU-179).
+   */
+  async function refused(err: unknown, action: ChangeRequestAction, about: string | null) {
     const key = err instanceof ApiError ? refusalKey(action, err.status) : null;
     actionError = key ? t(key) : errorText(err, "p.plan_change_requests.could_not_save");
     if (!(err instanceof ApiError)) return;
     if (err.status === 404) {
-      chosenPid = null;
-      chosen = null;
+      if (chosenPid === about) closeSteps();
       await loaded.reload();
       return;
     }
     if (err.status === 409) {
       await loaded.reload();
-      await readChosen();
+      if (chosenPid === about) await readChosen();
     }
     if (action === "links" && (err.status === 409 || err.status === 422)) await loadLinkables();
   }
 
-  /** Read the open request again, as stored now, and its links into the form. */
+  /** Read the open request again, as stored now, and its links into the form. An answer for one since left is dropped. */
   async function readChosen() {
-    if (!chosenPid) return;
-    const cr = await ppm.changeRequest(pid, chosenPid);
+    const wanted = chosenPid;
+    if (!wanted) return;
+    let cr: ChangeRequest;
+    try {
+      cr = await ppm.changeRequest(pid, wanted);
+    } catch (err) {
+      if (chosenPid !== wanted) return;
+      throw err;
+    }
+    if (chosenPid !== wanted) return;
     chosen = cr;
     chosenIssues = [...(cr.issue_pids ?? [])];
     chosenRisks = [...(cr.risk_pids ?? [])];
@@ -150,9 +160,10 @@
     if (!linkablesLoaded) void loadLinkables();
     try {
       await readChosen();
+      if (chosenPid !== cr.pid) return;
       approver = (chosen as ChangeRequest | null)?.approver_ref ?? approver;
     } catch (err) {
-      await refused(err, "read");
+      await refused(err, "read", cr.pid);
     }
   }
   function closeSteps() {
@@ -178,7 +189,7 @@
       reset();
       await loaded.reload();
     } catch (err) {
-      await refused(err, editing ? "edit" : "draft");
+      await refused(err, editing ? "edit" : "draft", editing?.pid ?? null);
     } finally {
       saving = false;
     }
@@ -189,13 +200,14 @@
     actionError = null;
     notice = "";
     saving = true;
+    const about = chosenPid;
     try {
       await call();
       notice = t(done);
       await loaded.reload();
-      await readChosen();
+      if (chosenPid === about) await readChosen();
     } catch (err) {
-      await refused(err, action);
+      await refused(err, action, about);
     } finally {
       saving = false;
     }
@@ -231,11 +243,14 @@
     actionError = null;
     notice = "";
     saving = true;
+    const about = chosen.pid;
     try {
-      forecast = forecastView(await ppm.changeRequestPreview(pid, chosen.pid));
+      const answer = await ppm.changeRequestPreview(pid, about);
+      if (chosenPid === about) forecast = forecastView(answer);
     } catch (err) {
+      if (chosenPid !== about) return;
       forecast = null;
-      await refused(err, "preview");
+      await refused(err, "preview", about);
     } finally {
       saving = false;
     }
@@ -252,9 +267,9 @@
       const taken = await ppm.baselineChangeRequest(pid, cr);
       notice = t("p.plan_change_requests.baseline_taken", { version: taken.baseline_version });
       await loaded.reload();
-      await readChosen();
+      if (chosenPid === cr) await readChosen();
     } catch (err) {
-      await refused(err, "baseline");
+      await refused(err, "baseline", cr);
     } finally {
       saving = false;
     }

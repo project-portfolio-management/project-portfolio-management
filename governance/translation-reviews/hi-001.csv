@@ -900,6 +900,7 @@ p.documents.pid.nothing_was_in_force_on,Nothing was in force on {on}.,{on} क�
 p.documents.pid.person_id,person id,व्यक्ति आईडी,,,
 p.documents.pid.save_draft,Save draft,मसौदा सहेजें,,,
 p.documents.pid.send_back,Send back,वापस भेजें,,,
+p.documents.pid.switch_unsaved,Your changes to this version are not saved. Open the other version and lose them?,इस संस्करण में आपके बदलाव सहेजे नहीं गए हैं। दूसरा संस्करण खोलें और उन्हें खो दें?,,,
 p.documents.pid.text,Text,पाठ,,,
 p.documents.pid.this_version_s_text_is,This version's text is final. A change goes in the next draft.,इस संस्करण का पाठ अंतिम है। कोई भी बदलाव अगले मसौदे में जाता है।,,,
 p.documents.pid.version,Version {version},संस्करण {version},,,

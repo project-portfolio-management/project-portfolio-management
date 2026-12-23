@@ -662,6 +662,8 @@ export const PAGES_ES: Record<PageKey, string> = {
   "p.documents.pid.person_id": "id de persona",
   "p.documents.pid.save_draft": "Guardar borrador",
   "p.documents.pid.send_back": "Devolver",
+  "p.documents.pid.switch_unsaved":
+    "Los cambios de esta versión no se han guardado. ¿Abrir la otra versión y perderlos?",
   "p.documents.pid.text": "Texto",
   "p.documents.pid.this_version_s_text_is":
     "El texto de esta versión es definitivo. Cualquier cambio va en el siguiente borrador.",

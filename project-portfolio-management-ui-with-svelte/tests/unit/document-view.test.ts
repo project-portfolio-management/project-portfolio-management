@@ -13,6 +13,7 @@ import {
   inFlight,
   isEditable,
   nextAction,
+  unsaved,
   versionLine,
 } from "../../src/lib/document-view";
 
@@ -119,5 +120,19 @@ describe("approver", () => {
     expect(approverRef("someone")).toBeNull();
     expect(approverRef("")).toBeNull();
     expect(approverRef("org:" + id)).toBeNull();
+  });
+});
+
+describe("unsaved text (AU-179)", () => {
+  const draft = v(1, "draft", { body: "Wear boots.", change_summary: null });
+  it("is a draft whose text or summary differs from what is stored", () => {
+    expect(unsaved(draft, "Wear boots.", "")).toBe(false);
+    expect(unsaved(draft, "Wear boots", "")).toBe(true);
+    expect(unsaved(draft, "Wear boots.", "Boots")).toBe(true);
+    expect(unsaved(v(1, "draft"), "", "")).toBe(false);
+  });
+  it("is never a version that cannot be typed in, nor none at all", () => {
+    expect(unsaved(v(1, "effective"), "x", "y")).toBe(false);
+    expect(unsaved(null, "x", "")).toBe(false);
   });
 });

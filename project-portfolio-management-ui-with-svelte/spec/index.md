@@ -3809,3 +3809,23 @@ first page is shown; when the service says more follow, the reader is told to tr
   readings; `tests/unit/objective-card.test.ts` (a check-in at 0% confidence); `tests/e2e/critical-path.spec.ts`,
   `tests/e2e/escalations.spec.ts` and `tests/e2e/issues.spec.ts`.
 - **Not covered:** the tree shows how a component reads its own boxes, not what a helper in `src/lib` does with a value it is given.
+## Answers that come late, and answers nobody gave (AU-179)
+
+A page shows, and acts on, what the reader is looking at.
+
+- **A late answer is dropped.** A page that reads something for an input (a week, a version, a person, a request, an id)
+  uses the answer only if that input is still the one asked for. Changing the input clears what was shown for the
+  old one at once, so no button can act on it. Pages: `/me/timesheet`, `/documents/[pid]`, `/plans/[pid]/handover`,
+  `/plans/[pid]/change-requests` and `/plans/merge`. Each counts its reads or compares the input; there is no shared helper.
+- **Changing week** on `/me/timesheet` also resets the approver's decision and note, which were about the week left.
+  Sending and deciding name the week of the grid shown.
+- **Cancel is not an answer.** Cancelling the score question on `/reviews` sends nothing; a blank score is a verdict without
+  a score. A verdict is final, so this matters.
+- **Unsaved text on a document.** *Send for review* saves changed text first, and sends nothing if saving fails. Opening
+  another version asks before the text is lost (`unsaved` in `src/lib/document-view.ts`). A version that cannot be read says so and
+  leaves the one on the screen. Leaving the page with unsaved text is not guarded.
+- **A refusal about one change request** never closes the steps of another.
+- **A dropped connection has a sentence** on `/plans/merge`, like any other failure.
+
+Tests: `tests/e2e/{reviews,me-timesheet,documents,onboarding,plan-change-requests,smoke}.spec.ts` (`holdFirst` in
+`fixtures.ts` holds an answer back), `tests/unit/document-view.test.ts`.

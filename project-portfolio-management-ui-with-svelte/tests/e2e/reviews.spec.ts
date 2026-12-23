@@ -133,6 +133,25 @@ test.describe("reviews", () => {
       .toEqual({ score: 85, recommendation: "hold" });
   });
 
+  test("cancelling the score question gives no verdict; a blank score still does", async ({
+    page,
+  }) => {
+    const s = await stub(page, [review({ status: "accepted" })]);
+    await page.goto("/en-001/reviews");
+    const advance = page.getByRole("button", { name: "Advance" });
+    page.once("dialog", (d) => d.dismiss());
+    await advance.click();
+    // Only the second click may reach the service.
+    page.once("dialog", (d) => d.accept(""));
+    await page.getByRole("button", { name: "Hold" }).click();
+    await expect
+      .poll(() => s.bodies["/api/reviews/v1/submit"])
+      .toMatchObject({ recommendation: "hold" });
+    expect(
+      s.calls.filter((c) => c === "POST /api/reviews/v1/submit"),
+    ).toHaveLength(1);
+  });
+
   test("respond and withdraw call the right endpoints", async ({ page }) => {
     const s = await stub(page, [review({})]);
     await page.goto("/en-001/reviews");

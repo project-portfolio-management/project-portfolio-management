@@ -900,6 +900,7 @@ p.documents.pid.nothing_was_in_force_on,Nothing was in force on {on}.,{on}에 �
 p.documents.pid.person_id,person id,인력 ID,,,
 p.documents.pid.save_draft,Save draft,초안 저장,,,
 p.documents.pid.send_back,Send back,반려,,,
+p.documents.pid.switch_unsaved,Your changes to this version are not saved. Open the other version and lose them?,이 버전의 변경 사항이 저장되지 않았습니다. 다른 버전을 열고 변경 사항을 버리시겠습니까?,,,
 p.documents.pid.text,Text,본문,,,
 p.documents.pid.this_version_s_text_is,This version's text is final. A change goes in the next draft.,이 버전의 본문은 확정되었습니다. 변경은 다음 초안에 반영됩니다.,,,
 p.documents.pid.version,Version {version},버전 {version},,,

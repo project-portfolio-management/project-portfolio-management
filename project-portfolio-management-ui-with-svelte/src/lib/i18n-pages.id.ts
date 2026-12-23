@@ -660,6 +660,8 @@ export const PAGES_ID: Record<PageKey, string> = {
   "p.documents.pid.person_id": "ID orang",
   "p.documents.pid.save_draft": "Simpan draf",
   "p.documents.pid.send_back": "Kembalikan",
+  "p.documents.pid.switch_unsaved":
+    "Perubahan Anda pada versi ini belum disimpan. Buka versi lain dan kehilangan perubahan itu?",
   "p.documents.pid.text": "Teks",
   "p.documents.pid.this_version_s_text_is":
     "Teks versi ini sudah final. Perubahan masuk ke draf berikutnya.",

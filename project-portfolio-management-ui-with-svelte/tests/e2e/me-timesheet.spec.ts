@@ -8,7 +8,7 @@
 
 import { test, expect, type Page } from "./test";
 import AxeBuilder from "@axe-core/playwright";
-import { settle } from "./fixtures";
+import { holdFirst, settle } from "./fixtures";
 
 const ME = "person:6f1c2a3b-0000-4000-8000-000000000009";
 const ALICE = "person:6f1c2a3b-0000-4000-8000-000000000001";
@@ -917,4 +917,58 @@ test("recording time reads in Welsh and passes axe with the form open", async ({
       (v) => v.impact === "serious" || v.impact === "critical",
     ),
   ).toEqual([]);
+});
+
+// AU-179: a week left behind kept its grid under the new week's heading, with its buttons, until the answer came.
+test("changing week clears both grids and what was written about them, and a late answer is dropped", async ({
+  page,
+}) => {
+  await stub(page);
+  const mineLate = await holdFirst(page, /timesheets\?week=2026-W47$/);
+  const otherLate = await holdFirst(page, /timesheets\?week=2026-W47&person=/);
+  await open(page);
+  const mine = page.getByTestId("mine");
+  const other = page.getByTestId("other");
+  await other
+    .getByLabel("Person: ‘person:’ or ‘worker:’ and their id")
+    .fill(ALICE);
+  await other.getByRole("button", { name: "Show their week" }).click();
+  await other.getByLabel("Send back", { exact: true }).check();
+  await other.getByLabel("Why it is sent back (needed)").fill("fix Thursday");
+
+  await page.getByRole("button", { name: "Next week" }).click();
+  await expect(
+    mine.getByRole("heading", { name: "Your week 2026-W47" }),
+  ).toBeVisible();
+  // Neither answer has come: nothing of week 46 may be sent or decided as week 47.
+  await expect(mine.getByRole("table")).toHaveCount(0);
+  await expect(
+    mine.getByRole("button", { name: /Send this week/ }),
+  ).toHaveCount(0);
+  await expect(other.getByRole("table")).toHaveCount(0);
+  await expect(
+    other.getByRole("button", { name: "Record the decision" }),
+  ).toHaveCount(0);
+
+  // Back in week 46, week 47's answers arrive at last and change nothing.
+  await page.getByRole("button", { name: "Previous week" }).click();
+  await expect(
+    mine.getByRole("row", { name: /Website replatform/ }),
+  ).toBeVisible();
+  await expect(
+    other.getByRole("row", { name: /Website replatform/ }),
+  ).toBeVisible();
+  await expect(other.getByLabel("Approve", { exact: true })).toBeChecked();
+  await expect(other.getByLabel("Note, if you want one")).toHaveValue("");
+  await mineLate.release();
+  await otherLate.release();
+  await expect(
+    mine.getByRole("row", { name: /Website replatform/ }),
+  ).toBeVisible();
+  await expect(
+    other.getByRole("row", { name: /Website replatform/ }),
+  ).toBeVisible();
+  await expect(other.getByTestId("other-status")).toHaveText(
+    "◔ Sent for approval: waiting for a decision",
+  );
 });

@@ -900,6 +900,7 @@ p.documents.pid.nothing_was_in_force_on,Nothing was in force on {on}.,لم يك�
 p.documents.pid.person_id,person id,معرّف الشخص,,,
 p.documents.pid.save_draft,Save draft,حفظ المسودة,,,
 p.documents.pid.send_back,Send back,إعادة,,,
+p.documents.pid.switch_unsaved,Your changes to this version are not saved. Open the other version and lose them?,لم تُحفظ تغييراتك على هذا الإصدار. هل تريد فتح الإصدار الآخر وفقدانها؟,,,
 p.documents.pid.text,Text,النص,,,
 p.documents.pid.this_version_s_text_is,This version's text is final. A change goes in the next draft.,نص هذا الإصدار نهائي. أي تغيير يدخل في المسودة التالية.,,,
 p.documents.pid.version,Version {version},الإصدار {version},,,

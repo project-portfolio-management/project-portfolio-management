@@ -664,6 +664,8 @@ export const PAGES_DE: Record<PageKey, string> = {
   "p.documents.pid.person_id": "Personen-ID",
   "p.documents.pid.save_draft": "Entwurf speichern",
   "p.documents.pid.send_back": "Zurücksenden",
+  "p.documents.pid.switch_unsaved":
+    "Ihre Änderungen an dieser Version sind nicht gespeichert. Die andere Version öffnen und sie verlieren?",
   "p.documents.pid.text": "Text",
   "p.documents.pid.this_version_s_text_is":
     "Der Text dieser Version ist endgültig. Eine Änderung gehört in den nächsten Entwurf.",

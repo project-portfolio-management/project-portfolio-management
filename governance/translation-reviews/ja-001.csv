@@ -900,6 +900,7 @@ p.documents.pid.nothing_was_in_force_on,Nothing was in force on {on}.,{on}に有
 p.documents.pid.person_id,person id,担当者ID,,,
 p.documents.pid.save_draft,Save draft,草案を保存,,,
 p.documents.pid.send_back,Send back,差し戻す,,,
+p.documents.pid.switch_unsaved,Your changes to this version are not saved. Open the other version and lose them?,この版への変更は保存されていません。別の版を開いて変更を破棄しますか？,,,
 p.documents.pid.text,Text,本文,,,
 p.documents.pid.this_version_s_text_is,This version's text is final. A change goes in the next draft.,このバージョンの本文は確定しています。変更は次の草案で行います。,,,
 p.documents.pid.version,Version {version},バージョン {version},,,

@@ -179,3 +179,105 @@ test("an approved version comes into force; a final version is read-only; the da
   expect(made).toBe(true);
   await audit(page);
 });
+
+// AU-179: the version sent for review was the stored one, not the one on the screen, and opening another lost the text.
+test("changed text is saved before it is sent, and nothing is sent when saving fails", async ({
+  page,
+}) => {
+  const calls: string[] = [];
+  let refuse = true;
+  let status = "draft";
+  let body = "Wear boots.";
+  await page.route("**/api/documents/d1", (r) =>
+    r.fulfill({
+      json: {
+        pid: "d1",
+        title: "Safety policy",
+        plan_pid: null,
+        created_by: "me",
+        in_force_today: null,
+        versions: [ver(1, status, { approval_pid: "a1" })],
+      },
+    }),
+  );
+  await page.route("**/api/documents/d1/versions/1", (r) => {
+    if (r.request().method() === "PUT") {
+      calls.push("save");
+      if (refuse)
+        return r.fulfill({ status: 409, json: { error: "conflict" } });
+      body = (r.request().postDataJSON() as { body: string }).body;
+    }
+    return r.fulfill({ json: { ...ver(1, status), body } });
+  });
+  await page.route("**/api/documents/d1/versions/1/submit", (r) => {
+    calls.push("submit");
+    status = "in_review";
+    return r.fulfill({ json: ver(1, "in_review", { approval_pid: "a1" }) });
+  });
+  await page.goto("/en-001/documents/d1");
+  const text = page.getByLabel("Text", { exact: true });
+  await expect(text).toHaveValue("Wear boots.");
+  await text.fill("Wear boots and a hat.");
+  await page.getByLabel("Approver's id").fill(APPROVER);
+  await page.getByRole("button", { name: "Send for review" }).click();
+  await expect(page.getByRole("alert")).toBeVisible();
+  expect(calls).toEqual(["save"]);
+  await expect(text).toHaveValue("Wear boots and a hat.");
+
+  refuse = false;
+  await page.getByRole("button", { name: "Send for review" }).click();
+  await expect(page.getByRole("status")).toContainText("Sent for review.");
+  expect(calls).toEqual(["save", "save", "submit"]);
+  await expect(page.locator("pre.body")).toHaveText("Wear boots and a hat.");
+});
+
+test("opening another version asks before typed text is lost, and a failed read is said", async ({
+  page,
+}) => {
+  let fail = true;
+  await page.route("**/api/documents/d1", (r) =>
+    r.fulfill({
+      json: {
+        pid: "d1",
+        title: "Safety policy",
+        plan_pid: null,
+        created_by: "me",
+        in_force_today: 1,
+        versions: [ver(1, "effective"), ver(2, "draft")],
+      },
+    }),
+  );
+  await page.route("**/api/documents/d1/versions/*", (r) => {
+    if (r.request().url().endsWith("/2"))
+      return r.fulfill({ json: { ...ver(2, "draft"), body: "v2 text" } });
+    return fail
+      ? r.fulfill({ status: 500, json: { error: "boom" } })
+      : r.fulfill({ json: { ...ver(1, "effective"), body: "v1 text" } });
+  });
+  await page.goto("/en-001/documents/d1");
+  const text = page.getByLabel("Text", { exact: true });
+  await expect(text).toHaveValue("v2 text");
+  await text.fill("typed");
+  const ask = page.getByRole("alertdialog");
+  const first = page.getByRole("button", { name: /Version 1 — In force/ });
+  await first.click();
+  await expect(ask).toContainText(
+    "Your changes to this version are not saved.",
+  );
+  await ask.getByRole("button", { name: "Cancel" }).click();
+  await expect(text).toHaveValue("typed");
+
+  // The other version cannot be read: that is said, and the text is still there.
+  await first.click();
+  await ask.getByRole("button", { name: "OK" }).click();
+  await expect(page.getByRole("alert")).toHaveText(
+    "Could not load the document",
+  );
+  await expect(text).toHaveValue("typed");
+
+  fail = false;
+  await first.click();
+  await ask.getByRole("button", { name: "OK" }).click();
+  await expect(page.locator("pre.body")).toHaveText("v1 text");
+  await expect(page.getByRole("alert")).toHaveCount(0);
+});

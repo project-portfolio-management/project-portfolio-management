@@ -644,6 +644,8 @@ export const PAGES_HI: Record<PageKey, string> = {
   "p.documents.pid.person_id": "व्यक्ति आईडी",
   "p.documents.pid.save_draft": "मसौदा सहेजें",
   "p.documents.pid.send_back": "वापस भेजें",
+  "p.documents.pid.switch_unsaved":
+    "इस संस्करण में आपके बदलाव सहेजे नहीं गए हैं। दूसरा संस्करण खोलें और उन्हें खो दें?",
   "p.documents.pid.text": "पाठ",
   "p.documents.pid.this_version_s_text_is":
     "इस संस्करण का पाठ अंतिम है। कोई भी बदलाव अगले मसौदे में जाता है।",

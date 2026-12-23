@@ -24,23 +24,32 @@
   let preview = $state<HandoverPreview | null>(null);
   let status = $state("");
   let busy = $state(false);
+  let previewing = $state(false);
+  // Counts what was asked for: changing who hands over, or to whom, makes a preview still on its way stale (AU-179).
+  let asked = 0;
 
   function reset() {
+    asked += 1;
+    previewing = false;
     preview = null;
   }
   async function run(e: SubmitEvent) {
     e.preventDefault();
     const body = handoverBody(from, to);
     if ("error" in body) return void (status = body.error);
-    busy = true;
+    const mine = ++asked;
+    previewing = true;
     try {
-      preview = await ppm.handoverPreview(pid, body);
+      const answer = await ppm.handoverPreview(pid, body);
+      if (mine !== asked) return;
+      preview = answer;
       status = "";
     } catch (err) {
+      if (mine !== asked) return;
       preview = null;
       status = err instanceof ApiError && err.status === 403 ? t("p.plans.pid.handover.handover_is_about_people_so") : errorText(err, "p.plans.pid.handover.could_not_preview");
     } finally {
-      busy = false;
+      if (mine === asked) previewing = false;
     }
   }
   async function commit() {
@@ -80,7 +89,7 @@
   <h2 id="hv-h">{t("p.plans.pid.handover.who_is_handing_over")}</h2>
   <label>{t("p.plans.pid.handover.from")} <input bind:value={from} oninput={reset} placeholder={t("p.plans.pid.handover.person")} /></label>
   <label>{t("p.plans.pid.handover.to")} <input bind:value={to} oninput={reset} placeholder={t("p.plans.pid.handover.person_empty_releases_the_work")} /></label>
-  <button class="button" class:primary={!preview} type="submit" disabled={busy}>{t("p.plans.pid.handover.preview")}</button>
+  <button class="button" class:primary={!preview} type="submit" disabled={busy || previewing}>{t("p.plans.pid.handover.preview")}</button>
 </form>
 {#if status}<p role="status" class="small">{status}</p>{/if}
 

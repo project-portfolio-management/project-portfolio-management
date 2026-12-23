@@ -32,6 +32,17 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 - It needs a service that sends those fields for unscheduled tasks. With an older one both forms are off and a sentence says why, as a save would
   erase what the page cannot see. The sentence is machine-written in the other languages and not reviewed.
 
+### Fixed — late answers and answers nobody gave (AU-179, 2026-12-22)
+
+- Reviews: cancelling the score question sends nothing. It used to send a final verdict with no score.
+- My timesheet: changing week clears both grids, the decision and the note at once, and a late answer is dropped. The old week's grid used to stay
+  under the new week's heading, with its buttons.
+- Documents: *Send for review* saves changed text first and stops if saving fails; opening another version asks before typed text is lost; a version
+  that cannot be read says so.
+- Handover, change requests and merge: an answer for an input changed since is dropped, changing an id clears the merge preview, and a dropped
+  connection on the merge page shows a message.
+- Not done: leaving a document's page with unsaved text is not guarded. The new question is machine-written in the other languages and not reviewed.
+
 ## [0.3.1] - 2026-12-20
 
 ### Changed — release metadata and dependency pins (2026-12-20)

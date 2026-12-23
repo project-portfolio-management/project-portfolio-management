@@ -10,9 +10,10 @@
   import { onMount } from "svelte";
   import { page } from "$app/state";
   import { t, localeHref } from "#lib/i18n.svelte.js";
+  import { askConfirm } from "#lib/confirm.svelte.js";
   import { formatDate } from "#lib/locale-format.js";
   import { PpmClient, type ControlledDocument, type DocumentInForce, type DocumentVersion } from "#lib/api/ppm.js";
-  import { ACTION_LABEL, STATUS_SYMBOL, STEP_HELP, STEP_TITLE, approverRef, inFlight, isEditable, nextAction, versionLine } from "#lib/document-view.js";
+  import { ACTION_LABEL, STATUS_SYMBOL, STEP_HELP, STEP_TITLE, approverRef, inFlight, isEditable, nextAction, unsaved, versionLine } from "#lib/document-view.js";
 
   const ppm = PpmClient.withFetch();
   const pid = $derived(page.params.pid ?? "");
@@ -36,10 +37,30 @@
       error = errorText(err, "p.documents.pid.could_not_load_the_document");
     }
   }
+  // Only the latest version asked for may show: an answer for one since left is dropped (AU-179).
+  let read = 0;
   async function select(v: DocumentVersion) {
-    selected = await ppm.documentVersion(pid, v.version);
-    text = selected.body ?? "";
-    summary = selected.change_summary ?? "";
+    const mine = ++read;
+    const answer = await ppm.documentVersion(pid, v.version);
+    if (mine !== read) return;
+    selected = answer;
+    text = answer.body ?? "";
+    summary = answer.change_summary ?? "";
+  }
+  /** Whether the draft on the screen differs from what is stored. */
+  const dirty = $derived(unsaved(selected, text, summary));
+
+  /** Open another version. Typed text is lost only when the reader says so, and a failed read leaves it. */
+  async function open(v: DocumentVersion) {
+    if (v.pid === selected?.pid) return;
+    if (dirty && !(await askConfirm(t("p.documents.pid.switch_unsaved")))) return;
+    notice = null;
+    try {
+      await select(v);
+      error = null;
+    } catch (err) {
+      error = errorText(err, "p.documents.pid.could_not_load_the_document");
+    }
   }
   onMount(load);
 
@@ -66,14 +87,25 @@
     if (next === "start_next_draft") return nextDraft();
   }
 
-  const save = () => selected && run(() => ppm.editDocumentVersion(pid, selected!.version, { body: text, change_summary: summary }), t("p.plans.pid.calendar.saved"));
+  async function store(v: DocumentVersion) {
+    const sent = { body: text, change_summary: summary };
+    await ppm.editDocumentVersion(pid, v.version, sent);
+    if (selected?.pid === v.pid) selected = { ...selected, ...sent };
+  }
+  const save = () => selected && run(() => store(selected!), t("p.plans.pid.calendar.saved"));
   function send() {
     const ref = approverRef(approver);
     if (!ref || !flight) {
       error = t("p.documents.pid.enter_the_approver_s_id");
       return;
     }
-    return run(() => ppm.submitDocumentVersion(pid, flight!.version, { approver_ref: ref }), t("p.documents.pid.sent_for_review"));
+    // What is reviewed is what is on the screen: changed text is saved first, and nothing is sent if that fails.
+    const version = flight.version;
+    const draft = dirty ? selected : null;
+    return run(async () => {
+      if (draft) await store(draft);
+      await ppm.submitDocumentVersion(pid, version, { approver_ref: ref });
+    }, t("p.documents.pid.sent_for_review"));
   }
   const decide = (decision: "approved" | "rejected") =>
     flight?.approval_pid && run(() => ppm.decideApproval(flight!.approval_pid!, { decision, comment: decision === "rejected" ? t("p.documents.pid.needs_changes") : undefined }), decision === "approved" ? t("p.documents.pid.approved") : t("p.documents.pid.sent_back_to_draft"));
@@ -103,7 +135,7 @@
     <ul class="stack" data-testid="versions">
       {#each doc.versions as v (v.pid)}
         <li>
-          <button type="button" class="link" aria-current={selected?.pid === v.pid} onclick={() => select(v)}>
+          <button type="button" class="link" aria-current={selected?.pid === v.pid} onclick={() => void open(v)}>
             <span aria-hidden="true">{STATUS_SYMBOL[v.status]}</span>
             {versionLine(v, doc.versions)}
           </button>

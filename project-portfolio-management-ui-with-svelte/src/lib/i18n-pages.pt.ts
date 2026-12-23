@@ -660,6 +660,8 @@ export const PAGES_PT: Record<PageKey, string> = {
   "p.documents.pid.person_id": "ID da pessoa",
   "p.documents.pid.save_draft": "Salvar rascunho",
   "p.documents.pid.send_back": "Devolver",
+  "p.documents.pid.switch_unsaved":
+    "As suas alterações nesta versão não foram salvas. Abrir a outra versão e perdê-las?",
   "p.documents.pid.text": "Texto",
   "p.documents.pid.this_version_s_text_is":
     "O texto desta versão é final. Uma alteração vai no próximo rascunho.",

@@ -900,6 +900,7 @@ p.documents.pid.nothing_was_in_force_on,Nothing was in force on {on}.,Nid oedd d
 p.documents.pid.person_id,person id,ID person,,,
 p.documents.pid.save_draft,Save draft,Cadw'r drafft,,,
 p.documents.pid.send_back,Send back,Anfon yn ôl,,,
+p.documents.pid.switch_unsaved,Your changes to this version are not saved. Open the other version and lose them?,Nid yw eich newidiadau i'r fersiwn hon wedi'u cadw. Agor y fersiwn arall a'u colli?,,,
 p.documents.pid.text,Text,Testun,,,
 p.documents.pid.this_version_s_text_is,This version's text is final. A change goes in the next draft.,Mae testun y fersiwn hon yn derfynol. Mae newid yn mynd i'r drafft nesaf.,,,
 p.documents.pid.version,Version {version},Fersiwn {version},,,

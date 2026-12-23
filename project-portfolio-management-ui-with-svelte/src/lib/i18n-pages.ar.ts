@@ -643,6 +643,8 @@ export const PAGES_AR: Record<PageKey, string> = {
   "p.documents.pid.person_id": "معرّف الشخص",
   "p.documents.pid.save_draft": "حفظ المسودة",
   "p.documents.pid.send_back": "إعادة",
+  "p.documents.pid.switch_unsaved":
+    "لم تُحفظ تغييراتك على هذا الإصدار. هل تريد فتح الإصدار الآخر وفقدانها؟",
   "p.documents.pid.text": "النص",
   "p.documents.pid.this_version_s_text_is":
     "نص هذا الإصدار نهائي. أي تغيير يدخل في المسودة التالية.",

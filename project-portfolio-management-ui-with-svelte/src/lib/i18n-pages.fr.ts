@@ -664,6 +664,8 @@ export const PAGES_FR: Record<PageKey, string> = {
   "p.documents.pid.person_id": "id de la personne",
   "p.documents.pid.save_draft": "Enregistrer le brouillon",
   "p.documents.pid.send_back": "Renvoyer",
+  "p.documents.pid.switch_unsaved":
+    "Vos modifications de cette version ne sont pas enregistrées. Ouvrir l'autre version et les perdre ?",
   "p.documents.pid.text": "Texte",
   "p.documents.pid.this_version_s_text_is":
     "Le texte de cette version est définitif. Toute modification va dans le brouillon suivant.",

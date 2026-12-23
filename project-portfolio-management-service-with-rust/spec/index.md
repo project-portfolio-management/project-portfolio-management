@@ -1862,7 +1862,8 @@ today, for effort and absences alike. A person's absences take off `declared × 
 window`: only days in the window, only working days, each once however many absences cover it. Leave booked for next
 month takes nothing off this month, and someone away for the whole window has no capacity (`all_non_working`), whatever
 its length. Working days are the plan's own calendar when `plan_pid` is given, else the deployment's working week. A
-person whose absence takes nothing off the window is not listed for it. A person's own calendar is not read: declared
+person away on none of the window's working days is not listed for it; one who is away is listed even where no working time is
+declared, as `no_declared_capacity` (2026-12-23). A person's own calendar is not read: declared
 capacity is the same for everyone in the answer.
 
 ## Financial year (WW-1.5)

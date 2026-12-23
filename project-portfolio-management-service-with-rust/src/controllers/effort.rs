@@ -506,13 +506,13 @@ async fn working_week(ctx: &AppContext, plan: Option<Uuid>) -> Result<crate::cpm
 }
 
 /// One fact per person who recorded effort or was away on a working day of the window. Somebody entirely on leave has no
-/// effort rows, and is listed so that the answer is "on leave" rather than a silent absence; somebody whose absence
-/// takes nothing off this window is not listed for it, as they would read as idle.
+/// effort rows, and is listed so that the answer is "on leave" rather than a silent absence; somebody away on
+/// none of its working days is not listed for it, as they would read as idle.
 fn capacity_facts(
     entries: &[time_entries::Model],
     absences: &[non_working_periods::Model],
     declared: i64,
-    away_minutes: impl Fn(&[(crate::datetime::Date, crate::datetime::Date)]) -> Option<i64>,
+    days_away: impl Fn(&[(crate::datetime::Date, crate::datetime::Date)]) -> rules::DaysAway,
 ) -> Result<Vec<rules::CapacityFact>> {
     let mut effort: BTreeMap<&str, i64> = BTreeMap::new();
     for entry in entries {
@@ -527,8 +527,10 @@ fn capacity_facts(
     }
     let mut away: BTreeMap<&str, i64> = BTreeMap::new();
     for (person, spans) in spans {
-        let minutes = super::or_overflow(away_minutes(&spans), "absence minutes")?;
-        if minutes > 0 {
+        let days = days_away(&spans);
+        // By days, not minutes: with no working time declared they take nothing off, and the person is still away.
+        if days.away > 0 {
+            let minutes = super::or_overflow(days.minutes(declared), "absence minutes")?;
             effort.entry(person).or_insert(0);
             away.insert(person, minutes);
         }
@@ -576,7 +578,7 @@ async fn utilization(
     let declared = declared_minutes(times.in_force(plan), window_days);
     let week = working_week(&ctx, plan).await?;
     let facts = capacity_facts(&entries, &absences, declared, |spans| {
-        rules::non_working_minutes(declared, spans, from, to, |day| week.is_working(day))
+        rules::DaysAway::in_window(spans, from, to, |day| week.is_working(day))
     })?;
 
     // WW-1.6: both thresholds are the deployment's; the answer says which were used.

@@ -9,6 +9,11 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Fixed — someone away is listed with no working time declared (AU-169) (2026-12-23)
+
+- In `GET /api/capacity/utilization`, a person away on a working day of the window is listed as `no_declared_capacity` when no working time is declared.
+  AU-169 (below) had dropped them, as it judged an absence by the minutes it takes off.
+
 ### Fixed — the room before a join leaves out days nobody can use (AU-167) (2026-12-23)
 
 - **`room_before_join_days`, `would_push_chain` and `push_days` change** where the last feeding task's person is part-time or away. The room counted days that person does

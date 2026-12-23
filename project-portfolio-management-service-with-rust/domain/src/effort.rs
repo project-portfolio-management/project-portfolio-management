@@ -238,44 +238,57 @@ pub struct Utilization {
     pub at_or_over_capacity: bool,
 }
 
-/// The minutes a person's absences (first and last day, both included) take off `declared` minutes for the window
-/// `from` to `to` (AU-169): `declared` × working days away ÷ working days in the window.
-///
-/// Only a day inside the window that `working` says is worked counts, and only once however many absences cover it, so
-/// leave next month, a weekend within leave and leave recorded twice take nothing off. The share, rather than days × the
-/// length of a day, keeps someone away for the whole window at no capacity whatever the window's length. A window with no
-/// working day at all is shared over all its days.
-///
-/// `None` when the product does not fit an `i64` (see [`utilization`]).
-#[must_use]
-pub fn non_working_minutes(
-    declared: i64,
-    absences: &[(Date, Date)],
-    from: Date,
-    to: Date,
-    working: impl Fn(Date) -> bool,
-) -> Option<i64> {
-    let all: Vec<Date> = std::iter::successors(Some(from), Date::succ_opt)
-        .take_while(|day| *day <= to)
-        .collect();
-    let mut days: Vec<Date> = all.iter().copied().filter(|day| working(*day)).collect();
-    if days.is_empty() {
-        days = all;
-    }
-    let away = days
-        .iter()
-        .filter(|day| {
+/// How much of a window a person was away for (AU-169), in working days.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct DaysAway {
+    /// The window's working days they were away on.
+    pub away: i64,
+    /// The window's working days.
+    pub of: i64,
+}
+
+impl DaysAway {
+    /// Of the window `from` to `to`, under `absences` (first and last day, both included).
+    ///
+    /// Only a day inside the window that `working` says is worked counts, and only once however many absences cover it,
+    /// so leave next month, a weekend within leave and leave recorded twice add nothing. A window with no working day at
+    /// all is counted over all its days.
+    #[must_use]
+    pub fn in_window(
+        absences: &[(Date, Date)],
+        from: Date,
+        to: Date,
+        working: impl Fn(Date) -> bool,
+    ) -> Self {
+        let all: Vec<Date> = std::iter::successors(Some(from), Date::succ_opt)
+            .take_while(|day| *day <= to)
+            .collect();
+        let mut days: Vec<Date> = all.iter().copied().filter(|day| working(*day)).collect();
+        if days.is_empty() {
+            days = all;
+        }
+        let away = |day: &Date| {
             absences
                 .iter()
-                .any(|(first, last)| first <= *day && *day <= last)
-        })
-        .count();
-    if days.is_empty() {
-        return Some(0);
+                .any(|(first, last)| first <= day && day <= last)
+        };
+        Self {
+            away: days.iter().map(|day| i64::from(away(day))).sum(),
+            of: days.iter().map(|_| 1_i64).sum(),
+        }
     }
-    declared
-        .checked_mul(i64::try_from(away).ok()?)?
-        .checked_div(i64::try_from(days.len()).ok()?)
+
+    /// The minutes this takes off `declared` minutes for the window: `declared` × days away ÷ days in it.
+    ///
+    /// The share, rather than days × the length of a day, keeps someone away for the whole window at no capacity
+    /// whatever the window's length. `None` when the product does not fit an `i64` (see [`utilization`]).
+    #[must_use]
+    pub fn minutes(self, declared: i64) -> Option<i64> {
+        if self.of == 0 {
+            return Some(0);
+        }
+        declared.checked_mul(self.away)?.checked_div(self.of)
+    }
 }
 
 /// Compute one person's utilization under the five obligations. `None` when `declared − non-working` does not fit an
@@ -389,6 +402,13 @@ mod tests {
     fn an_absence_counts_its_working_days_in_the_window_once() {
         use crate::datetime::Weekday;
         let d = |m: u32, day: u32| Date::from_ymd_opt(2026, m, day).unwrap();
+        let non_working_minutes = |declared: i64,
+                                   spans: &[(Date, Date)],
+                                   from: Date,
+                                   to: Date,
+                                   week: fn(Date) -> bool| {
+            DaysAway::in_window(spans, from, to, week).minutes(declared)
+        };
         let week = |day: Date| !matches!(day.weekday(), Weekday::Sat | Weekday::Sun);
         // Monday 5 October to Sunday 1 November: 28 days, 20 of them worked.
         let (from, to) = (d(10, 5), d(11, 1));
@@ -437,6 +457,12 @@ mod tests {
             "no window"
         );
         assert_eq!(non_working_minutes(i64::MAX, &all, from, to, week), None);
+        // The days are counted whatever is declared.
+        assert_eq!(
+            DaysAway::in_window(&all, from, to, week),
+            DaysAway { away: 20, of: 20 }
+        );
+        assert_eq!(non_working_minutes(0, &all, from, to, week), Some(0));
     }
 
     #[test]

@@ -459,3 +459,36 @@ async fn a_corrected_working_day_replaces_the_last_and_a_plans_own_is_read() {
     })
     .await;
 }
+
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (DB_URL); run with `cargo test -- --ignored`"]
+// AU-169: somebody away is listed for their days away, so with no working time declared they do not vanish.
+async fn somebody_away_is_listed_when_no_working_time_is_declared() {
+    super::isolate_search_index();
+    let today = project_portfolio_management::tz::deployment_today();
+    let day = |offset: i64| today.plus_days(offset).unwrap().to_string();
+    request::<App, _, _>(|request, _ctx| async move {
+        let person = |n: u32| format!("person:ffffffff-0000-0000-0000-00000000000{n}");
+        // The first is away for the whole window; the second only next month.
+        for (n, from, to) in [(1, -60, 60), (2, 30, 40)] {
+            request
+                .post("/api/non-working")
+                .json(&json!({
+                    "person_ref": person(n), "starts_on": day(from), "ends_on": day(to), "kind": "leave"
+                }))
+                .await
+                .assert_status_ok();
+        }
+        let view: Value = request
+            .get("/api/capacity/utilization?by=person&window_days=28")
+            .await
+            .json();
+        let rows = view["utilization"].as_array().unwrap();
+        assert_eq!(rows.len(), 1, "{view}");
+        assert_eq!(rows[0]["actor_ref"], person(1));
+        assert_eq!(rows[0]["unavailable"], "no_declared_capacity", "{view}");
+        assert!(rows[0]["basis_points"].is_null(), "{view}");
+    })
+    .await;
+}

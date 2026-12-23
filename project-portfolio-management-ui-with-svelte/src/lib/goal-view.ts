@@ -3,6 +3,7 @@
 // nor over 512 characters, at most 256 goals), whether an edit changed anything, and which sentence a refusal is.
 
 import type { Goal, GoalStatus } from "#lib/api/types.js";
+import type { IndexedGoal } from "#lib/api/ppm-types.js";
 
 /** The service's limit on a goal title, in characters (`validation::MAX_ITEM_LEN`). */
 export const TITLE_MAX = 512;
@@ -99,6 +100,22 @@ export function sameGoal(a: Goal, b: Goal): boolean {
     (a.description ?? null) === (b.description ?? null) &&
     (a.target_date ?? null) === (b.target_date ?? null) &&
     statusText(a.status) === statusText(b.status)
+  );
+}
+
+/**
+ * Where the goal being edited is in a list read again, by its place in the list, or `null` when it is not there
+ * (AU-180). A goal has no id, so it is the one that says the same; the nearest one when several do.
+ */
+export function goalPlace(
+  goal: Goal,
+  was: number,
+  goals: readonly IndexedGoal[],
+): number | null {
+  const found = goals.filter((g) => sameGoal(g, goal)).map((g) => g.index);
+  if (found.length === 0) return null;
+  return found.reduce((a, b) =>
+    Math.abs(b - was) < Math.abs(a - was) ? b : a,
   );
 }
 

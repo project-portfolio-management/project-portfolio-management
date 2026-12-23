@@ -17,6 +17,7 @@
     type WorkflowSummary,
   } from "#lib/api/ppm.js";
   import { typeLabel } from "#lib/issue-view.js";
+  import { rebasedForm } from "#lib/rebase.js";
   import {
     ISSUE_PERMISSIONS,
     labelsText,
@@ -42,6 +43,12 @@
   let typeWords = $state<Record<string, string>>({});
   let roleWords = $state<Record<string, string>>({});
   let held = $state<Record<string, IssuePermission[]>>({});
+  // What the rows were last filled with: saving one row keeps what is typed in the others (AU-180).
+  let filled = {
+    typeWords: {} as Record<string, string>,
+    roleWords: {} as Record<string, string>,
+    held: {} as Record<string, IssuePermission[]>,
+  };
 
   const issueWorkflows = $derived(
     workflows.filter((w) => w.applies_to === "issue" && w.plan_pid === null),
@@ -59,9 +66,15 @@
       ]);
       if (mine !== loadTurn) return;
       [types, roles, workflows] = answer;
-      typeWords = Object.fromEntries(types.map((x) => [x.key, labelsText(x.labels)]));
-      roleWords = Object.fromEntries(roles.map((r) => [r.key, labelsText(r.labels)]));
-      held = Object.fromEntries(roles.map((r) => [r.key, r.permissions ?? []]));
+      const stored: typeof filled = {
+        typeWords: Object.fromEntries(types.map((x) => [x.key, labelsText(x.labels)])),
+        roleWords: Object.fromEntries(roles.map((r) => [r.key, labelsText(r.labels)])),
+        held: Object.fromEntries(roles.map((r) => [r.key, r.permissions ?? []])),
+      };
+      typeWords = rebasedForm(filled.typeWords, $state.snapshot(typeWords), stored.typeWords);
+      roleWords = rebasedForm(filled.roleWords, $state.snapshot(roleWords), stored.roleWords);
+      held = rebasedForm(filled.held, $state.snapshot(held), stored.held);
+      filled = stored;
     } catch (err) {
       if (mine !== loadTurn) return;
       error = errorText(err, "p.issue_settings.could_not_load");
@@ -126,20 +139,29 @@
     });
   }
   function saveType(x: IssueType) {
-    const labels = typed(typeWords[x.key]);
-    if (labels) void act(() => ppm.changeIssueType(x.key, { label: x.label, labels }));
+    const words = typeWords[x.key] ?? "";
+    const labels = typed(words);
+    if (labels)
+      void act(async () => {
+        await ppm.changeIssueType(x.key, { label: x.label, labels });
+        filled.typeWords[x.key] = words;
+      });
   }
   function saveRole(r: OrganizationRole) {
-    const labels = typed(roleWords[r.key]);
+    const words = roleWords[r.key] ?? "";
+    const labels = typed(words);
+    const permissions = $state.snapshot(held[r.key] ?? []);
     if (labels)
-      void act(() =>
-        ppm.changeOrganizationRole(r.key, {
+      void act(async () => {
+        await ppm.changeOrganizationRole(r.key, {
           label: r.label,
           description: r.description,
           labels,
-          permissions: held[r.key] ?? [],
-        }),
-      );
+          permissions,
+        });
+        filled.roleWords[r.key] = words;
+        filled.held[r.key] = permissions;
+      });
   }
 </script>
 

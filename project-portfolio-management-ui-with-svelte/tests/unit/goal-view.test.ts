@@ -6,6 +6,7 @@ import {
   TITLE_MAX,
   formOf,
   goalBody,
+  goalPlace,
   refusalKey,
   sameGoal,
   statusLabel,
@@ -118,5 +119,23 @@ describe("statusLabel and refusalKey", () => {
     expect(refusalKey("remove", 404)).toBe("p.goals.gone");
     expect(refusalKey("save", 403)).toBe("p.goals.could_not_save");
     expect(refusalKey("remove", 500)).toBe("p.goals.could_not_remove");
+  });
+});
+
+describe("goalPlace (AU-180)", () => {
+  const at = (index: number, title: string) => ({ index, title });
+  it("follows a goal when another one was removed", () => {
+    expect(goalPlace({ title: "B" }, 1, [at(0, "B"), at(1, "C")])).toBe(0);
+  });
+  it("is null when the goal is gone, or says something else now", () => {
+    expect(goalPlace({ title: "B" }, 1, [at(0, "A")])).toBeNull();
+    expect(
+      goalPlace({ title: "B" }, 0, [{ ...at(0, "B"), description: "new" }]),
+    ).toBeNull();
+  });
+  it("takes the nearest of several that say the same", () => {
+    expect(
+      goalPlace({ title: "B" }, 3, [at(0, "B"), at(2, "B"), at(9, "B")]),
+    ).toBe(2);
   });
 });

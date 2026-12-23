@@ -11,6 +11,7 @@
   import { formatDate } from "#lib/locale-format.js";
   import { minorToInput, money } from "#lib/money.js";
   import { PpmClient } from "#lib/api/ppm.js";
+  import { rebasedForm } from "#lib/rebase.js";
   import {
     REASON_MIN,
     RED_PACKS_MAX,
@@ -40,11 +41,14 @@
 
   let thresholds = $state<Threshold[]>([]);
   const empty = (): ThresholdForm => ({ count: "", date: "", amount: "", currency: "" });
-  let forms = $state<Record<ThresholdKind, ThresholdForm>>({
+  const noForms = (): Record<ThresholdKind, ThresholdForm> => ({
     confidence_red_packs: empty(),
     forecast_past: empty(),
     p80_cap: empty(),
   });
+  let forms = $state(noForms());
+  // What each form was last filled with: saving one part keeps what is typed in the others (AU-180).
+  const filled = noForms();
   let thresholdError = $state<string | null>(null);
   let thresholdNotice = $state("");
   let loadError = $state<string | null>(null);
@@ -66,7 +70,7 @@
       thresholds = th.thresholds;
       for (const kind of THRESHOLD_KINDS) {
         const x = current(kind);
-        forms[kind] = x
+        const stored = x
           ? {
               count: x.count === null ? "" : String(x.count),
               date: x.date ?? "",
@@ -74,6 +78,8 @@
               currency: x.currency ?? "",
             }
           : empty();
+        forms[kind] = rebasedForm(filled[kind], $state.snapshot(forms[kind]), stored);
+        filled[kind] = stored;
       }
       loadError = null;
       loaded = true;
@@ -121,7 +127,9 @@
     }
     busy = true;
     try {
+      const sent = $state.snapshot(forms[kind]);
       await ppm.setThreshold(pid, r.body);
+      filled[kind] = sent;
       thresholdNotice = t("p.thresholds.threshold_saved", { kind: tDynamic(`p.thresholds.kind_${kind}`) });
       await load();
     } catch (err) {
@@ -136,7 +144,9 @@
     thresholdNotice = "";
     busy = true;
     try {
+      const typed = $state.snapshot(forms[kind]);
       await ppm.setThreshold(pid, { kind, remove: true });
+      filled[kind] = typed; // what was typed for it goes with the threshold
       thresholdNotice = t("p.thresholds.threshold_removed", { kind: tDynamic(`p.thresholds.kind_${kind}`) });
       await load();
     } catch (err) {

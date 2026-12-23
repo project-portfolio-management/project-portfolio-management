@@ -17,6 +17,7 @@
     type WorkflowSummary,
   } from "#lib/api/ppm.js";
   import { typeLabel } from "#lib/issue-view.js";
+  import { rebased } from "#lib/rebase.js";
 
   const ppm = PpmClient.withFetch();
   const pid = $derived(page.params.pid ?? "");
@@ -25,6 +26,8 @@
   let roles = $state<OrganizationRole[]>([]);
   let types = $state<IssueType[]>([]);
   let offered = $state<string[]>([]);
+  // What the types were last filled with: adding or removing a member keeps the types ticked (AU-180).
+  let filledTypes: string[] = [];
   let workflows = $state<WorkflowSummary[]>([]);
   let error = $state<string | null>(null);
   let notice = $state("");
@@ -54,7 +57,8 @@
       roster = members;
       roles = allRoles;
       types = allTypes;
-      offered = chosen.types;
+      offered = rebased(filledTypes, $state.snapshot(offered), chosen.types);
+      filledTypes = chosen.types;
       workflows = allWorkflows;
     } catch (err) {
       if (mine !== loadTurn) return;
@@ -89,7 +93,11 @@
 
   function saveTypes(e: SubmitEvent) {
     e.preventDefault();
-    void act(() => ppm.setPlanIssueTypes(pid, offered));
+    const sent = $state.snapshot(offered);
+    void act(async () => {
+      await ppm.setPlanIssueTypes(pid, sent);
+      filledTypes = sent;
+    });
   }
 
   function toggle(key: string, on: boolean) {

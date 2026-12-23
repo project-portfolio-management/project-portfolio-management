@@ -9,6 +9,7 @@
   import { onMount } from "svelte";
   import { page } from "$app/state";
   import { PpmClient, type ToleranceDimension, type TolerancePicture } from "#lib/api/ppm.js";
+  import { rebased } from "#lib/rebase.js";
   import {
     amountText,
     dimensionLabel,
@@ -31,11 +32,29 @@
   let ambers = $state<Record<string, string>>({});
   let notes = $state<Record<string, string>>({});
 
+  /** What each form was last filled with: saving one dimension keeps what is typed for the others (AU-180). */
+  let filled: Record<string, { limit: string; amber: string; note: string }> = {};
+
+  // A number input binds a number (or nothing), so what is typed is compared as text.
+  const typedFor = (dimension: string) => ({
+    limit: String(limits[dimension] ?? ""),
+    amber: String(ambers[dimension] ?? ""),
+    note: notes[dimension] ?? "",
+  });
+
   function fill(p: TolerancePicture) {
     for (const d of p.dimensions) {
-      limits[d.dimension] = d.limit === null ? "" : String(fromApiLimit(d.dimension, d.limit));
-      ambers[d.dimension] = d.amber_from_percent ? String(d.amber_from_percent) : "";
-      notes[d.dimension] = d.note ?? "";
+      const stored = {
+        limit: d.limit === null ? "" : String(fromApiLimit(d.dimension, d.limit)),
+        amber: d.amber_from_percent ? String(d.amber_from_percent) : "",
+        note: d.note ?? "",
+      };
+      const was = filled[d.dimension] ?? { limit: "", amber: "", note: "" };
+      const mine = typedFor(d.dimension);
+      limits[d.dimension] = rebased(was.limit, mine.limit, stored.limit);
+      ambers[d.dimension] = rebased(was.amber, mine.amber, stored.amber);
+      notes[d.dimension] = rebased(was.note, mine.note, stored.note);
+      filled[d.dimension] = stored;
     }
   }
 
@@ -61,11 +80,13 @@
     }
     try {
       const amber = Number(String(ambers[d.dimension] ?? ""));
+      const sent = typedFor(d.dimension);
       picture = await ppm.setTolerance(pid, d.dimension, {
         limit: toApiLimit(d.dimension, typed),
         amber_from_percent: Number.isFinite(amber) && amber > 0 ? Math.round(amber) : undefined,
         note: String(notes[d.dimension] ?? "").trim() || null,
       });
+      filled[d.dimension] = sent;
       fill(picture);
       notice = t("p.tolerances.saved", { dimension: dimensionLabel(d.dimension) });
     } catch (err) {
@@ -87,6 +108,7 @@
   async function remove(d: ToleranceDimension) {
     try {
       picture = await ppm.removeTolerance(pid, d.dimension);
+      filled[d.dimension] = typedFor(d.dimension); // what was typed for it goes with the limit
       fill(picture);
       notice = t("p.tolerances.removed", { dimension: dimensionLabel(d.dimension) });
     } catch (err) {

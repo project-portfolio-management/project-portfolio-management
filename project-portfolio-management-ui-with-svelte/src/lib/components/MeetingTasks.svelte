@@ -8,7 +8,9 @@
   action, under one idempotency key kept across a retry. Rules in `src/lib/meeting-view.ts`.
 -->
 <script lang="ts">
+  import { untrack } from "svelte";
   import { askConfirm } from "#lib/confirm.svelte.js";
+  import { rebasedForms } from "#lib/rebase.js";
   import { errorText } from "#lib/error-text.js";
   import { t, tn } from "#lib/i18n.svelte.js";
   import { formatDate } from "#lib/locale-format.js";
@@ -46,10 +48,15 @@
   let notice = $state("");
   let busy = $state(false);
 
-  // A new set of actions (another meeting, or tasks made) starts the proposals again.
+  // The actions read again (tasks made, or a refusal) need a new check; what is typed for those that still have no task
+  // stays (AU-180).
+  const byOutcome = (all: ProposalForm[]) => Object.fromEntries(all.map((r) => [String(r.outcome), r]));
+  let filled: Record<string, ProposalForm> = {};
   $effect(() => {
-    const fresh = actions.map(proposalFor);
-    rows = fresh;
+    const stored = byOutcome(actions.map(proposalFor));
+    const kept = rebasedForms(filled, byOutcome(untrack(() => $state.snapshot(rows))), stored);
+    rows = Object.values(kept);
+    filled = stored;
     preview = null;
     previewed = "";
     key = "";

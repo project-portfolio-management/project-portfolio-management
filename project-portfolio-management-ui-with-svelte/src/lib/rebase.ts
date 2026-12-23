@@ -8,3 +8,29 @@ const same = (a: unknown, b: unknown): boolean =>
 /** A field someone edited keeps what they typed; one they left as it was (`base`) takes what is saved now (`theirs`). */
 export const rebased = <T>(base: T, mine: T, theirs: T): T =>
   same(mine, base) ? theirs : mine;
+
+/**
+ * A whole form, field by field (AU-180): saving one part of a page reads the page again, and what is typed in the other
+ * parts stays. `was` is what the form was last filled with. After a save, put what was sent there first: the form then
+ * takes what the service stored, unless more was typed meanwhile.
+ */
+export function rebasedForm<T extends object>(was: T, mine: T, now: T): T {
+  const out = { ...now };
+  for (const k of Object.keys(now) as (keyof T)[])
+    out[k] = rebased(was[k], mine[k], now[k]);
+  return out;
+}
+
+/** Forms by the record each is for: one not seen before takes what is stored, one no longer there goes. */
+export function rebasedForms<T extends object>(
+  was: Record<string, T>,
+  mine: Record<string, T>,
+  now: Record<string, T>,
+): Record<string, T> {
+  return Object.fromEntries(
+    Object.entries(now).map(([id, form]) => {
+      const [a, b] = [was[id], mine[id]];
+      return [id, a && b ? rebasedForm(a, b, form) : form];
+    }),
+  );
+}

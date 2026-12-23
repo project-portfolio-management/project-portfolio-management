@@ -100,14 +100,27 @@
   }
   onMount(refresh);
 
-  async function act(action: () => Promise<unknown>) {
+  /** Do `action` and read again; whether it was done, so that a refused form keeps what was typed (AU-180). */
+  async function act(action: () => Promise<unknown>): Promise<boolean> {
     error = null;
     try {
       await action();
-      await refresh();
     } catch (err) {
       error = errorText(err, "ppm.common.actionFailed");
+      return false;
     }
+    await refresh();
+    return true;
+  }
+
+  /** Send the amount typed in a table row, and empty the box when it was saved and nothing else was typed meanwhile. */
+  async function sendAmount(e: SubmitEvent, name: string, currency: string, send: (minor: number) => Promise<unknown>) {
+    e.preventDefault();
+    const input = (e.currentTarget as HTMLFormElement).elements.namedItem(name) as HTMLInputElement;
+    const typed = input.value;
+    const minor = toMinor(typed, currency);
+    if (minor === null) return;
+    if ((await act(() => send(minor))) && input.value === typed) input.value = "";
   }
 
   // PJ-4: committing a proposed booking; a 409 over_capacity offers "Commit anyway".
@@ -185,15 +198,7 @@
   {@const line = rowOf<BudgetLine>(row)}
   <form
     class="row"
-    onsubmit={(e) => {
-      e.preventDefault();
-      const input = (e.currentTarget as HTMLFormElement).elements.namedItem("amount") as HTMLInputElement;
-      const minor = toMinor(input.value, line.currency);
-      if (minor !== null) {
-        act(() => ppm.recordActual(pid, line.pid, minor));
-        input.value = "";
-      }
-    }}
+    onsubmit={(e) => sendAmount(e, "amount", line.currency, (minor) => ppm.recordActual(pid, line.pid, minor))}
   >
     <input name="amount" size="8" inputmode="decimal" placeholder={minorToInput(0, line.currency)} />
     <button class="button small" type="submit">+</button>
@@ -206,15 +211,10 @@
   {@const benefit = rowOf<BenefitRow>(row)}
   <form
     class="row"
-    onsubmit={(e) => {
-      e.preventDefault();
-      const input = (e.currentTarget as HTMLFormElement).elements.namedItem("realize") as HTMLInputElement;
-      const minor = toMinor(input.value, benefit.currency ?? "");
-      if (minor !== null) {
-        act(() => ppm.realizeBenefit(pid, benefit.pid, { amount_minor: minor, status: "on_track" }));
-        input.value = "";
-      }
-    }}
+    onsubmit={(e) =>
+      sendAmount(e, "realize", benefit.currency ?? "", (minor) =>
+        ppm.realizeBenefit(pid, benefit.pid, { amount_minor: minor, status: "on_track" }),
+      )}
   >
     <input name="realize" size="8" inputmode="decimal" placeholder={minorToInput(0, benefit.currency ?? "")} />
     <button class="button small" type="submit">{t("ppm.gov.realize")}</button>
@@ -304,7 +304,9 @@
           probability: riskProbability,
           impact: riskImpact,
         }),
-      ).then(() => (riskTitle = ""));
+      ).then((saved) => {
+        if (saved) riskTitle = "";
+      });
     }}
   >
     <input placeholder={t("p.plans.pid.governance.new_risk")} bind:value={riskTitle} required />
@@ -341,7 +343,8 @@
           currency: code,
           planned_minor: minor,
         }),
-      ).then(() => {
+      ).then((saved) => {
+        if (!saved) return;
         lineDescription = "";
         linePlanned = "";
       });
@@ -390,7 +393,8 @@
             ? { currency: code, target_minor: minor }
             : { target_note: "qualitative" }),
         }),
-      ).then(() => {
+      ).then((saved) => {
+        if (!saved) return;
         benefitTitle = "";
         benefitTarget = "";
       });
@@ -453,9 +457,9 @@
     class="row"
     onsubmit={(e) => {
       e.preventDefault();
-      act(() => ppm.createMilestone(pid, { name: milestoneName, due: milestoneDue })).then(
-        () => (milestoneName = ""),
-      );
+      act(() => ppm.createMilestone(pid, { name: milestoneName, due: milestoneDue })).then((saved) => {
+        if (saved) milestoneName = "";
+      });
     }}
   >
     <input placeholder={t("p.plans.pid.governance.new_milestone")} bind:value={milestoneName} required />
@@ -495,7 +499,9 @@
           percent: allocPercent,
           booking: allocProposed ? "proposed" : "committed",
         }),
-      ).then(() => (allocPerson = ""));
+      ).then((saved) => {
+        if (saved) allocPerson = "";
+      });
     }}
   >
     <input placeholder={t("p.plans.pid.governance.worker_uuid")} bind:value={allocPerson} size="42" required />

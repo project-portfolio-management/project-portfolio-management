@@ -13,6 +13,8 @@
   import { askConfirm } from "#lib/confirm.svelte.js";
   import type { KpiView, KpiCadence, PpmClient, KpiReadingRow } from "#lib/api/ppm.js";
   import { formatDate } from "#lib/locale-format.js";
+  import { untrack } from "svelte";
+  import { rebasedForm } from "#lib/rebase.js";
   import { STATUS_SYMBOL, STATUS_TEXT, staleText, thresholdText, trendText, valueText } from "#lib/kpi-view.js";
 
   let {
@@ -71,32 +73,39 @@
     }
   }
 
-  let name = $state("");
-  let target = $state("");
-  let red = $state("");
-  let cadence = $state<KpiCadence | "">("");
-  let unit = $state("");
+  type Details = { name: string; target: string; red: string; cadence: KpiCadence | ""; unit: string };
+  const blank: Details = { name: "", target: "", red: "", cadence: "", unit: "" };
+  let details = $state<Details>({ ...blank });
+  // What the form was last filled with: a reading, or a save of another KPI, reads this one again too, and what is typed
+  // here stays (AU-180).
+  let filled = blank;
   $effect(() => {
-    name = k.name;
-    target = String(k.target_value);
-    red = String(k.red_value);
-    cadence = k.cadence ?? "";
-    unit = k.unit ?? "";
+    const stored: Details = {
+      name: k.name,
+      target: String(k.target_value),
+      red: String(k.red_value),
+      cadence: k.cadence ?? "",
+      unit: k.unit ?? "",
+    };
+    details = rebasedForm(filled, untrack(() => $state.snapshot(details)), stored);
+    filled = stored;
   });
   const save = (e: SubmitEvent) => {
     e.preventDefault();
-    void run(() =>
-      ppm.updateKpi(k.pid, {
-        name,
+    const sent = $state.snapshot(details);
+    void run(async () => {
+      await ppm.updateKpi(k.pid, {
+        name: sent.name,
         description: k.description,
-        unit: unit.trim() || null,
-        target_value: Number(target),
-        red_value: Number(red),
-        cadence: cadence || null,
+        unit: sent.unit.trim() || null,
+        target_value: Number(sent.target),
+        red_value: Number(sent.red),
+        cadence: sent.cadence || null,
         owner_ref: k.owner_ref,
         objective_pid: k.objective_pid,
-      }),
-    );
+      });
+      filled = sent;
+    });
   };
   const remove = async () => {
     if (await askConfirm(t("c.KpiCard.delete_the_kpi_its_readings", { name: k.name }))) void run(() => ppm.deleteKpi(k.pid));
@@ -153,12 +162,12 @@
   <details>
     <summary>{t("c.KpiCard.edit_or_delete")}</summary>
     <form onsubmit={save} class="inline">
-      <label>{t("c.KpiCard.name")} <input type="text" required bind:value={name} /></label>
-      <label>{t("c.KpiCard.unit")} <input type="text" bind:value={unit} /></label>
-      <label>{t("c.KpiCard.target")} <input type="number" step="1" required bind:value={target} /></label>
-      <label>{t("c.KpiCard.red_line")} <input type="number" step="1" required bind:value={red} /></label>
+      <label>{t("c.KpiCard.name")} <input type="text" required bind:value={details.name} /></label>
+      <label>{t("c.KpiCard.unit")} <input type="text" bind:value={details.unit} /></label>
+      <label>{t("c.KpiCard.target")} <input type="number" step="1" required bind:value={details.target} /></label>
+      <label>{t("c.KpiCard.red_line")} <input type="number" step="1" required bind:value={details.red} /></label>
       <label>{t("c.KpiCard.cadence")}
-        <select bind:value={cadence}>
+        <select bind:value={details.cadence}>
           <option value="">{t("c.KpiCard.none")}</option>
           <option value="daily">{t("c.KpiCard.daily")}</option>
           <option value="weekly">{t("c.KpiCard.weekly")}</option>

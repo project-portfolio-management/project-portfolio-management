@@ -12,6 +12,8 @@
   import type { OkrObjective, PpmClient, KeyResultMetric, KeyResultDirection, KeyResultCheckIn } from "#lib/api/ppm.js";
   import { formatInteger } from "#lib/locale-format.js";
   import { numberIn, type NumberBox } from "#lib/number-box.js";
+  import { untrack } from "svelte";
+  import { rebased } from "#lib/rebase.js";
   import { okrReadRefusalKey } from "#lib/okr-reads-view.js";
   import { percentText, progressValue, keyResultProgress, valueText, confidenceText } from "#lib/okr-view.js";
 
@@ -42,13 +44,22 @@
   // Edit the objective.
   let title = $state("");
   let period = $state("");
+  // What the form was last filled with: a check-in, or a save of another part, reads this one again too, and what is
+  // typed here stays (AU-180).
+  let filled = { title: "", period: "" };
   $effect(() => {
-    title = o.title;
-    period = o.period ?? "";
+    const stored = { title: o.title, period: o.period ?? "" };
+    title = rebased(filled.title, untrack(() => title), stored.title);
+    period = rebased(filled.period, untrack(() => period), stored.period);
+    filled = stored;
   });
   const saveObjective = (e: SubmitEvent) => {
     e.preventDefault();
-    void run(() => ppm.updateObjective(o.pid, { title, description: o.description, period: period.trim() || null }));
+    const sent = { title, period };
+    void run(async () => {
+      await ppm.updateObjective(o.pid, { title, description: o.description, period: period.trim() || null });
+      filled = sent;
+    });
   };
   const removeObjective = async () => {
     if (await askConfirm(t("c.ObjectiveCard.delete_the_objective_and_its", { title: o.title }))) void run(() => ppm.deleteObjective(o.pid));

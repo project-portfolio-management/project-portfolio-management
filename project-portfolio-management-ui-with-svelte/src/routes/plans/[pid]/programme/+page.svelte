@@ -15,6 +15,7 @@
   import { formatDate } from "#lib/locale-format.js";
   import { money } from "#lib/money.js";
   import { PlanRepository } from "#lib/api/plans.js";
+  import { rebased, rebasedForm } from "#lib/rebase.js";
   import DataTable from "#lib/components/DataTable.svelte";
   import type { DataGridCellContext, DataGridColumn } from "@lilydesignsystem/svelte-data-grid";
   import { i18n, tDynamic } from "#lib/i18n.svelte.js";
@@ -52,6 +53,8 @@
   let isProgramme = $state<boolean | null>(null);
   let gates = $state<PlannedGates | null>(null);
   let dates = $state<Record<string, string>>({});
+  // What the dates were last filled with: a date typed and not saved stays when the gates are read again (AU-180).
+  let filledDates: Record<string, string> = {};
   let status = $state<ProgrammeStatusView | null>(null);
   let reviews = $state<GateJourney["reviews"]>([]);
   let exceptions = $state<DeliveryException[]>([]);
@@ -78,6 +81,8 @@
   let method = $state<"evm" | "product">("evm");
   let profileError = $state<string | null>(null);
   let profileNotice = $state("");
+  // What the two forms were last filled with: saving one keeps what is chosen in the other (AU-180).
+  let filledProfile: { model: string; owner: string; method: "evm" | "product" } = { model: "", owner: "", method: "evm" };
   // Only the latest of overlapping reads may show (AU-181).
   let loadProfileTurn = 0;
   async function loadProfile() {
@@ -86,9 +91,15 @@
       const answer = await ppm.deliveryProfile(pid);
       if (mine !== loadProfileTurn) return;
       profile = answer;
-      model = profile.delivery_model ?? "";
-      owner = profile.delivery_owner?.organization_pid ?? "";
-      method = profile.reporting_method;
+      const stored = {
+        model: profile.delivery_model ?? "",
+        owner: profile.delivery_owner?.organization_pid ?? "",
+        method: profile.reporting_method,
+      };
+      model = rebased(filledProfile.model, model, stored.model);
+      owner = rebased(filledProfile.owner, owner, stored.owner);
+      method = rebased(filledProfile.method, method, stored.method);
+      filledProfile = stored;
     } catch {
       if (mine !== loadProfileTurn) return;
       profile = null;
@@ -106,7 +117,9 @@
     busy = true;
     try {
       // Both are sent: the service clears a field left out.
+      const sent = { model, owner };
       await ppm.setDeliveryModel(pid, { delivery_model: model || null, delivery_owner_organization_pid: owner || null });
+      filledProfile = { ...filledProfile, ...sent };
       profileNotice = t("p.programme.model_saved");
       await loadProfile();
     } catch (err) {
@@ -125,8 +138,10 @@
     }
     busy = true;
     try {
-      await ppm.setReportingMethod(pid, method);
-      profileNotice = method === "product" ? t("p.programme.method_saved_product") : t("p.programme.method_saved_evm");
+      const sent = method;
+      await ppm.setReportingMethod(pid, sent);
+      filledProfile = { ...filledProfile, method: sent };
+      profileNotice = sent === "product" ? t("p.programme.method_saved_product") : t("p.programme.method_saved_evm");
       await loadProfile();
     } catch (err) {
       profileError = errorText(err, "p.programme.could_not_save_profile");
@@ -197,7 +212,11 @@
     const answer = await ppm.plannedGates(pid);
     if (mine !== loadGatesTurn) return;
     gates = answer;
-    dates = Object.fromEntries(PLAN_GATES.map((g) => [g, gates?.planned_gates.find((x) => x.gate === g)?.planned_on ?? ""]));
+    const stored: Record<string, string> = Object.fromEntries(
+      PLAN_GATES.map((g) => [g, gates?.planned_gates.find((x) => x.gate === g)?.planned_on ?? ""]),
+    );
+    dates = rebasedForm(filledDates, $state.snapshot(dates), stored);
+    filledDates = stored;
   }
   let loadStatusTurn = 0;
   async function loadStatus() {
@@ -241,7 +260,12 @@
     }
     busy = true;
     try {
-      for (const [gate, date] of changed) await ppm.setPlannedGate(pid, gate, date);
+      const sent = $state.snapshot(dates);
+      for (const [gate, date] of changed) {
+        await ppm.setPlannedGate(pid, gate, date);
+        filledDates[gate] = date;
+      }
+      filledDates = sent;
       gateNotice = t("p.programme.gates_saved");
       await loadGates();
     } catch (err) {

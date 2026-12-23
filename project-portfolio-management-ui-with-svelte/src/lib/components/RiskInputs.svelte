@@ -10,6 +10,8 @@
   import { t } from "#lib/i18n.svelte.js";
   import type { PpmClient, Risk, Task } from "#lib/api/ppm.js";
   import { minorToInput } from "#lib/money.js";
+  import { untrack } from "svelte";
+  import { rebasedForm } from "#lib/rebase.js";
   import { formFrom, planRiskCalls, type RiskInputsForm } from "#lib/simulation-inputs.js";
 
   let {
@@ -40,9 +42,12 @@
 
   // The form follows what is stored (and is reset only when that changes, never
   // when the section is opened: opening must not wipe what is already typed).
+  // Saving another risk reads this one again too, so what is typed here stays (AU-180).
+  let filled: RiskInputsForm = { probability: "", taskPid: "", impactDays: "", cost: "", currency: "" };
   $effect(() => {
-    form = formFrom(current);
-    problem = null;
+    const stored = formFrom(current);
+    form = rebasedForm(filled, untrack(() => $state.snapshot(form)), stored);
+    filled = stored;
   });
 
   // Only the latest of overlapping reads may show (AU-181).
@@ -69,11 +74,13 @@
     }
     problem = null;
     saving = true;
+    const sent = $state.snapshot(form);
     try {
       // The schedule call goes first: it can clear the shared probability, which
       // the cost call then restores when it is wanted.
       if (plan.schedule) await ppm.setRiskScheduleImpact(pid, risk.pid, plan.schedule);
       if (plan.cost) await ppm.setRiskCostImpact(pid, risk.pid, plan.cost);
+      filled = sent;
       onchange();
     } catch (err) {
       onerror(errorText(err, "c.RiskInputs.could_not_save"));

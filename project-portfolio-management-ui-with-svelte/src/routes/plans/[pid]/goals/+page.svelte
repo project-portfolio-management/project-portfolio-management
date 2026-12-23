@@ -15,6 +15,7 @@
   import { formatDate } from "#lib/locale-format.js";
   import { ApiError } from "#lib/api/client.js";
   import { PpmClient, type GoalList, type IndexedGoal } from "#lib/api/ppm.js";
+  import type { Goal } from "#lib/api/types.js";
   import {
     EMPTY_FORM,
     GOALS_MAX,
@@ -22,6 +23,7 @@
     TITLE_MAX,
     formOf,
     goalBody,
+    goalPlace,
     refusalKey,
     sameGoal,
     statusLabel,
@@ -38,6 +40,8 @@
   let busy = $state(false);
   let editing = $state<number | null>(null);
   let edit = $state<GoalForm>({ ...EMPTY_FORM });
+  // The goal being edited as it was read: a goal has only a place in the list, which another removal moves (AU-180).
+  let edited: Goal | null = null;
   let draft = $state<GoalForm>({ ...EMPTY_FORM });
 
   // Only the latest of overlapping reads may show (AU-181).
@@ -59,12 +63,17 @@
   const goals = $derived(list?.goals ?? []);
   const full = $derived(goals.length >= GOALS_MAX);
 
+  /** The list changed: the edit follows its goal, with what is typed; it closes only when the goal is gone. */
+  function followEdit() {
+    if (editing !== null && edited) editing = goalPlace(edited, editing, goals);
+  }
+
   /** A refusal in the page's words; a changed list or a missing goal is read again after it is said. */
   async function refused(action: "save" | "remove", err: unknown) {
     const s = err instanceof ApiError ? err.status : undefined;
     if (s === 412 || s === 404) {
-      editing = null;
       await load();
+      followEdit();
       error = tDynamic(refusalKey(action, s));
     } else {
       error = errorText(err, action === "save" ? "p.goals.could_not_save" : "p.goals.could_not_remove");
@@ -98,6 +107,7 @@
 
   function startEdit(g: IndexedGoal) {
     editing = g.index;
+    edited = g;
     edit = formOf(g);
     error = notice = null;
   }
@@ -132,7 +142,7 @@
       list = await ppm.removeGoal(pid, g.index, list?.etag ?? null);
       notice = t("p.goals.removed", { title: g.title });
       error = null;
-      editing = null;
+      followEdit();
     } catch (err) {
       await refused("remove", err);
     } finally {

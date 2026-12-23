@@ -16,6 +16,7 @@
   import { formatDateTime } from "#lib/locale-format.js";
   import { ApiError } from "#lib/api/client.js";
   import { PpmClient } from "#lib/api/ppm.js";
+  import { rebased } from "#lib/rebase.js";
   import {
     GUEST_ACCESS,
     accessChange,
@@ -40,6 +41,8 @@
   let busy = $state(false);
   let isPrivate = $state(false);
   let members = $state("");
+  // What the setting was last filled with: a grant or a revoke keeps what is typed there (AU-180).
+  let filled = { isPrivate: false, members: "" };
   let guest = $state("");
   let guestAccess = $state<string>("read");
   let expires = $state("");
@@ -52,8 +55,10 @@
       const [a, g] = await Promise.all([ppm.planAccess(pid), ppm.planGuests(pid)]);
       if (mine !== loadTurn) return;
       access = a;
-      isPrivate = a.private;
-      members = membersText(a.members);
+      const stored = { isPrivate: a.private, members: membersText(a.members) };
+      isPrivate = rebased(filled.isPrivate, isPrivate, stored.isPrivate);
+      members = rebased(filled.members, members, stored.members);
+      filled = stored;
       grants = g;
       loadError = null;
     } catch (err) {
@@ -109,7 +114,13 @@
     if ("problems" in r) return void (problems = r.problems);
     problems = [];
     const body = r.body;
-    await run(() => sendAccess(body), body.private ? t("p.plan_access.saved_private") : t("p.plan_access.saved_open"));
+    const sent = { isPrivate, members };
+    const send = async () => {
+      const agreed = await sendAccess(body);
+      if (agreed) filled = sent;
+      return agreed;
+    };
+    await run(send, body.private ? t("p.plan_access.saved_private") : t("p.plan_access.saved_open"));
   }
 
   async function grant(e: SubmitEvent) {

@@ -3874,11 +3874,25 @@ A plan is at `/plans/{pid}`, whatever its kind; there is no route per kind. Ever
 starts with a route written out in full, never with a computed part. `tests/unit/in-app-links.test.ts` reads every source file and refuses a
 first part that is computed or is no route. It does not check the rest of the path, nor a path built elsewhere and passed in.
 
-## A refused save keeps what was typed (AU-180, first part)
+## A refused save, or a save of another part, keeps what was typed (AU-180)
 
 A form is emptied only when the service has saved it. On a refusal or a dropped connection the page says so and the text
-stays, so that the reader can correct it and send it again. Done on `/ideas` and `/scenarios`. **Not done:** the forms on
-`/plans/[pid]/governance` still empty themselves after a refusal. Tests: `tests/e2e/{ppm,scenarios}.spec.ts`.
+stays, so that the reader can correct it and send it again. This holds on `/ideas`, `/scenarios` and every form of
+`/plans/[pid]/governance`.
+
+Saving one part of a page reads the page again. The other parts then keep what is typed in them, field by field
+(`src/lib/rebase.ts`, `rebasedForm`): a field that still holds what it was filled with takes what is stored now, and a field someone typed in
+keeps that. The part that was sent takes what the service stored, unless more was typed while it was on its way. This holds for:
+
+- a plan's risk inputs and budget ranges, benefit classifications, tolerances, privacy setting, triage and thresholds, delivery model,
+  reporting method, gate dates, and issue types;
+- the rows of `/issue-settings`, the cards of `/kpis` and `/okrs`, and the task proposals of a held meeting.
+
+A goal has no id, so an edit follows its goal by what the goal says when another one is removed (`goalPlace` in `goal-view.ts`). The edit
+closes when the goal is gone. **Not done:** it also closes, with its text, when someone else changed that same goal meanwhile.
+
+A page that is left, or loaded again in the browser, keeps nothing. Tests: `tests/unit/{rebase,goal-view}.test.ts`,
+`tests/e2e/{unsaved-parts,ppm,scenarios}.spec.ts`.
 
 ## The board's trends past the limit (AU-130)
 

@@ -9,6 +9,8 @@
   import { t } from "#lib/i18n.svelte.js";
   import { minorToInput } from "#lib/money.js";
   import { money, type PpmClient } from "#lib/api/ppm.js";
+  import { untrack } from "svelte";
+  import { rebased } from "#lib/rebase.js";
   import { lineEstimateProblems, rangeMinor, rangeText } from "#lib/simulation-inputs.js";
 
   let {
@@ -29,17 +31,25 @@
   let high = $state("");
   let problems = $state<string[]>([]);
   // Follows what is stored; opening the section never resets what is typed.
+  // Saving another line reads this one again too, so what is typed here stays (AU-180).
+  let filled = { low: "", high: "" };
   $effect(() => {
-    low = line.low_minor === null || line.low_minor === undefined ? "" : minorToInput(line.low_minor, line.currency);
-    high = line.high_minor === null || line.high_minor === undefined ? "" : minorToInput(line.high_minor, line.currency);
-    problems = [];
+    const stored = {
+      low: line.low_minor === null || line.low_minor === undefined ? "" : minorToInput(line.low_minor, line.currency),
+      high: line.high_minor === null || line.high_minor === undefined ? "" : minorToInput(line.high_minor, line.currency),
+    };
+    low = rebased(filled.low, untrack(() => low), stored.low);
+    high = rebased(filled.high, untrack(() => high), stored.high);
+    filled = stored;
   });
   async function save(e: SubmitEvent) {
     e.preventDefault();
     problems = lineEstimateProblems(low, high, line.planned_minor, line.currency);
     if (problems.length > 0) return;
+    const sent = { low, high };
     try {
       await ppm.setLineEstimate(pid, line.pid, { low_minor: rangeMinor(low, line.currency), high_minor: rangeMinor(high, line.currency) });
+      filled = sent;
       onchange();
     } catch (err) {
       onerror(errorText(err, "c.LineRange.could_not_save"));

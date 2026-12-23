@@ -115,6 +115,14 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 - A new test reads every component and refuses a load without the guard. Not done: answers to writes are not checked, and loads that run
   once as the page opens are left as they are, as nothing newer can exist. Four pages have a browser test; the others are covered by the reading test only.
 
+### Fixed — saving one part of a page keeps what is typed in the rest (AU-180, 2026-12-23)
+
+- On a plan's governance, benefits, tolerances, access, programme, goals, meetings and issue settings pages, and on `/issue-settings`, `/kpis` and
+  `/okrs`, saving one form read the page again and put the stored values back in the others. What is typed there stays now.
+- The small forms on the governance page emptied themselves also when the service had refused them. They keep the text until it is saved.
+- Removing a goal closed the edit of another one. The edit stays open, on the same goal.
+- Not done: the edit of a goal still closes, with its text, when someone else changed the same goal meanwhile. Not run against the real service.
+
 ## [0.3.1] - 2026-12-20
 
 ### Changed — release metadata and dependency pins (2026-12-20)

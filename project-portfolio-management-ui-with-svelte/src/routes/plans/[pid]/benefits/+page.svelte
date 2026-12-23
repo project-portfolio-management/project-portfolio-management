@@ -17,6 +17,7 @@
   import { money } from "#lib/money.js";
   import { PpmClient, type BenefitBoard, type BenefitValidations, type KpiView, type ValueRealization } from "#lib/api/ppm.js";
   import { askConfirm } from "#lib/confirm.svelte.js";
+  import { rebasedForms } from "#lib/rebase.js";
   import AdoptionForm from "#lib/components/AdoptionForm.svelte";
   import {
     METHODS,
@@ -89,6 +90,8 @@
   let kpis = $state<KpiView[]>([]);
   let loadError = $state<string | null>(null);
   let forms = $state<Record<string, ClassifyForm>>({});
+  // What each form was last filled with: saving one benefit keeps what is typed for the others (AU-180).
+  let filled: Record<string, ClassifyForm> = {};
   let validations = $state<Record<string, BenefitValidations>>({});
   let amounts = $state<Record<string, string>>({});
   let notes = $state<Record<string, string>>({});
@@ -102,7 +105,9 @@
     const answer = await ppm.benefits(pid);
     if (mine !== loadBenefitsTurn) return;
     benefits = answer.benefits;
-    forms = Object.fromEntries(benefits.map((b) => [b.pid, formOf(b)]));
+    const stored = Object.fromEntries(benefits.map((b) => [b.pid, formOf(b)]));
+    forms = rebasedForms(filled, $state.snapshot(forms), stored);
+    filled = stored;
   }
   async function loadValidations(b: Benefit) {
     if (!b.currency) return;
@@ -138,7 +143,9 @@
     }
     busy = true;
     try {
+      const sent = $state.snapshot(forms[b.pid]!);
       await ppm.classifyBenefit(pid, b.pid, r.body);
+      filled[b.pid] = sent;
       await loadBenefits();
       say(b, null, t("p.benefits.classified"));
     } catch (err) {

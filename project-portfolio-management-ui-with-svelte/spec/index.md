@@ -3942,6 +3942,19 @@ shows it with `lang="en"` and `dir="ltr"`, so a screen reader reads it as Englis
 catalogue. What a person wrote is not marked. `tests/unit/service-text.test.ts` refuses the fields that only hold such a sentence without the
 mark. **Not built:** these sentences in the reader's language.
 
+## A list that was cut says so (AU-183)
+
+The service answers at most 200 ideas and bulk jobs, 500 held rows, approvals and email deliveries (the page asks for that many), and says itself
+when a plan has more tasks than it lists. Under such a list, and under every chooser of a plan's tasks, `ListStops.svelte` says "The list
+stops at 200. There may be more." The numbers are in `src/lib/list-stops.ts`; `tests/unit/list-stops.test.ts` compares them with the service's
+source, and refuses a component that offers a plan's tasks without the note. A list exactly as long as the cut gets the note too, as the service does not say which it is.
+
+- **Costs:** with the plan's tasks tool off, the page reads the planned and recorded costs as before and says that no expense can be put on a task. Only a `404` that is
+  not `module_disabled` means that costs are not for this reader.
+- **Issue types of a plan:** a type retired after the plan chose it is named, is not sent, and leaves the plan's list with the next save.
+  "Save types" waits until the page has loaded, as an empty list means every type.
+- **Deleting a plan** asks first, by name.
+
 ## The board's trends past the limit (AU-130)
 
 `/board` shows the stored snapshots `GET /api/board/trends` sends. Past its limit the service sends the latest ones and `truncated: true`;

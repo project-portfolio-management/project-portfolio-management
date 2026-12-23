@@ -4,6 +4,8 @@
   stage (idea → proposal → work item).
 -->
 <script lang="ts">
+  import ListStops from "#lib/components/ListStops.svelte";
+  import { CUT_AT, stopsAt } from "#lib/list-stops.js";
   import { errorText } from "#lib/error-text.js";
   import { t, localeHref } from "#lib/i18n.svelte.js";
   import { enumLabel } from "#lib/enum-labels.js";
@@ -96,6 +98,7 @@
     </li>
   {/each}
 </ul>
+<ListStops at={stopsAt(ideas, CUT_AT.ideas)} />
 {#if ideas.length === 0 && !error}<p class="small muted">{t("ppm.ideas.empty")}</p>{/if}
 
 <style>

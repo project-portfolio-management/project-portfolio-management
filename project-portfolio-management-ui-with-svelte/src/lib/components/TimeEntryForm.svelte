@@ -8,6 +8,8 @@
   `src/lib/time-entry-view.ts`.
 -->
 <script lang="ts">
+  import ListStops from "#lib/components/ListStops.svelte";
+  import { tasksStopAt } from "#lib/list-stops.js";
   import { errorText } from "#lib/error-text.js";
   import { t, type StringKey } from "#lib/i18n.svelte.js";
   import { formatDate, formatInteger } from "#lib/locale-format.js";
@@ -51,6 +53,7 @@
   let open = $state(false);
   let plans = $state<PlanList | null>(null);
   let tasks = $state<Task[] | null>(null);
+  let tasksCut = $state<number | null>(null);
   let entries = $state<TimeEntry[] | null>(null);
   let entriesFor = $state("");
   let form = $state<TimeEntryForm>(emptyEntryForm(""));
@@ -90,7 +93,7 @@
   let loadPlanTurn = 0;
   async function loadPlan(pid: string) {
     const mine = ++loadPlanTurn;
-    tasks = null;
+    tasks = tasksCut = null;
     entries = null;
     entriesFor = pid;
     form.taskPid = "";
@@ -100,6 +103,7 @@
       if (mine !== loadPlanTurn) return;
       if (entriesFor !== pid) return;
       tasks = ts.tasks;
+      tasksCut = tasksStopAt(ts);
       entries = me ? ownEntries(es, me) : [];
       loadError = null;
     } catch (err) {
@@ -185,6 +189,7 @@
           {#each (tasks ?? []).filter((x) => x.status !== "done") as task (task.pid)}<option value={task.pid}>{task.title}</option>{/each}
         </select>
       </label>
+      <ListStops at={tasksCut} />
       <label>{t("p.timeentry.f_date")}<input type="date" bind:value={form.spentOn} required /></label>
       <fieldset>
         <legend>{t("p.timeentry.f_duration")}</legend>

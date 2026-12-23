@@ -7,6 +7,8 @@
   rule is said and checked first, from what the critical path says of each task. Rules in `src/lib/hammock-view.ts`.
 -->
 <script lang="ts">
+  import ListStops from "#lib/components/ListStops.svelte";
+  import { tasksStopAt } from "#lib/list-stops.js";
   import { onMount } from "svelte";
   import { errorText } from "#lib/error-text.js";
   import { t, tn, type StringKey } from "#lib/i18n.svelte.js";
@@ -20,6 +22,7 @@
   const ppm = PpmClient.withFetch();
   let hammocks = $state<Hammock[] | null>(null);
   let tasks = $state<Task[] | null>(null);
+  let tasksCut = $state<number | null>(null);
   let loadError = $state<string | null>(null);
   let problem = $state<string | null>(null);
   let notice = $state("");
@@ -37,6 +40,7 @@
       if (mine !== loadTurn) return;
       hammocks = h.hammocks;
       tasks = ts.tasks;
+      tasksCut = tasksStopAt(ts);
       loadError = null;
     } catch (err) {
       if (mine !== loadTurn) return;
@@ -152,6 +156,7 @@
     {/if}
   {/if}
 
+  <ListStops at={tasksCut} />
   <form class="stack" novalidate onsubmit={make} aria-label={t("p.hammock.make_form")}>
     <label>{t("p.hammock.f_task")}
       <select bind:value={makePid} disabled={!tasks}>

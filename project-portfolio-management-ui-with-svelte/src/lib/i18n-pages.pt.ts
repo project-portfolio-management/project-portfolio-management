@@ -959,6 +959,8 @@ export const PAGES_PT: Record<PageKey, string> = {
   "p.plans.pid.costs.costs": "Custos",
   "p.plans.pid.costs.costs_and_rates_are_finance":
     "Custos e taxas são dados financeiros. Você não tem acesso a eles.",
+  "p.plans.pid.costs.tasks_off":
+    "A ferramenta de tarefas está desligada neste plano, por isso não é possível adicionar uma despesa a uma tarefa.",
   "p.plans.pid.costs.costs_ppm": "Custos — PPM",
   "p.plans.pid.costs.currency": "Moeda",
   "p.plans.pid.costs.description": "Descrição",
@@ -1971,6 +1973,8 @@ export const PAGES_PT: Record<PageKey, string> = {
   "p.plan_settings.types_heading": "Tipos de problema neste plano",
   "p.plan_settings.types_intro":
     "Marque os tipos que este plano oferece. Com nenhum marcado, ele oferece todos os tipos. Um problema mantém um tipo que você deixar de fora.",
+  "p.plan_settings.retired_listed":
+    "Tipos retirados que ainda estão na lista deste plano: {types}. Ao salvar, eles saem.",
   "p.plan_settings.save_types": "Salvar tipos",
   "p.plan_settings.workflows_intro":
     "Um fluxo de trabalho aqui se aplica somente a este plano e tem precedência sobre os da organização. O fluxo de um tipo tem precedência sobre o de todos os tipos. Os problemas em uma situação removida continuam nela.",
@@ -2102,6 +2106,8 @@ export const PAGES_PT: Record<PageKey, string> = {
     "O plano não foi eliminado: outros planos estão ligados a ele ou às suas tarefas. Remova primeiro essas ligações e depois elimine-o.",
   "p.task.delete_plan_failed":
     "Não foi possível eliminar o plano. Tente novamente.",
+  "p.task.delete_plan_ask":
+    "Excluir o plano “{name}”? Ele sai de todas as listas, e esta página não consegue recuperá-lo.",
   "p.task.hidden_links_one":
     "Mais {n} vínculo leva a uma tarefa de um plano que você não pode ver.",
   "p.task.hidden_links_other":
@@ -2765,6 +2771,7 @@ export const PAGES_PT: Record<PageKey, string> = {
   "p.common.plan_search_more":
     "Pode haver mais planos correspondentes do que os mostrados. Tente outras palavras.",
   "p.common.plan_list_stops": "A lista de planos para em {n}; pode haver mais.",
+  "p.common.list_stops": "A lista para em {n}. Pode haver mais.",
   "p.common.on": "ativado",
   "p.common.off": "desativado",
   "p.common.pre_gate": "pré-portão",

@@ -6,6 +6,8 @@
   leave it out; what the form would send is decided by `planRiskCalls`.
 -->
 <script lang="ts">
+  import ListStops from "#lib/components/ListStops.svelte";
+  import { tasksStopAt } from "#lib/list-stops.js";
   import { errorText } from "#lib/error-text.js";
   import { t } from "#lib/i18n.svelte.js";
   import type { PpmClient, Risk, Task } from "#lib/api/ppm.js";
@@ -37,6 +39,7 @@
   });
   let form = $state<RiskInputsForm>({ probability: "", taskPid: "", impactDays: "", cost: "", currency: "" });
   let tasks = $state<Task[] | null>(null);
+  let tasksCut = $state<number | null>(null);
   let problem = $state<string | null>(null);
   let saving = $state(false);
 
@@ -59,6 +62,7 @@
       const answer = await ppm.listTasks(pid);
       if (mine !== openTurn) return;
       tasks = answer.tasks;
+      tasksCut = tasksStopAt(answer);
     } catch (err) {
       if (mine !== openTurn) return;
       onerror(errorText(err, "c.RiskInputs.could_not_load_the_plan"));
@@ -100,6 +104,7 @@
 
 <details class="risk-inputs" ontoggle={open}>
   <summary class="small">{t("c.RiskInputs.simulation_inputs")} <span class="muted">— {summary}</span></summary>
+  <ListStops at={tasksCut} />
   <form class="inline" onsubmit={save}>
     <label>{t("c.RiskInputs.probability")} <input type="number" min="0" max="100" step="1" bind:value={form.probability} /></label>
     <label>{t("c.RiskInputs.delays_task")}

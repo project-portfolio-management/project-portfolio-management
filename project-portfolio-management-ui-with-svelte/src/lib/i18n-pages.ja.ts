@@ -955,6 +955,8 @@ export const PAGES_JA: Record<PageKey, string> = {
   "p.plans.pid.costs.costs": "コスト",
   "p.plans.pid.costs.costs_and_rates_are_finance":
     "コストと単価は財務データです。アクセス権がありません。",
+  "p.plans.pid.costs.tasks_off":
+    "この計画ではタスク機能がオフのため、タスクに費用を追加できません。",
   "p.plans.pid.costs.costs_ppm": "コスト — PPM",
   "p.plans.pid.costs.currency": "通貨",
   "p.plans.pid.costs.description": "説明",
@@ -1943,6 +1945,8 @@ export const PAGES_JA: Record<PageKey, string> = {
   "p.plan_settings.types_heading": "この計画の課題の種類",
   "p.plan_settings.types_intro":
     "この計画で使う種類にチェックを付けます。何もチェックしない場合は、すべての種類を使えます。外した種類を持つ課題は、その種類のままです。",
+  "p.plan_settings.retired_listed":
+    "この計画の一覧に残っている廃止済みの種類: {types}。保存すると外れます。",
   "p.plan_settings.save_types": "種類を保存",
   "p.plan_settings.workflows_intro":
     "ここのワークフローはこの計画だけに適用され、組織のワークフローより優先されます。特定の種類のワークフローは、全種類向けのワークフローより優先されます。削除したステータスにある課題は、そのステータスのままです。",
@@ -2075,6 +2079,8 @@ export const PAGES_JA: Record<PageKey, string> = {
     "計画は削除されませんでした。他の計画がこの計画またはそのタスクにリンクしています。先にそれらのリンクを削除してから、計画を削除してください。",
   "p.task.delete_plan_failed":
     "計画を削除できませんでした。もう一度お試しください。",
+  "p.task.delete_plan_ask":
+    "計画「{name}」を削除しますか？ すべての一覧から消え、このページでは元に戻せません。",
   "p.task.hidden_links_one":
     "あと {n} 件のリンクは、表示できない計画のタスクにつながっています。",
   "p.task.hidden_links_other":
@@ -2719,6 +2725,8 @@ export const PAGES_JA: Record<PageKey, string> = {
     "表示されている以外にも一致する計画がある可能性があります。別の語を試してください。",
   "p.common.plan_list_stops":
     "計画の一覧は {n} 件で打ち切られます。ほかにもある可能性があります。",
+  "p.common.list_stops":
+    "一覧は {n} 件までです。ほかにもある可能性があります。",
   "p.common.on": "オン",
   "p.common.off": "オフ",
   "p.common.pre_gate": "ゲート前",

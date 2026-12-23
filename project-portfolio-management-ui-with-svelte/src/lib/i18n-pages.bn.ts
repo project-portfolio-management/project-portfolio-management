@@ -943,6 +943,8 @@ export const PAGES_BN: Record<PageKey, string> = {
   "p.plans.pid.costs.costs": "ব্যয়",
   "p.plans.pid.costs.costs_and_rates_are_finance":
     "ব্যয় ও হার আর্থিক তথ্য। এতে আপনার প্রবেশাধিকার নেই।",
+  "p.plans.pid.costs.tasks_off":
+    "এই পরিকল্পনার জন্য কাজের টুল বন্ধ, তাই কোনও কাজে খরচ যোগ করা যায় না।",
   "p.plans.pid.costs.costs_ppm": "ব্যয় — PPM",
   "p.plans.pid.costs.currency": "মুদ্রা",
   "p.plans.pid.costs.description": "বিবরণ",
@@ -1919,6 +1921,8 @@ export const PAGES_BN: Record<PageKey, string> = {
   "p.plan_settings.types_heading": "এই পরিকল্পনার সমস্যার ধরন",
   "p.plan_settings.types_intro":
     "এই পরিকল্পনা যে ধরনগুলো দেয় সেগুলোতে টিক দিন। কোনোটিতে টিক না থাকলে এটি প্রতিটি ধরন দেয়। আপনি যে ধরন বাদ দেন, কোনো সমস্যা তা রাখে।",
+  "p.plan_settings.retired_listed":
+    "এই পরিকল্পনার তালিকায় এখনও থাকা অবসরপ্রাপ্ত ধরন: {types}। সংরক্ষণ করলে এগুলি বাদ যাবে।",
   "p.plan_settings.save_types": "ধরন সংরক্ষণ করুন",
   "p.plan_settings.workflows_intro":
     "এখানকার একটি কর্মপ্রবাহ শুধু এই পরিকল্পনায় প্রযোজ্য, এবং প্রতিষ্ঠানেরটির ওপরে অগ্রাধিকার পায়। একটি ধরনের কর্মপ্রবাহ সব ধরনের কর্মপ্রবাহের ওপরে অগ্রাধিকার পায়। আপনি যে অবস্থা সরান তাতে থাকা সমস্যাগুলো সেটি রাখে।",
@@ -2048,6 +2052,8 @@ export const PAGES_BN: Record<PageKey, string> = {
   "p.task.delete_plan_linked":
     "পরিকল্পনাটি মুছে ফেলা হয়নি: অন্য পরিকল্পনা এটির বা এর কাজগুলির সঙ্গে যুক্ত। আগে সেই সংযোগগুলি সরান, তারপর এটি মুছুন।",
   "p.task.delete_plan_failed": "পরিকল্পনাটি মুছে ফেলা যায়নি। আবার চেষ্টা করুন।",
+  "p.task.delete_plan_ask":
+    "“{name}” পরিকল্পনাটি মুছবেন? এটি সব তালিকা থেকে সরে যাবে, আর এই পৃষ্ঠা এটি ফেরাতে পারে না।",
   "p.task.hidden_links_one":
     "আরও {n}টি সংযোগ এমন পরিকল্পনার কাজে যায় যা আপনি দেখতে পান না।",
   "p.task.hidden_links_other":
@@ -2687,6 +2693,7 @@ export const PAGES_BN: Record<PageKey, string> = {
   "p.common.plan_search_more":
     "দেখানোর চেয়ে আরও পরিকল্পনা মিলতে পারে। অন্য শব্দ দিয়ে চেষ্টা করুন।",
   "p.common.plan_list_stops": "পরিকল্পনার তালিকা {n}-এ থামে; আরও থাকতে পারে।",
+  "p.common.list_stops": "তালিকা {n}টিতে থামে। আরও থাকতে পারে।",
   "p.common.on": "চালু",
   "p.common.off": "বন্ধ",
   "p.common.pre_gate": "গেটের আগে",

@@ -1135,10 +1135,11 @@ export class PpmClient {
     return this.http.put(`/api/organizations/${pid}`, { body: change });
   }
   /** Email delivery rows, one for each recipient (administrators only). */
-  emailDeliveries(status?: string): Promise<EmailDeliveries> {
-    return this.http.get(
-      `/api/email-deliveries${status ? `?status=${encodeURIComponent(status)}` : ""}`,
-    );
+  /** The newest `limit` deliveries, of one status or of all. */
+  emailDeliveries(limit: number, status?: string): Promise<EmailDeliveries> {
+    const q = new URLSearchParams({ limit: String(limit) });
+    if (status) q.set("status", status);
+    return this.http.get(`/api/email-deliveries?${q}`);
   }
   /** Programmes refused a start, in the order they asked. */
   startQueue(): Promise<StartQueue> {

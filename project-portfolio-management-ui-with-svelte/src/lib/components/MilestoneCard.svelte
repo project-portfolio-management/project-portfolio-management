@@ -6,6 +6,8 @@
   says so; it is never called "on track" by default.
 -->
 <script lang="ts">
+  import ListStops from "#lib/components/ListStops.svelte";
+  import { tasksStopAt } from "#lib/list-stops.js";
   import { enumLabel } from "#lib/enum-labels.js";
   import { errorText } from "#lib/error-text.js";
   import DataTable from "#lib/components/DataTable.svelte";
@@ -76,6 +78,7 @@
 
   // Linking tasks: load the plan's tasks when the section opens.
   let planTasks = $state<Task[] | null>(null);
+  let tasksCut = $state<number | null>(null);
   let chosen = $state<Record<string, boolean>>({});
   let mode = $state<MilestoneMode>("linked");
   // Only the latest of overlapping reads may show (AU-181).
@@ -87,6 +90,7 @@
       const answer = await ppm.listTasks(item.plan_pid);
       if (mine !== openLinksTurn) return;
       planTasks = answer.tasks;
+      tasksCut = tasksStopAt(answer);
       chosen = Object.fromEntries(item.links.map((l) => [l.task_pid, true]));
       mode = item.completion_mode;
     } catch (err) {
@@ -196,6 +200,7 @@
           {#each planTasks as t (t.pid)}
             <label class="check"><input type="checkbox" bind:checked={chosen[t.pid]} /> {t.title}</label>
           {/each}
+          <ListStops at={tasksCut} />
         </fieldset>
         <label class="inline-label">
           {t("c.MilestoneCard.completes")}

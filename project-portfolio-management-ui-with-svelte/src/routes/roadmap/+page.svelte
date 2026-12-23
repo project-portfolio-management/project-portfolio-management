@@ -6,6 +6,8 @@
   to the same thing the matrix shows: every item has an impact and an effort choice.
 -->
 <script lang="ts">
+  import ListStops from "#lib/components/ListStops.svelte";
+  import { CUT_AT, stopsAt } from "#lib/list-stops.js";
   import { rowOf } from "#lib/row-of.js";
   import { resource } from "#lib/resource.svelte.js";
   import DataTable from "#lib/components/DataTable.svelte";
@@ -111,6 +113,7 @@
 
 {#if ideasLoad.data && proposalsLoad.data}
   <h2>{t("p.roadmap.matrix_h2")}</h2>
+  <ListStops at={stopsAt(ideasLoad.data, CUT_AT.ideas)} />
     <table class="matrix" data-testid="roadmap-matrix">
       <caption class="small muted">{t("p.roadmap.matrix_caption")}</caption>
       <thead>

@@ -6,6 +6,8 @@
   queue for held rows has no screen yet, and the page says so.
 -->
 <script lang="ts">
+  import ListStops from "#lib/components/ListStops.svelte";
+  import { CUT_AT, stopsAt } from "#lib/list-stops.js";
   import { localeHref, t, tDynamic } from "#lib/i18n.svelte.js";
   import { formatDateTime, formatPercentValue } from "#lib/locale-format.js";
   import { askConfirm } from "#lib/confirm.svelte.js";
@@ -185,6 +187,7 @@
 {:else if jobs && jobs.length === 0}
   <p data-testid="jobs-none">{t("p.jobs.none")}</p>
 {:else if jobs}
+  <ListStops at={stopsAt(jobs, CUT_AT.jobs)} />
   <ul class="stack jobs" data-testid="jobs">
     {#each jobs as j (j.job_id)}
       {@const s = stateOf(j.status)}
@@ -223,6 +226,7 @@
   {#if held && held.length === 0}
     <p data-testid="held-none">{t("p.jobs.review_none")}</p>
   {:else if held}
+    <ListStops at={stopsAt(held, CUT_AT.held)} />
     <ul class="stack jobs">
       {#each held as i (i.pid)}
         <li class="surface">

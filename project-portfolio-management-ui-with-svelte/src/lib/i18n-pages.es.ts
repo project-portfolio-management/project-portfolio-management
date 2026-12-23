@@ -963,6 +963,8 @@ export const PAGES_ES: Record<PageKey, string> = {
   "p.plans.pid.costs.costs": "Costos",
   "p.plans.pid.costs.costs_and_rates_are_finance":
     "Los costos y las tarifas son datos financieros. Usted no tiene acceso a ellos.",
+  "p.plans.pid.costs.tasks_off":
+    "La herramienta de tareas está desactivada en este plan, así que no se puede añadir un gasto a una tarea.",
   "p.plans.pid.costs.costs_ppm": "Costos — PPM",
   "p.plans.pid.costs.currency": "Moneda",
   "p.plans.pid.costs.description": "Descripción",
@@ -1981,6 +1983,8 @@ export const PAGES_ES: Record<PageKey, string> = {
   "p.plan_settings.types_heading": "Tipos de incidencia de este plan",
   "p.plan_settings.types_intro":
     "Marque los tipos que ofrece este plan. Sin ninguno marcado, ofrece todos. Una incidencia conserva un tipo que deje fuera.",
+  "p.plan_settings.retired_listed":
+    "Tipos retirados que siguen en la lista de este plan: {types}. Al guardar se quitan.",
   "p.plan_settings.save_types": "Guardar tipos",
   "p.plan_settings.workflows_intro":
     "Un flujo de trabajo aquí se aplica solo a este plan y prevalece sobre el de la organización. Un flujo para un tipo prevalece sobre el de todos los tipos. Las incidencias en un estado que elimine lo conservan.",
@@ -2113,6 +2117,8 @@ export const PAGES_ES: Record<PageKey, string> = {
     "El plan no se eliminó: hay otros planes vinculados a él o a sus tareas. Quite primero esos vínculos y después elimínelo.",
   "p.task.delete_plan_failed":
     "No se pudo eliminar el plan. Inténtelo de nuevo.",
+  "p.task.delete_plan_ask":
+    "¿Eliminar el plan «{name}»? Desaparece de todas las listas y esta página no puede recuperarlo.",
   "p.task.hidden_links_one":
     "{n} vínculo más lleva a una tarea de un plan que usted no puede ver.",
   "p.task.hidden_links_other":
@@ -2775,6 +2781,7 @@ export const PAGES_ES: Record<PageKey, string> = {
     "Puede haber más planes coincidentes de los que se muestran. Pruebe con otras palabras.",
   "p.common.plan_list_stops":
     "La lista de planes se detiene en {n}; puede haber más.",
+  "p.common.list_stops": "La lista se detiene en {n}. Puede haber más.",
   "p.common.on": "activado",
   "p.common.off": "desactivado",
   "p.common.pre_gate": "antes de la fase",

@@ -935,6 +935,8 @@ export const PAGES_HI: Record<PageKey, string> = {
   "p.plans.pid.costs.costs": "लागतें",
   "p.plans.pid.costs.costs_and_rates_are_finance":
     "लागतें और दरें वित्तीय डेटा हैं। आपके पास इनकी पहुँच नहीं है।",
+  "p.plans.pid.costs.tasks_off":
+    "इस योजना के लिए कार्य टूल बंद है, इसलिए किसी कार्य में खर्च नहीं जोड़ा जा सकता।",
   "p.plans.pid.costs.costs_ppm": "लागतें — PPM",
   "p.plans.pid.costs.currency": "मुद्रा",
   "p.plans.pid.costs.description": "विवरण",
@@ -1904,6 +1906,8 @@ export const PAGES_HI: Record<PageKey, string> = {
   "p.plan_settings.types_heading": "इस योजना के समस्या प्रकार",
   "p.plan_settings.types_intro":
     "वे प्रकार चुनें जो यह योजना देती है। कोई न चुनने पर यह सभी प्रकार देती है। समस्या छोड़े गए प्रकार को बनाए रखती है।",
+  "p.plan_settings.retired_listed":
+    "इस योजना की सूची में अब भी मौजूद हटाए गए प्रकार: {types}। सहेजने पर वे हट जाएँगे।",
   "p.plan_settings.save_types": "प्रकार सहेजें",
   "p.plan_settings.workflows_intro":
     "यहाँ का वर्कफ़्लो केवल इस योजना पर लागू होता है और संगठन वाले से ऊपर होता है। एक प्रकार का वर्कफ़्लो सभी प्रकारों वाले से ऊपर होता है। हटाई गई स्थिति वाली समस्याएँ उसे बनाए रखती हैं।",
@@ -2030,6 +2034,8 @@ export const PAGES_HI: Record<PageKey, string> = {
   "p.task.delete_plan_linked":
     "योजना हटाई नहीं गई: अन्य योजनाएँ इससे या इसके कार्यों से जुड़ी हैं। पहले वे लिंक हटाएँ, फिर इसे हटाएँ।",
   "p.task.delete_plan_failed": "योजना हटाई नहीं जा सकी। फिर से कोशिश करें।",
+  "p.task.delete_plan_ask":
+    "योजना “{name}” हटाएँ? यह हर सूची से हट जाएगी, और यह पृष्ठ इसे वापस नहीं ला सकता।",
   "p.task.hidden_links_one":
     "{n} और लिंक ऐसी योजना के कार्य तक जाता है जिसे आप नहीं देख सकते।",
   "p.task.hidden_links_other":
@@ -2656,6 +2662,7 @@ export const PAGES_HI: Record<PageKey, string> = {
     "दिखाई गई योजनाओं से अधिक मेल खा सकती हैं। दूसरे शब्द आज़माएँ।",
   "p.common.plan_list_stops":
     "योजनाओं की सूची {n} पर रुक जाती है; और भी हो सकती हैं।",
+  "p.common.list_stops": "सूची {n} पर रुक जाती है। और भी हो सकते हैं।",
   "p.common.on": "चालू",
   "p.common.off": "बंद",
   "p.common.pre_gate": "गेट-पूर्व",

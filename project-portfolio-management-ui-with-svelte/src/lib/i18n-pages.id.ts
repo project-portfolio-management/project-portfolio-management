@@ -958,6 +958,8 @@ export const PAGES_ID: Record<PageKey, string> = {
   "p.plans.pid.costs.costs": "Biaya",
   "p.plans.pid.costs.costs_and_rates_are_finance":
     "Biaya dan tarif adalah data keuangan. Anda tidak memiliki akses ke sana.",
+  "p.plans.pid.costs.tasks_off":
+    "Alat tugas dimatikan untuk rencana ini, jadi pengeluaran tidak dapat ditambahkan ke tugas.",
   "p.plans.pid.costs.costs_ppm": "Biaya — PPM",
   "p.plans.pid.costs.currency": "Mata uang",
   "p.plans.pid.costs.description": "Deskripsi",
@@ -1965,6 +1967,8 @@ export const PAGES_ID: Record<PageKey, string> = {
   "p.plan_settings.types_heading": "Jenis isu pada rencana ini",
   "p.plan_settings.types_intro":
     "Centang jenis yang ditawarkan rencana ini. Bila tidak ada yang dicentang, rencana menawarkan semua jenis. Isu tetap mempertahankan jenis yang Anda keluarkan.",
+  "p.plan_settings.retired_listed":
+    "Jenis yang sudah dihentikan tetapi masih ada di daftar rencana ini: {types}. Menyimpan akan menghapusnya.",
   "p.plan_settings.save_types": "Simpan jenis",
   "p.plan_settings.workflows_intro":
     "Alur kerja di sini hanya berlaku untuk rencana ini, dan lebih diutamakan daripada milik organisasi. Alur kerja untuk satu jenis lebih diutamakan daripada yang untuk semua jenis. Isu dalam status yang Anda hapus tetap mempertahankannya.",
@@ -2096,6 +2100,8 @@ export const PAGES_ID: Record<PageKey, string> = {
   "p.task.delete_plan_linked":
     "Rencana tidak dihapus: rencana lain tertaut ke rencana ini atau ke tugasnya. Hapus dulu tautan tersebut, lalu hapus rencana ini.",
   "p.task.delete_plan_failed": "Rencana tidak dapat dihapus. Coba lagi.",
+  "p.task.delete_plan_ask":
+    "Hapus rencana “{name}”? Rencana hilang dari semua daftar, dan halaman ini tidak dapat mengembalikannya.",
   "p.task.hidden_links_one":
     "{n} tautan lagi menuju tugas di rencana yang tidak dapat Anda lihat.",
   "p.task.hidden_links_other":
@@ -2746,6 +2752,7 @@ export const PAGES_ID: Record<PageKey, string> = {
     "Mungkin ada lebih banyak rencana yang cocok daripada yang ditampilkan. Coba kata lain.",
   "p.common.plan_list_stops":
     "Daftar rencana berhenti di {n}; mungkin masih ada lagi.",
+  "p.common.list_stops": "Daftar berhenti di {n}. Mungkin masih ada lagi.",
   "p.common.on": "aktif",
   "p.common.off": "nonaktif",
   "p.common.pre_gate": "pra-gerbang",

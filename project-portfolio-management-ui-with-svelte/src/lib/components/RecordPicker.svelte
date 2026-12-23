@@ -3,6 +3,7 @@
   with "none" first. The value is `kind:<pid>`, or "" for none. Disabled until the records have loaded.
 -->
 <script lang="ts">
+  import ListStops from "#lib/components/ListStops.svelte";
   import { t, tDynamic } from "#lib/i18n.svelte.js";
   import { LINK_KINDS } from "#lib/meeting-view.js";
   import type { PlanRecords } from "#lib/plan-records.js";
@@ -37,4 +38,5 @@
     {/each}
   </select>
 </label>
+<ListStops at={records.tasksStopAt} />
 {#if !loaded}<span class="small muted">{t("p.meetings.records_loading")}</span>{/if}

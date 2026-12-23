@@ -27,7 +27,7 @@
   let types = $state<IssueType[]>([]);
   let offered = $state<string[]>([]);
   // What the types were last filled with: adding or removing a member keeps the types ticked (AU-180).
-  let filledTypes: string[] = [];
+  let filledTypes = $state.raw<string[]>([]);
   let workflows = $state<WorkflowSummary[]>([]);
   let error = $state<string | null>(null);
   let notice = $state("");
@@ -37,6 +37,8 @@
 
   const usableRoles = $derived(roles.filter((r) => !r.retired));
   const usableTypes = $derived(types.filter((x) => !x.retired));
+  const usable = (key: string) => usableTypes.some((x) => x.key === key);
+  const retiredHere = $derived(filledTypes.filter((key) => !usable(key)));
   const planWorkflows = $derived(
     workflows.filter((w) => w.applies_to === "issue" && w.plan_pid === pid),
   );
@@ -93,9 +95,11 @@
 
   function saveTypes(e: SubmitEvent) {
     e.preventDefault();
-    const sent = $state.snapshot(offered);
+    // The service refuses a list that names a retired type, and no box here takes one off (AU-183).
+    const sent = offered.filter(usable);
     void act(async () => {
       await ppm.setPlanIssueTypes(pid, sent);
+      offered = offered.filter(usable);
       filledTypes = sent;
     });
   }
@@ -188,7 +192,10 @@
         </label>
       {/each}
     </fieldset>
-    <button class="button" type="submit" disabled={saving}>{t("p.plan_settings.save_types")}</button>
+    {#if retiredHere.length > 0}
+      <p class="small" data-testid="retired-types">{t("p.plan_settings.retired_listed", { types: retiredHere.map((key) => typeLabel(types, key)).join(", ") })}</p>
+    {/if}
+    <button class="button" type="submit" disabled={saving || roster === null}>{t("p.plan_settings.save_types")}</button>
   </form>
 </section>
 

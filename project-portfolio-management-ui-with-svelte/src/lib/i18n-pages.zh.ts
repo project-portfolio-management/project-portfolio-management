@@ -915,6 +915,8 @@ export const PAGES_ZH: Record<PageKey, string> = {
   "p.plans.pid.costs.costs": "成本",
   "p.plans.pid.costs.costs_and_rates_are_finance":
     "成本和费率属于财务数据，你无权访问。",
+  "p.plans.pid.costs.tasks_off":
+    "此计划已关闭任务工具，因此无法向任务添加费用。",
   "p.plans.pid.costs.costs_ppm": "成本 — PPM",
   "p.plans.pid.costs.currency": "货币",
   "p.plans.pid.costs.description": "描述",
@@ -1854,6 +1856,8 @@ export const PAGES_ZH: Record<PageKey, string> = {
   "p.plan_settings.types_heading": "本计划的问题类型",
   "p.plan_settings.types_intro":
     "勾选本计划提供的类型。不勾选则提供所有类型。问题会保留未勾选的类型。",
+  "p.plan_settings.retired_listed":
+    "此计划列表中仍有已停用的类型：{types}。保存时会移除。",
   "p.plan_settings.save_types": "保存类型",
   "p.plan_settings.workflows_intro":
     "此处的工作流仅适用于本计划，并优先于组织的工作流。针对单一类型的工作流优先于针对所有类型的工作流。处于被删除状态的问题会保留该状态。",
@@ -1976,6 +1980,8 @@ export const PAGES_ZH: Record<PageKey, string> = {
   "p.task.delete_plan_linked":
     "计划未删除:其他计划与它或它的任务有关联。请先移除这些关联,然后再删除。",
   "p.task.delete_plan_failed": "无法删除计划。请重试。",
+  "p.task.delete_plan_ask":
+    "删除计划“{name}”？它将从所有列表中消失，此页面无法恢复。",
   "p.task.hidden_links_one": "另有 {n} 个链接指向您无法查看的计划中的任务。",
   "p.task.hidden_links_other": "另有 {n} 个链接指向您无法查看的计划中的任务。",
   "p.task.add_link_heading": "链接到另一任务",
@@ -2575,6 +2581,7 @@ export const PAGES_ZH: Record<PageKey, string> = {
   "p.common.plan_search_found": "找到的计划：{n}",
   "p.common.plan_search_more": "匹配的计划可能多于所显示的。请尝试其他词语。",
   "p.common.plan_list_stops": "计划列表在 {n} 处截止；可能还有更多。",
+  "p.common.list_stops": "列表止于 {n} 项，可能还有更多。",
   "p.common.on": "开",
   "p.common.off": "关",
   "p.common.pre_gate": "关口前",

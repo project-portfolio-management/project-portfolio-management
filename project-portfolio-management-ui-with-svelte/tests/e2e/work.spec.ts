@@ -291,3 +291,53 @@ test("cost rates: a table with no rate says its work is not costed; a 404 is a p
   await page.goto("/en-001/cost-rates");
   await expect(page.getByTestId("denied")).toBeVisible();
 });
+
+// AU-183: with the tasks tool off, the page said that the reader may not see costs.
+test("costs are shown when the plan's tasks tool is off, and only the expense form goes", async ({
+  page,
+}) => {
+  await page.route(`**/api/plans/${PID}/cpm**`, (r) =>
+    r.fulfill({
+      status: 404,
+      json: {
+        code: "module_disabled",
+        detail: "service text",
+        module: "tasks",
+      },
+    }),
+  );
+  await page.route(`**/api/plans/${PID}/cost-plan**`, (r) =>
+    r.fulfill({
+      json: {
+        plan_pid: PID,
+        note: "",
+        unplaced: [],
+        unassigned: [],
+        unrated: [],
+        currencies: [],
+        reason: "no_costs",
+      },
+    }),
+  );
+  await page.route(`**/api/plans/${PID}/labour-costs**`, (r) =>
+    r.fulfill({
+      json: {
+        currencies: [
+          { currency: "GBP", cost_minor: 10000, minutes: 120, entries: 1 },
+        ],
+        unpriced: { entries: 0, minutes: 0, reason: null },
+        note: "",
+      },
+    }),
+  );
+  await page.goto(`/en-001/plans/${PID}/costs`);
+  await expect(page.getByTestId("tasks-off")).toHaveText(
+    "The tasks tool is switched off for this plan, so an expense cannot be added to a task.",
+  );
+  await expect(page.getByTestId("denied")).toHaveCount(0);
+  await expect(page.getByText("£100.00")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Add expense" })).toHaveCount(
+    0,
+  );
+  await audit(page);
+});

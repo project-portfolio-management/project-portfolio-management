@@ -963,6 +963,8 @@ export const PAGES_DE: Record<PageKey, string> = {
   "p.plans.pid.costs.costs": "Kosten",
   "p.plans.pid.costs.costs_and_rates_are_finance":
     "Kosten und Sätze sind Finanzdaten. Sie haben keinen Zugriff darauf.",
+  "p.plans.pid.costs.tasks_off":
+    "Das Aufgabenwerkzeug ist für diesen Plan ausgeschaltet, daher kann keiner Aufgabe eine Ausgabe hinzugefügt werden.",
   "p.plans.pid.costs.costs_ppm": "Kosten — PPM",
   "p.plans.pid.costs.currency": "Währung",
   "p.plans.pid.costs.description": "Beschreibung",
@@ -1969,6 +1971,8 @@ export const PAGES_DE: Record<PageKey, string> = {
   "p.plan_settings.types_heading": "Vorgangstypen auf diesem Plan",
   "p.plan_settings.types_intro":
     "Wählen Sie die Typen, die dieser Plan anbietet. Ohne Auswahl bietet er alle Typen an. Ein Vorgang behält einen nicht gewählten Typ.",
+  "p.plan_settings.retired_listed":
+    "Ausgemusterte Typen, die noch auf der Liste dieses Plans stehen: {types}. Beim Speichern werden sie entfernt.",
   "p.plan_settings.save_types": "Typen speichern",
   "p.plan_settings.workflows_intro":
     "Ein Workflow hier gilt nur für diesen Plan und hat Vorrang vor dem der Organisation. Ein Workflow für einen Typ hat Vorrang vor dem für alle Typen. Vorgänge in einem entfernten Status behalten ihn.",
@@ -2105,6 +2109,8 @@ export const PAGES_DE: Record<PageKey, string> = {
     "Der Plan wurde nicht gelöscht: Andere Pläne sind mit ihm oder seinen Aufgaben verknüpft. Entfernen Sie zuerst diese Verknüpfungen und löschen Sie ihn dann.",
   "p.task.delete_plan_failed":
     "Der Plan konnte nicht gelöscht werden. Versuchen Sie es erneut.",
+  "p.task.delete_plan_ask":
+    "Den Plan „{name}“ löschen? Er verschwindet aus allen Listen, und diese Seite kann ihn nicht zurückholen.",
   "p.task.hidden_links_one":
     "{n} weitere Verknüpfung führt zu einer Aufgabe in einem Plan, den Sie nicht sehen können.",
   "p.task.hidden_links_other":
@@ -2781,6 +2787,7 @@ export const PAGES_DE: Record<PageKey, string> = {
     "Möglicherweise passen mehr Pläne, als angezeigt werden. Versuchen Sie andere Wörter.",
   "p.common.plan_list_stops":
     "Die Liste der Pläne endet bei {n}; es kann weitere geben.",
+  "p.common.list_stops": "Die Liste endet bei {n}. Es kann mehr geben.",
   "p.common.on": "ein",
   "p.common.off": "aus",
   "p.common.pre_gate": "vor dem Gate",

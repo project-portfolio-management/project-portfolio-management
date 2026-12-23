@@ -948,6 +948,8 @@ export const PAGES_EN = {
   "p.plans.pid.costs.costs": "Costs",
   "p.plans.pid.costs.costs_and_rates_are_finance":
     "Costs and rates are finance data. You do not have access to them.",
+  "p.plans.pid.costs.tasks_off":
+    "The tasks tool is switched off for this plan, so an expense cannot be added to a task.",
   "p.plans.pid.costs.costs_ppm": "Costs — PPM",
   "p.plans.pid.costs.currency": "Currency",
   "p.plans.pid.costs.description": "Description",
@@ -1933,6 +1935,8 @@ export const PAGES_EN = {
   "p.plan_settings.types_heading": "Issue types on this plan",
   "p.plan_settings.types_intro":
     "Tick the types this plan offers. With none ticked it offers every type. An issue keeps a type you leave out.",
+  "p.plan_settings.retired_listed":
+    "Retired types still on this plan's list: {types}. Saving takes them off.",
   "p.plan_settings.save_types": "Save types",
   "p.plan_settings.workflows_intro":
     "A workflow here applies to this plan only, and outranks the organization's. A workflow for one type outranks the one for all types. Issues in a status you remove keep it.",
@@ -2062,6 +2066,8 @@ export const PAGES_EN = {
   "p.task.delete_plan_linked":
     "The plan was not deleted: other plans are linked to it or to its tasks. Remove those links first, then delete it.",
   "p.task.delete_plan_failed": "The plan could not be deleted. Try again.",
+  "p.task.delete_plan_ask":
+    "Delete the plan “{name}”? It leaves every list, and this page cannot bring it back.",
   "p.task.hidden_links_one":
     "{n} more link goes to a task in a plan you cannot see.",
   "p.task.hidden_links_other":
@@ -2692,6 +2698,7 @@ export const PAGES_EN = {
     "More plans may match than are shown. Try other words.",
   "p.common.plan_list_stops":
     "The list of plans stops at {n}; there may be more.",
+  "p.common.list_stops": "The list stops at {n}. There may be more.",
   "p.common.on": "on",
   "p.common.off": "off",
   "p.common.pre_gate": "pre-gate",

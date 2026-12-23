@@ -9,6 +9,7 @@
   promised business-case target (after a question). Rules in `forecast-view.ts` and `value-view.ts`, said first.
 -->
 <script lang="ts">
+  import { moduleOff } from "#lib/absent.js";
   import { rowOf } from "#lib/row-of.js";
   import { errorReason, errorText } from "#lib/error-text.js";
   import DataTable from "#lib/components/DataTable.svelte";
@@ -185,6 +186,8 @@
   let actuals = $state<LabourCosts | null>(null);
   let nodes = $state<CpmNode[]>([]);
   let denied = $state(false);
+  /** The plan's tasks tool is off: there is no task to put an expense on, and the rest of the page still reads (AU-183). */
+  let tasksOff = $state(false);
   let error = $state<string | null>(null);
   let status = $state("");
 
@@ -192,9 +195,13 @@
   async function load() {
     const mine = ++loadTurn;
     try {
-      const answer = await ppm.planCpm(pid);
+      const answer = await ppm.planCpm(pid).catch((err: unknown) => {
+        if (moduleOff(err)) return null;
+        throw err;
+      });
       if (mine !== loadTurn) return;
-      nodes = answer.nodes;
+      tasksOff = answer === null;
+      nodes = answer?.nodes ?? [];
       const answer2 = await ppm.costPlan(pid);
       if (mine !== loadTurn) return;
       plan = answer2;
@@ -298,6 +305,9 @@
   <p class="small muted">{t("p.plans.pid.costs.a_recorded_cost_keeps_the")}</p>
 
   <h2>{t("p.plans.pid.costs.add_an_expense")}</h2>
+  {#if tasksOff}
+  <p class="muted" data-testid="tasks-off">{t("p.plans.pid.costs.tasks_off")}</p>
+  {:else}
   <form class="surface stack" onsubmit={addExpense}>
     <label>{t("p.plans.pid.costs.task")}
       <select bind:value={taskPid}>
@@ -320,6 +330,7 @@
     </label>
     <button class="button primary" type="submit">{t("p.plans.pid.costs.add_expense")}</button>
   </form>
+  {/if}
   {#if status}<p role="status" class="small">{status}</p>{/if}
 
   <section aria-labelledby="forecast-h" data-testid="forecast">

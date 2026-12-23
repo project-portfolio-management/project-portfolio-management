@@ -8,3 +8,12 @@ import { ApiError } from "./api/client";
 export function isAbsent(err: unknown): boolean {
   return err instanceof ApiError && (err.status === 404 || err.status === 403);
 }
+
+/** Whether `err` says that the part of the plan asked for is switched off (the service's `404 module_disabled`). */
+export function moduleOff(err: unknown): boolean {
+  return (
+    err instanceof ApiError &&
+    err.status === 404 &&
+    (err.body as { code?: unknown } | undefined)?.code === "module_disabled"
+  );
+}

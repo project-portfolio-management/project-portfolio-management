@@ -7,6 +7,8 @@
   (409) or not the reader's to decide or withdraw (403) is said in the page's words. Rules in `src/lib/approvals-view.ts`.
 -->
 <script lang="ts">
+  import ListStops from "#lib/components/ListStops.svelte";
+  import { CUT_AT, stopsAt } from "#lib/list-stops.js";
   import { onMount } from "svelte";
   import { askConfirm } from "#lib/confirm.svelte.js";
   import { errorText } from "#lib/error-text.js";
@@ -132,6 +134,7 @@
     {#if waiting.length === 0}
       <p class="muted" data-testid="waiting-none">{t("p.approvals.waiting_none")}</p>
     {:else}
+      <ListStops at={stopsAt(waiting, CUT_AT.approvals)} />
       <ul class="items" data-testid="waiting">
         {#each waiting as r (r.pid)}
           <li>
@@ -161,6 +164,7 @@
     {#if asked.length === 0}
       <p class="muted" data-testid="asked-none">{t("p.approvals.asked_none")}</p>
     {:else}
+      <ListStops at={stopsAt(asked, CUT_AT.approvals)} />
       <ul class="items" data-testid="asked">
         {#each asked as r (r.pid)}
           <li>

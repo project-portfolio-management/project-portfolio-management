@@ -12,6 +12,8 @@
   service's own text.
 -->
 <script lang="ts">
+  import ListStops from "#lib/components/ListStops.svelte";
+  import { tasksStopAt } from "#lib/list-stops.js";
   import { resource } from "#lib/resource.svelte.js";
   import { errorText } from "#lib/error-text.js";
   import { t, tn, localeHref, type StringKey } from "#lib/i18n.svelte.js";
@@ -49,9 +51,9 @@
   const loadError = $derived(loaded.error);
   const relations = resource<TaskRelationList>(() => ppm.taskRelations(pid, tpid), "p.task.could_not_load_links");
   // The plan's other tasks, to link to.
-  const planTasks = resource<Task[]>(async () => (await ppm.listTasks(pid)).tasks, "p.task.could_not_load_tasks");
-  const others = $derived((planTasks.data ?? []).filter((o) => o.pid !== tpid));
-  const taskTitles = $derived(new Map((planTasks.data ?? []).map((o) => [o.pid, o.title])));
+  const planTasks = resource<{ tasks: Task[]; truncated?: boolean }>(() => ppm.listTasks(pid), "p.task.could_not_load_tasks");
+  const others = $derived((planTasks.data?.tasks ?? []).filter((o) => o.pid !== tpid));
+  const taskTitles = $derived(new Map((planTasks.data?.tasks ?? []).map((o) => [o.pid, o.title])));
   // The plan's issues, to say whether one is already open from this task (IR-3). Best effort: without them the
   // button is offered and the service decides.
   let planIssues = $state<Issue[] | null>(null);
@@ -336,6 +338,7 @@
           {#each others as o (o.pid)}<option value={o.pid}>{o.title}</option>{/each}
         </select>
       </label>
+      <ListStops at={planTasks.data ? tasksStopAt(planTasks.data) : null} />
       <div class="row">
         <button class="button" type="submit" disabled={saving}>{t("p.task.add_link")}</button>
       </div>

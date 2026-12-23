@@ -262,14 +262,43 @@ test("a plan that others are linked to is not deleted, and the page says why", a
   await page.goto(`/en-001/plans/${PID}`);
   await settle(page);
   const remove = page.getByRole("button", { name: "Delete", exact: true });
+  const ask = page.getByRole("alertdialog");
   await remove.click();
+  await ask.getByRole("button", { name: "OK" }).click();
   await expect(page.getByRole("alert")).toContainText(
     "other plans are linked to it or to its tasks",
   );
   status = 500;
   await remove.click();
+  await ask.getByRole("button", { name: "OK" }).click();
   await expect(page.getByRole("alert")).toHaveText(
     "The plan could not be deleted. Try again.",
   );
   await expect(page).toHaveURL(new RegExp(`/plans/${PID}$`));
+});
+
+// AU-183: one click deleted the plan.
+test("a plan is deleted only after a question", async ({ page }) => {
+  await stub(page);
+  let deleted = 0;
+  await page.route(/\/api\/plans\/[^/]+$/, (route) => {
+    if (route.request().method() !== "DELETE") return route.fallback();
+    deleted += 1;
+    return route.fulfill({ status: 204 });
+  });
+  await page.goto(`/en-001/plans/${PID}`);
+  await settle(page);
+  const remove = page.getByRole("button", { name: "Delete", exact: true });
+  const ask = page.getByRole("alertdialog");
+  await remove.click();
+  await expect(ask).toContainText("Delete the plan");
+  await ask.getByRole("button", { name: "Cancel" }).click();
+  await expect(ask).toBeHidden();
+  expect(deleted).toBe(0);
+  await expect(page).toHaveURL(new RegExp(`/plans/${PID}$`));
+
+  await remove.click();
+  await ask.getByRole("button", { name: "OK" }).click();
+  await expect(page).toHaveURL(/\/plans$/);
+  expect(deleted).toBe(1);
 });

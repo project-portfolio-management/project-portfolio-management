@@ -3,13 +3,17 @@
 // for a link. Shared by `/plans/[pid]/meetings` and `/plans/[pid]/lessons`.
 
 import type { PpmClient } from "./api/ppm.js";
+import { tasksStopAt } from "./list-stops.js";
 import { tDynamic } from "./i18n.svelte.js";
 import { isLinkKind, type LinkKind } from "./meeting-view.js";
 
 /** The plan's records by kind, each its `pid` and its own title. */
 export type PlanRecords = Partial<
   Record<LinkKind, Array<{ pid: string; title: string }>>
->;
+> & {
+  /** How many tasks are offered, when the plan has more than the service lists. */
+  tasksStopAt?: number | null;
+};
 
 /** Read the plan's tasks, risks, milestones and issues; a kind whose read fails is left out. */
 export async function loadPlanRecords(
@@ -20,10 +24,10 @@ export async function loadPlanRecords(
   await Promise.all([
     ppm
       .listTasks(pid)
-      .then(
-        (r) =>
-          (out.task = r.tasks.map((x) => ({ pid: x.pid, title: x.title }))),
-      )
+      .then((r) => {
+        out.task = r.tasks.map((x) => ({ pid: x.pid, title: x.title }));
+        out.tasksStopAt = tasksStopAt(r);
+      })
       .catch(() => {}),
     ppm
       .listRisks(pid)

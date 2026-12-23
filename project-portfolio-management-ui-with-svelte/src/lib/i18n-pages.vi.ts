@@ -966,6 +966,8 @@ export const PAGES_VI: Record<PageKey, string> = {
   "p.plans.pid.costs.costs": "Chi phí",
   "p.plans.pid.costs.costs_and_rates_are_finance":
     "Chi phí và đơn giá là dữ liệu tài chính. Bạn không có quyền truy cập chúng.",
+  "p.plans.pid.costs.tasks_off":
+    "Công cụ công việc đang tắt cho kế hoạch này nên không thể thêm chi phí vào công việc.",
   "p.plans.pid.costs.costs_ppm": "Chi phí — PPM",
   "p.plans.pid.costs.currency": "Tiền tệ",
   "p.plans.pid.costs.description": "Mô tả",
@@ -1970,6 +1972,8 @@ export const PAGES_VI: Record<PageKey, string> = {
   "p.plan_settings.types_heading": "Loại vấn đề trên kế hoạch này",
   "p.plan_settings.types_intro":
     "Đánh dấu các loại mà kế hoạch này cung cấp. Nếu không đánh dấu loại nào, nó cung cấp mọi loại. Một vấn đề giữ loại bạn bỏ ra.",
+  "p.plan_settings.retired_listed":
+    "Loại đã ngừng dùng vẫn còn trong danh sách của kế hoạch này: {types}. Lưu sẽ bỏ chúng.",
   "p.plan_settings.save_types": "Lưu các loại",
   "p.plan_settings.workflows_intro":
     "Một quy trình làm việc ở đây chỉ áp dụng cho kế hoạch này, và có ưu tiên hơn quy trình của tổ chức. Quy trình làm việc cho một loại có ưu tiên hơn quy trình cho mọi loại. Các vấn đề đang ở một trạng thái bạn gỡ bỏ vẫn giữ nó.",
@@ -2101,6 +2105,8 @@ export const PAGES_VI: Record<PageKey, string> = {
   "p.task.delete_plan_linked":
     "Kế hoạch chưa bị xóa: có kế hoạch khác liên kết với kế hoạch này hoặc với công việc của nó. Hãy gỡ các liên kết đó trước, rồi xóa kế hoạch.",
   "p.task.delete_plan_failed": "Không thể xóa kế hoạch. Hãy thử lại.",
+  "p.task.delete_plan_ask":
+    "Xóa kế hoạch “{name}”? Kế hoạch sẽ biến mất khỏi mọi danh sách và trang này không thể khôi phục.",
   "p.task.hidden_links_one":
     "{n} liên kết nữa dẫn tới một nhiệm vụ trong kế hoạch bạn không thấy được.",
   "p.task.hidden_links_other":
@@ -2753,6 +2759,7 @@ export const PAGES_VI: Record<PageKey, string> = {
   "p.common.plan_search_more":
     "Có thể còn nhiều kế hoạch khớp hơn số đang hiển thị. Hãy thử từ khác.",
   "p.common.plan_list_stops": "Danh sách kế hoạch dừng ở {n}; có thể còn nữa.",
+  "p.common.list_stops": "Danh sách dừng ở {n}. Có thể còn nữa.",
   "p.common.on": "bật",
   "p.common.off": "tắt",
   "p.common.pre_gate": "trước cổng",

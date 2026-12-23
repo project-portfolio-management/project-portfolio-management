@@ -967,6 +967,8 @@ export const PAGES_RU: Record<PageKey, string> &
   "p.plans.pid.costs.costs": "Затраты",
   "p.plans.pid.costs.costs_and_rates_are_finance":
     "Затраты и ставки — финансовые данные. У вас нет доступа к ним.",
+  "p.plans.pid.costs.tasks_off":
+    "Инструмент задач для этого плана выключен, поэтому расход нельзя добавить к задаче.",
   "p.plans.pid.costs.costs_ppm": "Затраты — PPM",
   "p.plans.pid.costs.currency": "Валюта",
   "p.plans.pid.costs.description": "Описание",
@@ -1979,6 +1981,8 @@ export const PAGES_RU: Record<PageKey, string> &
   "p.plan_settings.types_heading": "Типы проблем в этом плане",
   "p.plan_settings.types_intro":
     "Отметьте типы, которые предлагает этот план. Если ничего не отмечено, предлагаются все типы. Проблема сохраняет тип, который вы исключили.",
+  "p.plan_settings.retired_listed":
+    "Выведенные из употребления типы, которые ещё в списке этого плана: {types}. При сохранении они будут убраны.",
   "p.plan_settings.save_types": "Сохранить типы",
   "p.plan_settings.workflows_intro":
     "Рабочий процесс здесь применяется только к этому плану и имеет приоритет над процессом организации. Рабочий процесс для одного типа имеет приоритет над процессом для всех типов. Проблемы в удалённом статусе сохраняют его.",
@@ -2109,6 +2113,8 @@ export const PAGES_RU: Record<PageKey, string> &
   "p.task.delete_plan_linked":
     "План не удалён: с ним или с его задачами связаны другие планы. Сначала удалите эти связи, затем удалите план.",
   "p.task.delete_plan_failed": "Не удалось удалить план. Повторите попытку.",
+  "p.task.delete_plan_ask":
+    "Удалить план «{name}»? Он исчезнет из всех списков, и на этой странице его нельзя вернуть.",
   "p.task.hidden_links_one":
     "Ещё {n} связь ведёт к задаче в плане, который вы не видите.",
   "p.task.hidden_links_few":
@@ -2798,6 +2804,7 @@ export const PAGES_RU: Record<PageKey, string> &
     "Совпадающих планов может быть больше, чем показано. Попробуйте другие слова.",
   "p.common.plan_list_stops":
     "Список планов обрывается на {n}; возможно, есть ещё.",
+  "p.common.list_stops": "Список заканчивается на {n}. Возможно, есть ещё.",
   "p.common.on": "вкл.",
   "p.common.off": "выкл.",
   "p.common.pre_gate": "до шлюза",

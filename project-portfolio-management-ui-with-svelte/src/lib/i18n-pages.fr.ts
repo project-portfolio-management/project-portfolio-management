@@ -966,6 +966,8 @@ export const PAGES_FR: Record<PageKey, string> = {
   "p.plans.pid.costs.costs": "Coûts",
   "p.plans.pid.costs.costs_and_rates_are_finance":
     "Les coûts et les taux sont des données financières. Vous n'y avez pas accès.",
+  "p.plans.pid.costs.tasks_off":
+    "L'outil des tâches est désactivé pour ce plan : on ne peut donc pas ajouter de dépense à une tâche.",
   "p.plans.pid.costs.costs_ppm": "Coûts — PPM",
   "p.plans.pid.costs.currency": "Devise",
   "p.plans.pid.costs.description": "Description",
@@ -1982,6 +1984,8 @@ export const PAGES_FR: Record<PageKey, string> = {
   "p.plan_settings.types_heading": "Types de problèmes de ce plan",
   "p.plan_settings.types_intro":
     "Cochez les types que ce plan propose. Sans coche, il les propose tous. Un problème conserve un type laissé de côté.",
+  "p.plan_settings.retired_listed":
+    "Types retirés encore dans la liste de ce plan : {types}. L'enregistrement les enlève.",
   "p.plan_settings.save_types": "Enregistrer les types",
   "p.plan_settings.workflows_intro":
     "Un flux de travail ici s'applique à ce plan seulement et l'emporte sur celui de l'organisation. Un flux pour un type l'emporte sur celui de tous les types. Les problèmes dans un statut supprimé le conservent.",
@@ -2113,6 +2117,8 @@ export const PAGES_FR: Record<PageKey, string> = {
   "p.task.delete_plan_linked":
     "Le plan n'a pas été supprimé : d'autres plans sont liés à lui ou à ses tâches. Retirez d'abord ces liens, puis supprimez-le.",
   "p.task.delete_plan_failed": "Le plan n'a pas pu être supprimé. Réessayez.",
+  "p.task.delete_plan_ask":
+    "Supprimer le plan « {name} » ? Il disparaît de toutes les listes, et cette page ne peut pas le rétablir.",
   "p.task.hidden_links_one":
     "{n} autre lien mène à une tâche d'un plan que vous ne pouvez pas voir.",
   "p.task.hidden_links_other":
@@ -2781,6 +2787,8 @@ export const PAGES_FR: Record<PageKey, string> = {
     "D’autres plans peuvent correspondre sans être affichés. Essayez d’autres mots.",
   "p.common.plan_list_stops":
     "La liste des plans s’arrête à {n} ; il peut y en avoir d’autres.",
+  "p.common.list_stops":
+    "La liste s'arrête à {n}. Il peut y en avoir d'autres.",
   "p.common.on": "activé",
   "p.common.off": "désactivé",
   "p.common.pre_gate": "avant jalon",

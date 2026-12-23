@@ -3,6 +3,8 @@
   Administrators only (the API answers 404 to anyone else).
 -->
 <script lang="ts">
+  import ListStops from "#lib/components/ListStops.svelte";
+  import { CUT_AT, stopsAt } from "#lib/list-stops.js";
   import { errorText } from "#lib/error-text.js";
   import { ApiError } from "#lib/api/client.js";
   import { t, tDynamic } from "#lib/i18n.svelte.js";
@@ -21,7 +23,7 @@
   async function load() {
     const mine = ++loadTurn;
     try {
-      const answer = await ppm.emailDeliveries(status || undefined);
+      const answer = await ppm.emailDeliveries(CUT_AT.emails, status || undefined);
       if (mine !== loadTurn) return;
       data = answer;
       error = null;
@@ -66,6 +68,7 @@
       {#each ["queued", "retry", "sent", "failed"] as s (s)}<option value={s}>{word(s)}</option>{/each}
     </select>
   </label>
+  <ListStops at={stopsAt(data.deliveries, CUT_AT.emails)} />
   <DataTable
     label={t("p.email_deliveries.h1")}
     columns={columns}

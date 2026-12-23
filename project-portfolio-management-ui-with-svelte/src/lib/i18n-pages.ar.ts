@@ -933,6 +933,8 @@ export const PAGES_AR: Record<PageKey, string> = {
   "p.plans.pid.costs.costs": "التكاليف",
   "p.plans.pid.costs.costs_and_rates_are_finance":
     "التكاليف والأسعار بيانات مالية. ليس لديك صلاحية الوصول إليها.",
+  "p.plans.pid.costs.tasks_off":
+    "أداة المهام متوقفة لهذه الخطة، لذلك لا يمكن إضافة مصروف إلى مهمة.",
   "p.plans.pid.costs.costs_ppm": "التكاليف — PPM",
   "p.plans.pid.costs.currency": "العملة",
   "p.plans.pid.costs.description": "الوصف",
@@ -1905,6 +1907,8 @@ export const PAGES_AR: Record<PageKey, string> = {
   "p.plan_settings.types_heading": "أنواع المشكلات في هذه الخطة",
   "p.plan_settings.types_intro":
     "حدد الأنواع التي تقدمها هذه الخطة. إن لم تحدد شيئًا فهي تقدم جميع الأنواع. تحتفظ المشكلة بالنوع الذي تتركه.",
+  "p.plan_settings.retired_listed":
+    "أنواع متقاعدة ما زالت في قائمة هذه الخطة: {types}. الحفظ يزيلها.",
   "p.plan_settings.save_types": "حفظ الأنواع",
   "p.plan_settings.workflows_intro":
     "ينطبق سير العمل هنا على هذه الخطة فقط، وهو مقدَّم على سير عمل المؤسسة. سير العمل لنوع واحد مقدَّم على سير العمل لجميع الأنواع. تحتفظ المشكلات بالحالة التي تزيلها.",
@@ -2033,6 +2037,8 @@ export const PAGES_AR: Record<PageKey, string> = {
   "p.task.delete_plan_linked":
     "لم تُحذف الخطة: هناك خطط أخرى مرتبطة بها أو بمهامها. أزل تلك الروابط أولاً ثم احذفها.",
   "p.task.delete_plan_failed": "تعذّر حذف الخطة. حاول مرة أخرى.",
+  "p.task.delete_plan_ask":
+    "هل تريد حذف الخطة «{name}»؟ ستختفي من كل القوائم، ولا يمكن لهذه الصفحة استعادتها.",
   "p.task.hidden_links_one":
     "رابط آخر ({n}) يؤدي إلى مهمة في خطة لا يمكنك رؤيتها.",
   "p.task.hidden_links_other":
@@ -2661,6 +2667,7 @@ export const PAGES_AR: Record<PageKey, string> = {
   "p.common.plan_search_more":
     "قد توجد خطط مطابقة أكثر مما يظهر. جرّب كلمات أخرى.",
   "p.common.plan_list_stops": "تتوقف قائمة الخطط عند {n}؛ قد يوجد المزيد.",
+  "p.common.list_stops": "تتوقف القائمة عند {n}. قد يكون هناك المزيد.",
   "p.common.on": "مفعّل",
   "p.common.off": "معطّل",
   "p.common.pre_gate": "قبل البوابة",

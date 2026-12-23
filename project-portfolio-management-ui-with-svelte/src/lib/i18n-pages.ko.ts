@@ -943,6 +943,8 @@ export const PAGES_KO: Record<PageKey, string> = {
   "p.plans.pid.costs.costs": "비용",
   "p.plans.pid.costs.costs_and_rates_are_finance":
     "비용과 단가는 재무 데이터입니다. 접근 권한이 없습니다.",
+  "p.plans.pid.costs.tasks_off":
+    "이 계획에서는 작업 도구가 꺼져 있어 작업에 비용을 추가할 수 없습니다.",
   "p.plans.pid.costs.costs_ppm": "비용 — PPM",
   "p.plans.pid.costs.currency": "통화",
   "p.plans.pid.costs.description": "설명",
@@ -1915,6 +1917,8 @@ export const PAGES_KO: Record<PageKey, string> = {
   "p.plan_settings.types_heading": "이 계획의 이슈 유형",
   "p.plan_settings.types_intro":
     "이 계획이 제공할 유형을 선택하십시오. 아무것도 선택하지 않으면 모든 유형을 제공합니다. 제외한 유형을 가진 이슈는 그 유형을 유지합니다.",
+  "p.plan_settings.retired_listed":
+    "이 계획의 목록에 아직 남아 있는 폐기된 유형: {types}. 저장하면 빠집니다.",
   "p.plan_settings.save_types": "유형 저장",
   "p.plan_settings.workflows_intro":
     "여기의 워크플로는 이 계획에만 적용되며 조직의 워크플로보다 우선합니다. 한 유형의 워크플로는 모든 유형의 워크플로보다 우선합니다. 제거한 상태에 있는 이슈는 그 상태를 유지합니다.",
@@ -2046,6 +2050,8 @@ export const PAGES_KO: Record<PageKey, string> = {
   "p.task.delete_plan_linked":
     "계획이 삭제되지 않았습니다. 다른 계획이 이 계획 또는 그 작업에 연결되어 있습니다. 먼저 해당 연결을 제거한 다음 삭제하세요.",
   "p.task.delete_plan_failed": "계획을 삭제할 수 없습니다. 다시 시도하세요.",
+  "p.task.delete_plan_ask":
+    "계획 “{name}”을(를) 삭제할까요? 모든 목록에서 사라지며 이 페이지에서 되돌릴 수 없습니다.",
   "p.task.hidden_links_one":
     "링크 {n}개가 볼 수 없는 계획의 작업으로 연결됩니다.",
   "p.task.hidden_links_other":
@@ -2682,6 +2688,7 @@ export const PAGES_KO: Record<PageKey, string> = {
     "표시된 것보다 일치하는 계획이 더 있을 수 있습니다. 다른 단어로 검색해 보세요.",
   "p.common.plan_list_stops":
     "계획 목록은 {n}개에서 끝납니다. 더 있을 수 있습니다.",
+  "p.common.list_stops": "목록은 {n}개에서 끝납니다. 더 있을 수 있습니다.",
   "p.common.on": "켜짐",
   "p.common.off": "꺼짐",
   "p.common.pre_gate": "게이트 이전",

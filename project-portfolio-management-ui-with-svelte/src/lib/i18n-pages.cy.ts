@@ -962,6 +962,8 @@ export const PAGES_CY: Record<PageKey, string> = {
   "p.plans.pid.costs.costs": "Costau",
   "p.plans.pid.costs.costs_and_rates_are_finance":
     "Data cyllid yw costau a chyfraddau. Nid oes gennych fynediad atynt.",
+  "p.plans.pid.costs.tasks_off":
+    "Mae'r offeryn tasgau wedi'i ddiffodd ar gyfer y cynllun hwn, felly ni ellir ychwanegu cost at dasg.",
   "p.plans.pid.costs.costs_ppm": "Costau — PPM",
   "p.plans.pid.costs.currency": "Arian cyfred",
   "p.plans.pid.costs.description": "Disgrifiad",
@@ -1976,6 +1978,8 @@ export const PAGES_CY: Record<PageKey, string> = {
   "p.plan_settings.types_heading": "Mathau o faterion ar y cynllun hwn",
   "p.plan_settings.types_intro":
     "Ticiwch y mathau y mae'r cynllun hwn yn eu cynnig. Heb dic, mae'n cynnig pob math. Mae mater yn cadw math a adawyd allan.",
+  "p.plan_settings.retired_listed":
+    "Mathau wedi ymddeol sy'n dal ar restr y cynllun hwn: {types}. Mae cadw yn eu tynnu.",
   "p.plan_settings.save_types": "Cadw'r mathau",
   "p.plan_settings.workflows_intro":
     "Mae llif gwaith yma yn berthnasol i'r cynllun hwn yn unig, ac mae'n drech na llif y sefydliad. Mae llif gwaith ar gyfer un math yn drech na'r un ar gyfer pob math. Mae materion mewn statws a dynnwch yn ei gadw.",
@@ -2109,6 +2113,8 @@ export const PAGES_CY: Record<PageKey, string> = {
     "Ni chafodd y cynllun ei ddileu: mae cynlluniau eraill wedi'u cysylltu ag ef neu â'i dasgau. Tynnwch y cysylltiadau hynny yn gyntaf, yna dilëwch ef.",
   "p.task.delete_plan_failed":
     "Nid oedd modd dileu'r cynllun. Rhowch gynnig arall arni.",
+  "p.task.delete_plan_ask":
+    "Dileu'r cynllun “{name}”? Bydd yn gadael pob rhestr, ac ni all y dudalen hon ddod ag ef yn ôl.",
   "p.task.hidden_links_one":
     "Mae {n} cysylltiad arall yn mynd i dasg mewn cynllun na allwch ei weld.",
   "p.task.hidden_links_other":
@@ -2755,6 +2761,7 @@ export const PAGES_CY: Record<PageKey, string> = {
     "Efallai bod mwy o gynlluniau’n cyfateb nag a ddangosir. Rhowch gynnig ar eiriau eraill.",
   "p.common.plan_list_stops":
     "Mae’r rhestr gynlluniau’n stopio ar {n}; efallai bod mwy.",
+  "p.common.list_stops": "Mae'r rhestr yn stopio ar {n}. Efallai fod rhagor.",
   "p.common.on": "ymlaen",
   "p.common.off": "i ffwrdd",
   "p.common.pre_gate": "cyn y porth",

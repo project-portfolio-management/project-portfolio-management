@@ -5,6 +5,7 @@
   gone on the next load.
 -->
 <script lang="ts">
+  import ListStops from "#lib/components/ListStops.svelte";
   import { errorText } from "#lib/error-text.js";
   import { ApiError } from "#lib/api/client.js";
   import KanbanBoard from "@lilydesignsystem/svelte-kanban-board";
@@ -19,6 +20,7 @@
 
   let tasks = $state<MyTask[] | null>(null);
   let omitted = $state(0);
+  let cut = $state(false);
   let error = $state<string | null>(null);
   let notice = $state<string | null>(null);
 
@@ -28,6 +30,7 @@
       const work = await ppm.myTasks(tz);
       tasks = MY_WORK_BUCKETS.flatMap((b) => work.buckets[b] ?? []).filter((x, i, all) => all.findIndex((y) => y.pid === x.pid) === i);
       omitted = work.omitted_unreadable;
+      cut = work.truncated;
       error = null;
     } catch (err) {
       error = err instanceof ApiError && err.status === 401 ? t("p.kanban.sign_in") : errorText(err, "p.kanban.could_not_load");
@@ -72,6 +75,7 @@
 {#if tasks}
   {#if omitted > 0}<p class="muted">{t("p.kanban.hidden", { n: omitted })}</p>{/if}
   {#if tasks.length === 0}<p>{t("p.kanban.none")}</p>{/if}
+  {#if cut}<ListStops at={tasks.length} />{/if}
   <div class="board">
     <KanbanBoard
       label={t("p.kanban.board_label")}

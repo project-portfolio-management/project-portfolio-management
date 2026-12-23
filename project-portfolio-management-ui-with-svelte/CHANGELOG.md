@@ -173,6 +173,15 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 - Not done: the notes are not translated. The note in the caption of the cumulative flow table, and the reasons inside a sentence of the people-impact box and of a refused leveling run, are not marked.
   Not tried with a screen reader.
 
+### Fixed — a list that was cut says so, and three wrong answers (AU-183, 2026-12-23)
+
+- The kanban board, the email deliveries, the ideas (on the roadmap too), the jobs with their held rows, the approvals, and ten choosers of a plan's tasks stopped at a number of rows without a word.
+  They say where they stop. The email deliveries page shows up to 500 instead of 100.
+- The costs page said "you do not have access" when the plan's tasks tool was off. It shows the costs, and says that no expense can be put on a task.
+- A type retired after a plan chose it made every later save of the plan's types fail. It is named, and the next save takes it off.
+- One click deleted a plan. The page asks first.
+- Not done: the rows after the cut cannot be read on these pages, and a list as long as the cut says "there may be more" even when it is whole. Not run against the real service. Four texts are machine-written in the other languages, not reviewed.
+
 ## [0.3.1] - 2026-12-20
 
 ### Changed — release metadata and dependency pins (2026-12-20)

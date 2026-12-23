@@ -6,6 +6,7 @@
   people impact from the workforce service, asked on request (FB-4).
 -->
 <script lang="ts">
+  import { askConfirm } from "#lib/confirm.svelte.js";
   import { ApiError } from "#lib/api/client.js";
   import { errorText } from "#lib/error-text.js";
   import { isAbsent } from "#lib/absent.js";
@@ -127,6 +128,7 @@
   let deleteError = $state<string | null>(null);
   async function handleDelete() {
     deleteError = null;
+    if (!record || !(await askConfirm(t("p.task.delete_plan_ask", { name: record.name })))) return;
     try {
       await repo.remove(pid);
     } catch (err) {

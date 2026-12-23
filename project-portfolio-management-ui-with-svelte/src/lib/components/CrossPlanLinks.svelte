@@ -8,6 +8,8 @@
   Rules in `src/lib/cross-plan-view.ts`.
 -->
 <script lang="ts">
+  import ListStops from "#lib/components/ListStops.svelte";
+  import { tasksStopAt } from "#lib/list-stops.js";
   import { onMount } from "svelte";
   import { errorText } from "#lib/error-text.js";
   import { t, tn, localeHref, type StringKey } from "#lib/i18n.svelte.js";
@@ -38,6 +40,7 @@
   let names = $state<Map<string, CpmNode>>(new Map());
   let plans = $state<PlanList | null>(null);
   let otherTasks = $state<Task[] | null>(null);
+  let otherCut = $state<number | null>(null);
   let otherFor = $state("");
   let form = $state<CrossLinkForm>(emptyCrossLinkForm());
   let loadError = $state<string | null>(null);
@@ -86,14 +89,16 @@
   let choosePlanTurn = 0;
   async function choosePlan(planPid: string) {
     const mine = ++choosePlanTurn;
-    otherTasks = null;
+    otherTasks = otherCut = null;
     otherFor = planPid;
     form.otherPid = "";
     if (!planPid) return;
     try {
-      const ts = (await ppm.listTasks(planPid)).tasks.filter((x) => !x.is_hammock);
+      const answer = await ppm.listTasks(planPid);
       if (mine !== choosePlanTurn) return;
-      if (otherFor === planPid) otherTasks = ts;
+      if (otherFor !== planPid) return;
+      otherTasks = answer.tasks.filter((x) => !x.is_hammock);
+      otherCut = tasksStopAt(answer);
     } catch (err) {
       if (mine !== choosePlanTurn) return;
       loadError = errorText(err, "p.crossplan.could_not_load_tasks");
@@ -202,6 +207,7 @@
         {#each otherTasks ?? [] as x (x.pid)}<option value={x.pid}>{x.title}</option>{/each}
       </select>
     </label>
+    <ListStops at={otherCut} />
     <label>{t("p.crossplan.f_kind")}
       <select bind:value={form.kind}>
         {#each LINK_KINDS as k (k)}<option value={k}>{t(LINK_KIND_KEY[k])}</option>{/each}

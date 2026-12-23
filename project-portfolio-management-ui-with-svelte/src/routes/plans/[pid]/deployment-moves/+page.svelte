@@ -3,6 +3,8 @@
   other tasks and, for a reader with finance access, its labour cost, and the approver's decision. Nothing moves until it is approved.
 -->
 <script lang="ts">
+  import ListStops from "#lib/components/ListStops.svelte";
+  import { tasksStopAt } from "#lib/list-stops.js";
   import { rowOf } from "#lib/row-of.js";
   import { errorText } from "#lib/error-text.js";
   import { t, tDynamic } from "#lib/i18n.svelte.js";
@@ -18,6 +20,7 @@
   const pid = $derived(page.params.pid ?? "");
   let data = $state<DeploymentMoves | null>(null);
   let tasks = $state<Task[]>([]);
+  let tasksCut = $state<number | null>(null);
   let error = $state<string | null>(null);
   let busy = $state(false);
   let form = $state({ task_pid: "", new_start: "", reason: "", approver_ref: "" });
@@ -34,6 +37,7 @@
       const answer2 = await ppm.listTasks(pid);
       if (mine !== loadTurn) return;
       tasks = answer2.tasks.filter((x) => x.status !== "done");
+      tasksCut = tasksStopAt(answer2);
       if (!form.task_pid && tasks[0]) form.task_pid = tasks[0].pid;
       error = null;
     } catch (err) {
@@ -109,6 +113,7 @@
       <label>{t("p.moves.task")}
         <select bind:value={form.task_pid}>{#each tasks as x (x.pid)}<option value={x.pid}>{x.title}</option>{/each}</select>
       </label>
+      <ListStops at={tasksCut} />
       <label>{t("p.moves.new_start")} <input type="date" bind:value={form.new_start} required /></label>
       <label>{t("p.moves.reason")} <input bind:value={form.reason} required maxlength="500" /></label>
       <label>{t("p.moves.approver")} <input bind:value={form.approver_ref} maxlength="200" /></label>

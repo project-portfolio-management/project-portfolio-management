@@ -636,3 +636,51 @@ test("the register shows a status's own words, and in the reader's language", as
     page.getByRole("cell", { name: "Gyda'r gwerthwr" }),
   ).toBeVisible();
 });
+
+// AU-183: a retired type still on the plan's list was sent with every save, and the service refused them all.
+test("a retired type on a plan's list is named, and saving takes it off", async ({
+  page,
+}) => {
+  await page.route("**/api/issue-types**", (r) =>
+    r.fulfill({
+      json: [
+        { key: "bug", label: "Bug", position: 0, retired: false },
+        { key: "risk", label: "Risk", position: 1, retired: true },
+        { key: "task", label: "Task", position: 2, retired: false },
+      ],
+    }),
+  );
+  await page.route("**/api/organization-roles**", (r) =>
+    r.fulfill({ json: [] }),
+  );
+  await page.route("**/api/workflows**", (r) => r.fulfill({ json: [] }));
+  await page.route(`**/api/plans/${PID}/role-members**`, (r) =>
+    r.fulfill({
+      json: { plan_pid: PID, enforced: false, members: [], truncated: false },
+    }),
+  );
+  let types = ["bug", "risk"];
+  await page.route(`**/api/plans/${PID}/issue-types`, (r) => {
+    if (r.request().method() === "PUT") {
+      const sent = (r.request().postDataJSON() as { types: string[] }).types;
+      if (sent.includes("risk"))
+        return r.fulfill({ status: 422, json: { code: "invalid" } });
+      types = sent;
+    }
+    return r.fulfill({ json: { plan_pid: PID, limited: true, types } });
+  });
+  await page.goto(`/en-001/plans/${PID}/issue-settings`);
+  await settle(page);
+  const offered = page.getByRole("region", {
+    name: "Issue types on this plan",
+  });
+  await expect(offered.getByTestId("retired-types")).toHaveText(
+    "Retired types still on this plan's list: risk. Saving takes them off.",
+  );
+  await offered.getByRole("checkbox", { name: "Task" }).check();
+  await offered.getByRole("button", { name: "Save types" }).click();
+  await expect(page.getByText("Saved.")).toBeVisible();
+  expect(types).toEqual(["bug", "task"]);
+  await expect(offered.getByTestId("retired-types")).toHaveCount(0);
+  await expect(offered.getByRole("checkbox", { name: "Task" })).toBeChecked();
+});

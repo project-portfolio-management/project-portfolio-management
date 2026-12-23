@@ -25,7 +25,7 @@ teach (DPIA risk 3, `governance/dpia.md`).
 | Copy | Does editing the record correct it? |
 | --- | --- |
 | The record itself | Yes |
-| The search index | Yes, on the same write (rehearsed). The update is best effort: if it fails it is logged and the old entry stays until the next start of the service, or `task search_reindex` |
+| The search index | Yes, on the same write (rehearsed). If the update fails it is logged, and the old entry stays until a later look for changed plans (every `SEARCH_FOLLOW_SECS`, 15 seconds) can write it. Another replica's index follows at its next look |
 | The audit trail's snapshot of each write (`audit_logs`) | **No.** Each row keeps what that write said, sealed by its integrity MAC (rehearsed) |
 | The event published for each write: the outbox (`EVENT_TRANSPORT=outbox`) or the in-memory stream, and `GET /api/plans/events/recent` | **Only by `task outbox_erase`.** A plan's event carries its name, and the outbox keeps it with no end date by design; the task blanks the payloads that hold the text, with an audit row. The in-memory stream forgets at restart |
 | Webhook targets the operator configured | **No.** They received the same event, with the name, and it cannot be recalled (the delivery log holds no body) |
@@ -40,8 +40,9 @@ teach (DPIA risk 3, `governance/dpia.md`).
 
 ## Withdrawing a mistaken entry
 
-1. **Edit the record** to remove the text (any person who may edit it). The record and search are corrected at once; if
-   the service logs that the search index missed a change to that record, restart it or run `task search_reindex`.
+1. **Edit the record** to remove the text (any person who may edit it). The record and search are corrected at once, and the search
+   of another replica within `SEARCH_FOLLOW_SECS` (15 seconds). If the log says "a write to the search index failed", or that the changes of plans "did not reach the search index", search for the
+   old text until it is gone; while it stays, repair what the message names (`operations/runbook.md`, "Search finds nothing or is stale").
 2. **Tell the controller's information governance lead** what was typed, where, and when: it may be a personal data
    breach, and whether to report it is theirs to decide, not the service's.
 3. **Find the other copies** from the table: the audit trail of that record (`GET /api/plans/{pid}/audit` as an

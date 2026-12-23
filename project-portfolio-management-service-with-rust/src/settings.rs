@@ -90,6 +90,11 @@ const SETTINGS: &[Setting] = &[
         max: 10_000,
     },
     Setting {
+        name: "PROJECT_PORTFOLIO_MANAGEMENT_SEARCH_FOLLOW_SECS",
+        min: 0,
+        max: 86_400,
+    },
+    Setting {
         name: "PROJECT_PORTFOLIO_MANAGEMENT_SINKS_TICK_SECS",
         min: 0,
         max: 86_400,

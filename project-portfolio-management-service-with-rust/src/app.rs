@@ -431,10 +431,9 @@ impl App {
         Ok(true)
     }
 
-    /// Record what the search index missed, then flush and tear down the OTLP providers on graceful shutdown, so the
+    /// Flush and tear down the OTLP providers on graceful shutdown, so the
     /// last batch of spans is not lost with the process.
     pub fn on_shutdown() {
-        crate::search::before_stop();
         if let Some(telemetry) = TELEMETRY.get() {
             telemetry.shutdown();
         }
@@ -621,11 +620,12 @@ impl App {
         crate::scheduler::spawn(ctx.clone());
         // Notification sinks: send due deliveries (env-gated; 0 turns it off).
         controllers::sinks::spawn(ctx);
-        // Fill the full-text index if it is empty while records exist or was not completed
+        // Fill the full-text index if it is empty while records exist or was not completed, then follow the changes of plans
         // — the upgrade path for a deployment whose data predates the
         // index, and the recovery path for an index directory that did
-        // not survive a restart and for an interrupted rebuild. A no-op on a normal boot.
-        crate::tasks::search::spawn_reindex_if_incomplete(ctx.clone());
+        // not survive a restart and for an interrupted rebuild. The changes are those of other replicas and those whose
+        // own write to the index failed or was cut off (AU-190).
+        crate::tasks::search::spawn(ctx.clone());
         // Blanket JWT enforcement layer. Added unconditionally; enforcement is on
         // unless explicitly turned off (`PROJECT_PORTFOLIO_MANAGEMENT_REQUIRE_AUTH=false`
         // or a development profile), and the layer is a near-noop then.

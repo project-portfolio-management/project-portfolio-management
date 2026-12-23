@@ -4,8 +4,9 @@
 use axa_test::prelude::*;
 use project_portfolio_management::app::App;
 use project_portfolio_management::models::plans::Model as PlanModel;
+use project_portfolio_management::search::SearchEngine;
 use project_portfolio_management::streaming::{create_and_emit, delete_and_emit};
-use project_portfolio_management::tasks::search::{reindex, reindex_if_incomplete};
+use project_portfolio_management::tasks::search::{Follower, reindex, reindex_if_incomplete};
 use project_portfolio_management_matcher::Plan;
 use serial_test::serial;
 
@@ -117,10 +118,10 @@ async fn an_interrupted_rebuild_is_finished_at_the_next_start() {
             "a finished one is left alone"
         );
         // An index from before completeness was recorded is filled once, and keeps what it holds meanwhile.
-        engine.set_complete(false).unwrap();
+        engine.set_complete(None).unwrap();
         let report = reindex_if_incomplete(&ctx).await.unwrap().unwrap();
         assert_eq!((report.indexed, docs()), (20, 20));
-        assert!(engine.is_complete());
+        assert!(engine.complete_through().is_some());
     })
     .await;
 }
@@ -266,7 +267,7 @@ async fn a_plan_deleted_during_a_rebuild_does_not_hide_another() {
                 .unwrap();
             rebuild.await.unwrap();
         }
-        assert!(engine.is_complete());
+        assert!(engine.complete_through().is_some());
         assert_eq!(
             engine.candidates(&Plan::new("Bougainvillea"), 10).unwrap(),
             [second.pid.to_string()]
@@ -275,126 +276,374 @@ async fn a_plan_deleted_during_a_rebuild_does_not_hide_another() {
     .await;
 }
 
-/// AU-137: an index that missed a write does not stay marked complete, so the next start fills it; nor does a rebuild that
-/// was under way mark it.
+/// Another index, as another replica has.
+fn another_index(name: &str) -> &'static SearchEngine {
+    let dir = std::env::temp_dir().join(format!("ppm-replica-{name}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    Box::leak(Box::new(SearchEngine::new(&dir).unwrap()))
+}
+
+/// The plans that an index finds by a name.
+fn found(engine: &SearchEngine, name: &str) -> Vec<String> {
+    engine.candidates(&Plan::new(name), 10).unwrap()
+}
+
+/// AU-190: what is saved, renamed and deleted through one replica reaches the index of another.
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (DB_URL); run with: cargo test -- --ignored"]
+async fn a_replica_finds_the_plans_that_another_saved() {
+    super::isolate_search_index();
+    request::<App, _, _>(|_request, ctx| async move {
+        let replica = another_index("follows");
+        let mut follower = Follower::start(&ctx, replica).await.unwrap();
+        let plan = create_and_emit(&ctx, &Plan::new("Foxglove"), None)
+            .await
+            .unwrap();
+        assert!(found(replica, "Foxglove").is_empty(), "not by itself");
+        follower.look(&ctx).await.unwrap();
+        assert_eq!(found(replica, "Foxglove"), [plan.pid.to_string()]);
+        assert_eq!(follower.look(&ctx).await.unwrap(), 0, "nothing changed");
+
+        sqlx::query("UPDATE plans SET name = 'Larkspur', data = jsonb_set(data, '{name}', '\"Larkspur\"') WHERE pid = $1")
+            .bind(plan.pid)
+            .execute(project_portfolio_management::db::pool(&ctx))
+            .await
+            .unwrap();
+        follower.look(&ctx).await.unwrap();
+        assert_eq!(found(replica, "Larkspur"), [plan.pid.to_string()]);
+        assert!(found(replica, "Foxglove").is_empty());
+
+        delete_and_emit(&ctx, plan, None).await.unwrap();
+        follower.look(&ctx).await.unwrap();
+        assert!(found(replica, "Larkspur").is_empty());
+        assert_eq!(
+            replica.complete_through(),
+            None,
+            "it was never filled, so the next start does that"
+        );
+
+        // More than one page, all of one transaction.
+        let mut txn = project_portfolio_management::db::begin(&ctx).await.unwrap();
+        for n in 0..501 {
+            PlanModel::create(&mut txn, &Plan::new(format!("Together {n}")))
+                .await
+                .unwrap();
+        }
+        txn.commit().await.unwrap();
+        follower.look(&ctx).await.unwrap();
+        assert_eq!(replica.stats().unwrap().num_docs, 501);
+    })
+    .await;
+}
+
+/// AU-190: the running service looks by itself, and fills an index that is not complete, as after a fill at its start failed.
 #[tokio::test]
 #[ignore = "requires PostgreSQL (DB_URL); run with: cargo test -- --ignored"]
-async fn an_index_that_missed_a_write_is_filled_at_the_next_start() {
+async fn the_running_service_finds_a_plan_that_another_replica_saved() {
+    axa_test::own_process!();
+    super::isolate_search_index();
+    // SAFETY: `own_process!` runs this test alone in its process.
+    unsafe {
+        std::env::set_var("PROJECT_PORTFOLIO_MANAGEMENT_SEARCH_FOLLOW_SECS", "1");
+        std::env::set_var("PROJECT_PORTFOLIO_MANAGEMENT_SEARCH_BOOT_REINDEX", "1");
+    }
+    request::<App, _, _>(|_request, ctx| async move {
+        // As another replica does: the row, and nothing written to this one's index.
+        let mut txn = project_portfolio_management::db::begin(&ctx).await.unwrap();
+        let plan = PlanModel::create(&mut txn, &Plan::new("Honeysuckle"))
+            .await
+            .unwrap();
+        txn.commit().await.unwrap();
+        let engine = project_portfolio_management::search::engine().unwrap();
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(30);
+        let until_found = async |name| {
+            while found(engine, name) != [plan.pid.to_string()] {
+                assert!(std::time::Instant::now() < deadline, "{name} is not found");
+                tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+            }
+        };
+        until_found("Honeysuckle").await;
+        // The first fill can still be under way, and says that the index is complete when it ends.
+        while engine.complete_through().is_none() {
+            assert!(std::time::Instant::now() < deadline, "it is not filled");
+            tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+        }
+
+        // A change without a number, as of a plan from before the number was kept: only a fill finds it.
+        for statement in [
+            "ALTER TABLE plans DISABLE TRIGGER plans_changed_in",
+            "UPDATE plans SET name = 'Woodbine', data = jsonb_set(data, '{name}', '\"Woodbine\"'), changed_in = NULL",
+            "ALTER TABLE plans ENABLE TRIGGER plans_changed_in",
+        ] {
+            sqlx::query(statement)
+                .execute(project_portfolio_management::db::pool(&ctx))
+                .await
+                .unwrap();
+        }
+        engine.set_complete(None).unwrap();
+        until_found("Woodbine").await;
+    })
+    .await;
+}
+
+/// AU-190: a transaction that began before a look and commits after a later one is not passed over.
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (DB_URL); run with: cargo test -- --ignored"]
+async fn a_plan_whose_transaction_ends_late_is_not_passed_over() {
+    super::isolate_search_index();
+    request::<App, _, _>(|_request, ctx| async move {
+        use sqlx::Connection;
+        let replica = another_index("late");
+        create_and_emit(&ctx, &Plan::new("Snapdragon"), None)
+            .await
+            .unwrap();
+        let mut follower = Follower::start(&ctx, replica).await.unwrap();
+        let mut other = sqlx::PgConnection::connect(&std::env::var("DB_URL").expect("DB_URL"))
+            .await
+            .unwrap();
+        let mut late = other.begin().await.unwrap();
+        sqlx::query("UPDATE plans SET name = 'Periwinkle', data = jsonb_set(data, '{name}', '\"Periwinkle\"') WHERE name = 'Snapdragon'")
+            .execute(&mut *late)
+            .await
+            .unwrap();
+        create_and_emit(&ctx, &Plan::new("Celandine"), None)
+            .await
+            .unwrap();
+        follower.look(&ctx).await.unwrap();
+        assert_eq!(found(replica, "Celandine").len(), 1);
+        assert!(found(replica, "Periwinkle").is_empty());
+        assert_eq!(
+            follower.look(&ctx).await.unwrap(),
+            0,
+            "what was read is not written again while the other is open"
+        );
+        late.commit().await.unwrap();
+        follower.look(&ctx).await.unwrap();
+        assert_eq!(found(replica, "Periwinkle").len(), 1);
+    })
+    .await;
+}
+
+/// A change whose own write to the index failed is written at the next look, also by a process that starts again, and the
+/// index does not say before that it has it. `fault` keeps every write from ending, or with `false` lets them again.
+async fn what_a_fault_kept_out_is_written_after_it(ctx: &axa::AppContext, fault: impl Fn(bool)) {
+    let engine = project_portfolio_management::search::engine().unwrap();
+    let gone = create_and_emit(ctx, &Plan::new("Delphinium"), None)
+        .await
+        .unwrap();
+    create_and_emit(ctx, &Plan::new("Wisteria"), None)
+        .await
+        .unwrap();
+    reindex(ctx, 500).await.unwrap();
+    let through = engine.complete_through().unwrap();
+    let mut follower = Follower::start(ctx, engine).await.unwrap();
+    fault(true);
+    create_and_emit(ctx, &Plan::new("Hydrangea"), None)
+        .await
+        .unwrap();
+    delete_and_emit(ctx, gone, None).await.unwrap();
+    assert!(follower.look(ctx).await.is_err(), "it cannot write either");
+    assert_eq!(
+        engine.complete_through(),
+        Some(through),
+        "and does not say that it has"
+    );
+    fault(false);
+    assert_eq!(
+        reindex_if_incomplete(ctx).await.unwrap(),
+        None,
+        "no need to fill it"
+    );
+    follower.look(ctx).await.unwrap();
+    assert!(found(engine, "Delphinium").is_empty());
+    assert_eq!(found(engine, "Hydrangea").len(), 1);
+    assert_eq!(found(engine, "Wisteria").len(), 1);
+    // And the service's own writes work again.
+    create_and_emit(ctx, &Plan::new("Camellia"), None)
+        .await
+        .unwrap();
+    assert_eq!(found(engine, "Camellia").len(), 1);
+    // As a process that starts again finds it: a copy of what is on the disk.
+    follower.look(ctx).await.unwrap();
+    let copy = another_index("restart");
+    let to = std::path::Path::new(&copy.index_path).with_extension("copy");
+    let _ = std::fs::remove_dir_all(&to);
+    std::fs::create_dir_all(&to).unwrap();
+    for file in std::fs::read_dir(&engine.index_path).unwrap().flatten() {
+        std::fs::copy(file.path(), to.join(file.file_name())).unwrap();
+    }
+    let again = SearchEngine::new(&to).unwrap();
+    assert!(again.complete_through().is_some());
+    for name in ["Hydrangea", "Wisteria", "Camellia"] {
+        assert_eq!(found(&again, name).len(), 1, "{name}");
+    }
+}
+
+/// AU-137, AU-190: the index's list of its parts cannot be replaced, so a write fails at its last step.
+#[tokio::test]
+#[ignore = "requires PostgreSQL (DB_URL); run with: cargo test -- --ignored"]
+async fn a_change_that_did_not_reach_the_index_is_written_at_the_next_look() {
     axa_test::own_process!();
     super::isolate_search_index();
     request::<App, _, _>(|_request, ctx| async move {
         let engine = project_portfolio_management::search::engine().unwrap();
-        create_and_emit(&ctx, &Plan::new("Wisteria"), None)
-            .await
-            .unwrap();
-        let gone = create_and_emit(&ctx, &Plan::new("Delphinium"), None)
-            .await
-            .unwrap();
-        reindex(&ctx, 500).await.unwrap();
-        assert!(engine.is_complete());
-        // The index's list of its parts cannot be replaced, so no write to it can end; the directory can be written.
         let list = std::path::Path::new(&engine.index_path).join("meta.json");
         let aside = std::path::Path::new(&engine.index_path).join("meta.aside");
-        std::fs::rename(&list, &aside).unwrap();
-        std::fs::create_dir_all(list.join("in the way")).unwrap();
-        create_and_emit(&ctx, &Plan::new("Hydrangea"), None)
-            .await
-            .unwrap();
-        delete_and_emit(&ctx, gone.clone(), None).await.unwrap();
-        assert!(!engine.is_complete(), "it has not got every plan");
-        std::fs::remove_dir_all(&list).unwrap();
-        std::fs::rename(&aside, &list).unwrap();
-        // This process still holds the change it could not write; one that starts again finds the entry as it was.
-        engine
-            .index_plan(gone.pid, &Plan::new("Delphinium"))
-            .unwrap();
-
-        let report = reindex_if_incomplete(&ctx)
-            .await
-            .unwrap()
-            .expect("it is filled");
-        assert_eq!(report.indexed, 2);
-        assert!(
-            engine
-                .candidates(&Plan::new("Delphinium"), 10)
-                .unwrap()
-                .is_empty(),
-            "a deleted plan leaves it too"
-        );
-        assert_eq!(
-            engine
-                .candidates(&Plan::new("Hydrangea"), 10)
-                .unwrap()
-                .len(),
-            1
-        );
-        assert!(engine.is_complete());
+        what_a_fault_kept_out_is_written_after_it(&ctx, |yes| {
+            if yes {
+                std::fs::rename(&list, &aside).unwrap();
+                std::fs::create_dir_all(list.join("in the way")).unwrap();
+            } else {
+                std::fs::remove_dir_all(&list).unwrap();
+                std::fs::rename(&aside, &list).unwrap();
+            }
+        })
+        .await;
     })
     .await;
 }
 
-/// Whether the file that says the index is complete is there, as the next start finds it.
-fn marked_complete() -> bool {
-    let engine = project_portfolio_management::search::engine().unwrap();
-    std::path::Path::new(&engine.index_path)
-        .join("complete")
-        .exists()
-}
-
-/// Let the index directory be written, or not.
-fn writable(yes: bool) {
-    use std::os::unix::fs::PermissionsExt;
-    let engine = project_portfolio_management::search::engine().unwrap();
-    let mode = std::fs::Permissions::from_mode(if yes { 0o755 } else { 0o555 });
-    std::fs::set_permissions(&engine.index_path, mode).unwrap();
-}
-
-/// AU-137: when the index directory cannot be written, a write to the index fails and the file `complete` cannot be removed.
-/// The next write that finds the directory writable removes it, though it works itself.
+/// AU-190: no file can be made in the directory, as with a full disk, so a write fails in a worker of the index writer. That
+/// writer would take later writes, drop them and say that they are done.
 #[tokio::test]
 #[ignore = "requires PostgreSQL (DB_URL); run with: cargo test -- --ignored"]
-async fn an_index_that_could_not_be_marked_is_marked_at_a_later_write() {
+async fn a_change_that_met_a_directory_that_cannot_be_written_is_written_at_the_next_look() {
     axa_test::own_process!();
     super::isolate_search_index();
     request::<App, _, _>(|_request, ctx| async move {
-        create_and_emit(&ctx, &Plan::new("Wisteria"), None)
-            .await
-            .unwrap();
-        reindex(&ctx, 500).await.unwrap();
-        writable(false);
-        create_and_emit(&ctx, &Plan::new("Hydrangea"), None)
-            .await
-            .unwrap();
-        assert!(marked_complete(), "it cannot be removed");
-        writable(true);
-        create_and_emit(&ctx, &Plan::new("Camellia"), None)
-            .await
-            .unwrap();
-        assert!(!marked_complete(), "it has not got every plan");
+        use std::os::unix::fs::PermissionsExt;
+        let engine = project_portfolio_management::search::engine().unwrap();
+        what_a_fault_kept_out_is_written_after_it(&ctx, |yes| {
+            let mode = std::fs::Permissions::from_mode(if yes { 0o555 } else { 0o755 });
+            std::fs::set_permissions(&engine.index_path, mode).unwrap();
+        })
+        .await;
     })
     .await;
 }
 
-/// AU-137: nor does a clean stop leave the file, when the directory can be written by then.
+/// AU-190: a request that writes its text to the index after a look has written a later one, saved through another replica,
+/// does not leave the older one there.
 #[tokio::test]
+#[serial]
 #[ignore = "requires PostgreSQL (DB_URL); run with: cargo test -- --ignored"]
-async fn an_index_that_could_not_be_marked_is_marked_at_a_clean_stop() {
-    axa_test::own_process!();
+async fn an_older_text_written_late_is_replaced_at_the_next_look() {
     super::isolate_search_index();
     request::<App, _, _>(|_request, ctx| async move {
-        create_and_emit(&ctx, &Plan::new("Wisteria"), None)
+        let engine = project_portfolio_management::search::engine().unwrap();
+        let mut follower = Follower::start(&ctx, engine).await.unwrap();
+        let old = Plan::new("Hollyhock");
+        let plan = create_and_emit(&ctx, &old, None).await.unwrap();
+        sqlx::query("UPDATE plans SET name = 'Gladiolus', data = jsonb_set(data, '{name}', '\"Gladiolus\"') WHERE pid = $1")
+            .bind(plan.pid)
+            .execute(project_portfolio_management::db::pool(&ctx))
+            .await
+            .unwrap();
+        follower.look(&ctx).await.unwrap();
+        assert_eq!(found(engine, "Gladiolus").len(), 1);
+        engine.write_own(plan.pid, Some(&old)).unwrap();
+        assert!(found(engine, "Gladiolus").is_empty(), "the older text");
+        follower.look(&ctx).await.unwrap();
+        assert_eq!(found(engine, "Gladiolus").len(), 1);
+        assert!(found(engine, "Hollyhock").is_empty());
+        assert_eq!(follower.look(&ctx).await.unwrap(), 0, "once is enough");
+        engine.remember_own_writes(false);
+    })
+    .await;
+}
+
+/// AU-190: a look ends while plans go on being changed, so that the index says how far it is.
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (DB_URL); run with: cargo test -- --ignored"]
+async fn a_look_ends_while_plans_are_being_changed() {
+    super::isolate_search_index();
+    request::<App, _, _>(|_request, ctx| async move {
+        use sqlx::Connection;
+        let amaryllis = Plan::new("Amaryllis");
+        let plan = create_and_emit(&ctx, &amaryllis, None).await.unwrap();
+        let replica = another_index("busy");
+        let mut follower = Follower::start(&ctx, replica).await.unwrap();
+        // So that the look reads the plan, whatever number it has by then.
+        replica.write_own(plan.pid, Some(&amaryllis)).unwrap();
+        let mut other = sqlx::PgConnection::connect(&std::env::var("DB_URL").expect("DB_URL"))
+            .await
+            .unwrap();
+        let (changing, begun) = tokio::sync::oneshot::channel();
+        let writer = tokio::spawn(async move {
+            let mut changing = Some(changing);
+            loop {
+                sqlx::query(
+                    "UPDATE plans SET data = jsonb_set(data, '{code}', to_jsonb(random()::text))",
+                )
+                .execute(&mut other)
+                .await
+                .unwrap();
+                if let Some(changing) = changing.take() {
+                    changing.send(()).unwrap();
+                }
+            }
+        });
+        begun.await.unwrap();
+        let ended =
+            tokio::time::timeout(std::time::Duration::from_secs(15), follower.look(&ctx)).await;
+        writer.abort();
+        ended.expect("it ends").unwrap();
+    })
+    .await;
+}
+
+/// AU-190: an index that is ahead of the database belongs to another one, and one from before the number says nothing: both
+/// are filled. A plan with a number that this server has not handed out yet, as a backup of another brings, is not read at
+/// each look.
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (DB_URL); run with: cargo test -- --ignored"]
+async fn an_index_of_another_database_is_filled() {
+    super::isolate_search_index();
+    request::<App, _, _>(|_request, ctx| async move {
+        let engine = project_portfolio_management::search::engine().unwrap();
+        create_and_emit(&ctx, &Plan::new("Edelweiss"), None)
             .await
             .unwrap();
         reindex(&ctx, 500).await.unwrap();
-        App::on_shutdown();
-        assert!(marked_complete(), "it has every plan");
-        writable(false);
-        create_and_emit(&ctx, &Plan::new("Hydrangea"), None)
+        assert_eq!(reindex_if_incomplete(&ctx).await.unwrap(), None);
+        engine.set_complete(Some(i64::MAX)).unwrap();
+        assert!(reindex_if_incomplete(&ctx).await.unwrap().is_some());
+        std::fs::write(
+            std::path::Path::new(&engine.index_path).join("complete"),
+            "",
+        )
+        .unwrap();
+        assert!(reindex_if_incomplete(&ctx).await.unwrap().is_some());
+
+        // The same while the service runs: a server that took over with an older copy of the database.
+        engine.set_complete(Some(i64::MAX)).unwrap();
+        let mut follower = Follower::start(&ctx, engine).await.unwrap();
+        follower.look(&ctx).await.unwrap();
+        assert_eq!(engine.complete_through(), None, "it is to be filled");
+        assert!(reindex_if_incomplete(&ctx).await.unwrap().is_some());
+
+        let mut follower = Follower::start(&ctx, engine).await.unwrap();
+        follower.look(&ctx).await.unwrap();
+        for statement in [
+            "ALTER TABLE plans DISABLE TRIGGER plans_changed_in",
+            "UPDATE plans SET changed_in = '9000000000000'",
+            "ALTER TABLE plans ENABLE TRIGGER plans_changed_in",
+        ] {
+            sqlx::query(statement)
+                .execute(project_portfolio_management::db::pool(&ctx))
+                .await
+                .unwrap();
+        }
+        assert_eq!(follower.look(&ctx).await.unwrap(), 0);
+        sqlx::query("UPDATE plans SET active = active")
+            .execute(project_portfolio_management::db::pool(&ctx))
             .await
             .unwrap();
-        writable(true);
-        App::on_shutdown();
-        assert!(!marked_complete(), "it has not got every plan");
+        assert!(follower.look(&ctx).await.unwrap() >= 1);
     })
     .await;
 }
@@ -445,7 +694,7 @@ async fn a_rebuild_ends_while_plans_are_created() {
         };
         assert_eq!(report.indexed, 3);
         assert!(created >= 2, "{created}");
-        assert!(engine.is_complete());
+        assert!(engine.complete_through().is_some());
     })
     .await;
 }

@@ -40,8 +40,9 @@ const SLEEPS: &[(&str, usize, &str)] = &[
     ),
     (
         "requests/search_reindex.rs",
-        1,
-        "poll (re-reads pg_stat_activity until the page has been read, AU-137; at most 30 seconds)",
+        3,
+        "poll (re-reads pg_stat_activity until the page has been read, AU-137; searches until the plan is found, and until the index is filled, AU-190; \
+         each at most 30 seconds)",
     ),
     (
         "requests/scheduled_jobs.rs",

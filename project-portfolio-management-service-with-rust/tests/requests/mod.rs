@@ -122,6 +122,7 @@ pub(crate) fn isolate_search_index() {
         unsafe {
             std::env::set_var("PROJECT_PORTFOLIO_MANAGEMENT_SEARCH_INDEX_PATH", &dir);
             std::env::set_var("PROJECT_PORTFOLIO_MANAGEMENT_SEARCH_BOOT_REINDEX", "0");
+            std::env::set_var("PROJECT_PORTFOLIO_MANAGEMENT_SEARCH_FOLLOW_SECS", "0");
         }
     });
 }

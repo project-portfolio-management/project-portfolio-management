@@ -2168,19 +2168,23 @@ and its English `detail`; each fact a screen must show is a field, not only Engl
   `tests/requests/unfinished_work.rs`, `tests/pack_rhythm.rs` (`a_late_draft_is_kept_whatever_the_last_attempt_said`), `scheduled_jobs::tests`.
 - **A scheduled pack is never issued without its review.** Its origin is stored with it, and the database refuses the issue as
   the route does (`director_packs_reviewed_first`, migration `20261223000134`; AU-138). Test: as above.
-- **The search index says when it is complete.** The file `complete` in the index directory is written at the end of a rebuild and
-  removed at its beginning. A start fills the index when the file is missing or the index is empty while plans exist, without
-  clearing it first, so an interrupted rebuild is finished and an index from before the file is filled once; a deleted plan is
+- **The search index says when it is complete, and up to where.** The file `complete` in the index directory is written at the end of a
+  rebuild and removed at its beginning, and holds the number of the database transaction before which the index has every change. A
+  start fills the index when the file is missing or holds no number, when that number is ahead of the database (it is another database), or when
+  the index is empty while plans exist. It does not clear it first, so an interrupted rebuild is finished; a deleted plan is
   taken out. While it is filled, a plan changed meanwhile is read again, and one created after the fill began is left to its own
   write, so a fill ends however many plans are being created. Plans are read by id, a page after the last id of the
-  page before, and each page is one commit on the blocking pool, so the service answers and ordinary writes go on. A write to
-  the index that fails removes the file, and a rebuild under way then does not write it. When the file cannot be removed, as when the
-  directory cannot be written, that is tried again at every later write and at a clean stop; if it fails until the process ends, the
-  file stays, the log says so, and a person removes it. A process that stops between a plan's
-  commit in the database and its write to the index leaves the file, so that one change stays missing: the runbook says what to
-  do after a crash. The file speaks for one instance: a plan saved through another replica reaches this index only when it is
-  filled again, so several replicas do not find the same plans (`operations/deployment.md`). The `search_reindex` task clears it first and needs the service stopped, as
-  the service holds the index (AU-137). Tests: `tests/requests/search_reindex.rs`.
+  page before, and each page is one commit on the blocking pool, so the service answers and ordinary writes go on. The `search_reindex`
+  task clears it first and needs the service stopped, as the service holds the index (AU-137). Tests: `tests/requests/search_reindex.rs`.
+- **The search index follows every change of a plan, whoever made it.** A trigger gives each plan the number of the transaction that last
+  wrote it (`plans.changed_in`, migration `20261223000146`). A start, and then every `SEARCH_FOLLOW_SECS` seconds a look, writes to the index each plan
+  changed since the look before: one saved, changed or deleted through another replica, and one whose own write to this index failed or
+  was cut off by a crash. A look begins at the oldest transaction that was still under way at the look before, so one that commits late is not passed over; after an
+  error the next begins at the same place. It ends with the changes made before it began, so that it ends however many are being made. A plan that a request of this replica wrote is read once more,
+  as its text can be older than what a look had written meanwhile. A write that failed is never taken for done: the index writer that met the error is let go with all it had not committed, every caller
+  whose write went with it gets an error, and the next write opens another. An index that is not complete is filled at a look too, if the fill at the start failed; one that turns out to be ahead of the database while the service runs is marked not complete and filled. So a replica finds a plan that another saved at most that many seconds, and the time of the look, after it was
+  saved; a transaction left open delays only its own changes. A stop before that look can leave the older text until the plan changes again or the index is filled. With `SEARCH_FOLLOW_SECS=0` only a start catches up, and with `SEARCH_BOOT_REINDEX` off too, nothing does. The number means nothing
+  on another server, so a restore still clears the index (AU-190). Tests: as above.
 - **The audit trail is read through an index, and counted where it is.** `audit_logs` has an index by record and one by action and
   time. `GET /api/auditor/findings` counts the rows with no actor in the database and reads only the decisions its rules compare,
   without their snapshots. What a caller may not see is left out by the same rule as elsewhere (`HiddenScope::audit_visible` in the
@@ -2242,6 +2246,7 @@ replaced by the default, the nearest bound or "off". `0` where the range starts 
 | `REPORT_TTL_DAYS`, `STALL_DAYS` | 1 to 3 650 | 30, the reader's default |
 | `MAX_SCHEDULE_BASELINES` | 1 to 10 000 | the reader's default |
 | `SINKS_TICK_SECS` | 0 to 86 400 | 5 |
+| `SEARCH_FOLLOW_SECS` | 0 to 86 400 | 15 |
 | `EXCEPTION_WINDOW_HOURS` | 1 to 720 | the reader's default |
 | `SNAPSHOT_HOURS` | 0 to 8 760 | 0 (off) |
 | `SCHEDULER_MINUTES` | 0 to 525 600 | off |

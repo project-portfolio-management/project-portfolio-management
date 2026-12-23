@@ -9,6 +9,21 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Fixed — the search index of a replica follows the other replicas (AU-190) (2026-12-23)
+
+- Each replica has its own search index and wrote to it only the plans saved through itself. **A plan saved through another was not found by its search, nor by its check for duplicates, until the index was filled again.**
+  Now each looks every 15 seconds (`PROJECT_PORTFOLIO_MANAGEMENT_SEARCH_FOLLOW_SECS`, `0` turns it off) for the plans that changed, deleted ones too, and writes them.
+- A single instance gains as well: a change whose own write to the index failed (a full disk), or was cut off by a crash, is written at the next look or the next start. For this a failed index writer is replaced: Tantivy's goes on
+  after an I/O error by taking documents, dropping them and saying that they are committed. **Before this, search missed every later plan too, until a restart.** So the marking of an index that missed a write
+  (AU-137, below, in no release) is gone, and nobody has to remove the file `complete` by hand after a crash.
+- **Changed:** migration `20261223000146` gives each plan the number of the transaction that last wrote it (a trigger), with an index. Nobody can read or write plans while it runs (0.06 s for 40,000 plans). Writes to plans
+  cost a little more: on a laptop, one run each, 20,000 inserted in 387 ms instead of 194, 40,000 updated in 707 and 825 instead of 480 and 596. The first start fills the index once more.
+- The number is used and not `plans.updated_at`, which no statement changes: it is the time of creation. No route shows that column; it is left as it is.
+- Tests: two indexes on one database; a transaction that commits late; a failed write, at its last step and in a directory that cannot be written; an older text written late; a look while plans change; an index of another
+  database; the running service. Each rule was broken in turn and a test failed. Tried by hand: two running services, one stopped and started again; and a small disk that was filled and freed under a running
+  service. Not done: a plan is found up to 15 seconds late. Not tested: a failover; more than two services.
+- Found by its two reviewers before it was merged: the writer that drops documents, which the first version of this took for success; an older text written late; a look that did not end under steady writes; a fill that failed and was not repeated; and, in the second reading, a commit that could not be made again because the failed one had left a file.
+
 ### Fixed — a change of the "today" zone gives a failed scheduled action no more tries (AU-138) (2026-12-23)
 
 - The count of tries is kept under the action's day, which since earlier today was the day in the deployment's zone: changing that setting between two tries began the count again. It is

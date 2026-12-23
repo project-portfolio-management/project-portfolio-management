@@ -862,6 +862,12 @@ const CUTS: &[(&str, &str, usize, Says)] = &[
         Says::NotCut("one page of a loop that reads every plan there was at its start"),
     ),
     (
+        "tasks/search.rs",
+        "look",
+        1,
+        Says::NotCut("one page of a loop that reads every plan changed since the last look"),
+    ),
+    (
         "tba/cumulative.rs",
         "cumulative_flow",
         1,

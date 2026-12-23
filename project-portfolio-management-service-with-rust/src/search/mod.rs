@@ -31,6 +31,7 @@
 //! would silently reintroduce the per-kind collection boundary the
 //! service's data model removed. See `AGENTS.md` golden rule 5.
 
+use std::collections::HashSet;
 use std::path::Path;
 use std::sync::{Mutex, OnceLock};
 
@@ -70,8 +71,9 @@ pub const DEFAULT_INDEX_PATH: &str = "data/search-index";
 /// still matches while unrelated short names do not.
 const FUZZY_DISTANCE: u8 = 2;
 
-/// The file in the index directory that says the index holds every plan. It is absent while a rebuild runs, after one that
-/// was interrupted, and in an index built before it was written; the next start then fills the index (AU-137).
+/// The file in the index directory that says the index holds every plan, and up to which database transaction it holds the
+/// changes (AU-190). It is absent while a rebuild runs and after one that was interrupted, and holds no number in an index
+/// from before the number was written; the next start then fills the index (AU-137).
 pub const COMPLETE_FILE: &str = "complete";
 
 /// Writer heap budget, in megabytes. Writes here are single-record, so
@@ -124,23 +126,6 @@ pub enum SearchMode {
     Phonetic,
 }
 
-/// The writes an index is known to have missed.
-#[derive(Debug, Default)]
-struct Missed {
-    /// How many.
-    count: u64,
-    /// The file that says the index is complete is still to be removed, because that failed.
-    unrecorded: bool,
-}
-
-/// Before the process ends: try once more to record that the index missed a write, if that failed until now. An index
-/// that was never opened is left alone.
-pub fn before_stop() {
-    if let Some(Some(engine)) = ENGINE.get() {
-        engine.record_missed();
-    }
-}
-
 /// High-level search facade over a [`PlanIndex`].
 pub struct SearchEngine {
     /// The underlying Tantivy index wrapper.
@@ -156,13 +141,13 @@ pub struct SearchEngine {
     /// exclusive writer lock each time, so two concurrent writes could
     /// collide on it; one owner cannot.
     writer: Mutex<PendingWriter>,
-    /// How many writes (as counted by [`PendingWriter::added`]) are committed and visible to the
+    /// The last write that is committed and visible to the
     /// reader. Held while committing, so writers that arrive during a commit wait here and find
     /// their write already covered by it (group commit, CQ-10).
-    committed: Mutex<u64>,
-    /// The writes the index is known to have missed since it was opened. Held while the index is marked complete or
-    /// not, so that a rebuild does not mark one that missed a write meanwhile.
-    missed: Mutex<Missed>,
+    committed: Mutex<Written>,
+    /// The plans that requests of this process wrote, for the next look for changes to write again ([`Self::write_own`]);
+    /// `None` while nothing looks.
+    own_writes: Mutex<Option<HashSet<Uuid>>>,
     /// Filesystem path the index lives at (diagnostics / reopen).
     pub index_path: String,
 }
@@ -170,10 +155,66 @@ pub struct SearchEngine {
 /// The writer and a count of the writes made through it, so a commit can say which writes it
 /// covers.
 struct PendingWriter {
-    /// The index writer; guarded by its owner's lock.
-    writer: IndexWriter,
+    /// The index writer; guarded by its owner's lock. `None` after one failed, until the next write opens another.
+    writer: Option<IndexWriter>,
+    /// How many writers failed before this one.
+    generation: u64,
     /// Running count of writes made through this writer; a write is durable once the committed count reaches its value.
     added: u64,
+}
+
+/// One write to the index: the writer that took it, and its number.
+#[derive(Clone, Copy, Default)]
+struct Written {
+    /// [`PendingWriter::generation`] at the write.
+    generation: u64,
+    /// [`PendingWriter::added`] after the write.
+    number: u64,
+}
+
+impl PendingWriter {
+    /// Write with the index writer, opened if there is none.
+    ///
+    /// A writer that failed is let go, with all it had not committed. Tantivy's goes on after a worker of it met an I/O
+    /// error (a full disk), but without that worker: it takes documents, drops them and says that it committed them. Nor
+    /// is its `rollback` used, which panics at the second call if the first could not open the index.
+    fn write<T>(
+        &mut self,
+        index: &PlanIndex,
+        write: impl FnOnce(&mut IndexWriter) -> tantivy::Result<T>,
+    ) -> Result<T> {
+        let writer = match self.writer {
+            Some(ref mut writer) => writer,
+            None => self.writer.insert(open_writer(index)?),
+        };
+        write(writer).map_err(|error| {
+            self.writer = None;
+            self.generation += 1;
+            tantivy_err(error)
+        })
+    }
+
+    /// Count a write that was made.
+    fn count(&mut self) -> Written {
+        self.added += 1;
+        Written {
+            generation: self.generation,
+            number: self.added,
+        }
+    }
+}
+
+/// Open the index writer, and take out what a commit that failed left behind: Tantivy does that only after a commit that
+/// works, and one that makes the same writes again wants the same file names, which it finds taken.
+fn open_writer(index: &PlanIndex) -> Result<IndexWriter> {
+    let writer = index.writer(WRITER_HEAP_MB)?;
+    writer.garbage_collect_files().wait().map_err(tantivy_err)?;
+    Ok(writer)
+}
+
+/// The error of a write that another caller's failed commit took with it.
+fn lost() -> Error {
+    err("the write was lost with a commit that failed")
 }
 
 impl SearchEngine {
@@ -201,14 +242,15 @@ impl SearchEngine {
         let index = PlanIndex::create_or_open(p)?;
         // One writer for the process (see the field's docs).
         let writer = Mutex::new(PendingWriter {
-            writer: index.writer(WRITER_HEAP_MB)?,
+            writer: Some(open_writer(&index)?),
+            generation: 0,
             added: 0,
         });
         Ok(Self {
             index,
             writer,
-            committed: Mutex::new(0),
-            missed: Mutex::default(),
+            committed: Mutex::default(),
+            own_writes: Mutex::default(),
             index_path: p.to_string_lossy().into_owned(),
         })
     }
@@ -238,17 +280,19 @@ impl SearchEngine {
         plans: impl IntoIterator<Item = (Uuid, Option<&'a Plan>)>,
     ) -> Result<()> {
         let s = self.index.schema();
-        let mut last = None;
+        let mut last: Option<Written> = None;
         for (pid, plan) in plans {
             let mut pending = self.writer();
-            let writer = &mut pending.writer;
-            let pid_str = pid.to_string();
-            // Replace-in-place: same batch, so a crash between the two
-            // cannot leave the record indexed twice.
-            writer.delete_term(Term::from_field_text(s.pid, &pid_str));
-            if let Some(plan) = plan {
-                writer
-                    .add_document(doc!(
+            if last.is_some_and(|last| last.generation != pending.generation) {
+                return Err(lost());
+            }
+            pending.write(&self.index, |writer| {
+                let pid_str = pid.to_string();
+                // Replace-in-place: same batch, so a crash between the two
+                // cannot leave the record indexed twice.
+                writer.delete_term(Term::from_field_text(s.pid, &pid_str));
+                if let Some(plan) = plan {
+                    writer.add_document(doc!(
                         s.pid => pid_str,
                         s.name => plan.name.clone(),
                         s.alternate_names => plan.alternate_names.join(" "),
@@ -268,30 +312,37 @@ impl SearchEngine {
                             .as_ref()
                             .map_or_default(|t| format!("{t:?}").to_lowercase()),
                         s.active => "true",
-                    ))
-                    .map_err(tantivy_err)?;
-            }
-            pending.added += 1;
-            last = Some(pending.added);
+                    ))?;
+                }
+                Ok(())
+            })?;
+            last = Some(pending.count());
         }
         last.map_or(Ok(()), |last| self.commit_through(last))
     }
 
-    /// Make every write up to number `mine` durable and visible to search, committing only if
+    /// Make every write up to `mine` durable and visible to search, committing only if
     /// no other caller's commit has already covered it. Concurrent writers add their documents
     /// one after another (quickly) and then share one commit (an fsync), instead of each paying
-    /// for its own. A caller still returns only once its own write is searchable.
-    fn commit_through(&self, mine: u64) -> Result<()> {
+    /// for its own. A caller still returns only once its own write is searchable, and with an error when a commit that failed
+    /// took it away, whoever made that commit.
+    fn commit_through(&self, mine: Written) -> Result<()> {
         let mut committed = self
             .committed
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
-        if *committed >= mine {
+        if committed.generation == mine.generation && committed.number >= mine.number {
             return Ok(());
         }
         let mut pending = self.writer();
-        let upto = pending.added;
-        pending.writer.commit().map_err(tantivy_err)?;
+        if pending.generation != mine.generation {
+            return Err(lost());
+        }
+        let upto = Written {
+            generation: pending.generation,
+            number: pending.added,
+        };
+        pending.write(&self.index, IndexWriter::commit)?;
         drop(pending);
         self.index.reload()?;
         *committed = upto;
@@ -309,6 +360,46 @@ impl SearchEngine {
         self.write_plans([(pid, None)])
     }
 
+    /// Write a plan that a request of this process saved, or take it out with `None`.
+    ///
+    /// Between the request's commit and this, a later change of the plan by another replica may have been written already, and
+    /// this puts the older text over it. So the next look for changes reads the plan again ([`Self::take_own_writes`]).
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::write_plans`].
+    pub fn write_own(&self, pid: Uuid, plan: Option<&Plan>) -> Result<()> {
+        let done = self.write_plans([(pid, plan)]);
+        if let Some(own) = self.own_writes().as_mut() {
+            own.insert(pid);
+        }
+        done
+    }
+
+    /// Remember from now on which plans [`Self::write_own`] wrote, or no more. Only while something takes them, or they
+    /// would only become more.
+    pub fn remember_own_writes(&self, yes: bool) {
+        let mut own = self.own_writes();
+        if yes {
+            own.get_or_insert_default();
+        } else {
+            *own = None;
+        }
+    }
+
+    /// The plans that [`Self::write_own`] wrote since the last call.
+    #[must_use]
+    pub fn take_own_writes(&self) -> HashSet<Uuid> {
+        self.own_writes().as_mut().map_or_default(std::mem::take)
+    }
+
+    /// The remembered writes; a set poisoned by a panic is still a set.
+    fn own_writes(&self) -> std::sync::MutexGuard<'_, Option<HashSet<Uuid>>> {
+        self.own_writes
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+    }
+
     /// Drop every document. Used by the rebuild task before replaying
     /// the database, so a record deleted while the index was offline
     /// does not survive the rebuild.
@@ -318,29 +409,38 @@ impl SearchEngine {
     /// When the delete-all commit fails.
     pub fn clear(&self) -> Result<()> {
         let mut pending = self.writer();
-        pending.writer.delete_all_documents().map_err(tantivy_err)?;
-        pending.added += 1;
-        let mine = pending.added;
+        pending.write(&self.index, |writer| writer.delete_all_documents())?;
+        let mine = pending.count();
         drop(pending);
         self.commit_through(mine)
     }
 
-    /// Whether the index is known to hold every plan ([`COMPLETE_FILE`]). A file that could not be removed after a missed
-    /// write does not count.
+    /// The database transaction before which the index holds every change of a plan ([`COMPLETE_FILE`]); `None` when it may
+    /// not hold every plan.
     #[must_use]
-    pub fn is_complete(&self) -> bool {
-        !self.missed_guard().unrecorded && Path::new(&self.index_path).join(COMPLETE_FILE).exists()
+    pub fn complete_through(&self) -> Option<i64> {
+        std::fs::read_to_string(Path::new(&self.index_path).join(COMPLETE_FILE))
+            .ok()
+            .and_then(|text| text.trim().parse().ok())
     }
 
-    /// Record that the index holds every plan, or that it may not.
+    /// Record that the index holds every change made before the transaction `through`, or with `None` that it may not hold
+    /// every plan. The file is replaced whole, so a stop leaves the old one or the new one.
     ///
     /// # Errors
     ///
     /// When the file cannot be written or removed.
-    pub fn set_complete(&self, complete: bool) -> Result<()> {
+    pub fn set_complete(&self, through: Option<i64>) -> Result<()> {
+        use std::io::Write;
         let path = Path::new(&self.index_path).join(COMPLETE_FILE);
-        let done = if complete {
-            std::fs::File::create(&path).and_then(|file| file.sync_all())
+        let done = if let Some(through) = through {
+            let new = path.with_extension("new");
+            std::fs::File::create(&new)
+                .and_then(|mut file| {
+                    file.write_all(through.to_string().as_bytes())?;
+                    file.sync_all()
+                })
+                .and_then(|()| std::fs::rename(&new, &path))
         } else {
             match std::fs::remove_file(&path) {
                 Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
@@ -348,79 +448,6 @@ impl SearchEngine {
             }
         };
         done.map_err(|e| err(&format!("record completeness: {e}")))
-    }
-
-    /// The writes the index is known to have missed so far; a rebuild reads it first, for [`Self::complete_unless_missed`].
-    #[must_use]
-    pub fn missed(&self) -> u64 {
-        self.missed_guard().count
-    }
-
-    /// Record that a write did not reach the index: it is not complete, so the next start fills it. When the file that says
-    /// it is complete cannot be removed, that is tried again by [`Self::record_missed`]. Logs which it is.
-    pub fn miss(&self) {
-        let mut missed = self.missed_guard();
-        missed.count += 1;
-        match self.set_complete(false) {
-            Ok(()) => {
-                missed.unrecorded = false;
-                tracing::error!(
-                    "the search index missed a change to a plan; the next start fills it"
-                );
-            }
-            Err(error) => {
-                missed.unrecorded = true;
-                tracing::error!(
-                    %error,
-                    "the search index missed a change to a plan, and the file `complete` in its directory could not be \
-                     removed, so the next start would not fill it; this is tried again at the next write and at a clean stop"
-                );
-            }
-        }
-    }
-
-    /// Remove the file that says the index is complete, if [`Self::miss`] could not; otherwise nothing is done.
-    pub fn record_missed(&self) {
-        let mut missed = self.missed_guard();
-        if !missed.unrecorded {
-            return;
-        }
-        match self.set_complete(false) {
-            Ok(()) => {
-                missed.unrecorded = false;
-                tracing::warn!(
-                    "the search index is now marked as not complete; the next start fills it"
-                );
-            }
-            Err(error) => tracing::error!(
-                %error,
-                "the file `complete` in the directory of the search index still cannot be removed; remove it before the \
-                 next start, or run search_reindex"
-            ),
-        }
-    }
-
-    /// Record that the index holds every plan, unless it has missed a write since [`Self::missed`] said `before`; whether
-    /// it was recorded.
-    ///
-    /// # Errors
-    ///
-    /// When the file cannot be written.
-    pub fn complete_unless_missed(&self, before: u64) -> Result<bool> {
-        let mut missed = self.missed_guard();
-        if missed.count != before {
-            return Ok(false);
-        }
-        self.set_complete(true)?;
-        missed.unrecorded = false;
-        Ok(true)
-    }
-
-    /// The missed writes; a count poisoned by a panic is still a count.
-    fn missed_guard(&self) -> std::sync::MutexGuard<'_, Missed> {
-        self.missed
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
     }
 
     /// **Blocking query** for duplicate detection: the candidate set an
@@ -771,6 +798,69 @@ mod tests {
         let pid = Uuid::new_v4();
         engine.index_plan(pid, plan).unwrap();
         pid
+    }
+
+    /// AU-190: when a commit fails, every write that was in it says so, also when a later commit works; and later writes work.
+    #[test]
+    fn a_failed_commit_loses_no_write_in_silence() {
+        use std::os::unix::fs::PermissionsExt;
+        let (engine, dir) = engine_in_temp();
+        let mode = |mode| {
+            std::fs::set_permissions(dir.path(), std::fs::Permissions::from_mode(mode)).unwrap();
+        };
+        let found = |name: &str| engine.candidates(&Plan::new(name), 10).unwrap().len();
+        index(&engine, &Plan::new("Kept"));
+        // Another caller's write, which is not committed yet.
+        let theirs = {
+            let mut pending = engine.writer();
+            pending
+                .write(&engine.index, |writer| {
+                    writer.add_document(doc!(engine.index.schema().name => "theirs"))
+                })
+                .unwrap();
+            pending.count()
+        };
+        mode(0o555);
+        assert!(
+            engine
+                .index_plan(Uuid::new_v4(), &Plan::new("Dropped"))
+                .is_err()
+        );
+        mode(0o755);
+        index(&engine, &Plan::new("Later"));
+        assert!(engine.commit_through(theirs).is_err(), "it is not there");
+        assert_eq!(found("Later"), 1, "the index can be written again");
+        assert_eq!(found("Kept"), 1);
+        assert_eq!(found("Dropped"), 0);
+    }
+
+    /// AU-190: a commit that failed at its last step, the list of the index's parts, can be made again.
+    #[test]
+    fn a_commit_that_failed_at_its_last_step_can_be_made_again() {
+        let (engine, dir) = engine_in_temp();
+        // So many that the one deleted shares its part of the index with others, whichever worker takes it.
+        let plan = Plan::new("Stays");
+        let mut pids: Vec<Uuid> = (0..200).map(|_| Uuid::new_v4()).collect();
+        engine
+            .write_plans(pids.iter().map(|pid| (*pid, Some(&plan))))
+            .unwrap();
+        let goes = pids.pop().unwrap();
+        let (list, aside) = (dir.path().join("meta.json"), dir.path().join("meta.aside"));
+        for _ in 0..2 {
+            // Opened again, as after an error: this one begins to count where the index is, so the same writes have the
+            // same numbers each time.
+            let mut pending = engine.writer();
+            pending.writer = None;
+            pending.writer = Some(open_writer(&engine.index).unwrap());
+            drop(pending);
+            std::fs::rename(&list, &aside).unwrap();
+            std::fs::create_dir_all(list.join("in the way")).unwrap();
+            assert!(engine.delete_plan(goes).is_err());
+            std::fs::remove_dir_all(&list).unwrap();
+            std::fs::rename(&aside, &list).unwrap();
+        }
+        engine.delete_plan(goes).unwrap();
+        assert_eq!(engine.stats().unwrap().num_docs, 199);
     }
 
     /// A fully-populated plan.

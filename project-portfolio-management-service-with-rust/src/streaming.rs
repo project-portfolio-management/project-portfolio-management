@@ -345,20 +345,19 @@ async fn audit(
 /// their write did not happen when it did. Logged at `ERROR` because the
 /// consequence — a live plan invisible to search, and so invisible to
 /// the duplicate detector that blocks on the index — is silent until
-/// someone notices a missing hit. The next start repairs it ([`write_index`]), as does
-/// `cargo run -- task search_reindex`.
+/// someone notices a missing hit. The next look for changed plans repairs it
+/// ([`crate::tasks::search::Follower`]), as does `cargo run -- task search_reindex`.
 ///
 /// The index write takes the writer lock and commits (an fsync), so it runs on the blocking pool,
 /// not on an async worker (CQ-10). The request still waits for it, so a plan is searchable as soon
 /// as its create answers, as before.
 pub(crate) async fn index_best_effort(pid: Uuid, plan: &Plan) {
     let plan = plan.clone();
-    write_index(pid, move |engine| engine.index_plan(pid, &plan)).await;
+    write_index(pid, move |engine| engine.write_own(pid, Some(&plan))).await;
 }
 
-/// Run one write to the index on the blocking pool. When it fails the index has not got every change, so it is no longer
-/// marked complete and the next start fills it (AU-137). That is recorded with the write, as the caller may go away; when
-/// it cannot be, the next write tries again.
+/// Run one write to the index on the blocking pool. One that fails is logged; the change is found again by its transaction
+/// at the next look for changed plans, or at the next start (AU-190).
 async fn write_index(
     pid: Uuid,
     write: impl FnOnce(&crate::search::SearchEngine) -> axa::Result<()> + Send + 'static,
@@ -366,17 +365,12 @@ async fn write_index(
     let Some(engine) = crate::search::engine() else {
         return;
     };
-    let done = tokio::task::spawn_blocking(move || {
-        if let Err(error) = write(engine) {
-            tracing::error!(%pid, %error, "a write to the search index failed");
-            engine.miss();
-        } else {
-            engine.record_missed();
+    match tokio::task::spawn_blocking(move || write(engine)).await {
+        Ok(Ok(())) => {}
+        Ok(Err(error)) => tracing::error!(%pid, %error, "a write to the search index failed"),
+        Err(error) => {
+            tracing::error!(%pid, %error, "a write to the search index did not finish");
         }
-    });
-    if let Err(error) = done.await {
-        tracing::error!(%pid, %error, "a write to the search index did not finish");
-        engine.miss();
     }
 }
 
@@ -384,7 +378,7 @@ async fn write_index(
 /// as [`index_best_effort`]). Called on soft-delete and on the duplicate
 /// side of a merge, so a retired plan stops being a search hit.
 async fn deindex_best_effort(pid: Uuid) {
-    write_index(pid, move |engine| engine.delete_plan(pid)).await;
+    write_index(pid, move |engine| engine.write_own(pid, None)).await;
 }
 
 /// Create a plan, its `Created` event and its audit row: one transaction, whichever transport is active, so none of

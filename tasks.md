@@ -5369,7 +5369,7 @@ Order and reasons: [`plan.md`](plan.md) §100. A fix is one commit with its spec
   chosen with `EXPLAIN` on a realistic table; the upgrade notes give the lock it takes; the auditor findings count in SQL and read no snapshot.
 - [x] **AU-136 (M, reported) — Work that grows too fast.** **Fixed 2026-12-23;** writes to plans cost more (the service's changelog has the figures). Control coverage runs a query for each reading; a keyed import searches plans by
   JSON fields for each row. **Acceptance:** the statement count of coverage does not grow with readings; the import's lookup uses an index.
-- [x] **AU-137 (M) — The search index can stay partial.** **Fixed 2026-12-23;** left: AU-190; a crash between saving a plan and indexing it. **Acceptance:** an interrupted rebuild is finished at the next start; the runbook says
+- [x] **AU-137 (M) — The search index can stay partial.** **Fixed 2026-12-23,** the rest with AU-190. **Acceptance:** an interrupted rebuild is finished at the next start; the runbook says
   that the repair command needs the service stopped, or an administrator can rebuild it while it runs.
 - [x] **AU-138 (M, reported) — Work marked done before it is done.** **Fixed 2026-12-23;** left: report schedules and automation rules on milestones; a digest received after midnight on Sunday can stand for the next week's. Status reminders, scheduled packs, the weekly digest, scheduled actions.
   **Acceptance:** a failure at each step leaves the work to be tried again, a bounded number of times; a scheduled pack can never be issued
@@ -5378,7 +5378,7 @@ Order and reasons: [`plan.md`](plan.md) §100. A fix is one commit with its spec
 - [x] **AU-151 (S) — Microsoft Project elapsed durations are read as working time.** **Fixed 2026-12-23;** left: percentage lags and worked days off are listed, not read; no file saved by Microsoft Project was tried. **Acceptance:** the duration's format is read, checked against
   Microsoft's schema, and converted or listed in the report; a cut exception is listed too.
 - [x] **AU-152 (S, low) — Very large numbers panic.** **Fixed 2026-12-23;** left: totals other than those named. Microsoft Project durations, minutes in a day, ledger totals. **Acceptance:** each answers `422`.
-- [ ] **AU-190 (M) — The search index of a replica does not follow the other replicas.** Found while fixing AU-137: each service process keeps its own index and writes only the
+- [x] **AU-190 (M) — The search index of a replica does not follow the other replicas.** **Fixed 2026-12-23,** by the number of the transaction that wrote a plan and not by `updated_at`, which no statement changes; left: a failover not tried. Found while fixing AU-137: each service process keeps its own index and writes only the
   changes that it made itself. **Acceptance:** each replica reads again the plans changed since it last looked (by `updated_at`), deleted ones too; a test with two indexes; the
   runbook says how late a replica can be.
 - [x] **AU-159 (S, low, reported) — Two writes leave no audit row** (**fixed 2026-12-23**): deleting an onboarding template, rejecting a held import row.

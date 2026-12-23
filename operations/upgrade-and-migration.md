@@ -68,6 +68,8 @@
      [Scheduled work that is tried again](#scheduled-work-that-is-tried-again-au-138);
    - migration `20261223000135` builds two indexes on the audit trail, and writes wait while it does: read
      [Two indexes on the audit trail](#two-indexes-on-the-audit-trail-au-135) if yours has millions of rows;
+   - migration `20261223000146` adds a column, a trigger and an index to `plans`, for the search index of each replica. Nobody can read or write plans while
+     it runs: 0.06 seconds for 40,000 plans on a laptop. At the first start after it the service fills its search index once more, while it serves;
    - migration `20261223000145` builds three indexes on `plans`. Reads go on; every write to a plan waits until they are
      built (a `SHARE` lock). It took 0.13 seconds for 50,000 plans of 1.4 kB on a laptop. A write of a plan then costs more: for 20,000 plans of about 1 kB, 212 ms
      and not 149 to insert them, 159 to 179 ms and not 63 to 109 to update them all;

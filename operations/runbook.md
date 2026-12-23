@@ -90,15 +90,19 @@ large plan makes them slower. Look at the trace for the slow route.
 The index is derived. At start the service fills it, while it serves, when it is
 empty and records exist or when it is not marked complete (the file `complete` in
 `SEARCH_INDEX_PATH`): after a lost volume, or a rebuild that a restart
-interrupted, or a write to the index that failed (it is logged), a start is all that is needed. When the log says that
-the file `complete` cannot be removed (the directory cannot be written), the service tries again at each write and at a clean stop;
-if the last such line says that it still cannot, remove the file before the start. The first start of a version that
-writes this file fills an older index once.
+interrupted, a start is all that is needed. The first start of a version that
+writes a number into this file fills an older index once.
 
-After a crash, or a container that was killed, the index can miss the changes that were being saved at that moment, and it
-is still marked complete: remove the file `complete` before the start, or rebuild by hand.
+After that it writes, every `SEARCH_FOLLOW_SECS` seconds (15), each plan that changed in the database and that it has not got: those saved
+through another replica, and those whose own write to the index failed or was cut off by a crash. So a plan that is missing
+for longer than that has a cause in the log, often a directory that cannot be written or a full disk:
 
-A replica does not learn of plans saved through another one, whatever the file says.
+- "the changes of plans did not reach the search index": it tries again at each look, from the same place, also after a restart;
+- "the search index could not be filled": search lacks older plans until the fill, tried again at each look, has worked
+  (with `SEARCH_FOLLOW_SECS=0`, at the next start);
+- "the database is behind the search index": the service is connected to another database, or to an older copy, as after a failover that lost
+  the last changes. It fills the index again by itself at the next look, or with `SEARCH_BOOT_REINDEX` off not at all. When the new server had already
+  passed the old one's transactions by the time of the look, nothing shows it: after such a failover rebuild by hand.
 
 To rebuild by hand, either way for each replica, as each has its own index:
 

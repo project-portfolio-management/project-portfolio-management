@@ -18,6 +18,8 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 23 December
 
+- **Each replica's search finds the plans saved through the others (AU-190).** Within 15 seconds, and a change that a crash or a full disk kept out of the index is written later. **Changed:** migration
+  `20261223000146` adds a column, a trigger and an index to `plans`; the first start fills the search index once more. Tried with two running services. Not tested: a failover.
 - **Codefloe.com takes the place of Codeberg.org,** as the mirror and in the public site's "Code escrow in EU". Its servers are in Germany by published descriptions; not confirmed with Codefloe. What the plans say of
   Codeberg's own CI service, and dated records of refused pushes, stay as they were.
 - **The test of a stopped restore waits until its session has gone.** The restore drill failed once in CI, as the test compared the database while the server was still ending that session. The
@@ -31,7 +33,7 @@ It is pre-1.0; the first release cut from the root release workflow is
   never goes out without its review, and a digest that failed is tried again. **Changed:** migration `20261223000134` locks two tables for a moment. Not done: report schedules and
   automation rules on milestones; a person who got a digest after midnight on Sunday can miss the next one.
 - **An interrupted rebuild of the search index is finished at the next start (AU-137).** It leaves the service free and misses no plan, and a write that failed is put right.
-  **Changed:** the first start fills an existing index once. Not done: an index does not follow the other replicas (AU-190).
+  **Changed:** the first start fills an existing index once.
 - **The audit trail has two indexes, and its findings are counted in the database (AU-135).** Migration `20261223000135`; writes to the trail wait while it runs, and the upgrade guide
   says so. Not done: the evidence pack still walks through older rows.
 - **Control coverage and keyed imports no longer slow down with what is stored (AU-136).** **Changed:** migration `20261223000145` holds back writes to plans while it builds, and

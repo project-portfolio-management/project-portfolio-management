@@ -605,6 +605,11 @@ async fn the_ledger_refuses_a_bad_allocation_or_cost_code_and_a_remapped_code_mo
 
         let too_big = "x".repeat(1_000_001);
         assert_eq!(request.post("/api/ledger/reconcile").text(&too_big).await.status_code(), 422);
+        // AU-152: amounts whose total is outside the range of an amount.
+        let over = format!("cost_code,amount_minor,currency\nCC-1,{},GBP\nCC-1,1,GBP\n", i64::MAX);
+        let refused = request.post("/api/ledger/reconcile").text(&over).await;
+        assert_eq!(refused.status_code(), 422, "{}", refused.text());
+        assert!(refused.text().contains("CC-1"), "{}", refused.text());
     })
     .await;
 }

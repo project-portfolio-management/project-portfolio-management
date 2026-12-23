@@ -168,8 +168,13 @@ pub struct Report {
 
 /// Reconcile `rows` against `map` (lower-cased cost code to line). Codes of one line are taken together, since the
 /// register holds one figure for the line (AU-170).
-#[must_use]
-pub fn reconcile(rows: &[Row], map: &HashMap<String, Line>) -> Report {
+///
+/// # Errors
+///
+/// The sentence that names the cost code whose total, or whose difference from the register, is outside the range of an
+/// amount (AU-152).
+pub fn reconcile(rows: &[Row], map: &HashMap<String, Line>) -> Result<Report, String> {
+    let over = |code: &str| format!("the amounts for cost code {code} are too large to total");
     let mut matched: HashMap<Uuid, (BTreeMap<String, String>, Matched)> = HashMap::new();
     let mut unmatched: BTreeMap<(String, String), Unmatched> = BTreeMap::new();
     let mut mismatches = Vec::new();
@@ -185,7 +190,10 @@ pub fn reconcile(rows: &[Row], map: &HashMap<String, Line>) -> Report {
                         amount_minor: 0,
                         rows: 0,
                     });
-                u.amount_minor += r.amount_minor;
+                u.amount_minor = u
+                    .amount_minor
+                    .checked_add(r.amount_minor)
+                    .ok_or_else(|| over(&r.cost_code))?;
                 u.rows += 1;
             }
             Some(l) if l.currency != r.currency => mismatches.push(Mismatch {
@@ -208,7 +216,10 @@ pub fn reconcile(rows: &[Row], map: &HashMap<String, Line>) -> Report {
                     (BTreeMap::new(), line)
                 });
                 codes.entry(key).or_insert_with(|| r.cost_code.clone());
-                m.ledger_minor += r.amount_minor;
+                m.ledger_minor = m
+                    .ledger_minor
+                    .checked_add(r.amount_minor)
+                    .ok_or_else(|| over(&r.cost_code))?;
                 m.rows += 1;
             }
         }
@@ -220,20 +231,23 @@ pub fn reconcile(rows: &[Row], map: &HashMap<String, Line>) -> Report {
         .into_iter()
         .map(|(codes, mut m)| {
             m.cost_code = codes.into_values().collect::<Vec<_>>().join(", ");
-            m.difference_minor = m.ledger_minor - m.register_minor;
-            m
+            m.difference_minor = m
+                .ledger_minor
+                .checked_sub(m.register_minor)
+                .ok_or_else(|| over(&m.cost_code))?;
+            Ok(m)
         })
-        .collect();
+        .collect::<Result<_, String>>()?;
     let unmatched: Vec<Unmatched> = unmatched.into_values().collect();
     let reconciled = unmatched.is_empty()
         && mismatches.is_empty()
         && matched.iter().all(|m| m.difference_minor == 0);
-    Report {
+    Ok(Report {
         matched,
         unmatched,
         currency_mismatches: mismatches,
         reconciled,
-    }
+    })
 }
 
 /// Untraced money: what was allocated less what budget lines drawing on it plan, per currency. Positive is
@@ -336,7 +350,7 @@ mod tests {
             ("cc-2".to_string(), line("GBP", 100)),
         ]);
         let rows = parse("cost_code,amount_minor,currency\nCC-1,10000,GBP\ncc-1,5000,GBP\nCC-9,700,GBP\nCC-9,300,GBP\nCC-2,100,GBP").unwrap();
-        let r = reconcile(&rows, &map);
+        let r = reconcile(&rows, &map).unwrap();
         assert_eq!(r.matched.len(), 2);
         assert!(r.matched.iter().all(|m| m.difference_minor == 0), "{r:?}");
         assert_eq!(
@@ -352,8 +366,30 @@ mod tests {
             !r.reconciled,
             "an unmatched code means it does not reconcile"
         );
-        let clean = reconcile(&rows[..2], &map);
+        let clean = reconcile(&rows[..2], &map).unwrap();
         assert!(clean.reconciled);
+    }
+
+    /// AU-152: totals outside the range of an amount are refused with the code, not a panic.
+    #[test]
+    fn a_total_out_of_range_is_refused_and_names_its_code() {
+        let map = HashMap::from([
+            ("cc-1".to_string(), line("GBP", 0)),
+            ("cc-2".to_string(), line("GBP", -1)),
+        ]);
+        let max = i64::MAX;
+        for (rows, code) in [
+            (format!("CC-1,{max},GBP\nCC-1,1,GBP"), "CC-1"),
+            (format!("CC-9,-{max},GBP\nCC-9,-2,GBP"), "CC-9"),
+            // The total fits and its difference from the register does not.
+            (format!("CC-2,{max},GBP"), "CC-2"),
+        ] {
+            let rows = parse(&format!("cost_code,amount_minor,currency\n{rows}")).unwrap();
+            let refused = reconcile(&rows, &map).unwrap_err();
+            assert!(refused.contains(code), "{refused}");
+        }
+        let rows = parse(&format!("cost_code,amount_minor,currency\nCC-1,{max},GBP")).unwrap();
+        assert_eq!(reconcile(&rows, &map).unwrap().matched[0].ledger_minor, max);
     }
 
     /// AU-170: the register holds one figure for a line, so the ledger's two codes on it are compared together.
@@ -368,7 +404,7 @@ mod tests {
         let rows =
             parse("cost_code,amount_minor,currency\nCC-2,200,GBP\nCC-1,100,GBP\nCC-0,50,GBP")
                 .unwrap();
-        let r = reconcile(&rows, &map);
+        let r = reconcile(&rows, &map).unwrap();
         assert!(r.reconciled, "{r:?}");
         let seen: Vec<(&str, i64, i64, usize)> = r
             .matched
@@ -389,7 +425,7 @@ mod tests {
     fn a_difference_and_a_currency_mismatch_are_reported_not_hidden() {
         let map = HashMap::from([("cc-1".to_string(), line("GBP", 10_000))]);
         let rows = parse("cost_code,amount_minor,currency\nCC-1,9000,GBP\nCC-1,500,USD").unwrap();
-        let r = reconcile(&rows, &map);
+        let r = reconcile(&rows, &map).unwrap();
         assert_eq!(r.matched[0].difference_minor, -1000);
         assert_eq!(r.currency_mismatches.len(), 1);
         assert_eq!(r.currency_mismatches[0].line_currency, "GBP");
@@ -438,7 +474,7 @@ mod tests {
             amount_minor: amount,
             currency: "GBP".into(),
         };
-        let r = reconcile(&[row(500), row(200)], &map);
+        let r = reconcile(&[row(500), row(200)], &map).unwrap();
         assert_eq!(
             (
                 r.matched[0].ledger_minor,

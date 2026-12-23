@@ -1067,7 +1067,7 @@ fn mspdi_paths() -> Value {
             "post": op("cpm", "Import an MS Project XML (MSPDI) file into this plan",
                 "The body is the XML itself (up to 5 MiB, 5000 tasks). Binary .mpp is NOT read: export as XML from MS Project. dry_run defaults to true and returns the report without writing; dry_run=false applies it. Tasks, outline parents, dates, business-day durations, constraints, deadlines, dependencies (FF 0, FS 1, SF 2, SS 3, with lag or lead) and the base calendar come across; summary tasks come without schedule fields. An elapsed duration (its DurationFormat) becomes the working days it covers in the file's calendar, an elapsed lag the same share of a week, and each is listed. Idempotent: a task's MS Project UID is kept as external_ref, so a re-import updates in place and never duplicates, and never changes status. A hard constraint (mso, mfo) needs access=admin or scheduling=hard_constraints, otherwise the task is imported without it. Resources are NOT matched to people (names are kept in the task description), and baselines, resource cost rates, as-late-as-possible, links to other files and inactive tasks are not imported: every one is listed in `unmapped` with its reason. DTDs are refused. The file is parsed with a node cap.",
                 vec![uuid_param("pid"), query("dry_run", false, "true (default) reports only")],
-                &[("200", "Counts and the unmapped list"), ("404", "Unknown plan"), ("422", "Not MSPDI, not UTF-8 XML, a DTD, too large or too many tasks")])
+                &[("200", "Counts and the unmapped list"), ("404", "Unknown plan"), ("422", "Not MSPDI, not UTF-8 XML, a DTD, too large, too many tasks, or a duration, lag or MinutesPerDay out of range")])
         }
     })
 }
@@ -1713,7 +1713,7 @@ fn ledger_paths() -> Value {
         "/api/ledger/reconcile": {
             "post": op("financials", "Set a CSV ledger export beside the register (writes nothing)",
                 "Body: CSV text with a header naming cost_code, amount_minor and currency (other columns are ignored; up to 5,000 rows and 1 MB). Each row's code is looked up in the cost-code map; the rows for a code are summed and set beside what the register holds as spent on the line. Unmatched codes (not mapped, or mapped to a line the caller may not read) are listed with their amount and row count, a row in another currency than its line is a mismatch, and reconciled is true only when every row matched with no difference. Every malformed row is reported with its line number.",
-                vec![], &[("200", "rows, report"), ("422", "A bad header or malformed rows")])
+                vec![], &[("200", "rows, report"), ("422", "A bad header, malformed rows, or amounts too large to total")])
         }
     })
 }

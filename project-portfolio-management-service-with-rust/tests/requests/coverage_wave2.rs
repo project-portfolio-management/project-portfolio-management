@@ -37,6 +37,15 @@ async fn mspdi_import_covers_non_utf8_workflows_constraints_cycles_and_calendars
             .bytes(Bytes::from_static(&[0xff, 0xfe]))
             .await;
         assert_eq!(bad.status_code(), 422);
+        // AU-152: numbers too large to compute with.
+        for (project, task) in [
+            ("", format!("<Duration>PT{}H0M0S</Duration>", i64::MAX)),
+            ("<MinutesPerDay>9223372036854775807</MinutesPerDay>", "<Duration>PT8H0M0S</Duration>".to_string()),
+        ] {
+            let xml = format!("<Project>{project}<Tasks><Task><UID>1</UID><Name>T</Name>{task}</Task></Tasks></Project>");
+            let bad = request.post(&format!("/api/plans/{p}/import/mspdi")).text(xml).await;
+            assert_eq!(bad.status_code(), 422, "{}", bad.text());
+        }
 
         // Restricted workflow with only an initial state -> notes for restricted moves, no active, no done.
         super::seed_task_workflow(

@@ -259,6 +259,13 @@ pub enum ParseError {
     NotMspdi,
     /// More than [`MAX_TASKS`] tasks.
     TooManyTasks,
+    /// A number too large to compute with, or more minutes in a day than a day has.
+    OutOfRange {
+        /// The task it belongs to, if any.
+        uid: Option<i64>,
+        /// The element.
+        field: &'static str,
+    },
 }
 
 impl std::fmt::Display for ParseError {
@@ -271,6 +278,11 @@ impl std::fmt::Display for ParseError {
                 "this is not an MS Project XML (MSPDI) file; binary .mpp is not read, export as XML"
             ),
             Self::TooManyTasks => write!(f, "more than {MAX_TASKS} tasks"),
+            Self::OutOfRange {
+                uid: Some(uid),
+                field,
+            } => write!(f, "task {uid}: {field} is out of range"),
+            Self::OutOfRange { uid: None, field } => write!(f, "{field} is out of range"),
         }
     }
 }
@@ -352,51 +364,98 @@ fn unread(
     out
 }
 
-/// Minutes in an ISO 8601 duration as MSPDI writes it (`PT40H0M0S`, `P1DT2H`).
-/// Fractional seconds are ignored; months and years are not accepted.
-#[must_use]
-pub fn duration_minutes(s: &str) -> Option<i64> {
-    let s = s.trim().strip_prefix('P')?;
-    let (date_part, time_part) = s.split_once('T').map_or((s, ""), |(d, t)| (d, t));
-    let mut minutes = 0_i64;
-    let mut num = String::new();
-    for c in date_part.chars() {
-        match c {
-            '0'..='9' => num.push(c),
-            'D' => {
-                minutes += num.parse::<i64>().ok()? * 24 * 60;
-                num.clear();
-            }
-            _ => return None,
-        }
+/// A whole number too large to compute with.
+struct OutOfRange;
+
+/// A whole number: `Ok(None)` when the text is not one, [`OutOfRange`] when it is one and does not fit.
+fn whole(s: &str) -> Result<Option<i64>, OutOfRange> {
+    use std::num::IntErrorKind::{NegOverflow, PosOverflow};
+    match s.parse::<i64>() {
+        Ok(n) => Ok(Some(n)),
+        Err(e) if matches!(e.kind(), PosOverflow | NegOverflow) => Err(OutOfRange),
+        Err(_) => Ok(None),
     }
-    if !num.is_empty() {
-        return None;
-    }
-    for c in time_part.chars() {
-        match c {
-            '0'..='9' | '.' => num.push(c),
-            'H' => {
-                minutes += num.parse::<i64>().ok()? * 60;
-                num.clear();
-            }
-            'M' => {
-                minutes += num.parse::<i64>().ok()?;
-                num.clear();
-            }
-            'S' => num.clear(),
-            _ => return None,
-        }
-    }
-    Some(minutes)
 }
 
-/// Whole business days for `minutes`, rounded **up**; and whether it was rounded.
+/// A named child's whole number, as [`whole`]; a number that does not fit is refused with the task and the field (AU-152).
+fn bounded(
+    n: roxmltree::Node<'_, '_>,
+    field: &'static str,
+    uid: Option<i64>,
+) -> Result<Option<i64>, ParseError> {
+    text(n, field).map_or(Ok(None), |t| {
+        whole(t).map_err(|OutOfRange| ParseError::OutOfRange { uid, field })
+    })
+}
+
+/// Minutes in an ISO 8601 duration as MSPDI writes it (`PT40H0M0S`, `P1DT2H`).
+/// Fractional seconds are ignored; months and years are not accepted, nor is a number too large to compute with.
+#[must_use]
+pub fn duration_minutes(s: &str) -> Option<i64> {
+    read_duration(s).ok().flatten()
+}
+
+/// [`duration_minutes`], telling a duration that is out of range from one that is not understood.
+fn read_duration(s: &str) -> Result<Option<i64>, OutOfRange> {
+    let Some(s) = s.trim().strip_prefix('P') else {
+        return Ok(None);
+    };
+    let (date_part, time_part) = s.split_once('T').map_or((s, ""), |(d, t)| (d, t));
+    let units = date_part
+        .chars()
+        .map(|c| (c, false))
+        .chain(time_part.chars().map(|c| (c, true)));
+    let mut minutes = 0_i64;
+    let mut num = String::new();
+    let mut before_time = true;
+    for (c, in_time) in units {
+        // A number that the date part leaves without its unit.
+        if in_time && std::mem::take(&mut before_time) && !num.is_empty() {
+            return Ok(None);
+        }
+        let in_minutes = match (c, in_time) {
+            ('0'..='9', _) | ('.', true) => {
+                num.push(c);
+                continue;
+            }
+            ('S', true) => {
+                num.clear();
+                continue;
+            }
+            ('D', false) => 24 * 60,
+            ('H', true) => 60,
+            ('M', true) => 1,
+            _ => return Ok(None),
+        };
+        let Some(n) = whole(&num)? else {
+            return Ok(None);
+        };
+        num.clear();
+        minutes = n
+            .checked_mul(in_minutes)
+            .and_then(|n| minutes.checked_add(n))
+            .ok_or(OutOfRange)?;
+    }
+    if before_time && !num.is_empty() {
+        return Ok(None);
+    }
+    Ok(Some(minutes))
+}
+
+/// Whole business days for `minutes`, rounded **up** (away from zero); and whether it was rounded.
 #[must_use]
 pub fn days_of(minutes: i64, minutes_per_day: i64) -> (i64, bool) {
     let per = minutes_per_day.max(1);
-    let days = (minutes.abs() + per - 1) / per * minutes.signum();
-    (days, minutes % per != 0)
+    let rounded = minutes % per != 0;
+    let days = minutes / per;
+    (
+        if rounded {
+            days + minutes.signum()
+        } else {
+            days
+        },
+        rounded,
+    )
 }
 
 /// Whether a `DurationFormat` or `LagFormat` code is for **elapsed** time, which counts every hour of every day and not
@@ -630,7 +689,15 @@ pub fn parse(xml: &str) -> Result<Parsed, ParseError> {
     if root.tag_name().name() != "Project" {
         return Err(ParseError::NotMspdi);
     }
-    let minutes_per_day = int(root, "MinutesPerDay").filter(|m| *m > 0).unwrap_or(480);
+    let minutes_per_day = bounded(root, "MinutesPerDay", None)?
+        .filter(|m| *m > 0)
+        .unwrap_or(480);
+    if minutes_per_day > 24 * 60 {
+        return Err(ParseError::OutOfRange {
+            uid: None,
+            field: "MinutesPerDay",
+        });
+    }
     let mut unmapped = Vec::new();
     let calendar = calendar_of(root, &mut unmapped);
     // The calendar elapsed time is counted in: Monday to Friday when the file has none.
@@ -678,7 +745,13 @@ pub fn parse(xml: &str) -> Result<Parsed, ParseError> {
             let name = text(t, "Name").unwrap_or("(unnamed)").to_string();
             let milestone = text(t, "Milestone") == Some("1");
             let summary = text(t, "Summary") == Some("1");
-            let duration_days = text(t, "Duration").and_then(duration_minutes).map(|m| {
+            let minutes = text(t, "Duration").map_or(Ok(None), |d| {
+                read_duration(d).map_err(|OutOfRange| ParseError::OutOfRange {
+                    uid: Some(uid),
+                    field: "Duration",
+                })
+            })?;
+            let duration_days = minutes.map(|m| {
                 if is_elapsed(int(t, "DurationFormat")) {
                     let start = date(t, "Start");
                     let (d, elapsed) = elapsed_days(m, &counted_in, start);
@@ -758,7 +831,7 @@ pub fn parse(xml: &str) -> Result<Parsed, ParseError> {
                     continue;
                 };
                 // LinkLag is tenths of a minute.
-                let lag_minutes = int(l, "LinkLag").unwrap_or(0) / 10;
+                let lag_minutes = bounded(l, "LinkLag", Some(uid))?.unwrap_or(0) / 10;
                 let elapsed = is_elapsed(int(l, "LagFormat"));
                 let (lag_days, rounded) = if elapsed {
                     let (days, _) = elapsed_days(lag_minutes.abs(), &counted_in, None);
@@ -1772,6 +1845,62 @@ mod tests {
                 && said[0].contains("367"),
             "{said:?}"
         );
+    }
+
+    /// AU-152: a number too large to compute with is an error that names the task, not a panic and not a guess.
+    #[test]
+    fn a_number_out_of_range_is_refused_and_names_its_task() {
+        let task = |inner: &str| {
+            format!(
+                "<Project><Tasks><Task><UID>7</UID><Name>T</Name>{inner}</Task></Tasks></Project>"
+            )
+        };
+        let link = |lag: &str| {
+            task(&format!(
+                "<PredecessorLink><PredecessorUID>2</PredecessorUID><LinkLag>{lag}</LinkLag></PredecessorLink>"
+            ))
+        };
+        let day =
+            |minutes: &str| format!("<Project><MinutesPerDay>{minutes}</MinutesPerDay></Project>");
+        let (max, over) = (i64::MAX.to_string(), "9".repeat(30));
+        for (xml, says) in [
+            (
+                task(&format!("<Duration>PT{max}H0M0S</Duration>")),
+                "task 7: Duration",
+            ),
+            (
+                task(&format!("<Duration>P{max}DT0H</Duration>")),
+                "task 7: Duration",
+            ),
+            (
+                task(&format!("<Duration>PT1H{max}M0S</Duration>")),
+                "task 7: Duration",
+            ),
+            (
+                task(&format!("<Duration>PT{over}H0M0S</Duration>")),
+                "task 7: Duration",
+            ),
+            (link(&over), "task 7: LinkLag"),
+            (link(&format!("-{over}")), "task 7: LinkLag"),
+            (day(&max), "MinutesPerDay"),
+            (day(&over), "MinutesPerDay"),
+            (day("1441"), "MinutesPerDay"),
+        ] {
+            let refused = parse(&xml).expect_err(&xml).to_string();
+            assert!(refused.contains(says), "{refused}: {xml}");
+        }
+        // The largest that can be computed with are read, whatever the day and the format.
+        for (minutes_per_day, format) in [(1, 7), (480, 7), (1440, 7), (480, 8)] {
+            let p = parse(&format!(
+                "<Project><MinutesPerDay>{minutes_per_day}</MinutesPerDay><Tasks><Task><UID>7</UID><Name>T</Name>
+                 <Start>2026-10-05T08:00:00</Start><Duration>PT0H{max}M0S</Duration><DurationFormat>{format}</DurationFormat>
+                 <PredecessorLink><PredecessorUID>2</PredecessorUID><LinkLag>-{max}</LinkLag><LagFormat>{format}</LagFormat>
+                 </PredecessorLink></Task></Tasks></Project>"
+            ))
+            .unwrap();
+            assert!(p.tasks[0].duration_days.unwrap() > 1_000_000_000);
+            assert!(p.links[0].lag_days < -1_000_000_000);
+        }
     }
 
     #[test]

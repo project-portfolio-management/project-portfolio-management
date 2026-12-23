@@ -11387,7 +11387,7 @@
             "description": "rows, report"
           },
           "422": {
-            "description": "A bad header or malformed rows"
+            "description": "A bad header, malformed rows, or amounts too large to total"
           }
         },
         "summary": "Set a CSV ledger export beside the register (writes nothing)",
@@ -21349,7 +21349,7 @@
             "description": "Unknown plan"
           },
           "422": {
-            "description": "Not MSPDI, not UTF-8 XML, a DTD, too large or too many tasks"
+            "description": "Not MSPDI, not UTF-8 XML, a DTD, too large, too many tasks, or a duration, lag or MinutesPerDay out of range"
           }
         },
         "summary": "Import an MS Project XML (MSPDI) file into this plan",

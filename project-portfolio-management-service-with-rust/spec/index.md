@@ -2138,6 +2138,10 @@ and its English `detail`; each fact a screen must show is a field, not only Engl
   time. `GET /api/auditor/findings` counts the rows with no actor in the database and reads only the decisions its rules compare,
   without their snapshots; what a caller may not see is left out by the same rule as elsewhere (`HiddenScope::audit_visible`,
   AU-135). Tests: `tests/migrations.rs`, `tests/private_aggregates.rs`.
+- **A number too large to compute with is refused, not a panic.** A duration, a lag or a `MinutesPerDay` (at most 1440) of a Microsoft
+  Project file, and a ledger file whose amounts for one cost code do not total or do not compare with the register, answer `422`
+  naming the task and the element, or the cost code (AU-152). Tests: `domain/src/mspdi.rs`, `domain/src/ledger.rs`,
+  `tests/requests/coverage_wave2.rs`, `tests/requests/coverage_gaps.rs`.
 - **What an attachment must look like.** An Office file is a ZIP file with `[Content_Types].xml` anywhere in it; text may
   start with the letters `MZ`, but is refused with a NUL in it, as every program is (AU-176). Tests: `content_check`.
 

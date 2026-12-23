@@ -526,7 +526,7 @@ async fn reconcile(
                 })
             })
             .collect();
-    let report = rules::reconcile(&rows, &map);
+    let report = rules::reconcile(&rows, &map).map_err(|p| unprocessable(&p))?;
     format::json(json!({
         "rows": rows.len(), "report": report,
         "note": "Each row's cost code is looked up in the cost-code map; the rows for a code are summed and set beside what the register holds as spent on the line. A code that is not mapped (or maps to a line you may not read) is listed as unmatched with its amount. A row in another currency than its line is a mismatch and is not summed in. Nothing is written.",

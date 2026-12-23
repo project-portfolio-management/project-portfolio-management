@@ -223,6 +223,12 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 - Free float is now a slip of the start, as total float is. A chain of critical tasks runs across the assignee's days off.
 - A baseline taken before shows the new dates as a change. Not verified: the time a simulation takes on a large plan with many own calendars.
 
+### Fixed — very large numbers in an imported file answer `422` (AU-152) (2026-12-23)
+
+- A Microsoft Project duration, lag or `MinutesPerDay`, or ledger amounts, too large to compute with made the code panic (`500`). They now answer `422`, which names the task
+  and the element, or the cost code. **Changed:** a `MinutesPerDay` above 1440 is refused, and a lag that does not fit is no longer read as none.
+- Not done: other totals of stored amounts were not looked at.
+
 ### Fixed — elapsed time in a Microsoft Project file is not read as working time (AU-151) (2026-12-23)
 
 - Three elapsed days (72 hours) became nine business days, and the report did not say so. The import now reads `DurationFormat` by Microsoft's table and takes the working

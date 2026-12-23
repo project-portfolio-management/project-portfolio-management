@@ -173,9 +173,11 @@ roadmap is tracked in §13, §14, [`BENCHMARKS.md`](../BENCHMARKS.md) and
   the source and reads its plans and their files through the service. A restore that will be refused for the artifacts
   does not touch the database: the destination is checked and the archive unpacked into a staging directory inside
   it first, and the old files are replaced only after the database restore succeeds (AU-20, 2026-12-04). For
-  `ARTIFACT_UNTAR_CMD` only the archive is checked beforehand. A restore that is told to replace a database (`-f`) replaces its whole
+  `ARTIFACT_UNTAR_CMD` the archive is checked beforehand, and `ARTIFACT_FIND_CMD` says whether the store is empty: without `-f` a store
+  that is not empty, or cannot be looked at, is refused, and with `-f` it is emptied only after the database restore (AU-185). A restore that is told to replace a database (`-f`) replaces its whole
   `public` schema in one transaction, so it works over a database that a newer release has changed, and it names the tables
-  that the backup does not have (AU-185, `scripts/test-restore-replace.sh`). The drill may drop or report a retained scratch database only after its
+  that the backup does not have. It drops nothing outside `public`: what depends on the schema from elsewhere is named, and the restore
+  refused (AU-185, `scripts/test-restore-replace.sh`). The drill may drop or report a retained scratch database only after its
   own `CREATE DATABASE` succeeds. A backup failure or name collision leaves existing databases intact.
   For both plain and encrypted backups the drill extracts an archived
   artifact store into a scratch directory and checks its file count against the manifest.

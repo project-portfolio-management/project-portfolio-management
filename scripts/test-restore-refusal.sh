@@ -6,7 +6,7 @@ HERE="$(cd "$(dirname "$0")" && pwd)"
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 export CALLS="$work/calls" PG_RESTORE="$work/pg_restore" PSQL="$work/psql"
-unset ARTIFACT_UNTAR_CMD RESTORE_FROM_STDIN BACKUP_PASSPHRASE_FILE
+unset ARTIFACT_UNTAR_CMD ARTIFACT_FIND_CMD RESTORE_FROM_STDIN BACKUP_PASSPHRASE_FILE
 
 cat > "$PSQL" <<'SH'
 #!/bin/sh
@@ -90,6 +90,22 @@ mkdir "$work/plain"; tar -xzf "$work/good/artifacts.tar.gz" -C "$work/plain"
 [ "$(ls -ld "$work/out" | cut -c1-10)" = "$(ls -ld "$work/plain" | cut -c1-10)" ] || fail "mode: $(ls -ld "$work/out")"
 case_name="untar command"
 export ARTIFACT_UNTAR_CMD="cat > '$work/piped'"
-restore ok 1 good
-cmp -s "$work/piped" "$work/good/artifacts.tar.gz" || fail "the command did not get the archive"
+piped() { cmp -s "$work/piped" "$work/good/artifacts.tar.gz" || fail "the command did not get the archive"; rm "$work/piped"; }
+restore ok 1 good -f; piped
+case_name="untar command, no way to look at the store, no -f"
+restore refused 0 good; [ ! -e "$work/piped" ] || fail "the command ran"
+case_name="untar command, store not empty, no -f"; occupied
+export ARTIFACT_FIND_CMD="find $work/out -mindepth 1"
+restore refused 0 good; untouched; [ ! -e "$work/piped" ] || fail "the command ran"
+case_name="untar command, store not empty, the database restore fails"
+export RESTORE_EXIT=1
+restore refused 1 good -f; untouched
+unset RESTORE_EXIT
+case_name="untar command, store not empty, -f"
+restore ok 1 good -f; piped
+[ -z "$(ls -A "$work/out")" ] || fail "an old file survived"
+case_name="untar command, empty store, no -f"
+restore ok 1 good; piped
+case_name="untar command, the store cannot be looked at"; rm -rf "$work/out"
+restore refused 0 good -f
 echo "RESTORE REFUSAL TEST PASSED"

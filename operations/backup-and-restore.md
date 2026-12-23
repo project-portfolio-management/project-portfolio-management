@@ -83,8 +83,9 @@ export XDG_RUNTIME_DIR=/run/user/$(id -u)              # rootless Podman finds i
 export PODMAN_COMPOSE_WARNING_LOGS=false               # or cron mails one notice for each table
 ```
 
-Without Compose, give `DB_URL` and `ARTIFACT_DIR` (the store's directory) in place of the last four but the passphrase. Without either setting for
-the files, a backup holds the database alone, and its `MANIFEST` says `artifacts=skipped`.
+Without Compose, leave out `PG_DUMP`, `PSQL`, `ARTIFACT_TAR_CMD` and the two lines for Podman, and add `export ARTIFACT_DIR=…`, the store's directory.
+`DB_URL` then names your database's own address, and `BACKUP_PASSPHRASE_FILE` stays. With neither `ARTIFACT_DIR` nor `ARTIFACT_TAR_CMD`,
+a backup holds the database alone, and its `MANIFEST` says `artifacts=skipped`.
 
 ```cron
 # nightly at 02:00; the RPO in recovery-objectives.md assumes this interval
@@ -121,7 +122,13 @@ scripts/restore.sh /backups/ppm-backup-20261010T020000Z-a1B2c3 \
 refuses to restore over a database that already has tables unless you pass `-f`.
 **`-f` replaces the whole `public` schema:** every table, view, sequence, function and type in it is dropped, those that a newer release
 added and any table of your own included, and what the backup holds is put there. It names the tables that the backup does not have before
-it drops them. What belongs to an extension stays. The database restore runs in a single transaction, so a failure leaves the
+it drops them. What belongs to an extension stays.
+
+**It drops nothing outside `public`.** If something of yours elsewhere depends on what would go, for example a reporting view, a foreign key, a trigger that
+calls one of the service's functions, or a publication for replication, `restore.sh` names it, changes nothing and stops. Drop it yourself, restore, and make it again. A function
+whose body only mentions a table does not depend on it and stays.
+
+The database restore runs in a single transaction, so a failure leaves the
 target as it was.
 
 With `-a`, the artifact directory is checked and the archive unpacked into a
@@ -129,10 +136,10 @@ With `-a`, the artifact directory is checked and the archive unpacked into a
 it needs room for the old and the new files at once. The old files are removed
 only after the database restore succeeds. The database and the files are not one
 transaction: if the script stops after "restoring the artifact store", run it
-again with `-f`. With `ARTIFACT_UNTAR_CMD` only the archive is checked first,
-not what the command writes to.
+again with `-f`. With `ARTIFACT_UNTAR_CMD`, as below, the archive is checked first, and `ARTIFACT_FIND_CMD` shows whether the store is empty: if it is not,
+`restore.sh` refuses without `-f`, and with `-f` it deletes what is there only after the database restore succeeds.
 
-With Compose, over a database that is there or on new volumes:
+With Compose, on new, empty volumes. **Over a database or files that are there it refuses. To replace both, add `-f` to the line that runs `restore.sh`:**
 
 ```sh
 podman compose stop api ui
@@ -140,10 +147,11 @@ podman compose up -d --wait postgres redis
 export DB_URL=postgresql://ppm:$POSTGRES_PASSWORD@localhost:5432/project_portfolio_management
 export PSQL="podman compose exec -T postgres psql"
 export PG_RESTORE="podman compose exec -T postgres pg_restore" RESTORE_FROM_STDIN=1
-# the files: replaces what is in the volume; restore.sh runs it once the database is restored
-export ARTIFACT_UNTAR_CMD="podman compose run --rm --no-deps -T api sh -c 'find /app/data/artifacts -mindepth 1 -delete && tar -C /app/data/artifacts -xz'"
+# the files: how to see what is in the volume, and how to unpack into it; restore.sh runs both
+export ARTIFACT_FIND_CMD="podman compose run --rm --no-deps -T api find /app/data/artifacts -mindepth 1"
+export ARTIFACT_UNTAR_CMD="podman compose run --rm --no-deps -T api tar -C /app/data/artifacts -xz"
 export BACKUP_PASSPHRASE_FILE=/etc/ppm/backup.pass         # for a backup made with it
-scripts/restore.sh /backups/ppm-backup-20261010T020000Z-a1B2c3 "$DB_URL" -f    # without -f on a new, empty database
+scripts/restore.sh /backups/ppm-backup-20261010T020000Z-a1B2c3 "$DB_URL"       # add -f to replace what is there
 podman compose run --rm --no-deps -T api find /app/data/search-index -mindepth 1 -delete    # the search index
 podman compose up -d --wait api                            # start the service (migrate has nothing to do)
 ```

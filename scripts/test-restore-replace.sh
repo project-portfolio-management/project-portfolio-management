@@ -13,7 +13,7 @@ name="ppm_replace_test_$$"
 url="${base%/*}/$name$query"
 admin="${base%/*}/postgres$query"
 work=$(mktemp -d)
-unset ARTIFACT_DIR PROJECT_PORTFOLIO_MANAGEMENT_ARTIFACT_DIR ARTIFACT_TAR_CMD ARTIFACT_UNTAR_CMD RESTORE_FROM_STDIN
+unset ARTIFACT_DIR PROJECT_PORTFOLIO_MANAGEMENT_ARTIFACT_DIR ARTIFACT_TAR_CMD ARTIFACT_UNTAR_CMD ARTIFACT_FIND_CMD RESTORE_FROM_STDIN
 unset BACKUP_PASSPHRASE_FILE BACKUP_GPG_RECIPIENT PG_RESTORE PSQL PG_DUMP
 cleanup() {
   status=$?
@@ -83,4 +83,35 @@ upgrade
 RESTORE_FROM_STDIN=1 "$HERE/restore.sh" "$backup" "$url" -f > "$work/log" 2>&1 || fail "restore.sh -f failed from standard input"
 state | cmp -s - "$work/old" || fail "the database restored from standard input is not the one backed up"
 upgrade || fail "the upgrade cannot be made again after the restore"
+
+# Somebody else's things outside `public` that depend on ours: refused and named, one by one, and nothing changes.
+sql "create schema reporting;
+  create table reporting.own (id int primary key, note text default 'x');
+  create view reporting.own_notes as select note from reporting.own"
+outside() { # <its name in the refusal> <how it is made> <how it is dropped>
+  sql "$2"
+  state > "$work/before"
+  if "$HERE/restore.sh" "$backup" "$url" -f > "$work/log" 2>&1; then fail "restored, and dropped: $1"; fi
+  grep -qxF "  $1" "$work/log" || fail "the refusal does not name: $1"
+  [ "$(grep -c '^  ' "$work/log")" = 1 ] || fail "the refusal names more than: $1"
+  state | cmp -s - "$work/before" || fail "a refused restore changed the database: $1"
+  sql "$3"
+}
+outside "view reporting.v" "create view reporting.v as select name from public.plans" "drop view reporting.v"
+outside "materialized view reporting.m" "create materialized view reporting.m as select id from public.plans; create unique index on reporting.m (id)" \
+  "drop materialized view reporting.m"
+outside "table constraint kept_plan_pid_fkey on reporting.kept" \
+  "create table reporting.kept (id int, plan_pid uuid references public.plans (pid)); insert into reporting.kept values (1, null)" "drop table reporting.kept"
+outside "table column reporting.painted.colour" "create table reporting.painted (id int, colour public.colour)" "drop table reporting.painted"
+outside "function reporting.first(public.plans)" "create function reporting.first(public.plans) returns bigint language sql as 'select 1::bigint'" \
+  "drop function reporting.first"
+outside "trigger own_guard on reporting.own" "create trigger own_guard before update on reporting.own for each row execute function public.guard()" \
+  "drop trigger own_guard on reporting.own"
+outside "default value for reporting.own.id" "alter table reporting.own alter id set default nextval('public.plans_id_seq')" "alter table reporting.own alter id drop default"
+outside "publication relation public.plans in publication replace_test" "create publication replace_test for table public.plans" "drop publication replace_test"
+# What does not depend on ours is no reason to refuse, and stays.
+"$HERE/restore.sh" "$backup" "$url" -f > "$work/log" 2>&1 || fail "refused for a schema that depends on nothing in public"
+sql "select note from reporting.own_notes" > /dev/null || fail "the restore dropped another schema's view"
+sql "set client_min_messages = warning; drop schema reporting cascade"
+state | cmp -s - "$work/old" || fail "the database restored beside another schema is not the one backed up"
 echo "RESTORE REPLACE TEST PASSED"

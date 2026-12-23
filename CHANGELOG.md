@@ -18,6 +18,25 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 23 December
 
+- **The boards have the states of the plan's workflow as their columns (AU-189).** Not five fixed ones; limits and moves follow the same states, and on `/kanban` a card
+  moves only to a state of its own plan. Not done: limits are not shown on `/kanban`.
+- **Welsh page text is downloaded only by those who read it (AU-144).** The file every page needs went from 1,476 kB to 915 kB (386 to 238 kB compressed). A language that
+  cannot be downloaded leaves a working page in English. Not done: the interface strings of all locales are still in that file; the time to load was not measured.
+- **The interface shows the scheduling fixes' new answers (AU-169, AU-171).** A threshold that could not be worked out, a work finish that no record tells, the plans a
+  roll-up leaves out, and that a working day set again replaces the last. Not done: the reason for a threshold is in English in every language. Nothing of the three was
+  run against a real service, and new texts are machine-written.
+- **Two requests at the same moment no longer undo or double each other (AU-134, AU-174).** Decisions, conversions, votes, imports, bookings, relations, escalations and
+  phase moves are checked in the transaction that writes them, and locks are taken in one order (`spec/index.md` of the service). **Changed:** a second live escalation of a
+  tolerance is `409`. Not done: a bulk edit still takes the schedule lock once per task; parent loops stored by earlier imports are not mended; due dates set by an import
+  are not checked against `precedes` relations.
+- **Lists filter before they cut, and say when they were cut (AU-132, AU-172).** The stand-up, sweeps, exceptions, tolerances, the digest, commitments and the flow figures;
+  unfinished and finished tasks have a limit of 1,000 each. **Changed:** flow and forecast figures of plans with over 1,000 tasks. Not done: the census of every fixed limit;
+  the scheduled-action sweep still says `capped` at exactly 500; the interface does not show the new fields.
+- **A return adds one currency only (AU-170).** Before, dollars were added to pounds and hours to pence. **Changed:** the totals are `null`, with the reason, when currencies are
+  mixed or no value is money. A budget line that changes its source leaves the old allocation, and work that cannot be placed is listed. Not done: the interface shows
+  neither the unplaced work nor the points that are not money.
+- **A scenario does not count deleted members (AU-139), and two writes leave their audit row (AU-159).** Not done: a scenario's members cannot be edited, so one with a deleted
+  member has to be made again.
 - **A late answer no longer replaces a newer one, on any page of the web interface (AU-140, AU-181).** About 100 pages and components could show an earlier
   choice's answer under the later one; review figures and held import rows no longer stand under another subject. Not done: answers to writes are not checked, and a
   filtered list keeps its old rows when the new read fails.
@@ -29,7 +48,7 @@ It is pre-1.0; the first release cut from the root release workflow is
   still checked by the reader's own day before they are sent. New texts are machine-written and not reviewed; nothing was tried with a screen reader.
 - **More lists that were cut say so, and deleting a plan asks first (AU-183 in the interface).** A question closes when its page is left. Not done: the rows after the cut
   still cannot be read there, and other plain lists were not gone through.
-- **A finished task is known by what its state means (AU-168 in the interface).** The flow chart draws a plan's own states. Not done: the board and `/kanban` (AU-189).
+- **A finished task is known by what its state means (AU-168 in the interface).** The flow chart draws a plan's own states.
   None of the interface changes was run against the real service.
 - **The critical path keeps to the days the assignee works (AU-127).** Every constraint, deadline and link, in both passes, is placed on the calendar the work runs
   on. **Changed:** floats, dates and critical flags of tasks whose assignee has a calendar of their own, and of tasks linked to them; a baseline taken before shows

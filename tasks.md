@@ -5354,12 +5354,12 @@ Order and reasons: [`plan.md`](plan.md) §100. A fix is one commit with its spec
 
 ### Service and database
 
-- [ ] **AU-132 (M) — A limit applied before the filter.** The standup digest, the milestone sweep and the exceptions list; the evidence
+- [ ] **AU-132 (M) — A limit applied before the filter.** **The named places done 2026-12-23;** open: the census of every fixed limit. The standup digest, the milestone sweep and the exceptions list; the evidence
   pack's CSV and the issue summary's note (reported). **Acceptance:** the filter is in the SQL, or the answer says it was cut; the sweep
   reaches a new milestone behind 500 old ones; a census lists every query with a fixed limit and what it says when it stops.
 - [ ] **AU-133 (S) — A notification can be sent twice.** **Acceptance:** each delivery is claimed just before it is sent, in the sinks and in
   e-mail; a test with slow targets and two senders delivers each once.
-- [ ] **AU-134 (M, reported in part) — Checks made before the transaction.** **Dependencies, task relations, imports and the what-if commit fixed 2026-12-23; the rest is open.** Dependencies and task relations (a cycle), note and control
+- [x] **AU-134 (M, reported in part) — Checks made before the transaction.** **Fixed 2026-12-23;** left: a programme paused or made active during a phase move is judged by the status it had. Dependencies and task relations (a cycle), note and control
   action conversion, idea vote, conversion and dismissal, scenario commit and rollback, start control, cancelling a scheduled action, raising an
   issue from a risk or task. **Acceptance:** each locks its row or puts the condition in the write; a test with two writers for the
   dependency cycle, a conversion and the start limit; the about 50 candidates the audit did not read are read.
@@ -5372,11 +5372,11 @@ Order and reasons: [`plan.md`](plan.md) §100. A fix is one commit with its spec
 - [ ] **AU-138 (M, reported) — Work marked done before it is done.** Status reminders, scheduled packs, the weekly digest, scheduled actions.
   **Acceptance:** a failure at each step leaves the work to be tried again, a bounded number of times; a scheduled pack can never be issued
   without its review.
-- [ ] **AU-139 (S) — Scenarios count deleted plans.** **Acceptance:** a deleted member is reported as missing and adds nothing.
+- [x] **AU-139 (S) — Scenarios count deleted plans.** **Fixed 2026-12-23.** **Acceptance:** a deleted member is reported as missing and adds nothing.
 - [ ] **AU-151 (S) — Microsoft Project elapsed durations are read as working time.** **Acceptance:** the duration's format is read, checked against
   Microsoft's schema, and converted or listed in the report; a cut exception is listed too.
 - [ ] **AU-152 (S, low) — Very large numbers panic.** Microsoft Project durations, minutes in a day, ledger totals. **Acceptance:** each answers `422`.
-- [ ] **AU-159 (S, low, reported) — Two writes leave no audit row**: deleting an onboarding template, rejecting a held import row.
+- [x] **AU-159 (S, low, reported) — Two writes leave no audit row** (**fixed 2026-12-23**): deleting an onboarding template, rejecting a held import row.
   **Acceptance:** both are audited in their transaction.
 
 ### Web interface
@@ -5389,11 +5389,11 @@ Order and reasons: [`plan.md`](plan.md) §100. A fix is one commit with its spec
   where that language's singular covers more than 1. Beside AU-60.
 - [x] **AU-143 (S) — Inputs with no name for a screen reader.** **Fixed 2026-12-23;** not tried with a screen reader. **Acceptance:** every input has a label; the accessibility audit runs with an
   identifier row added.
-- [ ] **AU-144 (M) — Every visitor downloads the Welsh catalogue.** **Acceptance:** Welsh loads on demand like the others (the interface's spec changes
+- [x] **AU-144 (M) — Every visitor downloads the Welsh catalogue.** **Fixed 2026-12-23;** left: the interface strings of all locales are still in the file every page needs. **Acceptance:** Welsh loads on demand like the others (the interface's spec changes
   with it); page text is not registered twice; the size before and after is recorded.
 - [ ] **AU-145 (S, low, reported) — UTC "today", and English or raw codes on translated pages.** **Done 2026-12-23 but for two:** the audit trail's action names and an automation run's detail are still codes. **Acceptance:** four pages use the deployment's day;
   no page prints a stored code.
-- [ ] **AU-189 (M) — The board and `/kanban` show five fixed columns.** Found while fixing AU-168: in a plan with states of its own, a task in any other
+- [x] **AU-189 (M) — The board and `/kanban` show five fixed columns.** **Fixed 2026-12-23;** left: no limits on `/kanban`, and one workflow request for each plan. Found while fixing AU-168: in a plan with states of its own, a task in any other
   state stands under "To do". **Acceptance:** the columns are the states of the plan's workflow (`GET /api/plans/{pid}/workflow`), with a test on a plan with its own.
 
 ### Mobile apps

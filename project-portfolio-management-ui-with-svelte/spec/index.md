@@ -3922,7 +3922,7 @@ Test: `tests/e2e/kept-values.spec.ts`.
 Each `<input>`, `<select>` and `<textarea>` has a label around it, a `<label for>`, or an `aria-label` with a text from the catalogue. A placeholder is not
 a name: it goes when something is typed, and not every screen reader says it. Where the page shows only the placeholder, the same
 text is the name. The rows for a plan's identifiers are numbered. `tests/unit/input-labels.test.ts` reads every component and refuses a box with no
-name; `tests/e2e/a11y.spec.ts` also audits the plan form with an identifier row added. A box drawn by a component of another library is not seen
+name, and a button with the same name as a box in its component; `tests/e2e/a11y.spec.ts` also audits the plan form with an identifier row added. A box drawn by a component of another library is not seen
 by the reading test.
 
 ## "Today" is the deployment's day (AU-145)

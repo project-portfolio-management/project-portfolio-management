@@ -1220,7 +1220,6 @@ export const PAGES_JA: Record<PageKey, string> = {
   "p.plans.pid.governance.approved_with_conditions": "条件付き承認",
   "p.plans.pid.governance.benefit": "ベネフィット",
   "p.plans.pid.governance.benefit_category": "ベネフィットの分類",
-  "p.plans.pid.governance.capex": "資本的支出（CAPEX）",
   "p.plans.pid.governance.category": "分類",
   "p.plans.pid.governance.choose_objective": "目標を選択…",
   "p.plans.pid.governance.commit": "確定",
@@ -1244,7 +1243,6 @@ export const PAGES_JA: Record<PageKey, string> = {
   "p.plans.pid.governance.next": "次: {next_gate}",
   "p.plans.pid.governance.objective": "目標",
   "p.plans.pid.governance.open_risks": "未解決のリスク: {open}",
-  "p.plans.pid.governance.opex": "運用費（OPEX）",
   "p.plans.pid.governance.other": "その他",
   "p.plans.pid.governance.planned": "計画",
   "p.plans.pid.governance.planned_actual_variance":
@@ -1272,6 +1270,7 @@ export const PAGES_JA: Record<PageKey, string> = {
   "p.plans.pid.governance.worker_uuid": "worker:<uuid>（作業者）",
   "p.plans.pid.governance.alloc_person": "割り当てる人（worker:… の参照）",
   "p.plans.pid.governance.add_spent": "{name} の支出に加える金額",
+  "p.plans.pid.governance.add_spent_button": "{name} の支出に加える",
   "p.plans.pid.governance.add_realized": "{name} の実現額に加える金額",
   "p.plan_form.identifier_scheme": "識別子 {n}: 体系",
   "p.plan_form.identifier_value": "識別子 {n}: 値",

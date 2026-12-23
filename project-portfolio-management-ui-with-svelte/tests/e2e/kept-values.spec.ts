@@ -369,3 +369,49 @@ test("a first assignment has no choice of quantity; afterwards the choice starts
     { rule: "fixed_units", duration_days: 5, units_percent: 100 },
   ]);
 });
+
+test("the box for an amount and its button have names of their own, and a class of money one word", async ({
+  page,
+}) => {
+  await stub(
+    page,
+    {
+      ...GOVERNANCE,
+      "budget-lines": () => ({
+        lines: [
+          {
+            pid: "l1",
+            category: "capex",
+            description: "Servers",
+            currency: "GBP",
+            planned_minor: 10000,
+            actual_minor: 0,
+            low_minor: null,
+            high_minor: null,
+          },
+        ],
+        totals: [],
+      }),
+    },
+    () => ({ json: {} }),
+  );
+  await page.goto(`/en-001/plans/${PID}/governance`);
+  const row = page.getByRole("row", { name: /Servers/ });
+  await expect(
+    row.getByRole("textbox", {
+      name: "Amount to add to the spending on Servers",
+    }),
+  ).toBeVisible();
+  await expect(
+    row.getByRole("button", {
+      name: "Add to the spending on Servers",
+      exact: true,
+    }),
+  ).toBeVisible();
+  await expect(row.locator(".chip")).toHaveText("capital");
+  await expect(
+    page
+      .getByRole("combobox", { name: "Category", exact: true })
+      .locator("option"),
+  ).toHaveText(["capital", "revenue"]);
+});

@@ -1210,7 +1210,6 @@ export const PAGES_EN = {
   "p.plans.pid.governance.approved_with_conditions": "approved with conditions",
   "p.plans.pid.governance.benefit": "Benefit",
   "p.plans.pid.governance.benefit_category": "Benefit category",
-  "p.plans.pid.governance.capex": "capex",
   "p.plans.pid.governance.category": "Category",
   "p.plans.pid.governance.choose_objective": "choose objective…",
   "p.plans.pid.governance.commit": "Commit",
@@ -1234,7 +1233,6 @@ export const PAGES_EN = {
   "p.plans.pid.governance.next": "next: {next_gate}",
   "p.plans.pid.governance.objective": "Objective",
   "p.plans.pid.governance.open_risks": "open risks: {open}",
-  "p.plans.pid.governance.opex": "opex",
   "p.plans.pid.governance.other": "other",
   "p.plans.pid.governance.planned": "Planned",
   "p.plans.pid.governance.planned_actual_variance":
@@ -1263,6 +1261,7 @@ export const PAGES_EN = {
   "p.plans.pid.governance.alloc_person":
     "Person to allocate (worker:… reference)",
   "p.plans.pid.governance.add_spent": "Amount to add to the spending on {name}",
+  "p.plans.pid.governance.add_spent_button": "Add to the spending on {name}",
   "p.plans.pid.governance.add_realized":
     "Amount to add to what {name} has realized",
   "p.plan_form.identifier_scheme": "Identifier {n}: scheme",

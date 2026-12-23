@@ -1235,7 +1235,6 @@ export const PAGES_CY: Record<PageKey, string> = {
     "cymeradwywyd gydag amodau",
   "p.plans.pid.governance.benefit": "Budd",
   "p.plans.pid.governance.benefit_category": "Categori budd",
-  "p.plans.pid.governance.capex": "capex",
   "p.plans.pid.governance.category": "Categori",
   "p.plans.pid.governance.choose_objective": "dewis amcan…",
   "p.plans.pid.governance.commit": "Ymrwymo",
@@ -1260,7 +1259,6 @@ export const PAGES_CY: Record<PageKey, string> = {
   "p.plans.pid.governance.next": "nesaf: {next_gate}",
   "p.plans.pid.governance.objective": "Amcan",
   "p.plans.pid.governance.open_risks": "risgiau agored: {open}",
-  "p.plans.pid.governance.opex": "opex",
   "p.plans.pid.governance.other": "arall",
   "p.plans.pid.governance.planned": "Cynlluniedig",
   "p.plans.pid.governance.planned_actual_variance":
@@ -1290,9 +1288,11 @@ export const PAGES_CY: Record<PageKey, string> = {
     "Person i'w ddyrannu (cyfeirnod worker:…)",
   "p.plans.pid.governance.add_spent":
     "Swm i'w ychwanegu at y gwariant ar {name}",
+  "p.plans.pid.governance.add_spent_button":
+    "Ychwanegu at y gwariant ar {name}",
   "p.plans.pid.governance.add_realized":
     "Swm i'w ychwanegu at yr hyn y mae {name} wedi'i wireddu",
-  "p.plan_form.identifier_scheme": "Dynodydd {n}: cynllun",
+  "p.plan_form.identifier_scheme": "Dynodydd {n}: system",
   "p.plan_form.identifier_value": "Dynodydd {n}: gwerth",
   "p.plan_form.remove_identifier": "Tynnu dynodydd {n}",
   "p.plans.pid.handover.already_held_row":

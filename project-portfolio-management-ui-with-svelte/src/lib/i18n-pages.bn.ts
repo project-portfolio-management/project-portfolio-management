@@ -1202,7 +1202,6 @@ export const PAGES_BN: Record<PageKey, string> = {
   "p.plans.pid.governance.approved_with_conditions": "শর্তসাপেক্ষে অনুমোদিত",
   "p.plans.pid.governance.benefit": "সুবিধা",
   "p.plans.pid.governance.benefit_category": "সুবিধার বিভাগ",
-  "p.plans.pid.governance.capex": "মূলধন ব্যয়",
   "p.plans.pid.governance.category": "বিভাগ",
   "p.plans.pid.governance.choose_objective": "উদ্দেশ্য বেছে নিন…",
   "p.plans.pid.governance.commit": "অনুমোদন করুন",
@@ -1226,7 +1225,6 @@ export const PAGES_BN: Record<PageKey, string> = {
   "p.plans.pid.governance.next": "পরবর্তী: {next_gate}",
   "p.plans.pid.governance.objective": "উদ্দেশ্য",
   "p.plans.pid.governance.open_risks": "খোলা ঝুঁকি: {open}",
-  "p.plans.pid.governance.opex": "পরিচালন ব্যয়",
   "p.plans.pid.governance.other": "অন্যান্য",
   "p.plans.pid.governance.planned": "পরিকল্পিত",
   "p.plans.pid.governance.planned_actual_variance":
@@ -1255,6 +1253,7 @@ export const PAGES_BN: Record<PageKey, string> = {
   "p.plans.pid.governance.alloc_person":
     "যাকে বরাদ্দ করা হবে (worker:… রেফারেন্স)",
   "p.plans.pid.governance.add_spent": "{name}-এর ব্যয়ে যোগ করার পরিমাণ",
+  "p.plans.pid.governance.add_spent_button": "{name}-এর ব্যয়ে যোগ করুন",
   "p.plans.pid.governance.add_realized":
     "{name} থেকে অর্জিত মূল্যে যোগ করার পরিমাণ",
   "p.plan_form.identifier_scheme": "শনাক্তকারী {n}: পদ্ধতি",

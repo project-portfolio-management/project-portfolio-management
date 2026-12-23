@@ -1229,7 +1229,6 @@ export const PAGES_PT: Record<PageKey, string> = {
   "p.plans.pid.governance.approved_with_conditions": "aprovado com condições",
   "p.plans.pid.governance.benefit": "Benefício",
   "p.plans.pid.governance.benefit_category": "Categoria do benefício",
-  "p.plans.pid.governance.capex": "capex",
   "p.plans.pid.governance.category": "Categoria",
   "p.plans.pid.governance.choose_objective": "escolher objetivo…",
   "p.plans.pid.governance.commit": "Confirmar",
@@ -1253,7 +1252,6 @@ export const PAGES_PT: Record<PageKey, string> = {
   "p.plans.pid.governance.next": "próximo: {next_gate}",
   "p.plans.pid.governance.objective": "Objetivo",
   "p.plans.pid.governance.open_risks": "riscos abertos: {open}",
-  "p.plans.pid.governance.opex": "opex",
   "p.plans.pid.governance.other": "outro",
   "p.plans.pid.governance.planned": "Planejado",
   "p.plans.pid.governance.planned_actual_variance":
@@ -1282,6 +1280,7 @@ export const PAGES_PT: Record<PageKey, string> = {
   "p.plans.pid.governance.alloc_person":
     "Pessoa a alocar (referência worker:…)",
   "p.plans.pid.governance.add_spent": "Valor a somar ao gasto de {name}",
+  "p.plans.pid.governance.add_spent_button": "Somar ao gasto de {name}",
   "p.plans.pid.governance.add_realized":
     "Valor a somar ao que {name} já rendeu",
   "p.plan_form.identifier_scheme": "Identificador {n}: esquema",

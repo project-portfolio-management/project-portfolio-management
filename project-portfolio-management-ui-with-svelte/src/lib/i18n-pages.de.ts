@@ -1231,7 +1231,6 @@ export const PAGES_DE: Record<PageKey, string> = {
   "p.plans.pid.governance.approved_with_conditions": "mit Auflagen genehmigt",
   "p.plans.pid.governance.benefit": "Nutzen",
   "p.plans.pid.governance.benefit_category": "Nutzenkategorie",
-  "p.plans.pid.governance.capex": "Investitionskosten",
   "p.plans.pid.governance.category": "Kategorie",
   "p.plans.pid.governance.choose_objective": "Ziel auswählen…",
   "p.plans.pid.governance.commit": "Festschreiben",
@@ -1256,7 +1255,6 @@ export const PAGES_DE: Record<PageKey, string> = {
   "p.plans.pid.governance.next": "nächstes: {next_gate}",
   "p.plans.pid.governance.objective": "Ziel",
   "p.plans.pid.governance.open_risks": "offene Risiken: {open}",
-  "p.plans.pid.governance.opex": "Betriebskosten",
   "p.plans.pid.governance.other": "sonstige",
   "p.plans.pid.governance.planned": "Geplant",
   "p.plans.pid.governance.planned_actual_variance":
@@ -1286,6 +1284,8 @@ export const PAGES_DE: Record<PageKey, string> = {
     "Einzuplanende Person (Referenz worker:…)",
   "p.plans.pid.governance.add_spent":
     "Betrag, der zu den Ausgaben für {name} hinzukommt",
+  "p.plans.pid.governance.add_spent_button":
+    "Zu den Ausgaben für {name} hinzufügen",
   "p.plans.pid.governance.add_realized":
     "Betrag, der zum realisierten Nutzen von {name} hinzukommt",
   "p.plan_form.identifier_scheme": "Bezeichner {n}: Schema",

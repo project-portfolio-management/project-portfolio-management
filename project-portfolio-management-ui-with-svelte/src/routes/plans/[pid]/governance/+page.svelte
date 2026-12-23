@@ -213,7 +213,7 @@
       placeholder={minorToInput(0, line.currency)}
       aria-label={t("p.plans.pid.governance.add_spent", { name: line.description })}
     />
-    <button class="button small" type="submit" aria-label={t("p.plans.pid.governance.add_spent", { name: line.description })}>+</button>
+    <button class="button small" type="submit" aria-label={t("p.plans.pid.governance.add_spent_button", { name: line.description })}>+</button>
   </form>
 {/snippet}
 
@@ -373,7 +373,7 @@
     }}
   >
     <input placeholder={t("p.plans.pid.governance.new_budget_line")} aria-label={t("p.plans.pid.governance.new_budget_line")} bind:value={lineDescription} required />
-    <select bind:value={lineCategory} aria-label={t("p.plans.pid.governance.category")}><option value="capex">{t("p.plans.pid.governance.capex")}</option><option value="opex">{t("p.plans.pid.governance.opex")}</option></select>
+    <select bind:value={lineCategory} aria-label={t("p.plans.pid.governance.category")}><option value="capex">{enumLabel("pk_class", "capex")}</option><option value="opex">{enumLabel("pk_class", "opex")}</option></select>
     <input bind:value={lineCurrency} required maxlength="3" size="4" aria-label={t("p.plans.pid.governance.currency")} placeholder={t("p.money.currency_hint")} />
     <input placeholder={t("p.plans.pid.governance.planned_major")} aria-label={t("p.plans.pid.governance.planned_major")} bind:value={linePlanned} inputmode="decimal" size="10" required />
     <button class="button small" type="submit">{t("ppm.gov.addLine")}</button>

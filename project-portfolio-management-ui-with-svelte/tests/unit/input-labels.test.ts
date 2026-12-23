@@ -2,6 +2,8 @@
 // when something is typed, and not every reader says it. Read from every component's syntax tree. What it does not see: a box
 // drawn by another library's component, and whether the name says what the box is for.
 import { describe, expect, it } from "vitest";
+import { PAGES_CY } from "../../src/lib/i18n-pages.cy";
+import { PAGES_HI } from "../../src/lib/i18n-pages.hi";
 import {
   attribute,
   lineOf,
@@ -58,6 +60,35 @@ describe("the name of every box", () => {
     });
     expect(boxes).toBeGreaterThan(500);
     expect(found).toEqual([]);
+  });
+
+  it("no button has the name of a box beside it", { timeout: 60_000 }, () => {
+    const names = (source: string, root: Node, type: RegExp) =>
+      [...walk(root)]
+        .filter((n) => n.type === "RegularElement" && type.test(String(n.name)))
+        .map((n) => attribute(n, "aria-label"))
+        .filter((a) => a !== undefined)
+        .map((a) => source.slice(a.start, a.end));
+    const found = svelteFiles().flatMap((file) => {
+      const { source, tree } = read(file);
+      const boxes = names(source, tree, /^(input|select|textarea)$/);
+      return names(source, tree, /^button$/)
+        .filter((n) => boxes.includes(n))
+        .map((n) => `${file} ${n}`);
+    });
+    expect(found).toEqual([]);
+  });
+
+  // "Cynllun" and "योजना" are the words for a plan too.
+  it("the box for an identifier's scheme does not say plan", () => {
+    const key = "p.plan_form.identifier_scheme";
+    for (const [pages, plan] of [
+      [PAGES_CY, "cynllun"],
+      [PAGES_HI, "योजना"],
+    ] as const) {
+      expect(pages["p.reviews.plan"]).toBe(plan);
+      expect(pages[key]).not.toContain(plan);
+    }
   });
 
   it.each([

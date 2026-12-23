@@ -1236,7 +1236,6 @@ export const PAGES_ES: Record<PageKey, string> = {
   "p.plans.pid.governance.approved_with_conditions": "aprobado con condiciones",
   "p.plans.pid.governance.benefit": "Beneficio",
   "p.plans.pid.governance.benefit_category": "Categoría de beneficio",
-  "p.plans.pid.governance.capex": "inversión de capital",
   "p.plans.pid.governance.category": "Categoría",
   "p.plans.pid.governance.choose_objective": "elija un objetivo…",
   "p.plans.pid.governance.commit": "Confirmar",
@@ -1260,7 +1259,6 @@ export const PAGES_ES: Record<PageKey, string> = {
   "p.plans.pid.governance.next": "siguiente: {next_gate}",
   "p.plans.pid.governance.objective": "Objetivo",
   "p.plans.pid.governance.open_risks": "riesgos abiertos: {open}",
-  "p.plans.pid.governance.opex": "gasto operativo",
   "p.plans.pid.governance.other": "otro",
   "p.plans.pid.governance.planned": "Previsto",
   "p.plans.pid.governance.planned_actual_variance":
@@ -1289,6 +1287,7 @@ export const PAGES_ES: Record<PageKey, string> = {
   "p.plans.pid.governance.alloc_person":
     "Persona que se asigna (referencia worker:…)",
   "p.plans.pid.governance.add_spent": "Importe que se añade al gasto de {name}",
+  "p.plans.pid.governance.add_spent_button": "Añadir al gasto de {name}",
   "p.plans.pid.governance.add_realized":
     "Importe que se añade a lo obtenido con {name}",
   "p.plan_form.identifier_scheme": "Identificador {n}: esquema",

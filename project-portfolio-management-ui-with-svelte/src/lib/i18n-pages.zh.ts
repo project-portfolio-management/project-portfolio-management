@@ -1163,7 +1163,6 @@ export const PAGES_ZH: Record<PageKey, string> = {
   "p.plans.pid.governance.approved_with_conditions": "有条件批准",
   "p.plans.pid.governance.benefit": "收益",
   "p.plans.pid.governance.benefit_category": "收益类别",
-  "p.plans.pid.governance.capex": "资本支出",
   "p.plans.pid.governance.category": "类别",
   "p.plans.pid.governance.choose_objective": "选择目标…",
   "p.plans.pid.governance.commit": "确认",
@@ -1187,7 +1186,6 @@ export const PAGES_ZH: Record<PageKey, string> = {
   "p.plans.pid.governance.next": "下一关口：{next_gate}",
   "p.plans.pid.governance.objective": "目标",
   "p.plans.pid.governance.open_risks": "未决风险：{open}",
-  "p.plans.pid.governance.opex": "运营支出",
   "p.plans.pid.governance.other": "其他",
   "p.plans.pid.governance.planned": "计划",
   "p.plans.pid.governance.planned_actual_variance":
@@ -1215,6 +1213,7 @@ export const PAGES_ZH: Record<PageKey, string> = {
   "p.plans.pid.governance.worker_uuid": "worker:<uuid>",
   "p.plans.pid.governance.alloc_person": "要分配的人员（worker:… 引用）",
   "p.plans.pid.governance.add_spent": "要加到“{name}”支出中的金额",
+  "p.plans.pid.governance.add_spent_button": "加到“{name}”的支出中",
   "p.plans.pid.governance.add_realized": "要加到“{name}”已实现金额中的金额",
   "p.plan_form.identifier_scheme": "标识符 {n}：体系",
   "p.plan_form.identifier_value": "标识符 {n}：值",

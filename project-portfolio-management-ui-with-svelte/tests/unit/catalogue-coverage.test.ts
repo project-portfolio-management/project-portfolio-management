@@ -35,8 +35,6 @@ const SAME_IN_WELSH = new Set([
   "RACI — PPM",
   "PROJ-2026",
   "uuid",
-  "capex",
-  "opex",
   "person:…",
   "person:<uuid>",
   "worker:<uuid>",

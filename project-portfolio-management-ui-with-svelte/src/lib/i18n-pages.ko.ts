@@ -1198,7 +1198,6 @@ export const PAGES_KO: Record<PageKey, string> = {
   "p.plans.pid.governance.approved_with_conditions": "조건부 승인",
   "p.plans.pid.governance.benefit": "효익",
   "p.plans.pid.governance.benefit_category": "효익 분류",
-  "p.plans.pid.governance.capex": "자본 지출(capex)",
   "p.plans.pid.governance.category": "분류",
   "p.plans.pid.governance.choose_objective": "목표 선택…",
   "p.plans.pid.governance.commit": "확정",
@@ -1222,7 +1221,6 @@ export const PAGES_KO: Record<PageKey, string> = {
   "p.plans.pid.governance.next": "다음: {next_gate}",
   "p.plans.pid.governance.objective": "목표",
   "p.plans.pid.governance.open_risks": "미해결 위험: {open}",
-  "p.plans.pid.governance.opex": "운영 지출(opex)",
   "p.plans.pid.governance.other": "기타",
   "p.plans.pid.governance.planned": "계획",
   "p.plans.pid.governance.planned_actual_variance":
@@ -1250,6 +1248,7 @@ export const PAGES_KO: Record<PageKey, string> = {
   "p.plans.pid.governance.worker_uuid": "worker:<uuid>",
   "p.plans.pid.governance.alloc_person": "배정할 사람(worker:… 참조)",
   "p.plans.pid.governance.add_spent": "{name} 지출에 더할 금액",
+  "p.plans.pid.governance.add_spent_button": "{name} 지출에 더하기",
   "p.plans.pid.governance.add_realized": "{name} 실현액에 더할 금액",
   "p.plan_form.identifier_scheme": "식별자 {n}: 체계",
   "p.plan_form.identifier_value": "식별자 {n}: 값",

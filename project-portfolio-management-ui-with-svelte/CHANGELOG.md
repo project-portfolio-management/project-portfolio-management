@@ -244,6 +244,13 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
   field now, and so do a risk's delay and its task: if one was typed in, both stay, and the line above the form says what is stored.
 - Not done: a KPI's target and its unit are still separate fields. Not run against the real service.
 
+### Fixed — four words (AU-143, AU-145, follow-up, 2026-12-23)
+
+- The box for an amount spent and its "+" button had one name. The button is "Add to the spending on …" now, and a test refuses a button with the name of a box in the same component.
+- A budget line's class was "capital" in the table and "capex" in the list to choose from. It is "capital" or "revenue" in both, as on the other pages.
+- The Welsh and Hindi names of the box for an identifier's scheme used the word for a plan. They say "system" now.
+- The new and changed texts are machine-written in the other languages, not reviewed.
+
 ## [0.3.1] - 2026-12-20
 
 ### Changed — release metadata and dependency pins (2026-12-20)

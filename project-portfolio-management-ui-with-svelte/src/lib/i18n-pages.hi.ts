@@ -1195,7 +1195,6 @@ export const PAGES_HI: Record<PageKey, string> = {
   "p.plans.pid.governance.approved_with_conditions": "शर्तों के साथ स्वीकृत",
   "p.plans.pid.governance.benefit": "लाभ",
   "p.plans.pid.governance.benefit_category": "लाभ श्रेणी",
-  "p.plans.pid.governance.capex": "पूँजीगत व्यय",
   "p.plans.pid.governance.category": "श्रेणी",
   "p.plans.pid.governance.choose_objective": "उद्देश्य चुनें…",
   "p.plans.pid.governance.commit": "प्रतिबद्ध करें",
@@ -1219,7 +1218,6 @@ export const PAGES_HI: Record<PageKey, string> = {
   "p.plans.pid.governance.next": "अगला: {next_gate}",
   "p.plans.pid.governance.objective": "उद्देश्य",
   "p.plans.pid.governance.open_risks": "खुले जोखिम: {open}",
-  "p.plans.pid.governance.opex": "परिचालन व्यय",
   "p.plans.pid.governance.other": "अन्य",
   "p.plans.pid.governance.planned": "नियोजित",
   "p.plans.pid.governance.planned_actual_variance":
@@ -1248,9 +1246,10 @@ export const PAGES_HI: Record<PageKey, string> = {
   "p.plans.pid.governance.alloc_person":
     "आवंटित किया जाने वाला व्यक्ति (worker:… संदर्भ)",
   "p.plans.pid.governance.add_spent": "{name} के खर्च में जोड़ी जाने वाली राशि",
+  "p.plans.pid.governance.add_spent_button": "{name} के खर्च में जोड़ें",
   "p.plans.pid.governance.add_realized":
     "{name} से प्राप्त मूल्य में जोड़ी जाने वाली राशि",
-  "p.plan_form.identifier_scheme": "पहचानकर्ता {n}: योजना",
+  "p.plan_form.identifier_scheme": "पहचानकर्ता {n}: प्रणाली",
   "p.plan_form.identifier_value": "पहचानकर्ता {n}: मान",
   "p.plan_form.remove_identifier": "पहचानकर्ता {n} हटाएँ",
   "p.plans.pid.handover.already_held_row":

@@ -1192,7 +1192,6 @@ export const PAGES_AR: Record<PageKey, string> = {
   "p.plans.pid.governance.approved_with_conditions": "معتمد بشروط",
   "p.plans.pid.governance.benefit": "المنفعة",
   "p.plans.pid.governance.benefit_category": "فئة المنفعة",
-  "p.plans.pid.governance.capex": "نفقات رأسمالية",
   "p.plans.pid.governance.category": "الفئة",
   "p.plans.pid.governance.choose_objective": "اختر هدفًا…",
   "p.plans.pid.governance.commit": "اعتماد",
@@ -1216,7 +1215,6 @@ export const PAGES_AR: Record<PageKey, string> = {
   "p.plans.pid.governance.next": "التالي: {next_gate}",
   "p.plans.pid.governance.objective": "الهدف",
   "p.plans.pid.governance.open_risks": "المخاطر المفتوحة: {open}",
-  "p.plans.pid.governance.opex": "نفقات تشغيلية",
   "p.plans.pid.governance.other": "أخرى",
   "p.plans.pid.governance.planned": "المخطط",
   "p.plans.pid.governance.planned_actual_variance":
@@ -1244,6 +1242,7 @@ export const PAGES_AR: Record<PageKey, string> = {
   "p.plans.pid.governance.worker_uuid": "worker:<uuid>",
   "p.plans.pid.governance.alloc_person": "الشخص المراد تخصيصه (مرجع worker:…)",
   "p.plans.pid.governance.add_spent": "المبلغ المراد إضافته إلى إنفاق {name}",
+  "p.plans.pid.governance.add_spent_button": "أضف إلى إنفاق {name}",
   "p.plans.pid.governance.add_realized":
     "المبلغ المراد إضافته إلى ما تحقق من {name}",
   "p.plan_form.identifier_scheme": "المعرّف {n}: النظام",

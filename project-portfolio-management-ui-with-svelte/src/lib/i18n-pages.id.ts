@@ -1226,7 +1226,6 @@ export const PAGES_ID: Record<PageKey, string> = {
   "p.plans.pid.governance.approved_with_conditions": "disetujui dengan syarat",
   "p.plans.pid.governance.benefit": "Manfaat",
   "p.plans.pid.governance.benefit_category": "Kategori manfaat",
-  "p.plans.pid.governance.capex": "capex",
   "p.plans.pid.governance.category": "Kategori",
   "p.plans.pid.governance.choose_objective": "pilih sasaran…",
   "p.plans.pid.governance.commit": "Tetapkan",
@@ -1250,7 +1249,6 @@ export const PAGES_ID: Record<PageKey, string> = {
   "p.plans.pid.governance.next": "berikutnya: {next_gate}",
   "p.plans.pid.governance.objective": "Sasaran",
   "p.plans.pid.governance.open_risks": "risiko terbuka: {open}",
-  "p.plans.pid.governance.opex": "opex",
   "p.plans.pid.governance.other": "lainnya",
   "p.plans.pid.governance.planned": "Terencana",
   "p.plans.pid.governance.planned_actual_variance":
@@ -1280,6 +1278,7 @@ export const PAGES_ID: Record<PageKey, string> = {
     "Orang yang dialokasikan (referensi worker:…)",
   "p.plans.pid.governance.add_spent":
     "Jumlah yang ditambahkan ke pengeluaran {name}",
+  "p.plans.pid.governance.add_spent_button": "Tambahkan ke pengeluaran {name}",
   "p.plans.pid.governance.add_realized":
     "Jumlah yang ditambahkan ke hasil {name}",
   "p.plan_form.identifier_scheme": "Pengenal {n}: skema",

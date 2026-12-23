@@ -1234,7 +1234,6 @@ export const PAGES_VI: Record<PageKey, string> = {
   "p.plans.pid.governance.approved_with_conditions": "phê duyệt có điều kiện",
   "p.plans.pid.governance.benefit": "Lợi ích",
   "p.plans.pid.governance.benefit_category": "Loại lợi ích",
-  "p.plans.pid.governance.capex": "chi phí đầu tư (capex)",
   "p.plans.pid.governance.category": "Hạng mục",
   "p.plans.pid.governance.choose_objective": "chọn mục tiêu…",
   "p.plans.pid.governance.commit": "Cam kết",
@@ -1258,7 +1257,6 @@ export const PAGES_VI: Record<PageKey, string> = {
   "p.plans.pid.governance.next": "tiếp theo: {next_gate}",
   "p.plans.pid.governance.objective": "Mục tiêu",
   "p.plans.pid.governance.open_risks": "rủi ro đang mở: {open}",
-  "p.plans.pid.governance.opex": "chi phí vận hành (opex)",
   "p.plans.pid.governance.other": "khác",
   "p.plans.pid.governance.planned": "Kế hoạch",
   "p.plans.pid.governance.planned_actual_variance":
@@ -1287,6 +1285,7 @@ export const PAGES_VI: Record<PageKey, string> = {
   "p.plans.pid.governance.alloc_person":
     "Người được phân bổ (tham chiếu worker:…)",
   "p.plans.pid.governance.add_spent": "Số tiền cộng vào chi tiêu của {name}",
+  "p.plans.pid.governance.add_spent_button": "Cộng vào chi tiêu của {name}",
   "p.plans.pid.governance.add_realized":
     "Số tiền cộng vào giá trị đã đạt của {name}",
   "p.plan_form.identifier_scheme": "Mã định danh {n}: hệ thống",

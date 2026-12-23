@@ -1238,7 +1238,6 @@ export const PAGES_RU: Record<PageKey, string> &
   "p.plans.pid.governance.approved_with_conditions": "утверждено с условиями",
   "p.plans.pid.governance.benefit": "Выгода",
   "p.plans.pid.governance.benefit_category": "Категория выгоды",
-  "p.plans.pid.governance.capex": "капитальные затраты",
   "p.plans.pid.governance.category": "Категория",
   "p.plans.pid.governance.choose_objective": "выберите цель…",
   "p.plans.pid.governance.commit": "Зафиксировать",
@@ -1263,7 +1262,6 @@ export const PAGES_RU: Record<PageKey, string> &
   "p.plans.pid.governance.next": "далее: {next_gate}",
   "p.plans.pid.governance.objective": "Цель",
   "p.plans.pid.governance.open_risks": "открытых рисков: {open}",
-  "p.plans.pid.governance.opex": "операционные затраты",
   "p.plans.pid.governance.other": "прочее",
   "p.plans.pid.governance.planned": "План",
   "p.plans.pid.governance.planned_actual_variance":
@@ -1293,6 +1291,7 @@ export const PAGES_RU: Record<PageKey, string> &
   "p.plans.pid.governance.alloc_person": "Кого назначить (ссылка worker:…)",
   "p.plans.pid.governance.add_spent":
     "Сумма, добавляемая к расходам по «{name}»",
+  "p.plans.pid.governance.add_spent_button": "Добавить к расходам по «{name}»",
   "p.plans.pid.governance.add_realized":
     "Сумма, добавляемая к полученному по «{name}»",
   "p.plan_form.identifier_scheme": "Идентификатор {n}: схема",

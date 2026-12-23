@@ -283,12 +283,6 @@ const CUTS: &[(&str, &str, usize, Says)] = &[
         Says::Described("the caller's own `limit`, 100 when absent"),
     ),
     (
-        "controllers/email_deliveries.rs",
-        "run_due",
-        1,
-        Says::NotCut("a batch of the background retry; the next pass takes the rest"),
-    ),
-    (
         "controllers/engineering/agile.rs",
         "standup",
         2,
@@ -555,12 +549,6 @@ const CUTS: &[(&str, &str, usize, Says)] = &[
     ),
     (
         "controllers/sinks.rs",
-        "run_due",
-        1,
-        Says::NotCut("a batch of the background delivery; the next pass takes the rest"),
-    ),
-    (
-        "controllers/sinks.rs",
         "sink_log",
         2,
         Says::Word("say_cut("),
@@ -724,6 +712,26 @@ const CUTS: &[(&str, &str, usize, Says)] = &[
         Says::Word("possible starts fits"),
     ),
     (
+        "domain/src/mspdi_exceptions.rs",
+        "days",
+        2,
+        Says::Word("only its first {MAX_DAYS} are read"),
+    ),
+    (
+        "scheduled_jobs.rs",
+        "claim",
+        1,
+        Says::NotCut(
+            "the runs of one interval and what is left of the one before, five of each at most",
+        ),
+    ),
+    (
+        "controllers/oversight.rs",
+        "count_actorless",
+        1,
+        Says::NotCut("one page of a loop that reads every row"),
+    ),
+    (
         "domain/src/exceptions_digest.rs",
         "build",
         1,
@@ -849,9 +857,9 @@ const CUTS: &[(&str, &str, usize, Says)] = &[
     ),
     (
         "tasks/search.rs",
-        "reindex",
+        "fill",
         1,
-        Says::NotCut("one page of a loop that reads every plan"),
+        Says::NotCut("one page of a loop that reads every plan there was at its start"),
     ),
     (
         "tba/cumulative.rs",

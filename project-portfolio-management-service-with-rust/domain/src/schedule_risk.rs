@@ -175,7 +175,7 @@ pub struct Outcome {
     pub earliest: Option<Date>,
     /// Latest simulated finish.
     pub latest: Option<Date>,
-    /// Finish date counts, in date order: the earliest [`MAX_HISTOGRAM`] dates.
+    /// Finish date counts, in date order: the earliest 400 dates.
     pub histogram: Vec<(Date, usize)>,
     /// Whether later dates were left out of the histogram. The percentiles count every iteration.
     pub histogram_truncated: bool,

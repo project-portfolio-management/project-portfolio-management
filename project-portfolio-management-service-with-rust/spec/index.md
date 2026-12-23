@@ -2392,8 +2392,7 @@ another parent in several ways (an edit, an import, a merge, a template), and a 
   deployment, a finished milestone and an external ask, and the cut-off of a director pack. The first month of the capacity heatmap and the
   current month of the confidence history and the portfolio map are that zone's too. A scheduled pack is cut off at the last second of its month
   there. A census in `domain/src/tz.rs` refuses `.date_naive()` in the controllers. A second one finds each day that is made an instant as a day in
-  UTC (`and_utc`), in the service and the domain crate, and names two: the window of the oversight views, which is in UTC by design, and the week of
-  the exceptions digest, a known fault that is still to be put right.
+  UTC (`and_utc`), in the service and the domain crate, and names one: the window of the oversight views, which is in UTC by design.
 - **A partner that has not reported is not short.** `partner_delivery_short` in the capacity heatmap compares what was delivered with what was
   committed where a delivery is recorded. `partner_supply_unreported_fte` is the rest of what partners committed; null with no partner supply.
 - **The weak `ETag` of a view leaves out its own `as_of`** (`controllers::etag_of`), so a page that did not change is answered `304`.

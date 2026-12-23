@@ -1458,7 +1458,7 @@ pub async fn sweep_due(ctx: &AppContext) -> Result<(usize, usize, bool)> {
         let item = work_attempts::Item {
             work: work_attempts::Work::ScheduledAction,
             subject: row.pid,
-            due: row.due_at.to_utc().date_naive(),
+            due: crate::tz::deployment_date(row.due_at.to_utc()),
         };
         let Some(attempt) = work_attempts::claim(ctx, item).await? else {
             skipped += 1;

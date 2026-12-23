@@ -276,19 +276,11 @@ mod tests {
 
     /// The files where a day is made an instant as if it were a day in UTC (`…and_utc()`), how often, and why that stands.
     /// A day in the deployment's zone starts and ends at other instants: [`end_of_day`] or `Tz::from_local_datetime`.
-    const DAYS_IN_UTC: &[(&str, usize, &str)] = &[
-        (
-            "../src/controllers/exceptions_digest.rs",
-            1,
-            "known fault: the week of the digest starts at midnight UTC of the deployment's Monday; to be put right in its own \
-             change, which takes this line out",
-        ),
-        (
-            "../src/controllers/oversight.rs",
-            1,
-            "a bare date in `from` and `to` of a window is a day in UTC, as the parameter says",
-        ),
-    ];
+    const DAYS_IN_UTC: &[(&str, usize, &str)] = &[(
+        "../src/controllers/oversight.rs",
+        1,
+        "a bare date in `from` and `to` of a window is a day in UTC, as the parameter says",
+    )];
 
     /// AU-178: the other way round from the census above. A count of one line more or less fails too, so that a line goes
     /// when its place is put right.

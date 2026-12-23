@@ -63,3 +63,50 @@ async fn the_scheduler_and_a_cron_task_at_one_moment_send_one_digest() {
     })
     .await;
 }
+
+/// AU-138, AU-178: whether a person has had this week's is judged by the days of the deployment's zone, not by those of UTC.
+#[tokio::test]
+#[ignore = "requires PostgreSQL (DB_URL); run with `cargo test --test main weekly_digest:: -- --ignored`"]
+async fn the_week_of_a_digest_is_the_week_in_the_deployments_zone() {
+    axa_test::own_process!();
+    request::<App, _, _>(|_request, ctx| async move {
+        let db = project_portfolio_management::db::pool(&ctx);
+        let monday = "2026-12-21".parse().unwrap();
+        for (zone, sent_at, sends) in [
+            // Monday, five in the morning there; still Sunday in UTC. This week's is there.
+            ("Pacific/Kiritimati", "2026-12-20T15:00:00Z", 0),
+            // Sunday, seven in the evening there; Monday already in UTC. That was last week's.
+            ("Pacific/Honolulu", "2026-12-21T05:00:00Z", 1),
+        ] {
+            // Stored, not only set: the refresher that starts with the service reads the table.
+            sqlx::query(
+                "INSERT INTO deployment_settings (key, value, updated_at) VALUES ('today_time_zone', $1, now())
+                 ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value",
+            )
+            .bind(zone)
+            .execute(db)
+            .await
+            .unwrap();
+            project_portfolio_management::controllers::settings::refresh(&ctx)
+                .await
+                .unwrap();
+            let who = [format!("person:{}", uuid::Uuid::new_v4())];
+            assert_eq!(send_weekly(&ctx, &who, monday).await.unwrap().sent, 1);
+            sqlx::query(
+                "UPDATE notifications SET created_at = $1::timestamptz WHERE recipient_ref = $2",
+            )
+            .bind(sent_at)
+            .bind(&who[0])
+            .execute(db)
+            .await
+            .unwrap();
+            let again = send_weekly(&ctx, &who, monday).await.unwrap();
+            assert_eq!((again.sent, again.already), (sends, 1 - sends), "{zone}");
+        }
+        sqlx::query("DELETE FROM deployment_settings WHERE key = 'today_time_zone'")
+            .execute(db)
+            .await
+            .unwrap();
+    })
+    .await;
+}

@@ -3807,6 +3807,8 @@ export const PAGES_JA: Record<PageKey, string> = {
     "シミュレーションしたコスト（{currency}）のヒストグラム。P50、P80、P90 と予算を表示",
   "c.CumulativeFlow.chart_label":
     "暦日 {days} 日間の累積フロー。ピークは {peak} 件のタスク",
+  "c.CumulativeFlow.grouped":
+    "この計画の状態は図の色より多いため、帯は同じ意味の状態をまとめたものです。数値では状態ごとに示します。",
   "p.plans.pid.onboarding.owner_of": "{title} の担当者",
   "p.plans.pid.onboarding.due_date_of": "{title} の期限日",
   "p.plans.pid.onboarding.why_skip_title": "{title} をスキップする理由",

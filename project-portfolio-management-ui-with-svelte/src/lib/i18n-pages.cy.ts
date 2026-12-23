@@ -3858,6 +3858,8 @@ export const PAGES_CY: Record<PageKey, string> = {
     "Histogram o gost {currency} efelychiedig, gyda P50, P80, P90 a'r gyllideb wedi'u marcio",
   "c.CumulativeFlow.chart_label":
     "Llif cronnus dros {days} diwrnod calendr, gan gyrraedd uchafswm o {peak} tasg",
+  "c.CumulativeFlow.grouped":
+    "Mae gan y cynllun hwn fwy o gyflyrau nag sydd o liwiau yn y siart, felly mae band yn cynnwys pob cyflwr o'r un ystyr. Mae'r rhifau'n dangos pob cyflwr.",
   "p.plans.pid.onboarding.owner_of": "Perchennog {title}",
   "p.plans.pid.onboarding.due_date_of": "Dyddiad dyledus {title}",
   "p.plans.pid.onboarding.why_skip_title": "Pam hepgor {title}",

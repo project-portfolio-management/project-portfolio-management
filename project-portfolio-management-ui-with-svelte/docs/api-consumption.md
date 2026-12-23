@@ -5,7 +5,7 @@ The first rows (list, create, detail, edit, delete, check duplicates, merge, sch
 
 | UI action | Endpoint |
 |---|---|
-| Time-based analysis (`/plans/[pid]/flow`) | `GET /api/plans/{pid}/{time-analysis,constraints,aging-wip,flow,cumulative-flow}` · `GET /api/plans/{pid}/tasks/{tid}/{time-analysis,transitions}` · `GET /api/flow-classes` — all read-only; the transition log is written by the task create/move calls |
+| Time-based analysis (`/plans/[pid]/flow`) | `GET /api/plans/{pid}/{time-analysis,constraints,aging-wip,flow,cumulative-flow}` · `GET /api/plans/{pid}/tasks/{tid}/{time-analysis,transitions}` · `GET /api/flow-classes` · `GET /api/plans/{pid}/workflow` (the plan's own states, for the chart) — all read-only; the transition log is written by the task create/move calls |
 | Collaborative review (`/reviews`) | `POST / GET /api/reviews` · `/{pid}/respond` · `/{pid}/submit` · `GET /api/reviews/consensus` |
 | Automations (`/automations`) | `POST / GET /api/automations` · `/{pid}/enable`·`/disable` · `GET /api/automations/runs` |
 | Scheduled actions (`/automations`) | `POST / GET /api/scheduled-actions` · `POST /api/scheduled-actions/sweep` |
@@ -76,7 +76,7 @@ The first rows (list, create, detail, edit, delete, check duplicates, merge, sch
 | The calendar feed (`/me`, `FeedToken.svelte`) | `POST /api/me/feed-token` (after a question; the addresses shown once, through the proxy) · `POST /api/me/feed-token/revoke` (after a question) |
 | What I follow (`/me`, `MyWatching.svelte`) | `GET /api/me/watching` · `POST /api/watchers/unwatch` (after a question) · `GET /api/plans/{pid}` (plan names) |
 | The work over time (`/me`, `MyWorkProfile.svelte`) | `GET /api/work-profile?period=&from=&to=` (weeks not sent) |
-| Recording time (`/me/timesheet`, `TimeEntryForm.svelte`) | `POST /api/plans/{pid}/time-entries` (after a question; defaults not sent) · `GET /api/plans/{pid}/time-entries` (the caller's own kept) · `GET /api/plans` · `GET /api/plans/{pid}/tasks` |
+| Recording time (`/me/timesheet`, `TimeEntryForm.svelte`) | `POST /api/plans/{pid}/time-entries` (after a question; defaults not sent) · `GET /api/plans/{pid}/time-entries` (the caller's own kept) · `GET /api/plans` · `GET /api/plans/{pid}/tasks` · `GET /api/plans/{pid}/workflow` (which states are finished) |
 | The time report (`/reports`, `TimeReport.svelte`) | `GET /api/time-reports?group_by=&from=&to=&plan=&person=` (and `&format=csv`, a link) · `GET /api/plans` |
 | Hammocks (`/plans/[pid]/critical-path`, `Hammocks.svelte`) | `GET /api/plans/{pid}/hammocks` · `POST …/tasks/{t_pid}/hammock` (`{enabled}`, after a question) · `POST …/hammocks/{h_pid}/links` · `DELETE …/hammocks/{h_pid}/links/{member}` (after a question) · `GET /api/plans/{pid}/tasks` |
 | The tasks of linked plans (`/plans/[pid]/critical-path`, `ExternalTasks.svelte`) | `GET /api/plans/{pid}/cpm` (its `external` nodes and `cross_plan` edges, drawn) |

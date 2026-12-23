@@ -3692,6 +3692,8 @@ export const PAGES_AR: Record<PageKey, string> = {
     "مدرج تكراري للتكلفة المحاكاة بعملة {currency}، مع تعليم P50 وP80 وP90 والميزانية",
   "c.CumulativeFlow.chart_label":
     "التدفق التراكمي على مدى {days} أيام تقويمية، بذروة {peak} مهام",
+  "c.CumulativeFlow.grouped":
+    "لهذه الخطة حالات أكثر من ألوان المخطط، لذلك يمثل كل نطاق جميع الحالات ذات المعنى الواحد. تُظهر الأرقام كل حالة.",
   "p.plans.pid.onboarding.owner_of": "مالك {title}",
   "p.plans.pid.onboarding.due_date_of": "تاريخ استحقاق {title}",
   "p.plans.pid.onboarding.why_skip_title": "سبب تجاوز {title}",

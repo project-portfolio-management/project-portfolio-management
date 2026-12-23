@@ -3955,6 +3955,15 @@ source, and refuses a component that offers a plan's tasks without the note. A l
   "Save types" waits until the page has loaded, as an empty list means every type.
 - **Deleting a plan** asks first, by name.
 
+## What a task's state means (AU-168, in the interface)
+
+A plan's workflow may give its states any name. A page asks what a state means (`src/lib/task-state.ts`, `isFinished`, from `GET /api/plans/{pid}/workflow`) and never
+compares it with the word `done`; `tests/unit/task-state.test.ts` refuses that in a component. A state the workflow does not declare keeps its built-in meaning, as in the service, and
+when the workflow cannot be read the built-in states are meant. The time entry form and the deployment moves page leave finished tasks out this way.
+The cumulative flow diagram has one band for each state of the plan's workflow, finished work at the bottom, and one for any other state that holds a task, so the bands
+add up to the total (`src/lib/cumulative-flow-view.ts`). With more than five states, the number of colours, a band is all the states of one meaning, the page
+says so, and the table keeps each state. **Not built:** the board and `/kanban` have the five built-in columns, and a task in another state stands under "To do".
+
 ## The board's trends past the limit (AU-130)
 
 `/board` shows the stored snapshots `GET /api/board/trends` sends. Past its limit the service sends the latest ones and `truncated: true`;

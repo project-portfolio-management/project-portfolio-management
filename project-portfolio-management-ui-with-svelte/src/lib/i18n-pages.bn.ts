@@ -3745,6 +3745,8 @@ export const PAGES_BN: Record<PageKey, string> = {
     "সিমুলেটেড {currency} ব্যয়ের হিস্টোগ্রাম, P50, P80, P90 ও বাজেট চিহ্নিত",
   "c.CumulativeFlow.chart_label":
     "{days} ক্যালেন্ডার দিনের ক্রমযোজিত প্রবাহ, সর্বোচ্চ {peak}টি কাজ",
+  "c.CumulativeFlow.grouped":
+    "চার্টের রঙের চেয়ে এই পরিকল্পনার অবস্থা বেশি, তাই প্রতিটি ব্যান্ড একই অর্থের সব অবস্থা। সংখ্যাগুলি প্রতিটি অবস্থা দেখায়।",
   "p.plans.pid.onboarding.owner_of": "{title}-এর মালিক",
   "p.plans.pid.onboarding.due_date_of": "{title}-এর নির্ধারিত তারিখ",
   "p.plans.pid.onboarding.why_skip_title": "{title} কেন এড়ানো হচ্ছে",

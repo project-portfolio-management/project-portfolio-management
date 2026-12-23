@@ -3838,6 +3838,8 @@ export const PAGES_VI: Record<PageKey, string> = {
     "Biểu đồ tần suất chi phí {currency} mô phỏng, có đánh dấu P50, P80, P90 và ngân sách",
   "c.CumulativeFlow.chart_label":
     "Luồng tích lũy trong {days} ngày theo lịch, đạt đỉnh {peak} nhiệm vụ",
+  "c.CumulativeFlow.grouped":
+    "Kế hoạch này có nhiều trạng thái hơn số màu của biểu đồ, nên mỗi dải gồm mọi trạng thái cùng ý nghĩa. Các con số cho thấy từng trạng thái.",
   "p.plans.pid.onboarding.owner_of": "Người phụ trách {title}",
   "p.plans.pid.onboarding.due_date_of": "Hạn của {title}",
   "p.plans.pid.onboarding.why_skip_title": "Lý do bỏ qua {title}",

@@ -29,6 +29,7 @@
   import { arrow, formatDecimal } from "#lib/locale-format.js";
   import { page } from "$app/state";
   import CumulativeFlow from "#lib/components/CumulativeFlow.svelte";
+  import { PpmClient, type PlanWorkflow } from "#lib/api/ppm.js";
   import FlowMix from "#lib/components/FlowMix.svelte";
   import {
     TbaClient,
@@ -47,12 +48,15 @@
   // Reactive, so the page follows the URL to another plan (CQ-18); the load effect reads it.
   const pid = $derived(page.params.pid ?? "");
   const tba = TbaClient.withFetch();
+  const ppm = PpmClient.withFetch();
 
   let analysis = $state<PlanTimeAnalysis | null>(null);
   let aging = $state<AgingWip | null>(null);
   let constraints = $state<Constraints | null>(null);
   let flow = $state<PlanFlow | null>(null);
   let cfd = $state<CumulativeFlowData | null>(null);
+  /** The plan's own states; null when they cannot be read, and the chart then takes the built-in ones. */
+  let workflow = $state<PlanWorkflow | null>(null);
   let windowDays = $state(60);
   let error = $state<string | null>(null);
 
@@ -68,9 +72,10 @@
         tba.constraints(pid),
         tba.flow(pid, days),
         tba.cumulativeFlow(pid, days),
+        ppm.planWorkflow(pid).catch(() => null),
       ]);
       if (mine !== latest) return;
-      [analysis, aging, constraints, flow, cfd] = answers;
+      [analysis, aging, constraints, flow, cfd, workflow] = answers;
       error = null;
     } catch (err) {
       if (mine === latest) error = errorText(err, "p.plans.pid.flow.could_not_load_flow_data");
@@ -245,7 +250,7 @@
   </select>
 </label>
 {#if cfd}
-  <CumulativeFlow samples={cfd.samples} note={cfd.note} />
+  <CumulativeFlow samples={cfd.samples} note={cfd.note} {workflow} />
 {/if}
 
 <!-- Where the time goes. -->

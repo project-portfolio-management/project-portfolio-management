@@ -3748,6 +3748,8 @@ export const PAGES_KO: Record<PageKey, string> = {
     "시뮬레이션된 {currency} 비용의 히스토그램, P50, P80, P90 및 예산 표시",
   "c.CumulativeFlow.chart_label":
     "달력 기준 {days}일 동안의 누적 흐름도, 최고 작업 {peak}개",
+  "c.CumulativeFlow.grouped":
+    "이 계획은 상태가 차트의 색보다 많아 한 띠가 같은 뜻의 모든 상태를 나타냅니다. 숫자는 각 상태를 보여 줍니다.",
   "p.plans.pid.onboarding.owner_of": "{title}의 담당자",
   "p.plans.pid.onboarding.due_date_of": "{title}의 기한",
   "p.plans.pid.onboarding.why_skip_title": "{title}을(를) 건너뛰는 이유",

@@ -3848,6 +3848,8 @@ export const PAGES_ID: Record<PageKey, string> = {
     "Histogram biaya {currency} hasil simulasi, dengan P50, P80, P90 dan anggaran ditandai",
   "c.CumulativeFlow.chart_label":
     "Alur kumulatif selama {days} hari kalender, puncak {peak} tugas",
+  "c.CumulativeFlow.grouped":
+    "Rencana ini punya lebih banyak status daripada warna di bagan, jadi satu pita memuat semua status dengan arti yang sama. Angkanya menunjukkan tiap status.",
   "p.plans.pid.onboarding.owner_of": "Pemilik {title}",
   "p.plans.pid.onboarding.due_date_of": "Tanggal jatuh tempo {title}",
   "p.plans.pid.onboarding.why_skip_title": "Alasan melewati {title}",

@@ -972,3 +972,58 @@ test("changing week clears both grids and what was written about them, and a lat
     "◔ Sent for approval: waiting for a decision",
   );
 });
+
+test("recording time: a finished task is not offered, whatever its state is called", async ({
+  page,
+}) => {
+  await stub(page);
+  await stubEntries(page);
+  await page.route(/\/api\/plans\/[^/]+\/tasks$/, (r) =>
+    r.fulfill({
+      json: {
+        tasks: [
+          { pid: "t1", title: "Migrate the CMS", status: "building" },
+          { pid: "t2", title: "Launch", status: "live" },
+        ],
+        counts: {},
+      },
+    }),
+  );
+  await page.route(/\/api\/plans\/[^/]+\/workflow$/, (r) =>
+    r.fulfill({
+      json: {
+        plan_pid: "p",
+        applies_to: "task",
+        source: "plan",
+        constrained: false,
+        workflow: {
+          states: [
+            ["ready", "Ready", "todo"],
+            ["building", "Building", "active"],
+            ["live", "Live", "done"],
+          ].map(([key, label, category]) => ({
+            key,
+            label,
+            category,
+            labels: key === "live" ? { cy: "Yn fyw" } : {},
+            wip_limit: null,
+            is_initial: key === "ready",
+            is_terminal: key === "live",
+          })),
+          transitions: [],
+        },
+      },
+    }),
+  );
+  await open(page);
+  const r = page.getByTestId("record-time");
+  await r.getByRole("button", { name: "Record some time" }).click();
+  const form = r.getByRole("form", { name: "Record time in a plan" });
+  await form
+    .getByRole("combobox", { name: /^Plan\b/ })
+    .selectOption({ label: "Website replatform" });
+  const task = form.getByRole("combobox", { name: /^Task\b/ });
+  await expect(task).toBeEnabled();
+  await expect(task.getByRole("option", { name: "Migrate" })).toHaveCount(1);
+  await expect(task.getByRole("option", { name: "Launch" })).toHaveCount(0);
+});

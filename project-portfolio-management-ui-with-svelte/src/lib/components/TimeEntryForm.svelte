@@ -13,11 +13,12 @@
   import { errorText } from "#lib/error-text.js";
   import { t, type StringKey } from "#lib/i18n.svelte.js";
   import { formatDate, formatInteger } from "#lib/locale-format.js";
+  import { isFinished } from "#lib/task-state.js";
   import { askConfirm } from "#lib/confirm.svelte.js";
   import DataTable from "#lib/components/DataTable.svelte";
   import type { DataGridColumn } from "@lilydesignsystem/svelte-data-grid";
   import { rowOf } from "#lib/row-of.js";
-  import { PpmClient, type Task, type TimeEntry } from "#lib/api/ppm.js";
+  import { PpmClient, type PlanWorkflow, type Task, type TimeEntry } from "#lib/api/ppm.js";
   import { keepPlan, PlanRepository, type PlanList } from "#lib/api/plans.js";
   import PlanListNote from "#lib/components/PlanListNote.svelte";
   import { durationText } from "#lib/timesheet-view.js";
@@ -54,6 +55,8 @@
   let plans = $state<PlanList | null>(null);
   let tasks = $state<Task[] | null>(null);
   let tasksCut = $state<number | null>(null);
+  /** The plan's own states, which say when a task is finished; null when they cannot be read. */
+  let workflow = $state<PlanWorkflow | null>(null);
   let entries = $state<TimeEntry[] | null>(null);
   let entriesFor = $state("");
   let form = $state<TimeEntryForm>(emptyEntryForm(""));
@@ -99,10 +102,11 @@
     form.taskPid = "";
     if (!pid) return;
     try {
-      const [ts, es] = await Promise.all([ppm.listTasks(pid), ppm.timeEntries(pid)]);
+      const [ts, es, flow] = await Promise.all([ppm.listTasks(pid), ppm.timeEntries(pid), ppm.planWorkflow(pid).catch(() => null)]);
       if (mine !== loadPlanTurn) return;
       if (entriesFor !== pid) return;
       tasks = ts.tasks;
+      workflow = flow;
       tasksCut = tasksStopAt(ts);
       entries = me ? ownEntries(es, me) : [];
       loadError = null;
@@ -186,7 +190,7 @@
       <label>{t("p.timeentry.f_task")}
         <select bind:value={form.taskPid} disabled={!tasks}>
           <option value="">{t("p.timeentry.no_task")}</option>
-          {#each (tasks ?? []).filter((x) => x.status !== "done") as task (task.pid)}<option value={task.pid}>{task.title}</option>{/each}
+          {#each (tasks ?? []).filter((x) => !isFinished(workflow, x.status)) as task (task.pid)}<option value={task.pid}>{task.title}</option>{/each}
         </select>
       </label>
       <ListStops at={tasksCut} />

@@ -2,13 +2,15 @@
   Cumulative flow diagram — the board's composition over time, as a
   stacked area chart.
 
-  Bands stack bottom-to-top in board order reversed: `done` at the
-  bottom (it only ever grows), then in_review, in_progress, blocked, and
-  `todo` on top. Read that way the chart answers two questions at a
-  glance that no table does: the **vertical gap** between the top line
-  and the done band is work in progress, and the **horizontal distance**
-  between the two is approximately the cycle time — Little's Law read
-  straight off the picture.
+  Bands stack bottom-to-top by what the plan's states mean: finished work at
+  the bottom (it only ever grows), then what is being worked on, what waits,
+  and what has not started on top. Read that way the chart answers two
+  questions at a glance that no table does: the **vertical gap** between the
+  top line and the finished band is work in progress, and the **horizontal
+  distance** between the two is approximately the cycle time — Little's Law
+  read straight off the picture. The states are those of the plan's workflow
+  (`cumulative-flow-view.ts`); a plan with more states than the palette has
+  colours gets one band for each meaning, and the table keeps every state.
 
   Colours are the validated categorical palette, assigned to bands in a
   fixed order (never cycled, and never re-assigned when a band goes
@@ -22,7 +24,11 @@
   import { rowOf } from "#lib/row-of.js";
   import DataTable from "#lib/components/DataTable.svelte";
   import type { DataGridColumn } from "@lilydesignsystem/svelte-data-grid";
-  import { t } from "#lib/i18n.svelte.js";
+  import { bandsOf, inBand, stackedStates, type Band } from "#lib/cumulative-flow-view.js";
+  import { i18n, t, type StringKey } from "#lib/i18n.svelte.js";
+  import { translated } from "#lib/issue-view.js";
+  import { CATEGORY_KEY } from "#lib/plan-readings-view.js";
+  import type { PlanWorkflow } from "#lib/api/ppm.js";
   import { formatDayMonth } from "#lib/locale-format.js";
   import type { FlowSample } from "#lib/api/tba.js";
 
@@ -31,21 +37,30 @@
     samples: FlowSample[];
     /** The service's derivation note, shown verbatim. */
     note?: string;
+    /** The plan's task workflow; without it the built-in states are meant. */
+    workflow?: PlanWorkflow | null;
   }
-  let { samples, note = "" }: Props = $props();
+  let { samples, note = "", workflow = null }: Props = $props();
 
-  /**
-   * Stack order, bottom to top, with each band's fixed palette slot.
-   * The order is the board's, reversed, so completed work accumulates
-   * along the bottom.
-   */
-  const BANDS = [
-    { status: "done", get label() { return t("p.plans.pid.onboarding.done"); }, slot: 1 },
-    { status: "in_review", get label() { return t("c.CumulativeFlow.in_review"); }, slot: 2 },
-    { status: "in_progress", get label() { return t("c.CumulativeFlow.in_progress"); }, slot: 3 },
-    { status: "blocked", get label() { return t("p.plans.pid.flow.blocked"); }, slot: 4 },
-    { status: "todo", get label() { return t("c.CumulativeFlow.todo"); }, slot: 5 },
-  ] as const;
+  /** The words the chart has for the built-in states. */
+  const BUILT_IN: Record<string, StringKey> = {
+    done: "p.plans.pid.onboarding.done",
+    in_review: "c.CumulativeFlow.in_review",
+    in_progress: "c.CumulativeFlow.in_progress",
+    blocked: "p.plans.pid.flow.blocked",
+    todo: "c.CumulativeFlow.todo",
+  };
+  function nameOf(key: string): string {
+    const own = workflow?.workflow.states.find((s) => s.key === key);
+    const word = BUILT_IN[key];
+    if (word && (!own || workflow?.source !== "plan")) return t(word);
+    return own ? translated(own.labels, i18n.locale) ?? own.label : key;
+  }
+  const states = $derived(stackedStates(workflow, samples));
+  const bands = $derived(
+    bandsOf(workflow, samples).map((b) => ({ ...b, label: b.category ? t(CATEGORY_KEY[b.category] ?? "p.readings.cat_other") : nameOf(b.id) })),
+  );
+  const grouped = $derived(bands.some((b) => b.category !== null));
 
   const W = 720;
   const H = 260;
@@ -75,10 +90,10 @@
    * `tops[b - 1]` and `tops[b]`.
    */
   const tops = $derived(
-    BANDS.map((_, b) =>
+    bands.map((_, b) =>
       samples.map((sample) =>
-        BANDS.slice(0, b + 1).reduce(
-          (sum, band) => sum + (sample.counts[band.status] ?? 0),
+        bands.slice(0, b + 1).reduce(
+          (sum, band) => sum + inBand(sample, band),
           0,
         ),
       ),
@@ -99,8 +114,8 @@
   }
 
   /** Whether a band is present anywhere in the window (an all-zero band is dropped from the legend, not recoloured). */
-  function bandUsed(status: string): boolean {
-    return samples.some((s) => (s.counts[status] ?? 0) > 0);
+  function bandUsed(band: Band): boolean {
+    return samples.some((s) => inBand(s, band) > 0);
   }
 
   const ticks = $derived(
@@ -135,7 +150,7 @@
 
   const columns: DataGridColumn[] = $derived([
     { id: "day", header: t("c.CumulativeFlow.day"), rowHeader: true, accessor: (r) => dayLabel(rowOf<FlowSample>(r).at_ms) },
-    ...BANDS.map((band): DataGridColumn => ({ id: band.status, header: band.label, align: "end", accessor: (r) => rowOf<FlowSample>(r).counts[band.status] ?? 0 })),
+    ...states.map((s): DataGridColumn => ({ id: s.key, header: nameOf(s.key), align: "end", accessor: (r) => rowOf<FlowSample>(r).counts[s.key] ?? 0 })),
     { id: "total", header: t("c.CumulativeFlow.total"), align: "end" },
   ]);
 </script>
@@ -152,8 +167,8 @@
     <p class="muted">{t("c.CumulativeFlow.no_samples_in_this_window")}</p>
   {:else}
     <ul class="legend">
-      {#each BANDS as band (band.status)}
-        {#if bandUsed(band.status)}
+      {#each bands as band (band.id)}
+        {#if bandUsed(band)}
           <li>
             <span class="swatch" style:background="var(--series-{band.slot})"
             ></span>
@@ -162,6 +177,7 @@
         {/if}
       {/each}
     </ul>
+    {#if grouped}<p class="muted" data-testid="cfd-grouped">{t("c.CumulativeFlow.grouped")}</p>{/if}
 
     <svg
       viewBox={`0 0 ${W} ${H}`}
@@ -184,8 +200,8 @@
         </text>
       {/each}
 
-      {#each BANDS as band, b (band.status)}
-        {#if bandUsed(band.status)}
+      {#each bands as band, b (band.id)}
+        {#if bandUsed(band)}
           <!-- The 2px surface gap separates touching bands; it is drawn
                as a stroke in the surface colour, never a border. -->
           <polygon
@@ -230,14 +246,14 @@
         <strong>{dayLabel(sample.at_ms)}</strong>
         <span>{t("c.CumulativeFlow.total_in_progress_done", { total: sample.total, work_in_progress: sample.work_in_progress, done: sample.done })}</span>
         <ul>
-          {#each BANDS as band (band.status)}
-            {#if (sample.counts[band.status] ?? 0) > 0}
+          {#each bands as band (band.id)}
+            {#if inBand(sample, band) > 0}
               <li>
                 <span
                   class="swatch"
                   style:background="var(--series-{band.slot})"
                 ></span>
-                {band.label}: {sample.counts[band.status]}
+                {band.label}: {inBand(sample, band)}
               </li>
             {/if}
           {/each}

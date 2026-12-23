@@ -182,6 +182,15 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 - One click deleted a plan. The page asks first.
 - Not done: the rows after the cut cannot be read on these pages, and a list as long as the cut says "there may be more" even when it is whole. Not run against the real service. Four texts are machine-written in the other languages, not reviewed.
 
+### Fixed — a finished task is known by what its state means, and the flow chart draws every state (AU-168 in the interface, 2026-12-23)
+
+- The time entry form and the deployment moves page left out only tasks in the state spelled `done`, so a plan with its own states was offered its finished tasks. They ask the plan's workflow now.
+- The cumulative flow chart drew only the five built-in states: a plan with its own had an empty chart under a full total. It draws the plan's states, by their own names. With more
+  than five, each band is all the states of one meaning, and the table shows each state.
+- A test refuses a component that compares a state with the word `done`.
+- Not done: the board and `/kanban` still have the five built-in columns, and put a task in another state under "To do". Not run against the real service. One text is machine-written in
+  the other languages, not reviewed.
+
 ## [0.3.1] - 2026-12-20
 
 ### Changed — release metadata and dependency pins (2026-12-20)

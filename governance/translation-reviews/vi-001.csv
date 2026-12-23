@@ -3409,6 +3409,7 @@ p.plans.pid.costs.recorded_one,Recorded {recorded} time entry; {already_recorded
 p.plans.pid.costs.recorded_other,Recorded {recorded} time entries; {already_recorded} were already recorded; {length} have no rate.,Đã ghi nhận {recorded} mục thời gian; {already_recorded} đã được ghi nhận trước đó; {length} chưa có đơn giá.,,,
 c.CostRiskView.histogram_label,"Histogram of simulated {currency} cost, with P50, P80, P90 and the budget marked","Biểu đồ tần suất chi phí {currency} mô phỏng, có đánh dấu P50, P80, P90 và ngân sách",,,
 c.CumulativeFlow.chart_label,"Cumulative flow over {days} calendar days, peaking at {peak} tasks","Luồng tích lũy trong {days} ngày theo lịch, đạt đỉnh {peak} nhiệm vụ",,,
+c.CumulativeFlow.grouped,"This plan has more states than the chart has colours, so a band is all the states of one meaning. The numbers show each state.","Kế hoạch này có nhiều trạng thái hơn số màu của biểu đồ, nên mỗi dải gồm mọi trạng thái cùng ý nghĩa. Các con số cho thấy từng trạng thái.",,,
 p.plans.pid.onboarding.owner_of,Owner of {title},Người phụ trách {title},,,
 p.plans.pid.onboarding.due_date_of,Due date of {title},Hạn của {title},,,
 p.plans.pid.onboarding.why_skip_title,Why skip {title},Lý do bỏ qua {title},,,

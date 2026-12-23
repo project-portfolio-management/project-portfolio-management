@@ -3550,6 +3550,8 @@ export const PAGES_ZH: Record<PageKey, string> = {
     "模拟 {currency} 成本的直方图，标出 P50、P80、P90 和预算",
   "c.CumulativeFlow.chart_label":
     "{days} 个日历日内的累积流图，峰值为 {peak} 个任务",
+  "c.CumulativeFlow.grouped":
+    "此计划的状态多于图表的颜色，因此每个色带包含含义相同的所有状态。数字会显示每个状态。",
   "p.plans.pid.onboarding.owner_of": "{title} 的负责人",
   "p.plans.pid.onboarding.due_date_of": "{title} 的截止日期",
   "p.plans.pid.onboarding.why_skip_title": "跳过 {title} 的原因",

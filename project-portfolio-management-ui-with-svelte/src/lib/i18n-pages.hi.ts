@@ -3702,6 +3702,8 @@ export const PAGES_HI: Record<PageKey, string> = {
     "सिम्युलेटेड {currency} लागत का हिस्टोग्राम, जिसमें P50, P80, P90 और बजट चिह्नित हैं",
   "c.CumulativeFlow.chart_label":
     "{days} कैलेंडर दिनों का संचयी प्रवाह, जिसका शिखर {peak} कार्य है",
+  "c.CumulativeFlow.grouped":
+    "इस योजना की स्थितियाँ चार्ट के रंगों से अधिक हैं, इसलिए हर पट्टी एक ही अर्थ वाली सभी स्थितियों की है। संख्याएँ हर स्थिति दिखाती हैं।",
   "p.plans.pid.onboarding.owner_of": "{title} का स्वामी",
   "p.plans.pid.onboarding.due_date_of": "{title} की नियत तिथि",
   "p.plans.pid.onboarding.why_skip_title": "{title} को क्यों छोड़ें",

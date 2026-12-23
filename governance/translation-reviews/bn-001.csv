@@ -3409,6 +3409,7 @@ p.plans.pid.costs.recorded_one,Recorded {recorded} time entry; {already_recorded
 p.plans.pid.costs.recorded_other,Recorded {recorded} time entries; {already_recorded} were already recorded; {length} have no rate.,{recorded}টি সময়ের এন্ট্রি লিপিবদ্ধ হয়েছে; {already_recorded}টি আগেই লিপিবদ্ধ ছিল; {length}টির কোনো হার নেই।,,,
 c.CostRiskView.histogram_label,"Histogram of simulated {currency} cost, with P50, P80, P90 and the budget marked","সিমুলেটেড {currency} ব্যয়ের হিস্টোগ্রাম, P50, P80, P90 ও বাজেট চিহ্নিত",,,
 c.CumulativeFlow.chart_label,"Cumulative flow over {days} calendar days, peaking at {peak} tasks","{days} ক্যালেন্ডার দিনের ক্রমযোজিত প্রবাহ, সর্বোচ্চ {peak}টি কাজ",,,
+c.CumulativeFlow.grouped,"This plan has more states than the chart has colours, so a band is all the states of one meaning. The numbers show each state.","চার্টের রঙের চেয়ে এই পরিকল্পনার অবস্থা বেশি, তাই প্রতিটি ব্যান্ড একই অর্থের সব অবস্থা। সংখ্যাগুলি প্রতিটি অবস্থা দেখায়।",,,
 p.plans.pid.onboarding.owner_of,Owner of {title},{title}-এর মালিক,,,
 p.plans.pid.onboarding.due_date_of,Due date of {title},{title}-এর নির্ধারিত তারিখ,,,
 p.plans.pid.onboarding.why_skip_title,Why skip {title},{title} কেন এড়ানো হচ্ছে,,,

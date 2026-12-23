@@ -3465,6 +3465,7 @@ p.plans.pid.costs.recorded_few,Recorded {recorded} time entries; {already_record
 p.plans.pid.costs.recorded_other,Recorded {recorded} time entries; {already_recorded} were already recorded; {length} have no rate.,Записано записей учёта времени: {recorded}; ранее уже записано: {already_recorded}; без ставки: {length}.,,,
 c.CostRiskView.histogram_label,"Histogram of simulated {currency} cost, with P50, P80, P90 and the budget marked","Гистограмма смоделированной стоимости в {currency} с отметками P50, P80, P90 и бюджета",,,
 c.CumulativeFlow.chart_label,"Cumulative flow over {days} calendar days, peaking at {peak} tasks","Кумулятивный поток за {days} календарных дн., максимум — {peak} задач",,,
+c.CumulativeFlow.grouped,"This plan has more states than the chart has colours, so a band is all the states of one meaning. The numbers show each state.","В этом плане состояний больше, чем цветов на диаграмме, поэтому полоса объединяет все состояния с одним значением. В числах показано каждое состояние.",,,
 p.plans.pid.onboarding.owner_of,Owner of {title},Ответственный за «{title}»,,,
 p.plans.pid.onboarding.due_date_of,Due date of {title},Срок для «{title}»,,,
 p.plans.pid.onboarding.why_skip_title,Why skip {title},Почему пропустить «{title}»,,,

@@ -3910,6 +3910,8 @@ export const PAGES_FR: Record<PageKey, string> = {
     "Histogramme du coût simulé en {currency}, avec P50, P80, P90 et le budget indiqués",
   "c.CumulativeFlow.chart_label":
     "Flux cumulé sur {days} jours calendaires, avec un pic à {peak} tâches",
+  "c.CumulativeFlow.grouped":
+    "Ce plan a plus d'états que le graphique n'a de couleurs : une bande réunit donc tous les états de même sens. Les chiffres montrent chaque état.",
   "p.plans.pid.onboarding.owner_of": "Responsable de {title}",
   "p.plans.pid.onboarding.due_date_of": "Échéance de {title}",
   "p.plans.pid.onboarding.why_skip_title": "Pourquoi ignorer {title}",

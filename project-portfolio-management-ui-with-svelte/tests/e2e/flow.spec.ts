@@ -293,3 +293,71 @@ test.describe("time-based analysis", () => {
     ).toBeVisible();
   });
 });
+
+// The chart drew only the built-in state names: a plan with its own states had an empty chart under a full total.
+test("the cumulative flow draws the states of the plan's own workflow", async ({
+  page,
+}) => {
+  await stubFlow(page);
+  const data = cumulativeFlow();
+  await page.route(`**/api/plans/${PLAN}/cumulative-flow**`, (r) =>
+    r.fulfill({
+      json: {
+        ...data,
+        samples: data.samples.map((s) => ({
+          ...s,
+          counts: {
+            todo: 0,
+            in_progress: 0,
+            in_review: 0,
+            blocked: 0,
+            done: 0,
+            ready: s.counts.todo,
+            building: s.total - s.counts.todo - s.done,
+            live: s.done,
+          },
+        })),
+      },
+    }),
+  );
+  await page.route(`**/api/plans/${PLAN}/workflow`, (r) =>
+    r.fulfill({
+      json: {
+        plan_pid: "p",
+        applies_to: "task",
+        source: "plan",
+        constrained: false,
+        workflow: {
+          states: [
+            ["ready", "Ready", "todo"],
+            ["building", "Building", "active"],
+            ["live", "Live", "done"],
+          ].map(([key, label, category]) => ({
+            key,
+            label,
+            category,
+            labels: key === "live" ? { cy: "Yn fyw" } : {},
+            wip_limit: null,
+            is_initial: key === "ready",
+            is_terminal: key === "live",
+          })),
+          transitions: [],
+        },
+      },
+    }),
+  );
+  await page.goto(`/en-001/plans/${PLAN}/flow`);
+  const chart = page.locator("figure.cfd");
+  await expect(chart.locator(".legend li")).toHaveText([
+    "Live",
+    "Building",
+    "Ready",
+  ]);
+  await expect(chart.locator("polygon")).toHaveCount(3);
+  await chart.getByRole("button", { name: "Show the numbers" }).click();
+  await expect(
+    page.getByTestId("cfd-table").getByRole("columnheader", { name: "Live" }),
+  ).toBeVisible();
+  await page.goto(`/cy-001/plans/${PLAN}/flow`);
+  await expect(chart.locator(".legend li").first()).toHaveText("Yn fyw");
+});

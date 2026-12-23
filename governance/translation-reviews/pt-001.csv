@@ -3409,6 +3409,7 @@ p.plans.pid.costs.recorded_one,Recorded {recorded} time entry; {already_recorded
 p.plans.pid.costs.recorded_other,Recorded {recorded} time entries; {already_recorded} were already recorded; {length} have no rate.,{recorded} lançamentos de tempo registrados; {already_recorded} já estavam registrados; {length} não têm taxa.,,,
 c.CostRiskView.histogram_label,"Histogram of simulated {currency} cost, with P50, P80, P90 and the budget marked","Histograma do custo simulado em {currency}, com P50, P80, P90 e o orçamento marcados",,,
 c.CumulativeFlow.chart_label,"Cumulative flow over {days} calendar days, peaking at {peak} tasks","Fluxo acumulado ao longo de {days} dias corridos, com pico de {peak} tarefas",,,
+c.CumulativeFlow.grouped,"This plan has more states than the chart has colours, so a band is all the states of one meaning. The numbers show each state.","Este plano tem mais estados do que o gráfico tem cores, por isso cada faixa reúne todos os estados com o mesmo significado. Os números mostram cada estado.",,,
 p.plans.pid.onboarding.owner_of,Owner of {title},Responsável por {title},,,
 p.plans.pid.onboarding.due_date_of,Due date of {title},Data de vencimento de {title},,,
 p.plans.pid.onboarding.why_skip_title,Why skip {title},Por que ignorar {title},,,

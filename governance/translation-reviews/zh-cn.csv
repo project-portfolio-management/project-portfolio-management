@@ -3409,6 +3409,7 @@ p.plans.pid.costs.recorded_one,Recorded {recorded} time entry; {already_recorded
 p.plans.pid.costs.recorded_other,Recorded {recorded} time entries; {already_recorded} were already recorded; {length} have no rate.,已记录 {recorded} 条工时记录；{already_recorded} 条此前已记录；{length} 条没有费率。,,,
 c.CostRiskView.histogram_label,"Histogram of simulated {currency} cost, with P50, P80, P90 and the budget marked",模拟 {currency} 成本的直方图，标出 P50、P80、P90 和预算,,,
 c.CumulativeFlow.chart_label,"Cumulative flow over {days} calendar days, peaking at {peak} tasks",{days} 个日历日内的累积流图，峰值为 {peak} 个任务,,,
+c.CumulativeFlow.grouped,"This plan has more states than the chart has colours, so a band is all the states of one meaning. The numbers show each state.",此计划的状态多于图表的颜色，因此每个色带包含含义相同的所有状态。数字会显示每个状态。,,,
 p.plans.pid.onboarding.owner_of,Owner of {title},{title} 的负责人,,,
 p.plans.pid.onboarding.due_date_of,Due date of {title},{title} 的截止日期,,,
 p.plans.pid.onboarding.why_skip_title,Why skip {title},跳过 {title} 的原因,,,

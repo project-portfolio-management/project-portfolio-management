@@ -176,3 +176,53 @@ test.describe("deployment moves", () => {
     });
   }
 });
+
+// The chooser left out the state spelled "done", so a plan with its own states was offered its finished tasks.
+test("a finished task is not offered, whatever its state is called", async ({
+  page,
+}) => {
+  await page.route(`**/api/plans/${PID}/deployment-moves`, (r) =>
+    r.fulfill({ json: MOVES }),
+  );
+  await page.route(`**/api/plans/${PID}/tasks`, (r) =>
+    r.fulfill({
+      json: {
+        tasks: [
+          { pid: "t0", title: "Launch", status: "live" },
+          { pid: "t1", title: "Build the interface", status: "building" },
+        ],
+        counts: {},
+      },
+    }),
+  );
+  await page.route(`**/api/plans/${PID}/workflow`, (r) =>
+    r.fulfill({
+      json: {
+        plan_pid: "p",
+        applies_to: "task",
+        source: "plan",
+        constrained: false,
+        workflow: {
+          states: [
+            ["ready", "Ready", "todo"],
+            ["building", "Building", "active"],
+            ["live", "Live", "done"],
+          ].map(([key, label, category]) => ({
+            key,
+            label,
+            category,
+            labels: key === "live" ? { cy: "Yn fyw" } : {},
+            wip_limit: null,
+            is_initial: key === "ready",
+            is_terminal: key === "live",
+          })),
+          transitions: [],
+        },
+      },
+    }),
+  );
+  await page.goto(`/en-001/plans/${PID}/deployment-moves`);
+  const chooser = page.getByRole("combobox", { name: /^Task\b/ });
+  await expect(chooser).toHaveValue("t1");
+  await expect(chooser.getByRole("option")).toHaveText(["Build the interface"]);
+});

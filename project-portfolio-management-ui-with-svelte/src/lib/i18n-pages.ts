@@ -3758,6 +3758,8 @@ export const PAGES_EN = {
     "Histogram of simulated {currency} cost, with P50, P80, P90 and the budget marked",
   "c.CumulativeFlow.chart_label":
     "Cumulative flow over {days} calendar days, peaking at {peak} tasks",
+  "c.CumulativeFlow.grouped":
+    "This plan has more states than the chart has colours, so a band is all the states of one meaning. The numbers show each state.",
   "p.plans.pid.onboarding.owner_of": "Owner of {title}",
   "p.plans.pid.onboarding.due_date_of": "Due date of {title}",
   "p.plans.pid.onboarding.why_skip_title": "Why skip {title}",

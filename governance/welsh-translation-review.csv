@@ -3408,6 +3408,7 @@ p.plans.pid.costs.recorded_one,Recorded {recorded} time entry; {already_recorded
 p.plans.pid.costs.recorded_other,Recorded {recorded} time entries; {already_recorded} were already recorded; {length} have no rate.,Cofnodwyd {recorded} cofnod amser; roedd {already_recorded} eisoes wedi'u cofnodi; nid oes cyfradd gan {length}.,,,
 c.CostRiskView.histogram_label,"Histogram of simulated {currency} cost, with P50, P80, P90 and the budget marked","Histogram o gost {currency} efelychiedig, gyda P50, P80, P90 a'r gyllideb wedi'u marcio",,,
 c.CumulativeFlow.chart_label,"Cumulative flow over {days} calendar days, peaking at {peak} tasks","Llif cronnus dros {days} diwrnod calendr, gan gyrraedd uchafswm o {peak} tasg",,,
+c.CumulativeFlow.grouped,"This plan has more states than the chart has colours, so a band is all the states of one meaning. The numbers show each state.","Mae gan y cynllun hwn fwy o gyflyrau nag sydd o liwiau yn y siart, felly mae band yn cynnwys pob cyflwr o'r un ystyr. Mae'r rhifau'n dangos pob cyflwr.",,,
 p.plans.pid.onboarding.owner_of,Owner of {title},Perchennog {title},,,
 p.plans.pid.onboarding.due_date_of,Due date of {title},Dyddiad dyledus {title},,,
 p.plans.pid.onboarding.why_skip_title,Why skip {title},Pam hepgor {title},,,

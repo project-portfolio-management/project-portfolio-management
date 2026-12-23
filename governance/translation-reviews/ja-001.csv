@@ -3409,6 +3409,7 @@ p.plans.pid.costs.recorded_one,Recorded {recorded} time entry; {already_recorded
 p.plans.pid.costs.recorded_other,Recorded {recorded} time entries; {already_recorded} were already recorded; {length} have no rate.,{recorded} 件の工数入力を記録しました。{already_recorded} 件は記録済みで、{length} 件は単価がありません。,,,
 c.CostRiskView.histogram_label,"Histogram of simulated {currency} cost, with P50, P80, P90 and the budget marked",シミュレーションしたコスト（{currency}）のヒストグラム。P50、P80、P90 と予算を表示,,,
 c.CumulativeFlow.chart_label,"Cumulative flow over {days} calendar days, peaking at {peak} tasks",暦日 {days} 日間の累積フロー。ピークは {peak} 件のタスク,,,
+c.CumulativeFlow.grouped,"This plan has more states than the chart has colours, so a band is all the states of one meaning. The numbers show each state.",この計画の状態は図の色より多いため、帯は同じ意味の状態をまとめたものです。数値では状態ごとに示します。,,,
 p.plans.pid.onboarding.owner_of,Owner of {title},{title} の担当者,,,
 p.plans.pid.onboarding.due_date_of,Due date of {title},{title} の期限日,,,
 p.plans.pid.onboarding.why_skip_title,Why skip {title},{title} をスキップする理由,,,

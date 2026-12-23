@@ -3914,6 +3914,8 @@ export const PAGES_DE: Record<PageKey, string> = {
     "Histogramm der simulierten Kosten in {currency}, mit P50, P80, P90 und dem Budget markiert",
   "c.CumulativeFlow.chart_label":
     "Kumulativer Fluss über {days} Kalendertage, mit einem Höchststand von {peak} Aufgaben",
+  "c.CumulativeFlow.grouped":
+    "Dieser Plan hat mehr Zustände, als das Diagramm Farben hat; ein Band umfasst daher alle Zustände derselben Bedeutung. Die Zahlen zeigen jeden Zustand.",
   "p.plans.pid.onboarding.owner_of": "Verantwortliche Person für {title}",
   "p.plans.pid.onboarding.due_date_of": "Fälligkeitsdatum von {title}",
   "p.plans.pid.onboarding.why_skip_title": "Warum {title} überspringen",

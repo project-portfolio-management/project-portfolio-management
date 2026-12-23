@@ -10,6 +10,7 @@
   import { t, tDynamic } from "#lib/i18n.svelte.js";
   import { arrow, formatDate } from "#lib/locale-format.js";
   import { signedMoney } from "#lib/money.js";
+  import { isFinished } from "#lib/task-state.js";
   import { onMount } from "svelte";
   import { page } from "$app/state";
   import { PpmClient, type DeploymentMoves, type DeploymentMove, type Task } from "#lib/api/ppm.js";
@@ -34,9 +35,10 @@
       const answer = await ppm.deploymentMoves(pid);
       if (mine !== loadTurn) return;
       data = answer;
-      const answer2 = await ppm.listTasks(pid);
+      // Finished is what the plan's own states say it is; without them, the built-in ones.
+      const [answer2, workflow] = await Promise.all([ppm.listTasks(pid), ppm.planWorkflow(pid).catch(() => null)]);
       if (mine !== loadTurn) return;
-      tasks = answer2.tasks.filter((x) => x.status !== "done");
+      tasks = answer2.tasks.filter((x) => !isFinished(workflow, x.status));
       tasksCut = tasksStopAt(answer2);
       if (!form.task_pid && tasks[0]) form.task_pid = tasks[0].pid;
       error = null;

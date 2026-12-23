@@ -3946,6 +3946,8 @@ export const PAGES_RU: Record<PageKey, string> &
     "Гистограмма смоделированной стоимости в {currency} с отметками P50, P80, P90 и бюджета",
   "c.CumulativeFlow.chart_label":
     "Кумулятивный поток за {days} календарных дн., максимум — {peak} задач",
+  "c.CumulativeFlow.grouped":
+    "В этом плане состояний больше, чем цветов на диаграмме, поэтому полоса объединяет все состояния с одним значением. В числах показано каждое состояние.",
   "p.plans.pid.onboarding.owner_of": "Ответственный за «{title}»",
   "p.plans.pid.onboarding.due_date_of": "Срок для «{title}»",
   "p.plans.pid.onboarding.why_skip_title": "Почему пропустить «{title}»",

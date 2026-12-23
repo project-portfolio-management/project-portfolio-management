@@ -3409,6 +3409,7 @@ p.plans.pid.costs.recorded_one,Recorded {recorded} time entry; {already_recorded
 p.plans.pid.costs.recorded_other,Recorded {recorded} time entries; {already_recorded} were already recorded; {length} have no rate.,Mencatat {recorded} entri waktu; {already_recorded} sudah tercatat sebelumnya; {length} tidak memiliki tarif.,,,
 c.CostRiskView.histogram_label,"Histogram of simulated {currency} cost, with P50, P80, P90 and the budget marked","Histogram biaya {currency} hasil simulasi, dengan P50, P80, P90 dan anggaran ditandai",,,
 c.CumulativeFlow.chart_label,"Cumulative flow over {days} calendar days, peaking at {peak} tasks","Alur kumulatif selama {days} hari kalender, puncak {peak} tugas",,,
+c.CumulativeFlow.grouped,"This plan has more states than the chart has colours, so a band is all the states of one meaning. The numbers show each state.","Rencana ini punya lebih banyak status daripada warna di bagan, jadi satu pita memuat semua status dengan arti yang sama. Angkanya menunjukkan tiap status.",,,
 p.plans.pid.onboarding.owner_of,Owner of {title},Pemilik {title},,,
 p.plans.pid.onboarding.due_date_of,Due date of {title},Tanggal jatuh tempo {title},,,
 p.plans.pid.onboarding.why_skip_title,Why skip {title},Alasan melewati {title},,,

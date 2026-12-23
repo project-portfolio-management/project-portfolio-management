@@ -12,7 +12,128 @@ use project_portfolio_management::email::{self, RecordingSender, SendError};
 use serde_json::Value;
 use serial_test::serial;
 use sqlx::Row;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
 use uuid::Uuid;
+
+/// A sender whose first message waits until `release` is notified; every later one goes at once.
+#[derive(Default)]
+struct SlowFirst {
+    /// The recipients, in the order their messages were handed over.
+    to: Mutex<Vec<String>>,
+    /// Whether the first message has been handed over.
+    started: AtomicBool,
+    /// The first message has been handed over.
+    arrived: tokio::sync::Notify,
+    /// Lets the first message go.
+    release: tokio::sync::Notify,
+}
+
+#[async_trait::async_trait]
+impl email::Sender for SlowFirst {
+    fn name(&self) -> &'static str {
+        "slow-first"
+    }
+
+    async fn send(&self, message: &email::Message) -> Result<(), SendError> {
+        self.to.lock().unwrap().push(message.to.clone());
+        if !self.started.swap(true, Ordering::SeqCst) {
+            self.arrived.notify_one();
+            self.release.notified().await;
+        }
+        Ok(())
+    }
+}
+
+/// AU-133: each email is claimed just before it is sent, on a first attempt as on a retry, so two senders and a slow
+/// mail server do not send one twice.
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (DB_URL); run with `cargo test -- --ignored`"]
+async fn two_senders_and_a_slow_server_send_each_email_once() {
+    super::isolate_search_index();
+    request::<App, _, _>(|_request, ctx| async move {
+        // SAFETY: serial test; the setting is removed below.
+        unsafe { std::env::set_var("PROJECT_PORTFOLIO_MANAGEMENT_EMAIL_FROM", "ppm@example.org") };
+        let db = project_portfolio_management::db::pool(&ctx);
+        let subject = Uuid::new_v4();
+        let rec = RecordingSender::new();
+        email::override_sender(Some(rec.clone()));
+        let people = ["one@example.com", "three@example.com", "two@example.com"];
+        for who in people {
+            rec.fail_next(SendError::Transient("connection refused".into()));
+            deliver(&ctx, "test", subject, who, "Hello", "Body").await.unwrap();
+        }
+        let sooner = |by: &'static str| async move {
+            sqlx::query("UPDATE email_deliveries SET next_attempt_at = next_attempt_at - $1::text::interval")
+                .bind(by)
+                .execute(db)
+                .await
+                .unwrap();
+        };
+        sooner("1 hour").await;
+
+        // Retries: while the first is under way, 61 seconds pass and a second sender starts.
+        let slow = Arc::new(SlowFirst::default());
+        email::override_sender(Some(slow.clone()));
+        let first = tokio::spawn({
+            let ctx = ctx.clone();
+            async move { run_due(&ctx, 10).await.unwrap() }
+        });
+        slow.arrived.notified().await;
+        sooner("61 seconds").await;
+        let second = run_due(&ctx, 10).await.unwrap();
+        slow.release.notify_one();
+        let first = first.await.unwrap();
+        let mut to = slow.to.lock().unwrap().clone();
+        to.sort();
+        assert_eq!(to, people, "each email is sent once");
+        assert_eq!((first, second), (1, 2));
+
+        // A first attempt: the same message asked for again while it is being sent.
+        let slow = Arc::new(SlowFirst::default());
+        email::override_sender(Some(slow.clone()));
+        let first = tokio::spawn({
+            let ctx = ctx.clone();
+            async move { deliver(&ctx, "test", subject, "four@example.com", "Hello", "Body").await.unwrap() }
+        });
+        slow.arrived.notified().await;
+        let again = deliver(&ctx, "test", subject, "four@example.com", "Hello", "Body").await.unwrap();
+        slow.release.notify_one();
+        assert_eq!(first.await.unwrap(), Delivered::Sent);
+        assert!(matches!(&again, Delivered::Retry(why) if why.contains("being sent")), "{again:?}");
+        assert_eq!(slow.to.lock().unwrap().len(), 1);
+
+        // A sender that stopped before it recorded the result: tried again once its claim runs out, and given up
+        // on after the last attempt.
+        let stopped = |attempts: i32| async move {
+            sqlx::query(
+                "UPDATE email_deliveries SET status = 'queued', sent_at = NULL, attempts = $1,
+                        next_attempt_at = now() - interval '1 second'
+                 WHERE recipient = 'four@example.com'",
+            )
+            .bind(attempts)
+            .execute(db)
+            .await
+            .unwrap();
+        };
+        stopped(1).await;
+        assert_eq!(run_due(&ctx, 10).await.unwrap(), 1);
+        stopped(email::MAX_ATTEMPTS).await;
+        assert_eq!(run_due(&ctx, 10).await.unwrap(), 0);
+        let status: String = sqlx::query_scalar("SELECT status FROM email_deliveries WHERE recipient = 'four@example.com'")
+            .fetch_one(db)
+            .await
+            .unwrap();
+        assert_eq!(status, "failed");
+        assert_eq!(slow.to.lock().unwrap().len(), 2);
+
+        // SAFETY: serial test.
+        unsafe { std::env::remove_var("PROJECT_PORTFOLIO_MANAGEMENT_EMAIL_FROM") };
+        email::override_sender(None);
+    })
+    .await;
+}
 
 #[tokio::test]
 #[serial]

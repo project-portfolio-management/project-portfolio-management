@@ -255,6 +255,104 @@ async fn deliveries_are_enqueued_sent_retried_filtered_and_private() {
     .await;
 }
 
+/// A receiver that keeps the first request waiting until `release` is notified, and answers every later one at once.
+/// Returns its address, the paths it was sent, and a signal that the first request has arrived.
+async fn slow_receiver(
+    release: Arc<tokio::sync::Notify>,
+) -> (String, Arc<Mutex<Vec<String>>>, Arc<tokio::sync::Notify>) {
+    let seen = Arc::new(Mutex::new(Vec::new()));
+    let arrived = Arc::new(tokio::sync::Notify::new());
+    let (log, first) = (seen.clone(), arrived.clone());
+    let app = axum::Router::new().fallback(move |req: axum::extract::Request| {
+        let (log, first, release) = (log.clone(), first.clone(), release.clone());
+        async move {
+            let slow = {
+                let mut log = log.lock().unwrap();
+                log.push(req.uri().path().to_string());
+                log.len() == 1
+            };
+            if slow {
+                first.notify_one();
+                release.notified().await;
+            }
+            axum::http::StatusCode::OK
+        }
+    });
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let base = format!("http://{}", listener.local_addr().unwrap());
+    tokio::spawn(async move { axum::serve(listener, app).await.ok() });
+    (base, seen, arrived)
+}
+
+/// AU-133: a sender claims each delivery just before it sends it, so a slow target does not let the claims on the
+/// deliveries behind it run out, for a second sender to send them too.
+#[tokio::test]
+#[ignore = "requires PostgreSQL (DB_URL); run with `cargo test --test main sinks:: -- --ignored`"]
+async fn two_senders_and_a_slow_target_deliver_each_notification_once() {
+    axa_test::own_process!();
+    let release = Arc::new(tokio::sync::Notify::new());
+    let (base, seen, arrived) = slow_receiver(release.clone()).await;
+    // SAFETY: `own_process!` runs this test alone in its process.
+    unsafe {
+        std::env::set_var("PROJECT_PORTFOLIO_MANAGEMENT_SINKS_ALLOW_LOOPBACK", "1");
+        std::env::set_var("PROJECT_PORTFOLIO_MANAGEMENT_SINKS_TICK_SECS", "0");
+    }
+    request::<App, _, _>(|_request, ctx| async move {
+        let db = project_portfolio_management::db::pool(&ctx);
+        let note = uuid::Uuid::new_v4();
+        sqlx::query(
+            "INSERT INTO notifications (pid, recipient_ref, subject_kind, subject_pid, kind, message)
+             VALUES ($1, $2, 'task', $1, 'task_assigned', 'You were assigned')",
+        )
+        .bind(note)
+        .bind(format!("person:{ALICE}"))
+        .execute(db)
+        .await
+        .unwrap();
+        for path in ["/one", "/two", "/three"] {
+            let sink = uuid::Uuid::new_v4();
+            sqlx::query(
+                "INSERT INTO notification_sinks (pid, sub, kind, destination, settings, enabled)
+                 VALUES ($1, $2, 'webhook', $3, '{}', true)",
+            )
+            .bind(sink)
+            .bind(ALICE)
+            .bind(format!("{base}{path}"))
+            .execute(db)
+            .await
+            .unwrap();
+            sqlx::query(
+                "INSERT INTO sink_deliveries (pid, sink_pid, notification_pid, status, attempts, next_attempt_at)
+                 VALUES ($1, $2, $3, 'pending', 0, now() - interval '1 hour')",
+            )
+            .bind(uuid::Uuid::new_v4())
+            .bind(sink)
+            .bind(note)
+            .execute(db)
+            .await
+            .unwrap();
+        }
+        let first = {
+            let ctx = ctx.clone();
+            tokio::spawn(async move { ctx_run(&ctx).await })
+        };
+        arrived.notified().await;
+        // As if the first target had taken 61 seconds so far.
+        sqlx::query("UPDATE sink_deliveries SET next_attempt_at = next_attempt_at - interval '61 seconds'")
+            .execute(db)
+            .await
+            .unwrap();
+        let second = ctx_run(&ctx).await;
+        release.notify_one();
+        let first = first.await.unwrap();
+        let mut paths = seen.lock().unwrap().clone();
+        paths.sort();
+        assert_eq!(paths, ["/one", "/three", "/two"], "each target is sent the notification once");
+        assert_eq!((first.sent, second.sent), (1, 2));
+    })
+    .await;
+}
+
 async fn ctx_run(
     ctx: &axa::AppContext,
 ) -> project_portfolio_management::controllers::sinks::Dispatched {

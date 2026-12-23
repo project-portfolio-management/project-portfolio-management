@@ -106,7 +106,8 @@ by design.
 ### Notifications or webhooks do not arrive
 
 Check the sink's delivery log in the app, the SMTP settings (`SMTP_*`), and that
-`SINKS_TICK_SECS` is not `0`. Webhook targets on loopback addresses are refused
+`SINKS_TICK_SECS` is not `0`. An email that stays `queued` in `GET /api/email-deliveries` was being sent when its sender
+stopped; it is tried again after 5 minutes. Webhook targets on loopback addresses are refused
 unless `SINKS_ALLOW_LOOPBACK` is set (for testing only).
 
 For the operator's webhook targets, an administrator reads `GET /api/webhook-deliveries?status=failed`. A row with `0` attempts was

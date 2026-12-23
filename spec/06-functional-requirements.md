@@ -240,7 +240,8 @@ matcher payload (§5.6); every mutation audits (§6.6).
   optional in-process ticker and a manual sweep cannot double-fire.
   Its notification goes to the in-app inbox and, by each person's own
   choices, to their webhook, chat or email destinations (LT-6, RM-11), at most
-  ten for a person; there is no push. A person has at most twenty report
+  ten for a person; there is no push. Each such delivery is claimed just before
+  it is sent, for longer than a send may take, so two senders do not send it twice. A person has at most twenty report
   schedules. One more of either is a `422`, and creates for a person take
   turns, so two at once cannot both find the last place (AG-5).
 - **FR-16e Smart Score (data-driven prioritization).** A derived,

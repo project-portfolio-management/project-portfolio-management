@@ -28,6 +28,21 @@ pub const KINDS: &[&str] = &[
 pub const MAX_ATTEMPTS: i32 = 5;
 /// Sinks one person may hold.
 pub const MAX_PER_PERSON: usize = 10;
+/// How long a sender's claim on one delivery lasts, in seconds: longer than one send may take
+/// ([`HTTP_SEND_SECONDS`], [`EMAIL_SEND_SECONDS`]), so no second sender takes a delivery that is being sent.
+pub const CLAIM_SECONDS: i64 = 300;
+/// The longest one webhook or chat send may take, the name lookup included, in seconds.
+pub const HTTP_SEND_SECONDS: u64 = 30;
+/// The longest one email may take to hand to the mail server, in seconds.
+pub const EMAIL_SEND_SECONDS: u64 = 120;
+
+/// When a claim made at `now` runs out.
+#[must_use]
+pub fn claim_until(now: crate::datetime::Timestamp) -> crate::datetime::Timestamp {
+    crate::datetime::Duration::try_seconds(CLAIM_SECONDS)
+        .and_then(|d| now.checked_add_signed(d))
+        .unwrap_or(now)
+}
 
 /// Whether an address is a public, routable one. Everything a server should
 /// never be talked into calling on a user's behalf is **not** public:
@@ -489,6 +504,18 @@ mod tests {
         }
         assert!(ip_is_public("1.1.1.1".parse().unwrap()));
         assert!(ip_is_public("2606:4700:4700::1111".parse().unwrap()));
+    }
+
+    #[test]
+    fn a_claim_outlasts_the_longest_send() {
+        let now = crate::datetime::Timestamp::now();
+        let lasts = claim_until(now).signed_duration_since(now).num_seconds();
+        for send in [HTTP_SEND_SECONDS, EMAIL_SEND_SECONDS] {
+            assert!(
+                lasts >= 2 * i64::try_from(send).unwrap(),
+                "{send} s in {lasts} s"
+            );
+        }
     }
 
     #[test]

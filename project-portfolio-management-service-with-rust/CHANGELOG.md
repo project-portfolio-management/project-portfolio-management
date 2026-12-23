@@ -223,6 +223,13 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 - Free float is now a slip of the start, as total float is. A chain of critical tasks runs across the assignee's days off.
 - A baseline taken before shows the new dates as a change. Not verified: the time a simulation takes on a large plan with many own calendars.
 
+### Fixed — a notification is sent once by two senders (AU-133) (2026-12-23)
+
+- Sink deliveries and emails are claimed one at a time, just before each is sent, for longer than a send may take (30 seconds for a webhook, 120 for an email).
+  An email whose sender stopped is tried again, at most five attempts in all. **Changed:** an email being sent is listed as `queued`.
+- Verified on PostgreSQL 19 with two senders, a slow target and a clock moved on. Not verified: a real mail server. A send whose result could not be
+  recorded is sent again.
+
 ### Fixed — the rate limits are checked under their real names (AU-186) (2026-12-23)
 
 - `RATE_LIMIT_…` in place of names nothing reads; a test holds the list to `rate_limit.rs`. **Changed:** a value out of range now stops the start; it was

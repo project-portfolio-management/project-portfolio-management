@@ -7,7 +7,9 @@
 //! row; [`run_due`] (the ticker, an admin trigger, tests) sends it later with
 //! bounded retries and growing backoff, so a slow or dead destination can
 //! neither delay nor fail the notification. A failed delivery keeps its last
-//! error and is given up on after [`crate::sinks::MAX_ATTEMPTS`].
+//! error and is given up on after [`crate::sinks::MAX_ATTEMPTS`]. Each delivery is claimed just before it is sent,
+//! for longer than a send may take, so slow destinations and several replicas do not send one twice. A sender that
+//! stops between a send and its record leaves the delivery to be sent again (at least once, not exactly once).
 //!
 //! **Safe by construction.** A destination is validated on the way in (https to
 //! a public host; never a private, link-local, metadata or internal address),
@@ -205,41 +207,41 @@ pub struct Dispatched {
     pub skipped: usize,
 }
 
-/// Send every delivery that is due (at most `limit`).
+/// Claim the first due delivery after `after` (an id), if there is one: its next attempt moves to the end of the claim
+/// in one statement, so no other sender takes it while it is being sent.
+async fn claim_next(ctx: &AppContext, after: i64) -> Result<Option<sink_deliveries::Model>> {
+    let now = Timestamp::now();
+    Ok(sqlx::query_as(
+        "UPDATE sink_deliveries SET next_attempt_at = $1
+         WHERE id = (
+             SELECT id FROM sink_deliveries
+             WHERE status = 'pending' AND next_attempt_at <= $2 AND id > $3
+             ORDER BY id
+             LIMIT 1
+             FOR UPDATE SKIP LOCKED
+         )
+         RETURNING *",
+    )
+    .bind(rules::claim_until(now))
+    .bind(now)
+    .bind(after)
+    .fetch_optional(crate::db::pool(ctx))
+    .await?)
+}
+
+/// Send every delivery that is due (at most `limit`), each claimed just before it is sent.
 ///
 /// # Errors
 ///
 /// Propagates database errors; a delivery's own failure is recorded on it.
 pub async fn run_due(ctx: &AppContext, limit: u64) -> Result<Dispatched> {
-    let now = Timestamp::now();
-    // Claim due rows with SKIP LOCKED and lease next_attempt_at forward by 60s so overlapping
-    // ticks or multiple replicas cannot deliver the same notification twice.
-    let lease_until = now
-        .checked_add_signed(crate::datetime::Duration::seconds(60))
-        .unwrap_or(now);
-    let mut claim_tx = crate::db::begin(ctx).await?;
-    let due: Vec<sink_deliveries::Model> = sqlx::query_as(
-        "SELECT * FROM sink_deliveries
-         WHERE status = 'pending' AND next_attempt_at <= $1
-         ORDER BY id
-         LIMIT $2
-         FOR UPDATE SKIP LOCKED",
-    )
-    .bind(now)
-    .bind(i64::try_from(limit).unwrap_or(i64::MAX))
-    .fetch_all(claim_tx.conn())
-    .await?;
-    if !due.is_empty() {
-        let ids: Vec<i64> = due.iter().map(|d| d.id).collect();
-        sqlx::query("UPDATE sink_deliveries SET next_attempt_at = $1 WHERE id = ANY($2)")
-            .bind(lease_until)
-            .bind(&ids)
-            .execute(claim_tx.conn())
-            .await?;
-    }
-    claim_tx.commit().await?;
     let mut out = Dispatched::default();
-    for d in due {
+    let mut after = 0;
+    for _ in 0..limit {
+        let Some(d) = claim_next(ctx, after).await? else {
+            break;
+        };
+        after = d.id;
         let sink: Option<notification_sinks::Model> = sqlx::query_as(
             "SELECT * FROM notification_sinks
              WHERE pid = $1 AND deleted_at IS NULL AND enabled = true
@@ -269,7 +271,13 @@ pub async fn run_due(ctx: &AppContext, limit: u64) -> Result<Dispatched> {
         let outcome = if sink.kind == "email" {
             send_email(ctx, &sink, &note, d.pid).await
         } else {
-            send_http(&sink, &note).await
+            // The HTTP client has its own limit; this one covers the name lookup too.
+            tokio::time::timeout(
+                Duration::from_secs(rules::HTTP_SEND_SECONDS),
+                send_http(&sink, &note),
+            )
+            .await
+            .unwrap_or_else(|_| Outcome::Retry("no answer in time".to_string()))
         };
         let attempts = d.attempts + 1;
         match outcome {

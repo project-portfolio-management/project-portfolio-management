@@ -1,9 +1,10 @@
 //! Per-recipient email deliveries: every email goes to one recipient at a time through the `Sender` in
 //! force ([`crate::email`]), and each attempt is written to `email_deliveries`.
 //!
-//! * [`deliver`] records and attempts one message to one recipient. Repeating it for the same message and
-//!   recipient does not send twice (a delivery already `sent` stays so);
-//! * [`run_due`] retries what is waiting after a transient failure;
+//! * [`deliver`] claims, attempts and records one message to one recipient. Repeating it for the same message and
+//!   recipient does not send twice: a delivery already `sent` stays so, and one that is `queued` is being sent;
+//! * [`run_due`] retries what is waiting after a transient failure, and what a sender claimed and never finished;
+//! * a claim lasts longer than a send may take ([`crate::sinks::CLAIM_SECONDS`]);
 //! * `GET /api/email-deliveries` (administrators only; anyone else gets 404) lists them, newest first.
 
 use crate::datetime::Timestamp;
@@ -59,8 +60,34 @@ pub async fn deliver(
     text: &str,
 ) -> Result<Delivered> {
     let recipient = recipient.trim();
-    let existing: Option<rows::Model> = sqlx::query_as(
-        "SELECT * FROM email_deliveries
+    let now = Timestamp::now();
+    // The claim: a new row, or one that waits, has failed, or whose sender stopped. One that was sent, or that
+    // another sender holds, comes back as no row.
+    let claimed: Option<rows::Model> = sqlx::query_as(
+        "INSERT INTO email_deliveries
+             (pid, kind, subject_ref, recipient, subject, body_text, status, attempts, next_attempt_at)
+         VALUES ($1, $2, $3, $4, $5, $6, 'queued', 1, $7)
+         ON CONFLICT (kind, subject_ref, lower(recipient)) DO UPDATE
+         SET status = 'queued', attempts = email_deliveries.attempts + 1, next_attempt_at = EXCLUDED.next_attempt_at
+         WHERE email_deliveries.status IN ('retry', 'failed')
+            OR (email_deliveries.status = 'queued' AND email_deliveries.next_attempt_at <= $8)
+         RETURNING *",
+    )
+    .bind(Uuid::new_v4())
+    .bind(kind)
+    .bind(subject_ref)
+    .bind(recipient)
+    .bind(subject.replace(['\r', '\n'], " "))
+    .bind(text)
+    .bind(crate::sinks::claim_until(now))
+    .bind(now)
+    .fetch_optional(crate::db::pool(ctx))
+    .await?;
+    if let Some(row) = claimed {
+        return attempt(ctx, &row).await;
+    }
+    let status: Option<String> = sqlx::query_scalar(
+        "SELECT status FROM email_deliveries
          WHERE kind = $1 AND subject_ref = $2 AND lower(recipient) = lower($3)
          LIMIT 1",
     )
@@ -69,13 +96,18 @@ pub async fn deliver(
     .bind(recipient)
     .fetch_optional(crate::db::pool(ctx))
     .await?;
-    if existing.as_ref().is_some_and(|e| e.status == "sent") {
-        return Ok(Delivered::Sent);
-    }
-    let attempts = existing.as_ref().map_or(0, |e| e.attempts) + 1;
+    Ok(if status.as_deref() == Some("sent") {
+        Delivered::Sent
+    } else {
+        Delivered::Retry("it is being sent by another sender".to_string())
+    })
+}
+
+/// Send one claimed row (its attempt is already counted) and record how it ended.
+async fn attempt(ctx: &AppContext, row: &rows::Model) -> Result<Delivered> {
     let from = from_address();
     let sender = email::sender_for(ctx);
-    let result = match (&from, email::address_ok(recipient)) {
+    let result = match (&from, email::address_ok(&row.recipient)) {
         (None, _) => Err(SendError::Permanent(
             "PROJECT_PORTFOLIO_MANAGEMENT_EMAIL_FROM is not set".to_string(),
         )),
@@ -86,65 +118,45 @@ pub async fn deliver(
             "the recipient address is malformed".to_string(),
         )),
         (Some(f), true) => {
-            sender
-                .send(&Message {
-                    from: f.clone(),
-                    to: recipient.to_string(),
-                    subject: subject.replace(['\r', '\n'], " "),
-                    text: text.to_string(),
-                })
-                .await
+            let message = Message {
+                from: f.clone(),
+                to: row.recipient.clone(),
+                subject: row.subject.clone(),
+                text: row.body_text.clone(),
+            };
+            // Shorter than the claim, so nobody else sends this one meanwhile.
+            tokio::time::timeout(
+                std::time::Duration::from_secs(crate::sinks::EMAIL_SEND_SECONDS),
+                sender.send(&message),
+            )
+            .await
+            .unwrap_or_else(|_| {
+                Err(SendError::Transient(
+                    "the mail server did not finish in time".to_string(),
+                ))
+            })
         }
     };
     let now = Timestamp::now();
-    let after = email::after(&result, attempts, now);
-    let error = result.as_ref().err().map(|e| match e {
-        SendError::Transient(m) | SendError::Permanent(m) => m.clone(),
+    let after = email::after(&result, row.attempts, now);
+    let error = result.err().map(|e| match e {
+        SendError::Transient(m) | SendError::Permanent(m) => m,
     });
-    let next_attempt_at = after.next.map(crate::datetime::OffsetDateTime::from);
-    let sent_at = (after.status == "sent").then(|| crate::datetime::OffsetDateTime::from(now));
-    match existing {
-        Some(e) => {
-            // By id, as the update of the row read above was before SQ-1; no row back is an error, as it was.
-            sqlx::query_scalar::<_, i64>(
-                "UPDATE email_deliveries
-                 SET status = $1, attempts = $2, last_error = $3, sender = $4, next_attempt_at = $5, sent_at = $6
-                 WHERE id = $7
-                 RETURNING id",
-            )
-            .bind(after.status)
-            .bind(attempts)
-            .bind(&error)
-            .bind(sender.name())
-            .bind(next_attempt_at)
-            .bind(sent_at)
-            .bind(e.id)
-            .fetch_one(crate::db::pool(ctx))
-            .await?;
-        }
-        None => {
-            sqlx::query(
-                "INSERT INTO email_deliveries
-                     (pid, kind, subject_ref, recipient, subject, body_text, status, attempts, last_error, sender,
-                      next_attempt_at, sent_at)
-                 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)",
-            )
-            .bind(Uuid::new_v4())
-            .bind(kind)
-            .bind(subject_ref)
-            .bind(recipient)
-            .bind(subject.replace(['\r', '\n'], " "))
-            .bind(text)
-            .bind(after.status)
-            .bind(attempts)
-            .bind(&error)
-            .bind(sender.name())
-            .bind(next_attempt_at)
-            .bind(sent_at)
-            .execute(crate::db::pool(ctx))
-            .await?;
-        }
-    }
+    // By id; no row back is an error, as before SQ-1.
+    sqlx::query_scalar::<_, i64>(
+        "UPDATE email_deliveries
+         SET status = $1, last_error = $2, sender = $3, next_attempt_at = $4, sent_at = $5
+         WHERE id = $6
+         RETURNING id",
+    )
+    .bind(after.status)
+    .bind(&error)
+    .bind(sender.name())
+    .bind(after.next.map(crate::datetime::OffsetDateTime::from))
+    .bind((after.status == "sent").then(|| crate::datetime::OffsetDateTime::from(now)))
+    .bind(row.id)
+    .fetch_one(crate::db::pool(ctx))
+    .await?;
     Ok(match (after.status, error) {
         ("sent", _) => Delivered::Sent,
         ("retry", e) => Delivered::Retry(e.unwrap_or_default()),
@@ -152,52 +164,52 @@ pub async fn deliver(
     })
 }
 
-/// Retry what is due after a transient failure (at most `limit`), except what a caller retries itself (the
-/// notification sinks keep their own schedule and call [`deliver`] again). Returns how many were sent.
+/// Retry what is due after a transient failure (at most `limit`), and what a sender claimed and never finished,
+/// except what a caller retries itself (the notification sinks keep their own schedule and call [`deliver`] again).
+/// Each is claimed just before it is sent. Returns how many were sent.
 ///
 /// # Errors
 ///
-/// When a database read fails.
+/// When the database cannot be read or written.
 pub async fn run_due(ctx: &AppContext, limit: u64) -> Result<usize> {
-    let now = Timestamp::now();
-    // Claim due retries with SKIP LOCKED and a 60s lease so multiple replicas cannot double-send.
-    let lease_until = now
-        .checked_add_signed(crate::datetime::Duration::seconds(60))
-        .unwrap_or(now);
-    let mut claim_tx = crate::db::begin(ctx).await?;
-    let due: Vec<rows::Model> = sqlx::query_as(
-        "SELECT * FROM email_deliveries
-         WHERE status = 'retry' AND kind <> 'sink' AND next_attempt_at <= $1
-         ORDER BY id
-         LIMIT $2
-         FOR UPDATE SKIP LOCKED",
+    // The last attempt was claimed and its sender stopped before it recorded the result: no more attempts.
+    sqlx::query(
+        "UPDATE email_deliveries
+         SET status = 'failed', next_attempt_at = NULL, last_error = 'the last attempt stopped before its result was recorded'
+         WHERE status = 'queued' AND kind <> 'sink' AND next_attempt_at <= $1 AND attempts >= $2",
     )
-    .bind(now)
-    .bind(i64::try_from(limit).unwrap_or(i64::MAX))
-    .fetch_all(claim_tx.conn())
+    .bind(Timestamp::now())
+    .bind(email::MAX_ATTEMPTS)
+    .execute(crate::db::pool(ctx))
     .await?;
-    if !due.is_empty() {
-        let ids: Vec<i64> = due.iter().map(|d| d.id).collect();
-        sqlx::query("UPDATE email_deliveries SET next_attempt_at = $1 WHERE id = ANY($2)")
-            .bind(crate::datetime::OffsetDateTime::from(lease_until))
-            .bind(&ids)
-            .execute(claim_tx.conn())
-            .await?;
-    }
-    claim_tx.commit().await?;
     let mut sent = 0;
-    for d in due {
-        if deliver(
-            ctx,
-            &d.kind,
-            d.subject_ref,
-            &d.recipient,
-            &d.subject,
-            &d.body_text,
+    let mut after = 0;
+    for _ in 0..limit {
+        let now = Timestamp::now();
+        let claimed: Option<rows::Model> = sqlx::query_as(
+            "UPDATE email_deliveries
+             SET status = 'queued', attempts = attempts + 1, next_attempt_at = $1
+             WHERE id = (
+                 SELECT id FROM email_deliveries
+                 WHERE status IN ('queued', 'retry') AND kind <> 'sink' AND next_attempt_at <= $2 AND id > $3
+                   AND attempts < $4
+                 ORDER BY id
+                 LIMIT 1
+                 FOR UPDATE SKIP LOCKED
+             )
+             RETURNING *",
         )
-        .await?
-            == Delivered::Sent
-        {
+        .bind(crate::sinks::claim_until(now))
+        .bind(now)
+        .bind(after)
+        .bind(email::MAX_ATTEMPTS)
+        .fetch_optional(crate::db::pool(ctx))
+        .await?;
+        let Some(row) = claimed else {
+            break;
+        };
+        after = row.id;
+        if attempt(ctx, &row).await? == Delivered::Sent {
             sent += 1;
         }
     }

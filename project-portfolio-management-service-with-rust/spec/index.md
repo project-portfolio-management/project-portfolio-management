@@ -2106,6 +2106,13 @@ and its English `detail`; each fact a screen must show is a field, not only Engl
 - **A decision is made once.** A threshold decision closes its exception only while that is open, and a programme's status
   is read under the lock that writes it, so the second of two at the same moment is `409` (AU-174). Test:
   `tests/programme_gates.rs`.
+- **A notification is sent by one sender.** A delivery to a sink, and an email, is claimed for 5 minutes in one statement
+  just before it is sent, so slow destinations and several replicas do not send one twice. A webhook or chat send, its name
+  lookup included, may take 30 seconds and an email 120. An email that is being sent is `queued` in `GET
+  /api/email-deliveries`, and each claim counts as an attempt. A sender that stops between a send and its record, or a send
+  cut off by its limit, leaves the delivery to be tried again: at least once, not exactly once (AU-133). Tests:
+  `two_senders_and_a_slow_target_deliver_each_notification_once` (`tests/sinks.rs`),
+  `two_senders_and_a_slow_server_send_each_email_once` (`tests/requests/email.rs`).
 - **What an attachment must look like.** An Office file is a ZIP file with `[Content_Types].xml` anywhere in it; text may
   start with the letters `MZ`, but is refused with a NUL in it, as every program is (AU-176). Tests: `content_check`.
 

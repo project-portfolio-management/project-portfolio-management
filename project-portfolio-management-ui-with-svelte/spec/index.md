@@ -3894,6 +3894,17 @@ closes when the goal is gone. **Not done:** it also closes, with its text, when 
 A page that is left, or loaded again in the browser, keeps nothing. Tests: `tests/unit/{rebase,goal-view}.test.ts`,
 `tests/e2e/{unsaved-parts,ppm,scenarios}.spec.ts`.
 
+## Amounts, "back" and saved values on the governance, board and work pages (AU-141)
+
+- Recording an amount for a benefit sends the amount only. The benefit's status stays as it was, a missed one stays missed.
+- A benefit with no currency shows a dash for what was realized, and no box to record an amount. An amount that is not a number is said, and stays.
+- "Back to the work item" on `/plans/[pid]/governance` opens the plan.
+- A new task, sprint or note on `/plans/[pid]/board`, and an amount in a row on the governance page, empties its box when it is sent, so that it is not
+  sent twice. When the service refuses it, the text comes back.
+- After an assignment is saved on `/plans/[pid]/work`, its form shows all three quantities as they are now. The choice of which one to change stays.
+
+Test: `tests/e2e/kept-values.spec.ts`.
+
 ## The board's trends past the limit (AU-130)
 
 `/board` shows the stored snapshots `GET /api/board/trends` sends. Past its limit the service sends the latest ones and `truncated: true`;

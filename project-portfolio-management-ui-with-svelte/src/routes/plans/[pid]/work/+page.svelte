@@ -9,6 +9,7 @@
 <script lang="ts">
   import { rowOf } from "#lib/row-of.js";
   import { errorText } from "#lib/error-text.js";
+  import { rebasedForms } from "#lib/rebase.js";
   import DataTable from "#lib/components/DataTable.svelte";
   import type { DataGridCellContext, DataGridColumn } from "@lilydesignsystem/svelte-data-grid";
   import { t, localeHref } from "#lib/i18n.svelte.js";
@@ -42,7 +43,21 @@
   let grain = $state<Grain>("week");
   /** What the last change did, per task. */
   let said = $state<Record<string, string>>({});
-  let form = $state<Record<string, { rule: SchedulingRule; changing: "duration" | "units" | "work"; duration: string; units: string; hours: string; contour: Contour; custom: string }>>({});
+  type WorkForm = { rule: SchedulingRule; changing: "duration" | "units" | "work"; duration: string; units: string; hours: string; contour: Contour; custom: string };
+  let form = $state<Record<string, WorkForm>>({});
+  // What each form was last filled with: a save changes the other quantities too, and the form shows them; what is typed
+  // for another task stays (AU-141, AU-180).
+  let filled: Record<string, WorkForm> = {};
+
+  const formOf = (n: CpmNode): WorkForm => ({
+    rule: n.scheduling_rule ?? "fixed_units",
+    changing: n.units_percent == null ? "units" : "work",
+    duration: String(n.duration_days ?? ""),
+    units: String(n.units_percent ?? ""),
+    hours: n.work_minutes ? String(n.work_minutes / 60) : "",
+    contour: n.contour ?? "flat",
+    custom: "",
+  });
 
   // Only the latest of overlapping reads may show (AU-181).
   let loadTurn = 0;
@@ -52,16 +67,9 @@
       const answer = await ppm.planCpm(pid);
       if (mine !== loadTurn) return;
       nodes = answer.nodes;
-      for (const n of nodes)
-        form[n.pid] ??= {
-          rule: n.scheduling_rule ?? "fixed_units",
-          changing: n.units_percent == null ? "units" : "work",
-          duration: String(n.duration_days ?? ""),
-          units: String(n.units_percent ?? ""),
-          hours: n.work_minutes ? String(n.work_minutes / 60) : "",
-          contour: n.contour ?? "flat",
-          custom: "",
-        };
+      const stored = Object.fromEntries(nodes.map((n) => [n.pid, formOf(n)]));
+      form = rebasedForms(filled, $state.snapshot(form), stored);
+      filled = stored;
       await loadProfile();
       error = null;
     } catch (err) {
@@ -93,8 +101,11 @@
       said[n.pid] = body.error;
       return;
     }
+    // The quantities were sent, not the choice of which one to change or the spread.
+    const { rule, duration, units, hours } = f;
     try {
       const r = await ppm.setAssignment(pid, n.pid, body);
+      filled[n.pid] = { ...(filled[n.pid] ?? formOf(n)), rule, duration, units, hours };
       said[n.pid] = [resultText(r), capacityText(r.capacity)].filter(Boolean).join(" ");
       await load();
     } catch (err) {

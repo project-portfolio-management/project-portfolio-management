@@ -123,6 +123,15 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 - Removing a goal closed the edit of another one. The edit stays open, on the same goal.
 - Not done: the edit of a goal still closes, with its text, when someone else changed the same goal meanwhile. Not run against the real service.
 
+### Fixed — faults on the governance, board and work pages (AU-141, 2026-12-23)
+
+- Recording an amount for a benefit also set it to "on track", even one marked as missed. It leaves the status alone now.
+- A benefit with no currency showed "null 0". It shows a dash, and no longer offers a box that did nothing.
+- "Back to the work item" went to the list of plans. It opens the plan.
+- A new task, sprint or note on the board was lost when the service refused it. The text comes back.
+- After a save, the assignment form on the work page kept the old duration, units or hours. It shows the new ones.
+- Not done: there is no place on the governance page to change a benefit's status. Not run against the real service.
+
 ## [0.3.1] - 2026-12-20
 
 ### Changed — release metadata and dependency pins (2026-12-20)

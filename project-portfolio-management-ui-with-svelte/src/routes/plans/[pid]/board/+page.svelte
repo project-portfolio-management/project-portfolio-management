@@ -148,14 +148,17 @@
     void load();
   });
 
-  async function act(action: () => Promise<unknown>) {
+  /** Do `action` and read again. A form empties itself first, so that it is not sent twice; `refused` puts its text back (AU-141). */
+  async function act(action: () => Promise<unknown>, refused?: () => void) {
     error = null;
     try {
       await action();
-      await load();
     } catch (err) {
       error = errorText(err, "ppm.common.actionFailed");
+      refused?.();
+      return;
     }
+    await load();
   }
 
   const STATUSES = [
@@ -244,9 +247,15 @@
     if (selectedSprint) body.sprint_pid = selectedSprint;
     const parsedPoints = Number.parseInt(points, 10);
     if (!Number.isNaN(parsedPoints)) body.points = parsedPoints;
+    const typed = { title, points };
     title = "";
     points = "";
-    void act(() => ppm.createTask(pid, body));
+    void act(
+      () => ppm.createTask(pid, body),
+      () => {
+        if (title === "" && points === "") ({ title, points } = typed);
+      },
+    );
   }}
 >
   <input bind:value={title} placeholder={t("p.plans.pid.board.new_task_title")} aria-label={t("p.plans.pid.board.new_task_title")} />
@@ -313,8 +322,12 @@
     event.preventDefault();
     if (!sprintName.trim() || !sprintStart || !sprintEnd) return;
     const body = { name: sprintName.trim(), starts_on: sprintStart, ends_on: sprintEnd };
+    const typed = sprintName;
     sprintName = "";
-    void act(() => ppm.createSprint(pid, body));
+    void act(
+      () => ppm.createSprint(pid, body),
+      () => (sprintName ||= typed),
+    );
   }}
 >
   <input bind:value={sprintName} placeholder={t("p.plans.pid.board.sprint_name")} aria-label={t("p.plans.pid.board.sprint_name")} />
@@ -357,8 +370,12 @@
       event.preventDefault();
       if (!noteBody.trim()) return;
       const body = { category: noteCategory, body: noteBody.trim() };
+      const typed = noteBody;
       noteBody = "";
-      void act(() => ppm.createNote(pid, selectedSprint, body));
+      void act(
+        () => ppm.createNote(pid, selectedSprint, body),
+        () => (noteBody ||= typed),
+      );
     }}
   >
     <select bind:value={noteCategory} aria-label={t("p.plans.pid.board.note_category")}>

@@ -113,14 +113,19 @@
     return true;
   }
 
-  /** Send the amount typed in a table row, and empty the box when it was saved and nothing else was typed meanwhile. */
+  /** Send the amount typed in a table row. The box is emptied at once, so that it is not sent twice, and gets the text back
+   *  when it was not saved (AU-141). */
   async function sendAmount(e: SubmitEvent, name: string, currency: string, send: (minor: number) => Promise<unknown>) {
     e.preventDefault();
     const input = (e.currentTarget as HTMLFormElement).elements.namedItem(name) as HTMLInputElement;
     const typed = input.value;
     const minor = toMinor(typed, currency);
-    if (minor === null) return;
-    if ((await act(() => send(minor))) && input.value === typed) input.value = "";
+    if (minor === null) {
+      error = t("p.money.amount_or_currency");
+      return;
+    }
+    input.value = "";
+    if (!(await act(() => send(minor))) && input.value === "") input.value = typed;
   }
 
   // PJ-4: committing a proposed booking; a 409 over_capacity offers "Commit anyway".
@@ -159,7 +164,7 @@
   const benefitColumns: DataGridColumn[] = $derived([
     { id: "title", header: t("p.plans.pid.governance.benefit"), rowHeader: true, cell: benefitCell },
     { id: "target", header: t("p.plans.pid.governance.target"), align: "end", accessor: (r) => { const b = rowOf<BenefitRow>(r); return b.target_minor !== null ? money(b.target_minor, b.currency ?? "") : (b.target_note ?? "—"); } },
-    { id: "realized_minor", header: t("p.plans.pid.governance.realized"), align: "end", format: (v, r) => money(Number(v), String(r.currency)) },
+    { id: "realized_minor", header: t("p.plans.pid.governance.realized"), align: "end", format: (v, r) => (r.currency ? money(Number(v), String(r.currency)) : "—") },
     { id: "status", header: t("p.plans.pid.governance.status"), cell: chip },
     { id: "realize", header: "", sortable: false, accessor: () => "", cell: realizeCell },
   ]);
@@ -209,22 +214,24 @@
 
 {#snippet realizeCell({ row }: DataGridCellContext)}
   {@const benefit = rowOf<BenefitRow>(row)}
-  <form
-    class="row"
-    onsubmit={(e) =>
-      sendAmount(e, "realize", benefit.currency ?? "", (minor) =>
-        ppm.realizeBenefit(pid, benefit.pid, { amount_minor: minor, status: "on_track" }),
-      )}
-  >
-    <input name="realize" size="8" inputmode="decimal" placeholder={minorToInput(0, benefit.currency ?? "")} />
-    <button class="button small" type="submit">{t("ppm.gov.realize")}</button>
-  </form>
+  {@const currency = benefit.currency}
+  {#if currency}
+    <!-- Its status is left alone: recording an amount says nothing about whether the target will be met (AU-141). -->
+    <form
+      class="row"
+      onsubmit={(e) =>
+        sendAmount(e, "realize", currency, (minor) => ppm.realizeBenefit(pid, benefit.pid, { amount_minor: minor }))}
+    >
+      <input name="realize" size="8" inputmode="decimal" placeholder={minorToInput(0, currency)} />
+      <button class="button small" type="submit">{t("ppm.gov.realize")}</button>
+    </form>
+  {/if}
 {/snippet}
 
 
 <svelte:head><title>{t("p.plans.pid.governance.governance_ppm")}</title></svelte:head>
 
-<p class="small"><a href={localeHref(`/plans/`)}>{t("ppm.gov.backToItem")}</a></p>
+<p class="small"><a href={localeHref(`/plans/${pid}`)}>{t("ppm.gov.backToItem")}</a></p>
 <h1>{t("ppm.gov.title")}{#if summary} — {summary.name}{/if}</h1>
 {#if error}<p class="banner" role="alert">{error}</p>{/if}
 

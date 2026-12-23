@@ -2,14 +2,14 @@
 //! actions. The scheduled jobs count their attempts in `scheduled_job_runs` instead ([`crate::scheduled_jobs`]).
 //!
 //! * [`claim`] counts an attempt **before** the work, in one statement, and holds the work for [`CLAIM_SECONDS`]; so a
-//!   process that stops half way has used an attempt too, and another replica leaves the work alone meanwhile.
+//!   process that stops half way has used an attempt too, and another replica leaves the work alone meanwhile. The times are the database's, as hosts' clocks differ.
 //! * The work marks itself done, writes what it makes and calls [`done`] in **one transaction**, so it is done entirely
 //!   or not at all.
 //! * After a failure, [`failed`] sets the next attempt (after 1, 5, 25 and 125 minutes, as a notification's delivery) or
 //!   says that the attempts are used up; the caller then closes the work and records why. A process whose claim ran out
 //!   changes nothing: the number of the attempt marks the claim.
 
-use crate::datetime::{Date, Timestamp};
+use crate::datetime::Date;
 use crate::prelude::*;
 use uuid::Uuid;
 
@@ -56,20 +56,18 @@ pub struct Item {
 ///
 /// When the statement fails.
 pub async fn claim(ctx: &AppContext, item: Item) -> Result<Option<i32>> {
-    let now = Timestamp::now();
     Ok(sqlx::query_scalar(
         "INSERT INTO work_attempts (work, subject_pid, due, attempts, next_attempt_at)
-         VALUES ($1, $2, $3, 1, $4)
+         VALUES ($1, $2, $3, 1, now() + make_interval(secs => $4))
          ON CONFLICT (work, subject_pid, due) DO UPDATE
          SET attempts = work_attempts.attempts + 1, next_attempt_at = EXCLUDED.next_attempt_at
-         WHERE work_attempts.next_attempt_at <= $5
+         WHERE work_attempts.next_attempt_at <= now()
          RETURNING attempts",
     )
     .bind(item.work.name())
     .bind(item.subject)
     .bind(item.due)
-    .bind(crate::sinks::claim_until(now))
-    .bind(now)
+    .bind(CLAIM_SECONDS)
     .fetch_optional(crate::db::pool(ctx))
     .await?)
 }
@@ -108,14 +106,14 @@ pub enum After {
 ///
 /// When a statement fails.
 pub async fn failed(ctx: &AppContext, item: Item, attempt: i32) -> Result<After> {
-    let Some(next) = crate::sinks::next_attempt(Timestamp::now(), attempt) else {
+    let Some(wait) = crate::sinks::wait_seconds(attempt) else {
         return Ok(After::GiveUp);
     };
     let set = sqlx::query(
-        "UPDATE work_attempts SET next_attempt_at = $1
+        "UPDATE work_attempts SET next_attempt_at = now() + make_interval(secs => $1)
          WHERE work = $2 AND subject_pid = $3 AND due = $4 AND attempts = $5",
     )
-    .bind(next)
+    .bind(wait)
     .bind(item.work.name())
     .bind(item.subject)
     .bind(item.due)

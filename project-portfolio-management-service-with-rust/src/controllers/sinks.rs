@@ -79,12 +79,11 @@ pub(crate) async fn enqueue_on(
         sqlx::query(
             "INSERT INTO sink_deliveries
                  (pid, sink_pid, notification_pid, status, attempts, next_attempt_at, last_error, delivered_at)
-             VALUES ($1, $2, $3, 'pending', 0, $4, NULL, NULL)",
+             VALUES ($1, $2, $3, 'pending', 0, now(), NULL, NULL)",
         )
         .bind(Uuid::new_v4())
         .bind(sink.pid)
         .bind(note.pid)
-        .bind(crate::datetime::OffsetDateTime::from(Timestamp::now()))
         .execute(db.ex())
         .await?;
     }
@@ -212,22 +211,21 @@ pub struct Dispatched {
 
 /// Claim the first due delivery after `after` (an id), if there is one: in one statement its attempt is counted and its
 /// next attempt moves to the end of the claim, so no other sender takes it while it is being sent, and a sender that
-/// stops in the send has used an attempt. The number of the attempt is what makes the claim this sender's ([`mark`]).
+/// stops in the send has used an attempt. The times are the database's, as hosts' clocks differ. The number of the attempt is what makes the claim this sender's ([`mark`]).
 async fn claim_next(ctx: &AppContext, after: i64) -> Result<Option<sink_deliveries::Model>> {
-    let now = Timestamp::now();
     Ok(sqlx::query_as(
-        "UPDATE sink_deliveries SET next_attempt_at = $1, attempts = attempts + 1
+        "UPDATE sink_deliveries
+         SET next_attempt_at = now() + make_interval(secs => $1), attempts = attempts + 1, updated_at = now()
          WHERE id = (
              SELECT id FROM sink_deliveries
-             WHERE status = 'pending' AND next_attempt_at <= $2 AND id > $3 AND attempts < $4
+             WHERE status = 'pending' AND next_attempt_at <= now() AND id > $2 AND attempts < $3
              ORDER BY id
              LIMIT 1
              FOR UPDATE SKIP LOCKED
          )
          RETURNING *",
     )
-    .bind(rules::claim_until(now))
-    .bind(now)
+    .bind(rules::CLAIM_SECONDS)
     .bind(after)
     .bind(rules::MAX_ATTEMPTS)
     .fetch_optional(crate::db::pool(ctx))
@@ -240,11 +238,10 @@ async fn give_up_on_stopped(ctx: &AppContext) -> Result<usize> {
     let mut tx = crate::db::begin(ctx).await?;
     let closed: Vec<Uuid> = sqlx::query_scalar(
         "UPDATE sink_deliveries SET status = 'failed', next_attempt_at = NULL, last_error = $1, updated_at = now()
-         WHERE status = 'pending' AND next_attempt_at <= $2 AND attempts >= $3
+         WHERE status = 'pending' AND next_attempt_at <= now() AND attempts >= $2
          RETURNING pid",
     )
     .bind(rules::STOPPED)
-    .bind(Timestamp::now())
     .bind(rules::MAX_ATTEMPTS)
     .fetch_all(tx.conn())
     .await?;
@@ -311,7 +308,7 @@ pub async fn run_due(ctx: &AppContext, limit: u64) -> Result<Dispatched> {
         };
         let (status, why, when) = match outcome {
             Outcome::Sent => ("sent", None, None),
-            Outcome::Retry(why) => match rules::next_attempt(Timestamp::now(), d.attempts) {
+            Outcome::Retry(why) => match rules::wait_seconds(d.attempts) {
                 Some(when) => ("pending", Some(why), Some(when)),
                 None => ("failed", Some(why), None),
             },
@@ -339,21 +336,19 @@ async fn mark(
     d: &sink_deliveries::Model,
     status: &str,
     error: Option<String>,
-    next: Option<crate::datetime::Timestamp>,
+    wait: Option<i64>,
 ) -> Result<bool> {
-    let now = crate::datetime::OffsetDateTime::from(Timestamp::now());
     let mut tx = crate::db::begin(ctx).await?;
     let marked = sqlx::query(
         "UPDATE sink_deliveries
-         SET status = $1, last_error = $2, next_attempt_at = $3, updated_at = $4,
-             delivered_at = CASE WHEN $1 = 'sent' THEN $4 ELSE delivered_at END,
+         SET status = $1, last_error = $2, next_attempt_at = now() + make_interval(secs => $3), updated_at = now(),
+             delivered_at = CASE WHEN $1 = 'sent' THEN now() ELSE delivered_at END,
              attempts = CASE WHEN $1 = 'skipped' THEN attempts - 1 ELSE attempts END
-         WHERE id = $5 AND status = 'pending' AND attempts = $6",
+         WHERE id = $4 AND status = 'pending' AND attempts = $5",
     )
     .bind(status)
     .bind(error.as_deref())
-    .bind(next.map(crate::datetime::OffsetDateTime::from))
-    .bind(now)
+    .bind(wait)
     .bind(d.id)
     .bind(d.attempts)
     .execute(tx.conn())

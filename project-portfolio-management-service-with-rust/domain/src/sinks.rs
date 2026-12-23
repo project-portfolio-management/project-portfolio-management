@@ -43,14 +43,6 @@ pub const HTTP_SEND_SECONDS: u64 = 30;
 /// The longest one email may take to hand to the mail server, in seconds.
 pub const EMAIL_SEND_SECONDS: u64 = 120;
 
-/// When a claim made at `now` runs out.
-#[must_use]
-pub fn claim_until(now: crate::datetime::Timestamp) -> crate::datetime::Timestamp {
-    crate::datetime::Duration::try_seconds(CLAIM_SECONDS)
-        .and_then(|d| now.checked_add_signed(d))
-        .unwrap_or(now)
-}
-
 /// Whether an address is a public, routable one. Everything a server should
 /// never be talked into calling on a user's behalf is **not** public:
 /// loopback, private (RFC 1918), link-local (incl. cloud metadata
@@ -306,13 +298,10 @@ pub fn render_email(note: &Note<'_>) -> (String, String) {
     )
 }
 
-/// When to try again after `attempts` failed attempts: 1 min, 5, 25, 125 …
+/// How long to wait, in seconds, after `attempts` failed attempts: 1 min, 5, 25, 125 …
 /// capped at six hours. `None` once `MAX_ATTEMPTS` is reached.
 #[must_use]
-pub fn next_attempt(
-    now: crate::datetime::Timestamp,
-    attempts: i32,
-) -> Option<crate::datetime::Timestamp> {
+pub fn wait_seconds(attempts: i32) -> Option<i64> {
     if attempts >= MAX_ATTEMPTS {
         return None;
     }
@@ -321,7 +310,18 @@ pub fn next_attempt(
         .checked_pow(u32::try_from(attempts.max(1) - 1).unwrap_or(0))
         .unwrap_or(MAX_BACKOFF_MINUTES)
         .min(MAX_BACKOFF_MINUTES);
-    now.checked_add_signed(crate::datetime::Duration::try_minutes(minutes)?)
+    Some(minutes * 60)
+}
+
+/// When to try again after `attempts` failed attempts, the last of them at `now` ([`wait_seconds`]).
+#[must_use]
+pub fn next_attempt(
+    now: crate::datetime::Timestamp,
+    attempts: i32,
+) -> Option<crate::datetime::Timestamp> {
+    now.checked_add_signed(crate::datetime::Duration::try_seconds(wait_seconds(
+        attempts,
+    )?)?)
 }
 
 /// The longest wait between two attempts to deliver a notification, in minutes.
@@ -515,8 +515,7 @@ mod tests {
 
     #[test]
     fn a_claim_outlasts_the_longest_send() {
-        let now = crate::datetime::Timestamp::now();
-        let lasts = claim_until(now).signed_duration_since(now).num_seconds();
+        let lasts = CLAIM_SECONDS;
         for send in [HTTP_SEND_SECONDS, EMAIL_SEND_SECONDS] {
             assert!(
                 lasts >= 2 * i64::try_from(send).unwrap(),

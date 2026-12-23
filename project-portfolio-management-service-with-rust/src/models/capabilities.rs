@@ -311,7 +311,7 @@ pub async fn due_actions(
          WHERE status = 'pending' AND due_at <= $1 AND deleted_at IS NULL
            AND NOT EXISTS (
                SELECT 1 FROM work_attempts w
-               WHERE w.work = 'scheduled_action' AND w.subject_pid = scheduled_actions.pid AND w.next_attempt_at > $1
+               WHERE w.work = 'scheduled_action' AND w.subject_pid = scheduled_actions.pid AND w.next_attempt_at > now()
            )
          ORDER BY due_at
          LIMIT $2",

@@ -2113,7 +2113,7 @@ and its English `detail`; each fact a screen must show is a field, not only Engl
   is read under the lock that writes it, so the second of two at the same moment is `409` (AU-174). Test:
   `tests/programme_gates.rs`.
 - **A notification is sent by one sender.** A delivery to a sink, and an email, is claimed for 5 minutes in one statement
-  just before it is sent, so slow destinations and several replicas do not send one twice. A webhook or chat send, its name
+  just before it is sent, by the database's clock, so slow destinations and several replicas do not send one twice. A webhook or chat send, its name
   lookup included, may take 30 seconds and an email 120. An email that is being sent is `queued` in `GET
   /api/email-deliveries`, and each claim counts as an attempt. A sender that stops between a send and its record, or a send
   cut off by its limit, leaves the delivery to be tried again: at least once, not exactly once (AU-133). The number of the

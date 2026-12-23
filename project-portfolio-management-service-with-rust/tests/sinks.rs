@@ -462,6 +462,16 @@ async fn a_lost_claim_records_nothing_and_a_stopped_sender_has_used_an_attempt()
         let (_, delivery) = one_delivery(&ctx, "webhook", &format!("{base}/a")).await;
         let first = sender();
         let slow = arrived.recv().await.unwrap();
+        // By the database's clock, to the microsecond, so hosts whose clocks differ agree on when it runs out.
+        let lasts =
+            "SELECT (next_attempt_at - updated_at)::text FROM sink_deliveries WHERE pid = $1";
+        let db = project_portfolio_management::db::pool(&ctx);
+        let claimed_for: String = sqlx::query_scalar(lasts)
+            .bind(delivery)
+            .fetch_one(db)
+            .await
+            .unwrap();
+        assert_eq!(claimed_for, "00:05:00");
         later(&ctx).await;
         let second = sender();
         arrived.recv().await.unwrap().send(200).unwrap();

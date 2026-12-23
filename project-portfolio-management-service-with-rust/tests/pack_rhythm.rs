@@ -308,6 +308,13 @@ async fn a_draft_that_outlasts_its_claim_is_kept_and_a_late_failure_changes_noth
         sqlx::query(lock).execute(&mut *keeper).await.unwrap();
         let first = sweeper();
         let backend = waiting(1).await[0];
+        // By the database's clock, to the microsecond, so hosts whose clocks differ agree on when it runs out.
+        let claimed_for: String =
+            sqlx::query_scalar("SELECT (next_attempt_at - created_at)::text FROM work_attempts")
+                .fetch_one(db)
+                .await
+                .unwrap();
+        assert_eq!(claimed_for, "00:05:00");
         sqlx::query(later).execute(db).await.unwrap();
         let second = sweeper();
         waiting(2).await;

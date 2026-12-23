@@ -60,17 +60,17 @@ pub async fn deliver(
     text: &str,
 ) -> Result<Delivered> {
     let recipient = recipient.trim();
-    let now = Timestamp::now();
-    // The claim: a new row, or one that waits, has failed, or whose sender stopped. One that was sent, or that
+    // The claim, by the database's clock: a new row, or one that waits, has failed, or whose sender stopped. One that was sent, or that
     // another sender holds, comes back as no row.
     let claimed: Option<rows::Model> = sqlx::query_as(
         "INSERT INTO email_deliveries
              (pid, kind, subject_ref, recipient, subject, body_text, status, attempts, next_attempt_at)
-         VALUES ($1, $2, $3, $4, $5, $6, 'queued', 1, $7)
+         VALUES ($1, $2, $3, $4, $5, $6, 'queued', 1, now() + make_interval(secs => $7))
          ON CONFLICT (kind, subject_ref, lower(recipient)) DO UPDATE
-         SET status = 'queued', attempts = email_deliveries.attempts + 1, next_attempt_at = EXCLUDED.next_attempt_at
+         SET status = 'queued', attempts = email_deliveries.attempts + 1, next_attempt_at = EXCLUDED.next_attempt_at,
+             updated_at = now()
          WHERE email_deliveries.status IN ('retry', 'failed')
-            OR (email_deliveries.status = 'queued' AND email_deliveries.next_attempt_at <= $8)
+            OR (email_deliveries.status = 'queued' AND email_deliveries.next_attempt_at <= now())
          RETURNING *",
     )
     .bind(Uuid::new_v4())
@@ -79,8 +79,7 @@ pub async fn deliver(
     .bind(recipient)
     .bind(subject.replace(['\r', '\n'], " "))
     .bind(text)
-    .bind(crate::sinks::claim_until(now))
-    .bind(now)
+    .bind(crate::sinks::CLAIM_SECONDS)
     .fetch_optional(crate::db::pool(ctx))
     .await?;
     if let Some(row) = claimed {
@@ -156,13 +155,13 @@ async fn attempt(ctx: &AppContext, row: &rows::Model) -> Result<Delivered> {
     });
     let recorded = sqlx::query(
         "UPDATE email_deliveries
-         SET status = $1, last_error = $2, sender = $3, next_attempt_at = $4, sent_at = $5
+         SET status = $1, last_error = $2, sender = $3, next_attempt_at = now() + make_interval(secs => $4), sent_at = $5
          WHERE id = $6 AND status = 'queued' AND attempts = $7",
     )
     .bind(after.status)
     .bind(&error)
     .bind(sender.name())
-    .bind(after.next.map(crate::datetime::OffsetDateTime::from))
+    .bind(after.next.map(|at| at.signed_duration_since(now).num_seconds()))
     .bind((after.status == "sent").then(|| crate::datetime::OffsetDateTime::from(now)))
     .bind(row.id)
     .bind(row.attempts)
@@ -213,10 +212,9 @@ pub async fn run_due(ctx: &AppContext, limit: u64) -> Result<usize> {
     // The last attempt was claimed and its sender stopped before it recorded the result: no more attempts.
     sqlx::query(
         "UPDATE email_deliveries
-         SET status = 'failed', next_attempt_at = NULL, last_error = $3
-         WHERE status = 'queued' AND kind <> 'sink' AND next_attempt_at <= $1 AND attempts >= $2",
+         SET status = 'failed', next_attempt_at = NULL, last_error = $2
+         WHERE status = 'queued' AND kind <> 'sink' AND next_attempt_at <= now() AND attempts >= $1",
     )
-    .bind(Timestamp::now())
     .bind(email::MAX_ATTEMPTS)
     .bind(crate::sinks::STOPPED)
     .execute(crate::db::pool(ctx))
@@ -224,22 +222,21 @@ pub async fn run_due(ctx: &AppContext, limit: u64) -> Result<usize> {
     let mut sent = 0;
     let mut after = 0;
     for _ in 0..limit {
-        let now = Timestamp::now();
         let claimed: Option<rows::Model> = sqlx::query_as(
             "UPDATE email_deliveries
-             SET status = 'queued', attempts = attempts + 1, next_attempt_at = $1
+             SET status = 'queued', attempts = attempts + 1, next_attempt_at = now() + make_interval(secs => $1),
+                 updated_at = now()
              WHERE id = (
                  SELECT id FROM email_deliveries
-                 WHERE status IN ('queued', 'retry') AND kind <> 'sink' AND next_attempt_at <= $2 AND id > $3
-                   AND attempts < $4
+                 WHERE status IN ('queued', 'retry') AND kind <> 'sink' AND next_attempt_at <= now() AND id > $2
+                   AND attempts < $3
                  ORDER BY id
                  LIMIT 1
                  FOR UPDATE SKIP LOCKED
              )
              RETURNING *",
         )
-        .bind(crate::sinks::claim_until(now))
-        .bind(now)
+        .bind(crate::sinks::CLAIM_SECONDS)
         .bind(after)
         .bind(email::MAX_ATTEMPTS)
         .fetch_optional(crate::db::pool(ctx))

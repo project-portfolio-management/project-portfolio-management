@@ -223,6 +223,12 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 - Free float is now a slip of the start, as total float is. A chain of critical tasks runs across the assignee's days off.
 - A baseline taken before shows the new dates as a change. Not verified: the time a simulation takes on a large plan with many own calendars.
 
+### Changed — a claim on a notification or on scheduled work goes by the database's clock (AU-133, AU-138) (2026-12-23)
+
+- The end of a claim, the next attempt and whether one is due were read from the clock of the host that asked, so a host whose clock was more than 5 minutes ahead took
+  over what another was still sending. All are the database's `now()`.
+- Not done: the interval of a scheduled job (`scheduled_job_runs`) and the due date of a scheduled action still go by the host's clock.
+
 ### Documentation — the locks of migrations 134 and 135 (AU-135, AU-138) (2026-12-23)
 
 - `operations/upgrade-and-migration.md` names the locks of migration `20261223000134`, up and down, and of rolling `20261223000135` back, as read from `pg_locks` on

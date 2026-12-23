@@ -158,6 +158,14 @@ async fn a_sender_that_lost_its_claim_does_not_undo_what_the_next_one_recorded()
             async move { deliver(&ctx, "test", subject, "ada@example.com", "Hello", "Body").await.unwrap() }
         });
         slow.arrived.notified().await;
+        // By the database's clock, to the microsecond, so hosts whose clocks differ agree on when it runs out.
+        let claimed_for: String =
+            sqlx::query_scalar("SELECT (next_attempt_at - updated_at)::text FROM email_deliveries WHERE subject_ref = $1")
+                .bind(subject)
+                .fetch_one(db)
+                .await
+                .unwrap();
+        assert_eq!(claimed_for, "00:05:00");
         let later = "UPDATE email_deliveries SET next_attempt_at = now() - interval '1 second' WHERE next_attempt_at IS NOT NULL";
         sqlx::query(later).execute(db).await.unwrap();
         assert_eq!(run_due(&ctx, 10).await.unwrap(), 1, "the second sender sends it");

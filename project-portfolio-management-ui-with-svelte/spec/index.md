@@ -818,6 +818,10 @@ Run: `pnpm test` (vitest) and `pnpm test:e2e` (Playwright).
 **Package updates (AU-154).** The packages that this project and the site both hold, Svelte among them, are raised together: Dependabot has them in
 a group of their own (`npm-shared` in `.github/dependabot.yml`), before the group for all the rest. `tests/unit/dependabot-groups.test.ts` keeps the list equal to what the
 two `package.json` files share, so a package that becomes shared is added there. The two groups come as two pull requests.
+A group holds version updates only unless it says otherwise, so `npm-shared-security` (`applies-to: security-updates`) names the same packages for security updates.
+GitHub's documentation says that security updates can be grouped by package name and across directories in this file; it does not say that one pull request then
+raises the same package in both. Security updates of the other packages come one by one. They need the dependency graph and Dependabot's security updates to be on.
+Only a run on GitHub shows any of this.
 
 ## 12. Compliance
 

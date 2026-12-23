@@ -349,8 +349,6 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 - A plan's costs: the rows "Labour", "Expenses" and "Total" were English in every language.
 - Not done: the new texts are machine-written in the other languages and not reviewed. Not tried against a real service.
 
-## [0.3.1] - 2026-12-20
-
 ### Fixed — the boards have the states of the plan's workflow as their columns (AU-189, 2026-12-23)
 
 - The board of a plan and `/kanban` had five fixed columns, and a task in any other state stood under "To do". The columns are the plan's own states now, by their own names. A task
@@ -387,6 +385,16 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
   but English and Welsh. The reader is not told why it is in English.
 - Not done: the interface strings (menus, forms, the tour) of all 17 locales are still in the file every page needs. The time to the first page was
   not measured, only the sizes.
+### Changed — security updates of the shared packages are grouped too (AU-154, review, 2026-12-23)
+
+- A Dependabot group holds version updates only by default, so a security update of Svelte was outside the group of the packages that the interface and the site both
+  hold. A second group names the same packages for security updates, and the test keeps both lists.
+- The three entries of 23 December that stood under 0.3.1 are under *Unreleased*, where they belong.
+- Not verified: how Dependabot raises them, which only a run on GitHub shows. Its documentation does not say that one pull request raises a package in both
+  directories. The repository's security updates must be on, which is the owner's setting.
+
+## [0.3.1] - 2026-12-20
+
 ### Changed — release metadata and dependency pins (2026-12-20)
 
 - Added `<meta name="description" content="Project Portfolio Management" />` to `src/app.html`.

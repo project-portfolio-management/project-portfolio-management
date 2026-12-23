@@ -62,6 +62,23 @@ updates:
           - "svelte-check"
           - "typescript"
           - "vite"
+      # A group holds version updates only, unless it says otherwise. The same packages again, for security updates.
+      npm-shared-security:
+        applies-to: security-updates
+        patterns:
+          - "@axe-core/playwright"
+          - "@lilydesignsystem/svelte-headless"
+          - "@lilydesignsystem/svelte-picker-bar"
+          - "@lilydesignsystem/svelte-share-picker"
+          - "@lilydesignsystem/themes"
+          - "@playwright/test"
+          - "@sveltejs/kit"
+          - "@sveltejs/vite-plugin-svelte"
+          - "@types/node"
+          - "svelte"
+          - "svelte-check"
+          - "typescript"
+          - "vite"
       npm-ui-and-site:
         patterns: ["*"]
     ignore:

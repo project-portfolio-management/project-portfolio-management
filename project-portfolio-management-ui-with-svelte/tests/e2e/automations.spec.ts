@@ -128,6 +128,29 @@ test.describe("automations", () => {
     ).toBeVisible();
   });
 
+  test("a delay that is emptied is asked for, not sent as 0 days", async ({
+    page,
+  }) => {
+    const s = await stub(page, { rules: [], scheduled: [], runs: [] });
+    await page.goto("/en-001/automations");
+    await page.getByLabel("name", { exact: true }).fill("Chase the review");
+    await page.getByLabel(/^action/).selectOption("schedule_action");
+    const days = page.getByRole("spinbutton");
+    await days.fill("");
+    await page.getByRole("button", { name: "Save rule" }).click();
+    await expect(days).toBeFocused();
+    await days.fill("3");
+    await page.getByRole("button", { name: "Save rule" }).click();
+    await expect
+      .poll(() => s.bodies["/api/automations"])
+      .toMatchObject({
+        actions: [{ kind: "schedule_action", value: { in_days: 3 } }],
+      });
+    expect(s.calls.filter((c) => c === "POST /api/automations")).toHaveLength(
+      1,
+    );
+  });
+
   test("disable, delete and cancel call the right endpoints", async ({
     page,
   }) => {

@@ -3809,12 +3809,17 @@ first page is shown; when the service says more follow, the reader is told to tr
   `tests/e2e/governance-forms.spec.ts` submits the three forms in German.
 - **Not built:** an audit or a repair of gate reviews that were recorded before this rule by people who do not use English.
 - **A number box holds a number, or nothing (AU-163).** Svelte binds a `type="number"` box to a number, and to `null` once it is
-  emptied; never to text. A page reads it through `src/lib/number-box.ts` (`numberIn`, `numberOrLeftOut`), so an emptied box is
-  sent as nothing and a typed 0 as 0. It is never compared with `""`, trimmed, or taken for true or false.
+  emptied; never to text. An emptied box is sent as nothing and a typed 0 as 0. A page does this in one of three ways: it reads the box
+  through `src/lib/number-box.ts` (`numberIn`, `numberOrLeftOut`); it hands the box to a view module that checks it and knows `null`; or, where
+  the service needs a number, the box is `required` in a form the browser checks, so it cannot be sent empty (the risk, weight and
+  allocation boxes on `/plans/[pid]/governance`, the delay on `/automations`). It is never compared with `""`, trimmed, or taken for true or false.
 - Tests: `tests/unit/number-box.test.ts`; `tests/unit/number-inputs.test.ts` reads every component's syntax tree and refuses those
-  readings; `tests/unit/objective-card.test.ts` (a check-in at 0% confidence); `tests/e2e/critical-path.spec.ts`,
-  `tests/e2e/escalations.spec.ts` and `tests/e2e/issues.spec.ts`.
-- **Not covered:** the tree shows how a component reads its own boxes, not what a helper in `src/lib` does with a value it is given.
+  readings. It also refuses a box that may be empty in `Number(…)`, which makes `null` 0, and one handed to the service's client as it
+  stands. `tests/unit/objective-card.test.ts` (a check-in at 0% confidence); `tests/e2e/critical-path.spec.ts`, `escalations`, `issues`,
+  `scheduling` (the four simulations and leveling), `automations` and `governance-forms`.
+- **Not covered:** the tree shows how a component reads its own boxes. It does not see a value copied into another variable first, what a
+  helper in `src/lib` does with a value it is given, a client handed down under a name other than `ppm`, or a `required` box whose value is
+  sent by something other than its form.
 
 ## Answers that come late, and answers nobody gave (AU-179)
 

@@ -132,3 +132,44 @@ test("a budget line and a benefit made in German are sent with the service's cat
     },
   ]);
 });
+
+// AU-163: each of these numbers is required by the service, and an emptied box was sent as null.
+test("a risk, a weight and an allocation are not sent while their number is empty", async ({
+  page,
+}) => {
+  const sent = await stub(page);
+  await page.route(/\/api\/objectives(\?|$)/, (r) =>
+    r.fulfill({
+      json: [{ pid: "o1", title: "Wachsen", period: null, plan_pid: null }],
+    }),
+  );
+  await page.reload();
+  await expect(page.locator("option", { hasText: "Wachsen" })).toHaveCount(1);
+  // The objectives and the allocations are in sections that start closed.
+  await page
+    .locator("details")
+    .evaluateAll((all) =>
+      all.forEach((d) => ((d as HTMLDetailsElement).open = true)),
+    );
+  const objective = page.getByRole("combobox").filter({ hasText: "Wachsen" });
+  await objective.selectOption({ label: "Wachsen" });
+  const forms = page
+    .locator("form.row")
+    .filter({ has: page.locator('input[type="number"]') });
+  await expect(forms).toHaveCount(3);
+  await forms.nth(0).getByRole("textbox").fill("Lieferant fällt aus");
+  await forms.nth(2).getByRole("textbox").fill("worker:w1");
+  for (const form of await forms.all()) {
+    for (const box of await form.getByRole("spinbutton").all()) {
+      const was = await box.inputValue();
+      await box.fill("");
+      await form.locator('button[type="submit"]').click();
+      await expect(box).toBeFocused();
+      await box.fill(was);
+    }
+  }
+  expect(sent).toEqual([]);
+  await forms.nth(1).locator('button[type="submit"]').click();
+  await expect.poll(() => sent.length).toBe(1);
+  expect(sent[0]?.body).toMatchObject({ weight: 3 });
+});

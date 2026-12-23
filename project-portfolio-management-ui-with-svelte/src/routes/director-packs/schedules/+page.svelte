@@ -77,12 +77,13 @@
       error = t("p.director_pack.problem_audience");
       return;
     }
-    const problem = dayProblem(String(day ?? ""));
+    const d = String(day ?? "");
+    const problem = dayProblem(d);
     if (problem) {
       error = t(problem);
       return;
     }
-    void run(() => ppm.createPackSchedule({ audience, day_of_month: Number(day) }), t("p.director_pack.schedule_added"));
+    void run(() => ppm.createPackSchedule({ audience, day_of_month: Number(d) }), t("p.director_pack.schedule_added"));
   }
   function moveDay(s: PackSchedule) {
     const d = String(days[s.pid] ?? "");

@@ -319,6 +319,19 @@ test.describe("critical path", () => {
       .toEqual({ optimistic_days: null, pessimistic_days: null });
   });
 
+  test("an emptied near-critical limit is left out of the request", async ({
+    page,
+  }) => {
+    await stub(page);
+    await page.goto(`/en-001/plans/${PID}/critical-path`);
+    const near = page.locator("input.short");
+    await expect(near).toHaveValue("5");
+    const asked = page.waitForRequest(/\/cpm(\?|$)/);
+    await near.fill("");
+    await near.blur();
+    expect(new URL((await asked).url()).search).toBe("");
+  });
+
   test("a hard constraint will not save without its date and a reason", async ({
     page,
   }) => {

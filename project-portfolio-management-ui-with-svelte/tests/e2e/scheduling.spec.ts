@@ -277,6 +277,80 @@ const RESOURCES = {
   note: "FTE is percent-days divided by 100 times the calendar days in the period.",
 };
 
+// AU-163: an emptied box was sent as the word "null".
+for (const [what, api, path, answer] of [
+  [
+    "schedule risk",
+    `/api/plans/${PLAN}/schedule-risk`,
+    `plans/${PLAN}/schedule-risk`,
+    () => RISK,
+  ],
+  [
+    "cost risk",
+    `/api/plans/${PLAN}/cost-risk`,
+    `plans/${PLAN}/cost-risk`,
+    () => COST_RISK,
+  ],
+  [
+    "joint risk",
+    `/api/plans/${PLAN}/joint-risk`,
+    `plans/${PLAN}/joint-risk`,
+    () => JOINT,
+  ],
+  [
+    "portfolio cost risk",
+    "/api/cost-risk",
+    "cost-risk",
+    () => ({ ...COST_RISK, scope: { kind: "portfolio", plans: 3 } }),
+  ],
+] as const)
+  test(`${what}: emptied number boxes are left out of the request`, async ({
+    page,
+  }) => {
+    await stub(page, { [`GET ${api}`]: () => answer() });
+    await page.goto(`/en-001/${path}`);
+    const boxes = page.getByRole("spinbutton");
+    await expect(boxes).toHaveCount(3);
+    for (const box of await boxes.all()) await box.fill("");
+    const asked = page.waitForRequest((r) => r.url().includes(`${api}?`));
+    await page.getByRole("button", { name: "Run", exact: true }).click();
+    // The delay cost of the joint risk is typed as text, and none is 0 by design.
+    const names = [...new URL((await asked).url()).searchParams.keys()];
+    expect(names.filter((name) => name !== "delay_cost_per_day_minor")).toEqual(
+      ["distribution"],
+    );
+  });
+
+test("leveling: an emptied load is left out, of the proposal and of what is applied", async ({
+  page,
+}) => {
+  let applied: Record<string, unknown> | null = null;
+  await stub(page, {
+    [`GET /api/plans/${PLAN}/leveling`]: PROPOSAL,
+    [`POST /api/plans/${PLAN}/leveling/apply`]: (_r: Route, body: unknown) => {
+      applied = body as Record<string, unknown>;
+      return {
+        requested: 1,
+        ok: 1,
+        refused: 0,
+        results: [],
+        finish_before: "2026-10-16",
+        finish_after: "2026-10-16",
+        finish_delay_days: 0,
+      };
+    },
+  });
+  await page.goto(`/en-001/plans/${PLAN}/leveling`);
+  await page.getByLabel(/^Load per task/).fill("");
+  const asked = page.waitForRequest(/\/leveling(\?|$)/);
+  await page.getByRole("button", { name: "Propose again" }).click();
+  expect(new URL((await asked).url()).search).toBe("");
+  await page.getByLabel(/I have read the proposal/).check();
+  await page.getByRole("button", { name: /^Apply \d+ move/ }).click();
+  await expect.poll(() => applied).not.toBeNull();
+  expect(applied).not.toHaveProperty("load_percent");
+});
+
 test("resources: a shortage is said in words and FTE, with a table twin", async ({
   page,
 }) => {

@@ -13,6 +13,7 @@
   import DataTable from "#lib/components/DataTable.svelte";
   import type { DataGridCellContext, DataGridColumn } from "@lilydesignsystem/svelte-data-grid";
   import { t, localeHref, tn } from "#lib/i18n.svelte.js";
+  import { numberOrLeftOut, type NumberBox } from "#lib/number-box.js";
   import { onMount } from "svelte";
   import { page } from "$app/state";
   import { PpmClient, type LevelingApplyResult, type LevelingProposal } from "#lib/api/ppm.js";
@@ -24,7 +25,7 @@
   let error = $state<string | null>(null);
   let result = $state<LevelingApplyResult | null>(null);
   let allowCritical = $state(false);
-  let loadPercent = $state(100);
+  let loadPercent = $state<NumberBox>(100);
   let picked = $state<Record<string, boolean>>({});
   let confirmed = $state(false);
   let reason = $state("");
@@ -32,7 +33,7 @@
 
   async function propose() {
     try {
-      proposal = await ppm.levelingProposal(pid, { allowCritical, loadPercent });
+      proposal = await ppm.levelingProposal(pid, { allowCritical, loadPercent: numberOrLeftOut(loadPercent) });
       picked = Object.fromEntries(proposal.moves.map((m) => [m.pid, true]));
       confirmed = false;
       error = null;
@@ -53,7 +54,7 @@
         moves: chosen.map((m) => ({ task_pid: m.pid, start_date: m.to_start })),
         confirm: true,
         allow_critical: allowCritical,
-        load_percent: loadPercent,
+        load_percent: numberOrLeftOut(loadPercent),
         reason: reason.trim() || undefined,
       });
       await propose();

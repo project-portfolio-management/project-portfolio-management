@@ -65,6 +65,13 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 - Both forms are off for a task of another plan, scheduled or not, and a sentence says why. A save answered 404. The sentence is machine-written in the other languages.
 - Not done, and now said in the specification: a change someone else makes after the task was chosen is overwritten without a warning.
 
+### Fixed — four more number boxes that could be sent empty (AU-163, follow-up, 2026-12-23)
+
+- On a plan's governance page an emptied probability, impact, objective weight or allocation percentage was sent as `null` to a service that needs a
+  number. The box is asked for now. On the leveling page an emptied load is left out, so the service uses its own default.
+- The test that reads every component also refuses `Number(…)` of a box that may be empty, and one handed to the service's client as it stands. The specification says what
+  it does not see. The simulations, the near-critical limit and the automations delay have browser tests.
+
 ## [0.3.1] - 2026-12-20
 
 ### Changed — release metadata and dependency pins (2026-12-20)

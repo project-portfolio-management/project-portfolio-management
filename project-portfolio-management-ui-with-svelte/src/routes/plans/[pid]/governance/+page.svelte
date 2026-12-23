@@ -302,8 +302,8 @@
     }}
   >
     <input placeholder={t("p.plans.pid.governance.new_risk")} bind:value={riskTitle} required />
-    <label class="small">P <input type="number" min="1" max="5" bind:value={riskProbability} /></label>
-    <label class="small">I <input type="number" min="1" max="5" bind:value={riskImpact} /></label>
+    <label class="small">P <input type="number" min="1" max="5" required bind:value={riskProbability} /></label>
+    <label class="small">I <input type="number" min="1" max="5" required bind:value={riskImpact} /></label>
     <button class="button small" type="submit">{t("ppm.gov.raise")}</button>
   </form>
 </details>
@@ -422,7 +422,7 @@
         <option value={objective.pid}>{objective.title}</option>
       {/each}
     </select>
-    <label class="small">{t("p.plans.pid.governance.weight")} <input type="number" min="1" max="5" bind:value={mapWeight} /></label>
+    <label class="small">{t("p.plans.pid.governance.weight")} <input type="number" min="1" max="5" required bind:value={mapWeight} /></label>
     <button class="button small" type="submit">{t("ppm.gov.map")}</button>
   </form>
 </details>
@@ -493,7 +493,7 @@
     }}
   >
     <input placeholder={t("p.plans.pid.governance.worker_uuid")} bind:value={allocPerson} size="42" required />
-    <label class="small">% <input type="number" min="1" max="100" bind:value={allocPercent} /></label>
+    <label class="small">% <input type="number" min="1" max="100" required bind:value={allocPercent} /></label>
     <label class="small"><input type="checkbox" bind:checked={allocProposed} /> {t("p.plans.pid.governance.proposed_does_not_count_until")}</label>
     <button class="button small" type="submit">{t("ppm.gov.allocate")}</button>
   </form>

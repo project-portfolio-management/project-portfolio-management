@@ -157,12 +157,15 @@ The API can verify the tokens of any OpenID Connect provider with standard disco
 (`PROJECT_PORTFOLIO_MANAGEMENT_OIDC_ISSUER`, see "OpenID Connect tokens" in the
 [deployment guide](deployment.md#settings)). Entra is such a provider, so Keycloak is not required.
 **Nobody has tried this with Entra**: `tests/oidc_provider.rs` proves the API's half with a plain provider and
-`oidc-signin.spec.ts` the front-end's half with a mock. No row below has been tried. What differs from route A, from general knowledge of Entra and
-not checked against its documentation:
+`oidc-signin.spec.ts` the front-end's half with a mock. No row below has been tried. What differs from route A is below. On 23 December 2026
+the first row's token version and app roles, and that `sub` differs for each registration, were read in Microsoft's documentation
+([app manifest](https://learn.microsoft.com/en-us/entra/identity-platform/reference-microsoft-graph-app-manifest),
+[app roles](https://learn.microsoft.com/en-us/entra/identity-platform/howto-add-app-roles-in-apps),
+[access token claims](https://learn.microsoft.com/en-us/entra/identity-platform/access-token-claims-reference)). The rest is from general knowledge of Entra:
 
 | Where | What it needs |
 |---|---|
-| Entra, the API's app registration | *Expose an API* with a scope (for example `access`), and `accessTokenAcceptedVersion` set to `2` in the manifest. Without it Entra issues v1.0 tokens, whose issuer (`sts.windows.net`) is refused. **Define the app roles here** (`Portfolio.Editor`, `Portfolio.Admin`) and assign people to them in *this* registration's enterprise application: an access token carries the roles of the API it is for, not those of the front-end's registration |
+| Entra, the API's app registration | *Expose an API* with a scope (for example `access`), and `requestedAccessTokenVersion`, under `api` in the manifest, set to `2` (older texts call it `accessTokenAcceptedVersion`). Without it Entra issues v1.0 tokens, whose issuer (`sts.windows.net`) is refused. **Define the app roles here** (`Portfolio.Editor`, `Portfolio.Admin`) and assign people to them in *this* registration's enterprise application: an access token carries the roles of the API it is for, not those of the front-end's registration |
 | Entra, the front-end's registration | the redirect address `https://<app-host>/signin/oidc/callback`, of type **Web**, a client secret, and permission for the API's scope |
 | API | `…_OIDC_ISSUER=https://login.microsoftonline.com/<tenant-id>/v2.0`; `…_OIDC_AUDIENCES=<the API's client id>`; `…_OIDC_ROLE_MAP='{"Portfolio.Editor":{"access":["write"]},"Portfolio.Admin":{"access":["admin"]}}'` (`roles` is the default claim) |
 | Front-end | `OIDC_ISSUER` the same address; `OIDC_CLIENT_ID` and, as Entra asks a *Web* registration for one, `OIDC_CLIENT_SECRET`; `OIDC_TENANT_ID`; `OIDC_SCOPES="openid profile offline_access api://<the API's client id>/access"`. Without the API's scope, Entra issues a token for Microsoft Graph, which the API refuses |

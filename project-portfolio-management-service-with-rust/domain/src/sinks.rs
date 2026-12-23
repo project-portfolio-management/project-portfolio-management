@@ -26,6 +26,13 @@ pub const KINDS: &[&str] = &[
 ];
 /// Delivery attempts before a delivery is given up on.
 pub const MAX_ATTEMPTS: i32 = 5;
+
+/// The last error of an email whose delivery was skipped.
+pub const SINK_GONE: &str =
+    "the destination was removed or switched off, or the notification is gone";
+
+/// The last error of a delivery or an email that was given up on because its last sender said nothing.
+pub const STOPPED: &str = "the last attempt stopped before its result was recorded";
 /// Sinks one person may hold.
 pub const MAX_PER_PERSON: usize = 10;
 /// How long a sender's claim on one delivery lasts, in seconds: longer than one send may take

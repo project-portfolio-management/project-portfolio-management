@@ -86,8 +86,18 @@ pub async fn deliver(
     if let Some(row) = claimed {
         return attempt(ctx, &row).await;
     }
-    let status: Option<String> = sqlx::query_scalar(
-        "SELECT status FROM email_deliveries
+    standing(ctx, kind, subject_ref, recipient).await
+}
+
+/// How a message stands that another sender holds or has sent.
+async fn standing(
+    ctx: &AppContext,
+    kind: &str,
+    subject_ref: Uuid,
+    recipient: &str,
+) -> Result<Delivered> {
+    let row: Option<(String, Option<String>)> = sqlx::query_as(
+        "SELECT status, last_error FROM email_deliveries
          WHERE kind = $1 AND subject_ref = $2 AND lower(recipient) = lower($3)
          LIMIT 1",
     )
@@ -96,14 +106,16 @@ pub async fn deliver(
     .bind(recipient)
     .fetch_optional(crate::db::pool(ctx))
     .await?;
-    Ok(if status.as_deref() == Some("sent") {
-        Delivered::Sent
-    } else {
-        Delivered::Retry("it is being sent by another sender".to_string())
+    Ok(match row {
+        Some((status, _)) if status == "sent" => Delivered::Sent,
+        Some((status, why)) if status == "failed" => Delivered::Failed(why.unwrap_or_default()),
+        _ => Delivered::Retry("it is being sent by another sender".to_string()),
     })
 }
 
-/// Send one claimed row (its attempt is already counted) and record how it ended.
+/// Send one claimed row (its attempt is already counted) and record how it ended, while the claim is still this
+/// sender's: the row is `queued` at the same attempt. If it ran out and another sender took over, or gave up, what that
+/// one recorded stays, and is the answer.
 async fn attempt(ctx: &AppContext, row: &rows::Model) -> Result<Delivered> {
     let from = from_address();
     let sender = email::sender_for(ctx);
@@ -142,12 +154,10 @@ async fn attempt(ctx: &AppContext, row: &rows::Model) -> Result<Delivered> {
     let error = result.err().map(|e| match e {
         SendError::Transient(m) | SendError::Permanent(m) => m,
     });
-    // By id; no row back is an error, as before SQ-1.
-    sqlx::query_scalar::<_, i64>(
+    let recorded = sqlx::query(
         "UPDATE email_deliveries
          SET status = $1, last_error = $2, sender = $3, next_attempt_at = $4, sent_at = $5
-         WHERE id = $6
-         RETURNING id",
+         WHERE id = $6 AND status = 'queued' AND attempts = $7",
     )
     .bind(after.status)
     .bind(&error)
@@ -155,13 +165,41 @@ async fn attempt(ctx: &AppContext, row: &rows::Model) -> Result<Delivered> {
     .bind(after.next.map(crate::datetime::OffsetDateTime::from))
     .bind((after.status == "sent").then(|| crate::datetime::OffsetDateTime::from(now)))
     .bind(row.id)
-    .fetch_one(crate::db::pool(ctx))
-    .await?;
+    .bind(row.attempts)
+    .execute(crate::db::pool(ctx))
+    .await?
+    .rows_affected();
+    if recorded == 0 {
+        tracing::warn!(email = %row.pid, attempt = row.attempts, "an email took longer than its claim; another sender has it");
+        return standing(ctx, &row.kind, row.subject_ref, &row.recipient).await;
+    }
     Ok(match (after.status, error) {
         ("sent", _) => Delivered::Sent,
         ("retry", e) => Delivered::Retry(e.unwrap_or_default()),
         (_, e) => Delivered::Failed(e.unwrap_or_default()),
     })
+}
+
+/// Close the emails of these sink deliveries that wait or were left by a sender that stopped, in the transaction that
+/// closes the deliveries: a sink's emails are tried again only by the sink, so nothing else would close them.
+///
+/// # Errors
+///
+/// When the statement fails.
+pub(crate) async fn close_for_sink(
+    tx: &mut crate::db::Tx,
+    deliveries: &[Uuid],
+    why: &str,
+) -> Result<()> {
+    sqlx::query(
+        "UPDATE email_deliveries SET status = 'failed', next_attempt_at = NULL, last_error = $1
+         WHERE kind = 'sink' AND subject_ref = ANY($2) AND status IN ('queued', 'retry')",
+    )
+    .bind(why)
+    .bind(deliveries)
+    .execute(tx.conn())
+    .await?;
+    Ok(())
 }
 
 /// Retry what is due after a transient failure (at most `limit`), and what a sender claimed and never finished,
@@ -175,11 +213,12 @@ pub async fn run_due(ctx: &AppContext, limit: u64) -> Result<usize> {
     // The last attempt was claimed and its sender stopped before it recorded the result: no more attempts.
     sqlx::query(
         "UPDATE email_deliveries
-         SET status = 'failed', next_attempt_at = NULL, last_error = 'the last attempt stopped before its result was recorded'
+         SET status = 'failed', next_attempt_at = NULL, last_error = $3
          WHERE status = 'queued' AND kind <> 'sink' AND next_attempt_at <= $1 AND attempts >= $2",
     )
     .bind(Timestamp::now())
     .bind(email::MAX_ATTEMPTS)
+    .bind(crate::sinks::STOPPED)
     .execute(crate::db::pool(ctx))
     .await?;
     let mut sent = 0;

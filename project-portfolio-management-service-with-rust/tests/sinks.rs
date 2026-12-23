@@ -353,6 +353,237 @@ async fn two_senders_and_a_slow_target_deliver_each_notification_once() {
     .await;
 }
 
+/// What a receiver does with each request: it says that one has arrived, then waits for the status to answer.
+type Held = tokio::sync::mpsc::UnboundedSender<tokio::sync::oneshot::Sender<u16>>;
+
+/// A receiver whose every request is answered by the test, through the channel it gets.
+async fn held_receiver(held: Held) -> String {
+    let app = axum::Router::new().fallback(move || {
+        let held = held.clone();
+        async move {
+            let (answer, answered) = tokio::sync::oneshot::channel();
+            held.send(answer).unwrap();
+            axum::http::StatusCode::from_u16(answered.await.unwrap_or(500)).unwrap()
+        }
+    });
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let base = format!("http://{}", listener.local_addr().unwrap());
+    tokio::spawn(async move { axum::serve(listener, app).await.ok() });
+    base
+}
+
+/// One notification to Alice with one due delivery to a new sink of hers. Returns the sink's and the delivery's pids.
+async fn one_delivery(
+    ctx: &axa::AppContext,
+    kind: &str,
+    destination: &str,
+) -> (uuid::Uuid, uuid::Uuid) {
+    let db = project_portfolio_management::db::pool(ctx);
+    let (note, sink, delivery) = (
+        uuid::Uuid::new_v4(),
+        uuid::Uuid::new_v4(),
+        uuid::Uuid::new_v4(),
+    );
+    sqlx::query(
+        "INSERT INTO notifications (pid, recipient_ref, subject_kind, subject_pid, kind, message)
+         VALUES ($1, $2, 'task', $1, 'task_assigned', 'You were assigned')",
+    )
+    .bind(note)
+    .bind(format!("person:{ALICE}"))
+    .execute(db)
+    .await
+    .unwrap();
+    sqlx::query(
+        "INSERT INTO notification_sinks (pid, sub, kind, destination, settings, enabled)
+         VALUES ($1, $2, $3, $4, '{}', true)",
+    )
+    .bind(sink)
+    .bind(ALICE)
+    .bind(kind)
+    .bind(destination)
+    .execute(db)
+    .await
+    .unwrap();
+    sqlx::query(
+        "INSERT INTO sink_deliveries (pid, sink_pid, notification_pid, status, attempts, next_attempt_at)
+         VALUES ($1, $2, $3, 'pending', 0, now() - interval '1 hour')",
+    )
+    .bind(delivery)
+    .bind(sink)
+    .bind(note)
+    .execute(db)
+    .await
+    .unwrap();
+    (sink, delivery)
+}
+
+/// Lets every claim and every wait run out.
+async fn later(ctx: &axa::AppContext) {
+    sqlx::raw_sql(
+        "UPDATE sink_deliveries SET next_attempt_at = now() - interval '1 second' WHERE next_attempt_at IS NOT NULL;
+         UPDATE email_deliveries SET next_attempt_at = now() - interval '1 second' WHERE next_attempt_at IS NOT NULL",
+    )
+    .execute(project_portfolio_management::db::pool(ctx))
+    .await
+    .unwrap();
+}
+
+/// A delivery's status, attempts and last error.
+async fn state(ctx: &axa::AppContext, delivery: uuid::Uuid) -> (String, i32, String) {
+    sqlx::query_as(
+        "SELECT status, attempts, coalesce(last_error, '') FROM sink_deliveries WHERE pid = $1",
+    )
+    .bind(delivery)
+    .fetch_one(project_portfolio_management::db::pool(ctx))
+    .await
+    .unwrap()
+}
+
+/// AU-133: a sender whose claim ran out does not write over what the sender that took over recorded, and an attempt
+/// is counted when it is claimed, so a delivery whose sender stops in the send is not tried for ever.
+#[tokio::test]
+#[ignore = "requires PostgreSQL (DB_URL); run with `cargo test --test main sinks:: -- --ignored`"]
+async fn a_lost_claim_records_nothing_and_a_stopped_sender_has_used_an_attempt() {
+    axa_test::own_process!();
+    let (held, mut arrived) = tokio::sync::mpsc::unbounded_channel();
+    let base = held_receiver(held).await;
+    // SAFETY: `own_process!` runs this test alone in its process.
+    unsafe {
+        std::env::set_var("PROJECT_PORTFOLIO_MANAGEMENT_SINKS_ALLOW_LOOPBACK", "1");
+        std::env::set_var("PROJECT_PORTFOLIO_MANAGEMENT_SINKS_TICK_SECS", "0");
+    }
+    request::<App, _, _>(|_request, ctx| async move {
+        let sender = || {
+            let ctx = ctx.clone();
+            tokio::spawn(async move { ctx_run(&ctx).await })
+        };
+        // The first sender's claim runs out while its target is slow; the second delivers; then the first hears of a
+        // failure.
+        let (_, delivery) = one_delivery(&ctx, "webhook", &format!("{base}/a")).await;
+        let first = sender();
+        let slow = arrived.recv().await.unwrap();
+        later(&ctx).await;
+        let second = sender();
+        arrived.recv().await.unwrap().send(200).unwrap();
+        assert_eq!(second.await.unwrap().sent, 1);
+        slow.send(500).unwrap();
+        let first = first.await.unwrap();
+        assert_eq!(
+            state(&ctx, delivery).await,
+            ("sent".into(), 2, String::new())
+        );
+        assert_eq!(
+            (first.sent, first.retrying, first.failed),
+            (0, 0, 0),
+            "nothing of its own to count"
+        );
+        later(&ctx).await;
+        assert_eq!(ctx_run(&ctx).await.sent, 0, "not sent again");
+
+        // Five senders that stop in the send: five attempts, and then it is given up on.
+        let (_, delivery) = one_delivery(&ctx, "webhook", &format!("{base}/b")).await;
+        for attempt in 1..=5 {
+            let stopped = sender();
+            let _unanswered = arrived.recv().await.unwrap();
+            stopped.abort();
+            assert!(stopped.await.is_err());
+            assert_eq!(
+                state(&ctx, delivery).await.1,
+                attempt,
+                "counted when claimed"
+            );
+            later(&ctx).await;
+        }
+        let last = sender();
+        let again = tokio::time::timeout(std::time::Duration::from_secs(20), last).await;
+        assert_eq!(again.expect("nothing is sent").unwrap().failed, 1);
+        let (status, attempts, why) = state(&ctx, delivery).await;
+        assert_eq!((status.as_str(), attempts), ("failed", 5));
+        assert!(
+            why.contains("stopped before its result was recorded"),
+            "{why}"
+        );
+    })
+    .await;
+}
+
+/// A mail server that never answers; it says when a message has arrived.
+struct SilentServer(tokio::sync::Notify);
+
+#[async_trait::async_trait]
+impl project_portfolio_management::email::Sender for SilentServer {
+    fn name(&self) -> &'static str {
+        "silent"
+    }
+
+    async fn send(
+        &self,
+        _message: &project_portfolio_management::email::Message,
+    ) -> Result<(), project_portfolio_management::email::SendError> {
+        self.0.notify_one();
+        std::future::pending().await
+    }
+}
+
+/// AU-133: when a sink's delivery is closed, the email it was sending is closed too: its owner removed the sink, or the
+/// last attempt stopped. The email retry pass leaves a sink's emails to the sink, so nothing else would close them.
+#[tokio::test]
+#[ignore = "requires PostgreSQL (DB_URL); run with `cargo test --test main sinks:: -- --ignored`"]
+async fn an_email_left_by_a_stopped_sender_is_closed_with_its_delivery() {
+    axa_test::own_process!();
+    // SAFETY: `own_process!` runs this test alone in its process.
+    unsafe {
+        std::env::set_var("PROJECT_PORTFOLIO_MANAGEMENT_SINKS_TICK_SECS", "0");
+        std::env::set_var(
+            "PROJECT_PORTFOLIO_MANAGEMENT_EMAIL_FROM",
+            "noreply@ppm.example.com",
+        );
+    }
+    let server = Arc::new(SilentServer(tokio::sync::Notify::new()));
+    project_portfolio_management::email::override_sender(Some(server.clone()));
+    request::<App, _, _>(|_request, ctx| async move {
+        let db = project_portfolio_management::db::pool(&ctx);
+        let email = |delivery: uuid::Uuid| async move {
+            sqlx::query_as::<_, (String, bool, String)>(
+                "SELECT status, next_attempt_at IS NULL, coalesce(last_error, '') FROM email_deliveries
+                 WHERE kind = 'sink' AND subject_ref = $1",
+            )
+            .bind(delivery)
+            .fetch_one(db)
+            .await
+            .unwrap()
+        };
+        for removed in [true, false] {
+            let (sink, delivery) = one_delivery(&ctx, "email", "alice@example.com").await;
+            for _ in 0..if removed { 1 } else { 5 } {
+                let stopped = tokio::spawn({
+                    let ctx = ctx.clone();
+                    async move { ctx_run(&ctx).await }
+                });
+                server.0.notified().await;
+                stopped.abort();
+                assert!(stopped.await.is_err());
+                later(&ctx).await;
+            }
+            assert_eq!(email(delivery).await.0, "queued");
+            if removed {
+                sqlx::query("UPDATE notification_sinks SET deleted_at = now() WHERE pid = $1")
+                    .bind(sink)
+                    .execute(db)
+                    .await
+                    .unwrap();
+            }
+            let run = tokio::time::timeout(std::time::Duration::from_secs(20), ctx_run(&ctx)).await;
+            let run = run.expect("nothing is sent");
+            assert_eq!((run.skipped, run.failed), if removed { (1, 0) } else { (0, 1) });
+            let (status, never_again, why) = email(delivery).await;
+            assert_eq!((status.as_str(), never_again), ("failed", true), "{why}");
+            assert!(!why.is_empty());
+        }
+    })
+    .await;
+}
+
 async fn ctx_run(
     ctx: &axa::AppContext,
 ) -> project_portfolio_management::controllers::sinks::Dispatched {

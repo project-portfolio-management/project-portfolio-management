@@ -27,6 +27,8 @@ struct SlowFirst {
     arrived: tokio::sync::Notify,
     /// Lets the first message go.
     release: tokio::sync::Notify,
+    /// Whether the first message then fails for now.
+    fails: bool,
 }
 
 #[async_trait::async_trait]
@@ -40,6 +42,9 @@ impl email::Sender for SlowFirst {
         if !self.started.swap(true, Ordering::SeqCst) {
             self.arrived.notify_one();
             self.release.notified().await;
+            if self.fails {
+                return Err(SendError::Transient("too late".into()));
+            }
         }
         Ok(())
     }
@@ -128,6 +133,46 @@ async fn two_senders_and_a_slow_server_send_each_email_once() {
         assert_eq!(status, "failed");
         assert_eq!(slow.to.lock().unwrap().len(), 2);
 
+        // SAFETY: serial test.
+        unsafe { std::env::remove_var("PROJECT_PORTFOLIO_MANAGEMENT_EMAIL_FROM") };
+        email::override_sender(None);
+    })
+    .await;
+}
+
+/// AU-133: a sender whose claim ran out does not write over the `sent` of the one that took over.
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (DB_URL); run with `cargo test -- --ignored`"]
+async fn a_sender_that_lost_its_claim_does_not_undo_what_the_next_one_recorded() {
+    super::isolate_search_index();
+    request::<App, _, _>(|_request, ctx| async move {
+        // SAFETY: serial test; the setting is removed below.
+        unsafe { std::env::set_var("PROJECT_PORTFOLIO_MANAGEMENT_EMAIL_FROM", "ppm@example.org") };
+        let db = project_portfolio_management::db::pool(&ctx);
+        let slow = Arc::new(SlowFirst { fails: true, ..SlowFirst::default() });
+        email::override_sender(Some(slow.clone()));
+        let subject = Uuid::new_v4();
+        let first = tokio::spawn({
+            let ctx = ctx.clone();
+            async move { deliver(&ctx, "test", subject, "ada@example.com", "Hello", "Body").await.unwrap() }
+        });
+        slow.arrived.notified().await;
+        let later = "UPDATE email_deliveries SET next_attempt_at = now() - interval '1 second' WHERE next_attempt_at IS NOT NULL";
+        sqlx::query(later).execute(db).await.unwrap();
+        assert_eq!(run_due(&ctx, 10).await.unwrap(), 1, "the second sender sends it");
+        slow.release.notify_one();
+        assert_eq!(first.await.unwrap(), Delivered::Sent, "what the row says, not this sender's failure");
+        let (status, attempts): (String, i32) =
+            sqlx::query_as("SELECT status, attempts FROM email_deliveries WHERE subject_ref = $1")
+                .bind(subject)
+                .fetch_one(db)
+                .await
+                .unwrap();
+        assert_eq!((status.as_str(), attempts), ("sent", 2));
+        sqlx::query(later).execute(db).await.unwrap();
+        assert_eq!(run_due(&ctx, 10).await.unwrap(), 0);
+        assert_eq!(slow.to.lock().unwrap().len(), 2, "not a third time");
         // SAFETY: serial test.
         unsafe { std::env::remove_var("PROJECT_PORTFOLIO_MANAGEMENT_EMAIL_FROM") };
         email::override_sender(None);

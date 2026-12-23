@@ -223,6 +223,14 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 - Free float is now a slip of the start, as total float is. A chain of critical tasks runs across the assignee's days off.
 - A baseline taken before shows the new dates as a change. Not verified: the time a simulation takes on a large plan with many own calendars.
 
+### Fixed — a sender that lost its claim changes nothing, and a stopped one has used an attempt (AU-133) (2026-12-23)
+
+- A sender of a notification or an email that took longer than its claim of 5 minutes wrote its result over the one of the sender that took over, so a message already sent
+  could go out again. It now records a result only while the claim is its own; the number of the attempt marks it.
+- The attempt on a sink's delivery is counted when it is claimed. One whose sender stopped each time was tried for ever; it is now given up on after five.
+- An email left by a stopped sender is closed when its delivery is given up on, or skipped because the person removed the destination. It stayed `queued`.
+- Verified on PostgreSQL 19 with claims moved into the past and senders stopped in the send. Not done: emails left `queued` in this way before are not closed.
+
 ### Fixed — very large numbers in an imported file answer `422` (AU-152) (2026-12-23)
 
 - A Microsoft Project duration, lag or `MinutesPerDay`, or ledger amounts, too large to compute with made the code panic (`500`). They now answer `422`, which names the task

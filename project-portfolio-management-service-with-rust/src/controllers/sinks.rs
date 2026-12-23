@@ -210,15 +210,16 @@ pub struct Dispatched {
     pub skipped: usize,
 }
 
-/// Claim the first due delivery after `after` (an id), if there is one: its next attempt moves to the end of the claim
-/// in one statement, so no other sender takes it while it is being sent.
+/// Claim the first due delivery after `after` (an id), if there is one: in one statement its attempt is counted and its
+/// next attempt moves to the end of the claim, so no other sender takes it while it is being sent, and a sender that
+/// stops in the send has used an attempt. The number of the attempt is what makes the claim this sender's ([`mark`]).
 async fn claim_next(ctx: &AppContext, after: i64) -> Result<Option<sink_deliveries::Model>> {
     let now = Timestamp::now();
     Ok(sqlx::query_as(
-        "UPDATE sink_deliveries SET next_attempt_at = $1
+        "UPDATE sink_deliveries SET next_attempt_at = $1, attempts = attempts + 1
          WHERE id = (
              SELECT id FROM sink_deliveries
-             WHERE status = 'pending' AND next_attempt_at <= $2 AND id > $3
+             WHERE status = 'pending' AND next_attempt_at <= $2 AND id > $3 AND attempts < $4
              ORDER BY id
              LIMIT 1
              FOR UPDATE SKIP LOCKED
@@ -228,8 +229,30 @@ async fn claim_next(ctx: &AppContext, after: i64) -> Result<Option<sink_deliveri
     .bind(rules::claim_until(now))
     .bind(now)
     .bind(after)
+    .bind(rules::MAX_ATTEMPTS)
     .fetch_optional(crate::db::pool(ctx))
     .await?)
+}
+
+/// Give up on the deliveries whose last attempt was claimed and whose sender stopped before it recorded the result.
+/// Returns how many.
+async fn give_up_on_stopped(ctx: &AppContext) -> Result<usize> {
+    let mut tx = crate::db::begin(ctx).await?;
+    let closed: Vec<Uuid> = sqlx::query_scalar(
+        "UPDATE sink_deliveries SET status = 'failed', next_attempt_at = NULL, last_error = $1, updated_at = now()
+         WHERE status = 'pending' AND next_attempt_at <= $2 AND attempts >= $3
+         RETURNING pid",
+    )
+    .bind(rules::STOPPED)
+    .bind(Timestamp::now())
+    .bind(rules::MAX_ATTEMPTS)
+    .fetch_all(tx.conn())
+    .await?;
+    if !closed.is_empty() {
+        super::email_deliveries::close_for_sink(&mut tx, &closed, rules::STOPPED).await?;
+    }
+    tx.commit().await?;
+    Ok(closed.len())
 }
 
 /// Send every delivery that is due (at most `limit`), each claimed just before it is sent.
@@ -238,7 +261,10 @@ async fn claim_next(ctx: &AppContext, after: i64) -> Result<Option<sink_deliveri
 ///
 /// Propagates database errors; a delivery's own failure is recorded on it.
 pub async fn run_due(ctx: &AppContext, limit: u64) -> Result<Dispatched> {
-    let mut out = Dispatched::default();
+    let mut out = Dispatched {
+        failed: give_up_on_stopped(ctx).await?,
+        ..Dispatched::default()
+    };
     let mut after = 0;
     for _ in 0..limit {
         let Some(d) = claim_next(ctx, after).await? else {
@@ -259,8 +285,9 @@ pub async fn run_due(ctx: &AppContext, limit: u64) -> Result<Dispatched> {
                 .fetch_optional(crate::db::pool(ctx))
                 .await?;
         let (Some(sink), Some(n)) = (sink, note_row) else {
-            mark(ctx, d, "skipped", None, None, None).await?;
-            out.skipped += 1;
+            if mark(ctx, &d, "skipped", None, None).await? {
+                out.skipped += 1;
+            }
             continue;
         };
         let note = Note {
@@ -282,60 +309,63 @@ pub async fn run_due(ctx: &AppContext, limit: u64) -> Result<Dispatched> {
             .await
             .unwrap_or_else(|_| Outcome::Retry("no answer in time".to_string()))
         };
-        let attempts = d.attempts + 1;
-        match outcome {
-            Outcome::Sent => {
-                mark(ctx, d, "sent", Some(attempts), None, None).await?;
-                out.sent += 1;
-            }
-            Outcome::Retry(why) => {
-                if let Some(when) = rules::next_attempt(Timestamp::now(), attempts) {
-                    mark(ctx, d, "pending", Some(attempts), Some(why), Some(when)).await?;
-                    out.retrying += 1;
-                } else {
-                    mark(ctx, d, "failed", Some(attempts), Some(why), None).await?;
-                    out.failed += 1;
-                }
-            }
-            Outcome::Failed(why) => {
-                mark(ctx, d, "failed", Some(attempts), Some(why), None).await?;
-                out.failed += 1;
-            }
+        let (status, why, when) = match outcome {
+            Outcome::Sent => ("sent", None, None),
+            Outcome::Retry(why) => match rules::next_attempt(Timestamp::now(), d.attempts) {
+                Some(when) => ("pending", Some(why), Some(when)),
+                None => ("failed", Some(why), None),
+            },
+            Outcome::Failed(why) => ("failed", Some(why), None),
+        };
+        if !mark(ctx, &d, status, why, when).await? {
+            tracing::warn!(delivery = %d.pid, attempt = d.attempts, "a delivery took longer than its claim; another sender has it");
+            continue;
+        }
+        match status {
+            "sent" => out.sent += 1,
+            "pending" => out.retrying += 1,
+            _ => out.failed += 1,
         }
     }
     Ok(out)
 }
 
-/// Records a delivery's new status, optionally its attempt count, last error and next attempt time, stamping the delivery time only when it is `sent`.
+/// Record how the attempt `d` was claimed for ended, while the claim is still this sender's: nobody has claimed the
+/// delivery since, which would have counted another attempt. `false`, and nothing is written, when it is not. The
+/// delivery time is stamped only when it is `sent`, and a delivery that is `skipped` was not attempted. One that is closed
+/// without being sent closes its email too.
 async fn mark(
     ctx: &AppContext,
-    d: sink_deliveries::Model,
+    d: &sink_deliveries::Model,
     status: &str,
-    attempts: Option<i32>,
     error: Option<String>,
     next: Option<crate::datetime::Timestamp>,
-) -> Result<()> {
-    // The columns the update named before SQ-1: `attempts` only when given, `delivered_at` only when sent.
-    let mut q = sqlx::QueryBuilder::<sqlx::Postgres>::new("UPDATE sink_deliveries SET status = ");
-    q.push_bind(status);
-    if let Some(n) = attempts {
-        q.push(", attempts = ").push_bind(n);
+) -> Result<bool> {
+    let now = crate::datetime::OffsetDateTime::from(Timestamp::now());
+    let mut tx = crate::db::begin(ctx).await?;
+    let marked = sqlx::query(
+        "UPDATE sink_deliveries
+         SET status = $1, last_error = $2, next_attempt_at = $3, updated_at = $4,
+             delivered_at = CASE WHEN $1 = 'sent' THEN $4 ELSE delivered_at END,
+             attempts = CASE WHEN $1 = 'skipped' THEN attempts - 1 ELSE attempts END
+         WHERE id = $5 AND status = 'pending' AND attempts = $6",
+    )
+    .bind(status)
+    .bind(error.as_deref())
+    .bind(next.map(crate::datetime::OffsetDateTime::from))
+    .bind(now)
+    .bind(d.id)
+    .bind(d.attempts)
+    .execute(tx.conn())
+    .await?
+    .rows_affected()
+        == 1;
+    if marked && matches!(status, "skipped" | "failed") {
+        let why = error.as_deref().unwrap_or(rules::SINK_GONE);
+        super::email_deliveries::close_for_sink(&mut tx, &[d.pid], why).await?;
     }
-    q.push(", last_error = ").push_bind(error);
-    q.push(", next_attempt_at = ")
-        .push_bind(next.map(crate::datetime::OffsetDateTime::from));
-    if status == "sent" {
-        q.push(", delivered_at = ")
-            .push_bind(crate::datetime::OffsetDateTime::from(Timestamp::now()));
-    }
-    q.push(", updated_at = ")
-        .push_bind(crate::datetime::OffsetDateTime::from(Timestamp::now()));
-    // `fetch_one`: an update that finds no row is an error, as before SQ-1.
-    q.push(" WHERE id = ").push_bind(d.id).push(" RETURNING id");
-    q.build_query_scalar::<i64>()
-        .fetch_one(crate::db::pool(ctx))
-        .await?;
-    Ok(())
+    tx.commit().await?;
+    Ok(marked)
 }
 
 /// Start the dispatcher ticker: every few seconds it sends what is due.

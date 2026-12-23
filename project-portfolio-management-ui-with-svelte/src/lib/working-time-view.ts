@@ -4,8 +4,8 @@
 // and checked before anything is sent; the service still decides.
 //
 // A working day is 1 to 1440 minutes and a working week 1 to 7 days, for this plan (`plan:{pid}`) or as the
-// organization's default (no scope). Each is a new record, not a change: a second one for the same plan is refused
-// (409), and there is no route to change or remove one, so it is asked first. Time away names a person (`person:` or
+// organization's default (no scope). Setting one again replaces the one before it for the same scope (AU-169), so it is
+// asked first; there is no route to remove one. Time away names a person (`person:` or
 // `worker:` and an id), a first and a last day (the last not before the first), and a kind: leave, a holiday, study
 // leave or a duty outside the project; a blank note is not sent. It cannot be changed or removed once recorded, so it
 // is asked first. Every 422 is `unprocessable` with English text (a service gap).
@@ -134,7 +134,6 @@ export function workingTimeRefusalKey(
 ): StringKey | null {
   if (!(err instanceof ApiError)) return null;
   if (action === "working_time") {
-    if (err.status === 409) return "p.workingtime.refused_exists";
     if (err.status === 422) return "p.workingtime.refused_working";
     if (err.status === 403) return "p.workingtime.refused_forbidden";
     return null;

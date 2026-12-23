@@ -1076,6 +1076,8 @@ export const PAGES_PT: Record<PageKey, string> = {
     "Não foi possível calcular números para {join}, portanto não faz parte de nenhum número acima.",
   "p.plans.pid.earned_value.rollup_left_out":
     "Planos com uma moeda fora destes totais: {n}.",
+  "p.plans.pid.earned_value.rollup_not_counted":
+    "Planos além do limite de uma consolidação, fora destes totais: {n}.",
   "p.plans.pid.earned_value.budget_lines_in_have_no":
     "As linhas de orçamento em {join} não têm linha de base, portanto não fazem parte de nenhum número acima e nunca são somadas a outra moeda.",
   "p.plans.pid.earned_value.by_story_points_when_finished":
@@ -3034,6 +3036,10 @@ export const PAGES_PT: Record<PageKey, string> = {
   "l.ev_view.no_cost_has_been_recorded": "nenhum custo foi registrado ainda",
   "l.ev_view.the_baseline_plans_no_value":
     "a linha de base não planeja nenhum valor",
+  "l.ev_view.finish_date_unknown":
+    "nenhum registro diz quando o trabalho foi concluído",
+  "l.ev_view.finished_before_baseline":
+    "o trabalho foi concluído antes do início da linha de base",
   "l.ev_view.not_available": "não disponível",
   "l.ev_view.schedule_no_ratio": "Cronograma: sem índice, {absentText}.",
   "l.ev_view.ahead_of_schedule": "Adiantado no cronograma",
@@ -4403,6 +4409,8 @@ export const PAGES_PT: Record<PageKey, string> = {
     "{checked} limites verificados; {n} exceções abertas.",
   "p.thresholds.sweep_item": "{programme}: {kind} — {outcome}",
   "p.thresholds.sweep_list": "Limites ultrapassados",
+  "p.thresholds.sweep_unknown_list": "Limites que não puderam ser verificados",
+  "p.thresholds.sweep_not_computed": "não pôde ser calculado",
   "p.thresholds.sweep_says":
     "A verificação abre uma exceção de entrega para cada limite ultrapassado, ou acrescenta à que já está aberta; ela não pausa, reinicia nem interrompe nada.",
   "p.thresholds.sweep": "Verificar os limites agora",
@@ -8952,7 +8960,7 @@ export const PAGES_PT: Record<PageKey, string> = {
     "Não foi possível ler o plano de pulmões congelado.",
   "p.workingtime.heading": "O dia e a semana de trabalho",
   "p.workingtime.says":
-    "Quanto dura um dia de trabalho (de 1 minuto a 24 horas) e quantos dias por semana se trabalha (de 1 a 7), para este plano ou como padrão da organização. Cada um é um novo registro que não pode ser alterado nem removido aqui, por isso você é consultado antes; um segundo para este plano é recusado.",
+    "Quanto dura um dia de trabalho (de 1 minuto a 24 horas) e quantos dias por semana se trabalha (de 1 a 7), para este plano ou como padrão da organização. Defini-lo de novo substitui o anterior, por isso você é consultado antes. O deste plano é usado para as suas horas planejadas e a sua utilização; a utilização entre planos usa o da organização.",
   "p.workingtime.form": "Definir o dia e a semana de trabalho",
   "p.workingtime.f_scope": "Para",
   "p.workingtime.scope_plan": "Este plano",
@@ -8962,13 +8970,13 @@ export const PAGES_PT: Record<PageKey, string> = {
   "p.workingtime.f_days": "Dias em uma semana",
   "p.workingtime.save": "Definir o dia de trabalho",
   "p.workingtime.confirm_plan_one":
-    "Definir o dia de trabalho deste plano como {day}, {days} dia por semana? Ele não poderá ser alterado aqui depois.",
+    "Definir o dia de trabalho deste plano como {day}, {days} dia por semana? Ele substitui o definido antes, se houver.",
   "p.workingtime.confirm_plan_other":
-    "Definir o dia de trabalho deste plano como {day}, {days} dias por semana? Ele não poderá ser alterado aqui depois.",
+    "Definir o dia de trabalho deste plano como {day}, {days} dias por semana? Ele substitui o definido antes, se houver.",
   "p.workingtime.confirm_default_one":
-    "Definir o dia de trabalho padrão da organização como {day}, {days} dia por semana? Ele não poderá ser alterado aqui depois.",
+    "Definir o dia de trabalho padrão da organização como {day}, {days} dia por semana? Ele substitui o definido antes, se houver.",
   "p.workingtime.confirm_default_other":
-    "Definir o dia de trabalho padrão da organização como {day}, {days} dias por semana? Ele não poderá ser alterado aqui depois.",
+    "Definir o dia de trabalho padrão da organização como {day}, {days} dias por semana? Ele substitui o definido antes, se houver.",
   "p.workingtime.saved_one":
     "Dia de trabalho definido como {day}, {days} dia por semana.",
   "p.workingtime.saved_other":
@@ -9000,8 +9008,6 @@ export const PAGES_PT: Record<PageKey, string> = {
   "p.workingtime.problem_starts": "Informe o primeiro dia.",
   "p.workingtime.problem_ends": "Informe o último dia.",
   "p.workingtime.problem_order": "O último dia não pode vir antes do primeiro.",
-  "p.workingtime.refused_exists":
-    "Este plano já tem um dia de trabalho definido, e ele não pode ser substituído aqui.",
   "p.workingtime.refused_working":
     "O serviço não aceitou este dia de trabalho.",
   "p.workingtime.refused_non_working": "O serviço não aceitou este tempo fora.",

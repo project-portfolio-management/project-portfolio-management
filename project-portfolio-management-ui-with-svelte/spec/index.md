@@ -1553,12 +1553,15 @@ sentences with a marker (▲ ahead, ● on track, ▼ behind, ? unknown — a st
 band is "on track"), and a table of every figure. Rules the page keeps
 (`src/lib/ev-view.ts`): ratios are basis points shown to two decimals by integer
 arithmetic; a ratio the service cannot state shows its **reason** (nothing planned
-yet, no cost recorded), never zero or 1.00; an unknown actual cost is "unknown",
+yet, no cost recorded, no record of when the work was finished, work finished before
+the baseline starts), never zero or 1.00; an unknown actual cost is "unknown",
 not 0; how percent complete was counted is said before the numbers (the plan's
 method, equal or story-point weights); **any figure resting on a person-entered
 percent carries a banner naming those tasks**; a plan with no baseline, or nothing
 to weigh, says why instead of showing figures; budget lines in a currency with no
-baseline are named, never added in. The page lets you set the plan's default method
+baseline are named, never added in; totals over the plans below say how many plans
+they do not count when there are more than one roll-up reads
+(`plans_not_counted`, also said per programme in the director pack). The page lets you set the plan's default method
 and count one task another way (a manual percent needs a note). Measured as of
 today. **Not built:** the S-curve over time and the EAC/TCPI analytics (SC-5),
 actual cost from timesheets (needs cost rates, PJ-2).
@@ -2508,7 +2511,9 @@ paused, reset or stopped automatically; every page says so.
   reader's locale, in an ISO 4217 currency, sent in minor units). Nothing is sent for no change.
 - **The sweep** (`POST /api/threshold-sweep`), from the exceptions register: the notice counts the thresholds checked
   and the exceptions opened, and lists each crossed threshold with what happened, in the catalogue's words (opened,
-  already open, added to the open exception, not opened under an override); the service's note is not shown.
+  already open, added to the open exception, not opened under an override); the service's note is not shown. A
+  threshold that could not be worked out (`crossed` is null, `not_computed`) is not counted as checked: it is listed
+  apart, with the service's reason marked as English.
 - **A threshold exception** (its `opened_value` is `threshold`) says it was opened by a threshold, instead of a
   confidence value (which it does not have), and its decision form records pause, reset, stop, or an override with an
   expiry in the future and at most 366 days out (said first; an expiry is sent only with an override).
@@ -3319,13 +3324,14 @@ reasons and labels are never shown. Rules in `src/lib/hammock-view.ts`, `src/lib
   shown).
 - **`/plans/[pid]/calendar`: the working day and time away (`WorkingTime.svelte`).** *The working day and week*: for
   this plan (`plan:{pid}`, the default) or the organization's default (no scope sent), hours and minutes (7 hours 30
-  minutes filled in) and days a week (5). Said first: 1 minute to 24 hours, 1 to 7 days; a new record that cannot be
-  changed or removed here; a second for this plan is refused. Checked first, asked first (Cancel sends nothing), then
+  minutes filled in) and days a week (5). Said first: 1 minute to 24 hours, 1 to 7 days; setting it again replaces the
+  one before it; this plan's own is used for its planned hours and its utilization, and utilization across plans uses
+  the organization's (AU-169). Checked first, asked first (Cancel sends nothing), then
   `POST /api/working-time`. *Time away from project work*: a person's reference (`person:` or `worker:` and an id), a
   first and a last day, a kind (leave, a holiday, study leave, a duty outside the project) and a note (blank not sent).
   Said first: so the time is not read as idle; it cannot be changed or removed once recorded. Checked first (the
-  reference, real dates, the last not before the first), asked first, then `POST /api/non-working`. A 409 says this
-  plan already has a working day; a 422 that the service would not take it; a 403 that the reader may not record it.
+  reference, real dates, the last not before the first), asked first, then `POST /api/non-working`. A 422 says
+  that the service would not take it; a 403 that the reader may not record it.
 - **`/plans/[pid]/flow`: the mix of finished work (`FlowMix.svelte`).** On asking, `GET
   /api/plans/{pid}/flow-distribution`: a window (1 to 3,650 days, checked first, as the service would quietly read
   another as 90; 90 not sent) and optionally the plans it contains (`rollup=true`) to a depth (0 to 32; 32 not sent).
@@ -3340,14 +3346,13 @@ reasons and labels are never shown. Rules in `src/lib/hammock-view.ts`, `src/lib
   the critical path as the plan lists them.
 - **Not built:** the issue workflow (`?applies_to=issue`, which the issues page already reads through the issue
   types); more than the first 1,000 tasks' estimates (paged by a `Link` header); naming a hidden end; a working-time
-  record's list, change or removal (no route); a person picker for time away (a typed reference); the plan roll-up's
+  record's list or removal (no route); a person picker for time away (a typed reference); the plan roll-up's
   attrition trail and service-level expectations; a forecast's seed or trials. **Service gaps:** every hammock refusal
   (not a hammock, another plan's task, already linked, a loop; a task that carries work) is one 422 `unprocessable`
   with English text naming what to clear; every `POST /api/dependencies` refusal (the lag, the kind, a hammock, a
   duplicate, a loop) is one 422 `unprocessable` with English text; `PUT …/ccpm-estimate` joins every problem into one
   422 `unprocessable_entity`; `POST /api/working-time` and `POST /api/non-working` are `unprocessable` with English
-  text, `person_ref` is not checked, a working day for the organization's default (no scope) is never deduplicated and
-  only the first one is read, and one for a plan is stored but nothing reads it yet; `GET /api/dependencies` carries
+  text, `person_ref` is not checked; `GET /api/dependencies` carries
   no names, so the other end is named from the critical path; `…/flow-distribution` quietly reads a window outside 1
   to 3,650 as 90 days; `…/buffer-plan`'s `reason`, every reading's `note` and the forecast's `reason` are English; `GET
   …/performance` says "six-dimension" but carries three.
@@ -3362,7 +3367,7 @@ reasons and labels are never shown. Rules in `src/lib/hammock-view.ts`, `src/lib
   linked plans drawn; hammocks' checks, questions and bodies; a refused link and one already gone; the readings with
   their checks and the defaults not sent; a task's dependencies, the hidden counted, added and removed after a
   question, the rolled-up sub-tasks; refused dependencies; estimates with nothing for no change and clearing asked;
-  a refused estimate; the frozen buffer plan; the working day and time away asked first, a 409; the mix of finished
+  a refused estimate; the frozen buffer plan; the working day and time away asked first, a refusal; the mix of finished
   work; Welsh; axe with the sections open) and stubs for the new reads in `tests/e2e/plan-task-edit.spec.ts` and
   `tests/e2e/task-discussion.spec.ts`. Every
   stub that would carry the service's English carries `"service text"`, and each test checks it is not shown. The

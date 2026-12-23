@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
   absentText,
@@ -16,7 +17,7 @@ import {
   ratioText,
   scheduleSentence,
 } from "../../src/lib/ev-view";
-import type { EvBlock } from "../../src/lib/api/ppm";
+import type { EvBlock, EvRatio } from "../../src/lib/api/ppm";
 
 const money = (n: number) => `${(n / 100).toFixed(2)}`;
 const block = (over: Partial<EvBlock> = {}): EvBlock => ({
@@ -58,6 +59,25 @@ describe("ratio text", () => {
       /plans no value/,
     );
     expect(ratioOrReason({ bp: 9000 })).toBe("0.90");
+  });
+  it("has words for every reason the service gives (AU-171)", () => {
+    const source = readFileSync(
+      "../project-portfolio-management-service-with-rust/domain/src/earned_value.rs",
+      "utf8",
+    );
+    const from = source.indexOf("pub enum Absent {");
+    const reasons = [
+      ...source
+        .slice(from, source.indexOf("\n}", from))
+        .matchAll(/^ {4}([A-Z]\w+),$/gm),
+    ].map((m) => m[1]!.replace(/(?!^)[A-Z]/g, (c) => `_${c}`).toLowerCase());
+    expect(reasons).toContain("finish_date_unknown");
+    expect(reasons).toContain("finished_before_baseline");
+    const none = absentText({ bp: null });
+    for (const absent of reasons)
+      expect(absentText({ bp: null, absent } as EvRatio), absent).not.toBe(
+        none,
+      );
   });
 });
 

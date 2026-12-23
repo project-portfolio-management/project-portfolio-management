@@ -1061,6 +1061,8 @@ export const PAGES_EN = {
     "No figures could be worked out for {join}, so it is not part of any figure above.",
   "p.plans.pid.earned_value.rollup_left_out":
     "Plans with a currency left out of these totals: {n}.",
+  "p.plans.pid.earned_value.rollup_not_counted":
+    "Plans past the limit of one roll-up, not in these totals: {n}.",
   "p.plans.pid.earned_value.budget_lines_in_have_no":
     "Budget lines in {join} have no baseline, so they are not part of any figure above and are never added to another currency.",
   "p.plans.pid.earned_value.by_story_points_when_finished":
@@ -2945,6 +2947,9 @@ export const PAGES_EN = {
   "l.ev_view.nothing_was_planned_to_be": "nothing was planned to be done yet",
   "l.ev_view.no_cost_has_been_recorded": "no cost has been recorded yet",
   "l.ev_view.the_baseline_plans_no_value": "the baseline plans no value",
+  "l.ev_view.finish_date_unknown": "no record says when the work was finished",
+  "l.ev_view.finished_before_baseline":
+    "the work was finished before the baseline starts",
   "l.ev_view.not_available": "not available",
   "l.ev_view.schedule_no_ratio": "Schedule: no ratio, {absentText}.",
   "l.ev_view.ahead_of_schedule": "Ahead of schedule",
@@ -4252,6 +4257,8 @@ export const PAGES_EN = {
     "{checked} thresholds checked; {n} exceptions opened.",
   "p.thresholds.sweep_item": "{programme}: {kind} — {outcome}",
   "p.thresholds.sweep_list": "Thresholds crossed",
+  "p.thresholds.sweep_unknown_list": "Thresholds that could not be checked",
+  "p.thresholds.sweep_not_computed": "could not be worked out",
   "p.thresholds.sweep_says":
     "Checking opens a delivery exception for each threshold crossed, or adds to the one already open; it pauses, resets and stops nothing.",
   "p.thresholds.sweep": "Check the thresholds now",
@@ -8651,7 +8658,7 @@ export const PAGES_EN = {
   "p.frozen.could_not_load": "Could not read the frozen buffer plan.",
   "p.workingtime.heading": "The working day and week",
   "p.workingtime.says":
-    "How long a working day is (1 minute to 24 hours) and how many days a week are worked (1 to 7), for this plan or as the organization's default. Each is a new record that cannot be changed or removed here, so you are asked first; a second one for this plan is refused.",
+    "How long a working day is (1 minute to 24 hours) and how many days a week are worked (1 to 7), for this plan or as the organization's default. Setting it again replaces the one before it, so you are asked first. This plan's own is used for its planned hours and its utilization; utilization across plans uses the organization's.",
   "p.workingtime.form": "Set the working day and week",
   "p.workingtime.f_scope": "For",
   "p.workingtime.scope_plan": "This plan",
@@ -8661,13 +8668,13 @@ export const PAGES_EN = {
   "p.workingtime.f_days": "Days in a week",
   "p.workingtime.save": "Set the working day",
   "p.workingtime.confirm_plan_one":
-    "Set this plan's working day to {day}, {days} day a week? It cannot be changed here afterwards.",
+    "Set this plan's working day to {day}, {days} day a week? It replaces the one set before, if there is one.",
   "p.workingtime.confirm_plan_other":
-    "Set this plan's working day to {day}, {days} days a week? It cannot be changed here afterwards.",
+    "Set this plan's working day to {day}, {days} days a week? It replaces the one set before, if there is one.",
   "p.workingtime.confirm_default_one":
-    "Set the organization's default working day to {day}, {days} day a week? It cannot be changed here afterwards.",
+    "Set the organization's default working day to {day}, {days} day a week? It replaces the one set before, if there is one.",
   "p.workingtime.confirm_default_other":
-    "Set the organization's default working day to {day}, {days} days a week? It cannot be changed here afterwards.",
+    "Set the organization's default working day to {day}, {days} days a week? It replaces the one set before, if there is one.",
   "p.workingtime.saved_one": "Set a working day of {day}, {days} day a week.",
   "p.workingtime.saved_other":
     "Set a working day of {day}, {days} days a week.",
@@ -8697,8 +8704,6 @@ export const PAGES_EN = {
   "p.workingtime.problem_starts": "Give the first day.",
   "p.workingtime.problem_ends": "Give the last day.",
   "p.workingtime.problem_order": "The last day cannot come before the first.",
-  "p.workingtime.refused_exists":
-    "This plan already has a working day set, and it cannot be replaced here.",
   "p.workingtime.refused_working":
     "The service would not take this working day.",
   "p.workingtime.refused_non_working":

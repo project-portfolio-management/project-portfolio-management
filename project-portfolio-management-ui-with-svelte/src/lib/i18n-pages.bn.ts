@@ -1053,6 +1053,8 @@ export const PAGES_BN: Record<PageKey, string> = {
     "{join}-এর কোনো সংখ্যা হিসাব করা যায়নি, তাই এটি ওপরের কোনো সংখ্যার অংশ নয়।",
   "p.plans.pid.earned_value.rollup_left_out":
     "যেসব পরিকল্পনার কোনো মুদ্রা এই মোট থেকে বাদ পড়েছে: {n}।",
+  "p.plans.pid.earned_value.rollup_not_counted":
+    "একটি সমষ্টির সীমার বাইরের পরিকল্পনা, যা এই মোটে নেই: {n}।",
   "p.plans.pid.earned_value.budget_lines_in_have_no":
     "{join}-এর বাজেট-লাইনের কোনো বেসলাইন নেই, তাই সেগুলো ওপরের কোনো সংখ্যার অংশ নয় এবং অন্য মুদ্রায় কখনো যোগ করা হয় না।",
   "p.plans.pid.earned_value.by_story_points_when_finished":
@@ -2941,6 +2943,8 @@ export const PAGES_BN: Record<PageKey, string> = {
   "l.ev_view.nothing_was_planned_to_be": "এখনো কিছু করার পরিকল্পনা ছিল না",
   "l.ev_view.no_cost_has_been_recorded": "এখনো কোনো ব্যয় লিপিবদ্ধ হয়নি",
   "l.ev_view.the_baseline_plans_no_value": "ভিত্তিরেখায় কোনো মূল্য পরিকল্পিত নেই",
+  "l.ev_view.finish_date_unknown": "কাজ কবে শেষ হয়েছে তার কোনো লিপি নেই",
+  "l.ev_view.finished_before_baseline": "ভিত্তিরেখা শুরুর আগেই কাজ শেষ হয়েছে",
   "l.ev_view.not_available": "পাওয়া যায়নি",
   "l.ev_view.schedule_no_ratio": "সময়সূচি: কোনো অনুপাত নেই, {absentText}।",
   "l.ev_view.ahead_of_schedule": "সময়সূচির আগে",
@@ -4226,6 +4230,8 @@ export const PAGES_BN: Record<PageKey, string> = {
     "{checked}টি সীমা যাচাই হয়েছে; {n}টি ব্যতিক্রম খোলা হয়েছে।",
   "p.thresholds.sweep_item": "{programme}: {kind} — {outcome}",
   "p.thresholds.sweep_list": "অতিক্রান্ত সীমা",
+  "p.thresholds.sweep_unknown_list": "যেসব সীমা যাচাই করা যায়নি",
+  "p.thresholds.sweep_not_computed": "হিসাব করা যায়নি",
   "p.thresholds.sweep_says":
     "যাচাই করলে অতিক্রান্ত প্রতিটি সীমার জন্য একটি সরবরাহ ব্যতিক্রম খোলে, অথবা আগে থেকে খোলাটিতে যোগ করে; এটি কিছুই স্থগিত, পুনঃস্থাপন বা বন্ধ করে না।",
   "p.thresholds.sweep": "এখনই সীমাগুলো যাচাই করুন",
@@ -8529,7 +8535,7 @@ export const PAGES_BN: Record<PageKey, string> = {
   "p.frozen.could_not_load": "স্থির বাফার পরিকল্পনা পড়া যায়নি।",
   "p.workingtime.heading": "কর্মদিবস ও কর্মসপ্তাহ",
   "p.workingtime.says":
-    "একটি কর্মদিবস কতক্ষণের (১ মিনিট থেকে ২৪ ঘণ্টা) এবং সপ্তাহে কত দিন কাজ হয় (১ থেকে ৭), এই পরিকল্পনার জন্য বা প্রতিষ্ঠানের ডিফল্ট হিসেবে। প্রতিটি একটি নতুন লিপি যা এখানে বদলানো বা সরানো যায় না, তাই আগে আপনাকে জিজ্ঞাসা করা হয়; এই পরিকল্পনার জন্য দ্বিতীয়টি প্রত্যাখ্যাত হয়।",
+    "একটি কর্মদিবস কতক্ষণের (১ মিনিট থেকে ২৪ ঘণ্টা) এবং সপ্তাহে কত দিন কাজ হয় (১ থেকে ৭), এই পরিকল্পনার জন্য বা প্রতিষ্ঠানের ডিফল্ট হিসেবে। আবার নির্ধারণ করলে তা আগেরটির জায়গা নেয়, তাই আগে আপনাকে জিজ্ঞাসা করা হয়। এই পরিকল্পনার নিজস্ব কর্মদিবস তার পরিকল্পিত ঘণ্টা ও ব্যবহারের হারের জন্য নেওয়া হয়; একাধিক পরিকল্পনার ব্যবহারের হারে প্রতিষ্ঠানেরটি নেওয়া হয়।",
   "p.workingtime.form": "কর্মদিবস ও কর্মসপ্তাহ নির্ধারণ করুন",
   "p.workingtime.f_scope": "যার জন্য",
   "p.workingtime.scope_plan": "এই পরিকল্পনা",
@@ -8539,13 +8545,13 @@ export const PAGES_BN: Record<PageKey, string> = {
   "p.workingtime.f_days": "সপ্তাহে দিন",
   "p.workingtime.save": "কর্মদিবস নির্ধারণ করুন",
   "p.workingtime.confirm_plan_one":
-    "এই পরিকল্পনার কর্মদিবস {day}, সপ্তাহে {days} দিন নির্ধারণ করবেন? পরে এখানে তা বদলানো যাবে না।",
+    "এই পরিকল্পনার কর্মদিবস {day}, সপ্তাহে {days} দিন নির্ধারণ করবেন? আগে কোনোটি নির্ধারিত থাকলে এটি তার জায়গা নেবে।",
   "p.workingtime.confirm_plan_other":
-    "এই পরিকল্পনার কর্মদিবস {day}, সপ্তাহে {days} দিন নির্ধারণ করবেন? পরে এখানে তা বদলানো যাবে না।",
+    "এই পরিকল্পনার কর্মদিবস {day}, সপ্তাহে {days} দিন নির্ধারণ করবেন? আগে কোনোটি নির্ধারিত থাকলে এটি তার জায়গা নেবে।",
   "p.workingtime.confirm_default_one":
-    "প্রতিষ্ঠানের ডিফল্ট কর্মদিবস {day}, সপ্তাহে {days} দিন নির্ধারণ করবেন? পরে এখানে তা বদলানো যাবে না।",
+    "প্রতিষ্ঠানের ডিফল্ট কর্মদিবস {day}, সপ্তাহে {days} দিন নির্ধারণ করবেন? আগে কোনোটি নির্ধারিত থাকলে এটি তার জায়গা নেবে।",
   "p.workingtime.confirm_default_other":
-    "প্রতিষ্ঠানের ডিফল্ট কর্মদিবস {day}, সপ্তাহে {days} দিন নির্ধারণ করবেন? পরে এখানে তা বদলানো যাবে না।",
+    "প্রতিষ্ঠানের ডিফল্ট কর্মদিবস {day}, সপ্তাহে {days} দিন নির্ধারণ করবেন? আগে কোনোটি নির্ধারিত থাকলে এটি তার জায়গা নেবে।",
   "p.workingtime.saved_one":
     "{day}-এর কর্মদিবস, সপ্তাহে {days} দিন নির্ধারিত হয়েছে।",
   "p.workingtime.saved_other":
@@ -8575,8 +8581,6 @@ export const PAGES_BN: Record<PageKey, string> = {
   "p.workingtime.problem_starts": "প্রথম দিনটি দিন।",
   "p.workingtime.problem_ends": "শেষ দিনটি দিন।",
   "p.workingtime.problem_order": "শেষ দিন প্রথম দিনের আগে হতে পারে না।",
-  "p.workingtime.refused_exists":
-    "এই পরিকল্পনায় ইতিমধ্যে একটি কর্মদিবস নির্ধারিত আছে, এবং এখানে তা প্রতিস্থাপন করা যায় না।",
   "p.workingtime.refused_working": "সেবা এই কর্মদিবস নেয়নি।",
   "p.workingtime.refused_non_working": "সেবা এই দূরে থাকার সময় নেয়নি।",
   "p.workingtime.refused_forbidden": "আপনি এটি লিপিবদ্ধ করতে পারেন না।",

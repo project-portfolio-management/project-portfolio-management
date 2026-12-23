@@ -1082,6 +1082,8 @@ export const PAGES_ES: Record<PageKey, string> = {
     "No se pudieron calcular cifras para {join}, por lo que no forma parte de ninguna cifra anterior.",
   "p.plans.pid.earned_value.rollup_left_out":
     "Planes con una moneda excluida de estos totales: {n}.",
+  "p.plans.pid.earned_value.rollup_not_counted":
+    "Planes que superan el límite de una consolidación y no están en estos totales: {n}.",
   "p.plans.pid.earned_value.budget_lines_in_have_no":
     "Las líneas de presupuesto en {join} no tienen línea base, por lo que no forman parte de ninguna cifra anterior y nunca se suman a otra moneda.",
   "p.plans.pid.earned_value.by_story_points_when_finished":
@@ -3045,6 +3047,10 @@ export const PAGES_ES: Record<PageKey, string> = {
     "todavía no se ha registrado ningún coste",
   "l.ev_view.the_baseline_plans_no_value":
     "la línea base no planifica ningún valor",
+  "l.ev_view.finish_date_unknown":
+    "ningún registro dice cuándo terminó el trabajo",
+  "l.ev_view.finished_before_baseline":
+    "el trabajo terminó antes de que empiece la línea base",
   "l.ev_view.not_available": "no disponible",
   "l.ev_view.schedule_no_ratio": "Cronograma: sin índice, {absentText}.",
   "l.ev_view.ahead_of_schedule": "Adelantado respecto al cronograma",
@@ -4412,6 +4418,8 @@ export const PAGES_ES: Record<PageKey, string> = {
     "{checked} umbrales comprobados; {n} excepciones abiertas.",
   "p.thresholds.sweep_item": "{programme} — {kind}: {outcome}",
   "p.thresholds.sweep_list": "Umbrales cruzados",
+  "p.thresholds.sweep_unknown_list": "Umbrales que no se pudieron comprobar",
+  "p.thresholds.sweep_not_computed": "no se pudo calcular",
   "p.thresholds.sweep_says":
     "Comprobar abre una excepción de entrega por cada umbral cruzado, o la añade a la que ya está abierta; no pausa, reinicia ni detiene nada.",
   "p.thresholds.sweep": "Comprobar los umbrales ahora",
@@ -8960,7 +8968,7 @@ export const PAGES_ES: Record<PageKey, string> = {
   "p.frozen.could_not_load": "No se pudo leer el plan de colchones congelado.",
   "p.workingtime.heading": "La jornada y la semana laborables",
   "p.workingtime.says":
-    "Cuánto dura una jornada (de 1 minuto a 24 horas) y cuántos días a la semana se trabaja (de 1 a 7), para este plan o como valor por defecto de la organización. Cada uno es un registro nuevo que aquí no puede cambiarse ni quitarse, así que se le pregunta antes; un segundo para este plan se rechaza.",
+    "Cuánto dura una jornada (de 1 minuto a 24 horas) y cuántos días a la semana se trabaja (de 1 a 7), para este plan o como valor por defecto de la organización. Fijarla de nuevo sustituye a la anterior, así que se le pregunta antes. La propia de este plan se usa para sus horas planificadas y su utilización; la utilización entre planes usa la de la organización.",
   "p.workingtime.form": "Fijar la jornada y la semana laborables",
   "p.workingtime.f_scope": "Para",
   "p.workingtime.scope_plan": "Este plan",
@@ -8970,13 +8978,13 @@ export const PAGES_ES: Record<PageKey, string> = {
   "p.workingtime.f_days": "Días a la semana",
   "p.workingtime.save": "Fijar la jornada",
   "p.workingtime.confirm_plan_one":
-    "¿Fijar la jornada de este plan en {day}, {days} día a la semana? Después no podrá cambiarse aquí.",
+    "¿Fijar la jornada de este plan en {day}, {days} día a la semana? Sustituye a la fijada antes, si la hay.",
   "p.workingtime.confirm_plan_other":
-    "¿Fijar la jornada de este plan en {day}, {days} días a la semana? Después no podrá cambiarse aquí.",
+    "¿Fijar la jornada de este plan en {day}, {days} días a la semana? Sustituye a la fijada antes, si la hay.",
   "p.workingtime.confirm_default_one":
-    "¿Fijar la jornada por defecto de la organización en {day}, {days} día a la semana? Después no podrá cambiarse aquí.",
+    "¿Fijar la jornada por defecto de la organización en {day}, {days} día a la semana? Sustituye a la fijada antes, si la hay.",
   "p.workingtime.confirm_default_other":
-    "¿Fijar la jornada por defecto de la organización en {day}, {days} días a la semana? Después no podrá cambiarse aquí.",
+    "¿Fijar la jornada por defecto de la organización en {day}, {days} días a la semana? Sustituye a la fijada antes, si la hay.",
   "p.workingtime.saved_one":
     "Se fijó una jornada de {day}, {days} día a la semana.",
   "p.workingtime.saved_other":
@@ -9009,8 +9017,6 @@ export const PAGES_ES: Record<PageKey, string> = {
   "p.workingtime.problem_ends": "Indique el último día.",
   "p.workingtime.problem_order":
     "El último día no puede ser anterior al primero.",
-  "p.workingtime.refused_exists":
-    "Este plan ya tiene una jornada fijada, y aquí no puede sustituirse.",
   "p.workingtime.refused_working": "El servicio no aceptó esta jornada.",
   "p.workingtime.refused_non_working":
     "El servicio no aceptó este tiempo fuera.",

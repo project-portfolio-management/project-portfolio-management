@@ -114,9 +114,8 @@ describe("a refusal", () => {
   const e = (s: number) =>
     new ApiError(s, "service text", { code: "conflict" });
   it("is the catalogue's sentence by action and status", () => {
-    expect(workingTimeRefusalKey("working_time", e(409))).toBe(
-      "p.workingtime.refused_exists",
-    );
+    // Setting it again replaces the last one, so there is no refusal for that (AU-169).
+    expect(workingTimeRefusalKey("working_time", e(409))).toBeNull();
     expect(workingTimeRefusalKey("working_time", e(422))).toBe(
       "p.workingtime.refused_working",
     );

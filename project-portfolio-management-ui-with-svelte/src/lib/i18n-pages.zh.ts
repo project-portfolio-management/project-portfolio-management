@@ -1023,6 +1023,8 @@ export const PAGES_ZH: Record<PageKey, string> = {
     "无法算出 {join} 的数字，因此它不计入上方任何数字。",
   "p.plans.pid.earned_value.rollup_left_out":
     "有货币未计入这些合计的计划数：{n}。",
+  "p.plans.pid.earned_value.rollup_not_counted":
+    "超出单次汇总上限、未计入这些合计的计划数：{n}。",
   "p.plans.pid.earned_value.budget_lines_in_have_no":
     "{join} 中的预算条目没有基线，因此不计入上方任何数字，也从不与其他货币相加。",
   "p.plans.pid.earned_value.by_story_points_when_finished":
@@ -2808,6 +2810,8 @@ export const PAGES_ZH: Record<PageKey, string> = {
   "l.ev_view.nothing_was_planned_to_be": "尚未计划完成任何工作",
   "l.ev_view.no_cost_has_been_recorded": "尚未记录任何成本",
   "l.ev_view.the_baseline_plans_no_value": "基线未计划任何价值",
+  "l.ev_view.finish_date_unknown": "没有记录说明工作何时完成",
+  "l.ev_view.finished_before_baseline": "工作在基线开始之前已完成",
   "l.ev_view.not_available": "不可用",
   "l.ev_view.schedule_no_ratio": "进度：无比率，{absentText}。",
   "l.ev_view.ahead_of_schedule": "进度超前",
@@ -4010,6 +4014,8 @@ export const PAGES_ZH: Record<PageKey, string> = {
     "已检查 {checked} 个阈值；开启了 {n} 个例外。",
   "p.thresholds.sweep_item": "{programme}：{kind} — {outcome}",
   "p.thresholds.sweep_list": "已越过的阈值",
+  "p.thresholds.sweep_unknown_list": "无法检查的阈值",
+  "p.thresholds.sweep_not_computed": "无法计算",
   "p.thresholds.sweep_says":
     "检查会为每个被越过的阈值开启一个交付例外，或将其加入已开启的例外；不会暂停、重置或停止任何内容。",
   "p.thresholds.sweep": "立即检查阈值",
@@ -8031,7 +8037,7 @@ export const PAGES_ZH: Record<PageKey, string> = {
   "p.frozen.could_not_load": "无法读取已冻结的缓冲计划。",
   "p.workingtime.heading": "工作日与工作周",
   "p.workingtime.says":
-    "一个工作日有多长（1 分钟到 24 小时），以及每周工作几天（1 到 7），适用于本计划或作为组织默认值。每项都是新记录，无法在此更改或删除，因此会先询问；本计划的第二条记录会被拒绝。",
+    "一个工作日有多长（1 分钟到 24 小时），以及每周工作几天（1 到 7），适用于本计划或作为组织默认值。再次设置会替换之前的设置，因此会先询问。本计划自己的设置用于其计划工时和利用率；跨计划的利用率使用组织的设置。",
   "p.workingtime.form": "设置工作日与工作周",
   "p.workingtime.f_scope": "适用于",
   "p.workingtime.scope_plan": "本计划",
@@ -8041,13 +8047,13 @@ export const PAGES_ZH: Record<PageKey, string> = {
   "p.workingtime.f_days": "每周天数",
   "p.workingtime.save": "设置工作日",
   "p.workingtime.confirm_plan_one":
-    "将本计划的工作日设为 {day}，每周 {days} 天？之后无法在此更改。",
+    "将本计划的工作日设为 {day}，每周 {days} 天？如已有设置，将被替换。",
   "p.workingtime.confirm_plan_other":
-    "将本计划的工作日设为 {day}，每周 {days} 天？之后无法在此更改。",
+    "将本计划的工作日设为 {day}，每周 {days} 天？如已有设置，将被替换。",
   "p.workingtime.confirm_default_one":
-    "将组织默认工作日设为 {day}，每周 {days} 天？之后无法在此更改。",
+    "将组织默认工作日设为 {day}，每周 {days} 天？如已有设置，将被替换。",
   "p.workingtime.confirm_default_other":
-    "将组织默认工作日设为 {day}，每周 {days} 天？之后无法在此更改。",
+    "将组织默认工作日设为 {day}，每周 {days} 天？如已有设置，将被替换。",
   "p.workingtime.saved_one": "已设置工作日为 {day}，每周 {days} 天。",
   "p.workingtime.saved_other": "已设置工作日为 {day}，每周 {days} 天。",
   "p.workingtime.away_heading": "离开项目工作的时间",
@@ -8075,7 +8081,6 @@ export const PAGES_ZH: Record<PageKey, string> = {
   "p.workingtime.problem_starts": "请填写第一天。",
   "p.workingtime.problem_ends": "请填写最后一天。",
   "p.workingtime.problem_order": "最后一天不能早于第一天。",
-  "p.workingtime.refused_exists": "本计划已设置工作日，且无法在此替换。",
   "p.workingtime.refused_working": "服务不接受此工作日。",
   "p.workingtime.refused_non_working": "服务不接受此离开时间。",
   "p.workingtime.refused_forbidden": "您无权记录此项。",

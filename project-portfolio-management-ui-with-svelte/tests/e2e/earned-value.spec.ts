@@ -151,6 +151,40 @@ test.describe("earned value", () => {
     ).toBeVisible();
   });
 
+  test("says why there is no SPI(t), and that a roll-up does not hold every plan (AU-171)", async ({
+    page,
+  }) => {
+    const [block] = EV.blocks;
+    await stub(page, {
+      ...EV,
+      blocks: [
+        { ...block, spi_t: { bp: null, absent: "finish_date_unknown" } },
+      ],
+    });
+    await page.route(`**/api/plans/${PID}/earned-value/rollup`, (r) =>
+      r.fulfill({
+        json: {
+          currencies: [],
+          plans_without_figures: 0,
+          truncated: true,
+          plans_not_counted: 1204,
+        },
+      }),
+    );
+    await page.goto(`/en-001/plans/${PID}/earned-value`);
+    await expect(
+      page.getByText(
+        "Earned schedule: no ratio, no record says when the work was finished.",
+      ),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("note").filter({
+        hasText:
+          "Plans past the limit of one roll-up, not in these totals: 1,204.",
+      }),
+    ).toBeVisible();
+  });
+
   test("changing the plan's method sends it", async ({ page }) => {
     const s = await stub(page);
     await page.goto(`/en-001/plans/${PID}/earned-value`);

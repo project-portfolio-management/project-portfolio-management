@@ -1084,6 +1084,8 @@ export const PAGES_FR: Record<PageKey, string> = {
     "Aucun chiffre n’a pu être calculé pour {join} : il ne figure dans aucun chiffre ci-dessus.",
   "p.plans.pid.earned_value.rollup_left_out":
     "Plans dont une devise est absente de ces totaux : {n}.",
+  "p.plans.pid.earned_value.rollup_not_counted":
+    "Plans au-delà de la limite d'une consolidation, absents de ces totaux : {n}.",
   "p.plans.pid.earned_value.budget_lines_in_have_no":
     "Les lignes budgétaires en {join} n'ont pas de référence : elles ne figurent dans aucun chiffre ci-dessus et ne sont jamais additionnées à une autre devise.",
   "p.plans.pid.earned_value.by_story_points_when_finished":
@@ -3051,6 +3053,10 @@ export const PAGES_FR: Record<PageKey, string> = {
   "l.ev_view.no_cost_has_been_recorded": "aucun coût n'a encore été enregistré",
   "l.ev_view.the_baseline_plans_no_value":
     "la référence ne prévoit aucune valeur",
+  "l.ev_view.finish_date_unknown":
+    "aucun enregistrement ne dit quand le travail a été terminé",
+  "l.ev_view.finished_before_baseline":
+    "le travail a été terminé avant le début de la référence",
   "l.ev_view.not_available": "non disponible",
   "l.ev_view.schedule_no_ratio": "Délais : aucun ratio, {absentText}.",
   "l.ev_view.ahead_of_schedule": "En avance",
@@ -4424,6 +4430,8 @@ export const PAGES_FR: Record<PageKey, string> = {
     "{checked} seuils vérifiés ; {n} exceptions ouvertes.",
   "p.thresholds.sweep_item": "{programme} — {kind} : {outcome}",
   "p.thresholds.sweep_list": "Seuils franchis",
+  "p.thresholds.sweep_unknown_list": "Seuils qui n'ont pas pu être vérifiés",
+  "p.thresholds.sweep_not_computed": "n'a pas pu être calculé",
   "p.thresholds.sweep_says":
     "La vérification ouvre une exception de livraison pour chaque seuil franchi, ou l'ajoute à celle déjà ouverte ; elle ne met rien en pause, ne réinitialise ni n'arrête rien.",
   "p.thresholds.sweep": "Vérifier les seuils maintenant",
@@ -9015,7 +9023,7 @@ export const PAGES_FR: Record<PageKey, string> = {
   "p.frozen.could_not_load": "Impossible de lire le plan de tampons figé.",
   "p.workingtime.heading": "La journée et la semaine de travail",
   "p.workingtime.says":
-    "La durée d'une journée de travail (1 minute à 24 heures) et le nombre de jours travaillés par semaine (1 à 7), pour ce plan ou comme valeur par défaut de l'organisation. Chacune est un nouvel enregistrement qui ne peut être ni modifié ni retiré ici, la question est donc posée d'abord ; une seconde pour ce plan est refusée.",
+    "La durée d'une journée de travail (1 minute à 24 heures) et le nombre de jours travaillés par semaine (1 à 7), pour ce plan ou comme valeur par défaut de l'organisation. La fixer de nouveau remplace la précédente, la question est donc posée d'abord. Celle de ce plan sert à ses heures prévues et à son utilisation ; l'utilisation sur plusieurs plans se fonde sur celle de l'organisation.",
   "p.workingtime.form": "Fixer la journée et la semaine de travail",
   "p.workingtime.f_scope": "Pour",
   "p.workingtime.scope_plan": "Ce plan",
@@ -9025,13 +9033,13 @@ export const PAGES_FR: Record<PageKey, string> = {
   "p.workingtime.f_days": "Jours par semaine",
   "p.workingtime.save": "Fixer la journée de travail",
   "p.workingtime.confirm_plan_one":
-    "Fixer la journée de travail de ce plan à {day}, {days} jour par semaine ? Elle ne pourra plus être modifiée ici.",
+    "Fixer la journée de travail de ce plan à {day}, {days} jour par semaine ? Elle remplace celle fixée auparavant, s'il y en a une.",
   "p.workingtime.confirm_plan_other":
-    "Fixer la journée de travail de ce plan à {day}, {days} jours par semaine ? Elle ne pourra plus être modifiée ici.",
+    "Fixer la journée de travail de ce plan à {day}, {days} jours par semaine ? Elle remplace celle fixée auparavant, s'il y en a une.",
   "p.workingtime.confirm_default_one":
-    "Fixer la journée de travail par défaut de l'organisation à {day}, {days} jour par semaine ? Elle ne pourra plus être modifiée ici.",
+    "Fixer la journée de travail par défaut de l'organisation à {day}, {days} jour par semaine ? Elle remplace celle fixée auparavant, s'il y en a une.",
   "p.workingtime.confirm_default_other":
-    "Fixer la journée de travail par défaut de l'organisation à {day}, {days} jours par semaine ? Elle ne pourra plus être modifiée ici.",
+    "Fixer la journée de travail par défaut de l'organisation à {day}, {days} jours par semaine ? Elle remplace celle fixée auparavant, s'il y en a une.",
   "p.workingtime.saved_one":
     "Journée de travail de {day} fixée, {days} jour par semaine.",
   "p.workingtime.saved_other":
@@ -9065,8 +9073,6 @@ export const PAGES_FR: Record<PageKey, string> = {
   "p.workingtime.problem_ends": "Indiquez le dernier jour.",
   "p.workingtime.problem_order":
     "Le dernier jour ne peut pas précéder le premier.",
-  "p.workingtime.refused_exists":
-    "Ce plan a déjà une journée de travail fixée, et elle ne peut pas être remplacée ici.",
   "p.workingtime.refused_working":
     "Le service n'a pas accepté cette journée de travail.",
   "p.workingtime.refused_non_working":

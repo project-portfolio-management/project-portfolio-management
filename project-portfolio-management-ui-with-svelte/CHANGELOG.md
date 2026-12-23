@@ -280,6 +280,18 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 - Not done: a limit is not shown on `/kanban`, which knows only the reader's own tasks. Limits set for the whole deployment and moves kept for a role are not shown on either page; the service refuses
   them, and the card goes back. `/kanban` asks once for each plan. Not run against the real service. Seven texts are machine-written in the other languages, not reviewed.
 
+### Fixed — the answers of the service's scheduling fixes are shown (AU-127, AU-167, AU-169, AU-171, 2026-12-23)
+
+- The threshold sweep lists a threshold it could not work out, with the service's reason, and does not count it as checked. Before, it was
+  counted as checked and nothing said so.
+- Earned value says why there is no SPI(t) when no record says when the work was finished, and when it was finished before the baseline starts. It
+  said "not available". Totals over the plans below say how many plans they do not count when there are more than one roll-up reads, here and in the
+  director pack on screen.
+- The working day says that setting it again replaces the one before it, and that a plan's own is used. The message for a second one refused is gone,
+  as the service no longer refuses it.
+- Not done: the reason a threshold could not be worked out is the service's own English in every language. The new texts are machine-written
+  in the other languages and not reviewed. Not run against a real service.
+
 ### Changed — release metadata and dependency pins (2026-12-20)
 
 - Added `<meta name="description" content="Project Portfolio Management" />` to `src/app.html`.

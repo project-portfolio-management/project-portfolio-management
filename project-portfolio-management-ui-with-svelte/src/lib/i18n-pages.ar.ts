@@ -1044,6 +1044,8 @@ export const PAGES_AR: Record<PageKey, string> = {
     "تعذر حساب أرقام لعملة {join}، لذا فهي ليست جزءًا من أي رقم أعلاه.",
   "p.plans.pid.earned_value.rollup_left_out":
     "الخطط التي استُبعدت منها عملة من هذه المجاميع: {n}.",
+  "p.plans.pid.earned_value.rollup_not_counted":
+    "الخطط التي تتجاوز حد التجميع الواحد وليست ضمن هذه المجاميع: {n}.",
   "p.plans.pid.earned_value.budget_lines_in_have_no":
     "بنود الميزانية بعملة {join} ليس لها خط أساس، لذا فهي ليست جزءًا من أي رقم أعلاه ولا تُضاف أبدًا إلى عملة أخرى.",
   "p.plans.pid.earned_value.by_story_points_when_finished":
@@ -2906,6 +2908,8 @@ export const PAGES_AR: Record<PageKey, string> = {
   "l.ev_view.nothing_was_planned_to_be": "لم يُخطَّط لإنجاز أي شيء بعد",
   "l.ev_view.no_cost_has_been_recorded": "لم تُسجَّل أي تكلفة بعد",
   "l.ev_view.the_baseline_plans_no_value": "لا يخطط خط الأساس لأي قيمة",
+  "l.ev_view.finish_date_unknown": "لا سجل يبيّن متى انتهى العمل",
+  "l.ev_view.finished_before_baseline": "انتهى العمل قبل بداية خط الأساس",
   "l.ev_view.not_available": "غير متاح",
   "l.ev_view.schedule_no_ratio": "الجدول الزمني: لا نسبة، {absentText}.",
   "l.ev_view.ahead_of_schedule": "متقدم على الجدول",
@@ -4171,6 +4175,8 @@ export const PAGES_AR: Record<PageKey, string> = {
     "فُحصت {checked} عتبة؛ وفُتح {n} من الاستثناءات.",
   "p.thresholds.sweep_item": "{programme}: {kind}، {outcome}",
   "p.thresholds.sweep_list": "العتبات المتجاوزة",
+  "p.thresholds.sweep_unknown_list": "العتبات التي تعذّر فحصها",
+  "p.thresholds.sweep_not_computed": "تعذّر حسابها",
   "p.thresholds.sweep_says":
     "يفتح الفحص استثناء تسليم لكل عتبة تُجووزت، أو يضيفها إلى الاستثناء المفتوح؛ ولا يوقف شيئًا مؤقتًا ولا يعيد ضبطه ولا يوقفه.",
   "p.thresholds.sweep": "فحص العتبات الآن",
@@ -8390,7 +8396,7 @@ export const PAGES_AR: Record<PageKey, string> = {
   "p.frozen.could_not_load": "تعذرت قراءة خطة الاحتياطيات المجمّدة.",
   "p.workingtime.heading": "يوم العمل وأسبوع العمل",
   "p.workingtime.says":
-    "كم يطول يوم العمل (من دقيقة إلى 24 ساعة) وكم يومًا يُعمل في الأسبوع (من 1 إلى 7)، لهذه الخطة أو كافتراضي للمؤسسة. كل منهما سجل جديد لا يمكن تغييره أو إزالته هنا، لذا يُسأل أولًا؛ ويُرفض سجل ثانٍ لهذه الخطة.",
+    "كم يطول يوم العمل (من دقيقة إلى 24 ساعة) وكم يومًا يُعمل في الأسبوع (من 1 إلى 7)، لهذه الخطة أو كافتراضي للمؤسسة. تحديده مرة أخرى يحل محل ما قبله، لذا يُسأل أولًا. يُستخدم يوم العمل الخاص بهذه الخطة لساعاتها المخططة ولاستغلالها؛ أما الاستغلال عبر الخطط فيستخدم يوم العمل الخاص بالمؤسسة.",
   "p.workingtime.form": "تحديد يوم العمل وأسبوع العمل",
   "p.workingtime.f_scope": "لـ",
   "p.workingtime.scope_plan": "هذه الخطة",
@@ -8400,13 +8406,13 @@ export const PAGES_AR: Record<PageKey, string> = {
   "p.workingtime.f_days": "الأيام في الأسبوع",
   "p.workingtime.save": "تحديد يوم العمل",
   "p.workingtime.confirm_plan_one":
-    "تحديد يوم عمل هذه الخطة بـ{day}، يوم واحد ({days}) في الأسبوع؟ لا يمكن تغييره هنا بعد ذلك.",
+    "تحديد يوم عمل هذه الخطة بـ{day}، يوم واحد ({days}) في الأسبوع؟ يحل محل ما حُدد من قبل، إن وُجد.",
   "p.workingtime.confirm_plan_other":
-    "تحديد يوم عمل هذه الخطة بـ{day}، {days} أيام في الأسبوع؟ لا يمكن تغييره هنا بعد ذلك.",
+    "تحديد يوم عمل هذه الخطة بـ{day}، {days} أيام في الأسبوع؟ يحل محل ما حُدد من قبل، إن وُجد.",
   "p.workingtime.confirm_default_one":
-    "تحديد يوم العمل الافتراضي للمؤسسة بـ{day}، يوم واحد ({days}) في الأسبوع؟ لا يمكن تغييره هنا بعد ذلك.",
+    "تحديد يوم العمل الافتراضي للمؤسسة بـ{day}، يوم واحد ({days}) في الأسبوع؟ يحل محل ما حُدد من قبل، إن وُجد.",
   "p.workingtime.confirm_default_other":
-    "تحديد يوم العمل الافتراضي للمؤسسة بـ{day}، {days} أيام في الأسبوع؟ لا يمكن تغييره هنا بعد ذلك.",
+    "تحديد يوم العمل الافتراضي للمؤسسة بـ{day}، {days} أيام في الأسبوع؟ يحل محل ما حُدد من قبل، إن وُجد.",
   "p.workingtime.saved_one":
     "حُدد يوم عمل من {day}، يوم واحد ({days}) في الأسبوع.",
   "p.workingtime.saved_other": "حُدد يوم عمل من {day}، {days} أيام في الأسبوع.",
@@ -8434,8 +8440,6 @@ export const PAGES_AR: Record<PageKey, string> = {
   "p.workingtime.problem_starts": "اكتب اليوم الأول.",
   "p.workingtime.problem_ends": "اكتب اليوم الأخير.",
   "p.workingtime.problem_order": "لا يمكن أن يسبق اليوم الأخير اليوم الأول.",
-  "p.workingtime.refused_exists":
-    "لهذه الخطة يوم عمل محدد بالفعل، ولا يمكن استبداله هنا.",
   "p.workingtime.refused_working": "لم تقبل الخدمة يوم العمل هذا.",
   "p.workingtime.refused_non_working": "لم تقبل الخدمة هذا الوقت بعيدًا.",
   "p.workingtime.refused_forbidden": "لا يحق لك تسجيل هذا.",

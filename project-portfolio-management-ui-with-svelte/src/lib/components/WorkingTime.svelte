@@ -1,8 +1,8 @@
 <!--
   The working day and time away (`/plans/[pid]/calendar`, NC-1 slice 12 part i): a working day and week for this plan
   or as the organization's default (`POST /api/working-time`), and a person's leave or other time away from project
-  work (`POST /api/non-working`). Each is a new record that cannot be changed or removed here, so each is asked first
-  (Cancel sends nothing); every rule is said and checked first, every problem at once; a blank note is not sent. Rules
+  work (`POST /api/non-working`). A working day set again replaces the last one; time away cannot be changed or removed
+  here; each is asked first (Cancel sends nothing); every rule is said and checked first, every problem at once; a blank note is not sent. Rules
   in `src/lib/working-time-view.ts`.
 -->
 <script lang="ts">

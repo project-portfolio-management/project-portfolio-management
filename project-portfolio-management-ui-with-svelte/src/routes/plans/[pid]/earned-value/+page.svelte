@@ -15,7 +15,7 @@
   import type { DataGridColumn } from "@lilydesignsystem/svelte-data-grid";
   import Term from "#lib/components/Term.svelte";
   import { t, localeHref, tn } from "#lib/i18n.svelte.js";
-  import { formatBasisPoints, formatDate } from "#lib/locale-format.js";
+  import { formatBasisPoints, formatDate, formatInteger } from "#lib/locale-format.js";
   import { onMount } from "svelte";
   import { page } from "$app/state";
   import {
@@ -275,6 +275,9 @@
       {/if}
     {/if}
 
+    {#if rollup?.plans_not_counted}
+      <p class="banner" role="note">{t("p.plans.pid.earned_value.rollup_not_counted", { n: formatInteger(rollup.plans_not_counted) })}</p>
+    {/if}
     {#if rollup?.plans_with_a_currency_left_out}
       <p class="banner" role="note">{t("p.plans.pid.earned_value.rollup_left_out", { n: rollup.plans_with_a_currency_left_out })}</p>
     {/if}

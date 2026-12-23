@@ -3361,6 +3361,10 @@ export interface EvRollup {
   }[];
   plans_without_figures: number;
   plans_with_a_currency_left_out?: number;
+  /** The plans beneath are more than one roll-up reads, so the totals are not of every plan. */
+  truncated?: boolean;
+  /** How many of those plans the totals do not hold. */
+  plans_not_counted?: number;
   note: string;
 }
 
@@ -4329,13 +4333,17 @@ export interface ThresholdSweepRow {
   plan_pid: string;
   programme: string;
   kind: "confidence_red_packs" | "forecast_past" | "p80_cap";
-  crossed: boolean;
-  /** Set when it crossed: what the sweep did about it. */
+  /** `null` when it could not be worked out (`not_computed`): neither crossed nor not crossed. */
+  crossed: boolean | null;
+  /** Set when it crossed (what the sweep did about it), or when it could not be worked out. */
   outcome?:
     | "opened"
     | "already_open"
     | "attached_to_open_exception"
-    | "suppressed_by_override";
+    | "suppressed_by_override"
+    | "not_computed";
+  /** Why it could not be worked out: a sentence of the service, in English. */
+  reason?: string;
   exception_pid?: string;
 }
 

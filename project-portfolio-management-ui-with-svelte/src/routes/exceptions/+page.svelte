@@ -5,7 +5,8 @@
   improving confidence does not close it. A breach (not completed in time) stays on the record. Every value is a word
   and a symbol, never a colour alone. A refusal is the catalogue's sentence. An exception a programme's threshold
   opened (EX-7) is closed by a threshold decision: pause, reset, stop, or an override with an expiry; the threshold
-  sweep checks every threshold now and pauses, resets and stops nothing. The threshold that opened or joined an
+  sweep checks every threshold now and pauses, resets and stops nothing; one it could not work out is listed with the
+  service's reason and is not counted as checked. The threshold that opened or joined an
   exception is named from its `threshold_kind` in the catalogue's words (NC-1 slice 12 part a).
 -->
 <script lang="ts">
@@ -15,6 +16,7 @@
   import { enumLabel } from "#lib/enum-labels.js";
   import { localeHref, t, tDynamic, tn } from "#lib/i18n.svelte.js";
   import { formatDate } from "#lib/locale-format.js";
+  import ServiceText from "#lib/components/ServiceText.svelte";
   import { PlanRepository } from "#lib/api/plans.js";
   import { PpmClient, type DeliveryException, type ThresholdSweepRow } from "#lib/api/ppm.js";
   import {
@@ -67,7 +69,7 @@
     try {
       sweep = (await ppm.thresholdSweep()).results;
       const opened = sweep.filter((r) => r.outcome === "opened").length;
-      notice = tn("p.thresholds.sweep_done", opened, { n: opened, checked: sweep.length });
+      notice = tn("p.thresholds.sweep_done", opened, { n: opened, checked: sweep.filter((r) => r.crossed !== null).length });
       await load();
     } catch (err) {
       error = errorText(err, "p.thresholds.could_not_sweep");
@@ -212,10 +214,18 @@
 <p class="small muted">{t("p.thresholds.sweep_says")}</p>
 {#if sweep}
   {@const crossed = sweep.filter((r) => r.crossed)}
+  {@const unknown = sweep.filter((r) => r.crossed === null)}
   {#if crossed.length > 0}
     <ul class="small" aria-label={t("p.thresholds.sweep_list")}>
       {#each crossed as r (`${r.plan_pid}-${r.kind}`)}
         <li>{t("p.thresholds.sweep_item", { programme: r.programme, kind: tDynamic(`p.thresholds.kind_${r.kind}`), outcome: tDynamic(`p.thresholds.sweep_${r.outcome ?? "opened"}`) })}</li>
+      {/each}
+    </ul>
+  {/if}
+  {#if unknown.length > 0}
+    <ul class="small" aria-label={t("p.thresholds.sweep_unknown_list")}>
+      {#each unknown as r (`${r.plan_pid}-${r.kind}`)}
+        <li>{t("p.thresholds.sweep_item", { programme: r.programme, kind: tDynamic(`p.thresholds.kind_${r.kind}`), outcome: t("p.thresholds.sweep_not_computed") })} {#if r.reason}(<ServiceText text={r.reason} />){/if}</li>
       {/each}
     </ul>
   {/if}

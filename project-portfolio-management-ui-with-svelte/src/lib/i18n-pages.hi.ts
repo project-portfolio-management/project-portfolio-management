@@ -1048,6 +1048,8 @@ export const PAGES_HI: Record<PageKey, string> = {
     "{join} के लिए कोई आँकड़े निकाले नहीं जा सके, इसलिए यह ऊपर के किसी भी आँकड़े में शामिल नहीं है।",
   "p.plans.pid.earned_value.rollup_left_out":
     "ऐसी योजनाएँ जिनकी कोई मुद्रा इन योगों से बाहर रह गई: {n}।",
+  "p.plans.pid.earned_value.rollup_not_counted":
+    "एक समेकन की सीमा से आगे की योजनाएँ, जो इन योगों में नहीं हैं: {n}।",
   "p.plans.pid.earned_value.budget_lines_in_have_no":
     "{join} में बजट पंक्तियों की कोई बेसलाइन नहीं है, इसलिए वे ऊपर के किसी भी आँकड़े में शामिल नहीं हैं और कभी किसी अन्य मुद्रा में नहीं जोड़ी जातीं।",
   "p.plans.pid.earned_value.by_story_points_when_finished":
@@ -2906,6 +2908,8 @@ export const PAGES_HI: Record<PageKey, string> = {
   "l.ev_view.nothing_was_planned_to_be": "अभी तक कुछ भी करने की योजना नहीं थी",
   "l.ev_view.no_cost_has_been_recorded": "अभी तक कोई लागत दर्ज नहीं हुई",
   "l.ev_view.the_baseline_plans_no_value": "बेसलाइन में कोई मूल्य नियोजित नहीं",
+  "l.ev_view.finish_date_unknown": "कोई अभिलेख नहीं बताता कि काम कब पूरा हुआ",
+  "l.ev_view.finished_before_baseline": "काम आधार-रेखा शुरू होने से पहले पूरा हो गया",
   "l.ev_view.not_available": "उपलब्ध नहीं",
   "l.ev_view.schedule_no_ratio": "समय-सारणी: कोई अनुपात नहीं, {absentText}।",
   "l.ev_view.ahead_of_schedule": "समय-सारणी से आगे",
@@ -4177,6 +4181,8 @@ export const PAGES_HI: Record<PageKey, string> = {
   "p.thresholds.sweep_done_other": "{checked} सीमाएँ जाँची गईं; {n} अपवाद खुले।",
   "p.thresholds.sweep_item": "{programme} में {kind}: {outcome}",
   "p.thresholds.sweep_list": "पार हुई सीमाएँ",
+  "p.thresholds.sweep_unknown_list": "वे सीमाएँ जिनकी जाँच नहीं हो सकी",
+  "p.thresholds.sweep_not_computed": "गणना नहीं हो सकी",
   "p.thresholds.sweep_says":
     "जाँच हर पार हुई सीमा के लिए एक डिलीवरी अपवाद खोलती है, या पहले से खुले अपवाद में जोड़ती है; यह कुछ भी न रोकती है, न रीसेट करती है, न बंद करती है।",
   "p.thresholds.sweep": "सीमाएँ अभी जाँचें",
@@ -8431,7 +8437,7 @@ export const PAGES_HI: Record<PageKey, string> = {
   "p.frozen.could_not_load": "स्थिर किया गया बफ़र प्लान नहीं पढ़ा जा सका।",
   "p.workingtime.heading": "कार्य-दिवस और कार्य-सप्ताह",
   "p.workingtime.says":
-    "कार्य-दिवस कितना लंबा है (1 मिनट से 24 घंटे) और सप्ताह में कितने दिन काम होता है (1 से 7), इस योजना के लिए या संगठन के डिफ़ॉल्ट के रूप में। हर एक नया अभिलेख है जिसे यहाँ बदला या हटाया नहीं जा सकता, इसलिए पहले पूछा जाता है; इस योजना के लिए दूसरा अस्वीकार होता है।",
+    "कार्य-दिवस कितना लंबा है (1 मिनट से 24 घंटे) और सप्ताह में कितने दिन काम होता है (1 से 7), इस योजना के लिए या संगठन के डिफ़ॉल्ट के रूप में। इसे फिर से तय करने पर यह पिछले की जगह ले लेता है, इसलिए पहले पूछा जाता है। इस योजना का अपना कार्य-दिवस उसके नियोजित घंटों और उपयोग के लिए लिया जाता है; कई योजनाओं के उपयोग में संगठन का लिया जाता है।",
   "p.workingtime.form": "कार्य-दिवस और कार्य-सप्ताह तय करें",
   "p.workingtime.f_scope": "किसके लिए",
   "p.workingtime.scope_plan": "यह योजना",
@@ -8441,13 +8447,13 @@ export const PAGES_HI: Record<PageKey, string> = {
   "p.workingtime.f_days": "सप्ताह में दिन",
   "p.workingtime.save": "कार्य-दिवस तय करें",
   "p.workingtime.confirm_plan_one":
-    "इस योजना का कार्य-दिवस {day} तय करें, सप्ताह में {days} दिन? बाद में इसे यहाँ बदला नहीं जा सकता।",
+    "इस योजना का कार्य-दिवस {day} तय करें, सप्ताह में {days} दिन? यदि पहले से कोई तय है तो यह उसकी जगह लेगा।",
   "p.workingtime.confirm_plan_other":
-    "इस योजना का कार्य-दिवस {day} तय करें, सप्ताह में {days} दिन? बाद में इसे यहाँ बदला नहीं जा सकता।",
+    "इस योजना का कार्य-दिवस {day} तय करें, सप्ताह में {days} दिन? यदि पहले से कोई तय है तो यह उसकी जगह लेगा।",
   "p.workingtime.confirm_default_one":
-    "संगठन का डिफ़ॉल्ट कार्य-दिवस {day} तय करें, सप्ताह में {days} दिन? बाद में इसे यहाँ बदला नहीं जा सकता।",
+    "संगठन का डिफ़ॉल्ट कार्य-दिवस {day} तय करें, सप्ताह में {days} दिन? यदि पहले से कोई तय है तो यह उसकी जगह लेगा।",
   "p.workingtime.confirm_default_other":
-    "संगठन का डिफ़ॉल्ट कार्य-दिवस {day} तय करें, सप्ताह में {days} दिन? बाद में इसे यहाँ बदला नहीं जा सकता।",
+    "संगठन का डिफ़ॉल्ट कार्य-दिवस {day} तय करें, सप्ताह में {days} दिन? यदि पहले से कोई तय है तो यह उसकी जगह लेगा।",
   "p.workingtime.saved_one":
     "{day} का कार्य-दिवस तय किया गया, सप्ताह में {days} दिन।",
   "p.workingtime.saved_other":
@@ -8477,8 +8483,6 @@ export const PAGES_HI: Record<PageKey, string> = {
   "p.workingtime.problem_starts": "पहला दिन दें।",
   "p.workingtime.problem_ends": "अंतिम दिन दें।",
   "p.workingtime.problem_order": "अंतिम दिन पहले दिन से पहले नहीं हो सकता।",
-  "p.workingtime.refused_exists":
-    "इस योजना का कार्य-दिवस पहले से तय है, और उसे यहाँ बदला नहीं जा सकता।",
   "p.workingtime.refused_working": "सेवा ने यह कार्य-दिवस स्वीकार नहीं किया।",
   "p.workingtime.refused_non_working": "सेवा ने यह दूर का समय स्वीकार नहीं किया।",
   "p.workingtime.refused_forbidden": "आप इसे दर्ज नहीं कर सकते।",

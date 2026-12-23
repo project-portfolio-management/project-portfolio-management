@@ -548,6 +548,11 @@ export function buildPackView(
       evLines.push(
         `${str(p.name)}: ${d.t("p.plans.pid.earned_value.rollup_left_out", { n: leftOut })}`,
       );
+    const notCounted = numOrNull(p.plans_not_counted);
+    if (notCounted)
+      evLines.push(
+        `${str(p.name)}: ${d.t("p.plans.pid.earned_value.rollup_not_counted", { n: notCounted })}`,
+      );
     if (p.state === "no_baseline")
       evLines.push(`${str(p.name)}: ${d.t(`${K}no_baseline`)}`);
     if (p.state === "no_flow_data")

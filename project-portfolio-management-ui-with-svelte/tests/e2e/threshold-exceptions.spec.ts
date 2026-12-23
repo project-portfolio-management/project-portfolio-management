@@ -218,6 +218,52 @@ test("the sweep lists what it crossed in the catalogue's words", async ({
   ]);
 });
 
+test("a threshold the sweep could not work out is said with its reason, and not counted as checked (AU-171)", async ({
+  page,
+}) => {
+  await stub(page);
+  const reason = "the plans beneath it have more budget lines than it reads";
+  await page.route("**/api/threshold-sweep", (r) =>
+    r.fulfill({
+      json: {
+        results: [
+          {
+            plan_pid: PID,
+            programme: "Website replatform",
+            kind: "p80_cap",
+            crossed: null,
+            outcome: "not_computed",
+            reason,
+          },
+          {
+            plan_pid: PID,
+            programme: "Website replatform",
+            kind: "forecast_past",
+            crossed: false,
+          },
+        ],
+        note: "service text",
+      },
+    }),
+  );
+  await page.goto("/en-001/exceptions");
+  await settle(page);
+  await page.getByRole("button", { name: "Check the thresholds now" }).click();
+  await expect(page.getByRole("status")).toHaveText(
+    "1 thresholds checked; 0 exceptions opened.",
+  );
+  const unknown = page
+    .getByRole("list", { name: "Thresholds that could not be checked" })
+    .getByRole("listitem");
+  await expect(unknown).toHaveText([
+    `Website replatform: P80 cost above a cap — could not be worked out (${reason})`,
+  ]);
+  await expect(unknown.locator('[lang="en"]')).toHaveText(reason);
+  await expect(
+    page.getByRole("list", { name: "Thresholds crossed" }),
+  ).toHaveCount(0);
+});
+
 test("the threshold decision reads in Welsh and passes axe", async ({
   page,
 }) => {

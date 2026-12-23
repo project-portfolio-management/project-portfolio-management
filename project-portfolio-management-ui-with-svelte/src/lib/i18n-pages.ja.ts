@@ -1070,6 +1070,8 @@ export const PAGES_JA: Record<PageKey, string> = {
     "{join} の数値は算出できなかったため、上のどの数値にも含まれていません。",
   "p.plans.pid.earned_value.rollup_left_out":
     "ある通貨がこの合計から除かれている計画の数: {n}。",
+  "p.plans.pid.earned_value.rollup_not_counted":
+    "1 回の集計の上限を超え、これらの合計に含まれない計画の数：{n}。",
   "p.plans.pid.earned_value.budget_lines_in_have_no":
     "{join} の予算明細にはベースラインがないため、上のどの数値にも含まれず、他の通貨に加算されることもありません。",
   "p.plans.pid.earned_value.by_story_points_when_finished":
@@ -2979,6 +2981,9 @@ export const PAGES_JA: Record<PageKey, string> = {
   "l.ev_view.nothing_was_planned_to_be": "まだ実施予定の作業がありませんでした",
   "l.ev_view.no_cost_has_been_recorded": "コストはまだ記録されていません",
   "l.ev_view.the_baseline_plans_no_value": "ベースラインに計画値がありません",
+  "l.ev_view.finish_date_unknown": "作業がいつ完了したかの記録がありません",
+  "l.ev_view.finished_before_baseline":
+    "作業はベースラインの開始前に完了しています",
   "l.ev_view.not_available": "利用できません",
   "l.ev_view.schedule_no_ratio": "スケジュール：比率なし、{absentText}。",
   "l.ev_view.ahead_of_schedule": "スケジュールより前倒し",
@@ -4305,6 +4310,8 @@ export const PAGES_JA: Record<PageKey, string> = {
     "{checked} 件のしきい値を確認しました。{n} 件の例外を開きました。",
   "p.thresholds.sweep_item": "{programme}：{kind} — {outcome}",
   "p.thresholds.sweep_list": "超過したしきい値",
+  "p.thresholds.sweep_unknown_list": "確認できなかったしきい値",
+  "p.thresholds.sweep_not_computed": "計算できませんでした",
   "p.thresholds.sweep_says":
     "確認すると、超過したしきい値ごとにデリバリー例外が開かれるか、すでに開いている例外に追加されます。一時停止、リセット、停止は行いません。",
   "p.thresholds.sweep": "今すぐしきい値を確認",
@@ -8697,7 +8704,7 @@ export const PAGES_JA: Record<PageKey, string> = {
   "p.frozen.could_not_load": "凍結されたバッファ計画を読み取れませんでした。",
   "p.workingtime.heading": "稼働日と稼働週",
   "p.workingtime.says":
-    "1 日の稼働時間(1 分から 24 時間)と、1 週間の稼働日数(1 から 7)を、この計画用、または組織の既定値として設定します。どちらも新しいレコードとなり、ここでは変更も削除もできないため、先に確認があります。この計画に対する 2 つ目の設定は拒否されます。",
+    "1 日の稼働時間(1 分から 24 時間)と、1 週間の稼働日数(1 から 7)を、この計画用、または組織の既定値として設定します。再度設定すると前の設定を置き換えるため、先に確認があります。この計画独自の設定は、この計画の予定時間と稼働率に使われます。複数の計画にまたがる稼働率には組織の設定が使われます。",
   "p.workingtime.form": "稼働日と稼働週を設定",
   "p.workingtime.f_scope": "対象",
   "p.workingtime.scope_plan": "この計画",
@@ -8707,13 +8714,13 @@ export const PAGES_JA: Record<PageKey, string> = {
   "p.workingtime.f_days": "1 週間の日数",
   "p.workingtime.save": "稼働日を設定",
   "p.workingtime.confirm_plan_one":
-    "この計画の稼働日を {day}、週 {days} 日に設定しますか?設定後は、ここでは変更できません。",
+    "この計画の稼働日を {day}、週 {days} 日に設定しますか?以前の設定があれば置き換えます。",
   "p.workingtime.confirm_plan_other":
-    "この計画の稼働日を {day}、週 {days} 日に設定しますか?設定後は、ここでは変更できません。",
+    "この計画の稼働日を {day}、週 {days} 日に設定しますか?以前の設定があれば置き換えます。",
   "p.workingtime.confirm_default_one":
-    "組織の既定の稼働日を {day}、週 {days} 日に設定しますか?設定後は、ここでは変更できません。",
+    "組織の既定の稼働日を {day}、週 {days} 日に設定しますか?以前の設定があれば置き換えます。",
   "p.workingtime.confirm_default_other":
-    "組織の既定の稼働日を {day}、週 {days} 日に設定しますか?設定後は、ここでは変更できません。",
+    "組織の既定の稼働日を {day}、週 {days} 日に設定しますか?以前の設定があれば置き換えます。",
   "p.workingtime.saved_one": "稼働日を {day}、週 {days} 日に設定しました。",
   "p.workingtime.saved_other": "稼働日を {day}、週 {days} 日に設定しました。",
   "p.workingtime.away_heading": "プロジェクト作業から離れる時間",
@@ -8742,8 +8749,6 @@ export const PAGES_JA: Record<PageKey, string> = {
   "p.workingtime.problem_ends": "最後の日を入力してください。",
   "p.workingtime.problem_order":
     "最後の日を最初の日より前にすることはできません。",
-  "p.workingtime.refused_exists":
-    "この計画にはすでに稼働日が設定されており、ここでは置き換えられません。",
   "p.workingtime.refused_working":
     "サービスがこの稼働日を受け付けませんでした。",
   "p.workingtime.refused_non_working":

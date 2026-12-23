@@ -1052,6 +1052,8 @@ export const PAGES_KO: Record<PageKey, string> = {
     "{join}의 수치를 계산할 수 없어 위의 어떤 수치에도 포함되지 않았습니다.",
   "p.plans.pid.earned_value.rollup_left_out":
     "이 합계에서 일부 통화가 빠진 계획 수: {n}.",
+  "p.plans.pid.earned_value.rollup_not_counted":
+    "한 번의 집계 한도를 넘어 이 합계에 없는 계획 수: {n}.",
   "p.plans.pid.earned_value.budget_lines_in_have_no":
     "{join}의 예산 항목에는 기준선이 없으므로 위의 어떤 수치에도 포함되지 않으며 다른 통화에 합산되지도 않습니다.",
   "p.plans.pid.earned_value.by_story_points_when_finished":
@@ -2937,6 +2939,8 @@ export const PAGES_KO: Record<PageKey, string> = {
   "l.ev_view.nothing_was_planned_to_be": "아직 수행하기로 계획된 것이 없음",
   "l.ev_view.no_cost_has_been_recorded": "아직 기록된 비용이 없음",
   "l.ev_view.the_baseline_plans_no_value": "기준선에 계획된 가치가 없음",
+  "l.ev_view.finish_date_unknown": "작업이 언제 끝났는지에 대한 기록이 없음",
+  "l.ev_view.finished_before_baseline": "기준선이 시작되기 전에 작업이 끝남",
   "l.ev_view.not_available": "사용할 수 없음",
   "l.ev_view.schedule_no_ratio": "일정: 비율 없음, {absentText}.",
   "l.ev_view.ahead_of_schedule": "일정 앞섬",
@@ -4237,6 +4241,8 @@ export const PAGES_KO: Record<PageKey, string> = {
     "임계값 {checked}개를 확인했으며, 예외 {n}개를 열었습니다.",
   "p.thresholds.sweep_item": "{programme}: {kind} — {outcome}",
   "p.thresholds.sweep_list": "초과한 임계값",
+  "p.thresholds.sweep_unknown_list": "확인할 수 없었던 임계값",
+  "p.thresholds.sweep_not_computed": "계산할 수 없음",
   "p.thresholds.sweep_says":
     "확인하면 초과한 임계값마다 달성 예외를 열거나 이미 열린 예외에 추가합니다. 일시 중지, 초기화, 중단은 하지 않습니다.",
   "p.thresholds.sweep": "지금 임계값 확인",
@@ -8573,7 +8579,7 @@ export const PAGES_KO: Record<PageKey, string> = {
   "p.frozen.could_not_load": "고정된 버퍼 계획을 읽지 못했습니다.",
   "p.workingtime.heading": "근무일과 근무 주",
   "p.workingtime.says":
-    "근무일의 길이(1분에서 24시간)와 한 주의 근무 일수(1에서 7)를 이 계획 또는 조직의 기본값으로 설정합니다. 각각 새 기록이 되며 이곳에서 변경하거나 제거할 수 없으므로 먼저 확인을 묻고, 이 계획에 대한 두 번째 설정은 거부됩니다.",
+    "근무일의 길이(1분에서 24시간)와 한 주의 근무 일수(1에서 7)를 이 계획 또는 조직의 기본값으로 설정합니다. 다시 설정하면 이전 설정을 대체하므로 먼저 확인을 묻습니다. 이 계획의 자체 설정은 이 계획의 계획 시간과 가동률에 쓰이며, 여러 계획에 걸친 가동률에는 조직의 설정이 쓰입니다.",
   "p.workingtime.form": "근무일과 근무 주 설정",
   "p.workingtime.f_scope": "대상",
   "p.workingtime.scope_plan": "이 계획",
@@ -8583,13 +8589,13 @@ export const PAGES_KO: Record<PageKey, string> = {
   "p.workingtime.f_days": "주당 일수",
   "p.workingtime.save": "근무일 설정",
   "p.workingtime.confirm_plan_one":
-    "이 계획의 근무일을 {day}, 주 {days}일로 설정하시겠습니까? 이후 이곳에서 변경할 수 없습니다.",
+    "이 계획의 근무일을 {day}, 주 {days}일로 설정하시겠습니까? 이전 설정이 있으면 대체합니다.",
   "p.workingtime.confirm_plan_other":
-    "이 계획의 근무일을 {day}, 주 {days}일로 설정하시겠습니까? 이후 이곳에서 변경할 수 없습니다.",
+    "이 계획의 근무일을 {day}, 주 {days}일로 설정하시겠습니까? 이전 설정이 있으면 대체합니다.",
   "p.workingtime.confirm_default_one":
-    "조직의 기본 근무일을 {day}, 주 {days}일로 설정하시겠습니까? 이후 이곳에서 변경할 수 없습니다.",
+    "조직의 기본 근무일을 {day}, 주 {days}일로 설정하시겠습니까? 이전 설정이 있으면 대체합니다.",
   "p.workingtime.confirm_default_other":
-    "조직의 기본 근무일을 {day}, 주 {days}일로 설정하시겠습니까? 이후 이곳에서 변경할 수 없습니다.",
+    "조직의 기본 근무일을 {day}, 주 {days}일로 설정하시겠습니까? 이전 설정이 있으면 대체합니다.",
   "p.workingtime.saved_one": "근무일을 {day}, 주 {days}일로 설정했습니다.",
   "p.workingtime.saved_other": "근무일을 {day}, 주 {days}일로 설정했습니다.",
   "p.workingtime.away_heading": "프로젝트 업무에서 벗어난 시간",
@@ -8617,8 +8623,6 @@ export const PAGES_KO: Record<PageKey, string> = {
   "p.workingtime.problem_starts": "첫날을 입력하십시오.",
   "p.workingtime.problem_ends": "마지막 날을 입력하십시오.",
   "p.workingtime.problem_order": "마지막 날은 첫날보다 앞설 수 없습니다.",
-  "p.workingtime.refused_exists":
-    "이 계획에는 이미 근무일이 설정되어 있으며 이곳에서 교체할 수 없습니다.",
   "p.workingtime.refused_working":
     "서비스가 이 근무일을 받아들이지 않았습니다.",
   "p.workingtime.refused_non_working":

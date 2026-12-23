@@ -1080,6 +1080,8 @@ export const PAGES_DE: Record<PageKey, string> = {
     "Für {join} konnten keine Zahlen ermittelt werden, daher ist es in keiner der obigen Zahlen enthalten.",
   "p.plans.pid.earned_value.rollup_left_out":
     "Pläne, bei denen eine Währung in diesen Summen fehlt: {n}.",
+  "p.plans.pid.earned_value.rollup_not_counted":
+    "Pläne jenseits der Grenze einer Zusammenfassung, nicht in diesen Summen: {n}.",
   "p.plans.pid.earned_value.budget_lines_in_have_no":
     "Budgetpositionen in {join} haben keinen Basisplan, daher sind sie in keiner der obigen Zahlen enthalten und werden nie zu einer anderen Währung addiert.",
   "p.plans.pid.earned_value.by_story_points_when_finished":
@@ -3052,6 +3054,10 @@ export const PAGES_DE: Record<PageKey, string> = {
   "l.ev_view.no_cost_has_been_recorded": "bisher wurden keine Kosten erfasst",
   "l.ev_view.the_baseline_plans_no_value":
     "der Basisplan sieht keinen Wert vor",
+  "l.ev_view.finish_date_unknown":
+    "kein Eintrag sagt, wann die Arbeit beendet wurde",
+  "l.ev_view.finished_before_baseline":
+    "die Arbeit war vor dem Beginn der Baseline beendet",
   "l.ev_view.not_available": "nicht verfügbar",
   "l.ev_view.schedule_no_ratio": "Termin: kein Verhältnis, {absentText}.",
   "l.ev_view.ahead_of_schedule": "Vor dem Zeitplan",
@@ -4430,6 +4436,9 @@ export const PAGES_DE: Record<PageKey, string> = {
     "{checked} Schwellen geprüft; {n} Ausnahmen geöffnet.",
   "p.thresholds.sweep_item": "{programme} — {kind}: {outcome}",
   "p.thresholds.sweep_list": "Überschrittene Schwellen",
+  "p.thresholds.sweep_unknown_list":
+    "Schwellen, die nicht geprüft werden konnten",
+  "p.thresholds.sweep_not_computed": "konnte nicht berechnet werden",
   "p.thresholds.sweep_says":
     "Die Prüfung öffnet für jede überschrittene Schwelle eine Lieferausnahme oder ergänzt die bereits offene; sie pausiert, setzt nicht zurück und stoppt nichts.",
   "p.thresholds.sweep": "Schwellen jetzt prüfen",
@@ -9044,7 +9053,7 @@ export const PAGES_DE: Record<PageKey, string> = {
     "Der eingefrorene Pufferplan konnte nicht gelesen werden.",
   "p.workingtime.heading": "Arbeitstag und Arbeitswoche",
   "p.workingtime.says":
-    "Wie lang ein Arbeitstag ist (1 Minute bis 24 Stunden) und an wie vielen Tagen pro Woche gearbeitet wird (1 bis 7), für diesen Plan oder als Standard der Organisation. Jeder Eintrag ist neu und lässt sich hier nicht ändern oder entfernen, daher wird zuerst gefragt; ein zweiter für diesen Plan wird abgelehnt.",
+    "Wie lang ein Arbeitstag ist (1 Minute bis 24 Stunden) und an wie vielen Tagen pro Woche gearbeitet wird (1 bis 7), für diesen Plan oder als Standard der Organisation. Erneutes Festlegen ersetzt den vorherigen Eintrag, daher wird zuerst gefragt. Der eigene Arbeitstag dieses Plans gilt für seine geplanten Stunden und seine Auslastung; die Auslastung über mehrere Pläne nutzt den der Organisation.",
   "p.workingtime.form": "Arbeitstag und Arbeitswoche festlegen",
   "p.workingtime.f_scope": "Für",
   "p.workingtime.scope_plan": "Diesen Plan",
@@ -9054,13 +9063,13 @@ export const PAGES_DE: Record<PageKey, string> = {
   "p.workingtime.f_days": "Tage pro Woche",
   "p.workingtime.save": "Arbeitstag festlegen",
   "p.workingtime.confirm_plan_one":
-    "Den Arbeitstag dieses Plans auf {day} festlegen, {days} Tag pro Woche? Danach lässt er sich hier nicht ändern.",
+    "Den Arbeitstag dieses Plans auf {day} festlegen, {days} Tag pro Woche? Er ersetzt den zuvor festgelegten, falls es einen gibt.",
   "p.workingtime.confirm_plan_other":
-    "Den Arbeitstag dieses Plans auf {day} festlegen, {days} Tage pro Woche? Danach lässt er sich hier nicht ändern.",
+    "Den Arbeitstag dieses Plans auf {day} festlegen, {days} Tage pro Woche? Er ersetzt den zuvor festgelegten, falls es einen gibt.",
   "p.workingtime.confirm_default_one":
-    "Den Standard-Arbeitstag der Organisation auf {day} festlegen, {days} Tag pro Woche? Danach lässt er sich hier nicht ändern.",
+    "Den Standard-Arbeitstag der Organisation auf {day} festlegen, {days} Tag pro Woche? Er ersetzt den zuvor festgelegten, falls es einen gibt.",
   "p.workingtime.confirm_default_other":
-    "Den Standard-Arbeitstag der Organisation auf {day} festlegen, {days} Tage pro Woche? Danach lässt er sich hier nicht ändern.",
+    "Den Standard-Arbeitstag der Organisation auf {day} festlegen, {days} Tage pro Woche? Er ersetzt den zuvor festgelegten, falls es einen gibt.",
   "p.workingtime.saved_one":
     "Arbeitstag von {day} festgelegt, {days} Tag pro Woche.",
   "p.workingtime.saved_other":
@@ -9092,8 +9101,6 @@ export const PAGES_DE: Record<PageKey, string> = {
   "p.workingtime.problem_ends": "Geben Sie den letzten Tag an.",
   "p.workingtime.problem_order":
     "Der letzte Tag darf nicht vor dem ersten liegen.",
-  "p.workingtime.refused_exists":
-    "Für diesen Plan ist bereits ein Arbeitstag festgelegt, und er lässt sich hier nicht ersetzen.",
   "p.workingtime.refused_working":
     "Der Dienst hat diesen Arbeitstag nicht angenommen.",
   "p.workingtime.refused_non_working":

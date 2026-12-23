@@ -1074,6 +1074,8 @@ export const PAGES_ID: Record<PageKey, string> = {
     "Angka untuk {join} tidak dapat dihitung, sehingga tidak termasuk dalam angka di atas.",
   "p.plans.pid.earned_value.rollup_left_out":
     "Rencana dengan mata uang yang tidak masuk total ini: {n}.",
+  "p.plans.pid.earned_value.rollup_not_counted":
+    "Rencana yang melewati batas satu rekapitulasi, tidak termasuk dalam total ini: {n}.",
   "p.plans.pid.earned_value.budget_lines_in_have_no":
     "Baris anggaran dalam {join} tidak punya baseline, sehingga tidak termasuk dalam angka di atas dan tidak pernah dijumlahkan ke mata uang lain.",
   "p.plans.pid.earned_value.by_story_points_when_finished":
@@ -3012,6 +3014,9 @@ export const PAGES_ID: Record<PageKey, string> = {
   "l.ev_view.no_cost_has_been_recorded": "belum ada biaya yang tercatat",
   "l.ev_view.the_baseline_plans_no_value":
     "baseline tidak merencanakan nilai apa pun",
+  "l.ev_view.finish_date_unknown": "tidak ada catatan kapan pekerjaan selesai",
+  "l.ev_view.finished_before_baseline":
+    "pekerjaan selesai sebelum garis dasar dimulai",
   "l.ev_view.not_available": "tidak tersedia",
   "l.ev_view.schedule_no_ratio": "Jadwal: tanpa rasio, {absentText}.",
   "l.ev_view.ahead_of_schedule": "Lebih cepat dari jadwal",
@@ -4346,6 +4351,8 @@ export const PAGES_ID: Record<PageKey, string> = {
     "{checked} ambang batas diperiksa; {n} pengecualian dibuka.",
   "p.thresholds.sweep_item": "{programme}: {kind} — {outcome}",
   "p.thresholds.sweep_list": "Ambang batas yang terlampaui",
+  "p.thresholds.sweep_unknown_list": "Ambang yang tidak dapat diperiksa",
+  "p.thresholds.sweep_not_computed": "tidak dapat dihitung",
   "p.thresholds.sweep_says":
     "Pemeriksaan membuka pengecualian pelaksanaan untuk setiap ambang batas yang terlampaui, atau menambah yang sudah terbuka; ini tidak menjeda, mengatur ulang, atau menghentikan apa pun.",
   "p.thresholds.sweep": "Periksa ambang batas sekarang",
@@ -8874,7 +8881,7 @@ export const PAGES_ID: Record<PageKey, string> = {
     "Rencana penyangga yang dibekukan tidak dapat dibaca.",
   "p.workingtime.heading": "Hari dan minggu kerja",
   "p.workingtime.says":
-    "Berapa lama satu hari kerja (1 menit sampai 24 jam) dan berapa hari seminggu yang dikerjakan (1 sampai 7), untuk rencana ini atau sebagai bawaan organisasi. Masing-masing adalah catatan baru yang tidak dapat diubah atau dihapus di sini, jadi Anda ditanya dahulu; yang kedua untuk rencana ini ditolak.",
+    "Berapa lama satu hari kerja (1 menit sampai 24 jam) dan berapa hari seminggu yang dikerjakan (1 sampai 7), untuk rencana ini atau sebagai bawaan organisasi. Menetapkannya lagi menggantikan yang sebelumnya, jadi Anda ditanya dahulu. Milik rencana ini dipakai untuk jam terencana dan utilisasinya; utilisasi lintas rencana memakai milik organisasi.",
   "p.workingtime.form": "Tetapkan hari dan minggu kerja",
   "p.workingtime.f_scope": "Untuk",
   "p.workingtime.scope_plan": "Rencana ini",
@@ -8884,13 +8891,13 @@ export const PAGES_ID: Record<PageKey, string> = {
   "p.workingtime.f_days": "Hari dalam seminggu",
   "p.workingtime.save": "Tetapkan hari kerja",
   "p.workingtime.confirm_plan_one":
-    "Tetapkan hari kerja rencana ini menjadi {day}, {days} hari seminggu? Tidak dapat diubah di sini sesudahnya.",
+    "Tetapkan hari kerja rencana ini menjadi {day}, {days} hari seminggu? Ini menggantikan yang ditetapkan sebelumnya, jika ada.",
   "p.workingtime.confirm_plan_other":
-    "Tetapkan hari kerja rencana ini menjadi {day}, {days} hari seminggu? Tidak dapat diubah di sini sesudahnya.",
+    "Tetapkan hari kerja rencana ini menjadi {day}, {days} hari seminggu? Ini menggantikan yang ditetapkan sebelumnya, jika ada.",
   "p.workingtime.confirm_default_one":
-    "Tetapkan hari kerja bawaan organisasi menjadi {day}, {days} hari seminggu? Tidak dapat diubah di sini sesudahnya.",
+    "Tetapkan hari kerja bawaan organisasi menjadi {day}, {days} hari seminggu? Ini menggantikan yang ditetapkan sebelumnya, jika ada.",
   "p.workingtime.confirm_default_other":
-    "Tetapkan hari kerja bawaan organisasi menjadi {day}, {days} hari seminggu? Tidak dapat diubah di sini sesudahnya.",
+    "Tetapkan hari kerja bawaan organisasi menjadi {day}, {days} hari seminggu? Ini menggantikan yang ditetapkan sebelumnya, jika ada.",
   "p.workingtime.saved_one":
     "Hari kerja ditetapkan menjadi {day}, {days} hari seminggu.",
   "p.workingtime.saved_other":
@@ -8924,8 +8931,6 @@ export const PAGES_ID: Record<PageKey, string> = {
   "p.workingtime.problem_ends": "Berikan hari terakhir.",
   "p.workingtime.problem_order":
     "Hari terakhir tidak boleh sebelum hari pertama.",
-  "p.workingtime.refused_exists":
-    "Rencana ini sudah memiliki hari kerja yang ditetapkan, dan tidak dapat diganti di sini.",
   "p.workingtime.refused_working": "Layanan tidak mau menerima hari kerja ini.",
   "p.workingtime.refused_non_working":
     "Layanan tidak mau menerima waktu di luar ini.",

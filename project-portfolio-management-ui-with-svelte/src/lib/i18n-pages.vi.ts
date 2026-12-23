@@ -1082,6 +1082,8 @@ export const PAGES_VI: Record<PageKey, string> = {
     "Không tính được số liệu cho {join}, nên loại tiền này không thuộc số liệu nào ở trên.",
   "p.plans.pid.earned_value.rollup_left_out":
     "Số kế hoạch có một loại tiền không được tính vào các tổng này: {n}.",
+  "p.plans.pid.earned_value.rollup_not_counted":
+    "Số kế hoạch vượt giới hạn của một lần tổng hợp, không có trong các tổng này: {n}.",
   "p.plans.pid.earned_value.budget_lines_in_have_no":
     "Các dòng ngân sách bằng {join} không có đường cơ sở, nên chúng không thuộc số liệu nào ở trên và không bao giờ được cộng vào loại tiền tệ khác.",
   "p.plans.pid.earned_value.by_story_points_when_finished":
@@ -3015,6 +3017,10 @@ export const PAGES_VI: Record<PageKey, string> = {
   "l.ev_view.no_cost_has_been_recorded": "chưa ghi nhận chi phí nào",
   "l.ev_view.the_baseline_plans_no_value":
     "đường cơ sở không lên kế hoạch giá trị nào",
+  "l.ev_view.finish_date_unknown":
+    "không có bản ghi nào cho biết công việc hoàn thành khi nào",
+  "l.ev_view.finished_before_baseline":
+    "công việc đã hoàn thành trước khi đường cơ sở bắt đầu",
   "l.ev_view.not_available": "không có",
   "l.ev_view.schedule_no_ratio": "Lịch trình: không có tỷ lệ, {absentText}.",
   "l.ev_view.ahead_of_schedule": "Vượt tiến độ",
@@ -4331,6 +4337,8 @@ export const PAGES_VI: Record<PageKey, string> = {
     "Đã kiểm tra {checked} ngưỡng; mở {n} ngoại lệ.",
   "p.thresholds.sweep_item": "{programme}: {kind} — {outcome}",
   "p.thresholds.sweep_list": "Các ngưỡng bị vượt",
+  "p.thresholds.sweep_unknown_list": "Các ngưỡng không thể kiểm tra",
+  "p.thresholds.sweep_not_computed": "không thể tính được",
   "p.thresholds.sweep_says":
     "Việc kiểm tra mở một ngoại lệ triển khai cho mỗi ngưỡng bị vượt, hoặc bổ sung vào ngoại lệ đang mở; nó không tạm dừng, đặt lại hay dừng gì cả.",
   "p.thresholds.sweep": "Kiểm tra các ngưỡng ngay",
@@ -8784,7 +8792,7 @@ export const PAGES_VI: Record<PageKey, string> = {
   "p.frozen.could_not_load": "Không thể đọc kế hoạch vùng đệm đã đóng băng.",
   "p.workingtime.heading": "Ngày và tuần làm việc",
   "p.workingtime.says":
-    "Một ngày làm việc dài bao lâu (từ 1 phút đến 24 giờ) và một tuần làm việc bao nhiêu ngày (1 đến 7), cho kế hoạch này hoặc làm mặc định của tổ chức. Mỗi thiết lập là một bản ghi mới không thể thay đổi hay gỡ bỏ tại đây, nên bạn sẽ được hỏi trước; thiết lập thứ hai cho kế hoạch này bị từ chối.",
+    "Một ngày làm việc dài bao lâu (từ 1 phút đến 24 giờ) và một tuần làm việc bao nhiêu ngày (1 đến 7), cho kế hoạch này hoặc làm mặc định của tổ chức. Đặt lại sẽ thay thế thiết lập trước đó, nên bạn sẽ được hỏi trước. Thiết lập riêng của kế hoạch này được dùng cho số giờ dự kiến và mức sử dụng của nó; mức sử dụng trên nhiều kế hoạch dùng thiết lập của tổ chức.",
   "p.workingtime.form": "Đặt ngày và tuần làm việc",
   "p.workingtime.f_scope": "Cho",
   "p.workingtime.scope_plan": "Kế hoạch này",
@@ -8794,13 +8802,13 @@ export const PAGES_VI: Record<PageKey, string> = {
   "p.workingtime.f_days": "Số ngày trong một tuần",
   "p.workingtime.save": "Đặt ngày làm việc",
   "p.workingtime.confirm_plan_one":
-    "Đặt ngày làm việc của kế hoạch này là {day}, {days} ngày một tuần? Sau đó không thể thay đổi tại đây.",
+    "Đặt ngày làm việc của kế hoạch này là {day}, {days} ngày một tuần? Thiết lập này thay thế thiết lập trước đó, nếu có.",
   "p.workingtime.confirm_plan_other":
-    "Đặt ngày làm việc của kế hoạch này là {day}, {days} ngày một tuần? Sau đó không thể thay đổi tại đây.",
+    "Đặt ngày làm việc của kế hoạch này là {day}, {days} ngày một tuần? Thiết lập này thay thế thiết lập trước đó, nếu có.",
   "p.workingtime.confirm_default_one":
-    "Đặt ngày làm việc mặc định của tổ chức là {day}, {days} ngày một tuần? Sau đó không thể thay đổi tại đây.",
+    "Đặt ngày làm việc mặc định của tổ chức là {day}, {days} ngày một tuần? Thiết lập này thay thế thiết lập trước đó, nếu có.",
   "p.workingtime.confirm_default_other":
-    "Đặt ngày làm việc mặc định của tổ chức là {day}, {days} ngày một tuần? Sau đó không thể thay đổi tại đây.",
+    "Đặt ngày làm việc mặc định của tổ chức là {day}, {days} ngày một tuần? Thiết lập này thay thế thiết lập trước đó, nếu có.",
   "p.workingtime.saved_one":
     "Đã đặt ngày làm việc {day}, {days} ngày một tuần.",
   "p.workingtime.saved_other":
@@ -8831,8 +8839,6 @@ export const PAGES_VI: Record<PageKey, string> = {
   "p.workingtime.problem_starts": "Hãy nhập ngày đầu.",
   "p.workingtime.problem_ends": "Hãy nhập ngày cuối.",
   "p.workingtime.problem_order": "Ngày cuối không thể trước ngày đầu.",
-  "p.workingtime.refused_exists":
-    "Kế hoạch này đã đặt ngày làm việc, và không thể thay thế tại đây.",
   "p.workingtime.refused_working": "Dịch vụ không nhận ngày làm việc này.",
   "p.workingtime.refused_non_working":
     "Dịch vụ không nhận thời gian vắng mặt này.",

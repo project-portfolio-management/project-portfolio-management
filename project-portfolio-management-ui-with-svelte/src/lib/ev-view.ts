@@ -34,6 +34,10 @@ export function absentText(r: EvRatio): string {
       return t("l.ev_view.no_cost_has_been_recorded");
     case "no_planned_value":
       return t("l.ev_view.the_baseline_plans_no_value");
+    case "finish_date_unknown":
+      return t("l.ev_view.finish_date_unknown");
+    case "finished_before_baseline":
+      return t("l.ev_view.finished_before_baseline");
     default:
       return t("l.ev_view.not_available");
   }

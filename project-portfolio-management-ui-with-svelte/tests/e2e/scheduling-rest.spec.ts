@@ -1155,9 +1155,15 @@ test("a refused estimate is the catalogue's sentence", async ({ page }) => {
 test("the working day and time away are checked first and asked first", async ({
   page,
 }) => {
-  const sent = await stub(page, { "POST /api/working-time": 409 });
+  const sent = await stub(page, { "POST /api/working-time": 422 });
   await open(page, "calendar");
   const w = page.getByTestId("working-time");
+  // A working day set again replaces the last one, and a plan's own is read (AU-169).
+  await expect(w).toContainText("Setting it again replaces the one before it");
+  await expect(w).toContainText(
+    "This plan's own is used for its planned hours and its utilization",
+  );
+  await expect(w).not.toContainText("a second one for this plan is refused");
   const day = w.getByRole("form", { name: "Set the working day and week" });
   await day.getByLabel("Hours in a day").fill("25");
   await day.getByLabel("Days in a week").fill("8");
@@ -1169,14 +1175,14 @@ test("the working day and time away are checked first and asked first", async ({
   await day.getByLabel("Days in a week").fill("5");
   await day.getByRole("button", { name: "Set the working day" }).click();
   await expect(page.getByRole("alertdialog")).toContainText(
-    "Set this plan's working day to 7 hrs 30 mins, 5 days a week?",
+    "Set this plan's working day to 7 hrs 30 mins, 5 days a week? It replaces the one set before, if there is one.",
   );
   await answer(page, false);
   expect(writes(sent)).toEqual([]);
   await day.getByRole("button", { name: "Set the working day" }).click();
   await answer(page, true);
   await expect(w.getByRole("alert")).toHaveText(
-    "This plan already has a working day set, and it cannot be replaced here.",
+    "The service would not take this working day.",
   );
   await day.getByLabel("The organization's default").check();
   await day.getByRole("button", { name: "Set the working day" }).click();

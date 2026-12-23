@@ -1078,6 +1078,8 @@ export const PAGES_CY: Record<PageKey, string> = {
     "Ni ellid cyfrifo ffigurau ar gyfer {join}, felly nid yw’n rhan o unrhyw ffigur uchod.",
   "p.plans.pid.earned_value.rollup_left_out":
     "Cynlluniau ag arian cyfred wedi’i adael allan o’r cyfansymiau hyn: {n}.",
+  "p.plans.pid.earned_value.rollup_not_counted":
+    "Cynlluniau y tu hwnt i derfyn un crynhoad, nad ydynt yn y cyfansymiau hyn: {n}.",
   "p.plans.pid.earned_value.budget_lines_in_have_no":
     "Nid oes llinell sylfaen gan linellau cyllideb yn {join}, felly nid ydynt yn rhan o unrhyw ffigur uchod ac ni chânt byth eu hadio at arian cyfred arall.",
   "p.plans.pid.earned_value.by_story_points_when_finished":
@@ -3025,6 +3027,10 @@ export const PAGES_CY: Record<PageKey, string> = {
   "l.ev_view.no_cost_has_been_recorded": "nid oes cost wedi'i chofnodi eto",
   "l.ev_view.the_baseline_plans_no_value":
     "nid yw'r llinell sylfaen yn cynllunio unrhyw werth",
+  "l.ev_view.finish_date_unknown":
+    "nid oes cofnod yn dweud pryd y gorffennwyd y gwaith",
+  "l.ev_view.finished_before_baseline":
+    "gorffennwyd y gwaith cyn i'r llinell sylfaen ddechrau",
   "l.ev_view.not_available": "ddim ar gael",
   "l.ev_view.schedule_no_ratio": "Amserlen: dim cymhareb, {absentText}.",
   "l.ev_view.ahead_of_schedule": "Ar y blaen i'r amserlen",
@@ -4357,6 +4363,8 @@ export const PAGES_CY: Record<PageKey, string> = {
     "Gwiriwyd {checked} trothwy; agorwyd {n} o eithriadau.",
   "p.thresholds.sweep_item": "{programme} — {kind}: {outcome}",
   "p.thresholds.sweep_list": "Trothwyon a groeswyd",
+  "p.thresholds.sweep_unknown_list": "Trothwyon na ellid eu gwirio",
+  "p.thresholds.sweep_not_computed": "ni ellid ei gyfrifo",
   "p.thresholds.sweep_says":
     "Mae gwirio'n agor eithriad cyflawni ar gyfer pob trothwy a groeswyd, neu'n ychwanegu at yr un sydd eisoes ar agor; nid yw'n oedi, ailosod nac atal dim.",
   "p.thresholds.sweep": "Gwirio'r trothwyon nawr",
@@ -8866,7 +8874,7 @@ export const PAGES_CY: Record<PageKey, string> = {
   "p.frozen.could_not_load": "Methu darllen y cynllun byffer wedi'i rewi.",
   "p.workingtime.heading": "Y diwrnod a'r wythnos waith",
   "p.workingtime.says":
-    "Pa mor hir yw diwrnod gwaith (1 munud i 24 awr) a faint o ddiwrnodau'r wythnos a weithir (1 i 7), ar gyfer y cynllun hwn neu fel rhagosodiad y sefydliad. Mae pob un yn gofnod newydd na ellir ei newid na'i ddileu yma, felly gofynnir i chi yn gyntaf; gwrthodir ail un ar gyfer y cynllun hwn.",
+    "Pa mor hir yw diwrnod gwaith (1 munud i 24 awr) a faint o ddiwrnodau'r wythnos a weithir (1 i 7), ar gyfer y cynllun hwn neu fel rhagosodiad y sefydliad. Mae ei osod eto yn disodli'r un o'i flaen, felly gofynnir i chi yn gyntaf. Defnyddir un y cynllun hwn ei hun ar gyfer ei oriau cynlluniedig a'i ddefnydd; mae defnydd ar draws cynlluniau'n defnyddio un y sefydliad.",
   "p.workingtime.form": "Gosod y diwrnod a'r wythnos waith",
   "p.workingtime.f_scope": "Ar gyfer",
   "p.workingtime.scope_plan": "Y cynllun hwn",
@@ -8876,13 +8884,13 @@ export const PAGES_CY: Record<PageKey, string> = {
   "p.workingtime.f_days": "Diwrnodau mewn wythnos",
   "p.workingtime.save": "Gosod y diwrnod gwaith",
   "p.workingtime.confirm_plan_one":
-    "Gosod diwrnod gwaith y cynllun hwn i {day}, {days} diwrnod yr wythnos? Ni ellir ei newid yma wedyn.",
+    "Gosod diwrnod gwaith y cynllun hwn i {day}, {days} diwrnod yr wythnos? Mae'n disodli'r un a osodwyd o'r blaen, os oes un.",
   "p.workingtime.confirm_plan_other":
-    "Gosod diwrnod gwaith y cynllun hwn i {day}, {days} diwrnod yr wythnos? Ni ellir ei newid yma wedyn.",
+    "Gosod diwrnod gwaith y cynllun hwn i {day}, {days} diwrnod yr wythnos? Mae'n disodli'r un a osodwyd o'r blaen, os oes un.",
   "p.workingtime.confirm_default_one":
-    "Gosod diwrnod gwaith rhagosodedig y sefydliad i {day}, {days} diwrnod yr wythnos? Ni ellir ei newid yma wedyn.",
+    "Gosod diwrnod gwaith rhagosodedig y sefydliad i {day}, {days} diwrnod yr wythnos? Mae'n disodli'r un a osodwyd o'r blaen, os oes un.",
   "p.workingtime.confirm_default_other":
-    "Gosod diwrnod gwaith rhagosodedig y sefydliad i {day}, {days} diwrnod yr wythnos? Ni ellir ei newid yma wedyn.",
+    "Gosod diwrnod gwaith rhagosodedig y sefydliad i {day}, {days} diwrnod yr wythnos? Mae'n disodli'r un a osodwyd o'r blaen, os oes un.",
   "p.workingtime.saved_one":
     "Gosodwyd diwrnod gwaith o {day}, {days} diwrnod yr wythnos.",
   "p.workingtime.saved_other":
@@ -8913,8 +8921,6 @@ export const PAGES_CY: Record<PageKey, string> = {
   "p.workingtime.problem_starts": "Rhowch y diwrnod cyntaf.",
   "p.workingtime.problem_ends": "Rhowch y diwrnod olaf.",
   "p.workingtime.problem_order": "Ni all y diwrnod olaf ddod cyn y cyntaf.",
-  "p.workingtime.refused_exists":
-    "Mae diwrnod gwaith wedi'i osod eisoes ar gyfer y cynllun hwn, ac ni ellir ei ddisodli yma.",
   "p.workingtime.refused_working":
     "Ni fyddai'r gwasanaeth yn derbyn y diwrnod gwaith hwn.",
   "p.workingtime.refused_non_working":

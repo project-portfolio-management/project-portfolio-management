@@ -70,6 +70,26 @@ describe("the director pack view", () => {
     );
   });
 
+  it("says a programme has more plans than its totals count (AU-171)", () => {
+    const body = structuredClone(BODY) as unknown as {
+      earned_value: { programmes: Record<string, unknown>[] };
+    };
+    body.earned_value.programmes = [
+      { name: "Vast", truncated: true, plans_not_counted: 12 },
+      { name: "Whole", truncated: false, plans_not_counted: 0 },
+    ];
+    const text = flat(
+      buildPackView(
+        body as never,
+        deps(PAGES_EN as unknown as Record<string, string>, "en-GB", new Set()),
+      ),
+    );
+    expect(text).toContain(
+      "Vast: Plans past the limit of one roll-up, not in these totals: 12.",
+    );
+    expect(text).not.toContain("Whole: Plans past");
+  });
+
   it("says a programme's forecast leaves a plan out", () => {
     const body = structuredClone(BODY) as unknown as {
       funding: { programmes: Record<string, unknown>[] };

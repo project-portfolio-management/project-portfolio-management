@@ -43,6 +43,12 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
   connection on the merge page shows a message.
 - Not done: leaving a document's page with unsaved text is not guarded. The new question is machine-written in the other languages and not reviewed.
 
+### Fixed — links to plans from objectives and technology (AU-182, 2026-12-22)
+
+- The plans under an objective, and those with the most dependents on the technology page, linked to a path made from the plan's kind
+  (`/projects/…`), which is no page. They open the plan now. A test refuses such a path anywhere.
+- The test reads the first part of each path only.
+
 ## [0.3.1] - 2026-12-20
 
 ### Changed — release metadata and dependency pins (2026-12-20)

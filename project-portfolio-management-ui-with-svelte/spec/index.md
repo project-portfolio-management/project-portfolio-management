@@ -3829,3 +3829,8 @@ A page shows, and acts on, what the reader is looking at.
 
 Tests: `tests/e2e/{reviews,me-timesheet,documents,onboarding,plan-change-requests,smoke}.spec.ts` (`holdFirst` in
 `fixtures.ts` holds an answer back), `tests/unit/document-view.test.ts`.
+## A plan's address (AU-182)
+
+A plan is at `/plans/{pid}`, whatever its kind; there is no route per kind. Every path handed to `localeHref` or `goto`
+starts with a route written out in full, never with a computed part. `tests/unit/in-app-links.test.ts` reads every source file and refuses a
+first part that is computed or is no route. It does not check the rest of the path, nor a path built elsewhere and passed in.

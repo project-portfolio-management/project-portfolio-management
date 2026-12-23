@@ -77,7 +77,7 @@
           <ul class="small">
             {#each alignment.items as item (item.pid)}
               <li>
-                <a href={localeHref(`/${item.kind.toLowerCase()}s/${item.pid}/governance`)}>{item.name}</a>
+                <a href={localeHref(`/plans/${item.pid}/governance`)}>{item.name}</a>
                 (w{item.weight})
               </li>
             {/each}

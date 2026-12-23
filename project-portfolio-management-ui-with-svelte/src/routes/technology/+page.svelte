@@ -78,7 +78,7 @@
 
 {#snippet fanItemCell({ row, formatted }: DataGridCellContext)}
   {@const f = rowOf<Fan>(row)}
-  <a href={localeHref(`/${f.item.kind.toLowerCase()}s/${f.item.pid}`)}>{formatted}</a>
+  <a href={localeHref(`/plans/${f.item.pid}`)}>{formatted}</a>
 {/snippet}
 
 

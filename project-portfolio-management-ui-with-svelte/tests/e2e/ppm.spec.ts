@@ -984,9 +984,12 @@ test("technology area renders the radar rings and dependency lens", async ({
   await stubPpm(page);
   await page.goto("/technology");
   await expect(page.getByTestId("radar-adopt").getByText("rust")).toBeVisible();
+  // AU-182: every plan is under /plans; a path made from its kind led nowhere.
   await expect(
-    page.getByTestId("tech-fan-out").getByText("Platform rebuild"),
-  ).toBeVisible();
+    page
+      .getByTestId("tech-fan-out")
+      .getByRole("link", { name: /Platform rebuild/ }),
+  ).toHaveAttribute("href", /^\/[a-z]{2}-\d{3}\/plans\/w-1$/);
   await expect(
     page.getByTestId("tech-red-edges").getByText("Portal"),
   ).toBeVisible();
@@ -1165,4 +1168,33 @@ test("delivery calendar lists milestones with kinds", async ({ page }) => {
   await expect(
     page.getByTestId("milestone-list").getByText(/demo: Sprint demo/),
   ).toBeVisible();
+});
+
+// AU-182: the plans that serve an objective linked to a path made from their kind, which is no page.
+test("a plan that serves an objective opens its governance page", async ({
+  page,
+}) => {
+  await page.route("**/api/objectives", (r) =>
+    r.fulfill({
+      json: [{ pid: "o-1", title: "Grow", period: null, plan_pid: null }],
+    }),
+  );
+  await page.route("**/api/objectives/o-1/alignment", (r) =>
+    r.fulfill({
+      json: {
+        objective_pid: "o-1",
+        title: "Grow",
+        period: null,
+        items: [{ pid: "w-1", kind: "Project", name: "Portal", weight: 3 }],
+        weight_by_collection: { Project: 3 },
+        total_weight: 3,
+      },
+    }),
+  );
+  await page.goto("/en-001/objectives");
+  await page.getByRole("button", { name: "Alignment" }).click();
+  await expect(page.getByRole("link", { name: "Portal" })).toHaveAttribute(
+    "href",
+    "/en-001/plans/w-1/governance",
+  );
 });

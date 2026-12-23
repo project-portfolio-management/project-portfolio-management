@@ -1,7 +1,6 @@
 // MA-1.3: the active plans, with a search box (`GET /api/plans`, `GET /api/plans/search?q=`), and the way to a new plan and
 // to sign out.
 
-import AuthenticationServices
 import LilyUI
 import PortfolioAPI
 import SwiftUI
@@ -12,15 +11,17 @@ enum Route: Hashable {
 
 struct PlansScreen: View {
     let app: AppModel
+    /// Signs out. It ends in a browser, opened after this screen has gone, so the root does it.
+    let signOut: () -> Void
     @State private var model: PlansViewModel
     @State private var path: [Route] = []
     @State private var creating = false
     /// A plan just created, opened once the sheet has gone (a push during the sheet's dismissal can be lost).
     @State private var created: PlanRef?
-    @Environment(\.webAuthenticationSession) private var webAuthenticationSession
 
-    init(app: AppModel) {
+    init(app: AppModel, signOut: @escaping () -> Void) {
         self.app = app
+        self.signOut = signOut
         _model = State(initialValue: PlansViewModel(app: app))
     }
 
@@ -67,16 +68,8 @@ struct PlansScreen: View {
                 ToolbarItem(placement: .cancellationAction) {
                     Menu {
                         Button(Copy.plansServer.text) { app.changeServer() }
-                        Button(Copy.plansSignOut.text) {
-                            Task {
-                                await app.signOut { url in
-                                    guard let scheme = app.settings?.oidc?.callbackScheme else { return }
-                                    _ = try? await webAuthenticationSession.authenticate(
-                                        using: url, callbackURLScheme: scheme, preferredBrowserSession: .ephemeral)
-                                }
-                            }
-                        }
-                        .accessibilityIdentifier("sign-out")
+                        Button(Copy.plansSignOut.text, action: signOut)
+                            .accessibilityIdentifier("sign-out")
                     } label: {
                         Label { Text(verbatim: Copy.plansAccount.text) } icon: { Image(systemName: "person.crop.circle") }
                     }

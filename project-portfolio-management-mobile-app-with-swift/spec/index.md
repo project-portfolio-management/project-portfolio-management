@@ -46,9 +46,12 @@ the environment Xcode or `xcodebuild` was started from.
   signs in again once the access token is within 60 seconds of expiry.
 - The issuer is compared with the discovery document's `issuer` as exact strings (a trailing slash makes them differ).
   The document's `code_challenge_methods_supported`, when present, must include `S256`.
-- Sign-out forgets the tokens first, then opens the provider's `end_session_endpoint` in the same kind of browser session
+- Sign-out forgets the tokens and shows the sign-in screen, both at once: neither waits for the network. Then it asks for the
+  provider's configuration when it has not been read yet, and opens the `end_session_endpoint` over the sign-in screen
+  (`RootView` opens it, as the plans have gone) in the same kind of browser session
   with `client_id`, `id_token_hint` and `post_logout_redirect_uri` (the redirect URI). A provider that does not accept that
-  redirect leaves the sheet open for the person to close; the tokens are already gone.
+  redirect leaves the sheet open for the person to close; the tokens are already gone. A person who signs in again or goes to
+  the server screen before the provider answers is not interrupted: the page is then not opened (AU-148).
 - Sign-out, saving another server and starting another sign-in supersede pending browser and token requests.
   Only the current session may store or clear credentials or change the sign-in screen. A late refresh or
   authorization response must leave the same account selected after relaunch. Credential changes and server changes

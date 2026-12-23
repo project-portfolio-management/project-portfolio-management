@@ -40,6 +40,8 @@ public enum APIError: Error, Sendable, Hashable {
     case validation([Problem])
     /// No network, a timeout, or a `5xx`.
     case unreachable(Unreachable)
+    /// The caller gave up the request (the search text changed, the screen went): there is nothing to say (AU-148).
+    case cancelled
     /// `400`, another status the first slice does not expect, or a success whose body is not the shape the app reads.
     case unexpected(status: Int, detail: String?)
 }
@@ -126,6 +128,7 @@ extension APIError {
 
     /// The error for a transport failure (no answer at all).
     public static func from(transportError error: any Error) -> APIError {
+        if error is CancellationError || (error as? URLError)?.code == .cancelled { return .cancelled }
         if let urlError = error as? URLError, urlError.code == .timedOut { return .unreachable(.timeout) }
         return .unreachable(.offline)
     }

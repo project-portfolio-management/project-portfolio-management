@@ -71,7 +71,8 @@ Android. It never shows a password field of its own, and never uses an embedded 
   neither case is the request sent, with or without a token (AU-26, 2026-12-04). With no refresh token the provider is
   not asked, so its being unreachable changes nothing. The "session ended" notice is dropped when the server settings
   change, and never replaces the outcome of a sign-in or sign-out made as the refresh is refused (AU-54, 2026-12-05).
-- Sign out forgets the tokens, and calls the provider's `end_session_endpoint` when it has one.
+- Sign out forgets the tokens and leaves the signed-in screens at once, without waiting for the network, and then calls the provider's
+  `end_session_endpoint` when it has one (AU-148).
 - A service whose enforcement is off (a development profile) needs no token. The app offers **Continue without signing
   in** only when the server address is a loopback address (`localhost`, `127.0.0.1`, `[::1]`) or, on Android
   only, the emulator's host (`10.0.2.2`; on an iPhone that is an ordinary private address).
@@ -91,6 +92,9 @@ HTTPS is required for the service and the issuer, except for those same developm
 | `422` on a move (a WIP limit or a workflow refusal) | Shows the service's reason in a `LilyAlert` |
 | any other answer (`400`, another `4xx`, a success the app cannot read) | Says it got an answer it did not expect, with the status code |
 | no network, timeout, `5xx` | Says the service could not be reached, with a way to try again; never shows a stack trace |
+
+A request the app gives up itself (the search text changed, the screen was left) is not one of these answers: a load given up changes
+nothing on the screen (AU-148).
 
 A failed move leaves the task in the status it had. Whatever is refused, the message is brought into view: it is above what was
 pressed, so on a long form or list it would otherwise be off the screen. A move refused after its sheet or dialog was closed is
@@ -134,8 +138,8 @@ another Lily monorepo checkout to use it instead. When Lily publishes, the apps 
 - UI tests drive the plans list, the plan screen, a move, and a create against the stub, and run the accessibility
   audit (MA-4).
 
-**Known defects (audit of 22 December 2026, read and not run on a device).** On iOS a cancelled search shows "could not be reached", and sign-out waits on the network (AU-148). Lists are cut at the first page
-without saying so (AU-150). AU-148 is to be fixed before either app is released. Sign-in on Android 12L and earlier was mended on
+**Known defects (audit of 22 December 2026, read and not run on a device).** Lists are cut at the first page
+without saying so (AU-150). Sign-in on Android 12L and earlier was mended on
 23 December 2026 (AU-128), and still has to be run once on an emulator at API 32 or lower before a release.
 
 ## MA-7 Not built in the first slice

@@ -92,11 +92,17 @@ import PortfolioAPI
         refreshing = nil
     }
 
-    /// Forgets the tokens, and returns the provider's end-session URL to open when it has one.
-    public func signOut() async -> URL? {
+    /// Forgets the tokens, at once. Returns the ID token, which `endSessionURL` names the session with.
+    public func signOut() -> String? {
         let idToken = tokens.load()?.idToken
         invalidatePending()
         tokens.clear()
+        return idToken
+    }
+
+    /// The provider's end-session URL to open after `signOut`, when it has one. It may have to ask the provider; nil when the
+    /// session was used again meanwhile.
+    public func endSessionURL(idToken: String?) async -> URL? {
         let current = generation
         guard let configuration = try? await discover(), current == generation else { return nil }
         return TokenRequests.endSession(configuration: configuration, settings: settings, idToken: idToken)

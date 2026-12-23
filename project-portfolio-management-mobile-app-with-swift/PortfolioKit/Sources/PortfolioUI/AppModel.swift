@@ -239,14 +239,17 @@ public final class AppModel {
         phase = .ready
     }
 
-    /// Forgets the tokens, opens the provider's end-session page when it has one (`openEndSession`),
-    /// then leaves the signed-in screens so `@Environment(\.webAuthenticationSession)` stays mounted during logout.
+    /// Forgets the tokens and leaves the signed-in screens, both at once: neither waits for the network (AU-148). Then opens
+    /// the provider's end-session page when it has one (`openEndSession`), unless the person has gone on meanwhile. The
+    /// screen that asked is gone by then, so the browser session must come from a view that stays (`RootView`).
     public func signOut(openEndSession: @MainActor (URL) async -> Void = { _ in }) async {
         supersedeSession()
         let current = sessionID
-        let endSession = await auth?.signOut()
-        if let endSession, sessionID == current { await openEndSession(endSession) }
-        if sessionID == current { leave(notice: Copy.signInSignedOut.text) }
+        let auth = auth
+        let idToken = auth?.signOut()
+        leave(notice: Copy.signInSignedOut.text)
+        guard let endSession = await auth?.endSessionURL(idToken: idToken), sessionID == current else { return }
+        await openEndSession(endSession)
     }
 
     /// Handles the errors every screen shares. Returns true when the error was a `401`, which signs the person out and

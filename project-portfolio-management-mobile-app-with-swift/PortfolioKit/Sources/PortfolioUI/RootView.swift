@@ -1,6 +1,7 @@
 // The app's root: the server screen, the sign-in screen or the plans, themed with Lily's light or dark theme as the system
 // is (spec/mobile-apps.md MA-4).
 
+import AuthenticationServices
 import LilyThemes
 import SwiftUI
 #if canImport(UIKit)
@@ -12,6 +13,7 @@ public struct RootView: View {
     @State private var isCaptured = false
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.webAuthenticationSession) private var webAuthenticationSession
 
     public init(environment: AppEnvironment) {
         _app = State(initialValue: AppModel(environment: environment))
@@ -23,7 +25,7 @@ public struct RootView: View {
                 switch app.phase {
                 case .server: NavigationStack { ServerScreen(app: app) }
                 case .signIn: NavigationStack { SignInScreen(app: app) }
-                case .ready: PlansScreen(app: app)
+                case .ready: PlansScreen(app: app, signOut: signOut)
                 }
             }
             // MA-8.8: blank signed-in record text in the app switcher and during screen recording/mirroring.
@@ -41,6 +43,18 @@ public struct RootView: View {
             isCaptured = Self.anyScreenCaptured
         }
         #endif
+    }
+
+    /// The plans go at once and the provider's end-session page opens over the sign-in screen, so the browser session is this
+    /// view's, which stays (AU-148).
+    private func signOut() {
+        Task {
+            await app.signOut { url in
+                guard let scheme = app.settings?.oidc?.callbackScheme else { return }
+                _ = try? await webAuthenticationSession.authenticate(
+                    using: url, callbackURLScheme: scheme, preferredBrowserSession: .ephemeral)
+            }
+        }
     }
 
     #if canImport(UIKit)

@@ -64,7 +64,9 @@ public struct ErrorPresentation: Sendable, Hashable {
     public static func of(_ error: APIError, subject: Subject) -> ErrorPresentation? {
         let heading = Copy.errorHeading.text
         switch error {
-        case .unauthorized:
+        // A load given up says nothing. A write given up may still have been made, and its caller says the service was not
+        // reached.
+        case .unauthorized, .cancelled:
             return nil
         case .forbidden(let rule):
             let message = [Copy.errorForbidden.text, rule.map { Copy.errorForbiddenRule($0) }]

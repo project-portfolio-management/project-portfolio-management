@@ -100,7 +100,7 @@ public final class ServerViewModel {
             check = .ready
         } catch {
             guard mine == checks else { return }
-            check = .failed(ErrorPresentation.of(error, subject: .list) ?? Self.unreachable)
+            check = error == .cancelled ? .idle : .failed(ErrorPresentation.of(error, subject: .list) ?? Self.unreachable)
         }
     }
 
@@ -127,6 +127,8 @@ public final class PlansViewModel {
     public private(set) var answeredQuery = ""
     @ObservationIgnored private let app: AppModel
     @ObservationIgnored private var loadSeq = 0
+    /// What the last load that ended showed. A cancelled one goes back to it (AU-148).
+    @ObservationIgnored private var settled: Loadable<[PlanRef]> = .loading
 
     public init(app: AppModel) {
         self.app = app
@@ -147,8 +149,13 @@ public final class PlansViewModel {
             state = .loaded(rows)
         } catch {
             if session != app.sessionID || seq != loadSeq || app.handle(error) { return }
+            if error == .cancelled || Task.isCancelled {
+                state = settled
+                return
+            }
             state = .failed(ErrorPresentation.of(error, subject: .list) ?? ServerViewModel.unreachable)
         }
+        settled = state
     }
 }
 
@@ -181,6 +188,8 @@ public final class PlanViewModel {
     public private(set) var moveRefusals = 0
     @ObservationIgnored private let app: AppModel
     @ObservationIgnored private var loadSeq = 0
+    /// What the last load or move that ended showed. A cancelled load goes back to it (AU-148).
+    @ObservationIgnored private var settled: Loadable<Content> = .loading
 
     public init(ref: PlanRef, app: AppModel) {
         self.ref = ref
@@ -204,11 +213,16 @@ public final class PlanViewModel {
             refusals.removeAll { refusal in !content.tasks.contains { $0.pid == refusal.task.pid } }
         } catch let error as APIError {
             if session != app.sessionID || seq != loadSeq || app.handle(error) { return }
+            if error == .cancelled || Task.isCancelled {
+                state = settled
+                return
+            }
             state = .failed(ErrorPresentation.of(error, subject: .plan) ?? ServerViewModel.unreachable)
         } catch {
             guard session == app.sessionID, seq == loadSeq else { return }
             state = .failed(ServerViewModel.unreachable)
         }
+        settled = state
     }
 
     /// Moves a task (MA-1.5). The task changes status only when the service says it moved; a failed move leaves it as it
@@ -229,6 +243,7 @@ public final class PlanViewModel {
             if case .loaded(let latest) = state { content = latest }
             if let index = content.tasks.firstIndex(where: { $0.pid == moved.pid }) { content.tasks[index] = moved }
             state = .loaded(content)
+            settled = state
             return true
         } catch {
             if session != app.sessionID || app.handle(error) { return false }

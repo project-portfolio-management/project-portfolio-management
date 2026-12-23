@@ -286,7 +286,9 @@ func query(_ url: URL) -> [String: String] {
     @Test func signOutForgetsTheTokensAndNamesTheEndSession() async throws {
         let store = InMemoryStore()
         let session = try await signedIn(Provider(), Clock(), store: store)
-        let url = try #require(await session.signOut())
+        let idToken = await session.signOut()
+        #expect(try store.read(AuthSession.tokensKey) == nil)
+        let url = try #require(await session.endSessionURL(idToken: idToken))
         #expect(url.absoluteString.hasPrefix("https://id.example.org/realms/ppm/logout?"))
         #expect(query(url)["id_token_hint"] == "id-1")
         #expect(try store.read(AuthSession.tokensKey) == nil)

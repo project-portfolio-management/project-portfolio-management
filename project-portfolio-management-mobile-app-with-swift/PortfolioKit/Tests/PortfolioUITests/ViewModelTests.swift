@@ -184,6 +184,45 @@ import Testing
         #expect(await save.value == (left ? nil : PlanRef(pid: "p-9", name: "Ferry")))
     }
 
+    /// AU-148: a load is cancelled when the search text changes or the screen goes. That is not a failure to say.
+    @Test(arguments: [false, true]) func aCancelledLoadChangesNothing(offline: Bool) async {
+        let stub = StubTransport()
+        let app = readyApp(ScriptedTransport { request in
+            try Task.checkCancellation()
+            if offline { throw URLError(.notConnectedToInternet) }
+            return try await stub.send(request)
+        })
+        func cancelled(_ load: @escaping @MainActor () async -> Void) async {
+            let task = Task { await load() }
+            task.cancel()
+            await task.value
+        }
+        let plans = PlansViewModel(app: app)
+        await cancelled(plans.load)
+        #expect(plans.state == .loading)
+        await plans.load()
+        let list = plans.state
+        #expect(list != .loading)
+        await cancelled(plans.load)
+        #expect(plans.state == list)
+
+        let plan = PlanViewModel(ref: PlanRef(pid: StubFixtures.harbourPID, name: "Harbour redevelopment"), app: app)
+        await cancelled(plan.load)
+        #expect(plan.state == .loading)
+        await plan.load()
+        let content = plan.state
+        #expect(content != .loading)
+        await cancelled(plan.load)
+        #expect(plan.state == content)
+    }
+
+    /// As `URLSession` says it.
+    @Test func aCancelledRequestIsNotAnUnreachableService() async {
+        let plans = PlansViewModel(app: readyApp(ScriptedTransport { _ in throw URLError(.cancelled) }))
+        await plans.load()
+        #expect(plans.state == .loading)
+    }
+
     /// AU-146: the first try may have made the plan, so a second must be known for the same one. A changed plan is another
     /// request, for which the service refuses the first one's key; so is the same plan typed in a new form.
     @Test func aCreateTriedAgainSendsTheSameKeyAndAnotherPlanAnother() async throws {
@@ -393,6 +432,40 @@ import Testing
         #expect(app.phase == .signIn)
         #expect(app.signInError == Copy.signInErrorCancelled.text)
         #expect(app.signInRefusals == 1)
+    }
+
+    /// AU-148: signing out hides the plans at once; the provider is asked, and its page opened, after that.
+    @Test func signingOutHidesThePlansBeforeTheNetworkAnswers() async throws {
+        let (asked, signal) = AsyncStream<Void>.makeStream()
+        let (answers, reply) = AsyncStream<Void>.makeStream()
+        let provider = ScriptedTransport { _ in
+            signal.yield()
+            _ = await answers.first { _ in true }
+            return HTTPResponse(status: 200, body: Data(#"""
+                {"issuer":"https://id.example.org","authorization_endpoint":"https://id.example.org/auth",
+                 "token_endpoint":"https://id.example.org/token","end_session_endpoint":"https://id.example.org/logout"}
+                """#.utf8))
+        }
+        let store = InMemoryStore()
+        try StoredValue<ServerSettings>(store: store, key: AppModel.settingsKey).save(ServerSettings(
+            serviceURL: URL(string: "https://p.example.org")!, oidc: OIDCSettings(issuer: "https://id.example.org", clientID: "c")))
+        try StoredValue<TokenSet>(store: store, key: AuthSession.tokensKey)
+            .save(TokenSet(accessToken: "a", idToken: "i", expiresAt: .distantFuture))
+        let app = AppModel(environment: AppEnvironment(transport: provider, store: store))
+        #expect(app.phase == .ready)
+        var opened: [URL] = []
+        let signingOut = Task { await app.signOut { opened.append($0) } }
+        var askedIterator = asked.makeAsyncIterator()
+        _ = await askedIterator.next()
+        #expect(app.phase == .signIn, "while the provider has not answered")
+        #expect(app.signInNotice == Copy.signInSignedOut.text)
+        #expect(try store.read(AuthSession.tokensKey) == nil)
+        #expect(opened.isEmpty)
+        reply.yield()
+        await signingOut.value
+        #expect(opened.map(\.host) == ["id.example.org"])
+        #expect(opened.first?.query()?.contains("id_token_hint=i") == true)
+        #expect(app.phase == .signIn)
     }
 
     enum RefreshInterruption: CaseIterable {

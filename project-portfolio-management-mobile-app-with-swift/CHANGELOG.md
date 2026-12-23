@@ -9,6 +9,16 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [0.1.0] — Unreleased
 
+### Fixed — a cancelled request, and a sign-out that waited (AU-148, 2026-12-23)
+
+Typing on while a search ran cancelled it, and the cancelled request was shown as "the service could not be reached". It is now an
+error of its own, `APIError.cancelled`: a load that is cancelled leaves the screen as it was. Signing out kept the plans on the
+screen until the identity provider had answered and its page was closed. The plans now go at once, and the page opens over the sign-in
+screen. View-model tests (failed before) and a mapping test; the UI tests were run on a simulator (iOS 27.2).
+
+- **Not done:** the end-session page was not opened against a real provider, on a simulator or a device; the stub has none. A move or
+  a create that is cancelled still says the service could not be reached, as it may have been made.
+
 ### Fixed — a create tried again could make a second plan (AU-146, 2026-12-23)
 
 Each create now sends an `Idempotency-Key`: the same for the same plan sent again from the same form, another for a changed plan or a new

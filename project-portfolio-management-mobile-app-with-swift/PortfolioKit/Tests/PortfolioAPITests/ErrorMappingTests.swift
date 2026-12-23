@@ -81,6 +81,14 @@ import Testing
         await #expect(throws: APIError.unreachable(.timeout)) { try await client.listPlans() }
     }
 
+    /// AU-148: given up by the caller, as `URLSession` and Swift each say it.
+    @Test(arguments: [URLError(.cancelled) as any Error, CancellationError()]) func aRequestGivenUpIsNotUnreachable(error: any Error) async {
+        let client = PortfolioClient(baseURL: base, transport: ScriptedTransport { _ in throw error })
+        await #expect(throws: APIError.cancelled) { try await client.listPlans() }
+        let waiting = PortfolioClient(baseURL: base, transport: ScriptedTransport(status: 200, json: "[]")) { throw CancellationError() }
+        await #expect(throws: APIError.cancelled) { try await waiting.listPlans() }
+    }
+
     @Test func anotherStatusIsUnexpected() async {
         #expect(await failure(status: 400, body: #"{"detail":"query parameter `q` is required"}"#)
             == .unexpected(status: 400, detail: "query parameter `q` is required"))

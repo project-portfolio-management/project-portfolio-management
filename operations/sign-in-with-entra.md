@@ -153,19 +153,19 @@ where they also share one token refresh per session.
 
 ## Entra without Keycloak
 
-The API can verify the tokens of any OpenID Connect provider with standard discovery
+The API can verify the tokens of any OpenID Connect provider with standard discovery whose access tokens are signed JWTs with an audience
 (`PROJECT_PORTFOLIO_MANAGEMENT_OIDC_ISSUER`, see "OpenID Connect tokens" in the
 [deployment guide](deployment.md#settings)). Entra is such a provider, so Keycloak is not required.
 **Nobody has tried this with Entra**: `tests/oidc_provider.rs` proves the API's half with a plain provider and
-`oidc-signin.spec.ts` the front-end's half with a mock. What differs from route A, from general knowledge of Entra and
+`oidc-signin.spec.ts` the front-end's half with a mock. No row below has been tried. What differs from route A, from general knowledge of Entra and
 not checked against its documentation:
 
 | Where | What it needs |
 |---|---|
-| Entra, the API's app registration | *Expose an API* with a scope (for example `access`), and `accessTokenAcceptedVersion` set to `2` in the manifest. Without it Entra issues v1.0 tokens, whose issuer (`sts.windows.net`) is refused |
-| Entra, the front-end's registration | the redirect address `https://<app-host>/signin/oidc/callback`, and permission for the API's scope |
+| Entra, the API's app registration | *Expose an API* with a scope (for example `access`), and `accessTokenAcceptedVersion` set to `2` in the manifest. Without it Entra issues v1.0 tokens, whose issuer (`sts.windows.net`) is refused. **Define the app roles here** (`Portfolio.Editor`, `Portfolio.Admin`) and assign people to them in *this* registration's enterprise application: an access token carries the roles of the API it is for, not those of the front-end's registration |
+| Entra, the front-end's registration | the redirect address `https://<app-host>/signin/oidc/callback`, of type **Web**, a client secret, and permission for the API's scope |
 | API | `…_OIDC_ISSUER=https://login.microsoftonline.com/<tenant-id>/v2.0`; `…_OIDC_AUDIENCES=<the API's client id>`; `…_OIDC_ROLE_MAP='{"Portfolio.Editor":{"access":["write"]},"Portfolio.Admin":{"access":["admin"]}}'` (`roles` is the default claim) |
-| Front-end | `OIDC_ISSUER` the same address; `OIDC_CLIENT_ID`; `OIDC_TENANT_ID`; `OIDC_SCOPES="openid profile offline_access api://<the API's client id>/access"`. Without the API's scope, Entra issues a token for Microsoft Graph, which the API refuses |
+| Front-end | `OIDC_ISSUER` the same address; `OIDC_CLIENT_ID` and, as Entra asks a *Web* registration for one, `OIDC_CLIENT_SECRET`; `OIDC_TENANT_ID`; `OIDC_SCOPES="openid profile offline_access api://<the API's client id>/access"`. Without the API's scope, Entra issues a token for Microsoft Graph, which the API refuses |
 
 Leave the optional claim `email` out of the API's access token. Entra sends no `email_verified`, and the API refuses an e-mail that is not marked as
 verified. Entra's `sub` is different for each app registration, so a new registration makes everybody a new person to the service, and so does a

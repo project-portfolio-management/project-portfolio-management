@@ -981,6 +981,48 @@ async fn the_auditor_findings_count_what_each_caller_may_see() {
     .await;
 }
 
+/// AU-135: the count of rows with no actor stays cheap when a caller has many hidden plans. Searching each snapshot for each
+/// of 300 plans took 15 seconds for 80,000 rows in one statement; no statement of it may take 2.
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (DB_URL); run with `cargo test --test main private_aggregates:: -- --ignored`"]
+async fn the_auditor_findings_stay_cheap_with_many_hidden_plans() {
+    use sqlx::Connection;
+    axa_test::own_process!();
+    let (keys, kid) = keys_and_kid();
+    // SAFETY: `own_process!` runs this test alone in its process.
+    unsafe {
+        std::env::set_var("PROJECT_PORTFOLIO_MANAGEMENT_PASETO_KEYS", keys.to_string());
+        std::env::set_var("PROJECT_PORTFOLIO_MANAGEMENT_REQUIRE_AUTH", "1");
+        std::env::set_var("DB_STATEMENT_TIMEOUT_MS", "2000");
+    }
+    let bob = hdr(&kid, BOB, &["write"]);
+    request::<App, _, _>(|request, _ctx| async move {
+        // A connection of its own, without the limit. Every eighth row names a hidden plan.
+        let mut setup = sqlx::PgConnection::connect(&std::env::var("DB_URL").expect("DB_URL")).await.unwrap();
+        sqlx::raw_sql(
+            "INSERT INTO plans (pid, name, data, active)
+             SELECT md5('plan' || n)::uuid, 'P' || n, jsonb_build_object('name', 'P' || n), true FROM generate_series(1, 300) n;
+             INSERT INTO plan_access_settings (pid, plan_pid, private, members) SELECT gen_random_uuid(), pid, true, '[]' FROM plans;
+             INSERT INTO tasks (pid, plan_pid, title, status) SELECT gen_random_uuid(), pid, 'T', 'todo' FROM plans, generate_series(1, 10);
+             INSERT INTO audit_logs (entity_pid, action, actor, snapshot)
+             SELECT gen_random_uuid(), 'seen', NULL, jsonb_build_object(
+                 'plan_pid', CASE WHEN n % 8 = 0 THEN md5('plan' || (1 + n % 300))::uuid ELSE gen_random_uuid() END,
+                 'text', repeat('some words of a snapshot ', 14))
+             FROM generate_series(1, 40000) n",
+        )
+        .execute(&mut setup)
+        .await
+        .unwrap();
+        let started = std::time::Instant::now();
+        let answer = request.get("/api/auditor/findings").add_header(bob.0, bob.1).await;
+        println!("40,000 rows and 300 hidden plans: {:?}", started.elapsed());
+        answer.assert_status_ok();
+        assert_eq!(answer.json::<Value>()["actorless_actions"], 35_000);
+    })
+    .await;
+}
+
 /// What still differs once a plan has come and been deleted, and why that is not a total of its records.
 const AFTER_DELETION_STILL_SHOWN: &[&str] = &[
     // The series has gained the snapshot the test itself took (its figures are asserted there).

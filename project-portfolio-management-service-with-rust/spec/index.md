@@ -2148,8 +2148,9 @@ and its English `detail`; each fact a screen must show is a field, not only Engl
   the service holds the index (AU-137). Tests: `tests/requests/search_reindex.rs`.
 - **The audit trail is read through an index, and counted where it is.** `audit_logs` has an index by record and one by action and
   time. `GET /api/auditor/findings` counts the rows with no actor in the database and reads only the decisions its rules compare,
-  without their snapshots; what a caller may not see is left out by the same rule as elsewhere (`HiddenScope::audit_visible`,
-  AU-135). Tests: `tests/migrations.rs`, `tests/private_aggregates.rs`.
+  without their snapshots. What a caller may not see is left out by the same rule as elsewhere (`HiddenScope::audit_visible` in the
+  database, `HiddenScope::mentions` on the snapshots, which are read 5,000 at a time and only when something is hidden from the
+  caller; AU-135). Tests: `tests/migrations.rs`, `tests/private_aggregates.rs`.
 - **A number too large to compute with is refused, not a panic.** A duration, a lag or a `MinutesPerDay` (at most 1440) of a Microsoft
   Project file, and a ledger file whose amounts for one cost code do not total or do not compare with the register, answer `422`
   naming the task and the element, or the cost code (AU-152). Tests: `domain/src/mspdi.rs`, `domain/src/ledger.rs`,

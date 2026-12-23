@@ -223,6 +223,13 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 - Free float is now a slip of the start, as total float is. A chain of critical tasks runs across the assignee's days off.
 - A baseline taken before shows the new dates as a change. Not verified: the time a simulation takes on a large plan with many own calendars.
 
+### Fixed — the auditor findings stay quick for a caller with many hidden plans (AU-135) (2026-12-23)
+
+- The count of rows with no actor searched every snapshot in the database for every plan hidden from the caller: 17 to 31 s for 80,000 rows and 300 hidden plans. The
+  snapshots are read a page at a time and searched once each: 1.1 to 1.3 s (a debug build). A caller from whom nothing is hidden is counted in the database, as before.
+- The audit rows of a plan and the recent events use the same quicker search. The rule is the same; a unit test compares it with the old one.
+- Not done: the work still grows with the number of rows that have no actor.
+
 ### Changed — a claim on a notification or on scheduled work goes by the database's clock (AU-133, AU-138) (2026-12-23)
 
 - The end of a claim, the next attempt and whether one is due were read from the clock of the host that asked, so a host whose clock was more than 5 minutes ahead took

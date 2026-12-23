@@ -552,13 +552,32 @@ impl HiddenScope {
         Ok(out)
     }
 
-    /// Whether `text` (a serialized snapshot or event) names a hidden plan, or a task of one.
+    /// Whether `text` (a serialized snapshot or event) names a hidden plan, anywhere in it as a pid is written, or a task of
+    /// one, as a word of its own in either case. One pass over the text, whatever the number of hidden plans.
     pub(crate) fn mentions(&self, text: &str) -> bool {
-        self.plans.iter().any(|p| text.contains(&p.to_string()))
-            || text
-                .split(|c: char| !c.is_ascii_hexdigit() && c != '-')
-                .filter(|word| word.len() == 36)
-                .any(|word| Uuid::parse_str(word).is_ok_and(|pid| self.tasks.contains(&pid)))
+        /// Characters of a pid as it is written, and how many come before its first hyphen.
+        const PID: usize = 36;
+        const HEAD: usize = 8;
+        let bytes = text.as_bytes();
+        let of_a_word = |b: Option<&u8>| b.is_some_and(|b| b.is_ascii_hexdigit() || *b == b'-');
+        bytes.iter().enumerate().any(|(hyphen, b)| {
+            if *b != b'-' {
+                return false;
+            }
+            let Some(start) = hyphen.checked_sub(HEAD) else {
+                return false;
+            };
+            let Some(written) = text.get(start..start + PID) else {
+                return false;
+            };
+            let Ok(pid) = Uuid::try_parse(written) else {
+                return false;
+            };
+            let alone = !of_a_word(start.checked_sub(1).and_then(|before| bytes.get(before)))
+                && !of_a_word(bytes.get(start + PID));
+            (self.plans.contains(&pid) && !written.bytes().any(|b| b.is_ascii_uppercase()))
+                || (alone && self.tasks.contains(&pid))
+        })
     }
 
     /// The audit rows the caller may see: none about, or naming, anything in a hidden plan, and none about rates and
@@ -588,9 +607,10 @@ impl HiddenScope {
             .collect())
     }
 
-    /// [`Self::visible_audit`] as conditions on a query over `audit_logs` that already has a `WHERE`, for a count that must
-    /// not read the rows into the service. `owned` is [`Self::owned_pids`]. A snapshot is searched in the database, and
-    /// only when something is hidden.
+    /// The part of [`Self::visible_audit`] that needs no snapshot, as conditions on a query over `audit_logs` that already
+    /// has a `WHERE`. `owned` is [`Self::owned_pids`]. A caller from whom something is hidden ([`Self::is_empty`]) must
+    /// also be spared the rows whose snapshot [`Self::mentions`] it, which costs far less here than as a search in the
+    /// database for each hidden plan.
     pub(crate) fn audit_visible(
         &self,
         caller: &MaybeAuthUser,
@@ -602,26 +622,10 @@ impl HiddenScope {
                 .push_bind(super::cost_rates::COST_AUDITS.to_vec())
                 .push(")");
         }
-        if self.is_empty() {
-            return;
+        if !self.is_empty() {
+            q.push(" AND ");
+            push_none_of(q, "entity_pid", owned.iter().copied());
         }
-        q.push(" AND ");
-        push_none_of(q, "entity_pid", owned.iter().copied());
-        // As [`Self::mentions`]: a hidden plan's pid anywhere in the text, or a hidden task's as a word of its own.
-        let plans: Vec<String> = self.plans.iter().map(|p| format!("%{p}%")).collect();
-        q.push(" AND (snapshot IS NULL OR NOT (snapshot::text LIKE ANY(")
-            .push_bind(plans)
-            .push(")");
-        if !self.tasks.is_empty() {
-            let tasks: Vec<String> = self.tasks.iter().map(Uuid::to_string).collect();
-            q.push(
-                " OR EXISTS (SELECT 1 FROM regexp_split_to_table(snapshot::text, '[^0-9A-Fa-f-]+') AS word
-                  WHERE length(word) = 36 AND lower(word) = ANY(",
-            )
-            .push_bind(tasks)
-            .push("))");
-        }
-        q.push("))");
     }
 
     /// The edges the caller may see: those with **neither** end hidden.
@@ -1161,7 +1165,51 @@ pub fn routes() -> Routes {
 
 #[cfg(test)]
 mod tests {
-    use super::{PLAN_OWNED_TABLES, SUBJECT_OWNED_TABLES};
+    use super::{HiddenScope, PLAN_OWNED_TABLES, SUBJECT_OWNED_TABLES};
+    use uuid::Uuid;
+
+    /// The rule of [`HiddenScope::mentions`] as it was written before AU-135: slow, and plainly right.
+    fn mentions_plainly(scope: &HiddenScope, text: &str) -> bool {
+        scope.plans.iter().any(|p| text.contains(&p.to_string()))
+            || text
+                .split(|c: char| !c.is_ascii_hexdigit() && c != '-')
+                .filter(|word| word.len() == 36)
+                .any(|word| Uuid::parse_str(word).is_ok_and(|pid| scope.tasks.contains(&pid)))
+    }
+
+    #[test]
+    fn a_text_names_a_hidden_plan_or_task_by_the_same_rule_as_ever() {
+        let (plan, task, other) = (Uuid::new_v4(), Uuid::new_v4(), Uuid::new_v4());
+        let scope = HiddenScope {
+            plans: [plan].into(),
+            tasks: [task].into(),
+        };
+        let mut hits = 0;
+        let mut texts = vec![String::new(), "-".into(), "é-é".into(), "a-b-c-".repeat(20)];
+        for pid in [plan, task, other] {
+            let lower = pid.to_string();
+            let cut: String = lower.chars().take(35).collect();
+            for written in [lower.to_uppercase(), pid.simple().to_string(), cut, lower] {
+                for before in ["", " ", "a", "é", "-", "x", "12345678-", "urn:uuid:"] {
+                    for after in ["", " ", "a", "é", "-", "x", "-4444-4444"] {
+                        texts.push(format!("{before}{written}{after}"));
+                        texts.push(format!("{before}{other}{written}{after}"));
+                    }
+                }
+            }
+        }
+        for text in &texts {
+            let plainly = mentions_plainly(&scope, text);
+            assert_eq!(scope.mentions(text), plainly, "{text}");
+            hits += usize::from(plainly);
+        }
+        assert!(
+            hits > 50 && hits < texts.len() / 2,
+            "{hits} of {}",
+            texts.len()
+        );
+        assert!(!HiddenScope::default().mentions(&plan.to_string()));
+    }
     use std::collections::BTreeSet;
     use std::path::Path;
 

@@ -576,6 +576,53 @@ struct ComparedRow {
     entity_pid: Uuid,
     action: String,
     actor: String,
+    /// The snapshot as text, read only when something is hidden from the caller.
+    snapshot: Option<String>,
+}
+
+/// How many snapshots [`count_actorless`] holds at a time.
+const SNAPSHOTS_AT_A_TIME: i64 = 5_000;
+
+/// The audited changes with no actor that `caller` may see. Counted in the database; when something is hidden from them, the
+/// snapshots are read a page at a time instead, to leave out those that name it.
+async fn count_actorless(
+    ctx: &AppContext,
+    caller: &MaybeAuthUser,
+    scope: &super::plan_access::HiddenScope,
+    owned: &std::collections::HashSet<Uuid>,
+) -> Result<i64> {
+    if scope.is_empty() {
+        let mut all =
+            sqlx::QueryBuilder::new("SELECT COUNT(*) FROM audit_logs WHERE actor IS NULL");
+        scope.audit_visible(caller, owned, &mut all);
+        return Ok(all
+            .build_query_scalar()
+            .fetch_one(crate::db::pool(ctx))
+            .await?);
+    }
+    let (mut count, mut after) = (0, 0_i64);
+    loop {
+        let mut page = sqlx::QueryBuilder::new(
+            "SELECT id, snapshot::text FROM audit_logs WHERE actor IS NULL AND id > ",
+        );
+        page.push_bind(after);
+        scope.audit_visible(caller, owned, &mut page);
+        page.push(" ORDER BY id LIMIT ")
+            .push_bind(SNAPSHOTS_AT_A_TIME);
+        let rows: Vec<(i64, Option<String>)> = page
+            .build_query_as()
+            .fetch_all(crate::db::pool(ctx))
+            .await?;
+        let Some((last, _)) = rows.last() else {
+            return Ok(count);
+        };
+        after = *last;
+        for (_, snapshot) in &rows {
+            if !snapshot.as_deref().is_some_and(|s| scope.mentions(s)) {
+                count += 1;
+            }
+        }
+    }
 }
 
 /// `GET /api/auditor/findings` — segregation-of-duties and hygiene
@@ -593,20 +640,21 @@ async fn auditor_findings(
     let by_pid: std::collections::BTreeMap<Uuid, &plans::Model> =
         items.iter().map(|i| (i.pid, i)).collect();
     // The trail only grows, so what is counted is counted in the database, and only the decisions the rules compare are
-    // read, without their snapshots (AU-135).
+    // read, without their snapshots unless something is hidden from the caller (AU-135).
     let owned = scope.owned_pids(&ctx).await?;
-    let mut compared = sqlx::QueryBuilder::new(
-        "SELECT entity_pid, action, actor FROM audit_logs WHERE action = ANY(",
-    );
+    let mut compared = sqlx::QueryBuilder::new("SELECT entity_pid, action, actor, CASE WHEN ");
     compared
+        .push_bind(!scope.is_empty())
+        .push(" THEN snapshot::text END AS snapshot FROM audit_logs WHERE action = ANY(")
         .push_bind(COMPARED_ACTIONS.to_vec())
         .push(") AND actor IS NOT NULL");
     scope.audit_visible(&caller, &owned, &mut compared);
     compared.push(" ORDER BY id");
-    let audit_rows: Vec<ComparedRow> = compared
+    let mut audit_rows: Vec<ComparedRow> = compared
         .build_query_as()
         .fetch_all(crate::db::pool(&ctx))
         .await?;
+    audit_rows.retain(|row| !row.snapshot.as_deref().is_some_and(|s| scope.mentions(s)));
     let line_item: std::collections::BTreeMap<Uuid, Uuid> = live!(budget_lines, &ctx, &scope)
         .iter()
         .map(|line| (line.pid, line.plan_pid))
@@ -680,13 +728,7 @@ async fn auditor_findings(
     }
 
     // Rule 4: actor-less mutations (submitted without a verified token).
-    let mut no_actor =
-        sqlx::QueryBuilder::new("SELECT COUNT(*) FROM audit_logs WHERE actor IS NULL");
-    scope.audit_visible(&caller, &owned, &mut no_actor);
-    let actorless: i64 = no_actor
-        .build_query_scalar()
-        .fetch_one(crate::db::pool(&ctx))
-        .await?;
+    let actorless = count_actorless(&ctx, &caller, &scope, &owned).await?;
 
     let body = serde_json::json!({
         "as_of": crate::datetime::Timestamp::now(),

@@ -498,6 +498,8 @@ export const PAGES_CY: Record<PageKey, string> = {
   "p.board.realized_in_window": "Gwireddwyd yn y ffenestr:",
   "p.board.red_portfolios": "portffolios coch",
   "p.board.subject": "Pwnc",
+  "p.board.older_left_out":
+    "Dim ond y cipluniau diweddaraf a ddangosir. Mae rhai hŷn wedi'u gadael allan.",
   "p.board.take_snapshot_now": "Cymryd ciplun nawr",
   "p.board.taken": "Cymerwyd",
   "p.board.tranches_released": "cyfrannau a ryddhawyd",

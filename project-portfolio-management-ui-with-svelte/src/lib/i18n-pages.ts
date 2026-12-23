@@ -499,6 +499,8 @@ export const PAGES_EN = {
   "p.board.realized_in_window": "Realized in window:",
   "p.board.red_portfolios": "red portfolios",
   "p.board.subject": "Subject",
+  "p.board.older_left_out":
+    "Only the latest snapshots are shown. Older ones are left out.",
   "p.board.take_snapshot_now": "Take snapshot now",
   "p.board.taken": "Taken",
   "p.board.tranches_released": "tranches released",

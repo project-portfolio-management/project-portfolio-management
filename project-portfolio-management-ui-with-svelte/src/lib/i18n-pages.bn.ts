@@ -491,6 +491,8 @@ export const PAGES_BN: Record<PageKey, string> = {
   "p.board.realized_in_window": "উইন্ডোতে অর্জিত:",
   "p.board.red_portfolios": "লাল পোর্টফোলিও",
   "p.board.subject": "বিষয়",
+  "p.board.older_left_out":
+    "শুধু সর্বশেষ স্ন্যাপশটগুলি দেখানো হয়েছে। পুরোনোগুলি বাদ দেওয়া হয়েছে।",
   "p.board.take_snapshot_now": "এখনই স্ন্যাপশট নিন",
   "p.board.taken": "নেওয়া হয়েছে",
   "p.board.tranches_released": "কিস্তি ছাড় করা হয়েছে",

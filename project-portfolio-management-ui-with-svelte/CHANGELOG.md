@@ -72,6 +72,10 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 - The test that reads every component also refuses `Number(…)` of a box that may be empty, and one handed to the service's client as it stands. The specification says what
   it does not see. The simulations, the near-critical limit and the automations delay have browser tests.
 
+### Added — the board says when older snapshots are left out (AU-130, 2026-12-23)
+
+- `/board` shows a sentence when the service marks its trends as cut (`truncated`). It is machine-written in the other languages. Not run against the real service.
+
 ## [0.3.1] - 2026-12-20
 
 ### Changed — release metadata and dependency pins (2026-12-20)

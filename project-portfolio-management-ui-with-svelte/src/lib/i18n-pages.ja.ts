@@ -495,6 +495,8 @@ export const PAGES_JA: Record<PageKey, string> = {
   "p.board.realized_in_window": "期間内に実現:",
   "p.board.red_portfolios": "赤のポートフォリオ",
   "p.board.subject": "対象",
+  "p.board.older_left_out":
+    "最新のスナップショットのみを表示しています。それより古いものは省かれています。",
   "p.board.take_snapshot_now": "今すぐスナップショットを取得",
   "p.board.taken": "取得日時",
   "p.board.tranches_released": "実行済みのトランシェ",

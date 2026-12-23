@@ -496,6 +496,8 @@ export const PAGES_PT: Record<PageKey, string> = {
   "p.board.realized_in_window": "Realizados na janela:",
   "p.board.red_portfolios": "portfólios vermelhos",
   "p.board.subject": "Assunto",
+  "p.board.older_left_out":
+    "Só são mostrados os instantâneos mais recentes. Os mais antigos foram omitidos.",
   "p.board.take_snapshot_now": "Capturar instantâneo agora",
   "p.board.taken": "Capturado",
   "p.board.tranches_released": "parcelas liberadas",

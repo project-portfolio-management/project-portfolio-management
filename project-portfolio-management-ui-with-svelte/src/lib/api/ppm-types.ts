@@ -2731,6 +2731,8 @@ export interface Investment {
 export interface TrendSeries {
   as_of: string;
   note: string;
+  /** Older snapshots are left out: the series holds the latest, oldest first. */
+  truncated: boolean;
   series: Array<{ taken_at: string; body: Record<string, unknown> }>;
 }
 

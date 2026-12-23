@@ -486,6 +486,7 @@ export const PAGES_HI: Record<PageKey, string> = {
   "p.board.realized_in_window": "अवधि में साकार:",
   "p.board.red_portfolios": "लाल पोर्टफ़ोलियो",
   "p.board.subject": "विषय",
+  "p.board.older_left_out": "केवल नवीनतम स्नैपशॉट दिखाए गए हैं। पुराने छोड़ दिए गए हैं।",
   "p.board.take_snapshot_now": "अभी स्नैपशॉट लें",
   "p.board.taken": "लिया गया",
   "p.board.tranches_released": "जारी की गई किस्तें",

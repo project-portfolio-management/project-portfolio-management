@@ -497,6 +497,8 @@ export const PAGES_ID: Record<PageKey, string> = {
   "p.board.realized_in_window": "Terealisasi dalam jendela:",
   "p.board.red_portfolios": "portofolio merah",
   "p.board.subject": "Subjek",
+  "p.board.older_left_out":
+    "Hanya cuplikan terbaru yang ditampilkan. Yang lebih lama tidak disertakan.",
   "p.board.take_snapshot_now": "Ambil snapshot sekarang",
   "p.board.taken": "Diambil",
   "p.board.tranches_released": "tahap pencairan dirilis",

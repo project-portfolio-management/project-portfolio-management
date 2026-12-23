@@ -499,6 +499,8 @@ export const PAGES_VI: Record<PageKey, string> = {
   "p.board.realized_in_window": "Đã thực hiện trong khoảng thời gian:",
   "p.board.red_portfolios": "danh mục đỏ",
   "p.board.subject": "Chủ thể",
+  "p.board.older_left_out":
+    "Chỉ hiển thị các ảnh chụp nhanh mới nhất. Những bản cũ hơn bị lược bỏ.",
   "p.board.take_snapshot_now": "Chụp ảnh nhanh ngay",
   "p.board.taken": "Đã chụp",
   "p.board.tranches_released": "đợt giải ngân đã phát hành",

@@ -413,6 +413,7 @@ async function stubPpm(page: Page) {
         json: {
           as_of: "2026-07-19T00:00:00Z",
           note: "stored snapshots only",
+          truncated: false,
           series: [
             {
               taken_at: "2026-07-01T00:00:00Z",
@@ -1226,4 +1227,29 @@ test("a refused idea keeps what was typed; a saved one clears the form", async (
   await expect(title).toHaveValue("");
   await expect(pitch).toHaveValue("");
   await expect(page.getByRole("alert")).toHaveCount(0);
+});
+
+// AU-130: past the limit the service sends the latest snapshots, and says that older ones are left out.
+test("the board says when older snapshots are left out, and only then", async ({
+  page,
+}) => {
+  await stubPpm(page);
+  await page.goto("/en-001/board");
+  const cut = page.getByTestId("trends-cut");
+  await expect(page.getByTestId("board-trends").getByText("44")).toBeVisible();
+  await expect(cut).toHaveCount(0);
+  await page.route("**/api/board/trends", (r) =>
+    r.fulfill({
+      json: {
+        as_of: "2026-07-19T00:00:00Z",
+        note: "stored snapshots only",
+        truncated: true,
+        series: [{ taken_at: "2026-07-01T00:00:00Z", body: { plans: 12 } }],
+      },
+    }),
+  );
+  await page.reload();
+  await expect(cut).toHaveText(
+    "Only the latest snapshots are shown. Older ones are left out.",
+  );
 });

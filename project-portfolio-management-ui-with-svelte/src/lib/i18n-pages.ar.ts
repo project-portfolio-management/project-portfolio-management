@@ -485,6 +485,8 @@ export const PAGES_AR: Record<PageKey, string> = {
   "p.board.realized_in_window": "المتحقق في الفترة:",
   "p.board.red_portfolios": "محافظ حمراء",
   "p.board.subject": "الموضوع",
+  "p.board.older_left_out":
+    "تُعرض أحدث اللقطات فقط. وقد استُبعدت اللقطات الأقدم.",
   "p.board.take_snapshot_now": "التقاط لقطة الآن",
   "p.board.taken": "وقت الالتقاط",
   "p.board.tranches_released": "دفعات مُفرَج عنها",

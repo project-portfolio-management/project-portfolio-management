@@ -3858,3 +3858,8 @@ first part that is computed or is no route. It does not check the rest of the pa
 A form is emptied only when the service has saved it. On a refusal or a dropped connection the page says so and the text
 stays, so that the reader can correct it and send it again. Done on `/ideas` and `/scenarios`. **Not done:** the forms on
 `/plans/[pid]/governance` still empty themselves after a refusal. Tests: `tests/e2e/{ppm,scenarios}.spec.ts`.
+
+## The board's trends past the limit (AU-130)
+
+`/board` shows the stored snapshots `GET /api/board/trends` sends. Past its limit the service sends the latest ones and `truncated: true`;
+the page then says that older ones are left out. Without the mark it says nothing. Test: `tests/e2e/ppm.spec.ts`.

@@ -488,6 +488,8 @@ export const PAGES_KO: Record<PageKey, string> = {
   "p.board.realized_in_window": "기간 내 실현:",
   "p.board.red_portfolios": "적색 포트폴리오",
   "p.board.subject": "대상",
+  "p.board.older_left_out":
+    "최신 스냅샷만 표시됩니다. 이전 스냅샷은 제외되었습니다.",
   "p.board.take_snapshot_now": "지금 스냅샷 만들기",
   "p.board.taken": "캡처 일시",
   "p.board.tranches_released": "집행된 분할 지급분",

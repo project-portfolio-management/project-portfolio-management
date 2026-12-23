@@ -500,6 +500,8 @@ export const PAGES_DE: Record<PageKey, string> = {
   "p.board.realized_in_window": "Im Zeitraum realisiert:",
   "p.board.red_portfolios": "rote Portfolios",
   "p.board.subject": "Gegenstand",
+  "p.board.older_left_out":
+    "Es werden nur die neuesten Momentaufnahmen gezeigt. Ältere sind weggelassen.",
   "p.board.take_snapshot_now": "Jetzt Momentaufnahme erstellen",
   "p.board.taken": "Erstellt",
   "p.board.tranches_released": "freigegebene Tranchen",

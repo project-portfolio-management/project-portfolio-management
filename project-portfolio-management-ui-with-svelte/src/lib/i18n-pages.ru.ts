@@ -499,6 +499,8 @@ export const PAGES_RU: Record<PageKey, string> &
   "p.board.realized_in_window": "Реализовано в окне:",
   "p.board.red_portfolios": "красных портфелей",
   "p.board.subject": "Тема",
+  "p.board.older_left_out":
+    "Показаны только последние снимки. Более старые не включены.",
   "p.board.take_snapshot_now": "Сделать снимок сейчас",
   "p.board.taken": "Сделан",
   "p.board.tranches_released": "траншей выделено",

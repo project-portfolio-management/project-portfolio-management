@@ -122,6 +122,7 @@
 {#if trends}
   <h2>{t("p.board.trends")}</h2>
   <p class="muted">{trends.note}</p>
+  {#if trends.truncated}<p role="note" data-testid="trends-cut">{t("p.board.older_left_out")}</p>{/if}
   <p><button onclick={() => void snapshot()}>{t("p.board.take_snapshot_now")}</button></p>
   <DataTable label={t("p.board.taken")} columns={trendColumns} rows={trends.series} rowId={(r) => String(r.taken_at)} emptyText={t("p.board.no_snapshots_captured_yet")} testid="board-trends" />
 {/if}

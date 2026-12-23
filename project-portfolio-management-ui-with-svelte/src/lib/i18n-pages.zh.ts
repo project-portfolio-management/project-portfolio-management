@@ -474,6 +474,7 @@ export const PAGES_ZH: Record<PageKey, string> = {
   "p.board.realized_in_window": "时间窗内已实现：",
   "p.board.red_portfolios": "个红色组合",
   "p.board.subject": "对象",
+  "p.board.older_left_out": "仅显示最新的快照。较早的快照未列出。",
   "p.board.take_snapshot_now": "立即生成快照",
   "p.board.taken": "生成时间",
   "p.board.tranches_released": "批资金已拨付",

@@ -25,7 +25,7 @@ teach (DPIA risk 3, `governance/dpia.md`).
 | Copy | Does editing the record correct it? |
 | --- | --- |
 | The record itself | Yes |
-| The search index | Yes, on the same write (rehearsed). The update is best effort: if it fails it is logged and the old entry stays until `task search_reindex` runs |
+| The search index | Yes, on the same write (rehearsed). The update is best effort: if it fails it is logged and the old entry stays until the next start of the service, or `task search_reindex` |
 | The audit trail's snapshot of each write (`audit_logs`) | **No.** Each row keeps what that write said, sealed by its integrity MAC (rehearsed) |
 | The event published for each write: the outbox (`EVENT_TRANSPORT=outbox`) or the in-memory stream, and `GET /api/plans/events/recent` | **Only by `task outbox_erase`.** A plan's event carries its name, and the outbox keeps it with no end date by design; the task blanks the payloads that hold the text, with an audit row. The in-memory stream forgets at restart |
 | Webhook targets the operator configured | **No.** They received the same event, with the name, and it cannot be recalled (the delivery log holds no body) |
@@ -41,7 +41,7 @@ teach (DPIA risk 3, `governance/dpia.md`).
 ## Withdrawing a mistaken entry
 
 1. **Edit the record** to remove the text (any person who may edit it). The record and search are corrected at once; if
-   the service logs a search-index failure for that record, run `task search_reindex`.
+   the service logs that the search index missed a change to that record, restart it or run `task search_reindex`.
 2. **Tell the controller's information governance lead** what was typed, where, and when: it may be a personal data
    breach, and whether to report it is theirs to decide, not the service's.
 3. **Find the other copies** from the table: the audit trail of that record (`GET /api/plans/{pid}/audit` as an

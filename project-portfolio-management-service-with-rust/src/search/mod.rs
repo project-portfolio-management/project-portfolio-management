@@ -143,6 +143,9 @@ pub struct SearchEngine {
     /// reader. Held while committing, so writers that arrive during a commit wait here and find
     /// their write already covered by it (group commit, CQ-10).
     committed: Mutex<u64>,
+    /// How many writes the index is known to have missed since it was opened. Held while the index is marked complete or
+    /// not, so that a rebuild does not mark one that missed a write meanwhile.
+    missed: Mutex<u64>,
     /// Filesystem path the index lives at (diagnostics / reopen).
     pub index_path: String,
 }
@@ -188,13 +191,24 @@ impl SearchEngine {
             index,
             writer,
             committed: Mutex::new(0),
+            missed: Mutex::new(0),
             index_path: p.to_string_lossy().into_owned(),
         })
     }
 
-    /// Index (or re-index) one plan under its public id.
+    /// Index (or re-index) one plan under its public id ([`Self::write_plans`]).
     ///
-    /// Idempotent: the prior document for `pid` is deleted in the same
+    /// # Errors
+    ///
+    /// When the writer cannot be acquired or the commit fails.
+    pub fn index_plan(&self, pid: Uuid, plan: &Plan) -> Result<()> {
+        self.write_plans([(pid, Some(plan))])
+    }
+
+    /// Index (or re-index) plans under their public ids, and take out those given as `None`, in one commit. The writer is let go between two plans, so another
+    /// write waits for one plan and for the commit, not for all of them.
+    ///
+    /// Idempotent: the prior document for a `pid` is deleted in the same
     /// writer batch, so an update replaces rather than duplicates. That
     /// matters because a duplicate document would let a *former* name go
     /// on matching for ever.
@@ -202,41 +216,48 @@ impl SearchEngine {
     /// # Errors
     ///
     /// When the writer cannot be acquired or the commit fails.
-    pub fn index_plan(&self, pid: Uuid, plan: &Plan) -> Result<()> {
-        let mut pending = self.writer();
-        let writer = &mut pending.writer;
+    pub fn write_plans<'a>(
+        &self,
+        plans: impl IntoIterator<Item = (Uuid, Option<&'a Plan>)>,
+    ) -> Result<()> {
         let s = self.index.schema();
-        let pid_str = pid.to_string();
-        // Replace-in-place: same batch, so a crash between the two
-        // cannot leave the record indexed twice.
-        writer.delete_term(Term::from_field_text(s.pid, &pid_str));
-        writer
-            .add_document(doc!(
-                s.pid => pid_str,
-                s.name => plan.name.clone(),
-                s.alternate_names => plan.alternate_names.join(" "),
-                s.name_phonetic => phonetic_codes(&name_text(plan)),
-                s.identifiers => identifier_text(plan),
-                s.keywords => plan.keywords.join(" "),
-                s.tags => plan.tags.join(" "),
-                s.goals => goal_text(plan),
-                s.owner_org_name => plan.owner_org_name.clone().unwrap_or_default(),
-                s.code => plan.code.clone().unwrap_or_default(),
-                s.owner_org_id => plan.owner_org_id.clone().unwrap_or_default(),
-                s.kind => plan
-                    .kind
-                    .map_or_default(|k| format!("{k:?}").to_lowercase()),
-                s.status => plan
-                    .status
-                    .as_ref()
-                    .map_or_default(|t| format!("{t:?}").to_lowercase()),
-                s.active => "true",
-            ))
-            .map_err(tantivy_err)?;
-        pending.added += 1;
-        let mine = pending.added;
-        drop(pending);
-        self.commit_through(mine)
+        let mut last = None;
+        for (pid, plan) in plans {
+            let mut pending = self.writer();
+            let writer = &mut pending.writer;
+            let pid_str = pid.to_string();
+            // Replace-in-place: same batch, so a crash between the two
+            // cannot leave the record indexed twice.
+            writer.delete_term(Term::from_field_text(s.pid, &pid_str));
+            if let Some(plan) = plan {
+                writer
+                    .add_document(doc!(
+                        s.pid => pid_str,
+                        s.name => plan.name.clone(),
+                        s.alternate_names => plan.alternate_names.join(" "),
+                        s.name_phonetic => phonetic_codes(&name_text(plan)),
+                        s.identifiers => identifier_text(plan),
+                        s.keywords => plan.keywords.join(" "),
+                        s.tags => plan.tags.join(" "),
+                        s.goals => goal_text(plan),
+                        s.owner_org_name => plan.owner_org_name.clone().unwrap_or_default(),
+                        s.code => plan.code.clone().unwrap_or_default(),
+                        s.owner_org_id => plan.owner_org_id.clone().unwrap_or_default(),
+                        s.kind => plan
+                            .kind
+                            .map_or_default(|k| format!("{k:?}").to_lowercase()),
+                        s.status => plan
+                            .status
+                            .as_ref()
+                            .map_or_default(|t| format!("{t:?}").to_lowercase()),
+                        s.active => "true",
+                    ))
+                    .map_err(tantivy_err)?;
+            }
+            pending.added += 1;
+            last = Some(pending.added);
+        }
+        last.map_or(Ok(()), |last| self.commit_through(last))
     }
 
     /// Make every write up to number `mine` durable and visible to search, committing only if
@@ -268,15 +289,7 @@ impl SearchEngine {
     ///
     /// When the delete commit fails.
     pub fn delete_plan(&self, pid: Uuid) -> Result<()> {
-        let mut pending = self.writer();
-        let s = self.index.schema();
-        pending
-            .writer
-            .delete_term(Term::from_field_text(s.pid, &pid.to_string()));
-        pending.added += 1;
-        let mine = pending.added;
-        drop(pending);
-        self.commit_through(mine)
+        self.write_plans([(pid, None)])
     }
 
     /// Drop every document. Used by the rebuild task before replaying
@@ -317,6 +330,45 @@ impl SearchEngine {
             }
         };
         done.map_err(|e| err(&format!("record completeness: {e}")))
+    }
+
+    /// The writes the index is known to have missed so far; a rebuild reads it first, for [`Self::complete_unless_missed`].
+    #[must_use]
+    pub fn missed(&self) -> u64 {
+        *self.missed_guard()
+    }
+
+    /// Record that a write did not reach the index: it is not complete, so the next start fills it.
+    ///
+    /// # Errors
+    ///
+    /// When the file that says it is complete cannot be removed.
+    pub fn miss(&self) -> Result<()> {
+        let mut missed = self.missed_guard();
+        *missed += 1;
+        self.set_complete(false)
+    }
+
+    /// Record that the index holds every plan, unless it has missed a write since [`Self::missed`] said `before`; whether
+    /// it was recorded.
+    ///
+    /// # Errors
+    ///
+    /// When the file cannot be written.
+    pub fn complete_unless_missed(&self, before: u64) -> Result<bool> {
+        let missed = self.missed_guard();
+        if *missed != before {
+            return Ok(false);
+        }
+        self.set_complete(true)?;
+        Ok(true)
+    }
+
+    /// The count of missed writes; one poisoned by a panic is still a count.
+    fn missed_guard(&self) -> std::sync::MutexGuard<'_, u64> {
+        self.missed
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
     }
 
     /// **Blocking query** for duplicate detection: the candidate set an

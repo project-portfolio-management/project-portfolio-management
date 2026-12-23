@@ -223,6 +223,15 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 - Free float is now a slip of the start, as total float is. A chain of critical tasks runs across the assignee's days off.
 - A baseline taken before shows the new dates as a change. Not verified: the time a simulation takes on a large plan with many own calendars.
 
+### Fixed — a rebuild of the search index leaves the service free, and misses no plan (AU-137) (2026-12-23)
+
+- Each plan was committed to the index by itself, on a thread that also answers requests. A page of plans is now one commit, on a thread of its own: 3,001 plans took 2.8 s in
+  a debug build, no request thread was held for more than 10 ms, and a plan saved meanwhile waited at most 0.6 s.
+- A plan deleted during a rebuild moved another past the reader, and the index was marked complete without it. Plans are read by id.
+- A write to the index that fails removes the file `complete`, so the next start fills the index. A fill also takes deleted plans out.
+- Not done: a process that stops between saving a plan and writing it to the index leaves the index marked complete without that change. The runbook says what to do after a
+  crash.
+
 ### Fixed — the auditor findings stay quick for a caller with many hidden plans (AU-135) (2026-12-23)
 
 - The count of rows with no actor searched every snapshot in the database for every plan hidden from the caller: 17 to 31 s for 80,000 rows and 300 hidden plans. The
@@ -293,7 +302,7 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 - The index directory holds a file `complete` once every plan is in the index; a start without it fills the index, while it serves. A plan changed during a
   rebuild keeps its new text. **Changed:** the first start of this version fills an existing index once.
 - The runbook says that `task search_reindex` needs the service stopped, and how to rebuild without it.
-- Not done: a rebuild by an administrator over the API. Not verified: the time with many thousands of plans; each plan is committed by itself.
+- Not done: a rebuild by an administrator over the API.
 
 ### Fixed — scheduled work is tried again when it fails (AU-138) (2026-12-23)
 

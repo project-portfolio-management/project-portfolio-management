@@ -90,15 +90,18 @@ large plan makes them slower. Look at the trace for the slow route.
 The index is derived. At start the service fills it, while it serves, when it is
 empty and records exist or when it is not marked complete (the file `complete` in
 `SEARCH_INDEX_PATH`): after a lost volume, or a rebuild that a restart
-interrupted, a start is all that is needed. The first start of a version that
+interrupted, or a write to the index that failed (it is logged), a start is all that is needed. The first start of a version that
 writes this file fills an older index once.
+
+After a crash, or a container that was killed, the index can miss the changes that were being saved at that moment, and it
+is still marked complete: remove the file `complete` before the start, or rebuild by hand.
 
 To rebuild by hand, either way for each replica, as each has its own index:
 
 - **stop the service**, run `<service> task search_reindex`, and start it. The
   command cannot open the index while the service runs;
 - or, with little interruption, remove the file `complete` and restart. This
-  replaces every plan's entry but does not clear the index first.
+  replaces every plan's entry and takes out the deleted plans, but does not clear the index first.
 
 ### Uploads or downloads fail
 

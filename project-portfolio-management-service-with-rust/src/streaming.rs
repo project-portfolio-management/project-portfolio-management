@@ -345,25 +345,40 @@ async fn audit(
 /// their write did not happen when it did. Logged at `ERROR` because the
 /// consequence — a live plan invisible to search, and so invisible to
 /// the duplicate detector that blocks on the index — is silent until
-/// someone notices a missing hit. The repair is
+/// someone notices a missing hit. The next start repairs it ([`write_index`]), as does
 /// `cargo run -- task search_reindex`.
 ///
 /// The index write takes the writer lock and commits (an fsync), so it runs on the blocking pool,
 /// not on an async worker (CQ-10). The request still waits for it, so a plan is searchable as soon
 /// as its create answers, as before.
 pub(crate) async fn index_best_effort(pid: Uuid, plan: &Plan) {
+    let plan = plan.clone();
+    write_index(pid, move |engine| engine.index_plan(pid, &plan)).await;
+}
+
+/// Run one write to the index on the blocking pool. When it fails the index has not got every change, so it is no longer
+/// marked complete and the next start fills it (AU-137). That is recorded with the write, as the caller may go away.
+async fn write_index(
+    pid: Uuid,
+    write: impl FnOnce(&crate::search::SearchEngine) -> axa::Result<()> + Send + 'static,
+) {
     let Some(engine) = crate::search::engine() else {
         return;
     };
-    let plan = plan.clone();
-    match tokio::task::spawn_blocking(move || engine.index_plan(pid, &plan)).await {
-        Ok(Ok(())) => {}
-        Ok(Err(err)) => {
-            tracing::error!(%pid, error = %err, "failed to index plan; search will miss it until reindex");
+    let missed = move || {
+        if let Err(error) = engine.miss() {
+            tracing::error!(%pid, %error, "the index could not be marked as not complete; run search_reindex");
         }
-        Err(err) => {
-            tracing::error!(%pid, error = %err, "index task did not finish; search will miss it until reindex");
+    };
+    let done = tokio::task::spawn_blocking(move || {
+        if let Err(error) = write(engine) {
+            tracing::error!(%pid, %error, "the search index missed a change to a plan; the next start fills it");
+            missed();
         }
+    });
+    if let Err(error) = done.await {
+        tracing::error!(%pid, %error, "a write to the search index did not finish; the next start fills it");
+        missed();
     }
 }
 
@@ -371,14 +386,7 @@ pub(crate) async fn index_best_effort(pid: Uuid, plan: &Plan) {
 /// as [`index_best_effort`]). Called on soft-delete and on the duplicate
 /// side of a merge, so a retired plan stops being a search hit.
 async fn deindex_best_effort(pid: Uuid) {
-    let Some(engine) = crate::search::engine() else {
-        return;
-    };
-    match tokio::task::spawn_blocking(move || engine.delete_plan(pid)).await {
-        Ok(Ok(())) => {}
-        Ok(Err(err)) => tracing::error!(%pid, error = %err, "failed to remove plan from index"),
-        Err(err) => tracing::error!(%pid, error = %err, "deindex task did not finish"),
-    }
+    write_index(pid, move |engine| engine.delete_plan(pid)).await;
 }
 
 /// Create a plan, its `Created` event and its audit row: one transaction, whichever transport is active, so none of

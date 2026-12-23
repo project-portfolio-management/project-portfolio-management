@@ -60,41 +60,54 @@ pub async fn reindex(ctx: &AppContext, batch: u64) -> Result<ReindexReport> {
         )
     })?;
     engine.set_complete(false)?;
-    engine.clear()?;
-    let report = fill(ctx, engine, batch).await?;
-    engine.set_complete(true)?;
-    Ok(report)
+    blocking(|| engine.clear()).await?;
+    fill(ctx, engine, batch).await
 }
 
-/// Write every active row into the index, oldest first, without clearing it first.
-async fn fill(ctx: &AppContext, engine: &SearchEngine, batch: u64) -> Result<ReindexReport> {
+/// Run a write to the index on the blocking pool: it ends in a commit (an fsync), and the service answers meanwhile.
+async fn blocking<T: Send + 'static>(
+    write: impl FnOnce() -> Result<T> + Send + 'static,
+) -> Result<T> {
+    tokio::task::spawn_blocking(write)
+        .await
+        .map_err(|e| Error::string(&format!("the index write did not finish: {e}")))?
+}
+
+/// Write every active row into the index, oldest first, without clearing it first, take out every deleted one, and mark the index complete, unless
+/// another write to it failed meanwhile.
+async fn fill(
+    ctx: &AppContext,
+    engine: &'static SearchEngine,
+    batch: u64,
+) -> Result<ReindexReport> {
+    let missed = engine.missed();
     let mut report = ReindexReport::default();
-    // Page by page rather than all at once: the table can be far larger than the process's memory budget. A page is
-    // `LIMIT`/`OFFSET` in id order, as the paginator read it before SQ-1, until a page comes back empty.
+    // Page by page rather than all at once: the table can be far larger than the process's memory budget. A page begins
+    // after the last id of the one before, so that a plan deleted meanwhile moves no other past the reader.
     let size = i64::try_from(batch.max(1)).unwrap_or(i64::MAX);
-    let mut page: i64 = 0;
-    // An offset past `i64` is past the last row: there is no further page.
-    while let Some(offset) = size.checked_mul(page) {
-        let rows: Vec<plans::Model> = sqlx::query_as(
-            "SELECT * FROM plans WHERE deleted_at IS NULL ORDER BY id ASC LIMIT $1 OFFSET $2",
-        )
-        .bind(size)
-        .bind(offset)
-        .fetch_all(crate::db::pool(ctx))
-        .await?;
-        if rows.is_empty() {
+    let mut after = 0_i64;
+    loop {
+        let rows: Vec<plans::Model> =
+            sqlx::query_as("SELECT * FROM plans WHERE id > $1 ORDER BY id ASC LIMIT $2")
+                .bind(after)
+                .bind(size)
+                .fetch_all(crate::db::pool(ctx))
+                .await?;
+        let Some(last) = rows.last() else {
             break;
-        }
-        page += 1;
-        for row in &rows {
-            report.scanned += 1;
-            if index_row(engine, row)? {
-                report.indexed += 1;
-            } else {
-                report.skipped += 1;
-            }
-        }
+        };
+        after = last.id;
+        let active = rows.iter().filter(|row| row.deleted_at.is_none()).count();
+        let (rows, indexed) = index_rows(engine, rows).await?;
+        report.scanned += active;
+        report.indexed += indexed;
+        report.skipped += active - indexed;
         again_if_changed(ctx, engine, rows).await?;
+    }
+    if !blocking(move || engine.complete_unless_missed(missed)).await? {
+        tracing::warn!(
+            "the search index missed a write while it was filled; the next start fills it again"
+        );
     }
     tracing::info!(
         scanned = report.scanned,
@@ -105,15 +118,30 @@ async fn fill(ctx: &AppContext, engine: &SearchEngine, batch: u64) -> Result<Rei
     Ok(report)
 }
 
-/// Index one row; `false` when its payload is unreadable.
-fn index_row(engine: &SearchEngine, row: &plans::Model) -> Result<bool> {
-    match row.to_plan() {
-        Ok(plan) => engine.index_plan(row.pid, &plan).map(|()| true),
-        Err(err) => {
-            tracing::error!(pid = %row.pid, error = %err, "reindex: unreadable payload; skipped");
-            Ok(false)
+/// Index a page of rows in one commit, and take out those of deleted plans; the rows again, and how many were indexed.
+async fn index_rows(
+    engine: &'static SearchEngine,
+    rows: Vec<plans::Model>,
+) -> Result<(Vec<plans::Model>, usize)> {
+    blocking(move || {
+        let mut plans = Vec::with_capacity(rows.len());
+        for row in &rows {
+            if row.deleted_at.is_some() {
+                plans.push((row.pid, None));
+                continue;
+            }
+            match row.to_plan() {
+                Ok(plan) => plans.push((row.pid, Some(plan))),
+                Err(err) => {
+                    tracing::error!(pid = %row.pid, error = %err, "reindex: unreadable payload; skipped");
+                }
+            }
         }
-    }
+        engine.write_plans(plans.iter().map(|(pid, plan)| (*pid, plan.as_ref())))?;
+        let indexed = plans.iter().filter(|(_, plan)| plan.is_some()).count();
+        Ok((rows, indexed))
+    })
+    .await
 }
 
 /// The service writes while its start rebuilds, and a row read before a change and indexed after it would leave the old
@@ -121,25 +149,24 @@ fn index_row(engine: &SearchEngine, row: &plans::Model) -> Result<bool> {
 /// committed later than that reaches the index by itself, after this.
 async fn again_if_changed(
     ctx: &AppContext,
-    engine: &SearchEngine,
+    engine: &'static SearchEngine,
     mut indexed: Vec<plans::Model>,
 ) -> Result<()> {
     while !indexed.is_empty() {
         let ids: Vec<_> = indexed.iter().map(|row| row.id).collect();
-        let now: Vec<plans::Model> =
-            sqlx::query_as("SELECT * FROM plans WHERE id = ANY($1) AND deleted_at IS NULL")
-                .bind(ids)
-                .fetch_all(crate::db::pool(ctx))
-                .await?;
-        let before: HashMap<_, _> = indexed.iter().map(|row| (row.id, &row.data)).collect();
+        let now: Vec<plans::Model> = sqlx::query_as("SELECT * FROM plans WHERE id = ANY($1)")
+            .bind(ids)
+            .fetch_all(crate::db::pool(ctx))
+            .await?;
+        let before: HashMap<_, _> = indexed
+            .iter()
+            .map(|row| (row.id, (&row.data, row.deleted_at)))
+            .collect();
         let changed: Vec<plans::Model> = now
             .into_iter()
-            .filter(|row| before.get(&row.id) != Some(&&row.data))
+            .filter(|row| before.get(&row.id) != Some(&(&row.data, row.deleted_at)))
             .collect();
-        for row in &changed {
-            index_row(engine, row)?;
-        }
-        indexed = changed;
+        indexed = index_rows(engine, changed).await?.0;
     }
     Ok(())
 }
@@ -172,8 +199,7 @@ fn boot_reindex_enabled_for(value: Option<&str>) -> bool {
 /// Fill the index at the start of the service, **only if it is not known to be complete** or is empty while the table
 /// is not: the upgrade path for a service whose records predate the index, for an index directory that did not survive a
 /// restart, and for a rebuild that a restart interrupted (AU-137). An index built before completeness was recorded is
-/// filled once. What the index holds already stays, so search finds no less meanwhile; a document of a deleted plan
-/// that stays with it resolves to nothing.
+/// filled once. What the index holds already stays until its row is read, so search finds no less meanwhile.
 ///
 /// Returns `None` when no rebuild was needed (or possible), so a caller
 /// — and a test — can tell "skipped" from "rebuilt nothing".
@@ -187,7 +213,7 @@ pub async fn reindex_if_incomplete(ctx: &AppContext) -> Result<Option<ReindexRep
         // into.
         return Ok(None);
     };
-    let complete = engine.is_complete();
+    let (complete, missed) = (engine.is_complete(), engine.missed());
     if complete && engine.stats()?.num_docs > 0 {
         return Ok(None);
     }
@@ -198,7 +224,7 @@ pub async fn reindex_if_incomplete(ctx: &AppContext) -> Result<Option<ReindexRep
     // case, not a rebuild. Every plan from here on is indexed as it is written.
     if rows == 0 {
         if !complete {
-            engine.set_complete(true)?;
+            engine.complete_unless_missed(missed)?;
         }
         return Ok(None);
     }
@@ -207,9 +233,7 @@ pub async fn reindex_if_incomplete(ctx: &AppContext) -> Result<Option<ReindexRep
         "the search index is empty or was not completed; reindexing"
     );
     engine.set_complete(false)?;
-    let report = fill(ctx, engine, DEFAULT_BATCH).await?;
-    engine.set_complete(true)?;
-    Ok(Some(report))
+    Ok(Some(fill(ctx, engine, DEFAULT_BATCH).await?))
 }
 
 /// Run [`reindex_if_incomplete`] in the background, so boot is not blocked by

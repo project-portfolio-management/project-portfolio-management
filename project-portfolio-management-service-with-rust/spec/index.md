@@ -2143,8 +2143,12 @@ and its English `detail`; each fact a screen must show is a field, not only Engl
   the route does (`director_packs_reviewed_first`, migration `20261223000134`; AU-138). Test: as above.
 - **The search index says when it is complete.** The file `complete` in the index directory is written at the end of a rebuild and
   removed at its beginning. A start fills the index when the file is missing or the index is empty while plans exist, without
-  clearing it first, so an interrupted rebuild is finished and an index from before the file is filled once. While it is
-  filled, a plan changed meanwhile is read again. The `search_reindex` task clears it first and needs the service stopped, as
+  clearing it first, so an interrupted rebuild is finished and an index from before the file is filled once; a deleted plan is
+  taken out. While it is filled, a plan changed meanwhile is read again. Plans are read by id, a page after the last id of the
+  page before, and each page is one commit on the blocking pool, so the service answers and ordinary writes go on. A write to
+  the index that fails removes the file, and a rebuild under way then does not write it. A process that stops between a plan's
+  commit in the database and its write to the index leaves the file, so that one change stays missing: the runbook says what to
+  do after a crash. The `search_reindex` task clears it first and needs the service stopped, as
   the service holds the index (AU-137). Tests: `tests/requests/search_reindex.rs`.
 - **The audit trail is read through an index, and counted where it is.** `audit_logs` has an index by record and one by action and
   time. `GET /api/auditor/findings` counts the rows with no actor in the database and reads only the decisions its rules compare,

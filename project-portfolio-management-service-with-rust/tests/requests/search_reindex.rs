@@ -4,6 +4,7 @@
 use axa_test::prelude::*;
 use project_portfolio_management::app::App;
 use project_portfolio_management::models::plans::Model as PlanModel;
+use project_portfolio_management::streaming::{create_and_emit, delete_and_emit};
 use project_portfolio_management::tasks::search::{reindex, reindex_if_incomplete};
 use project_portfolio_management_matcher::Plan;
 use serial_test::serial;
@@ -162,7 +163,7 @@ async fn a_change_made_while_the_index_is_filled_is_not_lost() {
             let read: bool = sqlx::query_scalar(
                 "SELECT EXISTS (SELECT 1 FROM pg_stat_activity
                  WHERE datname = current_database() AND state = 'idle'
-                   AND query LIKE 'SELECT * FROM plans WHERE deleted_at IS NULL ORDER BY id ASC LIMIT%')",
+                   AND query LIKE 'SELECT * FROM plans WHERE id > $1 ORDER BY id ASC LIMIT%')",
             )
             .fetch_one(&mut other)
             .await
@@ -181,6 +182,153 @@ async fn a_change_made_while_the_index_is_filled_is_not_lost() {
         let found = |name: &str| engine.candidates(&Plan::new(name), 10).unwrap();
         assert_eq!(found("Marmalade"), [plan.pid.to_string()]);
         assert!(found("Heliotrope").is_empty(), "the old name is gone");
+    })
+    .await;
+}
+
+/// AU-137: a rebuild leaves the service free to answer. It runs here on one thread with another task, which is never kept
+/// waiting for a page of plans to be written.
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (DB_URL); run with: cargo test -- --ignored"]
+async fn a_rebuild_does_not_hold_up_the_service() {
+    super::isolate_search_index();
+    request::<App, _, _>(|_request, ctx| async move {
+        let mut txn = project_portfolio_management::db::begin(&ctx).await.unwrap();
+        for n in 0..300 {
+            PlanModel::create(&mut txn, &Plan::new(format!("Many {n}")))
+                .await
+                .unwrap();
+        }
+        txn.commit().await.unwrap();
+        let mut rebuild = std::pin::pin!(reindex(&ctx, 300));
+        let mut longest = std::time::Duration::ZERO;
+        let report = loop {
+            let turn = std::time::Instant::now();
+            let done =
+                std::future::poll_fn(|cx| std::task::Poll::Ready(rebuild.as_mut().poll(cx))).await;
+            longest = longest.max(turn.elapsed());
+            if let std::task::Poll::Ready(report) = done {
+                break report.unwrap();
+            }
+            tokio::task::yield_now().await;
+        };
+        assert_eq!(report.indexed, 300);
+        assert!(
+            longest < std::time::Duration::from_millis(500),
+            "held for {longest:?}"
+        );
+    })
+    .await;
+}
+
+/// AU-137: a plan deleted while the index is filled does not push another past the reader.
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (DB_URL); run with: cargo test -- --ignored"]
+async fn a_plan_deleted_during_a_rebuild_does_not_hide_another() {
+    super::isolate_search_index();
+    request::<App, _, _>(|_request, ctx| async move {
+        use sqlx::Connection;
+        let mut txn = project_portfolio_management::db::begin(&ctx).await.unwrap();
+        let first = PlanModel::create(&mut txn, &Plan::new("Chrysanthemum"))
+            .await
+            .unwrap();
+        let second = PlanModel::create(&mut txn, &Plan::new("Bougainvillea"))
+            .await
+            .unwrap();
+        PlanModel::create(&mut txn, &Plan::new("Agapanthus"))
+            .await
+            .unwrap();
+        txn.commit().await.unwrap();
+        let mut other = sqlx::PgConnection::connect(&std::env::var("DB_URL").expect("DB_URL"))
+            .await
+            .unwrap();
+        let engine = project_portfolio_management::search::engine().unwrap();
+        engine.clear().unwrap();
+        {
+            let mut rebuild = std::pin::pin!(reindex(&ctx, 1));
+            let deadline = std::time::Instant::now() + std::time::Duration::from_secs(30);
+            // Until the first page is in the index; the next is not asked for before the rebuild is polled again.
+            while engine.stats().unwrap().num_docs == 0 {
+                assert!(std::time::Instant::now() < deadline, "nothing was written");
+                std::future::poll_fn(|cx| {
+                    assert!(rebuild.as_mut().poll(cx).is_pending(), "it ended too soon");
+                    std::task::Poll::Ready(())
+                })
+                .await;
+                tokio::task::yield_now().await;
+            }
+            sqlx::query("UPDATE plans SET deleted_at = now(), active = false WHERE pid = $1")
+                .bind(first.pid)
+                .execute(&mut other)
+                .await
+                .unwrap();
+            rebuild.await.unwrap();
+        }
+        assert!(engine.is_complete());
+        assert_eq!(
+            engine.candidates(&Plan::new("Bougainvillea"), 10).unwrap(),
+            [second.pid.to_string()]
+        );
+    })
+    .await;
+}
+
+/// AU-137: an index that missed a write does not stay marked complete, so the next start fills it; nor does a rebuild that
+/// was under way mark it.
+#[tokio::test]
+#[ignore = "requires PostgreSQL (DB_URL); run with: cargo test -- --ignored"]
+async fn an_index_that_missed_a_write_is_filled_at_the_next_start() {
+    axa_test::own_process!();
+    super::isolate_search_index();
+    request::<App, _, _>(|_request, ctx| async move {
+        let engine = project_portfolio_management::search::engine().unwrap();
+        create_and_emit(&ctx, &Plan::new("Wisteria"), None)
+            .await
+            .unwrap();
+        let gone = create_and_emit(&ctx, &Plan::new("Delphinium"), None)
+            .await
+            .unwrap();
+        reindex(&ctx, 500).await.unwrap();
+        assert!(engine.is_complete());
+        // The index's list of its parts cannot be replaced, so no write to it can end; the directory can be written.
+        let list = std::path::Path::new(&engine.index_path).join("meta.json");
+        let aside = std::path::Path::new(&engine.index_path).join("meta.aside");
+        std::fs::rename(&list, &aside).unwrap();
+        std::fs::create_dir_all(list.join("in the way")).unwrap();
+        create_and_emit(&ctx, &Plan::new("Hydrangea"), None)
+            .await
+            .unwrap();
+        delete_and_emit(&ctx, gone.clone(), None).await.unwrap();
+        assert!(!engine.is_complete(), "it has not got every plan");
+        std::fs::remove_dir_all(&list).unwrap();
+        std::fs::rename(&aside, &list).unwrap();
+        // This process still holds the change it could not write; one that starts again finds the entry as it was.
+        engine
+            .index_plan(gone.pid, &Plan::new("Delphinium"))
+            .unwrap();
+
+        let report = reindex_if_incomplete(&ctx)
+            .await
+            .unwrap()
+            .expect("it is filled");
+        assert_eq!(report.indexed, 2);
+        assert!(
+            engine
+                .candidates(&Plan::new("Delphinium"), 10)
+                .unwrap()
+                .is_empty(),
+            "a deleted plan leaves it too"
+        );
+        assert_eq!(
+            engine
+                .candidates(&Plan::new("Hydrangea"), 10)
+                .unwrap()
+                .len(),
+            1
+        );
+        assert!(engine.is_complete());
     })
     .await;
 }

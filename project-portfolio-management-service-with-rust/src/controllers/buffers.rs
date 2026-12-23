@@ -16,7 +16,7 @@ use crate::buffers;
 use crate::critical_chain::{self, Outcome};
 
 /// Explanation returned with every buffer answer: it is advice only and states how buffers are sized and which links are followed.
-const NOTE: &str = "This is advice; nothing has been changed. Tasks are scheduled at their aggressive estimates where they have one (the others keep their likely duration and are listed; a milestone needs none), levelled for people's time as for the critical chain. Each buffer is sized from the safety removed from its tasks (safe minus aggressive) by the rule printed, in business days of the plan's calendar. The room before a feeding buffer's join is what the link that joins them leaves, its kind and its lag counted. A feeding buffer that would push the critical chain is flagged with the days, not absorbed. Resource buffers are alerts that a person must be ready, not time. Only finish-to-start dependencies are followed as chain links.";
+const NOTE: &str = "This is advice; nothing has been changed. Tasks are scheduled at their aggressive estimates where they have one (the others keep their likely duration and are listed; a milestone needs none), levelled for people's time as for the critical chain. Each buffer is sized from the safety removed from its tasks (safe minus aggressive) by the rule printed, in business days of the plan's calendar. The room before a feeding buffer's join is the days the last task can slip, on days its person works, before the link that joins them pushes the chain, its kind and its lag counted. A feeding buffer that would push the critical chain is flagged with the days, not absorbed. Resource buffers are alerts that a person must be ready, not time. Only finish-to-start dependencies are followed as chain links.";
 
 /// Days of warning for resource buffers from `PROJECT_PORTFOLIO_MANAGEMENT_RESOURCE_BUFFER_DAYS` (0 to 30, default 2). The flag is true when the setting was present but unusable, so the default was used.
 fn resource_lead_days() -> (i64, bool) {
@@ -162,9 +162,11 @@ pub(crate) async fn build(
             let room = f
                 .tasks
                 .last()
-                .and_then(|t| when.get(t))
+                .and_then(|t| nodes.iter().find(|n| n.pid == *t).zip(when.get(t)))
                 .zip(when.get(&f.joins))
-                .map_or(0, |(last, join)| f.room(last, join));
+                .map_or(0, |((node, last), join)| {
+                    f.room((node, last), join, cal, &net.own)
+                });
             v["buffer_days"] = json!(days);
             v["room_before_join_days"] = json!(room.max(0));
             v["would_push_chain"] = json!(days > room);

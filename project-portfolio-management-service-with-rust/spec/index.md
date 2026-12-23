@@ -2177,12 +2177,14 @@ and `…::equally_long_chains_break_the_tie_by_input_order_whatever_the_edge_ord
 - A **milestone** holds no work, so its removed safety is 0 and it never counts as a task lacking an estimate, on the chain or
   on a feeding chain (CC-2 refuses an estimate for one).
 - The **room** before a feeding chain joins is the days its last task can slip before the link that joins them pushes the
-  chain: the link's kind and its lag count, so a finish-to-start link with five days of lag leaves five days less.
+  chain: the link's kind and its lag count, so a finish-to-start link with five days of lag leaves five days less. It slips to a day **its own person** works: for someone
+  who works Monday to Wednesday and ends on Wednesday, a chain task on Monday leaves no room. The room is the task's free float, were
+  that link the only one (2026-12-23).
 - The stand-in chain of a declared buffer (DP-7) is the baselined work with **no float or less**: work already short of a date
   is the most critical. This is read from the stored baseline, so an existing baseline gives the new figure too.
 
 Checked by `critical_chain::tests::a_part_time_persons_days_off_do_not_break_a_resource_link`,
-`buffers::tests::the_room_before_a_join_counts_the_links_lag_and_kind` and two database tests in `tests/requests/cpm.rs`.
+`buffers::tests::the_room_before_a_join_counts_the_links_lag_and_kind`, `…::the_room_before_a_join_leaves_out_days_the_feeders_person_does_not_work` and two database tests in `tests/requests/cpm.rs`.
 
 ## Earned-value snapshots (SC-5, AU-25, 2026-12-05)
 

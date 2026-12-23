@@ -9,6 +9,12 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Fixed — the room before a join leaves out days nobody can use (AU-167) (2026-12-23)
+
+- **`room_before_join_days`, `would_push_chain` and `push_days` change** where the last feeding task's person is part-time or away. The room counted days that person does
+  not work, so a two-day buffer could seem to fit between a Wednesday and a Monday that a Monday-to-Wednesday person cannot fill. It is now the days the task can slip.
+- Not done: the size of a buffer is still in the plan's business days, not the person's.
+
 ### Fixed — a pin is judged by where the work lands (AU-127) (2026-12-23)
 
 - **`hard_conflict` changes** for a must-start-on or must-finish-on task whose assignee has a calendar of their own. A pin on a day they do not work was compared by

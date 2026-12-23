@@ -1877,6 +1877,27 @@ async fn a_milestone_on_the_chain_does_not_refuse_the_buffers_and_a_lag_takes_ro
         let f = &r["feeding_buffers"][0];
         assert_eq!(f["room_before_join_days"], 1, "{f}");
         assert_eq!((&f["buffer_days"], &f["push_days"]), (&json!(2), &json!(1)));
+        // Done by someone who is away from day 3, F cannot end a day later: the day between is no room.
+        let other = format!("person:{}", uuid::Uuid::new_v4());
+        request
+            .post(&format!("/api/plans/{p}/tasks/{}/assign", ids["F"]))
+            .json(&json!({ "assignee_ref": other }))
+            .await
+            .assert_status_ok();
+        request
+            .post("/api/non-working")
+            .json(&json!({
+                "person_ref": other, "starts_on": "2026-10-07", "ends_on": "2026-10-30", "kind": "leave"
+            }))
+            .await
+            .assert_status_ok();
+        let away: Value = request
+            .get(&format!("/api/plans/{p}/critical-chain-buffers"))
+            .await
+            .json();
+        let f = &away["feeding_buffers"][0];
+        assert_eq!(f["room_before_join_days"], 0, "{f}");
+        assert_eq!(f["push_days"], 2, "{f}");
         // The buffers can be frozen and read back, the milestone among the chain's tasks.
         request
             .post(&format!("/api/plans/{p}/buffer-plan"))

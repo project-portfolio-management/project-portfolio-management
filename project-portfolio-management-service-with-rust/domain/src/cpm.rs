@@ -611,16 +611,31 @@ pub fn earliest_start(
     place.starting(position).0
 }
 
-/// How many business days `pred` can slip before a link of this `kind` and `lag` pushes `succ`; negative when the link
-/// is broken already.
+/// How many business days the start of `node`, scheduled as `pred`, can slip before `link` pushes `succ`: its free float,
+/// were this link the only one. The slip ends on a day the calendar it runs on works, so days nobody could use are no
+/// room (AU-167). Negative when the link is broken already.
 #[must_use]
-pub fn link_slack(kind: Kind, lag: i64, pred: &NodeResult, succ: &NodeResult) -> i64 {
-    match kind {
-        Kind::Fs => succ.es_index - (pred.ef_index + lag),
-        Kind::Ss => succ.es_index - (pred.es_index + lag),
-        Kind::Ff => succ.ef_index - (pred.ef_index + lag),
-        Kind::Sf => succ.ef_index - (pred.es_index + lag),
-    }
+pub fn link_slack(
+    link: &Edge,
+    node: &Node,
+    calendar: &WorkCalendar,
+    own_calendars: &[WorkCalendar],
+    pred: &NodeResult,
+    succ: &NodeResult,
+) -> i64 {
+    let place = Placement {
+        plan: calendar,
+        own: node.own_calendar.and_then(|k| own_calendars.get(k)),
+        days: node.duration.unwrap_or(0),
+    };
+    let mut upper = Bounds {
+        start: None,
+        finish: None,
+    };
+    upper.cut(Limit::on_predecessor(link, (succ.es_index, succ.ef_index)));
+    place
+        .latest(upper)
+        .map_or(0, |(start, _)| start - pred.es_index)
 }
 
 /// Run the analysis with no per-node calendars.

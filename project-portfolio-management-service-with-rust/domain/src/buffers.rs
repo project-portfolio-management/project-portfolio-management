@@ -21,7 +21,7 @@ use std::collections::{HashMap, HashSet};
 use serde::Serialize;
 use uuid::Uuid;
 
-use crate::cpm::{Edge, Kind, NodeResult, WorkCalendar, link_slack};
+use crate::cpm::{Edge, Kind, Node, NodeResult, WorkCalendar, link_slack};
 use crate::datetime::Date;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -104,11 +104,25 @@ pub struct Feeding {
 }
 
 impl Feeding {
-    /// Business days the feeding chain's end can slip before it pushes the task it joins, over the link that joins
-    /// them. `last` is its last task and `join` the chain's, as scheduled. Below zero when the link is broken already.
+    /// Business days the feeding chain's last task can slip, on the days its person works, before it pushes the task it
+    /// joins over the link that joins them. `last` is that task and where it is scheduled, `join` the chain's; the
+    /// calendars are those of the schedule. Below zero when the link is broken already.
     #[must_use]
-    pub fn room(&self, last: &NodeResult, join: &NodeResult) -> i64 {
-        link_slack(self.kind, self.lag, last, join)
+    pub fn room(
+        &self,
+        last: (&Node, &NodeResult),
+        join: &NodeResult,
+        calendar: &WorkCalendar,
+        own_calendars: &[WorkCalendar],
+    ) -> i64 {
+        let link = Edge {
+            pid: Uuid::nil(),
+            pred: last.0.pid,
+            succ: self.joins,
+            kind: self.kind,
+            lag: self.lag,
+        };
+        link_slack(&link, last.0, calendar, own_calendars, last.1, join)
     }
 }
 
@@ -452,7 +466,7 @@ mod tests {
     /// AU-167: the room before a join is read over the link that joins, its kind and its lag.
     #[test]
     fn the_room_before_a_join_counts_the_links_lag_and_kind() {
-        use crate::cpm::{Node, Options, analyze};
+        use crate::cpm::{Options, analyze};
         // Chain 10 (ten days) -> 11 (four days). Task 1 (three days, from the first day) feeds 11.
         let start = Date::from_ymd_opt(2026, 10, 5);
         let node = |n: u128, days: i64, planned_start: Option<Date>| Node {
@@ -474,7 +488,7 @@ mod tests {
             let of = |n: u128| r.nodes.iter().find(|x| x.pid == id(n)).unwrap();
             let pids = [id(10), id(11), id(1)];
             let f = feeding_chains(&pids[..2], &pids, &edges, &dur(&[(1, 3)])).remove(0);
-            f.room(of(1), of(11))
+            f.room((&nodes[2], of(1)), of(11), &every_day, &[])
         };
         // It ends on day 3 and the chain task starts on day 10.
         assert_eq!(room(Kind::Fs, 0), 7);
@@ -485,5 +499,51 @@ mod tests {
         // The chain task ends on day 14.
         assert_eq!(room(Kind::Ff, 1), 10);
         assert_eq!(room(Kind::Sf, 12), 2);
+    }
+
+    /// AU-167: the room is what the feeding task can slip on its own person's days, its free float, not the days between.
+    #[test]
+    fn the_room_before_a_join_leaves_out_days_the_feeders_person_does_not_work() {
+        use crate::cpm::{Options, analyze_with};
+        // Chain 10 (from Monday 5 October) -> 11. Task 1, three days, is done by a person who works Monday to Wednesday.
+        let start = Date::from_ymd_opt(2026, 10, 5);
+        let node = |n: u128, days: i64, planned_start: Option<Date>| Node {
+            pid: id(n),
+            duration: Some(days),
+            planned_start,
+            ..Node::default()
+        };
+        let week = WorkCalendar::mon_fri();
+        let theirs =
+            [WorkCalendar::new([true, true, true, false, false, false, false], []).unwrap()];
+        let room = |chain_days: i64, kind: Kind, lag: i64| {
+            let feeder = Node {
+                own_calendar: Some(0),
+                ..node(1, 3, start)
+            };
+            let nodes = [node(10, chain_days, start), node(11, 4, None), feeder];
+            let join = Edge {
+                kind,
+                lag,
+                ..edge(2, 1, 11)
+            };
+            let edges = [edge(1, 10, 11), join];
+            let r = analyze_with(&nodes, &edges, &week, &theirs, Options::default()).unwrap();
+            let of = |n: u128| r.nodes.iter().find(|x| x.pid == id(n)).unwrap();
+            let pids = [id(10), id(11), id(1)];
+            let f = feeding_chains(&pids[..2], &pids, &edges, &dur(&[(1, 3)])).remove(0);
+            let room = f.room((&nodes[2], of(1)), of(11), &week, &theirs);
+            assert_eq!(room, of(1).free_float, "{chain_days} {kind:?} {lag}");
+            room
+        };
+        // It ends on Wednesday and the chain task starts on Monday: Thursday and Friday are no room.
+        assert_eq!(room(5, Kind::Fs, 0), 0);
+        // From the Wednesday after, it can end on Monday or Tuesday, and so start on Tuesday or Wednesday.
+        assert_eq!(room(6, Kind::Fs, 0), 1);
+        assert_eq!(room(7, Kind::Fs, 0), 2);
+        assert_eq!(room(8, Kind::Fs, 0), 5);
+        assert_eq!(room(8, Kind::Fs, 3), 0);
+        // Held by its start: Friday would do for the link, and they start by Wednesday.
+        assert_eq!(room(4, Kind::Ss, 0), 2);
     }
 }

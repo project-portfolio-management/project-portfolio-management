@@ -370,13 +370,17 @@ pub(super) async fn convert_note(
     .fetch_one(tx.conn())
     .await?;
     let note_pid = note.pid;
-    // `fetch_one`: an update that finds no row is an error, as before SQ-1.
-    let updated: sprint_notes::Model =
-        sqlx::query_as("UPDATE sprint_notes SET task_pid = $1 WHERE id = $2 RETURNING *")
-            .bind(task.pid)
-            .bind(note.id)
-            .fetch_one(tx.conn())
-            .await?;
+    // Only a note that still has no task: with no row back, the task made here goes too (AU-134).
+    let updated: sprint_notes::Model = sqlx::query_as(
+        "UPDATE sprint_notes SET task_pid = $1
+         WHERE id = $2 AND task_pid IS NULL AND deleted_at IS NULL
+         RETURNING *",
+    )
+    .bind(task.pid)
+    .bind(note.id)
+    .fetch_optional(tx.conn())
+    .await?
+    .ok_or_else(|| refuse("note is already converted"))?;
     AuditModel::record_on(
         tx.conn(),
         note_pid,

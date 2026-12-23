@@ -832,11 +832,18 @@ async fn convert_to_issue(
     .bind(times.acknowledged_at.map(|t| t.fixed_offset()))
     .fetch_one(tx.conn())
     .await?;
-    sqlx::query("UPDATE control_actions SET converted_issue_pid = $1 WHERE id = $2 RETURNING id")
-        .bind(issue_pid)
-        .bind(action.id)
-        .fetch_one(tx.conn())
-        .await?;
+    // Only an action that is still open and unconverted: with no row back, what was made here goes too (AU-134).
+    sqlx::query(
+        "UPDATE control_actions SET converted_issue_pid = $1
+         WHERE id = $2 AND converted_task_pid IS NULL AND converted_issue_pid IS NULL
+           AND closed_at IS NULL AND deleted_at IS NULL
+         RETURNING id",
+    )
+    .bind(issue_pid)
+    .bind(action.id)
+    .fetch_optional(tx.conn())
+    .await?
+    .ok_or_else(|| unprocessable("action is already converted or closed"))?;
     AuditModel::record_on(
         tx.conn(),
         control.pid,
@@ -961,11 +968,18 @@ async fn convert_action(
     .bind(&action.owner_ref)
     .execute(tx.conn())
     .await?;
-    sqlx::query("UPDATE control_actions SET converted_task_pid = $1 WHERE id = $2 RETURNING id")
-        .bind(task_pid)
-        .bind(action.id)
-        .fetch_one(tx.conn())
-        .await?;
+    // Only an action that is still open and unconverted: with no row back, what was made here goes too (AU-134).
+    sqlx::query(
+        "UPDATE control_actions SET converted_task_pid = $1
+         WHERE id = $2 AND converted_task_pid IS NULL AND converted_issue_pid IS NULL
+           AND closed_at IS NULL AND deleted_at IS NULL
+         RETURNING id",
+    )
+    .bind(task_pid)
+    .bind(action.id)
+    .fetch_optional(tx.conn())
+    .await?
+    .ok_or_else(|| unprocessable("action is already converted or closed"))?;
 
     AuditModel::record_on(
         tx.conn(),

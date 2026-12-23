@@ -986,7 +986,7 @@ enum Source {
 /// A live, unfinished issue on this plan already raised from this source, if any. Only this plan's: an issue on another
 /// plan can name any pid, and answering for it would disclose that issue.
 async fn existing_open(
-    ctx: &AppContext,
+    tx: &mut crate::db::Tx,
     plan: Uuid,
     from: Source,
     source: Uuid,
@@ -1008,7 +1008,7 @@ async fn existing_open(
     Ok(sqlx::query_as(sql)
         .bind(plan)
         .bind(source)
-        .fetch_optional(crate::db::pool(ctx))
+        .fetch_optional(tx.conn())
         .await?)
 }
 
@@ -1027,9 +1027,10 @@ fn already(existing: &issues::Model) -> Error {
 }
 
 #[expect(clippy::too_many_arguments)]
-/// Inserts an `open` issue derived from a risk or task and audits `issue_raised` in the same transaction. The owner is kept only if it is a valid person reference, and the title is cut to the maximum length.
+/// Inserts an `open` issue derived from a risk or task and audits `issue_raised`, in the caller's transaction. The owner is kept only if it is a valid person reference, and the title is cut to the maximum length.
 async fn insert_from_source(
-    ctx: &AppContext,
+    tx: &mut crate::db::Tx,
+    start: Placed,
     caller: &MaybeAuthUser,
     plan: Uuid,
     title: String,
@@ -1041,10 +1042,8 @@ async fn insert_from_source(
     source_task_pid: Option<Uuid>,
 ) -> Result<issues::Model> {
     let now = today();
-    let start = initial(&super::workflow::in_force_issue(ctx, plan, kind).await?);
     let moment = Timestamp::now();
     let times = raised_times(&start, moment);
-    let mut tx = crate::db::begin(ctx).await?;
     // The columns the old insert set, no more: `resolved_at`, `closed_at`, `occurred_at` and `detected_at` take
     // their defaults.
     let row: issues::Model = sqlx::query_as(
@@ -1085,7 +1084,6 @@ async fn insert_from_source(
     )
     .await
     .map_err(super::audit_failed)?;
-    tx.commit().await?;
     Ok(row)
 }
 
@@ -1101,20 +1099,24 @@ async fn from_risk(
     let standing = super::plan_roles::standing(&ctx, &caller, plan).await?;
     super::plan_roles::require(&standing, &[crate::plan_roles::ISSUE_ADD])?;
     let risk_pid = super::parse_pid(&risk_pid)?;
+    let start = initial(&super::workflow::in_force_issue(&ctx, plan, "risk").await?);
+    let mut tx = crate::db::begin(&ctx).await?;
+    // The risk is held, so that two requests at the same moment do not both find no issue (AU-134).
     let risk: risks::Model = sqlx::query_as(
-        "SELECT * FROM risks WHERE pid = $1 AND plan_pid = $2 AND deleted_at IS NULL LIMIT 1",
+        "SELECT * FROM risks WHERE pid = $1 AND plan_pid = $2 AND deleted_at IS NULL FOR UPDATE",
     )
     .bind(risk_pid)
     .bind(plan)
-    .fetch_optional(crate::db::pool(&ctx))
+    .fetch_optional(tx.conn())
     .await?
     .ok_or(Error::NotFound)?;
-    if let Some(found) = existing_open(&ctx, plan, Source::Risk, risk.pid).await? {
+    if let Some(found) = existing_open(&mut tx, plan, Source::Risk, risk.pid).await? {
         return Err(already(&found));
     }
     let severity = rules::severity_from_exposure(risk.probability * risk.impact);
     let row = insert_from_source(
-        &ctx,
+        &mut tx,
+        start,
         &caller,
         plan,
         risk.title.clone(),
@@ -1126,6 +1128,7 @@ async fn from_risk(
         None,
     )
     .await?;
+    tx.commit().await?;
     format::json(view(&row, today()))
 }
 
@@ -1142,12 +1145,15 @@ async fn from_task(
     let standing = super::plan_roles::standing(&ctx, &caller, plan).await?;
     super::plan_roles::require(&standing, &[crate::plan_roles::ISSUE_ADD])?;
     let task_pid = super::parse_pid(&task_pid)?;
+    let start = initial(&super::workflow::in_force_issue(&ctx, plan, "blocker").await?);
+    let mut tx = crate::db::begin(&ctx).await?;
+    // The task is held, as the risk is in `from_risk`.
     let task: tasks::Model = sqlx::query_as(
-        "SELECT * FROM tasks WHERE pid = $1 AND plan_pid = $2 AND deleted_at IS NULL LIMIT 1",
+        "SELECT * FROM tasks WHERE pid = $1 AND plan_pid = $2 AND deleted_at IS NULL FOR UPDATE",
     )
     .bind(task_pid)
     .bind(plan)
-    .fetch_optional(crate::db::pool(&ctx))
+    .fetch_optional(tx.conn())
     .await?
     .ok_or(Error::NotFound)?;
     if task.status != "blocked" {
@@ -1155,11 +1161,12 @@ async fn from_task(
             "only a blocked task can be raised as an issue",
         ));
     }
-    if let Some(found) = existing_open(&ctx, plan, Source::Task, task.pid).await? {
+    if let Some(found) = existing_open(&mut tx, plan, Source::Task, task.pid).await? {
         return Err(already(&found));
     }
     let row = insert_from_source(
-        &ctx,
+        &mut tx,
+        start,
         &caller,
         plan,
         format!("Blocked: {}", task.title),
@@ -1171,6 +1178,7 @@ async fn from_task(
         Some(task.pid),
     )
     .await?;
+    tx.commit().await?;
     format::json(view(&row, today()))
 }
 

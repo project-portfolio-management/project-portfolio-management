@@ -210,26 +210,6 @@ async fn waiting(db: &mut impl crate::db::Session) -> Result<Vec<queue::Model>> 
     )
 }
 
-/// Mark a waiting programme as started.
-async fn mark_started(
-    db: &mut impl crate::db::Session,
-    entry: Option<queue::Model>,
-    today: crate::datetime::Date,
-) -> Result<()> {
-    if let Some(q) = entry {
-        // `fetch_one`: an update that finds no row is an error, as before SQ-1.
-        sqlx::query_scalar::<_, i64>(
-            "UPDATE start_queue_entries SET status = $1, resolved_on = $2 WHERE id = $3 RETURNING id",
-        )
-        .bind("started")
-        .bind(Some(today))
-        .bind(q.id)
-        .fetch_one(db.ex())
-        .await?;
-    }
-    Ok(())
-}
-
 /// The waiting entry of a programme, if it is in the queue.
 async fn waiting_entry(ctx: &AppContext, plan: Uuid) -> Result<Option<queue::Model>> {
     Ok(sqlx::query_as(
@@ -265,20 +245,107 @@ async fn start_check(
     }))
 }
 
-/// The gate for a move into delivery. Allows it, or refuses with 422 `start_refused`, queueing the programme.
+/// A start the gate let through: what is still to check and to write, in the transaction that moves the phase.
+pub(crate) struct Cleared {
+    /// The reason given and the refusals it overrides, when the check would have refused.
+    overridden: Option<(String, Vec<Refusal>)>,
+}
+
+impl Cleared {
+    /// Take the place: record the override if there is one, and take the programme out of the queue. `false`, with
+    /// nothing written, when another programme took the last place since the gate counted (AU-134).
+    ///
+    /// # Errors
+    ///
+    /// A database error, or an audit row that could not be written.
+    pub(crate) async fn take_place(
+        &self,
+        tx: &mut crate::db::Tx,
+        caller: &MaybeAuthUser,
+        plan: Uuid,
+    ) -> Result<bool> {
+        let today = crate::tz::deployment_today();
+        if let Some((reason, refusals)) = &self.overridden {
+            sqlx::query(
+                "INSERT INTO start_overrides (pid, plan_pid, reason, refusals, decided_by, decided_on)
+                 VALUES ($1, $2, $3, $4, $5, $6)",
+            )
+            .bind(Uuid::new_v4())
+            .bind(plan)
+            .bind(reason)
+            .bind(serde_json::to_string(refusals).unwrap_or_default())
+            .bind(caller.actor())
+            .bind(today)
+            .execute(tx.conn())
+            .await?;
+            AuditModel::record_on(
+                tx.conn(),
+                plan,
+                "start_override",
+                caller.actor(),
+                Some(json!({ "refusals": refusals })),
+            )
+            .await
+            .map_err(super::audit_failed)?;
+        } else if !place_free(tx, plan, today).await? {
+            return Ok(false);
+        }
+        sqlx::query(
+            "UPDATE start_queue_entries SET status = 'started', resolved_on = $1
+             WHERE plan_pid = $2 AND status = 'waiting'",
+        )
+        .bind(today)
+        .bind(plan)
+        .execute(tx.conn())
+        .await?;
+        Ok(true)
+    }
+}
+
+/// Whether the limit on programmes in delivery leaves a place for `plan`, counted under a lock that one start holds at
+/// a time.
+async fn place_free(
+    tx: &mut crate::db::Tx,
+    plan: Uuid,
+    today: crate::datetime::Date,
+) -> Result<bool> {
+    let (Some(limit), _) = rules::limit() else {
+        return Ok(true);
+    };
+    super::advisory_lock_on(tx, "programme-start", "all").await?;
+    let statuses = super::programme_gates::status_map_on(tx, today).await?;
+    let others: Vec<(Uuid, Option<String>)> = sqlx::query_as(
+        "SELECT pid, phase FROM plans WHERE deleted_at IS NULL AND kind = 'Program' AND pid <> $1",
+    )
+    .bind(plan)
+    .fetch_all(tx.conn())
+    .await?;
+    let taken = others
+        .iter()
+        .filter(|(pid, phase)| {
+            rules::in_delivery(
+                phase.as_deref(),
+                statuses.get(pid).copied().unwrap_or("active"),
+            )
+        })
+        .count();
+    Ok(taken < limit)
+}
+
+/// The gate for a move into delivery. Allows it, or refuses with 422 `start_refused`, queueing the programme. `None` when
+/// the move is no start (not a programme, or one in delivery already).
 ///
 /// # Errors
 ///
 /// 422 when refused and no override reason was given; a database error otherwise.
-#[expect(clippy::too_many_lines)]
 pub(crate) async fn gate(
     ctx: &AppContext,
     caller: &MaybeAuthUser,
     plan: &plans::Model,
     override_reason: Option<&str>,
-) -> Result<()> {
+) -> Result<Option<Cleared>> {
     if plan.kind.as_deref() != Some("Program") {
-        return Ok(());
+        return Ok(None);
     }
     let today = crate::tz::deployment_today();
     let status = super::programme_gates::status_map(ctx, today)
@@ -287,45 +354,21 @@ pub(crate) async fn gate(
         .copied()
         .unwrap_or("active");
     if rules::in_delivery(plan.phase.as_deref(), status) {
-        return Ok(());
+        return Ok(None);
     }
     let e = evaluate(ctx, plan).await?;
-    let entry = waiting_entry(ctx, plan.pid).await?;
     if e.refusals.is_empty() {
-        return mark_started(&mut crate::db::pool(ctx), entry, today).await;
+        return Ok(Some(Cleared { overridden: None }));
     }
-    let text = serde_json::to_string(&e.refusals).unwrap_or_default();
     if let Some(r) = override_reason
         .map(str::trim)
         .filter(|r| r.chars().count() >= 10)
     {
-        // The override, the audit row and the start are one change.
-        let mut tx = crate::db::begin(ctx).await?;
-        sqlx::query(
-            "INSERT INTO start_overrides (pid, plan_pid, reason, refusals, decided_by, decided_on)
-             VALUES ($1, $2, $3, $4, $5, $6)",
-        )
-        .bind(Uuid::new_v4())
-        .bind(plan.pid)
-        .bind(r)
-        .bind(text)
-        .bind(caller.actor())
-        .bind(today)
-        .execute(tx.conn())
-        .await?;
-        AuditModel::record_on(
-            tx.conn(),
-            plan.pid,
-            "start_override",
-            caller.actor(),
-            Some(json!({ "refusals": e.refusals })),
-        )
-        .await
-        .map_err(super::audit_failed)?;
-        mark_started(&mut tx, entry, today).await?;
-        tx.commit().await?;
-        return Ok(());
+        return Ok(Some(Cleared {
+            overridden: Some((r.to_string(), e.refusals)),
+        }));
     }
+    let text = serde_json::to_string(&e.refusals).unwrap_or_default();
     // Who may be counted in the queue, worked out before the transaction opens: the pool may hold a single
     // connection, and nothing may ask for a second while one is held.
     let mut pids: Vec<Uuid> = waiting(&mut crate::db::pool(ctx))
@@ -337,30 +380,19 @@ pub(crate) async fn gate(
     let readable = super::plan_access::readable_plans(ctx, caller, &pids).await;
     // The queue entry and the audit row of the refusal are one change.
     let mut tx = crate::db::begin(ctx).await?;
-    let position = if let Some(q) = entry {
-        // `fetch_one`: an update that finds no row is an error, as before SQ-1.
-        sqlx::query_scalar::<_, i64>(
-            "UPDATE start_queue_entries SET refusals = $1 WHERE id = $2 RETURNING id",
-        )
-        .bind(text)
-        .bind(q.id)
-        .fetch_one(tx.conn())
-        .await?;
-        q.id
-    } else {
-        sqlx::query_scalar::<_, i64>(
-            "INSERT INTO start_queue_entries (pid, plan_pid, status, refusals, queued_on)
-             VALUES ($1, $2, $3, $4, $5)
-             RETURNING id",
-        )
-        .bind(Uuid::new_v4())
-        .bind(plan.pid)
-        .bind("waiting")
-        .bind(text)
-        .bind(today)
-        .fetch_one(tx.conn())
-        .await?
-    };
+    // A programme waits once: asked again, it keeps its place and takes the new reasons.
+    let position: i64 = sqlx::query_scalar(
+        "INSERT INTO start_queue_entries (pid, plan_pid, status, refusals, queued_on)
+         VALUES ($1, $2, 'waiting', $3, $4)
+         ON CONFLICT (plan_pid) WHERE status = 'waiting' DO UPDATE SET refusals = EXCLUDED.refusals
+         RETURNING id",
+    )
+    .bind(Uuid::new_v4())
+    .bind(plan.pid)
+    .bind(text)
+    .bind(today)
+    .fetch_one(tx.conn())
+    .await?;
     // The place among the programmes the caller may read: a private plan is not counted for anyone else.
     let waiting_now = waiting(&mut tx).await?;
     let place = waiting_now
@@ -409,15 +441,18 @@ async fn withdraw(
         .await?
         .ok_or(Error::NotFound)?;
     let mut tx = crate::db::begin(&ctx).await?;
-    // `fetch_one`: an update that finds no row is an error, as before SQ-1.
+    // Only while it waits: one that started meanwhile has left the queue (AU-134).
     sqlx::query_scalar::<_, i64>(
-        "UPDATE start_queue_entries SET status = $1, resolved_on = $2 WHERE id = $3 RETURNING id",
+        "UPDATE start_queue_entries SET status = $1, resolved_on = $2
+         WHERE id = $3 AND status = 'waiting'
+         RETURNING id",
     )
     .bind("withdrawn")
     .bind(Some(crate::tz::deployment_today()))
     .bind(q.id)
-    .fetch_one(tx.conn())
-    .await?;
+    .fetch_optional(tx.conn())
+    .await?
+    .ok_or(Error::NotFound)?;
     AuditModel::record_on(
         tx.conn(),
         plan.pid,

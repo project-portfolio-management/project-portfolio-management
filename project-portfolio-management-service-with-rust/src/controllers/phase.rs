@@ -61,6 +61,56 @@ pub(crate) struct PhasePayload {
     start_override_reason: Option<String>,
 }
 
+/// How often a start asks for a place that another programme takes before it.
+const START_TRIES: usize = 3;
+
+/// The transaction of a phase move, with the plan locked, the move checked on the plan as it is now, and, for a
+/// programme that starts (EX-8), its place in delivery taken.
+async fn begin_move(
+    ctx: &AppContext,
+    caller: &MaybeAuthUser,
+    plan: crate::models::plans::Model,
+    to: PlanPhase,
+    payload: &PhasePayload,
+) -> Result<(
+    crate::db::Tx,
+    crate::models::plans::Model,
+    Option<PlanPhase>,
+)> {
+    for _ in 0..START_TRIES {
+        // A programme moving into delivery meets the limit and the constraint pool.
+        let start = if to == PlanPhase::Executing {
+            super::start_control::gate(ctx, caller, &plan, payload.start_override_reason.as_deref())
+                .await?
+        } else {
+            None
+        };
+        let mut tx = crate::db::begin(ctx).await?;
+        // Lock the row and check the move again: another change may have landed since it was read, and the digests must
+        // cover the row as it is now.
+        let now: crate::models::plans::Model =
+            sqlx::query_as("SELECT * FROM plans WHERE id = $1 AND deleted_at IS NULL FOR UPDATE")
+                .bind(plan.id)
+                .fetch_optional(tx.conn())
+                .await?
+                .ok_or(Error::NotFound)?;
+        let from = now.phase.as_deref().and_then(PlanPhase::parse);
+        rules::check_move(from, to, payload.reason.as_deref()).map_err(|e| refuse(&e))?;
+        let placed = match &start {
+            Some(start) => start.take_place(&mut tx, caller, now.pid).await?,
+            None => true,
+        };
+        if placed {
+            return Ok((tx, now, from));
+        }
+        // The last place went to another programme since the gate counted: ask again, which refuses and queues this one.
+        tx.rollback().await?;
+    }
+    Err(super::conflict(
+        "other programmes are starting at the same moment; try again",
+    ))
+}
+
 /// `PUT /api/plans/{pid}/phase` — advance one step, or move back with a
 /// stated reason.
 #[debug_handler]
@@ -85,28 +135,7 @@ async fn set_phase(
     };
     let from = plan.phase.as_deref().and_then(PlanPhase::parse);
     rules::check_move(from, to, payload.reason.as_deref()).map_err(|e| refuse(&e))?;
-    // A programme moving into delivery meets the limit and the constraint pool (EX-8).
-    if to == PlanPhase::Executing {
-        super::start_control::gate(
-            &ctx,
-            &caller,
-            &plan,
-            payload.start_override_reason.as_deref(),
-        )
-        .await?;
-    }
-
-    let mut tx = crate::db::begin(&ctx).await?;
-    // Lock the row and check the move again: another change may have landed since it was read, and the digests below
-    // must cover the row as it is now.
-    let plan: crate::models::plans::Model =
-        sqlx::query_as("SELECT * FROM plans WHERE id = $1 AND deleted_at IS NULL FOR UPDATE")
-            .bind(plan.id)
-            .fetch_optional(tx.conn())
-            .await?
-            .ok_or(Error::NotFound)?;
-    let from = plan.phase.as_deref().and_then(PlanPhase::parse);
-    rules::check_move(from, to, payload.reason.as_deref()).map_err(|e| refuse(&e))?;
+    let (mut tx, plan, from) = begin_move(&ctx, &caller, plan, to, &payload).await?;
     sqlx::query(
         "INSERT INTO phase_transitions (pid, plan_pid, from_phase, to_phase, actor, reason, occurred_at)
          VALUES ($1, $2, $3, $4, $5, $6, clock_timestamp())",

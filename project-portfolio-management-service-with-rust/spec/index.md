@@ -2049,7 +2049,13 @@ and its English `detail`; each fact a screen must show is a field, not only Engl
 - **What a request decides holds when it writes** (AU-134, AU-174). A check that decides a write is made in the write's
   transaction, on a locked row or as a condition of the write; the second of two requests at the same moment gets the
   answer it would get a moment later. Imports of plans: `spec/bulk-import-export.md` §5; bookings: FR-16e17. Tests:
-  `tests/decided_once.rs`.
+  `tests/decided_once.rs`. So:
+  - a sprint note and a control action convert once, an idea is converted or dismissed once, and every vote counts;
+  - a scenario is committed only as a draft and rolled back only as committed; a scheduled action that fired is not
+    cancelled; a source (a risk, a blocked task) has one open issue;
+  - a programme takes its place in delivery (the limit, EX-8) in the transaction that moves its phase, one start at a time.
+    When the last place went to another programme since the check, the check is made again, which refuses and queues it. An
+    override, its audit row and the end of the wait are written with the move, or not at all.
 - **A limit cuts the answer, after the filters, and the answer says so** (AU-132, AU-172):
   - the stand-up reads the plan's own task events of the last 24 hours, at most the 500 latest (`truncated`);
   - the milestone sweep takes the 500 longest due among those a rule has yet to fire on; one that fired, that no rule matches

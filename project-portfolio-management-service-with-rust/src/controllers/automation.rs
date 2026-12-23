@@ -1405,14 +1405,19 @@ async fn cancel_scheduled_action(
     let row_pid = row.pid;
     let deleted_at: crate::datetime::OffsetDateTime = crate::datetime::Timestamp::now().into();
     let mut tx = crate::db::begin(&ctx).await?;
-    // `fetch_one`: an update that finds no row is an error, as before SQ-1.
+    // Only while it is pending: an action that fired meanwhile keeps its record (AU-134).
     sqlx::query_scalar::<_, i32>(
-        "UPDATE scheduled_actions SET status = 'cancelled', deleted_at = $1 WHERE id = $2 RETURNING id",
+        "UPDATE scheduled_actions SET status = 'cancelled', deleted_at = $1
+         WHERE id = $2 AND status = 'pending'
+         RETURNING id",
     )
     .bind(deleted_at)
     .bind(row.id)
-    .fetch_one(tx.conn())
-    .await?;
+    .fetch_optional(tx.conn())
+    .await?
+    .ok_or_else(|| {
+        unprocessable("only a pending action can be cancelled; this one no longer is")
+    })?;
     AuditModel::record_on(
         tx.conn(),
         row_pid,

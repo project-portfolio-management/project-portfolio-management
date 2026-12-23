@@ -410,16 +410,24 @@ async fn get_status(State(ctx): State<AppContext>, Path(pid): Path<String>) -> R
 // ---- the same, for the pack and the map ------------------------------------------------------
 
 /// Every status decision, oldest first (insertion order).
-async fn all_decisions(ctx: &AppContext) -> Result<Vec<decisions::Model>> {
+async fn all_decisions(db: &mut impl crate::db::Session) -> Result<Vec<decisions::Model>> {
     sqlx::query_as("SELECT * FROM programme_status_decisions ORDER BY id")
-        .fetch_all(crate::db::pool(ctx))
+        .fetch_all(db.ex())
         .await
         .map_err(Error::from)
 }
 
 /// Each programme's status at `at`, for the programmes with any decision.
 pub(crate) async fn status_map(ctx: &AppContext, at: Date) -> Result<HashMap<Uuid, &'static str>> {
-    let rows = all_decisions(ctx).await?;
+    status_map_on(&mut crate::db::pool(ctx), at).await
+}
+
+/// [`status_map`] on the pool or a transaction.
+pub(crate) async fn status_map_on(
+    db: &mut impl crate::db::Session,
+    at: Date,
+) -> Result<HashMap<Uuid, &'static str>> {
+    let rows = all_decisions(db).await?;
     let mut by: HashMap<Uuid, Vec<decisions::Model>> = HashMap::new();
     for r in rows {
         by.entry(r.plan_pid).or_default().push(r);
@@ -451,7 +459,7 @@ pub(crate) async fn gates_section(
     let plans_planned: Vec<planned_gates::Model> = sqlx::query_as("SELECT * FROM planned_gates")
         .fetch_all(crate::db::pool(ctx))
         .await?;
-    let history = all_decisions(ctx).await?;
+    let history = all_decisions(&mut crate::db::pool(ctx)).await?;
     let start = crate::delivery_confidence::period_start(period);
     let (mut passed, mut failed, mut deferred) = (Vec::new(), Vec::new(), Vec::new());
     let (mut paused, mut stopped, mut changes) = (Vec::new(), Vec::new(), Vec::new());

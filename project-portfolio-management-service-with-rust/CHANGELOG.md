@@ -9,6 +9,14 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Fixed — two decisions at the same moment (AU-134, the rest) (2026-12-23)
+
+- The second of two requests no longer writes over the first, or makes its record twice, when: a sprint note or a control action is converted, an idea is converted or dismissed, a scenario is
+  committed or rolled back, a scheduled action is cancelled, an issue is raised from a risk or a task. No vote for an idea is lost.
+- Two programmes that start at once do not both take the last place of the limit: the second is refused and queued. An override and the end of the wait are now written in the transaction that moves the
+  phase; before, a move that then failed left them behind.
+- Not done: the limit is not checked when a paused programme becomes active again, as before. A scenario is checked before it is committed: a budget changed at that moment is not seen.
+
 ### Fixed — two imports, or two bookings, at the same moment (AU-174, second part) (2026-12-23)
 
 - Two imports of one file made every plan twice. Now they make plans one at a time, and look for the plan again before they make it. A row with a key then changes the plan the other import made; a row

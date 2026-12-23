@@ -40,6 +40,11 @@ macro_rules! find_active {
     };
 }
 
+/// An idea that was open when it was read, and is not when the write comes (AU-134).
+fn decided_meanwhile() -> Error {
+    unprocessable("the idea is no longer open")
+}
+
 find_active!(find_idea, ideas);
 find_active!(find_scenario, scenarios);
 find_active!(find_objective, objectives);
@@ -136,17 +141,20 @@ async fn vote_idea(
         return Err(unprocessable("only open ideas take votes"));
     }
     let row_pid = idea.pid;
-    let next = idea
-        .votes
-        .checked_add(1)
-        .ok_or_else(|| unprocessable("the idea already has the largest number of votes"))?;
+    if idea.votes == i32::MAX {
+        return Err(unprocessable(
+            "the idea already has the largest number of votes",
+        ));
+    }
     let mut tx = crate::db::begin(&ctx).await?;
-    // The one column the update set before SQ-1, by id; no row back is an error, as before.
-    let row: ideas::Model = sqlx::query_as("UPDATE ideas SET votes = $1 WHERE id = $2 RETURNING *")
-        .bind(next)
-        .bind(idea.id)
-        .fetch_one(tx.conn())
-        .await?;
+    // Counted by the database, so that no vote cast at the same moment is lost (AU-134).
+    let row: ideas::Model = sqlx::query_as(
+        "UPDATE ideas SET votes = votes + 1 WHERE id = $1 AND status = 'open' AND deleted_at IS NULL RETURNING *",
+    )
+    .bind(idea.id)
+    .fetch_optional(tx.conn())
+    .await?
+    .ok_or_else(decided_meanwhile)?;
     AuditModel::record_on(tx.conn(), row_pid, "idea_voted", caller.actor(), None)
         .await
         .map_err(super::audit_failed)?;
@@ -167,11 +175,13 @@ async fn dismiss_idea(
     }
     let row_pid = idea.pid;
     let mut tx = crate::db::begin(&ctx).await?;
-    let row: ideas::Model =
-        sqlx::query_as("UPDATE ideas SET status = 'dismissed' WHERE id = $1 RETURNING *")
-            .bind(idea.id)
-            .fetch_one(tx.conn())
-            .await?;
+    let row: ideas::Model = sqlx::query_as(
+        "UPDATE ideas SET status = 'dismissed' WHERE id = $1 AND status = 'open' AND deleted_at IS NULL RETURNING *",
+    )
+    .bind(idea.id)
+    .fetch_optional(tx.conn())
+    .await?
+    .ok_or_else(decided_meanwhile)?;
     AuditModel::record_on(tx.conn(), row_pid, "idea_dismissed", caller.actor(), None)
         .await
         .map_err(super::audit_failed)?;
@@ -233,14 +243,17 @@ async fn convert_idea(
     .execute(tx.conn())
     .await?;
     let idea_pid = idea.pid;
-    // The two columns the update set before SQ-1, by id; no row back is an error, as before.
+    // Only an idea that is still open: with no row back, the proposal goes too (AU-134).
     let (row_pid, row_status): (Uuid, String) = sqlx::query_as(
-        "UPDATE ideas SET status = 'converted', converted_proposal_pid = $1 WHERE id = $2 RETURNING pid, status",
+        "UPDATE ideas SET status = 'converted', converted_proposal_pid = $1
+         WHERE id = $2 AND status = 'open' AND deleted_at IS NULL
+         RETURNING pid, status",
     )
     .bind(proposal_pid)
     .bind(idea.id)
-    .fetch_one(tx.conn())
-    .await?;
+    .fetch_optional(tx.conn())
+    .await?
+    .ok_or_else(decided_meanwhile)?;
     let snapshot = serde_json::json!({
         "proposal_pid": proposal_pid.to_string(),
         "kind_target": payload.kind_target,
@@ -797,14 +810,16 @@ async fn commit_scenario(
     let row_pid = scenario.pid;
     let committed_at: crate::datetime::OffsetDateTime = crate::datetime::Timestamp::now().into();
     let mut tx = crate::db::begin(&ctx).await?;
-    // The two columns the update set before SQ-1, by id; no row back is an error, as before.
     let row: scenarios::Model = sqlx::query_as(
-        "UPDATE scenarios SET status = 'committed', committed_at = $1 WHERE id = $2 RETURNING *",
+        "UPDATE scenarios SET status = 'committed', committed_at = $1
+         WHERE id = $2 AND status = 'draft' AND deleted_at IS NULL
+         RETURNING *",
     )
     .bind(committed_at)
     .bind(scenario.id)
-    .fetch_one(tx.conn())
-    .await?;
+    .fetch_optional(tx.conn())
+    .await?
+    .ok_or_else(|| unprocessable("the scenario is no longer a draft"))?;
     let snapshot = serde_json::to_value(&result.evaluation).unwrap_or_default();
     AuditModel::record_on(
         tx.conn(),
@@ -854,11 +869,14 @@ async fn rollback_scenario(
     let former_committed_at = scenario.committed_at;
     let mut tx = crate::db::begin(&ctx).await?;
     let row: scenarios::Model = sqlx::query_as(
-        "UPDATE scenarios SET status = 'draft', committed_at = NULL WHERE id = $1 RETURNING *",
+        "UPDATE scenarios SET status = 'draft', committed_at = NULL
+         WHERE id = $1 AND status = 'committed' AND deleted_at IS NULL
+         RETURNING *",
     )
     .bind(scenario.id)
-    .fetch_one(tx.conn())
-    .await?;
+    .fetch_optional(tx.conn())
+    .await?
+    .ok_or_else(|| conflict("the scenario is no longer committed"))?;
     AuditModel::record_on(
         tx.conn(),
         row_pid,

@@ -9,6 +9,12 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Added — the upgrade guide warns of two changes in this release (AU-175, AU-178) (2026-12-23)
+
+- [`operations/upgrade-and-migration.md`](../operations/upgrade-and-migration.md) says that `SCHEDULED_RETENTION_APPLY=on` now deletes, how to see beforehand what would go, how to keep the dry run, and that an unknown word stops
+  start-up; and that committing or resolving a booking can answer `422` where the register is required.
+- Not verified: the commands were not run in a Compose stack.
+
 ### Changed — a refused commit or resolve names the code and not the details (AU-175) (2026-12-23)
 
 - `POST …/allocations/{a_pid}/commit` and `POST …/allocations/{a_pid}/resolve` answer `422 register_incomplete` with one general sentence, "the register of the programme is incomplete", the same for every caller.

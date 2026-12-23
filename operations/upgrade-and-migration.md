@@ -70,6 +70,25 @@
      [Two indexes on the audit trail](#two-indexes-on-the-audit-trail-au-135) if yours has millions of rows;
    - migration `20261223000145` builds three indexes on `plans`. Reads go on; every write to a plan waits until they are
      built (a `SHARE` lock). It took 0.13 seconds for 50,000 plans of 1.4 kB on a laptop;
+   - **`PROJECT_PORTFOLIO_MANAGEMENT_SCHEDULED_RETENTION_APPLY=on` now deletes.** Until now `on` was read as off, so the scheduled
+     `retention_purge` job only counted. It now removes records past their period, as it did for `true`, `yes` and `1`. This
+     concerns you if `SCHEDULED_JOBS` names `retention_purge` and `SCHEDULER_MINUTES` is set. **Before the new version starts:**
+     - to see what would go, run the task without `apply:true`. It deletes nothing, and prints for each table the period and how
+       many records are past it (`matched`). The version you have now can do it too:
+
+       ```sh
+       podman compose run --rm --no-deps api /app/project-portfolio-management task retention_purge
+       ```
+
+     - to keep the dry run, set it to `off` or take the line out. To keep records longer, set their period
+       (`RETENTION_<RULE>_DAYS`, in [Deployment](deployment.md)).
+
+     What is deleted comes back only from a backup. A word that is neither on (`on`, `1`, `true`, `yes`) nor off (`off`, `0`,
+     `false`, `no`) used to be a dry run and now **stops start-up**; the log names the setting;
+   - where `PROJECT_PORTFOLIO_MANAGEMENT_REGISTER_REQUIRED` is on, committing a proposed booking
+     (`POST …/allocations/{a_pid}/commit`) and giving a committed placeholder a person (`POST …/allocations/{a_pid}/resolve`) can now
+     answer `422 register_incomplete`. The answer names the code and not the details. `GET /api/register-completeness` lists the
+     programmes you can read and what is missing in each: complete them first. Bookings that are committed already stay as they are;
    - migrations move from `sea-orm-migration` to sqlx: the first `db migrate` copies the history, and from then
      on an older image must not run against the database: read
      [Upgrading to sqlx migrations](#upgrading-to-sqlx-migrations).

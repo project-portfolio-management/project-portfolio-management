@@ -12,6 +12,52 @@ public enum Loadable<Value: Sendable & Equatable>: Sendable, Equatable {
     case failed(ErrorPresentation)
 }
 
+/// Which of the loads running at once shows its answer: the newest that has one. An older answer waits while a newer load
+/// runs, and is shown if that one is given up (AU-148).
+struct LoadTurns<Answer> {
+    typealias Outcome = Result<Answer, APIError>
+    private var last = 0
+    private var running: [Int] = []
+    private var waiting: (turn: Int, outcome: Outcome)?
+
+    /// No load runs that may still show something.
+    var isEmpty: Bool { running.isEmpty }
+
+    mutating func begin() -> Int {
+        last += 1
+        running.append(last)
+        return last
+    }
+
+    /// Ends a load, with nil when it was given up. Returns what to show now, if anything.
+    mutating func end(_ turn: Int, _ outcome: Outcome?) -> Outcome? {
+        guard let place = running.firstIndex(of: turn) else { return nil }
+        running.remove(at: place)
+        if let outcome {
+            // Those that began earlier have nothing to add.
+            running.removeAll { $0 < turn }
+            waiting = (turn, outcome)
+        }
+        guard running.isEmpty, let ready = waiting else { return nil }
+        waiting = nil
+        return ready.outcome
+    }
+
+    /// What the running loads read is out of date: none of them shows anything.
+    mutating func supersede() {
+        running = []
+        waiting = nil
+    }
+}
+
+extension Result where Failure == APIError {
+    /// How a load that failed ended: nil when its own task was cancelled (the search text changed, the screen went). A
+    /// `.cancelled` in a task that nobody cancelled is a failure like another, as nothing follows it. A `401` always counts.
+    static func failed(_ error: APIError) -> Self? {
+        Task.isCancelled && error != .unauthorized ? nil : .failure(error)
+    }
+}
+
 // MARK: - Server (MA-1.1)
 
 @MainActor @Observable
@@ -100,7 +146,7 @@ public final class ServerViewModel {
             check = .ready
         } catch {
             guard mine == checks else { return }
-            check = error == .cancelled ? .idle : .failed(ErrorPresentation.of(error, subject: .list) ?? Self.unreachable)
+            check = Task.isCancelled ? .idle : .failed(ErrorPresentation.of(error, subject: .list) ?? Self.unreachable)
         }
     }
 
@@ -128,7 +174,7 @@ public final class PlansViewModel {
     /// The service has more plans than the loaded rows (AU-150).
     public private(set) var more = false
     @ObservationIgnored private let app: AppModel
-    @ObservationIgnored private var loadSeq = 0
+    @ObservationIgnored private var turns = LoadTurns<(query: String, page: PlanPage)>()
     /// What the last load that ended showed. A cancelled one goes back to it (AU-148).
     @ObservationIgnored private var settled: Loadable<[PlanRef]> = .loading
 
@@ -140,22 +186,28 @@ public final class PlansViewModel {
     public func load() async {
         guard let client = app.client else { return }
         let session = app.sessionID
-        loadSeq += 1
-        let seq = loadSeq
+        let turn = turns.begin()
         let q = query.trimmingCharacters(in: .whitespacesAndNewlines)
         if case .loaded = state {} else { state = .loading }
+        let outcome: Result<(query: String, page: PlanPage), APIError>?
         do {
-            let page = q.isEmpty ? try await client.listPlans() : try await client.searchPlans(q)
-            guard session == app.sessionID, seq == loadSeq else { return }
-            answeredQuery = q
-            more = page.more
-            state = .loaded(page.plans)
+            outcome = .success((q, q.isEmpty ? try await client.listPlans() : try await client.searchPlans(q)))
         } catch {
-            if session != app.sessionID || seq != loadSeq || app.handle(error) { return }
-            if error == .cancelled || Task.isCancelled {
-                state = settled
-                return
-            }
+            outcome = .failed(error)
+        }
+        let shown = turns.end(turn, outcome)
+        guard session == app.sessionID else { return }
+        switch shown {
+        case nil:
+            // Given up, or an older one: the screen goes back to what it showed, unless another load is on its way.
+            if turns.isEmpty { state = settled }
+            return
+        case .success(let answer):
+            answeredQuery = answer.query
+            more = answer.page.more
+            state = .loaded(answer.page.plans)
+        case .failure(let error):
+            if app.handle(error) { return }
             state = .failed(ErrorPresentation.of(error, subject: .list) ?? ServerViewModel.unreachable)
         }
         settled = state
@@ -190,7 +242,7 @@ public final class PlanViewModel {
     /// Counts refused moves, so the same refusal twice is brought into view twice.
     public private(set) var moveRefusals = 0
     @ObservationIgnored private let app: AppModel
-    @ObservationIgnored private var loadSeq = 0
+    @ObservationIgnored private var turns = LoadTurns<Content>()
     /// What the last load or move that ended showed. A cancelled load goes back to it (AU-148).
     @ObservationIgnored private var settled: Loadable<Content> = .loading
 
@@ -202,28 +254,31 @@ public final class PlanViewModel {
     public func load() async {
         guard let client = app.client else { return }
         let session = app.sessionID
-        loadSeq += 1
-        let seq = loadSeq
+        let turn = turns.begin()
         if case .loaded = state {} else { state = .loading }
+        let outcome: Result<Content, APIError>?
         do {
             async let plan = client.plan(ref.pid)
             async let children = client.listPlans(parent: ref.pid)
             async let tasks = client.tasks(planPID: ref.pid)
             let list = try await tasks
-            let content = Content(plan: try await plan, children: try await children, tasks: list.tasks, truncated: list.truncated)
-            guard session == app.sessionID, seq == loadSeq else { return }
+            outcome = .success(Content(
+                plan: try await plan, children: try await children, tasks: list.tasks, truncated: list.truncated))
+        } catch {
+            outcome = .failed(error as? APIError ?? .unreachable(.offline))
+        }
+        let shown = turns.end(turn, outcome)
+        guard session == app.sessionID else { return }
+        switch shown {
+        case nil:
+            if turns.isEmpty { state = settled }
+            return
+        case .success(let content):
             state = .loaded(content)
             refusals.removeAll { refusal in !content.tasks.contains { $0.pid == refusal.task.pid } }
-        } catch let error as APIError {
-            if session != app.sessionID || seq != loadSeq || app.handle(error) { return }
-            if error == .cancelled || Task.isCancelled {
-                state = settled
-                return
-            }
+        case .failure(let error):
+            if app.handle(error) { return }
             state = .failed(ErrorPresentation.of(error, subject: .plan) ?? ServerViewModel.unreachable)
-        } catch {
-            guard session == app.sessionID, seq == loadSeq else { return }
-            state = .failed(ServerViewModel.unreachable)
         }
         settled = state
     }
@@ -242,7 +297,7 @@ public final class PlanViewModel {
             let moved = try await client.moveTask(planPID: ref.pid, taskPID: task.pid, to: status)
             guard session == app.sessionID else { return false }
             // Supersede any earlier in-flight load() so stale pre-move task data cannot overwrite this move.
-            loadSeq += 1
+            turns.supersede()
             if case .loaded(let latest) = state { content = latest }
             if let index = content.tasks.firstIndex(where: { $0.pid == moved.pid }) { content.tasks[index] = moved }
             state = .loaded(content)

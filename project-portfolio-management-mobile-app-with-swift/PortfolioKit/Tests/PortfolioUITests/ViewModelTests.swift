@@ -216,11 +216,73 @@ import Testing
         #expect(plan.state == content)
     }
 
-    /// As `URLSession` says it.
-    @Test func aCancelledRequestIsNotAnUnreachableService() async {
-        let plans = PlansViewModel(app: readyApp(ScriptedTransport { _ in throw URLError(.cancelled) }))
+    /// AU-148: `URLSession` can say "cancelled" to a load that nobody gave up. Nothing follows that one, so it must offer a way
+    /// out, not a spinner without end.
+    @Test func aRequestCancelledUnderALoadOffersToTryAgain() async {
+        let app = readyApp(ScriptedTransport { _ in throw URLError(.cancelled) })
+        let plans = PlansViewModel(app: app)
         await plans.load()
-        #expect(plans.state == .loading)
+        guard case .failed(let list) = plans.state else { Issue.record("\(plans.state)"); return }
+        #expect(list.canRetry)
+        let plan = PlanViewModel(ref: PlanRef(pid: StubFixtures.harbourPID, name: "Harbour redevelopment"), app: app)
+        await plan.load()
+        guard case .failed(let one) = plan.state else { Issue.record("\(plan.state)"); return }
+        #expect(one.canRetry)
+        let server = ServerViewModel(app: app)
+        server.serviceURL = "https://portfolio.example.org"
+        await server.checkAddress()
+        guard case .failed = server.check else { Issue.record("\(server.check)"); return }
+    }
+
+    private enum Turn {
+        @TaskLocal static var isSecond = false
+    }
+
+    private final class Flag: @unchecked Sendable {
+        private let lock = NSLock()
+        private var isUp = false
+        func raise() { lock.withLock { isUp = true } }
+        func wait() async { while !lock.withLock({ isUp }) { try? await Task.sleep(for: .milliseconds(1)) } }
+    }
+
+    /// AU-148: the first load still runs when a second starts (a pull to refresh) and is given up. The first one's answer is
+    /// then the one to show, whether it comes after the second has gone or came before.
+    @Test(arguments: [false, true]) func aLoadGivenUpLeavesItsPlaceToTheEarlierOne(firstAnswersFirst: Bool) async {
+        func firstLands(_ make: (AppModel) -> (load: @MainActor () async -> Void, isLoading: @MainActor () -> Bool)) async -> Bool {
+            let (firstAsked, secondAsked, answer) = (Flag(), Flag(), Flag())
+            let stub = StubTransport()
+            let (load, isLoading) = make(readyApp(ScriptedTransport { request in
+                if Turn.isSecond {
+                    secondAsked.raise()
+                    try await Task.sleep(for: .seconds(60))
+                }
+                firstAsked.raise()
+                await answer.wait()
+                return try await stub.send(request)
+            }))
+            let first = Task { await load() }
+            await firstAsked.wait()
+            let second = Task { await Turn.$isSecond.withValue(true) { await load() } }
+            await secondAsked.wait()
+            if firstAnswersFirst {
+                answer.raise()
+                await first.value
+                #expect(isLoading(), "a newer load runs")
+            }
+            second.cancel()
+            await second.value
+            answer.raise()
+            await first.value
+            return !isLoading()
+        }
+        #expect(await firstLands { app in
+            let model = PlansViewModel(app: app)
+            return (model.load, { model.state == .loading })
+        })
+        #expect(await firstLands { app in
+            let model = PlanViewModel(ref: PlanRef(pid: StubFixtures.harbourPID, name: "Harbour redevelopment"), app: app)
+            return (model.load, { model.state == .loading })
+        })
     }
 
     /// AU-150: a list that is not the whole one says so, for the rows it shows.

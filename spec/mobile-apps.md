@@ -94,7 +94,8 @@ HTTPS is required for the service and the issuer, except for those same developm
 | no network, timeout, `5xx` | Says the service could not be reached, with a way to try again; never shows a stack trace |
 
 A request the app gives up itself (the search text changed, the screen was left) is not one of these answers: a load given up changes
-nothing on the screen (AU-148).
+nothing on the screen, and one that began before it and still runs shows its answer instead. A load that is cancelled without the app
+having given it up says the service could not be reached, with a way to try again (AU-148).
 
 A failed move leaves the task in the status it had. Whatever is refused, the message is brought into view: it is above what was
 pressed, so on a long form or list it would otherwise be off the screen. A move refused after its sheet or dialog was closed is

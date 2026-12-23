@@ -9,6 +9,15 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [0.1.0] — Unreleased
 
+### Fixed — a load given up could leave a spinner without end (AU-148, 2026-12-23)
+
+When a second load (a pull to refresh) began before the first had ended and was then cancelled, the first one's answer was dropped as out of
+date, and the screen said "Loading" with nothing to press. A cancelled load now gives up its place, and the earlier answer is shown. A
+request that is cancelled in a load nobody gave up is a failure with **Try again**, not a spinner. View-model tests of the plans and the
+plan (failed before); the earlier test that expected the spinner is replaced.
+
+- **Not done:** the overlap was made in unit tests, not by hand on a simulator or a device.
+
 ### Fixed — lists cut in silence (AU-150, 2026-12-23)
 
 The plans, a search and the child plans were cut at the service's first page without a word; the task list already said so. Each now says

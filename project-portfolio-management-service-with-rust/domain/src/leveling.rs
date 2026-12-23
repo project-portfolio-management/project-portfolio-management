@@ -225,9 +225,18 @@ fn walk(input: &Input, res: &CpmResult) -> (Vec<OverDay>, Vec<String>) {
             )
         })
         .collect();
+    // A milestone carries no work, so it asks for nobody's time (AU-166).
+    let milestones: HashSet<Uuid> = input
+        .nodes
+        .iter()
+        .filter(|n| n.duration == Some(0))
+        .map(|n| n.pid)
+        .collect();
     let mut by_person: BTreeMap<&str, Vec<usize>> = BTreeMap::new();
     for (i, n) in res.nodes.iter().enumerate() {
-        if let Some(d) = demand_of.get(&n.pid) {
+        if let Some(d) = demand_of.get(&n.pid)
+            && !milestones.contains(&n.pid)
+        {
             by_person.entry(d.person.as_str()).or_default().push(i);
         }
     }
@@ -666,6 +675,39 @@ mod tests {
         // A's last day is Wednesday the 7th; nothing may be pushed past it.
         let latest = p.moves.iter().map(|m| m.to_finish).max();
         assert!(latest.is_none_or(|f| f <= d(2026, 10, 7)), "{:?}", p.moves);
+    }
+
+    /// AU-166: a milestone between two of a person's tasks is no work, so nothing is over-allocated and nothing moves.
+    #[test]
+    fn a_milestone_asks_for_nobodys_time() {
+        let nodes = [node(1, 5), node(4, 0), node(2, 3)];
+        let edge = |n, pred, succ| Edge {
+            pid: id(n),
+            pred: id(pred),
+            succ: id(succ),
+            kind: Kind::Fs,
+            lag: 0,
+        };
+        let edges = [edge(100, 1, 4), edge(101, 4, 2)];
+        let demands = [
+            demand(1, "x", true),
+            demand(4, "x", true),
+            demand(2, "x", true),
+        ];
+        for allow_critical in [false, true] {
+            let p = go(
+                &nodes,
+                &edges,
+                &demands,
+                &HashMap::new(),
+                Params {
+                    allow_critical,
+                },
+            );
+            assert!(p.over_before.is_empty(), "{:?}", p.over_before);
+            assert!(p.moves.is_empty() && p.unresolved.is_empty());
+            assert_eq!(p.finish_after, Some(d(2026, 10, 14)));
+        }
     }
 
     #[test]

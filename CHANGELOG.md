@@ -18,6 +18,7 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 22 December
 
+- **Leveling no longer moves work for a milestone (AU-166).** A milestone was counted as a day of its assignee's time.
 - **A simulated finish equals the critical path's when a task has no duration (AU-126).** The simulation gave such a task zero days, which tied its neighbours together;
   the critical path leaves it out. Now both leave it out, a risk placed on it included. Earlier stored results are not recalculated.
 - **The drum staggers projects after one that asks too much (AU-125).** A project that asked for more than the drum has made every later project "no slot", on any

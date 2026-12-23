@@ -9,6 +9,10 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Fixed — a milestone asks for nobody's time in leveling (AU-166) (2026-12-22)
+
+- A task of zero days adds no load, so it causes no over-allocation and no move. Not verified: the page was not opened.
+
 ### Fixed — the simulation leaves out a task with no duration (AU-126) (2026-12-22)
 
 - `schedule_risk` (and the joint risk run, which uses it) keeps a task with no duration unscheduled in every trial, as the critical path does.

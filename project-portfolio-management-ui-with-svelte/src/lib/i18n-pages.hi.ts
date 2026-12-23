@@ -253,7 +253,7 @@ export const PAGES_HI: Record<PageKey, string> = {
   "c.PasteTasks.col_notes": "टिप्पणियाँ",
   "c.PasteTasks.col_status": "स्थिति",
   "c.PasteTasks.col_title": "शीर्षक",
-  "c.PasteTasks.create_one": "1 कार्य बनाएँ",
+  "c.PasteTasks.create_one": "{n} कार्य बनाएँ",
   "c.PasteTasks.create_other": "{n} कार्य बनाएँ",
   "c.PasteTasks.done": "पूर्ण",
   "c.PasteTasks.failed": "चिपकाना काम नहीं किया।",
@@ -6967,14 +6967,15 @@ export const PAGES_HI: Record<PageKey, string> = {
   "p.plan_change_requests.forecast_finish_unknown":
     "योजना की समाप्ति का पूर्वानुमान नहीं लगाया जा सकता।",
   "p.plan_change_requests.forecast_moved_one":
-    "1 कार्य किसी दूसरे दिन समाप्त होगा।",
+    "{n} कार्य किसी दूसरे दिन समाप्त होगा।",
   "p.plan_change_requests.forecast_moved_other":
     "{n} कार्य किसी दूसरे दिन समाप्त होंगे।",
-  "p.plan_change_requests.forecast_later_one": "{title}: 1 कार्यदिवस बाद समाप्त",
+  "p.plan_change_requests.forecast_later_one":
+    "{title}: {n} कार्यदिवस बाद समाप्त",
   "p.plan_change_requests.forecast_later_other":
     "{title}: {n} कार्यदिवस बाद समाप्त",
   "p.plan_change_requests.forecast_earlier_one":
-    "{title}: 1 कार्यदिवस पहले समाप्त",
+    "{title}: {n} कार्यदिवस पहले समाप्त",
   "p.plan_change_requests.forecast_earlier_other":
     "{title}: {n} कार्यदिवस पहले समाप्त",
   "p.plan_change_requests.a_task": "एक कार्य",

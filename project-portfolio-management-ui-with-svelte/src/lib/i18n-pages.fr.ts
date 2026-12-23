@@ -264,7 +264,7 @@ export const PAGES_FR: Record<PageKey, string> = {
   "c.PasteTasks.col_notes": "Notes",
   "c.PasteTasks.col_status": "Statut",
   "c.PasteTasks.col_title": "Titre",
-  "c.PasteTasks.create_one": "Créer 1 tâche",
+  "c.PasteTasks.create_one": "Créer {n} tâche",
   "c.PasteTasks.create_other": "Créer {n} tâches",
   "c.PasteTasks.done": "Terminé",
   "c.PasteTasks.failed": "Le collage n'a pas fonctionné.",
@@ -7416,15 +7416,15 @@ export const PAGES_FR: Record<PageKey, string> = {
   "p.plan_change_requests.forecast_finish_unknown":
     "La fin du plan ne peut pas être prévue.",
   "p.plan_change_requests.forecast_moved_one":
-    "1 tâche se terminerait un autre jour.",
+    "{n} tâche se terminerait un autre jour.",
   "p.plan_change_requests.forecast_moved_other":
     "{n} tâches se termineraient un autre jour.",
   "p.plan_change_requests.forecast_later_one":
-    "{title} : se termine 1 jour ouvré plus tard",
+    "{title} : se termine {n} jour ouvré plus tard",
   "p.plan_change_requests.forecast_later_other":
     "{title} : se termine {n} jours ouvrés plus tard",
   "p.plan_change_requests.forecast_earlier_one":
-    "{title} : se termine 1 jour ouvré plus tôt",
+    "{title} : se termine {n} jour ouvré plus tôt",
   "p.plan_change_requests.forecast_earlier_other":
     "{title} : se termine {n} jours ouvrés plus tôt",
   "p.plan_change_requests.a_task": "Une tâche",

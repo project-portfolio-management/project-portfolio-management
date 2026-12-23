@@ -256,7 +256,7 @@ export const PAGES_BN: Record<PageKey, string> = {
   "c.PasteTasks.col_notes": "টীকা",
   "c.PasteTasks.col_status": "অবস্থা",
   "c.PasteTasks.col_title": "শিরোনাম",
-  "c.PasteTasks.create_one": "১টি কাজ তৈরি করুন",
+  "c.PasteTasks.create_one": "{n}টি কাজ তৈরি করুন",
   "c.PasteTasks.create_other": "{n}টি কাজ তৈরি করুন",
   "c.PasteTasks.done": "সমাপ্ত",
   "c.PasteTasks.failed": "পেস্ট কাজ করেনি।",
@@ -7040,13 +7040,14 @@ export const PAGES_BN: Record<PageKey, string> = {
     "পরিকল্পনা শেষ: এখন {before}, পরিবর্তনসহ {after}।",
   "p.plan_change_requests.forecast_finish_unknown":
     "পরিকল্পনার শেষের পূর্বাভাস দেওয়া যায় না।",
-  "p.plan_change_requests.forecast_moved_one": "১টি কাজ ভিন্ন দিনে শেষ হবে।",
+  "p.plan_change_requests.forecast_moved_one": "{n}টি কাজ ভিন্ন দিনে শেষ হবে।",
   "p.plan_change_requests.forecast_moved_other": "{n}টি কাজ ভিন্ন দিনে শেষ হবে।",
-  "p.plan_change_requests.forecast_later_one": "{title}: ১ কার্যদিবস পরে শেষ হয়",
+  "p.plan_change_requests.forecast_later_one":
+    "{title}: {n} কার্যদিবস পরে শেষ হয়",
   "p.plan_change_requests.forecast_later_other":
     "{title}: {n} কার্যদিবস পরে শেষ হয়",
   "p.plan_change_requests.forecast_earlier_one":
-    "{title}: ১ কার্যদিবস আগে শেষ হয়",
+    "{title}: {n} কার্যদিবস আগে শেষ হয়",
   "p.plan_change_requests.forecast_earlier_other":
     "{title}: {n} কার্যদিবস আগে শেষ হয়",
   "p.plan_change_requests.a_task": "একটি কাজ",

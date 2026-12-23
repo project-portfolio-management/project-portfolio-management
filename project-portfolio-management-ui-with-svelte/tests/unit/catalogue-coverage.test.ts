@@ -215,7 +215,9 @@ for (const [lang, pages] of Object.entries(OTHERS) as [
       ).toEqual([...keys].sort());
     });
     it("keeps the placeholders of the English text", () => {
-      // A "one" form may show the count where English spells it ("Create 1 task"): in Russian "one" is also 21.
+      // A "one" form shows the count where English spells it ("Create 1 task") in a language whose "one" is more than 1:
+      // 21 too in Russian (AU-49), 0 too in the others (AU-142; `plurals.test.ts` requires it there).
+      const wideOne = ["ru", "bn", "fr", "hi", "pt"].includes(lang);
       const other = (k: string) =>
         (PAGES_EN as Record<string, string>)[k.replace(/_one$/, "_other")]!;
       const bad = keys.filter((k) => {
@@ -223,7 +225,7 @@ for (const [lang, pages] of Object.entries(OTHERS) as [
         return (
           placeholders(PAGES_EN[k]).join() !== held &&
           !(
-            lang === "ru" &&
+            wideOne &&
             k.endsWith("_one") &&
             placeholders(other(k)).join() === held
           )

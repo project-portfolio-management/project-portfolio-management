@@ -160,6 +160,41 @@ describe("every plural group has the forms it needs", () => {
     ]);
   });
 
+  // AU-142. In French, Portuguese, Hindi and Bengali the singular is also the form for 0, so "1 task would finish on a
+  // different day" was shown when none would.
+  it("a singular that covers more than 1 shows the number", () => {
+    const wide = LOCALES.filter((locale) =>
+      [0, ...Array.from({ length: 200 }, (_, i) => i + 2)].some(
+        (n) => pluralCategory(n, locale) === "one",
+      ),
+    );
+    expect(wide).toEqual(
+      expect.arrayContaining(["bn-001", "fr-001", "hi-001", "pt-001"]),
+    );
+    const held = (text: string) => new Set(text.match(/\{\w+\}/g) ?? []);
+    // "Every day" beside "every {n} days": the service takes 1 to 92 days, so 0 is never asked for.
+    const neverZero = ["p.status.cadence_is", "p.status.cadence_saved"];
+    const problems: string[] = [];
+    for (const locale of wide) {
+      const table = STRINGS_BY_LOCALE[locale] as Record<string, string>;
+      for (const base of PLURAL_KEYS) {
+        const one = table[`${base}_one`];
+        if (one === undefined || neverZero.includes(base)) continue;
+        const lost = [...held(table[`${base}_other`] ?? "")].filter(
+          (p) => !held(one).has(p),
+        );
+        if (lost.length > 0)
+          problems.push(`${locale} ${base}_one: no ${lost.join()}: ${one}`);
+      }
+    }
+    expect(problems, problems.join("\n")).toEqual([]);
+    expect(
+      translatePlural("p.plan_change_requests.forecast_moved", 0, "fr-001", {
+        n: 0,
+      }),
+    ).toBe("0 tâche se terminerait un autre jour.");
+  });
+
   it("Welsh holds every group (one and other at least; zero, two, few and many are not written yet)", () => {
     const cy = STRINGS_BY_LOCALE["cy-001"];
     const missing = PLURAL_KEYS.filter(

@@ -132,6 +132,13 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 - After a save, the assignment form on the work page kept the old duration, units or hours. It shows the new ones.
 - Not done: there is no place on the governance page to change a benefit's status. Not run against the real service.
 
+### Fixed — "1 task" is no longer said when there is none (AU-142, 2026-12-23)
+
+- In French, Portuguese, Hindi and Bengali the singular is also used for 0, and four texts had a written 1: a change request that moved no task said
+  that one task would finish on a different day. They show the number now.
+- A test refuses a singular without its number in a language where the singular covers more than 1.
+- The changed texts are machine-written and not reviewed.
+
 ## [0.3.1] - 2026-12-20
 
 ### Changed — release metadata and dependency pins (2026-12-20)

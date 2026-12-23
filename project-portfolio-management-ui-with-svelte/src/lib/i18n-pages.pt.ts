@@ -261,7 +261,7 @@ export const PAGES_PT: Record<PageKey, string> = {
   "c.PasteTasks.col_notes": "Notas",
   "c.PasteTasks.col_status": "Status",
   "c.PasteTasks.col_title": "Título",
-  "c.PasteTasks.create_one": "Criar 1 tarefa",
+  "c.PasteTasks.create_one": "Criar {n} tarefa",
   "c.PasteTasks.create_other": "Criar {n} tarefas",
   "c.PasteTasks.done": "Concluído",
   "c.PasteTasks.failed": "A colagem não funcionou.",
@@ -7377,15 +7377,15 @@ export const PAGES_PT: Record<PageKey, string> = {
   "p.plan_change_requests.forecast_finish_unknown":
     "O término do plano não pode ser previsto.",
   "p.plan_change_requests.forecast_moved_one":
-    "1 tarefa terminaria em um dia diferente.",
+    "{n} tarefa terminaria em um dia diferente.",
   "p.plan_change_requests.forecast_moved_other":
     "{n} tarefas terminariam em um dia diferente.",
   "p.plan_change_requests.forecast_later_one":
-    "{title}: termina 1 dia útil depois",
+    "{title}: termina {n} dia útil depois",
   "p.plan_change_requests.forecast_later_other":
     "{title}: termina {n} dias úteis depois",
   "p.plan_change_requests.forecast_earlier_one":
-    "{title}: termina 1 dia útil antes",
+    "{title}: termina {n} dia útil antes",
   "p.plan_change_requests.forecast_earlier_other":
     "{title}: termina {n} dias úteis antes",
   "p.plan_change_requests.a_task": "Uma tarefa",

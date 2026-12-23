@@ -2121,14 +2121,17 @@ and its English `detail`; each fact a screen must show is a field, not only Engl
   lookup included, may take 30 seconds and an email 120. An email that is being sent is `queued` in `GET
   /api/email-deliveries`, and each claim counts as an attempt. A sender that stops between a send and its record, or a send
   cut off by its limit, leaves the delivery to be tried again: at least once, not exactly once (AU-133). The number of the
-  attempt marks the claim: a sender whose claim ran out records its result only while nobody has claimed the delivery
-  since, and otherwise what the other recorded stands. So a sender that stops has used an attempt, and a delivery whose fifth
+  attempt marks the claim: a sender whose claim ran out records a failure only while nobody has claimed the delivery
+  since, and otherwise what the other recorded stands. A success is a fact and is recorded also then, over a wait or a giving up,
+  unless the delivery is `sent` already or was `skipped` because its sink is gone. So a sender that stops has used an attempt, and a delivery whose fifth
   attempt stopped is `failed`. A delivery that is closed without being sent, as when its owner removed the sink, closes its
   email too. Tests: `tests/sinks.rs` (`two_senders_and_a_slow_target_deliver_each_notification_once`,
   `a_lost_claim_records_nothing_and_a_stopped_sender_has_used_an_attempt`,
-  `an_email_left_by_a_stopped_sender_is_closed_with_its_delivery`), `tests/requests/email.rs`
+  `an_email_left_by_a_stopped_sender_is_closed_with_its_delivery`, `a_late_success_is_recorded_unless_the_sink_is_gone`,
+  `an_email_sent_late_is_recorded_with_its_delivery`), `tests/requests/email.rs`
   (`two_senders_and_a_slow_server_send_each_email_once`,
-  `a_sender_that_lost_its_claim_does_not_undo_what_the_next_one_recorded`).
+  `a_sender_that_lost_its_claim_does_not_undo_what_the_next_one_recorded`,
+  `a_late_success_is_recorded_over_a_failure_of_the_next_sender`).
 - **Scheduled work is done when it is done.** A status reminder, a scheduled director pack and a scheduled action are claimed
   in `work_attempts`, which counts the attempt first, and mark themselves done in the transaction that writes what they make,
   so a failure at any step leaves them to be tried again: after 1, 5, 25 and 125 minutes, five attempts in all, a stopped

@@ -594,6 +594,154 @@ async fn an_email_left_by_a_stopped_sender_is_closed_with_its_delivery() {
     .await;
 }
 
+/// AU-133: a delivery that was made is recorded as made, though its sender's claim ran out: over a failure of the next
+/// sender, and over a giving up; not over a delivery that was skipped because its sink is gone.
+#[tokio::test]
+#[ignore = "requires PostgreSQL (DB_URL); run with `cargo test --test main sinks:: -- --ignored`"]
+async fn a_late_success_is_recorded_unless_the_sink_is_gone() {
+    axa_test::own_process!();
+    let (held, mut arrived) = tokio::sync::mpsc::unbounded_channel();
+    let base = held_receiver(held).await;
+    // SAFETY: `own_process!` runs this test alone in its process.
+    unsafe {
+        std::env::set_var("PROJECT_PORTFOLIO_MANAGEMENT_SINKS_ALLOW_LOOPBACK", "1");
+        std::env::set_var("PROJECT_PORTFOLIO_MANAGEMENT_SINKS_TICK_SECS", "0");
+    }
+    request::<App, _, _>(|_request, ctx| async move {
+        let db = project_portfolio_management::db::pool(&ctx);
+        let sender = || {
+            let ctx = ctx.clone();
+            tokio::spawn(async move { ctx_run(&ctx).await })
+        };
+        // What the next sender answers, what stands meanwhile, and what stands once the first has succeeded.
+        for (case, meanwhile, at_the_end) in [
+            ("fails for now", "pending", "sent"),
+            ("fails for good", "failed", "sent"),
+            ("gives up", "failed", "sent"),
+            ("finds no sink", "skipped", "skipped"),
+        ] {
+            let (sink, delivery) = one_delivery(&ctx, "webhook", &format!("{base}/a")).await;
+            let first = sender();
+            let slow = arrived.recv().await.unwrap();
+            later(&ctx).await;
+            match case {
+                "gives up" => {
+                    sqlx::query("UPDATE sink_deliveries SET attempts = 5 WHERE pid = $1")
+                        .bind(delivery)
+                        .execute(db)
+                        .await
+                        .unwrap();
+                }
+                "finds no sink" => {
+                    sqlx::query("UPDATE notification_sinks SET deleted_at = now() WHERE pid = $1")
+                        .bind(sink)
+                        .execute(db)
+                        .await
+                        .unwrap();
+                }
+                _ => {}
+            }
+            let second = sender();
+            if case.starts_with("fails") {
+                let code = if meanwhile == "pending" { 500 } else { 400 };
+                arrived.recv().await.unwrap().send(code).unwrap();
+            }
+            second.await.unwrap();
+            assert_eq!(state(&ctx, delivery).await.0, meanwhile, "{case}");
+            slow.send(200).unwrap();
+            let sent = first.await.unwrap().sent;
+            assert_eq!(sent, usize::from(at_the_end == "sent"), "{case}");
+            let (status, _, why) = state(&ctx, delivery).await;
+            assert_eq!(
+                (status.as_str(), why.as_str()),
+                (at_the_end, ""),
+                "{case}: {why}"
+            );
+            later(&ctx).await;
+            let again = tokio::time::timeout(std::time::Duration::from_secs(20), sender()).await;
+            assert_eq!(again.expect("nothing is sent").unwrap().sent, 0, "{case}");
+        }
+    })
+    .await;
+}
+
+/// AU-133: the same for a sink's email: sent late, it and its delivery are `sent`, unless the sink is gone.
+#[tokio::test]
+#[ignore = "requires PostgreSQL (DB_URL); run with `cargo test --test main sinks:: -- --ignored`"]
+async fn an_email_sent_late_is_recorded_with_its_delivery() {
+    axa_test::own_process!();
+    // SAFETY: `own_process!` runs this test alone in its process.
+    unsafe {
+        std::env::set_var("PROJECT_PORTFOLIO_MANAGEMENT_SINKS_TICK_SECS", "0");
+        std::env::set_var(
+            "PROJECT_PORTFOLIO_MANAGEMENT_EMAIL_FROM",
+            "noreply@ppm.example.com",
+        );
+    }
+    let server = Arc::new(HeldServer::default());
+    project_portfolio_management::email::override_sender(Some(server.clone()));
+    request::<App, _, _>(|_request, ctx| async move {
+        let db = project_portfolio_management::db::pool(&ctx);
+        for (removed, at_the_end) in [(false, ("sent", "sent")), (true, ("skipped", "failed"))] {
+            let (sink, delivery) = one_delivery(&ctx, "email", "alice@example.com").await;
+            let first = tokio::spawn({
+                let ctx = ctx.clone();
+                async move { ctx_run(&ctx).await }
+            });
+            server.arrived.notified().await;
+            later(&ctx).await;
+            let closing = if removed {
+                "UPDATE notification_sinks SET deleted_at = now() WHERE pid = $1"
+            } else {
+                "UPDATE sink_deliveries SET attempts = 5 WHERE sink_pid = $1"
+            };
+            sqlx::query(closing).bind(sink).execute(db).await.unwrap();
+            ctx_run(&ctx).await;
+            let row = || async move {
+                sqlx::query_as::<_, (String, String)>(
+                    "SELECT d.status, e.status FROM sink_deliveries d JOIN email_deliveries e ON e.subject_ref = d.pid
+                     WHERE d.pid = $1 AND e.kind = 'sink'",
+                )
+                .bind(delivery)
+                .fetch_one(db)
+                .await
+                .unwrap()
+            };
+            assert_eq!(row().await.1, "failed", "closed with its delivery");
+            server.release.notify_one();
+            first.await.unwrap();
+            let (of_sink, of_email) = row().await;
+            assert_eq!((of_sink.as_str(), of_email.as_str()), at_the_end);
+        }
+    })
+    .await;
+}
+
+/// A mail server that takes a message when the test lets it.
+#[derive(Default)]
+struct HeldServer {
+    /// A message has arrived.
+    arrived: tokio::sync::Notify,
+    /// Lets it go.
+    release: tokio::sync::Notify,
+}
+
+#[async_trait::async_trait]
+impl project_portfolio_management::email::Sender for HeldServer {
+    fn name(&self) -> &'static str {
+        "held"
+    }
+
+    async fn send(
+        &self,
+        _message: &project_portfolio_management::email::Message,
+    ) -> Result<(), project_portfolio_management::email::SendError> {
+        self.arrived.notify_one();
+        self.release.notified().await;
+        Ok(())
+    }
+}
+
 async fn ctx_run(
     ctx: &axa::AppContext,
 ) -> project_portfolio_management::controllers::sinks::Dispatched {

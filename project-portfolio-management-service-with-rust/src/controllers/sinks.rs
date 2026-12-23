@@ -328,7 +328,8 @@ pub async fn run_due(ctx: &AppContext, limit: u64) -> Result<Dispatched> {
 }
 
 /// Record how the attempt `d` was claimed for ended, while the claim is still this sender's: nobody has claimed the
-/// delivery since, which would have counted another attempt. `false`, and nothing is written, when it is not. The
+/// delivery since, which would have counted another attempt. A success is a fact, and is recorded also after that, unless
+/// the delivery is `sent` already or was `skipped`. `false`, and nothing is written, otherwise. The
 /// delivery time is stamped only when it is `sent`, and a delivery that is `skipped` was not attempted. One that is closed
 /// without being sent closes its email too.
 async fn mark(
@@ -344,7 +345,8 @@ async fn mark(
          SET status = $1, last_error = $2, next_attempt_at = now() + make_interval(secs => $3), updated_at = now(),
              delivered_at = CASE WHEN $1 = 'sent' THEN now() ELSE delivered_at END,
              attempts = CASE WHEN $1 = 'skipped' THEN attempts - 1 ELSE attempts END
-         WHERE id = $4 AND status = 'pending' AND attempts = $5",
+         WHERE id = $4
+           AND ((status = 'pending' AND attempts = $5) OR ($1 = 'sent' AND status IN ('pending', 'failed')))",
     )
     .bind(status)
     .bind(error.as_deref())

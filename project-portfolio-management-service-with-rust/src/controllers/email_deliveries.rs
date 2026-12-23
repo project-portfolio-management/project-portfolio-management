@@ -112,9 +112,10 @@ async fn standing(
     })
 }
 
-/// Send one claimed row (its attempt is already counted) and record how it ended, while the claim is still this
-/// sender's: the row is `queued` at the same attempt. If it ran out and another sender took over, or gave up, what that
-/// one recorded stays, and is the answer.
+/// Send one claimed row (its attempt is already counted) and record how it ended. A failure is recorded while the claim is
+/// still this sender's: the row is `queued` at the same attempt. If it ran out and another sender took over, or gave up,
+/// what that one recorded stays, and is the answer. A success is a fact, and is recorded also then, unless the row is
+/// `sent` already or belongs to a sink's delivery that was skipped because the sink is gone.
 async fn attempt(ctx: &AppContext, row: &rows::Model) -> Result<Delivered> {
     let from = from_address();
     let sender = email::sender_for(ctx);
@@ -156,7 +157,11 @@ async fn attempt(ctx: &AppContext, row: &rows::Model) -> Result<Delivered> {
     let recorded = sqlx::query(
         "UPDATE email_deliveries
          SET status = $1, last_error = $2, sender = $3, next_attempt_at = now() + make_interval(secs => $4), sent_at = $5
-         WHERE id = $6 AND status = 'queued' AND attempts = $7",
+         WHERE id = $6
+           AND ((status = 'queued' AND attempts = $7)
+                OR ($1 = 'sent' AND status <> 'sent'
+                    AND NOT (kind = 'sink' AND EXISTS (SELECT 1 FROM sink_deliveries d
+                                                       WHERE d.pid = subject_ref AND d.status = 'skipped'))))",
     )
     .bind(after.status)
     .bind(&error)

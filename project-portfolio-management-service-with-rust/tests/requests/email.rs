@@ -29,6 +29,8 @@ struct SlowFirst {
     release: tokio::sync::Notify,
     /// Whether the first message then fails for now.
     fails: bool,
+    /// How the messages after the first fail, if they do.
+    others_fail: Option<SendError>,
 }
 
 #[async_trait::async_trait]
@@ -45,8 +47,9 @@ impl email::Sender for SlowFirst {
             if self.fails {
                 return Err(SendError::Transient("too late".into()));
             }
+            return Ok(());
         }
-        Ok(())
+        self.others_fail.clone().map_or(Ok(()), Err)
     }
 }
 
@@ -181,6 +184,57 @@ async fn a_sender_that_lost_its_claim_does_not_undo_what_the_next_one_recorded()
         sqlx::query(later).execute(db).await.unwrap();
         assert_eq!(run_due(&ctx, 10).await.unwrap(), 0);
         assert_eq!(slow.to.lock().unwrap().len(), 2, "not a third time");
+        // SAFETY: serial test.
+        unsafe { std::env::remove_var("PROJECT_PORTFOLIO_MANAGEMENT_EMAIL_FROM") };
+        email::override_sender(None);
+    })
+    .await;
+}
+
+/// AU-133: a message that was sent is recorded as sent, though its sender's claim ran out and the next sender failed:
+/// it does not go out again, and does not stay `failed`.
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (DB_URL); run with `cargo test -- --ignored`"]
+async fn a_late_success_is_recorded_over_a_failure_of_the_next_sender() {
+    super::isolate_search_index();
+    request::<App, _, _>(|_request, ctx| async move {
+        // SAFETY: serial test; the setting is removed below.
+        unsafe { std::env::set_var("PROJECT_PORTFOLIO_MANAGEMENT_EMAIL_FROM", "ppm@example.org") };
+        let db = project_portfolio_management::db::pool(&ctx);
+        let later = "UPDATE email_deliveries SET next_attempt_at = now() - interval '1 second' WHERE next_attempt_at IS NOT NULL";
+        for (error, meanwhile) in [
+            (SendError::Transient("busy".into()), "retry"),
+            (SendError::Permanent("refused".into()), "failed"),
+        ] {
+            let slow = Arc::new(SlowFirst { others_fail: Some(error), ..SlowFirst::default() });
+            email::override_sender(Some(slow.clone()));
+            let subject = Uuid::new_v4();
+            let first = tokio::spawn({
+                let ctx = ctx.clone();
+                async move { deliver(&ctx, "test", subject, "ada@example.com", "Hello", "Body").await.unwrap() }
+            });
+            slow.arrived.notified().await;
+            sqlx::query(later).execute(db).await.unwrap();
+            assert_eq!(run_due(&ctx, 10).await.unwrap(), 0, "the second sender fails");
+            let row = || async move {
+                sqlx::query_as::<_, (String, i32, bool, bool, Option<String>)>(
+                    "SELECT status, attempts, sent_at IS NOT NULL, next_attempt_at IS NOT NULL, last_error
+                     FROM email_deliveries WHERE subject_ref = $1",
+                )
+                .bind(subject)
+                .fetch_one(db)
+                .await
+                .unwrap()
+            };
+            assert_eq!(row().await.0, meanwhile);
+            slow.release.notify_one();
+            assert_eq!(first.await.unwrap(), Delivered::Sent);
+            assert_eq!(row().await, ("sent".to_string(), 2, true, false, None));
+            sqlx::query(later).execute(db).await.unwrap();
+            assert_eq!(run_due(&ctx, 10).await.unwrap(), 0);
+            assert_eq!(slow.to.lock().unwrap().len(), 2, "not a third time");
+        }
         // SAFETY: serial test.
         unsafe { std::env::remove_var("PROJECT_PORTFOLIO_MANAGEMENT_EMAIL_FROM") };
         email::override_sender(None);

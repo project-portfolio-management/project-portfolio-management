@@ -660,7 +660,7 @@ fn tba_plan_paths() -> Value {
                     sprint
                 ],
                 "responses": {
-                    "200": { "description": "Plan analysis. `board` says how many tasks the plan has and how many were read: at most 1000, the unfinished first, then the last finished; truncated when some were left out." },
+                    "200": { "description": "Plan analysis. `board` says how many tasks the plan has and how many were read: at most 1000 unfinished and the 1000 last finished; truncated when some were left out." },
                     "404": { "description": "Unknown plan" },
                     "422": { "description": "sle_percentile outside [0,1], a non-positive target_days, or a malformed sprint" }
                 }
@@ -672,7 +672,7 @@ fn tba_plan_paths() -> Value {
                 "summary": "Ranked constraints: where the plan's time goes",
                 "description": "Disclosed-rule findings ordered by recoverable time. Deliberately not a composite score, and deliberately never per-person — flow is a property of the system, and measuring individuals on card movement destroys the data it depends on.",
                 "parameters": [plan, sprint],
-                "responses": { "200": { "description": "Findings. `board` says how many tasks the plan has and how many were read: at most 1000, the unfinished first, then the last finished; truncated when some were left out." },
+                "responses": { "200": { "description": "Findings. `board` says how many tasks the plan has and how many were read: at most 1000 unfinished and the 1000 last finished; truncated when some were left out." },
                                "404": { "description": "Unknown plan" } }
             }
         },
@@ -686,7 +686,7 @@ fn tba_plan_paths() -> Value {
                     { "name": "sle_percentile", "in": "query", "schema": { "type": "number", "default": 0.85 } },
                     sprint
                 ],
-                "responses": { "200": { "description": "Aging work in progress. `board` says how many tasks the plan has and how many were read: at most 1000, the unfinished first, then the last finished; truncated when some were left out." },
+                "responses": { "200": { "description": "Aging work in progress. `board` says how many tasks the plan has and how many were read: at most 1000 unfinished and the 1000 last finished; truncated when some were left out." },
                                "404": { "description": "Unknown plan" } }
             }
         },
@@ -700,7 +700,7 @@ fn tba_plan_paths() -> Value {
                     { "name": "days", "in": "query", "description": "The window in calendar days", "schema": { "type": "integer", "default": 60, "minimum": 1, "maximum": 365 } }
                 ],
                 "responses": {
-                    "200": { "description": "Daily samples. `board` says how many tasks the plan has and how many were read: at most 1000, the unfinished first, then the last finished; truncated when some were left out." },
+                    "200": { "description": "Daily samples. `board` says how many tasks the plan has and how many were read: at most 1000 unfinished and the 1000 last finished; truncated when some were left out." },
                     "404": { "description": "Unknown plan" },
                     "422": { "description": "days out of range" }
                 }
@@ -716,7 +716,7 @@ fn tba_plan_paths() -> Value {
                     { "name": "window_days", "in": "query", "schema": { "type": "integer", "default": 90, "minimum": 1, "maximum": 3650 } }
                 ],
                 "responses": {
-                    "200": { "description": "Flow analysis. `board` says how many tasks the plan has and how many were read: at most 1000, the unfinished first, then the last finished; truncated when some were left out." },
+                    "200": { "description": "Flow analysis. `board` says how many tasks the plan has and how many were read: at most 1000 unfinished and the 1000 last finished; truncated when some were left out." },
                     "404": { "description": "Unknown plan" },
                     "422": { "description": "Window out of range" }
                 }
@@ -743,7 +743,7 @@ fn tba_rollup_paths() -> Value {
                     { "name": "depth", "in": "query", "schema": { "type": "integer", "default": 32, "minimum": 1, "maximum": 32 } }
                 ],
                 "responses": {
-                    "200": { "description": "Combined figures, the walked tree, the per-plan comparison, and the attrition record explaining the denominator. In each row of by_plan, `board` says how many tasks the plan has and how many were read: at most 1000, the unfinished first, then the last finished; truncated when some were left out." },
+                    "200": { "description": "Combined figures, the walked tree, the per-plan comparison, and the attrition record explaining the denominator. In each row of by_plan, `board` says how many tasks the plan has and how many were read: at most 1000 unfinished and the 1000 last finished; truncated when some were left out." },
                     "404": { "description": "Unknown plan" },
                     "422": { "description": "depth out of range" }
                 }
@@ -777,7 +777,7 @@ fn tba_forecast_paths() -> Value {
                     { "name": "seed", "in": "query", "schema": { "type": "integer", "format": "int64" } }
                 ],
                 "responses": {
-                    "200": { "description": "Both forecasts, each carrying a `reason` instead of a figure when the history is too thin to forecast from. `board` says how many tasks the plan has and how many were read: at most 1000, the unfinished first, then the last finished; truncated when some were left out." },
+                    "200": { "description": "Both forecasts, each carrying a `reason` instead of a figure when the history is too thin to forecast from. `board` says how many tasks the plan has and how many were read: at most 1000 unfinished and the 1000 last finished; truncated when some were left out." },
                     "404": { "description": "Unknown plan" },
                     "422": { "description": "A parameter outside its range" }
                 }

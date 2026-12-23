@@ -426,6 +426,22 @@ pub fn is_done(def: &WorkflowDef, key: &str) -> bool {
     work_category(def, key) == Some(Category::Done)
 }
 
+/// Every state in which a task is finished, for a query: exactly those of which [`is_done`] is true.
+#[must_use]
+pub fn done_states(def: &WorkflowDef) -> Vec<String> {
+    let built_in = built_in_task();
+    let keys: std::collections::BTreeSet<&str> = def
+        .states
+        .iter()
+        .chain(&built_in.states)
+        .map(|s| s.key.as_str())
+        .collect();
+    keys.into_iter()
+        .filter(|key| is_done(def, key))
+        .map(ToString::to_string)
+        .collect()
+}
+
 /// The WIP caps this workflow declares, as `status -> cap`.
 #[must_use]
 pub fn wip_limits(def: &WorkflowDef) -> std::collections::BTreeMap<String, usize> {
@@ -533,6 +549,21 @@ mod tests {
             rule: kind,
             roles: roles.iter().map(ToString::to_string).collect(),
         }
+    }
+
+    #[test]
+    fn the_done_states_are_those_of_which_is_done_is_true() {
+        assert_eq!(done_states(&built_in_task()), ["done"]);
+        let mut own = built_in_task();
+        own.states = vec![
+            state("hacking", "Hacking", Category::Active, true, false),
+            state("shipped", "Shipped", Category::Done, false, true),
+        ];
+        // `done` is not declared here and keeps its built-in meaning.
+        assert_eq!(done_states(&own), ["done", "shipped"]);
+        own.states
+            .push(state("done", "Dev done", Category::Active, false, false));
+        assert_eq!(done_states(&own), ["shipped"]);
     }
 
     #[test]

@@ -67,7 +67,7 @@ async fn classes_for(
 }
 
 /// Plan reads are capped so an unbounded board cannot become an
-/// unbounded query (spec §11).
+/// unbounded query (spec §11): so many unfinished tasks, and so many finished ones.
 const MAX_TASKS: i64 = 1000;
 
 /// Per-task transition cap, for the same reason.
@@ -107,7 +107,7 @@ fn task_ref(task: &tasks::Model) -> serde_json::Value {
 
 /// A plan's tasks as read, and how many there are.
 pub(crate) struct Board {
-    /// The tasks read, oldest first; at most [`MAX_TASKS`].
+    /// The tasks read, oldest first; at most [`MAX_TASKS`] unfinished and as many finished.
     pub(crate) tasks: Vec<tasks::Model>,
     /// Every transition of those tasks, oldest first.
     pub(crate) transitions: Vec<task_transitions::Model>,
@@ -140,19 +140,18 @@ struct CountedTask {
 }
 
 /// Load one plan's live tasks (capped) plus every transition belonging
-/// to them, in two bounded queries — no N+1 (spec §13). Past the cap the unfinished tasks are read first and then the
-/// last finished, which the figures of today rest on; the ones left out finished longest ago (AU-172).
+/// to them, in bounded queries — no N+1 (spec §13). A plan past the cap has a limit for its unfinished tasks (the oldest
+/// are kept) and one for its finished tasks (the last finished are kept), so that neither uses up the other's (AU-172).
 pub(crate) async fn load_board(
     ctx: &AppContext,
     plan_pid: Uuid,
     sprint: Option<Uuid>,
 ) -> Result<Board> {
     // The window counts every match, before the limit.
-    let counted: Vec<CountedTask> = sqlx::query_as(
+    let mut counted: Vec<CountedTask> = sqlx::query_as(
         "SELECT t.*, count(*) OVER () AS live FROM tasks t
          WHERE t.plan_pid = $1 AND t.deleted_at IS NULL AND ($2::uuid IS NULL OR t.sprint_pid = $2)
-         ORDER BY t.done_at DESC NULLS FIRST, t.id
-         LIMIT $3",
+         ORDER BY t.id LIMIT $3",
     )
     .bind(plan_pid)
     .bind(sprint)
@@ -160,6 +159,27 @@ pub(crate) async fn load_board(
     .fetch_all(crate::db::pool(ctx))
     .await?;
     let live = counted.first().map_or(0, |c| c.live);
+    if live > MAX_TASKS {
+        // Told apart by what the state means: a reopened task keeps its `done_at` and is unfinished.
+        let workflow = super::workflow::in_force(ctx, plan_pid, "task").await?;
+        counted = sqlx::query_as(
+            "SELECT ranked.*, $5::bigint AS live FROM (
+                 SELECT t.*, row_number() OVER (
+                     PARTITION BY t.status = ANY($3)
+                     ORDER BY CASE WHEN t.status = ANY($3) THEN t.done_at END DESC NULLS LAST, t.id
+                 ) AS place
+                 FROM tasks t
+                 WHERE t.plan_pid = $1 AND t.deleted_at IS NULL AND ($2::uuid IS NULL OR t.sprint_pid = $2)
+             ) ranked WHERE ranked.place <= $4",
+        )
+        .bind(plan_pid)
+        .bind(sprint)
+        .bind(crate::workflow::done_states(&workflow))
+        .bind(MAX_TASKS)
+        .bind(live)
+        .fetch_all(crate::db::pool(ctx))
+        .await?;
+    }
     let mut tasks: Vec<tasks::Model> = counted.into_iter().map(|c| c.task).collect();
     tasks.sort_by_key(|t| t.id);
     let transitions: Vec<task_transitions::Model> = if tasks.is_empty() {

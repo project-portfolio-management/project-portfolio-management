@@ -15178,7 +15178,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Aging work in progress. `board` says how many tasks the plan has and how many were read: at most 1000, the unfinished first, then the last finished; truncated when some were left out."
+            "description": "Aging work in progress. `board` says how many tasks the plan has and how many were read: at most 1000 unfinished and the 1000 last finished; truncated when some were left out."
           },
           "404": {
             "description": "Unknown plan"
@@ -17769,7 +17769,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Findings. `board` says how many tasks the plan has and how many were read: at most 1000, the unfinished first, then the last finished; truncated when some were left out."
+            "description": "Findings. `board` says how many tasks the plan has and how many were read: at most 1000 unfinished and the 1000 last finished; truncated when some were left out."
           },
           "404": {
             "description": "Unknown plan"
@@ -18323,7 +18323,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Daily samples. `board` says how many tasks the plan has and how many were read: at most 1000, the unfinished first, then the last finished; truncated when some were left out."
+            "description": "Daily samples. `board` says how many tasks the plan has and how many were read: at most 1000 unfinished and the 1000 last finished; truncated when some were left out."
           },
           "404": {
             "description": "Unknown plan"
@@ -20142,7 +20142,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Flow analysis. `board` says how many tasks the plan has and how many were read: at most 1000, the unfinished first, then the last finished; truncated when some were left out."
+            "description": "Flow analysis. `board` says how many tasks the plan has and how many were read: at most 1000 unfinished and the 1000 last finished; truncated when some were left out."
           },
           "404": {
             "description": "Unknown plan"
@@ -20280,7 +20280,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Both forecasts, each carrying a `reason` instead of a figure when the history is too thin to forecast from. `board` says how many tasks the plan has and how many were read: at most 1000, the unfinished first, then the last finished; truncated when some were left out."
+            "description": "Both forecasts, each carrying a `reason` instead of a figure when the history is too thin to forecast from. `board` says how many tasks the plan has and how many were read: at most 1000 unfinished and the 1000 last finished; truncated when some were left out."
           },
           "404": {
             "description": "Unknown plan"
@@ -26532,7 +26532,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Combined figures, the walked tree, the per-plan comparison, and the attrition record explaining the denominator. In each row of by_plan, `board` says how many tasks the plan has and how many were read: at most 1000, the unfinished first, then the last finished; truncated when some were left out."
+            "description": "Combined figures, the walked tree, the per-plan comparison, and the attrition record explaining the denominator. In each row of by_plan, `board` says how many tasks the plan has and how many were read: at most 1000 unfinished and the 1000 last finished; truncated when some were left out."
           },
           "404": {
             "description": "Unknown plan"
@@ -30100,7 +30100,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Plan analysis. `board` says how many tasks the plan has and how many were read: at most 1000, the unfinished first, then the last finished; truncated when some were left out."
+            "description": "Plan analysis. `board` says how many tasks the plan has and how many were read: at most 1000 unfinished and the 1000 last finished; truncated when some were left out."
           },
           "404": {
             "description": "Unknown plan"

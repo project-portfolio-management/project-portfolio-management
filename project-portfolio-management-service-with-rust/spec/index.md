@@ -2073,8 +2073,9 @@ and its English `detail`; each fact a screen must show is a field, not only Engl
   - `GET /api/capacity-commitments` filters first and cuts after: it keeps the 1,000 latest months, oldest first (`truncated`);
   - `GET /api/tolerances` and the weekly digest measure at most 200 plans, only plans that have a tolerance, their own or
     inherited; the digest says when more have one (`plans_not_measured`, and a sentence in the message);
-  - the flow, ageing and forecast answers read at most 1,000 tasks of a plan, the unfinished first and then the last finished,
-    and carry `board`: `tasks`, `tasks_read`, `truncated`;
+  - the flow, ageing and forecast answers read at most 1,000 unfinished tasks of a plan and its 1,000 last finished, told
+    apart by the category of their state (a reopened task is unfinished), and carry `board`: `tasks`, `tasks_read`,
+    `truncated`;
   - the issue register's summary counts within the `plan` and `owner` filters, whatever the others.
 
   Tests: `tests/requests/limits_after_filters.rs`, `the_commitments_list_filters_first_and_cuts_after`.

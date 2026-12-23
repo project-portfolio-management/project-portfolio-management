@@ -9,6 +9,12 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Fixed — much open work no longer hides what was finished (AU-172, continued) (2026-12-23)
+
+- In a plan with 1,000 or more unfinished tasks no finished one was read: the flow figures said 0 completions and the forecast had no history. Unfinished and finished tasks now have a limit of 1,000 each, and
+  are told apart by the category of their state, so a task that was reopened is read as unfinished. **Those figures change.** `board.tasks_read` can now be up to 2,000.
+- Not done: the figures themselves still take the first time a task was finished (`done_at`), so a reopened task counts as finished in them, as before. Not measured: the time of an answer over 2,000 tasks.
+
 ### Fixed — the commitments list filters first and cuts after (AU-172, continued) (2026-12-23)
 
 - `GET /api/capacity-commitments` now makes every filter before it keeps the 1,000 latest months and sets `truncated`. The other lists that got a flag for AU-172 were read again and already do so.

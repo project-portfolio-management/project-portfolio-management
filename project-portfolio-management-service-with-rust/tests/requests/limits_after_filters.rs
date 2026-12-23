@@ -330,7 +330,8 @@ async fn flow_figures_read_the_work_of_today_and_say_what_they_left_out() {
             let (request, plan) = (&request, &plan);
             async move { request.get(&format!("/api/plans/{plan}/{path}")).await.json::<Value>() }
         };
-        let said = json!({ "tasks": 1012, "tasks_read": 1000, "truncated": true });
+        // The unfinished one, and the last 1,000 finished.
+        let said = json!({ "tasks": 1012, "tasks_read": 1001, "truncated": true });
         let forecast = read("forecast").await;
         assert_eq!(forecast["open_items"], 1, "{forecast}");
         assert_eq!(forecast["board"], said);
@@ -351,6 +352,62 @@ async fn flow_figures_read_the_work_of_today_and_say_what_they_left_out() {
         let small = plan_of(&request, "Project", "Small").await;
         let v: Value = request.get(&format!("/api/plans/{small}/flow")).await.json();
         assert_eq!(v["board"], json!({ "tasks": 0, "tasks_read": 0, "truncated": false }));
+    })
+    .await;
+}
+
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (DB_URL); run with `cargo test -- --ignored`"]
+async fn unfinished_and_finished_tasks_have_a_limit_each() {
+    super::isolate_search_index();
+    request::<App, _, _>(|request, ctx| async move {
+        // Much is under way, and the 40 that were finished lately are still read.
+        let busy = plan_of(&request, "Project", "Busy").await;
+        run(
+            &ctx,
+            "INSERT INTO tasks (pid, plan_pid, title, status, created_at, done_at)
+             SELECT gen_random_uuid(), $1::uuid, 'Task ' || n, CASE WHEN n <= 1000 THEN 'todo' ELSE 'done' END,
+                    now() - interval '60 days', CASE WHEN n > 1000 THEN now() - interval '10 days' END
+             FROM generate_series(1, 1040) AS n",
+            &busy,
+        )
+        .await;
+        let forecast: Value = request.get(&format!("/api/plans/{busy}/forecast")).await.json();
+        assert_eq!(forecast["open_items"], 1000);
+        assert_eq!(
+            forecast["board"],
+            json!({ "tasks": 1040, "tasks_read": 1040, "truncated": false })
+        );
+        let done: i64 = forecast["throughput_history"]
+            .as_array()
+            .expect("history")
+            .iter()
+            .filter_map(Value::as_i64)
+            .sum();
+        assert_eq!(done, 40, "{forecast}");
+        let flow: Value = request.get(&format!("/api/plans/{busy}/flow")).await.json();
+        assert_eq!(flow["flow"]["completions"], 40, "{flow}");
+
+        // A task that was reopened keeps the day it was first finished, and is unfinished all the same.
+        let reopened = plan_of(&request, "Project", "Reopened").await;
+        run(
+            &ctx,
+            "INSERT INTO tasks (pid, plan_pid, title, status, created_at, done_at)
+             SELECT gen_random_uuid(), $1::uuid, 'Task ' || n, CASE WHEN n = 1 THEN 'todo' ELSE 'done' END,
+                    now() - interval '800 days', now() - interval '700 days' + n * interval '1 minute'
+             FROM generate_series(1, 1011) AS n",
+            &reopened,
+        )
+        .await;
+        let samples: Value = request
+            .get(&format!("/api/plans/{reopened}/cumulative-flow?days=1"))
+            .await
+            .json();
+        assert_eq!(
+            samples["board"],
+            json!({ "tasks": 1011, "tasks_read": 1001, "truncated": true })
+        );
     })
     .await;
 }

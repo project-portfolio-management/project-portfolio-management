@@ -55,7 +55,7 @@ pub struct AttritionStep {
 /// miscount.
 ///
 /// `tasks_capped_plans` is the count of walked plans whose own task
-/// load went past `MAX_TASKS`, so that some of its tasks were not read.
+/// load went past the limit, so that some of its tasks were not read.
 #[derive(Clone, Debug)]
 pub struct RollupAttritionInputs {
     /// A human-readable name for the root plan.
@@ -68,7 +68,7 @@ pub struct RollupAttritionInputs {
     pub walk_revisits: usize,
     /// Tasks unioned across every walked plan.
     pub tasks_scanned: usize,
-    /// Walked plans with more tasks than `MAX_TASKS`.
+    /// Walked plans with more tasks than were read.
     pub tasks_capped_plans: usize,
     /// Tasks with a recorded finish.
     pub finished: usize,
@@ -80,7 +80,7 @@ pub struct RollupAttritionInputs {
 
 /// Build a rollup's attrition record (spec §15 TBA-12): the containment
 /// walk's own `truncated`/`revisits` bookkeeping, the per-node
-/// `MAX_TASKS` cap, and the finished/work-in-progress/not-started
+/// task limits, and the finished/work-in-progress/not-started
 /// three-way partition that `plan()` already computes — named, ordered,
 /// and parent-linked, rather than left as scattered fields the caller
 /// has to reassemble into a story by hand.

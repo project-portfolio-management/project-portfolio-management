@@ -18,6 +18,8 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 23 December
 
+- **Rate limits are checked at start under their real names (AU-186, service part).** The check looked for names nothing reads. **Changed:** a rate limit of 0 or over
+  1,000,000, which was ignored without a word, now stops the service from starting.
 - **More honest attachments are accepted (AU-176).** An Office file whose content list is not its first entry was refused, and so was a text that starts with "MZ".
   Not done: the check looks for the entry's name in the bytes and does not read the ZIP directory, as before.
 - **The default workflow is not withdrawn from under live work, and a closed change request lets its issues go (AU-175).** Plans that were deleted no longer keep a

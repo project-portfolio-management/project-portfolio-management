@@ -46,8 +46,8 @@ AXA = """APP_ENV PORT BINDING HOST HTTP_REQUEST_HEADER_READ_TIMEOUT_SECONDS INTE
     WORKER_MODE""".split()
 OWN = "OTLP_ENDPOINT OTLP_SERVICE_NAME RUST_LOG SMTP_HOST SMTP_PORT SMTP_USER SMTP_PASSWORD LOCKOUT_CLIENT_ADDRESS_AFTER_COUNT".split()
 LISTED_FOR = {"axa": "0.26.1", "authentication-verifier": "0.10.0"}
-# Checked at start under names that nothing reads: being put right in src/settings.rs (AU-186). The check asks for each to go from here once it is.
-KNOWN = {PREFIX + n for n in ("GENERAL_PER_MINUTE", "GENERAL_BURST", "EXPENSIVE_PER_MINUTE", "EXPENSIVE_BURST", "FAILURES_PER_MINUTE")}
+# Names checked at start that nothing reads, while they wait to be put right.
+KNOWN: set[str] = set()
 # Named in a document to say that it is not read.
 NOT_READ = {PREFIX + "OTLP_ENDPOINT", PREFIX + "PORT"}
 

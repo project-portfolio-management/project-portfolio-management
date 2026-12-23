@@ -30,27 +30,27 @@ const SETTINGS: &[Setting] = &[
         max: 86_400,
     },
     Setting {
-        name: "PROJECT_PORTFOLIO_MANAGEMENT_GENERAL_PER_MINUTE",
+        name: "PROJECT_PORTFOLIO_MANAGEMENT_RATE_LIMIT_GENERAL_PER_MINUTE",
         min: 1,
         max: 1_000_000,
     },
     Setting {
-        name: "PROJECT_PORTFOLIO_MANAGEMENT_GENERAL_BURST",
+        name: "PROJECT_PORTFOLIO_MANAGEMENT_RATE_LIMIT_GENERAL_BURST",
         min: 1,
         max: 1_000_000,
     },
     Setting {
-        name: "PROJECT_PORTFOLIO_MANAGEMENT_EXPENSIVE_PER_MINUTE",
+        name: "PROJECT_PORTFOLIO_MANAGEMENT_RATE_LIMIT_EXPENSIVE_PER_MINUTE",
         min: 1,
         max: 1_000_000,
     },
     Setting {
-        name: "PROJECT_PORTFOLIO_MANAGEMENT_EXPENSIVE_BURST",
+        name: "PROJECT_PORTFOLIO_MANAGEMENT_RATE_LIMIT_EXPENSIVE_BURST",
         min: 1,
         max: 1_000_000,
     },
     Setting {
-        name: "PROJECT_PORTFOLIO_MANAGEMENT_FAILURES_PER_MINUTE",
+        name: "PROJECT_PORTFOLIO_MANAGEMENT_RATE_LIMIT_FAILURES_PER_MINUTE",
         min: 1,
         max: 1_000_000,
     },
@@ -296,6 +296,23 @@ pub fn validate_with(get: impl Fn(&str) -> Option<String>) -> Result<(), String>
 #[cfg(test)]
 mod tests {
     use super::{CHOICES, SETTINGS, flag_is_on, validate_with};
+
+    /// AU-186: the rate limits checked here are the ones `rate_limit.rs` reads. It builds their names from a prefix.
+    #[test]
+    fn the_rate_limits_checked_are_the_ones_read() {
+        let reader = include_str!("rate_limit.rs");
+        let prefix = "PROJECT_PORTFOLIO_MANAGEMENT_RATE_LIMIT";
+        assert!(reader.contains(&format!("let pm = \"{prefix}\"")));
+        let mut found = 0;
+        for name in SETTINGS.iter().map(|s| s.name) {
+            if name.contains("_PER_MINUTE") || name.contains("_BURST") {
+                let rest = name.strip_prefix(prefix).unwrap_or(name);
+                assert!(reader.contains(&format!("\"{{pm}}{rest}\"")), "{name}");
+                found += 1;
+            }
+        }
+        assert_eq!(found, 5);
+    }
 
     /// RCA-IN-2, RCA-IN-4: a supplied value outside its range, or not a number, stops start-up and names the setting;
     /// an absent or blank one does not.

@@ -9,6 +9,11 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Fixed — the rate limits are checked under their real names (AU-186) (2026-12-23)
+
+- `RATE_LIMIT_…` in place of names nothing reads; a test holds the list to `rate_limit.rs`. **Changed:** a value out of range now stops the start; it was
+  ignored before.
+
 ### Fixed — two attachments wrongly refused (AU-176) (2026-12-23)
 
 - `[Content_Types].xml` may be anywhere in an Office file; a text may start with `MZ` unless it holds a NUL.

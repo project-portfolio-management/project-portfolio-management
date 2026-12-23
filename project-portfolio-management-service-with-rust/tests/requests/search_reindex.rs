@@ -91,15 +91,17 @@ async fn an_interrupted_rebuild_is_finished_at_the_next_start() {
         // The rebuild runs a step at a time and is dropped once it has written something, as a stopped process does.
         {
             let mut rebuild = std::pin::pin!(reindex(&ctx, 1));
+            let deadline = std::time::Instant::now() + std::time::Duration::from_secs(30);
             let mut started = false;
             while !started || docs() == 0 {
+                assert!(std::time::Instant::now() < deadline, "nothing was written");
                 std::future::poll_fn(|cx| {
                     let _ = rebuild.as_mut().poll(cx);
                     std::task::Poll::Ready(())
                 })
                 .await;
                 started = started || docs() == 0;
-                tokio::time::sleep(std::time::Duration::from_millis(1)).await;
+                tokio::task::yield_now().await;
             }
         }
         let partial = docs();
@@ -148,7 +150,9 @@ async fn a_change_made_while_the_index_is_filled_is_not_lost() {
             .unwrap();
         let mut rebuild = std::pin::pin!(reindex(&ctx, 500));
         // Until the page has been read by the database and not yet by the rebuild.
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(30);
         loop {
+            assert!(std::time::Instant::now() < deadline, "no page was read");
             std::future::poll_fn(|cx| {
                 assert!(rebuild.as_mut().poll(cx).is_pending(), "it ended too soon");
                 std::task::Poll::Ready(())

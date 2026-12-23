@@ -39,6 +39,11 @@ const SLEEPS: &[(&str, usize, &str)] = &[
         "fixed (150 ms, so a later timestamp is later)",
     ),
     (
+        "requests/search_reindex.rs",
+        1,
+        "poll (re-reads pg_stat_activity until the page has been read, AU-137; at most 30 seconds)",
+    ),
+    (
         "requests/scheduled_jobs.rs",
         1,
         "fixed (100 ms, the loop ticks)",

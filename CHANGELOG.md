@@ -18,6 +18,31 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 23 December
 
+- **A notification is claimed just before it is sent (AU-133).** A stopped send uses one attempt, and a success is always recorded. Not done: two senders at the same moment can
+  still both send in rare cases. Not verified: a real mail server.
+- **Scheduled work is marked done when it is done (AU-138).** Status reminders, scheduled packs, the weekly digest and scheduled actions are tried up to five times; a pack
+  never goes out without its review, and a digest that failed is tried again. **Changed:** migration `20261223000134` locks two tables for a moment. Not done: report schedules and
+  automation rules on milestones; a person who got a digest after midnight on Sunday can miss the next one.
+- **An interrupted rebuild of the search index is finished at the next start (AU-137).** It leaves the service free and misses no plan, and a write that failed is put right.
+  **Changed:** the first start fills an existing index once. Not done: an index does not follow the other replicas (AU-190).
+- **The audit trail has two indexes, and its findings are counted in the database (AU-135).** Migration `20261223000135`; writes to the trail wait while it runs, and the upgrade guide
+  says so. Not done: the evidence pack still walks through older rows.
+- **Control coverage and keyed imports no longer slow down with what is stored (AU-136).** **Changed:** migration `20261223000145` holds back writes to plans while it builds, and
+  writes to plans cost more (20,000 plans: insert 149 to 212 ms, update of all 63–109 to 159–179 ms).
+- **Microsoft Project files: elapsed time, recurring holidays and large numbers (AU-151, AU-152).** Elapsed durations and lags become working days; what cannot be read is
+  listed; a number too large is `422`. Not verified: a file saved by Microsoft Project. Not done: the other totals.
+- **An answer that stops at a limit says so (AU-132).** A census lists each limit and what its answer says. **Changed:** the scheduled-action sweep says `capped` only when more are
+  due. Not done: the census does not see every way to cut a list, and the interface and the apps do not show the newest of these words.
+- **The deployment's day, and some smaller rules (AU-178).** A stored instant is dated in the deployment's time zone; forecasts and costs keep currencies apart; earned value
+  leaves out hammocks; an empty sprint cannot be committed. **Changed:** `PROJECT_PORTFOLIO_MANAGEMENT_SCHEDULED_RETENTION_APPLY=on` now deletes, where it was read as a
+  dry run, and an unknown word stops the start: read the upgrade guide.
+- **A booking made firm later is judged like a direct one (AU-175).** Not done: firm bookings that exist already are not checked, nor a plan moved under an incomplete programme.
+- **The sign-in pages say when sign-in is unavailable (AU-177).** Calls to the authentication service always end in time, and too many requests are called that. Not verified: a real slow service.
+- **The interface shows what a figure leaves out, and the audit trail in words (AU-132, AU-139, AU-145, AU-170, AU-172, AU-174).** A labour cost with work left out is "not known".
+  Not done: the evidence pack's CSV still has codes. New texts are machine-written, and nothing was run against a real service.
+- **A form empties only what was sent (AU-180).** On every page; an answer belongs to the opening of the form it was sent from, and the next save waits for the reload. Not done: a
+  record opened from its old row when the reload fails, and a document draft whose own read overlaps its save.
+- **Dependabot raises the shared packages together (AU-154).** Not yet seen working on GitHub; the owner's part, the dependency graph, is open.
 - **The boards have the states of the plan's workflow as their columns (AU-189).** Not five fixed ones; limits and moves follow the same states, and on `/kanban` a card
   moves only to a state of its own plan. Not done: limits are not shown on `/kanban`.
 - **Welsh page text is downloaded only by those who read it (AU-144).** The file every page needs went from 1,476 kB to 915 kB (386 to 238 kB compressed). A language that
@@ -30,22 +55,19 @@ It is pre-1.0; the first release cut from the root release workflow is
   tolerance is `409`. Not done: a bulk edit still takes the schedule lock once per task; parent loops stored by earlier imports are not mended; due dates set by an import
   are not checked against `precedes` relations.
 - **Lists filter before they cut, and say when they were cut (AU-132, AU-172).** The stand-up, sweeps, exceptions, tolerances, the digest, commitments and the flow figures;
-  unfinished and finished tasks have a limit of 1,000 each. **Changed:** flow and forecast figures of plans with over 1,000 tasks. Not done: the census of every fixed limit;
-  the scheduled-action sweep still says `capped` at exactly 500; the interface does not show the new fields.
+  unfinished and finished tasks have a limit of 1,000 each. **Changed:** flow and forecast figures of plans with over 1,000 tasks.
 - **A return adds one currency only (AU-170).** Before, dollars were added to pounds and hours to pence. **Changed:** the totals are `null`, with the reason, when currencies are
-  mixed or no value is money. A budget line that changes its source leaves the old allocation, and work that cannot be placed is listed. Not done: the interface shows
-  neither the unplaced work nor the points that are not money.
+  mixed or no value is money. A budget line that changes its source leaves the old allocation, and work that cannot be placed is listed.
 - **A scenario does not count deleted members (AU-139), and two writes leave their audit row (AU-159).** Not done: a scenario's members cannot be edited, so one with a deleted
   member has to be made again.
 - **A late answer no longer replaces a newer one, on any page of the web interface (AU-140, AU-181).** About 100 pages and components could show an earlier
   choice's answer under the later one; review figures and held import rows no longer stand under another subject. Not done: answers to writes are not checked, and a
   filtered list keeps its old rows when the new read fails.
 - **Saving one part of a page keeps what is typed in the rest (AU-180, AU-141).** On eleven pages and settings; refused text comes back; a typed amount keeps its
-  currency. Recording an amount leaves a benefit's status alone. Not done: many other forms still empty their boxes after a save, with text typed meanwhile.
+  currency. Recording an amount leaves a benefit's status alone.
 - **Pages show words, days and names (AU-142, AU-143, AU-145).** About seventy places showed the service's stored code in every language; four pages took the UTC day for
   the deployment's; twenty boxes had no name for a screen reader; in four languages "1 task" was said when there was none; about forty of the service's English notes are marked as English. Not
-  done, so AU-145 stays open: the audit trail's action names and an automation run's detail are still codes. Three kinds of note are not marked, and two dates are
-  still checked by the reader's own day before they are sent. New texts are machine-written and not reviewed; nothing was tried with a screen reader.
+  done: three kinds of note are not marked. New texts are machine-written and not reviewed; nothing was tried with a screen reader.
 - **More lists that were cut say so, and deleting a plan asks first (AU-183 in the interface).** A question closes when its page is left. Not done: the rows after the cut
   still cannot be read there, and other plain lists were not gone through.
 - **A finished task is known by what its state means (AU-168 in the interface).** The flow chart draws a plan's own states.

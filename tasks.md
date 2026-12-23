@@ -5354,28 +5354,31 @@ Order and reasons: [`plan.md`](plan.md) §100. A fix is one commit with its spec
 
 ### Service and database
 
-- [ ] **AU-132 (M) — A limit applied before the filter.** **The named places done 2026-12-23;** open: the census of every fixed limit. The standup digest, the milestone sweep and the exceptions list; the evidence
+- [x] **AU-132 (M) — A limit applied before the filter.** **Fixed 2026-12-23;** left: the interface and the apps do not show the newest words, and the census (`tests/fixed_limits.rs` of the service) does not see slices, loops that count by themselves, or SQL outside Rust. The standup digest, the milestone sweep and the exceptions list; the evidence
   pack's CSV and the issue summary's note (reported). **Acceptance:** the filter is in the SQL, or the answer says it was cut; the sweep
   reaches a new milestone behind 500 old ones; a census lists every query with a fixed limit and what it says when it stops.
-- [ ] **AU-133 (S) — A notification can be sent twice.** **Acceptance:** each delivery is claimed just before it is sent, in the sinks and in
+- [x] **AU-133 (S) — A notification can be sent twice.** **Fixed 2026-12-23;** left: two senders at the same moment can still both send in rare cases; not tried with a real mail server. **Acceptance:** each delivery is claimed just before it is sent, in the sinks and in
   e-mail; a test with slow targets and two senders delivers each once.
 - [x] **AU-134 (M, reported in part) — Checks made before the transaction.** **Fixed 2026-12-23;** left: a programme paused or made active during a phase move is judged by the status it had. Dependencies and task relations (a cycle), note and control
   action conversion, idea vote, conversion and dismissal, scenario commit and rollback, start control, cancelling a scheduled action, raising an
   issue from a risk or task. **Acceptance:** each locks its row or puts the condition in the write; a test with two writers for the
   dependency cycle, a conversion and the start limit; the about 50 candidates the audit did not read are read.
-- [ ] **AU-135 (S) — The audit table has no index but its key.** **Acceptance:** a migration adds indexes by record and by action and time,
+- [x] **AU-135 (S) — The audit table has no index but its key.** **Fixed 2026-12-23;** left: the evidence pack still walks through older rows. **Acceptance:** a migration adds indexes by record and by action and time,
   chosen with `EXPLAIN` on a realistic table; the upgrade notes give the lock it takes; the auditor findings count in SQL and read no snapshot.
-- [ ] **AU-136 (M, reported) — Work that grows too fast.** Control coverage runs a query for each reading; a keyed import searches plans by
+- [x] **AU-136 (M, reported) — Work that grows too fast.** **Fixed 2026-12-23;** writes to plans cost more (the service's changelog has the figures). Control coverage runs a query for each reading; a keyed import searches plans by
   JSON fields for each row. **Acceptance:** the statement count of coverage does not grow with readings; the import's lookup uses an index.
-- [ ] **AU-137 (M) — The search index can stay partial.** **Acceptance:** an interrupted rebuild is finished at the next start; the runbook says
+- [x] **AU-137 (M) — The search index can stay partial.** **Fixed 2026-12-23;** left: AU-190; a crash between saving a plan and indexing it. **Acceptance:** an interrupted rebuild is finished at the next start; the runbook says
   that the repair command needs the service stopped, or an administrator can rebuild it while it runs.
-- [ ] **AU-138 (M, reported) — Work marked done before it is done.** Status reminders, scheduled packs, the weekly digest, scheduled actions.
+- [x] **AU-138 (M, reported) — Work marked done before it is done.** **Fixed 2026-12-23;** left: report schedules and automation rules on milestones; a digest received after midnight on Sunday can stand for the next week's. Status reminders, scheduled packs, the weekly digest, scheduled actions.
   **Acceptance:** a failure at each step leaves the work to be tried again, a bounded number of times; a scheduled pack can never be issued
   without its review.
 - [x] **AU-139 (S) — Scenarios count deleted plans.** **Fixed 2026-12-23.** **Acceptance:** a deleted member is reported as missing and adds nothing.
-- [ ] **AU-151 (S) — Microsoft Project elapsed durations are read as working time.** **Acceptance:** the duration's format is read, checked against
+- [x] **AU-151 (S) — Microsoft Project elapsed durations are read as working time.** **Fixed 2026-12-23;** left: percentage lags and worked days off are listed, not read; no file saved by Microsoft Project was tried. **Acceptance:** the duration's format is read, checked against
   Microsoft's schema, and converted or listed in the report; a cut exception is listed too.
-- [ ] **AU-152 (S, low) — Very large numbers panic.** Microsoft Project durations, minutes in a day, ledger totals. **Acceptance:** each answers `422`.
+- [x] **AU-152 (S, low) — Very large numbers panic.** **Fixed 2026-12-23;** left: totals other than those named. Microsoft Project durations, minutes in a day, ledger totals. **Acceptance:** each answers `422`.
+- [ ] **AU-190 (M) — The search index of a replica does not follow the other replicas.** Found while fixing AU-137: each service process keeps its own index and writes only the
+  changes that it made itself. **Acceptance:** each replica reads again the plans changed since it last looked (by `updated_at`), deleted ones too; a test with two indexes; the
+  runbook says how late a replica can be.
 - [x] **AU-159 (S, low, reported) — Two writes leave no audit row** (**fixed 2026-12-23**): deleting an onboarding template, rejecting a held import row.
   **Acceptance:** both are audited in their transaction.
 
@@ -5391,7 +5394,7 @@ Order and reasons: [`plan.md`](plan.md) §100. A fix is one commit with its spec
   identifier row added.
 - [x] **AU-144 (M) — Every visitor downloads the Welsh catalogue.** **Fixed 2026-12-23;** left: the interface strings of all locales are still in the file every page needs. **Acceptance:** Welsh loads on demand like the others (the interface's spec changes
   with it); page text is not registered twice; the size before and after is recorded.
-- [ ] **AU-145 (S, low, reported) — UTC "today", and English or raw codes on translated pages.** **Done 2026-12-23 but for two:** the audit trail's action names and an automation run's detail are still codes. **Acceptance:** four pages use the deployment's day;
+- [x] **AU-145 (S, low, reported) — UTC "today", and English or raw codes on translated pages.** **Fixed 2026-12-23;** left: the codes in the evidence pack's CSV. **Acceptance:** four pages use the deployment's day;
   no page prints a stored code.
 - [x] **AU-189 (M) — The board and `/kanban` show five fixed columns.** **Fixed 2026-12-23;** left: no limits on `/kanban`, and one workflow request for each plan. Found while fixing AU-168: in a plan with states of its own, a task in any other
   state stands under "To do". **Acceptance:** the columns are the states of the plan's workflow (`GET /api/plans/{pid}/workflow`), with a test on a plan with its own.
@@ -5413,7 +5416,7 @@ Order and reasons: [`plan.md`](plan.md) §100. A fix is one commit with its spec
 
 - [x] **AU-153 (S) — The public-identifier scan skips file names that are not ASCII** **Fixed 2026-12-23.** (2,500 of 6,936 files). **Acceptance:** every tracked file is read or
   named as skipped; the self-test plants a file with such a name and runs in CI. RE-30 is not fully done until then.
-- [ ] **AU-154 (S, part owner) — Pull requests always show red.** **The lock files done 2026-12-23.** **Acceptance:** the owner turns on the dependency graph, or the job goes; Svelte is
+- [ ] **AU-154 (S, part owner) — Pull requests always show red.** **The lock files and the Dependabot groups done 2026-12-23;** open: the owner's part, and the groups have not been seen working on GitHub. **Acceptance:** the owner turns on the dependency graph, or the job goes; Svelte is
   raised in both packages together; every cargo test job refuses a lock file that does not fit.
 - [x] **AU-155 (M) — Gates with gaps.** **Fixed 2026-12-23; the release part is not yet run.** **Acceptance:** the mutation check compares with the last commit that passed; a release needs a push run on
   `main` and waits for the bill of materials; the unused-dependency and link checks read what they say; the tests of the local CI scripts run in CI.

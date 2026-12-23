@@ -16,6 +16,12 @@ It is pre-1.0; the first release cut from the root release workflow is
 [0.2.0](#020---2026-10-21) (tag `v0.2.0`). Dates are 2026.
 
 
+## 23 December
+
+- **Work that ends in a state of another name is finished (AU-168).** The workload, readiness, fever, buffer, flow and automation figures looked for the
+  word `done`. They now go by the state's category, and a state from before the workflow keeps its built-in meaning. Not done: automations still offer only
+  the built-in state names, and the flow chart draws no band for another name.
+
 ## 22 December
 
 - **A restore goes into an empty database, or replaces `public` alone (AU-185).** Without `-f`, `scripts/restore.sh` refuses a database that holds

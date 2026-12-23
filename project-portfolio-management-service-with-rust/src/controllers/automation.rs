@@ -472,7 +472,9 @@ async fn act_set_task_status(
         ));
     }
     let from = task.status.clone();
-    let first_done = task.done_at.is_none() && status == "done";
+    // Finished as the plan's workflow says it, not by the name (AU-168).
+    let workflow = super::workflow::in_force(ctx, task.plan_pid, "task").await?;
+    let first_done = task.done_at.is_none() && crate::workflow::is_done(&workflow, &status);
     let now: crate::datetime::OffsetDateTime = crate::datetime::Timestamp::now().into();
     // `done_at` only on the first move to done, as before; `fetch_one`: an update that finds no row is an error.
     let sql = if first_done {

@@ -117,7 +117,7 @@ async fn task_inputs(ctx: &AppContext, plan: Uuid) -> Result<Vec<TaskInput>> {
     .map(|t| TaskInput {
         pid: t.pid,
         points: t.points,
-        state: match crate::workflow::category_of(&workflow, &t.status) {
+        state: match crate::workflow::work_category(&workflow, &t.status) {
             Some(crate::workflow::Category::Done) => TaskState::Done,
             Some(crate::workflow::Category::Active | crate::workflow::Category::Waiting) => {
                 TaskState::Started

@@ -572,7 +572,9 @@ matcher payload (§5.6); every mutation audits and emits its event
   time-based-analysis figure stay computable over a custom vocabulary.
   A workflow must declare exactly one initial state and at least one
   `done` state, every transition must name declared states, and a state
-  holding live work cannot be deleted. The built-in vocabularies become
+  holding live work cannot be deleted. Whether work is finished goes by the
+  category of its state, never by the name `done`; a state that the workflow
+  does not declare keeps its built-in meaning (AU-168). The built-in vocabularies become
   the default workflows, so a plan with nothing configured is unchanged.
   A task or issue move to a state its workflow does not permit from the
   current one is `422`, and — as today — a refused move writes **no**

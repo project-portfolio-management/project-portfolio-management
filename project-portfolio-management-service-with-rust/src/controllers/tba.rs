@@ -563,7 +563,10 @@ async fn cumulative_flow(
             .and_then(|window| to_ms.checked_sub(window)),
         "cumulative flow window",
     )?;
-    let samples = tba::cumulative_flow(&histories, from_ms, to_ms, tba::DAY_MS);
+    let workflow = super::workflow::in_force(&ctx, item.pid, "task").await?;
+    let samples = tba::cumulative_flow(&histories, from_ms, to_ms, tba::DAY_MS, |status| {
+        crate::workflow::work_category(&workflow, status)
+    });
 
     format::json(serde_json::json!({
         "as_of": now,

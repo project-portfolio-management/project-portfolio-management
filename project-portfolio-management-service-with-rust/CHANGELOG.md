@@ -9,6 +9,12 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Fixed — finished work goes by the category of its state (AU-168) (2026-12-23)
+
+- `workflow::work_category` is the one rule for the views that count work; a state the workflow does not declare keeps its built-in meaning. Moves are
+  still checked against the workflow alone. Work not begun in a state other than `todo` no longer counts as in progress in the cumulative flow.
+- Not done: an automation rule accepts only built-in state names; rework in the flow figures goes by the built-in order.
+
 ### Fixed — spending without a benefit in money gives no ROI evidence (AU-165) (2026-12-22)
 
 - The Smart Score's `roi` needs a benefit in money with an amount recorded (or marked realized or missed), money spent, and one currency; otherwise it is

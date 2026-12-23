@@ -1,4 +1,5 @@
 use super::*;
+use crate::workflow::Category;
 
 const T0: i64 = 1_700_000_000_000;
 
@@ -574,7 +575,7 @@ fn cumulative_flow_tracks_the_board_over_time() {
             tr(Some("in_progress"), "done", 4),
         ],
     };
-    let samples = cumulative_flow(&[history], at(0), at(5), DAY_MS);
+    let samples = cumulative_flow(&[history], at(0), at(5), DAY_MS, built_in);
     assert_eq!(samples.len(), 6, "days 0..=5 inclusive");
     let count = |day: usize, status: &str| samples[day].counts[status];
     assert_eq!(count(0, "todo"), 1);
@@ -603,7 +604,7 @@ fn a_task_does_not_appear_before_it_existed() {
         created_ms: at(3),
         transitions: vec![tr(None, "todo", 3)],
     };
-    let samples = cumulative_flow(&[history], at(0), at(5), DAY_MS);
+    let samples = cumulative_flow(&[history], at(0), at(5), DAY_MS, built_in);
     assert_eq!(samples[0].total, 0, "not created yet");
     assert_eq!(samples[2].total, 0);
     assert_eq!(samples[3].total, 1, "created on day 3");
@@ -620,7 +621,7 @@ fn a_task_with_no_transitions_reads_as_backlog_not_as_absent() {
         created_ms: at(0),
         transitions: vec![tr(None, "in_progress", 4)],
     };
-    let samples = cumulative_flow(&[history], at(0), at(5), DAY_MS);
+    let samples = cumulative_flow(&[history], at(0), at(5), DAY_MS, built_in);
     assert_eq!(samples[0].counts[BACKLOG_STATUS], 1);
     assert_eq!(samples[3].counts[BACKLOG_STATUS], 1);
     assert_eq!(samples[4].counts["in_progress"], 1);
@@ -635,17 +636,35 @@ fn cumulative_flow_is_bounded_and_ends_on_the_window() {
         created_ms: at(0),
         transitions: vec![tr(None, "todo", 0)],
     };
-    let samples = cumulative_flow(std::slice::from_ref(&history), at(0), at(10), 3 * DAY_MS);
+    let samples = cumulative_flow(
+        std::slice::from_ref(&history),
+        at(0),
+        at(10),
+        3 * DAY_MS,
+        built_in,
+    );
     assert_eq!(samples.last().expect("last").at_ms, at(10));
 
     // Degenerate inputs yield nothing rather than looping forever.
-    assert!(cumulative_flow(std::slice::from_ref(&history), at(0), at(5), 0).is_empty());
-    assert!(cumulative_flow(std::slice::from_ref(&history), at(0), at(5), -1).is_empty());
-    assert!(cumulative_flow(std::slice::from_ref(&history), at(5), at(0), DAY_MS).is_empty());
-    assert_eq!(cumulative_flow(&[], at(0), at(5), DAY_MS).len(), 6);
+    assert!(cumulative_flow(std::slice::from_ref(&history), at(0), at(5), 0, built_in).is_empty());
+    assert!(cumulative_flow(std::slice::from_ref(&history), at(0), at(5), -1, built_in).is_empty());
+    assert!(
+        cumulative_flow(
+            std::slice::from_ref(&history),
+            at(5),
+            at(0),
+            DAY_MS,
+            built_in
+        )
+        .is_empty()
+    );
+    assert_eq!(
+        cumulative_flow(&[], at(0), at(5), DAY_MS, built_in).len(),
+        6
+    );
 
     // A very fine step over a wide window is capped, not unbounded.
-    let capped = cumulative_flow(&[history], at(0), at(100_000), 1);
+    let capped = cumulative_flow(&[history], at(0), at(100_000), 1, built_in);
     assert_eq!(capped.len(), MAX_FLOW_SAMPLES);
 }
 
@@ -1278,4 +1297,31 @@ fn invariants_hold_over_a_generated_sweep() {
             );
         }
     }
+}
+
+/// What the built-in vocabulary makes of a state.
+fn built_in(status: &str) -> Option<Category> {
+    crate::workflow::category_of(&crate::workflow::built_in_task(), status)
+}
+
+/// AU-168: work that finishes in a state of another name is in the done band, not in progress.
+#[test]
+fn cumulative_flow_goes_by_what_the_workflow_calls_done() {
+    let history = TaskHistory {
+        created_ms: at(0),
+        transitions: vec![tr(Some("todo"), "shipped", 2)],
+    };
+    let samples = cumulative_flow(&[history], at(0), at(4), DAY_MS, |s| {
+        Some(if s == "shipped" {
+            Category::Done
+        } else {
+            Category::Todo
+        })
+    });
+    assert_eq!(
+        samples[0].work_in_progress, 0,
+        "not begun, whatever its name"
+    );
+    let last = samples.last().expect("samples");
+    assert_eq!((last.total, last.done, last.work_in_progress), (1, 1, 0));
 }

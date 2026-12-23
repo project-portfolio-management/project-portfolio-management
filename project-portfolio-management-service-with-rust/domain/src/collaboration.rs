@@ -188,6 +188,8 @@ pub struct TaskLoadFact {
     pub assignee_ref: Option<String>,
     /// The Kanban status.
     pub status: String,
+    /// The status means finished in the workflow of the task's plan, whatever it is called.
+    pub done: bool,
     /// Story points, when estimated.
     pub points: Option<i32>,
 }
@@ -199,7 +201,7 @@ pub struct TaskLoadFact {
 #[must_use]
 pub fn workload(tasks: &[TaskLoadFact]) -> Vec<AssigneeLoad> {
     let mut by_ref: BTreeMap<String, AssigneeLoad> = BTreeMap::new();
-    for task in tasks.iter().filter(|t| t.status != "done") {
+    for task in tasks.iter().filter(|t| !t.done) {
         let key = task
             .assignee_ref
             .clone()
@@ -355,6 +357,7 @@ mod tests {
         TaskLoadFact {
             assignee_ref: assignee.map(std::string::ToString::to_string),
             status: status.to_string(),
+            done: matches!(status, "done" | "shipped"),
             points,
         }
     }
@@ -365,6 +368,7 @@ mod tests {
             task(Some("person:a"), "todo", Some(3)),
             task(Some("person:a"), "in_progress", Some(5)),
             task(Some("person:a"), "done", Some(8)),
+            task(Some("person:a"), "shipped", Some(13)),
             task(Some("person:b"), "blocked", None),
         ]);
         assert_eq!(rows.len(), 2);

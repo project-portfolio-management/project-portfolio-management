@@ -689,9 +689,11 @@ async fn assignee_workload(
         .fetch_all(crate::db::pool(&ctx))
         .await?;
     let rows = scope.keep(rows);
+    let finished = super::workflow::DoneStates::load(&ctx).await?;
     let facts: Vec<rules::TaskLoadFact> = rows
         .iter()
         .map(|t| rules::TaskLoadFact {
+            done: finished.is_done(t.plan_pid, &t.status),
             assignee_ref: t.assignee_ref.clone(),
             status: t.status.clone(),
             points: t.points,

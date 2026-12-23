@@ -412,10 +412,18 @@ pub fn category_of(def: &WorkflowDef, key: &str) -> Option<Category> {
     def.states.iter().find(|s| s.key == key).map(|s| s.category)
 }
 
-/// Whether a state means finished.
+/// What a task's state means to every view that counts work. Work from before the workflow came into force may sit in a
+/// state it does not declare: such a state keeps its built-in meaning, so finished work stays finished (AU-168). A move
+/// is checked with [`category_of`].
+#[must_use]
+pub fn work_category(def: &WorkflowDef, key: &str) -> Option<Category> {
+    category_of(def, key).or_else(|| category_of(&built_in_task(), key))
+}
+
+/// Whether a task's state means finished, as [`work_category`] says it.
 #[must_use]
 pub fn is_done(def: &WorkflowDef, key: &str) -> bool {
-    category_of(def, key) == Some(Category::Done)
+    work_category(def, key) == Some(Category::Done)
 }
 
 /// The WIP caps this workflow declares, as `status -> cap`.
@@ -817,6 +825,9 @@ mod tests {
         // And an undeclared state is unknown rather than assumed.
         assert_eq!(category_of(&def, "todo"), None);
         assert!(!is_done(&def, "todo"));
+        // Finished before this workflow was registered.
+        assert!(is_done(&def, "done"));
+        assert!(!is_done(&def, "nonsense"));
     }
 
     /// WIP caps come off the states, so a custom board keeps its limits.

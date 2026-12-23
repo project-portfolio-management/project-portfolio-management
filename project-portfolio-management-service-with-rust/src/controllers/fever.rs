@@ -232,10 +232,11 @@ async fn one(
     let total: i64 = critical.iter().map(|(_, d)| d).sum();
     // Done work: the baselined critical tasks that are done now. A task deleted since counts as not done.
     let net = super::cpm::load_network(ctx, plan.pid).await?;
+    let workflow = super::workflow::in_force(ctx, plan.pid, "task").await?;
     let done_set: HashSet<Uuid> = net
         .rows
         .iter()
-        .filter(|t| t.status == "done")
+        .filter(|t| crate::workflow::is_done(&workflow, &t.status))
         .map(|t| t.pid)
         .collect();
     let done: i64 = critical

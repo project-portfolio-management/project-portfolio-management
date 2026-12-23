@@ -368,3 +368,81 @@ async fn an_edit_does_not_change_the_phase() {
     })
     .await;
 }
+
+/// AU-168: a task finished in a state called anything else is finished in the workload and in the readiness check.
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (DB_URL); run with `cargo test -- --ignored`"]
+async fn work_finished_under_another_name_is_not_open_work() {
+    super::isolate_search_index();
+    request::<App, _, _>(|request, ctx| async move {
+        let ana = "person:0c4f1e2a-0000-4000-8000-00000000000a";
+        let plan = create_plan!(request, "Custom end");
+        super::seed_task_workflow(
+            &ctx,
+            &plan,
+            "Ship it",
+            json!([
+                { "key": "todo", "category": "todo", "is_initial": true },
+                { "key": "shipped", "category": "done", "is_terminal": true }
+            ]),
+            json!([{ "from": "todo", "to": "shipped" }]),
+        )
+        .await;
+        let created: Value = request
+            .post(&format!("/api/plans/{plan}/tasks"))
+            .json(&json!({ "title": "Work", "assignee_ref": ana }))
+            .await
+            .json();
+        let task = created["pid"].as_str().expect("task pid").to_string();
+        let open = || async {
+            let load: Value = request
+                .get(&format!("/api/assignees/workload?plan={plan}"))
+                .await
+                .json();
+            let life: Value = request
+                .get(&format!("/api/plans/{plan}/lifecycle"))
+                .await
+                .json();
+            (load["assignees"].clone(), life["readiness"].to_string())
+        };
+        let (before, readiness_before) = open().await;
+        assert_eq!(before[0]["open"], 1, "{before}");
+        request
+            .patch(&format!("/api/plans/{plan}/tasks/{task}"))
+            .json(&json!({ "status": "shipped" }))
+            .await
+            .assert_status_ok();
+        let (after, readiness_after) = open().await;
+        assert_eq!(after, json!([]), "finished work is not open");
+        assert_ne!(
+            readiness_before, readiness_after,
+            "nor is it in the way of the next gate"
+        );
+
+        // Finished as `done` before the plan had a workflow that does not know that word: still finished.
+        let earlier = create_plan!(request, "Finished before");
+        request
+            .post(&format!("/api/plans/{earlier}/tasks"))
+            .json(&json!({ "title": "Old work", "status": "done", "assignee_ref": ana }))
+            .await
+            .assert_status_ok();
+        super::seed_task_workflow(
+            &ctx,
+            &earlier,
+            "Ship it too",
+            json!([
+                { "key": "todo", "category": "todo", "is_initial": true },
+                { "key": "shipped", "category": "done", "is_terminal": true }
+            ]),
+            json!([{ "from": "todo", "to": "shipped" }]),
+        )
+        .await;
+        let load: Value = request
+            .get(&format!("/api/assignees/workload?plan={earlier}"))
+            .await
+            .json();
+        assert_eq!(load["assignees"], json!([]), "{load}");
+    })
+    .await;
+}

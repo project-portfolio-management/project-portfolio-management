@@ -28,7 +28,7 @@ use crate::milestones::{self as rules, Achieved, Mode, ScheduleState, Slip};
 use crate::models::_entities::{milestone_slips, milestones, tasks};
 use crate::models::audit_logs::Model as AuditModel;
 use crate::models::visibility as vis_models;
-use crate::workflow::{Category, category_of};
+use crate::workflow::{Category, work_category};
 
 /// Most tasks one milestone may wait for.
 const MAX_LINKS: usize = 100;
@@ -71,7 +71,7 @@ pub(crate) async fn linked_progress(ctx: &AppContext, m: &milestones::Model) -> 
             .await?;
     Ok(statuses
         .iter()
-        .map(|s| matches!(category_of(&workflow, s), Some(Category::Done)))
+        .map(|s| matches!(work_category(&workflow, s), Some(Category::Done)))
         .collect())
 }
 
@@ -113,7 +113,7 @@ pub(crate) async fn achieved_by_tasks(
             .filter_map(|t| statuses.get(t))
             .map(|s| {
                 matches!(
-                    category_of(&workflows[&m.plan_pid], s),
+                    work_category(&workflows[&m.plan_pid], s),
                     Some(Category::Done)
                 )
             })
@@ -184,7 +184,7 @@ pub(crate) async fn derive(
     let complete = |plan: Uuid, t: &tasks::Model| {
         workflows
             .get(&plan)
-            .is_some_and(|w| matches!(category_of(w, &t.status), Some(Category::Done)))
+            .is_some_and(|w| matches!(work_category(w, &t.status), Some(Category::Done)))
     };
 
     let mut out = Vec::with_capacity(rows.len());

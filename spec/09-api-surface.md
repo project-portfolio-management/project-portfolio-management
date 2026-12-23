@@ -94,7 +94,7 @@ Delivered 2026-07-22 (§6.4a; service spec §9.4a). Derived views carry
 | POST/GET | `/api/reviews` · POST `…/{pid}/respond` · `…/{pid}/submit` · DELETE `…/{pid}` | Collaborative review invitations + verdicts |
 | GET | `/api/reviews/consensus` | Strict-majority consensus for one subject |
 | POST | `/api/plans/{pid}/tasks/{t_pid}/assign` | Assign / unassign a task |
-| GET | `/api/assignees/workload` | Open work per assignee (incl. `unassigned`) |
+| GET | `/api/assignees/workload` | Open work per assignee (incl. `unassigned`); finished work goes by the state's category |
 | GET | `/api/notifications` · POST `…/{pid}/read` | The caller's own in-app inbox (no email / push); nobody reads another person's |
 | POST/GET | `/api/automations` · POST `…/{pid}/enable`·`/disable` · DELETE `…/{pid}` | Workflow-automation rules |
 | GET | `/api/automations/runs` | What fired: applied / skipped / failed |

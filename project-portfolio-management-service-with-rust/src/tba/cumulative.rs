@@ -1,9 +1,9 @@
 //! Cumulative flow (spec §10.2).
 
 use super::{
-    BACKLOG_STATUS, BLOCKED_STATUS, BOARD_ORDER, BTreeMap, FINISHED_STATUS, Serialize, Transition,
-    is_started,
+    BACKLOG_STATUS, BLOCKED_STATUS, BOARD_ORDER, BTreeMap, Serialize, Transition, is_started,
 };
+use crate::workflow::Category;
 
 /// The most samples a cumulative-flow request may produce, so a wide
 /// window cannot become an unbounded response (security invariant 3).
@@ -67,6 +67,9 @@ pub fn status_at(history: &TaskHistory, at_ms: i64) -> Option<&str> {
 /// that would be shipping the log to the browser to re-derive what the
 /// server already indexes.
 ///
+/// `category` says what a state means, as the plan's workflow does (AU-168). A state it does not know counts as started
+/// unless it is the backlog's.
+///
 /// Samples are inclusive of both ends and capped at
 /// [`MAX_FLOW_SAMPLES`]; a `step_ms` of zero or less yields no samples
 /// rather than looping.
@@ -76,6 +79,7 @@ pub fn cumulative_flow(
     from_ms: i64,
     to_ms: i64,
     step_ms: i64,
+    category: impl Fn(&str) -> Option<Category>,
 ) -> Vec<FlowSample> {
     if step_ms <= 0 || to_ms < from_ms {
         return Vec::new();
@@ -95,10 +99,11 @@ pub fn cumulative_flow(
             };
             total += 1;
             *counts.entry(status.to_string()).or_insert(0) += 1;
-            if status == FINISHED_STATUS {
-                done += 1;
-            } else if is_started(status) {
-                wip += 1;
+            match category(status) {
+                Some(Category::Done) => done += 1,
+                Some(Category::Active | Category::Waiting) => wip += 1,
+                None if is_started(status) => wip += 1,
+                Some(Category::Todo) | None => {}
             }
         }
         out.push(FlowSample {

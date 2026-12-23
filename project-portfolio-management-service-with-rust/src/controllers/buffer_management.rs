@@ -94,11 +94,12 @@ fn specs(doc: &Value) -> Vec<(Spec, Value)> {
 async fn readings(ctx: &AppContext, plan: Uuid, doc: &Value) -> Result<Vec<(Reading, Value)>> {
     let c = super::leveling::compute_with(ctx, plan, true, 100, true).await?;
     let (_, _, levelled) = super::critical_chain::schedules(&c)?;
+    let workflow = super::workflow::in_force(ctx, plan, "task").await?;
     let done: HashSet<Uuid> = c
         .net
         .rows
         .iter()
-        .filter(|t| t.status == "done")
+        .filter(|t| crate::workflow::is_done(&workflow, &t.status))
         .map(|t| t.pid)
         .collect();
     let finish: HashMap<Uuid, Date> = levelled

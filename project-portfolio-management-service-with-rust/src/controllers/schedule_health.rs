@@ -14,7 +14,7 @@ use uuid::Uuid;
 use super::unprocessable_entity as unprocessable;
 use crate::models::_entities::{schedule_baseline_tasks, schedule_baselines};
 use crate::schedule_health::{self as health, Input, Task};
-use crate::workflow::{Category, category_of};
+use crate::workflow::{Category, work_category};
 
 /// Environment variable holding optional threshold overrides for the checks; the response says whether defaults were used.
 const ENV: &str = "PROJECT_PORTFOLIO_MANAGEMENT_SCHEDULE_HEALTH_THRESHOLDS";
@@ -71,7 +71,7 @@ async fn schedule_health(
         .iter()
         .map(|t| Task {
             pid: t.pid,
-            complete: matches!(category_of(&workflow, &t.status), Some(Category::Done)),
+            complete: matches!(work_category(&workflow, &t.status), Some(Category::Done)),
             has_resource: t.assignee_ref.is_some(),
             done_on: t.done_at.map(|d| d.date_naive()),
             baseline_finish: finishes.get(&t.pid).copied(),

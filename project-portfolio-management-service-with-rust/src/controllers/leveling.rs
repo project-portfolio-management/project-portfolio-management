@@ -27,7 +27,7 @@ use super::unprocessable_entity as unprocessable;
 use crate::auth::MaybeAuthUser;
 use crate::leveling::{self, Demand, Input, Params, Proposal, Resource};
 use crate::models::visibility as vis_models;
-use crate::workflow::{Category, category_of};
+use crate::workflow::{Category, work_category};
 
 /// A `409` with a machine-readable code, used when a proposal being applied is no longer current.
 fn conflict(code: &str, message: &str) -> Error {
@@ -104,7 +104,7 @@ pub(crate) async fn compute_with(
         .iter()
         .filter_map(|t| {
             let person = t.assignee_ref.clone()?;
-            let category = category_of(&workflow, &t.status);
+            let category = work_category(&workflow, &t.status);
             if matches!(category, Some(Category::Done)) {
                 return None;
             }

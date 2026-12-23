@@ -13,6 +13,8 @@
 //! vocabulary. A plan with nothing configured therefore behaves exactly
 //! as it did before this feature existed.
 
+use std::collections::HashMap;
+
 use super::unprocessable;
 use crate::prelude::*;
 use axum::http::HeaderMap;
@@ -140,16 +142,7 @@ pub async fn in_force(
         return definition_of(ctx, workflow).await;
     }
 
-    let fallback: Option<Uuid> = sqlx::query_scalar(
-        "SELECT pid FROM workflows
-         WHERE plan_pid IS NULL AND applies_to = $1 AND is_default = true
-           AND issue_type IS NULL AND deleted_at IS NULL
-         LIMIT 1",
-    )
-    .bind(applies_to)
-    .fetch_optional(crate::db::pool(ctx))
-    .await?;
-    if let Some(workflow) = fallback {
+    if let Some(workflow) = deployment_default(crate::db::pool(ctx), applies_to, None).await? {
         return definition_of(ctx, workflow).await;
     }
 
@@ -158,6 +151,66 @@ pub async fn in_force(
     } else {
         rules::built_in_task()
     })
+}
+
+/// The deployment's default workflow for `applies_to`, leaving out `except`. With several, the oldest: always the same.
+async fn deployment_default<'c>(
+    db: impl sqlx::PgExecutor<'c>,
+    applies_to: &str,
+    except: Option<Uuid>,
+) -> Result<Option<Uuid>> {
+    Ok(sqlx::query_scalar(
+        "SELECT pid FROM workflows
+         WHERE plan_pid IS NULL AND applies_to = $1 AND is_default = true
+           AND issue_type IS NULL AND deleted_at IS NULL AND pid IS DISTINCT FROM $2
+         ORDER BY id LIMIT 1",
+    )
+    .bind(applies_to)
+    .bind(except)
+    .fetch_optional(db)
+    .await?)
+}
+
+/// Which task states mean finished, for the plans of a whole deployment (AU-168).
+pub(crate) struct DoneStates {
+    /// The states of each plan that has its own workflow, and under `None` those of the deployment default: is it done?
+    by_plan: HashMap<Option<Uuid>, HashMap<String, bool>>,
+    /// The vocabulary of a plan with neither.
+    built_in: rules::WorkflowDef,
+}
+
+impl DoneStates {
+    /// Read them all.
+    pub(crate) async fn load(ctx: &AppContext) -> Result<Self> {
+        // Of several defaults the oldest, as `deployment_default` takes.
+        let default = deployment_default(crate::db::pool(ctx), "task", None).await?;
+        let rows: Vec<(Option<Uuid>, String, bool)> = sqlx::query_as(
+            "SELECT w.plan_pid, s.state_key, s.category = 'done'
+             FROM workflows w JOIN workflow_states s ON s.workflow_pid = w.pid
+             WHERE w.applies_to = 'task' AND w.issue_type IS NULL AND w.deleted_at IS NULL
+               AND (w.plan_pid IS NOT NULL OR w.pid = $1)",
+        )
+        .bind(default)
+        .fetch_all(crate::db::pool(ctx))
+        .await?;
+        let mut by_plan: HashMap<Option<Uuid>, HashMap<String, bool>> = HashMap::new();
+        for (plan, state, done) in rows {
+            by_plan.entry(plan).or_default().insert(state, done);
+        }
+        Ok(Self {
+            by_plan,
+            built_in: rules::built_in_task(),
+        })
+    }
+
+    /// Whether `status` means finished on `plan`, as `rules::is_done` says it.
+    pub(crate) fn is_done(&self, plan: Uuid, status: &str) -> bool {
+        self.by_plan
+            .get(&Some(plan))
+            .or_else(|| self.by_plan.get(&None))
+            .and_then(|states| states.get(status).copied())
+            .unwrap_or_else(|| rules::is_done(&self.built_in, status))
+    }
 }
 
 /// The live workflow a plan owns for `applies_to` that names no issue type, if any.

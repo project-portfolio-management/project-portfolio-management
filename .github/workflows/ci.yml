@@ -237,6 +237,9 @@ jobs:
       - name: A refused restore never touches the database
         working-directory: .
         run: sh scripts/test-restore-refusal.sh
+      - name: The chaos test touches only its own database
+        working-directory: .
+        run: sh scripts/test-chaos-isolation.sh
       # pg_dump must not be older than the server (19): take the client from PGDG.
       - name: PostgreSQL 19 client tools
         working-directory: .

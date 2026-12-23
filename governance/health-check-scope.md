@@ -57,6 +57,7 @@ break-glass as it is, and record the missing support grant as a finding against 
 2. **The areas cannot be opened by the policy file.** With a policy file that allows everything, a token without the
    area's attribute still gets `403` from finance, communications writes, break-glass, escalation acknowledgement and
    resolution, organisation-wide frameworks, the audit feed, data-subject export and access review.
+3. **A scope only narrows.** An administrator token with `scope=readonly` or `scope=capture` is refused every write the
    scope does not list, including a `POST` that only reads unless the route is classed as a read.
 4. **A guest is confined to live grants.** After expiry or revocation the guest gets `404`, at once. A guest cannot
    reach tasks, risks or allocations (they name people), search, or a report.

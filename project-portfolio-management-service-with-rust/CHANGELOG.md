@@ -55,6 +55,14 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 - Raised from 0.10.1 in `Cargo.lock` and `fuzz/Cargo.lock` for RUSTSEC-2026-0714 (the claim parser, which the service does not use).
 - Verified: `cargo deny check advisories` and the token tests. Not done: `v0.3.1` still holds 0.10.1.
 
+||||||| parent of ae52edea (fix: the governance and sign-in guides say what the service does (AU-187))
+
+### Fixed — the chaos test leaves your test database alone (AU-187, 2026-12-23)
+
+- `scripts/chaos-test.sh` used the Compose project and the container name of `compose.test.yaml`, so it could take down, with its data, a test
+  database a developer had started. It now has names of its own; `compose.test.yaml` takes the container's name from `TEST_DB_CONTAINER`.
+- Test: `scripts/test-chaos-isolation.sh`, with stand-ins for the runtime. Not done: a whole chaos run after the change.
+
 ### Security — the Keycloak container tests run 26.8.3 (2026-12-20)
 
 - `keycloak_container` and `keycloak_entra_broker` start Keycloak 26.8.3, from 26.0. 26.8.3 fixes CVE-2026-127227, CVE-2026-114461, CVE-2026-133434, CVE-2026-112206 and CVE-2026-18967; CVE-2026-18963 was fixed in 26.7.2.

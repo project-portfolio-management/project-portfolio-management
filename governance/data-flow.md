@@ -43,7 +43,7 @@ flowchart LR
   FS -. "scheduled archive" .-> BK
   API -- "notification e-mail to the address\nthe user entered" --> SMTP
   API -- "notification text to the webhook\nthe user entered" --> CHAT
-  API -- "events (references, no names)" --> HOOK
+  API -- "events (references, and the\nplan's title)" --> HOOK
   API -- "traces and metrics\n(no record content)" --> OTEL
   API -. "optional: person reference" .-> WRK
 ```
@@ -59,7 +59,7 @@ flowchart LR
 | API to artifact store | Uploaded files (whatever people upload) | Type allow-list (no markup or executables), size cap, SHA-256 verified on download, `nosniff` and `attachment` on every download |
 | API to mail server | The destination address **the user entered for their own notifications** (stored; see `notification_sinks.destination`), and the notification text | Your mail server's TLS; the user chooses the destination and can remove it; text carries titles and references, not record bodies |
 | API to chat services | The notification text, to a chat webhook URL **the user entered** (Slack, Mattermost, Discord or Telegram) | These are third-party services outside your control and a transfer you must assess; disable the chat kinds if you do not want them (see Known limits); the destination is stored and is itself sensitive (a webhook URL is a bearer secret) |
-| API to webhook targets | Events: the kind of change, the record's reference, the actor's reference | Targets are configured by the operator; loopback targets refused unless you allow them; deliveries logged; `OUTBOUND_STRICT=on` also refuses private and internal addresses |
+| API to webhook targets | Events: the kind of change, the record's reference, **the plan's title** (free text, so it can name a person), the actor's reference | Targets are configured by the operator; loopback targets refused unless you allow them; deliveries logged; `OUTBOUND_STRICT=on` also refuses private and internal addresses |
 | API to a virus scanner (optional) | The **whole bytes of every uploaded attachment**, to a `clamd` at `ATTACHMENT_SCAN_ADDR` | Off unless configured. Run the scanner inside your own network: the traffic is plain TCP with no encryption or authentication, and the files may contain personal data |
 | API to telemetry collector | Spans and metrics: route, status, timing; no request or response bodies | Collector under your control; disable with `OTLP_ENDPOINT=""` |
 | API to worker-skills service (optional) | One person reference per lookup | Off unless configured; the answer is never stored |

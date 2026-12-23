@@ -11,7 +11,7 @@ in [`operations/`](operations/README.md).
 |---|---|
 | The service | Podman with Compose (easiest), or Rust 1.100.1 (pinned in [`rust-toolchain.toml`](rust-toolchain.toml)) and PostgreSQL 19 |
 | The front end | Node 26 and pnpm |
-| Signing in | A token issuer the service can verify: PASETO keys from your authentication service, or a Keycloak realm (which can broker Microsoft Entra ID). See [`operations/sign-in-with-entra.md`](operations/sign-in-with-entra.md) |
+| Signing in | A token issuer the service can verify: PASETO keys from your authentication service, any OpenID Connect provider, or a Keycloak realm (which can broker Microsoft Entra ID). See [`operations/sign-in-with-entra.md`](operations/sign-in-with-entra.md) |
 
 Login is **on by default**. The service refuses to start without verification
 keys, and refuses `production` with login off.

@@ -99,7 +99,7 @@ node scripts/long-running-test.mjs --base http://127.0.0.1:1241 --duration 3600 
 scripts/chaos-test.sh --seconds 60 --workers 8
 ```
 
-It starts a PostgreSQL container with Podman, migrates it, starts the service and runs
+It starts a PostgreSQL container of its own with Podman, beside any test database you have running, migrates it, starts the service and runs
 [`scripts/chaos-test.mjs`](../../scripts/chaos-test.mjs).
 
 - **Faults injected:** a database pause of 1 to 6 seconds, all database connections killed, and the service

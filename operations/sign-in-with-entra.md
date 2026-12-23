@@ -13,20 +13,19 @@ Route A (tested end to end): Keycloak brokers Entra
                 |              +--> issues the token --> API verifies it (Keycloak verifier)
                 +--> sends the token as the bearer
 
-Route B: the front-end signs in with Entra directly
-  browser -> front-end -> Microsoft Entra ID       (the front-end half works and is tested)
-  The API does not verify Entra's own access tokens, so on its own this does not
-  give API access. See "Why not Entra directly".
+Route B: Entra directly, with no Keycloak (possible, not tested with Entra)
+  browser -> front-end -> Microsoft Entra ID --> issues the token --> API verifies it (OIDC verifier)
+  See "Entra without Keycloak".
 
 Route C: the authentication service federates Entra  (the "Sign in with SSO" button)
   Configured in that service, not in this repository; documented there, not tested here.
 ```
 
-**Use route A.** The API's token check for non-PASETO tokens is the Keycloak
-verifier: signature against the realm's keys, issuer `{url}/realms/{realm}`,
-required audience, verified e-mail, and an explicit role map to access
-attributes. Entra becomes Keycloak's upstream identity provider; Keycloak is what
-the API trusts.
+**Use route A** unless you have a reason not to run Keycloak: it is the one whose whole
+chain is tested. There the API checks each token with the Keycloak verifier: signature
+against the realm's keys, issuer `{url}/realms/{realm}`, required audience, verified
+e-mail, and an explicit role map to access attributes. Entra becomes Keycloak's upstream
+identity provider; Keycloak is what the API trusts.
 
 ## Route A, step by step
 
@@ -98,7 +97,7 @@ tokens carry `aud` = `mxi-api`. (The API requires at least one accepted audience
 
 ### 3. Configure the API
 
-The container image is built with the `keycloak` feature. Set:
+The container image is built with the `keycloak` feature. Set (in the Compose stack, in [`.env.service`](deployment.md#settings-in-the-compose-stack)):
 
 | Variable | Value |
 |---|---|
@@ -112,6 +111,8 @@ signed-in person with no mapped role can read only (the default policy). Login
 stays enforced; a service with enforcement on and no verifier refuses to start.
 
 ### 4. Configure the front-end
+
+In the Compose stack these go in `.env.ui`.
 
 | Variable | Value |
 |---|---|
@@ -150,14 +151,25 @@ restart signs people out (one click to sign back in), and several front-end
 instances need sticky sessions or the shared store (`OIDC_SESSION_STORE=redis`),
 where they also share one token refresh per session.
 
-## Why not Entra directly
+## Entra without Keycloak
 
-Entra can be the front-end's provider (the tested mock stands in for it), but the
-API verifies Keycloak tokens, not Entra's. Entra access tokens for an API have a
-different issuer form (v1.0 `sts.windows.net` or v2.0, chosen by the app's
-`accessTokenAcceptedVersion`), a different audience (`api://...`) and different
-role and group claims. Verifying them directly would mean a second verifier. If
-you need that, it is a new feature, not a setting.
+The API can verify the tokens of any OpenID Connect provider with standard discovery
+(`PROJECT_PORTFOLIO_MANAGEMENT_OIDC_ISSUER`, see "OpenID Connect tokens" in the
+[deployment guide](deployment.md#settings)). Entra is such a provider, so Keycloak is not required.
+**Nobody has tried this with Entra**: `tests/oidc_provider.rs` proves the API's half with a plain provider and
+`oidc-signin.spec.ts` the front-end's half with a mock. What differs from route A, from general knowledge of Entra and
+not checked against its documentation:
+
+| Where | What it needs |
+|---|---|
+| Entra, the API's app registration | *Expose an API* with a scope (for example `access`), and `accessTokenAcceptedVersion` set to `2` in the manifest. Without it Entra issues v1.0 tokens, whose issuer (`sts.windows.net`) is refused |
+| Entra, the front-end's registration | the redirect address `https://<app-host>/signin/oidc/callback`, and permission for the API's scope |
+| API | `…_OIDC_ISSUER=https://login.microsoftonline.com/<tenant-id>/v2.0`; `…_OIDC_AUDIENCES=<the API's client id>`; `…_OIDC_ROLE_MAP='{"Portfolio.Editor":{"access":["write"]},"Portfolio.Admin":{"access":["admin"]}}'` (`roles` is the default claim) |
+| Front-end | `OIDC_ISSUER` the same address; `OIDC_CLIENT_ID`; `OIDC_TENANT_ID`; `OIDC_SCOPES="openid profile offline_access api://<the API's client id>/access"`. Without the API's scope, Entra issues a token for Microsoft Graph, which the API refuses |
+
+Leave the optional claim `email` out of the API's access token. Entra sends no `email_verified`, and the API refuses an e-mail that is not marked as
+verified. Entra's `sub` is different for each app registration, so a new registration makes everybody a new person to the service, and so does a
+change between this route and route A.
 
 ## What is tested
 
@@ -165,7 +177,7 @@ you need that, it is a new feature, not a setting.
 |---|---|---|
 | `tests/e2e/oidc-signin.spec.ts` (7 browser tests, mock Entra-compatible provider and API) | the whole round trip signs the person in with PKCE; tokens never reach the browser; a short-lived token is refreshed; cancelling shows a sentence; a person from another tenant, a forged `state` and a replayed code are refused; sign-out ends the session here and at the provider; the page passes the WCAG 2.2 AA audit | `pnpm exec playwright test tests/e2e/oidc-signin.spec.ts` |
 | `tests/unit/oidc.test.ts` | ID-token validation (signature, algorithm confusion, issuer, audience, nonce, expiry, tenant), PKCE, discovery checks, safe return paths, the session store and refresh | `pnpm exec vitest run tests/unit/oidc.test.ts` |
-| `tests/keycloak_entra_broker.rs` (real Keycloak in a container, mock Entra) | Entra sign-in **through a real Keycloak** ends in an access token that the real API guard accepts, with Entra's `Portfolio.Editor` role mapped to write access, a person without a role read-only, PKCE enforced on the provider leg, and a tampered token refused | `cargo test --features keycloak --test keycloak_entra_broker -- --ignored` (needs Podman; see the test's header) |
+| `tests/keycloak_entra_broker.rs` (real Keycloak in a container, mock Entra) | Entra sign-in **through a real Keycloak** ends in an access token that the real API guard accepts, with Entra's `Portfolio.Editor` role mapped to write access, a person without a role read-only, PKCE enforced on the provider leg, and a tampered token refused | `cargo test --features keycloak --test main keycloak_entra_broker:: -- --ignored` (needs Podman; see the test's header) |
 
 **Not tested against real Entra.** The provider in the tests follows Entra's
 documented v2.0 shapes but is not Microsoft's service. Before go-live, run the

@@ -97,6 +97,13 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 - On a plan's critical path it read "{count} critical chains{more}." and now reads "Critical chains". The heading is machine-written in the other languages.
 
+||||||| parent of ae52edea (fix: the governance and sign-in guides say what the service does (AU-187))
+
+### Fixed — what `.env.example` says about `OIDC_ISSUER` (AU-187, 2026-12-23)
+
+- It said that the API verifies a Keycloak realm's tokens only. The API takes any OpenID Connect provider's
+  (`PROJECT_PORTFOLIO_MANAGEMENT_OIDC_ISSUER`). Text only. Not done: a sign-in with Microsoft Entra ID without Keycloak was not tried.
+
 ## [0.3.1] - 2026-12-20
 
 ### Changed — release metadata and dependency pins (2026-12-20)

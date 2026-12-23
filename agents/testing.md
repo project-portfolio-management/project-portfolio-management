@@ -9,7 +9,7 @@ Entity-level view; normative inventory in entity spec
 | Subproject | Suite | Command | Covers |
 |---|---|---|---|
 | matcher | Unit tests (`#[cfg(test)]` per module) | `cargo test` | Components, normalization, deterministic rules, kind-agnostic scoring, rank/find_matches |
-| matcher | Public-API integration | `cargo test --test public_api` | The `lib.rs` re-export surface |
+| matcher | Public-API integration | `cargo test --test main public_api::` | The `lib.rs` re-export surface |
 | matcher | Doctests | `cargo test` | rustdoc examples |
 | service | DB-free embedding tests | `cargo test --test main matching::` | Matcher embedding + `Plan` JSON round-trip (the DTO/JSONB contract) |
 | service | Unit tests | `cargo test --workspace --lib` | Pure rules beside each controller (most in the `domain/` crate); validation pins (`422` on blank name, containment cycle) |

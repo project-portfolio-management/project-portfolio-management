@@ -27,7 +27,8 @@ services:
     # Fully qualified: podman refuses a short name (or prompts for a
     # registry), which would hang an unattended run.
     image: docker.io/library/postgres:19-alpine@sha256:5486f5ec5895b1865a92723024e364ed90d09f3def5380251a0523df50608baa
-    container_name: mxi-project-portfolio-management-test-db
+    # scripts/chaos-test.sh names its own, so that it never takes this one down.
+    container_name: ${TEST_DB_CONTAINER:-mxi-project-portfolio-management-test-db}
     environment:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: postgres

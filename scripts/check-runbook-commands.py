@@ -13,6 +13,9 @@ out of date, and is then copied over a newer database.
 
 3. A command that the service does not have (AU-186): the guides told readers to run `doctor` and `version`, which it refuses.
 
+4. A `cargo test --test NAME` whose target does not exist (AU-187): each Rust project has one integration-test binary, and a former binary is a
+module of it (`--test main NAME::`).
+
     python3 scripts/check-runbook-commands.py              # check every document in the repository
     python3 scripts/check-runbook-commands.py --self-test  # plant such a command and see it found
 """
@@ -64,7 +67,26 @@ def unknown_commands(text: str) -> list[tuple[int, str]]:
     return [(text.count("\n", 0, m.start()) + 1, m.group(1)) for m in COMMAND.finditer(text) if m.group(1) not in COMMANDS]
 
 
+TEST = re.compile(r"\bcargo (?:nextest run|test|llvm-cov)\b[^`\n]*?--test[ =]([a-z_0-9]+)")
+# The service specification's record of a run in August 2026, when these were binaries.
+RECORDED = {("project-portfolio-management-service-with-rust/spec/index.md", "otlp_export")}
+
+
+def test_targets() -> set[str]:
+    """The integration-test targets that the Rust projects declare (`autotests` is off in each)."""
+    return {name for manifest in ROOT.glob("project-portfolio-management-*/Cargo.toml")
+            for name in re.findall(r'^\[\[test\]\]\nname = "([^"]+)"', manifest.read_text(encoding="utf-8"), re.M)}
+
+
+def unknown_tests(text: str, targets: set[str]) -> list[tuple[int, str]]:
+    """The line numbers and names of the test targets that do not exist."""
+    return [(text.count("\n", 0, m.start()) + 1, m.group(1)) for m in TEST.finditer(text) if m.group(1) not in targets]
+
+
 def self_test() -> int:
+    assert "main" in test_targets(), "the manifests declare no test target"
+    assert unknown_tests("a\n`cargo test --features x --test old -- --ignored`", {"main"}) == [(2, "old")], "a missing test target was not found"
+    assert unknown_tests("`cargo test --test main old::` and `node --test tests/unit/`", {"main"}) == []
     assert unknown_commands("a\n`<service> doctor --config`") == [(2, "doctor")], "an unknown command was not found"
     assert unknown_commands("```sh\npodman compose exec api /app/project-portfolio-management version   # x\n```\n") == [(2, "version")]
     assert unknown_commands("`<service> --version` and `<service> db status`; `<service>` is the binary") == []
@@ -98,7 +120,7 @@ def main() -> int:
     if "--self-test" in sys.argv:
         return self_test()
     listed = subprocess.run(["git", "ls-files", "-z", "*.md"], cwd=ROOT, check=True, capture_output=True, text=True).stdout
-    bad = 0
+    bad, targets = 0, test_targets()
     for name in filter(None, listed.split("\0")):
         if HISTORY.search(name) or not (ROOT / name).is_file():
             continue
@@ -109,12 +131,16 @@ def main() -> int:
         for line, what in checkout_problems(text):
             print(f"{name}:{line}: {what}")
             bad += 1
+        for line, target in unknown_tests(text, targets):
+            if (name, target) not in RECORDED:
+                print(f"{name}:{line}: there is no test target `{target}`: `--test main {target}::`")
+                bad += 1
         for line, command in unknown_commands(text):
             print(f"{name}:{line}: the service has no command `{command}`")
             bad += 1
     if bad:
         return 1
-    print("no document runs the migrations by looking, or starts another version than it checks out")
+    print("no document runs the migrations by looking, starts another version than it checks out, or names a command or test that is not there")
     return 0
 
 

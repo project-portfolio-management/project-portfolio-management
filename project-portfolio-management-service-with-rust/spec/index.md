@@ -2347,6 +2347,15 @@ budget lines and cost risks than one simulation reads (5,000,000 ÷ 5,000 iterat
 reason and `crossed` null; the others are still checked, and the scheduled job says how many were not computed (2026-12-23;
 `requests::scheduled_jobs::a_threshold_too_large_to_simulate_does_not_stop_the_sweep`).
 
+## The register and a firm booking (AU-175, 2026-12-23)
+
+With `REGISTER_REQUIRED` on, a plan in a programme whose register is incomplete takes no firm booking
+(`422 register_incomplete`). One rule judges each way to one (`register::guard_booking`): a booking that is made committed, a proposed one that is committed, and a
+committed placeholder that gets a person. A proposed booking and a proposed placeholder are not checked. Someone who may not commit a booking
+gets `404` before the register is looked at. To a commit or a resolve the answer names the code and not the details: its `detail`
+is "the register of the programme is incomplete" for every caller. With the setting off the booking goes ahead and the warning is audited,
+once for each step.
+
 ## Smaller rules (AU-178, 2026-12-23)
 
 - **Amounts in several other currencies have no sum.** `GET /api/plans/{pid}/financials/forecast` lists the actual cost in each currency but

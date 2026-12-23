@@ -1,5 +1,6 @@
 //! Resource allocations, the skill gap and the capacity rollup.
 
+use super::super::register::Told;
 use super::super::unprocessable;
 use serde::Deserialize;
 use uuid::Uuid;
@@ -97,9 +98,8 @@ pub(super) async fn create_allocation(
         return Err(unprocessable(&problems.join("; ")));
     }
     let item = super::super::governance::find_item(&ctx, &pid).await?;
-    if payload.booking.as_deref() != Some("proposed") {
-        super::super::register::guard(&ctx, &caller, item.pid, "booking a firm allocation").await?;
-    }
+    let booking = payload.booking.as_deref().unwrap_or("committed");
+    super::super::register::guard_booking(&ctx, &caller, item.pid, booking, Told::Details).await?;
     // The pid first and then the placeholder's, as the insert drew them before SQ-1.
     let row_pid = Uuid::new_v4();
     let person_ref = if payload.placeholder {
@@ -124,12 +124,7 @@ pub(super) async fn create_allocation(
     .bind(person_ref)
     .bind(payload.role.clone())
     .bind(payload.percent)
-    .bind(
-        payload
-            .booking
-            .clone()
-            .unwrap_or_else(|| "committed".to_string()),
-    )
+    .bind(booking)
     .bind(payload.requested)
     .bind(payload.start_date)
     .bind(payload.end_date)
@@ -188,6 +183,22 @@ pub(super) async fn list_allocations(
 ) -> Result<Response> {
     let item = super::super::governance::find_item(&ctx, &pid).await?;
     format::json(vis_models::allocations_for(&ctx, item.pid).await?)
+}
+
+/// A plan's live booking as it is now, for what is judged before the transaction that changes it.
+pub(crate) async fn find_allocation(
+    ctx: &AppContext,
+    plan: Uuid,
+    pid: Uuid,
+) -> Result<allocations::Model> {
+    sqlx::query_as(
+        "SELECT * FROM allocations WHERE pid = $1 AND plan_pid = $2 AND deleted_at IS NULL",
+    )
+    .bind(pid)
+    .bind(plan)
+    .fetch_optional(crate::db::pool(ctx))
+    .await?
+    .ok_or(Error::NotFound)
 }
 
 /// A plan's live booking, held until the transaction ends.
@@ -256,7 +267,8 @@ pub(crate) struct CommitBody {
 /// or an admin. If, with this booking firm, the person would be **over their
 /// capacity on any day** (PJ-3 availability), the answer is `409` with the
 /// numbers, and only `?confirm=true` commits it anyway (audited as an
-/// over-commitment).
+/// over-commitment). The plan's register guard judges it as it does a booking made firm at once (AU-175); a refusal
+/// names the code and not the details.
 #[debug_handler]
 pub(super) async fn commit_allocation(
     State(ctx): State<AppContext>,
@@ -267,6 +279,14 @@ pub(super) async fn commit_allocation(
     let confirm = body.confirm;
     let item = super::super::governance::find_item(&ctx, &pid).await?;
     let a_pid = super::super::parse_pid(&a_pid)?;
+    let seen = find_allocation(&ctx, item.pid, a_pid).await?;
+    if !super::super::availability::may_manage_person(&caller, &seen.person_ref) {
+        return Err(Error::NotFound);
+    }
+    if seen.booking == "proposed" {
+        super::super::register::guard_booking(&ctx, &caller, item.pid, "committed", Told::CodeOnly)
+            .await?;
+    }
     let mut tx = crate::db::begin(&ctx).await?;
     // Read once the row is this request's own, so a booking resolved, committed or removed meanwhile is seen (AU-174).
     let allocation = lock_allocation(&mut tx, item.pid, a_pid).await?;

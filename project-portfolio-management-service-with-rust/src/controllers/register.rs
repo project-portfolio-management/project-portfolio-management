@@ -253,6 +253,36 @@ async fn list(State(ctx): State<AppContext>, caller: MaybeAuthUser) -> Result<Re
     }))
 }
 
+/// [`guard`] for a booking that is, or is about to be, `booking`: the one rule for each way to a firm one, made so, made
+/// firm later, or a firm placeholder that gets a person (AU-175). A proposed one is no money, and is not checked.
+///
+/// It reads outside a transaction, so it is called before one is begun.
+///
+/// # Errors
+///
+/// As [`guard`]; `told` is what the refusal says.
+pub(crate) async fn guard_booking(
+    ctx: &AppContext,
+    caller: &MaybeAuthUser,
+    plan: Uuid,
+    booking: &str,
+    told: Told,
+) -> Result<()> {
+    if booking == "proposed" {
+        return Ok(());
+    }
+    check(ctx, caller, plan, "booking a firm allocation", told).await
+}
+
+/// What a refusal says beside its code.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Told {
+    /// The details.
+    Details,
+    /// The code and not the details: one general sentence, the same for every caller.
+    CodeOnly,
+}
+
 /// The "no register, no money" check for an action on `plan` (a plan in, or being, a programme). With the
 /// switch on, an incomplete programme refuses the action (422) naming the fields; with it off, the action
 /// goes ahead and the warning is audited. A plan under no programme is not checked.
@@ -265,6 +295,17 @@ pub(crate) async fn guard(
     caller: &MaybeAuthUser,
     plan: Uuid,
     action: &str,
+) -> Result<()> {
+    check(ctx, caller, plan, action, Told::Details).await
+}
+
+/// The check of [`guard`], with what its refusal says.
+async fn check(
+    ctx: &AppContext,
+    caller: &MaybeAuthUser,
+    plan: Uuid,
+    action: &str,
+    told: Told,
 ) -> Result<()> {
     let all = live_plans(ctx).await?;
     let by: HashMap<Uuid, &plans::Model> = all.iter().map(|p| (p.pid, p)).collect();
@@ -288,16 +329,17 @@ pub(crate) async fn guard(
         return Ok(());
     }
     if rules::enforced() {
+        let detail = match told {
+            Told::Details => format!(
+                "{action} is refused: the register of programme {} is incomplete; missing: {}",
+                p.name,
+                a.missing.join(", ")
+            ),
+            Told::CodeOnly => "the register of the programme is incomplete".to_string(),
+        };
         return Err(Error::CustomError(
             StatusCode::UNPROCESSABLE_ENTITY,
-            ErrorDetail::new(
-                "register_incomplete",
-                format!(
-                    "{action} is refused: the register of programme {} is incomplete; missing: {}",
-                    p.name,
-                    a.missing.join(", ")
-                ),
-            ),
+            ErrorDetail::new("register_incomplete", detail),
         ));
     }
     AuditModel::record_or_log_on(

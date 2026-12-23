@@ -19,7 +19,7 @@ mod dashboard;
 mod dependencies;
 mod milestones;
 mod reports;
-pub(crate) use allocations::{AllocationPayload, load_with, lock_allocation};
+pub(crate) use allocations::{AllocationPayload, find_allocation, load_with, lock_allocation};
 use allocations::{
     capacity, commit_allocation, create_allocation, delete_allocation, list_allocations, skill_gap,
 };

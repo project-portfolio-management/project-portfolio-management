@@ -545,7 +545,8 @@ pub(crate) struct ResolveBody {
 /// `POST /api/plans/{pid}/allocations/{a_pid}/resolve` — give a placeholder a
 /// named person. A manager's call; if it would put the person over capacity on
 /// any day (and the booking is committed) the answer is 409 with the numbers,
-/// and only `confirm=true` goes ahead (audited).
+/// and only `confirm=true` goes ahead (audited). A committed one is judged by the plan's register guard too (AU-175);
+/// a refusal names the code and not the details.
 #[debug_handler]
 async fn resolve_placeholder(
     State(ctx): State<AppContext>,
@@ -563,6 +564,17 @@ async fn resolve_placeholder(
     }
     let item = super::governance::find_item(&ctx, &pid).await?;
     let a_pid = super::parse_pid(&a_pid)?;
+    let seen = super::visibility::find_allocation(&ctx, item.pid, a_pid).await?;
+    if is_placeholder(&seen.person_ref) {
+        super::register::guard_booking(
+            &ctx,
+            &caller,
+            item.pid,
+            &seen.booking,
+            super::register::Told::CodeOnly,
+        )
+        .await?;
+    }
     let mut tx = crate::db::begin(&ctx).await?;
     // The row is this request's own from here (CF-6): a second resolver waits, and is told that it names a person.
     let allocation = super::visibility::lock_allocation(&mut tx, item.pid, a_pid).await?;

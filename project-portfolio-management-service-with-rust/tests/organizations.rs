@@ -362,7 +362,42 @@ async fn organizations_are_records_and_a_partner_sees_its_own() {
         assert_eq!(refused.status_code(), 422, "switch on: refused");
         let text = refused.text();
         assert!(text.contains("register_incomplete") && text.contains("sro") && text.contains("baseline"), "naming the fields: {text}");
-        assert_eq!(alloc("proposed").await.status_code(), 200, "a proposed booking is not money");
+        let hoped = alloc("proposed").await;
+        assert_eq!(hoped.status_code(), 200, "a proposed booking is not money");
+        // AU-175: one rule for a booking that is made firm in two steps.
+        let hoped = format!("/api/plans/{prog}/allocations/{}/commit", hoped.json::<Value>()["pid"].as_str().unwrap());
+        let resources = bearer(&kid, MANAGER, &[("access", "write"), ("role", "resource_manager")]);
+        let refused = with!(request.post(&hoped), resources).await;
+        assert_eq!(refused.status_code(), 422, "proposed first, then committed: {}", refused.text());
+        // The answer names the code and not the details: this body and nothing else, whoever asks.
+        let refusal = json!({ "type": "about:blank", "title": "Unprocessable Entity", "status": 422,
+            "code": "register_incomplete", "detail": "the register of the programme is incomplete" });
+        assert_eq!(refused.json::<Value>(), refusal);
+        let admin = bearer(&kid, MANAGER, &[("access", "admin")]);
+        assert_eq!(with!(request.post(&hoped), admin).await.json::<Value>(), refusal);
+        assert_eq!(with!(request.post(&hoped), writer).await.status_code(), 404, "who may not commit it is told nothing");
+        let stored: Value = with!(request.get(&format!("/api/plans/{prog}/allocations")), writer).await.json();
+        assert_eq!(stored.as_array().unwrap().iter().filter(|a| a["booking"] == "committed").count(), 1, "only the one made before: {stored}");
+        // A placeholder that gets a person: the same rule when it is firm, and none while it is only proposed.
+        for (booking, answer) in [("committed", 422), ("proposed", 200)] {
+            let placeholder = json!({ "placeholder": true, "role": "Nurse", "percent": 10, "booking": booking });
+            unsafe { std::env::set_var("PROJECT_PORTFOLIO_MANAGEMENT_REGISTER_REQUIRED", "off") };
+            let made: Value = with!(request.post(&format!("/api/plans/{prog}/allocations")), writer).json(&placeholder).await.json();
+            unsafe { std::env::set_var("PROJECT_PORTFOLIO_MANAGEMENT_REGISTER_REQUIRED", "on") };
+            let resolve = format!("/api/plans/{prog}/allocations/{}/resolve", made["pid"].as_str().unwrap());
+            let person = json!({ "person_ref": format!("person:{}", uuid::Uuid::new_v4()) });
+            let resolved = with!(request.post(&resolve), resources).json(&person).await;
+            assert_eq!(resolved.status_code(), answer, "{booking}: {}", resolved.text());
+            if answer == 422 {
+                assert_eq!(resolved.json::<Value>(), refusal);
+            }
+        }
+        // With the switch off, the step that makes it firm goes ahead and is written down.
+        unsafe { std::env::set_var("PROJECT_PORTFOLIO_MANAGEMENT_REGISTER_REQUIRED", "off") };
+        assert_eq!(with!(request.post(&hoped), resources).await.status_code(), 200);
+        let warned: String = sqlx::query_scalar("SELECT snapshot->>'action' FROM audit_logs WHERE action = 'register_incomplete_warning' ORDER BY id DESC LIMIT 1").fetch_one(project_portfolio_management::db::pool(&_ctx)).await.unwrap();
+        assert_eq!(warned, "booking a firm allocation");
+        unsafe { std::env::set_var("PROJECT_PORTFOLIO_MANAGEMENT_REGISTER_REQUIRED", "on") };
         let reg: Value = with!(request.get("/api/register-completeness"), writer).await.json();
         assert_eq!(reg["enforced"], true);
         unsafe { std::env::remove_var("PROJECT_PORTFOLIO_MANAGEMENT_REGISTER_REQUIRED") };

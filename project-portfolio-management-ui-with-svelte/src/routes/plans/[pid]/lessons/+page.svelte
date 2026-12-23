@@ -18,6 +18,7 @@
   import RecordPicker from "#lib/components/RecordPicker.svelte";
   import { loadPlanRecords, recordTitle, recordWords, type PlanRecords } from "#lib/plan-records.js";
   import { OUTCOME_KEY, STATUS_MARK, linkOf } from "#lib/meeting-view.js";
+  import { rebased } from "#lib/rebase.js";
   import {
     CATEGORIES,
     CATEGORY_MARK,
@@ -93,15 +94,16 @@
       return;
     }
     problems = [];
+    const sent = { occasion, category, summary, detail, link };
     busy = true;
     try {
       await ppm.recordLesson(pid, r.body);
       notice = t("p.lessons.recorded", { summary: r.body.summary });
-      occasion = "";
-      category = "";
-      summary = "";
-      detail = "";
-      link = "";
+      occasion = rebased(sent.occasion, occasion, "");
+      category = rebased(sent.category, category, "");
+      summary = rebased(sent.summary, summary, "");
+      detail = rebased(sent.detail, detail, "");
+      link = rebased(sent.link, link, "");
       await load();
     } catch (err) {
       refused("record", err, "p.lessons.could_not_save");

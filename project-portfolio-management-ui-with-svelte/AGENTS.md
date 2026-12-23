@@ -236,6 +236,8 @@ A behavioural change is one PR with three parts:
 - **CEO dashboard** (`/ceo`, `src/lib/ceo-view.ts`) must show every tile with
   no page scroll at **1080x810 and 810x1080** CSS px, with long content and
   with one failing tile (`tests/e2e/ceo.spec.ts`).
+- **Emptying a form after a save.** Keep what was sent (`const sent = { … }`, a `$state.snapshot` for lists) and write
+  `x = rebased(sent.x, x, "")`, never `x = ""` (`src/lib/rebase.ts`; enforced by `tests/unit/emptied-forms.test.ts`).
 - **Hermetic e2e (RE-10).** A spec imports `test` and `expect` from `./test`, never from `@playwright/test`
   (ESLint refuses it). That fixture blocks every browser request and WebSocket to an origin other than the app and
   the mock identity provider, unless the test faked it with `page.route`, and fails the test naming the blocked

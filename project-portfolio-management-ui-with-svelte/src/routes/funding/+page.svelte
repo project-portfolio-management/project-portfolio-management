@@ -18,6 +18,7 @@
   import { PpmClient, type BudgetBoard, type FundingSource } from "#lib/api/ppm.js";
   import { buildPackView, type Section } from "#lib/pack-view.js";
   import { SOURCE_NAME_MAX, fundingRefusalKey, fyProblem, lineChoices, sourceNameProblem } from "#lib/funding-view.js";
+  import { rebased } from "#lib/rebase.js";
 
   const ppm = PpmClient.withFetch();
   const plansRepo = PlanRepository.withFetch();
@@ -98,11 +99,12 @@
       error = t(problem);
       return;
     }
+    const sent = { name };
     busy = true;
     try {
       await ppm.createFundingSource(name.trim());
       notice = t("p.funding.added");
-      name = "";
+      name = rebased(sent.name, name, "");
       await loadSources();
     } catch (err) {
       const k = fundingRefusalKey(err);

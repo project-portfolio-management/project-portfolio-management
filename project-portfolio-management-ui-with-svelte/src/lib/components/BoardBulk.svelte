@@ -14,6 +14,7 @@
   import { keepPlan, PlanRepository, type PlanList } from "#lib/api/plans.js";
   import PlanListNote from "#lib/components/PlanListNote.svelte";
   import { PpmClient, type BulkResult, type Task } from "#lib/api/ppm.js";
+  import { rebasedForm } from "#lib/rebase.js";
   import {
     BULK_MAX,
     START_MAX,
@@ -80,16 +81,20 @@
     problem = o.refused.length > 0 ? t("p.bulk.refused_titles", { titles: o.refused.join(", ") }) : null;
   }
 
-  async function run(mode: "edit" | TransferMode, send: () => Promise<BulkResult>) {
+  /** Whether it was done: a refused change leaves the form as it is (AU-180). */
+  async function run(mode: "edit" | TransferMode, send: () => Promise<BulkResult>): Promise<boolean> {
+    const sent = [...chosen];
     busy = true;
     try {
       const result = await send();
       say(mode, result);
-      chosen = [];
+      chosen = chosen.filter((c) => !sent.includes(c));
       onchanged();
+      return true;
     } catch (err) {
       const key = bulkRefusalKey(mode, err);
       problem = key ? t(key) : errorText(err, "p.bulk.could_not");
+      return false;
     } finally {
       busy = false;
     }
@@ -109,8 +114,8 @@
       return;
     }
     problem = null;
-    await run("edit", () => ppm.bulkEditTasks(r.body));
-    form = emptyBulkEditForm();
+    const sent = $state.snapshot(form);
+    if (await run("edit", () => ppm.bulkEditTasks(r.body))) form = rebasedForm(sent, $state.snapshot(form), emptyBulkEditForm());
   }
 
   async function transfer(mode: TransferMode) {

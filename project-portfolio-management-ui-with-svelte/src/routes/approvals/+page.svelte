@@ -17,6 +17,7 @@
   import { ApiError } from "#lib/api/client.js";
   import { PpmClient, type ApprovalRequest } from "#lib/api/ppm.js";
   import { MAX_TEXT, SUBJECT_KINDS, decideBody, refusalKey, requestBody } from "#lib/approvals-view.js";
+  import { rebasedForm } from "#lib/rebase.js";
 
   const ppm = PpmClient.withFetch();
 
@@ -99,11 +100,12 @@
       return;
     }
     problems = [];
+    const sent = { ...form };
     busy = true;
     try {
       await ppm.requestApproval(r.body);
       notice = t("p.approvals.asked_done", { approver: r.body.approver_ref });
-      form = { ...form, subject_pid: "", approver_ref: "", message: "" };
+      form = rebasedForm(sent, form, { ...form, subject_pid: "", approver_ref: "", message: "" });
       await load();
     } catch (err) {
       refused(err, "request");

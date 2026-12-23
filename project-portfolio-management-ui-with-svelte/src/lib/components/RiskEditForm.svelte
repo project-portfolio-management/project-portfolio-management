@@ -11,6 +11,7 @@
   import { enumLabel } from "#lib/enum-labels.js";
   import { formatDate } from "#lib/locale-format.js";
   import { PpmClient, type Risk, type RiskScoreRow } from "#lib/api/ppm.js";
+  import { rebased } from "#lib/rebase.js";
   import {
     MITIGATION_MAX_BYTES,
     SCORE_MAX,
@@ -114,6 +115,7 @@
       problems = r.problems.map((k) => t(k, { ...score, max_bytes: MITIGATION_MAX_BYTES }));
       return;
     }
+    const sent = { reason: form.reason };
     busy = true;
     try {
       await ppm.updateRisk(pid, risk.pid, r.body);
@@ -121,7 +123,7 @@
       historySeq += 1;
       older = null;
       notice = t("p.risk_edit.saved", { title: risk.title });
-      form.reason = "";
+      form.reason = rebased(sent.reason, form.reason, "");
       await onsaved();
       await loadHistory();
     } catch (err) {

@@ -12,6 +12,7 @@
   import { t, tDynamic } from "#lib/i18n.svelte.js";
   import { onMount } from "svelte";
   import { PpmClient, type Announcement, type AnnouncementSeverity } from "#lib/api/ppm.js";
+  import { rebased } from "#lib/rebase.js";
   import {
     SEVERITY_SYMBOL,
     SEVERITY_TEXT,
@@ -63,6 +64,7 @@
   let expires = $state("");
   async function publish(e: SubmitEvent) {
     e.preventDefault();
+    const sent = { title, body, expires, severity, pinned };
     try {
       await ppm.publishAnnouncement({
         title,
@@ -71,9 +73,11 @@
         pinned,
         expires_at: expires ? new Date(expires).toISOString() : null,
       });
-      title = body = expires = "";
-      severity = "info";
-      pinned = false;
+      title = rebased(sent.title, title, "");
+      body = rebased(sent.body, body, "");
+      expires = rebased(sent.expires, expires, "");
+      severity = rebased(sent.severity, severity, "info");
+      pinned = rebased(sent.pinned, pinned, false);
       await refresh();
     } catch (err) {
       error = errorText(err, "p.announcements.could_not_publish");

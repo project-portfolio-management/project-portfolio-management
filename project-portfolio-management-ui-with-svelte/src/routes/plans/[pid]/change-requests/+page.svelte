@@ -25,6 +25,7 @@
   import { formatDate } from "#lib/locale-format.js";
   import { askConfirm } from "#lib/confirm.svelte.js";
   import { PpmClient, money, type ChangeRequest, type Issue, type PlanChangeRequestList, type Risk } from "#lib/api/ppm.js";
+  import { rebasedForm, same } from "#lib/rebase.js";
   import {
     CR_KINDS,
     LINKS_MAX,
@@ -190,15 +191,19 @@
       actionError = t(PROBLEM_KEY[problem]);
       return;
     }
+    const about = editing;
+    const sent = { ...form };
     saving = true;
     try {
-      if (editing) await ppm.updateChangeRequest(pid, editing.pid, changeRequestBody(form, editing.edits ?? null));
-      else await ppm.draftChangeRequest(pid, changeRequestBody(form));
-      notice = editing ? t("p.plan_change_requests.saved") : t("p.plan_change_requests.drafted");
-      reset();
+      if (about) await ppm.updateChangeRequest(pid, about.pid, changeRequestBody(sent, about.edits ?? null));
+      else await ppm.draftChangeRequest(pid, changeRequestBody(sent));
+      notice = about ? t("p.plan_change_requests.saved") : t("p.plan_change_requests.drafted");
+      // Another request opened since keeps the form; so does what was typed meanwhile, on the request it is about.
+      if (!about && !editing) form = rebasedForm(sent, form, emptyChangeRequestForm());
+      else if (editing === about && same(sent, form)) reset();
       await loaded.reload();
     } catch (err) {
-      await refused(err, editing ? "edit" : "draft", editing?.pid ?? null);
+      await refused(err, about ? "edit" : "draft", about?.pid ?? null);
     } finally {
       saving = false;
     }

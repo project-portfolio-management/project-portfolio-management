@@ -17,6 +17,7 @@
   import type { DataGridCellContext, DataGridColumn } from "@lilydesignsystem/svelte-data-grid";
   import FeverChart from "#lib/components/FeverChart.svelte";
   import { zoneLook } from "#lib/chain-view.js";
+  import { rebased } from "#lib/rebase.js";
 
   const ppm = PpmClient.withFetch();
   const pid = $derived(page.params.pid ?? "");
@@ -64,6 +65,7 @@
 
   async function add(e: SubmitEvent) {
     e.preventDefault();
+    const sent = { action: form.action, due_date: form.due_date };
     await run(async () => {
       await ppm.addRecoveryAction(pid, {
         buffer_key: form.buffer_key,
@@ -71,8 +73,8 @@
         owner_ref: form.owner_ref.trim(),
         due_date: form.due_date || undefined,
       });
-      form.action = "";
-      form.due_date = "";
+      form.action = rebased(sent.action, form.action, "");
+      form.due_date = rebased(sent.due_date, form.due_date, "");
     });
   }
 

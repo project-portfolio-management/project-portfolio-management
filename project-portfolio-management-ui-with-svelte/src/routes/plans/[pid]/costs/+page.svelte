@@ -37,6 +37,7 @@
     type BaselineForm,
   } from "#lib/forecast-view.js";
   import { SOURCES, SOURCE_KEY, businessCaseBody, businessCaseRefusalKey, type BusinessCaseForm } from "#lib/value-view.js";
+  import { rebased, rebasedForm } from "#lib/rebase.js";
 
   const ppm = PpmClient.withFetch();
 
@@ -168,12 +169,13 @@
       return;
     }
     caseProblem = null;
+    const sent = { ...caseForm };
     if (!(await askConfirm(t("p.value.confirm_target", { metric: r.body.metric })))) return;
     busy = true;
     try {
       await ppm.recordBusinessCase(pid, r.body);
       caseNotice = t("p.value.target_recorded", { metric: r.body.metric });
-      caseForm = { metric: "", baseline: null, target: null, unit: "", source: caseForm.source };
+      caseForm = rebasedForm(sent, caseForm, { metric: "", baseline: null, target: null, unit: "", source: caseForm.source });
     } catch (err) {
       const k = businessCaseRefusalKey(err);
       caseProblem = k ? t(k) : errorText(err, "p.value.could_not_record_target");
@@ -232,9 +234,11 @@
     if (code === null) return void (status = t("p.plans.pid.costs.the_currency_must_be_a"));
     const minor = minorFromMajor(amount, code);
     if (minor === null) return void (status = t("p.plans.pid.costs.the_amount_must_be_above"));
+    const sent = { description, amount };
     try {
       await ppm.addTaskCost(pid, taskPid, { kind, description, amount_minor: minor, currency: code, accrual });
-      description = amount = "";
+      description = rebased(sent.description, description, "");
+      amount = rebased(sent.amount, amount, "");
       status = t("p.plans.pid.costs.expense_added");
       await load();
     } catch (err) {

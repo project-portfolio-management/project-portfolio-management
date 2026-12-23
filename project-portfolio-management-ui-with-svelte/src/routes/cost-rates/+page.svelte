@@ -14,6 +14,7 @@
   import { PpmClient, money, type CostRateTable } from "#lib/api/ppm.js";
   import { currencyCode } from "#lib/money.js";
   import { minorFromMajor } from "#lib/work-view.js";
+  import { rebased } from "#lib/rebase.js";
 
   const ppm = PpmClient.withFetch();
   let tables = $state<CostRateTable[] | null>(null);
@@ -47,9 +48,10 @@
     e.preventDefault();
     const code = currencyCode(currency);
     if (code === null) return void (status = t("p.plans.pid.costs.the_currency_must_be_a"));
+    const sent = { who };
     try {
       await ppm.createCostRateTable({ name, currency: code, ...(scope === "person" ? { person_ref: who } : { role: who }) });
-      who = "";
+      who = rebased(sent.who, who, "");
       status = t("p.cost_rates.rate_table_added");
       await load();
     } catch (err) {

@@ -12,6 +12,7 @@
   import { ApiError } from "#lib/api/client.js";
   import { PpmClient, type ResourceRole } from "#lib/api/ppm.js";
   import { leadOk } from "#lib/component-view.js";
+  import { rebased } from "#lib/rebase.js";
 
   let { onchanged }: { onchanged?: () => void | Promise<void> } = $props();
   const ppm = PpmClient.withFetch();
@@ -52,12 +53,14 @@
       error = t("p.resource_roles.role_too_long");
       return;
     }
+    const sent = { person, role };
     busy = true;
     try {
       await ppm.setResourceRole({ person_ref: p, role: r || null });
       notice = r ? t("p.resource_roles.set_ok", { person: p, role: r }) : t("p.resource_roles.cleared_ok", { person: p });
       error = null;
-      person = role = "";
+      person = rebased(sent.person, person, "");
+      role = rebased(sent.role, role, "");
       await load();
       await onchanged?.();
     } catch (err) {

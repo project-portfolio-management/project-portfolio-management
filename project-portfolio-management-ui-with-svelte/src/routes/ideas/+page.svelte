@@ -12,6 +12,7 @@
   import { onMount } from "svelte";
   import { PpmClient, type Idea } from "#lib/api/ppm.js";
   import { COLLECTIONS, type Collection } from "#lib/api/types.js";
+  import { rebased } from "#lib/rebase.js";
 
   const ppm = PpmClient.withFetch();
   let ideas = $state<Idea[]>([]);
@@ -51,9 +52,10 @@
 
   async function capture(event: SubmitEvent) {
     event.preventDefault();
+    const sent = { title, pitch };
     if (!(await act(() => ppm.createIdea({ title, pitch: pitch || undefined })))) return;
-    title = "";
-    pitch = "";
+    title = rebased(sent.title, title, "");
+    pitch = rebased(sent.pitch, pitch, "");
   }
 </script>
 

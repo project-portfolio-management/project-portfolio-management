@@ -15,7 +15,7 @@
   import type { KpiView, KpiCadence, PpmClient, KpiReadingRow } from "#lib/api/ppm.js";
   import { formatDate } from "#lib/locale-format.js";
   import { untrack } from "svelte";
-  import { rebasedForm } from "#lib/rebase.js";
+  import { rebased, rebasedForm } from "#lib/rebase.js";
   import { STATUS_SYMBOL, STATUS_TEXT, staleText, thresholdText, trendText, valueText } from "#lib/kpi-view.js";
 
   let {
@@ -46,15 +46,16 @@
   let note = $state("");
   const addReading = (e: SubmitEvent) => {
     e.preventDefault();
+    const sent = { value, observedOn, note };
     void run(async () => {
       await ppm.addKpiReading(k.pid, {
         value: Number(value),
         observed_on: observedOn || undefined,
         note: note.trim() || null,
       });
-      value = "";
-      observedOn = "";
-      note = "";
+      value = rebased(sent.value, value, "");
+      observedOn = rebased(sent.observedOn, observedOn, "");
+      note = rebased(sent.note, note, "");
     });
   };
 

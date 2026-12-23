@@ -12,6 +12,7 @@
   import { formatDateTime, formatInteger } from "#lib/locale-format.js";
   import { askConfirm } from "#lib/confirm.svelte.js";
   import { PpmClient, type SprintCeremonies, type SprintCommitment, type Task } from "#lib/api/ppm.js";
+  import { rebasedForm } from "#lib/rebase.js";
   import {
     CEREMONY_KINDS,
     CEREMONY_KEY,
@@ -78,11 +79,12 @@
       return;
     }
     problem = null;
+    const sent = { ...form };
     busy = true;
     try {
       await ppm.holdCeremony(sprintPid, r.body);
       notice = t("p.ceremony.held_saved", { kind: t(ceremonyKey(r.body.kind)) });
-      form = emptyCeremonyForm();
+      form = rebasedForm(sent, form, emptyCeremonyForm());
       await load(sprintPid);
     } catch (err) {
       const key = sprintRefusalKey("ceremony", err);

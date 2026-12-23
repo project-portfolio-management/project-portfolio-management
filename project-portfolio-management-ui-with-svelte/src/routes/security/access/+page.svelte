@@ -30,6 +30,7 @@
   import { PlanRepository } from "#lib/api/plans.js";
   import DataTable from "#lib/components/DataTable.svelte";
   import type { DataGridCellContext, DataGridColumn } from "@lilydesignsystem/svelte-data-grid";
+  import { rebased } from "#lib/rebase.js";
   import {
     DEFAULT_MINUTES,
     DEFAULT_REVIEW_DAYS,
@@ -201,13 +202,14 @@
     const fields = { plan, reason, minutes, notify, acknowledged };
     problems = openProblems(fields);
     if (problems.length > 0) return;
+    const sent = { reason, acknowledged };
     busy = true;
     try {
       const body = openBody(fields);
       const answer = await ppm.openBreakGlass(body);
       opened = { plan: answer.plan_pid, until: answer.expires_at, told: body.notify_ref };
-      reason = "";
-      acknowledged = false;
+      reason = rebased(sent.reason, reason, "");
+      acknowledged = rebased(sent.acknowledged, acknowledged, false);
     } catch (err) {
       openError = why(err, "open", "p.access.could_not_open");
     } finally {

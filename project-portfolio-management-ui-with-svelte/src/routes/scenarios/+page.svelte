@@ -36,6 +36,7 @@
   } from "#lib/api/ppm.js";
   import { keepPlan, PlanRepository, type PlanList } from "#lib/api/plans.js";
   import PlanListNote from "#lib/components/PlanListNote.svelte";
+  import { rebased, rebasedForm } from "#lib/rebase.js";
   import {
     LIST_MAX,
     NAME_MAX_BYTES,
@@ -151,6 +152,7 @@
       }
       capMinor = m;
     }
+    const sent = { name, members, cap };
     const saved = await act(() =>
       ppm.createScenario({
         name,
@@ -161,9 +163,9 @@
       }),
     );
     if (!saved) return;
-    name = "";
-    members = "";
-    cap = "";
+    name = rebased(sent.name, name, "");
+    members = rebased(sent.members, members, "");
+    cap = rebased(sent.cap, cap, "");
   }
 
   async function evaluate(pid: string) {
@@ -262,12 +264,13 @@
       return;
     }
     gProblem = null;
+    const sent = $state.snapshot(gForm);
     busy = true;
     try {
       const made = await ppm.generateScenario(r.body);
       gNotice = t("p.frontier.draft_saved", { name: r.body.name ?? "" });
       choice = { title: t("p.frontier.choice_of", { name: r.body.name ?? "" }), rows: made.rationale, currency: r.body.currency ?? null };
-      gForm = { name: "", cap: "", currency: gForm.currency, mustInclude: [] };
+      gForm = rebasedForm(sent, gForm, { name: "", cap: "", currency: gForm.currency, mustInclude: [] });
       await refresh();
     } catch (err) {
       const k = frontierRefusalKey("generate", err);

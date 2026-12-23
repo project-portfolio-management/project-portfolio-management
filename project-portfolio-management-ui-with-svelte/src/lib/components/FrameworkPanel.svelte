@@ -10,6 +10,7 @@
   import { onMount } from "svelte";
   import { askConfirm } from "#lib/confirm.svelte.js";
   import { formatDateTime, formatInteger } from "#lib/locale-format.js";
+  import { rebased } from "#lib/rebase.js";
   import {
     PpmClient,
     type Framework,
@@ -76,9 +77,10 @@
 
   async function follow() {
     if (!chosen) return;
+    const sent = { chosen };
     try {
       inForce = await ppm.linkFramework(family, pid, chosen);
-      chosen = "";
+      chosen = rebased(sent.chosen, chosen, "");
       preview = null;
       versions = null;
       notice = t("p.frameworks.followed");
@@ -195,10 +197,11 @@
 
   async function destroy() {
     if (!chosenRecord) return;
+    const sent = { chosen };
     try {
       await ppm.deleteFramework(family, chosenRecord.pid);
       notice = t("p.frameworks.deleted", { name: chosenRecord.name });
-      chosen = "";
+      chosen = rebased(sent.chosen, chosen, "");
       await load();
     } catch (err) {
       notice = message(err);

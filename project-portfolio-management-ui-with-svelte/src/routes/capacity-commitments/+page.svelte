@@ -27,6 +27,7 @@
     type Problem,
   } from "#lib/capacity-commitments-view.js";
   import { monthLabel } from "#lib/capacity-heatmap-view.js";
+  import { rebased } from "#lib/rebase.js";
 
   const ppm = PpmClient.withFetch();
   const repo = PlanRepository.withFetch();
@@ -82,7 +83,7 @@
           const one = await repo.get(chosen);
           pl.unshift({ pid: chosen, name: one.name });
         } catch {
-          plan = "";
+          plan = rebased(chosen, plan, "");
         }
       }
       plans = pl;

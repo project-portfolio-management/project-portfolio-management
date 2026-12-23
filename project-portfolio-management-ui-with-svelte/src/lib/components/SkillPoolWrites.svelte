@@ -10,6 +10,7 @@
   import { ApiError } from "#lib/api/client.js";
   import { PpmClient, type SkillPool } from "#lib/api/ppm.js";
   import { POOL_NAME_MAX, clashes, membersBody, parseList, poolNameProblem } from "#lib/skill-pool-view.js";
+  import { rebased } from "#lib/rebase.js";
 
   let { pools, onChanged }: { pools: SkillPool[]; onChanged: () => Promise<void> } = $props();
 
@@ -50,13 +51,14 @@
       addError = clashText(cs);
       return;
     }
+    const sent = { name, roles, skills };
     busy = true;
     try {
       await ppm.createSkillPool({ name: name.trim(), roles: r, skills: s });
       addNotice = t("p.skill_pools.added", { name: name.trim() });
-      name = "";
-      roles = "";
-      skills = "";
+      name = rebased(sent.name, name, "");
+      roles = rebased(sent.roles, roles, "");
+      skills = rebased(sent.skills, skills, "");
       await onChanged();
     } catch (err) {
       addError = refusal(err, "p.skill_pools.could_not_add");

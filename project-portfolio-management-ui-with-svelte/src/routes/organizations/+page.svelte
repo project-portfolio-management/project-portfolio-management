@@ -13,6 +13,7 @@
   import { rowOf } from "#lib/row-of.js";
   import DataTable from "#lib/components/DataTable.svelte";
   import type { DataGridCellContext, DataGridColumn } from "@lilydesignsystem/svelte-data-grid";
+  import { rebased, same } from "#lib/rebase.js";
 
   const KINDS = ["delivery", "partner", "sponsor", "supplier"] as const;
   const ppm = PpmClient.withFetch();
@@ -54,8 +55,9 @@
     }
   }
   const add = async () => {
+    const sent = { name };
     await run(() => ppm.addOrganization(name.trim(), kind));
-    if (!error) name = "";
+    if (!error) name = rebased(sent.name, name, "");
   };
   const open = (pid: string) => {
     const o = orgs?.find((x) => x.pid === pid) ?? null;
@@ -72,13 +74,16 @@
     if ("problems" in r) return void (problems = r.problems);
     problems = [];
     const o = editing;
+    const sent = $state.snapshot(form);
     busy = true;
     error = notice = null;
     try {
       await ppm.changeOrganization(o.pid, r.body);
       notice = t("p.organizations.saved", { name: r.body.name ?? o.name });
-      editing = form = null;
+      if (editing === o && same(sent, form)) editing = form = null;
       await load();
+      // More was typed meanwhile: the form stays, on the organization as it is stored now.
+      if (editing === o) editing = orgs.find((x) => x.pid === o.pid) ?? o;
     } catch (err) {
       error =
         err instanceof ApiError && err.status === 409

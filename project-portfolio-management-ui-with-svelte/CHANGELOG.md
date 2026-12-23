@@ -293,6 +293,18 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 - Not done: a deleted member is shown by the start of its id, as the service sends no name. The preview of an import does not say which parents will be left
   out, as the service does not. The texts are machine-written in the other languages and not reviewed. Not run against a real service.
 
+### Fixed — a form empties only what was sent, on every page (AU-180, 2026-12-23)
+
+- A form can be typed in while its save is on its way. About sixty pages and components then emptied every box, so what was typed meanwhile was lost
+  unseen. Every form now empties only the boxes that still hold what was sent, as the governance page did already.
+- An issue, a change request, an issue workflow and an organization's names stay open on their record when more was typed. Before, the form was emptied.
+- A refused change of many tasks on the board, and a task the service refused to make a hammock, keep their form. Both were emptied. An edit staged on the
+  what-if page while others are being committed is no longer dropped.
+- A test reads every component and refuses the old shape. Nine places drop a choice on purpose, each with its reason in the test.
+- Not done: an editor inside a list still closes after its save, with what was typed while that save was on its way. The test does not see a box
+  without `bind:`. Four forms were tried in a browser with a late or refused answer (an issue, a status update, many tasks, an organization's names); the others
+  were changed the same way and only read by the test.
+
 ## [0.3.1] - 2026-12-20
 
 ### Fixed — the boards have the states of the plan's workflow as their columns (AU-189, 2026-12-23)

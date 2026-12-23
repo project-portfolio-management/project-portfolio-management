@@ -17,6 +17,7 @@
   import type { DataGridCellContext, DataGridColumn } from "@lilydesignsystem/svelte-data-grid";
   import { t } from "#lib/i18n.svelte.js";
   import { onMount } from "svelte";
+  import { rebased } from "#lib/rebase.js";
   import {
     CapabilityClient,
     type Consensus,
@@ -73,6 +74,7 @@
 
   async function delegate(event: SubmitEvent) {
     event.preventDefault();
+    const sent = { reviewerRef, expertise };
     try {
       await api.invite({
         subject_kind: subjectKind,
@@ -84,8 +86,8 @@
       });
       notice = t("p.reviews.invitation_sent");
       error = null;
-      reviewerRef = "";
-      expertise = "";
+      reviewerRef = rebased(sent.reviewerRef, reviewerRef, "");
+      expertise = rebased(sent.expertise, expertise, "");
       await refresh();
     } catch (err) {
       notice = null;

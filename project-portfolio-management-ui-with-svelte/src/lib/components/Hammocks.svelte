@@ -16,6 +16,7 @@
   import { askConfirm } from "#lib/confirm.svelte.js";
   import { PpmClient, type Cpm, type Hammock, type Task } from "#lib/api/ppm.js";
   import { hammockRefusalKey, linkProblem, makeProblem, unscheduledKey, type HammockAction } from "#lib/hammock-view.js";
+  import { rebased } from "#lib/rebase.js";
 
   let { pid, cpm, onchanged }: { pid: string; cpm: Cpm | null; onchanged: () => void } = $props();
 
@@ -65,9 +66,11 @@
       notice = t(done, words);
       await load();
       onchanged();
+      return true;
     } catch (err) {
       problem = why(action, err);
       await load();
+      return false;
     } finally {
       busy = false;
     }
@@ -85,8 +88,7 @@
     const title = titleOf(makePid);
     if (!(await askConfirm(t("p.hammock.confirm_make", { title })))) return;
     const target = makePid;
-    makePid = "";
-    await act("make", () => ppm.setHammock(pid, target, true), "p.hammock.made", { title });
+    if (await act("make", () => ppm.setHammock(pid, target, true), "p.hammock.made", { title })) makePid = rebased(target, makePid, "");
   }
 
   async function unmake(h: Hammock) {

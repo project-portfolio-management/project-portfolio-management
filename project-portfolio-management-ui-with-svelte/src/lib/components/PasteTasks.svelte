@@ -12,6 +12,7 @@
   import { t, tn } from "#lib/i18n.svelte.js";
   import { summaryText, unmappedGroups } from "#lib/import-view.js";
   import { counts, parsePasted, toImportCsv, type Problem } from "#lib/paste-view.js";
+  import { rebased } from "#lib/rebase.js";
 
   let { pid, onDone }: { pid: string; onDone?: () => void } = $props();
 
@@ -64,6 +65,7 @@
   }
 
   async function go() {
+    const sent = { text };
     busy = true;
     try {
       const csv = toImportCsv(pasted.rows);
@@ -72,7 +74,7 @@
       } else {
         done = await ppm.importTracker(pid, "asana", csv, false);
         preview = null;
-        text = "";
+        text = rebased(sent.text, text, "");
         onDone?.();
       }
       error = null;

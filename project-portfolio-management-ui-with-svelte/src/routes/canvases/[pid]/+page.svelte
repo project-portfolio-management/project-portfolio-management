@@ -13,6 +13,7 @@
   import { errorText } from "#lib/error-text.js";
   import { localeHref, t } from "#lib/i18n.svelte.js";
   import { PpmClient, type CanvasItem, type CanvasPromoteBody, type CanvasView } from "#lib/api/ppm.js";
+  import { rebased } from "#lib/rebase.js";
   import {
     BOX_LABELS,
     CANVAS_ITEMS_MAX,
@@ -103,7 +104,7 @@
       return;
     }
     if (await act(() => ppm.addCanvasItem(pid, { box, body: text.trim() }), t("p.canvas.added"), "p.canvas.could_not_add"))
-      drafts[box] = "";
+      drafts[box] = rebased(text, drafts[box] ?? "", "");
   }
 
   function startEdit(item: CanvasItem) {

@@ -18,6 +18,7 @@
   import { t } from "#lib/i18n.svelte.js";
   import { enumLabel } from "#lib/enum-labels.js";
   import { onMount } from "svelte";
+  import { rebased } from "#lib/rebase.js";
   import {
     CapabilityClient,
     type ActionKind,
@@ -106,6 +107,7 @@
 
   async function create(event: SubmitEvent) {
     event.preventDefault();
+    const sent = { name };
     try {
       await api.createAutomation({
         plan_pid: planPid.trim() || undefined,
@@ -117,7 +119,7 @@
       });
       notice = t("p.automations.rule_saved_it_fires_from");
       error = null;
-      name = "";
+      name = rebased(sent.name, name, "");
       await refresh();
     } catch (err) {
       notice = null;

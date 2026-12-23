@@ -12,6 +12,7 @@
     type WorkflowSummary,
   } from "#lib/api/ppm.js";
   import { typeLabel } from "#lib/issue-view.js";
+  import { same } from "#lib/rebase.js";
   import {
     RULE_FIELDS,
     draftFromWorkflow,
@@ -77,9 +78,12 @@
       return;
     }
     void act(async () => {
-      if (editing) await ppm.changeIssueWorkflow(editing.pid, workflowChange(draft));
-      else await ppm.addIssueWorkflow(workflowBody(draft, plan));
-      reset();
+      const about = editing;
+      const sent = $state.snapshot(draft);
+      if (about) await ppm.changeIssueWorkflow(about.pid, workflowChange(sent));
+      else await ppm.addIssueWorkflow(workflowBody(sent, plan));
+      // Another workflow opened since keeps the form; so does what was typed meanwhile, on the workflow it is about.
+      if (editing === about && same(sent, draft)) reset();
     });
   }
 

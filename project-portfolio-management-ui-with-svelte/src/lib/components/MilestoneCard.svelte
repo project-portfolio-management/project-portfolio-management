@@ -14,6 +14,7 @@
   import type { DataGridColumn } from "@lilydesignsystem/svelte-data-grid";
   import { t, localeHref } from "#lib/i18n.svelte.js";
   import type { MilestoneView, MilestoneMode, PpmClient, Task } from "#lib/api/ppm.js";
+  import { rebased } from "#lib/rebase.js";
   import {
     STATE_TEXT,
     STATUS_SYMBOL,
@@ -50,18 +51,20 @@
   let completeReason = $state("");
   const complete = (e: SubmitEvent) => {
     e.preventDefault();
+    const sent = { completeReason };
     void run(async () => {
       await ppm.completeMilestone(item.plan_pid, item.pid, completeReason.trim() || undefined);
-      completeReason = "";
+      completeReason = rebased(sent.completeReason, completeReason, "");
     });
   };
 
   let reopenReason = $state("");
   const reopen = (e: SubmitEvent) => {
     e.preventDefault();
+    const sent = { reopenReason };
     void run(async () => {
       await ppm.reopenMilestone(item.plan_pid, item.pid, reopenReason.trim());
-      reopenReason = "";
+      reopenReason = rebased(sent.reopenReason, reopenReason, "");
     });
   };
 
@@ -69,10 +72,11 @@
   let moveReason = $state("");
   const reschedule = (e: SubmitEvent) => {
     e.preventDefault();
+    const sent = { newDue, moveReason };
     void run(async () => {
       await ppm.rescheduleMilestone(item.plan_pid, item.pid, newDue, moveReason.trim() || undefined);
-      newDue = "";
-      moveReason = "";
+      newDue = rebased(sent.newDue, newDue, "");
+      moveReason = rebased(sent.moveReason, moveReason, "");
     });
   };
 

@@ -13,6 +13,7 @@
   import { formatDateTime, formatNumber } from "#lib/locale-format.js";
   import { askConfirm } from "#lib/confirm.svelte.js";
   import { ApiError } from "#lib/api/client.js";
+  import { rebased } from "#lib/rebase.js";
   import {
     PpmClient,
     type Attachment,
@@ -169,9 +170,10 @@
       actionError = t(COMMENT_PROBLEM[problem]);
       return;
     }
+    const sent = { draft };
     await run("comment", async () => {
       await ppm.addComment({ subject_kind: subjectKind, subject_pid: subjectPid, body: draft });
-      draft = "";
+      draft = rebased(sent.draft, draft, "");
       notice = t("p.discussion.posted");
       await comments.reload();
       // Commenting follows the thread unless the person switched that off.

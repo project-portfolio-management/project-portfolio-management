@@ -35,6 +35,7 @@
   import Hammocks from "#lib/components/Hammocks.svelte";
   import PlanReadings from "#lib/components/PlanReadings.svelte";
   import { cpmTask, diagramFits, floatLabel, restrictedText, unscheduledReason, whyLocked } from "#lib/cpm-view.js";
+  import { rebased } from "#lib/rebase.js";
 
   const ppm = PpmClient.withFetch();
   const pid = $derived(page.params.pid ?? "");
@@ -90,10 +91,11 @@
   async function takeBaseline(event: SubmitEvent) {
     event.preventDefault();
     error = null;
+    const sent = { baselineReason, chosen };
     try {
       await ppm.takeScheduleBaseline(pid, baselineReason);
-      baselineReason = "";
-      chosen = null;
+      baselineReason = rebased(sent.baselineReason, baselineReason, "");
+      chosen = rebased(sent.chosen, chosen, null);
       await loadBaselines();
     } catch (err) {
       error = errorText(err, "p.plans.pid.critical_path.could_not_take_the_baseline");

@@ -12,6 +12,7 @@
   import { t, localeHref } from "#lib/i18n.svelte.js";
   import { PpmClient, type ControlledDocument } from "#lib/api/ppm.js";
   import { forceText } from "#lib/document-view.js";
+  import { rebased } from "#lib/rebase.js";
 
   const ppm = PpmClient.withFetch();
   let docs = $state<ControlledDocument[] | null>(null);
@@ -30,11 +31,13 @@
 
   async function create(e: SubmitEvent) {
     e.preventDefault();
+    const sent = { title, body };
     saving = true;
     try {
       const d = await ppm.createDocument({ title, body });
       docs = [...(docs ?? []), d];
-      title = body = "";
+      title = rebased(sent.title, title, "");
+      body = rebased(sent.body, body, "");
       error = null;
     } catch (err) {
       error = errorText(err, "p.documents.could_not_create_the_document");

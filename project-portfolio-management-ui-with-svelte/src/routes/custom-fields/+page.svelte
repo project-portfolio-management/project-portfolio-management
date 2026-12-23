@@ -15,6 +15,7 @@
   import { formatInteger } from "#lib/locale-format.js";
   import { ApiError } from "#lib/api/client.js";
   import { PpmClient, type CustomFieldDef, type CustomFieldSearch } from "#lib/api/ppm.js";
+  import { rebasedForm } from "#lib/rebase.js";
   import {
     APPLIES_TO,
     EMPTY_DEF,
@@ -76,11 +77,12 @@
       error = t("p.custom_fields.key_taken");
       return;
     }
+    const sent = { ...form };
     busy = true;
     try {
       await ppm.declareCustomField(r.body);
       notice = t("p.custom_fields.declared", { label: r.body.label });
-      form = { ...EMPTY_DEF };
+      form = rebasedForm(sent, form, { ...EMPTY_DEF });
       await load();
     } catch (err) {
       const s = err instanceof ApiError ? err.status : 500;

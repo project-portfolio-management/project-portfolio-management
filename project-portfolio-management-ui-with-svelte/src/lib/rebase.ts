@@ -2,7 +2,7 @@
 // service's change sets are tested with are in the service's `tests/fixtures/merge-cases.json`.
 
 /** Whether two values are the same, lists and records by what they hold. */
-const same = (a: unknown, b: unknown): boolean =>
+export const same = (a: unknown, b: unknown): boolean =>
   JSON.stringify(a) === JSON.stringify(b);
 
 /** A field someone edited keeps what they typed; one they left as it was (`base`) takes what is saved now (`theirs`). */

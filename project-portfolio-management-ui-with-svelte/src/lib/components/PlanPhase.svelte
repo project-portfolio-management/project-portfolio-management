@@ -15,6 +15,7 @@
   import { PpmClient, type PhaseHistory, type PhaseToken, type StartCheck } from "#lib/api/ppm.js";
   import DataTable from "#lib/components/DataTable.svelte";
   import type { DataGridColumn } from "@lilydesignsystem/svelte-data-grid";
+  import { rebased } from "#lib/rebase.js";
   import {
     OVERRIDE_MIN,
     demandGrid,
@@ -113,15 +114,16 @@
       error = t(r.problem, { min: OVERRIDE_MIN });
       return;
     }
+    const sent = { to, reason, override };
     busy = true;
     try {
       const done = await ppm.setPhase(pid, r.body);
       notice = r.body.start_override_reason
         ? t("p.phase.started_override", { phase: phaseName(done.phase) })
         : t("p.phase.moved", { phase: phaseName(done.phase) });
-      to = "";
-      reason = "";
-      override = "";
+      to = rebased(sent.to, to, "");
+      reason = rebased(sent.reason, reason, "");
+      override = rebased(sent.override, override, "");
       refused = false;
       refusedWhy = [];
       await load();

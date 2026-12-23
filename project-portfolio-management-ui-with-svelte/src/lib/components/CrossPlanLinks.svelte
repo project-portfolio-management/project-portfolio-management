@@ -18,6 +18,7 @@
   import { PpmClient, type CpmNode, type Task } from "#lib/api/ppm.js";
   import { keepPlan, PlanRepository, type PlanList } from "#lib/api/plans.js";
   import PlanListNote from "#lib/components/PlanListNote.svelte";
+  import { rebasedForm } from "#lib/rebase.js";
   import {
     LAG_MAX,
     LINK_KINDS,
@@ -131,11 +132,12 @@
     const other = otherTasks?.find((x) => x.pid === form.otherPid);
     const planName = plans?.find((p) => p.pid === form.planPid)?.name ?? "";
     if (other) chosenNames = { ...chosenNames, [other.pid]: { title: other.title, plan: planName } };
+    const sent = { ...form };
     busy = true;
     try {
       await ppm.addDependency(r.body);
       notice = t("p.crossplan.added", { title: other?.title ?? "" });
-      form = { ...emptyCrossLinkForm(), planPid: form.planPid };
+      form = rebasedForm(sent, form, { ...emptyCrossLinkForm(), planPid: form.planPid });
       await loadLinks();
     } catch (err) {
       problem = why("add", err, "p.crossplan.could_not_save");

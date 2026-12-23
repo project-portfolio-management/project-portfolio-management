@@ -16,6 +16,7 @@
   import { money } from "#lib/money.js";
   import { COLLECTIONS, type Collection } from "#lib/api/types.js";
   import TimeReport from "#lib/components/TimeReport.svelte";
+  import { rebased } from "#lib/rebase.js";
 
   const ppm = PpmClient.withFetch();
   let reports = $state<ReportDefinition[]>([]);
@@ -45,6 +46,7 @@
 
   async function create(event: SubmitEvent) {
     event.preventDefault();
+    const sent = { name, nameLike };
     try {
       await ppm.createReport({
         name,
@@ -52,8 +54,8 @@
         filters: nameLike.trim() ? { name_like: nameLike.trim() } : {},
         fields: fields.split(",").map((field) => field.trim()).filter(Boolean),
       });
-      name = "";
-      nameLike = "";
+      name = rebased(sent.name, name, "");
+      nameLike = rebased(sent.nameLike, nameLike, "");
       await refresh();
     } catch (err) {
       error = errorText(err, "p.reports.save_failed");

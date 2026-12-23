@@ -28,6 +28,7 @@
   import Discussion from "#lib/components/Discussion.svelte";
   import CrossPlanLinks from "#lib/components/CrossPlanLinks.svelte";
   import TaskRollup from "#lib/components/TaskRollup.svelte";
+  import { rebased } from "#lib/rebase.js";
   import {
     RELATION_KINDS,
     formFromTask,
@@ -202,11 +203,12 @@
       actionError = t(RELATION_PROBLEM[problem ?? "choose_task"]);
       return;
     }
+    const sent = { linkTarget };
     saving = true;
     try {
       await ppm.addTaskRelation(pid, task.pid, { kind: linkKind, to_task_pid: target.pid });
       notice = t("p.task.link_added");
-      linkTarget = "";
+      linkTarget = rebased(sent.linkTarget, linkTarget, "");
       await relations.reload();
     } catch (err) {
       await refused(err, "add_link");

@@ -12,6 +12,7 @@
   import { askConfirm } from "#lib/confirm.svelte.js";
   import { durationText } from "#lib/timesheet-view.js";
   import { PpmClient } from "#lib/api/ppm.js";
+  import { rebasedForm } from "#lib/rebase.js";
   import {
     NON_WORKING_KEY,
     NON_WORKING_KINDS,
@@ -72,12 +73,13 @@
     }
     nProblem = null;
     const words = { person: r.body.person_ref, range: formatDateRange(r.body.starts_on, r.body.ends_on), kind: t(NON_WORKING_KEY[r.body.kind]) };
+    const sent = { ...nform };
     if (!(await askConfirm(t("p.workingtime.confirm_away", words)))) return;
     busy = true;
     try {
       await ppm.recordNonWorking(r.body);
       nNotice = t("p.workingtime.recorded", words);
-      nform = emptyNonWorkingForm();
+      nform = rebasedForm(sent, nform, emptyNonWorkingForm());
     } catch (err) {
       nProblem = why("non_working", err, "p.workingtime.could_not_save");
     } finally {

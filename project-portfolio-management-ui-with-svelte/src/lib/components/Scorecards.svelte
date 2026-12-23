@@ -15,6 +15,7 @@
   import { errorText } from "#lib/error-text.js";
   import { t, tDynamic, tn } from "#lib/i18n.svelte.js";
   import { PpmClient, type ScorecardRow, type ScorecardView, type TemplateMeasure } from "#lib/api/ppm.js";
+  import { rebased } from "#lib/rebase.js";
   import {
     SCORECARD_KPIS_MAX,
     SCORECARD_NAME_MAX,
@@ -160,12 +161,13 @@
       });
       return;
     }
+    const sent = { name, forTracker };
     busy = true;
     try {
       await ppm.createScorecard(forTracker ? { name: name.trim(), for_deescalation: true } : { name: name.trim() });
       createNotice = t("p.deescalation.scorecard_added", { name: name.trim() });
-      name = "";
-      forTracker = false;
+      name = rebased(sent.name, name, "");
+      forTracker = rebased(sent.forTracker, forTracker, false);
       await load();
       await onChanged();
     } catch (err) {

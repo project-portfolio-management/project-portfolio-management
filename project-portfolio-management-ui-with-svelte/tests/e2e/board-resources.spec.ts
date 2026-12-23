@@ -730,6 +730,29 @@ test("a refused bulk change is the catalogue's sentence", async ({ page }) => {
   await expect(page.getByText("service text")).toHaveCount(0);
 });
 
+test("a refused change of many tasks keeps the form; a done one empties it", async ({
+  page,
+}) => {
+  await stub(page, { "POST /api/tasks/bulk": 422 });
+  await open(page, `/plans/${PID}/board`);
+  const b = await openBulk(page);
+  const edit = b.getByRole("form", { name: "Set fields on the chosen tasks" });
+  const due = edit.getByRole("combobox", { name: /^Due date/ });
+  const box = b.getByRole("checkbox", { name: "Design" });
+  await box.check();
+  await due.selectOption("set");
+  await edit.getByLabel("New Due date").fill("2026-12-30");
+  const set = edit.getByRole("button", { name: "Set on the chosen tasks" });
+  await set.click();
+  await expect(b.getByRole("alert")).toBeVisible();
+  await expect(edit.getByLabel("New Due date")).toHaveValue("2026-12-30");
+  await expect(box).toBeChecked();
+  await set.click();
+  await expect(b.getByRole("status")).toHaveText("Done for 1 of 1 task.");
+  await expect(due).toHaveValue("keep");
+  await expect(box).not.toBeChecked();
+});
+
 test("a sprint's ceremonies and its commitment: checked first, committed once after a question", async ({
   page,
 }) => {

@@ -9,6 +9,7 @@
   import { onMount } from "svelte";
   import { PpmClient, type PlanLink } from "#lib/api/ppm.js";
   import { LINK_KINDS, LINK_SYSTEMS, kindLabel, linkBody, linkProblems, systemText, systemLabel, type LinkForm } from "#lib/framework-view.js";
+  import { rebasedForm } from "#lib/rebase.js";
 
   let { pid, taskPid }: { pid: string; taskPid?: string } = $props();
   const ppm = PpmClient.withFetch();
@@ -40,10 +41,11 @@
     e.preventDefault();
     problems = linkProblems(form);
     if (problems.length > 0) return;
+    const sent = { ...form };
     try {
       await ppm.addPlanLink(pid, linkBody(form), taskPid);
       notice = t("p.links.added", { label: form.label.trim() });
-      form = { kind: "docs", url: "", label: "", system: "", external_id: "" };
+      form = rebasedForm(sent, form, { kind: "docs", url: "", label: "", system: "", external_id: "" });
       await load();
     } catch (err) {
       notice = message(err);

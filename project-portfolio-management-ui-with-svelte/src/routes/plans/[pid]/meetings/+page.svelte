@@ -19,6 +19,7 @@
   import RecordPicker from "#lib/components/RecordPicker.svelte";
   import MeetingTasks from "#lib/components/MeetingTasks.svelte";
   import { loadPlanRecords, recordWords, type PlanRecords } from "#lib/plan-records.js";
+  import { rebased } from "#lib/rebase.js";
   import {
     ITEMS_MAX,
     MINUTES_MAX,
@@ -119,13 +120,14 @@
       return;
     }
     planProblems = [];
+    const sent = { title, scheduledOn, agenda: $state.snapshot(agenda) };
     busy = true;
     try {
       await ppm.planMeeting(pid, r.body);
       notice = t("p.meetings.planned", { title: r.body.title, date: formatDate(r.body.scheduled_on) });
-      title = "";
-      scheduledOn = "";
-      agenda = [];
+      title = rebased(sent.title, title, "");
+      scheduledOn = rebased(sent.scheduledOn, scheduledOn, "");
+      agenda = rebased(sent.agenda, agenda, []);
       await load();
     } catch (err) {
       await refused("plan", err, "p.meetings.could_not_save");

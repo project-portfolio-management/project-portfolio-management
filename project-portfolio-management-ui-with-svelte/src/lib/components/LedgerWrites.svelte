@@ -164,11 +164,12 @@
       codeError = t(problem, { max: COST_CODE_MAX });
       return;
     }
+    const sent = { code };
     busy = true;
     try {
       await ppm.mapCostCode(code.trim(), codeLine);
       codeNotice = t("p.ledger.code_mapped");
-      code = "";
+      code = rebased(sent.code, code, "");
       await loadCodes();
     } catch (err) {
       codeError = errorText(err, "p.ledger.could_not_save");

@@ -87,9 +87,10 @@
 
   function addMember(e: SubmitEvent) {
     e.preventDefault();
+    const sent = { person };
     void act(async () => {
       await ppm.addPlanRoleMember(pid, { person_ref: person.trim(), role_key: roleKey });
-      person = "";
+      person = rebased(sent.person, person, "");
     });
   }
 

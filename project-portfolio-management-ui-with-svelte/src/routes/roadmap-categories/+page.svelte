@@ -13,6 +13,7 @@
   import { i18n, localeHref, t, tDynamic } from "#lib/i18n.svelte.js";
   import { ApiError } from "#lib/api/client.js";
   import { PpmClient } from "#lib/api/ppm.js";
+  import { rebased } from "#lib/rebase.js";
   import {
     NAME_MAX,
     categoryChange,
@@ -81,8 +82,10 @@
     if ("problems" in r) return void (problems = r.problems);
     problems = [];
     if (nameTaken(name, list ?? [])) return void (error = t("p.roadmap_categories.taken"));
+    const sent = { name, translations };
     if (await send(() => ppm.addRoadmapCategory({ name: r.body.name!, translations: r.body.translations }), t("p.roadmap_categories.added", { name: r.body.name! })))
-      name = translations = "";
+      name = rebased(sent.name, name, "");
+      translations = rebased(sent.translations, translations, "");
   }
 
   async function save(e: SubmitEvent, c: RoadmapCategory) {

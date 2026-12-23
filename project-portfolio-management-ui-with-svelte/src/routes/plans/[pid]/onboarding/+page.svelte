@@ -15,6 +15,7 @@
   import { onMount } from "svelte";
   import { page } from "$app/state";
   import { ApiError } from "#lib/api/client.js";
+  import { rebased } from "#lib/rebase.js";
   import {
     PpmClient,
     type AccessRecords,
@@ -101,10 +102,11 @@
     e.preventDefault();
     const body = caseBody(kind, subject, date);
     if ("error" in body) return void (status = body.error);
+    const sent = { subject };
     try {
       open = await ppm.startOnboarding(pid, body);
       status = t("p.plans.pid.onboarding.checklist_started");
-      subject = "";
+      subject = rebased(sent.subject, subject, "");
       await load();
     } catch (err) {
       status = errorText(err, "p.plans.pid.onboarding.could_not_start");
@@ -138,9 +140,10 @@
   async function cancel() {
     if (!open) return;
     if (!cancelReason.trim()) return void (status = t("p.plans.pid.onboarding.say_why_you_are_cancelling"));
+    const sent = { cancelReason };
     try {
       open = await ppm.cancelOnboarding(open.pid, cancelReason);
-      cancelReason = "";
+      cancelReason = rebased(sent.cancelReason, cancelReason, "");
       status = t("p.plans.pid.onboarding.checklist_cancelled");
       await load();
     } catch (err) {
@@ -155,9 +158,10 @@
     e.preventDefault();
     const body = accessBody(aPerson, aWhat, aAction);
     if ("error" in body) return void (status = body.error);
+    const sent = { aWhat };
     try {
       await ppm.recordAccess(pid, { ...body, case_pid: open?.pid });
-      aWhat = "";
+      aWhat = rebased(sent.aWhat, aWhat, "");
       status = t("p.plans.pid.earned_value.recorded");
       await load();
     } catch (err) {

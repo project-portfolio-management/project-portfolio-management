@@ -14,6 +14,7 @@
   import { PpmClient, type OkrList } from "#lib/api/ppm.js";
   import ObjectiveCard from "#lib/components/ObjectiveCard.svelte";
   import PlanOkrScore from "#lib/components/PlanOkrScore.svelte";
+  import { rebased } from "#lib/rebase.js";
 
   const ppm = PpmClient.withFetch();
   let list = $state<OkrList | null>(null);
@@ -40,9 +41,10 @@
   let newPeriod = $state("");
   async function addObjective(e: SubmitEvent) {
     e.preventDefault();
+    const sent = { title };
     try {
       await ppm.createObjective({ title, period: newPeriod.trim() || null });
-      title = "";
+      title = rebased(sent.title, title, "");
       await refresh();
     } catch (err) {
       error = errorText(err, "p.okrs.could_not_create_the_objective");

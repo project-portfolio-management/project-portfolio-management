@@ -23,6 +23,7 @@
   import { formatDate } from "#lib/locale-format.js";
   import type { RuleField } from "#lib/issue-settings-view.js";
   import { PpmClient, type Issue, type IssueOptions, type PlanIssueList, type Risk } from "#lib/api/ppm.js";
+  import { rebased, rebasedForm, same } from "#lib/rebase.js";
   import {
     ISSUE_SEVERITIES,
     allowedActions,
@@ -202,12 +203,20 @@
       });
       return;
     }
+    const about = editing;
+    const sent = { ...form };
     saving = true;
     try {
-      if (editing) await ppm.updateIssue(pid, editing, issueBody(form));
-      else await ppm.raiseIssue(pid, issueBody(form));
-      notice = editing ? t("p.plan_issues.saved") : t("p.plan_issues.raised");
-      reset();
+      const stored = about ? await ppm.updateIssue(pid, about, issueBody(sent)) : await ppm.raiseIssue(pid, issueBody(sent));
+      notice = about ? t("p.plan_issues.saved") : t("p.plan_issues.raised");
+      if (!about && !editing) form = rebasedForm(sent, form, emptyIssueForm());
+      else if (editing === about && same(sent, form)) reset();
+      else if (editing === about) {
+        // More was typed meanwhile: the form stays on this issue, as it is stored now.
+        editingIssue = stored;
+        startedAt = stored.status;
+        startedKind = stored.kind;
+      }
       await loaded.reload();
     } catch (err) {
       actionError = errorText(err, "p.plan_issues.could_not_save");
@@ -221,11 +230,12 @@
     if (!riskPid) return;
     actionError = null;
     notice = "";
+    const sent = { riskPid };
     saving = true;
     try {
       await ppm.raiseIssueFromRisk(pid, riskPid);
       notice = t("p.plan_issues.raised_from_risk");
-      riskPid = "";
+      riskPid = rebased(sent.riskPid, riskPid, "");
       await loaded.reload();
     } catch (err) {
       actionError = errorText(err, "p.plan_issues.could_not_save");

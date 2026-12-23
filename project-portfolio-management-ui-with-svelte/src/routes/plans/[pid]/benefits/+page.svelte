@@ -17,7 +17,7 @@
   import { money } from "#lib/money.js";
   import { PpmClient, type BenefitBoard, type BenefitValidations, type KpiView, type ValueRealization } from "#lib/api/ppm.js";
   import { askConfirm } from "#lib/confirm.svelte.js";
-  import { rebasedForms } from "#lib/rebase.js";
+  import { rebased, rebasedForm, rebasedForms } from "#lib/rebase.js";
   import AdoptionForm from "#lib/components/AdoptionForm.svelte";
   import {
     METHODS,
@@ -73,12 +73,13 @@
       return;
     }
     pointProblem = null;
+    const sent = { ...pointForm };
     if (r.body.is_first_measurable && !(await askConfirm(t("p.value.confirm_first")))) return;
     busy = true;
     try {
       await ppm.recordValuePoint(pid, r.body);
       pointNotice = t("p.value.point_recorded");
-      pointForm = { value: "", currency: pointForm.currency, method: pointForm.method, first: false, evidence: "" };
+      pointForm = rebasedForm(sent, pointForm, { value: "", currency: pointForm.currency, method: pointForm.method, first: false, evidence: "" });
       await loadValue();
     } catch (err) {
       const k = valuePointRefusalKey(err, Boolean(r.body.is_first_measurable));
@@ -159,7 +160,8 @@
 
   async function validate(e: SubmitEvent, b: Benefit) {
     e.preventDefault();
-    const r = validationBody(amounts[b.pid] ?? "", b.currency ?? "", notes[b.pid] ?? "");
+    const sent = { amount: amounts[b.pid] ?? "", note: notes[b.pid] ?? "" };
+    const r = validationBody(sent.amount, b.currency ?? "", sent.note);
     if ("problem" in r) {
       say(b, t(r.problem));
       return;
@@ -167,8 +169,8 @@
     busy = true;
     try {
       await ppm.validateBenefit(pid, b.pid, r.body);
-      amounts = { ...amounts, [b.pid]: "" };
-      notes = { ...notes, [b.pid]: "" };
+      amounts = { ...amounts, [b.pid]: rebased(sent.amount, amounts[b.pid] ?? "", "") };
+      notes = { ...notes, [b.pid]: rebased(sent.note, notes[b.pid] ?? "", "") };
       await loadValidations(b);
       say(b, null, t("p.benefits.validated_done"));
     } catch (err) {

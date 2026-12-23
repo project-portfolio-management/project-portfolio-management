@@ -11,6 +11,7 @@
   import { t, tDynamic } from "#lib/i18n.svelte.js";
   import { PpmClient, type StatusCall } from "#lib/api/ppm.js";
   import type { PlanRecords } from "#lib/plan-records.js";
+  import { rebased } from "#lib/rebase.js";
   import {
     CALL_MARK,
     CLAIMS_MAX,
@@ -93,13 +94,14 @@
         .join(" ");
       return;
     }
+    const sent = { call, narrative, claims: $state.snapshot(claims) };
     busy = true;
     try {
       const done = await ppm.postStatusUpdate(pid, r.body);
       notice = t("p.status.posted", { call: t(CALL_MARK[done.status].key) });
-      call = "";
-      narrative = "";
-      claims = [];
+      call = rebased(sent.call, call, "");
+      narrative = rebased(sent.narrative, narrative, "");
+      claims = rebased(sent.claims, claims, []);
       await onPosted();
     } catch (err) {
       const k = statusRefusalKey("update", err);

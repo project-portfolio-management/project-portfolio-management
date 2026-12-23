@@ -12,6 +12,7 @@
   import { PpmClient, type AvailabilityRange, type WorkCalendarView } from "#lib/api/ppm.js";
   import CalendarMonth from "#lib/components/CalendarMonth.svelte";
   import { WEEKDAY_NAMES, maskToWeekdays, toggleHoliday, weekdaysToMask, weekdaysValid } from "#lib/cpm-view.js";
+  import { rebased } from "#lib/rebase.js";
 
   const ppm = PpmClient.withFetch();
   let loaded = $state<WorkCalendarView | null>(null);
@@ -65,11 +66,14 @@
   async function addRange(event: SubmitEvent) {
     event.preventDefault();
     rError = null;
+    const sent = { rFrom, rTo, rNote };
     try {
       // No person_ref: the service sets your own.
       await ppm.setAvailability({ from: rFrom, to: rTo, max_percent: rPercent, note: rNote || undefined });
       await loadRanges();
-      rFrom = rTo = rNote = "";
+      rFrom = rebased(sent.rFrom, rFrom, "");
+      rTo = rebased(sent.rTo, rTo, "");
+      rNote = rebased(sent.rNote, rNote, "");
     } catch (err) {
       rError = errorText(err, "p.me.calendar.could_not_save");
     }

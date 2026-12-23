@@ -15,6 +15,7 @@
   import { ApiError } from "#lib/api/client.js";
   import { PpmClient, type Component, type ComponentSummary } from "#lib/api/ppm.js";
   import { NAME_MAX, componentBody, nameTaken, refusalKey } from "#lib/component-view.js";
+  import { rebased } from "#lib/rebase.js";
 
   const ppm = PpmClient.withFetch();
   const pid = $derived(page.params.pid ?? "");
@@ -68,12 +69,14 @@
       error = t("p.components.taken");
       return;
     }
+    const sent = { name, lead };
     busy = true;
     try {
       await ppm.createComponent(pid, r.body);
       notice = t("p.components.added", { name: r.body.name });
       error = null;
-      name = lead = "";
+      name = rebased(sent.name, name, "");
+      lead = rebased(sent.lead, lead, "");
       await load();
     } catch (err) {
       error = refusal("save", err);

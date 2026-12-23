@@ -42,6 +42,7 @@
     tradeoffBody,
   } from "#lib/tradeoff-view.js";
   import { CATEGORY_MARK, CONFIDENCE_KEY, isGate, lessonRefusalKey, nameScore, scorePercent } from "#lib/lesson-view.js";
+  import { rebased } from "#lib/rebase.js";
   import {
     HISTORY,
     HISTORY_NEEDED,
@@ -243,6 +244,7 @@
       }
       minor = m;
     }
+    const sent = { title, summary, requested, externalAsk, newTradeoff };
     const ok = await act(
       () =>
         ppm.createProposal({
@@ -255,11 +257,11 @@
       "create",
     );
     if (!ok) return;
-    title = "";
-    summary = "";
-    requested = "";
-    externalAsk = false;
-    newTradeoff = "";
+    title = rebased(sent.title, title, "");
+    summary = rebased(sent.summary, summary, "");
+    requested = rebased(sent.requested, requested, "");
+    externalAsk = rebased(sent.externalAsk, externalAsk, false);
+    newTradeoff = rebased(sent.newTradeoff, newTradeoff, "");
   }
 
   function openTradeoff(proposal: Proposal) {

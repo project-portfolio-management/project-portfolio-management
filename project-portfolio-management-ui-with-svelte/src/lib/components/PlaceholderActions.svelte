@@ -86,12 +86,13 @@
     }
     problem = null;
     const target = placeholder;
+    const sent = { chosen };
     if (!(await askConfirm(t("p.placeholder.confirm_remove", { what: describe(target) })))) return;
     busy = true;
     try {
       await ppm.removeAllocation(target.plan_pid, target.allocation_pid);
       notice = t("p.placeholder.removed");
-      chosen = "";
+      chosen = rebased(sent.chosen, chosen, "");
       onchanged();
     } catch (err) {
       const key = placeholderRefusalKey("remove", err);

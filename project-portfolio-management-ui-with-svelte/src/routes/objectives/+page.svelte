@@ -8,6 +8,7 @@
   import { t, localeHref } from "#lib/i18n.svelte.js";
   import { onMount } from "svelte";
   import { PpmClient, type Alignment, type Objective } from "#lib/api/ppm.js";
+  import { rebased } from "#lib/rebase.js";
 
   const ppm = PpmClient.withFetch();
   let objectives = $state<Objective[]>([]);
@@ -34,10 +35,11 @@
 
   async function create(event: SubmitEvent) {
     event.preventDefault();
+    const sent = { title, period };
     try {
       await ppm.createObjective({ title, period: period || undefined });
-      title = "";
-      period = "";
+      title = rebased(sent.title, title, "");
+      period = rebased(sent.period, period, "");
       await refresh();
     } catch (err) {
       error = errorText(err, "p.objectives.create_failed");

@@ -11,6 +11,7 @@
   import { PpmClient, type KeyPersons } from "#lib/api/ppm.js";
   import DataTable from "#lib/components/DataTable.svelte";
   import type { DataGridCellContext, DataGridColumn } from "@lilydesignsystem/svelte-data-grid";
+  import { rebased } from "#lib/rebase.js";
 
   const ppm = PpmClient.withFetch();
   let data = $state<KeyPersons | null>(null);
@@ -53,16 +54,18 @@
     }
   }
   async function record() {
+    const sent = { subject, successor, note };
     await run(() => ppm.recordKeyPerson({
       subject_kind: kind, subject: subject.trim(), readiness,
       ...(successor.trim() ? { successor_ref: successor.trim() } : {}),
       ...(note.trim() ? { note: note.trim() } : {}),
     }));
-    if (!error) { subject = ""; successor = ""; note = ""; }
+    if (!error) { subject = rebased(sent.subject, subject, ""); successor = rebased(sent.successor, successor, ""); note = rebased(sent.note, note, ""); }
   }
   async function mark() {
+    const sent = { contingentRef };
     await run(() => ppm.setContingent(contingentRef.trim(), true));
-    if (!error) contingentRef = "";
+    if (!error) contingentRef = rebased(sent.contingentRef, contingentRef, "");
   }
   const ready = (r: string) => tDynamic(`p.key_persons.ready_${r}`);
   const kindWord = (k: string) => tDynamic(`p.key_persons.kind_${k}`);

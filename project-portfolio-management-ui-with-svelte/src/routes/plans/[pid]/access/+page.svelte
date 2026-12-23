@@ -129,9 +129,10 @@
     if ("problems" in r) return void (problems = r.problems);
     problems = [];
     const body = r.body;
+    const sent = { guest, expires };
     if (await run(() => ppm.grantGuest(pid, body), t("p.plan_access.granted", { guest: body.guest_sub }))) {
-      guest = "";
-      expires = "";
+      guest = rebased(sent.guest, guest, "");
+      expires = rebased(sent.expires, expires, "");
     }
   }
 

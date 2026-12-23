@@ -39,6 +39,7 @@
     type EditKind,
   } from "#lib/whatif-view.js";
   import { hoursText } from "#lib/work-view.js";
+  import { rebased } from "#lib/rebase.js";
 
   const ppm = PpmClient.withFetch();
   const pid = $derived(page.params.pid ?? "");
@@ -112,13 +113,15 @@
   }
   async function commit() {
     if (!preview) return;
+    const sent = { edits, reason };
     busy = true;
     try {
-      const r = await ppm.sandboxCommit(pid, edits, preview.plan_etag, reason);
+      const r = await ppm.sandboxCommit(pid, sent.edits, preview.plan_etag, reason);
       status = tn("p.plans.pid.what_if.committed", r.audit_entries, { count: r.audit_entries });
-      edits = [];
+      // An edit staged meanwhile was not part of this: it stays.
+      edits = edits.filter((x) => !sent.edits.includes(x));
       preview = null;
-      reason = "";
+      reason = rebased(sent.reason, reason, "");
       await load();
     } catch (err) {
       if (err instanceof ApiError && isStale(err.status)) {

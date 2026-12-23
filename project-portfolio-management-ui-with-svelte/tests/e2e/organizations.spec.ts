@@ -280,4 +280,43 @@ test.describe("organizations", () => {
       page.getByRole("row", { name: /Bwrdd Iechyd Prifysgol Bae Abertawe/ }),
     ).toBeVisible();
   });
+
+  test("a name typed while the last one is being saved stays, and is sent alone", async ({
+    page,
+  }) => {
+    const { holdFirst } = await import("./fixtures");
+    const org = {
+      pid: "o5",
+      name: "Swansea Bay",
+      kind: "delivery",
+      active: true,
+      audience: "org:o5",
+      code: "SB",
+      national: false,
+      short_name: null as string | null,
+      translations: {},
+    };
+    await page.route("**/api/organizations", (r) =>
+      r.fulfill({ json: { organizations: [org] } }),
+    );
+    await page.goto("/en-001/organizations");
+    await page
+      .getByRole("button", { name: "Change the names of Swansea Bay" })
+      .click();
+    const form = page.getByRole("form", { name: "The names of Swansea Bay" });
+    const held = await holdFirst(page, /\/organizations\/o5$/);
+    await form.getByLabel(/^Code/).fill("SBU");
+    await form.getByRole("button", { name: "Save the names" }).click();
+    await form.getByLabel(/^Short name/).fill("Bay");
+    org.code = "SBU";
+    await held.release();
+    await expect(page.getByTestId("org-notice")).toHaveText(
+      "Saved the names of Swansea Bay.",
+    );
+    expect(JSON.parse(changed.slice(3))).toEqual({ code: "SBU" });
+    await expect(form.getByLabel(/^Short name/)).toHaveValue("Bay");
+    await form.getByRole("button", { name: "Save the names" }).click();
+    await expect(form).toHaveCount(0);
+    expect(JSON.parse(changed.slice(3))).toEqual({ short_name: "Bay" });
+  });
 });

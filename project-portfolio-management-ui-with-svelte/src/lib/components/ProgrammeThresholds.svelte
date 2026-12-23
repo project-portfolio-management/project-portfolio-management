@@ -11,7 +11,7 @@
   import { formatDate } from "#lib/locale-format.js";
   import { minorToInput, money } from "#lib/money.js";
   import { PpmClient } from "#lib/api/ppm.js";
-  import { rebasedForm } from "#lib/rebase.js";
+  import { rebased, rebasedForm } from "#lib/rebase.js";
   import {
     REASON_MIN,
     RED_PACKS_MAX,
@@ -99,11 +99,12 @@
       triageError = t(problem, { min: REASON_MIN });
       return;
     }
+    const sent = { reason };
     busy = true;
     try {
       await ppm.setTriage(pid, outcome, reason.trim());
       triageNotice = t("p.thresholds.triage_saved");
-      reason = "";
+      reason = rebased(sent.reason, reason, "");
       await load();
     } catch (err) {
       triageError = errorText(err, "p.thresholds.could_not_save");

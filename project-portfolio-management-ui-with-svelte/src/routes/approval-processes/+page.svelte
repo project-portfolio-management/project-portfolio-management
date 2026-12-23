@@ -14,6 +14,7 @@
   import { formatDateTime } from "#lib/locale-format.js";
   import { ApiError } from "#lib/api/client.js";
   import { PpmClient, type ProcessDefinition, type ProcessDetail, type ProcessRun } from "#lib/api/ppm.js";
+  import { rebased } from "#lib/rebase.js";
   import {
     MAX_STEPS,
     STEP_KINDS,
@@ -148,10 +149,11 @@
     problems = definitionProblems(name, steps);
     if (problems.length > 0) return;
     const body = { name: name.trim(), steps: steps.map((s) => ({ ...s, person_ref: s.person_ref.trim(), title: s.title.trim() })) };
+    const sent = { name, steps: $state.snapshot(steps) };
     void attempt(async () => {
       await ppm.createProcess(body);
-      name = "";
-      steps = [blankStep()];
+      name = rebased(sent.name, name, "");
+      steps = rebased(sent.steps, steps, [blankStep()]);
     }, t("p.processes.defined", { name: body.name }));
   }
 
@@ -159,10 +161,11 @@
     e.preventDefault();
     const process = startFor;
     if (!process) return;
+    const sent = { subjectPid };
     void attempt(async () => {
       await ppm.startProcess(process.pid, { subject_kind: subjectKind, subject_pid: subjectPid.trim() });
-      startFor = null;
-      subjectPid = "";
+      if (startFor === process) startFor = null;
+      subjectPid = rebased(sent.subjectPid, subjectPid, "");
     }, t("p.processes.started", { name: process.name }));
   }
 

@@ -15,6 +15,7 @@
   import { ApiError } from "#lib/api/client.js";
   import { PpmClient, type HandoverPreview } from "#lib/api/ppm.js";
   import { HOLDING_TEXT, handoverBody, handoverSplit, handoverText } from "#lib/onboarding-view.js";
+  import { rebased } from "#lib/rebase.js";
 
   const ppm = PpmClient.withFetch();
   const pid = $derived(page.params.pid ?? "");
@@ -56,6 +57,7 @@
     // Kept, as editing a box while the service works clears the preview.
     const agreed = preview;
     if (!agreed) return;
+    const sent = { reason };
     busy = true;
     try {
       const r = await ppm.handoverCommit(pid, { from_person: agreed.from_person, to_person: agreed.to_person, reason: reason || undefined }, agreed.handover_etag);
@@ -66,7 +68,7 @@
       if (removed) said.push(t("p.plans.pid.handover.already_held_done"));
       status = said.join(" ");
       preview = null;
-      reason = "";
+      reason = rebased(sent.reason, reason, "");
     } catch (err) {
       if (err instanceof ApiError && err.status === 409) {
         preview = null;

@@ -7,7 +7,7 @@
 
 import { test, expect, type Page } from "./test";
 import AxeBuilder from "@axe-core/playwright";
-import { PID, settle, stubPlansApi } from "./fixtures";
+import { holdFirst, PID, settle, stubPlansApi } from "./fixtures";
 
 const LATEST = {
   pid: "u2",
@@ -465,4 +465,44 @@ test("the page reads in Welsh and passes axe with a claim open", async ({
       (v) => v.impact === "serious" || v.impact === "critical",
     ),
   ).toEqual([]);
+});
+
+test("a claim changed while an update is on its way stays, and what was sent is emptied", async ({
+  page,
+}) => {
+  const sent = await stub(page);
+  await page.goto(`/en-001/plans/${PID}/status`);
+  await settle(page);
+  const region = page.getByRole("region", { name: "Post an update" });
+  const narrative = region.getByLabel(
+    "What is happening (up to 4000 characters)",
+  );
+  const claim = region
+    .getByRole("group", { name: "Claim 1" })
+    .getByLabel("The claim (up to 500 characters)");
+  const write = async () => {
+    await region.getByRole("radio", { name: "On track" }).check();
+    await narrative.fill("All well.");
+  };
+  await write();
+  await region.getByRole("button", { name: "Add a claim" }).click();
+  await claim.fill("Nothing is late.");
+  await region
+    .getByRole("group", { name: "Claim 1" })
+    .getByRole("checkbox", { name: "Overdue tasks" })
+    .check();
+  const held = await holdFirst(page, /\/status-updates$/);
+  await region.getByRole("button", { name: "Post the update" }).click();
+  await claim.fill("Nothing is late but the paint.");
+  await held.release();
+  await expect(region.getByRole("status")).toHaveText(
+    "Update posted: On track.",
+  );
+  await expect(narrative).toHaveValue("");
+  await expect(claim).toHaveValue("Nothing is late but the paint.");
+  await write();
+  await region.getByRole("button", { name: "Post the update" }).click();
+  await expect(claim).toHaveCount(0);
+  await expect(narrative).toHaveValue("");
+  expect(sent).toHaveLength(2);
 });

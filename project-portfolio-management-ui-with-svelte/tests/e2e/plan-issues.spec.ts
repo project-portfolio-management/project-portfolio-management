@@ -7,7 +7,7 @@
 
 import { test, expect, type Page } from "./test";
 import AxeBuilder from "@axe-core/playwright";
-import { PID, settle } from "./fixtures";
+import { holdFirst, PID, settle } from "./fixtures";
 
 const issue = (over: Record<string, unknown>) => ({
   pid: "i1",
@@ -416,4 +416,56 @@ test("removing reads in Welsh", async ({ page }) => {
     .getByRole("button", { name: "Golygu: Build server is down" })
     .click();
   await expect(page.getByTestId("issue-origin")).toContainText("Codwyd ar");
+});
+
+test("what is typed while an issue is on its way stays, on the issue it is about", async ({
+  page,
+}) => {
+  const sent = await stub(page);
+  await page.goto(`/en-001/plans/${PID}/issues`);
+  await expect(page.locator("tbody tr")).toHaveCount(1);
+  const title = page.getByLabel("Title", { exact: true });
+  const more = page.getByLabel("Description", { exact: true });
+
+  // A new issue: the box that still holds what was sent is emptied, the other is not.
+  const raising = await holdFirst(page, /\/issues$/);
+  await title.fill("Licence expired");
+  await page.getByRole("button", { name: "Raise issue", exact: true }).click();
+  await more.fill("The next one: the badge printer");
+  await raising.release();
+  await expect(
+    page.getByRole("status").filter({ hasText: "The issue was raised." }),
+  ).toBeVisible();
+  await expect(title).toHaveValue("");
+  await expect(more).toHaveValue("The next one: the badge printer");
+
+  // A change: the form stays on the same issue, so the rest is saved there and not as a new issue.
+  await page
+    .getByRole("button", { name: "Edit: Build server is down" })
+    .click();
+  await expect(title).toHaveValue("Build server is down");
+  const saving = await holdFirst(page, /\/issues\/i1$/);
+  await title.fill("Build server is slow");
+  await page.getByRole("button", { name: "Save changes" }).click();
+  await more.fill("Since Monday");
+  await saving.release();
+  await expect(
+    page.getByRole("status").filter({ hasText: "The issue was saved." }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Edit the issue" }),
+  ).toBeVisible();
+  await expect(title).toHaveValue("Build server is slow");
+  await expect(more).toHaveValue("Since Monday");
+  await page.getByRole("button", { name: "Save changes" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Edit the issue" }),
+  ).toHaveCount(0);
+  await expect(title).toHaveValue("");
+  await expect(more).toHaveValue("");
+  expect(sent.map((s) => [s.method, s.body])).toMatchObject([
+    ["POST", { title: "Licence expired", description: null }],
+    ["PUT", { title: "Build server is slow", description: null }],
+    ["PUT", { title: "Build server is slow", description: "Since Monday" }],
+  ]);
 });

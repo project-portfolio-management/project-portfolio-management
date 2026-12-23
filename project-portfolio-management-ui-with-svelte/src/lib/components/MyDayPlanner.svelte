@@ -14,6 +14,7 @@
   import { askConfirm } from "#lib/confirm.svelte.js";
   import { PpmClient, type DayPlan, type DayPlanSlot, type MyTask } from "#lib/api/ppm.js";
   import { todayIn } from "#lib/timesheet-view.js";
+  import { rebasedForm } from "#lib/rebase.js";
   import {
     SLOTS_MAX,
     SLOT_PROBLEM_KEY,
@@ -96,11 +97,12 @@
       return;
     }
     problem = null;
+    const sent = { ...form };
     busy = true;
     try {
       await ppm.planSlot(r.body);
       notice = t("p.planner.planned", { title: taskTitle(r.body.task_pid), time: slotTime(r.body) });
-      form = { taskPid: form.taskPid, start: "", end: "" };
+      form = rebasedForm(sent, form, { taskPid: form.taskPid, start: "", end: "" });
     } catch (err) {
       problem = why("plan", err, "p.planner.could_not_plan");
     } finally {

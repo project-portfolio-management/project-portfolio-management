@@ -15,6 +15,7 @@
   import { onMount } from "svelte";
   import { ApiError } from "#lib/api/client.js";
   import { CapabilityClient } from "#lib/api/capabilities.js";
+  import { rebasedForm } from "#lib/rebase.js";
   import {
     PpmClient,
     type MyInbox,
@@ -226,11 +227,12 @@
       actionError = t(PROBLEM_KEY[problem]);
       return;
     }
+    const sent = { ...form };
     saving = true;
     try {
       const added = await ppm.addNotificationSink(sinkBody(form));
       // The destination is a secret: it leaves the page once the service has it.
-      form = emptySinkForm();
+      form = rebasedForm(sent, form, emptySinkForm());
       notice = t("p.notifications.sink_added", { destination: added.destination });
       await loadSinks();
     } catch (err) {

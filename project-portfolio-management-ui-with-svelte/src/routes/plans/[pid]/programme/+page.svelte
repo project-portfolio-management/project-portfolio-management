@@ -193,12 +193,13 @@
       bufferError = t(r.problem, { max: BUFFER_DAYS_MAX });
       return;
     }
+    const sent = { bufferDays, bufferNote };
     busy = true;
     try {
       const done = await ppm.declareProjectBuffer(pid, r.body);
       bufferNotice = tn("p.programme.buffer_declared", done.buffer_days, { days: done.buffer_days });
-      bufferDays = "";
-      bufferNote = "";
+      bufferDays = rebased(sent.bufferDays, bufferDays, "");
+      bufferNote = rebased(sent.bufferNote, bufferNote, "");
       await loadBuffer();
     } catch (err) {
       const k = bufferRefusalKey(bufferHow, err);

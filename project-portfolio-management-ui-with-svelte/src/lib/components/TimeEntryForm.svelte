@@ -22,6 +22,7 @@
   import { keepPlan, PlanRepository, type PlanList } from "#lib/api/plans.js";
   import PlanListNote from "#lib/components/PlanListNote.svelte";
   import { durationText } from "#lib/timesheet-view.js";
+  import { rebasedForm } from "#lib/rebase.js";
   import {
     CATEGORIES,
     CATEGORY_KEY,
@@ -143,13 +144,14 @@
       day: formatDate(r.body.spent_on),
       plan: planName(r.planPid),
     };
+    const sent = { ...form };
     if (!(await askConfirm(t("p.timeentry.confirm", words)))) return;
     busy = true;
     try {
       await ppm.recordTime(r.planPid, r.body);
       notice = t("p.timeentry.recorded", words);
       const day = r.body.spent_on;
-      form = { ...emptyEntryForm(day), planPid: form.planPid, taskPid: form.taskPid, category: form.category, billable: form.billable };
+      form = rebasedForm(sent, form, { ...emptyEntryForm(day), planPid: form.planPid, taskPid: form.taskPid, category: form.category, billable: form.billable });
       onrecorded(day);
       await readEntries(r.planPid);
     } catch (err) {

@@ -3861,12 +3861,23 @@ A page shows, and acts on, what the reader is looking at.
 - **What is sent is what the form held when it was sent.** Where a page asks the service something first (the deployment's day on
   `/exceptions` and `/deescalation`, whether a person has room on `/resources`), the form stays usable in the wait. The request, the question and the
   sentence afterwards use what was in the form at the start. Cancelling a decision during the wait sends nothing.
-  - These forms, and the programme status on `/plans/[pid]/programme`, then empty only the boxes that still hold what was sent.
+  - **Every form then empties only the boxes that still hold what was sent** (`rebased` and `rebasedForm` in `src/lib/rebase.ts`). What was typed
+    in another box, or typed over what was sent, stays and is not sent. A box that keeps its value for the next entry, such as a currency, keeps it.
+  - A form that also changes a stored record (an issue, a change request, an issue workflow, an organization's names) closes after the save only
+    when nothing was typed meanwhile. Otherwise it stays on that record, so the rest is not saved as a new one.
+  - A change of many tasks on the board and a task made a hammock empty their form only when the service did it. An edit staged on
+    `/plans/[pid]/what-if` while others are being committed stays staged.
+  - What was chosen is still dropped where it was about something gone: other files, another meeting, a new proposal, new conflicts. The
+    list, with a reason for each, is in the test.
+  - **Not done:** an editor inside a list (a goal, a category, a component, an announcement and others) still closes after its save, with what was
+    typed while that save was on its way.
 - **A refusal about one change request** never closes the steps of another.
 - **A dropped connection has a sentence** on `/plans/merge`, like any other failure.
 
-Tests: `tests/e2e/{reviews,me-timesheet,documents,onboarding,plan-change-requests,smoke,jobs,threshold-exceptions,deescalation,board-resources,plan-programme}.spec.ts` (`holdFirst` in
-`fixtures.ts` holds an answer back), `tests/unit/document-view.test.ts`.
+Tests: `tests/e2e/{reviews,me-timesheet,documents,onboarding,plan-change-requests,smoke,jobs,threshold-exceptions,deescalation,board-resources,plan-programme,plan-issues,plan-status,organizations}.spec.ts` (`holdFirst` in
+`fixtures.ts` holds an answer back), `tests/unit/document-view.test.ts`. `tests/unit/emptied-forms.test.ts` reads every component's syntax tree and
+refuses a box set to something empty once an answer is there. **What it does not see:** a box with no `bind:`, a value emptied in
+another component, and an editor that is closed.
 
 ## Every load drops a late answer (AU-140, AU-181)
 

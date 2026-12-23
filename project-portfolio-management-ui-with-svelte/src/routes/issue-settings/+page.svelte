@@ -17,7 +17,7 @@
     type WorkflowSummary,
   } from "#lib/api/ppm.js";
   import { typeLabel } from "#lib/issue-view.js";
-  import { rebasedForm } from "#lib/rebase.js";
+  import { rebased, rebasedForm } from "#lib/rebase.js";
   import {
     ISSUE_PERMISSIONS,
     labelsText,
@@ -116,14 +116,16 @@
 
   function addType(e: SubmitEvent) {
     e.preventDefault();
+    const sent = { typeKey, typeName };
     void act(async () => {
       await ppm.addIssueType({ key: typeKey.trim(), label: typeName.trim(), position: types.length });
-      typeKey = "";
-      typeName = "";
+      typeKey = rebased(sent.typeKey, typeKey, "");
+      typeName = rebased(sent.typeName, typeName, "");
     });
   }
   function addRole(e: SubmitEvent) {
     e.preventDefault();
+    const sent = { roleKey, roleName, roleDescription, rolePermissions };
     void act(async () => {
       await ppm.addOrganizationRole({
         key: roleKey.trim(),
@@ -132,10 +134,10 @@
         permissions: rolePermissions,
         position: roles.length,
       });
-      rolePermissions = [];
-      roleKey = "";
-      roleName = "";
-      roleDescription = "";
+      rolePermissions = rebased(sent.rolePermissions, rolePermissions, []);
+      roleKey = rebased(sent.roleKey, roleKey, "");
+      roleName = rebased(sent.roleName, roleName, "");
+      roleDescription = rebased(sent.roleDescription, roleDescription, "");
     });
   }
   function saveType(x: IssueType) {

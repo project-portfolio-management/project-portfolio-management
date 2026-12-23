@@ -57,6 +57,7 @@
   import { dimensionLabel } from "#lib/tolerance-view.js";
   import { formatInteger } from "#lib/locale-format.js";
   import { numberIn, type NumberBox } from "#lib/number-box.js";
+  import { rebased } from "#lib/rebase.js";
 
   /** The records read for an opened escalation: `null` is "none yet"; `failed` when a read did not work. */
   interface Records {
@@ -164,11 +165,17 @@
     if (to.trim()) body.escalated_to = to.trim();
     if (owner.trim()) body.owner_ref = owner.trim();
     if (respondBy) body.respond_by = respondBy;
+    const sent = { title, description, to, owner, respondBy, riskPid, level };
     try {
       await ppm.raiseEscalation(pid, body);
       notice = t("p.escalations.raised", { title: title.trim() });
-      title = description = to = owner = respondBy = riskPid = "";
-      level = null;
+      title = rebased(sent.title, title, "");
+      description = rebased(sent.description, description, "");
+      to = rebased(sent.to, to, "");
+      owner = rebased(sent.owner, owner, "");
+      respondBy = rebased(sent.respondBy, respondBy, "");
+      riskPid = rebased(sent.riskPid, riskPid, "");
+      level = rebased(sent.level, level, null);
       await load();
     } catch (err) {
       notice = message(err);
@@ -252,9 +259,10 @@
   async function acknowledge(e: Escalation, ev: SubmitEvent) {
     ev.preventDefault();
     refusal = "";
+    const sent = ackNote[e.pid] ?? "";
     try {
-      await ppm.acknowledgeEscalation(pid, e.pid, acknowledgeBody(ackNote[e.pid] ?? ""));
-      ackNote = { ...ackNote, [e.pid]: "" };
+      await ppm.acknowledgeEscalation(pid, e.pid, acknowledgeBody(sent));
+      ackNote = { ...ackNote, [e.pid]: rebased(sent, ackNote[e.pid] ?? "", "") };
       notice = t("p.escalations.ack_done");
       await refresh(e.pid);
     } catch (err) {
@@ -281,7 +289,7 @@
     if (!(await askConfirm(t("p.escalations.confirm_resolve", { title: e.title })))) return;
     try {
       await ppm.resolveEscalation(pid, e.pid, resolveBody(chosen, written));
-      response = { ...response, [e.pid]: "" };
+      response = { ...response, [e.pid]: rebased(written, response[e.pid] ?? "", "") };
       notice = t("p.escalations.resolution_done");
       await refresh(e.pid);
     } catch (err) {

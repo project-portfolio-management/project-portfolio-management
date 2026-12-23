@@ -16,6 +16,7 @@
   import { PlanRepository } from "#lib/api/plans.js";
   import TimesheetGrid from "#lib/components/TimesheetGrid.svelte";
   import TimeEntryForm from "#lib/components/TimeEntryForm.svelte";
+  import { rebased } from "#lib/rebase.js";
   import {
     isoWeekOf,
     STATUS_KEY,
@@ -195,6 +196,7 @@
       );
       return;
     }
+    const sent = { comment };
     saving = true;
     try {
       await ppm.decideTimesheet(decideBody(about, shown, decision, comment));
@@ -202,7 +204,7 @@
         person: about,
         week: shown,
       });
-      if (person === about && week === shown) comment = "";
+      if (person === about && week === shown) comment = rebased(sent.comment, comment, "");
     } catch (err) {
       actionError = why(err, "decide", "p.timesheet.could_not_decide");
     } finally {

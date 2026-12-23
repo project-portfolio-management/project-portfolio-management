@@ -9,6 +9,7 @@
   import { t } from "#lib/i18n.svelte.js";
   import { PpmClient } from "#lib/api/ppm.js";
   import { adoptionBody, adoptionRefusalKey, emptyAdoptionForm, type AdoptionForm } from "#lib/okr-reads-view.js";
+  import { rebasedForm } from "#lib/rebase.js";
 
   let { pid, onsaved }: { pid: string; onsaved: () => void } = $props();
 
@@ -27,11 +28,12 @@
       return;
     }
     problem = null;
+    const sent = { ...form };
     busy = true;
     try {
       await ppm.recordAdoption(pid, r.body);
       notice = t("p.adoption.saved");
-      form = { ...emptyAdoptionForm(), windowDays: form.windowDays, definition: form.definition };
+      form = rebasedForm(sent, form, { ...emptyAdoptionForm(), windowDays: form.windowDays, definition: form.definition });
       onsaved();
     } catch (err) {
       const key = adoptionRefusalKey(err);

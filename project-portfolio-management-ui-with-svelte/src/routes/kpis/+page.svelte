@@ -13,6 +13,7 @@
   import { PpmClient, type KpiList, type KpiStatus, type KpiDirection, type KpiCadence } from "#lib/api/ppm.js";
   import KpiCard from "#lib/components/KpiCard.svelte";
   import { STATUS_SYMBOL, summaryParts } from "#lib/kpi-view.js";
+  import { rebased } from "#lib/rebase.js";
 
   const ppm = PpmClient.withFetch();
   let list = $state<KpiList | null>(null);
@@ -44,6 +45,7 @@
   let planPid = $state("");
   async function addKpi(e: SubmitEvent) {
     e.preventDefault();
+    const sent = { name, target, red };
     try {
       await ppm.createKpi({
         name,
@@ -54,9 +56,9 @@
         cadence: cadence || null,
         plan_pid: planPid.trim() || null,
       });
-      name = "";
-      target = "";
-      red = "";
+      name = rebased(sent.name, name, "");
+      target = rebased(sent.target, target, "");
+      red = rebased(sent.red, red, "");
       await refresh();
     } catch (err) {
       error = errorText(err, "p.kpis.could_not_define_the_kpi");

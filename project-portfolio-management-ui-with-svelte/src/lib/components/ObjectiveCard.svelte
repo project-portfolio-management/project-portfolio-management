@@ -77,6 +77,7 @@
   let currency = $state("");
   const addKeyResult = (e: SubmitEvent) => {
     e.preventDefault();
+    const sent = { krTitle, target, tolerance };
     void run(async () => {
       await ppm.createKeyResult(o.pid, {
         title: krTitle,
@@ -88,9 +89,9 @@
         unit: unit.trim() || null,
         currency: metric === "currency" ? currency.trim() || null : null,
       });
-      krTitle = "";
-      target = null;
-      tolerance = null;
+      krTitle = rebased(sent.krTitle, krTitle, "");
+      target = rebased(sent.target, target, null);
+      tolerance = rebased(sent.tolerance, tolerance, null);
     });
   };
 
@@ -100,15 +101,16 @@
   let checkNote = $state<Record<string, string>>({});
   const checkIn = (pid: string) => (e: SubmitEvent) => {
     e.preventDefault();
+    const sent = { value: checkValue[pid] ?? null, confidence: checkConfidence[pid] ?? null, note: checkNote[pid] ?? "" };
     void run(async () => {
       await ppm.checkIn(pid, {
         value: Number(checkValue[pid]),
         confidence: numberIn(checkConfidence[pid]),
         note: checkNote[pid]?.trim() || null,
       });
-      checkValue[pid] = null;
-      checkConfidence[pid] = null;
-      checkNote[pid] = "";
+      checkValue[pid] = rebased(sent.value, checkValue[pid] ?? null, null);
+      checkConfidence[pid] = rebased(sent.confidence, checkConfidence[pid] ?? null, null);
+      checkNote[pid] = rebased(sent.note, checkNote[pid] ?? "", "");
     });
   };
   // Each key result's check-ins, read on opening (NC-1 slice 12 part j, `GET /api/key-results/{pid}/check-ins`).

@@ -16,6 +16,7 @@
   import type { Snippet } from "svelte";
   import { ApiError } from "#lib/api/client.js";
   import { criteriaProblem, parseCriteria, sameCriteria, signatureRows, type SignatureRow } from "#lib/cutover-view.js";
+  import { rebased } from "#lib/rebase.js";
 
   const ppm = PpmClient.withFetch();
   const pid = $derived(page.params.pid ?? "");
@@ -99,8 +100,9 @@
       draftProblem = problemText(problem);
       return;
     }
+    const sent = { title, criteriaText };
     await run(() => ppm.createCutoverDecision(pid, title.trim(), criteria));
-    if (!error) { title = ""; criteriaText = ""; }
+    if (!error) { title = rebased(sent.title, title, ""); criteriaText = rebased(sent.criteriaText, criteriaText, ""); }
   };
   const status = (s: string) => tDynamic(`p.cutover.status_${s}`);
   const outcomeWord = (o: string) => tDynamic(`p.cutover.outcome_${o}`);

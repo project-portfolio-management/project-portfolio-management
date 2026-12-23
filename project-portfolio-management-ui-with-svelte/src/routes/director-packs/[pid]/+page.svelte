@@ -20,6 +20,7 @@
   import { goto } from "$app/navigation";
   import { errorText } from "#lib/error-text.js";
   import { NOTE_MIN, noteProblem, packActions, refusalKey, type PackAction } from "#lib/pack-actions.js";
+  import { rebased } from "#lib/rebase.js";
 
   const ppm = PpmClient.withFetch();
   const loaded = resource(() => ppm.directorPack(page.params.pid ?? ""), "p.director_pack.could_not_load_one");
@@ -58,6 +59,7 @@
         return;
       }
     }
+    const sent = { note };
     busy = true;
     try {
       if (action === "review") {
@@ -68,7 +70,7 @@
         notice = t("p.director_pack.issued_done");
       } else {
         const next = await ppm.reissueDirectorPack(pid, note.trim());
-        note = "";
+        note = rebased(sent.note, note, "");
         await goto(localeHref(`/director-packs/${next.pid}`));
         return;
       }

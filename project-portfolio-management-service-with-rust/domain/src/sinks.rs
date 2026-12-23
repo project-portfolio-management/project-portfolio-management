@@ -69,9 +69,7 @@ pub fn ip_is_public(ip: IpAddr) -> bool {
         }
         IpAddr::V6(v6) => {
             let seg = v6.segments();
-            !(v6.is_loopback()
-                || v6.is_unspecified()
-                || v6.is_multicast()
+            !(v6.is_multicast()
                 || (seg[0] & 0xfe00) == 0xfc00 // fc00::/7 unique local
                 || (seg[0] & 0xffc0) == 0xfe80 // fe80::/10 link local
                 || (seg[0] & 0xffc0) == 0xfec0 // fec0::/10 deprecated site-local
@@ -84,7 +82,7 @@ pub fn ip_is_public(ip: IpAddr) -> bool {
                     && seg[4] == 0
                     && seg[5] == 0) // 64:ff9b::/96 NAT64 well-known prefix
                 || (seg[0] == 0x0064 && seg[1] == 0xff9b && seg[2] == 0x0001) // 64:ff9b:1::/48 NAT64 local-use
-                || seg[..6] == [0; 6] // ::/96 IPv4-compatible, deprecated: an IPv4 address in the last 32 bits
+                || seg[..6] == [0; 6] // ::/96, with loopback (::1) and the unspecified address (::); IPv4-compatible, deprecated: an IPv4 address in the last 32 bits
                 || (seg[..4] == [0; 4] && seg[4] == 0xffff && seg[5] == 0) // ::ffff:0:0:0/96 IPv4-translated
                 || seg[0] == 0x2002 // 2002::/16 6to4: an IPv4 address in the next 32 bits
                 || (seg[0] == 0x2001 && seg[1] == 0) // 2001::/32 Teredo: IPv4 addresses of a server and a client

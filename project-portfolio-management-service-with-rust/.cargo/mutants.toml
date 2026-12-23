@@ -34,6 +34,8 @@ exclude_re = [
     # Likewise: the register is not enforced when the variable is unset, so "never enforced" passes every domain test;
     # `settings_env` sets it and catches this one.
     'register_completeness\.rs:.*replace enforced -> bool with false$',
+    # Likewise the default approver of a deployment's move: `None` is the unset answer; `settings_env` sets the variable.
+    'deployment_moves\.rs:.*replace default_approver -> Option<String> with None$',
     # Likewise the WIP limit: "no limit, not set" is the unset answer; `settings_env` sets the variable.
     'start_control\.rs:.*replace limit -> \(Option<usize>, bool\) with \(None, false\)$',
     # The deployment's "today" zone is shared state whose default is UTC, so a unit test cannot set it without

@@ -460,8 +460,8 @@ mod tests {
     #[test]
     fn fte_is_written_with_two_decimals_truncated() {
         assert_eq!(
-            [fte(1250), fte(999), fte(5), fte(-1250)],
-            ["1.25", "0.99", "0.00", "-1.25"]
+            [fte(1250), fte(999), fte(5), fte(0), fte(-1250)],
+            ["1.25", "0.99", "0.00", "0.00", "-1.25"]
         );
     }
 

@@ -9,6 +9,12 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Changed — five mutants of the weekly run are caught (OA-7) (2026-12-23)
+
+- Tests at the boundary: a trade-off of exactly 10 characters, and 0 FTE. No behaviour changed.
+- Two conditions that could never matter are gone: the upper bound of a percentile's index, and the separate checks of `::1` and `::`, which `::/96` refuses.
+- `.cargo/mutants.toml` excludes the unset default approver, which `settings_env` tests. Not done: the payback mutant waits for AU-108.
+
 ### Changed — a census finds a day that is taken as a day in UTC (AU-178) (2026-12-23)
 
 - The census of time zones refused the date of an instant (`.date_naive()`), but not the other way round: a day in the deployment's zone made an instant with `and_utc()`. It now finds that too, in the service and in the

@@ -18,6 +18,9 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 23 December
 
+- **The weekly mutation run was read (OA-7).** Six mutants were missed, in five of its eight shards; five are closed by two tests, two simplified lines and one listed exclusion that another
+  test covers. The sixth waits for a decision (AU-108), so the job stays red. No behaviour changed. Shard 7 lost its runner and was run on a laptop: none of its 813 was
+  missed; ten that ran out of time on the busy machine were run again with a longer limit, and caught.
 - **A notification is claimed just before it is sent (AU-133).** A stopped send uses one attempt, and a success is always recorded. Not done: two senders at the same moment can
   still both send in rare cases. Not verified: a real mail server.
 - **Scheduled work is marked done when it is done (AU-138).** Status reminders, scheduled packs, the weekly digest and scheduled actions are tried up to five times; a pack
@@ -42,7 +45,7 @@ It is pre-1.0; the first release cut from the root release workflow is
   Not done: the evidence pack's CSV still has codes. New texts are machine-written, and nothing was run against a real service.
 - **A form empties only what was sent (AU-180).** On every page; an answer belongs to the opening of the form it was sent from, and the next save waits for the reload. Not done: a
   record opened from its old row when the reload fails, and a document draft whose own read overlaps its save.
-- **Dependabot raises the shared packages together (AU-154).** Not yet seen working on GitHub; the owner's part, the dependency graph, is open.
+- **Dependabot raises the shared packages together (AU-154).** Seen working on GitHub the same day; the owner's part, the dependency graph, is open.
 - **The boards have the states of the plan's workflow as their columns (AU-189).** Not five fixed ones; limits and moves follow the same states, and on `/kanban` a card
   moves only to a state of its own plan. Not done: limits are not shown on `/kanban`.
 - **Welsh page text is downloaded only by those who read it (AU-144).** The file every page needs went from 1,476 kB to 915 kB (386 to 238 kB compressed). A language that

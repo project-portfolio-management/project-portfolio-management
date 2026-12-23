@@ -236,7 +236,8 @@ pub fn percentile(values: &[i64], percentile_basis_points: i64) -> Option<i64> {
         .checked_mul(count)?
         .checked_add(BASIS_POINTS - 1)?
         / BASIS_POINTS;
-    let index = usize::try_from((rank - 1).clamp(0, count - 1)).ok()?;
+    // `rank` is `count` at most, as the percentile is 100% at most.
+    let index = usize::try_from((rank - 1).max(0)).ok()?;
     sorted.get(index).copied()
 }
 

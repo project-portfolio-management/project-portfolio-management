@@ -4700,7 +4700,9 @@ AU-2 and AU-28 concern authorization. The repository is public: handle their det
   verdict is `too_slow`. A later inflow does not help either, because the total is then at or above zero, not below
   it. One mutant (`before < 0` to `<=`) is left open on purpose: a test such as
   `[(0, -100), (0, 100), (1, 10)]` would kill it, but only by pinning the behaviour this item questions. The spec says payback is "in whole periods and basis
-  points of the next" and does not say how to count a recovery in that period: zero periods, or nothing.
+  points of the next" and does not say how to count a recovery in that period: zero periods, or nothing. Seen again 2026-12-23: a second outlay that
+  earlier income already covers (`[(0, -100), (1, 200), (2, -50), (3, 10)]`) is `None` too, and two inflows in one period give a fraction that depends on
+  their order in the list; the decision should cover both. Until then the weekly mutation job is red for this one mutant.
   Found 2026-12-12 by the mutation work of shard 15/16; behaviour unchanged.
 - [ ] **AU-109 (S, service; needs the maintainers) — Decide whether the ROI's measured share counts points or
   value.** `value::roi`'s `measured_share_basis_points` is the share of value points that are `measured`. The spec
@@ -5416,7 +5418,7 @@ Order and reasons: [`plan.md`](plan.md) §100. A fix is one commit with its spec
 
 - [x] **AU-153 (S) — The public-identifier scan skips file names that are not ASCII** **Fixed 2026-12-23.** (2,500 of 6,936 files). **Acceptance:** every tracked file is read or
   named as skipped; the self-test plants a file with such a name and runs in CI. RE-30 is not fully done until then.
-- [ ] **AU-154 (S, part owner) — Pull requests always show red.** **The lock files and the Dependabot groups done 2026-12-23;** open: the owner's part, and the groups have not been seen working on GitHub. **Acceptance:** the owner turns on the dependency graph, or the job goes; Svelte is
+- [ ] **AU-154 (S, part owner) — Pull requests always show red.** **The lock files and the Dependabot groups done 2026-12-23;** open: the owner's part, the groups were seen working the same day (pull request 81 raises Svelte in both packages). **Acceptance:** the owner turns on the dependency graph, or the job goes; Svelte is
   raised in both packages together; every cargo test job refuses a lock file that does not fit.
 - [x] **AU-155 (M) — Gates with gaps.** **Fixed 2026-12-23; the release part is not yet run.** **Acceptance:** the mutation check compares with the last commit that passed; a release needs a push run on
   `main` and waits for the bill of materials; the unused-dependency and link checks read what they say; the tests of the local CI scripts run in CI.

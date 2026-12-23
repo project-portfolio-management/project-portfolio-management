@@ -325,6 +325,11 @@ mod tests {
             needs_named_tradeoff(true, Some("  short   ")),
             "fewer than 10 characters once trimmed"
         );
+        assert!(needs_named_tradeoff(true, Some(" 123456789 ")));
+        assert!(
+            !needs_named_tradeoff(true, Some(" 1234567890 ")),
+            "ten are enough"
+        );
         assert!(!needs_named_tradeoff(
             true,
             Some("Displaces the records migration")

@@ -9,6 +9,13 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Fixed — the forecast page names the actual cost in each other currency (AU-178, 2026-12-23)
+
+- The service sends `null` for `excluded_other_currency_minor` when actual cost is in more than one other currency, and lists each in
+  `excluded_other_currencies`. The type said a number, and lacked the list. Both are right now.
+- `/plans/[pid]/costs` said that cost in another currency is not added in. It now gives the amount in each of them too.
+- Not done: no new sentence was written, so nothing new is translated. The amounts are not shown on `/financials`, whose answer does not have them.
+
 ### Fixed — the test of where the service cuts a list reads the limits by name (AU-132, 2026-12-23)
 
 - The service now names the limits of ideas, bulk jobs, held rows and approvals (`IDEAS_LISTED` and so on). `tests/unit/list-stops.test.ts` looked for the old

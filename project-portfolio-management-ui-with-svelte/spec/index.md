@@ -3010,7 +3010,8 @@ by action and status (the incomplete register by its machine `code`); the servic
 - **`/plans/[pid]/costs`.** *Forecast at completion* (`GET /api/plans/{pid}/financials/forecast`): actual cost so far,
   the estimate to complete and where it came from (the latest total project control figure, or what the baseline
   still plans), the estimate at completion, the baseline version used, and that actual cost in another currency is not
-  added in; with no currency to forecast in, that is said instead. *Budget baselines* (`GET`/`POST
+  added in, with the amount in each such currency (`excluded_other_currencies`; the single figure `excluded_other_currency_minor` is null when
+  there is more than one, and is not read; AU-178); with no currency to forecast in, that is said instead. *Budget baselines* (`GET`/`POST
   /api/plans/{pid}/budget-baselines`): every version newest first with its currency, approval date, reason and periods;
   a new version starts from the latest one's currency and periods (the inputs disabled until the list has loaded).
   Said first: a baseline is frozen once approved and never edited, a re-baseline is a new version, every version after

@@ -361,8 +361,8 @@
           <dt>{t("p.forecast.c_eac")}</dt><dd>{f.estimate_at_completion_minor === null ? t("p.forecast.not_known") : money(f.estimate_at_completion_minor, f.currency)}</dd>
         </dl>
         <p class="small">{f.baseline_version === null ? t("p.forecast.no_baseline_used") : t("p.forecast.baseline_used", { version: f.baseline_version })} · {t("p.forecast.as_of", { date: formatDate(forecast.as_of) })}</p>
-        {#if f.excluded_other_currency_minor !== 0}
-          <p class="small">{t("p.forecast.other_currency", { currency: f.currency })}</p>
+        {#if f.excluded_other_currencies.length > 0}
+          <p class="small">{t("p.forecast.other_currency", { currency: f.currency })} {f.excluded_other_currencies.map((c) => money(c.minor, c.currency)).join(" · ")}</p>
         {/if}
       {/if}
     {/if}

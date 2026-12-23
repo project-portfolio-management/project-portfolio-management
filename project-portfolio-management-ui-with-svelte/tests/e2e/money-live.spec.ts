@@ -29,8 +29,10 @@ async function stubCosts(
   opts: {
     refuse?: { path: RegExp; status: number; code?: string };
     baselines?: unknown[];
+    others?: { currency: string; minor: number }[];
   } = {},
 ) {
+  const others = opts.others ?? [{ currency: "EUR", minor: 700 }];
   const sent: Array<{ path: string; body: unknown }> = [];
   const baselines = [...(opts.baselines ?? [V1])];
   const lines = [
@@ -97,7 +99,9 @@ async function stubCosts(
         forecast: {
           currency: "GBP",
           actual_minor: 50000,
-          excluded_other_currency_minor: 700,
+          excluded_other_currency_minor:
+            others.length > 1 ? null : (others[0]?.minor ?? 0),
+          excluded_other_currencies: others,
           estimate_to_complete_minor: 150000,
           etc_source: "baseline_remaining",
           estimate_at_completion_minor: 200000,
@@ -184,9 +188,37 @@ test("the forecast at completion is read live in the catalogue's words", async (
   await expect(f).toContainText("Estimate at completion£2,000.00");
   await expect(f).toContainText("Uses budget baseline version 1.");
   await expect(f).toContainText(
-    "Actual cost recorded in a currency other than GBP is not added in.",
+    "Actual cost recorded in a currency other than GBP is not added in. €7.00",
   );
   await expect(page.getByText("service text")).toHaveCount(0);
+});
+
+test("the forecast names the cost in each other currency, also when they have no sum", async ({
+  page,
+}) => {
+  await stubCosts(page, {
+    others: [
+      { currency: "JPY", minor: 700 },
+      { currency: "USD", minor: 6000 },
+    ],
+  });
+  await page.goto(`/en-001/plans/${PID}/costs`);
+  await settle(page);
+  const f = page.getByRole("region", { name: "Forecast at completion" });
+  await expect(f).toContainText(
+    /Actual cost recorded in a currency other than GBP is not added in\. \S*¥700 · \S*\$60\.00/,
+  );
+});
+
+test("a forecast with no cost in another currency says nothing of it", async ({
+  page,
+}) => {
+  await stubCosts(page, { others: [] });
+  await page.goto(`/en-001/plans/${PID}/costs`);
+  await settle(page);
+  const f = page.getByRole("region", { name: "Forecast at completion" });
+  await expect(f).toContainText("Actual cost so far£500.00");
+  await expect(f).not.toContainText("is not added in");
 });
 
 test("a new baseline: its rules said first, the same as the latest not sent, a question, then the body", async ({

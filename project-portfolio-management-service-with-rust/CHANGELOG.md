@@ -113,7 +113,7 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 - `POST /api/plans/merge` leaves out the links between the two plans. The survivor kept one to itself and one to the deleted plan.
 - `GET …/joint-risk` failed at a delay cost that the route accepts, with many iterations and a long delay. It answers now; a cost that cannot be held is `422`.
 - Not done: links that other plans have to the merged plan stay. Links that an earlier merge left are not removed. The Jira, Asana and Microsoft Project imports still judge depth by the file alone. A budget near the
-  largest number can still stop the cost simulations. The web interface shows its general text for `wrong_way`, and that other currencies are left out, not which.
+  largest number can still stop the cost simulations. The web interface shows its general text for `wrong_way`.
 
 ### Changed — a return with no value in money has no realized total (AU-170, continued) (2026-12-23)
 

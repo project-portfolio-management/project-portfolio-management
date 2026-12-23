@@ -4702,8 +4702,11 @@ export interface Forecast {
   /** `null` only when neither a baseline nor a total project control observation names a currency. */
   currency: string | null;
   actual_minor: number;
-  /** Actual cost recorded in another currency than the forecast's: disclosed, never added in. */
-  excluded_other_currency_minor: number;
+  /** Actual cost recorded in another currency than the forecast's: disclosed, never added in. `null` when it is in more
+   * than one currency, as such amounts have no sum; `excluded_other_currencies` lists them. */
+  excluded_other_currency_minor: number | null;
+  /** The actual cost in each other currency, by currency code; one with nothing spent is not listed. */
+  excluded_other_currencies: { currency: string; minor: number }[];
   estimate_to_complete_minor: number | null;
   etc_source: EtcSource | null;
   estimate_at_completion_minor: number | null;

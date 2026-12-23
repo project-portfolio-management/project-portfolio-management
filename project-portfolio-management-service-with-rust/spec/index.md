@@ -629,7 +629,11 @@ A re-import updates the tasks it made before. A date, duration, constraint or de
 not imported (not understood, out of range, as-late-as-possible, a constraint type without the date it needs, or a
 hard constraint the caller may not set) leaves the stored value, and is reported; one the file does not give is
 cleared as before (a tracker's start date excepted, which is kept). A task's parent always follows the file's outline
-(AU-78).
+(AU-78). **Elapsed time in an MS Project file is not working time (AU-151).** The `DurationFormat` codes 4, 6, 8, 10, 12, 20
+and, for estimates, 36, 38, 40, 42, 44 and 52 are elapsed, by Microsoft's schema. Such a duration, in days of 24 hours rounded up, becomes the
+working days from the task's start in the file's calendar (at least one; with no start, the same share of a week rounded up),
+and an elapsed lag becomes the same share of a week. Each is listed in `unmapped`, and so is a calendar exception
+longer than 367 days, of which only the first 367 are read. Tests: `domain/src/mspdi.rs`.
 
 The five uniform endpoints on the plans collection
 ([`agents/share/bulk-import-export.md`](../../spec/bulk-import-export.md) §4):

@@ -223,6 +223,14 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 - Free float is now a slip of the start, as total float is. A chain of critical tasks runs across the assignee's days off.
 - A baseline taken before shows the new dates as a change. Not verified: the time a simulation takes on a large plan with many own calendars.
 
+### Fixed — elapsed time in a Microsoft Project file is not read as working time (AU-151) (2026-12-23)
+
+- Three elapsed days (72 hours) became nine business days, and the report did not say so. The import now reads `DurationFormat` by Microsoft's table and takes the working
+  days the duration covers in the file's calendar. An elapsed lag becomes the same share of a week. Both are listed in the report, in English as the others are.
+- A calendar exception longer than 367 days is still cut there, and is now listed.
+- **Changed:** a file imported before gives other durations when it is imported again. Tasks already imported keep theirs until then.
+- Not verified: a file saved by Microsoft Project itself. Microsoft's page for `LagFormat` has no table of codes; the one for durations is used.
+
 ### Changed — the audit trail has indexes, and the auditor findings are counted in the database (AU-135) (2026-12-23)
 
 - Migration `20261223000135` adds `audit_logs_by_entity` and `audit_logs_by_action`. Writes wait while it builds them; `operations/upgrade-and-migration.md` says for how

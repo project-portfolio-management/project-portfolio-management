@@ -399,9 +399,69 @@ pub fn days_of(minutes: i64, minutes_per_day: i64) -> (i64, bool) {
     (days, minutes % per != 0)
 }
 
+/// Whether a `DurationFormat` or `LagFormat` code is for **elapsed** time, which counts every hour of every day and not
+/// working time: `em`, `eh`, `ed`, `ew`, `emo`, `e%` and the same marked as estimates, from Microsoft's Project XML Data
+/// Interchange schema. (Its page for `LagFormat` has no table; `DurationFormat`, `DurationUnits` and `LevelingDelayFormat`
+/// have the same one.)
+fn is_elapsed(format: Option<i64>) -> bool {
+    matches!(
+        format,
+        Some(4 | 6 | 8 | 10 | 12 | 20 | 36 | 38 | 40 | 42 | 44 | 52)
+    )
+}
+
+/// The business days that `minutes` of elapsed time cover, and the whole days they were counted as (24 hours each, rounded
+/// up): the working days of `calendar` from `start` on, or, with no start, the same share of a week, rounded up. At least one
+/// when there is any time at all, since zero means a milestone.
+fn elapsed_days(minutes: i64, calendar: &MsCalendar, start: Option<Date>) -> (i64, i64) {
+    let (days, _) = days_of(minutes, 24 * 60);
+    let week: Vec<bool> = calendar.weekdays.chars().map(|c| c == '1').collect();
+    let in_week =
+        |days: i64| i64::try_from(week.iter().filter(|w| **w).count()).map_or(0, |n| n * days);
+    let working = |day: Date| {
+        usize::try_from(day.weekday().num_days_from_monday())
+            .is_ok_and(|i| week.get(i) == Some(&true))
+    };
+    let whole = in_week(days / 7);
+    let end = start.and_then(|s| s.plus_days(days));
+    let business = if let (Some(start), Some(end)) = (start, end) {
+        let rest = (0..days % 7)
+            .filter_map(|i| start.plus_days(i))
+            .filter(|d| working(*d))
+            .count();
+        let off = calendar
+            .holidays
+            .iter()
+            .filter(|h| (start..end).contains(*h) && working(**h))
+            .count();
+        whole + i64::try_from(rest).unwrap_or(0) - i64::try_from(off).unwrap_or(0)
+    } else {
+        whole + days_of(in_week(days % 7), 7).0
+    };
+    (if days > 0 { business.max(1) } else { business }, days)
+}
+
 /// The project's own calendar as named by `CalendarUID`, falling back to the base calendar when that uid names none.
-fn calendar_of(root: roxmltree::Node<'_, '_>) -> Option<MsCalendar> {
-    calendar_with(root, int(root, "CalendarUID"), true)
+fn calendar_of(root: roxmltree::Node<'_, '_>, unmapped: &mut Vec<Unmapped>) -> Option<MsCalendar> {
+    calendar_with(root, int(root, "CalendarUID"), true, unmapped)
+}
+
+/// Add the days of a non-working period; one that is cut ([`MAX_EXCEPTION_DAYS`]) is reported, once however many read it.
+fn add_exception(holidays: &mut Vec<Date>, from: Date, to: Date, unmapped: &mut Vec<Unmapped>) {
+    let days = span(from, to);
+    if days.last().is_some_and(|last| *last < to) {
+        let cut = Unmapped {
+            what: "calendar",
+            uid: None,
+            reason: format!(
+                "the calendar exception from {from} to {to} is longer than {MAX_EXCEPTION_DAYS} days; only its first {MAX_EXCEPTION_DAYS} are non-working"
+            ),
+        };
+        if !unmapped.contains(&cut) {
+            unmapped.push(cut);
+        }
+    }
+    holidays.extend(days);
 }
 
 /// The calendar with `uid`; when `fall_back_to_base`, the base calendar if that uid names none.
@@ -409,6 +469,7 @@ fn calendar_with(
     root: roxmltree::Node<'_, '_>,
     uid: Option<i64>,
     fall_back_to_base: bool,
+    unmapped: &mut Vec<Unmapped>,
 ) -> Option<MsCalendar> {
     let cals = child(root, "Calendars")?;
     let cal = cals
@@ -445,7 +506,7 @@ fn calendar_with(
                 && let Some(tp) = child(d, "TimePeriod")
                 && let (Some(from), Some(to)) = (date(tp, "FromDate"), date(tp, "ToDate"))
             {
-                holidays.extend(span(from, to));
+                add_exception(&mut holidays, from, to, unmapped);
             }
         }
     }
@@ -458,7 +519,7 @@ fn calendar_with(
                 && let Some(tp) = child(e, "TimePeriod")
                 && let (Some(from), Some(to)) = (date(tp, "FromDate"), date(tp, "ToDate"))
             {
-                holidays.extend(span(from, to));
+                add_exception(&mut holidays, from, to, unmapped);
             }
         }
     }
@@ -486,7 +547,11 @@ fn per_hour_minor(rate: f64, format: Option<i64>, minutes_per_day: i64) -> Optio
 }
 
 /// Read each resource's name and positive rates, converting them to minor currency units per hour. A rate that cannot be converted is skipped with a note rather than guessed, and resources with uid 0 (the summary row) are ignored.
-fn resource_terms_of(root: roxmltree::Node<'_, '_>, minutes_per_day: i64) -> Vec<MsResource> {
+fn resource_terms_of(
+    root: roxmltree::Node<'_, '_>,
+    minutes_per_day: i64,
+    unmapped: &mut Vec<Unmapped>,
+) -> Vec<MsResource> {
     let Some(rs) = child(root, "Resources") else {
         return Vec::new();
     };
@@ -520,19 +585,22 @@ fn resource_terms_of(root: roxmltree::Node<'_, '_>, minutes_per_day: i64) -> Vec
                 #[expect(clippy::cast_possible_truncation)]
                 cost_per_use_minor: cost_per_use.map(|c| c as i64),
                 calendar: int(r, "CalendarUID")
-                    .and_then(|u| calendar_with(root, Some(u), false)),
+                    .and_then(|u| calendar_with(root, Some(u), false, unmapped)),
                 rate_notes,
             })
         })
         .collect()
 }
 
-/// Inclusive list of days from `from` to `to`; empty when `to` precedes `from`, and capped at 367 days so one malformed range cannot allocate without bound.
+/// The most days read of one calendar exception.
+const MAX_EXCEPTION_DAYS: i64 = 367;
+
+/// Inclusive list of days from `from` to `to`; empty when `to` precedes `from`, and capped at [`MAX_EXCEPTION_DAYS`] so one malformed range cannot allocate without bound.
 fn span(from: Date, to: Date) -> Vec<Date> {
     if to < from {
         return Vec::new();
     }
-    let n = (to - from).num_days().min(366);
+    let n = (to - from).num_days().min(MAX_EXCEPTION_DAYS - 1);
     (0..=n).map_while(|i| from.plus_days(i)).collect()
 }
 
@@ -564,6 +632,12 @@ pub fn parse(xml: &str) -> Result<Parsed, ParseError> {
     }
     let minutes_per_day = int(root, "MinutesPerDay").filter(|m| *m > 0).unwrap_or(480);
     let mut unmapped = Vec::new();
+    let calendar = calendar_of(root, &mut unmapped);
+    // The calendar elapsed time is counted in: Monday to Friday when the file has none.
+    let counted_in = calendar.clone().unwrap_or_else(|| MsCalendar {
+        weekdays: "1111100".to_string(),
+        holidays: Vec::new(),
+    });
     let mut tasks = Vec::new();
     let mut links = Vec::new();
     let mut extended: Vec<MsExtended> = Vec::new();
@@ -605,6 +679,24 @@ pub fn parse(xml: &str) -> Result<Parsed, ParseError> {
             let milestone = text(t, "Milestone") == Some("1");
             let summary = text(t, "Summary") == Some("1");
             let duration_days = text(t, "Duration").and_then(duration_minutes).map(|m| {
+                if is_elapsed(int(t, "DurationFormat")) {
+                    let start = date(t, "Start");
+                    let (d, elapsed) = elapsed_days(m, &counted_in, start);
+                    if d != 0 && !milestone && !summary {
+                        let how = start.map_or_else(
+                            || "the same share of a week, as it has no start".to_string(),
+                            |s| format!("the working days of the file's calendar from {s}"),
+                        );
+                        unmapped.push(Unmapped {
+                            what: "duration",
+                            uid: Some(uid),
+                            reason: format!(
+                                "an elapsed duration of {elapsed} day(s) became {d} business day(s): {how}"
+                            ),
+                        });
+                    }
+                    return d;
+                }
                 let (d, rounded) = days_of(m, minutes_per_day);
                 if rounded {
                     unmapped.push(Unmapped {
@@ -667,7 +759,13 @@ pub fn parse(xml: &str) -> Result<Parsed, ParseError> {
                 };
                 // LinkLag is tenths of a minute.
                 let lag_minutes = int(l, "LinkLag").unwrap_or(0) / 10;
-                let (lag_days, rounded) = days_of(lag_minutes, minutes_per_day);
+                let elapsed = is_elapsed(int(l, "LagFormat"));
+                let (lag_days, rounded) = if elapsed {
+                    let (days, _) = elapsed_days(lag_minutes.abs(), &counted_in, None);
+                    (days * lag_minutes.signum(), false)
+                } else {
+                    days_of(lag_minutes, minutes_per_day)
+                };
                 if rounded {
                     unmapped.push(Unmapped {
                         what: "link",
@@ -675,13 +773,13 @@ pub fn parse(xml: &str) -> Result<Parsed, ParseError> {
                         reason: format!("a part-day lag was rounded to {lag_days} business day(s)"),
                     });
                 }
-                if int(l, "LagFormat")
-                    .is_some_and(|f| matches!(f, 8 | 10 | 12 | 14 | 16 | 18 | 20 | 22))
-                {
+                if elapsed && lag_days != 0 {
                     unmapped.push(Unmapped {
                         what: "link",
                         uid: Some(uid),
-                        reason: "an elapsed-time lag was treated as working time".to_string(),
+                        reason: format!(
+                            "an elapsed-time lag became {lag_days} business day(s), the same share of a week"
+                        ),
                     });
                 }
                 if cross {
@@ -778,7 +876,7 @@ pub fn parse(xml: &str) -> Result<Parsed, ParseError> {
             })
             .collect()
     });
-    let resource_terms = resource_terms_of(root, minutes_per_day);
+    let resource_terms = resource_terms_of(root, minutes_per_day, &mut unmapped);
     Ok(Parsed {
         cross_links,
         resource_terms,
@@ -794,7 +892,7 @@ pub fn parse(xml: &str) -> Result<Parsed, ParseError> {
         links,
         resources,
         assignments,
-        calendar: calendar_of(root),
+        calendar,
         unmapped,
     })
 }
@@ -1142,13 +1240,13 @@ mod tests {
             <Exception><DayWorking>0</DayWorking><TimePeriod><FromDate>bad</FromDate></TimePeriod></Exception>
           </Exceptions></Calendar></Calendars></Project>";
         let doc = roxmltree::Document::parse(xml).unwrap();
-        let calendar = calendar_of(doc.root_element()).unwrap();
+        let calendar = calendar_of(doc.root_element(), &mut Vec::new()).unwrap();
         assert_eq!(calendar.weekdays, "1111101");
         assert_eq!(
             calendar.holidays,
             vec![d(2026, 1, 2), d(2026, 1, 3), d(2026, 1, 4)]
         );
-        assert!(calendar_with(doc.root_element(), Some(99), false).is_none());
+        assert!(calendar_with(doc.root_element(), Some(99), false, &mut Vec::new()).is_none());
     }
 
     fn d(y: i32, m: u32, day: u32) -> Date {
@@ -1338,6 +1436,7 @@ mod tests {
                 <PredecessorLink><Type>1</Type></PredecessorLink>
                 <PredecessorLink><PredecessorUID>9</PredecessorUID><Type>99</Type></PredecessorLink>
                 <PredecessorLink><PredecessorUID>8</PredecessorUID><Type>1</Type><LinkLag>10</LinkLag><LagFormat>8</LagFormat></PredecessorLink>
+                <PredecessorLink><PredecessorUID>7</PredecessorUID><Type>1</Type><LinkLag>10</LinkLag><LagFormat>7</LagFormat></PredecessorLink>
               </Task>
               <Task><UID>2</UID><Name>End cost</Name><FixedCost>5</FixedCost><FixedCostAccrual>2</FixedCostAccrual></Task>
               <Task><UID>3</UID><Name>Spread cost</Name><FixedCost>7</FixedCost><FixedCostAccrual>0</FixedCostAccrual></Task>
@@ -1354,7 +1453,7 @@ mod tests {
             "task baselines are not imported",
             "unknown link type 99",
             "part-day lag was rounded",
-            "elapsed-time lag was treated as working time",
+            "elapsed-time lag became 1 business day(s)",
         ] {
             assert!(
                 reasons.iter().any(|r| r.contains(expected)),
@@ -1445,10 +1544,13 @@ mod tests {
             holidays: Vec::new(),
         };
         assert_eq!(
-            calendar_with(doc.root_element(), Some(1), false),
+            calendar_with(doc.root_element(), Some(1), false, &mut Vec::new()),
             Some(want.clone())
         );
-        assert_eq!(calendar_with(doc.root_element(), None, true), Some(want));
+        assert_eq!(
+            calendar_with(doc.root_element(), None, true, &mut Vec::new()),
+            Some(want)
+        );
     }
 
     #[test]
@@ -1537,6 +1639,139 @@ mod tests {
         );
         assert_eq!(p.resources, [(1, "Alex".to_string())]);
         assert_eq!(p.assignments, [(1, 1)]);
+    }
+
+    /// The report lines about one task's `what`.
+    fn said(p: &Parsed, what: &str) -> Vec<String> {
+        p.unmapped
+            .iter()
+            .filter(|u| u.what == what)
+            .map(|u| u.reason.clone())
+            .collect()
+    }
+
+    /// One task with this start, duration and `DurationFormat`, in a Monday to Friday calendar with a holiday on
+    /// Wednesday 6 January 2027.
+    fn one_duration(start: &str, duration: &str, format: &str) -> Parsed {
+        let start = if start.is_empty() {
+            String::new()
+        } else {
+            format!("<Start>{start}T08:00:00</Start>")
+        };
+        parse(&format!(
+            "<Project><CalendarUID>1</CalendarUID><Calendars><Calendar><UID>1</UID><Exceptions><Exception>
+               <DayWorking>0</DayWorking><TimePeriod><FromDate>2027-01-06T00:00:00</FromDate>
+               <ToDate>2027-01-06T23:59:00</ToDate></TimePeriod></Exception></Exceptions></Calendar></Calendars>
+             <Tasks><Task><UID>1</UID><Name>T</Name>{start}<Duration>{duration}</Duration>
+               <DurationFormat>{format}</DurationFormat></Task></Tasks></Project>"
+        ))
+        .unwrap()
+    }
+
+    /// AU-151. An elapsed duration counts every hour of every day: three elapsed days are 72 hours, not nine days of
+    /// eight. The codes are Microsoft's (`DurationFormat` in the Project XML Data Interchange schema).
+    #[test]
+    fn an_elapsed_duration_is_its_working_days_in_the_calendar_and_is_reported() {
+        for (start, duration, format, days) in [
+            // Monday to Wednesday.
+            ("2026-10-05", "PT72H0M0S", "8", 3),
+            // Friday to Sunday: one working day.
+            ("2026-10-09", "PT72H0M0S", "8", 1),
+            // Saturday and Sunday: still something to do, not a milestone.
+            ("2026-10-10", "PT48H0M0S", "8", 1),
+            // Two weeks from Monday 4 January 2027, one of whose days is a holiday; estimated.
+            ("2027-01-04", "PT336H0M0S", "42", 9),
+            // Part of a day, in elapsed hours and elapsed minutes.
+            ("2026-10-05", "PT36H0M0S", "6", 2),
+            ("2026-10-05", "PT0H30M0S", "4", 1),
+            // An elapsed month is 30 days: Thursday 1 to Friday 30 October 2026.
+            ("2026-10-01", "PT720H0M0S", "12", 22),
+            // With no start, the same share of a week, rounded up.
+            ("", "PT168H0M0S", "10", 5),
+            ("", "PT72H0M0S", "40", 3),
+        ] {
+            let p = one_duration(start, duration, format);
+            assert_eq!(
+                p.tasks[0].duration_days,
+                Some(days),
+                "{start} {duration} {format}"
+            );
+            let said = said(&p, "duration");
+            assert_eq!(said.len(), 1, "{said:?}");
+            assert!(
+                said[0].contains("elapsed") && said[0].contains(&format!("{days} business day(s)")),
+                "{said:?}"
+            );
+        }
+        // Working time, whatever its unit, and no format at all, are read as before.
+        for format in ["3", "5", "7", "9", "11", "21", "35", "39", "53", ""] {
+            let p = one_duration("2026-10-05", "PT72H0M0S", format);
+            assert_eq!(p.tasks[0].duration_days, Some(9), "{format}");
+            assert!(said(&p, "duration").is_empty());
+        }
+        assert_eq!(
+            one_duration("2026-10-05", "PT0H0M0S", "8").tasks[0].duration_days,
+            Some(0)
+        );
+    }
+
+    #[test]
+    fn an_elapsed_lag_is_a_share_of_the_week_and_is_reported() {
+        let lag = |tenths: i64, format: i64| {
+            let p = parse(&format!(
+                "<Project><Tasks><Task><UID>1</UID><Name>T</Name><PredecessorLink><PredecessorUID>2</PredecessorUID>
+                 <LinkLag>{tenths}</LinkLag><LagFormat>{format}</LagFormat></PredecessorLink></Task></Tasks></Project>"
+            ))
+            .unwrap();
+            (p.links[0].lag_days, said(&p, "link"))
+        };
+        // One elapsed day is 14400 tenths of a minute.
+        for (tenths, format, days) in [
+            (14_400, 8, 1),
+            (7 * 14_400, 8, 5),
+            (-7 * 14_400, 40, -5),
+            (14 * 14_400, 10, 10),
+            (600, 6, 1),
+        ] {
+            let (got, said) = lag(tenths, format);
+            assert_eq!(got, days, "{tenths} {format}");
+            assert_eq!(said.len(), 1, "{said:?}");
+            assert!(said[0].contains("elapsed"), "{said:?}");
+        }
+        assert_eq!(lag(3 * 4800, 7), (3, vec![]));
+        assert_eq!(lag(0, 8), (0, vec![]));
+    }
+
+    #[test]
+    fn a_calendar_exception_that_is_cut_is_reported() {
+        let with = |to: &str| {
+            parse(&format!(
+                "<Project><CalendarUID>1</CalendarUID><Calendars><Calendar><UID>1</UID><Exceptions><Exception>
+                   <DayWorking>0</DayWorking><TimePeriod><FromDate>2026-01-01T00:00:00</FromDate>
+                   <ToDate>{to}T23:59:00</ToDate></TimePeriod></Exception></Exceptions></Calendar></Calendars>
+                 <Resources><Resource><UID>1</UID><Name>A</Name><CalendarUID>1</CalendarUID></Resource></Resources>
+                 </Project>"
+            ))
+            .unwrap()
+        };
+        // 1 January 2026 to 2 January 2027 is 367 days.
+        let whole = with("2027-01-02");
+        assert_eq!(whole.calendar.as_ref().unwrap().holidays.len(), 367);
+        assert!(said(&whole, "calendar").is_empty());
+        let cut = with("2027-01-03");
+        assert_eq!(cut.calendar.as_ref().unwrap().holidays.len(), 367);
+        let said = said(&cut, "calendar");
+        assert_eq!(
+            said.len(),
+            1,
+            "once, though a resource works to it too: {said:?}"
+        );
+        assert!(
+            said[0].contains("2026-01-01")
+                && said[0].contains("2027-01-03")
+                && said[0].contains("367"),
+            "{said:?}"
+        );
     }
 
     #[test]

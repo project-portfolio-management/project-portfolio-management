@@ -243,6 +243,7 @@ and the elapsed time.
   containers, **delete every volume**, restore, and the plan and the
   byte-identical attachment came back;
 - on 22 December 2026, on a small Compose stack: the cron example with an empty environment (on macOS, so not the `XDG_RUNTIME_DIR` line), an
-  encrypted backup, and the Compose restore above over a database that had one table more and files that had changed.
+  encrypted backup, and a Compose restore over a database that had one table more and files that had changed. Since then the commands for the files
+  have changed (`ARTIFACT_FIND_CMD`, 23 December), and those above have been tried only with stand-ins.
 
 Not verified: very large databases (time them yourself), and Mode B point-in-time recovery (it is your database platform's feature).

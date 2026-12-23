@@ -106,11 +106,12 @@ x-api-environment: &api-environment
   SMTP_PASSWORD: ${SMTP_PASSWORD:-}
   PROJECT_PORTFOLIO_MANAGEMENT_EMAIL_FROM: ${EMAIL_FROM:-}
 
-# The service's image: built from this checkout, unless PPM_SERVICE_IMAGE names a published one (then `podman compose pull api`
-# and no `--build`: operations/upgrade-and-migration.md). A local build always has the same name, so check out AND build to change version.
+# The service's image: built from this checkout, unless PPM_SERVICE_IMAGE names a published one. Then `podman compose pull api` and
+# `podman compose build postgres`, and never a plain `build` or `up --build`, which would give a local build the published name
+# (operations/upgrade-and-migration.md). A local build always has the same name, so check out AND build to change version.
 x-api-image: &api-image ${PPM_SERVICE_IMAGE:-project-portfolio-management-service:local}
 
-# Settings this file does not name (operations/deployment.md, "Settings in the Compose stack"). A file, and not a `${X:-}` for each: a setting
+# Settings this file does not name (operations/deployment.md, "Settings in the Compose stack"). This form needs Compose 2.24. A file, and not a `${X:-}` for each: a setting
 # that is not in it stays unset, and to some settings an empty value means something else than none. The demonstration does not read it.
 x-service-settings: &service-settings
   - path: .env.service

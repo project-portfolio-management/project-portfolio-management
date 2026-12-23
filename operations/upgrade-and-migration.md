@@ -9,9 +9,18 @@
   Take the tag from the changelog, not the highest number: `v0.4.0` (18 October 2026) is older than `v0.1.0`, as the numbering started again.
 - In the Compose stack the image comes from one of two places. **By default it is built from the checkout**, and it always has the same
   local name, so `git checkout` alone changes nothing: `podman compose build` must follow it. **Or it is a published one:** set
-  `PPM_SERVICE_IMAGE=ghcr.io/project-portfolio-management/project-portfolio-management:X.Y.Z` in `.env` (no `v` in the image's tag) and
-  run `podman compose pull api` where the steps below build. The database's and the interface's images are always built. Versions up to
-  0.3.1 do not read `PPM_SERVICE_IMAGE`: build those.
+  `PPM_SERVICE_IMAGE=ghcr.io/project-portfolio-management/project-portfolio-management:X.Y.Z` in `.env` (no `v` in the image's tag) and,
+  where the steps below build, pull the service and build only the rest. The database's and the interface's images are always built:
+
+  ```sh
+  podman compose pull api
+  podman compose build postgres                    # with the interface: podman compose --profile ui build postgres ui
+  ```
+
+  Do not run `podman compose build` without names, or `up --build`, while `PPM_SERVICE_IMAGE` is set: it builds the service from your checkout
+  and gives the result the registry's name, so you no longer know which one runs. Versions up to 0.3.1 do not read `PPM_SERVICE_IMAGE`: build those.
+- The `compose.yaml` of the versions after 0.3.1 needs **Compose 2.24 or later** (`podman compose version`), for every command: an older one refuses the whole file, as
+  it does not know the form of `env_file` in it. Check it before you check the new version out.
 - The database schema is changed only by **migrations compiled into the binary**: SQL files, run by sqlx, which
   records each one in `_sqlx_migrations` with a checksum of its file (before the release that moved to sqlx,
   `sea-orm-migration` recorded them in `seaql_migrations`; see
@@ -70,7 +79,7 @@
 git fetch --tags && git checkout vX.Y.Z          # the version you chose
 podman compose build                             # build it; with the interface: podman compose --profile ui build
 podman compose run --rm migrate                  # apply the new migrations, then it exits
-podman compose up -d --wait api                  # start the new version; with the interface: --profile ui up -d --wait
+podman compose up -d --wait api                  # start the new version; with the interface: podman compose --profile ui up -d --wait
 curl -fsS http://localhost:1241/_health/ready
 podman compose exec api /app/project-portfolio-management --version # the version you chose
 ```
@@ -404,14 +413,34 @@ Go back to the previous version and, if the new version applied
 migrations, **restore the backup you took before the upgrade**:
 
 ```sh
-podman compose stop api
+podman compose stop api                          # with the interface: podman compose --profile ui stop api ui
 # Restore the pre-upgrade backup now (backup-and-restore.md, "Restore"), all but the step that starts the service.
 # Do it before the checkout: it needs this version's scripts/restore.sh.
 git checkout vX.Y.Z                              # the version you ran before
-podman compose build                             # build it again: the local image is still the new version
-podman compose up -d --wait api
+podman compose build                             # build it again: the local image is still the new version; with the interface: podman compose --profile ui build
+podman compose up -d --wait api                  # with the interface: podman compose --profile ui up -d --wait
 podman compose exec api /app/project-portfolio-management --version # the version you ran before
 ```
+
+**Take the interface with you.** Its image has one local name for every version too, and `build` and `up` without `--profile ui` pass it over: the new
+interface would go on running against the old service.
+
+**Back to 0.3.1 or earlier, your settings need a file more.** The `compose.yaml` of those versions does not read `.env.service` and `.env.ui`, and says
+nothing about it: every setting in them would be off, handling marks and the sign-in provider among them. Before the `up` above, put this in
+`compose.override.yaml` beside `compose.yaml` (add it to the file if you have one), and leave out a service whose file you do not have:
+
+```yaml
+services:
+  migrate:
+    env_file: [.env.service]
+  api:
+    env_file: [.env.service]
+  ui:
+    env_file: [.env.ui]
+```
+
+`podman compose config` then shows your settings under `api`; its output holds your secrets. Settings that the older version does not know do nothing in it.
+You can leave the lines in when you upgrade again.
 
 Without the build (or, with `PPM_SERVICE_IMAGE`, the earlier version's name in it), the new version starts again and migrates the restored
 database again.
@@ -475,7 +504,7 @@ volumes:
 
 ```sh
 git checkout vX.Y.Z                                        # the new version
-podman compose build postgres migrate api
+podman compose build                                       # with the interface: podman compose --profile ui build
 podman compose up -d --wait postgres
 export PG_RESTORE="podman compose exec -T postgres pg_restore" RESTORE_FROM_STDIN=1
 unset ARTIFACT_UNTAR_CMD
@@ -492,11 +521,11 @@ rows() { sed -n '/^--- rows per table/,$p' "$1/MANIFEST"; }
 rows "$BEFORE" > before.txt; rows "$AFTER" > after.txt; diff before.txt after.txt && echo same
 ```
 
-**5. Start the service** (`podman compose up -d --wait api`) and use it for as long as you want a way back.
+**5. Start the service** (`podman compose up -d --wait api`, or with the interface `podman compose --profile ui up -d --wait`) and use it for as long as you want a way back.
 
 **6. Only then delete the old volume:** `podman volume rm project-portfolio-management_postgres-data`. Read the name twice: the new one ends in `-19`.
 
-**To go back before step 6:** `podman compose down`, take the lines of step 2 out again, check out and build the old version, and start it. It has the
+**To go back before step 6:** `podman compose down`, take the lines of step 2 out again, check out and build the old version, and start it, as in [Roll back](#roll-back), the interface and the settings file included. It has the
 database as it was in step 1, without what was written since.
 
 Rehearsed on 22 December 2026 on a small stack with 40 plans, the way back included. Not rehearsed: a large database.

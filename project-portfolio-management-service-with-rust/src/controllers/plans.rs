@@ -1140,7 +1140,11 @@ async fn merge(
     )
     .map_err(super::record_rejection)?;
 
-    let mut outcome = merge_plans(&main.to_plan()?, &duplicate.to_plan()?);
+    let mut outcome = merge_plans(
+        &main.to_plan()?,
+        &duplicate.to_plan()?,
+        [main.pid, duplicate.pid],
+    );
     // The survivor keeps its own parent, else takes the duplicate's, else has none (AU-82). A parent that is the
     // duplicate being deleted or the survivor itself (AU-73), or that would close a loop, is passed over.
     let candidates = [main.to_plan()?.parent_ref, duplicate.to_plan()?.parent_ref];

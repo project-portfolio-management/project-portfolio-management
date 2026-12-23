@@ -2297,7 +2297,7 @@ fn kpi_okr_paths() -> Value {
         },
         "/api/key-results/{pid}": {
             "put": op("okrs", "Edit a key result",
-                "Title, target_value, tolerance, unit, owner_ref and due_date. The baseline (start_value), metric, direction and currency are not editable (progress from a moving baseline is not progress) and sending one is refused. The target may not equal the baseline. Audited with old and new.",
+                "Title, target_value, tolerance, unit, owner_ref and due_date. The baseline (start_value), metric, direction and currency are not editable (progress from a moving baseline is not progress) and sending one is refused. The target may not equal the baseline, nor be on the wrong side of it for the direction. Audited with old and new.",
                 vec![uuid_param("pid")], &[("200", "the key result"), ("404", "Unknown key result"), ("422", "A bad value or a field that cannot be edited")]),
             "delete": op("okrs", "Delete a key result", "Soft delete; scores that rest on it are recomputed without it.",
                 vec![uuid_param("pid")], &[("200", "deleted"), ("404", "Unknown key result")])
@@ -2367,7 +2367,7 @@ fn cost_risk_paths() -> Value {
         "/api/plans/{pid}/joint-risk": {
             "get": op("risk", "Cost and schedule simulated together, with the joint confidence",
                 "One simulation in which the schedule (as in schedule-risk) and the cost of one currency move together, drawn from one random stream. A register risk with both a schedule impact and a cost impact is a single event with one probability: it strikes once and drives both. Each business day the finish is later than the critical-path finish adds delay_cost_per_day_minor (default 0; finishing early earns nothing back). Reports the cost percentiles including delay cost, the share within budget, the share on time, the joint share (both) — never above the smaller of the two — the four quadrant counts, and a thinned sample of (business days late, cost) points for a scatter. Needs currency= when the plan budgets in several.",
-                { let mut v = vec![uuid_param("pid"), query("currency", false, "required when the plan has lines in several currencies"), query("delay_cost_per_day_minor", false, "cost of each business day late, default 0")]; v.extend(sim_params()); v },
+                { let mut v = vec![uuid_param("pid"), query("currency", false, "required when the plan has lines in several currencies"), query("delay_cost_per_day_minor", false, "cost of each business day late, 0 (the default) to 1000000000000")]; v.extend(sim_params()); v },
                 &[("200", "schedule, cost, confidence, quadrants, points, events"), ("404", "Unknown plan"), ("422", "No budget lines, several currencies without currency=, a cycle, or over the caps")])
         },
         "/api/plans/{pid}/budget-lines/{l_pid}/estimate": {
@@ -2394,7 +2394,7 @@ fn assignment_paths() -> Value {
         },
         "/api/plans/{pid}/tasks/{t_pid}/contour": {
             "put": op("scheduling", "Set how a task's work is spread over its business days",
-                "contour: flat (default), front_loaded, back_loaded, bell, turtle or custom (custom: percentages summing to exactly 100, 1-40 of them, stretched over the business days). The shape names are inferred from the reference tool's and their definitions are this project's own (confirm before treating them as a standard). The total work is unchanged; audited with old and new.",
+                "contour: flat (default), front_loaded, back_loaded, bell, turtle or custom (custom: percentages summing to exactly 100, 1-40 of them, each over the same share of the business days, a day that two of them share taking its part of both). The shape names are inferred from the reference tool's and their definitions are this project's own (confirm before treating them as a standard). The total work is unchanged; audited with old and new.",
                 vec![uuid_param("pid"), uuid_param("t_pid")],
                 &[("200", "the contour"), ("404", "Unknown plan or task"), ("422", "An unknown contour or custom weights that do not sum to 100")])
         },

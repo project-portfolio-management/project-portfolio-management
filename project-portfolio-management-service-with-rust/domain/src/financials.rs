@@ -104,6 +104,15 @@ pub enum ForecastAbsent {
     UnreadableBaseline,
 }
 
+/// An amount and its currency.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CurrencyAmount {
+    /// ISO-4217.
+    pub currency: String,
+    /// The amount, in minor units.
+    pub minor: i64,
+}
+
 /// One plan's estimate-at-completion forecast: `EAC = AC + ETC`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Forecast {
@@ -118,7 +127,11 @@ pub struct Forecast {
     /// `Absent::MixedCurrency` precedent, applied here as a named
     /// side-total rather than a withheld whole figure, since AC in
     /// the forecast's own currency is still reportable on its own).
-    pub excluded_other_currency_minor: i64,
+    /// `None` when it is in more than one currency: such amounts have no
+    /// sum (AU-178), and `excluded_other_currencies` lists them.
+    pub excluded_other_currency_minor: Option<i64>,
+    /// The actual cost in each other currency, by currency code.
+    pub excluded_other_currencies: Vec<CurrencyAmount>,
     /// Estimate to complete (ETC), or `None` when neither source
     /// yields one.
     pub estimate_to_complete_minor: Option<i64>,
@@ -164,7 +177,8 @@ pub fn forecast(
         return Some(Forecast {
             currency: None,
             actual_minor: 0,
-            excluded_other_currency_minor: 0,
+            excluded_other_currency_minor: Some(0),
+            excluded_other_currencies: Vec::new(),
             estimate_to_complete_minor: None,
             etc_source: None,
             estimate_at_completion_minor: None,
@@ -177,10 +191,20 @@ pub fn forecast(
         .iter()
         .filter(|(c, _)| *c == currency)
         .try_fold(0_i64, |acc, (_, m)| acc.checked_add(*m))?;
-    let excluded_other_currency_minor = actual_lines
-        .iter()
-        .filter(|(c, _)| *c != currency)
-        .try_fold(0_i64, |acc, (_, m)| acc.checked_add(*m))?;
+    let mut others: std::collections::BTreeMap<&str, i64> = std::collections::BTreeMap::new();
+    for (other, minor) in actual_lines.iter().filter(|(c, _)| *c != currency) {
+        let sum = others.entry(other).or_default();
+        *sum = sum.checked_add(*minor)?;
+    }
+    // A line with nothing spent on it is no cost in its currency.
+    let excluded_other_currencies: Vec<CurrencyAmount> = others
+        .into_iter()
+        .filter(|(_, minor)| *minor != 0)
+        .map(|(currency, minor)| CurrencyAmount {
+            currency: currency.to_string(),
+            minor,
+        })
+        .collect();
 
     let mut absent = None;
     let (etc, source) = match tpc_cec.filter(|(c, _)| *c == currency) {
@@ -201,7 +225,12 @@ pub fn forecast(
     Some(Forecast {
         currency: Some(currency),
         actual_minor,
-        excluded_other_currency_minor,
+        excluded_other_currency_minor: match excluded_other_currencies.as_slice() {
+            [] => Some(0),
+            [only] => Some(only.minor),
+            _ => None,
+        },
+        excluded_other_currencies,
         estimate_to_complete_minor: etc,
         etc_source: source,
         // An estimate that does not add to the actual cost gives no forecast, never an estimate with no total (AU-68).
@@ -449,7 +478,39 @@ mod tests {
             date(2026, 6, 1),
         );
         assert_eq!(f.actual_minor, 10_000);
-        assert_eq!(f.excluded_other_currency_minor, 5_000);
+        assert_eq!(f.excluded_other_currency_minor, Some(5_000));
+    }
+
+    /// AU-178: dollars and yen were added to one figure.
+    #[test]
+    fn actuals_in_two_other_currencies_are_not_added_to_each_other() {
+        let b = baseline("GBP", 1, &[(2026, 1, 1, 2026, 12, 31, 100_000)]);
+        let lines = |rows: &[(&str, i64)]| -> Forecast {
+            let rows: Vec<(String, i64)> =
+                rows.iter().map(|(c, m)| ((*c).to_string(), *m)).collect();
+            forecast(&rows, None, Some(&b), date(2026, 6, 1))
+        };
+        let amount = |currency: &str, minor| CurrencyAmount {
+            currency: currency.to_string(),
+            minor,
+        };
+        let f = lines(&[
+            ("USD", 5_000),
+            ("JPY", 700),
+            ("GBP", 10),
+            ("USD", 1_000),
+            ("EUR", 0),
+        ]);
+        assert_eq!(f.excluded_other_currency_minor, None);
+        assert_eq!(
+            f.excluded_other_currencies,
+            [amount("JPY", 700), amount("USD", 6_000)]
+        );
+        let f = lines(&[("USD", 5_000), ("EUR", 0)]);
+        assert_eq!(f.excluded_other_currency_minor, Some(5_000));
+        assert_eq!(lines(&[("EUR", 0)]).excluded_other_currency_minor, Some(0));
+        let past = [("USD".to_string(), i64::MAX), ("USD".to_string(), 1)];
+        assert!(super::forecast(&past, None, Some(&b), date(2026, 6, 1)).is_none());
     }
 
     /// An empty-periods baseline (should not occur via valid creation,

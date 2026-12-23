@@ -115,6 +115,8 @@ the matcher [spec §5–§18](../project-portfolio-management-matcher-with-rust/
   soft-delete the duplicate, write a `merge_records` history row
   (snapshot of the transferred payload), and publish a `Merged` event.
   Equal `main_pid`/`duplicate_pid` → `422`; unknown pid → `404`.
+  A `relationships` entry of either plan that names either of the two is left out of the survivor: it would link to
+  itself or to the deleted plan (AU-178).
   `GET /api/plans/merges/recent` lists the history.
 
 ### 6.4 Operational sub-resources — service (project-management tool)
@@ -151,7 +153,8 @@ hang off **any** plan.
   `{parent_task_pid?, order: [pid, ...]}`, which must name exactly the
   parent's live children once each (`409` otherwise, `422` for an unknown
   parent or a repeat), and task lists return positioned siblings first
-  (`sibling_position`), the rest by age.
+  (`sibling_position`), the rest by age. Subtasks nest at most ten deep, counted with what is already
+  under the task that moves (`422`, AU-178); a task of a tree that is deeper already can still be edited where it is.
 - **FR-14 Issues register.** An issue is something that has **already
   happened** and needs managing (a risk is something that might). CRUD issues
   under a plan (`/api/plans/{pid}/issues`) and a portfolio-wide register
@@ -597,7 +600,9 @@ matcher payload (§5.6); every mutation audits and emits its event
   on read**, never stored. An objective with no measurable key result
   scores `null` / `unmeasured` and sorts last — never `0`.
   `start_value` is captured once and never recomputed. Check-in
-  confidence is recorded and **never blended into the score**. Alignment
+  confidence is recorded and **never blended into the score**. The target
+  of an `increase` is above its start and that of a `decrease` below it
+  (`422`); one stored otherwise is unmeasurable, `wrong_way` (AU-178). Alignment
   rolls up through `parent_ref`; there is no second OKR hierarchy.
   Currency-valued key results compare within one currency only.
 - **FR-28 Time tracking.** CRUD time entries against a plan and
@@ -860,7 +865,8 @@ across currencies.
   duration under a rule (`fixed_units`, `fixed_duration`, `fixed_work`)
   and recomputes the third; an assignment needs an assignee.
   `PUT …/tasks/{t_pid}/contour` spreads work (`flat`, `front_loaded`,
-  `back_loaded`, `bell`, `turtle`, `custom`). `GET …/work-profile` and
+  `back_loaded`, `bell`, `turtle`, `custom`). Each part of a `custom` contour covers the same share of the
+  business days, and a day that two parts share takes its part of both (AU-178). `GET …/work-profile` and
   `GET /api/work-profile` return work as day / week / month buckets,
   **derived on read** (task → plan → portfolio). Bounds are CHECKed in
   the database (`work_minutes` 0..17 520 000, `units_percent` 1..1000).

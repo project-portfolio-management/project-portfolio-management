@@ -867,7 +867,7 @@ fn financials_paths() -> Value {
             "get": {
                 "tags": ["financials"],
                 "summary": "Estimate at completion: EAC = actual cost (AC) + estimate to complete (ETC)",
-                "description": "ETC prefers the plan's latest TPC cost-estimate-to-complete where recorded; failing that, the baseline's own not-yet-elapsed periods, summed — and the response names which source it used. A plan without a baseline and without a TPC observation reports null with no_currency_signal, unchanged by this endpoint existing. Where the latest baseline's periods total more than the service can hold and no cost-to-complete gives the estimate, absent is unreadable_baseline and the estimate is null. Actual cost recorded in a different currency than the forecast's own is disclosed as excluded_other_currency_minor, never merged in. This task does not build a finance connector — actuals still arrive by hand or by a future bulk import.",
+                "description": "ETC prefers the plan's latest TPC cost-estimate-to-complete where recorded; failing that, the baseline's own not-yet-elapsed periods, summed — and the response names which source it used. A plan without a baseline and without a TPC observation reports null with no_currency_signal, unchanged by this endpoint existing. Where the latest baseline's periods total more than the service can hold and no cost-to-complete gives the estimate, absent is unreadable_baseline and the estimate is null. Actual cost recorded in a different currency than the forecast's own is disclosed and never merged in: excluded_other_currencies lists it by currency, and excluded_other_currency_minor is that amount where there is one other currency, 0 where there is none and null where there are more, because they have no sum. This task does not build a finance connector — actuals still arrive by hand or by a future bulk import.",
                 "parameters": [plan],
                 "responses": { "200": { "description": "The forecast" }, "404": { "description": "Unknown plan" } }
             }
@@ -1088,12 +1088,12 @@ fn okr_paths() -> Value {
             "post": {
                 "tags": ["okr"],
                 "summary": "Declare a key result on an objective",
-                "description": "Key results hang off an objective, which has a pid, a period and weighted plan alignment — not off a plan's goals[], whose entries carry no identifier and would be orphaned by any reordering. current_value starts at the baseline, so a key result running from 100 defects to 0 reads 0% on the day it is created rather than complete. A maintain key result needs a tolerance band, a currency-valued one must name its currency, and one whose start equals its target is refused: it has no distance to travel and could never report progress.",
+                "description": "Key results hang off an objective, which has a pid, a period and weighted plan alignment — not off a plan's goals[], whose entries carry no identifier and would be orphaned by any reordering. current_value starts at the baseline, so a key result running from 100 defects to 0 reads 0% on the day it is created rather than complete. A maintain key result needs a tolerance band, a currency-valued one must name its currency, and one whose start equals its target is refused: it has no distance to travel and could never report progress. So is an increase whose target is below its start, or a decrease whose target is above it; one stored before that rule is unmeasurable, wrong_way.",
                 "parameters": [id("pid")],
                 "responses": {
                     "200": { "description": "Declared" },
                     "404": { "description": "Unknown objective" },
-                    "422": { "description": "Unmeasurable: no range, no tolerance, or no currency" }
+                    "422": { "description": "Unmeasurable: no range, a target on the wrong side of the start, no tolerance, or no currency" }
                 }
             },
             "get": {

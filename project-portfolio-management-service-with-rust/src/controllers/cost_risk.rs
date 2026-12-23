@@ -577,7 +577,7 @@ async fn joint_risk(
     let rate = q.delay_cost_per_day_minor.unwrap_or(0);
     if !(0..=1_000_000_000_000).contains(&rate) {
         return Err(unprocessable(
-            "delay_cost_per_day_minor must not be negative",
+            "delay_cost_per_day_minor must be 0 to 1000000000000",
         ));
     }
     let params = schedule_risk::Params {
@@ -642,6 +642,9 @@ async fn joint_risk(
         params,
     )
     .map_err(|e| match e {
+        JointError::DelayCostTooLarge => unprocessable(
+            "the cost of the delay is too large to work out; lower delay_cost_per_day_minor",
+        ),
         JointError::NoLines => unprocessable("the plan has no budget lines in that currency"),
         JointError::Schedule(RunError::Cycle(on)) => unprocessable(&format!(
             "the dependencies contain a cycle, so nothing can be simulated (on or behind it: {})",

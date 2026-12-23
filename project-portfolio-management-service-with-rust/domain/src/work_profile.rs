@@ -20,7 +20,8 @@
 //! * `bell` — weights `min(i+1, d-i)`: rising to the middle and falling again;
 //! * `turtle` — weights `min(i+1, q, d-i)` with `q = max(1, d/4)`: a ramp up over
 //!   about a quarter, a plateau, a ramp down over about a quarter;
-//! * `custom` — percentages summing to 100, stretched evenly over the business days.
+//! * `custom` — percentages summing to 100, each over the same share of the business days: a day
+//!   that two of them share takes its part of both, so no work is moved or left out (AU-178).
 
 use crate::datetime::Date;
 use serde::Serialize;
@@ -109,9 +110,15 @@ pub fn weights(contour: &Contour, days: usize) -> Vec<i64> {
             Contour::Bell => (i + 1).min(d - i),
             Contour::Turtle => (i + 1).min((d / 4).max(1)).min(d - i),
             Contour::Custom(w) => {
-                let k = i64::try_from(w.len()).unwrap_or(1);
-                // i < d, so i * k / d < k: always an index of w.
-                w[usize::try_from(i * k / d).unwrap_or(0)]
+                // In units of 1/(d*k) of the whole, day `i` is from `i*k` to `(i+1)*k` and the part `j` of the
+                // contour from `j*d` to `(j+1)*d`; the day has as much of each part as they overlap.
+                let k = i64::try_from(w.len()).unwrap_or(0);
+                (0..k)
+                    .zip(w)
+                    .map(|(j, weight)| {
+                        weight * (((i + 1) * k).min((j + 1) * d) - (i * k).max(j * d)).max(0)
+                    })
+                    .sum()
             }
         })
         .collect()
@@ -298,15 +305,22 @@ mod tests {
     #[test]
     fn a_custom_contour_is_stretched_over_the_days() {
         let c = Contour::Custom(vec![50, 50]);
-        assert_eq!(weights(&c, 4), vec![50, 50, 50, 50]);
+        assert_eq!(spread(400, &weights(&c, 4)), vec![100; 4]);
+        // AU-178: half the work is in half the time, also when no day is the middle.
+        assert_eq!(spread(500, &weights(&c, 5)), vec![100; 5]);
         let c = Contour::Custom(vec![10, 20, 70]);
-        assert_eq!(weights(&c, 6), vec![10, 10, 20, 20, 70, 70]);
-        assert_eq!(weights(&c, 3), vec![10, 20, 70]);
-        assert_eq!(
-            weights(&c, 2),
-            vec![10, 20],
-            "fewer business days than weights: the first of each stretch"
-        );
+        assert_eq!(spread(100, &weights(&c, 6)), vec![5, 5, 10, 10, 35, 35]);
+        assert_eq!(spread(100, &weights(&c, 3)), vec![10, 20, 70]);
+        // Fewer days than weights: no part of the work is left out. The second day starts in the middle of the 20%.
+        assert_eq!(spread(100, &weights(&c, 2)), vec![20, 80]);
+        // Over four days each part covers a day and a third: the first day has three quarters of the 10%.
+        assert_eq!(spread(1_000, &weights(&c, 4)), vec![75, 125, 275, 525]);
+        for days in 1..=50 {
+            assert_eq!(
+                weights(&c, days).iter().sum::<i64>(),
+                100 * i64::try_from(days).unwrap()
+            );
+        }
     }
 
     #[test]
@@ -411,10 +425,11 @@ mod tests {
             "no work needs no day"
         );
         let days = week_days();
-        let zero = Contour::Custom(vec![0, 100]);
-        // Two business days, weights over the first stretch only: [0, 100] stretched
-        // over 1 business day is [0].
-        assert_eq!(distribute(50, &days[..1], &zero), Err(Unplaced::NoWeight));
+        // One day takes the whole of a contour whose first part is empty (AU-178).
+        let late = Contour::Custom(vec![0, 100]);
+        assert_eq!(distribute(50, &days[..1], &late), Ok(vec![(days[0], 50)]));
+        let none = Contour::Custom(vec![0, 0]);
+        assert_eq!(distribute(50, &days[..1], &none), Err(Unplaced::NoWeight));
     }
 
     #[test]

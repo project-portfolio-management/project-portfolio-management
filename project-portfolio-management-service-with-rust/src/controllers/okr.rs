@@ -68,6 +68,21 @@ fn fact_of(row: &key_results::Model) -> Option<rules::KeyResultFact> {
     })
 }
 
+/// `422` for a start and a target that `direction` cannot run between: progress could never be computed, or would count the
+/// wrong way as progress (AU-178).
+fn way_checked(direction: rules::Direction, start: i64, target: i64) -> Result<()> {
+    match rules::way_problem(direction, start, target) {
+        None => Ok(()),
+        Some(rules::Unmeasurable::NoRange) => Err(unprocessable(
+            "start_value equals target_value, so there is no distance to travel \
+             and progress can never be computed",
+        )),
+        Some(_) => Err(unprocessable(
+            "the target of an `increase` must be above its start, and that of a `decrease` below it",
+        )),
+    }
+}
+
 /// Load one live (not soft-deleted) objective by public id.
 async fn find_objective(ctx: &AppContext, raw: &str) -> Result<objectives::Model> {
     let pid = super::parse_pid(raw)?;
@@ -173,12 +188,7 @@ async fn create_key_result(
     }
     // A key result with nowhere to travel cannot report progress. Say so
     // at write, rather than letting it read `unmeasured` for a quarter.
-    if direction != rules::Direction::Maintain && payload.start_value == payload.target_value {
-        return Err(unprocessable(
-            "start_value equals target_value, so there is no distance to travel \
-             and progress can never be computed",
-        ));
-    }
+    way_checked(direction, payload.start_value, payload.target_value)?;
 
     let mut tx = crate::db::begin(&ctx).await?;
     let row_pid: Uuid = sqlx::query_scalar(
@@ -624,10 +634,8 @@ async fn update_key_result(
     if maintain && b.tolerance.is_none() {
         return Err(unprocessable("a `maintain` key result needs a `tolerance`"));
     }
-    if !maintain && b.target_value == kr.start_value {
-        return Err(unprocessable(
-            "target_value equals the baseline, so there would be no distance to travel",
-        ));
+    if let Some(direction) = parse_direction(&kr.direction) {
+        way_checked(direction, kr.start_value, b.target_value)?;
     }
     let was = serde_json::json!({ "title": kr.title, "target_value": kr.target_value,
         "tolerance": kr.tolerance, "unit": kr.unit, "owner_ref": kr.owner_ref, "due_date": kr.due_date });

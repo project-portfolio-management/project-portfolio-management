@@ -21,6 +21,8 @@
 //! - **One currency.** A currency-valued key result is never compared
 //!   across currencies; this crate converts nowhere.
 
+use std::cmp::Ordering;
+
 use serde::{Deserialize, Serialize};
 
 /// Basis-point scale: `10_000` is 100%.
@@ -60,6 +62,8 @@ pub enum Direction {
 pub enum Unmeasurable {
     /// Start and target are equal, so there is no distance to travel.
     NoRange,
+    /// The target is above the start of a `Decrease`, or below that of an `Increase`.
+    WrongWay,
     /// `Maintain` was declared without a tolerance band.
     NoTolerance,
     /// The arithmetic would overflow.
@@ -85,6 +89,19 @@ pub struct KeyResultFact {
     pub currency: Option<String>,
 }
 
+/// Why a key result that runs from `start` to `target` in `direction` has no progress to measure; none when it has.
+/// `Maintain` has no way to go, so its two values may stand anyhow.
+#[must_use]
+pub fn way_problem(direction: Direction, start: i64, target: i64) -> Option<Unmeasurable> {
+    match (direction, target.cmp(&start)) {
+        (Direction::Maintain, _)
+        | (Direction::Increase, Ordering::Greater)
+        | (Direction::Decrease, Ordering::Less) => None,
+        (_, Ordering::Equal) => Some(Unmeasurable::NoRange),
+        _ => Some(Unmeasurable::WrongWay),
+    }
+}
+
 /// Progress on one key result, in basis points, clamped to `0..=10_000`.
 ///
 /// `Increase` runs start → target; `Decrease` inverts, so falling
@@ -94,7 +111,8 @@ pub struct KeyResultFact {
 /// # Errors
 /// Returns the [`Unmeasurable`] reason rather than a sentinel: a key
 /// result whose start equals its target has no distance to travel, and
-/// reporting `0` or `10_000` for that would both be inventions.
+/// reporting `0` or `10_000` for that would both be inventions. One whose
+/// target is on the wrong side of its start contradicts itself (AU-178).
 pub fn progress(kr: &KeyResultFact) -> Result<i64, Unmeasurable> {
     if kr.direction == Direction::Maintain {
         let Some(tolerance) = kr.tolerance else {
@@ -112,13 +130,13 @@ pub fn progress(kr: &KeyResultFact) -> Result<i64, Unmeasurable> {
         });
     }
 
+    if let Some(problem) = way_problem(kr.direction, kr.start_value, kr.target_value) {
+        return Err(problem);
+    }
     let span = kr
         .target_value
         .checked_sub(kr.start_value)
         .ok_or(Unmeasurable::Overflow)?;
-    if span == 0 {
-        return Err(Unmeasurable::NoRange);
-    }
     let travelled = kr
         .current_value
         .checked_sub(kr.start_value)
@@ -255,6 +273,28 @@ mod tests {
         assert_eq!(progress(&kr(Direction::Decrease, 100, 0, 0)), Ok(10_000));
         // Going the wrong way is zero, never negative.
         assert_eq!(progress(&kr(Direction::Decrease, 100, 0, 200)), Ok(0));
+    }
+
+    /// AU-178: a `Decrease` whose target is above its start said that rising was progress.
+    #[test]
+    fn a_target_on_the_wrong_side_of_the_start_is_unmeasurable() {
+        assert_eq!(
+            progress(&kr(Direction::Decrease, 100, 200, 150)),
+            Err(Unmeasurable::WrongWay)
+        );
+        assert_eq!(
+            progress(&kr(Direction::Increase, 100, 50, 75)),
+            Err(Unmeasurable::WrongWay)
+        );
+        for (start, target) in [(1, 2), (2, 1), (2, 2)] {
+            assert_eq!(way_problem(Direction::Maintain, start, target), None);
+        }
+        assert_eq!(way_problem(Direction::Increase, 1, 2), None);
+        assert_eq!(way_problem(Direction::Decrease, 2, 1), None);
+        assert_eq!(
+            way_problem(Direction::Decrease, 2, 2),
+            Some(Unmeasurable::NoRange)
+        );
     }
 
     /// `Maintain` scores full marks inside its band and nothing outside,

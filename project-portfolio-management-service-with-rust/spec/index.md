@@ -2347,6 +2347,14 @@ budget lines and cost risks than one simulation reads (5,000,000 ÷ 5,000 iterat
 reason and `crossed` null; the others are still checked, and the scheduled job says how many were not computed (2026-12-23;
 `requests::scheduled_jobs::a_threshold_too_large_to_simulate_does_not_stop_the_sweep`).
 
+## Smaller rules (AU-178, 2026-12-23)
+
+- **Amounts in several other currencies have no sum.** `GET /api/plans/{pid}/financials/forecast` lists the actual cost in each currency but
+  its own under `excluded_other_currencies`. `excluded_other_currency_minor` is that amount where there is one such currency, 0 where there is
+  none, and null where there are more.
+- **A joint risk run never fails on a large delay cost.** Means are added up in an `i128`; a delay cost that does not fit an `i64` in one
+  iteration is `422`.
+
 ## Schedule dates: the project finish (AU-7, 2026-12-05)
 
 A task's published finish is its last working day; a milestone's is the day it falls on, which for one following other

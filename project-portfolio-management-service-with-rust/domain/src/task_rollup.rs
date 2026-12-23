@@ -133,7 +133,9 @@ pub fn rollup(descendants: &[Fact], own_spent_minutes: i64) -> Rollup {
 
 /// Whether making `parent` the parent of `child` is allowed given the
 /// existing `child -> parent` links: not itself, not a descendant of the
-/// child (a cycle), and not deeper than [`MAX_DEPTH`].
+/// child (a cycle), and nothing deeper than [`MAX_DEPTH`]: neither the child
+/// nor what is under it (AU-178). A parent the child has already is not a
+/// deeper nesting, so a task of a tree that is too deep can still be edited.
 ///
 /// # Errors
 ///
@@ -159,10 +161,29 @@ pub fn parent_allowed(
         cursor = links.get(&n).copied();
         depth += 1;
     }
-    if depth > MAX_DEPTH {
+    if links.get(&child) != Some(&parent) && depth + levels_under(links, child) > MAX_DEPTH {
         return Err(format!("subtasks nest at most {MAX_DEPTH} deep"));
     }
     Ok(())
+}
+
+/// How many levels of subtasks are under `root`: none for a task without any.
+fn levels_under(links: &BTreeMap<Uuid, Uuid>, root: Uuid) -> usize {
+    let mut seen = HashSet::from([root]);
+    let mut level = vec![root];
+    let mut levels = 0;
+    loop {
+        // A stored loop is read once round.
+        level = links
+            .iter()
+            .filter(|(child, parent)| level.contains(parent) && seen.insert(**child))
+            .map(|(child, _)| *child)
+            .collect();
+        if level.is_empty() {
+            return levels;
+        }
+        levels += 1;
+    }
 }
 
 /// Of the parents an import sets, `wanted` as `(child, parent)` in the order of the file, the children whose parent must be
@@ -313,6 +334,33 @@ mod tests {
             refused_parents(&BTreeMap::new(), &[(id(1), id(1))]),
             set(&[1])
         );
+    }
+
+    /// AU-178: the limit counts what is under the task that moves, not only what it goes under.
+    #[test]
+    fn a_task_brings_its_own_subtasks_under_the_limit() {
+        // Two chains: 1 at the top down to 6, and 11 down to 15 with a second child under 13.
+        let mut links: BTreeMap<Uuid, Uuid> = (1..6).map(|n| (id(n + 1), id(n))).collect();
+        links.extend((11..15).map(|n| (id(n + 1), id(n))));
+        links.insert(id(20), id(13));
+        assert!(parent_allowed(&links, id(11), id(5)).is_ok(), "5 and 5");
+        assert_eq!(
+            parent_allowed(&links, id(11), id(6)),
+            Err("subtasks nest at most 10 deep".to_string()),
+            "6 and 5"
+        );
+        // An edit that leaves the parent as it is stays possible in a tree that is too deep already.
+        links.insert(id(11), id(6));
+        assert!(parent_allowed(&links, id(11), id(6)).is_ok());
+        assert!(parent_allowed(&links, id(12), id(11)).is_ok());
+        assert!(
+            parent_allowed(&links, id(11), id(5)).is_ok(),
+            "one shallower"
+        );
+        assert_eq!(levels_under(&links, id(6)), 5);
+        assert_eq!(levels_under(&links, id(15)), 0);
+        let looped = BTreeMap::from([(id(1), id(2)), (id(2), id(1))]);
+        assert_eq!(levels_under(&looped, id(1)), 1);
     }
 
     #[test]

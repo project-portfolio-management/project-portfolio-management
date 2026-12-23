@@ -73,6 +73,7 @@ mod scheduled_jobs;
 mod scoring;
 mod search_reindex;
 mod security_regression;
+mod smaller_faults;
 mod starter_templates;
 mod status_evidence;
 mod status_updates;

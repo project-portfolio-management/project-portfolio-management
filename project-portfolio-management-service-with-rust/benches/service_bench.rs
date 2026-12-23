@@ -158,8 +158,9 @@ fn bench_merge(c: &mut Criterion) {
     let mut group = c.benchmark_group("merge");
     let main = populated();
     let duplicate = variant(7);
+    let pids = [Uuid::from_u128(1), Uuid::from_u128(2)];
     group.bench_function("typical_pair", |b| {
-        b.iter(|| merge::merge_plans(black_box(&main), black_box(&duplicate)));
+        b.iter(|| merge::merge_plans(black_box(&main), black_box(&duplicate), pids));
     });
 
     // Collection union is where merge's cost lives, so scale that.
@@ -170,7 +171,7 @@ fn bench_merge(c: &mut Criterion) {
     big_dup.keywords = (250..750).map(|i| format!("keyword-{i}")).collect();
     big_dup.tags = (250..750).map(|i| format!("tag-{i}")).collect();
     group.bench_function("many_keywords_half_overlapping", |b| {
-        b.iter(|| merge::merge_plans(black_box(&big_main), black_box(&big_dup)));
+        b.iter(|| merge::merge_plans(black_box(&big_main), black_box(&big_dup), pids));
     });
     group.finish();
 }

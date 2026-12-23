@@ -9,6 +9,20 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Fixed — six smaller rules (AU-178, first part) (2026-12-23)
+
+- **`GET /api/plans/{pid}/financials/forecast`: the wire form changes.** Actual cost in dollars and in yen was added to one figure. `excluded_other_currencies` lists it by currency, and
+  `excluded_other_currency_minor` is `null` when there is more than one other currency.
+- **Work contours change.** A `custom` contour gave whole days to its parts: 50 and 50 over five days put 60% in the first half, and with fewer days than parts some parts were left out. A day that two parts share now
+  takes its part of both. `no_weight` can no longer come from having few days.
+- A key result cannot be a `decrease` with a target above its start, or an `increase` with one below (`422`). One stored that way counted moving the wrong way as progress; it is now unmeasurable, `wrong_way`,
+  so the score of its objective changes.
+- Subtasks nest at most ten deep also when the tree is built from the bottom: the task that moves counts with what is under it. A task in a tree that is deeper already can still be edited where it is.
+- `POST /api/plans/merge` leaves out the links between the two plans. The survivor kept one to itself and one to the deleted plan.
+- `GET …/joint-risk` failed at a delay cost that the route accepts, with many iterations and a long delay. It answers now; a cost that cannot be held is `422`.
+- Not done: links that other plans have to the merged plan stay. Links that an earlier merge left are not removed. The Jira, Asana and Microsoft Project imports still judge depth by the file alone. A budget near the
+  largest number can still stop the cost simulations. The web interface shows its general text for `wrong_way`, and that other currencies are left out, not which.
+
 ### Changed — a return with no value in money has no realized total (AU-170, continued) (2026-12-23)
 
 - **The wire form changes**: in `GET /api/plans/{pid}/value-realization`, `transformation_roi.realized_minor` is `null`, no longer `0`, when no value point is money (`absent: unrealized`). Absent evidence is

@@ -12,6 +12,7 @@
 
 use project_portfolio_management_matcher::{Goal, Plan};
 use serde_json::Value;
+use uuid::Uuid;
 
 /// The result of merging a duplicate into a surviving (main) plan.
 pub struct MergeOutcome {
@@ -29,12 +30,14 @@ pub struct MergeOutcome {
 ///   `in_language`): keep main's value, else take the duplicate's.
 /// - **Lists** (`alternate_names`, `goals`, `keywords`, `tags`,
 ///   `same_as`, `identifiers`, `relationships`): unioned, dropping exact
-///   duplicates.
+///   duplicates. A link of one of the two plans to the other, or to itself,
+///   is left out: `pids` are theirs, and it would lead to the survivor itself
+///   or to the deleted plan (AU-178).
 /// - The duplicate's primary `name` is put first in the survivor's
 ///   `alternate_names` (when it differs). `name` and `kind` are never
 ///   changed.
 #[must_use]
-pub fn merge_plans(main: &Plan, duplicate: &Plan) -> MergeOutcome {
+pub fn merge_plans(main: &Plan, duplicate: &Plan, pids: [Uuid; 2]) -> MergeOutcome {
     let mut merged = main.clone();
 
     // The duplicate's former name becomes an alternate name on main.
@@ -86,6 +89,9 @@ pub fn merge_plans(main: &Plan, duplicate: &Plan) -> MergeOutcome {
     merged.relationships = union_by(&main.relationships, &duplicate.relationships, |a, b| {
         a.relation == b.relation && a.plan_id == b.plan_id
     });
+    merged.relationships.retain(|link| {
+        Uuid::parse_str(link.plan_id.trim()).map_or(true, |named| !pids.contains(&named))
+    });
 
     let transferred = serde_json::to_value(duplicate).unwrap_or(Value::Null);
     MergeOutcome {
@@ -122,6 +128,45 @@ mod tests {
     use project_portfolio_management_matcher::{
         IdentifierScheme, PlanIdentifier, PlanRelationship, RelationKind,
     };
+
+    /// The merge of two plans whose pids nothing names.
+    fn merge_plans(main: &Plan, duplicate: &Plan) -> MergeOutcome {
+        super::merge_plans(main, duplicate, [Uuid::from_u128(1), Uuid::from_u128(2)])
+    }
+
+    /// AU-178: two plans that refer to each other left the survivor a link to itself and one to the deleted plan.
+    #[test]
+    fn the_links_between_the_two_plans_go_with_the_merge() {
+        let (one, two, third) = (Uuid::from_u128(1), Uuid::from_u128(2), Uuid::from_u128(3));
+        let link = |relation, plan_id: String| PlanRelationship { relation, plan_id };
+        let mut main = project("P");
+        main.relationships = vec![
+            link(RelationKind::DependsOn, two.to_string()),
+            link(RelationKind::DependsOn, third.to_string()),
+        ];
+        let mut dup = project("Q");
+        dup.relationships = vec![
+            // Any way of writing the pid is the pid.
+            link(
+                RelationKind::BlockedBy,
+                format!(" {} ", one.braced().to_string().to_uppercase()),
+            ),
+            link(RelationKind::BlockedBy, "elsewhere".into()),
+        ];
+        let out = super::merge_plans(&main, &dup, [one, two]);
+        let left: Vec<String> = out
+            .merged
+            .relationships
+            .into_iter()
+            .map(|r| r.plan_id)
+            .collect();
+        assert_eq!(left, [third.to_string(), "elsewhere".to_string()]);
+        assert_eq!(
+            out.transferred["relationships"].as_array().map(Vec::len),
+            Some(2),
+            "the record of the merge keeps what the duplicate said"
+        );
+    }
 
     fn project(name: &str) -> Plan {
         Plan::new(name)

@@ -81,6 +81,21 @@ pub enum JointError {
     Schedule(RunError),
     /// There is no budget line to cost.
     NoLines,
+    /// The delay cost of an iteration does not fit an `i64` (AU-178): a rate and a delay no budget has.
+    DelayCostTooLarge,
+}
+
+/// The delay cost of an iteration `days` business days late, and its total cost with it; `None` when one does not fit.
+fn with_delay(cost: i64, days: i64, rate: i64) -> Option<(i64, i64)> {
+    let delay_cost = days.max(0).checked_mul(rate)?;
+    Some((delay_cost, cost.checked_add(delay_cost)?))
+}
+
+/// The mean of `values`, added up in an `i128`: many large delay costs do not fit an `i64` together (AU-178).
+fn mean(values: &[i64]) -> i64 {
+    let sum: i128 = values.iter().copied().map(i128::from).sum();
+    let count = i128::try_from(values.len()).unwrap_or(1).max(1);
+    i64::try_from(sum / count).unwrap_or_default()
 }
 
 /// Run both models together.
@@ -133,6 +148,7 @@ pub fn simulate<S: std::hash::BuildHasher>(
     let mut delay_costs: Vec<i64> = Vec::with_capacity(n);
     let mut line_costs: Vec<Vec<f64>> = vec![Vec::with_capacity(n); lines.len()];
     let mut quad = Quadrants::default();
+    let mut too_large = false;
     let schedule = schedule_risk::simulate_with(
         nodes,
         edges,
@@ -170,8 +186,11 @@ pub fn simulate<S: std::hash::BuildHasher>(
                     total += e.impact_minor;
                 }
             }
-            let delay_cost = delay.max(0) * delay_cost_per_day_minor;
-            total += delay_cost;
+            let Some((delay_cost, total)) = with_delay(total, delay, delay_cost_per_day_minor)
+            else {
+                too_large = true;
+                return;
+            };
             let (ok_cost, ok_time) = (total <= budget, delay <= 0);
             match (ok_cost, ok_time) {
                 (true, true) => quad.both += 1,
@@ -185,6 +204,9 @@ pub fn simulate<S: std::hash::BuildHasher>(
         },
     )
     .map_err(JointError::Schedule)?;
+    if too_large {
+        return Err(JointError::DelayCostTooLarge);
+    }
 
     let n_i = i64::try_from(n).unwrap_or(1);
     let mut sorted = costs.clone();
@@ -203,8 +225,8 @@ pub fn simulate<S: std::hash::BuildHasher>(
         budget_minor: budget,
         spent_minor: spent,
         delay_cost_per_day_minor,
-        mean_cost_minor: costs.iter().sum::<i64>() / n_i,
-        mean_delay_cost_minor: delay_costs.iter().sum::<i64>() / n_i,
+        mean_cost_minor: mean(&costs),
+        mean_delay_cost_minor: mean(&delay_costs),
         cost_percentiles: [10_u32, 50, 80, 90]
             .iter()
             .map(|p| (*p, nearest_rank(&sorted, *p)))
@@ -421,6 +443,52 @@ mod tests {
         assert_eq!(free.budget_confidence_bp, 10_000);
         assert_eq!(free.finish_confidence_bp, 0);
         assert_eq!(free.quadrants.budget_only, free.schedule.iterations);
+    }
+
+    /// AU-178: the total of many large delay costs is past an `i64` when each of them fits.
+    #[test]
+    fn the_dearest_delay_the_route_accepts_has_a_mean() {
+        let e = est(&[(1, 5, 5), (2, 3, 3)]);
+        let l = [line(10, 10_000, 10_000, 10_000)];
+        let sev = [Event {
+            risk: id(50),
+            task: id(1),
+            probability_bp: 10_000,
+            impact_days: 1_000,
+        }];
+        let params = Params {
+            iterations: 20_000,
+            ..Params::default()
+        };
+        let o = run(&e, &sev, &l, &[], 1_000_000_000_000, params);
+        assert_eq!(o.mean_delay_cost_minor, 1_000_000_000_000_000);
+        assert_eq!(o.mean_cost_minor, 1_000_000_000_010_000);
+        // One delay cost that does not fit at all is refused, not a panic.
+        let refused = |days, cost| {
+            let sev = [Event {
+                impact_days: days,
+                ..sev[0]
+            }];
+            let l = [line(10, cost, cost, cost)];
+            let (nodes, edges) = chain();
+            simulate(
+                &nodes,
+                &edges,
+                &WorkCalendar::mon_fri(),
+                &[],
+                &e,
+                &sev,
+                &l,
+                &[],
+                i64::MAX,
+                Params::default(),
+            )
+            .err()
+        };
+        assert_eq!(refused(2, 1), Some(JointError::DelayCostTooLarge));
+        assert_eq!(refused(1, 1), Some(JointError::DelayCostTooLarge));
+        assert_eq!(refused(1, 0), None);
+        assert_eq!(mean(&[]), 0);
     }
 
     #[test]

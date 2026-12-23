@@ -110,6 +110,34 @@ async fn float_critical_chains_cycles_unscheduled_and_what_moved() {
         // A task with no duration is listed with why, not given a float of zero.
         assert_eq!(cpm["unscheduled"][0]["pid"], loose.as_str());
         assert_eq!(cpm["unscheduled"][0]["reason"], "no_duration");
+        // AU-162: with what is stored, so that a form which saves every field can show them first.
+        let partly = task(&request, &p, "Partly", None, Some(6)).await;
+        request
+            .put(&format!("/api/plans/{p}/tasks/{partly}/schedule"))
+            .json(&json!({ "duration_days": 6, "constraint_kind": "fnlt", "constraint_date": "2026-12-01", "deadline": "2026-12-04" }))
+            .await
+            .assert_status_ok();
+        let again: Value = request.get(&format!("/api/plans/{p}/cpm")).await.json();
+        let row = again["unscheduled"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|u| u["pid"] == partly.as_str())
+            .cloned()
+            .unwrap();
+        assert_eq!(
+            row,
+            json!({
+                "pid": partly, "title": "Partly", "reason": "no_anchor", "external": false,
+                "planned_start": null, "duration_days": 6,
+                "duration_optimistic_days": null, "duration_pessimistic_days": null,
+                "constraint": "fnlt", "constraint_date": "2026-12-01", "deadline": "2026-12-04",
+            })
+        );
+        request
+            .delete(&format!("/api/plans/{p}/tasks/{partly}"))
+            .await
+            .assert_status_ok();
         assert!(
             cpm["nodes"]
                 .as_array()

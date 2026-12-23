@@ -9,6 +9,11 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Fixed — an unscheduled task comes with its stored schedule (AU-162) (2026-12-22)
+
+- Each entry of `unscheduled` in `GET /api/plans/{pid}/cpm` has `external`, `planned_start`, the three durations, `constraint`, `constraint_date` and `deadline`.
+- Not done here: the page that erased them is changed in its own commit.
+
 ### Fixed — board trends are the latest snapshots (AU-130) (2026-12-22)
 
 - `GET /api/board/trends` keeps the latest `limit` snapshots, oldest first, and answers `truncated`. Not done: the page does not show `truncated`.

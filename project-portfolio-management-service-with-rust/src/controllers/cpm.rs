@@ -693,8 +693,21 @@ async fn plan_cpm(
             }
             v
         }).collect::<Vec<_>>(),
-        "unscheduled": result.unscheduled.iter().map(|u| serde_json::json!({
-            "pid": u.pid, "title": name(u.pid), "reason": u.reason })).collect::<Vec<_>>(),
+        // With what is stored, as a form that saves all of it must first show it (AU-162).
+        "unscheduled": result.unscheduled.iter().map(|u| {
+            let t = by.get(&u.pid);
+            serde_json::json!({
+                "pid": u.pid, "title": name(u.pid), "reason": u.reason,
+                "external": net.external.contains_key(&u.pid),
+                "planned_start": t.and_then(|t| t.start_date),
+                "duration_days": t.and_then(|t| t.duration_days),
+                "duration_optimistic_days": t.and_then(|t| t.duration_optimistic_days),
+                "duration_pessimistic_days": t.and_then(|t| t.duration_pessimistic_days),
+                "constraint": t.and_then(|t| t.constraint_kind.clone()),
+                "constraint_date": t.and_then(|t| t.constraint_date),
+                "deadline": t.and_then(|t| t.deadline),
+            })
+        }).collect::<Vec<_>>(),
         "edges": net.edges.iter().filter(|e| !only_critical || (shown_pids.contains(&e.pred) && shown_pids.contains(&e.succ))).map(|e| serde_json::json!({
             "pid": e.pid, "predecessor_pid": e.pred, "successor_pid": e.succ,
             "kind": e.kind, "lag_days": e.lag,

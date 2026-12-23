@@ -235,7 +235,7 @@ behaviours worth pinning:
 | POST / GET / DELETE | `/plans/{pid}/tasks/{t_pid}/costs` · `…/{c_pid}` | Material / fixed expenses with accrual `start`/`prorated`/`end` |
 | GET | `/plans/{pid}/cost-plan` | Planned cost by period, **per currency** |
 | POST / GET | `/plans/{pid}/labour-costs/record` · `/labour-costs` | Cost of recorded time, snapshotted with the rate used |
-| GET | `/plans/{pid}/cpm` | Network **including tasks of other plans it is linked to** (cross-plan float; each node on its own plan's calendar). A link to a plan the caller cannot read is left out of the calculation and shown only as a restricted edge; cross-plan edges carry `cross_plan: true`. Bounded: a cap on the other plans and tasks followed |
+| GET | `/plans/{pid}/cpm` | Network **including tasks of other plans it is linked to** (cross-plan float; each node on its own plan's calendar). A link to a plan the caller cannot read is left out of the calculation and shown only as a restricted edge; cross-plan edges carry `cross_plan: true`. Bounded: a cap on the other plans and tasks followed. A task that cannot be placed is in `unscheduled` with the reason and its stored start, durations, constraint and deadline |
 
 **Finance gate.** Every cost-rate route is available only to a caller
 the policy admits to the `finance` area (`access=admin` or

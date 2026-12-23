@@ -416,15 +416,14 @@ async fn board_trends(
     // The snapshots are totals recorded over **every** plan, private ones included, so
     // they cannot be filtered for someone who may not see them: a privileged read.
     authorize_oversight_read(&caller)?;
-    let limit = query.limit.unwrap_or(100).min(500);
+    let kept = usize::try_from(query.limit.unwrap_or(100).min(500)).unwrap_or(500);
     // The newest ones (AU-130), and one more to know whether older ones are left out.
     let mut rows: Vec<insight_snapshots::Model> = sqlx::query_as(
         "SELECT * FROM insight_snapshots WHERE kind = 'estate' ORDER BY taken_at DESC, id DESC LIMIT $1",
     )
-    .bind(i64::try_from(limit).unwrap_or(i64::MAX).saturating_add(1))
+    .bind(i64::try_from(kept + 1).unwrap_or(i64::MAX))
     .fetch_all(crate::db::pool(&ctx))
     .await?;
-    let kept = usize::try_from(limit).unwrap_or(usize::MAX);
     let truncated = rows.len() > kept;
     rows.truncate(kept);
     rows.reverse();

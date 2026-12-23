@@ -10,7 +10,7 @@
 //!
 //! Demand on a day is the summed `percent` of the person's **unfinished** tasks
 //! whose earliest dates cover it (on a day that task works) plus any fixed
-//! background load. Capacity is the person's availability range in force that
+//! background load. A milestone (zero days) asks for no time. Capacity is the person's availability range in force that
 //! day ([`crate::availability`]). A day no range covers has no declared capacity
 //! (CF-7): it is over only when its demand exceeds
 //! [`crate::availability::MAX_PERCENT`], is leveled down to that bound, and is

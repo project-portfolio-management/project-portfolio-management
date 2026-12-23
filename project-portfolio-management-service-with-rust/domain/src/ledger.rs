@@ -127,6 +127,7 @@ pub struct Line {
 /// A mapped cost code with the ledger's total and the register's.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Matched {
+    /// The cost codes of the line that the ledger names, in order, separated by commas.
     pub cost_code: String,
     pub line_pid: Uuid,
     pub currency: String,
@@ -165,10 +166,11 @@ pub struct Report {
     pub reconciled: bool,
 }
 
-/// Reconcile `rows` against `map` (lower-cased cost code to line).
+/// Reconcile `rows` against `map` (lower-cased cost code to line). Codes of one line are taken together, since the
+/// register holds one figure for the line (AU-170).
 #[must_use]
 pub fn reconcile(rows: &[Row], map: &HashMap<String, Line>) -> Report {
-    let mut matched: BTreeMap<String, Matched> = BTreeMap::new();
+    let mut matched: HashMap<Uuid, (BTreeMap<String, String>, Matched)> = HashMap::new();
     let mut unmatched: BTreeMap<(String, String), Unmatched> = BTreeMap::new();
     let mut mismatches = Vec::new();
     for r in rows {
@@ -193,24 +195,35 @@ pub fn reconcile(rows: &[Row], map: &HashMap<String, Line>) -> Report {
                 amount_minor: r.amount_minor,
             }),
             Some(l) => {
-                let m = matched.entry(key).or_insert_with(|| Matched {
-                    cost_code: r.cost_code.clone(),
-                    line_pid: l.line_pid,
-                    currency: l.currency.clone(),
-                    ledger_minor: 0,
-                    register_minor: l.actual_minor,
-                    difference_minor: 0,
-                    rows: 0,
+                let (codes, m) = matched.entry(l.line_pid).or_insert_with(|| {
+                    let line = Matched {
+                        cost_code: String::new(),
+                        line_pid: l.line_pid,
+                        currency: l.currency.clone(),
+                        ledger_minor: 0,
+                        register_minor: l.actual_minor,
+                        difference_minor: 0,
+                        rows: 0,
+                    };
+                    (BTreeMap::new(), line)
                 });
+                codes.entry(key).or_insert_with(|| r.cost_code.clone());
                 m.ledger_minor += r.amount_minor;
                 m.rows += 1;
             }
         }
     }
-    let mut matched: Vec<Matched> = matched.into_values().collect();
-    for m in &mut matched {
-        m.difference_minor = m.ledger_minor - m.register_minor;
-    }
+    let mut matched: Vec<(BTreeMap<String, String>, Matched)> = matched.into_values().collect();
+    // By the first code of each line; no code is on two lines.
+    matched.sort_by(|a, b| a.0.first_key_value().cmp(&b.0.first_key_value()));
+    let matched: Vec<Matched> = matched
+        .into_iter()
+        .map(|(codes, mut m)| {
+            m.cost_code = codes.into_values().collect::<Vec<_>>().join(", ");
+            m.difference_minor = m.ledger_minor - m.register_minor;
+            m
+        })
+        .collect();
     let unmatched: Vec<Unmatched> = unmatched.into_values().collect();
     let reconciled = unmatched.is_empty()
         && mismatches.is_empty()
@@ -341,6 +354,35 @@ mod tests {
         );
         let clean = reconcile(&rows[..2], &map);
         assert!(clean.reconciled);
+    }
+
+    /// AU-170: the register holds one figure for a line, so the ledger's two codes on it are compared together.
+    #[test]
+    fn two_codes_on_one_line_reconcile_together() {
+        let shared = line("GBP", 300);
+        let map = HashMap::from([
+            ("cc-2".to_string(), shared.clone()),
+            ("cc-1".to_string(), shared),
+            ("cc-0".to_string(), line("GBP", 50)),
+        ]);
+        let rows =
+            parse("cost_code,amount_minor,currency\nCC-2,200,GBP\nCC-1,100,GBP\nCC-0,50,GBP")
+                .unwrap();
+        let r = reconcile(&rows, &map);
+        assert!(r.reconciled, "{r:?}");
+        let seen: Vec<(&str, i64, i64, usize)> = r
+            .matched
+            .iter()
+            .map(|m| {
+                (
+                    m.cost_code.as_str(),
+                    m.ledger_minor,
+                    m.register_minor,
+                    m.rows,
+                )
+            })
+            .collect();
+        assert_eq!(seen, [("CC-0", 50, 50, 1), ("CC-1, CC-2", 300, 300, 2)]);
     }
 
     #[test]

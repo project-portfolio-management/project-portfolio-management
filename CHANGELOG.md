@@ -18,6 +18,8 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 23 December
 
+- **Two cost codes on one budget line are compared with it together (AU-170, ledger part).** Each was compared with the whole line, so both showed a difference.
+  Not done: the same item's value, funding and cost-rate parts.
 - **Work that ends in a state of another name is finished (AU-168).** The workload, readiness, fever, buffer, flow and automation figures looked for the
   word `done`. They now go by the state's category, and a state from before the workflow keeps its built-in meaning. Not done: automations still offer only
   the built-in state names, and the flow chart draws no band for another name.

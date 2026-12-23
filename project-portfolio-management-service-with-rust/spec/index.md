@@ -2028,6 +2028,8 @@ and its English `detail`; each fact a screen must show is a field, not only Engl
   may read draws on the allocation), `not_on_a_line` (allocated but planned on no line) or `lines_over_plan` (the lines
   plan more than was allocated); both are null when every unit is traced (`domain/src/ledger.rs` `untraced_reason`).
   Tests: `untraced_money_says_why_as_a_code` (domain), `tests/organizations.rs`.
+- **A ledger row is matched by budget line.** Cost codes mapped to one line are taken together, since the register holds
+  one figure for the line; the answer names them all (AU-170). Test: `two_codes_on_one_line_reconcile_together` (domain).
 
 ## Figures: bounds and fallbacks (FIG-1 to FIG-3, from `spec/rust-checked-arithmetic`)
 

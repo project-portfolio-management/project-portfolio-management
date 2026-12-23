@@ -9,6 +9,10 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Fixed — a ledger row is matched by budget line (AU-170, first part) (2026-12-23)
+
+- Codes mapped to one line are summed before the comparison, and the row names them all. Not done: `value.rs`, `funding.rs` and `cost_rates.rs`.
+
 ### Fixed — finished work goes by the category of its state (AU-168) (2026-12-23)
 
 - `workflow::work_category` is the one rule for the views that count work; a state the workflow does not declare keeps its built-in meaning. Moves are

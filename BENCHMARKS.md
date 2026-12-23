@@ -604,14 +604,14 @@ How to read it:
   proptest shrinking the failure. They are detected, but they are the slowest part of a run.
 - **"Unviable"** mutants do not compile; they say nothing about the tests.
 
-**In CI.** The `mutants` job in `ci.yml` (part of `ci-ok`) mutates only the matcher lines a push or pull request
-changed (`--in-diff`) and fails on a survivor. `mutants.yml` runs every mutant weekly and uploads the report; like the
+**In CI.** The `mutants` job in `ci.yml` (part of `ci-ok`) mutates only the matcher lines changed since the last
+commit that passed CI, or in a pull request (`--in-diff`; `scripts/mutation-base.py`), and fails on a survivor. `mutants.yml` runs every mutant weekly and uploads the report; like the
 fuzz and chaos runs it is not a merge gate.
 
 **The service's domain crate (OA-7, 12 December 2026).** The service's scope is its pure rules, the
 `project-portfolio-management-domain` crate, tested by its own library tests, which need no database; the controllers
 are left out, as their tests need PostgreSQL and a run would report them as missed. The move to `jiff` that the scope
-waited for is done. `ci.yml`'s `mutants-domain` job mutates the domain lines a push changed and fails on a survivor
+waited for is done. `ci.yml`'s `mutants-domain` job mutates the domain lines changed since the same commit and fails on a survivor
 (part of `ci-ok`); `mutants.yml`'s `domain` job runs every mutant weekly in eight shards. Command, from the service's
 directory: `cargo mutants --package project-portfolio-management-domain` (add `--in-diff <file>` for changed lines).
 The configuration is the service's `.cargo/mutants.toml`, which excludes four mutants by name, each with the reason no

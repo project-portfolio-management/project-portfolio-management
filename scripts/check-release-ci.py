@@ -3,8 +3,8 @@
 
 Queries GitHub's workflow-runs API for `workflow` filtered by `head_sha` and
 verifies that at least one completed run for the exact commit concluded with
-`success` (and, when job details are inspected or provided, that the aggregate
-`ci-ok` job succeeded).
+`success`. Only a push run on `main` counts (AU-155): a pull request's run tests
+a merge that may never have been made, and may come from a fork.
 
 Exits 0 and prints the winning run's `html_url` to stdout on pass; exits 1 with
 a clear reason on stderr otherwise.
@@ -25,7 +25,6 @@ from typing import Any
 def select_passing_run(
     runs: list[dict[str, Any]],
     expected_sha: str,
-    required_event_excludes: tuple[str, ...] = (),
 ) -> tuple[dict[str, Any] | None, str]:
     """Return `(run, reason)` for the first completed successful run matching `expected_sha`."""
     expected = expected_sha.strip().lower()
@@ -45,10 +44,11 @@ def select_passing_run(
         return None, f"no CI workflow runs found for commit {expected[:12]}"
 
     filtered = [
-        r for r in matching if r.get("event") not in required_event_excludes
+        r for r in matching if r.get("event") == "push" and r.get("head_branch") == "main"
     ]
     if not filtered:
-        return None, f"no eligible CI workflow runs found for commit {expected[:12]}"
+        kinds = sorted({f"{r.get('event')} on {r.get('head_branch')}" for r in matching})
+        return None, f"no push run on main for commit {expected[:12]} (found: {', '.join(kinds)})"
 
     for run in filtered:
         if run.get("status") == "completed" and run.get("conclusion") == "success":

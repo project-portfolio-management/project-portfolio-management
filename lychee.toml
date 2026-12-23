@@ -3,18 +3,14 @@
 # installed, `python3 scripts/check-links.py` does the same check with the
 # standard library (that is the checker verified in this repository).
 offline = true
+hidden = true
 include_fragments = "full"
 no_progress = true
 extensions = ["md"]
+# Each is a regular expression over the whole path, so it is held to one directory's whole name: a bare `.git` also left out
+# `.github` and the site's folder, and a bare `build` any path with those letters (AU-155).
 exclude_path = [
-  "target",
-  "special-files-for-public-repos",
-  "node_modules",
-  ".svelte-kit",
-  "build",
-  "dist",
-  "coverage",
-  "playwright-report",
-  "test-results",
-  ".git",
+  "(^|/)(target|special-files-for-public-repos|node_modules|\\.svelte-kit|build|dist|coverage|playwright-report|test-results|\\.git)(/|$)",
+  # Other checkouts of this repository, which have their own check, and the design system that scripts/fetch-lily.sh fetches.
+  "(^|/)(\\.claude/worktrees|vendor)(/|$)",
 ]

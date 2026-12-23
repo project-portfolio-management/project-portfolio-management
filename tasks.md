@@ -5413,7 +5413,7 @@ Order and reasons: [`plan.md`](plan.md) §100. A fix is one commit with its spec
   named as skipped; the self-test plants a file with such a name and runs in CI. RE-30 is not fully done until then.
 - [ ] **AU-154 (S, part owner) — Pull requests always show red.** **Acceptance:** the owner turns on the dependency graph, or the job goes; Svelte is
   raised in both packages together; every cargo test job refuses a lock file that does not fit.
-- [ ] **AU-155 (M) — Gates with gaps.** **Acceptance:** the mutation check compares with the last commit that passed; a release needs a push run on
+- [x] **AU-155 (M) — Gates with gaps.** **Fixed 2026-12-23; the release part is not yet run.** **Acceptance:** the mutation check compares with the last commit that passed; a release needs a push run on
   `main` and waits for the bill of materials; the unused-dependency and link checks read what they say; the tests of the local CI scripts run in CI.
 - [ ] **AU-156 (L, in slices; the gate waits for OQ-28) — Test coverage.** Service crate 97.44% of lines, web unit tests 28.49%, iOS package 39.7%, Android
   not measured. **Acceptance, by slice:** (a) coverage is collected from Playwright and shown with the unit figure; (b) the iOS and Android

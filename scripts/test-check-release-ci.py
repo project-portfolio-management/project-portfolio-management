@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Non-publishing unit tests for scripts/check-release-ci.py (PR-1).
 
-Covers all six required cases: successful, absent, pending, failed, cancelled,
-and different-commit runs.
+Covers the required cases: successful, absent, pending, failed, cancelled and
+different-commit runs, and a run that is not a push to main.
 """
 
 from __future__ import annotations
@@ -32,6 +32,8 @@ class CheckReleaseCiTests(unittest.TestCase):
         runs = [
             {
                 "run_number": 42,
+                "event": "push",
+                "head_branch": "main",
                 "head_sha": SHA,
                 "status": "completed",
                 "conclusion": "success",
@@ -55,6 +57,8 @@ class CheckReleaseCiTests(unittest.TestCase):
             runs = [
                 {
                     "run_number": 10,
+                    "event": "push",
+                    "head_branch": "main",
                     "head_sha": SHA,
                     "status": status,
                     "conclusion": None,
@@ -68,6 +72,8 @@ class CheckReleaseCiTests(unittest.TestCase):
         runs = [
             {
                 "run_number": 11,
+                "event": "push",
+                "head_branch": "main",
                 "head_sha": SHA,
                 "status": "completed",
                 "conclusion": "failure",
@@ -81,6 +87,8 @@ class CheckReleaseCiTests(unittest.TestCase):
         runs = [
             {
                 "run_number": 12,
+                "event": "push",
+                "head_branch": "main",
                 "head_sha": SHA,
                 "status": "completed",
                 "conclusion": "cancelled",
@@ -94,6 +102,8 @@ class CheckReleaseCiTests(unittest.TestCase):
         runs = [
             {
                 "run_number": 99,
+                "event": "push",
+                "head_branch": "main",
                 "head_sha": OTHER_SHA,
                 "status": "completed",
                 "conclusion": "success",
@@ -104,6 +114,18 @@ class CheckReleaseCiTests(unittest.TestCase):
         self.assertIsNone(winner)
         self.assertIn("no CI run matches commit", reason)
 
+    def test_only_a_push_run_on_main_counts(self) -> None:
+        def run(event: str, branch: str) -> dict:
+            return {"run_number": 5, "head_sha": SHA, "status": "completed", "conclusion": "success",
+                    "event": event, "head_branch": branch}
+
+        for event, branch in (("pull_request", "main"), ("workflow_dispatch", "main"), ("push", "feature")):
+            winner, reason = mod.select_passing_run([run(event, branch)], SHA)
+            self.assertIsNone(winner, f"{event} on {branch}")
+            self.assertIn(f"no push run on main for commit {SHA[:12]} (found: {event} on {branch})", reason)
+        winner, _ = mod.select_passing_run([run("pull_request", "x"), run("push", "main")], SHA)
+        self.assertEqual(winner["event"], "push")
+
     def test_cli_offline_file_mode(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             p = Path(td) / "runs.json"
@@ -113,6 +135,8 @@ class CheckReleaseCiTests(unittest.TestCase):
                         "workflow_runs": [
                             {
                                 "run_number": 7,
+                                "event": "push",
+                                "head_branch": "main",
                                 "head_sha": SHA,
                                 "status": "completed",
                                 "conclusion": "success",

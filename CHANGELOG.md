@@ -18,6 +18,10 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 23 December
 
+- **CI's gates read what they say (AU-155).** The mutation checks compare with the last commit that passed CI, not with the push before, so the next push no longer
+  forgets a surviving mutant. A release needs a passing push run on `main`, and no image is published before the bills of materials are made. The
+  unused-dependency jobs each read their own project, and the link check reads `.github`, `.claude` and the site's folder. The tests of the local CI scripts run in
+  CI, and a step refuses a `scripts/test-*` that no workflow runs. Not verified: the release workflow has not run since.
 - **The scan for private identifiers reads every file (AU-153).** It passed over 2,500 files whose names are not ASCII, all translations, without a word. It now
   reads them (nothing was found), counts by kind what it does not read, and names any other file. Its self-test plants such a name and runs in CI. Five more
   scripts read git's list in the same way; one of them ran no site check for a change to such a file. The scan still cannot see a commit message.

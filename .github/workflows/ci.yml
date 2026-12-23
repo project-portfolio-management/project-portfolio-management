@@ -350,12 +350,15 @@ jobs:
 
   mutants:
     name: Matcher mutation test of the changed lines (cargo-mutants)
-    # Mutates only the lines this push or pull request changed (`--in-diff`) and fails if a mutant survives: a
-    # survivor is a change no test notices. Equivalent mutants are excluded, each with its reason, in the crate's
-    # .cargo/mutants.toml. The full suites run weekly in mutants.yml. The service's domain crate has its own job,
+    # Mutates only the lines changed since the last commit that passed, or in this pull request (`--in-diff`), and
+    # fails if a mutant survives: a survivor is a change no test notices. Equivalent mutants are excluded, each with its
+    # reason, in the crate's .cargo/mutants.toml. The full suites run weekly in mutants.yml. The service's domain crate has its own job,
     # `mutants-domain`, below (BENCHMARKS.md, "Mutation testing").
     runs-on: ubuntu-latest
     timeout-minutes: 40
+    permissions:
+      contents: read
+      actions: read # which commit passed last (scripts/mutation-base.py)
     defaults:
       run:
         working-directory: project-portfolio-management-matcher-with-rust
@@ -374,10 +377,9 @@ jobs:
         env:
           BASE_REF: ${{ github.base_ref }}
           BEFORE: ${{ github.event.before }}
+          GH_TOKEN: ${{ github.token }}
         run: |
-          if [ -n "$BASE_REF" ]; then base="origin/$BASE_REF"
-          elif [ -n "$BEFORE" ] && [ "$BEFORE" != "0000000000000000000000000000000000000000" ] && git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then base="$BEFORE"
-          else base="HEAD^"; fi
+          base="$(python3 "$GITHUB_WORKSPACE/scripts/mutation-base.py")"
           git diff --relative "$base"...HEAD -- . > "$RUNNER_TEMP/changes.diff"
           wc -l < "$RUNNER_TEMP/changes.diff"
       - name: Mutate the changed lines
@@ -392,6 +394,9 @@ jobs:
     # mutants go in the service's .cargo/mutants.toml, each with its reason. The full run is weekly, in mutants.yml.
     runs-on: ubuntu-latest
     timeout-minutes: 40
+    permissions:
+      contents: read
+      actions: read # which commit passed last (scripts/mutation-base.py)
     defaults:
       run:
         working-directory: project-portfolio-management-service-with-rust
@@ -410,10 +415,9 @@ jobs:
         env:
           BASE_REF: ${{ github.base_ref }}
           BEFORE: ${{ github.event.before }}
+          GH_TOKEN: ${{ github.token }}
         run: |
-          if [ -n "$BASE_REF" ]; then base="origin/$BASE_REF"
-          elif [ -n "$BEFORE" ] && [ "$BEFORE" != "0000000000000000000000000000000000000000" ] && git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then base="$BEFORE"
-          else base="HEAD^"; fi
+          base="$(python3 "$GITHUB_WORKSPACE/scripts/mutation-base.py")"
           git diff --relative "$base"...HEAD -- domain > "$RUNNER_TEMP/changes.diff"
           wc -l < "$RUNNER_TEMP/changes.diff"
       - name: Mutate the changed lines
@@ -499,7 +503,8 @@ jobs:
           persist-credentials: false
       - uses: bnjbvr/cargo-machete@431e75731b681a69a4cfdeb1315b505778bb5c70 # v0.10.1
         with:
-          path: ${{ matrix.crate }}
+          # `args` is the action's one input. It had `path`, which the action ignored: each job read the whole repository (AU-155).
+          args: ${{ matrix.crate }}
 
   ui:
     name: UI (check, unit, build, Playwright and axe)
@@ -617,6 +622,15 @@ jobs:
         run: python3 scripts/export-site-translation-review.py --check
       - name: The pre-push gate's own test (LC-4)
         run: bash scripts/test-pre-push.sh
+      - name: The tests of the local CI scripts, and of the choice of a base for the mutation jobs (AU-155)
+        run: |
+          bash scripts/test-ci-changes.sh
+          bash scripts/test-ci-local.sh
+          python3 scripts/mutation-base.py --self-test
+      - name: Every scripts/test-* runs in a workflow (AU-155)
+        run: |
+          for t in scripts/test-*; do grep -qF "$t" .github/workflows/*.yml || { echo "$t runs in no workflow"; bad=1; }; done
+          test -z "${bad:-}"
       - name: The alert rules load and their unit tests pass
         run: |
           docker run --rm -v "$PWD/operations/prometheus:/r:ro" -w /r --entrypoint promtool \

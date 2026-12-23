@@ -3,7 +3,7 @@ name: Release
 # Push a tag `vX.Y.Z` to publish a release. The tag must equal the API crate's
 # version; the matcher and UI versions are reported (they version independently).
 # Action pinning: full commit SHAs, enforced by the `pins` job in ci.yml. The `verify` job requires a
-# completed passing `ci.yml` run for the exact tagged commit before any image or release is published (PR-1).
+# completed passing push run of `ci.yml` on `main` for the exact tagged commit before any image or release is published (PR-1).
 
 on:
   push:
@@ -133,7 +133,8 @@ jobs:
 
   image:
     name: Build and push the container image
-    needs: [verify, deny, scan]
+    # The bills of materials too: a release whose SBOM cannot be made must not leave a published image behind (AU-155).
+    needs: [verify, deny, scan, sbom]
     runs-on: ubuntu-latest
     timeout-minutes: 240   # 169 minutes in the v0.2.2 run: linux/arm64 is built under QEMU, with no cache by design
     permissions:

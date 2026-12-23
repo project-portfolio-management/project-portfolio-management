@@ -518,6 +518,8 @@ async fn register_standard(
     }
 
     let mut tx = crate::db::begin(&ctx).await?;
+    // One registration at a time for a plan: two at once would each find no control and add all four (AU-174).
+    super::advisory_lock_on(&mut tx, "standard-controls", plan.pid).await?;
     let mut outcomes = Vec::with_capacity(4);
     for candidate in &standard_control_payloads(&payload) {
         let existing = sqlx::query(

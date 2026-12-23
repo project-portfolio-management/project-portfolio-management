@@ -384,3 +384,160 @@ async fn two_programmes_do_not_both_take_the_last_place() {
     })
     .await;
 }
+
+/// What the other request did, the request that comes second, its body and its answer; then a count to find, of what, and
+/// how many.
+type Case<'a> = (
+    Vec<(&'static str, Vec<&'a str>)>,
+    String,
+    Value,
+    u16,
+    &'static str,
+    &'a str,
+    i64,
+);
+
+/// Run each case, and tell those that went otherwise.
+async fn overtake(
+    request: &axa_test::TestServer,
+    ctx: &axa::AppContext,
+    cases: Vec<Case<'_>>,
+) -> Vec<String> {
+    let mut wrong = Vec::new();
+    for (meanwhile, wanted, body, status, sql, of, found) in cases {
+        let steps: Vec<(&'static str, &[&str])> =
+            meanwhile.iter().map(|(s, b)| (*s, b.as_slice())).collect();
+        let holder = uncommitted(ctx, &steps).await;
+        let (method, url) = wanted.split_once(' ').expect("method");
+        let (answer, _) = release(holder, async {
+            let call = if method == "PUT" {
+                request.put(url)
+            } else {
+                request.post(url)
+            };
+            call.json(&body).await
+        })
+        .await;
+        let there = count(ctx, sql, of).await;
+        if answer.status_code() != status || there != found {
+            wrong.push(format!(
+                "{wanted}: {} ({there} rows): {}",
+                answer.status_code(),
+                answer.text()
+            ));
+        }
+    }
+    wrong
+}
+
+/// AU-174: the smaller places. A request that another one overtook answers as it would have a moment later, and changes
+/// only what it was asked to change.
+#[tokio::test]
+#[ignore = "requires PostgreSQL (DB_URL); run with `cargo test --test main decided_once:: -- --ignored`"]
+async fn a_request_that_was_overtaken_answers_as_if_it_came_later() {
+    axa_test::own_process!();
+    // SAFETY: `own_process!` runs this test alone in its process; nothing has read this variable yet.
+    unsafe { std::env::set_var("DB_MAX_CONNECTIONS", "8") };
+    request::<App, _, _>(|request, ctx| async move {
+        let made = async |url: &str, body: Value| made(&request, url, body).await;
+        let plan = made("/api/plans", json!({ "kind": "Project", "name": "Overtaken" })).await;
+        let p = format!("/api/plans/{plan}");
+        let other = made("/api/plans", json!({ "kind": "Project", "name": "Follows" })).await;
+        let mut tasks: Vec<String> = Vec::new();
+        for (title, due) in [("A", "2026-10-05"), ("B", "2026-10-09"), ("C", "2026-10-12")] {
+            let under = (title == "B").then(|| tasks[0].clone());
+            let body = json!({ "title": title, "due_date": due, "parent_task_pid": under });
+            tasks.push(made(&format!("{p}/tasks"), body).await);
+        }
+        let closing = "0c4f1e2a-0000-4000-8000-0000000000e1";
+        sqlx::query(
+            "INSERT INTO delivery_exceptions (pid, plan_pid, status, opened_at, opened_value, worst_value, worsened_count)
+             VALUES ($1::uuid, $2::uuid, 'open', now(), 'red', 'red', 0)",
+        )
+        .bind(closing)
+        .bind(&other)
+        .execute(db::pool(&ctx))
+        .await
+        .expect("exception");
+        let canvas = made("/api/canvases", json!({ "template": "swot", "title": "Moved" })).await;
+        let item = made(&format!("/api/canvases/{canvas}/items"), json!({ "box": "strengths", "body": "Old" })).await;
+        made(&format!("{p}/risks"), json!({ "title": "Fails", "probability": 4, "impact": 5 })).await;
+        let framework = json!({ "name": "Shared", "decision_model": "steering_committee",
+            "escalation_path": [{ "level": 1, "body": "Board", "trigger": "a tolerance is forecast to be exceeded" }] });
+        let shared = made("/api/governance-frameworks", framework.clone()).await;
+        request.put(&format!("{p}/tolerances/risk")).json(&json!({ "limit": 5 })).await.assert_status_ok();
+
+        let lock = "SELECT pg_advisory_xact_lock(hashtext($1))";
+        let (tree, opening, standard, escalating) = (format!("task-tree:{plan}"), format!("delivery-exception:{plan}"),
+            format!("standard-controls:{plan}"), format!("tolerance-escalation:{plan}"));
+        let exception = "SELECT COUNT(*) FROM delivery_exceptions WHERE plan_pid = $1::uuid AND worsened_count = 1";
+        let cases: Vec<Case> = vec![
+            // An order that leaves out a task which came under the parent meanwhile.
+            (vec![(lock, vec![&tree]), ("UPDATE tasks SET parent_task_pid = NULL WHERE pid = $1::uuid", vec![&tasks[1]])],
+             format!("PUT {p}/task-order"), json!({ "order": [tasks[2], tasks[0]] }), 409,
+             "SELECT COUNT(*) FROM tasks WHERE plan_pid = $1::uuid AND sibling_position IS NOT NULL", &plan, 0),
+            // Each task under the other.
+            (vec![(lock, vec![&tree]),
+                  ("UPDATE tasks SET parent_task_pid = $1::uuid WHERE pid = $2::uuid", vec![&tasks[0], &tasks[1]])],
+             format!("PUT {p}/tasks/{}", tasks[0]),
+             json!({ "title": "A", "due_date": "2026-10-05", "parent_task_pid": tasks[1] }), 422,
+             "SELECT COUNT(*) FROM tasks WHERE plan_pid = $1::uuid AND parent_task_pid IS NOT NULL", &plan, 1),
+            // A due date that a relation made meanwhile does not allow.
+            (vec![("SELECT pg_advisory_xact_lock(hashtext('schedule-links:all'))", vec![]),
+                  ("INSERT INTO task_relations (pid, from_task_pid, to_task_pid, kind)
+                    VALUES (gen_random_uuid(), $1::uuid, $2::uuid, 'precedes')", vec![&tasks[1], &tasks[2]])],
+             format!("PUT {p}/tasks/{}", tasks[2]), json!({ "title": "C", "due_date": "2026-10-06" }), 422,
+             "SELECT COUNT(*) FROM tasks WHERE pid = $1::uuid AND due_date = '2026-10-12'", &tasks[2], 1),
+            // The text of an item that was moved to another box.
+            (vec![("UPDATE canvas_items SET box_key = 'threats' WHERE pid = $1::uuid", vec![&item])],
+             format!("PUT /api/canvases/{canvas}/items/{item}"), json!({ "body": "New" }), 200,
+             "SELECT COUNT(*) FROM canvas_items WHERE pid = $1::uuid AND box_key = 'threats' AND body = 'New'", &item, 1),
+            // A second assessment that finds the plan's exception open.
+            (vec![(lock, vec![&opening]),
+                  ("INSERT INTO delivery_exceptions (pid, plan_pid, status, opened_at, opened_value, worst_value, worsened_count)
+                    VALUES (gen_random_uuid(), $1::uuid, 'open', now(), 'amber_red', 'amber_red', 0)", vec![&plan])],
+             format!("PUT {p}/delivery-confidence"),
+             json!({ "value": "red", "kind": "self", "rationale": "The supplier has stopped the work" }), 200,
+             exception, &plan, 1),
+            // The cause of an exception that was closed.
+            (vec![("UPDATE delivery_exceptions SET status = 'closed', closed_at = now(), decided_by = 'someone',
+                    decision = 'Decided by the board' WHERE pid = $1::uuid", vec![closing])],
+             format!("PUT /api/exceptions/{closing}"), json!({ "cause": "Late" }), 409,
+             "SELECT COUNT(*) FROM delivery_exceptions WHERE pid = $1::uuid AND cause IS NULL", closing, 1),
+            // The four standard controls, one of which is there.
+            (vec![(lock, vec![&standard]),
+                  ("INSERT INTO controls (pid, plan_pid, name, timing, metric, target_value, comparator, source_kind)
+                    VALUES (gen_random_uuid(), $1::uuid, 'Ready', 'feedforward', 'gate_readiness', 1, 'at_least', 'metric')",
+                   vec![&plan])],
+             format!("POST {p}/controls/register-standard"),
+             json!({ "work_in_progress_limit": 6, "cycle_time_p85_days": 10 }), 200,
+             "SELECT COUNT(*) FROM controls WHERE plan_pid = $1::uuid", &plan, 4),
+            // A red tolerance that was escalated.
+            (vec![(lock, vec![&escalating]),
+                  ("INSERT INTO escalations (pid, plan_pid, title, reason_kind, tolerance_dimension, level, raised_on)
+                    VALUES (gen_random_uuid(), $1::uuid, 'Raised', 'tolerance', 'risk', 1, '2026-10-05')", vec![&plan])],
+             format!("POST {p}/tolerances/escalate"), json!({}), 200,
+             "SELECT COUNT(*) FROM escalations WHERE plan_pid = $1::uuid", &plan, 1),
+            // A limit that was set for the first time.
+            (vec![("INSERT INTO plan_tolerances (pid, plan_pid, dimension, limit_value)
+                    VALUES (gen_random_uuid(), $1::uuid, 'cost', 10)", vec![&plan])],
+             format!("PUT {p}/tolerances/cost"), json!({ "limit": 20 }), 200,
+             "SELECT COUNT(*) FROM plan_tolerances WHERE plan_pid = $1::uuid AND dimension = 'cost' AND limit_value = 20",
+             &plan, 1),
+            // An edit of a framework that was edited, and the removal of one that a plan began to follow.
+            (vec![("UPDATE frameworks SET version = 2 WHERE pid = $1::uuid", vec![&shared]),
+                  ("INSERT INTO framework_versions (framework_pid, version, name, body)
+                    SELECT pid, 2, name, body FROM frameworks WHERE pid = $1::uuid", vec![&shared])],
+             format!("PUT /api/governance-frameworks/{shared}"), framework, 200,
+             "SELECT COUNT(*) FROM frameworks WHERE pid = $1::uuid AND version = 3", &shared, 1),
+            (vec![("SELECT 1 FROM frameworks WHERE pid = $1::uuid FOR UPDATE", vec![&shared]),
+                  ("INSERT INTO plan_frameworks (pid, plan_pid, family, framework_pid, version)
+                    VALUES (gen_random_uuid(), $1::uuid, 'governance', $2::uuid, 1)", vec![&other, &shared])],
+             format!("POST /api/governance-frameworks/{shared}/delete"), json!({}), 409,
+             "SELECT COUNT(*) FROM frameworks WHERE pid = $1::uuid AND deleted_at IS NULL", &shared, 1),
+        ];
+        let wrong = overtake(&request, &ctx, cases).await;
+        assert!(wrong.is_empty(), "{wrong:#?}");
+    })
+    .await;
+}

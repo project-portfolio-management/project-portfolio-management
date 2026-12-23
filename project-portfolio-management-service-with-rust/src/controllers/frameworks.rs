@@ -99,14 +99,14 @@ fn view(r: &frameworks::Model, plans_using: u64) -> Value {
 }
 
 /// Count the live plans linked to a framework record; a deleted plan does not hold it (AU-175).
-async fn using(ctx: &AppContext, pid: Uuid) -> Result<u64> {
+async fn using(db: &mut impl crate::db::Session, pid: Uuid) -> Result<u64> {
     let n: i64 =
         sqlx::query_scalar(
             "SELECT COUNT(*) FROM plan_frameworks f JOIN plans p ON p.pid = f.plan_pid AND p.deleted_at IS NULL
              WHERE f.framework_pid = $1",
         )
         .bind(pid)
-        .fetch_one(crate::db::pool(ctx))
+        .fetch_one(db.ex())
         .await?;
     Ok(u64::try_from(n).unwrap_or(0))
 }
@@ -179,6 +179,16 @@ async fn find_visible(
     Ok(row)
 }
 
+/// Hold a live record until the transaction ends, and read its current version; `None` when it is deleted.
+async fn hold_record(tx: &mut crate::db::Tx, pid: Uuid) -> Result<Option<i32>> {
+    Ok(sqlx::query_scalar(
+        "SELECT version FROM frameworks WHERE pid = $1 AND deleted_at IS NULL FOR UPDATE",
+    )
+    .bind(pid)
+    .fetch_optional(tx.conn())
+    .await?)
+}
+
 /// The plan's link for one family, if any. A plan has at most one link per
 /// family.
 async fn link_of(
@@ -204,31 +214,20 @@ async fn set_link(
     version: i32,
     by: Option<&str>,
 ) -> Result<()> {
-    if let Some(existing) = link_of(tx, plan, family).await? {
-        sqlx::query(
-            "UPDATE plan_frameworks SET framework_pid = $1, version = $2, set_by = $3 WHERE id = $4
-             RETURNING id",
-        )
-        .bind(target)
-        .bind(version)
-        .bind(by)
-        .bind(existing.id)
-        .fetch_one(tx.conn())
-        .await?;
-    } else {
-        sqlx::query(
-            "INSERT INTO plan_frameworks (pid, plan_pid, family, framework_pid, version, set_by)
-             VALUES ($1, $2, $3, $4, $5, $6)",
-        )
-        .bind(Uuid::new_v4())
-        .bind(plan)
-        .bind(family.token())
-        .bind(target)
-        .bind(version)
-        .bind(by)
-        .execute(tx.conn())
-        .await?;
-    }
+    sqlx::query(
+        "INSERT INTO plan_frameworks (pid, plan_pid, family, framework_pid, version, set_by)
+         VALUES ($1, $2, $3, $4, $5, $6)
+         ON CONFLICT (plan_pid, family) DO UPDATE
+         SET framework_pid = EXCLUDED.framework_pid, version = EXCLUDED.version, set_by = EXCLUDED.set_by",
+    )
+    .bind(Uuid::new_v4())
+    .bind(plan)
+    .bind(family.token())
+    .bind(target)
+    .bind(version)
+    .bind(by)
+    .execute(tx.conn())
+    .await?;
     Ok(())
 }
 
@@ -356,7 +355,10 @@ async fn get_one(
     Path(pid): Path<String>,
 ) -> Result<Response> {
     let row = find_visible(&ctx, &caller, family, &pid).await?;
-    format::json(view(&row, using(&ctx, row.pid).await?))
+    format::json(view(
+        &row,
+        using(&mut crate::db::pool(&ctx), row.pid).await?,
+    ))
 }
 
 /// `PUT /api/<family>/{pid}` - replace a record's name, description and
@@ -372,9 +374,12 @@ async fn update(
     let p = parse(family, input)?;
     let row = find_visible(&ctx, &caller, family, &pid).await?;
     require_shared_right(&caller, row.owner_plan_pid)?;
-    // An edit is a new version: the plans that follow this one keep the version they pinned until they move.
-    let previous = row.version;
     let mut tx = crate::db::begin(&ctx).await?;
+    // An edit is a new version: the plans that follow this one keep the version they pinned until they move. The record is
+    // held, so two edits at once make two versions (AU-174).
+    let previous = hold_record(&mut tx, row.pid)
+        .await?
+        .ok_or(Error::NotFound)?;
     let row: frameworks::Model = sqlx::query_as(
         "UPDATE frameworks SET name = $1, description = $2, body = $3, version = $4 WHERE id = $5
          RETURNING *",
@@ -398,7 +403,10 @@ async fn update(
     .await
     .map_err(super::audit_failed)?;
     tx.commit().await?;
-    format::json(view(&row, using(&ctx, row.pid).await?))
+    format::json(view(
+        &row,
+        using(&mut crate::db::pool(&ctx), row.pid).await?,
+    ))
 }
 
 /// `DELETE /api/<family>/{pid}` (and its `POST .../delete` twin) -
@@ -411,14 +419,18 @@ async fn remove(
 ) -> Result<Response> {
     let row = find_visible(&ctx, &caller, family, &pid).await?;
     require_shared_right(&caller, row.owner_plan_pid)?;
-    let n = using(&ctx, row.pid).await?;
+    let mut tx = crate::db::begin(&ctx).await?;
+    // Held, so a plan that starts to follow it at the same moment is counted, or finds it gone (AU-174).
+    hold_record(&mut tx, row.pid)
+        .await?
+        .ok_or(Error::NotFound)?;
+    let n = using(&mut tx, row.pid).await?;
     if n > 0 {
         return Err(conflict(&format!(
             "{n} plan(s) follow this; unlink them first"
         )));
     }
     let pid = row.pid;
-    let mut tx = crate::db::begin(&ctx).await?;
     sqlx::query("UPDATE frameworks SET deleted_at = $1 WHERE id = $2 RETURNING id")
         .bind(crate::datetime::Timestamp::now().fixed_offset())
         .bind(row.id)
@@ -530,6 +542,9 @@ async fn link(
                 .await?
                 .map(|l| (l.framework_pid, l.version));
             let mut tx = crate::db::begin(&ctx).await?;
+            hold_record(&mut tx, record.pid).await?.ok_or_else(|| {
+                unprocessable("framework_pid names a record that was just deleted")
+            })?;
             set_link(
                 &mut tx,
                 plan.pid,
@@ -706,7 +721,7 @@ async fn effective(
         _ => None,
     };
     let plans_using = match &f.record {
-        Some(x) => using(ctx, x.pid).await?,
+        Some(x) => using(&mut crate::db::pool(ctx), x.pid).await?,
         None => 0,
     };
     let mut out = Map::new();

@@ -50,25 +50,25 @@ fn check_task_if_match(headers: &HeaderMap, task: &tasks::Model) -> Result<()> {
     ))
 }
 
-/// Compare again with the row locked, so a change committed meanwhile is not overwritten. The task must still be in
-/// the plan the request was authorised for.
-async fn recheck_task_if_match(
+/// The task, held until the transaction ends, and compared again with `If-Match` when it is sent, so a change committed
+/// meanwhile is not overwritten. It must still be in the plan the request was authorised for.
+async fn lock_task(
     tx: &mut crate::db::Tx,
     headers: &HeaderMap,
     task: &tasks::Model,
-) -> Result<()> {
-    if !headers.contains_key(axum::http::header::IF_MATCH) {
-        return Ok(());
-    }
-    let current: Option<tasks::Model> = sqlx::query_as(
+) -> Result<tasks::Model> {
+    let current: tasks::Model = sqlx::query_as(
         "SELECT * FROM tasks WHERE id = $1 AND plan_pid = $2 AND deleted_at IS NULL FOR UPDATE",
     )
     .bind(task.id)
     .bind(task.plan_pid)
     .fetch_optional(tx.conn())
-    .await?;
-    check_task_if_match(headers, &current.ok_or(Error::NotFound)?)
+    .await?
+    .ok_or(Error::NotFound)?;
+    check_task_if_match(headers, &current)?;
+    Ok(current)
 }
+
 /// The task wire view (adds blocked-age calendar days to the stored row).
 pub(crate) fn task_view(task: &tasks::Model) -> serde_json::Value {
     let blocked_days = (task.status == "blocked")
@@ -308,7 +308,13 @@ pub(super) async fn create_task(
         true,
     )
     .await?;
-    super::super::task_tree::check_parent(&ctx, item.pid, None, payload.parent_task_pid).await?;
+    super::super::task_tree::check_parent(
+        &mut crate::db::pool(&ctx),
+        item.pid,
+        None,
+        payload.parent_task_pid,
+    )
+    .await?;
     let now = crate::datetime::Timestamp::now();
     // The task and its opening transition commit together: a task
     // without one would have no measurable start, and the time-based
@@ -515,11 +521,6 @@ pub(super) async fn update_task(
         return Err(refuse("status changes go through PATCH (the board move)"));
     }
     validate_task(&ctx, item.pid, &payload).await?;
-    super::super::task_tree::check_parent(&ctx, item.pid, Some(task.pid), payload.parent_task_pid)
-        .await?;
-    if payload.due_date != task.due_date {
-        super::super::task_relations::check_due_change(&ctx, task.pid, payload.due_date).await?;
-    }
     let task_pid = task.pid;
     // `flow_type` is written only when the body names it (absent keeps it; `null` clears it; a value sets it).
     let sql = if payload.flow_type == FlowTypeField::Keep {
@@ -536,7 +537,19 @@ pub(super) async fn update_task(
          RETURNING *"
     };
     let mut tx = crate::db::begin(&ctx).await?;
-    recheck_task_if_match(&mut tx, &headers, &task).await?;
+    // Both checks on the tasks as they are now, one request at a time (AU-174): two could put each task under the other.
+    super::super::task_tree::hold_tree(&mut tx, item.pid).await?;
+    let task = lock_task(&mut tx, &headers, &task).await?;
+    super::super::task_tree::check_parent(
+        &mut tx,
+        item.pid,
+        Some(task_pid),
+        payload.parent_task_pid,
+    )
+    .await?;
+    if payload.due_date != task.due_date {
+        super::super::task_relations::check_due_change(&mut tx, task_pid, payload.due_date).await?;
+    }
     let mut update = sqlx::query_as(sql)
         .bind(&payload.title)
         .bind(payload.description.as_deref())

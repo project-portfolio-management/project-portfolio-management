@@ -17,26 +17,32 @@ use crate::models::_entities::tasks;
 use crate::task_rollup::{self as rules, Fact};
 
 /// The plan's live tasks.
-async fn plan_tasks(ctx: &AppContext, plan_pid: Uuid) -> Result<Vec<tasks::Model>> {
+async fn plan_tasks(db: &mut impl crate::db::Session, plan_pid: Uuid) -> Result<Vec<tasks::Model>> {
     Ok(
         sqlx::query_as("SELECT * FROM tasks WHERE plan_pid = $1 AND deleted_at IS NULL")
             .bind(plan_pid)
-            .fetch_all(crate::db::pool(ctx))
+            .fetch_all(db.ex())
             .await?,
     )
 }
 
+/// Let one request at a time change which task of the plan is under which, or their order, until the transaction ends
+/// (AU-174). Taken before the rows of the tasks.
+pub(crate) async fn hold_tree(tx: &mut crate::db::Tx, plan: Uuid) -> Result<()> {
+    super::advisory_lock_on(tx, "task-tree", plan).await
+}
+
 /// Validate a requested parent for a task: it must be a live task of the
 /// **same plan**, not the task itself, not one of its own descendants, and
-/// within the depth cap. `child` is `None` on create.
+/// within the depth cap. `child` is `None` on create. A change of a parent calls this under [`hold_tree`].
 pub(crate) async fn check_parent(
-    ctx: &AppContext,
+    db: &mut impl crate::db::Session,
     plan_pid: Uuid,
     child: Option<Uuid>,
     parent: Option<Uuid>,
 ) -> Result<()> {
     let Some(parent) = parent else { return Ok(()) };
-    let all = plan_tasks(ctx, plan_pid).await?;
+    let all = plan_tasks(db, plan_pid).await?;
     if !all.iter().any(|t| t.pid == parent) {
         return Err(unprocessable(
             "parent_task_pid must name a live task of this plan",
@@ -78,7 +84,7 @@ async fn rollup(
 ) -> Result<Response> {
     let plan = find_item(&ctx, &pid).await?;
     let t_pid = super::parse_pid(&t_pid)?;
-    let all = plan_tasks(&ctx, plan.pid).await?;
+    let all = plan_tasks(&mut crate::db::pool(&ctx), plan.pid).await?;
     if !all.iter().any(|t| t.pid == t_pid) {
         return Err(Error::NotFound);
     }
@@ -136,7 +142,9 @@ async fn set_order(
     Json(body): Json<OrderBody>,
 ) -> Result<Response> {
     let plan = find_item(&ctx, &pid).await?;
-    let all = plan_tasks(&ctx, plan.pid).await?;
+    let mut tx = crate::db::begin(&ctx).await?;
+    hold_tree(&mut tx, plan.pid).await?;
+    let all = plan_tasks(&mut tx, plan.pid).await?;
     if let Some(parent) = body.parent_task_pid
         && !all.iter().any(|t| t.pid == parent)
     {
@@ -164,7 +172,6 @@ async fn set_order(
             ),
         ));
     }
-    let mut tx = crate::db::begin(&ctx).await?;
     for (index, task_pid) in body.order.iter().enumerate() {
         let position = i32::try_from(index).map_err(|_| unprocessable("too many tasks"))?;
         let row = all

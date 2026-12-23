@@ -561,6 +561,18 @@ async fn start(
     execution_response(&ctx, ex_pid).await
 }
 
+/// Whether an execution has begun its step `index`: a step that began has an entry in the log.
+async fn begun(db: &mut impl crate::db::Session, ex: Uuid, index: usize) -> Result<bool> {
+    let index = i32::try_from(index).unwrap_or(i32::MAX);
+    Ok(sqlx::query_scalar(
+        "SELECT EXISTS (SELECT 1 FROM process_execution_logs WHERE execution_pid = $1 AND step_index = $2)",
+    )
+    .bind(ex)
+    .bind(index)
+    .fetch_one(db.ex())
+    .await?)
+}
+
 /// Run from `from` in one transaction; if it fails, record the failure on the execution.
 async fn advance_or_fail(
     ctx: &AppContext,
@@ -573,7 +585,8 @@ async fn advance_or_fail(
     let attempt = async {
         let mut tx = crate::db::begin(ctx).await?;
         let ex = lock(&mut tx, ex_pid).await?;
-        if Status::is_final(&ex.status) {
+        // Asked for twice at once, a step begins once (AU-174).
+        if Status::is_final(&ex.status) || begun(&mut tx, ex.pid, from).await? {
             return Ok(());
         }
         run_from(&mut tx, ex, steps, from, actor).await?;
@@ -1042,19 +1055,10 @@ async fn resume(
             // Nothing is waiting and the current step has no log at all: the process stopped
             // between creating the execution and starting its first step (or the next one).
             // Run it now; a step that began is left alone.
-            let begun = sqlx::query(
-                "SELECT 1 FROM process_execution_logs
-                 WHERE execution_pid = $1 AND step_index = $2 LIMIT 1",
-            )
-            .bind(ex.pid)
-            .bind(ex.current_step)
-            .fetch_optional(crate::db::pool(&ctx))
-            .await?
-            .is_some();
-            if !begun {
+            let from = usize::try_from(ex.current_step).unwrap_or(0);
+            if !begun(&mut crate::db::pool(&ctx), ex.pid, from).await? {
                 let steps =
                     version_steps(&mut crate::db::pool(&ctx), ex.process_pid, ex.version).await?;
-                let from = usize::try_from(ex.current_step).unwrap_or(0);
                 advance_or_fail(&ctx, ex.pid, from, &steps, Some(&claims.sub)).await?;
             }
         }

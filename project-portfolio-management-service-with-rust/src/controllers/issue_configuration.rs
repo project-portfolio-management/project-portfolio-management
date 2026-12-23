@@ -255,10 +255,12 @@ async fn change_type(
     require_admin(&caller)?;
     let label = usable_label(&b.label)?;
     let labels = b.labels.as_ref().map(usable_labels).transpose()?;
+    let mut tx = crate::db::begin(&ctx).await?;
+    // Held, so that what the body leaves out keeps what the row holds now (AU-174).
     let row: issue_types::Model =
-        sqlx::query_as("SELECT * FROM issue_types WHERE key = $1 LIMIT 1")
+        sqlx::query_as("SELECT * FROM issue_types WHERE key = $1 FOR UPDATE")
             .bind(key.as_str())
-            .fetch_optional(crate::db::pool(&ctx))
+            .fetch_optional(tx.conn())
             .await?
             .ok_or(Error::NotFound)?;
     let was = type_view(&row);
@@ -276,7 +278,6 @@ async fn change_type(
         .push(" WHERE id = ")
         .push_bind(row.id)
         .push(" RETURNING *");
-    let mut tx = crate::db::begin(&ctx).await?;
     // `fetch_one`: an update that finds no row is an error, as before SQ-1.
     let row: issue_types::Model = q.build_query_as().fetch_one(tx.conn()).await?;
     AuditModel::record_on(
@@ -477,10 +478,12 @@ async fn change_role(
         .as_deref()
         .map(usable_permissions)
         .transpose()?;
+    let mut tx = crate::db::begin(&ctx).await?;
+    // Held, so that what the body leaves out keeps what the row holds now (AU-174).
     let row: organization_roles::Model =
-        sqlx::query_as("SELECT * FROM organization_roles WHERE key = $1 LIMIT 1")
+        sqlx::query_as("SELECT * FROM organization_roles WHERE key = $1 FOR UPDATE")
             .bind(key.as_str())
-            .fetch_optional(crate::db::pool(&ctx))
+            .fetch_optional(tx.conn())
             .await?
             .ok_or(Error::NotFound)?;
     let was = role_view(&row);
@@ -503,7 +506,6 @@ async fn change_role(
         .push(" WHERE id = ")
         .push_bind(row.id)
         .push(" RETURNING *");
-    let mut tx = crate::db::begin(&ctx).await?;
     // `fetch_one`: an update that finds no row is an error, as before SQ-1.
     let row: organization_roles::Model = q.build_query_as().fetch_one(tx.conn()).await?;
     AuditModel::record_on(

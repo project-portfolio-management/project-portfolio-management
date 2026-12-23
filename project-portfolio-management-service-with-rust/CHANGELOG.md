@@ -9,6 +9,16 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Fixed — the smaller places where two requests met (AU-174, the rest) (2026-12-23)
+
+- Two requests at once no longer put two tasks under each other, break a `precedes` relation with a due date, or order the tasks under a parent by an old list.
+- An assessment that finds an exception just opened, a tolerance set for the first time twice, and a framework edited twice were `409`; now both requests succeed. A closed exception is not filled in, and a
+  framework that a plan has just begun to follow is not deleted.
+- The four standard controls, a fixed cost from an import, an escalation of a red tolerance and a step of a resumed process are made once. A new feed token always ends the earlier ones.
+- Text sent for a canvas item, and a new name for an issue type or an organisation role, no longer put back the box or the place another request changed.
+- Not tested with two writers: the fixed cost of an import, and a threshold run beside an assessment. Not done: a parent task set by an import takes no such lock, and two imports that both make a rate table
+  for one person: the second is refused by the database, as before.
+
 ### Fixed — two decisions at the same moment (AU-134, the rest) (2026-12-23)
 
 - The second of two requests no longer writes over the first, or makes its record twice, when: a sprint note or a control action is converted, an idea is converted or dismissed, a scenario is

@@ -124,6 +124,8 @@ async fn set_confidence(
     }
     let actor = caller.actor().unwrap_or("system").to_string();
     let mut tx = crate::db::begin(&ctx).await?;
+    // One assessment or threshold run at a time looks for the plan's open exception and opens one (AU-174).
+    super::advisory_lock_on(&mut tx, "delivery-exception", plan.pid).await?;
     let previous: Option<assessments::Model> = sqlx::query_as(
         "SELECT * FROM delivery_confidence_assessments WHERE plan_pid = $1 ORDER BY id DESC LIMIT 1",
     )
@@ -162,7 +164,7 @@ async fn set_confidence(
     let mut exception = None;
     if rules::opens_exception(&b.value) {
         let open: Option<exceptions::Model> = sqlx::query_as(
-            "SELECT * FROM delivery_exceptions WHERE plan_pid = $1 AND status = 'open' LIMIT 1",
+            "SELECT * FROM delivery_exceptions WHERE plan_pid = $1 AND status = 'open' FOR UPDATE",
         )
         .bind(plan.pid)
         .fetch_optional(tx.conn())
@@ -421,6 +423,12 @@ async fn complete_exception(
         .push_bind(row.id)
         .push(" RETURNING *");
     let mut tx = crate::db::begin(&ctx).await?;
+    // Held, so that an exception closed since it was read is not filled in (AU-174).
+    sqlx::query("SELECT 1 FROM delivery_exceptions WHERE id = $1 AND status = 'open' FOR UPDATE")
+        .bind(row.id)
+        .fetch_optional(tx.conn())
+        .await?
+        .ok_or_else(|| super::conflict("this exception is closed"))?;
     let merged: exceptions::Model = if any {
         q.build_query_as().fetch_one(tx.conn()).await?
     } else {
@@ -492,7 +500,7 @@ async fn decide_exception(
     let mut tx = crate::db::begin(&ctx).await?;
     let done = sqlx::query(
         "UPDATE delivery_exceptions SET status = 'closed', closed_at = $1, decision = $2, decided_by = $3
-         WHERE pid = $4 AND status = 'open'",
+         WHERE pid = $4 AND status = 'open' AND threshold_kind IS NULL",
     )
     .bind(Timestamp::now())
     .bind(b.decision.trim())
@@ -504,7 +512,7 @@ async fn decide_exception(
         return Err(refuse(
             StatusCode::CONFLICT,
             "conflict",
-            "this exception is already closed",
+            "this exception is already closed, or a threshold was attached to it",
         ));
     }
     AuditModel::record_on(

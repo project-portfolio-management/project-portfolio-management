@@ -215,12 +215,36 @@ pub(crate) struct New {
 }
 
 /// Insert an escalation at a level of the plan's governance path, with its first history entry and an audit record.
-pub(crate) async fn insert(
+async fn insert(
     ctx: &AppContext,
     caller: &MaybeAuthUser,
     plan: Uuid,
     n: New,
 ) -> Result<escalations::Model> {
+    insert_unless(ctx, caller, plan, n, false)
+        .await?
+        .ok_or_else(|| super::conflict("the escalation was not raised"))
+}
+
+/// [`insert`], unless the plan has a live escalation of the same tolerance dimension: `None` then. Looked for under a
+/// lock, so two requests at the same moment raise one.
+pub(crate) async fn insert_once(
+    ctx: &AppContext,
+    caller: &MaybeAuthUser,
+    plan: Uuid,
+    n: New,
+) -> Result<Option<escalations::Model>> {
+    insert_unless(ctx, caller, plan, n, true).await
+}
+
+/// The insert behind both; `once` looks for a live escalation of the dimension first.
+async fn insert_unless(
+    ctx: &AppContext,
+    caller: &MaybeAuthUser,
+    plan: Uuid,
+    n: New,
+    once: bool,
+) -> Result<Option<escalations::Model>> {
     let path = path_of(ctx, caller, plan).await?;
     let level = n.level.unwrap_or_else(|| {
         path.first()
@@ -230,6 +254,22 @@ pub(crate) async fn insert(
     let default_to = rules::check_level(level, &path).map_err(|m| unprocessable(&m))?;
     // Row, first history event and audit entry commit together or not at all.
     let mut tx = crate::db::begin(ctx).await?;
+    if once {
+        super::advisory_lock_on(&mut tx, "tolerance-escalation", plan).await?;
+        let live: bool = sqlx::query_scalar(
+            "SELECT EXISTS (SELECT 1 FROM escalations
+             WHERE plan_pid = $1 AND deleted_at IS NULL AND reason_kind = $2 AND tolerance_dimension = $3
+               AND status IN ('open', 'acknowledged'))",
+        )
+        .bind(plan)
+        .bind(&n.reason_kind)
+        .bind(&n.tolerance_dimension)
+        .fetch_one(tx.conn())
+        .await?;
+        if live {
+            return Ok(None);
+        }
+    }
     let row: escalations::Model = sqlx::query_as(
         "INSERT INTO escalations
              (pid, plan_pid, title, description, reason_kind, tolerance_dimension, level, escalated_to,
@@ -264,7 +304,7 @@ pub(crate) async fn insert(
     .map_err(super::audit_failed)?;
     tx.commit().await?;
     tell(ctx, &row, caller.actor(), false, "has been raised with you").await;
-    Ok(row)
+    Ok(Some(row))
 }
 
 /// `POST /api/plans/{pid}/escalations`: raise an escalation. Validates the draft, then inserts it (audited, with its first history entry). Reaches the plan only if it is readable; the `Draft` problems come back as one `422`.

@@ -410,38 +410,24 @@ async fn set_one(
     if !problems.is_empty() {
         return Err(unprocessable(&problems.join("; ")));
     }
-    let existing = find_tolerance(&ctx, plan.pid, dim).await?;
     let amber = i32::try_from(amber).unwrap_or(75);
     let mut tx = crate::db::begin(&ctx).await?;
-    if let Some(row) = existing {
-        sqlx::query(
-            "UPDATE plan_tolerances SET limit_value = $1, amber_from_percent = $2, note = $3, set_by = $4
-             WHERE id = $5
-             RETURNING id",
-        )
-        .bind(b.limit)
-        .bind(amber)
-        .bind(&note)
-        .bind(caller.actor())
-        .bind(row.id)
-        .fetch_one(tx.conn())
-        .await?;
-    } else {
-        sqlx::query(
-            "INSERT INTO plan_tolerances (pid, plan_pid, dimension, limit_value, amber_from_percent, note, set_by)
-             VALUES ($1, $2, $3, $4, $5, $6, $7)
-             RETURNING id",
-        )
-        .bind(Uuid::new_v4())
-        .bind(plan.pid)
-        .bind(dim.token())
-        .bind(b.limit)
-        .bind(amber)
-        .bind(&note)
-        .bind(caller.actor())
-        .fetch_one(tx.conn())
-        .await?;
-    }
+    sqlx::query(
+        "INSERT INTO plan_tolerances (pid, plan_pid, dimension, limit_value, amber_from_percent, note, set_by)
+         VALUES ($1, $2, $3, $4, $5, $6, $7)
+         ON CONFLICT (plan_pid, dimension) DO UPDATE
+         SET limit_value = EXCLUDED.limit_value, amber_from_percent = EXCLUDED.amber_from_percent,
+             note = EXCLUDED.note, set_by = EXCLUDED.set_by",
+    )
+    .bind(Uuid::new_v4())
+    .bind(plan.pid)
+    .bind(dim.token())
+    .bind(b.limit)
+    .bind(amber)
+    .bind(&note)
+    .bind(caller.actor())
+    .execute(tx.conn())
+    .await?;
     AuditModel::record_on(
         tx.conn(),
         plan.pid,
@@ -620,7 +606,8 @@ async fn escalate(
         }
         let token = d["dimension"].as_str().unwrap_or_default();
         let unit = d["unit"].as_str().unwrap_or_default();
-        let row = super::escalations::insert(
+        // One raised by another request since the picture was taken is enough (AU-174).
+        let Some(row) = super::escalations::insert_once(
             &ctx,
             &caller,
             plan.pid,
@@ -639,7 +626,10 @@ async fn escalate(
                 risk_pid: None,
             },
         )
-        .await?;
+        .await?
+        else {
+            continue;
+        };
         raised.push(super::escalations::view(
             &row,
             crate::tz::deployment_today(),
@@ -709,7 +699,7 @@ pub async fn raise_all_needed(ctx: &AppContext, quiet_days: i64) -> Result<usize
                 continue;
             }
             let unit = d["unit"].as_str().unwrap_or_default();
-            super::escalations::insert(
+            let made = super::escalations::insert_once(
                 ctx,
                 &caller,
                 plan.pid,
@@ -729,7 +719,7 @@ pub async fn raise_all_needed(ctx: &AppContext, quiet_days: i64) -> Result<usize
                 },
             )
             .await?;
-            raised += 1;
+            raised += usize::from(made.is_some());
         }
     }
     Ok(raised)

@@ -339,10 +339,14 @@ async fn update_item(
         return Err(unprocessable(&problems.join("; ")));
     }
     let item_pid = item.pid;
-    // By id, the box and body always and the owner and position when given, as the update named before SQ-1; no row
-    // back is an error, as its was.
-    let mut update = sqlx::QueryBuilder::new("UPDATE canvas_items SET box_key = ");
-    update.push_bind(box_key).push(", body = ").push_bind(body);
+    // By id, only while the item is live; the owner and position when given, as the update named before SQ-1.
+    // A field the body leaves out keeps what the row holds now, not what was read above (AU-174).
+    let mut update = sqlx::QueryBuilder::new("UPDATE canvas_items SET box_key = COALESCE(");
+    update
+        .push_bind(payload.box_key)
+        .push(", box_key), body = COALESCE(")
+        .push_bind(payload.body)
+        .push(", body)");
     if let Some(owner) = payload.owner_ref {
         update.push(", owner_ref = ").push_bind(owner);
     }
@@ -352,9 +356,13 @@ async fn update_item(
     update
         .push(" WHERE id = ")
         .push_bind(item.id)
-        .push(" RETURNING *");
+        .push(" AND deleted_at IS NULL RETURNING *");
     let mut tx = crate::db::begin(&ctx).await?;
-    let row: canvas_items::Model = update.build_query_as().fetch_one(tx.conn()).await?;
+    let row: canvas_items::Model = update
+        .build_query_as()
+        .fetch_optional(tx.conn())
+        .await?
+        .ok_or(Error::NotFound)?;
     AuditModel::record_on(
         tx.conn(),
         item_pid,
@@ -380,14 +388,14 @@ async fn delete_item(
     let item_pid = item.pid;
     let now = crate::datetime::OffsetDateTime::from(crate::datetime::Timestamp::now());
     let mut tx = crate::db::begin(&ctx).await?;
-    // By id, as the update of the row read above was before SQ-1; no row back is an error, as it was.
     sqlx::query_scalar::<_, i64>(
-        "UPDATE canvas_items SET deleted_at = $1 WHERE id = $2 RETURNING id",
+        "UPDATE canvas_items SET deleted_at = $1 WHERE id = $2 AND deleted_at IS NULL RETURNING id",
     )
     .bind(now)
     .bind(item.id)
-    .fetch_one(tx.conn())
-    .await?;
+    .fetch_optional(tx.conn())
+    .await?
+    .ok_or(Error::NotFound)?;
     AuditModel::record_on(
         tx.conn(),
         item_pid,

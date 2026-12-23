@@ -23,22 +23,27 @@ use crate::task_relations as rules;
 
 /// Load a task that is not soft-deleted by pid, or `NotFound`.
 async fn live_task(ctx: &AppContext, pid: Uuid) -> Result<tasks::Model> {
-    live_task_or_none(ctx, pid).await?.ok_or(Error::NotFound)
+    live_task_or_none(&mut crate::db::pool(ctx), pid)
+        .await?
+        .ok_or(Error::NotFound)
 }
 
 /// A task that is not soft-deleted, by pid.
-async fn live_task_or_none(ctx: &AppContext, pid: Uuid) -> Result<Option<tasks::Model>> {
+async fn live_task_or_none(
+    db: &mut impl crate::db::Session,
+    pid: Uuid,
+) -> Result<Option<tasks::Model>> {
     Ok(
         sqlx::query_as("SELECT * FROM tasks WHERE pid = $1 AND deleted_at IS NULL LIMIT 1")
             .bind(pid)
-            .fetch_optional(crate::db::pool(ctx))
+            .fetch_optional(db.ex())
             .await?,
     )
 }
 
 /// All live relations, optionally of one kind, in creation order.
 async fn live_relations_of(
-    ctx: &AppContext,
+    db: &mut impl crate::db::Session,
     kind: Option<&str>,
 ) -> Result<Vec<task_relations::Model>> {
     Ok(match kind {
@@ -47,12 +52,12 @@ async fn live_relations_of(
                 "SELECT * FROM task_relations WHERE deleted_at IS NULL AND kind = $1 ORDER BY id",
             )
             .bind(k)
-            .fetch_all(crate::db::pool(ctx))
+            .fetch_all(db.ex())
             .await?
         }
         None => {
             sqlx::query_as("SELECT * FROM task_relations WHERE deleted_at IS NULL ORDER BY id")
-                .fetch_all(crate::db::pool(ctx))
+                .fetch_all(db.ex())
                 .await?
         }
     })
@@ -123,13 +128,15 @@ pub(crate) async fn ensure_not_blocked(
     )))
 }
 
-/// `precedes`: refuse a new due date that breaks an existing relation.
+/// `precedes`: refuse a new due date that breaks an existing relation. It takes the lock on the schedule's links, so a
+/// relation made at the same moment is seen (AU-174): the caller has the task's row, and takes no lock after this.
 pub(crate) async fn check_due_change(
-    ctx: &AppContext,
+    tx: &mut crate::db::Tx,
     task_pid: Uuid,
     new_due: Option<Date>,
 ) -> Result<()> {
-    for r in live_relations_of(ctx, Some("precedes")).await? {
+    super::cpm::hold_schedule_links(tx).await?;
+    for r in live_relations_of(tx, Some("precedes")).await? {
         let (pred, succ) = if r.from_task_pid == task_pid {
             (Some(new_due), None)
         } else if r.to_task_pid == task_pid {
@@ -142,7 +149,7 @@ pub(crate) async fn check_due_change(
         } else {
             r.from_task_pid
         };
-        let Some(other) = live_task_or_none(ctx, other_pid).await? else {
+        let Some(other) = live_task_or_none(tx, other_pid).await? else {
             continue;
         };
         let (pred_due, succ_due) = match (pred, succ) {
@@ -382,7 +389,7 @@ async fn list_relations(
         } else {
             "incoming"
         };
-        let Some(other) = live_task_or_none(&ctx, other_pid).await? else {
+        let Some(other) = live_task_or_none(&mut crate::db::pool(&ctx), other_pid).await? else {
             continue; // the other task is gone: so is the relation's meaning
         };
         let stage: Option<String> = sqlx::query_scalar::<_, Option<String>>(

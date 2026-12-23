@@ -2056,6 +2056,12 @@ and its English `detail`; each fact a screen must show is a field, not only Engl
   - a programme takes its place in delivery (the limit, EX-8) in the transaction that moves its phase, one start at a time.
     When the last place went to another programme since the check, the check is made again, which refuses and queues it. An
     override, its audit row and the end of the wait are written with the move, or not at all.
+  - A change writes only the fields it was sent: a canvas item, an issue type and an organisation role keep what another
+    request gave the other fields. A plan has one open exception, one live escalation of a tolerance raised by
+    `…/tolerances/escalate`, each standard control once; a person has one live feed token; a step of a process begins once.
+  - The parent of a task, its due date against a `precedes` relation, and the order of the tasks under a parent are checked
+    on the tasks as they are at the write. A framework edited twice has two new versions, and one that a plan has begun to
+    follow is not deleted.
 - **A limit cuts the answer, after the filters, and the answer says so** (AU-132, AU-172):
   - the stand-up reads the plan's own task events of the last 24 hours, at most the 500 latest (`truncated`);
   - the milestone sweep takes the 500 longest due among those a rule has yet to fire on; one that fired, that no rule matches

@@ -307,3 +307,38 @@ async fn feeds_authenticate_by_token_are_stable_and_revocable() {
     })
     .await;
 }
+
+/// AU-174: two requests for a feed token at the same moment leave one that works.
+#[tokio::test]
+#[ignore = "requires PostgreSQL (DB_URL); run with `cargo test --test main feeds:: -- --ignored`"]
+async fn two_feed_tokens_asked_for_at_once_leave_one_live() {
+    axa_test::own_process!();
+    let (keys, kid) = keys_and_kid();
+    // SAFETY: `own_process!` runs this test alone in its process; nothing has read these variables yet.
+    unsafe {
+        std::env::set_var("DB_MAX_CONNECTIONS", "8");
+        std::env::set_var("PROJECT_PORTFOLIO_MANAGEMENT_PASETO_KEYS", keys.to_string());
+        std::env::set_var("PROJECT_PORTFOLIO_MANAGEMENT_REQUIRE_AUTH", "true");
+    }
+    let (name, value) = auth_header(&mint(&kid, ALICE));
+    request::<App, _, _>(|request, ctx| async move {
+        let mut holder = project_portfolio_management::db::begin(&ctx).await.expect("begin");
+        for sql in [
+            "SELECT pg_advisory_xact_lock(hashtext('feed-token:' || $1))",
+            "INSERT INTO feed_tokens (pid, sub, token_hash) VALUES (gen_random_uuid(), $1, 'other')",
+        ] {
+            sqlx::query(sql).bind(ALICE).execute(holder.conn()).await.expect("other request");
+        }
+        let issue = async { request.post("/api/me/feed-token").add_header(name, value).await };
+        let (answer, _) = crate::reparent_lock::release(holder, issue).await;
+        answer.assert_status_ok();
+        let live: i64 =
+            sqlx::query_scalar("SELECT COUNT(*) FROM feed_tokens WHERE sub = $1 AND revoked_at IS NULL")
+                .bind(ALICE)
+                .fetch_one(project_portfolio_management::db::pool(&ctx))
+                .await
+                .expect("tokens");
+        assert_eq!(live, 1);
+    })
+    .await;
+}

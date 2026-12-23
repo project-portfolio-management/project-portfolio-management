@@ -313,3 +313,59 @@ async fn a_process_runs_one_step_at_a_time_and_ends_honestly() {
     })
     .await;
 }
+
+/// AU-174: a stalled execution that two requests resume at the same moment begins its step once.
+#[tokio::test]
+#[ignore = "requires PostgreSQL (DB_URL); run with `cargo test --test main processes:: -- --ignored`"]
+async fn an_execution_resumed_twice_at_once_begins_its_step_once() {
+    axa_test::own_process!();
+    let (keys, kid) = keys_and_kid();
+    // SAFETY: `own_process!` runs this test alone in its process; nothing has read these variables yet.
+    unsafe {
+        std::env::set_var("DB_MAX_CONNECTIONS", "8");
+        std::env::set_var("PROJECT_PORTFOLIO_MANAGEMENT_PASETO_KEYS", keys.to_string());
+        std::env::set_var("PROJECT_PORTFOLIO_MANAGEMENT_REQUIRE_AUTH", "1");
+    }
+    let starter = hdr(&kid, STARTER, &["write"]);
+    request::<App, _, _>(|request, ctx| async move {
+        let made = async |url: &str, body: Value| {
+            let answer = request.post(url).add_header(starter.0.clone(), starter.1.clone()).json(&body).await;
+            answer.assert_status_ok();
+            answer.json::<Value>()["pid"].as_str().unwrap().to_string()
+        };
+        let plan = made("/api/plans", json!({ "kind": "Project", "name": "Stalled" })).await;
+        let steps = json!([{ "kind": "todo", "person_ref": format!("person:{CAROL}"), "title": "File it" }]);
+        let process = made("/api/processes", json!({ "name": "Once", "steps": steps })).await;
+        // The service stopped between making the execution and starting its first step.
+        let stalled: String = sqlx::query_scalar(
+            "INSERT INTO process_executions (pid, process_pid, version, subject_kind, subject_pid, status, current_step, started_by)
+             VALUES (gen_random_uuid(), $1::uuid, 1, 'plan', $2::uuid, 'running', 0, $3) RETURNING pid::text",
+        )
+        .bind(&process)
+        .bind(&plan)
+        .bind(STARTER)
+        .fetch_one(project_portfolio_management::db::pool(&ctx))
+        .await
+        .unwrap();
+        // The other request holds the execution and begins the step.
+        let mut holder = project_portfolio_management::db::begin(&ctx).await.unwrap();
+        for sql in [
+            "SELECT 1 FROM process_executions WHERE pid = $1::uuid FOR UPDATE",
+            "INSERT INTO process_execution_logs (pid, execution_pid, step_index, event)
+             VALUES (gen_random_uuid(), $1::uuid, 0, 'step_started')",
+        ] {
+            sqlx::query(sql).bind(&stalled).execute(holder.conn()).await.unwrap();
+        }
+        let resume = async {
+            request
+                .post(&format!("/api/process-executions/{stalled}/resume"))
+                .add_header(starter.0.clone(), starter.1.clone())
+                .await
+        };
+        let (answer, waited) = crate::reparent_lock::release(holder, resume).await;
+        answer.assert_status_ok();
+        assert!(waited);
+        assert_eq!(events(&answer.json()), ["0:step_started"]);
+    })
+    .await;
+}

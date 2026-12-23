@@ -364,6 +364,12 @@ pub(crate) async fn import_fixed_cost(
     currency: &str,
     accrual: &str,
 ) -> Result<bool> {
+    let mut tx = crate::db::begin(ctx).await?;
+    // The task is held, so that two imports of one file do not both find no cost (AU-174).
+    sqlx::query("SELECT 1 FROM tasks WHERE pid = $1 FOR UPDATE")
+        .bind(task_pid)
+        .execute(tx.conn())
+        .await?;
     // Only whether one exists is read.
     let present: Option<i64> = sqlx::query_scalar(
         "SELECT id FROM task_costs
@@ -371,12 +377,11 @@ pub(crate) async fn import_fixed_cost(
     )
     .bind(task_pid)
     .bind(description)
-    .fetch_optional(crate::db::pool(ctx))
+    .fetch_optional(tx.conn())
     .await?;
     if present.is_some() {
         return Ok(false);
     }
-    let mut tx = crate::db::begin(ctx).await?;
     let row = insert_task_cost(
         &mut tx,
         task_pid,

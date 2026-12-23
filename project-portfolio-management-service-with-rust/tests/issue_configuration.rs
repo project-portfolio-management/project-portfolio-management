@@ -2208,3 +2208,64 @@ async fn an_issues_times_come_from_its_moves_and_nothing_is_guessed() {
     })
     .await;
 }
+
+/// AU-174: a rename keeps the place that another request gave the type, or the role, at the same moment.
+#[tokio::test]
+#[serial_test::serial]
+#[ignore = "requires PostgreSQL (DB_URL)"]
+async fn a_rename_keeps_the_place_set_at_the_same_moment() {
+    axa_test::own_process!();
+    let (keys, kid) = keys_and_kid();
+    set_up(&keys);
+    // SAFETY: `own_process!` runs this test alone in its process; nothing has read this variable yet.
+    unsafe { std::env::set_var("DB_MAX_CONNECTIONS", "8") };
+    request::<App, _, _>(|request, ctx| async move {
+        clean(&ctx).await;
+        let admin = bearer(&kid, ADMIN, &[("access", "admin")]);
+        request
+            .post("/api/organization-roles")
+            .add_header(admin.0.clone(), admin.1.clone())
+            .json(&json!({ "key": "change-manager", "label": "Change manager" }))
+            .await
+            .assert_status_success();
+        for (moved, url) in [
+            (
+                "UPDATE issue_types SET position = 77 WHERE key = 'bug'",
+                "/api/issue-types/bug",
+            ),
+            (
+                "UPDATE organization_roles SET position = 77 WHERE key = 'change-manager'",
+                "/api/organization-roles/change-manager",
+            ),
+        ] {
+            let mut holder = project_portfolio_management::db::begin(&ctx)
+                .await
+                .expect("begin");
+            sqlx::query(moved)
+                .execute(holder.conn())
+                .await
+                .expect("moved");
+            let rename = async {
+                request
+                    .put(url)
+                    .add_header(admin.0.clone(), admin.1.clone())
+                    .json(&json!({ "label": "Renamed" }))
+                    .await
+            };
+            let (answer, waited) = crate::reparent_lock::release(holder, rename).await;
+            answer.assert_status_ok();
+            assert!(waited);
+            let now: Value = answer.json();
+            assert_eq!(
+                (&now["label"], &now["position"]),
+                (&json!("Renamed"), &json!(77)),
+                "{now}"
+            );
+        }
+        sqlx::query("UPDATE issue_types SET position = 0, label = 'Bug' WHERE key = 'bug'")
+            .execute(project_portfolio_management::db::pool(&ctx))
+            .await
+            .expect("put back");
+    })
+    .await;
+}

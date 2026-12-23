@@ -417,16 +417,20 @@ pub(crate) async fn run_sweep(
             results.push(row);
             continue;
         }
+        let mut tx = crate::db::begin(ctx).await?;
+        // The lock an assessment takes: one of them at a time finds or opens the plan's exception (AU-174).
+        super::advisory_lock_on(&mut tx, "delivery-exception", plan.pid).await?;
         let open: Option<exceptions::Model> = sqlx::query_as(
-            "SELECT * FROM delivery_exceptions WHERE plan_pid = $1 AND status = 'open' LIMIT 1",
+            "SELECT * FROM delivery_exceptions WHERE plan_pid = $1 AND status = 'open' FOR UPDATE",
         )
         .bind(plan.pid)
-        .fetch_optional(crate::db::pool(ctx))
+        .fetch_optional(tx.conn())
         .await?;
         let cause = format!("Threshold crossed: {detail}.");
         let actor = actor.map(str::to_string);
         match open {
             Some(o) if o.threshold_kind.is_some() => {
+                tx.rollback().await?;
                 row["outcome"] = json!("already_open");
                 row["exception_pid"] = json!(o.pid);
             }
@@ -435,7 +439,6 @@ pub(crate) async fn run_sweep(
                     Some(c) if !c.trim().is_empty() => format!("{c} {cause}"),
                     _ => cause.clone(),
                 };
-                let mut tx = crate::db::begin(ctx).await?;
                 sqlx::query(
                     "UPDATE delivery_exceptions SET threshold_kind = $1, cause = $2 WHERE id = $3 RETURNING id",
                 )
@@ -459,7 +462,6 @@ pub(crate) async fn run_sweep(
             }
             None => {
                 let now = Timestamp::now();
-                let mut tx = crate::db::begin(ctx).await?;
                 let e_pid: Uuid = sqlx::query_scalar(
                     "INSERT INTO delivery_exceptions
                          (pid, plan_pid, status, opened_at, opened_by, opened_value, worst_value, worsened_count,

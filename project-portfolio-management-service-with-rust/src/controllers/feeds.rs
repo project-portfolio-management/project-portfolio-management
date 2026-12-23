@@ -59,6 +59,8 @@ async fn issue(
     // One live token per person: issuing a new one revokes the earlier ones, so a leaked old URL
     // stops working on rotation.
     let mut tx = crate::db::begin(&ctx).await?;
+    // Two requests at once would each revoke the old tokens and leave the other's live (AU-174).
+    super::advisory_lock_on(&mut tx, "feed-token", &claims.sub).await?;
     revoke_live(&mut tx, &claims.sub).await?;
     sqlx::query(
         "INSERT INTO feed_tokens (pid, sub, token_hash, label, revoked_at, last_used_at)

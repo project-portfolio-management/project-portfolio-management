@@ -349,3 +349,63 @@ async fn what_was_done_is_dated_in_the_zone_that_defines_today() {
     })
     .await;
 }
+
+/// AU-138: a scheduled action that failed keeps its count of tries when the zone that defines "today" changes.
+#[tokio::test]
+#[ignore = "requires PostgreSQL (DB_URL); run with `cargo test --test main today_time_zone:: -- --ignored`"]
+async fn a_change_of_zone_gives_a_failed_action_no_more_tries() {
+    use project_portfolio_management::controllers::automation::sweep_due;
+    axa_test::own_process!();
+    request::<App, _, _>(|_request, ctx| async move {
+        let db = project_portfolio_management::db::pool(&ctx);
+        let pid = uuid::Uuid::new_v4();
+        sqlx::raw_sql(
+            "DELETE FROM deployment_settings WHERE key = 'today_time_zone';
+             CREATE OR REPLACE FUNCTION zone_refuse() RETURNS trigger LANGUAGE plpgsql AS
+               $$ BEGIN RAISE EXCEPTION 'refused by the test'; END $$;
+             CREATE TRIGGER zone_refuse BEFORE INSERT ON notifications FOR EACH ROW EXECUTE FUNCTION zone_refuse()",
+        )
+        .execute(db)
+        .await
+        .unwrap();
+        // Five in the morning in UTC; the evening before in Honolulu.
+        sqlx::query(
+            "INSERT INTO scheduled_actions (pid, subject_kind, subject_pid, action_kind, payload, due_at)
+             VALUES ($1, 'plan', $1, 'notify', '{\"recipient_ref\": \"person:a\"}', '2026-01-05T05:00:00Z')",
+        )
+        .bind(pid)
+        .execute(db)
+        .await
+        .unwrap();
+        let mut tries = Vec::new();
+        for zone in ["UTC", "Pacific/Honolulu"] {
+            project_portfolio_management::tz::set_today_zone(zone.parse().unwrap());
+            sweep_due(&ctx).await.unwrap();
+            sqlx::query("UPDATE work_attempts SET next_attempt_at = now() - interval '1 second' WHERE subject_pid = $1")
+                .bind(pid)
+                .execute(db)
+                .await
+                .unwrap();
+            tries.push(
+                sqlx::query_scalar::<_, i32>("SELECT attempts FROM work_attempts WHERE subject_pid = $1 ORDER BY due")
+                    .bind(pid)
+                    .fetch_all(db)
+                    .await
+                    .unwrap(),
+            );
+        }
+        sqlx::raw_sql("DROP TRIGGER zone_refuse ON notifications; DROP FUNCTION zone_refuse()")
+            .execute(db)
+            .await
+            .unwrap();
+        for table in ["work_attempts WHERE subject_pid", "scheduled_actions WHERE pid"] {
+            sqlx::query(sqlx::AssertSqlSafe(format!("DELETE FROM {table} = $1")))
+                .bind(pid)
+                .execute(db)
+                .await
+                .unwrap();
+        }
+        assert_eq!(tries, [vec![1], vec![2]]);
+    })
+    .await;
+}

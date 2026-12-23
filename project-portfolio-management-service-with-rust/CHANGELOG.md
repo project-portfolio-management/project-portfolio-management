@@ -9,6 +9,12 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Fixed — a change of the "today" zone gives a failed scheduled action no more tries (AU-138) (2026-12-23)
+
+- The count of tries is kept under the action's day, which since earlier today was the day in the deployment's zone: changing that setting between two tries began the count again. It is
+  the day in UTC, whatever the setting. Found by the re-read of the commit that made it; it was in no release.
+- Correction: the census of limits has no line for the two background senders because they stop with a counting loop, a form it does not see, and not because they have no limit.
+
 ### Changed — five mutants of the weekly run are caught (OA-7) (2026-12-23)
 
 - Tests at the boundary: a trade-off of exactly 10 characters, and 0 FTE. No behaviour changed.

@@ -1458,7 +1458,9 @@ pub async fn sweep_due(ctx: &AppContext) -> Result<(usize, usize, bool)> {
         let item = work_attempts::Item {
             work: work_attempts::Work::ScheduledAction,
             subject: row.pid,
-            due: crate::tz::deployment_date(row.due_at.to_utc()),
+            // Part of the key of the tries, so its day in UTC: in the deployment's zone it would change with that setting, and
+            // the count of tries would begin again.
+            due: crate::tz::local_today(row.due_at.to_utc(), crate::datetime::Tz::UTC),
         };
         let Some(attempt) = work_attempts::claim(ctx, item).await? else {
             skipped += 1;

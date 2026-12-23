@@ -3809,6 +3809,7 @@ first page is shown; when the service says more follow, the reader is told to tr
   readings; `tests/unit/objective-card.test.ts` (a check-in at 0% confidence); `tests/e2e/critical-path.spec.ts`,
   `tests/e2e/escalations.spec.ts` and `tests/e2e/issues.spec.ts`.
 - **Not covered:** the tree shows how a component reads its own boxes, not what a helper in `src/lib` does with a value it is given.
+
 ## Answers that come late, and answers nobody gave (AU-179)
 
 A page shows, and acts on, what the reader is looking at.
@@ -3829,11 +3830,13 @@ A page shows, and acts on, what the reader is looking at.
 
 Tests: `tests/e2e/{reviews,me-timesheet,documents,onboarding,plan-change-requests,smoke}.spec.ts` (`holdFirst` in
 `fixtures.ts` holds an answer back), `tests/unit/document-view.test.ts`.
+
 ## A plan's address (AU-182)
 
 A plan is at `/plans/{pid}`, whatever its kind; there is no route per kind. Every path handed to `localeHref` or `goto`
 starts with a route written out in full, never with a computed part. `tests/unit/in-app-links.test.ts` reads every source file and refuses a
 first part that is computed or is no route. It does not check the rest of the path, nor a path built elsewhere and passed in.
+
 ## A refused save keeps what was typed (AU-180, first part)
 
 A form is emptied only when the service has saved it. On a refusal or a dropped connection the page says so and the text

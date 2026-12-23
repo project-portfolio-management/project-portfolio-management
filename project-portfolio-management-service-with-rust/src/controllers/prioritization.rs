@@ -163,8 +163,12 @@ impl Estate {
             .filter_map(|b| b.currency.as_deref())
             .chain(plan_budgets.iter().map(|b| b.currency.as_str()))
             .collect();
-        // A plan with no benefit in money gives no evidence of a return: not a return of zero (AU-165).
-        let measured = plan_benefits.iter().any(|b| b.currency.is_some());
+        // No benefit in money, or one still waited for, gives no evidence of a return: not a return of zero (AU-165).
+        // One recorded as missed or realized with no amount does: nothing came back.
+        let measured = plan_benefits.iter().any(|b| {
+            b.currency.is_some()
+                && (b.realized_minor != 0 || matches!(b.status.as_str(), "realized" | "missed"))
+        });
         let roi = if currencies.len() == 1 && measured && !plan_budgets.is_empty() {
             let realized: i64 = plan_benefits.iter().map(|b| b.realized_minor).sum();
             // Spend to date is the honest cost basis; a plan that has

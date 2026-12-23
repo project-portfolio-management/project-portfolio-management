@@ -11,12 +11,14 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ### Fixed — spending without a benefit in money gives no ROI evidence (AU-165) (2026-12-22)
 
-- The Smart Score's `roi` needs a benefit in money, money spent, and one currency; otherwise it is named in `missing`. Scores and ranks of such plans rise.
+- The Smart Score's `roi` needs a benefit in money with an amount recorded (or marked realized or missed), money spent, and one currency; otherwise it is
+  named in `missing`. Scores and ranks of such plans rise.
 
 ### Fixed — a RACI role both people hold no longer stops a handover (AU-164) (2026-12-22)
 
 - The row is removed instead of moved (`raci_already_held` in the audit trail); the preview marks it `already_held`, and the `handover_etag` covers it.
-- The new person being given the role between the check and the write is `409 stale_preview`, not `500` (by reading; no test). Not done: the page does not show `already_held`.
+- The new person being given the role between the check and the write is `409 stale_preview` (by reading; no test).
+- `PUT …/tasks/{t_pid}/raci` takes the plan's handover lock and reads its "before" in the same transaction; the audit rows of a handover name the RACI task. Not done: the page does not show `already_held`.
 
 ### Fixed — an unscheduled task comes with its stored schedule (AU-162) (2026-12-22)
 
@@ -40,6 +42,7 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 ### Fixed — the simulation leaves out a task with no duration (AU-126) (2026-12-22)
 
 - `schedule_risk` (and the joint risk run, which uses it) keeps a task with no duration unscheduled in every trial, as the critical path does.
+- A risk on a task that has no dates is skipped as `task_not_scheduled` in both runs, and such a task's `sensitivity` is `null`.
 - Not done: figures already copied elsewhere are not recalculated; a plan with such tasks can show another finish than before.
 
 ### Fixed — one project that exceeds the drum does not stop the others (AU-125) (2026-12-22)

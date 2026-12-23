@@ -248,7 +248,8 @@ matcher payload (§5.6); every mutation audits (§6.6).
   full per-component breakdown. **Absent evidence is dropped and
   disclosed** (`missing` + `coverage`), never scored zero; no evidence at
   all ⇒ `null` / `unscored`, sorted last rather than as a zero. ROI is
-  computed only within a single currency (no FX conversion). Weights are
+  computed only within a single currency (no FX conversion), and only once a
+  benefit in money has an amount recorded or is marked realized or missed. Weights are
   deployment-tunable as a complete basis-point map; anything else falls
   back to the documented defaults with a warning. Nothing is stored, so
   the score cannot drift from its inputs.

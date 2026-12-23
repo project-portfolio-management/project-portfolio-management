@@ -101,7 +101,8 @@ async fn plans_are_ranked_by_wsjf_and_rice_from_their_estimated_inputs() {
     .await;
 }
 
-/// AU-165: money spent with no benefit in money recorded is no evidence of a return, not a return of nothing.
+/// AU-165: money spent with no benefit in money recorded, or none due yet, is no evidence of a return, not a return of
+/// nothing.
 #[tokio::test]
 #[serial]
 #[ignore = "requires PostgreSQL (DB_URL); run with `cargo test -- --ignored`"]
@@ -133,7 +134,7 @@ async fn spending_without_a_benefit_in_money_gives_no_roi_evidence() {
         assert!(missing_roi().await, "no benefit at all");
         for (body, missing) in [
             (json!({ "title": "Happier staff", "category": "quality", "target_note": "fewer complaints" }), true),
-            (json!({ "title": "Saving", "category": "cost_saving", "currency": "GBP", "target_minor": 900 }), false),
+            (json!({ "title": "Saving", "category": "cost_saving", "currency": "GBP", "target_minor": 900 }), true),
         ] {
             request
                 .post(&format!("/api/plans/{p}/benefits"))
@@ -142,6 +143,15 @@ async fn spending_without_a_benefit_in_money_gives_no_roi_evidence() {
                 .assert_status_ok();
             assert_eq!(missing_roi().await, missing, "{body}");
         }
+        let benefits: Value = request.get(&format!("/api/plans/{p}/benefits")).await.json();
+        let rows = benefits["benefits"].as_array().or(benefits.as_array()).unwrap();
+        let saving = rows.iter().find(|b| b["title"] == "Saving").unwrap()["pid"].as_str().unwrap().to_string();
+        request
+            .post(&format!("/api/plans/{p}/benefits/{saving}/realize"))
+            .json(&json!({ "amount_minor": 100 }))
+            .await
+            .assert_status_ok();
+        assert!(!missing_roi().await, "some of it came back");
     })
     .await;
 }

@@ -18,16 +18,18 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 22 December
 
-- **Spending with no benefit in money is no evidence of a return (AU-165).** The Smart Score read it as a return of nothing, and ranked such plans down.
-- **A handover works when both people hold the same RACI role (AU-164).** The whole handover failed with `500`. The old row is now removed, with its own audit entry,
-  and the preview says so. Not done: the page does not show it yet.
+- **Spending with no benefit in money is no evidence of a return (AU-165).** The Smart Score read it as a return of nothing, and ranked such plans down. The same
+  now holds for a benefit that is still waited for: a return needs an amount recorded, or a benefit marked realized or missed.
+- **A handover works when both people hold the same RACI role (AU-164).** The whole handover failed. The old row is now removed, with its own audit entry,
+  and the preview says so. A change of a task's RACI now waits for a handover of the plan, as the two could block each other. Not done: the page does not show
+  `already_held` yet; the blocking itself was not reproduced.
 - **The critical-path answer carries what is stored for a task it cannot place (AU-162, service part).** The page showed empty boxes and saving erased the rest.
   The page's part is a separate commit.
 - **Board trends show the latest snapshots (AU-130).** Past the limit they stayed at the oldest for ever. `truncated` says that older ones are left out.
 - **Two benefit amounts recorded at the same moment both count (AU-129).** The second used to replace the first. The benefit is now read under its row lock.
 - **Leveling no longer moves work for a milestone (AU-166).** A milestone was counted as a day of its assignee's time.
 - **A simulated finish equals the critical path's when a task has no duration (AU-126).** The simulation gave such a task zero days, which tied its neighbours together;
-  the critical path leaves it out. Now both leave it out, a risk placed on it included. Earlier stored results are not recalculated.
+  the critical path leaves it out. Now both leave it out, and a risk placed on it is listed as skipped (`task_not_scheduled`). Earlier stored results are not recalculated.
 - **The drum staggers projects after one that asks too much (AU-125).** A project that asked for more than the drum has made every later project "no slot", on any
   date. The load is now looked at only on the days of the project being placed. Not done: the page was not looked at in a browser.
 - **`rusty_paseto` 0.10.2 (AU-161).** Raised in both service lock files, for RUSTSEC-2026-0714, which had made CI's advisory checks fail. The flaw is in the

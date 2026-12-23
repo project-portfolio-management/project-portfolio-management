@@ -305,6 +305,8 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 - The scheduler and a cron task at one moment could both send it. Whether a person has it is now decided, and the digest written, under one lock for that person.
 - The week begins at midnight of the deployment's time zone; it was midnight UTC.
 - **Changed:** when all runs of an interval have failed, the next interval counts from the first of them and has its own five runs.
+- Known: a digest that was tried again and written after midnight on Sunday counts as the one of the new week too, as each person gets one for each Monday-to-Sunday week. That
+  person can miss the next one.
 - Not done: the `exceptions_digest` task run again by hand or by cron on Monday sends the new week's digest, as it does not know the run it repeats.
 
 ### Fixed — a director pack finished after its claim ran out is kept (AU-138) (2026-12-23)

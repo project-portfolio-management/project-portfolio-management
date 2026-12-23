@@ -414,3 +414,33 @@ for (const back of ["it cannot be read", "the reader goes back"])
         "Could not load the document",
       );
   });
+
+// Two saves at once: the first one's re-read arrived after the second save, and put the older text back.
+test("a draft is saved or sent one at a time, until the text is read again", async ({
+  page,
+}) => {
+  const { text } = await stubVersions(page);
+  let free = () => {};
+  const gate = new Promise<void>((resolve) => (free = resolve));
+  const reread = page.waitForRequest(
+    (r) => r.method() === "GET" && r.url().endsWith("/versions/2"),
+  );
+  await page.route("**/api/documents/d1/versions/2", async (r) => {
+    if (r.request().method() === "GET") await gate;
+    return r.fallback();
+  });
+  const save = page.getByRole("button", { name: "Save draft" });
+  const send = page.getByRole("button", { name: "Send for review" });
+  await text.fill("one");
+  await save.click();
+  await reread;
+  await expect(save).toBeDisabled();
+  await expect(send).toBeDisabled();
+  await text.fill("one two");
+  free();
+  await expect(save).toBeEnabled();
+  await expect(send).toBeEnabled();
+  await save.click();
+  await expect(save).toBeEnabled();
+  await expect(text).toHaveValue("one two");
+});

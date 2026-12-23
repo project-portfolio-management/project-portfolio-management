@@ -112,7 +112,11 @@
   }
   onMount(() => void load());
 
+  /** One action at a time, its re-read included: the re-read of an earlier save would put back text older than the next one's. */
+  let busy = $state(false);
+
   async function run(work: () => Promise<unknown>, done: string) {
+    busy = true;
     const from = selected?.pid;
     // Cleared before, not after: by then the line may hold the error of a version opened meanwhile.
     error = null;
@@ -123,6 +127,8 @@
     } catch (err) {
       notice = null;
       error = errorText(err, "p.documents.pid.that_did_not_work");
+    } finally {
+      busy = false;
     }
   }
   const next = $derived(doc ? nextAction(doc) : "none");
@@ -206,7 +212,7 @@
       {#if isEditable(selected)}
         <label>{t("p.documents.pid.what_changed")} <input bind:value={summary} maxlength="500" readonly={sending} /></label>
         <label>{t("p.documents.pid.text")} <textarea bind:value={text} rows="10" maxlength="200000" readonly={sending}></textarea></label>
-        <button type="button" class="button" onclick={save}>{t("p.documents.pid.save_draft")}</button>
+        <button type="button" class="button" onclick={save} disabled={busy}>{t("p.documents.pid.save_draft")}</button>
       {:else}
         <p class="small muted">{t("p.documents.pid.this_version_s_text_is")}</p>
         <pre class="body">{selected.body}</pre>
@@ -221,9 +227,9 @@
       {#if next === "send_for_review"}
         <label>{t("p.documents.pid.approver_s_id")} <input bind:value={approver} placeholder={t("p.documents.pid.person_id")} /></label>
       {/if}
-      <button class="button primary" type="submit">{ACTION_LABEL[next]}</button>
+      <button class="button primary" type="submit" disabled={busy}>{ACTION_LABEL[next]}</button>
       {#if next === "decide"}
-        <button type="button" class="button" onclick={() => decide("rejected")}>{t("p.documents.pid.send_back")}</button>
+        <button type="button" class="button" onclick={() => decide("rejected")} disabled={busy}>{t("p.documents.pid.send_back")}</button>
       {/if}
     </form>
   {/if}

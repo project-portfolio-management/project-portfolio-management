@@ -89,6 +89,10 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 - Opening another version while a draft was being sent, and then going back or failing to read it, left the sent draft on the screen with its boxes and *Save draft*. It is read again now.
 
+### Fixed — two quick saves of a document no longer put back older text (2026-12-23)
+
+- *Save draft*, *Send for review* and the other steps are off while one of them runs, until the page has read the text again.
+
 ## [0.3.1] - 2026-12-20
 
 ### Changed — release metadata and dependency pins (2026-12-20)

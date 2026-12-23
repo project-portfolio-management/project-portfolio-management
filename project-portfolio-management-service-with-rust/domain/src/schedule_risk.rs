@@ -426,7 +426,8 @@ pub fn simulate_with<S: std::hash::BuildHasher, H: FnMut(usize, Date, i64, &[Uui
                 draw(&mut rng, o as f64, m as f64, p as f64, params.distribution).round() as i64
             };
             drawn.push(d);
-            node.duration = Some(d);
+            // A task with no duration stays without one: the critical path leaves it out, and so does every trial (AU-126).
+            node.duration = node.duration.map(|_| d);
         }
         let mut struck: Vec<Uuid> = Vec::new();
         for e in &events {
@@ -437,7 +438,7 @@ pub fn simulate_with<S: std::hash::BuildHasher, H: FnMut(usize, Date, i64, &[Uui
             };
             if hit && let Some(&i) = index_of.get(&e.task) {
                 drawn[i] += e.impact_days;
-                trial[i].duration = Some(drawn[i]);
+                trial[i].duration = trial[i].duration.map(|_| drawn[i]);
                 struck.push(e.risk);
             }
         }
@@ -620,6 +621,31 @@ mod tests {
             "the dates cannot tell"
         );
         assert_eq!(out.cpm_finish_confidence_bp, 0);
+    }
+
+    /// AU-126: a task with no duration is left out of the critical path, so it is left out of every trial, a risk on it
+    /// included.
+    #[test]
+    fn a_task_with_no_duration_stays_unscheduled_in_every_trial() {
+        let no_duration = Node {
+            duration: None,
+            ..node(2, 0, false)
+        };
+        let nodes = vec![node(1, 5, true), no_duration, node(3, 5, true)];
+        let edges = [fs(1, 1, 2), fs(2, 2, 3)];
+        let est = estimates(&[(1, 5, 5), (3, 5, 5)]);
+        let on_it = Event {
+            risk: id(900),
+            task: id(2),
+            probability_bp: 10_000,
+            impact_days: 4,
+        };
+        for events in [vec![], vec![on_it]] {
+            let o = run(&nodes, &edges, &est, &events, Params::default());
+            assert_eq!(o.cpm_finish, Date::from_ymd_opt(2026, 10, 9));
+            assert!(o.percentiles.iter().all(|p| Some(p.finish) == o.cpm_finish));
+            assert_eq!(o.cpm_finish_confidence_bp, 10_000);
+        }
     }
 
     #[test]

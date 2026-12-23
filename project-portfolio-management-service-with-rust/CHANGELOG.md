@@ -9,6 +9,11 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Fixed — the simulation leaves out a task with no duration (AU-126) (2026-12-22)
+
+- `schedule_risk` (and the joint risk run, which uses it) keeps a task with no duration unscheduled in every trial, as the critical path does.
+- Not done: figures already copied elsewhere are not recalculated; a plan with such tasks can show another finish than before.
+
 ### Fixed — one project that exceeds the drum does not stop the others (AU-125) (2026-12-22)
 
 - `drum::stagger` compares the load with the drum's capacity on the days of the project being placed, not on every day.

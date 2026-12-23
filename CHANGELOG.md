@@ -18,6 +18,8 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 22 December
 
+- **A simulated finish equals the critical path's when a task has no duration (AU-126).** The simulation gave such a task zero days, which tied its neighbours together;
+  the critical path leaves it out. Now both leave it out, a risk placed on it included. Earlier stored results are not recalculated.
 - **The drum staggers projects after one that asks too much (AU-125).** A project that asked for more than the drum has made every later project "no slot", on any
   date. The load is now looked at only on the days of the project being placed. Not done: the page was not looked at in a browser.
 - **`rusty_paseto` 0.10.2 (AU-161).** Raised in both service lock files, for RUSTSEC-2026-0714, which had made CI's advisory checks fail. The flaw is in the

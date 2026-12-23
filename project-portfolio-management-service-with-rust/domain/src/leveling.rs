@@ -700,9 +700,7 @@ mod tests {
                 &edges,
                 &demands,
                 &HashMap::new(),
-                Params {
-                    allow_critical,
-                },
+                Params { allow_critical },
             );
             assert!(p.over_before.is_empty(), "{:?}", p.over_before);
             assert!(p.moves.is_empty() && p.unresolved.is_empty());

@@ -47,7 +47,8 @@ so all of it goes with the process, and signing out drops it (AU-149). Each list
 - Tokens: `KeystoreTokenStore` encrypts them with an AES-256-GCM key generated in the Android Keystore, and keeps the
   ciphertext in a private SharedPreferences file. A value that does not decrypt is forgotten, and so is one the Keystore fails
   to read for any other reason: the app opens at the sign-in screen, and a session whose tokens are lost while it runs ends as
-  one the provider refused does, with no call sent. A sign-in whose tokens cannot be stored fails and says so (AU-147). Backup and device transfer
+  one the provider refused does, with no call sent. A sign-in whose tokens cannot be stored fails and says so. At the start the
+  screens and the calls go by one read of the store, so they cannot disagree about who is signed in (AU-147). Backup and device transfer
   exclude everything (`allowBackup="false"`, `backup_rules.xml`, `data_extraction_rules.xml`).
 - A token within 60 seconds of expiry is refreshed before a request; a failed refresh signs out.
 - Managed configuration (MA-8.3, MD-2): see "Managed configuration" below.

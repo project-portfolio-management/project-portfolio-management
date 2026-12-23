@@ -58,6 +58,12 @@ public class Session(
     /** Whether there should be tokens, so that ones the store has lost are told apart from nobody being signed in. */
     private var held: Boolean = store.load() != null
 
+    /**
+     * Whether tokens were there when they were last read or stored, without reading again: what an owner that shows "signed
+     * in" starts from. A second read could answer otherwise, and the two would disagree (AU-147).
+     */
+    public val holdsTokens: Boolean get() = synchronized(stateLock) { held }
+
     private fun isFresh(tokens: Tokens): Boolean =
         tokens.expiresAt?.let { it - now() > refreshMarginSeconds } ?: true
 

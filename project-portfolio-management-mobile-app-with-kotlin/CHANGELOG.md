@@ -2,6 +2,10 @@
 
 ## 0.1.0 (unreleased)
 
+Fixed (AU-147, 2026-12-23): at the start the tokens were read twice, once for the screens and once for the calls. Had the second read failed, the
+app would have looked signed in and sent a request with no token, against MA-2. They are read once now, and a store that fails after that
+ends the session with no call sent. A test with a store that answers once (failed before). **Not done:** found by reading; not seen on a device.
+
 Fixed (AU-146, 2026-12-23): while the first try at a create still runs, the service answers a second with `409 idempotency_in_progress`, and the app told the person to look
 in the list and use a new form, which could make a second plan. It now says to wait and press **Create plan** again in the same form,
 and to look in the list only if the message stays (the service keeps this answer for a day when the first try was lost). The words for

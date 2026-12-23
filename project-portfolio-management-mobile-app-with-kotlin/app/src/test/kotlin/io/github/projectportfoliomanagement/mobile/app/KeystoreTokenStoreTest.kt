@@ -5,8 +5,12 @@ package io.github.projectportfoliomanagement.mobile.app
 
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
+import io.github.projectportfoliomanagement.mobile.api.ApiError
+import io.github.projectportfoliomanagement.mobile.api.ApiResult
+import io.github.projectportfoliomanagement.mobile.auth.TokenStore
 import io.github.projectportfoliomanagement.mobile.auth.Tokens
 import org.junit.After
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
@@ -60,6 +64,24 @@ class KeystoreTokenStoreTest {
     @Test fun theAppStartsSignedOut() = faults { fault ->
         val settings = InMemorySettingsStore(ServerSettings("https://ppm.example.org", "https://id.example.org", "ppm-mobile"))
         assertFalse(fault, AppGraph(settings, KeystoreTokenStore(context), RouteTransport(), { }).signedIn)
+    }
+
+    // MA-2: a store that gives the tokens once and then fails must not leave the app signed in with no token to send.
+    @Test fun tokensThatFailAfterTheFirstReadEndTheSession() {
+        var reads = 0
+        val store = object : TokenStore {
+            override fun load() = if (reads++ == 0) Tokens("a") else null
+            override fun save(tokens: Tokens) = Unit
+            override fun clear() = Unit
+        }
+        val settings = InMemorySettingsStore(ServerSettings("https://ppm.example.org", "https://id.example.org", "ppm-mobile"))
+        val service = RouteTransport()
+        val graph = AppGraph(settings, store, service, { })
+        assertTrue(graph.signedIn)
+        assertEquals(ApiResult.Failed(ApiError.Unauthorized), graph.api().listPlans())
+        assertEquals("no call goes out without a token", 0, service.requests.size)
+        assertFalse(graph.signedIn)
+        assertTrue(graph.sessionEnded)
     }
 
     private companion object {

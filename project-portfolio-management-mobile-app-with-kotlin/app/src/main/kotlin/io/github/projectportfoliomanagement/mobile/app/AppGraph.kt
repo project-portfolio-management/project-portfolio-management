@@ -43,7 +43,8 @@ class AppGraph(
     var settings: ServerSettings? by mutableStateOf(settingsStore.load())
         private set
 
-    var signedIn: Boolean by mutableStateOf(tokenStore.load() != null)
+    /** Set from [session] in the `init` below, which reads the store, so the two start from one read (AU-147). */
+    var signedIn: Boolean by mutableStateOf(false)
         private set
 
     /** "Continue without signing in" was chosen (development addresses only). Kept in memory only. */
@@ -82,6 +83,7 @@ class AppGraph(
     )
 
     init {
+        signedIn = session.holdsTokens
         // MA-8.3: the managed values are taken up here, once. Where they change the service, the issuer or the client,
         // the tokens belong to the old one and are forgotten, as for a change the person makes (saveSettings).
         if (!managed.isEmpty) {

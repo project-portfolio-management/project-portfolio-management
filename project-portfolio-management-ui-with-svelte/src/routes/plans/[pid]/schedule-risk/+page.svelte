@@ -7,6 +7,7 @@
   fallback band; a risk that could not be used is named with the reason.
 -->
 <script lang="ts">
+  import ServiceText from "#lib/components/ServiceText.svelte";
   import { enumLabel } from "#lib/enum-labels.js";
   import { deploymentToday } from "#lib/deployment-day.js";
   import { rowOf } from "#lib/row-of.js";
@@ -165,12 +166,12 @@
 
   <h2>{t("p.plans.pid.schedule_risk.assumptions")}</h2>
   <ul class="small">
-    <li><strong>{t("p.plans.pid.schedule_risk.independence")}</strong> {run.assumptions.independence}</li>
-    <li>{run.assumptions.durations}</li>
-    <li>{run.assumptions.fallback}</li>
+    <li><strong>{t("p.plans.pid.schedule_risk.independence")}</strong> <ServiceText text={run.assumptions.independence} /></li>
+    <li><ServiceText text={run.assumptions.durations} /></li>
+    <li><ServiceText text={run.assumptions.fallback} /></li>
     <li>{t("p.plans.pid.schedule_risk.seed_the_same_seed_gives", { seed: run.assumptions.seed, max_iterations: run.assumptions.max_iterations })}</li>
   </ul>
-  <p class="small muted">{run.note}</p>
+  <p class="small muted"><ServiceText text={run.note} /></p>
 {:else if !error}
   <p class="muted">{t("p.plans.pid.schedule_risk.running")}</p>
 {/if}

@@ -165,6 +165,14 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 - Not done: the action names in the audit trail and the detail of an automation's run are still codes. 75 texts are machine-written in the other languages, not reviewed.
   Not run against the real service.
 
+### Fixed — the service's English sentences are marked as English (AU-145, third part, 2026-12-23)
+
+- About forty notes on how a figure was worked out are written by the service, in English only. They are marked as English now, on 20 pages and in 2 components, so a screen reader reads them
+  with an English voice and they run from left to right on an Arabic page.
+- A test refuses such a note without the mark, for the fields that hold nothing else.
+- Not done: the notes are not translated. The note in the caption of the cumulative flow table, and the reasons inside a sentence of the people-impact box and of a refused leveling run, are not marked.
+  Not tried with a screen reader.
+
 ## [0.3.1] - 2026-12-20
 
 ### Changed — release metadata and dependency pins (2026-12-20)

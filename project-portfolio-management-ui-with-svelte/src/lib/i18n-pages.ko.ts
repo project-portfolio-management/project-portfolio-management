@@ -556,7 +556,7 @@ export const PAGES_KO: Record<PageKey, string> = {
   "p.compliance.no_compliance_risks_recorded":
     "기록된 컴플라이언스 위험이 없습니다.",
   "p.compliance.no_conformance_findings": "적합성 발견 사항이 없습니다.",
-  "p.compliance.open_exposure": "{note} · 미해결 노출도 {open_exposure}",
+  "p.compliance.open_exposure": "미해결 노출도 {open_exposure}",
   "p.compliance.owner": "담당자",
   "p.compliance.ppm": "{t} — PPM",
   "p.compliance.risk": "위험",
@@ -695,7 +695,7 @@ export const PAGES_KO: Record<PageKey, string> = {
   "p.engineering.when": "일시",
   "p.executive.actor": "실행자",
   "p.executive.aligned": "정합",
-  "p.executive.as_of": "{as_of} 기준 · {derivation}",
+  "p.executive.as_of": "{as_of} 기준",
   "p.executive.benefits": "효익",
   "p.executive.benefits_realization": "효익 실현",
   "p.executive.calendar_days_since_update": "마지막 갱신 후 경과 일수",
@@ -728,7 +728,7 @@ export const PAGES_KO: Record<PageKey, string> = {
   "p.executive.unaligned_spend": "정합되지 않은 지출",
   "p.executive.when": "일시",
   "p.financials.actual": "실제",
-  "p.financials.as_of": "{as_of} 기준 · {note}",
+  "p.financials.as_of": "{as_of} 기준",
   "p.financials.currency": "통화",
   "p.financials.currency_exposure": "통화별 노출도",
   "p.financials.by_category": "범주별",
@@ -2545,7 +2545,7 @@ export const PAGES_KO: Record<PageKey, string> = {
   "p.security.no_security_risks_recorded": "기록된 보안 위험이 없습니다.",
   "p.security.none_every_late_stage_item":
     "없음 — 모든 후기 단계 항목에 보안 위험이 기록되어 있습니다.",
-  "p.security.open_exposure": "{note} · 미해결 노출액 {open_exposure}",
+  "p.security.open_exposure": "미해결 노출액 {open_exposure}",
   "p.security.owner": "담당자",
   "p.security.ppm": "{t} — PPM",
   "p.security.risk": "위험",
@@ -2557,7 +2557,7 @@ export const PAGES_KO: Record<PageKey, string> = {
   "p.signin.email": "이메일",
   "p.signin.send_magic_link": "매직 링크 보내기",
   "p.signin.sign_in": "로그인",
-  "p.technology.as_of": "{as_of} 기준 · {convention}",
+  "p.technology.as_of": "{as_of} 기준",
   "p.technology.as_of_edges": "{as_of} 기준 · 연결 {edges}개",
   "p.technology.calendar_days": "{median_lead_days} 달력일",
   "p.technology.completed_before_timing_existed_unti":
@@ -2588,7 +2588,7 @@ export const PAGES_KO: Record<PageKey, string> = {
   "p.technology.none_all_edges_stay_within":
     "없음 — 모든 연결이 한 포트폴리오 안에 있습니다.",
   "p.technology.none_no_red_predecessors": "없음 — 적색 선행 항목이 없습니다.",
-  "p.technology.open_exposure": "{note} · 미해결 노출액 {open_exposure}",
+  "p.technology.open_exposure": "미해결 노출액 {open_exposure}",
   "p.technology.over_timed_completions":
     "시간이 기록된 완료 {timed_completions}건 기준",
   "p.technology.owner": "담당자",

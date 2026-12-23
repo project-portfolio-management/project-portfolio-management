@@ -8,6 +8,7 @@
   currency, in the catalogue's words (the roll-up's own `note` is not shown).
 -->
 <script lang="ts">
+  import ServiceText from "#lib/components/ServiceText.svelte";
   import { enumLabel } from "#lib/enum-labels.js";
   import { resource } from "#lib/resource.svelte.js";
   import DataTable from "#lib/components/DataTable.svelte";
@@ -109,7 +110,7 @@
 
 {#if exposure}
   <h2>{t("p.financials.currency_exposure")}</h2>
-  <p class="muted">{t("p.financials.as_of", { as_of: formatDate(exposure.as_of), note: exposure.note })}</p>
+  <p class="muted">{t("p.financials.as_of", { as_of: formatDate(exposure.as_of) })} · <ServiceText text={exposure.note} /></p>
   <DataTable label={t("p.financials.currency_exposure")} columns={exposureColumns} rows={exposure.currencies} rowId={(r) => String(r.currency)} emptyText={t("p.financials.no_budget_lines_recorded_yet")} testid="fin-exposure" />
 {/if}
 

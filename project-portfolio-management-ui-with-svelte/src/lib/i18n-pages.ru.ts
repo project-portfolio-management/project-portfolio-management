@@ -569,8 +569,7 @@ export const PAGES_RU: Record<PageKey, string> &
   "p.compliance.no_compliance_risks_recorded":
     "Рисков соответствия требованиям не записано.",
   "p.compliance.no_conformance_findings": "Выводов о соответствии нет.",
-  "p.compliance.open_exposure":
-    "{note} · открытая подверженность {open_exposure}",
+  "p.compliance.open_exposure": "открытая подверженность {open_exposure}",
   "p.compliance.owner": "Владелец",
   "p.compliance.ppm": "{t} — PPM",
   "p.compliance.risk": "Риск",
@@ -714,7 +713,7 @@ export const PAGES_RU: Record<PageKey, string> &
   "p.engineering.when": "Когда",
   "p.executive.actor": "Исполнитель",
   "p.executive.aligned": "Согласовано",
-  "p.executive.as_of": "по состоянию на {as_of} · {derivation}",
+  "p.executive.as_of": "по состоянию на {as_of}",
   "p.executive.benefits": "Выгоды",
   "p.executive.benefits_realization": "Реализация выгод",
   "p.executive.calendar_days_since_update": "Календарных дней с обновления",
@@ -747,7 +746,7 @@ export const PAGES_RU: Record<PageKey, string> &
   "p.executive.unaligned_spend": "Расходы без согласования",
   "p.executive.when": "Когда",
   "p.financials.actual": "Фактически",
-  "p.financials.as_of": "по состоянию на {as_of} · {note}",
+  "p.financials.as_of": "по состоянию на {as_of}",
   "p.financials.currency": "Валюта",
   "p.financials.currency_exposure": "Валютная подверженность",
   "p.financials.by_category": "По категориям",
@@ -2633,8 +2632,7 @@ export const PAGES_RU: Record<PageKey, string> &
   "p.security.no_security_risks_recorded": "Рисков безопасности не записано.",
   "p.security.none_every_late_stage_item":
     "Нет — у каждого элемента на поздней стадии есть записанный риск безопасности.",
-  "p.security.open_exposure":
-    "{note} · открытая подверженность {open_exposure}",
+  "p.security.open_exposure": "открытая подверженность {open_exposure}",
   "p.security.owner": "Владелец",
   "p.security.ppm": "{t} — PPM",
   "p.security.risk": "Риск",
@@ -2647,7 +2645,7 @@ export const PAGES_RU: Record<PageKey, string> &
   "p.signin.email": "Электронная почта",
   "p.signin.send_magic_link": "Отправить волшебную ссылку",
   "p.signin.sign_in": "Войти",
-  "p.technology.as_of": "по состоянию на {as_of} · {convention}",
+  "p.technology.as_of": "по состоянию на {as_of}",
   "p.technology.as_of_edges": "по состоянию на {as_of} · связей: {edges}",
   "p.technology.calendar_days": "{median_lead_days} календарных дней",
   "p.technology.completed_before_timing_existed_unti":
@@ -2676,8 +2674,7 @@ export const PAGES_RU: Record<PageKey, string> &
     "Нет — все связи остаются в пределах одного портфеля.",
   "p.technology.none_no_red_predecessors":
     "Нет — красных предшественников нет.",
-  "p.technology.open_exposure":
-    "{note} · открытая подверженность {open_exposure}",
+  "p.technology.open_exposure": "открытая подверженность {open_exposure}",
   "p.technology.over_timed_completions":
     "по завершениям со временем: {timed_completions}",
   "p.technology.owner": "Владелец",

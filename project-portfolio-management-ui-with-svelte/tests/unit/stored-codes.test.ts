@@ -24,8 +24,6 @@ const OWN_WORDS: Record<string, string> = {
   "src/routes/capacity-commitments/+page.svelte outcome": "built by the view",
   "src/routes/capacity-heatmap/+page.svelte status": "built by the view",
   "src/routes/exceptions/+page.svelte decision": "what a person wrote",
-  "src/routes/plans/[pid]/joint-risk/+page.svelte rule":
-    "a sentence the service writes",
 };
 
 const SAID = /^(aria-label|title|alt|placeholder|label|description|caption)$/;

@@ -3935,6 +3935,13 @@ of it. `tests/unit/stored-codes.test.ts` reads every component and refuses a cod
 test lists it with the reason. **Kept as codes:** the action names in the audit trail (they are what the filter takes) and the detail of an
 automation's run.
 
+### The service's sentences are marked as English (AU-145)
+
+Some figures come with a sentence the service writes, in English only: how a number was derived, what a simulation assumed. `ServiceText.svelte`
+shows it with `lang="en"` and `dir="ltr"`, so a screen reader reads it as English and it runs the right way on an Arabic page. It is not joined to a text of the
+catalogue. What a person wrote is not marked. `tests/unit/service-text.test.ts` refuses the fields that only hold such a sentence without the
+mark. **Not built:** these sentences in the reader's language.
+
 ## The board's trends past the limit (AU-130)
 
 `/board` shows the stored snapshots `GET /api/board/trends` sends. Past its limit the service sends the latest ones and `truncated: true`;

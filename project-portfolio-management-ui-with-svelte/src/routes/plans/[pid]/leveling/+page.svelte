@@ -7,6 +7,7 @@
   then the finish cost is stated.
 -->
 <script lang="ts">
+  import ServiceText from "#lib/components/ServiceText.svelte";
   import { enumLabel } from "#lib/enum-labels.js";
   import { rowOf } from "#lib/row-of.js";
   import { arrow, formatDate } from "#lib/locale-format.js";
@@ -182,7 +183,7 @@
       {/each}
     </ul>
   {/if}
-  <p class="small muted">{proposal.note}</p>
+  <p class="small muted"><ServiceText text={proposal.note} /></p>
 {:else if !error}
   <p class="muted">{t("p.plans.pid.leveling.loading")}</p>
 {/if}

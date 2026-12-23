@@ -551,7 +551,7 @@ export const PAGES_AR: Record<PageKey, string> = {
   "p.compliance.item": "العنصر",
   "p.compliance.no_compliance_risks_recorded": "لا مخاطر امتثال مسجَّلة.",
   "p.compliance.no_conformance_findings": "لا نتائج مطابقة.",
-  "p.compliance.open_exposure": "{note} · التعرض المفتوح {open_exposure}",
+  "p.compliance.open_exposure": "التعرض المفتوح {open_exposure}",
   "p.compliance.owner": "المالك",
   "p.compliance.ppm": "{t} — PPM",
   "p.compliance.risk": "الخطر",
@@ -687,7 +687,7 @@ export const PAGES_AR: Record<PageKey, string> = {
   "p.engineering.when": "الوقت",
   "p.executive.actor": "المنفِّذ",
   "p.executive.aligned": "متوائم",
-  "p.executive.as_of": "حتى تاريخ {as_of} · {derivation}",
+  "p.executive.as_of": "حتى تاريخ {as_of}",
   "p.executive.benefits": "المنافع",
   "p.executive.benefits_realization": "تحقيق المنافع",
   "p.executive.calendar_days_since_update": "أيام تقويمية منذ التحديث",
@@ -720,7 +720,7 @@ export const PAGES_AR: Record<PageKey, string> = {
   "p.executive.unaligned_spend": "الإنفاق غير المتوائم",
   "p.executive.when": "الوقت",
   "p.financials.actual": "الفعلي",
-  "p.financials.as_of": "حتى تاريخ {as_of} · {note}",
+  "p.financials.as_of": "حتى تاريخ {as_of}",
   "p.financials.currency": "العملة",
   "p.financials.currency_exposure": "التعرض للعملات",
   "p.financials.by_category": "حسب الفئة",
@@ -2526,7 +2526,7 @@ export const PAGES_AR: Record<PageKey, string> = {
   "p.security.no_security_risks_recorded": "لا مخاطر أمنية مسجّلة.",
   "p.security.none_every_late_stage_item":
     "لا شيء — لكل عنصر في مرحلة متأخرة خطر أمني مسجّل.",
-  "p.security.open_exposure": "{note} · التعرض المفتوح {open_exposure}",
+  "p.security.open_exposure": "التعرض المفتوح {open_exposure}",
   "p.security.owner": "المالك",
   "p.security.ppm": "{t} — PPM",
   "p.security.risk": "الخطر",
@@ -2539,7 +2539,7 @@ export const PAGES_AR: Record<PageKey, string> = {
   "p.signin.email": "البريد الإلكتروني",
   "p.signin.send_magic_link": "إرسال الرابط السحري",
   "p.signin.sign_in": "تسجيل الدخول",
-  "p.technology.as_of": "حتى {as_of} · {convention}",
+  "p.technology.as_of": "حتى {as_of}",
   "p.technology.as_of_edges": "حتى {as_of} · {edges} رابط",
   "p.technology.calendar_days": "{median_lead_days} يوم تقويمي",
   "p.technology.completed_before_timing_existed_unti":
@@ -2566,7 +2566,7 @@ export const PAGES_AR: Record<PageKey, string> = {
   "p.technology.none_all_edges_stay_within":
     "لا شيء — كل الروابط تبقى ضمن محفظة واحدة.",
   "p.technology.none_no_red_predecessors": "لا شيء — لا سوابق حمراء.",
-  "p.technology.open_exposure": "{note} · التعرض المفتوح {open_exposure}",
+  "p.technology.open_exposure": "التعرض المفتوح {open_exposure}",
   "p.technology.over_timed_completions":
     "على مدى {timed_completions} إنجاز موقّت",
   "p.technology.owner": "المالك",

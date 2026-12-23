@@ -5,6 +5,7 @@
   other PPM views.
 -->
 <script lang="ts">
+  import ServiceText from "#lib/components/ServiceText.svelte";
   import { enumLabel } from "#lib/enum-labels.js";
   import { rowOf } from "#lib/row-of.js";
   import { resource } from "#lib/resource.svelte.js";
@@ -63,6 +64,6 @@
 
 {#if register}
   <h2>{t("p.compliance.compliance_risk_register")}</h2>
-  <p class="muted">{t("p.compliance.open_exposure", { note: register.note, open_exposure: register.open_exposure })}</p>
+  <p class="muted"><ServiceText text={register.note} /> · {t("p.compliance.open_exposure", { open_exposure: register.open_exposure })}</p>
   <DataTable label={t("p.compliance.risk")} columns={registerColumns} rows={register.register} rowId={(r) => String(r.pid)} emptyText={t("p.compliance.no_compliance_risks_recorded")} testid="compliance-register" searchable />
 {/if}

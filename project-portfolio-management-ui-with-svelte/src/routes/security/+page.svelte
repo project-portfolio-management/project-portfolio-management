@@ -5,6 +5,7 @@
   English-first, like the other PPM views.
 -->
 <script lang="ts">
+  import ServiceText from "#lib/components/ServiceText.svelte";
   import { enumLabel } from "#lib/enum-labels.js";
   import { rowOf } from "#lib/row-of.js";
   import DataTable from "#lib/components/DataTable.svelte";
@@ -39,12 +40,12 @@
 
 {#if register}
   <h2>{t("p.security.security_risk_register")}</h2>
-  <p class="muted">{t("p.security.open_exposure", { note: register.note, open_exposure: register.open_exposure })}</p>
+  <p class="muted"><ServiceText text={register.note} /> · {t("p.security.open_exposure", { open_exposure: register.open_exposure })}</p>
   <DataTable label={t("p.security.risk")} {columns} rows={register.register} rowId={(r) => String(r.pid)} emptyText={t("p.security.no_security_risks_recorded")} testid="security-register" searchable />
 
   {#if register.unreviewed_at_late_stage}
     <h2>{t("p.security.late_stage_items_with_no")}</h2>
-    <p class="muted">{register.unreviewed_at_late_stage.heuristic}</p>
+    <p class="muted"><ServiceText text={register.unreviewed_at_late_stage.heuristic} /></p>
     <ul data-testid="security-unreviewed">
       {#each register.unreviewed_at_late_stage.items as row (row.item.pid)}
         <li>{row.item.name} <span class="muted">({row.stage ? enumLabel("pk_gate", row.stage) : t("p.common.pre_gate")})</span></li>

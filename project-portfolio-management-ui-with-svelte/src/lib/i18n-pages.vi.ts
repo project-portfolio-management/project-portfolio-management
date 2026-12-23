@@ -569,8 +569,7 @@ export const PAGES_VI: Record<PageKey, string> = {
     "Chưa ghi nhận rủi ro tuân thủ nào.",
   "p.compliance.no_conformance_findings":
     "Không có phát hiện nào về sự phù hợp.",
-  "p.compliance.open_exposure":
-    "{note} · mức phơi nhiễm đang mở {open_exposure}",
+  "p.compliance.open_exposure": "mức phơi nhiễm đang mở {open_exposure}",
   "p.compliance.owner": "Chủ sở hữu",
   "p.compliance.ppm": "{t} — PPM",
   "p.compliance.risk": "Rủi ro",
@@ -714,7 +713,7 @@ export const PAGES_VI: Record<PageKey, string> = {
   "p.engineering.when": "Khi nào",
   "p.executive.actor": "Người thực hiện",
   "p.executive.aligned": "Đã phù hợp",
-  "p.executive.as_of": "tính đến {as_of} · {derivation}",
+  "p.executive.as_of": "tính đến {as_of}",
   "p.executive.benefits": "Lợi ích",
   "p.executive.benefits_realization": "Thực hiện lợi ích",
   "p.executive.calendar_days_since_update": "Số ngày lịch kể từ lần cập nhật",
@@ -748,7 +747,7 @@ export const PAGES_VI: Record<PageKey, string> = {
   "p.executive.unaligned_spend": "Chi tiêu chưa phù hợp",
   "p.executive.when": "Khi nào",
   "p.financials.actual": "Thực tế",
-  "p.financials.as_of": "tính đến {as_of} · {note}",
+  "p.financials.as_of": "tính đến {as_of}",
   "p.financials.currency": "Tiền tệ",
   "p.financials.currency_exposure": "Mức phơi nhiễm tiền tệ",
   "p.financials.by_category": "Theo hạng mục",
@@ -2618,7 +2617,7 @@ export const PAGES_VI: Record<PageKey, string> = {
   "p.security.no_security_risks_recorded": "Chưa ghi nhận rủi ro bảo mật nào.",
   "p.security.none_every_late_stage_item":
     "Không có — mọi hạng mục giai đoạn cuối đều có rủi ro bảo mật được ghi nhận.",
-  "p.security.open_exposure": "{note} · mức phơi nhiễm đang mở {open_exposure}",
+  "p.security.open_exposure": "mức phơi nhiễm đang mở {open_exposure}",
   "p.security.owner": "Người phụ trách",
   "p.security.ppm": "{t} — PPM",
   "p.security.risk": "Rủi ro",
@@ -2631,7 +2630,7 @@ export const PAGES_VI: Record<PageKey, string> = {
   "p.signin.email": "Thư điện tử",
   "p.signin.send_magic_link": "Gửi liên kết đăng nhập",
   "p.signin.sign_in": "Đăng nhập",
-  "p.technology.as_of": "tính đến {as_of} · {convention}",
+  "p.technology.as_of": "tính đến {as_of}",
   "p.technology.as_of_edges": "tính đến {as_of} · {edges} cạnh",
   "p.technology.calendar_days": "{median_lead_days} ngày theo lịch",
   "p.technology.completed_before_timing_existed_unti":
@@ -2661,8 +2660,7 @@ export const PAGES_VI: Record<PageKey, string> = {
     "Không có — mọi cạnh đều nằm trong một danh mục.",
   "p.technology.none_no_red_predecessors":
     "Không có — không có tiền nhiệm màu đỏ.",
-  "p.technology.open_exposure":
-    "{note} · mức phơi nhiễm đang mở {open_exposure}",
+  "p.technology.open_exposure": "mức phơi nhiễm đang mở {open_exposure}",
   "p.technology.over_timed_completions":
     "trên {timed_completions} hoàn thành có thời gian",
   "p.technology.owner": "Người phụ trách",

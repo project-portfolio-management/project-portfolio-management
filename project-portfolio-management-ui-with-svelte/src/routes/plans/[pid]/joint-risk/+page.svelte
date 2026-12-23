@@ -7,6 +7,7 @@
   and the scatter has the same numbers beneath it.
 -->
 <script lang="ts">
+  import ServiceText from "#lib/components/ServiceText.svelte";
   import { enumLabel } from "#lib/enum-labels.js";
   import { rowOf } from "#lib/row-of.js";
   import { resource } from "#lib/resource.svelte.js";
@@ -181,14 +182,14 @@
 
   <h2>{t("p.plans.pid.joint_risk.assumptions")}</h2>
   <ul class="small">
-    <li><strong>{t("p.plans.pid.joint_risk.independence")}</strong> {a.independence}</li>
-    <li>{a.shared_events_rule}</li>
-    <li>{a.delay_cost.rule}</li>
-    <li>{a.floor}</li>
-    <li>{a.fallback}</li>
+    <li><strong>{t("p.plans.pid.joint_risk.independence")}</strong> <ServiceText text={a.independence} /></li>
+    <li><ServiceText text={a.shared_events_rule} /></li>
+    <li><ServiceText text={a.delay_cost.rule} /></li>
+    <li><ServiceText text={a.floor} /></li>
+    <li><ServiceText text={a.fallback} /></li>
     <li>{t("p.plans.pid.joint_risk.seed_the_same_seed_gives", { seed: a.seed })}</li>
   </ul>
-  <p class="small muted">{result.note}</p>
+  <p class="small muted"><ServiceText text={result.note} /></p>
 {:else if !error}
   <p class="muted">{t("p.plans.pid.joint_risk.running")}</p>
 {/if}

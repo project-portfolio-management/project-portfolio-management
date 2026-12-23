@@ -7,6 +7,7 @@
   about a person needs the permission to manage people; without it the page says so.
 -->
 <script lang="ts">
+  import ServiceText from "#lib/components/ServiceText.svelte";
   import { enumLabel } from "#lib/enum-labels.js";
   import { errorText } from "#lib/error-text.js";
   import { t, localeHref, tn } from "#lib/i18n.svelte.js";
@@ -250,7 +251,7 @@
 {#if accessDenied}
   <p class="muted" data-testid="access-denied">{t("p.plans.pid.onboarding.who_holds_what_access_is")}</p>
 {:else if access}
-  <p class="small muted">{access.note}</p>
+  <p class="small muted"><ServiceText text={access.note} /></p>
   {#if access.outstanding.length === 0}
     <p>{t("p.plans.pid.onboarding.no_access_is_outstanding")}</p>
   {:else}

@@ -563,8 +563,7 @@ export const PAGES_JA: Record<PageKey, string> = {
   "p.compliance.no_compliance_risks_recorded":
     "記録されたコンプライアンスリスクはありません。",
   "p.compliance.no_conformance_findings": "適合性の指摘事項はありません。",
-  "p.compliance.open_exposure":
-    "{note} · 未解決のエクスポージャー {open_exposure}",
+  "p.compliance.open_exposure": "未解決のエクスポージャー {open_exposure}",
   "p.compliance.owner": "オーナー",
   "p.compliance.ppm": "{t} — PPM",
   "p.compliance.risk": "リスク",
@@ -706,7 +705,7 @@ export const PAGES_JA: Record<PageKey, string> = {
   "p.engineering.when": "日時",
   "p.executive.actor": "実行者",
   "p.executive.aligned": "整合している",
-  "p.executive.as_of": "{as_of} 時点 · {derivation}",
+  "p.executive.as_of": "{as_of} 時点",
   "p.executive.benefits": "ベネフィット",
   "p.executive.benefits_realization": "ベネフィットの実現",
   "p.executive.calendar_days_since_update": "更新からの暦日数",
@@ -739,7 +738,7 @@ export const PAGES_JA: Record<PageKey, string> = {
   "p.executive.unaligned_spend": "未整合の支出",
   "p.executive.when": "日時",
   "p.financials.actual": "実績",
-  "p.financials.as_of": "{as_of} 時点 · {note}",
+  "p.financials.as_of": "{as_of} 時点",
   "p.financials.currency": "通貨",
   "p.financials.currency_exposure": "通貨別のエクスポージャー",
   "p.financials.by_category": "区分別",
@@ -2581,8 +2580,7 @@ export const PAGES_JA: Record<PageKey, string> = {
     "記録されたセキュリティリスクはありません。",
   "p.security.none_every_late_stage_item":
     "なし — すべての後期段階の項目にセキュリティリスクが記録されています。",
-  "p.security.open_exposure":
-    "{note} · 未解決のエクスポージャー {open_exposure}",
+  "p.security.open_exposure": "未解決のエクスポージャー {open_exposure}",
   "p.security.owner": "担当者",
   "p.security.ppm": "{t} — PPM",
   "p.security.risk": "リスク",
@@ -2595,7 +2593,7 @@ export const PAGES_JA: Record<PageKey, string> = {
   "p.signin.email": "メール",
   "p.signin.send_magic_link": "マジックリンクを送信",
   "p.signin.sign_in": "サインイン",
-  "p.technology.as_of": "{as_of} 時点 · {convention}",
+  "p.technology.as_of": "{as_of} 時点",
   "p.technology.as_of_edges": "{as_of} 時点 · エッジ {edges} 件",
   "p.technology.calendar_days": "{median_lead_days} 暦日",
   "p.technology.completed_before_timing_existed_unti":
@@ -2626,8 +2624,7 @@ export const PAGES_JA: Record<PageKey, string> = {
   "p.technology.none_all_edges_stay_within":
     "なし — すべてのエッジが 1 つのポートフォリオ内に収まっています。",
   "p.technology.none_no_red_predecessors": "なし — 赤の先行項目はありません。",
-  "p.technology.open_exposure":
-    "{note} · 未解決のエクスポージャー {open_exposure}",
+  "p.technology.open_exposure": "未解決のエクスポージャー {open_exposure}",
   "p.technology.over_timed_completions":
     "計時された完了 {timed_completions} 件に基づく",
   "p.technology.owner": "担当者",

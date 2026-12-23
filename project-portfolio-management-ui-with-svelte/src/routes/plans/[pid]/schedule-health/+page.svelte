@@ -7,6 +7,7 @@
   a symbol, never colour alone.
 -->
 <script lang="ts">
+  import ServiceText from "#lib/components/ServiceText.svelte";
   import { enumLabel } from "#lib/enum-labels.js";
   import { rowOf } from "#lib/row-of.js";
   import { resource } from "#lib/resource.svelte.js";
@@ -60,7 +61,7 @@
       </ul>
     </details>
   {/if}
-  {#if c.note}<p class="small muted">{c.note}</p>{/if}
+  {#if c.note}<p class="small muted"><ServiceText text={c.note} /></p>{/if}
 {/snippet}
 
 
@@ -73,7 +74,7 @@
 {#if error}<p class="banner" role="alert">{error}</p>{/if}
 
 {#if report}
-  <p class="banner" role="note">{report.disclaimer}</p>
+  <p class="banner" role="note"><ServiceText text={report.disclaimer} /></p>
   <p class="small muted">
     {t("p.plans.pid.schedule_health.as_of", { as_of: formatDate(report.as_of) })}
     {#if report.baseline}{t("p.plans.pid.schedule_health.baseline_version", { version: report.baseline.version })}{:else}{t("p.plans.pid.schedule_health.no_baseline_taken")}{/if} {tn("p.plans.pid.schedule_health.preset_thresholds_task", report.tasks, { preset: enumLabel("health_preset", report.preset), source: enumLabel("threshold_source", report.thresholds.source === "default" ? "default" : "own"), tasks: report.tasks })}
@@ -85,7 +86,7 @@
   </form>
 
     <DataTable label={t("p.plans.pid.schedule_health.the_fourteen_schedule_health_checks")} {columns} rows={report.checks} rowId={(r) => String(r.id)} sortable={false} />
-  <p class="small muted">{report.note}</p>
+  <p class="small muted"><ServiceText text={report.note} /></p>
 {:else if !error}
   <p class="muted">{t("p.plans.pid.schedule_health.loading")}</p>
 {/if}

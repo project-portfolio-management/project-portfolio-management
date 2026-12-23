@@ -1276,3 +1276,11 @@ test("the oversight pages say codes in the reader's language", async ({
   await page.goto("/cy-001/engineering");
   await expect(page.getByTestId("eng-moscow")).toContainText("rhaid ei gael");
 });
+
+// AU-145: the service's own sentences are English; on an Arabic page they are marked so.
+test("a sentence of the service is marked as English", async ({ page }) => {
+  await stubPpm(page);
+  await page.goto("/ar-001/engineering");
+  const note = page.locator('main span[lang="en"][dir="ltr"]');
+  await expect(note.filter({ hasText: "moscow:" })).toBeVisible();
+});

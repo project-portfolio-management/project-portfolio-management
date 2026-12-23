@@ -567,7 +567,7 @@ export const PAGES_PT: Record<PageKey, string> = {
     "Nenhum risco de conformidade registrado.",
   "p.compliance.no_conformance_findings":
     "Nenhuma constatação de conformidade.",
-  "p.compliance.open_exposure": "{note} · exposição em aberto {open_exposure}",
+  "p.compliance.open_exposure": "exposição em aberto {open_exposure}",
   "p.compliance.owner": "Responsável",
   "p.compliance.ppm": "{t} — PPM",
   "p.compliance.risk": "Risco",
@@ -708,7 +708,7 @@ export const PAGES_PT: Record<PageKey, string> = {
   "p.engineering.when": "Quando",
   "p.executive.actor": "Autor",
   "p.executive.aligned": "Alinhado",
-  "p.executive.as_of": "em {as_of} · {derivation}",
+  "p.executive.as_of": "em {as_of}",
   "p.executive.benefits": "Benefícios",
   "p.executive.benefits_realization": "Realização de benefícios",
   "p.executive.calendar_days_since_update": "Dias corridos desde a atualização",
@@ -741,7 +741,7 @@ export const PAGES_PT: Record<PageKey, string> = {
   "p.executive.unaligned_spend": "Gasto não alinhado",
   "p.executive.when": "Quando",
   "p.financials.actual": "Real",
-  "p.financials.as_of": "em {as_of} · {note}",
+  "p.financials.as_of": "em {as_of}",
   "p.financials.currency": "Moeda",
   "p.financials.currency_exposure": "Exposição por moeda",
   "p.financials.by_category": "Por categoria",
@@ -2624,7 +2624,7 @@ export const PAGES_PT: Record<PageKey, string> = {
     "Nenhum risco de segurança registrado.",
   "p.security.none_every_late_stage_item":
     "Nenhum — todo item em estágio avançado tem um risco de segurança registrado.",
-  "p.security.open_exposure": "{note} · exposição aberta {open_exposure}",
+  "p.security.open_exposure": "exposição aberta {open_exposure}",
   "p.security.owner": "Responsável",
   "p.security.ppm": "{t} — PPM",
   "p.security.risk": "Risco",
@@ -2637,7 +2637,7 @@ export const PAGES_PT: Record<PageKey, string> = {
   "p.signin.email": "E-mail",
   "p.signin.send_magic_link": "Enviar link mágico",
   "p.signin.sign_in": "Entrar",
-  "p.technology.as_of": "em {as_of} · {convention}",
+  "p.technology.as_of": "em {as_of}",
   "p.technology.as_of_edges": "em {as_of} · {edges} vínculos",
   "p.technology.calendar_days": "{median_lead_days} dias corridos",
   "p.technology.completed_before_timing_existed_unti":
@@ -2669,7 +2669,7 @@ export const PAGES_PT: Record<PageKey, string> = {
     "Nenhum — todos os vínculos ficam dentro de um único portfólio.",
   "p.technology.none_no_red_predecessors":
     "Nenhum — não há predecessoras vermelhas.",
-  "p.technology.open_exposure": "{note} · exposição aberta {open_exposure}",
+  "p.technology.open_exposure": "exposição aberta {open_exposure}",
   "p.technology.over_timed_completions":
     "em {timed_completions} conclusões com tempo medido",
   "p.technology.owner": "Responsável",

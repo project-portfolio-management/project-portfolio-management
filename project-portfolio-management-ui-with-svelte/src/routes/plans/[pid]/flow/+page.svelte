@@ -19,6 +19,7 @@
   of finished work by kind, read on asking (`FlowMix.svelte`).
 -->
 <script lang="ts">
+  import ServiceText from "#lib/components/ServiceText.svelte";
   import { enumLabel } from "#lib/enum-labels.js";
   import { rowOf } from "#lib/row-of.js";
   import { errorText } from "#lib/error-text.js";
@@ -102,7 +103,7 @@
     { id: "rule", header: t("p.plans.pid.flow.rule"), rowHeader: true, format: (v) => enumLabel("constraint", v) },
     { id: "subject", header: t("p.plans.pid.flow.subject"), format: (v) => enumLabel("task_status", v) },
     { id: "recoverable_days", header: t("p.plans.pid.flow.recoverable"), align: "end", format: (v) => days(v as number | null) },
-    { id: "detail", header: t("p.plans.pid.flow.detail") },
+    { id: "detail", header: t("p.plans.pid.flow.detail"), cell: serviceCell },
   ]);
   const columnColumns: DataGridColumn[] = $derived([
     { id: "status", header: t("p.plans.pid.flow.column"), rowHeader: true, format: (v) => enumLabel("task_status", v) },
@@ -129,6 +130,8 @@
   {@const a = rowOf<Aging>(row).aging}
   {#if a.sle_ratio === null}<span class="muted">{t("p.plans.pid.flow.no_expectation_yet")}</span>{:else}{a.past_sle ? "⚠ " : ""}{percent(a.sle_ratio)}{/if}
 {/snippet}
+
+{#snippet serviceCell({ formatted }: DataGridCellContext)}<ServiceText text={formatted} />{/snippet}
 
 {#snippet limitCell({ row }: DataGridCellContext)}
   {@const c = rowOf<FlowColumn>(row)}
@@ -159,7 +162,7 @@
         </span>
       {:else}
         <span class="tile-value muted">—</span>
-        <span class="tile-note">{sle?.reason ?? t("p.plans.pid.flow.not_enough_finished_items_yet")}</span>
+        <span class="tile-note">{#if sle?.reason}<ServiceText text={sle.reason} />{:else}{t("p.plans.pid.flow.not_enough_finished_items_yet")}{/if}</span>
       {/if}
     </div>
 
@@ -212,7 +215,7 @@
 <!-- Aging WIP: the only view here about work that can still be helped. -->
 <h2>{t("p.plans.pid.flow.aging_work_in_progress")}</h2>
 {#if aging}
-  <p class="muted">{aging.note}</p>
+  <p class="muted"><ServiceText text={aging.note} /></p>
   {#if aging.aging.length === 0}
     <p class="muted">{t("p.plans.pid.flow.nothing_in_progress")}</p>
   {:else}
@@ -248,7 +251,7 @@
 <!-- Where the time goes. -->
 <h2>{t("p.plans.pid.flow.constraints")}</h2>
 {#if constraints}
-  <p class="muted">{constraints.note}</p>
+  <p class="muted"><ServiceText text={constraints.note} /></p>
     <DataTable label={t("p.plans.pid.flow.rule")} columns={constraintColumns} rows={constraints.findings} rowId={(r) => String(r.rule) + String(r.subject)} emptyText={t("p.plans.pid.flow.no_findings_yet")} testid="constraints" />
 {/if}
 
@@ -257,7 +260,7 @@
 {#if flow}
   <p class="finding" data-testid="littles-law">
     <strong>{interpretationLabel(flow.flow.interpretation)}.</strong>
-    {flow.flow.detail}
+    <ServiceText text={flow.flow.detail} />
   </p>
   <table data-testid="flow-rates">
     <tbody>
@@ -272,7 +275,7 @@
         <td>
           {formatDecimal(flow.flow.utilization, 2)}
           {#if flow.flow.utilization_reason}
-            <span class="muted">— {flow.flow.utilization_reason}</span>
+            <span class="muted">— <ServiceText text={flow.flow.utilization_reason} /></span>
           {/if}
         </td>
         <th scope="row">{t("p.plans.pid.flow.work_in_progress_2")}</th>

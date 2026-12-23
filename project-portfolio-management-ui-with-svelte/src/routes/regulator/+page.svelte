@@ -5,6 +5,7 @@
   `mask` obligation). English-first, like the other PPM views.
 -->
 <script lang="ts">
+  import ServiceText from "#lib/components/ServiceText.svelte";
   import { enumLabel } from "#lib/enum-labels.js";
   import DataTable from "#lib/components/DataTable.svelte";
   import type { DataGridColumn } from "@lilydesignsystem/svelte-data-grid";
@@ -33,7 +34,7 @@
 {#if error}<p class="banner" role="alert">{error}</p>{/if}
 
 {#if extract}
-  <p class="muted">{extract.note}</p>
+  <p class="muted"><ServiceText text={extract.note} /></p>
   {#if extract.masked}
     <p class="banner" data-testid="regulator-masked">
       {t("p.regulator.names_withheld_abac_mask_obligation")}

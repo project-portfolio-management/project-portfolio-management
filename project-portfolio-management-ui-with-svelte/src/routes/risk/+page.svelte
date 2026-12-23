@@ -6,6 +6,7 @@
   server-derived. English-first, like the other PPM views.
 -->
 <script lang="ts">
+  import ServiceText from "#lib/components/ServiceText.svelte";
   import { enumLabel } from "#lib/enum-labels.js";
   import { rowOf } from "#lib/row-of.js";
   import DataTable from "#lib/components/DataTable.svelte";
@@ -52,7 +53,7 @@
     <strong>{heatmap.open_risks}</strong> {t("p.risk.open_risks_estate_open_exposure")} <strong>{heatmap.estate_open_exposure}</strong>
   </p>
   <p class="muted" data-testid="risk-appetite">
-    {heatmap.appetite_note}
+    <ServiceText text={heatmap.appetite_note} />
     {#if heatmap.appetite}
       {t("p.risk.max_estate_max_single_risk", { v: heatmap.appetite.max_open_exposure ?? "—", v2: heatmap.appetite.max_item_exposure ?? "—" })}
     {/if}

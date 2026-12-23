@@ -7,6 +7,7 @@
   other PPM views.
 -->
 <script lang="ts">
+  import ServiceText from "#lib/components/ServiceText.svelte";
   import { enumLabel } from "#lib/enum-labels.js";
   import { rowOf } from "#lib/row-of.js";
   import { errorText } from "#lib/error-text.js";
@@ -111,7 +112,7 @@
     <div class="tile"><strong>{pack.tranches_released.count}</strong><span>{t("p.board.tranches_released")}</span></div>
     <div class="tile"><strong>{pack.benefits_realized.events}</strong><span>{t("p.board.benefit_realizations")}</span></div>
   </section>
-  <p class="muted">{pack.health_now.note}</p>
+  <p class="muted"><ServiceText text={pack.health_now.note} /></p>
 
   {#if Object.keys(pack.benefits_realized.per_currency_minor).length > 0}
     <p data-testid="board-realized">
@@ -136,7 +137,7 @@
 
 {#if trends}
   <h2>{t("p.board.trends")}</h2>
-  <p class="muted">{trends.note}</p>
+  <p class="muted"><ServiceText text={trends.note} /></p>
   {#if trends.truncated}<p role="note" data-testid="trends-cut">{t("p.board.older_left_out")}</p>{/if}
   <p><button onclick={() => void snapshot()}>{t("p.board.take_snapshot_now")}</button></p>
   <DataTable label={t("p.board.taken")} columns={trendColumns} rows={trends.series} rowId={(r) => String(r.taken_at)} emptyText={t("p.board.no_snapshots_captured_yet")} testid="board-trends" />

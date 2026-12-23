@@ -8,6 +8,7 @@
   views).
 -->
 <script lang="ts">
+  import ServiceText from "#lib/components/ServiceText.svelte";
   import { enumLabel } from "#lib/enum-labels.js";
   import { rowOf } from "#lib/row-of.js";
   import { errorText } from "#lib/error-text.js";
@@ -113,19 +114,19 @@
 
 {#if health}
   <h2>{t("p.executive.portfolio_health")}</h2>
-  <p class="muted">{t("p.executive.as_of", { as_of: formatDate(health.as_of), derivation: health.derivation })}</p>
+  <p class="muted">{t("p.executive.as_of", { as_of: formatDate(health.as_of) })} · <ServiceText text={health.derivation} /></p>
   <DataTable label={t("p.executive.portfolio")} columns={healthColumns} rows={health.portfolios} rowId={(r) => String(rowOf<Health>(r).portfolio?.pid ?? "unassigned")} testid="exec-health" />
 {/if}
 
 {#if benefits}
   <h2>{t("p.executive.benefits_realization")}</h2>
-  <p class="muted">{benefits.note}</p>
+  <p class="muted"><ServiceText text={benefits.note} /></p>
   <DataTable label={t("p.executive.benefits")} columns={benefitColumns} rows={benefitRows(benefits.portfolios)} rowId={(_r, i) => String(i)} sortable={false} testid="exec-benefits" />
 {/if}
 
 {#if alignment}
   <h2>{t("p.executive.strategic_alignment")}</h2>
-  <p class="muted">{alignment.derivation}</p>
+  <p class="muted"><ServiceText text={alignment.derivation} /></p>
   <DataTable label={t("p.executive.collection")} columns={alignmentColumns} rows={alignment.by_collection} rowId={(r) => String(r.collection)} testid="exec-alignment" />
   {#if alignment.unaligned_spend.length > 0}
     <h3>{t("p.executive.unaligned_spend")}</h3>

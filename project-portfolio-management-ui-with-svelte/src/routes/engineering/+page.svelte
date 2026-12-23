@@ -7,6 +7,7 @@
   other PPM views.
 -->
 <script lang="ts">
+  import ServiceText from "#lib/components/ServiceText.svelte";
   import { enumLabel } from "#lib/enum-labels.js";
   import { rowOf } from "#lib/row-of.js";
   import { errorText } from "#lib/error-text.js";
@@ -77,13 +78,13 @@
 
 {#if blocked}
   <h2>{t("p.engineering.blocked_work")}</h2>
-  <p class="muted">{blocked.derivation}</p>
+  <p class="muted"><ServiceText text={blocked.derivation} /></p>
   <DataTable label={t("p.engineering.task")} columns={blockedColumns} rows={blocked.blocked} rowId={(r) => String(r.pid)} emptyText={t("p.engineering.nothing_blocked_ship_it")} testid="eng-blocked" />
 {/if}
 
 {#if moscow}
   <h2>{t("p.engineering.moscow_scope")}</h2>
-  <p class="muted">{moscow.convention}</p>
+  <p class="muted"><ServiceText text={moscow.convention} /></p>
   <div class="bands" data-testid="eng-moscow">
     {#each Object.entries(moscow.bands) as [band, items] (band)}
       <section>
@@ -116,7 +117,7 @@
 
 {#if metrics}
   <h2>{t("p.engineering.devops_metrics")}</h2>
-  <p class="muted">{metrics.derivation}</p>
+  <p class="muted"><ServiceText text={metrics.derivation} /></p>
   <section class="tiles" data-testid="devops-metrics">
     <div class="tile"><strong>{metrics.deploys}</strong><span>{t("p.engineering.deploys_mo", { window_months: metrics.window_months })}</span></div>
     <div class="tile"><strong>{metrics.incidents}</strong><span>{t("p.engineering.incidents")}</span></div>

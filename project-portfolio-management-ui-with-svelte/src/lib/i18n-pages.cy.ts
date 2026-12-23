@@ -567,7 +567,7 @@ export const PAGES_CY: Record<PageKey, string> = {
   "p.compliance.no_compliance_risks_recorded":
     "Dim risgiau cydymffurfiaeth wedi'u cofnodi.",
   "p.compliance.no_conformance_findings": "Dim canfyddiadau cydymffurfio.",
-  "p.compliance.open_exposure": "{note} · amlygiad agored {open_exposure}",
+  "p.compliance.open_exposure": "amlygiad agored {open_exposure}",
   "p.compliance.owner": "Perchennog",
   "p.compliance.ppm": "{t} — PPM",
   "p.compliance.risk": "Risg",
@@ -709,7 +709,7 @@ export const PAGES_CY: Record<PageKey, string> = {
   "p.engineering.when": "Pryd",
   "p.executive.actor": "Gweithredwr",
   "p.executive.aligned": "Wedi'i alinio",
-  "p.executive.as_of": "ar {as_of} · {derivation}",
+  "p.executive.as_of": "ar {as_of}",
   "p.executive.benefits": "Buddion",
   "p.executive.benefits_realization": "Gwireddu buddion",
   "p.executive.calendar_days_since_update":
@@ -745,7 +745,7 @@ export const PAGES_CY: Record<PageKey, string> = {
   "p.executive.unaligned_spend": "Gwariant heb ei alinio",
   "p.executive.when": "Pryd",
   "p.financials.actual": "Gwirioneddol",
-  "p.financials.as_of": "ar {as_of} · {note}",
+  "p.financials.as_of": "ar {as_of}",
   "p.financials.currency": "Arian cyfred",
   "p.financials.currency_exposure": "Amlygiad i arian cyfred",
   "p.financials.by_category": "Yn ôl categori",
@@ -2614,7 +2614,7 @@ export const PAGES_CY: Record<PageKey, string> = {
     "Dim risgiau diogelwch wedi'u cofnodi.",
   "p.security.none_every_late_stage_item":
     "Dim — mae gan bob eitem cam hwyr risg diogelwch wedi'i chofnodi.",
-  "p.security.open_exposure": "{note} · amlygiad agored {open_exposure}",
+  "p.security.open_exposure": "amlygiad agored {open_exposure}",
   "p.security.owner": "Perchennog",
   "p.security.ppm": "{t} — PPM",
   "p.security.risk": "Risg",
@@ -2627,7 +2627,7 @@ export const PAGES_CY: Record<PageKey, string> = {
   "p.signin.email": "E-bost",
   "p.signin.send_magic_link": "Anfon dolen hud",
   "p.signin.sign_in": "Mewngofnodi",
-  "p.technology.as_of": "ar {as_of} · {convention}",
+  "p.technology.as_of": "ar {as_of}",
   "p.technology.as_of_edges": "ar {as_of} · {edges} ymyl",
   "p.technology.calendar_days": "{median_lead_days} diwrnod calendr",
   "p.technology.completed_before_timing_existed_unti":
@@ -2658,7 +2658,7 @@ export const PAGES_CY: Record<PageKey, string> = {
   "p.technology.none_all_edges_stay_within":
     "Dim — mae pob ymyl yn aros o fewn un portffolio.",
   "p.technology.none_no_red_predecessors": "Dim — dim rhagflaenwyr coch.",
-  "p.technology.open_exposure": "{note} · amlygiad agored {open_exposure}",
+  "p.technology.open_exposure": "amlygiad agored {open_exposure}",
   "p.technology.over_timed_completions":
     "dros {timed_completions} cwblhad amseredig",
   "p.technology.owner": "Perchennog",

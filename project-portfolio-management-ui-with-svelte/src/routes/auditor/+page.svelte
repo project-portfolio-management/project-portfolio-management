@@ -5,6 +5,7 @@
   download. English-first, like the other PPM views.
 -->
 <script lang="ts">
+  import ServiceText from "#lib/components/ServiceText.svelte";
   import { enumLabel } from "#lib/enum-labels.js";
   import { errorText } from "#lib/error-text.js";
   import DataTable from "#lib/components/DataTable.svelte";
@@ -76,7 +77,7 @@
 
 {#if findings}
   <h2>{t("p.auditor.findings")}</h2>
-  <p class="muted">{findings.note}</p>
+  <p class="muted"><ServiceText text={findings.note} /></p>
   <DataTable label={t("p.auditor.rule")} columns={findingColumns} rows={findings.findings} rowId={(_r, i) => String(i)} emptyText={t("p.auditor.no_findings")} testid="auditor-findings" searchable />
   <p data-testid="auditor-actorless">
     {t("p.auditor.actor_less_recorded_actions")} <strong>{findings.actorless_actions}</strong>

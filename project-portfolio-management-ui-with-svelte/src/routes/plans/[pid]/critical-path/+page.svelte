@@ -10,6 +10,7 @@
   English-first, like the other recent views.
 -->
 <script lang="ts">
+  import ServiceText from "#lib/components/ServiceText.svelte";
   import { errorText } from "#lib/error-text.js";
   import { numberIn, numberOrLeftOut, type NumberBox } from "#lib/number-box.js";
   import { taskEstimateProblems, taskRangeText } from "#lib/simulation-inputs.js";
@@ -360,7 +361,7 @@
       {#if result}
         <div role="status" data-testid="moved">
           {#if result.moved === null}
-            <p>{result.note}</p>
+            <p><ServiceText text={result.note} /></p>
           {:else if result.moved.length === 0}
             <p>{t("p.plans.pid.critical_path.saved_nothing_else_moved")}</p>
           {:else}

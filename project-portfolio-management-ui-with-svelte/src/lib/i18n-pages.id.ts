@@ -566,7 +566,7 @@ export const PAGES_ID: Record<PageKey, string> = {
   "p.compliance.no_compliance_risks_recorded":
     "Belum ada risiko kepatuhan yang tercatat.",
   "p.compliance.no_conformance_findings": "Tidak ada temuan kesesuaian.",
-  "p.compliance.open_exposure": "{note} · eksposur terbuka {open_exposure}",
+  "p.compliance.open_exposure": "eksposur terbuka {open_exposure}",
   "p.compliance.owner": "Pemilik",
   "p.compliance.ppm": "{t} — PPM",
   "p.compliance.risk": "Risiko",
@@ -709,7 +709,7 @@ export const PAGES_ID: Record<PageKey, string> = {
   "p.engineering.when": "Kapan",
   "p.executive.actor": "Pelaku",
   "p.executive.aligned": "Selaras",
-  "p.executive.as_of": "per {as_of} · {derivation}",
+  "p.executive.as_of": "per {as_of}",
   "p.executive.benefits": "Manfaat",
   "p.executive.benefits_realization": "Realisasi manfaat",
   "p.executive.calendar_days_since_update": "Hari kalender sejak pembaruan",
@@ -742,7 +742,7 @@ export const PAGES_ID: Record<PageKey, string> = {
   "p.executive.unaligned_spend": "Belanja tidak selaras",
   "p.executive.when": "Kapan",
   "p.financials.actual": "Aktual",
-  "p.financials.as_of": "per {as_of} · {note}",
+  "p.financials.as_of": "per {as_of}",
   "p.financials.currency": "Mata uang",
   "p.financials.currency_exposure": "Eksposur mata uang",
   "p.financials.by_category": "Menurut kategori",
@@ -2606,7 +2606,7 @@ export const PAGES_ID: Record<PageKey, string> = {
     "Tidak ada risiko keamanan tercatat.",
   "p.security.none_every_late_stage_item":
     "Tidak ada — setiap item tahap akhir memiliki risiko keamanan yang tercatat.",
-  "p.security.open_exposure": "{note} · eksposur terbuka {open_exposure}",
+  "p.security.open_exposure": "eksposur terbuka {open_exposure}",
   "p.security.owner": "Pemilik",
   "p.security.ppm": "{t} — PPM",
   "p.security.risk": "Risiko",
@@ -2618,7 +2618,7 @@ export const PAGES_ID: Record<PageKey, string> = {
   "p.signin.email": "Surel",
   "p.signin.send_magic_link": "Kirim tautan ajaib",
   "p.signin.sign_in": "Masuk",
-  "p.technology.as_of": "per {as_of} · {convention}",
+  "p.technology.as_of": "per {as_of}",
   "p.technology.as_of_edges": "per {as_of} · {edges} sisi",
   "p.technology.calendar_days": "{median_lead_days} hari kalender",
   "p.technology.completed_before_timing_existed_unti":
@@ -2649,7 +2649,7 @@ export const PAGES_ID: Record<PageKey, string> = {
     "Tidak ada — semua sisi berada dalam satu portofolio.",
   "p.technology.none_no_red_predecessors":
     "Tidak ada — tidak ada pendahulu berstatus merah.",
-  "p.technology.open_exposure": "{note} · eksposur terbuka {open_exposure}",
+  "p.technology.open_exposure": "eksposur terbuka {open_exposure}",
   "p.technology.over_timed_completions":
     "dari {timed_completions} penyelesaian berwaktu",
   "p.technology.owner": "Pemilik",

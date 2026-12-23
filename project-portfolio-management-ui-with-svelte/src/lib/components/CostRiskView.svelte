@@ -6,6 +6,7 @@
   and every assumption, including that the inputs are independent.
 -->
 <script lang="ts">
+  import ServiceText from "#lib/components/ServiceText.svelte";
   import { enumLabel } from "#lib/enum-labels.js";
   import { rowOf } from "#lib/row-of.js";
   import DataTable from "#lib/components/DataTable.svelte";
@@ -123,14 +124,14 @@
 
 <h2>{t("c.CostRiskView.assumptions")}</h2>
 <ul class="small">
-  <li><strong>{t("c.CostRiskView.independence")}</strong> {a.independence}</li>
-  <li>{a.floor}</li>
-  <li>{a.currencies}</li>
-  <li>{a.budget}</li>
-  <li>{a.fallback}</li>
+  <li><strong>{t("c.CostRiskView.independence")}</strong> <ServiceText text={a.independence} /></li>
+  <li><ServiceText text={a.floor} /></li>
+  <li><ServiceText text={a.currencies} /></li>
+  <li><ServiceText text={a.budget} /></li>
+  <li><ServiceText text={a.fallback} /></li>
   <li>{t("c.CostRiskView.seed_the_same_seed_gives", { seed: a.seed, max_iterations: a.max_iterations })}</li>
 </ul>
-<p class="small muted">{result.note}</p>
+<p class="small muted"><ServiceText text={result.note} /></p>
 
 <style>
   .bar {

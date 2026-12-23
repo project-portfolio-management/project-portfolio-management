@@ -8,6 +8,7 @@
   English-first, like the other recent views.
 -->
 <script lang="ts">
+  import ServiceText from "#lib/components/ServiceText.svelte";
   import { rowOf } from "#lib/row-of.js";
   import { errorText } from "#lib/error-text.js";
   import DataTable from "#lib/components/DataTable.svelte";
@@ -163,7 +164,7 @@
   <p class="small muted">{t("p.plans.pid.earned_value.measured_as_of_percent_complete", { as_of: formatDate(ev.as_of) })}</p>
 
   {#if ev.blocks === null}
-    <p class="banner" role="status" data-testid="ev-absent">{ev.reason}</p>
+    <p class="banner" role="status" data-testid="ev-absent"><ServiceText text={ev.reason} /></p>
   {:else}
     {#if ev.percent_complete}
       {@const pc = ev.percent_complete}
@@ -247,7 +248,7 @@
         <h3>{curve.currency}</h3>
         <SCurve {curve} />
       {/each}
-      <p class="small muted">{series.note}</p>
+      <p class="small muted"><ServiceText text={series.note} /></p>
     {/if}
     <p>
       <button type="button" onclick={() => void snapshotNow()}>{t("p.plans.pid.earned_value.record_today_s_figures_now")}</button>
@@ -308,7 +309,7 @@
         <button class="button" type="button" onclick={() => (editing = null)}>{t("p.plans.pid.earned_value.cancel")}</button>
       </form>
     {/if}
-    <p class="small muted">{ev.note}</p>
+    <p class="small muted"><ServiceText text={ev.note} /></p>
   {/if}
 {:else if !error}
   <p>{t("p.plans.pid.earned_value.loading")}</p>

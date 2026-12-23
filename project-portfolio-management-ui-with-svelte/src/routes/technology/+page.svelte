@@ -7,6 +7,7 @@
   other PPM views.
 -->
 <script lang="ts">
+  import ServiceText from "#lib/components/ServiceText.svelte";
   import { enumLabel } from "#lib/enum-labels.js";
   import { rowOf } from "#lib/row-of.js";
   import { errorText } from "#lib/error-text.js";
@@ -90,7 +91,7 @@
 
 {#if radar}
   <h2>{t("p.technology.technology_radar")}</h2>
-  <p class="muted">{t("p.technology.as_of", { as_of: formatDate(radar.as_of), convention: radar.convention })}</p>
+  <p class="muted">{t("p.technology.as_of", { as_of: formatDate(radar.as_of) })} · <ServiceText text={radar.convention} /></p>
   {#each RINGS as ring (ring)}
     {@const inRing = radar.technologies.filter((tech) => tech.ring === ring)}
     {#if inRing.length > 0}
@@ -131,13 +132,13 @@
 
 {#if debt}
   <h2>{t("p.technology.technical_debt_register")}</h2>
-  <p class="muted">{t("p.technology.open_exposure", { note: debt.note, open_exposure: debt.open_exposure })}</p>
+  <p class="muted"><ServiceText text={debt.note} /> · {t("p.technology.open_exposure", { open_exposure: debt.open_exposure })}</p>
   <DataTable label={t("p.technology.risk")} columns={debtColumns} rows={debt.register} rowId={(r) => String(r.pid)} emptyText={t("p.technology.no_tech_debt_risks_recorded")} testid="tech-debt" searchable />
 {/if}
 
 {#if flow}
   <h2>{t("p.technology.delivery_flow")}</h2>
-  <p class="muted">{flow.derivation}</p>
+  <p class="muted"><ServiceText text={flow.derivation} /></p>
   <DataTable label={t("p.technology.month")} columns={flowColumns} rows={flowRows} rowId={(r) => String(r.month)} emptyText={t("p.technology.no_timed_completions_in_the")} testid="tech-flow" />
   <p>
     {t("p.technology.median_lead")}

@@ -4,6 +4,7 @@
   this plan and edit it, with every list on it (ceremonies, escalation path, decision rights, forums).
 -->
 <script lang="ts">
+  import ServiceText from "#lib/components/ServiceText.svelte";
   import { errorReason, errorText } from "#lib/error-text.js";
   import { t, localeHref, tn } from "#lib/i18n.svelte.js";
   import { onMount } from "svelte";
@@ -274,7 +275,7 @@
         </section>
       {/if}
     {:else}
-      <p>{inForce.reason ?? t("p.frameworks.none")}</p>
+      <p>{#if inForce.reason}<ServiceText text={inForce.reason} />{:else}{t("p.frameworks.none")}{/if}</p>
     {/if}
   </section>
 

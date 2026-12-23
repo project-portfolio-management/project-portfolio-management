@@ -565,7 +565,7 @@ export const PAGES_EN = {
   "p.compliance.item": "Item",
   "p.compliance.no_compliance_risks_recorded": "No compliance risks recorded.",
   "p.compliance.no_conformance_findings": "No conformance findings.",
-  "p.compliance.open_exposure": "{note} · open exposure {open_exposure}",
+  "p.compliance.open_exposure": "open exposure {open_exposure}",
   "p.compliance.owner": "Owner",
   "p.compliance.ppm": "{t} — PPM",
   "p.compliance.risk": "Risk",
@@ -703,7 +703,7 @@ export const PAGES_EN = {
   "p.engineering.when": "When",
   "p.executive.actor": "Actor",
   "p.executive.aligned": "Aligned",
-  "p.executive.as_of": "as of {as_of} · {derivation}",
+  "p.executive.as_of": "as of {as_of}",
   "p.executive.benefits": "Benefits",
   "p.executive.benefits_realization": "Benefits realization",
   "p.executive.calendar_days_since_update": "Calendar days since update",
@@ -736,7 +736,7 @@ export const PAGES_EN = {
   "p.executive.unaligned_spend": "Unaligned spend",
   "p.executive.when": "When",
   "p.financials.actual": "Actual",
-  "p.financials.as_of": "as of {as_of} · {note}",
+  "p.financials.as_of": "as of {as_of}",
   "p.financials.currency": "Currency",
   "p.financials.currency_exposure": "Currency exposure",
   "p.financials.by_category": "By category",
@@ -2557,7 +2557,7 @@ export const PAGES_EN = {
   "p.security.no_security_risks_recorded": "No security risks recorded.",
   "p.security.none_every_late_stage_item":
     "None — every late-stage item has a recorded security risk.",
-  "p.security.open_exposure": "{note} · open exposure {open_exposure}",
+  "p.security.open_exposure": "open exposure {open_exposure}",
   "p.security.owner": "Owner",
   "p.security.ppm": "{t} — PPM",
   "p.security.risk": "Risk",
@@ -2569,7 +2569,7 @@ export const PAGES_EN = {
   "p.signin.email": "Email",
   "p.signin.send_magic_link": "Send magic link",
   "p.signin.sign_in": "Sign in",
-  "p.technology.as_of": "as of {as_of} · {convention}",
+  "p.technology.as_of": "as of {as_of}",
   "p.technology.as_of_edges": "as of {as_of} · {edges} edges",
   "p.technology.calendar_days": "{median_lead_days} calendar days",
   "p.technology.completed_before_timing_existed_unti":
@@ -2597,7 +2597,7 @@ export const PAGES_EN = {
   "p.technology.none_all_edges_stay_within":
     "None — all edges stay within one portfolio.",
   "p.technology.none_no_red_predecessors": "None — no red predecessors.",
-  "p.technology.open_exposure": "{note} · open exposure {open_exposure}",
+  "p.technology.open_exposure": "open exposure {open_exposure}",
   "p.technology.over_timed_completions":
     "over {timed_completions} timed completions",
   "p.technology.owner": "Owner",

@@ -569,7 +569,7 @@ export const PAGES_DE: Record<PageKey, string> = {
   "p.compliance.no_compliance_risks_recorded":
     "Keine Compliance-Risiken erfasst.",
   "p.compliance.no_conformance_findings": "Keine Konformitätsfeststellungen.",
-  "p.compliance.open_exposure": "{note} · offene Exposition {open_exposure}",
+  "p.compliance.open_exposure": "offene Exposition {open_exposure}",
   "p.compliance.owner": "Verantwortlich",
   "p.compliance.ppm": "{t} — PPM",
   "p.compliance.risk": "Risiko",
@@ -712,7 +712,7 @@ export const PAGES_DE: Record<PageKey, string> = {
   "p.engineering.when": "Wann",
   "p.executive.actor": "Akteur",
   "p.executive.aligned": "Ausgerichtet",
-  "p.executive.as_of": "Stand {as_of} · {derivation}",
+  "p.executive.as_of": "Stand {as_of}",
   "p.executive.benefits": "Nutzen",
   "p.executive.benefits_realization": "Nutzenrealisierung",
   "p.executive.calendar_days_since_update": "Kalendertage seit Aktualisierung",
@@ -745,7 +745,7 @@ export const PAGES_DE: Record<PageKey, string> = {
   "p.executive.unaligned_spend": "Nicht ausgerichtete Ausgaben",
   "p.executive.when": "Wann",
   "p.financials.actual": "Ist",
-  "p.financials.as_of": "Stand {as_of} · {note}",
+  "p.financials.as_of": "Stand {as_of}",
   "p.financials.currency": "Währung",
   "p.financials.currency_exposure": "Währungsexposition",
   "p.financials.by_category": "Nach Kategorie",
@@ -2640,7 +2640,7 @@ export const PAGES_DE: Record<PageKey, string> = {
   "p.security.no_security_risks_recorded": "Keine Sicherheitsrisiken erfasst.",
   "p.security.none_every_late_stage_item":
     "Keine — jedes Element in später Phase hat ein erfasstes Sicherheitsrisiko.",
-  "p.security.open_exposure": "{note} · offene Exposition {open_exposure}",
+  "p.security.open_exposure": "offene Exposition {open_exposure}",
   "p.security.owner": "Verantwortlich",
   "p.security.ppm": "{t} — PPM",
   "p.security.risk": "Risiko",
@@ -2653,7 +2653,7 @@ export const PAGES_DE: Record<PageKey, string> = {
   "p.signin.email": "E-Mail",
   "p.signin.send_magic_link": "Magic Link senden",
   "p.signin.sign_in": "Anmelden",
-  "p.technology.as_of": "Stand {as_of} · {convention}",
+  "p.technology.as_of": "Stand {as_of}",
   "p.technology.as_of_edges": "Stand {as_of} · {edges} Kanten",
   "p.technology.calendar_days": "{median_lead_days} Kalendertage",
   "p.technology.completed_before_timing_existed_unti":
@@ -2683,7 +2683,7 @@ export const PAGES_DE: Record<PageKey, string> = {
   "p.technology.none_all_edges_stay_within":
     "Keine — alle Kanten bleiben innerhalb eines Portfolios.",
   "p.technology.none_no_red_predecessors": "Keine — keine roten Vorgänger.",
-  "p.technology.open_exposure": "{note} · offene Exposition {open_exposure}",
+  "p.technology.open_exposure": "offene Exposition {open_exposure}",
   "p.technology.over_timed_completions":
     "über {timed_completions} zeitlich erfasste Abschlüsse",
   "p.technology.owner": "Verantwortlich",

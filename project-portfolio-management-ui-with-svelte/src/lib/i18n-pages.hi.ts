@@ -551,7 +551,7 @@ export const PAGES_HI: Record<PageKey, string> = {
   "p.compliance.item": "मद",
   "p.compliance.no_compliance_risks_recorded": "कोई अनुपालन जोखिम दर्ज नहीं।",
   "p.compliance.no_conformance_findings": "कोई अनुरूपता निष्कर्ष नहीं।",
-  "p.compliance.open_exposure": "{note} · खुला एक्सपोज़र {open_exposure}",
+  "p.compliance.open_exposure": "खुला एक्सपोज़र {open_exposure}",
   "p.compliance.owner": "स्वामी",
   "p.compliance.ppm": "{t} — PPM",
   "p.compliance.risk": "जोखिम",
@@ -689,7 +689,7 @@ export const PAGES_HI: Record<PageKey, string> = {
   "p.engineering.when": "कब",
   "p.executive.actor": "कर्ता",
   "p.executive.aligned": "संरेखित",
-  "p.executive.as_of": "{as_of} तक · {derivation}",
+  "p.executive.as_of": "{as_of} तक",
   "p.executive.benefits": "लाभ",
   "p.executive.benefits_realization": "लाभ प्राप्ति",
   "p.executive.calendar_days_since_update": "अपडेट के बाद कैलेंडर दिन",
@@ -722,7 +722,7 @@ export const PAGES_HI: Record<PageKey, string> = {
   "p.executive.unaligned_spend": "असंरेखित खर्च",
   "p.executive.when": "कब",
   "p.financials.actual": "वास्तविक",
-  "p.financials.as_of": "{as_of} तक · {note}",
+  "p.financials.as_of": "{as_of} तक",
   "p.financials.currency": "मुद्रा",
   "p.financials.currency_exposure": "मुद्रा एक्सपोज़र",
   "p.financials.by_category": "श्रेणी के अनुसार",
@@ -2522,7 +2522,7 @@ export const PAGES_HI: Record<PageKey, string> = {
   "p.security.no_security_risks_recorded": "कोई सुरक्षा जोखिम दर्ज नहीं।",
   "p.security.none_every_late_stage_item":
     "कोई नहीं — अंतिम चरण की हर मद का सुरक्षा जोखिम दर्ज है।",
-  "p.security.open_exposure": "{note} · खुला एक्सपोज़र {open_exposure}",
+  "p.security.open_exposure": "खुला एक्सपोज़र {open_exposure}",
   "p.security.owner": "स्वामी",
   "p.security.ppm": "{t} — PPM",
   "p.security.risk": "जोखिम",
@@ -2534,7 +2534,7 @@ export const PAGES_HI: Record<PageKey, string> = {
   "p.signin.email": "ईमेल",
   "p.signin.send_magic_link": "मैजिक लिंक भेजें",
   "p.signin.sign_in": "साइन इन करें",
-  "p.technology.as_of": "{as_of} तक · {convention}",
+  "p.technology.as_of": "{as_of} तक",
   "p.technology.as_of_edges": "{as_of} तक · {edges} संबंध",
   "p.technology.calendar_days": "{median_lead_days} कैलेंडर दिन",
   "p.technology.completed_before_timing_existed_unti":
@@ -2561,7 +2561,7 @@ export const PAGES_HI: Record<PageKey, string> = {
   "p.technology.none_all_edges_stay_within":
     "कोई नहीं — सभी संबंध एक ही पोर्टफ़ोलियो के भीतर रहते हैं।",
   "p.technology.none_no_red_predecessors": "कोई नहीं — कोई लाल पूर्ववर्ती नहीं।",
-  "p.technology.open_exposure": "{note} · खुला एक्सपोज़र {open_exposure}",
+  "p.technology.open_exposure": "खुला एक्सपोज़र {open_exposure}",
   "p.technology.over_timed_completions":
     "{timed_completions} समय-मापित पूर्णताओं पर",
   "p.technology.owner": "स्वामी",

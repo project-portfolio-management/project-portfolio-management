@@ -557,7 +557,7 @@ export const PAGES_BN: Record<PageKey, string> = {
   "p.compliance.item": "আইটেম",
   "p.compliance.no_compliance_risks_recorded": "কোনো সম্মতি ঝুঁকি লিপিবদ্ধ হয়নি।",
   "p.compliance.no_conformance_findings": "কোনো সামঞ্জস্য পর্যবেক্ষণ নেই।",
-  "p.compliance.open_exposure": "{note} · খোলা এক্সপোজার {open_exposure}",
+  "p.compliance.open_exposure": "খোলা এক্সপোজার {open_exposure}",
   "p.compliance.owner": "মালিক",
   "p.compliance.ppm": "{t} — PPM",
   "p.compliance.risk": "ঝুঁকি",
@@ -695,7 +695,7 @@ export const PAGES_BN: Record<PageKey, string> = {
   "p.engineering.when": "কখন",
   "p.executive.actor": "সম্পাদনকারী",
   "p.executive.aligned": "সামঞ্জস্যপূর্ণ",
-  "p.executive.as_of": "{as_of} অনুযায়ী · {derivation}",
+  "p.executive.as_of": "{as_of} অনুযায়ী",
   "p.executive.benefits": "সুবিধা",
   "p.executive.benefits_realization": "সুবিধা অর্জন",
   "p.executive.calendar_days_since_update": "হালনাগাদের পর ক্যালেন্ডার-দিন",
@@ -728,7 +728,7 @@ export const PAGES_BN: Record<PageKey, string> = {
   "p.executive.unaligned_spend": "অসামঞ্জস্যপূর্ণ ব্যয়",
   "p.executive.when": "কখন",
   "p.financials.actual": "প্রকৃত",
-  "p.financials.as_of": "{as_of} অনুযায়ী · {note}",
+  "p.financials.as_of": "{as_of} অনুযায়ী",
   "p.financials.currency": "মুদ্রা",
   "p.financials.currency_exposure": "মুদ্রার এক্সপোজার",
   "p.financials.by_category": "বিভাগ অনুযায়ী",
@@ -2549,7 +2549,7 @@ export const PAGES_BN: Record<PageKey, string> = {
   "p.security.no_security_risks_recorded": "কোনো নিরাপত্তা ঝুঁকি লিপিবদ্ধ নেই।",
   "p.security.none_every_late_stage_item":
     "কিছু নেই — প্রতিটি শেষ ধাপের আইটেমে নিরাপত্তা ঝুঁকি লিপিবদ্ধ আছে।",
-  "p.security.open_exposure": "{note} · উন্মুক্ত ঝুঁকির পরিমাণ {open_exposure}",
+  "p.security.open_exposure": "উন্মুক্ত ঝুঁকির পরিমাণ {open_exposure}",
   "p.security.owner": "মালিক",
   "p.security.ppm": "{t} — PPM",
   "p.security.risk": "ঝুঁকি",
@@ -2561,7 +2561,7 @@ export const PAGES_BN: Record<PageKey, string> = {
   "p.signin.email": "ইমেল",
   "p.signin.send_magic_link": "ম্যাজিক লিঙ্ক পাঠান",
   "p.signin.sign_in": "সাইন ইন",
-  "p.technology.as_of": "{as_of} অনুযায়ী · {convention}",
+  "p.technology.as_of": "{as_of} অনুযায়ী",
   "p.technology.as_of_edges": "{as_of} অনুযায়ী · {edges}টি সংযোগ",
   "p.technology.calendar_days": "{median_lead_days} ক্যালেন্ডার দিন",
   "p.technology.completed_before_timing_existed_unti":
@@ -2592,7 +2592,7 @@ export const PAGES_BN: Record<PageKey, string> = {
     "কিছু নেই — সব সংযোগ একটি পোর্টফোলিওর মধ্যেই সীমাবদ্ধ।",
   "p.technology.none_no_red_predecessors":
     "কিছু নেই — কোনো লাল পূর্ববর্তী কাজ নেই।",
-  "p.technology.open_exposure": "{note} · উন্মুক্ত ঝুঁকির পরিমাণ {open_exposure}",
+  "p.technology.open_exposure": "উন্মুক্ত ঝুঁকির পরিমাণ {open_exposure}",
   "p.technology.over_timed_completions":
     "{timed_completions}টি সময়সহ সম্পন্ন কাজের ভিত্তিতে",
   "p.technology.owner": "মালিক",

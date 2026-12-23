@@ -6,6 +6,7 @@
   listed with the reason, never dropped quietly.
 -->
 <script lang="ts">
+  import ServiceText from "#lib/components/ServiceText.svelte";
   import { untrack } from "svelte";
   import { errorText } from "#lib/error-text.js";
   import { page } from "$app/state";
@@ -101,7 +102,7 @@
   <section class="surface stack" aria-labelledby="report-h" data-testid="report">
     <h2 id="report-h">{shown.dry_run ? t("p.plans.pid.import.preview") : t("p.plans.pid.import.imported")}</h2>
     <p role="status">{summaryText(shown)}</p>
-    <p class="small muted">{shown.note}</p>
+    <p class="small muted"><ServiceText text={shown.note} /></p>
     {#each unmappedGroups(shown.unmapped) as g (g.title)}
       <details>
         <summary>{g.title} ({g.reasons.length})</summary>

@@ -4,6 +4,7 @@
   removed (then the plan inherits again). A colour is always a word and a shape too.
 -->
 <script lang="ts">
+  import ServiceText from "#lib/components/ServiceText.svelte";
   import { errorReason, errorText } from "#lib/error-text.js";
   import { t, localeHref, tn } from "#lib/i18n.svelte.js";
   import { onMount } from "svelte";
@@ -158,7 +159,7 @@
           <dd class="small muted">{usageText(d)}</dd>
         {/if}
         <dt>{t("p.tolerances.how")}</dt>
-        <dd class="small">{d.basis}</dd>
+        <dd class="small"><ServiceText text={d.basis} /></dd>
         {#if d.note}<dt>{t("p.tolerances.note")}</dt><dd>{d.note}</dd>{/if}
         {#if d.open_escalations}<dt>{t("p.escalations.escalations")}</dt><dd><a href={localeHref(`/plans/${pid}/escalations`)}>{tn("p.tolerances.escalations", d.open_escalations, { n: d.open_escalations })}</a></dd>{/if}
       </dl>

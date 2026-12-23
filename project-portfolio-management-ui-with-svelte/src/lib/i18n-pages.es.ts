@@ -567,7 +567,7 @@ export const PAGES_ES: Record<PageKey, string> = {
   "p.compliance.no_compliance_risks_recorded":
     "No hay riesgos de cumplimiento registrados.",
   "p.compliance.no_conformance_findings": "Sin hallazgos de conformidad.",
-  "p.compliance.open_exposure": "{note} · exposición abierta {open_exposure}",
+  "p.compliance.open_exposure": "exposición abierta {open_exposure}",
   "p.compliance.owner": "Propietario",
   "p.compliance.ppm": "{t} — PPM",
   "p.compliance.risk": "Riesgo",
@@ -710,7 +710,7 @@ export const PAGES_ES: Record<PageKey, string> = {
   "p.engineering.when": "Cuándo",
   "p.executive.actor": "Actor",
   "p.executive.aligned": "Alineado",
-  "p.executive.as_of": "a fecha de {as_of} · {derivation}",
+  "p.executive.as_of": "a fecha de {as_of}",
   "p.executive.benefits": "Beneficios",
   "p.executive.benefits_realization": "Materialización de beneficios",
   "p.executive.calendar_days_since_update":
@@ -744,7 +744,7 @@ export const PAGES_ES: Record<PageKey, string> = {
   "p.executive.unaligned_spend": "Gasto no alineado",
   "p.executive.when": "Cuándo",
   "p.financials.actual": "Real",
-  "p.financials.as_of": "a fecha de {as_of} · {note}",
+  "p.financials.as_of": "a fecha de {as_of}",
   "p.financials.currency": "Moneda",
   "p.financials.currency_exposure": "Exposición por moneda",
   "p.financials.by_category": "Por categoría",
@@ -2633,7 +2633,7 @@ export const PAGES_ES: Record<PageKey, string> = {
     "No hay riesgos de seguridad registrados.",
   "p.security.none_every_late_stage_item":
     "Ninguno: todos los elementos en etapa avanzada tienen un riesgo de seguridad registrado.",
-  "p.security.open_exposure": "{note} · exposición abierta {open_exposure}",
+  "p.security.open_exposure": "exposición abierta {open_exposure}",
   "p.security.owner": "Responsable",
   "p.security.ppm": "{t} — PPM",
   "p.security.risk": "Riesgo",
@@ -2646,7 +2646,7 @@ export const PAGES_ES: Record<PageKey, string> = {
   "p.signin.email": "Correo electrónico",
   "p.signin.send_magic_link": "Enviar enlace mágico",
   "p.signin.sign_in": "Iniciar sesión",
-  "p.technology.as_of": "a fecha de {as_of} · {convention}",
+  "p.technology.as_of": "a fecha de {as_of}",
   "p.technology.as_of_edges": "a fecha de {as_of} · {edges} relaciones",
   "p.technology.calendar_days": "{median_lead_days} días naturales",
   "p.technology.completed_before_timing_existed_unti":
@@ -2678,7 +2678,7 @@ export const PAGES_ES: Record<PageKey, string> = {
     "Ninguna: todas las relaciones quedan dentro de una cartera.",
   "p.technology.none_no_red_predecessors":
     "Ninguna: no hay predecesoras en rojo.",
-  "p.technology.open_exposure": "{note} · exposición abierta {open_exposure}",
+  "p.technology.open_exposure": "exposición abierta {open_exposure}",
   "p.technology.over_timed_completions":
     "sobre {timed_completions} finalizaciones con tiempo",
   "p.technology.owner": "Responsable",

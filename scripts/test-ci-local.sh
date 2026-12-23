@@ -20,19 +20,19 @@ export PPM_CI_LOCAL_IN_SELF_TEST=1
 unset PPM_CI_ONLY PPM_CI_KEEP_CACHE PPM_CI_ALLOW_SKIP PPM_SMOKE_SCRIPT_TESTS
 
 out_smoke="$(sh "$root/scripts/ci-local.sh" --smoke --list)"
-echo "$out_smoke" | grep -q "mode=smoke targets=\[docs site matcher ui swift kotlin service\]" || fail "smoke target order: $out_smoke"
-echo "$out_smoke" | grep -q "service clippy: cd project-portfolio-management-service-with-rust && cargo clippy --workspace --lib --bins" || fail "smoke service clippy: $out_smoke"
-if echo "$out_smoke" | grep -q "service docs:"; then fail "smoke must defer service docs: $out_smoke"; fi
-if echo "$out_smoke" | grep -q "service DB-free integration tests:"; then fail "smoke must defer --test main: $out_smoke"; fi
+grep -q "mode=smoke targets=\[docs site matcher ui swift kotlin service\]" <<< "$out_smoke" || fail "smoke target order: $out_smoke"
+grep -q "service clippy: cd project-portfolio-management-service-with-rust && cargo clippy --workspace --lib --bins" <<< "$out_smoke" || fail "smoke service clippy: $out_smoke"
+if grep -q "service docs:" <<< "$out_smoke"; then fail "smoke must defer service docs: $out_smoke"; fi
+if grep -q "service DB-free integration tests:" <<< "$out_smoke"; then fail "smoke must defer --test main: $out_smoke"; fi
 
 out_fast="$(sh "$root/scripts/ci-local.sh" --fast --list)"
-echo "$out_fast" | grep -q "mode=fast targets=\[docs site matcher ui swift kotlin service\] fail_fast=0" || fail "fast target plan: $out_fast"
-echo "$out_fast" | grep -q "service docs:" || fail "fast must include service docs: $out_fast"
-echo "$out_fast" | grep -q "service DB-free integration tests:" || fail "fast must include --test main: $out_fast"
+grep -q "mode=fast targets=\[docs site matcher ui swift kotlin service\] fail_fast=0" <<< "$out_fast" || fail "fast target plan: $out_fast"
+grep -q "service docs:" <<< "$out_fast" || fail "fast must include service docs: $out_fast"
+grep -q "service DB-free integration tests:" <<< "$out_fast" || fail "fast must include --test main: $out_fast"
 
 # 2. PPM_CI_ONLY ordering and validation
 out_only="$(PPM_CI_ONLY="service,docs" sh "$root/scripts/ci-local.sh" --smoke --list)"
-echo "$out_only" | grep -q "targets=\[docs service\]" || fail "cheap-first order broken: $out_only"
+grep -q "targets=\[docs service\]" <<< "$out_only" || fail "cheap-first order broken: $out_only"
 if PPM_CI_ONLY="bogus" sh "$root/scripts/ci-local.sh" --smoke --list >/dev/null 2>&1; then
   fail "unknown target in PPM_CI_ONLY was accepted"
 fi
@@ -49,11 +49,11 @@ git add README.md scripts && git commit --quiet -m init
 # UI change only -> docs + ui (not service)
 echo "export const x = 1;" > project-portfolio-management-ui-with-svelte/src/a.ts
 out_changed="$(sh scripts/ci-local.sh --changed --list)"
-echo "$out_changed" | grep -q "targets=\[docs ui\]" || fail "ui change targets: $out_changed"
+grep -q "targets=\[docs ui\]" <<< "$out_changed" || fail "ui change targets: $out_changed"
 
 # Mobile swift skips cleanly when Lily/swift is absent
 out_swift="$(PPM_CI_ONLY=swift LILY_DESIGN_SYSTEM_DIR=/nonexistent sh scripts/ci-local.sh --smoke)"
-echo "$out_swift" | grep -q "SKIP  swift unit tests" || fail "swift did not skip cleanly: $out_swift"
+grep -q "SKIP  swift unit tests" <<< "$out_swift" || fail "swift did not skip cleanly: $out_swift"
 
 # kache env stripping (and CC left unset when unset; preserved when non-kache)
 mkdir -p "$tmp/kache/shims" "$tmp/bin"
@@ -99,7 +99,7 @@ out_kache="$(
   PPM_CI_ONLY=matcher \
   sh scripts/ci-local.sh --smoke 2>&1
 )" || fail "kache strip failed: $out_kache"
-echo "$out_kache" | grep -q "all checks passed" || fail "unexpected kache output: $out_kache"
+grep -q "all checks passed" <<< "$out_kache" || fail "unexpected kache output: $out_kache"
 
 # PPM_CI_KEEP_CACHE=1 keeps RUSTC_WRAPPER
 cat > "$tmp/fakebin/cargo" <<'EOF'

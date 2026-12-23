@@ -5391,7 +5391,7 @@ Order and reasons: [`plan.md`](plan.md) §100. A fix is one commit with its spec
   identifier row added.
 - [ ] **AU-144 (M) — Every visitor downloads the Welsh catalogue.** **Acceptance:** Welsh loads on demand like the others (the interface's spec changes
   with it); page text is not registered twice; the size before and after is recorded.
-- [x] **AU-145 (S, low, reported) — UTC "today", and English or raw codes on translated pages.** **Fixed 2026-12-23;** the audit trail's action names and an automation run's detail are still codes. **Acceptance:** four pages use the deployment's day;
+- [ ] **AU-145 (S, low, reported) — UTC "today", and English or raw codes on translated pages.** **Done 2026-12-23 but for two:** the audit trail's action names and an automation run's detail are still codes. **Acceptance:** four pages use the deployment's day;
   no page prints a stored code.
 - [ ] **AU-189 (M) — The board and `/kanban` show five fixed columns.** Found while fixing AU-168: in a plan with states of its own, a task in any other
   state stands under "To do". **Acceptance:** the columns are the states of the plan's workflow (`GET /api/plans/{pid}/workflow`), with a test on a plan with its own.

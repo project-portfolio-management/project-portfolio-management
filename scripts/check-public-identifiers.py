@@ -122,14 +122,17 @@ def read_tracked(root: Path, env: dict[str, str] | None = None) -> tuple[list[tu
     return texts, by_kind, unread
 
 
+def in_names(names: list[str]) -> list[str]:
+    """The findings in the files' names, whatever the file's kind."""
+    return [f"{name}: {kind} in the file's name: {matched}" for name in names for _, kind, matched in findings_in(name)]
+
+
 def scan() -> tuple[list[str], str]:
     entries, errors = read_allow_list()
     used = set()
-    problems = list(errors)
+    problems = errors + in_names(tracked_files(ROOT))
     texts, by_kind, unread = read_tracked(ROOT)
     for rel, text in texts:
-        for _, kind, matched in findings_in(rel):
-            problems.append(f"{rel}: {kind} in the file's name: {matched}")
         for n, kind, matched in findings_in(text):
             hit = next((i for i, (p, t, _) in enumerate(entries) if p in (rel, "*") and t == matched), None)
             if hit is not None:
@@ -163,6 +166,7 @@ def self_test() -> int:
     for line in allowed:
         assert not findings_in(line), f"wrongly found: {line!r} -> {findings_in(line)}"
     assert not findings_in("rust-toolchain@1.120.0 and @types/node@26.0.0"), "a version was taken for an address"
+    assert len(in_names(["cv/someone@dhcw.example.org.uk.pdf", "cv/one.pdf"])) == 1, "a name is not read"
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)
         # A hook's GIT_DIR would lead these commands to the real repository (0a07ad92).

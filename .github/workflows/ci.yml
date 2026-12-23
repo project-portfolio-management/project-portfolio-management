@@ -387,7 +387,34 @@ jobs:
           if [ ! -s "$RUNNER_TEMP/changes.diff" ]; then echo "No matcher change; nothing to mutate."; exit 0; fi
           ../scripts/run-mutants.sh --in-diff "$RUNNER_TEMP/changes.diff" --no-shuffle
 
+  mutants-domain-base:
+    name: The commit the domain crate's mutation test compares with
+    # Once for all parts: each takes its share of one list, so with a base of its own (a part run again later) some mutants
+    # would be in no part. A part that is run again keeps this answer.
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read # which commit passed last (scripts/mutation-base.py)
+    outputs:
+      base: ${{ steps.base.outputs.base }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - id: base
+        env:
+          BASE_REF: ${{ github.base_ref }}
+          BEFORE: ${{ github.event.before }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          base="$(python3 scripts/mutation-base.py)"
+          test -n "$base"
+          echo "base=$base" >> "$GITHUB_OUTPUT"
+
   mutants-domain:
+    needs: mutants-domain-base
     name: Domain crate mutation test of the changed lines (cargo-mutants, ${{ matrix.shard }} of 0-5)
     # OA-7. As `mutants`, for the service's pure rules (the `project-portfolio-management-domain` crate, tested by its
     # own library tests, which need no database). The controllers are not mutated: their tests need PostgreSQL. Equivalent
@@ -401,7 +428,6 @@ jobs:
         shard: [0, 1, 2, 3, 4, 5]
     permissions:
       contents: read
-      actions: read # which commit passed last (scripts/mutation-base.py)
     defaults:
       run:
         working-directory: project-portfolio-management-service-with-rust
@@ -418,12 +444,9 @@ jobs:
         run: cargo install cargo-mutants --version 27.1.0 --locked
       - name: The diff of the domain crate, relative to the workspace
         env:
-          BASE_REF: ${{ github.base_ref }}
-          BEFORE: ${{ github.event.before }}
-          GH_TOKEN: ${{ github.token }}
+          BASE: ${{ needs.mutants-domain-base.outputs.base }}
         run: |
-          base="$(python3 "$GITHUB_WORKSPACE/scripts/mutation-base.py")"
-          git diff --relative "$base"...HEAD -- domain > "$RUNNER_TEMP/changes.diff"
+          git diff --relative "$BASE"...HEAD -- domain > "$RUNNER_TEMP/changes.diff"
           wc -l < "$RUNNER_TEMP/changes.diff"
       - name: Mutate the changed lines
         env:
@@ -1012,6 +1035,7 @@ jobs:
       - deny
       - machete
       - mutants
+      - mutants-domain-base
       - mutants-domain
       - ui
       - ui-locales

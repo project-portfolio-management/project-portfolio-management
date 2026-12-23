@@ -115,8 +115,8 @@ How to read it:
   `succ` and `pred`), and the crate's own unit tests cover less than the service's tests do.
 - A line counts once it runs; it says nothing about whether a test checks its result. Mutation testing
   ([`BENCHMARKS.md`](BENCHMARKS.md#mutation-testing-measured-2026-11-17)) is the measure of that. The changed
-  lines of the domain crate have it in CI since 12 December 2026, and part of the crate was run then; the weekly run of every
-  mutant is set up and had not run yet on 23 December. The controllers do not have it, as their tests need PostgreSQL.
+  lines of the domain crate have it in CI since 12 December 2026, and every mutant was run once that day, in parts; the
+  weekly run of every mutant had not run yet on 23 December. The controllers do not have it, as their tests need PostgreSQL.
 
 ## Where tests are most needed
 

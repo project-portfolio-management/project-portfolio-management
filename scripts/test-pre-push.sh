@@ -15,6 +15,10 @@ fail() { echo "FAIL: $*" >&2; exit 1; }
 # Started from a hook of a linked worktree, as on 2026-12-23: the tests, this part included, leave that repository alone.
 # They run again in the environment of a decoy's worktree, this part (level 1) and the rest (level 2).
 level="${PPM_TEST_LEVEL:-0}"
+# The gate, and every shell script that makes a repository, clears them too.
+for s in "$here/pre-push.sh" "$here/ci-local.sh" $(grep -lE '(^|&& *)git init' "$here"/*.sh); do
+  grep -qF 'unset $(git rev-parse --local-env-vars)' <<< "$(grep -v '^ *#' "$s")" || fail "$s does not clear git's variables"
+done
 if [ "$level" -lt 2 ]; then
   git init --quiet -b main "$tmp/real"
   git -C "$tmp/real" -c user.email=test@example.invalid -c user.name=test commit --quiet --allow-empty -m decoy
@@ -55,13 +59,13 @@ grep -q "$(git rev-parse HEAD).*hotfix, checked by hand" "$log" || fail "the ski
 
 # A stage that fails fails the gate (this repository has none of the scripts the docs stage runs) and names it.
 if out="$(PPM_PRE_PUSH_STAGES=docs scripts/pre-push.sh HEAD </dev/null 2>&1)"; then fail "a failing stage passed"; fi
-echo "$out" | grep -q "FAIL  generated status block" || fail "the failing check is not named: $out"
+grep -q "FAIL  generated status block" <<< "$out" || fail "the failing check is not named: $out"
 [ "$(git worktree list | wc -l)" -eq 1 ] || fail "the worktree was left behind"
 
 # As a hook: a deleted ref (all-zero local sha) is not checked; with nothing else, HEAD is.
 zero=0000000000000000000000000000000000000000
 out="$(printf 'refs/heads/gone %s refs/heads/gone %s\n' "$zero" "$(git rev-parse HEAD)" | PPM_PRE_PUSH_STAGES=none scripts/pre-push.sh 2>&1)" || fail "a deletion failed: $out"
-echo "$out" | grep -q "all checks passed" || fail "unexpected: $out"
+grep -q "all checks passed" <<< "$out" || fail "unexpected: $out"
 
 # --- LC-11 tests: change-scoped selection, 4-mirror dedup, lagged delta, fail-retry, mode invalidation ---
 cd "$tmp"
@@ -107,7 +111,7 @@ export PPM_TEST_RUN_LOG="$tmp/runs.log"
 # Dry-run writes no stamp and logs no runs.
 : > "$PPM_TEST_RUN_LOG"
 dry_out="$(printf 'refs/heads/main %s refs/heads/main %s\n' "$c2" "$c1" | PPM_PRE_PUSH_DRY_RUN=1 scripts/pre-push.sh)"
-echo "$dry_out" | grep -q "dry-run mode=smoke" || fail "dry-run output: $dry_out"
+grep -q "dry-run mode=smoke" <<< "$dry_out" || fail "dry-run output: $dry_out"
 [ ! -s "$PPM_TEST_RUN_LOG" ] || fail "dry-run executed ci-local.sh"
 [ ! -e "$stamp" ] || fail "dry-run wrote stamp"
 
@@ -123,7 +127,7 @@ fi
 for mirror in 1 2 3 4; do
   out="$(printf 'refs/heads/main %s refs/heads/main %s\n' "$c2" "$c1" | scripts/pre-push.sh 2>&1)"
   if [ "$mirror" -gt 1 ]; then
-    echo "$out" | grep -q "skipping duplicate run" || fail "mirror $mirror did not hit stamp: $out"
+    grep -q "skipping duplicate run" <<< "$out" || fail "mirror $mirror did not hit stamp: $out"
   fi
 done
 [ "$(wc -l < "$PPM_TEST_RUN_LOG" | tr -d ' ')" -eq 1 ] || fail "expected 1 run across 4 mirrors, got: $(cat "$PPM_TEST_RUN_LOG")"
@@ -139,7 +143,7 @@ grep -q '^smoke	ui	' "$PPM_TEST_RUN_LOG" || fail "lagged mirror did not run only
 # Another lagged mirror at c0 pushing c0..c2 now hits stamp for both docs + ui!
 : > "$PPM_TEST_RUN_LOG"
 out_cached="$(printf 'refs/heads/main %s refs/heads/main %s\n' "$c2" "$c0" | scripts/pre-push.sh 2>&1)"
-echo "$out_cached" | grep -q "skipping duplicate run" || fail "second lagged mirror did not hit merged stamp: $out_cached"
+grep -q "skipping duplicate run" <<< "$out_cached" || fail "second lagged mirror did not hit merged stamp: $out_cached"
 [ ! -s "$PPM_TEST_RUN_LOG" ] || fail "second lagged mirror re-ran ci-local"
 
 # Mode-change invalidation: fast mode does not reuse smoke stamp.
@@ -162,13 +166,13 @@ rm -f project-portfolio-management-ui-with-svelte/src/dirty.ts
 # Real git hook invocation passes <remote> <url> as $1/$2; stdin refs must be used instead of resolving origin.
 git update-ref refs/remotes/origin/main "$c0"
 hook_out="$(printf 'refs/heads/main %s refs/heads/main %s\n' "$c2" "$c1" | PPM_PRE_PUSH_DRY_RUN=1 scripts/pre-push.sh origin git@github.com:example/repo.git)"
-echo "$hook_out" | grep -q "commits=\[$c2\]" || fail "two-arg hook did not read stdin local sha: $hook_out"
-echo "$hook_out" | grep -q "needed=\[docs\]" || fail "two-arg hook did not scope to c1..c2: $hook_out"
+grep -q "commits=\[$c2\]" <<< "$hook_out" || fail "two-arg hook did not read stdin local sha: $hook_out"
+grep -q "needed=\[docs\]" <<< "$hook_out" || fail "two-arg hook did not scope to c1..c2: $hook_out"
 
 # Annotated tag push via hook args peels the tag object to its commit.
 git tag -a v0.0.1 -m "tag" "$c2"
 tag_sha="$(git rev-parse refs/tags/v0.0.1)"
 tag_out="$(printf 'refs/tags/v0.0.1 %s refs/tags/v0.0.1 %s\n' "$tag_sha" "$zero" | PPM_PRE_PUSH_DRY_RUN=1 scripts/pre-push.sh origin git@github.com:example/repo.git)"
-echo "$tag_out" | grep -q "commits=\[$c2\]" || fail "annotated tag was not peeled to commit: $tag_out"
+grep -q "commits=\[$c2\]" <<< "$tag_out" || fail "annotated tag was not peeled to commit: $tag_out"
 
 echo "pre-push gate: all tests passed"

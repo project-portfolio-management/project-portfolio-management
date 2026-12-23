@@ -24,10 +24,11 @@ It is pre-1.0; the first release cut from the root release workflow is
 - **Saving one part of a page keeps what is typed in the rest (AU-180, AU-141).** On eleven pages and settings; refused text comes back; a typed amount keeps its
   currency. Recording an amount leaves a benefit's status alone. Not done: many other forms still empty their boxes after a save, with text typed meanwhile.
 - **Pages show words, days and names (AU-142, AU-143, AU-145).** About seventy places showed the service's stored code in every language; four pages took the UTC day for
-  the deployment's; twenty boxes had no name for a screen reader; "1 task" was said when there was none; the service's English notes are marked as English. Not
-  done: the audit trail's action names are still codes. New texts are machine-written and not reviewed; nothing was tried with a screen reader.
-- **Lists that were cut say so, and deleting a plan asks first (AU-183 in the interface).** A question closes when its page is left. Not done: the rows after the cut
-  still cannot be read there.
+  the deployment's; twenty boxes had no name for a screen reader; in four languages "1 task" was said when there was none; about forty of the service's English notes are marked as English. Not
+  done, so AU-145 stays open: the audit trail's action names and an automation run's detail are still codes. Three kinds of note are not marked, and two dates are
+  still checked by the reader's own day before they are sent. New texts are machine-written and not reviewed; nothing was tried with a screen reader.
+- **More lists that were cut say so, and deleting a plan asks first (AU-183 in the interface).** A question closes when its page is left. Not done: the rows after the cut
+  still cannot be read there, and other plain lists were not gone through.
 - **A finished task is known by what its state means (AU-168 in the interface).** The flow chart draws a plan's own states. Not done: the board and `/kanban` (AU-189).
   None of the interface changes was run against the real service.
 - **The critical path keeps to the days the assignee works (AU-127).** Every constraint, deadline and link, in both passes, is placed on the calendar the work runs
@@ -51,12 +52,12 @@ It is pre-1.0; the first release cut from the root release workflow is
 - **CI's gates read what they say (AU-155).** The mutation checks compare with the last commit that passed CI, not with the push before, so the next push no longer
   forgets a surviving mutant. A release needs a passing push run on `main`, and no image is published before the bills of materials are made. The
   unused-dependency jobs each read their own project, and the link check reads `.github`, `.claude` and the site's folder. The tests of the local CI scripts run in
-  CI, and a step refuses a `scripts/test-*` that no workflow runs. The domain crate's mutation check runs in six parts, as a base may lie many pushes back; a mutant that makes the tests
+  CI, and a step refuses a `scripts/test-*` that no workflow runs. The domain crate's mutation check runs in six parts of one list, as a base may lie many pushes back; a mutant that makes the tests
   hang is listed, not refused, as `BENCHMARKS.md` counts it. Not verified: the release workflow has not run since.
 - **The scan for private identifiers reads every file (AU-153).** It passed over 2,500 files whose names are not ASCII, all translations, without a word. It now
-  reads them (nothing was found), counts by kind what it does not read, and names any other file. Its self-test plants such a name and runs in CI. Five more
-  scripts read git's list in the same way; one of them ran no site check for a change to such a file. It also reads the names, and
-  fails on a file that is not UTF-8 text instead of passing over it. The scan still cannot see a commit message.
+  reads them (nothing was found), counts by kind what it does not read, and fails on any other file that is not UTF-8 text. Its self-test plants such a name and runs in CI. Five more
+  scripts read git's list in the same way; one of them ran no site check for a change to such a file. It also reads the names
+  of all files. The scan still cannot see a commit message.
 - **Android 12L and earlier can sign in (AU-128).** The redirect was read with a call that exists only from Android 13. Not verified: no sign-in was run on an
   emulator at API 32 or lower, so the item stays open.
 - **A create tried again after a time-out does not make a second plan (AU-146).** Both mobile apps send one `Idempotency-Key` for the same body from one form. While
@@ -70,8 +71,8 @@ It is pre-1.0; the first release cut from the root release workflow is
   The differences that remain are in a table in `spec/mobile-apps.md`. Not done: further pages are not fetched.
 - **A stray commit reached `main`, and is undone.** `0a07ad92` ("init") deleted 57 files under `scripts/`. A push from a linked worktree led the pre-push self-tests
   to the real repository: they committed there, changed its git settings and removed its pre-push hook, and the push was tried again without a look. The files are
-  back as they were, and the self-tests and gates no longer take a repository from their surroundings; a test holds that, for a linked worktree too since a
-  reviewer found that the first version of it, and one more self-test, still could. The mirrors had the commit for some
+  back as they were, and the self-tests and gates no longer take a repository from their surroundings; tests hold that for the gate and the
+  shell scripts, for a linked worktree too since a reviewer found that the first version of the test, and one more self-test, still could. The mirrors had the commit for some
   minutes. Not done: the commit stays in the history, as published history is not rewritten.
 - **Rate limits are checked at start under their real names (AU-186, service part).** The check looked for names nothing reads. **Changed:** a rate limit of 0 or over
   1,000,000, which was ignored without a word, now stops the service from starting.

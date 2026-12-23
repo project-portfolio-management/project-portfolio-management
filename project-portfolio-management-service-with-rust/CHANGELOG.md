@@ -9,6 +9,13 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Changed — a return with no value in money has no realized total (AU-170, continued) (2026-12-23)
+
+- **The wire form changes**: in `GET /api/plans/{pid}/value-realization`, `transformation_roi.realized_minor` is `null`, no longer `0`, when no value point is money (`absent: unrealized`). Absent evidence is
+  `null` with a reason, never zero. `investment_minor` is still given.
+- To know about the change to labour costs (AU-159): work with no assignee and no working day to place it on now counts in `unrated_minutes`. Before, it was in no figure.
+- Not done: no other client than the web interface was looked at.
+
 ### Fixed — the answer for a budget line that is not there (AU-170, continued) (2026-12-23)
 
 - `PUT /api/plans/{pid}/budget-lines/{line}/funding-source` answers `404` for a line that is not there, also when the funding source is wrong, as it did before AU-170.

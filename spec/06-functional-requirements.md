@@ -711,7 +711,8 @@ sentiment.
   one currency, the ROI, the realized value and the investment are `null`
   with `mixed_currency`. A value point with no currency (hours saved, say)
   is not money: it is in none of the three, and `points_not_money` counts
-  it. With no value point in money the reason is `unrealized` (AU-170).
+  it. With no value point in money the ROI and the realized value are `null`
+  with `unrealized`, and the investment is still given (AU-170).
 
 - **FR-34 Strategic performance metrics.** `GET /api/plans/{pid}/performance`
   and the portfolio-wide `GET /api/performance`, organized in the six

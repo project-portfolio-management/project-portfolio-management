@@ -159,6 +159,11 @@ async fn a_plan_with_no_value_is_unrealized_not_a_loss() {
         let roi = &view["transformation_roi"];
         assert!(roi["basis_points"].is_null());
         assert_eq!(roi["absent"], "unrealized");
+        assert!(
+            roi["realized_minor"].is_null(),
+            "not known is not zero: {roi}"
+        );
+        assert_eq!(roi["investment_minor"], 0);
         assert_eq!(view["time_to_value"]["absent"], "unrealized");
         assert_eq!(view["adoption"]["measured"], false);
     })

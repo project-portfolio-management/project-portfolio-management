@@ -95,7 +95,7 @@ pub struct Roi {
     pub absent: Option<Absent>,
     /// The one currency of both inputs; `None` when there is no money or more than one.
     pub currency: Option<String>,
-    /// Numerator input; `None` when the money is in more than one currency.
+    /// Numerator input; `None` when no value point is money, or the money is in more than one currency.
     pub realized_minor: Option<i64>,
     /// Denominator input; `None` when the money is in more than one currency.
     pub investment_minor: Option<i64>,
@@ -111,7 +111,8 @@ pub struct Roi {
 /// that cost nothing has no return *ratio*, whatever value it produced.
 ///
 /// `spent` is each cost with its currency. Only values that are money count, and all the money, realized and spent,
-/// must be in one currency: none is converted, so otherwise neither total is stated (AU-170).
+/// must be in one currency: none is converted, so otherwise neither total is stated (AU-170). With no value in money
+/// there is no realized total: absent evidence is `None`, never zero.
 ///
 /// `None` when the amounts of one currency do not total within an `i64`: the stored amounts are corrupt (RCA-IN-6),
 /// so there is no figure, not a bound.
@@ -133,12 +134,11 @@ pub fn roi(values: &[ValueFact], spent: &[(&str, i64)]) -> Option<Roi> {
     let (realized, investment) = if mixed {
         (None, None)
     } else {
+        let realized = money
+            .iter()
+            .try_fold(0_i64, |a, (_, v)| a.checked_add(v.value))?;
         (
-            Some(
-                money
-                    .iter()
-                    .try_fold(0_i64, |a, (_, v)| a.checked_add(v.value))?,
-            ),
+            (!money.is_empty()).then_some(realized),
             Some(
                 spent
                     .iter()
@@ -147,7 +147,7 @@ pub fn roi(values: &[ValueFact], spent: &[(&str, i64)]) -> Option<Roi> {
         )
     };
     let (basis_points, absent) = match (realized, investment) {
-        (Some(_), Some(_)) if money.is_empty() => (None, Some(Absent::Unrealized)),
+        (None, Some(_)) => (None, Some(Absent::Unrealized)),
         (Some(realized), Some(investment)) if investment > 0 => match realized
             .checked_sub(investment)
             .and_then(|delta| delta.checked_mul(BASIS_POINTS))
@@ -156,7 +156,7 @@ pub fn roi(values: &[ValueFact], spent: &[(&str, i64)]) -> Option<Roi> {
             None => (None, Some(Absent::Overflow)),
         },
         (Some(_), Some(_)) => (None, Some(Absent::NoDenominator)),
-        _ => (None, Some(Absent::MixedCurrency)),
+        (_, None) => (None, Some(Absent::MixedCurrency)),
     };
 
     Some(Roi {
@@ -464,7 +464,20 @@ mod tests {
         assert_eq!(r.measured_share_basis_points, Some(0), "of the money only");
         let none = roi_of(&[hours], 100);
         assert_eq!(none.absent, Some(Absent::Unrealized));
-        assert_eq!((none.realized_minor, none.points_not_money), (Some(0), 1));
+        // Nothing was realized in money that is known of: that is no zero. What was spent is known.
+        assert_eq!((none.realized_minor, none.points_not_money), (None, 1));
+        assert_eq!(none.investment_minor, Some(100));
+        let nothing = roi(&[], &[("GBP", 50)]).unwrap();
+        assert_eq!(
+            (nothing.realized_minor, nothing.absent),
+            (None, Some(Absent::Unrealized))
+        );
+        // Points in money that come to nothing are a zero.
+        let zero = roi_of(&[value(0, Method::Measured)], 100);
+        assert_eq!(
+            (zero.realized_minor, zero.basis_points),
+            (Some(0), Some(-10_000))
+        );
     }
 
     /// Amounts of one currency that do not total have no figure.

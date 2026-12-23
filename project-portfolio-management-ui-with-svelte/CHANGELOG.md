@@ -9,6 +9,12 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Changed — a return's realized value and investment can be `null` (AU-170, 2026-12-23)
+
+- The type of `transformation_roi` says that `realized_minor` and `investment_minor` can be `null`, as the service answers. No page shows
+  the two, so nothing changes on the screen.
+- Not done: the browser tests were not run for this.
+
 ### Fixed — the governance page sends codes, not translated words (AU-124, 2026-12-22)
 
 - In every language but English, the gate decision, the budget category and the benefit category were sent as translated words. The service

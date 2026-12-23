@@ -4792,8 +4792,10 @@ export interface ValueRealization {
   transformation_roi: {
     basis_points: number | null;
     absent: ValueAbsent | null;
-    realized_minor: number;
-    investment_minor: number;
+    /** `null` with `unrealized` or `mixed_currency`. */
+    realized_minor: number | null;
+    /** `null` with `mixed_currency`. */
+    investment_minor: number | null;
     measured_share_basis_points: number | null;
   };
   time_to_value: {

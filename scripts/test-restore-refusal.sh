@@ -1,6 +1,6 @@
 #!/bin/sh
-# restore.sh must refuse before it touches the database when the artifacts cannot be restored (AU-20).
-# Command doubles: no database.
+# restore.sh must refuse before it touches the database when the artifacts cannot be restored (AU-20), and must not say "complete"
+# when old files are left or anything else went wrong (AU-185). Command doubles: no database.
 set -eu
 HERE="$(cd "$(dirname "$0")" && pwd)"
 work=$(mktemp -d)
@@ -10,10 +10,16 @@ unset ARTIFACT_UNTAR_CMD ARTIFACT_FIND_CMD RESTORE_FROM_STDIN BACKUP_PASSPHRASE_
 
 cat > "$PSQL" <<'SH'
 #!/bin/sh
-case "$*" in *' -o '*) cat > /dev/null ;; *) echo "${TABLES:-0}" ;; esac
+case "$*" in *' -o '*) ;; *) exit 0 ;; esac
+sql="$(cat)"
+case "$sql" in *'force boolean := 0 = 1'*)
+  [ -z "${TABLES:-}" ] || { printf 'ERROR:  ppm-refused\n  table public.a\n' >&2; exit 3; } ;;
+esac
+case "$sql" in *ppm-committed*) [ -z "${NO_ANSWER:-}" ] || exit 2; echo ppm-committed ;; esac
 SH
 cat > "$PG_RESTORE" <<'SH'
 #!/bin/sh
+case "$*" in *--list*) exit "${LIST_EXIT:-0}" ;; esac
 echo restore >> "$CALLS"
 exit "${RESTORE_EXIT:-0}"
 SH
@@ -89,7 +95,7 @@ restore ok 1 good -a "$work/out"; check_restored
 mkdir "$work/plain"; tar -xzf "$work/good/artifacts.tar.gz" -C "$work/plain"
 [ "$(ls -ld "$work/out" | cut -c1-10)" = "$(ls -ld "$work/plain" | cut -c1-10)" ] || fail "mode: $(ls -ld "$work/out")"
 case_name="untar command"
-export ARTIFACT_UNTAR_CMD="cat > '$work/piped'"
+export ARTIFACT_UNTAR_CMD="cat > $work/piped"
 piped() { cmp -s "$work/piped" "$work/good/artifacts.tar.gz" || fail "the command did not get the archive"; rm "$work/piped"; }
 restore ok 1 good -f; piped
 case_name="untar command, no way to look at the store, no -f"
@@ -108,4 +114,52 @@ case_name="untar command, empty store, no -f"
 restore ok 1 good; piped
 case_name="untar command, the store cannot be looked at"; rm -rf "$work/out"
 restore refused 0 good -f
+# Deletions that fail or do nothing: said, with the state, and no file is restored beside the old ones.
+says() { grep -q "$1" "$work/log" || fail "it does not say: $1"; }
+left() { says 'the database is restored, but the files are not'; [ ! -e "$work/piped" ] || fail "the command ran"; ! grep -q complete "$work/log" || fail "it says complete"; }
+case_name="a find command that deletes nothing"; occupied
+export ARTIFACT_FIND_CMD="find $work/out -mindepth 1 -print -quit"
+restore refused 1 good -f; left; untouched
+case_name="a find command that does not go all the way down"; occupied; mkdir "$work/out/deep"; echo old > "$work/out/deep/file"
+export ARTIFACT_FIND_CMD="find $work/out -mindepth 1 -maxdepth 1"
+restore refused 1 good -f; left; [ -e "$work/out/deep/file" ] || fail "the test's own file is gone"
+export ARTIFACT_FIND_CMD="find $work/out -mindepth 1"
+if [ "$(id -u)" != 0 ]; then
+  case_name="a file that cannot be deleted"; chmod 555 "$work/out/deep"
+  restore refused 1 good -f; left; [ -e "$work/out/deep/file" ] || fail "the test's own file is gone"
+  unset ARTIFACT_UNTAR_CMD ARTIFACT_FIND_CMD
+  case_name="a file that cannot be deleted, directory"
+  restore refused 1 good -a "$work/out" -f; says 'the database is restored, but the files are not'
+  [ -e "$work/out/deep/file" ] || fail "the test's own file is gone"
+  chmod 755 "$work/out/deep"
+  case_name="a directory that cannot be looked into"; occupied; chmod 300 "$work/out"
+  restore refused 0 good -a "$work/out"; says 'cannot look into'
+  chmod 755 "$work/out"; untouched
+fi
+unset ARTIFACT_UNTAR_CMD ARTIFACT_FIND_CMD
+case_name="a dump that cannot be read"; occupied
+export LIST_EXIT=1
+restore refused 0 good -a "$work/out" -f; says 'cannot read the dump; nothing was restored'; untouched
+unset LIST_EXIT
+case_name="the connection is lost at the commit"
+export NO_ANSWER=1
+restore refused 1 good -a "$work/out" -f; says 'no answer came: look whether it holds the backup'; untouched
+unset NO_ANSWER
+case_name="what is not restored is said"
+restore ok 1 good -f; says 'pass -a ARTIFACT_DIR to restore it'; untouched
+export ARTIFACT_UNTAR_CMD="cat > $work/piped"
+restore ok 1 good -f; piped; says 'old files stay beside the restored ones'
+unset ARTIFACT_UNTAR_CMD
+mkdir "$work/bare"; cp "$work/good/db.dump" "$work/bare/"; ( cd "$work/bare" && sums db.dump > SHA256SUMS )
+restore ok 1 bare -a "$work/out" -f; says 'the backup holds no file archive'; untouched
+case_name="stopped by a signal while the files are restored"
+: > "$CALLS"
+ARTIFACT_UNTAR_CMD="echo > '$work/started'; exec sleep 25" "$HERE/restore.sh" "$work/good" postgres:///fixture -f > "$work/log" 2>&1 & pid=$!
+n=0
+until [ -e "$work/started" ]; do n=$((n + 1)); [ "$n" -lt 200 ] || fail "it did not start"; sleep 0.1; done
+start=$(date +%s)
+kill -TERM "$pid"
+if wait "$pid"; then fail "a stopped restore ended well"; fi
+[ $(($(date +%s) - start)) -lt 15 ] || fail "the signal did not stop it"
+says 'stopped by a signal; the database is restored, but the files are not'
 echo "RESTORE REFUSAL TEST PASSED"

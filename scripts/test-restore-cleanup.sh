@@ -14,11 +14,12 @@ cat > "$PSQL" <<'SH'
 case "$3" in
   'create database '*) echo create >> "$CALLS"; [ "$SCENARIO" != collision ] ;;
   'drop database '*) echo drop >> "$CALLS" ;;
-  *'from pg_tables'*) echo 0 ;;
+  -q) cat > /dev/null ;;   # restore.sh's look at the database
 esac
 SH
 cat > "$PG_RESTORE" <<'SH'
 #!/bin/sh
+case "$*" in *--list*) exit 0 ;; esac
 echo restore >> "$CALLS"
 exit 1
 SH

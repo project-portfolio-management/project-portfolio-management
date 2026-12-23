@@ -101,7 +101,7 @@ verified one).
 
 1. **Stop the service** that writes to the target database, and close the way in for everyone else (your proxy) until step 6 is done.
 2. If the old database can still be read, count the erasures made since the backup ([below](#repeat-the-erasures-made-since-the-backup)).
-3. Create an empty database (`createdb`), or use `-f` to replace what is there.
+3. Create an empty database (`createdb`), keep the old one under another name ([below](#keep-the-old-database)), or use `-f` to replace what is there.
 4. **Clear the search index**: delete everything in `SEARCH_INDEX_PATH`. It is not in the backup, and an old one still finds what was written
    after it. The service builds an empty one again when it starts (run `task search_reindex` if you turned `SEARCH_BOOT_REINDEX` off).
 5. Restore, then start the service; migrations are already applied (they are in
@@ -118,18 +118,35 @@ scripts/restore.sh /backups/ppm-backup-20261010T020000Z-a1B2c3 \
     -a /var/lib/ppm/artifacts
 ```
 
-`restore.sh` verifies `SHA256SUMS` first and **refuses** on any mismatch, and it
-refuses to restore over a database that already has tables unless you pass `-f`.
-**`-f` replaces the whole `public` schema:** every table, view, sequence, function and type in it is dropped, those that a newer release
-added and any table of your own included, and what the backup holds is put there. It names the tables that the backup does not have before
-it drops them. What belongs to an extension stays.
+`restore.sh` verifies `SHA256SUMS` first and **refuses** on any mismatch. Then it looks at the database:
 
-**It drops nothing outside `public`.** If something of yours elsewhere depends on what would go, for example a reporting view, a foreign key, a trigger that
-calls one of the service's functions, or a publication for replication, `restore.sh` names it, changes nothing and stops. Drop it yourself, restore, and make it again. A function
-whose body only mentions a table does not depend on it and stays.
+- **Without `-f` the database must be empty.** Anything that somebody made in it, in any schema or in none, is named, and the restore refused.
+- **With `-f` it replaces the whole `public` schema**, where the service keeps everything it has. Every table, view, sequence, function and type
+  there is dropped, those that a newer release added and any table of your own included, and what the backup holds is put there. It names the
+  tables that the backup does not have before it drops them.
+- **Anything outside `public` is named, and the restore refused, also with `-f`**: another schema, such as one for reports, even if the backup holds it
+  too, and what is in no schema, such as a cast, a foreign server, a language, a publication, an event trigger or a large object. Restore into a new database instead.
+- **Two things may be there in both cases:** default privileges, and an extension that the backup has too and that keeps no tables of its own. Such an extension stays as it is.
 
-The database restore runs in a single transaction, so a failure leaves the
-target as it was.
+A backup that holds large objects is refused too, as `pg_restore` writes them in a transaction of their own. The service makes none. For such a backup run
+`pg_restore --single-transaction --no-owner --no-privileges --dbname=<the new, empty database> db.dump`, and the `REVOKE` [above](#what-is-backed-up).
+
+It drops nothing else to make room. The database restore, the drops included, runs in a single transaction, so if something still clashes, or the
+restore fails or is stopped (`Ctrl-C`, or `TERM`), the target is as it was. When it ends early, `restore.sh` says in what state it leaves the database and the files.
+
+#### Keep the old database
+
+This loses nothing, whatever the old database holds, and there is a way back. It needs the room for both, and nobody may be connected to the old one:
+
+```sh
+psql postgres://user:pass@db-host:5432/postgres -v ON_ERROR_STOP=1 \
+  -c "alter database project_portfolio_management rename to project_portfolio_management_old" \
+  -c "create database project_portfolio_management template template0"
+```
+
+Give the new one the owner that the old one had (`owner …`), if that is not the role you connect with. Then run `restore.sh`; if the file store is not empty it needs `-f`, which finds nothing to
+drop in the new database. What you had made outside `public` and is not in the backup you make again from the old one; settings and privileges
+given to the old database itself (`alter database … set`, `grant … on database`) stay with it, so repeat those too. Drop the old database when you no longer need it: it holds personal data.
 
 With `-a`, the artifact directory is checked and the archive unpacked into a
 `.restore-staging.*` directory inside it **before** the database is touched, so
@@ -137,26 +154,27 @@ it needs room for the old and the new files at once. The old files are removed
 only after the database restore succeeds. The database and the files are not one
 transaction: if the script stops after "restoring the artifact store", run it
 again with `-f`. With `ARTIFACT_UNTAR_CMD`, as below, the archive is checked first, and `ARTIFACT_FIND_CMD` shows whether the store is empty: if it is not,
-`restore.sh` refuses without `-f`, and with `-f` it deletes what is there only after the database restore succeeds.
+`restore.sh` refuses without `-f`, and with `-f` it deletes what is there only after the database restore succeeds. It looks again after deleting: if an old file
+is left, it says so, fails, and restores no file. With `-f` and no `ARTIFACT_FIND_CMD` nothing is deleted, and it says that.
 
 With Compose, on new, empty volumes. **Over a database or files that are there it refuses. To replace both, add `-f` to the line that runs `restore.sh`:**
 
 ```sh
-podman compose stop api ui
-podman compose up -d --wait postgres redis
-export DB_URL=postgresql://ppm:$POSTGRES_PASSWORD@localhost:5432/project_portfolio_management
-export PSQL="podman compose exec -T postgres psql"
-export PG_RESTORE="podman compose exec -T postgres pg_restore" RESTORE_FROM_STDIN=1
+podman compose --profile ui stop api ui &&
+podman compose up -d --wait postgres redis &&
+export DB_URL=postgresql://ppm:$POSTGRES_PASSWORD@localhost:5432/project_portfolio_management &&
+export PSQL="podman compose exec -T postgres psql" &&
+export PG_RESTORE="podman compose exec -T postgres pg_restore" RESTORE_FROM_STDIN=1 &&
 # the files: how to see what is in the volume, and how to unpack into it; restore.sh runs both
-export ARTIFACT_FIND_CMD="podman compose run --rm --no-deps -T api find /app/data/artifacts -mindepth 1"
-export ARTIFACT_UNTAR_CMD="podman compose run --rm --no-deps -T api tar -C /app/data/artifacts -xz"
-export BACKUP_PASSPHRASE_FILE=/etc/ppm/backup.pass         # for a backup made with it
-scripts/restore.sh /backups/ppm-backup-20261010T020000Z-a1B2c3 "$DB_URL"       # add -f to replace what is there
-podman compose run --rm --no-deps -T api find /app/data/search-index -mindepth 1 -delete    # the search index
+export ARTIFACT_FIND_CMD="podman compose run --rm --no-deps -T api find /app/data/artifacts -mindepth 1" &&
+export ARTIFACT_UNTAR_CMD="podman compose run --rm --no-deps -T api tar -C /app/data/artifacts -xz" &&
+export BACKUP_PASSPHRASE_FILE=/etc/ppm/backup.pass &&      # for a backup made with it
+scripts/restore.sh /backups/ppm-backup-20261010T020000Z-a1B2c3 "$DB_URL" &&    # add -f before the && to replace what is there
+podman compose run --rm --no-deps -T api find /app/data/search-index -mindepth 1 -delete &&    # the search index
 podman compose up -d --wait api                            # start the service (migrate has nothing to do)
 ```
 
-(Use `api-dev-insecure` instead of `api` if that is the service you run.) Do not unpack `artifacts.tar.gz` by hand: in an encrypted backup it is
+The steps are joined with `&&`, so that nothing after a refusal runs: the service stays stopped. (Use `api-dev-insecure` instead of `api` if that is the service you run.) Do not unpack `artifacts.tar.gz` by hand: in an encrypted backup it is
 `artifacts.tar.gz.gpg`, which only `restore.sh` decrypts. For a [roll back](upgrade-and-migration.md#roll-back), leave the last line to that guide.
 
 ### Repeat the erasures made since the backup
@@ -244,6 +262,8 @@ and the elapsed time.
   byte-identical attachment came back;
 - on 22 December 2026, on a small Compose stack: the cron example with an empty environment (on macOS, so not the `XDG_RUNTIME_DIR` line), an
   encrypted backup, and a Compose restore over a database that had one table more and files that had changed. Since then the commands for the files
-  have changed (`ARTIFACT_FIND_CMD`, 23 December), and those above have been tried only with stand-ins.
+  have changed (`ARTIFACT_FIND_CMD`, 23 December), and those above have been tried only with stand-ins;
+- on 23 December 2026, on PostgreSQL 19 and 18: the rules for the database above, by `scripts/test-restore-replace.sh`, which CI runs, and a restore with `-f` over
+  the service's whole schema with 50 plans.
 
 Not verified: very large databases (time them yourself), and Mode B point-in-time recovery (it is your database platform's feature).

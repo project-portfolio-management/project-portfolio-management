@@ -285,7 +285,8 @@ jobs:
           #!/bin/sh
           set -eu
           pg_restore "$@"
-          for a in "$@"; do case "$a" in --dbname=*) psql "${a#--dbname=}" -Xqc 'drop index plans_parent_pid' ;; esac; done
+          # restore.sh reads the dump as SQL from here, so the loss is one more statement.
+          case "$*" in *--file=-*) echo 'drop index public.plans_parent_pid;' ;; esac
           SH
           chmod +x "$RUNNER_TEMP/lose-index"
           if PG_RESTORE="$RUNNER_TEMP/lose-index" scripts/restore-test.sh > "$RUNNER_TEMP/index.log" 2>&1; then

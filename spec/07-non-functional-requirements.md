@@ -174,10 +174,13 @@ roadmap is tracked in §13, §14, [`BENCHMARKS.md`](../BENCHMARKS.md) and
   does not touch the database: the destination is checked and the archive unpacked into a staging directory inside
   it first, and the old files are replaced only after the database restore succeeds (AU-20, 2026-12-04). For
   `ARTIFACT_UNTAR_CMD` the archive is checked beforehand, and `ARTIFACT_FIND_CMD` says whether the store is empty: without `-f` a store
-  that is not empty, or cannot be looked at, is refused, and with `-f` it is emptied only after the database restore (AU-185). A restore that is told to replace a database (`-f`) replaces its whole
-  `public` schema in one transaction, so it works over a database that a newer release has changed, and it names the tables
-  that the backup does not have. It drops nothing outside `public`: what depends on the schema from elsewhere is named, and the restore
-  refused (AU-185, `scripts/test-restore-replace.sh`). The drill may drop or report a retained scratch database only after its
+  that is not empty, or cannot be looked at, is refused, and with `-f` it is emptied only after the database restore; if an old file is left then, the restore
+  fails and says so (AU-185). **A restore goes into an empty database**: anything that somebody made in the target, in any schema or in none, is
+  named and the restore refused. Told to replace (`-f`), it replaces the whole `public` schema, where the service keeps everything it has, so it works over
+  a database that a newer release has changed, and it names the tables that the backup does not have; anything outside `public` is still named and
+  refused, even when the backup holds it too. In both cases default privileges may be there, and an extension that the backup has and that keeps no
+  tables. All of it is one transaction, with no other drops, so a clash, a failure or a signal leaves the database as it was, and a restore that ends early says
+  in what state it leaves the database and the files (AU-185, `scripts/test-restore-replace.sh`, `scripts/test-restore-refusal.sh`). The drill may drop or report a retained scratch database only after its
   own `CREATE DATABASE` succeeds. A backup failure or name collision leaves existing databases intact.
   For both plain and encrypted backups the drill extracts an archived
   artifact store into a scratch directory and checks its file count against the manifest.

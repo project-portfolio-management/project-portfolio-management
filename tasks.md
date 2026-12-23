@@ -5330,7 +5330,7 @@ Order and reasons: [`plan.md`](plan.md) §100. A fix is one commit with its spec
 - [ ] **AU-160 (M, high; detail private) — Thirteen security, privacy and availability weaknesses.** Found by the audit and not
   described in this public repository. They go through private reporting ([`SECURITY.md`](SECURITY.md)). **Acceptance:** the owner decides how they are
   disclosed, and each has a private record, a failing test and a fix.
-- [ ] **AU-124 (S, UI, high) — The governance page sends translated words.** Twelve `<option>`s have no `value`. **Acceptance:** the
+- [x] **AU-124 (S, UI, high) — The governance page sends translated words.** **Fixed 2026-12-23 (`bd5d6fd9`).** Twelve `<option>`s have no `value`. **Acceptance:** the
   gate decision, budget category and benefit category are sent as the service's own codes in every language; an end-to-end test submits all
   three in a language other than English; a test refuses an `<option>` with a translated label and no value; the upgrade notes say how to look
   for gate reviews recorded as `approved` by mistake.

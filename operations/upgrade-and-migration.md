@@ -82,6 +82,37 @@ Then smoke-test as a real user: sign in, open the portfolio, open a plan, open a
 chart page, upload and download a file. Watch the logs and the `429` and `5xx`
 rates for the first hour.
 
+## Gate reviews that may have been recorded as approved by mistake (AU-124)
+
+Before December 2026, in any language but English, the decision box on a plan's governance page started blank, and a review
+sent without touching it was recorded as approved. The language is not stored, so these reviews cannot be told apart for
+certain. The query below only reads. It lists the approved reviews with no conditions and no approver, which is how the page
+recorded them. Look at the ones dated before your upgrade, and ask the person named as actor what they meant. Approvals made
+in English appear too, and an empty actor means that no matching audit entry was found. Nothing is repaired automatically:
+record a new gate review with the right decision, and check the plan's stage.
+
+```sql
+BEGIN TRANSACTION READ ONLY;
+SELECT g.decided_at, p.name AS plan, g.plan_pid, g.gate, a.actor,
+       a.snapshot->>'from_stage' AS from_stage, a.snapshot->>'to_stage' AS to_stage, p.stage AS stage_now
+FROM gate_reviews g
+JOIN plans p ON p.pid = g.plan_pid
+LEFT JOIN LATERAL (
+  SELECT l.actor, l.snapshot
+  FROM audit_logs l
+  WHERE l.entity_pid = g.plan_pid
+    AND l.action = 'gate_reviewed'
+    AND l.snapshot->>'gate' = g.gate
+    AND l.snapshot->>'decision' = g.decision
+    AND l.created_at BETWEEN g.decided_at - interval '1 minute' AND g.decided_at + interval '1 minute'
+  ORDER BY abs(extract(epoch FROM l.created_at - g.decided_at))
+  LIMIT 1
+) a ON true
+WHERE g.decision = 'approved' AND g.conditions IS NULL AND g.approver_ref IS NULL AND p.deleted_at IS NULL
+ORDER BY g.decided_at DESC;
+COMMIT;
+```
+
 ## Upgrading to axa 0.11
 
 The release that moves the service to axa 0.11 reads none of the old names below, and answers `404` on the old health

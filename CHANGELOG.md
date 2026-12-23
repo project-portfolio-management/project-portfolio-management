@@ -18,11 +18,22 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 22 December
 
+- **The governance page sends the decision that was chosen (AU-124).** In any language but English it sent translated words, and an untouched box was recorded as
+  approved. All twelve choices now send the service's codes, and the upgrade guide has a query to find reviews that may be wrong. Not done: nothing is repaired.
+- **An emptied number box is not a zero (AU-163).** On the critical path, escalations, issues, simulation, automation, governance, leveling and key result forms.
+  Not done: values already stored as zero are not searched for.
+- **Editing a task that has no dates keeps what is stored (AU-162, page part).** It shows every stored field, and another plan's task cannot be edited from here.
+  Not done: a colleague's change made after the task was chosen is still overwritten, as the call carries no version.
+- **Pages act on what they show (AU-179).** Reviews, timesheets, documents, handover, change requests and merge no longer act on an earlier answer, take a cancelled
+  question for a yes, or lose text typed meanwhile. Not done: leaving a document page with unsaved text gives no warning.
+- **Two links open their page (AU-182),** from objectives and technology, and **ideas and scenarios keep what was typed after a refusal (AU-180, first part).**
+  Not done: the other forms of AU-180, the small ones on the governance page among them.
+- **The board says when older snapshots are left out, and a handover which roles are removed.** Both show what the service already sends (AU-130, AU-164).
+  Not verified, for all of these: the pages against a real service; the mobile and every-locale browser projects. New sentences are machine-written.
 - **Spending with no benefit in money is no evidence of a return (AU-165).** The Smart Score read it as a return of nothing, and ranked such plans down. The same
   now holds for a benefit that is still waited for: a return needs an amount recorded, or a benefit marked realized or missed.
 - **A handover works when both people hold the same RACI role (AU-164).** The whole handover failed. The old row is now removed, with its own audit entry,
-  and the preview says so. A change of a task's RACI now waits for a handover of the plan, as the two could block each other. Not done: the page does not show
-  `already_held` yet; the blocking itself was not reproduced.
+  and the preview says so. A change of a task's RACI now waits for a handover of the plan, as the two could block each other. Not done: the blocking itself was not reproduced.
 - **The critical-path answer carries what is stored for a task it cannot place (AU-162, service part).** The page showed empty boxes and saving erased the rest.
   The page's part is a separate commit.
 - **Board trends show the latest snapshots (AU-130).** Past the limit they stayed at the oldest for ever. `truncated` says that older ones are left out.

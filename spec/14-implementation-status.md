@@ -33,8 +33,8 @@ no network, database or compilation; counts are source lines, not test runs):
 | Documented API paths | 565 | path keys in the service's `openapi.json` |
 | Service tests | 2308, plus 509 `#[ignore]`d (database or container gated) | `#[test]` and `#[tokio::test]` lines; `#[ignore]` lines, in `src`, `tests`, `migration/src`, `domain/src`, `datetime/src` |
 | Matcher tests | 98, plus 0 `#[ignore]`d | the same patterns in the matcher `src` and `tests` |
-| Front-end unit tests (vitest) | 1447 | `it(` / `test(` lines in `tests/unit` |
-| Front-end end-to-end tests (Playwright) | 752 | `test(` lines in `tests/e2e` |
+| Front-end unit tests (vitest) | 1468 | `it(` / `test(` lines in `tests/unit` |
+| Front-end end-to-end tests (Playwright) | 784 | `test(` lines in `tests/e2e` |
 | Locales | 17 | entries of `LOCALES` in `src/lib/locales.ts` |
 
 **Task boxes in [`tasks.md`](../tasks.md)** (ticked / open, by prefix):
@@ -78,11 +78,11 @@ no network, database or compilation; counts are source lines, not test runs):
 | PR | 3 | 3 |
 | TZ | 0 | 1 |
 | PQC | 4 | 4 |
-| AU | 108 | 51 |
+| AU | 109 | 50 |
 | OA | 9 | 2 |
 | TA | 7 | 0 |
 | AG | 23 | 8 |
-| **Total** | **474** | **160** |
+| **Total** | **475** | **159** |
 
 <!-- generated:end -->
 
@@ -218,7 +218,6 @@ Each row is a rule the code does not keep today. The specification stands; the c
 
 | Rule | What happens today | Item |
 |---|---|---|
-| A gate decision is the one the person chose | The governance page sends translated words; an untouched, blank choice records `approved` | AU-124 |
 | Work on an assignee's own calendar is placed on their days | Several bounds count plan days, giving false negative float | AU-127 |
 | A list says when it is cut | Several views apply a limit before their filter, in silence | AU-132 |
 | A notification is delivered once | Slow targets can outlast the lease, and it is sent again | AU-133 |

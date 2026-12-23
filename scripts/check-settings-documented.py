@@ -2,7 +2,10 @@
 """Fail if a setting cannot be found or cannot be given (AU-186).
 
 1. Every setting that the service's code reads is named in operations/deployment.md.
-2. No document names a setting that nothing reads.
+   A setting counts as read where the code names it in full, or where BUILT below says that the code puts the name together. The file that
+   checks values at start (src/settings.rs) reads nothing, so it does not count: five rate limits stood there under names nobody read. The web
+   framework's settings (AXA) and the few without a prefix are listed by hand.
+2. No document names a setting that nothing reads, and src/settings.rs checks none.
 3. The Compose stack passes them on: the containers of the service read `.env.service`, and whatever PPM_ setting the database's entrypoint
    reads is in compose.yaml.
 
@@ -21,14 +24,31 @@ NAME = re.compile(r"\b(?:PROJECT_PORTFOLIO_MANAGEMENT|PORTFOLIO_INTEGRITY)_[A-Z0
 CODE = re.compile(r"\.(rs|ts|svelte|mjs|js|sh|ya?ml|py|swift|kt)$")
 # Records of what was done or found, not descriptions of the service.
 HISTORY = re.compile(r"(^|/)(CHANGELOG|tasks|plan)\.md$|^docs/audits/")
-# This file validates values: it lists names, and reads none that another file does not read too.
+# Checks values, and reads none itself.
 VALIDATOR = f"{SERVICE}/src/settings.rs"
-NOT_LITERAL = {
-    # Put together in the code from KEYCLOAK_ and the rest (src/auth/keycloak_verifier.rs).
-    PREFIX + "KEYCLOAK_AUDIENCES", PREFIX + "KEYCLOAK_REALM", PREFIX + "KEYCLOAK_ROLE_MAP",
-    # Named to say that it is not read.
-    PREFIX + "OTLP_ENDPOINT", PREFIX + "PORT",
-}
+# Names put together in the code: the file, what shows that it still does, and the names.
+BUILT = [
+    (f"{SERVICE}/src/rate_limit.rs", f'env_u32(&format!("{{pm}}_{n}")', [f"{PREFIX}RATE_LIMIT_{n}"])
+    for n in ("GENERAL_PER_MINUTE", "GENERAL_BURST", "EXPENSIVE_PER_MINUTE", "EXPENSIVE_BURST", "FAILURES_PER_MINUTE")
+] + [
+    # Read by the crate authentication-verifier (0.10.0, src/keycloak.rs).
+    (f"{SERVICE}/src/auth/verifier.rs", 'KeycloakSettings::from_env("PROJECT_PORTFOLIO_MANAGEMENT")',
+     [f"{PREFIX}KEYCLOAK_{n}" for n in ("URL", "REALM", "AUDIENCES", "ROLE_MAP", "ROLE_MAP_FILE", "REQUIRE_VERIFIED_EMAIL")]),
+]
+RETENTION = f"{SERVICE}/src/retention.rs"
+# axa's settings (0.26.1, `Config::settings` and what `Config::from_lookup` reads beside them), and the service's own without a prefix.
+# Look at axa's list again when its version changes.
+AXA = """APP_ENV PORT BINDING HOST HTTP_REQUEST_HEADER_READ_TIMEOUT_SECONDS INTERNAL_PORT PROXY_PROTOCOL_FROM KEEP_ALIVE_TIMEOUT_SECONDS
+    SEND_STALL_TIMEOUT_SECONDS MAX_CONNECTIONS SHUTDOWN_TIMEOUT_SECONDS SHUTDOWN_DRAIN_SECONDS LOG_ENABLE LOG_LEVEL LOG_FORMAT LOG_FILTER DB_URL
+    DB_URL_FILE DB_MIN_CONNECTIONS DB_MAX_CONNECTIONS DB_CONNECT_TIMEOUT DB_IDLE_TIMEOUT DB_LOGGING DB_AUTO_MIGRATE DB_STATEMENT_TIMEOUT_MS
+    DB_APPLICATION_NAME DB_READ_ONLY DB_ALLOW_INSECURE HTTP_REQUEST_BODY_LIMIT_BYTE_COUNT HTTP_COMPRESSION REQUEST_TIMEOUT_SECONDS
+    CORS_ALLOWED_ORIGINS TRUSTED_PROXIES HTTP_HSTS HSTS_MAX_AGE_SECONDS HTTP_CONTENT_SECURITY_POLICY HTTP_PERMISSIONS_POLICY HTTP_LOG_TENANT
+    WORKER_MODE""".split()
+OWN = "OTLP_ENDPOINT OTLP_SERVICE_NAME RUST_LOG SMTP_HOST SMTP_PORT SMTP_USER SMTP_PASSWORD LOCKOUT_CLIENT_ADDRESS_AFTER_COUNT".split()
+# Checked at start under names that nothing reads: being put right in src/settings.rs (AU-186). Delete this set once they are.
+KNOWN = {PREFIX + n for n in ("GENERAL_PER_MINUTE", "GENERAL_BURST", "EXPENSIVE_PER_MINUTE", "EXPENSIVE_BURST", "FAILURES_PER_MINUTE")}
+# Named in a document to say that it is not read.
+NOT_READ = {PREFIX + "OTLP_ENDPOINT", PREFIX + "PORT"}
 
 
 def named(setting: str, guide: str) -> bool:
@@ -47,7 +67,23 @@ def undocumented(read: dict[str, str], guide: str) -> list[str]:
 def unread(documents: dict[str, str], code: set[str]) -> list[str]:
     """The settings that a document names and nothing reads."""
     return [f"{path}: names {name}, which nothing reads"
-            for path, text in sorted(documents.items()) for name in sorted(set(NAME.findall(text)) - code - NOT_LITERAL)]
+            for path, text in sorted(documents.items()) for name in sorted(set(NAME.findall(text)) - code - NOT_READ)]
+
+
+def built(source: str, shows: str, path: str, names: list[str]) -> tuple[dict[str, str], list[str]]:
+    """The names that `path` puts together, or a fault if it no longer does."""
+    return (dict.fromkeys(names, path), []) if shows in source else ({}, [f"{path}: no longer builds {', '.join(names)}: mend BUILT in this script"])
+
+
+def retention(source: str) -> list[str]:
+    """The setting of each retention rule."""
+    return [f"{PREFIX}RETENTION_{name.upper()}_DAYS" for name in re.findall(r'\n        name: "(\w+)",\n        class: ', source)]
+
+
+def checked_unread(validator: str, read: dict[str, str]) -> list[str]:
+    """The settings whose value is checked at start and that nothing reads."""
+    return [f"{VALIDATOR}: checks {name}, which nothing reads"
+            for name in sorted(set(re.findall(r'\n        name: "([A-Z_]+)"', validator)) - set(read) - KNOWN)]
 
 
 def not_passed(compose: str, entrypoint: str) -> list[str]:
@@ -71,6 +107,12 @@ def self_test() -> int:
     assert undocumented({PREFIX + "RETENTION_X_DAYS": "a.rs"}, "`RETENTION_<RULE>_DAYS` (`Y` 90)")
     assert unread({"a.md": PREFIX + "BULK_DIR"}, {PREFIX + "ARTIFACT_DIR"})
     assert not unread({"a.md": PREFIX + "ARTIFACT_DIR"}, {PREFIX + "ARTIFACT_DIR"})
+    assert built('f("{x}_A")', '"{x}_A"', "a.rs", ["A"]) == ({"A": "a.rs"}, [])
+    assert built("", '"{x}_A"', "a.rs", ["A"])[1], "a name that is no longer built was not found"
+    assert retention('    Rule {\n        name: "sink_log",\n        class: "EVT",\n') == [PREFIX + "RETENTION_SINK_LOG_DAYS"]
+    validator = f'    Setting {{\n        name: "{PREFIX}WIP_LIMT",\n        min: 1,\n'
+    assert checked_unread(validator, read), "a name that is checked and never read was not found"
+    assert not checked_unread(validator.replace("LIMT", "LIMIT"), read)
     good = "\nservices:\n  postgres:\n    environment:\n      PPM_X: ${PPM_X:-}\n\n" + "".join(
         f"  {n}:\n    env_file: *service-settings\n\n" for n in ("migrate", "api", "api-dev-insecure"))
     assert not not_passed(good, "${PPM_X:-}"), not_passed(good, "${PPM_X:-}")
@@ -93,7 +135,8 @@ def main() -> int:
             continue
         if CODE.search(f) and f != "scripts/check-settings-documented.py":
             names = set(NAME.findall(text(f)))
-            code |= names
+            if f != VALIDATOR:
+                code |= names
             if f.startswith((f"{SERVICE}/src/", f"{SERVICE}/domain/src/")) and f != VALIDATOR:
                 # A quoted literal is a setting that is read; a comment or a message only mentions one.
                 for name in names:
@@ -101,10 +144,22 @@ def main() -> int:
                         read.setdefault(name, f)
         elif f.endswith(".md") and not HISTORY.search(f):
             documents[f] = text(f)
-    if len(read) < 50:
+    found = []
+    for path, shows, names in BUILT:
+        more, faults = built(text(path), shows, path, names)
+        read |= more
+        found += faults
+    rules = retention(text(RETENTION))
+    if len(rules) < 5:
+        found.append(f"{RETENTION}: only {len(rules)} rules found: mend this script")
+    read |= dict.fromkeys(rules, RETENTION)
+    code |= set(read)
+    found += checked_unread(text(VALIDATOR), read)
+    read |= dict.fromkeys(AXA + OWN, f"{SERVICE} (settings without a prefix)")
+    if len(read) < 100:
         print(f"only {len(read)} settings found in the service: has the code moved?")
         return 1
-    found = (undocumented(read, documents["operations/deployment.md"]) + unread(documents, code)
+    found += (undocumented(read, documents["operations/deployment.md"]) + unread(documents, code)
              + not_passed(text("compose.yaml"), text("ci/postgres-tls/tls-entrypoint.sh")))
     for line in found:
         print(line)

@@ -102,7 +102,10 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 ### Fixed — what `.env.example` says about `OIDC_ISSUER` (AU-187, 2026-12-23)
 
 - It said that the API verifies a Keycloak realm's tokens only. The API takes any OpenID Connect provider's
-  (`PROJECT_PORTFOLIO_MANAGEMENT_OIDC_ISSUER`). Text only. Not done: a sign-in with Microsoft Entra ID without Keycloak was not tried.
+  (`PROJECT_PORTFOLIO_MANAGEMENT_OIDC_ISSUER`), if its access tokens are signed JWTs with an audience; an opaque one is refused.
+- It says that in the Compose stack `AUTH_API_URL` goes in `.env`, as `compose.yaml` overrides `.env.ui`.
+- In the Compose stack the interface now reads its settings from `.env.ui`, which needs Compose 2.24 (AU-186). Not verified: `.env.ui` with a running interface.
+- Text only in this project. Not done: a sign-in with Microsoft Entra ID without Keycloak was not tried.
 
 ## [0.3.1] - 2026-12-20
 

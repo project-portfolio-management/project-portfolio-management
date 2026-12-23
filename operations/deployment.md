@@ -7,11 +7,12 @@ is what the root [`compose.yaml`](../compose.yaml) runs. Read
 
 ## Prerequisites
 
-- Podman with the Compose plugin. The image is built from the checkout (`podman compose build`), or, with `PPM_SERVICE_IMAGE` set to a
+- Podman with a Compose provider of version **2.24 or later** (`podman compose version`): `compose.yaml` uses a form of `env_file` that an older one refuses, for every
+  service. Tried with Docker Compose 5.8; not with `podman-compose`, the Python program. The image is built from the checkout (`podman compose build`), or, with `PPM_SERVICE_IMAGE` set to a
   published image, pulled from a registry ([how versions work](upgrade-and-migration.md#how-versions-and-migrations-work)).
 - A **token issuer**: login is enforced, so the API must be able to verify the
   bearer tokens your identity provider issues (PASETO keys from your
-  authentication service, any OpenID Connect provider through `OIDC_ISSUER`, or a Keycloak realm; see
+  authentication service, any OpenID Connect provider whose access tokens are signed JWTs, through `OIDC_ISSUER`, or a Keycloak realm; see
   [sign in with Microsoft Entra ID](sign-in-with-entra.md)). Without a key set
   the service **refuses to start**.
 - PostgreSQL 19 (the Compose file builds `postgres:19-alpine` with TLS, `ci/postgres-tls`: a self-signed
@@ -60,13 +61,14 @@ binds to `127.0.0.1`. The service refuses to run like that in `production`.
 ## Configuration
 
 Everything is an environment variable (names start `PROJECT_PORTFOLIO_MANAGEMENT_`
-unless shown). `compose.yaml` sets the essentials; the rest have defaults. This table and the one under
-[Rules and thresholds](#rules-and-thresholds) name every setting that the service reads (`scripts/check-settings-documented.py`).
+unless shown). `compose.yaml` sets the essentials; the rest have defaults. This table and the ones under
+[Rules and thresholds](#rules-and-thresholds) and [The web server and the log](#the-web-server-and-the-log) name every setting that the service reads,
+its web framework's included (`scripts/check-settings-documented.py`).
 
 ### Settings in the Compose stack
 
 `.env` holds what `compose.yaml` asks for by name (`POSTGRES_PASSWORD`, `PPM_…`, `SMTP_…`, `EMAIL_FROM`). Put every other setting in a file **`.env.service`** beside
-`compose.yaml`, under its full name, and the containers of the service read it (Compose 2.24 or later):
+`compose.yaml`, under its full name, and the containers of the service read it:
 
 ```sh
 cat > .env.service <<'ENV'
@@ -93,7 +95,8 @@ podman compose up -d --wait api                              # starts api again 
   ```
 
 - The operator interface reads `.env.ui` the same way (its settings are in
-  [`.env.example`](../project-portfolio-management-ui-with-svelte/.env.example)). The demonstration reads neither file.
+  [`.env.example`](../project-portfolio-management-ui-with-svelte/.env.example)). Three of them `compose.yaml` sets itself, so in `.env.ui` they do nothing: `AUTH_API_URL`, the
+  address of your token issuer, and `PPM_DEPLOYMENT_ID` go in `.env`; `PROJECT_PORTFOLIO_MANAGEMENT_API_URL` is always the stack's own service. The demonstration reads neither file.
 - Git ignores `.env`, `.env.service` and `.env.ui`, and the image does not contain them. They hold secrets: keep a copy of them with your other secrets, not with the backups.
 
 ### Settings
@@ -109,8 +112,8 @@ podman compose up -d --wait api                              # starts api again 
 | Listen | `PORT`, `BINDING` (no prefix) | `1241`; `BINDING` is the listen address, `0.0.0.0` in production and `localhost` otherwise. `HOST` (no prefix) is the service's own public URL, not the listen address. `start --port` and `--binding` override both. A `PROJECT_PORTFOLIO_MANAGEMENT_PORT` is not read |
 | Login | `REQUIRE_AUTH` | **on**; only `false` turns it off, and production refuses that |
 | Token keys | `PASETO_KEYS_URL`, `PASETO_KEYS`, `PASETO_KEYS_REFRESH_SECS`, `TOKEN_ISSUER`, `TOKEN_AUDIENCE` | keys are fetched at boot and refreshed; set one of URL or inline keys |
-| OpenID Connect tokens | `OIDC_ISSUER`, `OIDC_AUDIENCES`, `OIDC_ROLES_CLAIM` (`roles`; a dotted path such as `realm_access.roles` allowed), `OIDC_ROLE_MAP`, `OIDC_REQUIRE_VERIFIED_EMAIL` (`true`) | any provider with standard discovery (`{issuer}/.well-known/openid-configuration`) and a JWKS, no build feature (WW-1.12). Unset: off. HTTPS only (loopback excepted); the discovery `issuer` and each token's `iss` must equal `OIDC_ISSUER` exactly; one of `OIDC_AUDIENCES` (required) must be in `aud`; RS, PS, ES or EdDSA signatures only; keys refetched when a token names an unknown key id, at most once a minute. A role reaches ABAC only through the map. One issuer per deployment |
-| Keycloak tokens | `KEYCLOAK_URL`, `…_REALM`, `…_AUDIENCES`, `…_ROLE_MAP` | needs a build with the `keycloak` feature; see the Entra guide |
+| OpenID Connect tokens | `OIDC_ISSUER`, `OIDC_AUDIENCES`, `OIDC_ROLES_CLAIM` (`roles`; a dotted path such as `realm_access.roles` allowed), `OIDC_ROLE_MAP`, `OIDC_REQUIRE_VERIFIED_EMAIL` (`true`) | any provider with standard discovery (`{issuer}/.well-known/openid-configuration`) and a JWKS **whose access tokens are signed JWTs with an audience**, no build feature (WW-1.12). Some providers hand out opaque access tokens, or do so unless the sign-in asks for an API of yours: those are refused. Unset: off. HTTPS only (loopback excepted); the discovery `issuer` and each token's `iss` must equal `OIDC_ISSUER` exactly; one of `OIDC_AUDIENCES` (required) must be in `aud`; RS, PS, ES or EdDSA signatures only; keys refetched when a token names an unknown key id, at most once a minute. A role reaches ABAC only through the map. One issuer per deployment |
+| Keycloak tokens | `KEYCLOAK_URL`, `KEYCLOAK_REALM`, `KEYCLOAK_AUDIENCES`, `KEYCLOAK_ROLE_MAP` or `KEYCLOAK_ROLE_MAP_FILE` (the file wins), `KEYCLOAK_REQUIRE_VERIFIED_EMAIL` (on) | needs a build with the `keycloak` feature, which the image has; see the Entra guide |
 | Access policy | `ABAC_POLICY` or `ABAC_POLICY_FILE` | built-in default (read for any signed-in caller, `access=write` to write); a file is re-read without a restart |
 | Deployment name | `DEPLOYMENT_ID` | **required in production**, or the service refuses to start: 1 to 63 lowercase letters, digits and hyphens, starting with a letter, for example `acme-example`. One name per customer ([One customer per deployment](#one-customer-per-deployment)). A malformed name is refused in every environment. `compose.yaml` takes it from `PPM_DEPLOYMENT_ID` and has no default |
 | List cursors | `CURSOR_KEY` | **required in production**, or the service refuses to start: at least 32 bytes of secret text, the same on every replica, for example `openssl rand -hex 32`. It signs the `?cursor=` in every list's `Link: rel="next"`, so a caller cannot make one up or move one to another list. Changing it makes cursors already handed out answer `422`, so a client in the middle of a list starts again. Development and test make a random one per process. In the Compose stack it is `PPM_CURSOR_KEY` |
@@ -118,7 +121,7 @@ podman compose up -d --wait api                              # starts api again 
 | Browser access | `CORS_ORIGINS` | none (same-origin only); exact origins, comma-separated, no wildcard |
 | Database waits | `DB_STATEMENT_TIMEOUT_MS` (no prefix; `0` is none, axa's default; the shipped Compose file sets `30000`, `PPM_DB_STATEMENT_TIMEOUT_MS`) | PostgreSQL cancels a statement that runs longer, on every connection the API opens, the scheduled jobs included; the request answers `500`. The migration runner is not stopped by it: a long migration, or the wait for another replica's, goes on; only its waits for a table another transaction holds are given up after the same time (run the migration again). A frozen database process is not bounded by it (the readiness probe has its own limit). No `lock_timeout` or TCP deadline is set (RE-27 did not find one in axa) |
 | Behind a proxy | `TRUSTED_PROXIES` (no prefix), `HSTS` | list your proxy's address(es) so client addresses and HTTPS are believed; one list, read by axa, for both. `PROJECT_PORTFOLIO_MANAGEMENT_TRUSTED_PROXIES` still works alone, with a warning, and set to a different list the service refuses to start. `HSTS=proxy` (default) |
-| Rate limits | `RATE_LIMIT` (on), `RATE_LIMIT_GENERAL_PER_MINUTE` (600) / `_BURST` (200), `RATE_LIMIT_EXPENSIVE_PER_MINUTE` (30) / `_BURST` (10), `LOCKOUT_CLIENT_ADDRESS_AFTER_COUNT` (20, no prefix), `RATE_LIMIT_FAILURES_PER_MINUTE` (6) | per process; each allows its burst per window of 60 × burst ÷ per-minute seconds (general 200 per 20 s, expensive 10 per 20 s). A client address with 20 `401`s is locked out until its window ends (200 s by default). `RATE_LIMIT_FAILURES_BURST`, the old name for the count, still works alone with a warning; set to a different count, the service refuses to start |
+| Rate limits | `RATE_LIMIT` (on), `RATE_LIMIT_GENERAL_PER_MINUTE` (600), `RATE_LIMIT_GENERAL_BURST` (200), `RATE_LIMIT_EXPENSIVE_PER_MINUTE` (30), `RATE_LIMIT_EXPENSIVE_BURST` (10), `LOCKOUT_CLIENT_ADDRESS_AFTER_COUNT` (20, no prefix), `RATE_LIMIT_FAILURES_PER_MINUTE` (6) | per process; each allows its burst per window of 60 × burst ÷ per-minute seconds (general 200 per 20 s, expensive 10 per 20 s). A client address with 20 `401`s is locked out until its window ends (200 s by default). `RATE_LIMIT_FAILURES_BURST`, the old name for the count, still works alone with a warning; set to a different count, the service refuses to start |
 | Files | `ARTIFACT_DIR` | `/app/data/artifacts` (a volume in Compose); `ATTACHMENT_MAX_BYTES` (10 MiB); `BULK_MAX_BYTES`; `BULK_TTL_HOURS`; `REPORT_TTL_DAYS` (calendar days) |
 | Search | `SEARCH_INDEX_PATH` | `/app/data/search-index`; `SEARCH_BOOT_REINDEX` |
 | Events | `EVENT_TRANSPORT` (`memory`), `EVENT_RELAY`, `EVENT_RELAY_INTERVAL_SECS` (5) | the durable outbox relay is opt-in. It relays from the outbox's record on connections of its own; run as many replicas as you like. Every event, its payload and every attempt are kept with no end date, as a record of what was disclosed: the tables refuse `UPDATE` and `DELETE`, and `EVENT_RETENTION_DAYS` no longer does anything (the relay warns if it is set; unset it). An event the broker refused ten times is left `failed`; once the cause is fixed, `project-portfolio-management task outbox_retry_failed` lists them, and with `apply:true by:<your id> reason:<code>` releases them all, each kept in the record with who and why. A running relay sets `ppm_event_outbox_rows{status}`, `ppm_event_outbox_oldest_owed_seconds` and `ppm_event_outbox_last_refresh_timestamp_seconds` in `/metrics.prom` every 30 s: alert on `failed` above 0, on the oldest owed row passing a few minutes, and on the refresh going stale |
@@ -179,6 +182,32 @@ These change how the service judges and calculates, not how it runs. Each has a 
 | `FLOW_METRICS_MAX_PLANS`, `FLOW_METRICS_MIN_TASKS` | 50, 5 | with `FLOW_METRICS_SECS`: the most plans that get a figure of their own in `/metrics.prom`, and the fewest tasks a plan's board needs for one |
 | `EVENT_TOPIC` | `mxi.plan.events` | the topic that the event relay writes to on the broker |
 | `SINKS_ALLOW_LOOPBACK` | unset | for the project's own tests: lets notification destinations be on this machine. Leave it out of a deployment |
+
+### The web server and the log
+
+These are the web framework's (axa's) and take no prefix. Leave them alone unless you have the need named. A value that cannot be read stops the service in production.
+
+| Setting | Default | What it does |
+|---|---|---|
+| `KEEP_ALIVE_TIMEOUT_SECONDS` | 75 | how long an idle connection is kept; keep it above your load balancer's own idle time. `0`: for ever |
+| `SEND_STALL_TIMEOUT_SECONDS` | 60 | how long a client that has stopped reading may hold up a response. `0`: for ever |
+| `REQUEST_TIMEOUT_SECONDS` | 0 (none) | the most a request may take. Any limit also cuts the live event streams |
+| `MAX_CONNECTIONS` | 10000 | the connections open at once; more wait |
+| `HTTP_COMPRESSION` | on in production | compresses responses; turn it off if your proxy does it |
+| `LOG_LEVEL` | `info` in production | `off`, `error`, `warn`, `info`, `debug` or `trace`, for the service and its framework |
+| `LOG_FORMAT` | `json` in production, else `compact` | or `pretty` |
+| `LOG_FILTER` | none | a filter by module, such as `info,sqlx=warn`, instead of the level. `RUST_LOG` does the same |
+| `LOG_ENABLE` | on | `false`: nothing on standard output |
+| `HTTP_LOG_TENANT` | off | adds a tenant to each request's log line; this service has none |
+| `WORKER_MODE` | `BackgroundQueue` | where jobs run: from the queue in the database. `BackgroundAsync` keeps them in the process, so a restart loses them; `ForegroundBlocking` is for tests |
+| `DB_AUTO_MIGRATE` | off, on in `development` and `test` | `true` applies the pending migrations at every start, **and before a `task`**, so `--no-deps` no longer keeps a command from changing the database. Leave it out: migrate on purpose ([upgrade guide](upgrade-and-migration.md#how-versions-and-migrations-work)) |
+| `DB_LOGGING` | off | logs every statement |
+| `DB_APPLICATION_NAME` | the database's name | what `pg_stat_activity` calls the connections |
+| `DB_READ_ONLY` | off | every write is refused by the database. Not tried with this service |
+| `DB_ALLOW_INSECURE` | off | lets production use a remote database without TLS. Leave it out |
+| `INTERNAL_PORT` | none | a second port for the health routes and `/metrics.prom`, which the main port then refuses: the Compose health check would fail. Not tried with this service |
+| `PROXY_PROTOCOL_FROM` | none | load balancers that speak the PROXY protocol, by address; a connection from one of them without its header is closed. Not tried with this service |
+| `CORS_ALLOWED_ORIGINS`, `HTTP_HSTS`, `HSTS_MAX_AGE_SECONDS` | none | change nothing: the service sends these headers itself (`CORS_ORIGINS` and `HSTS` above) |
 
 ### Commands
 

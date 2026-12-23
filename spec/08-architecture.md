@@ -78,7 +78,8 @@ files. Configuration is the environment, with defaults in code, and `APP_ENV` pi
 
 `PORT`, `BINDING`, `HOST`, `DB_URL`, `DB_MIN_CONNECTIONS`, `DB_MAX_CONNECTIONS`, `DB_CONNECT_TIMEOUT`, `DB_IDLE_TIMEOUT`,
 `HTTP_REQUEST_BODY_LIMIT_BYTE_COUNT`, `HTTP_REQUEST_HEADER_READ_TIMEOUT_SECONDS`, `HTTP_COMPRESSION`, `WORKER_MODE`,
-`SHUTDOWN_TIMEOUT_SECONDS`, `SHUTDOWN_DRAIN_SECONDS`, `LOG_LEVEL`, `LOG_FORMAT` and `LOG_FILTER` are axa's (since axa 0.11). CORS,
+`SHUTDOWN_TIMEOUT_SECONDS`, `SHUTDOWN_DRAIN_SECONDS`, `LOG_LEVEL`, `LOG_FORMAT` and `LOG_FILTER` are axa's (since axa 0.11), with some
+others that the deployment guide lists. CORS,
 HSTS, the content security policy and the permissions policy stay with this service's own `http_security` layer, so axa's are turned
 off, and neither `HTTP_CONTENT_SECURITY_POLICY` nor `HTTP_PERMISSIONS_POLICY` changes what is sent. Since axa 0.13 the standard
 stack refuses a browser's cross-site write (`403` `cross_site_write_refused`, or `origin_mismatch` for an `origin` that is not the
@@ -131,8 +132,8 @@ offers TLS (`ci/postgres-tls`: a self-signed certificate made on first start, TL
 `compose.yaml` builds the service's image from the checkout under one local name, unless `PPM_SERVICE_IMAGE` names a published one, so
 an upgrade or a rollback must build or name the version it starts (`scripts/check-runbook-commands.py` holds the guides to that).
 The settings `compose.yaml` does not name reach the service from an optional file, `.env.service` (`.env.ui` for the UI), so that a setting nobody gives stays
-unset and is not an empty string, which some settings read as a value. The deployment guide names every setting the service reads
-(`scripts/check-settings-documented.py`).
+unset and is not an empty string, which some settings read as a value. That form of `env_file` needs Compose 2.24, so the whole file does. The
+deployment guide names every setting the service reads, axa's included (`scripts/check-settings-documented.py`).
 
 ### 8.3b The database: plain sqlx
 

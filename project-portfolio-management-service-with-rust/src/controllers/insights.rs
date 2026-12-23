@@ -982,7 +982,11 @@ async fn technology_flow(
                 let done_at = done_at.to_utc();
                 if done_at >= window_start {
                     *per_month
-                        .entry(done_at.format("%Y-%m").to_string())
+                        .entry(
+                            crate::tz::deployment_date(done_at)
+                                .format("%Y-%m")
+                                .to_string(),
+                        )
                         .or_default() += 1;
                     lead_days.push((done_at - milestone.created_at.to_utc()).num_days());
                 }

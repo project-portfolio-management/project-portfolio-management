@@ -199,9 +199,9 @@ pub(crate) async fn derive(
         let achieved_on = match how {
             Achieved::Tasks => linked
                 .iter()
-                .filter_map(|t| t.done_at.map(|d| d.date_naive()))
+                .filter_map(|t| t.done_at.map(|d| crate::tz::deployment_date(d.to_utc())))
                 .max(),
-            Achieved::Manual => m.done_at.map(|d| d.date_naive()),
+            Achieved::Manual => m.done_at.map(|d| crate::tz::deployment_date(d.to_utc())),
             Achieved::No => None,
         };
         let status = rules::status(is_achieved, m.due, today, due_soon);

@@ -466,5 +466,5 @@ pub(crate) async fn pack_section(
     include: &HashSet<Uuid>,
     cut_off: Timestamp,
 ) -> Result<serde_json::Value> {
-    money_section(ctx, include, cut_off.date_naive(), false).await
+    money_section(ctx, include, crate::tz::deployment_date(cut_off), false).await
 }

@@ -145,3 +145,207 @@ async fn an_administrator_sets_the_zone_that_defines_today() {
     })
     .await;
 }
+
+/// AU-178: a stored instant is dated in the zone that defines "today", like the day it is compared with. Each figure here
+/// read the UTC date, so what was done in the morning in Auckland counted for the day before, and on the first of a month for
+/// the month before.
+#[tokio::test]
+#[ignore = "requires PostgreSQL (DB_URL); run with `cargo test --test main today_time_zone:: -- --ignored`"]
+#[expect(clippy::too_many_lines)]
+async fn what_was_done_is_dated_in_the_zone_that_defines_today() {
+    use project_portfolio_management::datetime::{Duration, Timestamp, Tz};
+    axa_test::own_process!();
+    // SAFETY: `own_process!` runs this test alone in its process, so nothing races these settings.
+    unsafe {
+        std::env::set_var("PROJECT_PORTFOLIO_MANAGEMENT_REQUIRE_AUTH", "0");
+        std::env::set_var("PROJECT_PORTFOLIO_MANAGEMENT_SEARCH_BOOT_REINDEX", "0");
+    }
+    request::<App, _, _>(|request, ctx| async move {
+        let auckland: Tz = "Pacific/Auckland".parse().unwrap();
+        // Stored, not only set: the refresher that starts with the service reads the table.
+        sqlx::raw_sql(
+            "INSERT INTO deployment_settings (key, value, updated_at) VALUES ('today_time_zone', 'Pacific/Auckland', now())
+             ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value",
+        )
+        .execute(project_portfolio_management::db::pool(&ctx))
+        .await
+        .unwrap();
+        project_portfolio_management::controllers::settings::refresh(&ctx)
+            .await
+            .unwrap();
+        assert_eq!(project_portfolio_management::tz::today_zone(), auckland);
+        let run = async |sql: &'static str, pid: &str, at: Timestamp| {
+            sqlx::query(sql)
+                .bind(pid)
+                .bind(at)
+                .execute(project_portfolio_management::db::pool(&ctx))
+                .await
+                .unwrap_or_else(|e| panic!("{sql}: {e}"));
+        };
+        let make = async |path: String, body: Value| {
+            let r = request.post(&path).json(&body).await;
+            assert!(r.status_code().is_success(), "{path}: {}", r.text());
+            r.json::<Value>()["pid"]
+                .as_str()
+                .expect("a pid")
+                .to_string()
+        };
+        // Eight in the evening of 30 June in UTC is eight in the morning of 1 July in Auckland.
+        let morning = Timestamp::with_ymd_and_hms(2026, 6, 30, 20, 0, 0).unwrap();
+        let plan = make(
+            "/api/plans".into(),
+            json!({ "kind": "Program", "name": "Antipodes" }),
+        )
+        .await;
+        let plans = format!("/api/plans/{plan}");
+
+        let milestone = make(
+            format!("{plans}/milestones"),
+            json!({ "name": "Opened", "due": "2026-07-01" }),
+        )
+        .await;
+        request
+            .post(&format!("{plans}/milestones/{milestone}/complete"))
+            .await
+            .assert_status_ok();
+        run(
+            "UPDATE milestones SET done_at = $2 WHERE pid = $1::uuid",
+            &milestone,
+            morning,
+        )
+        .await;
+        let v: Value = request
+            .get(&format!("/api/milestones/{milestone}"))
+            .await
+            .json();
+        assert_eq!(v["achieved_on"], "2026-07-01", "{v}");
+
+        let sprint = make(
+            format!("{plans}/sprints"),
+            json!({ "name": "S", "starts_on": "2026-06-29", "ends_on": "2026-07-03" }),
+        )
+        .await;
+        let task = make(
+            format!("{plans}/tasks"),
+            json!({ "title": "Paint", "sprint_pid": sprint }),
+        )
+        .await;
+        run(
+            "UPDATE tasks SET status = 'done', done_at = $2 WHERE pid = $1::uuid",
+            &task,
+            morning,
+        )
+        .await;
+        let v: Value = request
+            .get(&format!("{plans}/burndown?sprint={sprint}"))
+            .await
+            .json();
+        let remaining: Vec<i64> = v["points"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|p| p["remaining"].as_i64().unwrap())
+            .collect();
+        assert_eq!(remaining, [1, 1, 0, 0, 0], "{v}");
+        let v: Value = request
+            .get(&format!("{plans}/schedule-health?as_of=2026-06-30"))
+            .await
+            .json();
+        let invalid = v["checks"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|c| c["key"] == "invalid_dates")
+            .unwrap_or_else(|| panic!("{v}"));
+        assert_eq!(
+            invalid["count"], 1,
+            "done the day after the status date: {invalid}"
+        );
+
+        // The pack: the first hours of this month in Auckland, which are the last of the month before in UTC.
+        let first = Timestamp::now()
+            .with_timezone(&auckland)
+            .date_naive()
+            .with_day(1)
+            .unwrap();
+        let start = auckland
+            .from_local_datetime(&first.and_hms_opt(0, 0, 0).unwrap())
+            .earliest()
+            .unwrap();
+        let after = |seconds| {
+            start
+                .checked_add_signed(Duration::seconds(seconds))
+                .unwrap()
+        };
+        let period = first.format("%Y-%m").to_string();
+        let review = make(
+            format!("{plans}/gate-reviews"),
+            json!({ "gate": "g0_concept", "decision": "approved" }),
+        )
+        .await;
+        run(
+            "UPDATE gate_reviews SET decided_at = $2 WHERE pid = $1::uuid",
+            &review,
+            after(1),
+        )
+        .await;
+        let cut_off = after(2);
+        let pack = make(
+            "/api/director-packs".into(),
+            json!({ "period": period, "audience": "executive", "cut_off": cut_off }),
+        )
+        .await;
+        let v: Value = request
+            .get(&format!("/api/director-packs/{pack}"))
+            .await
+            .json();
+        let body = &v["body"];
+        assert_eq!(
+            body["capacity_heatmap"]["months"][0],
+            period.as_str(),
+            "{body}"
+        );
+        let passed = body["gate_decisions"]["passed"]
+            .as_array()
+            .unwrap_or_else(|| panic!("{body}"));
+        let mine = passed
+            .iter()
+            .find(|g| g["plan_pid"] == plan.as_str())
+            .unwrap_or_else(|| panic!("{passed:?}"));
+        assert_eq!(mine["decided_on"], first.to_string());
+
+        // The schedule's pack ends with the last second of its month, there.
+        sqlx::raw_sql("DELETE FROM director_pack_schedules")
+            .execute(project_portfolio_management::db::pool(&ctx))
+            .await
+            .unwrap();
+        make(
+            "/api/director-pack-schedules".into(),
+            json!({ "audience": "partner", "day_of_month": 5 }),
+        )
+        .await;
+        sqlx::raw_sql("UPDATE director_pack_schedules SET next_run_date = current_date - 1")
+            .execute(project_portfolio_management::db::pool(&ctx))
+            .await
+            .unwrap();
+        let swept: Value = request
+            .post("/api/director-pack-schedules/sweep")
+            .await
+            .json();
+        let pack = swept["drafted"][0]
+            .as_str()
+            .unwrap_or_else(|| panic!("{swept}"));
+        let v: Value = request
+            .get(&format!("/api/director-packs/{pack}"))
+            .await
+            .json();
+        let ends: Timestamp = serde_json::from_value(v["pack"]["cut_off"].clone()).unwrap();
+        assert_eq!(ends, after(-1), "{}", v["pack"]);
+        assert_eq!(v["pack"]["covers_whole_period"], true);
+        sqlx::raw_sql("DELETE FROM deployment_settings WHERE key = 'today_time_zone'")
+            .execute(project_portfolio_management::db::pool(&ctx))
+            .await
+            .unwrap();
+    })
+    .await;
+}

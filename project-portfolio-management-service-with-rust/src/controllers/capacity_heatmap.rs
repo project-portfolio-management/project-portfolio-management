@@ -1087,8 +1087,7 @@ async fn live(
         return Err(unprocessable("months must be 1 to 24"));
     }
     let from = match &q.from {
-        None => crate::datetime::Timestamp::now()
-            .date_naive()
+        None => crate::tz::deployment_today()
             .with_day(1)
             .unwrap_or_default(),
         Some(f) => rules::parse_month(f).ok_or_else(|| unprocessable("from must be YYYY-MM"))?,
@@ -1112,7 +1111,9 @@ pub(crate) async fn pack_section(
     include: &HashSet<Uuid>,
     cut_off: crate::datetime::Timestamp,
 ) -> Result<serde_json::Value> {
-    let from = cut_off.date_naive().with_day(1).unwrap_or_default();
+    let from = crate::tz::deployment_date(cut_off)
+        .with_day(1)
+        .unwrap_or_default();
     heatmap(ctx, include, from, 6, &crate::wpm_bridge::SupplyRead::Kept).await
 }
 

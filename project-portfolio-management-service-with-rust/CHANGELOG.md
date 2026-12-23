@@ -9,6 +9,17 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Fixed — a stored instant is dated in the deployment's time zone (AU-178, second part) (2026-12-23)
+
+- With a "today" time zone other than UTC, some answers took the UTC date of an instant and compared it with a date in that zone. What was done in the morning in Auckland counted for the day before, and on the first
+  of a month for the month before. These now use the deployment's zone: `achieved_on` of a milestone, burndown, schedule health, earned value, gate decisions, the months of deployments, of finished milestones and of
+  external asks, the capacity heatmap's first month, the current month of the confidence history and of the portfolio map, the cut-off day of a director pack and the insights that compare with today. **With UTC,
+  the default, nothing changes.**
+- A pack that a schedule drafts is cut off at the last second of the month in that zone. It was the last second in UTC.
+- A test refuses a new `.date_naive()` in the controllers.
+- Not done: packs that are already drafted keep their text and cut-off. The audit log's count for each day stays by UTC day. The test does not refuse an instant that is formatted as a month directly. A test with
+  another zone covers milestones, burndown, schedule health, gate decisions, the heatmap in a pack and the scheduled cut-off; the other places were changed by reading.
+
 ### Fixed — six smaller rules (AU-178, first part) (2026-12-23)
 
 - **`GET /api/plans/{pid}/financials/forecast`: the wire form changes.** Actual cost in dollars and in yen was added to one figure. `excluded_other_currencies` lists it by currency, and

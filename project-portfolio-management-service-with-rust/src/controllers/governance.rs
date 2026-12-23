@@ -378,7 +378,12 @@ pub(crate) async fn asks_section(
             .await?;
     let mut asks: Vec<serde_json::Value> = rows
         .iter()
-        .filter(|p| p.created_at.format("%Y-%m").to_string() == period)
+        .filter(|p| {
+            crate::tz::deployment_date(p.created_at.into())
+                .format("%Y-%m")
+                .to_string()
+                == period
+        })
         .filter(|p| {
             p.promoted_plan_pid
                 .is_none_or(|plan| included.contains(&plan))

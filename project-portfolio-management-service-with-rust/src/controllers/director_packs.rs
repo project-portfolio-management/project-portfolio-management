@@ -50,13 +50,14 @@ pub(crate) fn caller_audiences(caller: &MaybeAuthUser) -> Vec<String> {
 
 /// The pack as a reader sees it, never with the body.
 fn meta(p: &packs::Model) -> serde_json::Value {
+    let cut_off = crate::tz::deployment_date(p.cut_off.into());
     serde_json::json!({
         "pid": p.pid, "period": p.period, "audience": p.audience, "version": p.version,
         "status": p.status, "cut_off": p.cut_off, "change_note": p.change_note,
         "supersedes_pid": p.supersedes_pid, "issued_at": p.issued_at, "issued_by": p.issued_by,
         "origin": p.origin, "reviewed": p.reviewed_at.is_some(),
-        "covers_whole_period": rules::covers_whole_period(&p.period, Timestamp::from(p.cut_off).date_naive()),
-        "stale": rules::is_stale(&p.status, &p.period, Timestamp::from(p.cut_off).date_naive()),
+        "covers_whole_period": rules::covers_whole_period(&p.period, cut_off),
+        "stale": rules::is_stale(&p.status, &p.period, cut_off),
     })
 }
 
@@ -83,7 +84,7 @@ async fn inputs(
     std::collections::HashSet<Uuid>,
     usize,
 )> {
-    let day = cut_off.date_naive();
+    let day = crate::tz::deployment_date(cut_off);
     let all_plans: Vec<Uuid> = sqlx::query_scalar("SELECT pid FROM plans WHERE deleted_at IS NULL")
         .fetch_all(crate::db::pool(ctx))
         .await?;
@@ -164,7 +165,7 @@ async fn compute_body(
 ) -> Result<String> {
     let (issue_rows, change_rows, included_set, excluded) = inputs(ctx, cut_off).await?;
     let included = included_set.len();
-    let today = cut_off.date_naive();
+    let today = crate::tz::deployment_date(cut_off);
     let i = summary::issues(&issue_rows, today, 31);
     let c = summary::changes(&change_rows, today, 31);
     // The previous issued pack for this audience: the latest of an earlier period.

@@ -877,7 +877,7 @@ async fn compliance_findings(
         90,
     )?);
     let now = crate::datetime::Timestamp::now();
-    let today = now.date_naive();
+    let today = crate::tz::deployment_date(now);
     let items = live!(plans, &ctx, &scope);
     let risk_rows = live!(risks, &ctx, &scope);
     let review_rows = scope.keep(

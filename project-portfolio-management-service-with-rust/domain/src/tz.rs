@@ -14,7 +14,8 @@
 //!    and every answer is unchanged.
 //! 4. **Portfolio-wide views use the deployment's "today" zone** ("today" in
 //!    `at-a-glance`, overdue risks, …): an explicit administrator setting
-//!    (UTC until set), so people in many zones see one answer.
+//!    (UTC until set), so people in many zones see one answer. A stored instant is
+//!    dated in the same zone ([`deployment_date`]).
 //! 5. **Personal views take an explicit IANA zone** per request (`?tz=`) and
 //!    compute "today" there with [`local_today`]. A fixed offset is refused:
 //!    it cannot know about daylight saving, which is exactly the
@@ -90,6 +91,21 @@ pub fn deployment_today_at(now: Timestamp, zone: Tz) -> Date {
 #[must_use]
 pub fn deployment_today() -> Date {
     deployment_today_at(Timestamp::now(), today_zone())
+}
+
+/// The calendar date of a stored instant in the deployment's "today" zone (AU-178): the day something was done, to be compared
+/// with [`deployment_today`] or a stored date. The UTC date of the instant is the day before or after it for part of each day,
+/// and on the first and last of a month the month too; a census below refuses it in the controllers.
+#[must_use]
+pub fn deployment_date(at: Timestamp) -> Date {
+    local_today(at, today_zone())
+}
+
+/// The last second of `day` in `zone`; `None` for a day the zone left out.
+#[must_use]
+pub fn end_of_day(day: Date, zone: Tz) -> Option<Timestamp> {
+    zone.from_local_datetime(&day.and_hms_opt(23, 59, 59)?)
+        .latest()
 }
 
 #[cfg(test)]
@@ -230,8 +246,15 @@ mod tests {
                 if p.is_dir() {
                     walk(&p, hits);
                 } else if p.extension().is_some_and(|x| x == "rs") && !p.ends_with("tz.rs") {
-                    let text = std::fs::read_to_string(&p).unwrap();
-                    if text.contains("Utc::now().date_naive()")
+                    // Written over two lines it is the same call (AU-178).
+                    let text: String = std::fs::read_to_string(&p)
+                        .unwrap()
+                        .split_whitespace()
+                        .collect();
+                    let of_an_instant = text.contains(".date_naive()")
+                        || text.contains("Timestamp::now().format(\"%Y-%m\")");
+                    if p.components().any(|c| c.as_os_str() == "controllers") && of_an_instant
+                        || text.contains("Utc::now().date_naive()")
                         || text.contains("Timestamp::now().date_naive()")
                     {
                         hits.push(p.display().to_string());
@@ -247,8 +270,28 @@ mod tests {
         walk(&manifest.join("../datetime/src"), &mut hits);
         assert!(
             hits.is_empty(),
-            "use tz::deployment_today() or tz::local_today(): {hits:?}"
+            "use tz::deployment_today(), tz::deployment_date() or tz::local_today(): {hits:?}"
         );
+    }
+
+    /// AU-178. The shared zone is UTC in this binary; the service's `today_time_zone` suite sets another.
+    #[test]
+    fn a_stored_instant_has_a_day_and_a_day_has_an_end() {
+        assert_eq!(deployment_date(at(2026, 7, 1, 0, 0)), day(2026, 7, 1));
+        assert_eq!(deployment_date(at(2026, 6, 30, 23, 59)), day(2026, 6, 30));
+        let end = |name: &str, d| end_of_day(d, parse_zone(name).unwrap());
+        let second_before =
+            |t: Timestamp| t.checked_sub_signed(crate::datetime::Duration::seconds(1));
+        assert_eq!(
+            end("UTC", day(2026, 6, 30)),
+            second_before(at(2026, 7, 1, 0, 0))
+        );
+        assert_eq!(
+            end("Pacific/Auckland", day(2026, 6, 30)),
+            second_before(at(2026, 6, 30, 12, 0))
+        );
+        // Samoa went from 29 to 31 December 2011.
+        assert_eq!(end("Pacific/Apia", day(2011, 12, 30)), None);
     }
 
     /// Until an administrator sets a zone, "today" is the UTC date, as it was before the setting

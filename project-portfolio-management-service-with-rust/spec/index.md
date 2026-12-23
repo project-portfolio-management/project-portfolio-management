@@ -2354,6 +2354,12 @@ reason and `crossed` null; the others are still checked, and the scheduled job s
   none, and null where there are more.
 - **A joint risk run never fails on a large delay cost.** Means are added up in an `i128`; a delay cost that does not fit an `i64` in one
   iteration is `422`.
+- **A stored instant is dated in the zone that defines "today".** Where a route compares an instant with a date, or puts it in a month, it
+  takes the calendar date in the deployment's time zone (`tz::deployment_date`), not the UTC date: when a milestone was achieved, the day a
+  task was done (burndown, schedule health), when work was finished and tasks were made (earned value), the day a gate was decided, the month of a
+  deployment, a finished milestone and an external ask, and the cut-off of a director pack. The first month of the capacity heatmap and the
+  current month of the confidence history and the portfolio map are that zone's too. A scheduled pack is cut off at the last second of its month
+  there. A census in `domain/src/tz.rs` refuses `.date_naive()` in the controllers.
 
 ## Schedule dates: the project finish (AU-7, 2026-12-05)
 

@@ -446,7 +446,7 @@ pub(crate) async fn gates_section(
     period: &str,
     cut_off: Timestamp,
 ) -> Result<serde_json::Value> {
-    let at = cut_off.date_naive();
+    let at = crate::tz::deployment_date(cut_off);
     let all = live_plans(ctx).await?;
     let programmes: Vec<&plans::Model> = all
         .iter()
@@ -470,7 +470,7 @@ pub(crate) async fn gates_section(
             .map(|r| Review {
                 gate: r.gate.clone(),
                 decision: r.decision.clone(),
-                decided_on: Timestamp::from(r.decided_at).date_naive(),
+                decided_on: crate::tz::deployment_date(r.decided_at.into()),
             })
             .collect();
         let planned: Vec<Planned> = plans_planned

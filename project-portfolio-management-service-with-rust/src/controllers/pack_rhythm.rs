@@ -367,7 +367,7 @@ fn gave_up(period: &str, why: &str) -> String {
     )
 }
 
-/// Draft the pack for the run's period unless one already exists. The cut-off is the last second of the period so the draft covers it all; the origin is `scheduled` so it needs a review before issue. The pack, its origin and the schedule's next date are one transaction.
+/// Draft the pack for the run's period unless one already exists. The cut-off is the last second of the period, in the deployment's time zone, so the draft covers it all; the origin is `scheduled` so it needs a review before issue. The pack, its origin and the schedule's next date are one transaction.
 async fn draft_scheduled(ctx: &AppContext, run: &Run<'_>) -> Result<Drafted> {
     let (period, audience) = (run.period.as_str(), run.schedule.audience.as_str());
     if any_of_period(ctx, period, audience).await?.is_some() {
@@ -382,9 +382,7 @@ async fn draft_scheduled(ctx: &AppContext, run: &Run<'_>) -> Result<Drafted> {
         });
     }
     let end = rules::period_end(period).ok_or_else(|| Error::string("bad period"))?;
-    let cut_off = end
-        .and_hms_opt(23, 59, 59)
-        .map(|t| t.and_utc())
+    let cut_off = crate::tz::end_of_day(end, crate::tz::today_zone())
         .ok_or_else(|| Error::string("bad cut-off"))?;
     let new = NewDraft {
         actor: "schedule",

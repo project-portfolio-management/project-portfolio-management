@@ -73,7 +73,7 @@ async fn schedule_health(
             pid: t.pid,
             complete: matches!(work_category(&workflow, &t.status), Some(Category::Done)),
             has_resource: t.assignee_ref.is_some(),
-            done_on: t.done_at.map(|d| d.date_naive()),
+            done_on: t.done_at.map(|d| crate::tz::deployment_date(d.to_utc())),
             baseline_finish: finishes.get(&t.pid).copied(),
         })
         .collect();

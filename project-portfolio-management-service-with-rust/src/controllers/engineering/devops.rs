@@ -198,7 +198,7 @@ pub(super) async fn devops_metrics(
         if !in_window(at) {
             continue;
         }
-        let month = at.format("%Y-%m").to_string();
+        let month = crate::tz::deployment_date(at).format("%Y-%m").to_string();
         match row.kind.as_str() {
             "deploy" => {
                 deploy_count += 1;

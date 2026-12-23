@@ -108,7 +108,10 @@ pub(super) async fn burndown(
             .await?;
     let done_dates: Vec<crate::datetime::Date> = sprint_tasks
         .iter()
-        .filter_map(|task| task.done_at.map(|at| at.to_utc().date_naive()))
+        .filter_map(|task| {
+            task.done_at
+                .map(|at| crate::tz::deployment_date(at.to_utc()))
+        })
         .collect();
     let points = rules::burndown(
         sprint_tasks.len(),

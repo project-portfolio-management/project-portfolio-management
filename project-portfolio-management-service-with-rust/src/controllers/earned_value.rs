@@ -1216,8 +1216,8 @@ async fn product_flow(
     let items: Vec<crate::product_flow::Item> = rows
         .iter()
         .map(|(created, done)| crate::product_flow::Item {
-            created: created.date_naive(),
-            done: done.map(|d| d.date_naive()),
+            created: crate::tz::deployment_date(created.to_utc()),
+            done: done.map(|d| crate::tz::deployment_date(d.to_utc())),
         })
         .collect();
     Ok(crate::product_flow::flow(&items, as_of, 8))

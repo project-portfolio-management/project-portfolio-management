@@ -576,7 +576,7 @@ pub async fn pack_section(
     include: &HashSet<Uuid>,
     cut_off: Timestamp,
 ) -> Result<Value> {
-    let day = cut_off.date_naive();
+    let day = crate::tz::deployment_date(cut_off);
     let all = all_cadences(ctx).await?;
     let with: Vec<&cadences::Model> = all
         .iter()

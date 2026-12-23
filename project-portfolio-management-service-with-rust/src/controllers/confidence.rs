@@ -242,7 +242,7 @@ async fn get_confidence(
     .fetch_all(crate::db::pool(&ctx))
     .await?;
     let history: Vec<Assessment> = rows.iter().map(lite).collect();
-    let period = Timestamp::now().format("%Y-%m").to_string();
+    let period = crate::tz::deployment_today().format("%Y-%m").to_string();
     let shown = rules::shown(&history).map(|s| {
         serde_json::json!({
             "value": s.value, "kind": s.kind, "assessed_on": s.assessed_on,
@@ -842,7 +842,7 @@ pub(crate) async fn build_map(
 /// `GET /api/portfolio-map[?period=YYYY-MM]` — the map for the programmes you can read.
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
 pub(crate) struct MapQuery {
-    /// Optional `YYYY-MM` period; absent means the current month (UTC).
+    /// Optional `YYYY-MM` period; absent means the current month, in the deployment's time zone.
     #[serde(default)]
     period: Option<String>,
 }
@@ -856,7 +856,7 @@ async fn portfolio_map(
 ) -> Result<Response> {
     let period = q
         .period
-        .unwrap_or_else(|| Timestamp::now().format("%Y-%m").to_string());
+        .unwrap_or_else(|| crate::tz::deployment_today().format("%Y-%m").to_string());
     if !crate::director_pack::valid_period(&period) {
         return Err(unprocessable("period must be YYYY-MM"));
     }
@@ -922,7 +922,7 @@ pub(crate) async fn exceptions_section(
         .filter(|r| {
             r.status == "closed"
                 && r.closed_at.is_some_and(|c| {
-                    let d = Timestamp::from(c).date_naive();
+                    let d = crate::tz::deployment_date(c.into());
                     start.is_some_and(|s| d >= s && d.format("%Y-%m").to_string() == period)
                 })
         })

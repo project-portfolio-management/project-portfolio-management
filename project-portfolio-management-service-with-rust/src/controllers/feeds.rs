@@ -288,7 +288,7 @@ async fn calendar(
         let (a, b) = (s.starts_at.to_utc(), s.ends_at.to_utc());
         events.push(Event {
             uid: format!("slot-{}@ppm", s.pid),
-            date: a.date_naive(),
+            date: crate::tz::deployment_date(a),
             summary: format!("Focus: {title}"),
             description: None,
             span: Some((a, b)),

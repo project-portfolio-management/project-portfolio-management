@@ -65,15 +65,16 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 - An import read every plan for each row, to find the one it names by identifier, by owner and code, or by name. **Migration `20261223000145_import_lookup_indexes`** adds three indexes on `plans`. **It takes a `SHARE`
   lock on `plans` while it builds them: reads go on, writes to plans wait.** On 50,000 plans of 1.4 kB (65 MB) it took 0.13 seconds, and a lookup went from 16 to 27 ms down to under 0.1 ms. The three take 8 MB.
 - The index alone was not used for an identifier: with `LIMIT 1` PostgreSQL walked the primary key instead. The statement now finds first and sorts after.
-- Not done: this was measured on made-up plans, not on a real deployment's. Coverage still reads every reading of the controls it reports on. No import was timed from end to end. Every write of a plan now keeps three more
-  indexes; that cost was not measured.
+- **Every write of a plan now keeps three more indexes.** On 20,000 plans of about 1 kB, inserting them all went from 149 to 212 ms, and updating them all from between 63 and 109 ms to between 159 and 179 ms.
+  PostgreSQL no longer updates a plan in place (a HOT update), so `plans` leaves more for autovacuum to clear.
+- Not done: this was measured on made-up plans, not on a real deployment's. Coverage still reads every reading of the controls it reports on. No import was timed from end to end.
 
 ### Fixed — the required register could be walked round by proposing first (AU-175, the rest) (2026-12-23)
 
 - With `REGISTER_REQUIRED` on, a committed booking on a programme with an incomplete register was refused, but the same booking proposed and then committed was not. `POST …/allocations/{a_pid}/commit` and
   `POST …/allocations/{a_pid}/resolve` for a committed placeholder now answer `422 register_incomplete` too. **A deployment that requires the register can see refusals where there were none.**
 - With the setting off (the default) nothing is refused, and these two steps now write the audited warning that a committed booking wrote.
-- Not done: firm bookings that are there already are not looked at. When a commit is answered `409` for capacity and sent again with `?confirm=true`, the warning is written twice.
+- Not done: firm bookings that are there already are not looked at. **So a plan with a firm booking can be moved under a programme whose register is incomplete, and nothing is refused.** When a commit is answered `409` for capacity and sent again with `?confirm=true`, the warning is written twice.
 
 ### Fixed — the other smaller faults (AU-178, third part) (2026-12-23)
 

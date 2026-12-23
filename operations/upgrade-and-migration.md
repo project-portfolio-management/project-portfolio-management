@@ -69,7 +69,8 @@
    - migration `20261223000135` builds two indexes on the audit trail, and writes wait while it does: read
      [Two indexes on the audit trail](#two-indexes-on-the-audit-trail-au-135) if yours has millions of rows;
    - migration `20261223000145` builds three indexes on `plans`. Reads go on; every write to a plan waits until they are
-     built (a `SHARE` lock). It took 0.13 seconds for 50,000 plans of 1.4 kB on a laptop;
+     built (a `SHARE` lock). It took 0.13 seconds for 50,000 plans of 1.4 kB on a laptop. A write of a plan then costs more: for 20,000 plans of about 1 kB, 212 ms
+     and not 149 to insert them, 159 to 179 ms and not 63 to 109 to update them all;
    - **`PROJECT_PORTFOLIO_MANAGEMENT_SCHEDULED_RETENTION_APPLY=on` now deletes.** Until now `on` was read as off, so the scheduled
      `retention_purge` job only counted. It now removes records past their period, as it did for `true`, `yes` and `1`. This
      concerns you if `SCHEDULED_JOBS` names `retention_purge` and `SCHEDULER_MINUTES` is set. **Before the new version starts:**

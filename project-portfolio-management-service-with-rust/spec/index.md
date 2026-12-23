@@ -2376,6 +2376,9 @@ gets `404` before the register is looked at. To a commit or a resolve the answer
 is "the register of the programme is incomplete" for every caller. With the setting off the booking goes ahead and the warning is audited,
 once for each step.
 
+**Not checked:** a plan that has a firm booking already can be moved under a programme whose register is incomplete, and nothing is refused or audited for it. A plan gets
+another parent in several ways (an edit, an import, a merge, a template), and a register can also become incomplete after the booking.
+
 ## Smaller rules (AU-178, 2026-12-23)
 
 - **Amounts in several other currencies have no sum.** `GET /api/plans/{pid}/financials/forecast` lists the actual cost in each currency but

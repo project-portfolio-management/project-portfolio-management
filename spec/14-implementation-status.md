@@ -218,7 +218,6 @@ Each row is a rule the code does not keep today. The specification stands; the c
 
 | Rule | What happens today | Item |
 |---|---|---|
-| Work on an assignee's own calendar is placed on their days | Several bounds count plan days, giving false negative float | AU-127 |
 | A list says when it is cut | Several views apply a limit before their filter, in silence | AU-132 |
 | A notification is delivered once | Slow targets can outlast the lease, and it is sent again | AU-133 |
 | Nothing in an import is dropped in silence | Elapsed durations and long exceptions are | AU-151 |

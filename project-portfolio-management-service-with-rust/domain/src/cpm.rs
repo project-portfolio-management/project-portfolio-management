@@ -23,8 +23,14 @@
 //! never given a float of zero. An edge touching one is *ignored* and listed.
 //! A cycle is an error, not a hang.
 //!
-//! Constraints (`mso`, `fnlt` …) are SC-2; they extend this engine and are not
-//! here yet, so float here is never negative.
+//! **Whose days.** Work on an assignee's own calendar takes that many of *their*
+//! days, so a limit on its start and one on its finish are kept apart and each is
+//! placed from its own end; a count of the plan's days never stands for the days
+//! between the two (AU-127, service spec "Schedule dates"). Lag and float are in
+//! the plan's business days.
+//!
+//! Constraints (`mso`, `fnlt` …, SC-2) and a deadline can make float negative:
+//! that says how far short the work falls, never a rounding between calendars.
 
 use std::collections::{BTreeSet, HashMap};
 
@@ -439,6 +445,151 @@ fn topo(
     }
 }
 
+/// A limit on one end of a piece of work, as a plan position (a finish is one past the last day).
+#[derive(Clone, Copy)]
+enum Limit {
+    /// On the first day.
+    Start(i64),
+    /// On the last day.
+    Finish(i64),
+}
+
+impl Limit {
+    /// The earliest `e` allows its successor, from the predecessor's (start, finish).
+    fn on_successor(e: &Edge, (start, finish): (i64, i64)) -> Self {
+        match e.kind {
+            Kind::Fs => Self::Start(finish + e.lag),
+            Kind::Ss => Self::Start(start + e.lag),
+            Kind::Ff => Self::Finish(finish + e.lag),
+            Kind::Sf => Self::Finish(start + e.lag),
+        }
+    }
+
+    /// The latest `e` allows its predecessor, from the successor's (start, finish).
+    fn on_predecessor(e: &Edge, (start, finish): (i64, i64)) -> Self {
+        match e.kind {
+            Kind::Fs => Self::Finish(start - e.lag),
+            Kind::Ss => Self::Start(start - e.lag),
+            Kind::Ff => Self::Finish(finish - e.lag),
+            Kind::Sf => Self::Start(finish - e.lag),
+        }
+    }
+}
+
+/// The tightest limit on each end. The two are kept apart because the days between them depend on whose calendar the
+/// work runs on (AU-127).
+#[derive(Clone, Copy)]
+struct Bounds {
+    start: Option<i64>,
+    finish: Option<i64>,
+}
+
+impl Bounds {
+    /// Take in a lower limit.
+    fn raise(&mut self, limit: Limit) {
+        match limit {
+            Limit::Start(b) => self.start = Some(self.start.map_or(b, |a| a.max(b))),
+            Limit::Finish(b) => self.finish = Some(self.finish.map_or(b, |a| a.max(b))),
+        }
+    }
+
+    /// Take in an upper limit.
+    fn cut(&mut self, limit: Limit) {
+        match limit {
+            Limit::Start(b) => self.start = Some(self.start.map_or(b, |a| a.min(b))),
+            Limit::Finish(b) => self.finish = Some(self.finish.map_or(b, |a| a.min(b))),
+        }
+    }
+}
+
+/// Where a piece of work can go: `days` business days in a row of the calendar it runs on. Every answer is a
+/// (start, finish) in plan positions, the finish exclusive. A milestone, which takes no day, goes by the plan's calendar.
+#[derive(Clone, Copy)]
+struct Placement<'a> {
+    plan: &'a WorkCalendar,
+    own: Option<&'a WorkCalendar>,
+    days: i64,
+}
+
+impl Placement<'_> {
+    /// The plan positions of days `first` to `last` of `own`. `date_of` never answers before the epoch, so
+    /// `index_of` always does.
+    fn span(&self, own: &WorkCalendar, first: i64, last: i64) -> (i64, i64) {
+        let at = |i: i64| self.plan.index_of(own.date_of(i)).unwrap_or_default();
+        (at(first), at(last) + 1)
+    }
+
+    /// The earliest that starts at `start` or later.
+    fn starting(&self, start: i64) -> (i64, i64) {
+        match self.own {
+            Some(own) if self.days > 0 && start >= 0 => {
+                let first = own.index_of(self.plan.date_of(start)).unwrap_or_default();
+                self.span(own, first, first + self.days - 1)
+            }
+            _ => (start, start + self.days),
+        }
+    }
+
+    /// The earliest that finishes at `finish` or later.
+    fn finishing(&self, finish: i64) -> (i64, i64) {
+        match self.own {
+            Some(own) if self.days > 0 && finish > 0 => {
+                let last = own
+                    .index_of(self.plan.date_of(finish - 1))
+                    .unwrap_or_default();
+                let first = (last - (self.days - 1)).max(0);
+                self.span(own, first, first + self.days - 1)
+            }
+            _ => (finish - self.days, finish),
+        }
+    }
+
+    /// The last day of `own` on or before the plan's day `position`, if there is one.
+    fn last_by(&self, own: &WorkCalendar, position: i64) -> Option<i64> {
+        let next = self.plan.date_of(position).succ_opt()?;
+        own.index_of(next).map(|i| i - 1).filter(|i| *i >= 0)
+    }
+
+    /// The latest that starts at `start` or earlier; on the plan's calendar where none of the work's own days is.
+    fn starting_by(&self, start: i64) -> (i64, i64) {
+        match self.own {
+            Some(own) if self.days > 0 && start >= 0 => self
+                .last_by(own, start)
+                .map_or((start, start + self.days), |first| {
+                    self.span(own, first, first + self.days - 1)
+                }),
+            _ => (start, start + self.days),
+        }
+    }
+
+    /// The latest that finishes at `finish` or earlier; on the plan's calendar where none of the work's own days is.
+    fn finishing_by(&self, finish: i64) -> (i64, i64) {
+        match self.own {
+            Some(own) if self.days > 0 && finish > 0 => self
+                .last_by(own, finish - 1)
+                .map_or((finish - self.days, finish), |last| {
+                    self.span(own, (last - (self.days - 1)).max(0), last)
+                }),
+            _ => (finish - self.days, finish),
+        }
+    }
+
+    /// The earliest that keeps both lower limits, and starts no earlier than the calendar does; `None` without one.
+    fn earliest(&self, lower: Bounds) -> Option<(i64, i64)> {
+        let from_start = lower.start.map(|b| self.starting(b));
+        let from_finish = lower.finish.map(|b| self.finishing(b));
+        let at = from_start.max(from_finish)?;
+        Some(if at.0 < 0 { self.starting(0) } else { at })
+    }
+
+    /// The latest that keeps both upper limits; `None` without one.
+    fn latest(&self, upper: Bounds) -> Option<(i64, i64)> {
+        let from_start = upper.start.map(|b| self.starting_by(b));
+        let from_finish = upper.finish.map(|b| self.finishing_by(b));
+        from_start.into_iter().chain(from_finish).min()
+    }
+}
+
 /// Run the analysis with no per-node calendars.
 ///
 /// # Errors
@@ -499,47 +650,11 @@ pub fn analyze_with(
 
     // The business-day index of a constraint date, or `None` out of range.
     let w = |d: Date| calendar.index_of(d);
-    // The calendar a node's work runs on, when it has its own.
-    let own = |i: usize| -> Option<&WorkCalendar> {
-        nodes[i].own_calendar.and_then(|k| own_calendars.get(k))
-    };
-    // Place `d` business days of node `i` starting no earlier than plan index
-    // `start`; returns (start, finish) plan indices (finish exclusive).
-    let place_forward = |i: usize, start: i64, d: i64| -> (i64, i64) {
-        match own(i) {
-            Some(e) if d > 0 => {
-                let first = e.index_of(calendar.date_of(start)).unwrap_or(0);
-                let s_date = e.date_of(first);
-                let end_date = e.date_of(first + d - 1);
-                (
-                    calendar.index_of(s_date).unwrap_or(start),
-                    // `date_of` never answers before the epoch, so `index_of` always does.
-                    calendar.index_of(end_date).unwrap_or_default() + 1,
-                )
-            }
-            _ => (start, start + d),
-        }
-    };
-    // The latest placement of `d` business days finishing no later than plan
-    // index `finish` (exclusive); returns (start, finish).
-    let place_backward = |i: usize, finish: i64, d: i64| -> (i64, i64) {
-        match own(i) {
-            Some(e) if d > 0 && finish > 0 => {
-                let x = calendar.date_of(finish - 1);
-                let last = x.succ_opt().and_then(|next| e.index_of(next)).unwrap_or(0) - 1;
-                if last < 0 {
-                    return (finish - d, finish);
-                }
-                let end_date = e.date_of(last);
-                let s_date = e.date_of((last - (d - 1)).max(0));
-                (
-                    // As in `place_forward`: `date_of` never answers before the epoch.
-                    calendar.index_of(s_date).unwrap_or_default(),
-                    calendar.index_of(end_date).map_or(finish, |v| v + 1),
-                )
-            }
-            _ => (finish - d, finish),
-        }
+    // How node `i`'s work is placed: on its own calendar, when it has one.
+    let place = |i: usize| Placement {
+        plan: calendar,
+        own: nodes[i].own_calendar.and_then(|k| own_calendars.get(k)),
+        days: dur[i].unwrap_or(0),
     };
     // Target finish index for a date (exclusive end), for a node of duration d.
     let finish_at =
@@ -570,78 +685,52 @@ pub fn analyze_with(
             unscheduled.insert(i, "date_out_of_range");
             continue;
         }
-        let mut lower: Option<i64> = planned_idx[i];
+        let mut lower = Bounds {
+            start: planned_idx[i],
+            finish: None,
+        };
         for e in &incoming[i] {
             let p = known[&e.pred];
-            let (Some(pes), Some(pef)) = (es[p], ef[p]) else {
-                continue;
-            };
-            let bound = match e.kind {
-                Kind::Fs => pef + e.lag,
-                Kind::Ss => pes + e.lag,
-                Kind::Ff => pef + e.lag - d,
-                Kind::Sf => pes + e.lag - d,
-            };
-            lower = Some(lower.map_or(bound, |l| l.max(bound)));
+            if let (Some(pes), Some(pef)) = (es[p], ef[p]) {
+                lower.raise(Limit::on_successor(e, (pes, pef)));
+            }
         }
-        let mut pinned: Option<i64> = None;
-        // Whether the pin was placed backwards from its finish (must-finish-on).
-        let mut backward = false;
+        // A pin: the start it asks for, and where the work lands.
+        let mut pinned: Option<(i64, (i64, i64))> = None;
         if let Some(c) = nodes[i].constraint {
-            let target_start = |date: Date| w(date);
             match c.kind {
-                ConstraintKind::Snet => {
-                    let b = target_start(c.date).unwrap_or(0);
-                    lower = Some(lower.map_or(b, |l| l.max(b)));
-                }
+                ConstraintKind::Snet => lower.raise(Limit::Start(w(c.date).unwrap_or(0))),
                 ConstraintKind::Fnet => {
-                    let b = finish_at(c.date, d).unwrap_or(0) - d;
-                    lower = Some(lower.map_or(b, |l| l.max(b)));
+                    lower.raise(Limit::Finish(finish_at(c.date, d).unwrap_or(0)));
                 }
-                ConstraintKind::Mso => pinned = target_start(c.date),
+                ConstraintKind::Mso => {
+                    pinned = w(c.date).map(|start| (start, place(i).starting(start)));
+                }
                 // Scheduled backwards on the calendar the work runs on (AU-8); finishing anywhere but on the
                 // pinned day means the pin cannot hold.
                 ConstraintKind::Mfo => {
-                    pinned = finish_by(c.date, d).map(|f| {
-                        let (start, finish) = place_backward(i, f, d);
-                        conflict[i] = finish != f;
-                        backward = true;
-                        start
+                    pinned = finish_by(c.date, d).map(|pin| {
+                        let (start, _) = place(i).finishing_by(pin);
+                        let at = place(i).starting(start.max(0));
+                        conflict[i] = at.1 != pin;
+                        (start, at)
                     });
                 }
                 ConstraintKind::Snlt | ConstraintKind::Fnlt => {}
             }
         }
-        let start = if let Some(p) = pinned {
-            // A backward pin's span may be longer than `d` plan days, so what it must follow is checked against
-            // where it lands, below, not against `lower` (which assumes `d` days in a row).
-            if !backward && lower.is_some_and(|l| l > p) {
-                conflict[i] = true;
-            }
-            p
+        let (s, f) = if let Some((start, at)) = pinned {
+            // Judged by where the work ends, on the days it runs, not by a count of the plan's.
+            conflict[i] |=
+                lower.start.is_some_and(|l| start < l) || lower.finish.is_some_and(|l| at.1 < l);
+            at
         } else {
-            let Some(start) = lower else {
+            let Some(at) = place(i).earliest(lower) else {
                 unscheduled.insert(i, "no_anchor");
                 continue;
             };
-            start
+            at
         };
-        let (s, f) = place_forward(i, start.max(0), d);
-        if backward {
-            let broken = incoming[i].iter().any(|e| {
-                let before = known[&e.pred];
-                let (Some(pes), Some(pef)) = (es[before], ef[before]) else {
-                    return false;
-                };
-                match e.kind {
-                    Kind::Fs => s < pef + e.lag,
-                    Kind::Ss => s < pes + e.lag,
-                    Kind::Ff => f < pef + e.lag,
-                    Kind::Sf => f < pes + e.lag,
-                }
-            });
-            conflict[i] |= broken || planned_idx[i].is_some_and(|anchor| anchor > s);
-        }
         es[i] = Some(s);
         ef[i] = Some(f);
     }
@@ -683,51 +772,40 @@ pub fn analyze_with(
         let (Some(d), true) = (dur[i], scheduled(i)) else {
             continue;
         };
-        let mut upper = project_finish;
+        let mut upper = Bounds {
+            start: None,
+            finish: Some(project_finish),
+        };
         for e in &outgoing[i] {
             let s = known[&e.succ];
-            let (Some(sls), Some(slf)) = (ls[s], lf[s]) else {
-                continue;
-            };
-            let bound = match e.kind {
-                Kind::Fs => sls - e.lag,
-                Kind::Ss => sls - e.lag + d,
-                Kind::Ff => slf - e.lag,
-                Kind::Sf => slf - e.lag + d,
-            };
-            upper = upper.min(bound);
+            if let (Some(sls), Some(slf)) = (ls[s], lf[s]) {
+                upper.cut(Limit::on_predecessor(e, (sls, slf)));
+            }
         }
         // Constraints and the deadline bound the LATE dates only.
         if let Some(c) = nodes[i].constraint {
             let b = match c.kind {
-                ConstraintKind::Snlt => start_by(c.date).map(|x| x + d),
-                // A start pinned on a day nobody works is placed on the next one, and bounded the same.
-                ConstraintKind::Mso => w(c.date).map(|x| x + d),
-                ConstraintKind::Fnlt | ConstraintKind::Mfo => finish_by(c.date, d),
+                ConstraintKind::Snlt => start_by(c.date).map(Limit::Start),
+                // Where the pin put it: a start pinned on a day nobody works is placed on the next one.
+                ConstraintKind::Mso => es[i].map(Limit::Start),
+                ConstraintKind::Fnlt | ConstraintKind::Mfo => {
+                    finish_by(c.date, d).map(Limit::Finish)
+                }
                 ConstraintKind::Snet | ConstraintKind::Fnet => None,
             };
             if let Some(b) = b {
-                upper = upper.min(b);
+                upper.cut(b);
             }
         }
         if let Some(x) = nodes[i].deadline.and_then(|x| finish_by(x, d)) {
-            upper = upper.min(x);
+            upper.cut(Limit::Finish(x));
         }
-        let (start, finish) = place_backward(i, upper, d);
-        lf[i] = Some(finish);
-        ls[i] = Some(start);
+        if let Some((start, finish)) = place(i).latest(upper) {
+            lf[i] = Some(finish);
+            ls[i] = Some(start);
+        }
     }
 
-    // Free float per node, and each edge's slack.
-    let edge_slack = |e: &Edge, p: usize, s: usize| -> Option<i64> {
-        let (pes, pef, ses, sef) = (es[p]?, ef[p]?, es[s]?, ef[s]?);
-        Some(match e.kind {
-            Kind::Fs => ses - (pef + e.lag),
-            Kind::Ss => ses - (pes + e.lag),
-            Kind::Ff => sef - (pef + e.lag),
-            Kind::Sf => sef - (pes + e.lag),
-        })
-    };
     let mut results: Vec<NodeResult> = Vec::new();
     let mut result_of: HashMap<usize, usize> = HashMap::new();
     for (i, node) in nodes.iter().enumerate() {
@@ -737,16 +815,20 @@ pub fn analyze_with(
             continue;
         };
         let total_float = s1 - s0;
-        // Free float: slack before any successor is delayed — and never more than
-        // the slack before the project finish moves (a lead on a start-to-start
+        // Free float: how far the start can slip before any successor is delayed — and never more than
+        // the slip before the project finish moves (a lead on a start-to-start
         // edge can otherwise make a successor look further away than the end).
-        let mut free = project_finish - f0;
+        let mut undelayed = Bounds {
+            start: None,
+            finish: Some(project_finish),
+        };
         for e in &outgoing[i] {
             let s = known[&e.succ];
-            if let Some(sl) = edge_slack(e, i, s) {
-                free = free.min(sl);
+            if let (Some(ses), Some(sef)) = (es[s], ef[s]) {
+                undelayed.cut(Limit::on_predecessor(e, (ses, sef)));
             }
         }
+        let free = place(i).latest(undelayed).map_or(0, |at| at.0 - s0);
         let last = |idx: i64| {
             if d > 0 {
                 calendar.date_of(idx - 1)
@@ -775,11 +857,19 @@ pub fn analyze_with(
         });
     }
 
-    // Critical chains along driving (zero-slack) edges between critical nodes.
+    // Critical chains along driving edges between critical nodes: the link alone puts the successor where it is,
+    // on the days its work runs, so an assignee's days off between the two do not break the chain.
     let critical = |i: usize| result_of.get(&i).is_some_and(|r| results[*r].critical);
     let driving = |e: &Edge| -> bool {
         let (p, s) = (known[&e.pred], known[&e.succ]);
-        critical(p) && critical(s) && edge_slack(e, p, s) == Some(0)
+        if !critical(p) || !critical(s) {
+            return false;
+        }
+        let forced = es[p].zip(ef[p]).map(|at| match Limit::on_successor(e, at) {
+            Limit::Start(start) => place(s).starting(start).0,
+            Limit::Finish(finish) => place(s).finishing(finish).0,
+        });
+        forced.is_some() && forced == es[s]
     };
     let mut chains: Vec<Vec<Uuid>> = Vec::new();
     let mut truncated = false;
@@ -2185,6 +2275,271 @@ mod tests {
                 "{bad}"
             );
             assert_eq!(constraint_problems(None, None, Some(bad)).len(), 1, "{bad}");
+        }
+    }
+
+    /// Monday to Wednesday, on a Monday to Friday plan.
+    fn mon_to_wed() -> [WorkCalendar; 1] {
+        [WorkCalendar::new([true, true, true, false, false, false, false], []).unwrap()]
+    }
+
+    /// The dates and float of node 1: early start and finish, late start and finish, total float.
+    fn dates(r: &CpmResult) -> (Date, Date, Date, Date, i64) {
+        let n = get(r, 1);
+        (
+            n.early_start,
+            n.early_finish,
+            n.late_start,
+            n.late_finish,
+            n.total_float,
+        )
+    }
+
+    /// AU-127: a start pin holds the late dates on the days the assignee works, so it has no float, not a false -3.
+    #[test]
+    fn a_must_start_on_pin_on_an_own_calendar_has_no_float() {
+        let pinned = |on: Date, days: i64| {
+            let n = constrained(node(1, days), ConstraintKind::Mso, on);
+            dates(&own(n, &mon_to_wed(), &[], &[]))
+        };
+        let (mon, next) = (MON(), d(2026, 10, 12));
+        assert_eq!(pinned(mon, 4), (mon, next, mon, next, 0));
+        // Pinned to a Thursday they never work: their next day, early and late alike, as a plan's day off rounds.
+        assert_eq!(pinned(d(2026, 10, 8), 1), (next, next, next, next, 0));
+    }
+
+    /// AU-127: finish no earlier than Friday the 30th means the first day they work on or after it, not a week later.
+    #[test]
+    fn a_finish_no_earlier_than_on_an_own_calendar_is_their_first_day_on_or_after_it() {
+        let n = |on: Date| constrained(anchored(1, 10, MON()), ConstraintKind::Fnet, on);
+        let r = own(n(d(2026, 10, 30)), &mon_to_wed(), &[], &[]);
+        assert_eq!(
+            (get(&r, 1).early_start, get(&r, 1).early_finish),
+            (d(2026, 10, 12), d(2026, 11, 2))
+        );
+        // A date the work passes anyway moves nothing.
+        let r = own(n(d(2026, 10, 9)), &mon_to_wed(), &[], &[]);
+        assert_eq!(get(&r, 1).early_start, MON());
+    }
+
+    /// AU-127: start no later than Friday the 16th means by Wednesday the 14th, the last day before it they work.
+    #[test]
+    fn a_start_no_later_than_on_an_own_calendar_is_their_last_day_on_or_before_it() {
+        let n = constrained(anchored(1, 8, MON()), ConstraintKind::Snlt, d(2026, 10, 16));
+        let r = own(n, &mon_to_wed(), &[], &[anchored(2, 30, MON())]);
+        let (wed, end) = (d(2026, 10, 14), d(2026, 11, 2));
+        assert_eq!(dates(&r), (MON(), d(2026, 10, 20), wed, end, 7));
+    }
+
+    /// AU-127: the links that bound a predecessor's start leave its work on the days the assignee works.
+    #[test]
+    fn links_from_an_own_calendar_predecessors_start_give_no_false_negative_float() {
+        // Eight of their days from Monday the 5th end on Tuesday the 20th; the 20-day task may not start later.
+        let late = |kind: Kind, lag: i64| {
+            let r = own(
+                anchored(1, 8, MON()),
+                &mon_to_wed(),
+                &[edge(1, 1, 2, kind, lag)],
+                &[anchored(2, 20, MON())],
+            );
+            dates(&r)
+        };
+        let tue = d(2026, 10, 20);
+        assert_eq!(late(Kind::Ss, 0), (MON(), tue, MON(), tue, 0));
+        // Start-to-finish: the successor ends 20 days on, so with 18 of lag the start may be two days later.
+        let wed = d(2026, 10, 7);
+        assert_eq!(late(Kind::Sf, 18), (MON(), tue, wed, d(2026, 10, 26), 2));
+    }
+
+    /// AU-127: a link that bounds a successor's finish places its last day, on the days the assignee works.
+    #[test]
+    fn links_into_an_own_calendar_successors_finish_place_its_last_day() {
+        let early = |kind: Kind, lag: i64| {
+            let r = own(
+                node(1, 5),
+                &mon_to_wed(),
+                &[edge(1, 2, 1, kind, lag)],
+                &[anchored(2, 9, MON())],
+            );
+            (get(&r, 1).early_start, get(&r, 1).early_finish)
+        };
+        // The predecessor ends on Thursday the 15th: they end on Monday the 19th, five of their days from the 7th.
+        let (wed, end) = (d(2026, 10, 7), d(2026, 10, 19));
+        assert_eq!(early(Kind::Ff, 0), (wed, end));
+        // It starts on Monday the 5th, and nine days on is the end of the same Thursday.
+        assert_eq!(early(Kind::Sf, 9), (wed, end));
+    }
+
+    /// A pin is judged by where the work ends, on the assignee's days, not by a count of the plan's.
+    #[test]
+    fn a_must_start_on_pin_conflicts_with_a_finish_link_only_when_the_finish_breaks_it() {
+        // Four of their days from Monday the 5th end on Monday the 12th.
+        let conflict = |ends: Date| {
+            let n = constrained(node(1, 4), ConstraintKind::Mso, MON());
+            let r = own(
+                n,
+                &mon_to_wed(),
+                &[edge(1, 2, 1, Kind::Ff, 0)],
+                &[anchored(2, 1, ends)],
+            );
+            get(&r, 1).hard_conflict
+        };
+        assert!(!conflict(d(2026, 10, 12)));
+        assert!(conflict(d(2026, 10, 13)));
+    }
+
+    /// Free float is a slip of the start, as total float is, so it is never the larger.
+    #[test]
+    fn free_float_counts_only_days_the_assignee_could_move_to() {
+        // They end on Wednesday; the plan ends on Friday. They cannot use the Thursday or the Friday.
+        let r = own(
+            anchored(1, 3, MON()),
+            &mon_to_wed(),
+            &[],
+            &[anchored(2, 5, MON())],
+        );
+        let n = get(&r, 1);
+        assert_eq!((n.total_float, n.free_float), (0, 0));
+    }
+
+    /// Two tasks of one part-time person, one after the other: the days off between them do not break the chain.
+    #[test]
+    fn a_critical_chain_runs_across_the_assignees_days_off() {
+        let second = Node {
+            own_calendar: Some(0),
+            ..node(2, 3)
+        };
+        let r = own(
+            anchored(1, 3, MON()),
+            &mon_to_wed(),
+            &[edge(1, 1, 2, Kind::Fs, 0)],
+            &[second],
+        );
+        assert_eq!(r.chains, vec![vec![id(1), id(2)]]);
+    }
+
+    /// Every early and late date against a day-by-day search, which counts no days: it lists the days worked.
+    #[test]
+    #[expect(
+        clippy::cast_possible_wrap,
+        clippy::cast_possible_truncation,
+        clippy::too_many_lines
+    )]
+    fn every_placement_agrees_with_a_day_by_day_search() {
+        let mut seed = 0x9E37_79B9_7F4A_7C15_u64;
+        let mut next = move |m: u64| {
+            seed ^= seed << 13;
+            seed ^= seed >> 7;
+            seed ^= seed << 17;
+            seed % m
+        };
+        let plan = WorkCalendar::mon_fri();
+        let cal = [
+            mon_to_wed()[0].clone(),
+            WorkCalendar::new(
+                [false, true, false, true, true, false, false],
+                [d(2026, 10, 20)],
+            )
+            .unwrap(),
+        ];
+        // Whether each calendar works on each plan day from the first Monday, whose position is `base`.
+        let base = plan.index_of(MON()).unwrap();
+        let table = cal.clone().map(|c| {
+            (0..600)
+                .map(|i| c.is_working(plan.date_of(base + i)))
+                .collect::<Vec<bool>>()
+        });
+        // The end (exclusive) of `days` worked from plan day `start`, or None if no work can start that day.
+        let end = |own: Option<usize>, start: i64, days: i64| -> Option<i64> {
+            let works = |i: i64| own.is_none_or(|k| table[k][usize::try_from(i - base).unwrap()]);
+            if days == 0 {
+                return Some(start);
+            }
+            works(start).then(|| {
+                let worked = (start..).filter(|i| works(*i));
+                worked.take(usize::try_from(days).unwrap()).last().unwrap() + 1
+            })
+        };
+        for _ in 0..300 {
+            let count = 2 + u128::from(next(6));
+            let nodes: Vec<Node> = (1..=count)
+                .map(|i| Node {
+                    own_calendar: [None, Some(0), Some(1)][next(3) as usize],
+                    ..anchored(i, next(7) as i64, MON().plus_days(next(12) as i64).unwrap())
+                })
+                .collect();
+            let mut edges = Vec::new();
+            for s in 2..=count {
+                for p in 1..s {
+                    if next(3) == 0 {
+                        let kind = [Kind::Fs, Kind::Ss, Kind::Ff, Kind::Sf][next(4) as usize];
+                        edges.push(edge(edges.len() as u128, p, s, kind, next(8) as i64 - 2));
+                    }
+                }
+            }
+            let r = analyze_with(&nodes, &edges, &plan, &cal, Options::default()).unwrap();
+            let finish = r.finish_index().unwrap();
+            // Late positions, from the float and the search.
+            let days = |n: &NodeResult| {
+                let node = nodes.iter().find(|x| x.pid == n.pid).unwrap();
+                (node.own_calendar, node.duration.unwrap())
+            };
+            let late = |n: &NodeResult| {
+                let (cal, days) = days(n);
+                let start = n.es_index + n.total_float;
+                (start, end(cal, start, days).unwrap())
+            };
+            for n in &r.nodes {
+                let (cal, days) = days(n);
+                let node = nodes.iter().find(|x| x.pid == n.pid).unwrap();
+                let of = |p: Uuid| r.nodes.iter().find(|x| x.pid == p).unwrap();
+                let early_ok = |s: i64, f: i64| {
+                    s >= plan.index_of(node.planned_start.unwrap()).unwrap()
+                        && edges.iter().filter(|e| e.succ == n.pid).all(|e| {
+                            let p = of(e.pred);
+                            match e.kind {
+                                Kind::Fs => s >= p.ef_index + e.lag,
+                                Kind::Ss => s >= p.es_index + e.lag,
+                                Kind::Ff => f >= p.ef_index + e.lag,
+                                Kind::Sf => f >= p.es_index + e.lag,
+                            }
+                        })
+                };
+                let first = (base..)
+                    .find_map(|s| {
+                        end(cal, s, days)
+                            .filter(|f| early_ok(s, *f))
+                            .map(|f| (s, f))
+                    })
+                    .unwrap();
+                assert_eq!(
+                    (n.es_index, n.ef_index),
+                    first,
+                    "early {n:?}\n{nodes:?}\n{edges:?}"
+                );
+                let last = |ok: &dyn Fn(i64, i64) -> bool| {
+                    (base..=finish)
+                        .rev()
+                        .find(|s| end(cal, *s, days).is_some_and(|f| f <= finish && ok(*s, f)))
+                        .unwrap()
+                };
+                let bound = |to: &dyn Fn(&NodeResult) -> (i64, i64), s: i64, f: i64| {
+                    edges.iter().filter(|e| e.pred == n.pid).all(|e| {
+                        let (ss, sf) = to(of(e.succ));
+                        match e.kind {
+                            Kind::Fs => f + e.lag <= ss,
+                            Kind::Ss => s + e.lag <= ss,
+                            Kind::Ff => f + e.lag <= sf,
+                            Kind::Sf => s + e.lag <= sf,
+                        }
+                    })
+                };
+                let latest = last(&|s, f| bound(&late, s, f));
+                assert_eq!(late(n).0, latest, "late {n:?}\n{nodes:?}\n{edges:?}");
+                let free = last(&|s, f| bound(&|x| (x.es_index, x.ef_index), s, f));
+                assert_eq!(n.free_float, free - n.es_index, "free {n:?}");
+                assert!(0 <= n.free_float && n.free_float <= n.total_float, "{n:?}");
+            }
         }
     }
 }

@@ -9,6 +9,15 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Fixed — the critical path keeps to the days the assignee works (AU-127) (2026-12-23)
+
+- **Floats, dates and critical flags change** for tasks whose assignee has a calendar of their own (part-time, holidays, absences) and for the tasks linked to
+  them; so do schedule health, leveling, the risk simulation and buffers, which read them. With one calendar nothing changes.
+- Every limit on a start or a finish (all six constraints, the deadline, all four links, both passes) is placed on the assignee's days. Must-start-on no
+  longer shows false negative float; finish-no-earlier-than and links into a finish no longer place work too late.
+- Free float is now a slip of the start, as total float is. A chain of critical tasks runs across the assignee's days off.
+- A baseline taken before shows the new dates as a change. Not verified: the time a simulation takes on a large plan with many own calendars.
+
 ### Fixed — the rate limits are checked under their real names (AU-186) (2026-12-23)
 
 - `RATE_LIMIT_…` in place of names nothing reads; a test holds the list to `rate_limit.rs`. **Changed:** a value out of range now stops the start; it was

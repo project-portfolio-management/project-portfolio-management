@@ -2198,6 +2198,26 @@ end there (a day the assignee does not work, or a predecessor or earlier start t
 `hard_conflict`; the pin still places it, ending on the date, or on the assignee's last working day before it. A
 finish-to-finish or start-to-finish link is judged by where the work ends, not where it starts. A
 must-start-on date rounds forward, as a start does. Late dates of work on an assignee's own calendar are placed backwards
-on that calendar too; where no day of theirs ends by the bound (it falls before their first working day, or is the
+on that calendar too, and so is every other bound (AU-127, below); where no day of theirs ends by the bound (it falls before their first working day, or is the
 calendar's first day, 1970-01-05), the work is placed on the plan's calendar instead, ending on the bound, and its float shows how far short it falls (2026-12-12;
 `cpm::tests::a_deadline_before_the_own_calendars_first_day_falls_back_to_the_plan_calendar`).
+
+**Whose days (AU-127, 2026-12-23).** Work on an assignee's own calendar takes that many of **their** days, so the days
+between its start and its finish are never counted in the plan's. A limit on the start and a limit on the finish are kept
+apart, each is placed from its own end on the calendar the work runs on, and the tighter placement stands:
+
+| Limit | Holds | Placed |
+| --- | --- | --- |
+| Start date, start-no-earlier-than, finish-to-start and start-to-start into the task | its first day, from below | their first day on or after it, then forwards |
+| Finish-no-earlier-than, finish-to-finish and start-to-finish into the task | its last day, from below | ending on their first day on or after it, then backwards |
+| Start-no-later-than, start-to-start and start-to-finish out of the task | its first day, from above | their last day on or before it, then forwards |
+| Finish-no-later-than, must-finish-on, deadline, the project's finish, finish-to-start and finish-to-finish out of the task | its last day, from above | ending on their last day on or before it, then backwards |
+| Must-start-on | its first day, both ways | their first day on or after it, early and late alike |
+
+Each constraint keeps the meaning its name has in Microsoft Project and in PMI's scheduling terms: the no-earlier kinds move early dates, the no-later kinds
+only late ones, and the two musts pin the work over its links. So a network without a no-later or must constraint or a
+deadline has no negative float, and no free float above total float. Lag and float are counted in the plan's business
+days; both floats are how far the **start** can slip, to a day the assignee works. A must-start-on pin is a `hard_conflict` with a
+link that holds the finish only when the work, on their days, ends too early for it. A critical chain runs over a link when
+the link alone puts the successor where it is, so days off between the two tasks do not break it. Checked against a
+day-by-day search on random networks: `cpm::tests::every_placement_agrees_with_a_day_by_day_search`.

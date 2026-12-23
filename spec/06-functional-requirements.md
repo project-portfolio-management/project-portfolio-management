@@ -236,8 +236,9 @@ matcher payload (§5.6); every mutation audits (§6.6).
   firing — applied, skipped, or failed — is logged.
 - **FR-16d Set and forget.** A deadline configured once
   (`/api/scheduled-actions`) is held until due and fired **exactly
-  once**: the sweep claims each row with a conditional update, so the
-  optional in-process ticker and a manual sweep cannot double-fire.
+  once**: the sweep claims each row and acts in the transaction that marks
+  it fired, so the optional in-process ticker and a manual sweep cannot
+  double-fire, and one that fails is tried again (five attempts; FR-16e8).
   Its notification goes to the in-app inbox and, by each person's own
   choices, to their webhook, chat or email destinations (LT-6, RM-11), at most
   ten for a person; there is no push. Each such delivery is claimed just before
@@ -298,7 +299,8 @@ matcher payload (§5.6); every mutation audits (§6.6).
   (so a private plan or a plan under a handling mark is never in it) and sends it as an `exceptions_digest`
   notification, through each recipient's own sinks and preferences, to the `person:` references in
   `PROJECT_PORTFOLIO_MANAGEMENT_DIGEST_RECIPIENTS`; a recipient who already has this week's (Monday to Sunday of the
-  deployment's "today") is skipped. Not built: recipients as an administrator setting or a per-person subscription;
+  deployment's "today") is skipped. A recipient whose notification fails does not keep the others from theirs, and
+  has it from the next run. Not built: recipients as an administrator setting or a per-person subscription;
   per-recipient content (every recipient gets the same digest); a screen.
 - **FR-16e7 Status updates on a cadence (NC-4).** A plan sets how often it expects a status update
   (`PUT /api/plans/{pid}/status-cadence`, 1 to 92 days; setting it restarts the clock). A person posts an
@@ -308,7 +310,7 @@ matcher payload (§5.6); every mutation audits (§6.6).
   has been none), whether it is due or overdue and by how many days, in the deployment's time zone.
   `GET /api/status-updates/due` lists the plans the caller can read whose update is due, most overdue first.
   `POST /api/status-updates/remind`, and the scheduler ticker when it is on, tell the person who last posted (else who
-  set the cadence) once per due date, as a `status_update_due` notification. The director pack carries a
+  set the cadence) once per due date, as a `status_update_due` notification; one that fails is tried again (FR-16e8). The director pack carries a
   `status_updates` section: per included plan with a cadence, the latest update posted on or before the cut-off and
   where it stood on the cut-off's date. Not built: removing a cadence; a screen; the pack screen showing the section;
   a reminder to anyone but that one person.
@@ -321,8 +323,11 @@ matcher payload (§5.6); every mutation audits (§6.6).
   replicas run a job once. Each run is audited at its start and its end as `system:scheduler` and counted in
   `scheduled_job_runs_total{job,outcome}`. Retention is a dry run unless
   `PROJECT_PORTFOLIO_MANAGEMENT_SCHEDULED_RETENTION_APPLY` is true. Not built: a notice to the plan lead on an automatic
-  escalation (who the plan lead is is owner question §70.6); an endpoint to read the runs; a job that failed being
-  retried before its interval is up.
+  escalation (who the plan lead is is owner question §70.6); an endpoint to read the runs.
+  **Trying again (AU-138).** A job that failed runs again within its interval after 1, 5, 25 and 125 minutes, five runs
+  in all; a run that never ended counts as failed after 6 hours. A status reminder, a scheduled director pack and a
+  scheduled action follow the same waits and the same limit, one by one, and are marked done in the transaction that
+  does them; the last failure closes them and is recorded.
 - **FR-16e9 Blueprint sync (NC-12).** A plan made from a template remembers it: the template, its place in the
   template's tree, the version it was last brought up to, a baseline of the template's tasks for that plan, and which
   of its tasks came from which template task. A template is revised from a plan tree

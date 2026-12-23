@@ -26,6 +26,7 @@ use crate::models::_entities::{plan_status_cadences as cadences, status_updates 
 use crate::models::audit_logs::Model as AuditModel;
 use crate::status_evidence::{self as evidence, Claim, Counts, Source, TaskFact};
 use crate::status_updates::{self as rules, Standing};
+use crate::work_attempts;
 
 /// JSON view of one status update, with who posted it and when.
 fn update_view(u: &updates::Model) -> Value {
@@ -411,10 +412,13 @@ pub struct Reminded {
     pub sent: usize,
     /// Due plans with nobody to tell (no one posted and the cadence was set by no addressable person).
     pub unaddressed: usize,
+    /// Reminders that could not be sent this time; each is tried again, up to [`crate::work_attempts::MAX_ATTEMPTS`].
+    pub failed: usize,
 }
 
 /// Remind, once per due date, on every plan or, given `hidden`, on those the caller can read, the person who last posted (else who set the cadence) that an update is due. The
-/// reminder is claimed with a conditional update before it is sent, so two sweepers send one.
+/// reminder is claimed ([`crate::work_attempts`]) and marked sent in the transaction that writes it, so two sweepers send one, and
+/// one that fails is tried again without holding up the others (AU-138).
 ///
 /// # Errors
 ///
@@ -456,54 +460,95 @@ async fn remind_in_view(
             .or_else(|| c.set_by.clone())
             .map(|sub| format!("person:{sub}"))
             .filter(|r| crate::notification_prefs::recipient_sub(r).is_some());
-        let mut tx = crate::db::begin(ctx).await?;
-        let claimed = sqlx::query(
-            "UPDATE plan_status_cadences SET reminded_for = $1
-             WHERE id = $2 AND (reminded_for IS NULL OR reminded_for < $3)",
-        )
-        .bind(s.due_on)
-        .bind(c.id)
-        .bind(s.due_on)
-        .execute(tx.conn())
-        .await?;
-        if claimed.rows_affected() != 1 {
-            continue;
-        }
-        AuditModel::record_on(
-            tx.conn(),
-            c.plan_pid,
-            "status_update_reminded",
-            None,
-            Some(json!({ "due_on": s.due_on, "to": who })),
-        )
-        .await
-        .map_err(super::audit_failed)?;
-        tx.commit().await?;
-        let Some(who) = who else {
-            out.unaddressed += 1;
+        let item = work_attempts::Item {
+            work: work_attempts::Work::StatusReminder,
+            subject: c.plan_pid,
+            due: s.due_on,
+        };
+        let Some(attempt) = work_attempts::claim(ctx, item).await? else {
             continue;
         };
-        let message = format!(
-            "A status update is due{} for this plan (every {} days).",
-            if s.overdue {
-                format!(" and {} day(s) overdue", s.days_overdue)
-            } else {
-                String::new()
-            },
-            c.cadence_days
-        );
-        crate::models::capabilities::notify_on(
-            &mut crate::db::pool(ctx),
-            &who,
-            "plan",
-            c.plan_pid,
-            "status_update_due",
-            &message,
-        )
-        .await?;
-        out.sent += 1;
+        let result = if attempt > work_attempts::MAX_ATTEMPTS {
+            Err(work_attempts::stopped())
+        } else {
+            settle_reminder(ctx, c, &s, item, who.as_deref(), None).await
+        };
+        match result {
+            Ok(false) => {}
+            Ok(true) if who.is_some() => out.sent += 1,
+            Ok(true) => out.unaddressed += 1,
+            Err(error) => {
+                out.failed += 1;
+                tracing::warn!(plan = %c.plan_pid, attempt, %error, "a status-update reminder failed");
+                if !work_attempts::failed(ctx, item, attempt).await? {
+                    let why = error.to_string();
+                    settle_reminder(ctx, c, &s, item, who.as_deref(), Some(&why)).await?;
+                }
+            }
+        }
     }
     Ok(out)
+}
+
+/// Mark the reminder for `s`'s due date done, audit it and write the notification, in one transaction; given
+/// `given_up`, audit that it was given up on and write none. `false` when another sweeper had already marked it.
+async fn settle_reminder(
+    ctx: &AppContext,
+    c: &cadences::Model,
+    s: &Standing,
+    item: work_attempts::Item,
+    who: Option<&str>,
+    given_up: Option<&str>,
+) -> Result<bool> {
+    let mut tx = crate::db::begin(ctx).await?;
+    let marked = sqlx::query(
+        "UPDATE plan_status_cadences SET reminded_for = $1
+         WHERE id = $2 AND (reminded_for IS NULL OR reminded_for < $1)",
+    )
+    .bind(s.due_on)
+    .bind(c.id)
+    .execute(tx.conn())
+    .await?
+    .rows_affected()
+        == 1;
+    if marked {
+        if let (Some(who), None) = (who, given_up) {
+            let message = format!(
+                "A status update is due{} for this plan (every {} days).",
+                if s.overdue {
+                    format!(" and {} day(s) overdue", s.days_overdue)
+                } else {
+                    String::new()
+                },
+                c.cadence_days
+            );
+            crate::models::capabilities::notify_whole(
+                &mut tx,
+                who,
+                "plan",
+                c.plan_pid,
+                "status_update_due",
+                &message,
+            )
+            .await?;
+        }
+        let (action, detail) = match given_up {
+            None => (
+                "status_update_reminded",
+                json!({ "due_on": s.due_on, "to": who }),
+            ),
+            Some(why) => (
+                "status_update_reminder_failed",
+                json!({ "due_on": s.due_on, "to": who, "error": why }),
+            ),
+        };
+        AuditModel::record_on(tx.conn(), c.plan_pid, action, None, Some(detail))
+            .await
+            .map_err(super::audit_failed)?;
+    }
+    work_attempts::done(&mut tx, item).await?;
+    tx.commit().await?;
+    Ok(marked)
 }
 
 /// `POST /api/status-updates/remind` — on the plans the caller can read; the scheduled run covers the rest.
@@ -511,7 +556,7 @@ async fn remind_in_view(
 async fn remind(State(ctx): State<AppContext>, caller: MaybeAuthUser) -> Result<Response> {
     let scope = super::plan_access::HiddenScope::of(&ctx, &caller).await?;
     let r = remind_in_view(&ctx, Some(&scope)).await?;
-    format::json(json!({ "sent": r.sent, "unaddressed": r.unaddressed }))
+    format::json(json!({ "sent": r.sent, "unaddressed": r.unaddressed, "failed": r.failed }))
 }
 
 /// The director pack's view: for each included plan with a cadence, its latest update **as at the cut-off** and

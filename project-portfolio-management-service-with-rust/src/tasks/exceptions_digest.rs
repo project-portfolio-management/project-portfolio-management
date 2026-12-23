@@ -35,6 +35,12 @@ impl Task for ExceptionsDigest {
             "exceptions digest: {} sent, {} already sent this week, {} not addressable",
             sent.sent, sent.already, sent.unaddressable
         );
+        if sent.failed > 0 {
+            return Err(Error::string(&format!(
+                "{} could not be sent; run it again",
+                sent.failed
+            )));
+        }
         Ok(())
     }
 }

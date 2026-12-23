@@ -163,9 +163,12 @@ pub struct Sent {
     pub already: usize,
     /// Recipients skipped because their entry is not a `person:` or `worker:` reference with a user id.
     pub unaddressable: usize,
+    /// Recipients whose notification could not be written; a later run sends it.
+    pub failed: usize,
 }
 
-/// Send this week's digest to each configured recipient who has not had it.
+/// Send this week's digest to each configured recipient who has not had it. One recipient's failure does not keep the
+/// others from theirs; it is counted, and that recipient still has not had it.
 ///
 /// # Errors
 ///
@@ -203,21 +206,32 @@ pub async fn send_weekly(ctx: &AppContext, recipients: &[String]) -> Result<Sent
             out.already += 1;
             continue;
         }
-        if crate::models::capabilities::notify_on(
-            &mut crate::db::pool(ctx),
-            who,
-            "portfolio",
-            Uuid::nil(),
-            KIND,
-            &message,
-        )
-        .await?
-        .is_some()
-        {
-            out.sent += 1;
+        match tell(ctx, who, &message).await {
+            Ok(true) => out.sent += 1,
+            Ok(false) => {}
+            Err(error) => {
+                out.failed += 1;
+                tracing::warn!(%error, "a recipient's exceptions digest could not be written");
+            }
         }
     }
     Ok(out)
+}
+
+/// Write one recipient's digest and its deliveries, together or not at all. `false`: they opted out.
+async fn tell(ctx: &AppContext, who: &str, message: &str) -> Result<bool> {
+    let mut tx = crate::db::begin(ctx).await?;
+    let written = crate::models::capabilities::notify_whole(
+        &mut tx,
+        who,
+        "portfolio",
+        Uuid::nil(),
+        KIND,
+        message,
+    )
+    .await?;
+    tx.commit().await?;
+    Ok(written.is_some())
 }
 
 /// The recipients named in [`RECIPIENTS_ENV`].

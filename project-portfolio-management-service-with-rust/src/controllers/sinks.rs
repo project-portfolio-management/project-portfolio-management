@@ -41,21 +41,25 @@ fn allow_loopback() -> bool {
 }
 
 /// Enqueue a delivery of `note` to each of its recipient's enabled sinks,
-/// honouring their per-channel preferences, in a transaction or on the pool ([`crate::db::Session`]). Best-effort
-/// and **never an error**: the notification has already been written.
-pub(crate) async fn enqueue_on(db: &mut impl crate::db::Session, note: &notifications::Model) {
+/// honouring their per-channel preferences, in a transaction or on the pool ([`crate::db::Session`]).
+///
+/// # Errors
+///
+/// When a statement fails; the notification has already been written, so it is for the caller to say whether that
+/// undoes it.
+pub(crate) async fn enqueue_on(
+    db: &mut impl crate::db::Session,
+    note: &notifications::Model,
+) -> Result<()> {
     let Some(sub) = recipient_sub(&note.recipient_ref) else {
-        return;
+        return Ok(());
     };
-    let Ok(sinks) = sqlx::query_as::<_, notification_sinks::Model>(
+    let sinks: Vec<notification_sinks::Model> = sqlx::query_as(
         "SELECT * FROM notification_sinks WHERE sub = $1 AND enabled = true AND deleted_at IS NULL",
     )
     .bind(sub.as_str())
     .fetch_all(db.ex())
-    .await
-    else {
-        return;
-    };
+    .await?;
     for sink in sinks {
         let channel = rules::channel_of(&sink.kind);
         let opted_out = sqlx::query(
@@ -67,14 +71,12 @@ pub(crate) async fn enqueue_on(db: &mut impl crate::db::Session, note: &notifica
         .bind(note.kind.as_str())
         .bind(channel)
         .fetch_optional(db.ex())
-        .await
-        .ok()
-        .flatten()
+        .await?
         .is_some();
         if opted_out {
             continue;
         }
-        let _ = sqlx::query(
+        sqlx::query(
             "INSERT INTO sink_deliveries
                  (pid, sink_pid, notification_pid, status, attempts, next_attempt_at, last_error, delivered_at)
              VALUES ($1, $2, $3, 'pending', 0, $4, NULL, NULL)",
@@ -84,8 +86,9 @@ pub(crate) async fn enqueue_on(db: &mut impl crate::db::Session, note: &notifica
         .bind(note.pid)
         .bind(crate::datetime::OffsetDateTime::from(Timestamp::now()))
         .execute(db.ex())
-        .await;
+        .await?;
     }
+    Ok(())
 }
 
 /// Result of one delivery attempt.

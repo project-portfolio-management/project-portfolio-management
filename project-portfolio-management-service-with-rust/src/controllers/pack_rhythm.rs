@@ -5,8 +5,9 @@
 //!   (`access=admin` or `directorpack=issuer`), and a pack the schedule drafted needs a review first.
 //! * It drafts the month that just ended, with the cut-off at that month's last day, so what it drafts
 //!   covers its whole period. A draft made earlier (by hand, with an earlier cut-off) is marked **stale**.
-//! * The sweep is claim-based, like the report schedules: the next date moves with a conditional update
-//!   before the work, so a ticker and a cron cannot draft twice, and a missed run drafts once.
+//! * The sweep claims a due schedule ([`crate::work_attempts`]) and moves its next date in the transaction that stores the
+//!   draft, so a ticker and a cron cannot draft twice, a missed run drafts once, and a run that fails is tried
+//!   again (five attempts; AU-138).
 //! * A notice carries the period, the audience, the version and a link. It never carries the body.
 
 use super::refuse;
@@ -17,7 +18,7 @@ use serde::Deserialize;
 use uuid::Uuid;
 
 use super::director_packs::{
-    any_of_period, caller_audiences, caller_power, find, insert_draft, need,
+    NewDraft, any_of_period, body_of, caller_audiences, caller_power, find, insert_draft_on, need,
 };
 use super::unprocessable_entity as unprocessable;
 use crate::auth::MaybeAuthUser;
@@ -26,6 +27,7 @@ use crate::models::_entities::{
     director_pack_schedules as schedules, director_pack_subscriptions as subs,
     director_packs as packs,
 };
+use crate::work_attempts;
 
 /// One schedule by pid, if there is one.
 async fn find_schedule(ctx: &AppContext, pid: Uuid) -> Result<Option<schedules::Model>> {
@@ -227,13 +229,16 @@ pub struct Swept {
     pub drafted: Vec<Uuid>,
     /// Schedules that were due but had nothing to draft (the pack for that month already exists).
     pub skipped: usize,
+    /// Schedules whose draft failed; each is tried again, up to [`crate::work_attempts::MAX_ATTEMPTS`].
+    pub failed: usize,
 }
 
-/// Draft, for every due schedule, the pack for the month that just ended. **Never issues.**
+/// Draft, for every due schedule, the pack for the month that just ended. **Never issues.** A draft that fails leaves
+/// its schedule due and is tried again; after the last attempt the schedule moves to its next month and says so.
 ///
 /// # Errors
 ///
-/// When a database statement fails.
+/// When a database statement outside a draft fails.
 pub async fn run_due(ctx: &AppContext, today: Date) -> Result<Swept> {
     let due: Vec<schedules::Model> = sqlx::query_as(
         "SELECT * FROM director_pack_schedules WHERE enabled = TRUE AND next_run_date <= $1 ORDER BY id",
@@ -243,75 +248,159 @@ pub async fn run_due(ctx: &AppContext, today: Date) -> Result<Swept> {
     .await?;
     let mut out = Swept::default();
     for s in due {
-        // Claim first: only the sweep that moves the date does the work.
         // No first run and no date 28 days on (past the last date a `Date` holds): the schedule is left as it is.
         let Some(next) = first_run(s.day_of_month, today).or_else(|| today.plus_days(28)) else {
             continue;
         };
-        let claimed = sqlx::query(
-            "UPDATE director_pack_schedules SET next_run_date = $1, last_run_on = $2
-             WHERE pid = $3 AND next_run_date = $4",
-        )
-        .bind(next)
-        .bind(today)
-        .bind(s.pid)
-        .bind(s.next_run_date)
-        .execute(crate::db::pool(ctx))
-        .await?;
-        if claimed.rows_affected() == 0 {
-            continue;
-        }
-        let period = rules::previous_period(today);
-        let result = match draft_scheduled(ctx, &period, &s.audience).await {
-            Ok(Some(p)) => {
-                out.drafted.push(p);
-                format!("drafted {period}")
-            }
-            Ok(None) => {
-                out.skipped += 1;
-                format!("skipped {period}: a pack for it already exists")
-            }
-            Err(e) => format!("failed {period}: {e}"),
+        let run = Run {
+            schedule: &s,
+            today,
+            next,
+            period: rules::previous_period(today),
+            item: work_attempts::Item {
+                work: work_attempts::Work::DirectorPack,
+                subject: s.pid,
+                due: s.next_run_date,
+            },
         };
-        sqlx::query("UPDATE director_pack_schedules SET last_result = $1 WHERE pid = $2")
-            .bind(result)
-            .bind(s.pid)
-            .execute(crate::db::pool(ctx))
-            .await?;
+        let Some(attempt) = work_attempts::claim(ctx, run.item).await? else {
+            continue;
+        };
+        let result = if attempt > work_attempts::MAX_ATTEMPTS {
+            Err(work_attempts::stopped())
+        } else {
+            draft_scheduled(ctx, &run).await
+        };
+        match result {
+            Ok(Drafted::Pack(p)) => out.drafted.push(p),
+            Ok(Drafted::Exists) => out.skipped += 1,
+            Ok(Drafted::Moved) => {}
+            Err(e) => {
+                out.failed += 1;
+                let period = &run.period;
+                if work_attempts::failed(ctx, run.item, attempt).await? {
+                    sqlx::query(
+                        "UPDATE director_pack_schedules SET last_result = $1 WHERE pid = $2",
+                    )
+                    .bind(format!("failed {period}: {e}; it will be tried again"))
+                    .bind(s.pid)
+                    .execute(crate::db::pool(ctx))
+                    .await?;
+                } else {
+                    give_up(ctx, &run, &e.to_string()).await?;
+                }
+            }
+        }
     }
     Ok(out)
 }
 
-/// Draft the pack for a period and audience unless one already exists (returns None then). The cut-off is the last second of the period so the draft covers it all; the origin is marked scheduled so it needs a review before issue.
-async fn draft_scheduled(ctx: &AppContext, period: &str, audience: &str) -> Result<Option<Uuid>> {
-    let exists = any_of_period(ctx, period, audience).await?.is_some();
-    if exists {
-        return Ok(None);
+/// One due schedule and what its run would write.
+struct Run<'a> {
+    /// The schedule as read.
+    schedule: &'a schedules::Model,
+    /// The day of the sweep.
+    today: Date,
+    /// The schedule's next date once this run is done.
+    next: Date,
+    /// The period to draft.
+    period: String,
+    /// The work claimed.
+    item: work_attempts::Item,
+}
+
+/// How a scheduled draft ended.
+enum Drafted {
+    /// A new pack.
+    Pack(Uuid),
+    /// The period already had a pack for the audience.
+    Exists,
+    /// Another sweep, or a person who changed the schedule, moved its date first: nothing was written.
+    Moved,
+}
+
+/// Move the schedule to its next date with the result, if it still has the date this run read. `false` otherwise.
+async fn move_on(tx: &mut crate::db::Tx, run: &Run<'_>, result: &str) -> Result<bool> {
+    let moved = sqlx::query(
+        "UPDATE director_pack_schedules SET next_run_date = $1, last_run_on = $2, last_result = $3
+         WHERE pid = $4 AND next_run_date = $5 AND enabled = TRUE",
+    )
+    .bind(run.next)
+    .bind(run.today)
+    .bind(result)
+    .bind(run.schedule.pid)
+    .bind(run.schedule.next_run_date)
+    .execute(tx.conn())
+    .await?;
+    work_attempts::done(tx, run.item).await?;
+    Ok(moved.rows_affected() == 1)
+}
+
+/// Draft the pack for the run's period unless one already exists. The cut-off is the last second of the period so the draft covers it all; the origin is `scheduled` so it needs a review before issue. The pack, its origin and the schedule's next date are one transaction.
+async fn draft_scheduled(ctx: &AppContext, run: &Run<'_>) -> Result<Drafted> {
+    let (period, audience) = (run.period.as_str(), run.schedule.audience.as_str());
+    if any_of_period(ctx, period, audience).await?.is_some() {
+        let mut tx = crate::db::begin(ctx).await?;
+        let result = format!("skipped {period}: a pack for it already exists");
+        let moved = move_on(&mut tx, run, &result).await?;
+        tx.commit().await?;
+        return Ok(if moved {
+            Drafted::Exists
+        } else {
+            Drafted::Moved
+        });
     }
     let end = rules::period_end(period).ok_or_else(|| Error::string("bad period"))?;
     let cut_off = end
         .and_hms_opt(23, 59, 59)
         .map(|t| t.and_utc())
         .ok_or_else(|| Error::string("bad cut-off"))?;
-    let row = insert_draft(
-        ctx,
-        "schedule",
+    let new = NewDraft {
+        actor: "schedule",
         period,
         audience,
-        1,
-        None,
+        version: 1,
+        supersedes: None,
         cut_off,
-        None,
-        "director_pack_drafted_by_schedule",
-    )
-    .await?;
-    sqlx::query(
-        "UPDATE director_packs SET origin = 'scheduled' WHERE pid = $1 AND status = 'draft'",
-    )
-    .bind(row.pid)
-    .execute(crate::db::pool(ctx))
-    .await?;
-    Ok(Some(row.pid))
+        note: None,
+        origin: "scheduled",
+        event: "director_pack_drafted_by_schedule",
+    };
+    let (pid, body) = body_of(ctx, &new).await?;
+    let mut tx = crate::db::begin(ctx).await?;
+    let moved = move_on(&mut tx, run, &format!("drafted {period}")).await?;
+    if moved {
+        insert_draft_on(&mut tx, &new, pid, body).await?;
+    }
+    tx.commit().await?;
+    Ok(if moved {
+        Drafted::Pack(pid)
+    } else {
+        Drafted::Moved
+    })
+}
+
+/// The last attempt failed: the schedule moves to its next month and says why there is no pack for this one.
+async fn give_up(ctx: &AppContext, run: &Run<'_>, why: &str) -> Result<()> {
+    let mut tx = crate::db::begin(ctx).await?;
+    let period = &run.period;
+    let result = format!(
+        "failed {period}: {why}; given up after {} attempts",
+        work_attempts::MAX_ATTEMPTS
+    );
+    if move_on(&mut tx, run, &result).await? {
+        AuditModel::record_on(
+            tx.conn(),
+            run.schedule.pid,
+            "director_pack_schedule_failed",
+            Some("schedule"),
+            Some(serde_json::json!({ "period": period, "audience": run.schedule.audience, "error": why })),
+        )
+        .await
+        .map_err(super::audit_failed)?;
+    }
+    tx.commit().await?;
+    Ok(())
 }
 
 /// `POST /api/director-pack-schedules/sweep` — run what is due now (a deployment can drive this from cron
@@ -320,7 +409,9 @@ async fn draft_scheduled(ctx: &AppContext, period: &str, audience: &str) -> Resu
 async fn sweep(State(ctx): State<AppContext>, caller: MaybeAuthUser) -> Result<Response> {
     need(&caller, Power::Editor)?;
     let r = run_due(&ctx, crate::tz::deployment_today()).await?;
-    format::json(serde_json::json!({ "drafted": r.drafted, "skipped": r.skipped, "issued": 0 }))
+    format::json(
+        serde_json::json!({ "drafted": r.drafted, "skipped": r.skipped, "failed": r.failed, "issued": 0 }),
+    )
 }
 
 /// `POST /api/director-packs/{pid}/review` — the portfolio office has looked over this draft. Needed before a

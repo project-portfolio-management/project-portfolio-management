@@ -126,6 +126,46 @@ pub async fn notify_on(
     kind: &str,
     message: &str,
 ) -> Result<Option<notifications::Model>> {
+    let Some((enqueued, row)) =
+        write_notification(db, recipient_ref, subject_kind, subject_pid, kind, message).await?
+    else {
+        return Ok(None);
+    };
+    if let Err(error) = enqueued {
+        tracing::warn!(notification = %row.pid, %error, "the notification's deliveries were not queued");
+    }
+    Ok(Some(row))
+}
+
+/// [`notify_on`] for work that is tried again when it fails (AU-138): in a transaction, the notification and its
+/// deliveries are written together or not at all, so a delivery that cannot be queued is an error here.
+///
+/// # Errors
+///
+/// Propagates database errors.
+pub async fn notify_whole(
+    tx: &mut crate::db::Tx,
+    recipient_ref: &str,
+    subject_kind: &str,
+    subject_pid: Uuid,
+    kind: &str,
+    message: &str,
+) -> Result<Option<notifications::Model>> {
+    match write_notification(tx, recipient_ref, subject_kind, subject_pid, kind, message).await? {
+        Some((enqueued, row)) => enqueued.map(|()| Some(row)),
+        None => Ok(None),
+    }
+}
+
+/// Write one notification and queue its deliveries, saying apart how the queueing went. `None`: opted out.
+async fn write_notification(
+    db: &mut impl crate::db::Session,
+    recipient_ref: &str,
+    subject_kind: &str,
+    subject_pid: Uuid,
+    kind: &str,
+    message: &str,
+) -> Result<Option<(Result<()>, notifications::Model)>> {
     if let Some(sub) = crate::notification_prefs::recipient_sub(recipient_ref) {
         let opted_out = sqlx::query(
             "SELECT 1 FROM notification_prefs
@@ -156,8 +196,10 @@ pub async fn notify_on(
     .bind(message)
     .fetch_one(db.ex())
     .await?;
-    crate::controllers::sinks::enqueue_on(db, &row).await;
-    Ok(Some(row))
+    Ok(Some((
+        crate::controllers::sinks::enqueue_on(db, &row).await,
+        row,
+    )))
 }
 
 /// Record what one **action** of one automation firing did.
@@ -267,6 +309,10 @@ pub async fn due_actions(
     Ok(sqlx::query_as(
         "SELECT * FROM scheduled_actions
          WHERE status = 'pending' AND due_at <= $1 AND deleted_at IS NULL
+           AND NOT EXISTS (
+               SELECT 1 FROM work_attempts w
+               WHERE w.work = 'scheduled_action' AND w.subject_pid = scheduled_actions.pid AND w.next_attempt_at > $1
+           )
          ORDER BY due_at
          LIMIT $2",
     )

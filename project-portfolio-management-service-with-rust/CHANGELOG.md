@@ -223,6 +223,17 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 - Free float is now a slip of the start, as total float is. A chain of critical tasks runs across the assignee's days off.
 - A baseline taken before shows the new dates as a change. Not verified: the time a simulation takes on a large plan with many own calendars.
 
+### Fixed — scheduled work is tried again when it fails (AU-138) (2026-12-23)
+
+- Status reminders, scheduled director packs, the weekly digest and scheduled actions are marked done in the transaction that does them. One that fails is
+  tried again after 1, 5, 25 and 125 minutes, five attempts in all; then it is closed and says why.
+- **Changed:** any scheduled job that fails runs again within its interval, by the same rule. `POST /api/status-updates/remind` and
+  `POST /api/director-pack-schedules/sweep` also answer `failed`; the `exceptions_digest` and `director_pack_schedule` tasks exit with an error when something failed.
+- A pack the schedule drafted carries its origin from the start, and the database refuses to issue it without a review. Migration `20261223000134` adds the table
+  `work_attempts` and that check, and marks scheduled drafts whose origin was missing.
+- Verified on PostgreSQL 19 with a write refused at each step. Not done: report schedules and automation rules on milestones, which record a failure and do not try it
+  again. Not verified: a process killed in the middle (its claim is set by hand in the tests).
+
 ### Fixed — a notification is sent once by two senders (AU-133) (2026-12-23)
 
 - Sink deliveries and emails are claimed one at a time, just before each is sent, for longer than a send may take (30 seconds for a webhook, 120 for an email).

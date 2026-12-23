@@ -203,7 +203,7 @@ mod tests {
 
     /// NFR-6 / CQ-3: a write's audit row is written in the write's own transaction and a failure refuses the
     /// write. `record_or_log_on` (log, count, keep) is what remains for audits of something **already done with
-    /// no caller to refuse**, or that is not a change: the audit of an automation run or a scheduled action
+    /// no caller to refuse**, or that is not a change: the audit of an automation run
     /// that has fired, of a background job's end, of a report run that failed, the warning that a register is
     /// incomplete, and the record that a scan refused an upload. This list can only shrink: a file's count may
     /// go down (then lower it here), never up, and a file not named here may not call it.
@@ -211,7 +211,7 @@ mod tests {
     fn the_writes_that_still_keep_a_failed_audit_only_shrink() {
         const KNOWN: &[(&str, usize)] = &[
             ("controllers/attachments.rs", 1),
-            ("controllers/automation.rs", 2),
+            ("controllers/automation.rs", 1),
             ("controllers/bulk.rs", 2),
             ("controllers/register.rs", 1),
             ("controllers/report_schedules.rs", 1),

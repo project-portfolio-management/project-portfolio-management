@@ -19,9 +19,10 @@
 //!   triggered it still stands. Automation is an assistant, not a gate.
 //! - **No cascades.** Actions are applied without re-entering the
 //!   engine, so one board move fires one generation of rules.
-//! - **Exactly once.** The sweep claims each due row with a conditional
-//!   update and only acts when it won the claim, so two concurrent
-//!   sweeps cannot double-fire a deadline.
+//! - **Exactly once.** The sweep claims each due row and acts in the
+//!   transaction that marks it fired, so two concurrent sweeps cannot
+//!   double-fire a deadline, and a failure leaves it to be tried again
+//!   (five attempts, then it is closed as failed; AU-138).
 
 use super::unprocessable;
 use crate::prelude::*;
@@ -38,6 +39,7 @@ use crate::models::_entities::{
 use crate::models::audit_logs::Model as AuditModel;
 use crate::models::capabilities as cap_models;
 use crate::validation::MAX_TEXT_LEN;
+use crate::work_attempts;
 
 /// Default page size for every list endpoint here — the cap each one
 /// applied before paging (agents/restful.md) landed; a `limit` above
@@ -1435,44 +1437,89 @@ async fn cancel_scheduled_action(
 }
 
 /// Fire everything due, at most [`SWEEP_CAP`] rows. Returns
-/// `(fired, skipped, capped)`.
+/// `(fired, skipped, capped)`; an action that failed and will be tried
+/// again is in neither count.
 ///
-/// Each row is **claimed** with a conditional update
-/// (`status = 'pending'` → `'fired'`) and only acted on when the claim
-/// won, so two concurrent sweeps — or the ticker racing the endpoint —
-/// cannot double-fire one deadline.
+/// Each row is **claimed** ([`crate::work_attempts`]) and then marked fired and
+/// acted on in one transaction, so two concurrent sweeps (or the ticker
+/// racing the endpoint) cannot double-fire one deadline, and a failure
+/// leaves it pending. After the last attempt it is closed with an outcome
+/// that starts `failed:` (AU-138).
 ///
 /// # Errors
 ///
-/// Propagates database errors from the due-row query.
+/// Propagates database errors from the due-row query and the claim.
 pub async fn sweep_due(ctx: &AppContext) -> Result<(usize, usize, bool)> {
     let now: crate::datetime::OffsetDateTime = crate::datetime::Timestamp::now().into();
     let due = cap_models::due_actions(ctx, now, SWEEP_CAP).await?;
     let capped = due.len() as u64 >= SWEEP_CAP;
     let (mut fired, mut skipped) = (0, 0);
     for row in due {
-        // Claim it: only the sweep that flips pending → fired acts.
-        let claimed = sqlx::query(
-            "UPDATE scheduled_actions SET status = 'fired', fired_at = $1
-             WHERE pid = $2 AND status = 'pending'",
-        )
-        .bind(now)
-        .bind(row.pid)
-        .execute(crate::db::pool(ctx))
-        .await?;
-        if claimed.rows_affected() != 1 {
+        let item = work_attempts::Item {
+            work: work_attempts::Work::ScheduledAction,
+            subject: row.pid,
+            due: row.due_at.to_utc().date_naive(),
+        };
+        let Some(attempt) = work_attempts::claim(ctx, item).await? else {
             skipped += 1;
             continue;
+        };
+        let result = if attempt > work_attempts::MAX_ATTEMPTS {
+            Err(work_attempts::stopped())
+        } else {
+            fire_scheduled(ctx, &row, item, None).await
+        };
+        let done = match result {
+            Ok(done) => done,
+            Err(error) => {
+                tracing::warn!(action = %row.pid, attempt, %error, "a scheduled action failed");
+                if work_attempts::failed(ctx, item, attempt).await? {
+                    continue;
+                }
+                fire_scheduled(ctx, &row, item, Some(format!("failed: {error}"))).await?
+            }
+        };
+        if done {
+            fired += 1;
+        } else {
+            skipped += 1;
         }
-        let outcome = perform_scheduled(ctx, &row).await;
+    }
+    Ok((fired, skipped, capped))
+}
+
+/// Mark one claimed action fired, carry it out (or, given `given_up`, only record that outcome) and audit it, in one
+/// transaction. `false` when it is no longer pending: another sweep fired it, or it was cancelled.
+async fn fire_scheduled(
+    ctx: &AppContext,
+    row: &scheduled_actions::Model,
+    item: work_attempts::Item,
+    given_up: Option<String>,
+) -> Result<bool> {
+    let fired_at: crate::datetime::OffsetDateTime = crate::datetime::Timestamp::now().into();
+    let mut tx = crate::db::begin(ctx).await?;
+    let marked = sqlx::query(
+        "UPDATE scheduled_actions SET status = 'fired', fired_at = $1
+         WHERE pid = $2 AND status = 'pending' AND deleted_at IS NULL",
+    )
+    .bind(fired_at)
+    .bind(row.pid)
+    .execute(tx.conn())
+    .await?
+    .rows_affected()
+        == 1;
+    if marked {
+        let outcome = match given_up {
+            Some(outcome) => outcome,
+            None => perform_scheduled(&mut tx, row).await?,
+        };
         sqlx::query("UPDATE scheduled_actions SET outcome = $1 WHERE pid = $2")
             .bind(&outcome)
             .bind(row.pid)
-            .execute(crate::db::pool(ctx))
-            .await
-            .ok();
-        AuditModel::record_or_log_on(
-            crate::db::pool(ctx),
+            .execute(tx.conn())
+            .await?;
+        AuditModel::record_on(
+            tx.conn(),
             row.pid,
             "scheduled_action_fired",
             None,
@@ -1481,15 +1528,25 @@ pub async fn sweep_due(ctx: &AppContext) -> Result<(usize, usize, bool)> {
                 "outcome": outcome,
             })),
         )
-        .await;
-        fired += 1;
+        .await
+        .map_err(super::audit_failed)?;
     }
-    Ok((fired, skipped, capped))
+    work_attempts::done(&mut tx, item).await?;
+    tx.commit().await?;
+    Ok(marked)
 }
 
-/// Carry out one due action. Returns the recorded outcome.
-async fn perform_scheduled(ctx: &AppContext, row: &scheduled_actions::Model) -> String {
-    match row.action_kind.as_str() {
+/// Carry out one due action in the transaction that marks it fired. Returns the outcome to record; an outcome that
+/// starts `failed:` is one no later attempt would change.
+///
+/// # Errors
+///
+/// When a statement fails; the action is then tried again.
+async fn perform_scheduled(
+    tx: &mut crate::db::Tx,
+    row: &scheduled_actions::Model,
+) -> Result<String> {
+    Ok(match row.action_kind.as_str() {
         "notify" => {
             let recipient = row
                 .payload
@@ -1501,19 +1558,18 @@ async fn perform_scheduled(ctx: &AppContext, row: &scheduled_actions::Model) -> 
                 .and_then(serde_json::Value::as_str)
                 .unwrap_or("A scheduled reminder came due");
             match recipient {
-                Some(recipient) => match cap_models::notify_on(
-                    &mut crate::db::pool(ctx),
+                Some(recipient) => match cap_models::notify_whole(
+                    tx,
                     recipient,
                     &row.subject_kind,
                     row.subject_pid,
                     "scheduled",
                     message,
                 )
-                .await
+                .await?
                 {
-                    Ok(Some(_)) => "notified".to_string(),
-                    Ok(None) => "notified: recipient opted out".to_string(),
-                    Err(e) => format!("failed: {e}"),
+                    Some(_) => "notified".to_string(),
+                    None => "notified: recipient opted out".to_string(),
                 },
                 None => "failed: no recipient_ref".to_string(),
             }
@@ -1527,15 +1583,12 @@ async fn perform_scheduled(ctx: &AppContext, row: &scheduled_actions::Model) -> 
             )
             .bind(row.subject_pid)
             .bind(crate::collaboration::LIVE_REVIEW_STATUSES.to_vec())
-            .execute(crate::db::pool(ctx))
-            .await;
-            match expired {
-                Ok(result) => format!("expired {} review(s)", result.rows_affected()),
-                Err(e) => format!("failed: {e}"),
-            }
+            .execute(tx.conn())
+            .await?;
+            format!("expired {} review(s)", expired.rows_affected())
         }
         other => format!("failed: unknown action_kind `{other}`"),
-    }
+    })
 }
 
 /// `POST /api/scheduled-actions/sweep` — fire every action now due.

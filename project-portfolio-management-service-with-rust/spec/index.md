@@ -2113,6 +2113,16 @@ and its English `detail`; each fact a screen must show is a field, not only Engl
   cut off by its limit, leaves the delivery to be tried again: at least once, not exactly once (AU-133). Tests:
   `two_senders_and_a_slow_target_deliver_each_notification_once` (`tests/sinks.rs`),
   `two_senders_and_a_slow_server_send_each_email_once` (`tests/requests/email.rs`).
+- **Scheduled work is done when it is done.** A status reminder, a scheduled director pack and a scheduled action are claimed
+  in `work_attempts`, which counts the attempt first, and mark themselves done in the transaction that writes what they make,
+  so a failure at any step leaves them to be tried again: after 1, 5, 25 and 125 minutes, five attempts in all, a stopped
+  process included. Then the reminder is audited as `status_update_reminder_failed`, the pack's schedule moves to its next
+  month and says so in `last_result`, and the action is `fired` with an outcome that starts `failed:`. A scheduled job that
+  fails (the weekly digest among them) runs again within its interval after the same waits, five runs in all; one still
+  `running` after 6 hours counts as failed. The digest is written for each recipient by itself (AU-138). Tests:
+  `tests/requests/unfinished_work.rs`, `scheduled_jobs::tests`.
+- **A scheduled pack is never issued without its review.** Its origin is stored with it, and the database refuses the issue as
+  the route does (`director_packs_reviewed_first`, migration `20261223000134`; AU-138). Test: as above.
 - **What an attachment must look like.** An Office file is a ZIP file with `[Content_Types].xml` anywhere in it; text may
   start with the letters `MZ`, but is refused with a NUL in it, as every program is (AU-176). Tests: `content_check`.
 

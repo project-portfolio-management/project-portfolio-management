@@ -128,6 +128,10 @@ mutation (§10.2).
   CHECK), `lease_until`, `expires_at`, and for a kept answer `status`, `headers`, `body`; purged after one day (class
   `GEN`). The stored body is the answer as sent, so it may hold personal data for as long as the key lives.
 - **`scheduled_job_runs`** (built, FR-16e8) — `pid`, `job`, `started_at`, `finished_at?`, `outcome` (`running`, `ok`, `failed` by CHECK), `detail?`; one row per run of a job the service schedules for itself; migration `m20261025_000092`.
+- **`work_attempts`** (built, FR-16e8) — `work` (`status_reminder`, `director_pack`, `scheduled_action` by CHECK), `subject_pid`, `due`,
+  `attempts` (>= 1), `next_attempt_at`; unique `(work, subject_pid, due)`. One row while a piece of scheduled work is being done or waits to be
+  tried again; it goes when the work is done or given up on. No personal data. The same migration, `20261223000134`, adds the CHECK
+  `director_packs_reviewed_first`: a pack of `origin` `scheduled` is `issued` only with `reviewed_at`.
 - **`lessons`** (built, FR-16e4) — `pid`, `plan_pid`, `occasion` (a gate or `closure`), `category` (`went_well`,
   `went_badly`, `recommendation`, by CHECK), `summary`, `detail?`, `recorded_by?`, `deleted_at?` (a withdrawal);
   append-only (migration `m20261025_000090`); `link_kind?` and `link_pid?` (BR-4, migration 98) name one record of the

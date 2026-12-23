@@ -496,6 +496,32 @@ async fn rolling_back_the_outbox_functions_restores_those_before_them() {
 
 #[tokio::test]
 #[ignore = "needs PostgreSQL via DB_URL"]
+async fn the_attempts_table_rolls_back_and_a_draft_without_its_origin_gets_it() {
+    let db = Scratch::new().await;
+    MIGRATOR.run_to(20_261_219_000_133, &db.pool).await.unwrap();
+    let before = schema(&db.pool).await;
+    sqlx::raw_sql(
+        "INSERT INTO director_packs (pid, period, audience, version, status, cut_off, body, drafted_by)
+         VALUES (gen_random_uuid(), '2026-10', 'board', 1, 'draft', now(), '{}', 'schedule'),
+                (gen_random_uuid(), '2026-10', 'executive', 1, 'draft', now(), '{}', 'someone')",
+    )
+    .execute(&db.pool)
+    .await
+    .unwrap();
+    MIGRATOR.run_to(20_261_223_000_134, &db.pool).await.unwrap();
+    let origins: Vec<String> =
+        sqlx::query_scalar("SELECT origin FROM director_packs ORDER BY audience")
+            .fetch_all(&db.pool)
+            .await
+            .unwrap();
+    assert_eq!(origins, ["scheduled", "manual"]);
+    migrations::down(&db.pool, 1).await.unwrap();
+    assert_eq!(schema(&db.pool).await, before);
+    db.drop_it().await;
+}
+
+#[tokio::test]
+#[ignore = "needs PostgreSQL via DB_URL"]
 async fn rolling_back_the_publishing_mark_restores_the_schema_before_it() {
     let db = Scratch::new().await;
     MIGRATOR.run_to(20_261_204_000_122, &db.pool).await.unwrap();

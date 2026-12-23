@@ -36,6 +36,12 @@ impl Task for DirectorPackSchedule {
             r.drafted.len(),
             r.skipped
         );
+        if r.failed > 0 {
+            return Err(Error::string(&format!(
+                "{} could not be drafted; see the schedules' last result, and run it again",
+                r.failed
+            )));
+        }
         Ok(())
     }
 }

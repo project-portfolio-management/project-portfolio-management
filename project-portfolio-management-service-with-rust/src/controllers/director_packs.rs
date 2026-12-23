@@ -291,41 +291,78 @@ pub(crate) fn need(caller: &MaybeAuthUser, at_least: Power) -> Result<String> {
     }
 }
 
+/// A pack to be drafted.
+pub(crate) struct NewDraft<'a> {
+    /// Who drafts it (a token subject, or `schedule`).
+    pub(crate) actor: &'a str,
+    /// Reporting period as `YYYY-MM`.
+    pub(crate) period: &'a str,
+    /// Audience the pack is addressed to.
+    pub(crate) audience: &'a str,
+    /// Its version, from 1.
+    pub(crate) version: i32,
+    /// The pack it replaces, from version 2.
+    pub(crate) supersedes: Option<Uuid>,
+    /// Records after this moment are left out.
+    pub(crate) cut_off: Timestamp,
+    /// Why the new version exists, from version 2.
+    pub(crate) note: Option<&'a str>,
+    /// `manual`, or `scheduled` for a pack that needs a review before it is issued.
+    pub(crate) origin: &'a str,
+    /// The audit action.
+    pub(crate) event: &'a str,
+}
+
 /// Computes the pack body as of `cut_off`, then inserts it as a `draft` and audits `event` in one transaction. The unique indexes decide a race, so a second draft or a repeated version is a `409`.
-#[expect(clippy::too_many_arguments)]
-pub(crate) async fn insert_draft(
-    ctx: &AppContext,
-    actor: &str,
-    period: &str,
-    audience: &str,
-    version: i32,
-    supersedes: Option<Uuid>,
-    cut_off: Timestamp,
-    note: Option<&str>,
-    event: &str,
-) -> Result<packs::Model> {
+async fn insert_draft(ctx: &AppContext, new: &NewDraft<'_>) -> Result<packs::Model> {
+    let (pid, body) = body_of(ctx, new).await?;
+    let mut tx = crate::db::begin(ctx).await?;
+    let row = insert_draft_on(&mut tx, new, pid, body).await?;
+    tx.commit().await?;
+    Ok(row)
+}
+
+/// The public id and the body of a pack to be drafted, computed on the pool: before the transaction that inserts it.
+pub(crate) async fn body_of(ctx: &AppContext, new: &NewDraft<'_>) -> Result<(Uuid, String)> {
     let pid = Uuid::new_v4();
     let body = compute_body(
-        ctx, pid, period, audience, version, supersedes, cut_off, note,
+        ctx,
+        pid,
+        new.period,
+        new.audience,
+        new.version,
+        new.supersedes,
+        new.cut_off,
+        new.note,
     )
     .await?;
-    let mut tx = crate::db::begin(ctx).await?;
+    Ok((pid, body))
+}
+
+/// Inserts a computed pack as a `draft` and audits it, in the caller's transaction.
+pub(crate) async fn insert_draft_on(
+    tx: &mut crate::db::Tx,
+    new: &NewDraft<'_>,
+    pid: Uuid,
+    body: String,
+) -> Result<packs::Model> {
     let row: packs::Model = sqlx::query_as(
         "INSERT INTO director_packs
              (pid, period, audience, version, status, cut_off, body, change_note, supersedes_pid, drafted_by,
-              issued_by, issued_at)
-         VALUES ($1, $2, $3, $4, 'draft', $5, $6, $7, $8, $9, NULL, NULL)
+              issued_by, issued_at, origin)
+         VALUES ($1, $2, $3, $4, 'draft', $5, $6, $7, $8, $9, NULL, NULL, $10)
          RETURNING *",
     )
     .bind(pid)
-    .bind(period)
-    .bind(audience)
-    .bind(version)
-    .bind(cut_off)
+    .bind(new.period)
+    .bind(new.audience)
+    .bind(new.version)
+    .bind(new.cut_off)
     .bind(body)
-    .bind(note)
-    .bind(supersedes)
-    .bind(actor)
+    .bind(new.note)
+    .bind(new.supersedes)
+    .bind(new.actor)
+    .bind(new.origin)
     .fetch_one(tx.conn())
     .await
     .map_err(|e| {
@@ -343,15 +380,14 @@ pub(crate) async fn insert_draft(
     AuditModel::record_on(
         tx.conn(),
         row.pid,
-        event,
-        Some(actor),
+        new.event,
+        Some(new.actor),
         Some(serde_json::json!({
-            "period": period, "audience": audience, "version": version, "change_note": note,
+            "period": new.period, "audience": new.audience, "version": new.version, "change_note": new.note,
         })),
     )
     .await
     .map_err(super::audit_failed)?;
-    tx.commit().await?;
     Ok(row)
 }
 
@@ -411,14 +447,17 @@ async fn draft(
     }
     let row = insert_draft(
         &ctx,
-        &actor,
-        &b.period,
-        &b.audience,
-        1,
-        None,
-        cut_off,
-        None,
-        "director_pack_drafted",
+        &NewDraft {
+            actor: &actor,
+            period: &b.period,
+            audience: &b.audience,
+            version: 1,
+            supersedes: None,
+            cut_off,
+            note: None,
+            origin: "manual",
+            event: "director_pack_drafted",
+        },
     )
     .await?;
     let mut resp = format::json(meta(&row))?;
@@ -472,7 +511,7 @@ async fn issue(
     let mut tx = crate::db::begin(&ctx).await?;
     let done = sqlx::query(
         "UPDATE director_packs SET status = 'issued', issued_by = $1, issued_at = $2
-         WHERE pid = $3 AND status = 'draft'",
+         WHERE pid = $3 AND status = 'draft' AND (origin <> 'scheduled' OR reviewed_at IS NOT NULL)",
     )
     .bind(&actor)
     .bind(Timestamp::now())
@@ -560,14 +599,17 @@ async fn reissue(
     }
     let new = insert_draft(
         &ctx,
-        &actor,
-        &row.period,
-        &row.audience,
-        row.version + 1,
-        Some(row.pid),
-        row.cut_off.into(),
-        Some(b.change_note.trim()),
-        "director_pack_reissue_drafted",
+        &NewDraft {
+            actor: &actor,
+            period: &row.period,
+            audience: &row.audience,
+            version: row.version + 1,
+            supersedes: Some(row.pid),
+            cut_off: row.cut_off.into(),
+            note: Some(b.change_note.trim()),
+            origin: "manual",
+            event: "director_pack_reissue_drafted",
+        },
     )
     .await?;
     let mut resp = format::json(meta(&new))?;

@@ -90,7 +90,7 @@ test.describe("reviews", () => {
       accepted.getByRole("button", { name: "Reject" }),
     ).toBeVisible();
     const submitted = page.getByRole("row", { name: /submitted/ });
-    await expect(submitted).toContainText("advance · 80");
+    await expect(submitted).toContainText("Advance · 80");
     await expect(submitted.getByRole("button")).toHaveCount(0);
   });
 

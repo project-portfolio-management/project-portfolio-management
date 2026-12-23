@@ -7,6 +7,7 @@
   other PPM views.
 -->
 <script lang="ts">
+  import { enumLabel } from "#lib/enum-labels.js";
   import { rowOf } from "#lib/row-of.js";
   import { errorText } from "#lib/error-text.js";
   import DataTable from "#lib/components/DataTable.svelte";
@@ -48,22 +49,22 @@
   type DebtRow = TechDebtRegister["register"][number];
   const fanColumns: DataGridColumn[] = $derived([
     { id: "item", header: t("p.technology.item"), rowHeader: true, accessor: (r) => rowOf<Fan>(r).item.name, cell: fanItemCell },
-    { id: "kind", header: t("p.technology.kind"), accessor: (r) => rowOf<Fan>(r).item.kind },
+    { id: "kind", header: t("p.technology.kind"), accessor: (r) => enumLabel("kind", rowOf<Fan>(r).item.kind) },
     { id: "dependents", header: t("p.technology.dependents"), align: "end" },
-    { id: "rag", header: t("p.technology.status"), headerCell: ragHeader, format: (v) => (v ? String(v) : "—") },
+    { id: "rag", header: t("p.technology.status"), headerCell: ragHeader, format: (v) => (v ? enumLabel("pk_zone", v) : "—") },
   ]);
   const redColumns: DataGridColumn[] = $derived([
     { id: "predecessor", header: t("p.technology.predecessor_red"), rowHeader: true, accessor: (r) => rowOf<Edge>(r).predecessor.name },
     { id: "successor", header: t("p.technology.successor_at_risk"), accessor: (r) => rowOf<Edge>(r).successor.name },
   ]);
   const crossColumns: DataGridColumn[] = $derived([
-    { id: "predecessor", header: t("p.technology.predecessor"), rowHeader: true, accessor: (r) => `${rowOf<Edge>(r).predecessor.name} (${rowOf<Edge>(r).predecessor.kind})` },
-    { id: "successor", header: t("p.technology.successor"), accessor: (r) => `${rowOf<Edge>(r).successor.name} (${rowOf<Edge>(r).successor.kind})` },
+    { id: "predecessor", header: t("p.technology.predecessor"), rowHeader: true, accessor: (r) => `${rowOf<Edge>(r).predecessor.name} (${enumLabel("kind", rowOf<Edge>(r).predecessor.kind)})` },
+    { id: "successor", header: t("p.technology.successor"), accessor: (r) => `${rowOf<Edge>(r).successor.name} (${enumLabel("kind", rowOf<Edge>(r).successor.kind)})` },
   ]);
   const debtColumns: DataGridColumn[] = $derived([
     { id: "title", header: t("p.technology.risk"), rowHeader: true, format: (v, r) => `${v}${rowOf<DebtRow>(r).escalated ? " ⚠" : ""}` },
     { id: "item", header: t("p.technology.item"), accessor: (r) => rowOf<DebtRow>(r).item?.name ?? "—" },
-    { id: "status", header: t("p.technology.status_2") },
+    { id: "status", header: t("p.technology.status_2"), format: (v) => enumLabel("risk_status", v) },
     { id: "exposure", header: t("p.technology.exposure"), align: "end" },
     { id: "owner_ref", header: t("p.technology.owner"), format: (v) => (v ? String(v) : "—") },
   ]);
@@ -93,14 +94,14 @@
   {#each RINGS as ring (ring)}
     {@const inRing = radar.technologies.filter((tech) => tech.ring === ring)}
     {#if inRing.length > 0}
-      <h3 class="ring-title">{ring}</h3>
+      <h3 class="ring-title">{enumLabel("radar_ring", ring)}</h3>
       <ul class="ring" data-testid="radar-{ring}">
         {#each inRing as tech (tech.technology)}
           <li>
             <strong>{tech.technology}</strong>
             <span class="muted">
               {Object.entries(tech.per_collection)
-                .map(([kind, count]) => `${count} ${kind}`)
+                .map(([kind, count]) => `${count} ${enumLabel("kind", kind)}`)
                 .join(" · ")}
               {#if tech.ring_votes > 0}{t("p.technology.ring_votes", { ring_votes: tech.ring_votes })}{/if}
             </span>

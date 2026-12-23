@@ -3,6 +3,7 @@
   objective alignment rollups (which items serve it, with weights).
 -->
 <script lang="ts">
+  import { enumLabel } from "#lib/enum-labels.js";
   import { errorText } from "#lib/error-text.js";
   import { t, localeHref } from "#lib/i18n.svelte.js";
   import { onMount } from "svelte";
@@ -78,7 +79,7 @@
           <p class="small">
             {t("ppm.objectives.totalWeight")} <strong>{alignment.total_weight}</strong>
             {#each Object.entries(alignment.weight_by_collection) as [kind, weight] (kind)}
-              <span class="chip">{kind}: {weight}</span>
+              <span class="chip">{enumLabel("kind", kind)}: {weight}</span>
             {/each}
           </p>
           <ul class="small">

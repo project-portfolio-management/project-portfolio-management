@@ -5,6 +5,7 @@
   download. English-first, like the other PPM views.
 -->
 <script lang="ts">
+  import { enumLabel } from "#lib/enum-labels.js";
   import { errorText } from "#lib/error-text.js";
   import DataTable from "#lib/components/DataTable.svelte";
   import type { DataGridCellContext, DataGridColumn } from "@lilydesignsystem/svelte-data-grid";
@@ -48,9 +49,14 @@
     }
   });
 
+  /** What a finding is about, by name: the service's own sentence for the rule is English and is not shown. */
+  const about = (r: Record<string, unknown>) => {
+    const item = r.item as { name?: string } | null | undefined;
+    return [item?.name ?? r.title, r.actor].filter((x) => typeof x === "string" && x !== "").join(" · ") || "—";
+  };
   const findingColumns: DataGridColumn[] = $derived([
-    { id: "rule", header: t("p.auditor.rule"), rowHeader: true, cell: codeCell },
-    { id: "detail", header: t("p.auditor.detail") },
+    { id: "rule", header: t("p.auditor.rule"), rowHeader: true, format: (v) => enumLabel("finding", v) },
+    { id: "detail", header: t("p.auditor.detail"), accessor: about },
   ]);
   const trailColumns: DataGridColumn[] = $derived([
     { id: "created_at", header: t("p.auditor.when") },

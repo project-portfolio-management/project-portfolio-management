@@ -7,6 +7,7 @@
   other PPM views.
 -->
 <script lang="ts">
+  import { enumLabel } from "#lib/enum-labels.js";
   import { rowOf } from "#lib/row-of.js";
   import { errorText } from "#lib/error-text.js";
   import DataTable from "#lib/components/DataTable.svelte";
@@ -76,13 +77,13 @@
   type Trend = TrendSeries["series"][number];
   const decisionColumns: DataGridColumn[] = $derived([
     { id: "at", header: t("p.board.when"), rowHeader: true },
-    { id: "kind", header: t("p.board.kind") },
-    { id: "decision", header: t("p.board.decision") },
+    { id: "kind", header: t("p.board.kind"), format: (v) => enumLabel("decision_kind", v) },
+    { id: "decision", header: t("p.board.decision"), format: (v) => enumLabel("gate_decision", v) },
     { id: "subject", header: t("p.board.subject"), accessor: (r) => { const s = rowOf<Dec>(r).subject; return s.name ?? s.pid; } },
   ]);
   const investmentColumns: DataGridColumn[] = $derived([
     { id: "at", header: t("p.board.when"), rowHeader: true },
-    { id: "kind", header: t("p.board.kind"), accessor: (r) => { const e = rowOf<Investment>(r); return `${e.kind}${e.gate ? ` · ${e.gate}` : ""}`; } },
+    { id: "kind", header: t("p.board.kind"), accessor: (r) => { const e = rowOf<Investment>(r); return `${enumLabel("decision_kind", e.kind)}${e.gate ? ` · ${enumLabel("pk_gate", e.gate)}` : ""}`; } },
     { id: "what", header: t("p.board.what"), accessor: (r) => label(rowOf<Investment>(r)) },
     { id: "amount", header: t("p.board.amount"), align: "end", sortable: false, accessor: (r) => amount(rowOf<Investment>(r)) },
   ]);

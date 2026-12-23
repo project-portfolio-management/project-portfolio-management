@@ -5,6 +5,7 @@
   `mask` obligation). English-first, like the other PPM views.
 -->
 <script lang="ts">
+  import { enumLabel } from "#lib/enum-labels.js";
   import DataTable from "#lib/components/DataTable.svelte";
   import type { DataGridColumn } from "@lilydesignsystem/svelte-data-grid";
   import { t } from "#lib/i18n.svelte.js";
@@ -41,15 +42,15 @@
   {#each extract.portfolios as portfolio (portfolio.pid)}
     <section data-testid="regulator-portfolio">
       <h2>{portfolio.name ?? portfolio.pid}</h2>
-      <p class="muted">{t("p.regulator.stage", { v: portfolio.stage ?? t("p.common.pre_gate") })}</p>
+      <p class="muted">{t("p.regulator.stage", { v: portfolio.stage ? enumLabel("pk_gate", portfolio.stage) : t("p.common.pre_gate") })}</p>
       <p>
         {t("p.regulator.members")}
         {#each Object.entries(portfolio.members) as [kind, count] (kind)}
-          {count} {kind}&nbsp;
+          {count} {enumLabel("kind", kind)}&nbsp;
         {/each}
         {t("p.regulator.gate_decisions")}
         {#each Object.entries(portfolio.gate_decisions) as [decision, count] (decision)}
-          {count} {decision}&nbsp;
+          {count} {enumLabel("gate_decision", decision)}&nbsp;
         {:else}
           <span class="muted">{t("p.regulator.none")}</span>
         {/each}

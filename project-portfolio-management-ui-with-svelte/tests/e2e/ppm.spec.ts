@@ -955,7 +955,7 @@ test("executive area renders health, benefits, and the decision log", async ({
   ).toBeVisible();
   await expect(page.getByText("25%")).toBeVisible(); // realization ratio served, not computed
   await expect(
-    page.getByTestId("exec-decisions").getByText("gate_review · g0_concept"),
+    page.getByTestId("exec-decisions").getByText("Gate review · G0 concept"),
   ).toBeVisible();
   await expect(
     page.getByTestId("exec-alignment").getByText("Project"),
@@ -975,7 +975,7 @@ test("financial area shows per-currency exposure with overrun highlighted", asyn
     page.getByTestId("fin-exposure").getByText("GBP", { exact: true }),
   ).toBeVisible();
   await expect(
-    page.getByTestId("fin-by-category").getByText("capex"),
+    page.getByTestId("fin-by-category").getByText("capital"),
   ).toBeVisible();
 });
 
@@ -1038,7 +1038,9 @@ test("auditor area renders findings and the filtered trail", async ({
   await stubPpm(page);
   await page.goto("/auditor");
   await expect(
-    page.getByTestId("auditor-findings").getByText("merge_without_reason"),
+    page
+      .getByTestId("auditor-findings")
+      .getByText("Records were merged with no reason given"),
   ).toBeVisible();
   await expect(
     page.getByTestId("auditor-trail").getByText("budget_line_released"),
@@ -1052,7 +1054,9 @@ test("compliance area renders findings and the register", async ({ page }) => {
   await stubPpm(page);
   await page.goto("/compliance");
   await expect(
-    page.getByTestId("compliance-findings").getByText("risk_past_review_date"),
+    page
+      .getByTestId("compliance-findings")
+      .getByText("An open risk is past its review date"),
   ).toBeVisible();
   await expect(
     page.getByTestId("compliance-register").getByText("GDPR basis unclear"),
@@ -1141,10 +1145,10 @@ test("engineering estate area renders blocked, moscow, and delivery links", asyn
     page.getByTestId("eng-blocked").getByText("Fix the build"),
   ).toBeVisible();
   await expect(
-    page.getByTestId("eng-moscow").getByText("must (1)"),
+    page.getByTestId("eng-moscow").getByText("must have (1)"),
   ).toBeVisible();
   await expect(
-    page.getByTestId("eng-links").getByText("GitHubProjectId:42"),
+    page.getByTestId("eng-links").getByText("GitHub project: 42"),
   ).toBeVisible();
   await expect(page.getByTestId("eng-untracked")).toContainText(
     "Untracked idea",
@@ -1164,10 +1168,10 @@ test("delivery calendar lists milestones with kinds", async ({ page }) => {
   await expect(calendar).toBeVisible();
   // The calendar itself shows the milestone, not just the plain list below it.
   await expect(
-    calendar.getByText("demo: Sprint demo", { exact: false }),
+    calendar.getByText("demonstration: Sprint demo", { exact: false }),
   ).toBeVisible();
   await expect(
-    page.getByTestId("milestone-list").getByText(/demo: Sprint demo/),
+    page.getByTestId("milestone-list").getByText(/demonstration: Sprint demo/),
   ).toBeVisible();
 });
 
@@ -1252,4 +1256,23 @@ test("the board says when older snapshots are left out, and only then", async ({
   await expect(cut).toHaveText(
     "Only the latest snapshots are shown. Older ones are left out.",
   );
+});
+
+// AU-145: a stored code is a word in the reader's language, not the code itself.
+test("the oversight pages say codes in the reader's language", async ({
+  page,
+}) => {
+  await stubPpm(page);
+  await page.goto("/cy-001/auditor");
+  await expect(page.getByTestId("auditor-findings")).toContainText(
+    "Cyfunwyd cofnodion heb roi rheswm",
+  );
+  await page.goto("/cy-001/compliance");
+  await expect(page.getByTestId("compliance-findings")).toContainText(
+    "Mae risg agored wedi mynd heibio i'w dyddiad adolygu",
+  );
+  await page.goto("/cy-001/executive");
+  await expect(page.getByTestId("exec-decisions")).not.toContainText(/_/);
+  await page.goto("/cy-001/engineering");
+  await expect(page.getByTestId("eng-moscow")).toContainText("rhaid ei gael");
 });

@@ -12,6 +12,7 @@
   not shown.
 -->
 <script lang="ts">
+  import { enumLabel } from "#lib/enum-labels.js";
   import { resource } from "#lib/resource.svelte.js";
   import DataTable from "#lib/components/DataTable.svelte";
   import type { DataGridColumn } from "@lilydesignsystem/svelte-data-grid";
@@ -102,7 +103,7 @@
 
 {#if plan}
   <p class="small muted">
-    {t("p.resources.per_by_scope", { periodLabel: periodLabel(plan.from, plan.to), period: plan.period, group_by: plan.group_by, kind: plan.scope.kind })}
+    {t("p.resources.per_by_scope", { periodLabel: periodLabel(plan.from, plan.to), period: enumLabel("grouping", plan.period), group_by: enumLabel("grouping", plan.group_by), kind: enumLabel("subject", plan.scope.kind) })}
     {#if plan.masked} · <strong>{t("p.resources.roles_and_totals_only")}</strong>{/if}
   </p>
   {#if plan.overlapping}
@@ -113,7 +114,7 @@
     <p>{t("p.resources.no_demand_or_supply_in")}</p>
   {:else}
     <table class="heat">
-      <caption>{t("p.resources.gap_per_in_fte_supply", { period: plan.period })}</caption>
+      <caption>{t("p.resources.gap_per_in_fte_supply", { period: enumLabel("grouping", plan.period) })}</caption>
       <thead>
         <tr>
           <th scope="col">{plan.group_by === "role" ? t("p.resources.role") : t("p.resources.skill")}</th>
@@ -138,7 +139,7 @@
 
     <details>
       <summary>{t("p.resources.every_figure_as_a_table")}</summary>
-      <DataTable label={t("p.resources.demand_supply_and_gap_by", { group_by: plan.group_by })} columns={planColumns(plan)} rows={planRows(plan)} rowId={(_r, i) => String(i)} sortable={false} pageSize={50} searchable />
+      <DataTable label={t("p.resources.demand_supply_and_gap_by", { group_by: enumLabel("grouping", plan.group_by) })} columns={planColumns(plan)} rows={planRows(plan)} rowId={(_r, i) => String(i)} sortable={false} pageSize={50} searchable />
     </details>
   {/if}
 
@@ -146,7 +147,7 @@
     <h2>{t("p.resources.roles_asked_for_with_no")}</h2>
     <ul>
       {#each plan.placeholders as ph (ph.allocation_pid)}
-        <li>{ph.role ?? t("p.resources.unclassified")}: {formatPercentValue(ph.percent)} {ph.start_date ? t("p.resources.from_date", { date: formatDate(ph.start_date) }) : ""} {ph.end_date ? t("p.resources.to_date", { date: formatDate(ph.end_date) }) : ""} ({ph.booking})</li>
+        <li>{ph.role ?? t("p.resources.unclassified")}: {formatPercentValue(ph.percent)} {ph.start_date ? t("p.resources.from_date", { date: formatDate(ph.start_date) }) : ""} {ph.end_date ? t("p.resources.to_date", { date: formatDate(ph.end_date) }) : ""} ({enumLabel("booking", ph.booking)})</li>
       {/each}
     </ul>
     <PlaceholderActions placeholders={plan.placeholders} {planName} onchanged={() => void load()} />

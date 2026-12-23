@@ -19,6 +19,7 @@
   of finished work by kind, read on asking (`FlowMix.svelte`).
 -->
 <script lang="ts">
+  import { enumLabel } from "#lib/enum-labels.js";
   import { rowOf } from "#lib/row-of.js";
   import { errorText } from "#lib/error-text.js";
   import DataTable from "#lib/components/DataTable.svelte";
@@ -90,7 +91,7 @@
   type FlowColumn = PlanFlow["columns"][number];
   const agingColumns: DataGridColumn[] = $derived([
     { id: "title", header: t("p.plans.pid.flow.item"), rowHeader: true, accessor: (r) => rowOf<Aging>(r).task.title, cell: agingTitle },
-    { id: "status", header: t("p.plans.pid.flow.status") },
+    { id: "status", header: t("p.plans.pid.flow.status"), format: (v) => enumLabel("task_status", v) },
     { id: "age", header: t("p.plans.pid.flow.age"), align: "end", accessor: (r) => rowOf<Aging>(r).aging.age_days, format: (v) => days(Number(v)) },
     { id: "sle", header: t("p.plans.pid.flow.vs_expectation"), align: "end", accessor: (r) => rowOf<Aging>(r).aging.sle_ratio ?? -1, cell: sleCell },
     { id: "blocked", header: t("p.plans.pid.flow.blocked"), align: "end", accessor: (r) => rowOf<Aging>(r).blocked_time_ms, format: (v) => msAsDays(Number(v)) },
@@ -98,17 +99,17 @@
     { id: "assignee", header: t("p.plans.pid.flow.assignee"), accessor: (r) => rowOf<Aging>(r).task.assignee_ref ?? t("p.plans.pid.flow.unassigned") },
   ]);
   const constraintColumns: DataGridColumn[] = $derived([
-    { id: "rule", header: t("p.plans.pid.flow.rule"), rowHeader: true, cell: ruleCell },
-    { id: "subject", header: t("p.plans.pid.flow.subject") },
+    { id: "rule", header: t("p.plans.pid.flow.rule"), rowHeader: true, format: (v) => enumLabel("constraint", v) },
+    { id: "subject", header: t("p.plans.pid.flow.subject"), format: (v) => enumLabel("task_status", v) },
     { id: "recoverable_days", header: t("p.plans.pid.flow.recoverable"), align: "end", format: (v) => days(v as number | null) },
     { id: "detail", header: t("p.plans.pid.flow.detail") },
   ]);
   const columnColumns: DataGridColumn[] = $derived([
-    { id: "status", header: t("p.plans.pid.flow.column"), rowHeader: true },
+    { id: "status", header: t("p.plans.pid.flow.column"), rowHeader: true, format: (v) => enumLabel("task_status", v) },
     { id: "count", header: t("p.plans.pid.flow.count"), align: "end" },
     { id: "limit", header: t("p.plans.pid.flow.limit"), align: "end", accessor: (r) => rowOf<FlowColumn>(r).limit ?? "", cell: limitCell },
   ]);
-  const distributionRows = (s: NonNullable<typeof summary>) => [{ label: "Cycle time", d: s.cycle_time }, { label: "Lead time", d: s.lead_time }];
+  const distributionRows = (s: NonNullable<typeof summary>) => [{ label: t("p.plans.pid.flow.cycle_time"), d: s.cycle_time }, { label: t("p.plans.pid.flow.lead_time"), d: s.lead_time }];
   type Dist = ReturnType<typeof distributionRows>[number];
   const distributionColumns: DataGridColumn[] = $derived([
     { id: "label", header: t("p.plans.pid.flow.measure"), rowHeader: true },
@@ -128,8 +129,6 @@
   {@const a = rowOf<Aging>(row).aging}
   {#if a.sle_ratio === null}<span class="muted">{t("p.plans.pid.flow.no_expectation_yet")}</span>{:else}{a.past_sle ? "⚠ " : ""}{percent(a.sle_ratio)}{/if}
 {/snippet}
-
-{#snippet ruleCell({ formatted }: DataGridCellContext)}<code>{formatted}</code>{/snippet}
 
 {#snippet limitCell({ row }: DataGridCellContext)}
   {@const c = rowOf<FlowColumn>(row)}
@@ -313,7 +312,7 @@
     {#each Object.entries(analysis.classification.classes) as [status, category], i (status)}{i >
       0
         ? " · "
-        : ""}{status} {arrow()} {category}{/each}
+        : ""}{enumLabel("task_status", status)} {arrow()} {enumLabel("work_class", category)}{/each}
   </p>
 {/if}
 

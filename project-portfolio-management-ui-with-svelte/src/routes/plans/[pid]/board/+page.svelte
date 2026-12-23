@@ -13,6 +13,7 @@
   and are not shown; the catalogue says what they are.
 -->
 <script lang="ts">
+  import { enumLabel } from "#lib/enum-labels.js";
   import { rowOf } from "#lib/row-of.js";
   import { errorText } from "#lib/error-text.js";
   import DataTable from "#lib/components/DataTable.svelte";
@@ -390,7 +391,7 @@
   <ul data-testid="sprint-notes">
     {#each notes as note (note.pid)}
       <li>
-        <strong>{note.category}</strong>: {note.body}
+        <strong>{enumLabel("note_category", note.category)}</strong>: {note.body}
         {#if note.task_pid}
           <span class="muted">{t("p.plans.pid.board.task_created")}</span>
         {:else if note.category === "action" || note.category === "feedback"}

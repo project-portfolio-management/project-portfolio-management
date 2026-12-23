@@ -6,6 +6,7 @@
   completed on their work item. The list below the calendar is the same data as plain text.
 -->
 <script lang="ts">
+  import { enumLabel } from "#lib/enum-labels.js";
   import { resource } from "#lib/resource.svelte.js";
   import CalendarView from "@lilydesignsystem/svelte-calendar";
   import type { CalendarEvent, CalendarEventField, CalendarView as Mode } from "@lilydesignsystem/svelte-calendar";
@@ -44,9 +45,9 @@
     (calendar?.milestones ?? []).map((m) => ({
       id: m.pid,
       date: m.due,
-      title: `${m.kind}: ${m.name}`,
+      title: `${enumLabel("milestone_kind", m.kind)}: ${m.name}`,
       done: m.done,
-      values: { kind: m.kind, item: m.item?.name ?? "—", status: m.done ? t("p.calendar.status_done") : t("p.calendar.status_open") },
+      values: { kind: enumLabel("milestone_kind", m.kind), item: m.item?.name ?? "—", status: m.done ? t("p.calendar.status_done") : t("p.calendar.status_open") },
     })),
   );
   const eventFields = $derived<CalendarEventField[]>([
@@ -151,7 +152,7 @@
   <ul data-testid="milestone-list">
     {#each calendar.milestones as milestone (milestone.pid)}
       <li>
-        <strong>{milestone.due}</strong> — {milestone.kind}: {milestone.name}
+        <strong>{milestone.due}</strong> — {enumLabel("milestone_kind", milestone.kind)}: {milestone.name}
         <span class="muted">({milestone.item?.name ?? "—"}{milestone.done ? t("p.calendar.done") : ""})</span>
       </li>
     {:else}

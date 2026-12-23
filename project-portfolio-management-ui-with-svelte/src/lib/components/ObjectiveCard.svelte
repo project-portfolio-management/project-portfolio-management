@@ -5,6 +5,7 @@
   beside a key result and is not part of any score.
 -->
 <script lang="ts">
+  import { enumLabel } from "#lib/enum-labels.js";
   import { errorText } from "#lib/error-text.js";
   import { t } from "#lib/i18n.svelte.js";
   import { formatDate } from "#lib/locale-format.js";
@@ -164,7 +165,7 @@
         <li>
           <p>
             <strong>{k.title}</strong>
-            <span class="small muted"> · {k.direction}</span>
+            <span class="small muted"> · {enumLabel("kr_direction", k.direction)}</span>
           </p>
           <p class="small">
             {keyResultProgress(kr)}

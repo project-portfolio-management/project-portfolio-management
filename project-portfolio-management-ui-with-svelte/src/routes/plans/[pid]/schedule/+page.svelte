@@ -4,6 +4,7 @@
   members. Any plan may contain children, so this works for any plan.
 -->
 <script lang="ts">
+  import { enumLabel } from "#lib/enum-labels.js";
   import { t, localeHref } from "#lib/i18n.svelte.js";
   import { formatDate } from "#lib/locale-format.js";
   import { onMount } from "svelte";
@@ -64,7 +65,7 @@
         <span class="label small">
           <a href={localeHref(`/plans/${item.pid}/governance`)}>{item.name}</a>
           {#if item.on_critical_path}<span class="chip critical">{t("ppm.schedule.critical")}</span>{/if}
-          {#if item.stage}<span class="chip">{item.stage}</span>{/if}
+          {#if item.stage}<span class="chip">{enumLabel("pk_gate", item.stage)}</span>{/if}
         </span>
         <span class="track">
           {#if bar(item.start, item.end)}

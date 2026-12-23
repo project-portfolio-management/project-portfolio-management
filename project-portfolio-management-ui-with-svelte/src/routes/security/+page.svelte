@@ -5,6 +5,7 @@
   English-first, like the other PPM views.
 -->
 <script lang="ts">
+  import { enumLabel } from "#lib/enum-labels.js";
   import { rowOf } from "#lib/row-of.js";
   import DataTable from "#lib/components/DataTable.svelte";
   import type { DataGridColumn } from "@lilydesignsystem/svelte-data-grid";
@@ -24,7 +25,7 @@
   const columns: DataGridColumn[] = $derived([
     { id: "title", header: t("p.security.risk"), rowHeader: true, format: (v, r) => `${v}${rowOf<Row>(r).escalated ? " ⚠" : ""}` },
     { id: "item", header: t("p.security.item"), accessor: (r) => rowOf<Row>(r).item?.name ?? "—" },
-    { id: "status", header: t("p.security.status") },
+    { id: "status", header: t("p.security.status"), format: (v) => enumLabel("risk_status", v) },
     { id: "exposure", header: t("p.security.exposure"), align: "end" },
     { id: "owner_ref", header: t("p.security.owner"), format: (v) => (v ? String(v) : "—") },
   ]);
@@ -46,7 +47,7 @@
     <p class="muted">{register.unreviewed_at_late_stage.heuristic}</p>
     <ul data-testid="security-unreviewed">
       {#each register.unreviewed_at_late_stage.items as row (row.item.pid)}
-        <li>{row.item.name} <span class="muted">({row.stage})</span></li>
+        <li>{row.item.name} <span class="muted">({row.stage ? enumLabel("pk_gate", row.stage) : t("p.common.pre_gate")})</span></li>
       {:else}
         <li class="muted">{t("p.security.none_every_late_stage_item")}</li>
       {/each}

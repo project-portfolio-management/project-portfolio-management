@@ -5,6 +5,7 @@
   (`GET /api/status-updates/due`, most overdue first, NC-1 slice 12 part b), each linked to its status page.
 -->
 <script lang="ts">
+  import { enumLabel } from "#lib/enum-labels.js";
   import { rowOf } from "#lib/row-of.js";
   import DataTable from "#lib/components/DataTable.svelte";
   import type { DataGridCellContext, DataGridColumn } from "@lilydesignsystem/svelte-data-grid";
@@ -37,18 +38,19 @@
   });
 
   type Collection = Dashboard["collections"][number];
+  const stageWord = (s: string) => enumLabel("pk_gate", s);
   const columns: DataGridColumn[] = $derived([
-    { id: "collection", header: t("ppm.dashboard.collection"), rowHeader: true },
+    { id: "collection", header: t("ppm.dashboard.collection"), rowHeader: true, format: (v) => enumLabel("kind", v) },
     { id: "total", header: t("ppm.dashboard.total"), align: "end" },
     { id: "red", header: t("ppm.dashboard.red"), align: "end", accessor: (r) => rowOf<Collection>(r).rag.red, cellClass: "rag red" },
     { id: "amber", header: t("ppm.dashboard.amber"), align: "end", accessor: (r) => rowOf<Collection>(r).rag.amber, cellClass: "rag amber" },
     { id: "green", header: t("ppm.dashboard.green"), align: "end", accessor: (r) => rowOf<Collection>(r).rag.green, cellClass: "rag green" },
-    { id: "stages", header: t("ppm.dashboard.stages"), sortable: false, accessor: (r) => Object.entries(rowOf<Collection>(r).stages).map(([k, v]) => `${k}: ${v}`).join(", "), cell: stagesCell },
+    { id: "stages", header: t("ppm.dashboard.stages"), sortable: false, accessor: (r) => Object.entries(rowOf<Collection>(r).stages).map(([k, v]) => `${stageWord(k)}: ${v}`).join(", "), cell: stagesCell },
   ]);
 </script>
 
 {#snippet stagesCell({ row }: DataGridCellContext)}
-  {#each Object.entries(rowOf<Collection>(row).stages) as [stage, count] (stage)}<span class="chip">{stage}: {count}</span>{/each}
+  {#each Object.entries(rowOf<Collection>(row).stages) as [stage, count] (stage)}<span class="chip">{stageWord(stage)}: {count}</span>{/each}
 {/snippet}
 
 

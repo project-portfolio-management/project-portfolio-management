@@ -7,6 +7,7 @@
   may manage people.
 -->
 <script lang="ts">
+  import { enumLabel } from "#lib/enum-labels.js";
   import { rowOf } from "#lib/row-of.js";
   import { errorText } from "#lib/error-text.js";
   import DataTable from "#lib/components/DataTable.svelte";
@@ -183,7 +184,7 @@
     <label>{t("p.plans.pid.what_if.link")}
       <select bind:value={form.link}>
         <option value="">{t("p.plans.pid.what_if.choose")}</option>
-        {#each edges as l (l.pid)}<option value={l.pid}>{t("p.plans.pid.what_if.follows", { name: name(l.successor_pid), name2: name(l.predecessor_pid), toUpperCase: l.kind.toUpperCase() })}</option>{/each}
+        {#each edges as l (l.pid)}<option value={l.pid}>{t("p.plans.pid.what_if.follows", { name: name(l.successor_pid), name2: name(l.predecessor_pid), toUpperCase: enumLabel("link_kind", l.kind) })}</option>{/each}
       </select>
     </label>
   {:else}

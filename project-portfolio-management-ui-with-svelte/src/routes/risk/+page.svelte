@@ -6,6 +6,7 @@
   server-derived. English-first, like the other PPM views.
 -->
 <script lang="ts">
+  import { enumLabel } from "#lib/enum-labels.js";
   import { rowOf } from "#lib/row-of.js";
   import DataTable from "#lib/components/DataTable.svelte";
   import type { DataGridColumn } from "@lilydesignsystem/svelte-data-grid";
@@ -29,7 +30,7 @@
   type Post = RiskHeatmap["posture"][number];
   const topColumns: DataGridColumn[] = $derived([
     { id: "title", header: t("p.risk.risk"), rowHeader: true },
-    { id: "category", header: t("p.risk.category") },
+    { id: "category", header: t("p.risk.category"), format: (v) => enumLabel("risk_category", v) },
     { id: "exposure", header: t("p.risk.exposure"), align: "end" },
     { id: "item", header: t("p.risk.item"), accessor: (r) => rowOf<Top>(r).item?.name ?? "—" },
   ]);
@@ -59,7 +60,7 @@
   {#if heatmap.breaches.length > 0}
     <ul class="banner" data-testid="risk-breaches">
       {#each heatmap.breaches as breach, index (index)}
-        <li><code>{breach.rule}</code></li>
+        <li>{enumLabel("finding", breach.rule)}{breach.title ? `: ${String(breach.title)}` : ""}</li>
       {/each}
     </ul>
   {/if}

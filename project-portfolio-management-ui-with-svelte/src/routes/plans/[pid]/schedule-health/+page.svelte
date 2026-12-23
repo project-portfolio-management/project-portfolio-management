@@ -7,6 +7,7 @@
   a symbol, never colour alone.
 -->
 <script lang="ts">
+  import { enumLabel } from "#lib/enum-labels.js";
   import { rowOf } from "#lib/row-of.js";
   import { resource } from "#lib/resource.svelte.js";
   import DataTable from "#lib/components/DataTable.svelte";
@@ -75,7 +76,7 @@
   <p class="banner" role="note">{report.disclaimer}</p>
   <p class="small muted">
     {t("p.plans.pid.schedule_health.as_of", { as_of: formatDate(report.as_of) })}
-    {#if report.baseline}{t("p.plans.pid.schedule_health.baseline_version", { version: report.baseline.version })}{:else}{t("p.plans.pid.schedule_health.no_baseline_taken")}{/if} {tn("p.plans.pid.schedule_health.preset_thresholds_task", report.tasks, { preset: report.preset, source: report.thresholds.source, tasks: report.tasks })}
+    {#if report.baseline}{t("p.plans.pid.schedule_health.baseline_version", { version: report.baseline.version })}{:else}{t("p.plans.pid.schedule_health.no_baseline_taken")}{/if} {tn("p.plans.pid.schedule_health.preset_thresholds_task", report.tasks, { preset: enumLabel("health_preset", report.preset), source: enumLabel("threshold_source", report.thresholds.source === "default" ? "default" : "own"), tasks: report.tasks })}
   </p>
   <p aria-live="polite"><strong>{healthSummary(report)}.</strong></p>
   <form class="filter" onsubmit={(e) => { e.preventDefault(); void load(); }}>

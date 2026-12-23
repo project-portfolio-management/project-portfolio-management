@@ -6,6 +6,7 @@
   says so; it is never called "on track" by default.
 -->
 <script lang="ts">
+  import { enumLabel } from "#lib/enum-labels.js";
   import { errorText } from "#lib/error-text.js";
   import DataTable from "#lib/components/DataTable.svelte";
   import type { DataGridColumn } from "@lilydesignsystem/svelte-data-grid";
@@ -131,7 +132,7 @@
     </p>
   </header>
   <p class="small">
-    {t("c.MilestoneCard.due", { due: item.due, kind: item.kind })}
+    {t("c.MilestoneCard.due", { due: item.due, kind: enumLabel("milestone_kind", item.kind) })}
     {#if item.schedule.state}· <strong>{STATE_TEXT[item.schedule.state]}</strong>{/if}
     · <a href={localeHref(`/plans/${item.plan_pid}`)}>{t("c.MilestoneCard.view_plan")}</a>
   </p>

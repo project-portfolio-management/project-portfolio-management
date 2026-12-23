@@ -7,6 +7,7 @@
   other PPM views.
 -->
 <script lang="ts">
+  import { enumLabel } from "#lib/enum-labels.js";
   import { rowOf } from "#lib/row-of.js";
   import { errorText } from "#lib/error-text.js";
   import DataTable from "#lib/components/DataTable.svelte";
@@ -54,7 +55,7 @@
   ]);
   const linkColumns: DataGridColumn[] = $derived([
     { id: "item", header: t("p.engineering.item"), rowHeader: true, accessor: (r) => rowOf<Tracked>(r).item.name },
-    { id: "links", header: t("p.engineering.trackers"), sortable: false, accessor: (r) => rowOf<Tracked>(r).links.map((l) => `${l.scheme}:${l.value}`).join(" "), cell: trackersCell },
+    { id: "links", header: t("p.engineering.trackers"), sortable: false, accessor: (r) => rowOf<Tracked>(r).links.map((l) => `${enumLabel("id_scheme", l.scheme)}: ${l.value}`).join(" "), cell: trackersCell },
   ]);
   const releaseColumns: DataGridColumn[] = $derived([
     { id: "occurred_at", header: t("p.engineering.when") },
@@ -65,7 +66,7 @@
 </script>
 
 {#snippet trackersCell({ row }: DataGridCellContext)}
-  {#each rowOf<Tracked>(row).links as link (link.scheme + link.value)}<code>{link.scheme}:{link.value}</code>&nbsp;{/each}
+  {#each rowOf<Tracked>(row).links as link (link.scheme + link.value)}{enumLabel("id_scheme", link.scheme)}: <code>{link.value}</code>&nbsp;{/each}
 {/snippet}
 
 
@@ -86,10 +87,10 @@
   <div class="bands" data-testid="eng-moscow">
     {#each Object.entries(moscow.bands) as [band, items] (band)}
       <section>
-        <h3>{band} ({items.length})</h3>
+        <h3>{enumLabel("moscow", band)} ({items.length})</h3>
         <ul>
           {#each items as item (item.pid)}
-            <li>{item.name} <span class="muted">({item.kind})</span></li>
+            <li>{item.name} <span class="muted">({enumLabel("kind", item.kind)})</span></li>
           {:else}
             <li class="muted">—</li>
           {/each}

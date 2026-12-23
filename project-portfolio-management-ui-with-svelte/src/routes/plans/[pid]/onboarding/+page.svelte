@@ -7,6 +7,7 @@
   about a person needs the permission to manage people; without it the page says so.
 -->
 <script lang="ts">
+  import { enumLabel } from "#lib/enum-labels.js";
   import { errorText } from "#lib/error-text.js";
   import { t, localeHref, tn } from "#lib/i18n.svelte.js";
   import { formatDate } from "#lib/locale-format.js";
@@ -183,8 +184,8 @@
 <ul class="stack plain" data-testid="cases">
   {#each cases as c (c.pid)}
     <li class="surface">
-      <button class="button" type="button" onclick={() => show(c)} aria-label={`Open ${c.title}`}>{c.title}</button>
-      <span class="small muted">{t("p.plans.pid.onboarding.from", { status: c.status, effective_date: formatDate(c.effective_date), progressText: progressText(c.progress) })}</span>
+      <button class="button" type="button" onclick={() => show(c)} aria-label={t("p.plans.pid.onboarding.open_named", { title: c.title })}>{c.title}</button>
+      <span class="small muted">{t("p.plans.pid.onboarding.from", { status: enumLabel("case_status", c.status), effective_date: formatDate(c.effective_date), progressText: progressText(c.progress) })}</span>
     </li>
   {/each}
 </ul>
@@ -194,7 +195,7 @@
   <section class="surface stack" aria-labelledby="case-h" data-testid="case">
     <h2 id="case-h">{open.title}</h2>
     <p class="small muted">
-      {t("p.plans.pid.onboarding.effective", { status: open.status, v: open.subject_ref ? ` · ${open.subject_ref}` : "", effective_date: formatDate(open.effective_date), progressText: progressText(open.progress) })}
+      {t("p.plans.pid.onboarding.effective", { status: enumLabel("case_status", open.status), v: open.subject_ref ? ` · ${open.subject_ref}` : "", effective_date: formatDate(open.effective_date), progressText: progressText(open.progress) })}
     </p>
     <ol class="plain stack">
       {#each open.items as i (i.pid)}

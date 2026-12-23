@@ -8,6 +8,7 @@
   currency, in the catalogue's words (the roll-up's own `note` is not shown).
 -->
 <script lang="ts">
+  import { enumLabel } from "#lib/enum-labels.js";
   import { resource } from "#lib/resource.svelte.js";
   import DataTable from "#lib/components/DataTable.svelte";
   import type { DataGridCellContext, DataGridColumn } from "@lilydesignsystem/svelte-data-grid";
@@ -148,19 +149,19 @@
 
 {#if variance}
   {@render varianceTable(
-    "By category",
-    variance.by_category.map((g) => ({ key: g.category, variance: g.variance })),
+    t("p.financials.by_category"),
+    variance.by_category.map((g) => ({ key: enumLabel("pk_class", g.category), variance: g.variance })),
     "fin-by-category",
   )}
   {@render varianceTable(
-    "By collection",
-    variance.by_collection.map((g) => ({ key: g.collection, variance: g.variance })),
+    t("p.financials.by_collection"),
+    variance.by_collection.map((g) => ({ key: enumLabel("kind", g.collection), variance: g.variance })),
     "fin-by-collection",
   )}
   {@render varianceTable(
-    "By portfolio",
+    t("p.financials.by_portfolio"),
     variance.by_portfolio.map((g) => ({
-      key: g.portfolio?.name ?? "(unassigned)",
+      key: g.portfolio?.name ?? t("p.risk.unassigned"),
       variance: g.variance,
     })),
     "fin-by-portfolio",

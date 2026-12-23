@@ -148,25 +148,26 @@
   onMount(refresh);
 
   type Rule = Automation;
+  const statusWord = (s: string | null) => (s ? enumLabel("task_status", s) : t("p.automations.any"));
   const ruleColumns: DataGridColumn[] = $derived([
     { id: "name", header: t("p.automations.name_2"), rowHeader: true },
     { id: "plan_pid", header: t("p.automations.scope"), format: (v) => (v ? `${String(v).slice(0, 8)}…` : t("p.automations.every_plan")) },
-    { id: "trigger", header: t("p.automations.trigger_2"), accessor: (r) => { const x = rowOf<Rule>(r); return `${x.trigger_kind}${x.from_status || x.to_status ? ` (${x.from_status ?? t("p.automations.any")} → ${x.to_status ?? t("p.automations.any")})` : ""}`; } },
-    { id: "actions", header: t("p.automations.action_2"), accessor: (r) => rowOf<Rule>(r).actions.map((a) => a.kind).join(", ") },
+    { id: "trigger", header: t("p.automations.trigger_2"), accessor: (r) => { const x = rowOf<Rule>(r); return `${enumLabel("trigger_kind", x.trigger_kind)}${x.from_status || x.to_status ? ` (${statusWord(x.from_status)} → ${statusWord(x.to_status)})` : ""}`; } },
+    { id: "actions", header: t("p.automations.action_2"), accessor: (r) => rowOf<Rule>(r).actions.map((a) => enumLabel("action_kind", a.kind)).join(", ") },
     { id: "enabled", header: t("p.automations.state"), format: (v) => (v ? t("p.automations.on") : t("p.automations.off")) },
     { id: "pid", header: "", sortable: false, cell: ruleActions },
   ]);
   const scheduledColumns: DataGridColumn[] = $derived([
-    { id: "subject", header: t("p.automations.subject"), rowHeader: true, accessor: (r) => `${rowOf<ScheduledAction>(r).subject_kind} ${rowOf<ScheduledAction>(r).subject_pid.slice(0, 8)}…` },
-    { id: "action_kind", header: t("p.automations.action_2") },
+    { id: "subject", header: t("p.automations.subject"), rowHeader: true, accessor: (r) => `${enumLabel("subject", rowOf<ScheduledAction>(r).subject_kind)} ${rowOf<ScheduledAction>(r).subject_pid.slice(0, 8)}…` },
+    { id: "action_kind", header: t("p.automations.action_2"), format: (v) => enumLabel("action_kind", v) },
     { id: "due_at", header: t("p.automations.due") },
     { id: "source", header: t("p.automations.source"), accessor: (r) => (rowOf<ScheduledAction>(r).source_automation_pid ? t("p.automations.automation") : t("p.automations.operator")) },
     { id: "pid", header: "", sortable: false, cell: scheduledActions },
   ]);
   const runColumns: DataGridColumn[] = $derived([
     { id: "created_at", header: t("p.automations.when"), rowHeader: true },
-    { id: "subject", header: t("p.automations.subject"), accessor: (r) => `${rowOf<AutomationRun>(r).subject_kind} ${rowOf<AutomationRun>(r).subject_pid.slice(0, 8)}…` },
-    { id: "outcome", header: t("p.automations.outcome"), cellClass: (c) => (c.value === "failed" ? "cell-red" : "") },
+    { id: "subject", header: t("p.automations.subject"), accessor: (r) => `${enumLabel("subject", rowOf<AutomationRun>(r).subject_kind)} ${rowOf<AutomationRun>(r).subject_pid.slice(0, 8)}…` },
+    { id: "outcome", header: t("p.automations.outcome"), format: (v) => enumLabel("run_outcome", v), cellClass: (c) => (c.value === "failed" ? "cell-red" : "") },
     { id: "detail", header: t("p.automations.detail"), sortable: false, accessor: (r) => JSON.stringify(rowOf<AutomationRun>(r).detail) },
   ]);
 </script>

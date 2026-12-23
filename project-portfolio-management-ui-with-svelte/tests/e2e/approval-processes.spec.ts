@@ -125,7 +125,7 @@ test("a process is defined, started, followed and its to-do step completed", asy
   await page.getByRole("button", { name: "Show Release sign-off" }).click();
   const region = page.getByRole("region", { name: "Show Release sign-off" });
   await expect(region).toContainText("Tag the release (person:b) — waiting");
-  await expect(region).toContainText("step_completed");
+  await expect(region).toContainText("step 1: done");
   await settle(page);
   const axe = await new AxeBuilder({ page })
     .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])

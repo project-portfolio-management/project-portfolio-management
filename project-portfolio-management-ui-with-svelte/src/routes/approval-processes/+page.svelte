@@ -6,6 +6,7 @@
   an approval again. The service decides who may do what; a refusal is shown as a message.
 -->
 <script lang="ts">
+  import { enumLabel } from "#lib/enum-labels.js";
   import { errorReason, errorText } from "#lib/error-text.js";
   import { t } from "#lib/i18n.svelte.js";
   import { onMount } from "svelte";
@@ -30,6 +31,12 @@
   const ppm = PpmClient.withFetch();
   /** What a run can be about (the service's subject kinds that a person can name by id). */
   const SUBJECT_KINDS = ["plan", "task", "risk", "proposal", "idea", "canvas_item", "budget_line", "scenario", "document_version"] as const;
+
+  /** One line of a run's log in words: which step, or the process as a whole, and what became of it. */
+  const happened = (entry: { step: number | null; event: string }) =>
+    entry.step === null
+      ? t("p.processes.log_run", { what: enumLabel("process_event", entry.event) })
+      : t("p.processes.log_step", { n: entry.step + 1, what: enumLabel("process_event", entry.event) });
 
   let processes = $state<ProcessDefinition[] | null>(null);
   let runs = $state<ProcessRun[] | null>(null);
@@ -212,7 +219,7 @@
   {#if startFor}
     <form onsubmit={start} aria-label={t("p.processes.start_heading", { name: startFor.name })}>
       <label>{t("p.processes.subject_kind")}
-        <select bind:value={subjectKind}>{#each SUBJECT_KINDS as k (k)}<option value={k}>{k}</option>{/each}</select>
+        <select bind:value={subjectKind}>{#each SUBJECT_KINDS as k (k)}<option value={k}>{enumLabel("subject", k)}</option>{/each}</select>
       </label>
       <label>{t("p.processes.subject_pid")} <input bind:value={subjectPid} required /></label>
       <button type="submit">{t("p.processes.start")}</button>
@@ -306,7 +313,7 @@
         {@const label = processes?.find((p) => p.pid === run.process_pid)?.name ?? run.process_pid}
         {@const detail = shown[run.pid]}
         <li>
-          {t("p.processes.run_of", { name: label, kind: run.subject_kind, pid: run.subject_pid })}
+          {t("p.processes.run_of", { name: label, kind: enumLabel("subject", run.subject_kind), pid: run.subject_pid })}
           — {t("p.processes.status")}: <strong>{runStatusLabel(run.status)}</strong>
           <button type="button" aria-expanded={detail !== undefined} onclick={() => toggle(run)}>{detail ? t("p.processes.hide_run", { name: label }) : t("p.processes.show_run", { name: label })}</button>
           {#if detail}
@@ -327,7 +334,7 @@
                 <button type="button" onclick={() => act(run, () => ppm.resumeProcessRun(run.pid))}>{t("p.processes.resume")}</button>
               {/if}
               <h3>{t("p.processes.log")}</h3>
-              <ul>{#each detail.log ?? [] as entry, i (i)}<li class="small">{entry.at} — {entry.event}{entry.actor ? ` (${entry.actor})` : ""}{entry.note ? `: ${entry.note}` : ""}</li>{/each}</ul>
+              <ul>{#each detail.log ?? [] as entry, i (i)}<li class="small">{entry.at} — {happened(entry)}{entry.actor ? ` (${entry.actor})` : ""}{entry.note ? `: ${entry.note}` : ""}</li>{/each}</ul>
             </div>
           {/if}
         </li>

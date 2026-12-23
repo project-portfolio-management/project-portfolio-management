@@ -85,13 +85,13 @@ test.describe("automations", () => {
     ).toBeVisible();
     const rule = page.getByRole("row", { name: /Assign reviewer on review/ });
     await expect(rule).toContainText("every plan");
-    await expect(rule).toContainText("task_moved (in_progress → in_review)");
+    await expect(rule).toContainText("task moved (in progress → in review)");
     await expect(rule).toContainText("on");
     await expect(
       page.getByRole("row", { name: /review 33333333….*notify/ }),
     ).toContainText("operator");
     const run = page.getByRole("row", { name: /failed/ });
-    await expect(run).toContainText("task 33333333…");
+    await expect(run).toContainText("Task 33333333…");
     await expect(run).toContainText("no such person");
   });
 

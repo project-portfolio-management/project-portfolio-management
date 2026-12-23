@@ -165,7 +165,7 @@
     { id: "title", header: t("p.plans.pid.governance.benefit"), rowHeader: true, cell: benefitCell },
     { id: "target", header: t("p.plans.pid.governance.target"), align: "end", accessor: (r) => { const b = rowOf<BenefitRow>(r); return b.target_minor !== null ? money(b.target_minor, b.currency ?? "") : (b.target_note ?? "—"); } },
     { id: "realized_minor", header: t("p.plans.pid.governance.realized"), align: "end", format: (v, r) => (r.currency ? money(Number(v), String(r.currency)) : "—") },
-    { id: "status", header: t("p.plans.pid.governance.status"), cell: chip },
+    { id: "status", header: t("p.plans.pid.governance.status"), format: (v) => enumLabel("benefit_status", v), cell: chip },
     { id: "realize", header: "", sortable: false, accessor: () => "", cell: realizeCell },
   ]);
 </script>
@@ -193,7 +193,7 @@
   {/if}
 {/snippet}
 
-{#snippet lineCell({ row, formatted }: DataGridCellContext)}{formatted} <span class="chip">{row.category}</span>{/snippet}
+{#snippet lineCell({ row, formatted }: DataGridCellContext)}{formatted} <span class="chip">{enumLabel("pk_class", row.category)}</span>{/snippet}
 
 {#snippet rangeCell({ row }: DataGridCellContext)}
   <LineRange line={rowOf<BudgetLine>(row)} {pid} {ppm} onchange={refresh} onerror={(m) => (error = m)} />
@@ -216,7 +216,7 @@
   </form>
 {/snippet}
 
-{#snippet benefitCell({ row, formatted }: DataGridCellContext)}{formatted} <span class="chip">{row.category}</span>{/snippet}
+{#snippet benefitCell({ row, formatted }: DataGridCellContext)}{formatted} <span class="chip">{enumLabel("benefit_category", row.category)}</span>{/snippet}
 
 {#snippet realizeCell({ row }: DataGridCellContext)}
   {@const benefit = rowOf<BenefitRow>(row)}
@@ -249,8 +249,8 @@
 
 {#if summary}
   <section class="strip" data-testid="governance-strip">
-    <span class="chip">{t("p.plans.pid.governance.stage", { v: summary.stage ?? t("p.common.pre_gate") })}</span>
-    {#if summary.next_gate}<span class="chip">{t("p.plans.pid.governance.next", { next_gate: summary.next_gate })}</span>{/if}
+    <span class="chip">{t("p.plans.pid.governance.stage", { v: summary.stage ? enumLabel("pk_gate", summary.stage) : t("p.common.pre_gate") })}</span>
+    {#if summary.next_gate}<span class="chip">{t("p.plans.pid.governance.next", { next_gate: enumLabel("pk_gate", summary.next_gate) })}</span>{/if}
     <span class="chip">{t("p.plans.pid.governance.open_risks", { open: summary.risks.open })}</span>
     {#if summary.risks.materialized > 0}
       <span class="chip red">{t("p.plans.pid.governance.materialized", { materialized: summary.risks.materialized })}</span>
@@ -273,7 +273,7 @@
     <p class="small">
       {#each journey.reviews as review (review.pid)}
         <span class="chip" class:green={review.decision.startsWith("approved")}>
-          {review.gate}: {review.decision}
+          {enumLabel("pk_gate", review.gate)}: {enumLabel("gate_decision", review.decision)}
         </span>
       {/each}
     </p>
@@ -290,7 +290,7 @@
           );
         }}
       >
-        <span class="small">{t("p.plans.pid.governance.review")} <strong>{journey.next_gate}</strong>:</span>
+        <span class="small">{t("p.plans.pid.governance.review")} <strong>{enumLabel("pk_gate", journey.next_gate)}</strong>:</span>
         <select bind:value={gateDecision} aria-label={t("p.plans.pid.governance.decision")}>
           <option value="approved">{t("p.plans.pid.governance.approved")}</option>
           <option value="approved_with_conditions">{t("p.plans.pid.governance.approved_with_conditions")}</option>

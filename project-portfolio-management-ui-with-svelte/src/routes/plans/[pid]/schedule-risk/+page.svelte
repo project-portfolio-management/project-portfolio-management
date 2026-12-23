@@ -7,6 +7,7 @@
   fallback band; a risk that could not be used is named with the reason.
 -->
 <script lang="ts">
+  import { enumLabel } from "#lib/enum-labels.js";
   import { deploymentToday } from "#lib/deployment-day.js";
   import { rowOf } from "#lib/row-of.js";
   import { resource } from "#lib/resource.svelte.js";
@@ -102,7 +103,7 @@
 
 {#if run}
   <p class="small muted">
-    {t("p.plans.pid.schedule_risk.run_on_against_the_plan", { ranOn: formatDate(ranOn), seed: run.assumptions.seed, iterations: run.assumptions.iterations, distributionText: distributionText(run.assumptions), calendar: run.calendar })}
+    {t("p.plans.pid.schedule_risk.run_on_against_the_plan", { ranOn: formatDate(ranOn), seed: run.assumptions.seed, iterations: run.assumptions.iterations, distributionText: distributionText(run.assumptions), calendar: enumLabel("calendar_source", run.calendar) })}
   </p>
 
   <h2>{t("p.plans.pid.schedule_risk.when_it_finishes")}</h2>

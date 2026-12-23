@@ -7,6 +7,7 @@
   and the scatter has the same numbers beneath it.
 -->
 <script lang="ts">
+  import { enumLabel } from "#lib/enum-labels.js";
   import { rowOf } from "#lib/row-of.js";
   import { resource } from "#lib/resource.svelte.js";
   import DataTable from "#lib/components/DataTable.svelte";
@@ -126,7 +127,7 @@
 {#if result}
   {@const a = result.assumptions}
   <p class="small muted">
-    {t("p.plans.pid.joint_risk.run_summary", { currency: result.currency, seed: a.seed, iterations: a.iterations, distribution: a.distribution === "pert" ? t("p.plans.pid.joint_risk.dist_pert") : t("p.plans.pid.joint_risk.dist_triangular"), calendar: result.calendar })}
+    {t("p.plans.pid.joint_risk.run_summary", { currency: result.currency, seed: a.seed, iterations: a.iterations, distribution: a.distribution === "pert" ? t("p.plans.pid.joint_risk.dist_pert") : t("p.plans.pid.joint_risk.dist_triangular"), calendar: enumLabel("calendar_source", result.calendar) })}
   </p>
   {#if result.other_currencies_not_simulated.length > 0}
     <p class="banner" role="note">{t("p.plans.pid.joint_risk.budget_lines_in_are_not", { join: result.other_currencies_not_simulated.join(", ") })}</p>

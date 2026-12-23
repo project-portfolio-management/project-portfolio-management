@@ -19,7 +19,7 @@
     - option "—" [selected]
     - option "Proposed"
     - option "Active"
-    - option "OnHold"
+    - option "On hold"
     - option "Completed"
     - option "Cancelled"
   - text: Code

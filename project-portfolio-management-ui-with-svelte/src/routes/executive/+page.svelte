@@ -8,6 +8,7 @@
   views).
 -->
 <script lang="ts">
+  import { enumLabel } from "#lib/enum-labels.js";
   import { rowOf } from "#lib/row-of.js";
   import { errorText } from "#lib/error-text.js";
   import DataTable from "#lib/components/DataTable.svelte";
@@ -42,14 +43,14 @@
     }
   });
 
-  const bucketName = (p: { name: string } | null) => p?.name ?? "(unassigned)";
+  const bucketName = (p: { name: string } | null) => p?.name ?? t("p.risk.unassigned");
 
   type Health = ExecutiveHealth["portfolios"][number];
   type BenefitPortfolio = ExecutiveBenefits["portfolios"][number];
   type Dec = DecisionEntry;
   const healthColumns: DataGridColumn[] = $derived([
     { id: "portfolio", header: t("p.executive.portfolio"), rowHeader: true, accessor: (r) => bucketName(rowOf<Health>(r).portfolio) },
-    { id: "status", header: t("p.executive.status"), cell: statusCell, cellClass: (c) => ({ red: "cell-red", amber: "cell-amber", green: "cell-green" })[String(c.value)] ?? "" },
+    { id: "status", header: t("p.executive.status"), format: (v) => enumLabel("pk_zone", v), cell: statusCell, cellClass: (c) => ({ red: "cell-red", amber: "cell-amber", green: "cell-green" })[String(c.value)] ?? "" },
     { id: "members", header: t("p.executive.members"), align: "end" },
     { id: "red", header: t("ppm.dashboard.red"), align: "end", accessor: (r) => rowOf<Health>(r).rag.red },
     { id: "amber", header: t("ppm.dashboard.amber"), align: "end", accessor: (r) => rowOf<Health>(r).rag.amber },
@@ -77,21 +78,21 @@
     { id: "ratio", header: t("p.executive.realization"), align: "end", cell: ratioCell },
   ]);
   const alignmentColumns: DataGridColumn[] = $derived([
-    { id: "collection", header: t("p.executive.collection"), rowHeader: true },
+    { id: "collection", header: t("p.executive.collection"), rowHeader: true, format: (v) => enumLabel("kind", v) },
     { id: "total", header: t("p.executive.total"), align: "end" },
     { id: "aligned", header: t("p.executive.aligned"), align: "end" },
     { id: "unaligned", header: t("p.executive.unaligned"), align: "end", cellClass: (c) => (Number(c.value) > 0 ? "cell-amber" : "") },
   ]);
   const decisionColumns: DataGridColumn[] = $derived([
     { id: "at", header: t("p.executive.when"), rowHeader: true },
-    { id: "kind", header: t("p.executive.kind"), accessor: (r) => { const e = rowOf<Dec>(r); return `${e.kind}${e.gate ? ` · ${e.gate}` : ""}`; } },
-    { id: "decision", header: t("p.executive.decision") },
+    { id: "kind", header: t("p.executive.kind"), accessor: (r) => { const e = rowOf<Dec>(r); return `${enumLabel("decision_kind", e.kind)}${e.gate ? ` · ${enumLabel("pk_gate", e.gate)}` : ""}`; } },
+    { id: "decision", header: t("p.executive.decision"), format: (v) => enumLabel("gate_decision", v) },
     { id: "subject", header: t("p.executive.subject"), accessor: (r) => { const s = rowOf<Dec>(r).subject; return s.name ?? s.pid; } },
     { id: "actor", header: t("p.executive.actor"), accessor: (r) => { const e = rowOf<Dec>(r); return e.actor ?? e.sponsor ?? "—"; } },
   ]);
 </script>
 
-{#snippet statusCell({ value }: DataGridCellContext)}<span class={`rag rag-${value}`}>{value}</span>{/snippet}
+{#snippet statusCell({ value, formatted }: DataGridCellContext)}<span class={`rag rag-${value}`}>{formatted}</span>{/snippet}
 
 {#snippet ratioCell({ row, value }: DataGridCellContext)}
   {@const r = rowOf<BRow>(row)}
@@ -139,7 +140,7 @@
     <ul data-testid="exec-unaligned-items">
       {#each alignment.unaligned_items as row (row.item.pid)}
         <li>
-          {row.item.name} <span class="muted">({row.item.kind})</span>
+          {row.item.name} <span class="muted">({enumLabel("kind", row.item.kind)})</span>
           {#each row.planned as line (line.currency)}
             · {money(line.planned_minor, line.currency)}
           {/each}

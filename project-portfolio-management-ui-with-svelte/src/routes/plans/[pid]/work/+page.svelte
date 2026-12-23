@@ -7,6 +7,7 @@
   be placed is listed, never dropped.
 -->
 <script lang="ts">
+  import { enumLabel } from "#lib/enum-labels.js";
   import { rowOf } from "#lib/row-of.js";
   import { errorText } from "#lib/error-text.js";
   import { rebasedForms } from "#lib/rebase.js";
@@ -148,7 +149,7 @@
 
 {#snippet workTaskCell({ row }: DataGridCellContext)}
   {@const r = rowOf<WRow>(row)}
-  {r.title} <span class="muted small">({r.contour.replace("_", " ")})</span>
+  {r.title} <span class="muted small">({enumLabel("contour", r.contour)})</span>
 {/snippet}
 
 {#snippet workTotalCell({ row, formatted }: DataGridCellContext)}

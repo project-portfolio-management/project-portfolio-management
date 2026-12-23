@@ -114,7 +114,7 @@
   <section class="report">
     <p>
       <strong>{report.name}</strong>
-      <span class="chip">{report.collection}</span>
+      <span class="chip">{enumLabel("collection", report.collection)}</span>
       <button class="button small" onclick={() => run(report.pid)}>{t("ppm.reports.run")}</button>
       <a class="button small" href={ppm.reportCsvUrl(report.pid)} download>{t("p.reports.csv")}</a>
     </p>

@@ -208,7 +208,7 @@
         <ul>
           {#each record.identifiers as id, i (i)}
             <li>
-              {typeof id.scheme === "string" ? id.scheme : t("p.plans.pid.custom_scheme", { name: id.scheme.Custom })}:
+              {typeof id.scheme === "string" ? enumLabel("id_scheme", id.scheme) : t("p.plans.pid.custom_scheme", { name: id.scheme.Custom })}:
               <code>{id.value}</code>
             </li>
           {/each}
@@ -246,7 +246,7 @@
         {#each duplicates as dup (dup.pid)}
           <li class="surface row">
             <a href={localeHref(`/plans/${dup.pid}`)}>{dup.name}</a>
-            <span>{formatDecimal(dup.score, 3)} · {dup.confidence}</span>
+            <span>{formatDecimal(dup.score, 3)} · {enumLabel("band", dup.confidence.toLowerCase())}</span>
           </li>
         {/each}
       </ul>

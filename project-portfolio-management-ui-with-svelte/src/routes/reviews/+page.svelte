@@ -10,6 +10,7 @@
   outsider is a disclosure decision, not an inference.
 -->
 <script lang="ts">
+  import { enumLabel } from "#lib/enum-labels.js";
   import { rowOf } from "#lib/row-of.js";
   import { errorText } from "#lib/error-text.js";
   import DataTable from "#lib/components/DataTable.svelte";
@@ -135,12 +136,12 @@
   onMount(refresh);
 
   const columns: DataGridColumn[] = $derived([
-    { id: "subject", header: t("p.reviews.subject_2"), rowHeader: true, accessor: (r) => `${rowOf<Review>(r).subject_kind} ${rowOf<Review>(r).subject_pid.slice(0, 8)}…` },
+    { id: "subject", header: t("p.reviews.subject_2"), rowHeader: true, accessor: (r) => `${enumLabel("subject", rowOf<Review>(r).subject_kind)} ${rowOf<Review>(r).subject_pid.slice(0, 8)}…` },
     { id: "reviewer_ref", header: t("p.reviews.reviewer_2") },
-    { id: "reviewer_scope", header: t("p.reviews.scope_2"), cell: scopeCell },
+    { id: "reviewer_scope", header: t("p.reviews.scope_2"), format: (v) => enumLabel("review_scope", v), cell: scopeCell },
     { id: "expertise", header: t("p.reviews.expertise_2"), format: (v) => (v ? String(v) : "—") },
-    { id: "status", header: t("p.reviews.status_2") },
-    { id: "verdict", header: t("p.reviews.verdict"), accessor: (r) => { const x = rowOf<Review>(r); return x.status === "submitted" ? `${x.recommendation} · ${x.score ?? t("p.reviews.no_score")}` : "—"; } },
+    { id: "status", header: t("p.reviews.status_2"), format: (v) => enumLabel("review_status", v) },
+    { id: "verdict", header: t("p.reviews.verdict"), accessor: (r) => { const x = rowOf<Review>(r); return x.status === "submitted" ? `${enumLabel("recommendation", x.recommendation)} · ${x.score ?? t("p.reviews.no_score")}` : "—"; } },
     { id: "pid", header: t("p.reviews.actions"), sortable: false, cell: reviewActions },
   ]);
 </script>

@@ -6,6 +6,7 @@
   and every assumption, including that the inputs are independent.
 -->
 <script lang="ts">
+  import { enumLabel } from "#lib/enum-labels.js";
   import { rowOf } from "#lib/row-of.js";
   import DataTable from "#lib/components/DataTable.svelte";
   import type { DataGridCellContext, DataGridColumn } from "@lilydesignsystem/svelte-data-grid";
@@ -47,7 +48,7 @@
   ];
 </script>
 
-{#snippet lineNameCell({ row, formatted }: DataGridCellContext)}{formatted}{#if row.category} <span class="muted small">({row.category})</span>{/if}{/snippet}
+{#snippet lineNameCell({ row, formatted }: DataGridCellContext)}{formatted}{#if row.category} <span class="muted small">({enumLabel("pk_class", row.category)})</span>{/if}{/snippet}
 
 {#snippet lineSourceCell({ row, formatted }: DataGridCellContext)}{#if row.source === "fallback"}<span aria-hidden="true">▲</span> {/if}{formatted}{/snippet}
 

@@ -7,6 +7,7 @@
   then the finish cost is stated.
 -->
 <script lang="ts">
+  import { enumLabel } from "#lib/enum-labels.js";
   import { rowOf } from "#lib/row-of.js";
   import { arrow, formatDate } from "#lib/locale-format.js";
   import { errorText } from "#lib/error-text.js";
@@ -120,7 +121,7 @@
 
 {#if proposal}
   <p class="small muted">
-    {t("p.plans.pid.leveling.proposal_summary", { calendar: proposal.calendar, load: proposal.load_percent, critical: proposal.allow_critical ? t("p.plans.pid.leveling.may") : t("p.plans.pid.leveling.may_not") })}
+    {t("p.plans.pid.leveling.proposal_summary", { calendar: enumLabel("calendar_source", proposal.calendar), load: proposal.load_percent, critical: proposal.allow_critical ? t("p.plans.pid.leveling.may") : t("p.plans.pid.leveling.may_not") })}
     {#if proposal.truncated} · <strong>{t("p.plans.pid.leveling.the_search_stopped_at_its")}</strong>{/if}
   </p>
 

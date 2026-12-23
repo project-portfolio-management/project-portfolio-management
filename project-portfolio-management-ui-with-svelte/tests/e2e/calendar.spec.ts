@@ -98,7 +98,7 @@ test.describe("delivery calendar", () => {
     await stubMilestones(page);
     await page.goto("/en-001/calendar");
     const cal = page.getByTestId("milestone-calendar");
-    await expect(cal.getByText("demo: Sprint demo")).toBeVisible();
+    await expect(cal.getByText("demonstration: Sprint demo")).toBeVisible();
     await expect(cal.getByText("release: Go live ✓ done")).toBeVisible();
     await cal.getByRole("button", { name: "Agenda" }).click();
     await expect(

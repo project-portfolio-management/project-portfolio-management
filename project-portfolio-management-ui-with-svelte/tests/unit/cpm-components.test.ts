@@ -170,7 +170,7 @@ describe("NetworkDiagram", () => {
     const { root, done } = render(NetworkDiagram, { nodes, edges, chains: [] });
     const list = root.querySelector("details")?.textContent ?? "";
     expect(list).toContain("Design → Build");
-    expect(list).toContain("SS, lag 2");
+    expect(list).toContain("Start to start, lag 2");
     done();
   });
   it("selects with Enter", () => {

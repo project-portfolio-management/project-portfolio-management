@@ -154,6 +154,17 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 - Not done: the ledger's allocation date and a confidence assessment's date are still checked by the reader's own day before they are sent; the service decides by the deployment's.
   Not tried against a real service.
 
+### Fixed — pages show words, not stored codes (AU-145, second part, 2026-12-23)
+
+- About seventy places showed the service's code in every language: gates, decisions, benefit states and categories, review states, milestone kinds, findings, the calendar in use and
+  more, on 30 pages and in 6 components. They show a word from the catalogue now. In English, "in_progress", "OnHold", "cost_saving" and "approved_with_conditions" are "in progress",
+  "On hold", "cost saving" and "approved with conditions".
+- The identifier schemes on a plan have names ("Jira project key"). Three headings on the financial page and two measures on the flow page were English in every language.
+- The findings on the auditor and compliance pages say which plan, record or person they are about.
+- A test reads every component and refuses a code shown as it is.
+- Not done: the action names in the audit trail and the detail of an automation's run are still codes. 75 texts are machine-written in the other languages, not reviewed.
+  Not run against the real service.
+
 ## [0.3.1] - 2026-12-20
 
 ### Changed — release metadata and dependency pins (2026-12-20)

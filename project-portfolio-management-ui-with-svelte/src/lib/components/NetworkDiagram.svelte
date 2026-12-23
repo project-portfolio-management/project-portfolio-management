@@ -6,6 +6,7 @@
   ("SS +1 business day"). The list under the picture says the same thing in words.
 -->
 <script lang="ts">
+  import { enumLabel } from "#lib/enum-labels.js";
   import { t, tn } from "#lib/i18n.svelte.js";
   import { businessDays } from "#lib/units.js";
   import { arrow, formatDayMonth } from "#lib/locale-format.js";
@@ -133,7 +134,7 @@
         {#each edges as e (e.pid)}
           <li>
             {byPid.get(e.predecessor_pid)?.title ?? "?"} {arrow()} {byPid.get(e.successor_pid)?.title ?? "?"}
-            ({e.kind.toUpperCase()}{e.lag_days === 0 ? "" : tn("c.NetworkDiagram.lag", e.lag_days, { lag_days: e.lag_days })})
+            ({enumLabel("link_kind", e.kind)}{e.lag_days === 0 ? "" : tn("c.NetworkDiagram.lag", e.lag_days, { lag_days: e.lag_days })})
           </li>
         {/each}
         {#if edges.length === 0}<li>{t("c.NetworkDiagram.no_dependencies")}</li>{/if}

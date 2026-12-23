@@ -461,7 +461,7 @@
         <div class="row">
           <select bind:value={identifier.scheme} aria-label={t("p.plan_form.identifier_scheme", { n: i + 1 })}>
             {#each ALL_SCHEMES as scheme (String(scheme))}
-              <option value={scheme as IdentifierScheme}>{scheme}</option>
+              <option value={scheme as IdentifierScheme}>{enumLabel("id_scheme", scheme)}</option>
             {/each}
           </select>
           <input

@@ -6,6 +6,7 @@
   that day replaced marked "replaced" in words.
 -->
 <script lang="ts">
+  import { enumLabel } from "#lib/enum-labels.js";
   import { errorText } from "#lib/error-text.js";
   import DataTable from "#lib/components/DataTable.svelte";
   import type { DataGridColumn } from "@lilydesignsystem/svelte-data-grid";
@@ -137,7 +138,7 @@
     {#if trendText(item.trend)}· {trendText(item.trend)}{/if}
   </p>
   {#if staleText(item)}<p class="small stale">{staleText(item)}</p>{/if}
-  <p class="small muted">{thresholdText(k)}{#if k.cadence} {t("c.KpiCard.read", { cadence: k.cadence })}{/if}{#if k.owner_ref} · {k.owner_ref}{/if}</p>
+  <p class="small muted">{thresholdText(k)}{#if k.cadence} {t("c.KpiCard.read", { cadence: enumLabel("cadence", k.cadence) })}{/if}{#if k.owner_ref} · {k.owner_ref}{/if}</p>
 
   <details>
     <summary>{t("c.KpiCard.add_a_reading")}</summary>

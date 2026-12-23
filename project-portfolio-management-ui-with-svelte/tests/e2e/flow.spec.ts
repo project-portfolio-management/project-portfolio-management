@@ -120,7 +120,7 @@ const CONSTRAINTS = {
   tasks: 20,
   findings: [
     {
-      rule: "status_dominates_wait",
+      rule: "One state holds most of the waiting",
       subject: "in_review",
       detail: "52.0% of the plan's non-value-adding time sits in `in_review`",
       recoverable_ms: 62 * DAY,
@@ -266,7 +266,7 @@ test.describe("time-based analysis", () => {
 
     // Constraints are ranked by recoverable time.
     await expect(page.getByTestId("constraints")).toContainText(
-      "status_dominates_wait",
+      "One state holds most of the waiting",
     );
 
     // Cycle and lead time are always shown together.

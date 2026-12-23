@@ -30,6 +30,14 @@ class OkHttpTransportTest {
         assertEquals("""{"status":"done"}""", recorded.body?.utf8())
     }
 
+    // AU-147: an address saved before the check refused it, or a token no header can carry, is a failed call and not a crash.
+    @Test fun aRequestThatCannotBeBuiltIsAFailedCall() {
+        val failed = ApiResult.Failed(ApiError.Unreachable(ApiError.Unreachable.Reason.Network))
+        assertEquals(failed, ApiClient("https://ppm.example.org:99999", OkHttpTransport()).listPlans())
+        assertEquals(failed, ApiClient(server.url("/").toString(), OkHttpTransport()) { "to\nken" }.listPlans())
+        assertEquals(0, server.requestCount)
+    }
+
     @Test fun anErrorStatusIsAnAnswer() {
         server.enqueue(MockResponse.Builder().code(404).body("""{"status":404}""").build())
         val api = ApiClient(server.url("/").toString(), OkHttpTransport())

@@ -27,8 +27,8 @@
     <string name="server_check">Check address</string>
     <string name="server_save">Save</string>
     <string name="server_ready">The service answered and is ready.</string>
-    <string name="server_error_url">Enter an address that starts with https://. Only this computer\'s own addresses and the emulator\'s host (10.0.2.2) may use http://.</string>
-    <string name="server_error_issuer">Enter an issuer that starts with https://, or leave it empty for a development service.</string>
+    <string name="server_error_url">Enter an address that starts with https://. Only this computer\'s own addresses and the emulator\'s host (10.0.2.2) may use http://. A port is a number from 1 to 65535.</string>
+    <string name="server_error_issuer">Enter an issuer that starts with https://, or leave it empty for a development service. A port is a number from 1 to 65535.</string>
     <string name="server_error_issuer_required">Enter the sign-in issuer. Only a development address may be used without signing in.</string>
     <string name="server_error_client_id">Enter the client ID.</string>
     <string name="server_error_redirect">Enter a redirect URI that starts with io.github.projectportfoliomanagement.mobile:</string>
@@ -51,6 +51,7 @@
     <string name="auth_provider">The identity provider refused the sign-in: %1$s</string>
     <string name="auth_no_code">The identity provider did not complete the sign-in. Try again.</string>
     <string name="auth_unreachable">The identity provider could not be reached. Check your connection and try again.</string>
+    <string name="auth_not_kept">This device could not keep the sign-in safely. Restart the device, then sign in again.</string>
     <string name="auth_interrupted">The sign-in was interrupted. Try again.</string>
 
     <!-- MA-1.3 Plans -->

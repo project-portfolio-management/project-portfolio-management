@@ -134,6 +134,22 @@ class SessionTest {
         assertEquals(Tokens("a2"), store.load())
     }
 
+    // AU-147: tokens the store can no longer read end the session; the call is not sent without one (MA-2).
+    @Test fun tokensLostByTheStoreEndTheSession() {
+        val ran = mutableListOf<String>()
+        val store = InMemoryTokenStore(Tokens("a1"))
+        val session = Session(store, { null }, onSignedOut = { ran += "signed out" }, onRefused = { ran += "refused" })
+        assertEquals("a1", session.accessToken())
+        store.clear()
+        assertThrows(SignedOutException::class.java) { session.accessToken() }
+        assertEquals(listOf("signed out", "refused"), ran)
+        // Nobody is signed in now: there is no token to send, and nothing more to say.
+        assertNull(session.accessToken())
+        session.signedIn(Tokens("a2"))
+        session.signOut()
+        assertNull(session.accessToken())
+    }
+
     // A protected store that cannot write is a failed call, not a crash.
     @Test fun aStoreThatCannotSaveFailsTheCall() {
         val store = object : TokenStore {

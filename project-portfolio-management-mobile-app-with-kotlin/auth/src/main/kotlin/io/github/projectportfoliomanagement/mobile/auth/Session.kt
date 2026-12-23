@@ -7,7 +7,11 @@ import java.io.IOException
 
 /** Where the tokens are kept. On Android, values encrypted with an Android Keystore key (`:app` KeystoreTokenStore). */
 public interface TokenStore {
+    /** The tokens, or null when there are none or they can no longer be read. */
     public fun load(): Tokens?
+
+    /** Stores [tokens]; throws [IOException] when the device cannot. */
+    @Throws(IOException::class)
     public fun save(tokens: Tokens)
     public fun clear()
 }
@@ -31,7 +35,10 @@ public class Session(
     private val now: () -> Long = { System.currentTimeMillis() / 1000 },
     private val refreshMarginSeconds: Long = 60,
     private val onSignedOut: () -> Unit = {},
-    /** Runs, after [onSignedOut], when the provider refused the refresh: the session ended without being asked to. */
+    /**
+     * Runs, after [onSignedOut], when the provider refused the refresh or the store lost the tokens: the session ended
+     * without being asked to.
+     */
     private val onRefused: () -> Unit = {},
     /**
      * Guards the tokens and the generation. An owner that keeps state of its own in step with the session (the app's
@@ -48,12 +55,21 @@ public class Session(
     private val refreshLock = Any()
     private var generation: Long = 0
 
+    /** Whether there should be tokens, so that ones the store has lost are told apart from nobody being signed in. */
+    private var held: Boolean = store.load() != null
+
     private fun isFresh(tokens: Tokens): Boolean =
         tokens.expiresAt?.let { it - now() > refreshMarginSeconds } ?: true
 
     override fun accessToken(): String? {
         val gen = synchronized(stateLock) {
-            val loaded = store.load() ?: return null
+            val loaded = store.load()
+            if (loaded == null) {
+                if (!held) return null
+                // Lost by the store (AU-147). The call is not sent without them (MA-2).
+                end()
+                throw SignedOutException()
+            }
             if (isFresh(loaded)) return loaded.accessToken
             generation
         }
@@ -76,17 +92,23 @@ public class Session(
                         .onFailure { throw IOException("the new tokens could not be stored", it) }
                     return refreshed.accessToken
                 }
-                generation++
-                store.clear()
-                // Recorded before the lock is let go, so a sign-in or sign-out made at the same moment comes after and
-                // has the last word. Signed out first: what onRefused drops is rebuilt, and must not be rebuilt as a
-                // signed-in screen. Neither callback may block or call back into another thread.
-                together {
-                    onSignedOut()
-                    onRefused()
-                }
+                end()
             }
             throw SignedOutException()
+        }
+    }
+
+    /** Ends a session that nobody asked to end. Called under [stateLock]. */
+    private fun end() {
+        generation++
+        held = false
+        store.clear()
+        // Recorded before the lock is let go, so a sign-in or sign-out made at the same moment comes after and has the last
+        // word. Signed out first: what onRefused drops is rebuilt, and must not be rebuilt as a signed-in screen. Neither
+        // callback may block or call back into another thread.
+        together {
+            onSignedOut()
+            onRefused()
         }
     }
 
@@ -121,10 +143,19 @@ public class Session(
 
     public val isSignedIn: Boolean get() = synchronized(stateLock) { store.load() != null }
 
+    /** Stores the tokens of a sign-in; throws [IOException], with nobody signed in, when the device cannot (AU-147). */
+    @Throws(IOException::class)
     public fun signedIn(tokens: Tokens) {
         synchronized(stateLock) {
             generation++
-            store.save(tokens)
+            held = false
+            try {
+                store.save(tokens)
+            } catch (e: IOException) {
+                store.clear()
+                throw e
+            }
+            held = true
         }
     }
 
@@ -134,6 +165,7 @@ public class Session(
         // meanwhile and mark that session signed out while its tokens are stored.
         return synchronized(stateLock) {
             generation++
+            held = false
             val prev = store.load()
             store.clear()
             onSignedOut()

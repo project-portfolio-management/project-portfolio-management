@@ -18,9 +18,14 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
+import androidx.test.core.app.ApplicationProvider
+import io.github.projectportfoliomanagement.mobile.api.HttpTransport
+import io.github.projectportfoliomanagement.mobile.api.OkHttpTransport
 import io.github.projectportfoliomanagement.mobile.app.ui.PpmApp
 import io.github.projectportfoliomanagement.mobile.app.ui.PpmTheme
+import io.github.projectportfoliomanagement.mobile.app.ui.ServerViewModel
 import io.github.projectportfoliomanagement.mobile.auth.InMemoryTokenStore
+import io.github.projectportfoliomanagement.mobile.auth.TokenStore
 import io.github.projectportfoliomanagement.mobile.auth.Tokens
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -107,11 +112,13 @@ class AppUiTest {
         url: String = base,
         issuer: String = "https://id.example.org",
         io: CoroutineDispatcher = Dispatchers.Unconfined,
+        tokens: TokenStore = InMemoryTokenStore(if (signedIn) Tokens("tok") else null),
+        transport: HttpTransport = service,
     ) {
         graph = AppGraph(
             InMemorySettingsStore(ServerSettings(url, issuer, "ppm-mobile")),
-            InMemoryTokenStore(if (signedIn) Tokens("tok") else null),
-            service,
+            tokens,
+            transport,
             { opened += it },
             io = io,
         )
@@ -454,6 +461,35 @@ class AppUiTest {
         assertTrue("code_verifier=" in service.sent("POST", "$id/token")!!.body!!)
         rule.onNodeWithText("Alpha").assertExists()
         assertEquals("Bearer fresh", service.sent("GET", "$base/api/plans")!!.headers["Authorization"])
+    }
+
+    // AU-147: a device whose protected store does not work.
+    @Test fun aSignInTheDeviceCannotKeepSaysSo() {
+        val id = "https://id.example.org"
+        service.on(
+            "GET", "$id/.well-known/openid-configuration", 200,
+            """{"issuer":"$id","authorization_endpoint":"$id/auth","token_endpoint":"$id/token"}""",
+        )
+        service.on("POST", "$id/token", 200, """{"access_token":"fresh","expires_in":300}""")
+        start(signedIn = false, tokens = KeystoreTokenStore(ApplicationProvider.getApplicationContext()))
+        rule.onNode(hasText("Sign in") and hasClickAction()).performClick()
+        rule.waitForIdle()
+        graph.redirect = "${ServerSettings.REDIRECT_SCHEME}:/oauth2redirect?code=abc&state=${graph.pending!!.state}"
+        rule.waitForIdle()
+        rule.onNode(hasContentDescription("could not keep the sign-in", substring = true), useUnmergedTree = true).assertExists()
+        assertTrue(!graph.signedIn)
+        assertNull(service.sent("GET", "$base/api/plans"))
+        checkScreen()
+    }
+
+    // AU-147: saved by an earlier version, it ended the app at every start.
+    @Test fun aSavedAddressWithABadPortIsAnErrorAndNotACrash() {
+        start(url = "https://ppm.example.org:99999", transport = OkHttpTransport())
+        rule.onNode(hasContentDescription("The service could not be reached", substring = true), useUnmergedTree = true).assertExists()
+        val vm = ServerViewModel(graph)
+        vm.checkAddress()
+        assertEquals(listOf("url" to R.string.server_error_url), vm.problems)
+        assertTrue(!vm.save())
     }
 
     // Another redirect (a second press, the end-session return) while the tokens are fetched says that a sign-in was interrupted; it

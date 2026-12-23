@@ -43,7 +43,9 @@ back pops. The plan list and the task list read the first page the service answe
 - The redirect's parameters are read with calls that API 24 has. A redirect that is not a URI, or has a broken escape, carries
   nothing and is refused as one that does not match; no other failure is taken for that (AU-128).
 - Tokens: `KeystoreTokenStore` encrypts them with an AES-256-GCM key generated in the Android Keystore, and keeps the
-  ciphertext in a private SharedPreferences file. A value that does not decrypt is forgotten. Backup and device transfer
+  ciphertext in a private SharedPreferences file. A value that does not decrypt is forgotten, and so is one the Keystore fails
+  to read for any other reason: the app opens at the sign-in screen, and a session whose tokens are lost while it runs ends as
+  one the provider refused does, with no call sent. A sign-in whose tokens cannot be stored fails and says so (AU-147). Backup and device transfer
   exclude everything (`allowBackup="false"`, `backup_rules.xml`, `data_extraction_rules.xml`).
 - A token within 60 seconds of expiry is refreshed before a request; a failed refresh signs out.
 - Managed configuration (MA-8.3, MD-2): see "Managed configuration" below.
@@ -53,6 +55,9 @@ back pops. The plan list and the task list read the first page the service answe
   one snapshot, so a screen never reads half of a change and a change made on a background thread is whole (AU-87).
   Network calls are made with the lock let go.
 - The server settings (address, issuer, client ID, redirect URI) are not secrets and are kept in plain SharedPreferences.
+- An address is checked with the parser that sends the requests (OkHttp's), so one it cannot use, such as one with the port
+  99999, is refused on the server screen. One saved before that, and any request that cannot be built, is a call that got no
+  answer (MA-3) (AU-147).
 - HTTPS: the server screen refuses an `http://` address other than a development one, and
   `network_security_config.xml` permits cleartext only to `localhost`, `127.0.0.1` and `10.0.2.2`.
 

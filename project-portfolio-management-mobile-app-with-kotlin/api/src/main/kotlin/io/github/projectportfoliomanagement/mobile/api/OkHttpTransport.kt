@@ -5,6 +5,7 @@ import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.MediaType.Companion.toMediaTypeOrNull
 import java.util.concurrent.TimeUnit
+import java.io.IOException
 
 /** [HttpTransport] over OkHttp (OkHttp because `HttpURLConnection` cannot send `PATCH`, which the move needs). */
 public class OkHttpTransport(
@@ -18,9 +19,16 @@ public class OkHttpTransport(
     override fun execute(request: HttpRequest): HttpResponse {
         val contentType = request.headers.entries.firstOrNull { it.key.equals("Content-Type", ignoreCase = true) }?.value
         val body = request.body?.toRequestBody(contentType?.toMediaTypeOrNull())
-        val builder = Request.Builder().url(request.url).method(request.method, body)
-        request.headers.forEach { (name, value) -> builder.header(name, value) }
-        client.newCall(builder.build()).execute().use { response ->
+        // OkHttp throws unchecked on an address or a header it cannot send. No answer came, so it is a failed call like any
+        // other, not the end of the app (AU-147). The cause is left out: it may quote the header.
+        val built = try {
+            val builder = Request.Builder().url(request.url).method(request.method, body)
+            request.headers.forEach { (name, value) -> builder.header(name, value) }
+            builder.build()
+        } catch (_: IllegalArgumentException) {
+            throw IOException("the request could not be built")
+        }
+        client.newCall(built).execute().use { response ->
             return HttpResponse(response.code, response.body.string())
         }
     }

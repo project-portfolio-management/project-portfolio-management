@@ -2,6 +2,14 @@
 
 ## 0.1.0 (unreleased)
 
+Fixed (AU-147, 2026-12-23): an address with a bad port (`https://portfolio.example.org:99999`) passed the check, ended the app when it was
+used, and once saved could do so at every start. The check now uses OkHttp's parser, which sends the requests; an address saved before
+is a call that could not be made, with the usual message, and can be changed from the sign-in screen. The address messages name the port.
+A Keystore that fails with an unchecked exception ended the app too: the tokens are now forgotten and the person signs in again, and a
+sign-in the device cannot keep says so. A session whose tokens the store has lost ends, where its next call went out with no token. Tests of
+each (failed before), with a Keystore provider made to fail. **Not done:** no faulty Keystore was seen on a device; a fault that would have
+passed also costs a sign-in; the words on a saved bad address say to check the connection, not the address.
+
 Fixed (AU-146, 2026-12-23): trying a create again after a time-out could make a second plan. Each create now sends an `Idempotency-Key`: the same for the
 same plan sent again from the same form, another for a changed plan or a new form. The service's `409` about such a key is no longer read as
 "a plan like this already exists"; it says that an earlier try may have created the plan. Tests in the form (failed before) and of the request

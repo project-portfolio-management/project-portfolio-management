@@ -63,6 +63,8 @@ public sealed interface AuthFailure {
     public data object NoCode : AuthFailure
     /** The provider could not be reached, or answered with something the app cannot read. */
     public data class Unreachable(val status: Int?) : AuthFailure
+    /** The device could not store the tokens (AU-147). */
+    public data object NotKept : AuthFailure
 }
 
 public sealed interface AuthResult<out T> {

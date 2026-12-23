@@ -34,6 +34,7 @@ import io.github.projectportfoliomanagement.mobile.auth.AuthFailure
 import io.github.projectportfoliomanagement.mobile.auth.AuthResult
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.IOException
 
 class SignInViewModel(private val graph: AppGraph) : ViewModel() {
     sealed interface State {
@@ -95,7 +96,11 @@ class SignInViewModel(private val graph: AppGraph) : ViewModel() {
                 is AuthResult.Failed -> state = failed(done.failure)
                 is AuthResult.Ok -> {
                     state = State.Idle
-                    graph.signedIn(done.value)
+                    try {
+                        graph.signedIn(done.value)
+                    } catch (_: IOException) {
+                        state = failed(AuthFailure.NotKept)
+                    }
                 }
             }
         }
@@ -111,6 +116,7 @@ fun authFailureText(failure: AuthFailure?): String = when (failure) {
     is AuthFailure.Provider -> stringResource(R.string.auth_provider, failure.description ?: failure.error)
     AuthFailure.NoCode -> stringResource(R.string.auth_no_code)
     is AuthFailure.Unreachable -> stringResource(R.string.auth_unreachable)
+    AuthFailure.NotKept -> stringResource(R.string.auth_not_kept)
 }
 
 @Composable

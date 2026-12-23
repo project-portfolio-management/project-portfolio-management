@@ -374,7 +374,9 @@ test("each form of the programme page keeps what is typed when another is saved"
     () => (refuse ? REFUSED : { json: {} }),
   );
   await page.goto(`/en-001/plans/${PID}/programme`);
-  await expect(page.getByText("Programme status")).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Programme status", exact: true }),
+  ).toBeVisible();
   await settle(page);
 
   // The delivery model is chosen; the reporting method is saved.

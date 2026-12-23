@@ -9,6 +9,9 @@ import { PAGES_EN } from "../../src/lib/i18n-pages";
 // A sentence of the page text with no letter or mark a minifier would write another way.
 const PROBE = "p.plans.pid.earned_value.rollup_left_out" as const;
 
+// A script may still be on its way when a test ends: its handler ends first, or its error is counted against the next test.
+test.afterEach(({ page }) => page.unrouteAll({ behavior: "wait" }));
+
 /** Every script the page downloads that holds the text; each such script waits `delay` ms on its way. */
 async function scriptsHolding(page: Page, text: string, delay = 0) {
   const found: string[] = [];

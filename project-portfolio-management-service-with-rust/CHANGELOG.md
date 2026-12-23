@@ -223,6 +223,12 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 - Free float is now a slip of the start, as total float is. A chain of critical tasks runs across the assignee's days off.
 - A baseline taken before shows the new dates as a change. Not verified: the time a simulation takes on a large plan with many own calendars.
 
+### Documentation — what the search index of a replica holds (AU-137) (2026-12-23)
+
+- The deployment guide, the runbook and the spec said, or let one think, that each replica's index holds every plan. A replica indexes only what is saved through itself, until
+  its index is filled again. The service is designed for one instance.
+- Not done: an index that follows the other replicas.
+
 ### Fixed — a rebuild of the search index leaves the service free, and misses no plan (AU-137) (2026-12-23)
 
 - Each plan was committed to the index by itself, on a thread that also answers requests. A page of plans is now one commit, on a thread of its own: 3,001 plans took 2.8 s in

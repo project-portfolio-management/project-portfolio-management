@@ -2148,7 +2148,8 @@ and its English `detail`; each fact a screen must show is a field, not only Engl
   page before, and each page is one commit on the blocking pool, so the service answers and ordinary writes go on. A write to
   the index that fails removes the file, and a rebuild under way then does not write it. A process that stops between a plan's
   commit in the database and its write to the index leaves the file, so that one change stays missing: the runbook says what to
-  do after a crash. The `search_reindex` task clears it first and needs the service stopped, as
+  do after a crash. The file speaks for one instance: a plan saved through another replica reaches this index only when it is
+  filled again, so several replicas do not find the same plans (`operations/deployment.md`). The `search_reindex` task clears it first and needs the service stopped, as
   the service holds the index (AU-137). Tests: `tests/requests/search_reindex.rs`.
 - **The audit trail is read through an index, and counted where it is.** `audit_logs` has an index by record and one by action and
   time. `GET /api/auditor/findings` counts the rows with no actor in the database and reads only the decisions its rules compare,

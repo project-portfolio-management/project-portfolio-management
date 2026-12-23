@@ -387,7 +387,10 @@ The service is designed for a single node today. Before running replicas:
 - **Artifacts** must be on shared storage (or replaced by an object store), or
   a file uploaded through one replica is a `404` through another.
 - **Rate limits** are per process, so each replica enforces its own share.
-- **The search index** is local to each replica and each rebuilds it.
+- **The search index** is local to each replica, and a replica writes to it only the plans that are saved through itself. A plan
+  saved through another is not found by its search, nor by its check for duplicates, until its own index is filled again: at a
+  start without the file `complete` ([Runbook](runbook.md#search-finds-nothing-or-is-stale)). That file says that a replica has
+  every plan of its own, not that it has those of the others.
 - The scheduled loops would run on every replica; enable them on one.
 
 ## Kubernetes and Helm

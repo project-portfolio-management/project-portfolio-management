@@ -96,6 +96,8 @@ writes this file fills an older index once.
 After a crash, or a container that was killed, the index can miss the changes that were being saved at that moment, and it
 is still marked complete: remove the file `complete` before the start, or rebuild by hand.
 
+A replica does not learn of plans saved through another one, whatever the file says.
+
 To rebuild by hand, either way for each replica, as each has its own index:
 
 - **stop the service**, run `<service> task search_reindex`, and start it. The

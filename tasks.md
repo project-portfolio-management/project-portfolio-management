@@ -5411,7 +5411,7 @@ Order and reasons: [`plan.md`](plan.md) §100. A fix is one commit with its spec
 
 - [x] **AU-153 (S) — The public-identifier scan skips file names that are not ASCII** **Fixed 2026-12-23.** (2,500 of 6,936 files). **Acceptance:** every tracked file is read or
   named as skipped; the self-test plants a file with such a name and runs in CI. RE-30 is not fully done until then.
-- [ ] **AU-154 (S, part owner) — Pull requests always show red.** **Acceptance:** the owner turns on the dependency graph, or the job goes; Svelte is
+- [ ] **AU-154 (S, part owner) — Pull requests always show red.** **The lock files done 2026-12-23.** **Acceptance:** the owner turns on the dependency graph, or the job goes; Svelte is
   raised in both packages together; every cargo test job refuses a lock file that does not fit.
 - [x] **AU-155 (M) — Gates with gaps.** **Fixed 2026-12-23; the release part is not yet run.** **Acceptance:** the mutation check compares with the last commit that passed; a release needs a push run on
   `main` and waits for the bill of materials; the unused-dependency and link checks read what they say; the tests of the local CI scripts run in CI.

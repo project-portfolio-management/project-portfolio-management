@@ -18,6 +18,8 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 23 December
 
+- **CI's cargo jobs refuse a lock file that does not fit (AU-154, part).** Eleven commands ran without `--locked` and would pass on a lock file nobody
+  committed. Not done: the dependency graph, which is the owner's setting, and Svelte raised in both packages together.
 - **CI's gates read what they say (AU-155).** The mutation checks compare with the last commit that passed CI, not with the push before, so the next push no longer
   forgets a surviving mutant. A release needs a passing push run on `main`, and no image is published before the bills of materials are made. The
   unused-dependency jobs each read their own project, and the link check reads `.github`, `.claude` and the site's folder. The tests of the local CI scripts run in

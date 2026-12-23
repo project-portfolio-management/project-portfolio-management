@@ -55,21 +55,21 @@ jobs:
         run: cargo metadata --locked --format-version 1 --manifest-path fuzz/Cargo.toml > /dev/null
       # `--all` and `--workspace`: the service and its `domain` crate (the pure modules) together.
       - run: cargo fmt --all --check
-      - run: cargo clippy --workspace --all-targets --all-features -- -D warnings
+      - run: cargo clippy --locked --workspace --all-targets --all-features -- -D warnings
       # Rustdoc: no broken or ambiguous intra-doc link, public or private (they rot silently otherwise).
-      - run: cargo doc --workspace --no-deps --document-private-items
+      - run: cargo doc --locked --workspace --no-deps --document-private-items
         env:
           RUSTDOCFLAGS: -D warnings
       # spec/rust-checked-arithmetic RCA-ENF-5: no saturating, wrapping or overflowing arithmetic anywhere in the workspace.
       - run: "! grep -rnwE '(saturating|wrapping|overflowing)_[a-z0-9_]+' --include='*.rs' src domain/src datetime/src migration"
       # cargo-nextest (service/.config/nextest.toml): a process per test, in parallel; doctests are not run (they never were).
-      - run: cargo nextest run --workspace --lib --profile ci
+      - run: cargo nextest run --locked --workspace --lib --profile ci
       # The migration crate's own checks: the embedded files are sqlx's reading of migrations/, one per old migration name.
-      - run: cargo clippy -p project-portfolio-management-migration --all-targets -- -D warnings
-      - run: cargo nextest run -p project-portfolio-management-migration --profile ci
+      - run: cargo clippy --locked -p project-portfolio-management-migration --all-targets -- -D warnings
+      - run: cargo nextest run --locked -p project-portfolio-management-migration --profile ci
       # The one integration-test binary (tests/main.rs): every test that needs no database or container. The rest
       # are `#[ignore]`d and run in `api-db`.
-      - run: cargo nextest run --test main --profile ci
+      - run: cargo nextest run --locked --test main --profile ci
 
   api-db:
     name: API (Postgres 19 integration tests, ${{ matrix.suite }})
@@ -125,7 +125,7 @@ jobs:
       - name: Database suites
         env:
           FILTER: ${{ matrix.filter }}
-        run: cargo nextest run --profile db --test main --run-ignored only -E "$FILTER"
+        run: cargo nextest run --locked --profile db --test main --run-ignored only -E "$FILTER"
       # RE-28: every PL/pgSQL function, read by plpgsql_check on a freshly migrated database (spec/10-persistence.md). The image is
       # test-only and is built here; the extension is not in the database the tests above ran on. It needs Docker, which this
       # runner has, and `psql`, which it has too.
@@ -270,7 +270,7 @@ jobs:
       - name: Put real data in the source database (migrations + a few suites that leave rows)
         run: |
           set -euo pipefail
-          cargo nextest run --profile db --test main --run-ignored only -E 'test(/^approvals::/) or test(/^feeds::/) or test(/^planner::/) or test(/^private_aggregates::/)'
+          cargo nextest run --locked --profile db --test main --run-ignored only -E 'test(/^approvals::/) or test(/^feeds::/) or test(/^planner::/) or test(/^private_aggregates::/)'
           mkdir -p "$ARTIFACT_DIR/ab/cd" && echo "attachment bytes" > "$ARTIFACT_DIR/ab/cd/example"
           printf '\000\377' > "$ARTIFACT_DIR/ab/cd/"$'ملف\n資料'
           ../scripts/restored-probe.sh seed ppm_source
@@ -342,11 +342,11 @@ jobs:
       - name: The fuzz lockfile fits its manifests (if not, run `cargo metadata` in fuzz/ and commit its Cargo.lock)
         run: cargo metadata --locked --format-version 1 --manifest-path fuzz/Cargo.toml > /dev/null
       - run: cargo fmt --check
-      - run: cargo clippy --all-targets --all-features -- -D warnings
-      - run: cargo doc --no-deps
+      - run: cargo clippy --locked --all-targets --all-features -- -D warnings
+      - run: cargo doc --locked --no-deps
         env:
           RUSTDOCFLAGS: -D warnings
-      - run: cargo test
+      - run: cargo test --locked
 
   mutants:
     name: Matcher mutation test of the changed lines (cargo-mutants)

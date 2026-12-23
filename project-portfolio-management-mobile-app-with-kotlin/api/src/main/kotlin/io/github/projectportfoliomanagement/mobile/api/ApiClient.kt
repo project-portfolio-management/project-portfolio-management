@@ -58,18 +58,30 @@ public class ApiClient(
         WireJson.encodeToString(TaskMove.serializer(), TaskMove(status)),
     ) { WireJson.decodeFromString(Task.serializer(), it) }
 
-    /** `POST /api/plans`; answers `{pid, name}`. A `409` is [ApiError.Duplicate]. */
-    public fun createPlan(plan: NewPlan): ApiResult<PlanRef> = call(
+    /**
+     * `POST /api/plans`; answers `{pid, name}`. A `409` is [ApiError.Duplicate] or [ApiError.EarlierTry].
+     * [idempotencyKey] stays the same when the same plan is sent again, so that a try whose answer was lost does not make
+     * a second plan (AU-146), and is another for another plan.
+     */
+    public fun createPlan(plan: NewPlan, idempotencyKey: String): ApiResult<PlanRef> = call(
         "POST",
         "/api/plans",
         WireJson.encodeToString(NewPlan.serializer(), plan),
         isCreate = true,
+        idempotencyKey = idempotencyKey,
     ) { WireJson.decodeFromString(PlanRef.serializer(), it) }
 
     /** The request [call] sends; public so tests can state it exactly. */
-    public fun request(method: String, path: String, body: String?, authorised: Boolean = true): HttpRequest {
+    public fun request(
+        method: String,
+        path: String,
+        body: String?,
+        authorised: Boolean = true,
+        idempotencyKey: String? = null,
+    ): HttpRequest {
         val headers = linkedMapOf("Accept" to "application/json", "Accepts-version" to "1.0")
         if (body != null) headers["Content-Type"] = "application/json"
+        if (idempotencyKey != null) headers["Idempotency-Key"] = idempotencyKey
         if (authorised) tokens.accessToken()?.let { headers["Authorization"] = "Bearer $it" }
         return HttpRequest(method, base + path, headers, body)
     }
@@ -80,10 +92,11 @@ public class ApiClient(
         body: String?,
         authorised: Boolean = true,
         isCreate: Boolean = false,
+        idempotencyKey: String? = null,
         decode: (String) -> T,
     ): ApiResult<T> {
         val response = try {
-            transport.execute(request(method, path, body, authorised))
+            transport.execute(request(method, path, body, authorised, idempotencyKey))
         } catch (e: IOException) {
             return ApiResult.Failed(ErrorMapping.fromException(e))
         } catch (_: SignedOutException) {

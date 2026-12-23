@@ -50,9 +50,11 @@ public struct PortfolioClient: Sendable {
         return try decode(PlanTask.self, try await send(request))
     }
 
-    public func createPlan(_ plan: NewPlan) async throws(APIError) -> PlanRef {
+    /// `idempotencyKey`: the same for the same plan sent again, another for another (AU-146).
+    public func createPlan(_ plan: NewPlan, idempotencyKey: String) async throws(APIError) -> PlanRef {
         let token = try await bearer()
-        return try decode(PlanRef.self, try await send(Endpoints.createPlan(base: baseURL, plan: plan, token: token)))
+        let request = Endpoints.createPlan(base: baseURL, plan: plan, idempotencyKey: idempotencyKey, token: token)
+        return try decode(PlanRef.self, try await send(request))
     }
 
     private func bearer() async throws(APIError) -> String? {

@@ -113,6 +113,7 @@
     <string name="error_forbidden_no_rule">The service did not name the rule that refused it.</string>
     <string name="error_not_found">This plan or task is not there. It may have been deleted, or merged into another plan.</string>
     <string name="error_duplicate">A plan like this already exists.</string>
+    <string name="error_earlier_try">An earlier try at this plan may have created it. Look for it in the list of plans. If it is not there, open a new form and try again.</string>
     <string name="error_invalid_heading">The service did not accept this</string>
     <string name="error_unreachable_heading">The service could not be reached</string>
     <string name="error_unreachable_network">Check your connection, then try again.</string>

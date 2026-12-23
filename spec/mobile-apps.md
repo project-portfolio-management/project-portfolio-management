@@ -34,6 +34,11 @@ answer that arrives after an edit is dropped, and one check runs at a time (the 
 Each time the new-plan form is opened it is empty. A save that succeeds after the person has left the form (Back or
 Cancel) opens nothing and closes nothing; the service may still have created the plan.
 
+The create sends an `Idempotency-Key` (NFR-7), a new random one for each form and body. The same plan sent again from the same form keeps
+its key, so that a try whose answer was lost does not make a second plan: the service gives its first answer again. A plan changed since has
+another key, as the service refuses a key used for two requests, and going back to an earlier text takes that text's key again. The keys
+are held in memory and go with the form (AU-146).
+
 The wire shapes are the service's: `Plan` (the matcher type), `PlanRef` (`{pid, name}`), and the task row
 (`pid`, `title`, `description`, `status` one of `todo`, `in_progress`, `in_review`, `done`, `blocked`, `assignee_ref`,
 `points`, `due_date`, `blocked_days`, …). `PlanStatus` is a unit string or `{"Custom": "…"}`; an app reads both and
@@ -81,6 +86,7 @@ HTTPS is required for the service and the issuer, except for those same developm
 | `403` | Says the person is not allowed to do this, and shows the rule the service names in the body |
 | `404` | Says the plan or task is not there (it may have been deleted or merged) |
 | `409` on create | Says a plan like this already exists (the service's create gives no such answer today) |
+| `409` on create, with the code `idempotency_in_progress` or `idempotency_answer_not_kept` | Says an earlier try may have created the plan, and to look for it in the list before trying again in a new form (AU-146) |
 | `422` on a form | Shows every problem the service lists, beside the field it names where it names one, with Lily's `ErrorSummary` |
 | `422` on a move (a WIP limit or a workflow refusal) | Shows the service's reason in a `LilyAlert` |
 | any other answer (`400`, another `4xx`, a success the app cannot read) | Says it got an answer it did not expect, with the status code |
@@ -128,10 +134,9 @@ another Lily monorepo checkout to use it instead. When Lily publishes, the apps 
 - UI tests drive the plans list, the plan screen, a move, and a create against the stub, and run the accessibility
   audit (MA-4).
 
-**Known defects (audit of 22 December 2026, read and not run on a device).** Trying a create again after a time-out can make a second plan,
-as neither app sends an `Idempotency-Key` (AU-146). A bad port or a faulty Keystore can crash the Android app (AU-147). On iOS a cancelled
-search shows "could not be reached", and sign-out waits on the network (AU-148). Rotating an Android phone loses the typed plan (AU-149). Lists are cut at the first page
-without saying so (AU-150). AU-146 to AU-148 are to be fixed before either app is released. Sign-in on Android 12L and earlier was mended on
+**Known defects (audit of 22 December 2026, read and not run on a device).** A bad port or a faulty Keystore can crash
+the Android app (AU-147). On iOS a cancelled search shows "could not be reached", and sign-out waits on the network (AU-148). Rotating an Android phone loses the typed plan (AU-149). Lists are cut at the first page
+without saying so (AU-150). AU-147 and AU-148 are to be fixed before either app is released. Sign-in on Android 12L and earlier was mended on
 23 December 2026 (AU-128), and still has to be run once on an emulator at API 32 or lower before a release.
 
 ## MA-7 Not built in the first slice

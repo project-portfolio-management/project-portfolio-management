@@ -31,9 +31,16 @@ class ErrorMappingTest {
     }
 
     @Test fun row409OnCreateIsADuplicate() {
-        assertEquals(ApiError.Duplicate, failed(api(problem(409, "duplicate")).createPlan(NewPlan("A"))))
+        assertEquals(ApiError.Duplicate, failed(api(problem(409, "duplicate")).createPlan(NewPlan("A"), "k")))
         // A 409 anywhere else is not "a plan like this exists".
         assertEquals(ApiError.Unexpected(409, "duplicate"), failed(api(problem(409, "duplicate")).moveTask("p", "t", "done")))
+    }
+
+    // AU-146: a 409 about the request's key says nothing about another plan.
+    @Test fun row409AboutAnEarlierTryIsNotADuplicate() {
+        for (code in listOf("idempotency_in_progress", "idempotency_answer_not_kept")) {
+            assertEquals(ApiError.EarlierTry, failed(api(problem(409, "x", code)).createPlan(NewPlan("A"), "k")))
+        }
     }
 
     @Test fun row422ListsEveryProblemWithItsField() {
@@ -47,7 +54,7 @@ class ErrorMappingTest {
                     FieldProblem(null, "WIP limit reached"),
                 ),
             ),
-            failed(api(problem(422, detail, "validation")).createPlan(NewPlan(""))),
+            failed(api(problem(422, detail, "validation")).createPlan(NewPlan(""), "k")),
         )
     }
 
@@ -55,7 +62,7 @@ class ErrorMappingTest {
         val body = """{"status":422,"detail":"two problems","errors":{"name":["is required"],"start_date":"not a date"}}"""
         assertEquals(
             ApiError.Invalid(listOf(FieldProblem("name", "is required"), FieldProblem("start_date", "not a date"))),
-            failed(api(HttpResponse(422, body)).createPlan(NewPlan(""))),
+            failed(api(HttpResponse(422, body)).createPlan(NewPlan(""), "k")),
         )
     }
 
@@ -67,6 +74,6 @@ class ErrorMappingTest {
     }
 
     @Test fun otherStatusesAreUnexpected() {
-        assertEquals(ApiError.Unexpected(400, "bad body"), failed(api(problem(400, "bad body")).createPlan(NewPlan("A"))))
+        assertEquals(ApiError.Unexpected(400, "bad body"), failed(api(problem(400, "bad body")).createPlan(NewPlan("A"), "k")))
     }
 }

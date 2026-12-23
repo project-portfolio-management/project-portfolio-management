@@ -51,6 +51,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.time.Instant
 import java.time.ZoneOffset
+import java.util.UUID
 
 /** A form problem: the wire field it belongs to (or null), and its words: the app's ([res]) or the service's ([text]). */
 data class FormProblem(val field: String?, val res: Int? = null, val text: String? = null)
@@ -74,6 +75,13 @@ class NewPlanViewModel(private val graph: AppGraph) : ViewModel() {
     var refusals by mutableIntStateOf(0)
         private set
 
+    /**
+     * The `Idempotency-Key` of each plan this form has sent (AU-146). The same plan sent again keeps its key, so the service
+     * makes it once; a changed one has another, as the service refuses a key used for two requests. In memory only (MA-8.8),
+     * and gone with the form.
+     */
+    private val keys = mutableMapOf<NewPlan, String>()
+
     private fun validate(): List<FormProblem> = buildList {
         if (name.isBlank()) add(FormProblem("name", R.string.new_plan_name_required))
         if (startDate.isNotBlank() && isoDate(startDate) == null) add(FormProblem("start_date", R.string.new_plan_date_format))
@@ -96,11 +104,12 @@ class NewPlanViewModel(private val graph: AppGraph) : ViewModel() {
             startDate = startDate.trim().ifEmpty { null },
             targetDate = targetDate.trim().ifEmpty { null },
         )
+        val key = keys.getOrPut(plan) { UUID.randomUUID().toString() }
         busy = true
         viewModelScope.launch {
             val since = graph.sessionGeneration
             val api = graph.api()
-            val result = withContext(graph.io) { api.createPlan(plan) }
+            val result = withContext(graph.io) { api.createPlan(plan, key) }
             busy = false
             when (result) {
                 is ApiResult.Ok -> onCreated(result.value.pid)

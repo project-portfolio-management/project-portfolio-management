@@ -9,6 +9,15 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [0.1.0] — Unreleased
 
+### Fixed — a create tried again could make a second plan (AU-146, 2026-12-23)
+
+Each create now sends an `Idempotency-Key`: the same for the same plan sent again from the same form, another for a changed plan or a new
+form. The service's `409` about such a key is no longer read as "a plan like this already exists"; it says that an earlier try may have
+created the plan. View-model tests (failed before) and a request test.
+
+- **Not done:** not tried against a running service. A form closed and opened again has a new key, so the person must look in the list
+  first. The stub does not keep keys.
+
 ### Added — custom keyboards are refused (AG-10, MA-8.8, 2026-12-18)
 
 The app delegate refuses the keyboard extension point, so only the system's keyboards can be used in the app. A unit test asks the

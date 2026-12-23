@@ -116,12 +116,12 @@ class ApiClientTest {
 
     @Test fun createPostsOnlyTheFieldsSet() {
         val (stub, api) = client(HttpResponse(201, """{"pid":"p9","name":"Gamma"}"""))
-        val created = ok(api.createPlan(NewPlan(name = "Gamma", status = PlanStatus.Active, startDate = "2027-03-01")))
+        val created = ok(api.createPlan(NewPlan(name = "Gamma", status = PlanStatus.Active, startDate = "2027-03-01"), "k-1"))
         assertEquals(PlanRef("p9", "Gamma"), created)
         assertEquals(
             HttpRequest(
                 "POST", "https://ppm.example.org/api/plans",
-                authed + ("Content-Type" to "application/json"),
+                authed + mapOf("Content-Type" to "application/json", "Idempotency-Key" to "k-1"),
                 """{"name":"Gamma","status":"Active","start_date":"2027-03-01"}""",
             ),
             stub.requests.single(),
@@ -130,7 +130,7 @@ class ApiClientTest {
 
     @Test fun createWritesACustomStatusAsAnObject() {
         val (stub, api) = client(HttpResponse(201, """{"pid":"p9","name":"Gamma"}"""))
-        ok(api.createPlan(NewPlan(name = "Gamma", kind = "Program", status = PlanStatus.Custom("Shaping"), code = "G")))
+        ok(api.createPlan(NewPlan(name = "Gamma", kind = "Program", status = PlanStatus.Custom("Shaping"), code = "G"), "k"))
         assertEquals("""{"name":"Gamma","kind":"Program","status":{"Custom":"Shaping"},"code":"G"}""", stub.requests.single().body)
     }
 

@@ -103,6 +103,7 @@ public enum Copy: String, CaseIterable, Sendable {
     case errorNotFoundPlan = "error.notFound.plan"
     case errorNotFoundTask = "error.notFound.task"
     case errorConflict = "error.conflict"
+    case errorEarlierTry = "error.earlierTry"
     case errorUnreachable = "error.unreachable"
     case errorUnreachableDetail = "error.unreachable.detail"
     case errorUnexpected = "error.unexpected"

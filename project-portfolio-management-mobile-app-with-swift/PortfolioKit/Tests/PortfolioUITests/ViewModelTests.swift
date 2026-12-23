@@ -184,6 +184,41 @@ import Testing
         #expect(await save.value == (left ? nil : PlanRef(pid: "p-9", name: "Ferry")))
     }
 
+    /// AU-146: the first try may have made the plan, so a second must be known for the same one. A changed plan is another
+    /// request, for which the service refuses the first one's key; so is the same plan typed in a new form.
+    @Test func aCreateTriedAgainSendsTheSameKeyAndAnotherPlanAnother() async throws {
+        let transport = ScriptedTransport { _ in throw URLError(.timedOut) }
+        let app = readyApp(transport)
+        func keys() -> [String?] { transport.requests.map { $0.headers["Idempotency-Key"] } }
+        let model = NewPlanViewModel(app: app)
+        model.name = "Ferry"
+        _ = await model.submit()
+        _ = await model.submit()
+        let first = try #require(keys()[0])
+        #expect((1...255).contains(first.utf8.count) && first.utf8.allSatisfy { (0x21...0x7e).contains($0) })
+        #expect(keys()[1] == first, "the same plan, tried again")
+        model.code = "F-1"
+        _ = await model.submit()
+        #expect(keys()[2] != first, "a changed plan")
+        model.code = ""
+        _ = await model.submit()
+        #expect(keys()[3] == first, "the first plan again")
+        let another = NewPlanViewModel(app: app)
+        another.name = "Ferry"
+        _ = await another.submit()
+        #expect(Set(keys()).count == 3, "a key for each form and body")
+    }
+
+    /// AU-146: the service answers 409 to a key whose first request still runs, or was lost: not a duplicate plan.
+    @Test(arguments: ["idempotency_in_progress", "idempotency_answer_not_kept"])
+    func aCreateWhoseFirstTryIsNotKnownToHaveEndedSaysSo(code: String) async {
+        let transport = ScriptedTransport(status: 409, json: #"{"status":409,"code":"\#(code)","detail":"x"}"#)
+        let model = NewPlanViewModel(app: readyApp(transport))
+        model.name = "Ferry"
+        #expect(await model.submit() == nil)
+        #expect(model.failure?.message.contains("may have created it") == true)
+    }
+
     @Test func aCreateSendsTheFormAndAnswersTheRef() async throws {
         let transport = ScriptedTransport(status: 201, json: #"{"pid":"p-9","name":"Ferry"}"#)
         let model = NewPlanViewModel(app: readyApp(transport))

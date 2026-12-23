@@ -25,13 +25,13 @@ import Testing
     }
 
     @Test func createsAndRefuses() async throws {
-        let ref = try await client.createPlan(NewPlan(name: "Ferry timetable"))
+        let ref = try await client.createPlan(NewPlan(name: "Ferry timetable"), idempotencyKey: "k-1")
         #expect(try await client.plan(ref.pid).name == "Ferry timetable")
         await #expect(throws: APIError.conflict(detail: "a plan with this name already exists")) {
-            try await client.createPlan(NewPlan(name: "ferry timetable"))
+            try await client.createPlan(NewPlan(name: "ferry timetable"), idempotencyKey: "k-2")
         }
         await #expect(throws: APIError.validation([Problem(field: "name", message: "name is required")])) {
-            try await client.createPlan(NewPlan(name: "  "))
+            try await client.createPlan(NewPlan(name: "  "), idempotencyKey: "k-3")
         }
         await #expect(throws: APIError.notFound) { try await client.plan("nope") }
     }

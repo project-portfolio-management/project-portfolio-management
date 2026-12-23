@@ -33,6 +33,9 @@ public enum APIError: Error, Sendable, Hashable {
     case notFound
     /// `409`: a plan like this one already exists.
     case conflict(detail: String?)
+    /// `409` on create, about its `Idempotency-Key`: an earlier try at the same plan still runs, or ended with its answer
+    /// lost. It may have made the plan (service NFR-7).
+    case earlierTry
     /// `422`: every problem the service lists.
     case validation([Problem])
     /// No network, a timeout, or a `5xx`.
@@ -77,6 +80,9 @@ extension APIError {
         "identifiers", "in_language", "keywords", "tags", "owner_org_id", "owner_org_name", "lead_ref",
     ]
 
+    /// The service's codes for a key whose first request runs, or ran and left no answer to repeat.
+    static let earlierTryCodes: Set<String> = ["idempotency_in_progress", "idempotency_answer_not_kept"]
+
     /// The error an answer stands for, or nil for a success (`2xx`).
     public static func from(_ response: HTTPResponse) -> APIError? {
         let status = response.status
@@ -86,6 +92,7 @@ extension APIError {
         case 401: return .unauthorized
         case 403: return .forbidden(rule: nonBlank(problem?.detail))
         case 404: return .notFound
+        case 409 where earlierTryCodes.contains(problem?.code ?? ""): return .earlierTry
         case 409: return .conflict(detail: nonBlank(problem?.detail))
         case 422: return .validation(problems(from: problem))
         case 500..<600: return .unreachable(.server(status: status))

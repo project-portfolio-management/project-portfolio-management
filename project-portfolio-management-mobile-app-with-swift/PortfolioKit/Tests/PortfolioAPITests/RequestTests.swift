@@ -83,10 +83,11 @@ func json(_ data: Data?) throws -> [String: Any] {
     }
 
     @Test func createSendsOnlyTheFieldsSet() throws {
-        let request = Endpoints.createPlan(base: base, plan: NewPlan(name: "Harbour"), token: "t")
+        let request = Endpoints.createPlan(base: base, plan: NewPlan(name: "Harbour"), idempotencyKey: "k-1", token: "t")
         #expect(request.method == .post)
         #expect(request.path == "/api/plans")
         #expect(request.headers["Content-Type"] == "application/json")
+        #expect(request.headers["Idempotency-Key"] == "k-1")
         expectCommonHeaders(request, token: "t")
         #expect(try json(request.body) as NSDictionary == ["name": "Harbour"] as NSDictionary)
     }
@@ -95,7 +96,7 @@ func json(_ data: Data?) throws -> [String: Any] {
         let plan = NewPlan(
             name: "Harbour", kind: .program, status: .onHold, code: "HRB-1",
             startDate: CalendarDate(iso: "2026-01-12"), targetDate: CalendarDate(iso: "2027-06-30"))
-        let body = try json(Endpoints.createPlan(base: base, plan: plan, token: nil).body)
+        let body = try json(Endpoints.createPlan(base: base, plan: plan, idempotencyKey: "k-1", token: nil).body)
         #expect(
             body as NSDictionary
                 == [
@@ -105,7 +106,7 @@ func json(_ data: Data?) throws -> [String: Any] {
     }
 
     @Test func aCustomStatusIsSentAsAnObject() throws {
-        let body = try json(Endpoints.createPlan(base: base, plan: NewPlan(name: "x", status: .custom("Paused")), token: nil).body)
+        let body = try json(Endpoints.createPlan(base: base, plan: NewPlan(name: "x", status: .custom("Paused")), idempotencyKey: "k-1", token: nil).body)
         #expect(body["status"] as? [String: String] == ["Custom": "Paused"])
     }
 

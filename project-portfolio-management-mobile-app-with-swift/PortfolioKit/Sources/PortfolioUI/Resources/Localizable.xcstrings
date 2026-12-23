@@ -13,6 +13,18 @@
         }
       }
     },
+    "error.earlierTry": {
+      "comment": "409 on create about the Idempotency-Key",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "An earlier try at this plan may have created it. Look for it in the list of plans. If it is not there, open a new form and try again."
+          }
+        }
+      }
+    },
     "error.forbidden": {
       "comment": "403",
       "extractionState": "manual",

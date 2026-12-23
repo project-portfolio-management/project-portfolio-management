@@ -24,10 +24,12 @@ import io.github.projectportfoliomanagement.mobile.auth.InMemoryTokenStore
 import io.github.projectportfoliomanagement.mobile.auth.Tokens
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import java.net.SocketTimeoutException
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import kotlin.coroutines.CoroutineContext
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -259,6 +261,45 @@ class AppUiTest {
             field("Name").performTextInput("Delta")
         }
         assertEquals("Delta", typed("Name"))
+    }
+
+    // AU-146: the first try may have made the plan, so a second must be known for the same one. A changed plan is another
+    // request, for which the service refuses the first one's key; so is the same plan typed in a new form.
+    @Test fun aCreateTriedAgainSendsTheSameKeyAndAnotherPlanAnother() {
+        start()
+        val keys = { service.requests.filter { it.method == "POST" }.map { it.headers["Idempotency-Key"] } }
+        service.beforeAnswer = { if (it.method == "POST") throw SocketTimeoutException() }
+        openNewPlan()
+        field("Name").performTextInput("Gamma")
+        create()
+        rule.onNodeWithText("Try again").performScrollTo().performClick()
+        rule.waitForIdle()
+        assertEquals(2, keys().size)
+        assertTrue("a key of visible ASCII", keys()[0].orEmpty().matches(Regex("[!-~]{1,255}")))
+        assertEquals("the same plan, tried again", keys()[0], keys()[1])
+        field("Code").performTextInput("G-1")
+        create()
+        assertNotEquals("a changed plan", keys()[0], keys()[2])
+        field("Code").performTextClearance()
+        create()
+        assertEquals("the first plan again", keys()[0], keys()[3])
+        back()
+        openNewPlan()
+        field("Name").performTextInput("Gamma")
+        create()
+        assertEquals("a key for each form and body", 3, keys().toSet().size)
+    }
+
+    // AU-146: the service answers 409 to a key whose first request still runs, or was lost: not a duplicate plan.
+    @Test fun aCreateWhoseFirstTryIsNotKnownToHaveEndedSaysSo() {
+        service.on("POST", "$base/api/plans", 409, """{"status":409,"code":"idempotency_in_progress","detail":"still running"}""")
+        start()
+        openNewPlan()
+        field("Name").performTextInput("Gamma")
+        create()
+        rule.onNode(hasContentDescription("may have created it", substring = true), useUnmergedTree = true).assertExists()
+        rule.onNode(hasContentDescription("already exists", substring = true), useUnmergedTree = true).assertDoesNotExist()
+        checkScreen()
     }
 
     @Test fun aCreatePostsThePlanAndOpensIt() {

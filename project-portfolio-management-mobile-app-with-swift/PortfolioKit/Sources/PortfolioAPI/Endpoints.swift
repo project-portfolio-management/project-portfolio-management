@@ -41,9 +41,12 @@ public enum Endpoints {
             body: try? encoder.encode(MoveTaskBody(status: status)))
     }
 
-    /// `POST /api/plans` (MA-1.6).
-    public static func createPlan(base: URL, plan: NewPlan, token: String?) -> HTTPRequest {
-        request(.post, base: base, path: ["api", "plans"], token: token, body: try? encoder.encode(plan))
+    /// `POST /api/plans` (MA-1.6). `idempotencyKey` stays the same when the same plan is sent again, so that a try whose
+    /// answer was lost does not make a second plan (AU-146), and is another for another plan.
+    public static func createPlan(base: URL, plan: NewPlan, idempotencyKey: String, token: String?) -> HTTPRequest {
+        var request = request(.post, base: base, path: ["api", "plans"], token: token, body: try? encoder.encode(plan))
+        request.headers["Idempotency-Key"] = idempotencyKey
+        return request
     }
 
     static let encoder: JSONEncoder = {

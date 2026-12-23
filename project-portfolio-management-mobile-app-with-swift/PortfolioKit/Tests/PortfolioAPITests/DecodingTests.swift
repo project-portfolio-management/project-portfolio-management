@@ -96,7 +96,7 @@ import Testing
 
     @Test func theCreateAnswersARef() async throws {
         let (client, transport) = client(#"{"pid":"new","name":"Harbour"}"#, status: 201)
-        #expect(try await client.createPlan(NewPlan(name: "Harbour")) == PlanRef(pid: "new", name: "Harbour"))
+        #expect(try await client.createPlan(NewPlan(name: "Harbour"), idempotencyKey: "k") == PlanRef(pid: "new", name: "Harbour"))
         #expect(transport.requests.first?.method == .post)
     }
 

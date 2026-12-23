@@ -75,6 +75,8 @@ public struct ErrorPresentation: Sendable, Hashable {
             return .init(heading: heading, message: message, canRetry: false)
         case .conflict:
             return .init(heading: heading, message: Copy.errorConflict.text, canRetry: false)
+        case .earlierTry:
+            return .init(heading: heading, message: Copy.errorEarlierTry.text, canRetry: false)
         case .validation(let problems):
             // On a form the problems go to the ErrorSummary; elsewhere (a move refused by a WIP limit or the workflow) the
             // service's reasons are the message.

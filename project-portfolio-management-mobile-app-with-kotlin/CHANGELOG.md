@@ -2,6 +2,12 @@
 
 ## 0.1.0 (unreleased)
 
+Fixed (AU-146, 2026-12-23): trying a create again after a time-out could make a second plan. Each create now sends an `Idempotency-Key`: the same for the
+same plan sent again from the same form, another for a changed plan or a new form. The service's `409` about such a key is no longer read as
+"a plan like this already exists"; it says that an earlier try may have created the plan. Tests in the form (failed before) and of the request
+and the mapping. **Not done:** not tried against a running service; a form closed and opened again has a new key, so the person must look in the
+list first.
+
 Fixed (AU-128, 2026-12-23): nobody could sign in on Android 12L or earlier. The redirect was read with a call that exists from API 33;
 the error was swallowed and the redirect read as empty, so every sign-in "did not match". The call is now one that API 24 has, and only
 a malformed redirect reads as empty. `api` and `auth` are now Android libraries, because lint does not look for such calls in a plain JVM

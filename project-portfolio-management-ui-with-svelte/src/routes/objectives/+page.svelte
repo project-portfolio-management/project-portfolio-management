@@ -59,8 +59,8 @@
 {#if error}<p class="banner" role="alert">{error}</p>{/if}
 
 <form class="row" onsubmit={create}>
-  <input placeholder={t("ppm.objectives.formTitle")} bind:value={title} required />
-  <input placeholder={t("p.objectives.period_e_g_2026_h2")} bind:value={period} size="12" />
+  <input placeholder={t("ppm.objectives.formTitle")} aria-label={t("ppm.objectives.formTitle")} bind:value={title} required />
+  <input placeholder={t("p.objectives.period_e_g_2026_h2")} aria-label={t("p.objectives.period_e_g_2026_h2")} bind:value={period} size="12" />
   <button class="button primary" type="submit">{t("ppm.objectives.register")}</button>
 </form>
 

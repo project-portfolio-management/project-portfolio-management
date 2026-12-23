@@ -75,4 +75,27 @@ test.describe("axe audit of every route (LT-12)", () => {
         ).toEqual([]);
       });
     }
+
+  // AU-143: the rows a person adds are not on the page when it opens, so the sweep above does not see them.
+  test("the plan form with an identifier row has no serious or critical violations", async ({
+    page,
+  }) => {
+    await page.goto("/en-001/plans/new");
+    await page.getByRole("button", { name: "Add identifier" }).click();
+    await expect(
+      page.getByRole("combobox", { name: "Identifier 1: scheme" }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("textbox", { name: "Identifier 1: value" }),
+    ).toBeVisible();
+    await settle(page);
+    const results = await new AxeBuilder({ page })
+      .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
+      .analyze();
+    expect(
+      results.violations
+        .filter((v) => v.impact === "serious" || v.impact === "critical")
+        .map((v) => v.id),
+    ).toEqual([]);
+  });
 });

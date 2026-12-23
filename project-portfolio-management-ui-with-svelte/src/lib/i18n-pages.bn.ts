@@ -1241,6 +1241,14 @@ export const PAGES_BN: Record<PageKey, string> = {
     ": লক্ষ্য {money} · অর্জিত {money2} · ব্যয় {money3}",
   "p.plans.pid.governance.weight": "ওজন",
   "p.plans.pid.governance.worker_uuid": "worker:<uuid> (কর্মী)",
+  "p.plans.pid.governance.alloc_person":
+    "যাকে বরাদ্দ করা হবে (worker:… রেফারেন্স)",
+  "p.plans.pid.governance.add_spent": "{name}-এর ব্যয়ে যোগ করার পরিমাণ",
+  "p.plans.pid.governance.add_realized":
+    "{name} থেকে অর্জিত মূল্যে যোগ করার পরিমাণ",
+  "p.plan_form.identifier_scheme": "শনাক্তকারী {n}: পদ্ধতি",
+  "p.plan_form.identifier_value": "শনাক্তকারী {n}: মান",
+  "p.plan_form.remove_identifier": "শনাক্তকারী {n} সরান",
   "p.plans.pid.handover.already_held_row":
     "সরানো হবে, হস্তান্তর নয়: নতুন ব্যক্তির এই কাজে ভূমিকাটি আগে থেকেই আছে",
   "p.plans.pid.handover.already_held_done":

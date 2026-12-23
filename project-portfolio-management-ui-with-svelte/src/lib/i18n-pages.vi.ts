@@ -1274,6 +1274,14 @@ export const PAGES_VI: Record<PageKey, string> = {
     ": mục tiêu {money} · đã thực hiện {money2} · chi tiêu {money3}",
   "p.plans.pid.governance.weight": "trọng số",
   "p.plans.pid.governance.worker_uuid": "worker:<uuid>",
+  "p.plans.pid.governance.alloc_person":
+    "Người được phân bổ (tham chiếu worker:…)",
+  "p.plans.pid.governance.add_spent": "Số tiền cộng vào chi tiêu của {name}",
+  "p.plans.pid.governance.add_realized":
+    "Số tiền cộng vào giá trị đã đạt của {name}",
+  "p.plan_form.identifier_scheme": "Mã định danh {n}: hệ thống",
+  "p.plan_form.identifier_value": "Mã định danh {n}: giá trị",
+  "p.plan_form.remove_identifier": "Xóa mã định danh {n}",
   "p.plans.pid.handover.already_held_row":
     "bị gỡ bỏ, không chuyển giao: người mới đã có vai trò này trong nhiệm vụ",
   "p.plans.pid.handover.already_held_done":

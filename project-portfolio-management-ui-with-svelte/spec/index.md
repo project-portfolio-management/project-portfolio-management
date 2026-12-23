@@ -3906,6 +3906,14 @@ A page that is left, or loaded again in the browser, keeps nothing. Tests: `test
 
 Test: `tests/e2e/kept-values.spec.ts`.
 
+## Every box has a name (AU-143)
+
+Each `<input>`, `<select>` and `<textarea>` has a label around it, a `<label for>`, or an `aria-label` with a text from the catalogue. A placeholder is not
+a name: it goes when something is typed, and not every screen reader says it. Where the page shows only the placeholder, the same
+text is the name. The rows for a plan's identifiers are numbered. `tests/unit/input-labels.test.ts` reads every component and refuses a box with no
+name; `tests/e2e/a11y.spec.ts` also audits the plan form with an identifier row added. A box drawn by a component of another library is not seen
+by the reading test.
+
 ## The board's trends past the limit (AU-130)
 
 `/board` shows the stored snapshots `GET /api/board/trends` sends. Past its limit the service sends the latest ones and `truncated: true`;

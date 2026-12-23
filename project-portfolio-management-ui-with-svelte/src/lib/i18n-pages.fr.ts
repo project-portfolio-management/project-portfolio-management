@@ -1278,6 +1278,15 @@ export const PAGES_FR: Record<PageKey, string> = {
     " : cible {money} · réalisé {money2} · dépense {money3}",
   "p.plans.pid.governance.weight": "poids",
   "p.plans.pid.governance.worker_uuid": "worker:<uuid>",
+  "p.plans.pid.governance.alloc_person":
+    "Personne à affecter (référence worker:…)",
+  "p.plans.pid.governance.add_spent":
+    "Montant à ajouter aux dépenses de {name}",
+  "p.plans.pid.governance.add_realized":
+    "Montant à ajouter à ce que {name} a rapporté",
+  "p.plan_form.identifier_scheme": "Identifiant {n} : schéma",
+  "p.plan_form.identifier_value": "Identifiant {n} : valeur",
+  "p.plan_form.remove_identifier": "Retirer l'identifiant {n}",
   "p.plans.pid.handover.already_held_row":
     "supprimé, non transféré : la nouvelle personne a déjà ce rôle sur la tâche",
   "p.plans.pid.handover.already_held_done":

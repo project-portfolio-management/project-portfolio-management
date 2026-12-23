@@ -352,9 +352,9 @@
 <p class="small" role="status">{listNotice}</p>
 
 <form class="row" onsubmit={create}>
-  <input placeholder={t("ppm.scenarios.name")} bind:value={name} required />
-  <input placeholder={t("p.scenarios.work_item_pids_space_comma")} bind:value={members} size="50" />
-  <input placeholder={t("ppm.scenarios.cap")} bind:value={cap} size="12" />
+  <input placeholder={t("ppm.scenarios.name")} aria-label={t("ppm.scenarios.name")} bind:value={name} required />
+  <input placeholder={t("p.scenarios.work_item_pids_space_comma")} aria-label={t("p.scenarios.work_item_pids_space_comma")} bind:value={members} size="50" />
+  <input placeholder={t("ppm.scenarios.cap")} aria-label={t("ppm.scenarios.cap")} bind:value={cap} size="12" />
   <input bind:value={currency} size="4" maxlength="3" aria-label={t("p.scenarios.currency")} placeholder={t("p.money.currency_hint")} />
   <button class="button primary" type="submit">{t("ppm.scenarios.create")}</button>
 </form>

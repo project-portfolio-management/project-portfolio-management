@@ -1202,6 +1202,12 @@ export const PAGES_ZH: Record<PageKey, string> = {
     "：目标 {money} · 已实现 {money2} · 支出 {money3}",
   "p.plans.pid.governance.weight": "权重",
   "p.plans.pid.governance.worker_uuid": "worker:<uuid>",
+  "p.plans.pid.governance.alloc_person": "要分配的人员（worker:… 引用）",
+  "p.plans.pid.governance.add_spent": "要加到“{name}”支出中的金额",
+  "p.plans.pid.governance.add_realized": "要加到“{name}”已实现金额中的金额",
+  "p.plan_form.identifier_scheme": "标识符 {n}：体系",
+  "p.plan_form.identifier_value": "标识符 {n}：值",
+  "p.plan_form.remove_identifier": "移除标识符 {n}",
   "p.plans.pid.handover.already_held_row":
     "将移除而非移交：新人员在此任务中已有该角色",
   "p.plans.pid.handover.already_held_done":

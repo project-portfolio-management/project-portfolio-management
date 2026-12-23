@@ -139,6 +139,13 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 - A test refuses a singular without its number in a language where the singular covers more than 1.
 - The changed texts are machine-written and not reviewed.
 
+### Fixed — every box has a name that a screen reader says (AU-143, 2026-12-23)
+
+- The list of identifier schemes on the plan form had no name. Twenty boxes had only a placeholder: an identifier's value, and those on a plan's governance page and the ideas,
+  objectives, reports and scenarios pages. All have a name now. *Remove* on an identifier row says which one it removes.
+- A test reads every component and refuses a box without a name. The accessibility audit also runs with an identifier row added.
+- Not done: these names are not shown on the page once something is typed. Not tried with a screen reader. Six texts are machine-written in the other languages.
+
 ## [0.3.1] - 2026-12-20
 
 ### Changed — release metadata and dependency pins (2026-12-20)

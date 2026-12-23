@@ -205,8 +205,14 @@
     class="row"
     onsubmit={(e) => sendAmount(e, "amount", line.currency, (minor) => ppm.recordActual(pid, line.pid, minor))}
   >
-    <input name="amount" size="8" inputmode="decimal" placeholder={minorToInput(0, line.currency)} />
-    <button class="button small" type="submit">+</button>
+    <input
+      name="amount"
+      size="8"
+      inputmode="decimal"
+      placeholder={minorToInput(0, line.currency)}
+      aria-label={t("p.plans.pid.governance.add_spent", { name: line.description })}
+    />
+    <button class="button small" type="submit" aria-label={t("p.plans.pid.governance.add_spent", { name: line.description })}>+</button>
   </form>
 {/snippet}
 
@@ -222,7 +228,13 @@
       onsubmit={(e) =>
         sendAmount(e, "realize", currency, (minor) => ppm.realizeBenefit(pid, benefit.pid, { amount_minor: minor }))}
     >
-      <input name="realize" size="8" inputmode="decimal" placeholder={minorToInput(0, currency)} />
+      <input
+        name="realize"
+        size="8"
+        inputmode="decimal"
+        placeholder={minorToInput(0, currency)}
+        aria-label={t("p.plans.pid.governance.add_realized", { name: benefit.title })}
+      />
       <button class="button small" type="submit">{t("ppm.gov.realize")}</button>
     </form>
   {/if}
@@ -316,7 +328,7 @@
       });
     }}
   >
-    <input placeholder={t("p.plans.pid.governance.new_risk")} bind:value={riskTitle} required />
+    <input placeholder={t("p.plans.pid.governance.new_risk")} aria-label={t("p.plans.pid.governance.new_risk")} bind:value={riskTitle} required />
     <label class="small">P <input type="number" min="1" max="5" required bind:value={riskProbability} /></label>
     <label class="small">I <input type="number" min="1" max="5" required bind:value={riskImpact} /></label>
     <button class="button small" type="submit">{t("ppm.gov.raise")}</button>
@@ -357,10 +369,10 @@
       });
     }}
   >
-    <input placeholder={t("p.plans.pid.governance.new_budget_line")} bind:value={lineDescription} required />
+    <input placeholder={t("p.plans.pid.governance.new_budget_line")} aria-label={t("p.plans.pid.governance.new_budget_line")} bind:value={lineDescription} required />
     <select bind:value={lineCategory} aria-label={t("p.plans.pid.governance.category")}><option value="capex">{t("p.plans.pid.governance.capex")}</option><option value="opex">{t("p.plans.pid.governance.opex")}</option></select>
     <input bind:value={lineCurrency} required maxlength="3" size="4" aria-label={t("p.plans.pid.governance.currency")} placeholder={t("p.money.currency_hint")} />
-    <input placeholder={t("p.plans.pid.governance.planned_major")} bind:value={linePlanned} inputmode="decimal" size="10" required />
+    <input placeholder={t("p.plans.pid.governance.planned_major")} aria-label={t("p.plans.pid.governance.planned_major")} bind:value={linePlanned} inputmode="decimal" size="10" required />
     <button class="button small" type="submit">{t("ppm.gov.addLine")}</button>
   </form>
 </details>
@@ -407,12 +419,12 @@
       });
     }}
   >
-    <input placeholder={t("p.plans.pid.governance.new_benefit")} bind:value={benefitTitle} required />
+    <input placeholder={t("p.plans.pid.governance.new_benefit")} aria-label={t("p.plans.pid.governance.new_benefit")} bind:value={benefitTitle} required />
     <select bind:value={benefitCategory} aria-label={t("p.plans.pid.governance.benefit_category")}>
       <option value="cost_saving">{t("p.plans.pid.governance.cost_saving")}</option><option value="revenue">{t("p.plans.pid.governance.revenue")}</option><option value="risk_reduction">{t("p.plans.pid.governance.risk_reduction")}</option>
       <option value="quality">{t("p.plans.pid.governance.quality")}</option><option value="compliance">{t("p.plans.pid.governance.compliance")}</option><option value="other">{t("p.plans.pid.governance.other")}</option>
     </select>
-    <input placeholder={t("p.plans.pid.governance.target_major")} bind:value={benefitTarget} inputmode="decimal" size="10" />
+    <input placeholder={t("p.plans.pid.governance.target_major")} aria-label={t("p.plans.pid.governance.target_major")} bind:value={benefitTarget} inputmode="decimal" size="10" />
     <input bind:value={benefitCurrency} maxlength="3" size="4" aria-label={t("p.plans.pid.governance.currency")} placeholder={t("p.money.currency_hint")} />
     <button class="button small" type="submit">{t("ppm.gov.declare")}</button>
   </form>
@@ -469,7 +481,7 @@
       });
     }}
   >
-    <input placeholder={t("p.plans.pid.governance.new_milestone")} bind:value={milestoneName} required />
+    <input placeholder={t("p.plans.pid.governance.new_milestone")} aria-label={t("p.plans.pid.governance.new_milestone")} bind:value={milestoneName} required />
     <input type="date" bind:value={milestoneDue} required aria-label={t("p.plans.pid.governance.new_milestone_due")} />
     <button class="button small" type="submit">{t("ppm.gov.add")}</button>
   </form>
@@ -511,7 +523,7 @@
       });
     }}
   >
-    <input placeholder={t("p.plans.pid.governance.worker_uuid")} bind:value={allocPerson} size="42" required />
+    <input placeholder={t("p.plans.pid.governance.worker_uuid")} aria-label={t("p.plans.pid.governance.alloc_person")} bind:value={allocPerson} size="42" required />
     <label class="small">% <input type="number" min="1" max="100" required bind:value={allocPercent} /></label>
     <label class="small"><input type="checkbox" bind:checked={allocProposed} /> {t("p.plans.pid.governance.proposed_does_not_count_until")}</label>
     <button class="button small" type="submit">{t("ppm.gov.allocate")}</button>

@@ -459,7 +459,7 @@
     {#each identifiers as identifier, i (i)}
       {#if typeof identifier.scheme === "string"}
         <div class="row">
-          <select bind:value={identifier.scheme}>
+          <select bind:value={identifier.scheme} aria-label={t("p.plan_form.identifier_scheme", { n: i + 1 })}>
             {#each ALL_SCHEMES as scheme (String(scheme))}
               <option value={scheme as IdentifierScheme}>{scheme}</option>
             {/each}
@@ -468,8 +468,9 @@
             type="text"
             bind:value={identifier.value}
             placeholder={t("form.valuePlaceholder")}
+            aria-label={t("p.plan_form.identifier_value", { n: i + 1 })}
           />
-          <button type="button" onclick={() => removeIdentifier(i)}>
+          <button type="button" aria-label={t("p.plan_form.remove_identifier", { n: i + 1 })} onclick={() => removeIdentifier(i)}>
             {t("form.remove")}
           </button>
         </div>

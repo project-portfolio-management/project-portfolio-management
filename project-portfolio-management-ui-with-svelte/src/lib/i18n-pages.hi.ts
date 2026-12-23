@@ -1234,6 +1234,14 @@ export const PAGES_HI: Record<PageKey, string> = {
     ": लक्ष्य {money} · साकार {money2} · व्यय {money3}",
   "p.plans.pid.governance.weight": "भार",
   "p.plans.pid.governance.worker_uuid": "worker:<uuid>",
+  "p.plans.pid.governance.alloc_person":
+    "आवंटित किया जाने वाला व्यक्ति (worker:… संदर्भ)",
+  "p.plans.pid.governance.add_spent": "{name} के खर्च में जोड़ी जाने वाली राशि",
+  "p.plans.pid.governance.add_realized":
+    "{name} से प्राप्त मूल्य में जोड़ी जाने वाली राशि",
+  "p.plan_form.identifier_scheme": "पहचानकर्ता {n}: योजना",
+  "p.plan_form.identifier_value": "पहचानकर्ता {n}: मान",
+  "p.plan_form.remove_identifier": "पहचानकर्ता {n} हटाएँ",
   "p.plans.pid.handover.already_held_row":
     "हटाई जाएगी, सौंपी नहीं जाएगी: नए व्यक्ति के पास इस कार्य में यह भूमिका पहले से है",
   "p.plans.pid.handover.already_held_done":

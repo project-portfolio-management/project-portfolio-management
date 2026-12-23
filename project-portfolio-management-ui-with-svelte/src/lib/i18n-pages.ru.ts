@@ -1280,6 +1280,14 @@ export const PAGES_RU: Record<PageKey, string> &
     ": цель {money} · реализовано {money2} · расходы {money3}",
   "p.plans.pid.governance.weight": "вес",
   "p.plans.pid.governance.worker_uuid": "worker:<uuid>",
+  "p.plans.pid.governance.alloc_person": "Кого назначить (ссылка worker:…)",
+  "p.plans.pid.governance.add_spent":
+    "Сумма, добавляемая к расходам по «{name}»",
+  "p.plans.pid.governance.add_realized":
+    "Сумма, добавляемая к полученному по «{name}»",
+  "p.plan_form.identifier_scheme": "Идентификатор {n}: схема",
+  "p.plan_form.identifier_value": "Идентификатор {n}: значение",
+  "p.plan_form.remove_identifier": "Удалить идентификатор {n}",
   "p.plans.pid.handover.already_held_row":
     "удаляется, а не передаётся: у нового человека уже есть эта роль в задаче",
   "p.plans.pid.handover.already_held_done":

@@ -1231,6 +1231,13 @@ export const PAGES_AR: Record<PageKey, string> = {
     ": المستهدف {money} · المتحقق {money2} · الإنفاق {money3}",
   "p.plans.pid.governance.weight": "الوزن",
   "p.plans.pid.governance.worker_uuid": "worker:<uuid>",
+  "p.plans.pid.governance.alloc_person": "الشخص المراد تخصيصه (مرجع worker:…)",
+  "p.plans.pid.governance.add_spent": "المبلغ المراد إضافته إلى إنفاق {name}",
+  "p.plans.pid.governance.add_realized":
+    "المبلغ المراد إضافته إلى ما تحقق من {name}",
+  "p.plan_form.identifier_scheme": "المعرّف {n}: النظام",
+  "p.plan_form.identifier_value": "المعرّف {n}: القيمة",
+  "p.plan_form.remove_identifier": "إزالة المعرّف {n}",
   "p.plans.pid.handover.already_held_row":
     "يُزال ولا يُنقل: الشخص الجديد لديه هذا الدور في المهمة بالفعل",
   "p.plans.pid.handover.already_held_done":

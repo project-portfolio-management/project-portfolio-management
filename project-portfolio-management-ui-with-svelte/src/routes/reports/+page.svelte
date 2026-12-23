@@ -101,12 +101,12 @@
 {#if error}<p class="banner" role="alert">{error}</p>{/if}
 
 <form class="row" onsubmit={create}>
-  <input placeholder={t("ppm.reports.name")} bind:value={name} required />
+  <input placeholder={t("ppm.reports.name")} aria-label={t("ppm.reports.name")} bind:value={name} required />
   <select bind:value={collection} aria-label={t("p.reports.collection")}>
     {#each COLLECTIONS as segment (segment)}<option value={segment}>{enumLabel("collection", segment)}</option>{/each}
   </select>
-  <input placeholder={t("p.reports.name_contains")} bind:value={nameLike} />
-  <input placeholder={t("p.reports.fields_comma_separated")} bind:value={fields} size="34" />
+  <input placeholder={t("p.reports.name_contains")} aria-label={t("p.reports.name_contains")} bind:value={nameLike} />
+  <input placeholder={t("p.reports.fields_comma_separated")} aria-label={t("p.reports.fields_comma_separated")} bind:value={fields} size="34" />
   <button class="button primary" type="submit">{t("ppm.reports.save")}</button>
 </form>
 

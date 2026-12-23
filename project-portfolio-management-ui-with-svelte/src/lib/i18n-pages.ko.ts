@@ -1237,6 +1237,12 @@ export const PAGES_KO: Record<PageKey, string> = {
     ": 목표 {money} · 실현 {money2} · 지출 {money3}",
   "p.plans.pid.governance.weight": "가중치",
   "p.plans.pid.governance.worker_uuid": "worker:<uuid>",
+  "p.plans.pid.governance.alloc_person": "배정할 사람(worker:… 참조)",
+  "p.plans.pid.governance.add_spent": "{name} 지출에 더할 금액",
+  "p.plans.pid.governance.add_realized": "{name} 실현액에 더할 금액",
+  "p.plan_form.identifier_scheme": "식별자 {n}: 체계",
+  "p.plan_form.identifier_value": "식별자 {n}: 값",
+  "p.plan_form.remove_identifier": "식별자 {n} 제거",
   "p.plans.pid.handover.already_held_row":
     "이전하지 않고 제거: 새 담당자가 이 작업에서 이미 이 역할을 맡고 있음",
   "p.plans.pid.handover.already_held_done":

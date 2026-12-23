@@ -1275,6 +1275,15 @@ export const PAGES_CY: Record<PageKey, string> = {
     ": targed {money} · gwireddwyd {money2} · gwariant {money3}",
   "p.plans.pid.governance.weight": "pwysau",
   "p.plans.pid.governance.worker_uuid": "worker:<uuid>",
+  "p.plans.pid.governance.alloc_person":
+    "Person i'w ddyrannu (cyfeirnod worker:…)",
+  "p.plans.pid.governance.add_spent":
+    "Swm i'w ychwanegu at y gwariant ar {name}",
+  "p.plans.pid.governance.add_realized":
+    "Swm i'w ychwanegu at yr hyn y mae {name} wedi'i wireddu",
+  "p.plan_form.identifier_scheme": "Dynodydd {n}: cynllun",
+  "p.plan_form.identifier_value": "Dynodydd {n}: gwerth",
+  "p.plan_form.remove_identifier": "Tynnu dynodydd {n}",
   "p.plans.pid.handover.already_held_row":
     "i'w thynnu, nid ei symud: mae gan y person newydd y rôl hon ar y dasg eisoes",
   "p.plans.pid.handover.already_held_done":

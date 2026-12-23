@@ -1265,6 +1265,15 @@ export const PAGES_ID: Record<PageKey, string> = {
     ": target {money} · terealisasi {money2} · belanja {money3}",
   "p.plans.pid.governance.weight": "bobot",
   "p.plans.pid.governance.worker_uuid": "worker:<uuid>",
+  "p.plans.pid.governance.alloc_person":
+    "Orang yang dialokasikan (referensi worker:…)",
+  "p.plans.pid.governance.add_spent":
+    "Jumlah yang ditambahkan ke pengeluaran {name}",
+  "p.plans.pid.governance.add_realized":
+    "Jumlah yang ditambahkan ke hasil {name}",
+  "p.plan_form.identifier_scheme": "Pengenal {n}: skema",
+  "p.plan_form.identifier_value": "Pengenal {n}: nilai",
+  "p.plan_form.remove_identifier": "Hapus pengenal {n}",
   "p.plans.pid.handover.already_held_row":
     "dihapus, bukan dipindahkan: orang baru sudah memegang peran ini pada tugas tersebut",
   "p.plans.pid.handover.already_held_done":

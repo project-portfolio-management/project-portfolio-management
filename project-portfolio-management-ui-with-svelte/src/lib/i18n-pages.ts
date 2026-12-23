@@ -1249,6 +1249,14 @@ export const PAGES_EN = {
     ": target {money} · realized {money2} · spend {money3}",
   "p.plans.pid.governance.weight": "weight",
   "p.plans.pid.governance.worker_uuid": "worker:<uuid>",
+  "p.plans.pid.governance.alloc_person":
+    "Person to allocate (worker:… reference)",
+  "p.plans.pid.governance.add_spent": "Amount to add to the spending on {name}",
+  "p.plans.pid.governance.add_realized":
+    "Amount to add to what {name} has realized",
+  "p.plan_form.identifier_scheme": "Identifier {n}: scheme",
+  "p.plan_form.identifier_value": "Identifier {n}: value",
+  "p.plan_form.remove_identifier": "Remove identifier {n}",
   "p.plans.pid.handover.already_held_row":
     "removed, not moved: the new person already has this role on the task",
   "p.plans.pid.handover.already_held_done":

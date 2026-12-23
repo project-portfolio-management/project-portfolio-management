@@ -1260,6 +1260,12 @@ export const PAGES_JA: Record<PageKey, string> = {
     "：目標 {money} · 実現 {money2} · 支出 {money3}",
   "p.plans.pid.governance.weight": "重み",
   "p.plans.pid.governance.worker_uuid": "worker:<uuid>（作業者）",
+  "p.plans.pid.governance.alloc_person": "割り当てる人（worker:… の参照）",
+  "p.plans.pid.governance.add_spent": "{name} の支出に加える金額",
+  "p.plans.pid.governance.add_realized": "{name} の実現額に加える金額",
+  "p.plan_form.identifier_scheme": "識別子 {n}: 体系",
+  "p.plan_form.identifier_value": "識別子 {n}: 値",
+  "p.plan_form.remove_identifier": "識別子 {n} を削除",
   "p.plans.pid.handover.already_held_row":
     "移行せず削除：新しい担当者はこのタスクですでにこの役割を持っています",
   "p.plans.pid.handover.already_held_done":

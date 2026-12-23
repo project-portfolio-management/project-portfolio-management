@@ -15,7 +15,9 @@ set -euo pipefail
 
 root="$(git rev-parse --show-toplevel)"
 cd "$root"
-common_dir="$(git rev-parse --git-common-dir)"
+common_dir="$(git rev-parse --path-format=absolute --git-common-dir)"
+# From a linked worktree git sets GIT_DIR for its hooks. What the gate runs makes repositories of its own, and must not be led to this one.
+unset $(git rev-parse --local-env-vars)
 mode="${PPM_PRE_PUSH_MODE:-smoke}"
 case "$mode" in
   smoke|fast) ;;

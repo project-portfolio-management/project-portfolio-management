@@ -9,6 +9,18 @@ tmp="$(mktemp -d "${TMPDIR:-/tmp}/ppm-pre-push-test.XXXXXX")"
 trap 'rm -rf "$tmp"' EXIT
 fail() { echo "FAIL: $*" >&2; exit 1; }
 
+# Started from a hook, git names the real repository in the environment: these tests must not touch it.
+if [ -z "${PPM_TEST_AGAIN:-}" ]; then
+  git init --quiet -b main "$tmp/real"
+  before="$(cat "$tmp/real/.git/config"; ls -A "$tmp/real/.git" "$tmp/real/.git/hooks")"
+  PPM_TEST_AGAIN=1 GIT_DIR="$tmp/real/.git" GIT_WORK_TREE="$tmp/real" bash "${BASH_SOURCE[0]}" >/dev/null || fail "the tests fail when git names a repository"
+  [ "$before" = "$(cat "$tmp/real/.git/config"; ls -A "$tmp/real/.git" "$tmp/real/.git/hooks")" ] || fail "the tests changed the repository that git named"
+  [ -z "$(GIT_DIR="$tmp/real/.git" git for-each-ref)" ] || fail "the tests committed to the repository that git named"
+fi
+# Git tells a hook which repository it serves (GIT_DIR and the like), and from a linked worktree always does. Left set, the
+# "throwaway repository" below would be the real one.
+unset $(git rev-parse --local-env-vars)
+
 cd "$tmp"
 git init --quiet -b main repo && cd repo
 git config user.email test@example.invalid && git config user.name test

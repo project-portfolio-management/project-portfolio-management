@@ -71,6 +71,9 @@ fi
 
 root="$(git rev-parse --show-toplevel)"
 cd "$root"
+# Not for the checks: some make a repository of their own (see scripts/pre-push.sh).
+# shellcheck disable=SC2046
+unset $(git rev-parse --local-env-vars)
 
 strip_kache_env() {
   [ "${PPM_CI_KEEP_CACHE:-0}" = "1" ] && return 0

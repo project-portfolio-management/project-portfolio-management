@@ -3,6 +3,9 @@
 # service, matcher, UI and site tests so cross-project/doc inputs stay mapped.
 # Usage: bash scripts/test-ci-changes.sh
 set -euo pipefail
+# Git tells a hook which repository it serves (GIT_DIR and the like), and from a linked worktree always does. Left set, the
+# "throwaway repository" below would be the real one.
+unset $(git rev-parse --local-env-vars)
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 root="$(cd "$here/.." && pwd)"

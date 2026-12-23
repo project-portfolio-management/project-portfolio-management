@@ -306,3 +306,66 @@ test("a note or a task refused after another sprint was chosen comes back with i
   }
   expect(sent).toEqual(["sprints/s1/notes", "tasks"]);
 });
+
+test("a first assignment has no choice of quantity; afterwards the choice starts at work", async ({
+  page,
+}) => {
+  let assigned = false;
+  const sent: unknown[] = [];
+  await stub(
+    page,
+    {
+      cpm: () => ({
+        nodes: [
+          {
+            pid: "t1",
+            title: "Build",
+            status: "todo",
+            duration_days: 5,
+            units_percent: assigned ? 100 : null,
+            work_minutes: assigned ? 2400 : null,
+            scheduling_rule: assigned ? "fixed_units" : null,
+            contour: "flat",
+          },
+        ],
+      }),
+      "work-profile": () => ({
+        reason: "no_assignments",
+        tasks: [],
+        totals: { work_minutes: 0, buckets: null },
+        unplaced: [],
+      }),
+    },
+    (_, body) => {
+      assigned = true;
+      sent.push(body);
+      return {
+        json: {
+          duration_days: 5,
+          units_percent: 100,
+          work_minutes: 2400,
+          rule: "fixed_units",
+          exact: true,
+          derived: "work",
+          capacity: { checked: false, reason: "no_assignee" },
+          note: "",
+        },
+      };
+    },
+  );
+  await page.goto(`/en-001/plans/${PID}/work`);
+  const task = page
+    .getByRole("listitem")
+    .filter({ has: page.getByRole("heading", { name: "Build" }) });
+  await task.locator("summary").click();
+  // Only the rule can be chosen; the duration and the units are both asked for.
+  await expect(task.locator("select")).toHaveCount(1);
+  await expect(task.getByRole("spinbutton")).toHaveCount(2);
+  await task.getByRole("spinbutton").nth(1).fill("100");
+  await task.locator('button[type="submit"]').click();
+  await expect(task.locator("select").nth(1)).toHaveValue("work");
+  await expect(task.getByRole("spinbutton")).toHaveValue("40");
+  expect(sent).toEqual([
+    { rule: "fixed_units", duration_days: 5, units_percent: 100 },
+  ]);
+});

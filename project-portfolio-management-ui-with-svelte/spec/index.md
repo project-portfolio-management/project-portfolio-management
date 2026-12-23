@@ -3912,6 +3912,7 @@ A page that is left, or loaded again in the browser, keeps nothing. Tests: `test
   its text comes back with its own sprint, if the box is empty then.
 - A form on the governance page empties the boxes that still hold what was sent; text typed while it was being saved stays.
 - After an assignment is saved on `/plans/[pid]/work`, its form shows all three quantities as they are now. The choice of which one to change stays.
+  A first assignment asks for the duration and the units and has no such choice; afterwards it starts at the work.
 
 Test: `tests/e2e/kept-values.spec.ts`.
 

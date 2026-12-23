@@ -8769,3 +8769,6 @@ p.plans.pid.what_if.labour_unknown,"Planned labour cost: not known, as some or a
 p.plans.pid.what_if.unrated_work,"▲ Work with no rate to price it, so it is not costed: {before} before, {after} after.","▲ Gwaith heb gyfradd i'w brisio, felly heb gost: {before} cynt, {after} wedyn.",,,
 p.plans.pid.what_if.left_out_differs,"▲ The work left out is not the same before and after, so this change does not compare like with like.","▲ Nid yw'r gwaith a adawyd allan yr un fath cynt ac wedyn, felly nid yw'r newid hwn yn cymharu tebyg â'i debyg.",,,
 p.moves.requester_partial,▲ Some of the work behind this could not be priced.,▲ Ni ellid prisio rhywfaint o'r gwaith y tu ôl i hyn.,,,
+p.frontier.member_deleted_since,{name} has been deleted. It is in no figure.,Mae {name} wedi'i ddileu. Nid yw mewn unrhyw ffigur.,,,
+p.plans.pid.costs.labour,Labour,Llafur,,,
+p.plans.pid.costs.expenses,Expenses,Treuliau,,,

@@ -8770,3 +8770,6 @@ p.plans.pid.what_if.labour_unknown,"Planned labour cost: not known, as some or a
 p.plans.pid.what_if.unrated_work,"▲ Work with no rate to price it, so it is not costed: {before} before, {after} after.",▲ عمل بلا سعر يُسعَّر به، فلا تُحسب تكلفته: {before} قبل، {after} بعد.,,,
 p.plans.pid.what_if.left_out_differs,"▲ The work left out is not the same before and after, so this change does not compare like with like.",▲ العمل غير المحتسب ليس نفسه قبل التغيير وبعده، لذا لا يقارن هذا الفرق بين شيئين متماثلين.,,,
 p.moves.requester_partial,▲ Some of the work behind this could not be priced.,▲ تعذّر تسعير بعض العمل الداخل في هذا الرقم.,,,
+p.frontier.member_deleted_since,{name} has been deleted. It is in no figure.,حُذف {name}. لا يدخل في أي رقم.,,,
+p.plans.pid.costs.labour,Labour,العمالة,,,
+p.plans.pid.costs.expenses,Expenses,المصروفات,,,

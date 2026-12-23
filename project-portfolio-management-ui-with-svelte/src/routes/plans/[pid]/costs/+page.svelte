@@ -264,9 +264,9 @@
   type Cur = CostPlan["currencies"][number];
   type Measure = Cur["labour"];
   const costRows = (c: Cur) => [
-    { name: "Labour", m: c.labour },
-    { name: "Expenses", m: c.fixed },
-    { name: "Total", m: c.total },
+    { name: t("p.plans.pid.costs.labour"), m: c.labour },
+    { name: t("p.plans.pid.costs.expenses"), m: c.fixed },
+    { name: t("p.plans.pid.costs.total"), m: c.total },
   ];
   const costColumns = (c: Cur): DataGridColumn[] => [
     { id: "name", header: "", rowHeader: true },

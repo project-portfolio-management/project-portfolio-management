@@ -10793,4 +10793,8 @@ export const PAGES_RU: Record<PageKey, string> &
     "▲ Неучтённая работа до и после не одинакова, поэтому это изменение не сравнивает подобное с подобным.",
   "p.moves.requester_partial":
     "▲ Часть работы, стоящей за этой суммой, не удалось оценить.",
+  "p.frontier.member_deleted_since":
+    "{name}: удалено. Ни в одной цифре этого нет.",
+  "p.plans.pid.costs.labour": "Труд",
+  "p.plans.pid.costs.expenses": "Расходы",
 };

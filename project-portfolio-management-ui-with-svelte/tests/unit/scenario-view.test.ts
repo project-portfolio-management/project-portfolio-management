@@ -37,6 +37,14 @@ describe("a broken constraint", () => {
     );
   });
 
+  it("does not say that a scenario committed already cannot be committed", () => {
+    expect(
+      violationWords(`member ${A} is missing: it was deleted`, names, {
+        draft: false,
+      }).text,
+    ).toBe("Bed boards has been deleted. It is in no figure.");
+  });
+
   it("stays the service's sentence when it is not one of them", () => {
     expect(violationWords("a later rule", names)).toEqual({
       text: "a later rule",

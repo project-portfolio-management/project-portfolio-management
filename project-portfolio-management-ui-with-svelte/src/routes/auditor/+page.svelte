@@ -52,7 +52,7 @@
     }
   });
 
-  const actions = $derived(actionChoices(trail?.rows.map((r) => String(r.action)) ?? []));
+  const actions = $derived(actionChoices(trail?.rows.map((r) => String(r.action)) ?? [], actionFilter));
   const findingColumns: DataGridColumn[] = $derived([
     { id: "rule", header: t("p.auditor.rule"), rowHeader: true, format: (v) => enumLabel("finding", v) },
     { id: "detail", header: t("p.auditor.detail"), accessor: findingAbout },

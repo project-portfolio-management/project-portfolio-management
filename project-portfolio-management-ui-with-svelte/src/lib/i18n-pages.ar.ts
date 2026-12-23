@@ -10016,4 +10016,7 @@ export const PAGES_AR: Record<PageKey, string> = {
   "p.plans.pid.what_if.left_out_differs":
     "▲ العمل غير المحتسب ليس نفسه قبل التغيير وبعده، لذا لا يقارن هذا الفرق بين شيئين متماثلين.",
   "p.moves.requester_partial": "▲ تعذّر تسعير بعض العمل الداخل في هذا الرقم.",
+  "p.frontier.member_deleted_since": "حُذف {name}. لا يدخل في أي رقم.",
+  "p.plans.pid.costs.labour": "العمالة",
+  "p.plans.pid.costs.expenses": "المصروفات",
 };

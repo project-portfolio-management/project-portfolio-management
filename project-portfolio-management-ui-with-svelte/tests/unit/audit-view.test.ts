@@ -89,6 +89,11 @@ describe("the words of the audit trail", () => {
     const choices = actionChoices(["created", "a_later_action"]);
     expect(choices.map((c) => c.code)).toContain("a_later_action");
     expect(choices).toHaveLength(KNOWN_ACTIONS.size + 1);
+    // The one that is chosen stays among them when no row holds it.
+    expect(
+      actionChoices(["created"], "a_later_action").map((c) => c.code),
+    ).toContain("a_later_action");
+    expect(actionChoices([], "")).toHaveLength(KNOWN_ACTIONS.size);
     const words = choices.map((c) => c.words);
     expect(words.indexOf("Plan: created")).toBeLessThan(
       words.indexOf("Task: created"),

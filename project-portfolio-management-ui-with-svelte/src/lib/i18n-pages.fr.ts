@@ -10779,4 +10779,8 @@ export const PAGES_FR: Record<PageKey, string> = {
     "▲ Le travail non pris en compte n'est pas le même avant et après ; cet écart ne compare donc pas des choses équivalentes.",
   "p.moves.requester_partial":
     "▲ Une partie du travail concerné n'a pas pu être chiffrée.",
+  "p.frontier.member_deleted_since":
+    "{name} a été supprimé. Il n'entre dans aucun chiffre.",
+  "p.plans.pid.costs.labour": "Main-d'œuvre",
+  "p.plans.pid.costs.expenses": "Dépenses",
 };

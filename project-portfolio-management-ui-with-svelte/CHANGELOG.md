@@ -341,6 +341,14 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 - Not done: a move's stored figures hold the change only, so a priced part that did not change is also called not known. The new texts are
   machine-written in the other languages and not reviewed. Not tried against a real service.
 
+### Fixed — a chosen action, a committed scenario and the rows of the planned cost (AU-145, AU-139, review, 2026-12-23)
+
+- Auditor: an action this version has no words for went from the list of choices when no row was left, so the box was blank while the filter still applied. The
+  chosen one stays.
+- Scenarios: one that was committed before a member was deleted said that it "cannot be committed". It says only that the member is gone and in no figure.
+- A plan's costs: the rows "Labour", "Expenses" and "Total" were English in every language.
+- Not done: the new texts are machine-written in the other languages and not reviewed. Not tried against a real service.
+
 ## [0.3.1] - 2026-12-20
 
 ### Fixed — the boards have the states of the plan's workflow as their columns (AU-189, 2026-12-23)

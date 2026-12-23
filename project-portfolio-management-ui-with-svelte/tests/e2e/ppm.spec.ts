@@ -1072,6 +1072,39 @@ test("auditor area renders findings and the filtered trail", async ({
   ).toBeVisible();
 });
 
+test("a chosen action stays chosen on the screen when no row is left (AU-145)", async ({
+  page,
+}) => {
+  await stubPpm(page);
+  await page.route("**/api/auditor/trail**", (r) => {
+    const none = new URL(r.request().url()).searchParams.get("actor") !== null;
+    return r.fulfill({
+      json: {
+        as_of: "2026-07-19T00:00:00Z",
+        returned: none ? 0 : 1,
+        stats: { per_day: {}, distinct_actors: 0, actorless: 0 },
+        rows: none
+          ? []
+          : [
+              {
+                created_at: "2026-07-01T09:00:00Z",
+                actor: "user:ops",
+                action: "a_later_action",
+                entity_pid: "11111111-1111-4111-8111-111111111111",
+              },
+            ],
+      },
+    });
+  });
+  await page.goto("/auditor");
+  const action = page.getByLabel("Action");
+  await action.selectOption("a_later_action");
+  await page.getByLabel("Actor").fill("user:nobody");
+  await page.getByRole("button", { name: "Filter" }).click();
+  await expect(page.getByText("No audit rows match.")).toBeVisible();
+  await expect(action).toHaveValue("a_later_action");
+});
+
 test("compliance area renders findings and the register", async ({ page }) => {
   await stubPpm(page);
   await page.goto("/compliance");

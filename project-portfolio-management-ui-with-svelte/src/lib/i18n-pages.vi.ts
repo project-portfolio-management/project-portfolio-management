@@ -10486,4 +10486,8 @@ export const PAGES_VI: Record<PageKey, string> = {
     "▲ Phần công việc không được tính trước và sau không giống nhau, nên thay đổi này không so sánh trên cùng một cơ sở.",
   "p.moves.requester_partial":
     "▲ Không tính giá được một phần công việc đằng sau con số này.",
+  "p.frontier.member_deleted_since":
+    "{name} đã bị xóa. Nó không nằm trong con số nào.",
+  "p.plans.pid.costs.labour": "Nhân công",
+  "p.plans.pid.costs.expenses": "Chi phí khác",
 };

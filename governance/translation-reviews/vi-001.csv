@@ -8770,3 +8770,6 @@ p.plans.pid.what_if.labour_unknown,"Planned labour cost: not known, as some or a
 p.plans.pid.what_if.unrated_work,"▲ Work with no rate to price it, so it is not costed: {before} before, {after} after.","▲ Công việc không có đơn giá để tính giá, nên không có chi phí: trước {before}, sau {after}.",,,
 p.plans.pid.what_if.left_out_differs,"▲ The work left out is not the same before and after, so this change does not compare like with like.","▲ Phần công việc không được tính trước và sau không giống nhau, nên thay đổi này không so sánh trên cùng một cơ sở.",,,
 p.moves.requester_partial,▲ Some of the work behind this could not be priced.,▲ Không tính giá được một phần công việc đằng sau con số này.,,,
+p.frontier.member_deleted_since,{name} has been deleted. It is in no figure.,{name} đã bị xóa. Nó không nằm trong con số nào.,,,
+p.plans.pid.costs.labour,Labour,Nhân công,,,
+p.plans.pid.costs.expenses,Expenses,Chi phí khác,,,

@@ -132,6 +132,37 @@ async function stub(
   return sent;
 }
 
+test("a committed scenario with a deleted member is not told it cannot be committed (AU-139)", async ({
+  page,
+}) => {
+  await stub(page);
+  const evaluation = {
+    planned_by_currency: [["GBP", 150000]],
+    total_exposure: 0,
+    total_alignment: 0,
+    violations: [`member ${UNKNOWN} is missing: it was deleted`],
+  };
+  await page.route("**/api/scenarios/s2/evaluate", (r) =>
+    r.fulfill({
+      json: {
+        pid: "s2",
+        name: "Tight",
+        status: "committed",
+        feasible: false,
+        evaluation,
+      },
+    }),
+  );
+  await page.goto("/en-001/scenarios");
+  await page
+    .getByRole("row", { name: /committed/i })
+    .getByRole("button", { name: "Evaluate" })
+    .click();
+  await expect(page.getByTestId("violations").getByRole("listitem")).toHaveText(
+    "#99999999 has been deleted. It is in no figure.",
+  );
+});
+
 test("a scenario that cannot be chosen says why, in the reader's language (AU-139)", async ({
   page,
 }) => {

@@ -10236,4 +10236,8 @@ export const PAGES_KO: Record<PageKey, string> = {
     "▲ 제외된 작업이 이전과 이후에 서로 다르므로 이 변화는 같은 조건의 비교가 아닙니다.",
   "p.moves.requester_partial":
     "▲ 이 금액의 바탕이 되는 작업 일부에 단가를 적용할 수 없었습니다.",
+  "p.frontier.member_deleted_since":
+    "{name}이(가) 삭제되었습니다. 어떤 수치에도 들어 있지 않습니다.",
+  "p.plans.pid.costs.labour": "인건비",
+  "p.plans.pid.costs.expenses": "경비",
 };

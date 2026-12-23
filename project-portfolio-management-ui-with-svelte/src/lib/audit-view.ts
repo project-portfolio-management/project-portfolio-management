@@ -549,12 +549,16 @@ export function actionWords(code: string): string | null {
   return `${subject}: ${tDynamic(`p.audit.did.${did}`)}`;
 }
 
-/** The actions to filter by, in the order of their words: every one known here, and any other in the rows shown. */
+/** The actions to filter by, in the order of their words: every one known here, any other in the rows shown, and the one chosen, which filters also when
+ * no row is left. */
 export function actionChoices(
   inRows: readonly string[],
+  chosen = "",
 ): { code: string; words: string }[] {
   const order = new Intl.Collator(i18n.locale);
-  return [...new Set([...KNOWN_ACTIONS, ...inRows])]
+  return [
+    ...new Set([...KNOWN_ACTIONS, ...inRows, ...(chosen ? [chosen] : [])]),
+  ]
     .map((code) => ({ code, words: actionWords(code) ?? code }))
     .sort((a, b) => order.compare(a.words, b.words));
 }

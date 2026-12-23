@@ -10190,4 +10190,8 @@ export const PAGES_BN: Record<PageKey, string> = {
   "p.plans.pid.what_if.left_out_differs":
     "▲ বাদ পড়া কাজ আগে ও পরে এক নয়, তাই এই পরিবর্তন সমান জিনিসের তুলনা নয়।",
   "p.moves.requester_partial": "▲ এর পেছনের কিছু কাজের মূল্য ধরা যায়নি।",
+  "p.frontier.member_deleted_since":
+    "{name} মুছে ফেলা হয়েছে। এটি কোনো সংখ্যায় নেই।",
+  "p.plans.pid.costs.labour": "শ্রম",
+  "p.plans.pid.costs.expenses": "খরচ",
 };

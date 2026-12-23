@@ -8770,3 +8770,6 @@ p.plans.pid.what_if.labour_unknown,"Planned labour cost: not known, as some or a
 p.plans.pid.what_if.unrated_work,"▲ Work with no rate to price it, so it is not costed: {before} before, {after} after.",▲ 没有费率可用来计价的工作，因此未计入成本：之前 {before}，之后 {after}。,,,
 p.plans.pid.what_if.left_out_differs,"▲ The work left out is not the same before and after, so this change does not compare like with like.",▲ 未计入的工作在变更前后并不相同，因此这一变化不是同口径的比较。,,,
 p.moves.requester_partial,▲ Some of the work behind this could not be priced.,▲ 其中部分工作无法计价。,,,
+p.frontier.member_deleted_since,{name} has been deleted. It is in no figure.,{name} 已被删除。它不计入任何数字。,,,
+p.plans.pid.costs.labour,Labour,人工,,,
+p.plans.pid.costs.expenses,Expenses,支出,,,

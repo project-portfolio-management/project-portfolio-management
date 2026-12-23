@@ -8,10 +8,12 @@ const CAP = /^budget cap exceeded: (-?\d+) > (-?\d+) (\S+) \(minor units\)$/;
 const DELETED = /^member (\S+) is missing: it was deleted$/;
 const LEFT_OUT = /^must-include member (\S+) is missing$/;
 
-/** The words for one broken constraint; a member without a name in `names` is shown by the start of its id. */
+/** The words for one broken constraint; a member without a name in `names` is shown by the start of its id. Only a draft can still be committed, so only a
+ * draft is told that it cannot. */
 export function violationWords(
   sentence: string,
   names: ReadonlyMap<string, string>,
+  { draft }: { draft: boolean } = { draft: true },
 ): { text: string; fromService: boolean } {
   const name = (pid: string) => names.get(pid) ?? `#${pid.slice(0, 8)}`;
   const said = (text: string) => ({ text, fromService: false });
@@ -25,7 +27,12 @@ export function violationWords(
     );
   const gone = DELETED.exec(sentence);
   if (gone)
-    return said(t("p.frontier.member_deleted", { name: name(gone[1]!) }));
+    return said(
+      t(
+        draft ? "p.frontier.member_deleted" : "p.frontier.member_deleted_since",
+        { name: name(gone[1]!) },
+      ),
+    );
   const out = LEFT_OUT.exec(sentence);
   if (out)
     return said(t("p.frontier.must_include_missing", { name: name(out[1]!) }));

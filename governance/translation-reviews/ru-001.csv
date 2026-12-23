@@ -8920,3 +8920,6 @@ p.plans.pid.what_if.labour_unknown,"Planned labour cost: not known, as some or a
 p.plans.pid.what_if.unrated_work,"▲ Work with no rate to price it, so it is not costed: {before} before, {after} after.","▲ Работа без ставки, по которой её можно оценить, поэтому без затрат: было {before}, стало {after}.",,,
 p.plans.pid.what_if.left_out_differs,"▲ The work left out is not the same before and after, so this change does not compare like with like.","▲ Неучтённая работа до и после не одинакова, поэтому это изменение не сравнивает подобное с подобным.",,,
 p.moves.requester_partial,▲ Some of the work behind this could not be priced.,"▲ Часть работы, стоящей за этой суммой, не удалось оценить.",,,
+p.frontier.member_deleted_since,{name} has been deleted. It is in no figure.,{name}: удалено. Ни в одной цифре этого нет.,,,
+p.plans.pid.costs.labour,Labour,Труд,,,
+p.plans.pid.costs.expenses,Expenses,Расходы,,,

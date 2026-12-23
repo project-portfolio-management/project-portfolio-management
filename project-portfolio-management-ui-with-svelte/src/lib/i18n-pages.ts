@@ -10344,6 +10344,10 @@ export const PAGES_EN = {
     "▲ The work left out is not the same before and after, so this change does not compare like with like.",
   "p.moves.requester_partial":
     "▲ Some of the work behind this could not be priced.",
+  "p.frontier.member_deleted_since":
+    "{name} has been deleted. It is in no figure.",
+  "p.plans.pid.costs.labour": "Labour",
+  "p.plans.pid.costs.expenses": "Expenses",
 } as const;
 
 /** A key in the page and component catalogue. */

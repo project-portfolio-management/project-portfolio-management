@@ -9614,4 +9614,7 @@ export const PAGES_ZH: Record<PageKey, string> = {
   "p.plans.pid.what_if.left_out_differs":
     "▲ 未计入的工作在变更前后并不相同，因此这一变化不是同口径的比较。",
   "p.moves.requester_partial": "▲ 其中部分工作无法计价。",
+  "p.frontier.member_deleted_since": "{name} 已被删除。它不计入任何数字。",
+  "p.plans.pid.costs.labour": "人工",
+  "p.plans.pid.costs.expenses": "支出",
 };

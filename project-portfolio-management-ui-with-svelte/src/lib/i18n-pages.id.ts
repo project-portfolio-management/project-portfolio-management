@@ -10614,4 +10614,8 @@ export const PAGES_ID: Record<PageKey, string> = {
     "▲ Pekerjaan yang tidak dihitung tidak sama sebelum dan sesudahnya, jadi perubahan ini tidak membandingkan hal yang setara.",
   "p.moves.requester_partial":
     "▲ Sebagian pekerjaan di baliknya tidak dapat dihitung harganya.",
+  "p.frontier.member_deleted_since":
+    "{name} telah dihapus. Tidak masuk dalam angka mana pun.",
+  "p.plans.pid.costs.labour": "Tenaga kerja",
+  "p.plans.pid.costs.expenses": "Pengeluaran",
 };

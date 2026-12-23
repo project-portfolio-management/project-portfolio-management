@@ -10825,4 +10825,8 @@ export const PAGES_DE: Record<PageKey, string> = {
     "▲ Die ausgelassene Arbeit ist vorher und nachher nicht gleich groß, daher vergleicht diese Änderung nicht Gleiches mit Gleichem.",
   "p.moves.requester_partial":
     "▲ Ein Teil der Arbeit dahinter konnte nicht bewertet werden.",
+  "p.frontier.member_deleted_since":
+    "{name} wurde gelöscht. Es steckt in keiner Zahl.",
+  "p.plans.pid.costs.labour": "Personal",
+  "p.plans.pid.costs.expenses": "Ausgaben",
 };

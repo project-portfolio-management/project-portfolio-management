@@ -3990,7 +3990,7 @@ test lists it with the reason.
 **The audit trail** says an action as what it is about and what happened to it, "Budget line: released" (`src/lib/audit-view.ts`), and is filtered by
 choosing the action by those words; the service is still asked for the code. `tests/unit/audit-view.test.ts` reads the action names out of the service's
 source and refuses one without words; it does not see a name held in a variable there. An action from a later service is shown as its code and can
-still be chosen when it is in the rows. The words are used on the auditor page only.
+still be chosen when it is in the rows. The one chosen stays among the choices when no row is left, as it still filters. The words are used on the auditor page only.
 **An automation's run** says what it did, or why it did nothing (`src/lib/automation-run-view.ts`). A reason that is not one the service writes out, such
 as a database error, stays the service's sentence and is marked as English. **The limits of the lights** on the earned value page are said in words too.
 
@@ -4033,7 +4033,8 @@ The service says when an answer is not the whole, and the page that shows it say
 - **Exceptions:** the register says how many there are when it shows only some, and a programme's page that one of its own may be missing. The
   capacity commitments say when they hold the latest months only.
 - **Scenarios:** each constraint a scenario breaks is a sentence of ours with the money and the plan's name (`src/lib/scenario-view.ts`), also under a comparison. A deleted
-  member has no name any more and is shown by the start of its id. The test reads the service's sentences, and one it does not know is shown as English.
+  member has no name any more and is shown by the start of its id. Only a draft is told that it cannot be committed; a scenario committed before is told only that the
+  member is gone and is in no figure. The test reads the service's sentences, and one it does not know is shown as English.
 - **Funding:** a line whose funding source changes says that it also left its allocation.
 - **Imports:** a parent left out because of the parents set in the plan is said in words. The other reasons are the service's, and marked as English.
 

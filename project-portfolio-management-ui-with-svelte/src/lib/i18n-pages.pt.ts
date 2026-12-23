@@ -10684,4 +10684,8 @@ export const PAGES_PT: Record<PageKey, string> = {
     "▲ O trabalho deixado de fora não é o mesmo antes e depois, portanto esta mudança não compara coisas equivalentes.",
   "p.moves.requester_partial":
     "▲ Parte do trabalho por trás disto não pôde ser valorada.",
+  "p.frontier.member_deleted_since":
+    "{name} foi excluído. Não está em nenhum número.",
+  "p.plans.pid.costs.labour": "Mão de obra",
+  "p.plans.pid.costs.expenses": "Despesas",
 };

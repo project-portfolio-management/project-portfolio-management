@@ -10397,4 +10397,8 @@ export const PAGES_JA: Record<PageKey, string> = {
     "▲ 含まれていない作業が変更前と変更後で異なるため、この差は同じ条件での比較ではありません。",
   "p.moves.requester_partial":
     "▲ この金額のもとになる作業の一部に単価を当てられませんでした。",
+  "p.frontier.member_deleted_since":
+    "{name} は削除されています。どの数値にも入っていません。",
+  "p.plans.pid.costs.labour": "人件費",
+  "p.plans.pid.costs.expenses": "経費",
 };

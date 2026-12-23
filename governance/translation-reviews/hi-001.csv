@@ -8770,3 +8770,6 @@ p.plans.pid.what_if.labour_unknown,"Planned labour cost: not known, as some or a
 p.plans.pid.what_if.unrated_work,"▲ Work with no rate to price it, so it is not costed: {before} before, {after} after.","▲ काम जिसकी कीमत लगाने के लिए कोई दर नहीं है, इसलिए उसकी लागत नहीं गिनी गई: पहले {before}, बाद में {after}।",,,
 p.plans.pid.what_if.left_out_differs,"▲ The work left out is not the same before and after, so this change does not compare like with like.","▲ छोड़ा गया काम पहले और बाद में एक जैसा नहीं है, इसलिए यह बदलाव समान चीज़ों की तुलना नहीं है।",,,
 p.moves.requester_partial,▲ Some of the work behind this could not be priced.,▲ इसके पीछे के कुछ काम की कीमत नहीं लग सकी।,,,
+p.frontier.member_deleted_since,{name} has been deleted. It is in no figure.,{name} हटा दिया गया है। वह किसी आँकड़े में नहीं है।,,,
+p.plans.pid.costs.labour,Labour,श्रम,,,
+p.plans.pid.costs.expenses,Expenses,व्यय,,,

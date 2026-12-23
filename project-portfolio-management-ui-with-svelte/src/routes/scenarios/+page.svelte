@@ -329,15 +329,15 @@
     <span class="chip">{t("ppm.scenarios.alignment")} {evaluated.evaluation.total_alignment}</span>
     {#if evaluated.evaluation.violations.length > 0}<span class="chip red">{tn("p.frontier.violations", evaluated.evaluation.violations.length, { n: evaluated.evaluation.violations.length })}</span>{/if}
     {#if evaluated.feasible}<span class="chip green">{t("ppm.scenarios.feasible")}</span>{/if}
-    {@render violationList(evaluated.evaluation.violations)}
+    {@render violationList(evaluated.evaluation.violations, row.status === "draft")}
   {/if}
 {/snippet}
 
-{#snippet violationList(sentences: readonly string[])}
+{#snippet violationList(sentences: readonly string[], draft: boolean)}
   {#if sentences.length > 0}
     <ul class="small" data-testid="violations">
       {#each sentences as s, i (i)}
-        {@const why = violationWords(s, names)}
+        {@const why = violationWords(s, names, { draft })}
         <li>{#if why.fromService}<ServiceText text={why.text} />{:else}{why.text}{/if}</li>
       {/each}
     </ul>
@@ -413,7 +413,7 @@
   {#each [comparison.a, comparison.b] as side, i (i)}
     {#if side.evaluation.violations.length > 0}
       <h3>{side.name}</h3>
-      {@render violationList(side.evaluation.violations)}
+      {@render violationList(side.evaluation.violations, side.status === "draft")}
     {/if}
   {/each}
 {/if}

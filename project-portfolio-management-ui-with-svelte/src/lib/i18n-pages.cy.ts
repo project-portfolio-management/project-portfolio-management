@@ -10591,4 +10591,8 @@ export const PAGES_CY: Record<PageKey, string> = {
     "▲ Nid yw'r gwaith a adawyd allan yr un fath cynt ac wedyn, felly nid yw'r newid hwn yn cymharu tebyg â'i debyg.",
   "p.moves.requester_partial":
     "▲ Ni ellid prisio rhywfaint o'r gwaith y tu ôl i hyn.",
+  "p.frontier.member_deleted_since":
+    "Mae {name} wedi'i ddileu. Nid yw mewn unrhyw ffigur.",
+  "p.plans.pid.costs.labour": "Llafur",
+  "p.plans.pid.costs.expenses": "Treuliau",
 };

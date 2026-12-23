@@ -8770,3 +8770,6 @@ p.plans.pid.what_if.labour_unknown,"Planned labour cost: not known, as some or a
 p.plans.pid.what_if.unrated_work,"▲ Work with no rate to price it, so it is not costed: {before} before, {after} after.","▲ Trabajo sin tarifa con la que valorarlo, por lo que no tiene coste: {before} antes, {after} después.",,,
 p.plans.pid.what_if.left_out_differs,"▲ The work left out is not the same before and after, so this change does not compare like with like.","▲ El trabajo no incluido no es el mismo antes y después, por lo que este cambio no compara cosas equivalentes.",,,
 p.moves.requester_partial,▲ Some of the work behind this could not be priced.,▲ No se pudo valorar parte del trabajo que hay detrás.,,,
+p.frontier.member_deleted_since,{name} has been deleted. It is in no figure.,{name} se ha eliminado. No está en ninguna cifra.,,,
+p.plans.pid.costs.labour,Labour,Mano de obra,,,
+p.plans.pid.costs.expenses,Expenses,Gastos,,,

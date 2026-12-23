@@ -10069,4 +10069,8 @@ export const PAGES_HI: Record<PageKey, string> = {
   "p.plans.pid.what_if.left_out_differs":
     "▲ छोड़ा गया काम पहले और बाद में एक जैसा नहीं है, इसलिए यह बदलाव समान चीज़ों की तुलना नहीं है।",
   "p.moves.requester_partial": "▲ इसके पीछे के कुछ काम की कीमत नहीं लग सकी।",
+  "p.frontier.member_deleted_since":
+    "{name} हटा दिया गया है। वह किसी आँकड़े में नहीं है।",
+  "p.plans.pid.costs.labour": "श्रम",
+  "p.plans.pid.costs.expenses": "व्यय",
 };

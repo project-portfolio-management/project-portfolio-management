@@ -259,6 +259,45 @@ test("costs show each currency alone, name unrated work, and hide behind a plain
   await audit(page);
 });
 
+test("the rows of the planned cost are named in the reader's language", async ({
+  page,
+}) => {
+  await page.route(`**/api/plans/${PID}/cpm**`, (r) =>
+    r.fulfill({ json: CPM }),
+  );
+  await page.route(`**/api/plans/${PID}/cost-plan**`, (r) => {
+    const amount = { total_minor: 0, buckets: [] };
+    return r.fulfill({
+      json: {
+        plan_pid: PID,
+        note: "",
+        unplaced: [],
+        unassigned: [],
+        unrated: [],
+        currencies: [
+          { currency: "GBP", labour: amount, fixed: amount, total: amount },
+        ],
+      },
+    });
+  });
+  await page.route(`**/api/plans/${PID}/labour-costs`, (r) =>
+    r.fulfill({
+      json: {
+        currencies: [],
+        unpriced: { entries: 0, minutes: 0, reason: null },
+        note: "",
+      },
+    }),
+  );
+  await page.goto(`/de-001/plans/${PID}/costs`);
+  const cost = page.getByTestId("cost-GBP");
+  await expect(cost.getByRole("rowheader")).toHaveText([
+    "Personal",
+    "Ausgaben",
+    "Gesamt",
+  ]);
+});
+
 test("cost rates: a table with no rate says its work is not costed; a 404 is a plain note", async ({
   page,
 }) => {

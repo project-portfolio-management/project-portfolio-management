@@ -311,3 +311,151 @@ async fn a_team_under_five_is_withheld_and_a_team_of_five_is_reported() {
     })
     .await;
 }
+
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (DB_URL); run with `cargo test -- --ignored`"]
+// AU-169: only the working days of an absence that fall in the window come off the denominator, each once.
+async fn an_absence_counts_only_its_working_days_in_the_window() {
+    super::isolate_search_index();
+    let today = project_portfolio_management::tz::deployment_today();
+    let day = |offset: i64| today.plus_days(offset).unwrap().to_string();
+    request::<App, _, _>(|request, _ctx| async move {
+        let plan = create_plan!(request, "Utilization plan");
+        let person = |n: u32| format!("person:dddddddd-0000-0000-0000-00000000000{n}");
+        request
+            .post("/api/working-time")
+            .json(&json!({ "minutes_per_day": 480, "working_days_per_week": 5 }))
+            .await
+            .assert_status_ok();
+        for n in 1..=2 {
+            request
+                .post(&format!("/api/plans/{plan}/time-entries"))
+                .json(&json!({ "actor_ref": person(n), "spent_on": day(-3), "minutes": 480 }))
+                .await
+                .assert_status_ok();
+        }
+        // The first is away for sixty days from tomorrow. The second was away for seven days, recorded twice over.
+        // The third, with no time recorded, is away only next month.
+        for (n, from, to) in [(1, 1, 60), (2, -10, -4), (2, -8, -4), (3, 30, 40)] {
+            request
+                .post("/api/non-working")
+                .json(&json!({
+                    "person_ref": person(n), "starts_on": day(from), "ends_on": day(to), "kind": "leave"
+                }))
+                .await
+                .assert_status_ok();
+        }
+        let view: Value = request
+            .get("/api/capacity/utilization?by=person&window_days=28")
+            .await
+            .json();
+        let rows = view["utilization"].as_array().unwrap();
+        let of = |n: u32| rows.iter().find(|r| r["actor_ref"] == person(n));
+        let (first, second) = (of(1).unwrap(), of(2).unwrap());
+        assert_eq!(first["non_working_minutes"], 0, "{first}");
+        assert_eq!(first["available_minutes"], 20 * 480, "{first}");
+        assert_eq!(first["basis_points"], 500, "one day of twenty: {first}");
+        assert_eq!(
+            second["non_working_minutes"],
+            5 * 480,
+            "any seven days hold five working ones, counted once: {second}"
+        );
+        assert!(of(3).is_none(), "nothing in the window is said of them: {view}");
+    })
+    .await;
+}
+
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (DB_URL); run with `cargo test -- --ignored`"]
+// AU-169: a corrected working day replaces the one before it, and a plan's own is read before the organization's.
+async fn a_corrected_working_day_replaces_the_last_and_a_plans_own_is_read() {
+    super::isolate_search_index();
+    let today = project_portfolio_management::tz::deployment_today();
+    request::<App, _, _>(|request, ctx| async move {
+        let plan = create_plan!(request, "Own day");
+        let other = create_plan!(request, "Default day");
+        let person = "person:eeeeeeee-0000-0000-0000-000000000001";
+        for p in [&plan, &other] {
+            request
+                .post(&format!("/api/plans/{p}/time-entries"))
+                .json(&json!({ "actor_ref": person, "spent_on": today.to_string(), "minutes": 60 }))
+                .await
+                .assert_status_ok();
+            request
+                .post(&format!("/api/plans/{p}/allocations"))
+                .json(&json!({ "person_ref": person, "percent": 50 }))
+                .await
+                .assert_status_ok();
+        }
+        let set = |scope: Option<String>, minutes: i64| {
+            let request = &request;
+            async move {
+                let mut body = json!({ "minutes_per_day": minutes, "working_days_per_week": 5 });
+                if let Some(s) = scope {
+                    body["scope_ref"] = json!(s);
+                }
+                request.post("/api/working-time").json(&body).await.status_code()
+            }
+        };
+        // Each plan's planned minutes in a week of five days at half time, and its declared minutes in 28 days.
+        let read = |p: &str| {
+            let (request, p) = (&request, p.to_string());
+            async move {
+                let hours: Value = request
+                    .get("/api/resource-plan/hours?from=2026-10-05&to=2026-10-11")
+                    .await
+                    .json();
+                let planned = hours["plans"].as_array().unwrap().iter()
+                    .find(|x| x["plan_pid"] == p.as_str()).unwrap()["planned_minutes"].clone();
+                let used: Value = request
+                    .get(&format!("/api/capacity/utilization?by=person&window_days=28&plan_pid={p}"))
+                    .await
+                    .json();
+                (planned, used["utilization"][0]["declared_minutes"].clone())
+            }
+        };
+        let day = |minutes: i64| (json!(5 * minutes / 2), json!(20 * minutes));
+
+        assert_eq!(set(None, 480).await, 200);
+        assert_eq!(read(&other).await, day(480));
+        assert_eq!(set(None, 450).await, 200, "a correction");
+        assert_eq!(read(&other).await, day(450), "the correction is the one read");
+        // The plan's own, and then its correction.
+        assert_eq!(set(Some(format!("plan:{plan}")), 300).await, 200);
+        assert_eq!(read(&plan).await, day(300));
+        assert_eq!(set(Some(format!("plan:{plan}")), 360).await, 200);
+        assert_eq!(read(&plan).await, day(360));
+        assert_eq!(read(&other).await, day(450), "another plan keeps the default");
+        let live = || async {
+            sqlx::query_scalar::<_, i64>(
+                "SELECT COUNT(*) FROM working_time_configs WHERE deleted_at IS NULL",
+            )
+            .fetch_one(project_portfolio_management::db::pool(&ctx))
+            .await
+            .unwrap()
+        };
+        assert_eq!(live().await, 2, "one for the organization, one for the plan");
+
+        // Two left by an earlier version: the later is read, and the next correction retires both.
+        sqlx::query(
+            "INSERT INTO working_time_configs (pid, scope_ref, minutes_per_day, working_days_per_week)
+             VALUES (gen_random_uuid(), NULL, 420, 5)",
+        )
+        .execute(project_portfolio_management::db::pool(&ctx))
+        .await
+        .unwrap();
+        assert_eq!(read(&other).await, day(420));
+        assert_eq!(set(None, 400).await, 200);
+        assert_eq!(live().await, 2);
+
+        // A scope nothing would read is refused, and a plan that does not exist is not found.
+        for scope in ["team:a", "plan:", "plan:x", ""] {
+            assert_eq!(set(Some(scope.to_string()), 480).await, 422, "{scope:?}");
+        }
+        let none = format!("plan:{}", uuid::Uuid::new_v4());
+        assert_eq!(set(Some(none), 480).await, 404);
+    })
+    .await;
+}

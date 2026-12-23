@@ -1845,11 +1845,25 @@ the integration contract changes, also update the
 Planned hours (`GET /api/resource-plan/hours`) are a committed allocation's percent of a working day on each working
 day of the window. Which days work is the plan's own calendar (`PUT /api/plans/{pid}/calendar`: weekday mask and
 holidays); a plan with none uses the deployment's `PROJECT_PORTFOLIO_MANAGEMENT_DEFAULT_WORKING_WEEK` (default
-`1111100`, Monday first). The day's length is the organization's `POST /api/working-time` `minutes_per_day`, else
+`1111100`, Monday first). The day's length is the plan's own `POST /api/working-time` `minutes_per_day`
+(`scope_ref` `plan:<pid>`), else the organization's (no `scope_ref`), else
 `PROJECT_PORTFOLIO_MANAGEMENT_MINUTES_PER_DAY` (default 480). Both defaults are stated defaults, not a rule about any
 country's week. The MS Project export writes the calendar the plan is scheduled on: its own, or every day when it has
 none. Limits: `scheduling_rules.rs` keeps 480 minutes per business day for work = duration × units; ISO 8601 weeks
 (Monday first) are the API's week buckets.
+
+**One working time per scope (AU-169, 2026-12-23).** A second `POST /api/working-time` for the organization, or for the
+same plan, is a correction: it retires the one before it in the same transaction, and both are in the audit log. Any
+other `scope_ref` is `422`, since nothing reads it; a plan the caller cannot read is `404`. Two left for the
+organization by an earlier version are read as the later one.
+
+**What an absence takes off (AU-169).** `GET /api/capacity/utilization` covers `window_days` days, the last of them
+today, for effort and absences alike. A person's absences take off `declared × working days away ÷ working days in the
+window`: only days in the window, only working days, each once however many absences cover it. Leave booked for next
+month takes nothing off this month, and someone away for the whole window has no capacity (`all_non_working`), whatever
+its length. Working days are the plan's own calendar when `plan_pid` is given, else the deployment's working week. A
+person whose absence takes nothing off the window is not listed for it. A person's own calendar is not read: declared
+capacity is the same for everyone in the answer.
 
 ## Financial year (WW-1.5)
 

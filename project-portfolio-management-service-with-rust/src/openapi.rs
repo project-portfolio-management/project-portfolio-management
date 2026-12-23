@@ -1236,10 +1236,11 @@ fn effort_paths() -> Value {
             "post": {
                 "tags": ["effort"],
                 "summary": "Declare the capacity basis: minutes per day and business days per week",
-                "description": "The denominator every utilization figure divides by. Declared, not inferred — a capacity basis reverse-engineered from effort entries would make 100% true by construction.",
+                "description": "The denominator every utilization figure divides by. Declared, not inferred — a capacity basis reverse-engineered from effort entries would make 100% true by construction. One declaration is in force per scope: scope_ref absent is the organization's default, and `plan:<pid>` is one plan's own, read for that plan before the default. Declaring again for a scope replaces what it had.",
                 "responses": {
                     "200": { "description": "Declared" },
-                    "422": { "description": "minutes_per_day outside 1..=1440, or working_days_per_week outside 1..=7" }
+                    "404": { "description": "scope_ref names a plan that does not exist or that the caller cannot read" },
+                    "422": { "description": "minutes_per_day outside 1..=1440, working_days_per_week outside 1..=7, or a scope_ref that is not plan:<pid>" }
                 }
             }
         },
@@ -1247,7 +1248,7 @@ fn effort_paths() -> Value {
             "post": {
                 "tags": ["effort"],
                 "summary": "Record leave, holiday, study leave or non-project duty",
-                "description": "This is what stops somebody on leave reporting 0% utilization, which would read as measured idleness. The period's minutes are deducted from the person's denominator, and a person entirely absent still appears in the utilization view — precisely so the answer is 'on leave' rather than a silent absence.",
+                "description": "This is what stops somebody on leave reporting 0% utilization, which would read as measured idleness. The working days of the period that fall in the window asked for are deducted from the person's denominator, and a person entirely absent still appears in the utilization view — precisely so the answer is 'on leave' rather than a silent absence.",
                 "responses": {
                     "200": { "description": "Recorded" },
                     "422": { "description": "kind not leave, holiday, study_leave or non_project_duty, or ends_on precedes starts_on" }
@@ -1258,7 +1259,7 @@ fn effort_paths() -> Value {
             "get": {
                 "tags": ["effort"],
                 "summary": "Recorded effort against declared capacity, by plan, team or person",
-                "description": "A team or plan figure over fewer than PROJECT_PORTFOLIO_MANAGEMENT_MIN_GROUP_PEOPLE people (default 5) is withheld as small_group, and a figure on less than PROJECT_PORTFOLIO_MANAGEMENT_SUPPRESSION_FLOOR_MINUTES of declared capacity (default 2400) is suppressed; `suppression` in the answer names the two values used. Both are deployment settings, not legal thresholds (WW-1.6). Per-person utilization is served under the five stated obligations (time-based-analysis §7.1): each figure ships beside its numerator, its denominator and the non-working deduction that produced the denominator; the per-person view returns in stable actor order, never sorted by utilization; a person under the suppression floor is withheld rather than reported on noise; and utilization near or above 100% is a warning about the queue, not an achievement. No per-person cycle time, throughput or flow efficiency is served here or derivable from what it returns — that refusal was narrowed, not repealed. At most 5,000 time entries (and 5,000 non-working periods) are read; truncated is true when there were more.",
+                "description": "A team or plan figure over fewer than PROJECT_PORTFOLIO_MANAGEMENT_MIN_GROUP_PEOPLE people (default 5) is withheld as small_group, and a figure on less than PROJECT_PORTFOLIO_MANAGEMENT_SUPPRESSION_FLOOR_MINUTES of declared capacity (default 2400) is suppressed; `suppression` in the answer names the two values used. Both are deployment settings, not legal thresholds (WW-1.6). Per-person utilization is served under the five stated obligations (time-based-analysis §7.1): each figure ships beside its numerator, its denominator and the non-working deduction that produced the denominator; the per-person view returns in stable actor order, never sorted by utilization; a person under the suppression floor is withheld rather than reported on noise; and utilization near or above 100% is a warning about the queue, not an achievement. No per-person cycle time, throughput or flow efficiency is served here or derivable from what it returns — that refusal was narrowed, not repealed. The window is window_days days, the last of them today. An absence takes off declared capacity × its working days in the window ÷ the window's working days, each day once; working days are those of the plan's own calendar with plan_pid, else the deployment's working week. With plan_pid the plan's own declared working time is read before the organization's. At most 5,000 time entries (and 5,000 non-working periods) are read; truncated is true when there were more.",
                 "parameters": [
                     { "name": "by", "in": "query",
                       "schema": { "type": "string", "enum": ["plan", "team", "person"], "default": "team" } },

@@ -22,6 +22,7 @@ use super::unprocessable;
 use crate::prelude::*;
 use axum::http::HeaderMap;
 use serde::Deserialize;
+use std::collections::{BTreeMap, HashMap};
 use uuid::Uuid;
 
 use super::find_live_plan as find_plan;
@@ -230,7 +231,8 @@ async fn effort_rollup(
 /// `POST /api/working-time` body.
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
 pub(crate) struct WorkingTimePayload {
-    /// Scope the declaration applies to; absent is the organization-wide default read by the utilization report.
+    /// `plan:` and a plan's pid for that plan's own working time; absent is the organization's default. A second
+    /// declaration for the same scope replaces the first.
     #[serde(default)]
     scope_ref: Option<String>,
     /// Working minutes in a day, 1 to 1440.
@@ -239,7 +241,47 @@ pub(crate) struct WorkingTimePayload {
     working_days_per_week: i32,
 }
 
-/// `POST /api/working-time` — declare the capacity basis.
+/// The working times in force: the organization's, and the plans' own.
+pub(crate) struct WorkingTimes(HashMap<Option<Uuid>, working_time_configs::Model>);
+
+impl WorkingTimes {
+    /// The plan's own working time, else the organization's; `None` when neither is declared.
+    pub(crate) fn in_force(&self, plan: Option<Uuid>) -> Option<&working_time_configs::Model> {
+        self.0.get(&plan).or_else(|| self.0.get(&None))
+    }
+}
+
+/// The scope a plan's own working time is stored under.
+fn plan_scope(plan: Uuid) -> String {
+    format!("plan:{plan}")
+}
+
+/// Read the organization's working time and those of `plans`: the latest of each scope, since a version before AU-169
+/// could leave two for the organization.
+pub(crate) async fn working_times(ctx: &AppContext, plans: &[Uuid]) -> Result<WorkingTimes> {
+    let rows: Vec<working_time_configs::Model> = sqlx::query_as(
+        "SELECT * FROM working_time_configs
+         WHERE deleted_at IS NULL AND (scope_ref IS NULL OR scope_ref = ANY($1::text[]))
+         ORDER BY id",
+    )
+    .bind(plans.iter().copied().map(plan_scope).collect::<Vec<_>>())
+    .fetch_all(crate::db::pool(ctx))
+    .await?;
+    Ok(WorkingTimes(
+        rows.into_iter()
+            .map(|row| (row.scope_ref.as_deref().and_then(plan_of_scope), row))
+            .collect(),
+    ))
+}
+
+/// The plan a `plan:<pid>` scope names.
+fn plan_of_scope(scope: &str) -> Option<Uuid> {
+    scope
+        .strip_prefix("plan:")
+        .and_then(|p| Uuid::parse_str(p).ok())
+}
+
+/// `POST /api/working-time` — declare the capacity basis of the organization or of one plan, in place of the last.
 #[debug_handler]
 async fn set_working_time(
     State(ctx): State<AppContext>,
@@ -254,14 +296,46 @@ async fn set_working_time(
             "working_days_per_week must be between 1 and 7",
         ));
     }
+    let scope_ref = match payload.scope_ref.as_deref() {
+        None => None,
+        Some(scope) => {
+            let plan = plan_of_scope(scope).ok_or_else(|| {
+                unprocessable("scope_ref is plan: and a plan's pid, or absent for the organization")
+            })?;
+            super::plan_access::require_readable(&ctx, &caller, plan).await?;
+            Some(plan_scope(plan))
+        }
+    };
     let mut tx = crate::db::begin(&ctx).await?;
+    // One working time is in force per scope: a correction retires the one before it, in the same transaction (AU-169).
+    let key = scope_ref.as_deref().unwrap_or("organization");
+    super::advisory_lock_on(&mut tx, "working_time", key).await?;
+    let retired: Vec<Uuid> = sqlx::query_scalar(
+        "UPDATE working_time_configs SET deleted_at = now(), updated_at = now()
+         WHERE deleted_at IS NULL AND scope_ref IS NOT DISTINCT FROM $1
+         RETURNING pid",
+    )
+    .bind(&scope_ref)
+    .fetch_all(tx.conn())
+    .await?;
+    for pid in retired {
+        AuditModel::record_on(
+            tx.conn(),
+            pid,
+            "working_time_replaced",
+            caller.actor(),
+            None,
+        )
+        .await
+        .map_err(super::audit_failed)?;
+    }
     let row_pid: Uuid = sqlx::query_scalar(
         "INSERT INTO working_time_configs (pid, scope_ref, minutes_per_day, working_days_per_week, deleted_at)
          VALUES ($1, $2, $3, $4, NULL)
          RETURNING pid",
     )
     .bind(Uuid::new_v4())
-    .bind(&payload.scope_ref)
+    .bind(&scope_ref)
     .bind(payload.minutes_per_day)
     .bind(payload.working_days_per_week)
     .fetch_one(tx.conn())
@@ -370,11 +444,11 @@ fn declared_minutes(config: Option<&working_time_configs::Model>, window_days: i
         .map_or(0, |total| total / 7)
 }
 
-/// The effort entries since `since` and the non-working periods still running then, each cut at [`MAX_ROWS`], and whether
-/// either was cut.
+/// The effort entries from `from` to `to` and the non-working periods that touch those days, each cut at [`MAX_ROWS`],
+/// and whether either was cut.
 async fn capacity_rows(
     ctx: &AppContext,
-    since: crate::datetime::Date,
+    (from, to): (crate::datetime::Date, crate::datetime::Date),
     plan_pid: Option<Uuid>,
     hidden: Vec<Uuid>,
 ) -> Result<(
@@ -386,23 +460,28 @@ async fn capacity_rows(
     // One row past each limit, to say whether the figures stop short (AU-37).
     let mut entries = sqlx::query_as::<_, time_entries::Model>(
         "SELECT * FROM time_entries
-         WHERE deleted_at IS NULL AND spent_on >= $1 AND ($2::uuid IS NULL OR plan_pid = $2)
-           AND plan_pid <> ALL($4::uuid[])
+         WHERE deleted_at IS NULL AND spent_on BETWEEN $1 AND $5
+           AND ($2::uuid IS NULL OR plan_pid = $2) AND plan_pid <> ALL($4::uuid[])
          ORDER BY id
          LIMIT $3",
     )
-    .bind(since)
+    .bind(from)
     .bind(plan_pid)
     .bind(MAX_ROWS + 1)
     .bind(hidden)
+    .bind(to)
     .fetch_all(crate::db::pool(ctx))
     .await?;
 
     let mut absences: Vec<non_working_periods::Model> = sqlx::query_as(
-        "SELECT * FROM non_working_periods WHERE deleted_at IS NULL AND ends_on >= $1 ORDER BY id LIMIT $2",
+        "SELECT * FROM non_working_periods
+         WHERE deleted_at IS NULL AND ends_on >= $1 AND starts_on <= $3
+         ORDER BY id
+         LIMIT $2",
     )
-    .bind(since)
+    .bind(from)
     .bind(MAX_ROWS + 1)
+    .bind(to)
     .fetch_all(crate::db::pool(ctx))
     .await?;
     let limit = usize::try_from(MAX_ROWS).unwrap_or(usize::MAX);
@@ -410,6 +489,59 @@ async fn capacity_rows(
     entries.truncate(limit);
     absences.truncate(limit);
     Ok((entries, absences, truncated))
+}
+
+/// The week absences are read on: the plan's own calendar, else the deployment's working week.
+async fn working_week(ctx: &AppContext, plan: Option<Uuid>) -> Result<crate::cpm::WorkCalendar> {
+    if let Some(plan) = plan
+        && let Some((weekdays, holidays)) = super::calendars::plan_calendar_spec(ctx, plan).await?
+        && let Ok(own) = crate::calendars::build(&weekdays, &holidays)
+    {
+        return Ok(own);
+    }
+    Ok(
+        crate::calendars::build(&crate::working_time::working_week(), &[])
+            .unwrap_or_else(|_| crate::cpm::WorkCalendar::mon_fri()),
+    )
+}
+
+/// One fact per person who recorded effort or was away on a working day of the window. Somebody entirely on leave has no
+/// effort rows, and is listed so that the answer is "on leave" rather than a silent absence; somebody whose absence
+/// takes nothing off this window is not listed for it, as they would read as idle.
+fn capacity_facts(
+    entries: &[time_entries::Model],
+    absences: &[non_working_periods::Model],
+    declared: i64,
+    away_minutes: impl Fn(&[(crate::datetime::Date, crate::datetime::Date)]) -> Option<i64>,
+) -> Result<Vec<rules::CapacityFact>> {
+    let mut effort: BTreeMap<&str, i64> = BTreeMap::new();
+    for entry in entries {
+        *effort.entry(&entry.actor_ref).or_default() += entry.minutes;
+    }
+    let mut spans: BTreeMap<&str, Vec<_>> = BTreeMap::new();
+    for a in absences {
+        spans
+            .entry(&a.person_ref)
+            .or_default()
+            .push((a.starts_on, a.ends_on));
+    }
+    let mut away: BTreeMap<&str, i64> = BTreeMap::new();
+    for (person, spans) in spans {
+        let minutes = super::or_overflow(away_minutes(&spans), "absence minutes")?;
+        if minutes > 0 {
+            effort.entry(person).or_insert(0);
+            away.insert(person, minutes);
+        }
+    }
+    Ok(effort
+        .into_iter()
+        .map(|(person, effort_minutes)| rules::CapacityFact {
+            actor_ref: person.to_string(),
+            declared_minutes: declared,
+            non_working_minutes: away.get(person).copied().unwrap_or(0),
+            effort_minutes,
+        })
+        .collect())
 }
 
 /// `GET /api/capacity/utilization?by=plan|team|person` — effort against
@@ -433,50 +565,19 @@ async fn utilization(
         .window_days
         .filter(|d| *d > 0 && *d <= 366)
         .unwrap_or(DEFAULT_WINDOW_DAYS);
-    let since = super::date_before(crate::tz::deployment_today(), window_days, "window_days")?;
+    // The window is that many days, the last of them today.
+    let to = crate::tz::deployment_today();
+    let from = super::date_before(to, window_days - 1, "window_days")?;
 
     let (entries, absences, truncated) =
-        capacity_rows(&ctx, since, params.plan_pid, scope.plan_pids()).await?;
-    let config: Option<working_time_configs::Model> = sqlx::query_as(
-        "SELECT * FROM working_time_configs WHERE scope_ref IS NULL AND deleted_at IS NULL LIMIT 1",
-    )
-    .fetch_optional(crate::db::pool(&ctx))
-    .await?;
-    let declared = declared_minutes(config.as_ref(), window_days);
-
-    let mut per_person: std::collections::BTreeMap<String, i64> = std::collections::BTreeMap::new();
-    for entry in &entries {
-        *per_person.entry(entry.actor_ref.clone()).or_default() += entry.minutes;
-    }
-    // Somebody who was entirely on leave has no effort rows, so they
-    // would be invisible. Include them, precisely so the answer is
-    // "on leave" rather than a silent absence.
-    for absence in &absences {
-        per_person.entry(absence.person_ref.clone()).or_insert(0);
-    }
-
-    let minutes_per_day = config.as_ref().map_or(0, |c| i64::from(c.minutes_per_day));
-    let facts: Vec<rules::CapacityFact> = per_person
-        .iter()
-        .map(|(actor, minutes)| -> Result<rules::CapacityFact> {
-            let mut non_working: i64 = 0;
-            for a in absences.iter().filter(|a| &a.person_ref == actor) {
-                let days = (a.ends_on - a.starts_on).num_days() + 1;
-                let absent = super::or_overflow(
-                    days.max(0).checked_mul(minutes_per_day),
-                    "absence minutes",
-                )?;
-                non_working =
-                    super::or_overflow(non_working.checked_add(absent), "absence minutes")?;
-            }
-            Ok(rules::CapacityFact {
-                actor_ref: actor.clone(),
-                declared_minutes: declared,
-                non_working_minutes: non_working.min(declared),
-                effort_minutes: *minutes,
-            })
-        })
-        .collect::<Result<_>>()?;
+        capacity_rows(&ctx, (from, to), params.plan_pid, scope.plan_pids()).await?;
+    let plan = params.plan_pid.filter(|p| !scope.plan(p));
+    let times = working_times(&ctx, plan.as_slice()).await?;
+    let declared = declared_minutes(times.in_force(plan), window_days);
+    let week = working_week(&ctx, plan).await?;
+    let facts = capacity_facts(&entries, &absences, declared, |spans| {
+        rules::non_working_minutes(declared, spans, from, to, |day| week.is_working(day))
+    })?;
 
     // WW-1.6: both thresholds are the deployment's; the answer says which were used.
     let floor = rules::floor_minutes();

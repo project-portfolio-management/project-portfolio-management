@@ -31,6 +31,7 @@
 //!    and denominator.
 //! 5. Effort stays labelled **asserted**.
 
+use crate::datetime::Date;
 use serde::{Deserialize, Serialize};
 
 /// Basis-point scale.
@@ -237,6 +238,46 @@ pub struct Utilization {
     pub at_or_over_capacity: bool,
 }
 
+/// The minutes a person's absences (first and last day, both included) take off `declared` minutes for the window
+/// `from` to `to` (AU-169): `declared` × working days away ÷ working days in the window.
+///
+/// Only a day inside the window that `working` says is worked counts, and only once however many absences cover it, so
+/// leave next month, a weekend within leave and leave recorded twice take nothing off. The share, rather than days × the
+/// length of a day, keeps someone away for the whole window at no capacity whatever the window's length. A window with no
+/// working day at all is shared over all its days.
+///
+/// `None` when the product does not fit an `i64` (see [`utilization`]).
+#[must_use]
+pub fn non_working_minutes(
+    declared: i64,
+    absences: &[(Date, Date)],
+    from: Date,
+    to: Date,
+    working: impl Fn(Date) -> bool,
+) -> Option<i64> {
+    let all: Vec<Date> = std::iter::successors(Some(from), Date::succ_opt)
+        .take_while(|day| *day <= to)
+        .collect();
+    let mut days: Vec<Date> = all.iter().copied().filter(|day| working(*day)).collect();
+    if days.is_empty() {
+        days = all;
+    }
+    let away = days
+        .iter()
+        .filter(|day| {
+            absences
+                .iter()
+                .any(|(first, last)| first <= *day && *day <= last)
+        })
+        .count();
+    if days.is_empty() {
+        return Some(0);
+    }
+    declared
+        .checked_mul(i64::try_from(away).ok()?)?
+        .checked_div(i64::try_from(days.len()).ok()?)
+}
+
 /// Compute one person's utilization under the five obligations. `None` when `declared − non-working` does not fit an
 /// `i64`: the stored minutes are corrupt (RCA-IN-6).
 #[must_use]
@@ -342,6 +383,60 @@ mod tests {
     /// A team's utilization of small minutes, which always fits.
     fn team_of(facts: &[CapacityFact], floor_minutes: i64) -> Utilization {
         team_utilization(facts, floor_minutes).expect("small minutes fit")
+    }
+
+    #[test]
+    fn an_absence_counts_its_working_days_in_the_window_once() {
+        use crate::datetime::Weekday;
+        let d = |m: u32, day: u32| Date::from_ymd_opt(2026, m, day).unwrap();
+        let week = |day: Date| !matches!(day.weekday(), Weekday::Sat | Weekday::Sun);
+        // Monday 5 October to Sunday 1 November: 28 days, 20 of them worked.
+        let (from, to) = (d(10, 5), d(11, 1));
+        let off = |spans: &[(Date, Date)]| non_working_minutes(9_600, spans, from, to, week);
+        assert_eq!(off(&[]), Some(0));
+        assert_eq!(off(&[(d(10, 5), d(10, 5))]), Some(480), "the first day");
+        assert_eq!(
+            off(&[(d(10, 30), d(10, 30))]),
+            Some(480),
+            "the last working day"
+        );
+        assert_eq!(
+            off(&[(d(10, 9), d(10, 12))]),
+            Some(960),
+            "a weekend within leave"
+        );
+        assert_eq!(off(&[(d(10, 10), d(10, 11))]), Some(0), "a weekend alone");
+        assert_eq!(off(&[(d(11, 2), d(12, 31))]), Some(0), "after the window");
+        assert_eq!(off(&[(d(9, 1), d(10, 4))]), Some(0), "before the window");
+        assert_eq!(off(&[(d(9, 1), d(10, 6))]), Some(960), "running into it");
+        assert_eq!(
+            off(&[(d(10, 5), d(10, 7)), (d(10, 6), d(10, 8))]),
+            Some(4 * 480),
+            "once"
+        );
+        assert_eq!(off(&[(d(1, 1), d(12, 31))]), Some(9_600), "all of it");
+        // Thirty days hold 20 working ones too, and declare more: away for all of them is still no capacity.
+        let all = [(d(1, 1), d(12, 31))];
+        assert_eq!(
+            non_working_minutes(10_285, &all, d(10, 3), to, week),
+            Some(10_285)
+        );
+        // A Saturday alone is shared over its days; the days are worked by nobody but the declaration.
+        let saturday = d(10, 10);
+        assert_eq!(
+            non_working_minutes(342, &all, saturday, saturday, week),
+            Some(342)
+        );
+        assert_eq!(
+            non_working_minutes(342, &[], saturday, saturday, week),
+            Some(0)
+        );
+        assert_eq!(
+            non_working_minutes(342, &all, to, from, week),
+            Some(0),
+            "no window"
+        );
+        assert_eq!(non_working_minutes(i64::MAX, &all, from, to, week), None);
     }
 
     #[test]

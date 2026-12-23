@@ -9,6 +9,17 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Fixed — capacity figures (AU-169) (2026-12-23)
+
+- **Utilization changes.** An absence takes off only its working days inside the window, each once. Before, leave booked for next month, weekends and leave
+  recorded twice all came off, and someone at work could show no capacity.
+- The window is `window_days` days ending today, for effort too: it was one day longer at the start, and time dated in the future counted.
+- A corrected working day (`POST /api/working-time`) replaces the one before it. Before, the organization's became a second row and either was read. No
+  migration: where two are left, the later is read, and the next correction retires both.
+- A plan's own working day is read for its planned hours, and for utilization with `plan_pid`. **API:** a `scope_ref` other than `plan:<pid>` is now `422`,
+  and a plan the caller cannot read `404`.
+- Not done: utilization across plans uses the organization's working day even where a plan has its own, and nobody's own calendar is read. The interface still says that a plan's working day cannot be replaced.
+
 ### Fixed — the critical chain in four cases (AU-167) (2026-12-23)
 
 - **Chains and buffers change.** A part-time person's days off no longer break a chain in two. A milestone on the chain no longer refuses every buffer.

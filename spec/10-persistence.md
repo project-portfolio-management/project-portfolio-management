@@ -274,7 +274,7 @@ reaches the matcher** (§5.6).
 | `value_points` | `plan_pid`, `benefit_pid?`, `observed_at`, `value`, `is_first_measurable`, `method`, `evidence_ref?`, `actor` | FR-33 |
 | `adoption_snapshots` | `plan_pid`, `observed_at`, `active_users`, `target_users`, `window_days`, `definition` | FR-33 |
 | `satisfaction_responses` | `plan_pid`, `surveyed_at`, `instrument`, `score`, `respondent_role`, `comment?` — **no respondent identity** | FR-36 |
-| `working_time_configs` | `scope_ref?`, `hours_per_day`, `working_days`, `holidays` — the declared capacity basis | FR-35 |
+| `working_time_configs` | `scope_ref?` (`plan:<pid>`, or absent for the organization), `minutes_per_day`, `working_days_per_week` — the declared capacity basis, one live row per scope | FR-35 |
 | `non_working_periods` | `person_ref`, `starts_on`, `ends_on`, `kind`, `note?` — **subtracts from the denominator**, never counted as idle | FR-35 |
 | `total_project_control` | `plan_pid`, `currency`, `observed_at`, `dipp`, `dipp_progress_index_numerator`, `dipp_progress_index_denominator`, `dipp_progress_index_ratio` (**`GENERATED ALWAYS`**), `expected_monetary_value`, `cost_estimate_to_complete` | FR-37 |
 | `controls` | `plan_pid`, `name`, `timing`, `metric`, `target_value`, `unit?`, `currency?`, `comparator`, `tolerance?`, `source_kind`, `source_ref?`, `cadence?`, `owner_ref?`, `enabled` | FR-38 |

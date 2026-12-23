@@ -597,7 +597,10 @@ async fn a_field_of_the_body_is_no_way_into_a_private_plan() {
                                 "plan_pid": plan });
         let deploy = json!({ "plan_pid": plan, "kind": "deploy", "environment": "production" });
         let child = json!({ "kind": "Project", "name": "Child", "parent_ref": plan });
+        let day = json!({ "minutes_per_day": 450, "working_days_per_week": 5,
+                          "scope_ref": format!("plan:{plan}") });
         for (url, body) in [
+            ("/api/working-time", &day),
             ("/api/kpis", &kpi),
             ("/api/ways-of-working", &framework),
             ("/api/devops/events", &deploy),

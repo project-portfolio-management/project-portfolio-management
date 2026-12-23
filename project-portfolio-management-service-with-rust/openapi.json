@@ -6380,7 +6380,7 @@
     },
     "/api/capacity/utilization": {
       "get": {
-        "description": "A team or plan figure over fewer than PROJECT_PORTFOLIO_MANAGEMENT_MIN_GROUP_PEOPLE people (default 5) is withheld as small_group, and a figure on less than PROJECT_PORTFOLIO_MANAGEMENT_SUPPRESSION_FLOOR_MINUTES of declared capacity (default 2400) is suppressed; `suppression` in the answer names the two values used. Both are deployment settings, not legal thresholds (WW-1.6). Per-person utilization is served under the five stated obligations (time-based-analysis §7.1): each figure ships beside its numerator, its denominator and the non-working deduction that produced the denominator; the per-person view returns in stable actor order, never sorted by utilization; a person under the suppression floor is withheld rather than reported on noise; and utilization near or above 100% is a warning about the queue, not an achievement. No per-person cycle time, throughput or flow efficiency is served here or derivable from what it returns — that refusal was narrowed, not repealed. At most 5,000 time entries (and 5,000 non-working periods) are read; truncated is true when there were more.",
+        "description": "A team or plan figure over fewer than PROJECT_PORTFOLIO_MANAGEMENT_MIN_GROUP_PEOPLE people (default 5) is withheld as small_group, and a figure on less than PROJECT_PORTFOLIO_MANAGEMENT_SUPPRESSION_FLOOR_MINUTES of declared capacity (default 2400) is suppressed; `suppression` in the answer names the two values used. Both are deployment settings, not legal thresholds (WW-1.6). Per-person utilization is served under the five stated obligations (time-based-analysis §7.1): each figure ships beside its numerator, its denominator and the non-working deduction that produced the denominator; the per-person view returns in stable actor order, never sorted by utilization; a person under the suppression floor is withheld rather than reported on noise; and utilization near or above 100% is a warning about the queue, not an achievement. No per-person cycle time, throughput or flow efficiency is served here or derivable from what it returns — that refusal was narrowed, not repealed. The window is window_days days, the last of them today. An absence takes off declared capacity × its working days in the window ÷ the window's working days, each day once; working days are those of the plan's own calendar with plan_pid, else the deployment's working week. With plan_pid the plan's own declared working time is read before the organization's. At most 5,000 time entries (and 5,000 non-working periods) are read; truncated is true when there were more.",
         "parameters": [
           {
             "in": "query",
@@ -12345,7 +12345,7 @@
     },
     "/api/non-working": {
       "post": {
-        "description": "This is what stops somebody on leave reporting 0% utilization, which would read as measured idleness. The period's minutes are deducted from the person's denominator, and a person entirely absent still appears in the utilization view — precisely so the answer is 'on leave' rather than a silent absence.",
+        "description": "This is what stops somebody on leave reporting 0% utilization, which would read as measured idleness. The working days of the period that fall in the window asked for are deducted from the person's denominator, and a person entirely absent still appears in the utilization view — precisely so the answer is 'on leave' rather than a silent absence.",
         "requestBody": {
           "content": {
             "application/json": {
@@ -33237,7 +33237,7 @@
     },
     "/api/resource-plan/hours": {
       "get": {
-        "description": "Planned is a named, committed allocation's percent of an 8-hour day on each Monday to Friday of the window (placeholder demand is reported apart); actual is recorded time entries, whether or not the week is approved. A plan with nothing recorded is null with actual_reason no_actuals, never zero hours. Time recorded by someone with no allocation on that plan in the window is listed under unplanned_actuals (per person for a manager, per plan with a count for anyone else). Plans the caller cannot read are left out.",
+        "description": "Planned is a named, committed allocation's percent of a working day on each working day of the window: the plan's own calendar and day length (POST /api/working-time), else the organization's, else the deployment's (placeholder demand is reported apart); actual is recorded time entries, whether or not the week is approved. A plan with nothing recorded is null with actual_reason no_actuals, never zero hours. Time recorded by someone with no allocation on that plan in the window is listed under unplanned_actuals (per person for a manager, per plan with a count for anyone else). Plans the caller cannot read are left out.",
         "parameters": [
           {
             "description": "default to - 27 calendar days",
@@ -36563,7 +36563,7 @@
     },
     "/api/working-time": {
       "post": {
-        "description": "The denominator every utilization figure divides by. Declared, not inferred — a capacity basis reverse-engineered from effort entries would make 100% true by construction.",
+        "description": "The denominator every utilization figure divides by. Declared, not inferred — a capacity basis reverse-engineered from effort entries would make 100% true by construction. One declaration is in force per scope: scope_ref absent is the organization's default, and `plan:<pid>` is one plan's own, read for that plan before the default. Declaring again for a scope replaces what it had.",
         "requestBody": {
           "content": {
             "application/json": {
@@ -36577,7 +36577,7 @@
                   },
                   "scope_ref": {
                     "default": null,
-                    "description": "Scope the declaration applies to; absent is the organization-wide default read by the utilization report.",
+                    "description": "`plan:` and a plan's pid for that plan's own working time; absent is the organization's default. A second\ndeclaration for the same scope replaces the first.",
                     "nullable": true,
                     "type": "string"
                   },
@@ -36601,8 +36601,11 @@
           "200": {
             "description": "Declared"
           },
+          "404": {
+            "description": "scope_ref names a plan that does not exist or that the caller cannot read"
+          },
           "422": {
-            "description": "minutes_per_day outside 1..=1440, or working_days_per_week outside 1..=7"
+            "description": "minutes_per_day outside 1..=1440, working_days_per_week outside 1..=7, or a scope_ref that is not plan:<pid>"
           }
         },
         "summary": "Declare the capacity basis: minutes per day and business days per week",

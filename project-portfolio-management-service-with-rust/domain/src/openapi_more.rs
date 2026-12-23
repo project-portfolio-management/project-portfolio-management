@@ -2193,7 +2193,7 @@ fn portfolio_resource_paths() -> Value {
         },
         "/api/resource-plan/hours": {
             "get": op("resources", "Planned against actual hours per plan and person",
-                "Planned is a named, committed allocation's percent of an 8-hour day on each Monday to Friday of the window (placeholder demand is reported apart); actual is recorded time entries, whether or not the week is approved. A plan with nothing recorded is null with actual_reason no_actuals, never zero hours. Time recorded by someone with no allocation on that plan in the window is listed under unplanned_actuals (per person for a manager, per plan with a count for anyone else). Plans the caller cannot read are left out.",
+                "Planned is a named, committed allocation's percent of a working day on each working day of the window: the plan's own calendar and day length (POST /api/working-time), else the organization's, else the deployment's (placeholder demand is reported apart); actual is recorded time entries, whether or not the week is approved. A plan with nothing recorded is null with actual_reason no_actuals, never zero hours. Time recorded by someone with no allocation on that plan in the window is listed under unplanned_actuals (per person for a manager, per plan with a count for anyone else). Plans the caller cannot read are left out.",
                 vec![query("from", false, "default to - 27 calendar days"), query("to", false, "default today")],
                 &[("200", "plans, unplanned_actuals, totals"), ("422", "A bad window")])
         },

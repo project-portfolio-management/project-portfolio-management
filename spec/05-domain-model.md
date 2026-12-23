@@ -554,14 +554,15 @@ combined with a working-time configuration and recorded non-working
 time:
 
 ```text
-WorkingTimeConfig { pid, scope_ref?, hours_per_day, working_days,
-                    holidays: Vec<Date> }
+WorkingTimeConfig { pid, scope_ref?, minutes_per_day, working_days_per_week }
+                    // scope_ref: plan:<pid>, or absent for the organization; one in force per scope
 
 NonWorkingPeriod { pid, person_ref, starts_on, ends_on,
                    kind: Leave|Holiday|NonProjectDuty, note? }
 ```
 
-`NonWorkingPeriod` **subtracts from the denominator**; it does not count
+`NonWorkingPeriod` **subtracts from the denominator**, for its working days in
+the window and no others; it does not count
 as idle capacity. That distinction is the difference between "this
 person was on leave" and "this person was underused", and a utilization
 figure that cannot tell them apart is not reportable

@@ -19,9 +19,7 @@ use uuid::Uuid;
 
 use super::unprocessable_entity as unprocessable;
 use crate::auth::MaybeAuthUser;
-use crate::models::_entities::{
-    allocations, resource_roles, scenarios, time_entries, working_time_configs,
-};
+use crate::models::_entities::{allocations, resource_roles, scenarios, time_entries};
 use crate::models::audit_logs::Model as AuditModel;
 use crate::models::visibility as vis_models;
 use crate::portfolio_resources::{
@@ -326,23 +324,17 @@ async fn hours(
     let mut alloc_plans: Vec<Uuid> = allocs.iter().map(|a| a.plan).collect();
     alloc_plans.sort();
     alloc_plans.dedup();
-    for plan in alloc_plans {
+    for &plan in &alloc_plans {
         if let Some((weekdays, holidays)) = super::calendars::plan_calendar_spec(&ctx, plan).await?
             && let Ok(cal) = crate::calendars::build(&weekdays, &holidays)
         {
             plan_weeks.insert(plan, cal);
         }
     }
-    // The organization's working-time setting (`POST /api/working-time`) gives the day's length; without one, the
-    // deployment's (`PROJECT_PORTFOLIO_MANAGEMENT_MINUTES_PER_DAY`, default 480).
-    let minutes_per_day = sqlx::query_as::<_, working_time_configs::Model>(
-        "SELECT * FROM working_time_configs WHERE scope_ref IS NULL AND deleted_at IS NULL LIMIT 1",
-    )
-    .fetch_optional(crate::db::pool(&ctx))
-    .await?
-    .map_or_else(crate::working_time::minutes_per_day, |c| {
-        i64::from(c.minutes_per_day)
-    });
+    // The day's length is the plan's own (`POST /api/working-time`), else the organization's, else the deployment's
+    // (`PROJECT_PORTFOLIO_MANAGEMENT_MINUTES_PER_DAY`, default 480).
+    let declared = super::effort::working_times(&ctx, &alloc_plans).await?;
+    let default_day = crate::working_time::minutes_per_day();
     let table = rules::hours(
         from,
         to,
@@ -355,7 +347,11 @@ async fn hours(
                 .unwrap_or(&default_week)
                 .is_working(day)
         },
-        minutes_per_day,
+        |plan| {
+            declared
+                .in_force(Some(plan))
+                .map_or(default_day, |c| i64::from(c.minutes_per_day))
+        },
     );
     let see = may_manage_people(&caller);
 
@@ -429,7 +425,7 @@ async fn hours(
         "total_actual_reason": if total_actual.is_none() { Some("no_actuals") } else { None },
         "truncated": truncated,
         "masked": !see,
-        "note": "Planned is a named, committed allocation's percent of an 8-hour day on each Monday to Friday of the window (placeholder demand is reported apart); actual is recorded time entries, whether or not the week is approved. A plan with nothing recorded is null with no_actuals, never zero hours. Time recorded by someone with no allocation on that plan in the window is listed under unplanned_actuals, not folded in and not dropped.",
+        "note": "Planned is a named, committed allocation's percent of a working day on each working day of the window: the plan's own calendar and day length (POST /api/working-time), else the organization's, else the deployment's (placeholder demand is reported apart); actual is recorded time entries, whether or not the week is approved. A plan with nothing recorded is null with no_actuals, never zero hours. Time recorded by someone with no allocation on that plan in the window is listed under unplanned_actuals, not folded in and not dropped.",
     }))
 }
 

@@ -430,7 +430,7 @@ pub struct Actual {
 /// `any_allocation` names every (plan, person) with a live allocation, proposed
 /// or not, that overlaps the window — that is what "matching" means.
 /// Planned days are the days `working(plan, day)` says work (the plan's calendar, or the deployment's default
-/// week), each `minutes_per_day` long (WW-1.4).
+/// week), each `minutes_per_day(plan)` long (WW-1.4, AU-169).
 #[must_use]
 pub fn hours<S: std::hash::BuildHasher>(
     from: Date,
@@ -439,7 +439,7 @@ pub fn hours<S: std::hash::BuildHasher>(
     any_allocation: &HashSet<(Uuid, String), S>,
     actuals: &[Actual],
     working: impl Fn(Uuid, Date) -> bool,
-    minutes_per_day: i64,
+    minutes_per_day: impl Fn(Uuid) -> i64,
 ) -> Vec<HoursRow> {
     let mut planned: BTreeMap<(Uuid, Option<String>), i64> = BTreeMap::new();
     for a in allocs.iter().filter(|a| !a.proposed) {
@@ -448,7 +448,7 @@ pub fn hours<S: std::hash::BuildHasher>(
             continue;
         }
         *planned.entry((a.plan, a.person.clone())).or_default() +=
-            days * i64::from(a.percent) * minutes_per_day;
+            days * i64::from(a.percent) * minutes_per_day(a.plan);
     }
     let mut spent: BTreeMap<(Uuid, String), i64> = BTreeMap::new();
     for a in actuals {
@@ -714,7 +714,9 @@ mod tests {
             let mask = if plan == id(1) { "1111001" } else { "1111110" };
             mask.as_bytes()[i] == b'1'
         };
-        let rows = hours(from, to, &allocs, &any, &[], week, 450);
+        // Plan 2 has a day of its own.
+        let day = |plan: Uuid| if plan == id(1) { 450 } else { 360 };
+        let rows = hours(from, to, &allocs, &any, &[], week, day);
         let get = |p: &str| {
             rows.iter()
                 .find(|r| r.person.as_deref() == Some(p))
@@ -727,8 +729,8 @@ mod tests {
         );
         assert_eq!(
             get("person:b").planned_minutes,
-            6 * 450,
-            "Monday to Saturday"
+            6 * 360,
+            "Monday to Saturday, on its own day"
         );
     }
 
@@ -746,7 +748,9 @@ mod tests {
             person: "person:z".into(),
             minutes: 90,
         }];
-        let rows = hours(from, to, &allocs, &any, &actuals, mon_fri, MINUTES_PER_DAY);
+        let rows = hours(from, to, &allocs, &any, &actuals, mon_fri, |_| {
+            MINUTES_PER_DAY
+        });
         let a = rows
             .iter()
             .find(|r| r.person.as_deref() == Some("person:a"))
@@ -839,7 +843,7 @@ mod tests {
             &any,
             &[],
             mon_fri,
-            480,
+            |_| 480,
         );
         assert_eq!(rows.len(), 1);
         assert!(!rows[0].unplanned);

@@ -419,6 +419,6 @@ POST /api/workflows	checks
 DELETE /api/workflows/{pid}	checks
 GET /api/workflows/{pid}	checks
 PUT /api/workflows/{pid}	checks
-POST /api/working-time	no-plan
+POST /api/working-time	checks
 GET /metrics.prom	no-plan
 GET /swagger-ui	no-plan

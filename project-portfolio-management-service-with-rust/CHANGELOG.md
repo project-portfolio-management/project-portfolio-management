@@ -9,6 +9,11 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Fixed — a pin is judged by where the work lands (AU-127) (2026-12-23)
+
+- **`hard_conflict` changes** for a must-start-on or must-finish-on task whose assignee has a calendar of their own. A pin on a day they do not work was compared by
+  the day it names, not the day the work lands, and could be flagged when every limit was kept. Dates and floats do not change.
+
 ### Changed — a date is found without a search (AU-127) (2026-12-23)
 
 - A calendar now works out a date from a business day, where it searched for it. Dates do not change: a test holds both directions to a walk over every day,

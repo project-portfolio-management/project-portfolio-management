@@ -4,7 +4,8 @@
 This repository is public. gitleaks finds credentials; this finds the identifiers it does not look for: a cloud project number,
 an organisation, folder or billing-account id, a hosting address before launch (`run.app`), an OAuth client id or secret, a
 Workspace customer id, and the email address of a person. It reads every tracked text file, whatever its name (a change cannot
-add what the scan would not see), and says how many files it did not read and why. It cannot read a commit message or a pull request body: the search before each commit stays a person's.
+add what the scan would not see), and the names themselves; it says how many files of which kind it left out, and fails on any
+other that it cannot read. It cannot read a commit message or a pull request body: the search before each commit stays a person's.
 
 Allowed without a word: an address at a reserved name (`example.com`, `example.org`, `example.net`, any `*.example`, `*.test`,
 `*.invalid`, `*.localhost`), a `noreply@` address, and `git@` as the SSH user of github.com, gitlab.com, codeberg.org and
@@ -95,7 +96,7 @@ def tracked_files(root: Path, env: dict[str, str] | None = None) -> list[str]:
 
 
 def read_tracked(root: Path, env: dict[str, str] | None = None) -> tuple[list[tuple[str, str]], Counter, list[str]]:
-    """(name, text) of each file read; the files left out on purpose, counted by kind; and the names nobody expected to skip."""
+    """(name, text) of each file read; the files left out on purpose, counted by kind; and those that could not be read as text."""
     texts, by_kind, unread = [], Counter(), []
     for name in tracked_files(root, env):
         path = root / name
@@ -109,9 +110,15 @@ def read_tracked(root: Path, env: dict[str, str] | None = None) -> tuple[list[tu
             by_kind[path.suffix.lower()] += 1
         else:
             try:
-                texts.append((name, path.read_text(encoding="utf-8")))
+                text = path.read_text(encoding="utf-8")
             except (UnicodeDecodeError, OSError) as error:
                 unread.append(f"{name} ({type(error).__name__})")
+                continue
+            # UTF-16 without a mark reads as UTF-8 with a NUL beside each letter, and no pattern would match it.
+            if "\0" in text:
+                unread.append(f"{name} (NUL bytes)")
+            else:
+                texts.append((name, text))
     return texts, by_kind, unread
 
 
@@ -121,6 +128,8 @@ def scan() -> tuple[list[str], str]:
     problems = list(errors)
     texts, by_kind, unread = read_tracked(ROOT)
     for rel, text in texts:
+        for _, kind, matched in findings_in(rel):
+            problems.append(f"{rel}: {kind} in the file's name: {matched}")
         for n, kind, matched in findings_in(text):
             hit = next((i for i, (p, t, _) in enumerate(entries) if p in (rel, "*") and t == matched), None)
             if hit is not None:
@@ -131,9 +140,8 @@ def scan() -> tuple[list[str], str]:
         if i not in used:
             problems.append(f"{ALLOW_FILE.relative_to(ROOT)}: the entry `{p} | {t}` matches nothing; remove it")
     kinds = ", ".join(f"{count} {kind}" for kind, count in sorted(by_kind.items()))
-    lines = [f"read {len(texts)} files; not read by kind: {kinds or 'none'}"]
-    lines += [f"not read: {name}" for name in unread]
-    return problems, "\n".join(lines)
+    problems += [f"{name}: cannot be read as UTF-8 text; convert it, or add its kind to SKIP_SUFFIXES" for name in unread]
+    return problems, f"read {len(texts)} files; not read by kind: {kinds or 'none'}"
 
 
 def self_test() -> int:
@@ -161,14 +169,16 @@ def self_test() -> int:
         env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
         name = "cyfieithiad-tŷ-日本.md"
         (root / name).write_text(planted["email address"], encoding="utf-8")
-        (root / "raw.txt").write_bytes(b"\xff\xfe\x00")
+        (root / "latin-1.txt").write_bytes("tŷ, café".replace("ŷ", "y").encode("latin-1"))
+        (root / "utf-16.txt").write_bytes(planted["email address"].encode("utf-16-le"))
         (root / "a.png").write_bytes(b"\x89PNG")
         subprocess.run(["git", "init", "--quiet"], cwd=root, env=env, check=True)
         subprocess.run(["git", "add", "."], cwd=root, env=env, check=True)
         texts, by_kind, unread = read_tracked(root, env)
         read = {os.path.normpath(n): t for n, t in texts}
         assert len(read) == 1 and findings_in(next(iter(read.values()))), f"a name that is not ASCII was not read: {read}"
-        assert by_kind == {".png": 1} and len(unread) == 1 and unread[0].startswith("raw.txt"), f"{by_kind} {unread}"
+        assert by_kind == {".png": 1}, by_kind
+        assert [u.split()[0] for u in sorted(unread)] == ["latin-1.txt", "utf-16.txt"], unread
     print(f"self-test: ok ({len(planted)} planted identifiers found, {len(allowed)} allowed forms passed)")
     return 0
 

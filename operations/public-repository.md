@@ -43,8 +43,8 @@ record (who approves, who holds a break-glass account). This repository names th
   reason in [`governance/public-identifiers-allow.txt`](../governance/public-identifiers-allow.txt). An entry that matches
   nothing is an error.
 - **What the scan skips:** itself and the allow-list, which have to quote the identifiers they look for (and its self-test plants
-  one of each), and pictures, fonts, archives and other files that are not text. Each run says how many files it read, how many of
-  each kind it did not, and the name of any other file it could not read. Until 2026-12-23 it passed over every file whose name is
+  one of each), and pictures, fonts, archives and other files that are not text, by their suffix. Each run says how many files it
+  read and how many of each kind it did not. Any other file that is not UTF-8 text fails the scan, and a file's name is read too. Until 2026-12-23 it passed over every file whose name is
   not ASCII (2,500, all translations) without a word (AU-153); they were then read, and held nothing.
 - **What the scan cannot see:** a commit message or a pull request body. The search above, before the commit, is the person's.
 - **What it does not replace:** gitleaks (CI's `secrets` job, and `scripts/pre-push.sh` where it is installed) finds credentials; this finds

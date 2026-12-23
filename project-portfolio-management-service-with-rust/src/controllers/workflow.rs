@@ -937,14 +937,17 @@ async fn remove(
         }
         refuse_stranded(&mut tx, &workflow, &def, &next).await?;
     }
-    // `fetch_one`: an update that finds no row is an error, as before SQ-1.
-    sqlx::query_scalar::<_, i32>("UPDATE workflows SET deleted_at = $1 WHERE id = $2 RETURNING id")
-        .bind(crate::datetime::OffsetDateTime::from(
-            crate::datetime::Timestamp::now(),
-        ))
-        .bind(workflow.id)
-        .fetch_one(tx.conn())
-        .await?;
+    // Nothing to withdraw if another request just did.
+    sqlx::query_scalar::<_, i32>(
+        "UPDATE workflows SET deleted_at = $1 WHERE id = $2 AND deleted_at IS NULL RETURNING id",
+    )
+    .bind(crate::datetime::OffsetDateTime::from(
+        crate::datetime::Timestamp::now(),
+    ))
+    .bind(workflow.id)
+    .fetch_optional(tx.conn())
+    .await?
+    .ok_or(Error::NotFound)?;
     AuditModel::record_on(
         tx.conn(),
         plan_pid,

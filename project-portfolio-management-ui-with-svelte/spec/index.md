@@ -3827,8 +3827,11 @@ first page is shown; when the service says more follow, the reader is told to tr
 A page shows, and acts on, what the reader is looking at.
 
 - **A late answer is dropped.** A page that reads something for an input (a week, a version, a person, a request, an id)
-  uses the answer only if that input is still the one asked for. Changing the input clears what was shown for the
-  old one at once, so no button can act on it. This holds on every page and in every component (AU-181, below).
+  uses the answer only if that input is still the one asked for. This holds on every page and in every component (AU-181, below).
+- **What was shown for the old choice goes at once** where a page shows one chosen thing, so no button can act on it: the week, the person, the
+  sprint, the version, the subject of a consensus on `/reviews` and the import whose held rows `/jobs` lists. The consensus shows only while the form
+  names its subject. A list narrowed by a filter keeps its rows until the new ones have come, and an answer that a form asked for stays
+  until the next one is asked for. No test looks for this on every page.
 - **Changing week** on `/me/timesheet` also resets the approver's decision and note, which were about the week left.
   Sending and deciding name the week of the grid shown.
 - **Cancel is not an answer.** Cancelling the score question on `/reviews` sends nothing; a blank score is a verdict without
@@ -3851,7 +3854,7 @@ A page shows, and acts on, what the reader is looking at.
 - **A refusal about one change request** never closes the steps of another.
 - **A dropped connection has a sentence** on `/plans/merge`, like any other failure.
 
-Tests: `tests/e2e/{reviews,me-timesheet,documents,onboarding,plan-change-requests,smoke,threshold-exceptions,deescalation,board-resources,plan-programme}.spec.ts` (`holdFirst` in
+Tests: `tests/e2e/{reviews,me-timesheet,documents,onboarding,plan-change-requests,smoke,jobs,threshold-exceptions,deescalation,board-resources,plan-programme}.spec.ts` (`holdFirst` in
 `fixtures.ts` holds an answer back), `tests/unit/document-view.test.ts`.
 
 ## Every load drops a late answer (AU-140, AU-181)

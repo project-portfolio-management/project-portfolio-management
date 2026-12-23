@@ -187,6 +187,43 @@ test.describe("reviews", () => {
     await expect(page.locator(".panel")).not.toContainText("advance");
   });
 
+  test("the figures of one subject never stand under another", async ({
+    page,
+  }) => {
+    await stub(page, []);
+    const OTHER = "33333333-3333-4333-8333-333333333333";
+    await page.route(
+      (url) =>
+        url.pathname.endsWith("/api/reviews/consensus") &&
+        url.searchParams.get("subject_pid") === OTHER,
+      (r) => r.fulfill({ status: 500, json: { error: "boom" } }),
+    );
+    await page.goto("/en-001/reviews");
+    const box = page.getByLabel("Subject pid");
+    const show = page.getByRole("button", {
+      name: "Consensus for this subject",
+    });
+    const figures = page.getByText("mean score: 72.5");
+    await box.fill(SUBJECT);
+    await show.click();
+    await expect(figures).toBeVisible();
+    // The box names another subject now, so these are not its figures.
+    await box.fill(OTHER);
+    await expect(figures).toBeHidden();
+    await show.click();
+    await expect(page.getByRole("alert")).toBeVisible();
+    await expect(figures).toBeHidden();
+    // The first one is read again, not kept from before.
+    await box.fill(SUBJECT);
+    await expect(figures).toBeHidden();
+    await show.click();
+    await expect(figures).toBeVisible();
+    await expect(page.getByRole("alert")).toHaveCount(0);
+    // A proposal with the same id is another subject.
+    await page.getByRole("combobox", { name: /^subject/ }).selectOption("idea");
+    await expect(figures).toBeHidden();
+  });
+
   test("says so when the list cannot be loaded", async ({ page }) => {
     await page.route("**/api/reviews**", (r) =>
       r.fulfill({ status: 500, json: { error: "boom" } }),

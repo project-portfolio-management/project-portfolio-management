@@ -205,6 +205,14 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 - The consensus line on the reviews page showed the code ("majority: advance") in every language. It says the word for it now, the same as the button.
 - The test that refuses stored codes knows this name too. It still sees only the names in its list.
 
+### Fixed — one subject's review figures no longer stand under another (AU-181, follow-up, 2026-12-23)
+
+- On the reviews page the consensus stayed when another subject was chosen, and for good when the other one's could not be read. It shows only while the form names
+  its subject, and goes when it cannot be read again.
+- On the jobs page the held rows of every import stayed under "Showing the rows held by one import" until the answer came, or for good when it failed.
+- The specification said that every page clears what it showed for the old choice at once. It says now where that holds.
+- Not done: a list narrowed by a filter still keeps its old rows, with the error above them, when the new ones cannot be read.
+
 ## [0.3.1] - 2026-12-20
 
 ### Changed — release metadata and dependency pins (2026-12-20)

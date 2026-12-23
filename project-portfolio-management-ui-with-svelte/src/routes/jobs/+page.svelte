@@ -72,6 +72,8 @@
   }
   function showHeld(job: string | null) {
     heldJob = job;
+    // The rows of the choice before do not stand under this one.
+    held = null;
     void loadHeld();
   }
   async function decide(i: ReviewQueueItem, create: boolean) {

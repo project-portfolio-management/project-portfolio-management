@@ -45,8 +45,13 @@
   let dueOn = $state("");
 
   // Consensus panel.
-  let consensusFor = $state<string | null>(null);
+  type Subject = { kind: ReviewSubjectKind; pid: string };
+  let consensusFor = $state<Subject | null>(null);
   let consensus = $state<Consensus | null>(null);
+  const inForm = $derived<Subject>({ kind: subjectKind, pid: subjectPid.trim() });
+  const isSame = (a: Subject | null, b: Subject) => a?.kind === b.kind && a.pid === b.pid;
+  // The panel does not name its subject, so it shows only while the form does.
+  const shownConsensus = $derived(isSame(consensusFor, inForm) ? consensus : null);
 
   // Only the latest of overlapping reads may show (AU-181).
   let refreshTurn = 0;
@@ -120,15 +125,18 @@
   }
 
   let showConsensusTurn = 0;
-  async function showConsensus(pid: string) {
-    consensusFor = pid;
+  async function showConsensus(about: Subject) {
+    // Another subject's figures go at once; the same subject's stay until they have been read again.
+    if (!isSame(consensusFor, about)) consensus = null;
+    consensusFor = about;
     const mine = ++showConsensusTurn;
     try {
-      const answer = await api.consensus(subjectKind, pid);
+      const answer = await api.consensus(about.kind, about.pid);
       if (mine !== showConsensusTurn) return;
       consensus = answer;
     } catch (err) {
       if (mine !== showConsensusTurn) return;
+      consensus = null;
       error = errorText(err, "p.reviews.could_not_load_consensus");
     }
   }
@@ -219,20 +227,23 @@
     </select>
   </label>
   {#if subjectPid}
-    <button class="button small" type="button" onclick={() => showConsensus(subjectPid.trim())}>
+    <button class="button small" type="button" onclick={() => {
+        error = null;
+        void showConsensus(inForm);
+      }}>
       {t("p.reviews.consensus_for_this_subject")}
     </button>
   {/if}
 </div>
 
-{#if consensus}
+{#if shownConsensus}
   <div class="panel">
     <strong>{t("p.reviews.consensus")}</strong>
     <p class="small">
-      {t("p.reviews.submitted_outstanding_declined_exter", { submitted: consensus.submitted, outstanding: consensus.outstanding, declined: consensus.declined, external_submitted: consensus.external_submitted })}
+      {t("p.reviews.submitted_outstanding_declined_exter", { submitted: shownConsensus.submitted, outstanding: shownConsensus.outstanding, declined: shownConsensus.declined, external_submitted: shownConsensus.external_submitted })}
     </p>
     <p class="small">
-      {t("p.reviews.consensus_line", { mean: consensus.mean_score ?? "—", majority: consensus.majority ? enumLabel("recommendation", consensus.majority) : t("p.reviews.no_majority"), state: consensus.complete ? t("p.reviews.everyone_answered") : t("p.reviews.still_waiting") })}
+      {t("p.reviews.consensus_line", { mean: shownConsensus.mean_score ?? "—", majority: shownConsensus.majority ? enumLabel("recommendation", shownConsensus.majority) : t("p.reviews.no_majority"), state: shownConsensus.complete ? t("p.reviews.everyone_answered") : t("p.reviews.still_waiting") })}
     </p>
   </div>
 {/if}

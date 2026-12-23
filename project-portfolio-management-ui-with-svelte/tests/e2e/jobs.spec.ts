@@ -380,3 +380,20 @@ test("a row decided elsewhere says so; a job shows only its held rows", async ({
   );
   await expect(page.getByText("service text")).toHaveCount(0);
 });
+
+test("the held rows of all imports do not stay under the choice of one", async ({
+  page,
+}) => {
+  await stub(page);
+  await page.route(/\/api\/plans\/review-queue\?job=/, (r) =>
+    r.fulfill({ status: 500, json: { error: "boom" } }),
+  );
+  await page.goto("/en-001/jobs");
+  const held = page.getByTestId("held");
+  await expect(held.getByRole("heading", { name: /Apollo 2/ })).toBeVisible();
+  await page.getByRole("button", { name: "Show its held rows" }).click();
+  await expect(held.getByRole("alert")).toBeVisible();
+  await expect(held.getByRole("heading", { name: /Apollo 2/ })).toBeHidden();
+  await held.getByRole("button", { name: "Show every held row" }).click();
+  await expect(held.getByRole("heading", { name: /Apollo 2/ })).toBeVisible();
+});

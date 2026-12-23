@@ -223,6 +223,13 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 - Free float is now a slip of the start, as total float is. A chain of critical tasks runs across the assignee's days off.
 - A baseline taken before shows the new dates as a change. Not verified: the time a simulation takes on a large plan with many own calendars.
 
+### Fixed — a worked day inside other days off of an MS Project file is listed (AU-151) (2026-12-23)
+
+- A worked day (`DayWorking` 1) was listed in the report only when the week has that weekday off. One inside another exception's days off (a worked Wednesday in a week off) was left
+  out without a word. It is now listed; it stays off, as before.
+- The same period off in the newer form of an exception and worked in the older one is listed too.
+- Not done: worked days off are still not supported. Not verified: a file saved by MS Project itself.
+
 ### Fixed — filling the search index ends while plans are being created (AU-137) (2026-12-23)
 
 - A fill read page after page until one was empty, so it did not end while plans kept being created. It now ends at the last plan that was there when it began. A plan created

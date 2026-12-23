@@ -532,32 +532,22 @@ fn exception_of(e: roxmltree::Node<'_, '_>) -> Option<Exception> {
 }
 
 /// Read the exceptions of a calendar whose week is `mask` (each with whether it is worked): the days they take off, and, in
-/// `notes`, what of them is not read. A day off that is worked is not supported and stays off.
+/// `notes`, what of them is not read. A day off that is worked, whether the week or another exception takes it off, is not
+/// supported and stays off.
 fn days_off(
     exceptions: &[(Exception, bool)],
     mask: [char; 7],
     notes: &mut Vec<String>,
 ) -> Vec<Date> {
     let mut holidays = Vec::new();
+    let mut worked_days = Vec::new();
     for (exception, worked) in exceptions {
         let which = format!(
             "the calendar exception from {} to {}",
             exception.from, exception.to
         );
         match exception.days() {
-            Ok(covered) if *worked => {
-                let off = covered
-                    .days
-                    .iter()
-                    .filter_map(|day| usize::try_from(day.weekday().num_days_from_monday()).ok())
-                    .filter(|day| mask.get(*day) == Some(&'0'))
-                    .count();
-                if off > 0 {
-                    notes.push(format!(
-                        "{which} has {off} day(s) worked that the week has off; that is not supported, and they stay off"
-                    ));
-                }
-            }
+            Ok(covered) if *worked => worked_days.push((which, covered.days)),
             Ok(covered) => {
                 holidays.extend(covered.days);
                 notes.extend(covered.note);
@@ -570,6 +560,22 @@ fn days_off(
     }
     holidays.sort_unstable();
     holidays.dedup();
+    // Now that every day off is known, whichever exception the file holds first.
+    for (which, days) in worked_days {
+        let off = days
+            .iter()
+            .filter(|day| {
+                holidays.binary_search(day).is_ok()
+                    || usize::try_from(day.weekday().num_days_from_monday())
+                        .is_ok_and(|weekday| mask.get(weekday) == Some(&'0'))
+            })
+            .count();
+        if off > 0 {
+            notes.push(format!(
+                "{which} has {off} day(s) worked that the week or another exception has off; that is not supported, and they stay off"
+            ));
+        }
+    }
     holidays
 }
 
@@ -618,7 +624,10 @@ fn calendar_with(
         }
     }
     // An exception may be there twice, the second time in the older form, which has no type.
-    let written: HashSet<(Date, Date)> = exceptions.iter().map(|(e, _)| (e.from, e.to)).collect();
+    let written: HashSet<(Date, Date, bool)> = exceptions
+        .iter()
+        .map(|(e, worked)| (e.from, e.to, *worked))
+        .collect();
     let mut older = Vec::new();
     if let Some(days) = child(cal, "WeekDays") {
         for d in days
@@ -637,7 +646,11 @@ fn calendar_with(
             }
         }
     }
-    older.retain(|(e, _)| !written.contains(&(e.from, e.to)));
+    // The newer form counts; but one that is worked here and off there is kept, so that it is listed.
+    older.retain(|(e, worked)| {
+        !written.contains(&(e.from, e.to, true))
+            && (*worked || !written.contains(&(e.from, e.to, false)))
+    });
     exceptions.append(&mut older);
     let holidays = days_off(&exceptions, mask, &mut notes);
     // Another calendar, or this one for another reader, may have said the same.
@@ -1995,6 +2008,42 @@ mod tests {
         let to_its_date = read(0);
         assert_eq!(to_its_date.calendar.as_ref().unwrap().holidays.len(), 10);
         assert_eq!(said(&to_its_date, "calendar").len(), 1);
+    }
+
+    #[test]
+    fn a_worked_day_inside_other_days_off_is_reported() {
+        let off = period("2027-01-04", "2027-01-08");
+        let worked = period("2027-01-06", "2027-01-06");
+        // A Wednesday in a week off, whichever is written first.
+        for exceptions in [
+            format!(
+                "<DayWorking>0</DayWorking>{off}</Exception><Exception><DayWorking>1</DayWorking>{worked}"
+            ),
+            format!(
+                "<DayWorking>1</DayWorking>{worked}</Exception><Exception><DayWorking>0</DayWorking>{off}"
+            ),
+        ] {
+            let p = with_exception(&exceptions);
+            assert_eq!(
+                p.calendar.as_ref().unwrap().holidays.len(),
+                5,
+                "it stays off"
+            );
+            let said = said(&p, "calendar");
+            assert_eq!(said.len(), 1, "{said:?}");
+            assert!(
+                said[0].contains("2027-01-06") && said[0].contains("1 day(s)"),
+                "{said:?}"
+            );
+        }
+        // The same day off in the newer form and worked in the older one.
+        let p = parse(&format!(
+            "<Project><CalendarUID>1</CalendarUID><Calendars><Calendar><UID>1</UID><WeekDays><WeekDay><DayType>0</DayType>
+               <DayWorking>1</DayWorking>{worked}</WeekDay></WeekDays><Exceptions><Exception><DayWorking>0</DayWorking>{worked}
+               </Exception></Exceptions></Calendar></Calendars></Project>"
+        ))
+        .unwrap();
+        assert_eq!(said(&p, "calendar").len(), 1, "{:?}", p.unmapped);
     }
 
     #[test]

@@ -638,7 +638,7 @@ its number is written: the link has no lag and is listed. **A calendar exception
 `Occurrences` when `EnteredByOccurrences` is 1. One whose days the file does not settle (an unknown type; a day that not every month
 has; every second week, month or year when its period does not begin on such a day) takes no day off. Listed in `unmapped` are that
 one, one of more than 367 days, of which the first 367 are read, one whose `Occurrences` is not the number of days found, and
-a day off that is worked (`DayWorking` 1), which is not supported and stays off. Tests: `domain/src/mspdi.rs`,
+a day that the week or another exception has off and that is worked (`DayWorking` 1), which is not supported and stays off. Tests: `domain/src/mspdi.rs`,
 `domain/src/mspdi_exceptions.rs`.
 
 The five uniform endpoints on the plans collection

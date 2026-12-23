@@ -292,6 +292,19 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 - Not done: the reason a threshold could not be worked out is the service's own English in every language. The new texts are machine-written
   in the other languages and not reviewed. Not run against a real service.
 
+### Changed — Welsh is downloaded only by those who read it (AU-144, 2026-12-23)
+
+- Every visitor downloaded the Welsh page text. It is loaded for its own locale now, like the other thirteen. The file every page needs went from
+  1,476 kB to 915 kB (386 kB to 238 kB compressed, as `pnpm build` prints them). All the scripts needed before the first page's own went from
+  1,788 kB to 1,224 kB (483 kB to 335 kB compressed, counted from the build's manifest). A Welsh first visit adds its own 565 kB (150 kB
+  compressed), so it downloads as much as before, with one more request before the page is drawn.
+- Page text is no longer registered with the message formatter, which never read that copy.
+- The language is loaded before a page's own load runs. The title offered when sharing a page was in English on a first visit in every language
+  but English and Welsh; it is in the reader's language now.
+- When a language's file cannot be fetched, the page works with its page text in English. It was a bare "500 Internal Error", in every language
+  but English and Welsh. The reader is not told why it is in English.
+- Not done: the interface strings (menus, forms, the tour) of all 17 locales are still in the file every page needs. The time to the first page was
+  not measured, only the sizes.
 ### Changed — release metadata and dependency pins (2026-12-20)
 
 - Added `<meta name="description" content="Project Portfolio Management" />` to `src/app.html`.

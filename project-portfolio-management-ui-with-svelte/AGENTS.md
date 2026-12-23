@@ -222,7 +222,8 @@ A behavioural change is one PR with three parts:
   Every in-app `href` and `goto` goes through `localeHref("/plans")`, which
   prefixes the current locale (`/cy-001/plans`); the universal `reroute` hook
   (`src/hooks.ts`) strips the prefix before route matching, and the server
-  redirects bare paths (a two-letter prefix like `/en/…` is not a locale and is not forwarded). To add a locale extend `LOCALES`,
+  redirects bare paths (a two-letter prefix like `/en/…` is not a locale and is not forwarded). The page text of every language but English is
+  loaded for its own locale only (`loadLocale`, awaited in `reroute`): never import an `i18n-pages.<lang>` file in `src/`. To add a locale extend `LOCALES`,
   `LOCALE_LABELS` and the catalogues.
 - **One primary action per screen.** At most one visible `button.primary`;
   repeated per-row buttons are never primary; a multi-step page marks the

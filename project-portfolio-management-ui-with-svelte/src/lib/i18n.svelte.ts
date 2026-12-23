@@ -39,7 +39,6 @@ import {
   type Locale,
 } from "./locales.js";
 import { PAGES_EN, PAGE_KEYS } from "./i18n-pages";
-import { PAGES_CY } from "./i18n-pages.cy";
 
 export { LOCALES, DEFAULT_LOCALE, LOCALE_LABELS, RTL_LOCALES, isRtl };
 export type { Locale };
@@ -820,7 +819,6 @@ const STRINGS = {
       "সাইন-ইন সেবায় পৌঁছানো যাচ্ছে না। অনুগ্রহ করে পরে আবার চেষ্টা করুন।",
   },
   "cy-001": {
-    ...PAGES_CY,
     // Merge page (/plans/merge)
     "nav.merge": "Uno",
     "merge.title": "Uno cynlluniau",
@@ -6593,14 +6591,15 @@ export type StringKey = keyof (typeof STRINGS)["en-001"];
  */
 export const STRING_KEYS = Object.keys(STRINGS["en-001"]) as StringKey[];
 
-// WW-1.1: the page catalogues of the languages beyond English and Welsh (about 2 MB together) are loaded only
-// when their locale is used, so a page carries English, Welsh and the one language it shows, not all of them.
+// WW-1.1, AU-144: the page catalogue of every language but English is loaded only when its locale is used, so a page
+// carries English and the one language it shows, not all of them. English is always there, as the fallback.
 // Loading merges the catalogue into that locale's table; until then its page keys read English.
 const LAZY_PAGES: Partial<
   Record<Locale, () => Promise<Record<string, string>>>
 > = {
   "ar-001": () => import("./i18n-pages.ar").then((m) => m.PAGES_AR),
   "bn-001": () => import("./i18n-pages.bn").then((m) => m.PAGES_BN),
+  "cy-001": () => import("./i18n-pages.cy").then((m) => m.PAGES_CY),
   "de-001": () => import("./i18n-pages.de").then((m) => m.PAGES_DE),
   "de-de": () => import("./i18n-pages.de").then((m) => m.PAGES_DE),
   "es-001": () => import("./i18n-pages.es").then((m) => m.PAGES_ES),
@@ -6621,7 +6620,10 @@ const loadedPages = new Set<Locale>();
 // Bumped when a catalogue arrives, so text already drawn through `t` is drawn again.
 let pagesVersion = $state(0);
 
-/** Load `locale`'s page catalogue if it is loaded lazily and not yet loaded. The root layout awaits it. */
+/**
+ * Load `locale`'s page catalogue if it is loaded lazily and not yet loaded. The `reroute` hook awaits it before any
+ * load function runs (so a title made in one is right), and the root layout before the page is drawn.
+ */
 export async function loadLocale(locale: Locale): Promise<void> {
   if (loadedPages.has(locale)) return;
   const load = LAZY_PAGES[locale];
@@ -6661,12 +6663,15 @@ export function toMessageFormat(source: string): string {
   return `{{${out}${text(source.slice(last))}}}`;
 }
 
+// Only the interface strings: `translate` reads the page text (`PAGE_KEYS`) from the table above, never from here.
 initSveltia({ fallbackLocale: DEFAULT_LOCALE });
 for (const locale of LOCALES) {
   addMessages(
     locale,
     Object.fromEntries(
-      Object.entries(STRINGS[locale]).map(([k, v]) => [k, toMessageFormat(v)]),
+      Object.entries(STRINGS[locale])
+        .filter(([k]) => !PAGE_KEYS.has(k))
+        .map(([k, v]) => [k, toMessageFormat(v)]),
     ),
   );
 }
@@ -6705,7 +6710,7 @@ export const i18n = {
     const locale = normalizeLocale(next) ?? DEFAULT_LOCALE;
     current = locale;
     void sveltiaLocale.set(locale);
-    void loadLocale(locale);
+    loadLocale(locale).catch(() => undefined);
     if (browser && typeof localStorage !== "undefined")
       localStorage.setItem(LOCALE_KEY, locale);
   },

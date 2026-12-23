@@ -418,9 +418,14 @@ language (`i18n-pages.ts` English, `i18n-pages.<cy|ar|bn|de|es|fr|hi|id|ja|ko|pt
 English keys, `tests/unit/catalogue-coverage.test.ts` checks keys,
 placeholders and copied English for each, and `tests/e2e/every-locale.spec.ts`
 opens every page route in every locale. A missing key would still fall back
-to English at run time. English and Welsh are bundled; the other thirteen page
-catalogues are loaded only for their own locale (`loadLocale`, awaited by
-the root layout's load), so a page does not carry every language. Every translation is a machine draft, recorded
+to English at run time. English is bundled, as the source and the fallback; the other fourteen page
+catalogues, Welsh among them, are loaded only for their own locale (AU-144), so a visitor
+downloads English and the one language they read. `loadLocale` is awaited by the `reroute` hook, on the
+server and in the browser, before any load function runs, so a title made in one (`pageTitle`) is in the
+reader's language on the first visit; and by the root layout's load, so nothing is drawn in English
+first. If the catalogue cannot be fetched the page text reads English and the page works. Page text is read from these tables and is not registered with the message formatter, which holds
+the interface strings only.
+`tests/unit/catalogue-loading.test.ts` and `tests/e2e/first-load.spec.ts` check this. Every translation is a machine draft, recorded
 unreviewed per locale in `governance/translation-reviews/` (Welsh in
 `governance/welsh-translation-review.md`).
 

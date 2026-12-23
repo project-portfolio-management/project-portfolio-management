@@ -45,6 +45,7 @@ export const load: LayoutLoad = async ({ url, data }) => {
   const to = localeRedirect(url, preferredLocale());
   if (to) redirect(to.status, to.location);
   const locale = localeOfPath(url.pathname) ?? DEFAULT_LOCALE;
-  await loadLocale(locale);
+  // If it cannot be fetched the page text reads English, as any missing text does, and the next navigation asks again.
+  await loadLocale(locale).catch(() => undefined);
   return { ...data, locale };
 };

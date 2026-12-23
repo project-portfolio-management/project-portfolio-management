@@ -66,15 +66,15 @@ async function run(
 describe("reroute", () => {
   const route = (p: string) =>
     reroute({ url: new URL(`http://x${p}`) } as never);
-  it("strips a supported locale prefix", () => {
-    expect(route("/cy-001/plans/1")).toBe("/plans/1");
-    expect(route("/en-001")).toBe("/");
-    expect(route("/en-001/")).toBe("/");
+  it("strips a supported locale prefix", async () => {
+    expect(await route("/cy-001/plans/1")).toBe("/plans/1");
+    expect(await route("/en-001")).toBe("/");
+    expect(await route("/en-001/")).toBe("/");
   });
-  it("leaves everything else to the router", () => {
-    expect(route("/plans")).toBeUndefined();
-    expect(route("/en/plans")).toBeUndefined();
-    expect(route("/api/x")).toBeUndefined();
+  it("leaves everything else to the router", async () => {
+    expect(await route("/plans")).toBeUndefined();
+    expect(await route("/en/plans")).toBeUndefined();
+    expect(await route("/api/x")).toBeUndefined();
   });
 });
 

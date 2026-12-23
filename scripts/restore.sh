@@ -20,7 +20,7 @@
 # Environment: PG_RESTORE, PSQL override the commands (see scripts/backup.sh).
 # ARTIFACT_UNTAR_CMD reads the gzip tar on stdin and unpacks it where the service
 # expects it (compose: "podman compose run --rm --no-deps -T api tar -C /app/data/artifacts -xz");
-# it replaces -a, and must delete nothing. ARTIFACT_FIND_CMD is the `find` command that lists what is there
+# it is instead of -a (both together are refused), and must delete nothing. ARTIFACT_FIND_CMD is the `find` command that lists what is there
 # (compose: "podman compose run --rm --no-deps -T api find /app/data/artifacts -mindepth 1"); give it just so. Without -f a store that
 # holds anything is refused, and so is one that cannot be looked at. With -f the same command runs again with -delete, once the
 # database is restored, and once more to see that nothing is left; with -f and no ARTIFACT_FIND_CMD the old files stay beside the restored ones.
@@ -46,14 +46,15 @@ done
 PG_RESTORE="${PG_RESTORE:-pg_restore}"
 PSQL="${PSQL:-psql}"
 
-PLAIN=""; STAGE=""; MARK=""; CHILD=""; FEED=""; SAID=""
+PLAIN=""; STAGE=""; MARK=""; CHILD=""; FEED=""; SAID=""; ENDED=""
 AT=nothing   # how far it has come: nothing, database, files
 where() {
   case "$AT" in
     nothing) echo "nothing was restored" ;;
     database)
       if grep -qs '^ppm-committed$' "$MARK/out"; then echo "the database is restored, and no file was"
-      elif [ ! -e "$MARK/whole" ]; then echo "the database is as it was, and no file was restored"
+      # Status 3 is psql's for a statement that failed, the commit included: the server answered, and undid the transaction.
+      elif [ ! -e "$MARK/whole" ] || [ "$ENDED" = 3 ]; then echo "the database is as it was, and no file was restored"
       else echo "the end of the database's restore was sent and no answer came: look whether it holds the backup. No file was restored"; fi ;;
     files) echo "the database is restored, but the files are not, or only in part, and old ones may be left or gone: mend the cause and run it again with -f" ;;
   esac
@@ -82,6 +83,17 @@ trap stopped HUP INT TERM
 sha256check() { if command -v sha256sum >/dev/null 2>&1; then sha256sum -c "$@"; else shasum -a 256 -c "$@"; fi; }
 
 [ -f "$DIR/SHA256SUMS" ] || { echo "restore: $DIR has no SHA256SUMS; not a backup" >&2; exit 1; }
+[ -z "$ARTIFACTS_OUT" ] || [ -z "${ARTIFACT_UNTAR_CMD:-}" ] || die "refusing: both -a and ARTIFACT_UNTAR_CMD say where the files go; give one (unset ARTIFACT_UNTAR_CMD ARTIFACT_FIND_CMD)"
+BACKUP="$(cd "$DIR" && pwd -P)"
+inside="refusing: the backup is inside the artifact store, which -f empties; move the backup out of it"
+if [ -d "$ARTIFACTS_OUT" ]; then
+  up="$BACKUP"   # each directory above the backup, compared as a directory, not by its name
+  until [ "$up" -ef "$ARTIFACTS_OUT" ]; do
+    [ "$up" != / ] || { up=""; break; }
+    up="$(dirname "$up")"
+  done
+  [ -z "$up" ] || die "$inside"
+fi
 echo "verifying checksums ..."
 ( cd "$DIR" && sha256check SHA256SUMS ) >/dev/null || { echo "restore: CHECKSUM MISMATCH in $DIR; refusing" >&2; exit 1; }
 
@@ -128,6 +140,8 @@ extensions="'plpgsql'$(sed -n "s/^[0-9]*; [0-9]* [0-9]* EXTENSION - \([A-Za-z0-9
 # the extensions must be left.
 guard() {
   echo "set local client_min_messages = warning;"
+  # A restore that is stopped while it waits for a lock leaves the queue too (from the next statement on). Not every server can look for that.
+  echo "do \$do\$ begin perform set_config('client_connection_check_interval', '2s', true); exception when others then null; end \$do\$;"
   echo "do \$do\$ declare force boolean := $1 = 1; extensions text[] := array[$extensions];"
   cat <<'SQL'
   catalogues text; seen record; before text; s text; statements text[];
@@ -211,11 +225,14 @@ do $do$ declare f regprocedure; begin
   end loop; end $do$;
 SQL
 }
-# Only in a pipe or beside the script: "exec" makes it the process that a signal is passed on to.
+# Only beside the script: "exec" makes it the process that a signal is passed on to.
 to_database() { exec $PSQL "$TARGET" -X -q -v ON_ERROR_STOP=1 -o /dev/null; }
 
 # Rehearse the check and the drops and undo them, so that a refusal comes before anything else is done.
-{ printf '\\set VERBOSITY terse\nbegin;\n'; guard "$FORCE"; echo 'rollback;'; } | to_database 2> "$MARK/why" || {
+{ printf '\\set VERBOSITY terse\nbegin;\n'; guard "$FORCE"; echo 'rollback;'; } > "$MARK/rehearsal"
+to_database < "$MARK/rehearsal" 2> "$MARK/why" & CHILD=$!   # beside the script: it may wait for somebody's lock
+wait "$CHILD" || {
+  CHILD=""
   case "$(cat "$MARK/why")" in
     *ppm-refused*)
       if [ "$FORCE" = 1 ]; then
@@ -231,6 +248,7 @@ to_database() { exec $PSQL "$TARGET" -X -q -v ON_ERROR_STOP=1 -o /dev/null; }
     *) cat "$MARK/why" >&2; die "the database cannot be looked at, or not cleared" ;;
   esac
 }
+CHILD=""
 
 # The artifacts, checked before the database is touched (a restore must not stop half way).
 ARCHIVE="$DIR_DATA/artifacts.tar.gz"
@@ -240,6 +258,8 @@ if [ -n "$ARCHIVE" ] && [ -n "${ARTIFACT_UNTAR_CMD:-}" ]; then
   if [ -n "${ARTIFACT_FIND_CMD:-}" ]; then
     # Also with -f: a command that cannot run now would leave the files undone after the database.
     there="$($ARTIFACT_FIND_CMD < /dev/null)" || die "ARTIFACT_FIND_CMD failed"
+    # The command's paths may be a container's, so the backup is known by its own name.
+    ! printf '%s\n' "$there" | grep -qF "/$(basename "$BACKUP")/SHA256SUMS" || die "$inside"
     [ -z "$there" ] || [ "$FORCE" = 1 ] || die "the artifact store is not empty; use -f to replace its contents"
   else
     [ "$FORCE" = 1 ] || die "ARTIFACT_UNTAR_CMD needs ARTIFACT_FIND_CMD, to see that the store is empty (or -f)"
@@ -272,7 +292,7 @@ mkfifo "$MARK/pipe"
 { echo 'begin;'; guard "$FORCE"; dump_to --no-owner --no-privileges --file=- && close_outbox && : > "$MARK/whole" && printf 'commit;\n\\echo ppm-committed\n'; } \
   > "$MARK/pipe" & FEED=$!
 to_database < "$MARK/pipe" > "$MARK/out" & CHILD=$!
-wait "$CHILD" || die "the restore of the database failed"
+wait "$CHILD" || { ENDED=$?; die "the restore of the database failed"; }
 CHILD=""; FEED=""
 grep -q '^ppm-committed$' "$MARK/out" || die "the restore of the database failed"
 

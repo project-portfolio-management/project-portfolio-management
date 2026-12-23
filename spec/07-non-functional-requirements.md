@@ -175,7 +175,7 @@ roadmap is tracked in §13, §14, [`BENCHMARKS.md`](../BENCHMARKS.md) and
   it first, and the old files are replaced only after the database restore succeeds (AU-20, 2026-12-04). For
   `ARTIFACT_UNTAR_CMD` the archive is checked beforehand, and `ARTIFACT_FIND_CMD` says whether the store is empty: without `-f` a store
   that is not empty, or cannot be looked at, is refused, and with `-f` it is emptied only after the database restore; if an old file is left then, the restore
-  fails and says so (AU-185). **A restore goes into an empty database**: anything that somebody made in the target, in any schema or in none, is
+  fails and says so. A backup that lies inside the store is refused, and so are `-a` and `ARTIFACT_UNTAR_CMD` together (AU-185). **A restore goes into an empty database**: anything that somebody made in the target, in any schema or in none, is
   named and the restore refused. Told to replace (`-f`), it replaces the whole `public` schema, where the service keeps everything it has, so it works over
   a database that a newer release has changed, and it names the tables that the backup does not have; anything outside `public` is still named and
   refused, even when the backup holds it too. In both cases default privileges may be there, and an extension that the backup has and that keeps no

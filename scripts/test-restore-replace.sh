@@ -16,14 +16,17 @@ url="${base%/*}/$name$query"
 empty="${base%/*}/${name}_empty$query"
 admin="${base%/*}/postgres$query"
 work=$(mktemp -d)
+locker=""
 unset ARTIFACT_DIR PROJECT_PORTFOLIO_MANAGEMENT_ARTIFACT_DIR ARTIFACT_TAR_CMD ARTIFACT_UNTAR_CMD ARTIFACT_FIND_CMD RESTORE_FROM_STDIN
 unset BACKUP_PASSPHRASE_FILE BACKUP_GPG_RECIPIENT PG_RESTORE PSQL PG_DUMP
 cleanup() {
   status=$?
   trap - EXIT HUP INT TERM
+  [ -z "$locker" ] || kill "$locker" 2>/dev/null || true
   for d in "$name" "${name}_empty" "${name}_kept"; do
     psql "$admin" -Xqc "drop database if exists $d with (force)" >/dev/null 2>&1 || echo "could not drop $d: drop it by hand" >&2
   done
+  psql "$admin" -Xqc "drop role if exists ${name}_plain" >/dev/null 2>&1 || echo "could not drop the role ${name}_plain: drop it by hand" >&2
   rm -rf "$work"
   exit "$status"
 }
@@ -113,6 +116,25 @@ kill -TERM "$restore"
 if wait "$restore"; then fail "a stopped restore ended well"; fi
 [ $(($(date +%s) - start)) -lt 15 ] || fail "the signal did not stop the restore"
 grep -q 'stopped by a signal; the database is as it was' "$work/log" || fail "a stopped restore did not say what became of the database"
+state | cmp -s - "$work/new" || fail "a stopped restore changed the database"
+
+# Stopped while it waits for somebody's lock: it ends soon as well, and leaves the queue for the lock.
+psql "$url" -XAtq -c "begin; lock table plans in access share mode; select pg_sleep(60)" > /dev/null 2>&1 & locker=$!
+waiting() { psql "$admin" -XAtc "select count(*) from pg_stat_activity where datname = '$name' and wait_event_type = 'Lock'"; }
+soon() { # <expected number of sessions that wait for a lock> <what it means if they do not come to that>
+  n=0; until [ "$(waiting)" = "$1" ]; do n=$((n + 1)); [ "$n" -lt 100 ] || fail "$2"; sleep 0.1; done
+}
+"$HERE/restore.sh" "$backup" "$url" -f > "$work/log" 2>&1 & restore=$!
+soon 1 "the restore did not wait for the lock"
+start=$(date +%s)
+kill -TERM "$restore"
+if wait "$restore"; then fail "a stopped restore ended well"; fi
+[ $(($(date +%s) - start)) -lt 15 ] || fail "the signal did not stop a restore that waits for a lock"
+grep -q 'stopped by a signal; nothing was restored' "$work/log" || fail "a stopped restore did not say what became of the database"
+soon 0 "the stopped restore still waits for the lock"
+psql "$admin" -XAtqc "select pg_terminate_backend(pid) from pg_stat_activity where datname = '$name'" > /dev/null
+wait "$locker" 2> /dev/null || true
+locker=""
 state | cmp -s - "$work/new" || fail "a stopped restore changed the database"
 
 # With files: a restore of the database that fails, over tables that exist, leaves the store alone.
@@ -206,4 +228,14 @@ state | cmp -s - "$work/old" || fail "the database restored beside its extension
 psql "$empty" -Xqc "create extension btree_gist"
 "$HERE/restore.sh" "$backup" "$empty" > "$work/log" 2>&1 || fail "a database with only the backup's extension was refused"
 state "$empty" | cmp -s - "$work/old" || fail "the database restored into an empty one is not the one backed up"
+
+# The limit in the guide: an extension that another role made, as the backup sets its comment. The failure is undone, and says so.
+psql "$admin" -Xq -v ON_ERROR_STOP=1 -c "drop database ${name}_empty" -c "create role ${name}_plain" -c "create database ${name}_empty template template0 owner ${name}_plain"
+psql "$empty" -Xqc "create extension btree_gist"
+if PGOPTIONS="-c role=${name}_plain" "$HERE/restore.sh" "$backup" "$empty" > "$work/log" 2>&1; then fail "the guide's limit on another role's extension is out of date"; fi
+grep -q 'must be owner of extension btree_gist' "$work/log" || fail "the restore failed for another reason"
+grep -q 'the database is as it was, and no file was restored' "$work/log" || fail "a restore that was undone did not say so"
+psql "$empty" -Xqc "drop extension btree_gist"
+PGOPTIONS="-c role=${name}_plain" "$HERE/restore.sh" "$backup" "$empty" > "$work/log" 2>&1 || fail "a plain role could not restore into its own empty database"
+state "$empty" | cmp -s - "$work/old" || fail "the database restored by a plain role is not the one backed up"
 echo "RESTORE REPLACE TEST PASSED"

@@ -127,6 +127,8 @@ scripts/restore.sh /backups/ppm-backup-20261010T020000Z-a1B2c3 \
 - **Anything outside `public` is named, and the restore refused, also with `-f`**: another schema, such as one for reports, even if the backup holds it
   too, and what is in no schema, such as a cast, a foreign server, a language, a publication, an event trigger or a large object. Restore into a new database instead.
 - **Two things may be there in both cases:** default privileges, and an extension that the backup has too and that keeps no tables of its own. Such an extension stays as it is.
+  **It must belong to the role that restores**, or that role must be a superuser: the backup also sets the extension's comment, and otherwise the restore stops with
+  `must be owner of extension btree_gist` and is undone. Then use a new database without the extension: the restore makes it, as its database's owner may.
 
 A backup that holds large objects is refused too, as `pg_restore` writes them in a transaction of their own. The service makes none. For such a backup run
 `pg_restore --single-transaction --no-owner --no-privileges --dbname=<the new, empty database> db.dump`, and the `REVOKE` [above](#what-is-backed-up).
@@ -156,6 +158,7 @@ transaction: if the script stops after "restoring the artifact store", run it
 again with `-f`. With `ARTIFACT_UNTAR_CMD`, as below, the archive is checked first, and `ARTIFACT_FIND_CMD` shows whether the store is empty: if it is not,
 `restore.sh` refuses without `-f`, and with `-f` it deletes what is there only after the database restore succeeds. It looks again after deleting: if an old file
 is left, it says so, fails, and restores no file. With `-f` and no `ARTIFACT_FIND_CMD` nothing is deleted, and it says that.
+Give `-a` or `ARTIFACT_UNTAR_CMD`, not both: it refuses both together. **Keep the backup outside the file store**: `-f` empties the store, so a backup inside it is refused.
 
 With Compose, on new, empty volumes. **Over a database or files that are there it refuses. To replace both, add `-f` to the line that runs `restore.sh`:**
 

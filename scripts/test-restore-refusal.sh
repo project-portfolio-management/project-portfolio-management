@@ -15,7 +15,7 @@ sql="$(cat)"
 case "$sql" in *'force boolean := 0 = 1'*)
   [ -z "${TABLES:-}" ] || { printf 'ERROR:  ppm-refused\n  table public.a\n' >&2; exit 3; } ;;
 esac
-case "$sql" in *ppm-committed*) [ -z "${NO_ANSWER:-}" ] || exit 2; echo ppm-committed ;; esac
+case "$sql" in *ppm-committed*) [ -z "${COMMIT_EXIT:-}" ] || exit "$COMMIT_EXIT"; echo ppm-committed ;; esac
 SH
 cat > "$PG_RESTORE" <<'SH'
 #!/bin/sh
@@ -142,9 +142,29 @@ export LIST_EXIT=1
 restore refused 0 good -a "$work/out" -f; says 'cannot read the dump; nothing was restored'; untouched
 unset LIST_EXIT
 case_name="the connection is lost at the commit"
-export NO_ANSWER=1
+export COMMIT_EXIT=2
 restore refused 1 good -a "$work/out" -f; says 'no answer came: look whether it holds the backup'; untouched
-unset NO_ANSWER
+case_name="a statement fails after the whole dump was sent"
+export COMMIT_EXIT=3
+restore refused 1 good -a "$work/out" -f; says 'the database is as it was, and no file was restored'; untouched
+unset COMMIT_EXIT
+case_name="the backup is inside the artifact directory"; rm -rf "$work/out"; mkdir -p "$work/out/backups"; cp -R "$work/good" "$work/out/backups/ppm-1"
+kept() { says 'the backup is inside the artifact store.*nothing was restored'; ( cd "$work/out/backups/ppm-1" && [ -f db.dump ] && [ -f SHA256SUMS ] && [ -f artifacts.tar.gz ] ) || fail "the backup is gone"; }
+restore refused 0 out/backups/ppm-1 -a "$work/out" -f; kept
+restore refused 0 out/backups/ppm-1 -a "$work/out"; kept
+restore refused 0 out/backups/ppm-1 -a "$work/out/backups/ppm-1" -f; kept
+rm -f "$work/link" "$work/link2"; ln -s "$work/out" "$work/link"; ln -s "$work/out/backups" "$work/link2"
+restore refused 0 out/backups/ppm-1 -a "$work/link/" -f; kept
+restore refused 0 link2/ppm-1 -a "$work/out" -f; kept
+export ARTIFACT_UNTAR_CMD="cat > $work/piped" ARTIFACT_FIND_CMD="find $work/link/ -mindepth 1"
+restore refused 0 link2/ppm-1 -f; kept
+unset ARTIFACT_UNTAR_CMD ARTIFACT_FIND_CMD
+case_name="the backup is beside the artifact directory"; occupied; mkdir -p "$work/out-backups"; cp -R "$work/good" "$work/out-backups/ppm-1"
+restore ok 1 out-backups/ppm-1 -a "$work/out" -f; check_restored
+case_name="-a and ARTIFACT_UNTAR_CMD"; occupied
+ARTIFACT_UNTAR_CMD="cat > $work/piped" ARTIFACT_FIND_CMD="find $work/out -mindepth 1" restore refused 0 good -a "$work/other" -f
+says 'both -a and ARTIFACT_UNTAR_CMD'; untouched; [ ! -e "$work/piped" ] && [ ! -e "$work/other" ] || fail "files were restored"
+unset ARTIFACT_UNTAR_CMD ARTIFACT_FIND_CMD
 case_name="what is not restored is said"
 restore ok 1 good -f; says 'pass -a ARTIFACT_DIR to restore it'; untouched
 export ARTIFACT_UNTAR_CMD="cat > $work/piped"

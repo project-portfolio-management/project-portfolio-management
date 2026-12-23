@@ -815,6 +815,10 @@ runs Playwright, so 21 of 23 tests had been silently broken since the
 
 Run: `pnpm test` (vitest) and `pnpm test:e2e` (Playwright).
 
+**Package updates (AU-154).** The packages that this project and the site both hold, Svelte among them, are raised together: Dependabot has them in
+a group of their own (`npm-shared` in `.github/dependabot.yml`), before the group for all the rest. `tests/unit/dependabot-groups.test.ts` keeps the list equal to what the
+two `package.json` files share, so a package that becomes shared is added there. The two groups come as two pull requests.
+
 ## 12. Compliance
 
 Plans are business / portfolio artefacts; defer to the service's

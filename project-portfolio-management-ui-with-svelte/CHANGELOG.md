@@ -305,6 +305,15 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
   without `bind:`. Four forms were tried in a browser with a late or refused answer (an issue, a status update, many tasks, an organization's names); the others
   were changed the same way and only read by the test.
 
+### Fixed — Svelte is raised here and in the site together (AU-154, 2026-12-23)
+
+- Dependabot refreshed a pull request only in the directories it touched. One that changed packages of this project alone raised Svelte here and not in the
+  site, and the version check refused it. The packages that both hold are now a group of their own, and a test keeps the list right.
+- No version was raised, and the days a release must be out are as they were.
+- Not done or not verified: only a run on GitHub shows what Dependabot does with the file. A package that needs a newer Svelte or Vite can now come in
+  another pull request than Svelte or Vite, and then waits for it. The local change-scoped checks do not run this test when only the
+  configuration or the site changed; CI does.
+
 ## [0.3.1] - 2026-12-20
 
 ### Fixed — the boards have the states of the plan's workflow as their columns (AU-189, 2026-12-23)

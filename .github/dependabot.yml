@@ -43,7 +43,25 @@ updates:
       default-days: 7
     schedule:
       interval: weekly
+    # The packages that both hold are a group of their own (AU-154). Dependabot refreshes a pull request only in the directories it
+    # touches: one that changed packages of the UI alone was refreshed in the UI alone, and raised Svelte there and not in the site.
+    # A package goes to the first group that names it, so this one stays first. `tests/unit/dependabot-groups.test.ts` in the UI checks the list.
     groups:
+      npm-shared:
+        patterns:
+          - "@axe-core/playwright"
+          - "@lilydesignsystem/svelte-headless"
+          - "@lilydesignsystem/svelte-picker-bar"
+          - "@lilydesignsystem/svelte-share-picker"
+          - "@lilydesignsystem/themes"
+          - "@playwright/test"
+          - "@sveltejs/kit"
+          - "@sveltejs/vite-plugin-svelte"
+          - "@types/node"
+          - "svelte"
+          - "svelte-check"
+          - "typescript"
+          - "vite"
       npm-ui-and-site:
         patterns: ["*"]
     ignore:

@@ -526,9 +526,12 @@
             </ul>
           {/if}
           {#if forecast.labour.shown}
-            {#each forecast.labour.deltas as d (d.currency)}
+            {#if forecast.labour.unknown}
+              <p class="small">{t("p.plans.pid.what_if.labour_unknown")}</p>
+            {:else}{#each forecast.labour.deltas as d (d.currency)}
               <p class="small">{t("p.plan_change_requests.forecast_labour", { amount: money(d.deltaMinor, d.currency) })}</p>
-            {/each}
+            {/each}{/if}
+            {#each forecast.labour.leftOut as left (left)}<p class="small">{left}</p>{/each}
           {:else if forecast.labour.why === "no_finance_access"}
             <p class="small muted">{t("p.plan_change_requests.forecast_labour_hidden")}</p>
           {:else if forecast.labour.why === "no_costed_work"}

@@ -110,7 +110,7 @@ test.describe("deployment moves", () => {
     // AU-170: a cost nobody could work out is not "no change".
     const refused = page.getByRole("row", { name: /refused/ });
     await expect(refused).toContainText(
-      "labour cost not known, as no work could be priced",
+      "labour cost not known, as some or all of the work could not be priced",
     );
     await expect(refused).toContainText("0 h before, 8 h after");
     await expect(refused).not.toContainText("no labour cost change");
@@ -132,6 +132,70 @@ test.describe("deployment moves", () => {
     await expect
       .poll(() => decided)
       .toBe('{"decision":"approve","reason":"Agreed"}');
+  });
+
+  test("a cost with work left out is not a zero, nor a change without a warning (AU-170)", async ({
+    page,
+  }) => {
+    const [first, second] = MOVES.moves;
+    await page.route(`**/api/plans/${PID}/deployment-moves`, (r) =>
+      r.fulfill({
+        json: {
+          ...MOVES,
+          moves: [
+            {
+              ...first,
+              requested_by: "ben",
+              knock_on_cost: {
+                labour: [{ currency: "GBP", delta_minor: 0 }],
+                unrated_minutes_before: 480,
+                unrated_minutes_after: 480,
+              },
+            },
+            {
+              ...second,
+              knock_on_cost: {
+                labour: [{ currency: "GBP", delta_minor: 50000 }],
+                unrated_minutes_before: 480,
+                unrated_minutes_after: 0,
+              },
+            },
+          ],
+          cost_by_requester: [
+            {
+              requested_by: "ana",
+              requests: 1,
+              knock_on_labour: [{ currency: "GBP", delta_minor: 50000 }],
+            },
+            {
+              requested_by: "ben",
+              requests: 1,
+              knock_on_labour: [{ currency: "GBP", delta_minor: 0 }],
+            },
+          ],
+        },
+      }),
+    );
+    await page.goto(`/en-001/plans/${PID}/deployment-moves`);
+    const unknown = "not known, as some or all of the work could not be priced";
+    const waiting = page.getByRole("row", { name: /waiting for the approver/ });
+    await expect(waiting).toContainText(`labour cost ${unknown}`);
+    await expect(waiting).toContainText("8 h before, 8 h after");
+    await expect(waiting).not.toContainText("£0.00");
+    const rated = page.getByRole("row", { name: /refused/ });
+    await expect(rated).toContainText("labour cost +£500.00");
+    await expect(rated).toContainText("8 h before, 0 h after");
+    await expect(rated).toContainText(
+      "The work left out is not the same before and after",
+    );
+    await expect(
+      page.getByRole("listitem").filter({ hasText: "ana:" }),
+    ).toHaveText(
+      "ana: 1 requests; labour +£500.00 ▲ Some of the work behind this could not be priced.",
+    );
+    await expect(
+      page.getByRole("listitem").filter({ hasText: "ben:" }),
+    ).toHaveText(`ben: 1 requests; labour ${unknown}`);
   });
 
   test("says that the cost is finance data to a reader without finance access", async ({

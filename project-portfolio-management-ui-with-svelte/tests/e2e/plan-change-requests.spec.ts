@@ -629,6 +629,42 @@ test("the forecast is labelled one, in the page's words; a request with no edits
   ).toEqual([]);
 });
 
+test("a forecast cost of nothing beside work with no rate is not known (AU-170)", async ({
+  page,
+}) => {
+  await stub(page);
+  await page.route("**/change-requests/*/preview", (r) =>
+    r.fulfill({
+      json: {
+        ...PREVIEW,
+        forecast: {
+          ...PREVIEW.forecast,
+          cost_impact: {
+            available: true,
+            labour: [
+              {
+                currency: "GBP",
+                before_minor: 0,
+                after_minor: 0,
+                delta_minor: 0,
+              },
+            ],
+            unrated_minutes_before: 480,
+            unrated_minutes_after: 480,
+          },
+        },
+      },
+    }),
+  );
+  await page.goto(`/en-001/plans/${PID}/change-requests`);
+  await page.getByRole("button", { name: "Steps: Move go-live" }).click();
+  await page.getByRole("button", { name: "Show the forecast" }).click();
+  const f = page.getByTestId("cr-forecast");
+  await expect(f).toContainText("Planned labour cost: not known");
+  await expect(f).toContainText("8 h before, 8 h after");
+  await expect(f).not.toContainText("£0.00");
+});
+
 test("a refused forecast says the catalogue's sentence", async ({ page }) => {
   await stub(page, { preview: 422 });
   await page.goto(`/en-001/plans/${PID}/change-requests`);

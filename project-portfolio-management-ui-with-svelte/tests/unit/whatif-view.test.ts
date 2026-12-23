@@ -5,6 +5,8 @@ import {
   deltaText,
   describeEdit,
   finishText,
+  labourUnknown,
+  leftOutTexts,
 } from "../../src/lib/whatif-view";
 
 const form = (o: object) =>
@@ -171,5 +173,48 @@ describe("words", () => {
         unrated_minutes_after: 0,
       }),
     ).toBe("");
+  });
+});
+
+// AU-170: work nobody could price is in no cost shown, so a zero beside it is not a figure.
+describe("a labour cost with work left out", () => {
+  const gbp = (delta_minor: number, before_minor?: number) => ({
+    currency: "GBP",
+    delta_minor,
+    ...(before_minor === undefined
+      ? {}
+      : { before_minor, after_minor: before_minor + delta_minor }),
+  });
+
+  it("is not known when no amount but zero is given", () => {
+    const left = { unrated_minutes_before: 480, unrated_minutes_after: 480 };
+    expect(labourUnknown({ ...left, labour: [] })).toBe(true);
+    expect(labourUnknown({ ...left, labour: [gbp(0)] })).toBe(true);
+    expect(labourUnknown({ ...left, labour: [gbp(0, 0)] })).toBe(true);
+    expect(labourUnknown({ ...left, labour: [gbp(0, 5000)] })).toBe(false);
+    expect(labourUnknown({ ...left, labour: [gbp(500)] })).toBe(false);
+    expect(
+      labourUnknown({ labour: [gbp(0)], unplaced_minutes_before: 480 }),
+    ).toBe(true);
+  });
+
+  it("is a known zero when nothing was left out", () => {
+    expect(labourUnknown({ labour: [gbp(0)] })).toBe(false);
+    expect(labourUnknown({ labour: [], unrated_minutes_after: 0 })).toBe(false);
+    expect(leftOutTexts({ labour: [gbp(0)] })).toEqual([]);
+  });
+
+  it("says what was left out before as well as after, and when the two differ", () => {
+    expect(
+      leftOutTexts({ unrated_minutes_before: 480, unrated_minutes_after: 0 }),
+    ).toEqual([
+      "▲ Work with no rate to price it, so it is not costed: 8 h before, 0 h after.",
+      "▲ The work left out is not the same before and after, so this change does not compare like with like.",
+    ]);
+    expect(
+      leftOutTexts({ unplaced_minutes_before: 60, unplaced_minutes_after: 60 }),
+    ).toEqual([
+      "▲ Assigned work with no working day to price it on, so it is not costed: 1 h before, 1 h after.",
+    ]);
   });
 });

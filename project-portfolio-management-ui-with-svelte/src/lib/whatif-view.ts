@@ -205,19 +205,50 @@ export function costReasonText(c: SandboxPreview["cost_impact"]): string {
     : t("l.whatif_view.no_task_with_work_has");
 }
 
-/** Assigned work with no day to price it on, before and after, so in no cost shown; null when there is none (AU-170). */
-export function unplacedText(c: {
+/** The change of a labour cost, with the work that is in no amount of it (AU-170). An older service leaves some fields out. */
+export interface LabourChange {
+  labour?: readonly {
+    currency: string;
+    delta_minor: number;
+    before_minor?: number;
+    after_minor?: number;
+  }[];
+  unrated_minutes_before?: number;
+  unrated_minutes_after?: number;
   unplaced_minutes_before?: number;
   unplaced_minutes_after?: number;
-}): string | null {
-  const before = c.unplaced_minutes_before ?? 0;
-  const after = c.unplaced_minutes_after ?? 0;
-  return before || after
-    ? t("p.plans.pid.what_if.unplaced_work", {
-        before: hoursText(before),
-        after: hoursText(after),
-      })
-    : null;
+}
+
+/** A sentence for each kind of work left out of the cost, before and after, and one when the two sides leave out different amounts. */
+export function leftOutTexts(c: LabourChange): string[] {
+  const kinds = [
+    {
+      key: "p.plans.pid.what_if.unrated_work" as const,
+      before: c.unrated_minutes_before ?? 0,
+      after: c.unrated_minutes_after ?? 0,
+    },
+    {
+      key: "p.plans.pid.what_if.unplaced_work" as const,
+      before: c.unplaced_minutes_before ?? 0,
+      after: c.unplaced_minutes_after ?? 0,
+    },
+  ].filter((k) => k.before || k.after);
+  const said = kinds.map((k) =>
+    t(k.key, { before: hoursText(k.before), after: hoursText(k.after) }),
+  );
+  return kinds.some((k) => k.before !== k.after)
+    ? [...said, t("p.plans.pid.what_if.left_out_differs")]
+    : said;
+}
+
+/** Whether the cost is not known: work was left out, and no amount but zero is given. */
+export function labourUnknown(c: LabourChange): boolean {
+  return (
+    leftOutTexts(c).length > 0 &&
+    (c.labour ?? []).every(
+      (l) => !l.delta_minor && !l.before_minor && !l.after_minor,
+    )
+  );
 }
 
 /** Whether a failed commit means "the plan changed" (409). */

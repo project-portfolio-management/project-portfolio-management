@@ -1638,8 +1638,6 @@ export const PAGES_PT: Record<PageKey, string> = {
   "p.plans.pid.what_if.none_yet": "Ainda nenhuma.",
   "p.plans.pid.what_if.now_takes_of_the_day":
     "“{name}” agora ocupa {units_percent}% do dia para {hoursText} de trabalho (calculado a partir da sua regra de agendamento).",
-  "p.plans.pid.what_if.of_work_has_no_rate":
-    "▲ {hoursText} de trabalho não têm taxa, portanto não são custeadas.",
   "p.plans.pid.what_if.plan": "← Plano",
   "p.plans.pid.what_if.planned_labour_cost":
     "Custo planejado de mão de obra: {deltaText} ({deltaText2} → {deltaText3}).",
@@ -10647,7 +10645,7 @@ export const PAGES_PT: Record<PageKey, string> = {
   "p.plans.pid.what_if.unplaced_work":
     "▲ Trabalho atribuído sem dia útil em que valorá-lo, portanto sem custo: {before} antes, {after} depois.",
   "p.moves.cost_unknown":
-    "não conhecido, pois nenhum trabalho pôde ser valorado",
+    "não conhecido, pois parte ou todo o trabalho não pôde ser valorado",
   "p.value.absent_unrealized_money": "nenhum valor em dinheiro foi registrado",
   "p.value.roi_amounts": "{realized} de valor para {spent} de custo real",
   "p.value.roi_spent": "custo real: {spent}",
@@ -10678,4 +10676,12 @@ export const PAGES_PT: Record<PageKey, string> = {
     "{n} plano tem mais tarefas do que as lidas, por isso estes números deixam algumas de fora.",
   "p.readings.rollup_board_cut_other":
     "{n} planos têm mais tarefas do que as lidas, por isso estes números deixam algumas de fora.",
+  "p.plans.pid.what_if.labour_unknown":
+    "Custo planejado de mão de obra: não conhecido, pois parte ou todo o trabalho não pôde ser valorado.",
+  "p.plans.pid.what_if.unrated_work":
+    "▲ Trabalho sem taxa com que valorá-lo, portanto sem custo: {before} antes, {after} depois.",
+  "p.plans.pid.what_if.left_out_differs":
+    "▲ O trabalho deixado de fora não é o mesmo antes e depois, portanto esta mudança não compara coisas equivalentes.",
+  "p.moves.requester_partial":
+    "▲ Parte do trabalho por trás disto não pôde ser valorada.",
 };

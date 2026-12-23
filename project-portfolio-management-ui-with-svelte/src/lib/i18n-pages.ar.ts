@@ -1581,8 +1581,6 @@ export const PAGES_AR: Record<PageKey, string> = {
   "p.plans.pid.what_if.none_yet": "لا شيء بعد.",
   "p.plans.pid.what_if.now_takes_of_the_day":
     "«{name}» تستغرق الآن {units_percent}% من اليوم مقابل {hoursText} من العمل (محسوبة من قاعدة جدولتها).",
-  "p.plans.pid.what_if.of_work_has_no_rate":
-    "▲ {hoursText} من العمل بلا سعر، لذا لا تُحتسب تكلفته.",
   "p.plans.pid.what_if.plan": "← الخطة",
   "p.plans.pid.what_if.planned_labour_cost":
     "تكلفة العمالة المخططة: {deltaText} ({deltaText2} → {deltaText3}).",
@@ -9983,7 +9981,7 @@ export const PAGES_AR: Record<PageKey, string> = {
     "كفاءة الجدول والتكلفة (SPI وCPI) خضراء من {green} وحمراء دون {red}؛ وكفاءة التكلفة التي ما زالت مطلوبة (TCPI) خضراء حتى {needGreen} وحمراء فوق {needRed}",
   "p.plans.pid.what_if.unplaced_work":
     "▲ عمل مُسند بلا يوم عمل يُسعَّر عليه، فلا تُحسب تكلفته: {before} قبل، {after} بعد.",
-  "p.moves.cost_unknown": "غير معروفة، إذ تعذّر تسعير أي عمل",
+  "p.moves.cost_unknown": "غير معروفة، إذ تعذّر تسعير بعض العمل أو كله",
   "p.value.absent_unrealized_money": "لم تُسجَّل أي قيمة بالمال",
   "p.value.roi_amounts": "قيمة {realized} مقابل تكلفة فعلية {spent}",
   "p.value.roi_spent": "التكلفة الفعلية: {spent}",
@@ -10011,4 +10009,11 @@ export const PAGES_AR: Record<PageKey, string> = {
     "{n} خطة فيها مهام أكثر مما قُرئ، فهذه الأرقام تُغفل بعضها.",
   "p.readings.rollup_board_cut_other":
     "{n} من الخطط فيها مهام أكثر مما قُرئ، فهذه الأرقام تُغفل بعضها.",
+  "p.plans.pid.what_if.labour_unknown":
+    "تكلفة العمالة المخططة: غير معروفة، إذ تعذّر تسعير بعض العمل أو كله.",
+  "p.plans.pid.what_if.unrated_work":
+    "▲ عمل بلا سعر يُسعَّر به، فلا تُحسب تكلفته: {before} قبل، {after} بعد.",
+  "p.plans.pid.what_if.left_out_differs":
+    "▲ العمل غير المحتسب ليس نفسه قبل التغيير وبعده، لذا لا يقارن هذا الفرق بين شيئين متماثلين.",
+  "p.moves.requester_partial": "▲ تعذّر تسعير بعض العمل الداخل في هذا الرقم.",
 };

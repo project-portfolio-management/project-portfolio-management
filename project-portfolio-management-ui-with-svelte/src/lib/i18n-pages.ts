@@ -1608,8 +1608,6 @@ export const PAGES_EN = {
   "p.plans.pid.what_if.none_yet": "None yet.",
   "p.plans.pid.what_if.now_takes_of_the_day":
     "“{name}” now takes {units_percent}% of the day for {hoursText} of work (worked out from its scheduling rule).",
-  "p.plans.pid.what_if.of_work_has_no_rate":
-    "▲ {hoursText} of work has no rate, so it is not costed.",
   "p.plans.pid.what_if.plan": "← Plan",
   "p.plans.pid.what_if.planned_labour_cost":
     "Planned labour cost: {deltaText} ({deltaText2} → {deltaText3}).",
@@ -10306,7 +10304,8 @@ export const PAGES_EN = {
     "schedule and cost efficiency (SPI and CPI) green from {green}, red below {red}; cost efficiency still needed (TCPI) green up to {needGreen}, red above {needRed}",
   "p.plans.pid.what_if.unplaced_work":
     "▲ Assigned work with no working day to price it on, so it is not costed: {before} before, {after} after.",
-  "p.moves.cost_unknown": "not known, as no work could be priced",
+  "p.moves.cost_unknown":
+    "not known, as some or all of the work could not be priced",
   "p.value.absent_unrealized_money": "no value has been recorded in money",
   "p.value.roi_amounts": "{realized} of value against {spent} of actual cost",
   "p.value.roi_spent": "actual cost: {spent}",
@@ -10337,6 +10336,14 @@ export const PAGES_EN = {
     "{n} plan has more tasks than were read, so these figures leave some out.",
   "p.readings.rollup_board_cut_other":
     "{n} plans have more tasks than were read, so these figures leave some out.",
+  "p.plans.pid.what_if.labour_unknown":
+    "Planned labour cost: not known, as some or all of the work could not be priced.",
+  "p.plans.pid.what_if.unrated_work":
+    "▲ Work with no rate to price it, so it is not costed: {before} before, {after} after.",
+  "p.plans.pid.what_if.left_out_differs":
+    "▲ The work left out is not the same before and after, so this change does not compare like with like.",
+  "p.moves.requester_partial":
+    "▲ Some of the work behind this could not be priced.",
 } as const;
 
 /** A key in the page and component catalogue. */

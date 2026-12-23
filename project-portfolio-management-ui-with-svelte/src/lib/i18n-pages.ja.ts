@@ -1617,8 +1617,6 @@ export const PAGES_JA: Record<PageKey, string> = {
   "p.plans.pid.what_if.none_yet": "まだありません。",
   "p.plans.pid.what_if.now_takes_of_the_day":
     "「{name}」は、{hoursText} の作業に1日の {units_percent}% を使うようになります（スケジュール規則から算出）。",
-  "p.plans.pid.what_if.of_work_has_no_rate":
-    "▲ {hoursText} の作業には単価がないため、コストに含まれません。",
   "p.plans.pid.what_if.plan": "← 計画",
   "p.plans.pid.what_if.planned_labour_cost":
     "計画人件費：{deltaText}（{deltaText2} → {deltaText3}）。",
@@ -10360,7 +10358,7 @@ export const PAGES_JA: Record<PageKey, string> = {
     "スケジュールとコストの効率（SPI と CPI）は {green} 以上で緑、{red} 未満で赤、これから必要なコスト効率（TCPI）は {needGreen} 以下で緑、{needRed} を超えると赤",
   "p.plans.pid.what_if.unplaced_work":
     "▲ 単価を当てる稼働日がないため費用に入っていない割り当て済みの作業: 変更前 {before}、変更後 {after}。",
-  "p.moves.cost_unknown": "不明（単価を当てられる作業がありません）",
+  "p.moves.cost_unknown": "不明（作業の一部または全部に単価を当てられません）",
   "p.value.absent_unrealized_money": "金額での価値は記録されていません",
   "p.value.roi_amounts": "実際の費用 {spent} に対して価値 {realized}",
   "p.value.roi_spent": "実際の費用: {spent}",
@@ -10391,4 +10389,12 @@ export const PAGES_JA: Record<PageKey, string> = {
     "読んだ数より多くのタスクがある計画が {n} 件あり、これらの数値には入っていないものがあります。",
   "p.readings.rollup_board_cut_other":
     "読んだ数より多くのタスクがある計画が {n} 件あり、これらの数値には入っていないものがあります。",
+  "p.plans.pid.what_if.labour_unknown":
+    "計画人件費：不明（作業の一部または全部に単価を当てられません）。",
+  "p.plans.pid.what_if.unrated_work":
+    "▲ 単価がないため費用に入っていない作業: 変更前 {before}、変更後 {after}。",
+  "p.plans.pid.what_if.left_out_differs":
+    "▲ 含まれていない作業が変更前と変更後で異なるため、この差は同じ条件での比較ではありません。",
+  "p.moves.requester_partial":
+    "▲ この金額のもとになる作業の一部に単価を当てられませんでした。",
 };

@@ -1536,8 +1536,6 @@ export const PAGES_ZH: Record<PageKey, string> = {
   "p.plans.pid.what_if.none_yet": "暂无。",
   "p.plans.pid.what_if.now_takes_of_the_day":
     "“{name}”现在占用每天 {units_percent}% 的时间，工作量为 {hoursText}（根据其排程规则计算）。",
-  "p.plans.pid.what_if.of_work_has_no_rate":
-    "▲ {hoursText} 的工作没有费率，因此未计算成本。",
   "p.plans.pid.what_if.plan": "← 计划",
   "p.plans.pid.what_if.planned_labour_cost":
     "计划人工成本：{deltaText}（{deltaText2} → {deltaText3}）。",
@@ -9582,7 +9580,7 @@ export const PAGES_ZH: Record<PageKey, string> = {
     "进度和成本效率（SPI 和 CPI）达到 {green} 为绿色，低于 {red} 为红色；仍需达到的成本效率（TCPI）不超过 {needGreen} 为绿色，高于 {needRed} 为红色",
   "p.plans.pid.what_if.unplaced_work":
     "▲ 已分配但没有工作日可用来计价的工作，因此未计入成本：之前 {before}，之后 {after}。",
-  "p.moves.cost_unknown": "未知，因为没有工作可以计价",
+  "p.moves.cost_unknown": "未知，因为部分或全部工作无法计价",
   "p.value.absent_unrealized_money": "没有记录以金额表示的价值",
   "p.value.roi_amounts": "价值 {realized}，实际成本 {spent}",
   "p.value.roi_spent": "实际成本：{spent}",
@@ -9609,4 +9607,11 @@ export const PAGES_ZH: Record<PageKey, string> = {
     "{n} 个计划的任务多于读取的数量，因此这些数字未包含全部任务。",
   "p.readings.rollup_board_cut_other":
     "{n} 个计划的任务多于读取的数量，因此这些数字未包含全部任务。",
+  "p.plans.pid.what_if.labour_unknown":
+    "计划人工成本：未知，因为部分或全部工作无法计价。",
+  "p.plans.pid.what_if.unrated_work":
+    "▲ 没有费率可用来计价的工作，因此未计入成本：之前 {before}，之后 {after}。",
+  "p.plans.pid.what_if.left_out_differs":
+    "▲ 未计入的工作在变更前后并不相同，因此这一变化不是同口径的比较。",
+  "p.moves.requester_partial": "▲ 其中部分工作无法计价。",
 };

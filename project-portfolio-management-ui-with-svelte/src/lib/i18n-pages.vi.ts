@@ -1636,8 +1636,6 @@ export const PAGES_VI: Record<PageKey, string> = {
   "p.plans.pid.what_if.none_yet": "Chưa có.",
   "p.plans.pid.what_if.now_takes_of_the_day":
     "“{name}” bây giờ chiếm {units_percent}% ngày cho {hoursText} công việc (tính từ quy tắc lập lịch của nó).",
-  "p.plans.pid.what_if.of_work_has_no_rate":
-    "▲ {hoursText} công việc không có đơn giá, nên không được tính chi phí.",
   "p.plans.pid.what_if.plan": "← Kế hoạch",
   "p.plans.pid.what_if.planned_labour_cost":
     "Chi phí nhân công dự kiến: {deltaText} ({deltaText2} → {deltaText3}).",
@@ -10448,7 +10446,8 @@ export const PAGES_VI: Record<PageKey, string> = {
     "hiệu quả tiến độ và chi phí (SPI và CPI) xanh từ {green}, đỏ khi dưới {red}; hiệu quả chi phí còn cần đạt (TCPI) xanh đến {needGreen}, đỏ khi trên {needRed}",
   "p.plans.pid.what_if.unplaced_work":
     "▲ Công việc đã giao nhưng không có ngày làm việc nào để tính giá, nên không có chi phí: trước {before}, sau {after}.",
-  "p.moves.cost_unknown": "chưa biết, vì không tính giá được công việc nào",
+  "p.moves.cost_unknown":
+    "chưa biết, vì không tính giá được một phần hoặc toàn bộ công việc",
   "p.value.absent_unrealized_money": "chưa ghi nhận giá trị nào bằng tiền",
   "p.value.roi_amounts": "giá trị {realized} so với chi phí thực tế {spent}",
   "p.value.roi_spent": "chi phí thực tế: {spent}",
@@ -10479,4 +10478,12 @@ export const PAGES_VI: Record<PageKey, string> = {
     "{n} kế hoạch có nhiều nhiệm vụ hơn số đã đọc, nên các con số này bỏ sót một số.",
   "p.readings.rollup_board_cut_other":
     "{n} kế hoạch có nhiều nhiệm vụ hơn số đã đọc, nên các con số này bỏ sót một số.",
+  "p.plans.pid.what_if.labour_unknown":
+    "Chi phí nhân công dự kiến: chưa biết, vì không tính giá được một phần hoặc toàn bộ công việc.",
+  "p.plans.pid.what_if.unrated_work":
+    "▲ Công việc không có đơn giá để tính giá, nên không có chi phí: trước {before}, sau {after}.",
+  "p.plans.pid.what_if.left_out_differs":
+    "▲ Phần công việc không được tính trước và sau không giống nhau, nên thay đổi này không so sánh trên cùng một cơ sở.",
+  "p.moves.requester_partial":
+    "▲ Không tính giá được một phần công việc đằng sau con số này.",
 };

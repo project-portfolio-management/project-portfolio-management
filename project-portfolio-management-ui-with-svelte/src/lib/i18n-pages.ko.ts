@@ -1587,8 +1587,6 @@ export const PAGES_KO: Record<PageKey, string> = {
   "p.plans.pid.what_if.none_yet": "아직 없습니다.",
   "p.plans.pid.what_if.now_takes_of_the_day":
     "“{name}” 작업은 이제 하루의 {units_percent}%를 사용하여 {hoursText}의 작업량이 됩니다 (일정 규칙에 따라 계산됨).",
-  "p.plans.pid.what_if.of_work_has_no_rate":
-    "▲ 작업량 {hoursText}에 단가가 없어 비용이 계산되지 않습니다.",
   "p.plans.pid.what_if.plan": "← 계획",
   "p.plans.pid.what_if.planned_labour_cost":
     "계획 인건비: {deltaText} ({deltaText2} → {deltaText3}).",
@@ -10198,7 +10196,8 @@ export const PAGES_KO: Record<PageKey, string> = {
     "일정 및 비용 효율(SPI와 CPI)은 {green} 이상이면 녹색, {red} 미만이면 적색; 앞으로 필요한 비용 효율(TCPI)은 {needGreen} 이하이면 녹색, {needRed} 초과이면 적색",
   "p.plans.pid.what_if.unplaced_work":
     "▲ 단가를 적용할 근무일이 없어 비용에 넣지 않은 배정된 작업: 이전 {before}, 이후 {after}.",
-  "p.moves.cost_unknown": "알 수 없음(단가를 적용할 수 있는 작업이 없음)",
+  "p.moves.cost_unknown":
+    "알 수 없음(작업의 일부 또는 전부에 단가를 적용할 수 없음)",
   "p.value.absent_unrealized_money": "금액으로 기록된 가치가 없습니다",
   "p.value.roi_amounts": "실제 비용 {spent} 대비 가치 {realized}",
   "p.value.roi_spent": "실제 비용: {spent}",
@@ -10229,4 +10228,12 @@ export const PAGES_KO: Record<PageKey, string> = {
     "읽은 것보다 작업이 많은 계획이 {n}개 있으므로 이 수치에는 빠진 것이 있습니다.",
   "p.readings.rollup_board_cut_other":
     "읽은 것보다 작업이 많은 계획이 {n}개 있으므로 이 수치에는 빠진 것이 있습니다.",
+  "p.plans.pid.what_if.labour_unknown":
+    "계획 인건비: 알 수 없음(작업의 일부 또는 전부에 단가를 적용할 수 없음).",
+  "p.plans.pid.what_if.unrated_work":
+    "▲ 적용할 단가가 없어 비용에 넣지 않은 작업: 이전 {before}, 이후 {after}.",
+  "p.plans.pid.what_if.left_out_differs":
+    "▲ 제외된 작업이 이전과 이후에 서로 다르므로 이 변화는 같은 조건의 비교가 아닙니다.",
+  "p.moves.requester_partial":
+    "▲ 이 금액의 바탕이 되는 작업 일부에 단가를 적용할 수 없었습니다.",
 };

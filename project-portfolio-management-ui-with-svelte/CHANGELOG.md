@@ -332,6 +332,15 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
   the critical chain, scorecards, processes, sign-offs, percent complete, pool links and timesheet decisions have the source test only. Not tried
   against a real service.
 
+### Fixed — a labour cost with work left out is not zero (AU-170, review, 2026-12-23)
+
+- A deployment move whose work has a rate table with no rate in force said "£0.00"; it says "not known" now. So do the what-if page, the forecast of a change
+  request and the total beside each requester.
+- Work that had no rate before a change was never shown, so a move from unrated to rated days read as a cost with no warning. The page says how much
+  was left out before and after, and that the two are not alike.
+- Not done: a move's stored figures hold the change only, so a priced part that did not change is also called not known. The new texts are
+  machine-written in the other languages and not reviewed. Not tried against a real service.
+
 ## [0.3.1] - 2026-12-20
 
 ### Fixed — the boards have the states of the plan's workflow as their columns (AU-189, 2026-12-23)

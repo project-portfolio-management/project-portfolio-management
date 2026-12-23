@@ -1642,8 +1642,6 @@ export const PAGES_ES: Record<PageKey, string> = {
   "p.plans.pid.what_if.none_yet": "Ninguno todavía.",
   "p.plans.pid.what_if.now_takes_of_the_day":
     "«{name}» ocupa ahora el {units_percent} % de la jornada para {hoursText} de trabajo (calculado a partir de su regla de programación).",
-  "p.plans.pid.what_if.of_work_has_no_rate":
-    "▲ {hoursText} de trabajo no tienen tarifa, por lo que no se costean.",
   "p.plans.pid.what_if.plan": "← Plan",
   "p.plans.pid.what_if.planned_labour_cost":
     "Coste de mano de obra previsto: {deltaText} ({deltaText2} → {deltaText3}).",
@@ -10667,7 +10665,7 @@ export const PAGES_ES: Record<PageKey, string> = {
   "p.plans.pid.what_if.unplaced_work":
     "▲ Trabajo asignado sin día laborable en el que valorarlo, por lo que no tiene coste: {before} antes, {after} después.",
   "p.moves.cost_unknown":
-    "no se conoce, pues no se pudo valorar ningún trabajo",
+    "no se conoce, pues no se pudo valorar parte del trabajo o todo él",
   "p.value.absent_unrealized_money":
     "no se ha registrado ningún valor en dinero",
   "p.value.roi_amounts": "{realized} de valor frente a {spent} de coste real",
@@ -10699,4 +10697,12 @@ export const PAGES_ES: Record<PageKey, string> = {
     "{n} plan tiene más tareas de las que se leyeron, así que estas cifras dejan algunas fuera.",
   "p.readings.rollup_board_cut_other":
     "{n} planes tienen más tareas de las que se leyeron, así que estas cifras dejan algunas fuera.",
+  "p.plans.pid.what_if.labour_unknown":
+    "Coste de mano de obra previsto: no se conoce, pues no se pudo valorar parte del trabajo o todo él.",
+  "p.plans.pid.what_if.unrated_work":
+    "▲ Trabajo sin tarifa con la que valorarlo, por lo que no tiene coste: {before} antes, {after} después.",
+  "p.plans.pid.what_if.left_out_differs":
+    "▲ El trabajo no incluido no es el mismo antes y después, por lo que este cambio no compara cosas equivalentes.",
+  "p.moves.requester_partial":
+    "▲ No se pudo valorar parte del trabajo que hay detrás.",
 };

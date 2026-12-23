@@ -4021,8 +4021,11 @@ was cut, with the kind's name. A list exactly as long as the cut gets the note t
 
 The service says when an answer is not the whole, and the page that shows it says so. An absent figure is shown with its reason, never as zero.
 
-- **Costs of a plan:** assigned work with no working day to price it on is named with its hours and the reason. The what-if says how much of it there is
-  before and after the edits, and so does a deployment move, whose cost is "not known" when nothing could be priced, not "no change".
+- **Costs of a plan:** assigned work with no working day to price it on is named with its hours and the reason. The what-if, the
+  forecast of a change request and a deployment move say how much work has no rate or no day, before and after, and when the two sides leave out different amounts, as
+  the change then does not compare like with like. When work was left out and the service gives no amount but zero, the cost is "not known", never "£0.00" or "no change"
+  (`labourUnknown`, `leftOutTexts` in `src/lib/whatif-view.ts`). What one person's moves cost together says so too. **Not done:** a move's amounts hold the change
+  only, so a priced part that did not change is also called not known.
 - **Return on investment** (`/plans/{pid}/benefits`): with its currency come the value and the actual cost behind it, and how many value points are not
   money. Without one, the reason: the money is in more than one currency, or no value is recorded in money.
 - **Tasks** (`src/lib/list-stops.ts`, `boardCut`): the flow page, the delivery forecast and the flow across contained plans say when not every task was read,

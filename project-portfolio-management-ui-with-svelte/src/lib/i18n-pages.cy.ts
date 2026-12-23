@@ -1639,8 +1639,6 @@ export const PAGES_CY: Record<PageKey, string> = {
   "p.plans.pid.what_if.none_yet": "Dim eto.",
   "p.plans.pid.what_if.now_takes_of_the_day":
     "Mae “{name}” bellach yn cymryd {units_percent}% o'r diwrnod am {hoursText} o waith (wedi'i gyfrifo o'i rheol amserlennu).",
-  "p.plans.pid.what_if.of_work_has_no_rate":
-    "▲ Nid oes cyfradd ar gyfer {hoursText} o waith, felly nid yw wedi'i gostio.",
   "p.plans.pid.what_if.plan": "← Cynllun",
   "p.plans.pid.what_if.planned_labour_cost":
     "Cost llafur cynlluniedig: {deltaText} ({deltaText2} → {deltaText3}).",
@@ -10551,7 +10549,8 @@ export const PAGES_CY: Record<PageKey, string> = {
     "effeithlonrwydd amserlen a chost (SPI a CPI) yn wyrdd o {green}, yn goch islaw {red}; effeithlonrwydd cost sydd ei angen o hyd (TCPI) yn wyrdd hyd at {needGreen}, yn goch uwchlaw {needRed}",
   "p.plans.pid.what_if.unplaced_work":
     "▲ Gwaith wedi'i aseinio heb ddiwrnod gwaith i'w brisio arno, felly heb gost: {before} cynt, {after} wedyn.",
-  "p.moves.cost_unknown": "ddim yn hysbys, gan na ellid prisio unrhyw waith",
+  "p.moves.cost_unknown":
+    "ddim yn hysbys, gan na ellid prisio rhywfaint o'r gwaith neu'r cyfan ohono",
   "p.value.absent_unrealized_money": "ni chofnodwyd unrhyw werth mewn arian",
   "p.value.roi_amounts":
     "{realized} o werth yn erbyn {spent} o gost wirioneddol",
@@ -10584,4 +10583,12 @@ export const PAGES_CY: Record<PageKey, string> = {
     "Mae gan {n} cynllun fwy o dasgau nag a ddarllenwyd, felly mae'r ffigurau hyn yn gadael rhai allan.",
   "p.readings.rollup_board_cut_other":
     "Mae gan {n} cynllun fwy o dasgau nag a ddarllenwyd, felly mae'r ffigurau hyn yn gadael rhai allan.",
+  "p.plans.pid.what_if.labour_unknown":
+    "Cost llafur cynlluniedig: ddim yn hysbys, gan na ellid prisio rhywfaint o'r gwaith neu'r cyfan ohono.",
+  "p.plans.pid.what_if.unrated_work":
+    "▲ Gwaith heb gyfradd i'w brisio, felly heb gost: {before} cynt, {after} wedyn.",
+  "p.plans.pid.what_if.left_out_differs":
+    "▲ Nid yw'r gwaith a adawyd allan yr un fath cynt ac wedyn, felly nid yw'r newid hwn yn cymharu tebyg â'i debyg.",
+  "p.moves.requester_partial":
+    "▲ Ni ellid prisio rhywfaint o'r gwaith y tu ôl i hyn.",
 };

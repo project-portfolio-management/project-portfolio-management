@@ -34,7 +34,8 @@
     describeEdit,
     finishText,
     isStale,
-    unplacedText,
+    labourUnknown,
+    leftOutTexts,
     type EditForm,
     type EditKind,
   } from "#lib/whatif-view.js";
@@ -255,14 +256,12 @@
       <p class="small">{t("p.plans.pid.what_if.now_takes_of_the_day", { name: name(r.task_pid), units_percent: r.units_percent, hoursText: hoursText(r.work_minutes) })}</p>
     {/each}
     {#if preview.cost_impact.available}
-      {#each preview.cost_impact.labour as c, i (i)}
+      {#if labourUnknown(preview.cost_impact)}
+        <p>{t("p.plans.pid.what_if.labour_unknown")}</p>
+      {:else}{#each preview.cost_impact.labour as c, i (i)}
         <p>{t("p.plans.pid.what_if.planned_labour_cost", { deltaText: deltaText(c.delta_minor, c.currency), deltaText2: deltaText(c.before_minor, c.currency), deltaText3: deltaText(c.after_minor, c.currency) })}</p>
-      {/each}
-      {#if preview.cost_impact.unrated_minutes_after}
-        <p class="small">{t("p.plans.pid.what_if.of_work_has_no_rate", { hoursText: hoursText(preview.cost_impact.unrated_minutes_after) })}</p>
-      {/if}
-      {@const unplaced = unplacedText(preview.cost_impact)}
-      {#if unplaced}<p class="small">{unplaced}</p>{/if}
+      {/each}{/if}
+      {#each leftOutTexts(preview.cost_impact) as left (left)}<p class="small">{left}</p>{/each}
     {:else}
       <p class="small muted">{costReasonText(preview.cost_impact)}</p>
     {/if}

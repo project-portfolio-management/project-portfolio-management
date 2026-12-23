@@ -1646,8 +1646,6 @@ export const PAGES_FR: Record<PageKey, string> = {
   "p.plans.pid.what_if.none_yet": "Aucune pour l'instant.",
   "p.plans.pid.what_if.now_takes_of_the_day":
     "« {name} » occupe désormais {units_percent} % de la journée pour {hoursText} de travail (calculé selon sa règle de planification).",
-  "p.plans.pid.what_if.of_work_has_no_rate":
-    "▲ {hoursText} de travail n'ont pas de taux et ne sont donc pas chiffrées.",
   "p.plans.pid.what_if.plan": "← Plan",
   "p.plans.pid.what_if.planned_labour_cost":
     "Coût de main-d'œuvre prévu : {deltaText} ({deltaText2} → {deltaText3}).",
@@ -10740,7 +10738,8 @@ export const PAGES_FR: Record<PageKey, string> = {
     "efficacité des délais et des coûts (SPI et CPI) verte à partir de {green}, rouge sous {red} ; efficacité des coûts encore nécessaire (TCPI) verte jusqu’à {needGreen}, rouge au-delà de {needRed}",
   "p.plans.pid.what_if.unplaced_work":
     "▲ Travail attribué sans jour ouvré où le chiffrer, donc non chiffré : {before} avant, {after} après.",
-  "p.moves.cost_unknown": "inconnu, car aucun travail n'a pu être chiffré",
+  "p.moves.cost_unknown":
+    "inconnu, car tout ou partie du travail n'a pas pu être chiffré",
   "p.value.absent_unrealized_money":
     "aucune valeur en argent n'a été enregistrée",
   "p.value.roi_amounts": "{realized} de valeur pour {spent} de coût réel",
@@ -10772,4 +10771,12 @@ export const PAGES_FR: Record<PageKey, string> = {
     "{n} plan a plus de tâches qu'il n'en a été lu ; ces chiffres en laissent donc de côté.",
   "p.readings.rollup_board_cut_other":
     "{n} plans ont plus de tâches qu'il n'en a été lu ; ces chiffres en laissent donc de côté.",
+  "p.plans.pid.what_if.labour_unknown":
+    "Coût de main-d'œuvre prévu : inconnu, car tout ou partie du travail n'a pas pu être chiffré.",
+  "p.plans.pid.what_if.unrated_work":
+    "▲ Travail sans taux pour le chiffrer, donc non chiffré : {before} avant, {after} après.",
+  "p.plans.pid.what_if.left_out_differs":
+    "▲ Le travail non pris en compte n'est pas le même avant et après ; cet écart ne compare donc pas des choses équivalentes.",
+  "p.moves.requester_partial":
+    "▲ Une partie du travail concerné n'a pas pu être chiffrée.",
 };

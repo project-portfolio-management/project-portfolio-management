@@ -13,6 +13,7 @@ import type {
   Issue,
 } from "./api/ppm-types.js";
 import { currencyCode, currentLocale, minorToInput, toMinor } from "./money.js";
+import { labourUnknown, leftOutTexts } from "./whatif-view.js";
 
 export const CR_KINDS = [
   "scope",
@@ -336,7 +337,14 @@ export interface ForecastView {
   moved: MovedTask[];
   /** The planned labour cost's change per currency, or why it is not shown. */
   labour:
-    | { shown: true; deltas: Array<{ currency: string; deltaMinor: number }> }
+    | {
+        shown: true;
+        deltas: Array<{ currency: string; deltaMinor: number }>;
+        /** Work was left out and no amount but zero is given (AU-170). */
+        unknown: boolean;
+        /** What the amounts leave out, a sentence each. */
+        leftOut: string[];
+      }
     | { shown: false; why: "no_finance_access" | "no_costed_work" | "other" };
 }
 
@@ -359,6 +367,8 @@ export function forecastView(p: ChangeRequestPreview): ForecastView {
           currency: l.currency,
           deltaMinor: l.delta_minor,
         })),
+        unknown: labourUnknown(c),
+        leftOut: leftOutTexts(c),
       }
     : {
         shown: false,

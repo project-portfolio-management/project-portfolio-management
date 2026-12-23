@@ -1644,8 +1644,6 @@ export const PAGES_RU: Record<PageKey, string> &
   "p.plans.pid.what_if.none_yet": "Пока нет.",
   "p.plans.pid.what_if.now_takes_of_the_day":
     "«{name}» теперь занимает {units_percent}% дня на {hoursText} работы (рассчитано по её правилу планирования).",
-  "p.plans.pid.what_if.of_work_has_no_rate":
-    "▲ Для {hoursText} работы не задана ставка, поэтому стоимость не рассчитана.",
   "p.plans.pid.what_if.plan": "← План",
   "p.plans.pid.what_if.planned_labour_cost":
     "Плановая стоимость труда: {deltaText} ({deltaText2} → {deltaText3}).",
@@ -10751,7 +10749,8 @@ export const PAGES_RU: Record<PageKey, string> &
     "эффективность по срокам и затратам (SPI и CPI): зелёный от {green}, красный ниже {red}; ещё необходимая эффективность затрат (TCPI): зелёный до {needGreen}, красный выше {needRed}",
   "p.plans.pid.what_if.unplaced_work":
     "▲ Назначенная работа без рабочего дня, по которому её можно оценить, поэтому без затрат: было {before}, стало {after}.",
-  "p.moves.cost_unknown": "неизвестны: ни одну работу не удалось оценить",
+  "p.moves.cost_unknown":
+    "неизвестны: часть работы или всю её не удалось оценить",
   "p.value.absent_unrealized_money": "ценность в деньгах не записана",
   "p.value.roi_amounts": "ценность {realized} при фактических затратах {spent}",
   "p.value.roi_spent": "фактические затраты: {spent}",
@@ -10786,4 +10785,12 @@ export const PAGES_RU: Record<PageKey, string> &
     "Точек ценности не в деньгах: {n}; в рентабельность они не входят.",
   "p.readings.rollup_board_cut_few":
     "Планов, где задач больше, чем прочитано: {n}; в этих цифрах учтены не все.",
+  "p.plans.pid.what_if.labour_unknown":
+    "Плановая стоимость труда: неизвестна, так как часть работы или всю её не удалось оценить.",
+  "p.plans.pid.what_if.unrated_work":
+    "▲ Работа без ставки, по которой её можно оценить, поэтому без затрат: было {before}, стало {after}.",
+  "p.plans.pid.what_if.left_out_differs":
+    "▲ Неучтённая работа до и после не одинакова, поэтому это изменение не сравнивает подобное с подобным.",
+  "p.moves.requester_partial":
+    "▲ Часть работы, стоящей за этой суммой, не удалось оценить.",
 };

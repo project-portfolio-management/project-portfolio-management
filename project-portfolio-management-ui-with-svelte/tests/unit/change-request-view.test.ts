@@ -414,6 +414,33 @@ describe("forecastView", () => {
     expect(shown.labour).toEqual({
       shown: true,
       deltas: [{ currency: "GBP", deltaMinor: 150 }],
+      unknown: false,
+      leftOut: [],
+    });
+    // AU-170: a zero beside work nobody could price is not a figure.
+    expect(
+      forecastView(
+        preview({
+          cost_impact: {
+            available: true,
+            labour: [
+              {
+                currency: "GBP",
+                before_minor: 0,
+                after_minor: 0,
+                delta_minor: 0,
+              },
+            ],
+            unrated_minutes_before: 480,
+            unrated_minutes_after: 480,
+          },
+        }),
+      ).labour,
+    ).toMatchObject({
+      unknown: true,
+      leftOut: [
+        "▲ Work with no rate to price it, so it is not costed: 8 h before, 8 h after.",
+      ],
     });
     expect(
       forecastView(

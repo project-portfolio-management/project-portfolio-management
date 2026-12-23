@@ -1631,8 +1631,6 @@ export const PAGES_ID: Record<PageKey, string> = {
   "p.plans.pid.what_if.none_yet": "Belum ada.",
   "p.plans.pid.what_if.now_takes_of_the_day":
     "“{name}” kini memakai {units_percent}% dari hari untuk {hoursText} pekerjaan (dihitung dari aturan penjadwalannya).",
-  "p.plans.pid.what_if.of_work_has_no_rate":
-    "▲ {hoursText} pekerjaan tidak punya tarif, sehingga tidak dihitung biayanya.",
   "p.plans.pid.what_if.plan": "← Rencana",
   "p.plans.pid.what_if.planned_labour_cost":
     "Biaya tenaga kerja terencana: {deltaText} ({deltaText2} → {deltaText3}).",
@@ -10575,7 +10573,7 @@ export const PAGES_ID: Record<PageKey, string> = {
   "p.plans.pid.what_if.unplaced_work":
     "▲ Pekerjaan yang ditugaskan tanpa hari kerja untuk menghitung harganya, jadi tidak dibiayai: {before} sebelumnya, {after} sesudahnya.",
   "p.moves.cost_unknown":
-    "tidak diketahui, karena tidak ada pekerjaan yang dapat dihitung harganya",
+    "tidak diketahui, karena sebagian atau seluruh pekerjaan tidak dapat dihitung harganya",
   "p.value.absent_unrealized_money":
     "belum ada nilai dalam bentuk uang yang dicatat",
   "p.value.roi_amounts": "nilai {realized} terhadap biaya aktual {spent}",
@@ -10608,4 +10606,12 @@ export const PAGES_ID: Record<PageKey, string> = {
     "{n} rencana memiliki lebih banyak tugas daripada yang dibaca, jadi angka ini tidak mencakup semuanya.",
   "p.readings.rollup_board_cut_other":
     "{n} rencana memiliki lebih banyak tugas daripada yang dibaca, jadi angka ini tidak mencakup semuanya.",
+  "p.plans.pid.what_if.labour_unknown":
+    "Biaya tenaga kerja terencana: tidak diketahui, karena sebagian atau seluruh pekerjaan tidak dapat dihitung harganya.",
+  "p.plans.pid.what_if.unrated_work":
+    "▲ Pekerjaan tanpa tarif untuk menghitung harganya, jadi tidak dibiayai: {before} sebelumnya, {after} sesudahnya.",
+  "p.plans.pid.what_if.left_out_differs":
+    "▲ Pekerjaan yang tidak dihitung tidak sama sebelum dan sesudahnya, jadi perubahan ini tidak membandingkan hal yang setara.",
+  "p.moves.requester_partial":
+    "▲ Sebagian pekerjaan di baliknya tidak dapat dihitung harganya.",
 };

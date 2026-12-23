@@ -1595,8 +1595,6 @@ export const PAGES_BN: Record<PageKey, string> = {
   "p.plans.pid.what_if.none_yet": "এখনো কিছু নেই।",
   "p.plans.pid.what_if.now_takes_of_the_day":
     "“{name}” এখন {hoursText} কাজের জন্য দিনের {units_percent}% নেয় (এর সময়সূচি-নিয়ম থেকে হিসাব করা)।",
-  "p.plans.pid.what_if.of_work_has_no_rate":
-    "▲ {hoursText} কাজের কোনো হার নেই, তাই ব্যয় ধরা হয়নি।",
   "p.plans.pid.what_if.plan": "← পরিকল্পনা",
   "p.plans.pid.what_if.planned_labour_cost":
     "পরিকল্পিত শ্রম-ব্যয়: {deltaText} ({deltaText2} → {deltaText3})।",
@@ -10156,7 +10154,7 @@ export const PAGES_BN: Record<PageKey, string> = {
     "সময়সূচি ও ব্যয়ের দক্ষতা (SPI ও CPI) {green} থেকে সবুজ, {red}-এর নিচে লাল; এখনও প্রয়োজনীয় ব্যয় দক্ষতা (TCPI) {needGreen} পর্যন্ত সবুজ, {needRed}-এর উপরে লাল",
   "p.plans.pid.what_if.unplaced_work":
     "▲ বরাদ্দ কাজ, যার মূল্য ধরার মতো কোনো কর্মদিবস নেই, তাই খরচ ধরা হয়নি: আগে {before}, পরে {after}।",
-  "p.moves.cost_unknown": "জানা নেই, কারণ কোনো কাজের মূল্য ধরা যায়নি",
+  "p.moves.cost_unknown": "জানা নেই, কারণ কিছু বা সব কাজের মূল্য ধরা যায়নি",
   "p.value.absent_unrealized_money": "অর্থে কোনো মূল্য নথিভুক্ত হয়নি",
   "p.value.roi_amounts": "{spent} প্রকৃত ব্যয়ের বিপরীতে {realized} মূল্য",
   "p.value.roi_spent": "প্রকৃত ব্যয়: {spent}",
@@ -10185,4 +10183,11 @@ export const PAGES_BN: Record<PageKey, string> = {
     "{n}টি পরিকল্পনায় যতটা পড়া হয়েছে তার চেয়ে বেশি কাজ আছে, তাই এই সংখ্যাগুলিতে কিছু বাদ আছে।",
   "p.readings.rollup_board_cut_other":
     "{n}টি পরিকল্পনায় যতটা পড়া হয়েছে তার চেয়ে বেশি কাজ আছে, তাই এই সংখ্যাগুলিতে কিছু বাদ আছে।",
+  "p.plans.pid.what_if.labour_unknown":
+    "পরিকল্পিত শ্রম-ব্যয়: জানা নেই, কারণ কিছু বা সব কাজের মূল্য ধরা যায়নি।",
+  "p.plans.pid.what_if.unrated_work":
+    "▲ যে কাজের মূল্য ধরার মতো কোনো হার নেই, তাই খরচ ধরা হয়নি: আগে {before}, পরে {after}।",
+  "p.plans.pid.what_if.left_out_differs":
+    "▲ বাদ পড়া কাজ আগে ও পরে এক নয়, তাই এই পরিবর্তন সমান জিনিসের তুলনা নয়।",
+  "p.moves.requester_partial": "▲ এর পেছনের কিছু কাজের মূল্য ধরা যায়নি।",
 };

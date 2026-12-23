@@ -1637,8 +1637,6 @@ export const PAGES_DE: Record<PageKey, string> = {
   "p.plans.pid.what_if.none_yet": "Noch keine.",
   "p.plans.pid.what_if.now_takes_of_the_day":
     "„{name}“ beansprucht jetzt {units_percent} % des Tages für {hoursText} Arbeit (aus ihrer Planungsregel berechnet).",
-  "p.plans.pid.what_if.of_work_has_no_rate":
-    "▲ {hoursText} Arbeit haben keinen Satz und werden daher nicht bewertet.",
   "p.plans.pid.what_if.plan": "← Plan",
   "p.plans.pid.what_if.planned_labour_cost":
     "Geplante Personalkosten: {deltaText} ({deltaText2} → {deltaText3}).",
@@ -10788,7 +10786,7 @@ export const PAGES_DE: Record<PageKey, string> = {
   "p.plans.pid.what_if.unplaced_work":
     "▲ Zugewiesene Arbeit ohne Arbeitstag, an dem sie bewertet werden kann, daher ohne Kosten: vorher {before}, nachher {after}.",
   "p.moves.cost_unknown":
-    "nicht bekannt, da keine Arbeit bewertet werden konnte",
+    "nicht bekannt, da die Arbeit ganz oder teilweise nicht bewertet werden konnte",
   "p.value.absent_unrealized_money": "es ist kein Wert in Geld erfasst",
   "p.value.roi_amounts": "{realized} an Wert gegenüber {spent} an Ist-Kosten",
   "p.value.roi_spent": "Ist-Kosten: {spent}",
@@ -10819,4 +10817,12 @@ export const PAGES_DE: Record<PageKey, string> = {
     "{n} Vorhaben hat mehr Aufgaben, als gelesen wurden; diese Zahlen lassen also einige aus.",
   "p.readings.rollup_board_cut_other":
     "{n} Vorhaben haben mehr Aufgaben, als gelesen wurden; diese Zahlen lassen also einige aus.",
+  "p.plans.pid.what_if.labour_unknown":
+    "Geplante Personalkosten: nicht bekannt, da die Arbeit ganz oder teilweise nicht bewertet werden konnte.",
+  "p.plans.pid.what_if.unrated_work":
+    "▲ Arbeit ohne Satz, mit dem sie bewertet werden kann, daher ohne Kosten: vorher {before}, nachher {after}.",
+  "p.plans.pid.what_if.left_out_differs":
+    "▲ Die ausgelassene Arbeit ist vorher und nachher nicht gleich groß, daher vergleicht diese Änderung nicht Gleiches mit Gleichem.",
+  "p.moves.requester_partial":
+    "▲ Ein Teil der Arbeit dahinter konnte nicht bewertet werden.",
 };

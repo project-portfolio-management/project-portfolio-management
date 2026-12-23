@@ -1580,8 +1580,6 @@ export const PAGES_HI: Record<PageKey, string> = {
   "p.plans.pid.what_if.none_yet": "अभी कोई नहीं।",
   "p.plans.pid.what_if.now_takes_of_the_day":
     "“{name}” अब {hoursText} काम के लिए दिन का {units_percent}% लेता है (इसके शेड्यूलिंग नियम से निकाला गया)।",
-  "p.plans.pid.what_if.of_work_has_no_rate":
-    "▲ {hoursText} काम की कोई दर नहीं है, इसलिए इसकी लागत नहीं निकाली गई।",
   "p.plans.pid.what_if.plan": "← योजना",
   "p.plans.pid.what_if.planned_labour_cost":
     "नियोजित श्रम लागत: {deltaText} ({deltaText2} → {deltaText3})।",
@@ -10034,7 +10032,7 @@ export const PAGES_HI: Record<PageKey, string> = {
     "समय-सारणी और लागत की दक्षता (SPI और CPI) {green} से हरी, {red} से नीचे लाल; अभी भी ज़रूरी लागत दक्षता (TCPI) {needGreen} तक हरी, {needRed} से ऊपर लाल",
   "p.plans.pid.what_if.unplaced_work":
     "▲ सौंपा गया काम जिसकी कीमत लगाने के लिए कोई कार्यदिवस नहीं है, इसलिए उसकी लागत नहीं गिनी गई: पहले {before}, बाद में {after}।",
-  "p.moves.cost_unknown": "ज्ञात नहीं, क्योंकि किसी काम की कीमत नहीं लग सकी",
+  "p.moves.cost_unknown": "ज्ञात नहीं, क्योंकि कुछ या पूरे काम की कीमत नहीं लग सकी",
   "p.value.absent_unrealized_money": "पैसे में कोई मूल्य दर्ज नहीं किया गया है",
   "p.value.roi_amounts": "{spent} की वास्तविक लागत पर {realized} का मूल्य",
   "p.value.roi_spent": "वास्तविक लागत: {spent}",
@@ -10064,4 +10062,11 @@ export const PAGES_HI: Record<PageKey, string> = {
     "{n} योजना में पढ़े गए से अधिक कार्य हैं, इसलिए इन आँकड़ों में कुछ छूटे हैं।",
   "p.readings.rollup_board_cut_other":
     "{n} योजनाओं में पढ़े गए से अधिक कार्य हैं, इसलिए इन आँकड़ों में कुछ छूटे हैं।",
+  "p.plans.pid.what_if.labour_unknown":
+    "नियोजित श्रम लागत: ज्ञात नहीं, क्योंकि कुछ या पूरे काम की कीमत नहीं लग सकी।",
+  "p.plans.pid.what_if.unrated_work":
+    "▲ काम जिसकी कीमत लगाने के लिए कोई दर नहीं है, इसलिए उसकी लागत नहीं गिनी गई: पहले {before}, बाद में {after}।",
+  "p.plans.pid.what_if.left_out_differs":
+    "▲ छोड़ा गया काम पहले और बाद में एक जैसा नहीं है, इसलिए यह बदलाव समान चीज़ों की तुलना नहीं है।",
+  "p.moves.requester_partial": "▲ इसके पीछे के कुछ काम की कीमत नहीं लग सकी।",
 };

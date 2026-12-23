@@ -196,6 +196,42 @@ test("work that cannot be placed on a day is said with the cost, before and afte
   await expect(page.getByTestId("preview")).toContainText(
     "Assigned work with no working day to price it on, so it is not costed: 0 h before, 8 h after.",
   );
+  await expect(page.getByTestId("preview")).toContainText(
+    "Planned labour cost: not known, as some or all of the work could not be priced.",
+  );
+});
+
+test("a cost of nothing beside work with no rate is not known (AU-170)", async ({
+  page,
+}) => {
+  await stub(page, (r) => r.fulfill({ json: {} }));
+  await page.route(`**/api/plans/${PID}/sandbox/preview`, (r) =>
+    r.fulfill({
+      json: {
+        ...PREVIEW,
+        cost_impact: {
+          available: true,
+          labour: [
+            {
+              currency: "GBP",
+              before_minor: 0,
+              after_minor: 0,
+              delta_minor: 0,
+            },
+          ],
+          unrated_minutes_before: 480,
+          unrated_minutes_after: 480,
+        },
+      },
+    }),
+  );
+  await page.goto(`/en-001/plans/${PID}/what-if`);
+  await stageDuration(page);
+  await page.getByRole("button", { name: "Preview", exact: true }).click();
+  const preview = page.getByTestId("preview");
+  await expect(preview).toContainText("Planned labour cost: not known");
+  await expect(preview).toContainText("8 h before, 8 h after");
+  await expect(preview).not.toContainText("£0.00");
 });
 
 test("a changed staged list drops the preview, so you never commit what you did not see", async ({

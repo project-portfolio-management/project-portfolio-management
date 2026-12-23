@@ -3,8 +3,7 @@
   other tasks and, for a reader with finance access, its labour cost, and the approver's decision. Nothing moves until it is approved.
 -->
 <script lang="ts">
-  import { unplacedText } from "#lib/whatif-view.js";
-  import { hoursText } from "#lib/work-view.js";
+  import { labourUnknown, leftOutTexts } from "#lib/whatif-view.js";
   import ListStops from "#lib/components/ListStops.svelte";
   import { tasksStopAt } from "#lib/list-stops.js";
   import { rowOf } from "#lib/row-of.js";
@@ -74,13 +73,17 @@
   const knockOn = (m: DeploymentMove) => {
     const n = m.knock_on.length;
     if (data?.cost_available === false) return t("p.moves.knock_only", { n });
-    const { labour, unrated_minutes_after: unrated = 0 } = m.knock_on_cost;
-    const left = [
-      unrated > 0 && t("p.plans.pid.what_if.of_work_has_no_rate", { hoursText: hoursText(unrated) }),
-      unplacedText(m.knock_on_cost),
-    ].filter(Boolean);
-    const said = left.length > 0 && !labour?.length ? t("p.moves.cost_unknown") : cost(labour);
-    return [t("p.moves.knock", { n, cost: said }), ...left].join(" ");
+    const said = labourUnknown(m.knock_on_cost) ? t("p.moves.cost_unknown") : cost(m.knock_on_cost.labour);
+    return [t("p.moves.knock", { n, cost: said }), ...leftOutTexts(m.knock_on_cost)].join(" ");
+  };
+  /** What one person's requests cost together. The service adds only what could be priced, so the moves say whether that is all. */
+  const requesterRow = (r: DeploymentMoves["cost_by_requester"][number]) => {
+    const partial = (data?.moves ?? []).some((m) => (m.requested_by ?? "") === r.requested_by && leftOutTexts(m.knock_on_cost).length > 0);
+    const row = (said: string) => t("p.moves.requester_row", { who: r.requested_by, n: r.requests, cost: said });
+    if (!partial) return row(cost(r.knock_on_labour));
+    return r.knock_on_labour.every((l) => !l.delta_minor)
+      ? row(t("p.moves.cost_unknown"))
+      : `${row(cost(r.knock_on_labour))} ${t("p.moves.requester_partial")}`;
   };
   const title = (taskPid: string) => tasks.find((x) => x.pid === taskPid)?.title ?? taskPid;
   const columns: DataGridColumn[] = $derived([
@@ -142,7 +145,7 @@
       <h2>{t("p.moves.by_requester_h2")}</h2>
       <ul>
         {#each data.cost_by_requester as r (r.requested_by)}
-          <li>{t("p.moves.requester_row", { who: r.requested_by, n: r.requests, cost: cost(r.knock_on_labour) })}</li>
+          <li>{requesterRow(r)}</li>
         {/each}
       </ul>
     {/if}

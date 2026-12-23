@@ -189,18 +189,19 @@ async fn hold_record(tx: &mut crate::db::Tx, pid: Uuid) -> Result<Option<i32>> {
     .await?)
 }
 
-/// The plan's link for one family, if any. A plan has at most one link per
-/// family.
-async fn link_of(
-    db: &mut impl crate::db::Session,
+/// The plan's link for one family, if any (a plan has at most one), under the lock that every change of the plan's links takes until its transaction
+/// ends (AU-174). Taken before the lock on a record.
+async fn hold_link(
+    tx: &mut crate::db::Tx,
     plan: Uuid,
     family: Family,
 ) -> Result<Option<plan_frameworks::Model>> {
+    super::advisory_lock_on(tx, "plan-framework", plan).await?;
     Ok(
         sqlx::query_as("SELECT * FROM plan_frameworks WHERE plan_pid = $1 AND family = $2 LIMIT 1")
             .bind(plan)
             .bind(family.token())
-            .fetch_optional(db.ex())
+            .fetch_optional(tx.conn())
             .await?,
     )
 }
@@ -279,6 +280,7 @@ async fn create(
     .map_err(|e| name_taken(e, family))?;
     record_version(&mut tx, &row, caller.actor()).await?;
     if let Some(plan) = owner {
+        hold_link(&mut tx, plan, family).await?;
         set_link(&mut tx, plan, family, row.pid, row.version, caller.actor()).await?;
     }
     AuditModel::record_on(
@@ -510,20 +512,18 @@ async fn link(
     Json(b): Json<LinkBody>,
 ) -> Result<Response> {
     let plan = find_item(&ctx, &pid).await?;
-    match b.framework_pid {
-        Some(target) => {
-            let record =
-                find_visible(&ctx, &caller, family, &target)
-                    .await
-                    .map_err(|e| match e {
-                        Error::NotFound => unprocessable(&format!(
-                            "framework_pid must name a {} you can read",
-                            family.noun()
-                        )),
-                        other => other,
-                    })?;
-            let version = b.version.unwrap_or(record.version);
-            if version != record.version
+    if let Some(target) = b.framework_pid {
+        let record = find_visible(&ctx, &caller, family, &target)
+            .await
+            .map_err(|e| match e {
+                Error::NotFound => unprocessable(&format!(
+                    "framework_pid must name a {} you can read",
+                    family.noun()
+                )),
+                other => other,
+            })?;
+        let version = b.version.unwrap_or(record.version);
+        if version != record.version
                 && sqlx::query(
                     "SELECT 1 FROM framework_versions WHERE framework_pid = $1 AND version = $2 LIMIT 1",
                 )
@@ -538,23 +538,23 @@ async fn link(
                     record.version
                 )));
             }
-            let before = link_of(&mut crate::db::pool(&ctx), plan.pid, family)
-                .await?
-                .map(|l| (l.framework_pid, l.version));
-            let mut tx = crate::db::begin(&ctx).await?;
-            hold_record(&mut tx, record.pid).await?.ok_or_else(|| {
-                unprocessable("framework_pid names a record that was just deleted")
-            })?;
-            set_link(
-                &mut tx,
-                plan.pid,
-                family,
-                record.pid,
-                version,
-                caller.actor(),
-            )
-            .await?;
-            AuditModel::record_on(
+        let mut tx = crate::db::begin(&ctx).await?;
+        let before = hold_link(&mut tx, plan.pid, family)
+            .await?
+            .map(|l| (l.framework_pid, l.version));
+        hold_record(&mut tx, record.pid)
+            .await?
+            .ok_or_else(|| unprocessable("framework_pid names a record that was just deleted"))?;
+        set_link(
+            &mut tx,
+            plan.pid,
+            family,
+            record.pid,
+            version,
+            caller.actor(),
+        )
+        .await?;
+        AuditModel::record_on(
                 tx.conn(),
                 plan.pid,
                 "framework_linked",
@@ -564,26 +564,24 @@ async fn link(
             )
             .await
             .map_err(super::audit_failed)?;
+        tx.commit().await?;
+    } else {
+        let mut tx = crate::db::begin(&ctx).await?;
+        if let Some(existing) = hold_link(&mut tx, plan.pid, family).await? {
+            sqlx::query("DELETE FROM plan_frameworks WHERE id = $1")
+                .bind(existing.id)
+                .execute(tx.conn())
+                .await?;
+            AuditModel::record_on(
+                tx.conn(),
+                plan.pid,
+                "framework_unlinked",
+                caller.actor(),
+                Some(serde_json::json!({ "family": family.token() })),
+            )
+            .await
+            .map_err(super::audit_failed)?;
             tx.commit().await?;
-        }
-        None => {
-            if let Some(existing) = link_of(&mut crate::db::pool(&ctx), plan.pid, family).await? {
-                let mut tx = crate::db::begin(&ctx).await?;
-                sqlx::query("DELETE FROM plan_frameworks WHERE id = $1")
-                    .bind(existing.id)
-                    .execute(tx.conn())
-                    .await?;
-                AuditModel::record_on(
-                    tx.conn(),
-                    plan.pid,
-                    "framework_unlinked",
-                    caller.actor(),
-                    Some(serde_json::json!({ "family": family.token() })),
-                )
-                .await
-                .map_err(super::audit_failed)?;
-                tx.commit().await?;
-            }
         }
     }
     effective(&ctx, &caller, family, plan.pid).await

@@ -2068,7 +2068,8 @@ and its English `detail`; each fact a screen must show is a field, not only Engl
   - An import of tasks (MS Project, Jira, Asana) reads the tasks it changes, and sets parents, under the lock that a change
     of a parent takes. A parent in a Jira or Asana file that would put a task under itself, through parents set in the plan,
     is left out and named in `unmapped`; the task keeps the parent it has.
-  - A framework edited twice has two new versions, and one that a plan has begun to follow is not deleted.
+  - A framework edited twice has two new versions, and one that a plan has begun to follow is not deleted. The audit row of a
+    plan that follows another names the one it followed until then.
 - **The order of locks** (AU-134, AU-174). A transaction takes the locks it needs in this order, so that no two wait for
   each other; it need not take them all. Inside it, only its own handle is used (the pool may have one connection).
   1. The advisory lock on its subject, `<scope>:<key>`. Of the scopes that lead to tasks or links a transaction takes one:

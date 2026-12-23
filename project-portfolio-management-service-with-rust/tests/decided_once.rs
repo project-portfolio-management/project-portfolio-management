@@ -924,3 +924,39 @@ async fn a_tolerance_has_one_live_escalation_however_it_is_raised() {
     })
     .await;
 }
+
+/// AU-174: the audit row of a plan that follows another framework names the one it followed until then.
+#[tokio::test]
+#[ignore = "requires PostgreSQL (DB_URL); run with `cargo test --test main decided_once:: -- --ignored`"]
+async fn the_audit_row_names_the_framework_that_was_followed_until_then() {
+    axa_test::own_process!();
+    // SAFETY: `own_process!` runs this test alone in its process; nothing has read this variable yet.
+    unsafe { std::env::set_var("DB_MAX_CONNECTIONS", "8") };
+    request::<App, _, _>(|request, ctx| async move {
+        let plan = made(&request, "/api/plans", json!({ "kind": "Project", "name": "Follows" })).await;
+        let mut frameworks: Vec<String> = Vec::new();
+        for name in ["First", "Second"] {
+            let body = json!({ "name": name, "decision_model": "steering_committee" });
+            frameworks.push(made(&request, "/api/governance-frameworks", body).await);
+        }
+        let url = format!("PUT /api/plans/{plan}/governance-framework");
+        let lock = "SELECT pg_advisory_xact_lock(hashtext('plan-framework:' || $1))";
+        let follow = "INSERT INTO plan_frameworks (pid, plan_pid, family, framework_pid, version)
+                      VALUES (gen_random_uuid(), $1::uuid, 'governance', $2::uuid, 1)";
+        let named = "SELECT COUNT(*) FROM audit_logs WHERE action LIKE 'framework_%linked'
+                     AND snapshot->'before'->>'framework_pid' = $1";
+        let unlinked = "SELECT COUNT(*) FROM audit_logs WHERE action = 'framework_unlinked' AND entity_pid = $1::uuid";
+        let cases: Vec<Case> = vec![
+            (vec![(lock, vec![&plan]), (follow, vec![&plan, &frameworks[0]])],
+             url.clone(), json!({ "framework_pid": frameworks[1] }), 200, named, &frameworks[0], 1),
+            // The plan stopped following one meanwhile: there is nothing left to undo.
+            (vec![(lock, vec![&plan]), ("DELETE FROM plan_frameworks WHERE plan_pid = $1::uuid", vec![&plan])],
+             url.clone(), json!({ "framework_pid": null }), 200, unlinked, &plan, 0),
+            (vec![(lock, vec![&plan]), (follow, vec![&plan, &frameworks[1]])],
+             url, json!({ "framework_pid": null }), 200, unlinked, &plan, 1),
+        ];
+        let wrong = overtake(&request, &ctx, cases).await;
+        assert!(wrong.is_empty(), "{wrong:#?}");
+    })
+    .await;
+}

@@ -9,6 +9,12 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Fixed — the audit row of a plan that follows another framework (AU-174, continued) (2026-12-23)
+
+- When two requests changed which framework a plan follows at the same moment, the second audit row could name the wrong one as the one before, and two removals wrote two rows. Both changes are now made one
+  at a time.
+- Not done: rows that were written before are not corrected.
+
 ### Changed — a tolerance has one live escalation, also when it is raised by hand (AU-174, continued) (2026-12-23)
 
 - `POST /api/plans/{pid}/escalations` for a tolerance (`reason_kind: tolerance`) now answers `409` when the plan has an open or acknowledged escalation of the same `tolerance_dimension`. Before, one raised by

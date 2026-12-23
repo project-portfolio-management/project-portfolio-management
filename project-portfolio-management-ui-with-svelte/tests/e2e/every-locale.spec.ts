@@ -78,6 +78,7 @@ const SAME: Partial<Record<string, ReadonlySet<string>>> = {
     "← Plan",
     "Actor",
     "Auditor",
+    "capital",
     "Chat",
     "idea",
     "Ideas",

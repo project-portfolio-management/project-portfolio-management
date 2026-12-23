@@ -270,7 +270,7 @@ async fn edit_one_inner(
         component.apply(task.component_pid),
     );
     let new_start = edit.start.apply(task.start_date);
-    if *due != Change::Keep {
+    if new_due != task.due_date {
         super::task_relations::check_due_change(&mut tx, pid, new_due).await?;
     }
     // `fetch_one`: an update that finds no row is an error, as before SQ-1.

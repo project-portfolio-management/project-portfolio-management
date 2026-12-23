@@ -483,7 +483,7 @@ async fn a_request_that_was_overtaken_answers_as_if_it_came_later() {
              json!({ "title": "A", "due_date": "2026-10-05", "parent_task_pid": tasks[1] }), 422,
              "SELECT COUNT(*) FROM tasks WHERE plan_pid = $1::uuid AND parent_task_pid IS NOT NULL", &plan, 1),
             // A due date that a relation made meanwhile does not allow.
-            (vec![("SELECT pg_advisory_xact_lock(hashtext('schedule-links:all'))", vec![]),
+            (vec![("SELECT 1 FROM tasks WHERE pid IN ($1::uuid, $2::uuid) ORDER BY id FOR SHARE", vec![&tasks[1], &tasks[2]]),
                   ("INSERT INTO task_relations (pid, from_task_pid, to_task_pid, kind)
                     VALUES (gen_random_uuid(), $1::uuid, $2::uuid, 'precedes')", vec![&tasks[1], &tasks[2]])],
              format!("PUT {p}/tasks/{}", tasks[2]), json!({ "title": "C", "due_date": "2026-10-06" }), 422,
@@ -538,6 +538,71 @@ async fn a_request_that_was_overtaken_answers_as_if_it_came_later() {
         ];
         let wrong = overtake(&request, &ctx, cases).await;
         assert!(wrong.is_empty(), "{wrong:#?}");
+    })
+    .await;
+}
+
+/// AU-174: a `precedes` relation and the due dates of its two tasks agree, whichever of them is written last.
+#[tokio::test]
+#[ignore = "requires PostgreSQL (DB_URL); run with `cargo test --test main decided_once:: -- --ignored`"]
+async fn a_precedes_relation_and_the_due_dates_agree_whichever_comes_last() {
+    axa_test::own_process!();
+    // SAFETY: `own_process!` runs this test alone in its process; nothing has read this variable yet.
+    unsafe { std::env::set_var("DB_MAX_CONNECTIONS", "8") };
+    request::<App, _, _>(|request, ctx| async move {
+        let plan = made(&request, "/api/plans", json!({ "kind": "Project", "name": "Dated" })).await;
+        let p = format!("/api/plans/{plan}/tasks");
+        let mut t: Vec<String> = Vec::new();
+        for (title, due) in [("A", "2026-10-05"), ("B", "2026-10-09"), ("C", "2026-10-12"), ("D", "2026-10-14")] {
+            t.push(made(&request, &p, json!({ "title": title, "due_date": due })).await);
+        }
+        let due = "UPDATE tasks SET due_date = $1::date WHERE pid = $2::uuid";
+        let relate = [
+            ("SELECT 1 FROM tasks WHERE pid IN ($1::uuid, $2::uuid) ORDER BY id FOR SHARE", vec![t[2].as_str(), &t[3]]),
+            ("SELECT pg_advisory_xact_lock(hashtext('schedule-links:all'))", vec![]),
+            ("INSERT INTO task_relations (pid, from_task_pid, to_task_pid, kind)
+              VALUES (gen_random_uuid(), $1::uuid, $2::uuid, 'precedes')", vec![&t[2], &t[3]]),
+        ];
+        let to = |kind: &str, other: &str| json!({ "kind": kind, "to_task_pid": other });
+        let precedes = "SELECT COUNT(*) FROM task_relations WHERE from_task_pid = $1::uuid AND kind = 'precedes'";
+        let on = "SELECT COUNT(*) FROM tasks WHERE pid = $1::uuid AND due_date = '2026-10-14'";
+        let cases: Vec<Case> = vec![
+            // The due date first: of the task before, then of the task after.
+            (vec![(due, vec!["2026-10-20", &t[0]])], format!("POST {p}/{}/relations", t[0]), to("precedes", &t[1]), 422,
+             precedes, &t[0], 0),
+            (vec![(due, vec!["2026-10-01", &t[2]])], format!("POST {p}/{}/relations", t[1]), to("precedes", &t[2]), 422,
+             precedes, &t[1], 0),
+            // A due date that now allows it.
+            (vec![(due, vec!["2026-10-13", &t[2]])], format!("POST {p}/{}/relations", t[1]), to("precedes", &t[2]), 200,
+             precedes, &t[1], 1),
+            // The relation first, then the due date: by an edit and by a bulk edit.
+            (relate.to_vec(), format!("PUT {p}/{}", t[3]), json!({ "title": "D", "due_date": "2026-10-10" }), 422,
+             on, &t[3], 1),
+            (vec![relate[1].clone(), (due, vec!["2026-10-13", &t[2]])], "POST /api/tasks/bulk".into(),
+             json!({ "ids": [t[3]], "set": { "due_date": "2026-10-12" } }), 200, on, &t[3], 1),
+        ];
+        let wrong = overtake(&request, &ctx, cases).await;
+        assert!(wrong.is_empty(), "{wrong:#?}");
+        // Only a task that has such a relation, and a date that changes, needs the lock on the schedule's links.
+        let free = made(&request, &p, json!({ "title": "E", "due_date": "2026-10-05" })).await;
+        for (task, title, date, waits) in [(&free, "E", "2026-10-06", false), (&t[3], "D2", "2026-10-14", false),
+            (&t[3], "D2", "2026-10-15", true)] {
+            for url in [format!("{p}/{task}"), "/api/tasks/bulk".to_string()] {
+                let holder = uncommitted(&ctx, &relate[1..2].iter().map(|(s, b)| (*s, b.as_slice())).collect::<Vec<_>>()).await;
+                let bulk = url.ends_with("bulk");
+                let (answer, waited) = release(holder, async {
+                    if bulk {
+                        request.post(&url).json(&json!({ "ids": [task], "set": { "due_date": date } })).await
+                    } else {
+                        request.put(&url).json(&json!({ "title": title, "due_date": date })).await
+                    }
+                })
+                .await;
+                answer.assert_status_ok();
+                // The second of the two finds the date set.
+                assert_eq!(waited, waits && !bulk, "{url} {title} {date}");
+            }
+        }
     })
     .await;
 }

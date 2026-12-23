@@ -9,6 +9,12 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Fixed — a `precedes` relation made while a due date changes (AU-174, continued) (2026-12-23)
+
+- A new `precedes` relation is checked against the due dates of its two tasks as they are when it is written. Before, a date changed at that moment could leave a pair that the relation does not allow.
+- Setting a due date no longer waits for other changes of the schedule, unless the date changes and the task has a `precedes` relation. It reads that task's relations only, not every link.
+- Not done: a bulk edit still writes each task in a transaction of its own, so it takes the lock once for each task that has such a relation.
+
 ### Fixed — much open work no longer hides what was finished (AU-172, continued) (2026-12-23)
 
 - In a plan with 1,000 or more unfinished tasks no finished one was read: the flow figures said 0 completions and the forecast had no history. Unfinished and finished tasks now have a limit of 1,000 each, and

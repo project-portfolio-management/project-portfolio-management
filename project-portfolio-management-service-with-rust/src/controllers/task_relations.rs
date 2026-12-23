@@ -41,28 +41,6 @@ async fn live_task_or_none(
     )
 }
 
-/// All live relations, optionally of one kind, in creation order.
-async fn live_relations_of(
-    db: &mut impl crate::db::Session,
-    kind: Option<&str>,
-) -> Result<Vec<task_relations::Model>> {
-    Ok(match kind {
-        Some(k) => {
-            sqlx::query_as(
-                "SELECT * FROM task_relations WHERE deleted_at IS NULL AND kind = $1 ORDER BY id",
-            )
-            .bind(k)
-            .fetch_all(db.ex())
-            .await?
-        }
-        None => {
-            sqlx::query_as("SELECT * FROM task_relations WHERE deleted_at IS NULL ORDER BY id")
-                .fetch_all(db.ex())
-                .await?
-        }
-    })
-}
-
 /// Live relations of `kind` pointing at `to`, unordered (as the read was before SQ-1).
 async fn live_relations_to(
     ctx: &AppContext,
@@ -128,21 +106,35 @@ pub(crate) async fn ensure_not_blocked(
     )))
 }
 
-/// `precedes`: refuse a new due date that breaks an existing relation. It takes the lock on the schedule's links, so a
-/// relation made at the same moment is seen (AU-174): the caller has the task's row, and takes no lock after this.
+/// The live `precedes` relations of a task, in either direction.
+async fn precedes_of(tx: &mut crate::db::Tx, task_pid: Uuid) -> Result<Vec<task_relations::Model>> {
+    Ok(sqlx::query_as(
+        "SELECT * FROM task_relations
+         WHERE deleted_at IS NULL AND kind = 'precedes' AND (from_task_pid = $1 OR to_task_pid = $1) ORDER BY id",
+    )
+    .bind(task_pid)
+    .fetch_all(tx.conn())
+    .await?)
+}
+
+/// `precedes`: refuse a new due date that breaks an existing relation. The caller has the task's row, which a new
+/// `precedes` relation of the task takes too, so the relations are the ones there are. A task that has one takes the
+/// lock on the schedule's links, so that the date of the task at the other end, changed at the same moment, is seen
+/// (AU-174); the caller takes no lock after this.
 pub(crate) async fn check_due_change(
     tx: &mut crate::db::Tx,
     task_pid: Uuid,
     new_due: Option<Date>,
 ) -> Result<()> {
-    super::cpm::hold_schedule_links(tx).await?;
-    for r in live_relations_of(tx, Some("precedes")).await? {
+    if precedes_of(tx, task_pid).await?.is_empty() {
+        return Ok(());
+    }
+    super::cpm::lock_schedule_links(tx).await?;
+    for r in precedes_of(tx, task_pid).await? {
         let (pred, succ) = if r.from_task_pid == task_pid {
             (Some(new_due), None)
-        } else if r.to_task_pid == task_pid {
-            (None, Some(new_due))
         } else {
-            continue;
+            (None, Some(new_due))
         };
         let other_pid = if r.from_task_pid == task_pid {
             r.to_task_pid
@@ -239,6 +231,29 @@ async fn close_one(ctx: &AppContext, dup: Uuid, primary: Uuid, actor: Option<&st
     Ok(())
 }
 
+/// Refuse a `precedes` relation that the two due dates do not allow. It holds the rows of both tasks until the
+/// transaction ends, so that a date changed at the same moment is seen here, or its change sees the relation (AU-174).
+async fn ensure_dates_allow(tx: &mut crate::db::Tx, from: Uuid, to: Uuid) -> Result<()> {
+    let due: std::collections::HashMap<Uuid, Option<Date>> = sqlx::query_as(
+        "SELECT pid, due_date FROM tasks WHERE pid IN ($1, $2) AND deleted_at IS NULL ORDER BY id FOR SHARE",
+    )
+    .bind(from)
+    .bind(to)
+    .fetch_all(tx.conn())
+    .await?
+    .into_iter()
+    .collect();
+    let (Some(from_due), Some(to_due)) = (due.get(&from), due.get(&to)) else {
+        return Err(unprocessable("one of the two tasks was just deleted"));
+    };
+    if rules::precedes_violated(*from_due, *to_due) {
+        return Err(unprocessable(
+            "`precedes` requires the successor to be due after the predecessor",
+        ));
+    }
+    Ok(())
+}
+
 /// `POST …/relations` body.
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
 pub(crate) struct RelationPayload {
@@ -273,11 +288,6 @@ async fn create_relation(
     super::plan_access::require_readable(&ctx, &caller, to_task.plan_pid)
         .await
         .map_err(|_| unprocessable("to_task_pid names no live task"))?;
-    if p.kind == "precedes" && rules::precedes_violated(from_task.due_date, to_task.due_date) {
-        return Err(unprocessable(
-            "`precedes` requires the successor to be due after the predecessor",
-        ));
-    }
     let mut tx = crate::db::begin(&ctx).await?;
     // A delete of either plan waits for this, and then sees the relation; a plan deleted meanwhile takes none (AU-115).
     let ends = [from, p.to_task_pid];
@@ -289,6 +299,7 @@ async fn create_relation(
     // Read under a lock, so that two relations at the same moment cannot close a loop: `precedes` takes the schedule's,
     // another kind its own.
     let schedule = if p.kind == "precedes" {
+        ensure_dates_allow(&mut tx, from, p.to_task_pid).await?;
         Some(super::cpm::hold_schedule_links(&mut tx).await?)
     } else {
         super::advisory_lock_on(&mut tx, "task-relations", &p.kind).await?;

@@ -488,11 +488,16 @@ pub(crate) async fn hold_endpoints(tx: &mut crate::db::Tx, pids: &[Uuid]) -> Res
 #[derive(Default)]
 pub(crate) struct ScheduleLinks(crate::visibility::LinkGraph);
 
+/// The lock on the schedule's links, without reading them: the last lock a transaction takes.
+pub(crate) async fn lock_schedule_links(tx: &mut crate::db::Tx) -> Result<()> {
+    super::advisory_lock_on(tx, "schedule-links", "all").await
+}
+
 /// Read every schedule link under the lock on them, held until the transaction ends: two links added at the same moment
 /// cannot close a loop that neither sees (AU-134, AU-173). Every writer of either kind calls this after its other writes and
 /// locks, so that two of them never wait for each other, and before its first new link.
 pub(crate) async fn hold_schedule_links(tx: &mut crate::db::Tx) -> Result<ScheduleLinks> {
-    super::advisory_lock_on(tx, "schedule-links", "all").await?;
+    lock_schedule_links(tx).await?;
     let links: Vec<(Uuid, Uuid)> = sqlx::query_as(
         "SELECT predecessor_pid, successor_pid FROM plan_dependencies
          UNION

@@ -2060,7 +2060,8 @@ and its English `detail`; each fact a screen must show is a field, not only Engl
     request gave the other fields. A plan has one open exception, one live escalation of a tolerance raised by
     `…/tolerances/escalate`, each standard control once; a person has one live feed token; a step of a process begins once.
   - The parent of a task, its due date against a `precedes` relation, and the order of the tasks under a parent are checked
-    on the tasks as they are at the write. A framework edited twice has two new versions, and one that a plan has begun to
+    on the tasks as they are at the write. A new `precedes` relation is checked on the due dates of both tasks with their
+    rows held. A due date takes the lock on the schedule's links only when it changes and the task has such a relation. A framework edited twice has two new versions, and one that a plan has begun to
     follow is not deleted.
 - **A limit cuts the answer, after the filters, and the answer says so** (AU-132, AU-172):
   - the stand-up reads the plan's own task events of the last 24 hours, at most the 500 latest (`truncated`);

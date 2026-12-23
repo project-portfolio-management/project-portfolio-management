@@ -4,6 +4,7 @@ import {
   caseBody,
   closeoutText,
   handoverBody,
+  handoverSplit,
   handoverText,
   itemState,
   progressText,
@@ -98,6 +99,15 @@ describe("words", () => {
       }),
     ).toBe("Not ready to close: 2 task(s) are not finished.");
   });
+  it("counts a role the new person already has as removed, not moved", () => {
+    const moves = { already_held: false };
+    expect(handoverSplit([moves, { already_held: true }, {}])).toEqual({
+      moved: 2,
+      removed: 1,
+    });
+    expect(handoverSplit([])).toEqual({ moved: 0, removed: 0 });
+  });
+
   it("describes a handover", () => {
     expect(handoverText("reassign", 3, "person:b")).toBe(
       "3 items would move to person:b.",

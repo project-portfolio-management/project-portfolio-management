@@ -1240,6 +1240,10 @@ export const PAGES_BN: Record<PageKey, string> = {
     ": লক্ষ্য {money} · অর্জিত {money2} · ব্যয় {money3}",
   "p.plans.pid.governance.weight": "ওজন",
   "p.plans.pid.governance.worker_uuid": "worker:<uuid> (কর্মী)",
+  "p.plans.pid.handover.already_held_row":
+    "সরানো হবে, হস্তান্তর নয়: নতুন ব্যক্তির এই কাজে ভূমিকাটি আগে থেকেই আছে",
+  "p.plans.pid.handover.already_held_done":
+    "একই কাজে নতুন ব্যক্তির যে ভূমিকাগুলি আগে থেকেই ছিল, সেগুলি সরানো হয়েছে।",
   "p.plans.pid.handover.discard": "বাতিল করুন",
   "p.plans.pid.handover.from": "থেকে",
   "p.plans.pid.handover.hand_over": "হস্তান্তর করুন",

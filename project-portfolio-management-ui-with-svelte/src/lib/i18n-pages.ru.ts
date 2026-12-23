@@ -1279,6 +1279,10 @@ export const PAGES_RU: Record<PageKey, string> &
     ": цель {money} · реализовано {money2} · расходы {money3}",
   "p.plans.pid.governance.weight": "вес",
   "p.plans.pid.governance.worker_uuid": "worker:<uuid>",
+  "p.plans.pid.handover.already_held_row":
+    "удаляется, а не передаётся: у нового человека уже есть эта роль в задаче",
+  "p.plans.pid.handover.already_held_done":
+    "Роли, которые у нового человека уже были в той же задаче, удалены.",
   "p.plans.pid.handover.discard": "Отменить",
   "p.plans.pid.handover.from": "От",
   "p.plans.pid.handover.hand_over": "Передать",

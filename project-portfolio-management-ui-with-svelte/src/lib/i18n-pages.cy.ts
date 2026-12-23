@@ -1274,6 +1274,10 @@ export const PAGES_CY: Record<PageKey, string> = {
     ": targed {money} · gwireddwyd {money2} · gwariant {money3}",
   "p.plans.pid.governance.weight": "pwysau",
   "p.plans.pid.governance.worker_uuid": "worker:<uuid>",
+  "p.plans.pid.handover.already_held_row":
+    "i'w thynnu, nid ei symud: mae gan y person newydd y rôl hon ar y dasg eisoes",
+  "p.plans.pid.handover.already_held_done":
+    "Tynnwyd y rolau a oedd gan y person newydd eisoes ar yr un dasg.",
   "p.plans.pid.handover.discard": "Taflu",
   "p.plans.pid.handover.from": "O",
   "p.plans.pid.handover.hand_over": "Trosglwyddo",

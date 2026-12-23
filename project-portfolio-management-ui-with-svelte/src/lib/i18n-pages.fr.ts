@@ -1277,6 +1277,10 @@ export const PAGES_FR: Record<PageKey, string> = {
     " : cible {money} · réalisé {money2} · dépense {money3}",
   "p.plans.pid.governance.weight": "poids",
   "p.plans.pid.governance.worker_uuid": "worker:<uuid>",
+  "p.plans.pid.handover.already_held_row":
+    "supprimé, non transféré : la nouvelle personne a déjà ce rôle sur la tâche",
+  "p.plans.pid.handover.already_held_done":
+    "Les rôles que la nouvelle personne avait déjà sur la même tâche ont été supprimés.",
   "p.plans.pid.handover.discard": "Abandonner",
   "p.plans.pid.handover.from": "De",
   "p.plans.pid.handover.hand_over": "Transférer",

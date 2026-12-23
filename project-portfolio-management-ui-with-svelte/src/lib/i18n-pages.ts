@@ -1248,6 +1248,10 @@ export const PAGES_EN = {
     ": target {money} · realized {money2} · spend {money3}",
   "p.plans.pid.governance.weight": "weight",
   "p.plans.pid.governance.worker_uuid": "worker:<uuid>",
+  "p.plans.pid.handover.already_held_row":
+    "removed, not moved: the new person already has this role on the task",
+  "p.plans.pid.handover.already_held_done":
+    "Roles the new person already had on the same task were removed.",
   "p.plans.pid.handover.discard": "Discard",
   "p.plans.pid.handover.from": "From",
   "p.plans.pid.handover.hand_over": "Hand over",

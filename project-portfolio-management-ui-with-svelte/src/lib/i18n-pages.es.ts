@@ -1274,6 +1274,10 @@ export const PAGES_ES: Record<PageKey, string> = {
     ": objetivo {money} · realizado {money2} · gasto {money3}",
   "p.plans.pid.governance.weight": "peso",
   "p.plans.pid.governance.worker_uuid": "worker:<uuid>",
+  "p.plans.pid.handover.already_held_row":
+    "se elimina, no se traspasa: la nueva persona ya tiene este rol en la tarea",
+  "p.plans.pid.handover.already_held_done":
+    "Se eliminaron los roles que la nueva persona ya tenía en la misma tarea.",
   "p.plans.pid.handover.discard": "Descartar",
   "p.plans.pid.handover.from": "De",
   "p.plans.pid.handover.hand_over": "Traspasar",

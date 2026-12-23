@@ -1264,6 +1264,10 @@ export const PAGES_ID: Record<PageKey, string> = {
     ": target {money} · terealisasi {money2} · belanja {money3}",
   "p.plans.pid.governance.weight": "bobot",
   "p.plans.pid.governance.worker_uuid": "worker:<uuid>",
+  "p.plans.pid.handover.already_held_row":
+    "dihapus, bukan dipindahkan: orang baru sudah memegang peran ini pada tugas tersebut",
+  "p.plans.pid.handover.already_held_done":
+    "Peran yang sudah dipegang orang baru pada tugas yang sama telah dihapus.",
   "p.plans.pid.handover.discard": "Buang",
   "p.plans.pid.handover.from": "Dari",
   "p.plans.pid.handover.hand_over": "Serahkan",

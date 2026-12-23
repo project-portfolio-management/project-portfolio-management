@@ -76,6 +76,11 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 - `/board` shows a sentence when the service marks its trends as cut (`truncated`). It is machine-written in the other languages. Not run against the real service.
 
+### Fixed — a handover says which roles are removed, not moved (AU-164, 2026-12-23)
+
+- A role the new person already has on the same task is removed by the service. The preview marks it and does not count it as moving, and the result says it.
+- Two sentences are machine-written in the other languages. Not run against the real service.
+
 ## [0.3.1] - 2026-12-20
 
 ### Changed — release metadata and dependency pins (2026-12-20)

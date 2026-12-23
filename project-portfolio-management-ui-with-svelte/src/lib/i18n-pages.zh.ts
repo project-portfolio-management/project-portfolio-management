@@ -1201,6 +1201,10 @@ export const PAGES_ZH: Record<PageKey, string> = {
     "：目标 {money} · 已实现 {money2} · 支出 {money3}",
   "p.plans.pid.governance.weight": "权重",
   "p.plans.pid.governance.worker_uuid": "worker:<uuid>",
+  "p.plans.pid.handover.already_held_row":
+    "将移除而非移交：新人员在此任务中已有该角色",
+  "p.plans.pid.handover.already_held_done":
+    "新人员在同一任务中已有的角色已被移除。",
   "p.plans.pid.handover.discard": "放弃",
   "p.plans.pid.handover.from": "移交人",
   "p.plans.pid.handover.hand_over": "移交",

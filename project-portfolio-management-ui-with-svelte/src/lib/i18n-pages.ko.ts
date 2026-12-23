@@ -1236,6 +1236,10 @@ export const PAGES_KO: Record<PageKey, string> = {
     ": 목표 {money} · 실현 {money2} · 지출 {money3}",
   "p.plans.pid.governance.weight": "가중치",
   "p.plans.pid.governance.worker_uuid": "worker:<uuid>",
+  "p.plans.pid.handover.already_held_row":
+    "이전하지 않고 제거: 새 담당자가 이 작업에서 이미 이 역할을 맡고 있음",
+  "p.plans.pid.handover.already_held_done":
+    "새 담당자가 같은 작업에서 이미 맡고 있던 역할은 제거되었습니다.",
   "p.plans.pid.handover.discard": "취소",
   "p.plans.pid.handover.from": "인계자",
   "p.plans.pid.handover.hand_over": "인계",

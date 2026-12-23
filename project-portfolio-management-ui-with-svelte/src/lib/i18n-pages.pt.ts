@@ -1267,6 +1267,10 @@ export const PAGES_PT: Record<PageKey, string> = {
     ": meta {money} · realizado {money2} · gasto {money3}",
   "p.plans.pid.governance.weight": "peso",
   "p.plans.pid.governance.worker_uuid": "worker:<uuid>",
+  "p.plans.pid.handover.already_held_row":
+    "removido, não transferido: a nova pessoa já tem este papel na tarefa",
+  "p.plans.pid.handover.already_held_done":
+    "Os papéis que a nova pessoa já tinha na mesma tarefa foram removidos.",
   "p.plans.pid.handover.discard": "Descartar",
   "p.plans.pid.handover.from": "De",
   "p.plans.pid.handover.hand_over": "Transferir",

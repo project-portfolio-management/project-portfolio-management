@@ -14,7 +14,7 @@
   import { page } from "$app/state";
   import { ApiError } from "#lib/api/client.js";
   import { PpmClient, type HandoverPreview } from "#lib/api/ppm.js";
-  import { HOLDING_TEXT, handoverBody, handoverText } from "#lib/onboarding-view.js";
+  import { HOLDING_TEXT, handoverBody, handoverSplit, handoverText } from "#lib/onboarding-view.js";
 
   const ppm = PpmClient.withFetch();
   const pid = $derived(page.params.pid ?? "");
@@ -57,7 +57,12 @@
     busy = true;
     try {
       const r = await ppm.handoverCommit(pid, { from_person: preview.from_person, to_person: preview.to_person, reason: reason || undefined }, preview.handover_etag);
-      status = tn("p.plans.pid.handover.done", r.audit_entries, { count: r.audit_entries });
+      // One audit entry for each item, a removed role included: that one was not handed over (AU-164).
+      const { removed } = handoverSplit(preview.holdings);
+      const moved = r.audit_entries - removed;
+      const said = moved > 0 || !removed ? [tn("p.plans.pid.handover.done", moved, { count: moved })] : [];
+      if (removed) said.push(t("p.plans.pid.handover.already_held_done"));
+      status = said.join(" ");
       preview = null;
       reason = "";
     } catch (err) {
@@ -74,6 +79,10 @@
     status = t("p.plans.pid.handover.discarded_nothing_was_changed");
   }
 
+  const split = $derived(handoverSplit(preview?.holdings ?? []));
+  const rows = $derived(
+    (preview?.holdings ?? []).map((h) => (h.already_held ? { ...h, label: `${h.label} — ${t("p.plans.pid.handover.already_held_row")}` } : h)),
+  );
   const columns: DataGridColumn[] = $derived([
     { id: "kind", header: t("p.plans.pid.handover.kind"), format: (v) => HOLDING_TEXT[String(v)] ?? String(v) },
     { id: "label", header: t("p.plans.pid.handover.what") },
@@ -96,9 +105,9 @@
 {#if preview}
   <section class="surface stack" aria-labelledby="pv-h" data-testid="preview">
     <h2 id="pv-h">{t("p.plans.pid.handover.preview")}</h2>
-    <p>{handoverText(preview.action, preview.holdings.length, preview.to_person)}</p>
+    {#if split.moved || !split.removed}<p>{handoverText(preview.action, split.moved, preview.to_person)}</p>{/if}
     {#if preview.holdings.length}
-      <DataTable label={t("p.plans.pid.handover.what_holds_that_is_still", { from_person: preview.from_person })} {columns} rows={preview.holdings} rowId={(r) => String(r.pid)} />
+      <DataTable label={t("p.plans.pid.handover.what_holds_that_is_still", { from_person: preview.from_person })} {columns} {rows} rowId={(r) => String(r.pid)} />
       <p class="small muted">{t("p.plans.pid.handover.the_new_person_s_capacity")}</p>
       <label>{t("p.plans.pid.handover.reason_recorded_with_each_item")} <input bind:value={reason} maxlength="500" /></label>
       <div class="row">

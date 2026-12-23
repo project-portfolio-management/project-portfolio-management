@@ -153,3 +153,14 @@ export function handoverText(
     ? tn("l.onboarding_view.would_move", n, { n, to })
     : tn("l.onboarding_view.would_release", n, { n });
 }
+
+/** How many of a preview's items change hands, and how many are removed because the new person already has that role. */
+export function handoverSplit(
+  holdings: readonly { already_held?: boolean }[],
+): {
+  moved: number;
+  removed: number;
+} {
+  const removed = holdings.filter((h) => h.already_held === true).length;
+  return { moved: holdings.length - removed, removed };
+}

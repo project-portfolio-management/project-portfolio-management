@@ -1230,6 +1230,10 @@ export const PAGES_AR: Record<PageKey, string> = {
     ": المستهدف {money} · المتحقق {money2} · الإنفاق {money3}",
   "p.plans.pid.governance.weight": "الوزن",
   "p.plans.pid.governance.worker_uuid": "worker:<uuid>",
+  "p.plans.pid.handover.already_held_row":
+    "يُزال ولا يُنقل: الشخص الجديد لديه هذا الدور في المهمة بالفعل",
+  "p.plans.pid.handover.already_held_done":
+    "أُزيلت الأدوار التي كانت لدى الشخص الجديد بالفعل في المهمة نفسها.",
   "p.plans.pid.handover.discard": "تجاهل",
   "p.plans.pid.handover.from": "من",
   "p.plans.pid.handover.hand_over": "تسليم",

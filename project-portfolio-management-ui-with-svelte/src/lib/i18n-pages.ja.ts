@@ -1259,6 +1259,10 @@ export const PAGES_JA: Record<PageKey, string> = {
     "：目標 {money} · 実現 {money2} · 支出 {money3}",
   "p.plans.pid.governance.weight": "重み",
   "p.plans.pid.governance.worker_uuid": "worker:<uuid>（作業者）",
+  "p.plans.pid.handover.already_held_row":
+    "移行せず削除：新しい担当者はこのタスクですでにこの役割を持っています",
+  "p.plans.pid.handover.already_held_done":
+    "新しい担当者が同じタスクですでに持っていた役割は削除されました。",
   "p.plans.pid.handover.discard": "破棄",
   "p.plans.pid.handover.from": "引き継ぎ元",
   "p.plans.pid.handover.hand_over": "引き継ぐ",

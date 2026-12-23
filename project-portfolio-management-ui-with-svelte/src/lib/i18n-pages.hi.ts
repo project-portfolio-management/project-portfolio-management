@@ -1233,6 +1233,10 @@ export const PAGES_HI: Record<PageKey, string> = {
     ": लक्ष्य {money} · साकार {money2} · व्यय {money3}",
   "p.plans.pid.governance.weight": "भार",
   "p.plans.pid.governance.worker_uuid": "worker:<uuid>",
+  "p.plans.pid.handover.already_held_row":
+    "हटाई जाएगी, सौंपी नहीं जाएगी: नए व्यक्ति के पास इस कार्य में यह भूमिका पहले से है",
+  "p.plans.pid.handover.already_held_done":
+    "जो भूमिकाएँ नए व्यक्ति के पास उसी कार्य में पहले से थीं, वे हटा दी गई हैं।",
   "p.plans.pid.handover.discard": "खारिज करें",
   "p.plans.pid.handover.from": "से",
   "p.plans.pid.handover.hand_over": "सौंपें",

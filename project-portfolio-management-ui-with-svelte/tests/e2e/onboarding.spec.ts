@@ -314,3 +314,52 @@ test("a handover preview that arrives after the people changed is dropped", asyn
   await page.getByRole("button", { name: "Preview" }).click();
   await expect(page.getByTestId("preview")).toBeVisible();
 });
+
+// AU-164: the service removes a role the new person already has on the same task; the page said it would move.
+test("a handover says which roles are removed rather than moved", async ({
+  page,
+}) => {
+  const role = {
+    kind: "raci",
+    pid: "a1",
+    label: "RACI role A",
+    already_held: true,
+  };
+  let holdings: object[] = [...HOLD.holdings, role];
+  await page.route(`**/api/plans/${PID}/handover/preview`, (r) =>
+    r.fulfill({ json: { ...HOLD, holdings } }),
+  );
+  await page.route(`**/api/plans/${PID}/handover/commit`, (r) =>
+    r.fulfill({ json: { committed: true, audit_entries: holdings.length } }),
+  );
+  await page.goto(`/en-001/plans/${PID}/handover`);
+  await page.getByRole("textbox", { name: "From" }).fill("person:a");
+  await page.getByRole("textbox", { name: "To" }).fill("person:b");
+  const pv = page.getByTestId("preview");
+  const says =
+    "RACI role A — removed, not moved: the new person already has this role on the task";
+  const status = page.getByRole("status");
+  await page.getByRole("button", { name: "Preview" }).click();
+  await expect(pv).toContainText("2 items would move to person:b.");
+  await expect(pv.getByText(says)).toHaveCount(1);
+  await expect(pv.getByText("removed, not moved")).toHaveCount(1);
+  await audit(page);
+  await page.getByRole("button", { name: "Hand over" }).click();
+  await expect(
+    status.filter({
+      hasText:
+        "Done: 2 items handed over and recorded. Roles the new person already had on the same task were removed.",
+    }),
+  ).toBeVisible();
+
+  // Nothing but such a role: no item is said to move.
+  holdings = [role];
+  await page.getByRole("button", { name: "Preview" }).click();
+  await expect(pv.getByText(says)).toBeVisible();
+  await expect(pv).not.toContainText("would move");
+  await page.getByRole("button", { name: "Hand over" }).click();
+  await expect(
+    status.filter({ hasText: "Roles the new person already had" }),
+  ).toBeVisible();
+  await expect(page.getByText("Done:")).toHaveCount(0);
+});

@@ -1273,6 +1273,10 @@ export const PAGES_VI: Record<PageKey, string> = {
     ": mục tiêu {money} · đã thực hiện {money2} · chi tiêu {money3}",
   "p.plans.pid.governance.weight": "trọng số",
   "p.plans.pid.governance.worker_uuid": "worker:<uuid>",
+  "p.plans.pid.handover.already_held_row":
+    "bị gỡ bỏ, không chuyển giao: người mới đã có vai trò này trong nhiệm vụ",
+  "p.plans.pid.handover.already_held_done":
+    "Các vai trò mà người mới đã có trong cùng nhiệm vụ đã được gỡ bỏ.",
   "p.plans.pid.handover.discard": "Hủy bỏ",
   "p.plans.pid.handover.from": "Từ",
   "p.plans.pid.handover.hand_over": "Bàn giao",

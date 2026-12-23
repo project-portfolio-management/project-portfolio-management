@@ -2487,6 +2487,8 @@ export interface HandoverPreview {
     kind: "task" | "allocation" | "raci" | "risk";
     pid: string;
     label: string;
+    /** The new person already has this role on the same task, so it is removed, not moved. An older service leaves it out. */
+    already_held?: boolean;
   }>;
   counts: Record<string, number>;
   note: string;

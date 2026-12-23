@@ -1270,6 +1270,10 @@ export const PAGES_DE: Record<PageKey, string> = {
     ": Soll {money} · realisiert {money2} · Ausgaben {money3}",
   "p.plans.pid.governance.weight": "Gewicht",
   "p.plans.pid.governance.worker_uuid": "worker:<uuid>",
+  "p.plans.pid.handover.already_held_row":
+    "wird entfernt, nicht übertragen: Die neue Person hat diese Rolle bei der Aufgabe bereits",
+  "p.plans.pid.handover.already_held_done":
+    "Rollen, die die neue Person bei derselben Aufgabe bereits hatte, wurden entfernt.",
   "p.plans.pid.handover.discard": "Verwerfen",
   "p.plans.pid.handover.from": "Von",
   "p.plans.pid.handover.hand_over": "Übergeben",

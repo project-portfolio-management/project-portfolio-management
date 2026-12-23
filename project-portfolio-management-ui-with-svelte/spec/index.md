@@ -3863,3 +3863,9 @@ stays, so that the reader can correct it and send it again. Done on `/ideas` and
 
 `/board` shows the stored snapshots `GET /api/board/trends` sends. Past its limit the service sends the latest ones and `truncated: true`;
 the page then says that older ones are left out. Without the mark it says nothing. Test: `tests/e2e/ppm.spec.ts`.
+
+## A handover of a role the new person already has (AU-164)
+
+The preview marks a responsibility role the new person already has on the same task (`already_held`). The service removes it rather than moving it, as nobody
+holds a role twice. `/plans/[pid]/handover` says so beside that row, does not count it among the items that would move, and says it
+again when the handover is done. Tests: `tests/unit/onboarding-view.test.ts` (`handoverSplit`), `tests/e2e/onboarding.spec.ts`.

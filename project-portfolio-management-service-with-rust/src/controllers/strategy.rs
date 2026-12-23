@@ -508,6 +508,8 @@ pub(crate) struct EvaluationResult {
     pub as_of: crate::datetime::Timestamp,
     /// Each live row the evaluation read, with its `updated_at`, as provenance.
     pub inputs_read: Vec<rules::InputRead>,
+    /// The members that were evaluated: those the caller may see, and not deleted.
+    pub members: Vec<Uuid>,
 }
 
 /// A plan member's facts plus the live rows that fed them.
@@ -691,6 +693,7 @@ pub(crate) async fn evaluate(
         evaluation,
         as_of,
         inputs_read,
+        members: members.iter().map(|m| m.pid).collect(),
     })
 }
 
@@ -804,6 +807,26 @@ async fn evaluate_scenario(
     }))
 }
 
+/// Hold the plans and proposals that were evaluated until the transaction ends; `false` when one of them has been deleted
+/// since (AU-139).
+async fn hold_members(tx: &mut crate::db::Tx, members: &[Uuid]) -> Result<bool> {
+    let plans: Vec<Uuid> = sqlx::query_scalar(
+        "SELECT pid FROM plans WHERE pid = ANY($1) AND deleted_at IS NULL ORDER BY id FOR SHARE",
+    )
+    .bind(members)
+    .fetch_all(tx.conn())
+    .await?;
+    let proposals: Vec<Uuid> = sqlx::query_scalar(
+        "SELECT pid FROM proposals WHERE pid = ANY($1) AND deleted_at IS NULL ORDER BY id FOR SHARE",
+    )
+    .bind(members)
+    .fetch_all(tx.conn())
+    .await?;
+    Ok(members
+        .iter()
+        .all(|m| plans.contains(m) || proposals.contains(m)))
+}
+
 /// `POST /api/scenarios/{pid}/commit` — freeze the choice: a feasible
 /// draft becomes `committed` and the evaluation snapshot is audited
 /// (the committed portfolio of record).
@@ -828,6 +851,11 @@ async fn commit_scenario(
     let row_pid = scenario.pid;
     let committed_at: crate::datetime::OffsetDateTime = crate::datetime::Timestamp::now().into();
     let mut tx = crate::db::begin(&ctx).await?;
+    if !hold_members(&mut tx, &result.members).await? {
+        return Err(unprocessable(
+            "a member of the scenario was just deleted; evaluate the scenario again",
+        ));
+    }
     let row: scenarios::Model = sqlx::query_as(
         "UPDATE scenarios SET status = 'committed', committed_at = $1
          WHERE id = $2 AND status = 'draft' AND deleted_at IS NULL

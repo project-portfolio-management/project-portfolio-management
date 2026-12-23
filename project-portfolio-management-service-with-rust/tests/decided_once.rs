@@ -836,3 +836,56 @@ async fn an_import_puts_no_task_under_itself() {
     })
     .await;
 }
+
+/// AU-134, AU-139: a plan or a proposal that is deleted while a scenario is committed is a member that is missing.
+#[tokio::test]
+#[ignore = "requires PostgreSQL (DB_URL); run with `cargo test --test main decided_once:: -- --ignored`"]
+async fn a_scenario_is_not_committed_with_a_member_that_was_just_deleted() {
+    axa_test::own_process!();
+    // SAFETY: `own_process!` runs this test alone in its process; nothing has read this variable yet.
+    unsafe { std::env::set_var("DB_MAX_CONNECTIONS", "8") };
+    request::<App, _, _>(|request, ctx| async move {
+        let made = async |url: &str, body: Value| made(&request, url, body).await;
+        let stays = made("/api/plans", json!({ "kind": "Project", "name": "Stays" })).await;
+        let plan = made("/api/plans", json!({ "kind": "Project", "name": "Goes" })).await;
+        let proposal = made(
+            "/api/proposals",
+            json!({ "title": "Goes too", "kind_target": "projects" }),
+        )
+        .await;
+        let first = json!({ "name": "One", "plan_pids": [stays, plan] });
+        let first = made("/api/scenarios", first).await;
+        let second = json!({ "name": "Two", "plan_pids": [stays], "proposal_pids": [proposal] });
+        let second = made("/api/scenarios", second).await;
+        let drafts = "SELECT COUNT(*) FROM scenarios WHERE pid = $1::uuid AND status = 'draft'";
+        let cases: Vec<Case> = vec![
+            (
+                vec![(
+                    "UPDATE plans SET deleted_at = now() WHERE pid = $1::uuid",
+                    vec![&plan],
+                )],
+                format!("POST /api/scenarios/{first}/commit"),
+                json!({}),
+                422,
+                drafts,
+                &first,
+                1,
+            ),
+            (
+                vec![(
+                    "UPDATE proposals SET deleted_at = now() WHERE pid = $1::uuid",
+                    vec![&proposal],
+                )],
+                format!("POST /api/scenarios/{second}/commit"),
+                json!({}),
+                422,
+                drafts,
+                &second,
+                1,
+            ),
+        ];
+        let wrong = overtake(&request, &ctx, cases).await;
+        assert!(wrong.is_empty(), "{wrong:#?}");
+    })
+    .await;
+}

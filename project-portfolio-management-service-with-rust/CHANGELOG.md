@@ -9,6 +9,11 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Fixed — a scenario member deleted while the scenario is committed (AU-139, continued) (2026-12-23)
+
+- A plan or a proposal deleted between the evaluation and the commit was committed with the scenario. Now the commit looks at its members again, holds them until it ends, and answers `422` when one is gone.
+- Not done: a budget or a risk that changes at that moment is still not seen, as before.
+
 ### Fixed — a phase move beside another one of the same programme (AU-134, continued) (2026-12-23)
 
 - The limit on programmes in delivery was asked about the phase a programme had before the move took its row. A programme that was taken out of delivery at that moment could go back to `executing` past a

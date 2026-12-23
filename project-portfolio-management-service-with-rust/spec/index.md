@@ -2051,7 +2051,8 @@ and its English `detail`; each fact a screen must show is a field, not only Engl
   answer it would get a moment later. Imports of plans: `spec/bulk-import-export.md` §5; bookings: FR-16e17. Tests:
   `tests/decided_once.rs`. So:
   - a sprint note and a control action convert once, an idea is converted or dismissed once, and every vote counts;
-  - a scenario is committed only as a draft and rolled back only as committed; a scheduled action that fired is not
+  - a scenario is committed only as a draft and with the members that were evaluated, each still there, and rolled back
+    only as committed; a scheduled action that fired is not
     cancelled; a source (a risk, a blocked task) has one open issue;
   - a programme takes its place in delivery (the limit, EX-8) in the transaction that moves its phase, one start at a time.
     When the last place went to another programme since the check, or the programme is in another phase than the one that was

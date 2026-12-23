@@ -81,6 +81,10 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 - A role the new person already has on the same task is removed by the service. The preview marks it and does not count it as moving, and the result says it.
 - Two sentences are machine-written in the other languages. Not run against the real service.
 
+### Fixed — a handover that was done is not said to have failed (2026-12-23)
+
+- Editing *From* or *To* while a handover was running made the page say that it could not commit, although the work had moved.
+
 ## [0.3.1] - 2026-12-20
 
 ### Changed — release metadata and dependency pins (2026-12-20)

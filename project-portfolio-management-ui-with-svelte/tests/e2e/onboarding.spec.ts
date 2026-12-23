@@ -363,3 +363,27 @@ test("a handover says which roles are removed rather than moved", async ({
   ).toBeVisible();
   await expect(page.getByText("Done:")).toHaveCount(0);
 });
+
+// The answer was read together with the preview, which editing a box had cleared: a handover that was done was said to have failed.
+test("a handover that is done is said so when the people are edited meanwhile", async ({
+  page,
+}) => {
+  await page.route(`**/api/plans/${PID}/handover/preview`, (r) =>
+    r.fulfill({ json: HOLD }),
+  );
+  await page.route(`**/api/plans/${PID}/handover/commit`, (r) =>
+    r.fulfill({ json: { committed: true, audit_entries: 2 } }),
+  );
+  await page.goto(`/en-001/plans/${PID}/handover`);
+  await page.getByRole("textbox", { name: "From" }).fill("person:a");
+  await page.getByRole("textbox", { name: "To" }).fill("person:b");
+  await page.getByRole("button", { name: "Preview" }).click();
+  const slow = await holdFirst(page, /\/handover\/commit$/);
+  await page.getByRole("button", { name: "Hand over" }).click();
+  await page.getByRole("textbox", { name: "To" }).fill("person:c");
+  await expect(page.getByTestId("preview")).toHaveCount(0);
+  await slow.release();
+  await expect(page.getByRole("status")).toHaveText(
+    "Done: 2 items handed over and recorded.",
+  );
+});

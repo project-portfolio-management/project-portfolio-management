@@ -53,12 +53,14 @@
     }
   }
   async function commit() {
-    if (!preview) return;
+    // Kept, as editing a box while the service works clears the preview.
+    const agreed = preview;
+    if (!agreed) return;
     busy = true;
     try {
-      const r = await ppm.handoverCommit(pid, { from_person: preview.from_person, to_person: preview.to_person, reason: reason || undefined }, preview.handover_etag);
+      const r = await ppm.handoverCommit(pid, { from_person: agreed.from_person, to_person: agreed.to_person, reason: reason || undefined }, agreed.handover_etag);
       // One audit entry for each item, a removed role included: that one was not handed over (AU-164).
-      const { removed } = handoverSplit(preview.holdings);
+      const { removed } = handoverSplit(agreed.holdings);
       const moved = r.audit_entries - removed;
       const said = moved > 0 || !removed ? [tn("p.plans.pid.handover.done", moved, { count: moved })] : [];
       if (removed) said.push(t("p.plans.pid.handover.already_held_done"));

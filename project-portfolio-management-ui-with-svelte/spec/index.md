@@ -3868,4 +3868,4 @@ the page then says that older ones are left out. Without the mark it says nothin
 
 The preview marks a responsibility role the new person already has on the same task (`already_held`). The service removes it rather than moving it, as nobody
 holds a role twice. `/plans/[pid]/handover` says so beside that row, does not count it among the items that would move, and says it
-again when the handover is done. Tests: `tests/unit/onboarding-view.test.ts` (`handoverSplit`), `tests/e2e/onboarding.spec.ts`.
+again when the handover is done. Editing *From* or *To* while the handover runs clears the preview but not the result: it is about the people agreed to. Tests: `tests/unit/onboarding-view.test.ts` (`handoverSplit`), `tests/e2e/onboarding.spec.ts`.

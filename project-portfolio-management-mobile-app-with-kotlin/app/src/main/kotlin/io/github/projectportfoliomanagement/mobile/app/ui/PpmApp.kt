@@ -5,8 +5,6 @@ package io.github.projectportfoliomanagement.mobile.app.ui
 import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -14,9 +12,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.ViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
+import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.projectportfoliomanagement.mobile.app.AppGraph
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -24,42 +24,67 @@ import kotlinx.coroutines.withContext
 sealed interface Screen {
     data object Plans : Screen
     data class Plan(val pid: String) : Screen
-    data object NewPlan : Screen
+
+    /** One opening of the form. It has its own model, so it starts empty; [Navigator] clears it when the form is left. */
+    class NewPlan : Screen, ViewModelStoreOwner {
+        override val viewModelStore = ViewModelStore()
+    }
 }
 
 class Navigator {
-    val stack = mutableStateListOf<Screen>(Screen.Plans)
-    val top: Screen get() = stack.last()
-    val canPop: Boolean get() = stack.size > 1
-    fun push(screen: Screen) { stack.add(screen) }
-    fun pop() { if (canPop) stack.removeAt(stack.lastIndex) }
-    fun replaceTop(screen: Screen) { stack[stack.lastIndex] = screen }
+    private val screens = mutableStateListOf<Screen>(Screen.Plans)
+    val top: Screen get() = screens.last()
+    val canPop: Boolean get() = screens.size > 1
+    fun push(screen: Screen) { screens.add(screen) }
+    fun pop() { if (canPop) leave(screens.removeAt(screens.lastIndex)) }
+    fun replaceTop(screen: Screen) { leave(screens.set(screens.lastIndex, screen)) }
+    fun clear() = screens.forEach(::leave)
+
+    /** Leaving the form cancels the wait for a save: a late answer opens nothing. */
+    private fun leave(screen: Screen) { if (screen is Screen.NewPlan) screen.viewModelStore.clear() }
 }
 
-/** View models that live only while [content] is on screen. */
-@Composable
-private fun OwnViewModels(content: @Composable () -> Unit) {
-    val owner = remember {
-        object : ViewModelStoreOwner {
-            override val viewModelStore = ViewModelStore()
-        }
+/** Where the person is in one session, and what the session's screens hold. */
+class Place : ViewModelStoreOwner {
+    val nav = Navigator()
+    override val viewModelStore = ViewModelStore()
+
+    fun clear() {
+        nav.clear()
+        viewModelStore.clear()
     }
-    DisposableEffect(owner) { onDispose { owner.viewModelStore.clear() } }
-    CompositionLocalProvider(LocalViewModelStoreOwner provides owner, content = content)
+}
+
+/**
+ * Keeps the [Place] while the activity is made again, as a rotation does (AU-149). In memory only (MA-8.8): it is one of the
+ * activity's view models, takes no `SavedStateHandle`, and is gone with the activity or the process.
+ */
+class KeptPlace : ViewModel() {
+    private var generation: Long? = null
+    private var place = Place()
+
+    /** The place in this session. A sign-out, a 401 or another server begins another, and drops the record text of the last. */
+    fun of(generation: Long): Place {
+        if (this.generation != null && this.generation != generation) {
+            place.clear()
+            place = Place()
+        }
+        this.generation = generation
+        return place
+    }
+
+    override fun onCleared() = place.clear()
 }
 
 @Composable
 fun PpmApp(graph: AppGraph) {
-    val nav = remember { Navigator() }
+    val kept = viewModel { KeptPlace() }
+    // Asked for on every screen, the sign-in screen too, so what an ended session held is dropped at once (MA-8.8).
+    val place = remember(kept, graph.sessionGeneration) { kept.of(graph.sessionGeneration) }
+    val nav = place.nav
     val appScope = rememberCoroutineScope()
     var editingServer by rememberSaveable { mutableStateOf(false) }
     val settings = graph.settings
-    LaunchedEffect(graph.sessionGeneration) {
-        if (graph.sessionGeneration > 0L) {
-            nav.stack.clear()
-            nav.stack.add(Screen.Plans)
-        }
-    }
     when {
         settings == null || editingServer -> {
             BackHandler(enabled = settings != null) { editingServer = false }
@@ -67,22 +92,13 @@ fun PpmApp(graph: AppGraph) {
         }
         !graph.signedIn && !graph.withoutSignIn -> SignInScreen(graph, onChangeServer = { editingServer = true })
         else -> {
-            // Scope authenticated ViewModels to the session generation so sign-out, 401 or server changes evict record text (MA-8.8).
-            val sessionStoreOwner = remember(graph.sessionGeneration) {
-                object : ViewModelStoreOwner {
-                    override val viewModelStore = ViewModelStore()
-                }
-            }
-            DisposableEffect(sessionStoreOwner) {
-                onDispose { sessionStoreOwner.viewModelStore.clear() }
-            }
-            CompositionLocalProvider(LocalViewModelStoreOwner provides sessionStoreOwner) {
+            CompositionLocalProvider(LocalViewModelStoreOwner provides place) {
                 BackHandler(enabled = nav.canPop) { nav.pop() }
                 when (val screen = nav.top) {
                     Screen.Plans -> PlansScreen(
                         graph,
                         onOpen = { nav.push(Screen.Plan(it)) },
-                        onNew = { nav.push(Screen.NewPlan) },
+                        onNew = { nav.push(Screen.NewPlan()) },
                         onSignOut = {
                             appScope.launch {
                                 val url = withContext(graph.io) { graph.signOut() }
@@ -91,9 +107,7 @@ fun PpmApp(graph: AppGraph) {
                         },
                     )
                     is Screen.Plan -> PlanScreen(graph, screen.pid, onBack = nav::pop, onOpen = { nav.push(Screen.Plan(it)) })
-                    // Each opening of the form has its own model, so it starts empty, and leaving it cancels the wait for a
-                    // save: a late answer opens nothing.
-                    Screen.NewPlan -> OwnViewModels {
+                    is Screen.NewPlan -> CompositionLocalProvider(LocalViewModelStoreOwner provides screen) {
                         NewPlanScreen(graph, onBack = nav::pop, onCreated = { nav.replaceTop(Screen.Plan(it)) })
                     }
                 }

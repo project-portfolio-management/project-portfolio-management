@@ -26,7 +26,9 @@ build. `api` and `auth` are Android libraries for that reason alone: lint does n
 
 One activity (`MainActivity`) and Compose screens. Which screen shows first follows the state: no settings, the server
 screen; no tokens (and not "without signing in"), the sign-in screen; otherwise the plans list, with a stack that system
-back pops. The plan list and the task list read the first page the service answers (the service caps a list at 100); the
+back pops. A rotation, or another change that makes the activity again, keeps the place in that stack, the typed plan and
+what the screens had loaded, in a view model of the activity and nowhere else: nothing typed is in the saved state (MA-8.8),
+so all of it goes with the process, and signing out drops it (AU-149). The plan list and the task list read the first page the service answers (the service caps a list at 100); the
 `Link: rel="next"` pages are not followed. The move dialog offers the five built-in task statuses; a plan whose workflow
 (FR-26) refuses one answers 422, which is shown. A plan search waits 300 ms after the last keystroke.
 

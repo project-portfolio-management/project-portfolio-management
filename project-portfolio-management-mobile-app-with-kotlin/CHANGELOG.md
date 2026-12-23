@@ -2,6 +2,11 @@
 
 ## 0.1.0 (unreleased)
 
+Fixed (AU-149, 2026-12-23): rotating the phone lost the typed plan and went back to the list. The place in the app, the typed plan, the
+search text and a save under way are now kept while the activity is made again, in memory only; a sign-out still drops them.
+Tests make the activity again (failed before), and check that the typed text is not in its saved state. **Not done:** not run
+on a device. A dialog that is open (a choice, a date, a move) closes, and the message about the last move goes. The tablet part is MD-1.
+
 Fixed (AU-147, 2026-12-23): an address with a bad port (`https://portfolio.example.org:99999`) passed the check, ended the app when it was
 used, and once saved could do so at every start. The check now uses OkHttp's parser, which sends the requests; an address saved before
 is a call that could not be made, with the usual message, and can be changed from the sign-in screen. The address messages name the port.

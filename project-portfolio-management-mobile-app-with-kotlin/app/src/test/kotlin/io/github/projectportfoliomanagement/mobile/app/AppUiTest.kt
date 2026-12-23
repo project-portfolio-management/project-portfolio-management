@@ -3,6 +3,10 @@
 // Framework finds nothing under Robolectric, so it runs on a device instead: src/androidTest/AccessibilityChecksTest.kt.
 package io.github.projectportfoliomanagement.mobile.app
 
+import android.os.Bundle
+import android.os.Parcel
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.hasAnyAncestor
@@ -11,7 +15,7 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -19,6 +23,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
 import androidx.test.core.app.ApplicationProvider
+import androidx.test.platform.app.InstrumentationRegistry
 import io.github.projectportfoliomanagement.mobile.api.HttpTransport
 import io.github.projectportfoliomanagement.mobile.api.OkHttpTransport
 import io.github.projectportfoliomanagement.mobile.app.ui.PpmApp
@@ -43,6 +48,8 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.assert
+import org.junit.Assert.assertFalse
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -54,7 +61,7 @@ import org.robolectric.annotation.GraphicsMode
 @Config(sdk = [36])
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class AppUiTest {
-    @get:Rule val rule = createComposeRule()
+    @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
 
     private val base = "https://ppm.example.org"
     private val service = RouteTransport()
@@ -123,6 +130,13 @@ class AppUiTest {
             io = io,
         )
         rule.setContent { PpmTheme { PpmApp(graph) } }
+        rule.waitForIdle()
+    }
+
+    /** What a rotation does: the activity is made again, with its saved state and its view models. */
+    private fun rotate() {
+        rule.activityRule.scenario.recreate()
+        rule.activityRule.scenario.onActivity { it.setContent { PpmTheme { PpmApp(graph) } } }
         rule.waitForIdle()
     }
 
@@ -245,6 +259,74 @@ class AppUiTest {
     }
 
     // AU-19: a save that finishes after Back opens nothing.
+    // AU-149: a rotation makes the activity again. The form and the place are kept, in memory only (MA-8.8).
+    @Test fun aRotationKeepsTheTypedPlanAndThePlace() {
+        service.on("POST", "$base/api/plans", 200, """{"pid":"p1","name":"Gamma"}""")
+        start()
+        rule.onNodeWithText("Alpha").performClick()
+        rotate()
+        rule.onNodeWithText("Alpha child").assertExists()
+        back()
+        openNewPlan()
+        field("Name").performTextInput("Gamma")
+        field("Code").performTextInput("G-1")
+        rotate()
+        field("Name").assert(hasText("Gamma"))
+        field("Code").assert(hasText("G-1"))
+        create()
+        rule.onNodeWithText("Alpha child").assertExists()
+        back()
+        openNewPlan()
+        field("Name").assert(!hasText("Gamma"))
+    }
+
+    // MA-8.8: what the system stores for the activity holds nothing typed.
+    @Test fun theTypedPlanIsNotInTheSavedState() {
+        start()
+        openNewPlan()
+        field("Name").performTextInput("Gamma")
+        rule.activityRule.scenario.onActivity {
+            val saved = Bundle()
+            InstrumentationRegistry.getInstrumentation().callActivityOnSaveInstanceState(it, saved)
+            assertFalse(stored(saved).contains("Gamma"))
+            assertTrue("the check can find text", stored(saved.apply { putString("k", "Gamma") }).contains("Gamma"))
+        }
+    }
+
+    private fun stored(bundle: Bundle): String {
+        val parcel = Parcel.obtain()
+        return try {
+            parcel.writeBundle(bundle)
+            parcel.marshall().filter { it != 0.toByte() }.toByteArray().toString(Charsets.ISO_8859_1)
+        } finally {
+            parcel.recycle()
+        }
+    }
+
+    @Test fun aSaveFinishingAfterARotationOpensThePlan() {
+        service.on("POST", "$base/api/plans", 200, """{"pid":"p1","name":"Gamma"}""")
+        start(io = calls)
+        openNewPlan()
+        field("Name").performTextInput("Gamma")
+        createSlowly { rotate() }
+        rule.onNodeWithText("Alpha child").assertExists()
+    }
+
+    // MA-8.8: what a rotation keeps, signing out still drops; and a place in a later session is kept as well.
+    @Test fun aRotationKeepsNothingOfAnEndedSession() {
+        start()
+        openNewPlan()
+        field("Name").performTextInput("Gamma")
+        rule.runOnIdle { graph.signOut() }
+        rotate()
+        rule.runOnIdle { graph.signedIn(Tokens("tok2")) }
+        rule.onNodeWithText("Beta").assertExists()
+        openNewPlan()
+        field("Name").assert(!hasText("Gamma"))
+        rotate()
+        field("Name").assertExists()
+    }
+
     @Test fun aSaveFinishingAfterBackOpensNothing() {
         serveGamma()
         start(io = calls)

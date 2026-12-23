@@ -270,7 +270,7 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 ### Fixed — the audit trail and the runs of an automation are in words, and two dates (AU-145, the rest, 2026-12-23)
 
 - The auditor page showed each action as its code (`budget_line_released`). It says "Budget line: released" now, in the reader's language, and the
-  filter is a list of the actions by their words. It used to be a box that only took the exact code.
+  filter is a list of the actions by their words. It used to be a box that only took the exact code. On a phone the list is no wider than the screen.
 - The automations page showed what a run did as the stored record, with its field names. It is a short text now. The limits of the lights on the earned value page
   were shown the same way, and are said in words too.
 - The date of an allocation on the ledger, and of a confidence assessment, was checked against the reader's own day. The deployment's day is used, as

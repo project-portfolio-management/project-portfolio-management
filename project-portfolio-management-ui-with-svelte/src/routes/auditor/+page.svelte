@@ -114,4 +114,6 @@
 
 <style>
   .filters { display: flex; gap: 1rem; align-items: end; flex-wrap: wrap; }
+  /* The longest action is wider than a phone. */
+  .filters label, .filters select { max-width: 100%; }
 </style>

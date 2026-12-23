@@ -18,6 +18,10 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 22 December
 
+- **`rusty_paseto` 0.10.2 (AU-161).** Raised in both service lock files, for RUSTSEC-2026-0714, which had made CI's advisory checks fail. The flaw is in the
+  crate's claim parser; by reading, the service and its login library use only the crate's `core` layer, which does not have it. Verified: `cargo deny
+  check advisories` in both, and the token tests. Not done: no release carries it yet; `v0.3.1` holds 0.10.1.
+- **A second pass of the audit.** AU-161 to AU-188 are in [the audit](docs/audits/2026-12-22.md), and are being fixed from there; they are not in `tasks.md`.
 - **Repository audit, and its work added to the plan.** [The audit](docs/audits/2026-12-22.md) covers all five projects at `v0.3.1`. Its
   findings are AU-124 to AU-160 in `tasks.md`, in the order given in `plan.md` §100. The specification now lists the rules the code does not
   keep (§14.2), says which test a kind of change needs beside coverage (§11.4), and asks the owner OQ-28 (a coverage threshold) and

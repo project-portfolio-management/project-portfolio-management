@@ -109,14 +109,17 @@
       .catch(() => (plans = []));
   });
 
-  async function act(action: () => Promise<unknown>) {
+  /** Do it and read the list again. Answers whether it was done: a refusal keeps what was typed (AU-180). */
+  async function act(action: () => Promise<unknown>): Promise<boolean> {
     error = null;
     try {
       await action();
-      await refresh();
     } catch (err) {
       error = errorText(err, "ppm.common.actionFailed");
+      return false;
     }
+    await refresh();
+    return true;
   }
 
   async function create(event: SubmitEvent) {
@@ -135,7 +138,7 @@
       }
       capMinor = m;
     }
-    await act(() =>
+    const saved = await act(() =>
       ppm.createScenario({
         name,
         plan_pids: pids,
@@ -144,6 +147,7 @@
           : {}),
       }),
     );
+    if (!saved) return;
     name = "";
     members = "";
     cap = "";

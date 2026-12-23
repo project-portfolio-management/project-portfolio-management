@@ -1198,3 +1198,32 @@ test("a plan that serves an objective opens its governance page", async ({
     "/en-001/plans/w-1/governance",
   );
 });
+
+// AU-180: a refused save emptied the form, so what was typed was lost.
+test("a refused idea keeps what was typed; a saved one clears the form", async ({
+  page,
+}) => {
+  await stubPpm(page);
+  let refuse = true;
+  await page.route("**/api/ideas", (r) =>
+    r.request().method() !== "POST"
+      ? r.fallback()
+      : refuse
+        ? r.fulfill({ status: 422, json: { error: "unprocessable" } })
+        : r.fulfill({ status: 201, json: { pid: "i-9" } }),
+  );
+  await page.goto("/en-001/ideas");
+  const title = page.getByPlaceholder("Idea title");
+  const pitch = page.getByPlaceholder("Pitch");
+  await title.fill("Shared kiosks");
+  await pitch.fill("One per site");
+  await page.getByRole("button", { name: "Capture" }).click();
+  await expect(page.getByRole("alert")).toBeVisible();
+  await expect(title).toHaveValue("Shared kiosks");
+  await expect(pitch).toHaveValue("One per site");
+  refuse = false;
+  await page.getByRole("button", { name: "Capture" }).click();
+  await expect(title).toHaveValue("");
+  await expect(pitch).toHaveValue("");
+  await expect(page.getByRole("alert")).toHaveCount(0);
+});

@@ -364,3 +364,36 @@ test("choosing a portfolio reads in Welsh and passes axe with the frontier drawn
     ),
   ).toEqual([]);
 });
+
+// AU-180: a refused save emptied the form, so what was typed was lost.
+test("a refused scenario keeps what was typed; a saved one clears the form", async ({
+  page,
+}) => {
+  await stub(page);
+  let refuse = true;
+  await page.route("**/api/scenarios", (r) =>
+    r.request().method() !== "POST"
+      ? r.fallback()
+      : refuse
+        ? r.fulfill({ status: 422, json: { error: "unprocessable" } })
+        : r.fulfill({ status: 201, json: { pid: "s9" } }),
+  );
+  await page.goto("/en-001/scenarios");
+  const name = page.getByPlaceholder("Scenario name");
+  const members = page.locator("form.row input").nth(1);
+  const cap = page.getByPlaceholder("Budget cap (major)");
+  await name.fill("Lean year");
+  await members.fill(PID);
+  await cap.fill("500");
+  await page.getByLabel("Currency", { exact: true }).fill("GBP");
+  await page.getByRole("button", { name: "Create", exact: true }).click();
+  await expect(page.getByRole("alert")).toBeVisible();
+  await expect(name).toHaveValue("Lean year");
+  await expect(members).toHaveValue(PID);
+  await expect(cap).toHaveValue("500");
+  refuse = false;
+  await page.getByRole("button", { name: "Create", exact: true }).click();
+  await expect(name).toHaveValue("");
+  await expect(members).toHaveValue("");
+  await expect(cap).toHaveValue("");
+});

@@ -49,6 +49,11 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
   (`/projects/…`), which is no page. They open the plan now. A test refuses such a path anywhere.
 - The test reads the first part of each path only.
 
+### Fixed — a refused save keeps what was typed (AU-180, first part, 2026-12-22)
+
+- Ideas and scenarios emptied the form even when the service refused it. The text stays now, and the form is emptied only once it is saved.
+- Not done: the risk, allocation and other small forms on a plan's governance page have the same fault.
+
 ## [0.3.1] - 2026-12-20
 
 ### Changed — release metadata and dependency pins (2026-12-20)

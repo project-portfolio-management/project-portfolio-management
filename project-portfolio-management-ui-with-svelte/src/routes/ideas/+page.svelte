@@ -28,19 +28,22 @@
   }
   onMount(refresh);
 
-  async function act(action: () => Promise<unknown>) {
+  /** Do it and read the list again. Answers whether it was done: a refusal keeps what was typed (AU-180). */
+  async function act(action: () => Promise<unknown>): Promise<boolean> {
     error = null;
     try {
       await action();
-      await refresh();
     } catch (err) {
       error = errorText(err, "ppm.common.actionFailed");
+      return false;
     }
+    await refresh();
+    return true;
   }
 
   async function capture(event: SubmitEvent) {
     event.preventDefault();
-    await act(() => ppm.createIdea({ title, pitch: pitch || undefined }));
+    if (!(await act(() => ppm.createIdea({ title, pitch: pitch || undefined })))) return;
     title = "";
     pitch = "";
   }

@@ -3834,3 +3834,8 @@ Tests: `tests/e2e/{reviews,me-timesheet,documents,onboarding,plan-change-request
 A plan is at `/plans/{pid}`, whatever its kind; there is no route per kind. Every path handed to `localeHref` or `goto`
 starts with a route written out in full, never with a computed part. `tests/unit/in-app-links.test.ts` reads every source file and refuses a
 first part that is computed or is no route. It does not check the rest of the path, nor a path built elsewhere and passed in.
+## A refused save keeps what was typed (AU-180, first part)
+
+A form is emptied only when the service has saved it. On a refusal or a dropped connection the page says so and the text
+stays, so that the reader can correct it and send it again. Done on `/ideas` and `/scenarios`. **Not done:** the forms on
+`/plans/[pid]/governance` still empty themselves after a refusal. Tests: `tests/e2e/{ppm,scenarios}.spec.ts`.

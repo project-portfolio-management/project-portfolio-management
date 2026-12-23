@@ -64,6 +64,8 @@
      the new image's relay starts, and read [Upgrading to axa 0.25](#upgrading-to-axa-025);
    - axa 0.26 replaces two functions of the outbox in migration `20261219000133`: read
      [Upgrading to axa 0.26](#upgrading-to-axa-026);
+   - migration `20261223000134` changes `director_packs` and `scheduled_job_runs`, and nobody can read or write them while it does: read
+     [Scheduled work that is tried again](#scheduled-work-that-is-tried-again-au-138);
    - migration `20261223000135` builds two indexes on the audit trail, and writes wait while it does: read
      [Two indexes on the audit trail](#two-indexes-on-the-audit-trail-au-135) if yours has millions of rows;
    - migrations move from `sea-orm-migration` to sqlx: the first `db migrate` copies the history, and from then
@@ -131,6 +133,17 @@ ORDER BY g.decided_at DESC;
 COMMIT;
 ```
 
+## Scheduled work that is tried again (AU-138)
+
+Migration `20261223000134` takes an `ACCESS EXCLUSIVE` lock on `director_packs` (a constraint, which does not read the rows already
+there) and on `scheduled_job_runs` (an empty column) and holds both until it ends: reads and writes of the two tables wait. The work
+itself is short, as it rewrites no table and changes only the scheduled drafts whose origin was missing. What can take long is
+the wait for the locks: a transaction that has read either table, a backup among them, holds the migration up, and every later
+statement on the table queues behind it. Do not run it beside a backup. With `DB_STATEMENT_TIMEOUT_MS` set, the migration gives
+up after that time and changes nothing; run it again.
+
+Rolling it back takes the same lock on the same two tables, and drops `work_attempts` with the count of attempts under way.
+
 ## Two indexes on the audit trail (AU-135)
 
 Migration `20261223000135` builds two indexes on `audit_logs`. It holds a `SHARE` lock on the table until both are built: reads go on,
@@ -148,6 +161,10 @@ SELECT indexrelid::regclass FROM pg_index WHERE NOT indisvalid;   -- must show n
 
 An index in the last answer was interrupted: `DROP INDEX` it and build it again, as the migration goes by the name alone. When both are
 there it builds nothing.
+
+Rolling it back (`db down`) drops both under an `ACCESS EXCLUSIVE` lock on `audit_logs`: it is quick once it has the lock, but it waits
+for every transaction that has touched the table, and meanwhile nothing that reads or writes the audit trail goes on. To avoid the
+wait, run `DROP INDEX CONCURRENTLY audit_logs_by_entity;` and the same for `audit_logs_by_action` in `psql` first.
 
 ## Upgrading to axa 0.11
 

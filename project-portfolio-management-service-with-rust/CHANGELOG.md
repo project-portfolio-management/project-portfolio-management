@@ -223,6 +223,11 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 - Free float is now a slip of the start, as total float is. A chain of critical tasks runs across the assignee's days off.
 - A baseline taken before shows the new dates as a change. Not verified: the time a simulation takes on a large plan with many own calendars.
 
+### Documentation — the locks of migrations 134 and 135 (AU-135, AU-138) (2026-12-23)
+
+- `operations/upgrade-and-migration.md` names the locks of migration `20261223000134`, up and down, and of rolling `20261223000135` back, as read from `pg_locks` on
+  PostgreSQL 19. Not verified: how long they wait on a busy service.
+
 ### Fixed — nobody gets the weekly digest twice (AU-138) (2026-12-23)
 
 - A digest that failed on a Sunday and was tried again after midnight counted as the new week's, so people who had it got a second one. A run that is tried again keeps

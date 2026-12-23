@@ -381,6 +381,21 @@ async fn two_programmes_do_not_both_take_the_last_place() {
         assert_eq!(count(&ctx, waiting, &programmes[1]).await, 0);
         let overrides = "SELECT COUNT(*) FROM start_overrides WHERE plan_pid = $1::uuid";
         assert_eq!(count(&ctx, overrides, &programmes[1]).await, 1);
+
+        // A programme in delivery needs no place to go back a phase; one that was taken out of delivery meanwhile does.
+        let first = format!("/api/plans/{}/phase", programmes[0]);
+        request.put(&first).json(&json!({ "phase": "controlling" })).await.assert_status_ok();
+        let holder = uncommitted(
+            &ctx,
+            &[("UPDATE plans SET phase = 'planning' WHERE pid = $1::uuid", &[&programmes[0]])],
+        )
+        .await;
+        let back = json!({ "phase": "executing", "reason": "There is more to build" });
+        let (answer, waited) = release(holder, async { request.put(&first).json(&back).await }).await;
+        assert!(waited);
+        assert_eq!(answer.status_code(), 422, "{}", answer.text());
+        assert!(answer.text().contains("start_refused"), "{}", answer.text());
+        assert_eq!(count(&ctx, waiting, &programmes[0]).await, 1);
     })
     .await;
 }

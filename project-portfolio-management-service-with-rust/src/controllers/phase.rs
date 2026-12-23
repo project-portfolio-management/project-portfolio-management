@@ -69,7 +69,7 @@ const START_TRIES: usize = 3;
 async fn begin_move(
     ctx: &AppContext,
     caller: &MaybeAuthUser,
-    plan: crate::models::plans::Model,
+    mut plan: crate::models::plans::Model,
     to: PlanPhase,
     payload: &PhasePayload,
 ) -> Result<(
@@ -96,6 +96,12 @@ async fn begin_move(
                 .ok_or(Error::NotFound)?;
         let from = now.phase.as_deref().and_then(PlanPhase::parse);
         rules::check_move(from, to, payload.reason.as_deref()).map_err(|e| refuse(&e))?;
+        // The gate judged a plan in another phase: ask it about this one (AU-134).
+        if to == PlanPhase::Executing && (&now.phase, &now.kind) != (&plan.phase, &plan.kind) {
+            tx.rollback().await?;
+            plan = now;
+            continue;
+        }
         let placed = match &start {
             Some(start) => start.take_place(&mut tx, caller, now.pid).await?,
             None => true,
@@ -107,7 +113,7 @@ async fn begin_move(
         tx.rollback().await?;
     }
     Err(super::conflict(
-        "other programmes are starting at the same moment; try again",
+        "this programme or others are changing at the same moment; try again",
     ))
 }
 

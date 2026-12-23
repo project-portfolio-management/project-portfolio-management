@@ -9,6 +9,12 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Fixed — a phase move beside another one of the same programme (AU-134, continued) (2026-12-23)
+
+- The limit on programmes in delivery was asked about the phase a programme had before the move took its row. A programme that was taken out of delivery at that moment could go back to `executing` past a
+  full limit. Now the question is asked again for the phase it has.
+- Not done: a programme that is paused or made active at that moment is still judged by the status it had.
+
 ### Fixed — imports of tasks beside other changes of the plan's tasks (AU-174, continued) (2026-12-23)
 
 - An import from MS Project, Jira or Asana, a new order of the tasks, a what-if commit and a template sync now take the rows of the tasks they change in one order. Before, two of them at the same moment

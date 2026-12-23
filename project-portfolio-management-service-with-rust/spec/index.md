@@ -2054,8 +2054,9 @@ and its English `detail`; each fact a screen must show is a field, not only Engl
   - a scenario is committed only as a draft and rolled back only as committed; a scheduled action that fired is not
     cancelled; a source (a risk, a blocked task) has one open issue;
   - a programme takes its place in delivery (the limit, EX-8) in the transaction that moves its phase, one start at a time.
-    When the last place went to another programme since the check, the check is made again, which refuses and queues it. An
-    override, its audit row and the end of the wait are written with the move, or not at all.
+    When the last place went to another programme since the check, or the programme is in another phase than the one that was
+    checked, the check is made again, which refuses and queues it. An override, its audit row and the end of the wait are
+    written with the move, or not at all.
   - A change writes only the fields it was sent: a canvas item, an issue type and an organisation role keep what another
     request gave the other fields. A plan has one open exception, one live escalation of a tolerance raised by
     `…/tolerances/escalate`, each standard control once; a threshold run opens no exception while an override is in force,

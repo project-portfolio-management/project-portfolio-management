@@ -18,7 +18,8 @@ import type {
   ValueMethod,
   ValuePointBody,
 } from "./api/ppm-types.js";
-import type { StringKey } from "./i18n.svelte.js";
+import { money } from "./api/ppm-types.js";
+import { t, type StringKey } from "./i18n.svelte.js";
 import { currencyCode, toMinor } from "./money.js";
 import { parseNumber } from "./locale-format.js";
 
@@ -69,6 +70,29 @@ export function absentKey(absent: string | null | undefined): StringKey {
     (absent && (ABSENT_KEY as Record<string, StringKey>)[absent]) ||
     "p.value.absent_other"
   );
+}
+
+/** As {@link absentKey}, for a return: value that is not money may have been recorded, so "no value" would be wrong (AU-170). */
+export function roiAbsentKey(absent: string | null | undefined): StringKey {
+  return absent === "unrealized"
+    ? "p.value.absent_unrealized_money"
+    : absentKey(absent);
+}
+
+/** The amounts behind a return, in their one currency; null when the service gives none. */
+export function roiAmounts(roi: {
+  currency?: string | null;
+  realized_minor: number | null;
+  investment_minor: number | null;
+}): string | null {
+  const { currency, realized_minor: realized, investment_minor: spent } = roi;
+  if (!currency || spent === null) return null;
+  return realized === null
+    ? t("p.value.roi_spent", { spent: money(spent, currency) })
+    : t("p.value.roi_amounts", {
+        realized: money(realized, currency),
+        spent: money(spent, currency),
+      });
 }
 
 /** An observed value as typed. */

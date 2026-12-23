@@ -11,6 +11,7 @@
 // English-first, like the other PPM views.
 
 import { API_BASE_URL } from "#lib/config.js";
+import type { BoardRead } from "#lib/list-stops.js";
 import { ApiClient } from "./client";
 import { t } from "../i18n.svelte.js";
 import { formatDecimal, formatPercent } from "../locale-format.js";
@@ -221,6 +222,7 @@ export interface FlowSample {
 export interface PlanTimeAnalysis {
   as_of: string;
   plan: { pid: string; name: string };
+  board?: BoardRead;
   note: string;
   classification: Classification;
   service_level_expectation: ServiceLevelExpectation;
@@ -245,6 +247,7 @@ export interface TaskTimeAnalysis {
 export interface Constraints {
   as_of: string;
   plan: { pid: string; name: string };
+  board?: BoardRead;
   note: string;
   classification: Classification;
   tasks: number;
@@ -255,6 +258,7 @@ export interface Constraints {
 export interface AgingWip {
   as_of: string;
   plan: { pid: string; name: string };
+  board?: BoardRead;
   note: string;
   classification: Classification;
   service_level_expectation: ServiceLevelExpectation;
@@ -265,6 +269,7 @@ export interface AgingWip {
 export interface PlanFlow {
   as_of: string;
   plan: { pid: string; name: string };
+  board?: BoardRead;
   window_since: string;
   note: string;
   flow: Flow;
@@ -275,6 +280,7 @@ export interface PlanFlow {
 export interface CumulativeFlow {
   as_of: string;
   plan: { pid: string; name: string };
+  board?: BoardRead;
   /** The window in calendar days. */
   days: number;
   note: string;

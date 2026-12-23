@@ -3,6 +3,8 @@
   other tasks and, for a reader with finance access, its labour cost, and the approver's decision. Nothing moves until it is approved.
 -->
 <script lang="ts">
+  import { unplacedText } from "#lib/whatif-view.js";
+  import { hoursText } from "#lib/work-view.js";
   import ListStops from "#lib/components/ListStops.svelte";
   import { tasksStopAt } from "#lib/list-stops.js";
   import { rowOf } from "#lib/row-of.js";
@@ -68,11 +70,18 @@
   const decide = (mp: string, d: "approve" | "refuse") => run(() => ppm.decideDeploymentMove(pid, mp, d, (why[mp] ?? "").trim()));
   const cost = (c: { currency: string; delta_minor: number }[] | undefined) =>
     c && c.length ? c.map((x) => signedMoney(x.delta_minor, x.currency)).join(", ") : t("p.moves.no_cost");
-  /** What else moves, and what that costs for a reader who may see costs (SA-5). */
-  const knockOn = (m: DeploymentMove) =>
-    data?.cost_available === false
-      ? t("p.moves.knock_only", { n: m.knock_on.length })
-      : t("p.moves.knock", { n: m.knock_on.length, cost: cost(m.knock_on_cost.labour) });
+  /** What else moves, and what that costs for a reader who may see costs (SA-5). Work nobody could price is said, never "no change". */
+  const knockOn = (m: DeploymentMove) => {
+    const n = m.knock_on.length;
+    if (data?.cost_available === false) return t("p.moves.knock_only", { n });
+    const { labour, unrated_minutes_after: unrated = 0 } = m.knock_on_cost;
+    const left = [
+      unrated > 0 && t("p.plans.pid.what_if.of_work_has_no_rate", { hoursText: hoursText(unrated) }),
+      unplacedText(m.knock_on_cost),
+    ].filter(Boolean);
+    const said = left.length > 0 && !labour?.length ? t("p.moves.cost_unknown") : cost(labour);
+    return [t("p.moves.knock", { n, cost: said }), ...left].join(" ");
+  };
   const title = (taskPid: string) => tasks.find((x) => x.pid === taskPid)?.title ?? taskPid;
   const columns: DataGridColumn[] = $derived([
     { id: "task_pid", header: t("p.moves.col_task"), rowHeader: true, format: (v) => title(String(v)) },

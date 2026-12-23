@@ -275,6 +275,28 @@ test.describe("time-based analysis", () => {
     await expect(distributions).toContainText("Lead time");
   });
 
+  test("says when not every task of the plan was read (AU-172)", async ({
+    page,
+  }) => {
+    await stubFlow(page);
+    const cut = page.getByTestId("board-cut");
+    await page.goto(`/en-001/plans/${PLAN}/flow`);
+    await expect(page.getByTestId("sle-badge")).toBeVisible();
+    await expect(cut).toHaveCount(0);
+    await page.route(`**/api/plans/${PLAN}/flow?**`, (r) =>
+      r.fulfill({
+        json: {
+          ...FLOW,
+          board: { tasks: 2500, tasks_read: 2000, truncated: true },
+        },
+      }),
+    );
+    await page.reload();
+    await expect(cut).toHaveText(
+      "2,000 of the plan's 2,500 tasks were read, so these figures leave some out.",
+    );
+  });
+
   test("the chart carries a table view — the palette's relief rule", async ({
     page,
   }) => {

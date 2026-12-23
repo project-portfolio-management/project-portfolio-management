@@ -73,15 +73,31 @@ const WHAT: Record<string, string> = {
   },
 };
 
+/** Why one thing was left out: what it is about in the file, and the words. */
+export interface UnmappedReason {
+  about: string | null;
+  text: string;
+  /** The words are the service's own English. */
+  fromService: boolean;
+}
+
+/** A parent the plan's own parents do not allow (AU-174). The service's other reasons stay its own. */
+const PARENT_LOOP = /would put the task under itself/;
+
 /** The unmapped list grouped by kind, kinds in a fixed order, each with its reasons. */
 export function unmappedGroups(
   list: readonly ImportUnmapped[],
-): { title: string; reasons: string[] }[] {
+): { title: string; reasons: UnmappedReason[] }[] {
   const order = Object.keys(WHAT);
-  const groups = new Map<string, string[]>();
+  const groups = new Map<string, UnmappedReason[]>();
   for (const u of list) {
-    const line = u.key ? `${u.key}: ${u.reason}` : u.reason;
-    groups.set(u.what, [...(groups.get(u.what) ?? []), line]);
+    const loop = u.what === "parent" && PARENT_LOOP.test(u.reason);
+    const reason: UnmappedReason = {
+      about: u.key,
+      text: loop ? t("l.import_view.parent_loop") : u.reason,
+      fromService: !loop,
+    };
+    groups.set(u.what, [...(groups.get(u.what) ?? []), reason]);
   }
   return [...groups.entries()]
     .sort(

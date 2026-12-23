@@ -7790,7 +7790,8 @@ export const PAGES_JA: Record<PageKey, string> = {
   "p.value.absent_unrealized": "価値が記録されていません",
   "p.value.absent_no_denominator":
     "比較する対象がありません(実コストまたは目標がありません)",
-  "p.value.absent_mixed_currency": "予算明細が複数の通貨を使っています",
+  "p.value.absent_mixed_currency":
+    "得た金額と使った金額が複数の通貨になっています",
   "p.value.absent_no_baseline": "予算ベースラインがありません",
   "p.value.absent_no_responses": "回答した人がいません",
   "p.value.absent_overflow": "数値が大きすぎて算出できません",
@@ -10357,4 +10358,37 @@ export const PAGES_JA: Record<PageKey, string> = {
   "p.auditor.any_action": "すべての操作",
   "p.plans.pid.earned_value.lights_values":
     "スケジュールとコストの効率（SPI と CPI）は {green} 以上で緑、{red} 未満で赤、これから必要なコスト効率（TCPI）は {needGreen} 以下で緑、{needRed} を超えると赤",
+  "p.plans.pid.what_if.unplaced_work":
+    "▲ 単価を当てる稼働日がないため費用に入っていない割り当て済みの作業: 変更前 {before}、変更後 {after}。",
+  "p.moves.cost_unknown": "不明（単価を当てられる作業がありません）",
+  "p.value.absent_unrealized_money": "金額での価値は記録されていません",
+  "p.value.roi_amounts": "実際の費用 {spent} に対して価値 {realized}",
+  "p.value.roi_spent": "実際の費用: {spent}",
+  "p.value.points_not_money_one":
+    "価値ポイント {n} 件は金額ではないため、利益率に入っていません。",
+  "p.value.points_not_money_other":
+    "価値ポイント {n} 件は金額ではないため、利益率に入っていません。",
+  "p.common.board_cut":
+    "この計画のタスク {tasks} 件のうち {read} 件を読みました。これらの数値には入っていないものがあります。",
+  "p.plans.pid.board.standup_cut":
+    "一度に読める数より多くの出来事がありました。最新の {n} 件だけを数えています。",
+  "p.exceptions.cut":
+    "例外 {matching} 件のうち {shown} 件を表示しています。ほかを見るには一覧を絞り込んでください。",
+  "p.exceptions.cut_elsewhere":
+    "すべての例外を読んではいないため、このプログラムの例外がここに抜けている可能性があります。",
+  "p.commitments.cut":
+    "最近の月だけを読んだため、それより前の約束が抜けている可能性があります。",
+  "p.frontier.broken_cap": "計画費用 {total} が上限 {cap} を超えています。",
+  "p.frontier.member_deleted":
+    "{name} は削除されました。どの数値にも入っておらず、このシナリオは確定できません。これを除いて作り直してください。",
+  "p.frontier.must_include_missing":
+    "{name} は必ず含める必要がありますが、含まれていません。",
+  "p.funding.left_allocation":
+    "この明細は配分からも外れました。配分は以前の財源の資金だからです。",
+  "l.import_view.parent_loop":
+    "計画で設定された親では、このタスクが自分自身の下になるため、親はそのままにしました",
+  "p.readings.rollup_board_cut_one":
+    "読んだ数より多くのタスクがある計画が {n} 件あり、これらの数値には入っていないものがあります。",
+  "p.readings.rollup_board_cut_other":
+    "読んだ数より多くのタスクがある計画が {n} 件あり、これらの数値には入っていないものがあります。",
 };

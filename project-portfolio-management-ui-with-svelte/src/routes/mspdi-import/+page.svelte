@@ -8,6 +8,7 @@
   offered: the custom-field map, the resource map and rates (said on the page). Linked from `/jobs`.
 -->
 <script lang="ts">
+  import UnmappedReasons from "#lib/components/UnmappedReasons.svelte";
   import { onMount } from "svelte";
   import { askConfirm } from "#lib/confirm.svelte.js";
   import { errorText } from "#lib/error-text.js";
@@ -217,7 +218,7 @@
           {#each unmappedGroups(r.unmapped) as g (g.title)}
             <details>
               <summary>{g.title} ({g.reasons.length})</summary>
-              <ul>{#each g.reasons as reason, j (j)}<li>{reason}</li>{/each}</ul>
+              <UnmappedReasons reasons={g.reasons} />
             </details>
           {/each}
         {/if}

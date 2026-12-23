@@ -12,6 +12,8 @@ import {
   SOURCES,
   SOURCE_KEY,
   absentKey,
+  roiAbsentKey,
+  roiAmounts,
   businessCaseBody,
   businessCaseRefusalKey,
   sourceKey,
@@ -45,6 +47,21 @@ describe("the words", () => {
     expect(absentKey("mixed_currency")).toBe("p.value.absent_mixed_currency");
     expect(absentKey("something_new")).toBe("p.value.absent_other");
     expect(absentKey(null)).toBe("p.value.absent_other");
+  });
+  it("does not say that no value was recorded when it is only not money (AU-170)", () => {
+    expect(roiAbsentKey("unrealized")).toBe("p.value.absent_unrealized_money");
+    expect(roiAbsentKey("mixed_currency")).toBe(
+      "p.value.absent_mixed_currency",
+    );
+  });
+  it("shows the amounts behind a return only in one currency, and never a zero for none", () => {
+    const roi = { currency: "GBP", realized_minor: null, investment_minor: 5 };
+    expect(roiAmounts(roi)).toBe("actual cost: £0.05");
+    expect(roiAmounts({ ...roi, realized_minor: 100 })).toBe(
+      "£1.00 of value against £0.05 of actual cost",
+    );
+    expect(roiAmounts({ ...roi, currency: null })).toBeNull();
+    expect(roiAmounts({ ...roi, investment_minor: null })).toBeNull();
   });
   it("names where a target was promised", () => {
     expect(SOURCES).toEqual(["charter", "gate_review"]);

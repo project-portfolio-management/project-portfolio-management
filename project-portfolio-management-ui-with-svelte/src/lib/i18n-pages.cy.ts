@@ -7924,7 +7924,7 @@ export const PAGES_CY: Record<PageKey, string> = {
   "p.value.absent_no_denominator":
     "nid oes dim i'w osod yn ei erbyn (dim cost gwirioneddol, na tharged)",
   "p.value.absent_mixed_currency":
-    "mae'r llinellau cyllideb yn defnyddio mwy nag un arian cyfred",
+    "mae'r arian, a enillwyd ac a wariwyd, mewn mwy nag un arian cyfred",
   "p.value.absent_no_baseline": "nid oes llinell sylfaen cyllideb",
   "p.value.absent_no_responses": "nid oes neb wedi ymateb",
   "p.value.absent_overflow": "mae'r ffigur yn rhy fawr i'w gyfrifo",
@@ -10549,4 +10549,39 @@ export const PAGES_CY: Record<PageKey, string> = {
   "p.auditor.any_action": "Unrhyw weithred",
   "p.plans.pid.earned_value.lights_values":
     "effeithlonrwydd amserlen a chost (SPI a CPI) yn wyrdd o {green}, yn goch islaw {red}; effeithlonrwydd cost sydd ei angen o hyd (TCPI) yn wyrdd hyd at {needGreen}, yn goch uwchlaw {needRed}",
+  "p.plans.pid.what_if.unplaced_work":
+    "▲ Gwaith wedi'i aseinio heb ddiwrnod gwaith i'w brisio arno, felly heb gost: {before} cynt, {after} wedyn.",
+  "p.moves.cost_unknown": "ddim yn hysbys, gan na ellid prisio unrhyw waith",
+  "p.value.absent_unrealized_money": "ni chofnodwyd unrhyw werth mewn arian",
+  "p.value.roi_amounts":
+    "{realized} o werth yn erbyn {spent} o gost wirioneddol",
+  "p.value.roi_spent": "cost wirioneddol: {spent}",
+  "p.value.points_not_money_one":
+    "Nid yw {n} pwynt gwerth yn arian, felly nid yw yn yr elw.",
+  "p.value.points_not_money_other":
+    "Nid yw {n} pwynt gwerth yn arian, felly nid ydynt yn yr elw.",
+  "p.common.board_cut":
+    "Darllenwyd {read} o {tasks} tasg y cynllun, felly mae'r ffigurau hyn yn gadael rhai allan.",
+  "p.plans.pid.board.standup_cut":
+    "Digwyddodd mwy nag a ddarllenir ar unwaith: dim ond y {n} digwyddiad diweddaraf a gyfrifir.",
+  "p.exceptions.cut":
+    "Dangosir {shown} o {matching} eithriad. Hidlwch y rhestr i weld rhai eraill.",
+  "p.exceptions.cut_elsewhere":
+    "Ni ddarllenwyd pob eithriad, felly gall un o'r rhaglen hon fod ar goll yma.",
+  "p.commitments.cut":
+    "Dim ond y misoedd diweddaraf a ddarllenwyd, felly gall ymrwymiad cynharach fod ar goll.",
+  "p.frontier.broken_cap":
+    "Mae'r gost a gynlluniwyd, {total}, dros y cap o {cap}.",
+  "p.frontier.member_deleted":
+    "Dilëwyd {name}. Nid yw mewn unrhyw ffigur, ac ni ellir ymrwymo'r senario: gwnewch ef eto hebddo.",
+  "p.frontier.must_include_missing":
+    "Rhaid cynnwys {name}, ac nid yw wedi'i gynnwys.",
+  "p.funding.left_allocation":
+    "Gadawodd y llinell ei dyraniad hefyd, gan mai arian yr hen ffynhonnell ydyw.",
+  "l.import_view.parent_loop":
+    "byddai'r rhieni a osodwyd yn y cynllun yn rhoi'r dasg oddi tani hi ei hun, felly gadawyd ei rhiant fel yr oedd",
+  "p.readings.rollup_board_cut_one":
+    "Mae gan {n} cynllun fwy o dasgau nag a ddarllenwyd, felly mae'r ffigurau hyn yn gadael rhai allan.",
+  "p.readings.rollup_board_cut_other":
+    "Mae gan {n} cynllun fwy o dasgau nag a ddarllenwyd, felly mae'r ffigurau hyn yn gadael rhai allan.",
 };

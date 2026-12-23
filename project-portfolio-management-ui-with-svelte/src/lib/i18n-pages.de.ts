@@ -8076,7 +8076,7 @@ export const PAGES_DE: Record<PageKey, string> = {
   "p.value.absent_no_denominator":
     "es gibt nichts zum Vergleichen (keine Ist-Kosten oder kein Ziel)",
   "p.value.absent_mixed_currency":
-    "die Budgetposten verwenden mehr als eine Währung",
+    "das Geld, Ertrag und Ausgaben, ist in mehr als einer Währung",
   "p.value.absent_no_baseline": "es gibt keine Budget-Basislinie",
   "p.value.absent_no_responses": "niemand hat geantwortet",
   "p.value.absent_overflow": "die Zahl ist zu groß zum Berechnen",
@@ -10785,4 +10785,38 @@ export const PAGES_DE: Record<PageKey, string> = {
   "p.auditor.any_action": "Jede Aktion",
   "p.plans.pid.earned_value.lights_values":
     "Termin- und Kosteneffizienz (SPI und CPI) grün ab {green}, rot unter {red}; noch nötige Kosteneffizienz (TCPI) grün bis {needGreen}, rot über {needRed}",
+  "p.plans.pid.what_if.unplaced_work":
+    "▲ Zugewiesene Arbeit ohne Arbeitstag, an dem sie bewertet werden kann, daher ohne Kosten: vorher {before}, nachher {after}.",
+  "p.moves.cost_unknown":
+    "nicht bekannt, da keine Arbeit bewertet werden konnte",
+  "p.value.absent_unrealized_money": "es ist kein Wert in Geld erfasst",
+  "p.value.roi_amounts": "{realized} an Wert gegenüber {spent} an Ist-Kosten",
+  "p.value.roi_spent": "Ist-Kosten: {spent}",
+  "p.value.points_not_money_one":
+    "{n} Wertpunkt ist kein Geld und daher nicht in der Rendite.",
+  "p.value.points_not_money_other":
+    "{n} Wertpunkte sind kein Geld und daher nicht in der Rendite.",
+  "p.common.board_cut":
+    "Von den {tasks} Aufgaben des Vorhabens wurden {read} gelesen; diese Zahlen lassen also einige aus.",
+  "p.plans.pid.board.standup_cut":
+    "Es ist mehr geschehen, als auf einmal gelesen wird: nur die letzten {n} Ereignisse sind gezählt.",
+  "p.exceptions.cut":
+    "{shown} von {matching} Ausnahmen werden angezeigt. Filtern Sie die Liste, um andere zu sehen.",
+  "p.exceptions.cut_elsewhere":
+    "Nicht jede Ausnahme wurde gelesen; hier kann also eine dieses Programms fehlen.",
+  "p.commitments.cut":
+    "Nur die letzten Monate wurden gelesen; eine frühere Zusage kann also fehlen.",
+  "p.frontier.broken_cap":
+    "Die geplanten Kosten von {total} liegen über der Obergrenze von {cap}.",
+  "p.frontier.member_deleted":
+    "{name} wurde gelöscht. Es steckt in keiner Zahl, und das Szenario kann nicht festgeschrieben werden: Legen Sie es ohne diesen Eintrag neu an.",
+  "p.frontier.must_include_missing": "{name} muss enthalten sein, fehlt aber.",
+  "p.funding.left_allocation":
+    "Der Posten hat auch seine Zuteilung verlassen, da sie Geld der alten Quelle ist.",
+  "l.import_view.parent_loop":
+    "mit den im Vorhaben gesetzten übergeordneten Aufgaben läge die Aufgabe unter sich selbst, daher blieb ihre übergeordnete Aufgabe, wie sie war",
+  "p.readings.rollup_board_cut_one":
+    "{n} Vorhaben hat mehr Aufgaben, als gelesen wurden; diese Zahlen lassen also einige aus.",
+  "p.readings.rollup_board_cut_other":
+    "{n} Vorhaben haben mehr Aufgaben, als gelesen wurden; diese Zahlen lassen also einige aus.",
 };

@@ -40,3 +40,19 @@ export function issuesStopAt(answer: {
 }): number | null {
   return answer.truncated ? answer.issues.length : null;
 }
+
+/** What an answer made from a plan's tasks says of the tasks it was made from (AU-172). */
+export interface BoardRead {
+  /** The plan's live tasks. */
+  tasks: number;
+  /** How many of them were read. */
+  tasks_read: number;
+  truncated: boolean;
+}
+
+/** Of several answers about one plan, what the first that was cut read; null when each read every task, or does not say. */
+export function boardCut(
+  ...boards: readonly (BoardRead | null | undefined)[]
+): BoardRead | null {
+  return boards.find((b) => b?.truncated) ?? null;
+}

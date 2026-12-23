@@ -220,6 +220,21 @@ test("a demand commitment is checked, sent in the reader's number format, and it
   await audit(page);
 });
 
+test("a list of the latest months says that earlier ones are left out (AU-172)", async ({
+  page,
+}) => {
+  await stub(page, (b) => saved(b), []);
+  await page.route("**/api/capacity-commitments", (r) =>
+    r.fulfill({ json: { commitments: [], truncated: true } }),
+  );
+  await page.goto("/en-001/capacity-commitments");
+  await expect(
+    page.getByText(
+      "Only the latest months were read, so an earlier commitment may be missing.",
+    ),
+  ).toBeVisible();
+});
+
 test("a zero is the withdrawal, a refusal is said plainly, and a supply commitment is never sent", async ({
   page,
 }) => {

@@ -26,10 +26,11 @@
   import DataTable from "#lib/components/DataTable.svelte";
   import type { DataGridCellContext, DataGridColumn } from "@lilydesignsystem/svelte-data-grid";
   import { t, localeHref, tn } from "#lib/i18n.svelte.js";
-  import { arrow, formatDecimal } from "#lib/locale-format.js";
+  import { arrow, formatDecimal, formatInteger } from "#lib/locale-format.js";
   import { page } from "$app/state";
   import CumulativeFlow from "#lib/components/CumulativeFlow.svelte";
   import { PpmClient, type PlanWorkflow } from "#lib/api/ppm.js";
+  import { boardCut } from "#lib/list-stops.js";
   import FlowMix from "#lib/components/FlowMix.svelte";
   import {
     TbaClient,
@@ -85,6 +86,8 @@
     void load(windowDays);
   });
 
+  /** Not every task of a very large plan is read; every figure here is then of those that were (AU-172). */
+  const cut = $derived(boardCut(analysis?.board, aging?.board, constraints?.board, flow?.board, cfd?.board));
   const sle = $derived(analysis?.service_level_expectation ?? null);
   const summary = $derived(analysis?.plan_analysis ?? null);
   const efficiency = $derived(summary?.aggregate_flow_efficiency.value ?? null);
@@ -153,6 +156,8 @@
 </p>
 
 {#if error}<p class="banner" role="alert">{error}</p>{/if}
+
+{#if cut}<p class="banner" role="note" data-testid="board-cut">{t("p.common.board_cut", { read: formatInteger(cut.tasks_read), tasks: formatInteger(cut.tasks) })}</p>{/if}
 
 {#if analysis && summary}
   <!-- The headline row: an expectation you can quote, and the ratio

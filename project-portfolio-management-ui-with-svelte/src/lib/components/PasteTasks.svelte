@@ -5,6 +5,7 @@
   the same rows again updates the tasks it made before and never duplicates them.
 -->
 <script lang="ts">
+  import UnmappedReasons from "#lib/components/UnmappedReasons.svelte";
   import DataTable from "#lib/components/DataTable.svelte";
   import { PpmClient, type TrackerImportReport } from "#lib/api/ppm.js";
   import { errorText } from "#lib/error-text.js";
@@ -112,7 +113,7 @@
         <p role="status">{summaryText(shown)}</p>
         {#each unmappedGroups(shown.unmapped) as g (g.title)}
           <h4>{g.title}</h4>
-          <ul>{#each g.reasons as r (r)}<li>{r}</li>{/each}</ul>
+          <UnmappedReasons reasons={g.reasons} />
         {/each}
       </section>
     {/if}

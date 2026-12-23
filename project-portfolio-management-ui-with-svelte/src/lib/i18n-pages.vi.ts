@@ -7852,7 +7852,7 @@ export const PAGES_VI: Record<PageKey, string> = {
   "p.value.absent_no_denominator":
     "không có gì để đối chiếu (không có chi phí thực tế, hoặc không có mục tiêu)",
   "p.value.absent_mixed_currency":
-    "các dòng ngân sách dùng nhiều hơn một loại tiền",
+    "tiền, thu được và đã chi, dùng nhiều hơn một loại tiền",
   "p.value.absent_no_baseline": "không có đường cơ sở ngân sách",
   "p.value.absent_no_responses": "chưa ai phản hồi",
   "p.value.absent_overflow": "số liệu quá lớn để tính",
@@ -10446,4 +10446,37 @@ export const PAGES_VI: Record<PageKey, string> = {
   "p.auditor.any_action": "Mọi hành động",
   "p.plans.pid.earned_value.lights_values":
     "hiệu quả tiến độ và chi phí (SPI và CPI) xanh từ {green}, đỏ khi dưới {red}; hiệu quả chi phí còn cần đạt (TCPI) xanh đến {needGreen}, đỏ khi trên {needRed}",
+  "p.plans.pid.what_if.unplaced_work":
+    "▲ Công việc đã giao nhưng không có ngày làm việc nào để tính giá, nên không có chi phí: trước {before}, sau {after}.",
+  "p.moves.cost_unknown": "chưa biết, vì không tính giá được công việc nào",
+  "p.value.absent_unrealized_money": "chưa ghi nhận giá trị nào bằng tiền",
+  "p.value.roi_amounts": "giá trị {realized} so với chi phí thực tế {spent}",
+  "p.value.roi_spent": "chi phí thực tế: {spent}",
+  "p.value.points_not_money_one":
+    "{n} điểm giá trị không phải là tiền, nên không nằm trong tỷ suất hoàn vốn.",
+  "p.value.points_not_money_other":
+    "{n} điểm giá trị không phải là tiền, nên không nằm trong tỷ suất hoàn vốn.",
+  "p.common.board_cut":
+    "Đã đọc {read} trong {tasks} nhiệm vụ của kế hoạch, nên các con số này bỏ sót một số.",
+  "p.plans.pid.board.standup_cut":
+    "Có nhiều việc xảy ra hơn mức đọc một lần: chỉ tính {n} sự kiện mới nhất.",
+  "p.exceptions.cut":
+    "Đang hiện {shown} trong {matching} ngoại lệ. Hãy lọc danh sách để xem những cái khác.",
+  "p.exceptions.cut_elsewhere":
+    "Không phải mọi ngoại lệ đều được đọc, nên ở đây có thể thiếu một ngoại lệ của chương trình này.",
+  "p.commitments.cut":
+    "Chỉ đọc các tháng gần nhất, nên có thể thiếu một cam kết trước đó.",
+  "p.frontier.broken_cap": "Chi phí dự kiến, {total}, vượt hạn mức {cap}.",
+  "p.frontier.member_deleted":
+    "{name} đã bị xóa. Nó không nằm trong con số nào và không thể cam kết kịch bản: hãy tạo lại mà không có nó.",
+  "p.frontier.must_include_missing":
+    "{name} phải có trong kịch bản nhưng lại không có.",
+  "p.funding.left_allocation":
+    "Dòng này cũng rời khoản phân bổ của nó, vì đó là tiền của nguồn cũ.",
+  "l.import_view.parent_loop":
+    "theo nhiệm vụ cha đặt trong kế hoạch, nhiệm vụ sẽ nằm dưới chính nó, nên nhiệm vụ cha được giữ nguyên",
+  "p.readings.rollup_board_cut_one":
+    "{n} kế hoạch có nhiều nhiệm vụ hơn số đã đọc, nên các con số này bỏ sót một số.",
+  "p.readings.rollup_board_cut_other":
+    "{n} kế hoạch có nhiều nhiệm vụ hơn số đã đọc, nên các con số này bỏ sót một số.",
 };

@@ -4,6 +4,7 @@
 import type { SandboxEdit, SandboxPreview } from "#lib/api/ppm.js";
 import { t, tn } from "./i18n.svelte.js";
 import { signedMoney } from "./money.js";
+import { hoursText } from "./work-view.js";
 
 export type FieldValue = string | number | null | undefined;
 const str = (v: FieldValue) => (v === null || v === undefined ? "" : String(v));
@@ -202,6 +203,21 @@ export function costReasonText(c: SandboxPreview["cost_impact"]): string {
   return c.reason === "no_finance_access"
     ? t("l.whatif_view.cost_impact_is_finance_data")
     : t("l.whatif_view.no_task_with_work_has");
+}
+
+/** Assigned work with no day to price it on, before and after, so in no cost shown; null when there is none (AU-170). */
+export function unplacedText(c: {
+  unplaced_minutes_before?: number;
+  unplaced_minutes_after?: number;
+}): string | null {
+  const before = c.unplaced_minutes_before ?? 0;
+  const after = c.unplaced_minutes_after ?? 0;
+  return before || after
+    ? t("p.plans.pid.what_if.unplaced_work", {
+        before: hoursText(before),
+        after: hoursText(after),
+      })
+    : null;
 }
 
 /** Whether a failed commit means "the plan changed" (409). */

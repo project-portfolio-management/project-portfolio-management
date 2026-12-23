@@ -445,6 +445,28 @@ test("a programme is paused with a reason citing a review, shows what it holds, 
   ]);
 });
 
+test("a reader is told when not every exception was read (AU-132)", async ({
+  page,
+}) => {
+  await stubProgramme(page);
+  await page.route(/\/api\/exceptions/, (r) =>
+    r.fulfill({
+      json: {
+        exceptions: [],
+        window_hours: 48,
+        matching: 900,
+        truncated: true,
+      },
+    }),
+  );
+  await page.goto(`/en-001/plans/${PID}/programme`);
+  await expect(
+    page.getByText(
+      "Not every exception was read, so one of this programme may be missing here.",
+    ),
+  ).toBeVisible();
+});
+
 test("a decision without the decider right is refused in the catalogue's words", async ({
   page,
 }) => {

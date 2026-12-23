@@ -58,6 +58,8 @@
   let status = $state<ProgrammeStatusView | null>(null);
   let reviews = $state<GateJourney["reviews"]>([]);
   let exceptions = $state<DeliveryException[]>([]);
+  /** The service listed only some of the deployment's exceptions, so this programme may have others (AU-132). */
+  let exceptionsCut = $state(false);
   let loadError = $state<string | null>(null);
 
   let gateError = $state<string | null>(null);
@@ -240,7 +242,10 @@
         ppm.gateJourney(pid).then((j) => (reviews = j.reviews)).catch(() => (reviews = []));
         ppm
           .deliveryExceptions()
-          .then((r) => (exceptions = r.exceptions.filter((x) => x.plan_pid === pid)))
+          .then((r) => {
+            exceptions = r.exceptions.filter((x) => x.plan_pid === pid);
+            exceptionsCut = r.truncated === true;
+          })
           .catch(() => (exceptions = []));
       }
     } catch (err) {
@@ -392,6 +397,7 @@
             </select>
           </label>
         {/if}
+        {#if exceptionsCut}<p class="small muted" role="note">{t("p.exceptions.cut_elsewhere")}</p>{/if}
         <div class="row">
           <button class="button primary" type="submit" disabled={busy}>{t("p.programme.decide")}</button>
         </div>

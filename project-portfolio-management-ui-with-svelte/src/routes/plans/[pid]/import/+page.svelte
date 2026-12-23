@@ -6,6 +6,7 @@
   listed with the reason, never dropped quietly.
 -->
 <script lang="ts">
+  import UnmappedReasons from "#lib/components/UnmappedReasons.svelte";
   import ServiceText from "#lib/components/ServiceText.svelte";
   import { untrack } from "svelte";
   import { errorText } from "#lib/error-text.js";
@@ -106,7 +107,7 @@
     {#each unmappedGroups(shown.unmapped) as g (g.title)}
       <details>
         <summary>{g.title} ({g.reasons.length})</summary>
-        <ul>{#each g.reasons as r, i (i)}<li>{r}</li>{/each}</ul>
+        <UnmappedReasons reasons={g.reasons} />
       </details>
     {/each}
   </section>

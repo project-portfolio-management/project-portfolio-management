@@ -191,6 +191,14 @@ test("costs show each currency alone, name unrated work, and hide behind a plain
         unrated: [
           { pid: "t1", title: "Build", work_minutes: 480, reason: "no_rate" },
         ],
+        unplaced_work: [
+          {
+            pid: "t2",
+            title: "Test",
+            work_minutes: 240,
+            reason: "no_working_days",
+          },
+        ],
         currencies: [
           {
             currency: "GBP",
@@ -231,6 +239,12 @@ test("costs show each currency alone, name unrated work, and hide behind a plain
   await expect(
     page.getByText(
       "Build (8 h): no rate applies, so its labour is not costed.",
+    ),
+  ).toBeVisible();
+  // AU-170: assigned work with no day to price it on is named too, with the reason.
+  await expect(
+    page.getByText(
+      "Test (4 h): has no business day to fall on, so its labour is not costed.",
     ),
   ).toBeVisible();
   await expect(page.getByText("unknown, not zero")).toBeVisible();

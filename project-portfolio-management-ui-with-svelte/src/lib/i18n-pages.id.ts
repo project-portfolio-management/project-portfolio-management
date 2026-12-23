@@ -7915,7 +7915,7 @@ export const PAGES_ID: Record<PageKey, string> = {
   "p.value.absent_no_denominator":
     "tidak ada pembanding (tidak ada biaya aktual, atau tidak ada target)",
   "p.value.absent_mixed_currency":
-    "baris anggaran memakai lebih dari satu mata uang",
+    "uang, yang diperoleh dan dibelanjakan, memakai lebih dari satu mata uang",
   "p.value.absent_no_baseline": "tidak ada garis dasar anggaran",
   "p.value.absent_no_responses": "belum ada yang menanggapi",
   "p.value.absent_overflow": "angka terlalu besar untuk dihitung",
@@ -10572,4 +10572,40 @@ export const PAGES_ID: Record<PageKey, string> = {
   "p.auditor.any_action": "Tindakan apa pun",
   "p.plans.pid.earned_value.lights_values":
     "efisiensi jadwal dan biaya (SPI dan CPI) hijau mulai {green}, merah di bawah {red}; efisiensi biaya yang masih diperlukan (TCPI) hijau hingga {needGreen}, merah di atas {needRed}",
+  "p.plans.pid.what_if.unplaced_work":
+    "▲ Pekerjaan yang ditugaskan tanpa hari kerja untuk menghitung harganya, jadi tidak dibiayai: {before} sebelumnya, {after} sesudahnya.",
+  "p.moves.cost_unknown":
+    "tidak diketahui, karena tidak ada pekerjaan yang dapat dihitung harganya",
+  "p.value.absent_unrealized_money":
+    "belum ada nilai dalam bentuk uang yang dicatat",
+  "p.value.roi_amounts": "nilai {realized} terhadap biaya aktual {spent}",
+  "p.value.roi_spent": "biaya aktual: {spent}",
+  "p.value.points_not_money_one":
+    "{n} titik nilai bukan uang, jadi tidak masuk dalam imbal hasil.",
+  "p.value.points_not_money_other":
+    "{n} titik nilai bukan uang, jadi tidak masuk dalam imbal hasil.",
+  "p.common.board_cut":
+    "{read} dari {tasks} tugas rencana ini dibaca, jadi angka ini tidak mencakup semuanya.",
+  "p.plans.pid.board.standup_cut":
+    "Yang terjadi lebih banyak daripada yang dibaca sekaligus: hanya {n} peristiwa terbaru yang dihitung.",
+  "p.exceptions.cut":
+    "{shown} dari {matching} pengecualian ditampilkan. Saring daftar untuk melihat yang lain.",
+  "p.exceptions.cut_elsewhere":
+    "Tidak semua pengecualian dibaca, jadi mungkin ada milik program ini yang tidak tampil di sini.",
+  "p.commitments.cut":
+    "Hanya bulan-bulan terbaru yang dibaca, jadi komitmen yang lebih lama mungkin tidak tampil.",
+  "p.frontier.broken_cap":
+    "Biaya yang direncanakan, {total}, melebihi batas {cap}.",
+  "p.frontier.member_deleted":
+    "{name} telah dihapus. Tidak masuk dalam angka mana pun, dan skenario tidak dapat ditetapkan: buat lagi tanpanya.",
+  "p.frontier.must_include_missing":
+    "{name} harus disertakan, tetapi tidak ada.",
+  "p.funding.left_allocation":
+    "Baris ini juga meninggalkan alokasinya, karena itu uang dari sumber lama.",
+  "l.import_view.parent_loop":
+    "induk yang ditetapkan dalam rencana akan menempatkan tugas di bawah dirinya sendiri, jadi induknya dibiarkan seperti semula",
+  "p.readings.rollup_board_cut_one":
+    "{n} rencana memiliki lebih banyak tugas daripada yang dibaca, jadi angka ini tidak mencakup semuanya.",
+  "p.readings.rollup_board_cut_other":
+    "{n} rencana memiliki lebih banyak tugas daripada yang dibaca, jadi angka ini tidak mencakup semuanya.",
 };

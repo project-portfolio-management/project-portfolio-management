@@ -3096,7 +3096,7 @@ status (a proposal edit's two 422s by their machine `code`); the service's text 
   committed scenario offers "Roll back" (`POST /api/scenarios/{pid}/rollback`), said first and asked first (it becomes
   a draft again; the commitment stays in the audit trail); Cancel sends nothing; a 409 says it is no longer committed
   and a 404 that it is gone, each after the list is read again. The list's status is in words, a comparison's `note`
-  is the catalogue's sentence, and an evaluation's violations are counted (a plural) rather than shown in the
+  is the catalogue's sentence, and an evaluation's violations are counted (a plural) and said in our words, not in the
   service's words.
 - **`/proposals`: editing a draft and the intake's forecast (EX-13).** A draft has "Edit", which reads it as stored
   (`GET /api/proposals/{pid}`; the form disabled until read) and edits it (`PUT /api/proposals/{pid}`): title, summary,
@@ -3127,7 +3127,8 @@ status (a proposal edit's two 422s by their machine `code`); the service's text 
   its action; the WSJF and RICE answers carry the formula, each component's explanation and each missing input's
   reason in English only (the page names them by key); the frontier's `value` and the forecast's `note` and `reason`
   are English; a generated scenario with no name is named by the service in English (`Generated …`); an evaluation's
-  violations are English sentences with no code, so the page counts them.
+  violations are English sentences with no code, so the page knows the three there are by their wording
+  (`src/lib/scenario-view.ts`).
 - **Tests:** `tests/unit/scoring-view.test.ts` (the models and words; each input's bounds, every problem at once; all
   eight sent, an emptied box as null, a stated zero kept; nothing for what is stored; each component and missing input
   by key; each refusal), `tests/unit/frontier-view.test.ts` (the frontier's query, the ten steps not sent, named caps in
@@ -3988,6 +3989,25 @@ was cut, with the kind's name. A list exactly as long as the cut gets the note t
   "Save types" waits until the page has loaded, as an empty list means every type.
 - **Deleting a plan** asks first, by name. Any question closes, as if answered "Cancel", when another page is opened, also with the browser's Back button
   (`ConfirmHost.svelte`).
+
+### What a figure leaves out (AU-132, AU-139, AU-170, AU-172, AU-174)
+
+The service says when an answer is not the whole, and the page that shows it says so. An absent figure is shown with its reason, never as zero.
+
+- **Costs of a plan:** assigned work with no working day to price it on is named with its hours and the reason. The what-if says how much of it there is
+  before and after the edits, and so does a deployment move, whose cost is "not known" when nothing could be priced, not "no change".
+- **Return on investment** (`/plans/{pid}/benefits`): with its currency come the value and the actual cost behind it, and how many value points are not
+  money. Without one, the reason: the money is in more than one currency, or no value is recorded in money.
+- **Tasks** (`src/lib/list-stops.ts`, `boardCut`): the flow page, the delivery forecast and the flow across contained plans say when not every task was read,
+  and the stand-up when more happened than it counts.
+- **Exceptions:** the register says how many there are when it shows only some, and a programme's page that one of its own may be missing. The
+  capacity commitments say when they hold the latest months only.
+- **Scenarios:** each constraint a scenario breaks is a sentence of ours with the money and the plan's name (`src/lib/scenario-view.ts`), also under a comparison. A deleted
+  member has no name any more and is shown by the start of its id. The test reads the service's sentences, and one it does not know is shown as English.
+- **Funding:** a line whose funding source changes says that it also left its allocation.
+- **Imports:** a parent left out because of the parents set in the plan is said in words. The other reasons are the service's, and marked as English.
+
+The weekly digest (`plans_not_measured`) is read by no page; its notification says it itself.
 
 ## What a task's state means (AU-168, in the interface)
 

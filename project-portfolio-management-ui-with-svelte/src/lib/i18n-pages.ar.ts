@@ -7516,7 +7516,7 @@ export const PAGES_AR: Record<PageKey, string> = {
   "p.value.absent_unrealized": "لم تُسجَّل أي قيمة",
   "p.value.absent_no_denominator":
     "لا يوجد ما يُقارن به (لا تكلفة فعلية أو لا هدف)",
-  "p.value.absent_mixed_currency": "تستخدم بنود الميزانية أكثر من عملة",
+  "p.value.absent_mixed_currency": "المال، المكتسب والمنفق، بأكثر من عملة",
   "p.value.absent_no_baseline": "لا يوجد خط أساس للميزانية",
   "p.value.absent_no_responses": "لم يستجب أحد",
   "p.value.absent_overflow": "الرقم أكبر من أن يُحسب",
@@ -9981,4 +9981,34 @@ export const PAGES_AR: Record<PageKey, string> = {
   "p.auditor.any_action": "أي إجراء",
   "p.plans.pid.earned_value.lights_values":
     "كفاءة الجدول والتكلفة (SPI وCPI) خضراء من {green} وحمراء دون {red}؛ وكفاءة التكلفة التي ما زالت مطلوبة (TCPI) خضراء حتى {needGreen} وحمراء فوق {needRed}",
+  "p.plans.pid.what_if.unplaced_work":
+    "▲ عمل مُسند بلا يوم عمل يُسعَّر عليه، فلا تُحسب تكلفته: {before} قبل، {after} بعد.",
+  "p.moves.cost_unknown": "غير معروفة، إذ تعذّر تسعير أي عمل",
+  "p.value.absent_unrealized_money": "لم تُسجَّل أي قيمة بالمال",
+  "p.value.roi_amounts": "قيمة {realized} مقابل تكلفة فعلية {spent}",
+  "p.value.roi_spent": "التكلفة الفعلية: {spent}",
+  "p.value.points_not_money_one":
+    "{n} نقطة قيمة ليست مالًا، فلا تدخل في العائد.",
+  "p.value.points_not_money_other":
+    "{n} من نقاط القيمة ليست مالًا، فلا تدخل في العائد.",
+  "p.common.board_cut":
+    "قُرئت {read} من مهام الخطة البالغة {tasks}، فهذه الأرقام تُغفل بعضها.",
+  "p.plans.pid.board.standup_cut":
+    "حدث أكثر مما يُقرأ دفعة واحدة: تُحسب آخر {n} من الأحداث فقط.",
+  "p.exceptions.cut":
+    "يُعرض {shown} من {matching} من الاستثناءات. رشّح القائمة لترى غيرها.",
+  "p.exceptions.cut_elsewhere":
+    "لم تُقرأ كل الاستثناءات، فقد ينقص هنا استثناء لهذا البرنامج.",
+  "p.commitments.cut": "قُرئت أحدث الأشهر فقط، فقد ينقص التزام أقدم.",
+  "p.frontier.broken_cap": "التكلفة المخططة، {total}، فوق السقف البالغ {cap}.",
+  "p.frontier.member_deleted":
+    "حُذف {name}. لا يدخل في أي رقم، ولا يمكن اعتماد السيناريو: أنشئه من جديد من دونه.",
+  "p.frontier.must_include_missing": "يجب إدراج {name}، وهو غير مدرج.",
+  "p.funding.left_allocation": "ترك البند أيضًا مخصصه، لأنه مال المصدر القديم.",
+  "l.import_view.parent_loop":
+    "العناصر الأصلية المحددة في الخطة كانت ستضع المهمة تحت نفسها، فتُرك أصلها كما كان",
+  "p.readings.rollup_board_cut_one":
+    "{n} خطة فيها مهام أكثر مما قُرئ، فهذه الأرقام تُغفل بعضها.",
+  "p.readings.rollup_board_cut_other":
+    "{n} من الخطط فيها مهام أكثر مما قُرئ، فهذه الأرقام تُغفل بعضها.",
 };

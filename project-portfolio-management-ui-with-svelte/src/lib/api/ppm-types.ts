@@ -6,6 +6,7 @@ import type {
   RoadmapItem,
   ShownTranslations,
 } from "#lib/product-roadmap-view.js";
+import type { BoardRead } from "#lib/list-stops.js";
 import { t } from "../i18n.svelte.js";
 
 // ---- wire shapes (mirroring the service responses) ----
@@ -1875,6 +1876,8 @@ export interface ScenarioEvaluation {
     planned_by_currency: [string, number][];
     total_exposure: number;
     total_alignment: number;
+    /** Members that were deleted: in no total, and each a violation (AU-139). */
+    missing_members?: string[];
     violations: string[];
   };
 }
@@ -2295,6 +2298,13 @@ export interface CostPlan {
     work_minutes: number;
     reason: string;
   }>;
+  /** Assigned work with no working day to price it on, so in no figure; absent from an older service (AU-170). */
+  unplaced_work?: Array<{
+    pid: string;
+    title: string;
+    work_minutes: number;
+    reason: string;
+  }>;
   unplaced: Array<{
     cost_pid: string;
     task_pid: string;
@@ -2391,6 +2401,9 @@ export interface SandboxPreview {
         }>;
         unrated_minutes_before: number;
         unrated_minutes_after: number;
+        /** Assigned work with no working day to price it on; absent from an older service (AU-170). */
+        unplaced_minutes_before?: number;
+        unplaced_minutes_after?: number;
       };
   masked: boolean;
   note: string;
@@ -3603,6 +3616,8 @@ export interface Standup {
     move: unknown;
   }>;
   blocked_now: Task[];
+  /** More happened than is listed (AU-132). */
+  truncated?: boolean;
   risks_raised_estate_wide: number;
 }
 
@@ -4800,11 +4815,15 @@ export interface ValueRealization {
   transformation_roi: {
     basis_points: number | null;
     absent: ValueAbsent | null;
+    /** The one currency of both amounts; `null` when there is no money, or more than one currency. */
+    currency?: string | null;
     /** `null` with `unrealized` or `mixed_currency`. */
     realized_minor: number | null;
     /** `null` with `mixed_currency`. */
     investment_minor: number | null;
     measured_share_basis_points: number | null;
+    /** Value points that are not money, so are in no figure here. */
+    points_not_money?: number;
   };
   time_to_value: {
     observations: number;
@@ -5247,6 +5266,7 @@ export interface PlanFlowRollup {
   by_plan: {
     plan: { pid: string; name: string };
     depth: number;
+    board?: BoardRead;
     tasks: number;
     finished: number;
     work_in_progress: number;
@@ -5287,6 +5307,7 @@ export interface DeliveryForecastQuery {
 export interface DeliveryForecast {
   as_of: string;
   plan: { pid: string; name: string };
+  board?: BoardRead;
   throughput_history: number[];
   open_items: number;
   batch: {

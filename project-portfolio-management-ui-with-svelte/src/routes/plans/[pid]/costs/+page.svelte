@@ -287,6 +287,9 @@
   {#each [...(plan?.unrated ?? []), ...(plan?.unassigned ?? [])] as u, i (i)}
     <p class="small">{t("p.plans.pid.costs.so_its_labour_is_not", { title: u.title, hoursText: hoursText(u.work_minutes), reason: NO_RATE_TEXT[u.reason] ?? u.reason })}</p>
   {/each}
+  {#each plan?.unplaced_work ?? [] as u (u.pid)}
+    <p class="small">{t("p.plans.pid.costs.so_its_labour_is_not", { title: u.title, hoursText: hoursText(u.work_minutes), reason: UNPLACED_TEXT[u.reason] ?? u.reason })}</p>
+  {/each}
   {#each plan?.unplaced ?? [] as u, i (i)}
     <p class="small">{t("p.plans.pid.costs.an_expense_of_so_it", { money: money(u.amount_minor, u.currency), reason: UNPLACED_TEXT[u.reason] ?? u.reason })}</p>
   {/each}

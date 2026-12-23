@@ -132,6 +132,47 @@ async function stub(
   return sent;
 }
 
+test("a scenario that cannot be chosen says why, in the reader's language (AU-139)", async ({
+  page,
+}) => {
+  await stub(page);
+  await page.route("**/api/scenarios/s1/evaluate", (r) =>
+    r.fulfill({
+      json: {
+        pid: "s1",
+        name: "Roomy",
+        status: "draft",
+        feasible: false,
+        evaluation: {
+          planned_by_currency: [["GBP", 150000]],
+          total_exposure: 0,
+          total_alignment: 0,
+          missing_members: [UNKNOWN],
+          violations: [
+            "budget cap exceeded: 150000 > 100000 GBP (minor units)",
+            `member ${UNKNOWN} is missing: it was deleted`,
+            `must-include member ${PID} is missing`,
+            "a rule of a later service",
+          ],
+        },
+      },
+    }),
+  );
+  await page.goto("/en-001/scenarios");
+  await page.getByRole("button", { name: "Evaluate" }).first().click();
+  const why = page.getByTestId("violations");
+  await expect(why.getByRole("listitem")).toHaveText([
+    "The planned cost, £1,500.00, is over the cap of £1,000.00.",
+    "#99999999 was deleted. It is in no figure, and the scenario cannot be committed: make it again without it.",
+    "Website replatform must be included, and is not.",
+    "a rule of a later service",
+  ]);
+  await expect(why.getByText("a rule of a later service")).toHaveAttribute(
+    "lang",
+    "en",
+  );
+});
+
 test("the frontier: its rules said first, checked before anything is asked, drawn with its table twin, and a point's choice", async ({
   page,
 }) => {

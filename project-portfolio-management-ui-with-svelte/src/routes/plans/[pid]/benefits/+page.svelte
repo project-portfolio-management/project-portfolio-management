@@ -23,6 +23,8 @@
     METHODS,
     METHOD_KEY,
     absentKey,
+    roiAbsentKey,
+    roiAmounts,
     sourceKey,
     valuePointBody,
     valuePointRefusalKey,
@@ -287,6 +289,7 @@
   {#if valueError}<p class="banner error" role="alert">{valueError}</p>{/if}
   {#if value}
     {@const roi = value.transformation_roi}
+    {@const amounts = roiAmounts(roi)}
     {@const ttv = value.time_to_value}
     {@const ad = value.adoption}
     <ul class="small figures">
@@ -294,9 +297,11 @@
         {#if roi.basis_points !== null}
           {t("p.value.roi", { pct: formatBasisPoints(roi.basis_points, 1) })}
         {:else}
-          {t("p.value.roi_absent", { reason: t(absentKey(roi.absent)) })}
+          {t("p.value.roi_absent", { reason: t(roiAbsentKey(roi.absent)) })}
         {/if}
+        {#if amounts}{` · ${amounts}`}{/if}
         {#if roi.measured_share_basis_points !== null}{` · ${t("p.value.measured_share", { pct: formatBasisPoints(roi.measured_share_basis_points, 0) })}`}{/if}
+        {#if roi.points_not_money}{` · ${tn("p.value.points_not_money", roi.points_not_money, { n: formatInteger(roi.points_not_money) })}`}{/if}
       </li>
       <li data-testid="value-ttv">
         {#if ttv.absent === null && ttv.p50_days !== null}

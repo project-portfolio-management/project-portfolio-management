@@ -1,0 +1,33 @@
+// Why a scenario cannot be chosen (`/scenarios`, AU-139). The service names each constraint a scenario breaks in an English
+// sentence that holds amounts in minor units and record ids. The three it writes are said in the reader's language, with the
+// money and the plan's name; a sentence this page does not know stays the service's and is marked as English.
+import { money } from "./api/ppm.js";
+import { t } from "./i18n.svelte.js";
+
+const CAP = /^budget cap exceeded: (-?\d+) > (-?\d+) (\S+) \(minor units\)$/;
+const DELETED = /^member (\S+) is missing: it was deleted$/;
+const LEFT_OUT = /^must-include member (\S+) is missing$/;
+
+/** The words for one broken constraint; a member without a name in `names` is shown by the start of its id. */
+export function violationWords(
+  sentence: string,
+  names: ReadonlyMap<string, string>,
+): { text: string; fromService: boolean } {
+  const name = (pid: string) => names.get(pid) ?? `#${pid.slice(0, 8)}`;
+  const said = (text: string) => ({ text, fromService: false });
+  const cap = CAP.exec(sentence);
+  if (cap)
+    return said(
+      t("p.frontier.broken_cap", {
+        total: money(Number(cap[1]), cap[3]!),
+        cap: money(Number(cap[2]), cap[3]!),
+      }),
+    );
+  const gone = DELETED.exec(sentence);
+  if (gone)
+    return said(t("p.frontier.member_deleted", { name: name(gone[1]!) }));
+  const out = LEFT_OUT.exec(sentence);
+  if (out)
+    return said(t("p.frontier.must_include_missing", { name: name(out[1]!) }));
+  return { text: sentence, fromService: true };
+}

@@ -52,6 +52,26 @@ async function stub(
 }
 
 test.describe("task board", () => {
+  test("a stand-up of more than is read at once says so (AU-132)", async ({
+    page,
+  }) => {
+    await stub(page, []);
+    await page.route("**/api/plans/w-1/standup", (r) =>
+      r.fulfill({
+        json: {
+          tasks_created: [{ at: "", task: "A", actor: null }],
+          tasks_moved: [{ at: "", task: "B", actor: null, move: null }],
+          blocked_now: [],
+          truncated: true,
+        },
+      }),
+    );
+    await page.goto("/en-001/plans/w-1/board");
+    await expect(page.getByTestId("standup")).toContainText(
+      "More happened than is read at once: only the latest 2 events are counted.",
+    );
+  });
+
   test("shows a card's assignee and points as fields, and says a blocked task is blocked in words", async ({
     page,
   }) => {

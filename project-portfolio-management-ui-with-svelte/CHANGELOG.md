@@ -279,6 +279,20 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 - Not done: a test reads the action names from the service's source, but not a name the service holds in a variable. The CSV of the evidence pack
   that the service writes still holds codes. Not run against a real service.
 
+### Added — what a figure leaves out is said (AU-132, AU-139, AU-170, AU-172, AU-174, 2026-12-23)
+
+- The service sends these, and no page showed them. The planned costs name assigned work that has no day to be priced on. The what-if and a deployment
+  move say how much of it there is; a move whose cost nobody could work out said "no labour cost change".
+- The return on investment shows the value and the cost behind it, in their currency, and how many value points are not money. Its reasons name all
+  the money, not only the budget lines, and "no value recorded" is no longer said when there is value that is not money.
+- The flow page, the delivery forecast, the flow of contained plans, the stand-up, the exceptions, a programme's page and the capacity commitments say when
+  not everything was read.
+- A scenario says which constraints it breaks, a deleted member among them, also in a comparison. A budget line says when it leaves its allocation. An import
+  says in words that the plan's own parents left a parent out; the service's other reasons are marked as English.
+- Nothing to do: the tolerances page said already that not every plan was measured. The weekly digest is read by no page.
+- Not done: a deleted member is shown by the start of its id, as the service sends no name. The preview of an import does not say which parents will be left
+  out, as the service does not. The texts are machine-written in the other languages and not reviewed. Not run against a real service.
+
 ## [0.3.1] - 2026-12-20
 
 ### Fixed — the boards have the states of the plan's workflow as their columns (AU-189, 2026-12-23)

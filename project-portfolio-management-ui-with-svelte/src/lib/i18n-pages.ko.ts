@@ -7672,7 +7672,8 @@ export const PAGES_KO: Record<PageKey, string> = {
   "p.value.absent_unrealized": "기록된 가치가 없습니다",
   "p.value.absent_no_denominator":
     "비교할 기준이 없습니다(실제 비용이 없거나 목표가 없음)",
-  "p.value.absent_mixed_currency": "예산 항목이 둘 이상의 통화를 사용합니다",
+  "p.value.absent_mixed_currency":
+    "얻은 돈과 쓴 돈이 둘 이상의 통화로 되어 있습니다",
   "p.value.absent_no_baseline": "예산 기준선이 없습니다",
   "p.value.absent_no_responses": "응답한 사람이 없습니다",
   "p.value.absent_overflow": "수치가 너무 커서 계산할 수 없습니다",
@@ -10195,4 +10196,37 @@ export const PAGES_KO: Record<PageKey, string> = {
   "p.auditor.any_action": "모든 작업",
   "p.plans.pid.earned_value.lights_values":
     "일정 및 비용 효율(SPI와 CPI)은 {green} 이상이면 녹색, {red} 미만이면 적색; 앞으로 필요한 비용 효율(TCPI)은 {needGreen} 이하이면 녹색, {needRed} 초과이면 적색",
+  "p.plans.pid.what_if.unplaced_work":
+    "▲ 단가를 적용할 근무일이 없어 비용에 넣지 않은 배정된 작업: 이전 {before}, 이후 {after}.",
+  "p.moves.cost_unknown": "알 수 없음(단가를 적용할 수 있는 작업이 없음)",
+  "p.value.absent_unrealized_money": "금액으로 기록된 가치가 없습니다",
+  "p.value.roi_amounts": "실제 비용 {spent} 대비 가치 {realized}",
+  "p.value.roi_spent": "실제 비용: {spent}",
+  "p.value.points_not_money_one":
+    "가치 포인트 {n}개는 금액이 아니므로 수익률에 들어 있지 않습니다.",
+  "p.value.points_not_money_other":
+    "가치 포인트 {n}개는 금액이 아니므로 수익률에 들어 있지 않습니다.",
+  "p.common.board_cut":
+    "계획의 작업 {tasks}개 중 {read}개를 읽었으므로 이 수치에는 빠진 것이 있습니다.",
+  "p.plans.pid.board.standup_cut":
+    "한 번에 읽는 것보다 많은 일이 있었습니다. 최근 이벤트 {n}개만 셉니다.",
+  "p.exceptions.cut":
+    "예외 {matching}개 중 {shown}개를 표시합니다. 다른 예외를 보려면 목록을 필터링하세요.",
+  "p.exceptions.cut_elsewhere":
+    "모든 예외를 읽지 않았으므로 이 프로그램의 예외가 여기에 빠져 있을 수 있습니다.",
+  "p.commitments.cut":
+    "최근 몇 달만 읽었으므로 그 이전의 약정이 빠져 있을 수 있습니다.",
+  "p.frontier.broken_cap": "계획 비용 {total}이(가) 상한 {cap}을(를) 넘습니다.",
+  "p.frontier.member_deleted":
+    "{name}이(가) 삭제되었습니다. 어떤 수치에도 들어 있지 않으며 이 시나리오는 확정할 수 없습니다. 이 항목 없이 다시 만드세요.",
+  "p.frontier.must_include_missing":
+    "{name}은(는) 반드시 포함해야 하지만 포함되어 있지 않습니다.",
+  "p.funding.left_allocation":
+    "이 항목은 배정에서도 빠졌습니다. 그 배정은 이전 재원의 돈이기 때문입니다.",
+  "l.import_view.parent_loop":
+    "계획에 설정된 상위 작업대로라면 작업이 자기 자신 아래에 놓이므로 상위 작업을 그대로 두었습니다",
+  "p.readings.rollup_board_cut_one":
+    "읽은 것보다 작업이 많은 계획이 {n}개 있으므로 이 수치에는 빠진 것이 있습니다.",
+  "p.readings.rollup_board_cut_other":
+    "읽은 것보다 작업이 많은 계획이 {n}개 있으므로 이 수치에는 빠진 것이 있습니다.",
 };

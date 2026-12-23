@@ -156,6 +156,32 @@ test("a plan's lines each get a source or none; a retired one shows only on the 
   ]);
 });
 
+test("a line that leaves its allocation with its old source is told so (AU-170)", async ({
+  page,
+}) => {
+  await stubFunding(page);
+  await page.route("**/budget-lines/l1/funding-source", (r) =>
+    r.fulfill({
+      json: {
+        line: "l1",
+        funding_source_pid: "s1",
+        funding_allocation_pid: null,
+        left_allocation_pid: "a1",
+      },
+    }),
+  );
+  await page.goto("/en-001/funding");
+  await settle(page);
+  const lines = page.getByRole("region", {
+    name: "Budget lines and their funding source",
+  });
+  await lines.getByLabel("Plan").selectOption(PID);
+  await lines.getByLabel("Funding source: Servers").selectOption("s1");
+  await expect(lines.getByRole("status")).toHaveText(
+    "The line's funding source is set. The line also left its allocation, as that is money of the old source.",
+  );
+});
+
 test("a refused line choice is said in the catalogue's words and put back", async ({
   page,
 }) => {

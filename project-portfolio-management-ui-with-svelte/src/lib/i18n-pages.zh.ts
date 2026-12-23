@@ -7201,7 +7201,7 @@ export const PAGES_ZH: Record<PageKey, string> = {
   "p.value.adoption_none": "未记录采用率读数。",
   "p.value.absent_unrealized": "尚未记录任何价值",
   "p.value.absent_no_denominator": "没有可比较的基数（无实际成本或无目标）",
-  "p.value.absent_mixed_currency": "预算条目使用了多种币种",
+  "p.value.absent_mixed_currency": "收入和支出的金额使用了多种币种",
   "p.value.absent_no_baseline": "没有预算基线",
   "p.value.absent_no_responses": "无人回应",
   "p.value.absent_overflow": "数字过大，无法计算",
@@ -9580,4 +9580,33 @@ export const PAGES_ZH: Record<PageKey, string> = {
   "p.auditor.any_action": "任何操作",
   "p.plans.pid.earned_value.lights_values":
     "进度和成本效率（SPI 和 CPI）达到 {green} 为绿色，低于 {red} 为红色；仍需达到的成本效率（TCPI）不超过 {needGreen} 为绿色，高于 {needRed} 为红色",
+  "p.plans.pid.what_if.unplaced_work":
+    "▲ 已分配但没有工作日可用来计价的工作，因此未计入成本：之前 {before}，之后 {after}。",
+  "p.moves.cost_unknown": "未知，因为没有工作可以计价",
+  "p.value.absent_unrealized_money": "没有记录以金额表示的价值",
+  "p.value.roi_amounts": "价值 {realized}，实际成本 {spent}",
+  "p.value.roi_spent": "实际成本：{spent}",
+  "p.value.points_not_money_one": "{n} 个价值点不是金额，因此不计入回报率。",
+  "p.value.points_not_money_other": "{n} 个价值点不是金额，因此不计入回报率。",
+  "p.common.board_cut":
+    "该计划共有 {tasks} 项任务，读取了 {read} 项，因此这些数字未包含全部任务。",
+  "p.plans.pid.board.standup_cut":
+    "发生的事件多于一次读取的数量：只统计最近的 {n} 个事件。",
+  "p.exceptions.cut":
+    "显示了 {matching} 个例外中的 {shown} 个。请筛选列表以查看其他例外。",
+  "p.exceptions.cut_elsewhere":
+    "并未读取所有例外，因此这里可能缺少该项目群的某个例外。",
+  "p.commitments.cut": "只读取了最近的月份，因此可能缺少更早的承诺。",
+  "p.frontier.broken_cap": "计划成本 {total} 超过了上限 {cap}。",
+  "p.frontier.member_deleted":
+    "{name} 已被删除。它不计入任何数字，该情景也无法确认：请去掉它后重新创建。",
+  "p.frontier.must_include_missing": "{name} 必须包含在内，但没有包含。",
+  "p.funding.left_allocation":
+    "该条目也离开了它的拨款，因为那是原资金来源的钱。",
+  "l.import_view.parent_loop":
+    "按计划中设置的上级任务，该任务会位于它自己之下，因此其上级保持不变",
+  "p.readings.rollup_board_cut_one":
+    "{n} 个计划的任务多于读取的数量，因此这些数字未包含全部任务。",
+  "p.readings.rollup_board_cut_other":
+    "{n} 个计划的任务多于读取的数量，因此这些数字未包含全部任务。",
 };

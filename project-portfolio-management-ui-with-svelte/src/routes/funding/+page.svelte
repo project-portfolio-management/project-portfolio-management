@@ -150,8 +150,9 @@
     lineNotice = "";
     busy = true;
     try {
-      await ppm.setLineFundingSource(planPid, linePid, sourcePid || null);
-      lineNotice = sourcePid ? t("p.funding.line_set") : t("p.funding.line_cleared");
+      const saved = await ppm.setLineFundingSource(planPid, linePid, sourcePid || null);
+      const left = saved.left_allocation_pid ? ` ${t("p.funding.left_allocation")}` : "";
+      lineNotice = (sourcePid ? t("p.funding.line_set") : t("p.funding.line_cleared")) + left;
       await loadLines(false);
       void loadMoney();
     } catch (err) {

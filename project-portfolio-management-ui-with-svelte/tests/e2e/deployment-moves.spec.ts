@@ -44,7 +44,13 @@ const MOVES = {
       decided_on: "2026-10-02T09:00:00Z",
       decision_reason: "Too late",
       knock_on: [],
-      knock_on_cost: { labour: [] },
+      knock_on_cost: {
+        labour: [],
+        unrated_minutes_before: 0,
+        unrated_minutes_after: 0,
+        unplaced_minutes_before: 0,
+        unplaced_minutes_after: 480,
+      },
     },
   ],
   cost_by_requester: [
@@ -101,6 +107,13 @@ test.describe("deployment moves", () => {
     await expect(
       page.getByRole("row", { name: /refused.*dir on 2 Oct 2026: Too late/ }),
     ).toContainText("✖");
+    // AU-170: a cost nobody could work out is not "no change".
+    const refused = page.getByRole("row", { name: /refused/ });
+    await expect(refused).toContainText(
+      "labour cost not known, as no work could be priced",
+    );
+    await expect(refused).toContainText("0 h before, 8 h after");
+    await expect(refused).not.toContainText("no labour cost change");
     await page.getByLabel("New start").fill("2026-12-01");
     await page
       .getByLabel("Reason", { exact: true })

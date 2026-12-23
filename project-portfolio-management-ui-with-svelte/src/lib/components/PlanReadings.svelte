@@ -7,6 +7,7 @@
   Rules in `src/lib/plan-readings-view.ts`.
 -->
 <script lang="ts">
+  import { boardCut } from "#lib/list-stops.js";
   import { errorText } from "#lib/error-text.js";
   import { i18n, t, tn, localeHref, type StringKey } from "#lib/i18n.svelte.js";
   import { arrow, formatDecimal, formatInteger, formatBasisPoints, formatPercent } from "#lib/locale-format.js";
@@ -131,6 +132,8 @@
         {tn("p.readings.rollup_tasks", c.tasks, { n: formatInteger(c.tasks), finished: formatInteger(c.finished), wip: formatInteger(c.work_in_progress), not_started: formatInteger(c.not_started) })}</p>
       <p>{t("p.readings.rollup_times", { cycle: days(c.cycle_time?.p85_days), lead: days(c.lead_time?.p85_days), efficiency: ratio(c.aggregate_flow_efficiency.value) })}</p>
       {#if rollup.tree.truncated}<p class="banner" role="note">{t("p.readings.rollup_truncated")}</p>{/if}
+      {@const cut = rollup.by_plan.filter((p) => p.board?.truncated).length}
+      {#if cut > 0}<p class="banner" role="note">{tn("p.readings.rollup_board_cut", cut, { n: formatInteger(cut) })}</p>{/if}
       {#if rollup.tree.revisits > 0}<p class="small">{tn("p.readings.rollup_revisits", rollup.tree.revisits, { n: rollup.tree.revisits })}</p>{/if}
       <DataTable label={t("p.readings.rollup_table")} columns={rollupColumns} rows={rollup.by_plan} rowId={(r) => String(rowOf<ByPlan>(r).plan.pid)} />
     {/if}
@@ -169,6 +172,8 @@
     {#if forecast}
       {@const b = forecast.batch}
       {@const h = forecast.horizon}
+      {@const cut = boardCut(forecast.board)}
+      {#if cut}<p class="banner" role="note">{t("p.common.board_cut", { read: formatInteger(cut.tasks_read), tasks: formatInteger(cut.tasks) })}</p>{/if}
       <p class="small">{tn("p.readings.forecast_history", forecast.throughput_history.length, { n: forecast.throughput_history.length, days: b.period_days })}</p>
       {#if b.p50_days !== null && b.p85_days !== null && b.p95_days !== null}
         <p>{tn("p.readings.forecast_batch", b.items, { n: formatInteger(b.items), p50: formatInteger(b.p50_days), p85: formatInteger(b.p85_days), p95: formatInteger(b.p95_days) })}</p>

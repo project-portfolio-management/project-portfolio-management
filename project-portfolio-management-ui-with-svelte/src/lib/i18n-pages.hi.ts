@@ -7550,7 +7550,8 @@ export const PAGES_HI: Record<PageKey, string> = {
   "p.value.absent_unrealized": "कोई मूल्य दर्ज नहीं हुआ है",
   "p.value.absent_no_denominator":
     "तुलना के लिए कुछ नहीं है (कोई वास्तविक लागत या लक्ष्य नहीं)",
-  "p.value.absent_mixed_currency": "बजट पंक्तियाँ एक से अधिक मुद्रा उपयोग करती हैं",
+  "p.value.absent_mixed_currency":
+    "कमाया और खर्च किया गया पैसा एक से अधिक मुद्रा में है",
   "p.value.absent_no_baseline": "कोई बजट आधार-रेखा नहीं है",
   "p.value.absent_no_responses": "किसी ने उत्तर नहीं दिया",
   "p.value.absent_overflow": "आँकड़ा गणना के लिए बहुत बड़ा है",
@@ -10031,4 +10032,36 @@ export const PAGES_HI: Record<PageKey, string> = {
   "p.auditor.any_action": "कोई भी कार्रवाई",
   "p.plans.pid.earned_value.lights_values":
     "समय-सारणी और लागत की दक्षता (SPI और CPI) {green} से हरी, {red} से नीचे लाल; अभी भी ज़रूरी लागत दक्षता (TCPI) {needGreen} तक हरी, {needRed} से ऊपर लाल",
+  "p.plans.pid.what_if.unplaced_work":
+    "▲ सौंपा गया काम जिसकी कीमत लगाने के लिए कोई कार्यदिवस नहीं है, इसलिए उसकी लागत नहीं गिनी गई: पहले {before}, बाद में {after}।",
+  "p.moves.cost_unknown": "ज्ञात नहीं, क्योंकि किसी काम की कीमत नहीं लग सकी",
+  "p.value.absent_unrealized_money": "पैसे में कोई मूल्य दर्ज नहीं किया गया है",
+  "p.value.roi_amounts": "{spent} की वास्तविक लागत पर {realized} का मूल्य",
+  "p.value.roi_spent": "वास्तविक लागत: {spent}",
+  "p.value.points_not_money_one":
+    "{n} मूल्य बिंदु पैसा नहीं है, इसलिए वह प्रतिफल में नहीं है।",
+  "p.value.points_not_money_other":
+    "{n} मूल्य बिंदु पैसा नहीं हैं, इसलिए वे प्रतिफल में नहीं हैं।",
+  "p.common.board_cut":
+    "योजना के {tasks} कार्यों में से {read} पढ़े गए, इसलिए इन आँकड़ों में कुछ छूटे हैं।",
+  "p.plans.pid.board.standup_cut":
+    "एक बार में जितना पढ़ा जाता है उससे अधिक हुआ: केवल नवीनतम {n} घटनाएँ गिनी गई हैं।",
+  "p.exceptions.cut":
+    "{matching} में से {shown} अपवाद दिखाए गए हैं। बाकी देखने के लिए सूची को फ़िल्टर करें।",
+  "p.exceptions.cut_elsewhere":
+    "सभी अपवाद नहीं पढ़े गए, इसलिए इस कार्यक्रम का कोई अपवाद यहाँ छूटा हो सकता है।",
+  "p.commitments.cut":
+    "केवल नवीनतम महीने पढ़े गए, इसलिए कोई पुरानी प्रतिबद्धता छूटी हो सकती है।",
+  "p.frontier.broken_cap": "नियोजित लागत, {total}, {cap} की सीमा से ऊपर है।",
+  "p.frontier.member_deleted":
+    "{name} हटा दिया गया है। वह किसी आँकड़े में नहीं है, और परिदृश्य को प्रतिबद्ध नहीं किया जा सकता: उसके बिना इसे फिर बनाएँ।",
+  "p.frontier.must_include_missing": "{name} को शामिल होना चाहिए, और वह नहीं है।",
+  "p.funding.left_allocation":
+    "पंक्ति ने अपना आवंटन भी छोड़ दिया, क्योंकि वह पुराने स्रोत का पैसा है।",
+  "l.import_view.parent_loop":
+    "योजना में तय मूल कार्यों से यह कार्य अपने ही नीचे आ जाता, इसलिए उसका मूल कार्य वैसा ही रहा",
+  "p.readings.rollup_board_cut_one":
+    "{n} योजना में पढ़े गए से अधिक कार्य हैं, इसलिए इन आँकड़ों में कुछ छूटे हैं।",
+  "p.readings.rollup_board_cut_other":
+    "{n} योजनाओं में पढ़े गए से अधिक कार्य हैं, इसलिए इन आँकड़ों में कुछ छूटे हैं।",
 };

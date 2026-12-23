@@ -1224,7 +1224,11 @@ export class PpmClient {
   }
   /** DP-10: the capacity commitments on programmes the caller can read, each demand one with its latest send to
    *  the workforce service (`peer_demand_send`, FB-3/FB-5). */
-  capacityCommitments(): Promise<{ commitments: CapacityCommitment[] }> {
+  /** The latest months; `truncated` when there are earlier ones it leaves out (AU-172). */
+  capacityCommitments(): Promise<{
+    commitments: CapacityCommitment[];
+    truncated?: boolean;
+  }> {
     return this.http.get("/api/capacity-commitments");
   }
   /** DP-10 / FB-6: set a capacity commitment (one per pool, programme, organization, kind and month). */
@@ -3596,7 +3600,13 @@ export class PpmClient {
   /** Exceptions across the plans the caller can read, newest first; `status` and `breached` filter. */
   deliveryExceptions(
     filter: { status?: "open" | "closed"; breached?: boolean } = {},
-  ): Promise<{ exceptions: DeliveryException[]; window_hours: number }> {
+  ): Promise<{
+    exceptions: DeliveryException[];
+    window_hours: number;
+    /** How many there are, and whether the list was cut (AU-132); absent from an older service. */
+    matching?: number;
+    truncated?: boolean;
+  }> {
     const q = new URLSearchParams();
     if (filter.status) q.set("status", filter.status);
     if (filter.breached !== undefined)
@@ -3689,7 +3699,10 @@ export class PpmClient {
     planPid: string,
     linePid: string,
     sourcePid: string | null,
-  ): Promise<unknown> {
+  ): Promise<{
+    /** The allocation the line had, when it left it: it is money of the old source (AU-170). */
+    left_allocation_pid?: string | null;
+  }> {
     return this.http.put(
       `/api/plans/${planPid}/budget-lines/${linePid}/funding-source`,
       {
@@ -4370,6 +4383,10 @@ export interface DeploymentMove {
   knock_on_cost: {
     available?: boolean;
     labour?: { currency: string; delta_minor: number }[];
+    unrated_minutes_before?: number;
+    unrated_minutes_after?: number;
+    unplaced_minutes_before?: number;
+    unplaced_minutes_after?: number;
   };
 }
 

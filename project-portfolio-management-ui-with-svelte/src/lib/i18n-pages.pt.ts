@@ -8007,7 +8007,7 @@ export const PAGES_PT: Record<PageKey, string> = {
   "p.value.absent_no_denominator":
     "não há nada com que compará-lo (nenhum custo real, ou nenhuma meta)",
   "p.value.absent_mixed_currency":
-    "as linhas de orçamento usam mais de uma moeda",
+    "o dinheiro, ganho e gasto, está em mais de uma moeda",
   "p.value.absent_no_baseline": "não há linha de base de orçamento",
   "p.value.absent_no_responses": "ninguém respondeu",
   "p.value.absent_overflow": "o número é grande demais para ser calculado",
@@ -10644,4 +10644,38 @@ export const PAGES_PT: Record<PageKey, string> = {
   "p.auditor.any_action": "Qualquer ação",
   "p.plans.pid.earned_value.lights_values":
     "eficiência de prazo e de custo (SPI e CPI) verde a partir de {green}, vermelha abaixo de {red}; eficiência de custo ainda necessária (TCPI) verde até {needGreen}, vermelha acima de {needRed}",
+  "p.plans.pid.what_if.unplaced_work":
+    "▲ Trabalho atribuído sem dia útil em que valorá-lo, portanto sem custo: {before} antes, {after} depois.",
+  "p.moves.cost_unknown":
+    "não conhecido, pois nenhum trabalho pôde ser valorado",
+  "p.value.absent_unrealized_money": "nenhum valor em dinheiro foi registrado",
+  "p.value.roi_amounts": "{realized} de valor para {spent} de custo real",
+  "p.value.roi_spent": "custo real: {spent}",
+  "p.value.points_not_money_one":
+    "{n} ponto de valor não é dinheiro, por isso não está no retorno.",
+  "p.value.points_not_money_other":
+    "{n} pontos de valor não são dinheiro, por isso não estão no retorno.",
+  "p.common.board_cut":
+    "Foram lidas {read} das {tasks} tarefas do plano, por isso estes números deixam algumas de fora.",
+  "p.plans.pid.board.standup_cut":
+    "Aconteceu mais do que se lê de uma vez: só os últimos {n} eventos são contados.",
+  "p.exceptions.cut":
+    "São mostradas {shown} de {matching} exceções. Filtre a lista para ver outras.",
+  "p.exceptions.cut_elsewhere":
+    "Nem todas as exceções foram lidas, por isso pode faltar aqui uma deste programa.",
+  "p.commitments.cut":
+    "Só os últimos meses foram lidos, por isso pode faltar um compromisso anterior.",
+  "p.frontier.broken_cap":
+    "O custo planejado, {total}, está acima do teto de {cap}.",
+  "p.frontier.member_deleted":
+    "{name} foi excluído. Não está em nenhum número e o cenário não pode ser confirmado: crie-o de novo sem esse item.",
+  "p.frontier.must_include_missing": "{name} tem de ser incluído e não está.",
+  "p.funding.left_allocation":
+    "A linha também deixou a sua alocação, pois é dinheiro da fonte antiga.",
+  "l.import_view.parent_loop":
+    "com os pais definidos no plano, a tarefa ficaria abaixo de si mesma, por isso o seu pai ficou como estava",
+  "p.readings.rollup_board_cut_one":
+    "{n} plano tem mais tarefas do que as lidas, por isso estes números deixam algumas de fora.",
+  "p.readings.rollup_board_cut_other":
+    "{n} planos têm mais tarefas do que as lidas, por isso estes números deixam algumas de fora.",
 };

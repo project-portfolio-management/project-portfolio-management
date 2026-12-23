@@ -9,9 +9,11 @@
   choice must include, chosen from the plans the reader can read (`GET /api/plans`, the list disabled until loaded); a
   committed scenario rolled back to a draft after a question (`POST /api/scenarios/{pid}/rollback`). Every rule said
   first; each refusal the catalogue's sentence; the service's text (a generated scenario's default name, the
-  frontier's `value`, a comparison's `note`, a violation's words) never shown. Rules in `src/lib/frontier-view.ts`.
+  frontier's `value`, a comparison's `note`) never shown, a violation said in our words (`src/lib/scenario-view.ts`). Rules in `src/lib/frontier-view.ts`.
 -->
 <script lang="ts">
+  import ServiceText from "#lib/components/ServiceText.svelte";
+  import { violationWords } from "#lib/scenario-view.js";
   import { rowOf } from "#lib/row-of.js";
   import { errorText } from "#lib/error-text.js";
   import DataTable from "#lib/components/DataTable.svelte";
@@ -324,6 +326,18 @@
     <span class="chip">{t("ppm.scenarios.alignment")} {evaluated.evaluation.total_alignment}</span>
     {#if evaluated.evaluation.violations.length > 0}<span class="chip red">{tn("p.frontier.violations", evaluated.evaluation.violations.length, { n: evaluated.evaluation.violations.length })}</span>{/if}
     {#if evaluated.feasible}<span class="chip green">{t("ppm.scenarios.feasible")}</span>{/if}
+    {@render violationList(evaluated.evaluation.violations)}
+  {/if}
+{/snippet}
+
+{#snippet violationList(sentences: readonly string[])}
+  {#if sentences.length > 0}
+    <ul class="small" data-testid="violations">
+      {#each sentences as s, i (i)}
+        {@const why = violationWords(s, names)}
+        <li>{#if why.fromService}<ServiceText text={why.text} />{:else}{why.text}{/if}</li>
+      {/each}
+    </ul>
   {/if}
 {/snippet}
 
@@ -393,6 +407,12 @@
 {#if comparison}
   <p class="muted">{t("p.frontier.compare_note")}</p>
   <DataTable label={t("p.scenarios.delta_b_a")} columns={compareColumns(comparison)} rows={compareRows(comparison)} rowId={(_r, i) => String(i)} sortable={false} testid="scenario-compare" />
+  {#each [comparison.a, comparison.b] as side, i (i)}
+    {#if side.evaluation.violations.length > 0}
+      <h3>{side.name}</h3>
+      {@render violationList(side.evaluation.violations)}
+    {/if}
+  {/each}
 {/if}
 
 <section class="choose" aria-labelledby="choose-h">

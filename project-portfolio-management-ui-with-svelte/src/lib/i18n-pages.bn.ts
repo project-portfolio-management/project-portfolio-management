@@ -7631,7 +7631,7 @@ export const PAGES_BN: Record<PageKey, string> = {
   "p.value.absent_unrealized": "কোনো মূল্য লিপিবদ্ধ হয়নি",
   "p.value.absent_no_denominator":
     "এর বিপরীতে রাখার কিছু নেই (কোনো প্রকৃত ব্যয় বা লক্ষ্যমাত্রা নেই)",
-  "p.value.absent_mixed_currency": "বাজেট-সারি একাধিক মুদ্রা ব্যবহার করে",
+  "p.value.absent_mixed_currency": "অর্জিত ও ব্যয় করা অর্থ একাধিক মুদ্রায় আছে",
   "p.value.absent_no_baseline": "কোনো বাজেট-বেসলাইন নেই",
   "p.value.absent_no_responses": "কেউ সাড়া দেননি",
   "p.value.absent_overflow": "সংখ্যাটি হিসাব করার জন্য খুব বড়",
@@ -10154,4 +10154,35 @@ export const PAGES_BN: Record<PageKey, string> = {
   "p.auditor.any_action": "যেকোনো কর্ম",
   "p.plans.pid.earned_value.lights_values":
     "সময়সূচি ও ব্যয়ের দক্ষতা (SPI ও CPI) {green} থেকে সবুজ, {red}-এর নিচে লাল; এখনও প্রয়োজনীয় ব্যয় দক্ষতা (TCPI) {needGreen} পর্যন্ত সবুজ, {needRed}-এর উপরে লাল",
+  "p.plans.pid.what_if.unplaced_work":
+    "▲ বরাদ্দ কাজ, যার মূল্য ধরার মতো কোনো কর্মদিবস নেই, তাই খরচ ধরা হয়নি: আগে {before}, পরে {after}।",
+  "p.moves.cost_unknown": "জানা নেই, কারণ কোনো কাজের মূল্য ধরা যায়নি",
+  "p.value.absent_unrealized_money": "অর্থে কোনো মূল্য নথিভুক্ত হয়নি",
+  "p.value.roi_amounts": "{spent} প্রকৃত ব্যয়ের বিপরীতে {realized} মূল্য",
+  "p.value.roi_spent": "প্রকৃত ব্যয়: {spent}",
+  "p.value.points_not_money_one": "{n}টি মূল্য-বিন্দু অর্থ নয়, তাই তা প্রতিদানে নেই।",
+  "p.value.points_not_money_other":
+    "{n}টি মূল্য-বিন্দু অর্থ নয়, তাই সেগুলি প্রতিদানে নেই।",
+  "p.common.board_cut":
+    "পরিকল্পনার {tasks}টি কাজের মধ্যে {read}টি পড়া হয়েছে, তাই এই সংখ্যাগুলিতে কিছু বাদ আছে।",
+  "p.plans.pid.board.standup_cut":
+    "একবারে যতটা পড়া হয় তার চেয়ে বেশি ঘটেছে: শুধু সর্বশেষ {n}টি ঘটনা গোনা হয়েছে।",
+  "p.exceptions.cut":
+    "{matching}টির মধ্যে {shown}টি ব্যতিক্রম দেখানো হচ্ছে। অন্যগুলি দেখতে তালিকাটি ফিল্টার করুন।",
+  "p.exceptions.cut_elsewhere":
+    "সব ব্যতিক্রম পড়া হয়নি, তাই এই কর্মসূচির কোনোটি এখানে বাদ থাকতে পারে।",
+  "p.commitments.cut":
+    "শুধু সর্বশেষ মাসগুলি পড়া হয়েছে, তাই আগের কোনো প্রতিশ্রুতি বাদ থাকতে পারে।",
+  "p.frontier.broken_cap": "পরিকল্পিত ব্যয়, {total}, {cap} সীমার উপরে।",
+  "p.frontier.member_deleted":
+    "{name} মুছে ফেলা হয়েছে। এটি কোনো সংখ্যায় নেই, এবং পরিস্থিতিটি অনুমোদন করা যাবে না: এটি বাদ দিয়ে আবার তৈরি করুন।",
+  "p.frontier.must_include_missing": "{name} অন্তর্ভুক্ত থাকতেই হবে, কিন্তু নেই।",
+  "p.funding.left_allocation":
+    "সারিটি তার বরাদ্দও ছেড়েছে, কারণ সেটি পুরোনো উৎসের অর্থ।",
+  "l.import_view.parent_loop":
+    "পরিকল্পনায় নির্ধারিত মূল কাজগুলি কাজটিকে নিজেরই নিচে রাখত, তাই এর মূল কাজ আগের মতোই রাখা হয়েছে",
+  "p.readings.rollup_board_cut_one":
+    "{n}টি পরিকল্পনায় যতটা পড়া হয়েছে তার চেয়ে বেশি কাজ আছে, তাই এই সংখ্যাগুলিতে কিছু বাদ আছে।",
+  "p.readings.rollup_board_cut_other":
+    "{n}টি পরিকল্পনায় যতটা পড়া হয়েছে তার চেয়ে বেশি কাজ আছে, তাই এই সংখ্যাগুলিতে কিছু বাদ আছে।",
 };

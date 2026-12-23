@@ -173,6 +173,31 @@ test("stage, preview, then commit sends exactly the staged edits with the previe
   await expect(page.getByTestId("staged")).toHaveCount(0);
 });
 
+test("work that cannot be placed on a day is said with the cost, before and after (AU-170)", async ({
+  page,
+}) => {
+  await stub(page, (r) => r.fulfill({ json: {} }));
+  await page.route(`**/api/plans/${PID}/sandbox/preview`, (r) =>
+    r.fulfill({
+      json: {
+        ...PREVIEW,
+        cost_impact: {
+          ...PREVIEW.cost_impact,
+          labour: [],
+          unplaced_minutes_before: 0,
+          unplaced_minutes_after: 480,
+        },
+      },
+    }),
+  );
+  await page.goto(`/en-001/plans/${PID}/what-if`);
+  await stageDuration(page);
+  await page.getByRole("button", { name: "Preview", exact: true }).click();
+  await expect(page.getByTestId("preview")).toContainText(
+    "Assigned work with no working day to price it on, so it is not costed: 0 h before, 8 h after.",
+  );
+});
+
 test("a changed staged list drops the preview, so you never commit what you did not see", async ({
   page,
 }) => {

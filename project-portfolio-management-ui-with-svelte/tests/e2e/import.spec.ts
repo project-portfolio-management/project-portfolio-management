@@ -82,6 +82,45 @@ test("preview first, then import; the report lists what was left out", async ({
   expect(calls[1]?.dry).toBe("false");
 });
 
+test("a parent left out by an import is said in words, and other reasons are marked as English (AU-174)", async ({
+  page,
+}) => {
+  await page.route(`**/api/plans/${PID}/import/jira**`, (r) =>
+    r.fulfill({
+      json: {
+        ...REPORT,
+        unmapped: [
+          ...REPORT.unmapped,
+          {
+            what: "parent",
+            key: "P-7",
+            reason:
+              "with the parents set in the plan it would put the task under itself; its parent was left as it was",
+          },
+        ],
+      },
+    }),
+  );
+  await page.goto(`/de-001/plans/${PID}/import`);
+  await page.locator("input[type=file]").setInputFiles({
+    name: "jira.csv",
+    mimeType: "text/csv",
+    buffer: Buffer.from("Issue key,Summary\nP-1,One\n"),
+  });
+  await page.getByRole("button", { name: "Vorschau des Imports" }).click();
+  const report = page.getByTestId("report");
+  await expect(report).toBeVisible();
+  for (const group of await report.locator("summary").all())
+    await group.click();
+  await expect(
+    report.getByRole("listitem").filter({ hasText: "P-7" }),
+  ).toContainText("läge die Aufgabe unter sich selbst");
+  await expect(report.getByText("sprint: not imported")).toHaveAttribute(
+    "lang",
+    "en",
+  );
+});
+
 test("a refusal is shown, and changing tracker clears the file", async ({
   page,
 }) => {

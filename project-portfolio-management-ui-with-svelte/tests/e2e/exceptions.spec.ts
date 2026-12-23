@@ -128,6 +128,26 @@ test("the register lists open exceptions with the plan, the worst value, the bre
   ]);
 });
 
+test("a register that was cut says how many there are (AU-132)", async ({
+  page,
+}) => {
+  await stubExceptions(page);
+  await page.route(/\/api\/exceptions/, (r) =>
+    r.fulfill({
+      json: {
+        window_hours: 48,
+        exceptions: [exc(E1)],
+        matching: 1200,
+        truncated: true,
+      },
+    }),
+  );
+  await page.goto("/en-001/exceptions");
+  await expect(page.getByTestId("exceptions-cut")).toHaveText(
+    "1 of 1,200 exceptions are shown. Filter the list to see others.",
+  );
+});
+
 test("completing sends only what changed, and saving nothing new sends nothing", async ({
   page,
 }) => {

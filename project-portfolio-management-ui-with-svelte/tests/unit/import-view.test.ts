@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import type {
   MspdiBatchAnswer,
@@ -65,8 +66,34 @@ describe("what was left out", () => {
       "Links not imported",
       "weird",
     ]);
-    expect(g[1]?.reasons).toEqual(["P-2: a link was skipped", "P-3: another"]);
+    expect(g[1]?.reasons).toEqual([
+      { about: "P-2", text: "a link was skipped", fromService: true },
+      { about: "P-3", text: "another", fromService: true },
+    ]);
     expect(unmappedGroups([])).toEqual([]);
+  });
+  it("says in words that the plan's own parents left a parent out (AU-174)", () => {
+    const service = readFileSync(
+      "../project-portfolio-management-service-with-rust/src/controllers/tracker_import.rs",
+      "utf8",
+    );
+    const reason = /"(with the parents set in the plan[^"]+)"/.exec(
+      service,
+    )?.[1];
+    expect(
+      unmappedGroups([{ what: "parent", key: "P-7", reason: reason ?? "" }]),
+    ).toEqual([
+      {
+        title: "Parents not used",
+        reasons: [
+          {
+            about: "P-7",
+            text: "the parents set in the plan would put the task under itself, so its parent was left as it was",
+            fromService: false,
+          },
+        ],
+      },
+    ]);
   });
 });
 

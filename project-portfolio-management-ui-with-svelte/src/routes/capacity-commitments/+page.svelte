@@ -34,6 +34,8 @@
   let pools = $state<SkillPool[]>([]);
   let plans = $state<PlanList>([]);
   let commitments = $state<CapacityCommitment[] | null>(null);
+  /** Only the latest months were listed (AU-172). */
+  let commitmentsCut = $state(false);
   let loadError = $state<string | null>(null);
 
   let pool = $state("");
@@ -63,6 +65,7 @@
       const answer = await ppm.capacityCommitments();
       if (mine !== loadSendsTurn) return;
       commitments = answer.commitments;
+      commitmentsCut = answer.truncated === true;
     } catch (err) {
       if (mine !== loadSendsTurn) return;
       loadError = errorText(err, "p.commitments.could_not_load");
@@ -215,6 +218,7 @@
   <h2 id="sends-h">{t("p.commitments.sends_h2")}</h2>
   <p class="small muted">{t("p.commitments.sends_note")}</p>
   <div class="row"><button class="button" type="button" onclick={() => void loadSends()}>{t("p.commitments.refresh")}</button></div>
+  {#if commitmentsCut}<p class="small" role="note">{t("p.commitments.cut")}</p>{/if}
   {#if commitments === null && !loadError}
     <p class="muted">{t("p.commitments.loading")}</p>
   {:else if sends.length === 0}

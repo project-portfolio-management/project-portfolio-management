@@ -8022,7 +8022,8 @@ export const PAGES_ES: Record<PageKey, string> = {
   "p.value.absent_unrealized": "no se ha registrado ningún valor",
   "p.value.absent_no_denominator":
     "no hay nada con que compararlo (sin coste real o sin objetivo)",
-  "p.value.absent_mixed_currency": "las partidas usan más de una moneda",
+  "p.value.absent_mixed_currency":
+    "el dinero, ganado y gastado, está en más de una moneda",
   "p.value.absent_no_baseline": "no hay línea base de presupuesto",
   "p.value.absent_no_responses": "nadie ha respondido",
   "p.value.absent_overflow": "la cifra es demasiado grande para calcularla",
@@ -10663,4 +10664,39 @@ export const PAGES_ES: Record<PageKey, string> = {
   "p.auditor.any_action": "Cualquier acción",
   "p.plans.pid.earned_value.lights_values":
     "eficiencia de plazo y de coste (SPI y CPI) en verde desde {green}, en rojo por debajo de {red}; eficiencia de coste aún necesaria (TCPI) en verde hasta {needGreen}, en rojo por encima de {needRed}",
+  "p.plans.pid.what_if.unplaced_work":
+    "▲ Trabajo asignado sin día laborable en el que valorarlo, por lo que no tiene coste: {before} antes, {after} después.",
+  "p.moves.cost_unknown":
+    "no se conoce, pues no se pudo valorar ningún trabajo",
+  "p.value.absent_unrealized_money":
+    "no se ha registrado ningún valor en dinero",
+  "p.value.roi_amounts": "{realized} de valor frente a {spent} de coste real",
+  "p.value.roi_spent": "coste real: {spent}",
+  "p.value.points_not_money_one":
+    "{n} punto de valor no es dinero, así que no está en el retorno.",
+  "p.value.points_not_money_other":
+    "{n} puntos de valor no son dinero, así que no están en el retorno.",
+  "p.common.board_cut":
+    "Se leyeron {read} de las {tasks} tareas del plan, así que estas cifras dejan algunas fuera.",
+  "p.plans.pid.board.standup_cut":
+    "Ha pasado más de lo que se lee de una vez: solo se cuentan los últimos {n} eventos.",
+  "p.exceptions.cut":
+    "Se muestran {shown} de {matching} excepciones. Filtre la lista para ver otras.",
+  "p.exceptions.cut_elsewhere":
+    "No se leyeron todas las excepciones, así que aquí puede faltar una de este programa.",
+  "p.commitments.cut":
+    "Solo se leyeron los últimos meses, así que puede faltar un compromiso anterior.",
+  "p.frontier.broken_cap":
+    "El coste previsto, {total}, supera el tope de {cap}.",
+  "p.frontier.member_deleted":
+    "{name} se eliminó. No está en ninguna cifra y el escenario no se puede confirmar: créelo de nuevo sin ese elemento.",
+  "p.frontier.must_include_missing": "{name} debe estar incluido y no lo está.",
+  "p.funding.left_allocation":
+    "La partida también dejó su asignación, pues es dinero de la fuente anterior.",
+  "l.import_view.parent_loop":
+    "con los elementos superiores definidos en el plan, la tarea quedaría debajo de sí misma, así que el suyo se dejó como estaba",
+  "p.readings.rollup_board_cut_one":
+    "{n} plan tiene más tareas de las que se leyeron, así que estas cifras dejan algunas fuera.",
+  "p.readings.rollup_board_cut_other":
+    "{n} planes tienen más tareas de las que se leyeron, así que estas cifras dejan algunas fuera.",
 };

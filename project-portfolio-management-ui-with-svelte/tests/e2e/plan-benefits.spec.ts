@@ -287,6 +287,56 @@ test("the value realized is read live, each figure in the catalogue's words, nev
   await expect(page.getByText("service text")).toHaveCount(0);
 });
 
+test("a return says its currency, what is not in it, and why there is none (AU-170)", async ({
+  page,
+}) => {
+  await stubBenefits(page);
+  await stubValue(page);
+  let roi: Record<string, unknown> = {
+    ...VALUE.transformation_roi,
+    currency: "GBP",
+    points_not_money: 2,
+  };
+  await page.route(/\/value-realization/, (r) =>
+    r.fulfill({ json: { ...VALUE, transformation_roi: roi } }),
+  );
+  const line = page.getByTestId("value-roi");
+  await page.goto(`/en-001/plans/${PID}/benefits`);
+  await expect(line).toContainText(
+    "£5,000.00 of value against £4,000.00 of actual cost",
+  );
+  await expect(line).toContainText("2 value points are not money");
+  roi = {
+    basis_points: null,
+    absent: "mixed_currency",
+    currency: null,
+    realized_minor: null,
+    investment_minor: null,
+    measured_share_basis_points: 5000,
+    points_not_money: 0,
+  };
+  await page.reload();
+  await expect(line).toContainText(
+    "not stated: the money, gained and spent, is in more than one currency",
+  );
+  await expect(line).not.toContainText("actual cost");
+  roi = {
+    ...roi,
+    absent: "unrealized",
+    currency: "GBP",
+    investment_minor: 400000,
+    measured_share_basis_points: null,
+    points_not_money: 1,
+  };
+  await page.reload();
+  await expect(line).toContainText(
+    "not stated: no value has been recorded in money",
+  );
+  await expect(line).toContainText("actual cost: £4,000.00");
+  await expect(line).toContainText("1 value point is not money");
+  await expect(line).not.toContainText("£0.00");
+});
+
 test("an observed value: its rules said first, the first measurable one asked first, a refusal in the catalogue's words", async ({
   page,
 }) => {

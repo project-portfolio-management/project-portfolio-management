@@ -8061,7 +8061,7 @@ export const PAGES_FR: Record<PageKey, string> = {
   "p.value.absent_no_denominator":
     "il n'y a rien à quoi le comparer (pas de coût réel ou pas de cible)",
   "p.value.absent_mixed_currency":
-    "les lignes budgétaires utilisent plus d'une devise",
+    "l'argent, gagné et dépensé, est dans plus d'une devise",
   "p.value.absent_no_baseline": "il n'y a pas de référence budgétaire",
   "p.value.absent_no_responses": "personne n'a répondu",
   "p.value.absent_overflow": "le chiffre est trop grand pour être calculé",
@@ -10738,4 +10738,38 @@ export const PAGES_FR: Record<PageKey, string> = {
   "p.auditor.any_action": "Toute action",
   "p.plans.pid.earned_value.lights_values":
     "efficacité des délais et des coûts (SPI et CPI) verte à partir de {green}, rouge sous {red} ; efficacité des coûts encore nécessaire (TCPI) verte jusqu’à {needGreen}, rouge au-delà de {needRed}",
+  "p.plans.pid.what_if.unplaced_work":
+    "▲ Travail attribué sans jour ouvré où le chiffrer, donc non chiffré : {before} avant, {after} après.",
+  "p.moves.cost_unknown": "inconnu, car aucun travail n'a pu être chiffré",
+  "p.value.absent_unrealized_money":
+    "aucune valeur en argent n'a été enregistrée",
+  "p.value.roi_amounts": "{realized} de valeur pour {spent} de coût réel",
+  "p.value.roi_spent": "coût réel : {spent}",
+  "p.value.points_not_money_one":
+    "{n} point de valeur n'est pas de l'argent et n'est donc pas dans le retour.",
+  "p.value.points_not_money_other":
+    "{n} points de valeur ne sont pas de l'argent et ne sont donc pas dans le retour.",
+  "p.common.board_cut":
+    "{read} des {tasks} tâches du plan ont été lues ; ces chiffres en laissent donc de côté.",
+  "p.plans.pid.board.standup_cut":
+    "Il s'est passé plus de choses qu'on n'en lit en une fois : seuls les {n} derniers événements sont comptés.",
+  "p.exceptions.cut":
+    "{shown} exceptions sur {matching} sont affichées. Filtrez la liste pour en voir d'autres.",
+  "p.exceptions.cut_elsewhere":
+    "Toutes les exceptions n'ont pas été lues ; il peut donc en manquer une de ce programme ici.",
+  "p.commitments.cut":
+    "Seuls les derniers mois ont été lus ; un engagement plus ancien peut donc manquer.",
+  "p.frontier.broken_cap":
+    "Le coût prévu, {total}, dépasse le plafond de {cap}.",
+  "p.frontier.member_deleted":
+    "{name} a été supprimé. Il n'entre dans aucun chiffre et le scénario ne peut pas être engagé : recréez-le sans lui.",
+  "p.frontier.must_include_missing": "{name} doit être inclus et ne l'est pas.",
+  "p.funding.left_allocation":
+    "La ligne a aussi quitté son allocation, car c'est de l'argent de l'ancienne source.",
+  "l.import_view.parent_loop":
+    "avec les parents définis dans le plan, la tâche serait sous elle-même ; son parent est donc resté tel quel",
+  "p.readings.rollup_board_cut_one":
+    "{n} plan a plus de tâches qu'il n'en a été lu ; ces chiffres en laissent donc de côté.",
+  "p.readings.rollup_board_cut_other":
+    "{n} plans ont plus de tâches qu'il n'en a été lu ; ces chiffres en laissent donc de côté.",
 };

@@ -41,7 +41,7 @@
   import BoardBulk from "#lib/components/BoardBulk.svelte";
   import SprintCeremonies from "#lib/components/SprintCeremonies.svelte";
   import { LIVE_EVENTS, LIVE_STATE_KEY, liveEventKey, stateAfterError, type LiveState } from "#lib/live-board-view.js";
-  import { formatTime } from "#lib/locale-format.js";
+  import { formatInteger, formatTime } from "#lib/locale-format.js";
   import { onDestroy } from "svelte";
   import { exportLabels, searchAnnouncement } from "#lib/table-labels.js";
   // Reactive, so the page follows the URL to another plan (CQ-18); the load effect reads it.
@@ -391,6 +391,9 @@
     <p>
       {t("p.plans.pid.board.created_moves_blocked_now", { length: standup.tasks_created.length, length2: standup.tasks_moved.length, length3: standup.blocked_now.length })}
     </p>
+    {#if standup.truncated}
+      <p class="small" role="note">{t("p.plans.pid.board.standup_cut", { n: formatInteger(standup.tasks_created.length + standup.tasks_moved.length) })}</p>
+    {/if}
     {#if standup.blocked_now.length > 0}
       <ul>
         {#each standup.blocked_now as task (task.pid)}

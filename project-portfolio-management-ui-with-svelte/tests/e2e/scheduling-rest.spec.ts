@@ -357,6 +357,7 @@ async function stub(
               {
                 plan: { pid: PID, name: "Website replatform" },
                 depth: 0,
+                board: { tasks: 2500, tasks_read: 6, truncated: true },
                 tasks: 6,
                 finished: 2,
                 work_in_progress: 2,
@@ -421,6 +422,7 @@ async function stub(
             as_of: "",
             plan: { pid: PID, name: "Website replatform" },
             note: "service text",
+            board: { tasks: 2500, tasks_read: 2000, truncated: true },
             throughput_history: [2, 3, 1, 4, 2, 3],
             open_items: 12,
             batch: {
@@ -886,6 +888,10 @@ test("the plan's readings are read on asking, their queries checked first and th
     }),
   ).toBeVisible();
 
+  await expect(r).toContainText(
+    "1 plan has more tasks than were read, so these figures leave some out.",
+  );
+
   await r.getByRole("button", { name: "Read the time recorded" }).click();
   await expect(r).toContainText("10 hrs recorded, of which 4 hrs billable.");
   await expect(r).toContainText(
@@ -916,6 +922,10 @@ test("the plan's readings are read on asking, their queries checked first and th
   );
   await expect(r).toContainText(
     "In the next 28 days, about 10 items may be done: at least 7 in 85 runs of 100, and at most 14.",
+  );
+
+  await expect(r).toContainText(
+    "2,000 of the plan's 2,500 tasks were read, so these figures leave some out.",
   );
 
   await r.getByRole("button", { name: "Read the performance" }).click();

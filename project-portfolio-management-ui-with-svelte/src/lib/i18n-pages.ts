@@ -7738,7 +7738,7 @@ export const PAGES_EN = {
   "p.value.absent_no_denominator":
     "there is nothing to set it against (no actual cost, or no target)",
   "p.value.absent_mixed_currency":
-    "the budget lines use more than one currency",
+    "the money, gained and spent, is in more than one currency",
   "p.value.absent_no_baseline": "there is no budget baseline",
   "p.value.absent_no_responses": "nobody has responded",
   "p.value.absent_overflow": "the figure is too large to work out",
@@ -10304,6 +10304,39 @@ export const PAGES_EN = {
   "p.auditor.any_action": "Any action",
   "p.plans.pid.earned_value.lights_values":
     "schedule and cost efficiency (SPI and CPI) green from {green}, red below {red}; cost efficiency still needed (TCPI) green up to {needGreen}, red above {needRed}",
+  "p.plans.pid.what_if.unplaced_work":
+    "▲ Assigned work with no working day to price it on, so it is not costed: {before} before, {after} after.",
+  "p.moves.cost_unknown": "not known, as no work could be priced",
+  "p.value.absent_unrealized_money": "no value has been recorded in money",
+  "p.value.roi_amounts": "{realized} of value against {spent} of actual cost",
+  "p.value.roi_spent": "actual cost: {spent}",
+  "p.value.points_not_money_one":
+    "{n} value point is not money, so it is not in the return.",
+  "p.value.points_not_money_other":
+    "{n} value points are not money, so they are not in the return.",
+  "p.common.board_cut":
+    "{read} of the plan's {tasks} tasks were read, so these figures leave some out.",
+  "p.plans.pid.board.standup_cut":
+    "More happened than is read at once: only the latest {n} events are counted.",
+  "p.exceptions.cut":
+    "{shown} of {matching} exceptions are shown. Filter the list to see others.",
+  "p.exceptions.cut_elsewhere":
+    "Not every exception was read, so one of this programme may be missing here.",
+  "p.commitments.cut":
+    "Only the latest months were read, so an earlier commitment may be missing.",
+  "p.frontier.broken_cap":
+    "The planned cost, {total}, is over the cap of {cap}.",
+  "p.frontier.member_deleted":
+    "{name} was deleted. It is in no figure, and the scenario cannot be committed: make it again without it.",
+  "p.frontier.must_include_missing": "{name} must be included, and is not.",
+  "p.funding.left_allocation":
+    "The line also left its allocation, as that is money of the old source.",
+  "l.import_view.parent_loop":
+    "the parents set in the plan would put the task under itself, so its parent was left as it was",
+  "p.readings.rollup_board_cut_one":
+    "{n} plan has more tasks than were read, so these figures leave some out.",
+  "p.readings.rollup_board_cut_other":
+    "{n} plans have more tasks than were read, so these figures leave some out.",
 } as const;
 
 /** A key in the page and component catalogue. */

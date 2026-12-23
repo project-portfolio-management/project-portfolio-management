@@ -34,6 +34,7 @@
     describeEdit,
     finishText,
     isStale,
+    unplacedText,
     type EditForm,
     type EditKind,
   } from "#lib/whatif-view.js";
@@ -257,6 +258,8 @@
       {#if preview.cost_impact.unrated_minutes_after}
         <p class="small">{t("p.plans.pid.what_if.of_work_has_no_rate", { hoursText: hoursText(preview.cost_impact.unrated_minutes_after) })}</p>
       {/if}
+      {@const unplaced = unplacedText(preview.cost_impact)}
+      {#if unplaced}<p class="small">{unplaced}</p>{/if}
     {:else}
       <p class="small muted">{costReasonText(preview.cost_impact)}</p>
     {/if}

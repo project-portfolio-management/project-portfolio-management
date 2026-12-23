@@ -15,7 +15,7 @@
   import { errorText } from "#lib/error-text.js";
   import { enumLabel } from "#lib/enum-labels.js";
   import { localeHref, t, tDynamic, tn } from "#lib/i18n.svelte.js";
-  import { formatDate } from "#lib/locale-format.js";
+  import { formatDate, formatInteger } from "#lib/locale-format.js";
   import ServiceText from "#lib/components/ServiceText.svelte";
   import { PlanRepository } from "#lib/api/plans.js";
   import { PpmClient, type DeliveryException, type ThresholdSweepRow } from "#lib/api/ppm.js";
@@ -44,6 +44,8 @@
   const plans = PlanRepository.withFetch();
 
   let list = $state<DeliveryException[] | null>(null);
+  /** How many exceptions match, when the service listed only some of them (AU-132). */
+  let matching = $state<number | null>(null);
   let windowHours = $state(48);
   let names = $state<Record<string, string>>({});
   let loadError = $state<string | null>(null);
@@ -113,6 +115,7 @@
       });
       if (mine !== loadTurn) return;
       list = r.exceptions;
+      matching = r.truncated ? (r.matching ?? null) : null;
       windowHours = r.window_hours;
     } catch (err) {
       if (mine !== loadTurn) return;
@@ -236,6 +239,7 @@
 <p class="small" role="status">{notice}</p>
 
 {#if list}
+  {#if matching !== null}<p class="banner" role="note" data-testid="exceptions-cut">{t("p.exceptions.cut", { shown: formatInteger(list.length), matching: formatInteger(matching) })}</p>{/if}
   {#if list.length === 0}
     <p class="muted">{t("p.exceptions.none")}</p>
   {:else}

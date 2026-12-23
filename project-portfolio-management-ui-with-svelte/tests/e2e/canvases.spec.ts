@@ -5,7 +5,7 @@
 
 import { test, expect, type Page } from "./test";
 import AxeBuilder from "@axe-core/playwright";
-import { PID, settle, stubPlansApi } from "./fixtures";
+import { PID, settle, stubPlansApi, typeWhileSaving } from "./fixtures";
 
 const FREE = "22222222-2222-4222-8222-222222222222";
 const ON_PLAN = "55555555-5555-4555-8555-555555555555";
@@ -455,4 +455,24 @@ test("a canvas reads in Welsh and passes axe", async ({ page }) => {
       (v) => v.impact === "serious" || v.impact === "critical",
     ),
   ).toEqual([]);
+});
+
+// AU-180: what is typed while a save is on its way is not lost with the answer.
+test("an item's form stays open when more was typed", async ({ page }) => {
+  await stubCanvases(page);
+  await page.goto(`/en-001/canvases/${FREE}`);
+  await settle(page);
+  await page.getByRole("button", { name: "Edit: Loyal customers" }).click();
+  const box = page.getByRole("region", { name: /Strengths/ });
+  const text = box.locator("form textarea").first();
+  await text.fill("Loyal customers");
+  await typeWhileSaving(
+    page,
+    /\/api\/canvases\/.*000000000001$/,
+    box.getByRole("button", { name: "Save" }),
+    text,
+    "Loyal customers in three regions",
+  );
+  await expect(page.getByRole("status")).toHaveText("Saved.");
+  await expect(text).toHaveValue("Loyal customers in three regions");
 });

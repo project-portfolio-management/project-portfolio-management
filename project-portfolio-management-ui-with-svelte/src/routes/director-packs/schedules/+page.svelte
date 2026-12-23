@@ -9,6 +9,7 @@
   import { errorText } from "#lib/error-text.js";
   import { localeHref, t } from "#lib/i18n.svelte.js";
   import { formatDate } from "#lib/locale-format.js";
+  import { rebased } from "#lib/rebase.js";
   import { PpmClient, type Organization, type PackSchedule } from "#lib/api/ppm.js";
   import { PACK_AUDIENCES, dayProblem, lastResult, rhythmRefusalKey } from "#lib/pack-actions.js";
 
@@ -22,7 +23,7 @@
   let busy = $state(false);
   let audience = $state("");
   let day = $state<number | null>(1);
-  let days = $state<Record<string, number | null>>({});
+  let days = $state<Record<string, number | null | undefined>>({});
 
   const audienceName = (a: string): string => {
     const builtIn = PACK_AUDIENCES.find((x) => x.key === a);
@@ -32,6 +33,8 @@
   };
   const scheduled = $derived(new Set((schedules ?? []).map((s) => s.audience)));
 
+  /** What the boxes of the days were last filled with. */
+  let filled: Record<string, number | null | undefined> = {};
   // Only the latest of overlapping reads may show (AU-181).
   let loadTurn = 0;
   async function load() {
@@ -41,7 +44,9 @@
       const answer = await ppm.packSchedules();
       if (mine !== loadTurn) return;
       schedules = answer.schedules;
-      days = Object.fromEntries(schedules.map((s) => [s.pid, s.day_of_month]));
+      const now = Object.fromEntries(schedules.map((s) => [s.pid, s.day_of_month]));
+      days = Object.fromEntries(Object.entries(now).map(([id, d]) => [id, id in filled ? rebased(filled[id], days[id], d) : d]));
+      filled = now;
     } catch (err) {
       if (mine !== loadTurn) return;
       loadError = rhythmRefusalKey("schedule", err) ? t("p.director_pack.refused_edit") : errorText(err, "p.director_pack.could_not_load_schedules");
@@ -104,7 +109,11 @@
       notice = t("p.director_pack.schedule_unchanged");
       return;
     }
-    void run(() => ppm.updatePackSchedule(s.pid, { day_of_month: Number(d) }), t("p.director_pack.schedule_saved"));
+    const sent = days[s.pid];
+    void run(async () => {
+      await ppm.updatePackSchedule(s.pid, { day_of_month: Number(d) });
+      filled = { ...filled, [s.pid]: sent };
+    }, t("p.director_pack.schedule_saved"));
   }
   async function runSweep() {
     error = null;

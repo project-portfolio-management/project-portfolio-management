@@ -6,7 +6,7 @@
 
 import { test, expect, type Page } from "./test";
 import AxeBuilder from "@axe-core/playwright";
-import { settle } from "./fixtures";
+import { settle, typeWhileSaving } from "./fixtures";
 
 const S1 = "55555555-5555-4555-8555-555555555551";
 
@@ -260,4 +260,23 @@ test("the schedules read in Welsh and pass axe", async ({ page }) => {
       (v) => v.impact === "serious" || v.impact === "critical",
     ),
   ).toEqual([]);
+});
+
+// AU-180: what is typed while a save is on its way is not lost with the answer.
+test("a day typed while the day before it is saved stays", async ({ page }) => {
+  await stubRhythm(page);
+  await page.goto("/en-001/director-packs/schedules");
+  await settle(page);
+  const day = page.getByLabel("Day of the month").first();
+  await expect(day).toHaveValue("3");
+  await day.fill("5");
+  await typeWhileSaving(
+    page,
+    new RegExp(`/director-pack-schedules/${S1}$`),
+    page.getByRole("button", { name: /^Move to this day/ }).first(),
+    day,
+    "9",
+  );
+  await expect(page.getByRole("status")).toHaveText("Saved.");
+  await expect(day).toHaveValue("9");
 });

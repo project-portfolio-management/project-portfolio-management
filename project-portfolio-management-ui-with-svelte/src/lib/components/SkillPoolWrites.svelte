@@ -54,8 +54,8 @@
     const sent = { name, roles, skills };
     busy = true;
     try {
-      await ppm.createSkillPool({ name: name.trim(), roles: r, skills: s });
-      addNotice = t("p.skill_pools.added", { name: name.trim() });
+      await ppm.createSkillPool({ name: sent.name.trim(), roles: r, skills: s });
+      addNotice = t("p.skill_pools.added", { name: sent.name.trim() });
       name = rebased(sent.name, name, "");
       roles = rebased(sent.roles, roles, "");
       skills = rebased(sent.skills, skills, "");
@@ -91,10 +91,11 @@
       editNotice = t("p.skill_pools.unchanged");
       return;
     }
+    const about = pool;
     busy = true;
     try {
-      await ppm.updateSkillPool(pool.pid, body);
-      editNotice = t("p.skill_pools.members_saved", { name: pool.name });
+      await ppm.updateSkillPool(about.pid, body);
+      editNotice = t("p.skill_pools.members_saved", { name: about.name });
       await onChanged();
     } catch (err) {
       editError = refusal(err, "p.skill_pools.could_not_save");
@@ -107,10 +108,11 @@
     if (!pool) return;
     editError = null;
     editNotice = "";
+    const about = pool;
     busy = true;
     try {
-      await ppm.updateSkillPool(pool.pid, { active });
-      editNotice = active ? t("p.skill_pools.restored", { name: pool.name }) : t("p.skill_pools.retired_done", { name: pool.name });
+      await ppm.updateSkillPool(about.pid, { active });
+      editNotice = active ? t("p.skill_pools.restored", { name: about.name }) : t("p.skill_pools.retired_done", { name: about.name });
       await onChanged();
     } catch (err) {
       editError = errorText(err, "p.skill_pools.could_not_save");

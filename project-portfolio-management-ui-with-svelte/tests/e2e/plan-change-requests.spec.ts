@@ -715,3 +715,29 @@ test("a request that is gone closes its own steps, not another's", async ({
   await expect(open).toBeVisible();
   await expect(page.getByRole("alert")).toHaveCount(0);
 });
+
+// AU-180: what is typed while a save is on its way is not lost with the answer.
+test("a risk ticked while the answers are saved stays ticked", async ({
+  page,
+}) => {
+  await stub(page);
+  await page.goto(`/en-001/plans/${PID}/change-requests`);
+  await page.getByRole("button", { name: "Steps: Move go-live" }).click();
+  const links = page.getByRole("region", {
+    name: "Issues and risks this change answers",
+  });
+  const save = links.getByRole("button", { name: "Save what it answers" });
+  await expect(save).toBeEnabled();
+  await links.getByLabel("Racks late").check();
+  const held = await holdFirst(page, /\/change-requests\/c1\/links$/);
+  const put = page.waitForRequest((r) => r.method() === "PUT");
+  await save.click();
+  await put;
+  await links.getByLabel("Floor too weak").check();
+  await links.getByLabel("Power feed").uncheck();
+  await held.release();
+  await status(page, "The issues and risks this change answers were saved.");
+  await expect(links.getByLabel("Racks late")).toBeChecked();
+  await expect(links.getByLabel("Floor too weak")).toBeChecked();
+  await expect(links.getByLabel("Power feed")).not.toBeChecked();
+});

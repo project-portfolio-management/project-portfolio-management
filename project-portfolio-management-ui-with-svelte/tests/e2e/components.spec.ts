@@ -4,7 +4,7 @@
 
 import { test, expect, type Page } from "./test";
 import AxeBuilder from "@axe-core/playwright";
-import { PID, settle, stubPlansApi } from "./fixtures";
+import { PID, settle, stubPlansApi, typeWhileSaving } from "./fixtures";
 
 const API = "aaaaaaaa-0000-4000-8000-000000000001";
 const UI = "aaaaaaaa-0000-4000-8000-000000000002";
@@ -210,4 +210,33 @@ test("reads in Welsh", async ({ page }) => {
   await expect(
     page.getByRole("heading", { level: 1, name: "Cydrannau" }),
   ).toBeVisible();
+});
+
+// AU-180: what is typed while a save is on its way is not lost with the answer.
+test("a component's form stays open when more was typed, and closes when not", async ({
+  page,
+}) => {
+  await stub(page);
+  await page.goto(`/en-001/plans/${PID}/components`);
+  await settle(page);
+  await page.getByRole("button", { name: "Change" }).first().click();
+  const name = page.getByLabel("Name (up to 120 characters)").first();
+  await name.fill("Gateway");
+  const save = page.getByRole("button", { name: "Save" });
+  await typeWhileSaving(
+    page,
+    /\/components\/[^/]+$/,
+    save,
+    name,
+    "Gateway two",
+  );
+  await expect(page.getByTestId("components-notice")).toHaveText(
+    "Saved “Gateway”.",
+  );
+  await expect(name).toHaveValue("Gateway two");
+  await save.click();
+  await expect(page.getByTestId("components-notice")).toHaveText(
+    "Saved “Gateway two”.",
+  );
+  await expect(page.getByRole("button", { name: "Save" })).toHaveCount(0);
 });

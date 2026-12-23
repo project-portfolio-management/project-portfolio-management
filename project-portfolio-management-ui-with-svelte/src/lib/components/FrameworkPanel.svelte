@@ -10,7 +10,7 @@
   import { onMount } from "svelte";
   import { askConfirm } from "#lib/confirm.svelte.js";
   import { formatDateTime, formatInteger } from "#lib/locale-format.js";
-  import { rebased } from "#lib/rebase.js";
+  import { rebased, same } from "#lib/rebase.js";
   import {
     PpmClient,
     type Framework,
@@ -42,7 +42,9 @@
   let notice = $state("");
   let chosen = $state("");
   let editing = $state(false);
-  let creating = $state(false);
+  /** The record the form changes; `null` while a new one is written. */
+  let about = $state<Framework | null>(null);
+  const creating = $derived(about === null);
   let form = $state<FrameworkForm>(formOf(null));
   let problems = $state<string[]>([]);
   let versions = $state<FrameworkVersions | null>(null);
@@ -54,7 +56,7 @@
   /** A record this plan owns, or an organisation-wide one (which other plans may follow too: see `sharedWith`). */
   const editable = $derived(!!record && (record.owner_plan_pid === pid || record.scope === "organization"));
   /** How many other plans an edit would also change. */
-  const sharedWith = $derived(record ? Math.max(0, record.plans_using - (inForce?.source === "own" ? 1 : 0)) : 0);
+  const sharedWith = $derived(record && about?.pid === record.pid ? Math.max(0, record.plans_using - (inForce?.source === "own" ? 1 : 0)) : 0);
   let confirmShared = $state(false);
 
   // Only the latest of overlapping reads may show (AU-181).
@@ -160,7 +162,7 @@
   function startNew() {
     form = formOf(null);
     problems = [];
-    creating = true;
+    about = null;
     editing = true;
   }
 
@@ -168,22 +170,26 @@
     confirmShared = false;
     form = formOf(record);
     problems = [];
-    creating = false;
+    about = record;
     editing = true;
   }
 
-  async function save(e: SubmitEvent, isNew: boolean) {
+  async function save(e: SubmitEvent) {
     e.preventDefault();
     problems = frameworkProblems(family, form);
-    if (!isNew && sharedWith > 0 && !confirmShared) problems = [...problems, tn("p.frameworks.confirm_problem", sharedWith, { n: sharedWith })];
+    if (sharedWith > 0 && !confirmShared) problems = [...problems, tn("p.frameworks.confirm_problem", sharedWith, { n: sharedWith })];
     if (problems.length > 0) return;
+    const was = about;
+    const sent = $state.snapshot(form);
     try {
-      if (isNew) {
-        await ppm.createFramework(family, frameworkBody(family, form, null, pid));
-      } else if (record) {
-        await ppm.updateFramework(family, record.pid, frameworkBody(family, form, record, null));
+      const stored = was
+        ? await ppm.updateFramework(family, was.pid, frameworkBody(family, form, was, null))
+        : await ppm.createFramework(family, frameworkBody(family, form, null, pid));
+      if (about === was) {
+        // More was typed meanwhile: the form stays, on the record as it is stored now, so a new one is not made twice.
+        about = stored;
+        if (same(sent, form)) editing = false;
       }
-      editing = false;
       notice = t("p.frameworks.saved");
       await load();
     } catch (err) {
@@ -311,7 +317,7 @@
   {#if editing}
     <section aria-labelledby="form-h">
       <h2 id="form-h">{creating ? t("p.frameworks.new_heading") : t("p.frameworks.edit_heading")}</h2>
-      <form onsubmit={(e) => save(e, creating)} aria-labelledby="form-h">
+      <form onsubmit={save} aria-labelledby="form-h">
         <label>{t("p.frameworks.f_name")} <input bind:value={form.name} maxlength="120" /></label>
         <label>{t("p.frameworks.f_description")} <textarea bind:value={form.description} rows="3"></textarea></label>
         {#if family === "ways-of-working"}

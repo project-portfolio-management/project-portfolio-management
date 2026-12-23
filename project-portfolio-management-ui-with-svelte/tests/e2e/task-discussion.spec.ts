@@ -8,7 +8,7 @@
 
 import { test, expect, type Page } from "./test";
 import AxeBuilder from "@axe-core/playwright";
-import { PID, settle, stubNoCustomFields } from "./fixtures";
+import { PID, settle, stubNoCustomFields, typeWhileSaving } from "./fixtures";
 
 const T1 = "aaaaaaaa-0000-4000-8000-000000000001";
 const ME = "0b9d7c1e-2f3a-4b5c-8d6e-7f8091a2b3c4";
@@ -649,4 +649,24 @@ test("passes the accessibility audit, with comments and files listed", async ({
       .filter((v) => v.impact === "serious" || v.impact === "critical")
       .map((v) => v.id),
   ).toEqual([]);
+});
+
+// AU-180: what is typed while a save is on its way is not lost with the answer.
+test("a comment typed in while it is saved stays open", async ({ page }) => {
+  await stub(page);
+  await page.goto(`/en-001/plans/${PID}/tasks/${T1}`);
+  await settle(page);
+  await page
+    .getByRole("button", { name: new RegExp(`^Edit the comment by ${ME}`) })
+    .click();
+  const box = page.getByLabel("Change the comment");
+  await box.fill("Yes, agreed.");
+  await typeWhileSaving(
+    page,
+    /\/api\/comments\/c2$/,
+    page.getByRole("button", { name: "Save the comment" }),
+    box,
+    "Yes, agreed on Monday.",
+  );
+  await expect(box).toHaveValue("Yes, agreed on Monday.");
 });

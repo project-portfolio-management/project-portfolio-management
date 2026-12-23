@@ -3867,21 +3867,33 @@ A page shows, and acts on, what the reader is looking at.
   sentence afterwards use what was in the form at the start. Cancelling a decision during the wait sends nothing.
   - **Every form then empties only the boxes that still hold what was sent** (`rebased` and `rebasedForm` in `src/lib/rebase.ts`). What was typed
     in another box, or typed over what was sent, stays and is not sent. A box that keeps its value for the next entry, such as a currency, keeps it.
-  - A form that also changes a stored record (an issue, a change request, an issue workflow, an organization's names) closes after the save only
-    when nothing was typed meanwhile. Otherwise it stays on that record, so the rest is not saved as a new one.
-  - A change of many tasks on the board and a task made a hammock empty their form only when the service did it. An edit staged on
+  - **A form filled again from the stored record keeps what was typed too** (`rebasedForm`): a draft proposal, a plan's estimates for the scoring
+    models and the critical chain, a budget baseline, a status cadence, a task, the custom fields, the days of the pack schedules, the KPIs of a
+    scorecard, and the issues and risks a change request answers. Ticks are kept one by one (`rebasedChoices`).
+  - **An answer about one record never fills the form of another.** On `/proposals` the answer to a saved draft that comes once another draft is
+    open changes the list and the notice only. A refusal then names the draft it is about.
+  - A form that also changes a stored record closes after the save only when nothing was typed meanwhile (`same`) and it is still on that record.
+    Otherwise it stays open on the record as it is stored now. This holds for an issue, a change request, an issue workflow, an organization's
+    names, and the editors inside a list: goals, components, announcements, roadmap categories, comments, canvas items, exceptions and their
+    decisions, approval processes, onboarding checklists, required sign-offs, a pool's link, a task's percent complete and a framework.
+  - A workflow or a framework that was being made when more was typed is the one the form changes next, so it is not made twice.
+  - An external ask keeps its tick on `/proposals` when another trade-off was typed meanwhile, as the box for it shows only with the tick.
+  - What the page says of a save, and what it sends, are what was in the form when it was sent.
+  - A change of many tasks on the board and a task made a hammock empty their form only when the service did it. A task that was refused, or could
+    not be deleted, stays chosen. An edit staged on
     `/plans/[pid]/what-if` while others are being committed stays staged.
   - What was chosen is still dropped where it was about something gone: other files, another meeting, a new proposal, new conflicts. The
     list, with a reason for each, is in the test.
-  - **Not done:** an editor inside a list (a goal, a category, a component, an announcement and others) still closes after its save, with what was
-    typed while that save was on its way.
+  - **Not done:** in a form that adds a new record, what was typed meanwhile stays and the next press adds another record.
 - **A refusal about one change request** never closes the steps of another.
 - **A dropped connection has a sentence** on `/plans/merge`, like any other failure.
 
 Tests: `tests/e2e/{reviews,me-timesheet,documents,onboarding,plan-change-requests,smoke,jobs,threshold-exceptions,deescalation,board-resources,plan-programme,plan-issues,plan-status,organizations}.spec.ts` (`holdFirst` in
 `fixtures.ts` holds an answer back), `tests/unit/document-view.test.ts`. `tests/unit/emptied-forms.test.ts` reads every component's syntax tree and
-refuses a box set to something empty once an answer is there. **What it does not see:** a box with no `bind:`, a value emptied in
-another component, and an editor that is closed.
+refuses a box set to something empty once an answer is there, also by a function passed by its name. A second reading (`after-save.ts`) starts from
+the calls that change something and refuses a box filled again without `rebased`, a form closed without asking `same`, and a sentence that
+reads a box for what was saved. **What neither sees:** a box with no `bind:`, a form changed with `Object.assign`, in a `.svelte.ts` module or in another
+component, and whether a form is kept on the right record: browser tests do that for some (`typeWhileSaving` in `fixtures.ts`).
 
 ## Every load drops a late answer (AU-140, AU-181)
 

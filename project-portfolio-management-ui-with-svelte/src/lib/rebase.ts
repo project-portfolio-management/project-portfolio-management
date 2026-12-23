@@ -32,6 +32,19 @@ export function rebasedForm<T extends object>(
   return out;
 }
 
+/**
+ * A list of choices, such as the KPIs ticked on a scorecard: what is stored `now`, with what was ticked and unticked since `was`. The
+ * order in which something was ticked does not count.
+ */
+export const rebasedChoices = <T>(
+  was: readonly T[],
+  mine: readonly T[],
+  now: readonly T[],
+): T[] => [
+  ...now.filter((x) => mine.includes(x) || !was.includes(x)),
+  ...mine.filter((x) => !was.includes(x) && !now.includes(x)),
+];
+
 /** Forms by the record each is for: one not seen before takes what is stored, one no longer there goes. */
 export function rebasedForms<T extends object>(
   was: Record<string, T>,

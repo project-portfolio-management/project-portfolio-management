@@ -1,7 +1,7 @@
 // The prioritization queue: a keyboard grid whose columns can be moved (Alt+Arrow on a header).
 import { test, expect } from "./test";
 import AxeBuilder from "@axe-core/playwright";
-import { settle } from "./fixtures";
+import { settle, typeWhileSaving } from "./fixtures";
 
 const QUEUE = {
   plans: [
@@ -334,4 +334,27 @@ test("the estimates read in Welsh and pass axe with the form open", async ({
       (v) => v.impact === "serious" || v.impact === "critical",
     ),
   ).toEqual([]);
+});
+
+// AU-180: what is typed while a save is on its way is not lost with the answer.
+test("an estimate typed while the others are saved stays", async ({ page }) => {
+  await stubModels(page);
+  await page.goto("/en-001/prioritization");
+  await settle(page);
+  await page
+    .getByRole("button", { name: "Open the estimates of Alpha" })
+    .click();
+  const s = page.getByRole("region", { name: "Estimates for Alpha" });
+  await expect(s.getByLabel("Business value")).toHaveValue("8");
+  await s.getByLabel("Business value").fill("9");
+  await typeWhileSaving(
+    page,
+    /\/scoring-inputs$/,
+    s.getByRole("button", { name: "Save the estimates" }),
+    s.getByLabel("Job size"),
+    "7",
+  );
+  await expect(s.getByRole("status")).toHaveText("Estimates for Alpha saved.");
+  await expect(s.getByLabel("Job size")).toHaveValue("7");
+  await expect(s.getByLabel("Business value")).toHaveValue("9");
 });

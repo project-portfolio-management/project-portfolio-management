@@ -18,6 +18,7 @@
   import { formatDate, formatInteger } from "#lib/locale-format.js";
   import ServiceText from "#lib/components/ServiceText.svelte";
   import { PlanRepository } from "#lib/api/plans.js";
+  import { same } from "#lib/rebase.js";
   import { PpmClient, type DeliveryException, type ThresholdSweepRow } from "#lib/api/ppm.js";
   import {
     OVERRIDE_MAX_DAYS,
@@ -96,7 +97,9 @@
       return;
     }
     const body = { action: chosen, reason: reason.trim(), ...(chosen === "override" ? { expiry: until } : {}) };
-    void act(() => ppm.thresholdDecision(e.pid, body), t("p.thresholds.decided_done", { action: tDynamic(`p.thresholds.action_${chosen}`) }), "decide");
+    void act(() => ppm.thresholdDecision(e.pid, body), t("p.thresholds.decided_done", { action: tDynamic(`p.thresholds.action_${chosen}`) }), "decide", () => {
+      if (deciding === e.pid && same([chosen, reason, until], [action, decision, expiry])) deciding = null;
+    });
   }
 
   const word = (v: string) => enumLabel("pk_conf", v);
@@ -147,15 +150,15 @@
     expiry = "";
   }
 
-  async function act(run: () => Promise<unknown>, done: string, action: "complete" | "decide") {
+  /** Run one change. `close` puts its form away; it asks first whether more was typed meanwhile. */
+  async function act(run: () => Promise<unknown>, done: string, action: "complete" | "decide", close: () => void) {
     error = null;
     notice = "";
     busy = true;
     try {
       await run();
       notice = done;
-      editing = null;
-      deciding = null;
+      close();
       await load();
     } catch (err) {
       const k = exceptionRefusalKey(action, err);
@@ -179,7 +182,10 @@
       editing = null;
       return;
     }
-    void act(() => ppm.completeException(e.pid, body), t("p.exceptions.saved"), "complete");
+    const sent = { ...form };
+    void act(() => ppm.completeException(e.pid, body), t("p.exceptions.saved"), "complete", () => {
+      if (editing === e.pid && same(sent, form)) editing = null;
+    });
   }
   function decide(ev: SubmitEvent, e: DeliveryException) {
     ev.preventDefault();
@@ -189,7 +195,10 @@
       notice = "";
       return;
     }
-    void act(() => ppm.decideException(e.pid, decision.trim()), t("p.exceptions.closed_done"), "decide");
+    const sent = decision;
+    void act(() => ppm.decideException(e.pid, sent.trim()), t("p.exceptions.closed_done"), "decide", () => {
+      if (deciding === e.pid && same(sent, decision)) deciding = null;
+    });
   }
 </script>
 

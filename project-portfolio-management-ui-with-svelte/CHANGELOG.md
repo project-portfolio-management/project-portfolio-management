@@ -314,6 +314,24 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
   another pull request than Svelte or Vite, and then waits for it. The local change-scoped checks do not run this test when only the
   configuration or the site changed; CI does.
 
+### Fixed — a form filled again or closed after its save keeps what was typed (AU-180, review, 2026-12-23)
+
+- Proposals: the answer to a saved draft that came once another draft was open filled that one with the first draft's text, so the next save renamed
+  the first. It is dropped from the form now.
+- Forms filled from the stored record after a save lost what was typed meanwhile, although the entry below said that every form keeps it: draft
+  proposals, estimates for the scoring models and the critical chain, budget baselines, the status cadence, a task, custom fields, the days of the pack
+  schedules, a scorecard's KPIs, and what a change request answers. Ticks not yet saved there were also lost with any other step of the request.
+- Editors inside a list (goals, components, announcements, categories, comments, canvas items, exceptions, processes, checklists, required
+  sign-offs, pool links, percent complete, frameworks) stay open on their record when more was typed during the save.
+- A new issue workflow or framework typed in while it is made is changed by the next press. It was made a second time, or refused.
+- Tasks of the board that could not be deleted, or were refused, stay chosen. A new category that was refused keeps its translations. Removing an issue
+  that is already gone no longer empties the form of another. An external ask keeps its tick while its trade-off is typed again.
+- A notice names what was saved, not what the box holds by then (links, scorecards, skill pools, escalations, trade-offs, timesheets).
+- The test of emptied forms sees these shapes too. It does not see a box without a `bind:`, nor whether the form is kept on the right record.
+- Not done: in a form that adds a record, what was typed meanwhile stays, and the next press adds another. Browser tests cover most of these forms;
+  the critical chain, scorecards, processes, sign-offs, percent complete, pool links and timesheet decisions have the source test only. Not tried
+  against a real service.
+
 ## [0.3.1] - 2026-12-20
 
 ### Fixed — the boards have the states of the plan's workflow as their columns (AU-189, 2026-12-23)

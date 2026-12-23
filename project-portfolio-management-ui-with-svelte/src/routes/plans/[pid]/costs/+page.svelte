@@ -76,15 +76,19 @@
     }
   }
   let loadBaselinesTurn = 0;
-  /** Read the versions; `fresh` starts the form again from the latest (not after a refusal, which keeps what was typed). */
-  async function loadBaselines(fresh = true) {
+  /**
+   * Read the versions, and start the form again from the latest, but for what was typed since it held `was`. After a refusal
+   * nothing in it changes (`null`).
+   */
+  async function loadBaselines(was: BaselineForm | null) {
     const mine = ++loadBaselinesTurn;
     try {
       const answer = await ppm.budgetBaselines(pid);
       if (mine !== loadBaselinesTurn) return;
       baselines = answer;
       baselineError = null;
-      if (fresh) baseForm = baselineFormOf(baselines[0] ?? null, (m, c) => minorToInput(m, c));
+      // An amount goes with its currency.
+      if (was) baseForm = rebasedForm(was, $state.snapshot(baseForm), baselineFormOf(baselines[0] ?? null, (m, c) => minorToInput(m, c)), [["currency", "periods"]]);
     } catch (err) {
       if (mine !== loadBaselinesTurn) return;
       baselineError = errorText(err, "p.forecast.could_not_read_baselines");
@@ -106,7 +110,7 @@
   }
   onMount(() => {
     void loadForecast();
-    void loadBaselines();
+    void loadBaselines($state.snapshot(baseForm));
     void loadLines();
   });
 
@@ -119,17 +123,18 @@
       return;
     }
     baseProblem = null;
+    const sent = $state.snapshot(baseForm);
     const version = (latest?.version ?? 0) + 1;
     if (!(await askConfirm(t("p.forecast.confirm_baseline", { version })))) return;
     busy = true;
     try {
       const done = await ppm.approveBudgetBaseline(pid, r.body);
       baseNotice = t("p.forecast.baseline_approved", { version: done.version });
-      await Promise.all([loadBaselines(), loadForecast()]);
+      await Promise.all([loadBaselines(sent), loadForecast()]);
     } catch (err) {
       const k = baselineRefusalKey(err);
       baseProblem = k ? t(k) : errorText(err, "p.forecast.could_not_approve");
-      if (k === "p.forecast.refused_baseline") await loadBaselines(false);
+      if (k === "p.forecast.refused_baseline") await loadBaselines(null);
     } finally {
       busy = false;
     }

@@ -2,7 +2,11 @@
 // `task-edit-view.test.ts`.
 
 import { describe, expect, it } from "vitest";
-import { rebasedForm, rebasedForms } from "../../src/lib/rebase";
+import {
+  rebasedChoices,
+  rebasedForm,
+  rebasedForms,
+} from "../../src/lib/rebase";
 
 describe("rebasedForm", () => {
   it("keeps a field that was typed in and takes what is stored for the others", () => {
@@ -74,5 +78,24 @@ describe("rebasedForms", () => {
         { one: { a: "1" }, two: { a: "2" } },
       ),
     ).toEqual({ one: { a: "typed" }, two: { a: "2" } });
+  });
+});
+
+describe("rebasedChoices", () => {
+  it("keeps what was ticked and unticked, over what is stored now", () => {
+    expect(rebasedChoices(["a", "b"], ["b", "c"], ["a", "b", "d"])).toEqual([
+      "b",
+      "d",
+      "c",
+    ]);
+  });
+  it("takes what is stored when nothing was changed, in whatever order it was ticked", () => {
+    expect(rebasedChoices(["a", "b"], ["b", "a"], ["d", "a"])).toEqual([
+      "d",
+      "a",
+    ]);
+  });
+  it("says a choice once when it was ticked here and stored meanwhile", () => {
+    expect(rebasedChoices([], ["a"], ["a"])).toEqual(["a"]);
   });
 });

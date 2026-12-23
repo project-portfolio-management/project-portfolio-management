@@ -8,7 +8,7 @@
 
 import { test, expect, type Page } from "./test";
 import AxeBuilder from "@axe-core/playwright";
-import { PID, settle, stubNoCustomFields } from "./fixtures";
+import { PID, settle, stubNoCustomFields, typeWhileSaving } from "./fixtures";
 
 const T1 = "aaaaaaaa-0000-4000-8000-000000000001";
 const ASSIGNEE = "person:0b9d7c1e-2f3a-4b5c-8d6e-7f8091a2b3c4";
@@ -719,4 +719,27 @@ test("a task's custom fields are set on its page, only what changed sent (RM-1)"
   expect(sent).toEqual([
     { applies_to: "task", subject_pid: T1, values: { size: "M" } },
   ]);
+});
+
+// AU-180: what is typed while a save is on its way is not lost with the answer.
+test("what is typed in a task while it is saved stays", async ({ page }) => {
+  await stub(page);
+  await page.goto(`/en-001/plans/${PID}/tasks/${T1}`);
+  await settle(page);
+  const title = page.getByLabel("Title", { exact: true });
+  await expect(title).toHaveValue("Write the spec");
+  await title.fill("Write the full spec");
+  const points = page.getByLabel(/^Story points/);
+  await typeWhileSaving(
+    page,
+    new RegExp(`/tasks/${T1}$`),
+    page.getByRole("button", { name: "Save the task" }),
+    points,
+    "8",
+  );
+  await expect(
+    page.getByRole("status").filter({ hasText: "The task was saved." }),
+  ).toBeVisible();
+  await expect(points).toHaveValue("8");
+  await expect(title).toHaveValue("Write the full spec");
 });

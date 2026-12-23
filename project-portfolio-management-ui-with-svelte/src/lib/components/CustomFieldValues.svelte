@@ -11,6 +11,7 @@
   import { errorText } from "#lib/error-text.js";
   import { localeHref, t, tDynamic } from "#lib/i18n.svelte.js";
   import { PlanRepository } from "#lib/api/plans.js";
+  import { rebasedForms } from "#lib/rebase.js";
   import { PpmClient, type CustomFieldDef, type CustomFieldValues } from "#lib/api/ppm.js";
   import {
     MAX_TEXT,
@@ -40,8 +41,9 @@
   let notice = $state<string | null>(null);
   let busy = $state(false);
 
-  function fill(all: CustomFieldDef[], values: CustomFieldValues) {
-    inputs = Object.fromEntries(all.map((d) => [d.key, inputOf(d, values.values[d.key]?.value)]));
+  /** Fill the form from what is stored, but for what was typed since it held `was`. */
+  function fill(all: CustomFieldDef[], values: CustomFieldValues, was: Record<string, ValueInput>) {
+    inputs = rebasedForms(was, $state.snapshot(inputs), Object.fromEntries(all.map((d) => [d.key, inputOf(d, values.values[d.key]?.value)])));
   }
 
   async function load() {
@@ -54,7 +56,7 @@
       // A field limited to plan kinds is a plan field; a task's fields apply to every task.
       defs = all.filter((d) => d.applies_to === appliesTo && (appliesTo !== "plan" || kindApplies(d.kinds, kind)));
       read = values;
-      fill(defs, values);
+      fill(defs, values, {});
       loadError = null;
     } catch (err) {
       loadError = errorText(
@@ -86,10 +88,11 @@
       notice = t("p.custom_fields.values_unchanged");
       return;
     }
+    const sent = $state.snapshot(inputs);
     busy = true;
     try {
       read = await ppm.setCustomFieldValues({ applies_to: appliesTo, subject_pid: pid, values: r.values });
-      fill(defs, read);
+      fill(defs, read, sent);
       notice = t("p.custom_fields.values_saved");
     } catch (err) {
       error = errorText(err, "p.custom_fields.values_could_not_save");

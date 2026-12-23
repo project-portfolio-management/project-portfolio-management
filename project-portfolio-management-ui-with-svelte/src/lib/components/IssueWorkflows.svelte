@@ -81,7 +81,15 @@
       const about = editing;
       const sent = $state.snapshot(draft);
       if (about) await ppm.changeIssueWorkflow(about.pid, workflowChange(sent));
-      else await ppm.addIssueWorkflow(workflowBody(sent, plan));
+      else {
+        const body = workflowBody(sent, plan);
+        const { pid } = await ppm.addIssueWorkflow(body);
+        // More was typed meanwhile: the form is now about the workflow just made, so the next press changes that one.
+        if (editing === null && !same(sent, draft)) {
+          editing = { pid, name: body.name, applies_to: body.applies_to, issue_type: body.issue_type ?? null, plan_pid: plan, is_default: plan === null };
+          draft.issueType = sent.issueType; // which type it is for can no longer be changed
+        }
+      }
       // Another workflow opened since keeps the form; so does what was typed meanwhile, on the workflow it is about.
       if (editing === about && same(sent, draft)) reset();
     });

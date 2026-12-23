@@ -14,6 +14,7 @@
   import { localeHref, t, tDynamic } from "#lib/i18n.svelte.js";
   import { formatDate } from "#lib/locale-format.js";
   import { ApiError } from "#lib/api/client.js";
+  import { same } from "#lib/rebase.js";
   import { PpmClient, type GoalList, type IndexedGoal } from "#lib/api/ppm.js";
   import type { Goal } from "#lib/api/types.js";
   import {
@@ -122,12 +123,17 @@
       editing = null; // nothing changed: nothing sent
       return;
     }
+    const sent = { ...edit };
     busy = true;
     try {
       list = await ppm.replaceGoal(pid, g.index, r.body, list?.etag ?? null);
       notice = t("p.goals.saved", { title: r.body.title });
       error = null;
-      editing = null;
+      if (editing === g.index) {
+        // More was typed meanwhile: the form stays, on the goal as it is stored now.
+        edited = goals[g.index] ?? null;
+        if (same(sent, edit)) editing = null;
+      } else followEdit();
     } catch (err) {
       await refused("save", err);
     } finally {

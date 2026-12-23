@@ -13,6 +13,7 @@
   import { t, tDynamic } from "#lib/i18n.svelte.js";
   import { formatInteger } from "#lib/locale-format.js";
   import { ApiError } from "#lib/api/client.js";
+  import { same } from "#lib/rebase.js";
   import { KIND_TEXT } from "#lib/onboarding-view.js";
   import { PpmClient, type OnboardingKind, type OnboardingTemplate } from "#lib/api/ppm.js";
   import {
@@ -82,12 +83,13 @@
       editing = null; // nothing changed: nothing sent
       return;
     }
+    const sent = $state.snapshot(rows);
     busy = true;
     try {
       await ppm.setOnboardingTemplate(tpl.kind, { items: r.items });
       notice = t("p.onboarding_templates.saved", { kind: KIND_TEXT[tpl.kind] });
       error = null;
-      editing = null;
+      if (editing === tpl.kind && same(sent, rows)) editing = null;
       await load();
     } catch (err) {
       error = refused(err, "p.onboarding_templates.could_not_save");
@@ -103,7 +105,7 @@
     try {
       await ppm.resetOnboardingTemplate(tpl.kind);
       notice = t("p.onboarding_templates.reset_done", { kind: KIND_TEXT[tpl.kind] });
-      editing = null;
+      if (editing === tpl.kind) editing = null;
       await load();
     } catch (err) {
       error = refused(err, "p.onboarding_templates.could_not_reset");

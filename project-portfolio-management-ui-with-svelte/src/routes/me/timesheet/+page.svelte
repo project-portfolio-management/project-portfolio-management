@@ -196,11 +196,11 @@
       );
       return;
     }
-    const sent = { comment };
+    const sent = { comment, decision };
     saving = true;
     try {
       await ppm.decideTimesheet(decideBody(about, shown, decision, comment));
-      notice = t(decision === "approved" ? "p.timesheet.approved_notice" : "p.timesheet.rejected_notice", {
+      notice = t(sent.decision === "approved" ? "p.timesheet.approved_notice" : "p.timesheet.rejected_notice", {
         person: about,
         week: shown,
       });

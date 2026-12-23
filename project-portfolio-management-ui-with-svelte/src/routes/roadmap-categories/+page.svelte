@@ -13,7 +13,7 @@
   import { i18n, localeHref, t, tDynamic } from "#lib/i18n.svelte.js";
   import { ApiError } from "#lib/api/client.js";
   import { PpmClient } from "#lib/api/ppm.js";
-  import { rebased } from "#lib/rebase.js";
+  import { rebased, same } from "#lib/rebase.js";
   import {
     NAME_MAX,
     categoryChange,
@@ -83,9 +83,10 @@
     problems = [];
     if (nameTaken(name, list ?? [])) return void (error = t("p.roadmap_categories.taken"));
     const sent = { name, translations };
-    if (await send(() => ppm.addRoadmapCategory({ name: r.body.name!, translations: r.body.translations }), t("p.roadmap_categories.added", { name: r.body.name! })))
+    if (await send(() => ppm.addRoadmapCategory({ name: r.body.name!, translations: r.body.translations }), t("p.roadmap_categories.added", { name: r.body.name! }))) {
       name = rebased(sent.name, name, "");
       translations = rebased(sent.translations, translations, "");
+    }
   }
 
   async function save(e: SubmitEvent, c: RoadmapCategory) {
@@ -95,8 +96,9 @@
     if ("problems" in r) return void (problems = r.problems);
     problems = [];
     if (r.body.name && nameTaken(r.body.name, list ?? [], c.pid)) return void (error = t("p.roadmap_categories.taken"));
-    if (await send(() => ppm.changeRoadmapCategory(c.pid, r.body), t("p.roadmap_categories.saved", { name: r.body.name ?? c.name })))
-      editing = null;
+    const sent = { editName, editTranslations };
+    const done = await send(() => ppm.changeRoadmapCategory(c.pid, r.body), t("p.roadmap_categories.saved", { name: r.body.name ?? c.name }));
+    if (done && editing === c.pid && same(sent, { editName, editTranslations })) editing = null;
   }
 
   async function setActive(c: RoadmapCategory, active: boolean) {

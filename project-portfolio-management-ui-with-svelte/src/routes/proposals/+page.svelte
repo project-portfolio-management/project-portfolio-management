@@ -42,7 +42,7 @@
     tradeoffBody,
   } from "#lib/tradeoff-view.js";
   import { CATEGORY_MARK, CONFIDENCE_KEY, isGate, lessonRefusalKey, nameScore, scorePercent } from "#lib/lesson-view.js";
-  import { rebased } from "#lib/rebase.js";
+  import { rebased, rebasedForm } from "#lib/rebase.js";
   import {
     HISTORY,
     HISTORY_NEEDED,
@@ -143,18 +143,25 @@
       return;
     }
     draftProblem = null;
+    const about = draft.pid;
+    const sent = { ...draftForm };
     try {
-      const saved = await ppm.updateProposal(draft.pid, r.body);
-      draft = saved;
-      draftForm = proposalEditFormOf(saved, (m, c) => minorToInput(m, c));
+      const saved = await ppm.updateProposal(about, r.body);
+      // Another draft may have been opened, or this one closed, before the answer came: the form is no longer this draft's.
+      if (draft?.pid === about) {
+        draft = saved;
+        draftForm = rebasedForm(sent, draftForm, proposalEditFormOf(saved, (m, c) => minorToInput(m, c)), [["requested", "currency"]]);
+      }
       draftNotice = t("p.intake.saved", { title: saved.title });
       await refresh();
     } catch (err) {
       const k = proposalEditRefusalKey(err);
-      draftProblem = k ? t(k) : errorText(err, "ppm.common.actionFailed");
+      const said = k ? t(k) : errorText(err, "ppm.common.actionFailed");
+      // A refusal is said on the form it is about; on another draft's form it names the one it is about.
+      draftProblem = draftPid === about ? said : `${sent.title.trim()}: ${said}`;
       if (k === "p.intake.refused_not_draft") {
+        if (draft?.pid === about) draft = null;
         await refresh();
-        draft = null;
       }
     }
   }
@@ -260,8 +267,9 @@
     title = rebased(sent.title, title, "");
     summary = rebased(sent.summary, summary, "");
     requested = rebased(sent.requested, requested, "");
-    externalAsk = rebased(sent.externalAsk, externalAsk, false);
     newTradeoff = rebased(sent.newTradeoff, newTradeoff, "");
+    // The box of the trade-off is there only for an external ask, so a trade-off typed meanwhile keeps the tick.
+    if (newTradeoff === "") externalAsk = rebased(sent.externalAsk, externalAsk, false);
   }
 
   function openTradeoff(proposal: Proposal) {
@@ -285,10 +293,10 @@
       tradeoffError = t(r.problem, { min: TRADEOFF_MIN, max: TRADEOFF_MAX });
       return;
     }
-    const pid = editing.pid;
+    const { pid, title: named } = editing;
     try {
       await ppm.setProposalTradeoff(pid, r.body.tradeoff);
-      tradeoffNotice = t("p.proposals.tradeoff_saved", { title: editing.title });
+      tradeoffNotice = t("p.proposals.tradeoff_saved", { title: named });
       await refresh();
     } catch (err) {
       const k = proposalRefusalKey("tradeoff", err);

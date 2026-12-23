@@ -7,7 +7,7 @@
 
 import { test, expect, type Page } from "./test";
 import AxeBuilder from "@axe-core/playwright";
-import { PID, settle, stubPlansApi } from "./fixtures";
+import { PID, settle, stubPlansApi, typeWhileSaving } from "./fixtures";
 
 const V1 = {
   pid: "b1",
@@ -541,4 +541,30 @@ test("a roll-up from a plan gone is said; the page reads in Welsh and passes axe
       (v) => v.impact === "serious" || v.impact === "critical",
     ),
   ).toEqual([]);
+});
+
+// AU-180: what is typed while a save is on its way is not lost with the answer.
+test("a reason typed while a budget baseline is approved stays", async ({
+  page,
+}) => {
+  await stubCosts(page);
+  await page.goto(`/en-001/plans/${PID}/costs`);
+  await settle(page);
+  const b = page.getByRole("region", { name: "Budget baselines" });
+  const amount = b.getByLabel("Period 1 planned amount");
+  await expect(amount).toHaveValue("1500.00");
+  await amount.fill("1600");
+  const why = b.getByLabel("Why the budget is re-baselined (needed)");
+  await why.fill("Scope added.");
+  await b.getByRole("button", { name: "Approve the baseline" }).click();
+  await typeWhileSaving(
+    page,
+    /\/budget-baselines$/,
+    page.getByRole("alertdialog").getByRole("button", { name: "OK" }),
+    why,
+    "And a second change.",
+  );
+  await expect(b.getByRole("status")).toBeVisible();
+  await expect(why).toHaveValue("And a second change.");
+  await expect(amount).toHaveValue("1600.00");
 });

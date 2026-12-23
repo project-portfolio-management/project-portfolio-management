@@ -168,7 +168,7 @@
     const sent = { title, description, to, owner, respondBy, riskPid, level };
     try {
       await ppm.raiseEscalation(pid, body);
-      notice = t("p.escalations.raised", { title: title.trim() });
+      notice = t("p.escalations.raised", { title: body.title });
       title = rebased(sent.title, title, "");
       description = rebased(sent.description, description, "");
       to = rebased(sent.to, to, "");

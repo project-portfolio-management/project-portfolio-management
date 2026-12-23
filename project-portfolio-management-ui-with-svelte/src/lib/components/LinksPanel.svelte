@@ -43,8 +43,8 @@
     if (problems.length > 0) return;
     const sent = { ...form };
     try {
-      await ppm.addPlanLink(pid, linkBody(form), taskPid);
-      notice = t("p.links.added", { label: form.label.trim() });
+      await ppm.addPlanLink(pid, linkBody(sent), taskPid);
+      notice = t("p.links.added", { label: sent.label.trim() });
       form = rebasedForm(sent, form, { kind: "docs", url: "", label: "", system: "", external_id: "" });
       await load();
     } catch (err) {

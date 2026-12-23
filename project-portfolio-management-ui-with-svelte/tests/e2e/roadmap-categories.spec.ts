@@ -4,7 +4,7 @@
 
 import { test, expect, type Page } from "./test";
 import AxeBuilder from "@axe-core/playwright";
-import { settle } from "./fixtures";
+import { settle, typeWhileSaving } from "./fixtures";
 
 async function stub(page: Page, opts: { putStatus?: number } = {}) {
   const sent: Array<{ method: string; path: string; body: unknown }> = [];
@@ -166,4 +166,41 @@ test("a refusal meanwhile is said in the page's words; a Welsh reader sees the W
   await expect(
     page.getByTestId("categories").getByRole("listitem").nth(0),
   ).toContainText("Cleifion (Patients)");
+});
+
+// AU-180: what is typed while a save is on its way is not lost with the answer.
+test("a category's form stays open when more was typed; a refused new one keeps every box", async ({
+  page,
+}) => {
+  await stub(page);
+  await page.goto("/en-001/roadmap-categories");
+  await settle(page);
+  await page.getByRole("button", { name: "Change" }).first().click();
+  const names = page.getByLabel(/^Name/);
+  await names.first().fill("Clients");
+  await typeWhileSaving(
+    page,
+    /\/roadmap-categories\/c1$/,
+    page.getByRole("button", { name: "Save the category" }),
+    names.first(),
+    "Clients and public",
+  );
+  await expect(page.getByTestId("rc-notice")).toBeVisible();
+  await expect(names.first()).toHaveValue("Clients and public");
+});
+
+test("a new category the service refused keeps its name and its translations", async ({
+  page,
+}) => {
+  await stub(page, { putStatus: 409 });
+  await page.goto("/en-001/roadmap-categories");
+  await settle(page);
+  const add = page.getByRole("form", { name: "Add a category" });
+  await add.getByLabel(/^Name/).fill("Public");
+  const others = add.getByLabel(/^Its name in other languages/);
+  await others.fill("cy: Cyhoedd");
+  await add.getByRole("button", { name: "Add the category" }).click();
+  await expect(page.getByTestId("rc-error")).toBeVisible();
+  await expect(add.getByLabel(/^Name/)).toHaveValue("Public");
+  await expect(others).toHaveValue("cy: Cyhoedd");
 });

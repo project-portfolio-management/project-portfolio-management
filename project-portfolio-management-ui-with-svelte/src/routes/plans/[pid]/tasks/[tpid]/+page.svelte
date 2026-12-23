@@ -110,9 +110,12 @@
     precedes_dates: "p.task.problem_precedes_dates",
   };
 
-  async function loadTask() {
+  /** Read the task again into the form, but for what was typed since it held `was`: the task as it was read, or what was sent. */
+  async function loadTask(was: TaskForm | null = task && formFromTask(task)) {
     await loaded.reload();
-    if (loaded.data) form = formFromTask(loaded.data);
+    if (!loaded.data) return;
+    const now = formFromTask(loaded.data);
+    form = was ? rebaseForm(form, was, now) : now;
   }
   onMount(() => {
     void loadTask();
@@ -176,11 +179,12 @@
     }
     saving = true;
     const was = formFromTask(task);
+    const sent = { ...form };
     const tag = task.edit_tag;
     try {
       await ppm.updateTask(pid, task.pid, taskBody(form, task), tag);
       notice = t("p.task.saved");
-      await loadTask();
+      await loadTask(sent);
       // A changed title or due date shows in the plan's task list and in the links.
       void planTasks.reload();
       void relations.reload();

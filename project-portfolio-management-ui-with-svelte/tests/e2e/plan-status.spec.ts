@@ -7,7 +7,13 @@
 
 import { test, expect, type Page } from "./test";
 import AxeBuilder from "@axe-core/playwright";
-import { holdFirst, PID, settle, stubPlansApi } from "./fixtures";
+import {
+  holdFirst,
+  PID,
+  settle,
+  stubPlansApi,
+  typeWhileSaving,
+} from "./fixtures";
 
 const LATEST = {
   pid: "u2",
@@ -505,4 +511,24 @@ test("a claim changed while an update is on its way stays, and what was sent is 
   await expect(claim).toHaveCount(0);
   await expect(narrative).toHaveValue("");
   expect(sent).toHaveLength(2);
+});
+
+// AU-180: what is typed while a save is on its way is not lost with the answer.
+test("a cadence typed while the one before it is saved stays", async ({
+  page,
+}) => {
+  await stub(page);
+  await page.goto(`/en-001/plans/${PID}/status`);
+  await settle(page);
+  const days = page.getByLabel("Days between updates (1 to 92)");
+  await expect(days).toHaveValue("7");
+  await days.fill("14");
+  await typeWhileSaving(
+    page,
+    /\/status-cadence$/,
+    page.getByRole("button", { name: "Save the cadence" }),
+    days,
+    "21",
+  );
+  await expect(days).toHaveValue("21");
 });

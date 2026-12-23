@@ -1261,3 +1261,26 @@ test("a placeholder goes to the person the question named, not to one typed sinc
     { person_ref: PERSON, confirm: true },
   ]);
 });
+
+// AU-180: what is typed while a save is on its way is not lost with the answer.
+test("a task that could not be deleted stays chosen, and so does one chosen meanwhile", async ({
+  page,
+}) => {
+  await stub(page, { [`DELETE /api/plans/${PID}/tasks/${T1}`]: 403 });
+  await open(page, `/plans/${PID}/board`);
+  const b = await openBulk(page);
+  const box = (name: string) => b.getByRole("checkbox", { name });
+  await box("Design").check();
+  await box("Test").check();
+  await b.getByRole("button", { name: "Delete the chosen tasks" }).click();
+  const held = await holdFirst(page, new RegExp(`/tasks/${T3}$`));
+  const asked = page.waitForRequest((r) => r.url().endsWith(T3));
+  await answer(page, true);
+  await asked;
+  await box("Build").check();
+  await held.release();
+  await expect(b.getByRole("alert")).toContainText("Design");
+  await expect(box("Test")).toHaveCount(0);
+  await expect(box("Design")).toBeChecked();
+  await expect(box("Build")).toBeChecked();
+});

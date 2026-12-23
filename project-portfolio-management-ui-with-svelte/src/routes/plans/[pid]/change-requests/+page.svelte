@@ -25,7 +25,7 @@
   import { formatDate } from "#lib/locale-format.js";
   import { askConfirm } from "#lib/confirm.svelte.js";
   import { PpmClient, money, type ChangeRequest, type Issue, type PlanChangeRequestList, type Risk } from "#lib/api/ppm.js";
-  import { rebasedForm, same } from "#lib/rebase.js";
+  import { rebasedChoices, rebasedForm, same } from "#lib/rebase.js";
   import {
     CR_KINDS,
     LINKS_MAX,
@@ -112,7 +112,12 @@
     if (action === "links" && (err.status === 409 || err.status === 422)) await loadLinkables();
   }
 
-  /** Read the open request again, as stored now, and its links into the form. An answer for one since left is dropped. */
+  /** What the boxes of the links were last filled with. */
+  let filled: { issues: string[]; risks: string[] } = { issues: [], risks: [] };
+  /**
+   * Read the open request again, as stored now, and its links into the form, but for what was ticked meanwhile. An answer for one
+   * since left is dropped.
+   */
   async function readChosen() {
     const wanted = chosenPid;
     if (!wanted) return;
@@ -125,8 +130,10 @@
     }
     if (chosenPid !== wanted) return;
     chosen = cr;
-    chosenIssues = [...(cr.issue_pids ?? [])];
-    chosenRisks = [...(cr.risk_pids ?? [])];
+    const now = { issues: cr.issue_pids ?? [], risks: cr.risk_pids ?? [] };
+    chosenIssues = rebasedChoices(filled.issues, chosenIssues, now.issues);
+    chosenRisks = rebasedChoices(filled.risks, chosenRisks, now.risks);
+    filled = now;
   }
 
   // Only the latest of overlapping reads may show (AU-181).
@@ -161,6 +168,9 @@
   async function openSteps(cr: ChangeRequest) {
     chosenPid = cr.pid;
     chosen = null;
+    chosenIssues = [];
+    chosenRisks = [];
+    filled = { issues: [], risks: [] };
     forecast = null;
     approver = cr.approver_ref ?? "";
     decision = "approve";
@@ -246,8 +256,10 @@
       return;
     }
     const cr = chosen.pid;
+    const sent = { issues: [...chosenIssues], risks: [...chosenRisks] };
     void take("links", async () => {
       await ppm.setChangeRequestLinks(pid, cr, body);
+      if (chosenPid === cr) filled = sent;
       await loadLinkables();
     }, "p.plan_change_requests.links_saved");
   }

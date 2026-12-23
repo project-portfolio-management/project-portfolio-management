@@ -140,7 +140,7 @@
       form = formFromIssue(issue);
     } catch (err) {
       if (mine !== startEditTurn) return;
-      await refused(err, "read");
+      await refused(err, "read", row.pid);
     } finally {
       if (mine === startEditTurn) saving = false;
     }
@@ -153,12 +153,12 @@
     form = emptyIssueForm();
   }
 
-  /** A refusal in the catalogue's words; an issue that is gone is dropped from the list. */
-  async function refused(err: unknown, action: "read" | "remove", adminOnly = false) {
+  /** A refusal in the catalogue's words; an issue that is gone (`about`) is dropped from the list, and its form with it. */
+  async function refused(err: unknown, action: "read" | "remove", about: string, adminOnly = false) {
     const key = err instanceof ApiError ? issueRefusalKey(action, err.status, adminOnly) : null;
     actionError = key ? t(key) : errorText(err, "p.plan_issues.could_not_save");
     if (err instanceof ApiError && err.status === 404) {
-      reset();
+      if (editing === about) reset();
       await loaded.reload();
     }
   }
@@ -179,7 +179,7 @@
       if (editing === issue.pid) reset();
       await loaded.reload();
     } catch (err) {
-      await refused(err, "remove", adminOnly);
+      await refused(err, "remove", issue.pid, adminOnly);
     } finally {
       saving = false;
     }

@@ -5,7 +5,7 @@
 
 import { test, expect, type Page } from "./test";
 import AxeBuilder from "@axe-core/playwright";
-import { PID, settle } from "./fixtures";
+import { PID, settle, typeWhileSaving } from "./fixtures";
 
 async function stubSettings(page: Page, allow = true) {
   const types = [
@@ -37,7 +37,7 @@ async function stubSettings(page: Page, allow = true) {
         applies_to: "issue",
         ...body,
       });
-      return route.fulfill({ status: 201, json: body });
+      return route.fulfill({ status: 201, json: { pid: "w1", ...body } });
     }
     if (req.method() === "PUT") {
       const key = path.split("/").pop();
@@ -683,4 +683,33 @@ test("a retired type on a plan's list is named, and saving takes it off", async 
   expect(types).toEqual(["bug", "task"]);
   await expect(offered.getByTestId("retired-types")).toHaveCount(0);
   await expect(offered.getByRole("checkbox", { name: "Task" })).toBeChecked();
+});
+
+// AU-180: what is typed while a save is on its way is not lost with the answer.
+test("a workflow typed in while it is registered is changed next, not registered twice", async ({
+  page,
+}) => {
+  const sent = await stubSettings(page);
+  await page.goto("/en-001/issue-settings");
+  await settle(page);
+  const flows = page.getByRole("region", { name: "Statuses and moves" });
+  const name = flows.getByLabel("Workflow name");
+  await name.fill("Incidents");
+  await typeWhileSaving(
+    page,
+    /\/api\/workflows$/,
+    flows.getByRole("button", { name: "Register workflow" }),
+    name,
+    "Incidents and faults",
+  );
+  await expect(
+    flows.getByRole("rowheader", { name: "Incidents" }),
+  ).toBeVisible();
+  await expect(name).toHaveValue("Incidents and faults");
+  await flows.locator('form button[type="submit"]').click();
+  await expect(name).toHaveValue("");
+  expect(sent.map((s) => [s.method, s.path.split("/api/").at(-1)])).toEqual([
+    ["POST", "workflows"],
+    ["PUT", "workflows/w1"],
+  ]);
 });

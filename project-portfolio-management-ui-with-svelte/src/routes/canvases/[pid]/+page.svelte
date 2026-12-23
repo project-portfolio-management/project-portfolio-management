@@ -13,7 +13,7 @@
   import { errorText } from "#lib/error-text.js";
   import { localeHref, t } from "#lib/i18n.svelte.js";
   import { PpmClient, type CanvasItem, type CanvasPromoteBody, type CanvasView } from "#lib/api/ppm.js";
-  import { rebased } from "#lib/rebase.js";
+  import { rebased, same } from "#lib/rebase.js";
   import {
     BOX_LABELS,
     CANVAS_ITEMS_MAX,
@@ -131,8 +131,9 @@
       notice = t("p.canvas.unchanged");
       return;
     }
-    if (await act(() => ppm.updateCanvasItem(pid, item.pid, change), t("p.canvas.saved"), "p.canvas.could_not_save"))
-      editing = null;
+    const sent = { editText, editBox };
+    const done = await act(() => ppm.updateCanvasItem(pid, item.pid, change), t("p.canvas.saved"), "p.canvas.could_not_save");
+    if (done && editing === item.pid && same(sent, { editText, editBox })) editing = null;
   }
 
   async function remove(item: CanvasItem) {
@@ -155,14 +156,13 @@
       notice = "";
       return;
     }
-    if (
-      await act(
-        () => ppm.promoteCanvasItem(pid, item.pid, made.body),
-        t("p.canvas.promoted", { kind: targetName(target) }),
-        "p.canvas.could_not_promote",
-      )
-    )
-      promoting = null;
+    const done = await act(
+      () => ppm.promoteCanvasItem(pid, item.pid, made.body),
+      t("p.canvas.promoted", { kind: targetName(target) }),
+      "p.canvas.could_not_promote",
+    );
+    // An item is promoted once, so there is nothing left to type for it.
+    if (done && promoting === item.pid) promoting = null;
   }
 
   async function removeCanvas() {

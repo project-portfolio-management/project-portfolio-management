@@ -15,7 +15,7 @@
   import { errorText } from "#lib/error-text.js";
   import { t, tDynamic, tn } from "#lib/i18n.svelte.js";
   import { PpmClient, type ScorecardRow, type ScorecardView, type TemplateMeasure } from "#lib/api/ppm.js";
-  import { rebased } from "#lib/rebase.js";
+  import { rebased, rebasedChoices, rebasedForms } from "#lib/rebase.js";
   import {
     SCORECARD_KPIS_MAX,
     SCORECARD_NAME_MAX,
@@ -49,6 +49,8 @@
   let viewError = $state<string | null>(null);
   let allKpis = $state<Array<{ pid: string; name: string }> | null>(null);
   let members = $state<string[]>([]);
+  /** What the KPI boxes were last filled with. */
+  let filled: string[] = [];
   let kpisError = $state<string | null>(null);
   let kpisNotice = $state("");
 
@@ -86,14 +88,16 @@
   const membersReady = $derived(view !== null && allKpis !== null && view.scorecard.pid === chosen);
 
   let loadViewTurn = 0;
-  async function loadView(pid: string, fill: boolean) {
+  async function loadView(pid: string) {
     const mine = ++loadViewTurn;
     try {
       const v = await ppm.scorecard(pid);
       if (mine !== loadViewTurn) return;
       if (pid !== chosen) return;
       view = v;
-      if (fill) members = v.kpis.map((k) => k.kpi_pid);
+      const now = v.kpis.map((k) => k.kpi_pid);
+      members = rebasedChoices(filled, members, now);
+      filled = now;
       viewError = null;
     } catch (err) {
       if (mine !== loadViewTurn) return;
@@ -129,14 +133,14 @@
 
   function choose() {
     view = null;
-    members = [];
+    members = filled = [];
     viewError = null;
     kpisError = null;
     kpisNotice = "";
     templateError = null;
     templateNotice = "";
     if (!chosen) return;
-    void loadView(chosen, true);
+    void loadView(chosen);
     void loadKpis();
     void loadTemplate();
   }
@@ -164,8 +168,9 @@
     const sent = { name, forTracker };
     busy = true;
     try {
-      await ppm.createScorecard(forTracker ? { name: name.trim(), for_deescalation: true } : { name: name.trim() });
-      createNotice = t("p.deescalation.scorecard_added", { name: name.trim() });
+      const made = sent.name.trim();
+      await ppm.createScorecard(sent.forTracker ? { name: made, for_deescalation: true } : { name: made });
+      createNotice = t("p.deescalation.scorecard_added", { name: made });
       name = rebased(sent.name, name, "");
       forTracker = rebased(sent.forTracker, forTracker, false);
       await load();
@@ -195,11 +200,14 @@
       kpisError = t(r.problem, { max: SCORECARD_KPIS_MAX });
       return;
     }
+    const about = view.scorecard.pid;
+    const sent = [...members];
     busy = true;
     try {
-      await ppm.setScorecardKpis(view.scorecard.pid, r.body.kpi_pids);
+      await ppm.setScorecardKpis(about, r.body.kpi_pids);
+      if (chosen === about) filled = sent;
       kpisNotice = tn("p.deescalation.kpis_saved", r.body.kpi_pids.length, { n: r.body.kpi_pids.length });
-      await loadView(view.scorecard.pid, true);
+      await loadView(about);
       await onChanged();
     } catch (err) {
       const k = deescalationRefusalKey("kpis", err);
@@ -219,12 +227,15 @@
       templateError = t(r.problem, { measure: r.key ? measureName(r.key) : "" });
       return;
     }
+    const about = view.scorecard.pid;
+    const sent = $state.snapshot(picks);
     busy = true;
     try {
-      await ppm.scorecardFromTemplate(view.scorecard.pid, r.body.measures);
+      await ppm.scorecardFromTemplate(about, r.body.measures);
       templateNotice = tn("p.deescalation.measures_added", r.body.measures.length, { n: r.body.measures.length });
-      for (const p of Object.values(picks)) Object.assign(p, { chosen: false, target: "", red: "" });
-      await Promise.all([loadView(view.scorecard.pid, true), loadKpis()]);
+      const empty: Record<string, TemplatePick> = Object.fromEntries(Object.entries(sent).map(([key, p]) => [key, { ...p, chosen: false, target: "", red: "" }]));
+      picks = rebasedForms<TemplatePick>(sent, $state.snapshot(picks), empty);
+      await Promise.all([loadView(about), loadKpis()]);
       await onChanged();
     } catch (err) {
       const k = deescalationRefusalKey("template", err);

@@ -5,7 +5,7 @@
 
 import { test, expect, type Page } from "./test";
 import AxeBuilder from "@axe-core/playwright";
-import { PID, settle, stubPlansApi } from "./fixtures";
+import { PID, settle, stubPlansApi, typeWhileSaving } from "./fixtures";
 
 const E1 = "66666666-6666-4666-8666-666666666661";
 const E2 = "66666666-6666-4666-8666-666666666662";
@@ -263,4 +263,26 @@ test("the register reads in Welsh and passes axe", async ({ page }) => {
       (v) => v.impact === "serious" || v.impact === "critical",
     ),
   ).toEqual([]);
+});
+
+// AU-180: what is typed while a save is on its way is not lost with the answer.
+test("an exception's form stays open when more was typed", async ({ page }) => {
+  await stubExceptions(page);
+  await page.goto("/en-001/exceptions");
+  await settle(page);
+  await page
+    .getByRole("button", { name: "Complete it: Website replatform" })
+    .click();
+  const item = page.getByRole("article", { name: "Website replatform" });
+  await item.getByLabel("Decision needed").fill("Fund a second supplier?");
+  const owner = item.getByLabel("Owner (a person reference)");
+  await typeWhileSaving(
+    page,
+    new RegExp(`/exceptions/${E1}`),
+    item.getByRole("button", { name: "Save", exact: true }),
+    owner,
+    "person:7",
+  );
+  await expect(page.getByRole("status")).toHaveText("Saved.");
+  await expect(owner).toHaveValue("person:7");
 });

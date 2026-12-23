@@ -1,6 +1,7 @@
 // The announcements feed (CQ-24): its content, publishing and retracting, and the reader without
 // the publishing permission, over stubbed API answers.
 import { test, expect } from "./test";
+import { typeWhileSaving } from "./fixtures";
 
 const NOW = Date.now();
 const iso = (msAgo: number) => new Date(NOW - msAgo).toISOString();
@@ -204,4 +205,32 @@ test("a publisher changes an announcement in place: every problem first, nothing
   await expect(page.getByTestId("announcements")).toContainText(
     "New report pack, with charts",
   );
+});
+
+// AU-180: what is typed while a save is on its way is not lost with the answer.
+test("an announcement's form stays open when more was typed", async ({
+  page,
+}) => {
+  await page.route("**/api/announcements**", (r) =>
+    r.fulfill({
+      json:
+        r.request().method() === "PUT"
+          ? FEED[1]
+          : { announcements: FEED, total: 2 },
+    }),
+  );
+  await page.goto("/en-001/announcements");
+  await page.getByRole("button", { name: "Change “New report pack”" }).click();
+  const form = page.getByRole("form", { name: "Change “New report pack”" });
+  await form.getByLabel("Title").fill("Report pack");
+  const message = form.getByLabel("Message");
+  await typeWhileSaving(
+    page,
+    /\/announcements\/a2$/,
+    form.getByRole("button", { name: "Save the changes" }),
+    message,
+    "It is live, with charts.",
+  );
+  await expect(page.getByTestId("announcement-notice")).toBeVisible();
+  await expect(message).toHaveValue("It is live, with charts.");
 });

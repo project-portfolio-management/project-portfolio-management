@@ -1,7 +1,7 @@
 // Shared by the phone-viewport audit and the accessibility audit.
 import { readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 
 export const PID = "11111111-1111-4111-8111-111111111111";
 
@@ -186,4 +186,25 @@ export async function holdFirst(page: Page, url: RegExp) {
       await page.evaluate(() => new Promise((done) => setTimeout(done, 100)));
     },
   };
+}
+
+/**
+ * Press `save`, whose write goes to `url`, put `text` in `box` while it is on its way, and let the answer come (AU-180). Call it once
+ * the page has read what it needs, as the first request to `url` is the one that waits.
+ */
+export async function typeWhileSaving(
+  page: Page,
+  url: RegExp,
+  save: Locator,
+  box: Locator,
+  text: string,
+) {
+  const held = await holdFirst(page, url);
+  const sent = page.waitForRequest(
+    (r) => url.test(r.url()) && r.method() !== "GET",
+  );
+  await save.click();
+  await sent;
+  await box.fill(text);
+  await held.release();
 }

@@ -3,7 +3,7 @@
 
 import { test, expect, type Page } from "./test";
 import AxeBuilder from "@axe-core/playwright";
-import { PID, settle } from "./fixtures";
+import { PID, settle, typeWhileSaving } from "./fixtures";
 
 async function audit(page: Page) {
   await settle(page);
@@ -489,4 +489,55 @@ test("a plan behind its way of working is told, moves after a question, reads ev
   await expect(page.getByTestId("fw-preview")).toContainText(
     "Pull, never push",
   );
+});
+
+// AU-180: what is typed while a save is on its way is not lost with the answer.
+test("a framework typed in while it is made is changed next, not made twice", async ({
+  page,
+}) => {
+  const sent: string[] = [];
+  let made: Record<string, unknown> | null = null;
+  const answer = () => ({
+    plan_pid: PID,
+    source: made ? "own" : "none",
+    from_plan_pid: null,
+    governance_framework: made,
+    reason: made ? null : "none above it",
+  });
+  await page.route(/\/api\/governance-frameworks(\/g1)?$/, (r) => {
+    const q = r.request();
+    if (q.method() === "GET") return r.fulfill({ json: made ? [made] : [] });
+    sent.push(q.method());
+    made = {
+      pid: "g1",
+      description: null,
+      scope: "plan",
+      owner_plan_pid: PID,
+      plans_using: 1,
+      ...q.postDataJSON(),
+    };
+    return r.fulfill({ json: made });
+  });
+  await page.route(`**/api/plans/${PID}/governance-framework`, (r) =>
+    r.fulfill({ json: answer() }),
+  );
+  await page.goto(`/en-001/plans/${PID}/governance-framework`);
+  await page
+    .getByRole("button", { name: "Write a new one for this plan" })
+    .click();
+  const name = page.getByLabel("Name");
+  await name.fill("Board");
+  const save = page.getByRole("button", { name: "Save" });
+  await typeWhileSaving(
+    page,
+    /\/governance-frameworks$/,
+    save,
+    name,
+    "Board and sponsor",
+  );
+  await expect(page.getByRole("status")).toContainText("Saved.");
+  await expect(name).toHaveValue("Board and sponsor");
+  await save.click();
+  await expect(name).toHaveCount(0);
+  expect(sent).toEqual(["POST", "PUT"]);
 });

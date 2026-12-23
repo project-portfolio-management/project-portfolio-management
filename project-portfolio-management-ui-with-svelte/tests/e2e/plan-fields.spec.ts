@@ -4,7 +4,7 @@
 
 import { test, expect, type Page } from "./test";
 import AxeBuilder from "@axe-core/playwright";
-import { PID, settle, stubPlansApi } from "./fixtures";
+import { PID, settle, stubPlansApi, typeWhileSaving } from "./fixtures";
 
 const def = (n: number, over: Record<string, unknown>) => ({
   pid: `aaaaaaaa-0000-4000-8000-0000000000d${n}`,
@@ -153,4 +153,23 @@ test("reads in Welsh", async ({ page }) => {
       name: "Meysydd personol y cynllun hwn",
     }),
   ).toBeVisible();
+});
+
+// AU-180: what is typed while a save is on its way is not lost with the answer.
+test("a value typed while the others are saved stays", async ({ page }) => {
+  await stub(page);
+  await page.goto(`/en-001/plans/${PID}/fields`);
+  await settle(page);
+  const form = page.getByRole("form", { name: "Values" });
+  await form.getByLabel("Budget (required)").fill("1200");
+  await typeWhileSaving(
+    page,
+    /\/custom-fields\/values/,
+    form.getByRole("button", { name: "Save the values" }),
+    form.getByLabel("Owner"),
+    "Ana and Ben",
+  );
+  await expect(page.getByTestId("fv-notice")).toHaveText("Saved the values.");
+  await expect(form.getByLabel("Owner")).toHaveValue("Ana and Ben");
+  await expect(form.getByLabel("Budget (required)")).toHaveValue("1200");
 });

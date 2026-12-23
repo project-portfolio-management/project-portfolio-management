@@ -10,6 +10,7 @@
 <script lang="ts">
   import ServiceText from "#lib/components/ServiceText.svelte";
   import { rowOf } from "#lib/row-of.js";
+  import { same } from "#lib/rebase.js";
   import { errorText } from "#lib/error-text.js";
   import DataTable from "#lib/components/DataTable.svelte";
   import type { DataGridColumn } from "@lilydesignsystem/svelte-data-grid";
@@ -123,17 +124,19 @@
     event.preventDefault();
     if (!editing) return;
     error = null;
+    const about = editing;
+    const sent = { method, percent, note };
     try {
       await ppm.setTaskPercent(
         pid,
-        editing,
+        about,
         method === "manual"
           ? { method: "manual", percent, note }
           : method
             ? { method: method as "zero_hundred" | "fifty_fifty" }
             : {},
       );
-      editing = null;
+      if (editing === about && same(sent, { method, percent, note })) editing = null;
       await load();
     } catch (err) {
       error = errorText(err, "p.plans.pid.earned_value.could_not_save");

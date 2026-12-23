@@ -5,7 +5,7 @@
 
 import { test, expect, type Page } from "./test";
 import AxeBuilder from "@axe-core/playwright";
-import { PID, settle, stubPlansApi } from "./fixtures";
+import { PID, settle, stubPlansApi, typeWhileSaving } from "./fixtures";
 
 type Goal = {
   title: string;
@@ -211,4 +211,27 @@ test("reads in Welsh", async ({ page }) => {
   await expect(
     page.getByRole("heading", { level: 1, name: "Nodau" }),
   ).toBeVisible();
+});
+
+// AU-180: what is typed while a save is on its way is not lost with the answer.
+test("a goal's form stays open on the goal as it is stored when more was typed", async ({
+  page,
+}) => {
+  const sent = await stub(page);
+  await page.goto(`/en-001/plans/${PID}/goals`);
+  await settle(page);
+  const item = page.getByTestId("goals").getByRole("listitem").nth(0);
+  await item.getByRole("button", { name: "Change" }).click();
+  const title = item.getByLabel("Title (up to 512 characters)");
+  await title.fill("Ship it");
+  const save = item.getByRole("button", { name: "Save the goal" });
+  await typeWhileSaving(page, /\/goals\/0$/, save, title, "Ship it twice");
+  await expect(item.getByRole("heading").first()).toHaveText("Ship it");
+  await expect(title).toHaveValue("Ship it twice");
+  await save.click();
+  await expect(title).toHaveCount(0);
+  expect(sent.map((s) => [s.ifMatch, (s.body as Goal).title])).toEqual([
+    ['W/"v1"', "Ship it"],
+    ['W/"v2"', "Ship it twice"],
+  ]);
 });

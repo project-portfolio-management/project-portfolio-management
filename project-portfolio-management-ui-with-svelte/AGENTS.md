@@ -237,7 +237,8 @@ A behavioural change is one PR with three parts:
   no page scroll at **1080x810 and 810x1080** CSS px, with long content and
   with one failing tile (`tests/e2e/ceo.spec.ts`).
 - **Emptying a form after a save.** Keep what was sent (`const sent = { … }`, a `$state.snapshot` for lists) and write
-  `x = rebased(sent.x, x, "")`, never `x = ""` (`src/lib/rebase.ts`; enforced by `tests/unit/emptied-forms.test.ts`).
+  `x = rebased(sent.x, x, "")`, never `x = ""` (`src/lib/rebase.ts`; enforced by `tests/unit/emptied-forms.test.ts`). Fill a form from the
+  answer with `rebasedForm`, and close an editor only `if (editing === about && same(sent, form))`. Say what was sent, not what the box holds.
 - **Hermetic e2e (RE-10).** A spec imports `test` and `expect` from `./test`, never from `@playwright/test`
   (ESLint refuses it). That fixture blocks every browser request and WebSocket to an origin other than the app and
   the mock identity provider, unless the test faked it with `page.route`, and fails the test naming the blocked

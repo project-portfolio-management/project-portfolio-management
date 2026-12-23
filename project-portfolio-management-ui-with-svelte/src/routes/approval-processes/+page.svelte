@@ -14,7 +14,7 @@
   import { formatDateTime } from "#lib/locale-format.js";
   import { ApiError } from "#lib/api/client.js";
   import { PpmClient, type ProcessDefinition, type ProcessDetail, type ProcessRun } from "#lib/api/ppm.js";
-  import { rebased } from "#lib/rebase.js";
+  import { rebased, same } from "#lib/rebase.js";
   import {
     MAX_STEPS,
     STEP_KINDS,
@@ -95,10 +95,15 @@
       notice = t("p.processes.unchanged");
       return;
     }
+    const sent = $state.snapshot({ editName, editSteps });
     try {
-      await ppm.updateProcess(was.pid, body);
+      const stored = await ppm.updateProcess(was.pid, body);
       notice = t("p.processes.changed", { name: body.name ?? was.name, v: was.current_version + 1 });
-      editing = null;
+      if (editing === was) {
+        // More was typed meanwhile: the form stays, on the version just made.
+        editing = stored;
+        if (same(sent, { editName, editSteps })) editing = null;
+      }
     } catch (err) {
       notice = refusal(err);
     }
@@ -161,10 +166,10 @@
     e.preventDefault();
     const process = startFor;
     if (!process) return;
-    const sent = { subjectPid };
+    const sent = { subjectKind, subjectPid };
     void attempt(async () => {
       await ppm.startProcess(process.pid, { subject_kind: subjectKind, subject_pid: subjectPid.trim() });
-      if (startFor === process) startFor = null;
+      if (startFor === process && same(sent, { subjectKind, subjectPid })) startFor = null;
       subjectPid = rebased(sent.subjectPid, subjectPid, "");
     }, t("p.processes.started", { name: process.name }));
   }

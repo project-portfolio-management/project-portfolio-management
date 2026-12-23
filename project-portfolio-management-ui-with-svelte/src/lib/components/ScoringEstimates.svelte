@@ -10,6 +10,7 @@
   import { onMount } from "svelte";
   import { errorText } from "#lib/error-text.js";
   import { t } from "#lib/i18n.svelte.js";
+  import { rebasedForm } from "#lib/rebase.js";
   import { formatDecimal, formatNumber, formatPercent, formatDateTime } from "#lib/locale-format.js";
   import { PpmClient, type EstimateModel, type PlanModelScore, type ScoringInputsView } from "#lib/api/ppm.js";
   import {
@@ -79,10 +80,11 @@
       return;
     }
     problem = null;
+    const sent = { ...form };
     busy = true;
     try {
       stored = await ppm.setScoringInputs(pid, r.body);
-      form = scoringFormOf(stored.inputs);
+      form = rebasedForm(sent, form, scoringFormOf(stored.inputs));
       notice = t("p.scoring.saved", { name });
       await loadScores();
       onsaved();

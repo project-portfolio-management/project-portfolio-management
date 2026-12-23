@@ -15,7 +15,7 @@
   import { ApiError } from "#lib/api/client.js";
   import { PpmClient, type Component, type ComponentSummary } from "#lib/api/ppm.js";
   import { NAME_MAX, componentBody, nameTaken, refusalKey } from "#lib/component-view.js";
-  import { rebased } from "#lib/rebase.js";
+  import { rebased, same } from "#lib/rebase.js";
 
   const ppm = PpmClient.withFetch();
   const pid = $derived(page.params.pid ?? "");
@@ -106,12 +106,13 @@
       editing = null; // nothing changed: nothing sent
       return;
     }
+    const sent = { editName, editLead };
     busy = true;
     try {
       await ppm.updateComponent(pid, c.pid, r.body);
       notice = t("p.components.saved", { name: r.body.name });
       error = null;
-      editing = null;
+      if (editing === c.pid && same(sent, { editName, editLead })) editing = null;
       await load();
     } catch (err) {
       error = refusal("save", err);

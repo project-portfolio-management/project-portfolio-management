@@ -4,17 +4,18 @@
 //
 // What counts as a box: a variable that a `bind:` in the markup writes to. What counts as "once the answer is there": after an
 // `await` in the same function, or in a function handed to a call (`.then(…)`, `act(…, done)`). A call of a function of the
-// component that does only that counts too.
+// component that does only that counts too, and so does one passed by its name (`act(save, reset)`).
+//
+// A second reading (`after-save.ts`) starts from the writes: what a component does once a request that changes something was answered.
+// It refuses a box filled again from the stored record without `rebased`, a form closed without asking `same(sent, form)`, and a sentence
+// that reads a box for what was saved.
+//
+// What neither sees: a box without a `bind:` (one with its own `onchange`), a form changed with `Object.assign` or in a `.svelte.ts`
+// module, a form that the parent closes, a write reached through a name that is not a method of an API client, and whether the condition
+// that keeps a form is about the right record.
 import { describe, expect, it } from "vitest";
-import {
-  children,
-  lineOf,
-  read,
-  svelteFiles,
-  tree,
-  walk,
-  type Node,
-} from "./svelte-ast";
+import { afterSave, asksSame, own, root, writeMethods } from "./after-save";
+import { lineOf, read, svelteFiles, tree, walk, type Node } from "./svelte-ast";
 
 const FUNCTIONS = [
   "FunctionDeclaration",
@@ -22,19 +23,6 @@ const FUNCTIONS = [
   "ArrowFunctionExpression",
 ];
 const isFunction = (n: Node) => FUNCTIONS.includes(n.type);
-
-/** `node` and what is under it, but not what is inside another function. */
-function* own(node: Node): Generator<Node> {
-  yield node;
-  for (const child of children(node)) if (!isFunction(child)) yield* own(child);
-}
-
-/** The variable a place is in: `form` for `form.name`, `why` for `why[id]`. */
-function root(node: Node): string | null {
-  let at = node;
-  while (at.type === "MemberExpression") at = at.object as Node;
-  return at.type === "Identifier" ? String(at.name) : null;
-}
 
 /**
  * Whether a value is an empty form: `""`, `null`, `[]`, `EMPTY`, `emptyForm()`, or an object of these. A field may keep what the box itself
@@ -45,7 +33,12 @@ function empty(node: Node, box: string): boolean {
     case "Literal":
       return node.value !== true;
     case "Identifier":
-      return /^EMPTY/.test(String(node.name));
+      return /^(EMPTY|undefined$)/.test(String(node.name));
+    case "ConditionalExpression":
+      return (
+        empty(node.consequent as Node, box) ||
+        empty(node.alternate as Node, box)
+      );
     case "CallExpression":
       return /^(empty|blank)/.test(root(node.callee as Node) ?? "");
     case "AssignmentExpression":
@@ -62,13 +55,6 @@ function empty(node: Node, box: string): boolean {
     default:
       return false;
   }
-}
-
-/** Whether a condition holds only when nothing was typed since: `same(sent, form)`, alone or with `&&`. */
-function asksSame(test: Node): boolean {
-  if (test.type === "LogicalExpression" && test.operator === "&&")
-    return asksSame(test.left as Node) || asksSame(test.right as Node);
-  return test.type === "CallExpression" && root(test.callee as Node) === "same";
 }
 
 /** The boxes set after an answer: the line, the function it is in, and what is set. */
@@ -142,6 +128,18 @@ export function emptied(source: string, component = tree(source)): string[] {
             say(n, s, `${String((n.callee as Node).name)}(): `);
       }
   }
+  // A function passed by its name: `act(save, reset)`.
+  for (const n of nodes) {
+    if (n.type !== "CallExpression" || !free(n)) continue;
+    if (/^(\$effect|onMount|untrack)$/.test(root(n.callee as Node) ?? ""))
+      continue;
+    for (const a of n.arguments as Node[]) {
+      const g = a.type === "Identifier" ? named.get(String(a.name)) : undefined;
+      if (g && !g.async)
+        for (const s of sets(g.body as Node))
+          say(a, s, `${String(a.name)}(): `);
+    }
+  }
   return found;
 }
 
@@ -167,6 +165,90 @@ const ON_PURPOSE: Record<string, string> = {
     "a new list of changes was read; the ticks were on the old one",
 };
 
+/** What the second reading finds and is right as it is, and why. An entry that no longer matches anything fails too. */
+const KEPT_OR_GONE: Record<string, string> = {
+  'src/lib/components/DeescalationTracker.svelte saveLevel: reload(): evCriterion = tr.criteria[0]?.pid ?? ""':
+    "only the first read fills it",
+  'src/lib/components/DeescalationTracker.svelte saveLevel: reload(): evQuarter = tr.by_quarter.at(-1)?.quarter ?? ""':
+    "only the first read fills it",
+  'src/lib/components/DeescalationTracker.svelte addCriterion: reload(): evCriterion = tr.criteria[0]?.pid ?? ""':
+    "only the first read fills it",
+  'src/lib/components/DeescalationTracker.svelte addCriterion: reload(): evQuarter = tr.by_quarter.at(-1)?.quarter ?? ""':
+    "only the first read fills it",
+  'src/lib/components/DeescalationTracker.svelte saveEvidence: reload(): evCriterion = tr.criteria[0]?.pid ?? ""':
+    "only the first read fills it",
+  'src/lib/components/DeescalationTracker.svelte saveEvidence: reload(): evQuarter = tr.by_quarter.at(-1)?.quarter ?? ""':
+    "only the first read fills it",
+  "src/lib/components/FeedToken.svelte revoke: shown = null":
+    "the address that was withdrawn; nothing is typed there",
+  "src/lib/components/IssueWorkflows.svelte submit: draft.issueType = sent.issueType":
+    "what the workflow is for cannot be changed once it is registered",
+  'src/lib/components/LedgerWrites.svelte draw: loadLines(): codeLine = ""':
+    "only when another set of lines is asked for, not after a save",
+  "src/routes/approval-processes/+page.svelte retire: editing = null":
+    "the process was retired, so it can no longer be changed",
+  "src/routes/approval-processes/+page.svelte retire: startFor = null":
+    "the process was retired, so it can no longer be started",
+  "src/routes/canvases/[pid]/+page.svelte promote: promoting = null":
+    "an item is promoted once",
+  'src/routes/documents/[pid]/+page.svelte run: load(): text = answer.body ?? ""':
+    "`show` asks itself whether anything was typed (AU-179)",
+  'src/routes/documents/[pid]/+page.svelte run: load(): summary = answer.change_summary ?? ""':
+    "`show` asks itself whether anything was typed (AU-179)",
+  "src/routes/jobs/+page.svelte decide: tDynamic(decisionRefusalKey(status))":
+    "`status` there is the answer's, not the filter's",
+  "src/routes/onboarding-templates/+page.svelte reset: editing = null":
+    "the person agreed to go back to the built-in checklist",
+  "src/routes/plans/[pid]/change-requests/+page.svelte save: refused(): chosen = null":
+    "the request is gone",
+  "src/routes/plans/[pid]/change-requests/+page.svelte take: refused(): chosen = null":
+    "the request is gone",
+  "src/routes/plans/[pid]/change-requests/+page.svelte takeBaseline: refused(): chosen = null":
+    "the request is gone",
+  "src/routes/plans/[pid]/costs/+page.svelte approve: loadBaselines(): baselines = answer":
+    "the list of versions; `loadBaselines` fills the form itself with `rebasedForm`",
+  "src/routes/plans/[pid]/critical-path/+page.svelte takeBaseline: loadBaselines(): chosen = variance.baseline?.version ?? null":
+    "the version the answer compares with; another choice asks again, and only the latest answer counts",
+  "src/routes/plans/[pid]/critical-path/+page.svelte saveEstimate: load(): chosen = variance.baseline?.version ?? null":
+    "the version the answer compares with; another choice asks again, and only the latest answer counts",
+  "src/routes/plans/[pid]/critical-path/+page.svelte save: load(): chosen = variance.baseline?.version ?? null":
+    "the version the answer compares with; another choice asks again, and only the latest answer counts",
+  "src/routes/plans/[pid]/handover/+page.svelte run: preview = null":
+    "the preview was used, or is of what was asked before; the reason stays",
+  "src/routes/plans/[pid]/handover/+page.svelte commit: preview = null":
+    "the preview was used, or is of what was asked before; the reason stays",
+  "src/routes/plans/[pid]/issues/+page.svelte remove: reset(): editing = null":
+    "the issue being edited was removed",
+  "src/routes/plans/[pid]/issues/+page.svelte remove: reset(): form = emptyIssueForm()":
+    "the issue being edited was removed",
+  "src/routes/plans/[pid]/issues/+page.svelte remove: refused(): editing = null":
+    "the issue being edited is gone",
+  "src/routes/plans/[pid]/issues/+page.svelte remove: refused(): form = emptyIssueForm()":
+    "the issue being edited is gone",
+  "src/routes/plans/[pid]/leveling/+page.svelte apply: propose(): picked = Object.fromEntries(proposal.moves.map((m) => [m.pid, true]))":
+    "a new proposal, with moves of its own",
+  "src/routes/plans/[pid]/leveling/+page.svelte apply: propose(): confirmed = false":
+    "a new proposal has to be confirmed again",
+  'src/routes/plans/[pid]/onboarding/+page.svelte update: status = ""':
+    "what the page says, not a form",
+  "src/routes/plans/[pid]/roadmap/+page.svelte saveItem: editing = null":
+    "asks whether a field of the draft differs from what was accepted (RE-47)",
+  "src/routes/plans/[pid]/roadmap/+page.svelte publishNow: preview = pendingSet = null":
+    "the edits were published",
+  "src/routes/plans/[pid]/roadmap/+page.svelte publishNow: choices = {}":
+    "new conflicts; a choice was made over the old ones",
+  "src/routes/plans/[pid]/template/+page.svelte apply: load(): accepted = {}":
+    "a new list of changes was read",
+  "src/routes/plans/[pid]/template/+page.svelte apply: load(): overwrite = {}":
+    "a new list of changes was read",
+  "src/routes/plans/[pid]/what-if/+page.svelte run: preview = null":
+    "the preview was used, or is of edits staged before; the reason and the edits stay",
+  "src/routes/plans/[pid]/what-if/+page.svelte commit: preview = null":
+    "the preview was used, or is of edits staged before; the reason and the edits stay",
+  "src/routes/skill-pools/+page.svelte change: editing = null":
+    "the pool is gone",
+};
+
 describe("a form that was sent", () => {
   it("empties only the boxes that still hold what was sent", () => {
     const seen = new Set<string>();
@@ -183,6 +265,24 @@ describe("a form that was sent", () => {
     });
     expect(found).toEqual([]);
     expect(Object.keys(ON_PURPOSE).filter((k) => !seen.has(k))).toEqual([]);
+  });
+
+  it("keeps what was typed when its form is filled again or closed", () => {
+    const writes = writeMethods();
+    const seen = new Set<string>();
+    const found = svelteFiles().flatMap((file) => {
+      const { source, tree: component } = read(file);
+      return afterSave(source, component, writes).flatMap((f) => {
+        const what = `${file} ${f.in}: ${f.what}`;
+        if (what in KEPT_OR_GONE) {
+          seen.add(what);
+          return [];
+        }
+        return [`${file}:${f.line} ${f.in}: ${f.what}`];
+      });
+    });
+    expect(found).toEqual([]);
+    expect(Object.keys(KEPT_OR_GONE).filter((k) => !seen.has(k))).toEqual([]);
   });
 
   const component = (script: string, markup = "<input bind:value={name} />") =>
@@ -213,6 +313,23 @@ describe("a form that was sent", () => {
     expect(component(script)).toEqual([found]);
   });
 
+  it.each([
+    [
+      "async function add() { await save(name); name = undefined; }",
+      "2 add: name = undefined",
+    ],
+    [
+      'async function add() { await save(name); name = kept ? name : ""; }',
+      '2 add: name = kept ? name : ""',
+    ],
+    [
+      'function reset() { name = ""; }\nfunction add() { act(() => save(name), reset); }',
+      '3 add: reset(): name = ""',
+    ],
+  ])("refuses the other shapes of the same: %s", (script, found) => {
+    expect(component(script)).toEqual([found]);
+  });
+
   it("refuses an emptied form, a kept field or not, and an emptied list", () => {
     expect(
       component(
@@ -233,5 +350,101 @@ describe("a form that was sent", () => {
     'async function add() { await save(name); notice = ""; }',
   ])("lets through %s", (script) => {
     expect(component(script)).toEqual([]);
+  });
+
+  const later = (
+    script: string,
+    markup = "<input bind:value={form.name} />",
+  ) => {
+    const source = `<script lang="ts">\n${script}\n</script>\n${markup}\n`;
+    return afterSave(source, tree(source), new Set(["save"])).map(
+      (f) => `${f.line} ${f.in} ${f.kind}: ${f.what}`,
+    );
+  };
+  const EDITOR = "{#if editing}<input bind:value={form.name} />{/if}";
+
+  it.each([
+    [
+      "a refill",
+      "async function add() { const now = await api.save(form); form = formOf(now); }",
+      undefined,
+      "2 add box: form = formOf(now)",
+    ],
+    [
+      "a refill by a read that is waited for",
+      "async function load() { form = formOf(await api.get()); }\nasync function add() { await api.save(form); await load(); }",
+      undefined,
+      "3 add box: load(): form = formOf(await api.get())",
+    ],
+    [
+      "a refill passed by its name",
+      "function fill() { form = formOf(stored); }\nfunction add() { void act(() => api.save(form), fill); }",
+      undefined,
+      "3 add box: fill(): form = formOf(stored)",
+    ],
+    [
+      "a refill where the write is given to a function",
+      "async function run(change) { await change(); form = formOf(stored); }\nfunction add() { void run(() => api.save(form)); }",
+      undefined,
+      "2 run box: form = formOf(stored)",
+    ],
+    [
+      "a form closed",
+      "async function add() { await api.save(form); editing = null; }",
+      EDITOR,
+      "2 add door: editing = null",
+    ],
+    [
+      "a form closed when only its record is asked for",
+      "async function add(c) { await api.save(form); if (editing === c.pid) editing = null; }",
+      EDITOR,
+      "2 add door: editing = null",
+    ],
+    [
+      "a notice that reads the box",
+      'async function add() { await api.save(form); notice = t("saved", { name: form.name }); }',
+      undefined,
+      '2 add read: t("saved", { name: form.name })',
+    ],
+  ])("refuses %s", (_, script, markup, found) => {
+    expect(later(script, markup)).toEqual([found]);
+  });
+
+  it.each([
+    [
+      "a refill that keeps what was typed",
+      "async function add() { const sent = { ...form }; const now = await api.save(sent); form = rebasedForm(sent, form, formOf(now)); }",
+      undefined,
+    ],
+    [
+      "a form closed when nothing more was typed",
+      "async function add(c) { const sent = { ...form }; await api.save(sent); if (editing === c.pid && same(sent, form)) editing = null; }",
+      EDITOR,
+    ],
+    [
+      "a box filled only while it is empty",
+      "async function add() { await api.save(form); if (!form.name) form.name = first; }",
+      undefined,
+    ],
+    [
+      "a read",
+      "async function open() { form = formOf(await api.get()); editing = null; }",
+      EDITOR,
+    ],
+    [
+      "a notice of what was sent, or that only names a field so",
+      'async function add() { const sent = form; await api.save(sent); notice = t("saved", { form: sent.name }); }',
+      undefined,
+    ],
+  ])("lets through %s", (_, script, markup) => {
+    expect(later(script, markup)).toEqual([]);
+  });
+
+  it("knows the methods that change something", () => {
+    const writes = writeMethods();
+    for (const name of ["updateProposal", "addGoal", "deleteTask"])
+      expect(writes).toContain(name);
+    for (const name of ["getProposal", "goals", "listProposals"])
+      expect(writes).not.toContain(name);
   });
 });

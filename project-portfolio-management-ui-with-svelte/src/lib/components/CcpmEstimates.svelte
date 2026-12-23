@@ -14,6 +14,7 @@
   import { askConfirm } from "#lib/confirm.svelte.js";
   import { rowOf } from "#lib/row-of.js";
   import DataTable from "#lib/components/DataTable.svelte";
+  import { rebasedForm } from "#lib/rebase.js";
   import type { DataGridColumn } from "@lilydesignsystem/svelte-data-grid";
   import { PpmClient, type CcpmEstimates, type CcpmTask } from "#lib/api/ppm.js";
   import {
@@ -85,12 +86,15 @@
     problem = null;
     const title = task.title;
     if (r.clears && !(await askConfirm(t("p.ccpm.confirm_clear", { title })))) return;
+    const about = task.pid;
+    const sent = { ...form };
     busy = true;
     try {
-      await ppm.setCcpmEstimate(pid, task.pid, r.body);
+      await ppm.setCcpmEstimate(pid, about, r.body);
       notice = t(r.clears ? "p.ccpm.cleared" : "p.ccpm.saved", { title });
       await load();
-      form = estimateFormOf(editable.find((x) => x.pid === chosen) ?? null);
+      // Another task chosen since has its own figures in the form.
+      if (chosen === about) form = rebasedForm(sent, form, estimateFormOf(editable.find((x) => x.pid === about) ?? null));
       onsaved();
     } catch (err) {
       const key = estimateRefusalKey(err);

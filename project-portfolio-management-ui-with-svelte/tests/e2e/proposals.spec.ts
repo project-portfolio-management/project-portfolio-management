@@ -6,7 +6,7 @@
 
 import { test, expect, type Page } from "./test";
 import AxeBuilder from "@axe-core/playwright";
-import { settle } from "./fixtures";
+import { settle, holdFirst, typeWhileSaving } from "./fixtures";
 
 const row = (over: Record<string, unknown>) => ({
   title: "Untitled",
@@ -29,6 +29,7 @@ async function stub(
     approveStatus?: number;
     approveCode?: string;
     draft?: boolean;
+    second?: boolean;
     editStatus?: number;
     editCode?: string;
     history?: number;
@@ -49,6 +50,7 @@ async function stub(
           }),
         ]
       : []),
+    ...(opts.second ? [row({ pid: "d2", title: "Badge printers" })] : []),
     row({
       pid: "a1",
       title: "Sponsor dashboard",
@@ -613,4 +615,92 @@ test("editing a draft and the forecast read in Welsh and pass axe", async ({
       (v) => v.impact === "serious" || v.impact === "critical",
     ),
   ).toEqual([]);
+});
+
+// AU-180: what is typed while a save is on its way is not lost with the answer.
+test("a draft's answer that comes once another draft is open leaves that one alone", async ({
+  page,
+}) => {
+  const sent = await stub(page, { draft: true, second: true });
+  await page.goto("/en-001/proposals");
+  await settle(page);
+  const edit = (name: string) =>
+    page.getByRole("button", { name: `Edit the draft ${name}` });
+  await edit("Kiosk refresh").click();
+  const first = page.getByRole("region", { name: "Edit Kiosk refresh" });
+  await first.getByLabel("Proposal title").fill("Kiosk refresh, phase two");
+  const save = await holdFirst(page, /\/api\/proposals\/d1$/);
+  const put = page.waitForRequest((r) => r.method() === "PUT");
+  await first.getByRole("button", { name: "Save the draft" }).click();
+  await put;
+  await edit("Badge printers").click();
+  const second = page.getByRole("region", { name: "Edit Badge printers" });
+  await expect(second.getByLabel("Proposal title")).toHaveValue(
+    "Badge printers",
+  );
+  await save.release();
+  await expect(second.getByLabel("Proposal title")).toHaveValue(
+    "Badge printers",
+  );
+  await second.getByLabel("Summary").fill("At each door");
+  await second.getByRole("button", { name: "Save the draft" }).click();
+  await expect
+    .poll(() => sent.at(-1))
+    .toMatchObject({
+      path: "/api/proposals/d2",
+      body: { title: "Badge printers", summary: "At each door" },
+    });
+});
+
+test("what is typed in a draft while it is saved stays, and is saved next", async ({
+  page,
+}) => {
+  const sent = await stub(page, { draft: true });
+  await page.goto("/en-001/proposals");
+  await settle(page);
+  await page
+    .getByRole("button", { name: "Edit the draft Kiosk refresh" })
+    .click();
+  const d = page.getByRole("region", { name: /^Edit Kiosk/ });
+  const title = d.getByLabel("Proposal title");
+  await expect(title).toHaveValue("Kiosk refresh");
+  await title.fill("Kiosks");
+  const save = page.getByRole("button", { name: "Save the draft" });
+  const summary = page.getByLabel("Summary").last();
+  await typeWhileSaving(
+    page,
+    /\/api\/proposals\/d1$/,
+    save,
+    summary,
+    "Lobby and wards",
+  );
+  await expect(summary).toHaveValue("Lobby and wards");
+  await save.click();
+  await expect
+    .poll(() => sent.at(-1)?.body)
+    .toMatchObject({ title: "Kiosks", summary: "Lobby and wards" });
+});
+
+test("a trade-off typed while the ask before it is opened stays on the screen", async ({
+  page,
+}) => {
+  await stub(page);
+  await page.goto("/en-001/proposals");
+  await settle(page);
+  const form = page.getByRole("form", { name: "New proposal" });
+  const external = form.getByLabel("An external ask from the sponsor");
+  await form.getByLabel("Proposal title").fill("Sponsor survey");
+  await external.check();
+  const tradeoff = form.getByLabel(/^What it displaces \(the trade-off/);
+  await tradeoff.fill("Holds back the billing rewrite");
+  await typeWhileSaving(
+    page,
+    /\/api\/proposals$/,
+    form.getByRole("button", { name: "Open proposal" }),
+    tradeoff,
+    "Holds back the wards",
+  );
+  await expect(form.getByLabel("Proposal title")).toHaveValue("");
+  await expect(external).toBeChecked();
+  await expect(tradeoff).toHaveValue("Holds back the wards");
 });

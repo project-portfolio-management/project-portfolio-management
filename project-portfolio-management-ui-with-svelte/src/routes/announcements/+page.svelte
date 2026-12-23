@@ -12,7 +12,7 @@
   import { t, tDynamic } from "#lib/i18n.svelte.js";
   import { onMount } from "svelte";
   import { PpmClient, type Announcement, type AnnouncementSeverity } from "#lib/api/ppm.js";
-  import { rebased } from "#lib/rebase.js";
+  import { rebased, same } from "#lib/rebase.js";
   import {
     SEVERITY_SYMBOL,
     SEVERITY_TEXT,
@@ -108,10 +108,11 @@
       return;
     }
     problems = [];
+    const sent = { ...form };
     try {
       await ppm.updateAnnouncement(a.pid, r.body);
       notice = t("p.announcements.saved", { title: r.body.title });
-      editing = null;
+      if (editing === a.pid && same(sent, form)) editing = null;
       error = null;
       await refresh();
     } catch (err) {

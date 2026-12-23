@@ -14,6 +14,7 @@
   import { page } from "$app/state";
   import { isAbsent } from "#lib/absent.js";
   import { errorText } from "#lib/error-text.js";
+  import { rebased } from "#lib/rebase.js";
   import { localeHref, t, tDynamic, tn } from "#lib/i18n.svelte.js";
   import { formatDate } from "#lib/locale-format.js";
   import { PpmClient, type PlanStatus, type StatusCadence, type StatusMetrics, type StatusUpdate } from "#lib/api/ppm.js";
@@ -111,10 +112,11 @@
       cadenceError = t(r.problem, { min: CADENCE_MIN, max: CADENCE_MAX });
       return;
     }
+    const sent = cadenceValue;
     busy = true;
     try {
       cadence = await ppm.setStatusCadence(pid, r.body.cadence_days);
-      cadenceValue = cadence.cadence_days;
+      cadenceValue = rebased(sent, cadenceValue, cadence.cadence_days);
       cadenceNotice = tn("p.status.cadence_saved", cadence.cadence_days, { n: cadence.cadence_days });
       await loadStatus();
     } catch (err) {

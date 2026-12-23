@@ -88,7 +88,9 @@
     try {
       const result = await send();
       say(mode, result);
-      chosen = chosen.filter((c) => !sent.includes(c));
+      // A task that was refused stays chosen, and so does one chosen meanwhile.
+      const refused = result.results.filter((r) => r.result === "refused").map((r) => r.pid);
+      chosen = chosen.filter((c) => !sent.includes(c) || refused.includes(c));
       onchanged();
       return true;
     } catch (err) {
@@ -151,15 +153,16 @@
         deleted += 1;
       } catch (err) {
         if (deleteGone(err)) gone += 1;
-        else failed.push(titleOf(id) ?? id.slice(0, 8));
+        else failed.push(id);
       }
     }
     busy = false;
     const parts = [tn("p.bulk.deleted", deleted, { n: formatInteger(deleted) })];
     if (gone > 0) parts.push(tn("p.bulk.deleted_gone", gone, { n: formatInteger(gone) }));
     notice = parts.join(" ");
-    problem = failed.length > 0 ? t("p.bulk.delete_failed", { titles: failed.join(", ") }) : null;
-    chosen = [];
+    problem = failed.length > 0 ? t("p.bulk.delete_failed", { titles: failed.map((id) => titleOf(id) ?? id.slice(0, 8)).join(", ") }) : null;
+    // A task that was not deleted stays chosen, and so does one chosen meanwhile.
+    chosen = chosen.filter((c) => !ids.includes(c) || failed.includes(c));
     onchanged();
   }
 </script>

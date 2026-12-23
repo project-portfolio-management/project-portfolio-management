@@ -9,6 +9,7 @@
   import { errorText } from "#lib/error-text.js";
   import { localeHref, t } from "#lib/i18n.svelte.js";
   import { formatDate } from "#lib/locale-format.js";
+  import { same } from "#lib/rebase.js";
   import { PpmClient, type MilestoneView, type Organization } from "#lib/api/ppm.js";
   import { REQUIRED_MAX, requiredPids, requiredProblem, samePids } from "#lib/signoff-view.js";
 
@@ -70,11 +71,12 @@
       editing = null;
       return;
     }
+    const sent = [...chosen];
     busy = true;
     try {
-      await ppm.setSignoffRequired(pid, m.pid, chosen);
-      notice = chosen.length === 0 ? t("p.signoffs.required_cleared", { name: m.name }) : t("p.signoffs.required_saved", { name: m.name });
-      editing = null;
+      await ppm.setSignoffRequired(pid, m.pid, sent);
+      notice = sent.length === 0 ? t("p.signoffs.required_cleared", { name: m.name }) : t("p.signoffs.required_saved", { name: m.name });
+      if (editing === m.pid && same(sent, chosen)) editing = null;
       await load();
     } catch (err) {
       error = errorText(err, "p.signoffs.could_not_save");

@@ -5,7 +5,7 @@
 
 import { test, expect, type Page } from "./test";
 import AxeBuilder from "@axe-core/playwright";
-import { settle, stubPlansApi } from "./fixtures";
+import { settle, stubPlansApi, typeWhileSaving } from "./fixtures";
 
 async function stub(page: Page, opts: { putStatus?: number } = {}) {
   const sent: Array<{ method: string; path: string; body: unknown }> = [];
@@ -190,4 +190,25 @@ test("reads in Welsh", async ({ page }) => {
   await expect(
     page.getByRole("heading", { level: 1, name: "Templedi rhestrau gwirio" }),
   ).toBeVisible();
+});
+
+// AU-180: what is typed while a save is on its way is not lost with the answer.
+test("a checklist's form stays open when more was typed", async ({ page }) => {
+  await stub(page);
+  await page.goto("/en-001/onboarding-templates");
+  await settle(page);
+  const join = page.getByTestId("ot-person_join");
+  await join.getByRole("button", { name: "Change" }).click();
+  const first = join.getByLabel("Item 1: what to do (up to 200 characters)");
+  const second = join.getByLabel("Item 2: what to do (up to 200 characters)");
+  await first.fill("Confirm the role and date");
+  await typeWhileSaving(
+    page,
+    /\/onboarding\/templates\/person_join$/,
+    join.getByRole("button", { name: "Save the checklist" }),
+    second,
+    "Book their time early",
+  );
+  await expect(page.getByTestId("ot-notice")).toBeVisible();
+  await expect(second).toHaveValue("Book their time early");
 });

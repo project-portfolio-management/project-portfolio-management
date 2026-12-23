@@ -252,7 +252,7 @@ pub(crate) fn estimates_of(rows: &[tasks::Model]) -> HashMap<Uuid, Estimate> {
 /// with a named reason, and the count of risks with no schedule fields at all.
 pub(crate) fn classify_events(
     register: &[risks::Model],
-    in_network: &std::collections::HashSet<Uuid>,
+    scheduled: &std::collections::HashSet<Uuid>,
 ) -> (
     Vec<Event>,
     Vec<serde_json::Value>,
@@ -279,7 +279,7 @@ pub(crate) fn classify_events(
             Some("no_task")
         } else if r.schedule_impact_days.is_none() {
             Some("no_impact")
-        } else if r.task_pid.is_some_and(|t| !in_network.contains(&t)) {
+        } else if r.task_pid.is_some_and(|t| !scheduled.contains(&t)) {
             Some("task_not_scheduled")
         } else {
             None
@@ -343,8 +343,7 @@ async fn schedule_risk(
     .bind(plan.pid)
     .fetch_all(crate::db::pool(&ctx))
     .await?;
-    let in_network: std::collections::HashSet<Uuid> = net.nodes.iter().map(|n| n.pid).collect();
-    let (events, used, skipped, not_schedule) = classify_events(&register, &in_network);
+    let (events, used, skipped, not_schedule) = classify_events(&register, &net.scheduled());
 
     let outcome = sim::simulate(
         &net.nodes,

@@ -4306,3 +4306,51 @@ P-3,Ship,Done,,,P-1,,P-2,\n";
     })
     .await;
 }
+
+/// AU-126: a risk on a task that has no dates moves nothing, so both simulations name it as skipped.
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (DB_URL); run with `cargo test -- --ignored`"]
+async fn a_risk_on_a_task_with_no_dates_is_named_as_skipped() {
+    super::isolate_search_index();
+    request::<App, _, _>(|request, _ctx| async move {
+        let plan: Value = request
+            .post("/api/plans")
+            .json(&json!({ "kind": "Project", "name": "Undated work" }))
+            .await
+            .json();
+        let p = plan["pid"].as_str().unwrap().to_string();
+        let dated = task(&request, &p, "Dated", Some("2026-10-05"), Some(5)).await;
+        let undated = task(&request, &p, "No duration", Some("2026-10-05"), None).await;
+        for t in [&dated, &undated] {
+            let risk: Value = request
+                .post(&format!("/api/plans/{p}/risks"))
+                .json(&json!({ "title": "It may slip", "probability": 3, "impact": 3 }))
+                .await
+                .json();
+            request
+                .put(&format!("/api/plans/{p}/risks/{}/schedule-impact", risk["pid"].as_str().unwrap()))
+                .json(&json!({ "task_pid": t, "impact_days": 3, "probability_percent": 50 }))
+                .await
+                .assert_status_ok();
+        }
+        let line = json!({ "category": "opex", "description": "run", "currency": "GBP", "planned_minor": 1000 });
+        request
+            .post(&format!("/api/plans/{p}/budget-lines"))
+            .json(&line)
+            .await
+            .assert_status_ok();
+        for run in ["schedule-risk", "joint-risk"] {
+            let r: Value = request
+                .get(&format!("/api/plans/{p}/{run}?seed=7"))
+                .await
+                .json();
+            assert_eq!(r.to_string().matches("task_not_scheduled").count(), 1, "{run}: {r}");
+        }
+        let r: Value = request.get(&format!("/api/plans/{p}/schedule-risk?seed=7")).await.json();
+        let row = |pid: &str| r["tasks"].as_array().unwrap().iter().find(|t| t["pid"] == pid).cloned();
+        assert!(row(&dated).unwrap()["sensitivity"].is_number(), "{r}");
+        assert!(row(&undated).is_none_or(|t| t["sensitivity"].is_null()), "{r}");
+    })
+    .await;
+}

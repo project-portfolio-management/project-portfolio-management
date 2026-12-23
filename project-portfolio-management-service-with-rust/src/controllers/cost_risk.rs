@@ -613,9 +613,8 @@ async fn joint_risk(
 
     let net = super::cpm::load_network(&ctx, plan.pid).await?;
     let estimates = super::schedule_risk::estimates_of(&net.rows);
-    let in_network: HashSet<Uuid> = net.nodes.iter().map(|n| n.pid).collect();
     let (sched_events, sched_used, sched_skipped, not_sched) =
-        super::schedule_risk::classify_events(&register, &in_network);
+        super::schedule_risk::classify_events(&register, &net.scheduled());
     let shared: Vec<Uuid> = sched_events
         .iter()
         .filter(|e| cost_events.iter().any(|c| c.risk == e.risk))

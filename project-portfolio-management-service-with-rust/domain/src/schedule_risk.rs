@@ -26,7 +26,7 @@
 // The sampling maths uses the standard names (o, m, p, u, a, b, c, d, x, v).
 #![expect(clippy::many_single_char_names)]
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use crate::datetime::Date;
 use serde::Serialize;
@@ -398,11 +398,12 @@ pub fn simulate_with<S: std::hash::BuildHasher, H: FnMut(usize, Date, i64, &[Uui
     let spread = resolve(nodes, estimates, params.fallback_band_percent);
     let index_of: HashMap<Uuid, usize> =
         nodes.iter().enumerate().map(|(i, n)| (n.pid, i)).collect();
-    // Events in a fixed order, only those that can fire on a task we know.
+    // Events in a fixed order, only those that can fire on a task that has dates: on another they would move nothing.
+    let scheduled: HashSet<Uuid> = base.nodes.iter().map(|r| r.pid).collect();
     let mut events: Vec<Event> = events
         .iter()
         .copied()
-        .filter(|e| index_of.contains_key(&e.task) && e.probability_bp > 0)
+        .filter(|e| scheduled.contains(&e.task) && e.probability_bp > 0)
         .collect();
     events.sort_by_key(|e| e.risk);
 
@@ -498,7 +499,11 @@ pub fn simulate_with<S: std::hash::BuildHasher, H: FnMut(usize, Date, i64, &[Uui
                 widened,
                 criticality_bp: i64::try_from(critical[i] * 10_000 / params.iterations)
                     .unwrap_or(0),
-                sensitivity: correlation(&durations[i], &finish_idx),
+                // A task with no dates moves nothing, so any correlation would be chance.
+                sensitivity: scheduled
+                    .contains(&node.pid)
+                    .then(|| correlation(&durations[i], &finish_idx))
+                    .flatten(),
             }
         })
         .collect();
@@ -633,6 +638,21 @@ mod tests {
         };
         let nodes = vec![node(1, 5, true), no_duration, node(3, 5, true)];
         let edges = [fs(1, 1, 2), fs(2, 2, 3)];
+        // With a range of its own the task still moves nothing, so it has no sensitivity.
+        let wide = estimates(&[(1, 3, 9), (2, 1, 9), (3, 3, 9)]);
+        let o = run(&nodes, &edges, &wide, &[], Params::default());
+        assert!(
+            o.tasks
+                .iter()
+                .find(|t| t.pid == id(3))
+                .unwrap()
+                .sensitivity
+                .is_some()
+        );
+        assert_eq!(
+            o.tasks.iter().find(|t| t.pid == id(2)).unwrap().sensitivity,
+            None
+        );
         let est = estimates(&[(1, 5, 5), (3, 5, 5)]);
         let on_it = Event {
             risk: id(900),

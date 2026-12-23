@@ -77,6 +77,12 @@ pub(crate) struct Restricted {
 }
 
 impl Network {
+    /// The tasks that have dates. None when the dependencies form a cycle: then nothing has.
+    pub(crate) fn scheduled(&self) -> std::collections::HashSet<Uuid> {
+        self.analyze(0)
+            .map_or_default(|r| r.nodes.iter().map(|n| n.pid).collect())
+    }
+
     /// Run the engine on this network.
     pub(crate) fn analyze(&self, near: i64) -> std::result::Result<cpm::CpmResult, cpm::CpmError> {
         cpm::analyze_with(

@@ -17,6 +17,8 @@
 //!
 //! # The groups
 //!
+//! - **`own_calendars`**: one critical-path run (`cpm::analyze_with`) over 1,000 tasks on the plan's calendar, and the
+//!   same with each task on one of 20 people's own calendars.
 //! - **`schedule_risk`**: the Monte Carlo behind `GET …/schedule-risk` (`schedule_risk::simulate`) at the default
 //!   2,000 iterations (`DEFAULT_ITERATIONS`, what a request without `?iterations=` runs), on the same chain as
 //!   `service_bench`'s `cpm` group, with three-point estimates on nine tasks in ten and a risk event per twenty
@@ -149,6 +151,45 @@ fn chain(n: usize) -> (Vec<Node>, Vec<Edge>) {
         }
     }
     (nodes, edges)
+}
+
+/// The same thousand-task network on the plan's calendar alone, and with every task on one of 20 people's calendars
+/// (part-time, 30 days off each).
+fn bench_own_calendars(c: &mut Criterion) {
+    let plan = plan_calendar();
+    let own: Vec<cpm::WorkCalendar> = (0..20)
+        .map(|p| {
+            let off: Vec<_> = (0..30).map(|k| day!(iso_from_start(k * 40 + p))).collect();
+            let week = ["1111100", "1110000", "0011100"][usize::try_from(p % 3).unwrap_or(0)];
+            let theirs = calendars::build(week, &off).expect("a working week");
+            plan.intersect(&theirs).expect("shared days")
+        })
+        .collect();
+    let (nodes, edges) = chain(1_000);
+    let mine: Vec<Node> = nodes
+        .iter()
+        .enumerate()
+        .map(|(i, n)| Node {
+            own_calendar: Some(i % own.len()),
+            ..*n
+        })
+        .collect();
+    let mut group = c.benchmark_group("own_calendars");
+    for (name, nodes) in [("plan_calendar", &nodes), ("own_calendars", &mine)] {
+        group.bench_function(BenchmarkId::new(name, 1_000), |b| {
+            b.iter(|| {
+                cpm::analyze_with(
+                    black_box(nodes),
+                    black_box(&edges),
+                    &plan,
+                    &own,
+                    cpm::Options::default(),
+                )
+                .expect("no cycle")
+            });
+        });
+    }
+    group.finish();
 }
 
 fn bench_schedule_risk(c: &mut Criterion) {
@@ -795,6 +836,7 @@ fn bench_timestamps(c: &mut Criterion) {
 
 criterion_group!(
     benches,
+    bench_own_calendars,
     bench_schedule_risk,
     bench_cost_risk,
     bench_leveling,

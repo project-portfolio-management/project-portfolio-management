@@ -9,6 +9,13 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Changed — a date is found without a search (AU-127) (2026-12-23)
+
+- A calendar now works out a date from a business day, where it searched for it. Dates do not change: a test holds both directions to a walk over every day,
+  on 60 random calendars.
+- One critical-path run over 1,000 tasks (`own_calendars` in `calculation_bench`, one machine): 21.6 ms to 0.94 ms with a personal calendar on every task, 4.2 ms
+  to 0.61 ms on the plan's calendar. This more than wins back what AU-127 cost. Not measured: a whole risk simulation.
+
 ### Fixed — earned value after the finish, and in large trees (AU-171) (2026-12-23)
 
 - **SPI(t) changes for finished plans.** `actual_days` and `spi_t` stop on the day the last of the work was finished. Before, a plan finished on time fell

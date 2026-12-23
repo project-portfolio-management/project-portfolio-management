@@ -53,6 +53,10 @@ pub struct WorkCalendar {
     working: [bool; 7],
     /// Dates that are not working days even when their weekday is; kept sorted for deterministic output.
     holidays: BTreeSet<Date>,
+    /// Those of `holidays` that take a business day away (from the epoch on, on a weekday that works), in order, each
+    /// with the index of the business day after it. Read from the other two, so that a date is found without a search
+    /// over the days between.
+    taken: Vec<(Date, i64)>,
 }
 
 /// An unusable calendar.
@@ -69,6 +73,7 @@ impl WorkCalendar {
         Self {
             working: [true; 7],
             holidays: BTreeSet::new(),
+            taken: Vec::new(),
         }
     }
 
@@ -78,6 +83,7 @@ impl WorkCalendar {
         Self {
             working: [true, true, true, true, true, false, false],
             holidays: BTreeSet::new(),
+            taken: Vec::new(),
         }
     }
 
@@ -93,10 +99,19 @@ impl WorkCalendar {
         if !working.iter().any(|w| *w) {
             return Err(CalendarError::NoWorkingDays);
         }
-        Ok(Self {
+        let mut calendar = Self {
             working,
             holidays: holidays.into_iter().collect(),
-        })
+            taken: Vec::new(),
+        };
+        for day in calendar.holidays.range(EPOCH..).copied() {
+            if working[day.weekday().num_days_from_monday() as usize]
+                && let Some(index) = calendar.index_of(day)
+            {
+                calendar.taken.push((day, index));
+            }
+        }
+        Ok(calendar)
     }
 
     /// The calendar on which **both** work: a day works only if it works in each
@@ -145,11 +160,7 @@ impl WorkCalendar {
             .filter(|w| **w)
             .count();
         let base = full * self.per_week() + i64::try_from(partial).unwrap_or(0);
-        let off = self
-            .holidays
-            .range(EPOCH..date)
-            .filter(|h| self.working[h.weekday().num_days_from_monday() as usize])
-            .count();
+        let off = self.taken.partition_point(|(day, _)| *day < date);
         Some(base - i64::try_from(off).unwrap_or(0))
     }
 
@@ -158,35 +169,28 @@ impl WorkCalendar {
     #[must_use]
     pub fn date_of(&self, index: i64) -> Date {
         let index = index.max(0);
-        let span = search_span(
-            index,
-            self.per_week(),
-            i64::try_from(self.holidays.len()).unwrap_or(0),
-        );
-        let (mut lo, mut hi) = (0_i64, span);
-        // Smallest day offset whose *next* day has index > `index`.
-        while lo < hi {
-            let mid = lo + (hi - lo) / 2;
-            // A day past the last date a `Date` holds is past every index.
-            let past = EPOCH
-                .plus_days(mid + 1)
-                .and_then(|next| self.index_of(next))
-                .is_none_or(|i| i > index);
-            if past {
-                hi = mid;
-            } else {
-                lo = mid + 1;
-            }
-        }
+        // The weekdays that work up to and with that day: the business days, and the holidays that took one away.
+        let off = self.taken.partition_point(|(_, i)| *i <= index);
+        let weekday = |nth: i64| {
+            let mut left = nth;
+            self.working.iter().zip(0_i64..).find_map(|(works, day)| {
+                if *works {
+                    left -= 1;
+                }
+                (*works && left < 0).then_some(day)
+            })
+        };
         // A day past the last date a `Date` holds reads as the last date.
-        EPOCH.plus_days(lo).unwrap_or(Date::MAX)
+        i64::try_from(off)
+            .ok()
+            .and_then(|off| index.checked_add(off))
+            .and_then(|nth| {
+                let week = (nth / self.per_week()).checked_mul(7)?;
+                week.checked_add(weekday(nth % self.per_week())?)
+            })
+            .and_then(|days| EPOCH.plus_days(days))
+            .unwrap_or(Date::MAX)
     }
-}
-
-/// How many days past the epoch [`WorkCalendar::date_of`] may look for business day `index`: the weeks the index needs,
-/// a week for each holiday, and three weeks to spare. An upper bound only: a larger one finds the same date.
-const fn search_span(index: i64, per_week: i64, holidays: i64) -> i64 {
-    7 * (index / per_week + holidays + 3)
 }
 
 /// A relationship type.
@@ -2047,6 +2051,44 @@ mod tests {
             assert!(cal.is_working(day), "{i} {day}");
             assert_eq!(cal.index_of(day), Some(i), "{i} {day}");
         }
+    }
+
+    /// Both ways between a date and its business day, against a walk over every day.
+    #[test]
+    fn index_and_date_agree_with_a_walk_over_every_day() {
+        let mut seed = 7_u64;
+        let mut next = |n: u64| {
+            seed = (seed * 48_271) % 2_147_483_647;
+            seed % n
+        };
+        for case in 0..60 {
+            let mut week = [false; 7];
+            week[usize::try_from(next(7)).unwrap()] = true;
+            for day in &mut week {
+                *day |= next(3) == 0;
+            }
+            // Some before the epoch, some on days off anyway, some in a run.
+            let off: Vec<Date> = (0..next(60))
+                .map(|k| {
+                    let far = i64::try_from(if k % 3 == 0 { k } else { next(900) }).unwrap();
+                    EPOCH.plus_days(far - 20).unwrap()
+                })
+                .collect();
+            let cal = WorkCalendar::new(week, off).unwrap();
+            let mut index = 0;
+            for offset in 0..1_200 {
+                let day = EPOCH.plus_days(offset).unwrap();
+                assert_eq!(cal.index_of(day), Some(index), "{case} {day}");
+                if cal.is_working(day) {
+                    assert_eq!(cal.date_of(index), day, "{case} {index}");
+                    index += 1;
+                }
+            }
+        }
+        // Past the last date there is.
+        let plain = WorkCalendar::mon_fri();
+        assert_eq!(plain.date_of(i64::from(i32::MAX) * 1_000), Date::MAX);
+        assert_eq!(plain.date_of(-1), EPOCH);
     }
 
     fn own(n: Node, cal: &[WorkCalendar], edges: &[Edge], more: &[Node]) -> CpmResult {

@@ -7,14 +7,30 @@
 // component that does only that counts too, and so does one passed by its name (`act(save, reset)`).
 //
 // A second reading (`after-save.ts`) starts from the writes: what a component does once a request that changes something was answered.
-// It refuses a box filled again from the stored record without `rebased`, a form closed without asking `same(sent, form)`, and a sentence
-// that reads a box for what was saved.
+// It refuses a box filled again from the stored record without `rebased`, and a sentence that reads a box for what was saved. An editor,
+// a form that a person opens on a record and can close, is refused more: "the same record" does not say that it is the same opening of the
+// form, so it closes only `if (opening.done(form))` and is filled again only with `opening.refill` (`src/lib/openings.ts`).
 //
-// What neither sees: a box without a `bind:` (one with its own `onchange`), a form changed with `Object.assign` or in a `.svelte.ts`
-// module, a form that the parent closes, a write reached through a name that is not a method of an API client, and whether the condition
-// that keeps a form is about the right record.
+// A third reading finds every function that puts a record into a form and asks that it says so: `openings.open(id, form)`.
+//
+// A box is also one with its own `oninput` or `onchange` that writes the variable it shows, a line of a list, and a snippet's parameter.
+//
+// What none sees: a form in a `.svelte.ts` module, a component of a form that the parent closes and shows again (`RiskEditForm` and
+// `ScoringEstimates` are such, and follow what their page reads), a box whose handler hands the text to another component, a write reached
+// through a name that is not a method of an API client, a read for a form opened again that began before the save was stored and ended after
+// it, and whether `openings.open` was given the right record.
 import { describe, expect, it } from "vitest";
-import { afterSave, asksSame, own, root, writeMethods } from "./after-save";
+import {
+  afterSave,
+  asksDone,
+  asksSame,
+  boxesOf,
+  namedFunctions,
+  own,
+  root,
+  unopened,
+  writeMethods,
+} from "./after-save";
 import { lineOf, read, svelteFiles, tree, walk, type Node } from "./svelte-ast";
 
 const FUNCTIONS = [
@@ -60,22 +76,8 @@ function empty(node: Node, box: string): boolean {
 /** The boxes set after an answer: the line, the function it is in, and what is set. */
 export function emptied(source: string, component = tree(source)): string[] {
   const nodes = [...walk(component)];
-  const boxes = new Set(
-    nodes
-      .filter((n) => n.type === "BindDirective" && n.name !== "this")
-      .map((n) => root(n.expression as Node)),
-  );
-  // A box of one line of a list (`{#each steps as step}`, `bind:value={step.title}`) is a box of the list.
-  for (const n of nodes.filter((x) => x.type === "EachBlock").reverse())
-    if (n.context && boxes.has(root(n.context as Node)))
-      boxes.add(root(n.expression as Node));
-  const named = new Map<string, Node>();
-  for (const n of nodes) {
-    if (n.type === "FunctionDeclaration")
-      named.set(String((n.id as Node).name), n);
-    if (n.type === "VariableDeclarator" && n.init && isFunction(n.init as Node))
-      named.set(String((n.id as Node).name), n.init as Node);
-  }
+  const boxes: Set<string | null> = boxesOf(nodes);
+  const named = namedFunctions(nodes);
   const sets = (body: Node): Node[] =>
     [...own(body)].filter(
       (n) =>
@@ -86,7 +88,11 @@ export function emptied(source: string, component = tree(source)): string[] {
         empty(n.right as Node, root(n.left as Node)!),
     );
   const guarded = nodes
-    .filter((n) => n.type === "IfStatement" && asksSame(n.test as Node))
+    .filter(
+      (n) =>
+        n.type === "IfStatement" &&
+        (asksSame(n.test as Node) || asksDone(n.test as Node)),
+    )
     .map((n) => n.consequent as Node);
   const free = (n: Node) =>
     !guarded.some((g) => g.start <= n.start && n.end <= g.end);
@@ -145,6 +151,8 @@ export function emptied(source: string, component = tree(source)): string[] {
 
 /** Where what was chosen is dropped on purpose, and why. An entry that no longer matches anything fails too. */
 const ON_PURPOSE: Record<string, string> = {
+  "src/routes/director-packs/+page.svelte loadSubs: subscribed = null":
+    "the subscriptions could not be read; each tick is saved by itself",
   "src/routes/mspdi-import/+page.svelte choose: rows = []":
     "other files were chosen; their rows take the place of the last ones",
   "src/routes/plans/[pid]/issues/+page.svelte remove: reset(): form = emptyIssueForm()":
@@ -165,6 +173,52 @@ const ON_PURPOSE: Record<string, string> = {
     "a new list of changes was read; the ticks were on the old one",
 };
 
+/** What the third reading finds and is no form filled from a record that a person opens, and why. An entry that no longer matches fails too. */
+const NOT_OPENED: Record<string, string> = {
+  'src/lib/components/CustomFieldValues.svelte toggle: inputs[key] = { text: "", many: on ? [...cur, option] : cur.filter((o) => o !== option) }':
+    "a tick of the person's own; `cur` is what the box holds",
+  'src/lib/components/DeescalationTracker.svelte reload: evCriterion = tr.criteria[0]?.pid ?? ""':
+    "the first choice of a new record, filled once",
+  'src/lib/components/DeescalationTracker.svelte reload: evQuarter = tr.by_quarter.at(-1)?.quarter ?? ""':
+    "the first choice of a new record, filled once",
+  "src/lib/components/LedgerWrites.svelte readFile: csv = await file.text()":
+    "a file of the person's own",
+  "src/lib/components/MeetingTasks.svelte markup: rows = Object.values(kept)":
+    "follows the page with `rebasedForms`",
+  "src/lib/components/MyDayPlanner.svelte markup: dayInput = today":
+    "chooses the day to read",
+  "src/lib/components/MyDayPlanner.svelte goTo: dayInput = next":
+    "chooses the day to read",
+  "src/routes/jobs/+page.svelte choose: importFormat = formatOfName(f.name)":
+    "a file of the person's own",
+  "src/routes/me/timesheet/+page.svelte goTo: weekInput = next":
+    "chooses the week to read",
+  "src/routes/mspdi-import/+page.svelte choose: rows = read":
+    "files of the person's own",
+  "src/routes/onboarding-templates/+page.svelte move: rows = next":
+    "the person's own order of the lines in the form",
+  'src/routes/plans/[pid]/board/+page.svelte load: selectedSprint = sprints[0]?.pid ?? ""':
+    "chooses the sprint to read",
+  "src/routes/plans/[pid]/board/+page.svelte selectSprint: selectedSprint = value":
+    "chooses the sprint to read",
+  "src/routes/plans/[pid]/costs/+page.svelte loadBaselines: baselines = answer":
+    "the list of versions; `loadBaselines` fills the form itself with `rebasedForm`",
+  "src/routes/plans/[pid]/issues/+page.svelte markup: form.status = initialStatus(workflow)":
+    "another type was chosen, which does not have the status",
+  "src/routes/plans/[pid]/leveling/+page.svelte propose: picked = Object.fromEntries(proposal.moves.map((m) => [m.pid, true]))":
+    "a new proposal, with moves of its own",
+  "src/routes/plans/[pid]/modules/+page.svelte show: chosen = [...m.modules]":
+    "the only form of the page, and its boxes are off while it is saved",
+  "src/routes/plans/[pid]/roadmap/+page.svelte changeLanguage: langTyped = next":
+    "chooses the language to translate into",
+  "src/routes/plans/[pid]/roadmap/+page.svelte take: form = { ...formRead, ...inForm }":
+    "`inForm` is what was typed (RE-47)",
+  "src/routes/plans/[pid]/roadmap/+page.svelte discard: form = { ...formBase(), ...inForm }":
+    "`inForm` is what was typed (RE-47)",
+  "src/routes/plans/[pid]/roadmap/+page.svelte reviewAgain: trInputs[key] = fields":
+    "puts back what was typed (RE-47)",
+};
+
 /** What the second reading finds and is right as it is, and why. An entry that no longer matches anything fails too. */
 const KEPT_OR_GONE: Record<string, string> = {
   'src/lib/components/DeescalationTracker.svelte saveLevel: reload(): evCriterion = tr.criteria[0]?.pid ?? ""':
@@ -179,6 +233,14 @@ const KEPT_OR_GONE: Record<string, string> = {
     "only the first read fills it",
   'src/lib/components/DeescalationTracker.svelte saveEvidence: reload(): evQuarter = tr.by_quarter.at(-1)?.quarter ?? ""':
     "only the first read fills it",
+  "src/routes/director-packs/+page.svelte toggleSub: subscribed = on ? [...before, a] : before":
+    "the list worked out from the ticks as they are when the answer comes",
+  "src/routes/plans/[pid]/issue-settings/+page.svelte saveTypes: offered = offered.filter(usable)":
+    "what is ticked when the answer comes, without the retired types that the save took off (AU-183)",
+  "src/routes/plans/[pid]/modules/+page.svelte send: show(): chosen = [...m.modules]":
+    "the boxes are off while the list is saved",
+  "src/routes/proposals/+page.svelte saveDraft: openDraft(): draftForm = proposalEditFormOf(read, (m, c) => minorToInput(m, c))":
+    "the draft was opened again and its read is still on the way, so there is no form yet",
   "src/lib/components/FeedToken.svelte revoke: shown = null":
     "the address that was withdrawn; nothing is typed there",
   "src/lib/components/IssueWorkflows.svelte submit: draft.issueType = sent.issueType":
@@ -285,6 +347,24 @@ describe("a form that was sent", () => {
     expect(Object.keys(KEPT_OR_GONE).filter((k) => !seen.has(k))).toEqual([]);
   });
 
+  it("is known by its opening wherever a record is put into it", () => {
+    const writes = writeMethods();
+    const seen = new Set<string>();
+    const found = svelteFiles().flatMap((file) => {
+      const { source, tree: component } = read(file);
+      return unopened(source, component, writes).flatMap((f) => {
+        const what = `${file} ${f.replace(/^\d+ /, "")}`;
+        if (what in NOT_OPENED) {
+          seen.add(what);
+          return [];
+        }
+        return [`${file}:${f}`];
+      });
+    });
+    expect(found).toEqual([]);
+    expect(Object.keys(NOT_OPENED).filter((k) => !seen.has(k))).toEqual([]);
+  });
+
   const component = (script: string, markup = "<input bind:value={name} />") =>
     emptied(`<script lang="ts">\n${script}\n</script>\n${markup}\n`);
 
@@ -362,6 +442,8 @@ describe("a form that was sent", () => {
     );
   };
   const EDITOR = "{#if editing}<input bind:value={form.name} />{/if}";
+  const EDIT =
+    "function edit(a) { editing = a.pid; form = formOf(a); }\nfunction cancel() { editing = null; }\n";
 
   it.each([
     [
@@ -401,6 +483,60 @@ describe("a form that was sent", () => {
       "2 add door: editing = null",
     ],
     [
+      "a form closed when the record and the text are the same, but not the opening",
+      "async function add(c) { const sent = { ...form }; await api.save(sent); if (editing === c.pid && same(sent, form)) editing = null; }",
+      EDITOR,
+      "2 add door: editing = null",
+    ],
+    [
+      "an editor filled again without asking which opening it is",
+      `${EDIT}async function add() { const sent = { ...form }; const now = await api.save(sent); form = rebasedForm(sent, form, formOf(now)); }`,
+      EDITOR,
+      "4 add box: form = rebasedForm(sent, form, formOf(now))",
+    ],
+    [
+      "a refill that holds the wait",
+      "function fill(now) { form = formOf(now); }\nasync function add() { fill(await api.save(form)); }",
+      undefined,
+      "3 add box: fill(): form = formOf(now)",
+    ],
+    [
+      "a refill in the same statement as the wait",
+      "async function add() { form = formOf(await api.save(form)); }",
+      undefined,
+      "2 add box: form = formOf(await api.save(form))",
+    ],
+    [
+      "a form taken out of a list of open ones",
+      "async function add(d) { await api.save(editing[d.pid]); delete editing[d.pid]; }",
+      "{#if editing[d.pid] !== undefined}<textarea bind:value={editing[d.pid]}></textarea>{/if}",
+      "2 add door: delete editing[d.pid]",
+    ],
+    [
+      "a box of a snippet's parameter",
+      "async function add() { await api.save(form); form = formOf(stored); }",
+      "{#snippet fields(f)}<input bind:value={f.name} />{/snippet}{@render fields(form)}",
+      "2 add box: form = formOf(stored)",
+    ],
+    [
+      "a box with its own handler",
+      'async function add(id) { await api.save(rate[id]); rate[id] = ""; }',
+      "<input value={rate[id]} oninput={(e) => (rate[id] = e.currentTarget.value)} />",
+      '2 add box: rate[id] = ""',
+    ],
+    [
+      "boxes filled by taking a record apart",
+      "async function add() { const now = await api.save(name); ({ name, words: [first] } = now); }",
+      "<input bind:value={name} /><input bind:value={first} />",
+      "2 add box: { name, words: [first] } = now",
+    ],
+    [
+      "a form changed in place",
+      "async function add() { const now = await api.save(form); Object.assign(form, now); }",
+      undefined,
+      "2 add box: Object.assign(form, now)",
+    ],
+    [
       "a notice that reads the box",
       'async function add() { await api.save(form); notice = t("saved", { name: form.name }); }',
       undefined,
@@ -418,7 +554,17 @@ describe("a form that was sent", () => {
     ],
     [
       "a form closed when nothing more was typed",
-      "async function add(c) { const sent = { ...form }; await api.save(sent); if (editing === c.pid && same(sent, form)) editing = null; }",
+      `${EDIT}async function add() { const opening = openings.sent(form); await api.save(form); if (opening.done(form)) editing = null; }`,
+      EDITOR,
+    ],
+    [
+      "one of several open forms closed so",
+      "async function add(d) { const opening = openings[d.pid]?.sent(editing[d.pid]); await api.save(editing[d.pid]); if (opening?.done(editing[d.pid])) delete editing[d.pid]; }",
+      "{#if editing[d.pid] !== undefined}<textarea bind:value={editing[d.pid]}></textarea>{/if}",
+    ],
+    [
+      "an editor filled again by its opening",
+      `${EDIT}async function add() { const opening = openings.sent(form); const now = await api.save(form); form = opening.refill(form, formOf(now)); }`,
       EDITOR,
     ],
     [
@@ -438,6 +584,53 @@ describe("a form that was sent", () => {
     ],
   ])("lets through %s", (_, script, markup) => {
     expect(later(script, markup)).toEqual([]);
+  });
+
+  const opened = (script: string, markup = EDITOR) => {
+    const source = `<script lang="ts">\nconst add = () => api.save(form);\n${script}\n</script>\n${markup}\n`;
+    return unopened(source, tree(source), new Set(["save"]));
+  };
+
+  it.each([
+    [
+      "from what it is given",
+      "function edit(a) { editing = a.pid; form = formOf(a); }",
+      undefined,
+      "3 edit: form = formOf(a)",
+    ],
+    [
+      "from what it reads",
+      "async function edit(p) { const read = await api.get(p); form = formOf(read); }",
+      undefined,
+      "3 edit: form = formOf(read)",
+    ],
+    [
+      "from what is chosen",
+      "const pool = $derived(find(chosen));\nfunction choose() { form = formOf(pool); }",
+      undefined,
+      "4 choose: form = formOf(pool)",
+    ],
+    [
+      "in the markup, from a line of a list",
+      "",
+      "{#each list as c}<button onclick={() => (form = formOf(c))}></button>{/each}<input bind:value={form.name} />",
+      "5 markup: form = formOf(c)",
+    ],
+  ])(
+    "refuses a form filled %s without an opening",
+    (_, script, markup, found) => {
+      expect(opened(script, markup)).toEqual([found]);
+    },
+  );
+
+  it.each([
+    "function edit(a) { form = formOf(a); openings.open(a.pid, form); }",
+    "function pick(p) { form.plan = p.pid; }",
+    "function type(e) { form.name = e.currentTarget.value; }",
+    "function drop(i) { form.lines = form.lines.filter((_, j) => j !== i); }",
+    "function clear() { form = emptyForm(); }",
+  ])("lets through %s", (script) => {
+    expect(opened(script)).toEqual([]);
   });
 
   it("knows the methods that change something", () => {

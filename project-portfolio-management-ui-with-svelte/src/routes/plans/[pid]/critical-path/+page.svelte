@@ -36,6 +36,7 @@
   import PlanReadings from "#lib/components/PlanReadings.svelte";
   import { cpmTask, diagramFits, floatLabel, restrictedText, unscheduledReason, whyLocked } from "#lib/cpm-view.js";
   import { rebased } from "#lib/rebase.js";
+  import { Openings } from "#lib/openings.js";
 
   const ppm = PpmClient.withFetch();
   const pid = $derived(page.params.pid ?? "");
@@ -145,6 +146,12 @@
   /** Why both forms are off, as read when the task was chosen: it is another plan's, or what is stored was not sent. */
   let locked = $state<ReturnType<typeof whyLocked>>(null);
 
+  // Both forms send all their fields, so a task left and chosen again before its save is answered must not keep the old ones (AU-180).
+  const schedule = () => ({ start, duration, ckind, cdate, deadline });
+  const estimate = () => ({ optimistic, pessimistic });
+  const schedules = new Openings<ReturnType<typeof schedule>>();
+  const estimates = new Openings<ReturnType<typeof estimate>>();
+
   function select(p: string) {
     selected = p;
     result = null;
@@ -160,6 +167,8 @@
     cdate = n?.constraint_date ?? "";
     deadline = n?.deadline ?? "";
     reason = "";
+    schedules.open(p, schedule());
+    estimates.open(p, estimate());
   }
 
   const hard = $derived(ckind === "mso" || ckind === "mfo");
@@ -170,13 +179,17 @@
     estimateSaved = false;
     estimateProblem = taskEstimateProblems(optimistic, pessimistic, stored?.duration_days ?? null);
     if (estimateProblem.length > 0) return;
+    const opening = estimates.sent(estimate());
     try {
       await ppm.setTaskEstimate(pid, selected, {
         optimistic_days: numberIn(optimistic),
         pessimistic_days: numberIn(pessimistic),
       });
-      estimateSaved = true;
+      estimateSaved = opening.here;
+      ({ optimistic, pessimistic } = opening.refill(estimate()));
       await load();
+      // It may have been chosen again from the old figures while the page was read again.
+      ({ optimistic, pessimistic } = opening.refill(estimate()));
     } catch (err) {
       error = errorText(err, "p.plans.pid.critical_path.could_not_save_the_estimate");
     }
@@ -187,8 +200,9 @@
     if (!selected || locked) return;
     saving = true;
     error = null;
+    const opening = schedules.sent(schedule());
     try {
-      result = await ppm.setTaskSchedule(pid, selected, {
+      const answer = await ppm.setTaskSchedule(pid, selected, {
         start_date: start || null,
         duration_days: numberIn(duration),
         constraint_kind: ckind || null,
@@ -196,7 +210,10 @@
         deadline: deadline || null,
         reason: hard ? reason : null,
       });
+      if (opening.here) result = answer;
+      ({ start, duration, ckind, cdate, deadline } = opening.refill(schedule()));
       await load();
+      ({ start, duration, ckind, cdate, deadline } = opening.refill(schedule()));
     } catch (err) {
       error = errorText(err, "p.plans.pid.critical_path.could_not_save");
     } finally {

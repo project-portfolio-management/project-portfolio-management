@@ -12,6 +12,7 @@
   import { t, localeHref } from "#lib/i18n.svelte.js";
   import { askConfirm } from "#lib/confirm.svelte.js";
   import { formatDate } from "#lib/locale-format.js";
+  import { Openings } from "#lib/openings.js";
   import { PpmClient, type ControlledDocument, type DocumentInForce, type DocumentVersion } from "#lib/api/ppm.js";
   import { ACTION_LABEL, STATUS_SYMBOL, STEP_HELP, STEP_TITLE, approverRef, inFlight, isEditable, nextAction, unsaved, versionLine } from "#lib/document-view.js";
 
@@ -74,11 +75,13 @@
     }
   }
 
+  const openings = new Openings<{ text: string; summary: string }>();
   /** Put a version on the screen. A box of the draft already there is filled only if nothing was typed in it since. */
   function show(answer: DocumentVersion) {
     const same = selected?.pid === answer.pid && isEditable(answer);
     if (!same || text === (selected?.body ?? "")) text = answer.body ?? "";
     if (!same || summary === (selected?.change_summary ?? "")) summary = answer.change_summary ?? "";
+    if (!same) openings.open(answer.pid, { text, summary });
     selected = answer;
   }
   /** Whether the draft on the screen differs from what is stored. */
@@ -155,8 +158,11 @@
 
   async function store(v: DocumentVersion) {
     const sent = { body: text, change_summary: summary };
+    const opening = openings.sent({ text, summary });
     await ppm.editDocumentVersion(pid, v.version, sent);
     if (selected?.pid === v.pid) selected = { ...selected, ...sent };
+    // This draft may have been left and opened again meanwhile, with the text stored before.
+    ({ text, summary } = opening.refill({ text, summary }));
   }
   const save = () => selected && run(() => store(selected!), t("p.plans.pid.calendar.saved"));
   async function send() {

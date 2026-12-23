@@ -10,7 +10,7 @@
 <script lang="ts">
   import ServiceText from "#lib/components/ServiceText.svelte";
   import { rowOf } from "#lib/row-of.js";
-  import { same } from "#lib/rebase.js";
+  import { Openings } from "#lib/openings.js";
   import { errorText } from "#lib/error-text.js";
   import DataTable from "#lib/components/DataTable.svelte";
   import type { DataGridColumn } from "@lilydesignsystem/svelte-data-grid";
@@ -112,12 +112,14 @@
     }
   }
 
+  const openings = new Openings<{ method: string; percent: number; note: string }>();
   function edit(taskPid: string) {
     editing = taskPid;
     const share = ev?.percent_complete?.tasks.find((t) => t.pid === taskPid);
     method = share?.method === "manual" ? "manual" : "";
     percent = share?.method === "manual" ? Math.round(share.percent_bp / 100) : 50;
     note = "";
+    openings.open(taskPid, { method, percent, note });
   }
 
   async function save(event: SubmitEvent) {
@@ -125,7 +127,9 @@
     if (!editing) return;
     error = null;
     const about = editing;
-    const sent = { method, percent, note };
+    // The note is about one change: a form that stays open has room for the next one's.
+    const saved = { method, percent, note: "" };
+    const opening = openings.sent({ method, percent, note });
     try {
       await ppm.setTaskPercent(
         pid,
@@ -136,8 +140,11 @@
             ? { method: method as "zero_hundred" | "fifty_fifty" }
             : {},
       );
-      if (editing === about && same(sent, { method, percent, note })) editing = null;
+      if (opening.done({ method, percent, note })) editing = null;
+      ({ method, percent, note } = opening.refill({ method, percent, note }, saved));
       await load();
+      // It may have been opened from the old figures while the page was read again.
+      ({ method, percent, note } = opening.refill({ method, percent, note }, saved));
     } catch (err) {
       error = errorText(err, "p.plans.pid.earned_value.could_not_save");
     }

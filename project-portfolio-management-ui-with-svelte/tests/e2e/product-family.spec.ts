@@ -4,7 +4,7 @@
 
 import { test, expect, type Page } from "./test";
 import AxeBuilder from "@axe-core/playwright";
-import { PID, settle, stubPlansApi } from "./fixtures";
+import { PID, settle, stubPlansApi, typeWhileSaving } from "./fixtures";
 
 const navy = {
   with_white_text: 8.04,
@@ -132,4 +132,40 @@ test("a family with no colour says so; reads in Welsh", async ({ page }) => {
   await expect(
     page.getByRole("heading", { level: 1, name: "Teulu cynhyrchion" }),
   ).toBeVisible();
+});
+
+// AU-180: what is typed while a save is on its way is not lost with the answer.
+test("a family's names typed while its colour is saved or removed stay", async ({
+  page,
+}) => {
+  const sent = await stub(page);
+  await page.goto(`/en-001/plans/${PID}/family`);
+  await settle(page);
+  const form = page.getByRole("form", { name: "Its colour and names" });
+  const names = form.getByLabel(/^Its name in other languages/);
+  const colour = form.getByLabel(/^Colour/);
+  await colour.fill("#00a3e0");
+  const save = form.getByRole("button", { name: "Save the colour" });
+  const url = /\/roadmap-family$/;
+  await typeWhileSaving(page, url, save, names, "cy: Arian\nfr: Argent");
+  await expect(names).toHaveValue("cy: Arian\nfr: Argent");
+  await expect(colour).toHaveValue("#00a3e0");
+  await save.click();
+  await expect.poll(() => sent.length).toBe(2);
+  expect(sent.at(-1)).toMatchObject({
+    translations: { cy: "Arian", fr: "Argent" },
+  });
+  await page.unroute(url);
+  await stub(page);
+  await page.getByRole("button", { name: "Remove the colour" }).click();
+  await typeWhileSaving(
+    page,
+    url,
+    page.getByRole("alertdialog").getByRole("button", { name: "OK" }),
+    colour,
+    "#325083",
+  );
+  await expect(page.getByTestId("family-no-colour")).toBeVisible();
+  await expect(colour).toHaveValue("#325083");
+  await expect(names).toHaveValue("");
 });

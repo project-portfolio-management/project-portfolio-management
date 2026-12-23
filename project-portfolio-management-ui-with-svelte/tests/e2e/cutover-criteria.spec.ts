@@ -4,6 +4,7 @@
 // new-draft form says the same rules first. Welsh; axe on the open editor.
 import { test, expect, type Page } from "./test";
 import AxeBuilder from "@axe-core/playwright";
+import { typeWhileSaving } from "./fixtures";
 
 const PID = "11111111-1111-4111-8111-111111111111";
 const DRAFT = {
@@ -169,4 +170,29 @@ test("the criteria editor reads in Welsh and passes axe", async ({ page }) => {
       (v) => v.impact === "serious" || v.impact === "critical",
     ),
   ).toEqual([]);
+});
+
+// AU-180: what is typed while a save is on its way is not lost with the answer.
+test("criteria typed while the list is saved stay in the open editor and are saved next", async ({
+  page,
+}) => {
+  const sent = await stub(page);
+  await page.goto(`/en-001/plans/${PID}/cutover`);
+  const sec = page.getByRole("region", { name: /Ticketing cutover/ });
+  await sec.getByRole("button", { name: "Change the stop criteria" }).click();
+  const box = sec.getByLabel("Stop criteria, one per line");
+  await box.fill("Rollback rehearsed twice");
+  const save = sec.getByRole("button", { name: "Save the stop criteria" });
+  const more = "Rollback rehearsed twice\nStaff briefed";
+  await typeWhileSaving(page, /\/d9\/criteria$/, save, box, more);
+  await expect(sec.getByRole("rowheader")).toHaveText([
+    "Rollback rehearsed twice",
+  ]);
+  await expect(box).toHaveValue(more);
+  await save.click();
+  await expect(box).toHaveCount(0);
+  expect(sent.map((s) => s.body)).toEqual([
+    { criteria: ["Rollback rehearsed twice"] },
+    { criteria: ["Rollback rehearsed twice", "Staff briefed"] },
+  ]);
 });

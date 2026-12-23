@@ -3,7 +3,7 @@
 
 import { test, expect, type Page } from "./test";
 import AxeBuilder from "@axe-core/playwright";
-import { PID, settle, typeWhileSaving } from "./fixtures";
+import { PID, settle, typeWhileSaving, whileSaving } from "./fixtures";
 
 async function audit(page: Page) {
   await settle(page);
@@ -540,4 +540,55 @@ test("a framework typed in while it is made is changed next, not made twice", as
   await save.click();
   await expect(name).toHaveCount(0);
   expect(sent).toEqual(["POST", "PUT"]);
+});
+
+test("a second new framework typed while the first is made is another one, not a change of the first", async ({
+  page,
+}) => {
+  const sent: string[] = [];
+  const list: Record<string, unknown>[] = [];
+  await page.route(/\/api\/governance-frameworks(\/g\d)?$/, (r) => {
+    const q = r.request();
+    if (q.method() === "GET") return r.fulfill({ json: list });
+    const body = q.postDataJSON() as { name: string };
+    sent.push(`${q.method()} ${body.name}`);
+    const made = {
+      pid: `g${list.length + 1}`,
+      description: null,
+      scope: "plan",
+      owner_plan_pid: PID,
+      plans_using: 1,
+      ...body,
+    };
+    if (q.method() === "POST") list.push(made);
+    return r.fulfill({ json: made });
+  });
+  await page.route(`**/api/plans/${PID}/governance-framework`, (r) =>
+    r.fulfill({
+      json: {
+        plan_pid: PID,
+        source: list.length > 0 ? "own" : "none",
+        from_plan_pid: null,
+        governance_framework: list.at(-1) ?? null,
+        reason: list.length > 0 ? null : "none above it",
+      },
+    }),
+  );
+  await page.goto(`/en-001/plans/${PID}/governance-framework`);
+  const another = page.getByRole("button", {
+    name: "Write a new one for this plan",
+  });
+  await another.click();
+  const name = page.getByLabel("Name");
+  await name.fill("Board");
+  const save = page.getByRole("button", { name: "Save" });
+  await whileSaving(page, /\/governance-frameworks$/, save, async () => {
+    await another.click();
+    await name.fill("Safety board");
+  });
+  await expect(page.getByRole("status")).toContainText("Saved.");
+  await expect(name).toHaveValue("Safety board");
+  await save.click();
+  await expect(name).toHaveCount(0);
+  expect(sent).toEqual(["POST Board", "POST Safety board"]);
 });

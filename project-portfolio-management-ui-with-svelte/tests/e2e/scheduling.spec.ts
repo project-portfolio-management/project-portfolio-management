@@ -5,7 +5,7 @@
 
 import { test, expect, type Page, type Route } from "./test";
 import AxeBuilder from "@axe-core/playwright";
-import { settle } from "./fixtures";
+import { settle, whileSaving } from "./fixtures";
 
 const PLAN = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const T1 = "11111111-1111-4111-8111-111111111111";
@@ -1160,4 +1160,77 @@ test("schedule risk: the run is dated by the deployment's day", async ({
   });
   await page.goto(`/en-001/plans/${PLAN}/schedule-risk`);
   await expect(page.getByText(/Run on 1 Jan 2027/)).toBeVisible();
+});
+
+// AU-180: every link is sent, so a list filled from the old ones would undo the save before.
+test("a milestone's tasks opened again before their save is answered show what was saved", async ({
+  page,
+}) => {
+  const links: { task_pid: string }[] = [];
+  const sent: unknown[] = [];
+  const task = (pid: string, title: string) => ({ pid, title, status: "todo" });
+  await stub(page, {
+    "GET /api/milestones": () => ({
+      as_of: "2026-10-05",
+      due_soon_days: 14,
+      at_risk_days: 5,
+      summary: { by_status: {}, by_schedule_state: {} },
+      note: "",
+      milestones: [
+        {
+          pid: "m1",
+          plan_pid: PLAN,
+          name: "Beta",
+          kind: "milestone",
+          due: "2026-10-12",
+          completion_mode: "manual",
+          achieved: false,
+          status: "due_soon",
+          schedule: { state: "no_forecast", unforecast_tasks: [] },
+          linked_tasks: links.length,
+          open_tasks: links.length,
+          links: [...links],
+          slip: {
+            original_due: "2026-10-12",
+            reschedules: 0,
+            later_moves: 0,
+            net_days: 0,
+          },
+        },
+      ],
+    }),
+    [`GET /api/plans/${PLAN}/tasks`]: {
+      tasks: [task(T1, "Build"), task(T2, "Test")],
+      counts: {},
+    },
+    [`PUT /api/plans/${PLAN}/milestones/m1/tasks`]: (
+      _: Route,
+      body: unknown,
+    ) => {
+      sent.push(body);
+      const picked = (body as { task_pids: string[] }).task_pids;
+      links.splice(0, links.length, ...picked.map((p) => ({ task_pid: p })));
+      return {};
+    },
+  });
+  await page.goto("/en-001/milestones");
+  const part = page
+    .locator("details")
+    .filter({ hasText: "Tasks it waits for" });
+  const summary = part.locator("summary");
+  await summary.click();
+  const build = part.getByRole("checkbox", { name: "Build" });
+  await build.check();
+  const save = part.getByRole("button", { name: "Save" });
+  await whileSaving(page, /\/m1\/tasks$/, save, async () => {
+    await summary.click();
+    await summary.click();
+    await expect(build).not.toBeChecked();
+    await part.getByRole("checkbox", { name: "Test" }).check();
+  });
+  await expect(build).toBeChecked();
+  await save.click();
+  await expect
+    .poll(() => sent)
+    .toMatchObject([{ task_pids: [T1] }, { task_pids: [T1, T2] }]);
 });

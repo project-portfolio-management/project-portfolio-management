@@ -3890,10 +3890,23 @@ A page shows, and acts on, what the reader is looking at.
     scorecard, and the issues and risks a change request answers. Ticks are kept one by one (`rebasedChoices`).
   - **An answer about one record never fills the form of another.** On `/proposals` the answer to a saved draft that comes once another draft is
     open changes the list and the notice only. A refusal then names the draft it is about.
-  - A form that also changes a stored record closes after the save only when nothing was typed meanwhile (`same`) and it is still on that record.
-    Otherwise it stays open on the record as it is stored now. This holds for an issue, a change request, an issue workflow, an organization's
+  - **An answer is for the opening of the form that was sent** (`Openings` in `src/lib/openings.ts`). "The same record" is not enough: a reader can
+    close a form and open the same record again, or begin a second new record, before the answer comes. Every opening of a form has a number.
+    It is taken at the save and compared at the answer (`sent`).
+    - It is the opening that was sent: the form closes when nothing was typed since (`done`). Otherwise it stays, on the record as stored now.
+    - The same record was opened again: the form stays. A field not touched since that opening shows what is stored now, and a typed one stays
+      (`refill`). Without this the old text counted as typed, and the next save undid the one before.
+    - Another record, or a second new one, is on the form: the answer leaves it alone.
+  - This holds for an issue, a change request, an issue workflow, an organization's
     names, and the editors inside a list: goals, components, announcements, roadmap categories, comments, canvas items, exceptions and their
-    decisions, approval processes, onboarding checklists, required sign-offs, a pool's link, a task's percent complete and a framework.
+    decisions, approval processes, onboarding checklists, required sign-offs, a pool's link, a task's percent complete, a framework, a cutover
+    decision's criteria, the trade-off of a proposal and a draft proposal. It also holds for forms that stay open and are filled by choosing a
+    record: a pool's roles and skills, a task on the critical path page, a critical chain estimate, a scorecard's KPIs, a milestone's tasks, a
+    change request's links and a document's draft.
+  - A risk's form and a plan's estimates for the scoring models go away when they are closed. They follow what the page reads after a save, and
+    keep what was typed since they were last filled.
+  - A checklist and an approval process are one list each, so what was typed in one cannot be put together with what was saved. They cannot be
+    opened while a save is on its way.
   - A workflow or a framework that was being made when more was typed is the one the form changes next, so it is not made twice.
   - An external ask keeps its tick on `/proposals` when another trade-off was typed meanwhile, as the box for it shows only with the tick.
   - What the page says of a save, and what it sends, are what was in the form when it was sent.
@@ -3909,9 +3922,13 @@ A page shows, and acts on, what the reader is looking at.
 Tests: `tests/e2e/{reviews,me-timesheet,documents,onboarding,plan-change-requests,smoke,jobs,threshold-exceptions,deescalation,board-resources,plan-programme,plan-issues,plan-status,organizations}.spec.ts` (`holdFirst` in
 `fixtures.ts` holds an answer back), `tests/unit/document-view.test.ts`. `tests/unit/emptied-forms.test.ts` reads every component's syntax tree and
 refuses a box set to something empty once an answer is there, also by a function passed by its name. A second reading (`after-save.ts`) starts from
-the calls that change something and refuses a box filled again without `rebased`, a form closed without asking `same`, and a sentence that
-reads a box for what was saved. **What neither sees:** a box with no `bind:`, a form changed with `Object.assign`, in a `.svelte.ts` module or in another
-component, and whether a form is kept on the right record: browser tests do that for some (`typeWhileSaving` in `fixtures.ts`).
+the calls that change something and refuses a box filled again without `rebased`, an editor filled again without `refill`, a form closed without
+asking `done`, and a sentence that reads a box for what was saved. A third refuses a function that puts a record into a form without saying that it
+was opened (`openings.open`). A box counts with a `bind:`, with its own handler, as a line of a list and as a snippet's parameter.
+`tests/unit/openings.test.ts` tests the numbers by themselves. **What none sees:** a form in a `.svelte.ts` module, a component that its parent closes
+and shows again, a box whose handler hands the text to another component, and whether `open` was given the right record. Browser tests look at
+some forms (`typeWhileSaving` and `whileSaving` in `fixtures.ts`). **Not handled:** a form opened again whose own read began before the save was
+stored and came back after its answer. On `/proposals` such a draft is read again.
 
 ## Every load drops a late answer (AU-140, AU-181)
 

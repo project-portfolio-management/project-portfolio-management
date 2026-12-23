@@ -46,6 +46,17 @@ export function root(node: Node): string | null {
   return at.type === "Identifier" ? String(at.name) : null;
 }
 
+/** A call of a method by its name, on whatever it is: `opening.done(form)`, `openings[id]?.sent(form)`. */
+const calls = (n: Node, method: string): boolean => {
+  const c = n.callee as Node | undefined;
+  return (
+    n.type === "CallExpression" &&
+    c?.type === "MemberExpression" &&
+    !c.computed &&
+    (c.property as Node).name === method
+  );
+};
+
 /** Whether a condition holds only when nothing was typed since: `same(sent, form)`, alone or with `&&`. */
 export function asksSame(test: Node): boolean {
   if (test.type === "LogicalExpression" && test.operator === "&&")
@@ -53,20 +64,106 @@ export function asksSame(test: Node): boolean {
   return test.type === "CallExpression" && root(test.callee as Node) === "same";
 }
 
+/** Whether a condition holds only for the opening the save was sent from, with nothing typed since: `opening.done(form)` (`openings.ts`). */
+export function asksDone(test: Node): boolean {
+  if (test.type === "LogicalExpression" && test.operator === "&&")
+    return asksDone(test.left as Node) || asksDone(test.right as Node);
+  if (test.type === "ChainExpression") return asksDone(test.expression as Node);
+  return calls(test, "done");
+}
+
 const callee = (n: Node): string | null =>
   n.type === "CallExpression" && (n.callee as Node).type === "Identifier"
     ? String((n.callee as Node).name)
     : null;
 
-/** The variables that a `bind:` in the markup writes to; a box of one line of a list is a box of the list. */
-function boxesOf(nodes: Node[]): Set<string> {
+/** The functions a component declares, by name. */
+export function namedFunctions(nodes: Node[]): Map<string, Node> {
+  const named = new Map<string, Node>();
+  for (const n of nodes) {
+    if (n.type === "FunctionDeclaration")
+      named.set(String((n.id as Node).name), n);
+    if (n.type === "VariableDeclarator" && n.init && isFunction(n.init as Node))
+      named.set(String((n.id as Node).name), n.init as Node);
+  }
+  return named;
+}
+
+/** What an assignment writes to: `a` in `a.b = 1`, `a` and `b` in `({ a, b } = …)` and `[a, b] = …`. */
+export function targets(left: Node): string[] {
+  if (left.type === "ObjectPattern")
+    return (left.properties as Node[]).flatMap((p) =>
+      targets((p.type === "RestElement" ? p.argument : p.value) as Node),
+    );
+  if (left.type === "ArrayPattern")
+    return (left.elements as (Node | null)[]).flatMap((e) =>
+      e ? targets(e) : [],
+    );
+  if (left.type === "AssignmentPattern") return targets(left.left as Node);
+  const name = root(left);
+  return name ? [name] : [];
+}
+
+/** The variables a box without `bind:` writes to: `value={rate[id]} oninput={(e) => (rate[id] = …)}`. */
+function typedInto(element: Node, named: Map<string, Node>): string[] {
+  const attributes = (element.attributes as Node[] | undefined) ?? [];
+  const within = (names: string[]) =>
+    attributes
+      .filter((a) => a.type === "Attribute" && names.includes(String(a.name)))
+      .flatMap((a) => [...walk(a)]);
+  const shown = new Set(
+    within(["value", "checked"])
+      .filter((n) => n.type === "Identifier")
+      .map((n) => String(n.name)),
+  );
+  return within(["oninput", "onchange"])
+    .flatMap((n) =>
+      n.type === "Identifier" && named.has(String(n.name))
+        ? [...walk(named.get(String(n.name))!)]
+        : [n],
+    )
+    .filter((n) => n.type === "AssignmentExpression")
+    .flatMap((n) => targets(n.left as Node))
+    .filter((name) => shown.has(name));
+}
+
+/**
+ * The variables that a box in the markup writes to, by a `bind:` or by its own handler. A box of one line of a list is a box of the list, and one
+ * of a snippet's parameter is a box of what the snippet is given.
+ */
+export function boxesOf(nodes: Node[]): Set<string> {
   const boxes = new Set<string>();
-  for (const n of nodes)
+  const named = namedFunctions(nodes);
+  for (const n of nodes) {
     if (n.type === "BindDirective" && n.name !== "this")
       boxes.add(root(n.expression as Node) ?? "");
-  for (const n of nodes.filter((x) => x.type === "EachBlock").reverse())
-    if (n.context && boxes.has(root(n.context as Node) ?? ""))
-      boxes.add(root(n.expression as Node) ?? "");
+    for (const name of typedInto(n, named)) boxes.add(name);
+  }
+  const parameters = new Map<string, Node[]>();
+  for (const n of nodes)
+    if (n.type === "SnippetBlock")
+      parameters.set(
+        String((n.expression as Node).name),
+        n.parameters as Node[],
+      );
+  for (let before = -1; before !== boxes.size;) {
+    before = boxes.size;
+    for (const n of nodes.filter((x) => x.type === "EachBlock").reverse())
+      if (n.context && boxes.has(root(n.context as Node) ?? ""))
+        boxes.add(root(n.expression as Node) ?? "");
+    for (const n of nodes) {
+      if (n.type !== "RenderTag") continue;
+      const call = n.expression as Node;
+      if (call.type !== "CallExpression") continue;
+      parameters
+        .get(root(call.callee as Node) ?? "")
+        ?.forEach((parameter, i) => {
+          const given = (call.arguments as Node[])[i];
+          if (given && boxes.has(root(parameter) ?? ""))
+            boxes.add(root(given) ?? "");
+        });
+    }
+  }
   return boxes;
 }
 
@@ -92,6 +189,67 @@ function doorsOf(nodes: Node[], boxes: Set<string>): Set<string> {
   return doors;
 }
 
+/**
+ * The boxes of an editor: a function fills them and says in the same breath which record they are for (`editing = a.pid; form = formOf(a)`), and
+ * what says so can be put back to nothing by a person. Such a form can be closed and opened again while its save is on its way.
+ */
+function editorBoxes(nodes: Node[], boxes: Set<string>): Set<string> {
+  const asked = new Set(
+    nodes
+      .filter((n) => n.type === "IfBlock")
+      .flatMap((n) => [...walk(n.test as Node)])
+      .filter((n) => n.type === "Identifier")
+      .map((n) => String(n.name)),
+  );
+  const functions = nodes.filter(isFunction);
+  const setsIn = (f: Node) =>
+    [...own(f.body as Node)].filter(
+      (n) => n.type === "AssignmentExpression" && n.operator === "=",
+    );
+  const plain = (n: Node) =>
+    (n.left as Node).type === "Identifier"
+      ? String((n.left as Node).name)
+      : null;
+  const closed = new Set(
+    functions
+      .filter((f) => !f.async)
+      .flatMap(setsIn)
+      .filter((n) => nothing(n.right as Node))
+      .map(plain),
+  );
+  const editors = new Set<string>();
+  for (const f of functions) {
+    // What keeps what was typed does not open a form.
+    const all = setsIn(f).filter(
+      (n) =>
+        !targets(n.left as Node).some(isWord) &&
+        ![...walk(n.right as Node)].some(
+          (x) =>
+            x.type === "CallExpression" &&
+            /^(rebase|typedSince$)/.test(root(x.callee as Node) ?? ""),
+        ),
+    );
+    const opens = all.some((n) => {
+      const name = plain(n);
+      return (
+        name !== null &&
+        !boxes.has(name) &&
+        asked.has(name) &&
+        closed.has(name) &&
+        !nothing(n.right as Node)
+      );
+    });
+    if (opens)
+      for (const name of all.flatMap((n) => targets(n.left as Node)))
+        if (boxes.has(name)) editors.add(name);
+  }
+  return editors;
+}
+
+/** What the page says of a save is no form. */
+const isWord = (name: string) =>
+  /error|problem|notice|denied|busy$/i.test(name);
+
 const nothing = (n: Node): boolean =>
   (n.type === "Literal" &&
     (n.value === null || n.value === "" || n.value === false)) ||
@@ -116,13 +274,8 @@ export function afterSave(
   const nodes = [...walk(component)];
   const boxes = boxesOf(nodes);
   const doors = doorsOf(nodes, boxes);
-  const named = new Map<string, Node>();
-  for (const n of nodes) {
-    if (n.type === "FunctionDeclaration")
-      named.set(String((n.id as Node).name), n);
-    if (n.type === "VariableDeclarator" && n.init && isFunction(n.init as Node))
-      named.set(String((n.id as Node).name), n.init as Node);
-  }
+  const editors = editorBoxes(nodes, boxes);
+  const named = namedFunctions(nodes);
   const given = new Set(
     [...named.values()].flatMap((f) =>
       (f.params as Node[]).flatMap((p) =>
@@ -147,9 +300,12 @@ export function afterSave(
   }
   const hasWrite = (n: Node) => [...walk(n)].some(isWrite);
 
-  const guarded = nodes
-    .filter((n) => n.type === "IfStatement" && asksSame(n.test as Node))
-    .map((n) => n.consequent as Node);
+  const under = (asks: (test: Node) => boolean) =>
+    nodes
+      .filter((n) => n.type === "IfStatement" && asks(n.test as Node))
+      .map((n) => n.consequent as Node);
+  const guardedBySame = under(asksSame);
+  const guarded = under(asksDone);
   /** `if (!pick) pick = …`: what is filled was empty. */
   const wasEmpty = (n: Node, name: string) =>
     nodes.some(
@@ -164,33 +320,59 @@ export function afterSave(
             root(y.argument as Node) === name,
         ),
     );
-  const free = (n: Node) =>
-    !guarded.some((g) => g.start <= n.start && n.end <= g.end);
-  const kept = (n: Node): boolean =>
+  const inside = (list: Node[], n: Node) =>
+    list.some((g) => g.start <= n.start && n.end <= g.end);
+  const free = (n: Node) => !inside(guarded, n);
+  /** Whether what is typed stays: `rebased`, or for an editor, which may have been opened again, `opening.refill`. */
+  const kept = (n: Node, editor: boolean): boolean =>
     [...walk(n)].some(
       (x) =>
-        x.type === "CallExpression" &&
-        /^rebase/.test(root(x.callee as Node) ?? ""),
+        calls(x, "refill") ||
+        (!editor &&
+          x.type === "CallExpression" &&
+          /^(rebase|typedSince$)/.test(root(x.callee as Node) ?? "")),
     );
   const sets = (body: Node): { node: Node; kind: Found["kind"] }[] =>
     [...own(body)].flatMap((n) => {
-      if (n.type !== "AssignmentExpression" || n.operator !== "=" || !free(n))
-        return [];
-      const left = n.left as Node;
-      const name = root(left);
-      // What the page says of the save is no form.
-      if (/error|problem|notice|denied|busy$/i.test(name ?? "")) return [];
+      if (!free(n)) return [];
+      if (n.type === "UnaryExpression" && n.operator === "delete") {
+        const name = root(n.argument as Node) ?? "";
+        return !isWord(name) &&
+          (boxes.has(name) || doors.has(name)) &&
+          !inside(guardedBySame, n)
+          ? [{ node: n, kind: "door" as const }]
+          : [];
+      }
       if (
-        name &&
-        boxes.has(name) &&
-        !kept(n.right as Node) &&
-        !wasEmpty(n, name)
+        n.type === "CallExpression" &&
+        /^Object\.assign$/.test(
+          source.slice((n.callee as Node).start, (n.callee as Node).end),
+        )
+      ) {
+        const [into, ...from] = n.arguments as Node[];
+        const name = into ? (root(into) ?? "") : "";
+        return boxes.has(name) &&
+          !isWord(name) &&
+          !from.some((x) => kept(x, editors.has(name)))
+          ? [{ node: n, kind: "box" as const }]
+          : [];
+      }
+      if (n.type !== "AssignmentExpression" || n.operator !== "=") return [];
+      const left = n.left as Node;
+      const names = targets(left).filter((name) => !isWord(name));
+      if (
+        names.some(
+          (name) =>
+            boxes.has(name) &&
+            !kept(n.right as Node, editors.has(name)) &&
+            !wasEmpty(n, name) &&
+            (editors.has(name) || !inside(guardedBySame, n)),
+        )
       )
         return [{ node: n, kind: "box" as const }];
       if (
-        name &&
+        names.some((name) => doors.has(name)) &&
         left.type === "Identifier" &&
-        doors.has(name) &&
         nothing(n.right as Node)
       )
         return [{ node: n, kind: "door" as const }];
@@ -260,14 +442,15 @@ export function afterSave(
   };
 
   const answered = (body: Node, from: number) => {
+    // What holds the wait itself runs after it: `fill(await save(form))`.
+    const after = (n: Node) => n.start >= from || n.end > from;
     for (const n of own(body))
-      if (n.start >= from)
+      if (after(n))
         for (const x of reads(n)) say(x, { node: n, kind: "read" }, "");
-    for (const s of sets(body)) if (s.node.start >= from) say(s.node, s, "");
+    for (const s of sets(body)) if (after(s.node)) say(s.node, s, "");
     for (const n of own(body)) {
       const name = callee(n);
-      if (name && n.start >= from && free(n) && !writing.has(name))
-        through(n, name);
+      if (name && after(n) && free(n) && !writing.has(name)) through(n, name);
     }
   };
   for (const f of nodes.filter(isFunction)) {
@@ -292,4 +475,74 @@ export function afterSave(
     });
   }
   return found.sort((a, b) => a.line - b.line);
+}
+
+/**
+ * The functions that put a record into a form without saying that it was opened: `openings.open(id, form)`. Without it an answer cannot tell
+ * the form it was sent from and a later one on the same record. A record is what a function is given, a line of a list, or something
+ * `$derived`. Only what a person does counts (a function that waits for nothing), and only in a component that writes. A box worked out from what
+ * it holds already is not filled from a record.
+ */
+export function unopened(
+  source: string,
+  component: Node,
+  writes: Set<string>,
+): string[] {
+  const nodes = [...walk(component)];
+  const writing = (n: Node) => [...writes].some((w) => calls(n, w));
+  if (!nodes.some(writing)) return [];
+  /** `planPid = p.pid` chooses a record; it does not fill a form from it. */
+  const isId = (n: Node) =>
+    n.type === "MemberExpression" &&
+    /^(pid|id)$/.test(String((n.property as Node).name));
+  const boxes = boxesOf(nodes);
+  const names = (n: Node) =>
+    [...walk(n)]
+      .filter((x) => x.type === "Identifier")
+      .map((x) => String(x.name));
+  const records = nodes.flatMap((n) =>
+    n.type === "EachBlock" && n.context
+      ? names(n.context as Node)
+      : n.type === "VariableDeclarator" &&
+          n.init &&
+          /^\$derived/.test(source.slice((n.init as Node).start))
+        ? targets(n.id as Node)
+        : [],
+  );
+  const named = [...namedFunctions(nodes)];
+  const found: string[] = [];
+  for (const f of nodes.filter(isFunction)) {
+    const inside = [...own(f.body as Node)];
+    if (inside.some((n) => calls(n, "open"))) continue;
+    // What fills a form after a write is the answer, which `afterSave` reads.
+    if ([...walk(f.body as Node)].some((n) => writing(n))) continue;
+    const given = new Set([
+      ...records,
+      ...(f.params as Node[]).flatMap((p) => names(p)),
+      ...inside.flatMap((n) =>
+        n.type === "VariableDeclarator" ? targets(n.id as Node) : [],
+      ),
+    ]);
+    for (const n of inside) {
+      if (n.type !== "AssignmentExpression" || n.operator !== "=") continue;
+      const into = targets(n.left as Node);
+      const from = names(n.right as Node);
+      if (
+        !into.some((x) => boxes.has(x) && !isWord(x)) ||
+        !from.some((x) => given.has(x)) ||
+        from.some(
+          (x) =>
+            x === "currentTarget" ||
+            into.includes(x) ||
+            /^(rebase|typedSince$)/.test(x),
+        ) ||
+        isId(n.right as Node)
+      )
+        continue;
+      found.push(
+        `${lineOf(source, n.start)} ${named.find(([, g]) => g === f)?.[0] ?? "markup"}: ${source.slice(n.start, n.end).replace(/\s+/g, " ")}`,
+      );
+    }
+  }
+  return found;
 }

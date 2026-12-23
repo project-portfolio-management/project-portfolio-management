@@ -15,7 +15,8 @@
   import { ApiError } from "#lib/api/client.js";
   import { PpmClient, type Component, type ComponentSummary } from "#lib/api/ppm.js";
   import { NAME_MAX, componentBody, nameTaken, refusalKey } from "#lib/component-view.js";
-  import { rebased, same } from "#lib/rebase.js";
+  import { rebased } from "#lib/rebase.js";
+  import { Openings } from "#lib/openings.js";
 
   const ppm = PpmClient.withFetch();
   const pid = $derived(page.params.pid ?? "");
@@ -85,10 +86,12 @@
     }
   }
 
+  const openings = new Openings<{ editName: string; editLead: string }>();
   function startEdit(c: Component) {
     editing = c.pid;
     editName = c.name;
     editLead = c.lead_ref ?? "";
+    openings.open(c.pid, { editName, editLead });
     error = notice = null;
   }
   async function save(e: SubmitEvent, c: Component) {
@@ -106,14 +109,15 @@
       editing = null; // nothing changed: nothing sent
       return;
     }
-    const sent = { editName, editLead };
+    const opening = openings.sent({ editName, editLead });
     busy = true;
     try {
       await ppm.updateComponent(pid, c.pid, r.body);
       notice = t("p.components.saved", { name: r.body.name });
       error = null;
-      if (editing === c.pid && same(sent, { editName, editLead })) editing = null;
+      if (opening.done({ editName, editLead })) editing = null;
       await load();
+      ({ editName, editLead } = opening.refill({ editName, editLead }));
     } catch (err) {
       error = refusal("save", err);
     } finally {

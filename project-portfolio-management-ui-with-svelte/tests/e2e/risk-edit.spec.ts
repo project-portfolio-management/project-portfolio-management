@@ -6,7 +6,7 @@
 
 import { test, expect, type Page } from "./test";
 import AxeBuilder from "@axe-core/playwright";
-import { PID, settle, stubPlansApi } from "./fixtures";
+import { PID, settle, stubPlansApi, whileSaving } from "./fixtures";
 
 const R1 = "88888888-8888-4888-8888-888888888881";
 
@@ -369,4 +369,29 @@ test("a failed read of the score history says so, and the form still saves", asy
   await expect(
     form.getByRole("button", { name: "Save the risk" }),
   ).toBeEnabled();
+});
+
+// AU-180: a save is answered after its form was closed and opened again.
+test("a risk opened again before its save is answered shows what was saved, and the next save sends only the rest", async ({
+  page,
+}) => {
+  const sent = await stub(page);
+  await openForm(page);
+  const form = page.getByRole("region", {
+    name: "Change the risk “Supplier fails”",
+  });
+  const status = form.getByLabel("Status of the risk");
+  await status.selectOption("mitigating");
+  const save = form.getByRole("button", { name: "Save the risk" });
+  await whileSaving(page, new RegExp(`/risks/${R1}$`), save, async () => {
+    await form.getByRole("button", { name: "Close" }).click();
+    await page.getByRole("button", { name: "Change: Supplier fails" }).click();
+    await expect(status).toHaveValue("open");
+    await form.getByLabel(/^Review date/).fill("2027-02-01");
+  });
+  await expect(status).toHaveValue("mitigating");
+  await save.click();
+  await expect
+    .poll(() => sent.map((s) => s.body))
+    .toEqual([{ status: "mitigating" }, { review_date: "2027-02-01" }]);
 });

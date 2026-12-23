@@ -5,13 +5,13 @@
   catalogue's sentences, never the service's text.
 -->
 <script lang="ts">
-  import { tick } from "svelte";
+  import { tick, untrack } from "svelte";
   import { errorText } from "#lib/error-text.js";
   import { t } from "#lib/i18n.svelte.js";
   import { enumLabel } from "#lib/enum-labels.js";
   import { formatDate } from "#lib/locale-format.js";
   import { PpmClient, type Risk, type RiskScoreRow } from "#lib/api/ppm.js";
-  import { rebased } from "#lib/rebase.js";
+  import { rebasedForm } from "#lib/rebase.js";
   import {
     MITIGATION_MAX_BYTES,
     SCORE_MAX,
@@ -33,6 +33,15 @@
   // The form starts from the risk it was opened on; the page opens a new form for another risk.
   // svelte-ignore state_referenced_locally
   let form = $state(formFromRisk(risk));
+  // The risk is read again after a save, also one of this form that was closed and opened again before the answer (AU-180): what
+  // was typed since the form was last filled stays, and the rest is as stored.
+  // svelte-ignore state_referenced_locally
+  let filled = formFromRisk(risk);
+  $effect(() => {
+    const now = formFromRisk(risk);
+    form = rebasedForm(filled, untrack(() => $state.snapshot(form)), now);
+    filled = now;
+  });
   let problems = $state<string[]>([]);
   let error = $state<string | null>(null);
   let notice = $state("");
@@ -115,7 +124,7 @@
       problems = r.problems.map((k) => t(k, { ...score, max_bytes: MITIGATION_MAX_BYTES }));
       return;
     }
-    const sent = { reason: form.reason };
+    const sent = $state.snapshot(form);
     busy = true;
     try {
       await ppm.updateRisk(pid, risk.pid, r.body);
@@ -123,7 +132,9 @@
       historySeq += 1;
       older = null;
       notice = t("p.risk_edit.saved", { title: risk.title });
-      form.reason = rebased(sent.reason, form.reason, "");
+      // The reason is about one change of the score, so it is not kept for the next.
+      filled = { ...sent, reason: "" };
+      form = rebasedForm(sent, form, filled);
       await onsaved();
       await loadHistory();
     } catch (err) {

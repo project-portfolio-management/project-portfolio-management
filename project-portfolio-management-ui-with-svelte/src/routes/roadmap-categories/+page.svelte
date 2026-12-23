@@ -13,7 +13,8 @@
   import { i18n, localeHref, t, tDynamic } from "#lib/i18n.svelte.js";
   import { ApiError } from "#lib/api/client.js";
   import { PpmClient } from "#lib/api/ppm.js";
-  import { rebased, same } from "#lib/rebase.js";
+  import { rebased } from "#lib/rebase.js";
+  import { Openings } from "#lib/openings.js";
   import {
     NAME_MAX,
     categoryChange,
@@ -89,6 +90,15 @@
     }
   }
 
+  const openings = new Openings<{ editName: string; editTranslations: string }>();
+  function startEdit(c: RoadmapCategory) {
+    editing = c.pid;
+    editName = c.name;
+    editTranslations = translationsText(c.translations ?? {});
+    openings.open(c.pid, { editName, editTranslations });
+    problems = [];
+  }
+
   async function save(e: SubmitEvent, c: RoadmapCategory) {
     e.preventDefault();
     const r = categoryChange(editName, editTranslations, c);
@@ -96,9 +106,11 @@
     if ("problems" in r) return void (problems = r.problems);
     problems = [];
     if (r.body.name && nameTaken(r.body.name, list ?? [], c.pid)) return void (error = t("p.roadmap_categories.taken"));
-    const sent = { editName, editTranslations };
+    const opening = openings.sent({ editName, editTranslations });
     const done = await send(() => ppm.changeRoadmapCategory(c.pid, r.body), t("p.roadmap_categories.saved", { name: r.body.name ?? c.name }));
-    if (done && editing === c.pid && same(sent, { editName, editTranslations })) editing = null;
+    if (!done) return;
+    if (opening.done({ editName, editTranslations })) editing = null;
+    else ({ editName, editTranslations } = opening.refill({ editName, editTranslations }));
   }
 
   async function setActive(c: RoadmapCategory, active: boolean) {
@@ -148,7 +160,7 @@
           </form>
         {:else}
           <div class="row">
-            <button class="button small" type="button" onclick={() => ((editing = c.pid), (editName = c.name), (editTranslations = translationsText(c.translations ?? {})), (problems = []))} aria-describedby={`cat-${c.pid}`}>{t("p.roadmap_categories.change")}</button>
+            <button class="button small" type="button" onclick={() => startEdit(c)} aria-describedby={`cat-${c.pid}`}>{t("p.roadmap_categories.change")}</button>
             {#if c.active}
               <button class="button small danger" type="button" disabled={busy} onclick={() => setActive(c, false)} aria-describedby={`cat-${c.pid}`}>{t("p.roadmap_categories.retire")}</button>
             {:else}

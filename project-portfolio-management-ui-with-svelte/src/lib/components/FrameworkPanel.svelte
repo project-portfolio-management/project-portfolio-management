@@ -10,7 +10,8 @@
   import { onMount } from "svelte";
   import { askConfirm } from "#lib/confirm.svelte.js";
   import { formatDateTime, formatInteger } from "#lib/locale-format.js";
-  import { rebased, same } from "#lib/rebase.js";
+  import { rebased } from "#lib/rebase.js";
+  import { Openings } from "#lib/openings.js";
   import {
     PpmClient,
     type Framework,
@@ -46,6 +47,7 @@
   let about = $state<Framework | null>(null);
   const creating = $derived(about === null);
   let form = $state<FrameworkForm>(formOf(null));
+  const openings = new Openings<FrameworkForm>();
   let problems = $state<string[]>([]);
   let versions = $state<FrameworkVersions | null>(null);
   let versionsError = $state<string | null>(null);
@@ -163,6 +165,7 @@
     form = formOf(null);
     problems = [];
     about = null;
+    openings.open(null, form);
     editing = true;
   }
 
@@ -171,6 +174,7 @@
     form = formOf(record);
     problems = [];
     about = record;
+    openings.open(record?.pid ?? null, form);
     editing = true;
   }
 
@@ -180,18 +184,22 @@
     if (sharedWith > 0 && !confirmShared) problems = [...problems, tn("p.frameworks.confirm_problem", sharedWith, { n: sharedWith })];
     if (problems.length > 0) return;
     const was = about;
-    const sent = $state.snapshot(form);
+    const opening = openings.sent(form);
     try {
       const stored = was
         ? await ppm.updateFramework(family, was.pid, frameworkBody(family, form, was, null))
         : await ppm.createFramework(family, frameworkBody(family, form, null, pid));
-      if (about === was) {
-        // More was typed meanwhile: the form stays, on the record as it is stored now, so a new one is not made twice.
-        about = stored;
-        if (same(sent, form)) editing = false;
-      }
+      // A new one is stored now, so the form that made it changes it from here on, and it is not made twice.
+      if (!was) opening.became(stored.pid);
+      if (opening.done(form)) editing = false;
+      const follow = () => {
+        if (opening.here) about = stored;
+        form = opening.refill(form, formOf(stored));
+      };
+      follow();
       notice = t("p.frameworks.saved");
       await load();
+      follow(); // the form may have been opened from the old text while the page was read again
     } catch (err) {
       notice = message(err);
     }

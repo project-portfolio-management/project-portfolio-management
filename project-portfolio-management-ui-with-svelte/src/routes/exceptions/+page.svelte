@@ -18,7 +18,7 @@
   import { formatDate, formatInteger } from "#lib/locale-format.js";
   import ServiceText from "#lib/components/ServiceText.svelte";
   import { PlanRepository } from "#lib/api/plans.js";
-  import { same } from "#lib/rebase.js";
+  import { Openings } from "#lib/openings.js";
   import { PpmClient, type DeliveryException, type ThresholdSweepRow } from "#lib/api/ppm.js";
   import {
     OVERRIDE_MAX_DAYS,
@@ -85,11 +85,12 @@
     ev.preventDefault();
     // What the form held when it was sent: it can change, or be cancelled, during the wait.
     const [chosen, reason, until] = [action, decision, expiry];
+    const opening = decisions.sent({ action, decision, expiry });
     // The service counts an override's days by the deployment's day (AU-145).
     busy = true;
     const today = await deploymentToday(ppm);
     busy = false;
-    if (deciding !== e.pid) return;
+    if (deciding !== e.pid || !opening.still) return;
     const problems = decisionProblems(chosen, reason, until, today);
     if (problems.length > 0) {
       error = t(problems[0]!, { min: REASON_MIN, days: OVERRIDE_MAX_DAYS });
@@ -98,7 +99,7 @@
     }
     const body = { action: chosen, reason: reason.trim(), ...(chosen === "override" ? { expiry: until } : {}) };
     void act(() => ppm.thresholdDecision(e.pid, body), t("p.thresholds.decided_done", { action: tDynamic(`p.thresholds.action_${chosen}`) }), "decide", () => {
-      if (deciding === e.pid && same([chosen, reason, until], [action, decision, expiry])) deciding = null;
+      if (opening.done({ action, decision, expiry })) deciding = null;
     });
   }
 
@@ -137,10 +138,13 @@
     void loadNames();
   });
 
+  const completions = new Openings<CompleteForm>();
+  const decisions = new Openings<{ action: ThresholdAction; decision: string; expiry: string }>();
   function startEdit(e: DeliveryException) {
     deciding = null;
     editing = e.pid;
     form = formOf(e);
+    completions.open(e.pid, form);
   }
   function startDecide(e: DeliveryException) {
     editing = null;
@@ -148,6 +152,7 @@
     decision = "";
     action = "pause";
     expiry = "";
+    decisions.open(e.pid, { action, decision, expiry });
   }
 
   /** Run one change. `close` puts its form away; it asks first whether more was typed meanwhile. */
@@ -182,9 +187,9 @@
       editing = null;
       return;
     }
-    const sent = { ...form };
+    const opening = completions.sent(form);
     void act(() => ppm.completeException(e.pid, body), t("p.exceptions.saved"), "complete", () => {
-      if (editing === e.pid && same(sent, form)) editing = null;
+      if (opening.done(form)) editing = null;
     });
   }
   function decide(ev: SubmitEvent, e: DeliveryException) {
@@ -196,8 +201,9 @@
       return;
     }
     const sent = decision;
+    const opening = decisions.sent({ action, decision, expiry });
     void act(() => ppm.decideException(e.pid, sent.trim()), t("p.exceptions.closed_done"), "decide", () => {
-      if (deciding === e.pid && same(sent, decision)) deciding = null;
+      if (opening.done({ action, decision, expiry })) deciding = null;
     });
   }
 </script>

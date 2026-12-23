@@ -13,7 +13,8 @@
   import { formatDateTime, formatNumber } from "#lib/locale-format.js";
   import { askConfirm } from "#lib/confirm.svelte.js";
   import { ApiError } from "#lib/api/client.js";
-  import { rebased, same } from "#lib/rebase.js";
+  import { rebased } from "#lib/rebase.js";
+  import { Openings } from "#lib/openings.js";
   import {
     PpmClient,
     type Attachment,
@@ -181,10 +182,12 @@
     });
   }
 
+  const openings = new Openings<{ body: string }>();
   function startEdit(c: Comment) {
     begin();
     editing = c.pid;
     editDraft = c.body;
+    openings.open(c.pid, { body: c.body });
   }
 
   async function saveEdit(e: SubmitEvent, c: Comment) {
@@ -196,9 +199,10 @@
       return;
     }
     const sent = editDraft;
+    const opening = openings.sent({ body: sent });
     await run("edit_comment", async () => {
       await ppm.editComment(c.pid, { body: sent });
-      if (editing === c.pid && same(sent, editDraft)) editing = null;
+      if (opening.done({ body: editDraft })) editing = null;
       notice = t("p.discussion.edited");
       delete history[c.pid];
       await comments.reload();

@@ -5,7 +5,7 @@
 
 import { test, expect, type Page } from "./test";
 import AxeBuilder from "@axe-core/playwright";
-import { settle, stubPlansApi } from "./fixtures";
+import { settle, stubPlansApi, whileSaving } from "./fixtures";
 
 async function stubPools(page: Page, opts: { status?: number } = {}) {
   const pools = [
@@ -151,4 +151,33 @@ test("the pool forms read in Welsh and pass axe", async ({ page }) => {
       (v) => v.impact === "serious" || v.impact === "critical",
     ),
   ).toEqual([]);
+});
+
+// AU-180: the lists are compared with what is stored, so an old one in the box would undo the save before.
+test("a pool left and chosen again before its save is answered shows what was saved", async ({
+  page,
+}) => {
+  const sent = await stubPools(page);
+  await page.goto("/en-001/skill-pools");
+  await settle(page);
+  const edit = page.getByRole("region", { name: "Change a pool" });
+  const pool = edit.getByLabel("Pool");
+  await pool.selectOption("p1");
+  const roles = edit.getByLabel("Roles");
+  await roles.fill("Data engineer, Analyst");
+  const save = edit.getByRole("button", { name: "Save the roles and skills" });
+  await whileSaving(page, /\/skill-pools\/p1$/, save, async () => {
+    await pool.selectOption("p2");
+    await pool.selectOption("p1");
+    await expect(roles).toHaveValue("Data engineer");
+    await edit.getByLabel("Skills").fill("SQL, Python");
+  });
+  await expect(roles).toHaveValue("Data engineer, Analyst");
+  await save.click();
+  await expect
+    .poll(() => sent.map((s) => s.body))
+    .toEqual([
+      { roles: ["Data engineer", "Analyst"] },
+      { skills: ["SQL", "Python"] },
+    ]);
 });

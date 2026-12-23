@@ -13,7 +13,8 @@
   import { errorText } from "#lib/error-text.js";
   import { localeHref, t } from "#lib/i18n.svelte.js";
   import { PpmClient, type CanvasItem, type CanvasPromoteBody, type CanvasView } from "#lib/api/ppm.js";
-  import { rebased, same } from "#lib/rebase.js";
+  import { rebased } from "#lib/rebase.js";
+  import { Openings } from "#lib/openings.js";
   import {
     BOX_LABELS,
     CANVAS_ITEMS_MAX,
@@ -107,11 +108,13 @@
       drafts[box] = rebased(text, drafts[box] ?? "", "");
   }
 
+  const openings = new Openings<{ editText: string; editBox: string }>();
   function startEdit(item: CanvasItem) {
     promoting = null;
     editing = item.pid;
     editText = item.body;
     editBox = item.box_key;
+    openings.open(item.pid, { editText, editBox });
   }
   async function saveEdit(e: SubmitEvent, item: CanvasItem) {
     e.preventDefault();
@@ -131,9 +134,9 @@
       notice = t("p.canvas.unchanged");
       return;
     }
-    const sent = { editText, editBox };
+    const opening = openings.sent({ editText, editBox });
     const done = await act(() => ppm.updateCanvasItem(pid, item.pid, change), t("p.canvas.saved"), "p.canvas.could_not_save");
-    if (done && editing === item.pid && same(sent, { editText, editBox })) editing = null;
+    if (done && opening.done({ editText, editBox })) editing = null;
   }
 
   async function remove(item: CanvasItem) {

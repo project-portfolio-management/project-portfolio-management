@@ -5,7 +5,13 @@
 
 import { test, expect, type Page } from "./test";
 import AxeBuilder from "@axe-core/playwright";
-import { PID, settle, stubPlansApi, typeWhileSaving } from "./fixtures";
+import {
+  PID,
+  settle,
+  stubPlansApi,
+  typeWhileSaving,
+  whileSaving,
+} from "./fixtures";
 
 type Goal = {
   title: string;
@@ -233,5 +239,55 @@ test("a goal's form stays open on the goal as it is stored when more was typed",
   expect(sent.map((s) => [s.ifMatch, (s.body as Goal).title])).toEqual([
     ['W/"v1"', "Ship it"],
     ['W/"v2"', "Ship it twice"],
+  ]);
+});
+
+test("a goal opened again before its save is answered shows what was saved, and the next save keeps it", async ({
+  page,
+}) => {
+  const sent = await stub(page);
+  await page.goto(`/en-001/plans/${PID}/goals`);
+  await settle(page);
+  const item = page.getByTestId("goals").getByRole("listitem").nth(0);
+  const change = item.getByRole("button", { name: "Change" });
+  await change.click();
+  const title = item.getByLabel("Title (up to 512 characters)");
+  const words = item.getByLabel(/^Description/);
+  await title.fill("Ship it");
+  const save = item.getByRole("button", { name: "Save the goal" });
+  await whileSaving(page, /\/goals\/0$/, save, async () => {
+    await item.getByRole("button", { name: "Cancel" }).click();
+    await change.click();
+    await words.fill("To everyone");
+  });
+  await expect(title).toHaveValue("Ship it");
+  await expect(words).toHaveValue("To everyone");
+  await save.click();
+  await expect(title).toHaveCount(0);
+  expect(sent.map((s) => [s.ifMatch, s.body])).toMatchObject([
+    ['W/"v1"', { title: "Ship it", description: "Public launch" }],
+    ['W/"v2"', { title: "Ship it", description: "To everyone" }],
+  ]);
+});
+
+test("a goal typed while the one before it is added stays", async ({
+  page,
+}) => {
+  const sent = await stub(page);
+  await page.goto(`/en-001/plans/${PID}/goals`);
+  await settle(page);
+  const form = page.getByRole("form", { name: "Add a goal" });
+  const title = form.getByLabel("Title (up to 512 characters)");
+  await title.fill("Train the staff");
+  await form.getByLabel(/^Description/).fill("All sites");
+  const add = form.getByRole("button", { name: "Add the goal" });
+  await typeWhileSaving(page, /\/goals$/, add, title, "Close the old desk");
+  await expect(title).toHaveValue("Close the old desk");
+  await expect(form.getByLabel(/^Description/)).toHaveValue("");
+  await add.click();
+  await expect(title).toHaveValue("");
+  expect(sent.map((s) => (s.body as Goal).title)).toEqual([
+    "Train the staff",
+    "Close the old desk",
   ]);
 });

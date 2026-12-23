@@ -12,7 +12,7 @@
     type WorkflowSummary,
   } from "#lib/api/ppm.js";
   import { typeLabel } from "#lib/issue-view.js";
-  import { same } from "#lib/rebase.js";
+  import { Openings } from "#lib/openings.js";
   import {
     RULE_FIELDS,
     draftFromWorkflow,
@@ -44,6 +44,7 @@
   let draft = $state<WorkflowDraft>(emptyWorkflowDraft());
   /** The workflow being changed; `null` while registering a new one. */
   let editing = $state<WorkflowSummary | null>(null);
+  const openings = new Openings<WorkflowDraft>();
 
   const usableTypes = $derived(types.filter((x) => !x.retired));
   const stateKeys = $derived(draft.states.map((s) => s.key.trim()).filter((k) => k !== ""));
@@ -54,6 +55,7 @@
     editTurn += 1;
     editing = null;
     draft = emptyWorkflowDraft();
+    openings.open(null, draft);
   }
 
   async function startEdit(w: WorkflowSummary) {
@@ -62,6 +64,7 @@
       const detail = await ppm.workflowDetail(w.pid);
       if (mine !== editTurn) return;
       draft = draftFromWorkflow(detail);
+      openings.open(w.pid, draft);
       editing = w;
     });
   }
@@ -80,18 +83,21 @@
     void act(async () => {
       const about = editing;
       const sent = $state.snapshot(draft);
+      const opening = openings.sent(draft);
       if (about) await ppm.changeIssueWorkflow(about.pid, workflowChange(sent));
       else {
         const body = workflowBody(sent, plan);
         const { pid } = await ppm.addIssueWorkflow(body);
         // More was typed meanwhile: the form is now about the workflow just made, so the next press changes that one.
-        if (editing === null && !same(sent, draft)) {
+        if (opening.still && !opening.done(draft)) {
+          opening.became(pid);
           editing = { pid, name: body.name, applies_to: body.applies_to, issue_type: body.issue_type ?? null, plan_pid: plan, is_default: plan === null };
           draft.issueType = sent.issueType; // which type it is for can no longer be changed
         }
       }
       // Another workflow opened since keeps the form; so does what was typed meanwhile, on the workflow it is about.
-      if (editing === about && same(sent, draft)) reset();
+      if (opening.done(draft)) reset();
+      else draft = opening.refill(draft);
     });
   }
 

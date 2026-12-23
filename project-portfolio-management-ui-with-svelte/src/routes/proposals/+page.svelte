@@ -42,7 +42,8 @@
     tradeoffBody,
   } from "#lib/tradeoff-view.js";
   import { CATEGORY_MARK, CONFIDENCE_KEY, isGate, lessonRefusalKey, nameScore, scorePercent } from "#lib/lesson-view.js";
-  import { rebased, rebasedForm } from "#lib/rebase.js";
+  import { rebased } from "#lib/rebase.js";
+  import { Openings } from "#lib/openings.js";
   import {
     HISTORY,
     HISTORY_NEEDED,
@@ -93,6 +94,7 @@
   let tradeoffText = $state("");
   let tradeoffError = $state<string | null>(null);
   let tradeoffNotice = $state("");
+  const tradeoffs = new Openings<{ text: string }>();
 
   // Editing a draft (NC-1 slice 12 part g).
   let draft = $state<Proposal | null>(null);
@@ -100,6 +102,7 @@
   let draftForm = $state<ProposalEditForm>({ title: "", summary: "", kindTarget: "projects", requested: "", currency: "", externalAsk: false, tradeoff: "" });
   let draftProblem = $state<string | null>(null);
   let draftNotice = $state("");
+  const drafts = new Openings<ProposalEditForm>();
 
   // Only the latest of overlapping reads may show (AU-181).
   let openDraftTurn = 0;
@@ -115,6 +118,7 @@
       if (draftPid !== p.pid) return;
       draft = read;
       draftForm = proposalEditFormOf(read, (m, c) => minorToInput(m, c));
+      drafts.open(read.pid, draftForm);
     } catch (err) {
       if (mine !== openDraftTurn) return;
       const k = proposalEditRefusalKey(err);
@@ -144,21 +148,22 @@
     }
     draftProblem = null;
     const about = draft.pid;
-    const sent = { ...draftForm };
+    const named = draftForm.title.trim();
+    const opening = drafts.sent(draftForm);
     try {
       const saved = await ppm.updateProposal(about, r.body);
-      // Another draft may have been opened, or this one closed, before the answer came: the form is no longer this draft's.
+      // Before the answer came, this draft may have been closed or opened again, or another one opened: that one's form is left alone.
       if (draft?.pid === about) {
         draft = saved;
-        draftForm = rebasedForm(sent, draftForm, proposalEditFormOf(saved, (m, c) => minorToInput(m, c)), [["requested", "currency"]]);
-      }
+        draftForm = opening.refill(draftForm, proposalEditFormOf(saved, (m, c) => minorToInput(m, c)), { together: [["requested", "currency"]] });
+      } else if (draftPid === about) void openDraft(saved); // its read is on the way, and may be older than this save
       draftNotice = t("p.intake.saved", { title: saved.title });
       await refresh();
     } catch (err) {
       const k = proposalEditRefusalKey(err);
       const said = k ? t(k) : errorText(err, "ppm.common.actionFailed");
       // A refusal is said on the form it is about; on another draft's form it names the one it is about.
-      draftProblem = draftPid === about ? said : `${sent.title.trim()}: ${said}`;
+      draftProblem = draftPid === about ? said : `${named}: ${said}`;
       if (k === "p.intake.refused_not_draft") {
         if (draft?.pid === about) draft = null;
         await refresh();
@@ -275,6 +280,7 @@
   function openTradeoff(proposal: Proposal) {
     editing = proposal;
     tradeoffText = proposal.tradeoff ?? "";
+    tradeoffs.open(proposal.pid, { text: tradeoffText });
     tradeoffError = null;
     tradeoffNotice = "";
   }
@@ -294,10 +300,19 @@
       return;
     }
     const { pid, title: named } = editing;
+    const { tradeoff } = r.body;
+    const opening = tradeoffs.sent({ text: tradeoffText });
+    // The form stays, on the ask as it is stored now, also when it was closed and opened again meanwhile.
+    const follow = () => {
+      if (editing && opening.here) editing = { ...editing, tradeoff };
+      tradeoffText = opening.refill({ text: tradeoffText }, { text: tradeoff ?? "" }).text;
+    };
     try {
-      await ppm.setProposalTradeoff(pid, r.body.tradeoff);
+      await ppm.setProposalTradeoff(pid, tradeoff);
+      follow();
       tradeoffNotice = t("p.proposals.tradeoff_saved", { title: named });
       await refresh();
+      follow();
     } catch (err) {
       const k = proposalRefusalKey("tradeoff", err);
       tradeoffError = k ? t(k, { min: TRADEOFF_MIN, max: TRADEOFF_MAX }) : errorText(err, "ppm.common.actionFailed");

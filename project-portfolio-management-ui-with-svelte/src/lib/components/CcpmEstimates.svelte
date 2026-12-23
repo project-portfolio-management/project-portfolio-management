@@ -14,7 +14,7 @@
   import { askConfirm } from "#lib/confirm.svelte.js";
   import { rowOf } from "#lib/row-of.js";
   import DataTable from "#lib/components/DataTable.svelte";
-  import { rebasedForm } from "#lib/rebase.js";
+  import { Openings } from "#lib/openings.js";
   import type { DataGridColumn } from "@lilydesignsystem/svelte-data-grid";
   import { PpmClient, type CcpmEstimates, type CcpmTask } from "#lib/api/ppm.js";
   import {
@@ -59,11 +59,13 @@
 
   const editable = $derived((data?.tasks ?? []).filter(estimable));
   const task = $derived(editable.find((x) => x.pid === chosen) ?? null);
+  const openings = new Openings<EstimateForm>();
   function choose(p: string) {
     chosen = p;
     problem = null;
     notice = "";
     form = estimateFormOf(editable.find((x) => x.pid === p) ?? null);
+    openings.open(p || null, form);
   }
 
   async function save(e: SubmitEvent) {
@@ -87,14 +89,14 @@
     const title = task.title;
     if (r.clears && !(await askConfirm(t("p.ccpm.confirm_clear", { title })))) return;
     const about = task.pid;
-    const sent = { ...form };
+    const opening = openings.sent(form);
     busy = true;
     try {
       await ppm.setCcpmEstimate(pid, about, r.body);
       notice = t(r.clears ? "p.ccpm.cleared" : "p.ccpm.saved", { title });
       await load();
-      // Another task chosen since has its own figures in the form.
-      if (chosen === about) form = rebasedForm(sent, form, estimateFormOf(editable.find((x) => x.pid === about) ?? null));
+      // Another task chosen since has its own figures in the form; this one chosen again had those stored before.
+      form = opening.refill(form);
       onsaved();
     } catch (err) {
       const key = estimateRefusalKey(err);

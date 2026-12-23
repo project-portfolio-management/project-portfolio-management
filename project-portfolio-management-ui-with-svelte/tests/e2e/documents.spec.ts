@@ -4,7 +4,7 @@
 
 import { test, expect, type Page } from "./test";
 import AxeBuilder from "@axe-core/playwright";
-import { holdFirst, primaryButtons, settle } from "./fixtures";
+import { holdFirst, primaryButtons, settle, whileSaving } from "./fixtures";
 
 async function audit(page: Page) {
   await settle(page);
@@ -443,4 +443,24 @@ test("a draft is saved or sent one at a time, until the text is read again", asy
   await save.click();
   await expect(save).toBeEnabled();
   await expect(text).toHaveValue("one two");
+});
+
+test("a draft left and opened again while it is being saved has the text that was saved", async ({
+  page,
+}) => {
+  const { text, version } = await stubVersions(page);
+  await text.fill("one");
+  const save = page.getByRole("button", { name: "Save draft" });
+  await whileSaving(page, /versions\/2$/, save, async () => {
+    await version(1).click();
+    await page
+      .getByRole("alertdialog")
+      .getByRole("button", { name: "OK" })
+      .click();
+    await expect(page.locator("pre.body")).toHaveText("v1 text");
+    await version(2).click();
+    await expect(text).toHaveValue("v2 text");
+  });
+  await expect(page.getByRole("status")).toContainText("Saved.");
+  await expect(text).toHaveValue("one");
 });

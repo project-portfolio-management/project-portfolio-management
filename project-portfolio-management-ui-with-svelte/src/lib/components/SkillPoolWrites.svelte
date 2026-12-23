@@ -11,6 +11,7 @@
   import { PpmClient, type SkillPool } from "#lib/api/ppm.js";
   import { POOL_NAME_MAX, clashes, membersBody, parseList, poolNameProblem } from "#lib/skill-pool-view.js";
   import { rebased } from "#lib/rebase.js";
+  import { Openings } from "#lib/openings.js";
 
   let { pools, onChanged }: { pools: SkillPool[]; onChanged: () => Promise<void> } = $props();
 
@@ -67,11 +68,13 @@
     }
   }
 
+  const openings = new Openings<{ roles: string; skills: string }>();
   function choose() {
     editError = null;
     editNotice = "";
     editRoles = pool ? pool.roles.join(", ") : "";
     editSkills = pool ? pool.skills.join(", ") : "";
+    openings.open(pool?.pid ?? null, { roles: editRoles, skills: editSkills });
   }
 
   async function saveMembers(e: SubmitEvent) {
@@ -92,11 +95,14 @@
       return;
     }
     const about = pool;
+    const opening = openings.sent({ roles: editRoles, skills: editSkills });
     busy = true;
     try {
       await ppm.updateSkillPool(about.pid, body);
       editNotice = t("p.skill_pools.members_saved", { name: about.name });
       await onChanged();
+      // Another pool may have been chosen meanwhile, and this one again: its boxes then held what was stored before.
+      ({ roles: editRoles, skills: editSkills } = opening.refill({ roles: editRoles, skills: editSkills }));
     } catch (err) {
       editError = refusal(err, "p.skill_pools.could_not_save");
     } finally {

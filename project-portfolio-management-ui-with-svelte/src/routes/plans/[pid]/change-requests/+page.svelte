@@ -25,7 +25,8 @@
   import { formatDate } from "#lib/locale-format.js";
   import { askConfirm } from "#lib/confirm.svelte.js";
   import { PpmClient, money, type ChangeRequest, type Issue, type PlanChangeRequestList, type Risk } from "#lib/api/ppm.js";
-  import { rebasedChoices, rebasedForm, same } from "#lib/rebase.js";
+  import { rebasedChoices } from "#lib/rebase.js";
+  import { Openings } from "#lib/openings.js";
   import {
     CR_KINDS,
     LINKS_MAX,
@@ -114,6 +115,7 @@
 
   /** What the boxes of the links were last filled with. */
   let filled: { issues: string[]; risks: string[] } = { issues: [], risks: [] };
+  const linkOpenings = new Openings<typeof filled>();
   /**
    * Read the open request again, as stored now, and its links into the form, but for what was ticked meanwhile. An answer for one
    * since left is dropped.
@@ -155,15 +157,18 @@
     }
   }
 
+  const openings = new Openings<ReturnType<typeof emptyChangeRequestForm>>();
   function startEdit(cr: ChangeRequest) {
     editing = cr;
     form = formFromChangeRequest(cr);
+    openings.open(cr.pid, form);
     notice = "";
     actionError = null;
   }
   function reset() {
     editing = null;
     form = emptyChangeRequestForm();
+    openings.open(null, form);
   }
   async function openSteps(cr: ChangeRequest) {
     chosenPid = cr.pid;
@@ -171,6 +176,7 @@
     chosenIssues = [];
     chosenRisks = [];
     filled = { issues: [], risks: [] };
+    linkOpenings.open(cr.pid, filled);
     forecast = null;
     approver = cr.approver_ref ?? "";
     decision = "approve";
@@ -203,15 +209,22 @@
     }
     const about = editing;
     const sent = { ...form };
+    const opening = openings.sent(form);
     saving = true;
     try {
-      if (about) await ppm.updateChangeRequest(pid, about.pid, changeRequestBody(sent, about.edits ?? null));
-      else await ppm.draftChangeRequest(pid, changeRequestBody(sent));
+      const stored = about
+        ? await ppm.updateChangeRequest(pid, about.pid, changeRequestBody(sent, about.edits ?? null))
+        : await ppm.draftChangeRequest(pid, changeRequestBody(sent));
       notice = about ? t("p.plan_change_requests.saved") : t("p.plan_change_requests.drafted");
       // Another request opened since keeps the form; so does what was typed meanwhile, on the request it is about.
-      if (!about && !editing) form = rebasedForm(sent, form, emptyChangeRequestForm());
-      else if (editing === about && same(sent, form)) reset();
+      const follow = () => {
+        if (editing && opening.here) editing = stored;
+        form = opening.refill(form, about ? formFromChangeRequest(stored) : emptyChangeRequestForm());
+      };
+      if (opening.done(form)) reset();
+      follow();
       await loaded.reload();
+      follow(); // it may have been opened from the old row while the list was read again
     } catch (err) {
       await refused(err, about ? "edit" : "draft", about?.pid ?? null);
     } finally {
@@ -257,9 +270,11 @@
     }
     const cr = chosen.pid;
     const sent = { issues: [...chosenIssues], risks: [...chosenRisks] };
+    const opening = linkOpenings.sent(sent);
     void take("links", async () => {
       await ppm.setChangeRequestLinks(pid, cr, body);
-      if (chosenPid === cr) filled = sent;
+      // Opened again meanwhile, the boxes were filled with what was stored before: `filled` says so already.
+      if (opening.still) filled = sent;
       await loadLinkables();
     }, "p.plan_change_requests.links_saved");
   }

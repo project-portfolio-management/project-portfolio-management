@@ -45,6 +45,7 @@
   let estimating = $state<{ pid: string; name: string } | null>(null);
 
   // Only the latest of overlapping reads may show (AU-181).
+  let saves = $state(0);
   let refreshTurn = 0;
   async function refresh() {
     const mine = ++refreshTurn;
@@ -191,7 +192,7 @@
 
 {#if estimating}
   {#key estimating.pid}
-    <ScoringEstimates pid={estimating.pid} name={estimating.name} onsaved={() => void refresh()} onclose={() => (estimating = null)} />
+    <ScoringEstimates pid={estimating.pid} name={estimating.name} {saves} onsaved={() => { saves += 1; void refresh(); }} onclose={() => (estimating = null)} />
   {/key}
 {/if}
 

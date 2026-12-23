@@ -14,7 +14,8 @@
   import { localeHref, t, tDynamic } from "#lib/i18n.svelte.js";
   import { formatDate } from "#lib/locale-format.js";
   import { ApiError } from "#lib/api/client.js";
-  import { same } from "#lib/rebase.js";
+  import { rebasedForm } from "#lib/rebase.js";
+  import { Openings } from "#lib/openings.js";
   import { PpmClient, type GoalList, type IndexedGoal } from "#lib/api/ppm.js";
   import type { Goal } from "#lib/api/types.js";
   import {
@@ -43,6 +44,7 @@
   let edit = $state<GoalForm>({ ...EMPTY_FORM });
   // The goal being edited as it was read: a goal has only a place in the list, which another removal moves (AU-180).
   let edited: Goal | null = null;
+  const openings = new Openings<GoalForm>();
   let draft = $state<GoalForm>({ ...EMPTY_FORM });
 
   // Only the latest of overlapping reads may show (AU-181).
@@ -66,7 +68,9 @@
 
   /** The list changed: the edit follows its goal, with what is typed; it closes only when the goal is gone. */
   function followEdit() {
-    if (editing !== null && edited) editing = goalPlace(edited, editing, goals);
+    if (editing === null || !edited) return;
+    editing = goalPlace(edited, editing, goals);
+    if (editing !== null) openings.moved(editing);
   }
 
   /** A refusal in the page's words; a changed list or a missing goal is read again after it is said. */
@@ -93,12 +97,13 @@
       error = tDynamic(r.problem);
       return;
     }
+    const sent = { ...draft };
     busy = true;
     try {
       list = await ppm.addGoal(pid, r.body);
       notice = t("p.goals.added", { title: r.body.title });
       error = null;
-      draft = { ...EMPTY_FORM };
+      draft = rebasedForm(sent, draft, { ...EMPTY_FORM });
     } catch (err) {
       await refused("save", err);
     } finally {
@@ -110,6 +115,7 @@
     editing = g.index;
     edited = g;
     edit = formOf(g);
+    openings.open(g.index, edit);
     error = notice = null;
   }
   async function save(e: SubmitEvent, g: IndexedGoal) {
@@ -123,16 +129,18 @@
       editing = null; // nothing changed: nothing sent
       return;
     }
-    const sent = { ...edit };
+    const opening = openings.sent(edit);
     busy = true;
     try {
       list = await ppm.replaceGoal(pid, g.index, r.body, list?.etag ?? null);
       notice = t("p.goals.saved", { title: r.body.title });
       error = null;
-      if (editing === g.index) {
-        // More was typed meanwhile: the form stays, on the goal as it is stored now.
-        edited = goals[g.index] ?? null;
-        if (same(sent, edit)) editing = null;
+      if (opening.done(edit)) editing = null;
+      if (opening.here) {
+        // More was typed meanwhile, or the goal was opened again: the form is on the goal as it is stored now.
+        const stored = goals[g.index];
+        edited = stored ?? null;
+        edit = opening.refill(edit, stored && formOf(stored));
       } else followEdit();
     } catch (err) {
       await refused("save", err);

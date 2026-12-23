@@ -14,7 +14,8 @@
   import { formatDateTime } from "#lib/locale-format.js";
   import { ApiError } from "#lib/api/client.js";
   import { PpmClient, type ProcessDefinition, type ProcessDetail, type ProcessRun } from "#lib/api/ppm.js";
-  import { rebased, same } from "#lib/rebase.js";
+  import { rebased } from "#lib/rebase.js";
+  import { Openings } from "#lib/openings.js";
   import {
     MAX_STEPS,
     STEP_KINDS,
@@ -51,6 +52,11 @@
   let startFor = $state<ProcessDefinition | null>(null);
   let subjectKind = $state<string>("plan");
   let subjectPid = $state("");
+  const starts = new Openings<{ subjectKind: string; subjectPid: string }>();
+  function openStart(p: ProcessDefinition) {
+    startFor = p;
+    starts.open(p.pid, { subjectKind, subjectPid });
+  }
 
   let shown = $state<Record<string, ProcessRun>>({});
 
@@ -58,6 +64,9 @@
   let editName = $state("");
   let editSteps = $state<StepDraft[]>([]);
   let editProblems = $state<string[]>([]);
+  // Steps are one list, so a process opened again before its save is answered could not take both: it cannot be opened then.
+  let savingEdit = $state(false);
+  const edits = new Openings<{ editName: string; editSteps: StepDraft[] }>();
 
   /** A refusal for want of the right says so in the page's words; any other gives the service's reason. */
   const refusal = (err: unknown) =>
@@ -75,6 +84,7 @@
       editing = answer;
       editName = editing.name;
       editSteps = draftsOf(editing.steps);
+      edits.open(p.pid, { editName, editSteps });
       editProblems = [];
       startFor = null;
     } catch (err) {
@@ -95,17 +105,18 @@
       notice = t("p.processes.unchanged");
       return;
     }
-    const sent = $state.snapshot({ editName, editSteps });
+    const opening = edits.sent({ editName, editSteps });
+    savingEdit = true;
     try {
       const stored = await ppm.updateProcess(was.pid, body);
       notice = t("p.processes.changed", { name: body.name ?? was.name, v: was.current_version + 1 });
-      if (editing === was) {
-        // More was typed meanwhile: the form stays, on the version just made.
-        editing = stored;
-        if (same(sent, { editName, editSteps })) editing = null;
-      }
+      // More was typed meanwhile: the form stays, on the version just made.
+      if (opening.done({ editName, editSteps })) editing = null;
+      else if (editing && opening.here) editing = stored;
     } catch (err) {
       notice = refusal(err);
+    } finally {
+      savingEdit = false;
     }
     await load();
   }
@@ -167,9 +178,10 @@
     const process = startFor;
     if (!process) return;
     const sent = { subjectKind, subjectPid };
+    const opening = starts.sent(sent);
     void attempt(async () => {
       await ppm.startProcess(process.pid, { subject_kind: subjectKind, subject_pid: subjectPid.trim() });
-      if (startFor === process && same(sent, { subjectKind, subjectPid })) startFor = null;
+      if (opening.done({ subjectKind, subjectPid })) startFor = null;
       subjectPid = rebased(sent.subjectPid, subjectPid, "");
     }, t("p.processes.started", { name: process.name }));
   }
@@ -216,8 +228,8 @@
         <li>
           <strong>{p.name}</strong>
           <span class="small muted">({t("p.processes.version", { v: p.current_version })})</span>
-          <button type="button" onclick={() => (startFor = p)}>{t("p.processes.start_heading", { name: p.name })}</button>
-          <button type="button" onclick={() => startEdit(p)}>{t("p.processes.edit", { name: p.name })}</button>
+          <button type="button" onclick={() => openStart(p)}>{t("p.processes.start_heading", { name: p.name })}</button>
+          <button type="button" disabled={savingEdit} onclick={() => startEdit(p)}>{t("p.processes.edit", { name: p.name })}</button>
           <button type="button" class="danger" onclick={() => retire(p)}>{t("p.processes.retire", { name: p.name })}</button>
         </li>
       {/each}

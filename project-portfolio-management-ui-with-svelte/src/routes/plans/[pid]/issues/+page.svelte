@@ -23,7 +23,8 @@
   import { formatDate } from "#lib/locale-format.js";
   import type { RuleField } from "#lib/issue-settings-view.js";
   import { PpmClient, type Issue, type IssueOptions, type PlanIssueList, type Risk } from "#lib/api/ppm.js";
-  import { rebased, rebasedForm, same } from "#lib/rebase.js";
+  import { rebased } from "#lib/rebase.js";
+  import { Openings } from "#lib/openings.js";
   import {
     ISSUE_SEVERITIES,
     allowedActions,
@@ -124,6 +125,7 @@
 
   // Only the latest of overlapping reads may show (AU-181).
   let startEditTurn = 0;
+  const openings = new Openings<ReturnType<typeof emptyIssueForm>>();
   /** Edit an issue from what is stored now, not the row the list showed: the save replaces every field. */
   async function startEdit(row: Issue) {
     notice = "";
@@ -138,6 +140,7 @@
       startedAt = issue.status;
       startedKind = issue.kind;
       form = formFromIssue(issue);
+      openings.open(issue.pid, form);
     } catch (err) {
       if (mine !== startEditTurn) return;
       await refused(err, "read", row.pid);
@@ -151,6 +154,7 @@
     startedAt = null;
     startedKind = null;
     form = emptyIssueForm();
+    openings.open(null, form);
   }
 
   /** A refusal in the catalogue's words; an issue that is gone (`about`) is dropped from the list, and its form with it. */
@@ -205,13 +209,14 @@
     }
     const about = editing;
     const sent = { ...form };
+    const opening = openings.sent(form);
     saving = true;
     try {
       const stored = about ? await ppm.updateIssue(pid, about, issueBody(sent)) : await ppm.raiseIssue(pid, issueBody(sent));
       notice = about ? t("p.plan_issues.saved") : t("p.plan_issues.raised");
-      if (!about && !editing) form = rebasedForm(sent, form, emptyIssueForm());
-      else if (editing === about && same(sent, form)) reset();
-      else if (editing === about) {
+      if (opening.done(form)) reset();
+      else form = opening.refill(form, about ? formFromIssue(stored) : emptyIssueForm());
+      if (about && opening.here) {
         // More was typed meanwhile: the form stays on this issue, as it is stored now.
         editingIssue = stored;
         startedAt = stored.status;

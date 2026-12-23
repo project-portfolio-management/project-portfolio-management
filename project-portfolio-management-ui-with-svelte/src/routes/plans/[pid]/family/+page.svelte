@@ -14,6 +14,7 @@
   import { localeHref, t, tDynamic } from "#lib/i18n.svelte.js";
   import { formatDecimal, formatInteger } from "#lib/locale-format.js";
   import { PpmClient } from "#lib/api/ppm.js";
+  import { rebasedForm } from "#lib/rebase.js";
   import { colourOf, familyChange, type RoadmapFamilyView } from "#lib/family-view.js";
   import { translationsText } from "#lib/roadmap-category-view.js";
 
@@ -28,10 +29,13 @@
   let colour = $state("");
   let translations = $state("");
 
-  function fill(f: RoadmapFamilyView) {
+  /** What the boxes were last filled with. */
+  let filled = { colour: "", translations: "" };
+  /** Show the family as stored now. What was typed since `was` stays (AU-180). */
+  function fill(f: RoadmapFamilyView, was = filled) {
     fam = f;
-    colour = f.colour ?? "";
-    translations = translationsText(f.translations ?? {});
+    filled = { colour: f.colour ?? "", translations: translationsText(f.translations ?? {}) };
+    ({ colour, translations } = rebasedForm(was, { colour, translations }, filled));
   }
 
   onMount(async () => {
@@ -53,9 +57,10 @@
     if (r === null) return void (notice = t("p.roadmap_family.unchanged"));
     if ("problems" in r) return void (problems = r.problems);
     problems = [];
+    const sent = { colour, translations };
     busy = true;
     try {
-      fill(await ppm.setRoadmapFamily(pid, r.body));
+      fill(await ppm.setRoadmapFamily(pid, r.body), sent);
       notice = t("p.roadmap_family.saved");
     } catch (err) {
       error = errorText(err, "p.roadmap_family.could_not_save");

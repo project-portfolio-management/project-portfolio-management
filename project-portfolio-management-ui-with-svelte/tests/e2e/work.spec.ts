@@ -4,7 +4,7 @@
 
 import { test, expect, type Page } from "./test";
 import AxeBuilder from "@axe-core/playwright";
-import { PID, settle } from "./fixtures";
+import { PID, settle, typeWhileSaving } from "./fixtures";
 
 async function audit(page: Page) {
   await settle(page);
@@ -393,4 +393,40 @@ test("costs are shown when the plan's tasks tool is off, and only the expense fo
     0,
   );
   await audit(page);
+});
+
+// AU-180: what is typed while a save is on its way is not lost with the answer.
+test("a rate typed while the one before it is added stays", async ({
+  page,
+}) => {
+  const sent: unknown[] = [];
+  const table = {
+    pid: "x1",
+    name: "standard",
+    person_ref: null,
+    role: "Engineer",
+    currency: "GBP",
+    rates: [],
+  };
+  await page.route("**/api/cost-rate-tables", (r) =>
+    r.fulfill({ json: { tables: [table] } }),
+  );
+  await page.route("**/api/cost-rate-tables/x1/rates", (r) => {
+    sent.push(r.request().postDataJSON());
+    return r.fulfill({ json: table });
+  });
+  await page.goto("/en-001/cost-rates");
+  const row = page.getByRole("listitem").filter({ hasText: "Engineer" });
+  await row.getByLabel("Effective from").fill("2027-01-01");
+  const rate = row.getByLabel("Per hour");
+  await rate.fill("50");
+  const add = row.getByRole("button", { name: "Add rate" });
+  await typeWhileSaving(page, /\/x1\/rates$/, add, rate, "55");
+  await expect(rate).toHaveValue("55");
+  await add.click();
+  await expect(rate).toHaveValue("");
+  expect(sent).toMatchObject([
+    { per_hour_minor: 5000 },
+    { per_hour_minor: 5500 },
+  ]);
 });

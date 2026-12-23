@@ -12,7 +12,8 @@
   import { t, tDynamic } from "#lib/i18n.svelte.js";
   import { onMount } from "svelte";
   import { PpmClient, type Announcement, type AnnouncementSeverity } from "#lib/api/ppm.js";
-  import { rebased, same } from "#lib/rebase.js";
+  import { rebased } from "#lib/rebase.js";
+  import { Openings } from "#lib/openings.js";
   import {
     SEVERITY_SYMBOL,
     SEVERITY_TEXT,
@@ -88,9 +89,11 @@
   let problems = $state<string[]>([]);
   let notice = $state<string | null>(null);
 
+  const openings = new Openings<AnnouncementForm>();
   function startEdit(a: Announcement) {
     editing = a.pid;
     form = formOf(a);
+    openings.open(a.pid, form);
     problems = [];
     notice = null;
   }
@@ -108,13 +111,15 @@
       return;
     }
     problems = [];
-    const sent = { ...form };
+    const opening = openings.sent(form);
     try {
       await ppm.updateAnnouncement(a.pid, r.body);
       notice = t("p.announcements.saved", { title: r.body.title });
-      if (editing === a.pid && same(sent, form)) editing = null;
+      if (opening.done(form)) editing = null;
+      form = opening.refill(form);
       error = null;
       await refresh();
+      form = opening.refill(form); // it may have been opened from the old row while the list was read again
     } catch (err) {
       error = errorText(err, "p.announcements.could_not_save");
     }

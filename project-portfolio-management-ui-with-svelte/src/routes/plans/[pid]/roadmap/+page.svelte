@@ -471,10 +471,16 @@
           if (roadmap) roadmap = { ...roadmap, items: roadmap.items.map((x) => (x.pid === i.pid ? ({ ...x, ...r.body } as RoadmapItem) : x)) };
         },
       )) &&
-      editing === held &&
-      held?.draft.changed.length === 0
-    )
-      editing = null;
+      editing?.pid === i.pid
+    ) {
+      if (editing === held) {
+        if (held.draft.changed.length === 0) editing = null;
+      } else if (editing.draft.changed.length === 0) {
+        // Closed and opened again before the answer (AU-180): it shows what is stored now. With more typed it stays, as only that is sent.
+        const now = roadmap?.items.find((x) => x.pid === i.pid);
+        if (now) openItem(now);
+      }
+    }
   }
 
   async function move(i: RoadmapItem, to: { placement: Placement | null; index?: number }) {

@@ -17,6 +17,7 @@
   import { ApiError } from "#lib/api/client.js";
   import { criteriaProblem, parseCriteria, sameCriteria, signatureRows, type SignatureRow } from "#lib/cutover-view.js";
   import { rebased } from "#lib/rebase.js";
+  import { Openings } from "#lib/openings.js";
 
   const ppm = PpmClient.withFetch();
   const pid = $derived(page.params.pid ?? "");
@@ -32,6 +33,14 @@
   let draftProblem = $state<string | null>(null);
   // Editing a draft's criteria: the text per decision, and what was last said about it.
   let editing = $state<Record<string, string>>({});
+  /** One per decision, as the lists of several can be open at once. */
+  const openings: Record<string, Openings<{ text: string }>> = {};
+  function startEdit(d: CutoverDecision) {
+    const text = d.criteria.map((c) => c.criterion).join("\n");
+    editing[d.pid] = text;
+    (openings[d.pid] ??= new Openings()).open(d.pid, { text });
+    editNotice[d.pid] = "";
+  }
   let editProblem = $state<Record<string, string>>({});
   let editNotice = $state<Record<string, string>>({});
 
@@ -41,7 +50,8 @@
   async function saveCriteria(d: CutoverDecision) {
     editProblem[d.pid] = "";
     editNotice[d.pid] = "";
-    const next = parseCriteria(editing[d.pid] ?? "");
+    const text = () => editing[d.pid] ?? "";
+    const next = parseCriteria(text());
     const problem = criteriaProblem(next);
     if (problem) {
       editProblem[d.pid] = problemText(problem);
@@ -51,12 +61,14 @@
       editNotice[d.pid] = t("p.cutover.criteria_unchanged");
       return;
     }
+    const opening = openings[d.pid]?.sent({ text: text() });
     busy = true;
     try {
       await ppm.replaceCutoverCriteria(pid, d.pid, next);
       await load();
       editNotice[d.pid] = t("p.cutover.criteria_saved");
-      delete editing[d.pid];
+      // More was typed meanwhile: the form stays, on the list as it is stored now.
+      if (opening?.done({ text: text() })) delete editing[d.pid];
     } catch (err) {
       editProblem[d.pid] =
         err instanceof ApiError && err.status === 409 ? t("p.cutover.criteria_frozen") : errorText(err, "p.cutover.could_not_save");
@@ -178,7 +190,7 @@
         {#if editProblem[d.pid]}<p class="banner error" role="alert">{editProblem[d.pid]}</p>{/if}
         <p class="small" role="status">{editNotice[d.pid] ?? ""}</p>
         {#if editing[d.pid] === undefined}
-          <button class="button" type="button" disabled={busy} onclick={() => { editing[d.pid] = d.criteria.map((c) => c.criterion).join("\n"); editNotice[d.pid] = ""; }}>{t("p.cutover.edit_criteria")}</button>
+          <button class="button" type="button" disabled={busy} onclick={() => startEdit(d)}>{t("p.cutover.edit_criteria")}</button>
         {:else}
           <form novalidate onsubmit={(e) => { e.preventDefault(); void saveCriteria(d); }}>
             <label>{t("p.cutover.edit_criteria_label")} <textarea bind:value={editing[d.pid]} rows="5"></textarea></label>

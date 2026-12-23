@@ -13,7 +13,7 @@
   import { t, tDynamic } from "#lib/i18n.svelte.js";
   import { formatInteger } from "#lib/locale-format.js";
   import { ApiError } from "#lib/api/client.js";
-  import { same } from "#lib/rebase.js";
+  import { Openings } from "#lib/openings.js";
   import { KIND_TEXT } from "#lib/onboarding-view.js";
   import { PpmClient, type OnboardingKind, type OnboardingTemplate } from "#lib/api/ppm.js";
   import {
@@ -57,9 +57,11 @@
   const refused = (err: unknown, key: "p.onboarding_templates.could_not_save" | "p.onboarding_templates.could_not_reset") =>
     err instanceof ApiError && err.status === 403 ? t("p.onboarding_templates.forbidden") : errorText(err, key);
 
+  const openings = new Openings<{ rows: SeedRow[] }>();
   function startEdit(tpl: OnboardingTemplate) {
     editing = tpl.kind;
     rows = rowsOf(tpl.items);
+    openings.open(tpl.kind, { rows });
     problems = [];
     error = notice = null;
   }
@@ -83,13 +85,13 @@
       editing = null; // nothing changed: nothing sent
       return;
     }
-    const sent = $state.snapshot(rows);
+    const opening = openings.sent({ rows });
     busy = true;
     try {
       await ppm.setOnboardingTemplate(tpl.kind, { items: r.items });
       notice = t("p.onboarding_templates.saved", { kind: KIND_TEXT[tpl.kind] });
       error = null;
-      if (editing === tpl.kind && same(sent, rows)) editing = null;
+      if (opening.done({ rows })) editing = null;
       await load();
     } catch (err) {
       error = refused(err, "p.onboarding_templates.could_not_save");
@@ -188,7 +190,7 @@
           {/each}
         </ol>
         <div class="row">
-          <button class="button small" type="button" onclick={() => startEdit(tpl)} aria-describedby={`h-${tpl.kind}`}
+          <button class="button small" type="button" disabled={busy} onclick={() => startEdit(tpl)} aria-describedby={`h-${tpl.kind}`}
             >{t("p.onboarding_templates.edit")}</button
           >
           {#if tpl.custom}

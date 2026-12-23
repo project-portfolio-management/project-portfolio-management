@@ -7,7 +7,7 @@
   `src/lib/scoring-view.ts`.
 -->
 <script lang="ts">
-  import { onMount } from "svelte";
+  import { untrack } from "svelte";
   import { errorText } from "#lib/error-text.js";
   import { t } from "#lib/i18n.svelte.js";
   import { rebasedForm } from "#lib/rebase.js";
@@ -33,12 +33,21 @@
     type ScoringForm,
   } from "#lib/scoring-view.js";
 
-  let { pid, name, onsaved, onclose }: { pid: string; name: string; onsaved: () => void; onclose: () => void } = $props();
+  let { pid, name, saves, onsaved, onclose }: {
+    pid: string;
+    name: string;
+    /** How many saves were answered on the page: this form may have been closed and opened again before its own was (AU-180). */
+    saves: number;
+    onsaved: () => void;
+    onclose: () => void;
+  } = $props();
 
   const ppm = PpmClient.withFetch();
   const MODELS: EstimateModel[] = ["wsjf", "rice"];
   let stored = $state<ScoringInputsView | null>(null);
   let form = $state<ScoringForm>(scoringFormOf(null));
+  /** What the form was last filled with. */
+  let filled = scoringFormOf(null);
   let scores = $state<Partial<Record<EstimateModel, PlanModelScore>>>({});
   let loadError = $state<string | null>(null);
   let problem = $state<string | null>(null);
@@ -53,17 +62,31 @@
     if (mine !== loadScoresTurn) return;
     scores = { wsjf, rice };
   }
+  let loadTurn = 0;
   async function load() {
+    const mine = ++loadTurn;
     try {
-      stored = await ppm.scoringInputs(pid);
-      form = scoringFormOf(stored.inputs);
+      const answer = await ppm.scoringInputs(pid);
+      if (mine !== loadTurn) return;
+      take(answer);
       await loadScores();
       loadError = null;
     } catch (err) {
+      if (mine !== loadTurn) return;
       loadError = errorText(err, "p.scoring.could_not_read");
     }
   }
-  onMount(load);
+  /** The estimates as stored now; what was typed since the form was last filled stays. */
+  function take(answer: ScoringInputsView) {
+    stored = answer;
+    const now = scoringFormOf(answer.inputs);
+    form = rebasedForm(filled, form, now);
+    filled = now;
+  }
+  $effect(() => {
+    void saves;
+    untrack(() => void load());
+  });
 
   async function save(e: SubmitEvent) {
     e.preventDefault();
@@ -83,11 +106,11 @@
     const sent = { ...form };
     busy = true;
     try {
-      stored = await ppm.setScoringInputs(pid, r.body);
-      form = rebasedForm(sent, form, scoringFormOf(stored.inputs));
+      const answer = await ppm.setScoringInputs(pid, r.body);
+      filled = sent;
+      take(answer);
       notice = t("p.scoring.saved", { name });
-      await loadScores();
-      onsaved();
+      onsaved(); // and the page then asks for the estimates and the scores again
     } catch (err) {
       const k = scoringRefusalKey(err);
       problem = k ? t(k) : errorText(err, "p.scoring.could_not_save");

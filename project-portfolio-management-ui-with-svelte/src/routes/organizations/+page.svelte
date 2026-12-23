@@ -13,7 +13,8 @@
   import { rowOf } from "#lib/row-of.js";
   import DataTable from "#lib/components/DataTable.svelte";
   import type { DataGridCellContext, DataGridColumn } from "@lilydesignsystem/svelte-data-grid";
-  import { rebased, same } from "#lib/rebase.js";
+  import { rebased } from "#lib/rebase.js";
+  import { Openings } from "#lib/openings.js";
 
   const KINDS = ["delivery", "partner", "sponsor", "supplier"] as const;
   const ppm = PpmClient.withFetch();
@@ -59,10 +60,12 @@
     await run(() => ppm.addOrganization(name.trim(), kind));
     if (!error) name = rebased(sent.name, name, "");
   };
+  const openings = new Openings<OrgForm>();
   const open = (pid: string) => {
     const o = orgs?.find((x) => x.pid === pid) ?? null;
     editing = o;
     form = o ? orgFormOf(o) : null;
+    if (form) openings.open(pid, form);
     problems = [];
     notice = null;
   };
@@ -74,16 +77,17 @@
     if ("problems" in r) return void (problems = r.problems);
     problems = [];
     const o = editing;
-    const sent = $state.snapshot(form);
+    const opening = openings.sent(form);
     busy = true;
     error = notice = null;
     try {
       await ppm.changeOrganization(o.pid, r.body);
       notice = t("p.organizations.saved", { name: r.body.name ?? o.name });
-      if (editing === o && same(sent, form)) editing = form = null;
+      if (opening.done(form)) editing = form = null;
       await load();
-      // More was typed meanwhile: the form stays, on the organization as it is stored now.
-      if (editing === o) editing = orgs.find((x) => x.pid === o.pid) ?? o;
+      // More was typed meanwhile, or it was opened again: the form is on the organization as it is stored now.
+      if (editing && opening.here) editing = orgs.find((x) => x.pid === o.pid) ?? o;
+      if (form) form = opening.refill(form);
     } catch (err) {
       error =
         err instanceof ApiError && err.status === 409

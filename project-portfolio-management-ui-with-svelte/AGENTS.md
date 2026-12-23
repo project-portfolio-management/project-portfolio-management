@@ -238,7 +238,10 @@ A behavioural change is one PR with three parts:
   with one failing tile (`tests/e2e/ceo.spec.ts`).
 - **Emptying a form after a save.** Keep what was sent (`const sent = { … }`, a `$state.snapshot` for lists) and write
   `x = rebased(sent.x, x, "")`, never `x = ""` (`src/lib/rebase.ts`; enforced by `tests/unit/emptied-forms.test.ts`). Fill a form from the
-  answer with `rebasedForm`, and close an editor only `if (editing === about && same(sent, form))`. Say what was sent, not what the box holds.
+  answer with `rebasedForm`. Say what was sent, not what the box holds. A form that is filled from a record uses `Openings` (`src/lib/openings.ts`):
+  `openings.open(pid, form)` wherever it is filled or emptied for a new one, `const opening = openings.sent(form)` before the write, then
+  `if (opening.done(form)) editing = null` and `form = opening.refill(form, formOf(stored))`, again after the page was read again. Never ask
+  only whether it is the same record: it may have been closed and opened again.
 - **Hermetic e2e (RE-10).** A spec imports `test` and `expect` from `./test`, never from `@playwright/test`
   (ESLint refuses it). That fixture blocks every browser request and WebSocket to an origin other than the app and
   the mock identity provider, unless the test faked it with `page.route`, and fails the test naming the blocked

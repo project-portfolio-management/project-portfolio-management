@@ -16,6 +16,7 @@
   import { t, tDynamic, tn } from "#lib/i18n.svelte.js";
   import { PpmClient, type ScorecardRow, type ScorecardView, type TemplateMeasure } from "#lib/api/ppm.js";
   import { rebased, rebasedChoices, rebasedForms } from "#lib/rebase.js";
+  import { Openings } from "#lib/openings.js";
   import {
     SCORECARD_KPIS_MAX,
     SCORECARD_NAME_MAX,
@@ -51,6 +52,7 @@
   let members = $state<string[]>([]);
   /** What the KPI boxes were last filled with. */
   let filled: string[] = [];
+  const openings = new Openings<{ members: string[] }>();
   let kpisError = $state<string | null>(null);
   let kpisNotice = $state("");
 
@@ -134,6 +136,7 @@
   function choose() {
     view = null;
     members = filled = [];
+    openings.open(chosen || null, { members });
     viewError = null;
     kpisError = null;
     kpisNotice = "";
@@ -202,10 +205,12 @@
     }
     const about = view.scorecard.pid;
     const sent = [...members];
+    const opening = openings.sent({ members });
     busy = true;
     try {
       await ppm.setScorecardKpis(about, r.body.kpi_pids);
-      if (chosen === about) filled = sent;
+      // Chosen again meanwhile, the boxes were filled with what was stored before: `filled` says so already.
+      if (opening.still) filled = sent;
       kpisNotice = tn("p.deescalation.kpis_saved", r.body.kpi_pids.length, { n: r.body.kpi_pids.length });
       await loadView(about);
       await onChanged();

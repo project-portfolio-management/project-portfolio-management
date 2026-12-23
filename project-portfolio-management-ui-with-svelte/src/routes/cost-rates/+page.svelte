@@ -64,10 +64,11 @@
     e.preventDefault();
     const minor = minorFromMajor(rate[table.pid], table.currency, true);
     const date = from[table.pid];
+    const sent = rate[table.pid] ?? "";
     if (minor === null || !date) return void (status = t("p.cost_rates.give_a_date_and_an"));
     try {
       await ppm.addCostRate(table.pid, { effective_from: date, per_hour_minor: minor });
-      rate[table.pid] = "";
+      rate[table.pid] = rebased(sent, rate[table.pid] ?? "", "");
       status = t("p.cost_rates.rate_added");
       await load();
     } catch (err) {

@@ -1,7 +1,7 @@
 // The prioritization queue: a keyboard grid whose columns can be moved (Alt+Arrow on a header).
 import { test, expect } from "./test";
 import AxeBuilder from "@axe-core/playwright";
-import { settle, typeWhileSaving } from "./fixtures";
+import { settle, typeWhileSaving, whileSaving } from "./fixtures";
 
 const QUEUE = {
   plans: [
@@ -357,4 +357,33 @@ test("an estimate typed while the others are saved stays", async ({ page }) => {
   await expect(s.getByRole("status")).toHaveText("Estimates for Alpha saved.");
   await expect(s.getByLabel("Job size")).toHaveValue("7");
   await expect(s.getByLabel("Business value")).toHaveValue("9");
+});
+
+test("estimates closed and opened again before their save is answered show what was saved", async ({
+  page,
+}) => {
+  const sent = await stubModels(page);
+  await page.goto("/en-001/prioritization");
+  await settle(page);
+  const open = page.getByRole("button", {
+    name: "Open the estimates of Alpha",
+  });
+  await open.click();
+  const s = page.getByRole("region", { name: "Estimates for Alpha" });
+  const value = s.getByLabel("Business value");
+  await expect(value).toHaveValue("8");
+  await value.fill("9");
+  const save = s.getByRole("button", { name: "Save the estimates" });
+  await whileSaving(page, /\/scoring-inputs$/, save, async () => {
+    await s.getByRole("button", { name: "Close" }).click();
+    await open.click();
+    await expect(value).toHaveValue("8");
+    await s.getByLabel("Job size").fill("7");
+  });
+  await expect(value).toHaveValue("9");
+  await expect(s.getByLabel("Job size")).toHaveValue("7");
+  await save.click();
+  await expect
+    .poll(() => sent.filter((x) => x.method === "PUT").at(-1)?.body)
+    .toMatchObject({ business_value: 9, job_size: 7 });
 });

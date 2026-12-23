@@ -16,7 +16,7 @@
   import { askConfirm } from "#lib/confirm.svelte.js";
   import { isPeerPoolRef, linkRefusal } from "#lib/capacity-heatmap-view.js";
   import { rowOf } from "#lib/row-of.js";
-  import { same } from "#lib/rebase.js";
+  import { Openings } from "#lib/openings.js";
   import DataTable from "#lib/components/DataTable.svelte";
   import SkillPoolWrites from "#lib/components/SkillPoolWrites.svelte";
   import type { DataGridCellContext, DataGridColumn } from "@lilydesignsystem/svelte-data-grid";
@@ -50,9 +50,11 @@
   const refOk = $derived(isPeerPoolRef(ref));
   const showInvalid = $derived(touched && ref.trim() !== "" && !refOk);
 
+  const openings = new Openings<{ ref: string }>();
   function edit(p: SkillPool) {
     editing = p;
     ref = p.peer_pool_ref ?? "";
+    openings.open(p.pid, { ref });
     touched = false;
     failure = null;
     done = null;
@@ -69,7 +71,7 @@
   }
 
   async function change(p: SkillPool, next: string | null) {
-    const sent = ref;
+    const opening = openings.sent({ ref });
     busy = true;
     failure = null;
     done = null;
@@ -79,7 +81,7 @@
       // FB-5: removing or changing a link withdraws what was sent to the old workforce service pool.
       const withdrawn = answer.peer_demand_withdrawals?.length ?? 0;
       if (withdrawn > 0) done = `${done} ${t("p.skill_pools.withdrawing", { n: withdrawn })}`;
-      if (editing?.pid === p.pid && same(sent, ref)) editing = null;
+      if (opening.done({ ref })) editing = null;
       await load();
       // More was typed meanwhile: the form stays, on the pool as it is stored now.
       if (editing) editing = pools?.find((x) => x.pid === editing?.pid) ?? editing;

@@ -1,6 +1,7 @@
 // The critical path (CQ-24): the schedule as a table with its float in words, the chains, a task
 // left unscheduled and why, the editor and what it says moved, and the baselines note.
 import { test, expect, type Page } from "./test";
+import { whileSaving } from "./fixtures";
 
 const PID = "66666666-6666-4666-8666-666666666666";
 const node = (pid: string, title: string, over: Record<string, unknown>) => ({
@@ -409,4 +410,32 @@ test.describe("critical path", () => {
         ),
     ).toEqual([]);
   });
+});
+
+// AU-180: both forms send every field, so an old one would undo the save before.
+test("a task left and chosen again before its save is answered shows what was saved", async ({
+  page,
+}) => {
+  const puts = await stub(page);
+  await page.goto(`/en-001/plans/${PID}/critical-path`);
+  const task = page.getByRole("button", { name: "Train staff" });
+  await task.click();
+  const duration = page.getByLabel(/^Duration/);
+  await duration.fill("3");
+  const save = page.getByRole("button", { name: "Save schedule" });
+  await whileSaving(page, /\/tasks\/c4\/schedule$/, save, async () => {
+    await page
+      .getByRole("button", { name: /Design/ })
+      .first()
+      .click();
+    await expect(duration).toHaveValue("5");
+    await task.click();
+    await expect(duration).toHaveValue("");
+    await page.getByLabel(/^Planned start/).fill("2026-10-19");
+  });
+  await expect(duration).toHaveValue("3");
+  await save.click();
+  await expect
+    .poll(() => puts[`/api/plans/${PID}/tasks/c4/schedule`])
+    .toMatchObject({ duration_days: 3, start_date: "2026-10-19" });
 });

@@ -6,7 +6,7 @@
 
 import { test, expect, type Page } from "./test";
 import AxeBuilder from "@axe-core/playwright";
-import { settle, holdFirst, typeWhileSaving } from "./fixtures";
+import { settle, holdFirst, typeWhileSaving, whileSaving } from "./fixtures";
 
 const row = (over: Record<string, unknown>) => ({
   title: "Untitled",
@@ -703,4 +703,34 @@ test("a trade-off typed while the ask before it is opened stays on the screen", 
   await expect(form.getByLabel("Proposal title")).toHaveValue("");
   await expect(external).toBeChecked();
   await expect(tradeoff).toHaveValue("Holds back the wards");
+});
+
+test("a draft opened again before its save is answered shows what was saved, and the next save keeps it", async ({
+  page,
+}) => {
+  const sent = await stub(page, { draft: true });
+  await page.goto("/en-001/proposals");
+  await settle(page);
+  const open = page.getByRole("button", { name: /^Edit the draft Kiosk/ });
+  await open.click();
+  const d = page.getByRole("region", { name: /^Edit Kiosk/ });
+  const title = d.getByLabel("Proposal title");
+  await expect(title).toHaveValue("Kiosk refresh");
+  await title.fill("Kiosks");
+  const save = d.getByRole("button", { name: "Save the draft" });
+  await whileSaving(page, /\/api\/proposals\/d1$/, save, async () => {
+    await d.getByRole("button", { name: "Close" }).click();
+    await open.click();
+    await expect(title).toHaveValue("Kiosk refresh");
+    await d.getByLabel("Summary").fill("Lobby and wards");
+  });
+  await expect(title).toHaveValue("Kiosks");
+  await expect(d.getByLabel("Summary")).toHaveValue("Lobby and wards");
+  await save.click();
+  await expect
+    .poll(() => sent.at(-1)?.body)
+    .toMatchObject({
+      title: "Kiosks",
+      summary: "Lobby and wards",
+    });
 });

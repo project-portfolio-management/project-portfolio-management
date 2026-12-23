@@ -414,6 +414,22 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 - Not verified: how Dependabot raises them, which only a run on GitHub shows. Its documentation does not say that one pull request raises a package in both
   directories. The repository's security updates must be on, which is the owner's setting.
 
+### Fixed — an answer is for the opening of the form that was sent (AU-180, 2026-12-23)
+
+- A form could be closed and opened again on the same record before its save was answered. It then held the old text, which counted as typed, and
+  the next save undid the first. On a new framework, a second one begun before the first was answered replaced the first. Every opening of a form
+  has a number now (`src/lib/openings.ts`). A form opened again shows what was saved, but for what was typed since.
+- The same happened where a record is chosen from a list and its form stays on the page: a pool's roles and skills, a task on the critical path page,
+  a critical chain estimate, a scorecard's KPIs, a milestone's tasks, a change request's links, the trade-off of a proposal and a document's
+  draft. A risk's form and a plan's scoring estimates had it too.
+- Four forms still lost what was typed during a save: adding a goal, a product family's colour and names, a cutover decision's criteria, and a new
+  rate. They keep it now.
+- An approval process and an onboarding checklist cannot be opened while a save is on its way, as their one list cannot hold both.
+- The source test now also sees a box with its own handler, a box of a snippet's parameter, `fill(await save())`, `delete editing[id]` and
+  `Object.assign`. It asks that every form filled from a record says when it is opened.
+- Not done: a form opened again whose own read began before the save was stored and came back after its answer keeps the old text, except on
+  proposals. Thirteen forms have a browser test for this change; the others have the source test only.
+
 ## [0.3.1] - 2026-12-20
 
 ### Changed — release metadata and dependency pins (2026-12-20)

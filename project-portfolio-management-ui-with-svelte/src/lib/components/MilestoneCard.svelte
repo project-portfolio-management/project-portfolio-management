@@ -15,6 +15,7 @@
   import { t, localeHref } from "#lib/i18n.svelte.js";
   import type { MilestoneView, MilestoneMode, PpmClient, Task } from "#lib/api/ppm.js";
   import { rebased } from "#lib/rebase.js";
+  import { Openings } from "#lib/openings.js";
   import {
     STATE_TEXT,
     STATUS_SYMBOL,
@@ -85,6 +86,12 @@
   let tasksCut = $state<number | null>(null);
   let chosen = $state<Record<string, boolean>>({});
   let mode = $state<MilestoneMode>("linked");
+  type Links = { picked: string[]; mode: MilestoneMode };
+  const openings = new Openings<Links>();
+  /** The links a save has stored, until the page gives the milestone as it is read again. */
+  let saved: { on: MilestoneView; links: Links } | null = null;
+  const links = (): Links => ({ picked: Object.entries(chosen).filter(([, on]) => on).map(([pid]) => pid), mode });
+  const shown = (now: Links) => ({ chosen: Object.fromEntries(now.picked.map((pid) => [pid, true])), mode: now.mode });
   // Only the latest of overlapping reads may show (AU-181).
   let openLinksTurn = 0;
   async function openLinks(e: Event) {
@@ -95,8 +102,9 @@
       if (mine !== openLinksTurn) return;
       planTasks = answer.tasks;
       tasksCut = tasksStopAt(answer);
-      chosen = Object.fromEntries(item.links.map((l) => [l.task_pid, true]));
-      mode = item.completion_mode;
+      const now = saved?.on === item ? saved.links : { picked: item.links.map((l) => l.task_pid), mode: item.completion_mode };
+      ({ chosen, mode } = shown(now));
+      openings.open(item.pid, now);
     } catch (err) {
       if (mine !== openLinksTurn) return;
       onerror(errorText(err, "c.MilestoneCard.could_not_load_the_plan"));
@@ -104,8 +112,15 @@
   }
   const saveLinks = (e: SubmitEvent) => {
     e.preventDefault();
-    const picked = Object.entries(chosen).filter(([, on]) => on).map(([pid]) => pid);
-    void run(() => ppm.setMilestoneLinks(item.plan_pid, item.pid, picked, picked.length === 0 ? "manual" : mode));
+    const sent = links();
+    const opening = openings.sent(sent);
+    const on = item;
+    void run(async () => {
+      await ppm.setMilestoneLinks(on.plan_pid, on.pid, sent.picked, sent.picked.length === 0 ? "manual" : sent.mode);
+      saved = { on, links: sent };
+      // Every link is sent, so a list closed and opened again meanwhile must not keep the old ones (AU-180).
+      ({ chosen, mode } = shown(opening.refill(links(), sent, { choices: ["picked"] })));
+    });
   };
 
   let history = $state<NonNullable<MilestoneView["history"]> | null>(null);

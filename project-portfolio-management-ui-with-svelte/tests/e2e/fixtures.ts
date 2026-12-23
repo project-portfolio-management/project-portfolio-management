@@ -192,12 +192,20 @@ export async function holdFirst(page: Page, url: RegExp) {
  * Press `save`, whose write goes to `url`, put `text` in `box` while it is on its way, and let the answer come (AU-180). Call it once
  * the page has read what it needs, as the first request to `url` is the one that waits.
  */
-export async function typeWhileSaving(
+export const typeWhileSaving = (
   page: Page,
   url: RegExp,
   save: Locator,
   box: Locator,
   text: string,
+) => whileSaving(page, url, save, () => box.fill(text));
+
+/** As `typeWhileSaving`, for anything a reader does before the answer: closing the form and opening it again. */
+export async function whileSaving(
+  page: Page,
+  url: RegExp,
+  save: Locator,
+  meanwhile: () => Promise<unknown>,
 ) {
   const held = await holdFirst(page, url);
   const sent = page.waitForRequest(
@@ -205,6 +213,6 @@ export async function typeWhileSaving(
   );
   await save.click();
   await sent;
-  await box.fill(text);
+  await meanwhile();
   await held.release();
 }

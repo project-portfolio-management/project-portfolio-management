@@ -2794,6 +2794,8 @@ export const PAGES_DE: Record<PageKey, string> = {
   "p.common.plan_list_stops":
     "Die Liste der Pläne endet bei {n}; es kann weitere geben.",
   "p.common.list_stops": "Die Liste endet bei {n}. Es kann mehr geben.",
+  "p.common.list_stops_of":
+    "{kind}: Die Liste endet bei {n}. Es kann mehr geben.",
   "p.common.on": "ein",
   "p.common.off": "aus",
   "p.common.pre_gate": "vor dem Gate",
@@ -9567,7 +9569,6 @@ export const PAGES_DE: Record<PageKey, string> = {
   "p.jobs.review_show": "Ihre zurückgehaltenen Zeilen zeigen",
   "p.jobs.review_all": "Alle zurückgehaltenen Zeilen zeigen",
   "p.jobs.review_one_job": "Es werden die Zeilen eines Imports gezeigt.",
-  "p.jobs.review_more": "Nur die ersten 500 werden aufgeführt.",
   "p.plan_export.record_heading": "Der Datensatz des Plans (JSON)",
   "p.plan_export.record_intro":
     "Alles, was über den Plan gespeichert ist, als JSON, für eine Akten- oder Auskunftsanfrage. Wo Ihr Zugriff Personen maskiert, sind Leitung und Eigentümer maskiert, und die Datei sagt es. Jeder solche Export wird im Prüfprotokoll des Plans vermerkt.",

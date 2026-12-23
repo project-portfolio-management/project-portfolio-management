@@ -2673,6 +2673,8 @@ export const PAGES_AR: Record<PageKey, string> = {
     "قد توجد خطط مطابقة أكثر مما يظهر. جرّب كلمات أخرى.",
   "p.common.plan_list_stops": "تتوقف قائمة الخطط عند {n}؛ قد يوجد المزيد.",
   "p.common.list_stops": "تتوقف القائمة عند {n}. قد يكون هناك المزيد.",
+  "p.common.list_stops_of":
+    "{kind}: تتوقف القائمة عند {n}. قد يكون هناك المزيد.",
   "p.common.on": "مفعّل",
   "p.common.off": "معطّل",
   "p.common.pre_gate": "قبل البوابة",
@@ -8863,7 +8865,6 @@ export const PAGES_AR: Record<PageKey, string> = {
   "p.jobs.review_show": "اعرض صفوفها المحجوزة",
   "p.jobs.review_all": "اعرض كل الصفوف المحجوزة",
   "p.jobs.review_one_job": "تُعرض الصفوف التي حجزها استيراد واحد.",
-  "p.jobs.review_more": "لا تُدرج إلا أول 500.",
   "p.plan_export.record_heading": "سجل الخطة (JSON)",
   "p.plan_export.record_intro":
     "كل ما هو محفوظ عن الخطة، بصيغة JSON، لطلب سجلات أو وصول. حيث تُخفي صلاحيتك الأشخاص، يُخفى من يقودها ومن يملكها ويذكر الملف ذلك. كل تصدير من هذا النوع يُكتب في سجل تدقيق الخطة.",

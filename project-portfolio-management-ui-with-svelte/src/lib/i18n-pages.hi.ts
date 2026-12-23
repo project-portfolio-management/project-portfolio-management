@@ -2668,6 +2668,7 @@ export const PAGES_HI: Record<PageKey, string> = {
   "p.common.plan_list_stops":
     "योजनाओं की सूची {n} पर रुक जाती है; और भी हो सकती हैं।",
   "p.common.list_stops": "सूची {n} पर रुक जाती है। और भी हो सकते हैं।",
+  "p.common.list_stops_of": "{kind}: {n} पर रुक जाती है। और भी हो सकते हैं।",
   "p.common.on": "चालू",
   "p.common.off": "बंद",
   "p.common.pre_gate": "गेट-पूर्व",
@@ -8917,7 +8918,6 @@ export const PAGES_HI: Record<PageKey, string> = {
   "p.jobs.review_show": "इसकी रोकी गई पंक्तियाँ दिखाएँ",
   "p.jobs.review_all": "सभी रोकी गई पंक्तियाँ दिखाएँ",
   "p.jobs.review_one_job": "एक आयात द्वारा रोकी गई पंक्तियाँ दिखाई जा रही हैं।",
-  "p.jobs.review_more": "केवल पहली 500 सूचीबद्ध हैं।",
   "p.plan_export.record_heading": "योजना का रिकॉर्ड (JSON)",
   "p.plan_export.record_intro":
     "योजना के बारे में संग्रहीत सब कुछ, JSON के रूप में, रिकॉर्ड या पहुँच अनुरोध के लिए। जहाँ आपकी पहुँच लोगों को छिपाती है, वहाँ कौन इसका नेतृत्व करता है और कौन स्वामी है यह छिपा रहता है और फ़ाइल यह बताती है। ऐसा हर निर्यात योजना के ऑडिट लॉग में लिखा जाता है।",

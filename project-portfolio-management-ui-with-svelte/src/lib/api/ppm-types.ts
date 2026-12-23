@@ -1327,6 +1327,8 @@ export interface PlanIssueList {
   total: number;
   open: number;
   overdue: number;
+  /** The plan has more issues than the service lists. */
+  truncated?: boolean;
   as_of: string;
 }
 

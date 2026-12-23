@@ -13,6 +13,8 @@ export const CUT_AT = {
   approvals: 500,
   /** `GET /api/email-deliveries`: the most that may be asked for. */
   emails: 500,
+  /** Any list that is a plain array, such as a plan's risks and its milestones (the service's paging layer). */
+  plain: 500,
 } as const;
 
 /** The number a list stops at when it is as long as the service's cut, else null. */
@@ -29,4 +31,12 @@ export function tasksStopAt(answer: {
   truncated?: boolean;
 }): number | null {
   return answer.truncated ? answer.tasks.length : null;
+}
+
+/** As {@link tasksStopAt}, for a plan's issues. */
+export function issuesStopAt(answer: {
+  issues: readonly unknown[];
+  truncated?: boolean;
+}): number | null {
+  return answer.truncated ? answer.issues.length : null;
 }

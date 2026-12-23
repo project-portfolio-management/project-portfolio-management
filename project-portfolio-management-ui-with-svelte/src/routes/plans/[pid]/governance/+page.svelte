@@ -13,6 +13,8 @@
   import { rowOf } from "#lib/row-of.js";
   import { errorReason, errorText } from "#lib/error-text.js";
   import DataTable from "#lib/components/DataTable.svelte";
+  import ListStops from "#lib/components/ListStops.svelte";
+  import { CUT_AT, stopsAt } from "#lib/list-stops.js";
   import type { DataGridCellContext, DataGridColumn } from "@lilydesignsystem/svelte-data-grid";
   import RiskInputs from "#lib/components/RiskInputs.svelte";
   import LineRange from "#lib/components/LineRange.svelte";
@@ -308,6 +310,7 @@
 
 <details open>
   <summary><h2>{t("ppm.gov.risks")}</h2></summary>
+    <ListStops at={stopsAt(risks, CUT_AT.plain)} />
     <DataTable label={t("p.plans.pid.governance.risk")} columns={riskColumns} rows={risks} rowId={(r) => String(r.pid)} />
   {#if riskBeingEdited}
     {#key riskBeingEdited.pid}
@@ -462,6 +465,7 @@
 
 <details>
   <summary><h2>{t("ppm.gov.milestones")}</h2></summary>
+    <ListStops at={stopsAt(milestones, CUT_AT.plain)} />
   <ul>
     {#each milestones as milestone (milestone.pid)}
       <li class="small">

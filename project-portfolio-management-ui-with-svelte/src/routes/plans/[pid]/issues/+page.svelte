@@ -11,6 +11,8 @@
   import { errorText } from "#lib/error-text.js";
   import { resource } from "#lib/resource.svelte.js";
   import DataTable from "#lib/components/DataTable.svelte";
+  import ListStops from "#lib/components/ListStops.svelte";
+  import { CUT_AT, issuesStopAt, stopsAt } from "#lib/list-stops.js";
   import type { DataGridCellContext, DataGridColumn } from "@lilydesignsystem/svelte-data-grid";
   import { t, localeHref } from "#lib/i18n.svelte.js";
   import { enumLabel } from "#lib/enum-labels.js";
@@ -278,6 +280,7 @@
   <p class="small muted" aria-live="polite">
     {t("p.plan_issues.counts", { total: list.total, open: list.open, overdue: list.overdue })}
   </p>
+  <ListStops at={issuesStopAt(list)} />
   {#if list.issues.length === 0}
     <p>{t("p.issues.none")}</p>
   {:else}
@@ -364,6 +367,7 @@
         {#each risks as r (r.pid)}<option value={r.pid}>{r.title}</option>{/each}
       </select>
     </label>
+    <ListStops at={stopsAt(risks, CUT_AT.plain)} />
     <div class="row">
       <button class="button" type="submit" disabled={saving || !riskPid}>{t("p.plan_issues.raise_from_risk")}</button>
     </div>

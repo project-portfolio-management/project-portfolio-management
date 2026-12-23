@@ -10,6 +10,7 @@
   import { errorText } from "#lib/error-text.js";
   import { t, tDynamic } from "#lib/i18n.svelte.js";
   import { PpmClient, type StatusCall } from "#lib/api/ppm.js";
+  import type { PlanRecords } from "#lib/plan-records.js";
   import {
     CALL_MARK,
     CLAIMS_MAX,
@@ -28,15 +29,12 @@
   let {
     pid,
     records,
-    tasksCut = null,
     ready,
     onPosted,
   }: {
     pid: string;
     /** The plan's records a claim may cite, by kind (a kind that could not be read is absent). */
-    records: Partial<Record<RecordKind, Array<{ pid: string; title: string }>>>;
-    /** How many of the plan's tasks are among them, when it has more. */
-    tasksCut?: number | null;
+    records: PlanRecords;
     /** Whether the page has loaded what the form needs. */
     ready: boolean;
     onPosted: () => Promise<void>;
@@ -151,7 +149,7 @@
               {/each}
             </select>
           </label>
-          <ListStops at={tasksCut} />
+          {#each RECORD_KINDS as k (k)}<ListStops at={records.stopAt?.[k]} of={groupWord(k)} />{/each}
           <button class="button small" type="button" disabled={!c.pick} onclick={() => addSource(i)}>{t("p.status.add_record", { n: i + 1 })}</button>
         </div>
         {#if recordSources(c).length > 0}

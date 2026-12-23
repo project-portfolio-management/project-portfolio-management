@@ -249,7 +249,6 @@
         </li>
       {/each}
     </ul>
-    {#if held.length >= 500}<p class="small">{t("p.jobs.review_more")}</p>{/if}
   {/if}
 </section>
 

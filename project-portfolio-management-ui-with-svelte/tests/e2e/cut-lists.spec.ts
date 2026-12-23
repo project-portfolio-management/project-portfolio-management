@@ -162,3 +162,32 @@ test("a task chooser says that the plan has more tasks than it offers", async ({
   await expect(page.getByRole("option", { name: "Build" })).toBeAttached();
   await expect(stops(page)).toHaveCount(0);
 });
+
+test("choosing one of a plan's records says which kinds were cut", async ({
+  page,
+}) => {
+  const record = (kind: string) => (i: number) => ({
+    pid: `${kind}${i}`,
+    title: `${kind} ${i}`,
+    name: `${kind} ${i}`,
+  });
+  const reads: Record<string, unknown> = {
+    lessons: [],
+    tasks: { tasks: [record("task")(1)], counts: {}, truncated: false },
+    risks: many(500, record("risk")),
+    milestones: many(499, record("milestone")),
+    issues: { issues: many(3, record("issue")), total: 3, truncated: true },
+  };
+  await stubPlansApi(page);
+  for (const [path, json] of Object.entries(reads))
+    await page.route(`**/api/plans/${PID}/${path}`, (r) => r.fulfill({ json }));
+  await page.goto(`/en-001/plans/${PID}/lessons`);
+  const notes = page
+    .locator("form")
+    .filter({ has: page.locator("textarea") })
+    .getByTestId("list-stops");
+  await expect(notes).toHaveText([
+    "Risks: the list stops at 500. There may be more.",
+    "Issues: the list stops at 3. There may be more.",
+  ]);
+});

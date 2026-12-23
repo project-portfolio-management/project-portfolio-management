@@ -1,9 +1,9 @@
 // The plan's records a meeting's agenda or outcome, or a lesson, may point at (NC-1 slice 12 part e): its tasks,
 // risks, milestones and issues, each best effort (a kind that cannot be read is simply not offered), and the words
-// for a link. Shared by `/plans/[pid]/meetings` and `/plans/[pid]/lessons`.
+// for a link. Shared by `/plans/[pid]/meetings`, `/lessons` and `/status`.
 
 import type { PpmClient } from "./api/ppm.js";
-import { tasksStopAt } from "./list-stops.js";
+import { CUT_AT, issuesStopAt, stopsAt, tasksStopAt } from "./list-stops.js";
 import { tDynamic } from "./i18n.svelte.js";
 import { isLinkKind, type LinkKind } from "./meeting-view.js";
 
@@ -11,8 +11,8 @@ import { isLinkKind, type LinkKind } from "./meeting-view.js";
 export type PlanRecords = Partial<
   Record<LinkKind, Array<{ pid: string; title: string }>>
 > & {
-  /** How many tasks are offered, when the plan has more than the service lists. */
-  tasksStopAt?: number | null;
+  /** By kind, how many records are offered, when the plan may have more than the service lists. */
+  stopAt?: Partial<Record<LinkKind, number | null>>;
 };
 
 /** Read the plan's tasks, risks, milestones and issues; a kind whose read fails is left out. */
@@ -20,31 +20,36 @@ export async function loadPlanRecords(
   ppm: PpmClient,
   pid: string,
 ): Promise<PlanRecords> {
-  const out: PlanRecords = {};
+  const stopAt: Partial<Record<LinkKind, number | null>> = {};
+  const out: PlanRecords = { stopAt };
   await Promise.all([
     ppm
       .listTasks(pid)
       .then((r) => {
         out.task = r.tasks.map((x) => ({ pid: x.pid, title: x.title }));
-        out.tasksStopAt = tasksStopAt(r);
+        stopAt.task = tasksStopAt(r);
       })
       .catch(() => {}),
     ppm
       .listRisks(pid)
-      .then((r) => (out.risk = r.map((x) => ({ pid: x.pid, title: x.title }))))
+      .then((r) => {
+        out.risk = r.map((x) => ({ pid: x.pid, title: x.title }));
+        stopAt.risk = stopsAt(r, CUT_AT.plain);
+      })
       .catch(() => {}),
     ppm
       .milestones(pid)
-      .then(
-        (r) => (out.milestone = r.map((x) => ({ pid: x.pid, title: x.name }))),
-      )
+      .then((r) => {
+        out.milestone = r.map((x) => ({ pid: x.pid, title: x.name }));
+        stopAt.milestone = stopsAt(r, CUT_AT.plain);
+      })
       .catch(() => {}),
     ppm
       .planIssues(pid)
-      .then(
-        (r) =>
-          (out.issue = r.issues.map((x) => ({ pid: x.pid, title: x.title }))),
-      )
+      .then((r) => {
+        out.issue = r.issues.map((x) => ({ pid: x.pid, title: x.title }));
+        stopAt.issue = issuesStopAt(r);
+      })
       .catch(() => {}),
   ]);
   return out;

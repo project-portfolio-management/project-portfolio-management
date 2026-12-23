@@ -2810,6 +2810,8 @@ export const PAGES_RU: Record<PageKey, string> &
   "p.common.plan_list_stops":
     "Список планов обрывается на {n}; возможно, есть ещё.",
   "p.common.list_stops": "Список заканчивается на {n}. Возможно, есть ещё.",
+  "p.common.list_stops_of":
+    "{kind}: список заканчивается на {n}. Возможно, есть ещё.",
   "p.common.on": "вкл.",
   "p.common.off": "выкл.",
   "p.common.pre_gate": "до шлюза",
@@ -9573,7 +9575,6 @@ export const PAGES_RU: Record<PageKey, string> &
   "p.jobs.review_show": "Показать её строки на проверке",
   "p.jobs.review_all": "Показать все строки на проверке",
   "p.jobs.review_one_job": "Показаны строки, отложенные одним импортом.",
-  "p.jobs.review_more": "Показаны только первые 500.",
   "p.plan_export.record_heading": "Запись о плане (JSON)",
   "p.plan_export.record_intro":
     "Всё, что хранится о плане, в формате JSON, для запроса записей или доступа. Если ваш доступ скрывает людей, руководитель и владелец скрыты, и файл это указывает. Каждый такой экспорт записывается в журнал аудита плана.",

@@ -16,6 +16,8 @@
   import { onMount, tick } from "svelte";
   import { page } from "$app/state";
   import { askConfirm } from "#lib/confirm.svelte.js";
+  import ListStops from "#lib/components/ListStops.svelte";
+  import { CUT_AT, stopsAt } from "#lib/list-stops.js";
   import {
     PpmClient,
     type Escalation,
@@ -324,6 +326,7 @@
           {#each risks ?? [] as r (r.pid)}<option value={r.pid}>{riskOption(r)}</option>{/each}
         </select>
       </label>
+      <ListStops at={stopsAt(risks, CUT_AT.plain)} />
       <p id="risk-kept" class="small muted">{t("p.escalations.risk_kept")}</p>
       {#if risksError}
         <p class="small" role="alert">{risksError}</p>

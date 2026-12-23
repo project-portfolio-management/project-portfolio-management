@@ -2777,6 +2777,7 @@ export const PAGES_PT: Record<PageKey, string> = {
     "Pode haver mais planos correspondentes do que os mostrados. Tente outras palavras.",
   "p.common.plan_list_stops": "A lista de planos para em {n}; pode haver mais.",
   "p.common.list_stops": "A lista para em {n}. Pode haver mais.",
+  "p.common.list_stops_of": "{kind}: a lista para em {n}. Pode haver mais.",
   "p.common.on": "ativado",
   "p.common.off": "desativado",
   "p.common.pre_gate": "pré-portão",
@@ -9467,7 +9468,6 @@ export const PAGES_PT: Record<PageKey, string> = {
   "p.jobs.review_show": "Mostrar as suas linhas retidas",
   "p.jobs.review_all": "Mostrar todas as linhas retidas",
   "p.jobs.review_one_job": "A mostrar as linhas retidas por uma importação.",
-  "p.jobs.review_more": "Só são listadas as primeiras 500.",
   "p.plan_export.record_heading": "O registo do plano (JSON)",
   "p.plan_export.record_intro":
     "Tudo o que está guardado sobre o plano, em JSON, para um pedido de registos ou de acesso. Onde o seu acesso mascara pessoas, quem o lidera e quem é o dono ficam mascarados e o ficheiro di-lo. Cada exportação destas fica no registo de auditoria do plano.",

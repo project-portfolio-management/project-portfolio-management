@@ -2765,6 +2765,7 @@ export const PAGES_VI: Record<PageKey, string> = {
     "Có thể còn nhiều kế hoạch khớp hơn số đang hiển thị. Hãy thử từ khác.",
   "p.common.plan_list_stops": "Danh sách kế hoạch dừng ở {n}; có thể còn nữa.",
   "p.common.list_stops": "Danh sách dừng ở {n}. Có thể còn nữa.",
+  "p.common.list_stops_of": "{kind}: danh sách dừng ở {n}. Có thể còn nữa.",
   "p.common.on": "bật",
   "p.common.off": "tắt",
   "p.common.pre_gate": "trước cổng",
@@ -9291,7 +9292,6 @@ export const PAGES_VI: Record<PageKey, string> = {
   "p.jobs.review_show": "Hiện các dòng được giữ lại của nó",
   "p.jobs.review_all": "Hiện mọi dòng được giữ lại",
   "p.jobs.review_one_job": "Đang hiện các dòng được giữ lại bởi một lần nhập.",
-  "p.jobs.review_more": "Chỉ liệt kê 500 dòng đầu tiên.",
   "p.plan_export.record_heading": "Hồ sơ của kế hoạch (JSON)",
   "p.plan_export.record_intro":
     "Mọi thứ được lưu về kế hoạch, dưới dạng JSON, cho yêu cầu hồ sơ hoặc yêu cầu truy cập. Khi quyền truy cập của bạn che người, người dẫn dắt và chủ sở hữu bị che và tệp có ghi rõ. Mỗi lần xuất như vậy được ghi vào nhật ký kiểm tra của kế hoạch.",

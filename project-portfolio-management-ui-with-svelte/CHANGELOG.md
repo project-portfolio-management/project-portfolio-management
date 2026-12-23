@@ -251,6 +251,16 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 - The Welsh and Hindi names of the box for an identifier's scheme used the word for a plan. They say "system" now.
 - The new and changed texts are machine-written in the other languages, not reviewed.
 
+### Fixed — a cut list of risks, milestones or issues says so too (AU-183, follow-up, 2026-12-23)
+
+- The choosers of a plan's records (meetings, lessons, status updates) said when the tasks were cut, not when the risks, milestones or issues were. Each kind that was cut has its own line
+  now: "Risks: the list stops at 500. There may be more."
+- The same note stands with the risks and milestones on the governance page, the issues and the choice of a risk on the issues page, the issues and risks of a change request, and the choice of
+  a risk for an escalation. A test refuses a component that shows these records without it.
+- The jobs page said twice that its held rows stop at 500; it says it once.
+- Not done: the rest of a cut list still cannot be read in these places, and other plain lists in the interface have not been gone through. The new text is machine-written in the other
+  languages, not reviewed. Not run against the real service.
+
 ## [0.3.1] - 2026-12-20
 
 ### Changed — release metadata and dependency pins (2026-12-20)

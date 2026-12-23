@@ -9,7 +9,7 @@
   in `src/lib/status-view.ts`.
 -->
 <script lang="ts">
-  import { tasksStopAt } from "#lib/list-stops.js";
+  import { loadPlanRecords, type PlanRecords } from "#lib/plan-records.js";
   import { onMount } from "svelte";
   import { page } from "$app/state";
   import { isAbsent } from "#lib/absent.js";
@@ -28,7 +28,6 @@
     sourceView,
     standingOf,
     statusRefusalKey,
-    type RecordKind,
   } from "#lib/status-view.js";
 
   const ppm = PpmClient.withFetch();
@@ -39,7 +38,7 @@
   let cadenceLoaded = $state(false);
   let updates = $state<StatusUpdate[] | null>(null);
   let metrics = $state<StatusMetrics | null>(null);
-  let records = $state<Partial<Record<RecordKind, Array<{ pid: string; title: string }>>>>({});
+  let records = $state<PlanRecords>({});
   let loadError = $state<string | null>(null);
 
   let cadenceValue = $state<string | number>("");
@@ -75,20 +74,9 @@
     if (mine !== loadUpdatesTurn) return;
     updates = answer;
   }
-  let tasksCut = $state<number | null>(null);
   /** The plan's records a claim may cite; a kind that cannot be read is simply not offered. */
   async function loadRecords() {
-    const out: Partial<Record<RecordKind, Array<{ pid: string; title: string }>>> = {};
-    await Promise.all([
-      ppm.listTasks(pid).then((r) => {
-        out.task = r.tasks.map((x) => ({ pid: x.pid, title: x.title }));
-        tasksCut = tasksStopAt(r);
-      }).catch(() => {}),
-      ppm.listRisks(pid).then((r) => (out.risk = r.map((x) => ({ pid: x.pid, title: x.title })))).catch(() => {}),
-      ppm.milestones(pid).then((r) => (out.milestone = r.map((x) => ({ pid: x.pid, title: x.name })))).catch(() => {}),
-      ppm.planIssues(pid).then((r) => (out.issue = r.issues.map((x) => ({ pid: x.pid, title: x.title })))).catch(() => {}),
-    ]);
-    records = out;
+    records = await loadPlanRecords(ppm, pid);
   }
 
   onMount(async () => {
@@ -240,7 +228,7 @@
   </form>
 </section>
 
-<StatusUpdateForm {pid} {records} {tasksCut} ready={status !== null} onPosted={reload} />
+<StatusUpdateForm {pid} {records} ready={status !== null} onPosted={reload} />
 
 <section aria-labelledby="status-history-h">
   <h2 id="status-history-h">{t("p.status.history_heading")}</h2>

@@ -38,5 +38,5 @@
     {/each}
   </select>
 </label>
-<ListStops at={records.tasksStopAt} />
+{#each LINK_KINDS as k (k)}<ListStops at={records.stopAt?.[k]} of={tDynamic(`p.status.group_${k}`)} />{/each}
 {#if !loaded}<span class="small muted">{t("p.meetings.records_loading")}</span>{/if}

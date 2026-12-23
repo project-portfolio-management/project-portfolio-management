@@ -2704,6 +2704,7 @@ export const PAGES_EN = {
   "p.common.plan_list_stops":
     "The list of plans stops at {n}; there may be more.",
   "p.common.list_stops": "The list stops at {n}. There may be more.",
+  "p.common.list_stops_of": "{kind}: the list stops at {n}. There may be more.",
   "p.common.on": "on",
   "p.common.off": "off",
   "p.common.pre_gate": "pre-gate",
@@ -9154,7 +9155,6 @@ export const PAGES_EN = {
   "p.jobs.review_show": "Show its held rows",
   "p.jobs.review_all": "Show every held row",
   "p.jobs.review_one_job": "Showing the rows held by one import.",
-  "p.jobs.review_more": "Only the first 500 are listed.",
   "p.plan_export.record_heading": "The plan's record (JSON)",
   "p.plan_export.record_intro":
     "Everything stored about the plan, as JSON, for a records or access request. Where your access masks people, who leads and owns it is masked and the file says so. Every such export is written to the plan's audit trail.",

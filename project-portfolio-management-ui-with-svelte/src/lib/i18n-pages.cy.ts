@@ -2768,6 +2768,8 @@ export const PAGES_CY: Record<PageKey, string> = {
   "p.common.plan_list_stops":
     "Mae’r rhestr gynlluniau’n stopio ar {n}; efallai bod mwy.",
   "p.common.list_stops": "Mae'r rhestr yn stopio ar {n}. Efallai fod rhagor.",
+  "p.common.list_stops_of":
+    "{kind}: mae'r rhestr yn stopio ar {n}. Efallai fod rhagor.",
   "p.common.on": "ymlaen",
   "p.common.off": "i ffwrdd",
   "p.common.pre_gate": "cyn y porth",
@@ -9378,7 +9380,6 @@ export const PAGES_CY: Record<PageKey, string> = {
   "p.jobs.review_show": "Dangos ei rhesi a ddaliwyd",
   "p.jobs.review_all": "Dangos pob rhes a ddaliwyd",
   "p.jobs.review_one_job": "Yn dangos y rhesi a ddaliwyd gan un mewnforyn.",
-  "p.jobs.review_more": "Dim ond y 500 cyntaf a restrir.",
   "p.plan_export.record_heading": "Cofnod y cynllun (JSON)",
   "p.plan_export.record_intro":
     "Popeth sy'n cael ei storio am y cynllun, fel JSON, ar gyfer cais am gofnodion neu fynediad. Lle mae eich mynediad yn cuddio pobl, mae pwy sy'n ei arwain a'i berchen wedi'u cuddio ac mae'r ffeil yn dweud hynny. Mae pob allforyn o'r fath yn cael ei ysgrifennu i lwybr archwilio'r cynllun.",

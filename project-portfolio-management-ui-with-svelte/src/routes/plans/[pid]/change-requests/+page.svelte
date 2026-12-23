@@ -14,6 +14,8 @@
   import { errorText } from "#lib/error-text.js";
   import { resource } from "#lib/resource.svelte.js";
   import DataTable from "#lib/components/DataTable.svelte";
+  import ListStops from "#lib/components/ListStops.svelte";
+  import { CUT_AT, issuesStopAt, stopsAt } from "#lib/list-stops.js";
   import type { DataGridCellContext, DataGridColumn } from "@lilydesignsystem/svelte-data-grid";
   import { t, tn, localeHref, type StringKey } from "#lib/i18n.svelte.js";
   import { enumLabel } from "#lib/enum-labels.js";
@@ -128,6 +130,7 @@
 
   // Only the latest of overlapping reads may show (AU-181).
   let loadLinkablesTurn = 0;
+  let issuesCut = $state<number | null>(null);
   /** The plan's issues and risks, for the links. A failure leaves the links' form disabled. */
   async function loadLinkables() {
     const mine = ++loadLinkablesTurn;
@@ -135,6 +138,7 @@
       const [issues, risks] = await Promise.all([ppm.planIssues(pid), ppm.listRisks(pid)]);
       if (mine !== loadLinkablesTurn) return;
       planIssueRows = issues.issues;
+      issuesCut = issuesStopAt(issues);
       planRisks = risks;
       linkablesLoaded = true;
     } catch {
@@ -458,6 +462,7 @@
               {elsewhere ? t("p.plan_change_requests.issue_elsewhere", { title: i.title }) : i.title}
             </label>
           {/each}
+          <ListStops at={issuesCut} />
           {#if linkablesLoaded && planIssueRows.length === 0}<p class="small muted">{t("p.plan_change_requests.links_no_issues")}</p>{/if}
         </fieldset>
         <fieldset>
@@ -468,6 +473,7 @@
               {r.title}
             </label>
           {/each}
+          <ListStops at={stopsAt(planRisks, CUT_AT.plain)} />
           {#if linkablesLoaded && planRisks.length === 0}<p class="small muted">{t("p.plan_change_requests.links_no_risks")}</p>{/if}
         </fieldset>
         <div class="row">

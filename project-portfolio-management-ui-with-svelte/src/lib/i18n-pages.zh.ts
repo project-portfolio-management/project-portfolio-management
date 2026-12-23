@@ -2587,6 +2587,7 @@ export const PAGES_ZH: Record<PageKey, string> = {
   "p.common.plan_search_more": "匹配的计划可能多于所显示的。请尝试其他词语。",
   "p.common.plan_list_stops": "计划列表在 {n} 处截止；可能还有更多。",
   "p.common.list_stops": "列表止于 {n} 项，可能还有更多。",
+  "p.common.list_stops_of": "{kind}：止于 {n} 项，可能还有更多。",
   "p.common.on": "开",
   "p.common.off": "关",
   "p.common.pre_gate": "关口前",
@@ -8494,7 +8495,6 @@ export const PAGES_ZH: Record<PageKey, string> = {
   "p.jobs.review_show": "显示其待审核的行",
   "p.jobs.review_all": "显示所有待审核的行",
   "p.jobs.review_one_job": "正在显示一次导入保留的行。",
-  "p.jobs.review_more": "仅列出前 500 行。",
   "p.plan_export.record_heading": "计划记录（JSON）",
   "p.plan_export.record_intro":
     "以 JSON 提供计划的全部存储内容，用于记录或查阅请求。若你的权限会遮盖人员，负责人和所有者会被遮盖，文件中会注明。每次此类导出都会写入计划的审计记录。",

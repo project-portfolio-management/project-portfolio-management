@@ -3957,10 +3957,12 @@ mark. **Not built:** these sentences in the reader's language.
 
 ## A list that was cut says so (AU-183)
 
-The service answers at most 200 ideas and bulk jobs, 500 held rows, approvals and email deliveries (the page asks for that many), and says itself
-when a plan has more tasks than it lists. Under such a list, and under every chooser of a plan's tasks, `ListStops.svelte` says "The list
+The service answers at most 200 ideas and bulk jobs, 500 held rows, approvals and email deliveries (the page asks for that many), 500 of any list that is a
+plain array, such as a plan's risks and milestones, and says itself when a plan has more tasks or issues than it lists. Under such a list, and under every
+chooser of a plan's tasks, risks, milestones or issues, `ListStops.svelte` says "The list
 stops at 200. There may be more." The numbers are in `src/lib/list-stops.ts`; `tests/unit/list-stops.test.ts` compares them with the service's
-source, and refuses a component that offers a plan's tasks without the note. A list exactly as long as the cut gets the note too, as the service does not say which it is.
+source, and refuses a component that offers these records without the note. A chooser of several kinds (meetings, lessons, status updates) has a note for each kind that
+was cut, with the kind's name. A list exactly as long as the cut gets the note too, as the service does not say which it is.
 
 - **Costs:** with the plan's tasks tool off, the page reads the planned and recorded costs as before and says that no expense can be put on a task. Only a `404` that is
   not `module_disabled` means that costs are not for this reader.

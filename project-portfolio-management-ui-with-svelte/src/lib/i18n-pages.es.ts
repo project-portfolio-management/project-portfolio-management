@@ -2787,6 +2787,8 @@ export const PAGES_ES: Record<PageKey, string> = {
   "p.common.plan_list_stops":
     "La lista de planes se detiene en {n}; puede haber más.",
   "p.common.list_stops": "La lista se detiene en {n}. Puede haber más.",
+  "p.common.list_stops_of":
+    "{kind}: la lista se detiene en {n}. Puede haber más.",
   "p.common.on": "activado",
   "p.common.off": "desactivado",
   "p.common.pre_gate": "antes de la fase",
@@ -9474,7 +9476,6 @@ export const PAGES_ES: Record<PageKey, string> = {
   "p.jobs.review_all": "Mostrar todas las filas retenidas",
   "p.jobs.review_one_job":
     "Se muestran las filas retenidas por una importación.",
-  "p.jobs.review_more": "Solo se muestran las 500 primeras.",
   "p.plan_export.record_heading": "El registro del plan (JSON)",
   "p.plan_export.record_intro":
     "Todo lo guardado sobre el plan, en JSON, para una solicitud de registros o de acceso. Donde su acceso enmascara a las personas, quién lo dirige y quién es su propietario quedan enmascarados y el archivo lo indica. Cada exportación así queda en el registro de auditoría del plan.",

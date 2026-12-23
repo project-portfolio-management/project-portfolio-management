@@ -2234,43 +2234,37 @@ mod tests {
     /// A finish link that leaves too few days after the calendar's first one: the work starts on the first day, whole.
     #[test]
     fn work_that_a_finish_link_would_start_before_the_calendar_starts_on_its_first_day() {
-        let day = |n: u32| d(1970, 1, n);
-        let early = |plan_off: &[Date], own: bool, days: i64, until: Node| {
-            let plan = WorkCalendar::new(
-                [true, true, true, true, true, false, false],
-                plan_off.iter().copied(),
-            )
-            .unwrap();
-            let nodes = [
-                until,
-                Node {
-                    own_calendar: own.then_some(0),
-                    ..node(2, days)
-                },
-            ];
+        // Three days that may end with a milestone on the first day, which has a deadline there.
+        let nodes = |own_calendar: Option<usize>| {
+            let milestone = Node {
+                deadline: Some(EPOCH),
+                ..anchored(1, 0, EPOCH)
+            };
+            let work = Node {
+                own_calendar,
+                ..node(2, 3)
+            };
+            [milestone, work]
+        };
+        // The person works Monday to Wednesday, so the same three days either way.
+        for own_calendar in [None, Some(0)] {
             let r = analyze_with(
-                &nodes,
+                &nodes(own_calendar),
                 &[edge(1, 1, 2, Kind::Ff, 0)],
-                &plan,
-                &[WorkCalendar::mon_fri()],
+                &WorkCalendar::mon_fri(),
+                &mon_to_wed(),
                 Options::default(),
             )
             .unwrap();
-            (get(&r, 2).early_start, get(&r, 2).early_finish)
-        };
-        // Three days that may end with a milestone on the first day.
-        assert_eq!(early(&[], false, 3, anchored(1, 0, EPOCH)), (EPOCH, day(7)));
-        // The plan's first Monday is off, the assignee's is not. Their two days may end on Tuesday with the task that does:
-        // they work that Monday, which the plan's calendar shows as its next day.
-        assert_eq!(
-            early(&[EPOCH], true, 2, anchored(1, 1, day(6))),
-            (day(6), day(6))
-        );
-        // Nothing bounds them but the start of the plan's calendar: two of its days.
-        assert_eq!(
-            early(&[EPOCH], true, 2, anchored(1, 0, day(6))),
-            (day(6), day(7))
-        );
+            let work = get(&r, 2);
+            assert_eq!(
+                (work.early_start, work.early_finish),
+                (EPOCH, d(1970, 1, 7))
+            );
+            // The calendar's start holds the work there, not the link: two chains, not one.
+            assert!(r.nodes.iter().all(|n| n.critical));
+            assert_eq!(r.chains, vec![vec![id(1)], vec![id(2)]]);
+        }
     }
 
     /// A link between two critical tasks that does not put the second where it is is no part of a critical chain.

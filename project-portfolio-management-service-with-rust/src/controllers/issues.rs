@@ -868,8 +868,8 @@ const REGISTER_MAX: u64 = 500;
 
 /// `GET /api/issues` — the register across every plan the caller can read,
 /// most serious first, then oldest. Plans the caller cannot read are left out
-/// without a trace; the summary counts what the caller can see, whatever the
-/// filters.
+/// without a trace; the summary counts what the caller can see of the plan and
+/// owner asked for, whatever the other filters.
 #[debug_handler]
 async fn register(
     State(ctx): State<AppContext>,
@@ -970,7 +970,7 @@ async fn register(
         "summary": { "by_severity": by_severity, "by_status": by_status, "overdue": overdue,
                      "oldest_open": oldest_open, "status_words": status_words },
         "as_of": now,
-        "note": "Most serious first, then oldest. Age is in calendar days since raised, until resolved. The summary counts every issue visible to the caller, whatever the filters; plans the caller cannot read are left out.",
+        "note": "Most serious first, then oldest. Age is in calendar days since raised, until resolved. The summary counts every issue visible to the caller, of the plan and owner asked for, whatever the other filters; plans the caller cannot read are left out.",
     }))
 }
 

@@ -760,7 +760,10 @@ fn commitment_json(c: &commitments::Model) -> serde_json::Value {
     })
 }
 
-/// `GET /api/capacity-commitments` — those on programmes you can read, at most 1000.
+/// The most commitments one answer lists.
+const COMMITMENTS_LISTED: usize = 1000;
+
+/// `GET /api/capacity-commitments` — those on programmes you can read, oldest month first; past 1000 the latest months are kept.
 #[debug_handler]
 async fn list_commitments(
     State(ctx): State<AppContext>,
@@ -776,18 +779,22 @@ async fn list_commitments(
     let hidden = super::plan_access::HiddenScope::of(&ctx, &caller)
         .await?
         .plan_pids();
-    let rows: Vec<commitments::Model> = sqlx::query_as(
+    // The latest months are the ones kept, and one more is read, to know whether any were left out (AU-172).
+    let mut rows: Vec<commitments::Model> = sqlx::query_as(
         "SELECT c.* FROM capacity_commitments c
          JOIN plans p ON p.pid = c.plan_pid AND p.deleted_at IS NULL
          WHERE c.plan_pid <> ALL($2::uuid[]) AND (NOT $3 OR c.organization_pid = ANY($4::uuid[]))
-         ORDER BY c.month LIMIT $1",
+         ORDER BY c.month DESC, c.id DESC LIMIT $1",
     )
-    .bind(1000_i64)
+    .bind(i64::try_from(COMMITMENTS_LISTED + 1).unwrap_or(i64::MAX))
     .bind(hidden)
     .bind(belongs)
     .bind(mine)
     .fetch_all(crate::db::pool(&ctx))
     .await?;
+    let truncated = rows.len() > COMMITMENTS_LISTED;
+    rows.truncate(COMMITMENTS_LISTED);
+    rows.reverse();
     let plans_of: Vec<Uuid> = rows
         .iter()
         .map(|r| r.plan_pid)
@@ -824,6 +831,7 @@ async fn list_commitments(
                 }
                 j
             }).collect::<Vec<_>>(),
+        "truncated": truncated,
     }))
 }
 

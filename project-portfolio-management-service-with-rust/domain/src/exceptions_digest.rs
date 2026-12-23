@@ -60,6 +60,8 @@ pub struct Digest {
     pub items: Vec<Item>,
     /// More items exist than are listed.
     pub truncated: bool,
+    /// More plans have a tolerance than were measured, so a red one may be missing.
+    pub plans_not_measured: bool,
 }
 
 /// Order, count and cap `items`: worst severity first, then kind, plan name and summary, so the order never
@@ -90,6 +92,7 @@ pub fn build(mut items: Vec<Item>, as_of: Date) -> Digest {
         counts,
         items,
         truncated,
+        plans_not_measured: false,
     }
 }
 
@@ -97,8 +100,16 @@ pub fn build(mut items: Vec<Item>, as_of: Date) -> Digest {
 #[must_use]
 pub fn message(d: &Digest) -> String {
     let c = d.counts;
+    let unread = if d.plans_not_measured {
+        "\nMore plans have a tolerance than were measured, so one over its limit may be missing here."
+    } else {
+        ""
+    };
     if c.tolerance + c.threshold + c.escalation == 0 {
-        return format!("Portfolio exceptions for the week to {}: none.", d.as_of);
+        return format!(
+            "Portfolio exceptions for the week to {}: none.{unread}",
+            d.as_of
+        );
     }
     let mut out = format!(
         "Portfolio exceptions for the week to {}: {} tolerance, {} threshold, {} escalation.",
@@ -110,6 +121,7 @@ pub fn message(d: &Digest) -> String {
     if d.truncated {
         out.push_str("\n- and more; open the portfolio exceptions view for the rest.");
     }
+    out.push_str(unread);
     out
 }
 
@@ -161,6 +173,17 @@ mod tests {
             "{text}"
         );
         assert!(text.contains("- A: Tolerance on A"), "{text}");
+    }
+
+    /// AU-172: a digest that did not measure every plan says so, also when it found nothing.
+    #[test]
+    fn a_digest_that_left_plans_out_says_so() {
+        for items in [vec![], vec![item(Kind::Tolerance, "A", 0)]] {
+            let mut d = build(items, day());
+            assert!(!message(&d).contains("may be missing"));
+            d.plans_not_measured = true;
+            assert!(message(&d).contains("may be missing"), "{}", message(&d));
+        }
     }
 
     #[test]

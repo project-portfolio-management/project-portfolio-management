@@ -68,7 +68,7 @@ async fn classes_for(
 
 /// Plan reads are capped so an unbounded board cannot become an
 /// unbounded query (spec §11).
-const MAX_TASKS: u64 = 1000;
+const MAX_TASKS: i64 = 1000;
 
 /// Per-task transition cap, for the same reason.
 const MAX_TRANSITIONS: u64 = 5000;
@@ -105,44 +105,77 @@ fn task_ref(task: &tasks::Model) -> serde_json::Value {
     })
 }
 
+/// A plan's tasks as read, and how many there are.
+pub(crate) struct Board {
+    /// The tasks read, oldest first; at most [`MAX_TASKS`].
+    pub(crate) tasks: Vec<tasks::Model>,
+    /// Every transition of those tasks, oldest first.
+    pub(crate) transitions: Vec<task_transitions::Model>,
+    /// The plan's live tasks, read or not.
+    live: i64,
+}
+
+impl Board {
+    /// Whether the plan has more tasks than were read.
+    pub(crate) fn truncated(&self) -> bool {
+        i64::try_from(self.tasks.len()).is_ok_and(|read| read < self.live)
+    }
+
+    /// What every answer made from this board says of it (AU-172).
+    fn said(&self) -> serde_json::Value {
+        serde_json::json!({
+            "tasks": self.live,
+            "tasks_read": self.tasks.len(),
+            "truncated": self.truncated(),
+        })
+    }
+}
+
+/// One task with the count of all the tasks its query matched.
+#[derive(sqlx::FromRow)]
+struct CountedTask {
+    #[sqlx(flatten)]
+    task: tasks::Model,
+    live: i64,
+}
+
 /// Load one plan's live tasks (capped) plus every transition belonging
-/// to them, in two bounded queries — no N+1 (spec §13).
+/// to them, in two bounded queries — no N+1 (spec §13). Past the cap the unfinished tasks are read first and then the
+/// last finished, which the figures of today rest on; the ones left out finished longest ago (AU-172).
 pub(crate) async fn load_board(
     ctx: &AppContext,
     plan_pid: Uuid,
     sprint: Option<Uuid>,
-) -> Result<(Vec<tasks::Model>, Vec<task_transitions::Model>)> {
-    let cap = i64::try_from(MAX_TASKS).unwrap_or(i64::MAX);
-    let tasks_rows: Vec<tasks::Model> = match sprint {
-        Some(sprint) => {
-            sqlx::query_as(
-                "SELECT * FROM tasks WHERE plan_pid = $1 AND deleted_at IS NULL AND sprint_pid = $2
-                 ORDER BY id LIMIT $3",
-            )
-            .bind(plan_pid)
-            .bind(sprint)
-            .bind(cap)
-            .fetch_all(crate::db::pool(ctx))
-            .await?
-        }
-        None => sqlx::query_as(
-            "SELECT * FROM tasks WHERE plan_pid = $1 AND deleted_at IS NULL ORDER BY id LIMIT $2",
-        )
-        .bind(plan_pid)
-        .bind(cap)
-        .fetch_all(crate::db::pool(ctx))
-        .await?,
-    };
-    if tasks_rows.is_empty() {
-        return Ok((tasks_rows, Vec::new()));
-    }
-    let pids: Vec<Uuid> = tasks_rows.iter().map(|t| t.pid).collect();
-    let transitions: Vec<task_transitions::Model> =
+) -> Result<Board> {
+    // The window counts every match, before the limit.
+    let counted: Vec<CountedTask> = sqlx::query_as(
+        "SELECT t.*, count(*) OVER () AS live FROM tasks t
+         WHERE t.plan_pid = $1 AND t.deleted_at IS NULL AND ($2::uuid IS NULL OR t.sprint_pid = $2)
+         ORDER BY t.done_at DESC NULLS FIRST, t.id
+         LIMIT $3",
+    )
+    .bind(plan_pid)
+    .bind(sprint)
+    .bind(MAX_TASKS)
+    .fetch_all(crate::db::pool(ctx))
+    .await?;
+    let live = counted.first().map_or(0, |c| c.live);
+    let mut tasks: Vec<tasks::Model> = counted.into_iter().map(|c| c.task).collect();
+    tasks.sort_by_key(|t| t.id);
+    let transitions: Vec<task_transitions::Model> = if tasks.is_empty() {
+        Vec::new()
+    } else {
+        let pids: Vec<Uuid> = tasks.iter().map(|t| t.pid).collect();
         sqlx::query_as(r#"SELECT * FROM task_transitions WHERE task_pid = ANY($1) ORDER BY "at""#)
             .bind(&pids)
             .fetch_all(crate::db::pool(ctx))
-            .await?;
-    Ok((tasks_rows, transitions))
+            .await?
+    };
+    Ok(Board {
+        tasks,
+        transitions,
+        live,
+    })
 }
 
 /// Analyse every task of a board, pairing each with its analysis.
@@ -307,9 +340,14 @@ async fn plan_time_analysis(
         return Err(refuse("target_days must be a positive number"));
     }
     let item = super::governance::find_item(&ctx, &pid).await?;
-    let (rows, transitions) = load_board(&ctx, item.pid, sprint).await?;
+    let board = load_board(&ctx, item.pid, sprint).await?;
     let classes = classes_for(&ctx, item.pid).await;
-    let paired = analyze_board(&rows, &transitions, &classes, now.timestamp_millis())?;
+    let paired = analyze_board(
+        &board.tasks,
+        &board.transitions,
+        &classes,
+        now.timestamp_millis(),
+    )?;
     let analyses: Vec<tba::TaskAnalysis> = paired.iter().map(|(_, a)| a.clone()).collect();
     let summary = tba::plan(&analyses);
 
@@ -323,6 +361,7 @@ async fn plan_time_analysis(
     format::json(serde_json::json!({
         "as_of": now,
         "plan": plan_ref(&item),
+        "board": board.said(),
         "note": "cycle-time percentiles are nearest-rank, so every one is an \
                  observed item. The lead-time distribution is always reported \
                  beside it, so the flattering number cannot travel alone. \
@@ -346,15 +385,21 @@ async fn plan_constraints(
     let now = crate::datetime::Timestamp::now();
     let sprint = query.sprint()?;
     let item = super::governance::find_item(&ctx, &pid).await?;
-    let (rows, transitions) = load_board(&ctx, item.pid, sprint).await?;
+    let board = load_board(&ctx, item.pid, sprint).await?;
     let classes = classes_for(&ctx, item.pid).await;
-    let paired = analyze_board(&rows, &transitions, &classes, now.timestamp_millis())?;
+    let paired = analyze_board(
+        &board.tasks,
+        &board.transitions,
+        &classes,
+        now.timestamp_millis(),
+    )?;
     let analyses: Vec<tba::TaskAnalysis> = paired.iter().map(|(_, a)| a.clone()).collect();
     let summary = tba::plan(&analyses);
     let findings = tba::constraints(&analyses, &summary);
     format::json(serde_json::json!({
         "as_of": now,
         "plan": plan_ref(&item),
+        "board": board.said(),
         "note": "findings ordered by recoverable time; each names the rule that \
                  produced it and the threshold that fired. Deliberately not a \
                  composite score, and deliberately never per-person.",
@@ -380,9 +425,14 @@ async fn aging_wip(
     let percentile = query.percentile()?;
     let sprint = query.sprint()?;
     let item = super::governance::find_item(&ctx, &pid).await?;
-    let (rows, transitions) = load_board(&ctx, item.pid, sprint).await?;
+    let board = load_board(&ctx, item.pid, sprint).await?;
     let classes = classes_for(&ctx, item.pid).await;
-    let paired = analyze_board(&rows, &transitions, &classes, now.timestamp_millis())?;
+    let paired = analyze_board(
+        &board.tasks,
+        &board.transitions,
+        &classes,
+        now.timestamp_millis(),
+    )?;
 
     let cycle_times: Vec<i64> = paired
         .iter()
@@ -411,6 +461,7 @@ async fn aging_wip(
     format::json(serde_json::json!({
         "as_of": now,
         "plan": plan_ref(&item),
+        "board": board.said(),
         "note": "open items ranked by age, scored against the plan's own \
                  service level expectation. Items with no expectation to \
                  compare against are still listed, with a null ratio, rather \
@@ -443,11 +494,16 @@ async fn plan_flow(
     }
     let since = super::timestamp_before(now, window_days, "window_days")?;
     let item = super::governance::find_item(&ctx, &pid).await?;
-    let (rows, transitions) = load_board(&ctx, item.pid, None).await?;
+    let board = load_board(&ctx, item.pid, None).await?;
     let classes = classes_for(&ctx, item.pid).await;
-    let paired = analyze_board(&rows, &transitions, &classes, now.timestamp_millis())?;
+    let paired = analyze_board(
+        &board.tasks,
+        &board.transitions,
+        &classes,
+        now.timestamp_millis(),
+    )?;
 
-    let arrivals = rows.iter().filter(|t| t.created_at >= since).count();
+    let arrivals = board.tasks.iter().filter(|t| t.created_at >= since).count();
     let finished_in_window: Vec<&(tasks::Model, tba::TaskAnalysis)> = paired
         .iter()
         .filter(|(task, _)| task.done_at.is_some_and(|at| at >= since))
@@ -482,7 +538,7 @@ async fn plan_flow(
     let occupancy: Vec<serde_json::Value> = crate::engineering::TASK_STATUSES
         .iter()
         .map(|status| {
-            let count = rows.iter().filter(|t| t.status == *status).count();
+            let count = board.tasks.iter().filter(|t| t.status == *status).count();
             serde_json::json!({
                 "status": status,
                 "count": count,
@@ -498,6 +554,7 @@ async fn plan_flow(
     format::json(serde_json::json!({
         "as_of": now,
         "plan": plan_ref(&item),
+        "board": board.said(),
         "window_since": since,
         "note": "Little's Law κ = λτ used as a consistency check on observed \
                  figures, not as a forecast — it assumes arrivals and \
@@ -539,17 +596,18 @@ async fn cumulative_flow(
         return Err(refuse("days must be between 1 and 365 calendar days"));
     }
     let item = super::governance::find_item(&ctx, &pid).await?;
-    let (rows, transitions) = load_board(&ctx, item.pid, None).await?;
+    let board = load_board(&ctx, item.pid, None).await?;
 
     let mut per_task: std::collections::HashMap<Uuid, Vec<tba::Transition>> =
         std::collections::HashMap::new();
-    for row in &transitions {
+    for row in &board.transitions {
         per_task
             .entry(row.task_pid)
             .or_default()
             .push(tba::to_transition(row));
     }
-    let histories: Vec<tba::TaskHistory> = rows
+    let histories: Vec<tba::TaskHistory> = board
+        .tasks
         .iter()
         .map(|task| tba::TaskHistory {
             created_ms: task.created_at.timestamp_millis(),
@@ -571,6 +629,7 @@ async fn cumulative_flow(
     format::json(serde_json::json!({
         "as_of": now,
         "plan": plan_ref(&item),
+        "board": board.said(),
         "days": days,
         "note": "the board's composition sampled daily. Every status band is                  present at every sample, including at zero, so a stacked chart                  never has to decide whether a missing band means zero. A task                  does not appear before it was created, and one whose history                  predates its first recorded transition reads as `todo` rather                  than vanishing and reappearing. The vertical gap between the                  total and the done band is work in progress; its width is                  approximately the cycle time, which is Little's Law read off                  the chart.",
         "classification": classes_note(&tba::classes_in_force()),
@@ -723,11 +782,11 @@ async fn rollup(
     let mut union: Vec<tba::TaskAnalysis> = Vec::new();
     let mut tasks_capped_plans = 0usize;
     for node in &walk.nodes {
-        let (rows, transitions) = load_board(&ctx, node.pid, None).await?;
-        if rows.len() as u64 >= MAX_TASKS {
+        let board = load_board(&ctx, node.pid, None).await?;
+        if board.truncated() {
             tasks_capped_plans += 1;
         }
-        let paired = analyze_board(&rows, &transitions, &classes, as_of_ms)?;
+        let paired = analyze_board(&board.tasks, &board.transitions, &classes, as_of_ms)?;
         let analyses: Vec<tba::TaskAnalysis> = paired.into_iter().map(|(_, a)| a).collect();
         let summary = tba::plan(&analyses);
         let cycle_times: Vec<i64> = analyses
@@ -742,6 +801,7 @@ async fn rollup(
                 "name": name_of.get(&node.pid).copied().unwrap_or_default(),
             },
             "depth": node.depth,
+            "board": board.said(),
             "tasks": summary.tasks,
             "finished": summary.finished,
             "work_in_progress": summary.work_in_progress,
@@ -843,12 +903,18 @@ async fn forecast(
     }
 
     let item = super::governance::find_item(&ctx, &pid).await?;
-    let (rows, transitions) = load_board(&ctx, item.pid, None).await?;
+    let board = load_board(&ctx, item.pid, None).await?;
     let classes = classes_for(&ctx, item.pid).await;
-    let paired = analyze_board(&rows, &transitions, &classes, now.timestamp_millis())?;
+    let paired = analyze_board(
+        &board.tasks,
+        &board.transitions,
+        &classes,
+        now.timestamp_millis(),
+    )?;
 
     // Completion instants, from the tasks' own `done_at` stamps.
-    let completed_ms: Vec<i64> = rows
+    let completed_ms: Vec<i64> = board
+        .tasks
         .iter()
         .filter_map(|task| task.done_at.map(|at| at.timestamp_millis()))
         .collect();
@@ -868,6 +934,7 @@ async fn forecast(
     format::json(serde_json::json!({
         "as_of": now,
         "plan": plan_ref(&item),
+        "board": board.said(),
         "note": "both forecasts sample the plan's own throughput history — how                  many items it actually finished per period — rather than its                  cycle-time distribution. Cycle time answers a question about                  one item (that is the service level expectation); using it for                  a batch assumes items are worked one at a time, which for a                  team running several in parallel is pessimistic by roughly                  that factor. Sampling is with replacement, and the seed is                  fixed unless you pass one, so the same question gives the same                  answer.",
         "throughput_history": history,
         "open_items": open,

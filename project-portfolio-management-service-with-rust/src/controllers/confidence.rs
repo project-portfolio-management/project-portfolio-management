@@ -280,7 +280,10 @@ pub(crate) struct ExceptionQuery {
     breached: Option<bool>,
 }
 
-/// `GET /api/exceptions[?status&breached]` — across the plans you can read.
+/// The most exceptions one answer lists.
+const EXCEPTIONS_LISTED: usize = 1000;
+
+/// `GET /api/exceptions[?status&breached]` — across the plans you can read, newest first; past 1000 the longest open are kept.
 #[debug_handler]
 async fn list_exceptions(
     State(ctx): State<AppContext>,
@@ -293,23 +296,34 @@ async fn list_exceptions(
     {
         return Err(unprocessable("status must be open or closed"));
     }
-    let rows: Vec<exceptions::Model> =
-        sqlx::query_as("SELECT * FROM delivery_exceptions ORDER BY opened_at DESC LIMIT 1000")
-            .fetch_all(crate::db::pool(&ctx))
-            .await?;
+    // Every exception that matches is read, and only the answer is cut, so that a filter never hides one (AU-132).
+    let rows: Vec<exceptions::Model> = sqlx::query_as(
+        "SELECT * FROM delivery_exceptions WHERE $1::text IS NULL OR status = $1
+         ORDER BY status = 'open' DESC, CASE WHEN status = 'open' THEN opened_at END, opened_at DESC, id",
+    )
+    .bind(&q.status)
+    .fetch_all(crate::db::pool(&ctx))
+    .await?;
     let mut plans: Vec<Uuid> = rows.iter().map(|r| r.plan_pid).collect();
     plans.sort();
     plans.dedup();
     let readable = super::plan_access::readable_plans(&ctx, &caller, &plans).await;
     let (now, window) = (Timestamp::now(), rules::window_hours());
-    let shown: Vec<serde_json::Value> = rows
+    let mut shown: Vec<(&exceptions::Model, serde_json::Value)> = rows
         .iter()
         .filter(|r| readable.contains(&r.plan_pid))
-        .filter(|r| q.status.as_ref().is_none_or(|s| &r.status == s))
-        .map(|r| exception_json(r, now, window))
-        .filter(|v| q.breached.is_none_or(|b| v["breached"] == b))
+        .map(|r| (r, exception_json(r, now, window)))
+        .filter(|(_, v)| q.breached.is_none_or(|b| v["breached"] == b))
         .collect();
-    format::json(serde_json::json!({ "exceptions": shown, "window_hours": window }))
+    let matching = shown.len();
+    // The longest open are the last to be cut; the answer is newest first.
+    shown.truncate(EXCEPTIONS_LISTED);
+    shown.sort_by_key(|(r, _)| std::cmp::Reverse((r.opened_at, r.id)));
+    let listed: Vec<serde_json::Value> = shown.into_iter().map(|(_, v)| v).collect();
+    format::json(serde_json::json!({
+        "exceptions": listed, "window_hours": window,
+        "matching": matching, "truncated": matching > EXCEPTIONS_LISTED,
+    }))
 }
 
 /// Loads an exception by public id, returning `404` both when it does not exist and when its plan is hidden from the caller, so existence is not leaked.

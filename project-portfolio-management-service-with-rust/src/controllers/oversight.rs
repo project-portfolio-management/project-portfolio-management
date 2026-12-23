@@ -682,9 +682,13 @@ pub(crate) struct EvidenceQuery {
     format: Option<String>,
 }
 
+/// The most audit rows one evidence pack holds.
+const PACK_ROWS: usize = 2000;
+
 /// `GET /api/auditor/evidence-pack?from=&to=&format=json|csv` — the
 /// period's decisions plus its audit rows (cap 2000, in the order written, oldest first) in
-/// one bundle; `csv` flattens the audit rows for spreadsheet review.
+/// one bundle; `csv` flattens the audit rows for spreadsheet review. A pack that stopped at the cap says so
+/// (`truncated`); a CSV has no field for it, so its file name and the `x-report-truncated` header say it.
 ///
 /// A bulk export of governance/audit content is itself audited
 /// (SEC-PPM-2), the same posture `case-service`'s bulk export uses
@@ -713,13 +717,17 @@ async fn evidence_pack(
         Some(serde_json::json!({ "from": from, "to": to, "format": format })),
     )
     .await?;
+    // One more than the pack holds, to know whether there are more (AU-132).
     let mut audit_rows: Vec<audit_logs::Model> = sqlx::query_as(
-        "SELECT * FROM audit_logs WHERE created_at >= $1 AND created_at <= $2 ORDER BY id LIMIT 2000",
+        "SELECT * FROM audit_logs WHERE created_at >= $1 AND created_at <= $2 ORDER BY id LIMIT $3",
     )
     .bind(from)
     .bind(to)
+    .bind(i64::try_from(PACK_ROWS + 1).unwrap_or(i64::MAX))
     .fetch_all(crate::db::pool(&ctx))
     .await?;
+    let truncated = audit_rows.len() > PACK_ROWS;
+    audit_rows.truncate(PACK_ROWS);
     super::cost_rates::withhold_costs(&caller, &mut audit_rows);
     if query.format.as_deref() == Some("csv") {
         let mut csv = String::from("created_at,actor,action,entity_pid\n");
@@ -733,10 +741,15 @@ async fn evidence_pack(
                 row.entity_pid,
             );
         }
-        return axum::response::Response::builder()
+        let response = axum::response::Response::builder()
             .header("content-type", "text/csv; charset=utf-8")
             .body(axum::body::Body::from(csv))
-            .map_err(|e| Error::Any(e.into()));
+            .map_err(|e| Error::Any(e.into()))?;
+        return Ok(if truncated {
+            super::visibility::say_truncated(response, "evidence-pack", true)
+        } else {
+            response
+        });
     }
     let decisions: Vec<serde_json::Value> = decision_entries(&ctx, &privileged_scope())
         .await?
@@ -747,6 +760,7 @@ async fn evidence_pack(
     format::json(serde_json::json!({
         "window": { "from": from, "to": to },
         "audit_rows": audit_rows,
+        "truncated": truncated,
         "decisions": decisions,
         "note": "audit rows capped at 2000, in the order written (oldest first); narrow the window for completeness",
     }))

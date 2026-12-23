@@ -833,7 +833,7 @@ exists.
 | Plan analysis | < 500 ms for ≤ 1000 tasks; two bounded queries, no N+1 |
 | Purity | §6–§9 computation has no I/O, no clock read (`as_of` is a parameter), deterministic |
 | Never-panic | No `unwrap`, no overflow, no division by zero on any input including out-of-order transitions and clock skew |
-| Bounded input | Per-task transition count capped; plan reads capped |
+| Bounded input | Per-task transition count capped; a plan read takes at most 1000 tasks, the unfinished first and then the last finished, and every answer says how many there are and how many were read (`board`, AU-172) |
 | Backward compatible | Existing boards analyse from the labelled backfill; no existing endpoint changes shape |
 | Write overhead | One extra INSERT per status change, in the same transaction |
 

@@ -128,6 +128,9 @@ pub(super) async fn burndown(
     conditional(&headers, &body)
 }
 
+/// The most task audit rows one stand-up digest reads out, latest first.
+const STANDUP_ROWS: usize = 500;
+
 /// `GET /api/plans/{pid}/standup` — the last-24h digest,
 /// audit-derived: tasks created / moved / completed, current blockers,
 /// risks raised. What a standup reads out, from what was recorded.
@@ -142,25 +145,31 @@ pub(super) async fn standup(
     let since =
         super::super::timestamp_before(crate::datetime::Timestamp::now(), 1, "the day window")?;
     let item_tasks = plan_tasks(&ctx, item.pid).await?;
-    let task_pids: std::collections::HashSet<Uuid> =
-        item_tasks.iter().map(|task| task.pid).collect();
+    let task_pids: Vec<Uuid> = item_tasks.iter().map(|task| task.pid).collect();
     let titles: std::collections::BTreeMap<Uuid, &str> = item_tasks
         .iter()
         .map(|task| (task.pid, task.title.as_str()))
         .collect();
 
-    let recent: Vec<audit_logs::Model> = sqlx::query_as(
-        // In the order written (`id`), not by the clock that stamped each row (RE-33).
-        "SELECT * FROM audit_logs WHERE created_at >= $1 ORDER BY id DESC LIMIT 500",
+    // This plan's rows alone, so that a busy day elsewhere does not push them past the limit (AU-132). One more than is
+    // told, to know whether there are more. In the order written (`id`), not by the clock that stamped each row (RE-33).
+    let mut recent: Vec<audit_logs::Model> = sqlx::query_as(
+        "SELECT * FROM audit_logs
+         WHERE created_at >= $1 AND action IN ('task_moved', 'task_created') AND entity_pid = ANY($2)
+         ORDER BY id DESC LIMIT $3",
     )
     .bind(crate::datetime::OffsetDateTime::from(since))
+    .bind(&task_pids)
+    .bind(i64::try_from(STANDUP_ROWS + 1).unwrap_or(i64::MAX))
     .fetch_all(crate::db::pool(&ctx))
     .await?;
+    let truncated = recent.len() > STANDUP_ROWS;
+    recent.truncate(STANDUP_ROWS);
     let mut moves = Vec::new();
     let mut created = Vec::new();
     for row in &recent {
         match row.action.as_str() {
-            "task_moved" if task_pids.contains(&row.entity_pid) => {
+            "task_moved" => {
                 moves.push(serde_json::json!({
                     "at": row.created_at.to_utc(),
                     "task": titles.get(&row.entity_pid),
@@ -168,7 +177,7 @@ pub(super) async fn standup(
                     "move": row.snapshot,
                 }));
             }
-            "task_created" if task_pids.contains(&row.entity_pid) => {
+            "task_created" => {
                 created.push(serde_json::json!({
                     "at": row.created_at.to_utc(),
                     "task": titles.get(&row.entity_pid),
@@ -180,11 +189,13 @@ pub(super) async fn standup(
     }
     // Risk audits name the risk, not its plan, so they are counted for every plan the caller may see.
     let scope = super::super::plan_access::HiddenScope::of(&ctx, &caller).await?;
-    let raised = recent.into_iter().filter(|row| row.action == "risk_raised");
-    let risks_raised = scope
-        .visible_audit(&ctx, &caller, raised.collect())
-        .await?
-        .len();
+    let raised: Vec<audit_logs::Model> = sqlx::query_as(
+        "SELECT * FROM audit_logs WHERE created_at >= $1 AND action = 'risk_raised' ORDER BY id DESC",
+    )
+    .bind(crate::datetime::OffsetDateTime::from(since))
+    .fetch_all(crate::db::pool(&ctx))
+    .await?;
+    let risks_raised = scope.visible_audit(&ctx, &caller, raised).await?.len();
     let blocked: Vec<serde_json::Value> = item_tasks
         .iter()
         .filter(|task| task.status == "blocked")
@@ -196,6 +207,7 @@ pub(super) async fn standup(
         "item": item_ref(&item),
         "tasks_created": created,
         "tasks_moved": moves,
+        "truncated": truncated,
         "blocked_now": blocked,
         "risks_raised_estate_wide": risks_raised,
     });

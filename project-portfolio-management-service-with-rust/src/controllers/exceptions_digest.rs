@@ -67,7 +67,7 @@ fn tolerance_items(pictures: &[serde_json::Value]) -> (Vec<Item>, HashMap<Uuid, 
 /// When a database statement fails.
 pub(crate) async fn gather(ctx: &AppContext, caller: &MaybeAuthUser) -> Result<Digest> {
     let today = crate::tz::deployment_today();
-    let (pictures, _) = super::tolerances::pictures(ctx, caller).await?;
+    let (pictures, plans_not_measured) = super::tolerances::pictures(ctx, caller, None).await?;
     let (mut items, mut names) = tolerance_items(&pictures);
 
     // Threshold exceptions and escalations: only on plans the caller can read.
@@ -137,7 +137,9 @@ pub(crate) async fn gather(ctx: &AppContext, caller: &MaybeAuthUser) -> Result<D
             });
         }
     }
-    Ok(rules::build(items, today))
+    let mut digest = rules::build(items, today);
+    digest.plans_not_measured = plans_not_measured;
+    Ok(digest)
 }
 
 /// `GET /api/exceptions/digest` — the weekly digest as the caller would see it: every red or amber tolerance, every open threshold exception and every live escalation on a plan they can read, worst first, with counts over all of them and the message a recipient would be sent.

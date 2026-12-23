@@ -745,7 +745,7 @@ fn tolerance_paths() -> Value {
         },
         "/api/tolerances": {
             "get": op("tolerances", "Every plan with a tolerance, worst first",
-                "The plans the caller can read that have at least one tolerance (their own or inherited), each as in the per-plan answer, red first, then amber, unknown, green. `?status=` keeps one overall colour; `?dimension=` keeps plans with a limit on that dimension. At most 200 plans are measured per request (`truncated` says if more existed).",
+                "The plans the caller can read that have at least one tolerance (their own or inherited), each as in the per-plan answer, red first, then amber, unknown, green. `?status=` keeps one overall colour; `?dimension=` keeps plans with a limit on that dimension. At most 200 plans that have one are measured per request (`truncated` says if more have).",
                 vec![query("status", false, "green, amber, red, unknown or not_set"), query("dimension", false, "time, schedule, cost, risk or resources")],
                 &[("200", "plans, truncated"), ("422", "Unknown status or dimension")])
         }
@@ -1161,9 +1161,9 @@ fn confidence_paths() -> Value {
         },
         "/api/exceptions": {
             "get": op("exceptions", "Delivery exceptions across the plans you can read",
-                "Each with what is missing to make it complete (cause, decision_needed, owner, decide_by), whether it is breached (not complete within the window of hours counted from when it opened; exactly the window is still in time), the hours open, and threshold_kind: the threshold that opened it (confidence_red_packs, forecast_past or p80_cap; EX-7), null for one opened by delivery confidence. ?status=open|closed and ?breached=true filter; at most 1000. Inputs: stored exceptions and the window in hours, PROJECT_PORTFOLIO_MANAGEMENT_EXCEPTION_WINDOW_HOURS (default 48).",
+                "Each with what is missing to make it complete (cause, decision_needed, owner, decide_by), whether it is breached (not complete within the window of hours counted from when it opened; exactly the window is still in time), the hours open, and threshold_kind: the threshold that opened it (confidence_red_packs, forecast_past or p80_cap; EX-7), null for one opened by delivery confidence. ?status=open|closed and ?breached=true filter. Newest first, at most 1000: matching counts all that match, truncated says that some are left out, and the longest open are kept. Inputs: stored exceptions and the window in hours, PROJECT_PORTFOLIO_MANAGEMENT_EXCEPTION_WINDOW_HOURS (default 48).",
                 vec![query("status", false, "open or closed"), query("breached", false, "true or false")],
-                &[("200", "exceptions, window_hours"), ("422", "Unknown status")])
+                &[("200", "exceptions, window_hours, matching, truncated"), ("422", "Unknown status")])
         },
         "/api/exceptions/{pid}": {
             "put": op("exceptions", "Complete a delivery exception",
@@ -1326,7 +1326,7 @@ fn capacity_paths() -> Value {
                 vec![uuid_param("pid")], &[("200", "The pool"), ("404", "No such pool"), ("409", "Another pool is linked to that WPM pool"), ("422", "Not a lower-case hyphenated UUID")])
         },
         "/api/capacity-commitments": {
-            "get": op("capacity", "Capacity commitments on the programmes you can read", "Capacity promised to, or work owed on, programmes, oldest month first, at most 1000. Inputs: stored commitments only; those on plans you cannot read are left out.", vec![], &[("200", "commitments")]),
+            "get": op("capacity", "Capacity commitments on the programmes you can read", "Capacity promised to, or work owed on, programmes, oldest month first, at most 1000: past that the latest months are kept and truncated is true. Inputs: stored commitments only; those on plans you cannot read are left out.", vec![], &[("200", "commitments, truncated")]),
             "put": op("capacity", "Set a capacity commitment",
                 "Body: pool_pid, plan_pid (a programme), organization (a partner's name as a label; omit for the organization's own), kind (supply: capacity committed to the programme; demand: work owed), month (YYYY-MM), committed_fte, optional delivered_fte and note. One per pool, programme, organization, kind and month; setting it again replaces it. Audited. On a pool linked to the workforce service, a demand commitment also sends the programme's total demand for the pool and month to WPM (POST /api/capacity/peer-demand, programme thing:<plan pid>, in hundredths of an FTE) under the caller's own token, after the write and without holding it up; each send carries sent_at, the time of the write, so WPM can ignore an older event arriving after a newer one; a total of zero is sent as fte_centi 0, which withdraws the figure in WPM (FB-5). peer_demand_send says what was started or why nothing was sent, and the list shows the latest outcome.",
                 vec![], &[("200", "The commitment"), ("404", "Not a programme you can read"), ("422", "Every fault named")])
@@ -1572,7 +1572,7 @@ fn issues_paths() -> Value {
     json!({
         "/api/issues": {
             "get": op("issues", "The issues register across plans",
-                "Every issue in the plans the caller can read (others are left out without a trace), most serious first, then oldest. Filters: plan, status, severity, owner, open=true (not resolved or closed), min_age_days (calendar days since raised, until resolved). summary counts everything the caller can see whatever the filters: by_severity, by_status, overdue and the oldest open issue. limit defaults to 200, at most 500; truncated says when more match.",
+                "Every issue in the plans the caller can read (others are left out without a trace), most serious first, then oldest. Filters: plan, status, severity, owner, open=true (not resolved or closed), min_age_days (calendar days since raised, until resolved). summary counts everything the caller can see of the plan and owner asked for, whatever the other filters: by_severity, by_status, overdue and the oldest open issue. limit defaults to 200, at most 500; truncated says when more match.",
                 vec![query("plan", false, "A plan pid"), query("status", false, "open, in_progress, resolved or closed"), query("severity", false, "low, med, high or critical"), query("owner", false, "A person: or worker: reference"), query("open", false, "true for open and in-progress only"), query("min_age_days", false, "Only issues at least this many calendar days old"), query("limit", false, "Default 200, at most 500")],
                 &[("200", "issues, matching, truncated, summary, as_of, note"), ("422", "Unknown status or severity, or a negative min_age_days")])
         },

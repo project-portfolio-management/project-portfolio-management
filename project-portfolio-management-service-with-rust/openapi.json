@@ -635,10 +635,14 @@
               "$ref": "#/components/schemas/CapacityCommitment"
             },
             "type": "array"
+          },
+          "truncated": {
+            "type": "boolean"
           }
         },
         "required": [
-          "commitments"
+          "commitments",
+          "truncated"
         ],
         "type": "object"
       },
@@ -1359,6 +1363,13 @@
             },
             "type": "array"
           },
+          "matching": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "truncated": {
+            "type": "boolean"
+          },
           "window_hours": {
             "format": "int64",
             "type": "integer"
@@ -1366,7 +1377,9 @@
         },
         "required": [
           "exceptions",
-          "window_hours"
+          "window_hours",
+          "matching",
+          "truncated"
         ],
         "type": "object"
       },
@@ -5161,7 +5174,7 @@
             "description": "Not modified"
           }
         },
-        "summary": "Period evidence bundle (?from=&to=&format=json|csv): audit rows + decisions. Rows about rates and costs are withheld as in the trail",
+        "summary": "Period evidence bundle (?from=&to=&format=json|csv): audit rows (at most 2000, oldest first) + decisions. truncated says that more rows exist; a CSV says it in its file name and in the x-report-truncated header. Rows about rates and costs are withheld as in the trail",
         "tags": [
           "oversight"
         ]
@@ -6288,7 +6301,7 @@
     },
     "/api/capacity-commitments": {
       "get": {
-        "description": "Capacity promised to, or work owed on, programmes, oldest month first, at most 1000. Inputs: stored commitments only; those on plans you cannot read are left out.",
+        "description": "Capacity promised to, or work owed on, programmes, oldest month first, at most 1000: past that the latest months are kept and truncated is true. Inputs: stored commitments only; those on plans you cannot read are left out.",
         "parameters": [],
         "responses": {
           "200": {
@@ -6299,7 +6312,7 @@
                 }
               }
             },
-            "description": "commitments"
+            "description": "commitments, truncated"
           }
         },
         "summary": "Capacity commitments on the programmes you can read",
@@ -9119,7 +9132,7 @@
     },
     "/api/exceptions": {
       "get": {
-        "description": "Each with what is missing to make it complete (cause, decision_needed, owner, decide_by), whether it is breached (not complete within the window of hours counted from when it opened; exactly the window is still in time), the hours open, and threshold_kind: the threshold that opened it (confidence_red_packs, forecast_past or p80_cap; EX-7), null for one opened by delivery confidence. ?status=open|closed and ?breached=true filter; at most 1000. Inputs: stored exceptions and the window in hours, PROJECT_PORTFOLIO_MANAGEMENT_EXCEPTION_WINDOW_HOURS (default 48).",
+        "description": "Each with what is missing to make it complete (cause, decision_needed, owner, decide_by), whether it is breached (not complete within the window of hours counted from when it opened; exactly the window is still in time), the hours open, and threshold_kind: the threshold that opened it (confidence_red_packs, forecast_past or p80_cap; EX-7), null for one opened by delivery confidence. ?status=open|closed and ?breached=true filter. Newest first, at most 1000: matching counts all that match, truncated says that some are left out, and the longest open are kept. Inputs: stored exceptions and the window in hours, PROJECT_PORTFOLIO_MANAGEMENT_EXCEPTION_WINDOW_HOURS (default 48).",
         "parameters": [
           {
             "description": "open or closed",
@@ -9149,7 +9162,7 @@
                 }
               }
             },
-            "description": "exceptions, window_hours"
+            "description": "exceptions, window_hours, matching, truncated"
           },
           "422": {
             "description": "Unknown status"
@@ -10510,7 +10523,7 @@
     },
     "/api/issues": {
       "get": {
-        "description": "Every issue in the plans the caller can read (others are left out without a trace), most serious first, then oldest. Filters: plan, status, severity, owner, open=true (not resolved or closed), min_age_days (calendar days since raised, until resolved). summary counts everything the caller can see whatever the filters: by_severity, by_status, overdue and the oldest open issue. limit defaults to 200, at most 500; truncated says when more match.",
+        "description": "Every issue in the plans the caller can read (others are left out without a trace), most serious first, then oldest. Filters: plan, status, severity, owner, open=true (not resolved or closed), min_age_days (calendar days since raised, until resolved). summary counts everything the caller can see of the plan and owner asked for, whatever the other filters: by_severity, by_status, overdue and the oldest open issue. limit defaults to 200, at most 500; truncated says when more match.",
         "parameters": [
           {
             "description": "A plan pid",
@@ -15165,7 +15178,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Aging work in progress"
+            "description": "Aging work in progress. `board` says how many tasks the plan has and how many were read: at most 1000, the unfinished first, then the last finished; truncated when some were left out."
           },
           "404": {
             "description": "Unknown plan"
@@ -17756,7 +17769,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Findings"
+            "description": "Findings. `board` says how many tasks the plan has and how many were read: at most 1000, the unfinished first, then the last finished; truncated when some were left out."
           },
           "404": {
             "description": "Unknown plan"
@@ -18310,7 +18323,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Daily samples"
+            "description": "Daily samples. `board` says how many tasks the plan has and how many were read: at most 1000, the unfinished first, then the last finished; truncated when some were left out."
           },
           "404": {
             "description": "Unknown plan"
@@ -20129,7 +20142,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Flow analysis"
+            "description": "Flow analysis. `board` says how many tasks the plan has and how many were read: at most 1000, the unfinished first, then the last finished; truncated when some were left out."
           },
           "404": {
             "description": "Unknown plan"
@@ -20267,7 +20280,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Both forecasts, each carrying a `reason` instead of a figure when the history is too thin to forecast from"
+            "description": "Both forecasts, each carrying a `reason` instead of a figure when the history is too thin to forecast from. `board` says how many tasks the plan has and how many were read: at most 1000, the unfinished first, then the last finished; truncated when some were left out."
           },
           "404": {
             "description": "Unknown plan"
@@ -26519,7 +26532,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Combined figures, the walked tree, the per-plan comparison, and the attrition record explaining the denominator"
+            "description": "Combined figures, the walked tree, the per-plan comparison, and the attrition record explaining the denominator. In each row of by_plan, `board` says how many tasks the plan has and how many were read: at most 1000, the unfinished first, then the last finished; truncated when some were left out."
           },
           "404": {
             "description": "Unknown plan"
@@ -27772,7 +27785,7 @@
             "description": "Not modified"
           }
         },
-        "summary": "Last-24h digest: tasks created/moved, current blockers (audit-derived)",
+        "summary": "Last-24h digest: tasks created/moved, current blockers (audit-derived). truncated says that the plan had more than the 500 latest task events read out",
         "tags": [
           "engineering"
         ]
@@ -30087,7 +30100,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Plan analysis"
+            "description": "Plan analysis. `board` says how many tasks the plan has and how many were read: at most 1000, the unfinished first, then the last finished; truncated when some were left out."
           },
           "404": {
             "description": "Unknown plan"
@@ -35511,7 +35524,7 @@
     },
     "/api/tolerances": {
       "get": {
-        "description": "The plans the caller can read that have at least one tolerance (their own or inherited), each as in the per-plan answer, red first, then amber, unknown, green. `?status=` keeps one overall colour; `?dimension=` keeps plans with a limit on that dimension. At most 200 plans are measured per request (`truncated` says if more existed).",
+        "description": "The plans the caller can read that have at least one tolerance (their own or inherited), each as in the per-plan answer, red first, then amber, unknown, green. `?status=` keeps one overall colour; `?dimension=` keeps plans with a limit on that dimension. At most 200 plans that have one are measured per request (`truncated` says if more have).",
         "parameters": [
           {
             "description": "green, amber, red, unknown or not_set",

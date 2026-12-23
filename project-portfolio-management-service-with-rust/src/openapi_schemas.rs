@@ -185,8 +185,8 @@ pub fn schemas() -> Value {
             "completed_at": time_null(), "complete": boolean(), "missing": list(s()),
             "breached": boolean(), "window_hours": int(), "hours_open": int(),
             "closed_at": time_null(), "decision": s_null(), "decided_by": s_null() })),
-        "DeliveryExceptionList": obj(&["exceptions", "window_hours"], json!({
-            "exceptions": list(r("DeliveryException")), "window_hours": int() })),
+        "DeliveryExceptionList": obj(&["exceptions", "window_hours", "matching", "truncated"], json!({
+            "exceptions": list(r("DeliveryException")), "window_hours": int(), "matching": int(), "truncated": boolean() })),
         "ExceptionCompleteInput": obj(&[], json!({
             "cause": s_null(), "decision_needed": s_null(), "owner_ref": s_null(),
             "owner_role": { "type": "string", "nullable": true, "description": "What a pack shows instead of the person." },
@@ -328,7 +328,7 @@ pub fn schemas() -> Value {
             "kind": en(&["supply", "demand"]), "month": s(), "committed_fte": num(),
             "delivered_fte": { "type": "number", "nullable": true }, "note": s_null(),
             "peer_demand_send": { "type": "object", "nullable": true, "additionalProperties": true, "description": "On a demand commitment of a linked pool, or one with a send recorded: the latest send to the workforce service (outcome, detail, fte_centi, peer_event_id, at); fte_centi 0 is a withdrawal (FB-5)." } })),
-        "CapacityCommitmentList": obj(&["commitments"], json!({ "commitments": list(r("CapacityCommitment")) })),
+        "CapacityCommitmentList": obj(&["commitments", "truncated"], json!({ "commitments": list(r("CapacityCommitment")), "truncated": boolean() })),
         "HeatmapCell": obj(&["month", "state", "word", "shape", "colour", "demand_fte"], json!({
             "month": s(), "state": en(&["shortfall", "tight", "enough", "no_supply_recorded", "supply_undeclared", "no_demand", "nothing_recorded", "supply_unknown"]),
             "supply_source": en(&["here", "wpm"]), "entered_here_supply_fte": { "type": "number", "nullable": true },

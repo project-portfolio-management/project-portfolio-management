@@ -782,7 +782,7 @@ Landed 2026-07-19 (§13). Currencies are never summed across lines.
 | GET | `/api/auditor/trail` | Filterable audit explorer + integrity stats; without finance access a row about a rate or a cost has its snapshot and digests withheld |
 | GET | `/api/auditor/feed` | Every audit row after an id, oldest first, for a collector (SA-8): `access=admin` or `audit=feed`, a read-only token included; `409` for an id no row has yet; withheld as in the trail. A page ends before an id that an open transaction may still fill (`waiting`); the read is audited unless the page holds only such records |
 | GET | `/api/auditor/findings` | Segregation-of-duties over recorded audit actors only |
-| GET | `/api/auditor/evidence-pack` | JSON/CSV, capped 2000 rows; withheld as in the trail |
+| GET | `/api/auditor/evidence-pack` | JSON/CSV, capped 2000 rows, and says when it was cut; withheld as in the trail |
 | GET | `/api/compliance/register` · `/findings` | Category register + rule-disclosed conformance checks |
 | GET | `/api/risk/heatmap` | Probability×impact cells, posture, declared appetite (`PROJECT_PORTFOLIO_MANAGEMENT_RISK_APPETITE`) |
 | GET | `/api/security/register` | + disclosed no-security-risk-at-late-stage heuristic |
@@ -2046,6 +2046,22 @@ and its English `detail`; each fact a screen must show is a field, not only Engl
   Tests: `untraced_money_says_why_as_a_code` (domain), `tests/organizations.rs`.
 - **A ledger row is matched by budget line.** Cost codes mapped to one line are taken together, since the register holds
   one figure for the line; the answer names them all (AU-170). Test: `two_codes_on_one_line_reconcile_together` (domain).
+- **A limit cuts the answer, after the filters, and the answer says so** (AU-132, AU-172):
+  - the stand-up reads the plan's own task events of the last 24 hours, at most the 500 latest (`truncated`);
+  - the milestone sweep takes the 500 longest due among those a rule has yet to fire on; one that fired, that no rule matches
+    or that its tasks achieved takes no place;
+  - `GET /api/exceptions` reads every exception that matches and lists 1,000, newest first (`matching`, `truncated`); the
+    longest open are the last to be left out;
+  - the evidence pack holds the 2,000 oldest audit rows of its window (`truncated`; a CSV says it in the header
+    `x-report-truncated` and in its file name);
+  - `GET /api/capacity-commitments` keeps the 1,000 latest months, oldest first (`truncated`);
+  - `GET /api/tolerances` and the weekly digest measure at most 200 plans, only plans that have a tolerance, their own or
+    inherited; the digest says when more have one (`plans_not_measured`, and a sentence in the message);
+  - the flow, ageing and forecast answers read at most 1,000 tasks of a plan, the unfinished first and then the last finished,
+    and carry `board`: `tasks`, `tasks_read`, `truncated`;
+  - the issue register's summary counts within the `plan` and `owner` filters, whatever the others.
+
+  Tests: `tests/requests/limits_after_filters.rs`.
 - **A line draws only on an allocation of its own source.** `PUT …/budget-lines/{line}/funding-source` to another source
   takes the line off its allocation in the same transaction; the answer (`left_allocation_pid`) and the audit row name the
   one it left. A line that an earlier version left on another source's allocation does not count there (AU-170). Test:

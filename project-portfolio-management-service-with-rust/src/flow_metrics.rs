@@ -160,12 +160,19 @@ pub async fn refresh_scanning(
 
     let mut samples = Vec::with_capacity(plans.len());
     for &plan in &plans {
-        let (rows, transitions) = crate::controllers::tba::load_board(ctx, plan, None).await?;
-        if rows.is_empty() {
+        let board = crate::controllers::tba::load_board(ctx, plan, None).await?;
+        if board.tasks.is_empty() {
             continue;
         }
-        let paired =
-            crate::controllers::tba::analyze_board(&rows, &transitions, &classes, as_of_ms)?;
+        if board.truncated() {
+            tracing::warn!(%plan, "flow metrics read part of this plan: it has more tasks than one read takes");
+        }
+        let paired = crate::controllers::tba::analyze_board(
+            &board.tasks,
+            &board.transitions,
+            &classes,
+            as_of_ms,
+        )?;
         let analyses: Vec<tba::TaskAnalysis> = paired.into_iter().map(|(_, a)| a).collect();
         let rollup = tba::plan(&analyses);
         let cycle_times: Vec<i64> = analyses
@@ -183,7 +190,12 @@ pub async fn refresh_scanning(
                 .iter()
                 .filter(|status| {
                     limits.get(**status).is_some_and(|cap| {
-                        rows.iter().filter(|task| task.status == **status).count() > *cap
+                        board
+                            .tasks
+                            .iter()
+                            .filter(|task| task.status == **status)
+                            .count()
+                            > *cap
                     })
                 })
                 .count()

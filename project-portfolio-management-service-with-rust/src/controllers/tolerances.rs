@@ -11,7 +11,7 @@
 //! over-booking of the plan's people) counts only the plans the caller can read, so it can differ between callers;
 //! the answer says so.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use crate::datetime::Date;
 use crate::prelude::*;
@@ -498,13 +498,39 @@ pub(crate) struct BoardQuery {
     dimension: Option<String>,
 }
 
-/// The tolerance picture of each plan the caller can read (at most [`BOARD_CAP`]), and whether more were left out.
+/// The plans of `all` with a tolerance, of `dimension` when one is named, of their own or of a plan above them.
+async fn with_a_tolerance(
+    ctx: &AppContext,
+    all: &[plans::Model],
+    dimension: Option<Dimension>,
+) -> Result<Vec<Uuid>> {
+    let limited: HashSet<Uuid> = sqlx::query_scalar(
+        "SELECT DISTINCT plan_pid FROM plan_tolerances WHERE $1::text IS NULL OR dimension = $1",
+    )
+    .bind(dimension.map(Dimension::token))
+    .fetch_all(crate::db::pool(ctx))
+    .await?
+    .into_iter()
+    .collect();
+    let parent: HashMap<Uuid, Option<Uuid>> = all.iter().map(|p| (p.pid, p.parent_pid)).collect();
+    // The plan and at most 64 above it, as `PlanModel::ancestor_pids` walks them.
+    let has = |start: Uuid| {
+        std::iter::successors(Some(start), |at| parent.get(at).copied().flatten())
+            .take(65)
+            .any(|at| limited.contains(&at))
+    };
+    Ok(all.iter().map(|p| p.pid).filter(|p| has(*p)).collect())
+}
+
+/// The tolerance picture of each plan the caller can read that has a tolerance (at most [`BOARD_CAP`]), and whether more
+/// were left out. A plan with none is passed over before the limit, so that it takes no place in it (AU-172).
 pub(crate) async fn pictures(
     ctx: &AppContext,
     caller: &MaybeAuthUser,
+    dimension: Option<Dimension>,
 ) -> Result<(Vec<Value>, bool)> {
     let all = live_plans(ctx).await?;
-    let pids: Vec<Uuid> = all.iter().map(|p| p.pid).collect();
+    let pids = with_a_tolerance(ctx, &all, dimension).await?;
     let readable = super::plan_access::readable_plans(ctx, caller, &pids).await;
     let visible: Vec<&plans::Model> = all.iter().filter(|p| readable.contains(&p.pid)).collect();
     let truncated = visible.len() as u64 > BOARD_CAP;
@@ -539,7 +565,7 @@ async fn board(
         ),
     };
     let want_dimension = q.dimension.as_deref().map(dimension_of).transpose()?;
-    let (pictures, truncated) = pictures(&ctx, &caller).await?;
+    let (pictures, truncated) = pictures(&ctx, &caller, want_dimension).await?;
     let mut out: Vec<Value> = Vec::new();
     for p in pictures {
         let overall: Status =
@@ -571,7 +597,7 @@ async fn board(
     out.sort_by_key(rank);
     format::json(json!({
         "plans": out, "truncated": truncated, "measured_at_most": BOARD_CAP,
-        "note": "Plans you can read that have a tolerance (their own or inherited), worst first. Measuring each plan reads its schedule, budget, risks and bookings, so at most 200 plans are measured per request.",
+        "note": "Plans you can read that have a tolerance (their own or inherited), worst first. Measuring each plan reads its schedule, budget, risks and bookings, so at most 200 plans that have one are measured per request; truncated says that more have.",
     }))
 }
 

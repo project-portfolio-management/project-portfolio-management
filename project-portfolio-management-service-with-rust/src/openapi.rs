@@ -333,7 +333,7 @@ fn insight_paths() -> Value {
                            "422": { "description": "after is negative, or limit is not 1 to 1,000" } } } },
         "/api/auditor/trail": get("oversight", "Audit explorer (?actor=&action=&entity=&from=&to=&limit=): filtered rows + integrity stats. Without finance access a row about a rate or a cost says so in its snapshot (withheld) and has no digests"),
         "/api/auditor/findings": get("oversight", "Segregation-of-duties + hygiene findings over recorded audit actors"),
-        "/api/auditor/evidence-pack": get("oversight", "Period evidence bundle (?from=&to=&format=json|csv): audit rows + decisions. Rows about rates and costs are withheld as in the trail"),
+        "/api/auditor/evidence-pack": get("oversight", "Period evidence bundle (?from=&to=&format=json|csv): audit rows (at most 2000, oldest first) + decisions. truncated says that more rows exist; a CSV says it in its file name and in the x-report-truncated header. Rows about rates and costs are withheld as in the trail"),
         "/api/compliance/register": get("oversight", "Compliance risk register (category=compliance, exposure-sorted)"),
         "/api/compliance/findings": get("oversight", "Conformance findings (?review_days=): overdue-unreviewed items, ownerless escalations, overdue reviews, approver-less approvals"),
         "/api/risk/heatmap": get("oversight", "CRO heatmap: probability x impact cells, top risks, posture, concentration, hygiene, declared appetite + breaches"),
@@ -369,7 +369,7 @@ fn insight_paths() -> Value {
             "post": { "tags": ["engineering"], "summary": "Create a time-boxed sprint", "responses": { "200": { "description": "The sprint" }, "422": { "description": "ends_on before starts_on" } } }
         },
         "/api/plans/{pid}/burndown": get("engineering", "Honest sprint burndown (?sprint=): remaining per day from real done_at stamps; no ideal line"),
-        "/api/plans/{pid}/standup": get("engineering", "Last-24h digest: tasks created/moved, current blockers (audit-derived)"),
+        "/api/plans/{pid}/standup": get("engineering", "Last-24h digest: tasks created/moved, current blockers (audit-derived). truncated says that the plan had more than the 500 latest task events read out"),
         "/api/plans/{pid}/velocity": get("engineering", "Per-sprint completed counts + story-point sums (points are team-local; item-own trend only)"),
         "/api/plans/{pid}/sprints/{s_pid}/notes": {
             "get": { "tags": ["engineering"], "summary": "The sprint's retro/feedback notes", "responses": { "200": { "description": "Notes" } } },
@@ -660,7 +660,7 @@ fn tba_plan_paths() -> Value {
                     sprint
                 ],
                 "responses": {
-                    "200": { "description": "Plan analysis" },
+                    "200": { "description": "Plan analysis. `board` says how many tasks the plan has and how many were read: at most 1000, the unfinished first, then the last finished; truncated when some were left out." },
                     "404": { "description": "Unknown plan" },
                     "422": { "description": "sle_percentile outside [0,1], a non-positive target_days, or a malformed sprint" }
                 }
@@ -672,7 +672,7 @@ fn tba_plan_paths() -> Value {
                 "summary": "Ranked constraints: where the plan's time goes",
                 "description": "Disclosed-rule findings ordered by recoverable time. Deliberately not a composite score, and deliberately never per-person — flow is a property of the system, and measuring individuals on card movement destroys the data it depends on.",
                 "parameters": [plan, sprint],
-                "responses": { "200": { "description": "Findings" },
+                "responses": { "200": { "description": "Findings. `board` says how many tasks the plan has and how many were read: at most 1000, the unfinished first, then the last finished; truncated when some were left out." },
                                "404": { "description": "Unknown plan" } }
             }
         },
@@ -686,7 +686,7 @@ fn tba_plan_paths() -> Value {
                     { "name": "sle_percentile", "in": "query", "schema": { "type": "number", "default": 0.85 } },
                     sprint
                 ],
-                "responses": { "200": { "description": "Aging work in progress" },
+                "responses": { "200": { "description": "Aging work in progress. `board` says how many tasks the plan has and how many were read: at most 1000, the unfinished first, then the last finished; truncated when some were left out." },
                                "404": { "description": "Unknown plan" } }
             }
         },
@@ -700,7 +700,7 @@ fn tba_plan_paths() -> Value {
                     { "name": "days", "in": "query", "description": "The window in calendar days", "schema": { "type": "integer", "default": 60, "minimum": 1, "maximum": 365 } }
                 ],
                 "responses": {
-                    "200": { "description": "Daily samples" },
+                    "200": { "description": "Daily samples. `board` says how many tasks the plan has and how many were read: at most 1000, the unfinished first, then the last finished; truncated when some were left out." },
                     "404": { "description": "Unknown plan" },
                     "422": { "description": "days out of range" }
                 }
@@ -716,7 +716,7 @@ fn tba_plan_paths() -> Value {
                     { "name": "window_days", "in": "query", "schema": { "type": "integer", "default": 90, "minimum": 1, "maximum": 3650 } }
                 ],
                 "responses": {
-                    "200": { "description": "Flow analysis" },
+                    "200": { "description": "Flow analysis. `board` says how many tasks the plan has and how many were read: at most 1000, the unfinished first, then the last finished; truncated when some were left out." },
                     "404": { "description": "Unknown plan" },
                     "422": { "description": "Window out of range" }
                 }
@@ -743,7 +743,7 @@ fn tba_rollup_paths() -> Value {
                     { "name": "depth", "in": "query", "schema": { "type": "integer", "default": 32, "minimum": 1, "maximum": 32 } }
                 ],
                 "responses": {
-                    "200": { "description": "Combined figures, the walked tree, the per-plan comparison, and the attrition record explaining the denominator" },
+                    "200": { "description": "Combined figures, the walked tree, the per-plan comparison, and the attrition record explaining the denominator. In each row of by_plan, `board` says how many tasks the plan has and how many were read: at most 1000, the unfinished first, then the last finished; truncated when some were left out." },
                     "404": { "description": "Unknown plan" },
                     "422": { "description": "depth out of range" }
                 }
@@ -777,7 +777,7 @@ fn tba_forecast_paths() -> Value {
                     { "name": "seed", "in": "query", "schema": { "type": "integer", "format": "int64" } }
                 ],
                 "responses": {
-                    "200": { "description": "Both forecasts, each carrying a `reason` instead of a figure when the history is too thin to forecast from" },
+                    "200": { "description": "Both forecasts, each carrying a `reason` instead of a figure when the history is too thin to forecast from. `board` says how many tasks the plan has and how many were read: at most 1000, the unfinished first, then the last finished; truncated when some were left out." },
                     "404": { "description": "Unknown plan" },
                     "422": { "description": "A parameter outside its range" }
                 }

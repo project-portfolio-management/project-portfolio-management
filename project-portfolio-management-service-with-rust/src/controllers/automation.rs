@@ -1071,9 +1071,51 @@ async fn apply_rule_actions(
     }
 }
 
+/// The due milestones that a rule has yet to fire on, longest due first, at most [`SWEEP_CAP`]. One that fired, that no rule
+/// matches or that its tasks have achieved is passed over before the limit, so that it takes no place in it (AU-132). A rule
+/// that names a status matches none, since a due date has no status (`rules::rule_matches`).
+async fn due_milestones(
+    ctx: &AppContext,
+    today: crate::datetime::Date,
+) -> Result<Vec<milestones::Model>> {
+    let cap = usize::try_from(SWEEP_CAP).unwrap_or(usize::MAX);
+    let mut due: Vec<milestones::Model> = Vec::new();
+    // Where the last page ended.
+    let mut after: Option<(crate::datetime::Date, i64)> = None;
+    loop {
+        let page: Vec<milestones::Model> = sqlx::query_as(
+            "SELECT * FROM milestones WHERE id IN (
+                 SELECT m.id FROM milestones m
+                 JOIN automations a ON a.trigger_kind = 'milestone_due' AND a.enabled AND a.deleted_at IS NULL
+                      AND a.from_status IS NULL AND a.to_status IS NULL
+                      AND (a.plan_pid IS NULL OR a.plan_pid = m.plan_pid)
+                 WHERE m.due <= $1 AND NOT m.done AND m.deleted_at IS NULL
+                   AND NOT EXISTS (SELECT 1 FROM automation_milestone_fires f
+                                   WHERE f.automation_pid = a.pid AND f.milestone_pid = m.pid))
+               AND ($2::date IS NULL OR (due, id) > ($2, $3))
+             ORDER BY due, id LIMIT $4",
+        )
+        .bind(today)
+        .bind(after.map(|(day, _)| day))
+        .bind(after.map(|(_, id)| id))
+        .bind(i64::try_from(SWEEP_CAP).unwrap_or(i64::MAX))
+        .fetch_all(crate::db::pool(ctx))
+        .await?;
+        let last_page = page.len() < cap;
+        after = page.last().map(|m| (m.due, m.id));
+        // A linked milestone whose tasks are all done is achieved, not overdue.
+        let achieved = super::milestones::achieved_by_tasks(ctx, &page).await?;
+        due.extend(page.into_iter().filter(|m| !achieved.contains(&m.pid)));
+        if last_page || due.len() >= cap {
+            due.truncate(cap);
+            return Ok(due);
+        }
+    }
+}
+
 /// Sweep every live milestone whose `due` date has arrived (`due <=`
 /// today) and is not yet `done`, firing every enabled `milestone_due`
-/// rule that matches it — at most [`SWEEP_CAP`] milestones. Returns
+/// rule that matches it — at most [`SWEEP_CAP`] milestones that a rule has yet to fire on. Returns
 /// `(fired, already_claimed, capped)`, where `fired` counts
 /// **rule firings** (a milestone matched by two rules counts as two).
 ///
@@ -1091,25 +1133,29 @@ async fn apply_rule_actions(
 /// Propagates a database error from the due-milestone query.
 pub async fn sweep_milestone_due(ctx: &AppContext) -> Result<(usize, usize, bool)> {
     let today = crate::tz::deployment_today();
-    let due: Vec<milestones::Model> = sqlx::query_as(
-        "SELECT * FROM milestones
-         WHERE due <= $1 AND done = false AND deleted_at IS NULL
-         ORDER BY due
-         LIMIT $2",
+    let due = due_milestones(ctx, today).await?;
+    let capped = due.len() as u64 >= SWEEP_CAP;
+    let candidates = cap_models::enabled_automations(ctx, "milestone_due").await?;
+    // The pairs that fired in an earlier sweep and are still due; one that another sweep claims meanwhile is added below.
+    let earlier: i64 = sqlx::query_scalar(
+        "SELECT count(*) FROM automation_milestone_fires f
+         JOIN automations a ON a.pid = f.automation_pid AND a.enabled AND a.deleted_at IS NULL
+         JOIN milestones m ON m.pid = f.milestone_pid
+         WHERE m.due <= $1 AND NOT m.done AND m.deleted_at IS NULL",
     )
     .bind(today)
-    .bind(i64::try_from(SWEEP_CAP).unwrap_or(i64::MAX))
-    .fetch_all(crate::db::pool(ctx))
+    .fetch_one(crate::db::pool(ctx))
     .await?;
-    let capped = due.len() as u64 >= SWEEP_CAP;
-    // A linked milestone whose tasks are all done is achieved, not overdue.
-    let achieved = super::milestones::achieved_by_tasks(ctx, &due).await?;
-    let due: Vec<_> = due
-        .into_iter()
-        .filter(|m| !achieved.contains(&m.pid))
-        .collect();
-    let candidates = cap_models::enabled_automations(ctx, "milestone_due").await?;
-    let (mut fired, mut already_claimed) = (0, 0);
+    let mut fired = 0;
+    let mut already_claimed = usize::try_from(earlier).unwrap_or(0);
+    let done: std::collections::HashSet<(Uuid, Uuid)> = sqlx::query_as(
+        "SELECT automation_pid, milestone_pid FROM automation_milestone_fires WHERE milestone_pid = ANY($1)",
+    )
+    .bind(due.iter().map(|m| m.pid).collect::<Vec<_>>())
+    .fetch_all(crate::db::pool(ctx))
+    .await?
+    .into_iter()
+    .collect();
     for milestone in &due {
         let fact = rules::TriggerFact {
             kind: "milestone_due".to_string(),
@@ -1126,6 +1172,10 @@ pub async fn sweep_milestone_due(ctx: &AppContext) -> Result<(usize, usize, bool
                 to_status: rule.to_status.clone(),
             };
             if !rules::rule_matches(&rule_fact, &fact) {
+                continue;
+            }
+            // Counted above.
+            if done.contains(&(rule.pid, milestone.pid)) {
                 continue;
             }
             // The claim: `DO NOTHING` suppresses the insert of a pair already claimed, and `RETURNING` then comes back

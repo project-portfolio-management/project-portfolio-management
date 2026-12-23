@@ -55,11 +55,7 @@ pub struct AttritionStep {
 /// miscount.
 ///
 /// `tasks_capped_plans` is the count of walked plans whose own task
-/// load reached `MAX_TASKS` — an approximate signal (a plan with
-/// exactly 1000 live tasks and no cap firing is indistinguishable from
-/// one truncated at 1000), disclosed as such in
-/// [`rollup_attrition_trail`]'s `operation` text rather than silently
-/// treated as exact.
+/// load went past `MAX_TASKS`, so that some of its tasks were not read.
 #[derive(Clone, Debug)]
 pub struct RollupAttritionInputs {
     /// A human-readable name for the root plan.
@@ -72,7 +68,7 @@ pub struct RollupAttritionInputs {
     pub walk_revisits: usize,
     /// Tasks unioned across every walked plan.
     pub tasks_scanned: usize,
-    /// Walked plans whose own task load reached `MAX_TASKS`.
+    /// Walked plans with more tasks than `MAX_TASKS`.
     pub tasks_capped_plans: usize,
     /// Tasks with a recorded finish.
     pub finished: usize,
@@ -123,7 +119,8 @@ pub fn rollup_attrition_trail(inputs: &RollupAttritionInputs) -> Vec<AttritionSt
             } else {
                 format!(
                     "every walked plan's live tasks; {} plan(s) reached \
-                     the per-plan task cap and may hold more tasks than scanned",
+                     the per-plan task cap and hold more tasks than scanned, \
+                     those finished longest ago",
                     inputs.tasks_capped_plans
                 )
             },

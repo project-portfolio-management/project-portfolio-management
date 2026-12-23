@@ -9,6 +9,17 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Fixed — a limit no longer hides what a filter would keep (AU-132, and the rest of AU-172) (2026-12-23)
+
+- The stand-up reads its own plan's events; before, 500 events elsewhere hid them. The milestone sweep passes over milestones that fired, so a new one is reached behind 500 old ones.
+- `GET /api/exceptions` filters before it cuts, and keeps the longest open. `GET /api/tolerances` and the weekly digest measure only plans that have a tolerance.
+- Flow, ageing and forecast figures of a plan with over 1,000 tasks read the unfinished and the last finished, not the oldest. **Those figures change.** `GET /api/capacity-commitments` keeps the
+  latest months.
+- Each answer says when it was cut (`truncated`, `matching`, `board`, `plans_not_measured`); a cut evidence CSV says it in its file name and in `x-report-truncated`. The issue register's note now
+  says that its summary follows the plan and owner filters.
+- Not done: the census of every fixed limit that AU-132 asks for. The web interface does not show the new fields. Not verified: the time on a large deployment; `GET /api/exceptions` now reads
+  every exception of the status asked for.
+
 ### Fixed — a return, an allocation and a cost plan that add up (AU-170, the rest) (2026-12-23)
 
 - `GET /api/plans/{pid}/value-realization`: the return adds only value points in money, and only when they and the budget lines are in one currency. Before, dollars were added to

@@ -267,7 +267,7 @@ pub(crate) async fn execute_report(
 
 /// A run that stopped says so beside its body, as a CSV has no field for it (AU-56): the header, and for a CSV
 /// download the file's name.
-fn say_truncated(mut response: Response, name: &str, csv: bool) -> Response {
+pub(crate) fn say_truncated(mut response: Response, name: &str, csv: bool) -> Response {
     let headers = response.headers_mut();
     headers.insert(TRUNCATED_HEADER, header::HeaderValue::from_static("true"));
     let file = artifacts::filename_with_tail(name, "-truncated.csv");

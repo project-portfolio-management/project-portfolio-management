@@ -174,7 +174,8 @@ hang off **any** plan.
   audited, soft delete, in the `risks` module). Also built (IR-2): the
   portfolio-wide `GET /api/issues` (readable plans only; filters by plan,
   status, severity, owner, open and `min_age_days`; summary by severity and
-  status, overdue count and the oldest open issue) and the UI page `/issues`.
+  status, overdue count and the oldest open issue, within the plan and owner
+  filters only) and the UI page `/issues`.
   Also built (IR-3): `POST …/issues/from-risk/{risk_pid}` (severity from
   exposure; the risk is untouched) and `POST …/issues/from-task/{task_pid}`
   (a blocked task only; the task is untouched), one open issue per source

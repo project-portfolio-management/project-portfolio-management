@@ -18,6 +18,30 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 22 December
 
+- **A restore goes into an empty database, or replaces `public` alone (AU-185).** Without `-f`, `scripts/restore.sh` refuses a database that holds
+  anything somebody made, in any schema or in none. With `-f` it drops and replaces the whole `public` schema, what a newer release added included, and names
+  the tables that the backup does not have. Anything outside `public` is named and the restore refused, even when the backup holds it too. All of it is one
+  transaction. A restore that fails or is stopped says in what state it leaves the database and the files, and it fails if old files are left.
+  A backup that lies inside the file store is refused, as `-f` would have deleted it, and so are `-a` and `ARTIFACT_UNTAR_CMD` together.
+  An extension in the target that another role made stops the restore, which is then undone; the guide gives the way round it.
+  **Changed:** `ARTIFACT_UNTAR_CMD` needs the new `ARTIFACT_FIND_CMD`, or `-f`; without `-f` a file store that is not empty is refused; a backup with large
+  objects is refused (the guide gives the command for it). Not verified: a large database; the Compose commands on a real stack, or a signal there;
+  repeating an erasure after a restore.
+- **An upgrade and a rollback start the version they check out (AU-131).** The guide builds after each checkout, the interface included, and
+  `scripts/check-runbook-commands.py` holds the guides to it. `PPM_SERVICE_IMAGE` in `.env` names a published image instead. A rollback to 0.3.1 or earlier
+  needs a `compose.override.yaml` to keep the settings in `.env.service` and `.env.ui`; the guide gives it. Not verified: a rollback on a running stack; a
+  published image.
+- **The Compose stack takes every setting (AU-186).** Optional files `.env.service` and `.env.ui` reach the containers, and the deployment
+  guide names every setting the service reads, its web framework's included. The check that holds it to this fails when the framework's version changes, until
+  its list has been looked at. **Breaking: `compose.yaml` needs Compose 2.24 or later.** **Removed:** `PPM_ALLOW_NEW_CLUSTER`, which never worked, as
+  PostgreSQL's own image refuses an old volume too; PostgreSQL 18 to 19 uses a new volume, and the guide was rehearsed both ways with 40 plans.
+  Not verified: `.env.ui` with a running interface; `podman-compose`; a Compose older than 2.24.
+- **A command that only looks no longer runs the migrations (AU-184).** The guides give `--no-deps`, and
+  `scripts/check-runbook-commands.py` holds them to it in CI.
+- **Governance and sign-in guides say what the service does (AU-187).** The health-check scope has its third case again, the data-flow page says
+  that webhooks carry the plan's title, and built controls are no longer called unbuilt. The Entra guide uses Microsoft's present name for the token version.
+  The chaos test has a Compose project of its own. Not done: Entra without Keycloak was not tried; a whole chaos run after the change; two links in two
+  role briefs of ten locales need a translation.
 - **The governance page sends the decision that was chosen (AU-124).** In any language but English it sent translated words, and an untouched box was recorded as
   approved. All twelve choices now send the service's codes, and the upgrade guide has a query to find reviews that may be wrong. Not done: nothing is repaired.
 - **An emptied number box is not a zero (AU-163).** On the critical path, escalations, issues, simulation, automation, governance, leveling and key result forms.

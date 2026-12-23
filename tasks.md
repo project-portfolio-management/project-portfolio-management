@@ -5349,7 +5349,7 @@ Order and reasons: [`plan.md`](plan.md) §100. A fix is one commit with its spec
   two writers ends at the sum.
 - [x] **AU-130 (S, service, high) — Board trends show the oldest snapshots.** **Fixed 2026-12-22 (`5f603bc9`).** **Acceptance:** the newest are returned, in date order; a test
   has more snapshots than the limit.
-- [ ] **AU-131 (S, operations, high) — The upgrade and rollback guides do not do what they say.** **Acceptance:** both build or name the
+- [ ] **AU-131 (S, operations, high) — The upgrade and rollback guides do not do what they say.** **Text and check fixed 2026-12-23; open until the rollback has been run on a stack.** **Acceptance:** both build or name the
   image they start; no old version is written as the example; the rollback is run once from the text, and the guide says so.
 
 ### Service and database

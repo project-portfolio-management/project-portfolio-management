@@ -48,7 +48,12 @@ fn contains(haystack: &[u8], needle: &[u8]) -> bool {
 #[must_use]
 pub fn content_problems(media_type: &str, bytes: &[u8]) -> Vec<String> {
     let mut out = Vec::new();
+    let is_text = matches!(media_type, "text/plain" | "text/csv" | "text/markdown");
     for (magic, what) in EXECUTABLE_SIGNATURES {
+        // Two letters that text may start with. A real program is not text, and the check below refuses it (AU-176).
+        if is_text && *magic == b"MZ".as_slice() {
+            continue;
+        }
         if starts(bytes, magic) {
             out.push(format!(
                 "the file is {what}, which is not accepted as an attachment"
@@ -63,16 +68,14 @@ pub fn content_problems(media_type: &str, bytes: &[u8]) -> Vec<String> {
         "image/webp" => bytes.len() >= 12 && starts(bytes, b"RIFF") && &bytes[8..12] == b"WEBP",
         "application/pdf" => contains(&bytes[..bytes.len().min(1024)], b"%PDF-"),
         t if t.starts_with("application/vnd.openxmlformats-officedocument.") => {
-            starts(bytes, b"PK\x03\x04")
-                && contains(&bytes[..bytes.len().min(4096)], b"[Content_Types].xml")
+            // The format does not say where in the file this part is; some programs write it last (AU-176).
+            starts(bytes, b"PK\x03\x04") && contains(bytes, b"[Content_Types].xml")
         }
         "application/json" => {
             std::str::from_utf8(bytes).is_ok()
                 && serde_json::from_slice::<serde_json::Value>(bytes).is_ok()
         }
-        "text/plain" | "text/csv" | "text/markdown" => {
-            std::str::from_utf8(bytes).is_ok() && !bytes.contains(&0)
-        }
+        _ if is_text => std::str::from_utf8(bytes).is_ok() && !bytes.contains(&0),
         _ => true,
     };
     if !matches_declared {
@@ -185,6 +188,25 @@ mod tests {
                 &docx
             )
             .is_empty()
+        );
+    }
+
+    /// AU-176: a workbook whose content types part is written last, and text that starts with the letters MZ.
+    #[test]
+    fn a_late_content_types_part_and_text_starting_with_mz_pass() {
+        let xlsx = [
+            b"PK\x03\x04".as_slice(),
+            &vec![7; 200_000],
+            b"PK\x03\x04[Content_Types].xml",
+        ]
+        .concat();
+        let sheet = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+        assert!(content_problems(sheet, &xlsx).is_empty());
+        assert!(content_problems("text/csv", b"MZ-code,name\n1,a\n").is_empty());
+        assert_eq!(
+            content_problems("text/csv", b"MZ\x90\0\x03\0").len(),
+            1,
+            "a program is not text"
         );
     }
 

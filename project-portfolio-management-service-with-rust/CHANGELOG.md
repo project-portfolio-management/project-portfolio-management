@@ -9,6 +9,11 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Fixed — two attachments wrongly refused (AU-176) (2026-12-23)
+
+- `[Content_Types].xml` may be anywhere in an Office file; a text may start with `MZ` unless it holds a NUL.
+- Not done: the ZIP directory itself is not read.
+
 ### Fixed — what is in use, and what no longer is (AU-175) (2026-12-23)
 
 - `DELETE /api/workflows/{pid}` checks the tasks that follow the deployment's default, for the default in force; two withdrawals are one after the other.

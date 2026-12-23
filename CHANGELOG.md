@@ -18,6 +18,8 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 23 December
 
+- **More honest attachments are accepted (AU-176).** An Office file whose content list is not its first entry was refused, and so was a text that starts with "MZ".
+  Not done: the check looks for the entry's name in the bytes and does not read the ZIP directory, as before.
 - **The default workflow is not withdrawn from under live work, and a closed change request lets its issues go (AU-175).** Plans that were deleted no longer keep a
   framework or a workflow in use. Two requests that claim one issue at once do not both get it. Not done: a task moved into a state while its workflow is being
   withdrawn; the item's guard for registers.

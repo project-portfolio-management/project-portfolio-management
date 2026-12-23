@@ -2034,6 +2034,8 @@ and its English `detail`; each fact a screen must show is a field, not only Engl
 - **A decision is made once.** A threshold decision closes its exception only while that is open, and a programme's status
   is read under the lock that writes it, so the second of two at the same moment is `409` (AU-174). Test:
   `tests/programme_gates.rs`.
+- **What an attachment must look like.** An Office file is a ZIP file with `[Content_Types].xml` anywhere in it; text may
+  start with the letters `MZ`, but is refused with a NUL in it, as every program is (AU-176). Tests: `content_check`.
 
 ## Figures: bounds and fallbacks (FIG-1 to FIG-3, from `spec/rust-checked-arithmetic`)
 

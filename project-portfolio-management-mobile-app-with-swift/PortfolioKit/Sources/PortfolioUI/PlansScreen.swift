@@ -39,6 +39,7 @@ struct PlansScreen: View {
                             verbatim: model.answeredQuery.isEmpty
                                 ? Copy.plansEmpty.text : Copy.plansNoResults(model.answeredQuery))
                     }
+                    if model.more { Text(verbatim: Copy.plansCut(plans.count)).font(.footnote) }
                     ForEach(plans) { plan in
                         NavigationLink(value: Route.plan(plan)) {
                             Text(verbatim: plan.name).frame(minHeight: 44, alignment: .leading)

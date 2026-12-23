@@ -102,14 +102,16 @@ struct PlanScreen: View {
         SummaryListItem(term: term) { Text(verbatim: value ?? Copy.planNotSet.text) }
     }
 
-    private func children(_ children: [PlanRef]) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
+    private func children(_ page: PlanPage) -> some View {
+        let children = page.plans
+        return VStack(alignment: .leading, spacing: 8) {
             Text(verbatim: Copy.planChildren.text)
                 .font(.title3.bold())
                 .accessibilityAddTraits(.isHeader)
             if children.isEmpty {
                 Text(verbatim: Copy.planNoChildren.text)
             }
+            if page.more { Text(verbatim: Copy.planChildrenCut(children.count)).font(.footnote) }
             ForEach(children) { child in
                 NavigationLink(value: Route.plan(child)) {
                     HStack {

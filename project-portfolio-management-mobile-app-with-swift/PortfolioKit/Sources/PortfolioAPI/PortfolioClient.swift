@@ -23,15 +23,21 @@ public struct PortfolioClient: Sendable {
         _ = try await send(Endpoints.ready(base: baseURL))
     }
 
-    public func listPlans(parent: String? = nil) async throws(APIError) -> [PlanRef] {
+    public func listPlans(parent: String? = nil) async throws(APIError) -> PlanPage {
         let token = try await bearer()
-        return try decode([PlanRef].self, try await send(Endpoints.listPlans(base: baseURL, parent: parent, token: token)))
+        return try page(try await send(Endpoints.listPlans(base: baseURL, parent: parent, token: token)))
     }
 
-    public func searchPlans(_ query: String) async throws(APIError) -> [PlanRef] {
+    public func searchPlans(_ query: String) async throws(APIError) -> PlanPage {
         let token = try await bearer()
-        return try decode(
-            [PlanRef].self, try await send(Endpoints.searchPlans(base: baseURL, query: query, token: token)))
+        return try page(try await send(Endpoints.searchPlans(base: baseURL, query: query, token: token)))
+    }
+
+    /// The first page of a list of plans; a `Link` header with `rel="next"` says that more follow (AU-150).
+    private func page(_ response: HTTPResponse) throws(APIError) -> PlanPage {
+        let link = response.headers["link"] ?? ""
+        let more = link.range(of: #";\s*rel="?next"?"#, options: [.regularExpression, .caseInsensitive]) != nil
+        return PlanPage(plans: try decode([PlanRef].self, response), more: more)
     }
 
     public func plan(_ pid: String) async throws(APIError) -> Plan {

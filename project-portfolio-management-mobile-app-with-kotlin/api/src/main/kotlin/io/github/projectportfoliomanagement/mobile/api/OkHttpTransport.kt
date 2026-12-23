@@ -29,7 +29,8 @@ public class OkHttpTransport(
             throw IOException("the request could not be built")
         }
         client.newCall(built).execute().use { response ->
-            return HttpResponse(response.code, response.body.string())
+            val headers = response.headers.names().associate { it.lowercase() to response.headers.values(it).joinToString(", ") }
+            return HttpResponse(response.code, response.body.string(), headers)
         }
     }
 }

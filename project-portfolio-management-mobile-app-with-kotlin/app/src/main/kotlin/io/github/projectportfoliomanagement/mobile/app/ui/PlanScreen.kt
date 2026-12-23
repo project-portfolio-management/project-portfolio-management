@@ -46,8 +46,9 @@ import io.github.lilydesignsystem.core.RecordListStatus
 import io.github.projectportfoliomanagement.mobile.api.ApiError
 import io.github.projectportfoliomanagement.mobile.api.ApiResult
 import io.github.projectportfoliomanagement.mobile.api.Plan
-import io.github.projectportfoliomanagement.mobile.api.PlanRef
+import io.github.projectportfoliomanagement.mobile.api.PlanPage
 import io.github.projectportfoliomanagement.mobile.api.Task
+import io.github.projectportfoliomanagement.mobile.api.TaskPage
 import io.github.projectportfoliomanagement.mobile.api.TaskStatuses
 import io.github.projectportfoliomanagement.mobile.app.AppGraph
 import io.github.projectportfoliomanagement.mobile.app.R
@@ -60,11 +61,11 @@ class PlanViewModel(private val graph: AppGraph, private val pid: String) : View
         private set
     var error by mutableStateOf<ApiError?>(null)
         private set
-    var children by mutableStateOf<List<PlanRef>?>(null)
+    var children by mutableStateOf<PlanPage?>(null)
         private set
     var childrenError by mutableStateOf<ApiError?>(null)
         private set
-    var tasks by mutableStateOf<List<Task>?>(null)
+    var tasks by mutableStateOf<TaskPage?>(null)
         private set
     var tasksError by mutableStateOf<ApiError?>(null)
         private set
@@ -133,7 +134,7 @@ class PlanViewModel(private val graph: AppGraph, private val pid: String) : View
                     // Supersede any earlier in-flight load so stale pre-move task status cannot overwrite this move.
                     loadSeq++
                     loadJob?.cancel()
-                    tasks = tasks?.map { if (it.pid == task.pid) result.value else it }
+                    tasks = tasks?.let { page -> page.copy(tasks = page.tasks.map { if (it.pid == task.pid) result.value else it }) }
                     MoveOutcome(task, result.value.status, null, attempt)
                 }
                 // The task keeps the status it had: the list is not touched.
@@ -165,11 +166,13 @@ fun PlanScreen(graph: AppGraph, pid: String, onBack: () -> Unit, onOpen: (String
 
             SectionHeading(stringResource(R.string.plan_children))
             vm.childrenError?.let { ErrorAlert(it, onRetry = vm::load) }
-            vm.children?.let { children ->
+            vm.children?.let { page ->
+                val children = page.plans
                 RecordList(
                     status = if (children.isEmpty()) RecordListStatus.NoneKnown else RecordListStatus.Known,
                     statusLabel = stringResource(if (children.isEmpty()) R.string.plan_no_children else R.string.plan_children),
                     label = stringResource(R.string.plan_children),
+                    coverageLabel = if (page.more) stringResource(R.string.plan_children_cut, children.size) else null,
                 ) {
                     val open = stringResource(R.string.plans_open)
                     children.forEach { child ->
@@ -201,11 +204,13 @@ fun PlanScreen(graph: AppGraph, pid: String, onBack: () -> Unit, onOpen: (String
                 }
             }
             vm.tasksError?.let { ErrorAlert(it, onRetry = vm::load) }
-            vm.tasks?.let { tasks ->
+            vm.tasks?.let { page ->
+                val tasks = page.tasks
                 RecordList(
                     status = if (tasks.isEmpty()) RecordListStatus.NoneKnown else RecordListStatus.Known,
                     statusLabel = stringResource(if (tasks.isEmpty()) R.string.plan_no_tasks else R.string.plan_tasks),
                     label = stringResource(R.string.plan_tasks),
+                    coverageLabel = if (page.truncated) stringResource(R.string.plan_tasks_cut, tasks.size) else null,
                 ) {
                     tasks.forEach { task -> TaskRow(task, onMove = { moving = task }) }
                 }

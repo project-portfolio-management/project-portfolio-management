@@ -9,8 +9,8 @@ class RouteTransport : HttpTransport {
     val requests = mutableListOf<HttpRequest>()
     private val routes = mutableMapOf<String, HttpResponse>()
 
-    fun on(method: String, url: String, status: Int, body: String) {
-        routes["$method $url"] = HttpResponse(status, body)
+    fun on(method: String, url: String, status: Int, body: String, headers: Map<String, String> = emptyMap()) {
+        routes["$method $url"] = HttpResponse(status, body, headers)
     }
 
     /** Runs once a request has arrived and before it is answered, so a test can hold the answer back. */

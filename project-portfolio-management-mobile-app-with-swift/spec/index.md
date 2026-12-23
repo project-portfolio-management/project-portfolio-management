@@ -91,8 +91,8 @@ saved; the app does not go on with settings that would be gone at the next launc
   not report this fault, so `ProminentButtonTests` measures the buttons' pixels in light and dark.
 - A `422` on a move (a WIP limit, a workflow refusal) is shown in a `LilyAlert` on the move sheet with the service's
   reason; any other answer the app does not expect, including a success it cannot read, says so with the HTTP status.
-- Lists show the first page the service returns only (plans: its default page; tasks: up to 2,000, with a note when the
-  service says more follow). Paging through `Link: rel="next"` is not built.
+- Lists show the first page the service returns only (plans: its default page; tasks: up to 2,000), with a note when there is more
+  (MA-6, AU-150).
 - A task's status is the words "Status: In review" on its row, a plan's status a Lily `Tag`, and the move sheet marks the
   present status with the words "Current status".
 - The UI tests run `performAccessibilityAudit`, on an iOS Simulator, on every screen at the default text size and at

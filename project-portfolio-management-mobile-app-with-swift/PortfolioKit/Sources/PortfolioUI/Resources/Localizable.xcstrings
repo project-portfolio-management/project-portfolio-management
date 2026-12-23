@@ -505,6 +505,18 @@
         }
       }
     },
+    "plan.childrenCut": {
+      "comment": "Above the first page of child plans, when the service has more",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Only the first %lld child plans are shown."
+          }
+        }
+      }
+    },
     "plan.code": {
       "comment": "Term: the plan's code",
       "extractionState": "manual",
@@ -729,6 +741,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "Account"
+          }
+        }
+      }
+    },
+    "plans.cut": {
+      "comment": "Above the first page of plans, when the service has more",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Only the first %lld plans are shown. To find another, search for more of its name."
           }
         }
       }

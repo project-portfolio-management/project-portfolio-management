@@ -30,6 +30,11 @@ class OkHttpTransportTest {
         assertEquals("""{"status":"done"}""", recorded.body?.utf8())
     }
 
+    @Test fun theNextLinkIsRead() {
+        server.enqueue(MockResponse.Builder().code(200).addHeader("Link", "<x>; rel=\"next\"").body("[]").build())
+        assertEquals(ApiResult.Ok(PlanPage(emptyList(), more = true)), ApiClient(server.url("/").toString(), OkHttpTransport()).listPlans())
+    }
+
     // AU-147: an address saved before the check refused it, or a token no header can carry, is a failed call and not a crash.
     @Test fun aRequestThatCannotBeBuiltIsAFailedCall() {
         val failed = ApiResult.Failed(ApiError.Unreachable(ApiError.Unreachable.Reason.Network))

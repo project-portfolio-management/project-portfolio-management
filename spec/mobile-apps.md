@@ -133,14 +133,30 @@ another Lily monorepo checkout to use it instead. When Lily publishes, the apps 
 - A unit test for each call's request (method, path, headers, body) and for decoding each answer, including a
   `{"Custom": …}` status and an unknown field, against a stub transport; no test needs a running service.
 - A unit test for each row of MA-3.
-- Lists show the first page the service answers; following `Link: rel=next` is not built.
+- Lists show the first page the service answers (100 plans, 50 matches of a search, 2,000 tasks); following `Link: rel=next` is not built.
+  A plans list, a search, a list of child plans or a task list that has more says "Only the first N … are shown", above its rows: the
+  `Link` header says so for plans and `truncated` for tasks (AU-150).
 - The PKCE pieces (verifier, `S256` challenge, `state` check) are unit-tested with the RFC 7636 appendix B vector.
 - UI tests drive the plans list, the plan screen, a move, and a create against the stub, and run the accessibility
   audit (MA-4).
 
-**Known defects (audit of 22 December 2026, read and not run on a device).** Lists are cut at the first page
-without saying so (AU-150). Sign-in on Android 12L and earlier was mended on
-23 December 2026 (AU-128), and still has to be run once on an emulator at API 32 or lower before a release.
+**Known gap.** Sign-in on Android 12L and earlier was mended on 23 December 2026 (AU-128), and still has to be run once on an emulator at
+API 32 or lower before a release.
+
+### Differences between the apps
+
+The two apps do the same (AU-150), except here. A new difference is added to this table with its reason, or is a defect.
+
+| iOS | Android | Why |
+| --- | --- | --- |
+| A date is set with a switch and the system's date picker | A date is typed as `YYYY-MM-DD` or picked, and its form is checked before sending | The iOS picker cannot hold "no date", so a switch says it; Android's has no field of its own, so text is offered beside it |
+| A create with no name is sent, and the service refuses it | A create with no name is stopped in the app | Android checks its typed dates first, and the name with them; on iOS nothing typed has a form to check |
+| Pulling a list down reads it again | A list is read again when its screen is opened | iOS lists have the gesture from the system; it is not built on Android |
+| A plan's fields, children and tasks are read together, and one that fails is an error for the whole screen, in place of what it showed | They are read in turn; what fails is said in its place, and the rest stays | Not decided: each was written alone, and both say what failed and offer **Try again** |
+| The account menu on the plans leads to the server settings | The server settings are reached from the sign-in screen, after signing out | The Android bar has the one action; saving another server signs out anyway |
+| A task moves by pressing its row, and closes on success | A task has a **Move** button, a dialog and a message on success | Each platform's usual way to choose one of a few |
+| A call is given up after 20 seconds with nothing received | After 15 to connect, 30 with nothing received, or 45 in all | Not decided: the limits each HTTP client offers |
+| Some words | Some words | Each app's were written alone; the meaning is the same. The words about lists were made alike on 23 December 2026, the others were not |
 
 ## MA-7 Not built in the first slice
 

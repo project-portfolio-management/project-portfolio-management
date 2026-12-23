@@ -138,6 +138,9 @@ public data class Task(
     @SerialName("blocked_days") val blockedDays: Int? = null,
 )
 
+/** The first page of a list of plans. [more]: the service has others, which the app does not fetch (MA-6). */
+public data class PlanPage(val plans: List<PlanRef>, val more: Boolean = false)
+
 /** `GET /api/plans/{pid}/tasks` envelope (counts/limit ignored when unused). */
 @Serializable
 public data class TaskPage(

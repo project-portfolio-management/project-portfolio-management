@@ -57,8 +57,9 @@
     <!-- MA-1.3 Plans -->
     <string name="plans_title">Plans</string>
     <string name="plans_search">Search plans</string>
-    <string name="plans_none">No plans</string>
-    <string name="plans_none_found">No plans match your search</string>
+    <string name="plans_none">There are no active plans.</string>
+    <string name="plans_none_found">No plans match “%1$s”.</string>
+    <string name="plans_cut">Only the first %1$d plans are shown. To find another, search for more of its name.</string>
     <string name="plans_open">Open plan</string>
     <string name="plans_new">New plan</string>
 
@@ -71,11 +72,13 @@
     <string name="plan_code">Code</string>
     <string name="plan_start_date">Start date</string>
     <string name="plan_target_date">Target date</string>
-    <string name="plan_organisation">Organisation</string>
+    <string name="plan_organisation">Owner</string>
     <string name="plan_children">Child plans</string>
-    <string name="plan_no_children">No child plans</string>
+    <string name="plan_no_children">This plan has no child plans.</string>
+    <string name="plan_children_cut">Only the first %1$d child plans are shown.</string>
     <string name="plan_tasks">Tasks</string>
-    <string name="plan_no_tasks">No tasks</string>
+    <string name="plan_no_tasks">This plan has no tasks.</string>
+    <string name="plan_tasks_cut">Only the first %1$d tasks are shown.</string>
     <string name="task_status">Task status</string>
     <string name="task_due">Due %1$s</string>
     <plurals name="task_points">

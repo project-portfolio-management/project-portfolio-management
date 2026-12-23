@@ -12,8 +12,8 @@ public data class HttpRequest(
     val body: String? = null,
 )
 
-/** One HTTP answer, of any status. */
-public data class HttpResponse(val status: Int, val body: String)
+/** One HTTP answer, of any status. The names in [headers] are in lower case. */
+public data class HttpResponse(val status: Int, val body: String, val headers: Map<String, String> = emptyMap())
 
 /** Sends a request and returns the answer, whatever its status; throws [IOException] when there is no answer. */
 public fun interface HttpTransport {

@@ -32,7 +32,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.projectportfoliomanagement.mobile.api.ApiError
 import io.github.projectportfoliomanagement.mobile.api.ApiResult
-import io.github.projectportfoliomanagement.mobile.api.PlanRef
+import io.github.projectportfoliomanagement.mobile.api.PlanPage
 import io.github.projectportfoliomanagement.mobile.app.AppGraph
 import io.github.projectportfoliomanagement.mobile.app.R
 import kotlinx.coroutines.Job
@@ -42,7 +42,11 @@ import kotlinx.coroutines.withContext
 
 class PlansViewModel(private val graph: AppGraph) : ViewModel() {
     var query by mutableStateOf("")
-    var plans by mutableStateOf<List<PlanRef>?>(null)
+    var plans by mutableStateOf<PlanPage?>(null)
+        private set
+
+    /** What [plans] answers: the text searched for, or empty for the whole list. */
+    var answered by mutableStateOf("")
         private set
     var error by mutableStateOf<ApiError?>(null)
         private set
@@ -57,7 +61,7 @@ class PlansViewModel(private val graph: AppGraph) : ViewModel() {
             val api = graph.api()
             val result = withContext(graph.io) { if (q.isEmpty()) api.listPlans() else api.searchPlans(q) }
             when (result) {
-                is ApiResult.Ok -> { plans = result.value; error = null }
+                is ApiResult.Ok -> { plans = result.value; answered = q; error = null }
                 is ApiResult.Failed -> if (result.error == ApiError.Unauthorized) graph.sessionExpired(since) else error = result.error
             }
         }
@@ -99,14 +103,15 @@ fun PlansScreen(graph: AppGraph, onOpen: (String) -> Unit, onNew: () -> Unit, on
                     vm.error?.let { ErrorAlert(it, onRetry = { vm.load() }) }
                     val plans = vm.plans
                     when {
-                        plans == null && vm.error == null -> Text(stringResource(R.string.loading))
-                        plans != null && plans.isEmpty() -> Text(
-                            stringResource(if (vm.query.isBlank()) R.string.plans_none else R.string.plans_none_found),
+                        plans == null -> if (vm.error == null) Text(stringResource(R.string.loading))
+                        plans.plans.isEmpty() -> Text(
+                            if (vm.answered.isEmpty()) stringResource(R.string.plans_none) else stringResource(R.string.plans_none_found, vm.answered),
                         )
+                        plans.more -> Text(stringResource(R.string.plans_cut, plans.plans.size))
                     }
                 }
             }
-            items(vm.plans.orEmpty(), key = { it.pid }) { plan ->
+            items(vm.plans?.plans.orEmpty(), key = { it.pid }) { plan ->
                 val open = stringResource(R.string.plans_open)
                 ListItem(
                     headlineContent = { Text(plan.name) },

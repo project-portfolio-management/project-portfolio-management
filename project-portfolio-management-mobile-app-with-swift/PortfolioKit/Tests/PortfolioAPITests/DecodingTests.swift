@@ -14,12 +14,12 @@ import Testing
     @Test func planRefsIgnoreUnknownFields() async throws {
         let (client, _) = client(#"[{"pid":"a","name":"Harbour","kind":"Program","new":1},{"pid":"b","name":"Quay"}]"#)
         let refs = try await client.listPlans()
-        #expect(refs == [PlanRef(pid: "a", name: "Harbour"), PlanRef(pid: "b", name: "Quay")])
+        #expect(refs.plans == [PlanRef(pid: "a", name: "Harbour"), PlanRef(pid: "b", name: "Quay")])
     }
 
     @Test func searchAnswersRefs() async throws {
         let (client, transport) = client(#"[{"pid":"a","name":"Harbour"}]"#)
-        #expect(try await client.searchPlans("harb") == [PlanRef(pid: "a", name: "Harbour")])
+        #expect(try await client.searchPlans("harb").plans == [PlanRef(pid: "a", name: "Harbour")])
         #expect(transport.requests.first?.path == "/api/plans/search")
     }
 
@@ -108,6 +108,23 @@ import Testing
     @Test func aBodyOfTheWrongShapeIsAnInvalidResponse() async {
         let (client, _) = client(#"{"plans":[]}"#)
         await #expect(throws: APIError.unexpected(status: 200, detail: nil)) { try await client.listPlans() }
+    }
+
+    /// AU-150: `Link: rel="next"` on a list of plans says that more follow.
+    @Test(arguments: [
+        (#"<https://p.example.org/api/plans?cursor=c>; rel="next""#, true),
+        (#"<https://p.example.org/api/plans>; rel="prev", <https://p.example.org/api/plans?cursor=c>; rel=next"#, true),
+        (#"<https://p.example.org/api/plans?rel=next>; rel="prev""#, false),
+        (nil, false),
+    ] as [(String?, Bool)])
+    func aListOfPlansSaysWhenMoreFollow(link: String?, more: Bool) async throws {
+        let transport = ScriptedTransport { _ in
+            HTTPResponse(status: 200, headers: link.map { ["link": $0] } ?? [:], body: Data("[]".utf8))
+        }
+        let client = PortfolioClient(baseURL: URL(string: "https://p.example.org")!, transport: transport)
+        #expect(try await client.listPlans().more == more)
+        #expect(try await client.listPlans(parent: "a").more == more)
+        #expect(try await client.searchPlans("a").more == more)
     }
 
     /// A task's due date is a date to the service, so a malformed one is still refused. A plan's dates are free text

@@ -9,6 +9,15 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [0.1.0] — Unreleased
 
+### Fixed — lists cut in silence (AU-150, 2026-12-23)
+
+The plans, a search and the child plans were cut at the service's first page without a word; the task list already said so. Each now says
+"Only the first N … are shown" when the service's `Link` header names a next page. Decoding and view-model tests. The differences from
+the Android app that stay are in `../spec/mobile-apps.md` with their reasons.
+
+- **Not done:** the next pages are still not fetched. The stub never has more than a page, so no UI test or accessibility audit shows
+  the new line.
+
 ### Fixed — a cancelled request, and a sign-out that waited (AU-148, 2026-12-23)
 
 Typing on while a search ran cancelled it, and the cancelled request was shown as "the service could not be reached". It is now an

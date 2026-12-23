@@ -2,6 +2,12 @@
 
 ## 0.1.0 (unreleased)
 
+Fixed (AU-150, 2026-12-23): the plans, a search, the child plans and the tasks were cut at the service's first page without a word. Each now says
+"Only the first N … are shown" when there is more. A search that finds nothing names the text that was searched, not what has been
+typed since, and the words for empty lists and for the owner are the iOS app's. Tests of each (the ones of the screens failed before).
+The differences from the iOS app that stay are in `../spec/mobile-apps.md` with their reasons. **Not done:** the next pages are still not
+fetched, and other small differences in wording stay.
+
 Fixed (AU-149, 2026-12-23): rotating the phone lost the typed plan and went back to the list. The place in the app, the typed plan, the
 search text and a save under way are now kept while the activity is made again, in memory only; a sign-out still drops them.
 Tests make the activity again (failed before), and check that the typed text is not in its saved state. **Not done:** not run

@@ -52,7 +52,7 @@ import Testing
         await model.load()
         guard case .loaded(let content) = model.state else { Issue.record("not loaded"); return }
         #expect(content.plan.code == "HRB-2026")
-        #expect(content.children.map(\.name) == ["Quay wall survey"])
+        #expect(content.children.plans.map(\.name) == ["Quay wall survey"])
         #expect(content.tasks.map(\.status) == [.todo, .inProgress, .inReview, .blocked, .done])
     }
 
@@ -221,6 +221,26 @@ import Testing
         let plans = PlansViewModel(app: readyApp(ScriptedTransport { _ in throw URLError(.cancelled) }))
         await plans.load()
         #expect(plans.state == .loading)
+    }
+
+    /// AU-150: a list that is not the whole one says so, for the rows it shows.
+    @Test func aCutListIsKnownToTheScreen() async {
+        let stub = StubTransport()
+        let app = readyApp(ScriptedTransport { request in
+            var answer = try await stub.send(request)
+            if request.query["q"] == nil { answer.headers["link"] = #"<x>; rel="next""# }
+            return answer
+        })
+        let plans = PlansViewModel(app: app)
+        await plans.load()
+        #expect(plans.more)
+        plans.query = "quay"
+        await plans.load()
+        #expect(!plans.more)
+        let plan = PlanViewModel(ref: PlanRef(pid: StubFixtures.harbourPID, name: "Harbour"), app: app)
+        await plan.load()
+        guard case .loaded(let content) = plan.state else { Issue.record("not loaded"); return }
+        #expect(content.children.more)
     }
 
     /// AU-146: the first try may have made the plan, so a second must be known for the same one. A changed plan is another

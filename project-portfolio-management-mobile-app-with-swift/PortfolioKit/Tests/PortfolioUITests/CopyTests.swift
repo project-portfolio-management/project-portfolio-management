@@ -36,6 +36,8 @@ import Testing
 
     @Test func placeholdersAreFilled() {
         #expect(Copy.taskPoints(5) == "Points: 5")
+        #expect(Copy.plansCut(100) == "Only the first 100 plans are shown. To find another, search for more of its name.")
+        #expect(Copy.planChildrenCut(100) == "Only the first 100 child plans are shown.")
         #expect(Copy.plansNoResults("quay") == "No plans match “quay”.")
     }
 

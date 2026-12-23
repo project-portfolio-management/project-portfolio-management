@@ -176,6 +176,52 @@ class AppUiTest {
     }
 
     // AU-18: an empty stored date reads "Not set", as on iOS; a partial one is shown as stored.
+    // AU-150: the service answers a page of each list. One that is not the whole list says so; one that is says nothing.
+    @Test fun eachListSaysWhenItIsCut() {
+        val more = mapOf("link" to "<$base/api/plans?cursor=c>; rel=\"next\"")
+        start()
+        rule.onNodeWithText("Alpha").performClick()
+        rule.onAllNodesWithText("Only the first", substring = true).assertCountEquals(0)
+        back()
+        rule.onAllNodesWithText("Only the first", substring = true).assertCountEquals(0)
+
+        service.on("GET", "$base/api/plans", 200, """[{"pid":"p1","name":"Alpha"},{"pid":"p2","name":"Beta"}]""", more)
+        service.on("GET", "$base/api/plans/search?q=bet", 200, """[{"pid":"p2","name":"Beta"}]""", more)
+        service.on("GET", "$base/api/plans?parent=p1", 200, """[{"pid":"c1","name":"Alpha child"}]""", more)
+        service.on(
+            "GET", "$base/api/plans/p1/tasks", 200,
+            """{"tasks":[{"pid":"t1","title":"Write it","status":"todo"}],"total":2001,"truncated":true}""", more,
+        )
+        field("Search plans").performTextInput("bet")
+        rule.mainClock.advanceTimeBy(400)
+        rule.waitForIdle()
+        rule.onNodeWithText("Only the first 1 plans are shown", substring = true).assertExists()
+        field("Search plans").performTextClearance()
+        rule.mainClock.advanceTimeBy(400)
+        rule.waitForIdle()
+        rule.onNodeWithText("Only the first 2 plans are shown", substring = true).assertExists()
+        checkScreen()
+        rule.onNodeWithText("Alpha").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithText("Only the first 1 child plans are shown.").assertExists()
+        rule.onNodeWithText("Only the first 1 tasks are shown.", substring = true).assertExists()
+        checkScreen()
+    }
+
+    // AU-150: the words belong to the search that was answered, not to what has been typed since.
+    @Test fun aSearchThatFindsNothingNamesWhatWasSearched() {
+        service.on("GET", "$base/api/plans/search?q=quay", 200, "[]")
+        start()
+        field("Search plans").performTextInput("quay")
+        rule.mainClock.advanceTimeBy(400)
+        rule.waitForIdle()
+        rule.onNodeWithText("No plans match “quay”.").assertExists()
+        rule.mainClock.autoAdvance = false
+        field("Search plans").performTextInput("s")
+        rule.mainClock.advanceTimeBy(100)
+        rule.onNodeWithText("No plans match “quay”.").assertExists()
+    }
+
     @Test fun anEmptyPlanDateReadsNotSetAndAPartialOneIsShownAsStored() {
         service.on("GET", "$base/api/plans/p1", 200, """{"name":"Alpha","start_date":"","target_date":"2027-06"}""")
         start()
@@ -335,7 +381,7 @@ class AppUiTest {
         createSlowly { back() }
         assertNotNull(service.sent("POST", "$base/api/plans"))
         rule.onNodeWithText("Alpha").assertExists()
-        rule.onNodeWithText("No tasks").assertDoesNotExist()
+        rule.onNodeWithText("This plan has no tasks.").assertDoesNotExist()
     }
 
     // AU-19: nor does it take over a form opened since.
@@ -410,7 +456,7 @@ class AppUiTest {
             service.sent("POST", "$base/api/plans")!!.body,
         )
         rule.onNodeWithText("Gamma").assertExists()
-        rule.onNodeWithText("No tasks").assertExists()
+        rule.onNodeWithText("This plan has no tasks.").assertExists()
         checkScreen()
     }
 

@@ -30,33 +30,28 @@ public class ApiClient(
     public fun checkReady(): ApiResult<Unit> = call("GET", "/_health/ready", null, authorised = false) { }
 
     /** `GET /api/plans`: the active plans. */
-    public fun listPlans(): ApiResult<List<PlanRef>> =
-        call("GET", "/api/plans", null) { WireJson.decodeFromString(planRefs, it) }
+    public fun listPlans(): ApiResult<PlanPage> = plans("/api/plans")
 
     /** `GET /api/plans/search?q=`. */
-    public fun searchPlans(query: String): ApiResult<List<PlanRef>> =
-        call("GET", "/api/plans/search?q=${percentEncode(query)}", null) { WireJson.decodeFromString(planRefs, it) }
+    public fun searchPlans(query: String): ApiResult<PlanPage> = plans("/api/plans/search?q=${percentEncode(query)}")
 
     /** `GET /api/plans/{pid}`. */
     public fun getPlan(pid: String): ApiResult<Plan> =
-        call("GET", "/api/plans/${percentEncode(pid)}", null) { WireJson.decodeFromString(Plan.serializer(), it) }
+        call("GET", "/api/plans/${percentEncode(pid)}", null) { WireJson.decodeFromString(Plan.serializer(), it.body) }
 
     /** `GET /api/plans?parent={pid}`: the plan's direct children. */
-    public fun childPlans(pid: String): ApiResult<List<PlanRef>> =
-        call("GET", "/api/plans?parent=${percentEncode(pid)}", null) { WireJson.decodeFromString(planRefs, it) }
+    public fun childPlans(pid: String): ApiResult<PlanPage> = plans("/api/plans?parent=${percentEncode(pid)}")
 
     /** `GET /api/plans/{pid}/tasks`. */
-    public fun tasks(pid: String): ApiResult<List<Task>> =
-        call("GET", "/api/plans/${percentEncode(pid)}/tasks", null) {
-            WireJson.decodeFromString(TaskPage.serializer(), it).tasks
-        }
+    public fun tasks(pid: String): ApiResult<TaskPage> =
+        call("GET", "/api/plans/${percentEncode(pid)}/tasks", null) { WireJson.decodeFromString(TaskPage.serializer(), it.body) }
 
     /** `PATCH /api/plans/{pid}/tasks/{tid}` with `{"status": …}`; answers the moved task. */
     public fun moveTask(pid: String, taskPid: String, status: String): ApiResult<Task> = call(
         "PATCH",
         "/api/plans/${percentEncode(pid)}/tasks/${percentEncode(taskPid)}",
         WireJson.encodeToString(TaskMove.serializer(), TaskMove(status)),
-    ) { WireJson.decodeFromString(Task.serializer(), it) }
+    ) { WireJson.decodeFromString(Task.serializer(), it.body) }
 
     /**
      * `POST /api/plans`; answers `{pid, name}`. A `409` is [ApiError.Duplicate] or [ApiError.EarlierTry].
@@ -69,7 +64,7 @@ public class ApiClient(
         WireJson.encodeToString(NewPlan.serializer(), plan),
         isCreate = true,
         idempotencyKey = idempotencyKey,
-    ) { WireJson.decodeFromString(PlanRef.serializer(), it) }
+    ) { WireJson.decodeFromString(PlanRef.serializer(), it.body) }
 
     /** The request [call] sends; public so tests can state it exactly. */
     public fun request(
@@ -86,6 +81,11 @@ public class ApiClient(
         return HttpRequest(method, base + path, headers, body)
     }
 
+    /** The first page of a list of plans; a `Link` header with `rel="next"` says that more follow (AU-150). */
+    private fun plans(path: String): ApiResult<PlanPage> = call("GET", path, null) {
+        PlanPage(WireJson.decodeFromString(planRefs, it.body), more = nextLink.containsMatchIn(it.headers["link"].orEmpty()))
+    }
+
     private fun <T> call(
         method: String,
         path: String,
@@ -93,7 +93,7 @@ public class ApiClient(
         authorised: Boolean = true,
         isCreate: Boolean = false,
         idempotencyKey: String? = null,
-        decode: (String) -> T,
+        decode: (HttpResponse) -> T,
     ): ApiResult<T> {
         val response = try {
             transport.execute(request(method, path, body, authorised, idempotencyKey))
@@ -106,7 +106,7 @@ public class ApiClient(
             return ApiResult.Failed(ErrorMapping.fromResponse(response.status, response.body, isCreate))
         }
         return try {
-            ApiResult.Ok(decode(response.body))
+            ApiResult.Ok(decode(response))
         } catch (e: IllegalArgumentException) {
             // kotlinx.serialization's SerializationException is an IllegalArgumentException.
             ApiResult.Failed(ApiError.Unexpected(response.status, e.message))
@@ -114,6 +114,7 @@ public class ApiClient(
     }
 
     private companion object {
+        val nextLink = Regex(""";\s*rel="?next"?""", RegexOption.IGNORE_CASE)
         val planRefs: KSerializer<List<PlanRef>> = ListSerializer(PlanRef.serializer())
     }
 }

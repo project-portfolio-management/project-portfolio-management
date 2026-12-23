@@ -9,12 +9,12 @@ import Testing
     let client = PortfolioClient(baseURL: URL(string: "http://127.0.0.1:5150")!, transport: StubTransport())
 
     @Test func listsTopLevelPlansAndChildren() async throws {
-        #expect(try await client.listPlans().map(\.name) == ["Harbour redevelopment", "Library digitisation"])
-        #expect(try await client.listPlans(parent: StubFixtures.harbourPID).map(\.name) == ["Quay wall survey"])
+        #expect(try await client.listPlans().plans.map(\.name) == ["Harbour redevelopment", "Library digitisation"])
+        #expect(try await client.listPlans(parent: StubFixtures.harbourPID).plans.map(\.name) == ["Quay wall survey"])
     }
 
     @Test func searches() async throws {
-        #expect(try await client.searchPlans("quay").map(\.pid) == [StubFixtures.quayPID])
+        #expect(try await client.searchPlans("quay").plans.map(\.pid) == [StubFixtures.quayPID])
     }
 
     @Test func movesATask() async throws {

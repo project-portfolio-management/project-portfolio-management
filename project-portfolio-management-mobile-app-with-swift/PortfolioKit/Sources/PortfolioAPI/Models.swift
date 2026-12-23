@@ -315,6 +315,12 @@ public struct PlanTask: Sendable, Hashable, Decodable, Identifiable {
     }
 }
 
+/// The first page of a list of plans. `more`: the service has others, which the app does not fetch (MA-6).
+public struct PlanPage: Sendable, Hashable {
+    public let plans: [PlanRef]
+    public let more: Bool
+}
+
 /// `GET /api/plans/{pid}/tasks`: an object, not a bare array (`counts` is not read).
 public struct TaskList: Sendable, Hashable, Decodable {
     public let tasks: [PlanTask]

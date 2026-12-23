@@ -125,6 +125,8 @@ public final class PlansViewModel {
     public private(set) var state: Loadable<[PlanRef]> = .loading
     /// The query the loaded rows answer ("" for the plain list).
     public private(set) var answeredQuery = ""
+    /// The service has more plans than the loaded rows (AU-150).
+    public private(set) var more = false
     @ObservationIgnored private let app: AppModel
     @ObservationIgnored private var loadSeq = 0
     /// What the last load that ended showed. A cancelled one goes back to it (AU-148).
@@ -143,10 +145,11 @@ public final class PlansViewModel {
         let q = query.trimmingCharacters(in: .whitespacesAndNewlines)
         if case .loaded = state {} else { state = .loading }
         do {
-            let rows = q.isEmpty ? try await client.listPlans() : try await client.searchPlans(q)
+            let page = q.isEmpty ? try await client.listPlans() : try await client.searchPlans(q)
             guard session == app.sessionID, seq == loadSeq else { return }
             answeredQuery = q
-            state = .loaded(rows)
+            more = page.more
+            state = .loaded(page.plans)
         } catch {
             if session != app.sessionID || seq != loadSeq || app.handle(error) { return }
             if error == .cancelled || Task.isCancelled {
@@ -165,7 +168,7 @@ public final class PlansViewModel {
 public final class PlanViewModel {
     public struct Content: Sendable, Equatable {
         public var plan: Plan
-        public var children: [PlanRef]
+        public var children: PlanPage
         public var tasks: [PlanTask]
         public var truncated: Bool
     }

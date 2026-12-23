@@ -2,6 +2,7 @@
 package io.github.projectportfoliomanagement.mobile.api
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -28,7 +29,7 @@ class ApiClientTest {
 
     @Test fun listPlansSendsTheHeadersAndReadsRefs() {
         val (stub, api) = client(HttpResponse(200, """[{"pid":"p1","name":"Alpha","extra":1},{"pid":"p2","name":"Beta"}]"""))
-        assertEquals(listOf(PlanRef("p1", "Alpha"), PlanRef("p2", "Beta")), ok(api.listPlans()))
+        assertEquals(PlanPage(listOf(PlanRef("p1", "Alpha"), PlanRef("p2", "Beta"))), ok(api.listPlans()))
         assertEquals(HttpRequest("GET", "https://ppm.example.org/api/plans", authed, null), stub.requests.single())
     }
 
@@ -55,7 +56,7 @@ class ApiClientTest {
 
     @Test fun searchEncodesTheQuery() {
         val (stub, api) = client(HttpResponse(200, """[{"pid":"p1","name":"Café & co"}]"""))
-        assertEquals(listOf(PlanRef("p1", "Café & co")), ok(api.searchPlans("café & co")))
+        assertEquals(PlanPage(listOf(PlanRef("p1", "Café & co"))), ok(api.searchPlans("café & co")))
         assertEquals("https://ppm.example.org/api/plans/search?q=caf%C3%A9%20%26%20co", stub.requests.single().url)
         assertEquals("GET", stub.requests.single().method)
     }
@@ -83,9 +84,23 @@ class ApiClientTest {
         assertNull(plan.kind)
     }
 
+    // AU-150: `Link: rel="next"` on a list of plans says that more follow.
+    @Test fun aListOfPlansSaysWhenMoreFollow() {
+        fun more(link: String?): Boolean {
+            val calls = listOf(ApiClient::listPlans, { it.searchPlans("a") }, { it.childPlans("p1") })
+            val pages = calls.map { ok(it(client(HttpResponse(200, "[]", link?.let { l -> mapOf("link" to l) }.orEmpty())).second)).more }
+            assertEquals("each list alike", 1, pages.toSet().size)
+            return pages.first()
+        }
+        assertTrue(more("""<https://ppm.example.org/api/plans?cursor=c>; rel="next""""))
+        assertTrue(more("<https://ppm.example.org/api/plans>; rel=\"prev\", <https://ppm.example.org/api/plans?cursor=c>; rel=next"))
+        assertFalse(more("""<https://ppm.example.org/api/plans?rel=next>; rel="prev""""))
+        assertFalse(more(null))
+    }
+
     @Test fun childPlansUseTheParentQuery() {
         val (stub, api) = client(HttpResponse(200, """[{"pid":"c1","name":"Child"}]"""))
-        assertEquals(listOf(PlanRef("c1", "Child")), ok(api.childPlans("p1")))
+        assertEquals(PlanPage(listOf(PlanRef("c1", "Child"))), ok(api.childPlans("p1")))
         assertEquals(HttpRequest("GET", "https://ppm.example.org/api/plans?parent=p1", authed, null), stub.requests.single())
     }
 
@@ -96,7 +111,7 @@ class ApiClientTest {
             "counts":{"blocked":1},"total":1,"truncated":false,"limit":100}"""
         val (stub, api) = client(HttpResponse(200, body))
         assertEquals(
-            listOf(Task("t1", "Write it", null, "blocked", "person:7", 3, "2027-02-01", 4)),
+            TaskPage(listOf(Task("t1", "Write it", null, "blocked", "person:7", 3, "2027-02-01", 4)), total = 1, truncated = false),
             ok(api.tasks("p1")),
         )
         assertEquals(HttpRequest("GET", "https://ppm.example.org/api/plans/p1/tasks", authed, null), stub.requests.single())

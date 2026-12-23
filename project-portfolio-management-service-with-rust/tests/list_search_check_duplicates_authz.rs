@@ -432,3 +432,78 @@ async fn hidden_candidates_take_no_place_from_a_visible_duplicate_in_an_import()
     })
     .await;
 }
+
+/// `GET /api/capacity-commitments` filters first and cuts after: what it lists, and whether it says it was cut,
+/// follows from the commitments it can list (AU-172).
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (DB_URL); run with `cargo test -- --ignored`"]
+async fn the_commitments_list_filters_first_and_cuts_after() {
+    axa_test::own_process!();
+    let (keys, kid) = keys_and_kid();
+    let policy = json!({ "rules": [
+        { "effect": "deny", "actions": ["read"],
+          "when": { "dept": ["outsider"], "resource.stage": ["g0_concept"] } },
+        { "effect": "allow", "actions": ["write"], "when": { "access": ["write"] } }
+    ] });
+    unsafe {
+        std::env::set_var("PROJECT_PORTFOLIO_MANAGEMENT_REQUIRE_AUTH", "1");
+        std::env::set_var("PROJECT_PORTFOLIO_MANAGEMENT_PASETO_KEYS", keys.to_string());
+        std::env::set_var(
+            "PROJECT_PORTFOLIO_MANAGEMENT_ABAC_POLICY",
+            policy.to_string(),
+        );
+        std::env::set_var(
+            "PROJECT_PORTFOLIO_MANAGEMENT_SEARCH_INDEX_PATH",
+            std::env::temp_dir().join(format!("ppm-commitments-index-{}", std::process::id())),
+        );
+        std::env::set_var("PROJECT_PORTFOLIO_MANAGEMENT_SEARCH_BOOT_REINDEX", "0");
+    }
+
+    request::<App, _, _>(|request, ctx| async move {
+        let mut plans = Vec::new();
+        for body in [gated_plan(), ordinary_plan()] {
+            let (k, v) = auth_header(&mint(&kid, &[("access", &["write"])]));
+            let made = request.post("/api/plans").add_header(k, v).json(&body).await;
+            assert_eq!(made.status_code(), 200, "{}", made.text());
+            plans.push(made.json::<Value>()["pid"].as_str().expect("pid").to_string());
+        }
+        for (sql, plan) in [
+            ("UPDATE plans SET stage = 'g0_concept' WHERE pid = $1::uuid", &plans[0]),
+            (
+                "INSERT INTO capacity_commitments (pid, pool_pid, plan_pid, kind, month, committed_milli_fte)
+                 SELECT gen_random_uuid(), gen_random_uuid(), $1::uuid, 'supply', '2026-05-01', 1000
+                 FROM generate_series(1, 1001)",
+                &plans[0],
+            ),
+            (
+                "INSERT INTO capacity_commitments (pid, pool_pid, plan_pid, kind, month, committed_milli_fte)
+                 SELECT gen_random_uuid(), gen_random_uuid(), $1::uuid, 'supply', '2026-01-01', 1000
+                 FROM generate_series(1, 3)",
+                &plans[1],
+            ),
+        ] {
+            sqlx::query(sql)
+                .bind(plan)
+                .execute(project_portfolio_management::db::pool(&ctx))
+                .await
+                .expect("the setup");
+        }
+        for (attrs, listed, truncated) in [
+            (("dept", ["outsider"]), 3, false),
+            (("access", ["write"]), 1000, true),
+        ] {
+            let (k, v) = auth_header(&mint(&kid, &[(attrs.0, &attrs.1)]));
+            let answer: Value = request
+                .get("/api/capacity-commitments")
+                .add_header(k, v)
+                .await
+                .json();
+            assert_eq!(
+                (answer["commitments"].as_array().map(Vec::len), &answer["truncated"]),
+                (Some(listed), &json!(truncated)),
+            );
+        }
+    })
+    .await;
+}

@@ -775,19 +775,31 @@ async fn list_commitments(
     let belongs = caller
         .claims()
         .is_some_and(|c| c.attrs.contains_key("organization"));
-    // Both of those, and hidden and deleted plans, are left out in the query, so that they do not use up the row limit (AU-38).
+    // Every filter comes first and the cut after (AU-38, AU-172): the plans, then their commitments.
     let hidden = super::plan_access::HiddenScope::of(&ctx, &caller)
         .await?
         .plan_pids();
-    // The latest months are the ones kept, and one more is read, to know whether any were left out (AU-172).
+    let plans_of: Vec<Uuid> = sqlx::query_scalar(
+        "SELECT DISTINCT c.plan_pid FROM capacity_commitments c
+         WHERE c.plan_pid <> ALL($1::uuid[]) AND (NOT $2 OR c.organization_pid = ANY($3::uuid[]))",
+    )
+    .bind(hidden)
+    .bind(belongs)
+    .bind(&mine)
+    .fetch_all(crate::db::pool(&ctx))
+    .await?;
+    let readable: Vec<Uuid> = super::plan_access::readable_plans(&ctx, &caller, &plans_of)
+        .await
+        .into_iter()
+        .collect();
+    // The latest months are the ones kept, and one more is read, to know whether any were left out.
     let mut rows: Vec<commitments::Model> = sqlx::query_as(
         "SELECT c.* FROM capacity_commitments c
-         JOIN plans p ON p.pid = c.plan_pid AND p.deleted_at IS NULL
-         WHERE c.plan_pid <> ALL($2::uuid[]) AND (NOT $3 OR c.organization_pid = ANY($4::uuid[]))
+         WHERE c.plan_pid = ANY($2::uuid[]) AND (NOT $3 OR c.organization_pid = ANY($4::uuid[]))
          ORDER BY c.month DESC, c.id DESC LIMIT $1",
     )
     .bind(i64::try_from(COMMITMENTS_LISTED + 1).unwrap_or(i64::MAX))
-    .bind(hidden)
+    .bind(readable)
     .bind(belongs)
     .bind(mine)
     .fetch_all(crate::db::pool(&ctx))
@@ -795,13 +807,6 @@ async fn list_commitments(
     let truncated = rows.len() > COMMITMENTS_LISTED;
     rows.truncate(COMMITMENTS_LISTED);
     rows.reverse();
-    let plans_of: Vec<Uuid> = rows
-        .iter()
-        .map(|r| r.plan_pid)
-        .collect::<BTreeSet<_>>()
-        .into_iter()
-        .collect();
-    let readable = super::plan_access::readable_plans(&ctx, &caller, &plans_of).await;
     let sends: HashMap<(Uuid, Uuid, Date), peer_demand_sends::Model> =
         sqlx::query_as::<_, peer_demand_sends::Model>("SELECT * FROM peer_demand_sends")
             .fetch_all(crate::db::pool(&ctx))
@@ -819,7 +824,6 @@ async fn list_commitments(
     .collect();
     format::json(serde_json::json!({
         "commitments": rows.iter()
-            .filter(|r| readable.contains(&r.plan_pid))
             .map(|r| {
                 let mut j = commitment_json(r);
                 let sent = sends.get(&(r.pool_pid, r.plan_pid, r.month));

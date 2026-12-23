@@ -9,6 +9,11 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Fixed — the commitments list filters first and cuts after (AU-172, continued) (2026-12-23)
+
+- `GET /api/capacity-commitments` now makes every filter before it keeps the 1,000 latest months and sets `truncated`. The other lists that got a flag for AU-172 were read again and already do so.
+- Not measured: the time of the list in a deployment with very many programmes.
+
 ### Fixed — two writes that left no audit row (AU-159) (2026-12-23)
 
 - Deleting a custom checklist template and rejecting a held import row now write an audit row in the same transaction: when it cannot be written, nothing is changed. The row of a rejection names the import job

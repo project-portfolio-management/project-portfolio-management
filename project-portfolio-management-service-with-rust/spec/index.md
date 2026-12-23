@@ -2070,14 +2070,14 @@ and its English `detail`; each fact a screen must show is a field, not only Engl
     longest open are the last to be left out;
   - the evidence pack holds the 2,000 oldest audit rows of its window (`truncated`; a CSV says it in the header
     `x-report-truncated` and in its file name);
-  - `GET /api/capacity-commitments` keeps the 1,000 latest months, oldest first (`truncated`);
+  - `GET /api/capacity-commitments` filters first and cuts after: it keeps the 1,000 latest months, oldest first (`truncated`);
   - `GET /api/tolerances` and the weekly digest measure at most 200 plans, only plans that have a tolerance, their own or
     inherited; the digest says when more have one (`plans_not_measured`, and a sentence in the message);
   - the flow, ageing and forecast answers read at most 1,000 tasks of a plan, the unfinished first and then the last finished,
     and carry `board`: `tasks`, `tasks_read`, `truncated`;
   - the issue register's summary counts within the `plan` and `owner` filters, whatever the others.
 
-  Tests: `tests/requests/limits_after_filters.rs`.
+  Tests: `tests/requests/limits_after_filters.rs`, `the_commitments_list_filters_first_and_cuts_after`.
 - **A line draws only on an allocation of its own source.** `PUT …/budget-lines/{line}/funding-source` to another source
   takes the line off its allocation in the same transaction; the answer (`left_allocation_pid`) and the audit row name the
   one it left. A line that an earlier version left on another source's allocation does not count there (AU-170). Test:

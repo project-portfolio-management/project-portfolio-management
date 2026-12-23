@@ -18,6 +18,8 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 23 December
 
+- **The test of a stopped restore waits until its session has gone.** The restore drill failed once in CI, as the test compared the database while the server was still ending that session. The
+  restore itself is not changed.
 - **The weekly mutation run was read (OA-7).** Six mutants were missed, in five of its eight shards; five are closed by two tests, two simplified lines and one listed exclusion that another
   test covers. The sixth waits for a decision (AU-108), so the job stays red. No behaviour changed. Shard 7 lost its runner and was run on a laptop: none of its 813 was
   missed; ten that ran out of time on the busy machine were run again with a longer limit, and caught.

@@ -34,6 +34,13 @@ fail() { echo "FAILED: $1" >&2; [ ! -f "$work/log" ] || cat "$work/log" >&2; exi
 sql() { psql "$url" -XAtq -v ON_ERROR_STOP=1 -c "$1"; }
 # The schema and the rows of every table, as text.
 state() { pg_dump --no-owner --dbname="${1:-$url}" | grep -vE '^.(un)?restrict '; }
+# The server ends a stopped session a moment after its client has gone, and until then it may hold locks that `state` wants.
+gone() {
+  n=0
+  until [ "$(psql "$admin" -XAtc "select count(*) from pg_stat_activity where datname = '$name' and backend_type = 'client backend'")" = 0 ]; do
+    n=$((n + 1)); [ "$n" -lt 150 ] || fail "$1"; sleep 0.1
+  done
+}
 
 trap cleanup EXIT
 trap 'exit 1' HUP INT TERM
@@ -121,6 +128,7 @@ kill -TERM "$restore"
 if wait "$restore"; then fail "a stopped restore ended well"; fi
 [ $(($(date +%s) - start)) -lt 15 ] || fail "the signal did not stop the restore"
 grep -q 'stopped by a signal; the database is as it was' "$work/log" || fail "a stopped restore did not say what became of the database"
+gone "the session of a stopped restore stays"
 state | cmp -s - "$work/new" || fail "a stopped restore changed the database"
 
 # Stopped while it waits for somebody's lock: it ends soon as well, and leaves the queue for the lock.
@@ -140,6 +148,7 @@ soon 0 "the stopped restore still waits for the lock"
 psql "$admin" -XAtqc "select pg_terminate_backend(pid) from pg_stat_activity where datname = '$name'" > /dev/null
 wait "$locker" 2> /dev/null || true
 locker=""
+gone "a session stays after it was ended"
 state | cmp -s - "$work/new" || fail "a stopped restore changed the database"
 
 # With files: a restore of the database that fails, over tables that exist, leaves the store alone.

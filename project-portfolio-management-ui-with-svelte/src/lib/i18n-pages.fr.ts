@@ -3812,9 +3812,6 @@ export const PAGES_FR: Record<PageKey, string> = {
   "p.me.no_due_date": "Sans échéance",
   "p.plans.pid.leveling": "Nivellement",
   "p.plans.pid.cost_and_schedule_risk": "Risque de coût et de délai",
-  "p.plans.pid.board.todo": "À faire",
-  "p.plans.pid.board.in_progress": "En cours",
-  "p.plans.pid.board.in_review": "En revue",
   "p.common.business_day_one": "{n} jour ouvré",
   "p.common.business_day_other": "{n} jours ouvrés",
   "p.common.calendar_day_one": "{n} jour calendaire",
@@ -5668,11 +5665,6 @@ export const PAGES_FR: Record<PageKey, string> = {
   "p.kanban.board_label": "Vos tâches par statut",
   "p.kanban.loading": "Chargement de votre tableau…",
   "p.kanban.none": "Vous n'avez aucune tâche ouverte.",
-  "p.kanban.todo": "À faire",
-  "p.kanban.in_progress": "En cours",
-  "p.kanban.in_review": "En revue",
-  "p.kanban.blocked": "Bloqué",
-  "p.kanban.done": "Fait",
   "p.kanban.card_count": "{n} cartes",
   "p.kanban.move_button": "Déplacer {title}",
   "p.kanban.move_menu": "Déplacer vers la colonne",
@@ -5685,6 +5677,15 @@ export const PAGES_FR: Record<PageKey, string> = {
     "Impossible de déplacer la tâche ; le tableau est inchangé.",
   "p.kanban.hidden":
     "{n} tâches ne sont pas affichées car vous n'avez pas accès en lecture à leurs plans.",
+  "p.kanban.states_differ":
+    "Vos plans n'ont pas tous les mêmes états. Une colonne que tous les plans n'ont pas nomme les siens, et une tâche ne se déplace que vers un état de son propre plan.",
+  "p.kanban.in_plans": "Plans : {n}",
+  "p.taskboard.not_in_workflow": "absent du flux de travail du plan",
+  "p.taskboard.at_most": "{n} au maximum",
+  "p.taskboard.over_limit": "▲ au-dessus de la limite : {n} sur {limit}",
+  "p.taskboard.move_refused": "{title} ne peut pas être déplacé vers {column}",
+  "p.taskboard.states_unread":
+    "Certains états propres aux plans n'ont pas pu être lus. Les états standard sont affichés à leur place.",
   "p.dashboard.my_home": "Ma page d'accueil",
   "p.demo.banner":
     "Ceci est une démonstration avec des données fictives. Rien ici n'est réel.",

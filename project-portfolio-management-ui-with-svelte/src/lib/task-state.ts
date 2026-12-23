@@ -6,23 +6,25 @@ import type { PlanWorkflow } from "./api/ppm.js";
 export type StateCategory =
   PlanWorkflow["workflow"]["states"][number]["category"];
 
-/** The states of a plan that names none of its own, in the board's order, as the service has them. */
-const BUILT_IN: ReadonlyArray<{ key: string; category: StateCategory }> = [
-  { key: "todo", category: "todo" },
-  { key: "in_progress", category: "active" },
-  { key: "in_review", category: "active" },
-  { key: "blocked", category: "waiting" },
-  { key: "done", category: "done" },
+/** A state as a workflow gives it, as far as the pages here read it. */
+export type TaskState = Pick<
+  PlanWorkflow["workflow"]["states"][number],
+  "key" | "label" | "labels" | "category"
+> & { wip_limit?: number | null };
+
+/** The states of a plan that names none of its own, with the labels the service gives them. */
+const BUILT_IN: readonly TaskState[] = [
+  { key: "todo", label: "To do", category: "todo" },
+  { key: "in_progress", label: "In progress", category: "active" },
+  { key: "in_review", label: "In review", category: "active" },
+  { key: "blocked", label: "Blocked", category: "waiting" },
+  { key: "done", label: "Done", category: "done" },
 ];
 
-/** The labels the service gives the built-in states. */
-const SEEDED_LABEL: Record<string, string> = {
-  todo: "To do",
-  in_progress: "In progress",
-  in_review: "In review",
-  done: "Done",
-  blocked: "Blocked",
-};
+/** The built-in state of this key, if there is one. */
+export function builtInState(key: string): TaskState | undefined {
+  return BUILT_IN.find((s) => s.key === key);
+}
 
 /**
  * Whether a state is a built-in one with the service's own label, so that the catalogue has the word for it. A state that
@@ -30,7 +32,7 @@ const SEEDED_LABEL: Record<string, string> = {
  * the two is in force when the plan has none of its own.
  */
 export function isSeeded(state: { key: string; label: string }): boolean {
-  return SEEDED_LABEL[state.key] === state.label;
+  return builtInState(state.key)?.label === state.label;
 }
 
 /** A state's category: as the plan's workflow says, else as the built-in states have it, else undefined. */
@@ -40,7 +42,7 @@ export function categoryOf(
 ): StateCategory | undefined {
   return (
     workflow?.workflow.states.find((s) => s.key === status)?.category ??
-    BUILT_IN.find((s) => s.key === status)?.category
+    builtInState(status)?.category
   );
 }
 
@@ -55,6 +57,6 @@ export function isFinished(
 /** The states in force: the workflow's own, else the built-in ones. */
 export function statesOf(
   workflow: PlanWorkflow | null | undefined,
-): ReadonlyArray<{ key: string; category: StateCategory }> {
+): readonly TaskState[] {
   return workflow?.workflow.states ?? BUILT_IN;
 }

@@ -58,7 +58,7 @@ test.describe("task board", () => {
     await stub(page, []);
     await page.goto("/en-001/plans/w-1/board");
     const board = page.getByTestId("task-board");
-    for (const col of ["Todo", "In progress", "In review", "Done", "Blocked"])
+    for (const col of ["To do", "In progress", "In review", "Done", "Blocked"])
       await expect(
         board.getByRole("columnheader", { name: new RegExp(col) }),
       ).toBeVisible();
@@ -100,6 +100,154 @@ test.describe("task board", () => {
       .getByRole("button", { name: "CSV" })
       .click();
     expect((await download).suggestedFilename()).toBe("tasks.csv");
+  });
+
+  test.describe("on a plan with states of its own (AU-189)", () => {
+    const state = (
+      key: string,
+      label: string,
+      category: string,
+      over: Record<string, unknown> = {},
+    ) => ({
+      key,
+      label,
+      category,
+      wip_limit: null,
+      is_initial: false,
+      is_terminal: false,
+      ...over,
+    });
+    const OWN = {
+      plan_pid: "w-1",
+      applies_to: "task",
+      source: "plan",
+      constrained: true,
+      workflow: {
+        states: [
+          state("ready", "Ready", "todo", { is_initial: true }),
+          state("building", "Building", "active", { wip_limit: 1 }),
+          state("testing", "Testing", "active"),
+          state("live", "Live", "done"),
+        ],
+        transitions: [
+          { from: "ready", to: "building", roles: [] },
+          { from: "ready", to: "testing", roles: [] },
+          { from: "building", to: "testing", roles: [] },
+          { from: "testing", to: "live", roles: [] },
+        ],
+      },
+    };
+    const OWN_TASKS = [
+      TASK("t1", "Wire the API", "ready"),
+      TASK("t2", "Survey the route", "building"),
+      TASK("t3", "Fix the signal", "blocked"),
+    ];
+    async function stubOwn(
+      page: Page,
+      moves: { url: string; body: string }[] = [],
+      tasks = OWN_TASKS,
+    ) {
+      await stub(page, moves);
+      await page.route(/\/api\/plans\/w-1\/tasks(\?.*)?$/, (r) =>
+        r.fulfill({ json: { tasks, truncated: false, total: tasks.length } }),
+      );
+      await page.route("**/api/plans/w-1/workflow", (r) =>
+        r.fulfill({ json: OWN }),
+      );
+    }
+    const headers = (page: Page) =>
+      page.getByTestId("task-board").getByRole("columnheader");
+    /** The column a card stands in, by its place in the row. */
+    const columnOf = (page: Page, title: string) =>
+      page
+        .getByTestId("task-board")
+        .getByRole("gridcell")
+        .filter({ hasText: title })
+        .evaluate((cell) => (cell as HTMLTableCellElement).cellIndex);
+
+    test("the columns are the plan's states, and a task in another one stands in a column of its own", async ({
+      page,
+    }) => {
+      await stubOwn(page);
+      await page.goto("/en-001/plans/w-1/board");
+      await expect(headers(page)).toHaveText([
+        /^\s*Ready/,
+        /^\s*Building/,
+        /^\s*Testing/,
+        /^\s*Live/,
+        /^\s*Blocked\s+not in the plan's workflow/,
+      ]);
+      expect(await columnOf(page, "Wire the API")).toBe(0);
+      expect(await columnOf(page, "Survey the route")).toBe(1);
+      expect(await columnOf(page, "Fix the signal")).toBe(4);
+    });
+
+    test("a card moves only where the workflow and the limit let it, and the state is what is sent", async ({
+      page,
+    }) => {
+      const moves: { url: string; body: string }[] = [];
+      await stubOwn(page, moves);
+      await page.goto("/en-001/plans/w-1/board");
+      await expect(headers(page).nth(1)).toContainText("at most 1");
+      await page.getByRole("button", { name: /^Move Wire the API/ }).click();
+      const option = (name: string) => page.getByRole("option", { name });
+      // Building holds its one task; Live and Blocked are not where the workflow lets it go.
+      for (const name of ["Building", "Live", "Blocked"])
+        await expect(option(name)).toHaveAttribute("aria-disabled", "true");
+      await option("Testing").click();
+      await expect
+        .poll(() => moves.map((m) => m.body))
+        .toEqual(['{"status":"testing"}']);
+    });
+
+    test("a card is dropped on a state, and not on one the workflow refuses", async ({
+      page,
+    }) => {
+      const moves: { url: string; body: string }[] = [];
+      await stubOwn(page, moves);
+      await page.goto("/en-001/plans/w-1/board");
+      const cells = page.getByTestId("task-board").getByRole("gridcell");
+      const card = page.getByTestId("task-board").getByText("Survey the route");
+      await card.dragTo(cells.nth(3));
+      expect(moves).toEqual([]);
+      await card.dragTo(cells.nth(2));
+      await expect
+        .poll(() => moves.map((m) => m.body))
+        .toEqual(['{"status":"testing"}']);
+    });
+
+    test("a column over its limit says so", async ({ page }) => {
+      await stubOwn(
+        page,
+        [],
+        [
+          TASK("t1", "Wire the API", "building"),
+          TASK("t2", "Survey the route", "building"),
+        ],
+      );
+      await page.goto("/en-001/plans/w-1/board");
+      await expect(headers(page).nth(1)).toContainText("over the limit");
+    });
+
+    test("states that cannot be read are said to be the standard ones, and no task is put under another", async ({
+      page,
+    }) => {
+      await stubOwn(page);
+      await page.route("**/api/plans/w-1/workflow", (r) =>
+        r.fulfill({ status: 500, json: { error: "x" } }),
+      );
+      await page.goto("/en-001/plans/w-1/board");
+      await expect(page.getByTestId("states-unread")).toBeVisible();
+      await expect(headers(page)).toHaveText([
+        /^\s*To do/,
+        /^\s*In progress/,
+        /^\s*In review/,
+        /^\s*Blocked/,
+        /^\s*Done/,
+        /^\s*ready/,
+        /^\s*building/,
+      ]);
+    });
   });
 
   for (const locale of ["en-001", "cy-001"]) {

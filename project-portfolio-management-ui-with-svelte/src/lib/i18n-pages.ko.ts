@@ -3653,9 +3653,6 @@ export const PAGES_KO: Record<PageKey, string> = {
   "p.me.no_due_date": "기한 없음",
   "p.plans.pid.leveling": "평준화",
   "p.plans.pid.cost_and_schedule_risk": "비용 및 일정 위험",
-  "p.plans.pid.board.todo": "할 일",
-  "p.plans.pid.board.in_progress": "진행 중",
-  "p.plans.pid.board.in_review": "검토 중",
   "p.common.business_day_one": "영업일 {n}일",
   "p.common.business_day_other": "영업일 {n}일",
   "p.common.calendar_day_one": "달력일 {n}일",
@@ -5413,11 +5410,6 @@ export const PAGES_KO: Record<PageKey, string> = {
   "p.kanban.board_label": "상태별 내 작업",
   "p.kanban.loading": "보드를 불러오는 중…",
   "p.kanban.none": "미완료 작업이 없습니다.",
-  "p.kanban.todo": "할 일",
-  "p.kanban.in_progress": "진행 중",
-  "p.kanban.in_review": "검토 중",
-  "p.kanban.blocked": "차단됨",
-  "p.kanban.done": "완료",
   "p.kanban.card_count": "카드 {n}개",
   "p.kanban.move_button": "{title} 이동",
   "p.kanban.move_menu": "열로 이동",
@@ -5429,6 +5421,15 @@ export const PAGES_KO: Record<PageKey, string> = {
   "p.kanban.could_not_move":
     "작업을 옮길 수 없습니다. 보드는 이전 상태 그대로입니다.",
   "p.kanban.hidden": "계획을 읽을 수 없어 작업 {n}개를 표시하지 않았습니다.",
+  "p.kanban.states_differ":
+    "계획마다 상태가 모두 같지는 않습니다. 모든 계획에 있지 않은 열에는 해당 계획의 이름이 표시되며, 작업은 자기 계획의 상태로만 옮길 수 있습니다.",
+  "p.kanban.in_plans": "계획: {n}",
+  "p.taskboard.not_in_workflow": "계획의 워크플로에 없음",
+  "p.taskboard.at_most": "최대 {n}",
+  "p.taskboard.over_limit": "▲ 한도 초과: {limit} 중 {n}",
+  "p.taskboard.move_refused": "{title}을(를) {column}(으)로 옮길 수 없습니다",
+  "p.taskboard.states_unread":
+    "계획 고유의 상태 일부를 읽지 못했습니다. 대신 표준 상태를 표시합니다.",
   "p.dashboard.my_home": "내 홈 페이지",
   "p.demo.banner":
     "가상의 데이터로 된 데모입니다. 여기 있는 것은 모두 실제가 아닙니다.",

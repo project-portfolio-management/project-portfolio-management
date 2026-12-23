@@ -3714,9 +3714,6 @@ export const PAGES_JA: Record<PageKey, string> = {
   "p.me.no_due_date": "期限なし",
   "p.plans.pid.leveling": "平準化",
   "p.plans.pid.cost_and_schedule_risk": "コストとスケジュールのリスク",
-  "p.plans.pid.board.todo": "未着手",
-  "p.plans.pid.board.in_progress": "進行中",
-  "p.plans.pid.board.in_review": "レビュー中",
   "p.common.business_day_one": "{n} 営業日",
   "p.common.business_day_other": "{n} 営業日",
   "p.common.calendar_day_one": "{n} 暦日",
@@ -5500,11 +5497,6 @@ export const PAGES_JA: Record<PageKey, string> = {
   "p.kanban.board_label": "ステータス別の自分のタスク",
   "p.kanban.loading": "ボードを読み込み中…",
   "p.kanban.none": "未完了のタスクはありません。",
-  "p.kanban.todo": "未着手",
-  "p.kanban.in_progress": "進行中",
-  "p.kanban.in_review": "レビュー中",
-  "p.kanban.blocked": "ブロック中",
-  "p.kanban.done": "完了",
   "p.kanban.card_count": "{n} 枚のカード",
   "p.kanban.move_button": "{title} を移動",
   "p.kanban.move_menu": "列へ移動",
@@ -5517,6 +5509,15 @@ export const PAGES_JA: Record<PageKey, string> = {
     "タスクを移動できませんでした。ボードは元のままです。",
   "p.kanban.hidden":
     "{n} 件のタスクは、その計画を閲覧できないため表示されていません。",
+  "p.kanban.states_differ":
+    "計画によって状態が異なります。すべての計画にはない列には、その状態を持つ計画の名前が表示されます。タスクは自分の計画の状態にだけ移動できます。",
+  "p.kanban.in_plans": "計画: {n}",
+  "p.taskboard.not_in_workflow": "計画のワークフローにない状態",
+  "p.taskboard.at_most": "最大 {n}",
+  "p.taskboard.over_limit": "▲ 上限超過: {limit} に対して {n}",
+  "p.taskboard.move_refused": "{title} は {column} に移動できません",
+  "p.taskboard.states_unread":
+    "計画独自の状態の一部を読み込めませんでした。代わりに標準の状態を表示しています。",
   "p.dashboard.my_home": "マイホーム",
   "p.demo.banner":
     "これは架空のデータによるデモです。ここにあるものは実在しません。",

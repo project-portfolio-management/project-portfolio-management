@@ -3751,9 +3751,6 @@ export const PAGES_ID: Record<PageKey, string> = {
   "p.me.no_due_date": "Tanpa tanggal jatuh tempo",
   "p.plans.pid.leveling": "Perataan",
   "p.plans.pid.cost_and_schedule_risk": "Risiko biaya dan jadwal",
-  "p.plans.pid.board.todo": "Akan dikerjakan",
-  "p.plans.pid.board.in_progress": "Sedang dikerjakan",
-  "p.plans.pid.board.in_review": "Dalam tinjauan",
   "p.common.business_day_one": "{n} hari kerja",
   "p.common.business_day_other": "{n} hari kerja",
   "p.common.calendar_day_one": "{n} hari kalender",
@@ -5558,11 +5555,6 @@ export const PAGES_ID: Record<PageKey, string> = {
   "p.kanban.board_label": "Tugas Anda menurut status",
   "p.kanban.loading": "Memuat papan Anda…",
   "p.kanban.none": "Anda tidak memiliki tugas terbuka.",
-  "p.kanban.todo": "Akan dikerjakan",
-  "p.kanban.in_progress": "Sedang dikerjakan",
-  "p.kanban.in_review": "Dalam tinjauan",
-  "p.kanban.blocked": "Terhambat",
-  "p.kanban.done": "Selesai",
   "p.kanban.card_count": "{n} kartu",
   "p.kanban.move_button": "Pindahkan {title}",
   "p.kanban.move_menu": "Pindah ke kolom",
@@ -5575,6 +5567,15 @@ export const PAGES_ID: Record<PageKey, string> = {
     "Tugas tidak dapat dipindahkan; papan tetap seperti semula.",
   "p.kanban.hidden":
     "{n} tugas tidak ditampilkan karena rencananya tidak dapat Anda baca.",
+  "p.kanban.states_differ":
+    "Rencana Anda tidak semuanya memiliki keadaan yang sama. Kolom yang tidak dimiliki setiap rencana menyebutkan rencananya, dan tugas hanya dapat dipindahkan ke keadaan dalam rencananya sendiri.",
+  "p.kanban.in_plans": "Rencana: {n}",
+  "p.taskboard.not_in_workflow": "tidak ada dalam alur kerja rencana",
+  "p.taskboard.at_most": "paling banyak {n}",
+  "p.taskboard.over_limit": "▲ melebihi batas: {n} dari {limit}",
+  "p.taskboard.move_refused": "{title} tidak dapat dipindahkan ke {column}",
+  "p.taskboard.states_unread":
+    "Beberapa keadaan milik rencana tidak dapat dibaca. Sebagai gantinya ditampilkan keadaan standar.",
   "p.dashboard.my_home": "Beranda Saya",
   "p.demo.banner":
     "Ini adalah demonstrasi dengan data fiktif. Tidak ada yang nyata di sini.",

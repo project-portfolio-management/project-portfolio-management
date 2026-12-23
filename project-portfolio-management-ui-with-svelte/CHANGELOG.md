@@ -269,6 +269,17 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [0.3.1] - 2026-12-20
 
+### Fixed — the boards have the states of the plan's workflow as their columns (AU-189, 2026-12-23)
+
+- The board of a plan and `/kanban` had five fixed columns, and a task in any other state stood under "To do". The columns are the plan's own states now, by their own names. A task
+  left in a state its workflow does not declare has a column of its own, which says so and takes no other task.
+- A card moves, by its menu or by dragging, only where the workflow lets it. The board shows a state's limit, does not offer one that is full, and says when it holds more.
+- `/kanban` spans several plans. Each state of each plan has a column, once, in the order not started, being worked on, waiting, finished. Where the plans differ, a column names its plans, and
+  a task moves only to a state of its own plan.
+- When a plan's states cannot be read, the page says so and shows the standard ones. The first column of a plan's board says "To do" and no longer "Todo".
+- Not done: a limit is not shown on `/kanban`, which knows only the reader's own tasks. Limits set for the whole deployment and moves kept for a role are not shown on either page; the service refuses
+  them, and the card goes back. `/kanban` asks once for each plan. Not run against the real service. Seven texts are machine-written in the other languages, not reviewed.
+
 ### Changed — release metadata and dependency pins (2026-12-20)
 
 - Added `<meta name="description" content="Project Portfolio Management" />` to `src/app.html`.

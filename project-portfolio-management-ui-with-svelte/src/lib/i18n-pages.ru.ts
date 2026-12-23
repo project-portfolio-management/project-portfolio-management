@@ -3822,9 +3822,6 @@ export const PAGES_RU: Record<PageKey, string> &
   "p.me.no_due_date": "Без срока",
   "p.plans.pid.leveling": "Выравнивание",
   "p.plans.pid.cost_and_schedule_risk": "Риск стоимости и сроков",
-  "p.plans.pid.board.todo": "К выполнению",
-  "p.plans.pid.board.in_progress": "В работе",
-  "p.plans.pid.board.in_review": "На проверке",
   "p.common.business_day_one": "{n} рабочий день",
   "p.common.business_day_few": "{n} рабочих дня",
   "p.common.business_day_other": "{n} рабочих дней",
@@ -5694,11 +5691,6 @@ export const PAGES_RU: Record<PageKey, string> &
   "p.kanban.board_label": "Ваши задачи по статусам",
   "p.kanban.loading": "Загрузка вашей доски…",
   "p.kanban.none": "У вас нет открытых задач.",
-  "p.kanban.todo": "К выполнению",
-  "p.kanban.in_progress": "В работе",
-  "p.kanban.in_review": "На проверке",
-  "p.kanban.blocked": "Заблокировано",
-  "p.kanban.done": "Выполнено",
   "p.kanban.card_count": "Карточек: {n}",
   "p.kanban.move_button": "Переместить «{title}»",
   "p.kanban.move_menu": "Переместить в столбец",
@@ -5711,6 +5703,15 @@ export const PAGES_RU: Record<PageKey, string> &
     "Не удалось переместить задачу; доска осталась прежней.",
   "p.kanban.hidden":
     "Задач не показано, так как их планы недоступны вам для чтения: {n}.",
+  "p.kanban.states_differ":
+    "Не у всех ваших планов одинаковые состояния. Столбец, который есть не в каждом плане, называет свои планы, а задачу можно переместить только в состояние её собственного плана.",
+  "p.kanban.in_plans": "Планов: {n}",
+  "p.taskboard.not_in_workflow": "нет в рабочем процессе плана",
+  "p.taskboard.at_most": "не более {n}",
+  "p.taskboard.over_limit": "▲ сверх предела: {n} из {limit}",
+  "p.taskboard.move_refused": "{title}: переместить в «{column}» нельзя",
+  "p.taskboard.states_unread":
+    "Не удалось прочитать некоторые собственные состояния планов. Вместо них показаны стандартные.",
   "p.dashboard.my_home": "Моя домашняя страница",
   "p.demo.banner":
     "Это демонстрация с вымышленными данными. Ничто здесь не настоящее.",

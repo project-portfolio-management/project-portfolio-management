@@ -30,7 +30,11 @@ export function stackedStates(
     for (const [key, count] of Object.entries(sample.counts))
       if (count > 0 && !states.some((s) => s.key === key))
         // A state nobody declares counts as started, as the service counts it.
-        states.push({ key, category: categoryOf(workflow, key) ?? "active" });
+        states.push({
+          key,
+          label: key,
+          category: categoryOf(workflow, key) ?? "active",
+        });
   return STACK.flatMap((c) => states.filter((s) => s.category === c).reverse());
 }
 

@@ -6792,7 +6792,7 @@ export function t(key: StringKey, values?: MessageValues): string {
 const STRING_KEY_SET: ReadonlySet<string> = new Set(STRING_KEYS);
 
 /**
- * Like {@link t}, for a key put together at run time (`p.kanban.${status}`), which the compiler
+ * Like {@link t}, for a key put together at run time (`l.enum.${group}.${value}`), which the compiler
  * cannot check. A name that is not a key comes back as it was given, as `t` does for a missing one.
  * Use `t` for a literal key, so a misspelling fails the type check.
  */

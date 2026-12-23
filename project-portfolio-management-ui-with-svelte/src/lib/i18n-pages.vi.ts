@@ -3741,9 +3741,6 @@ export const PAGES_VI: Record<PageKey, string> = {
   "p.me.no_due_date": "Không có hạn",
   "p.plans.pid.leveling": "Cân bằng tải",
   "p.plans.pid.cost_and_schedule_risk": "Rủi ro chi phí và lịch trình",
-  "p.plans.pid.board.todo": "Cần làm",
-  "p.plans.pid.board.in_progress": "Đang thực hiện",
-  "p.plans.pid.board.in_review": "Đang rà soát",
   "p.common.business_day_one": "{n} ngày làm việc",
   "p.common.business_day_other": "{n} ngày làm việc",
   "p.common.calendar_day_one": "{n} ngày theo lịch",
@@ -5544,11 +5541,6 @@ export const PAGES_VI: Record<PageKey, string> = {
   "p.kanban.board_label": "Nhiệm vụ của bạn theo trạng thái",
   "p.kanban.loading": "Đang tải bảng của bạn…",
   "p.kanban.none": "Bạn không có nhiệm vụ nào đang mở.",
-  "p.kanban.todo": "Cần làm",
-  "p.kanban.in_progress": "Đang thực hiện",
-  "p.kanban.in_review": "Đang rà soát",
-  "p.kanban.blocked": "Bị chặn",
-  "p.kanban.done": "Đã xong",
   "p.kanban.card_count": "{n} thẻ",
   "p.kanban.move_button": "Di chuyển {title}",
   "p.kanban.move_menu": "Chuyển đến cột",
@@ -5561,6 +5553,15 @@ export const PAGES_VI: Record<PageKey, string> = {
     "Không thể di chuyển nhiệm vụ; bảng giữ nguyên như cũ.",
   "p.kanban.hidden":
     "{n} nhiệm vụ không được hiển thị vì bạn không thể đọc các kế hoạch của chúng.",
+  "p.kanban.states_differ":
+    "Các kế hoạch của bạn không có cùng các trạng thái. Cột mà không phải kế hoạch nào cũng có sẽ nêu tên các kế hoạch của nó, và một nhiệm vụ chỉ chuyển được sang trạng thái của chính kế hoạch của nó.",
+  "p.kanban.in_plans": "Kế hoạch: {n}",
+  "p.taskboard.not_in_workflow": "không có trong quy trình của kế hoạch",
+  "p.taskboard.at_most": "tối đa {n}",
+  "p.taskboard.over_limit": "▲ vượt giới hạn: {n} trên {limit}",
+  "p.taskboard.move_refused": "Không thể chuyển {title} sang {column}",
+  "p.taskboard.states_unread":
+    "Không đọc được một số trạng thái riêng của các kế hoạch. Các trạng thái chuẩn được hiển thị thay thế.",
   "p.dashboard.my_home": "Trang chủ của tôi",
   "p.demo.banner":
     "Đây là bản minh họa với dữ liệu hư cấu. Không có gì ở đây là thật.",

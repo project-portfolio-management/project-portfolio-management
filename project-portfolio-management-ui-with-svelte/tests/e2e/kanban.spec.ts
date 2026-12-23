@@ -82,6 +82,115 @@ test.describe("my kanban board", () => {
     expect(patched.url).toContain("/api/plans/p1/tasks/t2");
   });
 
+  test.describe("over plans whose states differ (AU-189)", () => {
+    const state = (key: string, label: string, category: string) => ({
+      key,
+      label,
+      category,
+      wip_limit: null,
+      is_initial: false,
+      is_terminal: false,
+    });
+    const flow = (plan: string, states: unknown[]) => ({
+      plan_pid: plan,
+      applies_to: "task",
+      source: "plan",
+      constrained: false,
+      workflow: { states, transitions: [] },
+    });
+    const FLOWS: Record<string, unknown> = {
+      p1: flow("p1", [
+        state("todo", "To do", "todo"),
+        state("in_progress", "In progress", "active"),
+        state("done", "Done", "done"),
+        state("blocked", "Blocked", "waiting"),
+      ]),
+      p2: flow("p2", [
+        state("todo", "To do", "todo"),
+        state("building", "Building", "active"),
+        state("live", "Live", "done"),
+      ]),
+    };
+    async function stubTwo(page: Page, patched: { body: string; url: string }) {
+      await stub(page, patched);
+      const task = (
+        pid: string,
+        title: string,
+        status: string,
+        plan: string,
+        plan_name: string,
+      ) => ({
+        ...T(pid, title, status, null, null),
+        plan_pid: plan,
+        plan_name,
+      });
+      await page.route("**/api/me/tasks*", (r) =>
+        r.fulfill({
+          json: {
+            ...WORK,
+            buckets: {
+              overdue: [],
+              today: [
+                task("t1", "Brief the drivers", "todo", "p1", "North Line"),
+              ],
+              this_week: [
+                task("t2", "Lay the cable", "building", "p2", "South Line"),
+              ],
+              later: [],
+              undated: [],
+            },
+          },
+        }),
+      );
+      await page.route("**/api/plans/*/workflow", (r) =>
+        r.fulfill({ json: FLOWS[r.request().url().split("/").at(-2)!] }),
+      );
+      await page.route("**/api/plans/p2/tasks/*", (r) => {
+        patched.url = r.request().url();
+        patched.body = r.request().postData() ?? "";
+        return r.fulfill({ json: { pid: "t2", status: "live" } });
+      });
+    }
+
+    test("each state of each plan has a column, in the order of what it means, and names its plan when not all have it", async ({
+      page,
+    }) => {
+      await stubTwo(page, { body: "", url: "" });
+      await page.goto("/en-001/kanban");
+      await expect(page.getByTestId("states-differ")).toBeVisible();
+      await expect(page.getByRole("columnheader")).toHaveText([
+        /^\s*To do\s+1 card/,
+        /^\s*In progress\s+North Line/,
+        /^\s*Building\s+South Line/,
+        /^\s*Blocked\s+North Line/,
+        /^\s*Done\s+North Line/,
+        /^\s*Live\s+South Line/,
+      ]);
+      const at = (title: string) =>
+        page
+          .getByRole("gridcell")
+          .filter({ hasText: title })
+          .evaluate((cell) => (cell as HTMLTableCellElement).cellIndex);
+      expect(await at("Brief the drivers")).toBe(0);
+      expect(await at("Lay the cable")).toBe(2);
+    });
+
+    test("a task moves to a state of its own plan only", async ({ page }) => {
+      const patched = { body: "", url: "" };
+      await stubTwo(page, patched);
+      await page.goto("/en-001/kanban");
+      await page.getByRole("button", { name: /^Move Lay the cable/ }).click();
+      for (const name of ["In progress", "Blocked", "Done"])
+        await expect(page.getByRole("option", { name })).toHaveAttribute(
+          "aria-disabled",
+          "true",
+        );
+      await page.getByRole("option", { name: "Live" }).click();
+      await expect.poll(() => patched.body).toBe('{"status":"live"}');
+      expect(patched.url).toContain("/api/plans/p2/tasks/t2");
+    });
+  });
+
   test("puts the card back and says so when the move fails", async ({
     page,
   }) => {

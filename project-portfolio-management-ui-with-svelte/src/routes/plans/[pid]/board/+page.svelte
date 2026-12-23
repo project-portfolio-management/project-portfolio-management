@@ -1,6 +1,7 @@
 <!--
   Per-item task board (`/{collection}/{pid}/board`) — the spec-§13
-  operational Kanban on Lily's KanbanBoard: five status columns, a card
+  operational Kanban on Lily's KanbanBoard: one column for each state of the plan's workflow (`GET
+  /api/plans/{pid}/workflow`, `src/lib/task-board-view.ts`), with its limit; a card
   moves by drag or by its "Move to" menu (the PATCH board move; the service
   stamps status_changed_at / first done_at, so flow data stays true), each
   card shows its assignee and points as typed fields and a blocked task says
@@ -25,13 +26,17 @@
     PpmClient,
     type Burndown,
     type CreateTaskBody,
+    type PlanWorkflow,
     type Sprint,
     type SprintNote,
     type Standup,
     type Task,
     type Velocity,
   } from "#lib/api/ppm.js";
-  import { t, tn, localeHref } from "#lib/i18n.svelte.js";
+  import { i18n, t, tn, localeHref } from "#lib/i18n.svelte.js";
+  import { stateName } from "#lib/plan-readings-view.js";
+  import { boardColumns, columnOf, mayMove, type BoardPlan } from "#lib/task-board-view.js";
+  import type { TaskState } from "#lib/task-state.js";
   import PasteTasks from "#lib/components/PasteTasks.svelte";
   import BoardBulk from "#lib/components/BoardBulk.svelte";
   import SprintCeremonies from "#lib/components/SprintCeremonies.svelte";
@@ -44,6 +49,8 @@
   const ppm = PpmClient.withFetch();
 
   let tasks = $state<Task[] | null>(null);
+  /** The plan's workflow; null when it could not be read, and the page says so. */
+  let workflow = $state<PlanWorkflow | null>(null);
   let sprints = $state<Sprint[]>([]);
   let selectedSprint = $state("");
   let burndown = $state<Burndown | null>(null);
@@ -68,14 +75,16 @@
     const mine = ++loadTurn;
     try {
       // Independent reads in parallel, not one after another (CQ-17).
-      const [listed, sprintList, standupNow, velocityNow] = await Promise.all([
+      const [listed, flow, sprintList, standupNow, velocityNow] = await Promise.all([
         ppm.listTasks(pid),
+        ppm.planWorkflow(pid).catch(() => null),
         ppm.listSprints(pid),
         ppm.standup(pid),
         ppm.velocity(pid),
       ]);
       if (mine !== loadTurn) return;
       tasks = listed.tasks;
+      workflow = flow;
       shownOf = listed.truncated ? { shown: listed.tasks.length, total: listed.total ?? listed.tasks.length } : null;
       sprints = sprintList;
       standup = standupNow;
@@ -162,14 +171,30 @@
     await load();
   }
 
-  const STATUSES = [
-    { id: "todo", key: "p.plans.pid.board.todo" },
-    { id: "in_progress", key: "p.plans.pid.board.in_progress" },
-    { id: "in_review", key: "p.plans.pid.board.in_review" },
-    { id: "done", key: "p.plans.pid.onboarding.done" },
-    { id: "blocked", key: "p.plans.pid.flow.blocked" },
-  ] as const;
-  const columns = $derived<KanbanColumn[]>(STATUSES.map((c) => ({ id: c.id, title: t(c.key) })));
+  // The columns are the states of the plan's workflow, in its order (AU-189).
+  const nameOf = (state: TaskState) => stateName(state, i18n.locale, t);
+  const plan = $derived<BoardPlan>({ pid, name: "", workflow });
+  const states = $derived(boardColumns([plan], (tasks ?? []).map((x) => ({ plan_pid: pid, status: x.status })), nameOf));
+  const columns = $derived<KanbanColumn[]>(
+    states.map((c) => ({
+      id: c.id,
+      title: c.title,
+      wipLimit: c.state.wip_limit ?? undefined,
+      // The service refuses a move into a state that holds its limit already, so the board does not offer it.
+      strictLimit: true,
+      flag:
+        c.plans.length === 0
+          ? t("p.taskboard.not_in_workflow")
+          : c.state.wip_limit != null
+            ? t("p.taskboard.at_most", { n: c.state.wip_limit })
+            : undefined,
+    })),
+  );
+  function canMove(card: KanbanCard, to: KanbanColumn): boolean {
+    const task = tasks?.find((x) => x.pid === card.id);
+    const column = states.find((c) => c.id === to.id);
+    return !!task && !!column && mayMove(plan, task.status, column);
+  }
   const fields = $derived<KanbanField[]>([
     { id: "assignee", header: t("p.plans.pid.board.assignee"), type: "text" },
     { id: "points", header: t("p.plans.pid.board.story_points"), type: "number" },
@@ -178,7 +203,7 @@
   const cards = $derived<KanbanCard[]>(
     (tasks ?? []).map((task) => ({
       id: task.pid,
-      columnId: STATUSES.some((c) => c.id === task.status) ? task.status : "todo",
+      columnId: columnOf(plan, task.status, nameOf),
       title: task.title,
       // The title opens the task's page, where it is edited and linked to other tasks (NC-1 slice 3).
       href: localeHref(`/plans/${pid}/tasks/${task.pid}`),
@@ -194,7 +219,9 @@
   // A move is the PATCH board move; the board shows the card as pending, and if the service refuses it puts the card back
   // (and `onMoveError` says so). The reload then restores the stored truth either way.
   async function move(cardId: string, toColumn: string) {
-    await ppm.moveTask(pid, cardId, toColumn);
+    const to = states.find((c) => c.id === toColumn);
+    if (!to) return;
+    await ppm.moveTask(pid, cardId, to.state.key);
     void load();
   }
 
@@ -203,6 +230,8 @@
     moveButton: (card: KanbanCard) => t("p.kanban.move_button", { title: card.title }),
     moveMenuLabel: t("p.kanban.move_menu"),
     moveAnnouncement: (title: string, column: string) => t("p.kanban.moved", { title, column }),
+    moveBlocked: (title: string, column: string) => t("p.taskboard.move_refused", { title, column }),
+    overLimit: (n: number, limit: number) => t("p.taskboard.over_limit", { n, limit }),
     movePending: (title: string, column: string) => t("p.plans.pid.board.moving", { title, column }),
     moveFailed: (title: string, column: string) => t("p.plans.pid.board.move_failed", { title, column }),
     emptyColumn: () => t("p.plans.pid.board.empty_column"),
@@ -311,6 +340,7 @@
 {#if tasks !== null}<BoardBulk {pid} {tasks} onchanged={() => void load()} />{/if}
 
 {#if tasks !== null}
+  {#if workflow === null}<p class="muted" data-testid="states-unread">{t("p.taskboard.states_unread")}</p>{/if}
   <div class="board-wrap" data-testid="task-board">
     <KanbanBoard
       label={t("ppm.common.board")}
@@ -321,6 +351,7 @@
       exportFilename="tasks"
       showSearchLabel
       fieldLayout="compact"
+      {canMove}
       onMove={move}
       onMoveError={() => (error = t("p.kanban.could_not_move"))}
     />

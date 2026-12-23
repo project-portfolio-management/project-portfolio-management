@@ -3794,9 +3794,6 @@ export const PAGES_PT: Record<PageKey, string> = {
   "p.me.no_due_date": "Sem data de vencimento",
   "p.plans.pid.leveling": "Nivelamento",
   "p.plans.pid.cost_and_schedule_risk": "Risco de custo e de cronograma",
-  "p.plans.pid.board.todo": "A fazer",
-  "p.plans.pid.board.in_progress": "Em andamento",
-  "p.plans.pid.board.in_review": "Em revisão",
   "p.common.business_day_one": "{n} dia útil",
   "p.common.business_day_other": "{n} dias úteis",
   "p.common.calendar_day_one": "{n} dia corrido",
@@ -5629,11 +5626,6 @@ export const PAGES_PT: Record<PageKey, string> = {
   "p.kanban.board_label": "Suas tarefas por status",
   "p.kanban.loading": "Carregando seu quadro…",
   "p.kanban.none": "Você não tem tarefas abertas.",
-  "p.kanban.todo": "A fazer",
-  "p.kanban.in_progress": "Em andamento",
-  "p.kanban.in_review": "Em revisão",
-  "p.kanban.blocked": "Bloqueadas",
-  "p.kanban.done": "Concluídas",
   "p.kanban.card_count": "{n} cartões",
   "p.kanban.move_button": "Mover {title}",
   "p.kanban.move_menu": "Mover para a coluna",
@@ -5646,6 +5638,15 @@ export const PAGES_PT: Record<PageKey, string> = {
     "Não foi possível mover a tarefa; o quadro está como estava.",
   "p.kanban.hidden":
     "{n} tarefas não são mostradas porque os planos delas não podem ser lidos por você.",
+  "p.kanban.states_differ":
+    "Nem todos os seus planos têm os mesmos estados. Uma coluna que nem todos os planos têm mostra o nome dos seus, e uma tarefa só se move para um estado do próprio plano.",
+  "p.kanban.in_plans": "Planos: {n}",
+  "p.taskboard.not_in_workflow": "não está no fluxo de trabalho do plano",
+  "p.taskboard.at_most": "no máximo {n}",
+  "p.taskboard.over_limit": "▲ acima do limite: {n} de {limit}",
+  "p.taskboard.move_refused": "{title} não pode ser movido para {column}",
+  "p.taskboard.states_unread":
+    "Não foi possível ler alguns estados próprios dos planos. Os estados padrão são mostrados no lugar deles.",
   "p.dashboard.my_home": "Minha página inicial",
   "p.demo.banner":
     "Esta é uma demonstração com dados fictícios. Nada aqui é real.",

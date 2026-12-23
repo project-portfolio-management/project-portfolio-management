@@ -3763,9 +3763,6 @@ export const PAGES_CY: Record<PageKey, string> = {
   "p.me.no_due_date": "Dim dyddiad dyledus",
   "p.plans.pid.leveling": "Lefelu",
   "p.plans.pid.cost_and_schedule_risk": "Risg cost ac amserlen",
-  "p.plans.pid.board.todo": "I'w wneud",
-  "p.plans.pid.board.in_progress": "Ar y gweill",
-  "p.plans.pid.board.in_review": "Dan adolygiad",
   "p.common.business_day_one": "{n} diwrnod gwaith",
   "p.common.business_day_other": "{n} diwrnod gwaith",
   "p.common.calendar_day_one": "{n} diwrnod calendr",
@@ -5574,11 +5571,6 @@ export const PAGES_CY: Record<PageKey, string> = {
   "p.kanban.board_label": "Eich tasgau yn ôl statws",
   "p.kanban.loading": "Wrthi'n llwytho eich bwrdd…",
   "p.kanban.none": "Nid oes gennych unrhyw dasgau agored.",
-  "p.kanban.todo": "I'w wneud",
-  "p.kanban.in_progress": "Ar y gweill",
-  "p.kanban.in_review": "Wrthi'n cael ei adolygu",
-  "p.kanban.blocked": "Wedi'i rwystro",
-  "p.kanban.done": "Wedi'i orffen",
   "p.kanban.card_count": "{n} cerdyn",
   "p.kanban.move_button": "Symud {title}",
   "p.kanban.move_menu": "Symud i golofn",
@@ -5590,6 +5582,15 @@ export const PAGES_CY: Record<PageKey, string> = {
   "p.kanban.could_not_move": "Methu symud y dasg; mae'r bwrdd fel yr oedd.",
   "p.kanban.hidden":
     "Nid yw {n} tasg yn cael eu dangos oherwydd nad oes modd i chi ddarllen eu cynlluniau.",
+  "p.kanban.states_differ":
+    "Nid oes gan eich cynlluniau i gyd yr un cyflyrau. Mae colofn nad yw gan bob cynllun yn enwi ei chynlluniau, a dim ond i gyflwr yn ei chynllun ei hun y gall tasg symud.",
+  "p.kanban.in_plans": "Cynlluniau: {n}",
+  "p.taskboard.not_in_workflow": "nid yn llif gwaith y cynllun",
+  "p.taskboard.at_most": "{n} ar y mwyaf",
+  "p.taskboard.over_limit": "▲ dros y terfyn: {n} o {limit}",
+  "p.taskboard.move_refused": "Ni all {title} symud i {column}",
+  "p.taskboard.states_unread":
+    "Ni fu modd darllen rhai o gyflyrau'r cynlluniau eu hunain. Dangosir y rhai safonol ar eu cyfer.",
   "p.dashboard.my_home": "Fy Nhudalen Hafan",
   "p.demo.banner":
     "Arddangosiad yw hwn gyda data dychmygol. Nid oes dim yma'n real.",

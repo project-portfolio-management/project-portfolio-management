@@ -537,8 +537,8 @@ choice against them.
    `keywords`, `tags`, `identifiers` (scheme + value rows), `same_as`,
    `in_language`, and `relationships` (kind + target rows). Comma-list
    fields split on submit; blanks null; empty repeatable rows dropped.
-10. **Kanban task board** (`/plans/[pid]/board`): columns **Todo /
-    InProgress / InReview / Done / Blocked**; cards show task title,
+10. **Kanban task board** (`/plans/[pid]/board`): one column for each
+    state of the plan's workflow ("The columns of a board", AU-189, below); cards show task title,
     assignee, estimate, due date. **Drag a card to a column = status
     change** (`PATCH /api/plans/{pid}/tasks/{tid}`). Create a task
     inline; a card's title links to the task's page, where it is edited
@@ -3980,7 +3980,26 @@ The cumulative flow diagram has one band for each state of the plan's workflow, 
 add up to the total (`src/lib/cumulative-flow-view.ts`). A state has the word from the catalogue when its label is the one the service gives the
 built-in state; one that was renamed, in the plan's workflow or in the deployment's default, has its own name, in the reader's language when it was given one (`isSeeded`,
 also for the task workflow on `/plans/[pid]/critical-path`). With more than five states, the number of colours, a band is all the states of one meaning, the page
-says so, and the table keeps each state. **Not built:** the board and `/kanban` have the five built-in columns, and a task in another state stands under "To do".
+says so, and the table keeps each state.
+
+## The columns of a board (AU-189)
+
+The columns of `/plans/[pid]/board` and `/kanban` are the states of the plans' workflows (`GET /api/plans/{pid}/workflow`), named as in "What a task's state means".
+A task always stands under the state it is in (`src/lib/task-board-view.ts`).
+
+- **A plan's board** has the workflow's states in the workflow's order. A state no workflow declares, which a task may still be in from before, has a column after them that says "not in the plan's
+  workflow"; no task can be moved into it.
+- **Moves.** The menu of a card and dragging it follow one rule: the state is one of the task's own plan and, when the workflow lists the moves it allows, that move is listed. Any other column is
+  refused before anything is sent. What is sent is the state's key.
+- **Limits.** A state's `wip_limit` stands in its column ("at most 3"). A full column takes no card, as the service would refuse it, and one that holds more says so. The
+  service still decides: it alone knows the limits set for the whole deployment and the roles a move is kept for, and a refused card goes back.
+- **`/kanban`** holds the reader's tasks of several plans. It has every state of every plan once: two plans share a column when the state has the same key, name and meaning in
+  both. The columns stand in the order of what the states mean (not started, being worked on, waiting, finished). Where the plans differ, a sentence says so, and a column that not every plan has names its
+  plans, or says how many when there are more than three. One column for each meaning was considered and not chosen: a card dropped on "being worked on" does not say which of the plan's states is
+  meant. Limits are not shown here, as the page does not know how many tasks of other people a state holds.
+- **When a workflow cannot be read** the built-in states stand in for it, a sentence says so, and a task in another state has a column of its own.
+
+Tests: `tests/unit/task-board-view.test.ts`, `tests/e2e/{task-board,kanban}.spec.ts`.
 
 ## The board's trends past the limit (AU-130)
 

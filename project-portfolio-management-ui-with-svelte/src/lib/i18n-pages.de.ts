@@ -3816,9 +3816,6 @@ export const PAGES_DE: Record<PageKey, string> = {
   "p.me.no_due_date": "Kein Fälligkeitsdatum",
   "p.plans.pid.leveling": "Kapazitätsabgleich",
   "p.plans.pid.cost_and_schedule_risk": "Kosten- und Terminrisiko",
-  "p.plans.pid.board.todo": "Offen",
-  "p.plans.pid.board.in_progress": "In Arbeit",
-  "p.plans.pid.board.in_review": "In Prüfung",
   "p.common.business_day_one": "{n} Arbeitstag",
   "p.common.business_day_other": "{n} Arbeitstage",
   "p.common.calendar_day_one": "{n} Kalendertag",
@@ -5670,11 +5667,6 @@ export const PAGES_DE: Record<PageKey, string> = {
   "p.kanban.board_label": "Ihre Aufgaben nach Status",
   "p.kanban.loading": "Ihr Board wird geladen…",
   "p.kanban.none": "Sie haben keine offenen Aufgaben.",
-  "p.kanban.todo": "Zu erledigen",
-  "p.kanban.in_progress": "In Arbeit",
-  "p.kanban.in_review": "In Prüfung",
-  "p.kanban.blocked": "Blockiert",
-  "p.kanban.done": "Erledigt",
   "p.kanban.card_count": "{n} Karten",
   "p.kanban.move_button": "{title} verschieben",
   "p.kanban.move_menu": "In Spalte verschieben",
@@ -5687,6 +5679,16 @@ export const PAGES_DE: Record<PageKey, string> = {
     "Die Aufgabe konnte nicht verschoben werden; das Board ist unverändert.",
   "p.kanban.hidden":
     "{n} Aufgaben werden nicht angezeigt, da Sie ihre Pläne nicht lesen dürfen.",
+  "p.kanban.states_differ":
+    "Ihre Pläne haben nicht alle dieselben Zustände. Eine Spalte, die nicht jeder Plan hat, nennt ihre Pläne, und eine Aufgabe lässt sich nur in einen Zustand ihres eigenen Plans verschieben.",
+  "p.kanban.in_plans": "Pläne: {n}",
+  "p.taskboard.not_in_workflow": "nicht im Workflow des Plans",
+  "p.taskboard.at_most": "höchstens {n}",
+  "p.taskboard.over_limit": "▲ über der Grenze: {n} von {limit}",
+  "p.taskboard.move_refused":
+    "{title} kann nicht nach {column} verschoben werden",
+  "p.taskboard.states_unread":
+    "Einige der eigenen Zustände der Pläne konnten nicht gelesen werden. Für sie werden die Standardzustände angezeigt.",
   "p.dashboard.my_home": "Meine Startseite",
   "p.demo.banner":
     "Dies ist eine Demonstration mit fiktiven Daten. Nichts hier ist echt.",

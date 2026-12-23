@@ -3802,9 +3802,6 @@ export const PAGES_ES: Record<PageKey, string> = {
   "p.me.no_due_date": "Sin fecha de vencimiento",
   "p.plans.pid.leveling": "Nivelación",
   "p.plans.pid.cost_and_schedule_risk": "Riesgo de coste y cronograma",
-  "p.plans.pid.board.todo": "Pendiente",
-  "p.plans.pid.board.in_progress": "En curso",
-  "p.plans.pid.board.in_review": "En revisión",
   "p.common.business_day_one": "{n} día hábil",
   "p.common.business_day_other": "{n} días hábiles",
   "p.common.calendar_day_one": "{n} día natural",
@@ -5648,11 +5645,6 @@ export const PAGES_ES: Record<PageKey, string> = {
   "p.kanban.board_label": "Sus tareas por estado",
   "p.kanban.loading": "Cargando su tablero…",
   "p.kanban.none": "No tiene tareas abiertas.",
-  "p.kanban.todo": "Por hacer",
-  "p.kanban.in_progress": "En curso",
-  "p.kanban.in_review": "En revisión",
-  "p.kanban.blocked": "Bloqueada",
-  "p.kanban.done": "Hecha",
   "p.kanban.card_count": "{n} tarjetas",
   "p.kanban.move_button": "Mover {title}",
   "p.kanban.move_menu": "Mover a la columna",
@@ -5665,6 +5657,15 @@ export const PAGES_ES: Record<PageKey, string> = {
     "No se pudo mover la tarea; el tablero sigue como estaba.",
   "p.kanban.hidden":
     "{n} tareas no se muestran porque usted no puede leer sus planes.",
+  "p.kanban.states_differ":
+    "No todos sus planes tienen los mismos estados. Una columna que no tienen todos los planes nombra los suyos, y una tarea solo se mueve a un estado de su propio plan.",
+  "p.kanban.in_plans": "Planes: {n}",
+  "p.taskboard.not_in_workflow": "no está en el flujo de trabajo del plan",
+  "p.taskboard.at_most": "{n} como máximo",
+  "p.taskboard.over_limit": "▲ por encima del límite: {n} de {limit}",
+  "p.taskboard.move_refused": "{title} no se puede mover a {column}",
+  "p.taskboard.states_unread":
+    "No se pudieron leer algunos estados propios de los planes. En su lugar se muestran los habituales.",
   "p.dashboard.my_home": "Mi página de inicio",
   "p.demo.banner":
     "Esta es una demostración con datos ficticios. Nada de lo que aparece aquí es real.",

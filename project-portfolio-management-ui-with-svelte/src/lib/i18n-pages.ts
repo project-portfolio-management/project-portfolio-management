@@ -3663,9 +3663,6 @@ export const PAGES_EN = {
   "p.me.no_due_date": "No due date",
   "p.plans.pid.leveling": "Leveling",
   "p.plans.pid.cost_and_schedule_risk": "Cost and schedule risk",
-  "p.plans.pid.board.todo": "Todo",
-  "p.plans.pid.board.in_progress": "In progress",
-  "p.plans.pid.board.in_review": "In review",
   "p.common.business_day_one": "{n} business day",
   "p.common.business_day_other": "{n} business days",
   "p.common.calendar_day_one": "{n} calendar day",
@@ -5451,11 +5448,6 @@ export const PAGES_EN = {
   "p.kanban.board_label": "Your tasks by status",
   "p.kanban.loading": "Loading your board…",
   "p.kanban.none": "You have no open tasks.",
-  "p.kanban.todo": "To do",
-  "p.kanban.in_progress": "In progress",
-  "p.kanban.in_review": "In review",
-  "p.kanban.blocked": "Blocked",
-  "p.kanban.done": "Done",
   "p.kanban.card_count": "{n} cards",
   "p.kanban.move_button": "Move {title}",
   "p.kanban.move_menu": "Move to column",
@@ -5467,6 +5459,15 @@ export const PAGES_EN = {
   "p.kanban.could_not_move": "Could not move the task; the board is as it was.",
   "p.kanban.hidden":
     "{n} tasks are not shown because their plans are not readable by you.",
+  "p.kanban.states_differ":
+    "Your plans do not all have the same states. A column that not every plan has names its plans, and a task moves only to a state of its own plan.",
+  "p.kanban.in_plans": "Plans: {n}",
+  "p.taskboard.not_in_workflow": "not in the plan's workflow",
+  "p.taskboard.at_most": "at most {n}",
+  "p.taskboard.over_limit": "▲ over the limit: {n} of {limit}",
+  "p.taskboard.move_refused": "{title} cannot move to {column}",
+  "p.taskboard.states_unread":
+    "Some of the plans' own states could not be read. The standard ones are shown for them.",
   "p.dashboard.my_home": "My Home Page",
   "p.demo.banner":
     "This is a demonstration with fictitious data. Nothing here is real.",

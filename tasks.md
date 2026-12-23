@@ -5339,7 +5339,7 @@ Order and reasons: [`plan.md`](plan.md) §100. A fix is one commit with its spec
 - [x] **AU-126 (S, service, high) — Simulation schedules tasks that the critical path leaves out.** **Fixed 2026-12-22 (`d5da16c6`).** **Acceptance:** a task with no duration
   stays unscheduled in every trial, in the schedule and joint simulations; with no uncertainty every percentile equals the critical path's
   finish on a network that holds such a task.
-- [ ] **AU-127 (M, service, high) — Critical path mixes plan days with the assignee's days.** **Acceptance:** must-start-on,
+- [x] **AU-127 (M, service, high) — Critical path mixes plan days with the assignee's days.** **Fixed 2026-12-23 (`595f50d8`, `1350cbfc`, `051e7276`).** Not measured: a whole risk simulation. **Acceptance:** must-start-on,
   finish-no-earlier-than, start-no-later-than and the start-to-start, finish-to-finish and start-to-finish links are placed on the assignee's
   calendar, forward and backward; the audit's three cases are tests; the changelog says that floats change.
 - [ ] **AU-128 (S, Android, high) — Nobody can sign in below Android 13.** **Code fixed 2026-12-23 (`e6f086c0`); open until one sign-in has been run at API 32 or lower.** **Acceptance:** the redirect is read with a call that exists at

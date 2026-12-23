@@ -18,6 +18,19 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 23 December
 
+- **The critical path keeps to the days the assignee works (AU-127).** Every constraint, deadline and link, in both passes, is placed on the calendar the work runs
+  on. **Changed:** floats, dates and critical flags of tasks whose assignee has a calendar of their own, and of tasks linked to them; a baseline taken before shows
+  the new dates as a change. With one calendar nothing changes. It is also faster (0.94 ms for 1,000 tasks with own calendars). Not measured: a whole risk simulation.
+- **The critical chain in four cases (AU-167).** A part-time person's days off do not break the chain, a milestone on it does not refuse every buffer, the room
+  before a join is what its last task can slip, and work with negative float counts. Frozen buffer plans keep their chain. Not done: links other than
+  finish-to-start; buffer sizes stay in the plan's days.
+- **Utilization takes off only the working days of an absence inside the window (AU-169).** Leave booked for next month left no capacity this month. A corrected
+  working day replaces the last one, and a plan's own is read. **Changed:** a `scope_ref` that nothing reads is `422`. Not done: a plan's own day in figures
+  across plans; the interface text about it.
+- **The time-based schedule index stops when the work is finished, and roll-ups read every level (AU-171).** It is null, with the reason, where no record says when
+  the work was finished, as for imported work. A roll-up says how many plans are past the limit of 500. A programme too large to simulate is reported as not
+  computed, and the other cost thresholds are still checked. Not done: imports older than the log of moves cannot be told from real finishes; the interface does
+  not show the new outcomes.
 - **Documents that were no longer true are corrected (AU-157).** The web guide's page count, `COVERAGE.md` on mutation testing, the coverage figure given for 0.3.1,
   `spec/local-ci-cd.md` and `NEWS.md`; `operations/release-evidence.md` has an entry for 0.3.1. Not done: nobody has verified the attestation of 0.3.1's image, and why
   the two coverage figures differ was not looked for.

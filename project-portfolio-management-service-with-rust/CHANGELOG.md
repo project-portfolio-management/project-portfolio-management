@@ -9,6 +9,11 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+## [0.3.2] - 2026-12-24
+
+Published to crates.io with its crates `project-portfolio-management-domain`, `-datetime` (both for the first time) and `-migration`, all 0.2.0. Not tagged: there is no container image and no
+GitHub release of this version. Read [the upgrade guide](../operations/upgrade-and-migration.md) first: it has the locks of the new migrations and the changed settings.
+
 ### Fixed — the search index of a replica follows the other replicas (AU-190) (2026-12-23)
 
 - Each replica has its own search index and wrote to it only the plans saved through itself. **A plan saved through another was not found by its search, nor by its check for duplicates, until the index was filled again.**

@@ -3,6 +3,14 @@
 Updates for people who follow the project, and a contact for the press. For the
 detailed history, see [CHANGELOG.md](CHANGELOG.md).
 
+## 24 December 2026: version 0.3.2 on crates.io
+
+Version 0.3.2 of the service is on crates.io, with the fixes that followed the
+audit of 22 December: figures in more than one currency, scheduled work that is
+tried again when it fails, restores, and a search that finds the plans saved through
+every running copy of the service. It has no container image and no GitHub release yet;
+the last of those is 0.3.1. Some findings of the audit are still open.
+
 ## 20 December 2026: release 0.3.1
 
 Release 0.3.1 of the service, the matcher and the web client is out, with a
@@ -13,7 +21,7 @@ a weekly test that breaks things on purpose.
 
 An audit of this version on 22 December found faults, some of them in figures
 and decisions people rely on. [CHANGELOG.md](CHANGELOG.md) says which are fixed;
-the fixes are not in a release yet.
+the fixes are in 0.3.2.
 
 ## 10 October 2026: a secure, operable, multilingual release candidate
 

@@ -9,6 +9,8 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+## [0.3.2] - 2026-12-24
+
 ### Fixed — the forecast page names the actual cost in each other currency (AU-178, 2026-12-23)
 
 - The service sends `null` for `excluded_other_currency_minor` when actual cost is in more than one other currency, and lists each in

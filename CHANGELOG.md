@@ -16,6 +16,11 @@ It is pre-1.0; the first release cut from the root release workflow is
 [0.2.0](#020---2026-10-21) (tag `v0.2.0`). Dates are 2026.
 
 
+## 24 December (version 0.3.2 on crates.io)
+
+- **Service and UI 0.3.2.** The service's crates are published to crates.io, where it stood at 0.1.0; `-domain` and `-datetime` are there for the first time. The matcher has not changed since 0.3.1 and stays. Not done: no
+  tag, container image or GitHub release (the owner's to start); the mobile apps stay at 0.1.0, unreleased. Known and open: `tasks.md`, and the audit's security and privacy findings that are counted there and not described.
+
 ## 23 December
 
 - **Each replica's search finds the plans saved through the others (AU-190).** Within 15 seconds, and a change that a crash or a full disk kept out of the index is written later. **Changed:** migration

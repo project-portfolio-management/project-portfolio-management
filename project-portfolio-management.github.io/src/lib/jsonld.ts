@@ -2,7 +2,7 @@
 // Pure and dependency-free so both SvelteKit and `node --test` load it directly.
 
 /** Matches the service, matcher and UI release version. */
-export const SOFTWARE_VERSION = "0.3.1";
+export const SOFTWARE_VERSION = "0.3.2";
 
 export const LICENSE_URLS = [
   "https://spdx.org/licenses/MIT.html",

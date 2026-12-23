@@ -274,6 +274,65 @@ mod tests {
         );
     }
 
+    /// The files where a day is made an instant as if it were a day in UTC (`…and_utc()`), how often, and why that stands.
+    /// A day in the deployment's zone starts and ends at other instants: [`end_of_day`] or `Tz::from_local_datetime`.
+    const DAYS_IN_UTC: &[(&str, usize, &str)] = &[
+        (
+            "../src/controllers/exceptions_digest.rs",
+            1,
+            "known fault: the week of the digest starts at midnight UTC of the deployment's Monday; to be put right in its own \
+             change, which takes this line out",
+        ),
+        (
+            "../src/controllers/oversight.rs",
+            1,
+            "a bare date in `from` and `to` of a window is a day in UTC, as the parameter says",
+        ),
+    ];
+
+    /// AU-178: the other way round from the census above. A count of one line more or less fails too, so that a line goes
+    /// when its place is put right.
+    #[test]
+    fn a_day_becomes_an_instant_in_its_own_zone() {
+        fn walk(dir: &std::path::Path, found: &mut Vec<std::path::PathBuf>) {
+            for e in std::fs::read_dir(dir).unwrap().flatten() {
+                let p = e.path();
+                if p.is_dir() {
+                    walk(&p, found);
+                } else if p.extension().is_some_and(|x| x == "rs") && !p.ends_with("tz.rs") {
+                    found.push(p);
+                }
+            }
+        }
+        let manifest = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+        let mut files = Vec::new();
+        walk(&manifest.join("src"), &mut files);
+        walk(&manifest.join("../src"), &mut files);
+        let mut found: Vec<(String, usize)> = files
+            .iter()
+            .map(|p| {
+                let text = std::fs::read_to_string(p).unwrap();
+                // `map(NaiveDateTime::and_utc)` is the same call.
+                let places = text.matches("and_utc").count();
+                let name = p.strip_prefix(manifest).unwrap().display().to_string();
+                (name, places)
+            })
+            .filter(|(_, places)| *places > 0)
+            .collect();
+        found.sort();
+        let known: Vec<(String, usize)> = DAYS_IN_UTC
+            .iter()
+            .map(|(name, places, why)| {
+                assert!(!why.is_empty(), "{name}: give the reason");
+                ((*name).to_string(), *places)
+            })
+            .collect();
+        assert_eq!(
+            found, known,
+            "the instant of a day depends on the zone it is a day in"
+        );
+    }
+
     /// AU-178. The shared zone is UTC in this binary; the service's `today_time_zone` suite sets another.
     #[test]
     fn a_stored_instant_has_a_day_and_a_day_has_an_end() {

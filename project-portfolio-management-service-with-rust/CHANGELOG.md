@@ -9,6 +9,13 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Changed — a census finds a day that is taken as a day in UTC (AU-178) (2026-12-23)
+
+- The census of time zones refused the date of an instant (`.date_naive()`), but not the other way round: a day in the deployment's zone made an instant with `and_utc()`. It now finds that too, in the service and in the
+  domain crate.
+- It names one known fault, not put right here: the week of the exceptions digest starts at midnight UTC of the deployment's Monday. **Far east of UTC a second digest can go out in one week, and west of UTC one can be left out.**
+- Not done: a date taken inside a statement, in SQL, is not looked for.
+
 ### Fixed — a key result stored the wrong way can be edited (AU-178) (2026-12-23)
 
 - `PUT /api/key-results/{pid}` judges the target only when it changes. A key result that was stored with a target on the wrong side of its start, before there was a rule, could not even be given another title (`422`).

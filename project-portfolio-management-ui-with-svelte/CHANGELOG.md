@@ -85,6 +85,10 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 - Editing *From* or *To* while a handover was running made the page say that it could not commit, although the work had moved.
 
+### Fixed — a version sent for review is no longer shown as a draft (2026-12-23)
+
+- Opening another version while a draft was being sent, and then going back or failing to read it, left the sent draft on the screen with its boxes and *Save draft*. It is read again now.
+
 ## [0.3.1] - 2026-12-20
 
 ### Changed — release metadata and dependency pins (2026-12-20)

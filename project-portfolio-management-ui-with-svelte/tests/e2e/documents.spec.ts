@@ -308,6 +308,10 @@ async function stubVersions(page: Page, fail: number[] = []) {
       json: { ...versions[n - 1], body: n === 2 ? stored : `v${n} text` },
     });
   });
+  await page.route("**/api/documents/d1/versions/2/submit", (r) => {
+    versions[1] = ver(2, "in_review", { approval_pid: "a1" });
+    return r.fulfill({ json: versions[1] });
+  });
   await page.goto("/en-001/documents/d1");
   const text = page.getByLabel("Text", { exact: true });
   await expect(text).toHaveValue("v2 text");
@@ -383,3 +387,30 @@ test("a late failure is not said of the version now open, and a late answer does
   await late.release();
   await expect(page.getByRole("alert")).toBeVisible();
 });
+
+// The draft sent for review stayed on the screen as a draft, as only the version being opened was read.
+for (const back of ["it cannot be read", "the reader goes back"])
+  test(`a version sent for review is final on the screen when another is opened meanwhile and ${back}`, async ({
+    page,
+  }) => {
+    const { text, version } = await stubVersions(page, [1]);
+    await page.getByLabel(/approver's id/i).fill(APPROVER);
+    const sending = await holdFirst(page, /versions\/2\/submit$/);
+    const opening = await holdFirst(page, /versions\/1$/);
+    await page.getByRole("button", { name: "Send for review" }).click();
+    await version(1).click();
+    await sending.release();
+    await expect(page.getByRole("status")).toContainText("Sent for review");
+    await expect(text).toHaveValue("v2 text");
+    if (back === "the reader goes back") await version(2).click();
+    else await opening.release();
+    await expect(page.locator("pre.body")).toHaveText("v2 text");
+    await expect(page.getByRole("button", { name: "Save draft" })).toHaveCount(
+      0,
+    );
+    // That the other version could not be read is still said.
+    if (back === "it cannot be read")
+      await expect(page.getByRole("alert")).toHaveText(
+        "Could not load the document",
+      );
+  });

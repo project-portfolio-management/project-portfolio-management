@@ -3840,6 +3840,8 @@ A page shows, and acts on, what the reader is looking at.
     drops the one still on its way. A late answer changes neither the text nor the error line.
   - A save fills in again only the boxes that still hold what was sent; text typed meanwhile stays, unsaved. While a draft is
     being sent for review its boxes are read-only, as text typed then could not go with it.
+  - When an action gives the version on the screen another status while another version is being opened, and that one is given up or
+    cannot be read, the version on the screen is read again: a draft sent for review is no longer shown as a draft.
   - A save or another action that fails is said even if another version has been opened since, as its text would be lost unseen.
 - **A refusal about one change request** never closes the steps of another.
 - **A dropped connection has a sentence** on `/plans/merge`, like any other failure.

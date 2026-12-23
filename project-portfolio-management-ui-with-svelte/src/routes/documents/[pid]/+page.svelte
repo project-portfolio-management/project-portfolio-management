@@ -40,13 +40,28 @@
     let mine = read;
     try {
       doc = await ppm.document(pid);
-      if (opening || selected?.pid !== from) return;
+      // A version on its way sees to this itself, once it is here or given up.
+      if (opening) return;
+      if (selected?.pid !== from) return void (await refresh());
       const v = inFlight(doc) ?? doc.versions.find((x) => x.status === "effective") ?? doc.versions.at(-1) ?? null;
       mine = ++read;
       const answer = v ? await ppm.documentVersion(pid, v.version) : null;
       if (mine !== read) return;
       if (answer) show(answer);
       error = null;
+    } catch (err) {
+      if (mine === read) error = errorText(err, "p.documents.pid.could_not_load_the_document");
+    }
+  }
+
+  /** Read the version on the screen again if the document now gives it another status: a draft sent for review is final. */
+  async function refresh() {
+    const now = doc?.versions.find((v) => v.pid === selected?.pid);
+    if (!now || now.status === selected?.status) return;
+    const mine = ++read;
+    try {
+      const answer = await ppm.documentVersion(pid, now.version);
+      if (mine === read) show(answer);
     } catch (err) {
       if (mine === read) error = errorText(err, "p.documents.pid.could_not_load_the_document");
     }
@@ -68,9 +83,10 @@
    */
   async function open(v: DocumentVersion) {
     if (v.pid === selected?.pid) {
-      if (opening) read += 1;
+      if (!opening) return;
+      read += 1;
       opening = false;
-      return;
+      return refresh();
     }
     const agreed = { text, summary };
     if (dirty && !(await askConfirm(t("p.documents.pid.switch_unsaved")))) return;
@@ -88,7 +104,10 @@
     } catch (err) {
       if (mine === read) error = errorText(err, "p.documents.pid.could_not_load_the_document");
     } finally {
-      if (mine === read) opening = false;
+      if (mine === read) {
+        opening = false;
+        await refresh();
+      }
     }
   }
   onMount(() => void load());

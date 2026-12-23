@@ -9,6 +9,11 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Fixed — a decision is made once (AU-174, first part) (2026-12-23)
+
+- A threshold decision closes its exception only while it is open, and a programme's status is read under the lock that writes it; the second is `409`.
+- Not done: bulk imports, bookings and the smaller places.
+
 ### Fixed — one check for loops in the schedule (AU-173, AU-134 in part) (2026-12-23)
 
 - `cpm::hold_schedule_links` reads dependencies and `precedes` relations under one lock, taken after a request's other writes; every writer of either uses it.

@@ -532,17 +532,24 @@ async fn decide(
             ErrorDetail::new("conflict", "this exception is already closed"),
         ));
     }
-    sqlx::query(
+    // Closed only if still open: another decision may have closed it since it was read (AU-174).
+    let closed = sqlx::query(
         "UPDATE delivery_exceptions SET status = 'closed', closed_at = $1, decision = $2, decided_by = $3
-         WHERE id = $4
+         WHERE id = $4 AND status = 'open'
          RETURNING id",
     )
     .bind(Timestamp::now().fixed_offset())
     .bind(text)
     .bind(&actor)
     .bind(row.id)
-    .fetch_one(tx.conn())
+    .fetch_optional(tx.conn())
     .await?;
+    if closed.is_none() {
+        return Err(Error::CustomError(
+            StatusCode::CONFLICT,
+            ErrorDetail::new("conflict", "this exception is already closed"),
+        ));
+    }
     let d: decisions::Model = sqlx::query_as(
         "INSERT INTO threshold_decisions
              (pid, exception_pid, plan_pid, threshold_kind, action, expiry, reason, decided_by, decided_on)

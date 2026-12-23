@@ -2031,6 +2031,9 @@ and its English `detail`; each fact a screen must show is a field, not only Engl
   Tests: `untraced_money_says_why_as_a_code` (domain), `tests/organizations.rs`.
 - **A ledger row is matched by budget line.** Cost codes mapped to one line are taken together, since the register holds
   one figure for the line; the answer names them all (AU-170). Test: `two_codes_on_one_line_reconcile_together` (domain).
+- **A decision is made once.** A threshold decision closes its exception only while that is open, and a programme's status
+  is read under the lock that writes it, so the second of two at the same moment is `409` (AU-174). Test:
+  `tests/programme_gates.rs`.
 
 ## Figures: bounds and fallbacks (FIG-1 to FIG-3, from `spec/rust-checked-arithmetic`)
 

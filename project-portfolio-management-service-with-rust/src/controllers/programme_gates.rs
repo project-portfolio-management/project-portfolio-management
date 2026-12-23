@@ -62,10 +62,13 @@ pub fn routes() -> Routes {
 }
 
 /// A plan's status decisions, oldest first (insertion order).
-async fn history_of(ctx: &AppContext, plan: Uuid) -> Result<Vec<decisions::Model>> {
+async fn history_of<'c>(
+    db: impl sqlx::PgExecutor<'c>,
+    plan: Uuid,
+) -> Result<Vec<decisions::Model>> {
     sqlx::query_as("SELECT * FROM programme_status_decisions WHERE plan_pid = $1 ORDER BY id")
         .bind(plan)
-        .fetch_all(crate::db::pool(ctx))
+        .fetch_all(db)
         .await
         .map_err(Error::from)
 }
@@ -302,18 +305,6 @@ async fn decide_status(
     if b.reason.trim().chars().count() < rules::MIN_REASON {
         return Err(unprocessable("the reason must be at least 10 characters"));
     }
-    let history = history_of(&ctx, plan.pid).await?;
-    let today = crate::tz::deployment_today();
-    let current = rules::status_at(&as_rules(&history), today);
-    // The database's last row is the truth even if its date is in the future; the date is today's.
-    let current = history.last().map_or(current, |d| match d.status.as_str() {
-        "paused" => "paused",
-        "stopped" => "stopped",
-        _ => "active",
-    });
-    if let Err(why) = rules::check_transition(current, &b.status) {
-        return Err(refuse(StatusCode::CONFLICT, "conflict", why));
-    }
     if let Some(g) = b.gate_review_pid {
         let ok = sqlx::query("SELECT 1 FROM gate_reviews WHERE pid = $1 AND plan_pid = $2 LIMIT 1")
             .bind(g)
@@ -345,6 +336,20 @@ async fn decide_status(
     let actor = caller.actor().unwrap_or("system").to_string();
     // The decision and its audit row in one transaction (before SQ-1 batch 5 they were two statements on the pool).
     let mut tx = crate::db::begin(&ctx).await?;
+    // The status is read under a lock on the programme's decisions, so a stop recorded meanwhile is seen (AU-174).
+    super::advisory_lock_on(&mut tx, "programme-status", plan.pid).await?;
+    let history = history_of(tx.conn(), plan.pid).await?;
+    let today = crate::tz::deployment_today();
+    let current = rules::status_at(&as_rules(&history), today);
+    // The database's last row is the truth even if its date is in the future; the date is today's.
+    let current = history.last().map_or(current, |d| match d.status.as_str() {
+        "paused" => "paused",
+        "stopped" => "stopped",
+        _ => "active",
+    });
+    if let Err(why) = rules::check_transition(current, &b.status) {
+        return Err(refuse(StatusCode::CONFLICT, "conflict", why));
+    }
     let row: decisions::Model = sqlx::query_as(
         "INSERT INTO programme_status_decisions
              (pid, plan_pid, status, reason, decided_by, decided_on, gate_review_pid, exception_pid)
@@ -387,7 +392,7 @@ async fn decide_status(
 #[debug_handler]
 async fn get_status(State(ctx): State<AppContext>, Path(pid): Path<String>) -> Result<Response> {
     let plan = super::governance::find_item(&ctx, &pid).await?;
-    let history = history_of(&ctx, plan.pid).await?;
+    let history = history_of(crate::db::pool(&ctx), plan.pid).await?;
     let status = rules::status_at(&as_rules(&history), crate::tz::deployment_today());
     let kept_now = if status == "active" {
         serde_json::Value::Null

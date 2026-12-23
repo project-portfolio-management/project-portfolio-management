@@ -18,6 +18,8 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 23 December
 
+- **Two decisions at the same moment do not both count (AU-174, first part).** This holds for threshold exceptions and programme status; the second is refused. Not
+  done: bulk imports, bookings and the smaller places of the item.
 - **No loop through a dependency and a `precedes` relation can be stored (AU-173, and the first part of AU-134).** Each kind was checked without the other, and two
   requests at once could close a loop together. Dependencies, relations, the Jira, Asana and Microsoft Project imports and the what-if commit now share one check
   under one lock. Not done: loops already stored are not looked for; the rest of AU-134.

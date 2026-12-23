@@ -262,3 +262,73 @@ async fn gates_and_programme_status_keep_their_promises() {
     })
     .await;
 }
+
+/// AU-174: a decision reads the state it changes under a lock, so one made at the same moment is seen and answered `409`.
+#[tokio::test]
+#[ignore = "requires PostgreSQL (DB_URL); run with `cargo test --test main programme_gates:: -- --ignored`"]
+async fn a_decision_made_at_the_same_moment_is_seen() {
+    axa_test::own_process!();
+    let (keys, kid) = keys_and_kid();
+    // SAFETY: `own_process!` runs this test alone in its process, so nothing races the process-wide verifier or the pool.
+    unsafe {
+        std::env::set_var("DB_MAX_CONNECTIONS", "8");
+        std::env::set_var("PROJECT_PORTFOLIO_MANAGEMENT_PASETO_KEYS", keys.to_string());
+    }
+    let (k, v) = bearer(
+        &kid,
+        DECIDER,
+        &[("access", "write"), ("programme", "decider")],
+    );
+    request::<App, _, _>(|request, ctx| async move {
+        let db = project_portfolio_management::db::pool(&ctx);
+        let plan: Value = request
+            .post("/api/plans")
+            .add_header(k.clone(), v.clone())
+            .json(&json!({ "kind": "Program", "name": "Two deciders" }))
+            .await
+            .json();
+        let p = plan["pid"].as_str().unwrap().to_string();
+
+        // A programme being stopped cannot be paused by the other.
+        let stop = "WITH held AS (SELECT pg_advisory_xact_lock(hashtext('programme-status:' || $1::text)))
+             INSERT INTO programme_status_decisions (pid, plan_pid, status, reason, decided_by, decided_on)
+             SELECT gen_random_uuid(), ($1::text)::uuid, 'stopped', 'The case no longer holds', 'x', current_date FROM held";
+        let pause = async {
+            request
+                .post(&format!("/api/plans/{p}/programme-status"))
+                .add_header(k.clone(), v.clone())
+                .json(&json!({ "status": "paused", "reason": "Funding is under review" }))
+                .await
+        };
+        let answer = crate::onboarding_races::after_change(&ctx, stop, &p, pause).await;
+        assert_eq!(answer.status_code(), 409, "{}", answer.text());
+
+        // An exception being closed is not decided a second time.
+        let exception: String = sqlx::query_scalar(
+            "INSERT INTO delivery_exceptions (pid, plan_pid, status, opened_at, opened_value, worst_value, worsened_count, threshold_kind)
+             VALUES (gen_random_uuid(), $1::uuid, 'open', now(), 'red', 'red', 0, 'p80_cap')
+             RETURNING pid::text",
+        )
+        .bind(&p)
+        .fetch_one(db)
+        .await
+        .unwrap();
+        let close = "UPDATE delivery_exceptions SET status = 'closed', closed_at = now(), decided_by = 'x', decision = 'Closed by another'
+             WHERE pid = ($1::text)::uuid";
+        let decide = async {
+            request
+                .post(&format!("/api/exceptions/{exception}/threshold-decision"))
+                .add_header(k.clone(), v.clone())
+                .json(&json!({ "action": "reset", "reason": "Plan again with a lower ceiling" }))
+                .await
+        };
+        let answer = crate::onboarding_races::after_change(&ctx, close, &exception, decide).await;
+        assert_eq!(answer.status_code(), 409, "{}", answer.text());
+        let recorded: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM threshold_decisions")
+            .fetch_one(db)
+            .await
+            .unwrap();
+        assert_eq!(recorded, 0, "nothing is recorded for the refused one");
+    })
+    .await;
+}

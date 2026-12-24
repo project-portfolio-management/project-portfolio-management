@@ -9,6 +9,11 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Changed — testcontainers 0.29 in the tests (2026-12-24)
+
+- The tests with a real Keycloak in a container use testcontainers 0.29.2 (was 0.28). No code changes, and nothing in a built service. It no longer needs `astral-tokio-tar`, which nobody maintains, so the exception
+  for RUSTSEC-2026-0440 is gone. Both Keycloak tests pass under Podman, with axa 0.27.1. Not done: the Fluvio tests were not run.
+
 ### Changed — axa 0.27.1 (2026-12-24)
 
 - axa 0.27.1 with `axa-test` 0.18.1, redis 1.8.5, tracing 0.1.45 and tracing-subscriber 0.3.24. No code, route, setting or migration changes: axa's outbox and queue crates are the ones used before.

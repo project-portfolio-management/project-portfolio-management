@@ -18,6 +18,8 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 24 December (version 0.3.2 on crates.io)
 
+- **testcontainers 0.29 (Dependabot's pull request 86, whose lock file did not match).** It is used by the tests alone. It no longer brings `astral-tokio-tar`, which nobody maintains, so the exception for
+  RUSTSEC-2026-0440 is gone from `deny.toml` and `osv-scanner.toml`. Both tests with a real Keycloak in a container pass, which also covers axa 0.27.1. Not done: the Fluvio tests were not run.
 - **The Android app no longer holds a plan in memory after the person has left it (AU-193).** It held each opened plan until sign-out. A plan is loaded again when it is opened. Not done: not run on a device.
 - **The mobile apps say every refused move, once (AG-31).** On iOS a refusal that came after the person had left the plan was lost, and on Android one that another task's dialog covered. Both are said when the
   plan can say them, and a task is not moved again while its move runs. Not done: a person who does not open the plan again is not told, on Android a refusal goes with the activity, and neither app was tried on a

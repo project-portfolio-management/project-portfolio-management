@@ -199,7 +199,7 @@ base64 = { version = "0.23" }
 tempfile = { version = "3" }
 # A real Keycloak in a container for tests/keycloak_container.rs (Podman via
 # its Docker-compatible socket; see the test's module docs). `#[ignore]`d.
-testcontainers = { version = "0.28", default-features = false, features = ["aws-lc-rs"] }
+testcontainers = { version = "0.29", default-features = false, features = ["aws-lc-rs"] }
 # RS256 ID tokens from the Entra stand-in in tests/keycloak_entra_broker.rs (already in the tree
 # via the verifier's test-idp feature).
 jsonwebtoken = { version = "9" }

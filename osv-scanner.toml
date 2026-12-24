@@ -23,11 +23,6 @@ ignoreUntil = 2027-03-01
 reason = "rustls-pemfile (unmaintained), only with the optional fluvio feature; same as deny.toml"
 
 [[IgnoredVulns]]
-id = "RUSTSEC-2026-0440"
-ignoreUntil = 2027-03-01
-reason = "astral-tokio-tar (unmaintained), test-only via testcontainers, not in a built service; same as deny.toml"
-
-[[IgnoredVulns]]
 id = "RUSTSEC-2026-0441"
 ignoreUntil = 2027-03-01
 reason = "pin-utils (unmaintained), only with the optional fluvio feature; same as deny.toml"

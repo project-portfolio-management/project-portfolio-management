@@ -18,6 +18,7 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 24 December (version 0.3.2 on crates.io)
 
+- **The vulnerability scan of CI uses osv-scanner-action 2.8.0 (Dependabot's pull request 85).** It had been out a week.
 - **An outage while a person signs in with the identity provider is no longer shown as a refusal (AU-191).** The request for the provider's signing keys now has a time limit, and the error code in the callback's address is
   logged only when it is a plain code. Not done: not tried with a real provider that is down.
 - **The web server's sign-in routes and API proxy have unit tests of their refusals (AU-156, part of slice d).** 45 rules were broken one at a time, and each is caught. No behaviour changed. Not done: the other web

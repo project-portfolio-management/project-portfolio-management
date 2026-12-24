@@ -21,6 +21,8 @@ It is pre-1.0; the first release cut from the root release workflow is
 - **The website can be published through the pre-push gate (LC-12).** The export holds the site folder alone, so the gate's checks did not find their scripts and the last publish skipped them. The gate now
   takes a push to the remote `github-pages` when it is exactly the site folder of `origin/main`, with no site folder in its history that `origin` does not have, and checks that commit, the site and the history. Not done:
   it does not read commit messages or ask whether CI passed, and a push to the same address under another name is checked as any other.
+- **Dependency updates from Dependabot (pull requests 81, 83 and 84).** SvelteKit 3.5.3, Svelte 5.61.1 and Vite 8.4.4 in the web interface and the site, marked 18.4.2, Prettier 3.10.3, typescript-eslint 8.76.0, and the
+  install action of CI 2.91.3; each had been out a week. Not done: pull request 82 (axa 0.27), which does not compile and is a migration of its own.
 - **Service and UI 0.3.2.** The service's crates are published to crates.io, where it stood at 0.1.0; `-domain` and `-datetime` are there for the first time. The matcher has not changed since 0.3.1 and stays. Not done: no
   tag, container image or GitHub release (the owner's to start); the mobile apps stay at 0.1.0, unreleased. Known and open: `tasks.md`, and the audit's security and privacy findings that are counted there and not described.
 

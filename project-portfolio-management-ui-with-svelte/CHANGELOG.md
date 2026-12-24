@@ -9,6 +9,13 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Added — unit tests of the sign-in routes and the API proxy (AU-156, 2026-12-24)
+
+- `tests/unit/oidc-routes.test.ts` calls the two routes of the sign-in with a provider as SvelteKit does and checks each refusal: nothing is stored, no cookie is left, no token is logged and
+  the link cannot be used again. `proxy-route`, `verify` and `hooks` have tests of what is sent on, what is refused, the session cookie and the idle sign-out. No behaviour changed.
+- Checked by breaking 45 rules one at a time. A reviewer found 19 more that were not caught; most of those are among the 45. Not done: `config.ts`, the choice of the session store and the demonstration sign-in have no such
+  tests, and no coverage figure was measured.
+
 ### Added — the merge page says why a linked duplicate is refused (AU-113, 2026-12-24)
 
 - The service refuses to merge a plan that other plans are linked to (`409`). `/plans/merge` says so in a sentence of its own (`merge.linked`), in every catalogue, and to

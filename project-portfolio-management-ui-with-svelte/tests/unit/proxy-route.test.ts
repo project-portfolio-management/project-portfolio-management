@@ -1,7 +1,26 @@
-// PR-10, AU-177: the API proxy when nobody can say who is signed in. The service is not called.
+// The API proxy as SvelteKit calls it: what it sends on and to whom, and what it refuses. When nobody can say who is signed in
+// (PR-10, AU-177) the service is not called.
 
-import { describe, expect, it, vi } from "vitest";
-import { POST } from "../../src/routes/api/proxy/[...path]/+server";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  DELETE,
+  GET,
+  PATCH,
+  POST,
+  PUT,
+} from "../../src/routes/api/proxy/[...path]/+server";
+import {
+  AUTH_API_URL,
+  PROJECT_PORTFOLIO_MANAGEMENT_API_URL,
+} from "../../src/lib/server/config";
+import { sessions } from "../../src/lib/server/session-store-instance";
+
+const provider = vi.hoisted(() => ({ on: false }));
+vi.mock("../../src/lib/server/config", async (original) => ({
+  ...(await original<typeof import("../../src/lib/server/config")>()),
+  oidcConfig: () =>
+    provider.on ? { issuer: "https://idp.example", clientId: "ppm" } : null,
+}));
 
 const call = (locals: object, authFetch: typeof fetch = fetch) => {
   const url = new URL("http://localhost/api/proxy/api/plans");
@@ -67,5 +86,195 @@ describe("the API proxy", () => {
     } finally {
       service.mockRestore();
     }
+  });
+});
+
+describe("what the API proxy sends on", () => {
+  let service: ReturnType<typeof vi.spyOn<typeof globalThis, "fetch">>;
+  beforeEach(() => {
+    service = vi
+      .spyOn(globalThis, "fetch")
+      .mockImplementation(async () => new Response("{}"));
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+    provider.on = false;
+  });
+
+  const METHODS = { GET, POST, PUT, PATCH, DELETE };
+  const send = (
+    method: keyof typeof METHODS,
+    {
+      path = "api/plans",
+      query = "",
+      headers = {},
+      body,
+      locals = {},
+      fetchFn = vi.fn(),
+    }: {
+      path?: string;
+      query?: string;
+      headers?: Record<string, string>;
+      body?: string;
+      locals?: object;
+      fetchFn?: unknown;
+    } = {},
+  ) => {
+    const url = new URL(`http://localhost/api/proxy/${path}${query}`);
+    return METHODS[method]({
+      url,
+      params: { path },
+      locals: { sessionId: null, oidc: null, ...locals },
+      request: new Request(url, { method, headers, body }),
+      fetch: fetchFn,
+    } as never) as Promise<Response>;
+  };
+  const sent = () => {
+    const [to, init] = service.mock.calls[0]!;
+    return { to: String(to), init: init!, headers: init!.headers as Headers };
+  };
+  const token = (value: string) =>
+    vi.fn().mockResolvedValue(Response.json({ token: value }));
+
+  it("the session's token, and never the browser's own", async () => {
+    const authService = token("from-the-session");
+    await send("GET", {
+      query: "?limit=5&kind=Project",
+      headers: {
+        authorization: "Bearer from-the-browser",
+        "if-none-match": '"e"',
+      },
+      locals: { sessionId: "sid-1" },
+      fetchFn: authService,
+    });
+    const { to, init, headers } = sent();
+    expect(to).toBe(
+      `${PROJECT_PORTFOLIO_MANAGEMENT_API_URL}/api/plans?limit=5&kind=Project`,
+    );
+    expect(headers.get("authorization")).toBe("Bearer from-the-session");
+    expect(headers.get("accepts-version")).toBe("1.0");
+    expect(headers.get("if-none-match")).toBe('"e"');
+    expect(init.body).toBeUndefined();
+    expect(init.redirect).toBe("manual");
+    // SvelteKit's fetch would add the browser's cookie and the app's origin (RE-26), so it asks for the token only.
+    expect(authService).toHaveBeenCalledOnce();
+    expect(String(authService.mock.calls[0]![0])).toMatch(
+      new RegExp(`^${AUTH_API_URL}/api/auth/`),
+    );
+  });
+
+  it("no token when nobody is signed in, whatever the browser sends", async () => {
+    await send("GET", { headers: { authorization: "Bearer mine" } });
+    expect(sent().headers.get("authorization")).toBeNull();
+  });
+
+  it("the provider's token for a sign-in with it, and 503 when that cannot be had", async () => {
+    provider.on = true;
+    const signIn = (seconds: number) =>
+      sessions().createSession({
+        accessToken: `access-${seconds}`,
+        refreshToken: "refresh",
+        expiresInSeconds: seconds,
+        sessionSeconds: 3600,
+        claims: { sub: "user-1", name: "Alice" } as never,
+      });
+    await send("GET", { locals: { oidc: await signIn(600) } });
+    expect(sent().headers.get("authorization")).toBe("Bearer access-600");
+
+    service.mockClear();
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const res = await send("GET", {
+      locals: { oidc: await signIn(-1) },
+      fetchFn: vi.fn().mockRejectedValue(new TypeError("fetch failed")),
+    });
+    expect(res.status).toBe(503);
+    expect(await res.json()).toMatchObject({ code: "sign_in_unavailable" });
+    expect(service).not.toHaveBeenCalled();
+  });
+
+  it("no token when the provider has ended the sign-in, so that the service answers 401", async () => {
+    provider.on = true;
+    const over = await sessions().createSession({
+      accessToken: "access",
+      expiresInSeconds: -1,
+      sessionSeconds: 3600,
+      claims: { sub: "user-1" } as never,
+    });
+    await send("GET", { locals: { oidc: over } });
+    expect(sent().headers.get("authorization")).toBeNull();
+    expect(await sessions().get(over.id)).toBeNull();
+  });
+
+  it("the body of a write, as it came", async () => {
+    await send("POST", {
+      headers: { origin: "http://localhost", "content-type": "text/csv" },
+      body: "name\nŴyn",
+    });
+    const { init, headers } = sent();
+    expect(new TextDecoder().decode(init.body as Uint8Array)).toBe("name\nŴyn");
+    expect(headers.get("content-type")).toBe("text/csv");
+    expect(headers.get("origin")).toBeNull();
+  });
+
+  it("nothing for a write from another site, nor for a path that is not the API's", async () => {
+    const authService = token("t");
+    for (const method of ["POST", "PUT", "PATCH", "DELETE"] as const) {
+      const crossSite = await send(method, {
+        headers: { origin: "https://evil.example" },
+        body: "{}",
+        locals: { sessionId: "sid-1" },
+        fetchFn: authService,
+      });
+      expect(crossSite.status, method).toBe(403);
+      expect(await crossSite.json()).toMatchObject({ code: "forbidden" });
+    }
+    for (const path of ["metrics.prom", "api/../metrics.prom"]) {
+      const other = await send("GET", {
+        path,
+        locals: { sessionId: "sid-1" },
+        fetchFn: authService,
+      });
+      expect(other.status, path).toBe(404);
+    }
+    expect(authService).not.toHaveBeenCalled();
+    expect(service).not.toHaveBeenCalled();
+  });
+
+  it("nothing of a body that is too large", async () => {
+    const res = await send("POST", {
+      headers: { "content-length": String(32 * 1024 * 1024 + 1) },
+      body: "{}",
+    });
+    expect(res.status).toBe(413);
+    expect(await res.json()).toMatchObject({ code: "payload_too_large" });
+    expect(service).not.toHaveBeenCalled();
+  });
+
+  it("and gives back the service's answer, without a cookie of its own", async () => {
+    service.mockResolvedValue(
+      new Response("[1]", {
+        status: 206,
+        headers: {
+          etag: '"7"',
+          link: '</api/plans?cursor=x>; rel="next"',
+          "set-cookie": "a=b",
+          "x-internal": "secret",
+        },
+      }),
+    );
+    const res = await send("GET");
+    expect(res.status).toBe(206);
+    expect(await res.text()).toBe("[1]");
+    expect(res.headers.get("etag")).toBe('"7"');
+    expect(res.headers.get("link")).toContain("cursor=x");
+    expect(res.headers.get("set-cookie")).toBeNull();
+    expect(res.headers.get("x-internal")).toBeNull();
+  });
+
+  it("says that the service cannot be reached, rather than fail", async () => {
+    service.mockRejectedValue(new TypeError("fetch failed"));
+    const res = await send("GET");
+    expect(res.status).toBe(502);
+    expect(await res.json()).toMatchObject({ code: "bad_gateway" });
   });
 });

@@ -2,6 +2,7 @@ import { describe, it, expect, vi } from "vitest";
 import { sessions } from "../../src/lib/server/session-store-instance";
 import { handle, negotiateLocale } from "../../src/hooks.server";
 import { reroute } from "../../src/hooks";
+import { cookiesFor } from "../../src/lib/server/cookie-config";
 
 function jar(initial: Record<string, string> = {}) {
   const store = { ...initial };
@@ -143,6 +144,55 @@ describe("handle", () => {
     const r = await run("/en-001/plans");
     if (!("locals" in r)) throw new Error("expected a page");
     expect(r.locals.oidcUnavailable).toBeUndefined();
+  });
+
+  it("sends a person whose session sat idle to the sign-in page, and only for a page they asked for (RG-2)", async () => {
+    const idle = vi.spyOn(sessions(), "endedIdle").mockResolvedValue(true);
+    const names = cookiesFor(new URL("http://localhost/"));
+    const visit = async (path: string, dest: string) => {
+      const url = new URL(`http://localhost${path}`);
+      const gone: string[] = [];
+      const cookies = {
+        ...jar({ [names.oidc]: "sid", locale: "cy-001" }),
+        delete: (name: string) => gone.push(name),
+      };
+      const headers = { "sec-fetch-dest": dest };
+      const went = await Promise.resolve(
+        handle({
+          event: {
+            url,
+            locals: {},
+            cookies,
+            request: new Request(url, { headers }),
+          },
+          resolve: async () => new Response("page"),
+        } as never),
+      ).then(
+        () => null,
+        (e: { location?: string }) => e.location,
+      );
+      return { went, gone };
+    };
+    try {
+      expect(await visit("/cy-001/plans", "document")).toEqual({
+        went: "/cy-001/signin?error=oidc_idle",
+        gone: [names.oidc],
+      });
+      // A call of a page's script, and the sign-in page itself, are answered as signed out.
+      for (const [path, dest] of [
+        ["/cy-001/plans", "empty"],
+        ["/api/proxy/api/plans", "empty"],
+        ["/api/proxy/api/plans", "document"],
+        ["/cy-001/signin", "document"],
+      ] as const)
+        expect(await visit(path, dest), path).toEqual({
+          went: null,
+          gone: [names.oidc],
+        });
+      expect(idle).toHaveBeenCalledWith("sid");
+    } finally {
+      idle.mockRestore();
+    }
   });
 
   it("never localizes the API, framework or static paths", async () => {

@@ -18,6 +18,8 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 24 December (version 0.3.2 on crates.io)
 
+- **The web server's sign-in routes and API proxy have unit tests of their refusals (AU-156, part of slice d).** 45 rules were broken one at a time, and each is caught. No behaviour changed. Not done: the other web
+  modules, and no coverage figure was measured.
 - **The website can be published through the pre-push gate (LC-12).** The export holds the site folder alone, so the gate's checks did not find their scripts and the last publish skipped them. The gate now
   takes a push to the remote `github-pages` when it is exactly the site folder of `origin/main`, with no site folder in its history that `origin` does not have, and checks that commit, the site and the history. Not done:
   it does not read commit messages or ask whether CI passed, and a push to the same address under another name is checked as any other.

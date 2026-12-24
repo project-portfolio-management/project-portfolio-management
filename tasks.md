@@ -5428,7 +5428,9 @@ Order and reasons: [`plan.md`](plan.md) §100. A fix is one commit with its spec
   not measured. **Acceptance, by slice:** (a) coverage is collected from Playwright and shown with the unit figure; (b) the iOS and Android
   figures are measured in CI; (c) the service crate reaches 99%, starting with `bulk.rs`, `automation.rs`, `webhooks.rs`, `relay.rs`,
   `scheduler.rs` and `reconcile_approvals.rs`; (d) the web modules under 99% get tests, starting with the session, sign-in and proxy code. A line
-  that runs without a check of its result does not count as done.
+  that runs without a check of its result does not count as done. **Progress, 2026-12-24, (d):** the API proxy, both routes of the sign-in with a provider, the
+  `/verify` page and the idle sign-out have unit tests of their refusals; 45 rules were broken one at a time and each is caught. No new figure was measured (no coverage tool is
+  installed for the web unit tests). Left in (d): the option parsing in `config.ts`, the choice of the session store, the demonstration sign-in, and all other modules.
 - [x] **AU-157 (S, documents) — Statements that are no longer true.** **Done 2026-12-23;** why 50.25% and 98.09% differ was not looked for. Done 2026-12-22 for `spec/10`, `spec/14`, `spec/mobile-apps.md` and the notes on SC-8,
   PJ-10 and CC-5. **Then left:** the web `AGENTS.md` (101 page routes; there are 140), `COVERAGE.md` on mutation testing, the 50.25% in `CHANGELOG.md` for 0.3.1
   (CI measured 98.09% on the same commit; the cause is not known), `operations/release-evidence.md` for 0.3.1, `NEWS.md`, and

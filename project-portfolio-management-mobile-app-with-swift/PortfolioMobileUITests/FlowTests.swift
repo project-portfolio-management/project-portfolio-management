@@ -130,6 +130,67 @@ final class FlowTests: XCTestCase {
         XCTAssertTrue(task.label.contains("Status: To do"), task.label)
     }
 
+    /// AG-31: a move refused while a child plan is over the plan is said, in view, on the way back.
+    @MainActor func testAMoveRefusedUnderAChildPlanIsSaidOnTheWayBack() throws {
+        let app = launchStub(
+            start: "-stub-refuse-moves-late", textSize: "UICTContentSizeCategoryAccessibilityXXXL")
+        let harbour = app.buttons["plan-row-\(Fixture.harbour)"]
+        XCTAssertTrue(harbour.waitForExistence(timeout: 10))
+        harbour.tap()
+        let task = app.buttons["task-row-\(Fixture.surveyTask)"]
+        XCTAssertTrue(task.waitForExistence(timeout: 10))
+        reveal(task, in: app)
+        task.tap()
+        let inReview = app.buttons["move-in_review"]
+        XCTAssertTrue(inReview.waitForExistence(timeout: 10))
+        reveal(inReview, in: app)
+        inReview.tap()
+        app.buttons["move-cancel"].tap()
+        waitUntilGone(inReview)
+        let child = app.buttons["child-row-\(Fixture.quay)"]
+        revealUpwards(child, in: app)
+        child.tap()
+        XCTAssertTrue(app.navigationBars["Quay wall survey"].waitForExistence(timeout: 10))
+        waitUntilGone(task)
+        notify_post("io.github.projectportfoliomanagement.stub.refuse-now")
+        app.navigationBars.buttons.firstMatch.tap()
+        waitUntilInReach(app.labelled(containing: "Commission the diver survey: WIP limit reached").firstMatch)
+    }
+
+    /// AG-31: a move refused after the person left the plan is said, in view, when the plan is next opened, and only then.
+    @MainActor func testAMoveRefusedAfterThePlanIsLeftIsSaidWhenItIsNextOpened() throws {
+        let app = launchStub(
+            start: "-stub-refuse-moves-late", textSize: "UICTContentSizeCategoryAccessibilityXXXL")
+        let harbour = app.buttons["plan-row-\(Fixture.harbour)"]
+        XCTAssertTrue(harbour.waitForExistence(timeout: 10))
+        harbour.tap()
+        let task = app.buttons["task-row-\(Fixture.surveyTask)"]
+        XCTAssertTrue(task.waitForExistence(timeout: 10))
+        reveal(task, in: app)
+        task.tap()
+        let inReview = app.buttons["move-in_review"]
+        XCTAssertTrue(inReview.waitForExistence(timeout: 10))
+        reveal(inReview, in: app)
+        inReview.tap()
+        app.buttons["move-cancel"].tap()
+        waitUntilGone(inReview)
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssertTrue(harbour.waitForExistence(timeout: 10))
+        waitUntilGone(task)
+        notify_post("io.github.projectportfoliomanagement.stub.refuse-now")
+
+        let refusal = app.labelled(containing: "Commission the diver survey: WIP limit reached").firstMatch
+        harbour.tap()
+        XCTAssertTrue(refusal.waitForExistence(timeout: 10))
+        waitUntilInReach(refusal)
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssertTrue(harbour.waitForExistence(timeout: 10))
+        waitUntilGone(task)
+        harbour.tap()
+        XCTAssertTrue(task.waitForExistence(timeout: 10))
+        XCTAssertFalse(refusal.exists, "said once")
+    }
+
     @MainActor func testSearch() throws {
         let app = launchStub()
         XCTAssertTrue(app.buttons["plan-row-\(Fixture.harbour)"].waitForExistence(timeout: 10))

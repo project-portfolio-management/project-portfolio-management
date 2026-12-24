@@ -118,7 +118,7 @@ import Testing
         #expect(await model.move(before.tasks[0], to: .done) == false)
         #expect(model.state == .loaded(before))
         #expect(model.refusals.count == 1)
-        #expect(model.moving == nil)
+        #expect(model.moving.isEmpty)
     }
 
     /// AG-29: the refusal names its task, so that the sheet of another does not say it, or forget it.
@@ -132,21 +132,132 @@ import Testing
         #expect(model.refusals.isEmpty)
         await stub.service.refuseHeldMove()
         #expect(await move.value == false)
-        #expect(model.refusals.map(\.task) == [content.tasks[0]])
+        #expect(model.refusals.map(\.id) == [content.tasks[0].pid])
         #expect(model.refusal(of: content.tasks[1]) == nil)
         // The person has gone on to another task, whose move is refused too: neither takes the place of the other.
         let next = Task { await model.move(content.tasks[1], to: .done) }
-        while model.moving != content.tasks[1].pid { await Task.yield() }
+        while !model.moving.contains(content.tasks[1].pid) { await Task.yield() }
         while await stub.service.holdsAMove == false { await Task.yield() }
         await stub.service.refuseHeldMove()
         #expect(await next.value == false)
-        #expect(model.refusals.map(\.task) == [content.tasks[0], content.tasks[1]])
+        #expect(model.refusals.map(\.id) == [content.tasks[0].pid, content.tasks[1].pid])
         model.forgetRefusal(of: content.tasks[1])
-        #expect(model.refusals.map(\.task) == [content.tasks[0]])
+        #expect(model.refusals.map(\.id) == [content.tasks[0].pid])
         await model.load()
-        #expect(model.refusals.map(\.task) == [content.tasks[0]], "a reload keeps what is still there")
-        model.forgetRefusals()
+        #expect(model.refusals.map(\.id) == [content.tasks[0].pid], "a reload keeps what is still there")
+        model.forgetSaidRefusals()
+        #expect(model.refusals.count == 1 && model.hasNews, "not said yet")
+        model.saidRefusals()
+        #expect(model.refusals.count == 1 && !model.hasNews)
+        model.forgetSaidRefusals()
         #expect(model.refusals.isEmpty)
+    }
+
+    /// AG-31: a move refused after the person left the plan is said when the plan is next opened, by another model, and once.
+    @Test func aRefusalAfterThePlanWasLeftWaitsForItsNextOpening() async throws {
+        let stub = StubTransport(service: StubService(refusesMovesLate: true))
+        let app = readyApp(stub)
+        let ref = PlanRef(pid: StubFixtures.harbourPID, name: "Harbour")
+        let left = PlanViewModel(ref: ref, app: app)
+        await left.load()
+        guard case .loaded(let content) = left.state else { Issue.record("not loaded"); return }
+        let move = Task { await left.move(content.tasks[0], to: .done) }
+        while await stub.service.holdsAMove == false { await Task.yield() }
+        left.forgetSaidRefusals()
+        let opened = PlanViewModel(ref: ref, app: app)
+        await opened.load()
+        #expect(opened.moving == [content.tasks[0].pid], "that task alone")
+        #expect(await opened.move(content.tasks[0], to: .done) == false, "not twice at once: the answers could cross")
+        #expect(opened.refusals.isEmpty)
+        await stub.service.refuseHeldMove()
+        #expect(await move.value == false)
+        #expect(opened.moving.isEmpty)
+
+        #expect(PlanViewModel(ref: PlanRef(pid: StubFixtures.libraryPID, name: "Library"), app: app).refusals.isEmpty)
+        #expect(opened.refusals.map(\.id) == [content.tasks[0].pid])
+        #expect(opened.moveRefusals == 1)
+        opened.forgetSaidRefusals()
+        #expect(PlanViewModel(ref: ref, app: app).hasNews, "left before it was drawn")
+        opened.saidRefusals()
+        opened.forgetSaidRefusals()
+        #expect(PlanViewModel(ref: ref, app: app).refusals.isEmpty, "said once")
+    }
+
+    /// AG-31: a task that is gone is a reason for a refusal, not for keeping quiet about it.
+    @Test func aRefusalOfATaskThatIsGoneIsKeptByALoad() async throws {
+        let stub = StubTransport()
+        let app = readyApp(ScriptedTransport { request in
+            if request.method == .patch { return HTTPResponse(status: 404, body: Data(#"{"status":404}"#.utf8)) }
+            if request.method == .get, request.url.path().hasSuffix("/tasks") {
+                return HTTPResponse(status: 200, body: Data(#"{"tasks":[],"total":0,"truncated":false}"#.utf8))
+            }
+            return try await stub.send(request)
+        })
+        let model = PlanViewModel(ref: PlanRef(pid: StubFixtures.harbourPID, name: "Harbour"), app: app)
+        await model.load()
+        let gone = try JSONDecoder().decode(
+            PlanTask.self, from: Data(#"{"pid":"t-gone","title":"Gone","status":"todo"}"#.utf8))
+        #expect(await model.move(gone, to: .done) == false)
+        await model.load()
+        #expect(model.refusals.map(\.id) == [gone.pid])
+    }
+
+    /// AG-31: a move that runs keeps only its own task from being moved, as on Android.
+    @Test func anotherTaskCanBeMovedWhileAMoveRuns() async {
+        let stub = StubTransport()
+        let app = readyApp(stub)
+        let model = PlanViewModel(ref: PlanRef(pid: StubFixtures.harbourPID, name: "Harbour"), app: app)
+        await model.load()
+        guard case .loaded(let content) = model.state else { Issue.record("not loaded"); return }
+        app.moves[model.ref.pid, default: .init()].running = [content.tasks[0].pid]
+        #expect(await model.move(content.tasks[0], to: .done) == false)
+        #expect(await model.move(content.tasks[1], to: .done))
+        #expect(model.moving == [content.tasks[0].pid])
+    }
+
+    /// MA-8.8: a refusal names a task, so it goes with the session.
+    @Test func aRefusalIsGoneWithTheSession() async {
+        let stub = StubTransport()
+        let app = readyApp(ScriptedTransport { request in
+            if request.method == .patch { throw URLError(.notConnectedToInternet) }
+            return try await stub.send(request)
+        })
+        let model = PlanViewModel(ref: PlanRef(pid: StubFixtures.harbourPID, name: "Harbour"), app: app)
+        await model.load()
+        guard case .loaded(let content) = model.state else { Issue.record("not loaded"); return }
+        #expect(await model.move(content.tasks[0], to: .done) == false)
+        #expect(model.refusals.count == 1)
+        model.saidRefusals()
+        await app.signOut()
+        #expect(app.moves.isEmpty)
+        // The next session counts from 1 again, so what this one said must not be taken for said there.
+        app.continueWithoutSigningIn()
+        #expect(await model.move(content.tasks[0], to: .done) == false)
+        #expect(model.hasNews)
+        // Of two refusals the plan has said the first alone.
+        model.saidRefusals()
+        #expect(await model.move(content.tasks[1], to: .done) == false)
+        #expect(model.hasNews)
+        model.forgetSaidRefusals()
+        #expect(model.refusals.map(\.id) == [content.tasks[1].pid])
+    }
+
+    @Test func aMoveRefusedAfterASignOutLeavesNothingBehind() async {
+        let stub = StubTransport(service: StubService(refusesMovesLate: true))
+        let app = readyApp(stub)
+        let model = PlanViewModel(ref: PlanRef(pid: StubFixtures.harbourPID, name: "Harbour"), app: app)
+        await model.load()
+        guard case .loaded(let content) = model.state else { Issue.record("not loaded"); return }
+        let move = Task { await model.move(content.tasks[0], to: .done) }
+        while await stub.service.holdsAMove == false { await Task.yield() }
+        await app.signOut()
+        app.continueWithoutSigningIn()
+        // The next session moves the same task, and the old answer says nothing of it.
+        app.moves[model.ref.pid, default: .init()].running = [content.tasks[0].pid]
+        await stub.service.refuseHeldMove()
+        #expect(await move.value == false)
+        #expect(model.refusals.isEmpty)
+        #expect(model.moving == [content.tasks[0].pid])
     }
 
     @Test func aMoveWithNoNetworkLeavesTheTaskAsItWas() async {

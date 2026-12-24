@@ -95,6 +95,23 @@ public final class AppModel {
     /// Counts sign-in failures, so the same one twice is brought into view twice.
     public private(set) var signInRefusals = 0
 
+    /// The moves of one plan's tasks.
+    struct PlanMoves {
+        /// The tasks whose moves run, whichever screen of the plan began them.
+        var running: Set<String> = []
+        /// The refused moves, at most one for each task, until each is forgotten.
+        var refusals: [PlanViewModel.Refusal] = []
+        /// How many moves were refused.
+        var refused = 0
+    }
+
+    /// Each plan's moves, by the plan's pid. They are kept here and not by the plan's screen, so that a move refused after the
+    /// person has left the plan is said when it is next opened (AG-31). In memory only, and gone with the session.
+    var moves: [String: PlanMoves] = [:]
+    /// How many of each plan's refusals the plan has said. Not observed: drawing the plan again at that moment would stop the
+    /// scrolling that brings the refusal into view.
+    @ObservationIgnored var saidRefusals: [String: Int] = [:]
+
     public let environment: AppEnvironment
     @ObservationIgnored private var auth: AuthSession?
     @ObservationIgnored private(set) var sessionID = UUID()
@@ -188,6 +205,8 @@ public final class AppModel {
         sessionID = UUID()
         auth?.invalidatePending()
         signingIn = false
+        moves = [:]
+        saidRefusals = [:]
     }
 
     private func refuseSignIn(_ why: String) {

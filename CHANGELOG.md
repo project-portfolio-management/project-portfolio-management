@@ -18,6 +18,9 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 24 December (version 0.3.2 on crates.io)
 
+- **The mobile apps say every refused move, once (AG-31).** On iOS a refusal that came after the person had left the plan was lost, and on Android one that another task's dialog covered. Both are said when the
+  plan can say them, and a task is not moved again while its move runs. Not done: a person who does not open the plan again is not told, on Android a refusal goes with the activity, and neither app was tried on a
+  device or with a screen reader.
 - **axa 0.27.1 (Dependabot's pull request 82).** It did not compile because it raised axa and not `axa-test`, so two versions of axa met; the two move together. No code changed. Not done: axa 0.28, a security release of
   the day before, waits for the two days a new version must be out, and needs a migration.
 - **The web server's settings and the demonstration sign-in have unit tests (AU-156, part of slice d).** 28 rules were broken one at a time, and each is caught. No behaviour changed. Not done: the other web modules, and no

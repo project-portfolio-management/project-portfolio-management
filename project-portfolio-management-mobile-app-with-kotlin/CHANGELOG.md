@@ -2,6 +2,14 @@
 
 ## 0.1.0 (unreleased)
 
+Fixed (AG-31, 2026-12-24): a refused move could go unsaid. The plan kept one outcome, so moving another task wiped a refusal that its
+dialog had covered. It keeps one for each task now, by the task's name, until the plan has drawn it with no dialog over it, so a rotation
+does not lose one that was not seen. It is brought into view also on the way back from a child plan and when the
+next load fails. A task's **Move** button is off while its move runs, and says "Moving the task", as two answers could come in either order. Tests of each.
+**Not done:** a refusal that was drawn still goes at a rotation, and one that was not goes when the system ends the activity. Not run on a device, and TalkBack was not tried.
+A person who does not open the plan again in that session is not told. The changed English words are machine-written (by an AI model)
+and no person has reviewed them.
+
 Fixed (AU-150, 2026-12-23): two more differences from the iOS app are gone. After a load of the plans that fails, the old rows no longer stay under
 the error, as they may answer an earlier search. After a sign-out the sign-in screen says "You are signed out." Tests of both (failed
 before). The saved-state test also looks for the plan and task text that was loaded. **Not done:** not run on a device. The words are

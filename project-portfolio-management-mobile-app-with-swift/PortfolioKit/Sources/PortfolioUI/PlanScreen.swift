@@ -10,7 +10,12 @@ struct PlanScreen: View {
     @State private var model: PlanViewModel
     /// The task whose sheet is open.
     @State private var moving: PlanTask?
+    /// Whether this is the screen that is shown, and not one under a child plan's.
+    @State private var inFront = false
+    /// Whether the refusals have their place on the screen: before that nothing can be scrolled to them.
+    @State private var placed = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.scenePhase) private var scenePhase
 
     init(ref: PlanRef, app: AppModel) {
         self.app = app
@@ -36,11 +41,18 @@ struct PlanScreen: View {
             .padding()
             .frame(maxWidth: .infinity, alignment: .leading)
         }
-        // Cancel works while a move is being sent, so its refusal can come with no sheet to say it in.
-        .onChange(of: model.moveRefusals) { scroller.bring("refusal", animated: !reduceMotion) }
-        .onChange(of: moving) {
-            if moving == nil, !model.refusals.isEmpty { scroller.bring("refusal", animated: !reduceMotion) }
+        // Cancel works while a move is being sent, so its refusal can come with no sheet to say it in, or when the person has
+        // left the plan (AG-31). `initial`: the plan may be loaded, and have one to say, when it comes back to the front.
+        .onChange(of: news, initial: true) {
+            guard news != nil else { return }
+            scroller.bring("refusal", animated: !reduceMotion)
+            model.saidRefusals()
         }
+        }
+        .onAppear { inFront = true }
+        .onDisappear {
+            inFront = false
+            model.forgetSaidRefusals()
         }
         .navigationTitle(model.ref.name)
         .inlineTitle()
@@ -52,10 +64,16 @@ struct PlanScreen: View {
         }
     }
 
-    /// The plan has said the refusals so far. Kept, they would be said again each time a sheet closes; one that comes while
-    /// the sheet is open is new.
+    /// The number of the last refusal, when the plan has one to say and the person can see it: drawn, with no sheet over it.
+    private var news: Int? {
+        guard placed, moving == nil, inFront, scenePhase == .active, model.hasNews else { return nil }
+        return model.moveRefusals
+    }
+
+    /// What the plan has said is forgotten, or it would be said again when the sheet closes; one that comes while the sheet is
+    /// open is new.
     private func openSheet(of task: PlanTask) {
-        model.forgetRefusals()
+        model.forgetSaidRefusals()
         moving = task
     }
 
@@ -72,10 +90,12 @@ struct PlanScreen: View {
                 ForEach(model.refusals) { refusal in
                     LilyAlert(
                         kind: .error, heading: Copy.moveFailed.text,
-                        message: "\(refusal.task.title): \(refusal.error.message)")
+                        message: "\(refusal.title): \(refusal.error.message)")
                 }
             }
             .id("refusal")
+            .onGeometryChange(for: Bool.self) { $0.size.height > 0 } action: { placed = $0 }
+            .onDisappear { placed = false }
         }
     }
 
@@ -185,7 +205,7 @@ struct MoveTaskSheet: View {
                 }
                 Section {
                     Text(verbatim: task.title).font(.headline)
-                    if model.moving == task.pid {
+                    if model.moving.contains(task.pid) {
                         LoadingView(label: Copy.moveMoving.text)
                     }
                     ForEach(TaskStatus.board) { status in
@@ -203,7 +223,7 @@ struct MoveTaskSheet: View {
                             .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                             .contentShape(Rectangle())
                         }
-                        .disabled(model.moving != nil)
+                        .disabled(model.moving.contains(task.pid))
                         .accessibilityIdentifier("move-\(status.wireName)")
                     }
                 }

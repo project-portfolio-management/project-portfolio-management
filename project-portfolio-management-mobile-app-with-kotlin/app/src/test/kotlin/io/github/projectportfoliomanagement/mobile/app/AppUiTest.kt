@@ -258,7 +258,7 @@ class AppUiTest {
         rule.onNodeWithText("In review").performClick()
         dialogButton("Move").performClick()
         rule.waitForIdle()
-        rule.onNode(hasContentDescription("The task was not moved. It is still To do.", substring = true), useUnmergedTree = true)
+        rule.onNode(hasContentDescription("Write it was not moved. It is still To do.", substring = true), useUnmergedTree = true)
             .assertExists()
         rule.onNode(hasContentDescription("rule writers: access=write", substring = true), useUnmergedTree = true).assertExists()
         rule.onNode(hasContentDescription("To do\n", substring = true), useUnmergedTree = true).assertExists()

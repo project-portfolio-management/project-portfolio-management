@@ -5250,9 +5250,13 @@ code as read.
   being sent; the refusal is drawn only in the sheet, and opening the sheet again clears it. Android shows it when the plan is next opened.
   **Acceptance:** the plan screen says it, brought into view, with a test for each app; the stub service refuses one move for that.
   Done 2026-12-18; on Android `RefusalInViewTest` already covered it, as its dialog closes before the move is sent.
-- [ ] **AG-31 (S, mobile) — A refused move can still go unsaid** (found by the review of AG-29). On iOS, when the person has left the plan before the
+- [x] **AG-31 (S, mobile) — A refused move can still go unsaid** (found by the review of AG-29). On iOS, when the person has left the plan before the
   answer: the screen's model goes with it. On Android, when another task is moved before the first refusal was read: one outcome is kept, and the
   dialog covers it. **Acceptance:** each app says every refusal once, on the plan or where the person is, with a test for both cases.
+  Done 2026-12-24: both apps keep a refusal for each task until the plan has drawn it, and a task is not moved again while its move runs. A person
+  who has left the plan is told when they next open it, and not before; one who never does in that session is not told. A review of the first
+  version found seven sequences that still lost a refusal, said it twice or said a false one; each has a test now, the failed refresh on iOS in
+  the view model alone. That iOS says nothing while the app is in the background has no test. On Android a refusal goes with the activity.
 - [ ] **AG-25 (S, owner) — AR-2, AR-6 and AR-8 have no dated owner decision** (`governance/accepted-risks.md` says so
   itself). **Acceptance:** each row carries the owner's decision and date.
 - [x] **AU-110 (S, service) — Confirming a held import row makes the plan before it marks the row** (found by AU-13's review; read, not

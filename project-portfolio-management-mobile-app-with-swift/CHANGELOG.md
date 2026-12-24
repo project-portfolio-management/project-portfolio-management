@@ -9,6 +9,17 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [0.1.0] — Unreleased
 
+### Fixed — a move refused after the plan was left was never said (AG-31, 2026-12-24)
+
+The refusal was kept by the plan's screen and went with it. The app keeps it now (the task's title and the reason), until the plan has
+drawn it in front of the person: it is said, and brought into view, when the plan is next opened or a child plan is closed. It goes with the
+session. A load no longer forgets the refusal of a task that is gone, as that can be why it was refused. A plan that is left and opened again
+while a move runs knows of the move, so the task is not moved twice at once. View-model tests of each, and two flow tests in the simulator.
+
+- **Not done:** a person who does not open the plan again in that session is not told. One that comes in the moment the plan slides away,
+  or that is uncovered by a swipe back that is then given up, may count as said. When a move succeeds after the plan was left and opened again, the row shows the old status until the next load, as
+  before. VoiceOver was not tried. Nothing tests that a refusal waits while the app is in the background.
+
 ### Fixed — a create still running sent the person to a new form (AU-146, 2026-12-23)
 
 While the first try at a create still runs, the service answers a second with `409 idempotency_in_progress`, and the app told the person to look

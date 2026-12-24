@@ -80,7 +80,7 @@ class RefusalInViewTest {
     }
 
     @Test fun aRefusedMoveIsBroughtIntoViewEachTimeAndForgottenWhenThePlanIsLeft() {
-        val refused = rule.onNode(hasContentDescription("The task was not moved.", substring = true), useUnmergedTree = true)
+        val refused = rule.onNode(hasContentDescription("Task 20 was not moved.", substring = true), useUnmergedTree = true)
         rule.onNodeWithText("Alpha").performClick()
         rule.waitForIdle()
         repeat(2) {

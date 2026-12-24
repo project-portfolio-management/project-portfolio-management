@@ -91,6 +91,7 @@
         <item quantity="other">Blocked for %1$d days</item>
     </plurals>
     <string name="task_move">Move</string>
+    <string name="task_moving">Moving the task</string>
     <string name="task_move_label">Move %1$s</string>
 
     <!-- MA-1.5 Move -->
@@ -98,7 +99,7 @@
     <string name="move_confirm">Move</string>
     <string name="cancel">Cancel</string>
     <string name="moved">%1$s moved to %2$s.</string>
-    <string name="move_failed">The task was not moved. It is still %1$s.</string>
+    <string name="move_failed">%1$s was not moved. It is still %2$s.</string>
 
     <!-- MA-1.6 New plan -->
     <string name="new_plan_title">New plan</string>

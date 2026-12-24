@@ -225,22 +225,28 @@ public final class PlanViewModel {
         public var truncated: Bool
     }
 
-    /// A task that was not moved, and why.
+    /// A task that was not moved, and why. Of the task it holds only what is said, as it may outlive the plan's screen (MA-8.8).
     public struct Refusal: Sendable, Equatable, Identifiable {
-        public var task: PlanTask
+        /// The task's pid.
+        public var id: String
+        public var title: String
         public var error: ErrorPresentation
-        public var id: String { task.pid }
+        /// Which of the plan's refusals it is, from 1.
+        var number: Int
     }
 
     public let ref: PlanRef
     public private(set) var state: Loadable<Content> = .loading
-    /// The task being moved, while its move runs.
-    public private(set) var moving: String?
+    /// The tasks whose moves run. One begun before the plan was left and opened again counts: a second move of the task could be
+    /// answered first, and the plan would say that a task it has moved was not.
+    public var moving: Set<String> { app.moves[ref.pid]?.running ?? [] }
     /// The moves that failed, at most one for each task, until each is forgotten; the task kept its status. A task's sheet
-    /// may have been closed by then, or another's opened.
-    public private(set) var refusals: [Refusal] = []
+    /// may have been closed by then, another's opened, or the plan left: the app keeps them, not this model.
+    public var refusals: [Refusal] { app.moves[ref.pid]?.refusals ?? [] }
     /// Counts refused moves, so the same refusal twice is brought into view twice.
-    public private(set) var moveRefusals = 0
+    public var moveRefusals: Int { app.moves[ref.pid]?.refused ?? 0 }
+    /// Whether a move was refused that the plan has not said.
+    public var hasNews: Bool { refusals.contains { $0.number > said } }
     @ObservationIgnored private let app: AppModel
     @ObservationIgnored private var turns = LoadTurns<Content>()
     /// What the last load or move that ended showed. A cancelled load goes back to it (AU-148).
@@ -274,8 +280,8 @@ public final class PlanViewModel {
             if turns.isEmpty { state = settled }
             return
         case .success(let content):
+            // A refusal stays, also of a task that is gone: that may be why it was refused (AG-31).
             state = .loaded(content)
-            refusals.removeAll { refusal in !content.tasks.contains { $0.pid == refusal.task.pid } }
         case .failure(let error):
             if app.handle(error) { return }
             state = .failed(ErrorPresentation.of(error, subject: .plan) ?? ServerViewModel.unreachable)
@@ -287,12 +293,13 @@ public final class PlanViewModel {
     /// was (MA-3). Returns whether it moved.
     @discardableResult
     public func move(_ task: PlanTask, to status: TaskStatus) async -> Bool {
-        guard let client = app.client, case .loaded(var content) = state, moving == nil else { return false }
+        guard let client = app.client, case .loaded(var content) = state, !moving.contains(task.pid) else { return false }
         let session = app.sessionID
         if task.status == status { return true }
-        moving = task.pid
+        app.moves[ref.pid, default: .init()].running.insert(task.pid)
         forgetRefusal(of: task)
-        defer { moving = nil }
+        // Another session has its own moves.
+        defer { if session == app.sessionID { app.moves[ref.pid]?.running.remove(task.pid) } }
         do {
             let moved = try await client.moveTask(planPID: ref.pid, taskPID: task.pid, to: status)
             guard session == app.sessionID else { return false }
@@ -306,23 +313,35 @@ public final class PlanViewModel {
         } catch {
             if session != app.sessionID || app.handle(error) { return false }
             let why = ErrorPresentation.of(error, subject: .task) ?? ServerViewModel.unreachable
-            refusals.append(Refusal(task: task, error: why))
-            moveRefusals += 1
+            let number = moveRefusals + 1
+            app.moves[ref.pid]?.refused = number
+            app.moves[ref.pid]?.refusals.append(Refusal(id: task.pid, title: task.title, error: why, number: number))
             return false
         }
     }
 
     /// Forgets why `task` was not moved, once it was said in the task's own sheet, or the person tries again.
     public func forgetRefusal(of task: PlanTask) {
-        refusals.removeAll { $0.task.pid == task.pid }
+        guard refusal(of: task) != nil else { return }
+        app.moves[ref.pid]?.refusals.removeAll { $0.id == task.pid }
     }
 
-    /// Forgets every refusal, once the plan has said them and the person goes on.
-    public func forgetRefusals() { refusals = [] }
+    /// The plan has drawn its refusals, in front of the person.
+    public func saidRefusals() { app.saidRefusals[ref.pid] = moveRefusals }
+
+    private var said: Int { app.saidRefusals[ref.pid] ?? 0 }
+
+    /// Forgets the refusals that the plan has said, when the person goes on or leaves. One that has not been drawn is still to
+    /// be said, also by another opening of the plan (AG-31).
+    public func forgetSaidRefusals() {
+        let said = said
+        guard refusals.contains(where: { $0.number <= said }) else { return }
+        app.moves[ref.pid]?.refusals.removeAll { $0.number <= said }
+    }
 
     /// Why `task` was not moved.
     public func refusal(of task: PlanTask) -> ErrorPresentation? {
-        refusals.first { $0.task.pid == task.pid }?.error
+        refusals.first { $0.id == task.pid }?.error
     }
 }
 

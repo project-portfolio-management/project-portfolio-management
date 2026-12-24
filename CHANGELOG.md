@@ -18,6 +18,8 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 24 December (version 0.3.2 on crates.io)
 
+- **An outage while a person signs in with the identity provider is no longer shown as a refusal (AU-191).** The request for the provider's signing keys now has a time limit, and the error code in the callback's address is
+  logged only when it is a plain code. Not done: not tried with a real provider that is down.
 - **The web server's sign-in routes and API proxy have unit tests of their refusals (AU-156, part of slice d).** 45 rules were broken one at a time, and each is caught. No behaviour changed. Not done: the other web
   modules, and no coverage figure was measured.
 - **The website can be published through the pre-push gate (LC-12).** The export holds the site folder alone, so the gate's checks did not find their scripts and the last publish skipped them. The gate now

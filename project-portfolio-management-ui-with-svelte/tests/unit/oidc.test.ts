@@ -157,6 +157,19 @@ describe("verifyIdToken", () => {
     ).toThrow(/no matching signing key/);
   });
 
+  it("refuses a header or claims that are JSON but no object, as a bad token and not as a fault (AU-191)", () => {
+    const [h, c, s] = sign(good()).split(".");
+    for (const t of [
+      `${b64(null)}.${c}.${s}`,
+      `${h}.${b64(null)}.${s}`,
+      7,
+      [sign(good())],
+    ])
+      expect(() => verifyIdToken(t as string, [jwk], expectOk)).toThrow(
+        OidcError,
+      );
+  });
+
   it("refuses malformed input", () => {
     for (const bad of ["", "a.b", "a.b.c.d", "!!!.???.***"]) {
       expect(() => verifyIdToken(bad, [jwk], expectOk)).toThrow(OidcError);

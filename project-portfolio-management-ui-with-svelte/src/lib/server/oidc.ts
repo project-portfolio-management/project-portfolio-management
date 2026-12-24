@@ -216,18 +216,32 @@ export async function fetchJwks(
   meta: ProviderMetadata,
 ): Promise<Jwk[]> {
   let res: Response;
+  let body: { keys?: Jwk[] } | null;
   try {
-    res = await fetchFn(meta.jwks_uri, {
+    [res, body] = await answerOf<{ keys: Jwk[] }>(fetchFn, meta.jwks_uri, {
       headers: { accept: "application/json" },
     });
   } catch {
     throw new OidcError("jwks", "the signing keys could not be fetched");
   }
   if (!res.ok) throw new OidcError("jwks", `keys answered ${res.status}`);
-  const body = (await res.json()) as { keys?: Jwk[] };
-  if (!Array.isArray(body.keys))
+  if (!Array.isArray(body?.keys))
     throw new OidcError("jwks", "no keys in the key set");
   return body.keys;
+}
+
+/**
+ * Whether a sign-in failed because something could not answer for now, so that trying again may help. Anything but an
+ * {@link OidcError} is that too: the session store did not answer.
+ */
+export function isOutage(e: unknown): boolean {
+  if (!(e instanceof OidcError)) return true;
+  return !e.refused && ["metadata", "jwks", "token_endpoint"].includes(e.code);
+}
+
+/** The provider's reason in the address of the callback, for the log: anyone can write that address, so only a plain code passes. */
+export function loggableReason(reason: string): string {
+  return /^[a-z_]{1,64}$/.test(reason) ? reason : "not a plain code";
 }
 
 function decodeSegment<T>(segment: string): T {
@@ -261,6 +275,9 @@ export function verifyIdToken(
   keys: Jwk[],
   expect: IdTokenExpectation,
 ): IdTokenClaims {
+  // It comes from the provider's JSON, so it may be something else than text.
+  if (typeof idToken !== "string")
+    throw new OidcError("id_token", "malformed token");
   const parts = idToken.split(".");
   if (parts.length !== 3) throw new OidcError("id_token", "not a compact JWS");
   const [encodedHeader, encodedClaims, encodedSignature] = parts as [
@@ -268,14 +285,15 @@ export function verifyIdToken(
     string,
     string,
   ];
-  let header: { alg?: string; kid?: string };
-  let claims: IdTokenClaims;
+  let header: { alg?: string; kid?: string } | null;
+  let claims: IdTokenClaims | null;
   try {
     header = decodeSegment(encodedHeader);
     claims = decodeSegment(encodedClaims);
   } catch {
     throw new OidcError("id_token", "malformed token");
   }
+  if (!header || !claims) throw new OidcError("id_token", "malformed token");
   if (header.alg !== "RS256") {
     throw new OidcError("id_token", "only RS256 ID tokens are accepted");
   }

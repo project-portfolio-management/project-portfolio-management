@@ -26,7 +26,8 @@ export const GET: RequestHandler = async ({ url, cookies, fetch, locals }) => {
   let meta;
   try {
     meta = await providerMetadata(fetch, cfg.issuer);
-  } catch {
+  } catch (e) {
+    console.error(`oidc sign-in not started: ${(e as Error).message}`);
     redirect(303, `${localizePath("/signin", locale)}?error=oidc_unavailable`);
   }
 
@@ -45,7 +46,10 @@ export const GET: RequestHandler = async ({ url, cookies, fetch, locals }) => {
       redirectUri,
       locale,
     });
-  } catch {
+  } catch (e) {
+    console.error(
+      `oidc sign-in not started: session store: ${(e as Error).message}`,
+    );
     redirect(303, `${localizePath("/signin", locale)}?error=oidc_unavailable`);
   }
   cookies.set(cookiesFor(url).oidcTx, state, {

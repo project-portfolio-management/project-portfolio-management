@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { GET as start } from "../../src/routes/signin/oidc/+server";
 import { GET as callback } from "../../src/routes/signin/oidc/callback/+server";
 import { cookiesFor } from "../../src/lib/server/cookie-config";
-import { TX_TTL_MS } from "../../src/lib/server/oidc-session";
+import { TX_TTL_MS, resetOidcCaches } from "../../src/lib/server/oidc-session";
 import { sessions } from "../../src/lib/server/session-store-instance";
 
 const settings = vi.hoisted(() => ({
@@ -48,6 +48,8 @@ function provider() {
   const p = {
     issuer,
     up: true,
+    /** The issuer that its metadata name. */
+    names: issuer,
     /** What the token endpoint was sent. */
     asked: [] as URLSearchParams[],
     /** The nonce of each sign-in, by its state. */
@@ -64,7 +66,7 @@ function provider() {
       if (!p.up) throw new TypeError("fetch failed");
       if (url.endsWith("/.well-known/openid-configuration"))
         return Response.json({
-          issuer,
+          issuer: p.names,
           authorization_endpoint: `${issuer}/authorize`,
           token_endpoint: `${issuer}/token`,
           jwks_uri: `${issuer}/keys`,
@@ -239,6 +241,10 @@ describe("starting a sign-in with the provider", () => {
       await goes(start, "/signin/oidc", cookies, working.fetch, "cy-001"),
     ).toBe(back);
     expect(cookies.jar.size).toBe(0);
+    expect(said).toEqual([
+      "oidc sign-in not started: the provider's metadata could not be fetched",
+      "oidc sign-in not started: session store: Redis is away",
+    ]);
   });
 });
 
@@ -346,15 +352,32 @@ describe("coming back from the provider", () => {
       (_p, _c, state) => ({ state, error: "access_denied" }),
     ],
     [
-      "a fault there",
+      "an error of another kind there",
       "oidc",
-      (_p, _c, state) => ({ state, error: "server_error", code: CODE }),
+      (_p, _c, state) => ({ state, error: "invalid_scope", code: CODE }),
     ],
     [
       "an answer without an ID token",
       "oidc",
       (p, _c, state) => {
         p.tokens = { id_token: undefined };
+        return { state, code: CODE };
+      },
+    ],
+    [
+      "metadata that now name another provider",
+      "oidc",
+      (p, _c, state) => {
+        resetOidcCaches();
+        p.names = "https://another.example";
+        return { state, code: CODE };
+      },
+    ],
+    [
+      "an ID token that is not text",
+      "oidc",
+      (p, _c, state) => {
+        p.tokens = { id_token: { a: 1 } };
         return { state, code: CODE };
       },
     ],
@@ -439,6 +462,7 @@ describe("coming back from the provider", () => {
       settings.oidc!.tenantId = undefined;
       Object.assign(p, {
         status: 200,
+        names: p.issuer,
         claims: { nonce: p.nonces.get(query.state) },
         tokens: {},
         signWith: { key: pair, kid: "k1" },
@@ -450,6 +474,83 @@ describe("coming back from the provider", () => {
       expect(again).toContain("/signin?error=oidc");
       expect(cookies.jar.has(names.oidc)).toBe(false);
     }
+  });
+
+  const outages: [string, Case][] = [
+    [
+      "the provider goes away meanwhile",
+      (p, _c, state) => {
+        p.up = false;
+        return { state, code: CODE };
+      },
+    ],
+    [
+      "the provider's metadata cannot be read again",
+      (p, _c, state) => {
+        resetOidcCaches();
+        p.up = false;
+        return { state, code: CODE };
+      },
+    ],
+    [
+      "the provider's token endpoint has a fault",
+      (p, _c, state) => {
+        p.status = 503;
+        return { state, code: CODE };
+      },
+    ],
+    [
+      "the provider's keys cannot be read",
+      (p, _c, state) => {
+        p.keys = null as never;
+        return { state, code: CODE };
+      },
+    ],
+    [
+      "the provider says that it has a fault",
+      (_p, _c, state) => ({ state, error: "server_error" }),
+    ],
+    [
+      "the provider says that it is too busy",
+      (_p, _c, state) => ({ state, error: "temporarily_unavailable" }),
+    ],
+    [
+      "the new session cannot be stored",
+      (_p, _c, state) => {
+        vi.spyOn(sessions(), "createSession").mockRejectedValue(
+          new Error("Redis is away"),
+        );
+        return { state, code: CODE };
+      },
+    ],
+  ];
+  it.each(outages)(
+    "says that sign-in is unavailable, not refused, when %s (AU-191)",
+    async (_what, arrange) => {
+      const p = provider();
+      const cookies = browser();
+      const { state } = await begin(p, cookies);
+      const query = await arrange(p, cookies, state);
+      expect(await comeBack(p, cookies, query)).toBe(
+        "/cy-001/signin?error=oidc_unavailable",
+      );
+      expect(cookies.jar.size).toBe(0);
+      expect(said.join("\n")).toMatch(/not finished: /);
+      expect(said.join("\n")).not.toMatch(
+        new RegExp(`refused|access-1|refresh-1|eyJ|${CODE}`),
+      );
+    },
+  );
+
+  it("does not let the address of the callback write lines into the log (AU-191)", async () => {
+    const p = provider();
+    const cookies = browser();
+    const { state } = await begin(p, cookies);
+    const forged = "x\noidc sign-in of Alice";
+    await comeBack(p, cookies, { state, error: forged });
+    expect(said).toEqual([
+      "oidc sign-in refused: provider error not a plain code",
+    ]);
   });
 
   it("says that sign-in is unavailable when the session store is away", async () => {

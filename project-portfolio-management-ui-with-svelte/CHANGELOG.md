@@ -9,11 +9,21 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Fixed — an outage while signing in with the provider is not shown as a refusal (AU-191, 2026-12-24)
+
+- When the provider or the session store cannot answer as the person comes back, or the provider names a fault of its own, the sign-in page says that sign-in is unavailable and to try later.
+  Before, it said that the sign-in failed.
+- The request for the provider's signing keys has the same time limit as the other calls to it (10 seconds). It had none.
+- The error code in the address of the callback is logged only when it is lowercase letters and underscores, as anyone can write that address.
+- The log says why when a sign-in cannot start; it said nothing. The table of faults in `operations/sign-in-with-entra.md` names the new lines.
+- Not done: not tried with a real provider that is down, and no browser test covers it. The sentence is an existing one; nothing new is translated.
+
 ### Added — unit tests of the sign-in routes and the API proxy (AU-156, 2026-12-24)
 
 - `tests/unit/oidc-routes.test.ts` calls the two routes of the sign-in with a provider as SvelteKit does and checks each refusal: nothing is stored, no cookie is left, no token is logged and
   the link cannot be used again. `proxy-route`, `verify` and `hooks` have tests of what is sent on, what is refused, the session cookie and the idle sign-out. No behaviour changed.
-- Checked by breaking 45 rules one at a time. A reviewer found 19 more that were not caught; most of those are among the 45. Not done: `config.ts`, the choice of the session store and the demonstration sign-in have no such
+- Checked by breaking 45 rules one at a time. A reviewer found 19 more that were not caught; most of those are among the 45. Not tested: which session is used when a browser holds both kinds,
+  and that the idle limit is set at start. Not done: `config.ts`, the choice of the session store and the demonstration sign-in have no such
   tests, and no coverage figure was measured.
 
 ### Added — the merge page says why a linked duplicate is refused (AU-113, 2026-12-24)

@@ -599,6 +599,10 @@ choice against them.
     refresh token, ends the session. When the provider or the session store cannot answer for now, or takes more than 2 seconds, the old
     token is used while it works. After that, or when the store cannot say whose session it is, the proxy answers `503` with the code
     `sign_in_unavailable` without calling the service, and the next request tries again.
+    The same holds while a person signs in with the provider (AU-191). When they come back and the provider (its metadata, signing keys or token endpoint) or the session
+    store cannot answer, or the provider names a fault of its own (`server_error`, `temporarily_unavailable`), the sign-in page says that sign-in is unavailable. Everything else is a
+    refusal. Either way no new session is made and this browser cannot finish that attempt; the front-end log says why, also when a sign-in cannot start. The provider's error code comes in an address that anyone can write, so it is logged only when it is
+    lowercase letters and underscores. Built: `src/routes/signin/oidc/callback/+server.ts`; tests: `tests/unit/oidc-routes.test.ts`.
 
     **Nor is an outage of the authentication service (AU-177).** For a magic-link session only its own answer, a `4xx` other than
     `408` and `429`, means that the session is not valid. No connection, no answer in time, any other fault, or an answer without a

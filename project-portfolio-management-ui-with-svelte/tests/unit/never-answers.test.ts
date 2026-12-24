@@ -60,7 +60,10 @@ describe("a service that never answers", () => {
   it("is given up on in time, however often the garbage collector runs", async () => {
     const auth = await import("../../src/lib/server/auth");
     const oidc = await import("../../src/lib/server/oidc");
-    const meta = { token_endpoint: `${url}/token` } as ProviderMetadata;
+    const meta = {
+      token_endpoint: `${url}/token`,
+      jwks_uri: `${url}/keys`,
+    } as ProviderMetadata;
     const cfg = { clientId: "app" } as OidcConfig;
     const calls: [string, number, () => Promise<unknown>][] = [
       ["who is signed in", 5_000, () => auth.currentUser(kitFetch, "sid")],
@@ -77,6 +80,11 @@ describe("a service that never answers", () => {
         "the provider's metadata",
         oidc.PROVIDER_TIMEOUT_MS,
         () => oidc.discover(kitFetch, url),
+      ],
+      [
+        "the provider's signing keys",
+        oidc.PROVIDER_TIMEOUT_MS,
+        () => oidc.fetchJwks(kitFetch, meta),
       ],
       [
         "the provider's token",

@@ -1,13 +1,19 @@
 // Finish a direct OpenID Connect sign-in (HD-12). The provider sends the browser
 // here with a code. Every check fails closed to the sign-in page with a generic
-// error (the specific reason is logged by code, never with a token): the state
+// error (the specific reason is logged, never with a token or the code): the state
 // must match both the cookie and a pending server-side login (single use), the
 // code must exchange (PKCE verifier included), and the ID token must verify.
 
 import type { RequestHandler } from "./$types";
 import { error, redirect } from "@sveltejs/kit";
 import { oidcConfig, oidcOptions } from "#lib/server/config.js";
-import { OidcError, exchangeCode, verifyIdToken } from "#lib/server/oidc.js";
+import {
+  OidcError,
+  exchangeCode,
+  isOutage,
+  loggableReason,
+  verifyIdToken,
+} from "#lib/server/oidc.js";
 import { providerMetadata, signingKeys } from "#lib/server/oidc-session.js";
 import { cookieOptions, cookiesFor } from "#lib/server/cookie-config.js";
 import { sessions } from "#lib/server/session-store-instance.js";
@@ -23,6 +29,12 @@ export const GET: RequestHandler = async ({ url, cookies, fetch, locals }) => {
     console.warn(`oidc sign-in refused: ${reason}`);
     redirect(303, `${localizePath("/signin", fallbackLocale)}?error=oidc`);
   };
+  // An outage is not a refusal (PR-10): the person is told to try again.
+  const unavailable = (reason: string): never => {
+    console.error(`oidc sign-in not finished: ${reason}`);
+    const to = localizePath("/signin", fallbackLocale);
+    redirect(303, `${to}?error=oidc_unavailable`);
+  };
 
   const state = url.searchParams.get("state") ?? "";
   const names = cookiesFor(url);
@@ -33,20 +45,20 @@ export const GET: RequestHandler = async ({ url, cookies, fetch, locals }) => {
   try {
     tx = state ? await sessions().takeTransaction(state) : null;
   } catch (e) {
-    console.error(`session store unavailable: ${(e as Error).message}`);
-    const to = localizePath("/signin", fallbackLocale);
-    redirect(303, `${to}?error=oidc_unavailable`);
+    unavailable(`session store: ${(e as Error).message}`);
   }
   if (tx) fallbackLocale = normalizeLocale(tx.locale) ?? fallbackLocale;
   if (!tx || !bound || bound !== state) fail("state");
 
   const denied = url.searchParams.get("error");
   if (denied) {
-    const to = `${localizePath("/signin", fallbackLocale)}?error=${
-      denied === "access_denied" ? "oidc_denied" : "oidc"
-    }`;
-    console.warn(`oidc sign-in refused: provider error ${denied}`);
-    redirect(303, to);
+    const reason = `provider error ${loggableReason(denied)}`;
+    if (["server_error", "temporarily_unavailable"].includes(denied))
+      unavailable(reason);
+    if (denied !== "access_denied") fail(reason);
+    console.warn(`oidc sign-in refused: ${reason}`);
+    const to = localizePath("/signin", fallbackLocale);
+    redirect(303, `${to}?error=oidc_denied`);
   }
   const code = url.searchParams.get("code");
   if (!code) fail("no code");
@@ -92,7 +104,9 @@ export const GET: RequestHandler = async ({ url, cookies, fetch, locals }) => {
       claims,
     });
   } catch (e) {
-    fail(e instanceof OidcError ? e.code : "unexpected");
+    const reason = e instanceof OidcError ? e.code : (e as Error).message;
+    if (isOutage(e)) unavailable(reason);
+    fail(reason);
   }
 
   cookies.set(names.oidc, session!.id, {

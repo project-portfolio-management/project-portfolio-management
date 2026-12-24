@@ -205,7 +205,8 @@ checklist below once with a real tenant.
 |---|---|
 | Entra shows `AADSTS50011` | the redirect address registered in Entra differs from Keycloak's broker endpoint, character for character |
 | `AADSTS700016` | the client id is wrong, or the app is not in this tenant |
-| Back at the sign-in page with "Sign-in did not complete" | read the front-end log line `oidc sign-in refused: <reason>` (`state`, `id_token`, `token_endpoint`, `metadata`...); the reason is never shown to the user |
+| Back at the sign-in page with "Sign-in did not complete" | read the front-end log line `oidc sign-in refused: <reason>` (`state`, `id_token`, `issuer_mismatch`, `token_endpoint`...); the reason is never shown to the user |
+| Back at the sign-in page with "The sign-in service cannot be reached" | the provider or Redis did not answer: read the front-end log line `oidc sign-in not started: <reason>` or `oidc sign-in not finished: <reason>`; it says which step failed. An issuer other than the one set also gives the first line |
 | Signed in but cannot write | no role mapper matched: check the Entra assignment, the `roles` claim in a token, the mapper's claim value, and `KEYCLOAK_ROLE_MAP` |
 | API answers `401` after a successful sign-in | audience missing (`aud` must contain a value in `KEYCLOAK_AUDIENCES`), issuer host differs from `KEYCLOAK_URL`, or the e-mail is not verified (turn on *Trust email* for a single-tenant app) |
 | Requests answered `503`, and `no access token for a request` in the front-end log | the provider or Redis does not answer; the line says which step failed |

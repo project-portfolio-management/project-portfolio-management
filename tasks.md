@@ -5383,6 +5383,9 @@ Order and reasons: [`plan.md`](plan.md) §100. A fix is one commit with its spec
 - [x] **AU-190 (M) — The search index of a replica does not follow the other replicas.** **Fixed 2026-12-23,** by the number of the transaction that wrote a plan and not by `updated_at`, which no statement changes; left: a failover not tried. Found while fixing AU-137: each service process keeps its own index and writes only the
   changes that it made itself. **Acceptance:** each replica reads again the plans changed since it last looked (by `updated_at`), deleted ones too; a test with two indexes; the
   runbook says how late a replica can be.
+- [x] **AU-191 (S) — An outage while a person signs in with the provider is shown as a refusal.** **Fixed 2026-12-24.** Found by the review of AU-156's tests: a provider or session store that could not answer
+  when the person came back gave "sign-in failed" and not "unavailable" (PR-10 says that an outage is not a refusal); the request for the provider's signing keys had no time limit; and the error code in
+  the callback's address went into the log as it came. **Acceptance:** each has a test that fails without its fix. Left: not tried with a real provider that is down.
 - [x] **AU-159 (S, low, reported) — Two writes leave no audit row** (**fixed 2026-12-23**): deleting an onboarding template, rejecting a held import row.
   **Acceptance:** both are audited in their transaction.
 

@@ -36,7 +36,7 @@ BUILT = [
      [f"{PREFIX}KEYCLOAK_{n}" for n in ("URL", "REALM", "AUDIENCES", "ROLE_MAP", "ROLE_MAP_FILE", "REQUIRE_VERIFIED_EMAIL")]),
 ]
 RETENTION = f"{SERVICE}/src/retention.rs"
-# axa's settings (0.26.1, `Config::settings` and what `Config::from_lookup` reads beside them), and the service's own without a prefix.
+# axa's settings (0.27.1, `Config::settings` and what `Config::from_lookup` reads beside them), and the service's own without a prefix.
 # LISTED_FOR holds the versions that these lists were made for; the check fails when Cargo.lock has another, until somebody has looked again.
 AXA = """APP_ENV PORT BINDING HOST HTTP_REQUEST_HEADER_READ_TIMEOUT_SECONDS INTERNAL_PORT PROXY_PROTOCOL_FROM KEEP_ALIVE_TIMEOUT_SECONDS
     SEND_STALL_TIMEOUT_SECONDS MAX_CONNECTIONS SHUTDOWN_TIMEOUT_SECONDS SHUTDOWN_DRAIN_SECONDS LOG_ENABLE LOG_LEVEL LOG_FORMAT LOG_FILTER DB_URL
@@ -45,7 +45,7 @@ AXA = """APP_ENV PORT BINDING HOST HTTP_REQUEST_HEADER_READ_TIMEOUT_SECONDS INTE
     CORS_ALLOWED_ORIGINS TRUSTED_PROXIES HTTP_HSTS HSTS_MAX_AGE_SECONDS HTTP_CONTENT_SECURITY_POLICY HTTP_PERMISSIONS_POLICY HTTP_LOG_TENANT
     WORKER_MODE""".split()
 OWN = "OTLP_ENDPOINT OTLP_SERVICE_NAME RUST_LOG SMTP_HOST SMTP_PORT SMTP_USER SMTP_PASSWORD LOCKOUT_CLIENT_ADDRESS_AFTER_COUNT".split()
-LISTED_FOR = {"axa": "0.26.1", "authentication-verifier": "0.10.0"}
+LISTED_FOR = {"axa": "0.27.1", "authentication-verifier": "0.10.0"}
 # Names checked at start that nothing reads, while they wait to be put right.
 KNOWN: set[str] = set()
 # Named in a document to say that it is not read.

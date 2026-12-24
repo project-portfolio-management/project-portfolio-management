@@ -9,6 +9,12 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Changed — axa 0.27.1 (2026-12-24)
+
+- axa 0.27.1 with `axa-test` 0.18.1, redis 1.8.5, tracing 0.1.45 and tracing-subscriber 0.3.24. No code, route, setting or migration changes: axa's outbox and queue crates are the ones used before.
+- **Changed in the log:** a request whose method is not one of the nine standard ones is logged as `_OTHER` in axa's lines, so a client cannot write its own text there.
+- Not done: axa 0.28, a security release of 23 December, and 0.29 are younger than the two days this project waits. 0.28 needs a migration of ours for a function of the outbox.
+
 ### Fixed — a merge no longer removes a plan that other plans are linked to (AU-113) (2026-12-24)
 
 - **A merge soft-deletes the duplicate, and left the dependencies and `precedes` or `blocks` relations of other plans pointing into it.** A delete of the same plan was refused. The merge is refused

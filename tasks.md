@@ -5383,6 +5383,9 @@ Order and reasons: [`plan.md`](plan.md) §100. A fix is one commit with its spec
 - [x] **AU-190 (M) — The search index of a replica does not follow the other replicas.** **Fixed 2026-12-23,** by the number of the transaction that wrote a plan and not by `updated_at`, which no statement changes; left: a failover not tried. Found while fixing AU-137: each service process keeps its own index and writes only the
   changes that it made itself. **Acceptance:** each replica reads again the plans changed since it last looked (by `updated_at`), deleted ones too; a test with two indexes; the
   runbook says how late a replica can be.
+- [ ] **AU-192 (S, service) — axa 0.28, a security release (23 December 2026).** It is held back by the two-day wait until about 11:00 UTC on 25 December (0.28.1 until about 23:30). Its guide asks a service that sets up the outbox by its own
+  migration to run the setup's statements again in a new one. **Acceptance:** axa 0.28 or later with the `axa-test` that goes with it, a migration for the outbox's function if its text changed, what the release refuses at boot
+  (`DB_URL`, `--environment`, the Keycloak address) said in the upgrade guide, and the database suites run.
 - [x] **AU-191 (S) — An outage while a person signs in with the provider is shown as a refusal.** **Fixed 2026-12-24.** Found by the review of AU-156's tests: a provider or session store that could not answer
   when the person came back gave "sign-in failed" and not "unavailable" (PR-10 says that an outage is not a refusal); the request for the provider's signing keys had no time limit; and the error code in
   the callback's address went into the log as it came. **Acceptance:** each has a test that fails without its fix. Left: not tried with a real provider that is down.

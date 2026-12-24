@@ -18,6 +18,8 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 24 December (version 0.3.2 on crates.io)
 
+- **axa 0.27.1 (Dependabot's pull request 82).** It did not compile because it raised axa and not `axa-test`, so two versions of axa met; the two move together. No code changed. Not done: axa 0.28, a security release of
+  the day before, waits for the two days a new version must be out, and needs a migration.
 - **The web server's settings and the demonstration sign-in have unit tests (AU-156, part of slice d).** 28 rules were broken one at a time, and each is caught. No behaviour changed. Not done: the other web modules, and no
   coverage figure was measured.
 - **The vulnerability scan of CI uses osv-scanner-action 2.8.0 (Dependabot's pull request 85).** It had been out a week.

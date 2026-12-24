@@ -863,3 +863,99 @@ async fn two_links_at_the_same_moment_do_not_close_a_loop() {
     })
     .await;
 }
+
+/// A merge deletes the duplicate, so what stops the delete stops the merge: another plan's work, the survivor's too. The links
+/// are not moved, and nothing is changed by a refusal (AU-113).
+#[tokio::test]
+#[ignore = "requires PostgreSQL (DB_URL); run with `cargo test --test main reparent_lock:: -- --ignored`"]
+async fn a_merge_is_refused_while_its_duplicate_holds_anothers_work() {
+    axa_test::own_process!();
+    // SAFETY: `own_process!` runs this test alone in its process; nothing has read this variable yet.
+    unsafe { std::env::set_var("DB_MAX_CONNECTIONS", "8") };
+    request::<App, _, _>(|request, ctx| async move {
+        let db = project_portfolio_management::db::pool(&ctx);
+        let merge = |main: &str, duplicate: &str| {
+            request
+                .post("/api/plans/merge")
+                .json(&json!({ "main_pid": main, "duplicate_pid": duplicate }))
+        };
+        let survivor = new_plan(&request, "Stays").await;
+        let duplicate = new_plan(&request, "Folded in").await;
+        let other = new_plan(&request, "Held by another").await;
+        let here = new_task(&request, &duplicate, "2026-11-10").await;
+        let there = new_task(&request, &other, "2026-11-20").await;
+        let link = made(
+            &request,
+            "/api/dependencies",
+            json!({ "predecessor_pid": here, "successor_pid": there }),
+        )
+        .await;
+
+        // Into a third plan, and into the very plan it is linked to.
+        for main in [&survivor, &other] {
+            let refused = merge(main, &duplicate).await;
+            assert_eq!(refused.status_code(), 409, "{}", refused.text());
+            let said = refused.text();
+            assert!(said.contains("linked to the duplicate"), "{said}");
+            assert!(said.contains("Held by another"), "{said}");
+        }
+        for (plan, name) in [(&survivor, "Stays"), (&duplicate, "Folded in")] {
+            let read: Value = request.get(&format!("/api/plans/{plan}")).await.json();
+            assert_eq!(read["name"], name, "{read}");
+            assert!(
+                read["alternate_names"].as_array().is_none_or(Vec::is_empty),
+                "{read}"
+            );
+        }
+        let merges = async || -> i64 {
+            sqlx::query_scalar("SELECT COUNT(*) FROM merge_records WHERE duplicate_pid = $1::uuid")
+                .bind(&duplicate)
+                .fetch_one(db)
+                .await
+                .expect("merge records")
+        };
+        assert_eq!(merges().await, 0);
+
+        // The survivor's own links do not matter: it stays.
+        let spare = new_plan(&request, "Spare").await;
+        merge(&duplicate, &spare).await.assert_status_ok();
+
+        // A link that is being made is waited for.
+        request
+            .delete(&format!("/api/dependencies/{link}"))
+            .await
+            .assert_status_ok();
+        let mut holder = project_portfolio_management::db::begin(&ctx)
+            .await
+            .expect("begin");
+        sqlx::query("SELECT 1 FROM plans WHERE pid = $1::uuid FOR SHARE")
+            .bind(&duplicate)
+            .execute(holder.conn())
+            .await
+            .expect("hold");
+        sqlx::query(
+            "INSERT INTO plan_dependencies (pid, predecessor_pid, successor_pid, lag_days, kind)
+             VALUES ($1, $2::uuid, $3::uuid, 0, 'fs')",
+        )
+        .bind(Uuid::new_v4())
+        .bind(&here)
+        .bind(&there)
+        .execute(holder.conn())
+        .await
+        .expect("link");
+        let late = merge(&survivor, &duplicate);
+        let (refused, waited) = release(holder, async move { late.await }).await;
+        assert!(waited, "the merge waits for the link: {}", refused.text());
+        assert_eq!(refused.status_code(), 409, "{}", refused.text());
+
+        // Once the links are gone, it goes through.
+        sqlx::query("DELETE FROM plan_dependencies WHERE predecessor_pid = $1::uuid")
+            .bind(&here)
+            .execute(db)
+            .await
+            .expect("unlink");
+        merge(&survivor, &duplicate).await.assert_status_ok();
+        assert_eq!(merges().await, 1);
+    })
+    .await;
+}

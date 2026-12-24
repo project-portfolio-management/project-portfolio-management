@@ -14511,6 +14511,9 @@
           "404": {
             "description": "main_pid or duplicate_pid not found"
           },
+          "409": {
+            "description": "Other plans, the survivor among them, are linked to the duplicate or to its tasks, by a dependency or a precedes or blocks relation; those the caller may read are named, and nothing is changed"
+          },
           "422": {
             "description": "main_pid and duplicate_pid are equal, or the combined plan is not valid by create's checks (for example a list past its cap); nothing is changed"
           }

@@ -114,7 +114,8 @@ the matcher [spec §5–§18](../project-portfolio-management-matcher-with-rust/
   they stay with the soft-deleted duplicate and are listed on neither plan),
   soft-delete the duplicate, write a `merge_records` history row
   (snapshot of the transferred payload), and publish a `Merged` event.
-  Equal `main_pid`/`duplicate_pid` → `422`; unknown pid → `404`.
+  Equal `main_pid`/`duplicate_pid` → `422`; unknown pid → `404`. A duplicate that holds the work of another live plan, the
+  survivor's included, is refused `409` as its delete is (FR-44): its links are not moved, so they would point into a deleted plan (AU-113).
   A `relationships` entry of either plan that names either of the two is left out of the survivor: it would link to
   itself or to the deleted plan (AU-178).
   `GET /api/plans/merges/recent` lists the history.
@@ -919,7 +920,7 @@ across currencies.
   `cross_plan`. The walk is bounded (8 other plans, 3000 tasks). A link
   to a plan the caller cannot read is omitted from the calculation and
   shown only as a restricted edge, with nothing about the far side.
-  A plan that holds the work of another live plan is not deleted (`409`, naming the plans the caller may read): through a
+  A plan that holds the work of another live plan is not deleted, nor merged into another (`409`, naming the plans the caller may read): through a
   dependency between the plans themselves or any of their live tasks, or through a `precedes` or `blocks` relation between live
   tasks, whichever end is here. Either would change the other plan's dates, or leave its task blocked by one nobody can finish.
   `related`, `duplicates` and `copied_from` constrain nothing and do not stop a delete (AU-115). A `precedes` or `blocks` relation to a

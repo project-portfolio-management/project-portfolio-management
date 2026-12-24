@@ -9,6 +9,11 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Added — the merge page says why a linked duplicate is refused (AU-113, 2026-12-24)
+
+- The service refuses to merge a plan that other plans are linked to (`409`). `/plans/merge` says so in a sentence of its own (`merge.linked`), in every catalogue, and to
+  remove those links first. The translations are machine-written and unreviewed. It does not name the plans; only the service's own English text does. No browser test covers it.
+
 ### Changed — dependency updates (2026-12-24)
 
 - SvelteKit 3.5.3, Svelte 5.61.1, Vite 8.4.4, Prettier 3.10.3 and typescript-eslint 8.76.0. Checked here: lint, types, unit tests and the build; the browser tests

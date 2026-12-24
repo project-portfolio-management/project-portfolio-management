@@ -66,7 +66,7 @@ full contract; this is the map. One module per area in
 | Group | Paths |
 |---|---|
 | Plan CRUD | `POST`/`GET /plans`, `GET`/`PUT`/`DELETE /plans/{pid}` (record-level ABAC; `mask` obligation returns the redacted view), `/plans/{pid}/masked`, `/plans/{pid}/export` (GDPR), `GET /plans/search?q=` (Tantivy: `fuzzy`, `phonetic`, `kind`) |
-| Match / merge | `POST /plans/match` · `/plans/check-duplicates` · `POST /plans/merge` (`422` equal pids, `404` unknown) · `GET /plans/merges/recent` |
+| Match / merge | `POST /plans/match` · `/plans/check-duplicates` · `POST /plans/merge` (`422` equal pids, `404` unknown, `409` other plans linked to the duplicate) · `GET /plans/merges/recent` |
 | Bulk | `POST /plans/import` (202 + job id; body ceiling) · `/plans/import/{id}` · `POST /plans/export` · `/plans/export/{id}[/download]` · `/plans/bulk-jobs` (+ `/sweep`, `/{id}/errors`, `POST /{id}/cancel` — cooperative cancel, monotone `progress`) · `/plans/review-queue` (+ `/{pid}/confirm`/`reject`). Auth happens at request time (workers have no claims) |
 | Task bulk | `POST /tasks/bulk` (edit) · `/tasks/copy` · `/tasks/move` — one result per task, `ok + refused == requested`; `status` is never bulk-editable |
 | Task read | `GET /plans/{pid}/tasks/{t_pid}?include=` — sub-resources in one response; module-off omitted (`module_disabled`), people-bearing omitted (`masked`), unknown name `422` listing allowed |

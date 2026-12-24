@@ -521,7 +521,7 @@ choice against them.
    table (`GET /api/plans/merges/recent`). Equal pids are guarded
    client-side (the service `422`s on a self-merge); errors render as
    `"<status>: <message>"`, except a `422`, which, with equal pids caught on the page however they are written
-   (case, braces, `urn:uuid:`, hyphens), means the two plans together hold more than one plan may (service AU-59): the page says so in its own sentence, `merge.tooLong`, in every catalogue (AU-71). Reachable from a **Merge** entry in the
+   (case, braces, `urn:uuid:`, hyphens), means the two plans together hold more than one plan may (service AU-59): the page says so in its own sentence, `merge.tooLong`, in every catalogue (AU-71), and except a `409`: other plans are linked to the duplicate or to its tasks (service AU-113), said in `merge.linked` without naming them. Reachable from a **Merge** entry in the
    top-bar nav.
 8. **Audit timeline** — **not built** (§13). No `AuditEntry` type, no
    `PlanRepository` method, no UI. `GET /api/plans/{pid}/audit` exists on

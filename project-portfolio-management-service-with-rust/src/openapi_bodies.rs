@@ -350,7 +350,7 @@ pub const ROUTE_DOCS: &[(&str, &str, &str, &str)] = &[
     ("post", "/api/plans/import", "bulk", "`POST /api/plans/import` — queue an import of the request body."),
     ("get", "/api/plans/import/{id}", "bulk", "`GET /api/plans/import/{id}`."),
     ("post", "/api/plans/match", "plans", "Score a query against an explicit candidate list (no persistence). `POST /api/plans/match`.  The query and every candidate must pass the checks create makes (AU-45): the matcher's cost grows with the length of their lists.  # Errors  `422` on more than 1000 candidates, or a query or candidate that create would refuse as invalid."),
-    ("post", "/api/plans/merge", "plans", "Merge a confirmed-duplicate plan into a surviving one. `POST /api/plans/merge`.  # Errors  `404` unknown pid; `422` self-merge, or a combined plan that create would refuse as invalid."),
+    ("post", "/api/plans/merge", "plans", "Merge a confirmed-duplicate plan into a surviving one. `POST /api/plans/merge`.  # Errors  `404` unknown pid; `409` while other plans, the survivor among them, are linked to the duplicate or to its tasks; `422` self-merge, or a combined plan that create would refuse as invalid."),
     ("get", "/api/plans/merges/recent", "plans", "Recent merge-history records (cap 100). `GET /api/plans/merges/recent`.  # Errors  A DB error when the query fails."),
     ("get", "/api/plans/review-queue", "bulk", "`GET /api/plans/review-queue` — rows held for a decision."),
     ("post", "/api/plans/review-queue/{pid}/confirm", "bulk", "`POST /api/plans/review-queue/{pid}/confirm` — it is a new plan after all: create it, in the transaction that marks the row (AU-110). (Merging into a match is not implemented; reject and use `POST /api/plans/merge`.)"),

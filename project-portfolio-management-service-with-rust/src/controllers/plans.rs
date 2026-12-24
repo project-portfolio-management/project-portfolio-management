@@ -772,8 +772,13 @@ async fn update(
 }
 
 /// A plan that holds the work of other plans ([`super::cpm::linked_plans`]) is not deleted from
-/// under them: the dependants are named (those the caller may read) and counted.
-async fn refuse_if_linked(ctx: &AppContext, pid: uuid::Uuid, caller: &MaybeAuthUser) -> Result<()> {
+/// under them: the dependants are named (those the caller may read) and counted. `label` is what the answer calls the plan.
+async fn refuse_if_linked(
+    ctx: &AppContext,
+    pid: uuid::Uuid,
+    caller: &MaybeAuthUser,
+    label: &str,
+) -> Result<()> {
     let (named, restricted) = super::cpm::external_dependants(ctx, pid, caller).await?;
     if !named.is_empty() || restricted > 0 {
         return Err(Error::CustomError(
@@ -781,7 +786,7 @@ async fn refuse_if_linked(ctx: &AppContext, pid: uuid::Uuid, caller: &MaybeAuthU
             axa::error::ErrorDetail::new(
                 "conflict",
                 format!(
-                    "other plans are linked to this one, or to its tasks: {} plan(s) you can read{}{}; remove those links first",
+                    "other plans are linked to {label}, or to its tasks: {} plan(s) you can read{}{}; remove those links first",
                     named.len(),
                     if named.is_empty() {
                         String::new()
@@ -807,6 +812,25 @@ async fn refuse_if_linked(ctx: &AppContext, pid: uuid::Uuid, caller: &MaybeAuthU
     Ok(())
 }
 
+/// [`refuse_if_linked`] for a plan that the transaction holds: a link being made holds its plans too, so it is seen here or
+/// finds the plan gone. Gives the transaction back, or ends it and then says why: the census of the pool's uses knows this name.
+async fn unlinked_tx(
+    mut tx: crate::db::Tx,
+    ctx: &AppContext,
+    pid: uuid::Uuid,
+    caller: &MaybeAuthUser,
+    label: &str,
+) -> Result<crate::db::Tx> {
+    if super::cpm::linked_plans(tx.conn(), pid).await?.is_empty() {
+        return Ok(tx);
+    }
+    tx.rollback().await?;
+    refuse_if_linked(ctx, pid, caller, label).await?;
+    Err(super::conflict(
+        "the links to the plan are changing; read it again, then retry",
+    ))
+}
+
 /// Soft-delete a plan. `DELETE /api/plans/{pid}`.
 ///
 /// # Errors
@@ -825,27 +849,18 @@ async fn remove(
         &crate::auth::plan_resource_attrs(model.stage.as_deref()),
     )
     .map_err(super::record_rejection)?;
-    refuse_if_linked(&ctx, model.pid, &caller).await?;
+    refuse_if_linked(&ctx, model.pid, &caller, "this one").await?;
     // The plan is locked and the caller's right to delete it decided again on its stage as it is now, and the
-    // links are looked for again: a link being made holds its plans, so it is here now or will find the plan gone.
-    let mut tx = crate::db::begin(&ctx).await?;
-    let locked = lock_live(&mut tx, model.pid).await?;
+    // links are looked for again.
+    let mut held = crate::db::begin(&ctx).await?;
+    let locked = lock_live(&mut held, model.pid).await?;
     crate::auth::authorize_record(
         &caller,
         authentication_verifier::Action::Delete,
         &crate::auth::plan_resource_attrs(locked.stage.as_deref()),
     )
     .map_err(super::record_rejection)?;
-    if !super::cpm::linked_plans(tx.conn(), locked.pid)
-        .await?
-        .is_empty()
-    {
-        tx.rollback().await?;
-        refuse_if_linked(&ctx, locked.pid, &caller).await?;
-        return Err(super::conflict(
-            "the links to this plan are changing; read it again, then retry",
-        ));
-    }
+    let mut tx = unlinked_tx(held, &ctx, locked.pid, &caller, "this one").await?;
     // Audit is written inside `delete_in_tx` (see `streaming`).
     streaming::delete_in_tx(&mut tx, &locked, caller.actor()).await?;
     tx.commit().await?;
@@ -1090,7 +1105,8 @@ async fn check_duplicates(
 ///
 /// # Errors
 ///
-/// `404` unknown pid; `422` self-merge, or a combined plan that create would refuse as invalid.
+/// `404` unknown pid; `409` while other plans, the survivor among them, are linked to the duplicate or to its tasks;
+/// `422` self-merge, or a combined plan that create would refuse as invalid.
 #[debug_handler]
 async fn merge(
     State(ctx): State<AppContext>,
@@ -1113,12 +1129,12 @@ async fn merge(
 
     // A merge can give the survivor a parent. It is checked and written under the reparenting lock, on both plans as
     // they are once it is held (AU-75).
-    let mut tx = reparent_tx(&ctx).await?;
+    let mut held = reparent_tx(&ctx).await?;
     let mut locked: Vec<PlanModel> = sqlx::query_as(
         "SELECT * FROM plans WHERE pid = ANY($1) AND deleted_at IS NULL ORDER BY id FOR UPDATE",
     )
     .bind(vec![main_pid, duplicate_pid])
-    .fetch_all(tx.conn())
+    .fetch_all(held.conn())
     .await?;
     let [Some(main), Some(duplicate)] = [main_pid, duplicate_pid].map(|pid| {
         locked
@@ -1140,6 +1156,8 @@ async fn merge(
         &crate::auth::plan_resource_attrs(duplicate.stage.as_deref()),
     )
     .map_err(super::record_rejection)?;
+    // The duplicate is deleted, so what refuses its delete refuses the merge: the links are not moved (AU-113, AU-64).
+    let mut tx = unlinked_tx(held, &ctx, duplicate.pid, &caller, "the duplicate").await?;
 
     let mut outcome = merge_plans(
         &main.to_plan()?,

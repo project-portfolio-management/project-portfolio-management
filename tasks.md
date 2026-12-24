@@ -5268,9 +5268,10 @@ code as read.
   **Acceptance:** the failure says what was saved, or a second try makes nothing twice, with a test.
   Done 2026-12-18: the answer names the plans, and the web page sends the next try into them, a mended file too. They can still be made twice
   when the answer is lost, the page is left, the mended file is renamed, or a client ignores it.
-- [ ] **AU-113 (S, service) — A merge removes a plan that other plans are linked to** (found by AU-111's review; read, not reproduced). A
+- [x] **AU-113 (S, service) — A merge removes a plan that other plans are linked to** (found by AU-111's review; read, not reproduced). A
   delete of the same plan answers `409`; the merge leaves the link pointing into a deleted plan. **Acceptance:** refused, or the links move, with a
   test. What moves belongs to AU-64, which waits for the owner.
+  Done 2026-12-24 (FR-11b): refused `409`, as the delete is, also when the survivor is the plan it is linked to. Links left by earlier merges stay as they are.
 - [x] **AU-114 (S, service) — Moving or copying a task to another plan holds neither plan** (found by AU-111's review; read, not reproduced). The
   target may be deleted after it was checked, and a move may carry a link out of a plan that is being deleted. **Acceptance:** the write waits
   for a delete, and is refused when the plan is gone, with a test.

@@ -9,6 +9,13 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Fixed — a merge no longer removes a plan that other plans are linked to (AU-113) (2026-12-24)
+
+- **A merge soft-deletes the duplicate, and left the dependencies and `precedes` or `blocks` relations of other plans pointing into it.** A delete of the same plan was refused. The merge is refused
+  now by the same rule: `409`, naming the plans the caller may read and counting the rest, also when the plan on the other end is the survivor. A link that is being made at that moment is waited for.
+- **Changed for clients:** some merges that answered `200` answer `409`. Remove the links first, or merge the other way round if the survivor has no links of its own.
+- Not done: links that earlier merges left are not cleaned up; the duplicate's tasks and issues are still not moved (AU-64), and nothing else of the merge is changed.
+
 ## [0.3.2] - 2026-12-24
 
 Published to crates.io with its crates `project-portfolio-management-domain`, `-datetime` (both for the first time) and `-migration`, all 0.2.0. Not tagged: there is no container image and no

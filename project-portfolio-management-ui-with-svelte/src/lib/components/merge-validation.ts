@@ -44,11 +44,14 @@ export function samePid(a: string, b: string): boolean {
  *
  * Equal pids, however they are written, never reach the service (`validateMerge`, `samePid`), so a `422` from a
  * merge is the combined plan failing create's field checks: the two plans together hold more than one plan may
- * (AU-59). Should the service add another `422` to merge, this must learn to tell them apart.
+ * (AU-59). A `409` says that other plans are linked to the duplicate or to its tasks (AU-113); a retry is as good when they were removed at that
+ * very moment. Should the service add
+ * another `422` or `409` to merge, this must learn to tell them apart.
  *
  * @param status - The HTTP status of the refusal.
  * @returns An i18n key, or `null` to fall back to the general message for that status.
  */
 export function mergeRefusalKey(status: number): StringKey | null {
-  return status === 422 ? "merge.tooLong" : null;
+  if (status === 422) return "merge.tooLong";
+  return status === 409 ? "merge.linked" : null;
 }

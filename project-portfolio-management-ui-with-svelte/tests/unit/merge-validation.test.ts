@@ -50,20 +50,26 @@ describe("validateMerge", () => {
 
 // AU-71: a merge refused because the combined plan is past a cap gets its own sentence, in every catalogue.
 describe("mergeRefusalKey", () => {
-  it("names the too-long refusal for a 422 and nothing else", () => {
+  it("names the too-long and the linked refusal, and nothing else", () => {
     expect(mergeRefusalKey(422)).toBe("merge.tooLong");
-    for (const status of [400, 403, 404, 409, 500]) {
+    expect(mergeRefusalKey(409)).toBe("merge.linked");
+    for (const status of [400, 403, 404, 500]) {
       expect(mergeRefusalKey(status)).toBeNull();
     }
   });
 
   it("has a sentence of its own in every locale", () => {
-    const english = translate("merge.tooLong", "en-001");
-    expect(english).toContain("Shorten");
-    for (const locale of LOCALES) {
-      const text = translate("merge.tooLong", locale);
-      expect(text, locale).not.toBe("merge.tooLong");
-      if (!locale.startsWith("en")) expect(text, locale).not.toBe(english);
+    for (const [key, word] of [
+      ["merge.tooLong", "Shorten"],
+      ["merge.linked", "linked to the duplicate"],
+    ] as const) {
+      const english = translate(key, "en-001");
+      expect(english).toContain(word);
+      for (const locale of LOCALES) {
+        const text = translate(key, locale);
+        expect(text, locale).not.toBe(key);
+        if (!locale.startsWith("en")) expect(text, locale).not.toBe(english);
+      }
     }
   });
 });

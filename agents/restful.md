@@ -46,7 +46,7 @@ and contributes to no aggregate view.
 |---|---|---|---|
 | POST | `/api/plans/match` | `{query, candidates}` | ranked `[(index, MatchResult)]` |
 | POST | `/api/plans/check-duplicates` | `Plan` | `[{pid, name, score, confidence, is_match}]`, score-descending |
-| POST | `/api/plans/merge` | `{main_pid, duplicate_pid, reason?}` | `{main_pid, duplicate_pid, main}`; `422` equal pids, `404` unknown |
+| POST | `/api/plans/merge` | `{main_pid, duplicate_pid, reason?}` | `{main_pid, duplicate_pid, main}`; `422` equal pids, `404` unknown, `409` while other plans are linked to the duplicate |
 | GET | `/api/plans/merges/recent` | — | recent `merge_records` |
 
 Matching is kind-agnostic. `POST /api/plans/deduplicate` (batch scan) is

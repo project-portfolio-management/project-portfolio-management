@@ -184,7 +184,7 @@ is expressed by `parent_ref`, never by a collection boundary.
    (union payload fields, former-name alias put first, soft-delete the duplicate,
    `merge_records` history + transferred snapshot, `Replaces` link from
    survivor → duplicate (not built, AU-64; nor is re-homing), `Merged` event); `422` equal pids, `404`
-   unknown. The combined payload must pass create's field checks, else `422`
+   unknown, `409` while other plans, the survivor among them, are linked to the duplicate or its tasks (AU-113). The combined payload must pass create's field checks, else `422`
    naming the field and neither plan changes (AU-59): nothing is cut to fit, so
    the person shortens one plan and merges again. This includes a duplicate
    `name` over 512 characters, which is valid as a name and not as an
@@ -380,7 +380,7 @@ the lead if it omits it; and a bulk row of a job queued before the stages were r
 | POST | `/api/plans/match` | Rank `{query, candidates}` (no persistence; kind-agnostic) |
 | POST | `/api/plans/check-duplicates` | Match a query vs stored active plans |
 | POST | `/api/plans/deduplicate` | Batch scan active plans → review queue |
-| POST | `/api/plans/merge` | Merge a duplicate into any survivor (`422` equal pids or an invalid combined plan, `404` unknown) |
+| POST | `/api/plans/merge` | Merge a duplicate into any survivor (`422` equal pids or an invalid combined plan, `409` while other plans are linked to the duplicate, `404` unknown) |
 | GET | `/api/plans/merges/recent` | Merge-history records |
 
 Matching is **kind-agnostic** — there is no kind gate, so two plans may

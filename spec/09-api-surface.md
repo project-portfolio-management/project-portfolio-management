@@ -40,7 +40,7 @@ accepts a `?parent=<pid>` roll-up filter.
 | DELETE | `/api/plans/{pid}` | Soft-delete (cascades to sub-resources on read paths) | empty JSON |
 | POST | `/api/plans/match` | Rank `{query, candidates}` (no persistence) | `[(index, MatchResult)]` |
 | POST | `/api/plans/check-duplicates` | Match a query against stored plans | `[{pid, name, score, confidence, is_match}]` sorted by score |
-| POST | `/api/plans/merge` | Merge a duplicate into a survivor (any two plans; `{main_pid, duplicate_pid, reason?}`; re-homing of sub-resources is **not built**, AU-64); equal pids, or a combined plan that create would refuse (AU-59), → `422`, unknown → `404` | `{main_pid, duplicate_pid, main: Plan}` |
+| POST | `/api/plans/merge` | Merge a duplicate into a survivor (any two plans; `{main_pid, duplicate_pid, reason?}`; re-homing of sub-resources is **not built**, AU-64); equal pids, or a combined plan that create would refuse (AU-59), → `422`, unknown → `404`, other plans linked to the duplicate or its tasks → `409` (AU-113) | `{main_pid, duplicate_pid, main: Plan}` |
 | GET | `/api/plans/merges/recent` | Recent merge-history records, newest first | `[MergeRecord]` |
 | GET | `/api/plans/whoami` | Echo verified bearer-token claims; `401` without a valid token | `Claims` |
 | GET | `/api/plans/audit/recent` | Recent audit-log entries (plans + sub-resources), newest first, cap 100; those about rates and costs for finance access only | `[AuditLog]` |

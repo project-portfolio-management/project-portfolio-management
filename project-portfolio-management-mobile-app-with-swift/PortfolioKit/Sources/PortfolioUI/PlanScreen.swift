@@ -12,8 +12,9 @@ struct PlanScreen: View {
     @State private var moving: PlanTask?
     /// Whether this is the screen that is shown, and not one under a child plan's.
     @State private var inFront = false
-    /// Whether the refusals have their place on the screen: before that nothing can be scrolled to them.
-    @State private var placed = false
+    /// Where the refusals are drawn and have their place: before that nothing can be scrolled to them. When the plan is loaded
+    /// after a failure they are drawn in the new place before they go from the old one.
+    @State private var placed: Set<String> = []
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
 
@@ -31,10 +32,12 @@ struct PlanScreen: View {
                     LoadingView()
                 case .failed(let presentation):
                     FailureView(presentation: presentation) { await model.load() }
+                    // What stops the load may be what stopped the move, so this does not wait for the plan.
+                    refusal(in: "failed")
                 case .loaded(let content):
                     details(content.plan)
                     children(content.children)
-                    refusal
+                    refusal(in: "loaded")
                     tasks(content.tasks, truncated: content.truncated)
                 }
             }
@@ -66,7 +69,7 @@ struct PlanScreen: View {
 
     /// The number of the last refusal, when the plan has one to say and the person can see it: drawn, with no sheet over it.
     private var news: Int? {
-        guard placed, moving == nil, inFront, scenePhase == .active, model.hasNews else { return nil }
+        guard !placed.isEmpty, moving == nil, inFront, scenePhase == .active, model.hasNews else { return nil }
         return model.moveRefusals
     }
 
@@ -84,7 +87,7 @@ struct PlanScreen: View {
     }
 
     /// MA-3: why a task was not moved, when its sheet is no longer there to say it.
-    @ViewBuilder private var refusal: some View {
+    @ViewBuilder private func refusal(in place: String) -> some View {
         if moving == nil, !model.refusals.isEmpty {
             VStack(alignment: .leading, spacing: 8) {
                 ForEach(model.refusals) { refusal in
@@ -94,8 +97,10 @@ struct PlanScreen: View {
                 }
             }
             .id("refusal")
-            .onGeometryChange(for: Bool.self) { $0.size.height > 0 } action: { placed = $0 }
-            .onDisappear { placed = false }
+            .onGeometryChange(for: Bool.self) { $0.size.height > 0 } action: { laidOut in
+                if laidOut { placed.insert(place) } else { placed.remove(place) }
+            }
+            .onDisappear { placed.remove(place) }
         }
     }
 

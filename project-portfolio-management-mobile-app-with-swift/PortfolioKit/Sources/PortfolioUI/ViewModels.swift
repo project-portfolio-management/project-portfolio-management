@@ -293,7 +293,7 @@ public final class PlanViewModel {
     /// was (MA-3). Returns whether it moved.
     @discardableResult
     public func move(_ task: PlanTask, to status: TaskStatus) async -> Bool {
-        guard let client = app.client, case .loaded(var content) = state, !moving.contains(task.pid) else { return false }
+        guard let client = app.client, case .loaded = state, !moving.contains(task.pid) else { return false }
         let session = app.sessionID
         if task.status == status { return true }
         app.moves[ref.pid, default: .init()].running.insert(task.pid)
@@ -303,9 +303,10 @@ public final class PlanViewModel {
         do {
             let moved = try await client.moveTask(planPID: ref.pid, taskPID: task.pid, to: status)
             guard session == app.sessionID else { return false }
+            // A load has failed since: the next one shows the task as it is now.
+            guard case .loaded(var content) = state else { return true }
             // Supersede any earlier in-flight load() so stale pre-move task data cannot overwrite this move.
             turns.supersede()
-            if case .loaded(let latest) = state { content = latest }
             if let index = content.tasks.firstIndex(where: { $0.pid == moved.pid }) { content.tasks[index] = moved }
             state = .loaded(content)
             settled = state

@@ -9,6 +9,13 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [0.1.0] — Unreleased
 
+### Fixed — two moments at which a move and a failed load meet (AU-193, 2026-12-24)
+
+A refused move is said also when the plan cannot be loaded, as what stops the one may have stopped the other. A move that succeeds after a
+refresh has failed no longer brings back the list from before the refresh. A view-model test of the second.
+
+- **Not done:** no test draws the first. A plan is still held in memory after it was left while a move of one of its tasks runs.
+
 ### Fixed — a move refused after the plan was left was never said (AG-31, 2026-12-24)
 
 The refusal was kept by the plan's screen and went with it. The app keeps it now (the task's title and the reason), until the plan has

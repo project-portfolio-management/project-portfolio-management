@@ -20,11 +20,17 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.lifecycle.ViewModel
+import io.github.projectportfoliomanagement.mobile.api.Task
+import io.github.projectportfoliomanagement.mobile.app.ui.MovesViewModel
+import io.github.projectportfoliomanagement.mobile.app.ui.Navigator
 import io.github.projectportfoliomanagement.mobile.app.ui.PpmApp
 import io.github.projectportfoliomanagement.mobile.app.ui.PpmTheme
+import io.github.projectportfoliomanagement.mobile.app.ui.Screen
 import io.github.projectportfoliomanagement.mobile.auth.InMemoryTokenStore
 import io.github.projectportfoliomanagement.mobile.auth.Tokens
 import kotlinx.coroutines.CoroutineDispatcher
+import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -47,6 +53,10 @@ class LateRefusalTest {
         override fun dispatch(context: CoroutineContext, block: Runnable) {
             if (hold) held += block else block.run()
         }
+
+        fun answerFirst() = held.removeAt(0).run()
+
+        fun answerLast() = held.removeAt(held.lastIndex).run()
 
         fun answer() {
             val due = held.toList()
@@ -182,6 +192,135 @@ class LateRefusalTest {
         refusal(20).assertIsDisplayed()
     }
 
+    /** A plan opened again is loaded in parts, and its child plans come after the refusal was drawn. */
+    @Test fun childPlansThatComeLaterDoNotPushTheRefusalOutOfView() {
+        moveHeld(20)
+        leavePlan()
+        answer()
+        calls.hold = true
+        openPlan()
+        refusal(20).assertDoesNotExist()
+        answer()
+        refusal(20).assertIsDisplayed()
+        rule.onNodeWithText("Child 1").assertDoesNotExist()
+        answer()
+        rule.onNodeWithText("Child 1").assertExists()
+        refusal(20).assertIsDisplayed()
+    }
+
+    /** MA-8.8: record text is held while it is shown. What was read of a plan is gone when it is opened again. */
+    @Test fun aPlanThatWasLeftIsNotHeld() {
+        leavePlan()
+        calls.hold = true
+        openPlan()
+        rule.onNodeWithText("Loading", substring = true).assertExists()
+        rule.onNodeWithText("Task 1").assertDoesNotExist()
+        answer()
+        answer()
+        answer()
+        rule.onNodeWithText("Task 1").assertExists()
+    }
+
+    /** The plan was opened again before the answer, and may have read the task as it was. */
+    @Test fun aMoveAnsweredAfterThePlanWasOpenedAgainShowsTheNewStatus() {
+        moveHeld(18)
+        leavePlan()
+        openPlan()
+        rule.onNodeWithContentDescription("Move Task 18").assertIsNotEnabled()
+        rule.onNode(hasContentDescription("Done\n", substring = true), useUnmergedTree = true).assertDoesNotExist()
+        answer()
+        rule.onNode(hasContentDescription("Task 18 moved to Done.", substring = true), useUnmergedTree = true).assertExists()
+        rule.onNode(hasContentDescription("Done\n", substring = true), useUnmergedTree = true).assertExists()
+        rule.onNodeWithContentDescription("Move Task 18").assertIsEnabled()
+    }
+
+    /** Not cleared, its model would go on listening for moves, and hold the plan until the session ends. */
+    @Test fun leavingAPlanClearsItsModel() {
+        val cleared = mutableListOf<String>()
+        class Held(val name: String) : ViewModel() {
+            override fun onCleared() { cleared += name }
+        }
+        val nav = Navigator()
+        val screens = listOf("p1", "c1", "p2").map { name -> Screen.Plan(name).also { it.viewModelStore.put("plan", Held(name)) } }
+        nav.push(screens[0])
+        nav.push(screens[1])
+        assertEquals(emptyList<String>(), cleared)
+        nav.pop()
+        assertEquals(listOf("c1"), cleared)
+        nav.replaceTop(screens[2])
+        assertEquals(listOf("c1", "p1"), cleared)
+        nav.clear()
+        assertEquals(listOf("c1", "p1", "p2"), cleared)
+    }
+
+    private fun task(pid: String) = Task(pid = pid, title = pid, status = "todo")
+
+    @Test fun whatOnePlanHasSaidIsNotTakenForSaidInAnother() = rule.runOnUiThread {
+        val moves = MovesViewModel(graph)
+        moves.move("p1", task("t20"), "done")
+        moves.move("c1", task("t21"), "done")
+        moves.drew(moves.refusalsIn("c1"))
+        moves.forgetSaid("p1")
+        moves.forgetSaid("c1")
+        assertEquals(listOf("t20"), moves.refusalsIn("p1").map { it.task })
+        assertEquals(emptyList<MovesViewModel.Refusal>(), moves.refusalsIn("c1"))
+    }
+
+    @Test fun oneMoveOfATaskIsSentAtATime() = rule.runOnUiThread {
+        val moves = MovesViewModel(graph)
+        calls.hold = true
+        moves.move("p1", task("t20"), "done")
+        moves.move("p1", task("t20"), "blocked")
+        moves.move("p1", task("t19"), "done")
+        calls.answer()
+        assertEquals(2, service.requests.count { it.method == "PATCH" })
+    }
+
+    /** What stops the plan from loading may be what stopped the move, so the plan does not wait to be loaded. */
+    @Test fun aRefusalIsSaidOnAPlanThatCannotBeLoaded() {
+        moveHeld(20)
+        leavePlan()
+        answer()
+        service.on("GET", "$base/api/plans/p1", 503, "{}")
+        openPlan()
+        rule.onNodeWithText("Try again").assertExists()
+        refusal(20).assertIsDisplayed()
+        leavePlan()
+        openPlan()
+        refusal(20).assertDoesNotExist()
+    }
+
+    /** Asks for a move of task 18, leaves the plan by [leave] and comes back by [back], and answers all but the move and the tasks. */
+    private fun moveWhileThePlanLoads(leave: () -> Unit, back: () -> Unit) {
+        moveHeld(18)
+        leave()
+        calls.hold = true
+        back()
+        repeat(2) {
+            rule.runOnUiThread { calls.answerLast() }
+            rule.waitForIdle()
+        }
+        rule.runOnUiThread { calls.answerFirst() }
+        rule.waitForIdle()
+        calls.hold = false
+        answer()
+        rule.onNodeWithContentDescription("Move Task 18").assertIsEnabled()
+    }
+
+    /** The stub still answers the load with the task as it was, as the service does when it read the task before the move. */
+    @Test fun aLoadThatIsOvertakenByAMoveDoesNotBringTheOldStatusBack() {
+        moveWhileThePlanLoads(
+            leave = { rule.onNodeWithText("Child 1").performScrollTo().performClick(); rule.waitForIdle() },
+            back = ::leavePlan,
+        )
+        rule.onNode(hasContentDescription("Done\n", substring = true), useUnmergedTree = true).assertExists()
+    }
+
+    @Test fun theFirstLoadThatIsOvertakenByAMoveIsMadeAgain() {
+        moveWhileThePlanLoads(leave = ::leavePlan, back = ::openPlan)
+        assertEquals("first, again, and once more", 3, service.requests.count { it.url == "$base/api/plans/p1" })
+    }
+
     private fun rotate() {
         rule.activityRule.scenario.recreate()
         rule.activityRule.scenario.onActivity { it.setContent { PpmTheme { PpmApp(graph) } } }
@@ -211,7 +350,7 @@ class LateRefusalTest {
         refusal(20).assertIsDisplayed()
     }
 
-    /** Each plan counts its own refusals from 1, and both plans were refused one. */
+    /** The child plan was refused a move as well. */
     @Test fun aRefusalIsBroughtIntoViewOnTheWayBackFromAChildPlan() {
         moveHeld(20)
         rule.onNodeWithText("Child 1").performScrollTo().performClick()
@@ -224,13 +363,15 @@ class LateRefusalTest {
         refusal(20).assertIsDisplayed()
     }
 
+    /** On the way back the plan is shown as it was, and loaded again. */
     @Test fun aLoadThatFailsAfterwardsDoesNotPushTheRefusalOutOfView() {
         moveHeld(20)
-        leavePlan()
+        rule.onNodeWithText("Child 1").performScrollTo().performClick()
+        rule.waitForIdle()
         answer()
         service.on("GET", "$base/api/plans/p1", 503, "{}")
         calls.hold = true
-        openPlan()
+        leavePlan()
         calls.hold = false
         refusal(20).assertIsDisplayed()
         answer()

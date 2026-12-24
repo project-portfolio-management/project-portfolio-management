@@ -23,7 +23,8 @@ change the document on purpose in the same commit.
 api/    Android library, no Android class used: Models.kt (wire shapes), ApiClient.kt (the calls), ApiError.kt (MA-3), Http.kt, OkHttpTransport.kt, Addresses.kt
 auth/   The same: Pkce.kt, Oidc.kt (discovery, authorize, exchange, refresh, end session), Session.kt (TokenStore, refresh)
 app/    Android: AppGraph.kt, MainActivity.kt (redirect target), KeystoreTokenStore.kt, ServerSettings.kt, Browser.kt,
-        ui/ (one file per screen with its view model; Common.kt, Forms.kt, Labels.kt, Theme.kt, PpmApp.kt navigation)
+        ui/ (one file per screen with its view model; Common.kt, Forms.kt, Labels.kt, Theme.kt, PpmApp.kt navigation,
+        Moves.kt the task moves, which outlive the plan's screen)
 app/src/test/        Robolectric UI tests (AppUiTest, LargeTextTest, ScreenChecksTest)
 app/src/androidTest/ AccessibilityChecksTest: ATF on a device or emulator
 app/src/sharedTest/  RouteTransport (the stub service) and ScreenChecks, used by both

@@ -102,7 +102,7 @@ A failed move leaves the task in the status it had. Whatever is refused, the mes
 pressed, so on a long form or list it would otherwise be off the screen. A move refused after its sheet or dialog was closed is
 said on the plan screen, above the tasks. It names the task, and several can be said at once. One that comes while the sheet or
 dialog of another task is open is said when that closes, and one that comes after the person has left the plan when the plan is next
-opened. A refusal is said once the plan has drawn it, with no sheet or dialog over it and the app in front; until then it is kept, and
+opened, also when it cannot be loaded. A refusal is said once the plan has drawn it, with no sheet or dialog over it and the app in front; until then it is kept, and
 after that it is forgotten when the person goes on to another task or leaves the plan, and on Android also when the screen is made again,
 as at a rotation. It goes with the session, and on Android with the activity. While a task's move
 runs, the task cannot be moved again, as two answers could come in either order (AG-31).
@@ -196,9 +196,10 @@ text typed to search for one or to become one. The apps MUST hold it **in memory
 and never copy it onto the device**. The app cannot tell a personal device from a managed one (MA-8.6), so the rule holds
 on **every** device, and a personal device is never an exception that the app has to detect.
 
-- **Held longer than it is shown.** The title of a task whose move was refused, and the service's reason, are held in memory until the plan
-  has said them (MA-3) or the session ends. On Android a plan that was opened also stays in memory, with its tasks, until the session or
-  the activity ends. This rule does not allow that, and it is not yet mended.
+- **Held longer than it is shown.** The title of a task that is being moved is held in memory after the plan was left, with its status, and
+  so is what the plan has still to say of the move (MA-3: a refusal with the service's reason, and on Android a success), until the plan has
+  said it or the session ends. On iOS the whole plan is held while such a move runs, which is until the answer or the time limit of the
+  call. A plan under another screen that goes back to it counts as shown.
 - **Never stored.** No file, database, preference, saved draft or cache holds record text. The HTTP client has no cache
   (on iOS an ephemeral session with no URL cache; on Android an OkHttp client with no `Cache`). Record text is not put in
   the platform's saved or restored state (iOS state restoration; Android saved-instance state and `rememberSaveable`),

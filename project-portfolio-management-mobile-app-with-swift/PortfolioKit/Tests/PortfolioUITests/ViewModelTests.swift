@@ -7,6 +7,7 @@ import PortfolioAuth
 import PortfolioStub
 @testable import PortfolioUI
 import Testing
+import os
 
 @MainActor @Suite struct ViewModelTests {
     @Test func theListAndTheSearch() async {
@@ -213,6 +214,39 @@ import Testing
         #expect(await model.move(content.tasks[0], to: .done) == false)
         #expect(await model.move(content.tasks[1], to: .done))
         #expect(model.moving == [content.tasks[0].pid])
+    }
+
+    /// A refresh fails while a move runs. The list from before the refresh must not come back when the move is answered.
+    @Test func aMoveAnsweredAfterAFailedLoadLeavesTheFailureToTheNextLoad() async {
+        let stub = StubTransport()
+        let (sent, signal) = AsyncStream<Void>.makeStream()
+        let (release, resume) = AsyncStream<Void>.makeStream()
+        let offline = OSAllocatedUnfairLock(initialState: false)
+        let app = readyApp(ScriptedTransport { request in
+            guard request.method == .patch else {
+                if offline.withLock({ $0 }) { throw URLError(.notConnectedToInternet) }
+                return try await stub.send(request)
+            }
+            signal.yield()
+            var it = release.makeAsyncIterator()
+            _ = await it.next()
+            return try await stub.send(request)
+        })
+        let model = PlanViewModel(ref: PlanRef(pid: StubFixtures.harbourPID, name: "Harbour"), app: app)
+        await model.load()
+        guard case .loaded(let before) = model.state else { Issue.record("not loaded"); return }
+        let move = Task { await model.move(before.tasks[0], to: .done) }
+        var it = sent.makeAsyncIterator()
+        _ = await it.next()
+        offline.withLock { $0 = true }
+        await model.load()
+        offline.withLock { $0 = false }
+        resume.yield()
+        #expect(await move.value)
+        guard case .failed = model.state else { Issue.record("the failure is gone"); return }
+        await model.load()
+        guard case .loaded(let after) = model.state else { Issue.record("not loaded again"); return }
+        #expect(after.tasks[0].status == .done)
     }
 
     /// MA-8.8: a refusal names a task, so it goes with the session.

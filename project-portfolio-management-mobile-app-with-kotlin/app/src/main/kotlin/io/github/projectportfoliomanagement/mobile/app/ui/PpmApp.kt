@@ -23,12 +23,16 @@ import kotlinx.coroutines.withContext
 
 sealed interface Screen {
     data object Plans : Screen
-    data class Plan(val pid: String) : Screen
-
-    /** One opening of the form. It has its own model, so it starts empty; [Navigator] clears it when the form is left. */
-    class NewPlan : Screen, ViewModelStoreOwner {
+    /** A screen with a model of its own for each opening. [Navigator] clears it when the screen is left. */
+    sealed class Opening : Screen, ViewModelStoreOwner {
         override val viewModelStore = ViewModelStore()
     }
+
+    /** The plan and its tasks are held while the screen is shown, or is under another that goes back to it (MA-8.8). */
+    class Plan(val pid: String) : Opening()
+
+    /** The form starts empty each time. */
+    class NewPlan : Opening()
 }
 
 class Navigator {
@@ -40,8 +44,8 @@ class Navigator {
     fun replaceTop(screen: Screen) { leave(screens.set(screens.lastIndex, screen)) }
     fun clear() = screens.forEach(::leave)
 
-    /** Leaving the form cancels the wait for a save: a late answer opens nothing. */
-    private fun leave(screen: Screen) { if (screen is Screen.NewPlan) screen.viewModelStore.clear() }
+    /** Leaving the form cancels the wait for a save: a late answer opens nothing. A move goes on ([MovesViewModel]). */
+    private fun leave(screen: Screen) { if (screen is Screen.Opening) screen.viewModelStore.clear() }
 }
 
 /** Where the person is in one session, and what the session's screens hold. */
@@ -94,6 +98,7 @@ fun PpmApp(graph: AppGraph) {
         else -> {
             CompositionLocalProvider(LocalViewModelStoreOwner provides place) {
                 BackHandler(enabled = nav.canPop) { nav.pop() }
+                val moves = viewModel(key = "moves") { MovesViewModel(graph) }
                 when (val screen = nav.top) {
                     Screen.Plans -> PlansScreen(
                         graph,
@@ -106,7 +111,9 @@ fun PpmApp(graph: AppGraph) {
                             }
                         },
                     )
-                    is Screen.Plan -> PlanScreen(graph, screen.pid, onBack = nav::pop, onOpen = { nav.push(Screen.Plan(it)) })
+                    is Screen.Plan -> CompositionLocalProvider(LocalViewModelStoreOwner provides screen) {
+                        PlanScreen(graph, moves, screen.pid, onBack = nav::pop, onOpen = { nav.push(Screen.Plan(it)) })
+                    }
                     is Screen.NewPlan -> CompositionLocalProvider(LocalViewModelStoreOwner provides screen) {
                         NewPlanScreen(graph, onBack = nav::pop, onCreated = { nav.replaceTop(Screen.Plan(it)) })
                     }

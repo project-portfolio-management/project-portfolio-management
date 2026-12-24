@@ -59,7 +59,8 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-class PlanViewModel(private val graph: AppGraph, private val pid: String) : ViewModel() {
+/** What one opening of a plan shows. It goes when the plan is left; [MovesViewModel] has the moves, which do not. */
+class PlanViewModel(private val graph: AppGraph, private val pid: String, moves: MovesViewModel) : ViewModel() {
     var plan by mutableStateOf<Plan?>(null)
         private set
     var error by mutableStateOf<ApiError?>(null)
@@ -72,44 +73,6 @@ class PlanViewModel(private val graph: AppGraph, private val pid: String) : View
         private set
     var tasksError by mutableStateOf<ApiError?>(null)
         private set
-
-    /** The last task that was moved, and the status it has now. */
-    data class Moved(val task: Task, val to: String)
-
-    /**
-     * A task that was not moved, as it was, and why. [attempt] makes the same refusal twice two of them, so the second is said and
-     * brought into view too.
-     */
-    data class Refusal(val task: Task, val error: ApiError, val attempt: Int)
-
-    var moved by mutableStateOf<Moved?>(null)
-        private set
-
-    /** The moves that were refused, at most one for each task, until the plan has said them (AG-31). */
-    var refusals by mutableStateOf<List<Refusal>>(emptyList())
-        private set
-    private var refused = 0
-    private var said = 0
-
-    /** The tasks whose moves run. Such a task is not moved again, or two answers about it could come in either order. */
-    var running by mutableStateOf<Set<String>>(emptySet())
-        private set
-
-    /** The plan has drawn the refusals up to this [Refusal.attempt], with no dialog over them and the app in front. */
-    fun drew(attempt: Int) {
-        said = attempt
-    }
-
-    /** Forgets the refusals that the plan has said, when the person goes on. One that has not been drawn is still to be said. */
-    fun forgetSaid() {
-        refusals = refusals.filter { it.attempt > said }
-    }
-
-    /** When the screen is left: what it has said is not news when the plan is opened again. */
-    fun leave() {
-        moved = null
-        forgetSaid()
-    }
 
     private var loadJob: Job? = null
     private var loadSeq = 0L
@@ -144,39 +107,25 @@ class PlanViewModel(private val graph: AppGraph, private val pid: String) : View
         }
     }
 
-    fun move(task: Task, to: String) {
-        if (task.pid in running) return
-        moved = null
-        refusals = refusals.filter { it.task.pid != task.pid }
-        running += task.pid
-        viewModelScope.launch {
-            val since = graph.sessionGeneration
-            val api = graph.api()
-            val result = withContext(graph.io) { api.moveTask(pid, task.pid, to) }
-            running -= task.pid
-            if (unauthorised(result, since)) return@launch
-            when (result) {
-                is ApiResult.Ok -> {
-                    // Supersede any earlier in-flight load so stale pre-move task status cannot overwrite this move.
-                    loadSeq++
-                    loadJob?.cancel()
-                    tasks = tasks?.let { page -> page.copy(tasks = page.tasks.map { if (it.pid == task.pid) result.value else it }) }
-                    moved = Moved(task, result.value.status)
-                }
-                // The task keeps the status it had: the list is not touched.
-                is ApiResult.Failed ->
-                    refusals = refusals.filter { it.task.pid != task.pid } + Refusal(task, result.error, ++refused)
-            }
-        }
+    init {
+        viewModelScope.launch { moves.answers.collect { (plan, task) -> if (plan == pid) show(task) } }
+    }
+
+    /** Shows a task as the service answered its move. A load that began earlier may hold the status before it, so it is given up. */
+    private fun show(moved: Task) {
+        val page = tasks ?: return load()
+        loadSeq++
+        loadJob?.cancel()
+        tasks = page.copy(tasks = page.tasks.map { if (it.pid == moved.pid) moved else it })
     }
 }
 
 @Composable
-fun PlanScreen(graph: AppGraph, pid: String, onBack: () -> Unit, onOpen: (String) -> Unit) {
-    val vm = viewModel(key = "plan-$pid") { PlanViewModel(graph, pid) }
-    LaunchedEffect(pid) { vm.load() }
+fun PlanScreen(graph: AppGraph, moves: MovesViewModel, pid: String, onBack: () -> Unit, onOpen: (String) -> Unit) {
+    val vm = viewModel(key = "plan") { PlanViewModel(graph, pid, moves) }
+    LaunchedEffect(vm) { vm.load() }
     var moving by remember { mutableStateOf<Task?>(null) }
-    DisposableEffect(vm) { onDispose { vm.leave() } }
+    DisposableEffect(vm) { onDispose { moves.leave(pid) } }
     Scaffold(topBar = { AppBar(stringResource(R.string.plan_title), onBack) }) { padding ->
         Column(
             Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(16.dp),
@@ -185,7 +134,8 @@ fun PlanScreen(graph: AppGraph, pid: String, onBack: () -> Unit, onOpen: (String
             vm.error?.let { ErrorAlert(it, onRetry = vm::load) }
             val plan = vm.plan
             if (plan == null) {
-                if (vm.error == null) Text(stringResource(R.string.loading))
+                // The plan that cannot be loaded says them too: what stops the load may be what stopped the move.
+                if (vm.error == null) Text(stringResource(R.string.loading)) else if (moving == null) Refusals(moves, pid, vm)
                 return@Column
             }
             Text(plan.name, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.semantics { heading() })
@@ -212,37 +162,14 @@ fun PlanScreen(graph: AppGraph, pid: String, onBack: () -> Unit, onOpen: (String
             }
 
             SectionHeading(stringResource(R.string.plan_tasks))
-            vm.moved?.let { moved ->
+            moves.movedIn(pid)?.let { moved ->
                 LilyAlert(
-                    message = stringResource(R.string.moved, moved.task.title, taskStatusText(moved.to)),
+                    message = stringResource(R.string.moved, moved.title, taskStatusText(moved.to)),
                     kind = AlertKind.Success,
                     politeness = Politeness.Polite,
                 )
             }
-            // Not under a dialog, which would cover them: they are said when it closes.
-            if (moving == null && vm.refusals.isNotEmpty()) {
-                // Above the tasks, so a refused move of a task far down the list is said off the screen.
-                val inView = remember { BringIntoViewRequester() }
-                val last = vm.refusals.last().attempt
-                // The plan too, as each counts its own from 1; and the errors, which are drawn above and push this down.
-                LaunchedEffect(vm, last, vm.error, vm.childrenError) {
-                    // On a screen that has just been opened nothing has its place before the first frame. There is no frame
-                    // while the app is in the background, so what comes then is not taken for said.
-                    withFrameNanos { }
-                    vm.drew(last)
-                    inView.bringIntoView()
-                }
-                Column(Modifier.bringIntoViewRequester(inView), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    vm.refusals.forEach { refusal ->
-                        key(refusal.task.pid) {
-                            ErrorAlert(
-                                refusal.error,
-                                extra = stringResource(R.string.move_failed, refusal.task.title, taskStatusText(refusal.task.status)),
-                            )
-                        }
-                    }
-                }
-            }
+            if (moving == null) Refusals(moves, pid, vm)
             vm.tasksError?.let { ErrorAlert(it, onRetry = vm::load) }
             vm.tasks?.let { page ->
                 val tasks = page.tasks
@@ -253,8 +180,8 @@ fun PlanScreen(graph: AppGraph, pid: String, onBack: () -> Unit, onOpen: (String
                     coverageLabel = if (page.truncated) stringResource(R.string.plan_tasks_cut, tasks.size) else null,
                 ) {
                     tasks.forEach { task ->
-                        TaskRow(task, movable = task.pid !in vm.running) {
-                            vm.forgetSaid()
+                        TaskRow(task, movable = !moves.runs(pid, task.pid)) {
+                            moves.forgetSaid(pid)
                             moving = task
                         }
                     }
@@ -270,9 +197,36 @@ fun PlanScreen(graph: AppGraph, pid: String, onBack: () -> Unit, onOpen: (String
             initial = task.status,
             label = { taskStatusText(it) },
             confirmLabel = stringResource(R.string.move_confirm),
-            onConfirm = { to -> moving = null; vm.move(task, to) },
+            onConfirm = { to -> moving = null; moves.move(pid, task, to) },
             onDismiss = { moving = null },
         )
+    }
+}
+
+/** MA-3: why tasks were not moved. Not to be drawn under a dialog, which would cover it: it is said when that closes. */
+@Composable
+private fun Refusals(moves: MovesViewModel, pid: String, vm: PlanViewModel) {
+    val refusals = moves.refusalsIn(pid)
+    if (refusals.isEmpty()) return
+    // Above the tasks, so a refused move of a task far down the list is said off the screen.
+    val inView = remember { BringIntoViewRequester() }
+    // Again when what is drawn above it comes, and pushes it down.
+    LaunchedEffect(refusals.last().attempt, vm.error, vm.children, vm.childrenError) {
+        // On a screen that has just been opened nothing has its place before the first frame. There is no frame
+        // while the app is in the background, so what comes then is not taken for said.
+        withFrameNanos { }
+        moves.drew(refusals)
+        inView.bringIntoView()
+    }
+    Column(Modifier.bringIntoViewRequester(inView), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        refusals.forEach { refusal ->
+            key(refusal.task) {
+                ErrorAlert(
+                    refusal.error,
+                    extra = stringResource(R.string.move_failed, refusal.title, taskStatusText(refusal.status)),
+                )
+            }
+        }
     }
 }
 

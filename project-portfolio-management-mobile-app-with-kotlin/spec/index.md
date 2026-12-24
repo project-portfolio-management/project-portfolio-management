@@ -28,7 +28,9 @@ One activity (`MainActivity`) and Compose screens. Which screen shows first foll
 screen; no tokens (and not "without signing in"), the sign-in screen; otherwise the plans list, with a stack that system
 back pops. A rotation, or another change that makes the activity again, keeps the place in that stack, the typed plan and
 what the screens had loaded, in a view model of the activity and nowhere else: nothing typed is in the saved state (MA-8.8),
-so all of it goes with the process, and signing out drops it (AU-149). Each list shows the first page the service answers, and says so when there is more (MA-6, AU-150); the
+so all of it goes with the process, and signing out drops it (AU-149). A plan and its tasks go when the person leaves the plan,
+and are loaded again when it is opened; a plan under a child plan stays, as Back goes to it (AU-193). The moves are apart from it
+(`ui/Moves.kt`), so one that is answered later is still shown or said. Each list shows the first page the service answers, and says so when there is more (MA-6, AU-150); the
 `Link: rel="next"` pages are not followed. The move dialog offers the five built-in task statuses; a plan whose workflow
 (FR-26) refuses one answers 422, which is shown. A plan search waits 300 ms after the last keystroke.
 

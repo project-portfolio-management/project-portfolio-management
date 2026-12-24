@@ -2,6 +2,12 @@
 
 ## 0.1.0 (unreleased)
 
+Fixed (AU-193, 2026-12-24): each plan that was opened stayed in memory, with its tasks, until the person signed out or the activity ended, against
+MA-8.8. It goes now when the person leaves it, and is loaded again when it is opened, so the plan is no longer shown at once from
+the last time. A plan under a child plan stays. The moves are kept apart, and of a task only what is said. A refusal is said also when the plan
+cannot be loaded. Tests of each. **Not done:** a plan read before can no longer be read again with no network. What
+the system keeps of freed memory was not looked at. Not run on a device.
+
 Fixed (AG-31, 2026-12-24): a refused move could go unsaid. The plan kept one outcome, so moving another task wiped a refusal that its
 dialog had covered. It keeps one for each task now, by the task's name, until the plan has drawn it with no dialog over it, so a rotation
 does not lose one that was not seen. It is brought into view also on the way back from a child plan and when the

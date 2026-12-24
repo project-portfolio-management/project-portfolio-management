@@ -25,4 +25,12 @@ if [ -n "$(git status --porcelain -- "$prefix")" ]; then
   exit 1
 fi
 
-git subtree push --prefix="$prefix" github-pages main
+# What is published is what origin has, its history too, so a local commit that is not pushed stays private. The pre-push gate
+# checks the same. The site's checks read the working tree, so that must hold the same site.
+git fetch --quiet origin main
+if ! git diff --quiet refs/remotes/origin/main -- "$prefix"; then
+  echo "publish-github-pages: $prefix/ here is not the one of origin/main; push main (or pull it) first." >&2
+  exit 1
+fi
+
+git subtree push --prefix="$prefix" github-pages refs/remotes/origin/main:main

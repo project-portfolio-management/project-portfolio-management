@@ -155,8 +155,10 @@ content check, `svelte-check`, the unit tests, the build and the suite.
 ## Publishing
 
 `make publish-github-pages` runs `bin/publish-github-pages`, which runs
-`git subtree push --prefix=project-portfolio-management.github.io github-pages main` after checking that the
-`github-pages` remote exists, the content copy is current and the directory has no uncommitted change. The exported
+`git subtree push --prefix=project-portfolio-management.github.io github-pages refs/remotes/origin/main:main` after checking that the
+`github-pages` remote exists, the content copy is current and the directory has no uncommitted change. The pre-push gate lets the export through only when
+it is exactly the site folder of `origin/main`, its history included (TO-HOOK-6, [`tests/optimizations`](tests/optimizations/index.md)),
+so main is pushed first. The exported
 repository deploys with its own `.github/workflows/deploy.yml` (GitHub Pages' actions; inert inside the monorepo).
 Each action there is pinned to a full commit SHA with its release tag in a comment (`# v7.0.1`), as the workforce
 repository's site does, so a moved tag cannot change what runs. No Dependabot entry watches that file (the site's

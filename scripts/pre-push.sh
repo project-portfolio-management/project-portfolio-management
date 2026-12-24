@@ -9,6 +9,10 @@
 #   PPM_PRE_PUSH_NO_CACHE=1                     ignore cached stamp and re-run checks
 #   PPM_SKIP_PRE_PUSH="why"                     skip the gate; recorded in <git-common-dir>/pre-push-skips.log
 #
+# A push to the remote `github-pages` (`make publish-github-pages`) carries the site folder alone, so the scripts are not in it. It is
+# refused unless each commit holds exactly the site folder of origin/main, and its history only site folders that origin/main has had;
+# the docs stage then checks origin/main in its place. PPM_PRE_PUSH_STAGES does not apply to it.
+#
 # When `gitleaks` is installed, the `docs` stage also runs `gitleaks detect --log-opts=<commit>` in a detached worktree
 # of each pushed commit so secrets committed with `--no-verify` are caught before push.
 set -euo pipefail
@@ -18,6 +22,8 @@ cd "$root"
 common_dir="$(git rev-parse --path-format=absolute --git-common-dir)"
 # From a linked worktree git sets GIT_DIR for its hooks. What the gate runs makes repositories of its own, and must not be led to this one.
 unset $(git rev-parse --local-env-vars)
+# What is pushed is the real objects, whatever `git replace` shows in their place here.
+export GIT_NO_REPLACE_OBJECTS=1
 mode="${PPM_PRE_PUSH_MODE:-smoke}"
 case "$mode" in
   smoke|fast) ;;
@@ -80,6 +86,24 @@ if [ -n "${PPM_SKIP_PRE_PUSH:-}" ]; then
   exit 0
 fi
 
+# The site's export (TO-HOOK-6): the commit whose site folder was exported, or empty for any other push.
+site_dir="project-portfolio-management.github.io"
+site_source=""
+refuse_export() { echo "pre-push: $*" >&2; exit 1; }
+if [ "$from_hook" -eq 1 ] && [ "${1:-}" = "github-pages" ] && [ "$deletion_only" -eq 0 ]; then
+  site_source="$(git rev-parse --verify --quiet 'refs/remotes/origin/main^{commit}')" || refuse_export "origin/main is not known here; fetch it first"
+  site_tree="$(git rev-parse --verify --quiet "$site_source:$site_dir")" || refuse_export "origin/main has no $site_dir/"
+  # Every site folder that main has had. What the export's history holds becomes public too, so it must all be on origin.
+  site_trees="$(git rev-list "$site_source" | sed "s|\$|:$site_dir|" | git cat-file --batch-check='%(objectname)' | sort -u)" || refuse_export "could not read the history of origin/main"
+  for c in "${commits[@]}"; do
+    [ "$(git rev-parse "$c^{tree}")" = "$site_tree" ] || refuse_export "${c:0:8} is not the $site_dir/ of origin/main; push main to origin first, then publish"
+    foreign="$(git log --format=%T "$c" | sort -u | comm -23 - <(printf '%s\n' "$site_trees"))" || refuse_export "could not read the history of ${c:0:8}"
+    [ -z "$foreign" ] || refuse_export "the history of ${c:0:8} holds what no commit of origin/main has in $site_dir/ (trees: $(printf '%s' "$foreign" | tr '\n' ' '))"
+  done
+  # The site stage reads the working tree, so that must hold the same site.
+  git diff --quiet "$site_source" -- "$site_dir" || refuse_export "$site_dir/ in the working tree is not the one of origin/main; publish from a clean main"
+fi
+
 all_targets="docs site matcher ui swift kotlin service"
 needed_targets=""
 needs_script_tests="${PPM_SMOKE_SCRIPT_TESTS:-0}"
@@ -102,7 +126,9 @@ order_targets() {
   printf '%s' "$ordered"
 }
 
-if [ -n "${PPM_PRE_PUSH_STAGES+x}" ]; then
+if [ -n "$site_source" ]; then
+  needed_targets="docs site"
+elif [ -n "${PPM_PRE_PUSH_STAGES+x}" ]; then
   raw_stages="${PPM_PRE_PUSH_STAGES}"
   for tok in $raw_stages; do
     case "$tok" in
@@ -151,7 +177,8 @@ fi
 
 commit_key="$(printf '%s\n' "${commits[@]}" | sort -u | paste -sd ',' -)"
 worktree_sig="$({ git status --porcelain=v1 --untracked-files=normal 2>/dev/null || true; git diff HEAD 2>/dev/null || true; } | git hash-object --stdin)"
-cache_key="${mode}|${commit_key}|${worktree_sig}"
+# An export is checked otherwise, so its pass counts for that remote and that main only.
+cache_key="${mode}|${commit_key}|${worktree_sig}${site_source:+|the site of $site_source}"
 stamp_file="$common_dir/pre-push.stamp"
 
 cached_targets=""
@@ -210,10 +237,11 @@ has_missing() { case " $missing_targets " in *" $1 "*) return 0 ;; *) return 1 ;
 if has_missing docs; then
   unique_commits="$(printf '%s\n' "${commits[@]}" | sort -u)"
   for c in $unique_commits; do
-    echo "pre-push: docs ($mode) at ${c:0:8}"
+    checked="${site_source:-$c}"
+    echo "pre-push: docs ($mode) at ${checked:0:8}${site_source:+, whose site folder is ${c:0:8}}"
     cleanup
     wt="$(mktemp -d "${TMPDIR:-/tmp}/ppm-pre-push.XXXXXX")"
-    git worktree add --detach --quiet "$wt" "$c"
+    git worktree add --detach --quiet "$wt" "$checked"
     if [ -f "$wt/scripts/ci-local.sh" ]; then
       if ! (cd "$wt" && PPM_CI_ONLY=docs PPM_SMOKE_SCRIPT_TESTS="$needs_script_tests" PPM_CI_KEEP_CACHE="${PPM_CI_KEEP_CACHE:-0}" sh scripts/ci-local.sh "--$mode"); then
         failed+=("docs")

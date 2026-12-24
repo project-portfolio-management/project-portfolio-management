@@ -176,4 +176,82 @@ tag_sha="$(git rev-parse refs/tags/v0.0.1)"
 tag_out="$(printf 'refs/tags/v0.0.1 %s refs/tags/v0.0.1 %s\n' "$tag_sha" "$zero" | PPM_PRE_PUSH_DRY_RUN=1 scripts/pre-push.sh origin git@github.com:example/repo.git)"
 grep -q "commits=\[$c2\]" <<< "$tag_out" || fail "annotated tag was not peeled to commit: $tag_out"
 
+# The site's export (TO-HOOK-6): a push to `github-pages` holds the site folder alone, without the scripts the docs stage runs.
+site=project-portfolio-management.github.io
+mkdir "$site" && echo "page" > "$site/index.md"
+git add "$site" && git commit --quiet -m "c3 site"
+c3="$(git rev-parse HEAD)"
+export_of() { git commit-tree -m export "$1:$site"; }
+e3="$(export_of "$c3")"
+mkdir "$tmp/bin"
+printf '#!/bin/sh\nprintf "gitleaks\\t%%s\\n" "$*" >> "$PPM_TEST_RUN_LOG"\n' > "$tmp/bin/gitleaks" && chmod +x "$tmp/bin/gitleaks"
+publish() { printf 'refs/heads/main %s refs/heads/main %s\n' "$1" "$zero" | PATH="$tmp/bin:$PATH" scripts/pre-push.sh "${2:-github-pages}" git@github.com:example/site.git 2>&1; }
+
+# Before main is on origin, and with no origin/main at all, it is refused and nothing runs.
+: > "$PPM_TEST_RUN_LOG"
+if out="$(publish "$e3")"; then fail "an export of an unpushed main passed: $out"; fi
+grep -q "origin/main has no $site/" <<< "$out" || fail "unexpected refusal: $out"
+git update-ref -d refs/remotes/origin/main
+if out="$(publish "$e3")"; then fail "an export passed without origin/main: $out"; fi
+grep -q "origin/main is not known here" <<< "$out" || fail "unexpected refusal without origin/main: $out"
+[ ! -s "$PPM_TEST_RUN_LOG" ] || fail "a refused export ran checks: $(cat "$PPM_TEST_RUN_LOG")"
+
+# Once it is, the docs run on main's commit, the site's checks run, and the export's own history is scanned for secrets.
+git update-ref refs/remotes/origin/main "$c3"
+out="$(publish "$e3")" || fail "the export of origin/main was refused: $out"
+grep -q '^smoke	docs	' "$PPM_TEST_RUN_LOG" || fail "the docs did not run for the export: $(cat "$PPM_TEST_RUN_LOG")"
+grep -q '^smoke	site	' "$PPM_TEST_RUN_LOG" || fail "the site's checks did not run for the export: $(cat "$PPM_TEST_RUN_LOG")"
+grep -q "^gitleaks.*--log-opts=$e3" "$PPM_TEST_RUN_LOG" || fail "the export's history was not scanned: $(cat "$PPM_TEST_RUN_LOG")"
+
+# The stages someone asked for do not take its checks away.
+: > "$PPM_TEST_RUN_LOG"
+out="$(PPM_PRE_PUSH_NO_CACHE=1 PPM_PRE_PUSH_STAGES=none publish "$e3")" || fail "the export was refused: $out"
+[ "$(grep -c '^smoke' "$PPM_TEST_RUN_LOG")" -eq 2 ] || fail "PPM_PRE_PUSH_STAGES=none took the export's checks away: $out"
+# Its pass counts for that origin/main: a later one with the same site is checked again.
+later="$(git commit-tree -p "$c3" -m later "$c3^{tree}")"
+git update-ref refs/remotes/origin/main "$later"
+: > "$PPM_TEST_RUN_LOG"
+out="$(publish "$e3")" || fail "the export of a later main was refused: $out"
+grep -q '^smoke	docs	' "$PPM_TEST_RUN_LOG" || fail "a pass counted for another origin/main: $out"
+git update-ref refs/remotes/origin/main "$c3"
+
+# What the history of an export holds becomes public as well: added and taken away again, it is still there.
+git read-tree --empty && git read-tree "$c3:$site"
+git update-index --add --cacheinfo "100644,$(echo secret | git hash-object -w --stdin),draft.md"
+draft="$(git commit-tree -m draft "$(git write-tree)")"
+git reset --quiet --hard "$c3"
+hidden="$(git commit-tree -p "$draft" -m export "$c3:$site")"
+if out="$(publish "$hidden")"; then fail "an export with a draft in its history passed: $out"; fi
+grep -q "the history of" <<< "$out" || fail "unexpected refusal of a hidden draft: $out"
+# A replacement hides it from what git shows here, and not from what is pushed.
+git replace "$draft" "$e3"
+if out="$(publish "$hidden")"; then fail "an export with a replaced draft in its history passed: $out"; fi
+git replace -d "$draft" >/dev/null
+
+# Each ref of the push counts, not the first alone.
+if out="$(printf 'refs/heads/main %s refs/heads/main %s\nrefs/heads/x %s refs/heads/x %s\n' "$e3" "$zero" "$c3" "$zero" | scripts/pre-push.sh github-pages git@github.com:example/site.git 2>&1)"; then
+  fail "a second ref with the whole repository passed: $out"
+fi
+# A deletion alone sends nothing, and is not checked there either.
+out="$(printf '(delete) %s refs/heads/x %s\n' "$zero" "$c3" | scripts/pre-push.sh github-pages git@github.com:example/site.git 2>&1)" || fail "a deletion was refused: $out"
+
+# A failing check still refuses it.
+if PPM_PRE_PUSH_NO_CACHE=1 PPM_TEST_FAIL=1 publish "$e3" >/dev/null; then fail "an export passed with a failing check"; fi
+
+# Anything else sent to that remote is refused: another site, the same with one file more, the whole repository.
+echo "extra" > "$site/extra.md" && git add "$site" && git commit --quiet -m "c4 site"
+e4="$(export_of HEAD)"
+# So is the right one from a working tree that holds another site, as the site's checks would read that.
+if out="$(publish "$e3")"; then fail "published while the working tree holds another site: $out"; fi
+grep -q "in the working tree" <<< "$out" || fail "unexpected refusal: $out"
+git reset --quiet --hard "$c3"
+for other in "$e4" "$c3"; do
+  if out="$(publish "$other")"; then fail "a push that is not origin/main's site passed: $out"; fi
+  grep -q "is not the $site/ of origin/main" <<< "$out" || fail "unexpected refusal of another commit: $out"
+done
+
+# The exception is that remote's alone: sent to origin, the export is checked as any commit, and has none of the scripts.
+if out="$(publish "$e3" origin)"; then fail "the export passed as a push to origin: $out"; fi
+grep -q "FAIL  generated status block" <<< "$out" || fail "unexpected on origin: $out"
+
 echo "pre-push gate: all tests passed"

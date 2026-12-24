@@ -74,7 +74,8 @@ Steps 1 to 3 were done once, on 2026-11-04. A new clone of the monorepo needs on
    git remote add github-pages git@github.com:project-portfolio-management/project-portfolio-management.github.io.git
    ```
 
-4. Commit any change to this directory, then from the monorepo root run:
+4. Commit any change to this directory and push `main` to `origin` (the pre-push gate refuses a site that is not there), then
+   from the monorepo root run:
 
    ```sh
    make publish-github-pages
@@ -82,7 +83,7 @@ Steps 1 to 3 were done once, on 2026-11-04. A new clone of the monorepo needs on
 
    which runs `bin/publish-github-pages`: it checks that the remote exists, that `src/content/docs.json` is current and
    that this directory has no uncommitted change, then runs
-   `git subtree push --prefix=project-portfolio-management.github.io github-pages main`.
+   `git subtree push --prefix=project-portfolio-management.github.io github-pages refs/remotes/origin/main:main`.
 5. Watch the Deploy to GitHub Pages run in the exported repository; the site is then at
    <https://project-portfolio-management.github.io/>.
 

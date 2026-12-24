@@ -18,6 +18,9 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 24 December (version 0.3.2 on crates.io)
 
+- **The website can be published through the pre-push gate (LC-12).** The export holds the site folder alone, so the gate's checks did not find their scripts and the last publish skipped them. The gate now
+  takes a push to the remote `github-pages` when it is exactly the site folder of `origin/main`, with no site folder in its history that `origin` does not have, and checks that commit, the site and the history. Not done:
+  it does not read commit messages or ask whether CI passed, and a push to the same address under another name is checked as any other.
 - **Service and UI 0.3.2.** The service's crates are published to crates.io, where it stood at 0.1.0; `-domain` and `-datetime` are there for the first time. The matcher has not changed since 0.3.1 and stays. Not done: no
   tag, container image or GitHub release (the owner's to start); the mobile apps stay at 0.1.0, unreleased. Known and open: `tasks.md`, and the audit's security and privacy findings that are counted there and not described.
 

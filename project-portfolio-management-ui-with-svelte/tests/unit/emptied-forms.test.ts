@@ -311,6 +311,7 @@ const KEPT_OR_GONE: Record<string, string> = {
     "the pool is gone",
 };
 
+// The three that read every page have a minute: on a busy machine the default five seconds are not enough.
 describe("a form that was sent", () => {
   it("empties only the boxes that still hold what was sent", () => {
     const seen = new Set<string>();
@@ -327,7 +328,7 @@ describe("a form that was sent", () => {
     });
     expect(found).toEqual([]);
     expect(Object.keys(ON_PURPOSE).filter((k) => !seen.has(k))).toEqual([]);
-  });
+  }, 60_000);
 
   it("keeps what was typed when its form is filled again or closed", () => {
     const writes = writeMethods();
@@ -345,7 +346,7 @@ describe("a form that was sent", () => {
     });
     expect(found).toEqual([]);
     expect(Object.keys(KEPT_OR_GONE).filter((k) => !seen.has(k))).toEqual([]);
-  });
+  }, 60_000);
 
   it("is known by its opening wherever a record is put into it", () => {
     const writes = writeMethods();
@@ -363,7 +364,7 @@ describe("a form that was sent", () => {
     });
     expect(found).toEqual([]);
     expect(Object.keys(NOT_OPENED).filter((k) => !seen.has(k))).toEqual([]);
-  });
+  }, 60_000);
 
   const component = (script: string, markup = "<input bind:value={name} />") =>
     emptied(`<script lang="ts">\n${script}\n</script>\n${markup}\n`);

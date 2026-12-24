@@ -9,6 +9,12 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Added — unit tests of the web server's settings (AU-156, 2026-12-24)
+
+- `tests/unit/server-settings.test.ts` checks what the server makes of its environment: when the provider, Redis and the demonstration are on, the lengths of a session, what stops the start, and what it warns
+  of. It also covers the demonstration sign-in and its token. 28 rules were broken one at a time, and each is caught. No behaviour changed.
+- Not done: the web modules outside the session, sign-in and proxy code, and no coverage figure was measured.
+
 ### Fixed — an outage while signing in with the provider is not shown as a refusal (AU-191, 2026-12-24)
 
 - When the provider or the session store cannot answer as the person comes back, or the provider names a fault of its own, the sign-in page says that sign-in is unavailable and to try later.

@@ -192,6 +192,16 @@ describe("what the API proxy sends on", () => {
     expect(service).not.toHaveBeenCalled();
   });
 
+  it("the magic-link session's token when a browser holds both kinds of session", async () => {
+    provider.on = true;
+    const oidc = { id: "x", accessToken: "from-the-provider" };
+    await send("GET", {
+      locals: { sessionId: "sid-1", oidc },
+      fetchFn: token("from-the-session"),
+    });
+    expect(sent().headers.get("authorization")).toBe("Bearer from-the-session");
+  });
+
   it("no token when the provider has ended the sign-in, so that the service answers 401", async () => {
     provider.on = true;
     const over = await sessions().createSession({

@@ -18,6 +18,7 @@ use base64::Engine;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use ed25519_dalek::SigningKey;
 use project_portfolio_management::app::App;
+use project_portfolio_management::tasks::reconcile_approvals::run as reconcile;
 use rusty_paseto::core::{Footer, Key, Paseto, PasetoAsymmetricPrivateKey, Payload, Public, V4};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
@@ -281,6 +282,17 @@ async fn a_process_runs_one_step_at_a_time_and_ends_honestly() {
         assert_eq!((failed, status.as_str()), (500, "pending"));
         assert_eq!(decide().await, 200, "and it can be decided again");
         assert_eq!(get_ex(&e6, &starter).await["current_step"], 2);
+
+        // ── the repair task moves a run on whose decision never reached it ──
+        let ex: Value = start(&starter).await.json();
+        let e7 = ex["pid"].as_str().unwrap().to_string();
+        sqlx::raw_sql(sqlx::AssertSqlSafe(format!("UPDATE approval_requests SET status='approved', decided_by='{BOB}', decided_at=now() WHERE process_execution_pid='{e7}'"))).execute(db).await.unwrap();
+        for (apply, step) in [(false, 1), (true, 2)] {
+            let found = reconcile(&ctx, apply).await.unwrap();
+            assert_eq!(found.iter().map(|a| a.process_execution_pid.unwrap().to_string()).collect::<Vec<_>>(), [e7.as_str()]);
+            assert_eq!(get_ex(&e7, &starter).await["current_step"], step, "apply: {apply}");
+        }
+        assert!(reconcile(&ctx, true).await.unwrap().is_empty(), "and there is nothing left");
 
         // ── the log and the versions are append-only, in the database itself ──
         for q in [

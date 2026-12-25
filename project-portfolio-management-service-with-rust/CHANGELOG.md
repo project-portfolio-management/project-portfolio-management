@@ -9,6 +9,12 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Added — tests of an import that loses its job, and of stuck approvals (AU-156, 2026-12-25)
+
+- A bulk import whose job another worker takes between two rows writes neither the next row, whatever kind it is, nor its record, tries no row after it, and leaves the job `running` for the other; so when the job is taken after the last row, or before the import says how far it is. A row that is already recorded is not written again, whatever kind it is, and the import goes on.
+- `task reconcile_approvals apply:true` names a decision that it cannot apply and applies the later ones, lists the oldest first, and moves on a process that waited on one; only `apply:true` applies, and an unknown argument is refused.
+- Not done: a second worker that writes at the same moment was not tried, only one that has taken the job. No behaviour changed, and the coverage was not measured again.
+
 ### Added — the currencies a scenario's cap was not compared with (AU-211, 2026-12-25)
 
 - The `evaluation` of a scenario (`GET /api/scenarios/{pid}/evaluate`, `GET /api/scenarios/compare`, and what a commit records) has `outside_cap`: the currencies of a cost that is in another one than the cap, A to Z; empty without a cap. Amounts are not converted.

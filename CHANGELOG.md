@@ -18,6 +18,7 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 25 December
 
+- **Tests show what a bulk import does when another worker takes its job (AU-156, part of slice c)**: it writes nothing more and leaves the job to the other. The task that applies approvals left behind has tests of a decision that cannot be applied, and of a process that waits on one. Twelve faults were planted one at a time, and each is caught. No behaviour changed; the coverage figure was not measured again.
 - **A scenario says which currencies its cap was not compared with (AU-211)**, beside "feasible" and in the API. It is still called feasible, and can still be committed: whether it should be is not decided.
 - **Money totals are checked throughout the service (AU-210).** Amounts too large to add up are an error that the log names, or a refusal in words from the cost simulations, where they used to fail without a reason or, for the cost of work and the estimate at completion, show the largest amount there is. An hour of work whose cost is too large is listed, and the rest are recorded. The new texts are machine-written and unreviewed. Not done: totals of minutes and days are not checked, and the test that guards this does not see every way to add.
 - **The web client's types say what the service takes and returns (AU-207)** for seven cases where they did not, and a test compares which fields may be `null`. No page was affected. Not done: the types of the answers are not compared.

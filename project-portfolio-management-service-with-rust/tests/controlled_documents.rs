@@ -14,12 +14,15 @@
 )]
 #![cfg(feature = "paseto")]
 
+use axa::task::{Task as _, Vars};
 use axa_test::prelude::*;
 use base64::Engine;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use ed25519_dalek::SigningKey;
 use project_portfolio_management::app::App;
-use project_portfolio_management::tasks::reconcile_approvals::run as reconcile;
+use project_portfolio_management::tasks::reconcile_approvals::{
+    ReconcileApprovals, run as reconcile,
+};
 use rusty_paseto::core::{Footer, Key, Paseto, PasetoAsymmetricPrivateKey, Payload, Public, V4};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
@@ -380,6 +383,56 @@ async fn a_decision_and_its_document_version_commit_together() {
         assert_eq!(ours(reconcile(&ctx, true).await.expect("apply")), 1);
         assert_eq!(state().await.1, "approved");
         assert_eq!(ours(reconcile(&ctx, false).await.expect("again")), 0);
+
+        // Two left behind, and the older cannot be applied: it is named, and the later one is applied all the same.
+        request
+            .post(&format!("/api/approvals/{a2}/decide"))
+            .add_header(approver.0.clone(), approver.1.clone())
+            .json(&json!({ "decision": "approved" }))
+            .await
+            .assert_status_ok();
+        sqlx::raw_sql(sqlx::AssertSqlSafe(format!(
+            "UPDATE document_versions SET status = 'in_review' WHERE pid IN ('{version}', '{v2}');
+             CREATE TRIGGER au22_version BEFORE UPDATE ON document_versions FOR EACH ROW
+               WHEN (NEW.pid = '{version}' AND NEW.status = 'approved') EXECUTE FUNCTION au22_refuse();"
+        )))
+        .execute(db)
+        .await
+        .expect("both stuck");
+        let found = reconcile(&ctx, false).await.expect("both");
+        let found: Vec<String> = found.iter().map(|a| a.pid.to_string()).collect();
+        assert_eq!(found, [approval.clone(), a2.clone()], "the oldest first");
+        let task = |args: &[(&str, &str)]| {
+            let mut vars = Vars::default();
+            for (key, value) in args {
+                vars.cli.insert((*key).to_string(), (*value).to_string());
+            }
+            let ctx = &ctx;
+            async move { ReconcileApprovals.run(ctx, &vars).await.map_err(|e| e.to_string()) }
+        };
+        let second = || async {
+            sqlx::query_scalar::<_, String>("SELECT status FROM document_versions WHERE pid = $1::uuid")
+                .bind(v2.as_str())
+                .fetch_one(db)
+                .await
+                .expect("status")
+        };
+        let unknown = task(&[("aply", "true")]).await.expect_err("an argument misspelt");
+        assert!(unknown.contains("unknown argument \"aply\""), "{unknown}");
+        for dry in [&[][..], &[("apply", "yes")][..]] {
+            task(dry).await.expect("a dry run");
+            assert_eq!(second().await, "in_review", "only apply:true applies");
+        }
+        let failed = task(&[("apply", "true")]).await.expect_err("one cannot be applied");
+        assert!(failed.contains("1 of 2 could not be applied (the rest were)"), "{failed}");
+        assert!(failed.contains(&approval) && !failed.contains(&a2), "{failed}");
+        assert_eq!((state().await.1.as_str(), second().await.as_str()), ("in_review", "approved"));
+        sqlx::raw_sql("DROP TRIGGER au22_version ON document_versions; DROP FUNCTION au22_refuse()")
+            .execute(db)
+            .await
+            .expect("drop");
+        task(&[("apply", "true")]).await.expect("nothing is in the way");
+        assert_eq!(state().await.1, "approved");
     })
     .await;
 }

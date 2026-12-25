@@ -717,6 +717,160 @@ async fn a_job_whose_hand_off_failed_is_handed_over_again() {
     unsafe { std::env::remove_var("PROJECT_PORTFOLIO_MANAGEMENT_ARTIFACT_DIR") };
 }
 
+/// What another worker does between two rows of an import, in the transaction of the first of them, so that it is there
+/// when the next is written. The job's key says what: `takeover` claims the job after row 1, `end` after the last of
+/// three, `beat` after row 10, where the job renews its lease; `record` records row 2.
+const MEANWHILE: &str = "
+    CREATE OR REPLACE FUNCTION au156_meanwhile() RETURNS trigger LANGUAGE plpgsql AS $$
+    BEGIN
+        UPDATE bulk_jobs SET claim_token = gen_random_uuid()
+            WHERE pid = NEW.job_pid AND idempotency_key LIKE CASE NEW.row_number
+                WHEN 1 THEN 'au156-takeover-%' WHEN 3 THEN 'au156-end-%' WHEN 10 THEN 'au156-beat-%' END;
+        INSERT INTO bulk_job_rows (job_pid, row_number, outcome)
+            SELECT pid, 2, 'created' FROM bulk_jobs
+            WHERE pid = NEW.job_pid AND NEW.row_number = 1 AND idempotency_key LIKE 'au156-record-%';
+        RETURN NULL;
+    END $$;
+    -- A sequence keeps its count when the row is rolled back, so it tells of a third row that was tried in vain.
+    DROP SEQUENCE IF EXISTS au156_tried;
+    CREATE SEQUENCE au156_tried;
+    CREATE OR REPLACE FUNCTION au156_try() RETURNS trigger LANGUAGE plpgsql AS $$
+    BEGIN PERFORM nextval('au156_tried'); RETURN NEW; END $$;
+    DROP TRIGGER IF EXISTS au156_try ON plans;
+    CREATE TRIGGER au156_try BEFORE INSERT ON plans FOR EACH ROW
+        WHEN (NEW.name LIKE 'Row three %') EXECUTE FUNCTION au156_try();
+    DROP TRIGGER IF EXISTS au156_meanwhile ON bulk_job_rows;
+    CREATE TRIGGER au156_meanwhile AFTER INSERT ON bulk_job_rows FOR EACH ROW
+        EXECUTE FUNCTION au156_meanwhile()";
+
+#[tokio::test]
+#[serial]
+#[ignore = "requires PostgreSQL (DB_URL); run with `cargo test -- --ignored`"]
+async fn a_worker_that_lost_the_job_writes_none_of_the_rows_after() {
+    super::isolate_search_index();
+    let dir = tempfile::tempdir().expect("tempdir");
+    // SAFETY: `#[serial]` — nothing else runs while this is set.
+    unsafe { std::env::set_var("PROJECT_PORTFOLIO_MANAGEMENT_ARTIFACT_DIR", dir.path()) };
+    request::<App, _, _>(|request, ctx| async move {
+        let db = project_portfolio_management::db::pool(&ctx);
+        let tag = uuid::Uuid::new_v4().simple().to_string();
+        let keyed = |name: &str, code: &str| {
+            json!({ "name": format!("{name} {tag}"), "kind": "Project",
+                    "identifiers": [{ "scheme": "JiraProjectKey", "value": format!("{code}-{tag}") }] })
+        };
+        let parent: Value = request.post("/api/plans").json(&json!({ "name": "Parent", "kind": "Program" })).await.json();
+        let (_, first) = import(&request, "jsonl", &keyed("Held", "HELD").to_string(), None, "review").await;
+        assert_eq!(job(&request, first["job_id"].as_str().unwrap()).await["counts"]["created"], 1);
+        // The plans of this test but for the first row's, and what waits for a review.
+        let held = |db| {
+            let like = format!("%{tag}");
+            async move {
+                sqlx::query_scalar::<_, String>(
+                    "SELECT 'plan ' || name || ' under ' || COALESCE(parent_pid::text, '-') FROM plans
+                      WHERE name LIKE $1 AND name NOT LIKE 'Row %'
+                     UNION ALL
+                     SELECT 'review' FROM review_queue_items WHERE candidate->>'name' LIKE $1",
+                )
+                .bind(like)
+                .fetch_all(db)
+                .await
+                .unwrap()
+            }
+        };
+        let before = held(db).await;
+        assert_eq!(before, [format!("plan Held {tag} under -")]);
+        let mut moved = keyed("Held", "HELD");
+        moved["parent_ref"] = parent["pid"].clone();
+        let rows = [
+            ("created", keyed("New", "NEW").to_string()),
+            ("queued", json!({ "name": format!("Held {tag}"), "kind": "Project" }).to_string()),
+            ("updated", keyed("Renamed", "HELD").to_string()),
+            ("moved", moved.to_string()),
+            ("unchanged", keyed("Held", "HELD").to_string()),
+            ("refused", json!({ "name": "  ", "kind": "Project" }).to_string()),
+            ("not a row", "{ not json".to_string()),
+        ];
+        let import_two = async |what: &str, n: usize, second: &str| {
+            let body = format!("{}\n{second}\n{}",
+                keyed(&format!("Row one {what} {n}"), &format!("ONE-{what}-{n}")),
+                keyed(&format!("Row three {what} {n}"), &format!("THREE-{what}-{n}")));
+            let key = format!("au156-{what}-{tag}-{n}");
+            let (code, started) = import(&request, "jsonl", &body, Some(&key), "review").await;
+            assert_eq!(code, 202, "{started}");
+            started["job_id"].as_str().unwrap().to_string()
+        };
+        let recorded = async |id: &str| -> Vec<(i32, String)> {
+            sqlx::query_as("SELECT row_number, outcome FROM bulk_job_rows WHERE job_pid = $1::uuid ORDER BY row_number")
+                .bind(id)
+                .fetch_all(db)
+                .await
+                .unwrap()
+        };
+
+        let tried = async || -> bool {
+            sqlx::query_scalar("SELECT is_called FROM au156_tried").fetch_one(db).await.unwrap()
+        };
+
+        // Without another worker each second row does something, or there would be nothing to stop.
+        let outcomes = ["created", "queued_for_review", "updated", "updated", "unchanged", "failed", "failed"];
+        for n in [4, 5, 6] {
+            let id = import_two("alone", n, &rows[n].1).await;
+            assert_eq!(recorded(&id).await[1], (2, outcomes[n].to_string()), "{}", rows[n].0);
+        }
+        sqlx::raw_sql(MEANWHILE).execute(db).await.unwrap();
+        for (n, (what, second)) in rows.iter().enumerate() {
+            let id = import_two("takeover", n, second).await;
+            assert_eq!(recorded(&id).await, [(1, "created".to_string())], "{what}: the second row is not recorded");
+            assert_eq!(held(db).await, before, "{what}: nor is anything written for it");
+            let left = job(&request, &id).await;
+            assert_eq!(left["status"], "running", "{what}: the job is the other worker's to end: {left}");
+            assert!(left["failure_reason"].is_null(), "{what}: {left}");
+            assert!(!tried().await, "{what}: the third row is not tried");
+        }
+        // Nor does it try the row after the tenth, where it finds the lease gone when it says how far it is.
+        let mut body: Vec<String> = (1..=10)
+            .map(|n| keyed(&format!("Row {n} beat"), &format!("BEAT-{n}")).to_string())
+            .collect();
+        body.push(keyed("Row three beat", "BEAT-11").to_string());
+        let key = format!("au156-beat-{tag}");
+        let (_, started) = import(&request, "jsonl", &body.join("\n"), Some(&key), "review").await;
+        let id = started["job_id"].as_str().unwrap();
+        assert_eq!((recorded(id).await.len(), tried().await), (10, false));
+        assert_eq!(job(&request, id).await["status"], "running");
+        // Every row is written when the job is taken: the other worker still ends it.
+        let id = import_two("end", 0, &rows[4].1).await;
+        assert_eq!(recorded(&id).await.len(), 3);
+        let left = job(&request, &id).await;
+        assert_eq!((&left["status"], left["failure_reason"].is_null()), (&json!("running"), true), "{left}");
+        // A row that is already recorded is not written again, whatever kind it is, and its record stands.
+        for (n, (what, second)) in rows.iter().enumerate() {
+            let id = import_two("record", n, second).await;
+            let all = [1, 2, 3].map(|row| (row, "created".to_string()));
+            assert_eq!(recorded(&id).await, all, "{what}: and the job goes on with the third row");
+            assert_eq!(held(db).await, before, "{what}: nothing is written a second time");
+            assert_eq!(job(&request, &id).await["status"], "completed", "{what}");
+        }
+        assert!(tried().await, "a third row that is tried is counted, so the checks above say something");
+        sqlx::raw_sql("DROP TRIGGER au156_meanwhile ON bulk_job_rows; DROP FUNCTION au156_meanwhile();
+             DROP TRIGGER au156_try ON plans; DROP FUNCTION au156_try(); DROP SEQUENCE au156_tried",
+        )
+            .execute(db)
+            .await
+            .unwrap();
+        // The same rows with nobody in between.
+        for n in 0..4 {
+            let id = import_two("after", n, &rows[n].1).await;
+            assert_eq!(recorded(&id).await[1], (2, outcomes[n].to_string()), "{}", rows[n].0);
+        }
+        sqlx::query("UPDATE bulk_jobs SET status = 'failed' WHERE status = 'running' AND idempotency_key LIKE 'au156-%'")
+            .execute(db)
+            .await
+            .unwrap();
+    })
+    .await;
+    unsafe { std::env::remove_var("PROJECT_PORTFOLIO_MANAGEMENT_ARTIFACT_DIR") };
+}
+
 /// Starts an import whose worker dies at its first heartbeat, after ten rows: no write of the running job lands, not
 /// the heartbeat and not the note that the job failed, so the job is left `running` as a killed process leaves it
 /// (AU-88). The trigger fires only for a job whose key starts `au88-`.

@@ -125,8 +125,8 @@ read-only, shutting-down or full server) answers `503` `unavailable` with `Retry
 fails where a boot would for the settings it knows. Stopping is one limit for requests and jobs together:
 `SHUTDOWN_TIMEOUT_SECONDS`, 25 by default, counted from the end of `SHUTDOWN_DRAIN_SECONDS` (0 by default), for which the service
 still accepts requests while readiness refuses. After that, with the event relay on, the relay gets up to 10 seconds to finish its
-publish and webhook deliveries up to 12 (AG-6). In production, a `DB_URL` that leaves this machine must set `sslmode` to `require`,
-`verify-ca` or `verify-full`, or the service refuses to start. `compose.yaml` runs in production, so its PostgreSQL
+publish and webhook deliveries up to 12 (AG-6). For every `APP_ENV` but `development` and `test`, a `DB_URL` that leaves this machine, by its address, `host`,
+`hostaddr` or `PGHOSTADDR`, must set `sslmode` to `require`, `verify-ca` or `verify-full`, or the service refuses to start. `compose.yaml` runs in production, so its PostgreSQL
 offers TLS (`ci/postgres-tls`: a self-signed certificate made on first start, TLS 1.3 only) and the API connects with
 `sslmode=require`, encrypted but with the certificate unchecked. A database outside the stack should use `verify-full`.
 `compose.yaml` builds the service's image from the checkout under one local name, unless `PPM_SERVICE_IMAGE` names a published one, so

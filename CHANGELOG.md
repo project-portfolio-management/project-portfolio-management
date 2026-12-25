@@ -18,6 +18,8 @@ It is pre-1.0; the first release cut from the root release workflow is
 
 ## 25 December
 
+- **Security: axa 0.28.0 (AU-192).** It refuses more ways of reaching a database on another machine without TLS, and a new migration (`20261225000147`) closes a way past the guard of the event outbox's payloads. **Read the two checks in
+  [the upgrade guide](operations/upgrade-and-migration.md#upgrading-to-axa-028) before deploying**: the service does not start if one fails. Not done: axa 0.28.1 and 0.29 are younger than the two days this project waits.
 - **The API document (`openapi.json`) names every query parameter the service reads (AU-209)**, taken from the code: 72 were missing on 38 operations, and 48 had the wrong type. Six operations asked for a part of their path as a query parameter and seventeen left one out, so a client made from the document could not call them. A test now makes all 618 calls of the web app's API clients and compares them with the document; 28 put a text or an id into an address without encoding it, which no page could show. What the test does not see is written at its head.
 - **Arabic and Welsh counts read as those languages count (AU-60)**: Arabic for 2, 3 to 10, 11 to 99, and 100 and more; Welsh after 1, 2, 3 and 6. The texts are machine-written and unreviewed; zero has no form of its own.
 - **The objectives page says in a sentence why a key result has no progress (AU-200)**, not with the service's code. A target that goes against its direction now has words on both pages that show it. The new texts are machine-written and unreviewed.

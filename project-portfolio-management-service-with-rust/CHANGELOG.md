@@ -9,6 +9,15 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Security — axa 0.28.0 (AU-192, 2026-12-25)
+
+- axa 0.28.0 with `axa-test` 0.19.0, `axa-transactional-outbox` 0.5.3 and `axa-request-rate-limit` 0.3.8. No route or setting changes.
+- **Changed at the start and in `db migrate`, for every `APP_ENV` but `development` and `test`:** a `DB_URL` without TLS is refused when its address, `host` or `hostaddr` names another machine, or when `PGHOSTADDR` does beside a local address. `DB_ALLOW_INSECURE=true` lets it through as before.
+- **Migration `20261225000147`** replaces the function that guards the outbox's payloads with the one of outbox 0.5.3, which a temporary table can no longer stand in for. No table is rewritten.
+- When the file of `DB_URL_FILE` cannot be read, the message names the setting and not the path. Control characters in the errors that axa logs for a request are spaces.
+- **The new rate-limit crate leaves the verdict of an inner refusal on the response**, so the general and the expensive limit's `429` would have been counted in `client_address_lockouts_total` and logged as a lockout. Ours no longer carry one; their headers are as before. Found in review, before any release.
+- Not done: axa 0.28.1 and 0.29 are younger than the two days this project waits. The Fluvio and Keycloak container tests were not run with this version.
+
 ### Fixed — the API document left out 72 query parameters (AU-209, 2026-12-25)
 
 - `openapi.json` names every query parameter that a handler reads, with its type and a description, both from the handler's own type. 72 were missing, on 38 operations, among them `GET /api/prioritization` and `GET /api/proposals`, 41 had no description, and 48 were documented as text where the service reads a whole number or a yes or no.

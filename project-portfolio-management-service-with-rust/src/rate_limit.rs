@@ -287,6 +287,9 @@ fn too_many(verdict: &Verdict, what: &str) -> Response {
     )
     .into_response();
     verdict.stamp(&mut response);
+    // The headers stay and the verdict goes: the lockout outside leaves a refusal's verdict as it finds it (since
+    // `axa-request-rate-limit` 0.3.8), so [`is_new_lockout`] would take this refusal for a lockout.
+    response.extensions_mut().remove::<Verdict>();
     response.headers_mut().insert(
         header::RETRY_AFTER,
         HeaderValue::from(verdict.reset_seconds),
@@ -665,6 +668,32 @@ mod tests {
             .await
             .unwrap();
         assert!(!is_new_lockout(&ok), "an allowed response is no lockout");
+    }
+
+    /// AU-192: the general and the expensive limit refuse inside the lockout, and neither is one.
+    #[tokio::test]
+    async fn an_ordinary_refusal_is_not_counted_as_a_lockout() {
+        for (path, general, expensive) in [
+            ("/api/x", limit(1, 60), limit(5, 60)),
+            ("/api/plans/p/cpm", limit(50, 600), limit(1, 60)),
+        ] {
+            let app = app(tight(general, expensive, limit(5, 60)), "");
+            let mut answers = Vec::new();
+            for _ in 0..3 {
+                let response = app
+                    .clone()
+                    .oneshot(request(path, "10.0.0.9", None, None))
+                    .await
+                    .unwrap();
+                assert!(!is_new_lockout(&response), "{path}: no failed login");
+                if response.status() == StatusCode::TOO_MANY_REQUESTS {
+                    assert_eq!(response.headers()["ratelimit-limit"], "1", "{path}");
+                    assert!(response.headers().contains_key("retry-after"), "{path}");
+                }
+                answers.push(response.status().as_u16());
+            }
+            assert_eq!(answers, [200, 429, 429], "{path}");
+        }
     }
 
     #[tokio::test]

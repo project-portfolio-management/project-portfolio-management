@@ -149,7 +149,8 @@ roadmap is tracked in §13, §14, [`BENCHMARKS.md`](../BENCHMARKS.md) and
   (as long as `…_RATE_LIMIT_FAILURES_PER_MINUTE`, 6 by default, takes to earn the count: 200 s). Only a `401` counts.
   The lockout is `axa-ratelimit`'s; the old name for the count, `…_RATE_LIMIT_FAILURES_BURST`, is still read alone,
   with a warning, and the service refuses to start if the two names give different counts. Each lockout is counted
-  once, on its first refusal, in `client_address_lockouts_total`, and logged without the address.
+  once, on its first refusal, in `client_address_lockouts_total`, and logged without the address; a refusal of the general or the
+  expensive limit is not a lockout and is not counted there.
   A refusal is `429` with `Retry-After` and `RateLimit-*` headers. Health, ping and readiness are exempt. The client
   address honours `X-Forwarded-For` only from configured trusted proxies, and an IPv6 address counts by its `/64`.
   State is per process.

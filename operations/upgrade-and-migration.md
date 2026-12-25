@@ -64,6 +64,8 @@
      the new image's relay starts, and read [Upgrading to axa 0.25](#upgrading-to-axa-025);
    - axa 0.26 replaces two functions of the outbox in migration `20261219000133`: read
      [Upgrading to axa 0.26](#upgrading-to-axa-026);
+   - axa 0.28 refuses some database addresses at the start, and replaces a function of the outbox in migration `20261225000147`:
+     read [Upgrading to axa 0.28](#upgrading-to-axa-028) **before** the new image goes out;
    - migration `20261223000134` changes `director_packs` and `scheduled_job_runs`, and nobody can read or write them while it does: read
      [Scheduled work that is tried again](#scheduled-work-that-is-tried-again-au-138);
    - migration `20261223000135` builds two indexes on the audit trail, and writes wait while it does: read
@@ -287,6 +289,29 @@ signs in again once, so choose the moment, and change every replica together. In
 they end (`OIDC_SESSION_HOURS`), and signing out no longer removes them: delete the keys `ppm:sess:*` once the change is made. The keys of a name
 you leave are `ppm:<name>:sess:*`. Without the setting its keys stay as they were. If your Redis user is limited
 to some keys, `ppm:*` still covers all of them.
+
+## Upgrading to axa 0.28
+
+The release that moves the service from axa 0.27.1 to 0.28 renames no setting and changes no route. It is a security release.
+**Check these before the new image goes out**, as neither `start` nor `db migrate` runs with either of them. They hold for every `APP_ENV` but
+`development` and `test`. The service's `check` command with the deployment's settings shows both, and connects to nothing:
+
+1. **A `DB_URL` without TLS must stay on this machine in every part.** It is refused if its address, its `host` or its
+   `hostaddr` names another machine; a `hostaddr` is this machine only as `127.0.0.1` or `::1`. Where `sslmode` and `ssl-mode` are both
+   given, or either is repeated, each must demand TLS (`require`, `verify-ca` or `verify-full`).
+2. **`PGHOSTADDR` naming another machine** (anything but `127.0.0.1` or `::1`) is refused beside a local PostgreSQL `DB_URL` without TLS. Unset it, or demand TLS.
+
+`DB_ALLOW_INSECURE=true` lets both through, as it did before for an address without TLS: do not set it to get past this, but for a network you trust.
+The address in `compose.yaml` demands TLS and is not concerned.
+
+And these are worth knowing:
+
+- **Migration `20261225000147`** replaces the trigger function that lets a payload of the outbox be blanked only once its event is erased. A
+  database role that may make temporary tables could get round it before. It rewrites no table, and either version of the service works
+  with either version of the function, so nothing need stop for it. Run it in the same deployment: nothing at the start can tell that the old one
+  is still there. Going back to the version before needs the backup, as for any migration ([Roll back](#roll-back)).
+- **When the file of `DB_URL_FILE` cannot be read**, the message has the name of the setting and no longer the path.
+- **In the log**, control characters in the errors that axa logs for a request are spaces.
 
 ## Upgrading to axa 0.26
 

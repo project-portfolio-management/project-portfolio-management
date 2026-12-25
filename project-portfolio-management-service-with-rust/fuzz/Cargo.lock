@@ -238,9 +238,9 @@ dependencies = [
 
 [[package]]
 name = "axa"
-version = "0.27.1"
+version = "0.28.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c72b2e0dd38cb663a7666d62d339e68209d672f76ee83f6afdd45c5250112e57"
+checksum = "9611d73a8f729c444f518f828b134f4a66bdab2de62ef67f253b0d1d0ff60431"
 dependencies = [
  "async-trait",
  "axa-cursor-pagination",
@@ -357,9 +357,9 @@ dependencies = [
 
 [[package]]
 name = "axa-request-rate-limit"
-version = "0.3.7"
+version = "0.3.8"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "3dd5e8ffd3ac96a9b44084f244d704435b0527f0828715d2758acac363a00ccc"
+checksum = "e92882997d81194b1c808e0d52547ab86c82b52b48bd53fe15bffe4e441ef09e"
 dependencies = [
  "axa-problem",
  "axum",
@@ -369,9 +369,9 @@ dependencies = [
 
 [[package]]
 name = "axa-transactional-outbox"
-version = "0.5.2"
+version = "0.5.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "02eccbbc89259ac4f46cfd9cefd41b8a92463786b4441880c5627efc10737ad4"
+checksum = "790f6a0b0a00728959703d9af9fa6360be7a1b153a460971e964f389d7044f83"
 dependencies = [
  "serde_json",
  "sqlx",

@@ -4600,6 +4600,7 @@ AU-2 and AU-28 concern authorization. The repository is public: handle their det
   though each language has six categories. Done 2026-12-25: Arabic has a form for 2, 3 to 10, 11 to 99, and 100 and more in
   every group; Welsh changes the counted noun after 1, 2, 3 and 6. Machine-written: **no speaker has read them.** Zero has
   no form of its own (it reads `other`). Fourteen Arabic sentences that take in such a phrase were reworded, so its case fits.
+  CI then failed on a browser test that held the old Welsh ("3 peth"): only some of the browser tests had been run before the push.
 - [x] **AU-48 (S, UI) — The Welsh for "Follow this device" (`chrome.theme_system`) is German** (the `cy-001` block of
   `i18n.svelte.ts`). Find why no catalogue test caught it. Done 2026-12-05 (uncommitted).
 - [x] **AU-12 (M, UI) — Plan selectors reach every plan** (funding, import, and the other first-page-only selectors), and
@@ -5248,6 +5249,8 @@ code as read.
   Changed 2026-12-18: the recording of run 50390087065 shows that one check changes the text size while another measures contrast, so contrast is
   measured first, on its own. What iOS blurs under the navigation bar is scrolled clear and measured again, not ignored. The causes of the
   time-out, of the app that did not end and of "Text clipped" are not known. Open until CI has passed three times. Passed once, in run 50400350761.
+  Seen again 2026-12-25 (run 51717668266, second attempt): 12 of 13 UI tests passed, and `ProminentButtonTests` stopped at "Failed to terminate" the app
+  after its light half, whose three contrast checks had passed; the dark half did not run. That runner took 102 seconds for the light half.
 - [x] **AG-29 (S, iOS) — A move refused after its sheet is closed is never said** (found by a review of AG-27). Cancel works while the move is
   being sent; the refusal is drawn only in the sheet, and opening the sheet again clears it. Android shows it when the plan is next opened.
   **Acceptance:** the plan screen says it, brought into view, with a test for each app; the stub service refuses one move for that.

@@ -520,7 +520,7 @@ test("my own work reads in Welsh and passes axe with the forms open and a feed a
   await page.getByRole("alertdialog").getByRole("button").last().click();
   await expect(f.getByLabel("Cyfeiriad calendr (iCalendar)")).toBeVisible();
   await expect(page.getByTestId("watching")).toContainText(
-    "Rydych yn dilyn 3 peth.",
+    "Rydych yn dilyn 3 pheth.",
   );
   await page
     .getByTestId("work-profile")
